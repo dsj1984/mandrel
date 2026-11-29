@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// cli-opt-out: top-level CLI driver invoked via npm run test:coverage; spawns child processes rather than parsing argv, so runAsCli() does not apply.
 /**
  * Cross-platform driver for `npm run test:coverage`.
  *
@@ -30,6 +29,10 @@
  *      fails on any regression. Update the baseline with
  *      `npm run coverage:update` when you intentionally change scope.
  *
+ * CI splits the pipeline: `--shard <i>/<n>` runs steps 0-1 for one shard and
+ * leaves its raw dumps unscored; `--report-only` runs steps 2-3 over the
+ * dumps the shards produced. A bare run is all four steps.
+ *
  * The previous shape of this script wrapped tests in `c8 <cmd>`. A
  * one-off A/B benchmark (now retired) showed the NODE_V8_COVERAGE +
  * `c8 report` path is ~19% faster end-to-end on a Windows dev host
@@ -48,12 +51,13 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cleanupRepoTestTempArtifacts } from '../.agents/scripts/cleanup-repo-test-temp.js';
+import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 import { armGitGuard } from '../.agents/scripts/lib/git-test-guard.js';
 import { buildWebhookSafeTestEnv } from '../.agents/scripts/lib/test-env.js';
 import {
@@ -61,6 +65,7 @@ import {
   TEST_RUNNER_FLAGS,
 } from '../.agents/scripts/lib/test-runner-contract.js';
 import { FULL_TIER_GLOBS } from '../.agents/scripts/lib/test-tiers.js';
+import { extractShard } from '../.agents/scripts/run-tests.js';
 import { C8_CLI } from './lib/c8-cli-path.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -89,62 +94,48 @@ const C8_CONFIG = require('../.c8rc.cjs');
  * @param {object} [opts]
  * @param {readonly string[]} [opts.runnerFlags]
  * @param {readonly string[]} [opts.testGlobs]
+ * @param {{ index: number, total: number } | null} [opts.shard] Adds Node's
+ *   native `--test-shard`, which partitions the resolved glob list itself.
  * @returns {string[]}
  */
 export function buildCoverageTestArgs({
   runnerFlags = TEST_RUNNER_FLAGS,
   testGlobs = FULL_TIER_GLOBS,
+  shard = null,
 } = {}) {
-  return [...runnerFlags, ...testGlobs];
+  const shardArgs = shard ? [`--test-shard=${shard.index}/${shard.total}`] : [];
+  return [...runnerFlags, ...shardArgs, ...testGlobs];
 }
 
+const MODE_ERROR =
+  '[run-coverage] accepted: --shard <i>/<n> (1 ≤ i ≤ n) or --report-only, not both';
+
 /**
- * Execute the coverage pipeline: run the full tier's preflight, run the
- * suite under `NODE_V8_COVERAGE`, post-process the dumps with `c8 report`,
- * then gate on the coverage baseline. Returns the first non-zero exit code
- * across the stages (or the baseline check's status when the prior stages
- * pass); a refused preflight short-circuits before anything is spawned or
- * removed.
+ * Parse the runner's argv. Positionals are ignored (Story #5065); a typo'd
+ * flag throws rather than falling through to an unsharded run.
  *
- * Every collaborator is injected so the pipeline's wiring — above all
- * *that the preflight actually runs, and runs first* — is assertable
- * without spawning the real suite.
- *
- * @param {object} [opts]
- * @param {typeof spawnSync} [opts.spawn]
- * @param {(opts: { tier: string, repoRoot: string }) => number} [opts.preflight]
- * @param {(opts: { repoRoot: string }) => unknown} [opts.cleanup]
- * @param {string} [opts.repoRoot]
- * @returns {number}
+ * @param {string[]} argv
+ * @returns {{ shard: { index: number, total: number } | null, reportOnly: boolean }}
  */
-export function runCoveragePipeline({
-  spawn = spawnSync,
-  preflight = runTierPreflight,
-  cleanup = cleanupRepoTestTempArtifacts,
-  repoRoot = ROOT,
-} = {}) {
-  const coverageDir = path.join(repoRoot, 'coverage');
-  const v8Tmp = path.join(coverageDir, 'tmp');
+export function parseCoverageArgv(argv) {
+  let parsed;
+  try {
+    parsed = extractShard(argv);
+  } catch {
+    throw new Error(`${MODE_ERROR}; malformed --shard value`);
+  }
+  const flags = parsed.argv.filter((a) => a.startsWith('--'));
+  const reportOnly = flags.includes('--report-only');
+  const unknown = flags.filter((a) => a !== '--report-only');
+  if (unknown.length > 0) {
+    throw new Error(`${MODE_ERROR}; unrecognized: ${unknown.join(', ')}`);
+  }
+  if (reportOnly && parsed.shard) throw new Error(MODE_ERROR);
+  return { shard: parsed.shard, reportOnly };
+}
 
-  const preflightStatus = preflight({ tier: 'full', repoRoot });
-  if (preflightStatus !== 0) return preflightStatus;
-
-  rmSync(coverageDir, { recursive: true, force: true });
-  mkdirSync(v8Tmp, { recursive: true });
-
-  const testRun = spawn(process.execPath, buildCoverageTestArgs(), {
-    cwd: repoRoot,
-    stdio: 'inherit',
-    // GIT_*-scrubbed: under a husky pre-push from a linked worktree the
-    // inherited GIT_DIR poisons fixture `git init` runs (#4580).
-    env: {
-      ...armGitGuard(buildWebhookSafeTestEnv(process.env), process.env),
-      NODE_V8_COVERAGE: v8Tmp,
-    },
-  });
-
-  cleanup({ repoRoot });
-
+/** Steps 2-3: `c8 report` over `v8Tmp`, then the gate; first non-zero wins. */
+function reportAndGate({ spawn, repoRoot, v8Tmp }) {
   const includeArgs = (C8_CONFIG.include ?? []).flatMap((p) => [
     '--include',
     p,
@@ -186,16 +177,115 @@ export function runCoveragePipeline({
     { cwd: repoRoot, stdio: 'inherit' },
   );
 
-  return testRun.status !== 0
-    ? (testRun.status ?? 1)
-    : reportRun.status !== 0
-      ? (reportRun.status ?? 1)
-      : (checkRun.status ?? 1);
+  return reportRun.status !== 0
+    ? (reportRun.status ?? 1)
+    : (checkRun.status ?? 1);
 }
 
-// Run the pipeline only when invoked directly as a CLI; importing the
-// module (e.g. from a test asserting the spawn argv) must not spawn the
-// real suite.
-if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] ?? '')) {
-  process.exit(runCoveragePipeline());
+/**
+ * Execute the coverage pipeline: run the full tier's preflight, run the
+ * suite under `NODE_V8_COVERAGE`, post-process the dumps with `c8 report`,
+ * then gate on the coverage baseline. Returns the first non-zero exit code
+ * across the stages (or the baseline check's status when the prior stages
+ * pass); a refused preflight short-circuits before anything is spawned or
+ * removed.
+ *
+ * Every collaborator is injected so the pipeline's wiring — above all
+ * *that the preflight actually runs, and runs first* — is assertable
+ * without spawning the real suite.
+ *
+ * @param {object} [opts]
+ * @param {string[]} [opts.argv] CLI flags; see `parseCoverageArgv`.
+ * @param {typeof spawnSync} [opts.spawn]
+ * @param {(opts: { tier: string, repoRoot: string }) => number} [opts.preflight]
+ * @param {(opts: { repoRoot: string }) => unknown} [opts.cleanup]
+ * @param {string} [opts.repoRoot]
+ * @param {(line: string) => unknown} [opts.writeErr]
+ * @returns {number}
+ */
+export function runCoveragePipeline({
+  argv = [],
+  spawn = spawnSync,
+  preflight = runTierPreflight,
+  cleanup = cleanupRepoTestTempArtifacts,
+  repoRoot = ROOT,
+  writeErr = (line) => process.stderr.write(line),
+} = {}) {
+  const coverageDir = path.join(repoRoot, 'coverage');
+  const v8Tmp = path.join(coverageDir, 'tmp');
+
+  const mode = resolveMode(argv, writeErr);
+  if (!mode) return 2;
+  if (mode.reportOnly)
+    return runReportOnly({ spawn, repoRoot, v8Tmp, writeErr });
+
+  const preflightStatus = preflight({ tier: 'full', repoRoot });
+  if (preflightStatus !== 0) return preflightStatus;
+
+  const testStatus = runSuite({
+    spawn,
+    repoRoot,
+    coverageDir,
+    v8Tmp,
+    shard: mode.shard,
+  });
+  cleanup({ repoRoot });
+
+  // One shard's dumps are a partial measurement: never score them.
+  if (mode.shard) return testStatus;
+
+  const tailStatus = reportAndGate({ spawn, repoRoot, v8Tmp });
+  return testStatus !== 0 ? testStatus : tailStatus;
 }
+
+function resolveMode(argv, writeErr) {
+  try {
+    return parseCoverageArgv(argv);
+  } catch (err) {
+    writeErr(`${err.message}\n`);
+    return null;
+  }
+}
+
+function runReportOnly({ spawn, repoRoot, v8Tmp, writeErr }) {
+  if (!existsSync(v8Tmp) || readdirSync(v8Tmp).length === 0) {
+    writeErr(`[run-coverage] --report-only: no V8 dumps in ${v8Tmp}\n`);
+    return 1;
+  }
+  return reportAndGate({ spawn, repoRoot, v8Tmp });
+}
+
+/** Step 1: a fresh `coverage/tmp`, then the suite writing dumps into it. */
+function runSuite({ spawn, repoRoot, coverageDir, v8Tmp, shard }) {
+  rmSync(coverageDir, { recursive: true, force: true });
+  mkdirSync(v8Tmp, { recursive: true });
+  const testRun = spawn(process.execPath, buildCoverageTestArgs({ shard }), {
+    cwd: repoRoot,
+    stdio: 'inherit',
+    // GIT_*-scrubbed: under a husky pre-push from a linked worktree the
+    // inherited GIT_DIR poisons fixture `git init` runs (#4580).
+    env: {
+      ...armGitGuard(buildWebhookSafeTestEnv(process.env), process.env),
+      NODE_V8_COVERAGE: v8Tmp,
+    },
+  });
+  return testRun.status ?? 1;
+}
+
+export const USAGE = `Usage: node scripts/run-coverage.js [--shard <i>/<n> | --report-only]
+
+Run the suite under NODE_V8_COVERAGE, then c8 report and the coverage gate.
+
+Flags:
+  --shard <i>/<n>  Preflight and shard i of n of the suite only; the raw
+                   dumps in coverage/tmp are left unscored.
+  --report-only    c8 report and the gate over the dumps already in
+                   coverage/tmp; fails when there are none.
+  --help           Show this message.
+`;
+
+runAsCli(
+  import.meta.url,
+  async () => runCoveragePipeline({ argv: process.argv.slice(2) }),
+  { source: 'run-coverage', propagateExitCode: true, usage: USAGE },
+);
