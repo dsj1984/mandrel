@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import url from 'node:url';
 import {
   __testing,
+  findingBlocksOutsideSection,
   parseAuditReport,
   parseAuditReports,
   readSeverityTally,
@@ -454,4 +455,84 @@ test('normalisePathToken maps every token shape to its pinned output', () => {
       `normalisePathToken(${JSON.stringify(raw)}, ${JSON.stringify(repoRoot)}, ${JSON.stringify(options)})`,
     );
   }
+});
+
+const COMBINED_LABELS = [
+  'Impact / Severity',
+  'Severity / Impact',
+  'Impact/Severity',
+  'Severity/Impact',
+];
+
+for (const label of COMBINED_LABELS) {
+  test(`parseAuditReport reads the combined "${label}" label as the severity`, () => {
+    const markdown = `## Detailed Findings
+
+### Unbounded retry loop
+- **${label}:** High
+- **Location:** \`src/retry.js:12\`
+- **Dimension:** resilience
+`;
+    const [finding] = parseAuditReport({
+      markdown,
+      sourceReport: 'audit-resilience-results.md',
+    });
+    assert.equal(finding.title, 'Unbounded retry loop');
+    assert.equal(finding.severity, 'high');
+  });
+}
+
+test('a label joining a severity name with another axis is not the severity', () => {
+  const findings = parseAuditReport({
+    markdown: `## Detailed Findings
+
+### Unbounded retry loop
+- **Impact / Effort:** High
+- **Location:** \`src/retry.js:12\`
+`,
+    sourceReport: 'audit-resilience-results.md',
+  });
+  assert.equal(findings[0].severity, null);
+});
+
+test('findingBlocksOutsideSection names a severity-bearing block and its section', () => {
+  const markdown = `# Audit
+
+## Triage Summary
+
+### Quick Wins (Low Effort, High Impact)
+- Tighten the retry bound.
+
+### Stray finding
+- **Severity:** High
+- **Location:** \`src/a.js\`
+
+\`\`\`markdown
+### Quoted skeleton
+- **Severity:** Medium
+\`\`\`
+
+## Detailed Findings
+
+### Real finding
+- **Severity:** Low
+`;
+  assert.deepEqual(findingBlocksOutsideSection(markdown), [
+    { title: 'Stray finding', section: 'Triage Summary' },
+  ]);
+});
+
+test('findingBlocksOutsideSection reports every block of a report with no findings section', () => {
+  const markdown = `### Before any section
+- **Impact / Severity:** High
+
+## Findings
+
+#### Nested
+- **Impact:** Medium
+`;
+  assert.deepEqual(findingBlocksOutsideSection(markdown), [
+    { title: 'Before any section', section: '(no section)' },
+    { title: 'Nested', section: 'Findings' },
+  ]);
 });

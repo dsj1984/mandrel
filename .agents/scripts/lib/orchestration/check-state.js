@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/check-state.js
 /**
  * check-state.js — the one CI check-state classifier and rerun rule; the
  * merge wait and recovery watch keep separate sources but adapt through here

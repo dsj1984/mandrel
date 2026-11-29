@@ -580,34 +580,20 @@ describe('ci-contract.md — required-check contexts match the ruleset (Story #4
     }
   });
 
-  it('does not present the .agentrc.json requiredChecks names as contexts', () => {
-    // The failure this guards is the one that motivated Story #4785: telling an
-    // operator to require `lint` / `test` produces contexts no workflow reports,
-    // and removing the ruleset to unstick it leaves `trust-ci` ungated.
+  it('states that the .agentrc.json requiredChecks names are live contexts', () => {
+    // Bootstrap registers each name as a required context; a name no workflow
+    // reports holds every PR forever.
     const agentrc = JSON.parse(read('.agentrc.json'));
-    const localLabels = agentrc.github.branchProtection.requiredChecks.map(
-      (c) => c.name,
-    );
     const contexts = new Set(liveContexts());
-    const notContexts = localLabels.filter((name) => !contexts.has(name));
-    assert.ok(
-      notContexts.length > 0,
-      'expected at least one requiredChecks label that is not a live context',
-    );
-
-    const md = read('docs/ci-contract.md');
+    const notContexts = agentrc.github.branchProtection.requiredChecks
+      .map((c) => c.name)
+      .filter((name) => !contexts.has(name));
+    assert.deepEqual(notContexts, []);
     assert.match(
-      md,
-      /`requiredChecks` names are NOT check contexts/,
-      'ci-contract.md must state outright that the .agentrc.json names are local labels',
+      read('docs/ci-contract.md'),
+      /`requiredChecks` names ARE check contexts/,
+      'ci-contract.md must state that the .agentrc.json names are contexts',
     );
-    for (const label of notContexts) {
-      assert.ok(
-        md.includes(`there is no \`${label}\` context`) ||
-          md.includes(`no \`${label}\` context`),
-        `ci-contract.md must say there is no \`${label}\` check context`,
-      );
-    }
   });
 });
 

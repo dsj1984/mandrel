@@ -19,7 +19,9 @@ function defaultReraise(signal) {
   if (process.listenerCount(signal) > 0) return;
   try {
     process.kill(process.pid, signal);
-  } catch {}
+  } catch {
+    // best-effort: the process may already be exiting.
+  }
 }
 
 /** Append-only sink; on any fs failure `finish` rewrites from the tail. */
@@ -35,7 +37,9 @@ function openSink(file, fsImpl) {
     if (fd === null) return;
     try {
       fsImpl.closeSync(fd);
-    } catch {}
+    } catch {
+      // best-effort: a close failure leaves nothing to recover.
+    }
     fd = null;
   };
   let broken = fd === null;
@@ -64,7 +68,9 @@ function openSink(file, fsImpl) {
       const head = output && tail ? `${output}\n` : output;
       try {
         fsImpl.writeFileSync(file, `${head}${tail}`, 'utf8');
-      } catch {}
+      } catch {
+        // best-effort: the evidence log is advisory, never a failed step.
+      }
     },
   };
 }

@@ -23,6 +23,7 @@ import { describe, it } from 'node:test';
 
 import { makeTempDir } from '../../test-temp.js';
 import { loadIssuesFile, normaliseIssueHit } from '../issues-file.js';
+import { loadProvider } from '../provider-adapter.js';
 
 /** Read a literal payload through the loader without touching disk. */
 function loadLiteral(payload, filePath = 'issues.json') {
@@ -57,6 +58,7 @@ describe('normaliseIssueHit collapses every state spelling', () => {
     assert.deepEqual(normaliseIssueHit({ number: 3 }), {
       number: 3,
       state: 'open',
+      stateReason: null,
       title: '',
       body: '',
     });
@@ -85,8 +87,20 @@ describe('loadIssuesFile accepts a raw host-fetched list', () => {
     );
 
     assert.deepEqual(issues, [
-      { number: 4182, state: 'open', title: 'sqli in login', body: 'footer' },
-      { number: 4076, state: 'closed', title: '', body: 'b' },
+      {
+        number: 4182,
+        state: 'open',
+        stateReason: null,
+        title: 'sqli in login',
+        body: 'footer',
+      },
+      {
+        number: 4076,
+        state: 'closed',
+        stateReason: 'not_planned',
+        title: '',
+        body: 'b',
+      },
     ]);
   });
 
@@ -114,7 +128,7 @@ describe('loadIssuesFile accepts a raw host-fetched list', () => {
     );
 
     assert.deepEqual(loadIssuesFile(filePath), [
-      { number: 9, state: 'open', title: '', body: 'f' },
+      { number: 9, state: 'open', stateReason: null, title: '', body: 'f' },
     ]);
   });
 
@@ -160,5 +174,39 @@ describe('loadIssuesFile refuses an unusable corpus outright', () => {
 
   it('rejects a JSON null', () => {
     assert.throws(() => loadLiteral('null'), /holds null, not a JSON array/);
+  });
+});
+
+describe('normaliseIssueHit carries the close reason', () => {
+  it('reads snake-case and camel-case spellings in any letter case', () => {
+    const reasonOf = (hit) =>
+      normaliseIssueHit({ number: 5, ...hit }).stateReason;
+    assert.equal(reasonOf({ state_reason: 'completed' }), 'completed');
+    assert.equal(reasonOf({ state_reason: 'NOT_PLANNED' }), 'not_planned');
+    assert.equal(reasonOf({ stateReason: 'DUPLICATE' }), 'duplicate');
+    assert.equal(reasonOf({ stateReason: 'Completed' }), 'completed');
+  });
+
+  it('reads any other value, or none, as null', () => {
+    const reasonOf = (hit) =>
+      normaliseIssueHit({ number: 6, ...hit }).stateReason;
+    assert.equal(reasonOf({ state_reason: 'reopened' }), null);
+    assert.equal(reasonOf({ state_reason: null }), null);
+    assert.equal(reasonOf({}), null);
+  });
+
+  it('reaches the router from the label listing and the search port', async () => {
+    const raw = [{ number: 7, state: 'closed', state_reason: 'COMPLETED' }];
+    const adapter = await loadProvider({
+      resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
+      createProviderImpl: () => ({
+        searchIssues: async () => raw,
+        listIssuesByLabel: async () => raw,
+      }),
+    });
+    const listed = await adapter.listAuditIssues(['audit::security']);
+    const searched = await adapter.findIssuesByFingerprint('a'.repeat(40));
+    assert.equal(listed[0].stateReason, 'completed');
+    assert.equal(searched[0].stateReason, 'completed');
   });
 });

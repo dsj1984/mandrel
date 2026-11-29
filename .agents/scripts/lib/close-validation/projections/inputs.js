@@ -1,4 +1,3 @@
-// .agents/scripts/lib/close-validation/projections/inputs.js
 /** Shared argument validator for the close-validation projections. */
 
 /**

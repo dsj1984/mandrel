@@ -1,4 +1,3 @@
-// .agents/scripts/lib/source-text/strip-js-comments.js
 /**
  * The one string-literal-aware JS comment stripper, for guards that grep for
  * a pattern in real code (so a guard's own rationale cannot satisfy it).

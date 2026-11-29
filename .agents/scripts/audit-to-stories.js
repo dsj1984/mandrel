@@ -113,6 +113,13 @@ async function runAuto(
       .flatMap((c) => c.matchedIssues ?? [])
       .map((i) => i.number)
       .filter((n) => typeof n === 'number'),
+    // Filed groups whose location a completed Story already covered.
+    priorIssues: byAction.create
+      .filter((c) => c.priorIssues?.length > 0)
+      .map((c) => ({
+        groupKey: c.group?.groupKey,
+        issues: c.priorIssues.map((i) => i.number),
+      })),
   };
 
   return { summary, stories };

@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/block-class-recovery.js
 /**
  * block-class-recovery.js — who clears each terminal block class: the
  * delivering session (`agent`) or a human (`operator`).

@@ -8,11 +8,11 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseStandardCliArgs } from './lib/cli/standard-args.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { formatGeneratedJson } from './lib/format-generated-json.js';
 import { Logger } from './lib/Logger.js';
+import { PROJECT_ROOT } from './lib/project-root.js';
 import { parseSkill } from './lib/skills/parse-skill.js';
 import {
   diffManifests,
@@ -29,16 +29,6 @@ import {
 import { toPosix } from './lib/util/paths.js';
 
 const GENERATOR_ID = 'generate-skills-index.js@1';
-
-/**
- * Resolve the default repo root: the directory two levels up from this
- * script (i.e. `<repo>/.agents/scripts/generate-skills-index.js` →
- * `<repo>`).
- */
-function defaultRepoRoot() {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, '..', '..');
-}
 
 /** Unknown flags throw, for runAsCli to surface. */
 export function parseArgs(argv) {
@@ -226,7 +216,7 @@ export function run({ argv = [], now = new Date(), repoRoot } = {}) {
   }
   const root = parsed.root
     ? path.resolve(parsed.root)
-    : (repoRoot ?? defaultRepoRoot());
+    : (repoRoot ?? PROJECT_ROOT);
   const outPath = resolveOutPath(root, parsed.out);
   const fresh = buildManifest(root, { nowIso: now.toISOString() });
   const { localFresh, localOutPath } = buildLocalPlan(root, now);

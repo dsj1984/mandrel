@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/remote-verifier.js
 /**
  * remote-verifier.js — verified "is there a live, pushable remote?" evidence
  * for the delivery entry seams, so the workflow branches on

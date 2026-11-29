@@ -1,4 +1,3 @@
-// .agents/scripts/lib/close-validation/projections/advisories.js
 /**
  * The projection layer's single call site, run once after the gate chain
  * passes; owns every per-kind concern. Advisory only — nothing here can fail

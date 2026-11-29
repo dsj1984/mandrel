@@ -1,5 +1,3 @@
-// .agents/scripts/lib/skills/skills-index.js
-//
 // Shared I/O for the two skills manifests (payload and local zone). They are
 // read, compared and audited identically but never merged: the shipped one is
 // compared byte-for-byte against the installed package.

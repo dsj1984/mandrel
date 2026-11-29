@@ -7,6 +7,7 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { describe, it } from 'node:test';
 
 import {
@@ -38,6 +39,55 @@ describe('parseFlags', () => {
     const flags = parseFlags(['extra', '--owner', 'acme', 'positional']);
     assert.equal(flags.owner, 'acme');
     assert.equal(Object.keys(flags).length, 1);
+  });
+});
+
+const scriptText = (rel) =>
+  fs.readFileSync(
+    new URL(`../../.agents/scripts/${rel}`, import.meta.url),
+    'utf8',
+  );
+
+/** `--help` flags of bootstrap.js; a `<placeholder>` marks a string flag. */
+function helpFlags() {
+  const help = /const HELP = `([\s\S]*?)`;/.exec(scriptText('bootstrap.js'))[1];
+  const out = { string: [], boolean: [] };
+  for (const [, name, arg] of help.matchAll(/^ {2}--([a-z-]+)( <)?/gm)) {
+    out[arg ? 'string' : 'boolean'].push(name);
+  }
+  return out;
+}
+
+/** The `KNOWN_FLAGS` literal in prompt.js, read as source. */
+function knownFlags() {
+  const literal = /const KNOWN_FLAGS = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(
+    scriptText('lib/bootstrap/prompt.js'),
+  )[1];
+  const list = (key) =>
+    [
+      ...new RegExp(`${key}: \\[([^\\]]*)\\]`)
+        .exec(literal)[1]
+        .matchAll(/'([a-z-]+)'/g),
+    ].map((m) => m[1]);
+  return { string: list('string'), boolean: list('boolean') };
+}
+
+describe('KNOWN_FLAGS parity with the bootstrap --help block', () => {
+  it('declares exactly the flags --help documents, typed the same way', () => {
+    const help = helpFlags();
+    const known = knownFlags();
+    assert.deepEqual([...known.string].sort(), [...help.string].sort());
+    assert.deepEqual([...known.boolean].sort(), [...help.boolean].sort());
+  });
+
+  it('parses every documented flag by its documented type', () => {
+    const help = helpFlags();
+    for (const name of help.boolean) {
+      assert.equal(parseFlags([`--${name}`, 'x'])[name], true, name);
+    }
+    for (const name of help.string) {
+      assert.equal(parseFlags([`--${name}`, 'x'])[name], 'x', name);
+    }
   });
 });
 

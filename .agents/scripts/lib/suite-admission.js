@@ -208,7 +208,9 @@ function liveReservation(dir, name, probe) {
 function unlinkQuietly(file, fsImpl) {
   try {
     fsImpl.unlinkSync(file);
-  } catch {}
+  } catch {
+    // best-effort: an absent file is already the wanted state.
+  }
 }
 
 /** @returns {object|null} the live legacy holder, if any. */

@@ -242,20 +242,17 @@ than restating it:
 
 A second confusion is worth stating just as plainly:
 
-> **`.agentrc.json` `requiredChecks` names are NOT check contexts.** The
-> `github.branchProtection.requiredChecks` entries are `{ name, cmd }` pairs —
-> `name` is a **local label** for a command the bootstrap/verification path
-> runs on your machine (`lint` → `npm run lint`, `test` → `npm test`,
-> `baselines` → `node .agents/scripts/check-baselines.js`). GitHub reports a
-> status under the *job's display name*, which is a different string:
-> `npm run lint` runs **inside** the job GitHub reports as `baselines` and the
-> test suite inside `Validate and Test`, so there is
-> no `lint` context and no `test` context to require. Configuring branch protection from the `.agentrc.json` names would
-> register up to two contexts that no workflow ever reports — GitHub would
-> hold every PR forever, or, if the ruleset were removed to unstick it, leave
-> the `trust-ci` arm with nothing to gate. Read the contexts off the live
-> ruleset (`gh api repos/{owner}/{repo}/rulesets`) or the job `name:` fields
-> in `.github/workflows/`, never off `.agentrc.json`.
+> **`.agentrc.json` `requiredChecks` names ARE check contexts.** The
+> bootstrap registers each `github.branchProtection.requiredChecks` `name` as
+> a required status-check context, so a name must be the *job's display name*
+> GitHub reports, not a label for the command it runs. Mandrel's own
+> `.agentrc.json` lists the live ruleset's contexts (`Validate and Test`,
+> `Dependency Audit`, `baselines`, the two `install (…)` legs, `Windows
+> Smoke`), pinned to `.github/ruleset.json` by
+> `tests/agentrc-required-checks.test.js`. The shipped default
+> (`lint`, `test`, `baselines`) is a consumer default: kept on a CI that
+> reports no `lint` or `test` job, it registers contexts no workflow ever
+> reports and GitHub holds every PR forever.
 
 Consumers who cannot guarantee a live required-check set should set
 `delivery.ci.autoMerge: "strict"`, which restores the prior clean-sprint

@@ -17,12 +17,21 @@
     "operatorHandle": "@[USERNAME]",
     "branchProtection": {
       "requiredChecks": [
-        { "name": "lint", "cmd": ["npm", "run", "lint"] },
-        { "name": "test", "cmd": ["npm", "test"] },
+        { "name": "Validate and Test", "cmd": ["npm", "test"] },
+        {
+          "name": "Dependency Audit",
+          "cmd": ["node", "scripts/check-npm-audit.js"]
+        },
         {
           "name": "baselines",
           "cmd": ["node", ".agents/scripts/check-baselines.js"]
-        }
+        },
+        { "name": "install (npm / ubuntu-latest)", "cmd": ["npm", "ci"] },
+        {
+          "name": "install (yarn / windows-latest)",
+          "cmd": ["yarn", "install"]
+        },
+        { "name": "Windows Smoke", "cmd": ["npm", "run", "test:quick"] }
       ]
     }
   },

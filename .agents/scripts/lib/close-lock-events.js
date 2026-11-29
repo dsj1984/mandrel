@@ -15,7 +15,9 @@ const EVENT_KINDS = new Set(['lock-wait', 'suite-timings', 'lock-progress']);
 function appendEvent(file, event, fsImpl) {
   try {
     fsImpl.appendFileSync(file, `${JSON.stringify(event)}\n`);
-  } catch {}
+  } catch {
+    // best-effort: telemetry only; a lost event never fails the run.
+  }
 }
 
 function parseEventLine(line) {
@@ -43,7 +45,9 @@ export function createLockEventChannel({
     dispose() {
       try {
         fsImpl.rmSync(file, { force: true });
-      } catch {}
+      } catch {
+        // best-effort: a leftover temp file is harmless.
+      }
     },
   };
 }

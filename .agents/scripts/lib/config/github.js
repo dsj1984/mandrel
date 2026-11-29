@@ -5,7 +5,10 @@
 
 import { isObject } from '../json-utils.js';
 
-/** Keep in sync with the job names in `.github/workflows/ci.yml`. */
+/**
+ * A consumer default naming checks a typical consumer CI produces; it is not
+ * a copy of Mandrel's own CI, whose names live in its `.agentrc.json`.
+ */
 export const DEFAULT_REQUIRED_CHECKS = Object.freeze([
   Object.freeze({
     name: 'lint',

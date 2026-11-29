@@ -47,7 +47,8 @@ They remain read-only emitters of audit reports.
 
 Run the CLI in `--scan` mode against the resolved glob. It parses every
 finding block, normalises the fields (`Severity` / `Impact` are
-both recognised; `Dimension` / `Category` likewise), and extracts file
+both recognised, as is the combined `Impact / Severity` label in either order,
+spaced or not; `Dimension` / `Category` likewise), and extracts file
 paths mentioned in the body, and stamps each finding with a stable sha1
 fingerprint via the shared
 [`lib/findings/route-finding.js`](../scripts/lib/findings/route-finding.js)
@@ -68,9 +69,13 @@ rather than re-parsing the reports.
 `Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>` in its
 Executive Summary; the scan compares that line with what it parsed and carries
 each disagreement on `summary.reportFailures[]` (`missing-tally`,
-`tally-mismatch`, `unresolved-severity`), printed to stderr before `--scan`
-returns its plan. A mis-parsed report is never a clean audit: re-run the lens
-rather than file from it. Over older reports predating the mandate,
+`tally-mismatch`, `unresolved-severity`, `finding-outside-section`), printed to
+stderr before `--scan` returns its plan. `finding-outside-section` names each
+`###` / `####` block that carries a severity bullet but sits outside
+`## Detailed Findings` (`titles[]` with the `sections[]` they sit under); it is
+never parsed into a finding, whatever the tally says. A mis-parsed report is
+never a clean audit: re-run the lens or move the block rather than file from
+it. Over older reports predating the mandate,
 `--scan --allow-missing-tally` downgrades **only** `missing-tally` to a
 warning.
 
@@ -104,7 +109,8 @@ showing:
 
 - one row per group (`group.title`, `group.dimensions.join(', ')`,
   `group.severity`, file count, finding count, and `action` —
-  `create` / `skip-open #N` / `skip-reoccurring #N`).
+  `create` / `skip-open #N` / `skip-reoccurring #N`; a `create` whose
+  classification carries `priorIssues` reads `create (prior #N)`).
 - a tally line: `"M groups → K new, J already tracked, L re-occurring"`.
 - an `Edges` table listing dependency edges (group → group via file).
 
@@ -291,17 +297,23 @@ helper (`routeFinding`) — the same dedup/route entrypoint `qa-explore`
 consumes — and maps its `decision` onto the group's action verdict in
 the `classifications` array:
 
-- **`create`** ← `routeFinding` returned `new`: no existing Issue's
-  fingerprint footer references any of this group's finding shas.
-  Eligible.
+- **`create`** ← `routeFinding` returned `new`: no existing Issue confirms
+  any of this group's findings. Eligible. A closed Issue that matches only by
+  semantic key and was closed `completed` or `duplicate` does not confirm —
+  the fix landed, or a claimant holds the verdict — so a finding there now is
+  new or a regression; the classification names it on `priorIssues`
+  (`{ number, state, stateReason }`) and `summary.createWithPriorIssues`
+  counts such groups.
 - **`skip-open`** ← `routeFinding` returned `update-existing` (or
   `duplicate`): an open Issue already tracks at least one of the
   group's findings. The decision surfaces the matched Issue number; the
   operator decides whether to comment "Re-detected on <date>" via
   `--update` semantics (manual for now).
 - **`skip-reoccurring`** ← `routeFinding` returned
-  `regression-of-closed`: every match is in a closed Issue. The group
-  is skipped by default; flag in the Phase 7 summary so the operator
+  `regression-of-closed`: every match is in a closed Issue — one carrying
+  the finding's fingerprint (whatever its close reason), or a semantic-key
+  neighbour closed `not_planned` or with no close reason in the corpus. The
+  group is skipped by default; flag in the Phase 7 summary so the operator
   can decide whether to reopen.
 
 `routeFinding` reads open + closed issues through two ports, which **both run
@@ -339,8 +351,11 @@ node .agents/scripts/audit-to-stories.js --scan --no-provider \
 ```
 
 Real `skip-open` / `skip-reoccurring` classifications come back. The corpus is
-normalised on load, so a raw list result works as-is; only `number` and `body`
-are read. An unreadable file is a hard error, never a silent fall-back to an
+normalised on load, so a raw list result works as-is; only `number`, `state`,
+`state_reason` and `body` are read. Keep `state_reason` (`stateReason` in any
+case also works): without it a closed semantic-key neighbour always confirms,
+so a finding at a file whose Story already shipped is skipped instead of
+filed. An unreadable file is a hard error, never a silent fall-back to an
 unchecked run; an **empty** array — a valid first sweep — is reported with its
 count so it cannot pass for a failed fetch.
 
@@ -349,10 +364,12 @@ count so it cannot pass for a failed fetch.
 There is no ledger. Every verdict a cross-run record could hold is derived from
 live GitHub state through the provenance footers each filed Story carries: an
 **open** Issue whose `audit-fingerprints` / `audit-semantic-keys` footer matches
-a finding classifies it `skip-open`; a **closed** one — completed or
-`not_planned` — classifies it `skip-reoccurring`, skipped by default and
-surfaced in the summary; a finding reworded at an unmoved location still
-matches on its semantic key. So a run commits nothing and opens no PR of its
+a finding classifies it `skip-open`; a **closed** one carrying its fingerprint
+classifies it `skip-reoccurring`, skipped by default and surfaced in the
+summary. A finding reworded at an unmoved location still matches on its
+semantic key while that Issue is open or was closed `not_planned`; once it was
+closed `completed` or `duplicate` the key is context only, and the group is
+filed with the Issue named on `priorIssues`. So a run commits nothing and opens no PR of its
 own; the footers stamped at filing time (Phase 5a's carry, Phase 5b's
 `fingerprintFooter`) are the whole of what the next sweep remembers.
 
@@ -432,7 +449,8 @@ from `--severity` (default `high`), applies the two-stage dedup, and prints a
 run-summary JSON (create / skip-open / skip-reoccurring tallies, the
 `create`-classified group keys the `--ids` map is built from, plus the
 re-detected open Issue numbers an operator may want a "re-detected" comment
-on). It opens no Issues and writes no file itself; file the `create` groups
+on, and `priorIssues` — each `create` group a completed or superseded Story
+already covered, with that Issue's number). It opens no Issues and writes no file itself; file the `create` groups
 with their fingerprint footers and run Phase 5c. `--dry-run` emits only the
 summary.
 

@@ -47,8 +47,8 @@
     {
       "path": ".agents/scripts/generate-skills-index.js",
       "duplicatedLines": 12,
-      "totalLines": 254,
-      "percentage": 4.72
+      "totalLines": 244,
+      "percentage": 4.92
     },
     {
       "path": ".agents/scripts/lib/audit-exceptions/adapters/inline-suppressions.js",
@@ -292,9 +292,9 @@
     },
     {
       "path": ".agents/scripts/validate-skills.js",
-      "duplicatedLines": 32,
-      "totalLines": 242,
-      "percentage": 13.22
+      "duplicatedLines": 12,
+      "totalLines": 200,
+      "percentage": 6
     },
     {
       "path": "lib/cli/doctor-checks/toolchain.js",

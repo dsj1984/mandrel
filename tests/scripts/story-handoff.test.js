@@ -2302,6 +2302,25 @@ describe('story-handoff — the credited-run evidence log streams live (Story #5
     assert.equal(exitCode, 0);
     assert.equal(h.readEvidence(), `MARKER_A\n${CAPTURE_SIGNAL}`);
   });
+
+  test('an evidence log whose every write and close fails never fails the run', async () => {
+    const go = path.join(tempRoot, 'go-all-fail');
+    writeFileSync(go, '');
+    const h = streamHarness(
+      gatedChild(go, 'MARKER_A\n', `${CAPTURE_SIGNAL}\n`),
+    );
+    const fail = () => {
+      throw new Error('EIO');
+    };
+    h.deps.evidenceFs = {
+      openSync: () => 99,
+      writeSync: fail,
+      closeSync: fail,
+      writeFileSync: fail,
+    };
+    const { exitCode } = await h.run();
+    assert.equal(exitCode, 0);
+  });
 });
 
 /**

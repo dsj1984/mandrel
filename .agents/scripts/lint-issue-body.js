@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// .agents/scripts/lint-issue-body.js
 /**
  * Drift guard between the generated Issue Forms and the Story-body parser:
  * a human-filed Story whose body does not round-trip gets an informational
