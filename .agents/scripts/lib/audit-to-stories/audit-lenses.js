@@ -12,6 +12,7 @@
  */
 export const AUDIT_LENSES = Object.freeze([
   'accessibility',
+  'adrs',
   'architecture',
   'baselines',
   'clean-code',
