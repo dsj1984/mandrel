@@ -83,13 +83,7 @@ export function resolveFormatExtensions(formats, requireFn = require) {
   );
 }
 
-/**
- * Refuses a format name the installed jscpd does not know, which jscpd 4
- * would otherwise skip silently.
- *
- * @param {unknown} formats
- * @param {NodeJS.Require} [requireFn] substitutes the module resolver
- */
+/** jscpd 4 skips an unknown format silently; refuse it instead. */
 function assertKnownFormats(formats, requireFn = require) {
   if (!Array.isArray(formats) || formats.length === 0) return;
   const jscpd = loadJscpd(requireFn);
@@ -105,23 +99,11 @@ function assertKnownFormats(formats, requireFn = require) {
   }
 }
 
-/**
- * jscpd 4's format table. The tokenizer is resolved through jscpd: it is
- * transitive, so pnpm-isolated installs do not hoist it.
- *
- * @param {NodeJS.Require} requireFn
- * @returns {Record<string, { exts: string[] }>}
- */
+/** Resolved through jscpd: pnpm-isolated installs do not hoist the tokenizer. */
 function tokenizerFormats(requireFn) {
   return createRequire(requireFn.resolve('jscpd'))('@jscpd/tokenizer').FORMATS;
 }
 
-/**
- * The format names a jscpd 5 binary lists; none when it cannot run.
- *
- * @param {{ runJscpd?: Function }} jscpd
- * @returns {Set<string>}
- */
 function binaryFormatNames(jscpd) {
   if (typeof jscpd?.runJscpd !== 'function') return new Set();
   const { stdout } = jscpd.runJscpd(['--list', '--no-colors'], {
@@ -155,10 +137,6 @@ export function resolveDetectClones(requireFn = require) {
   );
 }
 
-/**
- * @param {object} jscpd the loaded module
- * @returns {((opts: object) => Promise<Array<object>>) | null} null for an unsupported major
- */
 function detectFor(jscpd) {
   if (typeof jscpd?.detectClones === 'function') return jscpd.detectClones;
   if (typeof jscpd?.runJscpd === 'function') {
@@ -168,15 +146,9 @@ function detectFor(jscpd) {
 }
 
 /**
- * Runs the jscpd 5 binary over the major-4 `detectClones` options and returns
- * its clones in the major-4 shape. The binary runs in the canonical `cwd`
- * (real, 8.3 names expanded) with every scan path and ignore glob relative to
- * it, one glob per `--ignore` (it splits a value on commas); reported paths
- * are canonicalised the same way before they are made relative.
- *
- * @param {(args: string[], options: object) => { status: number|null, stderr: string, error?: Error }} runJscpd
- * @param {{ path: string[], cwd: string, format: string[], minTokens: number, ignore: string[], canonicalize?: (p: string) => string }} opts
- * @returns {Promise<Array<object>>}
+ * jscpd 5 over the major-4 options, returning major-4 clones. It runs in the
+ * canonical cwd with relative paths and one glob per `--ignore` (it splits on
+ * commas); reported paths are canonicalised before being made relative.
  */
 async function detectWithBinary(runJscpd, opts) {
   const canonicalize = opts.canonicalize ?? canonicalPath;
@@ -236,13 +208,11 @@ function binaryArgs({ path: paths, cwd, format, minTokens, ignore }, outDir) {
   ];
 }
 
-/** The Windows extended-length prefix (`//?/`, `\\?\`) jscpd 5 reports. */
 const EXTENDED_LENGTH_PREFIX = /^(?:\/\/|\\\\)\?[/\\]/;
 
-/** A drive-letter path, relativised with win32 rules on any host. */
 const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[/\\]/;
 
-/** POSIX `target` relative to `root`; win32 rules (case-insensitive) for a drive path. */
+/** Win32 rules (case-insensitive) for a drive path, on any host. */
 function relativeToRoot(target, root) {
   if (typeof target !== 'string') return target;
   const bare = stripLongPathPrefix(target);
