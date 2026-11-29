@@ -1,10 +1,12 @@
 /**
- * jscpd 4 globs against process.cwd(), not its `cwd` option. Real jscpd over
- * two divergent trees pins that a scan reads the `cwd` tree only.
+ * jscpd 4 globs against process.cwd(), not its `cwd` option. Real jscpd (the
+ * installed major) over two divergent trees pins that a scan reads the `cwd`
+ * tree only.
  */
 
 import assert from 'node:assert/strict';
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import {
@@ -202,10 +204,39 @@ describe('scanDuplication — cwd differs from process.cwd() (Story #5636)', () 
 });
 
 describe('resolveFormatExtensions (Story #5849)', () => {
-  it("reads each format's extensions from jscpd's own table", () => {
-    const exts = resolveFormatExtensions(['python']);
-    assert.ok(exts.has('.py'));
-    assert.equal(exts.has('.ts'), false);
+  it("reads each format's extensions from jscpd 4's own table", () => {
+    const root = makeTempDir('mandrel-jscpd4-fixture-');
+    try {
+      const pkg = (name, body) => {
+        const dir = path.join(root, 'node_modules', name);
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name }));
+        writeFileSync(path.join(dir, 'index.js'), body);
+      };
+      pkg('jscpd', 'exports.detectClones = async () => [];');
+      pkg(
+        '@jscpd/tokenizer',
+        "exports.FORMATS = { python: { exts: ['py', 'PYW'] } };",
+      );
+      const requireFn = createRequire(path.join(root, 'entry.js'));
+      assert.deepEqual(
+        [...resolveFormatExtensions(['python'], requireFn)],
+        ['.py', '.pyw'],
+      );
+      assert.throws(
+        () => resolveFormatExtensions(['klingon'], requireFn),
+        /unknown jscpd format\(s\).*klingon/,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a known format under jscpd 5, which publishes no extension table', () => {
+    assert.throws(
+      () => resolveFormatExtensions(['python']),
+      /additionalFormats \(python\) needs jscpd 4/,
+    );
   });
 
   it('returns no extensions for no formats, without loading jscpd', () => {

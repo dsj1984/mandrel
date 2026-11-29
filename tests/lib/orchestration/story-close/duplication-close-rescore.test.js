@@ -292,24 +292,25 @@ describe('runDuplicationCloseRescore — named skips (AC-2)', () => {
     );
   });
 
-  test('a changed .py file is re-scored only once python is configured (Story #5849)', async () => {
+  test('a changed .py file is a named skip under jscpd 5, which cannot map python to extensions', async () => {
     const pyOnly = () => gitStub({ changed: 'src/a.py' });
     assert.equal((await stubbed({ git: pyOnly() })).reason, 'no-changed-files');
-    const scoped = [];
     const python = {
       delivery: {
         quality: { gates: { duplication: { additionalFormats: ['python'] } } },
       },
     };
-    await stubbed({
+    let refreshed = false;
+    const result = await stubbed({
       git: pyOnly(),
       config: python,
-      refreshBaseline: async ({ scopeFiles }) => {
-        scoped.push(...scopeFiles);
+      refreshBaseline: async () => {
+        refreshed = true;
         return { wrote: false };
       },
     });
-    assert.deepEqual(scoped, ['src/a.py']);
+    assert.match(String(result.reason), /needs jscpd 4/);
+    assert.equal(refreshed, false);
   });
 
   test('a disabled gate skips; an unreadable config is a named skip', async () => {
