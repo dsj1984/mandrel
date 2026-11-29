@@ -339,7 +339,7 @@ test('a failing coverage gate surfaces its own exit code', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Story #6193 — CI shards the suite and scores the merged dumps once.
+// CI shards the suite and scores the merged dumps once.
 // ---------------------------------------------------------------------------
 
 function recordPipeline(argv, { seedDumps = false } = {}) {

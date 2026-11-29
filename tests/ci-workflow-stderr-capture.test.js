@@ -103,7 +103,7 @@ test('the Windows leg is where the win32-gated guard runs', () => {
 });
 
 // Story #5866 — the required `Windows Smoke` check is an ubuntu fan-in over
-// the Windows shard jobs (four since Story #6193).
+// the four Windows shard jobs.
 test('the Windows Smoke fan-in fails unless every shard succeeded', () => {
   const { jobs } = load(readFileSync(CI_WORKFLOW, 'utf8'));
   const fanIn = jobs['windows-smoke'];
@@ -134,7 +134,7 @@ test('the shard job splits the quick tier across four Windows runners', () => {
   assert.equal(shardOne.length, 4);
 });
 
-// Story #6193 — `Validate and Test` is a fan-in over three coverage shards
+// `Validate and Test` is a fan-in over three coverage shards
 // that ship raw V8 dumps; it scores the merged set once.
 test('the coverage suite runs as a three-shard matrix that ships raw dumps', () => {
   const { jobs } = load(readFileSync(CI_WORKFLOW, 'utf8'));

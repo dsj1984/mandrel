@@ -21,18 +21,18 @@ concurrency:
 
 jobs:
   validate-shard:
-    # The suite half of the required `Validate and Test` check. Story #6193
-    # split it across three ubuntu runners: measured 2026-11-28 over five
+    # The suite half of the required `Validate and Test` check, split
+    # across three ubuntu runners: measured 2026-11-28 over five
     # runs, the whole job took 126-213s and its coverage step 111-190s (the
     # same 928-file suite ran in 112s and 179s four minutes apart), which set
     # the CI critical path. Each shard runs `--shard <i>/3` of the suite and
     # uploads its raw V8 dumps unscored; the `validate` fan-in below merges
     # them and runs `c8 report` plus the coverage gate (about 6s) once.
-    # Windows was removed from this leg in #1270 (c8/timing flap with no
+    # Windows was removed from this leg long ago (c8/timing flap with no
     # source defects); the `windows-smoke` job below is the Windows leg.
     name: Validate and Test (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # Story #4936: a job without a timeout inherits GitHub's 360-minute
+    # A job without a timeout inherits GitHub's 360-minute
     # default, and a deadlock then withholds the failing check's logs for six
     # hours. 20 minutes is ample over the node-pty build plus a third of the
     # suite while still catching a hang fast.
@@ -607,9 +607,9 @@ jobs:
     # reintroducing the c8/timing baseline flap that retired the full Windows
     # matrix leg (#1270).
     #
-    # Story #5866 moved the quick tier into one in-process `run()` split
+    # The quick tier runs as one in-process `run()` split
     # across runners with `--shard`; shard 1 also carries the one-off checks.
-    # Story #6193 went from two shards to four: measured 2026-11-28, the
+    # Four shards, not two: measured 2026-11-28, the
     # slower of two shards took 144-248s (Fast Test Slice 110-197s, checkout
     # 7-12s, setup 18-28s), so the test step is the share more shards cut.
     name: Windows Smoke (shard ${{ matrix.shard }}/4)

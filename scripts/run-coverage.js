@@ -115,7 +115,7 @@ const MODE_ERROR =
   '[run-coverage] accepted: --shard <i>/<n> (1 ≤ i ≤ n) or --report-only, not both';
 
 /**
- * Parse the runner's argv. Positionals are ignored (Story #5065); a typo'd
+ * Parse the runner's argv. Positionals are ignored (they would run as tests); a typo'd
  * flag throws rather than falling through to an unsharded run.
  *
  * @param {string[]} argv
@@ -270,7 +270,7 @@ function runSuite({ spawn, repoRoot, coverageDir, v8Tmp, shard }) {
     cwd: repoRoot,
     stdio: 'inherit',
     // GIT_*-scrubbed: under a husky pre-push from a linked worktree the
-    // inherited GIT_DIR poisons fixture `git init` runs (#4580).
+    // inherited GIT_DIR poisons fixture `git init` runs.
     env: {
       ...armGitGuard(buildWebhookSafeTestEnv(process.env), process.env),
       NODE_V8_COVERAGE: v8Tmp,
