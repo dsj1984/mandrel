@@ -16,7 +16,7 @@ import {
   preparedFailureFields,
   prepareSourceForScoring,
 } from '../transpile.js';
-import { serveWorkerMessages } from './serve-worker-messages.js';
+import { errorText, serveWorkerMessages } from './serve-worker-messages.js';
 
 /**
  * Pure handler for one worker message (testable without a `Worker`).
@@ -48,24 +48,7 @@ export function handleCrapWorkerMessage(msg, _coverage, deps = {}) {
 
   const entry = item.coverageEntry ?? null;
 
-  // One envelope for every non-error outcome, so drop and success shapes
-  // cannot drift.
-  const reply = (result) => ({
-    kind: 'reply',
-    message: {
-      ok: true,
-      result: {
-        relPath,
-        skippedFileNoCoverage: false,
-        rows: null,
-        skippedMethodsNoCoverage: 0,
-        hasCoverageEntry: entry !== null,
-        resolvedMethods: 0,
-        totalMethods: 0,
-        ...result,
-      },
-    },
-  });
+  const reply = (result) => fileReply(relPath, entry, result);
 
   if (requireCoverage && entry === null) {
     return reply({ skippedFileNoCoverage: true, rows: [] });
@@ -99,16 +82,35 @@ export function handleCrapWorkerMessage(msg, _coverage, deps = {}) {
   );
 }
 
+/**
+ * One envelope for every non-error outcome, so drop and success shapes
+ * cannot drift.
+ */
+function fileReply(relPath, entry, result) {
+  return {
+    kind: 'reply',
+    message: {
+      ok: true,
+      result: {
+        relPath,
+        skippedFileNoCoverage: false,
+        rows: null,
+        skippedMethodsNoCoverage: 0,
+        hasCoverageEntry: entry !== null,
+        resolvedMethods: 0,
+        totalMethods: 0,
+        ...result,
+      },
+    },
+  };
+}
+
 function isWorkItem(item) {
   return (
     Boolean(item) &&
     typeof item.abs === 'string' &&
     typeof item.relPath === 'string'
   );
-}
-
-function errorText(err) {
-  return err && typeof err.message === 'string' ? err.message : String(err);
 }
 
 serveWorkerMessages(parentPort, handleCrapWorkerMessage);

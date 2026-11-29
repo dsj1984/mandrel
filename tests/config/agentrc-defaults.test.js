@@ -8,7 +8,6 @@ import {
   iterDefaultLeaves,
   lookupPath,
 } from '../../.agents/scripts/lib/config/defaults.js';
-import { deepEqual } from '../../.agents/scripts/lib/json-utils.js';
 
 const TEMPLATE_PATH = fileURLToPath(
   new URL('../../.agents/docs/agentrc-reference.json', import.meta.url),
@@ -90,24 +89,5 @@ describe('lookupPath', () => {
   it('returns present:true with value:null for an explicit null leaf', () => {
     const obj = { a: { b: null } };
     assert.deepEqual(lookupPath(obj, 'a.b'), { present: true, value: null });
-  });
-});
-
-describe('deepEqual', () => {
-  it('matches primitives and nulls', () => {
-    assert.ok(deepEqual(1, 1));
-    assert.ok(deepEqual(null, null));
-    assert.ok(!deepEqual(null, undefined));
-    assert.ok(!deepEqual(1, '1'));
-  });
-
-  it('compares arrays by element order', () => {
-    assert.ok(deepEqual([1, 2, 3], [1, 2, 3]));
-    assert.ok(!deepEqual([1, 2, 3], [3, 2, 1]));
-  });
-
-  it('compares objects by key/value', () => {
-    assert.ok(deepEqual({ a: 1, b: 2 }, { b: 2, a: 1 }));
-    assert.ok(!deepEqual({ a: 1 }, { a: 1, b: 2 }));
   });
 });

@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import {
   CLASSES,
   dirSizeBytes,
-  formatBytes,
   listProcessCwds,
   renderTable,
   runCleanWorktrees,
@@ -371,12 +370,6 @@ describe('clean-worktrees — helpers', () => {
     const live = await runCleanWorktrees({ ...deps, processCwds: [alias] });
     assert.equal(byPath(live)[paths.merged].class, CLASSES.MERGED_BRANCH);
     assert.equal(byPath(live)[paths.closed].reason, 'live-process');
-  });
-
-  it('formatBytes scales units', () => {
-    assert.equal(formatBytes(null), '-');
-    assert.equal(formatBytes(512), '512B');
-    assert.equal(formatBytes(10.4 * 1024 ** 3), '10.4GB');
   });
 
   it('listProcessCwds reads /proc on Linux, lsof on macOS, nothing on Windows', () => {

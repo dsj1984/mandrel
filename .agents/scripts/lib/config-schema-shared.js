@@ -1,16 +1,10 @@
 /**
  * Shell-injection pattern source (string form) used inside JSON Schema
- * `not.pattern` clauses. Kept as a string so the schema literal and the
- * regex form share one definition.
+ * `not.pattern` clauses.
  *
  * Matches `;`, `&`, `|`, backtick, or `$(`.
  */
 export const SHELL_INJECTION_PATTERN_STRING = '([;&|`]|\\$\\()';
-
-/**
- * Regex form of the lenient shell-injection pattern for runtime string checks.
- */
-export const SHELL_INJECTION_RE = new RegExp(SHELL_INJECTION_PATTERN_STRING);
 
 /**
  * Stricter shell metacharacter pattern for orchestration runtime values

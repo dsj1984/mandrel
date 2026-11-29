@@ -8,12 +8,18 @@
  */
 export function serveWorkerMessages(port, handle) {
   if (!port) return;
-  port.on('message', (msg) => {
-    const out = handle(msg);
-    if (out.kind === 'exit') {
-      port.close();
-      return;
-    }
-    port.postMessage(out.message);
-  });
+  port.on('message', (msg) => deliver(port, handle(msg)));
+}
+
+function deliver(port, out) {
+  if (out.kind === 'exit') port.close();
+  else port.postMessage(out.message);
+}
+
+/**
+ * @param {unknown} err
+ * @returns {string}
+ */
+export function errorText(err) {
+  return typeof err?.message === 'string' ? err.message : String(err);
 }

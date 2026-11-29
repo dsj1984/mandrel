@@ -168,8 +168,8 @@ The floors are declared in [`.agentrc.json`](../.agentrc.json) under
 `delivery.quality.gates.<gate>.floors.*` (the helper defaults are the
 table's left-hand column) and resolved at runtime by the shared
 helper [`lib/orchestration/check-baselines/phases/floors.js`](../.agents/scripts/lib/orchestration/check-baselines/phases/floors.js).
-All three gates run through `check-baselines.js` (coverage,
-maintainability, crap), which invokes the floors phase **after** the
+All four gates run through `check-baselines.js` (coverage,
+maintainability, crap, duplication), which invokes the floors phase **after** the
 ratchet decision so a file that's below floor but matched the (stale)
 baseline still trips the gate.
 

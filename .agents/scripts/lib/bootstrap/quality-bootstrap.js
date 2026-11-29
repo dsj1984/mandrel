@@ -9,8 +9,9 @@
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { getAgentrcDefaults, lookupPath } from '../config/defaults.js';
-import { deepEqual, isObject } from '../json-utils.js';
+import { isObject } from '../json-utils.js';
 import { ensureBaselineMergeDriver } from './baseline-merge-driver.js';
 import { readJsonIfExists, writeJson } from './json-io.js';
 
@@ -195,7 +196,7 @@ function mergeNestedKey(target, key, value, frameworkValue, keyPath, out) {
 }
 
 function seedLeafKey(target, key, value, frameworkValue, keyPath, out) {
-  if (deepEqual(value, frameworkValue)) {
+  if (isDeepStrictEqual(value, frameworkValue)) {
     out.skippedKeys.push(keyPath);
     return;
   }
