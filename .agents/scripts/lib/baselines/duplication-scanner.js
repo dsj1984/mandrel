@@ -194,16 +194,25 @@ async function detectWithBinary(runJscpd, opts) {
     const report = JSON.parse(
       readFileSync(path.join(outDir, 'jscpd-report.json'), 'utf8'),
     );
-    return clonesFromReport(report, realpathSync(opts.cwd));
+    return clonesFromReport(report, realCwd(opts.cwd));
   } finally {
     rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+/** `cwd`'s real path, or `cwd` itself when it cannot be resolved. */
+function realCwd(cwd) {
+  try {
+    return realpathSync(cwd);
+  } catch {
+    return cwd;
   }
 }
 
 function binaryArgs({ path: paths, cwd, format, minTokens, ignore }, outDir) {
   const ignoreArgs = ignore.flatMap((glob) => [
     '--ignore',
-    path.isAbsolute(glob) ? toPosix(path.relative(cwd, glob)) : glob,
+    relativeToRoot(glob, cwd),
   ]);
   return [
     '--min-tokens',
@@ -237,10 +246,34 @@ function clonesFromReport(report, root) {
   }));
 }
 
+/** The Windows extended-length prefix (`//?/`, `\\?\`) jscpd 5 puts on reported paths. */
+const EXTENDED_LENGTH_PREFIX = /^(?:\/\/|\\\\)\?[/\\]/;
+
+/** A drive-letter path, scored with win32 semantics on any host. */
+const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[/\\]/;
+
+/**
+ * POSIX path of `target` relative to `root`. A relative `target` (a glob,
+ * say) passes through; a Windows path, extended-length prefix stripped, is
+ * relativised with win32 rules so its separators and drive casing match.
+ *
+ * @param {string} target
+ * @param {string} root
+ * @returns {string}
+ */
+function relativeToRoot(target, root) {
+  if (typeof target !== 'string') return target;
+  const bare = target.replace(EXTENDED_LENGTH_PREFIX, '');
+  if (WINDOWS_DRIVE_PATH.test(bare)) {
+    return path.win32.relative(root, bare).replaceAll('\\', '/');
+  }
+  return relativisePath(bare, root);
+}
+
 function reportSide(file, root) {
   if (!file) return undefined;
   return {
-    sourceId: relativisePath(file.name, root),
+    sourceId: relativeToRoot(file.name, root),
     start: { line: file.startLoc?.line },
     end: { line: file.endLoc?.line },
   };

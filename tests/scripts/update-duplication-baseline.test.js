@@ -291,6 +291,38 @@ describe('duplication-scanner — jscpd 5 binary adapter', () => {
     assert.equal(args.at(-1), `${cwd}/src`);
   });
 
+  it('relativises a Windows extended-length report path and ignore glob on any host', async () => {
+    const calls = [];
+    const runJscpd = fakeRun(
+      {
+        duplicates: [
+          {
+            firstFile: side('//?/C:/Users/ci/Temp/repo/src/a.ts', 1, 9),
+            secondFile: side(
+              '\\\\?\\C:\\Users\\ci\\Temp\\repo\\src\\b.ts',
+              2,
+              8,
+            ),
+          },
+        ],
+      },
+      calls,
+    );
+    const clones = await binaryDetect(runJscpd)({
+      path: ['C:/Users/ci/Temp/repo/src'],
+      cwd: 'C:\\Users\\ci\\Temp\\repo',
+      format: ['typescript'],
+      minTokens: 50,
+      ignore: ['//?/C:/Users/ci/Temp/repo/src/__tests__/**'],
+    });
+    assert.deepEqual(
+      clones.map((c) => [c.duplicationA.sourceId, c.duplicationB.sourceId]),
+      [['src/a.ts', 'src/b.ts']],
+    );
+    const { args } = calls[0];
+    assert.equal(args[args.indexOf('--ignore') + 1], 'src/__tests__/**');
+  });
+
   it('surfaces a non-zero binary exit with its stderr', async () => {
     const runJscpd = fakeRun({ duplicates: [] }, [], {
       status: 2,
