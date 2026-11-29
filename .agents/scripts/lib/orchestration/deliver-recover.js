@@ -420,6 +420,34 @@ function decideBlocked({ storyId, pr, closeArtifacts, evidence }) {
   );
 }
 
+function autoMergeEvidence(pr) {
+  if (pr?.autoMergeArmed === undefined) return 'n/a';
+  return pr.autoMergeArmed ? 'armed' : 'unarmed';
+}
+
+function gateLogAgeEvidence(closeArtifacts) {
+  const ageMs = closeArtifacts?.gateLogAgeMs;
+  if (ageMs === null || ageMs === undefined) return 'none';
+  return `${Math.round(ageMs / 1000)}s`;
+}
+
+function buildEvidence({ ticket, branch, pr, closeArtifacts }) {
+  return [
+    `label=${ticket?.stateLabel ?? 'none'}`,
+    `issue=${ticket?.issueState ?? 'unknown'}`,
+    `pr=${pr?.number ? `#${pr.number} ${pr.state ?? '?'}` : 'none'}`,
+    `checks=${pr?.checksStatus ?? 'n/a'}`,
+    `mergeState=${pr?.mergeStateStatus ?? 'n/a'}`,
+    `autoMerge=${autoMergeEvidence(pr)}`,
+    `branch.local=${branch?.local ?? false}`,
+    `branch.remote=${branch?.remote ?? false}`,
+    `worktree=${branch?.worktreePath ?? 'none'}`,
+    `lease=${ticket?.lease ?? 'unclaimed'}`,
+    `closeEnvelope=${closeArtifacts?.envelope ? closeArtifacts.envelope.status : 'none'}`,
+    `gateLogAge=${gateLogAgeEvidence(closeArtifacts)}`,
+  ];
+}
+
 /**
  * The pure decision table: exactly one verdict, never a list.
  *
@@ -439,25 +467,7 @@ export function decideRecovery({
   pr,
   closeArtifacts,
 }) {
-  const evidence = [
-    `label=${ticket?.stateLabel ?? 'none'}`,
-    `issue=${ticket?.issueState ?? 'unknown'}`,
-    `pr=${pr?.number ? `#${pr.number} ${pr.state ?? '?'}` : 'none'}`,
-    `checks=${pr?.checksStatus ?? 'n/a'}`,
-    `mergeState=${pr?.mergeStateStatus ?? 'n/a'}`,
-    `autoMerge=${pr?.autoMergeArmed === undefined ? 'n/a' : pr.autoMergeArmed ? 'armed' : 'unarmed'}`,
-    `branch.local=${branch?.local ?? false}`,
-    `branch.remote=${branch?.remote ?? false}`,
-    `worktree=${branch?.worktreePath ?? 'none'}`,
-    `lease=${ticket?.lease ?? 'unclaimed'}`,
-    `closeEnvelope=${closeArtifacts?.envelope ? closeArtifacts.envelope.status : 'none'}`,
-    `gateLogAge=${
-      closeArtifacts?.gateLogAgeMs === null ||
-      closeArtifacts?.gateLogAgeMs === undefined
-        ? 'none'
-        : `${Math.round(closeArtifacts.gateLogAgeMs / 1000)}s`
-    }`,
-  ];
+  const evidence = buildEvidence({ ticket, branch, pr, closeArtifacts });
 
   const label = ticket?.stateLabel;
   const merged = isPrMerged(pr);
@@ -492,12 +502,27 @@ export function decideRecovery({
     };
   }
 
+  // A closed, unmerged PR will never land, so the mid-delivery rows read it as no PR.
+  const livePr = pr?.state === 'CLOSED' ? null : pr;
+
   if (label === STATE_LABELS.CLOSING) {
-    return decideClosing({ storyId, branch, pr, closeArtifacts, evidence });
+    return decideClosing({
+      storyId,
+      branch,
+      pr: livePr,
+      closeArtifacts,
+      evidence,
+    });
   }
 
   if (label === STATE_LABELS.EXECUTING) {
-    return decideExecuting({ storyId, branch, pr, closeArtifacts, evidence });
+    return decideExecuting({
+      storyId,
+      branch,
+      pr: livePr,
+      closeArtifacts,
+      evidence,
+    });
   }
 
   return {
