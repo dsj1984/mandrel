@@ -15,6 +15,8 @@ import {
   fingerprintFinding,
   fingerprintFooter,
   routeFinding,
+  semanticKeyFooter,
+  semanticKeyFor,
 } from '../../../.agents/scripts/lib/findings/route-finding.js';
 
 /**
@@ -410,4 +412,145 @@ test('a normalised finding still routes against the Issue filed from its raw for
   );
   assert.equal(result.matchedIssue.number, 4321);
   assert.equal(result.fingerprint, filedSha);
+});
+
+/**
+ * A store whose issues carry a fingerprint footer, a semantic-key footer, or
+ * both, plus the GitHub close reason; both ports scan the whole store.
+ */
+function makeLocatedStore(issues) {
+  const all = issues.map((i) => ({
+    number: i.number,
+    state: i.state,
+    stateReason: i.stateReason ?? null,
+    body: [
+      `Issue body for #${i.number}`,
+      i.fingerprint ? fingerprintFooter(i.fingerprint) : '',
+      i.semanticKey ? semanticKeyFooter(i.semanticKey) : '',
+    ].join('\n'),
+  }));
+  return {
+    searchIssues: async (sha) => all.filter((i) => i.body.includes(sha)),
+    searchCandidates: async () => all,
+  };
+}
+
+const KEY = semanticKeyFor(finding);
+const OTHER_SHA = 'b'.repeat(40);
+const SEMANTIC = { semanticKeyConfirm: true };
+
+for (const stateReason of ['completed', 'duplicate', 'COMPLETED']) {
+  test(`close reason: a location-only match closed as ${stateReason} routes new and names the prior issue`, async () => {
+    const store = makeLocatedStore([
+      { number: 300, state: 'closed', stateReason, semanticKey: KEY },
+    ]);
+    const result = await routeFinding(finding, store, SEMANTIC);
+    assert.equal(result.decision, 'new');
+    assert.equal(result.matchedIssue, null);
+    assert.deepEqual(result.priorIssues, [
+      { number: 300, state: 'closed', stateReason },
+    ]);
+  });
+}
+
+for (const stateReason of ['not_planned', null]) {
+  test(`close reason: a location-only match closed as ${stateReason} still confirms`, async () => {
+    const store = makeLocatedStore([
+      { number: 310, state: 'closed', stateReason, semanticKey: KEY },
+    ]);
+    const result = await routeFinding(finding, store, SEMANTIC);
+    assert.equal(result.decision, 'regression-of-closed');
+    assert.equal(result.matchedIssue.number, 310);
+    assert.equal(result.priorIssues, undefined);
+  });
+}
+
+test('close reason: the earliest confirming neighbour wins over an earlier completed one', async () => {
+  const store = makeLocatedStore([
+    {
+      number: 320,
+      state: 'closed',
+      stateReason: 'completed',
+      semanticKey: KEY,
+    },
+    {
+      number: 330,
+      state: 'closed',
+      stateReason: 'not_planned',
+      semanticKey: KEY,
+    },
+    { number: 340, state: 'closed', stateReason: null, semanticKey: KEY },
+  ]);
+  const result = await routeFinding(finding, store, SEMANTIC);
+  assert.equal(result.decision, 'regression-of-closed');
+  assert.equal(result.matchedIssue.number, 330);
+});
+
+test('close reason: priorIssues lists every disregarded neighbour earliest first', async () => {
+  const store = makeLocatedStore([
+    {
+      number: 360,
+      state: 'closed',
+      stateReason: 'duplicate',
+      semanticKey: KEY,
+    },
+    {
+      number: 350,
+      state: 'closed',
+      stateReason: 'completed',
+      semanticKey: KEY,
+    },
+  ]);
+  const result = await routeFinding(finding, store, SEMANTIC);
+  assert.deepEqual(
+    result.priorIssues.map((i) => i.number),
+    [350, 360],
+  );
+});
+
+for (const stateReason of ['completed', 'duplicate', 'not_planned', null]) {
+  test(`close reason: a fingerprint owner closed as ${stateReason} still routes regression-of-closed`, async () => {
+    const { full: sha } = fingerprintFinding(finding);
+    const store = makeLocatedStore([
+      { number: 370, state: 'closed', stateReason, fingerprint: sha },
+      {
+        number: 371,
+        state: 'closed',
+        stateReason: 'completed',
+        semanticKey: KEY,
+      },
+    ]);
+    const result = await routeFinding(finding, store, SEMANTIC);
+    assert.equal(result.decision, 'regression-of-closed');
+    assert.equal(result.matchedIssue.number, 370);
+  });
+}
+
+test('close reason: an open location neighbour still yields update-existing beside a completed one', async () => {
+  const store = makeLocatedStore([
+    {
+      number: 380,
+      state: 'closed',
+      stateReason: 'completed',
+      semanticKey: KEY,
+    },
+    { number: 381, state: 'open', semanticKey: KEY, fingerprint: OTHER_SHA },
+  ]);
+  const result = await routeFinding(finding, store, SEMANTIC);
+  assert.equal(result.decision, 'update-existing');
+  assert.equal(result.matchedIssue.number, 381);
+});
+
+test('close reason: without semanticKeyConfirm a location-only issue never matches', async () => {
+  const store = makeLocatedStore([
+    {
+      number: 390,
+      state: 'closed',
+      stateReason: 'not_planned',
+      semanticKey: KEY,
+    },
+  ]);
+  const result = await routeFinding(finding, store);
+  assert.equal(result.decision, 'new');
+  assert.equal(result.priorIssues, undefined);
 });

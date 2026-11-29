@@ -6,12 +6,14 @@
 
 import fs from 'node:fs';
 
+const CLOSE_REASONS = ['completed', 'not_planned', 'duplicate'];
+
 /**
  * The one normaliser for every corpus source; any closed-ish `state` or
  * `state_reason` spelling becomes `'closed'`.
  *
  * @param {object} hit
- * @returns {{ number: number, state: 'open'|'closed', title: string, body: string }}
+ * @returns {{ number: number, state: 'open'|'closed', stateReason: 'completed'|'not_planned'|'duplicate'|null, title: string, body: string }}
  */
 export function normaliseIssueHit(hit) {
   return {
@@ -22,6 +24,10 @@ export function normaliseIssueHit(hit) {
       .includes('closed')
       ? 'closed'
       : 'open',
+    stateReason:
+      CLOSE_REASONS.find(
+        (r) => r === String(hit.state_reason ?? hit.stateReason).toLowerCase(),
+      ) ?? null,
     title: hit.title ?? '',
     body: hit.body ?? '',
   };

@@ -95,6 +95,7 @@ export async function prepareDedupRouting({
     summary: withIndexDescription(
       {
         create: 0,
+        createWithPriorIssues: 0,
         skipOpen: 0,
         skipReoccurring: 0,
         dedupDegraded: { count: 0, groups: [] },

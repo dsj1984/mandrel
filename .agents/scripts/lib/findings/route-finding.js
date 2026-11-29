@@ -293,13 +293,51 @@ function attributedPool(confirmed, sha) {
   return [...pool].sort((a, b) => (a?.number ?? 0) - (b?.number ?? 0));
 }
 
+// A location-only match to a Story closed for these reasons is context: the
+// fix landed (`completed`) or a claimant holds the verdict (`duplicate`).
+const CONTEXT_CLOSE_REASONS = new Set(['completed', 'duplicate']);
+
+/**
+ * @param {{ stateReason?: string|null }} issue
+ * @returns {boolean}
+ */
+function isContextOnly(issue) {
+  return CONTEXT_CLOSE_REASONS.has(normaliseField(issue?.stateReason));
+}
+
+/**
+ * @param {Array<{ number: number, state: string, stateReason?: string|null }>} closed
+ * @param {string} sha
+ * @returns {{ decision: 'new'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, priorIssues?: object[] }}
+ */
+function decideFromLocationClosed(closed, sha) {
+  const confirming = closed.filter((i) => !isContextOnly(i));
+  if (confirming.length > 0) {
+    return {
+      decision: 'regression-of-closed',
+      matchedIssue: confirming[0],
+      fingerprint: sha,
+    };
+  }
+  return {
+    decision: 'new',
+    matchedIssue: null,
+    fingerprint: sha,
+    priorIssues: closed.map((i) => ({
+      number: i.number,
+      state: i.state,
+      stateReason: i.stateReason ?? null,
+    })),
+  };
+}
+
 /**
  * State is read off the attributed issue, so an open neighbour cannot mask a
  * regression of the closed owner.
  *
- * @param {Array<{ number: number, state: string }>} confirmed
+ * @param {Array<{ number: number, state: string, stateReason?: string|null }>} confirmed
  * @param {string} sha
- * @returns {{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string }}
+ * @returns {{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, priorIssues?: object[] }}
  */
 function decideFromConfirmed(confirmed, sha) {
   if (confirmed.length === 0) {
@@ -317,6 +355,10 @@ function decideFromConfirmed(confirmed, sha) {
       matchedIssue: open[0],
       fingerprint: sha,
     };
+  }
+
+  if (!confirmed.some((i) => issueCarriesFingerprint(i, sha))) {
+    return decideFromLocationClosed(attributed, sha);
   }
 
   const closed = attributed[0];
@@ -394,7 +436,8 @@ async function gatherCandidates(finding, sha, ports) {
  * @param {object} [options]
  * @param {boolean} [options.semanticKeyConfirm=false] — opt-in; qa-explore
  *   stamps no semantic keys.
- * @returns {Promise<{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string }>}
+ * @returns {Promise<{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, priorIssues?: object[] }>}
+ *   `priorIssues` names closed location neighbours disregarded as context.
  */
 export async function routeFinding(
   finding,

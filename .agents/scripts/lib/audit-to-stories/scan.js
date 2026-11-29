@@ -160,8 +160,14 @@ async function runDedupPhase(
         action: 'create',
         matchedIssues: [],
         matchedFingerprints: [],
+        priorIssues: [],
       })),
-      summary: { create: groups.length, skipOpen: 0, skipReoccurring: 0 },
+      summary: {
+        create: groups.length,
+        createWithPriorIssues: 0,
+        skipOpen: 0,
+        skipReoccurring: 0,
+      },
       dedupApplied: false,
     };
   }
@@ -214,6 +220,7 @@ function emptyPlan(severity) {
       totalFindings: 0,
       filtered: 0,
       create: 0,
+      createWithPriorIssues: 0,
       skipOpen: 0,
       skipReoccurring: 0,
       reportFailures: [],

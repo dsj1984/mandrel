@@ -121,6 +121,7 @@ describe('buildPlan', () => {
       totalFindings: 0,
       filtered: 0,
       create: 0,
+      createWithPriorIssues: 0,
       skipOpen: 0,
       skipReoccurring: 0,
       reportFailures: [],
