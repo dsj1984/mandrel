@@ -1,4 +1,3 @@
-// .agents/scripts/lib/story-body/story-body.js
 /**
  * Canonical Story-body parser/serializer — the single source of truth for
  * the Story body shape. The parser fails closed: a body that cannot be mapped

@@ -363,7 +363,9 @@ function reportLockEvent({ lockPath, ownerId, currentOwner }) {
     process.stderr.write(
       `[sweep-lock] ⚠ lost ${lockPath} while holding it as ${ownerId} (now ${currentOwner ?? 'absent'}).\n`,
     );
-  } catch {}
+  } catch {
+    // best-effort: reporting a lost lock must never throw.
+  }
 }
 
 /**
@@ -387,7 +389,9 @@ function refreshLockSync(holder) {
 function emitLockLost({ lockPath, ownerId, onLockEvent }, currentOwner) {
   try {
     onLockEvent?.({ type: 'lock-lost', lockPath, ownerId, currentOwner });
-  } catch {}
+  } catch {
+    // best-effort: a throwing observer never stops the heartbeat.
+  }
 }
 
 function touchLock({ lockPath, fsImpl = fs, nowFn = Date.now }) {

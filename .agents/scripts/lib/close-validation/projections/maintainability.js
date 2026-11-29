@@ -1,4 +1,3 @@
-// .agents/scripts/lib/close-validation/projections/maintainability.js
 /**
  * Advisory pre-merge MI projection: names files that would breach their
  * per-file baseline so a `baseline-refresh:` commit can ship with the PR.

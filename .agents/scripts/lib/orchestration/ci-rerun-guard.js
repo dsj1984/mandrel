@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/ci-rerun-guard.js
 /**
  * ci-rerun-guard.js — mechanism behind the no-rerun MUST in
  * `rules/ci-remediation.md` § Verifier, driven by `pr-watch-with-update.js`:

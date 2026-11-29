@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { Logger } from './Logger.js';
 import {
   isHolderAlive,
   readLockHolderPid,
@@ -44,7 +45,10 @@ function ticketBody(workload) {
   );
 }
 
-/** An empty, unreadable or malformed ticket reads as exclusive. */
+/**
+ * An empty, unreadable or malformed ticket reads as exclusive, after one
+ * debug line: silent degradation in lock code would hide corruption.
+ */
 function readTicketWorkload(file, fsImpl) {
   try {
     const body = JSON.parse(String(fsImpl.readFileSync(file, 'utf8')));
@@ -55,7 +59,11 @@ function readTicketWorkload(file, fsImpl) {
     ) {
       return body;
     }
-  } catch {}
+  } catch (err) {
+    Logger.debug(
+      `${LOCK_TAG} unreadable queue ticket ${file}, read as exclusive: ${err?.message ?? err}`,
+    );
+  }
   return { kind: 'exclusive' };
 }
 
@@ -313,7 +321,9 @@ function reportProgress(opts, clock, phase, ticket, knownHolder) {
         ? {}
         : waitContext(opts, ticket, knownHolder, clock.blocking)),
     });
-  } catch {}
+  } catch {
+    // best-effort: a throwing progress observer never costs the wait.
+  }
 }
 
 /** Holder, queue position and what blocks admission, each when known. */

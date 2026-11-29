@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/cancelled-run-discount.js
 /**
  * cancelled-run-discount.js — a red required check from a run that concluded
  * `cancelled` takes the verdict of the newest other run of its workflow on

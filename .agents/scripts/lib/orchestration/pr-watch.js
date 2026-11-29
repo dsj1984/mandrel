@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/pr-watch.js
 /**
  * pr-watch.js — the required-check poll loop for an open PR. Check names come
  * from `gh pr checks --required` at runtime, never config, so drift cannot
