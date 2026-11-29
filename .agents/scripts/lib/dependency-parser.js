@@ -3,7 +3,10 @@
  * by the ticketing provider and orchestration layer.
  */
 
-import { parseFooterBlockedByIds } from './story-body/footer-block.js';
+import {
+  parseFooterBlockedByIds,
+  parseFooterBlocksIds,
+} from './story-body/footer-block.js';
 
 /**
  * Footer-scoped and strict: only a standalone `blocked by #N` line in the
@@ -18,13 +21,15 @@ export function parseBlockedBy(body) {
 }
 
 /**
+ * Footer-scoped like `parseBlockedBy`: only a standalone `blocks #N` line in
+ * the `---` footer declares a parent, because the cascade marks that parent
+ * `agent::done`.
+ *
  * @param {string} body - Issue body or freeform text.
- * @returns {number[]} Array of issue numbers this text declares as blocked.
+ * @returns {number[]} Array of issue numbers this body declares as parents.
  */
 export function parseBlocks(body) {
-  if (!body) return [];
-  const re = /blocks\s+#(\d+)/gi;
-  return [...body.matchAll(re)].map((m) => Number.parseInt(m[1], 10));
+  return parseFooterBlocksIds(body);
 }
 
 /**
