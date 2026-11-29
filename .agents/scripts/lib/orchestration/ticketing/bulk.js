@@ -216,6 +216,14 @@ async function processCascadeParentLocked(
     const freshSubTickets = await provider.getSubTickets(parentId, {
       fresh: true,
     });
+    // `[].every()` is true: without proof of membership a stray edge would
+    // complete an unrelated or childless parent.
+    if (!freshSubTickets.some((st) => Number(st.id) === Number(ticketId))) {
+      logger.debug(
+        `[Ticketing] Cascade to parent #${parentId} skipped: #${ticketId} is not among its sub-tickets.`,
+      );
+      return { cascadedTo, failed };
+    }
     const allDone = freshSubTickets.every(
       (st) => st.labels.includes(STATE_LABELS.DONE) || st.state === 'closed',
     );
