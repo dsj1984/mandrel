@@ -1,20 +1,6 @@
-// tests/agentrc-required-checks.test.js
-//
-// Story #1990 / Task #1992 (Epic #1943) — pins the exact shape of
-// `github.branchProtection.requiredChecks` in the root `.agentrc.json`
-// to the canonical set: lint, test, baselines.
-//
-// Story #1981 / Task #2005 deleted the four per-kind regression CLIs
-// (check-coverage-baseline, check-crap, check-maintainability,
-// check-mutation). This snapshot guards against drift that would
-// resurrect those entries.
-//
-// Epic #2880 / Task #2916 added `lifecycle-doc-drift` as a fourth
-// required check; Story #4356 (Epic #4355) pruned it back out as
-// stale/redundant, leaving it in the `npm run lint` docs:check chain. Story
-// #5024 deleted the gate outright with the lifecycle bus it guarded, so the
-// name stays forbidden below for a second reason: there is no script left to
-// run. The snapshot is the canonical three entries.
+// Pins Mandrel's own `github.branchProtection.requiredChecks` to the
+// required-status-check contexts of the committed ruleset snapshot, so the
+// checks bootstrap registers are the ones the ruleset gates merges on.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -22,59 +8,48 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const repoRoot = path.resolve(path.dirname(__filename), '..');
+const repoRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
 
-function readAgentrc() {
-  return JSON.parse(readFileSync(path.join(repoRoot, '.agentrc.json'), 'utf8'));
+const readJson = (rel) =>
+  JSON.parse(readFileSync(path.join(repoRoot, rel), 'utf8'));
+
+function rulesetContexts() {
+  const rule = readJson('.github/ruleset.json').rules.find(
+    (r) => r.type === 'required_status_checks',
+  );
+  return rule.parameters.required_status_checks.map((c) => c.context);
 }
-
-const EXPECTED_CHECKS = [
-  { name: 'lint', cmd: ['npm', 'run', 'lint'] },
-  { name: 'test', cmd: ['npm', 'test'] },
-  {
-    name: 'baselines',
-    cmd: ['node', '.agents/scripts/check-baselines.js'],
-  },
-];
 
 const FORBIDDEN_NAMES = new Set([
   'coverage',
   'crap',
   'maintainability',
   'mutation',
-  // Story #4356 pruned the stale standalone lifecycle-doc-drift required
-  // check; Story #5024 deleted the gate itself. Guard against either
-  // resurfacing.
   'lifecycle-doc-drift',
 ]);
 
-describe('.agentrc.json — collapsed requiredChecks snapshot (Task #1992)', () => {
-  it('requiredChecks contains exactly three entries', () => {
-    const checks = readAgentrc().github.branchProtection.requiredChecks;
-    assert.equal(
-      checks.length,
-      3,
-      `expected exactly 3 requiredChecks; got ${checks.length}: ${JSON.stringify(
-        checks.map((c) => c.name),
-      )}`,
-    );
-  });
+describe('.agentrc.json requiredChecks', () => {
+  const checks =
+    readJson('.agentrc.json').github.branchProtection.requiredChecks;
 
-  it('requiredChecks shape matches the canonical [lint, test, baselines] snapshot', () => {
-    const checks = readAgentrc().github.branchProtection.requiredChecks;
-    assert.deepEqual(checks, EXPECTED_CHECKS);
-  });
-
-  it('requiredChecks does not include any deleted/pruned check names', () => {
-    const names = readAgentrc().github.branchProtection.requiredChecks.map(
-      (c) => c.name,
-    );
-    const leaks = names.filter((n) => FORBIDDEN_NAMES.has(n));
+  it('names exactly the ruleset snapshot required contexts', () => {
     assert.deepEqual(
-      leaks,
-      [],
-      `forbidden check names resurfaced: ${JSON.stringify(leaks)}`,
+      checks.map((c) => c.name).sort(),
+      rulesetContexts().sort(),
     );
+  });
+
+  it('gives every check a non-empty argv', () => {
+    for (const c of checks) assert.ok(c.cmd.length > 0, c.name);
+  });
+
+  it('does not include any deleted/pruned check names', () => {
+    const leaks = checks
+      .map((c) => c.name)
+      .filter((n) => FORBIDDEN_NAMES.has(n));
+    assert.deepEqual(leaks, []);
   });
 });
