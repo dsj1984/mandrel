@@ -4908,9 +4908,6 @@
       "normalizeFileList": 2
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/compare.js": {
-      "<anon regressionExceedsTolerance/fields.some(head,base)#0>": 1,
-      "<anon tolerantNumericFields/filter(key,h)#0>": 2,
-      "<anon tolerantNumericFields/map(key,h)#0>": 1,
       "applyTolerance": 6,
       "baseIsComparable": 1,
       "baselineRelativePath": 3,
@@ -4922,8 +4919,7 @@
       "readBaseBaselinePayload": 2,
       "regressionExceedsTolerance": 2,
       "resolveDispatchScope": 1,
-      "runCompareStage": 7.228120743095177,
-      "tolerantNumericFields": 3
+      "runCompareStage": 7.228120743095177
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/evaluate.js": {
       "<anon floorRollupOf/rows.filter(row)#0>": 2,
