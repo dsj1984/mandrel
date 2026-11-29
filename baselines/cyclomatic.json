@@ -23,27 +23,12 @@
       "maxCyclomatic": 13
     },
     {
-      "file": ".agents/scripts/lib/orchestration/deliver-recover.js",
-      "methodsAboveCeiling": 1,
-      "maxCyclomatic": 13
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "methodsAboveCeiling": 1,
-      "maxCyclomatic": 13
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/retro-proposals.js",
       "methodsAboveCeiling": 1,
       "maxCyclomatic": 13
     },
     {
       "file": ".agents/scripts/lib/orchestration/review-depth.js",
-      "methodsAboveCeiling": 1,
-      "maxCyclomatic": 13
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
       "methodsAboveCeiling": 1,
       "maxCyclomatic": 13
     },

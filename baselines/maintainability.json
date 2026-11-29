@@ -1492,7 +1492,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/deliver-recover.js",
-      "mi": 86.599
+      "mi": 88.043
     },
     {
       "path": ".agents/scripts/lib/orchestration/dependency-analyzer.js",
@@ -1544,7 +1544,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "mi": 86.035
+      "mi": 88.296
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/branches-detect.js",
@@ -1904,7 +1904,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "mi": 91.484
+      "mi": 92.198
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/parse-findings.js",
@@ -1924,7 +1924,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "mi": 99.103
+      "mi": 101.368
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
@@ -3368,7 +3368,7 @@
     },
     {
       "path": "scripts/run-coverage.js",
-      "mi": 98.949
+      "mi": 100.449
     },
     {
       "path": "scripts/run-lint.js",
