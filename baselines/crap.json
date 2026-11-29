@@ -11158,8 +11158,15 @@
     },
     "scripts/lib/test-profile/parse-tap.js": {
       "<anon selectSlowestEntries/sort(a,b)#0>": 1,
+      "applyLine": 2,
+      "flushIfComplete": 3,
+      "handleResult": 2,
+      "handleResultDetail": 6.013119533527696,
+      "handleSubtest": 2,
+      "handleSummary": 2,
       "parseTapOutput": 16.002546133122483,
-      "selectSlowestEntries": 1
+      "selectSlowestEntries": 1,
+      "withPending": 1
     },
     "scripts/lib/test-profile/render-report.js": {
       "renderProfileReport": 3.0001640180784372
