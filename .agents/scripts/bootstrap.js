@@ -6,11 +6,14 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { stageLegacyEntryDocRemoval } from './lib/bootstrap/agents-md-fold.js';
+import {
+  approveCreation,
+  confirmYesNo,
+  resolveOptIns,
+} from './lib/bootstrap/approvals.js';
 import {
   buildManualInstructions,
   COMMIT_SUBJECT,
@@ -19,13 +22,14 @@ import {
 } from './lib/bootstrap/commit-push.js';
 import { listProjects, listRepos } from './lib/bootstrap/gh-list.js';
 import {
-  buildLedgerRecord,
-  writeInstallLedger,
-} from './lib/bootstrap/install-ledger.js';
-import {
-  buildMutationManifest,
-  PHASE_GROUPS,
-} from './lib/bootstrap/manifest.js';
+  createGithubProject,
+  createGithubRepo,
+  ensureProjectLinked,
+  logGhError,
+  REPO_VISIBILITIES,
+  repoExists,
+  resolveRepoVisibility,
+} from './lib/bootstrap/github-resources.js';
 import { runPreflight } from './lib/bootstrap/preflight.js';
 import { applyProjectBootstrap } from './lib/bootstrap/project-bootstrap.js';
 import {
@@ -33,9 +37,46 @@ import {
   inferDefaults,
   parseFlags,
 } from './lib/bootstrap/prompt.js';
+import {
+  bareRepoName,
+  buildQuestionList,
+  normalizeHandleAnswer,
+  resolveOwnerForPicker,
+  resolveSilentAccept,
+} from './lib/bootstrap/questions.js';
+import {
+  persistProjectNumber,
+  recordLedger,
+  resolveBoardDecoration,
+} from './lib/bootstrap/record-phases.js';
+import {
+  dryRunPlan,
+  projectNameFor,
+  renderAnswerSummary,
+} from './lib/bootstrap/review-render.js';
 import { runAsCli } from './lib/cli-utils.js';
-import { exec, GhNotFoundError } from './lib/gh-exec.js';
+import { exec } from './lib/gh-exec.js';
 import { Logger } from './lib/Logger.js';
+
+export { approveCreation } from './lib/bootstrap/approvals.js';
+export {
+  REPO_VISIBILITIES,
+  resolveRepoVisibility,
+} from './lib/bootstrap/github-resources.js';
+export {
+  normalizeHandleAnswer,
+  resolveOwnerForPicker,
+  resolveSilentAccept,
+} from './lib/bootstrap/questions.js';
+export {
+  persistProjectNumber,
+  recordLedger,
+  resolveBoardDecoration,
+} from './lib/bootstrap/record-phases.js';
+export {
+  dryRunPlan,
+  renderDryRunPlan,
+} from './lib/bootstrap/review-render.js';
 
 const HELP = `bootstrap.js — single-command consumer setup for Mandrel.
 
@@ -76,23 +117,6 @@ Flags:
   --help                    Print this help
 `;
 
-function bareRepoName(slug) {
-  const slash = slug.indexOf('/');
-  return slash === -1 ? slug : slug.slice(slash + 1);
-}
-
-/**
- * Strip one leading `@`: the starter template's `@[USERNAME]` would otherwise
- * seed `@@foo`, and the flag/env paths bypass the interactive validator.
- *
- * @param {string|undefined|null} handle
- * @returns {string|undefined|null} the input with a single leading `@` removed
- */
-export function normalizeHandleAnswer(handle) {
-  if (typeof handle !== 'string') return handle;
-  return handle.replace(/^@/, '');
-}
-
 function safeList(fn) {
   try {
     return fn() ?? [];
@@ -101,37 +125,26 @@ function safeList(fn) {
   }
 }
 
-/** Resolve the GitHub owner for the pickers: flag → env → inferred default. */
-export function resolveOwnerForPicker(defaults, flags, env = process.env) {
-  if (typeof flags?.owner === 'string' && flags.owner.length > 0) {
-    return flags.owner;
-  }
-  if (typeof env?.GH_OWNER === 'string' && env.GH_OWNER.length > 0) {
-    return env.GH_OWNER;
-  }
-  if (typeof defaults?.owner === 'string' && defaults.owner.length > 0) {
-    return defaults.owner;
-  }
-  return null;
-}
-
-/** Yes/no prompt; non-interactive returns `defaultAnswer`. */
-async function confirmYesNo(message, interactive, defaultAnswer = true) {
-  if (!interactive) return defaultAnswer;
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
+/**
+ * The Step 3 question list, bound to this script's `gh` listers.
+ *
+ * @returns {Array<object>}
+ */
+export function buildQuestions(
+  defaults,
+  flags,
+  env = process.env,
+  lists = {},
+  opts = {},
+) {
+  return buildQuestionList({
+    defaults,
+    flags,
+    env,
+    lists,
+    opts,
+    listers: { listRepos, listProjects },
   });
-  try {
-    const hint = defaultAnswer ? '[Y/n]' : '[y/N]';
-    const raw = (await rl.question(`${message} ${hint}: `))
-      .trim()
-      .toLowerCase();
-    if (raw === '') return defaultAnswer;
-    return raw === 'y' || raw === 'yes';
-  } finally {
-    rl.close();
-  }
 }
 
 /** Run git in `cwd` → `{ ok, status, stdout, stderr, error }`. */
@@ -144,18 +157,6 @@ function runGit(args, cwd) {
     stderr: typeof result.stderr === 'string' ? result.stderr.trim() : '',
     error: result.error,
   };
-}
-
-/** Log a `GhExecError` with its gh stderr/stdout/args so it is diagnosable. */
-function logGhError(label, err) {
-  Logger.error(`[Bootstrap] ${label} failed: ${err.message}`);
-  if (err.stderr)
-    Logger.error(`[Bootstrap]   gh stderr: ${String(err.stderr).trim()}`);
-  if (err.stdout)
-    Logger.error(`[Bootstrap]   gh stdout: ${String(err.stdout).trim()}`);
-  if (Array.isArray(err.args)) {
-    Logger.error(`[Bootstrap]   gh args: ${err.args.join(' ')}`);
-  }
 }
 
 /**
@@ -253,305 +254,6 @@ async function ensureGitRemote(state, execImpl = exec) {
   }
 }
 
-/**
- * `gh repo view` probe: false only on not-found, so a transient error never
- * triggers a spurious create. (A repo-list check mis-fires on empty accounts.)
- */
-async function repoExists(owner, repo, execImpl = exec) {
-  try {
-    await execImpl({
-      args: ['repo', 'view', `${owner}/${repo}`, '--json', 'name'],
-    });
-    return true;
-  } catch (err) {
-    if (err instanceof GhNotFoundError) return false;
-    return true;
-  }
-}
-
-/** `gh project link` the repo to the board; non-fatal and re-run-safe. */
-async function ensureProjectLinked(state, execImpl = exec) {
-  const { owner, repo } = state.answers;
-  const pn = String(state.answers.projectNumber ?? '');
-  if (!/^\d+$/.test(pn) || !repo) return;
-  try {
-    await execImpl({
-      args: ['project', 'link', pn, '--owner', owner, '--repo', repo],
-    });
-    Logger.info(
-      `[Bootstrap] Linked repo ${owner}/${repo} to Project V2 #${pn}.`,
-    );
-  } catch (err) {
-    Logger.warn(
-      `[Bootstrap] Could not link repo ${owner}/${repo} to Project V2 #${pn} (continuing): ${err.message}`,
-    );
-  }
-}
-
-/** Visibilities `gh repo create` accepts; each maps to a `--<v>` flag. */
-export const REPO_VISIBILITIES = Object.freeze([
-  'private',
-  'public',
-  'internal',
-]);
-
-/** `--visibility` (default `private`); `null` for an unknown value. */
-export function resolveRepoVisibility(flags = {}) {
-  const raw = flags.visibility;
-  if (typeof raw !== 'string' || raw.length === 0) return 'private';
-  const value = raw.trim().toLowerCase();
-  return REPO_VISIBILITIES.includes(value) ? value : null;
-}
-
-/** Create, link as `origin`, and push the repo. Throws GhExecError. */
-async function createGithubRepo(state, execImpl = exec) {
-  const { owner, repo } = state.answers;
-  const slug = `${owner}/${repo}`;
-  const visibility = resolveRepoVisibility(state.flags);
-  await execImpl({
-    args: [
-      'repo',
-      'create',
-      slug,
-      `--${visibility}`,
-      '--source',
-      state.projectRoot,
-      '--remote',
-      'origin',
-      '--push',
-    ],
-  });
-  Logger.info(
-    `[Bootstrap] Created GitHub repo ${slug} (${visibility}) and pushed.`,
-  );
-}
-
-/**
- * The number of the owner's board titled `title` (case-insensitive), or
- * `null` — including on any list failure, which must not block creation.
- *
- * @param {string} owner
- * @param {string} title
- * @param {typeof exec} execImpl
- * @returns {Promise<number|null>}
- */
-async function findExistingProjectNumber(owner, title, execImpl) {
-  const wanted = title.trim().toLowerCase();
-  if (wanted.length === 0) return null;
-  let res;
-  try {
-    res = await execImpl({
-      args: ['project', 'list', '--owner', owner, '--format', 'json'],
-    });
-  } catch {
-    return null;
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(res?.stdout ?? '');
-  } catch {
-    return null;
-  }
-  const projects = Array.isArray(parsed)
-    ? parsed
-    : Array.isArray(parsed?.projects)
-      ? parsed.projects
-      : [];
-  for (const item of projects) {
-    if (!item || typeof item !== 'object') continue;
-    if (!Number.isInteger(item.number)) continue;
-    const itemTitle =
-      typeof item.title === 'string' ? item.title.trim().toLowerCase() : '';
-    if (itemTitle === wanted) return item.number;
-  }
-  return null;
-}
-
-/**
- * Resolve the typed board name to a number (adopting a same-titled board so a
- * re-run never duplicates it) and write it onto `answers.projectNumber`.
- */
-async function createGithubProject(state, execImpl = exec) {
-  const { owner } = state.answers;
-  const title = String(state.answers.projectNumber);
-  const existing = await findExistingProjectNumber(owner, title, execImpl);
-  if (Number.isInteger(existing)) {
-    state.answers.projectNumber = String(existing);
-    Logger.info(
-      `[Bootstrap] Reusing existing GitHub Project V2 "${title}" (#${existing}) — no duplicate created.`,
-    );
-    return existing;
-  }
-  // `--format json` (not `--json`): exec returns raw stdout to parse.
-  const res = await execImpl({
-    args: [
-      'project',
-      'create',
-      '--owner',
-      owner,
-      '--title',
-      title,
-      '--format',
-      'json',
-    ],
-  });
-  let number = null;
-  try {
-    number = JSON.parse(res.stdout)?.number ?? null;
-  } catch {
-    /* fall through to the guard below */
-  }
-  if (!Number.isInteger(number)) {
-    throw new Error(
-      `gh project create returned no numeric project number (stdout: ${res.stdout?.trim() ?? ''})`,
-    );
-  }
-  state.answers.projectNumber = String(number);
-  Logger.info(`[Bootstrap] Created GitHub Project V2 "${title}" (#${number}).`);
-  return number;
-}
-
-/** A stored number first, so a re-run never reads as a new board. */
-function projectDefault(defaults, flags, opts) {
-  if (defaults.projectNumber) return defaults.projectNumber;
-  const interactive = opts.interactive ?? !flags?.['assume-yes'];
-  return interactive ? defaults.repo : null;
-}
-
-/**
- * The Step 3 question list. `opts.interactive` (default: no `--assume-yes`)
- * picks the project default: a non-interactive run never creates a board
- * from the repo name — only a stored number or an explicit value selects one.
- */
-export function buildQuestions(
-  defaults,
-  flags,
-  env = process.env,
-  lists = {},
-  opts = {},
-) {
-  const owner = resolveOwnerForPicker(defaults, flags, env);
-  // Pre-fetched lists are empty when the owner was unknown up front, so the
-  // pickers fall back to a live fetch keyed off the typed `answers.owner`.
-  const reposList = lists.reposList;
-  const projectsList = lists.projectsList;
-  const pickerOwner = (answers) => answers?.owner || owner;
-  // owner/repo are optional under --skip-github, so a remote-less folder can
-  // still be configured non-interactively.
-  const skipGithub = Boolean(flags?.['skip-github']);
-  return [
-    {
-      key: 'owner',
-      flag: 'owner',
-      env: 'GH_OWNER',
-      message: '\n\nGitHub repo owner',
-      default: defaults.owner,
-      required: !skipGithub,
-      validate: (v) =>
-        /^[A-Za-z0-9][A-Za-z0-9-]*$/.test(v) ? null : 'Invalid GitHub owner',
-    },
-    {
-      key: 'operatorHandle',
-      flag: 'operator-handle',
-      env: 'GH_OPERATOR_HANDLE',
-      message:
-        'GitHub username/handle without preceding@ (default: same as owner)',
-      default: defaults.owner,
-      required: false,
-      validate: (v) =>
-        v.length === 0 || /^[A-Za-z0-9-]+$/.test(v)
-          ? null
-          : 'Invalid GitHub handle',
-    },
-    {
-      key: 'repo',
-      flag: 'repo',
-      env: 'GH_REPO',
-      message: 'New GitHub repo name',
-      pickerMessage:
-        'GitHub repo name  - Select existing or press ENTER to create',
-      default: defaults.repo,
-      required: !skipGithub,
-      picker: {
-        list: (answers) => {
-          if (Array.isArray(reposList) && reposList.length > 0)
-            return reposList;
-          const o = pickerOwner(answers);
-          return o ? listRepos({ owner: o }).map(bareRepoName) : [];
-        },
-      },
-      validate: (v) =>
-        /^[A-Za-z0-9._-]+$/.test(v) ? null : 'Invalid GitHub repo name',
-    },
-    {
-      key: 'baseBranch',
-      flag: 'base-branch',
-      env: 'GH_BASE_BRANCH',
-      message: 'Base branch',
-      default: defaults.baseBranch || 'main',
-      required: true,
-      validate: (v) => (v.length > 0 ? null : 'Base branch is required'),
-    },
-    {
-      key: 'projectNumber',
-      flag: 'project-number',
-      env: 'GH_PROJECT_NUMBER',
-      skipFlag: 'no-project',
-      message: 'New GitHub Project V2 name',
-      pickerMessage:
-        'GitHub Project V2 name  - Select existing or press ENTER to create',
-      default: projectDefault(defaults, flags, opts),
-      required: false,
-      picker: {
-        list: (answers) => {
-          if (Array.isArray(projectsList) && projectsList.length > 0) {
-            return projectsList;
-          }
-          const o = pickerOwner(answers);
-          return o ? listProjects({ owner: o }) : [];
-        },
-      },
-      // Blank (skip), an existing number, or a new project name.
-      validate: (v) =>
-        v.length === 0 || /^\d+$/.test(v) || /^[A-Za-z0-9 ._-]+$/.test(v)
-          ? null
-          : 'Invalid project name',
-    },
-  ];
-}
-
-const INFERRED_KEYS = Object.freeze([
-  'owner',
-  'repo',
-  'baseBranch',
-  'operatorHandle',
-]);
-const FLAG_BY_KEY = Object.freeze({
-  owner: 'owner',
-  repo: 'repo',
-  baseBranch: 'base-branch',
-  operatorHandle: 'operator-handle',
-});
-const ENV_BY_KEY = Object.freeze({
-  owner: 'GH_OWNER',
-  repo: 'GH_REPO',
-  baseBranch: 'GH_BASE_BRANCH',
-  operatorHandle: 'GH_OPERATOR_HANDLE',
-});
-
-/** Keys whose git-inferred default is accepted without prompting. */
-export function resolveSilentAccept(defaults, flags, env = process.env) {
-  const out = [];
-  for (const key of INFERRED_KEYS) {
-    const value = defaults?.[key];
-    if (typeof value !== 'string' || value.length === 0) continue;
-    if (typeof flags?.[FLAG_BY_KEY[key]] === 'string') continue;
-    if (typeof env?.[ENV_BY_KEY[key]] === 'string') continue;
-    out.push(key);
-  }
-  return out;
-}
-
 async function runGithubBootstrap(answers, opts) {
   const { runBootstrap, preflightGh, preflightRuntimeDeps } = await import(
     './agents-bootstrap-github.js'
@@ -575,30 +277,6 @@ async function runGithubBootstrap(answers, opts) {
     withProjectBoard: opts.withProjectBoard === true,
     reapConflictingWorkflows: Boolean(opts.reapConflictingWorkflows),
   });
-}
-
-/** True only when every github-admin sub-mutation that ran succeeded. */
-function githubSubMutationsSucceeded(gh) {
-  if (gh.branchProtection?.status === 'failed') return false;
-  if (gh.mergeMethods?.status === 'failed') return false;
-  return true;
-}
-
-/**
- * Phase groups that landed, for the install ledger. Every project-side group
- * always runs; only GitHub-admin is variable.
- *
- * @param {object|undefined} report — the live execution report.
- * @returns {Set<string>}
- */
-function resolveAppliedGroups(report) {
-  const applied = new Set(Object.values(PHASE_GROUPS));
-  const gh = report?.github;
-  const githubApplied = Boolean(
-    gh && !gh.error && !gh.skipped && githubSubMutationsSucceeded(gh),
-  );
-  if (!githubApplied) applied.delete(PHASE_GROUPS.GITHUB_ADMIN);
-  return applied;
 }
 
 /**
@@ -699,29 +377,6 @@ export async function runPreflightPhase(state, opts = {}) {
   };
 }
 
-function renderAnswerSummary(
-  answers,
-  creation,
-  project,
-  gitInitialized,
-  visibility,
-) {
-  const newRepoNote = creation.newRepo
-    ? `  will be created as ${visibility}`
-    : '';
-  const lines = [
-    '=== Review choices ===',
-    `  Repo owner       ${answers.owner}`,
-    `  Username/handle  ${answers.operatorHandle || '(none)'}`,
-    `  Repo name        ${answers.repo}${newRepoNote}`,
-    `  Base branch      ${answers.baseBranch}`,
-    `  Project V2 name  ${project.name}${creation.newProject ? '  will be created' : ''}`,
-    `  Project V2 #     ${project.number}`,
-    `  Local git        ${gitInitialized ? 'initialized' : 'will be initialized'}`,
-  ];
-  return lines.join('\n');
-}
-
 /**
  * Which answers name resources that do not exist yet: a repo `repoExists`
  * denies, or a non-numeric (typed) project answer.
@@ -730,20 +385,13 @@ async function detectCreation(answers, skipGithub) {
   const creation = { newRepo: false, newProject: false };
   if (skipGithub) return creation;
   if (answers.repo && answers.owner) {
-    creation.newRepo = !(await repoExists(answers.owner, answers.repo));
+    creation.newRepo = !(await repoExists(answers.owner, answers.repo, exec));
   }
   const pn = answers.projectNumber;
   if (typeof pn === 'string' && pn.length > 0 && !/^\d+$/.test(pn)) {
     creation.newProject = true;
   }
   return creation;
-}
-
-function projectNameFor(pn, projects) {
-  const match = projects.find((p) => p.value === pn);
-  if (!match) return '(unknown)';
-  const m = /^(.*)\s+\(#\d+\)$/.exec(match.label);
-  return m ? m[1] : match.label;
 }
 
 /**
@@ -758,85 +406,6 @@ function resolveProjectDisplay(answers, skipGithub, projectsList) {
   const projects =
     projectsList ?? safeList(() => listProjects({ owner: answers.owner }));
   return { name: projectNameFor(pn, projects), number: pn };
-}
-
-/** Opt-ins default off; dry-run resolves them without prompting. */
-const OPT_INS = Object.freeze([
-  {
-    key: 'withProjectBoard',
-    flag: 'with-project-board',
-    prompt: 'Set up project board fields (Status, custom)?',
-  },
-  {
-    key: 'withIssueForms',
-    flag: 'with-issue-forms',
-    prompt: 'Generate GitHub Issue Form templates?',
-  },
-  {
-    key: 'withQuality',
-    flag: 'with-quality',
-    prompt:
-      'Install local quality gates (pre-commit hook + quality:preview/watch scripts)?',
-  },
-]);
-
-async function resolveOptIns(state) {
-  const optIns = {};
-  for (const { key, flag, prompt } of OPT_INS) {
-    let on = Boolean(state.flags[flag]);
-    if (!state.flags['dry-run'] && !on) {
-      on = await confirmYesNo(prompt, state.interactive, false);
-    }
-    optIns[key] = on;
-  }
-  return optIns;
-}
-
-/**
- * Approve each new resource separately. A declined repo aborts (nothing can
- * continue without it); a declined project clears `projectNumber` and the run
- * continues without a board, so labels are still provisioned.
- *
- * @returns {Promise<boolean>} false only when repo creation is declined.
- */
-export async function approveCreation(
-  state,
-  answers,
-  creation,
-  confirm = confirmYesNo,
-) {
-  if (state.flags['dry-run']) return true;
-  if (!(await approveNewRepo(state, answers, creation, confirm))) return false;
-  await approveNewProject(state, answers, creation, confirm);
-  return true;
-}
-
-async function approveNewRepo(state, answers, creation, confirm) {
-  if (!creation.newRepo) return true;
-  const ok = await confirm(
-    `Create the new GitHub repo ${answers.owner}/${answers.repo}?`,
-    state.interactive,
-  );
-  if (!ok) {
-    Logger.error(
-      '[Bootstrap] Repo creation declined — cannot continue without the repo. Exiting.',
-    );
-  }
-  return ok;
-}
-
-async function approveNewProject(state, answers, creation, confirm) {
-  if (!creation.newProject) return;
-  const ok = await confirm(
-    `Create the new GitHub Project V2 "${answers.projectNumber}"?`,
-    state.interactive,
-  );
-  if (ok) return;
-  answers.projectNumber = '';
-  creation.newProject = false;
-  Logger.info(
-    '[Bootstrap] Project creation declined — skipping the Projects V2 board and continuing.',
-  );
 }
 
 async function confirmSummary(state, answers, creation, projectsList) {
@@ -913,41 +482,6 @@ export async function collectAndConfirm(state) {
   }
 }
 
-export function renderDryRunPlan(state) {
-  const a = state.answers ?? {};
-  const c = state.creation ?? {};
-  const flagList = Object.entries(state.flags ?? {}).map(([k, v]) =>
-    v === true ? k : `${k}=${v}`,
-  );
-  return [
-    '\n=== Dry run — nothing will be changed ===',
-    'Values',
-    `  owner            ${a.owner ?? '(none)'}`,
-    `  operator handle  ${a.operatorHandle ?? '(none)'}`,
-    `  repo             ${a.repo ?? '(none)'}`,
-    `  base branch      ${a.baseBranch ?? '(none)'}`,
-    `  project number   ${a.projectNumber || '(skip)'}`,
-    '',
-    'Creation',
-    `  git init         ${state.gitInitialized ? 'no' : 'yes'}`,
-    `  new repo         ${c.newRepo ? `yes (${resolveRepoVisibility(state.flags)})` : 'no'}`,
-    `  new project      ${c.newProject ? 'yes' : 'no'}`,
-    '',
-    'Flags',
-    `  ${flagList.length ? flagList.join(', ') : '(none)'}`,
-  ].join('\n');
-}
-
-/** --dry-run gate: print the plan and halt before any mutation. */
-export function dryRunPlan(state) {
-  if (!state.flags['dry-run']) return { ok: true, payload: {} };
-  Logger.info(
-    '[Bootstrap] --dry-run: no files, GitHub settings, or labels will be changed.',
-  );
-  Logger.info(renderDryRunPlan(state));
-  return { ok: false, exit: 0 };
-}
-
 /**
  * Step 5 — provision a cold start in dependency order: local git, GitHub repo
  * (or `origin` wiring), Projects V2 board, repo↔board link. Every step is
@@ -976,34 +510,43 @@ export async function provisionResources(state, deps = {}) {
     return { ok: true, payload: {} };
   }
 
-  if (newRepo) {
-    try {
-      await createGithubRepo(state, execImpl);
-    } catch (err) {
-      logGhError('repo create', err);
-      return { ok: false, exit: 1 };
-    }
-  } else {
-    await ensureGitRemote(state, execImpl);
+  if (!(await provisionGithubRepo(state, execImpl)))
+    return { ok: false, exit: 1 };
+  if (newProject && !(await provisionGithubProject(state, execImpl))) {
+    return { ok: false, exit: 1 };
   }
-
-  if (newProject) {
-    try {
-      await createGithubProject(state, execImpl);
-      state.creation.newProject = false;
-    } catch (err) {
-      logGhError('project create', err);
-      return { ok: false, exit: 1 };
-    }
-  }
-
   if (!newRepo && !newProject) {
     Logger.info('[Bootstrap] No new GitHub resources needed.');
   }
-
   await ensureProjectLinked(state, execImpl);
-
   return { ok: true, payload: {} };
+}
+
+/** Create the new repo, or wire `origin` to an existing one; false on failure. */
+async function provisionGithubRepo(state, execImpl) {
+  if (!state.creation.newRepo) {
+    await ensureGitRemote(state, execImpl);
+    return true;
+  }
+  try {
+    await createGithubRepo(state, execImpl);
+    return true;
+  } catch (err) {
+    logGhError('repo create', err);
+    return false;
+  }
+}
+
+/** Create (or adopt) the typed board; false on failure. */
+async function provisionGithubProject(state, execImpl) {
+  try {
+    await createGithubProject(state, execImpl);
+    state.creation.newProject = false;
+    return true;
+  } catch (err) {
+    logGhError('project create', err);
+    return false;
+  }
 }
 
 /** Step 6a — project-side bootstrap (every phase runs). */
@@ -1019,50 +562,6 @@ export async function executeBootstrap(state) {
     withIssueForms: state.withIssueForms === true,
   });
   return { ok: true, payload: { report } };
-}
-
-/**
- * Persist the numeric project number into `.agentrc.json` — after the
- * project-side bootstrap creates the file, before the GitHub bootstrap reads
- * it, so the provider reuses the board.
- */
-export function persistProjectNumber(state) {
-  const pn = String(state.answers.projectNumber ?? '');
-  if (!/^\d+$/.test(pn)) {
-    return { ok: true, payload: {} };
-  }
-  const target = path.join(state.projectRoot, '.agentrc.json');
-  let config;
-  try {
-    config = JSON.parse(fs.readFileSync(target, 'utf8'));
-  } catch (err) {
-    Logger.error(
-      `[Bootstrap] Could not read ${target} to store projectNumber: ${err.message}`,
-    );
-    return { ok: true, payload: {} };
-  }
-  config.github = config.github ?? {};
-  // Unchanged → leave the file byte-for-byte (keep the consumer's formatting).
-  if (config.github.projectNumber === Number(pn)) {
-    return { ok: true, payload: {} };
-  }
-  config.github.projectNumber = Number(pn);
-  fs.writeFileSync(target, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-  Logger.info(`[Bootstrap] Stored github.projectNumber=${pn} in .agentrc.json`);
-  return { ok: true, payload: {} };
-}
-
-/**
- * `--with-project-board` decorates a board only when one was selected: with
- * the project skipped, `runBootstrap` would otherwise create one.
- */
-export function resolveBoardDecoration(state) {
-  if (state.withProjectBoard !== true) return false;
-  if (String(state.answers?.projectNumber ?? '').length > 0) return true;
-  Logger.info(
-    '[Bootstrap] Projects V2 board skipped — skipping board decoration (--with-project-board ignored).',
-  );
-  return false;
 }
 
 /** Step 6b — GitHub-side bootstrap. Honours `--skip-github`. */
@@ -1084,30 +583,6 @@ export async function executeGithubBootstrap(state) {
     logGhError('GitHub bootstrap', err);
     state.report.github = { error: err.message };
   }
-  return { ok: true, payload: {} };
-}
-
-/** Step 6c — Record the install ledger for a future uninstall. */
-export function recordLedger(state) {
-  const appliedGroups = resolveAppliedGroups(state.report);
-  const manifestCtx = {
-    answers: state.answers,
-    skipGithub: Boolean(state.flags['skip-github']),
-    withQuality: state.withQuality === true,
-  };
-  const entries = buildMutationManifest(manifestCtx).filter((e) =>
-    appliedGroups.has(e.phaseGroup),
-  );
-  const record = buildLedgerRecord({
-    entries,
-    approvedGroups: appliedGroups,
-    answers: state.answers,
-    // Records `already-present` vs `seeded`, so uninstall never deletes a
-    // pre-existing `.agentrc.json`.
-    report: state.report,
-  });
-  const result = writeInstallLedger(state.projectRoot, record);
-  state.report.ledger = { ...result, approvedGroups: [...appliedGroups] };
   return { ok: true, payload: {} };
 }
 
@@ -1156,6 +631,15 @@ export async function offerCommitPush(state, deps = {}) {
     Logger.info(`\n[Bootstrap] ${instructions}`);
     return { ok: true, payload: { commitPush: { action: 'stage-failed' } } };
   }
+  return commitAndPush({ state, cwd, branch, instructions, runGitImpl });
+}
+
+/**
+ * Commit the staged wiring and push it; a failed push keeps the commit.
+ *
+ * @returns {{ ok: true, payload: { commitPush: { action: string } } }}
+ */
+function commitAndPush({ state, cwd, branch, instructions, runGitImpl }) {
   const commit = runGitImpl(
     [...gitIdentityArgs(cwd, state.answers), 'commit', '-m', COMMIT_SUBJECT],
     cwd,
