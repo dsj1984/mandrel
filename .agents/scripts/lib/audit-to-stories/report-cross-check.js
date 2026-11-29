@@ -5,7 +5,10 @@
 
 import { SEVERITIES } from '../findings/severity.js';
 import { AUDIT_CUSTOM_LENS, lensFromSourceReport } from './audit-lenses.js';
-import { readSeverityTally } from './parse-audit-md.js';
+import {
+  findingBlocksOutsideSection,
+  readSeverityTally,
+} from './parse-audit-md.js';
 
 /**
  * Count findings per canonical level, plus a visible `unknown` bucket for an
@@ -106,7 +109,8 @@ export function auditReportFailures({
  * like a clean report. Failure kinds: `missing-tally` (the only kind
  * `allowMissingTally` downgrades to a warning), `tally-mismatch`,
  * `duplicate-tally` (no single number to check; contradictory, never
- * downgraded), and `unresolved-severity`. Pure; the caller owns stderr.
+ * downgraded), `unresolved-severity`, and `finding-outside-section` (a
+ * severity-bearing block the parser never reads). Pure; the caller owns stderr.
  *
  * @param {object} params
  * @param {Array<{ sourceReport: string, markdown: string }>} params.reports
@@ -141,6 +145,9 @@ export function crossCheckReports({ reports, findings, allowMissingTally }) {
         titles: unresolved.map((f) => f.title),
       });
     }
+    failures.push(
+      ...outsideSectionFailures(sourceReport, report, { reported, parsed }),
+    );
     if (duplicate) {
       failures.push({
         sourceReport,
@@ -171,6 +178,27 @@ export function crossCheckReports({ reports, findings, allowMissingTally }) {
 }
 
 /**
+ * @param {string} sourceReport
+ * @param {{ markdown: string }} report
+ * @param {{ reported: object|null, parsed: object }} tallies
+ * @returns {Array<object>} zero or one `finding-outside-section` failure.
+ */
+function outsideSectionFailures(sourceReport, report, { reported, parsed }) {
+  const outside = findingBlocksOutsideSection(report.markdown);
+  if (outside.length === 0) return [];
+  return [
+    {
+      sourceReport,
+      kind: 'finding-outside-section',
+      reported,
+      parsed,
+      titles: outside.map((b) => b.title),
+      sections: outside.map((b) => b.section),
+    },
+  ];
+}
+
+/**
  * @param {{ sourceReport: string, parsed: object }} failure
  * @returns {string}
  */
@@ -182,13 +210,13 @@ function missingTallyWarning(failure) {
  * One line per failure naming the report and BOTH tallies, so the operator
  * sees which side is wrong.
  *
- * @param {Array<{ sourceReport: string, kind: string, reported: object|null, parsed: object, titles?: string[], tallyLines?: string[] }>} failures
+ * @param {Array<{ sourceReport: string, kind: string, reported: object|null, parsed: object, titles?: string[], sections?: string[], tallyLines?: string[] }>} failures
  * @returns {string}
  */
 export function reportFailureWarning(failures) {
   const lines = failures.map((f) => {
     const titles = f.titles?.length
-      ? ` findings=${f.titles.map((t) => `"${t}"`).join(', ')}`
+      ? ` findings=${f.titles.map((t, i) => quoteTitle(t, f.sections?.[i])).join(', ')}`
       : '';
     // A duplicate has no single `reported` number; name the competing lines.
     const declared = f.tallyLines?.length
@@ -197,8 +225,17 @@ export function reportFailureWarning(failures) {
     return `  - ${f.sourceReport} [${f.kind}] reported=${formatTally(f.reported)} parsed=${formatTally(f.parsed)}${titles}${declared}`;
   });
   return [
-    `audit report cross-check FAILED for ${failures.length} report(s) — the declared severity tally does not match the parsed findings:`,
+    `audit report cross-check FAILED for ${failures.length} report(s) — the parsed findings do not match what the report declares:`,
     ...lines,
-    'Every report must carry "Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>" in its Executive Summary, matching its own findings. Fix the report (or re-run the lens) before filing.',
+    'Every report must carry "Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>" in its Executive Summary, matching its own findings, and every finding block must sit under "## Detailed Findings". Fix the report (or re-run the lens) before filing.',
   ].join('\n');
+}
+
+/**
+ * @param {string} title
+ * @param {string} [section]
+ * @returns {string}
+ */
+function quoteTitle(title, section) {
+  return section ? `"${title}" (under "${section}")` : `"${title}"`;
 }

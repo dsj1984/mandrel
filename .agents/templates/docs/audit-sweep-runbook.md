@@ -57,6 +57,14 @@ whichever the scan reached first. Prose elsewhere in the report that quotes the
 tally format is a second declaration as far as the check is concerned; move it
 or reword it.
 
+The severity bullet may be labelled `Severity`, `Impact`, or the combined
+`Impact / Severity` (either order, spaced or not). A `###` / `####` block that
+carries one but sits outside `## Detailed Findings` fails as
+`finding-outside-section`, naming each title and the section it sits under: the
+parser never reads it, so move it under `## Detailed Findings` or re-run the
+lens. A block inside a fenced code sample, or a subsection with no severity
+bullet, is not flagged.
+
 A `###` heading with no severity axis and no field bullets is read as a
 **grouping header**, not as a finding — so a lens that emits `### Robust` with
 `_No findings._` under it contributes zero findings and still cross-checks
@@ -105,12 +113,16 @@ numbers through `--wire-edges` (Step 5).
 **The Issues are the sweep's memory.** There is no ledger to commit: the
 provenance footers each filed Story carries are what the next sweep matches
 findings against, read from live GitHub state. An **open** Issue with a
-matching footer classifies the finding `skip-open`; a **closed** one —
-completed or `not_planned` — classifies it `skip-reoccurring`, skipped by
-default and surfaced in the summary for review; a finding reworded at an
-unmoved location still matches on its semantic key. So an ephemeral checkout
-loses nothing when it is thrown away, and to reject a finding for good, close
-its Issue as `not_planned`.
+matching footer classifies the finding `skip-open`; a **closed** one carrying
+its fingerprint classifies it `skip-reoccurring`, skipped by default and
+surfaced in the summary for review. A finding reworded at an unmoved location
+still matches on its semantic key while that Issue is open or closed
+`not_planned` (or with no close reason); a Story closed `completed` or
+`duplicate` that matches only on the key is context, so the group is filed with
+the Issue named on `priorIssues`. So an ephemeral checkout loses nothing when
+it is thrown away, and to reject a finding for good, close its Issue as
+`not_planned`. A hand-fetched `--issues-file` corpus should keep each issue's
+`state_reason`; without it every closed key match still skips.
 
 Never strip or hand-edit a Story's `audit-*` footers: removing one is how a
 finding gets re-proposed.
@@ -172,6 +184,7 @@ to mint labels no taxonomy defines.
 | Symptom | Cause | Action |
 | --- | --- | --- |
 | Non-zero exit, `summary.reportFailures[]` populated | A lens report's tally is missing or disagrees with the parse | Re-run that lens; never downgrade with `--allow-missing-tally` |
+| `finding-outside-section` in `summary.reportFailures[]` | A severity-bearing block sits outside `## Detailed Findings` | Move the named block under `## Detailed Findings`, or re-run the lens |
 | `[resolve-stories] ... carries no "agent::*" label` | An unenriched audit Story was named for delivery | Plan it (Step 5), or pass `--allow-unlabelled` deliberately |
 | `[audit-to-stories] --severity "..." is not a severity` | A typo in the floor | Use one of the canonical levels |
 | `duplicate-tally` in `summary.reportFailures[]` | The report declares the tally twice | Reword the prose copy; the Executive Summary line is the declaration |

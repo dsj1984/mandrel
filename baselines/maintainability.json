@@ -28,7 +28,7 @@
     },
     {
       "path": ".agents/scripts/audit-to-stories.js",
-      "mi": 102.777
+      "mi": 103.631
     },
     {
       "path": ".agents/scripts/board-backfill.js",
@@ -368,7 +368,7 @@
     },
     {
       "path": ".agents/scripts/lib/audit-to-stories/dedupe-against-github.js",
-      "mi": 92.389
+      "mi": 95.619
     },
     {
       "path": ".agents/scripts/lib/audit-to-stories/epic-grouping-directive.js",

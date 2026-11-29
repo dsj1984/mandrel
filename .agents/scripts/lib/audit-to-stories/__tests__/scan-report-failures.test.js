@@ -22,6 +22,11 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { makeTempDir } from '../../test-temp.js';
+import {
+  renderSemanticKeyFooter,
+  withFingerprints,
+} from '../finding-adapter.js';
+import { parseAuditReport } from '../parse-audit-md.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../../..');
@@ -249,5 +254,171 @@ describe('report cross-check — unresolvable severity', () => {
       0,
       '--auto refuses the report',
     );
+  });
+});
+
+const COMBINED_LABEL = `# Audit: Security
+
+## Executive Summary
+
+Severity tally: Critical 0 / High 1 / Medium 1 / Low 0
+
+## Detailed Findings
+
+### SQLi in login handler
+- **Impact / Severity:** High
+- **Location:** \`src/auth/login.js:42\`
+- **Dimension:** security
+
+### Weak session cookie
+- **Severity/Impact:** Medium
+- **Location:** \`src/auth/session.js:7\`
+- **Dimension:** security
+`;
+
+const OUTSIDE_SECTION = `# Audit: Security
+
+## Executive Summary
+
+Severity tally: Critical 0 / High 1 / Medium 0 / Low 0
+
+## Triage Summary
+
+### Quick Wins (Low Effort, High Impact)
+- Parameterise the login query.
+
+### Token logged on refresh
+- **Severity:** Medium
+- **Location:** \`src/auth/refresh.js:3\`
+
+\`\`\`markdown
+### Quoted skeleton
+- **Severity:** High
+\`\`\`
+
+${FINDINGS}`;
+
+describe('report cross-check — combined severity label', () => {
+  it('AC-8: a report labelled Impact / Severity passes the cross-check', () => {
+    const cwd = plant('combined-label', COMBINED_LABEL);
+    const { status, stdout } = run(cwd, [...SCAN, 'audits/*.md']);
+    assert.equal(status, 0);
+    const plan = JSON.parse(stdout);
+    assert.deepEqual(plan.summary.reportFailures, []);
+    assert.deepEqual(
+      plan.findings.map((f) => f.severity),
+      ['high', 'medium'],
+    );
+  });
+});
+
+describe('report cross-check — finding outside the findings section', () => {
+  it('AC-9: --scan names the block, its section and the report', () => {
+    const cwd = plant('outside-scan', OUTSIDE_SECTION);
+    const { status, stdout, stderr } = run(cwd, [...SCAN, 'audits/*.md']);
+    assert.equal(status, 0);
+    assert.match(
+      stderr,
+      /"Token logged on refresh" \(under "Triage Summary"\)/,
+    );
+    const failures = JSON.parse(stdout).summary.reportFailures;
+    assert.deepEqual(
+      failures.map((f) => f.kind),
+      ['finding-outside-section'],
+    );
+    assert.match(failures[0].sourceReport, /audit-security-results\.md$/);
+    assert.deepEqual(failures[0].titles, ['Token logged on refresh']);
+    assert.deepEqual(failures[0].sections, ['Triage Summary']);
+  });
+
+  it('AC-9: --allow-missing-tally does not downgrade it', () => {
+    const cwd = plant('outside-flagged', OUTSIDE_SECTION);
+    const { stdout } = run(cwd, [
+      ...SCAN,
+      'audits/*.md',
+      '--allow-missing-tally',
+    ]);
+    assert.deepEqual(
+      JSON.parse(stdout).summary.reportFailures.map((f) => f.kind),
+      ['finding-outside-section'],
+    );
+  });
+
+  it('AC-9: --auto exits non-zero', () => {
+    const cwd = plant('outside-auto', OUTSIDE_SECTION);
+    const { status, stderr } = run(cwd, [
+      '--auto',
+      '--no-provider',
+      '--glob',
+      'audits/*.md',
+    ]);
+    assert.notEqual(status, 0);
+    assert.match(stderr, /finding-outside-section/);
+  });
+
+  it('AC-10: a plain subsection and a fenced skeleton produce no failure', () => {
+    const report = OUTSIDE_SECTION.replace(
+      /### Token logged on refresh\n- \*\*Severity:\*\* Medium\n- \*\*Location:\*\* `src\/auth\/refresh\.js:3`\n/,
+      '',
+    );
+    const cwd = plant('outside-clean', report);
+    const { stdout } = run(cwd, [...SCAN, 'audits/*.md']);
+    assert.deepEqual(JSON.parse(stdout).summary.reportFailures, []);
+  });
+});
+
+/** A corpus issue located at the FINDINGS block's file, not its identity. */
+function locatedIssue(number, stateReason) {
+  const [finding] = parseAuditReport({
+    markdown: FINDINGS,
+    sourceReport: 'audit-security-results.md',
+  });
+  const reworded = { ...finding, normalisedTitle: 'an older wording' };
+  return {
+    number,
+    state: 'closed',
+    state_reason: stateReason,
+    body: renderSemanticKeyFooter(withFingerprints([reworded])),
+  };
+}
+
+describe('dedup — close reason of a location-only match', () => {
+  const TALLIED = `# Audit: Security
+
+## Executive Summary
+
+Severity tally: Critical 0 / High 1 / Medium 0 / Low 0
+
+${FINDINGS}`;
+
+  function scanAgainst(name, issues) {
+    const cwd = plant(name, TALLIED);
+    fs.writeFileSync(path.join(cwd, 'issues.json'), JSON.stringify(issues));
+    const { status, stdout } = run(cwd, [
+      ...SCAN,
+      'audits/*.md',
+      '--issues-file',
+      'issues.json',
+    ]);
+    assert.equal(status, 0);
+    return JSON.parse(stdout);
+  }
+
+  it('AC-1, AC-6: a completed neighbour from --issues-file classifies create and names it', () => {
+    const plan = scanAgainst('prior-completed', [
+      locatedIssue(4784, 'COMPLETED'),
+    ]);
+    assert.equal(plan.classifications[0].action, 'create');
+    assert.deepEqual(plan.classifications[0].priorIssues, [
+      { number: 4784, state: 'closed', stateReason: 'completed' },
+    ]);
+    assert.equal(plan.summary.create, 1);
+    assert.equal(plan.summary.createWithPriorIssues, 1);
+    assert.equal(plan.summary.skipReoccurring, 0);
+  });
+
+  it('AC-3: a neighbour with no close reason still classifies skip-reoccurring', () => {
+    const plan = scanAgainst('prior-unknown', [locatedIssue(4785, undefined)]);
+    assert.equal(plan.classifications[0].action, 'skip-reoccurring');
   });
 });

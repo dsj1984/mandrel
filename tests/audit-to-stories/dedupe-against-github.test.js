@@ -7,6 +7,7 @@ import { __testing } from '../../.agents/scripts/audit-to-stories.js';
 import { classifyGroupsAgainstGitHub } from '../../.agents/scripts/lib/audit-to-stories/dedupe-against-github.js';
 import {
   renderFingerprintFooter,
+  renderSemanticKeyFooter,
   withFingerprints,
 } from '../../.agents/scripts/lib/audit-to-stories/finding-adapter.js';
 
@@ -129,6 +130,7 @@ test('classifyGroupsAgainstGitHub summary tallies multiple groups', async () => 
   // zero degradations when every lookup completes.
   assert.deepEqual(summary, {
     create: 1,
+    createWithPriorIssues: 0,
     skipOpen: 1,
     skipReoccurring: 1,
     dedupDegraded: { count: 0, groups: [] },
@@ -496,4 +498,90 @@ test('AC-11: a provider with no list port yields null rather than a silent skip'
     }),
   });
   assert.equal(await adapter.listAuditIssues(['audit::security']), null);
+});
+
+// Same dimension and file as FINDING_A, reworded: shares only its semantic key.
+const REWORDED_A = auditFinding('injection', 'unsanitised query', 'src/a.js');
+
+/** A pre-fetched corpus entry located at FINDING_A's file, not its identity. */
+function locatedAt(number, state, stateReason) {
+  return {
+    number,
+    state,
+    stateReason,
+    body: renderSemanticKeyFooter(withFingerprints([FINDING_A])),
+  };
+}
+
+async function classifyAgainst(issues) {
+  return classifyGroupsAgainstGitHub({
+    groups: [fakeGroup([REWORDED_A])],
+    provider: null,
+    issues,
+  });
+}
+
+for (const stateReason of ['completed', 'duplicate']) {
+  test(`close reason: a key-only match closed as ${stateReason} classifies create and names it`, async () => {
+    const { classifications, summary } = await classifyAgainst([
+      locatedAt(4784, 'closed', stateReason),
+    ]);
+    assert.equal(classifications[0].action, 'create');
+    assert.deepEqual(classifications[0].matchedIssues, []);
+    assert.deepEqual(classifications[0].priorIssues, [
+      { number: 4784, state: 'closed', stateReason },
+    ]);
+    assert.equal(summary.create, 1);
+    assert.equal(summary.createWithPriorIssues, 1);
+    assert.equal(summary.skipReoccurring, 0);
+  });
+}
+
+for (const stateReason of ['not_planned', null]) {
+  test(`close reason: a key-only match closed as ${stateReason} still classifies skip-reoccurring`, async () => {
+    const { classifications } = await classifyAgainst([
+      locatedAt(4785, 'closed', stateReason),
+    ]);
+    assert.equal(classifications[0].action, 'skip-reoccurring');
+    assert.equal(classifications[0].matchedIssues[0].number, 4785);
+  });
+}
+
+test('close reason: a fingerprint match closed as completed still classifies skip-reoccurring', async () => {
+  const { classifications } = await classifyGroupsAgainstGitHub({
+    groups: [fakeGroup([FINDING_A])],
+    provider: null,
+    issues: [
+      {
+        number: 4786,
+        state: 'closed',
+        stateReason: 'completed',
+        body: footerFor(FINDING_A),
+      },
+    ],
+  });
+  assert.equal(classifications[0].action, 'skip-reoccurring');
+});
+
+test('close reason: an open key-only match still classifies skip-open beside a completed one', async () => {
+  const { classifications } = await classifyAgainst([
+    locatedAt(5444, 'closed', 'completed'),
+    locatedAt(5682, 'open', null),
+  ]);
+  assert.equal(classifications[0].action, 'skip-open');
+  assert.equal(classifications[0].matchedIssues[0].number, 5682);
+});
+
+test('close reason: a group lists each prior issue once across its findings', async () => {
+  const twin = auditFinding('injection', 'string-built query', 'src/a.js');
+  const { classifications } = await classifyGroupsAgainstGitHub({
+    groups: [fakeGroup([REWORDED_A, twin])],
+    provider: null,
+    issues: [locatedAt(5816, 'closed', 'completed')],
+  });
+  assert.equal(classifications[0].action, 'create');
+  assert.deepEqual(
+    classifications[0].priorIssues.map((i) => i.number),
+    [5816],
+  );
 });

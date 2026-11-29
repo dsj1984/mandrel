@@ -15,6 +15,8 @@ import { lookupLocally } from './issue-index.js';
  * @property {'create'|'skip-open'|'skip-reoccurring'} action
  * @property {{ number: number, state: string }[]} matchedIssues
  * @property {string[]} matchedFingerprints — full sha1 list that triggered the match.
+ * @property {{ number: number, state: string, stateReason: string|null }[]} priorIssues
+ *   — closed location neighbours a `new` route disregarded as context.
  */
 
 /**
@@ -48,7 +50,7 @@ function groupLabel(group) {
  *
  * @param {object} group
  * @param {object} routing — `{ searchIssues, semanticPort, routeOptions }`.
- * @returns {Promise<{ action: string, matchedIssues: Array, matchedFingerprints: string[] }>}
+ * @returns {Promise<{ action: string, matchedIssues: Array, matchedFingerprints: string[], priorIssues: Array }>}
  */
 async function classifyOneGroup(
   group,
@@ -57,6 +59,7 @@ async function classifyOneGroup(
   const findings = group.findings ?? [];
   const matchedIssues = [];
   const matchedFingerprints = [];
+  const priorIssues = [];
   let sawOpen = false;
   let sawClosed = false;
 
@@ -65,13 +68,17 @@ async function classifyOneGroup(
     if (typeof sha !== 'string' || sha.length !== 40) continue;
 
     const canonical = toCanonicalFinding(finding);
-    const { decision, matchedIssue, fingerprint } = await routeFinding(
+    const route = await routeFinding(
       canonical,
       portsFor(canonical, sha, { searchIssues, semanticPort, index }),
       routeOptions,
     );
 
-    if (decision === 'new') continue;
+    const { decision, matchedIssue, fingerprint } = route;
+    if (decision === 'new') {
+      addPriorIssues(priorIssues, route.priorIssues);
+      continue;
+    }
 
     if (matchedIssue) {
       matchedIssues.push({
@@ -93,7 +100,17 @@ async function classifyOneGroup(
   if (sawOpen) action = 'skip-open';
   else if (sawClosed) action = 'skip-reoccurring';
 
-  return { action, matchedIssues, matchedFingerprints };
+  return { action, matchedIssues, matchedFingerprints, priorIssues };
+}
+
+/**
+ * @param {object[]} into
+ * @param {object[]|undefined} issues
+ */
+function addPriorIssues(into, issues) {
+  for (const issue of issues ?? []) {
+    if (!into.some((i) => i.number === issue.number)) into.push(issue);
+  }
 }
 
 /**
@@ -130,7 +147,7 @@ function portsFor(canonical, sha, { searchIssues, semanticPort, index }) {
  *   `listAuditIssues`; lets a host with no `gh` dedup. `[]` is a valid corpus.
  * @param {(entry: { group: object, reason: string }) => void} [params.onDegraded]
  *   Notified per group whose lookup failed; that group soft-fails to `create`.
- * @returns {Promise<{ classifications: GroupClassification[], summary: { create: number, skipOpen: number, skipReoccurring: number, dedupDegraded: { count: number, groups: Array<{ group: string, reason: string }> } } }>}
+ * @returns {Promise<{ classifications: GroupClassification[], summary: { create: number, createWithPriorIssues: number, skipOpen: number, skipReoccurring: number, dedupDegraded: { count: number, groups: Array<{ group: string, reason: string }> } } }>}
  */
 export async function classifyGroupsAgainstGitHub({
   groups,
@@ -170,7 +187,12 @@ export async function classifyGroupsAgainstGitHub({
       summary.dedupDegraded.count += 1;
       summary.dedupDegraded.groups.push(entry);
       if (typeof onDegraded === 'function') onDegraded({ group, reason });
-      result = { action: 'create', matchedIssues: [], matchedFingerprints: [] };
+      result = {
+        action: 'create',
+        matchedIssues: [],
+        matchedFingerprints: [],
+        priorIssues: [],
+      };
     }
 
     if (result.action === 'skip-open') summary.skipOpen += 1;
@@ -180,5 +202,8 @@ export async function classifyGroupsAgainstGitHub({
     classifications.push({ group, ...result });
   }
 
+  summary.createWithPriorIssues = classifications.filter(
+    (c) => c.action === 'create' && c.priorIssues.length > 0,
+  ).length;
   return { classifications, summary };
 }
