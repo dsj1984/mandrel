@@ -146,16 +146,25 @@ function binaryFormatNames(jscpd) {
  * @returns {(opts: object) => Promise<Array<object>>}
  */
 export function resolveDetectClones(requireFn = require) {
-  const jscpd = loadJscpd(requireFn);
-  if (typeof jscpd?.detectClones === 'function') return jscpd.detectClones;
-  if (typeof jscpd?.runJscpd === 'function') {
-    return (opts) => detectWithBinary(jscpd.runJscpd, opts);
-  }
+  const detect = detectFor(loadJscpd(requireFn));
+  if (detect) return detect;
   const version = resolveDependencyVersion('jscpd', requireFn) ?? 'unknown';
   throw new Error(
     `[Duplication] jscpd ${version} exposes neither detectClones nor runJscpd — ` +
       `the duplication gate supports jscpd ${SUPPORTED_JSCPD_MAJORS}; install ${INSTALL_SPEC}`,
   );
+}
+
+/**
+ * @param {object} jscpd the loaded module
+ * @returns {((opts: object) => Promise<Array<object>>) | null} null for an unsupported major
+ */
+function detectFor(jscpd) {
+  if (typeof jscpd?.detectClones === 'function') return jscpd.detectClones;
+  if (typeof jscpd?.runJscpd === 'function') {
+    return (opts) => detectWithBinary(jscpd.runJscpd, opts);
+  }
+  return null;
 }
 
 /**
