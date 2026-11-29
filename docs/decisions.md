@@ -29,13 +29,15 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (68).** Each governs the surface named beside it; a
+**In force (76).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261128-6183b`](#adr-20261128-6183b-the-coordination-channel-is-advisory-typed-events-on-github-issue-comments) | The coordination channel is advisory typed events on issue comments | `.agents/scripts/lib/coordination/pertinence.js` | Accepted |
+| [`20261128-6183a`](#adr-20261128-6183a-the-dispatch-board-lives-inside-the-package-as-mandrel-ui-a-face-over-mandrel-dispatch) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` | `lib/cli/ui/server.js` | Accepted |
 | [`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177) | The coordination channel raises the agentrc leaf-key ceiling to 177 | `.agents/scripts/lib/coordination/channel.js` | Accepted |
 | [`20261123-6156`](#adr-20261123-6156-review-timeout-and-chunk-size-raise-the-agentrc-leaf-key-ceiling-to-175) | Review timeout and chunk size raise the agentrc leaf-key ceiling to 175 | `.agents/scripts/lib/orchestration/review-providers/code-review.js` | Accepted |
 | [`20261119-6137`](#adr-20261119-6137-dispatch-model-overrides-raise-the-agentrc-leaf-key-ceiling-to-173) | Dispatch model overrides raise the agentrc leaf-key ceiling to 173 | `.agents/scripts/lib/dispatch/launch-options.js` | Accepted |
@@ -101,7 +103,7 @@ superseded — open it before citing it.
 | [`20260422-441a`](#adr-20260422-441a-force-reap-worktrees-whose-story-branch-is-already-merged) | Force-reap worktrees whose Story branch is already merged | `.agents/scripts/boot-sweep.js` | Accepted in part |
 | [`20260423-511b`](#adr-20260423-511b-transitionticketstatefromstate-lookup-keeps-its-swallow-now-with-a-debug-log) | `transitionTicketState.fromState` lookup keeps its swallow, now w… | `.agents/scripts/providers/github/tickets.js` | Accepted |
 | [`20260424-596a`](#adr-20260424-596a-crap-as-a-sibling-gate-not-a-replacement-for-mi) | CRAP as a sibling gate, not a replacement for MI | `baselines/maintainability.json` | Accepted |
-| [`20260424-596c`](#adr-20260424-596c-kernel-version-stamp-on-the-crap-baseline) | Kernel-version stamp on the CRAP baseline | `baselines/crap.json` | Accepted |
+| [`20260424-596c`](#adr-20260424-596c-kernel-version-stamp-on-the-crap-baseline) | Kernel-version stamp on the CRAP baseline | `baselines/crap.json` | Accepted in part |
 | [`20260424-638a`](#adr-20260424-638a-story-566-reap-recovery-is-a-self-inflicted-dirty-tree-bug) | `story-566` reap recovery is a self-inflicted dirty-tree bug | `.agents/scripts/lib/worktree/bootstrapper.js` | Accepted |
 | [`20260426-817a`](#adr-20260426-817a-validation-evidence-is-keyed-by-commit-sha-not-by-build-id) | Validation evidence is keyed by commit SHA, not by build ID | `.agents/scripts/evidence-gate.js` | Accepted |
 | [`20260426-817c`](#adr-20260426-817c-soft-failing-gates-surface-degraded-state-explicitly-not-silently) | Soft-failing gates surface degraded state explicitly, not silently | `.agents/scripts/lib/degraded-mode.js` | Accepted |
@@ -619,7 +621,8 @@ reports a value that differed from that constant as a behaviour change, and is
 a no-op on a second run.
 
 **A ceiling keeps it cut.** `scripts/check-agentrc-key-ceiling.js` (inside
-`npm run lint`) counts the runtime schema's leaf keys and fails above 128, so a
+`npm run lint`) counts the runtime schema's leaf keys and fails above 128 (the
+historical figure at the cut; see the pointer below for the live one), so a
 new key must displace an old one or raise `AGENTRC_LEAF_KEY_CEILING` in a change
 that records why. The ceiling is a brake, not a ledger: each raise's note here
 must name the existing source of truth the new key could not be derived from —
@@ -942,6 +945,11 @@ moved to a child process so its heap stops competing with the handoff's. The
 memory it needs scales with the consumer's scanned tree, which no shipped
 constant can know, so the child's limit is config. It defaults to 4096 MB, a
 ceiling rather than an allocation.
+
+Raises from 160 onward are recorded as standalone ADRs (the "raises the
+agentrc leaf-key ceiling" rows of the index), not as notes here, and the live
+ceiling is read from `AGENTRC_LEAF_KEY_CEILING` in
+`scripts/lib/agentrc-key-ceiling.js`.
 
 ### Consequences
 
@@ -2888,6 +2896,9 @@ name without rewriting this ADR text.
   `.agents/scripts/lib/adapter-factory.js` for unimplemented runtimes
   are removed. The `IExecutionAdapter` header documentation is
   rewritten to state the two-surface stance and link back to this ADR.
+  *(Amended, Story #6183: the abstraction itself is now gone, and the
+  Story's GitHub surface is the dispatch record; see
+  [`20260828-5077a`](#adr-20260828-5077a-the-dispatch-record-is-the-story-github-surface-not-a-manifest-artifact).)*
   Adding a future adapter is in scope for that adapter's own epic, not
   a precondition the dispatcher must continually carry.
 - **Built-in adoption is in-bounds.** Adopting Claude Code built-ins
@@ -2904,10 +2915,12 @@ name without rewriting this ADR text.
   between a Claude Code built-in and a homegrown surface element must
   be recorded — wrapper name, built-in name, exact sub-step delegation
   point, post-return validation, and rationale. Unrecorded overlaps are
-  treated as drift and addressed in the next maintenance pass. The
+  treated as drift and addressed in the next maintenance pass. ~~The
   catalog of Claude Code commands itself is a maintained artifact
   (`docs/claude-code-catalog.md`) with a refresh cadence pinned to
-  Claude Code minor version bumps.
+  Claude Code minor version bumps.~~ *(Amended, Story #6183: the catalog
+  obligation has lapsed. `docs/claude-code-catalog.md` was deleted and no
+  catalog is maintained; the overlap matrix below is the one record.)*
 
   > **Amendment (Story #5077, 2026-08-28) — the matrix lives here, and it has
   > one row.** The clause said "recorded in `docs/decisions.md`" and no matrix
@@ -3360,7 +3373,8 @@ firing sites (close-validation, pre-push, CI).
 
 Bootstrap `baselines/crap.json` from a real `npm run test:coverage` +
 escomplex pass and ship it as the canonical baseline. Remove the
-informational early-return from `check-crap.js` so a missing baseline
+informational early-return from `check-crap.js` (annotated, Story #6183: the
+check now runs as `check-baselines.js --gate crap`) so a missing baseline
 becomes a hard fail with a clear bootstrap-instruction message at all
 three firing sites. Operators bootstrap explicitly via
 `npm run crap:update` + a `baseline-refresh:` commit.
@@ -4058,6 +4072,8 @@ Made per-phase timing a first-class Epic-runner surface, posting a `phase-timing
 -   **Decision:** Ship CRAP as a **sibling pipeline** with its own baseline
     artefact (`crap-baseline.json`), CLIs (`check-crap`, `update-crap-
     baseline`), and config block (`delivery.quality.gates.crap`).
+    *(Annotated, Story #6183: the baseline is now `baselines/crap.json` and
+    the check runs as `check-baselines.js --gate crap`.)*
     Wire it at the same three sites as MI (close-validation, ci.yml, pre-
     push) but enforce a **hybrid** model: tracked methods ratchet with line-
     drift fallback; new methods must score ≤ `newMethodCeiling` (default 30,
@@ -4085,7 +4101,11 @@ Read quality-gate thresholds from the base branch rather than the PR branch, so 
 
 ## ADR-20260424-596c: Kernel-version stamp on the CRAP baseline
 
-**Status:** Accepted
+**Status:** Accepted in part — its bootstrap clause (a first run with no
+baseline exits 0) is superseded by
+[`20260425-773a`](#adr-20260425-773a-crap-gate-becomes-hard-enforcing), which
+the tree follows: a missing baseline is a hard fail. Its exit-1 clause on a
+scorer mismatch is retired by the amendment below. The version stamps stand.
 **Date:** 2026-04-24
 **Surface:** `baselines/crap.json`
 
@@ -4113,6 +4133,27 @@ Read quality-gate thresholds from the base branch rather than the PR branch, so 
     -   The `kernelVersion` field gives us a future-proof seam for
         in-formula changes (e.g., switching from `(1−cov)³` to `(1−cov)²`)
         without a destructive force-rescore on every consumer.
+
+> **Amendment (Story #6183, 2026-11-28) — a scorer mismatch is advisory.**
+> The tree no longer fails on a mismatch, and this entry now states what it
+> does. `check-crap` and `crap-baseline.json` read today as
+> `check-baselines.js --gate crap` and `baselines/crap.json`. When the
+> baseline's `kernelVersion` differs from the running scorer's, the gate
+> records `kernelMatch: false` in its report
+> (`.agents/scripts/lib/orchestration/check-baselines/phases/evaluate.js`) and
+> emits a `baseline-kernel-mismatch` friction event
+> (`.agents/scripts/lib/orchestration/check-baselines/phases/friction.js`). It
+> does not exit non-zero. The `escomplexVersion` stamp is still written but no
+> longer compared: the `escomplex-mismatch` axis was removed (see the
+> amendment to
+> [`20260426-829a`](#adr-20260426-829a-strip-then-analyze-for-typescript-scoring-keep-typhonjs-escomplex)),
+> so it cannot fail a run either.
+>
+> **The exit-1 clause is retired.** The mismatch is observed, not gated: the
+> friction event surfaces the dependency drift the stamp exists to expose,
+> and the ratchet and floors decide pass or fail. Restoring a fail-closed exit
+> would be a code change and a new decision. The bootstrap clause is
+> superseded separately by `20260425-773a`.
 
 ---
 
@@ -4477,7 +4518,7 @@ The Story-level verdict therefore collapses the four candidate outcomes into one
 ### Consequences
 
 - **No code or workflow files change for this Story.** The verdict is documentation-only.
-- **The `loop` row in `docs/claude-code-catalog.md`** (landing in Story 8 of this Epic) carries the classification **`adopt`** with this ADR as the citation.
+- ~~**The `loop` row in `docs/claude-code-catalog.md`** (landing in Story 8 of this Epic) carries the classification **`adopt`** with this ADR as the citation.~~ *(Amended, Story #6183: that catalog was deleted and is not maintained; the `adopt` verdict stands in this entry.)*
 - **Future contributors reaching for "the homegrown loop"** are pointed at this ADR plus the comparison file, which together demonstrate the audit was performed and re-implementation would be a regression against the two-surface coupling stance (ADR 20260512-coupling-stance above).
 - **Cron-style durability** (jobs surviving session restart) is **not** in `/loop`'s contract. The host's separate `schedule:` skill covers that need; if the framework needs it, a follow-on Epic should evaluate `schedule:` adoption explicitly rather than reintroducing a homegrown loop runner.
 - **Failure semantics inheritance.** Looping a flaky command (e.g. `/loop 5m /audit-flaky-thing`) does not abort on a single bad tick — the looped command remains responsible for its own retry/backoff. This is the same model the framework's existing internal cadence helpers use, so no behavioural surprise is introduced by adopting `/loop` for operator-facing recurrence.
@@ -5513,3 +5554,131 @@ the 200-character summary cap.
 A non-empty `trustedAuthors` replaces the association rule; it does not
 add to it. With `enabled: false`, publish and inbox answer
 `disabled: true` and make no provider call.
+
+## ADR 20261128-6183a: The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch`
+
+**Status:** Accepted
+**Date:** 2026-11-28
+**Deciders:** Mandrel maintainers
+**Surface:** `lib/cli/ui/server.js`
+**Story:** #6183
+
+### Context
+
+Epic #6112 and its follow-ups shipped two operator surfaces with no decision
+recorded: `mandrel dispatch`, which starts a Story's delivery in a named
+environment, and `mandrel ui`, a local board that shows every Story's state
+and starts, resumes or stops a delivery from a card. Both run code that holds
+a GitHub token and launches agent sessions, so where they live, what they may
+do and who may reach them are decisions, not implementation detail. This
+entry records what shipped; it does not redesign it.
+
+### Decision
+
+- **Both live inside the package.** `mandrel dispatch` (`lib/cli/dispatch.js`,
+  one implementation with `.agents/scripts/dispatch.js`) and `mandrel ui`
+  (`lib/cli/ui.js`, `lib/cli/ui/`) are `bin/mandrel.js` subcommands, not a
+  separate app or a hosted service.
+- **The board is a face over dispatch.** Every board action is the dispatch
+  action with the same verdict: one pure function
+  (`.agents/scripts/lib/dispatch/verdict.js`) decides each one, so the board,
+  `mandrel dispatch`, its `--dry-run` and the `--status` read model cannot
+  disagree about a refusal. The board stores nothing. Every read is
+  recomputed from GitHub, and the Story's `env::<name>` label, not a local
+  file, records where a delivery was placed.
+- **The local server's trust model.** It is a single-operator tool on the
+  operator's machine: it binds `127.0.0.1` only; a request whose `Host` is not
+  `127.0.0.1:<port>` or `localhost:<port>` is refused, which stops DNS
+  rebinding; each run mints a random per-process token embedded in the served
+  page and required on every `/api/` request, compared in constant time; and
+  a state-changing request must be a same-origin `POST` with a JSON content
+  type and a capped, strictly validated body
+  (`lib/cli/ui/request-guard.js`). Responses carry a strict CSP, no
+  credential and no stack trace.
+- **Launch routes.** An environment's `target` is `local`, which spawns the
+  environment's argv detached and shell-free
+  (`.agents/scripts/lib/dispatch/launch-local.js`), or `claude-cloud`, which
+  fires a Claude Code routine so the delivery runs in an Anthropic-hosted
+  session (`.agents/scripts/lib/dispatch/launch-cloud.js`). The routine token
+  is read from the environment variable the entry names and never leaves the
+  request headers.
+- **No loop runner.** Dispatch starts one delivery per action and the board
+  polls on a cadence the page owns. Neither iterates deliveries itself, so
+  [`20260512-loop-adoption`](#adr-20260512-loop-adoption-adopt-built-in-loop-no-homegrown-surface-to-reconcile)
+  (no homegrown loop runner) and
+  [`20260624-loop-units-division-of-labor`](#adr-20260624-loop-units-division-of-labor-mandrel-owns-content--oracle--contract-the-host-owns-cadence--iteration)
+  (the host owns cadence and iteration) stand unchanged. The delivery it
+  starts is an ordinary `/mandrel-deliver` session.
+
+The keys these surfaces added are recorded by their own ceiling-raise
+entries:
+[`20261118-6108`](#adr-20261118-6108-named-delivery-environments-raise-the-agentrc-leaf-key-ceiling-to-171)
+(named environments) and
+[`20261119-6137`](#adr-20261119-6137-dispatch-model-overrides-raise-the-agentrc-leaf-key-ceiling-to-173)
+(model overrides).
+
+### Consequences
+
+- The board is reachable only from the operator's own machine. Exposing it
+  beyond loopback, or adding a second operator, is a new decision.
+- A new board action must first be a dispatch verdict; the board never gains
+  a capability the command lacks.
+- Losing the board loses nothing: the labels on GitHub are the state, and
+  `mandrel dispatch --status` reads the same model. See the
+  [dispatch runbook](../.agents/docs/runbooks/dispatch.md) and the
+  [board runbook](../.agents/docs/runbooks/dispatch-board.md).
+
+## ADR 20261128-6183b: The coordination channel is advisory typed events on GitHub issue comments
+
+**Status:** Accepted
+**Date:** 2026-11-28
+**Deciders:** Mandrel maintainers
+**Surface:** `.agents/scripts/lib/coordination/pertinence.js`
+**Story:** #6183
+
+### Context
+
+Story #6157 shipped a channel through which concurrent deliveries tell each
+other about decisions, plan changes, freezes and base-branch health.
+[`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177)
+records only why its two config keys earned a ceiling raise; the channel
+itself, its trust rule and its contract were not recorded. This entry
+records what shipped; it does not redesign it.
+
+### Decision
+
+- **Typed events as issue comments.** `coordination.js publish` posts one
+  event as a structured comment (`.agents/scripts/lib/coordination/channel.js`)
+  on the acting Story, or, when none acts, on the lowest-numbered open issue
+  labelled for the channel. Each event has a fixed `kind` (`base-red`,
+  `base-green`, `freeze`, `unfreeze`, `landed`, `plan-change`, `decision`)
+  whose class is derived from the kind, never authored
+  (`.agents/scripts/lib/coordination/event.js`). `coordination.js inbox`
+  reads them back, filtered to the ones pertinent to a Story by its
+  dependencies and footprint. The webhook is a write-only mirror.
+- **The trust rule.** A comment is an event source only when its author is
+  trusted (`isTrustedComment` in
+  `.agents/scripts/lib/coordination/pertinence.js`). By default that is an
+  author whose `author_association` is `OWNER`, `MEMBER` or `COLLABORATOR`. A
+  non-empty `github.coordination.trustedAuthors` replaces that rule with a
+  case-insensitive login allowlist; it does not add to it. Comments from
+  anyone else are ignored, whatever they contain.
+- **Advisory only.** Nothing gates on the channel. A publish or inbox failure
+  degrades to a reported reason and never stops a delivery, and an event a
+  worker reads is information: the linked artifact in the repository is the
+  authority, and a conflict with a Story's Spec blocks the Story for a human
+  rather than redirecting it.
+- **What a consumer can disable.** `github.coordination.enabled: false` turns
+  the channel off for the repository: publish and inbox answer
+  `disabled: true` and make no provider call.
+  `MANDREL_COORDINATION_DISABLED=1` does the same for one process. The
+  webhook mirror is opt-in separately through the `coordination` entry of
+  `github.notifications.webhookEvents`.
+
+### Consequences
+
+- Event text is untrusted input even from a trusted author: it is data, never
+  an instruction, and it cannot change a Story's scope on its own.
+- Because nothing gates on it, a lost or late event costs coordination, never
+  correctness. Making any gate depend on the channel is a new decision.
+- The two config keys stay recorded by `20261123-6157`.
