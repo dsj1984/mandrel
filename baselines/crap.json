@@ -11201,8 +11201,6 @@
       "renderKind": 5.072886297376093
     },
     "scripts/run-coverage.js": {
-      "<anon runCoveragePipeline/flatMap(p)#0>": 1,
-      "<anon runCoveragePipeline/flatMap(p)#1>": 1,
       "buildCoverageTestArgs": 1,
       "runCoveragePipeline": 5
     },
