@@ -7970,6 +7970,7 @@
       "<anon deriveParentState/siblings.some(s)#1>": 2,
       "<anon processCascadeParent/withParentCascadeLock()#0>": 1,
       "<anon processCascadeParentLocked/freshSubTickets.every(st)#0>": 2,
+      "<anon processCascadeParentLocked/freshSubTickets.some(st)#0>": 1,
       "<anon processCascadeParentLocked/onRetry(err,attempt,delayMs)#0>": 1,
       "<anon processCascadeParentLocked/retryTransient()#0>": 1,
       "<anon processStateCascadeParent/withParentCascadeLock()#0>": 1,
@@ -8450,10 +8451,14 @@
       "<anon parseFooterBlockedByIds/map(ref)#0>": 1,
       "<anon parseFooterBlockedByRefs/filter(ref)#0>": 1,
       "<anon parseFooterBlockedByRefs/map(line)#0>": 1,
+      "<anon parseFooterBlocksIds/filter(id)#0>": 1,
+      "<anon parseFooterBlocksIds/map(id)#0>": 1,
+      "<anon parseFooterBlocksIds/map(line)#0>": 1,
       "extractFooterBlock": 3,
       "isFooterSeparator": 2,
       "parseFooterBlockedByIds": 1,
-      "parseFooterBlockedByRefs": 2
+      "parseFooterBlockedByRefs": 2,
+      "parseFooterBlocksIds": 1
     },
     ".agents/scripts/lib/story-body/story-body.js": {
       "<anon extractChangePaths/changes.map(entry)#0>": 4,
