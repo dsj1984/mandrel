@@ -2596,7 +2596,7 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/node-modules-strategy.js",
-      "mi": 86.936
+      "mi": 87.807
     },
     {
       "path": ".agents/scripts/lint-issue-body.js",
@@ -3348,7 +3348,7 @@
     },
     {
       "path": "scripts/lib/test-profile/parse-tap.js",
-      "mi": 88.111
+      "mi": 98.951
     },
     {
       "path": "scripts/lib/test-profile/render-report.js",
