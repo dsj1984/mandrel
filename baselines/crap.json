@@ -1390,7 +1390,6 @@
     },
     ".agents/scripts/lib/audit-to-stories/parse-audit-md.js": {
       "<anon carriesFieldBullet/block.bodyLines.some(line)#0>": 1,
-      "<anon carriesSeverity/block.bodyLines.some(line)#0>": 1,
       "<anon foldGroupingHeaders/keep(block)#0>": 2,
       "<anon isGroupingHeader/children.filter(child)#0>": 1,
       "<anon isGroupingHeader/children.some(child)#0>": 1,
@@ -1441,7 +1440,6 @@
       "<anon customLensWarnings/map(r)#0>": 1,
       "<anon customLensWarnings/reports.filter(r)#0>": 1,
       "<anon reportFailureWarning/failures.map(f)#0/f.tallyLines.map(t)#0>": 1,
-      "<anon reportFailureWarning/failures.map(f)#0/f.titles.map(t)#0>": 1,
       "<anon reportFailureWarning/failures.map(f)#0>": 3,
       "<anon sameTally/TALLY_LEVELS.every(level)#0>": 1,
       "<anon tallyBySeverity/SEVERITIES.map(s)#0>": 1,
