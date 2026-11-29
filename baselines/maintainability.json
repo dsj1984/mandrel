@@ -28,7 +28,7 @@
     },
     {
       "path": ".agents/scripts/audit-to-stories.js",
-      "mi": 98.775
+      "mi": 102.777
     },
     {
       "path": ".agents/scripts/board-backfill.js",
@@ -403,12 +403,28 @@
       "mi": 95.496
     },
     {
+      "path": ".agents/scripts/lib/audit-to-stories/provider-adapter.js",
+      "mi": 99.491
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/report-cross-check.js",
+      "mi": 108.557
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/scan.js",
+      "mi": 100.363
+    },
+    {
       "path": ".agents/scripts/lib/audit-to-stories/seed-from-findings.js",
       "mi": 109.568
     },
     {
       "path": ".agents/scripts/lib/audit-to-stories/wire-dependencies.js",
       "mi": 99.693
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/wire-edges.js",
+      "mi": 105.558
     },
     {
       "path": ".agents/scripts/lib/baseline-loader.js",
@@ -603,6 +619,10 @@
       "mi": 100.147
     },
     {
+      "path": ".agents/scripts/lib/bootstrap/approvals.js",
+      "mi": 100.736
+    },
+    {
       "path": ".agents/scripts/lib/bootstrap/baseline-merge-driver.js",
       "mi": 96.53
     },
@@ -621,6 +641,10 @@
     {
       "path": ".agents/scripts/lib/bootstrap/gh-preflight.js",
       "mi": 105.516
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/github-resources.js",
+      "mi": 91.18
     },
     {
       "path": ".agents/scripts/lib/bootstrap/hitl-confirm.js",
@@ -661,6 +685,18 @@
     {
       "path": ".agents/scripts/lib/bootstrap/quality-bootstrap.js",
       "mi": 86.941
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/questions.js",
+      "mi": 105.546
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/record-phases.js",
+      "mi": 98.408
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/review-render.js",
+      "mi": 113.066
     },
     {
       "path": ".agents/scripts/lib/bootstrap/summary.js",
@@ -2507,6 +2543,18 @@
       "mi": 95.989
     },
     {
+      "path": ".agents/scripts/lib/wave-runner/tick-beat.js",
+      "mi": 92.849
+    },
+    {
+      "path": ".agents/scripts/lib/wave-runner/tick-inputs.js",
+      "mi": 97.745
+    },
+    {
+      "path": ".agents/scripts/lib/wave-runner/tick-reports.js",
+      "mi": 110.92
+    },
+    {
       "path": ".agents/scripts/lib/workers/crap-worker.js",
       "mi": 98.329
     },
@@ -2796,7 +2844,7 @@
     },
     {
       "path": ".agents/scripts/stories-wave-tick.js",
-      "mi": 94.483
+      "mi": 102.359
     },
     {
       "path": ".agents/scripts/story-handoff.js",
