@@ -3330,6 +3330,7 @@
       "<anon parseNames/filter(l)#0>": 1,
       "<anon parseNames/map(l)#0>": 1,
       "<anon planDeltaRefresh/classifyDeltaRefreshImpl(o)#0>": 1,
+      "<anon probeCaptureFreshness/probe()#0>": 2,
       "<anon ruleInputs/keep(files)#0/filter(f)#0>": 1,
       "<anon ruleInputs/keep(files)#0>": 1,
       "<anon ruleInputs/suite.filter(f)#0>": 1,
@@ -3353,12 +3354,14 @@
       "parseNames": 1,
       "planDeltaRefresh": 3,
       "planFromStamp": 3,
+      "probeCaptureFreshness": 1,
       "readCaptureStamp": 3,
       "readHeadCommit": 3,
       "refusedUnlessOwnFix": 1,
       "reportPlan": 3,
       "ruleCounts": 2,
       "ruleInputs": 1,
+      "skipWhenFresh": 2,
       "snapshotCapturedTree": 1,
       "stampScopeOf": 3,
       "stampStale": 2,
@@ -3366,17 +3369,15 @@
       "treeIneligibility": 6
     },
     ".agents/scripts/lib/coverage-capture-fullscope.js": {
-      "<anon runFullScopeCapture/log(m)#0>": 1,
-      "<anon runFullScopeCapture/probe()#0>": 1,
-      "<anon runFullScopeCapture/recheckFresh()#0>": 1,
+      "announceCapture": 1,
       "noCrapFilesChanged": 2,
-      "runFullScopeCapture": 5
+      "runFullScopeCapture": 5,
+      "skipNoCrapFiles": 3
     },
     ".agents/scripts/lib/coverage-capture-incremental.js": {
-      "<anon tryIncrementalCapture/log(m)#0>": 1,
-      "<anon tryIncrementalCapture/probe()#0>": 1,
-      "<anon tryIncrementalCapture/recheckFresh()#0>": 1,
+      "announceCapture": 1,
       "readChanged": 2,
+      "scopeOrSkip": 2,
       "tryIncrementalCapture": 5
     },
     ".agents/scripts/lib/coverage-capture-own-fix.js": {
@@ -3433,6 +3434,8 @@
       "handleCoverageCaptureHelp": 1
     },
     ".agents/scripts/lib/coverage-capture.js": {
+      "<anon captureAndStamp/log(m)#0>": 1,
+      "<anon captureAndStamp/recheckFresh()#0>": 1,
       "<anon computeContentDigest/filter(d)#0>": 2,
       "<anon computeContentDigest/filter(line)#0>": 1,
       "<anon computeTreeDigest/map(dir)#0>": 1,
@@ -3456,6 +3459,7 @@
       "<anon suiteDigestExcludedDirs/filter(dir)#0>": 2,
       "announceUncreditedCapture": 2,
       "anyChangedUnderTargets": 1,
+      "captureAndStamp": 2,
       "captureStampPath": 1,
       "computeContentDigest": 3,
       "computeTreeDigest": 1,
@@ -3465,7 +3469,6 @@
       "describeFreshness": 2,
       "digestGit": 1,
       "discardHeld": 1,
-      "dropCaptureStamp": 2,
       "failingSuiteMessage": 1,
       "filterFilesUnderTargets": 5,
       "filterSuiteInputPaths": 2,
@@ -3482,6 +3485,7 @@
       "readStampForScope": 6,
       "reportCaptureFailure": 1,
       "requireCaptureArtifact": 1,
+      "resolveChangedSet": 1,
       "retireLiveStamp": 2,
       "runCapture": 1,
       "settleHeld": 3,
@@ -4577,11 +4581,11 @@
       "skipVanishedDir": 2
     },
     ".agents/scripts/lib/mandrel-catalog.js": {
-      "<anon buildCatalog/catalog.sort(a,b)#0>": 1,
-      "<anon buildLoopCatalog/catalog.sort(a,b)#0>": 1,
+      "<anon catalogDir/catalog.sort(a,b)#0>": 1,
       "<anon renderCatalog/catalog.map(entry)#0>": 2,
       "buildCatalog": 5,
       "buildLoopCatalog": 5,
+      "catalogDir": 4,
       "extractDescription": 11,
       "isVagueDescription": 3,
       "renderCatalog": 2

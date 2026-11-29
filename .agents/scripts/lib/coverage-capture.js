@@ -647,6 +647,71 @@ export function stampCapturedTree({
 }
 
 /**
+ * The changed-file set as `{ changed }`; `null` (warned) when the ref cannot
+ * be resolved, so the caller falls back instead of relaxing the gate.
+ *
+ * @param {{ getChangedFilesImpl: Function, ref: string, cwd: string, logger: { warn: Function }, label?: string, fallback: string }} opts
+ * @returns {{ changed: string[] } | null}
+ */
+export function resolveChangedSet({
+  getChangedFilesImpl,
+  ref,
+  cwd,
+  logger,
+  label = '',
+  fallback,
+}) {
+  try {
+    return { changed: getChangedFilesImpl({ ref, cwd }) };
+  } catch (err) {
+    logger.warn(
+      `[coverage-capture] ⚠ ${label}${err?.message ?? err} — falling back to ${fallback}.`,
+    );
+    return null;
+  }
+}
+
+/**
+ * Runs the capture over the pre-spawn `tree` snapshot, then stamps it with
+ * `stampFields`. `probe` re-runs after queueing behind another suite, which
+ * may have stamped this tree.
+ *
+ * @returns {Promise<number>} process exit code
+ */
+export async function captureAndStamp({
+  tree,
+  probe,
+  crap,
+  coverage,
+  cwd,
+  runCaptureImpl,
+  computeContentDigestImpl,
+  writeCaptureStampImpl,
+  logger,
+  stampFields = {},
+}) {
+  const code = await runCaptureImpl({
+    cwd,
+    coveragePath: crap.coveragePath,
+    timeoutMs: coverage?.timeoutMs,
+    log: (m) => logger.info(m),
+    recheckFresh: () => probe().fresh === true,
+  });
+  if (code !== 0) return reportCaptureFailure(code, logger, crap.captureScript);
+  stampCapturedTree({
+    ...tree,
+    cwd,
+    targetDirs: crap.targetDirs,
+    coveragePath: crap.coveragePath,
+    ...stampFields,
+    computeContentDigestImpl,
+    writeCaptureStampImpl,
+    logger,
+  });
+  return code;
+}
+
+/**
  * Changed files under a `targetDirs` prefix, forward-slash-normalised.
  *
  * @param {string[]} changedFiles
