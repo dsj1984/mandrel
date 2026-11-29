@@ -60,46 +60,9 @@ export function applyNodeModulesStrategy(ctx, wtPath) {
       return;
     }
 
-    case 'symlink': {
-      const primeFromPath = ctx.config.primeFromPath;
-      if (!primeFromPath) {
-        throw new Error(
-          "WorktreeManager: nodeModulesStrategy='symlink' requires orchestration.worktreeIsolation.primeFromPath.",
-        );
-      }
-      if (ctx.platform === 'win32' && !ctx.config.allowSymlinkOnWindows) {
-        throw new Error(
-          "WorktreeManager: nodeModulesStrategy='symlink' refuses on Windows. " +
-            'Symlink semantics vary by Windows version and may require admin rights. ' +
-            'Set orchestration.worktreeIsolation.allowSymlinkOnWindows=true to opt in.',
-        );
-      }
-
-      const resolvedPrime = path.resolve(ctx.repoRoot, primeFromPath);
-      const primeNodeModules = path.join(resolvedPrime, 'node_modules');
-      if (!fs.existsSync(primeNodeModules)) {
-        throw new Error(
-          `WorktreeManager: primeFromPath '${primeFromPath}' has no node_modules directory. ` +
-            'Prime the donor worktree (run install there) before using the symlink strategy.',
-        );
-      }
-
-      const target = path.join(wtPath, 'node_modules');
-      try {
-        // A junction needs no admin rights on Windows. Keyed off the real host
-        // OS: `ctx.platform` is a test hook the filesystem ignores.
-        const linkType = process.platform === 'win32' ? 'junction' : 'dir';
-        fs.symlinkSync(primeNodeModules, target, linkType);
-      } catch (err) {
-        throw new Error(
-          `WorktreeManager: failed to symlink node_modules for ${wtPath}: ${err.message}`,
-        );
-      }
-      ctx.logger.info(
-        `worktree.node_modules strategy=symlink target=${target} source=${primeNodeModules}`,
-      );
+    case 'symlink':
+      symlinkNodeModules(ctx, wtPath);
       return;
-    }
 
     default:
       throw new Error(
@@ -107,6 +70,52 @@ export function applyNodeModulesStrategy(ctx, wtPath) {
           'Expected per-worktree | clone | symlink | pnpm-store.',
       );
   }
+}
+
+/**
+ * Link the worktree's `node_modules` to the pinned donor's.
+ *
+ * @param {{ config: object, platform: NodeJS.Platform, logger: object, repoRoot: string }} ctx
+ * @param {string} wtPath
+ */
+function symlinkNodeModules(ctx, wtPath) {
+  const primeFromPath = ctx.config.primeFromPath;
+  if (!primeFromPath) {
+    throw new Error(
+      "WorktreeManager: nodeModulesStrategy='symlink' requires orchestration.worktreeIsolation.primeFromPath.",
+    );
+  }
+  if (ctx.platform === 'win32' && !ctx.config.allowSymlinkOnWindows) {
+    throw new Error(
+      "WorktreeManager: nodeModulesStrategy='symlink' refuses on Windows. " +
+        'Symlink semantics vary by Windows version and may require admin rights. ' +
+        'Set orchestration.worktreeIsolation.allowSymlinkOnWindows=true to opt in.',
+    );
+  }
+
+  const resolvedPrime = path.resolve(ctx.repoRoot, primeFromPath);
+  const primeNodeModules = path.join(resolvedPrime, 'node_modules');
+  if (!fs.existsSync(primeNodeModules)) {
+    throw new Error(
+      `WorktreeManager: primeFromPath '${primeFromPath}' has no node_modules directory. ` +
+        'Prime the donor worktree (run install there) before using the symlink strategy.',
+    );
+  }
+
+  const target = path.join(wtPath, 'node_modules');
+  try {
+    // A junction needs no admin rights on Windows. Keyed off the real host
+    // OS: `ctx.platform` is a test hook the filesystem ignores.
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    fs.symlinkSync(primeNodeModules, target, linkType);
+  } catch (err) {
+    throw new Error(
+      `WorktreeManager: failed to symlink node_modules for ${wtPath}: ${err.message}`,
+    );
+  }
+  ctx.logger.info(
+    `worktree.node_modules strategy=symlink target=${target} source=${primeNodeModules}`,
+  );
 }
 
 /**
