@@ -68,6 +68,7 @@ export const {
   sortRows,
   rollup,
   compare,
+  worsening,
   applyEpsilon,
   mergeRows,
 } = makeBaselineKind({
@@ -77,7 +78,6 @@ export const {
   epsilonAxes: ['percentage'],
   betterWhen: 'lower',
   aggregate,
-  missingBasePolicy: 'addition',
   removedRowPolicy: {
     kind: 'improvement-when',
     when: (b) => (b.duplicatedLines ?? 0) > 0,

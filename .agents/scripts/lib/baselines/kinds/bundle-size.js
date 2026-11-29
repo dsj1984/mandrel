@@ -95,6 +95,14 @@ export function compare(head, base) {
   return { regressions, improvements, unchanged };
 }
 
+/** A larger `rawKb` or `gzippedKb` is the worsening tolerance measures. */
+export function worsening(head, base) {
+  if (!head || !base) return [];
+  return ['rawKb', 'gzippedKb']
+    .map((axis) => (head[axis] ?? 0) - (base[axis] ?? 0))
+    .filter((delta) => delta > 0);
+}
+
 export function rollup(rows, components = []) {
   const out = { '*': aggregate(rows) };
   for (const c of components ?? []) {

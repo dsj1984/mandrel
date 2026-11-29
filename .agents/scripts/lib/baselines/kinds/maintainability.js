@@ -61,6 +61,7 @@ export const {
   sortRows,
   rollup,
   compare,
+  worsening,
   applyEpsilon,
   mergeRows,
 } = makeBaselineKind({

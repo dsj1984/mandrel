@@ -132,6 +132,7 @@ function classifyAgainstRefresh({ mod, headRows, refreshRows, tolerance }) {
         additions: result?.additions ?? [],
       },
       tolerance ?? null,
+      mod,
     );
     return {
       ok: [...tolerated.improvements, ...tolerated.unchanged].map((r) => r.key),

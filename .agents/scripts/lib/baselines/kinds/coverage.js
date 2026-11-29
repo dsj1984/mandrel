@@ -53,6 +53,7 @@ export const {
   sortRows,
   rollup,
   compare,
+  worsening,
   applyEpsilon,
   mergeRows,
 } = makeBaselineKind({
@@ -61,7 +62,6 @@ export const {
   axes: COV_AXES,
   betterWhen: 'higher',
   aggregate,
-  missingBasePolicy: 'addition',
   removedRowPolicy: { kind: 'perfect-head' },
   perfectRow: perfectCoverageRow,
 });

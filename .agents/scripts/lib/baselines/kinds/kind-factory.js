@@ -41,6 +41,7 @@ import { mergeRowsByScope } from '../scope.js';
  *   sortRows: (rows: object[]) => object[],
  *   rollup: (rows: object[], components?: object[]) => Record<string, object>,
  *   compare: (head: object, base: object, opts?: CompareOptions) => object,
+ *   worsening: (head: object | null, base: object | null) => number[],
  *   applyEpsilon: (prior: object[], regenerated: object[], epsilon: number) => object[],
  *   mergeRows: (prior: object[], regenerated: object[], scope: object) => object[],
  * }}
@@ -84,15 +85,33 @@ export function makeBaselineKind({
     return out;
   }
 
+  /** Positive when `axis` improved from `base` to `head`. */
+  function gain(head, base, axis) {
+    const delta = (head[axis] ?? 0) - (base[axis] ?? 0);
+    return betterWhen === 'higher' ? delta : -delta;
+  }
+
   function direction(head, base, axesToCompare = axes) {
     let up = false;
     for (const axis of axesToCompare) {
-      const delta = (head[axis] ?? 0) - (base[axis] ?? 0);
-      const signed = betterWhen === 'higher' ? delta : -delta;
+      const signed = gain(head, base, axis);
       if (signed < 0) return 'down';
       if (signed > 0) up = true;
     }
     return up ? 'up' : 'same';
+  }
+
+  /**
+   * Positive magnitude of every axis that moved the worse way; `[]` when
+   * either side is absent.
+   *
+   * @param {object | null} head
+   * @param {object | null} base
+   * @returns {number[]}
+   */
+  function worsening(head, base) {
+    if (!head || !base) return [];
+    return axes.map((axis) => -gain(head, base, axis)).filter((m) => m > 0);
   }
 
   function classify(out, key, head, base, extra) {
@@ -193,6 +212,7 @@ export function makeBaselineKind({
     sortRows,
     rollup,
     compare,
+    worsening,
     applyEpsilon,
     mergeRows,
   };
