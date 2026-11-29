@@ -103,8 +103,12 @@ export function buildCoverageTestArgs({
   testGlobs = FULL_TIER_GLOBS,
   shard = null,
 } = {}) {
-  const shardArgs = shard ? [`--test-shard=${shard.index}/${shard.total}`] : [];
-  return [...runnerFlags, ...shardArgs, ...testGlobs];
+  return [...runnerFlags, ...testShardArgs(shard), ...testGlobs];
+}
+
+function testShardArgs(shard) {
+  if (!shard) return [];
+  return [`--test-shard=${shard.index}/${shard.total}`];
 }
 
 const MODE_ERROR =
@@ -230,10 +234,13 @@ export function runCoveragePipeline({
     shard: mode.shard,
   });
   cleanup({ repoRoot });
+  return scoreRun({ spawn, repoRoot, v8Tmp, shard: mode.shard, testStatus });
+}
 
+/** Steps 2-3 after a suite run; the suite's status wins over the tail's. */
+function scoreRun({ spawn, repoRoot, v8Tmp, shard, testStatus }) {
   // One shard's dumps are a partial measurement: never score them.
-  if (mode.shard) return testStatus;
-
+  if (shard) return testStatus;
   const tailStatus = reportAndGate({ spawn, repoRoot, v8Tmp });
   return testStatus !== 0 ? testStatus : tailStatus;
 }

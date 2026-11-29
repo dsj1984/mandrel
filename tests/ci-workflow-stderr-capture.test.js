@@ -178,3 +178,36 @@ test('the Validate and Test fan-in refuses a partial set and scores the merge', 
     'the fan-in uploads the merged coverage map',
   );
 });
+
+test('the setup action caches node_modules on Windows only', () => {
+  const action = load(
+    readFileSync(
+      join(__dirname, '..', '.github', 'actions', 'setup', 'action.yml'),
+      'utf8',
+    ),
+  );
+  const byName = Object.fromEntries(action.runs.steps.map((s) => [s.name, s]));
+  // `''` is falsy in expressions: `win && '' || 'npm'` would always be 'npm'.
+  assert.equal(
+    byName['Setup Node.js'].with.cache,
+    "${{ runner.os != 'Windows' && 'npm' || '' }}",
+  );
+  const restore = byName['Restore node_modules (Windows)'];
+  assert.equal(restore.if, "runner.os == 'Windows'");
+  assert.match(
+    restore.with.key,
+    /runner\.os.*runner\.arch.*\.nvmrc.*package-lock\.json/,
+  );
+  const install = byName['Install Dependencies'];
+  assert.equal(install.run, 'npm ci --ignore-scripts');
+  assert.equal(
+    install.if,
+    "steps.node-modules-cache.outputs.cache-hit != 'true'",
+  );
+  const names = action.runs.steps.map((s) => s.name);
+  assert.equal(
+    names.indexOf('Save node_modules (Windows)'),
+    names.indexOf('Install Dependencies') + 1,
+    'the cache is saved in the step right after the install',
+  );
+});
