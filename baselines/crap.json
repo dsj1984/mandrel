@@ -8048,6 +8048,7 @@
       "<anon isFullSuiteCommand/rest.every(t)#0>": 1,
       "<anon planVerifyExecution/map(entry)#0>": 1,
       "<anon runScopedVerifyEntry/filter(p)#0>": 1,
+      "<anon scrubCredentialEnv/filter(name)#0>": 1,
       "<anon unquote(token)#0>": 1,
       "classifyVerifyEntries": 1,
       "countGlobFiles": 1.0233236151603498,
@@ -8063,6 +8064,7 @@
       "readTestEvidence": 2,
       "resolveVerifyCredit": 5,
       "runScopedVerifyEntry": 4,
+      "scrubCredentialEnv": 1,
       "spawnVerifyCommand": 2
     },
     ".agents/scripts/lib/orchestration/worktree-dirty.js": {
@@ -10407,6 +10409,7 @@
       "<anon runUpdate/STEP_PLAN.forEach(step,i)#0>": 1,
       "<anon spawnOk(result)#0>": 3,
       "<anon stagedSlotFor/isRootFile(name)#0>": 2,
+      "assertSemverTarget": 2,
       "defaultCurrentVersion": 1,
       "defaultDetectLockfile": 1,
       "defaultGitStatus": 5.006103515625,
@@ -10439,6 +10442,7 @@
       "stagedSlotFor": 5
     },
     "lib/cli/version-check.js": {
+      "isSemver": 2,
       "isStale": 7,
       "readCache": 6,
       "refreshCache": 1

@@ -2208,7 +2208,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/verify-credit.js",
-      "mi": 96.432
+      "mi": 97.277
     },
     {
       "path": ".agents/scripts/lib/orchestration/worktree-dirty.js",
@@ -3036,7 +3036,7 @@
     },
     {
       "path": "lib/cli/version-check.js",
-      "mi": 90.014
+      "mi": 94.036
     },
     {
       "path": "lib/cli/version-helpers.js",
