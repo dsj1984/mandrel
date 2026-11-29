@@ -496,7 +496,7 @@
     },
     {
       "path": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "mi": 97.665
+      "mi": 98.812
     },
     {
       "path": ".agents/scripts/lib/baselines/env-overrides.js",
