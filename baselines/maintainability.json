@@ -500,7 +500,7 @@
     },
     {
       "path": ".agents/scripts/lib/baselines/kernel.js",
-      "mi": 96.305
+      "mi": 97.911
     },
     {
       "path": ".agents/scripts/lib/baselines/kinds/_crap-codec.js",
@@ -520,7 +520,7 @@
     },
     {
       "path": ".agents/scripts/lib/baselines/kinds/bundle-size.js",
-      "mi": 96.907
+      "mi": 99.429
     },
     {
       "path": ".agents/scripts/lib/baselines/kinds/coverage.js",
@@ -536,7 +536,7 @@
     },
     {
       "path": ".agents/scripts/lib/baselines/kinds/kind-factory.js",
-      "mi": 103.364
+      "mi": 104.943
     },
     {
       "path": ".agents/scripts/lib/baselines/kinds/maintainability.js",
@@ -1424,7 +1424,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/check-baselines/phases/compare.js",
-      "mi": 100.835
+      "mi": 101.603
     },
     {
       "path": ".agents/scripts/lib/orchestration/check-baselines/phases/evaluate.js",
