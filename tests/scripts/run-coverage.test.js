@@ -13,6 +13,7 @@ import { FULL_TIER_GLOBS } from '../../.agents/scripts/lib/test-tiers.js';
 import { buildNodeTestArgs } from '../../.agents/scripts/run-tests.js';
 import {
   buildCoverageTestArgs,
+  parseCoverageArgv,
   runCoveragePipeline,
 } from '../../scripts/run-coverage.js';
 
@@ -335,4 +336,118 @@ test('a failing coverage gate surfaces its own exit code', () => {
   });
   assert.equal(status, 1);
   fs.rmSync(repoRoot, { recursive: true, force: true });
+});
+
+// ---------------------------------------------------------------------------
+// CI shards the suite and scores the merged dumps once.
+// ---------------------------------------------------------------------------
+
+function recordPipeline(argv, { seedDumps = false } = {}) {
+  const repoRoot = makeTempDir('coverage-mode-');
+  const v8Tmp = path.join(repoRoot, 'coverage', 'tmp');
+  if (seedDumps) {
+    fs.mkdirSync(v8Tmp, { recursive: true });
+    fs.writeFileSync(path.join(v8Tmp, '1-coverage-1.json'), '{}');
+  }
+  const steps = [];
+  const spawns = [];
+  const errors = [];
+  const status = runCoveragePipeline({
+    argv,
+    repoRoot,
+    preflight: () => {
+      steps.push('preflight');
+      return 0;
+    },
+    spawn: (_cmd, args, opts) => {
+      spawns.push({ args, opts });
+      steps.push(
+        args.includes('report')
+          ? 'report'
+          : args.some((a) => a.endsWith('check-baselines.js'))
+            ? 'gate'
+            : 'suite',
+      );
+      return { status: steps.at(-1) === 'suite' ? 5 : 0 };
+    },
+    cleanup: () => steps.push('cleanup'),
+    writeErr: (line) => errors.push(line),
+  });
+  const dumpsLeft = fs.existsSync(v8Tmp) ? fs.readdirSync(v8Tmp) : [];
+  fs.rmSync(repoRoot, { recursive: true, force: true });
+  return { status, steps, spawns, errors, dumpsLeft, v8Tmp };
+}
+
+test('--shard runs preflight and the sharded suite only, exiting with its status', () => {
+  const run = recordPipeline(['--shard', '2/3']);
+  assert.deepEqual(run.steps, ['preflight', 'suite', 'cleanup']);
+  assert.equal(run.status, 5);
+  const suite = run.spawns[0];
+  assert.ok(suite.args.includes('--test-shard=2/3'));
+  assert.equal(suite.opts.env.NODE_V8_COVERAGE, run.v8Tmp);
+  assert.deepEqual(
+    suite.args.filter((a) => a !== '--test-shard=2/3'),
+    buildCoverageTestArgs(),
+  );
+});
+
+test('--report-only scores existing dumps with the bare pipeline report argv', () => {
+  const bare = recordPipeline([]);
+  const run = recordPipeline(['--report-only'], { seedDumps: true });
+  assert.deepEqual(run.steps, ['report', 'gate']);
+  assert.equal(run.status, 0);
+  assert.deepEqual(run.dumpsLeft, ['1-coverage-1.json']);
+  const reportArgs = (r) =>
+    r.spawns
+      .find((s) => s.args.includes('report'))
+      .args.map((a) => (a === r.v8Tmp ? '<tmp>' : a));
+  assert.deepEqual(reportArgs(run), reportArgs(bare));
+  assert.ok(reportArgs(run).includes('--temp-directory'));
+});
+
+test('--report-only with no dumps spawns nothing and names the directory', () => {
+  const run = recordPipeline(['--report-only']);
+  assert.equal(run.status, 1);
+  assert.deepEqual(run.steps, []);
+  assert.match(run.errors.join(''), /no V8 dumps in .*coverage/);
+});
+
+test('a bare run still runs preflight, suite, report and gate in order', () => {
+  const run = recordPipeline([]);
+  assert.deepEqual(run.steps, [
+    'preflight',
+    'suite',
+    'cleanup',
+    'report',
+    'gate',
+  ]);
+  assert.equal(run.status, 5, 'the suite status still wins');
+  assert.ok(!run.spawns[0].args.some((a) => a.startsWith('--test-shard')));
+});
+
+for (const argv of [
+  ['--shard', '4/3'],
+  ['--shard', '0/3'],
+  ['--shard=x/3'],
+  ['--shard'],
+  ['--shard', '1/3', '--report-only'],
+  ['--report-onyl'],
+]) {
+  test(`refuses ${argv.join(' ')} without spawning anything`, () => {
+    const run = recordPipeline(argv);
+    assert.equal(run.status, 2);
+    assert.deepEqual(run.steps, []);
+    assert.match(run.errors.join(''), /\[run-coverage\]/);
+  });
+}
+
+test('parseCoverageArgv accepts the run-tests shard grammar and ignores positionals', () => {
+  assert.deepEqual(parseCoverageArgv(['--shard=1/2', 'a.js']), {
+    shard: { index: 1, total: 2 },
+    reportOnly: false,
+  });
+  assert.deepEqual(parseCoverageArgv(['--report-only']), {
+    shard: null,
+    reportOnly: true,
+  });
 });

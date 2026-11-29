@@ -186,10 +186,11 @@ baseline still trips the gate.
   lint, docs generation checks, and the complete test suite are **not**
   run on push; use `npm run verify` locally before a PR. CI enforces the
   authoritative full gate set on every PR.
-- **CI** (`.github/workflows/ci.yml`): the `validate` job runs
-  **Lint and Format** (`npm run lint`) and **Run Tests with Coverage**
-  (`npm run test:coverage`), uploading the `test-results` and
-  `coverage-final` artifacts. A separate required **baselines** job runs
+- **CI** (`.github/workflows/ci.yml`): three `validate-shard` jobs run
+  **Run Tests with Coverage** (`npm run test:coverage -- --shard <i>/3`),
+  and the `validate` fan-in scores their merged dumps
+  (`npm run test:coverage -- --report-only`), uploading the `test-results`
+  and `coverage-final` artifacts ([CI contract](ci-contract.md)). A separate required **baselines** job runs
   the unified `node .agents/scripts/check-baselines.js --format text`,
   which enforces floors across every configured gate and is the only
   baseline gate on the per-change path. (Story #5004 removed a
@@ -506,9 +507,10 @@ artifact, redirect:
 npm run crap:check > temp/crap-report.json
 ```
 
-CI does **not** upload a `crap-report` artifact — `ci.yml` uploads only
-`test-results` (the test/coverage run log) and `coverage-final`
-(`coverage/coverage-final.json`).
+CI does **not** upload a `crap-report` artifact — the `validate` fan-in
+uploads `test-results` (the report-and-gate log) and `coverage-final`
+(`coverage/coverage-final.json`); each shard uploads its own
+`test-results-shard-<i>` log and `coverage-dumps-<i>` archive.
 
 The JSON envelope is the unified check-baselines report (see
 [`lib/orchestration/check-baselines/phases/report.js`](../.agents/scripts/lib/orchestration/check-baselines/phases/report.js)):
