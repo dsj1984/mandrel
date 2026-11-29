@@ -8626,6 +8626,7 @@
       "purgeTempArtifacts": 5.001270131585632,
       "reportPurge": 2,
       "resolveTempRetention": 1,
+      "scaledBytes": 4,
       "scanAuditResults": 3,
       "scanOrchestrationLogs": 4,
       "scanPlanDirs": 4,
