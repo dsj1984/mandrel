@@ -1532,7 +1532,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-rollup.js",
-      "mi": 92.18
+      "mi": 94.172
     },
     {
       "path": ".agents/scripts/lib/orchestration/evidence-stream.js",
