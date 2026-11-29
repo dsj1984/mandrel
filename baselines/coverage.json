@@ -34,9 +34,9 @@
     },
     {
       "path": ".agents/scripts/audit-to-stories.js",
-      "lines": 98.06,
-      "branches": 80.52,
-      "functions": 94.12
+      "lines": 100,
+      "branches": 98.89,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/board-backfill.js",
@@ -52,9 +52,9 @@
     },
     {
       "path": ".agents/scripts/bootstrap.js",
-      "lines": 96.24,
-      "branches": 83.83,
-      "functions": 96
+      "lines": 96.28,
+      "branches": 84.39,
+      "functions": 96.3
     },
     {
       "path": ".agents/scripts/ceremony-derive.js",
@@ -940,8 +940,8 @@
     },
     {
       "path": ".agents/scripts/lib/bootstrap/github-resources.js",
-      "lines": 94.38,
-      "branches": 74.51,
+      "lines": 100,
+      "branches": 95.24,
       "functions": 100
     },
     {
@@ -1006,9 +1006,9 @@
     },
     {
       "path": ".agents/scripts/lib/bootstrap/questions.js",
-      "lines": 96.43,
-      "branches": 95.74,
-      "functions": 68.75
+      "lines": 100,
+      "branches": 98.53,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/bootstrap/record-phases.js",
@@ -1019,7 +1019,7 @@
     {
       "path": ".agents/scripts/lib/bootstrap/review-render.js",
       "lines": 100,
-      "branches": 80.56,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -3286,8 +3286,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff.js",
-      "lines": 99.31,
-      "branches": 91.91,
+      "lines": 99.4,
+      "branches": 92.99,
       "functions": 100
     },
     {
@@ -3851,7 +3851,7 @@
     {
       "path": ".agents/scripts/lib/wave-runner/tick-reports.js",
       "lines": 100,
-      "branches": 92.16,
+      "branches": 92.98,
       "functions": 100
     },
     {
@@ -4264,9 +4264,9 @@
     },
     {
       "path": ".agents/scripts/stories-wave-tick.js",
-      "lines": 97.91,
-      "branches": 62.5,
-      "functions": 85.71
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/story-handoff.js",
@@ -4577,7 +4577,7 @@
     {
       "path": "lib/cli/ui/request-guard.js",
       "lines": 100,
-      "branches": 100,
+      "branches": 98.11,
       "functions": 100
     },
     {

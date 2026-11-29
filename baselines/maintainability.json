@@ -40,7 +40,7 @@
     },
     {
       "path": ".agents/scripts/bootstrap.js",
-      "mi": 90.751
+      "mi": 91.728
     },
     {
       "path": ".agents/scripts/ceremony-derive.js",
@@ -2552,7 +2552,7 @@
     },
     {
       "path": ".agents/scripts/lib/wave-runner/tick-reports.js",
-      "mi": 110.92
+      "mi": 111.499
     },
     {
       "path": ".agents/scripts/lib/workers/crap-worker.js",
