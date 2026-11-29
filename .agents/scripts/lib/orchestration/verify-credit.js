@@ -373,10 +373,25 @@ function countVitestFiles(testPath, cwd) {
     .filter((line) => line.trim().length > 0).length;
 }
 
+/**
+ * A Story body is not Mandrel-authored, so its verify commands never see a
+ * credential-named variable (`GH_TOKEN` and `GITHUB_TOKEN` included).
+ */
+const CREDENTIAL_ENV_NAME =
+  /(TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY)/i;
+
+/** @param {NodeJS.ProcessEnv} env @returns {NodeJS.ProcessEnv} */
+function scrubCredentialEnv(env) {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !CREDENTIAL_ENV_NAME.test(name)),
+  );
+}
+
 /** Output goes to stderr so stdout stays one envelope; null on timeout. */
 function spawnVerifyCommand(command, cwd) {
   const res = spawnChild(command, [], {
     cwd,
+    env: scrubCredentialEnv(process.env),
     shell: true,
     stdio: ['ignore', 2, 2],
     timeout: VERIFY_RUN_TIMEOUT_MS,
