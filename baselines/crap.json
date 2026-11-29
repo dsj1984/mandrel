@@ -11212,7 +11212,9 @@
       "resolveMode": 1,
       "runCoveragePipeline": 5,
       "runReportOnly": 3,
-      "runSuite": 1
+      "runSuite": 1,
+      "scoreRun": 3,
+      "testShardArgs": 2
     },
     "scripts/run-lint.js": {
       "<anon nodeGate(name,script)#0>": 1,
