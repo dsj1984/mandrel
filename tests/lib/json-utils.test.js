@@ -9,8 +9,8 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 // ---------------------------------------------------------------------------
-// json-utils.test.js — pin the shared JSON-shape helpers extracted in
-// Story #2464. Three callers previously shipped byte-equivalent copies:
+// json-utils.test.js — pin the shared JSON-shape helpers that replaced
+// byte-equivalent private copies in:
 //
 //   - lib/observability/baseline-refresh-rate.js       (isObject)
 //   - lib/observability/perf-aggregator.js             (isObject)
