@@ -26,102 +26,121 @@ const FOOTER_DURATION_RE = /^# duration_ms\s+([\d.]+)/;
  * }} TapProfile
  */
 
+const SUMMARY_FIELDS = [
+  [FOOTER_TESTS_RE, 'testCount'],
+  [FOOTER_SUITES_RE, 'suiteCount'],
+  [FOOTER_DURATION_RE, 'totalDurationMs'],
+];
+
+const PENDING_KINDS = new Map([
+  ["type: 'test'", 'test'],
+  ["type: 'suite'", 'suite'],
+]);
+
+/**
+ * Each handler takes `(state, line)` and returns the next state when the line
+ * is its kind, or `null` to pass the line on. Order is precedence.
+ */
+const LINE_HANDLERS = [
+  handleSubtest,
+  handleResult,
+  handleResultDetail,
+  handleSummary,
+];
+
 /**
  * @param {string} tapText
  * @returns {TapProfile}
  */
 export function parseTapOutput(tapText) {
   const lines = tapText.replace(/\r\n/g, '\n').split('\n');
-  const suiteStack = [];
-  const entries = [];
-  let pending = null;
-  let totalDurationMs = null;
-  let testCount = null;
-  let suiteCount = null;
-
-  for (const line of lines) {
-    const subtest = line.match(SUBTEST_RE);
-    if (subtest) {
-      const depth = Math.floor(subtest[1].length / 4);
-      const name = subtest[2].trim();
-      suiteStack.length = depth;
-      suiteStack[depth] = name;
-      continue;
-    }
-
-    const result = line.match(RESULT_RE);
-    if (result) {
-      pending = {
-        depth: Math.floor(result[1].length / 4),
-        name: result[3].trim(),
-        kind: null,
-        durationMs: null,
-      };
-      continue;
-    }
-
-    if (pending) {
-      const duration = line.match(DURATION_RE);
-      if (duration) {
-        pending.durationMs = Number(duration[1]);
-        continue;
-      }
-      if (line.trim() === "type: 'test'") {
-        pending.kind = 'test';
-        continue;
-      }
-      if (line.trim() === "type: 'suite'") {
-        pending.kind = 'suite';
-        continue;
-      }
-      if (line.trim() === '---') {
-        continue;
-      }
-      if (line.trim() === '...') {
-        if (pending.durationMs != null && pending.kind) {
-          flushPending();
-        }
-        continue;
-      }
-    }
-
-    const footerTests = line.match(FOOTER_TESTS_RE);
-    if (footerTests) {
-      testCount = Number(footerTests[1]);
-      continue;
-    }
-    const footerSuites = line.match(FOOTER_SUITES_RE);
-    if (footerSuites) {
-      suiteCount = Number(footerSuites[1]);
-      continue;
-    }
-    const footerDuration = line.match(FOOTER_DURATION_RE);
-    if (footerDuration) {
-      totalDurationMs = Number(footerDuration[1]);
-    }
-  }
-
-  if (pending?.durationMs != null && pending.kind) {
-    flushPending();
-  }
-
-  return {
-    totalDurationMs,
-    testCount,
-    suiteCount,
-    entries,
+  let state = {
+    suiteStack: [],
+    entries: [],
+    pending: null,
+    totalDurationMs: null,
+    testCount: null,
+    suiteCount: null,
   };
-
-  function flushPending() {
-    const pathParts = suiteStack.slice(0, pending.depth).concat(pending.name);
-    entries.push({
-      kind: pending.kind,
-      name: pending.name,
-      path: pathParts.join(' › '),
-      durationMs: pending.durationMs,
-    });
-    pending = null;
+  for (const line of lines) {
+    state = applyLine(state, line);
   }
+  const { totalDurationMs, testCount, suiteCount, entries } =
+    flushIfComplete(state);
+  return { totalDurationMs, testCount, suiteCount, entries };
+}
+
+function applyLine(state, line) {
+  for (const handle of LINE_HANDLERS) {
+    const next = handle(state, line);
+    if (next) return next;
+  }
+  return state;
+}
+
+function handleSubtest(state, line) {
+  const subtest = line.match(SUBTEST_RE);
+  if (!subtest) return null;
+  const depth = Math.floor(subtest[1].length / 4);
+  const suiteStack = state.suiteStack.slice(0, depth);
+  suiteStack[depth] = subtest[2].trim();
+  return { ...state, suiteStack };
+}
+
+/** A new result replaces any unflushed one: an incomplete block is dropped. */
+function handleResult(state, line) {
+  const result = line.match(RESULT_RE);
+  if (!result) return null;
+  const pending = {
+    depth: Math.floor(result[1].length / 4),
+    name: result[3].trim(),
+    kind: null,
+    durationMs: null,
+  };
+  return { ...state, pending };
+}
+
+/** The YAML block under a pending result: duration, type and `---`/`...` fences. */
+function handleResultDetail(state, line) {
+  if (!state.pending) return null;
+  const duration = line.match(DURATION_RE);
+  if (duration) {
+    return withPending(state, { durationMs: Number(duration[1]) });
+  }
+  const trimmed = line.trim();
+  if (PENDING_KINDS.has(trimmed)) {
+    return withPending(state, { kind: PENDING_KINDS.get(trimmed) });
+  }
+  if (trimmed === '---') return state;
+  if (trimmed === '...') return flushIfComplete(state);
+  return null;
+}
+
+function handleSummary(state, line) {
+  for (const [re, field] of SUMMARY_FIELDS) {
+    const match = line.match(re);
+    if (match) return { ...state, [field]: Number(match[1]) };
+  }
+  return null;
+}
+
+function withPending(state, patch) {
+  return { ...state, pending: { ...state.pending, ...patch } };
+}
+
+function flushIfComplete(state) {
+  const { pending, suiteStack } = state;
+  if (pending?.durationMs == null || !pending.kind) return state;
+  const pathParts = suiteStack.slice(0, pending.depth).concat(pending.name);
+  const entry = {
+    kind: pending.kind,
+    name: pending.name,
+    path: pathParts.join(' › '),
+    durationMs: pending.durationMs,
+  };
+  // `entries` is an append-only accumulator; copying it per flush is quadratic.
+  state.entries.push(entry);
+  return { ...state, pending: null };
 }
 
 /**
