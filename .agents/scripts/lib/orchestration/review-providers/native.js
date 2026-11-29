@@ -28,9 +28,6 @@ const MAINTAINABILITY_REPORT_WORKER_URL = new URL(
   import.meta.url,
 );
 
-/** Below this scorable-file count scoring runs in-process; at or above, on the worker pool. */
-export const SERIAL_THRESHOLD = POOL_SERIAL_THRESHOLD;
-
 /**
  * Read the file at `headRef`, never from disk: close runs from the main
  * checkout, where disk holds the BASE content. `null` when absent at head.
@@ -140,9 +137,65 @@ function accumulateClassified(results, classified) {
   if (mediumFinding) results.mediumFindings.push(mediumFinding);
 }
 
+/** Score every file whose head source was read, in-process. */
+function scoreSerially(
+  results,
+  { scorableFiles, sources, scoreReport, classifier },
+) {
+  for (let i = 0; i < scorableFiles.length; i += 1) {
+    const relPath = scorableFiles[i];
+    const source = sources[i];
+    if (source == null) continue;
+    accumulateClassified(
+      results,
+      classifyChangedFile(relPath, {
+        reportFn: () => scoreReport(source, relPath),
+        classifier,
+      }),
+    );
+  }
+}
+
 /**
- * Pooled at or above `serialThreshold`. An injected `reportFn` forces the
- * serial path (a closure cannot cross the worker boundary).
+ * Send head content (not a disk path) so the worker scores what the serial
+ * path does. A pool error or null report drops the file, as a serial throw does.
+ */
+async function scoreOnPool(
+  results,
+  { scorableFiles, sources, classifier, runOnPoolFn },
+) {
+  const poolItems = [];
+  const poolIndex = []; // poolItems[k] corresponds to scorableFiles[poolIndex[k]]
+  for (let i = 0; i < scorableFiles.length; i += 1) {
+    if (sources[i] == null) continue;
+    poolItems.push({ source: sources[i], label: scorableFiles[i] });
+    poolIndex.push(i);
+  }
+  if (poolItems.length === 0) return;
+
+  const poolResults = await runOnPoolFn(
+    MAINTAINABILITY_REPORT_WORKER_URL,
+    poolItems,
+  );
+  for (let k = 0; k < poolIndex.length; k += 1) {
+    const poolEntry = poolResults[k];
+    if (!poolEntry || poolEntry.__cpuPoolError || poolEntry.report == null) {
+      continue;
+    }
+    accumulateClassified(
+      results,
+      classifyChangedFile(scorableFiles[poolIndex[k]], {
+        reportFn: () => poolEntry.report,
+        classifier,
+      }),
+    );
+  }
+}
+
+/**
+ * Pooled at or above `serialThreshold` (below it, scoring runs in-process).
+ * An injected `reportFn` forces the serial path (a closure cannot cross the
+ * worker boundary).
  *
  * @param {string[]} changedFiles
  * @param {{ reportFn?: Function, classifier?: Function, runOnPoolFn?: typeof runOnPool, headRef?: string|null, gitSpawnFn?: typeof gitSpawn, readHeadSourceFn?: typeof readHeadSource, serialThreshold?: number }} [deps]
@@ -157,73 +210,33 @@ export async function analyzeChangedFiles(
     headRef = null,
     gitSpawnFn = gitSpawn,
     readHeadSourceFn = readHeadSource,
-    serialThreshold = SERIAL_THRESHOLD,
+    serialThreshold = POOL_SERIAL_THRESHOLD,
   } = {},
 ) {
+  const scorableFiles = changedFiles.filter(isScorableSourceFile);
   const results = {
     totalFiles: changedFiles.length,
-    jsFiles: 0,
+    jsFiles: scorableFiles.length,
     maintainability: [],
     criticalFindings: [],
     mediumFindings: [],
   };
-
-  const scorableFiles = changedFiles.filter(isScorableSourceFile);
-  results.jsFiles = scorableFiles.length;
   if (scorableFiles.length === 0) return results;
 
   const sources = scorableFiles.map((relPath) =>
     headRef == null ? '' : readHeadSourceFn(relPath, headRef, gitSpawnFn),
   );
 
-  const scoreReport =
-    reportFn ?? ((source, relPath) => scoreSourceReport(source, relPath));
-  const customReportFn = reportFn != null;
-
-  if (scorableFiles.length < serialThreshold || customReportFn) {
-    for (let i = 0; i < scorableFiles.length; i += 1) {
-      const relPath = scorableFiles[i];
-      const source = sources[i];
-      if (source == null) continue;
-      accumulateClassified(
-        results,
-        classifyChangedFile(relPath, {
-          reportFn: () => scoreReport(source, relPath),
-          classifier,
-        }),
-      );
-    }
-    return results;
-  }
-
-  // Send head content (not a disk path) so the worker scores what the serial path does.
-  const poolItems = [];
-  const poolIndex = []; // poolItems[k] corresponds to scorableFiles[poolIndex[k]]
-  for (let i = 0; i < scorableFiles.length; i += 1) {
-    if (sources[i] == null) continue;
-    poolItems.push({ source: sources[i], label: scorableFiles[i] });
-    poolIndex.push(i);
-  }
-  if (poolItems.length === 0) return results;
-
-  const poolResults = await runOnPoolFn(
-    MAINTAINABILITY_REPORT_WORKER_URL,
-    poolItems,
-  );
-  for (let k = 0; k < poolIndex.length; k += 1) {
-    const relPath = scorableFiles[poolIndex[k]];
-    const poolEntry = poolResults[k];
-    // A pool error or null report drops the file, as a serial throw does.
-    if (!poolEntry || poolEntry.__cpuPoolError || poolEntry.report == null) {
-      continue;
-    }
-    accumulateClassified(
-      results,
-      classifyChangedFile(relPath, {
-        reportFn: () => poolEntry.report,
-        classifier,
-      }),
-    );
+  if (reportFn != null || scorableFiles.length < serialThreshold) {
+    const scoreReport = reportFn ?? scoreSourceReport;
+    scoreSerially(results, { scorableFiles, sources, scoreReport, classifier });
+  } else {
+    await scoreOnPool(results, {
+      scorableFiles,
+      sources,
+      classifier,
+      runOnPoolFn,
+    });
   }
   return results;
 }

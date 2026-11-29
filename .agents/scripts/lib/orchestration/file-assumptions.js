@@ -302,95 +302,115 @@ export function validateStoryFileAssumptions(opts) {
 
   const reach = computeStoryReachability(stories);
   const { creators, deleters } = indexPathMutations(stories);
+  const baseExistsAt = (path) => {
+    if (!probeCache.has(path)) {
+      probeCache.set(path, Boolean(gitRunner({ baseBranchRef, path, cwd })));
+    }
+    return probeCache.get(path);
+  };
+  const run = {
+    creators,
+    deleters,
+    reach,
+    baseExistsAt,
+    probeHistory,
+    out: { errors, warnings, mismatches, normalizations },
+  };
 
   for (const story of stories) {
     const slug = story.slug ?? story.title ?? '<unknown>';
     const entries = collectStoryAssumptionEntries(story);
-
-    if (entries.length === 0) {
-      if (hasLegacyChangeBullets(story)) {
-        errors.push(
-          `"${slug}" → body.changes uses legacy string bullets without { path, assumption }. Migrate every bullet to object form so Phase 8 can verify file-state assumptions. See Story #2636.`,
-        );
-      }
-      continue;
-    }
-
-    if (hasLegacyChangeBullets(story)) {
-      errors.push(
-        `"${slug}" → body.changes mixes object-form entries with legacy string bullets. Migrate every bullet for full freshness coverage.`,
-      );
-    }
-
+    const legacy = legacyBulletError(story, slug, entries.length > 0);
+    if (legacy) errors.push(legacy);
     const predecessors = reach.get(slug) ?? new Set();
-
-    for (const { path, assumption, source, derived } of entries) {
-      let baseExists = probeCache.get(path);
-      if (baseExists === undefined) {
-        baseExists = Boolean(gitRunner({ baseBranchRef, path, cwd }));
-        probeCache.set(path, baseExists);
-      }
-      const predecessorCreator = predecessorMutator(
-        creators,
-        path,
-        predecessors,
-      );
-      const predecessorDeleter = predecessorMutator(
-        deleters,
-        path,
-        predecessors,
-      );
-      // A predecessor create wins over a predecessor delete.
-      let simulatedExists = baseExists;
-      if (predecessorCreator) simulatedExists = true;
-      else if (predecessorDeleter) simulatedExists = false;
-      const mismatch = checkAssumption({
-        slug,
-        source,
-        path,
-        assumption,
-        baseExists,
-        simulatedExists,
-        predecessorCreator,
-      });
-      if (mismatch !== null) {
-        mismatch.derived = derived === true;
-        const { kind, finding } = classifyMismatch(mismatch, probeHistory);
-        if (kind === 'normalization') {
-          normalizations.push(finding);
-          warnings.push(renderNormalization(finding));
-          continue;
-        }
-        mismatches.push(finding);
-        routeMismatch(finding, { errors, warnings });
-        continue;
-      }
-      // Unordered co-creators: the shared-editor conflict gate owns the
-      // resolution; this only cross-references it.
-      if (assumption === 'creates') {
-        const concurrent = concurrentCoCreator({
-          creators,
-          path,
-          slug,
-          reach,
-        });
-        if (concurrent) {
-          const conflict = {
-            slug,
-            source,
-            path,
-            assumption,
-            expected: 'predecessor-conflict',
-            actual: 'concurrent-creates',
-            producerSlug: concurrent,
-          };
-          mismatches.push(conflict);
-          warnings.push(renderMismatch(conflict));
-        }
-      }
+    for (const entry of entries) {
+      assessEntry(run, { slug, predecessors, ...entry });
     }
   }
   return { errors, warnings, mismatches, normalizations };
+}
+
+function legacyBulletError(story, slug, hasEntries) {
+  if (!hasLegacyChangeBullets(story)) return null;
+  return hasEntries
+    ? `"${slug}" → body.changes mixes object-form entries with legacy string bullets. Migrate every bullet for full freshness coverage.`
+    : `"${slug}" → body.changes uses legacy string bullets without { path, assumption }. Migrate every bullet to object form so Phase 8 can verify file-state assumptions. See Story #2636.`;
+}
+
+/** Check one entry against the simulated tree and file what it finds. */
+function assessEntry(
+  run,
+  { slug, predecessors, path, assumption, source, derived },
+) {
+  const baseExists = run.baseExistsAt(path);
+  const predecessorCreator = predecessorMutator(
+    run.creators,
+    path,
+    predecessors,
+  );
+  const predecessorDeleter = predecessorMutator(
+    run.deleters,
+    path,
+    predecessors,
+  );
+  // A predecessor create wins over a predecessor delete.
+  let simulatedExists = baseExists;
+  if (predecessorCreator) simulatedExists = true;
+  else if (predecessorDeleter) simulatedExists = false;
+  const mismatch = checkAssumption({
+    slug,
+    source,
+    path,
+    assumption,
+    baseExists,
+    simulatedExists,
+    predecessorCreator,
+  });
+  if (mismatch !== null) {
+    mismatch.derived = derived === true;
+    fileMismatch(run, mismatch);
+    return;
+  }
+  if (assumption === 'creates') {
+    fileConcurrentCreate(run, { slug, source, path, assumption });
+  }
+}
+
+function fileMismatch(run, mismatch) {
+  const { errors, warnings, mismatches, normalizations } = run.out;
+  const { kind, finding } = classifyMismatch(mismatch, run.probeHistory);
+  if (kind === 'normalization') {
+    normalizations.push(finding);
+    warnings.push(renderNormalization(finding));
+    return;
+  }
+  mismatches.push(finding);
+  routeMismatch(finding, { errors, warnings });
+}
+
+/**
+ * Unordered co-creators: the shared-editor conflict gate owns the
+ * resolution; this only cross-references it.
+ */
+function fileConcurrentCreate(run, { slug, source, path, assumption }) {
+  const concurrent = concurrentCoCreator({
+    creators: run.creators,
+    path,
+    slug,
+    reach: run.reach,
+  });
+  if (!concurrent) return;
+  const conflict = {
+    slug,
+    source,
+    path,
+    assumption,
+    expected: 'predecessor-conflict',
+    actual: 'concurrent-creates',
+    producerSlug: concurrent,
+  };
+  run.out.mismatches.push(conflict);
+  run.out.warnings.push(renderMismatch(conflict));
 }
 
 /**
