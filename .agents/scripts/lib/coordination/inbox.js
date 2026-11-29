@@ -9,6 +9,7 @@ import { coordinationCursorPath } from '../config/temp-paths.js';
 import { readJsonOrNull } from '../json-utils.js';
 import { createProvider } from '../provider-factory.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
+import { withTimeout } from '../util/with-timeout.js';
 import { createChannel, degradedReason } from './channel.js';
 import { isPertinent, resolveReader } from './pertinence.js';
 
@@ -54,24 +55,30 @@ function saveCursor(file, cursor) {
   }
 }
 
-/**
- * @template T
- * @param {Promise<T>} work
- * @param {number} ms
- * @returns {Promise<T>}
- */
-function withTimeout(work, ms) {
-  let timer;
-  const limit = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(POLL_TIMEOUT)), ms);
+const degradedOf = (err) =>
+  err?.code === 'ETIMEDOUT' ? POLL_TIMEOUT : degradedReason(err);
+
+/** Poll within `timeoutMs`; a timeout aborts the page fetch. */
+async function pollWithin({ provider, config, since, timeoutMs, ...who }) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const source = provider ?? createProvider(config);
+  const { storyId, cwd, git } = who;
+  const work = Promise.all([
+    resolveReader({ storyId, cwd, git, provider: source, config }),
+    createChannel({ provider: source, config }).poll(since, { signal }),
+  ]);
+  return withTimeout(work, timeoutMs).catch((err) => {
+    controller.abort();
+    throw err;
   });
-  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 /**
  * Read a reader's inbox; never throws. A default read advances the cursor,
  * `peek` and `sinceStart` leave it untouched, and `throttle` skips the
- * provider when the last advancing read was under 120 seconds ago.
+ * provider when the last advancing or degraded read was under 120 seconds
+ * ago. A timeout aborts the poll so no further page is requested.
  *
  * @param {{ config: object, storyId?: number|null, provider?: object,
  *   env?: NodeJS.ProcessEnv, peek?: boolean, sinceStart?: boolean,
@@ -84,51 +91,69 @@ function withTimeout(work, ms) {
 export async function readInbox({
   config,
   storyId = null,
-  provider,
   env = process.env,
   peek = false,
   sinceStart = false,
-  throttle = false,
-  now = () => new Date(),
-  cwd,
-  git,
-  timeoutMs = POLL_TIMEOUT_MS,
   cursorFile,
+  ...rest
 } = {}) {
   const reader = storyId === null ? 'all' : `story-${storyId}`;
   if (!getCoordination(config, env).enabled) return { reader, disabled: true };
   try {
-    const file = cursorFile ?? coordinationCursorPath(reader, config);
-    const nowMs = now().getTime();
-    const cursor = loadCursor(file, nowMs);
-    if (throttle && nowMs - Date.parse(cursor.polledAt) < THROTTLE_MS) {
-      return { reader, skipped: 'throttled' };
-    }
-    const since = sinceStart ? cursor.startedAt : cursor.since;
-    const source = provider ?? createProvider(config);
-    const [who, polled] = await withTimeout(
-      Promise.all([
-        resolveReader({ storyId, provider: source, config, cwd, git }),
-        createChannel({ provider: source, config }).poll(since),
-      ]),
-      timeoutMs,
-    );
-    const seen = new Set(sinceStart ? [] : cursor.seen);
-    const events = polled.events.filter(
-      (event) => !seen.has(event.id) && isPertinent(event, who),
-    );
-    if (!peek && !sinceStart) {
-      saveCursor(file, {
-        since: polled.watermark,
-        startedAt: cursor.startedAt,
-        seen: [...cursor.seen, ...events.map((e) => e.id)].slice(-SEEN_CAP),
-        polledAt: new Date(nowMs).toISOString(),
-      });
-    }
-    return { reader, since, events, dropped: polled.dropped };
+    return await readCursor({
+      ...rest,
+      reader,
+      config,
+      storyId,
+      sinceStart,
+      file: cursorFile ?? coordinationCursorPath(reader, config),
+      advances: !peek && !sinceStart,
+    });
   } catch (err) {
-    const degraded =
-      err?.message === POLL_TIMEOUT ? POLL_TIMEOUT : degradedReason(err);
-    return { reader, degraded, events: [] };
+    return { reader, degraded: degradedOf(err), events: [] };
   }
+}
+
+const throttled = (cursor, nowMs) =>
+  nowMs - Date.parse(cursor.polledAt) < THROTTLE_MS;
+
+function advance(file, cursor, polled, events, polledAt) {
+  saveCursor(file, {
+    since: polled.watermark,
+    startedAt: cursor.startedAt,
+    seen: [...cursor.seen, ...events.map((e) => e.id)].slice(-SEEN_CAP),
+    polledAt,
+  });
+}
+
+/** A degraded advancing read still stamps `polledAt`, arming the throttle. */
+async function readCursor({
+  reader,
+  file,
+  advances,
+  sinceStart,
+  throttle = false,
+  now = () => new Date(),
+  timeoutMs = POLL_TIMEOUT_MS,
+  ...opts
+}) {
+  const nowMs = now().getTime();
+  const polledAt = new Date(nowMs).toISOString();
+  const cursor = loadCursor(file, nowMs);
+  if (throttle && throttled(cursor, nowMs)) {
+    return { reader, skipped: 'throttled' };
+  }
+  const since = sinceStart ? cursor.startedAt : cursor.since;
+  const [who, polled] = await pollWithin({ ...opts, since, timeoutMs }).catch(
+    (err) => {
+      if (advances) saveCursor(file, { ...cursor, polledAt });
+      throw err;
+    },
+  );
+  const seen = new Set(sinceStart ? [] : cursor.seen);
+  const events = polled.events.filter(
+    (event) => !seen.has(event.id) && isPertinent(event, who),
+  );
+  if (advances) advance(file, cursor, polled, events, polledAt);
+  return { reader, since, events, dropped: polled.dropped };
 }

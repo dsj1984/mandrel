@@ -2260,8 +2260,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/deliver-recover.js",
-      "lines": 99.49,
-      "branches": 88.11,
+      "lines": 99.51,
+      "branches": 89.9,
       "functions": 100
     },
     {
@@ -2338,8 +2338,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "lines": 98.14,
-      "branches": 88.62,
+      "lines": 98.2,
+      "branches": 89.02,
       "functions": 100
     },
     {
@@ -2879,7 +2879,7 @@
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/native.js",
       "lines": 100,
-      "branches": 88.06,
+      "branches": 91.18,
       "functions": 100
     },
     {
@@ -2908,8 +2908,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "lines": 94.46,
-      "branches": 89.41,
+      "lines": 96.54,
+      "branches": 92.86,
       "functions": 100
     },
     {
