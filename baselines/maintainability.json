@@ -1008,7 +1008,7 @@
     },
     {
       "path": ".agents/scripts/lib/coverage-capture-fullscope.js",
-      "mi": 97.943
+      "mi": 100.114
     },
     {
       "path": ".agents/scripts/lib/coverage-capture-incremental.js",
@@ -1344,7 +1344,7 @@
     },
     {
       "path": ".agents/scripts/lib/mandrel-catalog.js",
-      "mi": 91.905
+      "mi": 97.764
     },
     {
       "path": ".agents/scripts/lib/notifications/notifier.js",
