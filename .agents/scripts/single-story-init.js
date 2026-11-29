@@ -50,7 +50,10 @@ import {
 } from './lib/orchestration/single-story-lease-guard.js';
 import { handleRemoteVerificationFailure } from './lib/orchestration/story-init-remote.js';
 import { composeStoryInitResult } from './lib/orchestration/story-init-result.js';
-import { publishDeliveryStage } from './lib/orchestration/story-stage-publish.js';
+import {
+  clearDeliveryStage,
+  publishDeliveryStage,
+} from './lib/orchestration/story-stage-publish.js';
 import {
   STATE_LABELS,
   transitionTicketState,
@@ -196,8 +199,9 @@ async function rollUpContainerEpic(provider, storyId, config) {
 }
 
 /**
- * Best-effort revert of label and lease after a provisioning failure, so the
- * Story is not stranded as phantom-executing (withheld by every probe).
+ * Best-effort revert of label, lease and published stage after a
+ * provisioning failure, so the Story is not stranded as phantom-executing
+ * (withheld by every probe).
  *
  * @param {object} provider
  * @param {number} storyId
@@ -218,6 +222,11 @@ async function rollbackClaimOnInitFailure(provider, storyId, config) {
       `[single-story-init] ⚠️ Failed to revert label after init failure: ${err?.message ?? err}`,
     );
   }
+  await releaseLeaseAfterInitFailure(provider, storyId, config);
+  await clearDeliveryStage({ provider, storyId });
+}
+
+async function releaseLeaseAfterInitFailure(provider, storyId, config) {
   try {
     await releaseStoryLease({ provider, storyId, config });
   } catch (err) {

@@ -1,7 +1,7 @@
 /**
  * An in-memory board for `runDispatch` tests: a fake provider over a ticket
- * map plus recording launch/stop/record seams, so no test touches GitHub,
- * the filesystem or a real process.
+ * map and its comments, plus recording launch/stop/record/lock seams, so no
+ * test touches GitHub, the filesystem or a real process.
  */
 
 const STATES = [
@@ -36,6 +36,9 @@ export function makeDispatchBoard(tickets, { launchError } = {}) {
   const launches = [];
   const kills = [];
   const records = new Map();
+  const locks = new Set();
+  const comments = new Map();
+  let nextCommentId = 1;
 
   const copy = (t) => ({
     ...t,
@@ -75,6 +78,22 @@ export function makeDispatchBoard(tickets, { launchError } = {}) {
       if (mutation.assignees) t.assignees = [...mutation.assignees];
       if (mutation.addAssignees) t.assignees.push(...mutation.addAssignees);
     },
+    async getTicketComments(id) {
+      return [...(comments.get(id) ?? [])];
+    },
+    async postComment(id, { body }) {
+      const comment = { id: nextCommentId++, body };
+      comments.set(id, [...(comments.get(id) ?? []), comment]);
+      return { commentId: comment.id };
+    },
+    async deleteComment(commentId) {
+      for (const [id, list] of comments) {
+        comments.set(
+          id,
+          list.filter((c) => c.id !== commentId),
+        );
+      }
+    },
   };
 
   const deps = {
@@ -104,6 +123,11 @@ export function makeDispatchBoard(tickets, { launchError } = {}) {
     writeRecordImpl: (record) => records.set(record.storyId, record),
     readRecordImpl: (id) => records.get(id) ?? null,
     removeRecordImpl: (id) => records.delete(id),
+    acquireLockImpl: (id) => {
+      if (locks.has(id)) return null;
+      locks.add(id);
+      return () => locks.delete(id);
+    },
     transitionImpl: async (_p, id, state) => {
       writes.push({ id, transition: state });
       const t = store.get(id);
@@ -126,5 +150,15 @@ export function makeDispatchBoard(tickets, { launchError } = {}) {
     return { out, deps: { ...deps, write: (s) => out.push(s) } };
   }
 
-  return { store, writes, launches, kills, records, deps, capture };
+  return {
+    store,
+    writes,
+    launches,
+    kills,
+    records,
+    locks,
+    comments,
+    deps,
+    capture,
+  };
 }

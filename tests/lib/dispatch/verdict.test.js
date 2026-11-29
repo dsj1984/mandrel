@@ -136,6 +136,17 @@ describe('decide — resume', () => {
     );
     assert.equal(verdict.reason, 'wrong-environment');
   });
+
+  it('AC-4: refuses a closed agent::done Story whose env:: label is history with not-held', () => {
+    const verdict = decide(
+      base({
+        action: 'stop',
+        story: story(['agent::done', 'env::local'], { state: 'closed' }),
+      }),
+    );
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.reason, 'not-held');
+  });
 });
 
 describe('decide — stop', () => {
@@ -163,5 +174,16 @@ describe('decide — stop', () => {
       base({ action: 'stop', story: story(['agent::ready']) }),
     );
     assert.equal(verdict.reason, 'wrong-environment');
+  });
+
+  it('AC-4: refuses a closed agent::done Story whose env:: label is history with not-held', () => {
+    const verdict = decide(
+      base({
+        action: 'stop',
+        story: story(['agent::done', 'env::local'], { state: 'closed' }),
+      }),
+    );
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.reason, 'not-held');
   });
 });

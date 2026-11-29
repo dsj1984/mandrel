@@ -151,6 +151,16 @@ function decideResume(input) {
   };
 }
 
+/** An `env::` label that is only history (closed Story, no holding state) holds nothing. */
+function staleHolder(story, holder) {
+  if (holdsEnvironment(story)) return null;
+  return refuse(
+    'stop',
+    'not-held',
+    `#${story.id} carries "${holder}" but no open delivery holds it.`,
+  );
+}
+
 function decideStop(input) {
   const { story, envName } = input;
   if (agentStateOf(story.labels) === AGENT_LABELS.CLOSING) {
@@ -170,6 +180,8 @@ function decideStop(input) {
         : `#${story.id} is not held by any environment.`,
     );
   }
+  const notHeld = staleHolder(story, holder);
+  if (notHeld) return notHeld;
   const shared = sharedRefusal({ ...input, envName: holder, action: 'stop' });
   if (shared) return shared;
   return { ok: true, action: 'stop', environment: holder, applyLabel: false };

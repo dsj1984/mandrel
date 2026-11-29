@@ -122,7 +122,7 @@ export class IssuesGateway {
   }
 
   /**
-   * {@link listIssuesByLabel} mapped through `issueToTicket`, plus `url`.
+   * {@link listIssuesByLabel} mapped through `issueToTicket`, plus `url` and `updatedAt`.
    * Prefer this: on a raw payload `id` is the database id, on a mapped one it
    * is the issue number, and a `number ?? id` fallback silently mis-addresses.
    *
@@ -130,13 +130,14 @@ export class IssuesGateway {
    * @returns {Promise<Array<object>>} Mapped tickets (`id` is the issue number).
    * @field-manifest /repos/{owner}/{repo}/issues: number, id, node_id, title,
    *                 body, labels, state, state_reason, closed_at, assignees,
-   *                 html_url, pull_request
+   *                 html_url, updated_at, pull_request
    */
   async listTicketsByLabel(opts = {}) {
     const issues = await this.listIssuesByLabel(opts);
     return issues.map((issue) => ({
       ...issueToTicket(issue),
       url: issue.html_url ?? null,
+      updatedAt: issue.updated_at ?? null,
     }));
   }
 

@@ -9,7 +9,12 @@
  */
 
 import { Logger } from '../Logger.js';
-import { findStructuredComment } from './ticketing/reads.js';
+import {
+  findStructuredComment,
+  getProviderCommentCache,
+  invalidateRawCommentsCache,
+  structuredCommentCacheKey,
+} from './ticketing/reads.js';
 import { upsertStructuredComment } from './ticketing/state.js';
 
 const DELIVERY_STAGE_TYPE = 'delivery-stage';
@@ -124,6 +129,45 @@ export async function publishDeliveryStage({
   } catch (err) {
     debug(
       `[story-stage] ${stage} not published for Story #${storyId}: ${err?.message ?? err}`,
+    );
+    return 'skipped';
+  }
+}
+
+async function deleteStageComment(provider, storyId) {
+  const existing = await findStructuredComment(
+    provider,
+    storyId,
+    DELIVERY_STAGE_TYPE,
+  );
+  if (!existing) return 'none';
+  await provider.deleteComment(existing.id);
+  getProviderCommentCache(provider).delete(
+    structuredCommentCacheKey(storyId, DELIVERY_STAGE_TYPE, null),
+  );
+  invalidateRawCommentsCache(provider, storyId);
+  return 'cleared';
+}
+
+/**
+ * Delete the Story's published stage, so a re-dispatched Story shows none
+ * until init publishes `build`. Never throws.
+ *
+ * @param {{ storyId: number, provider: object|null|undefined,
+ *   debug?: (msg: string) => void }} args
+ * @returns {Promise<'cleared'|'none'|'skipped'>}
+ */
+export async function clearDeliveryStage({
+  storyId,
+  provider,
+  debug = (msg) => Logger.debug(msg),
+}) {
+  try {
+    if (typeof provider?.deleteComment !== 'function') return 'skipped';
+    return await deleteStageComment(provider, storyId);
+  } catch (err) {
+    debug(
+      `[story-stage] stage not cleared for Story #${storyId}: ${err?.message ?? err}`,
     );
     return 'skipped';
   }

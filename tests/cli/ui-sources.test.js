@@ -169,6 +169,95 @@ describe('readState: blocker and dispatch record (AC-5, AC-6)', () => {
   });
 });
 
+describe('readState: comment reads follow updatedAt', () => {
+  const at = (id, updatedAt) => ({ ...executing(id), updatedAt });
+
+  it('AC-7: a refresh over unchanged in-flight Stories issues no comment read', async () => {
+    const { sources, board } = sourcesOver([at(1, 'T1'), at(2, 'T1')], {
+      comments: { 1: [stageComment(1, 'check')] },
+    });
+    const reads = [];
+    const read = board.deps.provider.getTicketComments;
+    board.deps.provider.getTicketComments = (id) => {
+      reads.push(id);
+      return read(id);
+    };
+    await sources.readState();
+    assert.deepEqual(reads.sort(), [1, 2]);
+    reads.length = 0;
+    const again = await sources.readState();
+    assert.deepEqual(reads, []);
+    assert.equal(again.stories.find((s) => s.id === 1).stage, 'check');
+
+    board.store.get(1).updatedAt = 'T2';
+    await sources.readState();
+    assert.deepEqual(reads, [1]);
+  });
+
+  it('re-reads every refresh for a Story with no updatedAt', async () => {
+    const { sources, board } = sourcesOver([executing(1)], {});
+    let reads = 0;
+    board.deps.provider.getTicketComments = async () => {
+      reads += 1;
+      return [];
+    };
+    await sources.readState();
+    await sources.readState();
+    assert.equal(reads, 2);
+  });
+});
+
+describe('runAction', () => {
+  it("runs one Story's actions one at a time, in arrival order", async () => {
+    const started = [];
+    let running = 0;
+    let peak = 0;
+    const sources = createSources({
+      resolveConfigImpl: () => ({}),
+      createProviderImpl: () => ({}),
+      dispatch: async (argv, { write }) => {
+        running += 1;
+        peak = Math.max(peak, running);
+        started.push(argv.join(' '));
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running -= 1;
+        write('{"ok":true}');
+        return 0;
+      },
+    });
+    const request = (action) => ({ action, storyId: 7, environment: 'local' });
+    const results = await Promise.all([
+      sources.runAction(request('dispatch')),
+      sources.runAction(request('stop')),
+    ]);
+    assert.equal(peak, 1);
+    assert.deepEqual(started, ['--env local 7', '--stop --env local 7']);
+    assert.deepEqual(
+      results.map((r) => r.code),
+      [0, 0],
+    );
+  });
+
+  it('a failed action does not hold up the next one', async () => {
+    let calls = 0;
+    const sources = createSources({
+      resolveConfigImpl: () => ({}),
+      createProviderImpl: () => ({}),
+      dispatch: async (_argv, { write }) => {
+        calls += 1;
+        if (calls === 1) throw new Error('boom');
+        write('{"ok":true}');
+        return 0;
+      },
+    });
+    const request = { action: 'dispatch', storyId: 7, environment: 'local' };
+    const first = sources.runAction(request);
+    const second = sources.runAction(request);
+    await assert.rejects(first, /boom/);
+    assert.equal((await second).code, 0);
+  });
+});
+
 describe('readStory (AC-5, AC-6, AC-7)', () => {
   function logIn(dir, lines) {
     fs.mkdirSync(dir, { recursive: true });

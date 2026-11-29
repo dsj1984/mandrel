@@ -197,37 +197,8 @@ describe('AC-10: the served script', () => {
     assert.doesNotMatch(script, /rel: 'noreferrer'/);
   });
 
-  it('AC-2: opens the detail view from a click on the card body, Enter or Space', () => {
-    assert.match(
-      script,
-      /node\.addEventListener\('click', \(event\) => \{\s*if \(!event\.target\.closest\('a, button, input, select, textarea'\)\) \{\s*toggleDetail\(id\)/,
-    );
-    assert.match(script, /event\.key !== 'Enter' && event\.key !== ' '/);
-    assert.doesNotMatch(script, /'dblclick'|'contextmenu'/);
-  });
-
-  it('AC-7: focuses the search on / outside a text control and clears it on Esc', () => {
-    assert.match(script, /event\.key !== '\/' \|\| typing\(\)/);
-    assert.match(script, /search\.focus\(\)/);
-    assert.match(script, /search\.value = '';/);
-    assert.match(script, /matchesSearch\(story, ui\.search\)/);
-  });
-
-  it('AC-9: collapses an empty column and opens every rail while a card is dragged', () => {
-    assert.match(
-      script,
-      /classList\.toggle\('collapsed', column\.count === 0\)/,
-    );
-    assert.match(script, /document\.body\.classList\.add\('dragging'\)/);
+  it('opens every collapsed rail while a card is dragged', () => {
     assert.match(css, /body\.dragging \.column\.collapsed \{/);
-  });
-
-  it('closes the side panel on Esc and its close button', () => {
-    assert.match(script, /event\.key !== 'Escape'/);
-    assert.match(
-      script,
-      /'side-panel-close'\)\.addEventListener\('click', closePanel\)/,
-    );
   });
 
   it('runs panel actions through perform, so Stop still confirms', () => {

@@ -193,10 +193,15 @@ is proven by your first live dispatch, not by a test. On the first one:
 
 | Command | What it does |
 | --- | --- |
-| `mandrel dispatch --env <name> <id>` | Dispatch an `agent::ready` Story: apply `env::<name>`, then start the environment's command detached. Output goes to `<tempRoot>/dispatch/story-<id>.log`; the record (`pid`, `argv`, `startedAt`, and `sessionId` when the command used `{sessionId}`) sits beside it as `story-<id>.json`. A record written before `sessionId` existed still reads, stops and resumes. If the process fails to start, the label is removed again and the command exits 1. |
+| `mandrel dispatch --env <name> <id>` | Dispatch an `agent::ready` Story: apply `env::<name>`, then start the environment's command detached. Output goes to `<tempRoot>/dispatch/story-<id>.log`; the record (`pid`, `argv`, `startedAt`, and `sessionId` when the command used `{sessionId}`) sits beside it as `story-<id>.json`. A record written before `sessionId` existed still reads, stops and resumes. If the process fails to start, the label is removed again and the command exits 1. If the record cannot be written, the started process is signalled, the label is removed and the command exits 1 with reason `record-failed`. |
 | `mandrel dispatch --resume <id>` | Relaunch an `agent::blocked` Story in the environment its label names. No `agent::*` label changes: the launched `/mandrel-deliver <id>` owns the resume path. |
-| `mandrel dispatch --stop <id>` | Stop the recorded process, release the lease, return the Story to `agent::ready` and remove its `env::` label. The branch and worktree are kept. |
-| `mandrel dispatch --status [--json] [--done-limit <n>]` | Print every environment with its load and every Story's board column, with the verdict each drop target would return. Done lists the most recently closed Stories: 20 by default, or `--done-limit` 10, 50 or 100; any other value exits 2 with reason `invalid-done-limit`. The JSON adds `doneShown` and `doneTotal`, every closed Story's count (`null` when it cannot be read), `launchChoices` (`{ models, efforts }`), each environment's `model` and `effort` (`null` when unset, always for cloud) and each Story's `overrides` (`{ model, effort }`, the raw label values or `null`). |
+| `mandrel dispatch --stop <id>` | Stop the recorded process, release the lease, return the Story to `agent::ready`, remove its `env::` label and delete its published delivery stage. The branch and worktree are kept. |
+| `mandrel dispatch --status [--json] [--done-limit <n>]` | Print every environment with its load and every Story's board column, with the verdict each drop target would return. Done lists the most recently closed Stories: 20 by default, or `--done-limit` 10, 50 or 100; any other value exits 2 with reason `invalid-done-limit`. The JSON adds `doneShown` and `doneTotal`, every closed Story's count (`null` when it cannot be read), `launchChoices` (`{ models, efforts }`), each environment's `model` and `effort` (`null` when unset, always for cloud) each Story's `overrides` (`{ model, effort }`, the raw label values or `null`) and each open Story's `updatedAt` (the issue's last update, `null` when unknown). |
+
+Dispatch, resume and stop of one Story are serialised: each holds the
+Story's lockfile, `story-<id>.lock` beside the record, from the verdict read
+to the record write, and a second action meanwhile is refused with reason
+`in-progress`. A lock whose holder process is gone is taken over.
 
 `--dry-run` prints the verdict and the argv it would run, and writes and
 starts nothing. No session is created, so a `{sessionId}` placeholder is
@@ -232,7 +237,8 @@ only exception).
 - **1**: the command itself could not run (bad arguments, a GitHub failure, a
   process that did not start), `{ ok: false, error }`; or a cloud fire failed,
   `{ ok: false, action, storyId, environment, reason, detail }` with reason
-  `launch-failed`, `rate-limited` or `launch-unconfirmed`.
+  `launch-failed`, `rate-limited` or `launch-unconfirmed`; or the record
+  could not be written, with reason `record-failed`.
 
 ## Refusal reasons
 
@@ -248,6 +254,8 @@ only exception).
 | `offline` | The environment cannot take a Story; for `claude-cloud`, its `tokenEnv` variable is unset (`missing-token`). |
 | `not-blocked` | A resume needs an `agent::blocked` Story. |
 | `wrong-environment` | `--env` names a different environment than the Story's label, or a stop targets a Story no environment holds. |
+| `not-held` | A stop of a Story whose `env::` label is history: it is closed, or in no state that holds an environment. |
+| `in-progress` | Another dispatch, resume or stop of the Story is running. |
 | `closing` | A stop of an `agent::closing` Story; let close land, or recover it with `deliver-recover.js`. |
 | `invalid-done-limit` | `--done-limit` is not 10, 20, 50 or 100. This envelope has no `action`. |
 | `invalid-launch-option` | A `model::` value outside the allowlist, an `effort::` value that is not a level, or two labels of one kind; `detail` names it. |

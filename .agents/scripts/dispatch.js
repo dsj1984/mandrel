@@ -25,6 +25,7 @@ import {
 } from './lib/dispatch/environments.js';
 import { launchCloud } from './lib/dispatch/launch-cloud.js';
 import { launchLocal, stopLocal } from './lib/dispatch/launch-local.js';
+import { acquireLaunchLock } from './lib/dispatch/launch-lock.js';
 import { gateLaunch } from './lib/dispatch/launch-options.js';
 import {
   readRecord,
@@ -49,6 +50,7 @@ import {
 import { decide } from './lib/dispatch/verdict.js';
 import { gh as defaultGh } from './lib/gh-exec.js';
 import { AGENT_LABELS, TYPE_LABELS } from './lib/label-constants.js';
+import { clearDeliveryStage } from './lib/orchestration/story-stage-publish.js';
 import {
   normalizeOperatorHandle,
   releaseLease,
@@ -80,8 +82,9 @@ Flags:
   --resume      Relaunch an agent::blocked Story in the environment its
                 label names; changes no agent::* label.
   --stop        Stop the recorded process, release the lease, return the
-                Story to agent::ready and remove its env:: label. The
-                branch and worktree are kept. A cloud session is not
+                Story to agent::ready, remove its env:: label and delete
+                its published delivery stage. The branch and worktree are
+                kept. A cloud session is not
                 stopped: archive it at the printed session URL.
   --status      Print environments, load and every Story's column.
   --json        With --status, emit the read model as JSON.
@@ -96,7 +99,9 @@ Flags:
 stdout is one JSON envelope. Exit 0 on success, 2 on a refusal
 ({ ok: false, reason, detail }), 1 when the command could not run or a
 cloud fire failed (reason launch-failed, rate-limited or
-launch-unconfirmed).
+launch-unconfirmed), or the record could not be written (reason
+record-failed). A second action on a Story while one runs is refused
+with reason in-progress.
 `;
 
 /** A usage error that exits 2, like a refusal: its envelope is `{ ok, reason, detail }`. */
@@ -264,8 +269,30 @@ async function launch({ ctx, verdict, storyId }) {
     }
     return { ok: false, ...head, ...launchFailureFields(err) };
   }
-  deps.writeRecordImpl(record, { config });
-  return { ok: true, ...head, ...launchedFields(record) };
+  const failure = await recordLaunch({ ctx, verdict, storyId, record, label });
+  return failure
+    ? { ok: false, ...head, ...failure }
+    : { ok: true, ...head, ...launchedFields(record) };
+}
+
+/**
+ * Write the record; without one nothing can stop the run, so a failed write
+ * stops it and takes the claim back.
+ *
+ * @returns {Promise<{ reason: string, detail: string }|null>}
+ */
+async function recordLaunch({ ctx, verdict, storyId, record, label }) {
+  try {
+    ctx.deps.writeRecordImpl(record, { config: ctx.config });
+    return null;
+  } catch (err) {
+    if (record.pid) ctx.deps.stopImpl(record.pid);
+    if (verdict.applyLabel) await unlabel(ctx.provider, storyId, label);
+    return {
+      reason: 'record-failed',
+      detail: `The dispatch record could not be written (${err?.message ?? err}); the launched process was stopped.`,
+    };
+  }
 }
 
 async function stop({ ctx, verdict, storyId, story }) {
@@ -281,6 +308,7 @@ async function stop({ ctx, verdict, storyId, story }) {
     });
   }
   await unlabel(provider, storyId, envLabel(verdict.environment));
+  await deps.clearStageImpl({ provider, storyId });
   deps.removeRecordImpl(storyId, { config });
   return {
     ok: true,
@@ -313,7 +341,7 @@ function dryRunEnvelope({ verdict, storyId }) {
 const decideLaunch = (ctx, input) =>
   gateLaunch(decide(input), ctx.environments, input.story, ctx.config);
 
-async function act(ctx, args) {
+async function decideAndAct(ctx, args) {
   const input = await gatherVerdictInput({ ctx, ...args });
   const verdict = decideLaunch(ctx, input);
   if (!verdict.ok) return { code: 2, envelope: verdict };
@@ -322,6 +350,30 @@ async function act(ctx, args) {
   const envelope = args.mode === 'stop' ? await stop(step) : await launch(step);
   // A failed cloud fire is the command failing: exit 1.
   return { code: Number(!envelope.ok), envelope };
+}
+
+const inProgress = ({ mode, storyId }) => ({
+  code: 2,
+  envelope: {
+    ok: false,
+    action: mode,
+    reason: 'in-progress',
+    detail: `#${storyId} has a dispatch action in progress.`,
+  },
+});
+
+/** One action per Story at a time, from the verdict read to the record write. */
+async function act(ctx, args) {
+  if (args.dryRun) return decideAndAct(ctx, args);
+  const release = ctx.deps.acquireLockImpl(args.storyId, {
+    config: ctx.config,
+  });
+  if (!release) return inProgress(args);
+  try {
+    return await decideAndAct(ctx, args);
+  } finally {
+    release();
+  }
 }
 
 async function status(ctx, { json, doneLimit }) {
@@ -360,6 +412,8 @@ async function status(ctx, { json, doneLimit }) {
  *   releaseLeaseImpl?: typeof releaseLease,
  *   writeRecordImpl?: typeof writeRecord, readRecordImpl?: typeof readRecord,
  *   removeRecordImpl?: typeof removeRecord,
+ *   acquireLockImpl?: typeof acquireLaunchLock,
+ *   clearStageImpl?: typeof clearDeliveryStage,
  * }} [overrides]
  * @returns {Promise<number>} The exit code.
  */
@@ -379,6 +433,8 @@ export async function runDispatch(argv, overrides = {}) {
     writeRecordImpl: writeRecord,
     readRecordImpl: readRecord,
     removeRecordImpl: removeRecord,
+    acquireLockImpl: acquireLaunchLock,
+    clearStageImpl: clearDeliveryStage,
     gh: defaultGh,
     cwd: PROJECT_ROOT,
     ...overrides,
