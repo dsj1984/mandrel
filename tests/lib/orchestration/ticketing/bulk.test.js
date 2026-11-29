@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { parseBlocks } from '../../../../.agents/scripts/lib/dependency-parser.js';
 import { ITicketingProvider } from '../../../../.agents/scripts/lib/ITicketingProvider.js';
 import {
   __resetParentCascadeLocks,
@@ -124,6 +125,67 @@ describe('ticketing/bulk — cascadeParentState DONE delegation happy path', () 
       state: 'open',
     };
     mock.subTickets[1] = [mock.tickets[2], mock.tickets[3]];
+    const result = await cascadeParentState(mock, 2);
+    assert.deepEqual(result.cascadedTo, []);
+    assert.equal(mock.tickets[1].labels.includes(STATE_LABELS.DONE), false);
+  });
+});
+
+describe('ticketing/bulk — DONE cascade proves parent membership', () => {
+  let mock;
+
+  beforeEach(() => {
+    mock = new MockProvider();
+    // Derive the parent edge from the body, as the GitHub provider does.
+    mock.getTicketDependencies = async (id) => ({
+      blocks: parseBlocks(mock.tickets[id].body),
+      blockedBy: [],
+    });
+    mock.tickets[2].body = 'Task body\n\n---\nblocks #1';
+    mock.tickets[9] = {
+      id: 9,
+      labels: ['agent::ready', 'type::story'],
+      body: 'Unrelated ticket',
+      state: 'open',
+    };
+    mock.subTickets[9] = [];
+    __resetParentCascadeLocks();
+    __setCascadeRetryDelays({ delays: [] });
+  });
+
+  it('cascades a footer-declared parent whose done child set contains the ticket', async () => {
+    const result = await cascadeParentState(mock, 2);
+    assert.deepEqual(result.cascadedTo, [1]);
+    assert.equal(mock.tickets[1].labels.includes(STATE_LABELS.DONE), true);
+  });
+
+  it('never transitions a ticket named only in prose', async () => {
+    mock.tickets[2].body = 'This unblocks #9, and it blocks #9 too.';
+    const result = await cascadeParentState(mock, 2);
+    assert.deepEqual(result.cascadedTo, []);
+    assert.deepEqual(result.failed, []);
+    assert.equal(mock.tickets[9].labels.includes(STATE_LABELS.DONE), false);
+    assert.equal(
+      mock.updates.some((u) => u.id === 9),
+      false,
+    );
+  });
+
+  it('never completes a declared parent that has no sub-tickets', async () => {
+    mock.tickets[2].body = 'Task body\n\n---\nblocks #9';
+    const result = await cascadeParentState(mock, 2);
+    assert.deepEqual(result.cascadedTo, []);
+    assert.equal(mock.tickets[9].labels.includes(STATE_LABELS.DONE), false);
+  });
+
+  it('never completes a parent whose all-done children exclude the ticket', async () => {
+    mock.tickets[3] = {
+      id: 3,
+      labels: ['agent::done'],
+      body: 'Done sibling',
+      state: 'closed',
+    };
+    mock.subTickets[1] = [mock.tickets[3]];
     const result = await cascadeParentState(mock, 2);
     assert.deepEqual(result.cascadedTo, []);
     assert.equal(mock.tickets[1].labels.includes(STATE_LABELS.DONE), false);

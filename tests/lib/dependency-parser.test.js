@@ -93,17 +93,37 @@ describe('dependency-parser', () => {
       assert.deepEqual(parseBlocks(''), []);
     });
 
-    it('parses "blocks #NNN"', () => {
-      assert.deepEqual(parseBlocks('This blocks #123.'), [123]);
+    it('parses a standalone footer "blocks #NNN" line', () => {
+      assert.deepEqual(parseBlocks('Body\n\n---\nblocks #5'), [5]);
     });
 
-    it('is case-insensitive', () => {
-      assert.deepEqual(parseBlocks('BLOCKS #456'), [456]);
-      assert.deepEqual(parseBlocks('Blocks #789'), [789]);
+    it('is case-insensitive within the footer', () => {
+      assert.deepEqual(parseBlocks('Body\n\n---\nBLOCKS #456'), [456]);
     });
 
-    it('extracts multiple blocks', () => {
-      assert.deepEqual(parseBlocks('blocks #1\nblocks #2'), [1, 2]);
+    it('extracts and dedupes multiple footer parents', () => {
+      assert.deepEqual(
+        parseBlocks('Body\n\n---\nblocks #1\nblocks #2\nblocks #1'),
+        [1, 2],
+      );
+    });
+
+    it('does NOT match "unblocks #N" anywhere', () => {
+      assert.deepEqual(parseBlocks('This unblocks #5.'), []);
+      assert.deepEqual(parseBlocks('Body\n\n---\nunblocks #5'), []);
+    });
+
+    it('does NOT mint a parent edge from prose outside the footer', () => {
+      assert.deepEqual(parseBlocks('This blocks #5 until it lands.'), []);
+      assert.deepEqual(
+        parseBlocks('blocks #5\n\n---\nblocked by #3'),
+        [],
+        'a standalone line above the footer is still prose',
+      );
+    });
+
+    it('does NOT accept a footer line carrying trailing prose', () => {
+      assert.deepEqual(parseBlocks('Body\n\n---\nblocks #5 for now'), []);
     });
 
     it('ignores non-matching text', () => {

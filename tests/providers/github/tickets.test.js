@@ -283,9 +283,9 @@ describe('providers/github/tickets.js — TicketGateway', () => {
           node_id: 'node_55',
           title: 'T55',
           // `blockedBy` is footer-scoped (Story #5046): only a `blocked by #N`
-          // line inside the `---` footer block declares an edge. `blocks #N`
-          // stays a whole-body scan — it is advisory, never a dispatch gate.
-          body: 'blocks #20\n\n---\nblocked by #10',
+          // line inside the `---` footer block declares an edge; the
+          // `blocks #N` parent edge is footer-scoped the same way.
+          body: 'blocks #30\n\n---\nblocked by #10\nblocks #20',
           labels: [],
           assignees: [],
           state: 'open',
@@ -295,7 +295,7 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r' });
     const deps = await gateway.getTicketDependencies(55);
     assert.ok(deps.blockedBy.includes(10));
-    assert.ok(deps.blocks.includes(20));
+    assert.deepEqual(deps.blocks, [20]);
   });
 
   it('createIssue: POSTs a bare body (no parent footer), surfaces nodeId, and adds the issue to the board when a project number resolves (Story #3822)', async () => {

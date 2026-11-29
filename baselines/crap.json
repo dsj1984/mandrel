@@ -3584,7 +3584,6 @@
     },
     ".agents/scripts/lib/dependency-parser.js": {
       "<anon METADATA_FIELD_KEYS.map(k)#0>": 1,
-      "<anon parseBlocks/map(m)#0>": 1,
       "<anon parseTaskMetadata/extractList/map(s)#0>": 1,
       "extractEpicIdFromBody": 3,
       "isSafeBranchComponent": 1,
@@ -7975,12 +7974,13 @@
       "__setCascadeRetryDelays": 3,
       "<anon anyChildLanded/children.some(child)#0>": 2,
       "<anon cascadeParentState/labels.find(l)#0>": 1,
+      "<anon childSetCompletesParent/subTickets.every(st)#0>": 2,
+      "<anon childSetCompletesParent/subTickets.some(st)#0>": 1,
       "<anon deriveParentState/labelsOf(s)#0>": 2,
       "<anon deriveParentState/siblings.every(s)#0>": 2,
       "<anon deriveParentState/siblings.some(s)#0>": 1,
       "<anon deriveParentState/siblings.some(s)#1>": 2,
       "<anon processCascadeParent/withParentCascadeLock()#0>": 1,
-      "<anon processCascadeParentLocked/freshSubTickets.every(st)#0>": 2,
       "<anon processCascadeParentLocked/onRetry(err,attempt,delayMs)#0>": 1,
       "<anon processCascadeParentLocked/retryTransient()#0>": 1,
       "<anon processStateCascadeParent/withParentCascadeLock()#0>": 1,
@@ -7993,6 +7993,7 @@
       "anyChildLanded": 2,
       "cascadeCompletion": 4,
       "cascadeParentState": 7,
+      "childSetCompletesParent": 2,
       "deriveParentState": 6,
       "formatCascadeError": 12,
       "isTransientCascadeError": 12,
@@ -8057,6 +8058,7 @@
       "<anon isFullSuiteCommand/rest.every(t)#0>": 1,
       "<anon planVerifyExecution/map(entry)#0>": 1,
       "<anon runScopedVerifyEntry/filter(p)#0>": 1,
+      "<anon scrubCredentialEnv/filter(name)#0>": 1,
       "<anon unquote(token)#0>": 1,
       "classifyVerifyEntries": 1,
       "countGlobFiles": 1.0233236151603498,
@@ -8072,6 +8074,7 @@
       "readTestEvidence": 2,
       "resolveVerifyCredit": 5,
       "runScopedVerifyEntry": 4,
+      "scrubCredentialEnv": 1,
       "spawnVerifyCommand": 2
     },
     ".agents/scripts/lib/orchestration/worktree-dirty.js": {
@@ -8461,10 +8464,14 @@
       "<anon parseFooterBlockedByIds/map(ref)#0>": 1,
       "<anon parseFooterBlockedByRefs/filter(ref)#0>": 1,
       "<anon parseFooterBlockedByRefs/map(line)#0>": 1,
+      "<anon parseFooterBlocksIds/filter(id)#0>": 1,
+      "<anon parseFooterBlocksIds/map(id)#0>": 1,
+      "<anon parseFooterBlocksIds/map(line)#0>": 1,
       "extractFooterBlock": 3,
       "isFooterSeparator": 2,
       "parseFooterBlockedByIds": 1,
-      "parseFooterBlockedByRefs": 2
+      "parseFooterBlockedByRefs": 2,
+      "parseFooterBlocksIds": 1
     },
     ".agents/scripts/lib/story-body/story-body.js": {
       "<anon extractChangePaths/changes.map(entry)#0>": 4,
@@ -10412,6 +10419,7 @@
       "<anon runUpdate/STEP_PLAN.forEach(step,i)#0>": 1,
       "<anon spawnOk(result)#0>": 3,
       "<anon stagedSlotFor/isRootFile(name)#0>": 2,
+      "assertSemverTarget": 2,
       "defaultCurrentVersion": 1,
       "defaultDetectLockfile": 1,
       "defaultGitStatus": 5.006103515625,
@@ -10444,6 +10452,7 @@
       "stagedSlotFor": 5
     },
     "lib/cli/version-check.js": {
+      "isSemver": 2,
       "isStale": 7,
       "readCache": 6,
       "refreshCache": 1
@@ -11168,9 +11177,15 @@
     },
     "scripts/lib/test-profile/parse-tap.js": {
       "<anon selectSlowestEntries/sort(a,b)#0>": 1,
+      "applyLine": 2,
+      "flushIfComplete": 3,
+      "handleResult": 2,
+      "handleResultDetail": 6.013119533527696,
+      "handleSubtest": 2,
+      "handleSummary": 2,
       "parseTapOutput": 16.002546133122483,
-      "parseTapOutput/flushPending": 1,
-      "selectSlowestEntries": 1
+      "selectSlowestEntries": 1,
+      "withPending": 1
     },
     "scripts/lib/test-profile/render-report.js": {
       "renderProfileReport": 3.0001640180784372

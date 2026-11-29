@@ -73,8 +73,11 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
   defaultDetectLockfile,
   defaultGitStatus,
+  defaultVersionRunner,
+  resolveInstallCmd,
   runUpdate,
 } from '../../lib/cli/update.js';
+import { isStale } from '../../lib/cli/version-check.js';
 
 // ---------------------------------------------------------------------------
 // Golden-path fixture
@@ -828,5 +831,51 @@ describe('defaultGitStatus — the real git probe', () => {
 
     assert.equal(invocations.length, 2, JSON.stringify(invocations));
     assert.ok(invocations.every(([bin]) => bin === 'git'));
+  });
+});
+
+// The version string reaches an install shell command, so only semver may
+// travel from the cache or `npm view` into it.
+describe('update target — semver only', () => {
+  const HOSTILE = '1.0.0; touch x';
+
+  it('AC-3: a cache holding a non-semver latestVersion is re-probed', async () => {
+    const dir = makeTempDir('mandrel-update-cache-');
+    const cachePath = path.join(dir, 'version-check.json');
+    const now = new Date('2026-11-28T00:00:00Z');
+    fs.writeFileSync(
+      cachePath,
+      JSON.stringify({ latestVersion: HOSTILE, checkedAt: now.toISOString() }),
+    );
+    let probes = 0;
+    try {
+      const result = await isStale({
+        cachePath,
+        now,
+        runner: () => {
+          probes += 1;
+          return '2.130.0';
+        },
+      });
+      assert.equal(probes, 1);
+      assert.equal(result.latestVersion, '2.130.0');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects a non-semver `npm view` result', () => {
+    const spawnSync = () => ({ status: 0, stdout: `${HOSTILE}\n`, stderr: '' });
+    assert.throws(() => defaultVersionRunner({ spawnSync }), /semver/);
+  });
+
+  it('AC-4: resolveInstallCmd throws on a non-semver target', () => {
+    for (const override of [undefined, 'npm i mandrel@{target}']) {
+      assert.throws(() => resolveInstallCmd(HOSTILE, override), /semver/);
+    }
+    assert.equal(
+      resolveInstallCmd('2.130.0-beta.1'),
+      'npm install mandrel@2.130.0-beta.1',
+    );
   });
 });

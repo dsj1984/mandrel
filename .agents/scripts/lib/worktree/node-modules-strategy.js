@@ -60,46 +60,9 @@ export function applyNodeModulesStrategy(ctx, wtPath) {
       return;
     }
 
-    case 'symlink': {
-      const primeFromPath = ctx.config.primeFromPath;
-      if (!primeFromPath) {
-        throw new Error(
-          "WorktreeManager: nodeModulesStrategy='symlink' requires orchestration.worktreeIsolation.primeFromPath.",
-        );
-      }
-      if (ctx.platform === 'win32' && !ctx.config.allowSymlinkOnWindows) {
-        throw new Error(
-          "WorktreeManager: nodeModulesStrategy='symlink' refuses on Windows. " +
-            'Symlink semantics vary by Windows version and may require admin rights. ' +
-            'Set orchestration.worktreeIsolation.allowSymlinkOnWindows=true to opt in.',
-        );
-      }
-
-      const resolvedPrime = path.resolve(ctx.repoRoot, primeFromPath);
-      const primeNodeModules = path.join(resolvedPrime, 'node_modules');
-      if (!fs.existsSync(primeNodeModules)) {
-        throw new Error(
-          `WorktreeManager: primeFromPath '${primeFromPath}' has no node_modules directory. ` +
-            'Prime the donor worktree (run install there) before using the symlink strategy.',
-        );
-      }
-
-      const target = path.join(wtPath, 'node_modules');
-      try {
-        // A junction needs no admin rights on Windows. Keyed off the real host
-        // OS: `ctx.platform` is a test hook the filesystem ignores.
-        const linkType = process.platform === 'win32' ? 'junction' : 'dir';
-        fs.symlinkSync(primeNodeModules, target, linkType);
-      } catch (err) {
-        throw new Error(
-          `WorktreeManager: failed to symlink node_modules for ${wtPath}: ${err.message}`,
-        );
-      }
-      ctx.logger.info(
-        `worktree.node_modules strategy=symlink target=${target} source=${primeNodeModules}`,
-      );
+    case 'symlink':
+      symlinkNodeModules(ctx, wtPath);
       return;
-    }
 
     default:
       throw new Error(
@@ -107,6 +70,47 @@ export function applyNodeModulesStrategy(ctx, wtPath) {
           'Expected per-worktree | clone | symlink | pnpm-store.',
       );
   }
+}
+
+/** Link the worktree's `node_modules` to the pinned donor's. */
+function symlinkNodeModules(ctx, wtPath) {
+  const primeFromPath = ctx.config.primeFromPath;
+  if (!primeFromPath) {
+    throw new Error(
+      "WorktreeManager: nodeModulesStrategy='symlink' requires orchestration.worktreeIsolation.primeFromPath.",
+    );
+  }
+  if (ctx.platform === 'win32' && !ctx.config.allowSymlinkOnWindows) {
+    throw new Error(
+      "WorktreeManager: nodeModulesStrategy='symlink' refuses on Windows. " +
+        'Symlink semantics vary by Windows version and may require admin rights. ' +
+        'Set orchestration.worktreeIsolation.allowSymlinkOnWindows=true to opt in.',
+    );
+  }
+
+  const resolvedPrime = path.resolve(ctx.repoRoot, primeFromPath);
+  const primeNodeModules = path.join(resolvedPrime, 'node_modules');
+  if (!fs.existsSync(primeNodeModules)) {
+    throw new Error(
+      `WorktreeManager: primeFromPath '${primeFromPath}' has no node_modules directory. ` +
+        'Prime the donor worktree (run install there) before using the symlink strategy.',
+    );
+  }
+
+  const target = path.join(wtPath, 'node_modules');
+  try {
+    // A junction needs no admin rights on Windows. Keyed off the real host
+    // OS: `ctx.platform` is a test hook the filesystem ignores.
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    fs.symlinkSync(primeNodeModules, target, linkType);
+  } catch (err) {
+    throw new Error(
+      `WorktreeManager: failed to symlink node_modules for ${wtPath}: ${err.message}`,
+    );
+  }
+  ctx.logger.info(
+    `worktree.node_modules strategy=symlink target=${target} source=${primeNodeModules}`,
+  );
 }
 
 /**
@@ -223,7 +227,7 @@ const LOCKFILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'];
  * @param {{ existsSync: Function, readFileSync: Function }} [fsLike]
  * @returns {string | null}
  */
-export function lockfileHash(dir, fsLike = fs) {
+function lockfileHash(dir, fsLike = fs) {
   const lockfile = LOCKFILES.map((l) => path.join(dir, l)).find((p) =>
     fsLike.existsSync(p),
   );
@@ -310,7 +314,7 @@ export function installRetryPolicy(cmd) {
 }
 
 /** Pure: classify a failed `spawnSync` result for the warn-line. */
-export function describeAttemptFailure(result, timeoutMs) {
+function describeAttemptFailure(result, timeoutMs) {
   if (result.signal === 'SIGTERM') return `timeout after ${timeoutMs / 1000}s`;
   return `exit ${result.status}`;
 }
