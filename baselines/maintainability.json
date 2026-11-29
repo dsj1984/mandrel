@@ -2147,10 +2147,6 @@
       "mi": 96.016
     },
     {
-      "path": ".agents/scripts/lib/orchestration/story-handoff/context.js",
-      "mi": 100.763
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/story-handoff/credited-run.js",
       "mi": 98.509
     },
@@ -2185,6 +2181,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review.js",
       "mi": 110.324
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/run-context.js",
+      "mi": 100.763
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js",
