@@ -8,7 +8,6 @@
  * `aged` (an unrecognized id-less entry past `staleDays`), and `kept`.
  */
 
-import { realpathSync } from 'node:fs';
 import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -23,6 +22,7 @@ import {
   sweepTempRetention,
 } from './temp-retention.js';
 import { concurrentMap, FANOUT_CONCURRENCY } from './util/concurrent-map.js';
+import { canonicalPath } from './worktree/canonical-path.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -68,15 +68,6 @@ function parseCleanTempArgs(argv) {
   return values;
 }
 
-/** `realpath` when the path exists, else a plain resolve. */
-function canonical(target) {
-  try {
-    return realpathSync(target);
-  } catch {
-    return path.resolve(target);
-  }
-}
-
 /**
  * The tempRoot a relative `project.paths.tempRoot` names, anchored at the
  * project root, and whether it lies strictly inside that root.
@@ -87,10 +78,10 @@ function canonical(target) {
  */
 function resolveScopedTempRoot(projectRoot, config) {
   const raw = tempRootFrom(config);
-  const tempRoot = canonical(
+  const tempRoot = canonicalPath(
     path.isAbsolute(raw) ? raw : path.join(projectRoot, raw),
   );
-  const rel = path.relative(canonical(projectRoot), tempRoot);
+  const rel = path.relative(canonicalPath(projectRoot), tempRoot);
   const inside = rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
   return { tempRoot, inside };
 }

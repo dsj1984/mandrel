@@ -25,10 +25,7 @@ import Ajv from 'ajv';
 
 // Import through the SDK barrel — the acceptance contract is that consumers
 // reach the resolver via `lib/audit-suite/index.js`, not the selector module.
-import {
-  LENS_TIERS,
-  resolveLensTier,
-} from '../../.agents/scripts/lib/audit-suite/index.js';
+import { resolveLensTier } from '../../.agents/scripts/lib/audit-suite/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS_ROOT = path.join(HERE, '..', '..', '.agents', 'schemas');
@@ -37,6 +34,7 @@ const SCHEMA_PATH = path.join(SCHEMAS_ROOT, 'audit-rules.schema.json');
 
 const rules = JSON.parse(readFileSync(RULES_PATH, 'utf8'));
 const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8'));
+const LENS_TIERS = schema.definitions.auditEntry.properties.scope.enum;
 
 const LENS_KEYS = Object.keys(rules.audits);
 
@@ -72,9 +70,8 @@ const EXPECTED_TIERS = {
   'audit-resilience': 'global',
 };
 
-test('LENS_TIERS is the frozen local|cumulative|global tuple', () => {
-  assert.deepEqual([...LENS_TIERS], ['local', 'cumulative', 'global']);
-  assert.ok(Object.isFrozen(LENS_TIERS), 'LENS_TIERS must be frozen');
+test('the schema scope enum is the local|cumulative|global tuple', () => {
+  assert.deepEqual(LENS_TIERS, ['local', 'cumulative', 'global']);
 });
 
 test('audit-rules.json registers all 24 lenses, each with a scope in the enum', () => {

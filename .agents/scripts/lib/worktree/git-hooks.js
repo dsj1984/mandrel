@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as defaultGit from '../git-utils.js';
 import { assertPathContainment } from '../path-security.js';
+import { canonicalPath } from './canonical-path.js';
 
 // Skip reasons are printed contract strings, so deliberately not exported.
 // same-checkout: copying the source onto itself would destroy the only copy.
@@ -31,22 +32,6 @@ function readHooksPath(repoRoot, gitImpl) {
   if (res.status !== 0) return null;
   const value = (res.stdout ?? '').trim();
   return value.length > 0 ? value : null;
-}
-
-/**
- * Realpath for identity comparison (macOS `/var` → `/private/var`).
- *
- * @param {string} dir
- * @param {typeof fs} fsImpl
- * @returns {string}
- */
-function canonical(dir, fsImpl) {
-  const resolved = path.resolve(dir);
-  try {
-    return fsImpl.realpathSync.native(resolved);
-  } catch {
-    return resolved;
-  }
 }
 
 /**
@@ -101,7 +86,7 @@ export function materializeGitHooks({
   if (hooksPath === null) return skip(SKIP_UNSET);
   if (path.isAbsolute(hooksPath)) return skip(SKIP_ABSOLUTE, hooksPath);
 
-  if (canonical(repoRoot, fsImpl) === canonical(worktree, fsImpl)) {
+  if (sameCheckout(repoRoot, worktree, fsImpl)) {
     return skip(SKIP_SAME_CHECKOUT, hooksPath);
   }
 
@@ -117,6 +102,20 @@ export function materializeGitHooks({
     { allowEmpty: false },
   );
 
+  copyHooks(source, target, fsImpl);
+  const hooks = verifyHooks(source, target, fsImpl);
+  return { action: 'materialized', hooksPath, source, target, hooks };
+}
+
+function sameCheckout(repoRoot, worktree, fsImpl) {
+  const realpath = fsImpl.realpathSync.native;
+  return (
+    canonicalPath(repoRoot, { realpath }) ===
+    canonicalPath(worktree, { realpath })
+  );
+}
+
+function copyHooks(source, target, fsImpl) {
   try {
     fsImpl.rmSync(target, { recursive: true, force: true });
     fsImpl.mkdirSync(path.dirname(target), { recursive: true });
@@ -126,8 +125,10 @@ export function materializeGitHooks({
       `worktree.hooks: failed to materialize ${source} into ${target}: ${err.message}`,
     );
   }
+}
 
-  // Verify: missing hooks fail silently in git.
+/** Missing hooks fail silently in git, so a short copy throws. */
+function verifyHooks(source, target, fsImpl) {
   const expected = hookFileNames(source, fsImpl);
   const actual = new Set(
     fsImpl.existsSync(target) ? hookFileNames(target, fsImpl) : [],
@@ -138,8 +139,7 @@ export function materializeGitHooks({
       `worktree.hooks: materialized ${target} is missing ${missing.length} hook(s): ${missing.join(', ')}`,
     );
   }
-
-  return { action: 'materialized', hooksPath, source, target, hooks: expected };
+  return expected;
 }
 
 /**

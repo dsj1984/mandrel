@@ -7,10 +7,10 @@
  * @module lib/observability/story-outcome
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { resolveConfig } from '../config-resolver.js';
+import { readJsonOrNull } from '../json-utils.js';
 import { Logger } from '../Logger.js';
 import { findStructuredComment } from '../orchestration/ticketing/reads.js';
 import { upsertStructuredComment } from '../orchestration/ticketing/state.js';
@@ -45,14 +45,6 @@ const JSON_BLOCK = /```json\n([\s\S]*?)\n```/;
 /** @param {object|null|undefined} config */
 function outcomeRecordEnabled(config) {
   return config?.delivery?.feedbackLoop?.outcomeRecord === true;
-}
-
-function readJsonOrNull(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -176,13 +168,25 @@ function normalizeSummary(raw = {}) {
  * @param {{ storyId: number, acceptanceRounds?: number }} ctx
  * @returns {object}
  */
+function tallyGates(prior, gates) {
+  const tally = { ...prior };
+  for (const gate of gates) tally[gate] = (tally[gate] ?? 0) + 1;
+  return tally;
+}
+
+function isFirstPass(summary) {
+  return (
+    summary.landedAt !== null &&
+    summary.byStatus.blocked === 0 &&
+    summary.byStatus.failed === 0
+  );
+}
+
 function mergeOutcomeRecord(prior, attempt, { storyId, acceptanceRounds = 0 }) {
   const base = normalizeSummary(prior?.summary);
   const attempts = base.attempts + 1;
   const landedNow = attempt.status === 'landed' && base.landedAt === null;
-  const failedGates = { ...base.failedGates };
-  for (const gate of attempt.failedGates)
-    failedGates[gate] = (failedGates[gate] ?? 0) + 1;
+  const failedGates = tallyGates(base.failedGates, attempt.failedGates);
   const summary = {
     attempts,
     byStatus: {
@@ -202,10 +206,7 @@ function mergeOutcomeRecord(prior, attempt, { storyId, acceptanceRounds = 0 }) {
     landedAt: landedNow ? attempt.ts : base.landedAt,
     landedOnAttempt: landedNow ? attempts : base.landedOnAttempt,
   };
-  summary.firstPass =
-    summary.landedAt !== null &&
-    summary.byStatus.blocked === 0 &&
-    summary.byStatus.failed === 0;
+  summary.firstPass = isFirstPass(summary);
   const priorAttempts = Array.isArray(prior?.attempts) ? prior.attempts : [];
   return {
     schemaVersion: OUTCOME_SCHEMA_VERSION,
@@ -282,16 +283,7 @@ async function readLocalRows(storyId, config, readFn) {
   return rows;
 }
 
-async function writeRecord({
-  envelope,
-  config,
-  provider,
-  tool,
-  worker,
-  readFn,
-  mandrelVersion,
-}) {
-  const storyId = envelope.storyId;
+async function readPriorRecord(provider, storyId) {
   const prior = await findStructuredComment(
     provider,
     storyId,
@@ -303,6 +295,20 @@ async function writeRecord({
       `[story-outcome] Story #${storyId}: prior outcome record did not parse; replaced with a fresh record.`,
     );
   }
+  return priorRecord;
+}
+
+async function writeRecord({
+  envelope,
+  config,
+  provider,
+  tool,
+  worker,
+  readFn,
+  mandrelVersion,
+}) {
+  const storyId = envelope.storyId;
+  const priorRecord = await readPriorRecord(provider, storyId);
   if (envelope.status === 'landed' && priorRecord?.summary?.landedAt)
     return false;
   const rows = await readLocalRows(storyId, config, readFn);
