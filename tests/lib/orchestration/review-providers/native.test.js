@@ -670,3 +670,44 @@ test('runReview: an empty exemption list scores every changed file', async () =>
     'nothing was exempted, so nothing is reported as exempt',
   );
 });
+
+test('analyzeChangedFiles: pooled path skips files absent at head and never calls the pool when all are', async () => {
+  const pooledItems = [];
+  const runOnPoolFn = async (_worker, poolItems) => {
+    pooledItems.push(...poolItems);
+    return poolItems.map(() => ({
+      report: {
+        moduleScore: 90,
+        worstMethod: 50,
+        methods: [],
+        parseError: false,
+      },
+    }));
+  };
+  const some = await analyzeChangedFiles(['a.js', 'gone.js'], {
+    headRef: 'story-1',
+    readHeadSourceFn: (relPath) => (relPath === 'gone.js' ? null : 'src'),
+    classifier: () => 'ok',
+    serialThreshold: 1,
+    runOnPoolFn,
+  });
+  assert.deepEqual(
+    pooledItems.map((item) => item.label),
+    ['a.js'],
+  );
+  assert.deepEqual(
+    some.maintainability.map((row) => row.file),
+    ['a.js'],
+  );
+
+  pooledItems.length = 0;
+  const none = await analyzeChangedFiles(['gone.js'], {
+    headRef: 'story-1',
+    readHeadSourceFn: () => null,
+    serialThreshold: 1,
+    runOnPoolFn,
+  });
+  assert.equal(pooledItems.length, 0);
+  assert.equal(none.jsFiles, 1);
+  assert.deepEqual(none.maintainability, []);
+});

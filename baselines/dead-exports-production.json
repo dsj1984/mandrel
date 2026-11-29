@@ -1076,16 +1076,8 @@
       "symbol": "scoreSourceReport"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "symbol": "SERIAL_THRESHOLD"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/review-providers/parse-findings.js",
       "symbol": "coerceString"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "symbol": "buildGate"
     },
     {
       "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
@@ -1094,10 +1086,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
       "symbol": "createChainProvider"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "symbol": "isScopeApplicable"
     },
     {
       "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
