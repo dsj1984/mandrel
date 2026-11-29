@@ -20,25 +20,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
-    name: Validate and Test
-    # Single ubuntu-latest / node 22 leg. The matrix shape was retired in
-    # PR #1348 once the only remaining axis was a degenerate one — Windows
-    # was removed from this job earlier (#1270) because full Windows
-    # coverage + baseline gates produced c8/timing flap with no source
-    # defects. A lighter advisory Windows smoke leg lives in the
-    # `windows-smoke` job below (Story #3389). See #1267 for the per-OS
-    # baseline plan if matrix-shaped CI is ever reinstated.
+  validate-shard:
+    # The suite half of the required `Validate and Test` check, split
+    # across three ubuntu runners: measured 2026-11-28 over five
+    # runs, the whole job took 126-213s and its coverage step 111-190s (the
+    # same 928-file suite ran in 112s and 179s four minutes apart), which set
+    # the CI critical path. Each shard runs `--shard <i>/3` of the suite and
+    # uploads its raw V8 dumps unscored; the `validate` fan-in below merges
+    # them and runs `c8 report` plus the coverage gate (about 6s) once.
+    # Windows was removed from this leg long ago (c8/timing flap with no
+    # source defects); the `windows-smoke` job below is the Windows leg.
+    name: Validate and Test (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # Story #4936: every job here used to inherit GitHub's 360-minute default,
-    # so a deadlock cost six hours of runner time and — while the run stayed
-    # `in_progress` — withheld the logs of the failing required check on the
-    # same run. Sized from this job's observed 139s (run 39841959348, before
-    # Story #5866 moved the static guards to `baselines`): 20 minutes is ample
-    # headroom over the node-pty build plus the full coverage suite (101s)
-    # while still catching a hang fast. The npm audit moved to the `audit`
-    # job below.
+    # A job without a timeout inherits GitHub's 360-minute
+    # default, and a deadlock then withholds the failing check's logs for six
+    # hours. 20 minutes is ample over the node-pty build plus a third of the
+    # suite while still catching a hang fast.
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     permissions:
       contents: read
     steps:
@@ -145,7 +147,7 @@ jobs:
         # script left to invoke here.
         run: |
           set -o pipefail
-          npm run test:coverage 2>&1 | tee test-output.txt
+          npm run test:coverage -- --shard ${{ matrix.shard }}/3 2>&1 | tee test-output.txt
 
       - name: Assert temp hygiene (post-test)
         # Story #4696: fail the build if the suite added or grew any stream
@@ -164,6 +166,98 @@ jobs:
           node .agents/scripts/check-test-temp-hygiene.js --assert \
             --baseline "$RUNNER_TEMP/test-temp-hygiene-snapshot.json" \
             --lint-globs 'tests/**/*.js,.agents/**/__tests__/**/*.js,!tests/lib/test-temp.test.js'
+
+      - name: Upload Test Results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          # upload-artifact@v4 refuses two uploads under one name in a run.
+          name: test-results-shard-${{ matrix.shard }}
+          path: test-output.txt
+
+      - name: Pack raw V8 dumps
+        # Raw dumps, not a per-shard istanbul report: the fan-in's `c8 report`
+        # then reads the same per-process dumps an unsharded run writes, so
+        # the merged map is the unsharded result by construction. One local
+        # run's dumps are ~740MB; `zstd -3` takes them to ~46MB in 1.6s.
+        run: tar --zstd -cf coverage-dumps.tar.zst -C coverage/tmp .
+
+      - name: Upload raw V8 dumps
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-dumps-${{ matrix.shard }}
+          path: coverage-dumps.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  validate:
+    # The required `Validate and Test` check, kept on this job key and display
+    # name so the live ruleset needs no edit (the `windows-smoke` trick).
+    # `always()` makes it run (and fail) when a shard failed, was cancelled or
+    # was skipped — a skipped required check would otherwise read as passing.
+    name: Validate and Test
+    needs: validate-shard
+    if: always()
+    # Same runner image and default checkout path as the shards: a dump names
+    # its sources by absolute file:// URL, and `c8 report --all` reads them
+    # from this checkout.
+    runs-on: ubuntu-latest
+    # Download, unpack, report and gate: well under a minute. 10 is the
+    # workflow-timeout gate's floor.
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Require every coverage shard to succeed
+        env:
+          SHARD_RESULT: ${{ needs.validate-shard.result }}
+        run: |
+          echo "validate-shard result: $SHARD_RESULT"
+          test "$SHARD_RESULT" = "success"
+
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node & Install
+        uses: ./.github/actions/setup
+
+      - name: Download raw V8 dumps
+        uses: actions/download-artifact@v4
+        with:
+          pattern: coverage-dumps-*
+          path: ${{ runner.temp }}/coverage-dumps
+
+      - name: Unpack shard dumps into coverage/tmp
+        # c8 reads every file directly inside its temp directory and two
+        # runners can mint the same coverage-<pid>-<ts>-<seq>.json, so each
+        # dump is prefixed with its shard number: an overwrite would silently
+        # drop a process. A partial set is refused rather than scored.
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          archives=("$RUNNER_TEMP"/coverage-dumps/coverage-dumps-*/coverage-dumps.tar.zst)
+          echo "received ${#archives[@]} dump archive(s)"
+          test "${#archives[@]}" -eq 3
+          mkdir -p coverage/tmp
+          for archive in "${archives[@]}"; do
+            shard="$(basename "$(dirname "$archive")")"
+            shard="${shard#coverage-dumps-}"
+            unpack="$RUNNER_TEMP/unpack-$shard"
+            mkdir -p "$unpack"
+            tar --zstd -xf "$archive" -C "$unpack"
+            for dump in "$unpack"/*; do
+              mv "$dump" "coverage/tmp/shard$shard-$(basename "$dump")"
+            done
+          done
+          ls coverage/tmp | wc -l
+
+      - name: Report and gate merged coverage
+        run: |
+          set -o pipefail
+          npm run test:coverage -- --report-only 2>&1 | tee test-output.txt
 
       - name: Upload Test Results
         uses: actions/upload-artifact@v4
@@ -486,7 +580,7 @@ jobs:
   windows-smoke:
     # Story #3389 — Windows leg, a required check (docs/ci-contract.md lists
     # the required set). Story #5866 made this job the fan-in: the work runs
-    # in the two `windows-smoke-shard` jobs below and this ubuntu job owns
+    # in the four `windows-smoke-shard` jobs below and this ubuntu job owns
     # the required `Windows Smoke` check name, so the live ruleset needed no
     # edit. `always()` makes it run (and fail) when a shard failed, was
     # cancelled or was skipped — a required check that is merely skipped
@@ -513,20 +607,20 @@ jobs:
     # reintroducing the c8/timing baseline flap that retired the full Windows
     # matrix leg (#1270).
     #
-    # Story #5866: the quick tier (833 files) took 326s here as seven
-    # serial argv-chunked spawns (chunk walls 0.6/32/65/67/44/116/2.5s, run
-    # 39841959348) — the whole required-check wall time. One in-process
-    # `run()` now fills the runner's cores, and the tier is split across two
-    # runners with `--shard`. Shard 1 also carries the one-off checks.
-    name: Windows Smoke (shard ${{ matrix.shard }}/2)
+    # The quick tier runs as one in-process `run()` split
+    # across runners with `--shard`; shard 1 also carries the one-off checks.
+    # Four shards, not two: measured 2026-11-28, the
+    # slower of two shards took 144-248s (Fast Test Slice 110-197s, checkout
+    # 7-12s, setup 18-28s), so the test step is the share more shards cut.
+    name: Windows Smoke (shard ${{ matrix.shard }}/4)
     runs-on: windows-latest
-    # The pre-shard job observed 374s end to end (run 39841959348); 15
-    # minutes bounds a deadlock to a quarter hour.
+    # The slowest two-shard leg observed 248s; 15 minutes bounds a deadlock
+    # to a quarter hour.
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     steps:
@@ -556,7 +650,7 @@ jobs:
           tests/lib/config-resolver.test.js
 
       - name: Fast Test Slice
-        run: npm run test:quick -- --shard ${{ matrix.shard }}/2
+        run: npm run test:quick -- --shard ${{ matrix.shard }}/4
 
       - name: Worktree Manager Real-Git Contract
         # Story #4922: this suite is integration-tier, so `test:quick` above

@@ -3372,7 +3372,7 @@
     },
     {
       "path": "scripts/run-coverage.js",
-      "mi": 98.949
+      "mi": 100.449
     },
     {
       "path": "scripts/run-lint.js",
