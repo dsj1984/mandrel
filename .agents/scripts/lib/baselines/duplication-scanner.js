@@ -2,8 +2,9 @@
  * jscpd-backed scanner for the duplication baseline (lower is better).
  */
 
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveDependencyVersion } from '../dependency-version.js';
 import { jscpdFormatsFor } from '../source-extensions.js';
@@ -13,8 +14,12 @@ const DEFAULT_MIN_TOKENS = 50;
 
 const require = createRequire(import.meta.url);
 
-/** jscpd 5 is a Rust rewrite with no Node API; only major 4 exposes one. */
-const SUPPORTED_JSCPD_MAJOR = '^4';
+/**
+ * Major 4 exposes a `detectClones` Node API; major 5 is a Rust binary run
+ * through `runJscpd`, whose JSON report is mapped onto the major-4 clone shape.
+ */
+const SUPPORTED_JSCPD_MAJORS = '4 or 5';
+const INSTALL_SPEC = 'jscpd@^5';
 
 /** `err.code` of the missing-install refusal, so a CLI prints it stackless. */
 export const JSCPD_MISSING = 'JSCPD_MISSING';
@@ -33,7 +38,7 @@ function loadJscpd(requireFn) {
   } catch (err) {
     if (err?.code !== 'MODULE_NOT_FOUND') throw err;
     const missing = new Error(
-      `[Duplication] jscpd is not installed. The duplication gate scans with jscpd ${SUPPORTED_JSCPD_MAJOR}, an optional peer dependency of mandrel — install it in this project: npm i -D jscpd@${SUPPORTED_JSCPD_MAJOR}`,
+      `[Duplication] jscpd is not installed. The duplication gate scans with jscpd ${SUPPORTED_JSCPD_MAJORS}, an optional peer dependency of mandrel — install it in this project: npm i -D ${INSTALL_SPEC}`,
     );
     missing.code = JSCPD_MISSING;
     throw missing;
@@ -52,9 +57,8 @@ function scanFormatsFor(additionalFormats) {
 }
 
 /**
- * Dot-prefixed extensions from jscpd's own format table. The tokenizer is
- * resolved through jscpd: it is transitive, so pnpm-isolated installs do not
- * hoist it. An unknown name throws rather than scanning nothing.
+ * Dot-prefixed extensions from jscpd's own format table. An unknown name
+ * throws rather than scanning nothing.
  *
  * @param {string[]} formats
  * @param {NodeJS.Require} [requireFn] substitutes the module resolver
@@ -62,16 +66,16 @@ function scanFormatsFor(additionalFormats) {
  */
 export function resolveFormatExtensions(formats, requireFn = require) {
   if (!Array.isArray(formats) || formats.length === 0) return new Set();
-  loadJscpd(requireFn);
-  const { FORMATS } = createRequire(requireFn.resolve('jscpd'))(
-    '@jscpd/tokenizer',
-  );
-  const unknown = formats.filter((name) => !Object.hasOwn(FORMATS, name));
-  if (unknown.length > 0) {
+  assertKnownFormats(formats, requireFn);
+  if (typeof loadJscpd(requireFn)?.detectClones !== 'function') {
+    // shortcut: jscpd 5 publishes no format-to-extension table, so a
+    // diff-scoped refresh cannot map a changed file to an additional format
+    // under it; upgrade when jscpd ships one.
     throw new Error(
-      `[Duplication] unknown jscpd format(s) in duplication.additionalFormats: ${unknown.join(', ')}`,
+      `[Duplication] duplication.additionalFormats (${formats.join(', ')}) needs jscpd 4 to scope a refresh: jscpd 5 publishes no format-to-extension table`,
     );
   }
+  const FORMATS = tokenizerFormats(requireFn);
   return new Set(
     formats.flatMap((name) =>
       FORMATS[name].exts.map((ext) => `.${ext.toLowerCase()}`),
@@ -80,25 +84,157 @@ export function resolveFormatExtensions(formats, requireFn = require) {
 }
 
 /**
+ * Refuses a format name the installed jscpd does not know, which jscpd 4
+ * would otherwise skip silently.
+ *
+ * @param {unknown} formats
+ * @param {NodeJS.Require} [requireFn] substitutes the module resolver
+ */
+function assertKnownFormats(formats, requireFn = require) {
+  if (!Array.isArray(formats) || formats.length === 0) return;
+  const jscpd = loadJscpd(requireFn);
+  const known =
+    typeof jscpd?.detectClones === 'function'
+      ? new Set(Object.keys(tokenizerFormats(requireFn)))
+      : binaryFormatNames(jscpd);
+  const unknown = formats.filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    throw new Error(
+      `[Duplication] unknown jscpd format(s) in duplication.additionalFormats: ${unknown.join(', ')}`,
+    );
+  }
+}
+
+/**
+ * jscpd 4's format table. The tokenizer is resolved through jscpd: it is
+ * transitive, so pnpm-isolated installs do not hoist it.
+ *
+ * @param {NodeJS.Require} requireFn
+ * @returns {Record<string, { exts: string[] }>}
+ */
+function tokenizerFormats(requireFn) {
+  return createRequire(requireFn.resolve('jscpd'))('@jscpd/tokenizer').FORMATS;
+}
+
+/**
+ * The format names a jscpd 5 binary lists; none when it cannot run.
+ *
+ * @param {{ runJscpd?: Function }} jscpd
+ * @returns {Set<string>}
+ */
+function binaryFormatNames(jscpd) {
+  if (typeof jscpd?.runJscpd !== 'function') return new Set();
+  const { stdout } = jscpd.runJscpd(['--list', '--no-colors'], {
+    encoding: 'utf8',
+  });
+  return new Set(
+    String(stdout ?? '')
+      .split(/\r?\n/)
+      .filter(Boolean),
+  );
+}
+
+/**
  * Lazy CJS load: jscpd's ESM entry has a broken transitive `colors/safe`
  * specifier under strict ESM resolution, and importers that never scan should
  * not pay the load.
  *
- * No `detectClones` means an unsupported major, not a missing install.
+ * Neither `detectClones` nor `runJscpd` means an unsupported major, not a
+ * missing install.
  *
  * @param {NodeJS.Require} [requireFn] substitutes the module resolver
  * @returns {(opts: object) => Promise<Array<object>>}
  */
 export function resolveDetectClones(requireFn = require) {
   const jscpd = loadJscpd(requireFn);
-  if (typeof jscpd?.detectClones !== 'function') {
-    const version = resolveDependencyVersion('jscpd', requireFn) ?? 'unknown';
-    throw new Error(
-      `[Duplication] jscpd ${version} exposes no detectClones Node API — ` +
-        `the duplication gate supports jscpd ${SUPPORTED_JSCPD_MAJOR}; install jscpd@${SUPPORTED_JSCPD_MAJOR}`,
-    );
+  if (typeof jscpd?.detectClones === 'function') return jscpd.detectClones;
+  if (typeof jscpd?.runJscpd === 'function') {
+    return (opts) => detectWithBinary(jscpd.runJscpd, opts);
   }
-  return jscpd.detectClones;
+  const version = resolveDependencyVersion('jscpd', requireFn) ?? 'unknown';
+  throw new Error(
+    `[Duplication] jscpd ${version} exposes neither detectClones nor runJscpd — ` +
+      `the duplication gate supports jscpd ${SUPPORTED_JSCPD_MAJORS}; install ${INSTALL_SPEC}`,
+  );
+}
+
+/**
+ * Runs the jscpd 5 binary over the major-4 `detectClones` options and returns
+ * its clones in the major-4 shape. Ignore globs go one per `--ignore` flag
+ * (the binary splits a flag's value on commas) and relative to `cwd`. The
+ * binary reports real paths, so sources come back relative to `cwd`'s real
+ * path: a symlinked `cwd` (macOS `/var`) must not turn them into `../` paths.
+ *
+ * @param {(args: string[], options: object) => { status: number|null, stderr: string, error?: Error }} runJscpd
+ * @param {{ path: string[], cwd: string, format: string[], minTokens: number, ignore: string[] }} opts
+ * @returns {Promise<Array<object>>}
+ */
+async function detectWithBinary(runJscpd, opts) {
+  const outDir = mkdtempSync(path.join(tmpdir(), 'mandrel-jscpd-'));
+  try {
+    const result = runJscpd(binaryArgs(opts, outDir), {
+      cwd: opts.cwd,
+      encoding: 'utf8',
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      throw new Error(
+        `[Duplication] jscpd exited with ${result.status}: ${String(result.stderr ?? '').trim()}`,
+      );
+    }
+    const report = JSON.parse(
+      readFileSync(path.join(outDir, 'jscpd-report.json'), 'utf8'),
+    );
+    return clonesFromReport(report, realpathSync(opts.cwd));
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
+}
+
+function binaryArgs({ path: paths, cwd, format, minTokens, ignore }, outDir) {
+  const ignoreArgs = ignore.flatMap((glob) => [
+    '--ignore',
+    path.isAbsolute(glob) ? toPosix(path.relative(cwd, glob)) : glob,
+  ]);
+  return [
+    '--min-tokens',
+    String(minTokens),
+    '--format',
+    format.join(','),
+    '--reporters',
+    'json',
+    '--output',
+    outDir,
+    '--no-gitignore',
+    '--absolute',
+    '--no-colors',
+    ...ignoreArgs,
+    ...paths,
+  ];
+}
+
+/**
+ * Pure. jscpd 5's `duplicates[]` as major-4 clones: `firstFile` / `secondFile`
+ * become `duplicationA` / `duplicationB`, keeping their 1-based line span.
+ *
+ * @param {{ duplicates?: Array<{ firstFile?: object, secondFile?: object }> }} report
+ * @param {string} root the real directory each absolute `name` is made relative to
+ * @returns {Array<{ duplicationA?: object, duplicationB?: object }>}
+ */
+function clonesFromReport(report, root) {
+  return (report?.duplicates ?? []).map((dup) => ({
+    duplicationA: reportSide(dup?.firstFile, root),
+    duplicationB: reportSide(dup?.secondFile, root),
+  }));
+}
+
+function reportSide(file, root) {
+  if (!file) return undefined;
+  return {
+    sourceId: relativisePath(file.name, root),
+    start: { line: file.startLoc?.line },
+    end: { line: file.endLoc?.line },
+  };
 }
 
 /**
@@ -269,8 +405,7 @@ export async function scanDuplication({
     throw new TypeError('scanDuplication: detect must be a function');
   }
   const dirs = Array.isArray(targetDirs) ? targetDirs : [];
-  // jscpd skips a format it does not know; refuse it instead.
-  resolveFormatExtensions(additionalFormats);
+  assertKnownFormats(additionalFormats);
   const clones = await detect({
     path: dirs.map((dir) => toPosix(path.resolve(cwd, dir))),
     cwd,

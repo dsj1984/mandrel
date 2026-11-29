@@ -1296,7 +1296,7 @@ Refresh paths:
   (`node .agents/scripts/update-coverage-baseline.js`) — rewrites
   `baselines/coverage.json`.
 - `node .agents/scripts/update-duplication-baseline.js` — rewrites
-  `baselines/duplication.json` (needs `jscpd@^4`, an optional peer
+  `baselines/duplication.json` (needs `jscpd` 4 or 5, an optional peer
   dependency the consumer installs).
 - Build, then `node .agents/scripts/update-bundle-size-baseline.js` —
   rewrites `baselines/bundle-size.json`.
