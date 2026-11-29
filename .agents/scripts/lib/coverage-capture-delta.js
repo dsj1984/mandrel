@@ -106,6 +106,50 @@ export function describeStampFreshness({
   });
 }
 
+/**
+ * The freshness `probe` for one capture mode, its first verdict and the stamp
+ * detail. `requireScope` is omitted for full scope, so the probe takes any
+ * stamp scope that covers the whole suite.
+ *
+ * @param {{ isCoverageFreshImpl: Function, crap: { coveragePath: string, targetDirs: string[] }, cwd: string, requireScope?: string }} opts
+ */
+export function probeCaptureFreshness({
+  isCoverageFreshImpl,
+  crap,
+  cwd,
+  requireScope,
+}) {
+  const probe = () =>
+    isCoverageFreshImpl({
+      coveragePath: crap.coveragePath,
+      targetDirs: crap.targetDirs,
+      cwd,
+      ...(requireScope ? { requireScope } : {}),
+    });
+  const freshness = probe();
+  const detail = describeStampFreshness({
+    cwd,
+    coveragePath: crap.coveragePath,
+    requiredScope: requireScope ?? 'full',
+    verdict: freshness.reason,
+  });
+  return { probe, freshness, detail };
+}
+
+/**
+ * @param {{ verdict: ReturnType<typeof probeCaptureFreshness>, crap: { coveragePath: string }, cwd: string, logger: { info: Function }, note?: string }} opts
+ * @returns {boolean} true when a stamp already vouches for the tree (logged).
+ */
+export function skipWhenFresh({ verdict, crap, cwd, logger, note = '' }) {
+  const { freshness, detail } = verdict;
+  if (!freshness.fresh) return false;
+  const at = path.resolve(cwd, crap.coveragePath);
+  logger.info(
+    `[coverage-capture] Coverage at ${at} is ${freshness.reason}${note} — skipping capture. ${detail}`,
+  );
+  return true;
+}
+
 /** A dirty file is in no git delta, so a dirty tree is ineligible. */
 function treeIneligibility({ cwd, commit, spawn }) {
   if (typeof commit !== 'string' || commit.length === 0) {

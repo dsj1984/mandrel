@@ -65,24 +65,18 @@ export function isVagueDescription(description) {
 }
 
 /**
- * @param {string} workflowsDir — absolute path to `.agents/workflows/`.
+ * Top-level `*.md` entries of `dir` (README excluded), sorted by name.
+ *
+ * @param {string} dir
  * @returns {Array<{ name: string, description: string | null, vague: boolean }>}
  */
-export function buildCatalog(workflowsDir) {
-  if (!fs.existsSync(workflowsDir)) {
-    throw new Error(
-      `mandrel-catalog: workflows directory not found: ${workflowsDir}`,
-    );
-  }
-  const entries = fs.readdirSync(workflowsDir, { withFileTypes: true });
+function catalogDir(dir) {
   const catalog = [];
-  for (const entry of entries) {
-    // Top-level files only, mirroring `sync-claude-commands.js`.
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
     if (!entry.name.endsWith('.md')) continue;
     if (entry.name === 'README.md') continue;
-    const filePath = path.join(workflowsDir, entry.name);
-    const source = fs.readFileSync(filePath, 'utf8');
+    const source = fs.readFileSync(path.join(dir, entry.name), 'utf8');
     const description = extractDescription(source);
     catalog.push({
       name: entry.name.replace(/\.md$/, ''),
@@ -95,6 +89,21 @@ export function buildCatalog(workflowsDir) {
 }
 
 /**
+ * Top-level files only, mirroring `sync-claude-commands.js`.
+ *
+ * @param {string} workflowsDir — absolute path to `.agents/workflows/`.
+ * @returns {Array<{ name: string, description: string | null, vague: boolean }>}
+ */
+export function buildCatalog(workflowsDir) {
+  if (!fs.existsSync(workflowsDir)) {
+    throw new Error(
+      `mandrel-catalog: workflows directory not found: ${workflowsDir}`,
+    );
+  }
+  return catalogDir(workflowsDir);
+}
+
+/**
  * `loops/<name>.md` units, invoked as `/loops:<name>`; an absent `loops/`
  * directory yields `[]`, not an error.
  *
@@ -103,24 +112,7 @@ export function buildCatalog(workflowsDir) {
  */
 export function buildLoopCatalog(workflowsDir) {
   const loopsDir = path.join(workflowsDir, 'loops');
-  if (!fs.existsSync(loopsDir)) return [];
-  const entries = fs.readdirSync(loopsDir, { withFileTypes: true });
-  const catalog = [];
-  for (const entry of entries) {
-    if (!entry.isFile()) continue;
-    if (!entry.name.endsWith('.md')) continue;
-    if (entry.name === 'README.md') continue;
-    const filePath = path.join(loopsDir, entry.name);
-    const source = fs.readFileSync(filePath, 'utf8');
-    const description = extractDescription(source);
-    catalog.push({
-      name: entry.name.replace(/\.md$/, ''),
-      description,
-      vague: isVagueDescription(description),
-    });
-  }
-  catalog.sort((a, b) => a.name.localeCompare(b.name));
-  return catalog;
+  return fs.existsSync(loopsDir) ? catalogDir(loopsDir) : [];
 }
 
 /**
