@@ -223,7 +223,7 @@ const LOCKFILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'];
  * @param {{ existsSync: Function, readFileSync: Function }} [fsLike]
  * @returns {string | null}
  */
-export function lockfileHash(dir, fsLike = fs) {
+function lockfileHash(dir, fsLike = fs) {
   const lockfile = LOCKFILES.map((l) => path.join(dir, l)).find((p) =>
     fsLike.existsSync(p),
   );
@@ -310,7 +310,7 @@ export function installRetryPolicy(cmd) {
 }
 
 /** Pure: classify a failed `spawnSync` result for the warn-line. */
-export function describeAttemptFailure(result, timeoutMs) {
+function describeAttemptFailure(result, timeoutMs) {
   if (result.signal === 'SIGTERM') return `timeout after ${timeoutMs / 1000}s`;
   return `exit ${result.status}`;
 }
