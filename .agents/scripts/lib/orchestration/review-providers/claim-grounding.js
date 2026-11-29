@@ -10,6 +10,7 @@
 
 import { gitSpawn } from '../../git-utils.js';
 import { isObject } from '../../json-utils.js';
+import { escapeRegExp } from '../../util/regex.js';
 
 const TRUNCATED_CONTEXT = 'reviewed-with-truncated-context';
 const CLAIM_KINDS = ['path-absent', 'symbol-referenced', 'file-unchanged'];
@@ -87,8 +88,6 @@ function parseHit(line, headRef) {
   const match = /^(.*?):\d+:(.*)$/.exec(rest);
   return match ? { file: match[1], text: match[2] } : { file: rest, text: '' };
 }
-
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Only the symbol's own declaration line in `claim.path` is discounted; any

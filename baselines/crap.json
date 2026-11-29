@@ -387,7 +387,6 @@
       "entryOf": 4,
       "enumerateWorktrees": 6.442421483841602,
       "executeRemovals": 4,
-      "formatBytes": 6,
       "isStoryDone": 3,
       "isWithin": 1,
       "linuxProcessCwds": 1.0016283329940974,
@@ -1252,7 +1251,6 @@
       "matchAuditRules": 7,
       "matchesAnyFilePattern": 3,
       "matchesAnyKeyword": 1,
-      "matchesFilePattern": 1,
       "probeExternalDependencies": 2,
       "readHead": 1.0233236151603498,
       "resolveHeadRefOrDegrade": 4.35595703125,
@@ -2587,7 +2585,6 @@
       "approveBucket": 6,
       "bucketTotals": 1,
       "buildRows": 4.002157824643032,
-      "canonical": 1,
       "classifyUnrecognized": 6,
       "closedIds": 1,
       "executeBucket": 2,
@@ -3379,7 +3376,6 @@
       "must": 2,
       "ownChanges": 1,
       "ownFixContext": 2,
-      "readJson": 1.0233236151603498,
       "readSupersededStamp": 2,
       "refuse": 1,
       "refuseOwnTest": 2,
@@ -4366,8 +4362,7 @@
       "parseStoryBranch": 3,
       "pathExistsAtBase": 1,
       "runGitSpawn": 1,
-      "runGitSync": 1,
-      "slugify": 1.6297376093294462
+      "runGitSync": 1
     },
     ".agents/scripts/lib/git/base-sync-probe.js": {
       "<anon names/filter(s)#0>": 1,
@@ -4460,7 +4455,6 @@
       "runInstallCommand": 2
     },
     ".agents/scripts/lib/json-utils.js": {
-      "deepEqual": 14,
       "isObject": 3,
       "readJsonOrNull": 1
     },
@@ -4682,18 +4676,20 @@
       "finishCloseTerminal": 1,
       "gateNamesWith": 1,
       "intOrNull": 2,
+      "isFirstPass": 3,
       "mergeOutcomeRecord": 7,
       "nonNegInt": 3,
       "normalizeSummary": 3,
       "outcomeRecordEnabled": 1,
       "parseOutcomeBody": 6,
-      "readJsonOrNull": 1,
       "readLocalRows": 1.010973936899863,
+      "readPriorRecord": 4,
       "recordStoryOutcome": 5,
       "renderBoundedBody": 3.7901234567901234,
       "renderOutcomeBody": 2,
       "resolveMandrelVersion": 3,
       "shouldRecord": 4,
+      "tallyGates": 1,
       "windowedReviewCounts": 6,
       "writeRecord": 6
     },
@@ -6624,7 +6620,6 @@
     },
     ".agents/scripts/lib/orchestration/review-providers/claim-grounding.js": {
       "<anon annotateContext/names.some(name)#0>": 2,
-      "<anon escapeRegExp(text)#0>": 1,
       "<anon groundEach/findings.map(finding)#0>": 3,
       "<anon groundFindings/git(args)#0>": 1,
       "<anon groundingNotes/map(key)#0>": 1,
@@ -8189,11 +8184,6 @@
     ".agents/scripts/lib/path-security.js": {
       "assertPathContainment": 5
     },
-    ".agents/scripts/lib/plan-phase-cleanup.js": {
-      "<anon resolvePhaseTempPaths/basenames.map(basename)#0>": 2.004665403119988,
-      "cleanupPhaseTempFiles": 2.0001481481481482,
-      "resolvePhaseTempPaths": 2.004665403119988
-    },
     ".agents/scripts/lib/preflight-runner.js": {
       "<anon error(msg)#0>": 1,
       "<anon info(msg)#0>": 1,
@@ -8727,6 +8717,7 @@
       "purgeTempArtifacts": 5.001270131585632,
       "reportPurge": 2,
       "resolveTempRetention": 1,
+      "scaledBytes": 4,
       "scanAuditResults": 3,
       "scanOrchestrationLogs": 4,
       "scanPlanDirs": 4,
@@ -9081,14 +9072,14 @@
     ".agents/scripts/lib/workers/crap-worker.js": {
       "<anon handleCrapWorkerMessage/dropped(error)#0>": 2,
       "<anon handleCrapWorkerMessage/reply(result)#0>": 1,
-      "errorText": 3,
+      "fileReply": 1,
       "handleCrapWorkerMessage": 8,
       "isWorkItem": 3
     },
     ".agents/scripts/lib/workers/maintainability-report-worker.js": {
-      "errorText": 3,
       "handleMaintainabilityReportWorkerMessage": 7,
       "isSourceShaped": 4,
+      "okReply": 1,
       "reportFromSource": 2
     },
     ".agents/scripts/lib/workers/maintainability-worker.js": {
@@ -9097,6 +9088,8 @@
     },
     ".agents/scripts/lib/workers/serve-worker-messages.js": {
       "<anon serveWorkerMessages/port.on:message(msg)#0>": 2,
+      "deliver": 2,
+      "errorText": 2,
       "serveWorkerMessages": 2
     },
     ".agents/scripts/lib/workflow-closure.js": {
@@ -9145,13 +9138,15 @@
     ".agents/scripts/lib/worktree/git-hooks.js": {
       "<anon hookFileNames/filter(ent)#0>": 1,
       "<anon hookFileNames/map(ent)#0>": 1,
-      "<anon materializeGitHooks/expected.filter(name)#0>": 1.0002226117928597,
       "<anon materializeGitHooks/skip(reason,hooksPath)#0>": 1,
-      "canonical": 1.015625,
+      "<anon verifyHooks/expected.filter(name)#0>": 1,
+      "copyHooks": 1,
       "hookFileNames": 1,
       "materializeGitHooks": 11.026936026936028,
       "readHooksPath": 3,
-      "resolveCommonCheckout": 1
+      "resolveCommonCheckout": 1,
+      "sameCheckout": 1,
+      "verifyHooks": 3
     },
     ".agents/scripts/lib/worktree/inspector.js": {
       "isInsideWorktree": 5,

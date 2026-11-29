@@ -23,15 +23,18 @@ delivery cycle.
 
 ## 1. `npm run lint` prints `Summary: 0 error(s)` and can still exit 1
 
-**Behavior.** `npm run lint` is `run-lint.js`, which spawns eight tools
-concurrently with inherited stdio and exits with the first non-zero code —
-Biome, markdownlint-cli2, the lifecycle lint, the workflow-CLI lint, the
-label-vocabulary lint, the workflow-timeout gate, the arch-cycle ratchet, and
-the Gherkin corpus gate. `Summary: 0 error(s)` is **markdownlint-cli2's own
-verdict**, not the aggregate — it is printed whether or not any of the other
-seven failed. Because the tools run in parallel, that line can land anywhere
-in the output, including last, so the tail of a failing run reads green.
-Biome's format diagnostics are `error`-severity, so a file that only needs
+**Behavior.** `npm run lint` is `scripts/run-lint.js`, which spawns eleven
+tasks concurrently, each on its own stdout/stderr pipe that the driver
+forwards — Biome, markdownlint-cli2, the lifecycle lint, the workflow-CLI
+lint, the label-vocabulary lint, the workflow-timeout gate, the arch-cycle
+ratchet, the payload-boundary gate, the `.agentrc` leaf-key ceiling, the
+Gherkin corpus gate, and the comment-policy gate — and exits with the first
+failure's code in roster order. `Summary: 0 error(s)` is **markdownlint-cli2's
+own verdict**, not the aggregate — it is printed whether or not any of the
+other ten failed, and because the tasks run in parallel it can land anywhere
+in the forwarded output. Once every task settles, the driver writes one
+`[run-lint] ✗ <task> exited <code>` line per failed task, so read those tail
+lines, not the `Summary:` line, for the verdict. Biome's format diagnostics are `error`-severity, so a file that only needs
 reformatting fails the check while emitting no lint rule name at all.
 
 **Reproduce.**
@@ -45,9 +48,10 @@ echo "biome exit=$?"   # 1 — "The contents aren't fixed"
 npm run lint 2>&1 | grep -c 'Summary: 0 error(s)'
 ```
 
-**Safe move.** Trust the exit code, never the last line. When `npm run lint`
-exits non-zero and you cannot see why, re-run `npx biome ci .` on its own —
-`scripts/run-lint.js` lists every tool it fans out to. Fix formatting
+**Safe move.** Trust the exit code and the `[run-lint] ✗` lines, never the
+`Summary:` line. Each `✗` line names the failing task; re-run that tool on
+its own (for Biome, `npx biome ci .`) — `scripts/run-lint.js` lists the
+command behind every task name. Fix formatting
 with `npm run format`; never reach for `--no-verify`.
 
 ## 2. `check-baselines.js` is not the whole `baselines` check
@@ -127,8 +131,8 @@ green.
 baselines. The default pass treats `tests/**` as knip entry points, so an
 export whose only importer is a test still reads as *used*; the
 `--production` pass discounts test importers and therefore sees a much
-larger surface — `baselines/dead-exports.json` carries 130 rows against
-`baselines/dead-exports-production.json`'s 695. A new export that is only
+larger surface — the production baseline is strictly larger than the
+default one. A new export that is only
 imported by its test passes the default pass and fails the production one.
 
 Rows come in two shapes. `{ file, symbol: '<name>' }` is one unused export;

@@ -98,10 +98,10 @@ separate, planned pass.
 
 | Area | Lenses |
 | ---- | ------ |
-| Code & design | `architecture`, `clean-code`, `adrs`, `data-model`, `documentation`, `exceptions`, `lean` |
-| Quality & ops | `quality`, `baselines`, `performance`, `devops`, `sre`, `dependencies` |
-| Security & privacy | `security`, `privacy` |
-| Product & UX | `ux-ui`, `accessibility`, `mobile`, `navigability`, `seo` |
+| Code & design | `audit-architecture`, `audit-clean-code`, `audit-adrs`, `audit-data-model`, `audit-documentation`, `audit-exceptions`, `audit-lean`, `audit-state-machines` |
+| Quality & ops | `audit-quality`, `audit-baselines`, `audit-performance`, `audit-devops`, `audit-sre`, `audit-resilience`, `audit-dependencies` |
+| Security & privacy | `audit-security`, `audit-red-team`, `audit-privacy`, `audit-policies` |
+| Product & UX | `audit-ux-ui`, `audit-accessibility`, `audit-mobile`, `audit-navigability`, `audit-seo` |
 
 Run one manually (e.g. `/audit-security`) for a codebase-wide pass, then run
 **`/audit-to-stories`** to group the findings, deduplicate them against open
@@ -109,8 +109,10 @@ issues, and turn them into Stories — feeding them back into
 `/mandrel-plan` → `/mandrel-deliver`. Multi-Story deliveries can also run the
 relevant cross-cutting lenses over the combined change when they finish.
 
-Other workflows cover QA (`/qa-explore`, `/qa-assist`, `/qa-run`), UI
-prototyping (`/prototype`), ad-hoc commits (`/git-deliver`), and housekeeping
+Other workflows cover in-flight delivery oversight (`/mandrel-orchestrate`),
+leverage reviews (`/mandrel-leverage`), QA (`/qa-explore`, `/qa-assist`,
+`/qa-run`), UI prototyping (`/prototype`), ad-hoc commits (`/git-deliver`),
+agent-memory consolidation (`/memory-consolidate`), and housekeeping
 (`/clean-git`, `/clean-worktrees`, `/clean-temp`). See the
 [workflow index](.agents/docs/workflows.md) for the full list.
 

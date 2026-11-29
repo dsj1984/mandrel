@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SHELL_INJECTION_RE_STRICT as SHELL_INJECTION_RE } from '../config-schema.js';
+import { SHELL_INJECTION_RE_STRICT } from '../config-schema.js';
 import { assertPathContainment } from '../path-security.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,7 +33,7 @@ export function validateOrchestrationConfig(config) {
   if (github && typeof github === 'object') {
     for (const field of ['owner', 'repo', 'operatorHandle']) {
       const value = github[field];
-      if (typeof value === 'string' && SHELL_INJECTION_RE.test(value)) {
+      if (typeof value === 'string' && SHELL_INJECTION_RE_STRICT.test(value)) {
         errors.push(
           `- [Security] Shell meta-characters detected in github.${field}.`,
         );
@@ -43,7 +43,7 @@ export function validateOrchestrationConfig(config) {
 
   const wtRoot = worktreeIsolation?.root;
   if (typeof wtRoot === 'string') {
-    if (SHELL_INJECTION_RE.test(wtRoot)) {
+    if (SHELL_INJECTION_RE_STRICT.test(wtRoot)) {
       errors.push(
         '- [Security] Shell meta-characters detected in delivery.worktreeIsolation.root.',
       );

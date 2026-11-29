@@ -19,10 +19,6 @@
       "symbol": "BASELINE_KIND_SCHEMA_FILES"
     },
     {
-      "file": ".agents/scripts/lib/config-schema-shared.js",
-      "symbol": "SHELL_INJECTION_RE"
-    },
-    {
       "file": ".agents/scripts/lib/findings/classify-finding.js",
       "symbol": "__testing"
     },
@@ -33,10 +29,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
       "symbol": "defaultGhRunner"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticket-lease.js",
-      "symbol": "OPERATOR_HANDLE_PLACEHOLDER"
     },
     {
       "file": ".agents/scripts/lib/runtime-deps/scan-imports.js",

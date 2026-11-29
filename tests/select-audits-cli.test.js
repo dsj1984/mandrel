@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   matchesAnyFilePattern,
-  matchesFilePattern,
   selectAudits,
 } from '../.agents/scripts/lib/audit-suite/index.js';
 import { __setGitRunners } from '../.agents/scripts/lib/git-utils.js';
 import { MockProvider } from './fixtures/mock-provider.js';
 
-test('matchesFilePattern: pinned glob behaviour (post-relocation parity)', () => {
-  assert.equal(matchesFilePattern('**.js', 'bundlejs'), false);
-  assert.equal(matchesFilePattern('**/*.lock', 'yarn.lock'), true);
-  assert.equal(matchesFilePattern('**/auth/*.js', 'src/auth/login.js'), true);
-  assert.equal(matchesFilePattern('*.md', 'README.md'), true);
+test('matchesAnyFilePattern: pinned single-glob behaviour (post-relocation parity)', () => {
+  const matches = (pattern, file) => matchesAnyFilePattern([pattern], [file]);
+  assert.equal(matches('**.js', 'bundlejs'), false);
+  assert.equal(matches('**/*.lock', 'yarn.lock'), true);
+  assert.equal(matches('**/auth/*.js', 'src/auth/login.js'), true);
+  assert.equal(matches('*.md', 'README.md'), true);
 });
 
 test('matchesAnyFilePattern: returns true when any pattern matches any file', () => {
