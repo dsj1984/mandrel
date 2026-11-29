@@ -4645,17 +4645,20 @@
       "finishCloseTerminal": 1,
       "gateNamesWith": 1,
       "intOrNull": 2,
+      "isFirstPass": 3,
       "mergeOutcomeRecord": 7,
       "nonNegInt": 3,
       "normalizeSummary": 3,
       "outcomeRecordEnabled": 1,
       "parseOutcomeBody": 6,
       "readLocalRows": 1.010973936899863,
+      "readPriorRecord": 4,
       "recordStoryOutcome": 5,
       "renderBoundedBody": 3.7901234567901234,
       "renderOutcomeBody": 2,
       "resolveMandrelVersion": 3,
       "shouldRecord": 4,
+      "tallyGates": 1,
       "windowedReviewCounts": 6,
       "writeRecord": 6
     },
@@ -8912,12 +8915,14 @@
     ".agents/scripts/lib/workers/crap-worker.js": {
       "<anon handleCrapWorkerMessage/dropped(error)#0>": 2,
       "<anon handleCrapWorkerMessage/reply(result)#0>": 1,
+      "fileReply": 1,
       "handleCrapWorkerMessage": 8,
       "isWorkItem": 3
     },
     ".agents/scripts/lib/workers/maintainability-report-worker.js": {
       "handleMaintainabilityReportWorkerMessage": 7,
       "isSourceShaped": 4,
+      "okReply": 1,
       "reportFromSource": 2
     },
     ".agents/scripts/lib/workers/maintainability-worker.js": {
@@ -8926,6 +8931,8 @@
     },
     ".agents/scripts/lib/workers/serve-worker-messages.js": {
       "<anon serveWorkerMessages/port.on:message(msg)#0>": 2,
+      "deliver": 2,
+      "errorText": 2,
       "serveWorkerMessages": 2
     },
     ".agents/scripts/lib/workflow-closure.js": {
@@ -8975,10 +8982,14 @@
       "<anon hookFileNames/filter(ent)#0>": 1,
       "<anon hookFileNames/map(ent)#0>": 1,
       "<anon materializeGitHooks/skip(reason,hooksPath)#0>": 1,
+      "<anon verifyHooks/expected.filter(name)#0>": 1,
+      "copyHooks": 1,
       "hookFileNames": 1,
       "materializeGitHooks": 11.026936026936028,
       "readHooksPath": 3,
-      "resolveCommonCheckout": 1
+      "resolveCommonCheckout": 1,
+      "sameCheckout": 1,
+      "verifyHooks": 3
     },
     ".agents/scripts/lib/worktree/inspector.js": {
       "isInsideWorktree": 5,
