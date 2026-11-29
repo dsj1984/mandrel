@@ -449,7 +449,8 @@ from `--severity` (default `high`), applies the two-stage dedup, and prints a
 run-summary JSON (create / skip-open / skip-reoccurring tallies, the
 `create`-classified group keys the `--ids` map is built from, plus the
 re-detected open Issue numbers an operator may want a "re-detected" comment
-on). It opens no Issues and writes no file itself; file the `create` groups
+on, and `priorIssues` — each `create` group a completed or superseded Story
+already covered, with that Issue's number). It opens no Issues and writes no file itself; file the `create` groups
 with their fingerprint footers and run Phase 5c. `--dry-run` emits only the
 summary.
 
