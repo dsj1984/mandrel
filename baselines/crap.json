@@ -3695,8 +3695,7 @@
     ".agents/scripts/lib/dispatch/launch-lock.js": {
       "<anon acquireLaunchLock/()#0>": 1,
       "acquireLaunchLock": 4,
-      "createLock": 2.0094814814814814,
-      "holderOf": 1.0233236151603498
+      "createLock": 2.0094814814814814
     },
     ".agents/scripts/lib/dispatch/launch-options.js": {
       "<anon fillLaunchOptions/argv.map(part)#0>": 1,
@@ -3812,7 +3811,6 @@
       "decideStop": 7,
       "foreignOwner": 4,
       "sharedRefusal": 3,
-      "staleHolder": 2,
       "unavailable": 3
     },
     ".agents/scripts/lib/doc-tiers.js": {
