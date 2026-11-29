@@ -121,6 +121,7 @@ describe('buildPlan', () => {
       totalFindings: 0,
       filtered: 0,
       create: 0,
+      createWithPriorIssues: 0,
       skipOpen: 0,
       skipReoccurring: 0,
       reportFailures: [],
@@ -376,6 +377,28 @@ describe('runAuto', () => {
     assert.equal(summary.totals.skipOpen, 0);
     assert.deepEqual(summary.reDetected, []);
     assert.equal('ledger' in summary, false, 'no ledger field (Story #5502)');
+  });
+
+  it('names the prior issue of each create group a completed Story covered', async () => {
+    const plan = {
+      classifications: [
+        {
+          group: { groupKey: 'g-1' },
+          action: 'create',
+          priorIssues: [
+            { number: 4784, state: 'closed', stateReason: 'completed' },
+          ],
+        },
+        { group: { groupKey: 'g-2' }, action: 'create', priorIssues: [] },
+      ],
+    };
+    const { summary } = await runAuto(
+      { dryRun: true },
+      { buildPlanImpl: async () => plan },
+    );
+    assert.deepEqual(summary.priorIssues, [
+      { groupKey: 'g-1', issues: [4784] },
+    ]);
   });
 
   it('returns the create-eligible Story payloads outside --dry-run', async () => {

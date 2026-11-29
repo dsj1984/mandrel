@@ -12,8 +12,8 @@ import { normalizeSeverity } from '../findings/severity.js';
 // grouping header.
 const KEY_LINE = /^\s*-\s*\*\*([^:*]+?)\s*(?::\*\*|\*\*\s*:)\s*(.*)$/;
 const HEADING_FINDING = /^(#{3,4})\s+(.+?)\s*$/;
-const SEVERITY_KEY_LINE =
-  /^\s*-\s*\*\*(?:severity|impact)\s*(?::\*\*|\*\*\s*:)/i;
+const SEVERITY_AXIS = new Set(['severity', 'impact']);
+const FENCE = /^\s*(?:```|~~~)/;
 const TALLY_LINE =
   /severity\s+tally\s*:?\**\s*critical\s+(\d+)\s*\/\s*high\s+(\d+)\s*\/\s*medium\s+(\d+)\s*\/\s*low\s+(\d+)/i;
 const TALLY_LINE_GLOBAL = new RegExp(TALLY_LINE.source, 'gi');
@@ -164,8 +164,32 @@ function deriveLocationFiles(fields, repoRoot) {
   return out;
 }
 
+/**
+ * A field label made only of `/`-joined severity-axis names (`Impact /
+ * Severity`) is the severity field.
+ *
+ * @param {string} key — a lower-cased field label.
+ * @returns {boolean}
+ */
+function isSeverityKey(key) {
+  const parts = key.split('/').map((part) => part.trim());
+  return parts.every((part) => SEVERITY_AXIS.has(part));
+}
+
+/**
+ * @param {string} line
+ * @returns {boolean}
+ */
+function isSeverityLine(line) {
+  const m = KEY_LINE.exec(line);
+  return Boolean(m) && isSeverityKey(m[1].trim().toLowerCase());
+}
+
 function deriveSeverity(fields) {
-  for (const key of ['severity', 'impact', 'risk']) {
+  const combined = Object.keys(fields).filter(
+    (key) => key.includes('/') && isSeverityKey(key),
+  );
+  for (const key of ['severity', 'impact', ...combined, 'risk']) {
     const sev = normaliseSeverity(fields[key]);
     if (sev) return sev;
   }
@@ -245,7 +269,7 @@ function splitFindingBlocks(reportText) {
  * @returns {boolean}
  */
 function carriesSeverity(block) {
-  return block.bodyLines.some((line) => SEVERITY_KEY_LINE.test(line));
+  return block.bodyLines.some(isSeverityLine);
 }
 
 /**
@@ -465,6 +489,38 @@ export function parseAuditReport({ markdown, sourceReport, repoRoot }) {
       sourceReport,
     };
   });
+}
+
+/**
+ * Heading blocks outside `## Detailed Findings` that carry a severity bullet —
+ * a finding the parser would silently drop. Fenced code is skipped.
+ *
+ * @param {string} markdown
+ * @returns {Array<{ title: string, section: string }>}
+ */
+export function findingBlocksOutsideSection(markdown) {
+  const out = [];
+  let section = '(no section)';
+  let inDetailed = false;
+  let inFence = false;
+  let current = null;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (FENCE.test(line)) inFence = !inFence;
+    if (inFence) continue;
+    const sectionMatch = HEADING_SECTION.exec(line);
+    const blockMatch = sectionMatch ? null : HEADING_FINDING.exec(line);
+    if (sectionMatch || blockMatch) current = null;
+    if (sectionMatch) {
+      section = sectionMatch[1];
+      inDetailed = section.toLowerCase().includes('detailed findings');
+    } else if (blockMatch && !inDetailed) {
+      current = { title: blockMatch[2].trim(), section, flagged: false };
+    } else if (current && !current.flagged && isSeverityLine(line)) {
+      current.flagged = true;
+      out.push({ title: current.title, section: current.section });
+    }
+  }
+  return out;
 }
 
 /**
