@@ -34,9 +34,9 @@
     },
     {
       "path": ".agents/scripts/audit-to-stories.js",
-      "lines": 99.3,
-      "branches": 87.87,
-      "functions": 98
+      "lines": 100,
+      "branches": 98.89,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/board-backfill.js",
@@ -52,9 +52,9 @@
     },
     {
       "path": ".agents/scripts/bootstrap.js",
-      "lines": 95.46,
-      "branches": 83.67,
-      "functions": 89.29
+      "lines": 96.28,
+      "branches": 84.39,
+      "functions": 96.3
     },
     {
       "path": ".agents/scripts/ceremony-derive.js",
@@ -579,6 +579,24 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/audit-to-stories/provider-adapter.js",
+      "lines": 100,
+      "branches": 83.33,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/report-cross-check.js",
+      "lines": 100,
+      "branches": 98,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/scan.js",
+      "lines": 100,
+      "branches": 96.61,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/audit-to-stories/seed-from-findings.js",
       "lines": 100,
       "branches": 98.36,
@@ -588,6 +606,12 @@
       "path": ".agents/scripts/lib/audit-to-stories/wire-dependencies.js",
       "lines": 92.03,
       "branches": 82.61,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/audit-to-stories/wire-edges.js",
+      "lines": 100,
+      "branches": 84,
       "functions": 100
     },
     {
@@ -879,6 +903,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/bootstrap/approvals.js",
+      "lines": 90.48,
+      "branches": 85.71,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/bootstrap/baseline-merge-driver.js",
       "lines": 99.23,
       "branches": 83.87,
@@ -907,6 +937,12 @@
       "lines": 92.34,
       "branches": 85.11,
       "functions": 90.91
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/github-resources.js",
+      "lines": 100,
+      "branches": 95.24,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/bootstrap/hitl-confirm.js",
@@ -966,6 +1002,24 @@
       "path": ".agents/scripts/lib/bootstrap/quality-bootstrap.js",
       "lines": 99.02,
       "branches": 86.57,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/questions.js",
+      "lines": 100,
+      "branches": 98.53,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/record-phases.js",
+      "lines": 100,
+      "branches": 93.55,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/review-render.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -1433,7 +1487,7 @@
     {
       "path": ".agents/scripts/lib/coordination/channel.js",
       "lines": 100,
-      "branches": 87.76,
+      "branches": 90,
       "functions": 100
     },
     {
@@ -1444,8 +1498,8 @@
     },
     {
       "path": ".agents/scripts/lib/coordination/inbox.js",
-      "lines": 98.48,
-      "branches": 94.87,
+      "lines": 98.51,
+      "branches": 95.24,
       "functions": 100
     },
     {
@@ -2092,8 +2146,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestrate/inventory.js",
-      "lines": 99.48,
-      "branches": 64.66,
+      "lines": 99.63,
+      "branches": 75.57,
       "functions": 100
     },
     {
@@ -2518,8 +2572,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/merge-queue.js",
-      "lines": 97.04,
-      "branches": 83.67,
+      "lines": 98.41,
+      "branches": 83.97,
       "functions": 100
     },
     {
@@ -3280,8 +3334,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff.js",
-      "lines": 99.31,
-      "branches": 91.91,
+      "lines": 99.4,
+      "branches": 92.99,
       "functions": 100
     },
     {
@@ -3915,6 +3969,24 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/wave-runner/tick-beat.js",
+      "lines": 99.59,
+      "branches": 95.95,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/wave-runner/tick-inputs.js",
+      "lines": 99.25,
+      "branches": 98.55,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/wave-runner/tick-reports.js",
+      "lines": 100,
+      "branches": 92.98,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/workers/crap-worker.js",
       "lines": 100,
       "branches": 100,
@@ -4151,7 +4223,7 @@
     {
       "path": ".agents/scripts/providers/github/comments.js",
       "lines": 100,
-      "branches": 92.31,
+      "branches": 92.86,
       "functions": 100
     },
     {
@@ -4324,8 +4396,8 @@
     },
     {
       "path": ".agents/scripts/stories-wave-tick.js",
-      "lines": 98.96,
-      "branches": 93.07,
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -4637,7 +4709,7 @@
     {
       "path": "lib/cli/ui/request-guard.js",
       "lines": 100,
-      "branches": 100,
+      "branches": 98.11,
       "functions": 100
     },
     {
