@@ -11159,7 +11159,6 @@
     "scripts/lib/test-profile/parse-tap.js": {
       "<anon selectSlowestEntries/sort(a,b)#0>": 1,
       "parseTapOutput": 16.002546133122483,
-      "parseTapOutput/flushPending": 1,
       "selectSlowestEntries": 1
     },
     "scripts/lib/test-profile/render-report.js": {
