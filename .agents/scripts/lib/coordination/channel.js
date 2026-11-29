@@ -146,9 +146,11 @@ export function createChannel({
    * `watermark` is the newest `updated_at` seen, the next poll's `since`.
    *
    * @param {string} since ISO timestamp, inclusive.
+   * @param {{ signal?: AbortSignal }} [opts] Aborting stops the page fetch.
    */
-  async function poll(since) {
-    const comments = (await provider.getRepoCommentsSince(since)) ?? [];
+  async function poll(since, { signal } = {}) {
+    const comments =
+      (await provider.getRepoCommentsSince(since, { signal })) ?? [];
     const events = [];
     const dropped = { untrusted: 0, invalid: 0 };
     let newest = Date.parse(since);

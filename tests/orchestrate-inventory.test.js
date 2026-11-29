@@ -22,6 +22,10 @@ import {
   renderInventory,
   runInventory as runInventoryWithEnv,
 } from '../.agents/scripts/lib/orchestrate/inventory.js';
+import {
+  recordAction,
+  recordAuthority,
+} from '../.agents/scripts/lib/orchestrate/ledger.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { parseInventoryArgv } from '../.agents/scripts/orchestrate-inventory.js';
 import {
@@ -809,8 +813,10 @@ describe('base transition (Story #6159 AC-2)', () => {
     conclusion: null,
     startedAt: minutesAgo(1),
   };
-  const sweeper = () => {
+  /** Sweeps as the orchestrator does: an owed transition is published unless `publish` is false. */
+  const sweeper = ({ publish = true } = {}) => {
     const ledgerFile = path.join(makeTempDir('orchestrate-'), 'ledger.ndjson');
+    recordAuthority({ file: ledgerFile, grants: ['publish-event'], now: NOW });
     let at = NOW;
     return async (...baseChecks) => {
       at += 60_000;
@@ -822,9 +828,25 @@ describe('base transition (Story #6159 AC-2)', () => {
         gh: fakeGh({ baseChecks }).gh,
         now: at,
       });
-      return env.base.transition;
+      const { transition } = env.base;
+      if (publish && transition) {
+        recordAction({
+          file: ledgerFile,
+          action: 'publish-event',
+          event: `base-${transition}@${env.sweep}`,
+          text: `published base-${transition}`,
+          now: at,
+        });
+      }
+      return transition;
     };
   };
+
+  it('stays owed across sweeps until a publish-event is recorded', async () => {
+    const sweep = sweeper({ publish: false });
+    assert.equal(await sweep(check('lint', 'FAILURE')), 'red');
+    assert.equal(await sweep(check('lint', 'FAILURE')), 'red');
+  });
 
   it('numbers each sweep of a run, so every transition has its own key', async () => {
     const ledgerFile = path.join(makeTempDir('orchestrate-'), 'ledger.ndjson');
