@@ -15,6 +15,41 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.131.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.130.0...mandrel-v2.131.0) (2026-11-29)
+
+
+### Added
+
+* CI: shard the coverage suite across three runners behind a fan-in gate, run Windows Smoke on four shards, and cache node_modules on Windows ([#6193](https://github.com/dsj1984/mandrel/issues/6193)) ([#6197](https://github.com/dsj1984/mandrel/issues/6197)) ([b2dedd3](https://github.com/dsj1984/mandrel/commit/b2dedd30f52c7be7ae7ce01e4bd970646efc8b7d))
+* refresh the markdownlint chain so two overrides can go, clear the dev-only advisories, land pending updates and the gherkin and jscpd majors ([#6184](https://github.com/dsj1984/mandrel/issues/6184)) ([#6205](https://github.com/dsj1984/mandrel/issues/6205)) ([f002fcb](https://github.com/dsj1984/mandrel/commit/f002fcb0b9464fb5037689f9274a8f1d04aa58c1))
+
+
+### Fixed
+
+* adopt the shared helpers the tree re-implements and delete the dead module, exports and hand-rolled deepEqual ([#6180](https://github.com/dsj1984/mandrel/issues/6180)) ([#6201](https://github.com/dsj1984/mandrel/issues/6201)) ([d0b5a46](https://github.com/dsj1984/mandrel/commit/d0b5a46f7bbd4363303e850a48fd18b1c8ac77ef))
+* audit-to-stories: stop completed Stories suppressing new findings at the same file, and name mis-labelled or misplaced finding blocks ([#6190](https://github.com/dsj1984/mandrel/issues/6190)) ([#6206](https://github.com/dsj1984/mandrel/issues/6206)) ([0b4ee19](https://github.com/dsj1984/mandrel/commit/0b4ee19ac2fea8efa3562fcbbeef3821788822d2))
+* check-baselines: absolute tolerance measures only the axes that worsened ([#6169](https://github.com/dsj1984/mandrel/issues/6169)) ([#6170](https://github.com/dsj1984/mandrel/issues/6170)) ([9d6cfba](https://github.com/dsj1984/mandrel/commit/9d6cfbad40d4e0f77b0467a349a4147703b2258c))
+* close four guard gaps: payload boundary over bin/ and lib/, the worktree-enabled init branch, a vacuous pool assertion, and the adrs audit label ([#6187](https://github.com/dsj1984/mandrel/issues/6187)) ([#6204](https://github.com/dsj1984/mandrel/issues/6204)) ([23905e5](https://github.com/dsj1984/mandrel/commit/23905e59d6eaed74bdb958123a680de992e0f5e0))
+* dispatch board: serialise launches per Story, write the record atomically, refuse stop on a landed Story, and test the page in a DOM ([#6185](https://github.com/dsj1984/mandrel/issues/6185)) ([#6209](https://github.com/dsj1984/mandrel/issues/6209)) ([7ffe00e](https://github.com/dsj1984/mandrel/commit/7ffe00e63b508496bb25bacdac3bc9221e70de83))
+* make silent catches, path-restating headers and "keep in sync" comments state or enforce their intent ([#6181](https://github.com/dsj1984/mandrel/issues/6181)) ([#6207](https://github.com/dsj1984/mandrel/issues/6207)) ([85c8507](https://github.com/dsj1984/mandrel/commit/85c850785e4edd704d16393a932f3b75b7498967))
+* parent cascade follows only footer-declared blocks edges and never completes an empty or unrelated parent ([#6172](https://github.com/dsj1984/mandrel/issues/6172)) ([#6192](https://github.com/dsj1984/mandrel/issues/6192)) ([f3add31](https://github.com/dsj1984/mandrel/commit/f3add3145e74147da99915a8403342a965e05494))
+* run Story verify commands without credentials in their environment and reject non-semver update targets ([#6173](https://github.com/dsj1984/mandrel/issues/6173)) ([#6194](https://github.com/dsj1984/mandrel/issues/6194)) ([bfec9be](https://github.com/dsj1984/mandrel/commit/bfec9be1096ade787691eee6d55d2d4285f112a6))
+
+
+### Performance
+
+* bound the coordination inbox, Epic roll-up fallback and orchestrator sweep reads so a slow or degraded GitHub read cannot stall a delivery ([#6174](https://github.com/dsj1984/mandrel/issues/6174)) ([#6195](https://github.com/dsj1984/mandrel/issues/6195)) ([05c68a8](https://github.com/dsj1984/mandrel/commit/05c68a8a47587ac06989aec9aabdbfffe810e8cc))
+
+
+### Changed
+
+* burn down the orchestration hotspots (deliver-recover, file-assumptions, review providers) and make recovery treat a closed-unmerged PR as no PR ([#6175](https://github.com/dsj1984/mandrel/issues/6175)) ([#6196](https://github.com/dsj1984/mandrel/issues/6196)) ([6be77a9](https://github.com/dsj1984/mandrel/commit/6be77a97633e4609b705fdf14f6e342df6395265))
+* burn down the two tooling hotspots: the TAP parser's cyclomatic-16 function and node-modules-strategy's dead exports ([#6176](https://github.com/dsj1984/mandrel/issues/6176)) ([#6191](https://github.com/dsj1984/mandrel/issues/6191)) ([d3d6161](https://github.com/dsj1984/mandrel/commit/d3d6161a0fe9e7adf6b0d8c7ef60d95e803e0e78))
+* fold the coverage-capture and catalog clones, re-anchor the stale baselines, and tighten the coverage and maintainability floors ([#6188](https://github.com/dsj1984/mandrel/issues/6188)) ([#6208](https://github.com/dsj1984/mandrel/issues/6208)) ([300966b](https://github.com/dsj1984/mandrel/commit/300966b4d6fb9fff5d82689a3e4091ed8824c273))
+* split bootstrap.js, audit-to-stories.js and stories-wave-tick.js so each entry script is under 800 lines ([#6179](https://github.com/dsj1984/mandrel/issues/6179)) ([#6203](https://github.com/dsj1984/mandrel/issues/6203)) ([ec63146](https://github.com/dsj1984/mandrel/commit/ec63146723f0f523115b09476b427f52f4536719))
+* split confirm-merge.js and plan-persist story-ops.js into cohesive sibling modules under 800 lines each ([#6178](https://github.com/dsj1984/mandrel/issues/6178)) ([#6199](https://github.com/dsj1984/mandrel/issues/6199)) ([5097cc8](https://github.com/dsj1984/mandrel/commit/5097cc8d7ea1316dca7bc4ac94fd4e500c80a9e9))
+* split story-handoff.js into per-stage modules with runStoryHandoff reduced to a sequencer ([#6177](https://github.com/dsj1984/mandrel/issues/6177)) ([#6198](https://github.com/dsj1984/mandrel/issues/6198)) ([f7d2c31](https://github.com/dsj1984/mandrel/commit/f7d2c31301e25205a3e68c796744d5a1e463abd9))
+
 ## [2.130.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.129.0...mandrel-v2.130.0) (2026-11-23)
 
 
