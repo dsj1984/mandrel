@@ -103,6 +103,7 @@
     "tests/**/*.{js,mjs,cjs}"
   ],
   "ignore": [".agents/scripts/lib/generated/**"],
+  "ignoreDependencies": ["babel-runtime", "@cucumber/gherkin", "jscpd"],
   "rules": {
     "files": "error",
     "duplicates": "off",

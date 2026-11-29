@@ -113,14 +113,14 @@ describe('runDuplicationScan — child lifecycle', () => {
   it('carries a child error code across the process boundary', async () => {
     const { forkImpl } = fakeFork((child) => {
       child.emit('message', {
-        error: { message: 'npm i -D jscpd@^4', code: 'JSCPD_MISSING' },
+        error: { message: 'npm i -D jscpd@^5', code: 'JSCPD_MISSING' },
       });
       child.emit('close', 0, null);
     });
     await assert.rejects(
       runDuplicationScan(scan, { forkImpl }),
       (err) =>
-        err.code === 'JSCPD_MISSING' && err.message === 'npm i -D jscpd@^4',
+        err.code === 'JSCPD_MISSING' && err.message === 'npm i -D jscpd@^5',
     );
   });
 

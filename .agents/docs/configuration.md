@@ -495,9 +495,11 @@ A config still carrying the retired key is a hard validation failure; the
   live, each bounded by its own kill bound. With no entry marked, admission
   stays strictly first-in-first-out. Neither sizing nor backfill changes a
   run's credit identity or capture stamp.
-- **Duplication needs jscpd.** The duplication gate scans with `jscpd` 4, an
-  **optional peer dependency** of `mandrel`: a project that enables
-  `quality.gates.duplication` installs it itself — `npm i -D jscpd@^4`.
+- **Duplication needs jscpd.** The duplication gate scans with `jscpd` 4 or
+  5, an **optional peer dependency** of `mandrel`: a project that enables
+  `quality.gates.duplication` installs it itself — `npm i -D jscpd@^5`.
+  `duplication.additionalFormats` needs jscpd 4, which publishes the
+  format-to-extension table the gate reads.
   Without it, `update-duplication-baseline.js` exits non-zero naming that
   command; `check-baselines` evaluates the committed baseline and does not
   need jscpd.
@@ -978,7 +980,7 @@ the lint ratchet, and the CRAP/MI gates.
 | --------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
 | `baselines/coverage.json`         | `update-coverage-baseline.js`        | `node .agents/scripts/update-coverage-baseline.js`                     |
 | `baselines/crap.json`             | `update-crap-baseline.js`            | `npm run crap:update`                                                   |
-| `baselines/duplication.json`      | `update-duplication-baseline.js`     | `node .agents/scripts/update-duplication-baseline.js` (needs `jscpd@^4` installed) |
+| `baselines/duplication.json`      | `update-duplication-baseline.js`     | `node .agents/scripts/update-duplication-baseline.js` (needs `jscpd` 4 or 5 installed) |
 | `baselines/maintainability.json`  | `update-maintainability-baseline.js` | `npm run maintainability:update`                                        |
 | `baselines/bundle-size.json`      | `update-bundle-size-baseline.js`     | Build first, then `node .agents/scripts/update-bundle-size-baseline.js`; for an intentional growth, run the check with `BUNDLE_SIZE_REFRESH=1` (see [Bundle-size ratchet](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md#bundle-size-ratchet--one-shot-refreshacknowledge-story-151)) |
 
