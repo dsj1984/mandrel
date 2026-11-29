@@ -179,6 +179,23 @@ async function processCascadeParent(provider, ticketId, parentId, opts) {
 }
 
 /**
+ * Membership is checked first because `[].every()` is true: a stray edge
+ * would otherwise complete an unrelated or childless parent.
+ *
+ * @param {Array<{ id: number, labels: string[], state: string }>} subTickets
+ * @param {number} ticketId
+ * @returns {boolean}
+ */
+function childSetCompletesParent(subTickets, ticketId) {
+  return (
+    subTickets.some((st) => Number(st.id) === Number(ticketId)) &&
+    subTickets.every(
+      (st) => st.labels.includes(STATE_LABELS.DONE) || st.state === 'closed',
+    )
+  );
+}
+
+/**
  * @returns {Promise<{ cascadedTo: number[], failed: Array<{ parentId: number, error: string }> }>}
  */
 async function processCascadeParentLocked(
@@ -216,18 +233,9 @@ async function processCascadeParentLocked(
     const freshSubTickets = await provider.getSubTickets(parentId, {
       fresh: true,
     });
-    // `[].every()` is true: without proof of membership a stray edge would
-    // complete an unrelated or childless parent.
-    if (!freshSubTickets.some((st) => Number(st.id) === Number(ticketId))) {
-      logger.debug(
-        `[Ticketing] Cascade to parent #${parentId} skipped: #${ticketId} is not among its sub-tickets.`,
-      );
+    if (!childSetCompletesParent(freshSubTickets, ticketId)) {
       return { cascadedTo, failed };
     }
-    const allDone = freshSubTickets.every(
-      (st) => st.labels.includes(STATE_LABELS.DONE) || st.state === 'closed',
-    );
-    if (!allDone) return { cascadedTo, failed };
 
     await retryTransient(
       () =>
