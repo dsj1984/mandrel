@@ -5,704 +5,34 @@
  */
 
 import fs from 'node:fs';
-import { glob } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import {
-  AUDIT_CUSTOM_LENS,
-  lensFromSourceReport,
-} from './lib/audit-to-stories/audit-lenses.js';
 import { buildStoryBody } from './lib/audit-to-stories/build-story-body.js';
-import { classifyGroupsAgainstGitHub } from './lib/audit-to-stories/dedupe-against-github.js';
 import { formatEpicGrouping } from './lib/audit-to-stories/epic-grouping-directive.js';
-import { withFingerprints } from './lib/audit-to-stories/finding-adapter.js';
-import { groupFindings } from './lib/audit-to-stories/group-findings.js';
 import {
-  loadIssuesFile,
-  normaliseIssueHit,
-} from './lib/audit-to-stories/issues-file.js';
+  loadProvider,
+  loadProviderOrNull,
+} from './lib/audit-to-stories/provider-adapter.js';
 import {
-  parseAuditReports,
-  readSeverityTally,
-} from './lib/audit-to-stories/parse-audit-md.js';
+  crossCheckReports,
+  reportFailureWarning,
+} from './lib/audit-to-stories/report-cross-check.js';
+import {
+  buildPlan,
+  collectReportPaths,
+  DEFAULT_GLOB,
+  dedupDegradedWarning,
+  dedupIndexDegradedWarning,
+  dedupIndexWarning,
+  dedupSkippedWarning,
+  meetsSeverity,
+} from './lib/audit-to-stories/scan.js';
 import { buildPlanSeedMarkdown } from './lib/audit-to-stories/seed-from-findings.js';
-import { wireAuditStoryEdges } from './lib/audit-to-stories/wire-dependencies.js';
+import { parseIssueMap, wireEdges } from './lib/audit-to-stories/wire-edges.js';
 import { runAsCli } from './lib/cli-utils.js';
-import { searchSemanticCandidates } from './lib/findings/semantic-issue-search.js';
-import {
-  normalizeSeverity,
-  SEVERITIES,
-  SEVERITY_RANK,
-} from './lib/findings/severity.js';
-import { Logger } from './lib/Logger.js';
+import { normalizeSeverity, SEVERITIES } from './lib/findings/severity.js';
 import { parse as parseStoryBody } from './lib/story-body/story-body.js';
-
-const DEFAULT_GLOB = 'temp/audits/audit-results/audit-*-results.md';
-const FAN_OUT_REPORT = 'audit-fan-out-results.md';
-
-/**
- * Does `finding` clear the `threshold` floor? An unparsed severity ranks below
- * every real floor.
- *
- * @param {{ severity?: string }} finding
- * @param {string} [threshold] — a canonical level, `'all'`, or falsy for no floor.
- * @returns {boolean}
- */
-function meetsSeverity(finding, threshold) {
-  if (!threshold || threshold === 'all') return true;
-  const minRank = SEVERITY_RANK[threshold] ?? 0;
-  const fRank = SEVERITY_RANK[finding.severity] ?? -1;
-  return fRank >= minRank;
-}
-
-async function collectReportPaths(pattern) {
-  const matches = [];
-  for await (const entry of glob(pattern)) {
-    if (path.basename(entry) === FAN_OUT_REPORT) continue;
-    matches.push(entry);
-  }
-  return matches.sort();
-}
-
-function readReports(paths) {
-  return paths.map((p) => ({
-    sourceReport: p,
-    markdown: fs.readFileSync(p, 'utf8'),
-  }));
-}
-
-/**
- * Count findings per canonical level, plus a visible `unknown` bucket for an
- * unparsed severity.
- *
- * @param {Array<{ severity?: string }>} findings
- * @returns {Record<string, number>}
- */
-function tallyBySeverity(findings) {
-  const t = {
-    ...Object.fromEntries(SEVERITIES.map((s) => [s, 0])),
-    unknown: 0,
-  };
-  for (const f of findings) {
-    if (Object.hasOwn(t, f.severity)) t[f.severity] += 1;
-    else t.unknown += 1;
-  }
-  return t;
-}
-
-/** The levels a `Severity tally:` line declares; `info` and `unknown` are not comparable. */
-const TALLY_LEVELS = Object.freeze(['critical', 'high', 'medium', 'low']);
-
-/**
- * @param {Array<{ severity?: string }>} findings
- * @returns {{ critical: number, high: number, medium: number, low: number }}
- */
-function comparableTally(findings) {
-  const full = tallyBySeverity(findings);
-  return Object.fromEntries(TALLY_LEVELS.map((level) => [level, full[level]]));
-}
-
-function sameTally(a, b) {
-  return TALLY_LEVELS.every((level) => a[level] === b[level]);
-}
-
-function formatTally(tally) {
-  if (!tally) return '(no Severity tally line)';
-  return `Critical ${tally.critical} / High ${tally.high} / Medium ${tally.medium} / Low ${tally.low}`;
-}
-
-/**
- * One warning per report that maps to no canonical lens, so the fallback
- * label is visible before anything is filed.
- *
- * @param {Array<{ sourceReport: string }>} reports
- * @returns {string[]}
- */
-function customLensWarnings(reports) {
-  return reports
-    .filter((r) => lensFromSourceReport(r.sourceReport) === null)
-    .map(
-      (r) =>
-        `audit lens: ${r.sourceReport} names no canonical lens; its Stories carry audit::${AUDIT_CUSTOM_LENS}.`,
-    );
-}
-
-/**
- * Cross-check the reports, warn on stderr, and throw under
- * `failOnReportFailures` (`--auto`) BEFORE any GitHub write; `--scan`
- * carries the failures on the plan envelope instead.
- *
- * @param {object} params
- * @param {Array<{ sourceReport: string, markdown: string }>} params.reports
- * @param {Array<object>} params.findings — every parsed finding, unfiltered.
- * @param {boolean} [params.allowMissingTally]
- * @param {boolean} [params.failOnReportFailures]
- * @param {{ warn: Function }} params.logger
- * @returns {Array<object>} the failures, for `summary.reportFailures[]`.
- */
-function auditReportFailures({
-  reports,
-  findings,
-  allowMissingTally,
-  failOnReportFailures,
-  logger,
-}) {
-  const { failures, warnings } = crossCheckReports({
-    reports,
-    findings,
-    allowMissingTally,
-  });
-  for (const warning of warnings) logger.warn(warning);
-  if (failures.length === 0) return failures;
-  const message = reportFailureWarning(failures);
-  logger.warn(message);
-  if (failOnReportFailures) {
-    throw new Error(
-      `refusing to file from an unverified report set. ${message}`,
-    );
-  }
-  return failures;
-}
-
-/**
- * Cross-check each report's declared `Severity tally:` line against what the
- * parser extracted — a parser that silently drops findings otherwise looks
- * like a clean report. Failure kinds: `missing-tally` (the only kind
- * `allowMissingTally` downgrades to a warning), `tally-mismatch`,
- * `duplicate-tally` (no single number to check; contradictory, never
- * downgraded), and `unresolved-severity`. Pure; the caller owns stderr.
- *
- * @param {object} params
- * @param {Array<{ sourceReport: string, markdown: string }>} params.reports
- * @param {Array<{ sourceReport: string, severity?: string, title?: string }>} params.findings
- * @param {boolean} [params.allowMissingTally]
- * @returns {{ failures: Array<object>, warnings: string[] }}
- */
-function crossCheckReports({ reports, findings, allowMissingTally }) {
-  const failures = [];
-  const warnings = [];
-  const byReport = new Map(reports.map((r) => [r.sourceReport, []]));
-  for (const finding of findings) {
-    byReport.get(finding.sourceReport)?.push(finding);
-  }
-
-  for (const report of reports) {
-    const own = byReport.get(report.sourceReport) ?? [];
-    const parsed = comparableTally(own);
-    const {
-      tally: reported,
-      matches: tallyLines,
-      duplicate,
-    } = readSeverityTally(report.markdown);
-    const sourceReport = report.sourceReport;
-    const unresolved = own.filter((f) => !f.severity);
-    if (unresolved.length > 0) {
-      failures.push({
-        sourceReport,
-        kind: 'unresolved-severity',
-        reported,
-        parsed,
-        titles: unresolved.map((f) => f.title),
-      });
-    }
-    if (duplicate) {
-      failures.push({
-        sourceReport,
-        kind: 'duplicate-tally',
-        reported: null,
-        parsed,
-        tallyLines,
-      });
-      continue;
-    }
-    if (!reported) {
-      const failure = {
-        sourceReport,
-        kind: 'missing-tally',
-        reported: null,
-        parsed,
-      };
-      if (allowMissingTally) warnings.push(missingTallyWarning(failure));
-      else failures.push(failure);
-      continue;
-    }
-    if (!sameTally(reported, parsed)) {
-      failures.push({ sourceReport, kind: 'tally-mismatch', reported, parsed });
-    }
-  }
-
-  return { failures, warnings };
-}
-
-/**
- * @param {{ sourceReport: string, parsed: object }} failure
- * @returns {string}
- */
-function missingTallyWarning(failure) {
-  return `audit report cross-check: ${failure.sourceReport} declares no "Severity tally:" line — downgraded to a warning by --allow-missing-tally (parsed ${formatTally(failure.parsed)}). --auto ignores that flag and refuses the report.`;
-}
-
-/**
- * One line per failure naming the report and BOTH tallies, so the operator
- * sees which side is wrong.
- *
- * @param {Array<{ sourceReport: string, kind: string, reported: object|null, parsed: object, titles?: string[], tallyLines?: string[] }>} failures
- * @returns {string}
- */
-function reportFailureWarning(failures) {
-  const lines = failures.map((f) => {
-    const titles = f.titles?.length
-      ? ` findings=${f.titles.map((t) => `"${t}"`).join(', ')}`
-      : '';
-    // A duplicate has no single `reported` number; name the competing lines.
-    const declared = f.tallyLines?.length
-      ? ` declared=${f.tallyLines.map((t) => `"${t}"`).join(' | ')}`
-      : '';
-    return `  - ${f.sourceReport} [${f.kind}] reported=${formatTally(f.reported)} parsed=${formatTally(f.parsed)}${titles}${declared}`;
-  });
-  return [
-    `audit report cross-check FAILED for ${failures.length} report(s) — the declared severity tally does not match the parsed findings:`,
-    ...lines,
-    'Every report must carry "Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>" in its Executive Summary, matching its own findings. Fix the report (or re-run the lens) before filing.',
-  ].join('\n');
-}
-
-/**
- * Test-only seam: `AUDIT_TO_STORIES_PROVIDER_FIXTURE` names a module whose
- * default export replaces the whole provider adapter, so the real CLI runs
- * with no network.
- *
- * @returns {Promise<object|null>}
- */
-async function loadFixtureProvider() {
-  const fixturePath = process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
-  if (!fixturePath) return null;
-  const mod = await import(pathToFileURL(fixturePath).href);
-  return mod.default ?? null;
-}
-
-/**
- * Why the live provider could not be adapted. A typed reason lets
- * `--wire-edges`, which cannot degrade, name the missing precondition.
- */
-class ProviderUnavailableError extends Error {
-  /**
-   * @param {'no-config'|'provider-construction-failed'|'no-search-port'} reason
-   * @param {string} detail
-   */
-  constructor(reason, detail) {
-    super(detail);
-    this.name = 'ProviderUnavailableError';
-    this.reason = reason;
-  }
-}
-
-/**
- * List issues once per label (the REST `labels` filter is an AND, we need an
- * OR) and merge them deduplicated. The list endpoint has a far larger
- * rate-limit budget than search.
- *
- * @param {object} provider
- * @param {string[]} labels
- * @returns {Promise<Array<object>>}
- */
-async function listIssuesForLabels(provider, labels) {
-  const seen = new Map();
-  for (const label of labels) {
-    const issues = await provider.listIssuesByLabel({
-      state: 'all',
-      labels: label,
-    });
-    for (const raw of issues ?? []) {
-      const hit = normaliseIssueHit(raw);
-      if (!seen.has(hit.number)) seen.set(hit.number, hit);
-    }
-  }
-  return [...seen.values()];
-}
-
-/**
- * The dedupe module's read ports, adapted here so it holds no provider-shape
- * knowledge.
- *
- * @param {object} provider
- * @param {{ owner: string, repo: string }} coords
- * @returns {{ findIssuesByFingerprint: Function, listAuditIssues: Function,
- *   searchCandidates: Function }}
- */
-function buildDedupPorts(provider, { owner, repo }) {
-  return {
-    async findIssuesByFingerprint(sha) {
-      const hits = await provider.searchIssues({ query: sha, owner, repo });
-      return (hits ?? []).map(normaliseIssueHit);
-    },
-    /**
-     * Every Issue carrying one of the run's `audit::*` labels, for the
-     * fingerprint index. `null` (no list port) falls back to per-finding search.
-     *
-     * @param {string[]} labels
-     * @returns {Promise<Array<object>|null>}
-     */
-    async listAuditIssues(labels) {
-      if (typeof provider.listIssuesByLabel !== 'function') return null;
-      return listIssuesForLabels(provider, labels);
-    },
-    async searchCandidates(finding) {
-      const search = async (query) => {
-        if (!query || query.trim().length === 0) return [];
-        const hits = await provider.searchIssues({ query, owner, repo });
-        return (hits ?? []).map(normaliseIssueHit);
-      };
-      return searchSemanticCandidates(finding, { search });
-    },
-  };
-}
-
-/**
- * The provider's write ports, **bound** — `GitHubProvider` delegates off
- * `this`, so an unbound reference throws. A missing port is omitted, not
- * stubbed, so the wire step's per-port degradation still sees it.
- *
- * @param {object} provider
- * @returns {Record<string, Function>}
- */
-function bindWritePorts(provider) {
-  const ports = {};
-  for (const name of PROVIDER_WRITE_PORTS) {
-    if (typeof provider[name] === 'function') {
-      ports[name] = provider[name].bind(provider);
-    }
-  }
-  return ports;
-}
-
-/** The provider ports `--wire-edges` needs on the far side of the adapter. */
-const PROVIDER_WRITE_PORTS = [
-  'updateTicket',
-  'getTicket',
-  'getDependencyWriteContext',
-];
-
-/**
- * @param {{ createProviderImpl?: Function, resolveConfigImpl?: Function }} seams
- * @returns {Promise<{ config: object, provider: object }>}
- * @throws {ProviderUnavailableError}
- */
-async function constructProvider({ createProviderImpl, resolveConfigImpl }) {
-  let config;
-  try {
-    const resolveConfig =
-      resolveConfigImpl ??
-      (await import('./lib/config-resolver.js')).resolveConfig;
-    config = resolveConfig();
-  } catch (err) {
-    throw new ProviderUnavailableError(
-      'no-config',
-      `resolving the project config failed: ${err.message}`,
-    );
-  }
-  if (!config?.github?.owner || !config?.github?.repo) {
-    throw new ProviderUnavailableError(
-      'no-config',
-      'github.owner and github.repo must both be set in .agentrc.json',
-    );
-  }
-  try {
-    const createProvider =
-      createProviderImpl ??
-      (await import('./lib/provider-factory.js')).createProvider;
-    return { config, provider: createProvider(config) };
-  } catch (err) {
-    throw new ProviderUnavailableError(
-      'provider-construction-failed',
-      `constructing the configured provider failed: ${err.message}`,
-    );
-  }
-}
-
-/**
- * Adapt the configured provider: dedup read ports plus bound write ports.
- *
- * @param {{ createProviderImpl?: Function, resolveConfigImpl?: Function }} [seams]
- * @returns {Promise<object>} the adapter (never null).
- * @throws {ProviderUnavailableError} when no live provider could be adapted.
- */
-async function loadProvider({ createProviderImpl, resolveConfigImpl } = {}) {
-  const fixture = await loadFixtureProvider();
-  if (fixture) return fixture;
-  const { config, provider } = await constructProvider({
-    createProviderImpl,
-    resolveConfigImpl,
-  });
-  if (typeof provider.searchIssues !== 'function') {
-    throw new ProviderUnavailableError(
-      'no-search-port',
-      'the configured provider exposes no searchIssues port',
-    );
-  }
-  return {
-    ...buildDedupPorts(provider, {
-      owner: config.github.owner,
-      repo: config.github.repo,
-    }),
-    ...bindWritePorts(provider),
-  };
-}
-
-/**
- * Soft-fail `loadProvider` for dedup, which degrades to create-only and warns.
- *
- * @param {{ createProviderImpl?: Function, resolveConfigImpl?: Function }} [seams]
- * @returns {Promise<object|null>}
- */
-async function loadProviderOrNull(seams = {}) {
-  try {
-    return await loadProvider(seams);
-  } catch (_) {
-    return null;
-  }
-}
-
-/**
- * Warning for a dedup that did not run: `no-provider-port` (no usable provider
- * — otherwise a silent all-`create` plan) or `disabled` (`--no-provider`).
- *
- * @param {'no-provider-port'|'disabled'} reason
- * @returns {string}
- */
-function dedupSkippedWarning(reason) {
-  if (reason === 'disabled') {
-    return (
-      'dedup skipped (--no-provider): every group is classified "create" ' +
-      'without checking GitHub for existing issues. A re-run may open ' +
-      'duplicates of already-tracked or already-closed findings. Drop ' +
-      '--no-provider to enable fingerprint dedup against real issues.'
-    );
-  }
-  return (
-    'dedup skipped (no provider port): the configured provider exposes no ' +
-    'searchIssues() port, so Phase 6 dedup did NOT run. Every group is ' +
-    'classified "create" and existing/closed issues are NOT checked — a run ' +
-    'that creates Stories from this plan WILL open duplicates of ' +
-    'already-tracked work. Verify `gh auth status` and the github.{owner,repo} ' +
-    'config so a real provider resolves.'
-  );
-}
-
-/**
- * Warning naming each group whose lookup could not complete (422, exhausted
- * rate limit) and so degraded to `create` unchecked.
- *
- * @param {Array<{ group: string, reason: string }>} entries
- * @returns {string}
- */
-function dedupDegradedWarning(entries) {
-  const lines = (entries ?? []).map((e) => `  - ${e.group}: ${e.reason}`);
-  return (
-    `dedup degraded for ${lines.length} group(s): their GitHub lookup could ` +
-    'not complete, so they are classified "create" WITHOUT a dedup check. A ' +
-    'run that creates Stories from this plan may open duplicates of these ' +
-    `groups — verify each by hand before opening:\n${lines.join('\n')}`
-  );
-}
-
-/**
- * Always emitted for `--issues-file`: the corpus size separates a real dedup
- * from one that merely looks checked. Zero is ambiguous (first sweep or broken
- * fetch), so the operator decides.
- *
- * @param {{ source?: string, size?: number }} dedupIndex
- * @returns {string}
- */
-function dedupIndexWarning({ size = 0 } = {}) {
-  if (size === 0) {
-    return (
-      'dedup index: 0 issues supplied via --issues-file. Dedup DID run and ' +
-      'every group is correctly "create" — but that is also what a fetch that ' +
-      'returned nothing looks like. If audit issues already exist, the fetch ' +
-      'that wrote this file is broken and this run will re-file them.'
-    );
-  }
-  return `dedup index: ${size} issue(s) supplied via --issues-file; every exact-fingerprint lookup was answered from it.`;
-}
-
-/**
- * Warning for a failed index pre-fetch; dedup falls back to per-finding search.
- *
- * @param {string} reason
- * @returns {string}
- */
-function dedupIndexDegradedWarning(reason) {
-  return (
-    `dedup index unavailable: ${reason}. Dedup fell back to a per-finding ` +
-    'search, which is slower and rate-limited — if those searches also fail, ' +
-    'every affected group is classified "create" WITHOUT a dedup check.'
-  );
-}
-
-/**
- * Classify every group against GitHub and warn on stderr whichever way it
- * went. A host-supplied corpus is a dedup source on its own, so
- * `--no-provider --issues-file` (the `gh`-less host) still dedups; only with
- * neither a provider nor a corpus is every group `create`.
- *
- * @param {{ groups: Array<object>, useProvider?: boolean,
- *   issues?: Array<object>|null }} params
- * @param {{ loadProviderImpl: Function, classifyGroupsImpl: Function,
- *   logger: { warn: Function } }} deps
- * @returns {Promise<{ classifications: Array<object>, summary: object,
- *   dedupApplied: boolean }>}
- */
-async function runDedupPhase(
-  { groups, useProvider, issues },
-  { loadProviderImpl, classifyGroupsImpl, logger },
-) {
-  const provider = useProvider ? await loadProviderImpl() : null;
-  if (!provider && !issues) {
-    logger.warn(
-      dedupSkippedWarning(useProvider ? 'no-provider-port' : 'disabled'),
-    );
-    return {
-      classifications: groups.map((group) => ({
-        group,
-        action: 'create',
-        matchedIssues: [],
-        matchedFingerprints: [],
-      })),
-      summary: { create: groups.length, skipOpen: 0, skipReoccurring: 0 },
-      dedupApplied: false,
-    };
-  }
-
-  const { classifications, summary } = await classifyGroupsImpl({
-    groups,
-    provider,
-    searchCandidates: provider?.searchCandidates,
-    listAuditIssues: provider?.listAuditIssues,
-    issues,
-  });
-  for (const warning of dedupPhaseWarnings({ issues, summary })) {
-    logger.warn(warning);
-  }
-  return { classifications, summary, dedupApplied: true };
-}
-
-/**
- * @param {{ issues?: Array<object>|null, summary: object }} params
- * @returns {string[]}
- */
-function dedupPhaseWarnings({ issues, summary }) {
-  const warnings = [];
-  if (issues) warnings.push(dedupIndexWarning(summary.dedupIndex));
-  if (summary.dedupDegraded?.indexPrefetch) {
-    warnings.push(
-      dedupIndexDegradedWarning(summary.dedupDegraded.indexPrefetch),
-    );
-  }
-  if (summary.dedupDegraded?.count > 0) {
-    warnings.push(dedupDegradedWarning(summary.dedupDegraded.groups));
-  }
-  return warnings;
-}
-
-/**
- * Scan → group → dedup. Cross-run memory is the Issues' provenance footers,
- * which dedup reads from live state — nothing is persisted here.
- *
- * @param {{ glob?: string, severity?: string, useProvider?: boolean,
- *   issuesFile?: string }} params
- * @param {{
- *   collectReportPathsImpl?: typeof collectReportPaths,
- *   readReportsImpl?: typeof readReports,
- *   loadProviderImpl?: typeof loadProviderOrNull,
- *   classifyGroupsImpl?: typeof classifyGroupsAgainstGitHub,
- *   loadIssuesFileImpl?: typeof loadIssuesFile,
- *   logger?: { warn: Function },
- * }} [deps]
- * @returns {Promise<object>} the plan envelope.
- */
-async function buildPlan(
-  {
-    glob: pattern,
-    severity,
-    useProvider,
-    issuesFile,
-    allowMissingTally,
-    failOnReportFailures,
-  },
-  deps = {},
-) {
-  const {
-    collectReportPathsImpl = collectReportPaths,
-    readReportsImpl = readReports,
-    loadProviderImpl = loadProviderOrNull,
-    classifyGroupsImpl = classifyGroupsAgainstGitHub,
-    loadIssuesFileImpl = loadIssuesFile,
-    logger = Logger,
-  } = deps;
-  // Before reading reports: an unusable corpus is a usage error, not a fallback.
-  const issues = issuesFile ? loadIssuesFileImpl(issuesFile) : null;
-  const reportPaths = await collectReportPathsImpl(pattern ?? DEFAULT_GLOB);
-  if (reportPaths.length === 0) {
-    return {
-      generatedAt: new Date().toISOString(),
-      sourceReports: [],
-      severityThreshold: severity ?? 'all',
-      findings: [],
-      groups: [],
-      edges: [],
-      classifications: [],
-      summary: {
-        totalFindings: 0,
-        filtered: 0,
-        create: 0,
-        skipOpen: 0,
-        skipReoccurring: 0,
-        reportFailures: [],
-      },
-    };
-  }
-
-  const reports = readReportsImpl(reportPaths);
-  const allFindings = parseAuditReports(reports, { repoRoot: process.cwd() });
-  const reportFailures = auditReportFailures({
-    reports,
-    findings: allFindings,
-    allowMissingTally,
-    failOnReportFailures,
-    logger,
-  });
-  const filtered = allFindings.filter((f) => meetsSeverity(f, severity));
-  // An unresolved severity is a report defect (tallied, never grouped).
-  const stamped = withFingerprints(filtered.filter((f) => Boolean(f.severity)));
-  const { groups, edges } = groupFindings(stamped);
-
-  const { classifications, summary, dedupApplied } = await runDedupPhase(
-    { groups, useProvider, issues },
-    { loadProviderImpl, classifyGroupsImpl, logger },
-  );
-  for (const warning of customLensWarnings(reports)) logger.warn(warning);
-
-  return {
-    generatedAt: new Date().toISOString(),
-    sourceReports: reportPaths,
-    severityThreshold: severity ?? 'all',
-    findings: stamped,
-    groups,
-    edges,
-    classifications,
-    summary: {
-      totalFindings: allFindings.length,
-      filtered: filtered.length,
-      tally: tallyBySeverity(filtered),
-      reportFailures,
-      dedupApplied,
-      ...summary,
-    },
-  };
-}
 
 function loadPlan(planPath) {
   if (!planPath) throw new Error('--plan <path> is required');
@@ -817,107 +147,6 @@ function buildAndGateStories(eligible, edges) {
   return built;
 }
 
-/**
- * The unmet precondition, keyed by `loadProvider`'s refusal reason.
- * `--wire-edges` cannot degrade, so its error must name which one.
- */
-const WIRE_EDGES_PRECONDITIONS = {
-  'no-config': 'github.owner and github.repo are not both set in .agentrc.json',
-  'provider-construction-failed':
-    'the configured provider could not be constructed — check GH_TOKEN / gh auth',
-  'no-search-port': 'the configured provider exposes no issue ports',
-  'fixture-no-write-port':
-    'AUDIT_TO_STORIES_PROVIDER_FIXTURE names a fixture provider with no updateTicket port',
-};
-
-/**
- * @param {string} reason  A `ProviderUnavailableError.reason`, `'fixture-no-write-port'`,
- *   or `'unknown'` for a refusal that carried no reason at all.
- * @param {string} [detail]
- * @returns {Error}
- */
-function wireEdgesPreconditionError(reason, detail) {
-  const named =
-    WIRE_EDGES_PRECONDITIONS[reason] ??
-    `the provider could not be loaded (${reason})`;
-  return new Error(
-    '--wire-edges needs a provider exposing updateTicket to rewrite the ' +
-      `Story bodies with their \`blocked by #N\` footers, but ${named}.` +
-      (detail ? ` [${detail}]` : ''),
-  );
-}
-
-/**
- * Second pass after `--emit-stories`: given the opened `groupKey →
- * issueNumber` map, re-render each Story with `blocked by #N` footers, mirror
- * them as native `blocked_by`. Writes nothing to disk.
- *
- * @param {object} params
- * @param {object} params.plan   A `--scan` plan envelope.
- * @param {Record<string, number>} params.issueByGroupKey
- * @param {object} [deps]
- * @param {Function} [deps.loadProviderImpl]
- * @param {Function} [deps.wireImpl]
- * @returns {Promise<object>} the wiring summary.
- */
-async function wireEdges({ plan, issueByGroupKey }, deps = {}) {
-  const { loadProviderImpl = loadProvider, wireImpl = wireAuditStoryEdges } =
-    deps;
-  const groups = (plan.classifications ?? [])
-    .filter((c) => c.action === 'create')
-    .map((c) => c.group);
-
-  let provider;
-  try {
-    provider = await loadProviderImpl();
-  } catch (err) {
-    throw wireEdgesPreconditionError(err.reason ?? 'unknown', err.message);
-  }
-  if (typeof provider?.updateTicket !== 'function') {
-    throw wireEdgesPreconditionError('fixture-no-write-port');
-  }
-  return wireImpl({
-    groups,
-    edges: plan.edges ?? [],
-    issueByGroupKey,
-    provider,
-    updateBody: (issueNumber, body) =>
-      provider.updateTicket(issueNumber, { body }),
-  });
-}
-
-/**
- * `--ids`: inline JSON `{ groupKey: issueNumber }` or a path to one.
- *
- * @param {string|undefined} raw
- * @returns {Record<string, number>}
- */
-function parseIssueMap(raw) {
-  if (!raw) {
-    throw new Error(
-      '--wire-edges requires --ids \'{"<groupKey>": <issueNumber>, ...}\' ' +
-        '(or a path to a JSON file with that shape) — the issue numbers the ' +
-        'create pass opened. Without them there is nothing to resolve the ' +
-        'group edges against.',
-    );
-  }
-  const text = raw.trimStart().startsWith('{')
-    ? raw
-    : fs.readFileSync(raw, 'utf8');
-  const parsed = JSON.parse(text);
-  const out = {};
-  for (const [key, value] of Object.entries(parsed)) {
-    const n = Number(value);
-    if (!Number.isInteger(n) || n <= 0) {
-      throw new Error(
-        `--ids: "${key}" maps to ${JSON.stringify(value)}, which is not a positive issue number.`,
-      );
-    }
-    out[key] = n;
-  }
-  return out;
-}
-
 function persist(text, outPath) {
   if (!outPath) {
     process.stdout.write(text);
@@ -965,6 +194,104 @@ function validateSeverityFlag(raw) {
   return level;
 }
 
+const CLI_OPTIONS = {
+  scan: { type: 'boolean' },
+  auto: { type: 'boolean' },
+  'dry-run': { type: 'boolean' },
+  'emit-plan-seed': { type: 'boolean' },
+  'emit-stories': { type: 'boolean' },
+  'wire-edges': { type: 'boolean' },
+  ids: { type: 'string' },
+  glob: { type: 'string' },
+  severity: { type: 'string' },
+  plan: { type: 'string' },
+  out: { type: 'string' },
+  'no-provider': { type: 'boolean' },
+  'issues-file': { type: 'string' },
+  'allow-missing-tally': { type: 'boolean' },
+  json: { type: 'boolean' },
+};
+
+/**
+ * @param {string[]} argv
+ * @returns {Record<string, string|boolean|undefined>}
+ */
+function parseCliValues(argv) {
+  const { values } = parseArgs({
+    args: argv,
+    options: CLI_OPTIONS,
+    // Strict: a retired flag (the 2.70 ledger pair) must error, not be
+    // silently ignored by a sweep that still passes it.
+    strict: true,
+  });
+  values.severity = validateSeverityFlag(values.severity);
+  return values;
+}
+
+const json = (value) => JSON.stringify(value, null, 2);
+
+/**
+ * The sub-command table, in precedence order: `[flag, render, newlineOnStdout]`.
+ *
+ * @param {Record<string, string|boolean|undefined>} values
+ * @param {object} impls — the resolved `runAuditToStories` seams.
+ * @returns {Array<[string, () => Promise<string>|string, boolean]>}
+ */
+function buildSubcommands(values, impls) {
+  const useProvider = !values['no-provider'];
+  const runAutoSummary = async () =>
+    (
+      await impls.runAutoImpl({
+        glob: values.glob,
+        severity: values.severity,
+        dryRun: values['dry-run'],
+        useProvider,
+        issuesFile: values['issues-file'],
+      })
+    ).summary;
+
+  const scanPlan = () =>
+    impls.buildPlanImpl({
+      glob: values.glob,
+      severity: values.severity,
+      useProvider,
+      issuesFile: values['issues-file'],
+      allowMissingTally: values['allow-missing-tally'],
+    });
+
+  const seedMarkdown = () => {
+    const plan = impls.loadPlanImpl(values.plan);
+    return impls.buildPlanSeedMarkdownImpl({
+      groups: plan.groups ?? [],
+      findings: plan.findings ?? [],
+      sourceReports: plan.sourceReports ?? [],
+    });
+  };
+
+  const emittedStories = () => {
+    const plan = impls.loadPlanImpl(values.plan);
+    const eligible = (plan.classifications ?? [])
+      .filter((c) => c.action === 'create')
+      .map((c) => c.group);
+    const built = impls.buildAndGateStoriesImpl(eligible, plan.edges ?? []);
+    return values.json ? json(built) : renderStoryDrafts(built);
+  };
+
+  const wiredEdges = () =>
+    impls.wireEdgesImpl({
+      plan: impls.loadPlanImpl(values.plan),
+      issueByGroupKey: impls.parseIssueMapImpl(values.ids),
+    });
+
+  return [
+    ['auto', async () => json(await runAutoSummary()), true],
+    ['scan', async () => json(await scanPlan()), true],
+    ['emit-plan-seed', () => seedMarkdown(), false],
+    ['emit-stories', () => emittedStories(), true],
+    ['wire-edges', async () => json(await wiredEdges()), true],
+  ];
+}
+
 /**
  * The CLI core: dispatch one sub-command and persist its output.
  *
@@ -995,86 +322,16 @@ export async function runAuditToStories(
     persistImpl = persist,
     stdout = process.stdout,
   } = deps;
-  const { values } = parseArgs({
-    args: argv,
-    options: {
-      scan: { type: 'boolean' },
-      auto: { type: 'boolean' },
-      'dry-run': { type: 'boolean' },
-      'emit-plan-seed': { type: 'boolean' },
-      'emit-stories': { type: 'boolean' },
-      'wire-edges': { type: 'boolean' },
-      ids: { type: 'string' },
-      glob: { type: 'string' },
-      severity: { type: 'string' },
-      plan: { type: 'string' },
-      out: { type: 'string' },
-      'no-provider': { type: 'boolean' },
-      'issues-file': { type: 'string' },
-      'allow-missing-tally': { type: 'boolean' },
-      json: { type: 'boolean' },
-    },
-    // Strict: a retired flag (the 2.70 ledger pair) must error, not be
-    // silently ignored by a sweep that still passes it.
-    strict: true,
+  const values = parseCliValues(argv);
+  const subcommands = buildSubcommands(values, {
+    buildPlanImpl,
+    runAutoImpl,
+    loadPlanImpl,
+    buildAndGateStoriesImpl,
+    buildPlanSeedMarkdownImpl,
+    wireEdgesImpl,
+    parseIssueMapImpl,
   });
-
-  values.severity = validateSeverityFlag(values.severity);
-
-  const json = (value) => JSON.stringify(value, null, 2);
-
-  const runAutoSummary = async () =>
-    (
-      await runAutoImpl({
-        glob: values.glob,
-        severity: values.severity,
-        dryRun: values['dry-run'],
-        useProvider: !values['no-provider'],
-        issuesFile: values['issues-file'],
-      })
-    ).summary;
-
-  const scanPlan = () =>
-    buildPlanImpl({
-      glob: values.glob,
-      severity: values.severity,
-      useProvider: !values['no-provider'],
-      issuesFile: values['issues-file'],
-      allowMissingTally: values['allow-missing-tally'],
-    });
-
-  const seedMarkdown = () => {
-    const plan = loadPlanImpl(values.plan);
-    return buildPlanSeedMarkdownImpl({
-      groups: plan.groups ?? [],
-      findings: plan.findings ?? [],
-      sourceReports: plan.sourceReports ?? [],
-    });
-  };
-
-  const emittedStories = () => {
-    const plan = loadPlanImpl(values.plan);
-    const eligible = (plan.classifications ?? [])
-      .filter((c) => c.action === 'create')
-      .map((c) => c.group);
-    const built = buildAndGateStoriesImpl(eligible, plan.edges ?? []);
-    return values.json ? json(built) : renderStoryDrafts(built);
-  };
-
-  const wiredEdges = () =>
-    wireEdgesImpl({
-      plan: loadPlanImpl(values.plan),
-      issueByGroupKey: parseIssueMapImpl(values.ids),
-    });
-
-  // [flag, render, newlineOnStdout]
-  const subcommands = [
-    ['auto', async () => json(await runAutoSummary()), true],
-    ['scan', async () => json(await scanPlan()), true],
-    ['emit-plan-seed', () => seedMarkdown(), false],
-    ['emit-stories', () => emittedStories(), true],
-    ['wire-edges', async () => json(await wiredEdges()), true],
-  ];
 
   const entry = subcommands.find(([flag]) => values[flag]);
   if (!entry) {
