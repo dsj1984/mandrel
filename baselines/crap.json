@@ -11262,10 +11262,20 @@
       "renderKind": 5.072886297376093
     },
     "scripts/run-coverage.js": {
-      "<anon runCoveragePipeline/flatMap(p)#0>": 1,
-      "<anon runCoveragePipeline/flatMap(p)#1>": 1,
+      "<anon parseCoverageArgv/flags.filter(a)#0>": 1,
+      "<anon parseCoverageArgv/parsed.argv.filter(a)#0>": 1,
+      "<anon reportAndGate/flatMap(p)#0>": 1,
+      "<anon reportAndGate/flatMap(p)#1>": 1,
+      "<anon runAsCli()#0>": 1,
       "buildCoverageTestArgs": 1,
-      "runCoveragePipeline": 5
+      "parseCoverageArgv": 4,
+      "reportAndGate": 3,
+      "resolveMode": 1,
+      "runCoveragePipeline": 5,
+      "runReportOnly": 3,
+      "runSuite": 1,
+      "scoreRun": 3,
+      "testShardArgs": 2
     },
     "scripts/run-lint.js": {
       "<anon nodeGate(name,script)#0>": 1,
