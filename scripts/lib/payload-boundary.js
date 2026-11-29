@@ -19,9 +19,12 @@
  *     hooks. The CLI's own file never vouches for itself, and
  *     `source-classifier.js`'s basename inventory is a catalogue of every CLI,
  *     not evidence that any one is used.
- *  2. **No file under `.agents/` imports a module outside `.agents/`.** Moved
- *     code may import the payload; the payload must never import moved code,
- *     or a consumer checkout would carry an import that cannot resolve.
+ *  2. **No shipped file imports a module that does not ship.** The shipped
+ *     trees are `.agents/`, `bin/` and `lib/`. A file under `bin/` or `lib/`
+ *     may import any of the three, which travel together in the package; a
+ *     file under `.agents/` may import only `.agents/`, because that tree is
+ *     materialized alone into a consumer checkout. Moved code may import the
+ *     payload; the payload must never import moved code.
  *
  * Pure over an injected `fsImpl` (`docs/contributing/test-seams.md` rule 1),
  * so the suite drives both rules against a planted tree.
@@ -62,6 +65,11 @@ const CONSUMER_SURFACE_ROOTS = Object.freeze([
   '.agents/scripts',
   'bin',
   'lib',
+]);
+
+/** Trees that ship: the first segment of every consumer surface root. */
+const SHIPPED_DIRS = Object.freeze([
+  ...new Set(CONSUMER_SURFACE_ROOTS.map((root) => root.split('/')[0])),
 ]);
 
 const SOURCE_EXT = /\.(?:m|c)?js$/;
@@ -175,23 +183,30 @@ function findUnnamedClis({ clis, surfaces }) {
   });
 }
 
+/** True when repo-relative `target` is `dir` or lies under it. */
+function isUnder(target, dir) {
+  return target === dir || target.startsWith(`${dir}/`);
+}
+
 /**
- * Rule 2: imports under `.agents/` that resolve outside `.agents/`.
+ * Rule 2: relative imports in shipped files that resolve to a tree the file
+ * does not ship with.
  *
  * @param {{ files: Array<{ path: string, text: string }> }} input
- *   payload source files, comment-stripped
+ *   shipped source files, comment-stripped
  * @returns {Array<{ file: string, specifier: string }>}
  */
 function findEscapingImports({ files }) {
   const escapes = [];
   for (const { path: rel, text } of files) {
+    const allowed = isUnder(rel, PAYLOAD_DIR) ? [PAYLOAD_DIR] : SHIPPED_DIRS;
     for (const m of text.matchAll(IMPORT_RE)) {
       const specifier = m[2] ?? m[4] ?? m[6] ?? m[8];
       if (!specifier.startsWith('.')) continue;
       const target = path.posix.normalize(
         path.posix.join(path.posix.dirname(rel), specifier),
       );
-      if (target !== PAYLOAD_DIR && !target.startsWith(`${PAYLOAD_DIR}/`)) {
+      if (!allowed.some((dir) => isUnder(target, dir))) {
         escapes.push({ file: rel, specifier });
       }
     }
@@ -208,7 +223,9 @@ function findEscapingImports({ files }) {
 export function checkPayloadBoundary({ repoRoot, fsImpl = fs }) {
   const clis = listTopLevelClis({ repoRoot, fsImpl });
   const surfaces = collectConsumerSurfaces({ repoRoot, fsImpl });
-  const payloadSources = listFiles(repoRoot, PAYLOAD_DIR, fsImpl)
+  const shippedSources = SHIPPED_DIRS.flatMap((dir) =>
+    listFiles(repoRoot, dir, fsImpl),
+  )
     .filter((rel) => SOURCE_EXT.test(rel) && !isTestPath(rel))
     .map((rel) => ({
       path: rel,
@@ -219,7 +236,7 @@ export function checkPayloadBoundary({ repoRoot, fsImpl = fs }) {
   return {
     clis: clis.length,
     unnamed: findUnnamedClis({ clis, surfaces }),
-    escapes: findEscapingImports({ files: payloadSources }),
+    escapes: findEscapingImports({ files: shippedSources }),
   };
 }
 
@@ -240,8 +257,8 @@ export function renderPayloadBoundaryReport({ clis, unnamed, escapes }) {
   }
   for (const { file, specifier } of escapes) {
     lines.push(
-      `✗ ${file} imports ${specifier}, which resolves outside .agents/ — a ` +
-        'consumer checkout cannot resolve it.',
+      `✗ ${file} imports ${specifier}, which resolves outside what ships ` +
+        'with it — a consumer install cannot resolve it.',
     );
   }
   const ok = unnamed.length === 0 && escapes.length === 0;
