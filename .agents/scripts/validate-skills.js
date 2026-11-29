@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { parseStandardCliArgs } from './lib/cli/standard-args.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { Logger } from './lib/Logger.js';
+import { PROJECT_ROOT } from './lib/project-root.js';
 import { parseSkill } from './lib/skills/parse-skill.js';
 import {
   auditIndex,
@@ -29,11 +30,6 @@ import { toPosix } from './lib/util/paths.js';
 const MIN_CAPSULE_BULLETS = 5;
 const MAX_CAPSULE_BULLETS = 12;
 
-function defaultRepoRoot() {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(here, '..', '..');
-}
-
 export function parseArgs(argv) {
   // Help is handled before the shared parser, which does not model it.
   if (argv.some((t) => t === '--help' || t === '-h')) {
@@ -47,63 +43,28 @@ export function parseArgs(argv) {
 }
 
 /**
- * Load the skill frontmatter schema from the in-repo schemas directory.
- * Falls back to the script-relative path when the repo root override
- * does not carry its own schema copy (fixture trees reuse the real one).
+ * Load a schema from the repo root's `.agents/schemas/`, falling back to
+ * this script's own copy when a fixture root carries none.
  */
-function loadSkillSchema(repoRoot) {
-  const candidate = path.join(
-    repoRoot,
-    '.agents',
-    'schemas',
-    'skill.schema.json',
-  );
-  if (fs.existsSync(candidate)) {
-    return JSON.parse(fs.readFileSync(candidate, 'utf8'));
-  }
-  const fallback = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '..',
-    'schemas',
-    'skill.schema.json',
-  );
-  return JSON.parse(fs.readFileSync(fallback, 'utf8'));
+function loadSchema(repoRoot, fileName) {
+  const candidate = path.join(repoRoot, '.agents', 'schemas', fileName);
+  const source = fs.existsSync(candidate)
+    ? candidate
+    : fileURLToPath(new URL(`../schemas/${fileName}`, import.meta.url));
+  return JSON.parse(fs.readFileSync(source, 'utf8'));
 }
 
-function loadManifestSchema(repoRoot) {
-  const candidate = path.join(
-    repoRoot,
-    '.agents',
-    'schemas',
-    'skills-index.schema.json',
-  );
-  if (fs.existsSync(candidate)) {
-    return JSON.parse(fs.readFileSync(candidate, 'utf8'));
-  }
-  const fallback = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '..',
-    'schemas',
-    'skills-index.schema.json',
-  );
-  return JSON.parse(fs.readFileSync(fallback, 'utf8'));
-}
-
-/** One option bag for both skill-schema validators. */
-function createSkillsAjv() {
-  return createAjv({ allErrors: true, strict: false });
+function compileSchema(repoRoot, fileName) {
+  const ajv = createAjv({ allErrors: true, strict: false });
+  return ajv.compile(loadSchema(repoRoot, fileName));
 }
 
 function buildValidator(repoRoot) {
-  const ajv = createSkillsAjv();
-  const schema = loadSkillSchema(repoRoot);
-  return ajv.compile(schema);
+  return compileSchema(repoRoot, 'skill.schema.json');
 }
 
 function buildManifestValidator(repoRoot) {
-  const ajv = createSkillsAjv();
-  const schema = loadManifestSchema(repoRoot);
-  return ajv.compile(schema);
+  return compileSchema(repoRoot, 'skills-index.schema.json');
 }
 
 /**
@@ -172,7 +133,7 @@ export function run({ argv = [], repoRoot } = {}) {
   }
   const root = parsed.root
     ? path.resolve(parsed.root)
-    : (repoRoot ?? defaultRepoRoot());
+    : (repoRoot ?? PROJECT_ROOT);
   const validateFrontmatter = buildValidator(root);
   const validateManifest = buildManifestValidator(root);
   const indexInfo = readIndex(root);
