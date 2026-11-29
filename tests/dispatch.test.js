@@ -753,6 +753,35 @@ describe('launch options (model and effort)', () => {
     assert.equal(fired.code, 0);
     assert.deepEqual(fired.envelope.launchOptions, expected);
   });
+
+  it('a failed record write on a cloud fire keeps the label and reports the session to archive', async () => {
+    const board = makeDispatchBoard([ready(7)]);
+    const url = 'https://claude.ai/code/session_1';
+    const { code, envelope } = await runWith(
+      board,
+      ['--env', 'cloud', '7'],
+      withEnvironments({
+        cloud: { target: 'claude-cloud', routine: 'trig_abc', tokenEnv: 'TOK' },
+      }),
+      {
+        env: { TOK: 'secret' },
+        launchCloudImpl: async ({ storyId }) => ({
+          storyId,
+          environment: 'cloud',
+          sessionUrl: url,
+        }),
+        writeRecordImpl: () => {
+          throw new Error('EACCES');
+        },
+      },
+    );
+    assert.equal(code, 1);
+    assert.equal(envelope.reason, 'record-failed');
+    assert.equal(envelope.sessionUrl, url);
+    assert.match(envelope.detail, /EACCES.*Archive it at/);
+    assert.deepEqual(board.kills, []);
+    assert.ok(board.store.get(7).labels.includes('env::cloud'));
+  });
 });
 
 describe('usage errors', () => {

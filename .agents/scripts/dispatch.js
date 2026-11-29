@@ -269,30 +269,36 @@ async function launch({ ctx, verdict, storyId }) {
     }
     return { ok: false, ...head, ...launchFailureFields(err) };
   }
-  const failure = await recordLaunch({ ctx, verdict, storyId, record, label });
-  return failure
-    ? { ok: false, ...head, ...failure }
-    : { ok: true, ...head, ...launchedFields(record) };
+  return recordLaunch({ ctx, verdict, storyId, record, label, head });
 }
 
-/**
- * Write the record; without one nothing can stop the run, so a failed write
- * stops it and takes the claim back.
- *
- * @returns {Promise<{ reason: string, detail: string }|null>}
- */
-async function recordLaunch({ ctx, verdict, storyId, record, label }) {
+/** The launch envelope once the record is written, or the failed write's. */
+async function recordLaunch({ ctx, record, head, ...rest }) {
   try {
     ctx.deps.writeRecordImpl(record, { config: ctx.config });
-    return null;
+    return { ok: true, ...head, ...launchedFields(record) };
   } catch (err) {
-    if (record.pid) ctx.deps.stopImpl(record.pid);
-    if (verdict.applyLabel) await unlabel(ctx.provider, storyId, label);
-    return {
-      reason: 'record-failed',
-      detail: `The dispatch record could not be written (${err?.message ?? err}); the launched process was stopped.`,
-    };
+    const why = `The dispatch record could not be written (${err?.message ?? err})`;
+    const fields = record.pid
+      ? await abandonLocal({ ctx, record, why, ...rest })
+      : keptCloudSession(record, why);
+    return { ok: false, ...head, reason: 'record-failed', ...fields };
   }
+}
+
+/** Without a record nothing can stop the run: stop it and take the claim back. */
+async function abandonLocal({ ctx, record, why, verdict, storyId, label }) {
+  ctx.deps.stopImpl(record.pid);
+  if (verdict.applyLabel) await unlabel(ctx.provider, storyId, label);
+  return { detail: `${why}; the launched process was stopped.` };
+}
+
+/** A fired session cannot be stopped, so the claim stays with it. */
+function keptCloudSession(record, why) {
+  return {
+    sessionUrl: record.sessionUrl,
+    detail: `${why}; the env:: label is kept because the session keeps running. Archive it at ${record.sessionUrl}, then run --stop.`,
+  };
 }
 
 async function stop({ ctx, verdict, storyId, story }) {
