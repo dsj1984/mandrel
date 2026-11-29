@@ -489,19 +489,9 @@ export async function collectAndConfirm(state) {
  */
 export async function provisionResources(state, deps = {}) {
   const execImpl = deps.exec ?? exec;
-  const skipGithub = Boolean(state.flags['skip-github']);
-
-  const git = ensureGitInitialized(state);
-  if (!git.ok) {
-    Logger.error(`[Bootstrap] git initialization failed: ${git.error}`);
-    return { ok: false, exit: 1 };
-  }
-  if (!git.initialized && !git.committed) {
-    Logger.info('[Bootstrap] git already initialized — leaving as-is.');
-  }
-
-  const { newRepo, newProject } = state.creation;
-  if (skipGithub) {
+  if (!initLocalGit(state)) return { ok: false, exit: 1 };
+  if (state.flags['skip-github']) {
+    const { newRepo, newProject } = state.creation;
     if (newRepo || newProject) {
       Logger.info(
         '[Bootstrap] --skip-github set; not creating the GitHub repo/project.',
@@ -509,17 +499,33 @@ export async function provisionResources(state, deps = {}) {
     }
     return { ok: true, payload: {} };
   }
+  if (!(await provisionGithub(state, execImpl))) return { ok: false, exit: 1 };
+  return { ok: true, payload: {} };
+}
 
-  if (!(await provisionGithubRepo(state, execImpl)))
-    return { ok: false, exit: 1 };
-  if (newProject && !(await provisionGithubProject(state, execImpl))) {
-    return { ok: false, exit: 1 };
+/** Init the local repo and its first commit; false on failure. */
+function initLocalGit(state) {
+  const git = ensureGitInitialized(state);
+  if (!git.ok) {
+    Logger.error(`[Bootstrap] git initialization failed: ${git.error}`);
+    return false;
   }
+  if (!git.initialized && !git.committed) {
+    Logger.info('[Bootstrap] git already initialized — leaving as-is.');
+  }
+  return true;
+}
+
+/** Repo, board, then the link between them; false on a failed create. */
+async function provisionGithub(state, execImpl) {
+  const { newRepo, newProject } = state.creation;
+  if (!(await provisionGithubRepo(state, execImpl))) return false;
+  if (!(await provisionGithubProject(state, execImpl))) return false;
   if (!newRepo && !newProject) {
     Logger.info('[Bootstrap] No new GitHub resources needed.');
   }
   await ensureProjectLinked(state, execImpl);
-  return { ok: true, payload: {} };
+  return true;
 }
 
 /** Create the new repo, or wire `origin` to an existing one; false on failure. */
@@ -539,6 +545,7 @@ async function provisionGithubRepo(state, execImpl) {
 
 /** Create (or adopt) the typed board; false on failure. */
 async function provisionGithubProject(state, execImpl) {
+  if (!state.creation.newProject) return true;
   try {
     await createGithubProject(state, execImpl);
     state.creation.newProject = false;

@@ -227,3 +227,19 @@ export function foreignHeldReasonFor(foreignHeld) {
     `lease clears (their run lands, or you --steal it after confirming it is dead).`
   );
 }
+
+/**
+ * The one-line reason a non-zero beat logs, most fundamental first.
+ *
+ * @param {object} envelope
+ * @returns {string}
+ */
+export function failureReason(envelope) {
+  return (
+    envelope.inputError ??
+    envelope.cycleError ??
+    envelope.blockedReason ??
+    envelope.wedged?.reason ??
+    'error'
+  );
+}

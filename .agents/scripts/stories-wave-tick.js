@@ -33,6 +33,7 @@ import {
   runProbedStoriesWaveTick,
   runStoriesWaveTick,
 } from './lib/wave-runner/tick-beat.js';
+import { failureReason } from './lib/wave-runner/tick-reports.js';
 
 export {
   BLOCKED_EXIT_CODE,
@@ -211,7 +212,6 @@ const CLI_OPTIONS = {
   concurrency: { type: 'string' },
   done: { type: 'string' },
   'in-flight': { type: 'string' },
-  help: { type: 'boolean', short: 'h' },
 };
 
 /** @param {Record<string, string|boolean|undefined>} values */
@@ -247,21 +247,13 @@ const flagArgsOf = (values) => ({
  * @param {Record<string, string|boolean|undefined>} values
  * @returns {Promise<{ envelope: object, exitCode: number }>}
  */
-async function runBeat(values) {
+export async function runBeat(values) {
   const flagError = validateProbeFlags(probeFlagsOf(values));
   if (flagError) return inputErrorResult(flagError);
   return values['probe-live']
     ? runProbedStoriesWaveTick(probedArgsOf(values))
     : runStoriesWaveTick(flagArgsOf(values));
 }
-
-/** @param {object} envelope */
-const failureReason = (envelope) =>
-  envelope.inputError ??
-  envelope.cycleError ??
-  envelope.blockedReason ??
-  envelope.wedged?.reason ??
-  'error';
 
 async function main(argv) {
   const { values } = parseArgs({
@@ -270,10 +262,6 @@ async function main(argv) {
     strict: false,
     allowPositionals: false,
   });
-  if (values.help) {
-    process.stdout.write(`${HELP}\n`);
-    return;
-  }
   const { envelope, exitCode } = await runBeat(values);
   process.stdout.write(`${JSON.stringify(envelope)}\n`);
   if (exitCode === 0) return;

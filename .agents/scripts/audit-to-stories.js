@@ -61,11 +61,15 @@ function severityFloorOf(explicit) {
  * @param {boolean} [params.dryRun]
  * @param {boolean} [params.useProvider]
  * @param {string} [params.issuesFile]
+ * @param {{ buildPlanImpl?: typeof buildPlan }} [deps]
  * @returns {Promise<{ summary: object, stories: Array<object> }>}
  */
-async function runAuto({ glob, severity, dryRun, useProvider, issuesFile }) {
+async function runAuto(
+  { glob, severity, dryRun, useProvider, issuesFile },
+  { buildPlanImpl = buildPlan } = {},
+) {
   const floor = severityFloorOf(severity);
-  const plan = await buildPlan({
+  const plan = await buildPlanImpl({
     glob,
     severity: floor,
     useProvider,
