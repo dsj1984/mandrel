@@ -14,7 +14,7 @@
 > `mandrel-v2.0.0`. How the resulting system works is documented in
 > [`architecture.md`](architecture.md) and the workflow prose, not here.
 >
-> **Last reviewed:** 2026-10-21 against framework version 2.94.0.
+> **Last reviewed:** 2026-11-28.
 
 ## 1. Someday — aspirational & model-shift monitors
 

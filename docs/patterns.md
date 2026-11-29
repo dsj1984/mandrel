@@ -610,29 +610,15 @@ drop the validation.
 
 ## Coordinator-plus-Phases Decomposition
 
-### Problem
-
-`.agents/scripts/lib/orchestration/epic-runner.js` was a 600+ line
-monolith. It composed the collaborator factory **and** implemented five
-sequential workflow steps (smoke-test, snapshot, build-wave-dag,
-iterate-waves, finalize) in-place. Any change to one step meant editing
-a single long function; the surface was hostile to unit-testing each
-step independently, and the cyclomatic complexity made new conditional
-branches risky.
-
-### Solution
-
-The coordinator becomes a **thin dispatcher** that calls into one
-phase module per step, with a uniform contract per phase:
+A coordinator that sequences several workflow steps stays a **thin
+dispatcher**: it builds its collaborators once and calls one phase module
+per step, each with the uniform signature
 `(ctx, collaborators, state) -> Promise<state>`. Each phase is a
-stand-alone module under a sibling `phases/` directory.
-
-The in-process epic-runner coordinator that motivated the pattern was
-deleted wholesale (PR #3936 — the host-LLM-drives-CLIs model superseded it),
-and nothing survives under `lib/orchestration/epic-runner/`. The decomposition
-layout it established is the live convention: the working exemplars are
+stand-alone module in a sibling `phases/` directory. The live exemplars are
 `lib/orchestration/single-story-close/phases/` and
-`lib/orchestration/git-cleanup/phases/`.
+`lib/orchestration/git-cleanup/phases/`. The retired monolith that
+motivated the pattern is recorded in
+[`archive/patterns-2026-11.md`](archive/patterns-2026-11.md).
 
 ### Benefits
 

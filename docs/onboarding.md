@@ -326,7 +326,10 @@ verify resolution before calling a spawn a network call.
 2. Make the change. Framework behaviour lives under `.agents/`; the operator
    CLI lives under `bin/` + `lib/` — both ship, so both carry the same
    quality gates.
-3. Commit — Husky will auto-lint and format staged `.md` files.
+3. Commit — Husky runs lint-staged, which auto-fixes staged `.js` and JSON
+   files and staged markdown under `.agents/` and at the repository root
+   (`*.md`). It does **not** touch `docs/*.md`: run
+   `npx markdownlint-cli2 --fix <file>` on a changed doc by hand.
 4. Open a PR against `main`. CI validates the change; once merged,
    release-please cuts the release that publishes `mandrel` to npm.
 

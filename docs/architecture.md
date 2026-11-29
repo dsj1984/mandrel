@@ -113,7 +113,8 @@ mandrel/
 ├── lib/                      ← Distributed: cli/ (subcommands) + migrations/
 │
 ├── .agentrc.json             ← Runtime configuration (dogfooding)
-├── .github/workflows/        ← CI/CD pipeline (ci.yml)
+├── .github/workflows/        ← CI, release and scheduled sweeps
+├── baselines/                ← Committed quality-gate baselines (ratchets)
 ├── docs/                     ← Project documentation
 │   └── contributing/         ←   Contributor-only rules (not shipped)
 ├── scripts/                  ← Contributor-only CLIs: lint/verify aggregates,
@@ -543,6 +544,35 @@ records, so it reports `available: false` rather than an indistinguishable
 empty result. The two halves treat unknown width differently on purpose —
 § Scheduler safety mechanics.
 
+### 7. Coordination, Orchestrate and Board
+
+Three newer subsystems sit beside the orchestration engine:
+
+- **Coordination channel** — `.agents/scripts/lib/coordination/`
+  (`channel.js`, `event.js`, `inbox.js`, `pertinence.js`, `lifecycle.js`),
+  entry point `.agents/scripts/coordination.js` (`publish` / `inbox`).
+  Typed events (`decision`, `plan-change`, `freeze`, …) travel as issue
+  comments, with the webhook as a write-only mirror. The channel is
+  **advisory only**: an event is information, never an instruction; the
+  linked repository artifact is the authority, and a worker that finds a
+  conflict blocks rather than redirecting itself. See the
+  [coordination-channel runbook](../.agents/docs/runbooks/coordination-channel.md).
+- **Orchestrate** — `.agents/scripts/lib/orchestrate/` (`inventory.js`,
+  `classify.js`, `conflicts.js`, `inherited-failure.js`, `ledger.js`),
+  entry points `.agents/scripts/orchestrate-inventory.js` and
+  `orchestrate-ledger.js`, driven by
+  [`/mandrel-orchestrate`](../.agents/workflows/mandrel-orchestrate.md). It
+  sorts the open PRs into exactly one state each and records what it did.
+- **Dispatch board** — `lib/cli/ui/` (`server.js`, `sources.js`,
+  `board-model.js`, `board.html` / `board.js`), entry point `lib/cli/ui.js`
+  (`mandrel ui`), a local 127.0.0.1 board over the `mandrel dispatch` read
+  model. See the [dispatch-board runbook](../.agents/docs/runbooks/dispatch-board.md).
+
+**Dependency direction:** orchestration depends on coordination
+(`lib/orchestrate/inventory.js` reads the inbox and its pertinence filter),
+never the reverse — `lib/coordination/` imports nothing from
+`lib/orchestrate/`.
+
 ---
 
 ## Data Flow: Story Lifecycle
@@ -867,13 +897,19 @@ changing its shape (full per-field reference:
 
 - **`delivery.codeReview.providers`** —
   pluggable review backend for Story close. `providers: []` sequences one or
-  more of `native` / `code-review` / `codex` / `security-review` (plus
-  optional `ultrareview` manual-prompt entries) with per-entry scopes and
-  label conditions; unset/empty defaults to `native` plus an optional
-  story-scoped `code-review` — a `claude --print` bug review (`--effort`
-  per depth via `codeReview.effortByDepth`: `low`, `high` at `deep`)
-  handed the diff (never `acceptance[]`), whose every finding is critical
-  and halts close before auto-merge. Hosts without the `claude` CLI skip it.
+  more of `native` / `llm-review` / `code-review` / `codex` /
+  `security-review` (plus optional `ultrareview` manual-prompt entries) with
+  per-entry scopes and label conditions; unset/empty defaults to `native`
+  plus an optional story-scoped `llm-review`, which runs the first available
+  of `code-review` (a `claude --print` bug review, `--effort` per depth via
+  `codeReview.effortByDepth`, handed the diff and never `acceptance[]`,
+  whose every finding is critical and halts close before auto-merge) and
+  `codex` (`codex exec`); a host with neither CLI skips it. Pin
+  `code-review` or `codex` to choose the CLI. A diff larger than
+  `codeReview.maxChunkChars` is reviewed in file-aligned chunks, each call
+  bounded by `codeReview.invokeTimeoutMs`, and `codeReview.onNoVerdict`
+  decides whether a slice left without a verdict is reported or blocks
+  (see [`helpers/code-review.md`](../.agents/workflows/helpers/code-review.md)).
 - **`delivery.mergeWatch.{mode,maxWaitSeconds,maxBudgetSeconds}`** — posture
   and wall-clock budgets for merge confirmation after auto-merge is armed
   (the poll cadence is a fixed 30s; the cumulative budget defaults to
@@ -1261,7 +1297,6 @@ independently — `commentEvents` for ticket comments, `webhookEvents` for
 | `merge.unlanded`    | ✅              | —               |
 | `merge.flip-failed` | ✅              | —               |
 | `coordination`      | ✅              | —               |
-| `loop.tick`         | ✅              | —               |
 
 Shipped defaults: every webhook event, and the first three comment events.
 
