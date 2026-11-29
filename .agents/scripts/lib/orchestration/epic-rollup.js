@@ -311,8 +311,9 @@ async function rollUpOneEpic({
 }
 
 /**
- * Resolve this Story's container in one request via the native parent edge.
- * `authoritative`: the lookup answered, so no parent means no native edge.
+ * Resolve this Story's container in one request via the native parent edge,
+ * retried once before degrading. `authoritative`: the lookup answered, so no
+ * parent means no native edge.
  *
  * @param {{ storyId: number, provider: object }} opts
  * @returns {Promise<{ parent: object|null, authoritative: boolean }>}
@@ -323,11 +324,12 @@ async function parentEpicFor({ storyId, provider }) {
   }
   let parent;
   try {
-    parent = await provider.getParentIssue(storyId);
+    const lookup = () => provider.getParentIssue(storyId);
+    parent = await Promise.resolve().then(lookup).catch(lookup);
   } catch (err) {
     Logger.warn(
       `[epic-rollup] Parent lookup for Story #${storyId} degraded ` +
-        `(${err?.message ?? err}); falling back to the full label scan.`,
+        `(${err?.message ?? err}); falling back to the open-Epic scan.`,
     );
     return { parent: null, authoritative: false };
   }
@@ -338,8 +340,8 @@ async function parentEpicFor({ storyId, provider }) {
 }
 
 /**
- * Fallback: every container Epic. `state: 'all'` so a reopened child can
- * pull a closed container's Status back (closure itself stays one-way).
+ * Fallback: every open container Epic. A closed one is reached only through
+ * the native parent edge.
  *
  * @param {{ provider: object }} opts
  * @returns {Promise<object[]>}
@@ -349,7 +351,7 @@ async function scanContainerEpics({ provider }) {
   let epics;
   try {
     epics = await provider.listTicketsByLabel({
-      state: 'all',
+      state: 'open',
       labels: TYPE_LABELS.EPIC,
     });
   } catch (err) {
@@ -374,10 +376,36 @@ async function candidateEpics({ storyId, provider, bodyOnly }) {
   return epics.filter((epic) => readEpicChildIds(epic?.body).includes(storyId));
 }
 
+/** The Epic's children when it holds the Story (a native parent always does), else `null`. */
+async function matchEpic({ epic, storyId, provider, fromParent }) {
+  const epicId = Number(epic?.id);
+  // Body checklist UNION native edges — the same reader delivery expansion
+  // uses; body alone misses children linked in the GitHub UI.
+  const {
+    ids: childIds,
+    nativeReadFailed,
+    bodyOnlyIds,
+  } = await readEpicChildIdsFrom({
+    epic,
+    readNativeChildIds: nativeChildReader(provider),
+    onWarn: (message) => Logger.warn(message),
+  });
+  if (!fromParent && !childIds.includes(storyId)) {
+    // A degraded read may have truncated this Story out; skip, but say so.
+    if (nativeReadFailed) {
+      Logger.warn(
+        `[epic-rollup] Epic #${epicId}: skipped for Story #${storyId} on a ` +
+          'degraded child read — the Story may in fact be linked to it.',
+      );
+    }
+    return null;
+  }
+  return { epic, childIds, nativeReadFailed, bodyOnlyIds };
+}
+
 /**
  * Find the container Epics holding a Story (Story bodies carry no parent
- * pointer). Native edge first, scan otherwise; a scanned Epic must prove it
- * lists the Story, a native parent need not.
+ * pointer). Native edge first, scan otherwise.
  *
  * @param {{ storyId: number, provider: object, skipEpicIds: Set<number> }} opts
  * @returns {Promise<Array<{ epic: object, childIds: number[], nativeReadFailed: boolean, bodyOnlyIds: number[] }>>}
@@ -387,36 +415,17 @@ async function findEpicsForStory({ storyId, provider, skipEpicIds }) {
   const epics = parent
     ? [parent]
     : await candidateEpics({ storyId, provider, bodyOnly: authoritative });
-
-  const matches = [];
-  for (const epic of epics) {
+  const pending = epics.filter((epic) => {
     const epicId = Number(epic?.id);
-    if (!Number.isInteger(epicId)) continue;
-    if (skipEpicIds.has(epicId)) continue;
-    // Body checklist UNION native edges — the same reader delivery expansion
-    // uses; body alone misses children linked in the GitHub UI.
-    const {
-      ids: childIds,
-      nativeReadFailed,
-      bodyOnlyIds,
-    } = await readEpicChildIdsFrom({
-      epic,
-      readNativeChildIds: nativeChildReader(provider),
-      onWarn: (message) => Logger.warn(message),
-    });
-    if (!parent && !childIds.includes(storyId)) {
-      // A degraded read may have truncated this Story out; skip, but say so.
-      if (nativeReadFailed) {
-        Logger.warn(
-          `[epic-rollup] Epic #${epicId}: skipped for Story #${storyId} on a ` +
-            'degraded child read — the Story may in fact be linked to it.',
-        );
-      }
-      continue;
-    }
-    matches.push({ epic, childIds, nativeReadFailed, bodyOnlyIds });
-  }
-  return matches;
+    return Number.isInteger(epicId) && !skipEpicIds.has(epicId);
+  });
+  const matches = await concurrentMap(
+    pending,
+    (epic) =>
+      matchEpic({ epic, storyId, provider, fromParent: Boolean(parent) }),
+    { concurrency: FETCH_CONCURRENCY },
+  );
+  return matches.filter(Boolean);
 }
 
 /**

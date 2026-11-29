@@ -433,10 +433,12 @@ describe('fail-open and kill switches', () => {
       events: [],
     });
     assert.equal(abandoned, 1);
-    assert.equal(
-      existsSync(coordinationCursorPath('story-7', w.config)),
-      false,
+    const cursor = JSON.parse(
+      readFileSync(coordinationCursorPath('story-7', w.config), 'utf8'),
     );
+    assert.deepEqual(cursor.seen, [], 'the timeout delivered nothing');
+    assert.equal(cursor.since, cursor.startedAt, 'the watermark held');
+    assert.ok(cursor.polledAt, 'the throttle is armed');
   });
 
   const switches = [

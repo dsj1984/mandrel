@@ -233,7 +233,7 @@ export async function readQueueEjection({
     if (!ejectedHead(pr, headSha)) return { verdict: null, labels };
     const prefix = `gh-readonly-queue/${pr.baseRefName}/pr-${prNumber}-`;
     const pushedAt = Date.parse(pr.commits?.nodes?.[0]?.commit?.committedDate);
-    // shortcut: the newest 100 queue runs; page further if a queue outgrows it.
+    // shortcut: newest 100 queue runs, page once 100 runs start between a push and its ejection.
     const runs = (
       (await get(`${QUEUE_RUNS}&per_page=100`))?.workflow_runs ?? []
     )
