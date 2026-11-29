@@ -20,8 +20,8 @@ import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 const useShell = process.platform === 'win32';
 
 /**
- * A Node gate spelled `node .agents/scripts/<script>` — the shape six of the
- * eight tasks share. Spelling it once keeps this list readable as what it
+ * A Node gate spelled `node <script>` — the shape every task but the two
+ * `npx` linters shares. Spelling it once keeps this list readable as what it
  * actually is (a fan-out roster) instead of a wall of spawn tuples, and keeps
  * adding a gate from costing the module a maintainability regression for the
  * boilerplate rather than the behaviour. Mirrors `run-verify.js`'s `gate()`.
