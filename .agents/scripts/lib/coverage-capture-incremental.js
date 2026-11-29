@@ -1,10 +1,9 @@
 /** Incremental-mode capture path for `coverage-capture.js`. */
-import path from 'node:path';
 import { resolveChangedFilesRef } from './changed-files.js';
-import { reportCaptureFailure, stampCapturedTree } from './coverage-capture.js';
+import { captureAndStamp, resolveChangedSet } from './coverage-capture.js';
 import {
-  describeStampFreshness,
-  readHeadCommit,
+  probeCaptureFreshness,
+  skipWhenFresh,
   snapshotCapturedTree,
 } from './coverage-capture-delta.js';
 
@@ -16,14 +15,36 @@ import {
  */
 function readChanged({ crap, getChangedFilesImpl, ref, args, logger }) {
   if (crap.incrementalCoverage?.skipWhenUnchanged !== true) return null;
-  try {
-    return { changed: getChangedFilesImpl({ ref, cwd: args.cwd }) };
-  } catch (err) {
-    logger.warn(
-      `[coverage-capture] ⚠ incremental mode: ${err?.message ?? err} — falling back to full-scope capture.`,
-    );
-    return null;
-  }
+  return resolveChangedSet({
+    getChangedFilesImpl,
+    ref,
+    cwd: args.cwd,
+    logger,
+    label: 'incremental mode: ',
+    fallback: 'full-scope capture',
+  });
+}
+
+/** The changed files under `targetDirs`; `null` (logged) when there are none. */
+function scopeOrSkip({
+  changed,
+  crap,
+  ref,
+  filterFilesUnderTargetsImpl,
+  logger,
+}) {
+  const scopedFiles = filterFilesUnderTargetsImpl(changed, crap.targetDirs);
+  if (scopedFiles.length > 0) return scopedFiles;
+  logger.info(
+    `[coverage-capture] Incremental mode: no changed files under [${crap.targetDirs.join(', ')}] vs ${ref} — skipping capture.`,
+  );
+  return null;
+}
+
+function announceCapture({ scopedFiles, crap, detail, logger }) {
+  logger.info(
+    `[coverage-capture] Incremental mode: ${scopedFiles.length} changed file(s) under [${crap.targetDirs.join(', ')}] — capturing… ${detail}`,
+  );
 }
 
 /**
@@ -43,89 +64,33 @@ function readChanged({ crap, getChangedFilesImpl, ref, args, logger }) {
  *   runCaptureImpl: Function,
  *   computeContentDigestImpl: Function,
  *   writeCaptureStampImpl: Function,
- *   readHeadCommitImpl?: typeof readHeadCommit,
+ *   readHeadCommitImpl?: Function,
  *   logger: { info: Function, warn: Function, error: Function },
  * }} opts
  * @returns {Promise<number | null>}
  */
-export async function tryIncrementalCapture({
-  crap,
-  coverage,
-  args,
-  getChangedFilesImpl,
-  filterFilesUnderTargetsImpl,
-  isCoverageFreshImpl,
-  runCaptureImpl,
-  computeContentDigestImpl,
-  writeCaptureStampImpl,
-  readHeadCommitImpl = readHeadCommit,
-  logger,
-}) {
+export async function tryIncrementalCapture(opts) {
+  const { crap, args, getChangedFilesImpl, logger } = opts;
   const ref = resolveChangedFilesRef({ crap, ref: args.ref });
   const read = readChanged({ crap, getChangedFilesImpl, ref, args, logger });
   if (read === null) return null;
 
-  const scopedFiles = filterFilesUnderTargetsImpl(
-    read.changed,
-    crap.targetDirs,
-  );
-  if (scopedFiles.length === 0) {
-    logger.info(
-      `[coverage-capture] Incremental mode: no changed files under [${crap.targetDirs.join(', ')}] vs ${ref} — skipping capture.`,
-    );
-    return 0;
-  }
+  const scopedFiles = scopeOrSkip({ ...opts, changed: read.changed, ref });
+  if (scopedFiles === null) return 0;
 
-  const probe = () =>
-    isCoverageFreshImpl({
-      coveragePath: crap.coveragePath,
-      targetDirs: crap.targetDirs,
-      cwd: args.cwd,
-      requireScope: 'incremental',
-    });
-  const freshness = probe();
-  const detail = describeStampFreshness({
+  const verdict = probeCaptureFreshness({
+    ...opts,
     cwd: args.cwd,
-    coveragePath: crap.coveragePath,
-    requiredScope: 'incremental',
-    verdict: freshness.reason,
+    requireScope: 'incremental',
   });
-  if (freshness.fresh) {
-    logger.info(
-      `[coverage-capture] Coverage at ${path.resolve(args.cwd, crap.coveragePath)} is ${freshness.reason} (incremental) — skipping capture. ${detail}`,
-    );
-    return 0;
-  }
-
-  logger.info(
-    `[coverage-capture] Incremental mode: ${scopedFiles.length} changed file(s) under [${crap.targetDirs.join(', ')}] — capturing… ${detail}`,
-  );
-  const tree = snapshotCapturedTree({
+  const note = ' (incremental)';
+  if (skipWhenFresh({ verdict, crap, cwd: args.cwd, logger, note })) return 0;
+  announceCapture({ scopedFiles, crap, detail: verdict.detail, logger });
+  return captureAndStamp({
+    ...opts,
+    tree: snapshotCapturedTree({ ...opts, cwd: args.cwd }),
+    probe: verdict.probe,
     cwd: args.cwd,
-    crap,
-    computeContentDigestImpl,
-    readHeadCommitImpl,
+    stampFields: { scope: 'incremental', files: scopedFiles, ref },
   });
-  const code = await runCaptureImpl({
-    cwd: args.cwd,
-    coveragePath: crap.coveragePath,
-    timeoutMs: coverage?.timeoutMs,
-    log: (m) => logger.info(m),
-    recheckFresh: () => probe().fresh === true,
-  });
-  if (code !== 0) return reportCaptureFailure(code, logger, crap.captureScript);
-
-  stampCapturedTree({
-    ...tree,
-    cwd: args.cwd,
-    targetDirs: crap.targetDirs,
-    coveragePath: crap.coveragePath,
-    scope: 'incremental',
-    files: scopedFiles,
-    ref,
-    computeContentDigestImpl,
-    writeCaptureStampImpl,
-    logger,
-  });
-  return code;
 }

@@ -47,7 +47,9 @@
     "quality": {
       "gates": {
         "coverage": {
-          "floors": { "*": { "lines": 97, "branches": 88, "functions": 91 } }
+          "floors": {
+            "*": { "lines": 97.7, "branches": 90, "functions": 93.5 }
+          }
         },
         "crap": {
           "floors": { "*": { "methodsAbove20": 0 } },
@@ -58,7 +60,7 @@
           ]
         },
         "maintainability": {
-          "floors": { "*": { "min": 81.391 } },
+          "floors": { "*": { "min": 81.546 } },
           "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],
           "tolerance": { "kind": "absolute", "value": 0.5 },
           "ignoreGlobs": [
@@ -70,7 +72,7 @@
           ]
         },
         "duplication": {
-          "floors": { "*": { "percentage": 5.9 } },
+          "floors": { "*": { "percentage": 4.69 } },
           "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],
           "tolerance": { "kind": "absolute", "value": 1 },
           "ignoreGlobs": [

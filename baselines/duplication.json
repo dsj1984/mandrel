@@ -63,6 +63,12 @@
       "percentage": 9.38
     },
     {
+      "path": ".agents/scripts/lib/audit-suite/selector.js",
+      "duplicatedLines": 23,
+      "totalLines": 897,
+      "percentage": 2.56
+    },
+    {
       "path": ".agents/scripts/lib/baselines/kinds/_shared-metric.js",
       "duplicatedLines": 6,
       "totalLines": 106,
@@ -100,15 +106,21 @@
     },
     {
       "path": ".agents/scripts/lib/bootstrap/gh-list.js",
-      "duplicatedLines": 19,
+      "duplicatedLines": 20,
       "totalLines": 152,
-      "percentage": 12.5
+      "percentage": 13.16
+    },
+    {
+      "path": ".agents/scripts/lib/bootstrap/gh-preflight.js",
+      "duplicatedLines": 10,
+      "totalLines": 222,
+      "percentage": 4.5
     },
     {
       "path": ".agents/scripts/lib/bootstrap/preflight.js",
-      "duplicatedLines": 13,
+      "duplicatedLines": 14,
       "totalLines": 149,
-      "percentage": 8.72
+      "percentage": 9.4
     },
     {
       "path": ".agents/scripts/lib/clean-temp.js",
@@ -121,18 +133,6 @@
       "duplicatedLines": 8,
       "totalLines": 524,
       "percentage": 1.53
-    },
-    {
-      "path": ".agents/scripts/lib/coverage-capture-fullscope.js",
-      "duplicatedLines": 23,
-      "totalLines": 129,
-      "percentage": 17.83
-    },
-    {
-      "path": ".agents/scripts/lib/coverage-capture-incremental.js",
-      "duplicatedLines": 22,
-      "totalLines": 131,
-      "percentage": 16.79
     },
     {
       "path": ".agents/scripts/lib/crap-baseline-join.js",
@@ -153,12 +153,6 @@
       "percentage": 5.81
     },
     {
-      "path": ".agents/scripts/lib/mandrel-catalog.js",
-      "duplicatedLines": 37,
-      "totalLines": 148,
-      "percentage": 25
-    },
-    {
       "path": ".agents/scripts/lib/onboard/init-tail.js",
       "duplicatedLines": 11,
       "totalLines": 145,
@@ -166,9 +160,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-container.js",
-      "duplicatedLines": 13,
+      "duplicatedLines": 14,
       "totalLines": 200,
-      "percentage": 6.5
+      "percentage": 7
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
@@ -183,10 +177,16 @@
       "percentage": 1.71
     },
     {
+      "path": ".agents/scripts/lib/orchestration/plan-persist/changes-repair.js",
+      "duplicatedLines": 9,
+      "totalLines": 349,
+      "percentage": 2.58
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js",
-      "duplicatedLines": 17,
+      "duplicatedLines": 18,
       "totalLines": 226,
-      "percentage": 7.52
+      "percentage": 7.96
     },
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
@@ -196,9 +196,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/resolve-stories.js",
-      "duplicatedLines": 16,
+      "duplicatedLines": 17,
       "totalLines": 341,
-      "percentage": 4.69
+      "percentage": 4.99
     },
     {
       "path": ".agents/scripts/lib/orchestration/run-epilogue.js",
@@ -232,9 +232,15 @@
     },
     {
       "path": ".agents/scripts/lib/single-story-sweep/protection.js",
-      "duplicatedLines": 11,
+      "duplicatedLines": 12,
       "totalLines": 179,
-      "percentage": 6.15
+      "percentage": 6.7
+    },
+    {
+      "path": ".agents/scripts/lib/story-body/body-format-lints.js",
+      "duplicatedLines": 9,
+      "totalLines": 130,
+      "percentage": 6.92
     },
     {
       "path": ".agents/scripts/lib/validation-evidence.js",
