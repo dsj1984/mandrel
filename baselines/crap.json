@@ -1446,8 +1446,6 @@
     },
     ".agents/scripts/lib/audit-to-stories/report-cross-check.js": {
       "<anon comparableTally/TALLY_LEVELS.map(level)#0>": 1,
-      "<anon crossCheckReports/outside.map(b)#0>": 1,
-      "<anon crossCheckReports/outside.map(b)#1>": 1,
       "<anon crossCheckReports/own.filter(f)#0>": 1,
       "<anon crossCheckReports/reports.map(r)#0>": 1,
       "<anon crossCheckReports/unresolved.map(f)#0>": 1,
@@ -4045,7 +4043,6 @@
       "<anon carryProvenanceFooters/filter(sha)#0>": 1,
       "<anon confirmCandidates/hits.filter(h)#0>": 5,
       "<anon decideFromConfirmed/attributed.filter(h)#0>": 1,
-      "<anon decideFromConfirmed/confirmed.some(i)#0>": 1,
       "<anon decideFromLocationClosed/closed.filter(i)#0>": 1,
       "<anon decideFromLocationClosed/closed.map(i)#0>": 1,
       "<anon extractProvenanceFooters/map(m)#0>": 1,
