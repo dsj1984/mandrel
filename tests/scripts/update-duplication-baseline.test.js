@@ -23,7 +23,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -174,7 +174,7 @@ describe('duplication-scanner.buildDuplicationRows() (pure)', () => {
 });
 
 describe('duplication-scanner.resolveDetectClones()', () => {
-  it('names the resolved version and the supported major when detectClones is missing', () => {
+  it('names the resolved version and the supported majors when neither entry point exists', () => {
     const dir = makeTempDir('jscpd-v5-');
     try {
       const manifest = path.join(dir, 'package.json');
@@ -189,7 +189,7 @@ describe('duplication-scanner.resolveDetectClones()', () => {
         () => resolveDetectClones(fakeRequire),
         (err) => {
           assert.match(err.message, /jscpd 5\.0\.2/);
-          assert.match(err.message, /\^4/);
+          assert.match(err.message, /4 or 5/);
           assert.doesNotMatch(err.message, /npm install'/);
           return true;
         },
@@ -207,6 +207,218 @@ describe('duplication-scanner.resolveDetectClones()', () => {
       },
     });
     assert.equal(resolveDetectClones(fakeRequire), detectClones);
+  });
+});
+
+describe('duplication-scanner — jscpd 5 binary adapter', () => {
+  /** A runJscpd stand-in that writes `report` where `--output` points. */
+  function fakeRun(report, calls, result = { status: 0, stderr: '' }) {
+    return (args, options) => {
+      calls.push({ args, options });
+      const outDir = args[args.indexOf('--output') + 1];
+      writeFileSync(
+        path.join(outDir, 'jscpd-report.json'),
+        JSON.stringify(report),
+      );
+      return result;
+    };
+  }
+
+  /** The detect resolveDetectClones builds over a jscpd 5 entry point. */
+  const binaryDetect = (runJscpd) =>
+    resolveDetectClones(
+      Object.assign(() => ({ runJscpd }), {
+        resolve: () => {
+          throw new Error('unused');
+        },
+      }),
+    );
+
+  const side = (name, start, end) => ({
+    name,
+    startLoc: { line: start },
+    endLoc: { line: end },
+  });
+
+  it('resolveDetectClones runs the binary when jscpd exports runJscpd', async () => {
+    const calls = [];
+    const cwd = realpathSync(REPO_ROOT);
+    const runJscpd = fakeRun(
+      {
+        duplicates: [
+          {
+            firstFile: side(path.join(cwd, 'src', 'a.js'), 3, 9),
+            secondFile: side(path.join(cwd, 'src', 'b.js'), 1, 7),
+          },
+        ],
+      },
+      calls,
+    );
+    const clones = await binaryDetect(runJscpd)({
+      path: [`${cwd}/src`],
+      cwd,
+      format: ['javascript', 'typescript'],
+      minTokens: 50,
+      ignore: [`${cwd.split(path.sep).join('/')}/src/gen/**`, '**/x/**'],
+    });
+    assert.deepEqual(clones, [
+      {
+        duplicationA: {
+          sourceId: 'src/a.js',
+          start: { line: 3 },
+          end: { line: 9 },
+        },
+        duplicationB: {
+          sourceId: 'src/b.js',
+          start: { line: 1 },
+          end: { line: 7 },
+        },
+      },
+    ]);
+    const { args, options } = calls[0];
+    assert.equal(options.cwd, cwd);
+    assert.deepEqual(args.slice(0, 4), [
+      '--min-tokens',
+      '50',
+      '--format',
+      'javascript,typescript',
+    ]);
+    // One flag per glob, relative to cwd: the binary splits a value on commas.
+    assert.deepEqual(
+      args.filter((_, i) => args[i - 1] === '--ignore'),
+      ['src/gen/**', '**/x/**'],
+    );
+    assert.equal(args.at(-1), 'src');
+  });
+
+  it('relativises a Windows extended-length report path and ignore glob on any host', async () => {
+    const calls = [];
+    const runJscpd = fakeRun(
+      {
+        duplicates: [
+          {
+            firstFile: side('//?/C:/Users/ci/Temp/repo/src/a.ts', 1, 9),
+            secondFile: side(
+              '\\\\?\\C:\\Users\\ci\\Temp\\repo\\src\\b.ts',
+              2,
+              8,
+            ),
+          },
+        ],
+      },
+      calls,
+    );
+    const clones = await binaryDetect(runJscpd)({
+      path: ['C:/Users/ci/Temp/repo/src'],
+      cwd: 'C:\\Users\\ci\\Temp\\repo',
+      format: ['typescript'],
+      minTokens: 50,
+      ignore: ['//?/C:/Users/ci/Temp/repo/src/__tests__/**'],
+    });
+    assert.deepEqual(
+      clones.map((c) => [c.duplicationA.sourceId, c.duplicationB.sourceId]),
+      [['src/a.ts', 'src/b.ts']],
+    );
+    const { args } = calls[0];
+    assert.equal(args[args.indexOf('--ignore') + 1], 'src/__tests__/**');
+  });
+
+  it('relativises across an 8.3 short-name cwd and a long-name report', async () => {
+    const calls = [];
+    const runJscpd = fakeRun(
+      {
+        duplicates: [
+          {
+            firstFile: side(
+              '//?/C:/Users/runneradmin/Temp/repo/src/a.js',
+              1,
+              9,
+            ),
+            secondFile: side(
+              '//?/c:/USERS/RUNNERADMIN/Temp/repo/src/b.js',
+              2,
+              8,
+            ),
+          },
+        ],
+      },
+      calls,
+    );
+    const shortCwd = 'C:\\Users\\RUNNER~1\\Temp\\repo';
+    const clones = await binaryDetect(runJscpd)({
+      path: ['C:/Users/RUNNER~1/Temp/repo/src'],
+      cwd: shortCwd,
+      format: ['javascript'],
+      minTokens: 50,
+      ignore: ['C:/Users/RUNNER~1/Temp/repo/src/__tests__/**'],
+      canonicalize: (p) => p.replace(/RUNNER~1/i, 'runneradmin'),
+    });
+    assert.deepEqual(
+      clones.map((c) => [c.duplicationA.sourceId, c.duplicationB.sourceId]),
+      [['src/a.js', 'src/b.js']],
+    );
+    const { args, options } = calls[0];
+    assert.equal(options.cwd, 'C:\\Users\\runneradmin\\Temp\\repo');
+    assert.equal(args[args.indexOf('--ignore') + 1], 'src/__tests__/**');
+    assert.equal(args.at(-1), 'src');
+  });
+
+  it('surfaces a non-zero binary exit with its stderr', async () => {
+    const runJscpd = fakeRun({ duplicates: [] }, [], {
+      status: 2,
+      stderr: 'bad flag\n',
+    });
+    await assert.rejects(
+      () =>
+        binaryDetect(runJscpd)({
+          path: ['src'],
+          cwd: REPO_ROOT,
+          format: ['javascript'],
+          minTokens: 50,
+          ignore: [],
+        }),
+      /jscpd exited with 2: bad flag$/,
+    );
+  });
+
+  it('rethrows a spawn error', async () => {
+    const spawnError = new Error('spawn ENOENT');
+    await assert.rejects(
+      () =>
+        binaryDetect(() => ({ error: spawnError }))({
+          path: ['src'],
+          cwd: REPO_ROOT,
+          format: ['javascript'],
+          minTokens: 50,
+          ignore: [],
+        }),
+      (err) => err === spawnError,
+    );
+  });
+
+  it('keeps a missing clone side missing and tolerates a report with no duplicates', async () => {
+    const opts = {
+      path: ['src'],
+      cwd: REPO_ROOT,
+      format: ['javascript'],
+      minTokens: 50,
+      ignore: [],
+    };
+    assert.deepEqual(await binaryDetect(fakeRun({}, []))(opts), []);
+    const root = realpathSync(REPO_ROOT);
+    const lone = {
+      duplicates: [{ firstFile: side(path.join(root, 'a.js'), 1, 2) }],
+    };
+    assert.deepEqual(await binaryDetect(fakeRun(lone, []))(opts), [
+      {
+        duplicationA: {
+          sourceId: 'a.js',
+          start: { line: 1 },
+          end: { line: 2 },
+        },
+        duplicationB: undefined,
+      },
+    ]);
   });
 });
 

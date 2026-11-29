@@ -85,7 +85,7 @@
       "enabled": false
     },
     {
-      "description": "markdownlint-cli2 is COUPLED to the tree-wide `overrides.js-yaml`, `overrides.markdown-it` and `overrides.smol-toml` pins in package.json (see the `//` notes there). npm applies an override ahead of a transitive package's own pin, and each markdownlint-cli2 release declares EXACT versions of all three — an override left behind silently runs it against a version it never declared (0.23.1 once resolved against js-yaml 4.3.0, two majors off). So exclude markdownlint-cli2 from the devDependency patch/minor auto-merge rule above — the overrides and the bump must land together in one commit, under human review.",
+      "description": "markdownlint-cli2 is COUPLED to the tree-wide `overrides.js-yaml` and `overrides.katex` pins in package.json (see the `//` notes there). npm applies an override ahead of a transitive package's own pin, and each markdownlint-cli2 release declares EXACT versions of its parsers — an override left behind silently runs it against a version it never declared (0.23.1 once resolved against js-yaml 4.3.0, two majors off). So exclude markdownlint-cli2 from the devDependency patch/minor auto-merge rule above — the overrides and the bump must land together in one commit, under human review.",
       "matchPackageNames": ["markdownlint-cli2"],
       "automerge": false,
       "platformAutomerge": false,

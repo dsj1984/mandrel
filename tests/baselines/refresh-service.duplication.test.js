@@ -601,12 +601,11 @@ describe('default duplication scorer — additionalFormats (Story #5849)', () =>
     assert.equal(files.includes('src/a.py'), false);
   });
 
-  it('a diff-scoped refresh rewrites a changed .py row once python is configured', async () => {
-    const { files, paths } = await diffScopedRefresh({
-      additionalFormats: ['python'],
-    });
-    assert.ok(files.includes('src/a.py'));
-    assert.ok(paths.includes('src/a.py'));
+  it('a diff-scoped refresh under jscpd 5 refuses an additional format it cannot map to extensions', async () => {
+    await assert.rejects(
+      () => diffScopedRefresh({ additionalFormats: ['python'] }),
+      /additionalFormats \(python\) needs jscpd 4/,
+    );
   });
 
   it('an unknown format fails the scan, naming it', async () => {
@@ -618,15 +617,12 @@ describe('default duplication scorer — additionalFormats (Story #5849)', () =>
 });
 
 describe('fileFilterFor — additionalFormats widens duplication only (Story #5849)', () => {
-  it('duplication admits .py once python is configured', () => {
+  it('duplication refuses a known additional format under jscpd 5, which has no extension table', () => {
     assert.equal(fileFilterFor('duplication')('src/a.py'), false);
-    const pred = fileFilterFor('duplication', {
-      additionalFormats: ['python'],
-    });
-    assert.equal(pred('src/a.py'), true);
-    assert.equal(pred('src/A.PY'), true);
-    assert.equal(pred('src/b.ts'), true);
-    assert.equal(pred('README.md'), false);
+    assert.throws(
+      () => fileFilterFor('duplication', { additionalFormats: ['python'] }),
+      /needs jscpd 4/,
+    );
   });
 
   for (const kind of ['maintainability', 'crap', 'coverage']) {

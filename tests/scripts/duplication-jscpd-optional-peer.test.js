@@ -7,7 +7,7 @@
  *   - `package.json` declares it as an optional peer (still a devDependency
  *     for this repo's own gate);
  *   - the refresh (`update-duplication-baseline.js`) fails with one
- *     actionable `npm i -D jscpd@^4` line, no stack trace, when jscpd cannot
+ *     actionable `npm i -D jscpd@^5` line, no stack trace, when jscpd cannot
  *     resolve;
  *   - the check (`check-baselines --gate duplication`) evaluates the
  *     committed baseline and never loads jscpd, so it passes without it.
@@ -65,7 +65,7 @@ describe('resolveDetectClones — missing optional peer', () => {
           throw moduleNotFound();
         }),
       (err) =>
-        err.code === JSCPD_MISSING && err.message.includes('npm i -D jscpd@^4'),
+        err.code === JSCPD_MISSING && err.message.includes('npm i -D jscpd@^5'),
     );
   });
 
@@ -152,7 +152,7 @@ describe('duplication gate without jscpd installed (end to end)', () => {
     const res = run('update-duplication-baseline.js', ['--full-scope']);
     const output = `${res.stdout}${res.stderr}`;
     assert.equal(res.status, 1, output);
-    assert.match(output, /npm i -D jscpd@\^4/);
+    assert.match(output, /npm i -D jscpd@\^5/);
     assert.doesNotMatch(
       output,
       /\n\s+at /,
