@@ -17,6 +17,7 @@ import {
   rollup as bundleSizeRollup,
   rowIdentity as bundleSizeRowIdentity,
   sortRows as bundleSizeSortRows,
+  worsening as bundleSizeWorsening,
 } from './kinds/bundle-size.js';
 import {
   applyEpsilon as coverageApplyEpsilon,
@@ -29,6 +30,7 @@ import {
   rollup as coverageRollup,
   rowIdentity as coverageRowIdentity,
   sortRows as coverageSortRows,
+  worsening as coverageWorsening,
 } from './kinds/coverage.js';
 import {
   aheadStampOf as crapAheadStampOf,
@@ -44,6 +46,7 @@ import {
   rollup as crapRollup,
   rowIdentity as crapRowIdentity,
   sortRows as crapSortRows,
+  worsening as crapWorsening,
 } from './kinds/crap.js';
 import {
   applyEpsilon as duplicationApplyEpsilon,
@@ -56,6 +59,7 @@ import {
   rollup as duplicationRollup,
   rowIdentity as duplicationRowIdentity,
   sortRows as duplicationSortRows,
+  worsening as duplicationWorsening,
 } from './kinds/duplication.js';
 import {
   applyEpsilon as maintainabilityApplyEpsilon,
@@ -68,6 +72,7 @@ import {
   rollup as maintainabilityRollup,
   rowIdentity as maintainabilityRowIdentity,
   sortRows as maintainabilitySortRows,
+  worsening as maintainabilityWorsening,
 } from './kinds/maintainability.js';
 import {
   applyEpsilon as mutationApplyEpsilon,
@@ -81,6 +86,7 @@ import {
   rollup as mutationRollup,
   rowIdentity as mutationRowIdentity,
   sortRows as mutationSortRows,
+  worsening as mutationWorsening,
 } from './kinds/mutation.js';
 
 /**
@@ -91,24 +97,11 @@ import {
  * @returns {object}
  */
 function bindKindModule(members) {
-  return Object.freeze({
-    name: members.name,
-    keyField: members.keyField,
-    // Merge identity; distinct from the `keyField` grouping key.
-    rowIdentity: members.rowIdentity,
-    kernelVersion: members.kernelVersion,
-    projectRow: members.projectRow,
-    sortRows: members.sortRows,
-    rollup: members.rollup,
-    compare: members.compare,
-    applyEpsilon: members.applyEpsilon,
-    mergeRows: members.mergeRows,
-    // Optional hooks: extra envelope stamps; refusal of an incompatible
-    // baseline; a stamp newer than this code (hands off, never compared).
-    envelopeExtras: members.envelopeExtras,
-    assertBaselineCompatible: members.assertBaselineCompatible,
-    aheadStampOf: members.aheadStampOf,
-  });
+  // `rowIdentity` is the merge identity, distinct from the `keyField`
+  // grouping key. Optional hooks: `envelopeExtras` (extra stamps),
+  // `assertBaselineCompatible` (refuse an incompatible baseline) and
+  // `aheadStampOf` (a stamp newer than this code; handed off, never compared).
+  return Object.freeze({ ...members });
 }
 
 /** Keys mirror the per-kind schema filenames. */
@@ -122,6 +115,7 @@ const KIND_MODULES = Object.freeze({
     sortRows: coverageSortRows,
     rollup: coverageRollup,
     compare: coverageCompare,
+    worsening: coverageWorsening,
     applyEpsilon: coverageApplyEpsilon,
     mergeRows: coverageMergeRows,
   }),
@@ -134,6 +128,7 @@ const KIND_MODULES = Object.freeze({
     sortRows: crapSortRows,
     rollup: crapRollup,
     compare: crapCompare,
+    worsening: crapWorsening,
     applyEpsilon: crapApplyEpsilon,
     mergeRows: crapMergeRows,
     envelopeExtras: crapEnvelopeExtras,
@@ -149,6 +144,7 @@ const KIND_MODULES = Object.freeze({
     sortRows: maintainabilitySortRows,
     rollup: maintainabilityRollup,
     compare: maintainabilityCompare,
+    worsening: maintainabilityWorsening,
     applyEpsilon: maintainabilityApplyEpsilon,
     mergeRows: maintainabilityMergeRows,
   }),
@@ -161,6 +157,7 @@ const KIND_MODULES = Object.freeze({
     sortRows: mutationSortRows,
     rollup: mutationRollup,
     compare: mutationCompare,
+    worsening: mutationWorsening,
     applyEpsilon: mutationApplyEpsilon,
     mergeRows: mutationMergeRows,
     assertBaselineCompatible: mutationAssertBaselineCompatible,
@@ -174,6 +171,7 @@ const KIND_MODULES = Object.freeze({
     sortRows: bundleSizeSortRows,
     rollup: bundleSizeRollup,
     compare: bundleSizeCompare,
+    worsening: bundleSizeWorsening,
     applyEpsilon: bundleSizeApplyEpsilon,
     mergeRows: bundleSizeMergeRows,
   }),
@@ -186,6 +184,7 @@ const KIND_MODULES = Object.freeze({
     sortRows: duplicationSortRows,
     rollup: duplicationRollup,
     compare: duplicationCompare,
+    worsening: duplicationWorsening,
     applyEpsilon: duplicationApplyEpsilon,
     mergeRows: duplicationMergeRows,
   }),

@@ -119,6 +119,7 @@ describe('runDuplicationCloseRescore — real git (AC-1)', () => {
     const compared = applyTolerance(
       runCompareStage(headBaseline, cmp),
       tolerance,
+      duplicationKind,
     );
     assert.deepEqual(
       compared.regressions.map((r) => r.key),
@@ -417,6 +418,7 @@ describe('runDuplicationCloseRescore — a skipped base sync (Story #6019)', () 
         },
       ),
       { kind: 'absolute', value: 1 },
+      duplicationKind,
     ).regressions.map((r) => r.key);
 
   test('AC-1/AC-2: an incoming clone partner keeps its row and the merge-base compare passes', async () => {

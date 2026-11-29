@@ -168,6 +168,7 @@ export async function evaluateKind({
   const toleratedCompare = applyTolerance(
     rawCompare,
     gateBlock.tolerance ?? null,
+    cmp.kindModule,
   );
   const ack = applyRefreshAcknowledgment(kind, toleratedCompare, {
     gateBlock,

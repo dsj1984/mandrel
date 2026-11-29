@@ -163,34 +163,39 @@ export function runCompareStage(headBaseline, cmp) {
   }
 }
 
-function tolerantNumericFields(head, base) {
-  if (!head || !base) return [];
-  return Object.entries(head)
-    .filter(
-      ([key, h]) => typeof h === 'number' && typeof base[key] === 'number',
-    )
-    .map(([key, h]) => ({ key, head: h, base: base[key] }));
+/**
+ * Only the kind's worsened magnitudes count, so an improved axis never keeps
+ * a sub-tolerance drop. No magnitude to judge fails closed.
+ */
+function worsenedMagnitudes(reg, kindModule) {
+  return kindModule?.worsening?.(reg.head, reg.base) ?? [];
 }
 
-function regressionExceedsTolerance(reg, threshold) {
-  const fields = tolerantNumericFields(reg.head, reg.base);
-  if (fields.length === 0) return true;
-  return fields.some(({ head, base }) => Math.abs(head - base) >= threshold);
+function regressionExceedsTolerance(reg, threshold, kindModule) {
+  const magnitudes = worsenedMagnitudes(reg, kindModule);
+  return magnitudes.length === 0 || magnitudes.some((m) => m >= threshold);
+}
+
+/** The positive absolute threshold, or `null` when tolerance is off. */
+function absoluteThreshold(tolerance) {
+  if (tolerance?.kind !== 'absolute') return null;
+  const threshold = Number(tolerance.value);
+  return Number.isFinite(threshold) && threshold > 0 ? threshold : null;
 }
 
 /**
  * Apply per-gate tolerance to raw compare output. `{ kind: 'absolute',
- * value: N }` demotes near-floor regressions to `unchanged`.
+ * value: N }` demotes a regression to `unchanged` when every axis the kind
+ * reports as worsened moved by less than N.
  */
-export function applyTolerance(compareOutput, tolerance) {
-  if (!tolerance || tolerance.kind !== 'absolute') return compareOutput;
-  const threshold = Number(tolerance.value);
-  if (!Number.isFinite(threshold) || threshold <= 0) return compareOutput;
+export function applyTolerance(compareOutput, tolerance, kindModule) {
+  const threshold = absoluteThreshold(tolerance);
+  if (threshold === null) return compareOutput;
   const kept = [];
   const demoted = [];
   for (const reg of compareOutput.regressions) {
-    if (regressionExceedsTolerance(reg, threshold)) kept.push(reg);
-    else demoted.push(reg);
+    const exceeds = regressionExceedsTolerance(reg, threshold, kindModule);
+    (exceeds ? kept : demoted).push(reg);
   }
   return {
     ...compareOutput,

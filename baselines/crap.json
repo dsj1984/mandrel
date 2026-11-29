@@ -1798,6 +1798,8 @@
       "<anon mergeRows/scopeKey(row)#0>": 1,
       "<anon rollup/filter(r)#0>": 2.5,
       "<anon sortRows/sort(a,b)#0>": 1,
+      "<anon worsening/filter(delta)#0>": 1,
+      "<anon worsening/map(axis)#0>": 1,
       "aggregate": 3,
       "applyEpsilon": 5,
       "compare": 11.020747599451303,
@@ -1806,7 +1808,8 @@
       "projectRow": 3.3333333333333335,
       "rollup": 1.125,
       "rowIdentity": 1,
-      "sortRows": 1
+      "sortRows": 1,
+      "worsening": 3
     },
     ".agents/scripts/lib/baselines/kinds/coverage.js": {
       "aggregate": 3,
@@ -1879,7 +1882,8 @@
       "scorePair": 3,
       "sortRows": 1,
       "stemBuckets": 1,
-      "suppressVerdicts": 1
+      "suppressVerdicts": 1,
+      "worsening": 4
     },
     ".agents/scripts/lib/baselines/kinds/duplication.js": {
       "<anon when(b)#0>": 1,
@@ -1896,6 +1900,8 @@
       "<anon makeBaselineKind/keyOf(row)#0>": 1,
       "<anon makeBaselineKind/rollup/filter(r)#0>": 1,
       "<anon makeBaselineKind/sortRows/sort(a,b)#0>": 1,
+      "<anon makeBaselineKind/worsening/axes.map(axis)#0>": 1,
+      "<anon makeBaselineKind/worsening/filter(m)#0>": 1,
       "<anon priorStillHolds/axes.every(axis)#0>": 2,
       "<anon priorStillHolds/drift(axis)#0>": 1,
       "<anon priorStillHolds/epsilonAxes.some(axis)#0>": 1,
@@ -1904,6 +1910,7 @@
       "makeBaselineKind/classify": 7,
       "makeBaselineKind/compare": 9.780173949895495,
       "makeBaselineKind/direction": 5,
+      "makeBaselineKind/gain": 2,
       "makeBaselineKind/judgeAddition": 4,
       "makeBaselineKind/judgeHeadRow": 4.026053327905557,
       "makeBaselineKind/judgeRemovedRow": 3,
@@ -1911,6 +1918,7 @@
       "makeBaselineKind/rollup": 1,
       "makeBaselineKind/rowIdentity": 1,
       "makeBaselineKind/sortRows": 1,
+      "makeBaselineKind/worsening": 3,
       "priorStillHolds": 2
     },
     ".agents/scripts/lib/baselines/kinds/maintainability.js": {
@@ -4908,9 +4916,8 @@
       "normalizeFileList": 2
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/compare.js": {
-      "<anon regressionExceedsTolerance/fields.some(head,base)#0>": 1,
-      "<anon tolerantNumericFields/filter(key,h)#0>": 2,
-      "<anon tolerantNumericFields/map(key,h)#0>": 1,
+      "<anon regressionExceedsTolerance/magnitudes.some(m)#0>": 1,
+      "absoluteThreshold": 4,
       "applyTolerance": 6,
       "baseIsComparable": 1,
       "baselineRelativePath": 3,
@@ -4923,7 +4930,7 @@
       "regressionExceedsTolerance": 2,
       "resolveDispatchScope": 1,
       "runCompareStage": 7.228120743095177,
-      "tolerantNumericFields": 3
+      "worsenedMagnitudes": 1
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/evaluate.js": {
       "<anon floorRollupOf/rows.filter(row)#0>": 2,

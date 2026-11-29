@@ -123,6 +123,13 @@ export function compare(head, base) {
   return out;
 }
 
+/** Only `crap` counts toward tolerance, and higher is worse. */
+export function worsening(head, base) {
+  if (!head || !base) return [];
+  const delta = (head.crap ?? 0) - (base.crap ?? 0);
+  return delta > 0 ? [delta] : [];
+}
+
 function rowsOf(snapshot) {
   return Array.isArray(snapshot?.rows) ? snapshot.rows : [];
 }
