@@ -1,0 +1,189 @@
+/** The handoff's shared dependencies, defaulted once, and the run context every stage reads. */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnStreamAsync } from '../../child-exec.js';
+import {
+  orchestrationLogDir,
+  storyReviewDepositPath,
+} from '../../config/temp-paths.js';
+import { getStoryBranch, gitSpawn } from '../../git-utils.js';
+import { readPackageScripts } from '../../npm-scripts.js';
+import { PROJECT_ROOT } from '../../project-root.js';
+import { handoffStatePath } from '../handoff-state.js';
+import { createStoryProgress } from '../story-progress.js';
+import { publishDeliveryStage } from '../story-stage-publish.js';
+import {
+  STATE_LABELS,
+  transitionTicketState,
+  upsertStructuredComment,
+} from '../ticketing.js';
+import { selectCreditedDepositor } from './credited-run.js';
+import { reviewFirstFor } from './review-first.js';
+import { headSha } from './shared.js';
+
+/**
+ * The previous run's state and envelope; `{ state: {} }` when absent or
+ * corrupt, and a corrupt file is reported.
+ *
+ * @param {string} statePath
+ * @param {(tag: string, msg: string) => void} progress
+ * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, postCaptureHead?: string, duplicationRescore?: { head: string, partners: Record<string, string[]> } } }}
+ */
+function readState(statePath, progress) {
+  let raw;
+  try {
+    raw = fs.readFileSync(statePath, 'utf8');
+  } catch {
+    return { state: {} };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return { state: parsed?.state ?? {}, envelope: parsed?.envelope };
+  } catch (err) {
+    progress(
+      'STATE',
+      `⚠️ ignoring corrupt ${statePath} (${err.message}) — every step re-runs`,
+    );
+    return { state: {} };
+  }
+}
+
+/**
+ * Flip `agent::blocked` and post the `friction` comment naming the reason.
+ * Each write is best-effort: a failed write degrades, never masks the block.
+ *
+ * @param {{ storyId: number, config: object, reason: string, detail: string,
+ *   createProviderFn: Function, warn: Function }} args
+ */
+async function defaultBlock({
+  storyId,
+  config,
+  reason,
+  detail,
+  createProviderFn,
+  warn,
+}) {
+  let provider;
+  try {
+    provider = createProviderFn(config);
+  } catch (err) {
+    warn(`failed to create provider: ${err?.message ?? err}`);
+    return;
+  }
+  try {
+    await upsertStructuredComment(
+      provider,
+      storyId,
+      'friction',
+      `### story-handoff blocked: ${reason}\n\n${detail}\n\nThe worker cannot fix this by editing the branch; an operator must clear it, then re-run \`story-handoff.js\`.`,
+    );
+  } catch (err) {
+    warn(`failed to post friction comment: ${err?.message ?? err}`);
+  }
+  try {
+    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+  } catch (err) {
+    warn(`failed to flip agent::blocked: ${err?.message ?? err}`);
+  }
+}
+
+/** The dependencies every stage shares, defaulted. */
+export function sharedDeps(config, deps) {
+  const progress = deps.progress ?? (() => {});
+  return {
+    git: deps.git ?? gitSpawn,
+    runCommand: deps.runCommand ?? spawnStreamAsync,
+    progress,
+    logDir: deps.logDir ?? orchestrationLogDir(config),
+    env: deps.env ?? process.env,
+    now: deps.now ?? Date.now,
+    evidenceCwd: deps.evidenceCwd ?? PROJECT_ROOT,
+    createProviderFn: deps.createProviderFn,
+    writeSignal: deps.writeSignal,
+    readSignals: deps.readSignals,
+    block:
+      deps.block ??
+      ((args) =>
+        defaultBlock({
+          ...args,
+          createProviderFn: deps.createProviderFn,
+          warn: (m) => progress('BLOCK', m),
+        })),
+  };
+}
+
+/** The evidence-log path and writer for one Story's handoff steps. */
+function evidenceWriters(logDir, storyId) {
+  const evidencePathFor = (name) =>
+    path.join(logDir, `story-handoff-${storyId}-${name}.log`);
+  const writeEvidence = (name, text) => {
+    const file = evidencePathFor(name);
+    fs.writeFileSync(file, text ?? '', 'utf8');
+    return file;
+  };
+  return { evidencePathFor, writeEvidence };
+}
+
+/**
+ * The shared run context: the Story's identity, the shared I/O, the prior
+ * run's state and the fields the stages settle as they run.
+ */
+export async function createContext(input, io, deps) {
+  const { storyId, cwd, config, reportAll } = input;
+  fs.mkdirSync(io.logDir, { recursive: true });
+  const prior = readState(handoffStatePath(io.logDir, storyId), io.progress);
+  const storyProgress = createStoryProgress({
+    storyId,
+    stage: 'handoff',
+    config,
+  });
+  await publishDeliveryStage({
+    provider: () => io.createProviderFn(config),
+    storyId,
+    stage: 'handoff',
+  });
+  const ctx = {
+    storyId,
+    cwd,
+    config,
+    branch: getStoryBranch(storyId),
+    baseBranch: config?.project?.baseBranch ?? 'main',
+    git: io.git,
+    runCommand: io.runCommand,
+    progress: io.progress,
+    env: io.env,
+    now: io.now,
+    evidenceCwd: io.evidenceCwd,
+    reportAll,
+    state: prior.state,
+    reviewFirst: reviewFirstFor(prior, reportAll),
+    reviewRound: null,
+    review: null,
+    reviewPending: null,
+    reviewSettled: null,
+    reviewMs: null,
+    reviewPath: storyReviewDepositPath(storyId, config),
+    scripts: (deps.readPackageScriptsFn ?? readPackageScripts)(cwd),
+    storyProgress,
+    // Undefined fields take runStreamed's defaults.
+    stream: {
+      heartbeatMs: deps.heartbeatMs,
+      timeoutMs: deps.commandTimeoutMs,
+      signalTarget: deps.signalTarget,
+      reraise: deps.reraise,
+      fsImpl: deps.evidenceFs,
+    },
+    ...evidenceWriters(io.logDir, storyId),
+  };
+  const plan = selectCreditedDepositor({
+    config,
+    scripts: ctx.scripts,
+    cwd,
+    getChangedFilesImpl: deps.getChangedFilesFn,
+  });
+  ctx.depositor = plan.depositor;
+  ctx.skipBranch = plan.skipBranch;
+  ctx.head = headSha(ctx);
+  return ctx;
+}
