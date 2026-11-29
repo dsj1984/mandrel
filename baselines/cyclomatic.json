@@ -41,11 +41,6 @@
       "file": ".agents/scripts/lib/worktree/lifecycle/creation.js",
       "methodsAboveCeiling": 1,
       "maxCyclomatic": 13
-    },
-    {
-      "file": "scripts/lib/test-profile/parse-tap.js",
-      "methodsAboveCeiling": 1,
-      "maxCyclomatic": 16
     }
   ]
 }

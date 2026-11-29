@@ -6,11 +6,9 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import {
   applyNodeModulesStrategy,
   cloneNodeModules,
-  describeAttemptFailure,
   installDependencies,
   installRetryPolicy,
   isInstallSkippable,
-  lockfileHash,
   probeReusedInstall,
   runInstallWithRetry,
   selectInstallCommand,
@@ -87,18 +85,31 @@ test('installRetryPolicy: npm/yarn get 2 attempts and 2min timeout (Story #4249 
   assert.equal(yarn.timeoutMs, 120_000);
 });
 
-test('describeAttemptFailure: SIGTERM is reported as a timeout', () => {
-  assert.equal(
-    describeAttemptFailure({ signal: 'SIGTERM', status: null }, 60_000),
-    'timeout after 60s',
+function failedAttemptWarning(result) {
+  const warnings = [];
+  runInstallWithRetry({
+    cmd: 'npm',
+    args: ['ci'],
+    cwd: '/wt',
+    shell: false,
+    policy: { maxAttempts: 1, timeoutMs: 60_000, backoffMs: [0] },
+    spawnFn: () => ({ stderr: '', ...result }),
+    sleepFn: () => {},
+    logger: { info: () => {}, warn: (m) => warnings.push(m) },
+    strategy: 'per-worktree',
+  });
+  return warnings[0];
+}
+
+test('runInstallWithRetry: a SIGTERM attempt is reported as a timeout', () => {
+  assert.match(
+    failedAttemptWarning({ signal: 'SIGTERM', status: null }),
+    /\(timeout after 60s\)/,
   );
 });
 
-test('describeAttemptFailure: non-zero exit reports the status', () => {
-  assert.equal(
-    describeAttemptFailure({ signal: null, status: 7 }, 60_000),
-    'exit 7',
-  );
+test('runInstallWithRetry: a non-zero attempt reports the exit status', () => {
+  assert.match(failedAttemptWarning({ signal: null, status: 7 }), /\(exit 7\)/);
 });
 
 test('runInstallWithRetry: succeeds on first attempt without sleeping', () => {
@@ -444,23 +455,39 @@ test('probeReusedInstall: pnpm marker (.modules.yaml) counts as completed instal
   });
 });
 
-// ---- lockfileHash (Story #4249: byte-exact freshness key, never mtime) ----
+// ---- lockfile freshness key (byte-exact, never mtime) ----
 
-test('lockfileHash: null when no lockfile is present', () => {
-  assert.equal(lockfileHash('/wt', { existsSync: () => false }), null);
+function installedWorktree(root, name, lockBytes) {
+  const dir = path.join(root, name);
+  fs.mkdirSync(path.join(dir, 'node_modules'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'node_modules', '.package-lock.json'), '');
+  if (lockBytes !== undefined) {
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), lockBytes);
+  }
+  return dir;
+}
+
+test('isInstallSkippable: a completed install with no lockfile is skippable', () => {
+  const wtPath = installedWorktree(makeTempDir('lh-'), 'wt');
+  assert.deepEqual(isInstallSkippable({ wtPath }), {
+    skippable: true,
+    reason: 'marker-present-no-lockfile',
+  });
 });
 
-test('lockfileHash: identical lockfile bytes hash identically; a single byte change differs', () => {
+test('isInstallSkippable: identical lockfile bytes match; a single byte change differs', () => {
   const root = makeTempDir('lh-');
-  const a = path.join(root, 'a');
-  const b = path.join(root, 'b');
-  const c = path.join(root, 'c');
-  for (const d of [a, b, c]) fs.mkdirSync(d);
-  fs.writeFileSync(path.join(a, 'package-lock.json'), '{"v":1}');
-  fs.writeFileSync(path.join(b, 'package-lock.json'), '{"v":1}');
-  fs.writeFileSync(path.join(c, 'package-lock.json'), '{"v":2}');
-  assert.equal(lockfileHash(a), lockfileHash(b));
-  assert.notEqual(lockfileHash(a), lockfileHash(c));
+  const wtPath = installedWorktree(root, 'wt', '{"v":1}');
+  const same = installedWorktree(root, 'same', '{"v":1}');
+  const changed = installedWorktree(root, 'changed', '{"v":2}');
+  assert.equal(
+    isInstallSkippable({ wtPath, donorPath: same }).reason,
+    'lockfile-match',
+  );
+  assert.equal(
+    isInstallSkippable({ wtPath, donorPath: changed }).reason,
+    'lockfile-mismatch',
+  );
 });
 
 // ---- isInstallSkippable (the single shared freshness predicate) ----
