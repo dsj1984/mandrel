@@ -1,0 +1,344 @@
+/** The preflight stage: the fast lane, then close's credited and ratchet checks. */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
+import { isBiomeNoFilesProcessed } from '../../close-validation/process.js';
+import { getFirstChecks } from '../../config/handoff.js';
+import { getQuality } from '../../config/quality.js';
+import { extractFailureRows } from '../../failure-rows.js';
+import { STANDALONE_RATCHETS } from '../../standalone-ratchets.js';
+import { hashCommandConfig } from '../../validation-evidence.js';
+import {
+  baselineComparePreflight,
+  carryCredit,
+  carryPreflightCredits,
+  creditedPreflight,
+  recordPreflightCredit,
+} from '../handoff-gates.js';
+import {
+  joinDuplicationScan,
+  raisedDuplicationSuffix,
+  startDuplicationScan,
+} from '../handoff-rescore.js';
+import { runPreflightLanes } from '../preflight-lanes.js';
+import { ensureReview } from './review.js';
+import {
+  creditSkip,
+  fixRequired,
+  gitLine,
+  headSha,
+  MAX_OFFENDING_LINES,
+  ran,
+  runLogged,
+  SCRIPTS_DIR,
+  SIGNALS,
+} from './shared.js';
+
+/**
+ * Typecheck, lint and format (deposited), quality-preview, then each ratchet
+ * whose baseline is committed.
+ *
+ * @param {object} ctx
+ * @returns {Array<{ key: string, cmd: string, args: string[], gated?: boolean, deposit?: object }>}
+ */
+function preflightChecks(ctx) {
+  const covered = new Set(getQuality(ctx.config).ratchets.coveredByLint);
+  const ratchets = STANDALONE_RATCHETS.filter((r) =>
+    fs.existsSync(path.join(ctx.cwd, r.baseline)),
+  ).map((r) => ({
+    key: r.key,
+    cmd: 'node',
+    args: [path.join(SCRIPTS_DIR, r.script), ...r.args],
+    gated: true,
+    coveredByLint: covered.has(r.key),
+  }));
+  return [
+    ...creditedPreflight(ctx),
+    {
+      key: 'quality-preview',
+      cmd: 'node',
+      args: [
+        path.join(SCRIPTS_DIR, 'quality-preview.js'),
+        '--changed-since',
+        `origin/${ctx.baseBranch}`,
+      ],
+    },
+    ...ratchets,
+  ];
+}
+
+/**
+ * The fast lane: each `delivery.handoff.firstChecks` entry, then close's
+ * artifact-free baseline compare.
+ */
+function fastLaneChecks(ctx) {
+  const first = getFirstChecks(ctx.config).map(({ cmd, args }, i) => ({
+    key: `first-check-${i + 1}`,
+    label: `first check \`${[cmd, ...args].join(' ')}\``,
+    cmd,
+    args,
+  }));
+  return [...first, ...baselineComparePreflight(ctx)];
+}
+
+/**
+ * A ratchet also fails on `(gate fail)`; its finding names the `+`/`!` rows.
+ * Any other check quotes the failure rows its output carries.
+ *
+ * @param {{ key: string, gated?: boolean }} check
+ * @param {{ status: number, output: string }} run
+ * @returns {string|null} the finding, `null` when the check passed.
+ */
+function preflightFinding(check, run) {
+  const gateFailed = check.gated === true && SIGNALS.gateFail.test(run.output);
+  if (run.status === 0 && !gateFailed) return null;
+  // Close downgrades biome's all-paths-ignored exit the same way.
+  if (check.tolerateNoFilesProcessed && isBiomeNoFilesProcessed(run.output)) {
+    return null;
+  }
+  const offending = check.gated
+    ? run.output
+        .split(/\r?\n/)
+        .filter((line) => SIGNALS.offending.test(line))
+        .slice(0, MAX_OFFENDING_LINES)
+    : extractFailureRows(run.output, { max: MAX_OFFENDING_LINES });
+  const rows = offending.length > 0 ? `: ${offending.join('; ')}` : '';
+  return `${check.label ?? check.key}${check.gated ? ' ratchet' : ''} finding${rows} — fix and commit, then re-run`;
+}
+
+/**
+ * The fast lane runs first; a finding there settles before any other check
+ * or the held review starts (`--report-all` runs on). The rest run serially
+ * or over admitted lanes (preflight-lanes.js); one `fix-required` lists every
+ * finding in check order. With the re-score overlapped, the scan runs beside
+ * the first checks and the compare waits for its join, so it scores the
+ * committed rows.
+ *
+ * @param {object} ctx @returns {Promise<StepResult|StepResult[]>}
+ */
+export async function stepPreflight(ctx) {
+  const name = 'preflight';
+  if (preflightCredited(ctx)) {
+    ensureReview(ctx);
+    return creditSkip(
+      name,
+      `preflight already passed at ${ctx.head.slice(0, 12)}`,
+    );
+  }
+  ctx.state.preflightCredits = {};
+  delete ctx.state.heldLint;
+  let fast;
+  let rest;
+  try {
+    fast = fastLaneChecks(ctx);
+    rest = preflightChecks(ctx);
+  } catch (err) {
+    return fixRequired(
+      name,
+      `could not resolve close's typecheck/lint/format gates: ${err?.message ?? err}`,
+      { cause: 'preflight-unresolved' },
+    );
+  }
+  const pass = { checks: [...fast, ...rest], lint: null, covered: [] };
+  const lane = await runFastLane(ctx, fast, pass);
+  const rescore = lane.rescore ? [lane.rescore] : [];
+  if (lane.findings.length > 0 && !ctx.reportAll) {
+    return [...rescore, settlePreflight(ctx, { ...lane, pass, extra: {} })];
+  }
+  ensureReview(ctx);
+  const run = await runChecks(ctx, rest, pass);
+  run.findings.unshift(...lane.findings);
+  return [...rescore, settlePreflight(ctx, run)];
+}
+
+/** The first checks (beside an overlapped scan), then the compare. */
+async function runFastLane(ctx, checks, pass) {
+  const scan = ctx.overlapRescore ? startDuplicationScan(ctx) : null;
+  const isCompare = (c) => c.key === BASELINES_GATE_NAMES.independent;
+  const findings = await runSerial(
+    ctx,
+    checks.filter((c) => !isCompare(c)),
+    pass,
+  );
+  const rescore = scan ? await joinRescore(ctx, scan) : null;
+  findings.push(...(await runSerial(ctx, checks.filter(isCompare), pass)));
+  return { findings, rescore };
+}
+
+/** Each check in order; the findings it settled. */
+async function runSerial(ctx, checks, pass) {
+  const findings = [];
+  for (const check of checks) {
+    const finding = await runPreflightCheck(ctx, check, pass);
+    if (finding) findings.push(finding);
+  }
+  return findings;
+}
+
+/** Preflight passed at HEAD and, when overlapped, the re-score ran there. */
+function preflightCredited(ctx) {
+  const { preflightHead, duplicationRescore } = ctx.state;
+  if (preflightHead !== ctx.head) return false;
+  return !ctx.overlapRescore || duplicationRescore?.head === ctx.head;
+}
+
+/** Run `checks` over the admitted lanes, or serially. */
+async function runChecks(ctx, checks, pass) {
+  if (!ctx.lanes) {
+    return { findings: await runSerial(ctx, checks, pass), pass, extra: {} };
+  }
+  const run = await runPreflightLanes(ctx, checks, ctx.lanes, (check, env) =>
+    runPreflightCheck(ctx, check, pass, env),
+  );
+  const concurrency = { requested: ctx.lanes, admitted: run.admitted };
+  return { findings: run.findings, pass, extra: { concurrency } };
+}
+
+/** One `fix-required` naming every finding, or the clean pass at HEAD. */
+function settlePreflight(ctx, { findings, pass, extra }) {
+  const name = 'preflight';
+  if (findings.length > 0) {
+    const { check, evidencePath } = findings[0];
+    return fixRequired(name, findings.map((f) => f.detail).join('\n'), {
+      evidencePath,
+      findings,
+      check,
+      cause: preflightCause(check),
+      ...extra,
+    });
+  }
+  ctx.state.preflightHead = ctx.head;
+  return ran(name, preflightSummary(pass), extra);
+}
+
+/**
+ * Join the overlapped scan; a re-score commit touches only the duplication
+ * baseline, so the credits minted at the prior HEAD carry onto it.
+ */
+async function joinRescore(ctx, scan) {
+  const priorHead = ctx.head;
+  const result = await joinDuplicationScan(ctx, scan, () => headSha(ctx));
+  if (ctx.head !== priorHead) {
+    carryBaselineCredits(ctx, priorHead);
+    if (ctx.state.staticSeatHead === priorHead) {
+      ctx.state.staticSeatHead = ctx.head;
+    }
+  }
+  return result;
+}
+
+/** A baselined ratchet's finding is a `ratchet`; any other check is its own key. */
+function preflightCause(key) {
+  const cause = key.replace(/^first-check-\d+$/, 'first-check');
+  return RATCHET_KEYS.has(cause) ? 'ratchet' : cause;
+}
+
+const RATCHET_KEYS = new Set([
+  BASELINES_GATE_NAMES.independent,
+  ...STANDALONE_RATCHETS.map((r) => r.key),
+]);
+
+/**
+ * Runs one check unless this pass's lint covers it; records the lint result
+ * and credits a passed check.
+ *
+ * @returns {Promise<{ check: string, detail: string, evidencePath?: string }|null>}
+ */
+async function runPreflightCheck(ctx, check, pass, env) {
+  const cover = lintCovers(check, pass);
+  if (cover === 'covered') {
+    pass.covered.push(check.key);
+    ctx.progress(
+      'preflight',
+      `⏭ ${check.key} covered by lint (delivery.quality.ratchets.coveredByLint)`,
+    );
+  }
+  if (cover) return null;
+  const run = await runLogged(
+    ctx,
+    `preflight-${check.key}`,
+    check.cmd,
+    check.args,
+    check.env ? { ...(env ?? ctx.env), ...check.env } : env,
+  );
+  const finding = preflightFinding(check, run);
+  if (check.key === 'lint') pass.lint = finding ? 'failed' : 'passed';
+  if (!finding) {
+    creditCheck(ctx, check);
+    return null;
+  }
+  const detail =
+    finding +
+    raisedDuplicationSuffix(ctx, check, MAX_OFFENDING_LINES) +
+    seatHint(ctx, check);
+  return { check: check.key, detail, evidencePath: run.evidencePath };
+}
+
+/**
+ * A failed lint on a change set that adds files may be a missing coverage or
+ * CRAP row the seat writes only after preflight: name the downgrade contract.
+ */
+function seatHint(ctx, check) {
+  if (check.key !== 'lint') return '';
+  const added = gitLine(ctx.git, ctx.cwd, [
+    'diff',
+    '--name-only',
+    '--diff-filter=A',
+    `origin/${ctx.baseBranch}...HEAD`,
+  ]);
+  if (!added) return '';
+  return (
+    '\n  hint: this change set adds files, whose coverage and CRAP rows are seated after preflight; ' +
+    'a check refusing a missing row for a change-set file must downgrade under ' +
+    'MANDREL_HANDOFF_STEP=preflight and be declared in delivery.handoff.postSeatChecks ' +
+    '(.agents/docs/configuration.md § delivery.handoff.postSeatChecks)'
+  );
+}
+
+/**
+ * Why a covered ratchet does not spawn: `covered` once this pass's whole-tree
+ * lint exited 0, `lint-failed` once it failed (its finding stands). Anything
+ * else — no such lint, or not yet reached — runs the ratchet.
+ *
+ * @param {{ key: string, coveredByLint?: boolean }} check
+ * @param {{ checks: Array<{ key: string, wholeTree?: boolean }>, lint: 'passed'|'failed'|null }} pass
+ * @returns {'covered'|'lint-failed'|null}
+ */
+function lintCovers(check, { checks, lint }) {
+  if (!check.coveredByLint || lint === null) return null;
+  if (!checks.some((c) => c.key === 'lint' && c.wholeTree)) return null;
+  return lint === 'passed' ? 'covered' : 'lint-failed';
+}
+
+/** The clean checks, then the ratchets lint covered, named apart. */
+function preflightSummary({ checks, covered }) {
+  const clean = checks.map((c) => c.key).filter((k) => !covered.includes(k));
+  const note =
+    covered.length > 0 ? `; covered by lint: ${covered.join(', ')}` : '';
+  return `${clean.join(', ')} clean${note}`;
+}
+
+/** A held `lint` waits for the post-seat checks; any other check credits now. */
+function creditCheck(ctx, check) {
+  if (!check.held) return recordPreflightCredit(ctx, check);
+  ctx.state.heldLint = {
+    head: ctx.head,
+    configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
+  };
+}
+
+/** A baselines-only commit re-keys the preflight credits and a held `lint`. */
+export function carryBaselineCredits(ctx, priorHead) {
+  carryPreflightCredits(ctx, priorHead);
+  const held = ctx.state.heldLint;
+  if (held?.head === priorHead) held.head = ctx.head;
+}
+
+/** Record a held `lint` once every post-seat check passed at HEAD. */
+export function releaseHeldLint(ctx) {
+  const held = ctx.state.heldLint;
+  if (held?.head !== ctx.head) return;
+  ctx.state.preflightCredits.lint = carryCredit(ctx, 'lint', held);
+  delete ctx.state.heldLint;
+}
