@@ -3489,12 +3489,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/plan-phase-cleanup.js",
-      "lines": 96.94,
-      "branches": 66.67,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/pr-body-lines.js",
       "lines": 100,
       "branches": 81.82,

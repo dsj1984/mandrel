@@ -12,7 +12,7 @@
  *
  * Allowlist conventions:
  *   - JSDoc / inline-comment references that *describe* the retired
- *     pattern (e.g. inside `temp-paths.js` or `plan-phase-cleanup.js`)
+ *     pattern (e.g. inside `temp-paths.js`)
  *     are tolerated by exempting their files entirely.
  *   - Stray prose strings (CHANGELOG fixtures, doc-template literals)
  *     can be added to LITERAL_ALLOWLIST as exact substrings.
@@ -40,9 +40,6 @@ const FILE_ALLOWLIST = new Set(
     // The path-helper module's JSDoc describes the retired pattern as the
     // module's own grep target. Live writers route through its exports.
     '.agents/scripts/lib/config/temp-paths.js',
-    // The plan-phase cleanup module documents which legacy paths it used
-    // to reap as part of the migration narrative.
-    '.agents/scripts/lib/plan-phase-cleanup.js',
   ].map((p) => p.split('/').join(path.sep)),
 );
 

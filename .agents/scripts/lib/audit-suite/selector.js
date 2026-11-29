@@ -8,6 +8,7 @@ import { softFailOrThrow } from '../degraded-mode.js';
 import { gitSpawn } from '../git-utils.js';
 import { resolveNavConfig } from '../orchestration/plan-navigation.js';
 import { globMatcher } from '../util/glob-match.js';
+import { escapeRegExp } from '../util/regex.js';
 import { withTimeout } from '../util/with-timeout.js';
 import { readAuditRulesSync } from './audit-rules-reader.js';
 import { resolveSensitivePaths } from './sensitive-paths.js';
@@ -19,7 +20,7 @@ const DEFAULT_GIT_TIMEOUT_MS = 30000;
  *
  * @type {readonly ['local', 'cumulative', 'global']}
  */
-export const LENS_TIERS = Object.freeze(['local', 'cumulative', 'global']);
+const LENS_TIERS = Object.freeze(['local', 'cumulative', 'global']);
 
 /**
  * @param {string} lens Lens key registered in `audit-rules.json`.
@@ -527,11 +528,6 @@ export function hasExternalDependencies({ projectRoot = PROJECT_ROOT } = {}) {
   return _externalDepsFsCache.get(projectRoot);
 }
 
-/** Single file × single glob, with the project's matcher semantics (`dot: true`). */
-export function matchesFilePattern(pattern, file) {
-  return globMatcher(pattern, { dot: true })(file);
-}
-
 export function matchesAnyFilePattern(patterns, files) {
   if (!patterns?.length || !files?.length) return false;
   const matchers = patterns.map((p) => globMatcher(p, { dot: true }));
@@ -816,8 +812,7 @@ async function acquireChangedFilesFromDiff({
  */
 function matchesAnyKeyword(keywords, content) {
   return keywords.some((kw) => {
-    const escaped = kw.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`\\b${escaped}\\b`).test(content);
+    return new RegExp(`\\b${escapeRegExp(kw.toLowerCase())}\\b`).test(content);
   });
 }
 
