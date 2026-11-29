@@ -423,3 +423,75 @@ describe('deliver-recover — conflicted and un-armed closing PRs (Story #5533)'
     assert.equal(slept, false);
   });
 });
+
+describe('deliver-recover — a closed, unmerged PR is no PR', () => {
+  const ticketAt = (stateLabel) => ({
+    ok: true,
+    stateLabel,
+    labels: [stateLabel],
+    issueState: 'open',
+    lease: 'someone',
+  });
+  const closedPr = {
+    number: 12,
+    state: 'CLOSED',
+    mergedAt: null,
+    checksStatus: 'success',
+    mergeStateStatus: 'CLEAN',
+    autoMergeArmed: false,
+  };
+  const decide = (stateLabel, branch) =>
+    decideRecovery({
+      storyId: 77,
+      ticket: ticketAt(stateLabel),
+      branch,
+      pr: closedPr,
+      closeArtifacts: { envelope: null, gateLogAgeMs: null },
+    });
+
+  it('agent::closing with a closed PR points at a fresh close, not the pending wait', () => {
+    const d = decide('agent::closing', { local: true, remote: true });
+    assert.equal(d.shape, 'closing-no-pr');
+    assert.equal(d.nextCommand, NEXT_COMMANDS.close(77));
+    assert.ok(d.evidence.includes('pr=#12 CLOSED'));
+  });
+
+  it('agent::executing with a closed PR is read off the branch, not the PR', () => {
+    const pushed = decide('agent::executing', { local: true, remote: true });
+    assert.equal(pushed.shape, 'executing-pushed-no-pr');
+    assert.equal(pushed.nextCommand, NEXT_COMMANDS.close(77));
+    const unpushed = decide('agent::executing', { local: true, remote: false });
+    assert.equal(unpushed.shape, 'executing-no-pr');
+  });
+
+  it('an open PR still reads as pending, and a merged one as merged', () => {
+    const open = decideRecovery({
+      storyId: 77,
+      ticket: ticketAt('agent::closing'),
+      branch: { local: true, remote: true },
+      pr: { ...closedPr, state: 'OPEN', autoMergeArmed: true },
+      closeArtifacts: { envelope: null },
+    });
+    assert.equal(open.shape, 'closing-pr-pending');
+    const merged = decideRecovery({
+      storyId: 77,
+      ticket: ticketAt('agent::closing'),
+      branch: { local: true, remote: true },
+      pr: { ...closedPr, state: 'MERGED', mergedAt: '2026-11-28T00:00:00Z' },
+      closeArtifacts: { envelope: null },
+    });
+    assert.equal(merged.shape, 'merged-label-stale');
+  });
+
+  it('renders auto-merge and gate-log age evidence', () => {
+    const d = decideRecovery({
+      storyId: 77,
+      ticket: ticketAt('agent::closing'),
+      branch: null,
+      pr: { ...closedPr, state: 'OPEN', autoMergeArmed: true },
+      closeArtifacts: { envelope: null, gateLogAgeMs: 4600 },
+    });
+    assert.ok(d.evidence.includes('autoMerge=armed'));
+    assert.ok(d.evidence.includes('gateLogAge=5s'));
+  });
+});

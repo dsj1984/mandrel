@@ -18,13 +18,13 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { POOL_SERIAL_THRESHOLD as SERIAL_THRESHOLD } from '../../../../.agents/scripts/lib/cpu-pool.js';
 import { renderFindings } from '../../../../.agents/scripts/lib/orchestration/review-providers/findings-renderer.js';
 import {
   analyzeChangedFiles,
   classifyChangedFile,
   createNativeProvider,
   readHeadSource,
-  SERIAL_THRESHOLD,
   scoreSourceReport,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/native.js';
 

@@ -22,11 +22,9 @@ import { CODE_REVIEW_SCHEMA } from '../../../../.agents/scripts/lib/config-setti
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
 import { createLlmReviewProvider } from '../../../../.agents/scripts/lib/orchestration/review-providers/llm-review.js';
 import {
-  buildGate,
   buildProviderChain,
   createChainProvider,
   createReviewProvider,
-  isScopeApplicable,
   listInlineProviders,
   listPromptProviders,
   listRegisteredProviders,
@@ -56,6 +54,18 @@ const INPUT = {
   headRef: 'epic/42',
   labels: ['risk::high'],
 };
+
+/** The gate `buildProviderChain` builds for one entry's `when` / `scopes`. */
+function gateOf(entry) {
+  const chain = buildProviderChain([{ name: 'p', ...entry }], {
+    inlineRegistry: inlineRegistry({ p: () => stubInline() }),
+    promptRegistry: promptRegistry({}),
+  });
+  return chain.inline[0].gate;
+}
+const buildGate = (when) => gateOf({ when });
+const isScopeApplicable = (scopes, scope) =>
+  gateOf({ scopes })({ scope, labels: [] });
 
 test('buildGate: no `when` clause → always-true', () => {
   const gate = buildGate(undefined);
