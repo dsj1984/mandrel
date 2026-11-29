@@ -72,12 +72,7 @@ export function applyNodeModulesStrategy(ctx, wtPath) {
   }
 }
 
-/**
- * Link the worktree's `node_modules` to the pinned donor's.
- *
- * @param {{ config: object, platform: NodeJS.Platform, logger: object, repoRoot: string }} ctx
- * @param {string} wtPath
- */
+/** Link the worktree's `node_modules` to the pinned donor's. */
 function symlinkNodeModules(ctx, wtPath) {
   const primeFromPath = ctx.config.primeFromPath;
   if (!primeFromPath) {
