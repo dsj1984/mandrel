@@ -8,8 +8,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { AGENTRC_SCHEMA, getAgentrcValidator } from '../config-schema.js';
-import { deepEqual } from '../json-utils.js';
 import { applyLocalOverlay, formatAgentrcErrors } from './agentrc-overlay.js';
 import {
   getAgentrcDefaults,
@@ -133,7 +133,7 @@ export function collectRedundantAdvisories(
     if (!isLeafSchemaRemovable(schema, dotted)) continue;
     const found = lookupPath(project, dotted);
     if (!found.present) continue;
-    if (deepEqual(found.value, defValue)) {
+    if (isDeepStrictEqual(found.value, defValue)) {
       out.push({
         op: 'REDUNDANT',
         path: dotted,

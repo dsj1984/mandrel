@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isCommandExcluded } from '../command-header.js';
 import { detectPackageManager as detectPm } from '../detect-package-manager.js';
+import { escapeRegExp } from '../util/regex.js';
 import {
   SYSTEM_PROMPT_BLOCK,
   SYSTEM_PROMPT_ENTRY_DOC,
@@ -86,10 +87,7 @@ export const GITIGNORE_BLOCKS = Object.freeze({
       '\n# Secrets live in .env (e.g. GITHUB_TOKEN) — never commit it. Only .env.example (placeholders) is checked in.\n.env\n',
   },
   installLedger: {
-    pattern: new RegExp(
-      `^\\s*${LEDGER_RELATIVE_PATH.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
-      'm',
-    ),
+    pattern: new RegExp(`^\\s*${escapeRegExp(LEDGER_RELATIVE_PATH)}\\s*$`, 'm'),
     block: `\n# Per-clone install record written by bootstrap — not a source artifact.\n${LEDGER_RELATIVE_PATH}\n`,
   },
 });

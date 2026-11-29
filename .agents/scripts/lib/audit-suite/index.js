@@ -7,9 +7,7 @@ export {
   readAuditRules,
 } from './checklist-threading.js';
 export {
-  LENS_TIERS,
   matchesAnyFilePattern,
-  matchesFilePattern,
   resolveLensTier,
   selectAudits,
 } from './selector.js';

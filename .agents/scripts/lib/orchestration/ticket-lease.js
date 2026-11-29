@@ -9,11 +9,7 @@
  * Shipped placeholder handle. Normalizes to `null` so an unset handle fails
  * closed and no PATCH writes a literal `[USERNAME]` (HTTP 422).
  */
-// kept (dead-export allowlist): public config sentinel — the distributed
-// `.agentrc.json` / templates carry this literal; exported so consumers and
-// future call sites resolve it by symbol rather than re-typing the string.
-export const OPERATOR_HANDLE_PLACEHOLDER = '@[USERNAME]';
-const OPERATOR_HANDLE_PLACEHOLDER_BARE = '[USERNAME]';
+const USERNAME_PLACEHOLDER = '[USERNAME]';
 
 /**
  * Bare login (trimmed, one leading `@` stripped) so it matches assignee
@@ -25,7 +21,7 @@ const OPERATOR_HANDLE_PLACEHOLDER_BARE = '[USERNAME]';
 export function normalizeOperatorHandle(raw) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim().replace(/^@/, '');
-  if (trimmed.length === 0 || trimmed === OPERATOR_HANDLE_PLACEHOLDER_BARE) {
+  if (trimmed.length === 0 || trimmed === USERNAME_PLACEHOLDER) {
     return null;
   }
   return trimmed;

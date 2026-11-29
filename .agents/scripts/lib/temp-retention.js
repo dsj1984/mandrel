@@ -484,10 +484,11 @@ async function purgeOne(fsp, entry, result, dryRun) {
 }
 
 /**
- * @param {number} bytes
+ * @param {number|null} bytes `null` (size unknown) renders as `-`.
  * @returns {string}
  */
 export function formatBytes(bytes) {
+  if (bytes === null || bytes === undefined) return '-';
   if (bytes < 1024) return `${bytes}B`;
   const units = ['KB', 'MB', 'GB'];
   let value = bytes / 1024;

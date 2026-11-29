@@ -8086,11 +8086,6 @@
     ".agents/scripts/lib/path-security.js": {
       "assertPathContainment": 5
     },
-    ".agents/scripts/lib/plan-phase-cleanup.js": {
-      "<anon resolvePhaseTempPaths/basenames.map(basename)#0>": 2.004665403119988,
-      "cleanupPhaseTempFiles": 2.0001481481481482,
-      "resolvePhaseTempPaths": 2.004665403119988
-    },
     ".agents/scripts/lib/preflight-runner.js": {
       "<anon error(msg)#0>": 1,
       "<anon info(msg)#0>": 1,

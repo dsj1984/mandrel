@@ -589,6 +589,10 @@ describe('formatBytes', () => {
     assert.equal(formatBytes(5 * 1024 * 1024), '5.0MB');
     assert.equal(formatBytes(3 * 1024 * 1024 * 1024), '3.0GB');
   });
+
+  it('renders an unknown size as a dash', () => {
+    assert.equal(formatBytes(null), '-');
+  });
 });
 
 describe('the persisted terminal envelope is reapable (#4816)', () => {
