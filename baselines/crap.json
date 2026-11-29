@@ -10493,13 +10493,11 @@
       "<anon ticketMeta(row)#0/META.map(key,empty)#0>": 1,
       "<anon ticketMeta(row)#0>": 1,
       "commentFacts": 1,
-      "commentsOf": 1,
       "frictionHeading": 3,
       "latest": 2,
       "readStoryDetail": 2,
       "recordFields": 3,
       "resumeCommandOf": 3,
-      "stageOf": 2,
       "storyIdFrom": 3
     },
     "lib/cli/uninstall.js": {

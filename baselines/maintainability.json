@@ -1111,6 +1111,10 @@
       "mi": 102.45
     },
     {
+      "path": ".agents/scripts/lib/dispatch/launch-lock.js",
+      "mi": 107.374
+    },
+    {
       "path": ".agents/scripts/lib/dispatch/launch-options.js",
       "mi": 106.804
     },
