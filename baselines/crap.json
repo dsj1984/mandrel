@@ -3361,16 +3361,10 @@
       "treeIneligibility": 6
     },
     ".agents/scripts/lib/coverage-capture-fullscope.js": {
-      "<anon runFullScopeCapture/log(m)#0>": 1,
-      "<anon runFullScopeCapture/probe()#0>": 1,
-      "<anon runFullScopeCapture/recheckFresh()#0>": 1,
       "noCrapFilesChanged": 2,
       "runFullScopeCapture": 5
     },
     ".agents/scripts/lib/coverage-capture-incremental.js": {
-      "<anon tryIncrementalCapture/log(m)#0>": 1,
-      "<anon tryIncrementalCapture/probe()#0>": 1,
-      "<anon tryIncrementalCapture/recheckFresh()#0>": 1,
       "readChanged": 2,
       "tryIncrementalCapture": 5
     },
@@ -3460,7 +3454,6 @@
       "describeFreshness": 2,
       "digestGit": 1,
       "discardHeld": 1,
-      "dropCaptureStamp": 2,
       "failingSuiteMessage": 1,
       "filterFilesUnderTargets": 5,
       "filterSuiteInputPaths": 2,
@@ -4559,8 +4552,6 @@
       "skipVanishedDir": 2
     },
     ".agents/scripts/lib/mandrel-catalog.js": {
-      "<anon buildCatalog/catalog.sort(a,b)#0>": 1,
-      "<anon buildLoopCatalog/catalog.sort(a,b)#0>": 1,
       "<anon renderCatalog/catalog.map(entry)#0>": 2,
       "buildCatalog": 5,
       "buildLoopCatalog": 5,
