@@ -9,6 +9,7 @@ import { runAcceptanceEvalCli } from '../../../.agents/scripts/acceptance-eval.j
 import { runSingleStoryClose } from '../../../.agents/scripts/lib/orchestration/single-story-close/runner.js';
 import { runStoryHandoff } from '../../../.agents/scripts/lib/orchestration/story-handoff.js';
 import {
+  clearDeliveryStage,
   parseDeliveryStage,
   publishDeliveryStage,
 } from '../../../.agents/scripts/lib/orchestration/story-stage-publish.js';
@@ -395,5 +396,54 @@ describe('AC-1: each entry point publishes its stage', () => {
     // The coordination inbox read is its own advisory field.
     const { coordination: _coordination, ...summary } = init;
     assert.deepEqual(summary, { verdictPath: '/v.json' });
+  });
+});
+
+describe('clearDeliveryStage', () => {
+  it('deletes the published stage, so the next publish starts a fresh history', async () => {
+    const provider = fakeProvider();
+    await publishDeliveryStage({
+      provider,
+      storyId: STORY,
+      stage: 'check',
+      now: NOW,
+    });
+    assert.equal(
+      await clearDeliveryStage({ provider, storyId: STORY }),
+      'cleared',
+    );
+    assert.deepEqual(stageComments(provider), []);
+    assert.equal(
+      await clearDeliveryStage({ provider, storyId: STORY }),
+      'none',
+    );
+    await publishDeliveryStage({
+      provider,
+      storyId: STORY,
+      stage: 'build',
+      now: NOW,
+    });
+    const [record] = stageComments(provider).map((c) =>
+      parseDeliveryStage(c.body),
+    );
+    assert.deepEqual(
+      record.history.map((h) => h.stage),
+      ['build'],
+    );
+  });
+
+  it('never throws, and skips a provider that cannot delete', async () => {
+    const provider = fakeProvider();
+    provider.getTicketComments = async () => {
+      throw new Error('down');
+    };
+    assert.equal(
+      await clearDeliveryStage({ provider, storyId: STORY, debug: () => {} }),
+      'skipped',
+    );
+    assert.equal(
+      await clearDeliveryStage({ provider: {}, storyId: STORY }),
+      'skipped',
+    );
   });
 });

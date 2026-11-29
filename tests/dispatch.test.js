@@ -3,12 +3,17 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { runDispatch } from '../.agents/scripts/dispatch.js';
 import { launchLocal } from '../.agents/scripts/lib/dispatch/launch-local.js';
+import { acquireLaunchLock } from '../.agents/scripts/lib/dispatch/launch-lock.js';
+import { publishDeliveryStage } from '../.agents/scripts/lib/orchestration/story-stage-publish.js';
+import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { readComments, readStoryDetail } from '../lib/cli/ui/story-detail.js';
 import { makeDispatchBoard } from './helpers/dispatch-board.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -195,6 +200,73 @@ describe('launch failure (AC-7)', () => {
   });
 });
 
+describe('one action per Story at a time', () => {
+  it('AC-1: two concurrent dispatches launch and record once; the loser is refused', async () => {
+    const tempRoot = makeTempDir('dispatch-lock-');
+    const board = makeDispatchBoard([ready(7)]);
+    const config = {
+      ...board.deps.config,
+      project: { paths: { tempRoot } },
+    };
+    const attempt = async () => {
+      const { out, deps } = board.capture();
+      const code = await runDispatch(['--env', 'local', '7'], {
+        ...deps,
+        config,
+        acquireLockImpl: acquireLaunchLock,
+      });
+      return { code, envelope: JSON.parse(out.join('')) };
+    };
+    const results = await Promise.all([attempt(), attempt()]);
+    assert.deepEqual(results.map((r) => r.code).sort(), [0, 2]);
+    assert.equal(
+      results.find((r) => r.code === 2).envelope.reason,
+      'in-progress',
+    );
+    assert.equal(board.launches.length, 1);
+    assert.equal(board.records.size, 1);
+    assert.equal(
+      fs.existsSync(path.join(tempRoot, 'dispatch', 'story-7.lock')),
+      false,
+    );
+  });
+
+  it('releases the lock after a refusal, so the next action proceeds', async () => {
+    const board = makeDispatchBoard([ready(7)]);
+    assert.equal((await run(board, ['--resume', '7'])).code, 2);
+    assert.equal(board.locks.size, 0);
+    assert.equal((await run(board, ['--env', 'local', '7'])).code, 0);
+  });
+
+  it('a dry run takes no lock', async () => {
+    const board = makeDispatchBoard([ready(7)]);
+    board.locks.add(7);
+    const { code } = await run(board, ['--env', 'local', '7', '--dry-run']);
+    assert.equal(code, 0);
+  });
+});
+
+describe('record write failure', () => {
+  it('AC-2: signals the spawned pid, takes the label back and reports a failed launch', async () => {
+    const board = makeDispatchBoard([ready(7)]);
+    const { out, deps } = board.capture();
+    const code = await runDispatch(['--env', 'local', '7'], {
+      ...deps,
+      writeRecordImpl: () => {
+        throw new Error('ENOSPC');
+      },
+    });
+    const envelope = JSON.parse(out.join(''));
+    assert.equal(code, 1);
+    assert.equal(envelope.ok, false);
+    assert.equal(envelope.reason, 'record-failed');
+    assert.match(envelope.detail, /ENOSPC/);
+    assert.deepEqual(board.kills, [907]);
+    assert.equal(board.store.get(7).labels.includes('env::local'), false);
+    assert.equal(board.records.size, 0);
+  });
+});
+
 describe('--resume (AC-9)', () => {
   it('relaunches a blocked Story in its labelled environment without touching agent::*', async () => {
     const board = makeDispatchBoard([
@@ -293,6 +365,53 @@ describe('--stop (AC-10)', () => {
       'type::story',
       'agent::ready',
     ]);
+  });
+});
+
+describe('stop on a landed or re-dispatched Story', () => {
+  it('AC-4: refuses a closed agent::done Story with not-held and transitions nothing', async () => {
+    const board = makeDispatchBoard([
+      {
+        id: 7,
+        state: 'closed',
+        labels: ['type::story', 'agent::done', 'env::local'],
+      },
+    ]);
+    const { code, envelope } = await run(board, ['--stop', '7']);
+    assert.equal(code, 2);
+    assert.equal(envelope.reason, 'not-held');
+    assert.deepEqual(board.writes, []);
+    assert.ok(board.store.get(7).labels.includes('agent::done'));
+  });
+
+  it('AC-5: after stop and re-dispatch the detail shows no stage until init publishes build', async () => {
+    const board = makeDispatchBoard([
+      {
+        id: 7,
+        labels: ['type::story', 'agent::executing', 'env::local'],
+        assignees: ['me'],
+      },
+    ]);
+    const { provider } = board.deps;
+    const stageOf = async () =>
+      readStoryDetail({
+        row: { id: 7, column: 'delivering' },
+        record: null,
+        liveness: { state: 'unknown' },
+        comments: await readComments(provider, 7),
+        config: {},
+        repository: null,
+        launchOptions: { ok: true },
+      }).stage;
+    await publishDeliveryStage({ provider, storyId: 7, stage: 'check' });
+    assert.equal(await stageOf(), 'check');
+
+    assert.equal((await run(board, ['--stop', '7'])).code, 0);
+    assert.equal((await run(board, ['--env', 'local', '7'])).code, 0);
+    assert.equal(await stageOf(), null);
+
+    await publishDeliveryStage({ provider, storyId: 7, stage: 'build' });
+    assert.equal(await stageOf(), 'build');
   });
 });
 
@@ -633,6 +752,35 @@ describe('launch options (model and effort)', () => {
     );
     assert.equal(fired.code, 0);
     assert.deepEqual(fired.envelope.launchOptions, expected);
+  });
+
+  it('a failed record write on a cloud fire keeps the label and reports the session to archive', async () => {
+    const board = makeDispatchBoard([ready(7)]);
+    const url = 'https://claude.ai/code/session_1';
+    const { code, envelope } = await runWith(
+      board,
+      ['--env', 'cloud', '7'],
+      withEnvironments({
+        cloud: { target: 'claude-cloud', routine: 'trig_abc', tokenEnv: 'TOK' },
+      }),
+      {
+        env: { TOK: 'secret' },
+        launchCloudImpl: async ({ storyId }) => ({
+          storyId,
+          environment: 'cloud',
+          sessionUrl: url,
+        }),
+        writeRecordImpl: () => {
+          throw new Error('EACCES');
+        },
+      },
+    );
+    assert.equal(code, 1);
+    assert.equal(envelope.reason, 'record-failed');
+    assert.equal(envelope.sessionUrl, url);
+    assert.match(envelope.detail, /EACCES.*Archive it at/);
+    assert.deepEqual(board.kills, []);
+    assert.ok(board.store.get(7).labels.includes('env::cloud'));
   });
 });
 

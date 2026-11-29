@@ -145,6 +145,7 @@ function storyRow(ticket, column, ctx) {
     pr: prFor(ticket.id, ctx.prs),
     dependsOn: parseBlockedBy(ticket.body ?? ''),
     drops: dropsFor(ticket, ctx),
+    updatedAt: ticket.updatedAt ?? null,
   };
 }
 

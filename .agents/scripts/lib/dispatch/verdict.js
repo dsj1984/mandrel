@@ -151,6 +151,30 @@ function decideResume(input) {
   };
 }
 
+/**
+ * Why `holder` cannot be stopped: absent, not the one named, or only history
+ * (a closed Story, or one in no holding state).
+ *
+ * @returns {Verdict|null}
+ */
+function holderRefusal(story, envName, holder) {
+  if (!holder || (envName && envName !== holder)) {
+    return refuse(
+      'stop',
+      'wrong-environment',
+      holder
+        ? `#${story.id} is held by "${holder}", not "${envName}".`
+        : `#${story.id} is not held by any environment.`,
+    );
+  }
+  if (holdsEnvironment(story)) return null;
+  return refuse(
+    'stop',
+    'not-held',
+    `#${story.id} carries "${holder}" but no open delivery holds it.`,
+  );
+}
+
 function decideStop(input) {
   const { story, envName } = input;
   if (agentStateOf(story.labels) === AGENT_LABELS.CLOSING) {
@@ -161,15 +185,8 @@ function decideStop(input) {
     );
   }
   const holder = environmentOf(story.labels);
-  if (!holder || (envName && envName !== holder)) {
-    return refuse(
-      'stop',
-      'wrong-environment',
-      holder
-        ? `#${story.id} is held by "${holder}", not "${envName}".`
-        : `#${story.id} is not held by any environment.`,
-    );
-  }
+  const refused = holderRefusal(story, envName, holder);
+  if (refused) return refused;
   const shared = sharedRefusal({ ...input, envName: holder, action: 'stop' });
   if (shared) return shared;
   return { ok: true, action: 'stop', environment: holder, applyLabel: false };

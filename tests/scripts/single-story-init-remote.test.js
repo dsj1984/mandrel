@@ -341,6 +341,32 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
     assert.deepEqual(provider.assigneeWrites.at(-1), []);
   });
 
+  it('deletes the published delivery stage when provisioning fails', async () => {
+    const provider = recordingProvider();
+    const deleted = [];
+    provider.getTicketComments = async () => [
+      {
+        id: 31,
+        body: '<!-- ap:structured-comment type="delivery-stage" -->\n\nstale',
+      },
+    ];
+    provider.deleteComment = async (id) => deleted.push(id);
+
+    await assert.rejects(
+      () =>
+        runSingleStoryInit(
+          baseArgs(provider, {
+            injectedProvisionWorktree: async () => {
+              throw new Error('worktree boom');
+            },
+          }),
+        ),
+      /worktree boom/,
+    );
+
+    assert.deepEqual(deleted, [31]);
+  });
+
   it('on the happy path flips agent::executing before provisioning and does not roll back', async () => {
     const provider = recordingProvider();
     provider.getTicket = async () => ({

@@ -207,6 +207,7 @@ describe('buildStatus', () => {
       'state',
       'statusMatches',
       'title',
+      'updatedAt',
     ]);
     assert.equal(row.environment, 'local');
     assert.deepEqual(row.overrides, { model: null, effort: null });

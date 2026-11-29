@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 
 import { dispatchRecordPath } from '../config/temp-paths.js';
+import { writeFileAtomic } from '../util/atomic-write.js';
 
 /**
  * New fields are optional to readers; a cloud record has `sessionUrl`, no pid.
@@ -19,12 +20,12 @@ import { dispatchRecordPath } from '../config/temp-paths.js';
 
 /**
  * @param {DispatchRecord} record
- * @param {{ config?: object, fsImpl?: typeof fs }} [opts]
+ * @param {{ config?: object }} [opts]
  * @returns {string} The record path.
  */
-export function writeRecord(record, { config, fsImpl = fs } = {}) {
+export function writeRecord(record, { config } = {}) {
   const file = dispatchRecordPath(record.storyId, config);
-  fsImpl.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+  writeFileAtomic(file, `${JSON.stringify(record, null, 2)}\n`);
   return file;
 }
 
