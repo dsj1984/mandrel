@@ -539,6 +539,7 @@
       "<anon runDispatch/launchCloudImpl(args)#0>": 1,
       "<anon runDispatch/write(s)#0>": 1,
       "<anon unlabel(provider,storyId,label)#0>": 1,
+      "abandonLocal": 2,
       "act": 4,
       "claim": 1,
       "decideAndAct": 4,
@@ -546,6 +547,7 @@
       "dryRunEnvelope": 2,
       "failureResult": 2,
       "gatherVerdictInput": 3,
+      "keptCloudSession": 1,
       "launch": 3,
       "openDependencies": 2,
       "parseDispatchArgv": 8,
@@ -3694,8 +3696,15 @@
     },
     ".agents/scripts/lib/dispatch/launch-lock.js": {
       "<anon acquireLaunchLock/()#0>": 1,
+      "<anon lockPathOf(storyId,config)#0>": 1,
       "acquireLaunchLock": 4,
-      "createLock": 2.0094814814814814
+      "contentsOf": 1,
+      "createLock": 2.0094814814814814,
+      "heldByLive": 1,
+      "moved": 1,
+      "putBack": 1,
+      "release": 2,
+      "takeOver": 3
     },
     ".agents/scripts/lib/dispatch/launch-options.js": {
       "<anon fillLaunchOptions/argv.map(part)#0>": 1,
@@ -3810,6 +3819,7 @@
       "decideResume": 8,
       "decideStop": 7,
       "foreignOwner": 4,
+      "holderRefusal": 6,
       "sharedRefusal": 3,
       "unavailable": 3
     },
