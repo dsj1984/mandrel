@@ -198,12 +198,12 @@ export async function classifyGroupsAgainstGitHub({
     if (result.action === 'skip-open') summary.skipOpen += 1;
     else if (result.action === 'skip-reoccurring') summary.skipReoccurring += 1;
     else summary.create += 1;
-    if (result.action === 'create' && result.priorIssues.length > 0) {
-      summary.createWithPriorIssues += 1;
-    }
 
     classifications.push({ group, ...result });
   }
 
+  summary.createWithPriorIssues = classifications.filter(
+    (c) => c.action === 'create' && c.priorIssues.length > 0,
+  ).length;
   return { classifications, summary };
 }

@@ -145,17 +145,9 @@ export function crossCheckReports({ reports, findings, allowMissingTally }) {
         titles: unresolved.map((f) => f.title),
       });
     }
-    const outside = findingBlocksOutsideSection(report.markdown);
-    if (outside.length > 0) {
-      failures.push({
-        sourceReport,
-        kind: 'finding-outside-section',
-        reported,
-        parsed,
-        titles: outside.map((b) => b.title),
-        sections: outside.map((b) => b.section),
-      });
-    }
+    failures.push(
+      ...outsideSectionFailures(sourceReport, report, { reported, parsed }),
+    );
     if (duplicate) {
       failures.push({
         sourceReport,
@@ -183,6 +175,27 @@ export function crossCheckReports({ reports, findings, allowMissingTally }) {
   }
 
   return { failures, warnings };
+}
+
+/**
+ * @param {string} sourceReport
+ * @param {{ markdown: string }} report
+ * @param {{ reported: object|null, parsed: object }} tallies
+ * @returns {Array<object>} zero or one `finding-outside-section` failure.
+ */
+function outsideSectionFailures(sourceReport, report, { reported, parsed }) {
+  const outside = findingBlocksOutsideSection(report.markdown);
+  if (outside.length === 0) return [];
+  return [
+    {
+      sourceReport,
+      kind: 'finding-outside-section',
+      reported,
+      parsed,
+      titles: outside.map((b) => b.title),
+      sections: outside.map((b) => b.section),
+    },
+  ];
 }
 
 /**

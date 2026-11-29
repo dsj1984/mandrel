@@ -357,10 +357,19 @@ function decideFromConfirmed(confirmed, sha) {
     };
   }
 
+  return decideFromClosed(confirmed, attributed, sha);
+}
+
+/**
+ * @param {Array<object>} confirmed
+ * @param {Array<object>} attributed — closed only, earliest first.
+ * @param {string} sha
+ * @returns {ReturnType<typeof decideFromLocationClosed>}
+ */
+function decideFromClosed(confirmed, attributed, sha) {
   if (!confirmed.some((i) => issueCarriesFingerprint(i, sha))) {
     return decideFromLocationClosed(attributed, sha);
   }
-
   const closed = attributed[0];
   return {
     decision: decisionForIssue(closed),
