@@ -1052,7 +1052,7 @@
     },
     {
       "path": ".agents/scripts/lib/dependency-parser.js",
-      "mi": 112.265
+      "mi": 112.856
     },
     {
       "path": ".agents/scripts/lib/dependency-version.js",
@@ -2192,7 +2192,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/bulk.js",
-      "mi": 96.442
+      "mi": 97.213
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/reads.js",
@@ -2384,7 +2384,7 @@
     },
     {
       "path": ".agents/scripts/lib/story-body/footer-block.js",
-      "mi": 117.261
+      "mi": 117.775
     },
     {
       "path": ".agents/scripts/lib/story-body/story-body.js",
