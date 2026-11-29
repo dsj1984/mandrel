@@ -231,26 +231,31 @@ describe('cpu-pool — parse-error isolation', () => {
     fs.mkdirSync(caseDir, { recursive: true });
     const goodFiles = writeJsFixtures(caseDir, 8, 'h');
     const badPath = path.join(caseDir, 'BROKEN.js');
-    // Garbage bytes that ts.transpileModule + escomplex will both
-    // refuse to parse. The current serial path returns 0 for parse
-    // errors; the pool path matches that, so the file silently drops
-    // out of the scores map. The contract under test is that the run
-    // does NOT throw and the other 11 files survive.
+    // Garbage bytes that ts.transpileModule + escomplex will both refuse
+    // to parse. A throw from the pool rejects the await and fails the test.
     fs.writeFileSync(badPath, '@@@@ not valid javascript @@@@\n}}}}\n');
 
     const all = [...goodFiles, badPath];
     const scores = await calculateAll(all, { serialThreshold: FORCE_POOL });
 
-    // 11 good files surface; the bad file either drops out (null
-    // score filtered) or scores 0. Assert at least the 11 are present
-    // and their scores match the per-file serial reference.
+    const toKey = (abs) => path.relative(workDir, abs).replace(/\\/g, '/');
     for (const good of goodFiles) {
-      const rel = path.relative(workDir, good).replace(/\\/g, '/');
+      const rel = toKey(good);
       assert.ok(rel in scores, `expected good file ${rel} to be scored`);
       assert.strictEqual(scores[rel], calculateForFile(good));
     }
-    // Run completed without throwing.
-    assert.ok(true, 'pool drained despite the broken fixture');
+    // The broken file is either dropped or scored exactly as the serial
+    // path scores it — never a pool-only value.
+    const badRel = toKey(badPath);
+    if (badRel in scores) {
+      assert.strictEqual(scores[badRel], calculateForFile(badPath));
+    }
+    assert.deepEqual(
+      Object.keys(scores)
+        .filter((rel) => rel !== badRel)
+        .sort(),
+      goodFiles.map(toKey).sort(),
+    );
   });
 
   it('CRAP: a parse-error file produces zero rows; siblings score normally', async () => {

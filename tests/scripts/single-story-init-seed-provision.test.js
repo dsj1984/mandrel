@@ -4,16 +4,18 @@
  * `single-story-init.js` left the coverage exclusion list, so its exported
  * guards and git-mutating seams are driven here directly: the Story
  * deliverability guard, the missing-dependency refusal, the idempotent
- * `story-<id>` seed and single-tree provisioning — the last two against a
- * throwaway real repository.
+ * `story-<id>` seed, and provisioning in both single-tree and worktree mode —
+ * against a throwaway real repository.
  */
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+import { WorktreeManager } from '../../.agents/scripts/lib/worktree-manager.js';
 import {
   assertDeliverableStory,
   provisionWorktree,
@@ -197,5 +199,58 @@ describe('seedStoryBranch / provisionWorktree — real repository', () => {
       installStatus: { status: 'skipped', reason: 'single-tree-mode' },
     });
     assert.equal(git(repo, 'branch', '--show-current'), 'story-9');
+  });
+
+  describe('worktree isolation on', () => {
+    const installStatus = { status: 'installed', strategy: 'clone' };
+
+    afterEach(() => mock.restoreAll());
+
+    async function provisionWith(created) {
+      const wtPath = path.join(repo, '.worktrees', 'story-11');
+      const ensure = mock.method(WorktreeManager.prototype, 'ensure', () => ({
+        path: wtPath,
+        created,
+        installStatus,
+      }));
+      const progress = recorder();
+      const res = await provisionWorktree({
+        runtime: { worktreeEnabled: true },
+        cwd: repo,
+        storyId: 11,
+        storyBranch: 'story-11',
+        config: {},
+        progress,
+      });
+      return { wtPath, ensure, progress, res };
+    }
+
+    it('works in the created worktree, not the checkout', async () => {
+      const { wtPath, ensure, progress, res } = await provisionWith(true);
+
+      assert.deepEqual(ensure.mock.calls[0].arguments, [11, 'story-11']);
+      assert.deepEqual(res, {
+        workCwd: wtPath,
+        worktreeCreated: true,
+        installStatus,
+      });
+      assert.deepEqual(progress.calls, [
+        ['WORKTREE', `✨ Created worktree: ${wtPath}`],
+      ]);
+      assert.equal(git(repo, 'branch', '--show-current'), 'main');
+    });
+
+    it('works in a reused worktree and reports the reuse', async () => {
+      const { wtPath, progress, res } = await provisionWith(false);
+
+      assert.deepEqual(res, {
+        workCwd: wtPath,
+        worktreeCreated: false,
+        installStatus,
+      });
+      assert.deepEqual(progress.calls, [
+        ['WORKTREE', `♻️  Reusing worktree: ${wtPath}`],
+      ]);
+    });
   });
 });
