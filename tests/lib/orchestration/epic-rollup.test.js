@@ -374,8 +374,10 @@ describe('rollUpEpicForStory — the container invariants', () => {
   });
 
   it('recomputes a closed Epic back to In Progress without reopening it', async () => {
+    const closed = container(90, [1, 2], { state: 'closed' });
     const provider = fakeProvider({
-      epics: [container(90, [1, 2], { state: 'closed' })],
+      epics: [closed],
+      parent: closed,
       children: [child(1, 'agent::executing'), child(2, 'agent::done')],
     });
     const columnSync = fakeColumnSync();
@@ -1088,13 +1090,12 @@ describe('rollUpEpicForStory — an authoritative "no parent" narrows the scan (
 
 describe('rollUpEpicForStory — a reopened child pulls a closed Epic back', () => {
   it('moves the closed container to In Progress without reopening the issue', async () => {
-    // The scan path, because the double exposes no `getParentIssue` — which is
-    // what puts the `state` filter under test. With `state: 'open'` the closed
-    // container is not in the listing at all, so the Status correction this
-    // module has always promised was unreachable and the `isClosed(epic)`
-    // branches downstream were dead code.
+    // The native parent edge is the only way to a closed container: the
+    // fallback scan lists open Epics alone.
+    const closed = container(90, [1, 2], { state: 'closed' });
     const provider = fakeProvider({
-      epics: [container(90, [1, 2], { state: 'closed' })],
+      epics: [closed],
+      parent: closed,
       children: [child(1, 'agent::executing'), child(2, 'agent::done')],
     });
     const columnSync = fakeColumnSync();
@@ -1153,6 +1154,57 @@ describe('rollUpEpicForStory — bounded child reads', () => {
       provider.maxInFlight,
       5,
       'the fan-out saturates the cap and never exceeds it',
+    );
+  });
+
+  it('retries a failed parent lookup once, then scans open Epics at the cap', async () => {
+    const openIds = [90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101];
+    const provider = fakeProvider({
+      parentError: new Error('HTTP 502'),
+      epics: [
+        ...openIds.map((id) => container(id, [1])),
+        container(200, [1], { state: 'closed' }),
+      ],
+      children: [child(1, 'agent::executing')],
+      nativeChildren: [],
+    });
+    const listed = [];
+    const list = provider.listTicketsByLabel;
+    provider.listTicketsByLabel = async (args) => {
+      listed.push(args.state);
+      return list(args);
+    };
+    const childReads = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const native = provider.getNativeSubIssues;
+    provider.getNativeSubIssues = async (nodeId, epicId) => {
+      childReads.push(epicId);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return await native(nodeId, epicId);
+      } finally {
+        inFlight--;
+      }
+    };
+
+    const result = await rollUpEpicForStory({
+      storyId: 1,
+      provider,
+      config: {},
+      columnSync: fakeColumnSync(),
+    });
+
+    assert.equal(provider.calls.getParentIssue, 2, 'one retry, then degrade');
+    assert.deepEqual(listed, ['open']);
+    assert.equal(childReads.includes(200), false, 'no closed Epic is read');
+    assert.equal(childReads.length, openIds.length);
+    assert.equal(maxInFlight, 5, 'reads overlap up to the cap, never past it');
+    assert.deepEqual(
+      result.epics.map((e) => e.epicId),
+      openIds,
     );
   });
 

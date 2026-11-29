@@ -33,7 +33,7 @@ import {
 
 const REPO = 'repos/{owner}/{repo}';
 const PAGE = 25;
-// shortcut: stops at 4 pages (100 open PRs); page further if a fleet outgrows it.
+// shortcut: 4 pages (100 open PRs), page further once a repo holds over 100 open PRs.
 const MAX_PAGES = 4;
 const MERGED_LIMIT = 30;
 /** The newest channel events one envelope carries; the rest are counted. */
@@ -412,9 +412,27 @@ async function readCoordination({
   };
 }
 
+/** The last base flip while no `publish-event` follows it, else `null`. */
+function owedTransition(records, { baseRed, transition }) {
+  if (transition) return transition;
+  let lastFlip = -1;
+  let was = false;
+  records.forEach((record, index) => {
+    if (record.kind !== 'sweep') return;
+    if ((record.baseRed === true) !== was) lastFlip = index;
+    was = record.baseRed === true;
+  });
+  if (lastFlip < 0) return null;
+  const published = records
+    .slice(lastFlip + 1)
+    .some((r) => r.kind === 'action' && r.action === 'publish-event');
+  if (published) return null;
+  return baseRed ? 'red' : 'green';
+}
+
 /**
- * Number this sweep within the run, fill `changes[]` and `base.transition`
- * from the last one, then append it.
+ * Number this sweep within the run, fill `changes[]` and the owed
+ * `base.transition`, then append it.
  */
 function ledgerSweep({ envelope, snapshot, records, file, now }) {
   const previous = lastSweep(records);
@@ -422,13 +440,19 @@ function ledgerSweep({ envelope, snapshot, records, file, now }) {
   const states = Object.fromEntries(
     envelope.prs.map((pr) => [pr.number, pr.state]),
   );
-  const { baseRed, transition } = baseTransition(
+  const base = baseTransition(
     previous,
     rollup(snapshot.base.checks, snapshot.required),
   );
   envelope.changes = sweepChanges(previous?.states ?? null, states);
-  envelope.base.transition = transition;
-  recordSweep({ file, states, merged: snapshot.merged, baseRed, now });
+  envelope.base.transition = owedTransition(records, base);
+  recordSweep({
+    file,
+    states,
+    merged: snapshot.merged,
+    baseRed: base.baseRed,
+    now,
+  });
 }
 
 /**
