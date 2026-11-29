@@ -3581,7 +3581,6 @@
     },
     ".agents/scripts/lib/dependency-parser.js": {
       "<anon METADATA_FIELD_KEYS.map(k)#0>": 1,
-      "<anon parseBlocks/map(m)#0>": 1,
       "<anon parseTaskMetadata/extractList/map(s)#0>": 1,
       "extractEpicIdFromBody": 3,
       "isSafeBranchComponent": 1,
