@@ -47,7 +47,9 @@ function chunkForwarder(tail, name, onChunk) {
     if (!onChunk || text.length === 0) return;
     try {
       onChunk(text, name);
-    } catch {}
+    } catch {
+      // best-effort: a throwing sink never interrupts the child stream.
+    }
   };
 }
 

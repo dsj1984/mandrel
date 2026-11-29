@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// .agents/scripts/validate-skills.js
-//
-//
 // Validate every `SKILL.md` in the payload and local skills roots: schema
 // frontmatter, a 5–12 bullet Policy Capsule, and membership in that root's
 // own index (the shipped index is a payload file and stays payload-only).

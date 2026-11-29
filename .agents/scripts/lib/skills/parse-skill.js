@@ -1,5 +1,3 @@
-// .agents/scripts/lib/skills/parse-skill.js
-//
 // Shared SKILL.md parser (CRLF/LF tolerant) returning
 // { path, tier, category, name, frontmatter, policyCapsule }. Throws when
 // frontmatter.name differs from the parent directory name.

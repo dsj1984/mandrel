@@ -302,7 +302,9 @@ function reportOutcome({ onLockOutcome, workload }, wait) {
       ...lockOutcome(wait),
       ...(admission ? { admission } : {}),
     });
-  } catch {}
+  } catch {
+    // best-effort: a throwing outcome observer never costs the spawn.
+  }
 }
 
 function isFinishedWait(wait) {
@@ -349,7 +351,9 @@ async function timedSpawn(opts, wait, spawn, attempt) {
 function reportCompleted(opts, wait, ranMs) {
   try {
     opts.onLockProgress(completedProgress(wait.waitedMs, opts.waitMs, ranMs));
-  } catch {}
+  } catch {
+    // best-effort: a throwing progress observer never costs the result.
+  }
 }
 
 /**

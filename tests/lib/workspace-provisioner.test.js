@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { WORKTREE_ISOLATION_DEFAULTS } from '../../.agents/scripts/lib/config/worktree-isolation.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
   DEFAULT_WORKSPACE_FILES,
@@ -46,6 +47,13 @@ test('resolveWorkspaceFiles: falls back to legacy bootstrapFiles', () => {
 test('resolveWorkspaceFiles: defaults when unset', () => {
   assert.deepEqual(resolveWorkspaceFiles(undefined), DEFAULT_WORKSPACE_FILES);
   assert.deepEqual(resolveWorkspaceFiles({}), DEFAULT_WORKSPACE_FILES);
+});
+
+test('DEFAULT_WORKSPACE_FILES mirrors the worktree-isolation bootstrapFiles default', () => {
+  assert.deepEqual(
+    [...WORKTREE_ISOLATION_DEFAULTS.bootstrapFiles],
+    DEFAULT_WORKSPACE_FILES,
+  );
 });
 
 test('provision: preserves existing target files (no overwrite)', () => {

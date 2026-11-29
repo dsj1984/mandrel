@@ -1,4 +1,3 @@
-// .agents/scripts/lib/close-validation/projections/crap.js
 /**
  * Advisory pre-merge CRAP projection: names the methods the post-merge tree
  * would breach and the `crap:update` + `baseline-refresh:` remedy

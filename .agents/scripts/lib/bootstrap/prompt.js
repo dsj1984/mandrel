@@ -8,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 
-/** Keep in sync with the `--help` text in bootstrap.js. */
 const KNOWN_FLAGS = Object.freeze({
   string: [
     'owner',
@@ -25,6 +24,8 @@ const KNOWN_FLAGS = Object.freeze({
     'with-quality',
     'help',
     'dry-run',
+    'with-project-board',
+    'with-issue-forms',
     'reap-conflicting-workflows',
     'no-project',
   ],

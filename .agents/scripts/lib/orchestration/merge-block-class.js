@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/merge-block-class.js
 /**
  * merge-block-class.js — the one pure classifier attributing an unlanded
  * delivery run to exactly one block class, from observed arm / probe /

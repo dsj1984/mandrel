@@ -21,8 +21,7 @@ export const WORKTREE_ISOLATION_DEFAULTS = Object.freeze({
   primeFromPath: null,
   allowSymlinkOnWindows: false,
   reapOnSuccess: true,
-  // Gitignored files a worktree needs; absent files are skipped. Keep in
-  // sync with `DEFAULT_WORKSPACE_FILES` in `../workspace-provisioner.js`.
+  // Gitignored files a worktree needs; absent files are skipped.
   bootstrapFiles: Object.freeze([
     '.env',
     '.mcp.json',

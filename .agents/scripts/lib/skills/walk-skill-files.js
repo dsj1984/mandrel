@@ -1,5 +1,3 @@
-// .agents/scripts/lib/skills/walk-skill-files.js
-//
 // SKILL.md traversal over the payload root and the consumer-writable local
 // zone, in deterministic order. The roots stay separately enumerable: the
 // shipped skills.index.json is compared byte-for-byte against the package, so

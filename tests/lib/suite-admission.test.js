@@ -12,6 +12,7 @@ import {
   withFullSuiteLockAsync,
 } from '../../.agents/scripts/lib/full-suite-lock.js';
 import { isFirstInLine } from '../../.agents/scripts/lib/full-suite-queue.js';
+import { setLevel } from '../../.agents/scripts/lib/Logger.js';
 import { acquireSweepLock } from '../../.agents/scripts/lib/single-story-sweep/sweep-lock.js';
 import {
   ADMISSION_REFUSED_EXIT_CODE,
@@ -941,6 +942,31 @@ describe('size-aware admission and backfill (Story #5963)', () => {
         const { ranAt } = await runBehind(ticket, config());
         assert.ok(ranAt >= 1_020_000, `waited behind ${JSON.stringify(body)}`);
       }
+    });
+
+    it('a corrupt ticket logs one debug line per read and still reads as exclusive', async (t) => {
+      const ticket = ticketAhead(1_000_000, '{nope');
+      let reads = 0;
+      const fsImpl = {
+        ...fs,
+        readFileSync: (file, ...rest) => {
+          if (file === ticket) reads += 1;
+          return fs.readFileSync(file, ...rest);
+        },
+      };
+      const debug = [];
+      t.mock.method(console, 'error', (m) => debug.push(String(m)));
+      setLevel('verbose');
+      try {
+        const { ranAt } = await runBehind(ticket, config(), { fsImpl });
+        assert.ok(ranAt >= 1_020_000, 'the corrupt ticket was not passed');
+      } finally {
+        setLevel(null);
+      }
+      const lines = debug.filter((m) => m.includes(path.basename(ticket)));
+      assert.ok(reads >= 1);
+      assert.equal(lines.length, reads);
+      assert.match(lines[0], /unreadable queue ticket .* read as exclusive/);
     });
 
     it('never passes a waiter it does not fit beside or shares a resource with', async () => {

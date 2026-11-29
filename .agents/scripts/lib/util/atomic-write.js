@@ -37,5 +37,7 @@ function reapTmp(fsImpl, tmp) {
     if (typeof fsImpl.rmSync === 'function')
       fsImpl.rmSync(tmp, { force: true });
     else fsImpl.unlinkSync(tmp);
-  } catch {}
+  } catch {
+    // best-effort: a leftover tmp file is harmless; the caller rethrows.
+  }
 }

@@ -1,4 +1,3 @@
-// .agents/scripts/lib/close-validation/projections/head-sha.js
 import { gitSpawn as defaultGitSpawn } from '../../git-utils.js';
 
 /**

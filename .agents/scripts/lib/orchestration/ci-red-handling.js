@@ -1,4 +1,3 @@
-// .agents/scripts/lib/orchestration/ci-red-handling.js
 /**
  * ci-red-handling.js — the first-red half of the no-rerun guard in
  * `rules/ci-remediation.md` § Verifier, shared by every path that observes a
