@@ -3166,15 +3166,9 @@
     },
     ".agents/scripts/lib/coordination/inbox.js": {
       "<anon isTimestamp(value)#0>": 2,
-      "<anon readInbox/events.map(e)#0>": 1,
-      "<anon readInbox/polled.events.filter(event)#0>": 2,
-      "<anon withTimeout/finally()#0>": 1,
-      "<anon withTimeout/Promise(_,reject)#0/setTimeout()#0>": 1,
-      "<anon withTimeout/Promise(_,reject)#0>": 1,
       "loadCursor": 4,
       "readInbox": 10,
-      "saveCursor": 1.0233236151603498,
-      "withTimeout": 1
+      "saveCursor": 1.0233236151603498
     },
     ".agents/scripts/lib/coordination/lifecycle.js": {
       "<anon overlapsOf/filter(hit)#0>": 1,
@@ -5354,7 +5348,6 @@
     ".agents/scripts/lib/orchestration/epic-rollup.js": {
       "<anon candidateEpics/epics.filter(epic)#0>": 1,
       "<anon epicColumn(derived)#0>": 2,
-      "<anon findEpicsForStory/onWarn(message)#0>": 1,
       "<anon normalizeAssignees/filter(login)#0>": 2,
       "<anon normalizeAssignees/raw.map(a)#0>": 2,
       "<anon readChildren/concurrentMap(childId)#0>": 1,
