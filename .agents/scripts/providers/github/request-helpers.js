@@ -32,6 +32,7 @@ export function defaultRetryWarn({ attempt, maxAttempts, delay, err, label }) {
  * Concatenate pages until a short page lands. Each page retries transient
  * errors on its own, so a blip on page N keeps pages 1..N-1. Hitting the page
  * cap throws (naming endpoint and count) rather than truncating silently.
+ * An aborted `signal` throws its reason before the next page is requested.
  *
  * @param {object} ghFacade           bound gh facade (provider._gh)
  * @param {string} endpoint           REST endpoint without `page=` set
@@ -41,6 +42,7 @@ export function defaultRetryWarn({ attempt, maxAttempts, delay, err, label }) {
  *   retry?: object,
  *   label?: string,
  *   onRetry?: (info: object) => void,
+ *   signal?: AbortSignal,
  * }} [opts]
  */
 export async function paginateRest(ghFacade, endpoint, opts = {}) {
@@ -59,6 +61,7 @@ export async function paginateRest(ghFacade, endpoint, opts = {}) {
   const separator = endpoint.includes('?') ? '&' : '?';
 
   for (let page = 1; page <= pageCap; page++) {
+    opts.signal?.throwIfAborted();
     const result = await withTransientRetry(
       () =>
         ghFacade.api({

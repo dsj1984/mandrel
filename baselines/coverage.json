@@ -2314,8 +2314,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/deliver-recover.js",
-      "lines": 99.49,
-      "branches": 88.11,
+      "lines": 99.51,
+      "branches": 89.9,
       "functions": 100
     },
     {
@@ -2392,8 +2392,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "lines": 98.14,
-      "branches": 88.62,
+      "lines": 98.2,
+      "branches": 89.02,
       "functions": 100
     },
     {
@@ -2697,9 +2697,27 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/plan-persist/story-github.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/plan-persist/story-identity.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
-      "lines": 96.13,
-      "branches": 87.5,
+      "lines": 100,
+      "branches": 95.03,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/plan-persist/story-render.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -2933,7 +2951,7 @@
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/native.js",
       "lines": 100,
-      "branches": 88.06,
+      "branches": 91.18,
       "functions": 100
     },
     {
@@ -2962,8 +2980,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "lines": 96.02,
-      "branches": 91.49,
+      "lines": 96.54,
+      "branches": 92.86,
       "functions": 100
     },
     {
@@ -3046,8 +3064,8 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
-      "lines": 97.43,
-      "branches": 85.95,
+      "lines": 98.99,
+      "branches": 93.55,
       "functions": 100
     },
     {
@@ -3081,10 +3099,40 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-advisory.js",
+      "lines": 100,
+      "branches": 88.33,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js",
+      "lines": 100,
+      "branches": 88.41,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-gh.js",
+      "lines": 100,
+      "branches": 93.75,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js",
       "lines": 98.65,
       "branches": 90.28,
       "functions": 82.35
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-render.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/normalize-pr-title.js",
@@ -3288,6 +3336,96 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff.js",
       "lines": 99.4,
       "branches": 92.99,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/base-merge.js",
+      "lines": 100,
+      "branches": 94.44,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/credited-run.js",
+      "lines": 100,
+      "branches": 98.15,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/duplication-rescore.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/host-resources.js",
+      "lines": 100,
+      "branches": 93.1,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/lock-progress.js",
+      "lines": 100,
+      "branches": 79.17,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/post-capture.js",
+      "lines": 100,
+      "branches": 97.14,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/preflight.js",
+      "lines": 100,
+      "branches": 98.17,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
+      "lines": 100,
+      "branches": 93.75,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/review-first.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/review.js",
+      "lines": 95.21,
+      "branches": 89.09,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/run-context.js",
+      "lines": 97.88,
+      "branches": 77.14,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js",
+      "lines": 100,
+      "branches": 84.38,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/seat-static.js",
+      "lines": 100,
+      "branches": 93.33,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/seat.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/shared.js",
+      "lines": 100,
+      "branches": 86.96,
       "functions": 100
     },
     {

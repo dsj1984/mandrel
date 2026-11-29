@@ -47,7 +47,7 @@ const PROMPT_PROVIDERS = Object.freeze({
  * @param {{ label?: string, labelAny?: string[] }|undefined} when
  * @returns {ProviderGate}
  */
-export function buildGate(when) {
+function buildGate(when) {
   if (!when || typeof when !== 'object') return () => true;
   const singleLabel = typeof when.label === 'string' ? when.label : null;
   const anyLabels = Array.isArray(when.labelAny)
@@ -74,7 +74,7 @@ export function buildGate(when) {
  * @param {string} currentScope
  * @returns {boolean}
  */
-export function isScopeApplicable(declaredScopes, currentScope) {
+function isScopeApplicable(declaredScopes, currentScope) {
   if (!Array.isArray(declaredScopes) || declaredScopes.length === 0) {
     return true;
   }
@@ -129,7 +129,6 @@ export function createReviewProvider(codeReviewConfig, opts = {}) {
  * @returns {ProviderChain}
  */
 export function buildProviderChain(entries, ctx) {
-  const { inlineRegistry, promptRegistry, logger } = ctx;
   /** @type {InlineChainEntry[]} */
   const inline = [];
   /** @type {PromptChainEntry[]} */
@@ -138,72 +137,68 @@ export function buildProviderChain(entries, ctx) {
   const skipped = [];
 
   for (const raw of entries) {
-    if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string') {
-      throw new Error(
-        '[ReviewProviderFactory] Chain entry missing required `name` string field.',
-      );
+    const resolved = resolveChainEntry(raw, ctx);
+    if (resolved.skip) {
+      skipped.push(resolved.skip);
+      continue;
     }
-    const { name } = raw;
-    const optional = raw.optional === true;
-    const manualPrompt = raw.manualPrompt === true;
-    const scopes = Array.isArray(raw.scopes) ? raw.scopes : undefined;
-    const whenGate = buildGate(raw.when);
-    /** @type {ProviderGate} */
-    const gate = (gctx) => {
-      if (!isScopeApplicable(scopes, gctx.scope)) return false;
-      return whenGate(gctx);
-    };
-
-    const registry = manualPrompt ? promptRegistry : inlineRegistry;
-    const ctor = registry[name];
-    if (!ctor) {
-      if (optional) {
-        logger?.warn?.(
-          `[ReviewProviderFactory] Unknown ${
-            manualPrompt ? 'manual-prompt' : 'inline'
-          } provider "${name}" in chain; skipping (optional=true).`,
-        );
-        skipped.push({ name, gate, manualPrompt, why: 'not registered' });
-        continue;
-      }
-      const supported = Object.keys(registry).sort().join(', ');
-      throw new Error(
-        `[ReviewProviderFactory] Unknown ${
-          manualPrompt ? 'manual-prompt' : 'inline'
-        } provider "${name}" in codeReview.providers chain. ` +
-          `Supported values for this slot: ${supported}.`,
-      );
-    }
-
-    let constructed;
-    try {
-      constructed = ctor();
-    } catch (err) {
-      if (optional) {
-        logger?.warn?.(
-          `[code-review] ${name} unavailable on this host; skipping (optional=true). ${
-            err?.message ?? err
-          }`,
-        );
-        skipped.push({
-          name,
-          gate,
-          manualPrompt,
-          why: 'unavailable on this host',
-        });
-        continue;
-      }
-      throw err;
-    }
-
-    if (manualPrompt) {
-      prompts.push({ name, provider: constructed, gate });
-    } else {
-      inline.push({ name, provider: constructed, gate });
-    }
+    const { name, gate, manualPrompt, provider } = resolved;
+    (manualPrompt ? prompts : inline).push({ name, provider, gate });
   }
 
   return { inline, prompts, skipped };
+}
+
+function entryGate(raw) {
+  const scopes = Array.isArray(raw.scopes) ? raw.scopes : undefined;
+  const whenGate = buildGate(raw.when);
+  return (gctx) => isScopeApplicable(scopes, gctx.scope) && whenGate(gctx);
+}
+
+/**
+ * Construct one chain entry, or describe why an `optional` one is skipped.
+ * Throws on a malformed entry, or an unknown / failing non-optional one.
+ */
+function resolveChainEntry(raw, { inlineRegistry, promptRegistry, logger }) {
+  if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string') {
+    throw new Error(
+      '[ReviewProviderFactory] Chain entry missing required `name` string field.',
+    );
+  }
+  const { name } = raw;
+  const optional = raw.optional === true;
+  const manualPrompt = raw.manualPrompt === true;
+  const gate = entryGate(raw);
+  const slot = manualPrompt ? 'manual-prompt' : 'inline';
+  const skip = (why) => ({ skip: { name, gate, manualPrompt, why } });
+
+  const registry = manualPrompt ? promptRegistry : inlineRegistry;
+  const ctor = registry[name];
+  if (!ctor) {
+    if (!optional) {
+      const supported = Object.keys(registry).sort().join(', ');
+      throw new Error(
+        `[ReviewProviderFactory] Unknown ${slot} provider "${name}" in codeReview.providers chain. ` +
+          `Supported values for this slot: ${supported}.`,
+      );
+    }
+    logger?.warn?.(
+      `[ReviewProviderFactory] Unknown ${slot} provider "${name}" in chain; skipping (optional=true).`,
+    );
+    return skip('not registered');
+  }
+
+  try {
+    return { name, gate, manualPrompt, provider: ctor() };
+  } catch (err) {
+    if (!optional) throw err;
+    logger?.warn?.(
+      `[code-review] ${name} unavailable on this host; skipping (optional=true). ${
+        err?.message ?? err
+      }`,
+    );
+    return skip('unavailable on this host');
+  }
 }
 
 /**

@@ -51,11 +51,11 @@ export class CommentGateway {
    *                 id, body, issue_url, updated_at, created_at, user,
    *                 author_association
    */
-  async getRepoCommentsSince(since) {
+  async getRepoCommentsSince(since, { signal } = {}) {
     return paginateRest(
       this._gh,
       `${this._issues()}/comments?since=${encodeURIComponent(since)}`,
-      { pageCap: REPO_COMMENTS_PAGE_CAP },
+      { pageCap: REPO_COMMENTS_PAGE_CAP, signal },
     );
   }
 
