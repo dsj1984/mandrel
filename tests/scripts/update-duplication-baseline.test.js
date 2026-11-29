@@ -288,7 +288,7 @@ describe('duplication-scanner — jscpd 5 binary adapter', () => {
       args.filter((_, i) => args[i - 1] === '--ignore'),
       ['src/gen/**', '**/x/**'],
     );
-    assert.equal(args.at(-1), `${cwd}/src`);
+    assert.equal(args.at(-1), 'src');
   });
 
   it('relativises a Windows extended-length report path and ignore glob on any host', async () => {
@@ -321,6 +321,46 @@ describe('duplication-scanner — jscpd 5 binary adapter', () => {
     );
     const { args } = calls[0];
     assert.equal(args[args.indexOf('--ignore') + 1], 'src/__tests__/**');
+  });
+
+  it('relativises across an 8.3 short-name cwd and a long-name report', async () => {
+    const calls = [];
+    const runJscpd = fakeRun(
+      {
+        duplicates: [
+          {
+            firstFile: side(
+              '//?/C:/Users/runneradmin/Temp/repo/src/a.js',
+              1,
+              9,
+            ),
+            secondFile: side(
+              '//?/c:/USERS/RUNNERADMIN/Temp/repo/src/b.js',
+              2,
+              8,
+            ),
+          },
+        ],
+      },
+      calls,
+    );
+    const shortCwd = 'C:\\Users\\RUNNER~1\\Temp\\repo';
+    const clones = await binaryDetect(runJscpd)({
+      path: ['C:/Users/RUNNER~1/Temp/repo/src'],
+      cwd: shortCwd,
+      format: ['javascript'],
+      minTokens: 50,
+      ignore: ['C:/Users/RUNNER~1/Temp/repo/src/__tests__/**'],
+      canonicalize: (p) => p.replace(/RUNNER~1/i, 'runneradmin'),
+    });
+    assert.deepEqual(
+      clones.map((c) => [c.duplicationA.sourceId, c.duplicationB.sourceId]),
+      [['src/a.js', 'src/b.js']],
+    );
+    const { args, options } = calls[0];
+    assert.equal(options.cwd, 'C:\\Users\\runneradmin\\Temp\\repo');
+    assert.equal(args[args.indexOf('--ignore') + 1], 'src/__tests__/**');
+    assert.equal(args.at(-1), 'src');
   });
 
   it('surfaces a non-zero binary exit with its stderr', async () => {

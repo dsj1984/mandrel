@@ -169,20 +169,22 @@ function detectFor(jscpd) {
 
 /**
  * Runs the jscpd 5 binary over the major-4 `detectClones` options and returns
- * its clones in the major-4 shape. Ignore globs go one per `--ignore` flag
- * (the binary splits a flag's value on commas) and relative to `cwd`. The
- * binary reports real paths, so sources come back relative to `cwd`'s real
- * path: a symlinked `cwd` (macOS `/var`) must not turn them into `../` paths.
+ * its clones in the major-4 shape. The binary runs in the canonical `cwd`
+ * (real, 8.3 names expanded) with every scan path and ignore glob relative to
+ * it, one glob per `--ignore` (it splits a value on commas); reported paths
+ * are canonicalised the same way before they are made relative.
  *
  * @param {(args: string[], options: object) => { status: number|null, stderr: string, error?: Error }} runJscpd
- * @param {{ path: string[], cwd: string, format: string[], minTokens: number, ignore: string[] }} opts
+ * @param {{ path: string[], cwd: string, format: string[], minTokens: number, ignore: string[], canonicalize?: (p: string) => string }} opts
  * @returns {Promise<Array<object>>}
  */
 async function detectWithBinary(runJscpd, opts) {
+  const canonicalize = opts.canonicalize ?? canonicalPath;
+  const root = canonicalize(opts.cwd);
   const outDir = mkdtempSync(path.join(tmpdir(), 'mandrel-jscpd-'));
   try {
     const result = runJscpd(binaryArgs(opts, outDir), {
-      cwd: opts.cwd,
+      cwd: root,
       encoding: 'utf8',
     });
     if (result.error) throw result.error;
@@ -194,18 +196,21 @@ async function detectWithBinary(runJscpd, opts) {
     const report = JSON.parse(
       readFileSync(path.join(outDir, 'jscpd-report.json'), 'utf8'),
     );
-    return clonesFromReport(report, realCwd(opts.cwd));
+    return (report?.duplicates ?? []).map((dup) => ({
+      duplicationA: reportSide(dup?.firstFile, root, canonicalize),
+      duplicationB: reportSide(dup?.secondFile, root, canonicalize),
+    }));
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
 }
 
-/** `cwd`'s real path, or `cwd` itself when it cannot be resolved. */
-function realCwd(cwd) {
+/** Real path with 8.3 short names expanded; the input when unresolvable. */
+function canonicalPath(target) {
   try {
-    return realpathSync(cwd);
+    return realpathSync.native(target);
   } catch {
-    return cwd;
+    return target;
   }
 }
 
@@ -227,53 +232,37 @@ function binaryArgs({ path: paths, cwd, format, minTokens, ignore }, outDir) {
     '--absolute',
     '--no-colors',
     ...ignoreArgs,
-    ...paths,
+    ...paths.map((dir) => relativeToRoot(dir, cwd) || '.'),
   ];
 }
 
-/**
- * Pure. jscpd 5's `duplicates[]` as major-4 clones: `firstFile` / `secondFile`
- * become `duplicationA` / `duplicationB`, keeping their 1-based line span.
- *
- * @param {{ duplicates?: Array<{ firstFile?: object, secondFile?: object }> }} report
- * @param {string} root the real directory each absolute `name` is made relative to
- * @returns {Array<{ duplicationA?: object, duplicationB?: object }>}
- */
-function clonesFromReport(report, root) {
-  return (report?.duplicates ?? []).map((dup) => ({
-    duplicationA: reportSide(dup?.firstFile, root),
-    duplicationB: reportSide(dup?.secondFile, root),
-  }));
-}
-
-/** The Windows extended-length prefix (`//?/`, `\\?\`) jscpd 5 puts on reported paths. */
+/** The Windows extended-length prefix (`//?/`, `\\?\`) jscpd 5 reports. */
 const EXTENDED_LENGTH_PREFIX = /^(?:\/\/|\\\\)\?[/\\]/;
 
-/** A drive-letter path, scored with win32 semantics on any host. */
+/** A drive-letter path, relativised with win32 rules on any host. */
 const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[/\\]/;
 
-/**
- * POSIX path of `target` relative to `root`. A relative `target` (a glob,
- * say) passes through; a Windows path, extended-length prefix stripped, is
- * relativised with win32 rules so its separators and drive casing match.
- *
- * @param {string} target
- * @param {string} root
- * @returns {string}
- */
+/** POSIX `target` relative to `root`; win32 rules (case-insensitive) for a drive path. */
 function relativeToRoot(target, root) {
   if (typeof target !== 'string') return target;
-  const bare = target.replace(EXTENDED_LENGTH_PREFIX, '');
+  const bare = stripLongPathPrefix(target);
   if (WINDOWS_DRIVE_PATH.test(bare)) {
     return path.win32.relative(root, bare).replaceAll('\\', '/');
   }
   return relativisePath(bare, root);
 }
 
-function reportSide(file, root) {
+function stripLongPathPrefix(target) {
+  return String(target).replace(EXTENDED_LENGTH_PREFIX, '');
+}
+
+function reportSide(file, root, canonicalize) {
   if (!file) return undefined;
   return {
-    sourceId: relativeToRoot(file.name, root),
+    sourceId: relativeToRoot(
+      canonicalize(stripLongPathPrefix(file.name)),
+      root,
+    ),
     start: { line: file.startLoc?.line },
     end: { line: file.endLoc?.line },
   };
