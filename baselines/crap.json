@@ -466,7 +466,6 @@
       "entryOf": 4,
       "enumerateWorktrees": 6.442421483841602,
       "executeRemovals": 4,
-      "formatBytes": 6,
       "isStoryDone": 3,
       "isWithin": 1,
       "linuxProcessCwds": 1.0016283329940974,
@@ -1331,7 +1330,6 @@
       "matchAuditRules": 7,
       "matchesAnyFilePattern": 3,
       "matchesAnyKeyword": 1,
-      "matchesFilePattern": 1,
       "probeExternalDependencies": 2,
       "readHead": 1.0233236151603498,
       "resolveHeadRefOrDegrade": 4.35595703125,
@@ -2556,7 +2554,6 @@
       "approveBucket": 6,
       "bucketTotals": 1,
       "buildRows": 4.002157824643032,
-      "canonical": 1,
       "classifyUnrecognized": 6,
       "closedIds": 1,
       "executeBucket": 2,
@@ -3348,7 +3345,6 @@
       "must": 2,
       "ownChanges": 1,
       "ownFixContext": 2,
-      "readJson": 1.0233236151603498,
       "readSupersededStamp": 2,
       "refuse": 1,
       "refuseOwnTest": 2,
@@ -4335,8 +4331,7 @@
       "parseStoryBranch": 3,
       "pathExistsAtBase": 1,
       "runGitSpawn": 1,
-      "runGitSync": 1,
-      "slugify": 1.6297376093294462
+      "runGitSync": 1
     },
     ".agents/scripts/lib/git/base-sync-probe.js": {
       "<anon names/filter(s)#0>": 1,
@@ -4429,7 +4424,6 @@
       "runInstallCommand": 2
     },
     ".agents/scripts/lib/json-utils.js": {
-      "deepEqual": 14,
       "isObject": 3,
       "readJsonOrNull": 1
     },
@@ -4656,7 +4650,6 @@
       "normalizeSummary": 3,
       "outcomeRecordEnabled": 1,
       "parseOutcomeBody": 6,
-      "readJsonOrNull": 1,
       "readLocalRows": 1.010973936899863,
       "recordStoryOutcome": 5,
       "renderBoundedBody": 3.7901234567901234,
@@ -6587,7 +6580,6 @@
     },
     ".agents/scripts/lib/orchestration/review-providers/claim-grounding.js": {
       "<anon annotateContext/names.some(name)#0>": 2,
-      "<anon escapeRegExp(text)#0>": 1,
       "<anon groundEach/findings.map(finding)#0>": 3,
       "<anon groundFindings/git(args)#0>": 1,
       "<anon groundingNotes/map(key)#0>": 1,
@@ -8920,12 +8912,10 @@
     ".agents/scripts/lib/workers/crap-worker.js": {
       "<anon handleCrapWorkerMessage/dropped(error)#0>": 2,
       "<anon handleCrapWorkerMessage/reply(result)#0>": 1,
-      "errorText": 3,
       "handleCrapWorkerMessage": 8,
       "isWorkItem": 3
     },
     ".agents/scripts/lib/workers/maintainability-report-worker.js": {
-      "errorText": 3,
       "handleMaintainabilityReportWorkerMessage": 7,
       "isSourceShaped": 4,
       "reportFromSource": 2
@@ -8984,9 +8974,7 @@
     ".agents/scripts/lib/worktree/git-hooks.js": {
       "<anon hookFileNames/filter(ent)#0>": 1,
       "<anon hookFileNames/map(ent)#0>": 1,
-      "<anon materializeGitHooks/expected.filter(name)#0>": 1.0002226117928597,
       "<anon materializeGitHooks/skip(reason,hooksPath)#0>": 1,
-      "canonical": 1.015625,
       "hookFileNames": 1,
       "materializeGitHooks": 11.026936026936028,
       "readHooksPath": 3,
