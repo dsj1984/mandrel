@@ -936,6 +936,10 @@
       "symbol": "reapStalePlanDirs"
     },
     {
+      "file": ".agents/scripts/lib/orchestration/plan-persist/story-identity.js",
+      "symbol": "normalizePlanRunId"
+    },
+    {
       "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
       "symbol": "derivePlanRunId"
     },
@@ -1178,6 +1182,26 @@
     {
       "file": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
       "symbol": "resolveMergeWaitConfig"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
+      "symbol": "ASYNC_PROBE_WINDOW_SECONDS"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
+      "symbol": "DEFAULT_MAX_WAIT_SECONDS"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
+      "symbol": "DEFAULT_UPDATE_ATTEMPTS"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
+      "symbol": "MIN_POLLS_BEFORE_BUDGET_BLOCK"
+    },
+    {
+      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
+      "symbol": "resolveBudgetAnchorMs"
     },
     {
       "file": ".agents/scripts/lib/orchestration/single-story-close/phases/wrong-tree-guard.js",
