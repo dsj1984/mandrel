@@ -11,9 +11,12 @@
 // nothing.
 const FOOTER_BLOCKED_BY_LINE_RE = /^blocked by\s+(#\d+)$/i;
 
+// The parent edge: `unblocks #N` or `this blocks #N` declare nothing.
+const FOOTER_BLOCKS_LINE_RE = /^blocks\s+#(\d+)$/i;
+
 const FOOTER_RULE_RE = /^---\s*$/;
 
-const FOOTER_KEY_RE = /^(parent:|Epic:|blocked by)/im;
+const FOOTER_KEY_RE = /^(parent:|Epic:|blocked by|blocks\s+#\d)/im;
 
 /**
  * A `---` counts only when later lines start with a footer key, so a mid-body
@@ -60,5 +63,18 @@ export function parseFooterBlockedByIds(body) {
   const ids = parseFooterBlockedByRefs(extractFooterBlock(body)).map((ref) =>
     Number.parseInt(ref.slice(1), 10),
   );
+  return [...new Set(ids)];
+}
+
+/**
+ * @param {string} body
+ * @returns {number[]} deduped parent issue numbers.
+ */
+export function parseFooterBlocksIds(body) {
+  const ids = extractFooterBlock(body)
+    .split('\n')
+    .map((line) => line.trim().match(FOOTER_BLOCKS_LINE_RE)?.[1])
+    .filter((id) => typeof id === 'string')
+    .map((id) => Number.parseInt(id, 10));
   return [...new Set(ids)];
 }

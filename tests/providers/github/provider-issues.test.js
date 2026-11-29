@@ -128,9 +128,9 @@ describe('GitHubProvider — getTicketDependencies()', () => {
           title: 'Dependent task',
           // `blockedBy` is footer-scoped (Story #5046): only a `blocked by #N`
           // line inside the `---` footer block declares an edge, so the prose
-          // mention of #4 below deliberately declares nothing. `blocks #N`
-          // stays a whole-body scan — it is advisory, never a dispatch gate.
-          body: 'Also depends on #4\nblocks #6\n\n---\nblocked by #3',
+          // mentions of #4 and #7 below deliberately declare nothing. The
+          // `blocks #N` parent edge is footer-scoped the same way.
+          body: 'Also depends on #4\nthis blocks #7\n\n---\nblocked by #3\nblocks #6',
           labels: [],
           assignees: [],
           state: 'open',
