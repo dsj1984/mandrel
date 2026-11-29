@@ -98,6 +98,46 @@ describe('rule 2 — nothing under .agents/ imports from outside it', () => {
   });
 });
 
+describe('rule 2 — bin/ and lib/ import only what ships', () => {
+  const escapesIn = (files) =>
+    checkPayloadBoundary({ repoRoot: plant(files) }).escapes;
+
+  it('reports a lib/ file importing contributor code', () => {
+    const escapes = escapesIn({
+      'lib/a.js': "import { foo } from '../scripts/foo.js';\n",
+      'scripts/foo.js': 'export const foo = 1;\n',
+    });
+    assert.deepEqual(escapes, [
+      { file: 'lib/a.js', specifier: '../scripts/foo.js' },
+    ]);
+  });
+
+  it('reports a bin/ file importing a test helper', () => {
+    const escapes = escapesIn({
+      'bin/cli.js': "await import('../tests/helper.js');\n",
+    });
+    assert.deepEqual(escapes, [
+      { file: 'bin/cli.js', specifier: '../tests/helper.js' },
+    ]);
+  });
+
+  it('lets bin/ and lib/ import each other and the payload', () => {
+    const escapes = escapesIn({
+      'bin/cli.js':
+        "import '../lib/a.js';\nimport '../.agents/scripts/lib/x.js';\n",
+      'lib/a.js': "import '../bin/cli.js';\nimport './b.js';\n",
+    });
+    assert.deepEqual(escapes, []);
+  });
+
+  it('skips test files under lib/', () => {
+    const escapes = escapesIn({
+      'lib/__tests__/a.test.js': "import '../../tests/helper.js';\n",
+    });
+    assert.deepEqual(escapes, []);
+  });
+});
+
 describe('checkPayloadBoundary over a planted tree', () => {
   it('is clean when every CLI is named and nothing escapes', () => {
     const root = plant({
@@ -172,6 +212,15 @@ describe('check-payload-boundary CLI', () => {
     });
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.match(run.stdout, /\(ok\)/);
+  });
+
+  it('exits 1 when a lib/ file imports scripts/', () => {
+    const root = plant({ 'lib/a.js': "import '../scripts/foo.js';\n" });
+    const run = spawnSync(process.execPath, [CLI, '--cwd', root], {
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 1, run.stdout + run.stderr);
+    assert.match(run.stdout, /lib\/a\.js imports \.\.\/scripts\/foo\.js/);
   });
 
   it('exits 1 and names the CLI when one is unnamed', () => {

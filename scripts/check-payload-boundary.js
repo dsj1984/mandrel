@@ -4,8 +4,8 @@
  * CLI: payload-boundary gate (Story #5381).
  *
  * Fails when a top-level `.agents/scripts/*.js` CLI is named by no consumer
- * surface, or when any file under `.agents/` imports a module outside
- * `.agents/`. The rules and the surface definition live in
+ * surface, or when a shipped file (`.agents/`, `bin/`, `lib/`) imports a
+ * module that does not ship with it. The rules and the surface definition live in
  * `lib/payload-boundary.js`; this file is the argv shell. Contributor-only
  * itself, so it lives in `scripts/` and never ships. Runs inside
  * `npm run lint` via `run-lint.js`.
@@ -21,7 +21,7 @@ import {
 const HELP = {
   invocation: 'node scripts/check-payload-boundary.js [--cwd <dir>]',
   summary:
-    'Keep contributor tooling out of the .agents payload: every top-level .agents/scripts CLI must be named by a consumer surface, and nothing under .agents/ may import from outside it.',
+    'Keep contributor tooling out of the .agents payload: every top-level .agents/scripts CLI must be named by a consumer surface, and no shipped file (.agents, bin, lib) may import a module that does not ship with it.',
   flags: [['--cwd <dir>', 'Repository root to check. Default: process.cwd().']],
   notes: [
     'Exit codes:\n  0  clean\n  1  an unnamed CLI or an escaping import; each is printed',

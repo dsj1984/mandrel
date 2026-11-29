@@ -11175,6 +11175,9 @@
     "scripts/lib/payload-boundary.js": {
       "<anon checkPayloadBoundary/filter(rel)#0>": 2,
       "<anon checkPayloadBoundary/map(rel)#0>": 1,
+      "<anon checkPayloadBoundary/SHIPPED_DIRS.flatMap(dir)#0>": 1,
+      "<anon CONSUMER_SURFACE_ROOTS.map(root)#0>": 1,
+      "<anon findEscapingImports/allowed.some(dir)#0>": 1,
       "<anon findUnnamedClis/clis.filter(cli)#0/surfaces.some(s)#0>": 2,
       "<anon findUnnamedClis/clis.filter(cli)#0>": 1,
       "<anon listFiles/map(file)#0>": 1,
@@ -11185,6 +11188,7 @@
       "findEscapingImports": 4,
       "findUnnamedClis": 1,
       "isTestPath": 2,
+      "isUnder": 2,
       "listFiles": 1,
       "listTopLevelClis": 1.0023703703703704,
       "listTree": 2,
