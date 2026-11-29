@@ -240,18 +240,6 @@ export function gitPullWithRetry(cwd, ...args) {
 }
 
 /**
- * @param {string} text
- * @returns {string}
- */
-export function slugify(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-/**
  * @param {string|number} storyId
  * @returns {string}
  */

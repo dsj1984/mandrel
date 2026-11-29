@@ -26,6 +26,7 @@ import { STDERR_LOGGER } from './lib/Logger.js';
 import { AGENT_LABELS } from './lib/label-constants.js';
 import { createProvider } from './lib/provider-factory.js';
 import { makeGhRunner } from './lib/single-story-sweep/protection-ctx.js';
+import { formatBytes } from './lib/temp-retention.js';
 import { canonicalPath } from './lib/worktree/canonical-path.js';
 import {
   isInsideWorktree,
@@ -482,22 +483,6 @@ export async function runCleanWorktrees(args = {}) {
     entries,
     bytesReclaimed,
   };
-}
-
-/**
- * @param {number|null} bytes
- * @returns {string}
- */
-export function formatBytes(bytes) {
-  if (bytes === null || bytes === undefined) return '-';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${unit === 0 ? value : value.toFixed(1)}${units[unit]}`;
 }
 
 /**

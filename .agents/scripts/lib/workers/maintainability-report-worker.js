@@ -12,7 +12,7 @@ import {
   calculateReportForFile,
 } from '../maintainability-engine.js';
 import { transpileForReport } from '../transpile.js';
-import { serveWorkerMessages } from './serve-worker-messages.js';
+import { errorText, serveWorkerMessages } from './serve-worker-messages.js';
 
 /**
  * Report for pre-sourced content; a failed transpile is a parse-error report.
@@ -58,30 +58,19 @@ export function handleMaintainabilityReportWorkerMessage(msg, deps = {}) {
     };
   }
   const filePath = isPathItem ? item : item.label;
-  const reportFn = deps.report ?? calculateReportForFile;
-  const sourceReportFn = deps.reportFromSource ?? reportFromSource;
   try {
     const report = isSourceItem
-      ? sourceReportFn(item.source, item.label)
-      : reportFn(filePath);
-    return {
-      kind: 'reply',
-      message: { ok: true, result: { filePath, report } },
-    };
+      ? (deps.reportFromSource ?? reportFromSource)(item.source, item.label)
+      : (deps.report ?? calculateReportForFile)(filePath);
+    return okReply({ filePath, report });
   } catch (err) {
     // A null report drops the file and keeps the run going.
-    return {
-      kind: 'reply',
-      message: {
-        ok: true,
-        result: {
-          filePath,
-          report: null,
-          error: errorText(err),
-        },
-      },
-    };
+    return okReply({ filePath, report: null, error: errorText(err) });
   }
+}
+
+function okReply(result) {
+  return { kind: 'reply', message: { ok: true, result } };
 }
 
 function isSourceShaped(item) {
@@ -91,10 +80,6 @@ function isSourceShaped(item) {
     typeof item.source === 'string' &&
     typeof item.label === 'string'
   );
-}
-
-function errorText(err) {
-  return err && typeof err.message === 'string' ? err.message : String(err);
 }
 
 serveWorkerMessages(parentPort, handleMaintainabilityReportWorkerMessage);

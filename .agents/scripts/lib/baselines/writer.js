@@ -7,7 +7,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { deepEqual, isObject } from '../json-utils.js';
+import { isDeepStrictEqual } from 'node:util';
+import { isObject } from '../json-utils.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
 import { encodeEnvelope } from './codec.js';
 import { assertEnvelope, buildEnvelope } from './envelope.js';
@@ -86,7 +87,7 @@ export function write({
 
   const sortedRows = mod.sortRows(stabilised);
 
-  if (priorEnv && deepEqual(sortedRows, priorEnv.rows)) {
+  if (priorEnv && isDeepStrictEqual(sortedRows, priorEnv.rows)) {
     // No smuggling an invalid envelope through the short-circuit.
     assertEnvelope(priorEnv);
     return priorEnv;

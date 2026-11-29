@@ -10,7 +10,9 @@
  * @module lib/baselines/merge-envelopes
  */
 
-import { deepEqual, isObject } from '../json-utils.js';
+import { isDeepStrictEqual } from 'node:util';
+import { isObject } from '../json-utils.js';
+import { escapeRegExp } from '../util/regex.js';
 import { KNOWN_KINDS } from './envelope.js';
 import { getKindModule } from './kernel.js';
 
@@ -42,9 +44,9 @@ export function kindFromEnvelope(envelope) {
  * @returns {{ conflict: boolean, value?: unknown }}
  */
 function choose(base, ours, theirs) {
-  if (deepEqual(ours, theirs)) return { conflict: false, value: ours };
-  if (deepEqual(ours, base)) return { conflict: false, value: theirs };
-  if (deepEqual(theirs, base)) return { conflict: false, value: ours };
+  if (isDeepStrictEqual(ours, theirs)) return { conflict: false, value: ours };
+  if (isDeepStrictEqual(ours, base)) return { conflict: false, value: theirs };
+  if (isDeepStrictEqual(theirs, base)) return { conflict: false, value: ours };
   return { conflict: true };
 }
 
@@ -385,8 +387,7 @@ export function renderStampConflict(text, conflicts) {
   for (const conflict of conflicts) {
     const key = conflict?.identity;
     if (typeof key !== 'string' || key.length === 0) continue;
-    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`^([ \\t]*)"${escaped}"(: .*)$`, 'm');
+    const pattern = new RegExp(`^([ \\t]*)"${escapeRegExp(key)}"(: .*)$`, 'm');
     const match = pattern.exec(out);
     if (!match) continue;
     const [line, indent, tail] = match;

@@ -1,7 +1,4 @@
-/**
- * `[a-z0-9]` dash slug, capped at `max`; `fallback` when nothing survives.
- * `git-utils.js` `slugify` keeps a wider charset.
- */
+/** `[a-z0-9]` dash slug, capped at `max`; `fallback` when nothing survives. */
 export function slugifyLabel(text, { max, fallback }) {
   let slug = String(text ?? '')
     .toLowerCase()

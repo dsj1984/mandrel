@@ -13,6 +13,7 @@ import {
   supersededArtifactPath,
   supersededStampPath,
 } from './coverage-capture.js';
+import { readJsonOrNull } from './json-utils.js';
 import { globMatcher } from './util/glob-match.js';
 
 const TEST_FILE_RE = /\.(test|spec)\.[cm]?[jt]sx?$/;
@@ -224,18 +225,10 @@ export function judgeOwnFix(opts) {
   return { ...plan, rule, stamp, ownFix: own, report };
 }
 
-function readJson(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
 /** A copy still held aside means a dead capture left the artifact unusable. */
 function readSupersededStamp(cwd, coveragePath) {
   if (fs.existsSync(supersededArtifactPath(cwd, coveragePath))) return null;
-  return readJson(supersededStampPath(cwd, coveragePath));
+  return readJsonOrNull(supersededStampPath(cwd, coveragePath));
 }
 
 /** The last green stamp and restored artifact a red run left, when usable. */
@@ -243,6 +236,6 @@ export function supersededSeed({ freshness, coverage, args, crap, changed }) {
   if (freshness.reason !== 'unstamped' || !changed) return null;
   if (!(coverage?.ownFixDeltaMaxFiles >= 1)) return null;
   const stamp = readSupersededStamp(args.cwd, crap.coveragePath);
-  const prior = readJson(path.resolve(args.cwd, crap.coveragePath));
+  const prior = readJsonOrNull(path.resolve(args.cwd, crap.coveragePath));
   return stamp && prior ? { stamp, prior } : null;
 }
