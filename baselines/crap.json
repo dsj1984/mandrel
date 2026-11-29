@@ -10404,6 +10404,7 @@
       "<anon runUpdate/STEP_PLAN.forEach(step,i)#0>": 1,
       "<anon spawnOk(result)#0>": 3,
       "<anon stagedSlotFor/isRootFile(name)#0>": 2,
+      "assertSemverTarget": 2,
       "defaultCurrentVersion": 1,
       "defaultDetectLockfile": 1,
       "defaultGitStatus": 5.006103515625,
@@ -10436,6 +10437,7 @@
       "stagedSlotFor": 5
     },
     "lib/cli/version-check.js": {
+      "isSemver": 2,
       "isStale": 7,
       "readCache": 6,
       "refreshCache": 1
