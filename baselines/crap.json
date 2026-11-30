@@ -508,7 +508,6 @@
       "renderCloseCommand": 2,
       "renderConfirmEntries": 2,
       "renderDispatchPrompt": 3,
-      "renderSessionTitleCommand": 4,
       "renderStalledDispatchReason": 4,
       "resolveEfforts": 1,
       "resolveRunIds": 5,
