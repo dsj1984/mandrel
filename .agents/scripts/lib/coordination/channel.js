@@ -52,9 +52,12 @@ export function degradedReason(err) {
   return `provider-error: ${redactErrorMessage(line).slice(0, 300)}`;
 }
 
-/** `story-merged` already pings a landing; mirroring `landed` would double it. */
-function isMirrored(event) {
-  return event.kind !== 'landed';
+/**
+ * `story-merged` already pings a landing, so `landed` carries no webhook
+ * event and `notify()` drops it.
+ */
+function mirrorEventName(event) {
+  return event.kind === 'landed' ? undefined : 'coordination';
 }
 
 /**
@@ -89,14 +92,13 @@ export function createChannel({
 
   /** Best-effort: the comment is the event, the webhook only mirrors it. */
   async function mirror(issueId, event) {
-    if (!isMirrored(event)) return;
     const link = event.link ? ` — ${event.link}` : '';
     try {
       await notifyFn(
         issueId,
         {
           message: `coordination ${event.kind}: ${event.summary}${link}`,
-          event: 'coordination',
+          event: mirrorEventName(event),
         },
         { config, provider, skipComment: true },
       );

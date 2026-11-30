@@ -32,8 +32,7 @@ export async function flipLabelAndNotify({
     progress,
     config,
   );
-  // With auto-merge armed, `story-merged` is the one landing ping.
-  if (!labelFlipped || autoMergeEnabled) return;
+  if (!needsClosingPing(labelFlipped, autoMergeEnabled)) return;
   await fireStoryClosingNotify({
     notifyFn: notifyFn ?? defaultNotify,
     storyId,
@@ -43,6 +42,11 @@ export async function flipLabelAndNotify({
     config,
     provider,
   });
+}
+
+/** With auto-merge armed, `story-merged` is the one landing ping. */
+function needsClosingPing(labelFlipped, autoMergeEnabled) {
+  return labelFlipped && !autoMergeEnabled;
 }
 
 async function flipLabel(provider, storyId, story, progress, config) {
