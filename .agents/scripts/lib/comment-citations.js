@@ -157,29 +157,42 @@ function hashBlocks(source) {
   return blocks;
 }
 
-/** One block's citations, each reported at the line its match starts on. */
-function blockCitations(block, patterns) {
+/**
+ * One paragraph's citations, each reported at the line its match starts on.
+ * A `shortcut:` marker exempts only the citations after it in its paragraph:
+ * its trigger may wrap, but a citation before it, or in a later paragraph,
+ * still counts.
+ */
+function paragraphCitations(paragraph, patterns) {
   let joined = '';
   const starts = [];
-  for (const entry of block) {
+  for (const entry of paragraph) {
     const piece = entry.text.replace(/\s+/g, ' ').trim();
-    if (!piece) continue;
     if (joined) joined += ' ';
     starts.push({ offset: joined.length, entry });
     joined += piece;
   }
   const shortcutAt = joined.indexOf('shortcut:');
-  const inTrigger = (hit, entry) =>
-    entry.raw.includes('shortcut:') ||
-    (shortcutAt !== -1 && shortcutAt < hit.index);
   return matchesIn(joined, patterns)
-    .map((hit) => {
-      const owner = starts.filter((s) => s.offset <= hit.index).pop();
-      return { entry: owner.entry, hit };
-    })
-    .filter(({ entry, hit }) => !inTrigger(hit, entry))
-    .map(({ entry, hit }) => ({ line: entry.line, match: hit.match }));
+    .filter((hit) => shortcutAt === -1 || hit.index < shortcutAt)
+    .map((hit) => ({
+      line: starts.filter((s) => s.offset <= hit.index).pop().entry.line,
+      match: hit.match,
+    }));
 }
+
+/** A block split at its blank comment lines. */
+function paragraphs(block) {
+  const out = [[]];
+  for (const entry of block) {
+    if (entry.text.trim() === '') out.push([]);
+    else out[out.length - 1].push(entry);
+  }
+  return out.filter((p) => p.length > 0);
+}
+
+const blockCitations = (block, patterns) =>
+  paragraphs(block).flatMap((p) => paragraphCitations(p, patterns));
 
 /**
  * Citations in `source`'s comments. With `addedLines`, only blocks holding

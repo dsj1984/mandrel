@@ -102,6 +102,10 @@ function haltCauseOf(record) {
   return record.haltCause === 'no-verdict' ? 'no-verdict' : 'critical';
 }
 
+/** The installed checkers' status at the reviewed head, when any ran. */
+const checkerRunsField = ({ checkerRuns }) =>
+  checkerRuns ? { checkerRuns } : {};
+
 /**
  * Flatten a computed review `result` into the deposit record.
  *
@@ -135,7 +139,7 @@ export function buildReviewDeposit({
     degradations: Array.isArray(result.degradations) ? result.degradations : [],
     verification: result.verification ?? null,
     blockerReason: result.blockerReason ?? null,
-    ...(result.checkerRuns ? { checkerRuns: result.checkerRuns } : {}),
+    ...checkerRunsField(result),
   };
 }
 

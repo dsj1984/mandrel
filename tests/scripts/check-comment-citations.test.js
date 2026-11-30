@@ -129,6 +129,25 @@ describe('scanCommentCitations', () => {
     assert.equal(scan(root).passed, true);
   });
 
+  it('a shortcut: marker exempts only the citations after it in its paragraph', () => {
+    const doc =
+      '/**\n * shortcut: unbounded map, until #10\n *\n * Added for Story #1234.\n */\n';
+    assert.deepEqual(findCitations(doc, 'js'), [
+      { line: 4, match: 'Story #1234' },
+    ]);
+    assert.deepEqual(
+      findCitations('// Story #12 fix; shortcut: none, n/a\n', 'js'),
+      [{ line: 1, match: 'Story #12' }],
+    );
+  });
+
+  it('scans a changed path that contains a space', () => {
+    const root = branchWith({
+      'src/my file.js': '// see Story #12\nexport {};\n',
+    });
+    assert.deepEqual(pairs(scan(root)), ['src/my file.js:1 Story #12']);
+  });
+
   it('reads the diff whatever the prefix and path-quoting config', () => {
     for (const [key, value] of [
       ['diff.noprefix', 'true'],

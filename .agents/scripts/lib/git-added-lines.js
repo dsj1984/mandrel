@@ -21,7 +21,7 @@ function addedLinesByFile(diff) {
   let current = null;
   for (const line of diff.split('\n')) {
     if (line.startsWith('+++ ')) {
-      const file = /^\+\+\+ b\/(.+)$/.exec(line);
+      const file = /^\+\+\+ b\/(.+?)\t?$/.exec(line);
       if (!file)
         throw new Error(`unreadable diff header: ${line.slice(0, 200)}`);
       current = new Set();

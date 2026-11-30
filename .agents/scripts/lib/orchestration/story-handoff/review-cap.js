@@ -24,8 +24,12 @@ const CHECKER_COMMAND = 'node .agents/scripts/check-comment-citations.js';
 const surviving = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
-const backedBy = (families) => (f) =>
-  families.has(canonicalClass(f?.class)) && inCitationScope(f);
+/** A checker-backed family, every location in a file the checker reads. */
+function verifiable(families, f) {
+  return families.has(canonicalClass(f?.class)) && inCitationScope(f);
+}
+
+const backedBy = (families) => (f) => verifiable(families, f);
 
 /** The checker ran at that head (pass or fail); an error verifies nothing. */
 const checkerRan = (record) => {
@@ -72,9 +76,9 @@ const openList = (history) => {
  * it verifies; a checker that errored there verifies nothing.
  */
 function onlyCheckerBacked(deposit, families) {
-  if (!checkerRan(deposit)) return false;
   const criticals = (deposit?.findings ?? []).filter(surviving);
-  return criticals.length > 0 && criticals.every(backedBy(families));
+  const backed = backedBy(verifiedBy(deposit, families));
+  return criticals.length > 0 && criticals.every(backed);
 }
 
 /**
