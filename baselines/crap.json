@@ -3207,7 +3207,6 @@
       "createChannel/poll": 5,
       "createChannel/publish": 4,
       "degradedReason": 1,
-      "isMirrored": 1,
       "publishEvent": 4
     },
     ".agents/scripts/lib/coordination/event.js": {
