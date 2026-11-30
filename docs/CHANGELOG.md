@@ -15,6 +15,15 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.133.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.132.0...mandrel-v2.133.0) (2026-11-30)
+
+
+### Added
+
+* notification webhook: alert on blocked Stories, one ping per landing, bounded and secret-safe sends ([#6217](https://github.com/dsj1984/mandrel/issues/6217)) ([#6220](https://github.com/dsj1984/mandrel/issues/6220)) ([a6b161d](https://github.com/dsj1984/mandrel/commit/a6b161d964558f2a33d5457acc8e7dad22aff61c))
+* session titles carry the stage as a fill-progress symbol, add a Landing stage, and leave Blocked when a paused delivery resumes ([#6214](https://github.com/dsj1984/mandrel/issues/6214)) ([#6215](https://github.com/dsj1984/mandrel/issues/6215)) ([c7b2c58](https://github.com/dsj1984/mandrel/commit/c7b2c582da7663c1c5f2a833c99ea560324ea604))
+* **session-title:** lead with the ticket id: &lt;glyph&gt; #&lt;id&gt;: &lt;summary&gt; (refs [#6218](https://github.com/dsj1984/mandrel/issues/6218)) ([#6219](https://github.com/dsj1984/mandrel/issues/6219)) ([ba78d7c](https://github.com/dsj1984/mandrel/commit/ba78d7ca0350def7f2b607bdf954c29bf6b3953a))
+
 ## [2.132.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.131.0...mandrel-v2.132.0) (2026-11-30)
 
 
