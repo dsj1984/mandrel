@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, describe, it } from 'node:test';
 
 import { NOTIFICATIONS_DEFAULTS } from '../../../.agents/scripts/lib/config/github.js';
+import { renderBlockedAlert } from '../../../.agents/scripts/lib/notifications/blocked-alert.js';
 import {
   eventSeverity,
   renderTransitionMessage,
@@ -165,6 +166,41 @@ describe('blocked transition under the default allowlists', () => {
     assert.equal(posts.length, 1);
     assert.match(posts[0].text, /^\[Action Required\] widgets#42: /);
     assert.equal(posts[0].severity, 'high');
+  });
+});
+
+describe('renderBlockedAlert', () => {
+  it('orders every part and builds the issue URL', () => {
+    const text = renderBlockedAlert({
+      ticket: { id: 7, title: 'T'.repeat(100) },
+      block: {
+        reason: 'review-cap',
+        phase: 'review',
+        resume: 'npm run x',
+        prUrl: 'https://github.com/o/r/pull/8',
+      },
+      github: { owner: 'o', repo: 'r' },
+    });
+    assert.equal(
+      text,
+      `Story blocked — ${'T'.repeat(80)} · reason: review-cap · phase: review · resume: npm run x · https://github.com/o/r/issues/7 · PR: https://github.com/o/r/pull/8`,
+    );
+  });
+
+  it('omits absent parts and the URL without owner and repo', () => {
+    assert.equal(
+      renderBlockedAlert({ ticket: { id: 7 }, github: { repo: 'r' } }),
+      'Story blocked',
+    );
+  });
+
+  it('collapses, strips and caps caller text', () => {
+    const text = renderBlockedAlert({
+      ticket: { id: 7 },
+      block: { reason: `a\n\tb\u0001c${'x'.repeat(300)}` },
+    });
+    assert.ok(text.startsWith('Story blocked · reason: a bc'));
+    assert.equal(text.length, 'Story blocked · reason: '.length + 200);
   });
 });
 

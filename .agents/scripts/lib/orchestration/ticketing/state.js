@@ -19,6 +19,7 @@ import {
   _resetColumnSyncCache,
   postStructuredComment,
   registerCascadeRunner,
+  registerDefaultNotifier,
   toggleTasklistCheckbox,
   transitionTicketState,
 } from './transition.js';
@@ -35,6 +36,12 @@ registerCascadeRunner(async (provider, ticketId, opts) => {
     notify: opts.notify,
   });
   logCascadePartialFailures(ticketId, cascade);
+});
+
+// Lazy: importing this facade stays network- and config-free.
+registerDefaultNotifier(async (...args) => {
+  const { notify } = await import('../../../notify.js');
+  return notify(...args);
 });
 
 /**

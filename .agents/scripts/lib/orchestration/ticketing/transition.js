@@ -10,6 +10,7 @@
 import { extractEpicIdFromBody } from '../../dependency-parser.js';
 import { Logger } from '../../Logger.js';
 import { AGENT_LABELS } from '../../label-constants.js';
+import { dispatchBlockedAlert } from '../../notifications/blocked-alert.js';
 import {
   eventSeverity,
   renderTransitionMessage,
@@ -45,6 +46,19 @@ export function registerCascadeRunner(runner) {
   if (typeof runner === 'function') {
     _runUpwardCascade = runner;
   }
+}
+
+/**
+ * Injected default notifier for the blocked-Story alert; `null` until
+ * `state.js` registers the real one, so this module stays network-free alone.
+ *
+ * @type {Function|null}
+ */
+let _defaultNotify = null;
+
+/** @param {Function|null} notifier */
+export function registerDefaultNotifier(notifier) {
+  _defaultNotify = typeof notifier === 'function' ? notifier : null;
 }
 
 /**
@@ -181,9 +195,7 @@ async function syncProjectStatusColumn(
  */
 function dispatchTransitionNotification(args) {
   const { notify, ticketId, ticketSnapshot, fromState, newState } = args;
-  const typeLabel =
-    ticketSnapshot?.labels?.find((l) => l.startsWith('type::')) ?? '';
-  const ticketType = typeLabel.replace(/^type::/, '') || 'ticket';
+  const ticketType = ticketTypeOf(ticketSnapshot);
   const epicId = extractEpicIdFromBody(ticketSnapshot?.body) ?? null;
   const event = {
     kind: 'state-transition',
@@ -218,6 +230,45 @@ function dispatchTransitionNotification(args) {
       `[Ticketing] notify dispatch failed for #${targetId}: ${err?.message ?? err}`,
     );
   });
+}
+
+function ticketTypeOf(ticketSnapshot) {
+  const typeLabel =
+    ticketSnapshot?.labels?.find((l) => l.startsWith('type::')) ?? '';
+  return typeLabel.replace(/^type::/, '') || 'ticket';
+}
+
+/**
+ * A Story entering `agent::blocked` always alerts, through `opts.notify` or
+ * the registered default; every other transition notifies only when the
+ * caller passed `opts.notify`.
+ */
+async function notifyTransition(provider, ticketId, ctx) {
+  const { opts, ticketSnapshot, fromState, newState } = ctx;
+  const notify = typeof opts.notify === 'function' ? opts.notify : null;
+  const blockedStory =
+    newState === STATE_LABELS.BLOCKED &&
+    ticketTypeOf(ticketSnapshot) === 'story';
+  const alertNotify = notify ?? _defaultNotify;
+  if (blockedStory && alertNotify) {
+    await dispatchBlockedAlert({
+      notify: alertNotify,
+      ticketId,
+      ticketSnapshot,
+      opts,
+      provider,
+    });
+    return;
+  }
+  if (notify) {
+    dispatchTransitionNotification({
+      notify,
+      ticketId,
+      ticketSnapshot,
+      fromState,
+      newState,
+    });
+  }
 }
 
 /**
@@ -266,8 +317,10 @@ async function emitBlockedFriction(ticketId, fromState, newState, opts) {
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
  * @param {number} ticketId
  * @param {string} newState - Must be one of STATE_LABELS.
- * @param {{ notify?: Function, cascade?: boolean, ticketSnapshot?: object, _makeColumnSync?: Function }} [opts]
- *   `notify` fires a state-transition notification after success.
+ * @param {{ notify?: Function, cascade?: boolean, ticketSnapshot?: object, block?: { reason?: string, phase?: string, resume?: string, prUrl?: string }, _makeColumnSync?: Function }} [opts]
+ *   `notify` fires a state-transition notification after success; a Story
+ *   entering `agent::blocked` always alerts, through `notify` or the
+ *   registered default, described by `block`.
  *   `cascade: false` suppresses the upward parent cascade.
  *   `ticketSnapshot` is a pre-fetched ticket that saves the `fromState` read
  *   and the provider's label-merge read. `_makeColumnSync` is a test seam.
@@ -322,15 +375,12 @@ export async function transitionTicketState(
     });
   }
 
-  if (typeof opts.notify === 'function') {
-    dispatchTransitionNotification({
-      notify: opts.notify,
-      ticketId,
-      ticketSnapshot,
-      fromState,
-      newState,
-    });
-  }
+  await notifyTransition(provider, ticketId, {
+    opts,
+    ticketSnapshot,
+    fromState,
+    newState,
+  });
   return { boardSync };
 }
 
