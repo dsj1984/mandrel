@@ -24,7 +24,7 @@ const surviving = (f) =>
 const backedBy = (families) => (f) => families.has(canonicalClass(f?.class));
 
 /** Runs holding a surviving, non-overridden CRITICAL its checker does not own. */
-export function criticalRounds({ runs, overridden }, families = new Set()) {
+function criticalRounds({ runs, overridden }, families = new Set()) {
   const cleared = new Set(overridden);
   const counts = (f) =>
     surviving(f) && !cleared.has(f.id) && !backedBy(families)(f);
@@ -34,7 +34,7 @@ export function criticalRounds({ runs, overridden }, families = new Set()) {
 }
 
 /** One line per open CRITICAL, a registered family listed once. */
-export function openCriticalLines(history) {
+function openCriticalLines(history) {
   const seen = new Set();
   const lines = [];
   for (const e of earlierCriticals(history)) {

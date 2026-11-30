@@ -31,6 +31,7 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'bootstrap.js',
   'check-arch-cycles.js',
   'check-baselines.js',
+  'check-comment-citations.js',
   'check-context-budget.js',
   'check-cyclomatic.js',
   'check-dead-exports.js',

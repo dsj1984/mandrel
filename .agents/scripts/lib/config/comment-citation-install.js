@@ -26,7 +26,7 @@ export function commentCitationInstall(config) {
 }
 
 /** @param {string[]} args */
-export function externalIdArgs(args) {
+function externalIdArgs(args) {
   const ids = [];
   args.forEach((arg, i) => {
     if (arg === '--external-id' && i + 1 < args.length) ids.push(args[i + 1]);

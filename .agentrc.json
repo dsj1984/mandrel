@@ -40,6 +40,12 @@
       "paths": ["README.md", "docs/CHANGELOG.md"]
     },
     "handoff": {
+      "firstChecks": [
+        {
+          "cmd": "node",
+          "args": [".agents/scripts/check-comment-citations.js"]
+        }
+      ],
       "postSeatChecks": [
         { "cmd": "node", "args": ["--test", "tests/c8rc-scope.test.js"] }
       ]

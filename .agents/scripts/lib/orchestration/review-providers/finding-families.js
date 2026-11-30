@@ -18,7 +18,7 @@ import { findingInstances } from './finding-identity.js';
 export const COMMENT_CITES_TICKET = 'comment-cites-ticket';
 
 /** @type {ReadonlyArray<{ family: string, alias: RegExp, checker: string|null }>} */
-export const FINDING_FAMILIES = Object.freeze([
+const FINDING_FAMILIES = Object.freeze([
   Object.freeze({
     family: COMMENT_CITES_TICKET,
     alias:

@@ -123,6 +123,45 @@ that names a file the diff deletes
 ([`code-quality-guardrails.md` § Comments](code-quality-guardrails.md#comments)).
 It is a framework rule, so project guidance cannot waive it.
 
+#### The comment-citation checker owns its rule once installed
+
+The citation half of that rule has a deterministic checker,
+`check-comment-citations.js`. Install it by listing it in
+`delivery.handoff.firstChecks`, and offer the same line at commit time:
+
+```json
+{ "cmd": "node", "args": [".agents/scripts/check-comment-citations.js", "--external-id", "APP-[0-9]+"] }
+```
+
+```bash
+node .agents/scripts/check-comment-citations.js --staged
+```
+
+It reads comment **blocks**, not lines (a citation wrapped across two `//`
+lines is one citation), in every scanned file **including tests**, exempts a
+`shortcut:` line, and counts each `--external-id` pattern as a citation. A
+`--staged` run with no `--external-id` reads them from the firstChecks entry.
+The prompt sentence, the file scope and the patterns live in one module,
+`lib/comment-citations.js`, so the reviewer and the checker cannot disagree.
+
+Installed, the rule has one owner. The fast lane stops a cited comment before
+the held review starts. When the checker passes at the reviewed head, the
+prompt drops the citation clause, a `comment-cites-ticket` finding in a file
+the checker reads (JS/TS, and `#`-comment shell, Python, Ruby, YAML, TOML) is
+dropped and counted in the report, and an earlier CRITICAL of that family is
+recorded `fixed` without a re-check; a finding in any other file stays the
+review's. Not installed, the review is unchanged.
+
+### Finding families
+
+A provider names its own `class`, so one defect can come back under two
+names. Registered families fold their aliases into one slug at parse time
+(`comment-cites-ticket-number` → `comment-cites-ticket`;
+`comment-names-removed-file` → `comment-names-deleted-file`), so the finding
+id, the review history and the round count see one defect, and findings of
+one family in one run merge into one finding with the union of their
+instances. An unregistered class is never merged.
+
 Prose cannot silence a finding. Only `delivery.codeReview.skipPaths`
 (globs) drops findings, after grounding and verification and before
 severity is counted; the report states how many were dropped.

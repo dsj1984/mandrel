@@ -7,8 +7,6 @@ import { before, describe, it } from 'node:test';
 
 import { checkCommentCitations } from '../../.agents/scripts/check-comment-citations.js';
 import {
-  addedLinesByFile,
-  COMMENT_CITATION_SCOPE,
   citationPatterns,
   commentRulesSentence,
   findCitations,
@@ -133,7 +131,6 @@ describe('scanCommentCitations', () => {
 
 describe('the rule module', () => {
   it('states one scope: tests included, docs unscanned', () => {
-    assert.equal(COMMENT_CITATION_SCOPE.includesTests, true);
     assert.equal(scanKind('tests/x.test.ts'), 'js');
     assert.equal(scanKind('README.md'), null);
     assert.match(commentRulesSentence(false), /cites a Story, PR or issue/);
@@ -148,11 +145,6 @@ describe('the rule module', () => {
 
   it('ignores hex colours and counts', () => {
     assert.deepEqual(findCitations('// colour #fff, 3 retries', 'js'), []);
-  });
-
-  it('parses added lines from a -U0 diff', () => {
-    const diff = '+++ b/x.js\n@@ -1,0 +2,2 @@\n+a\n+b\n@@ -9 +11 @@\n+c\n';
-    assert.deepEqual([...addedLinesByFile(diff).get('x.js')], [2, 3, 11]);
   });
 
   it('detects the install from delivery.handoff.firstChecks', () => {

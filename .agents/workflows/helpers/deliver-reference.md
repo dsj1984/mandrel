@@ -684,9 +684,13 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   full-suite lock), records no credit and pushes nothing; a CRITICAL after the
   run still settles after the push. Any earlier stop still awaits the review
   and appends its result to `steps[]` once, so no provider is orphaned and one
-  envelope carries both findings, each with its own evidence path; `status`
-  and `failedStep` stay the first stop's unless the review blocks, and a
-  review `error` never blocks. Fix, commit, and re-run the handoff.
+  envelope carries both findings, each with its own evidence path. A review
+  that blocks outranks the first stop; a review CRITICAL beside another
+  fixable stop **leads** it: `failedStep` is `review`, `cause`
+  `review-critical`, `reviewRound` is set, and `detail` lists the open
+  CRITICALs before `also: <step>: <its finding>`, so the round it spent is
+  one the worker saw. A review `error` never blocks. Fix, commit, and re-run
+  the handoff.
 - **The fix is retried review-first.** When the previous run (its state file
   holds `{ state, envelope }`) stopped on `review-critical` and its preflight
   had passed at that run's head, the next run merges the base, then awaits
@@ -697,13 +701,18 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   other prior stop, no state file, and `--report-all` run as before.
 - **The round cap is script-enforced.** A *CRITICAL round* is a run in
   `story-review-history-<id>.json` holding a CRITICAL that is not
-  `unverified`, not `ungrounded` and not overridden; an adopted deposit adds
-  no run. When the review settles CRITICAL, the envelope carries
+  `unverified`, not `ungrounded`, not overridden, and not in a family whose
+  deterministic checker is installed (today `comment-cites-ticket`, owned by
+  `check-comment-citations.js` in `delivery.handoff.firstChecks`); an adopted
+  deposit adds no run. A run whose surviving CRITICALs are all
+  checker-backed settles `fix-required` naming the checker, never
+  `review-cap`. When the review settles CRITICAL, the envelope carries
   `reviewRound: { round, cap }`, where `cap` is
   `delivery.acceptanceEval.maxRounds` read by the acceptance gate's own rule
   (below 1 counts as 1). At `round >= cap` the handoff settles `blocked`
   (cause `review-cap`), flips `agent::blocked` and posts a `friction` comment
-  listing each open CRITICAL's title. The cap is checked only on a CRITICAL,
+  listing each open CRITICAL's title, a finding family once. The cap is
+  checked only on a CRITICAL,
   so once an operator clears the block a fix that reviews clean hands off.
   Anything else goes in the hand-off as the severity tally.
 - **Close adopts, else computes — and deposits.** When the deposit's digest

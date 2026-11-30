@@ -113,6 +113,10 @@ shortcut marker below may name an issue in its trigger: that is the one
 sanctioned issue reference, and an excuse for a shortcut is written in that
 form or not at all.
 
+`check-comment-citations.js` enforces the citation rule on the comments a
+branch adds once a project lists it in `delivery.handoff.firstChecks`
+([`code-review.md`](code-review.md)).
+
 Delete a comment that only restates the code. Rewrite, never delete, one that
 carries an invariant alongside a ticket number. `/audit-clean-code` reports
 what an existing tree already carries; do not trim comments by formula.

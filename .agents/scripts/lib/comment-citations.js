@@ -21,7 +21,7 @@ const HASH_FILE = /\.(?:sh|bash|py|rb|ya?ml|toml)$/;
  * a scanned language, test files included; generated paths are dropped by
  * the scan.
  */
-export const COMMENT_CITATION_SCOPE = Object.freeze({
+const COMMENT_CITATION_SCOPE = Object.freeze({
   includesTests: true,
   languages: Object.freeze({ js: JS_FILE, hash: HASH_FILE }),
 });
@@ -55,8 +55,9 @@ const BUILT_IN_PATTERNS = [
  * @returns {'js'|'hash'|null} the comment syntax the scan reads, or null.
  */
 export function scanKind(file) {
-  if (JS_FILE.test(file)) return 'js';
-  return HASH_FILE.test(file) ? 'hash' : null;
+  const { js, hash } = COMMENT_CITATION_SCOPE.languages;
+  if (js.test(file)) return 'js';
+  return hash.test(file) ? 'hash' : null;
 }
 
 /**
@@ -193,7 +194,7 @@ export function findCitations(source, kind, opts = {}) {
 }
 
 /** Added line numbers per new path, from a `-U0` diff. */
-export function addedLinesByFile(diff) {
+function addedLinesByFile(diff) {
   const byFile = new Map();
   let current = null;
   for (const line of diff.split('\n')) {
