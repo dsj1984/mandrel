@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.132.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.131.0...mandrel-v2.132.0) (2026-11-30)
+
+
+### Added
+
+* session titles name the work: &lt;glyph&gt; &lt;status&gt; &lt;summary&gt; (&lt;ids&gt;), and the deliver envelope carries the end-of-run title ([#6211](https://github.com/dsj1984/mandrel/issues/6211)) ([#6212](https://github.com/dsj1984/mandrel/issues/6212)) ([02f8bbc](https://github.com/dsj1984/mandrel/commit/02f8bbc9daa08838a9feffe4564404077bd3bed1))
+
 ## [2.131.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.130.0...mandrel-v2.131.0) (2026-11-29)
 
 
