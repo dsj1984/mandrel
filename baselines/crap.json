@@ -9785,15 +9785,8 @@
       "tokens": 4
     },
     ".agents/scripts/session-title.js": {
-      "<anon buildTitle/INPUTS.filter(name)#0>": 1,
-      "<anon formatIds/filter(id)#0>": 1,
-      "<anon formatIds/ids.find(id)#0>": 1,
       "<anon formatIds/ids.map(id)#0>": 1,
-      "<anon formatIds/map(id)#0>": 1,
-      "<anon map(name,glyph,verb,input)#0>": 3,
       "<anon runAsCli()#0>": 1,
-      "buildTitle": 8,
-      "cleanText": 2,
       "fit": 3,
       "formatIds": 4,
       "runSessionTitle": 2
