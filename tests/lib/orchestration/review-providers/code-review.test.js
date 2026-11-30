@@ -274,6 +274,17 @@ test('prompt makes an added ticket-citing or dead-file comment a finding', async
   );
 });
 
+test('prompt drops only the citation clause when the installed checker owns it', async () => {
+  const { provider, calls } = harness();
+  await provider.runReview({ ...INPUT, ownedRules: ['comment-citations'] });
+  const { prompt } = invokeCall(calls);
+  assert.doesNotMatch(prompt, /cites a Story, PR or issue number/);
+  assert.match(
+    prompt,
+    /A comment this diff adds that names a file this diff deletes is a finding\./,
+  );
+});
+
 test('prompt carries no acceptance criteria or self-eval verdict', async () => {
   const { provider, calls } = harness();
   await provider.runReview({

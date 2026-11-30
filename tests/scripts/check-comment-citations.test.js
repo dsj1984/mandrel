@@ -8,9 +8,9 @@ import { before, describe, it } from 'node:test';
 import { checkCommentCitations } from '../../.agents/scripts/check-comment-citations.js';
 import {
   addedLinesByFile,
-  CITATION_PROMPT_CLAUSE,
   COMMENT_CITATION_SCOPE,
   citationPatterns,
+  commentRulesSentence,
   findCitations,
   scanCommentCitations,
   scanKind,
@@ -136,8 +136,10 @@ describe('the rule module', () => {
     assert.equal(COMMENT_CITATION_SCOPE.includesTests, true);
     assert.equal(scanKind('tests/x.test.ts'), 'js');
     assert.equal(scanKind('README.md'), null);
-    assert.match(CITATION_PROMPT_CLAUSE, /test files included/);
-    assert.match(CITATION_PROMPT_CLAUSE, /shortcut:/);
+    assert.match(commentRulesSentence(false), /cites a Story, PR or issue/);
+    assert.match(commentRulesSentence(false), /shortcut:/);
+    assert.doesNotMatch(commentRulesSentence(true), /cites/);
+    assert.match(commentRulesSentence(true), /names a file this diff deletes/);
   });
 
   it('rejects an external id that does not compile', () => {

@@ -26,11 +26,21 @@ export const COMMENT_CITATION_SCOPE = Object.freeze({
   languages: Object.freeze({ js: JS_FILE, hash: HASH_FILE }),
 });
 
-/** The framework-prompt clause, rendered from the same scope. */
-export const CITATION_PROMPT_CLAUSE =
-  'A comment this diff adds, in any file and test files included, that ' +
-  'cites a Story, PR or issue number outside a `shortcut:` trigger is a ' +
-  'finding.';
+/**
+ * The framework prompt's comment rules. The citation clause names no file
+ * scope, matching {@link COMMENT_CITATION_SCOPE}: test files included. It is
+ * left out when the installed checker owns the rule at the reviewed head.
+ *
+ * @param {boolean} citationsOwned
+ * @returns {string}
+ */
+export function commentRulesSentence(citationsOwned) {
+  return citationsOwned
+    ? 'A comment this diff adds that names a file this diff deletes is a finding.'
+    : 'A comment this diff adds that cites a Story, PR or issue number ' +
+        'outside a `shortcut:` trigger, or that names a file this diff ' +
+        'deletes, is a finding.';
+}
 
 const BUILT_IN_PATTERNS = [
   /\b(?:story|stories|epics?|issues?|prs?|pull requests?)\s*#\d+/gi,

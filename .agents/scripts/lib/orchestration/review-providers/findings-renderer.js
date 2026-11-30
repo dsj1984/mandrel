@@ -207,6 +207,7 @@ function renderManualPromptsSection(messages) {
  *   degradations?: ReadonlyArray<object>,
  *   verification?: Record<string, number>,
  *   skipped?: number,
+ *   ownedByChecker?: number,
  *   earlierCriticals?: ReadonlyArray<object>,
  * }} input
  * @returns {string}
@@ -231,6 +232,11 @@ export function renderFindings(input) {
     `**Findings**: ${totalKnown}`,
     ...renderDegradedHeaderLines(degraded),
     ...renderVerificationLine(input.verification),
+    ...(input.ownedByChecker > 0
+      ? [
+          `**Owned by the deterministic comment-citation checker**: ${input.ownedByChecker} location(s)`,
+        ]
+      : []),
     ...(input.skipped > 0
       ? [`**Skipped by \`skipPaths\`**: ${input.skipped}`]
       : []),
