@@ -45,24 +45,19 @@ const SUBJECT = 'Session titles with ticket context';
 
 describe('session-title — the event table', () => {
   const cases = [
-    [
-      ['--event', 'plan-seed', '--summary', 'auto titles'],
-      '○ Planning auto titles',
-    ],
-    [['--event', 'plan-ticket', '--ids', '12'], `○ Planning ${SUBJECT} (#12)`],
-    [['--event', 'planned', '--ids', '12'], `○ Planned ${SUBJECT} (#12)`],
-    [['--event', 'deliver', '--ids', '12'], `◐ Delivering ${SUBJECT} (#12)`],
-    [
-      ['--event', 'deliver-prompt', '--summary', 'add a flag'],
-      '◐ Delivering add a flag',
-    ],
-    [['--event', 'delivered', '--ids', '12'], `● Delivered ${SUBJECT} (#12)`],
-    [['--event', 'blocked', '--ids', '12'], `⊗ Blocked ${SUBJECT} (#12)`],
-    [['--event', 'orchestrate'], '◐ Orchestrating'],
-    [['--event', 'audit', '--lens', 'security'], '◐ Auditing security'],
-    [['--event', 'audited', '--lens', 'security'], '● Audited security'],
-    [['--event', 'qa', '--summary', 'checkout'], '◐ QA checkout'],
-    [['--event', 'qa-done', '--summary', 'checkout'], '● QA done checkout'],
+    [['--event', 'plan-seed', '--summary', 'auto titles'], '○ auto titles'],
+    [['--event', 'plan-ticket', '--ids', '12'], `○ ${SUBJECT} (#12)`],
+    [['--event', 'planned', '--ids', '12'], `◔ ${SUBJECT} (#12)`],
+    [['--event', 'deliver', '--ids', '12'], `◑ ${SUBJECT} (#12)`],
+    [['--event', 'landing', '--ids', '12'], `◕ ${SUBJECT} (#12)`],
+    [['--event', 'deliver-prompt', '--summary', 'add a flag'], '◑ add a flag'],
+    [['--event', 'delivered', '--ids', '12'], `● ${SUBJECT} (#12)`],
+    [['--event', 'blocked', '--ids', '12'], `⊗ ${SUBJECT} (#12)`],
+    [['--event', 'orchestrate'], '◑ Orchestrating'],
+    [['--event', 'audit', '--lens', 'security'], '◑ Audit security'],
+    [['--event', 'audited', '--lens', 'security'], '● Audit security'],
+    [['--event', 'qa', '--summary', 'checkout'], '◑ QA checkout'],
+    [['--event', 'qa-done', '--summary', 'checkout'], '● QA checkout'],
   ];
   for (const [argv, expected] of cases) {
     test(`${argv[1]} → ${expected}`, async () => {
@@ -78,16 +73,13 @@ describe('session-title — the event table', () => {
       'session auto titles',
     ]);
     assert.equal(code, 0);
-    assert.equal(
-      out,
-      '{"title":"○ Planning session auto titles","apply":true}\n',
-    );
+    assert.equal(out, '{"title":"○ session auto titles","apply":true}\n');
   });
 
   test('--json is accepted', async () => {
     const { code, json } = await run(['--event', 'orchestrate', '--json']);
     assert.equal(code, 0);
-    assert.equal(json.title, '◐ Orchestrating');
+    assert.equal(json.title, '◑ Orchestrating');
   });
 
   test('summary events never look a ticket up', async () => {
@@ -113,7 +105,7 @@ describe('session-title — ticket-title summary', () => {
       },
     );
     assert.equal(code, 0);
-    assert.equal(json.title, '◐ Delivering (#12)');
+    assert.equal(json.title, '◑ (#12)');
   });
 
   test('a lookup past the timeout leaves the id-only title', async () => {
@@ -121,14 +113,14 @@ describe('session-title — ticket-title summary', () => {
       lookupTitleImpl: () => new Promise(() => {}),
       lookupTimeoutMs: 10,
     });
-    assert.equal(title, '⊗ Blocked (#12)');
+    assert.equal(title, '⊗ (#12)');
   });
 
   test('a missing ticket title leaves the id-only title', async () => {
     const title = await titleOf(['--event', 'planned', '--ids', '12'], {
       lookupTitleImpl: async () => null,
     });
-    assert.equal(title, '○ Planned (#12)');
+    assert.equal(title, '◔ (#12)');
   });
 
   test('normalisation strips a Conventional-Commit prefix and a trailing ref', () => {
@@ -155,7 +147,7 @@ describe('session-title — ids', () => {
   test('one to three ids render in parentheses, # dropped and re-added', async () => {
     assert.equal(
       await titleOf(['--event', 'deliver', '--ids', '#7, 3,#5'], noTitle),
-      '◐ Delivering (#7 #3 #5)',
+      '◑ (#7 #3 #5)',
     );
   });
 
@@ -165,7 +157,7 @@ describe('session-title — ids', () => {
         ['--event', 'deliver', '--ids', '6110,6108,6111,6109'],
         noTitle,
       ),
-      '◐ Delivering (#6108–#6111, 4)',
+      '◑ (#6108–#6111, 4)',
     );
   });
 });
@@ -174,15 +166,15 @@ describe('session-title — text and the 60-character cap', () => {
   test('control characters are stripped and whitespace collapsed', async () => {
     assert.equal(
       await titleOf(['--event', 'qa', '--summary', ' a\u0007\tb \n  c ']),
-      '◐ QA a b c',
+      '◑ QA a b c',
     );
     assert.equal(
       await titleOf(['--event', 'qa', '--summary', 'a\u0007b']),
-      '◐ QA ab',
+      '◑ QA ab',
     );
   });
 
-  test('a long ticket title is cut at a word boundary, keeping status and ids', async () => {
+  test('a long ticket title is cut at a word boundary, keeping the glyph and ids', async () => {
     const title = await titleOf(['--event', 'delivered', '--ids', '6185'], {
       lookupTitleImpl: async () =>
         'fix: dispatch board: serialise launches per Story, write the record atomically',
@@ -190,22 +182,22 @@ describe('session-title — text and the 60-character cap', () => {
     assert.ok([...title].length <= 60);
     assert.equal(
       title,
-      '● Delivered dispatch board: serialise launches per… (#6185)',
+      '● dispatch board: serialise launches per Story,… (#6185)',
     );
   });
 
   test('a summary with no word that fits is dropped', async () => {
     assert.equal(
       await titleOf(['--event', 'audit', '--lens', 'x'.repeat(80)]),
-      '◐ Auditing',
+      '◑ Audit',
     );
   });
 
   test('a title at the cap is left whole', async () => {
-    const text = 'y'.repeat(60 - '◐ QA '.length);
+    const text = 'y'.repeat(60 - '◑ QA '.length);
     assert.equal(
       await titleOf(['--event', 'qa', '--summary', text]),
-      `◐ QA ${text}`,
+      `◑ QA ${text}`,
     );
   });
 });
@@ -260,5 +252,6 @@ describe('session-title — usage errors exit 2', () => {
     assert.equal(help.status, 0);
     assert.match(help.stdout, /Usage: /);
     assert.match(help.stdout, /qa-done/);
+    assert.match(help.stdout, /landing +--ids +◕ <ticket title> \(<ids>\)/);
   });
 });

@@ -21,7 +21,7 @@ const DEFAULT_COMMAND = Object.freeze([
   '--session-id',
   '{sessionId}',
   '--name',
-  '◐ Delivery #{id}',
+  '◑ (#{id})',
   '--output-format',
   'stream-json',
   '--verbose',

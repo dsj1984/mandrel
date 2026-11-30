@@ -24,7 +24,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -301,6 +301,87 @@ describe('deliver-run — the run ledger (AC-2)', () => {
       }),
       [],
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The session title follows the run's stage transitions
+// ---------------------------------------------------------------------------
+
+describe('deliver-run — stage-transition session titles', () => {
+  const TITLE = 'node .agents/scripts/session-title.js --event';
+
+  it('names landing on the beat a one-Story run hands back its close', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const probed = { nodes: [node(101)] };
+
+    const handoff = await beat(probed, {
+      stories: '101',
+      handoff: ['101'],
+      cwd,
+    });
+    assert.strictEqual(
+      handoff.envelope.sessionTitle,
+      `${TITLE} landing --ids 101`,
+    );
+    const next = await beat(probed, { stories: '101', cwd });
+    assert.strictEqual(next.envelope.sessionTitle, null);
+    // A later session re-handing back the same close is retitled again.
+    const again = await beat(probed, { stories: '101', handoff: ['101'], cwd });
+    assert.strictEqual(
+      again.envelope.sessionTitle,
+      `${TITLE} landing --ids 101`,
+    );
+  });
+
+  it('never names landing on a multi-Story run', async () => {
+    const { envelope } = await beat(
+      { nodes: [node(101), node(102)] },
+      { stories: '101,102', handoff: ['101'] },
+    );
+    assert.strictEqual(envelope.sessionTitle, null);
+  });
+
+  it('names deliver on the first beat after a block clears', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const args = { stories: '101,102', cwd };
+    const blocked = await beat(
+      {
+        nodes: [node(101, { labels: ['agent::blocked'] }), node(102)],
+        blockedIds: [101],
+      },
+      args,
+    );
+    assert.strictEqual(
+      blocked.envelope.sessionTitle,
+      `${TITLE} blocked --ids 101`,
+    );
+
+    const probed = { nodes: [node(101), node(102)] };
+    const resumed = await beat(probed, args);
+    assert.strictEqual(
+      resumed.envelope.sessionTitle,
+      `${TITLE} deliver --ids 101,102`,
+    );
+    const steady = await beat(probed, args);
+    assert.strictEqual(steady.envelope.sessionTitle, null);
+  });
+
+  it('reads an unreadable title state as no prior title', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const first = await beat({ nodes: [node(101)] }, { stories: '101', cwd });
+    const statePath = path.join(
+      first.envelope.runTempDir,
+      'session-title.json',
+    );
+    writeFileSync(statePath, 'not json');
+
+    const { envelope, exitCode } = await beat(
+      { nodes: [node(101)] },
+      { stories: '101', handoff: ['101'], cwd },
+    );
+    assert.strictEqual(exitCode, 0);
+    assert.strictEqual(envelope.sessionTitle, `${TITLE} landing --ids 101`);
   });
 });
 

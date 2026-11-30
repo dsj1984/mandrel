@@ -5,7 +5,7 @@
  * apply the printed title through the host (runbooks/session-titles.md); they
  * never compose a title inline.
  *
- * Shape: `<glyph> <status>[ <summary>][ (<ids>)]`, at most 60 characters. An
+ * Shape: `<glyph>[ <status>][ <summary>][ (<ids>)]`, at most 60 characters. An
  * id event's summary is the first ticket's title, looked up here; a failed
  * lookup leaves the id-only title.
  *
@@ -21,20 +21,25 @@ import { createProvider } from './lib/provider-factory.js';
 const MAX_TITLE = 60;
 const LOOKUP_TIMEOUT_MS = 3000;
 
-/** event → glyph, status word, and the one input it takes (null: none). */
+/**
+ * event → glyph, status noun (null: the glyph alone names the stage), and the
+ * one input it takes (null: none). The ticket lifecycle fills the circle:
+ * ○ ◔ ◑ ◕ ●, with ⊗ for blocked.
+ */
 const EVENTS = Object.freeze({
-  'plan-seed': { glyph: '○', status: 'Planning', input: 'summary' },
-  'plan-ticket': { glyph: '○', status: 'Planning', input: 'ids' },
-  planned: { glyph: '○', status: 'Planned', input: 'ids' },
-  deliver: { glyph: '◐', status: 'Delivering', input: 'ids' },
-  'deliver-prompt': { glyph: '◐', status: 'Delivering', input: 'summary' },
-  delivered: { glyph: '●', status: 'Delivered', input: 'ids' },
-  blocked: { glyph: '⊗', status: 'Blocked', input: 'ids' },
-  orchestrate: { glyph: '◐', status: 'Orchestrating', input: null },
-  audit: { glyph: '◐', status: 'Auditing', input: 'lens' },
-  audited: { glyph: '●', status: 'Audited', input: 'lens' },
-  qa: { glyph: '◐', status: 'QA', input: 'summary' },
-  'qa-done': { glyph: '●', status: 'QA done', input: 'summary' },
+  'plan-seed': { glyph: '○', status: null, input: 'summary' },
+  'plan-ticket': { glyph: '○', status: null, input: 'ids' },
+  planned: { glyph: '◔', status: null, input: 'ids' },
+  deliver: { glyph: '◑', status: null, input: 'ids' },
+  'deliver-prompt': { glyph: '◑', status: null, input: 'summary' },
+  landing: { glyph: '◕', status: null, input: 'ids' },
+  delivered: { glyph: '●', status: null, input: 'ids' },
+  blocked: { glyph: '⊗', status: null, input: 'ids' },
+  orchestrate: { glyph: '◑', status: 'Orchestrating', input: null },
+  audit: { glyph: '◑', status: 'Audit', input: 'lens' },
+  audited: { glyph: '●', status: 'Audit', input: 'lens' },
+  qa: { glyph: '◑', status: 'QA', input: 'summary' },
+  'qa-done': { glyph: '●', status: 'QA', input: 'summary' },
 });
 
 const INPUTS = ['ids', 'summary', 'lens'];
@@ -46,9 +51,11 @@ Builds the host session title for a workflow event and prints one JSON object:
 "reason": "disabled"} when delivery.routing.sessionTitles is false. How a
 title is applied: .agents/docs/runbooks/session-titles.md.
 
-Shape: <glyph> <status> <summary> (<ids>), at most ${MAX_TITLE} characters; only
+Shape: <glyph> [<status>] <summary> (<ids>), at most ${MAX_TITLE} characters; only
 the summary is shortened. An --ids event looks up the first ticket's title as
-its summary; when the lookup fails the title carries the ids alone.
+its summary; when the lookup fails the title carries the ids alone. The
+ticket lifecycle carries no status word: the glyph is the stage (○ planning,
+◔ planned, ◑ delivering, ◕ landing, ● delivered, ⊗ blocked).
 
 Events (input → title):
 ${Object.entries(EVENTS)
@@ -173,7 +180,7 @@ function parseEvent(values) {
       `${values.event} takes ${spec.input ? `--${spec.input}` : 'no input'}`,
     );
   }
-  const head = `${spec.glyph} ${spec.status}`;
+  const head = [spec.glyph, spec.status].filter(Boolean).join(' ');
   if (spec.input === 'ids') {
     const ids = parseIds(values.ids);
     return { head, ids, idGroup: formatIds(ids), text: '' };

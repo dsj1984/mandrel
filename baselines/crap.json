@@ -508,7 +508,6 @@
       "renderCloseCommand": 2,
       "renderConfirmEntries": 2,
       "renderDispatchPrompt": 3,
-      "renderSessionTitleCommand": 4,
       "renderStalledDispatchReason": 4,
       "resolveEfforts": 1,
       "resolveRunIds": 5,
@@ -7025,6 +7024,11 @@
       "formatRunScopedConflict": 1,
       "pinRunScopedConfig": 1,
       "resolveRunScopedConfig": 4
+    },
+    ".agents/scripts/lib/orchestration/run-session-title.js": {
+      "nextRunTitle": 3,
+      "pickEvent": 6,
+      "readLastTitle": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/close-note.js": {
       "deriveCloseNote": 5
