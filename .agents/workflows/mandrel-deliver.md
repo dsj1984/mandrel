@@ -116,18 +116,20 @@ to an attended run.
    - **2 / 3 / 4** — `cycleError` / `wedged` / `blocked`: stop the loop and
      route per reference. **4** is the protocol's HITL pause
      ([`instructions.md` § 1.J](../instructions.md)) — surface it and wait for
-     the operator; never poll. On exit 4, a `blocked` envelope or any HITL
-     pause, title the session `--event blocked --ids <blocked ids>`. A CI red the session can fix leaves its Story
+     the operator; never poll. A CI red the session can fix leaves its Story
      at `agent::closing`, so it never reaches exit 4.
+   - **Every beat:** a non-null `sessionTitle` is the title command for the
+     run's end state (delivered or blocked) — run it verbatim and apply its
+     title ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 
 4. **Land what the workers hand back** (§ Closing what the workers hand back —
    the beat renders each command), then, with every Story landed, run the
    **per-run epilogue (N>1)**:
    `node .agents/scripts/plan-run-epilogue.js --stories 101,102`; N=1 has none
    ([reference](helpers/deliver-reference.md)). Every close rolls its container
-   Epic up from its children. With every Story landed (an N=1 `landed`
-   envelope, an N>1 `done: true`), title the session `--event delivered` with
-   the step 1 ids.
+   Epic up from its children. With every Story landed, apply the beat's
+   `sessionTitle`; an inline N=1 run titles at
+   [`deliver-story.md` § Return contract](helpers/deliver-story.md#return-contract).
 
 5. **Correct what the change invalidated.** If a memory you recalled this
    session is now wrong — a trap this landed, a budget it moved — fix that entry

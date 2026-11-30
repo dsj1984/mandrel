@@ -19,14 +19,39 @@ A workflow step names an event; the title itself is built only by
 `session-title.js`, never composed inline:
 
 ```bash
-node .agents/scripts/session-title.js --event deliver --ids 6108,6109
-# {"title":"◐ Delivery #6108 #6109","apply":true}
+node .agents/scripts/session-title.js --event deliver --ids 6211
+# {"title":"◐ Delivering Session titles name the work… (#6211)","apply":true}
 ```
 
-`node .agents/scripts/session-title.js --help` lists every event and the one
-input it takes. One to three ids render as `#a #b #c`; more render as
-`#<min>–#<max> (<count>)`. A title is capped at 48 characters, cutting only the
-free text.
+Every title reads `<glyph> <status> <summary> (<ids>)`:
+
+| Event | Input | Title |
+| --- | --- | --- |
+| `plan-seed` | `--summary` | `○ Planning <summary>` |
+| `plan-ticket` | `--ids` | `○ Planning <ticket title> (<ids>)` |
+| `planned` | `--ids` | `○ Planned <ticket title> (<ids>)` |
+| `deliver` | `--ids` | `◐ Delivering <ticket title> (<ids>)` |
+| `deliver-prompt` | `--summary` | `◐ Delivering <summary>` |
+| `delivered` | `--ids` | `● Delivered <ticket title> (<ids>)` |
+| `blocked` | `--ids` | `⊗ Blocked <ticket title> (<ids>)` |
+| `orchestrate` | none | `◐ Orchestrating` |
+| `audit` | `--lens` | `◐ Auditing <lens>` |
+| `audited` | `--lens` | `● Audited <lens>` |
+| `qa` | `--summary` | `◐ QA <summary>` |
+| `qa-done` | `--summary` | `● QA done <summary>` |
+
+- **Ticket title.** An `--ids` event looks up the first id's ticket title (an
+  Epic's own title when the id is an Epic), drops a Conventional-Commit
+  `type(scope):` prefix and a trailing `(refs #…)`, and uses the rest as the
+  summary. A failed or slow lookup (about 3 seconds) leaves the ids alone —
+  `◐ Delivering (#6211)` — and never fails the step. With titles disabled no
+  lookup runs.
+- **Ids.** One to three render `(#a #b #c)`; more render
+  `(#<min>–#<max>, <count>)`.
+- **Length.** At most 60 characters. Only the summary is cut, at a word
+  boundary with `…`; the glyph, status and ids are always whole.
+
+`node .agents/scripts/session-title.js --help` prints the same table.
 
 ## Applying a title
 
@@ -58,6 +83,16 @@ When the desktop app asks before renaming:
   declining is a declined rename, so the run carries on under their title.
 - Bypass-permissions mode never asks.
 - An unattended session, where nobody can approve, declines.
+
+## When a rename doesn't land
+
+| Symptom | Cause | What happens |
+| --- | --- | --- |
+| The run finished but the title still says `◐` | The end-state rename was skipped | `deliver-run.js` beats carry `sessionTitle`, the end-state command, so a multi-Story run titles from the envelope it already reads; an inline run titles at `deliver-story.md` § Return contract |
+| The app asked to approve the title | The current title was set by hand | Approve it, or keep your title — a declined rename is ignored |
+| An unattended session keeps its old title | Nobody can approve replacing a hand-set title | The app declines; the run carries on |
+| The call failed with an unknown tool | The rename tool was called before it was loaded | Load it with `ToolSearch` first (above) |
+| A glyph or shape outside the table above | The title was composed inline | Never compose a title; run the script and apply what it prints |
 
 ## Which hosts title
 

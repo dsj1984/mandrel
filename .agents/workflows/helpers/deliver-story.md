@@ -181,6 +181,11 @@ hand-composed object. Statuses, exits and fields: **digest § 6** (SSOT: the
 shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
 `pending` is the only sanctioned no-merge ending.
 
+**Inline run: title the end state here** — the top-level session only:
+`node .agents/scripts/session-title.js --event delivered --ids <storyId>` on
+`landed`, `--event blocked --ids <storyId>` on an operator pause
+([runbook](../../docs/runbooks/session-titles.md#applying-a-title)).
+
 ## Steps 4–6 — Recovery (**recovery-only**) {#recover}
 
 A `landed` envelope means everything ran — go to Step 7. Enter recovery **only**

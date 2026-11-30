@@ -159,6 +159,7 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
     }
     assert.deepEqual(envelope.stories, [101, 102]);
     assert.strictEqual(envelope.done, false);
+    assert.strictEqual(envelope.sessionTitle, null);
   });
 
   it('reports the run done when every Story is done', async () => {
@@ -174,6 +175,10 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
     assert.strictEqual(envelope.done, true);
     assert.deepEqual(envelope.doneStories, [101]);
     assert.deepEqual(envelope.ready, []);
+    assert.strictEqual(
+      envelope.sessionTitle,
+      'node .agents/scripts/session-title.js --event delivered --ids 101',
+    );
   });
 
   it('preserves the tick exit code 2 for a dependency cycle', async () => {
@@ -213,6 +218,10 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
     assert.strictEqual(exitCode, 4);
     assert.deepEqual(envelope.blocked, [101]);
     assert.ok(envelope.blockedReason);
+    assert.strictEqual(
+      envelope.sessionTitle,
+      'node .agents/scripts/session-title.js --event blocked --ids 101',
+    );
   });
 
   it('keeps a Story resting at agent::closing after an agent-recovery block in flight, not blocked', async () => {
