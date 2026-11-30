@@ -7025,6 +7025,11 @@
       "pinRunScopedConfig": 1,
       "resolveRunScopedConfig": 4
     },
+    ".agents/scripts/lib/orchestration/run-session-title.js": {
+      "nextRunTitle": 3,
+      "pickEvent": 6,
+      "readLastTitle": 2
+    },
     ".agents/scripts/lib/orchestration/single-story-close/close-note.js": {
       "deriveCloseNote": 5
     },
