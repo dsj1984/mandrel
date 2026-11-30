@@ -976,7 +976,7 @@
     },
     {
       "path": ".agents/scripts/lib/coordination/channel.js",
-      "mi": 93.199
+      "mi": 94.383
     },
     {
       "path": ".agents/scripts/lib/coordination/event.js",
@@ -2068,7 +2068,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js",
-      "mi": 90.973
+      "mi": 91.703
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
@@ -2128,7 +2128,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/review-block.js",
-      "mi": 117.372
+      "mi": 118.225
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/review-halt.js",
@@ -2288,7 +2288,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-init-remote.js",
-      "mi": 108.95
+      "mi": 110.722
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-init-result.js",
@@ -2340,7 +2340,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/state.js",
-      "mi": 101.992
+      "mi": 103.452
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/transition.js",
@@ -2468,7 +2468,7 @@
     },
     {
       "path": ".agents/scripts/lib/single-story/ci-ratchet-gate.js",
-      "mi": 100.736
+      "mi": 101.242
     },
     {
       "path": ".agents/scripts/lib/single-story/confirm-and-land.js",
@@ -2480,7 +2480,7 @@
     },
     {
       "path": ".agents/scripts/lib/single-story/story-merged-notify.js",
-      "mi": 104.775
+      "mi": 108.23
     },
     {
       "path": ".agents/scripts/lib/skills/parse-skill.js",
@@ -2764,7 +2764,7 @@
     },
     {
       "path": ".agents/scripts/notify.js",
-      "mi": 91.093
+      "mi": 93.314
     },
     {
       "path": ".agents/scripts/orchestrate-inventory.js",
