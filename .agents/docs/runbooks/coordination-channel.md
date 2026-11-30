@@ -151,7 +151,9 @@ Each published event is also sent to the notification webhook through
 `notify()`, as event `coordination`, with the same `X-Signature-256` signing
 as every other notification. It fires when `coordination` is in
 `github.notifications.webhookEvents`, which the shipped default includes.
-Remove it from that list to stop the mirror.
+Remove it from that list to stop the mirror. A `landed` event is the one
+exception: its comment is posted, but it is not mirrored, because the
+`story-merged` notification already pings the landing.
 
 The webhook is write-only. Slack or any other subscriber sees events; nothing
 is ever read back from it.
