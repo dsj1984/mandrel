@@ -701,10 +701,11 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   other prior stop, no state file, and `--report-all` run as before.
 - **The round cap is script-enforced.** A *CRITICAL round* is a run in
   `story-review-history-<id>.json` holding a CRITICAL that is not
-  `unverified`, not `ungrounded`, not overridden, and not in a family whose
-  deterministic checker is installed (today `comment-cites-ticket`, owned by
-  `check-comment-citations.js` in `delivery.handoff.firstChecks`); an adopted
-  deposit adds no run. A run whose surviving CRITICALs are all
+  `unverified`, not `ungrounded`, not overridden, and not one its installed
+  deterministic checker verifies: a `comment-cites-ticket` finding with every
+  location in a file `check-comment-citations.js` reads, in a run where that
+  checker ran (pass or fail, never error) — installed by listing it in
+  `delivery.handoff.firstChecks`; an adopted deposit adds no run. A run whose surviving CRITICALs are all
   checker-backed settles `fix-required` naming the checker, never
   `review-cap`. When the review settles CRITICAL, the envelope carries
   `reviewRound: { round, cap }`, where `cap` is

@@ -144,14 +144,27 @@ export function appendReviewRun(storyId, entry, deps) {
   updateReviewHistory(storyId, (h) => ({ ...h, runs: [...h.runs, run] }), deps);
 }
 
-function toHistoryRun({ headSha, findings, earlierCriticals, exhaustive }) {
+function toHistoryRun({
+  headSha,
+  findings,
+  earlierCriticals,
+  exhaustive,
+  checkerRuns,
+}) {
   const run = { headSha, findings: findings.map(toHistoryFinding) };
   if (Array.isArray(earlierCriticals)) run.earlierCriticals = earlierCriticals;
-  return { ...run, ...exhaustiveField(exhaustive) };
+  return {
+    ...run,
+    ...exhaustiveField(exhaustive),
+    ...checkerRunsField(checkerRuns),
+  };
 }
 
 const exhaustiveField = (exhaustive) =>
   exhaustive ? { exhaustive: true } : {};
+
+/** Which installed checkers ran at this head, and how they settled. */
+const checkerRunsField = (checkerRuns) => (checkerRuns ? { checkerRuns } : {});
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const RESOLVED = new Set(['fixed', 'refuted']);

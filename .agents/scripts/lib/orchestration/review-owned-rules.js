@@ -6,7 +6,8 @@
  * checker that fails, errors or is not installed leaves the review untouched.
  *
  * @typedef {import('./review-providers/types.js').Finding} Finding
- * @typedef {{ input: { ownedRules?: string[] }, families: Set<string> }} OwnedRules
+ * @typedef {{ input: { ownedRules?: string[] }, families: Set<string>,
+ *   record: { checkerRuns?: Record<string, 'pass'|'fail'|'error'> } }} OwnedRules
  */
 
 import { scanCommentCitations, scanKind } from '../comment-citations.js';
@@ -36,9 +37,13 @@ const OWNED_FIXED_REASON =
  * @returns {OwnedRules}
  */
 export function resolveOwnedRules({ config, baseRef, headRef, opts }) {
-  const none = { input: {}, families: new Set() };
+  const none = { input: {}, families: new Set(), record: {} };
   const install = commentCitationInstall(config);
   if (!install.installed) return none;
+  const ran = (status) => ({
+    ...none,
+    record: { checkerRuns: { [COMMENT_CITATIONS_CHECKER]: status } },
+  });
   let result;
   try {
     result = (opts.citationScanFn ?? scanCommentCitations)({
@@ -55,10 +60,11 @@ export function resolveOwnedRules({ config, baseRef, headRef, opts }) {
     opts.logger?.warn?.(
       `[code-review] comment-citation checker did not run (${result.reason}); the review keeps the rule`,
     );
-    return none;
+    return ran('error');
   }
-  if (!result.passed) return none;
+  if (!result.passed) return ran('fail');
   return {
+    ...ran('pass'),
     input: { ownedRules: [COMMENT_CITATIONS_CHECKER] },
     families: new Set([COMMENT_CITES_TICKET]),
   };
@@ -66,14 +72,22 @@ export function resolveOwnedRules({ config, baseRef, headRef, opts }) {
 
 const inCheckerScope = (instance) => scanKind(instance.file) !== null;
 
+/**
+ * Every location of `finding` sits in a file the citation checker reads.
+ *
+ * @param {Finding} finding
+ */
+export function inCitationScope(finding) {
+  const instances = findingInstances(finding);
+  return instances.length > 0 && instances.every(inCheckerScope);
+}
+
 const ownedFamily = (finding, owned) =>
   owned.families.has(canonicalClass(finding?.class));
 
 /** Owned: an owned family, every location in a language the checker reads. */
 function isOwned(finding, owned) {
-  if (!ownedFamily(finding, owned)) return false;
-  const instances = findingInstances(finding);
-  return instances.length > 0 && instances.every(inCheckerScope);
+  return ownedFamily(finding, owned) && inCitationScope(finding);
 }
 
 /** An owned-family finding keeps only the locations the checker cannot read. */

@@ -929,7 +929,8 @@ function installedConfig() {
 
 /** A git seam whose scan sees `added` as the one added comment in src/a.js. */
 function citationGit(added) {
-  return (_cwd, verb) => {
+  return (_cwd, ...args) => {
+    const verb = args.find((a) => a === 'diff' || a === 'show');
     if (verb === 'diff' && added) {
       return {
         status: 0,
@@ -962,6 +963,7 @@ test('a passing installed checker owns its rule: prompt input, dropped findings,
     gitSpawnFn: citationGit(''),
   });
   assert.deepEqual(adapter.calls[0].ownedRules, ['comment-citations']);
+  assert.deepEqual(out.checkerRuns, { 'comment-citations': 'pass' });
   assert.deepEqual(
     out.findings.map((f) => f.instances.map((i) => i.file)),
     [['styles/a.css']],
@@ -980,6 +982,7 @@ test('a failing or uninstalled checker leaves the rule with the review', async (
     gitSpawnFn: citationGit('// see Story #5\n'),
   });
   assert.equal(failing.calls[0].ownedRules, undefined);
+  assert.deepEqual(out.checkerRuns, { 'comment-citations': 'fail' });
   assert.equal(out.halted, true);
   const bare = fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]);
   const plain = await review(bare, { gitSpawnFn: citationGit('') });

@@ -5178,6 +5178,10 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     ...flags,
   });
   const runOf = (...findings) => ({ headSha: HEAD, findings });
+  const checkedRunOf = (...findings) => ({
+    ...runOf(...findings),
+    checkerRuns: { 'comment-citations': 'fail' },
+  });
 
   test('AC-1/AC-4: a CRITICAL at the cap settles blocked review-cap, flips the label and lists the open titles', async () => {
     const h = harness({
@@ -5276,15 +5280,23 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       },
     },
   };
-  const cites = (id, cls = 'comment-cites-ticket') =>
-    critical(id, { class: cls, title: `cites a ticket (${id})` });
-  const haltedWith = (...findings) => ({ ...HALTED, findings });
+  const cites = (id, cls = 'comment-cites-ticket', file = 'src/a.js') =>
+    critical(id, {
+      class: cls,
+      title: `cites a ticket (${id})`,
+      instances: [{ file, line: 1 }],
+    });
+  const haltedWith = (...findings) => ({
+    ...HALTED,
+    findings,
+    checkerRuns: { 'comment-citations': 'fail' },
+  });
 
   test('an installed checker-backed CRITICAL at the cap stays fix-required and names the checker', async () => {
     const h = harness({
       deposit: haltedWith(cites('t1')),
       history: {
-        runs: [runOf(cites('t1')), runOf(cites('t1'))],
+        runs: [checkedRunOf(cites('t1')), checkedRunOf(cites('t1'))],
         overridden: [],
       },
       config: configFor(INSTALLED),
@@ -5302,7 +5314,7 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     const h = harness({
       deposit: haltedWith(critical('j1')),
       history: {
-        runs: [runOf(cites('t1')), runOf(critical('j1'))],
+        runs: [checkedRunOf(cites('t1')), runOf(critical('j1'))],
         overridden: [],
       },
       config: configFor(INSTALLED),
@@ -5326,6 +5338,28 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       assert.equal(envelope.cause, 'review-cap');
       assert.equal(h.blocks.length, 1);
     }
+  });
+
+  test('a citation CRITICAL the checker cannot verify still counts and blocks at the cap', async () => {
+    const doc = () => cites('d1', 'comment-cites-ticket', 'docs/guide.md');
+    const outOfScope = harness({
+      deposit: haltedWith(doc()),
+      history: { runs: [runOf(doc()), runOf(doc())], overridden: [] },
+      config: configFor(INSTALLED),
+    });
+    assert.equal((await outOfScope.run()).envelope.cause, 'review-cap');
+    const errored = harness({
+      deposit: {
+        ...haltedWith(cites('t1')),
+        checkerRuns: { 'comment-citations': 'error' },
+      },
+      history: {
+        runs: [runOf(critical('j0')), runOf(cites('t1'))],
+        overridden: [],
+      },
+      config: configFor(INSTALLED),
+    });
+    assert.equal((await errored.run()).envelope.cause, 'review-cap');
   });
 
   test('without the checker a citation CRITICAL counts and blocks at the cap as before', async () => {

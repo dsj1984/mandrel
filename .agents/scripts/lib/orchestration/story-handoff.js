@@ -56,6 +56,7 @@ import { stepPreflight } from './story-handoff/preflight.js';
 import { stepPush } from './story-handoff/push.js';
 import {
   appendReview,
+  leadingStop,
   outrankingStop,
   reviewRoundEnvelope,
   stepReview,
@@ -304,7 +305,7 @@ async function runHandoff(ctx, seams) {
   }
   const review = await ctx.reviewPending;
   appendReview(steps, review);
-  return { steps, stop: outrankingStop(stop, review) };
+  return { steps, stop: leadingStop(outrankingStop(stop, review), review) };
 }
 
 /** Flip `agent::blocked` for a blocked stop; a failed flip is reported, never thrown. */

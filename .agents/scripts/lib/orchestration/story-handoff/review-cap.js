@@ -1,13 +1,16 @@
 /**
  * The review-cap rule. A CRITICAL round is a recorded run holding a surviving
- * CRITICAL outside the installed checker-backed families: a finding its own
- * checker verifies is the worker's to fix and never spends the operator's
- * cap. With no checker installed every class counts, as before.
+ * CRITICAL its installed checker cannot verify: a checker-backed family with
+ * every location in a file the checker reads is the worker's to fix and
+ * never spends the operator's cap. With no checker installed every class
+ * counts, as before.
  */
 
 import { getAcceptanceEval } from '../../config/acceptance-eval.js';
+import { COMMENT_CITATIONS_CHECKER } from '../../config/comment-citation-install.js';
 import { effectiveCap } from '../acceptance-eval-decision.js';
 import { earlierCriticals } from '../review-history.js';
+import { inCitationScope } from '../review-owned-rules.js';
 import {
   canonicalClass,
   checkerBackedFamilies,
@@ -21,16 +24,27 @@ const CHECKER_COMMAND = 'node .agents/scripts/check-comment-citations.js';
 const surviving = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
-const backedBy = (families) => (f) => families.has(canonicalClass(f?.class));
+const backedBy = (families) => (f) =>
+  families.has(canonicalClass(f?.class)) && inCitationScope(f);
+
+/** The checker ran at that head (pass or fail); an error verifies nothing. */
+const checkerRan = (record) => {
+  const status = record?.checkerRuns?.[COMMENT_CITATIONS_CHECKER];
+  return status === 'pass' || status === 'fail';
+};
+
+/** The families a run's checker could verify: none unless it ran there. */
+const verifiedBy = (record, families) =>
+  checkerRan(record) ? families : new Set();
 
 /** Runs holding a surviving, non-overridden CRITICAL its checker does not own. */
-function criticalRounds({ runs, overridden }, families = new Set()) {
+function criticalRounds({ runs, overridden }, families) {
   const cleared = new Set(overridden);
-  const counts = (f) =>
-    surviving(f) && !cleared.has(f.id) && !backedBy(families)(f);
-  return runs.filter(
-    (run) => Array.isArray(run?.findings) && run.findings.some(counts),
-  ).length;
+  return runs.filter((run) => {
+    const backed = backedBy(verifiedBy(run, families));
+    const counts = (f) => surviving(f) && !cleared.has(f.id) && !backed(f);
+    return Array.isArray(run?.findings) && run.findings.some(counts);
+  }).length;
 }
 
 /** One line per open CRITICAL, a registered family listed once. */
@@ -53,8 +67,12 @@ const openList = (history) => {
   return lines.length > 0 ? lines : ['- (none recorded in the review history)'];
 };
 
-/** Every surviving CRITICAL in the deposit belongs to an installed checker. */
+/**
+ * The checker ran at the reviewed head and every surviving CRITICAL is one
+ * it verifies; a checker that errored there verifies nothing.
+ */
 function onlyCheckerBacked(deposit, families) {
+  if (!checkerRan(deposit)) return false;
   const criticals = (deposit?.findings ?? []).filter(surviving);
   return criticals.length > 0 && criticals.every(backedBy(families));
 }

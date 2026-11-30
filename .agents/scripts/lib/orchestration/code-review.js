@@ -512,6 +512,7 @@ function recordRun({
   findings,
   outcomes,
   exhaustive,
+  record,
   historyDeps,
   logger,
 }) {
@@ -519,7 +520,13 @@ function recordRun({
   try {
     appendReviewRun(
       ticketId,
-      { headSha: headRef, findings, earlierCriticals: outcomes, exhaustive },
+      {
+        headSha: headRef,
+        findings,
+        earlierCriticals: outcomes,
+        exhaustive,
+        ...record,
+      },
       historyDeps,
     );
   } catch (err) {
@@ -637,6 +644,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     findings,
     outcomes: carry.outcomes,
     exhaustive: reviewInput.exhaustive,
+    record: owned.record,
     historyDeps,
     logger,
   });
@@ -664,6 +672,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     ...degradationEnvelope(degradations),
     verification,
     blockerReason: scored.blockerReason,
+    ...owned.record,
   };
 }
 

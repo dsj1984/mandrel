@@ -121,6 +121,47 @@ describe('scanCommentCitations', () => {
     ]);
   });
 
+  it('a shortcut: trigger wrapped onto the next line stays exempt', () => {
+    const root = branchWith({
+      'src/w.js':
+        '// shortcut: linear scan below 1k rows; trigger: when\n// #8844 lands and lists pass 1k\nexport {};\n',
+    });
+    assert.equal(scan(root).passed, true);
+  });
+
+  it('reads the diff whatever the prefix and path-quoting config', () => {
+    for (const [key, value] of [
+      ['diff.noprefix', 'true'],
+      ['diff.mnemonicPrefix', 'true'],
+      ['core.quotePath', 'true'],
+    ]) {
+      const root = branchWith({ 'src/café.js': '// Story #5\nexport {};\n' });
+      runGit(root, 'config', key, value);
+      assert.deepEqual(pairs(scan(root)), ['src/café.js:1 Story #5'], key);
+      writeFiles(root, { 'src/s.js': '// Story #6\n' });
+      runGit(root, 'add', 'src/s.js');
+      assert.deepEqual(
+        pairs(scan(root, { staged: true })),
+        ['src/s.js:1 Story #6'],
+        key,
+      );
+    }
+  });
+
+  it('fails closed on a diff header it cannot read', () => {
+    const fake = (_cwd, ...args) =>
+      args.includes('diff')
+        ? {
+            status: 0,
+            stdout: '+++ "b/odd\\tname.js"\n@@ -0,0 +1 @@\n',
+            stderr: '',
+          }
+        : { status: 0, stdout: '', stderr: '' };
+    const result = scan('/nowhere', { gitSpawnFn: fake });
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /unreadable diff header/);
+  });
+
   it('reports a failed diff instead of passing', () => {
     const root = copyGitRepo(template);
     const result = scan(root, { base: 'no-such-ref' });

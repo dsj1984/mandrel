@@ -120,27 +120,26 @@ export function reviewRoundEnvelope(ctx) {
   return ctx.reviewRound ? { reviewRound: ctx.reviewRound } : {};
 }
 
-/**
- * A worker cannot fix a blocked review, so it outranks a fixable stop. A
- * review CRITICAL beside another fixable stop leads it: the round it spent
- * is one the worker sees, and one fix commit can cover both.
- */
+/** A worker cannot fix a blocked review, so it outranks a fixable stop. */
 export function outrankingStop(stop, review) {
   const outranks =
     review?.stop === HANDOFF_STATUS.BLOCKED && stop?.stop !== review.stop;
-  if (outranks) return review;
-  return reviewLeads(stop, review)
-    ? {
-        ...review,
-        detail: `${review.detail}\nalso: ${stop.name}: ${stop.detail}`,
-      }
-    : stop;
+  return outranks ? review : stop;
 }
 
-const reviewLeads = (stop, review) =>
-  review?.cause === 'review-critical' &&
-  stop?.stop === HANDOFF_STATUS.FIX_REQUIRED &&
-  stop.name !== 'review';
+/**
+ * A review CRITICAL beside another fixable stop leads it: the round it spent
+ * is one the worker sees, and one fix commit can cover both.
+ */
+export function leadingStop(stop, review) {
+  const leads =
+    review?.cause === 'review-critical' &&
+    stop?.stop === HANDOFF_STATUS.FIX_REQUIRED &&
+    stop.name !== 'review';
+  if (!leads) return stop;
+  const detail = `${review.detail}\nalso: ${stop.name}: ${stop.detail}`;
+  return { ...review, detail };
+}
 
 /** Append the settled review unless a step already recorded it. */
 export function appendReview(steps, review) {

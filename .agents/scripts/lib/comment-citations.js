@@ -10,6 +10,7 @@
  */
 
 import { tokenizeComments } from './comment-scan.js';
+import { clip, readAddedLines } from './git-added-lines.js';
 import { gitSpawn } from './git-utils.js';
 import { generatedPaths } from './orchestration/review-providers/generated-diff.js';
 
@@ -167,13 +168,17 @@ function blockCitations(block, patterns) {
     starts.push({ offset: joined.length, entry });
     joined += piece;
   }
+  const shortcutAt = joined.indexOf('shortcut:');
+  const inTrigger = (hit, entry) =>
+    entry.raw.includes('shortcut:') ||
+    (shortcutAt !== -1 && shortcutAt < hit.index);
   return matchesIn(joined, patterns)
     .map((hit) => {
       const owner = starts.filter((s) => s.offset <= hit.index).pop();
-      return { entry: owner.entry, match: hit.match };
+      return { entry: owner.entry, hit };
     })
-    .filter(({ entry }) => !entry.raw.includes('shortcut:'))
-    .map(({ entry, match }) => ({ line: entry.line, match }));
+    .filter(({ entry, hit }) => !inTrigger(hit, entry))
+    .map(({ entry, hit }) => ({ line: entry.line, match: hit.match }));
 }
 
 /**
@@ -192,32 +197,6 @@ export function findCitations(source, kind, opts = {}) {
     .filter((b) => !addedLines || b.some((e) => addedLines.has(e.line)))
     .flatMap((b) => blockCitations(b, patterns));
 }
-
-/** Added line numbers per new path, from a `-U0` diff. */
-function addedLinesByFile(diff) {
-  const byFile = new Map();
-  let current = null;
-  for (const line of diff.split('\n')) {
-    const file = /^\+\+\+ b\/(.+)$/.exec(line);
-    if (file) {
-      current = new Set();
-      byFile.set(file[1], current);
-      continue;
-    }
-    const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (hunk && current) {
-      const start = Number(hunk[1]);
-      const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
-      for (let n = start; n < start + count; n += 1) current.add(n);
-    }
-  }
-  return byFile;
-}
-
-const clip = (s) =>
-  String(s ?? '')
-    .trim()
-    .slice(0, 300);
 
 /**
  * Scan the comments a diff adds. Committed mode reads `<base>...<head>` and
@@ -239,20 +218,9 @@ export function scanCommentCitations(input) {
     gitSpawnFn = gitSpawn,
   } = input;
   const patterns = citationPatterns(externalIds);
-  const range = staged ? ['--cached'] : [`${base}...${head}`];
-  const diff = gitSpawnFn(
-    cwd,
-    'diff',
-    '--no-color',
-    '--no-ext-diff',
-    '-U0',
-    '--diff-filter=AMR',
-    ...range,
-  );
-  if (diff.status !== 0) {
-    return { ok: false, reason: `git diff failed: ${clip(diff.stderr)}` };
-  }
-  const added = addedLinesByFile(String(diff.stdout ?? ''));
+  const diff = readAddedLines({ cwd, base, head, staged, gitSpawnFn });
+  if (!diff.ok) return diff;
+  const { added } = diff;
   const candidates = [...added.keys()].filter((f) => scanKind(f));
   const generated = generatedPaths(candidates, { cwd, gitSpawnFn });
   const scanned = candidates.filter((f) => !generated.has(f));
