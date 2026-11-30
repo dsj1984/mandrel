@@ -3207,6 +3207,7 @@
       "createChannel/poll": 5,
       "createChannel/publish": 4,
       "degradedReason": 1,
+      "isMirrored": 1,
       "publishEvent": 4
     },
     ".agents/scripts/lib/coordination/event.js": {
@@ -4590,6 +4591,16 @@
       "isVagueDescription": 3,
       "renderCatalog": 2
     },
+    ".agents/scripts/lib/notifications/blocked-alert.js": {
+      "alertConfig": 2,
+      "alertPayload": 2,
+      "dispatchBlockedAlert": 1,
+      "issueUrl": 3,
+      "labelled": 2,
+      "renderBlockedAlert": 2,
+      "sanitizeBlockText": 3,
+      "sendAlert": 1
+    },
     ".agents/scripts/lib/notifications/notifier.js": {
       "eventSeverity": 7,
       "renderTransitionMessage": 3,
@@ -5178,6 +5189,7 @@
       "evidenceField": 2,
       "failureSignature": 1,
       "formatRerunViolation": 1,
+      "frictionHeading": 1,
       "ghRunLogTail": 3,
       "isRequiredFailure": 1,
       "pickEntry": 2,
@@ -7203,6 +7215,7 @@
       "<anon graphql(verdict)#0>": 1,
       "<anon rest()#0>": 1,
       "announcePreflightBlock": 1,
+      "preflightBlock": 1,
       "proceedingTransport": 3,
       "readVerdict": 2,
       "runGraphqlPreflight": 3
@@ -7244,6 +7257,7 @@
       "blockNeverArmed": 1,
       "blockOnFlipFailed": 3,
       "blockOnUnlanded": 6,
+      "closeBlock": 1,
       "neverArmedOverride": 3,
       "pinnedRun": 2,
       "postFriction": 2,
@@ -7435,8 +7449,11 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/review-block.js": {
       "blockBody": 1,
+      "blockStory": 1.0233236151603498,
       "haltLines": 2,
-      "handleCriticalReviewBlock": 1.0017808943428779
+      "handleCriticalReviewBlock": 1.0017808943428779,
+      "postFriction": 1,
+      "reviewBlock": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/review-halt.js": {
       "haltMessage": 2,
@@ -7968,6 +7985,7 @@
       "createContext": 1,
       "defaultBlock": 1.0021482998220939,
       "evidenceWriters": 1,
+      "handoffBlock": 1,
       "readState": 1,
       "sharedDeps": 1
     },
@@ -8009,7 +8027,8 @@
       "readStoryInitEnvelope": 4
     },
     ".agents/scripts/lib/orchestration/story-init-remote.js": {
-      "handleRemoteVerificationFailure": 3.077681687149143
+      "handleRemoteVerificationFailure": 3.077681687149143,
+      "recordRemoteBlock": 1.032768
     },
     ".agents/scripts/lib/orchestration/story-init-result.js": {
       "composeStoryInitResult": 1,
@@ -8185,6 +8204,7 @@
     },
     ".agents/scripts/lib/orchestration/ticketing/state.js": {
       "<anon registerCascadeRunner(provider,ticketId,opts)#0>": 1,
+      "<anon registerDefaultNotifier(args)#0>": 1,
       "transitionStoryDirect": 1,
       "upsertStructuredComment": 6.019583676869332
     },
@@ -8192,6 +8212,7 @@
       "_resetColumnSyncCache": 1,
       "<anon _runUpwardCascade()#0>": 1,
       "<anon dispatchTransitionNotification/catch(err)#0>": 1,
+      "<anon ticketTypeOf/ticketSnapshot.labels.find(l)#0>": 1,
       "<anon transitionTicketState/ALL_STATES.filter(state)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#1>": 1,
@@ -8200,10 +8221,13 @@
       "dispatchTransitionNotification": 6,
       "emitBlockedFriction": 4,
       "loadTicketSnapshot": 3,
+      "notifyTransition": 6,
       "postStructuredComment": 1,
       "registerCascadeRunner": 2,
+      "registerDefaultNotifier": 2,
       "reportBoardSync": 3,
       "syncProjectStatusColumn": 1,
+      "ticketTypeOf": 2,
       "toggleTasklistCheckbox": 6,
       "transitionTicketState": 5,
       "validateTransitionInputs": 2
@@ -8531,6 +8555,7 @@
       "blockOnRedRatchet": 1.018962962962963,
       "holdForCiRatchet": 5.003125,
       "isGreen": 3,
+      "ratchetBlock": 1,
       "ratchetVerdict": 5,
       "ratchetWaitOutcome": 3
     },
@@ -9999,7 +10024,8 @@
     ".agents/scripts/update-ticket-state.js": {
       "<anon runAsCli()#0>": 1,
       "parseTicketStateArgs": 4,
-      "runUpdateTicketState": 4
+      "runUpdateTicketState": 4,
+      "transitionOpts": 3
     },
     ".agents/scripts/validate-skills.js": {
       "<anon parseArgs/argv.some(t)#0>": 2.0240420736288502,
