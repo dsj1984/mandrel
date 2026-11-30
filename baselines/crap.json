@@ -2982,6 +2982,9 @@
       "isCommandExcluded": 2
     },
     ".agents/scripts/lib/comment-citations.js": {
+      "<anon blockCitations/filter(entry,hit)#0>": 1,
+      "<anon blockCitations/inTrigger(hit,entry)#0>": 3,
+      "<anon blockCitations/map(entry,hit)#0>": 1,
       "<anon blockCitations/map(hit)#0/starts.filter(s)#0>": 1,
       "<anon blockCitations/map(hit)#0>": 1,
       "<anon citationPatterns/externalIds.map(src)#0>": 1,
@@ -4407,6 +4410,11 @@
     ".agents/scripts/lib/gh-transport.js": {
       "isTransportFailure": 2,
       "sandboxDenialCode": 2
+    },
+    ".agents/scripts/lib/git-added-lines.js": {
+      "<anon clip(s)#0>": 1,
+      "addedLinesByFile": 7,
+      "readAddedLines": 3
     },
     ".agents/scripts/lib/git-branch-cleanup.js": {
       "assertBatchedScope": 3,
@@ -6658,6 +6666,7 @@
       "<anon identityOf/filter(line)#0>": 1,
       "<anon identityOf/map(line)#0>": 2,
       "<anon reviewedText/sections.filter(s)#0>": 1,
+      "adoptable": 2,
       "buildReviewDeposit": 3,
       "computeReviewDiffDigest": 4.03125,
       "depositAsComputedReview": 1,
@@ -6678,6 +6687,7 @@
     },
     ".agents/scripts/lib/orchestration/review-history.js": {
       "<anon appendReviewRun/updateReviewHistory(h)#0>": 1,
+      "<anon checkerRunsField(checkerRuns)#0>": 2,
       "<anon criticalContent(f)#0>": 3,
       "<anon earlierCriticals/forEach(f)#0>": 1,
       "<anon earlierCriticals/forEach(o)#0>": 1,
@@ -6715,9 +6725,11 @@
     ".agents/scripts/lib/orchestration/review-owned-rules.js": {
       "<anon inCheckerScope(instance)#0>": 1,
       "<anon ownedFamily(finding,owned)#0>": 1,
+      "<anon resolveOwnedRules/ran(status)#0>": 1,
       "<anon settleOwned(entry,owned)#0>": 3,
       "<anon withoutOwnedLocations/filter(i)#0>": 1.001953125,
       "applyOwnedRules": 6.166666666666667,
+      "inCitationScope": 2,
       "isOwned": 3,
       "resolveOwnedRules": 4.25,
       "withoutOwnedLocations": 2.0078125
@@ -6944,6 +6956,7 @@
       "<anon formatLocation(i)#0>": 2,
       "<anon isFresh(f)#0>": 3,
       "<anon isRepeat(f)#0>": 2,
+      "<anon ownedByCheckerLine(count)#0>": 2,
       "<anon renderBody/earlier.some(e)#0>": 1,
       "<anon renderEarlier/e.instances.map(i)#0>": 1,
       "<anon renderFindings/SEVERITY_ORDER.map(sev)#0>": 1,
@@ -8018,9 +8031,12 @@
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
       "<anon backedBy(families)#0/(f)#0>": 1,
       "<anon backedBy(families)#0>": 1,
+      "<anon checkerRan(record)#0>": 2,
+      "<anon criticalRounds/runs.filter(run)#0/counts(f)#0>": 3,
       "<anon criticalRounds/runs.filter(run)#0>": 2,
       "<anon openList(history)#0>": 2,
       "<anon surviving(f)#0>": 3,
+      "<anon verifiedBy(record,families)#0>": 2,
       "criticalRounds": 1,
       "criticalStop": 3,
       "onlyCheckerBacked": 2,
@@ -8042,6 +8058,7 @@
       "computeHeldReview": 3.015552,
       "ensureReview": 3,
       "haltedReview": 2,
+      "leadingStop": 4,
       "outrankingStop": 3,
       "reviewAtMerge": 2,
       "reviewRoundEnvelope": 2,
