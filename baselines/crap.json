@@ -9795,6 +9795,7 @@
       "<anon parseIds/filter(id)#0>": 1,
       "<anon parseIds/ids.find(id)#0>": 1,
       "<anon parseIds/map(id)#0>": 1,
+      "<anon resolveSummary/boundedLookup()#0>": 1,
       "<anon runAsCli()#0>": 1,
       "boundedLookup": 1,
       "collapse": 1,
@@ -9804,7 +9805,9 @@
       "normaliseTicketTitle": 2,
       "parseEvent": 10,
       "parseIds": 3,
-      "runSessionTitle": 2
+      "resolveSummary": 2,
+      "runSessionTitle": 2,
+      "trimToWords": 4
     },
     ".agents/scripts/single-story-close.js": {
       "main": 2,
