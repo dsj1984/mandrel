@@ -37,7 +37,7 @@ Environments live under `delivery.environments` in `.agentrc.json` (or
 
   ```json
   ["claude", "-p", "/mandrel-deliver {id}", "--session-id", "{sessionId}",
-   "--name", "◑ (#{id})", "--output-format", "stream-json", "--verbose",
+   "--name", "◑ #{id}", "--output-format", "stream-json", "--verbose",
    "--model={model}", "--effort={effort}"]
   ```
 

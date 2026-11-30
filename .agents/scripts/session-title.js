@@ -5,7 +5,7 @@
  * apply the printed title through the host (runbooks/session-titles.md); they
  * never compose a title inline.
  *
- * Shape: `<glyph>[ <status>][ <summary>][ (<ids>)]`, at most 60 characters. An
+ * Shape: `<glyph>[ <status>][ <ids>:][ <summary>]`, at most 60 characters. An
  * id event's summary is the first ticket's title, looked up here; a failed
  * lookup leaves the id-only title.
  *
@@ -51,7 +51,7 @@ Builds the host session title for a workflow event and prints one JSON object:
 "reason": "disabled"} when delivery.routing.sessionTitles is false. How a
 title is applied: .agents/docs/runbooks/session-titles.md.
 
-Shape: <glyph> [<status>] <summary> (<ids>), at most ${MAX_TITLE} characters; only
+Shape: <glyph> [<status>] [<ids>:] <summary>, at most ${MAX_TITLE} characters; only
 the summary is shortened. An --ids event looks up the first ticket's title as
 its summary; when the lookup fails the title carries the ids alone. The
 ticket lifecycle carries no status word: the glyph is the stage (○ planning,
@@ -61,7 +61,7 @@ Events (input → title):
 ${Object.entries(EVENTS)
   .map(
     ([name, { glyph, status, input }]) =>
-      `  ${name.padEnd(15)}${(input ? `--${input}` : '(none)').padEnd(11)}${[glyph, status, input === 'ids' ? '<ticket title> (<ids>)' : input && `<${input}>`].filter(Boolean).join(' ')}`,
+      `  ${name.padEnd(15)}${(input ? `--${input}` : '(none)').padEnd(11)}${[glyph, status, input === 'ids' ? '<ids>: <ticket title>' : input && `<${input}>`].filter(Boolean).join(' ')}`,
   )
   .join('\n')}
 
@@ -96,9 +96,9 @@ function parseIds(raw) {
  * @returns {string}
  */
 function formatIds(ids) {
-  if (ids.length <= 3) return `(${ids.map((id) => `#${id}`).join(' ')})`;
+  if (ids.length <= 3) return ids.map((id) => `#${id}`).join(' ');
   const nums = ids.map(Number);
-  return `(#${Math.min(...nums)}–#${Math.max(...nums)}, ${ids.length})`;
+  return `#${Math.min(...nums)}–#${Math.max(...nums)} (${ids.length})`;
 }
 
 /**
@@ -148,16 +148,22 @@ function trimToWords(text, budget) {
 }
 
 /**
- * Fit the summary into what the head and id group leave of MAX_TITLE.
+ * Fit the summary into what the head and id group leave of MAX_TITLE. The id
+ * group leads so a sidebar cutting the title on the right keeps it; its colon
+ * appears only when a summary follows.
  *
  * @param {{ head: string, idGroup: string }} parsed
  * @param {string} summary
  * @returns {string}
  */
 function fit({ head, idGroup }, summary) {
-  const fixed = [head, idGroup].filter(Boolean).join(' ');
-  const text = trimToWords(summary, MAX_TITLE - [...fixed].length - 1);
-  return [head, text, idGroup].filter(Boolean).join(' ');
+  const lead = [head, idGroup].filter(Boolean).join(' ');
+  const colon = idGroup ? ':' : '';
+  const text = trimToWords(
+    summary,
+    MAX_TITLE - [...lead].length - colon.length - 1,
+  );
+  return text ? `${lead}${colon} ${text}` : lead;
 }
 
 /**
