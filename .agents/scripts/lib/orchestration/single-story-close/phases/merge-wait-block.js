@@ -88,7 +88,12 @@ export async function blockOnFlipFailed({
   });
 
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(
+      provider,
+      storyId,
+      STATE_LABELS.BLOCKED,
+      closeBlock(MERGED_FLIP_FAILED_BLOCK_CLASS, 'confirm-merge', prUrl),
+    );
     progress?.(
       'CONFIRM',
       `🛑 Story #${storyId} → agent::blocked (${MERGED_FLIP_FAILED_BLOCK_CLASS}) — merge landed, label flip failed.`,
@@ -171,11 +176,16 @@ function pinnedRun(run) {
   return { writeDigestFn: (args) => writeCiDigest({ ...args, checkRunFn }) };
 }
 
+function closeBlock(reason, phase, prUrl) {
+  return { block: { reason, phase, prUrl } };
+}
+
 /** Only an operator-class block is the HITL pause; best-effort. */
 async function blockIfOperatorOwned({
   provider,
   storyId,
   blockClass,
+  prUrl,
   progress,
 }) {
   if (recoveryOf(blockClass) === 'agent') {
@@ -186,7 +196,12 @@ async function blockIfOperatorOwned({
     return;
   }
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(
+      provider,
+      storyId,
+      STATE_LABELS.BLOCKED,
+      closeBlock(blockClass, 'merge-wait', prUrl),
+    );
     progress?.(
       'CONFIRM',
       `🛑 Story #${storyId} → agent::blocked (${blockClass}).`,
@@ -271,7 +286,13 @@ export async function blockOnUnlanded({
     progress,
   });
 
-  await blockIfOperatorOwned({ provider, storyId, blockClass, progress });
+  await blockIfOperatorOwned({
+    provider,
+    storyId,
+    blockClass,
+    prUrl,
+    progress,
+  });
 
   return {
     confirmed: false,

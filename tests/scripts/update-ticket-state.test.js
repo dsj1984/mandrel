@@ -12,6 +12,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { setLevel } from '../../.agents/scripts/lib/Logger.js';
+import { transitionTicketState } from '../../.agents/scripts/lib/orchestration/ticketing.js';
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { runUpdateTicketState } from '../../.agents/scripts/update-ticket-state.js';
 
 const SCRIPT = path.resolve(
@@ -111,6 +113,80 @@ describe('runUpdateTicketState — mutation paths', () => {
       state: 'agent::executing',
       removedLabel: null,
     });
+  });
+
+  it('forwards --reason as block.reason only for agent::blocked', async () => {
+    const { calls, transition } = fakeTransition();
+    const provider = fakeProvider();
+    for (const state of ['agent::blocked', 'agent::ready']) {
+      await runUpdateTicketState({
+        argv: ['--ticket', '7', '--state', state, '--reason', 'needs a key'],
+        provider,
+        transition,
+        config,
+      });
+    }
+    assert.deepEqual(calls[0][3], { config, block: { reason: 'needs a key' } });
+    assert.deepEqual(calls[1][3], { config });
+  });
+
+  it('puts --reason in the blocked alert sent through the real mutator', async () => {
+    const originalFetch = globalThis.fetch;
+    const originalUrl = process.env.NOTIFICATION_WEBHOOK_URL;
+    const posts = [];
+    process.env.NOTIFICATION_WEBHOOK_URL = 'https://hooks.invalid/x';
+    globalThis.fetch = async (_url, init) => {
+      posts.push(JSON.parse(init.body));
+      return { ok: true };
+    };
+    const provider = {
+      getTicket: async () => ({
+        id: 7,
+        title: 'A Story',
+        labels: ['agent::executing', 'type::story'],
+        body: '',
+      }),
+      updateTicket: async () => {},
+      postComment: async () => {
+        throw new Error('the alert must not comment');
+      },
+    };
+    try {
+      await runUpdateTicketState({
+        argv: [
+          '--ticket',
+          '7',
+          '--state',
+          'agent::blocked',
+          '--reason',
+          'needs a key',
+        ],
+        provider,
+        transition: (p, id, state, opts) =>
+          transitionTicketState(p, id, state, {
+            ...opts,
+            cascade: false,
+            _makeColumnSync: () => ({
+              sync: async () => ({ status: 'synced' }),
+            }),
+          }),
+        config: {
+          project: { paths: { tempRoot: makeTempDir('uts-reason-') } },
+          github: {
+            owner: 'acme',
+            repo: 'widgets',
+            notifications: { webhookEvents: ['state-transition'] },
+          },
+        },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (originalUrl === undefined)
+        delete process.env.NOTIFICATION_WEBHOOK_URL;
+      else process.env.NOTIFICATION_WEBHOOK_URL = originalUrl;
+    }
+    assert.equal(posts.length, 1);
+    assert.match(posts[0].text, /reason: needs a key/);
   });
 
   it('transitions the state, then removes the secondary label', async () => {

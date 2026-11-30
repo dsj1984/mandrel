@@ -56,6 +56,11 @@ function readState(statePath, progress) {
  * @param {{ storyId: number, config: object, reason: string, detail: string,
  *   createProviderFn: Function, warn: Function }} args
  */
+function handoffBlock(storyId, reason) {
+  const resume = `node .agents/scripts/story-handoff.js --story ${storyId}`;
+  return { block: { reason, phase: 'handoff', resume } };
+}
+
 async function defaultBlock({
   storyId,
   config,
@@ -82,7 +87,12 @@ async function defaultBlock({
     warn(`failed to post friction comment: ${err?.message ?? err}`);
   }
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(
+      provider,
+      storyId,
+      STATE_LABELS.BLOCKED,
+      handoffBlock(storyId, reason),
+    );
   } catch (err) {
     warn(`failed to flip agent::blocked: ${err?.message ?? err}`);
   }

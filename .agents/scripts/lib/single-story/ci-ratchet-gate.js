@@ -46,6 +46,13 @@ function ratchetVerdict(rollup, checkName) {
     : 'absent';
 }
 
+function ratchetBlock(storyId) {
+  const resume = `node .agents/scripts/single-story-confirm-merge.js --story ${storyId}`;
+  return {
+    block: { reason: 'ci-ratchet-red', phase: 'confirm-merge', resume },
+  };
+}
+
 /** Post the friction comment and flip `agent::blocked`; each write best-effort. */
 async function blockOnRedRatchet({ provider, storyId, detail }) {
   try {
@@ -55,7 +62,12 @@ async function blockOnRedRatchet({ provider, storyId, detail }) {
       'friction',
       `### confirm-merge blocked: ci-ratchet-red\n\n${detail}\n\nThe deferred code landed without its coverage and CRAP ratchet; an operator must decide, then re-run \`single-story-confirm-merge.js\`.`,
     );
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(
+      provider,
+      storyId,
+      STATE_LABELS.BLOCKED,
+      ratchetBlock(storyId),
+    );
   } catch (err) {
     Logger.warn(
       `[single-story-confirm-merge] ⚠️ ci-ratchet block write failed: ${err?.message ?? err}`,

@@ -264,7 +264,13 @@ async function settleSyncFailureLabels({
   }
   // The canonical mutator: a bare label write skips the Projects v2 sync.
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {
+      block: {
+        reason: 'base sync failed',
+        phase: 'base-sync',
+        resume: CLOSE_RERUN(storyId),
+      },
+    });
     progress('SYNC', `🚧 Flipped Story #${storyId} → ${AGENT_LABELS.BLOCKED}.`);
   } catch (err) {
     Logger.warn?.(
@@ -307,7 +313,7 @@ function mergeAdvice({ storyId, syncCwd, baseBranch, handedBack }) {
     ...lines,
     '',
     'Only an agent that cannot resolve it takes the blocked path: post why,',
-    `then \`node .agents/scripts/update-ticket-state.js --ticket ${storyId} --state agent::blocked\`.`,
+    `then \`node .agents/scripts/update-ticket-state.js --ticket ${storyId} --state agent::blocked --reason "<why>"\`.`,
   ];
 }
 
