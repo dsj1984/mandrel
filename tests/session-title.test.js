@@ -46,13 +46,13 @@ const SUBJECT = 'Session titles with ticket context';
 describe('session-title — the event table', () => {
   const cases = [
     [['--event', 'plan-seed', '--summary', 'auto titles'], '○ auto titles'],
-    [['--event', 'plan-ticket', '--ids', '12'], `○ ${SUBJECT} (#12)`],
-    [['--event', 'planned', '--ids', '12'], `◔ ${SUBJECT} (#12)`],
-    [['--event', 'deliver', '--ids', '12'], `◑ ${SUBJECT} (#12)`],
-    [['--event', 'landing', '--ids', '12'], `◕ ${SUBJECT} (#12)`],
+    [['--event', 'plan-ticket', '--ids', '12'], `○ #12: ${SUBJECT}`],
+    [['--event', 'planned', '--ids', '12'], `◔ #12: ${SUBJECT}`],
+    [['--event', 'deliver', '--ids', '12'], `◑ #12: ${SUBJECT}`],
+    [['--event', 'landing', '--ids', '12'], `◕ #12: ${SUBJECT}`],
     [['--event', 'deliver-prompt', '--summary', 'add a flag'], '◑ add a flag'],
-    [['--event', 'delivered', '--ids', '12'], `● ${SUBJECT} (#12)`],
-    [['--event', 'blocked', '--ids', '12'], `⊗ ${SUBJECT} (#12)`],
+    [['--event', 'delivered', '--ids', '12'], `● #12: ${SUBJECT}`],
+    [['--event', 'blocked', '--ids', '12'], `⊗ #12: ${SUBJECT}`],
     [['--event', 'orchestrate'], '◑ Orchestrating'],
     [['--event', 'audit', '--lens', 'security'], '◑ Audit security'],
     [['--event', 'audited', '--lens', 'security'], '● Audit security'],
@@ -105,7 +105,7 @@ describe('session-title — ticket-title summary', () => {
       },
     );
     assert.equal(code, 0);
-    assert.equal(json.title, '◑ (#12)');
+    assert.equal(json.title, '◑ #12');
   });
 
   test('a lookup past the timeout leaves the id-only title', async () => {
@@ -113,14 +113,14 @@ describe('session-title — ticket-title summary', () => {
       lookupTitleImpl: () => new Promise(() => {}),
       lookupTimeoutMs: 10,
     });
-    assert.equal(title, '⊗ (#12)');
+    assert.equal(title, '⊗ #12');
   });
 
   test('a missing ticket title leaves the id-only title', async () => {
     const title = await titleOf(['--event', 'planned', '--ids', '12'], {
       lookupTitleImpl: async () => null,
     });
-    assert.equal(title, '◔ (#12)');
+    assert.equal(title, '◔ #12');
   });
 
   test('normalisation strips a Conventional-Commit prefix and a trailing ref', () => {
@@ -144,10 +144,17 @@ describe('session-title — ticket-title summary', () => {
 describe('session-title — ids', () => {
   const noTitle = { lookupTitleImpl: async () => null };
 
-  test('one to three ids render in parentheses, # dropped and re-added', async () => {
+  test('one to three ids lead the title, # dropped and re-added', async () => {
     assert.equal(
       await titleOf(['--event', 'deliver', '--ids', '#7, 3,#5'], noTitle),
-      '◑ (#7 #3 #5)',
+      '◑ #7 #3 #5',
+    );
+  });
+
+  test('the id group takes a colon only when a summary follows', async () => {
+    assert.equal(
+      await titleOf(['--event', 'deliver', '--ids', '7,3']),
+      `◑ #7 #3: ${SUBJECT}`,
     );
   });
 
@@ -157,7 +164,7 @@ describe('session-title — ids', () => {
         ['--event', 'deliver', '--ids', '6110,6108,6111,6109'],
         noTitle,
       ),
-      '◑ (#6108–#6111, 4)',
+      '◑ #6108–#6111 (4)',
     );
   });
 });
@@ -182,7 +189,7 @@ describe('session-title — text and the 60-character cap', () => {
     assert.ok([...title].length <= 60);
     assert.equal(
       title,
-      '● dispatch board: serialise launches per Story,… (#6185)',
+      '● #6185: dispatch board: serialise launches per Story,…',
     );
   });
 
@@ -252,6 +259,6 @@ describe('session-title — usage errors exit 2', () => {
     assert.equal(help.status, 0);
     assert.match(help.stdout, /Usage: /);
     assert.match(help.stdout, /qa-done/);
-    assert.match(help.stdout, /landing +--ids +◕ <ticket title> \(<ids>\)/);
+    assert.match(help.stdout, /landing +--ids +◕ <ids>: <ticket title>/);
   });
 });
