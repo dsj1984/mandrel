@@ -56,6 +56,7 @@ const USAGE = {
     'Every close command carries --worker-model, and --worker-effort when the\nStory resumes after a prior block: every Story a beat hands out is\nworker-dispatched, including a one-Story resume.',
     'Each ready[] entry carries effort: "high" after one local un-recovered\nstory-blocked signal, "xhigh" after two or more, null otherwise. Pass a\nnon-null effort as the Agent call\'s effort; omit the parameter for null.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat, before the epilogue. It is advisory:\nit never gates done.',
+    "sessionTitle is the session-title.js command for the run's end state:\n--event delivered with the run's ids when done, --event blocked with the\nblocked ids when any Story is blocked, else null. Run a non-null one and\napply its title (runbooks/session-titles.md).",
     'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked — the HITL pause; stop the loop, do not poll',
   ],
 };
@@ -565,9 +566,32 @@ export async function runDeliverRunBeat(
         runId,
       }),
       withheld: collectWithheld(tick),
+      sessionTitle: renderSessionTitleCommand(
+        tick.epilogueDue === true,
+        ids,
+        tick.blocked,
+      ),
     },
     exitCode,
   };
+}
+
+/**
+ * The title command for the run's end state, so the transition rides the
+ * envelope the session already reads: delivered when done, blocked when any
+ * Story is blocked, else null.
+ * @param {boolean} done
+ * @param {number[]} ids
+ * @param {number[] | undefined} blocked
+ * @returns {string | null}
+ */
+export function renderSessionTitleCommand(done, ids, blocked) {
+  const base = 'node .agents/scripts/session-title.js --event';
+  if (done) return `${base} delivered --ids ${ids.join(',')}`;
+  if (Array.isArray(blocked) && blocked.length > 0) {
+    return `${base} blocked --ids ${blocked.join(',')}`;
+  }
+  return null;
 }
 
 /** Closed Stories owing the done flip; advisory, never gates `done`. */
