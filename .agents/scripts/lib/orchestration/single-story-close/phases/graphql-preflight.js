@@ -26,6 +26,11 @@ import {
  *   progress: (tag: string, msg: string) => void }} args
  * @returns {Promise<void>}
  */
+function preflightBlock(storyId, reason) {
+  const resume = `node .agents/scripts/single-story-close.js --story ${storyId}`;
+  return { block: { reason, phase: 'init', resume } };
+}
+
 async function announcePreflightBlock({ provider, storyId, reason, progress }) {
   const body = [
     '### Close refused during `init`: GitHub GraphQL preflight',
@@ -49,7 +54,12 @@ async function announcePreflightBlock({ provider, storyId, reason, progress }) {
     );
   }
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(
+      provider,
+      storyId,
+      STATE_LABELS.BLOCKED,
+      preflightBlock(storyId, reason),
+    );
     progress('PREFLIGHT', `🚧 Flipped Story #${storyId} → agent::blocked.`);
   } catch (err) {
     Logger.warn?.(

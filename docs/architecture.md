@@ -1306,6 +1306,18 @@ there, and `notify()` drops a comment for any dispatch without a resolvable
 ticket id anyway. `story-closing` is allowlistable for comments but absent
 from the shipped `NOTIFICATIONS_DEFAULTS` (`lib/config/github.js`).
 
+A Story entering `agent::blocked` always alerts: `transitionTicketState`
+dispatches one `state-transition` at `high` through the caller's `notify` or
+the default `state.js` registers (`registerDefaultNotifier`, so
+`transition.js` stays a network-free leaf), webhook-only, awaited and never
+throwing. Callers describe the block with `opts.block = { reason, phase,
+resume, prUrl }`; caller text is collapsed to one line, redacted and capped
+at 200 characters (`lib/notifications/blocked-alert.js`). With auto-merge
+armed close sends no `story-closing`, and the coordination mirror skips
+`landed`, so `story-merged` is a landing's one ping. Each webhook attempt is
+bounded at 5 s with one retry on a 429, 5xx, timeout or network error, and
+logs carry the host only.
+
 `transitionTicketState` skips the dispatch for low-severity transitions
 (`eventSeverity` rates a Story/Epic entering `agent::blocked` as `high` and
 one reaching `agent::done` as `medium`; everything else is `low`). Severity — `low` | `medium` | `high` — is envelope

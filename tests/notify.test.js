@@ -76,6 +76,7 @@ describe('notify script', () => {
       config: mockConfig,
       webhookUrl: DEFAULT_WEBHOOK,
       fetchImpl: fakeFetch,
+      retryDelayMs: 0,
     };
   });
 
@@ -338,7 +339,7 @@ describe('notify script', () => {
     );
 
     assert.equal(mockProvider.comments.length, 1);
-    assert.equal(fetchCalls.length, 1);
+    assert.equal(fetchCalls.length, 2, 'a network error retries once');
   });
 
   it('skips webhook if url is not configured', async () => {
@@ -546,6 +547,136 @@ describe('notify script', () => {
       console.warn = originalWarn;
       process.env.WEBHOOK_SECRET = originalSecret;
     }
+  });
+
+  it('retries once on 429, 5xx, timeout and network error; never on another 4xx', async () => {
+    const cases = [
+      { name: '429', respond: () => ({ ok: false, status: 429 }), calls: 2 },
+      { name: '500', respond: () => ({ ok: false, status: 500 }), calls: 2 },
+      { name: '503', respond: () => ({ ok: false, status: 503 }), calls: 2 },
+      {
+        name: 'network',
+        respond: () => {
+          throw new TypeError('fetch failed');
+        },
+        calls: 2,
+      },
+      { name: '400', respond: () => ({ ok: false, status: 400 }), calls: 1 },
+      { name: '404', respond: () => ({ ok: false, status: 404 }), calls: 1 },
+      { name: '200', respond: () => ({ ok: true }), calls: 1 },
+    ];
+    for (const c of cases) {
+      let calls = 0;
+      const fetchImpl = async () => {
+        calls += 1;
+        return c.respond();
+      };
+      await notify(
+        600,
+        { severity: 'high', message: c.name, event: 'epic-blocked' },
+        { ...defaultOpts, fetchImpl, skipComment: true },
+      );
+      assert.equal(calls, c.calls, `${c.name} attempts`);
+    }
+  });
+
+  it('aborts an attempt at its timeout, retries once, and resolves', async () => {
+    const signals = [];
+    // AbortSignal.timeout's timer is unref'd; a real socket keeps the loop
+    // alive until it fires, so the fake holds a ref'd handle the same way.
+    const hangingFetch = (_url, options) => {
+      signals.push(options.signal);
+      const socket = setInterval(() => {}, 1000);
+      return new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          clearInterval(socket);
+          reject(options.signal.reason);
+        });
+      });
+    };
+    await notify(
+      601,
+      { severity: 'high', message: 'hang', event: 'epic-blocked' },
+      {
+        ...defaultOpts,
+        fetchImpl: hangingFetch,
+        timeoutMs: 5,
+        skipComment: true,
+      },
+    );
+    assert.equal(signals.length, 2);
+    assert.ok(signals.every((sig) => sig.aborted));
+  });
+
+  it('never logs the webhook path, query or userinfo', async () => {
+    const secretUrl =
+      'https://user:pw@hooks.example.com/services/T000/SECRET123?token=abc';
+    const lines = [];
+    const originals = {
+      log: console.log,
+      info: console.info,
+      warn: console.warn,
+      error: console.error,
+    };
+    for (const k of Object.keys(originals)) {
+      console[k] = (...args) => lines.push(args.map(String).join(' '));
+    }
+    try {
+      const outcomes = [
+        async () => ({ ok: true }),
+        async () => ({ ok: false, status: 500, text: async () => secretUrl }),
+        async () => {
+          throw new TypeError(`Failed to parse URL from ${secretUrl}`);
+        },
+      ];
+      for (const fetchImpl of outcomes) {
+        await notify(
+          602,
+          { severity: 'high', message: 'x', event: 'epic-blocked' },
+          {
+            ...defaultOpts,
+            webhookUrl: secretUrl,
+            fetchImpl,
+            skipComment: true,
+          },
+        );
+      }
+    } finally {
+      Object.assign(console, originals);
+    }
+    assert.ok(lines.some((l) => l.includes('hooks.example.com')));
+    for (const l of lines) {
+      assert.ok(!l.includes('SECRET123'), `leaked path: ${l}`);
+      assert.ok(!l.includes('token=abc'), `leaked query: ${l}`);
+      assert.ok(!l.includes('user:pw'), `leaked userinfo: ${l}`);
+    }
+  });
+
+  it('caps a logged non-2xx response body at 200 characters', async () => {
+    const warnCalls = [];
+    const originalWarn = console.warn;
+    console.warn = (msg) => warnCalls.push(String(msg));
+    try {
+      await notify(
+        603,
+        { severity: 'high', message: 'x', event: 'epic-blocked' },
+        {
+          ...defaultOpts,
+          skipComment: true,
+          fetchImpl: async () => ({
+            ok: false,
+            status: 400,
+            text: async () => 'z'.repeat(1000),
+          }),
+        },
+      );
+    } finally {
+      console.warn = originalWarn;
+    }
+    const line = warnCalls.find((m) => m.includes('Webhook returned 400'));
+    assert.ok(line);
+    assert.ok(!line.includes('z'.repeat(201)));
+    assert.ok(line.includes('z'.repeat(200)));
   });
 
   it('defaults severity to medium when omitted; webhook still requires an allowlisted event', async () => {

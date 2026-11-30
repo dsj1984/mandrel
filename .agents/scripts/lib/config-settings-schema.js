@@ -235,7 +235,7 @@ const NOTIFICATIONS_SCHEMA = {
       items: { type: 'string', enum: [...WEBHOOK_EVENT_NAMES] },
       uniqueItems: true,
       description:
-        'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `coordination` mirrors each published coordination event.',
+        'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping. `coordination` mirrors each published coordination event except `landed`.',
       default: [...NOTIFICATIONS_DEFAULTS.webhookEvents],
     },
   },

@@ -34,6 +34,11 @@ function blockBody(halt) {
   ].join('\n');
 }
 
+function reviewBlock({ noVerdictReason, prUrl }) {
+  const reason = noVerdictReason ? 'review-no-verdict' : 'review-critical';
+  return { block: { reason, phase: 'review', prUrl } };
+}
+
 /**
  * Record a code-review halt (critical or no-verdict) as authoritative
  * blocked state before close releases the Story lease and returns non-zero.
@@ -43,17 +48,34 @@ export async function handleCriticalReviewBlock({
   storyId,
   ...halt
 }) {
-  const body = blockBody(halt);
+  await postFriction(provider, storyId, halt);
+  await blockStory(provider, storyId, halt);
+}
+
+async function postFriction(provider, storyId, halt) {
   try {
-    await upsertStructuredComment(provider, storyId, 'friction', body);
+    await upsertStructuredComment(
+      provider,
+      storyId,
+      'friction',
+      blockBody(halt),
+    );
   } catch (err) {
     Logger.warn(
       `[single-story-close] failed to post review-block friction: ${err?.message ?? err}`,
     );
   }
-  // Canonical mutator, not a bare label write, so the Projects v2 column syncs.
+}
+
+/** Canonical mutator, not a bare label write, so the Projects v2 column syncs. */
+async function blockStory(provider, storyId, halt) {
   try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(
+      provider,
+      storyId,
+      STATE_LABELS.BLOCKED,
+      reviewBlock(halt),
+    );
   } catch (err) {
     Logger.warn(
       `[single-story-close] failed to block Story after critical review: ${err?.message ?? err}`,

@@ -1,6 +1,7 @@
 /**
  * story-merged-notify.js — flip a standalone Story to its close-entry rest
- * state, `agent::closing`, and fire the `story-closing` notify. The issue
+ * state, `agent::closing`, and, when the operator must merge by hand, fire
+ * the `story-closing` notify. The issue
  * stays open until confirm-merge.js sees the merge, because auto-merge lands
  * asynchronously and the PR can still fail. Both steps are best-effort:
  * failures are logged and swallowed, never failing the close.
@@ -31,17 +32,21 @@ export async function flipLabelAndNotify({
     progress,
     config,
   );
-  if (!labelFlipped) return;
+  if (!needsClosingPing(labelFlipped, autoMergeEnabled)) return;
   await fireStoryClosingNotify({
     notifyFn: notifyFn ?? defaultNotify,
     storyId,
     story,
     prUrl,
-    autoMergeEnabled,
     autoMergeReason,
     config,
     provider,
   });
+}
+
+/** With auto-merge armed, `story-merged` is the one landing ping. */
+function needsClosingPing(labelFlipped, autoMergeEnabled) {
+  return labelFlipped && !autoMergeEnabled;
 }
 
 async function flipLabel(provider, storyId, story, progress, config) {
@@ -69,19 +74,16 @@ async function fireStoryClosingNotify({
   storyId,
   story,
   prUrl,
-  autoMergeEnabled,
   autoMergeReason,
   config,
   provider,
 }) {
-  const autoMergeNote = autoMergeEnabled
-    ? 'auto-merge enabled — GitHub will squash-merge when required checks pass, then the Story flips to `agent::done`'
-    : `auto-merge not enabled (${autoMergeReason ?? 'unknown'}) — operator merges via GitHub UI, then the Story flips to \`agent::done\``;
+  const autoMergeNote = `auto-merge not enabled (${autoMergeReason ?? 'unknown'}) — operator merges via GitHub UI, then the Story flips to \`agent::done\``;
   try {
     await notifyFn(
       storyId,
       {
-        severity: 'medium',
+        severity: 'high',
         message: `🔁 Standalone Story #${storyId} — *${story.title}* — flipped to \`agent::closing\`. PR: ${prUrl} (${autoMergeNote}). The issue stays OPEN until the merge is confirmed.`,
         event: 'story-closing',
         level: 'story',

@@ -53,6 +53,14 @@ export function degradedReason(err) {
 }
 
 /**
+ * `story-merged` already pings a landing, so `landed` carries no webhook
+ * event and `notify()` drops it.
+ */
+function mirrorEventName(event) {
+  return event.kind === 'landed' ? undefined : 'coordination';
+}
+
+/**
  * @param {{ provider: object, config: object, notifyFn?: Function, now?: () => Date }} deps
  * @returns {{ adapter: string, publish: Function, publishOnce: Function, poll: Function }}
  */
@@ -90,7 +98,7 @@ export function createChannel({
         issueId,
         {
           message: `coordination ${event.kind}: ${event.summary}${link}`,
-          event: 'coordination',
+          event: mirrorEventName(event),
         },
         { config, provider, skipComment: true },
       );

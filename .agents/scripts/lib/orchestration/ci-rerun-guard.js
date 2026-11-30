@@ -653,6 +653,13 @@ export function formatRerunViolation({ digest, headSha, prNumber, reason }) {
   ].join('\n');
 }
 
+/** The friction body's first line, without its markdown heading marks. */
+function frictionHeading(body) {
+  return String(body ?? '')
+    .split('\n')[0]
+    .replace(/^#+\s*/, '');
+}
+
 /**
  * Post the `friction` comment and flip to `agent::blocked` (via
  * `transitionTicketState` so the board column syncs). Best-effort: the
@@ -701,7 +708,9 @@ export async function blockStoryDelivery({
   }
   let blocked = false;
   try {
-    await transitionTicketState(ticketing, scope.id, STATE_LABELS.BLOCKED, {});
+    await transitionTicketState(ticketing, scope.id, STATE_LABELS.BLOCKED, {
+      block: { reason: frictionHeading(body), phase: 'ci-watch' },
+    });
     blocked = true;
   } catch (err) {
     logger?.error?.(

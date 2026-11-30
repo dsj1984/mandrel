@@ -27,6 +27,10 @@ const USAGE = {
       '--remove-label <label>',
       'Drop a single label without flipping the agent state.',
     ],
+    [
+      '--reason <text>',
+      'With --state agent::blocked: why, carried in the operator alert.',
+    ],
   ],
   notes: ['Exactly one of --state or --remove-label is required.'],
 };
@@ -39,6 +43,7 @@ function parseTicketStateArgs(argv) {
       ticket: { type: 'string' },
       state: { type: 'string' },
       'remove-label': { type: 'string' },
+      reason: { type: 'string' },
     },
     strict: false,
   });
@@ -52,7 +57,14 @@ function parseTicketStateArgs(argv) {
         '[--state <state> | --remove-label <label>]',
     );
   }
-  return { ticketId, state, removeLabel };
+  return { ticketId, state, removeLabel, reason: values.reason };
+}
+
+/** `--reason` describes a block; any other transition ignores it. */
+function transitionOpts(config, state, reason) {
+  if (state !== 'agent::blocked' || typeof reason !== 'string')
+    return { config };
+  return { config, block: { reason } };
 }
 
 /**
@@ -64,7 +76,7 @@ export async function runUpdateTicketState({
   transition = transitionTicketState,
   config = resolveConfig(),
 } = {}) {
-  const { ticketId, state, removeLabel } = parseTicketStateArgs(argv);
+  const { ticketId, state, removeLabel, reason } = parseTicketStateArgs(argv);
   const ticketing = provider ?? createProvider(config);
 
   // Label-only mutation path — no state transition. Callers that just
@@ -82,7 +94,12 @@ export async function runUpdateTicketState({
 
   Logger.info(`[State-Sync] Transitioning ticket #${ticketId} to ${state}...`);
   // No explicit cascade: `transitionTicketState` already runs it.
-  await transition(ticketing, ticketId, state, { config });
+  await transition(
+    ticketing,
+    ticketId,
+    state,
+    transitionOpts(config, state, reason),
+  );
 
   // Optional secondary label removal alongside the state transition
   // (e.g. clear `status::blocked` when transitioning back to ready).

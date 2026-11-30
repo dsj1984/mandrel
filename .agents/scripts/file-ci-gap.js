@@ -296,7 +296,9 @@ export async function runFileCiGap({
     }
     if (block) {
       try {
-        await transitionTicketState(ticketing, sid, STATE_LABELS.BLOCKED, {});
+        await transitionTicketState(ticketing, sid, STATE_LABELS.BLOCKED, {
+          block: { reason: `ci-gap: ${verdict}`, phase: 'ci-watch' },
+        });
         actions.blocked = true;
       } catch (err) {
         result.errors.push(

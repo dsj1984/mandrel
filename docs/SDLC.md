@@ -467,11 +467,14 @@ blocker resolution. PR merge is autonomous via armed auto-merge.
    (`--no-auto-merge` per run, or `delivery.ci.autoMerge: "strict"`), and
    becomes a touchpoint when required checks fail and need remediation.
 
-> **Blocked Stories notify you.** A Story or Epic entering `agent::blocked`
-> rates `high` severity: the ticket comment @mentions the operator and the
-> webhook message is prefixed `[Action Required]` under the default
-> allowlists (see [§ Notification system](#notification-system)). The
-> Story's `friction` comment names the decision needed.
+> **Blocked Stories notify you.** Every Story entering `agent::blocked`
+> sends one webhook alert, prefixed `[Action Required]`, from the state
+> mutator itself, so no block site can forget it. It is one line: the title,
+> the reason, the phase, the resume command when one exists, the issue URL
+> and the PR URL. The Story's `friction` comment, which every block site
+> posts, is the ticket-side record and names the decision needed (see
+> [§ Notification system](#notification-system)). An agent that blocks by
+> hand passes `--reason` to `update-ticket-state.js`.
 
 ### What triggers `agent::blocked`
 
@@ -608,7 +611,7 @@ Every notification routes through the unified
 | Channel | What it does |
 | --- | --- |
 | GitHub comment | Posts to the targeted ticket; @mentions the operator for `high`, and for `medium` only when `github.notifications.mentionOperator` is true (default false). |
-| Webhook | Fire-and-forget POST to `NOTIFICATION_WEBHOOK_URL` (Make.com / Slack / Discord), HMAC-signed with `X-Signature-256` when `WEBHOOK_SECRET` is set. Failures never block execution. |
+| Webhook | POST to `NOTIFICATION_WEBHOOK_URL` (Make.com / Slack / Discord), HMAC-signed with `X-Signature-256` when `WEBHOOK_SECRET` is set. Each attempt times out at 5 s; a 429, 5xx, timeout or network error retries once after 500 ms (so delivery is at-least-once). Logs name the host only, never the URL's path or query. Failures never block execution. |
 
 Severity vocabulary:
 
@@ -624,10 +627,13 @@ independently (no fallback chain; set an array to `[]` to silence a channel):
 - `commentEvents` — default `["state-transition", "story-merged", "operator-message"]`.
 - `webhookEvents` — default `["state-transition", "story-merged", "story-closing", "operator-message", "merge.unlanded", "merge.flip-failed", "coordination"]`.
 
-The events that exist are `state-transition`, `story-closing` (PR open,
-merge pending), `story-merged`, `operator-message` (the `notify.js` CLI), the
-two merge-terminal ledger events, and `coordination` (webhook only: the
-mirror of each published coordination event). **Webhook URL resolution** is the
+The events that exist are `state-transition`, `story-closing` (PR open and
+auto-merge not enabled, so the operator merges by hand; severity `high`),
+`story-merged` (the one landing ping), `operator-message` (the `notify.js`
+CLI), the two merge-terminal ledger events, and `coordination` (webhook only:
+the mirror of each published coordination event except `landed`, whose ping
+is `story-merged`). A Story entering `agent::blocked` dispatches
+`state-transition` webhook-only, whether or not the caller passed a notifier. **Webhook URL resolution** is the
 `NOTIFICATION_WEBHOOK_URL` process env var only (loaded from `.env`), never
 `.agentrc.json` or `.mcp.json`. Because `notify()` is called in-band, it does
 **not** capture manual label clicks in the GitHub UI.
