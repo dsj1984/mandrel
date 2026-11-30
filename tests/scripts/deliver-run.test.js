@@ -311,18 +311,27 @@ describe('deliver-run — the run ledger (AC-2)', () => {
 describe('deliver-run — stage-transition session titles', () => {
   const TITLE = 'node .agents/scripts/session-title.js --event';
 
-  it('names landing once when a one-Story run hands back its close', async () => {
+  it('names landing on the beat a one-Story run hands back its close', async () => {
     const cwd = makeTempDir('deliver-run-');
     const probed = { nodes: [node(101)] };
-    const args = { stories: '101', handoff: ['101'], cwd };
 
-    const first = await beat(probed, args);
+    const handoff = await beat(probed, {
+      stories: '101',
+      handoff: ['101'],
+      cwd,
+    });
     assert.strictEqual(
-      first.envelope.sessionTitle,
+      handoff.envelope.sessionTitle,
       `${TITLE} landing --ids 101`,
     );
-    const second = await beat(probed, args);
-    assert.strictEqual(second.envelope.sessionTitle, null);
+    const next = await beat(probed, { stories: '101', cwd });
+    assert.strictEqual(next.envelope.sessionTitle, null);
+    // A later session re-handing back the same close is retitled again.
+    const again = await beat(probed, { stories: '101', handoff: ['101'], cwd });
+    assert.strictEqual(
+      again.envelope.sessionTitle,
+      `${TITLE} landing --ids 101`,
+    );
   });
 
   it('never names landing on a multi-Story run', async () => {
