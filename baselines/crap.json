@@ -222,6 +222,14 @@
     ".agents/scripts/check-baselines.js": {
       "main": 1
     },
+    ".agents/scripts/check-comment-citations.js": {
+      "<anon checkCommentCitations/(s)#0>": 1.0004551661356396,
+      "<anon checkCommentCitations/(s)#1>": 1.0004551661356396,
+      "<anon runAsCli()#0>": 1.037037037037037,
+      "checkCommentCitations": 5.011379153390988,
+      "externalIdsFor": 3,
+      "parseArgs": 1
+    },
     ".agents/scripts/check-context-budget.js": {
       "<anon absentRows/files.map(f)#0>": 1,
       "<anon buildBaseline/map(f)#0>": 1,
@@ -2973,6 +2981,43 @@
       "applyHeader": 2,
       "isCommandExcluded": 2
     },
+    ".agents/scripts/lib/comment-citations.js": {
+      "<anon blockCitations/filter(entry)#0>": 1,
+      "<anon blockCitations/map(entry,match)#0>": 1,
+      "<anon blockCitations/map(hit)#0/starts.filter(s)#0>": 1,
+      "<anon blockCitations/map(hit)#0>": 1,
+      "<anon citationPatterns/externalIds.map(src)#0>": 1,
+      "<anon clip(s)#0>": 1,
+      "<anon findCitations/blocks.filter(b)#0/b.some(e)#0>": 1,
+      "<anon findCitations/blocks.filter(b)#0>": 2,
+      "<anon findCitations/flatMap(b)#0>": 1,
+      "<anon hashBlocks/forEach(raw,k)#0>": 6,
+      "<anon jsCommentLines/map(raw,k)#0>": 2,
+      "<anon matchesIn/hits.sort(a,b)#0>": 2,
+      "<anon scanCommentCitations/candidates.filter(f)#0>": 1.001467411720511,
+      "<anon scanCommentCitations/filter(f)#0>": 1.001467411720511,
+      "addedLinesByFile": 6,
+      "blockCitations": 3,
+      "citationPatterns": 1,
+      "commentRulesSentence": 2,
+      "findCitations": 2,
+      "hashBlocks": 1,
+      "jsBlocks": 6,
+      "jsCommentLines": 1,
+      "matchesIn": 3,
+      "scanCommentCitations": 5.036685293012773,
+      "scanKind": 3
+    },
+    ".agents/scripts/lib/comment-scan.js": {
+      "<anon extractComments/filter(p)#0>": 1,
+      "<anon extractComments/map(p)#0>": 1,
+      "endOfComment": 6,
+      "endOfRegex": 10.0125,
+      "endOfString": 5.025,
+      "extractComments": 1,
+      "slashOpensRegex": 3,
+      "tokenizeComments": 3
+    },
     ".agents/scripts/lib/config-resolver.js": {
       "<anon divergenceLine(worktreePath,mainPath)#0>": 1,
       "applyCommandsDefaults": 1,
@@ -3032,6 +3077,13 @@
       "isUnset": 2,
       "resolveProjectCommand": 3,
       "splitArgv": 1
+    },
+    ".agents/scripts/lib/config/comment-citation-install.js": {
+      "<anon commentCitationInstall/find(c)#0/c.args.some(a)#0>": 1,
+      "<anon commentCitationInstall/find(c)#0>": 1,
+      "<anon externalIdArgs/args.forEach(arg,i)#0>": 4,
+      "commentCitationInstall": 2,
+      "externalIdArgs": 1
     },
     ".agents/scripts/lib/config/defaults.js": {
       "deepFreeze": 3,
@@ -6664,6 +6716,16 @@
       "toHistoryRun": 2,
       "updateReviewHistory": 1
     },
+    ".agents/scripts/lib/orchestration/review-owned-rules.js": {
+      "<anon inCheckerScope(instance)#0>": 1,
+      "<anon ownedFamily(finding,owned)#0>": 1,
+      "<anon settleOwned(entry,owned)#0>": 3,
+      "<anon withoutOwnedLocations/filter(i)#0>": 1.001953125,
+      "applyOwnedRules": 6.166666666666667,
+      "isOwned": 3,
+      "resolveOwnedRules": 4.25,
+      "withoutOwnedLocations": 2.0078125
+    },
     ".agents/scripts/lib/orchestration/review-providers/callers-context.js": {
       "<anon buildCallersContext/extracted.dropped.map(symbol)#0>": 1,
       "<anon callerGrepArgs/files.map(file)#0>": 1,
@@ -6863,6 +6925,18 @@
       "reviewGapLines": 4,
       "reviewGateValue": 5,
       "summarizeDegradations": 2
+    },
+    ".agents/scripts/lib/orchestration/review-providers/finding-families.js": {
+      "<anon canonicalClass/FINDING_FAMILIES.find(f)#0>": 1,
+      "<anon checkerBackedFamilies/FINDING_FAMILIES.filter(f)#0>": 2,
+      "<anon checkerBackedFamilies/map(f)#0>": 1,
+      "<anon FINDING_FAMILIES.map(f)#0>": 1,
+      "<anon instanceKey(i)#0>": 1,
+      "<anon isRegisteredFamily(cls)#0>": 1,
+      "<anon mergeFamilies/filter(i)#0>": 1,
+      "canonicalClass": 2,
+      "checkerBackedFamilies": 2,
+      "mergeFamilies": 6
     },
     ".agents/scripts/lib/orchestration/review-providers/finding-identity.js": {
       "<anon findingId(finding)#0>": 1,
@@ -7945,6 +8019,18 @@
       "stepPush": 5,
       "stepTargets": 1
     },
+    ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
+      "<anon backedBy(families)#0/(f)#0>": 1,
+      "<anon backedBy(families)#0>": 1,
+      "<anon criticalRounds/counts(f)#0>": 3,
+      "<anon criticalRounds/runs.filter(run)#0>": 2,
+      "<anon openList(history)#0>": 2,
+      "<anon surviving(f)#0>": 3,
+      "criticalRounds": 1,
+      "criticalStop": 3,
+      "onlyCheckerBacked": 2,
+      "openCriticalLines": 4
+    },
     ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
       "<anon skippedAfterReviewFirst/filter(step)#0>": 1,
       "<anon skippedAfterReviewFirst/map(step)#0>": 1,
@@ -7955,6 +8041,7 @@
     },
     ".agents/scripts/lib/orchestration/story-handoff/review.js": {
       "<anon appendReview/steps.some(s)#0>": 1,
+      "<anon reviewLeads(stop,review)#0>": 3,
       "<anon startReview/catch(err)#0>": 1.008,
       "<anon startReview/then(result)#0>": 1.008,
       "appendReview": 3,
