@@ -122,28 +122,40 @@ export function normaliseTicketTitle(raw) {
 }
 
 /**
- * Fit the summary into what the head and id group leave of MAX_TITLE: cut at
- * a word boundary with `…`, or drop it when not one word fits.
+ * Cut text to the budget at a word boundary with `…`; '' when not one word
+ * fits.
  *
- * @param {string} head glyph plus status word
- * @param {string} summary
- * @param {string} idGroup
+ * @param {string} text
+ * @param {number} budget characters
  * @returns {string}
  */
-function fit(head, summary, idGroup) {
-  const join = (text) => [head, text, idGroup].filter(Boolean).join(' ');
-  if (!summary || [...join(summary)].length <= MAX_TITLE) return join(summary);
-  const words = summary.split(' ');
-  for (let n = words.length - 1; n > 0; n -= 1) {
-    const candidate = join(`${words.slice(0, n).join(' ')}…`);
-    if ([...candidate].length <= MAX_TITLE) return candidate;
+function trimToWords(text, budget) {
+  if ([...text].length <= budget) return text;
+  const words = text.split(' ');
+  while (words.length > 1) {
+    words.pop();
+    const candidate = `${words.join(' ')}…`;
+    if ([...candidate].length <= budget) return candidate;
   }
-  return join('');
+  return '';
+}
+
+/**
+ * Fit the summary into what the head and id group leave of MAX_TITLE.
+ *
+ * @param {{ head: string, idGroup: string }} parsed
+ * @param {string} summary
+ * @returns {string}
+ */
+function fit({ head, idGroup }, summary) {
+  const fixed = [head, idGroup].filter(Boolean).join(' ');
+  const text = trimToWords(summary, MAX_TITLE - [...fixed].length - 1);
+  return [head, text, idGroup].filter(Boolean).join(' ');
 }
 
 /**
  * @param {{ event?: string, ids?: string, summary?: string, lens?: string }} values
- * @returns {{ head: string, ids: string[] | null, text: string }}
+ * @returns {{ head: string, ids: string[] | null, idGroup: string, text: string }}
  */
 function parseEvent(values) {
   const spec = Object.hasOwn(EVENTS, values.event ?? '')
@@ -163,12 +175,13 @@ function parseEvent(values) {
   }
   const head = `${spec.glyph} ${spec.status}`;
   if (spec.input === 'ids') {
-    return { head, ids: parseIds(values.ids), text: '' };
+    const ids = parseIds(values.ids);
+    return { head, ids, idGroup: formatIds(ids), text: '' };
   }
-  if (!spec.input) return { head, ids: null, text: '' };
+  if (!spec.input) return { head, ids: null, idGroup: '', text: '' };
   const text = collapse(values[spec.input]);
   if (text === '') throw new UsageError(`--${spec.input} is empty`);
-  return { head, ids: null, text };
+  return { head, ids: null, idGroup: '', text };
 }
 
 /**
@@ -199,6 +212,27 @@ async function boundedLookup(lookup, timeoutMs) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * The summary: an id event's normalised ticket title, else the given text.
+ *
+ * @param {{ ids: string[] | null, text: string }} parsed
+ * @param {object} config resolved config
+ * @param {{ lookupTitleImpl: typeof lookupTicketTitle, lookupTimeoutMs: number }} lookup
+ * @returns {Promise<string>}
+ */
+async function resolveSummary(
+  parsed,
+  config,
+  { lookupTitleImpl, lookupTimeoutMs },
+) {
+  if (!parsed.ids) return parsed.text;
+  const raw = await boundedLookup(
+    () => lookupTitleImpl(parsed.ids[0], config),
+    lookupTimeoutMs,
+  );
+  return normaliseTicketTitle(raw);
 }
 
 /**
@@ -248,15 +282,11 @@ export async function runSessionTitle(
     );
     return 0;
   }
-  let { text } = parsed;
-  if (parsed.ids) {
-    const raw = await boundedLookup(
-      () => lookupTitleImpl(parsed.ids[0], config),
-      lookupTimeoutMs,
-    );
-    text = normaliseTicketTitle(raw);
-  }
-  const title = fit(parsed.head, text, parsed.ids ? formatIds(parsed.ids) : '');
+  const summary = await resolveSummary(parsed, config, {
+    lookupTitleImpl,
+    lookupTimeoutMs,
+  });
+  const title = fit(parsed, summary);
   stdout.write(`${JSON.stringify({ title, apply: true })}\n`);
   return 0;
 }
