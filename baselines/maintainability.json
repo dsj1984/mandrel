@@ -2000,7 +2000,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/run-session-title.js",
-      "mi": 102.401
+      "mi": 104.408
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/close-note.js",
