@@ -55,6 +55,10 @@
       "mi": 105.768
     },
     {
+      "path": ".agents/scripts/check-comment-citations.js",
+      "mi": 98.514
+    },
+    {
       "path": ".agents/scripts/check-context-budget.js",
       "mi": 93.145
     },
@@ -847,6 +851,14 @@
       "mi": 116.894
     },
     {
+      "path": ".agents/scripts/lib/comment-citations.js",
+      "mi": 99.261
+    },
+    {
+      "path": ".agents/scripts/lib/comment-scan.js",
+      "mi": 98.086
+    },
+    {
       "path": ".agents/scripts/lib/config-resolver.js",
       "mi": 99.529
     },
@@ -881,6 +893,10 @@
     {
       "path": ".agents/scripts/lib/config/commands.js",
       "mi": 112.058
+    },
+    {
+      "path": ".agents/scripts/lib/config/comment-citation-install.js",
+      "mi": 118.229
     },
     {
       "path": ".agents/scripts/lib/config/defaults.js",
@@ -1907,6 +1923,10 @@
       "mi": 109.796
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-owned-rules.js",
+      "mi": 100.407
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/callers-context.js",
       "mi": 100.514
     },
@@ -1937,6 +1957,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/degraded-gates.js",
       "mi": 106.881
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/finding-families.js",
+      "mi": 110.616
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/finding-identity.js",
@@ -2253,6 +2277,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
       "mi": 103.264
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
+      "mi": 107.001
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-first.js",
