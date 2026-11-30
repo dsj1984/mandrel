@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, afterEach, before, describe, it } from 'node:test';
 
 import { NOTIFICATIONS_DEFAULTS } from '../../../.agents/scripts/lib/config/github.js';
-import { renderBlockedAlert } from '../../../.agents/scripts/lib/notifications/blocked-alert.js';
+import { dispatchBlockedAlert } from '../../../.agents/scripts/lib/notifications/blocked-alert.js';
 import {
   eventSeverity,
   renderTransitionMessage,
@@ -169,9 +169,21 @@ describe('blocked transition under the default allowlists', () => {
   });
 });
 
-describe('renderBlockedAlert', () => {
-  it('orders every part and builds the issue URL', () => {
-    const text = renderBlockedAlert({
+describe('blocked alert message', () => {
+  async function renderBlockedAlert({ ticket, block, github = {} }) {
+    const sent = [];
+    await dispatchBlockedAlert({
+      notify: async (_id, payload) => sent.push(payload),
+      ticketId: ticket.id,
+      ticketSnapshot: { title: ticket.title },
+      opts: { block, config: { github } },
+      provider: {},
+    });
+    return sent[0].message;
+  }
+
+  it('orders every part and builds the issue URL', async () => {
+    const text = await renderBlockedAlert({
       ticket: { id: 7, title: 'T'.repeat(100) },
       block: {
         reason: 'review-cap',
@@ -187,20 +199,38 @@ describe('renderBlockedAlert', () => {
     );
   });
 
-  it('omits absent parts and the URL without owner and repo', () => {
+  it('omits absent parts and the URL without owner and repo', async () => {
     assert.equal(
-      renderBlockedAlert({ ticket: { id: 7 }, github: { repo: 'r' } }),
+      await renderBlockedAlert({ ticket: { id: 7 }, github: { repo: 'r' } }),
       'Story blocked',
     );
   });
 
-  it('collapses, strips and caps caller text', () => {
-    const text = renderBlockedAlert({
+  it('collapses, strips and caps caller text', async () => {
+    const text = await renderBlockedAlert({
       ticket: { id: 7 },
       block: { reason: `a\n\tb\u0001c${'x'.repeat(300)}` },
     });
     assert.ok(text.startsWith('Story blocked · reason: a bc'));
     assert.equal(text.length, 'Story blocked · reason: '.length + 200);
+  });
+
+  it('resolves the issue URL from the repo config when the caller passes none', async () => {
+    const sent = [];
+    await dispatchBlockedAlert({
+      notify: async (_id, payload, opts) => sent.push({ payload, opts }),
+      ticketId: 7,
+      ticketSnapshot: { title: 'T' },
+      opts: { block: { reason: 'r' } },
+      provider: {},
+    });
+    const { owner, repo } = sent[0].opts.config.github;
+    assert.ok(owner && repo);
+    assert.ok(
+      sent[0].payload.message.includes(
+        `https://github.com/${owner}/${repo}/issues/7`,
+      ),
+    );
   });
 });
 

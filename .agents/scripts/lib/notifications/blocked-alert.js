@@ -36,7 +36,7 @@ function labelled(label, value) {
  * }} args
  * @returns {string} Each part omitted when absent.
  */
-export function renderBlockedAlert({ ticket, block = {}, github = {} }) {
+function renderBlockedAlert({ ticket, block = {}, github = {} }) {
   const title = ticket.title ? ` — ${ticket.title.slice(0, TITLE_CAP)}` : '';
   return [
     `Story blocked${title}`,
@@ -50,7 +50,14 @@ export function renderBlockedAlert({ ticket, block = {}, github = {} }) {
     .join(' · ');
 }
 
-function alertPayload(ticketId, ticketSnapshot, opts) {
+/** Block sites rarely carry config; the issue URL needs `github.owner`/`repo`. */
+async function alertConfig(opts) {
+  if (opts.config) return opts.config;
+  const { resolveConfig } = await import('../config-resolver.js');
+  return resolveConfig();
+}
+
+function alertPayload(ticketId, ticketSnapshot, opts, config) {
   const block = opts.block ?? {};
   const phase = sanitizeBlockText(block.phase);
   return {
@@ -58,12 +65,18 @@ function alertPayload(ticketId, ticketSnapshot, opts) {
     message: renderBlockedAlert({
       ticket: { id: ticketId, title: ticketSnapshot?.title },
       block,
-      github: opts.config?.github,
+      github: config?.github,
     }),
     event: 'state-transition',
     level: 'story',
     ...(phase ? { phase } : {}),
   };
+}
+
+async function sendAlert(notify, { ticketId, ticketSnapshot, opts, provider }) {
+  const config = await alertConfig(opts);
+  const payload = alertPayload(ticketId, ticketSnapshot, opts, config);
+  await notify(ticketId, payload, { skipComment: true, provider, config });
 }
 
 /**
@@ -81,11 +94,7 @@ export async function dispatchBlockedAlert({
   provider,
 }) {
   try {
-    await notify(ticketId, alertPayload(ticketId, ticketSnapshot, opts), {
-      skipComment: true,
-      provider,
-      config: opts.config,
-    });
+    await sendAlert(notify, { ticketId, ticketSnapshot, opts, provider });
   } catch (err) {
     Logger.warn(
       `[Ticketing] blocked alert failed for #${ticketId}: ${err?.message ?? err}`,
