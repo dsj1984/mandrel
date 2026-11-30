@@ -2073,6 +2073,16 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
     });
   }
 
+  function noAutoMergeGh() {
+    return makeFakeGh((args) => {
+      if (args[1] === 'list') return [];
+      if (args[1] === 'create')
+        return 'https://github.com/owner/repo/pull/999\n';
+      if (args[1] === 'merge') throw new Error('auto-merge is not allowed');
+      throw new Error(`unexpected gh: ${args.join(' ')}`);
+    });
+  }
+
   function happyMocks(t) {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     mockCloseValidation(t, defaultCloseValidationMock());
@@ -2100,16 +2110,32 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
     });
   }
 
-  it('fires one story-closing dispatch on the success path', async (t) => {
+  it('sends no story-closing dispatch when auto-merge is armed', async (t) => {
     happyMocks(t);
     const calls = [];
-    await runWithNotify({
-      tag: 'notify-happy',
-      story: { id: 999, state: 'open', title: 'Notify happy', labels: [] },
+    const { result } = await runWithNotify({
+      tag: 'notify-armed',
+      story: { id: 998, state: 'open', title: 'Notify armed', labels: [] },
       fakeNotify: async (ticketId, payload) =>
         calls.push({ ticketId, payload }),
     });
 
+    assert.equal(result.autoMergeEnabled, true);
+    assert.equal(calls.length, 0);
+  });
+
+  it('fires one high story-closing dispatch when the operator must merge', async (t) => {
+    happyMocks(t);
+    const calls = [];
+    const { result } = await runWithNotify({
+      tag: 'notify-happy',
+      story: { id: 999, state: 'open', title: 'Notify happy', labels: [] },
+      fakeNotify: async (ticketId, payload) =>
+        calls.push({ ticketId, payload }),
+      gh: noAutoMergeGh(),
+    });
+
+    assert.equal(result.autoMergeEnabled, false);
     assert.equal(calls.length, 1);
     const [{ ticketId, payload }] = calls;
     assert.equal(ticketId, 999);
@@ -2118,7 +2144,7 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
     // confirm-merge once the PR merge is confirmed.
     assert.equal(payload.event, 'story-closing');
     assert.equal(payload.level, 'story');
-    assert.equal(payload.severity, 'medium');
+    assert.equal(payload.severity, 'high');
     assert.match(payload.message, /Story #999/);
     assert.match(payload.message, /agent::closing/);
   });
@@ -2155,6 +2181,7 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
       story: { id: 1001, state: 'open', title: 'Label fail', labels: [] },
       updateThrows: true,
       fakeNotify: async (...args) => calls.push(args),
+      gh: noAutoMergeGh(),
     });
 
     assert.equal(success, true);
@@ -2169,10 +2196,11 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
       fakeNotify: async () => {
         throw new Error('webhook offline');
       },
+      gh: noAutoMergeGh(),
     });
 
     assert.equal(success, true);
-    assert.equal(result.autoMergeEnabled, true);
+    assert.equal(result.autoMergeEnabled, false);
   });
 });
 

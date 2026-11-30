@@ -52,6 +52,11 @@ export function degradedReason(err) {
   return `provider-error: ${redactErrorMessage(line).slice(0, 300)}`;
 }
 
+/** `story-merged` already pings a landing; mirroring `landed` would double it. */
+function isMirrored(event) {
+  return event.kind !== 'landed';
+}
+
 /**
  * @param {{ provider: object, config: object, notifyFn?: Function, now?: () => Date }} deps
  * @returns {{ adapter: string, publish: Function, publishOnce: Function, poll: Function }}
@@ -84,6 +89,7 @@ export function createChannel({
 
   /** Best-effort: the comment is the event, the webhook only mirrors it. */
   async function mirror(issueId, event) {
+    if (!isMirrored(event)) return;
     const link = event.link ? ` — ${event.link}` : '';
     try {
       await notifyFn(

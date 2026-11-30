@@ -508,6 +508,29 @@ describe('the webhook mirror', () => {
     assert.equal(provider.comments.length, 1);
   });
 
+  it('posts a landed event but leaves its ping to story-merged', async () => {
+    const sent = [];
+    const provider = makeChannelProvider();
+    const channel = createChannel({
+      provider,
+      config: makeChannelConfig({ webhookEvents: ['coordination'] }),
+      notifyFn: recordingNotify(sent),
+    });
+    await channel.publish({ kind: 'landed', summary: 'Landed', storyId: 7 });
+    assert.equal(provider.comments.length, 1);
+    assert.equal(sent.length, 0);
+    await channel.publish({
+      kind: 'base-red',
+      summary: 'main red',
+      storyId: 7,
+    });
+    assert.equal(sent.length, 1);
+    assert.match(
+      JSON.parse(sent[0].options.body).text,
+      /coordination base-red/,
+    );
+  });
+
   it('sends nothing when coordination is off the webhook allowlist', async () => {
     const sent = [];
     const channel = createChannel({
