@@ -205,7 +205,6 @@ async function boundedLookup(lookup, timeoutMs) {
   let timer;
   const timeout = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), timeoutMs);
-    timer.unref?.();
   });
   try {
     return await Promise.race([lookup().catch(() => null), timeout]);
