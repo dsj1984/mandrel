@@ -1351,6 +1351,10 @@
       "mi": 97.764
     },
     {
+      "path": ".agents/scripts/lib/notifications/blocked-alert.js",
+      "mi": 106.611
+    },
+    {
       "path": ".agents/scripts/lib/notifications/notifier.js",
       "mi": 114.807
     },
