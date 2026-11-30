@@ -1,15 +1,7 @@
 /** The review stage: the held review, started early and awaited last. */
 
-import { getAcceptanceEval } from '../../config/acceptance-eval.js';
-import { effectiveCap } from '../acceptance-eval-decision.js';
-import { earlierCriticals } from '../review-history.js';
-import {
-  blocked,
-  creditSkip,
-  fixRequired,
-  HANDOFF_STATUS,
-  ran,
-} from './shared.js';
+import { criticalStop } from './review-cap.js';
+import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
 
 /**
  * @param {object} ctx
@@ -37,54 +29,7 @@ function haltedReview(ctx, deposit, depositPath) {
       evidence,
     );
   }
-  return criticalStop(ctx, evidence);
-}
-
-/** The CRITICAL halt, `blocked` once its round reaches the cap. */
-function criticalStop(ctx, evidence) {
-  const history = ctx.readReviewHistory(ctx.storyId, { config: ctx.config });
-  const round = Math.max(1, criticalRounds(history));
-  const cap = effectiveCap(getAcceptanceEval(ctx.config).maxRounds);
-  ctx.reviewRound = { round, cap };
-  if (round >= cap) {
-    return blocked(
-      'review',
-      'review-cap',
-      capDetail(history, round, cap),
-      evidence,
-    );
-  }
-  return fixRequired(
-    'review',
-    'held review found a CRITICAL — fix, commit, re-run the handoff',
-    { ...evidence, cause: 'review-critical' },
-  );
-}
-
-/** Runs holding a CRITICAL that survived grounding, verification and override. */
-function criticalRounds({ runs, overridden }) {
-  const cleared = new Set(overridden);
-  const surviving = (f) =>
-    f?.severity === 'critical' &&
-    !f.unverified &&
-    !f.ungrounded &&
-    !cleared.has(f.id);
-  return runs.filter(
-    (run) => Array.isArray(run?.findings) && run.findings.some(surviving),
-  ).length;
-}
-
-/** The cap stop's friction text, naming each open CRITICAL. */
-function capDetail(history, round, cap) {
-  const titles = earlierCriticals(history)
-    .filter((e) => e.status === 'open')
-    .map((e) => `- ${e.finding.title ?? e.id}`);
-  return [
-    `held review still CRITICAL at round ${round} of ${cap} (delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
-    ...(titles.length > 0
-      ? titles
-      : ['- (none recorded in the review history)']),
-  ].join('\n');
+  return criticalStop(ctx, deposit, evidence);
 }
 
 /** @param {object} ctx @returns {Promise<StepResult>} */
@@ -175,12 +120,27 @@ export function reviewRoundEnvelope(ctx) {
   return ctx.reviewRound ? { reviewRound: ctx.reviewRound } : {};
 }
 
-/** A worker cannot fix a blocked review, so it outranks a fixable stop. */
+/**
+ * A worker cannot fix a blocked review, so it outranks a fixable stop. A
+ * review CRITICAL beside another fixable stop leads it: the round it spent
+ * is one the worker sees, and one fix commit can cover both.
+ */
 export function outrankingStop(stop, review) {
   const outranks =
     review?.stop === HANDOFF_STATUS.BLOCKED && stop?.stop !== review.stop;
-  return outranks ? review : stop;
+  if (outranks) return review;
+  return reviewLeads(stop, review)
+    ? {
+        ...review,
+        detail: `${review.detail}\nalso: ${stop.name}: ${stop.detail}`,
+      }
+    : stop;
 }
+
+const reviewLeads = (stop, review) =>
+  review?.cause === 'review-critical' &&
+  stop?.stop === HANDOFF_STATUS.FIX_REQUIRED &&
+  stop.name !== 'review';
 
 /** Append the settled review unless a step already recorded it. */
 export function appendReview(steps, review) {
