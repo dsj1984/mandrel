@@ -2982,12 +2982,9 @@
       "isCommandExcluded": 2
     },
     ".agents/scripts/lib/comment-citations.js": {
-      "<anon blockCitations/filter(entry)#0>": 1,
-      "<anon blockCitations/map(entry,match)#0>": 1,
       "<anon blockCitations/map(hit)#0/starts.filter(s)#0>": 1,
       "<anon blockCitations/map(hit)#0>": 1,
       "<anon citationPatterns/externalIds.map(src)#0>": 1,
-      "<anon clip(s)#0>": 1,
       "<anon findCitations/blocks.filter(b)#0/b.some(e)#0>": 1,
       "<anon findCitations/blocks.filter(b)#0>": 2,
       "<anon findCitations/flatMap(b)#0>": 1,
@@ -2996,7 +2993,6 @@
       "<anon matchesIn/hits.sort(a,b)#0>": 2,
       "<anon scanCommentCitations/candidates.filter(f)#0>": 1.001467411720511,
       "<anon scanCommentCitations/filter(f)#0>": 1.001467411720511,
-      "addedLinesByFile": 6,
       "blockCitations": 3,
       "citationPatterns": 1,
       "commentRulesSentence": 2,
@@ -8022,7 +8018,6 @@
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
       "<anon backedBy(families)#0/(f)#0>": 1,
       "<anon backedBy(families)#0>": 1,
-      "<anon criticalRounds/counts(f)#0>": 3,
       "<anon criticalRounds/runs.filter(run)#0>": 2,
       "<anon openList(history)#0>": 2,
       "<anon surviving(f)#0>": 3,
@@ -8041,7 +8036,6 @@
     },
     ".agents/scripts/lib/orchestration/story-handoff/review.js": {
       "<anon appendReview/steps.some(s)#0>": 1,
-      "<anon reviewLeads(stop,review)#0>": 3,
       "<anon startReview/catch(err)#0>": 1.008,
       "<anon startReview/then(result)#0>": 1.008,
       "appendReview": 3,
