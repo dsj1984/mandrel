@@ -32,7 +32,7 @@ const DEFAULT_ARGV = (id) => [
   '--session-id',
   '{sessionId}',
   '--name',
-  `◑ (#${id})`,
+  `◑ #${id}`,
   '--output-format',
   'stream-json',
   '--verbose',

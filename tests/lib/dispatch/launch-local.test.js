@@ -68,7 +68,7 @@ describe('launchLocal', () => {
       '--session-id',
       'sess-1',
       '--name',
-      '◑ (#42)',
+      '◑ #42',
       '--output-format',
       'stream-json',
       '--verbose',

@@ -25,23 +25,24 @@ A workflow step names an event; the title itself is built only by
 
 ```bash
 node .agents/scripts/session-title.js --event deliver --ids 6211
-# {"title":"◑ Session titles name the work: <glyph> <status>… (#6211)","apply":true}
+# {"title":"◑ #6211: Session titles name the work: <glyph> <status>…","apply":true}
 ```
 
-Every title reads `<glyph> <summary> (<ids>)`. Audit, QA and orchestrate runs
+Every title reads `<glyph> <ids>: <summary>`, ids first so a sidebar that
+cuts the title on the right keeps them. Audit, QA and orchestrate runs
 add one noun after the glyph, because a lens or surface name alone does not say
 which workflow is running:
 
 | Event | Input | Title |
 | --- | --- | --- |
 | `plan-seed` | `--summary` | `○ <summary>` |
-| `plan-ticket` | `--ids` | `○ <ticket title> (<ids>)` |
-| `planned` | `--ids` | `◔ <ticket title> (<ids>)` |
-| `deliver` | `--ids` | `◑ <ticket title> (<ids>)` |
+| `plan-ticket` | `--ids` | `○ <ids>: <ticket title>` |
+| `planned` | `--ids` | `◔ <ids>: <ticket title>` |
+| `deliver` | `--ids` | `◑ <ids>: <ticket title>` |
 | `deliver-prompt` | `--summary` | `◑ <summary>` |
-| `landing` | `--ids` | `◕ <ticket title> (<ids>)` |
-| `delivered` | `--ids` | `● <ticket title> (<ids>)` |
-| `blocked` | `--ids` | `⊗ <ticket title> (<ids>)` |
+| `landing` | `--ids` | `◕ <ids>: <ticket title>` |
+| `delivered` | `--ids` | `● <ids>: <ticket title>` |
+| `blocked` | `--ids` | `⊗ <ids>: <ticket title>` |
 | `orchestrate` | none | `◑ Orchestrating` |
 | `audit` | `--lens` | `◑ Audit <lens>` |
 | `audited` | `--lens` | `● Audit <lens>` |
@@ -52,10 +53,10 @@ which workflow is running:
   Epic's own title when the id is an Epic), drops a Conventional-Commit
   `type(scope):` prefix and a trailing `(refs #…)`, and uses the rest as the
   summary. A failed or slow lookup (about 3 seconds) leaves the ids alone —
-  `◑ (#6211)` — and never fails the step. With titles disabled no
+  `◑ #6211`, with no colon — and never fails the step. With titles disabled no
   lookup runs.
-- **Ids.** One to three render `(#a #b #c)`; more render
-  `(#<min>–#<max>, <count>)`.
+- **Ids.** One to three render `#a #b #c`; more render
+  `#<min>–#<max> (<count>)`. The colon follows only when a summary does.
 - **Length.** At most 60 characters. Only the summary is cut, at a word
   boundary with `…`; the glyph, any noun and the ids are always whole.
 
