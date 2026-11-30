@@ -582,12 +582,16 @@ describe('notify script', () => {
 
   it('aborts an attempt at its timeout, retries once, and resolves', async () => {
     const signals = [];
+    // AbortSignal.timeout's timer is unref'd; a real socket keeps the loop
+    // alive until it fires, so the fake holds a ref'd handle the same way.
     const hangingFetch = (_url, options) => {
       signals.push(options.signal);
+      const socket = setInterval(() => {}, 1000);
       return new Promise((_resolve, reject) => {
-        options.signal.addEventListener('abort', () =>
-          reject(options.signal.reason),
-        );
+        options.signal.addEventListener('abort', () => {
+          clearInterval(socket);
+          reject(options.signal.reason);
+        });
       });
     };
     await notify(
