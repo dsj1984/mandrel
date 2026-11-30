@@ -11,11 +11,11 @@ import {
   CITATION_PROMPT_CLAUSE,
   COMMENT_CITATION_SCOPE,
   citationPatterns,
-  commentCitationInstall,
   findCitations,
   scanCommentCitations,
   scanKind,
 } from '../../.agents/scripts/lib/comment-citations.js';
+import { commentCitationInstall } from '../../.agents/scripts/lib/config/comment-citation-install.js';
 import {
   copyGitRepo,
   makeGitTemplate,

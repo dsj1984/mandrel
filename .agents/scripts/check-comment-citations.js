@@ -9,10 +9,8 @@
 
 import { parseStandardCliArgs } from './lib/cli/standard-args.js';
 import { runAsCli } from './lib/cli-utils.js';
-import {
-  commentCitationInstall,
-  scanCommentCitations,
-} from './lib/comment-citations.js';
+import { scanCommentCitations } from './lib/comment-citations.js';
+import { commentCitationInstall } from './lib/config/comment-citation-install.js';
 import { resolveConfig } from './lib/config-resolver.js';
 
 const EXIT = Object.freeze({ clean: 0, findings: 1, usage: 2 });

@@ -10,14 +10,8 @@
  */
 
 import { tokenizeComments } from './comment-scan.js';
-import { getFirstChecks } from './config/handoff.js';
 import { gitSpawn } from './git-utils.js';
 import { generatedPaths } from './orchestration/review-providers/generated-diff.js';
-
-/** The checker id the finding-family registry binds to. */
-export const COMMENT_CITATIONS_CHECKER = 'comment-citations';
-
-const CHECKER_SCRIPT = /(?:^|[\\/])check-comment-citations\.js$/;
 
 const JS_FILE = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/;
 const HASH_FILE = /\.(?:sh|bash|py|rb|ya?ml|toml)$/;
@@ -186,31 +180,6 @@ export function findCitations(source, kind, opts = {}) {
   return blocks
     .filter((b) => !addedLines || b.some((e) => addedLines.has(e.line)))
     .flatMap((b) => blockCitations(b, patterns));
-}
-
-/**
- * The checker's install state: listed in `delivery.handoff.firstChecks`,
- * with the `--external-id` values that entry carries.
- *
- * @param {object|null|undefined} config
- * @returns {{ installed: boolean, externalIds: string[] }}
- */
-export function commentCitationInstall(config) {
-  const entry = getFirstChecks(config).find((c) =>
-    c.args.some((a) => CHECKER_SCRIPT.test(a)),
-  );
-  if (!entry) return { installed: false, externalIds: [] };
-  return { installed: true, externalIds: externalIdArgs(entry.args) };
-}
-
-/** @param {string[]} args */
-export function externalIdArgs(args) {
-  const ids = [];
-  args.forEach((arg, i) => {
-    if (arg === '--external-id' && i + 1 < args.length) ids.push(args[i + 1]);
-    else if (arg.startsWith('--external-id=')) ids.push(arg.slice(14));
-  });
-  return ids;
 }
 
 /** Added line numbers per new path, from a `-U0` diff. */
