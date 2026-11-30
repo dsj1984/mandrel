@@ -11,7 +11,7 @@ const TITLE_CAP = 80;
 const CONTROL_CHARS = /\p{Cc}/gu;
 
 /** Caller text bound for an external service: one line, redacted, capped. */
-export function sanitizeBlockText(value) {
+function sanitizeBlockText(value) {
   if (value === undefined || value === null) return '';
   const oneLine = String(value).replace(/\s+/g, ' ').replace(CONTROL_CHARS, '');
   return redactErrorMessage(oneLine).trim().slice(0, BLOCK_TEXT_CAP);
