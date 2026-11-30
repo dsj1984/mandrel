@@ -122,7 +122,9 @@ terminal envelope.
 ## Step 3 — Close and land (`single-story-close.js`)
 
 **The orchestrator's step** (§ Who owns which step), run in the **foreground**,
-serialized against sibling Stories:
+serialized against sibling Stories. An inline run titles the session
+`--event landing --ids <storyId>` as close starts
+([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)):
 
 ```bash
 node <main-repo>/.agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo> \
@@ -168,7 +170,9 @@ ends. Loop on the envelope's `status` (**digest § 6**) until `landed`:
    `agent::blocked`), a PR a human closed, a `capacity` /
    `unreproducible-tier` verdict filed with `--block`, or the third failure
    with the same fix shape ([`instructions.md` § 1.I](../../instructions.md)) — for the last two, flip
-   `agent::blocked` with `update-ticket-state.js` and say why.
+   `agent::blocked` with `update-ticket-state.js` and say why. When the
+   operator clears the block and tells this session to carry on, retitle
+   before the next command (§ Return contract).
 
 Internals, merge-wait budgets, the slow-CI **async** confirm mode, the
 `autoMerge` policy and every close flag: reference § Step 3.
@@ -183,8 +187,10 @@ shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
 
 **Inline run: title the end state here** — the top-level session only:
 `node .agents/scripts/session-title.js --event delivered --ids <storyId>` on
-`landed`, `--event blocked --ids <storyId>` on an operator pause
-([runbook](../../docs/runbooks/session-titles.md#applying-a-title)).
+`landed`, `--event blocked --ids <storyId>` on an operator pause. On an
+in-session resume after that pause, retitle `--event landing` inside close,
+`--event deliver` before it
+([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)).
 
 ## Steps 4–6 — Recovery (**recovery-only**) {#recover}
 

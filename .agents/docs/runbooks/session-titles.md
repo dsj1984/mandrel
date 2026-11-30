@@ -4,11 +4,16 @@ Plan, deliver, orchestrate, audit and QA runs retitle the host session as they
 progress, so an operator with several sessions open can read from the sidebar
 alone what each one is working on and what state it is in.
 
-| Glyph | State |
+The glyph is the stage. A ticket's title carries no status word: the circle
+fills as the ticket moves through its lifecycle.
+
+| Glyph | Stage |
 | --- | --- |
-| `○` | planning (stays `○` once the plan is saved) |
-| `◐` | in progress |
-| `●` | done |
+| `○` | planning |
+| `◔` | planned, ready to deliver |
+| `◑` | delivering (also any in-progress audit, QA or orchestrate run) |
+| `◕` | landing: close's gates, review, PR, CI and merge wait |
+| `●` | delivered (also a finished audit or QA run) |
 | `⊗` | blocked |
 
 No other glyph is ever emitted.
@@ -20,38 +25,59 @@ A workflow step names an event; the title itself is built only by
 
 ```bash
 node .agents/scripts/session-title.js --event deliver --ids 6211
-# {"title":"◐ Delivering Session titles name the work… (#6211)","apply":true}
+# {"title":"◑ Session titles name the work: <glyph> <status>… (#6211)","apply":true}
 ```
 
-Every title reads `<glyph> <status> <summary> (<ids>)`:
+Every title reads `<glyph> <summary> (<ids>)`. Audit, QA and orchestrate runs
+add one noun after the glyph, because a lens or surface name alone does not say
+which workflow is running:
 
 | Event | Input | Title |
 | --- | --- | --- |
-| `plan-seed` | `--summary` | `○ Planning <summary>` |
-| `plan-ticket` | `--ids` | `○ Planning <ticket title> (<ids>)` |
-| `planned` | `--ids` | `○ Planned <ticket title> (<ids>)` |
-| `deliver` | `--ids` | `◐ Delivering <ticket title> (<ids>)` |
-| `deliver-prompt` | `--summary` | `◐ Delivering <summary>` |
-| `delivered` | `--ids` | `● Delivered <ticket title> (<ids>)` |
-| `blocked` | `--ids` | `⊗ Blocked <ticket title> (<ids>)` |
-| `orchestrate` | none | `◐ Orchestrating` |
-| `audit` | `--lens` | `◐ Auditing <lens>` |
-| `audited` | `--lens` | `● Audited <lens>` |
-| `qa` | `--summary` | `◐ QA <summary>` |
-| `qa-done` | `--summary` | `● QA done <summary>` |
+| `plan-seed` | `--summary` | `○ <summary>` |
+| `plan-ticket` | `--ids` | `○ <ticket title> (<ids>)` |
+| `planned` | `--ids` | `◔ <ticket title> (<ids>)` |
+| `deliver` | `--ids` | `◑ <ticket title> (<ids>)` |
+| `deliver-prompt` | `--summary` | `◑ <summary>` |
+| `landing` | `--ids` | `◕ <ticket title> (<ids>)` |
+| `delivered` | `--ids` | `● <ticket title> (<ids>)` |
+| `blocked` | `--ids` | `⊗ <ticket title> (<ids>)` |
+| `orchestrate` | none | `◑ Orchestrating` |
+| `audit` | `--lens` | `◑ Audit <lens>` |
+| `audited` | `--lens` | `● Audit <lens>` |
+| `qa` | `--summary` | `◑ QA <summary>` |
+| `qa-done` | `--summary` | `● QA <summary>` |
 
 - **Ticket title.** An `--ids` event looks up the first id's ticket title (an
   Epic's own title when the id is an Epic), drops a Conventional-Commit
   `type(scope):` prefix and a trailing `(refs #…)`, and uses the rest as the
   summary. A failed or slow lookup (about 3 seconds) leaves the ids alone —
-  `◐ Delivering (#6211)` — and never fails the step. With titles disabled no
+  `◑ (#6211)` — and never fails the step. With titles disabled no
   lookup runs.
 - **Ids.** One to three render `(#a #b #c)`; more render
   `(#<min>–#<max>, <count>)`.
 - **Length.** At most 60 characters. Only the summary is cut, at a word
-  boundary with `…`; the glyph, status and ids are always whole.
+  boundary with `…`; the glyph, any noun and the ids are always whole.
 
 `node .agents/scripts/session-title.js --help` prints the same table.
+
+## When the stage changes
+
+A delivery retitles on every stage change, not only at its end:
+
+- **Delivering → landing.** An inline Story titles `landing` as close starts.
+  A one-Story `deliver-run.js` run carries the `landing` command in the beat
+  that hands back its close. A run of more than one Story stays `◑`
+  throughout, because its Stories implement and land at the same time.
+- **Blocked → back in progress.** When the operator clears a block and the
+  same session carries on, it retitles before its next command: `landing`
+  when it resumes inside close, `deliver` before it. A `deliver-run.js` beat
+  carries the `deliver` command on the first beat after a block clears.
+  Re-invoking `/mandrel-deliver` titles `deliver` at the start, as always.
+- **Once per change.** A beat's `sessionTitle` is null while the stage holds,
+  so a run is not renamed every beat. `delivered` and `blocked` repeat on each
+  beat while they hold. The last emitted event lives in the run directory's
+  `session-title.json`; a missing or unreadable file reads as no prior title.
 
 ## Applying a title
 
@@ -88,7 +114,8 @@ When the desktop app asks before renaming:
 
 | Symptom | Cause | What happens |
 | --- | --- | --- |
-| The run finished but the title still says `◐` | The end-state rename was skipped | `deliver-run.js` beats carry `sessionTitle`, the end-state command, so a multi-Story run titles from the envelope it already reads; an inline run titles at `deliver-story.md` § Return contract |
+| The run finished but the title still says `◑` or `◕` | The end-state rename was skipped | `deliver-run.js` beats carry `sessionTitle`, the stage-change command, so a multi-Story run titles from the envelope it already reads; an inline run titles at `deliver-story.md` § Return contract |
+| The block was cleared but the title still says `⊗` | The session resumed without retitling | Retitle per § When the stage changes; `deliver-story.md` § Drive to merge carries the step |
 | The app asked to approve the title | The current title was set by hand | Approve it, or keep your title — a declined rename is ignored |
 | An unattended session keeps its old title | Nobody can approve replacing a hand-set title | The app declines; the run carries on |
 | The call failed with an unknown tool | The rename tool was called before it was loaded | Load it with `ToolSearch` first (above) |
