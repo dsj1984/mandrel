@@ -3207,6 +3207,7 @@
       "createChannel/poll": 5,
       "createChannel/publish": 4,
       "degradedReason": 1,
+      "mirrorEventName": 2,
       "publishEvent": 4
     },
     ".agents/scripts/lib/coordination/event.js": {
@@ -8575,7 +8576,8 @@
     ".agents/scripts/lib/single-story/story-merged-notify.js": {
       "fireStoryClosingNotify": 2,
       "flipLabel": 1,
-      "flipLabelAndNotify": 2
+      "flipLabelAndNotify": 2,
+      "needsClosingPing": 2
     },
     ".agents/scripts/lib/skills/parse-skill.js": {
       "extractFrontmatterBlock": 5.626074074074074,
