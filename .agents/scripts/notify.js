@@ -65,7 +65,52 @@ function buildWebhookPayload({
   return JSON.stringify(envelope);
 }
 
-async function sendWebhook(url, payloadBody, fetchImpl = globalThis.fetch) {
+const WEBHOOK_TIMEOUT_MS = 5000;
+const WEBHOOK_RETRY_DELAY_MS = 500;
+const LOG_BODY_CAP = 200;
+
+/** The host only: path, query and userinfo can carry the webhook secret. */
+function webhookHost(url) {
+  try {
+    return new URL(url).host || '<invalid-url>';
+  } catch {
+    return '<invalid-url>';
+  }
+}
+
+function scrubUrl(text, url) {
+  return String(text).split(url).join(webhookHost(url));
+}
+
+function isRetryableStatus(status) {
+  return status === 429 || status >= 500;
+}
+
+async function attemptWebhook(url, init, fetchImpl, timeoutMs) {
+  try {
+    const res = await fetchImpl(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.ok) return { retry: false };
+    const body =
+      typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+    Logger.warn(
+      `[Notify] Webhook returned ${res.status}: ${scrubUrl(body, url).slice(0, LOG_BODY_CAP)}`,
+    );
+    return { retry: isRetryableStatus(res.status) };
+  } catch (err) {
+    Logger.warn(
+      `[Notify] Failed to send webhook: ${scrubUrl(err?.message ?? err, url)}`,
+    );
+    return { retry: true };
+  }
+}
+
+async function sendWebhook(url, payloadBody, opts = {}) {
+  const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
+  const timeoutMs = opts.timeoutMs ?? WEBHOOK_TIMEOUT_MS;
+  const retryDelayMs = opts.retryDelayMs ?? WEBHOOK_RETRY_DELAY_MS;
   const headers = { 'Content-Type': 'application/json' };
   const webhookSecret = process.env.WEBHOOK_SECRET;
   if (webhookSecret) {
@@ -74,20 +119,11 @@ async function sendWebhook(url, payloadBody, fetchImpl = globalThis.fetch) {
       .digest('hex');
     headers['X-Signature-256'] = `sha256=${signature}`;
   }
-  try {
-    const res = await fetchImpl(url, {
-      method: 'POST',
-      headers,
-      body: payloadBody,
-    });
-    if (!res.ok) {
-      Logger.warn(
-        `[Notify] Webhook returned ${res.status}: ${await res.text().catch(() => '')}`,
-      );
-    }
-  } catch (err) {
-    Logger.warn(`[Notify] Failed to send webhook: ${err.message}`);
-  }
+  const init = { method: 'POST', headers, body: payloadBody };
+  const first = await attemptWebhook(url, init, fetchImpl, timeoutMs);
+  if (!first.retry) return;
+  await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+  await attemptWebhook(url, init, fetchImpl, timeoutMs);
 }
 
 /**
@@ -106,8 +142,11 @@ async function sendWebhook(url, payloadBody, fetchImpl = globalThis.fetch) {
  *   webhookUrl?: string|null,
  *   skipComment?: boolean,
  *   fetchImpl?: typeof fetch,
+ *   timeoutMs?: number,
+ *   retryDelayMs?: number,
  * }} [opts] - `skipComment` suppresses the comment for writers that already
- *   posted the ticket-side body.
+ *   posted the ticket-side body. Each webhook attempt is bounded by
+ *   `timeoutMs`; a 429, 5xx, timeout or network error retries once.
  */
 export async function notify(ticketId, payload, opts = {}) {
   const config = opts.config || resolveConfig();
@@ -157,8 +196,10 @@ async function fireWebhook(opts, payload) {
     );
     return;
   }
-  Logger.info(`[Notify] Firing webhook (${payload.event}) to ${webhookUrl}...`);
-  await sendWebhook(webhookUrl, buildWebhookPayload(payload), opts.fetchImpl);
+  Logger.info(
+    `[Notify] Firing webhook (${payload.event}) to host ${webhookHost(webhookUrl)}...`,
+  );
+  await sendWebhook(webhookUrl, buildWebhookPayload(payload), opts);
 }
 
 const NOTIFY_USAGE_ERROR =
