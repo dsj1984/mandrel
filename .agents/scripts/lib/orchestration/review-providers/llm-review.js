@@ -51,6 +51,12 @@ export function resolveLlmReviewDelegate(deps = {}) {
   return DELEGATE_BY_CLI[cli] ?? null;
 }
 
+/** The delegate's own preflight, when it declares one. */
+const preflightOf = (delegate) =>
+  typeof delegate.preflight === 'function'
+    ? { preflight: () => delegate.preflight() }
+    : {};
+
 /**
  * @param {{
  *   probeClaudeFn?: () => boolean,
@@ -60,7 +66,11 @@ export function resolveLlmReviewDelegate(deps = {}) {
  *   logger?: { info?: Function, warn?: Function },
  * }} [deps] - the `create*Fn` seams build the chosen delegate; it is handed
  *   a pre-passed probe so the CLI is not probed twice.
- * @returns {ReviewProvider & { delegate: string, getDegradations: () => GateDegradation[] }}
+ * @returns {ReviewProvider & {
+ *   delegate: string,
+ *   getDegradations: () => GateDegradation[],
+ *   preflight?: () => Promise<object>,
+ * }} - `preflight` only when the delegate declares one.
  */
 export function createLlmReviewProvider(deps = {}) {
   const chosen = resolveLlmReviewDelegate(deps);
@@ -85,6 +95,7 @@ export function createLlmReviewProvider(deps = {}) {
         ? delegate.getDegradations()
         : [];
     },
+    ...preflightOf(delegate),
   };
 }
 

@@ -286,6 +286,20 @@ default) never halts. `block` halts handoff and close on any
 unless re-run with `--override-review-block "<reason>"`. `context-reduced`
 never halts.
 
+Under `block`, `single-story-init.js` asks the same question before any work
+starts (`review-readiness.js`), after the Story is read and before the lease,
+so a stop leaves no lease, label, branch or worktree; `--dry-run` runs it too.
+It builds the chain the review would, and stops on an applicable optional
+entry the factory skipped as unavailable, or on a provider whose own
+`preflight()` (the `code-review` provider's `claude auth status --json`
+check, forwarded by `llm-review`) reports the CLI logged out. The stop names
+the provider, the cause and the same fix the handoff's halt names. A
+preflight that cannot run (timeout, spawn error, unparseable output) warns
+and init continues. Known limit: the probe makes no model call, so an OAuth
+token that `claude auth status` reports as logged in but the API then
+rejects (`401 OAuth access token has expired`) passes it, and the handoff
+still halts on that Story.
+
 ### Story scope runs no lens pass
 
 Close runs **no** audit-lens pass of its own (Story #5416 retired it: it
