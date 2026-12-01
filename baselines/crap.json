@@ -7384,6 +7384,7 @@
       "maybeUpdateBehindPr": 1,
       "readAutoMergeArmed": 3,
       "readAutoMergeEnabledAt": 1,
+      "readMergeQueueMembership": 5,
       "readPrWaitProbe": 1,
       "readString": 3,
       "withGhTimeout": 1
