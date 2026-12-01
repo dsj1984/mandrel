@@ -15,6 +15,14 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.134.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.133.0...mandrel-v2.134.0) (2026-12-01)
+
+
+### Added
+
+* block the held review on a CRITICAL that survives its fixes, not on a count of rounds that each found something new ([#6222](https://github.com/dsj1984/mandrel/issues/6222)) ([#6225](https://github.com/dsj1984/mandrel/issues/6225)) ([40e62a7](https://github.com/dsj1984/mandrel/commit/40e62a70165a67d37323f44d24af4ef79003590e))
+* give the comment-citation rule a shipped deterministic checker that owns it end to end — handoff fast lane, review prompt, review cap and round accounting ([#6221](https://github.com/dsj1984/mandrel/issues/6221)) ([#6223](https://github.com/dsj1984/mandrel/issues/6223)) ([f6ce87e](https://github.com/dsj1984/mandrel/commit/f6ce87e8526df5a8d4aea1fb95cec5a51e1e123d))
+
 ## [2.133.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.132.0...mandrel-v2.133.0) (2026-11-30)
 
 
