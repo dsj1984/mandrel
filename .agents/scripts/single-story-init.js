@@ -44,6 +44,7 @@ import {
 } from './lib/orchestration/git-cleanup/phases/fast-forward.js';
 import { verifyRemote } from './lib/orchestration/remote-verifier.js';
 import { resolveSharedBaseRef } from './lib/orchestration/review-base-ref.js';
+import { probeReviewReadiness } from './lib/orchestration/review-providers/review-readiness.js';
 import {
   acquireStoryLease,
   releaseStoryLease,
@@ -85,6 +86,29 @@ function assertDepsInstalled(projectRoot) {
 }
 
 const progress = Logger.createProgress('single-story-init', { stderr: true });
+
+/**
+ * Under `delivery.codeReview.onNoVerdict: "block"`, stop before the lease when
+ * the handoff's review could not produce a verdict. Read-only, so it runs
+ * under --dry-run too; under `report` the probe returns without spawning.
+ *
+ * @param {{
+ *   config: object,
+ *   story: { labels: string[] },
+ *   storyId: number,
+ *   probe: typeof probeReviewReadiness,
+ * }} args
+ */
+async function assertReviewReady({ config, story, storyId, probe }) {
+  const readiness = await probe(config?.delivery?.codeReview, {
+    labels: story.labels,
+  });
+  if (readiness.outcome === 'off') return;
+  if (readiness.outcome === 'not-ready') {
+    throw new Error(`Story #${storyId}: ${readiness.message}`);
+  }
+  progress('REVIEW', readiness.message);
+}
 
 /**
  * @param {{ labels: string[], state: string }} story
@@ -652,6 +676,7 @@ export async function runSingleStoryInit({
   injectedProvisionWorktree = provisionWorktree,
   injectedBuildChecklist = buildStoryChecklist,
   injectedCoordination = {},
+  injectedReviewProbe = probeReviewReadiness,
 } = {}) {
   const parsed =
     storyIdParam !== undefined
@@ -707,6 +732,12 @@ export async function runSingleStoryInit({
     storyId,
     remote,
     dryRun,
+  });
+  await assertReviewReady({
+    config,
+    story,
+    storyId,
+    probe: injectedReviewProbe,
   });
 
   progress(
