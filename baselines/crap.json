@@ -5880,7 +5880,6 @@
     ".agents/scripts/lib/orchestration/light-suitability.js": {
       "<anon checkLightDiffBackstop/changedFiles.filter(f)#0>": 2,
       "<anon checkLightDiffBackstop/objections.map(objection)#0>": 1,
-      "<anon deriveUnwaivableRisk/shape.sensitiveClasses.filter(c)#0>": 2,
       "buildReceiptStoryTicket": 4,
       "checkLightDiffBackstop": 10,
       "deriveLightSuitability": 3,
