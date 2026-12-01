@@ -1351,8 +1351,8 @@ async function captureRefusalSignal({
   return { result, signal: { ...captured[0], source: 'framework' } };
 }
 
-const PUBLIC_API_RULES = {
-  sensitivePaths: { 'public-api': { filePatterns: ['**/api/**'] } },
+const SECURITY_RULES = {
+  sensitivePaths: { security: { filePatterns: ['**/auth/**'] } },
 };
 
 test('#5238 AC-2: the reason text the EMITTER wrote reaches the composed body', async () => {
@@ -1362,13 +1362,13 @@ test('#5238 AC-2: the reason text the EMITTER wrote reaches the composed body', 
     storyId: 4856,
     changedFiles: ['src/wide.js'],
     magnitude: { implFiles: 1, implLines: 99999 },
-    rules: PUBLIC_API_RULES,
+    rules: SECURITY_RULES,
   });
   const second = await captureRefusalSignal({
     storyId: 4857,
     changedFiles: ['src/wide.js'],
     magnitude: { implFiles: 1, implLines: 99999 },
-    rules: PUBLIC_API_RULES,
+    rules: SECURITY_RULES,
   });
 
   // The emitter's own wire shape: plural, and no singular key at all.
@@ -1392,18 +1392,18 @@ test('#5238 AC-2: the reason text the EMITTER wrote reaches the composed body', 
 
 test('#5238 AC-4: real refusals of different causes file separately, not as one recurrence', async () => {
   // The two occurrences behind the misleading consumer follow-up: a backstop
-  // run before the commit (empty diff) and a genuine public-api hit.
+  // run before the commit (empty diff) and a genuine sensitive-path hit.
   const emptyDiff = await captureRefusalSignal({
     storyId: 4856,
     changedFiles: [],
     magnitude: { implFiles: 1, implLines: 10 },
-    rules: PUBLIC_API_RULES,
+    rules: SECURITY_RULES,
   });
   const sensitive = await captureRefusalSignal({
     storyId: 4857,
-    changedFiles: ['src/api/routes.js'],
+    changedFiles: ['src/auth/session.js'],
     magnitude: { implFiles: 1, implLines: 10 },
-    rules: PUBLIC_API_RULES,
+    rules: SECURITY_RULES,
   });
 
   // Distinct categories, both under the shared stem so a `friction::` filter
