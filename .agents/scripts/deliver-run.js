@@ -531,20 +531,17 @@ export async function runDeliverRunBeat(
   );
 
   const exitCode = beatExitCode(tickExitCode, handoffIds);
-  // Only an exit-0 beat hands its ready[] out; ledgering any other would
-  // later misread an id never spawned as a stalled dispatch.
-  if (exitCode === 0) {
-    writeLedger(
-      {
-        ledgerPath,
-        runId,
-        stories: ids,
-        dispatched: ledgered,
-        ready: readyIds,
-      },
-      entryDeps,
-    );
-  }
+  ledgerHandout(
+    exitCode,
+    {
+      ledgerPath,
+      runId,
+      stories: ids,
+      dispatched: ledgered,
+      ready: readyIds,
+    },
+    entryDeps,
+  );
 
   return {
     envelope: {
@@ -600,6 +597,17 @@ function beatExitCode(tickExitCode, handoffIds) {
   return tickExitCode === BLOCKED_EXIT_CODE && handoffIds.length > 0
     ? 0
     : tickExitCode;
+}
+
+/**
+ * Only an exit-0 beat hands its ready[] out; ledgering any other would later
+ * misread an id never spawned as a stalled dispatch.
+ * @param {number} exitCode
+ * @param {Parameters<typeof writeLedger>[0]} entry
+ * @param {object} deps
+ */
+function ledgerHandout(exitCode, entry, deps) {
+  if (exitCode === 0) writeLedger(entry, deps);
 }
 
 /** Closed Stories owing the done flip; advisory, never gates `done`. */

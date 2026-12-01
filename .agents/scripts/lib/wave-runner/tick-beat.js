@@ -466,12 +466,8 @@ function probedBeatResult(
   });
 
   const done = [...doneIds].sort((a, b) => a - b);
-  const epilogueDue =
-    nodes.length > 0 &&
-    blockedIds.length === 0 &&
-    nodes.every((node) => doneIds.has(node.id));
-  const stuck =
-    envelope.ready.length === 0 && inFlight === 0 && confirmIds.length === 0;
+  const epilogueDue = isRunDone(nodes, doneIds, blockedIds);
+  const stuck = cannotMove(envelope, inFlight, confirmIds);
   return {
     envelope: {
       ...envelope,
@@ -504,4 +500,28 @@ function probedBeatResult(
 function blockedExitCode(blockedIds, envelope, exitCode, stuck) {
   if (blockedIds.length === 0 || envelope.cycleError) return exitCode;
   return stuck ? BLOCKED_EXIT_CODE : 0;
+}
+
+/**
+ * Every listed Story done; a blocked one never counts as done.
+ * @param {Array<{id: number}>} nodes
+ * @param {Set<number>} doneIds
+ * @param {number[]} blockedIds
+ * @returns {boolean}
+ */
+function isRunDone(nodes, doneIds, blockedIds) {
+  if (nodes.length === 0 || blockedIds.length > 0) return false;
+  return nodes.every((node) => doneIds.has(node.id));
+}
+
+/**
+ * @param {{ ready: number[] }} envelope
+ * @param {number} inFlight
+ * @param {number[]} confirmIds
+ * @returns {boolean} Nothing is ready, in flight or awaiting confirm.
+ */
+function cannotMove(envelope, inFlight, confirmIds) {
+  return (
+    envelope.ready.length === 0 && inFlight === 0 && confirmIds.length === 0
+  );
 }
