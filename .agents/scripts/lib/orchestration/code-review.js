@@ -461,7 +461,7 @@ async function carryForward({ findings, history, reviewInput, opts, owned }) {
       });
       return;
     }
-    carried.push({ ...stored[i], carried: reason });
+    carried.push({ ...stored[i], carried: reason, recheck: outcome });
     outcomes.push({ id: entry.id, status: 'still-open', reason });
   });
   return { ...checked, findings: [...findings, ...carried], outcomes };

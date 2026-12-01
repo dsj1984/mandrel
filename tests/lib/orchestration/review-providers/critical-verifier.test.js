@@ -333,3 +333,21 @@ test('#5974 AC-5: a missing CLI or an unproven confirmation degrades; no verifie
   assert.equal(none.results[0].outcome, 'skipped');
   assert.equal(none.verification.attempted, 0);
 });
+
+test('an errored re-check voter runs a second time before its outcome is recorded', async () => {
+  const retried = spawnStub([
+    { status: 1, stdout: '', stderr: 'usage limit' },
+    envelope(REFUTED),
+  ]);
+  const recovered = await recheck([critical('Bug')], retried.fn);
+  assert.equal(retried.calls.length, 2);
+  assert.equal(recovered.results[0].outcome, 'refuted');
+  assert.equal(recovered.degradations.length, 0);
+  const failing = spawnStub([new Error('timed out')]);
+  const stillErrored = await recheck([critical('Bug')], failing.fn);
+  assert.equal(failing.calls.length, 2);
+  assert.equal(stillErrored.results[0].outcome, 'errored');
+  const settled = spawnStub([envelope(REFUTED)]);
+  await recheck([critical('Bug')], settled.fn);
+  assert.equal(settled.calls.length, 1, 'a settled vote is not retried');
+});
