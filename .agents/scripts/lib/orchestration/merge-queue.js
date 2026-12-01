@@ -16,7 +16,7 @@ import { parseApiJson, readBranchRules } from '../gh-pr-rest.js';
 const MERGE_QUEUE_GH_TIMEOUT_MS = 30_000;
 
 const MERGE_QUEUE_STATE_QUERY =
-  'query($id: ID!) { node(id: $id) { ... on PullRequest { isMergeQueueEnabled isInMergeQueue } } }';
+  'query($id: ID!) { node(id: $id) { ... on PullRequest { isMergeQueueEnabled isInMergeQueue mergeQueueEntry { enqueuedAt } } } }';
 
 const DEQUEUE_MUTATION =
   'mutation($id: ID!) { dequeuePullRequest(input: { id: $id }) { mergeQueueEntry { id } } }';
@@ -107,12 +107,13 @@ async function queryPrNode(facade, query, id, timeoutMs) {
  * Whether the PR's base requires a merge queue, and whether the PR sits in
  * it now. Keyed on the PR node, so it needs no owner/repo. Never throws: any
  * failure returns `queueRequired: null` and the caller keeps the non-queue
- * behaviour.
+ * behaviour. `enqueuedAt` is the current queue entry's ISO time, present only
+ * on a GraphQL read (null when the PR has no entry).
  *
  * @param {{ prNumber?: number|string, prRef?: string, prNodeId?: string,
  *   gh?: object, timeoutMs?: number }} args `prNodeId` skips the id lookup.
  * @returns {Promise<{ queueRequired: boolean|null, inQueue: boolean|null,
- *   prNodeId: string|null, error?: string }>}
+ *   prNodeId: string|null, enqueuedAt?: string|null, error?: string }>}
  */
 export async function readMergeQueueState({
   prNumber,
@@ -146,6 +147,7 @@ export async function readMergeQueueState({
       queueRequired: node.isMergeQueueEnabled,
       inQueue: node.isInMergeQueue === true,
       prNodeId: id,
+      enqueuedAt: node.mergeQueueEntry?.enqueuedAt ?? null,
     };
   } catch (err) {
     return {

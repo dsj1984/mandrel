@@ -82,18 +82,26 @@ function parseTimestampMs(value) {
 }
 
 /**
- * Budget anchor: the later of `createdAt` and the auto-merge arm time
- * (`enabledAt`), so a re-close that re-arms starts a fresh budget. With
- * neither readable it falls back to this invocation's start (worst case a
- * fresh budget, never a premature block).
+ * Budget anchor: the latest of `createdAt`, the auto-merge arm time
+ * (`enabledAt`) and the merge-queue entry's `enqueuedAt`, so a re-arm or a
+ * queue entry starts a fresh budget — none of those waits is the Story's to
+ * move. With none readable it falls back to this invocation's start (worst
+ * case a fresh budget, never a premature block).
  *
- * @param {{ createdAt?: string|null, enabledAt?: string|null, fallbackMs: number }} args
+ * @param {{ createdAt?: string|null, enabledAt?: string|null,
+ *   enqueuedAt?: string|null, fallbackMs: number }} args
  * @returns {number} epoch ms
  */
-export function resolveBudgetAnchorMs({ createdAt, enabledAt, fallbackMs }) {
+export function resolveBudgetAnchorMs({
+  createdAt,
+  enabledAt,
+  enqueuedAt,
+  fallbackMs,
+}) {
   const anchors = [
     parseTimestampMs(createdAt),
     parseTimestampMs(enabledAt),
+    parseTimestampMs(enqueuedAt),
   ].filter((ms) => ms !== null);
   return anchors.length > 0 ? Math.max(...anchors) : fallbackMs;
 }
@@ -182,6 +190,7 @@ export function decideMergeWaitPoll({
   const anchorMs = resolveBudgetAnchorMs({
     createdAt: probe.createdAt,
     enabledAt: probe.autoMergeEnabledAt,
+    enqueuedAt: probe.mergeQueueEnqueuedAt,
     fallbackMs: state.startedAtMs,
   });
   const waitedMs = nowMs - state.startedAtMs;

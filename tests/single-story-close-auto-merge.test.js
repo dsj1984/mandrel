@@ -603,6 +603,7 @@ describe('readMergeQueueState (Story #5395)', () => {
       queueRequired: true,
       inQueue: false,
       prNodeId: 'PR_node',
+      enqueuedAt: null,
     });
   });
 
@@ -629,7 +630,11 @@ describe('readMergeQueueState (Story #5395)', () => {
           return {
             stdout: JSON.stringify({
               data: {
-                node: { isMergeQueueEnabled: true, isInMergeQueue: true },
+                node: {
+                  isMergeQueueEnabled: true,
+                  isInMergeQueue: true,
+                  mergeQueueEntry: { enqueuedAt: '2026-11-30T11:50:00Z' },
+                },
               },
             }),
           };
@@ -637,6 +642,7 @@ describe('readMergeQueueState (Story #5395)', () => {
       },
     });
     assert.equal(state.inQueue, true);
+    assert.equal(state.enqueuedAt, '2026-11-30T11:50:00Z');
   });
 
   it('never throws: a failed read, GraphQL errors, or absent fields read as unknown', async () => {

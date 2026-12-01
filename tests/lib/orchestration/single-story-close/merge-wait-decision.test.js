@@ -156,6 +156,62 @@ describe('decideMergeWaitPoll — verdicts', () => {
   });
 });
 
+describe('decideMergeWaitPoll — merge-queue anchor', () => {
+  const createdAt = new Date(START_MS - 7_200_000).toISOString();
+  const enqueuedAt = new Date(START_MS - 600_000).toISOString();
+  const polled = {
+    ...createMergeWaitState({ startedAtMs: START_MS, intervalSeconds: 30 }),
+    polls: 1,
+  };
+  const queued = (overrides) =>
+    openProbe({
+      createdAt,
+      checksStatus: 'success',
+      inMergeQueue: true,
+      mergeQueueEnqueuedAt: enqueuedAt,
+      ...overrides,
+    });
+
+  it('measures the cumulative clock from the queue entry when it is the latest anchor', () => {
+    const decision = decide({ state: polled, probe: queued() });
+    assert.equal(decision.cumulativeMs, 600_000);
+    assert.equal(decision.verdict, 'continue');
+  });
+
+  it('a later auto-merge arm still wins over an earlier queue entry', () => {
+    const decision = decide({
+      state: polled,
+      probe: queued({
+        autoMergeEnabledAt: new Date(START_MS - 60_000).toISOString(),
+      }),
+    });
+    assert.equal(decision.cumulativeMs, 60_000);
+  });
+
+  it('a PR queued longer than the budget is still budget-exhausted', () => {
+    const decision = decide({
+      state: polled,
+      probe: queued({
+        mergeQueueEnqueuedAt: new Date(START_MS - 3_600_000).toISOString(),
+      }),
+    });
+    assert.equal(decision.verdict, 'budget-exhausted');
+    assert.equal(decision.cumulativeMs, 3_600_000);
+  });
+
+  it('an unreadable enqueue time keeps the createdAt anchor', () => {
+    for (const probe of [
+      queued({ mergeQueueEnqueuedAt: null }),
+      queued({ mergeQueueEnqueuedAt: 'not-a-date' }),
+      queued({ inMergeQueue: undefined, mergeQueueEnqueuedAt: undefined }),
+    ]) {
+      const decision = decide({ state: polled, probe });
+      assert.equal(decision.cumulativeMs, 7_200_000);
+      assert.equal(decision.verdict, 'budget-exhausted');
+    }
+  });
+});
+
 describe('decideMergeWaitPoll — state and clock', () => {
   it('returns a new state and never mutates the one it was given', () => {
     const state = Object.freeze(
