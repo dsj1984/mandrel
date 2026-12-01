@@ -8040,8 +8040,6 @@
       "<anon backedBy(families)#0/(f)#0>": 1,
       "<anon backedBy(families)#0>": 1,
       "<anon checkerRan(record)#0>": 2,
-      "<anon criticalRounds/runs.filter(run)#0/counts(f)#0>": 3,
-      "<anon criticalRounds/runs.filter(run)#0>": 2,
       "<anon openList(history)#0>": 2,
       "<anon surviving(f)#0>": 3,
       "<anon verifiedBy(record,families)#0>": 2,
