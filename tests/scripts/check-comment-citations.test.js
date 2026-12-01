@@ -167,6 +167,14 @@ describe('scanCommentCitations', () => {
     }
   });
 
+  it('never reads an added `++ ` content line as a file header', () => {
+    const root = branchWith({
+      'a.txt': '++ counter\n++ b/src/kept.js\n',
+      'src/y.js': '// see Story #5\nexport {};\n',
+    });
+    assert.deepEqual(pairs(scan(root)), ['src/y.js:1 Story #5']);
+  });
+
   it('fails closed on a diff header it cannot read', () => {
     const fake = (_cwd, ...args) =>
       args.includes('diff')

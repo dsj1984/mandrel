@@ -16,26 +16,46 @@ export const clip = (s) =>
  * prefixes and unquoted paths. A `+++` header it cannot read throws: a file
  * left unscanned must never read as a pass.
  */
-function addedLinesByFile(diff) {
-  const byFile = new Map();
-  let current = null;
-  for (const line of diff.split('\n')) {
-    if (line.startsWith('+++ ')) {
-      const file = /^\+\+\+ b\/(.+?)\t?$/.exec(line);
-      if (!file)
-        throw new Error(`unreadable diff header: ${line.slice(0, 200)}`);
-      current = new Set();
-      byFile.set(file[1], current);
-      continue;
-    }
-    const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
-    if (hunk && current) {
-      const start = Number(hunk[1]);
-      const count = hunk[2] === undefined ? 1 : Number(hunk[2]);
-      for (let n = start; n < start + count; n += 1) current.add(n);
-    }
+function parseAddedLines(diff) {
+  const state = { byFile: new Map(), current: null, oldLeft: 0, newLeft: 0 };
+  for (const line of diff.split('\n')) readDiffLine(state, line);
+  return state.byFile;
+}
+
+/**
+ * Inside a hunk a line is content until the hunk's declared old and new
+ * counts are spent, so an added line reading `++ x` is never a header.
+ */
+function readDiffLine(state, line) {
+  if (state.oldLeft > 0 || state.newLeft > 0) {
+    consumeHunkLine(state, line[0]);
+    return;
   }
-  return byFile;
+  if (line.startsWith('+++ ')) openFile(state, line);
+  else openHunk(state, line);
+}
+
+function consumeHunkLine(state, marker) {
+  if (marker === '-') state.oldLeft -= 1;
+  else if (marker === '+') state.newLeft -= 1;
+}
+
+function openFile(state, line) {
+  const file = /^\+\+\+ b\/(.+?)\t?$/.exec(line);
+  if (!file) throw new Error(`unreadable diff header: ${line.slice(0, 200)}`);
+  state.current = new Set();
+  state.byFile.set(file[1], state.current);
+}
+
+const hunkCount = (raw) => (raw === undefined ? 1 : Number(raw));
+
+function openHunk(state, line) {
+  const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+  if (!hunk || !state.current) return;
+  const start = Number(hunk[2]);
+  state.oldLeft = hunkCount(hunk[1]);
+  state.newLeft = hunkCount(hunk[3]);
+  for (let n = start; n < start + state.newLeft; n += 1) state.current.add(n);
 }
 
 /**
@@ -64,7 +84,7 @@ export function readAddedLines({ cwd, base, head, staged, gitSpawnFn }) {
     return { ok: false, reason: `git diff failed: ${clip(diff.stderr)}` };
   }
   try {
-    return { ok: true, added: addedLinesByFile(String(diff.stdout ?? '')) };
+    return { ok: true, added: parseAddedLines(String(diff.stdout ?? '')) };
   } catch (err) {
     return { ok: false, reason: err.message };
   }
