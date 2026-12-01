@@ -72,6 +72,10 @@ function stepDurations(steps) {
 const pick = (obj, keys) =>
   obj ? Object.fromEntries(keys.map((k) => [k, obj[k] ?? null])) : null;
 
+/** The review cap's counters on a stop the review settled, for tuning the cap. */
+const reviewRoundField = ({ reviewRound }) =>
+  reviewRound ? { reviewRound } : {};
+
 /** @param {object} envelope @returns {object} the record's kind-specific details. */
 function recordDetails(envelope) {
   const common = {
@@ -100,6 +104,7 @@ function recordDetails(envelope) {
     cause: handoffCause(envelope.cause),
     ...(stop?.check ? { check: stop.check } : {}),
     ...(stop?.gate ? { gate: stop.gate } : {}),
+    ...reviewRoundField(envelope),
     ...common,
   };
 }

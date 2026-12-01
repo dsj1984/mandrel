@@ -87,6 +87,21 @@ describe('handoff-telemetry', async () => {
     });
   });
 
+  it('carries the review cap counters on a stop the review settled', async () => {
+    const reviewRound = { round: 3, cap: 2, persistent: 1, ceiling: 4 };
+    const record = await buildHandoffRecord({
+      storyId: STORY,
+      envelope: {
+        ...refused,
+        failedStep: 'review',
+        cause: 'review-critical',
+        reviewRound,
+      },
+    });
+    assert.equal(validateSignal(record).valid, true);
+    assert.deepEqual(record.details.reviewRound, reviewRound);
+  });
+
   it('builds a trace for a ready run with only the numeric timing fields', async () => {
     const record = await buildHandoffRecord({
       storyId: STORY,

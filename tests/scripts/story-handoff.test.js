@@ -5196,10 +5196,15 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     assert.equal(envelope.status, 'blocked');
     assert.equal(envelope.failedStep, 'review');
     assert.equal(envelope.cause, 'review-cap');
-    assert.deepEqual(envelope.reviewRound, { round: 2, cap: 2 });
+    assert.deepEqual(envelope.reviewRound, {
+      round: 2,
+      cap: 2,
+      persistent: 2,
+      ceiling: 4,
+    });
     assert.equal(h.blocks.length, 1, 'one friction comment');
     assert.equal(h.blocks[0].reason, 'review-cap');
-    assert.match(h.blocks[0].detail, /round 2 of 2/);
+    assert.match(h.blocks[0].detail, /"title of c1" survived 2 rounds \(cap 2/);
     assert.match(h.blocks[0].detail, /- title of c1\n- title of c2/);
   });
 
@@ -5211,7 +5216,12 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 2);
     assert.equal(envelope.cause, 'review-critical');
-    assert.deepEqual(envelope.reviewRound, { round: 1, cap: 2 });
+    assert.deepEqual(envelope.reviewRound, {
+      round: 1,
+      cap: 2,
+      persistent: 1,
+      ceiling: 4,
+    });
     assert.equal(h.blocks.length, 0);
   });
 
@@ -5228,7 +5238,12 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       const { envelope } = await h.run();
       assert.equal(envelope.status, 'blocked');
       assert.equal(envelope.cause, 'review-cap');
-      assert.deepEqual(envelope.reviewRound, { round: 1, cap: 1 });
+      assert.deepEqual(envelope.reviewRound, {
+        round: 1,
+        cap: 1,
+        persistent: 1,
+        ceiling: 2,
+      });
     }
   });
 
@@ -5248,7 +5263,52 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     });
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'fix-required');
-    assert.deepEqual(envelope.reviewRound, { round: 1, cap: 2 });
+    assert.deepEqual(envelope.reviewRound, {
+      round: 1,
+      cap: 2,
+      persistent: 1,
+      ceiling: 4,
+    });
+  });
+
+  test('rounds that each find a different CRITICAL stay fix-required until the 2 × maxRounds ceiling', async () => {
+    const distinct = (n) =>
+      Array.from({ length: n }, (_, i) => runOf(critical(`n${i}`)));
+    const below = harness({
+      deposit: HALTED,
+      history: { runs: distinct(3), overridden: [] },
+    });
+    const three = await below.run();
+    assert.equal(three.envelope.cause, 'review-critical');
+    assert.deepEqual(three.envelope.reviewRound, {
+      round: 3,
+      cap: 2,
+      persistent: 1,
+      ceiling: 4,
+    });
+    const at = harness({
+      deposit: HALTED,
+      history: { runs: distinct(4), overridden: [] },
+    });
+    const four = await at.run();
+    assert.equal(four.envelope.cause, 'review-cap');
+    assert.match(at.blocks[0].detail, /after 4 rounds \(ceiling 4 = 2 × /);
+  });
+
+  test('a CRITICAL carried forward still open counts toward its persistence', async () => {
+    const h = harness({
+      deposit: HALTED,
+      history: {
+        runs: [
+          runOf(critical('c1')),
+          runOf(critical('c1', { carried: 'still there' })),
+        ],
+        overridden: [],
+      },
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.cause, 'review-cap');
+    assert.equal(envelope.reviewRound.persistent, 2);
   });
 
   test('a cap stop appended after a preflight finding still blocks', async () => {
@@ -5321,7 +5381,12 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     });
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'fix-required');
-    assert.deepEqual(envelope.reviewRound, { round: 1, cap: 2 });
+    assert.deepEqual(envelope.reviewRound, {
+      round: 1,
+      cap: 2,
+      persistent: 1,
+      ceiling: 4,
+    });
   });
 
   test('any judgment CRITICAL at the cap still blocks, checker installed or not', async () => {
@@ -5354,7 +5419,7 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
         checkerRuns: { 'comment-citations': 'error' },
       },
       history: {
-        runs: [runOf(critical('j0')), runOf(cites('t1'))],
+        runs: [runOf(cites('t1')), runOf(cites('t1'))],
         overridden: [],
       },
       config: configFor(INSTALLED),

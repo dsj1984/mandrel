@@ -16,6 +16,7 @@ import {
   checkerBackedFamilies,
   isRegisteredFamily,
 } from '../review-providers/finding-families.js';
+import { longestSurvivor } from '../review-survival.js';
 import { blocked, fixRequired } from './shared.js';
 
 const CHECKER_COMMAND = 'node .agents/scripts/check-comment-citations.js';
@@ -41,15 +42,41 @@ const checkerRan = (record) => {
 const verifiedBy = (record, families) =>
   checkerRan(record) ? families : new Set();
 
+/** A run's surviving, non-overridden CRITICALs its checker does not own. */
+const countedIn = (families, cleared) => (run) => {
+  const backed = backedBy(verifiedBy(run, families));
+  const counts = (f) => surviving(f) && !cleared.has(f.id) && !backed(f);
+  return Array.isArray(run?.findings) ? run.findings.filter(counts) : [];
+};
+
 /** Runs holding a surviving, non-overridden CRITICAL its checker does not own. */
-function criticalRounds({ runs, overridden }, families) {
-  const cleared = new Set(overridden);
-  return runs.filter((run) => {
-    const backed = backedBy(verifiedBy(run, families));
-    const counts = (f) => surviving(f) && !cleared.has(f.id) && !backed(f);
-    return Array.isArray(run?.findings) && run.findings.some(counts);
-  }).length;
+function criticalRounds(history, families) {
+  const counted = countedIn(families, new Set(history.overridden));
+  return history.runs.filter((run) => counted(run).length > 0).length;
 }
+
+/** The open CRITICAL that has survived the most counted runs. */
+function persistence(history, families) {
+  const open = earlierCriticals(history).filter((e) => e.status === 'open');
+  const top = longestSurvivor(
+    history,
+    countedIn(families, new Set(history.overridden)),
+    new Set(open.map((e) => e.id)),
+  );
+  const finding = open.find((e) => e.id === top.id)?.finding;
+  return { count: Math.max(1, top.count), title: finding?.title };
+}
+
+/** Which cap fired: one CRITICAL surviving `cap` runs, or `ceiling` rounds. */
+const capTrigger = ({ persistent, round, cap, ceiling }) =>
+  (persistent >= cap && 'persistent') || (round >= ceiling && 'ceiling');
+
+const CAP_HEADLINES = {
+  persistent: (rr, title) =>
+    `held review CRITICAL "${title ?? 'untitled'}" survived ${rr.persistent} rounds (cap ${rr.cap}, delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+  ceiling: (rr) =>
+    `held review still CRITICAL after ${rr.round} rounds (ceiling ${rr.ceiling} = 2 × delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+};
 
 /** One line per open CRITICAL, a registered family listed once. */
 function openCriticalLines(history) {
@@ -83,8 +110,9 @@ function onlyCheckerBacked(deposit, families) {
 
 /**
  * The CRITICAL halt: `fix-required` listing the open CRITICALs, `blocked`
- * (`review-cap`) once the round reaches the cap — unless every surviving
- * CRITICAL is checker-backed, which never blocks.
+ * (`review-cap`) once one CRITICAL survives `cap` runs or the CRITICAL
+ * rounds reach `2 × cap` — unless every surviving CRITICAL is
+ * checker-backed, which never blocks.
  *
  * @param {object} ctx
  * @param {object} deposit
@@ -95,7 +123,10 @@ export function criticalStop(ctx, deposit, evidence) {
   const families = checkerBackedFamilies(ctx.config);
   const round = Math.max(1, criticalRounds(history, families));
   const cap = effectiveCap(getAcceptanceEval(ctx.config).maxRounds);
-  ctx.reviewRound = { round, cap };
+  const top = persistence(history, families);
+  const rr = { round, cap, persistent: top.count, ceiling: 2 * cap };
+  ctx.reviewRound = rr;
+  const trigger = capTrigger(rr);
   const fix = { ...evidence, cause: 'review-critical' };
   if (onlyCheckerBacked(deposit, families)) {
     return fixRequired(
@@ -107,14 +138,11 @@ export function criticalStop(ctx, deposit, evidence) {
       fix,
     );
   }
-  if (round >= cap) {
+  if (trigger) {
     return blocked(
       'review',
       'review-cap',
-      [
-        `held review still CRITICAL at round ${round} of ${cap} (delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
-        ...openList(history),
-      ].join('\n'),
+      [CAP_HEADLINES[trigger](rr, top.title), ...openList(history)].join('\n'),
       evidence,
     );
   }
