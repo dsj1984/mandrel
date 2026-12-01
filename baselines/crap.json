@@ -4415,7 +4415,13 @@
     },
     ".agents/scripts/lib/git-added-lines.js": {
       "<anon clip(s)#0>": 1,
-      "readAddedLines": 3
+      "<anon hunkCount(raw)#0>": 2,
+      "consumeHunkLine": 3,
+      "openFile": 2,
+      "openHunk": 4,
+      "parseAddedLines": 1,
+      "readAddedLines": 3,
+      "readDiffLine": 4
     },
     ".agents/scripts/lib/git-branch-cleanup.js": {
       "assertBatchedScope": 3,
