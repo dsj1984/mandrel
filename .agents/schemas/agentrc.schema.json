@@ -1667,7 +1667,7 @@
             "maxRounds": {
               "type": "integer",
               "minimum": 0,
-              "description": "Maximum number of redraft rounds before escalation. Default 2; 0 means the verdict is scored once with no redraft round (Story #5313 dropped the hard ceiling and the floor-of-one clamp).",
+              "description": "Maximum number of redraft rounds before escalation. Default 2; 0 means the verdict is scored once with no redraft round (Story #5313 dropped the hard ceiling and the floor-of-one clamp). It also sets the held-review cap (below 1 counts as 1): story-handoff blocks with `review-cap` when one CRITICAL survives this many review rounds, or after twice this many CRITICAL rounds.",
               "default": 2
             }
           },

@@ -707,12 +707,17 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   checker ran (pass or fail, never error) — installed by listing it in
   `delivery.handoff.firstChecks`; an adopted deposit adds no run. A run whose surviving CRITICALs are all
   checker-backed settles `fix-required` naming the checker, never
-  `review-cap`. When the review settles CRITICAL, the envelope carries
-  `reviewRound: { round, cap }`, where `cap` is
-  `delivery.acceptanceEval.maxRounds` read by the acceptance gate's own rule
-  (below 1 counts as 1). At `round >= cap` the handoff settles `blocked`
-  (cause `review-cap`), flips `agent::blocked` and posts a `friction` comment
-  listing each open CRITICAL's title, a finding family once. The cap is
+  `review-cap`. When the review settles CRITICAL, the envelope (and the
+  handoff telemetry record) carries `reviewRound: { round, cap, persistent,
+  ceiling }`: `cap` is `delivery.acceptanceEval.maxRounds` read by the
+  acceptance gate's own rule (below 1 counts as 1), `persistent` the most
+  counted runs one still-open CRITICAL survived (raised or carried forward;
+  at least 1), and `ceiling` is `2 × cap`. The handoff settles `blocked`
+  (cause `review-cap`) when **one CRITICAL survives `cap` runs** — the worker's
+  fixes are not removing it — or when the CRITICAL rounds reach the
+  **ceiling**, so rounds that each find something new still stop. It flips
+  `agent::blocked` and posts a `friction` comment naming the trigger, then
+  each open CRITICAL's title, a finding family once. The cap is
   checked only on a CRITICAL,
   so once an operator clears the block a fix that reviews clean hands off.
   Anything else goes in the hand-off as the severity tally.
