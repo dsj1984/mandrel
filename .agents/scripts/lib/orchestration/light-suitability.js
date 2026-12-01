@@ -12,6 +12,27 @@ import { deriveStoryShape, SHAPE_CODES } from './complexity-gate.js';
 import { deriveChangeLevel } from './review-depth.js';
 
 /**
+ * The sensitive-path classes the light path refuses, read by both the gate
+ * and the backstop. Every other class proceeds light: its derived level is
+ * still `high`, so close still buys the deep review. Not a config key.
+ */
+export const LIGHT_REFUSING_SENSITIVE_CLASSES = Object.freeze([
+  'security',
+  'billing',
+  'data-migration',
+]);
+
+/**
+ * @param {unknown} classes
+ * @returns {string[]}
+ */
+function selectRefusingClasses(classes) {
+  return Array.isArray(classes)
+    ? classes.filter((c) => LIGHT_REFUSING_SENSITIVE_CLASSES.includes(c))
+    : [];
+}
+
+/**
  * Read from the risk shape, not the recorded `code`: first-hit reporting can
  * hide a risk rule behind a fixable one.
  *
@@ -26,11 +47,7 @@ import { deriveChangeLevel } from './review-depth.js';
  */
 function deriveUnwaivableRisk(decision) {
   const shape = decision?.shape ?? null;
-  const classes = Array.isArray(shape?.sensitiveClasses)
-    ? shape.sensitiveClasses.filter(
-        (c) => typeof c === 'string' && c.trim() !== '',
-      )
-    : [];
+  const classes = selectRefusingClasses(shape?.sensitiveClasses);
   if (classes.length > 0) {
     return {
       present: true,
@@ -317,7 +334,7 @@ export function checkLightDiffBackstop({
           `diff is light: ${measured.implAdded} added implementation line(s) ≤ ${resolved.maxImplLines} ` +
             `(${measured.implLines} changed ≤ ${resolved.maxImplChurn}) ` +
             `across ${measured.implFiles} implementation file(s) ≤ ${resolved.maxImplFiles} ` +
-            `(${files.length} file(s) total, companions exempt), no sensitive-path class — safe to land`,
+            `(${files.length} file(s) total, companions exempt), no refusing sensitive-path class — safe to land`,
         ],
   };
 }
@@ -356,15 +373,16 @@ function resolveImplAdded(added, implLines) {
  * @returns {Objection[]}
  */
 function describeSensitivity({ level, classes }) {
-  if (classes.length > 0) {
+  const refusing = selectRefusingClasses(classes);
+  if (refusing.length > 0) {
     return [
       {
         refusalClass: LIGHT_REFUSAL_CLASSES.SENSITIVE_PATH,
-        reason: `diff intersects sensitive-path class(es) ${classes.join(', ')} — escalate to /mandrel-plan (do not land light)`,
+        reason: `diff intersects sensitive-path class(es) ${refusing.join(', ')} — escalate to /mandrel-plan (do not land light)`,
       },
     ];
   }
-  if (level !== 'low') {
+  if (level === null) {
     return [
       {
         refusalClass: LIGHT_REFUSAL_CLASSES.SENSITIVITY_UNKNOWN,

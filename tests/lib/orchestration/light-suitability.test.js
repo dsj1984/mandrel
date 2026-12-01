@@ -44,6 +44,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { deriveCeremony } from '../../../.agents/scripts/ceremony-derive.js';
 import {
   buildNextCommands,
   buildPredictedChanges,
@@ -70,6 +71,7 @@ import {
   deriveLightSuitability,
   LIGHT_DIFF_CEILINGS,
   LIGHT_REFUSAL_CLASSES,
+  LIGHT_REFUSING_SENSITIVE_CLASSES,
   resolveLedgeredVerdict,
   resolveLightGateOutcome,
 } from '../../../.agents/scripts/lib/orchestration/light-suitability.js';
@@ -1553,7 +1555,7 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
     const code = await runGateMode(
       {
         prompt: 'rework the whole reporting pipeline end to end',
-        refactors: 'apps/api/x.js,apps/web/y.js',
+        refactors: 'apps/billing/x.js,apps/web/y.js',
         reason: 'claims small but is not',
         amends: '#4321',
       },
@@ -2111,6 +2113,7 @@ describe('resolveBackstopOutcome — the commit-first refusal end to end', () =>
     calls.length = 0;
     await resolveBackstopOutcome({
       storyId: 4741,
+      baseRef: 'origin/main',
       cwd: '/repo',
       injectedRules: RULES,
       computeFn: () => ({ files: ['bin/hello.js'] }),
@@ -2251,5 +2254,93 @@ describe('every refusal class survives the label mint', () => {
       `friction::${RUNTIME_FRICTION_CATEGORIES.LIGHT_SCOPE_REJECTED}`,
     );
     assert.ok(label.length <= FRICTION_LABEL_MAX_LENGTH);
+  });
+});
+
+describe('only security, billing and data-migration refuse the light path', () => {
+  const PROCEEDS = {
+    'public-api': 'src/api/users.js',
+    'destructive-mutation': 'src/jobs/purge-cache.js',
+    'deploy-runtime': '.github/workflows/ci.yml',
+  };
+  const REFUSES = {
+    security: 'src/auth/session.js',
+    billing: 'src/billing/invoice.js',
+    'data-migration': 'db/seeds/users.js',
+  };
+
+  test('the refusing set is exactly the three classes', () => {
+    assert.deepEqual(
+      [...LIGHT_REFUSING_SENSITIVE_CLASSES].sort(),
+      Object.keys(REFUSES).sort(),
+    );
+  });
+
+  for (const [cls, file] of Object.entries(PROCEEDS)) {
+    test(`${cls} passes the gate and the backstop, and still derives level high`, () => {
+      const gate = runLightGate({
+        refactors: [file],
+        reason: 'one small edit',
+      });
+      assert.equal(
+        gate.action,
+        'proceed-light',
+        gate.outcome.reasons.join(' '),
+      );
+      const backstop = checkLightDiffBackstop({
+        changedFiles: [file],
+        magnitude: { implFiles: 1, implLines: 3, implAdded: 2 },
+      });
+      assert.equal(backstop.blocked, false, backstop.reasons.join(' '));
+      assert.equal(backstop.level, 'high');
+      assert.deepEqual(backstop.classes, [cls]);
+      const ceremony = deriveCeremony(
+        { storyId: 1, baseRef: 'origin/main', cwd: REPO_ROOT },
+        { computeChangeSetImpl: () => ({ files: [file], enumerated: true }) },
+      );
+      assert.equal(ceremony.level, 'high');
+    });
+  }
+
+  for (const [cls, file] of Object.entries(REFUSES)) {
+    test(`${cls} is refused at the gate and at the backstop`, () => {
+      const gate = runLightGate({
+        refactors: [file],
+        reason: 'one small edit',
+      });
+      assert.equal(gate.action, 'escalate-plan');
+      assert.deepEqual(gate.suitability.unwaivable.classes, [cls]);
+      const backstop = checkLightDiffBackstop({
+        changedFiles: [file],
+        magnitude: { implFiles: 1, implLines: 3, implAdded: 2 },
+      });
+      assert.equal(backstop.blocked, true);
+      assert.equal(backstop.refusalClass, LIGHT_REFUSAL_CLASSES.SENSITIVE_PATH);
+      const ceremony = deriveCeremony(
+        { storyId: 1, baseRef: 'origin/main', cwd: REPO_ROOT },
+        { computeChangeSetImpl: () => ({ files: [file], enumerated: true }) },
+      );
+      assert.equal(ceremony.level, 'high');
+    });
+  }
+});
+
+describe('the workflow runs the backstop before the handoff and names the refusing classes', () => {
+  const doc = readFileSync(
+    path.join(REPO_ROOT, '.agents', 'workflows', 'helpers', 'deliver-light.md'),
+    'utf8',
+  );
+
+  test('the backstop step precedes the handoff step', () => {
+    const backstop = doc.indexOf('deliver-light.js --backstop');
+    const handoff = doc.indexOf('`story-handoff.js --story');
+    assert.ok(backstop > 0 && handoff > 0);
+    assert.ok(backstop < handoff, 'the backstop must run before the handoff');
+  });
+
+  test('the refusing classes are named, as the exported constant', () => {
+    const listed = LIGHT_REFUSING_SENSITIVE_CLASSES.map((c) => `\`${c}\``);
+    assert.ok(doc.includes(listed.join(', ').replace(/, (?=[^,]*$)/, ' and ')));
+    assert.match(doc, /LIGHT_REFUSING_SENSITIVE_CLASSES/);
   });
 });
