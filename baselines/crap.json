@@ -4516,7 +4516,6 @@
       "<anon resolveBaselineOnlyConflict/conflictFiles.every(f)#0>": 1,
       "<anon resolveBaselinesToBase/steps.every(args)#0>": 1,
       "<anon resolveBaselinesToBase/wholeFile.map(file)#0>": 1,
-      "<anon syncBranchFromBase/runGit(args)#0>": 1,
       "<anon unmergedPaths/filter(s)#0>": 1,
       "<anon unmergedPaths/map(s)#0>": 1,
       "diffPaths": 3,
