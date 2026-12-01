@@ -112,10 +112,13 @@ to an attended run.
      and a spawn that never started one after that. Beating again cannot
      clear it. Relay `stalledDispatchReason` — it carries the recovery — and
      let the operator decide; never edit the ledger for them.
+     A non-empty `blocked[]` here means a sibling is paused while the rest
+     still move: relay `blockedReason` once and keep beating.
      `done: true` means every Story is landed — step 4.
    - **2 / 3 / 4** — `cycleError` / `wedged` / `blocked`: stop the loop and
      route per reference. **4** is the protocol's HITL pause
-     ([`instructions.md` § 1.J](../instructions.md)) — surface it and wait for
+     ([`instructions.md` § 1.J](../instructions.md)), reached only once
+     nothing else can move — surface it and wait for
      the operator; never poll. A CI red the session can fix leaves its Story
      at `agent::closing`, so it never reaches exit 4.
    - **Every beat:** a non-null `sessionTitle` is the title command for a
@@ -159,8 +162,11 @@ resume what it names.
 
 **Reading the outcome.** Each close ends the Story in one schema-validated
 envelope — `landed` | `pending` | `blocked` | `failed`; statuses, exits and
-fields are digest § 6. Drive each close you run to merge before starting the
-next — [`deliver-story.md` § Drive to merge](helpers/deliver-story.md#drive-to-merge):
+fields are digest § 6. On a multi-Story run each close returns `pending` by
+design: launch its `nextCommand` in the background
+([reference § Async merge-confirm mode](helpers/deliver-reference.md))
+and start the next close. On a one-Story run drive the close to merge —
+[`deliver-story.md` § Drive to merge](helpers/deliver-story.md#drive-to-merge):
 run `pending`'s `nextCommand`, resolve a `base-sync` conflict, and fix, push
 and resume a `blocked.recovery: "agent"` block yourself.
 

@@ -199,8 +199,10 @@ Exit codes:
   3 - Wedged: ready is empty, nothing is in flight, and undone Stories are
       waiting on blockers that are not done. Distinct from an ordinary empty
       ready set (which means "waiting on in-flight work") and from a cycle.
-  4 - Blocked: a Story carries agent::blocked (probe mode only). The HITL
-      pause — no beat can clear it. STOP the loop; do not poll.
+  4 - Blocked: a Story carries agent::blocked and nothing else can move —
+      no id is ready, in flight or awaiting confirm (probe mode only). The
+      HITL pause: STOP the loop; do not poll. A blocked Story beside work
+      that can still move exits 0 with blocked[] populated.
 `;
 
 const CLI_OPTIONS = {

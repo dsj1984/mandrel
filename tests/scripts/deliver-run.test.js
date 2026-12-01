@@ -1005,3 +1005,89 @@ describe('deliver-run — confirm[] (Story #5705)', () => {
     assert.deepEqual(envelope.confirm, []);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A blocked sibling pauses the run only once nothing else can move
+// ---------------------------------------------------------------------------
+
+describe('deliver-run — a blocked sibling does not stop the run', () => {
+  const BLOCKED = { labels: ['agent::blocked'] };
+
+  it('exits 0 with the dispatchable id ready and the blocked id reported', async () => {
+    const { envelope, exitCode } = await beat(
+      { nodes: [node(101, BLOCKED), node(102)], blockedIds: [101] },
+      { stories: '101,102' },
+    );
+    assert.strictEqual(exitCode, 0);
+    assert.deepEqual(
+      envelope.ready.map((r) => r.id),
+      [102],
+    );
+    assert.deepEqual(envelope.blocked, [101]);
+    assert.ok(envelope.blockedReason);
+    const ledger = JSON.parse(
+      readFileSync(path.join(envelope.runTempDir, 'ledger.json'), 'utf8'),
+    );
+    assert.deepEqual(ledger.dispatched, [102]);
+  });
+
+  it('exits 0 while a handed-off Story awaits close', async () => {
+    const { envelope, exitCode } = await runDeliverRunBeat(
+      {
+        stories: '101,102',
+        handoff: ['102'],
+        cwd: makeTempDir('deliver-run-'),
+        config: CONFIG,
+      },
+      {
+        tickFn: async () => ({
+          envelope: { ready: [], blocked: [101], epilogueDue: false },
+          exitCode: 4,
+          records: [],
+        }),
+      },
+    );
+    assert.strictEqual(exitCode, 0);
+    assert.deepEqual(
+      envelope.close.map((c) => c.id),
+      [102],
+    );
+  });
+
+  it('reports done: false and exits 4 when every other Story has landed', async () => {
+    const { envelope, exitCode } = await beat(
+      {
+        nodes: [node(101, BLOCKED), node(102, { labels: ['agent::done'] })],
+        doneIds: new Set([102]),
+        blockedIds: [101],
+      },
+      { stories: '101,102' },
+    );
+    assert.strictEqual(exitCode, 4);
+    assert.strictEqual(envelope.done, false);
+    assert.deepEqual(envelope.blocked, [101]);
+  });
+
+  it('leaves the ledger unchanged when the beat exits non-zero', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const first = await beat(
+      { nodes: [node(101), node(102, BLOCKED)], blockedIds: [102] },
+      { stories: '101,102', cwd },
+    );
+    const ledgerPath = path.join(first.envelope.runTempDir, 'ledger.json');
+    const before = readFileSync(ledgerPath, 'utf8');
+
+    const { exitCode } = await runDeliverRunBeat(
+      { stories: '101,102', cwd, config: CONFIG },
+      {
+        tickFn: async () => ({
+          envelope: { ready: [102], blocked: [102], epilogueDue: false },
+          exitCode: 4,
+          records: [],
+        }),
+      },
+    );
+    assert.strictEqual(exitCode, 4);
+    assert.strictEqual(readFileSync(ledgerPath, 'utf8'), before);
+  });
+});
