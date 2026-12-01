@@ -72,7 +72,8 @@ export function isPrMerged(pr) {
 
 /**
  * Red is `FAILURE` / `ERROR` only; `CANCELLED` / `TIMED_OUT` / `SKIPPED` are
- * superseded or sibling-invalidated runs.
+ * superseded or sibling-invalidated runs. The fail-fast reads a settled
+ * infrastructure conclusion separately, behind a two-probe confirmation.
  *
  * @param {{ conclusion?: string, state?: string }} [check]
  * @returns {string|null}
@@ -165,8 +166,11 @@ export const CHECKS_FAILED_CLASS = 'checks-failed';
  * @param {string} [evidencePath]
  * @returns {string}
  */
-export function formatChecksFailedReason(prProbe, evidencePath) {
-  return `a required check failed (mergeStateStatus=${prProbe?.mergeStateStatus ?? 'n/a'}${evidencePath ? `, evidence=${evidencePath}` : ''})`;
+export function formatChecksFailedReason(prProbe, evidencePath, conclusion) {
+  const what = conclusion
+    ? `concluded ${conclusion}, an infrastructure red to rerun per ci-remediation.md`
+    : 'failed';
+  return `a required check ${what} (mergeStateStatus=${prProbe?.mergeStateStatus ?? 'n/a'}${evidencePath ? `, evidence=${evidencePath}` : ''})`;
 }
 
 /**
@@ -438,7 +442,9 @@ function formatAdvisoryGateReason(runs, { blockClass, rerunAllowance }) {
 
 /**
  * Fail-fast: decide on per-run evidence, else require two consecutive
- * failing probes. The verdict is carried to the terminal, never re-derived.
+ * failing probes — as does a required check settled on an infrastructure
+ * conclusion, so a re-queue between probes is never raced. `ACTION_REQUIRED`
+ * stays a human gate. The verdict is carried to the terminal, never re-derived.
  *
  * @param {object} args
  * @param {object} args.probe The current poll's {@code readPrWaitProbe} result.
@@ -453,33 +459,40 @@ export function decideMergeWaitFailFast({
   consecutiveRequiredFailSnapshots,
 }) {
   if (!failingChecksBlockMerge(probe)) {
-    return { failFast: false, consecutiveRequiredFailSnapshots: 0 };
+    return keepPolling(0);
   }
-  if (probe?.requiredRunEvidence) {
-    if (requiredCheckFailedBlocksMerge(probe)) {
-      return checksFailedVerdict(probe, 'per-run', 0);
-    }
+  const evidence = probe?.requiredRunEvidence;
+  if (evidence && requiredCheckFailedBlocksMerge(probe)) {
+    return checksFailedVerdict(probe, 'per-run', 0);
+  }
+  const infra = evidence?.requiredRunInfraConclusion;
+  if (evidence && !infra) {
     // In flight, only non-required red, or review owns BLOCKED: keep polling.
-    return { failFast: false, consecutiveRequiredFailSnapshots: 0 };
+    return keepPolling(0);
   }
   const next = consecutiveRequiredFailSnapshots + 1;
   if (next >= 2 && !reviewOwnsBlockedState(probe)) {
-    return checksFailedVerdict(probe, 'consecutive-probe', next);
+    return checksFailedVerdict(probe, 'consecutive-probe', next, infra);
   }
-  return { failFast: false, consecutiveRequiredFailSnapshots: next };
+  return keepPolling(next);
+}
+
+function keepPolling(consecutiveRequiredFailSnapshots) {
+  return { failFast: false, consecutiveRequiredFailSnapshots };
 }
 
 function checksFailedVerdict(
   probe,
   evidencePath,
   consecutiveRequiredFailSnapshots,
+  conclusion,
 ) {
   return {
     failFast: true,
     consecutiveRequiredFailSnapshots,
     evidencePath,
     blockClass: CHECKS_FAILED_CLASS,
-    reason: formatChecksFailedReason(probe, evidencePath),
+    reason: formatChecksFailedReason(probe, evidencePath, conclusion),
     prProbe: { ...probe, evidencePath },
   };
 }

@@ -6,6 +6,7 @@
 import { createGh } from '../../../gh-exec.js';
 import { applyBehindUpdate } from '../../behind-recovery.js';
 import { checkVerdict, classifyRollupEntry } from '../../check-state.js';
+import { readHeadCommittedAt } from '../../head-commit-time.js';
 import {
   deriveChecksStatus,
   deriveRedHeadRuns,
@@ -171,6 +172,12 @@ export async function readPrWaitProbe({
       mergedAt: readString(view?.mergedAt, null),
       createdAt: readString(view?.createdAt, null),
       autoMergeEnabledAt: readAutoMergeEnabledAt(view),
+      headCommittedAt: await readHeadCommittedAt({
+        headSha: view?.headRefOid,
+        gh,
+        timeoutMs: ghTimeoutMs,
+        bound: (call) => withGhTimeout(call, ghTimeoutMs, 'gh api commits'),
+      }),
       mergeStateStatus: readString(view?.mergeStateStatus),
       reviewDecision: readString(view?.reviewDecision),
       checksStatus,
