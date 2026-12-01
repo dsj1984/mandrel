@@ -1614,15 +1614,18 @@
       "resolveCrapPreviewIncremental": 2
     },
     ".agents/scripts/lib/baselines/crap-preview-scan.js": {
+      "<anon computeCrapPreviewScan/measured()#0>": 1,
       "<anon listCyclomaticAdvisories/filter(r)#0>": 1,
       "<anon listCyclomaticAdvisories/map(file,method,startLine,cyclomatic)#0>": 1,
       "<anon scanAtFullCoverage/scan.rows.map(r)#0>": 1,
+      "attachDiagnostics": 3,
       "computeCrapPreviewScan": 6,
       "floorDiagnostic": 2,
       "hasCrapRegressions": 2,
       "listCyclomaticAdvisories": 2,
       "resolveBaselineRows": 2,
-      "scanAtFullCoverage": 1
+      "scanAtFullCoverage": 1,
+      "scanPreviewRows": 2
     },
     ".agents/scripts/lib/baselines/crap-preview-touched.js": {
       "<anon outsideDiffDiagnostics/informational.map(v)#0>": 1,
