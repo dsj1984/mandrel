@@ -22,7 +22,10 @@ import { resolveResumeEffort } from './lib/orchestration/resume-effort.js';
 import { nextRunTitle } from './lib/orchestration/run-session-title.js';
 import { NEXT_COMMANDS } from './lib/orchestration/story-deliver-terminal.js';
 import { expandIdList } from './lib/util/parse-id-list.js';
-import { runProbedStoriesWaveTick } from './stories-wave-tick.js';
+import {
+  BLOCKED_EXIT_CODE,
+  runProbedStoriesWaveTick,
+} from './stories-wave-tick.js';
 
 const INPUT_ERROR_EXIT_CODE = 1;
 
@@ -58,7 +61,7 @@ const USAGE = {
     'Each ready[] entry carries effort: "high" after one local un-recovered\nstory-blocked signal, "xhigh" after two or more, null otherwise. Pass a\nnon-null effort as the Agent call\'s effort; omit the parameter for null.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat, before the epilogue. It is advisory:\nit never gates done.',
     "sessionTitle is the session-title.js command for a stage transition:\n--event delivered with the run's ids when done, --event blocked with the\nblocked ids when any Story is blocked, --event landing when a one-Story run\nhands back its close, --event deliver on the first beat after a block\nclears, else null. Run a non-null one and apply its title\n(runbooks/session-titles.md).",
-    'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked — the HITL pause; stop the loop, do not poll',
+    'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked and nothing else can move — the HITL pause; stop the loop, do not poll\n     (a blocked Story beside movable work exits 0 with blocked[] populated)',
   ],
 };
 
@@ -474,7 +477,7 @@ export async function runDeliverRunBeat(
 
   const {
     envelope: tick,
-    exitCode,
+    exitCode: tickExitCode,
     records = [],
   } = await tickFn({
     stories,
@@ -527,8 +530,16 @@ export async function runDeliverRunBeat(
     ),
   );
 
-  writeLedger(
-    { ledgerPath, runId, stories: ids, dispatched: ledgered, ready: readyIds },
+  const exitCode = beatExitCode(tickExitCode, handoffIds);
+  ledgerHandout(
+    exitCode,
+    {
+      ledgerPath,
+      runId,
+      stories: ids,
+      dispatched: ledgered,
+      ready: readyIds,
+    },
     entryDeps,
   );
 
@@ -574,6 +585,29 @@ export async function runDeliverRunBeat(
     },
     exitCode,
   };
+}
+
+/**
+ * A Story awaiting close can still move, so a block beside it is no pause.
+ * @param {number} tickExitCode
+ * @param {number[]} handoffIds
+ * @returns {number}
+ */
+function beatExitCode(tickExitCode, handoffIds) {
+  return tickExitCode === BLOCKED_EXIT_CODE && handoffIds.length > 0
+    ? 0
+    : tickExitCode;
+}
+
+/**
+ * Only an exit-0 beat hands its ready[] out; ledgering any other would later
+ * misread an id never spawned as a stalled dispatch.
+ * @param {number} exitCode
+ * @param {Parameters<typeof writeLedger>[0]} entry
+ * @param {object} deps
+ */
+function ledgerHandout(exitCode, entry, deps) {
+  if (exitCode === 0) writeLedger(entry, deps);
 }
 
 /** Closed Stories owing the done flip; advisory, never gates `done`. */
