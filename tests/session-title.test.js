@@ -11,6 +11,7 @@ import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   normaliseTicketTitle,
+  openingTitle,
   runSessionTitle,
 } from '../.agents/scripts/session-title.js';
 
@@ -260,5 +261,24 @@ describe('session-title — usage errors exit 2', () => {
     assert.match(help.stdout, /Usage: /);
     assert.match(help.stdout, /qa-done/);
     assert.match(help.stdout, /landing +--ids +◕ <ids>: <ticket title>/);
+  });
+});
+
+describe('session-title — openingTitle, the resolve envelope title', () => {
+  const lookupTitle = async () =>
+    'feat(titles): Session titles with ticket context (refs #12)';
+
+  test('returns the object the CLI prints for the same ids', async () => {
+    assert.deepEqual(
+      await openingTitle([12, 13], {}, lookupTitle),
+      (await run(['--event', 'deliver', '--ids', '12,13'])).json,
+    );
+  });
+
+  test('a failed lookup yields null rather than an id-only title', async () => {
+    const failing = async () => {
+      throw new Error('offline');
+    };
+    assert.equal(await openingTitle([12], {}, failing), null);
   });
 });

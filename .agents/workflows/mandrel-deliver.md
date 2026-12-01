@@ -54,9 +54,8 @@ time"* — and announce what you read. Phrasings and the flags they fill in:
 reference § Intent phrases.
 
 `--yes` is **runner-set, never operator-typed**: cron, `/loop` and headless
-dispatch set it to mean *nobody is at the keyboard*, which fails the unplanned
-path's over-scope stop closed to an envelope instead of a question. Never add it
-to an attended run.
+dispatch set it to mean *nobody is at the keyboard*. Never add it to an
+attended run.
 
 ## Procedure
 
@@ -76,8 +75,8 @@ to an attended run.
    Stories first — **announce it**. It hard-errors (exit 1) on an id that is
    neither a Story nor an Epic, on an Epic with no open children, or on edges
    it cannot read — a missing gate would co-dispatch against an unlanded
-   blocker. Then title the session `node .agents/scripts/session-title.js --event deliver --ids <ids>` with the
-   ids as typed (the Epic id for an Epic), again on a resume ([runbook](../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
+   blocker. Then apply the envelope's `sessionTitle`, a resume included
+   ([runbook](../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
 
 2. **Announce (N>1).** Present the resolved order and proceed — do not wait
    for confirmation; the operator can interject mid-run to change it.
