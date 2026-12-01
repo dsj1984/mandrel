@@ -20,6 +20,7 @@ import { recordGateRefusal } from './lib/orchestration/light-escalation.js';
 import {
   buildReceiptStoryTicket,
   deriveLightSuitability,
+  LIGHT_REFUSING_SENSITIVE_CLASSES,
   resolveLightGateOutcome,
 } from './lib/orchestration/light-suitability.js';
 import {
@@ -43,8 +44,9 @@ The thin /deliver-light entry point: suitability gate â†’ inline receipt Story â
 the same single-story-init.js / single-story-close.js engine /mandrel-deliver uses.
 
 The gate judges RISK, not size. It refuses only on an un-waivable risk rule
-the predicted PATHS trip: a security, billing or data-migration sensitive-path
-class, or a migration paired with its consumers. Any other sensitive class
+the predicted PATHS trip: a sensitive-path class in
+${LIGHT_REFUSING_SENSITIVE_CLASSES.join(', ')}, or a migration paired with its
+consumers. Any other sensitive class
 proceeds light and still buys close's deep review. The predicted-shape
 ceilings were self-declared buckets and are gone (Story #5344, after Story
 #5313 had already demoted them to warnings). The --backstop pass measures the
