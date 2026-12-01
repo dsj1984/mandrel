@@ -16,9 +16,9 @@
  *
  * Terminals: `landed` (confirmed, post-land tail ran); `pending` (nothing
  * mutated); `blocked` (classified, `merge.unlanded` emitted, friction posted;
- * only an operator-recovery class flips `agent::blocked`); `blocked`/`merged-flip-failed` (merged but the
- * `agent::done` write failed — its own event and wording, since the merge
- * is not in question).
+ * only an operator-recovery class flips `agent::blocked`); `pending` with
+ * `mergedFlipFailed` (merged but the `agent::done` write failed — its own
+ * event and wording, labels untouched, the confirm as the next command).
  */
 
 import { getCiDelivery } from '../../../config/ci.js';
@@ -45,8 +45,8 @@ import { disarmAutoMerge, mergeOnGreen } from './auto-merge.js';
 import { resolveAdvisoryUnlanded } from './merge-wait-advisory.js';
 import {
   blockNeverArmed,
-  blockOnFlipFailed,
   blockOnUnlanded,
+  pendOnFlipFailed,
   recordRed,
 } from './merge-wait-block.js';
 import {
@@ -132,19 +132,19 @@ async function onMergeObserved(args) {
   const held = ratchetWaitOutcome(confirmation, { prProbe, elapsedSeconds });
   if (held) return held;
   if (confirmation.merged && confirmation.action === 'flip-failed') {
-    return blockOnDoneFlipFailed(args, confirmation);
+    return pendOnDoneFlipFailed(args, confirmation);
   }
   return landConfirmed(args, confirmation);
 }
 
-/** Block explicitly (confirmed:true would strand it at agent::closing), but not as unlanded — the merge landed. */
-function blockOnDoneFlipFailed(args, confirmation) {
+/** Not `confirmed` (the tail did not run), and not unlanded — the merge landed. */
+function pendOnDoneFlipFailed(args, confirmation) {
   const { storyId, progress } = args;
   progress?.(
     'CONFIRM',
-    `⚠️ Story #${storyId} merge confirmed but the agent::done flip failed — blocking explicitly.`,
+    `⚠️ Story #${storyId} merge confirmed but the agent::done flip failed.`,
   );
-  return blockOnFlipFailed({
+  return pendOnFlipFailed({
     storyId,
     prNumber: args.prNumber,
     prUrl: args.prUrl,

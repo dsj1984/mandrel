@@ -126,7 +126,8 @@ export async function holdForCiRatchet({
 
 /**
  * Close's merge-wait outcome for a confirmation the ratchet held, else
- * `null`: `pending` (resumable) or `blocked` as `checks-failed`.
+ * `null`: `pending` (resumable) or `blocked` as `ci-ratchet-red` — an
+ * operator class, matching the `agent::blocked` flip it already made.
  *
  * @param {{ action: string, reason?: string, detail?: string }} confirmation
  * @param {{ prProbe?: object, elapsedSeconds?: number }} wait
@@ -145,7 +146,7 @@ export function ratchetWaitOutcome(confirmation, { prProbe, elapsedSeconds }) {
   return {
     ...common,
     terminal: 'blocked',
-    blockClass: 'checks-failed',
+    blockClass: 'ci-ratchet-red',
     reason: confirmation.detail,
     frictionCommentId: null,
   };

@@ -1,12 +1,11 @@
 /**
- * The merge wait's blocking terminals: red-check handling, the
- * `merge.unlanded` / `merge.flip-failed` emits, friction, and the
- * `agent::blocked` flip — all best-effort.
+ * The merge wait's non-landed terminals: red-check handling, the
+ * `merge.unlanded` / `merge.flip-failed` emits, friction, and — for an
+ * operator-recovery class only — the `agent::blocked` flip; all best-effort.
  */
 
 import { recoveryOf } from '../../block-class-recovery.js';
 import { writeCiDigest } from '../../ci-rerun-guard.js';
-import { MERGED_FLIP_FAILED_BLOCK_CLASS } from '../../lifecycle/emit-merge-flip-failed.js';
 import {
   MERGE_QUEUE_REST_BLOCK_CLASS,
   MERGE_QUEUE_REST_REMEDY,
@@ -45,8 +44,12 @@ async function postFriction({ provider, storyId, body, progress }) {
   }
 }
 
-/** Emits `merge.flip-failed` (not `merge.unlanded`); best-effort throughout. */
-export async function blockOnFlipFailed({
+/**
+ * The merge landed and only the `agent::done` write failed: a resumable
+ * `pending` whose next command is the idempotent confirm, labels untouched.
+ * Emits `merge.flip-failed` (not `merge.unlanded`); best-effort throughout.
+ */
+export async function pendOnFlipFailed({
   storyId,
   prNumber,
   prUrl,
@@ -87,28 +90,15 @@ export async function blockOnFlipFailed({
     progress,
   });
 
-  try {
-    await transitionTicketState(
-      provider,
-      storyId,
-      STATE_LABELS.BLOCKED,
-      closeBlock(MERGED_FLIP_FAILED_BLOCK_CLASS, 'confirm-merge', prUrl),
-    );
-    progress?.(
-      'CONFIRM',
-      `🛑 Story #${storyId} → agent::blocked (${MERGED_FLIP_FAILED_BLOCK_CLASS}) — merge landed, label flip failed.`,
-    );
-  } catch (err) {
-    progress?.(
-      'CONFIRM',
-      `⚠️ Failed to flip Story #${storyId} to agent::blocked: ${err?.message ?? err}`,
-    );
-  }
+  progress?.(
+    'CONFIRM',
+    `⏸  Story #${storyId} merge landed, label flip failed — labels unchanged; re-run the confirm.`,
+  );
 
   return {
     confirmed: false,
-    terminal: 'blocked',
-    blockClass: MERGED_FLIP_FAILED_BLOCK_CLASS,
+    terminal: 'pending',
+    mergedFlipFailed: true,
     reason,
     frictionCommentId,
     elapsedSeconds,

@@ -29,7 +29,6 @@ import { emitTerminalFriction } from './lib/observability/runtime-friction.js';
 import { recordStoryOutcome } from './lib/observability/story-outcome.js';
 import { emitTerseResult } from './lib/observability/terse-result.js';
 import { probeCloseArtifacts } from './lib/orchestration/deliver-recover.js';
-import { MERGED_FLIP_FAILED_BLOCK_CLASS } from './lib/orchestration/lifecycle/emit-merge-flip-failed.js';
 import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
 import { closeArmedPr } from './lib/orchestration/single-story-close/phases/auto-merge.js';
 import { parsePrNumber } from './lib/orchestration/single-story-close/phases/code-review.js';
@@ -190,16 +189,16 @@ function confirmBlocked(blockClass, reason, nextCommand) {
 /** A red CI ratchet on a deferred PR: blocked until an operator decides. */
 function ratchetBlocked(storyId, { detail }) {
   return confirmBlocked(
-    'checks-failed',
+    'ci-ratchet-red',
     detail,
     NEXT_COMMANDS.confirmMerge(storyId),
   );
 }
 
 /**
- * done/noop → landed; flip-failed → blocked (re-run this command);
- * pr-not-merged → blocked (needs a human); a red CI ratchet → blocked
- * (`checks-failed`); otherwise pending.
+ * done/noop → landed; flip-failed → pending (re-run this command, labels
+ * untouched); pr-not-merged → blocked; a red CI ratchet → blocked
+ * (`ci-ratchet-red`, operator); otherwise pending.
  */
 function confirmOutcomeFields({ storyId, confirmation, tail }) {
   if (confirmation.action === 'done' || confirmation.action === 'noop') {
@@ -211,11 +210,11 @@ function confirmOutcomeFields({ storyId, confirmation, tail }) {
     };
   }
   if (confirmation.action === 'flip-failed') {
-    return confirmBlocked(
-      MERGED_FLIP_FAILED_BLOCK_CLASS,
-      'merge confirmed but the agent::closing → agent::done label write failed',
-      NEXT_COMMANDS.confirmMerge(storyId),
-    );
+    return {
+      status: 'pending',
+      phase: 'confirm-merge',
+      nextCommand: NEXT_COMMANDS.confirmMerge(storyId),
+    };
   }
   if (confirmation.action === 'blocked') {
     return ratchetBlocked(storyId, confirmation);

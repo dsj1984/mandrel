@@ -923,7 +923,7 @@ describe('merge wait — blocked terminals', () => {
     );
   });
 
-  it('a merged PR whose agent::done flip failed blocks as merged-flip-failed, not unlanded', async () => {
+  it('a merged PR whose agent::done flip failed ends pending, labels untouched, not unlanded', async () => {
     // Story #4539 — the merge landed, so reporting merge.unlanded would be
     // false and its friction would send the operator to branch protection
     // instead of the one-line idempotent remedy.
@@ -943,8 +943,13 @@ describe('merge wait — blocked terminals', () => {
         emitMergeFlipFailedFn: (rec) => flipFailed.push(rec),
       }),
     );
-    assert.equal(outcome.terminal, 'blocked');
-    assert.equal(outcome.blockClass, 'merged-flip-failed');
+    assert.equal(outcome.terminal, 'pending');
+    assert.equal(outcome.mergedFlipFailed, true);
+    assert.equal(
+      provider._updates().length,
+      0,
+      'only the tail is owed — no agent::blocked flip',
+    );
     assert.equal(unlanded.length, 0, 'the merge landed — no unlanded event');
     assert.equal(flipFailed.length, 1);
     assert.match(
@@ -3259,7 +3264,7 @@ describe('merge wait — decisions made once (Story #5383)', () => {
     assert.ok(lines.some((l) => /state=unknown/.test(l)));
   });
 
-  it('a flip failure with no stated reason still blocks with a named one', async () => {
+  it('a flip failure with no stated reason still ends with a named one', async () => {
     const outcome = await runConfirmMergePhase(
       phaseArgs({
         readPrWaitProbeFn: async () => ({ state: 'MERGED', mergedAt: 'x' }),
@@ -3269,7 +3274,7 @@ describe('merge wait — decisions made once (Story #5383)', () => {
         }),
       }),
     );
-    assert.equal(outcome.blockClass, 'merged-flip-failed');
+    assert.equal(outcome.mergedFlipFailed, true);
     assert.match(outcome.reason, /agent::done label write failed/);
   });
 });

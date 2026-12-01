@@ -107,6 +107,7 @@ function resolveCloseDeps(options, injected) {
     notify: injected.injectedNotify,
     sync: injected.injectedSync,
     runCodeReview: injected.injectedRunCodeReview ?? runCodeReviewDefault,
+    readReviewHistory: injected.injectedReadReviewHistory,
     gh: injected.injectedGh,
     gitSpawn: injected.injectedGitSpawn,
     acquireLease: injected.injectedAcquireLease ?? acquireStoryLease,

@@ -437,12 +437,18 @@ mechanical conditions an agent or a retry can clear itself:
   cannot resolve it takes the blocked path.
 - **Failed `agent::done` flip → retried.** A merged PR whose done-label write
   fails is retried a bounded number of times with a short backoff (the
-  transition is idempotent) before close reports `merged-flip-failed`.
+  transition is idempotent) before close reports `pending` with the confirm
+  as `nextCommand` — labels untouched, since only the tail is owed.
 
-A rejected push, a base-sync fetch or merge failure, an unregistered baseline
-merge driver and an unconfirmed base still flip the Story to `agent::blocked`
-with a `friction` comment and exit non-zero — resolve it, then re-run
-`/mandrel-deliver <id>`.
+Close flips `agent::blocked` only beside a `blocked` envelope whose
+`recovery` is `operator`: a base-sync merge failure, an unregistered baseline
+merge driver or an unconfirmed base (`base-sync-refused`), a review CRITICAL
+at the shared review cap (`review-cap`), a missing review verdict under
+`onNoVerdict: block`, a GraphQL auth failure and a red post-merge CI
+ratchet. Each posts a `friction` comment and exits non-zero — resolve it,
+then re-run `/mandrel-deliver <id>`. A base-sync fetch failure and a review
+CRITICAL below the cap end `failed` with labels unchanged and close as
+`nextCommand`.
 
 ---
 

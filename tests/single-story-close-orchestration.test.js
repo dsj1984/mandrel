@@ -3184,8 +3184,8 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 });
 
 /**
- * Story #5279 — `merged` on close's result is derived from what the run
- * OBSERVED, in both finishers.
+ * `merged` on close's result is derived from what the run OBSERVED, in both
+ * finishers.
  *
  * Two merges the close had itself watched happen were reported as
  * `merged: false`, and the note derived from that flag then read "NOT merged":
@@ -3194,8 +3194,9 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
  *     synchronously by the arm phase, and under `--no-wait-merge` the no-wait
  *     finisher never looked at `directMerged` at all — it also hard-coded
  *     `pr.state: 'OPEN'` for a PR it had just merged;
- *   - a merge whose `agent::done` flip failed blocks as `merged-flip-failed`,
- *     and the wait finisher read `waitOutcome.confirmed` alone — so the result
+ *   - a merge whose `agent::done` flip failed (a `pending` outcome carrying
+ *     `mergedFlipFailed`), and the wait finisher read `waitOutcome.confirmed`
+ *     alone — so the result
  *     said NOT merged while the terminal envelope for the SAME run reported
  *     `pr.state: MERGED` off the probe.
  *
@@ -3286,15 +3287,15 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
     assert.match(result.note, /did NOT finish the land/);
   });
 
-  it('AC-1: a merge whose agent::done flip failed reports merged with the flip-failed class', async (t) => {
+  it('AC-1: a merge whose agent::done flip failed reports merged, pending on the confirm', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     // The observed input: the merge landed, only the label write failed.
     mockConfirmMergePhaseOutcome(t, {
       confirmed: false,
-      terminal: 'blocked',
-      blockClass: 'merged-flip-failed',
+      terminal: 'pending',
+      mergedFlipFailed: true,
       reason: 'label write failed after the merge landed',
       frictionCommentId: 'c-5279',
       elapsedSeconds: 12,
@@ -3330,8 +3331,12 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
       injectedRunCodeReview: noopReview(),
     });
 
-    assert.equal(terminal.status, 'blocked');
-    assert.equal(terminal.blocked.blockClass, 'merged-flip-failed');
+    assert.equal(terminal.status, 'pending');
+    assert.equal(terminal.blocked, null);
+    assert.match(
+      terminal.nextCommand,
+      /single-story-confirm-merge\.js --story 5280$/,
+    );
     // The envelope reports the merge off the probe; the result must agree.
     assert.equal(terminal.pr.state, 'MERGED');
     assert.equal(result.merged, true);

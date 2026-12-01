@@ -333,14 +333,16 @@ The `single-story-close.js` script, in order:
    parallel Stories leaving a lagging PR "behind base". Outcomes:
    - **No-op / fast-forward / clean merge-commit** → close proceeds to
      push.
-   - **Merge conflict** → the merge is aborted, a `friction` structured
-     comment is posted on the Story (conflicting file list + recovery
-     command set), the Story flips to `agent::blocked`, and close
-     throws. Resolve in the worktree (`git merge origin/<base>` + fix
-     conflicts + `git commit --no-edit`) and re-run
-     `/deliver-story`.
-   - **Fetch failed** → close throws with the git stderr; no label
-     transition.
+   - **Merge conflict on a confirmed base** → the merge is aborted, a
+     `friction` comment lists the conflicting files and the recovery
+     commands, labels stay unchanged, and close ends `failed` at
+     `base-sync`. Resolve in the worktree (`git merge origin/<base>` + fix
+     conflicts + `git commit --no-edit`) and run `nextCommand`.
+   - **Fetch failed** → `failed` at `base-sync` with the git stderr, labels
+     unchanged; `nextCommand` re-runs close.
+   - **Missing merge driver, a conflict on an unconfirmed base, or any
+     other merge failure** → `blocked` as `base-sync-refused`
+     (`recovery: operator`) and the Story flips to `agent::blocked`.
 
    Without a merge queue a residual race remains between PR open and
    auto-merge fire; the merge queue re-tests against the queue tip.
@@ -398,12 +400,14 @@ Enter this step when Step 3 returned `blocked` with `blocked.recovery:
 "agent"` — `checks-failed` (a required check went red), `queue-ejected`,
 `checks-pending-timeout`, an advisory-gate red or `api-race-other` — or when
 a `--no-wait-merge` run left the PR for you to shepherd. Those blocks leave
-the Story at `agent::closing` (`merged-flip-failed` is also `agent`, but the
-merge already landed: re-run its `nextCommand`). The fix is this session's,
+the Story at `agent::closing` (a merge whose `agent::done` flip failed ends
+`pending` instead, labels untouched: re-run its `nextCommand`, the confirm).
+The fix is this session's,
 in this turn ([`deliver-story.md` § Drive to merge](deliver-story.md#drive-to-merge)).
 An `operator` class (`branch-protection-human-required`, `arm-failure`,
-`predicate-refused`, `merge-queue-rest-unsupported`) carries `agent::blocked`
-and waits for a human. When a required check is
+`predicate-refused`, `merge-queue-rest-unsupported`, `review-cap`,
+`review-no-verdict`, `base-sync-refused`, `graphql-auth`, `ci-ratchet-red`)
+carries `agent::blocked` and waits for a human. When a required check is
 red, the agent owns the green-CI outcome, not just the push: CI runs on a
 different OS and concurrency, and coverage rounding, platform-conditional
 branches, and timing-sensitive tests routinely drift from the dev host.
@@ -714,12 +718,16 @@ imply failure.
   failing it because a Projects v2 mutation flaked would report a false
   negative about work that demonstrably shipped.
 - **`pending`** — see above.
-- **`blocked`** — you (or the close pipeline) transitioned the Story to
-  `agent::blocked` and posted a `friction` comment. `blocked.blockClass` comes
-  from the shared classifier, never an ad hoc string, and
-  `blocked.frictionCommentId` points at the remediation.
-- **`failed`** — an unrecoverable failure outside the blocked protocol.
-  `phase` reflects where it died.
+- **`blocked`** — a classified hard block. `blocked.blockClass` comes from
+  the shared classifier or a close phase, never an ad hoc string, and
+  `blocked.frictionCommentId` points at the remediation. `blocked.recovery`
+  decides the label: `blocked` with `recovery: agent` leaves the Story at
+  `agent::closing` — fix, push and resume with `nextCommand`; only
+  `recovery: operator` means close transitioned it to `agent::blocked` and
+  a human must act. Close flips `agent::blocked` for nothing else.
+- **`failed`** — the run stopped at `phase` with labels unchanged; a review
+  CRITICAL below the review cap and a base-sync fetch failure land here, and
+  `nextCommand` re-runs close.
 
 > **Handoff discipline — report state, not process.** Populate the envelope
 > with essential terminal state only (mirroring the fields

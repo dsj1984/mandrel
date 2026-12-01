@@ -413,7 +413,10 @@ export function terminalFromWaitOutcome({
         checksStatus: waitOutcome.prProbe?.checksStatus ?? null,
       },
       waitBudget: waitOutcome.waitBudget,
-      nextCommand: NEXT_COMMANDS.resumeLand(storyId),
+      // Merged with only the done flip owed: the idempotent confirm, no wait.
+      nextCommand: waitOutcome.mergedFlipFailed
+        ? NEXT_COMMANDS.confirmMerge(storyId)
+        : NEXT_COMMANDS.resumeLand(storyId),
     });
   }
 
@@ -431,7 +434,7 @@ function blockedFromWaitOutcome(waitOutcome, prBase, common) {
   const nextCommand =
     waitOutcome.blockClass === 'checks-failed'
       ? NEXT_COMMANDS.watchCi(storyId, prNumber)
-      : waitOutcome.blockClass === 'merged-flip-failed'
+      : waitOutcome.blockClass === 'ci-ratchet-red'
         ? NEXT_COMMANDS.confirmMerge(storyId)
         : NEXT_COMMANDS.recover(storyId);
   return buildTerminalEnvelope({

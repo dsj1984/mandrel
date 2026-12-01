@@ -99,6 +99,24 @@ const openList = (history) => {
 };
 
 /**
+ * Where the Story's shared review history stands against the cap — the one
+ * measurement the handoff and close both stop on. `headline` names the limit
+ * that fired, and is `undefined` below the cap.
+ *
+ * @param {object} history The Story's review history.
+ * @param {object} config
+ * @returns {{ rr: object, headline: string|undefined }}
+ */
+export function measureReviewCap(history, config) {
+  const families = checkerBackedFamilies(config);
+  const round = Math.max(1, criticalRounds(history, families));
+  const cap = effectiveCap(getAcceptanceEval(config).maxRounds);
+  const top = persistence(history, families);
+  const rr = { round, cap, persistent: top.count, ceiling: 2 * cap };
+  return { rr, headline: CAP_HEADLINES[capTrigger(rr)]?.(rr, top.title) };
+}
+
+/**
  * The checker ran at the reviewed head and every surviving CRITICAL is one
  * it verifies; a checker that errored there verifies nothing.
  */
@@ -121,12 +139,8 @@ function onlyCheckerBacked(deposit, families) {
 export function criticalStop(ctx, deposit, evidence) {
   const history = ctx.readReviewHistory(ctx.storyId, { config: ctx.config });
   const families = checkerBackedFamilies(ctx.config);
-  const round = Math.max(1, criticalRounds(history, families));
-  const cap = effectiveCap(getAcceptanceEval(ctx.config).maxRounds);
-  const top = persistence(history, families);
-  const rr = { round, cap, persistent: top.count, ceiling: 2 * cap };
+  const { rr, headline } = measureReviewCap(history, ctx.config);
   ctx.reviewRound = rr;
-  const trigger = capTrigger(rr);
   const fix = { ...evidence, cause: 'review-critical' };
   if (onlyCheckerBacked(deposit, families)) {
     return fixRequired(
@@ -138,11 +152,11 @@ export function criticalStop(ctx, deposit, evidence) {
       fix,
     );
   }
-  if (trigger) {
+  if (headline) {
     return blocked(
       'review',
       'review-cap',
-      [CAP_HEADLINES[trigger](rr, top.title), ...openList(history)].join('\n'),
+      [headline, ...openList(history)].join('\n'),
       evidence,
     );
   }
