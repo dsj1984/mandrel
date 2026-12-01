@@ -204,8 +204,9 @@ export function blockedReasonFor(blockedIds) {
   const list = blockedIds.map((id) => `#${id}`).join(', ');
   return (
     `${blockedIds.length} Story(ies) carry agent::blocked — ${list}. ` +
-    `agent::blocked is the protocol's HITL pause: no beat can clear it and ` +
-    `the loop must stop rather than poll. Read each Story's friction comment ` +
+    `agent::blocked is the protocol's HITL pause: no beat can clear it. ` +
+    `Siblings keep moving; the run stops (exit 4) once nothing else can. ` +
+    `Read each Story's friction comment ` +
     `(gh issue view <id> --comments), resolve the blocker, then flip it back ` +
     `with: node .agents/scripts/update-ticket-state.js --ticket <id> --state agent::ready`
   );
