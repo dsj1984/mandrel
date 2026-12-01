@@ -1388,7 +1388,7 @@
     },
     {
       "path": ".agents/scripts/lib/observability/handoff-telemetry.js",
-      "mi": 106.715
+      "mi": 107.248
     },
     {
       "path": ".agents/scripts/lib/observability/metrics-ledger.js",
@@ -2288,7 +2288,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
-      "mi": 108.109
+      "mi": 109.964
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-first.js",
