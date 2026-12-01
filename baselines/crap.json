@@ -8075,6 +8075,7 @@
       "seatHint": 3,
       "settlePreflight": 2,
       "skipCiCovered": 2,
+      "skipCovered": 3,
       "stepPreflight": 5
     },
     ".agents/scripts/lib/orchestration/story-handoff/push.js": {
