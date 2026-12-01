@@ -72,7 +72,8 @@ export function isPrMerged(pr) {
 
 /**
  * Red is `FAILURE` / `ERROR` only; `CANCELLED` / `TIMED_OUT` / `SKIPPED` are
- * superseded or sibling-invalidated runs.
+ * superseded or sibling-invalidated runs. The fail-fast reads a settled
+ * infrastructure conclusion separately, behind a two-probe confirmation.
  *
  * @param {{ conclusion?: string, state?: string }} [check]
  * @returns {string|null}
@@ -438,7 +439,9 @@ function formatAdvisoryGateReason(runs, { blockClass, rerunAllowance }) {
 
 /**
  * Fail-fast: decide on per-run evidence, else require two consecutive
- * failing probes. The verdict is carried to the terminal, never re-derived.
+ * failing probes — as does a required check settled on an infrastructure
+ * conclusion, so a re-queue between probes is never raced. `ACTION_REQUIRED`
+ * stays a human gate. The verdict is carried to the terminal, never re-derived.
  *
  * @param {object} args
  * @param {object} args.probe The current poll's {@code readPrWaitProbe} result.
@@ -453,20 +456,39 @@ export function decideMergeWaitFailFast({
   consecutiveRequiredFailSnapshots,
 }) {
   if (!failingChecksBlockMerge(probe)) {
-    return { failFast: false, consecutiveRequiredFailSnapshots: 0 };
+    return keepPolling(0);
   }
   if (probe?.requiredRunEvidence) {
     if (requiredCheckFailedBlocksMerge(probe)) {
       return checksFailedVerdict(probe, 'per-run', 0);
     }
-    // In flight, only non-required red, or review owns BLOCKED: keep polling.
-    return { failFast: false, consecutiveRequiredFailSnapshots: 0 };
+    return decideInfraFailFast(probe, consecutiveRequiredFailSnapshots);
   }
   const next = consecutiveRequiredFailSnapshots + 1;
   if (next >= 2 && !reviewOwnsBlockedState(probe)) {
     return checksFailedVerdict(probe, 'consecutive-probe', next);
   }
-  return { failFast: false, consecutiveRequiredFailSnapshots: next };
+  return keepPolling(next);
+}
+
+/**
+ * A required check settled on an infrastructure conclusion fails fast on its
+ * confirming probe; anything else with per-run evidence (in flight, only
+ * non-required red, review owns `BLOCKED`) keeps polling.
+ */
+function decideInfraFailFast(probe, consecutiveRequiredFailSnapshots) {
+  const conclusion = probe.requiredRunEvidence.requiredRunInfraConclusion;
+  if (!conclusion || reviewOwnsBlockedState(probe)) return keepPolling(0);
+  const next = consecutiveRequiredFailSnapshots + 1;
+  if (next < 2) return keepPolling(next);
+  return {
+    ...checksFailedVerdict(probe, 'consecutive-probe', next),
+    reason: `a required check concluded ${conclusion}, an infrastructure red to rerun per ci-remediation.md (mergeStateStatus=${probe.mergeStateStatus}, evidence=consecutive-probe)`,
+  };
+}
+
+function keepPolling(consecutiveRequiredFailSnapshots) {
+  return { failFast: false, consecutiveRequiredFailSnapshots };
 }
 
 function checksFailedVerdict(

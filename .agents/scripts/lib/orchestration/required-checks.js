@@ -6,6 +6,7 @@
 
 import { GhNotFoundError, prTransportOf } from '../gh-exec.js';
 import { parseApiJson, readBranchRules } from '../gh-pr-rest.js';
+import { deriveSettledInfraConclusion } from './infra-conclusion.js';
 import {
   deriveRequiredRunEvidence,
   failingChecksBlockMerge,
@@ -16,7 +17,8 @@ import {
 } from './merge-poll.js';
 
 /**
- * A required run is red and no re-run of that same check is in flight.
+ * A required run is red and no re-run of that same check is in flight; or,
+ * separately, a required check settled on an infrastructure conclusion.
  *
  * @param {Array<object>} statusCheckRollup non-empty
  * @param {Set<string>} requiredNames
@@ -39,6 +41,10 @@ function deriveAttributedEvidence(statusCheckRollup, requiredNames) {
   return {
     requiredRunFailed: failedRequired.size > 0,
     requiredRunInFlight,
+    requiredRunInfraConclusion: deriveSettledInfraConclusion(
+      statusCheckRollup,
+      (name) => Boolean(name) && requiredNames.has(name),
+    ),
     runInFlight,
     attribution: 'github',
   };
@@ -213,5 +219,17 @@ export async function readProbeRunEvidence({
   if (names instanceof Set && Array.isArray(rollup) && rollup.length > 0) {
     return deriveAttributedEvidence(rollup, names);
   }
-  return deriveRequiredRunEvidence(rollup);
+  return deriveUnscopedEvidence(rollup);
+}
+
+/** The unscoped rule: any run in flight may be the re-run, so none may be. */
+function deriveUnscopedEvidence(rollup) {
+  const evidence = deriveRequiredRunEvidence(rollup);
+  if (!evidence) return null;
+  return {
+    ...evidence,
+    requiredRunInfraConclusion: evidence.requiredRunInFlight
+      ? null
+      : deriveSettledInfraConclusion(rollup, () => true),
+  };
 }

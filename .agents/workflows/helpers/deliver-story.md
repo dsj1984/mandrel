@@ -155,9 +155,10 @@ conflict or a slow CI run is the next step of the delivery, not where it
 ends. Loop on the envelope's `status` (**digest § 6**) until `landed`:
 
 1. **`landed`** → Step 7.
-2. **`pending`** → run `nextCommand`. When it can outlive the host's
-   foreground ceiling, run it in the background and resume when it exits;
-   never end the turn on prose over an unconfirmed merge.
+2. **`pending`** → run `nextCommand`, always in the background with an
+   explicit timeout (`timeout: 7200000`): it waits for the whole remaining
+   merge budget. Resume when it exits; never end the turn on prose over an
+   unconfirmed merge.
 3. **`failed`** → diagnose, fix, re-run close; a `phase: base-sync`
    conflict comes back with labels untouched — resolve it in `workCwd`,
    commit, run `nextCommand`, and take the blocked path only if you cannot.

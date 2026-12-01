@@ -83,26 +83,21 @@ function parseTimestampMs(value) {
 
 /**
  * Budget anchor: the latest of `createdAt`, the auto-merge arm time
- * (`enabledAt`) and the merge-queue entry's `enqueuedAt`, so a re-arm or a
- * queue entry starts a fresh budget — none of those waits is the Story's to
- * move. With none readable it falls back to this invocation's start (worst
- * case a fresh budget, never a premature block).
+ * (`enabledAt`), the merge-queue entry's `enqueuedAt` and the head commit's
+ * committed time, so a re-arm, a queue entry or a new head (which restarts
+ * CI) starts a fresh budget; a resume on an unchanged head does not. With
+ * none readable it falls back to this invocation's start (worst case a fresh
+ * budget, never a premature block).
  *
  * @param {{ createdAt?: string|null, enabledAt?: string|null,
- *   enqueuedAt?: string|null, fallbackMs: number }} args
+ *   enqueuedAt?: string|null, headCommittedAt?: string|null,
+ *   fallbackMs: number }} args
  * @returns {number} epoch ms
  */
-export function resolveBudgetAnchorMs({
-  createdAt,
-  enabledAt,
-  enqueuedAt,
-  fallbackMs,
-}) {
-  const anchors = [
-    parseTimestampMs(createdAt),
-    parseTimestampMs(enabledAt),
-    parseTimestampMs(enqueuedAt),
-  ].filter((ms) => ms !== null);
+export function resolveBudgetAnchorMs({ fallbackMs, ...times }) {
+  const anchors = Object.values(times)
+    .map(parseTimestampMs)
+    .filter((ms) => ms !== null);
   return anchors.length > 0 ? Math.max(...anchors) : fallbackMs;
 }
 
@@ -191,6 +186,7 @@ export function decideMergeWaitPoll({
     createdAt: probe.createdAt,
     enabledAt: probe.autoMergeEnabledAt,
     enqueuedAt: probe.mergeQueueEnqueuedAt,
+    headCommittedAt: probe.headCommittedAt,
     fallbackMs: state.startedAtMs,
   });
   const waitedMs = nowMs - state.startedAtMs;

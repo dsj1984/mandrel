@@ -20,6 +20,7 @@ import fs from 'node:fs/promises';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer.js';
+import { resolveMergeWaitConfig } from '../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js';
 import { NEXT_COMMANDS } from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { runConfirmMerge } from '../.agents/scripts/single-story-confirm-merge.js';
@@ -584,4 +585,49 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
     assert.deepEqual(merges, []);
     assert.equal(terminal.status, 'pending');
   });
+});
+
+describe('single-story-confirm-merge --wait — the resume bound', () => {
+  async function boundOf({ mode, maxWaitSeconds }) {
+    const config = {
+      ...fakeConfig(),
+      delivery: { mergeWatch: { mode, maxBudgetSeconds: 2400 } },
+    };
+    let seen;
+    await runConfirmMerge({
+      storyId: 555,
+      cwd: '/repo',
+      pr: 77,
+      wait: true,
+      maxWaitSeconds,
+      injectedProvider: makeProvider(OPEN_STORY),
+      injectedConfig: config,
+      injectedGh: makeGh(),
+      injectedNotify: async () => {},
+      runConfirmMergePhaseFn: async (args) => {
+        seen = args.maxWaitSeconds;
+        return {
+          confirmed: false,
+          terminal: 'pending',
+          prProbe: { state: 'OPEN', checksStatus: 'still-running' },
+        };
+      },
+    });
+    return { seen, limits: resolveMergeWaitConfig(config, seen) };
+  }
+
+  for (const mode of ['sync', 'async']) {
+    it(`AC-4: with no bound it waits for the remaining budget under mode=${mode}`, async () => {
+      const { seen, limits } = await boundOf({ mode });
+      assert.equal(seen, 2400);
+      assert.equal(limits.singleProbe, false, 'no async single-probe cap');
+      assert.equal(limits.maxWaitSeconds, limits.maxBudgetSeconds);
+    });
+
+    it(`AC-4: an explicit --max-wait-seconds wins under mode=${mode}`, async () => {
+      const { seen, limits } = await boundOf({ mode, maxWaitSeconds: 90 });
+      assert.equal(seen, 90);
+      assert.equal(limits.maxWaitSeconds, 90);
+    });
+  }
 });

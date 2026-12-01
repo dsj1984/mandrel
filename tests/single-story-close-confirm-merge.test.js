@@ -1706,7 +1706,54 @@ describe('readPrWaitProbe — one probe carries every field the loop needs', () 
     assert.deepEqual(probe.requiredRunEvidence, {
       requiredRunFailed: false,
       requiredRunInFlight: true,
+      requiredRunInfraConclusion: null,
     });
+  });
+
+  it('carries the head commit time as a budget anchor, read once per head', async () => {
+    const endpoints = [];
+    const gh = {
+      pr: {
+        view: async () => ({
+          state: 'OPEN',
+          headRefOid: 'head-6241',
+          statusCheckRollup: [{ status: 'IN_PROGRESS' }],
+        }),
+      },
+      api: async ({ endpoint }) => {
+        endpoints.push(endpoint);
+        return JSON.stringify({
+          commit: { committer: { date: '2026-12-01T09:00:00Z' } },
+        });
+      },
+    };
+    const first = await readPrWaitProbe({ prNumber: 99, gh });
+    const second = await readPrWaitProbe({ prNumber: 99, gh });
+    assert.equal(first.headCommittedAt, '2026-12-01T09:00:00Z');
+    assert.equal(second.headCommittedAt, '2026-12-01T09:00:00Z');
+    assert.deepEqual(endpoints, ['repos/{owner}/{repo}/commits/head-6241']);
+
+    const unreadable = await readPrWaitProbe({
+      prNumber: 99,
+      gh: {
+        pr: {
+          view: async () => ({ state: 'OPEN', headRefOid: 'unreadable-head' }),
+        },
+        api: async () => {
+          throw new Error('HTTP 502');
+        },
+      },
+    });
+    assert.equal(unreadable.headCommittedAt, null);
+    const noApi = await readPrWaitProbe({
+      prNumber: 99,
+      gh: {
+        pr: {
+          view: async () => ({ state: 'OPEN', headRefOid: 'other-head' }),
+        },
+      },
+    });
+    assert.equal(noApi.headCommittedAt, null);
   });
 
   it('scopes evidence to GitHub required attribution when a red gates the merge (Story #5415)', async () => {
@@ -1744,6 +1791,7 @@ describe('readPrWaitProbe — one probe carries every field the loop needs', () 
     assert.deepEqual(fallback.requiredRunEvidence, {
       requiredRunFailed: true,
       requiredRunInFlight: true,
+      requiredRunInfraConclusion: null,
     });
 
     // No gating red → no attribution read.
