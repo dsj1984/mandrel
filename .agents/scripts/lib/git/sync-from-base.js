@@ -10,6 +10,7 @@
 import {
   BASELINE_MERGE_DRIVER_CONFIG_KEY,
   BASELINE_MERGE_DRIVER_REMEDY,
+  ensureBaselineMergeDriver,
   probeBaselineMergeDriver,
 } from '../bootstrap/baseline-merge-driver.js';
 import {
@@ -39,6 +40,45 @@ function refuseWithoutMergeDriver({ declared, command }) {
       '  (or: npm run baselines:merge-driver)',
     remedy: BASELINE_MERGE_DRIVER_REMEDY,
   };
+}
+
+/** Writes only the per-clone config key, never `.gitattributes`. */
+function defaultRegisterMergeDriver(projectRoot) {
+  return ensureBaselineMergeDriver({ projectRoot, configOnly: true });
+}
+
+/**
+ * Probe the driver; a declared-but-unset key is registered once and
+ * re-probed, so only a key that reads back non-empty clears the refusal.
+ * `--local` config lives in the common git dir, which every linked worktree
+ * of the clone shares.
+ */
+async function probeOrRegisterDriver({
+  cwd,
+  gitSpawn,
+  registerMergeDriver,
+  log,
+}) {
+  const probe = () =>
+    probeBaselineMergeDriver({
+      projectRoot: cwd,
+      runGit: (args) => gitSpawn(cwd, ...args),
+    });
+  const driver = await probe();
+  if (!driver.declared || driver.command.length > 0) return driver;
+  try {
+    registerMergeDriver(cwd);
+  } catch {
+    return driver;
+  }
+  const registered = await probe();
+  if (registered.command.length > 0) {
+    log(
+      'SYNC',
+      "Registered the mandrel-baseline merge driver in this clone's git config.",
+    );
+  }
+  return registered;
 }
 
 /**
@@ -121,6 +161,9 @@ function unmergedPaths(gitSpawn, cwd) {
  * @param {(tag: string, msg: string) => void} [opts.log]
  * @param {typeof defaultGitFetchWithRetry} [opts.gitFetchWithRetry]
  * @param {typeof defaultGitSpawn} [opts.gitSpawn]
+ * @param {(projectRoot: string) => unknown} [opts.registerMergeDriver]
+ *   Registers a declared-but-unset driver; its own seam because the
+ *   registration spawns through `spawnImpl`, not `gitSpawn`.
  *
  * @returns {Promise<
  *   | { synced: true, kind: 'noop-already-current', changedPaths: string[] }
@@ -137,6 +180,7 @@ export async function syncBranchFromBase({
   log = () => {},
   gitFetchWithRetry = defaultGitFetchWithRetry,
   gitSpawn = defaultGitSpawn,
+  registerMergeDriver = defaultRegisterMergeDriver,
 } = {}) {
   if (typeof cwd !== 'string' || cwd.length === 0) {
     throw new TypeError('syncBranchFromBase: cwd must be a non-empty string');
@@ -147,9 +191,11 @@ export async function syncBranchFromBase({
     );
   }
 
-  const driver = await probeBaselineMergeDriver({
-    projectRoot: cwd,
-    runGit: (args) => gitSpawn(cwd, ...args),
+  const driver = await probeOrRegisterDriver({
+    cwd,
+    gitSpawn,
+    registerMergeDriver,
+    log,
   });
   const driverGap = refuseWithoutMergeDriver(driver);
   if (driverGap) {

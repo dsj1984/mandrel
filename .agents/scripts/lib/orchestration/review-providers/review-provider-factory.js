@@ -99,11 +99,20 @@ function isScopeApplicable(declaredScopes, currentScope) {
  * @throws {Error} when the configured provider name is not registered.
  */
 export function createReviewProvider(codeReviewConfig, opts = {}) {
-  const inlineRegistry =
-    opts.inlineRegistry ?? opts.registry ?? INLINE_PROVIDERS;
-  const promptRegistry = opts.promptRegistry ?? PROMPT_PROVIDERS;
-  const logger = opts.logger;
+  return createChainProvider(buildConfiguredChain(codeReviewConfig, opts), {
+    logger: opts.logger,
+  });
+}
 
+/**
+ * The chain `createReviewProvider` reviews through, unwrapped; same
+ * arguments, same throws.
+ *
+ * @param {Parameters<typeof createReviewProvider>[0]} codeReviewConfig
+ * @param {Parameters<typeof createReviewProvider>[1]} [opts]
+ * @returns {ProviderChain}
+ */
+export function buildConfiguredChain(codeReviewConfig, opts = {}) {
   const entries =
     codeReviewConfig &&
     Array.isArray(codeReviewConfig.providers) &&
@@ -111,12 +120,11 @@ export function createReviewProvider(codeReviewConfig, opts = {}) {
       ? codeReviewConfig.providers
       : DEFAULT_REVIEW_PROVIDERS;
 
-  const chain = buildProviderChain(entries, {
-    inlineRegistry,
-    promptRegistry,
-    logger,
+  return buildProviderChain(entries, {
+    inlineRegistry: opts.inlineRegistry ?? opts.registry ?? INLINE_PROVIDERS,
+    promptRegistry: opts.promptRegistry ?? PROMPT_PROVIDERS,
+    logger: opts.logger,
   });
-  return createChainProvider(chain, { logger });
 }
 
 /**
@@ -206,7 +214,7 @@ function resolveChainEntry(raw, { inlineRegistry, promptRegistry, logger }) {
  * @param {ProviderGateContext} ctx
  * @returns {Array<object>}
  */
-function skippedDegradations(skipped, ctx) {
+export function skippedDegradations(skipped, ctx) {
   return skipped
     .filter((entry) => !entry.manualPrompt && entry.gate(ctx))
     .map(({ name, why }) => ({
