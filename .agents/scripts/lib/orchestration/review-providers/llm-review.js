@@ -51,6 +51,12 @@ export function resolveLlmReviewDelegate(deps = {}) {
   return DELEGATE_BY_CLI[cli] ?? null;
 }
 
+/** The delegate's own preflight, when it declares one. */
+const preflightOf = (delegate) =>
+  typeof delegate.preflight === 'function'
+    ? { preflight: () => delegate.preflight() }
+    : {};
+
 /**
  * @param {{
  *   probeClaudeFn?: () => boolean,
@@ -89,9 +95,7 @@ export function createLlmReviewProvider(deps = {}) {
         ? delegate.getDegradations()
         : [];
     },
-    ...(typeof delegate.preflight === 'function'
-      ? { preflight: () => delegate.preflight() }
-      : {}),
+    ...preflightOf(delegate),
   };
 }
 
