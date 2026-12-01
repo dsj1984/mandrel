@@ -1716,10 +1716,11 @@ describe('runProbedStoriesWaveTick — crossRunOverlaps pass-through (#5488)', (
     assert.strictEqual(exitCode, 0);
   });
 
-  it('never changes the exit code — a blocked beat still exits 4', async () => {
+  it('never changes the exit code — a stuck blocked beat still exits 4', async () => {
     const { exitCode } = await tick({
       ...base,
-      blockedIds: [2],
+      nodes: base.nodes.map((n) => ({ ...n, labels: ['agent::blocked'] })),
+      blockedIds: [1, 2],
       crossRunOverlaps: [overlap],
     });
     assert.strictEqual(exitCode, BLOCKED_EXIT_CODE);
@@ -1741,5 +1742,80 @@ describe('runProbedStoriesWaveTick — crossRunOverlaps pass-through (#5488)', (
     assert.deepEqual(warnings, []);
     assert.deepEqual(envelope.ready, [1, 2]);
     assert.strictEqual(exitCode, 0);
+  });
+});
+
+describe('runProbedStoriesWaveTick — a blocked sibling pauses only a stuck run', () => {
+  const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
+  const BLOCKED = ['agent::blocked'];
+
+  const tick = (probed) =>
+    runProbedStoriesWaveTick({
+      stories: '1,2',
+      config: CONFIG,
+      context: () => ({ provider: {}, owner: 'o', repo: 'r', self: null }),
+      probe: async () => ({
+        inFlightRecords: [],
+        doneIds: new Set(),
+        inFlight: 0,
+        confirmIds: [],
+        foreignHeld: [],
+        ...probed,
+      }),
+      warn: () => {},
+    });
+
+  const nodeOf = (id, labels = []) => ({
+    id,
+    dependsOn: [],
+    files: [`lib/${id}.js`],
+    body: '',
+    labels,
+  });
+
+  it('exits 0 with the dispatchable id ready and the blocked id reported (AC-1)', async () => {
+    const { envelope, exitCode } = await tick({
+      nodes: [nodeOf(1, BLOCKED), nodeOf(2)],
+      blockedIds: [1],
+    });
+    assert.strictEqual(exitCode, 0);
+    assert.deepEqual(envelope.ready, [2]);
+    assert.deepEqual(envelope.blocked, [1]);
+    assert.ok(envelope.blockedReason);
+  });
+
+  it('exits 0 while a sibling is in flight or awaiting confirm', async () => {
+    const inFlight = await tick({
+      nodes: [nodeOf(1, BLOCKED), nodeOf(2, ['agent::executing'])],
+      blockedIds: [1],
+      inFlight: 1,
+    });
+    assert.strictEqual(inFlight.exitCode, 0);
+
+    const confirm = await tick({
+      nodes: [nodeOf(1, BLOCKED), nodeOf(2, ['agent::closing'])],
+      blockedIds: [1],
+      confirmIds: [2],
+    });
+    assert.strictEqual(confirm.exitCode, 0);
+  });
+
+  it('exits 4 when every remaining Story is blocked and nothing else moves (AC-2)', async () => {
+    const { envelope, exitCode } = await tick({
+      nodes: [nodeOf(1, BLOCKED), nodeOf(2, BLOCKED)],
+      blockedIds: [1, 2],
+    });
+    assert.strictEqual(exitCode, BLOCKED_EXIT_CODE);
+    assert.deepEqual(envelope.ready, []);
+  });
+
+  it('never reports done while a Story is blocked, and exits 4 (AC-4)', async () => {
+    const { envelope, exitCode } = await tick({
+      nodes: [nodeOf(1, BLOCKED), nodeOf(2, ['agent::done'])],
+      doneIds: new Set([2]),
+      blockedIds: [1],
+    });
+    assert.strictEqual(envelope.epilogueDue, false);
+    assert.strictEqual(exitCode, BLOCKED_EXIT_CODE);
   });
 });
