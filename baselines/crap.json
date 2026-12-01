@@ -6584,7 +6584,6 @@
     },
     ".agents/scripts/lib/orchestration/required-checks.js": {
       "<anon deriveAttributedEvidence/deriveSettledInfraConclusion(name)#0>": 2,
-      "<anon readProbeRunEvidence/deriveSettledInfraConclusion()#0>": 1,
       "<anon readProtectionContexts/map(check)#0>": 1.0013717421124828,
       "deriveAttributedEvidence": 6,
       "parseRequiredNames": 7,
