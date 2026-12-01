@@ -2982,6 +2982,8 @@
       "isCommandExcluded": 2
     },
     ".agents/scripts/lib/comment-citations.js": {
+      "<anon blockCitations(block,patterns)#0/flatMap(p)#0>": 1,
+      "<anon blockCitations(block,patterns)#0>": 1,
       "<anon citationPatterns/externalIds.map(src)#0>": 1,
       "<anon findCitations/blocks.filter(b)#0/b.some(e)#0>": 1,
       "<anon findCitations/blocks.filter(b)#0>": 2,
@@ -2989,6 +2991,10 @@
       "<anon hashBlocks/forEach(raw,k)#0>": 6,
       "<anon jsCommentLines/map(raw,k)#0>": 2,
       "<anon matchesIn/hits.sort(a,b)#0>": 2,
+      "<anon paragraphCitations/filter(hit)#0>": 2,
+      "<anon paragraphCitations/map(hit)#0/starts.filter(s)#0>": 1,
+      "<anon paragraphCitations/map(hit)#0>": 1,
+      "<anon paragraphs/out.filter(p)#0>": 1,
       "<anon scanCommentCitations/candidates.filter(f)#0>": 1.001467411720511,
       "<anon scanCommentCitations/filter(f)#0>": 1.001467411720511,
       "citationPatterns": 1,
@@ -2998,6 +3004,8 @@
       "jsBlocks": 6,
       "jsCommentLines": 1,
       "matchesIn": 3,
+      "paragraphCitations": 2,
+      "paragraphs": 2,
       "scanCommentCitations": 5.036685293012773,
       "scanKind": 3
     },
@@ -6657,6 +6665,7 @@
       "unresolvedBaseReviewOutcome": 1
     },
     ".agents/scripts/lib/orchestration/review-deposit.js": {
+      "<anon checkerRunsField(checkerRuns)#0>": 2,
       "<anon identityOf/filter(line)#0>": 1,
       "<anon identityOf/map(line)#0>": 2,
       "<anon reviewedText/sections.filter(s)#0>": 1,
@@ -8034,7 +8043,8 @@
       "criticalRounds": 1,
       "criticalStop": 3,
       "onlyCheckerBacked": 2,
-      "openCriticalLines": 4
+      "openCriticalLines": 4,
+      "verifiable": 2
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
       "<anon skippedAfterReviewFirst/filter(step)#0>": 1,
