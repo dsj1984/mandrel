@@ -1,8 +1,8 @@
 /**
  * story-handoff.js — the story-worker's whole post-implementation tail as one
  * deterministic sequence: base merge → duplication re-score → blocking
- * preflight (a fast lane, then the held review starts; lint and format
- * deposited as close's credit, quality-preview, baselined ratchets) → the one credited run, which a halted
+ * preflight (a fast lane; lint and format deposited as close's credit,
+ * quality-preview, baselined ratchets; then the held review starts) → the one credited run, which a halted
  * review skips or aborts → baseline seating → close's post-capture CRAP and
  * baselines scoring → push + remote-ref check → review awaited. It runs exactly what deliver-digest § 5 and deliver-reference
  * define, with close's own gate identities, and settles one envelope:

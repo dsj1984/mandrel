@@ -329,7 +329,11 @@ describe('story-handoff — the happy path (AC-1)', () => {
     const preview = h.runCommand.calls.find(
       (c) => c.key === 'quality-preview.js',
     );
-    assert.deepEqual(preview.args.slice(1), ['--changed-since', 'origin/main']);
+    assert.deepEqual(preview.args.slice(1), [
+      '--changed-since',
+      'origin/main',
+      '--crap-floor',
+    ]);
     const capture = h.runCommand.calls.find(
       (c) => c.key === 'coverage-capture.js',
     );
@@ -2558,7 +2562,7 @@ describe('story-handoff — the review runs beside the credited run (Story #5905
   });
 });
 
-describe('story-handoff — the review starts after the fast lane (Story #5966)', () => {
+describe('story-handoff — the review starts after a clean preflight', () => {
   const HALTED = { halted: true, severity: { critical: 1 } };
   const MERGED = 'c'.repeat(40);
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -2597,29 +2601,25 @@ describe('story-handoff — the review starts after the fast lane (Story #5966)'
     return seen;
   }
 
-  test('AC-1: the provider is called before the first credited check, pinned to the post-merge HEAD', async () => {
+  test('AC-1: the provider is called after preflight and before the credited run, pinned to the post-merge HEAD', async () => {
     const h = mergingHarness();
-    const review = { started: false, settled: false };
+    const review = { started: false };
     const { computeReview } = h.deps;
     h.deps.computeReview = async (input) => {
       review.started = true;
-      await delay(5);
-      review.settled = true;
       return computeReview(input);
     };
-    let startedBeforePreflight = null;
+    const startedAt = {};
     const { runCommand } = h.deps;
     h.deps.runCommand = async (cmd, args, opts) => {
-      if (commandKey(cmd, args) === 'typecheck') {
-        startedBeforePreflight ??= review.started;
-      }
+      startedAt[commandKey(cmd, args)] ??= review.started;
       return runCommand(cmd, args, opts);
     };
-    const seen = slowLint(h, () => review.settled);
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'ready');
-    assert.equal(startedBeforePreflight, true, 'in flight before typecheck');
-    assert.equal(seen.during, true, 'settled while lint was still running');
+    assert.equal(startedAt.typecheck, false, 'not before typecheck');
+    assert.equal(startedAt['quality-preview.js'], false, 'not mid-preflight');
+    assert.equal(startedAt['coverage-capture.js'], true, 'before the run');
     assert.deepEqual(h.shas, [MERGED]);
     assert.equal(h.reviews.length, 1);
   });
@@ -2690,7 +2690,7 @@ describe('story-handoff — the review starts after the fast lane (Story #5966)'
     });
   }
 
-  test('AC-4: a preflight finding and a halted review settle as one envelope led by the review', async () => {
+  test('AC-4: a preflight finding spawns no review, so the review cannot lead it', async () => {
     const h = harness({
       deposit: HALTED,
       outputs: { lint: { status: 1, stdout: 'lint finding' } },
@@ -2698,20 +2698,12 @@ describe('story-handoff — the review starts after the fast lane (Story #5966)'
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 2);
     assert.equal(envelope.status, 'fix-required');
-    assert.equal(envelope.failedStep, 'review');
-    assert.equal(envelope.cause, 'review-critical');
-    assert.ok(envelope.reviewRound, 'the spent round is reported');
-    const preflight = envelope.steps.find((s) => s.name === 'preflight');
-    const review = envelope.steps.find((s) => s.name === 'review');
-    assert.equal(preflight.outcome, 'failed');
-    assert.equal(review.outcome, 'failed');
-    assert.ok(preflight.evidencePath, 'preflight names its evidence');
-    assert.equal(review.evidencePath, '/tmp/story-review.json');
-    assert.equal(envelope.evidencePath, review.evidencePath);
-    assert.equal(stepNames(envelope).at(-1), 'review');
+    assert.equal(envelope.failedStep, 'preflight');
+    assert.equal(h.reviews.length, 0, 'provider never called');
+    assert.ok(!stepNames(envelope).includes('review'));
   });
 
-  test('AC-5: a CRITICAL settling mid-preflight leaves every preflight check to run', async () => {
+  test('AC-5: a CRITICAL settles only after every preflight check ran', async () => {
     const h = harness({ deposit: HALTED });
     let halted = false;
     const { computeReview } = h.deps;
@@ -2722,7 +2714,7 @@ describe('story-handoff — the review starts after the fast lane (Story #5966)'
     };
     const seen = slowLint(h, () => halted);
     const { envelope } = await h.run();
-    assert.equal(seen.during, true, 'the review halted while lint ran');
+    assert.equal(seen.during, false, 'no review ran beside lint');
     const preflight = envelope.steps.find((s) => s.name === 'preflight');
     assert.equal(preflight.outcome, 'ran');
     const keys = spawned(h.runCommand);
@@ -2733,14 +2725,14 @@ describe('story-handoff — the review starts after the fast lane (Story #5966)'
 
   test('AC-7: a review error after a stop is recorded once and stays non-blocking', async () => {
     const h = harness({
-      outputs: { lint: { status: 1, stdout: 'lint finding' } },
+      outputs: { 'coverage-capture.js': { status: 1, stdout: 'red suite' } },
     });
     h.deps.computeReview = async () => {
       throw new Error('provider down');
     };
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 2);
-    assert.equal(envelope.failedStep, 'preflight');
+    assert.equal(envelope.failedStep, 'credited-run');
     assert.equal(
       envelope.steps.filter((s) => s.name === 'review').length,
       1,
@@ -5385,14 +5377,14 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     assert.equal(envelope.reviewRound.persistent, 2);
   });
 
-  test('a cap stop appended after a preflight finding still blocks', async () => {
+  test('a cap stop appended after a credited-run failure still blocks', async () => {
     const h = harness({
       deposit: HALTED,
       history: {
         runs: [runOf(critical('c1')), runOf(critical('c1'))],
         overridden: [],
       },
-      outputs: { 'quality-preview.js': { status: 1, stdout: '' } },
+      outputs: { 'coverage-capture.js': { status: 1, stdout: '' } },
     });
     const { envelope, exitCode } = await h.run();
     assert.equal(exitCode, 1);

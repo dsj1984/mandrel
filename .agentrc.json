@@ -59,6 +59,7 @@
         },
         "crap": {
           "floors": { "*": { "methodsAbove20": 0 } },
+          "tolerance": { "kind": "absolute", "value": 2.5 },
           "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],
           "ignoreGlobs": [
             ".agents/scripts/**/__tests__/**",

@@ -26,6 +26,7 @@ const HANDOFF_CAUSES = Object.freeze(
     'lint',
     'format',
     'quality-preview',
+    'crap-floor',
     'ratchet',
     'lock-wait-expired',
     'host-admission',

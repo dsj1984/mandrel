@@ -110,9 +110,9 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
    **untagged** before any credit.
 2. **Preflight — blocking.** Fast lane first: `delivery.handoff.firstChecks`,
    `check-baselines`; a finding stops there. Then `typecheck`/`lint`/`format`
-   (close's credit), `quality-preview.js --changed-since origin/<baseBranch>`,
-   each baselined ratchet; one `fix-required` lists all. Lanes:
-   `preflightConcurrency` — [`deliver-reference.md`](deliver-reference.md) § Preflight.
+   (close's credit), `quality-preview.js --crap-floor` (a floor breach
+   stops before the suite; a same-HEAD re-run accepts it), each ratchet; one
+   `fix-required` lists all: [`deliver-reference.md`](deliver-reference.md) § Preflight.
 3. **One depositor** (`suiteOfRecord: ci`: CI's), by one predicate close registers `coverage-capture`
    on — coverage or CRAP gate on **and** a `captureScript`:
    - **Capture-active** →
@@ -128,7 +128,7 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
    …`; then post-capture checks: close's `quality-preview-crap` and `check-baselines`,
    then `delivery.handoff.postSeatChecks`. Children get `MANDREL_HANDOFF_STEP`.
 5. **Push** `story-<id>`; the remote ref must equal HEAD.
-6. **Held review**, from a clean fast lane: a CRITICAL skips or aborts 3.
+6. **Held review**, after a clean preflight: a CRITICAL skips or aborts 3.
    Fix, commit, re-run: a **review-first retry** settles the review before
    any check; `blocked` (`review-cap`) once a CRITICAL repeats
    `maxRounds` times, or at 2× — [`deliver-reference.md`](deliver-reference.md) § Held review.

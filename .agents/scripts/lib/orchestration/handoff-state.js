@@ -39,3 +39,19 @@ export function readCreditTimings(storyId, config, { fsImpl = fs } = {}) {
   if (!credit?.suiteTimings || credit.head !== state.creditHead) return null;
   return credit;
 }
+
+/**
+ * Settle a preflight `crap-floor` finding against the state: the first report
+ * at a HEAD stands and is recorded; a re-run at that same HEAD accepts it, so
+ * the credited run and the post-capture gate judge the rise. Another HEAD
+ * judges the floor again.
+ *
+ * @param {{ crapFloorHead?: string }} state
+ * @param {string} head
+ * @returns {boolean} `true` when the finding is accepted at `head`.
+ */
+export function acknowledgeCrapFloor(state, head) {
+  if (state.crapFloorHead === head) return true;
+  state.crapFloorHead = head;
+  return false;
+}

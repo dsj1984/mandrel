@@ -21,6 +21,7 @@ import {
   raisedDuplicationSuffix,
   startDuplicationScan,
 } from '../handoff-rescore.js';
+import { acknowledgeCrapFloor } from '../handoff-state.js';
 import { runPreflightLanes } from '../preflight-lanes.js';
 import { ensureReview } from './review.js';
 import {
@@ -52,6 +53,7 @@ function preflightChecks(ctx) {
         path.join(SCRIPTS_DIR, 'quality-preview.js'),
         '--changed-since',
         `origin/${ctx.baseBranch}`,
+        '--crap-floor',
       ],
     },
     ...ratchetChecks(ctx),
@@ -114,9 +116,9 @@ function preflightFinding(check, run) {
 
 /**
  * The fast lane runs first; a finding there settles before any other check
- * or the held review starts (`--report-all` runs on). The rest run serially
- * or over admitted lanes (preflight-lanes.js); one `fix-required` lists every
- * finding in check order. With the re-score overlapped, the scan runs beside
+ * (`--report-all` runs on). The rest run serially or over admitted lanes
+ * (preflight-lanes.js); one `fix-required` lists every finding in check
+ * order. The held review starts only once the whole preflight is clean. With the re-score overlapped, the scan runs beside
  * the first checks and the compare waits for its join, so it scores the
  * committed rows.
  *
@@ -156,10 +158,11 @@ export async function stepPreflight(ctx) {
   if (lane.findings.length > 0 && !ctx.reportAll) {
     return [...rescore, settlePreflight(ctx, { ...lane, pass, extra: {} })];
   }
-  ensureReview(ctx);
   const run = await runChecks(ctx, rest, pass);
   run.findings.unshift(...lane.findings);
-  return [...rescore, settlePreflight(ctx, run)];
+  const settled = settlePreflight(ctx, run);
+  if (!settled.stop) ensureReview(ctx);
+  return [...rescore, settled];
 }
 
 /** The first checks (beside an overlapped scan), then the compare. */
@@ -206,15 +209,16 @@ async function runChecks(ctx, checks, pass) {
 }
 
 /** One `fix-required` naming every finding, or the clean pass at HEAD. */
-function settlePreflight(ctx, { findings, pass, extra }) {
+function settlePreflight(ctx, { findings: all, pass, extra }) {
   const name = 'preflight';
+  const findings = all.filter((f) => !crapFloorAccepted(ctx, f));
   if (findings.length > 0) {
-    const { check, evidencePath } = findings[0];
+    const { check, evidencePath, cause } = findings[0];
     return fixRequired(name, findings.map((f) => f.detail).join('\n'), {
       evidencePath,
       findings,
       check,
-      cause: preflightCause(check),
+      cause: cause ?? preflightCause(check),
       ...extra,
     });
   }
@@ -236,6 +240,19 @@ async function joinRescore(ctx, scan) {
     }
   }
   return result;
+}
+
+/** A `crap-floor` finding already reported at this HEAD, now accepted. */
+function crapFloorAccepted(ctx, finding) {
+  if (finding.cause !== 'crap-floor') return false;
+  const accepted = acknowledgeCrapFloor(ctx.state, ctx.head);
+  if (accepted) {
+    ctx.progress(
+      'preflight',
+      `crap-floor accepted at ${ctx.head.slice(0, 12)}: the post-capture CRAP gate judges the rise`,
+    );
+  }
+  return accepted;
 }
 
 /** A baselined ratchet's finding is a `ratchet`; any other check is its own key. */
@@ -271,11 +288,38 @@ async function runPreflightCheck(ctx, check, pass, env) {
     creditCheck(ctx, check);
     return null;
   }
+  const floor = crapFloorFinding(check, run);
+  if (floor) return floor;
   const detail =
     finding +
     raisedDuplicationSuffix(ctx, check, MAX_OFFENDING_LINES) +
     seatHint(ctx, check);
   return { check: check.key, detail, evidencePath: run.evidencePath };
+}
+
+const FLOOR_LINE = /^\[crap-floor\] (.+)$/gm;
+
+/**
+ * A quality-preview whose only failure is the CRAP half's floor: violations
+ * no test can clear, so the suite is not worth running before they are fixed
+ * or accepted.
+ */
+function crapFloorFinding(check, run) {
+  if (check.key !== 'quality-preview') return null;
+  if (!/gate exits: mi=0 crap=1/.test(run.output)) return null;
+  const methods = [...run.output.matchAll(FLOOR_LINE)].map((m) => m[1]);
+  if (methods.length === 0) return null;
+  const detail = [
+    `crap-floor: ${methods.length} method(s) over their CRAP baseline even at full coverage:`,
+    ...methods.slice(0, MAX_OFFENDING_LINES).map((m) => `  - ${m}`),
+    '  remedies: lower the complexity and commit, or accept the rise by re-running the handoff at this HEAD',
+  ].join('\n');
+  return {
+    check: check.key,
+    cause: 'crap-floor',
+    detail,
+    evidencePath: run.evidencePath,
+  };
 }
 
 /**
