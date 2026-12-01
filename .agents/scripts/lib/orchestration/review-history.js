@@ -8,6 +8,7 @@
  * @typedef {{ id: string, severity: string, provider: string|null,
  *   class: string|null, instances: { file: string, line?: number }[],
  *   ungrounded?: string, unverified?: string, carried?: string,
+ *   recheck?: string,
  *   title?: string, body?: string, file?: string, line?: number,
  *   claim?: object }} HistoryFinding
  * @typedef {{ id: string, status: 'still-open'|'fixed'|'refuted',
@@ -106,6 +107,7 @@ const flags = (f) =>
     ungrounded: f.ungrounded,
     unverified: f.unverified,
     carried: f.carried,
+    recheck: f.recheck,
   });
 
 /** What the verifier needs to re-check a CRITICAL without its original run. */
@@ -250,8 +252,13 @@ function sameLocation(a, b) {
   return Math.abs(a.line - b.line) <= LINE_WINDOW;
 }
 
-/** @param {{ file: string, line?: number }[]} now @param {object[]} before */
-function overlaps(now, before) {
+/**
+ * Whether two instance lists share a location; two empty lists do.
+ *
+ * @param {{ file: string, line?: number }[]} now
+ * @param {{ file: string, line?: number }[]} before
+ */
+export function instancesOverlap(now, before) {
   if (now.length === 0 && before.length === 0) return true;
   return now.some((a) => before.some((b) => sameLocation(a, b)));
 }
@@ -265,7 +272,7 @@ function overlaps(now, before) {
 export function raisedAgain(finding, earlier) {
   return (
     findingId(finding) === earlier?.id &&
-    overlaps(findingInstances(finding), earlier.instances ?? [])
+    instancesOverlap(findingInstances(finding), earlier.instances ?? [])
   );
 }
 

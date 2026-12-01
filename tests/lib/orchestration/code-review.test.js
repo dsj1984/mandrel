@@ -623,21 +623,22 @@ const unproven = verdictEnvelope({
   reason: 'r',
 });
 
-for (const [name, answer] of [
-  ['confirmed', CONFIRMED_AT_HEAD],
-  ['uncertain', verdictOf('uncertain')],
-  ['an unproven confirmation', unproven],
-  ['an error', { status: 1, stdout: '', stderr: 'boom' }],
+for (const [name, answer, recheck, calls] of [
+  ['confirmed', CONFIRMED_AT_HEAD, 'confirmed', 4],
+  ['uncertain', verdictOf('uncertain'), 'uncertain', 4],
+  ['an unproven confirmation', unproven, 'uncertain', 4],
+  ['an error', { status: 1, stdout: '', stderr: 'boom' }, 'errored', 5],
 ]) {
   test(`#5974 AC-1: an earlier CRITICAL absent from the next run halts when the re-check returns ${name}`, async (t) => {
     const { opts, prompts } = carryOpts(t, [...FIRST_PASS, answer]);
     const first = await review(fakeAdapter([retryAt(10)]), opts);
     assert.equal(first.halted, true);
     const second = await review(fakeAdapter([]), opts);
-    assert.equal(prompts.length, 4);
+    assert.equal(prompts.length, calls, 'an errored re-check runs twice');
     assert.equal(second.halted, true);
     assert.equal(second.severity.critical, 1);
     assert.equal(typeof second.findings[0].carried, 'string');
+    assert.equal(second.findings[0].recheck, recheck);
     assert.match(second.report, /Earlier CRITICALs \(1\)/);
     assert.match(second.report, /\*\*still open\*\*/);
     assert.doesNotMatch(second.report, /FULL-BODY/);

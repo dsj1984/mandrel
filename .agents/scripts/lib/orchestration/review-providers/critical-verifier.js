@@ -207,6 +207,12 @@ async function runVoter(finding, ctx) {
   return { outcome: parsed.verdict, reason: parsed.reason };
 }
 
+/** A recheck voter that errored (timeout, usage limit, missing CLI) runs once more. */
+async function runRecheckVoter(finding, ctx) {
+  const first = await runVoter(finding, ctx);
+  return first.outcome === 'errored' ? runVoter(finding, ctx) : first;
+}
+
 /** Run `tasks` (thunks) with at most `limit` in flight; results keep order. */
 async function runPooled(tasks, limit) {
   const results = new Array(tasks.length);
@@ -322,8 +328,9 @@ const hasVerifier = (opts) => Boolean(opts.verifier || !opts.reviewProvider);
 
 /**
  * Re-check earlier CRITICALs at the current head: one call each whatever the
- * depth, the same pool and cap as `verifyCriticals`. Each result is the voter
- * outcome; past the cap or with no verifier the outcome is `skipped`.
+ * depth, the same pool and cap as `verifyCriticals`; an errored call is retried
+ * once. Each result is the voter outcome; past the cap or with no verifier the
+ * outcome is `skipped`.
  *
  * @param {{ findings: Finding[], reviewInput: { baseRef: string,
  *   headRef: string }, opts: object }} args
@@ -349,7 +356,7 @@ export async function recheckCriticals({ findings, reviewInput, opts }) {
     ...opts.verifier,
   });
   const votes = await runPooled(
-    checked.map((f) => () => runVoter(f, ctx)),
+    checked.map((f) => () => runRecheckVoter(f, ctx)),
     MAX_IN_FLIGHT,
   );
   for (const v of votes) verification[v.outcome] += 1;

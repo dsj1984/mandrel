@@ -726,8 +726,15 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   handoff telemetry record) carries `reviewRound: { round, cap, persistent,
   ceiling }`: `cap` is `delivery.acceptanceEval.maxRounds` read by the
   acceptance gate's own rule (below 1 counts as 1), `persistent` the most
-  counted runs one still-open CRITICAL survived (raised or carried forward;
-  at least 1), and `ceiling` is `2 × cap`. The handoff settles `blocked`
+  counted runs one still-open CRITICAL survived (at least 1), and `ceiling`
+  is `2 × cap`. A run counts as a **surviving** CRITICAL only with evidence it
+  is still there: the reviewer raised it again at an overlapping location
+  (same id, a shared file within 10 lines), or a recheck voter answered
+  `confirmed` for a carried one. A same-id finding at a non-overlapping
+  location starts its own count; a carried one whose recheck ended
+  `uncertain` or `errored` (an errored voter is retried once) still settles
+  `fix-required` but adds nothing; and one re-opened after settling `fixed`
+  or `refuted` counts from the re-opening run. The handoff settles `blocked`
   (cause `review-cap`) when **one CRITICAL survives `cap` runs** — the worker's
   fixes are not removing it — or when the CRITICAL rounds reach the
   **ceiling**, so rounds that each find something new still stop. It flips
