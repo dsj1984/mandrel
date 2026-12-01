@@ -58,3 +58,31 @@ describe('probeHeldReviewDiff — which matching deposits are adopted', () => {
     );
   });
 });
+
+describe('computeReviewDiffDigest — stub-class content is not identity', () => {
+  const digestOf = (stdout) =>
+    computeReviewDiffDigest({
+      cwd: '/nowhere',
+      baseRef: 'origin/main',
+      headRef: SHA,
+      gitSpawnFn: (_cwd, verb) =>
+        verb === 'diff' ? { status: 0, stdout } : { status: 1, stdout: '' },
+    });
+  const diff = (baseline, lock, src = '+a') =>
+    [
+      `diff --git a/src/a.js b/src/a.js\n${src}\n`,
+      `diff --git a/baselines/crap.json b/baselines/crap.json\n${baseline}\n`,
+      `diff --git a/web/yarn.lock b/web/yarn.lock\n${lock}\n`,
+    ].join('');
+
+  it('a change to a baseline or a lockfile keeps the digest', () => {
+    assert.equal(digestOf(diff('+1', '+x')), digestOf(diff('+2', '+y')));
+  });
+
+  it('a change to a reviewed file moves it', () => {
+    assert.notEqual(
+      digestOf(diff('+1', '+x')),
+      digestOf(diff('+1', '+x', '+b')),
+    );
+  });
+});

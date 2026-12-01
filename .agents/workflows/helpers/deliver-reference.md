@@ -667,13 +667,15 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   provider chain) against `origin/<baseBranch>...story-<id>`, posts nothing,
   takes no full-suite lock, and writes
   `temp/orchestration/story-review-<id>.json` beside the terminal envelope,
-  keyed on the **diff digest**: sha256 of the three-dot diff with every
-  `linguist-generated` section removed (a failed attribute lookup keeps them),
+  keyed on the **diff digest**: sha256 of the three-dot diff less every
+  section the reviewer sees stubbed — `linguist-generated`, `baselines/*.json`
+  and configured gate `baselinePath`s, lockfiles, and agentRoot files whose
+  head blob equals the installed package's (a failed lookup keeps its class),
   every `index` line dropped and every hunk header reduced to a bare `@@`
   (offsets and function-context trailer gone) — `git patch-id --stable`'s
   sameness. Every `+`, `-`, context, path and mode line still counts, so a
   change a reviewer could see moves it; the reviewer itself still gets the
-  raw diff. It never stops the handoff on a provider throw — the step reports
+  unreduced diff. It never stops the handoff on a provider throw — the step reports
   `error` and close computes the review itself.
 - **A CRITICAL is the worker's to fix.** The handoff settles `fix-required`
   naming the deposit. On a first run it never cuts preflight short: every
