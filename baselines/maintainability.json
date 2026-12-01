@@ -852,7 +852,7 @@
     },
     {
       "path": ".agents/scripts/lib/comment-citations.js",
-      "mi": 99.261
+      "mi": 101.161
     },
     {
       "path": ".agents/scripts/lib/comment-scan.js",
@@ -1280,7 +1280,7 @@
     },
     {
       "path": ".agents/scripts/lib/git-added-lines.js",
-      "mi": 97.746
+      "mi": 104.703
     },
     {
       "path": ".agents/scripts/lib/git-branch-cleanup.js",
@@ -1928,7 +1928,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-owned-rules.js",
-      "mi": 100.407
+      "mi": 102.364
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/callers-context.js",
@@ -2284,7 +2284,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
-      "mi": 107.001
+      "mi": 108.109
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-first.js",
@@ -3468,7 +3468,7 @@
     },
     {
       "path": "scripts/lib/comment-policy.js",
-      "mi": 99.175
+      "mi": 108.704
     },
     {
       "path": "scripts/lib/comment-ratio-change.js",
