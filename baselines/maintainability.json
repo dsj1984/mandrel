@@ -1464,7 +1464,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/block-class-recovery.js",
-      "mi": 108.981
+      "mi": 109.996
     },
     {
       "path": ".agents/scripts/lib/orchestration/board-access-latch.js",
@@ -2092,7 +2092,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/finish.js",
-      "mi": 94.488
+      "mi": 95.263
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/graphql-preflight.js",
@@ -2112,7 +2112,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js",
-      "mi": 91.703
+      "mi": 92.516
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
@@ -2176,7 +2176,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/review-halt.js",
-      "mi": 101.35
+      "mi": 102.651
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/review-outcome.js",
