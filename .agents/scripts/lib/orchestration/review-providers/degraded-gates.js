@@ -104,7 +104,11 @@ const NO_VERDICT_FIXES = [
   [/remote-base-ref-unresolved/, 'fetch the base ref'],
 ];
 
-function fixFor(reason) {
+/**
+ * @param {string} reason
+ * @returns {string}
+ */
+export function fixFor(reason) {
   const hit = NO_VERDICT_FIXES.find(([re]) => re.test(reason));
   return hit ? hit[1] : 'fix the cause';
 }

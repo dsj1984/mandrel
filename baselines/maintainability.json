@@ -1980,7 +1980,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
-      "mi": 111.506
+      "mi": 113.274
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js",
@@ -2008,7 +2008,11 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
-      "mi": 101.368
+      "mi": 102.292
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/review-readiness.js",
+      "mi": 101.285
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
