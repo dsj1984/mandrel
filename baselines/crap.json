@@ -4528,6 +4528,8 @@
       "<anon resolveBaselineOnlyConflict/conflictFiles.every(f)#0>": 1,
       "<anon resolveBaselinesToBase/steps.every(args)#0>": 1,
       "<anon resolveBaselinesToBase/wholeFile.map(file)#0>": 1,
+      "<anon syncBranchFromBase/failureOf(res)#0>": 2,
+      "<anon syncBranchFromBase/retryTransient()#0>": 1,
       "<anon unmergedPaths/filter(s)#0>": 1,
       "<anon unmergedPaths/map(s)#0>": 1,
       "defaultRegisterMergeDriver": 1,
@@ -6589,6 +6591,8 @@
       "requirePositiveInt": 3
     },
     ".agents/scripts/lib/orchestration/remote-verifier.js": {
+      "<anon verifyRemote/retryTransient()#0>": 1,
+      "lsRemoteFailure": 4,
       "probeRemoteBranch": 6,
       "runProbe": 1,
       "verifyRemote": 6
@@ -7254,6 +7258,8 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/auto-merge.js": {
       "<anon armedKind/kinds.find(kind)#0>": 1,
+      "<anon armNativeAutoMerge/failureOf(res)#0>": 2,
+      "<anon armNativeAutoMerge/retryTransient()#0>": 1,
       "<anon directMerged(result,prNumber)#0>": 2,
       "<anon localCleanupDeferred(result,prNumber)#0>": 1,
       "<anon mergeOnGreen(result,prNumber)#0>": 2,
@@ -7281,6 +7287,7 @@
       "reportArmed": 1,
       "runAutoMergePhase": 6,
       "successEnvelope": 2,
+      "transientFlag": 2,
       "warnIfStillArmed": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/base-sync.js": {
@@ -7348,6 +7355,7 @@
       "onMergeObserved": 4,
       "pendingAtWaitBound": 1,
       "pendOnDoneFlipFailed": 1,
+      "pendOnTransientArm": 1,
       "pollToTerminal": 2.0030052592036065,
       "queuedExhaustionVerdict": 2,
       "readEjection": 5,
@@ -7949,6 +7957,7 @@
       "emitTerminalEnvelope": 1,
       "exitCodeForTerminal": 1,
       "failedFromWaitOutcome": 1,
+      "pendingNextCommand": 3,
       "persistTerminalEnvelope": 3,
       "prBaseFor": 2,
       "quoteForPlan": 3,
@@ -8129,6 +8138,8 @@
       "stepPreflight": 5
     },
     ".agents/scripts/lib/orchestration/story-handoff/push.js": {
+      "<anon readRemoteTip/failureOf(read)#0>": 2,
+      "<anon readRemoteTip/retryTransient()#0>": 1,
       "<anon ref-behind(ctx,evidence)#0>": 1,
       "<anon refPush(ctx,sha)#0>": 1,
       "<anon ruleset-eval-failed(ctx,ev,range)#0>": 1,
@@ -8139,6 +8150,7 @@
       "firstParentRange": 3,
       "pushFailure": 3,
       "pushOrStep": 3,
+      "readRemoteTip": 1,
       "refBehind": 1,
       "rulesetFailure": 2,
       "steppedPush": 4,
@@ -9205,6 +9217,12 @@
     },
     ".agents/scripts/lib/util/regex.js": {
       "escapeRegExp": 1
+    },
+    ".agents/scripts/lib/util/retry-transient.js": {
+      "<anon failureText/filter(part)#0>": 1,
+      "failureText": 3,
+      "isTransientFailure": 7,
+      "retryTransient": 6
     },
     ".agents/scripts/lib/util/sleep.js": {
       "<anon defaultSleep/Promise(resolve)#0>": 1,
