@@ -4415,7 +4415,6 @@
     },
     ".agents/scripts/lib/git-added-lines.js": {
       "<anon clip(s)#0>": 1,
-      "addedLinesByFile": 7,
       "readAddedLines": 3
     },
     ".agents/scripts/lib/git-branch-cleanup.js": {
