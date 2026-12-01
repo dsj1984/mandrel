@@ -1976,7 +1976,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/generated-diff.js",
-      "mi": 105.387
+      "mi": 108.325
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
