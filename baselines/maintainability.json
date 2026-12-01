@@ -55,6 +55,10 @@
       "mi": 105.768
     },
     {
+      "path": ".agents/scripts/check-comment-citations.js",
+      "mi": 98.514
+    },
+    {
       "path": ".agents/scripts/check-context-budget.js",
       "mi": 93.145
     },
@@ -847,6 +851,14 @@
       "mi": 116.894
     },
     {
+      "path": ".agents/scripts/lib/comment-citations.js",
+      "mi": 101.161
+    },
+    {
+      "path": ".agents/scripts/lib/comment-scan.js",
+      "mi": 98.086
+    },
+    {
       "path": ".agents/scripts/lib/config-resolver.js",
       "mi": 99.529
     },
@@ -881,6 +893,10 @@
     {
       "path": ".agents/scripts/lib/config/commands.js",
       "mi": 112.058
+    },
+    {
+      "path": ".agents/scripts/lib/config/comment-citation-install.js",
+      "mi": 118.229
     },
     {
       "path": ".agents/scripts/lib/config/defaults.js",
@@ -1261,6 +1277,10 @@
     {
       "path": ".agents/scripts/lib/gh-transport.js",
       "mi": 120.884
+    },
+    {
+      "path": ".agents/scripts/lib/git-added-lines.js",
+      "mi": 104.703
     },
     {
       "path": ".agents/scripts/lib/git-branch-cleanup.js",
@@ -1907,6 +1927,10 @@
       "mi": 109.796
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-owned-rules.js",
+      "mi": 102.364
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/callers-context.js",
       "mi": 100.514
     },
@@ -1937,6 +1961,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/degraded-gates.js",
       "mi": 106.881
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/finding-families.js",
+      "mi": 110.616
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/finding-identity.js",
@@ -2253,6 +2281,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
       "mi": 103.264
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
+      "mi": 108.109
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-first.js",
@@ -3436,7 +3468,7 @@
     },
     {
       "path": "scripts/lib/comment-policy.js",
-      "mi": 99.175
+      "mi": 108.704
     },
     {
       "path": "scripts/lib/comment-ratio-change.js",

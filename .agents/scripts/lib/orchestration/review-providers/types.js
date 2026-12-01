@@ -48,6 +48,8 @@
  *   absent → the `code-review` provider's default.
  * @property {number=} maxChunkChars - `delivery.codeReview.maxChunkChars`;
  *   absent → the `code-review` provider's default.
+ * @property {string[]=} ownedRules - Checker ids that passed at `headRef`;
+ *   their rule leaves the prompt.
  *
  * @typedef {object} ReviewProvider
  * @property {(input: ReviewInput) => Promise<Finding[]>} runReview

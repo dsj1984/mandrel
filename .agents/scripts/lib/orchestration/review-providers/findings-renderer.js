@@ -193,6 +193,14 @@ function renderManualPromptsSection(messages) {
   return lines;
 }
 
+/** The count of locations the installed citation checker owns, when any. */
+const ownedByCheckerLine = (count) =>
+  count > 0
+    ? [
+        `**Owned by the deterministic comment-citation checker**: ${count} location(s)`,
+      ]
+    : [];
+
 /**
  * `degradations` are never findings: they render as their own section and
  * suppress the unqualified "no findings" claim.
@@ -207,6 +215,7 @@ function renderManualPromptsSection(messages) {
  *   degradations?: ReadonlyArray<object>,
  *   verification?: Record<string, number>,
  *   skipped?: number,
+ *   ownedByChecker?: number,
  *   earlierCriticals?: ReadonlyArray<object>,
  * }} input
  * @returns {string}
@@ -231,6 +240,7 @@ export function renderFindings(input) {
     `**Findings**: ${totalKnown}`,
     ...renderDegradedHeaderLines(degraded),
     ...renderVerificationLine(input.verification),
+    ...ownedByCheckerLine(input.ownedByChecker),
     ...(input.skipped > 0
       ? [`**Skipped by \`skipPaths\`**: ${input.skipped}`]
       : []),

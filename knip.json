@@ -17,6 +17,7 @@
     ".agents/scripts/bootstrap.js!",
     ".agents/scripts/check-arch-cycles.js!",
     ".agents/scripts/check-baselines.js!",
+    ".agents/scripts/check-comment-citations.js!",
     ".agents/scripts/check-context-budget.js!",
     ".agents/scripts/check-cyclomatic.js!",
     ".agents/scripts/check-dead-exports.js!",

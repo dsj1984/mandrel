@@ -26,6 +26,11 @@ import {
   readReviewHistory,
 } from './review-history.js';
 import {
+  applyOwnedRules,
+  resolveOwnedRules,
+  settleOwned,
+} from './review-owned-rules.js';
+import {
   recheckCriticals,
   vetFindings,
 } from './review-providers/critical-verifier.js';
@@ -34,6 +39,7 @@ import {
   degradationEnvelope,
   resolveNoVerdictHalt,
 } from './review-providers/degraded-gates.js';
+import { mergeFamilies } from './review-providers/finding-families.js';
 import { findingInstances } from './review-providers/finding-identity.js';
 import {
   countBySeverity,
@@ -428,12 +434,12 @@ function instanceFilesChanged({ finding, headSha }, headRef, opts) {
  * re-verified at the current head. Only a verifier refutation resolves an
  * absent one; anything else carries it into this run's findings as blocking.
  */
-async function carryForward({ findings, history, reviewInput, opts }) {
+async function carryForward({ findings, history, reviewInput, opts, owned }) {
   const outcomes = [];
   const absent = [];
   for (const entry of earlierCriticals(history)) {
     if (entry.status !== 'open') continue;
-    const inRun = settleInRun(entry, findings);
+    const inRun = settleOwned(entry, owned) ?? settleInRun(entry, findings);
     if (inRun) outcomes.push({ id: entry.id, ...inRun });
     else absent.push(entry);
   }
@@ -481,7 +487,7 @@ function earlierSection(history, outcomes) {
  * Mark repeats, then carry forward the open earlier CRITICALs. Without a
  * history seam (`history` null) the findings pass through unchanged.
  */
-async function applyHistory({ findings, history, reviewInput, opts }) {
+async function applyHistory({ findings, history, reviewInput, opts, owned }) {
   if (!history) {
     return { findings, outcomes: null, earlier: [], degradations: [] };
   }
@@ -490,6 +496,7 @@ async function applyHistory({ findings, history, reviewInput, opts }) {
     history,
     reviewInput,
     opts,
+    owned,
   });
   return { ...carry, earlier: earlierSection(history, carry.outcomes) };
 }
@@ -505,6 +512,7 @@ function recordRun({
   findings,
   outcomes,
   exhaustive,
+  record,
   historyDeps,
   logger,
 }) {
@@ -512,7 +520,13 @@ function recordRun({
   try {
     appendReviewRun(
       ticketId,
-      { headSha: headRef, findings, earlierCriticals: outcomes, exhaustive },
+      {
+        headSha: headRef,
+        findings,
+        earlierCriticals: outcomes,
+        exhaustive,
+        ...record,
+      },
       historyDeps,
     );
   } catch (err) {
@@ -557,8 +571,10 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     headRef,
     firstPass: isFirstPass(history),
   });
+  const owned = resolveOwnedRules({ config, opts, baseRef, headRef });
   const reviewInput = {
     ...baseInput,
+    ...owned.input,
     effort: resolveReviewEffort(
       baseInput.depth,
       codeReviewConfig?.effortByDepth,
@@ -583,7 +599,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
 
   // Degraded gates ride beside the findings, never inside them.
   const vetted = await vetFindings({
-    findings: rawFindings,
+    findings: mergeFamilies(rawFindings),
     reviewInput,
     opts,
     degradations: [
@@ -592,11 +608,13 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     ],
   });
   const skip = applySkipPaths(vetted.findings, codeReviewConfig?.skipPaths);
+  const checked = applyOwnedRules(skip.findings, owned);
   const carry = await applyHistory({
-    findings: skip.findings,
+    findings: checked.findings,
     history,
     reviewInput,
     opts,
+    owned,
   });
   const { findings } = carry;
   const degradations = [...vetted.degradations, ...carry.degradations];
@@ -617,6 +635,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     degradations,
     verification,
     skipped: skip.skipped,
+    ownedByChecker: checked.owned,
     earlierCriticals: carry.earlier,
   });
   recordRun({
@@ -625,6 +644,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     findings,
     outcomes: carry.outcomes,
     exhaustive: reviewInput.exhaustive,
+    record: owned.record,
     historyDeps,
     logger,
   });
@@ -652,6 +672,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     ...degradationEnvelope(degradations),
     verification,
     blockerReason: scored.blockerReason,
+    ...owned.record,
   };
 }
 

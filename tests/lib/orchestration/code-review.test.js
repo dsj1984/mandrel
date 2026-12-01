@@ -910,3 +910,118 @@ test('#5982 AC-10: the no-verdict blocker carries no account identity', async ()
   );
   assert.doesNotMatch(out.blockerReason, /@|org-|Example Org/);
 });
+
+// --- The installed comment-citation checker owns its rule -------------------
+
+function installedConfig() {
+  return () => ({
+    project: { baseBranch: 'main' },
+    delivery: {
+      codeReview: { providers: [{ name: 'native' }] },
+      handoff: {
+        firstChecks: [
+          { cmd: 'node', args: ['.agents/scripts/check-comment-citations.js'] },
+        ],
+      },
+    },
+  });
+}
+
+/** A git seam whose scan sees `added` as the one added comment in src/a.js. */
+function citationGit(added) {
+  return (_cwd, ...args) => {
+    const verb = args.find((a) => a === 'diff' || a === 'show');
+    if (verb === 'diff' && added) {
+      return {
+        status: 0,
+        stdout: '+++ b/src/a.js\n@@ -0,0 +1 @@\n',
+        stderr: '',
+      };
+    }
+    if (verb === 'show') return { status: 0, stdout: added, stderr: '' };
+    return { status: 0, stdout: '', stderr: '' };
+  };
+}
+
+const citation = (cls, file) => ({
+  severity: 'critical',
+  title: `cites a ticket in ${file}`,
+  body: 'b',
+  class: cls,
+  file,
+  line: 1,
+});
+
+test('a passing installed checker owns its rule: prompt input, dropped findings, the report count', async () => {
+  const adapter = fakeAdapter([
+    citation('comment-cites-ticket', 'src/a.js'),
+    citation('comment-cites-ticket-number', 'tests/a.test.js'),
+    citation('comment-cites-ticket', 'styles/a.css'),
+  ]);
+  const out = await review(adapter, {
+    resolveConfigFn: installedConfig(),
+    gitSpawnFn: citationGit(''),
+  });
+  assert.deepEqual(adapter.calls[0].ownedRules, ['comment-citations']);
+  assert.deepEqual(out.checkerRuns, { 'comment-citations': 'pass' });
+  assert.deepEqual(
+    out.findings.map((f) => f.instances.map((i) => i.file)),
+    [['styles/a.css']],
+  );
+  assert.equal(out.findings[0].file, 'styles/a.css');
+  assert.match(
+    out.report,
+    /\*\*Owned by the deterministic comment-citation checker\*\*: 2 location/,
+  );
+});
+
+test('a failing or uninstalled checker leaves the rule with the review', async () => {
+  const failing = fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]);
+  const out = await review(failing, {
+    resolveConfigFn: installedConfig(),
+    gitSpawnFn: citationGit('// see Story #5\n'),
+  });
+  assert.equal(failing.calls[0].ownedRules, undefined);
+  assert.deepEqual(out.checkerRuns, { 'comment-citations': 'fail' });
+  assert.equal(out.halted, true);
+  const bare = fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]);
+  const plain = await review(bare, { gitSpawnFn: citationGit('') });
+  assert.equal('ownedRules' in bare.calls[0], false);
+  assert.equal(plain.halted, true);
+});
+
+test('two aliases of one family in a run halt as one CRITICAL with merged instances', async () => {
+  const out = await review(
+    fakeAdapter([
+      citation('comment-cites-ticket', 'src/a.js'),
+      citation('comment-cites-ticket-number', 'src/b.js'),
+    ]),
+  );
+  assert.equal(out.severity.critical, 1);
+  assert.deepEqual(
+    out.findings[0].instances.map((i) => i.file),
+    ['src/a.js', 'src/b.js'],
+  );
+});
+
+test('an earlier citation CRITICAL is resolved fixed without a re-check once the checker passes', async (t) => {
+  const { opts, prompts } = carryOpts(t, FIRST_PASS);
+  const raisedAt = {
+    ...opts,
+    resolveConfigFn: installedConfig(),
+    gitSpawnFn: citationGit('// see Story #5\n'),
+  };
+  const first = await review(
+    fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]),
+    raisedAt,
+  );
+  assert.equal(first.halted, true);
+  const calls = prompts.length;
+  const second = await review(fakeAdapter([]), {
+    ...raisedAt,
+    gitSpawnFn: citationGit(''),
+  });
+  assert.equal(prompts.length, calls, 'no verifier call');
+  assert.equal(second.halted, false);
+  assert.match(second.report, /\*\*fixed\*\*/);
+});

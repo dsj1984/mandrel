@@ -75,6 +75,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/check-comment-citations.js",
+      "lines": 96.77,
+      "branches": 64.29,
+      "functions": 75
+    },
+    {
       "path": ".agents/scripts/check-context-budget.js",
       "lines": 91.14,
       "branches": 86.52,
@@ -1245,6 +1251,18 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/comment-citations.js",
+      "lines": 98.18,
+      "branches": 91.36,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comment-scan.js",
+      "lines": 98.8,
+      "branches": 89.53,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/config-resolver.js",
       "lines": 96.92,
       "branches": 96.77,
@@ -1300,6 +1318,12 @@
     },
     {
       "path": ".agents/scripts/lib/config/commands.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/config/comment-citation-install.js",
       "lines": 100,
       "branches": 100,
       "functions": 100
@@ -1912,6 +1936,12 @@
     },
     {
       "path": ".agents/scripts/lib/gh-transport.js",
+      "lines": 100,
+      "branches": 90.91,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/git-added-lines.js",
       "lines": 100,
       "branches": 90.91,
       "functions": 100
@@ -2883,6 +2913,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-owned-rules.js",
+      "lines": 91.34,
+      "branches": 78.13,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/callers-context.js",
       "lines": 100,
       "branches": 95,
@@ -2928,6 +2964,12 @@
       "path": ".agents/scripts/lib/orchestration/review-providers/degraded-gates.js",
       "lines": 92.07,
       "branches": 85.37,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/finding-families.js",
+      "lines": 100,
+      "branches": 96.55,
       "functions": 100
     },
     {
@@ -3402,6 +3444,12 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
       "lines": 100,
       "branches": 93.75,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
+      "lines": 100,
+      "branches": 96.77,
       "functions": 100
     },
     {

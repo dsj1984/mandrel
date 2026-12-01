@@ -196,9 +196,22 @@ describe('findProvenance', () => {
       [
         [1, 'Story #4866'],
         [2, 'PR #12'],
+        [2, 'Epic #3'],
         [3, 'ADR 20260917'],
         [4, '#5012'],
       ],
+    );
+  });
+
+  it('shares the shipped rule: wrapped citations count, a shortcut: line is exempt', () => {
+    const src = [
+      '// keeps the cache warm (Story',
+      '// 4866) across restarts',
+      '// shortcut: unbounded map; trigger: #4870',
+    ].join('\n');
+    assert.deepEqual(
+      findProvenance(src).map((h) => [h.line, h.match]),
+      [[1, 'Story 4866']],
     );
   });
 });

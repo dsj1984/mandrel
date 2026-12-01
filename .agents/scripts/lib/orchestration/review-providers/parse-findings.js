@@ -9,6 +9,7 @@
 
 import { isObject } from '../../json-utils.js';
 import { buildClaim } from './claim-grounding.js';
+import { canonicalClass } from './finding-families.js';
 
 /** Prompt rule shared by the LLM providers; the parser reads its two fields. */
 export const BUG_CLASS_RULE =
@@ -118,7 +119,7 @@ function attachLocation(finding, entry) {
     finding.line = entry.line;
   }
   const slug = coerceString(entry.class)?.toLowerCase();
-  if (slug && CLASS_SLUG.test(slug)) finding.class = slug;
+  if (slug && CLASS_SLUG.test(slug)) finding.class = canonicalClass(slug);
   buildInstances(finding, entry.instances);
   const claim = buildClaim(entry.claim);
   if (claim) finding.claim = claim;
