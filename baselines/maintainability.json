@@ -2659,6 +2659,10 @@
       "mi": 151.987
     },
     {
+      "path": ".agents/scripts/lib/util/retry-transient.js",
+      "mi": 98.894
+    },
+    {
       "path": ".agents/scripts/lib/util/sleep.js",
       "mi": 137.411
     },
