@@ -4705,6 +4705,7 @@
       "<anon pick(obj,keys)#0/keys.map(k)#0>": 1,
       "<anon pick(obj,keys)#0>": 2,
       "<anon recordDetails/envelope.steps.findLast(s)#0>": 1,
+      "<anon reviewRoundField(reviewRound)#0>": 2,
       "buildHandoffRecord": 2,
       "emitHandoffRecord": 2,
       "handoffCause": 2,
@@ -7087,6 +7088,9 @@
       "createUltrareviewProviderForRegistry": 1,
       "directives": 1
     },
+    ".agents/scripts/lib/orchestration/review-survival.js": {
+      "longestSurvivor": 3
+    },
     ".agents/scripts/lib/orchestration/run-epilogue.js": {
       "<anon buildRollupStepResult/proposals.discarded.map(item)#0>": 1,
       "<anon listChangedFiles/map(line)#0>": 1.052734375,
@@ -8039,14 +8043,25 @@
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
       "<anon backedBy(families)#0/(f)#0>": 1,
       "<anon backedBy(families)#0>": 1,
+      "<anon capTrigger(persistent,round,cap,ceiling)#0>": 4,
+      "<anon ceiling(rr)#0>": 1,
       "<anon checkerRan(record)#0>": 2,
+      "<anon countedIn(families,cleared)#0/(run)#0/counts(f)#0>": 3,
+      "<anon countedIn(families,cleared)#0/(run)#0>": 2,
+      "<anon countedIn(families,cleared)#0>": 1,
+      "<anon criticalRounds/history.runs.filter(run)#0>": 1,
       "<anon openList(history)#0>": 2,
+      "<anon persistence/filter(e)#0>": 1,
+      "<anon persistence/open.find(e)#0>": 1,
+      "<anon persistence/open.map(e)#0>": 1,
+      "<anon persistent(rr,title)#0>": 1,
       "<anon surviving(f)#0>": 3,
       "<anon verifiedBy(record,families)#0>": 2,
       "criticalRounds": 1,
       "criticalStop": 3,
       "onlyCheckerBacked": 2,
       "openCriticalLines": 4,
+      "persistence": 1,
       "verifiable": 2
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
