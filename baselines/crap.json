@@ -2982,11 +2982,6 @@
       "isCommandExcluded": 2
     },
     ".agents/scripts/lib/comment-citations.js": {
-      "<anon blockCitations/filter(entry,hit)#0>": 1,
-      "<anon blockCitations/inTrigger(hit,entry)#0>": 3,
-      "<anon blockCitations/map(entry,hit)#0>": 1,
-      "<anon blockCitations/map(hit)#0/starts.filter(s)#0>": 1,
-      "<anon blockCitations/map(hit)#0>": 1,
       "<anon citationPatterns/externalIds.map(src)#0>": 1,
       "<anon findCitations/blocks.filter(b)#0/b.some(e)#0>": 1,
       "<anon findCitations/blocks.filter(b)#0>": 2,
@@ -2996,7 +2991,6 @@
       "<anon matchesIn/hits.sort(a,b)#0>": 2,
       "<anon scanCommentCitations/candidates.filter(f)#0>": 1.001467411720511,
       "<anon scanCommentCitations/filter(f)#0>": 1.001467411720511,
-      "blockCitations": 3,
       "citationPatterns": 1,
       "commentRulesSentence": 2,
       "findCitations": 2,
