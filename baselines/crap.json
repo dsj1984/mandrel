@@ -9270,7 +9270,6 @@
       "<anon planBeat/footprintWithholds.filter(w)#0>": 2,
       "<anon planBeat/selected.map(rec)#0>": 1,
       "<anon probedBeatResult/foreignHeld.map(h)#0>": 1,
-      "<anon probedBeatResult/nodes.every(node)#0>": 1,
       "<anon probedBeatResult/sort(a,b)#0>": 1,
       "<anon runProbedStoriesWaveTick/warn(m)#0>": 1,
       "<anon toPlannerRecords/nodes.map(node)#0>": 4,
