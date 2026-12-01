@@ -5934,6 +5934,7 @@
       "checksFailedVerdict": 1,
       "classifyAdvisoryRedRun": 5,
       "decideAdvisoryGateBlock": 3,
+      "decideInfraFailFast": 4,
       "decideMergeWaitFailFast": 6,
       "deriveAdvisoryGateClass": 3,
       "deriveChecksStatus": 6,
@@ -6584,8 +6585,10 @@
     },
     ".agents/scripts/lib/orchestration/required-checks.js": {
       "<anon deriveAttributedEvidence/deriveSettledInfraConclusion(name)#0>": 2,
+      "<anon deriveUnscopedEvidence/deriveSettledInfraConclusion()#0>": 1,
       "<anon readProtectionContexts/map(check)#0>": 1.0013717421124828,
       "deriveAttributedEvidence": 6,
+      "deriveUnscopedEvidence": 3,
       "parseRequiredNames": 7,
       "readBaseRequiredNames": 3,
       "readProbeRunEvidence": 5,
