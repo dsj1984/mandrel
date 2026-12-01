@@ -4,7 +4,6 @@ import { describe, it } from 'node:test';
 import {
   isTransientFailure,
   retryTransient,
-  TRANSIENT_BACKOFF_MS,
 } from '../../../.agents/scripts/lib/util/retry-transient.js';
 
 /** An operation answering `answers` in order, the last one repeating. */
@@ -96,8 +95,7 @@ describe('retryTransient', () => {
     const result = await retryTransient(operation, { failureOf, sleepFn });
     assert.deepEqual(result, OK);
     assert.deepEqual(attempts, [1, 2, 3]);
-    assert.deepEqual(sleeps, [...TRANSIENT_BACKOFF_MS]);
-    assert.deepEqual(TRANSIENT_BACKOFF_MS, [2000, 6000]);
+    assert.deepEqual(sleeps, [2000, 6000]);
   });
 
   it('AC-1: stops at three attempts and hands back the last failure', async () => {

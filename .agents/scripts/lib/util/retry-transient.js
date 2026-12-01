@@ -10,7 +10,7 @@
 import { defaultSleep } from './sleep.js';
 
 /** Waits between attempts: three attempts in all. */
-export const TRANSIENT_BACKOFF_MS = Object.freeze([2_000, 6_000]);
+const TRANSIENT_BACKOFF_MS = Object.freeze([2_000, 6_000]);
 
 /** A refusal a retry cannot change; it wins over any transport match. */
 const NEVER_TRANSIENT =
