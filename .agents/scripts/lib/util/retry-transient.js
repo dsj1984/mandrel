@@ -12,9 +12,12 @@ import { defaultSleep } from './sleep.js';
 /** Waits between attempts: three attempts in all. */
 const TRANSIENT_BACKOFF_MS = Object.freeze([2_000, 6_000]);
 
-/** A refusal a retry cannot change; it wins over any transport match. */
+/**
+ * A refusal a retry cannot change; it wins over any transport match. A 403
+ * naming a secondary rate limit is GitHub's throttle, not a refusal.
+ */
 const NEVER_TRANSIENT =
-  /requires authentication|not logged into|authentication (required|failed)|bad credentials|http 40[134]\b|returned error: 40[134]|permission|denied|not permitted|forbidden|protected branch|branch protection|review required|approving review|required_status_checks|not found|could not resolve to a/i;
+  /requires authentication|not logged into|authentication (required|failed)|bad credentials|(http|returned error:) 40[134]\b(?![^\n]*secondary rate limit)|permission|denied|not permitted|forbidden|protected branch|branch protection|review required|approving review|required_status_checks|not found|could not resolve to a/i;
 
 const TRANSPORT_CLASS =
   /etimedout|timed out|enotfound|econnrefused|econnreset|eai_again|dial tcp|error connecting to|could not resolve host|network is unreachable|connection (refused|reset|closed)|unable to access|could not read from remote|remote end hung up|early eof|tls handshake|http 5\d\d\b|returned error: 5\d\d\b|\b50[0-4] (internal server error|bad gateway|service unavailable|gateway time-?out)|secondary rate limit|base branch was modified/i;

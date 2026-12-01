@@ -35,6 +35,7 @@ describe('isTransientFailure', () => {
     'HTTP 502: Bad Gateway (https://api.github.com/graphql)',
     'The requested URL returned error: 503',
     'You have exceeded a secondary rate limit',
+    'HTTP 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.',
     'Base branch was modified. Review and try the merge again',
     'ssh: connect to host github.com port 22: Operation timed out',
   ];

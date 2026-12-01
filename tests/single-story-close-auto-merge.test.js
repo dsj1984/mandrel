@@ -1098,6 +1098,27 @@ describe('auto-merge arm — transport-class failures', () => {
     assert.deepEqual(sleeps, [2000]);
   });
 
+  it('retries a secondary rate limit gh reports as HTTP 403', async () => {
+    let calls = 0;
+    const result = await enableAutoMergeWith({
+      cwd: '/repo',
+      prNumber: 7,
+      runner: () => {
+        calls += 1;
+        return calls === 1
+          ? {
+              status: 1,
+              stderr: 'HTTP 403: You have exceeded a secondary rate limit',
+            }
+          : { status: 0, stderr: '' };
+      },
+      resolveArmCwd: (cwd) => cwd,
+      sleepFn: async () => {},
+    });
+    assert.deepEqual(result, { enabled: true });
+    assert.equal(calls, 2);
+  });
+
   it("retries 'Base branch was modified' as transient", async () => {
     let calls = 0;
     const runner = () => {
