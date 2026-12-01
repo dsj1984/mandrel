@@ -81,6 +81,22 @@ async function scanAtFullCoverage(opts) {
   return { ...scan, rows };
 }
 
+/** The floor scan, or the measured one with its coverage and incremental join. */
+function scanPreviewRows({ floor, scanOpts, measured }) {
+  if (floor) return scanAtFullCoverage(scanOpts);
+  return scanAndScore({ ...scanOpts, ...measured() });
+}
+
+/** Outside-diff regressions, then (floor-scored) one entry per violation. */
+function attachDiagnostics(envelope, informational, floor) {
+  const diagnostics = outsideDiffDiagnostics(informational);
+  if (floor) {
+    envelope.floor = true;
+    diagnostics.push(...envelope.violations.map(floorDiagnostic));
+  }
+  if (diagnostics.length > 0) envelope.diagnostics = diagnostics;
+}
+
 /** A floor violation: the method, what it is judged against, its complexity. */
 function floorDiagnostic(v) {
   const against =
@@ -141,26 +157,26 @@ export async function computeCrapPreviewScan({
   });
   if (notRun && !crapFloor) return notRun;
   const floor = Boolean(notRun);
-  const scanOpts = {
-    targetDirs,
-    cwd,
-    scopeFiles: scopeSet,
-    ignoreGlobs: crapIgnoreGlobs,
-  };
-  const scan = floor
-    ? await scanAtFullCoverage(scanOpts)
-    : await scanAndScore({
-        ...scanOpts,
-        coverage,
-        requireCoverage,
-        incremental: resolveCrapPreviewIncremental({
-          crap,
-          diffRef,
-          baseBranch,
-          cwd,
-          baselineRows: baseline.rows,
-        }),
-      });
+  const scan = await scanPreviewRows({
+    floor,
+    scanOpts: {
+      targetDirs,
+      cwd,
+      scopeFiles: scopeSet,
+      ignoreGlobs: crapIgnoreGlobs,
+    },
+    measured: () => ({
+      coverage,
+      requireCoverage,
+      incremental: resolveCrapPreviewIncremental({
+        crap,
+        diffRef,
+        baseBranch,
+        cwd,
+        baselineRows: baseline.rows,
+      }),
+    }),
+  });
   const baselineRows = resolveBaselineRows(baseline, scopeSet);
   const result = compareCrap({
     currentRows: scan.rows,
@@ -179,12 +195,7 @@ export async function computeCrapPreviewScan({
     scopeInfo: { scope, diffRef },
   });
   envelope.cyclomaticAdvisories = listCyclomaticAdvisories(scan.rows);
-  const diagnostics = outsideDiffDiagnostics(result.informational);
-  if (floor) {
-    envelope.floor = true;
-    diagnostics.push(...envelope.violations.map(floorDiagnostic));
-  }
-  if (diagnostics.length > 0) envelope.diagnostics = diagnostics;
+  attachDiagnostics(envelope, result.informational, floor);
   const exitCode = hasCrapRegressions(result) ? 1 : 0;
   return { exitCode, envelope };
 }
