@@ -7001,6 +7001,8 @@
     },
     ".agents/scripts/lib/orchestration/review-providers/llm-review.js": {
       "<anon createLlmReviewProvider/probeFn()#0>": 1,
+      "<anon preflightOf(delegate)#0/preflight()#0>": 1,
+      "<anon preflightOf(delegate)#0>": 2,
       "<anon resolveLlmReviewDelegate/REVIEW_PROVIDER_CLIS.llm-review.find(c)#0>": 1,
       "buildLlmReviewUnavailableError": 1,
       "createLlmReviewProvider": 4,
