@@ -952,7 +952,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/quality.js",
-      "mi": 90.707
+      "mi": 91.763
     },
     {
       "path": ".agents/scripts/lib/config/review-chain-default.js",
@@ -2284,7 +2284,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/preflight.js",
-      "mi": 102.63
+      "mi": 103.245
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",

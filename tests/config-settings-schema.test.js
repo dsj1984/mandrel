@@ -429,6 +429,46 @@ describe('delivery.* shape', () => {
     );
   });
 
+  it('accepts any subset of the standalone ratchets for ratchets.coveredByCi, rejects anything else and resolves absent to []', () => {
+    const keys = STANDALONE_RATCHETS.map((r) => r.key);
+    const withCi = (coveredByCi) => ({
+      ...REQ,
+      delivery: { quality: { ratchets: { coveredByCi } } },
+    });
+    assert.equal(validate(withCi([])), true);
+    assert.equal(validate(withCi(['cyclomatic'])), true);
+    assert.equal(validate(withCi(keys)), true);
+    assert.equal(
+      validate({
+        ...REQ,
+        delivery: {
+          quality: {
+            ratchets: { coveredByLint: ['arch-cycles'], coveredByCi: keys },
+          },
+        },
+      }),
+      true,
+    );
+    expectErrors(withCi(['unused-deps']), /delivery\/quality\/ratchets/);
+    expectErrors(withCi('cyclomatic'), /delivery\/quality\/ratchets/);
+    expectErrors(
+      withCi(['cyclomatic', 'cyclomatic']),
+      /delivery\/quality\/ratchets/,
+    );
+    assert.deepEqual(getQuality({}).ratchets.coveredByCi, []);
+    assert.deepEqual(
+      getQuality({
+        delivery: { quality: { ratchets: { coveredByLint: ['cyclomatic'] } } },
+      }).ratchets.coveredByCi,
+      [],
+    );
+    assert.deepEqual(
+      AGENTRC_SCHEMA.properties.delivery.properties.quality.properties.ratchets
+        .properties.coveredByCi.items.enum,
+      keys,
+    );
+  });
+
   // Story #5954 AC-7 — the close base-sync posture and the coverage delta keys.
   it('accepts delivery.close.baseSync always/on-conflict and rejects any other', () => {
     const withMode = (baseSync) => ({

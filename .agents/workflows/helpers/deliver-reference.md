@@ -463,6 +463,11 @@ run because a fix commit afterwards would void that run's credit.
   lint`) only once this pass's whole-tree `lint` exited 0, run or credited
   from fresh evidence; a failing lint spawns no covered ratchet, and an
   absent or changed-file-scoped lint covers nothing.
+- **Ratchets CI runs.** A ratchet listed in
+  `delivery.quality.ratchets.coveredByCi` never spawns (`⏭ <key> covered by
+  CI`), whatever this pass's lint did; it is reported as skipped, never
+  clean, and wins over `coveredByLint`. Use it when a required CI job, not
+  the lint command, runs the ratchet.
 - **Typecheck, lint and format are close's credit.** The handoff takes the
   entries from close's `buildDefaultGates` (same config, base branch,
   worktree and evidence root) and runs them through `evidence-gate.js

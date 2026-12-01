@@ -29,13 +29,14 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (76).** Each governs the surface named beside it; a
+**In force (77).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261201-6229`](#adr-20261201-6229-the-ratchets-ci-runs-raise-the-agentrc-leaf-key-ceiling-to-178) | The ratchets CI runs raise the agentrc leaf-key ceiling to 178 | `.agents/scripts/lib/orchestration/story-handoff/preflight.js` | Accepted |
 | [`20261128-6183b`](#adr-20261128-6183b-the-coordination-channel-is-advisory-typed-events-on-github-issue-comments) | The coordination channel is advisory typed events on issue comments | `.agents/scripts/lib/coordination/pertinence.js` | Accepted |
 | [`20261128-6183a`](#adr-20261128-6183a-the-dispatch-board-lives-inside-the-package-as-mandrel-ui-a-face-over-mandrel-dispatch) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` | `lib/cli/ui/server.js` | Accepted |
 | [`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177) | The coordination channel raises the agentrc leaf-key ceiling to 177 | `.agents/scripts/lib/coordination/channel.js` | Accepted |
@@ -5682,3 +5683,34 @@ records what shipped; it does not redesign it.
 - Because nothing gates on it, a lost or late event costs coordination, never
   correctness. Making any gate depend on the channel is a new decision.
 - The two config keys stay recorded by `20261123-6157`.
+
+## ADR 20261201-6229: The ratchets CI runs raise the agentrc leaf-key ceiling to 178
+
+**Status:** Accepted
+**Date:** 2026-12-01
+**Surface:** `.agents/scripts/lib/orchestration/story-handoff/preflight.js`
+**Story:** #6229
+
+### Context
+
+The handoff preflight runs every standalone ratchet whose baseline is
+committed, and its only skip, `coveredByLint`, depends on this pass's lint.
+A consumer whose required CI job already runs a ratchet had no honest way to
+say so.
+
+### Decision
+
+Add `delivery.quality.ratchets.coveredByCi` (default `[]`, enum
+`STANDALONE_RATCHET_KEYS`) and raise the ceiling by one.
+
+The value cannot be derived. Whether a required CI job runs a ratchet lives
+in workflow steps behind package-manager and task-runner indirection, and
+branch protection names a check, not what it executes. `coveredByLint`
+cannot carry it: its skip is conditioned on a lint the preflight observes,
+and CI is not observable from the preflight.
+
+### Consequences
+
+A listed ratchet never spawns in the preflight and is reported as covered by
+CI, never as clean. A wrong declaration moves the finding from the handoff
+to CI; mandrel does not verify the job.

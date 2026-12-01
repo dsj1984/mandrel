@@ -442,10 +442,13 @@ function resolveGatesWithFloors(gates) {
   return out;
 }
 
-/** `coveredByLint` is always an array; absent or malformed is `[]`. */
+/** Each covered list is always an array; absent or malformed is `[]`. */
 function resolveRatchets(userBlock) {
-  const covered = userBlock?.coveredByLint;
-  return { coveredByLint: Array.isArray(covered) ? covered.slice() : [] };
+  const list = (value) => (Array.isArray(value) ? value.slice() : []);
+  return {
+    coveredByLint: list(userBlock?.coveredByLint),
+    coveredByCi: list(userBlock?.coveredByCi),
+  };
 }
 
 /**
