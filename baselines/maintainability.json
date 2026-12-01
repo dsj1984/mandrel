@@ -2011,6 +2011,10 @@
       "mi": 101.368
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/review-readiness.js",
+      "mi": 101.285
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
       "mi": 101.904
     },
