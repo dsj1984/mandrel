@@ -257,16 +257,7 @@ const RATCHET_KEYS = new Set([
  * @returns {Promise<{ check: string, detail: string, evidencePath?: string }|null>}
  */
 async function runPreflightCheck(ctx, check, pass, env) {
-  if (skipCiCovered(ctx, check, pass)) return null;
-  const cover = lintCovers(check, pass);
-  if (cover === 'covered') {
-    pass.covered.push(check.key);
-    ctx.progress(
-      'preflight',
-      `⏭ ${check.key} covered by lint (delivery.quality.ratchets.coveredByLint)`,
-    );
-  }
-  if (cover) return null;
+  if (skipCovered(ctx, check, pass)) return null;
   const run = await runLogged(
     ctx,
     `preflight-${check.key}`,
@@ -285,6 +276,23 @@ async function runPreflightCheck(ctx, check, pass, env) {
     raisedDuplicationSuffix(ctx, check, MAX_OFFENDING_LINES) +
     seatHint(ctx, check);
   return { check: check.key, detail, evidencePath: run.evidencePath };
+}
+
+/**
+ * Records and announces a check CI or this pass's lint covers; `true` when it
+ * must not spawn (a lint-failed cover is silent: lint's finding stands).
+ */
+function skipCovered(ctx, check, pass) {
+  if (skipCiCovered(ctx, check, pass)) return true;
+  const cover = lintCovers(check, pass);
+  if (cover === 'covered') {
+    pass.covered.push(check.key);
+    ctx.progress(
+      'preflight',
+      `⏭ ${check.key} covered by lint (delivery.quality.ratchets.coveredByLint)`,
+    );
+  }
+  return cover !== null;
 }
 
 /** Records and announces a CI-covered check; `true` when it was one. */
