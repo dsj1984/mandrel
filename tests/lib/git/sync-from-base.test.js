@@ -366,16 +366,31 @@ function runnersWithDriver(driverCommand) {
   return { ...base, gitSpawn };
 }
 
-test('syncBranchFromBase: refuses with merge-driver-missing when the attribute is declared and the key is absent', async () => {
+/** A registration that records its calls and changes nothing. */
+function registrationThatFails() {
+  const calls = [];
+  const registerMergeDriver = (root) => {
+    calls.push(root);
+    return { config: 'failed' };
+  };
+  return { calls, registerMergeDriver };
+}
+
+test('syncBranchFromBase: refuses with merge-driver-missing when the registration leaves the key unset', async () => {
   const cwd = worktreeWith(DRIVER_ATTRIBUTE);
   const runners = runnersWithDriver(null);
+  const registration = registrationThatFails();
   const logged = [];
   const out = await syncBranchFromBase({
     cwd,
     baseBranch: 'main',
     log: (_tag, msg) => logged.push(msg),
     ...runners,
+    registerMergeDriver: registration.registerMergeDriver,
   });
+
+  assert.deepEqual(registration.calls, [cwd]);
+  assert.doesNotMatch(logged.join('\n'), /Registered the mandrel-baseline/);
 
   assert.equal(out.synced, false);
   assert.equal(out.kind, 'merge-driver-missing');
@@ -414,8 +429,70 @@ test('syncBranchFromBase: a set-but-empty driver key is read as absent', async (
     cwd,
     baseBranch: 'main',
     ...runners,
+    registerMergeDriver: registrationThatFails().registerMergeDriver,
   });
   assert.equal(out.kind, 'merge-driver-missing');
+  fs.rmSync(cwd, { recursive: true, force: true });
+});
+
+test('syncBranchFromBase: registers a declared-but-unset driver and syncs', async () => {
+  const cwd = worktreeWith(DRIVER_ATTRIBUTE);
+  let command = null;
+  const base = makeFakeRunners({ originAlreadyMergedStatus: 0 });
+  const gitSpawn = (spawnCwd, ...args) => {
+    if (args[0] === 'config' && args[1] === '--get') {
+      return command === null
+        ? { status: 1, stdout: '', stderr: '' }
+        : { status: 0, stdout: `${command}\n`, stderr: '' };
+    }
+    return base.gitSpawn(spawnCwd, ...args);
+  };
+  const registered = [];
+  const logged = [];
+  const out = await syncBranchFromBase({
+    cwd,
+    baseBranch: 'main',
+    log: (tag, msg) => logged.push(`${tag} ${msg}`),
+    gitFetchWithRetry: base.gitFetchWithRetry,
+    gitSpawn,
+    registerMergeDriver: (root) => {
+      registered.push(root);
+      command = 'node .agents/scripts/merge-baseline.js %O %A %B %P';
+      return { config: 'set' };
+    },
+  });
+
+  assert.equal(out.synced, true);
+  assert.equal(out.kind, 'noop-already-current');
+  assert.deepEqual(registered, [cwd]);
+  assert.match(
+    logged.join('\n'),
+    /SYNC Registered the mandrel-baseline merge driver in this clone's git config/,
+  );
+  assert.equal(
+    fs.readFileSync(path.join(cwd, '.gitattributes'), 'utf8'),
+    DRIVER_ATTRIBUTE,
+  );
+  fs.rmSync(cwd, { recursive: true, force: true });
+});
+
+test('syncBranchFromBase: a registration that throws refuses before any fetch or merge', async () => {
+  const cwd = worktreeWith(DRIVER_ATTRIBUTE);
+  const runners = runnersWithDriver(null);
+  const out = await syncBranchFromBase({
+    cwd,
+    baseBranch: 'main',
+    ...runners,
+    registerMergeDriver: () => {
+      throw new Error('config is read-only');
+    },
+  });
+  assert.equal(out.kind, 'merge-driver-missing');
+  assert.match(out.remedy, /git config merge\.mandrel-baseline\.driver/);
+  assert.equal(
+    runners.calls.find((c) => c.tool === 'fetch' || c.args?.[0] === 'merge'),
+    undefined,
+  );
   fs.rmSync(cwd, { recursive: true, force: true });
 });
 
@@ -429,12 +506,19 @@ for (const [label, content] of [
     // it — the guard fails open in exactly one direction, deliberately.
     const cwd = worktreeWith(content);
     const runners = runnersWithDriver(null);
+    const registration = registrationThatFails();
     const out = await syncBranchFromBase({
       cwd,
       baseBranch: 'main',
       ...runners,
+      registerMergeDriver: registration.registerMergeDriver,
     });
     assert.equal(out.synced, true);
+    assert.deepEqual(registration.calls, []);
+    assert.equal(
+      fs.existsSync(path.join(cwd, '.gitattributes')),
+      content !== null,
+    );
     assert.equal(
       runners.calls.find((c) => c.args?.[0] === 'config'),
       undefined,
@@ -652,5 +736,36 @@ test('syncBranchFromBase: a conflicted baseline keeps Story-only rows and takes 
   );
   assert.equal(gitStory('status', '--porcelain').trim(), '');
   assert.match(logged.join('\n'), /1 Story-only row\(s\) kept/);
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('syncBranchFromBase: a driver registered from a linked worktree is read back from the main checkout', async () => {
+  const root = makeTempDir('sync-from-base-shared-config-');
+  const origin = path.join(root, 'origin');
+  const clone = path.join(root, 'clone');
+  const linked = path.join(root, 'linked');
+  const gitIn =
+    (cwd) =>
+    (...args) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV });
+  fs.mkdirSync(origin);
+  const gitOrigin = gitIn(origin);
+  gitOrigin('init', '-q', '-b', 'main');
+  seedGitIdentity(origin);
+  fs.writeFileSync(path.join(origin, '.gitattributes'), DRIVER_ATTRIBUTE);
+  gitOrigin('add', '-A');
+  gitOrigin('commit', '-q', '-m', 'seed');
+  execFileSync('git', ['clone', '-q', origin, clone], { env: GIT_ENV });
+  const gitClone = gitIn(clone);
+  seedGitIdentity(clone);
+  gitClone('worktree', 'add', '-q', '-b', 'story-1', linked);
+
+  const out = await syncBranchFromBase({ cwd: linked, baseBranch: 'main' });
+
+  assert.equal(out.synced, true, JSON.stringify(out));
+  assert.match(
+    gitClone('config', '--local', '--get', 'merge.mandrel-baseline.driver'),
+    /merge-baseline\.js %O %A %B %P/,
+  );
   fs.rmSync(root, { recursive: true, force: true });
 });
