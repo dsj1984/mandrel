@@ -15,6 +15,30 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.135.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.134.0...mandrel-v2.135.0) (2026-12-01)
+
+
+### Added
+
+* a consumer can declare a standalone ratchet covered by CI so the handoff preflight skips it ([#6229](https://github.com/dsj1984/mandrel/issues/6229)) ([#6237](https://github.com/dsj1984/mandrel/issues/6237)) ([9746d6a](https://github.com/dsj1984/mandrel/commit/9746d6aa1562246266693123ee14f854c3dd6468))
+* a delivery run titles its session from the resolve envelope and stops polling the coordination inbox by hand ([#6244](https://github.com/dsj1984/mandrel/issues/6244)) ([#6252](https://github.com/dsj1984/mandrel/issues/6252)) ([abfaad5](https://github.com/dsj1984/mandrel/commit/abfaad5dd6c972125a4c7cb31a8479d065d5cd0b))
+* a multi-Story deliver run keeps dispatching and closing around a blocked sibling, and async closes do not wait on each other's merge ([#6240](https://github.com/dsj1984/mandrel/issues/6240)) ([#6247](https://github.com/dsj1984/mandrel/issues/6247)) ([ff4f600](https://github.com/dsj1984/mandrel/commit/ff4f600cd2cbe916aabecda456197ac32c691047))
+* a PR in the merge queue is measured from its queue entry, so the merge wait ends pending rather than blocked ([#6230](https://github.com/dsj1984/mandrel/issues/6230)) ([#6234](https://github.com/dsj1984/mandrel/issues/6234)) ([c607470](https://github.com/dsj1984/mandrel/commit/c60747005552b0694215017db2bc8bc277f6e3a9))
+* close flips agent::blocked only when its envelope says an operator must act ([#6243](https://github.com/dsj1984/mandrel/issues/6243)) ([#6253](https://github.com/dsj1984/mandrel/issues/6253)) ([1aee67a](https://github.com/dsj1984/mandrel/commit/1aee67aa680717cb626ab2c118caec30c44895a7))
+* handoff reports a guaranteed CRAP violation in preflight, tolerates a small complexity rise, and starts the held review only after preflight passes ([#6238](https://github.com/dsj1984/mandrel/issues/6238)) ([#6250](https://github.com/dsj1984/mandrel/issues/6250)) ([af90b7d](https://github.com/dsj1984/mandrel/commit/af90b7d2f071750ebb24b4b632c922acb323f094))
+* held code review stubs baselines, lockfiles and the unmodified agentRoot payload instead of spending its chunk bound on them ([#6226](https://github.com/dsj1984/mandrel/issues/6226)) ([#6232](https://github.com/dsj1984/mandrel/issues/6232)) ([83b7ac5](https://github.com/dsj1984/mandrel/commit/83b7ac5c5ac47a3de33ad553e076a380502c83de))
+* init probes the review provider under onNoVerdict: block, so a missing CLI or a logged-out CLI fails before implementation ([#6227](https://github.com/dsj1984/mandrel/issues/6227)) ([#6235](https://github.com/dsj1984/mandrel/issues/6235)) ([a6c01c8](https://github.com/dsj1984/mandrel/commit/a6c01c8f73b8b5d24ea91fef393a06152048027d))
+* the merge wait fails fast on a timed-out required check, resumes for its whole remaining budget, and restarts its budget on a new head ([#6241](https://github.com/dsj1984/mandrel/issues/6241)) ([#6249](https://github.com/dsj1984/mandrel/issues/6249)) ([b9a6b82](https://github.com/dsj1984/mandrel/commit/b9a6b828ed23b879ddce6c2ba931a0e170e18c45))
+
+
+### Fixed
+
+* a transient network failure is retried before init, handoff or the auto-merge arm blocks the Story ([#6245](https://github.com/dsj1984/mandrel/issues/6245)) ([#6254](https://github.com/dsj1984/mandrel/issues/6254)) ([58c66b5](https://github.com/dsj1984/mandrel/commit/58c66b51217fbfb0202587cd0d53c8f66fbdf218))
+* base sync registers the declared baseline merge driver instead of blocking the Story ([#6228](https://github.com/dsj1984/mandrel/issues/6228)) ([#6231](https://github.com/dsj1984/mandrel/issues/6231)) ([7a0d141](https://github.com/dsj1984/mandrel/commit/7a0d1416a55575074f1cea866cf5757981ab6404))
+* **deps:** bump cross-spawn to 7.1.2 for GHSA-ghv9-86vm-4v8m ([#6233](https://github.com/dsj1984/mandrel/issues/6233)) ([304e32c](https://github.com/dsj1984/mandrel/commit/304e32cd8d7c41b191ed88434cfd6c4b360c0530))
+* the light path measures its diff against the remote base, treats a missing reason as a usage error, and refuses only on security, billing and data-migration paths ([#6242](https://github.com/dsj1984/mandrel/issues/6242)) ([#6248](https://github.com/dsj1984/mandrel/issues/6248)) ([d05a101](https://github.com/dsj1984/mandrel/commit/d05a101fa6b0ae880cc0d30cbde5d616f14bcde3))
+* the review cap blocks only on a CRITICAL the reviewer re-raised at the same place or a verifier confirmed ([#6239](https://github.com/dsj1984/mandrel/issues/6239)) ([#6251](https://github.com/dsj1984/mandrel/issues/6251)) ([4d722c1](https://github.com/dsj1984/mandrel/commit/4d722c1931a96dcd2818c39d5a66e142c3d50114))
+
 ## [2.134.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.133.0...mandrel-v2.134.0) (2026-12-01)
 
 
