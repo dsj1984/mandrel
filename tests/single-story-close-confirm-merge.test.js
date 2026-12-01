@@ -798,6 +798,91 @@ describe('merge wait — blocked terminals', () => {
     assert.match(outcome.reason, /merge queue/);
   });
 
+  it('a PR opened hours ago but queued within the budget ends pending, measured from its queue entry', async () => {
+    const provider = makeFakeProvider();
+    const emitted = [];
+    const startMs = Date.parse('2026-11-30T12:00:00Z');
+    const outcome = await runConfirmMergePhase(
+      phaseArgs({
+        provider,
+        config: {
+          delivery: {
+            mergeWatch: {
+              intervalSeconds: 30,
+              maxWaitSeconds: 120,
+              maxBudgetSeconds: 3600,
+            },
+          },
+        },
+        nowMsFn: makeClock(40_000, startMs),
+        readPrWaitProbeFn: async () =>
+          openProbe({
+            createdAt: '2026-11-30T09:00:00Z',
+            checksStatus: 'success',
+            mergeStateStatus: 'BLOCKED',
+            inMergeQueue: true,
+            mergeQueueEnqueuedAt: '2026-11-30T11:50:00Z',
+          }),
+        emitMergeUnlandedFn: (rec) => emitted.push(rec),
+      }),
+    );
+    assert.equal(outcome.terminal, 'pending');
+    assert.equal(emitted.length, 0, 'no merge.unlanded');
+    assert.equal(provider._updates().length, 0, 'no label change');
+    assert.equal(provider._comments().length, 0, 'no friction comment');
+    assert.ok(
+      outcome.waitBudget.cumulativeSeconds < 3600,
+      `cumulative (${outcome.waitBudget.cumulativeSeconds}s) is measured from the queue entry`,
+    );
+    const terminal = terminalFromWaitOutcome({
+      waitOutcome: outcome,
+      storyId: 4428,
+      storyBranch: 'story-4428',
+      baseBranch: 'main',
+      prNumber: 99,
+      prUrl: 'https://github.com/o/r/pull/99',
+      autoMergeEnabled: true,
+      gates: { validation: 'passed', baseSync: 'passed', codeReview: 'passed' },
+      elapsedSeconds: 1,
+    });
+    assert.match(terminal.nextCommand, /single-story-confirm-merge\.js/);
+  });
+
+  it('a PR queued longer than the budget blocks as checks-pending-timeout, naming its time in the queue', async () => {
+    const provider = makeFakeProvider();
+    const startMs = Date.parse('2026-11-30T12:00:00Z');
+    const outcome = await runConfirmMergePhase(
+      phaseArgs({
+        provider,
+        config: {
+          delivery: {
+            mergeWatch: {
+              intervalSeconds: 30,
+              maxWaitSeconds: 3600,
+              maxBudgetSeconds: 3600,
+            },
+          },
+        },
+        nowMsFn: makeClock(40_000, startMs),
+        readPrWaitProbeFn: async () =>
+          openProbe({
+            createdAt: '2026-11-30T09:00:00Z',
+            checksStatus: 'success',
+            mergeStateStatus: 'BLOCKED',
+            inMergeQueue: true,
+            mergeQueueEnqueuedAt: '2026-11-30T10:30:00Z',
+          }),
+        emitMergeUnlandedFn: () => {},
+      }),
+    );
+    assert.equal(outcome.terminal, 'blocked');
+    assert.equal(outcome.blockClass, 'checks-pending-timeout');
+    assert.match(
+      outcome.reason,
+      /has been in the merge queue for 5\d{3} seconds/,
+    );
+  });
+
   it('an un-armed PR blocks immediately as arm-failure', async () => {
     const provider = makeFakeProvider();
     const emitted = [];
@@ -1709,6 +1794,48 @@ describe('readPrWaitProbe — one probe carries every field the loop needs', () 
     });
     assert.equal(running.inMergeQueue, undefined);
     assert.equal(queueReads.length, 1, 'a pending PR pays no queue read');
+  });
+
+  it('carries the queue entry time only for an enqueued PR', async () => {
+    const gh = {
+      pr: {
+        view: async () => ({
+          id: 'PR_node',
+          state: 'OPEN',
+          statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }],
+        }),
+      },
+    };
+    const queued = await readPrWaitProbe({
+      prNumber: 99,
+      gh,
+      readMergeQueueStateFn: async () => ({
+        queueRequired: true,
+        inQueue: true,
+        enqueuedAt: '2026-11-30T11:50:00Z',
+      }),
+    });
+    assert.equal(queued.mergeQueueEnqueuedAt, '2026-11-30T11:50:00Z');
+    const rest = await readPrWaitProbe({
+      prNumber: 99,
+      gh,
+      readMergeQueueStateFn: async () => ({
+        queueRequired: true,
+        inQueue: null,
+      }),
+    });
+    assert.equal(rest.inMergeQueue, undefined);
+    assert.equal(rest.mergeQueueEnqueuedAt, undefined);
+    const unreadable = await readPrWaitProbe({
+      prNumber: 99,
+      gh,
+      readMergeQueueStateFn: async () => ({
+        queueRequired: true,
+        inQueue: true,
+      }),
+    });
+    assert.equal(unreadable.inMergeQueue, true);
+    assert.equal(unreadable.mergeQueueEnqueuedAt, null);
   });
 
   it('a failed merge-queue read leaves the probe verdict intact (Story #5395)', async () => {

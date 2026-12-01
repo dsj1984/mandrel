@@ -76,11 +76,12 @@ function readAutoMergeEnabledAt(view) {
 }
 
 /**
- * `inMergeQueue` for a green open PR, the only state GitHub enqueues from;
- * `undefined` otherwise, so the common poll pays no extra call. An enqueued
- * PR has no auto-merge request and can read BLOCKED — neither is a disarm.
+ * `inMergeQueue` and `mergeQueueEnqueuedAt` for a green open PR, the only
+ * state GitHub enqueues from; both `undefined` otherwise, so the common poll
+ * pays no extra call. An enqueued PR has no auto-merge request and can read
+ * BLOCKED — neither is a disarm. The enqueue time is `null` when unreadable.
  */
-async function readInMergeQueue({
+async function readMergeQueueMembership({
   view,
   checksStatus,
   gh,
@@ -89,14 +90,19 @@ async function readInMergeQueue({
 }) {
   const prNodeId = readString(view?.id);
   if (view?.state !== 'OPEN' || checksStatus !== 'success' || !prNodeId) {
-    return undefined;
+    return {};
   }
   const queue = await readMergeQueueStateFn({
     prNodeId,
     gh,
     timeoutMs: ghTimeoutMs,
   });
-  return typeof queue?.inQueue === 'boolean' ? queue.inQueue : undefined;
+  return typeof queue?.inQueue === 'boolean'
+    ? {
+        inMergeQueue: queue.inQueue,
+        mergeQueueEnqueuedAt: readString(queue.enqueuedAt, null),
+      }
+    : {};
 }
 
 const CHECK_STATE_OF_VERDICT = Object.freeze({
@@ -168,13 +174,13 @@ export async function readPrWaitProbe({
       mergeStateStatus: readString(view?.mergeStateStatus),
       reviewDecision: readString(view?.reviewDecision),
       checksStatus,
-      inMergeQueue: await readInMergeQueue({
+      ...(await readMergeQueueMembership({
         view,
         checksStatus,
         gh,
         ghTimeoutMs,
         readMergeQueueStateFn,
-      }),
+      })),
       // Head-anchored, so superseded/pending runs don't read as red; `null`
       // when the rollup is empty (the consecutive-probe fallback owns that).
       requiredRunEvidence: await readProbeRunEvidence({
