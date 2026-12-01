@@ -1904,7 +1904,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
-      "mi": 92.292
+      "mi": 95.478
     },
     {
       "path": ".agents/scripts/lib/orchestration/resolve-stories.js",
