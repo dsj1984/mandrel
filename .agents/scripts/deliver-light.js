@@ -42,23 +42,25 @@ Usage:
 The thin /deliver-light entry point: suitability gate → inline receipt Story →
 the same single-story-init.js / single-story-close.js engine /mandrel-deliver uses.
 
-The gate judges RISK, not size. Only two things refuse: a verdict with no
-recorded reason, and an un-waivable risk rule the predicted PATHS trip (a
-sensitive-path class, a migration paired with its consumers). The predicted-
-shape ceilings were self-declared buckets and are gone (Story #5344, after
-Story #5313 had already demoted them to warnings). The --backstop pass measures
-the ACTUAL diff and is the only size block.
+The gate judges RISK, not size. It refuses only on an un-waivable risk rule
+the predicted PATHS trip: a security, billing or data-migration sensitive-path
+class, or a migration paired with its consumers. Any other sensitive class
+proceeds light and still buys close's deep review. The predicted-shape
+ceilings were self-declared buckets and are gone (Story #5344, after Story
+#5313 had already demoted them to warnings). The --backstop pass measures the
+ACTUAL diff, against origin/<project.baseBranch>, and is the only size block.
 
 Gate options:
   --prompt <text>    Operator prompt describing the change. Required for the gate.
   --creates <csv>    Predicted NEW file paths (comma-separated).
   --refactors <csv>  Predicted edited/existing file paths (comma-separated).
-  --reason <text>    Recorded reason for taking the light path. Required: an
-                     un-ledgered verdict escalates.
+  --reason <text>    Recorded reason for taking the light path. Required: a
+                     missing one is a usage error (exit 1), not an escalation.
   --amends <#id>     Mark this as an amendment of an existing issue.
 
 Backstop options:
-  --backstop         Re-check the ACTUAL diff after implementation. Bounds the
+  --backstop         Re-check the ACTUAL diff after the last implementation
+                     commit, before story-handoff.js. Bounds the
                      change's IMPLEMENTATION half by magnitude (changed lines +
                      file sprawl); test/doc/baseline companions are exempt from
                      the counts but still matched for sensitive paths. A block
@@ -190,12 +192,25 @@ async function runBackstopMode(values, deps = {}) {
     throw new Error('[deliver-light] --backstop requires --story <id>');
   }
   const { result, nextCommand, preservation, exitCode, message } =
-    await resolveFn({ storyId });
+    await resolveFn({
+      storyId,
+      baseBranch: resolveConfig().project.baseBranch,
+    });
   const extra = nextCommand === null ? {} : { nextCommand, preservation };
   emit({ mode: 'backstop', storyId, ...result, ...extra }, values.pretty);
   if (result.blocked) Logger.warn(message);
   else Logger.info(message);
   return exitCode;
+}
+
+/**
+ * @param {object} values
+ * @param {'prompt'|'reason'} flag
+ */
+function requireGateText(values, flag) {
+  if (String(values[flag] ?? '').trim() !== '') return;
+  process.stderr.write(HELP);
+  throw new Error(`[deliver-light] --${flag} <text> is required for the gate`);
 }
 
 /**
@@ -221,10 +236,9 @@ export async function runGateMode(values, deps = {}) {
     recordRefusalFn = recordGateRefusal,
   } = deps;
 
-  if (!values.prompt || String(values.prompt).trim() === '') {
-    process.stderr.write(HELP);
-    throw new Error('[deliver-light] --prompt <text> is required for the gate');
-  }
+  // Nothing is judged without both, so neither escalates.
+  requireGateText(values, 'prompt');
+  requireGateText(values, 'reason');
 
   const gate = runLightGate({
     creates: parseCsvPaths(values.creates),
