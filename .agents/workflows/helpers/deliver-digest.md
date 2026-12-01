@@ -130,9 +130,8 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
 5. **Push** `story-<id>`; the remote ref must equal HEAD.
 6. **Held review**, from a clean fast lane: a CRITICAL skips or aborts 3.
    Fix, commit, re-run: a **review-first retry** settles the review before
-   any check; `blocked` (`review-cap`) when one CRITICAL survives
-   `acceptanceEval.maxRounds` rounds, or after twice that many CRITICAL
-   rounds — [`deliver-reference.md`](deliver-reference.md) § Held review.
+   any check; `blocked` (`review-cap`) once a CRITICAL repeats
+   `maxRounds` times, or at 2× — [`deliver-reference.md`](deliver-reference.md) § Held review.
 
 A later commit voids any credit; a baseline-JSON seat keeps the stamp. It
 reads the **output**, not the exit code: no signal deposits nothing. Seat order, runner shapes:
