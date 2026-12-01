@@ -1388,7 +1388,7 @@
     },
     {
       "path": ".agents/scripts/lib/observability/handoff-telemetry.js",
-      "mi": 106.715
+      "mi": 107.248
     },
     {
       "path": ".agents/scripts/lib/observability/metrics-ledger.js",
@@ -2023,6 +2023,10 @@
       "mi": 118.687
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-survival.js",
+      "mi": 107.176
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/run-epilogue.js",
       "mi": 85.666
     },
@@ -2284,7 +2288,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
-      "mi": 108.109
+      "mi": 109.964
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-first.js",
