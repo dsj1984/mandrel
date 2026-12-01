@@ -912,6 +912,27 @@ test('#5878 AC-3: files past the chunk bound are degraded by name', async () => 
   );
 });
 
+test('a diff over the chunk bound only through baselines and lockfiles is reviewed in full', async () => {
+  const stubs = [
+    ...Array.from({ length: 6 }, (_, i) => `baselines/k${i}.json`),
+    'web/pnpm-lock.yaml',
+  ];
+  const diff = [
+    section('src/a.js', 1_000),
+    ...stubs.map((f) => section(f, 150_000)),
+  ].join('');
+  const { provider, prompts } = perPromptHarness(diff, () => ({
+    status: 0,
+    stdout: envelope([]),
+    stderr: '',
+  }));
+  await provider.runReview(WIDE);
+  assert.equal(prompts.length, 1);
+  assert.ok(prompts[0].includes('+++ b/src/a.js'));
+  assert.ok(prompts[0].includes('web/pnpm-lock.yaml\n[generated file:'));
+  assert.deepEqual(provider.getDegradations(), []);
+});
+
 test('#5878 AC-3: a chunk with no verdict is degraded naming its files while the other findings stand', async () => {
   const diff = [
     section('src/a.js', 150_000),

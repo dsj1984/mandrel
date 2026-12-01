@@ -327,8 +327,8 @@ function assertInput(input) {
   }
 }
 
-function runAuthStatus(runDir, deps) {
-  return runClaude(AUTH_ARGS, {
+function runAuthStatus(runDir, deps, runner = runClaude) {
+  return runner(AUTH_ARGS, {
     cwd: runDir,
     timeout: AUTH_TIMEOUT_MS,
     run: deps.authSpawnFn,
@@ -361,18 +361,43 @@ async function timedReview(runDir, prompt, effort, deps) {
  *
  * @returns {Promise<{ findings: Finding[] } | { reason: string, retryable?: boolean }>}
  */
-async function reviewInTempDir(prompt, effort, deps) {
-  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mandrel-code-review-'));
-  try {
+function reviewInTempDir(prompt, effort, deps) {
+  return inTempDir(async (runDir) => {
     const auth = readAuthStatus(await runAuthStatus(runDir, deps));
     if (!auth.ok) return auth;
     deps.logger?.info?.(
       `[code-review] Invoking claude --print --effort ${effort} (${auth.detail})...`,
     );
-    return await timedReview(runDir, prompt, effort, deps);
+    return timedReview(runDir, prompt, effort, deps);
+  });
+}
+
+async function inTempDir(fn) {
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mandrel-code-review-'));
+  try {
+    return await fn(runDir);
   } finally {
     fs.rmSync(runDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * The review's auth preflight on its own, for a caller that must know before
+ * any review runs. A timeout or spawn error is retryable — it says nothing
+ * about the login.
+ *
+ * @returns {Promise<{ ok: true, detail: string } | { ok: false, reason: string, retryable?: boolean }>}
+ */
+function authPreflight(deps) {
+  return inTempDir(async (runDir) => {
+    const result = await runAuthStatus(runDir, deps, runClaudeNullable);
+    if (result.status !== null) return readAuthStatus(result);
+    return {
+      ok: false,
+      reason: `claude auth status could not run: ${result.stderr || 'timed out'}`,
+      retryable: true,
+    };
+  });
 }
 
 /** Not retryable: the same prompt would only time out again. */
@@ -432,7 +457,10 @@ function assertCliPresent(probeFn) {
  *   logger?: { info?: Function, warn?: Function },
  * }} [deps] - `spawnFn` / `authSpawnFn` replace the async runner for the
  *   review and the `claude auth status` preflight.
- * @returns {ReviewProvider & { getDegradations: () => GateDegradation[] }}
+ * @returns {ReviewProvider & {
+ *   getDegradations: () => GateDegradation[],
+ *   preflight: () => ReturnType<typeof authPreflight>,
+ * }}
  */
 export function createCodeReviewProviderForRegistry(deps = {}) {
   assertCliPresent(deps.probeFn ?? probeClaudeCli);
@@ -603,6 +631,9 @@ export function createCodeReviewProviderForRegistry(deps = {}) {
     },
     getDegradations() {
       return degradations.map((d) => ({ ...d }));
+    },
+    preflight() {
+      return authPreflight(runDeps);
     },
   };
 }

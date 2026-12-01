@@ -3,7 +3,7 @@
  * time, and its identity.
  *
  * The identity is the **diff digest**: a sha256 of the
- * `git diff --no-color <base>...<head>` text, less generated files, `index`
+ * `git diff --no-color <base>...<head>` text, less the files the reviewer sees stubbed, `index`
  * lines and hunk-header offsets (`git patch-id --stable`'s sameness). A
  * base-sync merge that only moves merge-base blobs or line positions keeps
  * it; any changed `+`, `-` or context line moves it — so close adopts a
@@ -21,8 +21,8 @@ import { writeFileAtomic } from '../util/atomic-write.js';
 import { resolveSharedBaseRef } from './review-base-ref.js';
 import {
   diffSections,
-  generatedPaths,
   sectionPath,
+  stubbedPaths,
 } from './review-providers/generated-diff.js';
 
 const DEPOSIT_KIND = 'story-review-deposit';
@@ -57,10 +57,10 @@ function identityOf(section) {
     .join('\n');
 }
 
-/** Generated sections dropped, the rest reduced to their identity. */
+/** Stubbed sections dropped, the rest reduced to their identity. */
 function reviewedText(diff, deps) {
   const sections = diffSections(diff);
-  const generated = generatedPaths(
+  const generated = stubbedPaths(
     sections.map(sectionPath).filter(Boolean),
     deps,
   );
@@ -89,7 +89,11 @@ export function computeReviewDiffDigest({ cwd, baseRef, headRef, gitSpawnFn }) {
       `${baseRef}...${headRef}`,
     );
     if (diff?.status !== 0) return null;
-    const text = reviewedText(String(diff.stdout ?? ''), { cwd, gitSpawnFn });
+    const text = reviewedText(String(diff.stdout ?? ''), {
+      cwd,
+      gitSpawnFn,
+      headRef,
+    });
     return createHash('sha256').update(text, 'utf8').digest('hex');
   } catch {
     return null;
