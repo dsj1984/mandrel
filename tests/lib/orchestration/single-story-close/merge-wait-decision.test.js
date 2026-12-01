@@ -358,3 +358,49 @@ describe('decideMergeWaitPoll — async single probe (Story #5479)', () => {
     );
   });
 });
+
+describe('decideMergeWaitPoll — head commit anchor', () => {
+  const armedAt = new Date(START_MS - 3_000_000).toISOString();
+  const polled = {
+    ...createMergeWaitState({ startedAtMs: START_MS, intervalSeconds: 30 }),
+    polls: 1,
+  };
+  const armed = (overrides) =>
+    openProbe({
+      createdAt: new Date(START_MS - 7_200_000).toISOString(),
+      autoMergeEnabledAt: armedAt,
+      checksStatus: 'still-running',
+      ...overrides,
+    });
+
+  it('AC-5: a head commit newer than the arm time restarts the budget', () => {
+    const decision = decide({
+      state: polled,
+      probe: armed({
+        headCommittedAt: new Date(START_MS - 120_000).toISOString(),
+      }),
+    });
+    assert.equal(decision.cumulativeMs, 120_000);
+    assert.equal(decision.verdict, 'continue');
+  });
+
+  it('AC-5: a resume against an unchanged head keeps the arm-time clock', () => {
+    const headCommittedAt = new Date(START_MS - 3_500_000).toISOString();
+    const first = decide({ state: polled, probe: armed({ headCommittedAt }) });
+    const resumeAtMs = START_MS + 600_000;
+    const resumed = decide({
+      state: {
+        ...createMergeWaitState({
+          startedAtMs: resumeAtMs,
+          intervalSeconds: 30,
+        }),
+        polls: 1,
+      },
+      probe: armed({ headCommittedAt }),
+      nowMs: resumeAtMs,
+    });
+    assert.equal(first.cumulativeMs, 3_000_000);
+    assert.equal(resumed.cumulativeMs, 3_600_000);
+    assert.equal(resumed.verdict, 'budget-exhausted');
+  });
+});

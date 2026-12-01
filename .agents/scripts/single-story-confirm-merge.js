@@ -34,6 +34,7 @@ import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
 import { closeArmedPr } from './lib/orchestration/single-story-close/phases/auto-merge.js';
 import { parsePrNumber } from './lib/orchestration/single-story-close/phases/code-review.js';
 import { runConfirmMergePhase as defaultRunConfirmMergePhase } from './lib/orchestration/single-story-close/phases/confirm-merge.js';
+import { resolveMergeWaitConfig } from './lib/orchestration/single-story-close/phases/merge-wait-decision.js';
 import { assertNoRetiredFlags } from './lib/orchestration/single-story-close/phases/options.js';
 import { runPostLandTail } from './lib/orchestration/single-story-close/phases/post-land.js';
 import { resolveStoryWorktree } from './lib/orchestration/single-story-close/phases/worktree-restore.js';
@@ -72,7 +73,8 @@ const USAGE =
   '  --max-wait-seconds  per-invocation wait bound override, threaded to\n' +
   '                      resolveMergeWaitConfig exactly as the close does (wins\n' +
   '                      over delivery.mergeWatch.maxWaitSeconds and the async\n' +
-  '                      probe-window cap; only meaningful with --wait)';
+  '                      probe-window cap; only meaningful with --wait). Unset,\n' +
+  '                      --wait runs for the remaining cumulative budget';
 
 const CONFIRM_MERGE_FLAGS = Object.freeze({
   pr: { type: 'string' },
@@ -314,9 +316,13 @@ function readCloseArmEvidence({ storyId, config, readCloseEnvelopeFn }) {
 /**
  * `--wait` runs the SAME phase as close so the cumulative budget give-up
  * (the only path to `merge.unlanded` / `agent::blocked`) is reachable from a
- * resume. The budget is anchored at the latest auto-merge arm, which a
- * resume does not move, so resuming does not restart the clock. The Story worktree is resolved (and recreated when
- * missing) exactly as close does, so a DIRTY PR syncs there.
+ * resume. The budget is anchored at the latest auto-merge arm or head
+ * commit, which a resume does not move, so resuming does not restart the
+ * clock. This background command has no foreground slot to free, so with no
+ * explicit bound it is bounded by the whole budget: the anchored cumulative
+ * clock then ends it at the remaining budget, in either merge-watch mode.
+ * The Story worktree is resolved (and recreated when missing) exactly as
+ * close does, so a DIRTY PR syncs there.
  */
 async function resumeMergeWait(ctx) {
   const { storyId, storyBranch, baseBranch, prNumber } = ctx;
@@ -334,7 +340,8 @@ async function resumeMergeWait(ctx) {
     prUrl: `${storyBranch} PR #${prNumber}`,
     // Enters the wait; re-arming a disarmed PR needs `closeArmed` above.
     autoMergeEnabled: true,
-    maxWaitSeconds: ctx.maxWaitSeconds,
+    maxWaitSeconds:
+      ctx.maxWaitSeconds ?? resolveMergeWaitConfig(ctx.config).maxBudgetSeconds,
     provider: ctx.provider,
     config: ctx.config,
     progress,

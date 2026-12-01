@@ -1691,6 +1691,14 @@
       "mi": 108.145
     },
     {
+      "path": ".agents/scripts/lib/orchestration/head-commit-time.js",
+      "mi": 98.175
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/infra-conclusion.js",
+      "mi": 104.712
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/lease-guard-shared.js",
       "mi": 113.393
     },
@@ -1896,7 +1904,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
-      "mi": 92.292
+      "mi": 95.478
     },
     {
       "path": ".agents/scripts/lib/orchestration/resolve-stories.js",

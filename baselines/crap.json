@@ -5848,6 +5848,13 @@
       "depositorReason": 3,
       "settleSuiteOfRecord": 4
     },
+    ".agents/scripts/lib/orchestration/head-commit-time.js": {
+      "readHeadCommittedAt": 7
+    },
+    ".agents/scripts/lib/orchestration/infra-conclusion.js": {
+      "<anon deriveSettledInfraConclusion/runs.reduce(a,b)#0>": 2,
+      "deriveSettledInfraConclusion": 4
+    },
     ".agents/scripts/lib/orchestration/lease-guard-shared.js": {
       "acquireLeaseFailClosed": 2,
       "resolveOperatorFromCandidates": 3
@@ -5929,6 +5936,7 @@
       "checksFailedVerdict": 1,
       "classifyAdvisoryRedRun": 5,
       "decideAdvisoryGateBlock": 3,
+      "decideInfraFailFast": 4,
       "decideMergeWaitFailFast": 6,
       "deriveAdvisoryGateClass": 3,
       "deriveChecksStatus": 6,
@@ -5939,6 +5947,7 @@
       "formatChecksFailedReason": 2,
       "isPrMerged": 2,
       "isRunInFlight": 3,
+      "keepPolling": 1,
       "parseWorkflowRunId": 5,
       "pollIntervalMs": 2,
       "probeSettlesAsyncWait": 2,
@@ -6577,8 +6586,11 @@
       "verifyRemote": 6
     },
     ".agents/scripts/lib/orchestration/required-checks.js": {
+      "<anon deriveAttributedEvidence/deriveSettledInfraConclusion(name)#0>": 2,
+      "<anon deriveUnscopedEvidence/deriveSettledInfraConclusion()#0>": 1,
       "<anon readProtectionContexts/map(check)#0>": 1.0013717421124828,
       "deriveAttributedEvidence": 6,
+      "deriveUnscopedEvidence": 3,
       "parseRequiredNames": 7,
       "readBaseRequiredNames": 3,
       "readProbeRunEvidence": 5,
@@ -7431,6 +7443,7 @@
       "<anon maybeUpdateBehindPr/onUpdated()#0>": 1,
       "<anon maybeUpdateBehindPr/onUpdateFailed(detail)#0>": 1,
       "<anon maybeUpdateBehindPr/updateBranch()#0>": 1,
+      "<anon readPrWaitProbe/bound(call)#0>": 1,
       "<anon withGhTimeout/finally()#0>": 1,
       "<anon withGhTimeout/promise.catch()#0>": 1,
       "<anon withGhTimeout/Promise(resolve,reject)#0/setTimeout()#0>": 1,

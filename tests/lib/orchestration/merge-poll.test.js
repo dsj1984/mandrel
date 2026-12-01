@@ -15,6 +15,7 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
+import { recoveryOf } from '../../../.agents/scripts/lib/orchestration/block-class-recovery.js';
 import { classifyMergeBlock } from '../../../.agents/scripts/lib/orchestration/merge-block-class.js';
 import {
   ADVISORY_GATE_INCONCLUSIVE_CLASS,
@@ -187,17 +188,26 @@ describe('deriveRequiredRunEvidence (Story #4695)', () => {
         { status: 'COMPLETED', conclusion: 'SKIPPED' },
         { status: 'COMPLETED', conclusion: 'SUCCESS' },
       ]),
-      { requiredRunFailed: false, requiredRunInFlight: false },
+      {
+        requiredRunFailed: false,
+        requiredRunInFlight: false,
+      },
     );
     assert.deepEqual(
       deriveRequiredRunEvidence([
         { status: 'COMPLETED', conclusion: 'FAILURE' },
       ]),
-      { requiredRunFailed: true, requiredRunInFlight: false },
+      {
+        requiredRunFailed: true,
+        requiredRunInFlight: false,
+      },
     );
     assert.deepEqual(
       deriveRequiredRunEvidence([{ status: 'COMPLETED', conclusion: 'ERROR' }]),
-      { requiredRunFailed: true, requiredRunInFlight: false },
+      {
+        requiredRunFailed: true,
+        requiredRunInFlight: false,
+      },
     );
   });
 
@@ -207,7 +217,10 @@ describe('deriveRequiredRunEvidence (Story #4695)', () => {
         { status: 'COMPLETED', conclusion: 'SUCCESS' },
         { status: 'QUEUED' },
       ]),
-      { requiredRunFailed: false, requiredRunInFlight: true },
+      {
+        requiredRunFailed: false,
+        requiredRunInFlight: true,
+      },
     );
     assert.deepEqual(deriveRequiredRunEvidence([{ status: 'IN_PROGRESS' }]), {
       requiredRunFailed: false,
@@ -223,7 +236,10 @@ describe('deriveRequiredRunEvidence (Story #4695)', () => {
         { status: 'COMPLETED', conclusion: 'CANCELLED' },
         { status: 'QUEUED' },
       ]),
-      { requiredRunFailed: false, requiredRunInFlight: true },
+      {
+        requiredRunFailed: false,
+        requiredRunInFlight: true,
+      },
     );
   });
 
@@ -959,6 +975,7 @@ describe('GitHub required-check attribution (Story #5415)', () => {
     assert.deepEqual(probe.requiredRunEvidence, {
       requiredRunFailed: true,
       requiredRunInFlight: false,
+      requiredRunInfraConclusion: null,
       runInFlight: true,
       attribution: 'github',
     });
@@ -1008,6 +1025,7 @@ describe('GitHub required-check attribution (Story #5415)', () => {
     assert.deepEqual(running.requiredRunEvidence, {
       requiredRunFailed: true,
       requiredRunInFlight: true,
+      requiredRunInfraConclusion: null,
     });
     assert.equal(failFast(running), false);
     const settled = await gated(
@@ -1087,7 +1105,11 @@ describe('required-check GraphQL read (Story #5415)', () => {
   });
 
   it('falls back to the unscoped rule on a failed read, GraphQL errors, or missing ids', async () => {
-    const unscoped = { requiredRunFailed: true, requiredRunInFlight: true };
+    const unscoped = {
+      requiredRunFailed: true,
+      requiredRunInFlight: true,
+      requiredRunInfraConclusion: null,
+    };
     const failing = {
       api: async () => {
         throw new Error('HTTP 403');
@@ -1103,5 +1125,143 @@ describe('required-check GraphQL read (Story #5415)', () => {
     };
     assert.deepEqual(await read(empty, 'PR_d'), unscoped);
     assert.deepEqual(await read(failing, ''), unscoped);
+  });
+});
+
+describe('decideMergeWaitFailFast — settled infrastructure conclusion', () => {
+  const REQUIRED = new Set(['Windows Smoke']);
+
+  async function probeOf(rollup, names = REQUIRED) {
+    const view = {
+      id: 'PR_1',
+      headRefOid: 'abc',
+      mergeStateStatus: 'BLOCKED',
+      statusCheckRollup: rollup,
+    };
+    const checksStatus = deriveChecksStatus(rollup);
+    return {
+      checksStatus,
+      mergeStateStatus: 'BLOCKED',
+      requiredRunEvidence: await readProbeRunEvidence({
+        view,
+        checksStatus,
+        prNumber: 1,
+        gh: {},
+        readFn: async () => names,
+      }),
+    };
+  }
+
+  function twoProbes(probe) {
+    const first = decideMergeWaitFailFast({
+      probe,
+      consecutiveRequiredFailSnapshots: 0,
+    });
+    const second = decideMergeWaitFailFast({
+      probe,
+      consecutiveRequiredFailSnapshots: first.consecutiveRequiredFailSnapshots,
+    });
+    return { first, second };
+  }
+
+  for (const conclusion of ['TIMED_OUT', 'STARTUP_FAILURE', 'CANCELLED']) {
+    it(`AC-1: a required run settled ${conclusion} fails fast on the confirming probe, recovery agent`, async () => {
+      const probe = await probeOf([
+        { name: 'Windows Smoke', status: 'COMPLETED', conclusion },
+        { name: 'Lint', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      ]);
+      const { first, second } = twoProbes(probe);
+      assert.equal(first.failFast, false, 'one probe never decides');
+      assert.equal(second.failFast, true);
+      assert.equal(second.blockClass, 'checks-failed');
+      assert.equal(recoveryOf(second.blockClass), 'agent');
+      assert.match(second.reason, new RegExp(conclusion));
+    });
+  }
+
+  it('AC-1: the unattributed rule reads the same settled conclusion', async () => {
+    const probe = await probeOf(
+      [{ name: 'Windows Smoke', status: 'COMPLETED', conclusion: 'TIMED_OUT' }],
+      null,
+    );
+    const { second } = twoProbes(probe);
+    assert.equal(second.blockClass, 'checks-failed');
+    assert.match(second.reason, /TIMED_OUT/);
+  });
+
+  it('the unattributed rule keeps polling while any run is in flight', async () => {
+    const probe = await probeOf(
+      [
+        { status: 'COMPLETED', conclusion: 'CANCELLED' },
+        { name: 'Windows Smoke', status: 'QUEUED' },
+      ],
+      null,
+    );
+    assert.equal(probe.requiredRunEvidence.requiredRunInfraConclusion, null);
+    assert.equal(twoProbes(probe).second.failFast, false);
+  });
+
+  it('AC-2: the same conclusion with a run of that check in flight keeps polling', async () => {
+    const probe = await probeOf([
+      {
+        name: 'Windows Smoke',
+        status: 'COMPLETED',
+        conclusion: 'TIMED_OUT',
+        completedAt: '2026-12-01T10:00:00Z',
+      },
+      { name: 'Windows Smoke', status: 'IN_PROGRESS', conclusion: '' },
+    ]);
+    const { second } = twoProbes(probe);
+    assert.equal(second.failFast, false);
+    assert.equal(second.consecutiveRequiredFailSnapshots, 0);
+  });
+
+  it('a later superseding run masks an earlier cancelled one', async () => {
+    const probe = await probeOf([
+      {
+        name: 'Windows Smoke',
+        status: 'COMPLETED',
+        conclusion: 'CANCELLED',
+        completedAt: '2026-12-01T10:00:00Z',
+      },
+      {
+        name: 'Windows Smoke',
+        status: 'COMPLETED',
+        conclusion: 'SUCCESS',
+        completedAt: '2026-12-01T10:05:00Z',
+      },
+      { name: 'Advisory', status: 'COMPLETED', conclusion: 'FAILURE' },
+    ]);
+    assert.equal(twoProbes(probe).second.failFast, false);
+  });
+
+  it('a non-required run settled TIMED_OUT never fails fast', async () => {
+    const probe = await probeOf([
+      { name: 'Advisory', status: 'COMPLETED', conclusion: 'TIMED_OUT' },
+    ]);
+    assert.equal(twoProbes(probe).second.failFast, false);
+  });
+
+  it('AC-3: a required check concluding ACTION_REQUIRED is not checks-failed', async () => {
+    const probe = await probeOf([
+      {
+        name: 'Windows Smoke',
+        status: 'COMPLETED',
+        conclusion: 'ACTION_REQUIRED',
+      },
+    ]);
+    const { second } = twoProbes(probe);
+    assert.equal(second.failFast, false);
+    assert.notEqual(second.blockClass, 'checks-failed');
+  });
+
+  it('a pending review still owns BLOCKED over a settled infrastructure conclusion', async () => {
+    const probe = {
+      ...(await probeOf([
+        { name: 'Windows Smoke', status: 'COMPLETED', conclusion: 'TIMED_OUT' },
+      ])),
+      reviewDecision: 'REVIEW_REQUIRED',
+    };
+    assert.equal(twoProbes(probe).second.failFast, false);
   });
 });

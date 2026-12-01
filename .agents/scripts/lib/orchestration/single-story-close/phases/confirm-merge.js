@@ -6,9 +6,9 @@
  * the host's ~10-min tool ceiling after the close gates) and expires to a
  * resumable `pending` with no mutation; `maxBudgetSeconds` bounds the
  * cumulative wait, anchored at the latest auto-merge arm
- * (`autoMergeRequest.enabledAt`, else the PR's `createdAt`): every close
- * re-arms, so a re-close gets a fresh budget, while a `--wait` resume does
- * not re-arm and keeps the clock. Exhausting it is the real give-up
+ * (`autoMergeRequest.enabledAt`, else the PR's `createdAt`) or head commit:
+ * every close re-arms and a new head restarts CI, so either gets a fresh
+ * budget, while a `--wait` resume on the same head keeps the clock. Exhausting it is the real give-up
  * (classify, emit, block). The
  * poll is stateless and re-entrant. Async mode probes once (see
  * ASYNC_PROBE_WINDOW_SECONDS). Checks are probed every iteration so a red required
@@ -218,9 +218,7 @@ async function settleChecksFailed(ctx, decision, probe) {
   const { failFast } = decision;
   ctx.progress?.(
     'CONFIRM',
-    failFast.evidencePath === 'per-run'
-      ? `🛑 PR #${ctx.prNumber}: a required check concluded failure with none in flight — failing fast (evidence=per-run).`
-      : `🛑 PR #${ctx.prNumber}: two consecutive failing check probes without per-run evidence — failing fast (evidence=consecutive-probe).`,
+    `🛑 PR #${ctx.prNumber}: ${failFast.reason} — failing fast.`,
   );
   return blockWith(ctx, {
     prProbe: failFast.prProbe,
