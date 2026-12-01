@@ -594,3 +594,27 @@ describe('recoveryOf — who clears each block class', () => {
     );
   });
 });
+
+describe('arm-failure protection markers', () => {
+  const armFailure = (reason) =>
+    classifyMergeBlock({ armResult: { armed: false, reason } }).blockClass;
+
+  it("AC-6: 'Base branch was modified. Review and try the merge again' is not human-required", () => {
+    assert.equal(
+      armFailure('Base branch was modified. Review and try the merge again'),
+      'arm-failure',
+    );
+  });
+
+  for (const reason of [
+    'review required',
+    'GraphQL: Approving review required (mergePullRequest)',
+    'required_status_checks not satisfied',
+    'protected branch hook declined',
+    'branch protection rule refused the merge',
+  ]) {
+    it(`AC-6: '${reason}' is still branch-protection-human-required`, () => {
+      assert.equal(armFailure(reason), 'branch-protection-human-required');
+    });
+  }
+});

@@ -251,8 +251,10 @@ function stageSeams(deps) {
     'base-merge': {
       syncFromBase: deps.syncFromBase ?? syncBranchFromBase,
       probeBaseSync: deps.probeBaseSync,
+      retrySleep: deps.retrySleep ?? defaultSleep,
     },
     'duplication-rescore': rescore,
+    push: { retrySleep: deps.retrySleep ?? defaultSleep },
     'seat-static': {
       pruneStaleCrap: deps.pruneStaleCrap ?? pruneStaleCrapRows,
     },
@@ -412,6 +414,7 @@ async function recordRun(ctx, envelope, io) {
  *   logDir?: string,
  *   createLockChannel?: typeof createLockEventChannel,
  *   sleep?: (ms: number) => Promise<void>,
+ *   retrySleep?: (ms: number) => Promise<void>,
  *   lockPollMs?: number,
  *   env?: Record<string, string|undefined>,
  *   heartbeatMs?: number,

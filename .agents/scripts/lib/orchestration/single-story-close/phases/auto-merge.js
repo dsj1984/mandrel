@@ -11,6 +11,10 @@
 
 import { gh as defaultGh, describeGhFailure } from '../../../gh-exec.js';
 import { REST_MERGE_ON_GREEN } from '../../../gh-pr-rest.js';
+import {
+  isTransientFailure,
+  retryTransient,
+} from '../../../util/retry-transient.js';
 import { resolveAutoMergeArmCwd } from '../../auto-merge-cwd.js';
 import {
   decideAdvisoryGateBlock,
@@ -129,8 +133,11 @@ async function directMergeFallback({ exec, prNumber, armCwd, autoReason }) {
  *   runner?: (args: string[], opts: object) => ({ status: number, stdout?: string, stderr?: string } | Promise<{ status: number, stdout?: string, stderr?: string }>),
  *   resolveArmCwd?: (cwd: string) => string,
  *   queueRequired?: boolean,
- * }} opts `queueRequired`: the base requires a merge queue.
- * @returns {Promise<{ enabled: boolean, reason?: string, localCleanupDeferred?: boolean, directMerged?: boolean, mergeQueue?: boolean }>}
+ *   sleepFn?: (ms: number) => Promise<void>,
+ * }} opts `queueRequired`: the base requires a merge queue. `sleepFn`: the
+ *   backoff between retries of a transport-class arm failure.
+ * @returns {Promise<{ enabled: boolean, reason?: string, transient?: boolean, localCleanupDeferred?: boolean, directMerged?: boolean, mergeQueue?: boolean }>}
+ *   `transient`: the arm failed transport-class on every attempt.
  */
 export async function enableAutoMergeWith({
   cwd,
@@ -139,11 +146,12 @@ export async function enableAutoMergeWith({
   runner,
   resolveArmCwd = resolveAutoMergeArmCwd,
   queueRequired = false,
+  sleepFn,
 }) {
   const exec = runner ?? makeDefaultGhAutoMergeRunner(gh ?? defaultGh);
   const armCwd = resolveArmCwd(cwd);
   const arm = queueRequired ? armForMergeQueue : armNativeAutoMerge;
-  return arm({ exec, prNumber, armCwd });
+  return arm({ exec, prNumber, armCwd, sleepFn });
 }
 
 /** The hand-run equivalent of the arm, for an operator-facing remedy. */
@@ -213,18 +221,25 @@ function armedOutcome(result) {
  * `--auto --squash --delete-branch`, falling back to a direct squash-merge
  * only when native auto-merge is unavailable.
  */
-async function armNativeAutoMerge({ exec, prNumber, armCwd }) {
+async function armNativeAutoMerge({ exec, prNumber, armCwd, sleepFn }) {
   try {
-    const result = await exec(
-      [
-        'pr',
-        'merge',
-        String(prNumber),
-        '--auto',
-        '--squash',
-        '--delete-branch',
-      ],
-      { cwd: armCwd },
+    const result = await retryTransient(
+      () =>
+        exec(
+          [
+            'pr',
+            'merge',
+            String(prNumber),
+            '--auto',
+            '--squash',
+            '--delete-branch',
+          ],
+          { cwd: armCwd },
+        ),
+      {
+        failureOf: (res) => (res.status === 0 ? null : `${res.stderr ?? ''}`),
+        sleepFn,
+      },
     );
     if (result.status === 0) return armedOutcome(result);
     const detail = `gh-exit-${result.status}: ${(result.stderr ?? '').trim().slice(0, 200)}`;
@@ -244,10 +259,19 @@ async function armNativeAutoMerge({ exec, prNumber, armCwd }) {
         autoReason: detail,
       });
     }
-    return { enabled: false, reason: detail };
+    return { enabled: false, reason: detail, ...transientFlag(result.stderr) };
   } catch (err) {
-    return { enabled: false, reason: `gh-spawn-error: ${err?.message ?? err}` };
+    return {
+      enabled: false,
+      reason: `gh-spawn-error: ${err?.message ?? err}`,
+      ...transientFlag(err),
+    };
   }
+}
+
+/** Marks an arm failure that stayed transport-class through every retry. */
+function transientFlag(failure) {
+  return isTransientFailure(failure) ? { transient: true } : {};
 }
 
 /**
@@ -527,6 +551,7 @@ export async function runAutoMergePhase({
   progress,
   readPrWaitProbeFn = readAdvisoryProbe,
   readMergeQueueStateFn = readMergeQueueState,
+  sleepFn,
 }) {
   if (noAutoMerge) {
     progress('PR', '⏭  Auto-merge disabled (--no-auto-merge).');
@@ -583,15 +608,19 @@ export async function runAutoMergePhase({
     prNumber,
     gh,
     queueRequired: queue?.queueRequired === true,
+    sleepFn,
   });
   if (result.enabled) return reportArmed({ result, prNumber, progress });
   progress(
     'PR',
-    `⚠️ Auto-merge enablement failed (${result.reason}) — operator can merge manually.`,
+    result.transient
+      ? `⚠️ Auto-merge arm failed on every retry with a transport-class error (${result.reason}) — re-run close.`
+      : `⚠️ Auto-merge enablement failed (${result.reason}) — operator can merge manually.`,
   );
   return {
     autoMergeEnabled: false,
     autoMergeReason: result.reason,
     localCleanupDeferred: false,
+    ...(result.transient ? { armTransient: true } : {}),
   };
 }

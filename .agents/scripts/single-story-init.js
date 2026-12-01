@@ -717,7 +717,7 @@ export async function runSingleStoryInit({
   // Read-only, so it runs under --dry-run too. The workflow owns the
   // `agent::blocked` transition on `remoteVerified: false`; inline delivery to
   // local `main` is never a fallback.
-  const remote = (injectedVerifyRemote ?? verifyRemote)({ cwd });
+  const remote = await (injectedVerifyRemote ?? verifyRemote)({ cwd });
   progress(
     'REMOTE',
     remote.remoteVerified

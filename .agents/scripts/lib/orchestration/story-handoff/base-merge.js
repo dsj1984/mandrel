@@ -26,6 +26,7 @@ export async function stepBaseMerge(ctx) {
     cwd: ctx.cwd,
     baseBranch: ctx.baseBranch,
     log: ctx.progress,
+    sleepFn: ctx.retrySleep,
   });
   if (sync.synced) {
     ctx.state.baseMergeSettled = true;

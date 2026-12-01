@@ -463,6 +463,7 @@ function buildPrContext(ctx, deps) {
     prUrl: ctx.pr.prUrl,
     autoMergeEnabled: arm.autoMergeEnabled,
     autoMergeReason: arm.autoMergeReason,
+    armTransient: arm.armTransient === true,
     advisoryGate: arm.advisoryGate,
     worktreePath: ctx.worktreePath,
     localCleanupDeferred: arm.localCleanupDeferred,

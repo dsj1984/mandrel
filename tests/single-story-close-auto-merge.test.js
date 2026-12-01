@@ -29,6 +29,11 @@ import {
   mergeOnGreen,
   runAutoMergePhase,
 } from '../.agents/scripts/lib/orchestration/single-story-close/phases/auto-merge.js';
+import { runConfirmMergePhase } from '../.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js';
+import {
+  NEXT_COMMANDS,
+  terminalFromWaitOutcome,
+} from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { parsePrNumber } from '../.agents/scripts/single-story-close.js';
 
 describe('parsePrNumber', () => {
@@ -1039,5 +1044,156 @@ describe('mergeOnGreen (Story #5793)', () => {
       gh: { pr: { merge: async () => ({ merged: false }) } },
     });
     assert.equal(unperformed.merged, false);
+  });
+});
+
+describe('auto-merge arm — transport-class failures', () => {
+  const BAD_GATEWAY = 'HTTP 502: Bad Gateway (https://api.github.com/graphql)';
+
+  /** A `gh` whose merge fails with `stderr` on every call. */
+  function ghFailingMerge(stderr, mergeCalls) {
+    return {
+      pr: {
+        merge: async (ref, flags) => {
+          mergeCalls.push([ref, flags]);
+          throw new GhExecError('gh-exec: gh exited with code 1', {
+            stderr,
+            code: 1,
+          });
+        },
+      },
+    };
+  }
+
+  const armArgs = (overrides) => ({
+    cwd: '/tmp',
+    prNumber: 42,
+    prUrl: 'https://github.com/o/r/pull/42',
+    noAutoMerge: false,
+    blockOnAdvisoryFailure: false,
+    readMergeQueueStateFn: async () => ({ queueRequired: false }),
+    progress: () => {},
+    sleepFn: async () => {},
+    ...overrides,
+  });
+
+  it('retries a 5xx arm and arms on the first success', async () => {
+    let calls = 0;
+    const runner = () => {
+      calls += 1;
+      return calls === 1
+        ? { status: 1, stderr: BAD_GATEWAY }
+        : { status: 0, stderr: '' };
+    };
+    const sleeps = [];
+    const result = await enableAutoMergeWith({
+      cwd: '/repo',
+      prNumber: 7,
+      runner,
+      resolveArmCwd: (cwd) => cwd,
+      sleepFn: async (ms) => sleeps.push(ms),
+    });
+    assert.deepEqual(result, { enabled: true });
+    assert.equal(calls, 2);
+    assert.deepEqual(sleeps, [2000]);
+  });
+
+  it("retries 'Base branch was modified' as transient", async () => {
+    let calls = 0;
+    const runner = () => {
+      calls += 1;
+      return calls < 3
+        ? {
+            status: 1,
+            stderr: 'Base branch was modified. Review and try the merge again.',
+          }
+        : { status: 0, stderr: '' };
+    };
+    const result = await enableAutoMergeWith({
+      cwd: '/repo',
+      prNumber: 7,
+      runner,
+      resolveArmCwd: (cwd) => cwd,
+      sleepFn: async () => {},
+    });
+    assert.equal(result.enabled, true);
+    assert.equal(calls, 3);
+  });
+
+  it('makes one attempt on a protection refusal and does not mark it transient', async () => {
+    let calls = 0;
+    const result = await enableAutoMergeWith({
+      cwd: '/repo',
+      prNumber: 7,
+      runner: () => {
+        calls += 1;
+        return { status: 1, stderr: 'GraphQL: Approving review required' };
+      },
+      resolveArmCwd: (cwd) => cwd,
+      sleepFn: async () => assert.fail('a protection refusal is never retried'),
+    });
+    assert.equal(result.enabled, false);
+    assert.equal(result.transient, undefined);
+    assert.equal(calls, 1);
+  });
+
+  it('AC-5: a 5xx on every attempt ends pending with close as nextCommand, never blocked', async () => {
+    const mergeCalls = [];
+    const arm = await runAutoMergePhase(
+      armArgs({ gh: ghFailingMerge(BAD_GATEWAY, mergeCalls) }),
+    );
+    assert.equal(mergeCalls.length, 3);
+    assert.equal(arm.autoMergeEnabled, false);
+    assert.equal(arm.armTransient, true);
+    assert.match(arm.autoMergeReason, /502/);
+
+    const ticketWrites = [];
+    const provider = {
+      updateTicket: async (...args) => ticketWrites.push(args),
+      postComment: async (...args) => ticketWrites.push(args),
+    };
+    const waitOutcome = await runConfirmMergePhase({
+      cwd: '/tmp',
+      storyId: 6245,
+      prNumber: 42,
+      prUrl: 'https://github.com/o/r/pull/42',
+      autoMergeEnabled: arm.autoMergeEnabled,
+      autoMergeReason: arm.autoMergeReason,
+      armTransient: arm.armTransient,
+      provider,
+      progress: () => {},
+      classifyMergeBlockFn: () => assert.fail('no block is classified'),
+      emitMergeUnlandedFn: () => assert.fail('no unlanded emit'),
+    });
+    assert.equal(waitOutcome.terminal, 'pending');
+    assert.deepEqual(ticketWrites, []);
+
+    const terminal = terminalFromWaitOutcome({
+      waitOutcome,
+      storyId: 6245,
+      storyBranch: 'story-6245',
+      baseBranch: 'main',
+      prNumber: 42,
+      prUrl: 'https://github.com/o/r/pull/42',
+      autoMergeEnabled: false,
+      autoMergeReason: arm.autoMergeReason,
+    });
+    assert.equal(terminal.status, 'pending');
+    assert.equal(terminal.nextCommand, NEXT_COMMANDS.close(6245));
+  });
+
+  it('a non-transient arm failure still reports no transient flag', async () => {
+    const mergeCalls = [];
+    const arm = await runAutoMergePhase(
+      armArgs({
+        gh: ghFailingMerge(
+          'Pull request not in a state allowing auto-merge.',
+          mergeCalls,
+        ),
+      }),
+    );
+    assert.equal(mergeCalls.length, 1);
+    assert.equal(arm.autoMergeEnabled, false);
+    assert.equal(arm.armTransient, undefined);
   });
 });

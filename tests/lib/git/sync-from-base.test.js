@@ -141,15 +141,58 @@ test('syncBranchFromBase: fetch failure surfaces as fetch-failed', async () => {
     cwd: '/repo',
     baseBranch: 'main',
     ...runners,
+    sleepFn: async () => {},
   });
   assert.equal(out.synced, false);
   assert.equal(out.kind, 'fetch-failed');
   assert.match(out.stderr, /unable to access/);
+  // A transport-class failure is retried before it settles.
+  assert.equal(runners.calls.filter((c) => c.tool === 'fetch').length, 3);
   // No merge probes or merge attempts when the fetch failed.
   assert.equal(
     runners.calls.find((c) => c.args[0] === 'merge-base'),
     undefined,
   );
+});
+
+test('AC-4: a fetch that fails once with a connection error and then succeeds syncs', async () => {
+  const runners = makeFakeRunners({ originAlreadyMergedStatus: 0 });
+  const answers = [
+    {
+      status: 128,
+      stdout: '',
+      stderr: 'fatal: unable to access: Could not resolve host: github.com',
+    },
+    { status: 0, stdout: '', stderr: '' },
+  ];
+  let fetches = 0;
+  const sleeps = [];
+  const out = await syncBranchFromBase({
+    cwd: '/repo',
+    baseBranch: 'main',
+    ...runners,
+    gitFetchWithRetry: async () => answers[fetches++],
+    sleepFn: async (ms) => sleeps.push(ms),
+  });
+  assert.equal(out.synced, true);
+  assert.notEqual(out.kind, 'fetch-failed');
+  assert.equal(fetches, 2);
+  assert.deepEqual(sleeps, [2000]);
+});
+
+test('syncBranchFromBase: a fetch refused for permission is not retried', async () => {
+  const runners = makeFakeRunners({
+    fetchStatus: 128,
+    fetchStderr: 'remote: Permission to o/r.git denied to bot.',
+  });
+  const out = await syncBranchFromBase({
+    cwd: '/repo',
+    baseBranch: 'main',
+    ...runners,
+    sleepFn: async () => assert.fail('a permission refusal is never retried'),
+  });
+  assert.equal(out.kind, 'fetch-failed');
+  assert.equal(runners.calls.filter((c) => c.tool === 'fetch').length, 1);
 });
 
 test('syncBranchFromBase: conflict produces conflict envelope and aborts merge', async () => {

@@ -42,13 +42,17 @@ export function isValidBlockClass(value) {
   return BLOCK_CLASS_SET.has(value);
 }
 
-/** Case-insensitive markers of a protection/review rejection in arm text. */
+/**
+ * Case-insensitive phrases meaning a rule refused the merge. Never a bare
+ * `review`: "Base branch was modified. Review and try the merge again" is a
+ * race, not a protection refusal.
+ */
 const BRANCH_PROTECTION_MARKERS = Object.freeze([
-  'review',
+  'review required',
+  'approving review',
   'required_status_checks',
   'protected branch',
   'branch protection',
-  'approval',
 ]);
 
 function textIncludesAny(text, markers) {

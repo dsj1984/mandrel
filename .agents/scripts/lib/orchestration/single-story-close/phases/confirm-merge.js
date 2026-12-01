@@ -538,6 +538,25 @@ async function runMergePoll(ctx, state) {
 }
 
 /**
+ * An arm that failed transport-class on every retry is not an operator
+ * block: a resumable `pending`, labels untouched, re-run close to arm again.
+ */
+function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
+  progress?.(
+    'CONFIRM',
+    `⏸  Story #${storyId}: auto-merge on PR #${prNumber} was not armed (${autoMergeReason ?? 'transport failure'}) — re-run close to arm it.`,
+  );
+  return {
+    confirmed: false,
+    terminal: 'pending',
+    armTransient: true,
+    reason: `auto-merge arm failed with a transport-class error on every retry: ${autoMergeReason ?? 'no detail'}`,
+    prProbe: null,
+    elapsedSeconds: 0,
+  };
+}
+
+/**
  * Poll an armed Story PR to merge confirmation, a resumable `pending`
  * expiry, or a classified `agent::blocked` terminal.
  *
@@ -599,6 +618,9 @@ export async function runConfirmMergePhase({
   recoverySeams,
   ...args
 }) {
+  if (!args.autoMergeEnabled && args.armTransient) {
+    return pendOnTransientArm(args);
+  }
   if (!args.autoMergeEnabled) {
     return blockNeverArmed({
       ...args,
