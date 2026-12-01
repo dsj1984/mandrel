@@ -8044,8 +8044,6 @@
       "<anon fastLaneChecks/map(cmd,args,i)#0>": 1,
       "<anon joinRescore/joinDuplicationScan()#0>": 1,
       "<anon lintCovers/checks.some(c)#0>": 2,
-      "<anon preflightChecks/map(r)#0>": 1,
-      "<anon preflightChecks/STANDALONE_RATCHETS.filter(r)#0>": 1,
       "<anon preflightFinding/filter(line)#0>": 1,
       "<anon preflightSummary/checks.map(c)#0>": 1,
       "<anon preflightSummary/filter(k)#0>": 1,
