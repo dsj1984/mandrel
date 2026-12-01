@@ -62,6 +62,12 @@ function mockCloseValidation(t, { namedExports }) {
     namedExports: { runCloseValidation },
   });
 }
+const FAILED_TERMINAL_URL = pathToFileURL(
+  path.resolve(
+    REPO_ROOT,
+    '.agents/scripts/lib/orchestration/single-story-close/failed-terminal.js',
+  ),
+).href;
 const WORKTREE_MANAGER_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/worktree-manager.js'),
 ).href;
@@ -620,19 +626,8 @@ describe('Story-scope lens pass retired (Story #5416)', () => {
 });
 
 describe('runSingleStoryClose review-halt orchestration', () => {
-  it('throws non-zero when the Story-scope review reports critical findings and skips auto-merge', async (t) => {
-    if (typeof t.mock?.module !== 'function') {
-      // Module mocking needs `--experimental-test-module-mocks`, which the
-      // canonical `npm test` runner (run-tests.js) supplies. A bare
-      // `node --test` invocation of this file (the Story verify[] shape)
-      // cannot exercise this case — skip instead of failing on a harness
-      // flag; the case still runs in the full suite and CI.
-      t.skip(
-        'module mocking unavailable without --experimental-test-module-mocks',
-      );
-      return;
-    }
-    const ghCalls = [];
+  /** A CRITICAL review outcome and a close run around it. */
+  function criticalCloseArgs(t, ghCalls, extra = {}) {
     const gh = makeFakeGh((args) => {
       ghCalls.push(args.slice());
       if (args[1] === 'list') return [];
@@ -647,48 +642,118 @@ describe('runSingleStoryClose review-halt orchestration', () => {
     t.mock.module(GIT_UTILS_URL, gitUtilsMock());
     mockCloseValidation(t, closeValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
+    return {
+      storyId: 2839,
+      noWaitForMerge: true,
+      cwd: '/repo',
+      skipValidation: true,
+      skipSync: true,
+      injectedConfig: fakeConfig(),
+      injectedGh: gh,
+      injectedReadReviewHistory: () => ({ runs: [], overridden: [] }),
+      injectedRunCodeReview: async (opts) => {
+        // Sanity: the closer must invoke with the canonical envelope.
+        assert.equal(opts.scope, 'story');
+        assert.equal(opts.baseRef, 'origin/main');
+        assert.equal(opts.headRef, 'story-2839');
+        assert.equal(opts.commentTargetId, 444);
+        return {
+          status: 'ok',
+          severity: { critical: 1, high: 0, medium: 0, suggestion: 0 },
+          posted: true,
+          postedCommentId: 8888,
+          commentTargetId: 444,
+          halted: true,
+          blockerReason: '1 critical blocker(s)',
+        };
+      },
+      ...extra,
+    };
+  }
 
-    const { runSingleStoryClose } = await import(`${SUT_URL}?t=halt`);
-    const recorder = fakeProviderRecorder();
-    await assert.rejects(
-      runSingleStoryClose({
-        storyId: 2839,
-        noWaitForMerge: true,
-        cwd: '/repo',
-        skipValidation: true,
-        skipSync: true,
-        injectedProvider: recorder.provider,
-        injectedConfig: fakeConfig(),
-        injectedGh: gh,
-        injectedRunCodeReview: async (opts) => {
-          // Sanity: the closer must invoke with the canonical envelope.
-          assert.equal(opts.scope, 'story');
-          assert.equal(opts.baseRef, 'origin/main');
-          assert.equal(opts.headRef, 'story-2839');
-          assert.equal(opts.commentTargetId, 444);
-          return {
-            status: 'ok',
-            severity: { critical: 1, high: 0, medium: 0, suggestion: 0 },
-            posted: true,
-            postedCommentId: 8888,
-            commentTargetId: 444,
-            halted: true,
-            blockerReason: '1 critical blocker(s)',
-          };
+  /** `ceiling` CRITICAL rounds: 2 × the default maxRounds of 2. */
+  const CAPPED_HISTORY = Object.freeze({
+    runs: [1, 2, 3, 4].map((n) => ({
+      headSha: `sha${n}`,
+      findings: [
+        {
+          id: `crit-${n}`,
+          severity: 'critical',
+          title: `bug ${n}`,
+          instances: [],
         },
-      }),
-      /Story-scope review reported 1 critical blocker/i,
+      ],
+    })),
+    overridden: [],
+  });
+
+  it('a CRITICAL below the review cap fails at code-review, labels unchanged, re-running close', async (t) => {
+    if (typeof t.mock?.module !== 'function') {
+      // Module mocking needs `--experimental-test-module-mocks`, which the
+      // canonical `npm test` runner (run-tests.js) supplies.
+      t.skip(
+        'module mocking unavailable without --experimental-test-module-mocks',
+      );
+      return;
+    }
+    const ghCalls = [];
+    const recorder = fakeProviderRecorder();
+    const { runSingleStoryClose } = await import(`${SUT_URL}?t=halt`);
+    const { failedTerminalFor } = await import(FAILED_TERMINAL_URL);
+    let thrown;
+    await assert.rejects(
+      runSingleStoryClose(
+        criticalCloseArgs(t, ghCalls, { injectedProvider: recorder.provider }),
+      ),
+      (err) => {
+        thrown = err;
+        return /Story-scope review reported 1 critical blocker/i.test(
+          err.message,
+        );
+      },
     );
-    // gh merge must never have been spawned.
     assert.equal(
       ghCalls.find((c) => c[1] === 'merge'),
       undefined,
       'auto-merge gh call must be skipped on review halt',
     );
-    // Story #4539 — routed through the canonical `transitionTicketState`
-    // mutator (which also syncs the Projects v2 column) rather than a bare
-    // label write, so assert the transition's meaning rather than the
-    // mutator's payload shape.
+    assert.equal(recorder.updates.length, 0, 'labels unchanged');
+    assert.equal(thrown.closeBlock, undefined);
+    const terminal = failedTerminalFor(thrown, { storyId: 2839 });
+    assert.equal(terminal.status, 'failed');
+    assert.equal(terminal.phase, 'code-review');
+    assert.equal(
+      terminal.nextCommand,
+      'node .agents/scripts/single-story-close.js --story 2839',
+    );
+  });
+
+  it('a CRITICAL at the shared review cap blocks with recovery operator and flips agent::blocked', async (t) => {
+    if (typeof t.mock?.module !== 'function') {
+      t.skip(
+        'module mocking unavailable without --experimental-test-module-mocks',
+      );
+      return;
+    }
+    const ghCalls = [];
+    const recorder = fakeProviderRecorder();
+    const { runSingleStoryClose } = await import(`${SUT_URL}?t=halt-cap`);
+    const { failedTerminalFor } = await import(FAILED_TERMINAL_URL);
+    let thrown;
+    await assert.rejects(
+      runSingleStoryClose(
+        criticalCloseArgs(t, ghCalls, {
+          injectedProvider: recorder.provider,
+          injectedReadReviewHistory: () => CAPPED_HISTORY,
+        }),
+      ),
+      (err) => {
+        thrown = err;
+        return true;
+      },
+    );
+    // Routed through the canonical `transitionTicketState` mutator, so assert
+    // the transition's meaning rather than the mutator's payload shape.
     const lastUpdate = recorder.updates.at(-1);
     assert.equal(lastUpdate.ticketId, 2839);
     assert.deepEqual(lastUpdate.payload.labels.add, ['agent::blocked']);
@@ -698,10 +763,15 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         `the transition clears ${cleared}`,
       );
     }
-    assert.match(
-      recorder.postedComments.at(-1).payload.body,
-      /Code review blocked delivery/,
-    );
+    const body = recorder.postedComments.at(-1).payload.body;
+    assert.match(body, /Code review blocked delivery/);
+    assert.match(body, /review cap is reached/);
+    const terminal = failedTerminalFor(thrown, { storyId: 2839 });
+    assert.equal(terminal.status, 'blocked');
+    assert.equal(terminal.phase, 'code-review');
+    assert.equal(terminal.blocked.blockClass, 'review-cap');
+    assert.equal(terminal.blocked.recovery, 'operator');
+    assert.match(terminal.blocked.reason, /ceiling 4/);
   });
 
   /**
@@ -1045,6 +1115,7 @@ describe('runSingleStoryClose no-verdict halt (Story #5982)', () => {
         assert.match(err.message, /produced no verdict/);
         assert.match(err.message, /story-review-compute\.js --story 2839/);
         assert.doesNotMatch(err.message, /critical blocker/);
+        assert.equal(err.closeBlock.blockClass, 'review-no-verdict');
         return true;
       },
     );

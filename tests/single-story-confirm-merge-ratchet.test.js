@@ -173,12 +173,12 @@ describe('ratchetWaitOutcome', () => {
       wait,
     );
     assert.equal(blocked.terminal, 'blocked');
-    assert.equal(blocked.blockClass, 'checks-failed');
+    assert.equal(blocked.blockClass, 'ci-ratchet-red');
   });
 });
 
 describe('single-story-confirm-merge — a red CI ratchet', () => {
-  it('ends blocked as checks-failed, re-run by confirm-merge', async () => {
+  it('ends blocked as ci-ratchet-red with recovery operator, re-run by confirm-merge', async () => {
     const tempRoot = makeTempDir('confirm-merge-ratchet-');
     const { terminal } = await runConfirmMerge({
       storyId: 5955,
@@ -207,7 +207,12 @@ describe('single-story-confirm-merge — a red CI ratchet', () => {
       }),
     });
     assert.equal(terminal.status, 'blocked');
-    assert.equal(terminal.blocked.blockClass, 'checks-failed');
+    assert.equal(terminal.blocked.blockClass, 'ci-ratchet-red');
+    assert.equal(terminal.blocked.recovery, 'operator');
+    assert.match(
+      terminal.nextCommand,
+      /single-story-confirm-merge\.js --story 5955/,
+    );
     assert.match(terminal.blocked.reason, /coverage-ratchet/);
   });
 });

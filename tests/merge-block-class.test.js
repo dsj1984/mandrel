@@ -550,11 +550,24 @@ describe('head-anchored required-check gating (Story #4695)', () => {
   });
 });
 
+/** The operator classes a close or confirm phase raises outside the merge wait. */
+const CLOSE_PHASE_BLOCK_CLASSES = Object.freeze([
+  'review-cap',
+  'review-no-verdict',
+  'base-sync-refused',
+  'graphql-auth',
+  'ci-ratchet-red',
+]);
+
 describe('recoveryOf — who clears each block class', () => {
-  it('classifies every unlanded class plus merged-flip-failed, and nothing else', () => {
+  it('classifies every unlanded class, merged-flip-failed and the close-phase classes, and nothing else', () => {
     assert.deepEqual(
       Object.keys(BLOCK_CLASS_RECOVERY).sort(),
-      [...MERGE_UNLANDED_BLOCK_CLASSES, 'merged-flip-failed'].sort(),
+      [
+        ...MERGE_UNLANDED_BLOCK_CLASSES,
+        'merged-flip-failed',
+        ...CLOSE_PHASE_BLOCK_CLASSES,
+      ].sort(),
     );
     for (const cls of Object.keys(BLOCK_CLASS_RECOVERY)) {
       assert.ok(['agent', 'operator'].includes(recoveryOf(cls)), cls);

@@ -3,8 +3,9 @@
  * before push, so a PR does not open behind a base a sibling's merge just
  * moved. Runs in the worktree (else the main checkout). A baseline-only
  * conflict resolves inside the sync; any other conflict against a confirmed
- * base goes back to the delivering agent (friction, labels unchanged); every
- * other failure blocks the Story. All failures throw.
+ * base, and a failed fetch, go back to the delivering agent (friction, labels
+ * unchanged); every other failure blocks the Story as `base-sync-refused`.
+ * All failures throw.
  */
 
 import { getQuality } from '../../../config/quality.js';
@@ -108,16 +109,25 @@ function phaseResult(syncResult, resolvedBaselineFiles) {
   };
 }
 
-/** A handed-back conflict re-runs close next (`closeNextCommand`). */
+/** What the delivering agent does with a handed-back sync failure. */
+const handedBackRemedy = (kind, syncCwd) =>
+  kind === 'fetch-failed'
+    ? 're-run close once origin is reachable'
+    : `resolve the conflict in ${syncCwd}, commit, and re-run close`;
+
+/** Both re-run close next; only the blocked one carries `closeBlock`. */
 function buildSyncFailureError({ storyId, syncCwd, syncResult, handedBack }) {
-  const err = new Error(
+  const head =
     `[single-story-close] Base-sync failed (${syncResult.kind})` +
-      syncFailureDetail(syncResult) +
-      (handedBack
-        ? `. Labels unchanged — resolve the conflict in ${syncCwd}, commit, and re-run close.`
-        : `. Story transitioned to ${AGENT_LABELS.BLOCKED}; resolve in ${syncCwd} and re-run \`/mandrel-deliver ${storyId}\`.`),
-  );
-  if (handedBack) err.closeNextCommand = NEXT_COMMANDS.close(storyId);
+    syncFailureDetail(syncResult);
+  const tail = handedBack
+    ? `Labels unchanged — ${handedBackRemedy(syncResult.kind, syncCwd)}.`
+    : `Story transitioned to ${AGENT_LABELS.BLOCKED}; resolve in ${syncCwd} and re-run \`/mandrel-deliver ${storyId}\`.`;
+  const err = new Error(`${head}. ${tail}`);
+  err.closeNextCommand = NEXT_COMMANDS.close(storyId);
+  if (!handedBack) {
+    err.closeBlock = { blockClass: 'base-sync-refused', reason: head };
+  }
   return err;
 }
 
@@ -127,15 +137,18 @@ function syncFailureDetail({ conflictFiles, stderr }) {
 }
 
 /**
- * A source conflict against a confirmed base is the delivering agent's to
- * resolve; every other sync failure needs a human.
+ * A failed fetch (re-run close) and a source conflict against a confirmed
+ * base are the delivering agent's to clear; every other sync failure needs a
+ * human.
  *
  * @param {{ kind: string }} result
  * @param {boolean} baseConfirmed
  * @returns {boolean}
  */
-function isHandedBack(result, baseConfirmed) {
-  return result.kind === 'conflict' && baseConfirmed === true;
+function isHandedBack({ kind }, baseConfirmed) {
+  return (
+    kind === 'fetch-failed' || (kind === 'conflict' && baseConfirmed === true)
+  );
 }
 
 /** `handBack`: the merge wait, whose PR is open, hands every failure back. */
@@ -248,7 +261,7 @@ export async function handleSyncFailure({
   return { handedBack };
 }
 
-/** A handed-back conflict leaves the labels alone; anything else blocks. */
+/** A handed-back failure leaves the labels alone; anything else blocks. */
 async function settleSyncFailureLabels({
   provider,
   storyId,
@@ -258,7 +271,7 @@ async function settleSyncFailureLabels({
   if (handedBack) {
     progress(
       'SYNC',
-      `↩️  Conflict handed back to the delivering agent; Story #${storyId} labels unchanged.`,
+      `↩️  Sync failure handed back to the delivering agent; Story #${storyId} labels unchanged.`,
     );
     return;
   }
@@ -282,7 +295,15 @@ async function settleSyncFailureLabels({
 const CLOSE_RERUN = (storyId) =>
   `node .agents/scripts/single-story-close.js --story ${storyId}`;
 
-function commentLede(handedBack, baseBranch) {
+/** A fetch failure handed back: nothing to resolve, only a re-run. */
+const fetchFailedLede = (baseBranch) => [
+  `**For the delivering agent:** fetching \`origin/${baseBranch}\` failed.`,
+  'Labels are unchanged — this is not a block. Re-run close once origin is',
+  'reachable:',
+];
+
+function commentLede(handedBack, baseBranch, kind) {
+  if (handedBack && kind === 'fetch-failed') return fetchFailedLede(baseBranch);
   if (handedBack) {
     return [
       `**For the delivering agent:** the pre-push sync against \`origin/${baseBranch}\``,
@@ -382,7 +403,7 @@ export function buildSyncFailureCommentBody({
   return [
     `### ${heading}`,
     '',
-    ...commentLede(handedBack, baseBranch),
+    ...commentLede(handedBack, baseBranch, kind),
     '',
     ...advice,
     ...failureEvidence(kind, result),

@@ -9,8 +9,8 @@ import { describe, it } from 'node:test';
 import { resolveAdvisoryUnlanded } from '../../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-advisory.js';
 import {
   blockNeverArmed,
-  blockOnFlipFailed,
   blockOnUnlanded,
+  pendOnFlipFailed,
   recordRed,
 } from '../../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js';
 import {
@@ -167,9 +167,9 @@ function failingProvider({ comment = true, update = true } = {}) {
 }
 
 describe('merge-wait-block', () => {
-  it('flip-failed survives a failing emit, comment and label write', async () => {
+  it('flip-failed survives a failing emit and comment, and writes no label', async () => {
     const { lines, progress } = progressLog();
-    const out = await blockOnFlipFailed({
+    const out = await pendOnFlipFailed({
       storyId: 7,
       prNumber: 9,
       reason: 'flip failed',
@@ -180,19 +180,21 @@ describe('merge-wait-block', () => {
         throw new Error('emit refused');
       },
     });
-    assert.equal(out.terminal, 'blocked');
+    assert.equal(out.terminal, 'pending');
+    assert.equal(out.mergedFlipFailed, true);
     assert.equal(out.frictionCommentId, null);
     assert.equal(out.prProbe.state, 'MERGED');
     for (const needle of [
       'emit failed',
       'friction comment',
-      'agent::blocked',
+      'labels unchanged',
     ]) {
       assert.ok(
         lines.some((l) => l.includes(needle)),
         needle,
       );
     }
+    assert.ok(!lines.some((l) => l.includes('agent::blocked')));
   });
 
   it('records a thrown red handling as an undisarmed, digestless record', async () => {

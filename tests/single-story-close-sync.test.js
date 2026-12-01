@@ -436,9 +436,26 @@ describe('handleSyncFailure', () => {
     assert.ok(provider._posted().some((c) => c.type === 'friction'));
   });
 
-  // Story #5520 AC-5 — everything but a confirmed-base conflict still blocks.
+  it('hands a fetch failure back with labels unchanged, on either base', async () => {
+    for (const baseConfirmed of [true, false]) {
+      const provider = fakeProvider();
+      const out = await handleSyncFailure({
+        provider,
+        storyId: 4242,
+        syncCwd: '/repo',
+        baseBranch: 'main',
+        baseConfirmed,
+        storyBranch: 'story-4242',
+        result: { kind: 'fetch-failed', stderr: 'boom' },
+        progress: () => {},
+      });
+      assert.deepEqual(out, { handedBack: true });
+      assert.equal(provider._labels().includes('agent::blocked'), false);
+    }
+  });
+
+  // Everything but a confirmed-base conflict or a failed fetch still blocks.
   for (const [label, result, baseConfirmed] of [
-    ['fetch failure', { kind: 'fetch-failed', stderr: 'boom' }, true],
     ['merge failure', { kind: 'merge-failed', stderr: 'boom' }, true],
     [
       'missing merge driver',
@@ -1770,6 +1787,10 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
     const out = await h.run();
     assert.equal(out.terminal.status, 'blocked');
     assert.equal(out.terminal.phase, 'init');
+    // The flip and the envelope agree: an operator re-authenticates.
+    assert.equal(out.terminal.blocked.blockClass, 'graphql-auth');
+    assert.equal(out.terminal.blocked.recovery, 'operator');
+    assert.ok(h.provider._labels().includes('agent::blocked'));
     assert.match(out.terminal.blocked.reason, /gh auth login/);
     assert.doesNotMatch(
       out.terminal.blocked.reason,

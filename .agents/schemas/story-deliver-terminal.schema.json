@@ -144,7 +144,7 @@
     },
     "blocked": {
       "type": ["object", "null"],
-      "description": "Present iff status === \"blocked\". blockClass comes from the shared classifier (merge-block-class.js) or the merged-flip-failed terminal, never an ad hoc string.",
+      "description": "Present iff status === \"blocked\". blockClass comes from the shared classifier (merge-block-class.js) or a close phase that refuses for an operator (review-cap, review-no-verdict, base-sync-refused, graphql-auth, ci-ratchet-red), never an ad hoc string; every class has a row in BLOCK_CLASS_RECOVERY.",
       "required": ["blockClass", "reason", "recovery"],
       "properties": {
         "blockClass": {
@@ -160,7 +160,12 @@
             "advisory-gate-inconclusive",
             "merge-queue-rest-unsupported",
             "queue-ejected",
-            "merged-flip-failed"
+            "merged-flip-failed",
+            "review-cap",
+            "review-no-verdict",
+            "base-sync-refused",
+            "graphql-auth",
+            "ci-ratchet-red"
           ]
         },
         "reason": { "type": "string", "minLength": 1 },
@@ -171,7 +176,7 @@
         "recovery": {
           "type": "string",
           "enum": ["agent", "operator"],
-          "description": "Who clears the block, from BLOCK_CLASS_RECOVERY in merge-block-class.js. agent: the delivering session fixes and resumes in the same turn, and an unlanded merge leaves the Story at agent::closing. operator: a human must act; the Story carries agent::blocked."
+          "description": "Who clears the block, from BLOCK_CLASS_RECOVERY in block-class-recovery.js. agent: the delivering session fixes and resumes in the same turn, and an unlanded merge leaves the Story at agent::closing. operator: a human must act; the Story carries agent::blocked."
         }
       },
       "additionalProperties": false

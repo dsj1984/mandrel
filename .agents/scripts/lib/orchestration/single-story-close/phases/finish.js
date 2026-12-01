@@ -36,6 +36,12 @@ export async function resolveAutoMergeOutcome({ alreadyMerged, ...phaseArgs }) {
   return await runAutoMergePhase(phaseArgs);
 }
 
+/** Only an operator-recovery block carries `agent::blocked`. */
+const blockedLabelLine = (terminal) =>
+  terminal.blocked?.recovery === 'operator'
+    ? 'Story is at agent::blocked.'
+    : 'Story stays at agent::closing.';
+
 /** One console line per non-landed wait ending, keyed by status. */
 const WAIT_TERMINAL_LINES = Object.freeze({
   pending: (terminal, { storyId, prUrl }) => [
@@ -50,7 +56,7 @@ const WAIT_TERMINAL_LINES = Object.freeze({
   blocked: (terminal, { storyId, prUrl }) => [
     'BLOCKED',
     `🛑 Story #${storyId}: PR ${prUrl} did not land ` +
-      `(blockClass=${terminal.blocked?.blockClass}). Story is at agent::blocked. ` +
+      `(blockClass=${terminal.blocked?.blockClass}). ${blockedLabelLine(terminal)} ` +
       `Next: ${terminal.nextCommand}`,
   ],
   landed: (_terminal, { storyId, prUrl }) => [

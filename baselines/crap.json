@@ -5051,6 +5051,7 @@
       "settleUpdate": 4
     },
     ".agents/scripts/lib/orchestration/block-class-recovery.js": {
+      "<anon CLOSE_PHASE_BLOCK_CLASSES.map(blockClass)#0>": 1,
       "recoveryOf": 2
     },
     ".agents/scripts/lib/orchestration/board-access-latch.js": {
@@ -7231,7 +7232,8 @@
       "failedTerminalFor": 3.072,
       "failureFor": 2,
       "gatesForFailedPhase": 5,
-      "nextCommandFor": 2
+      "nextCommandFor": 2,
+      "outcomeFor": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/gate-log.js": {
       "<anon createArtifactWriter/flush()#0/Promise(resolve)#0/settle()#0>": 1,
@@ -7285,6 +7287,8 @@
       "<anon buildStampInvalidatedWarning/shown.map(f)#0>": 1,
       "<anon CLOSE_RERUN(storyId)#0>": 1,
       "<anon failureEvidence/files.map(f)#0>": 1,
+      "<anon fetchFailedLede(baseBranch)#0>": 1,
+      "<anon handedBackRemedy(kind,syncCwd)#0>": 2,
       "<anon runBaseSyncPhase/log(tag,msg)#0>": 1,
       "buildStampInvalidatedWarning": 5,
       "buildSyncFailureCommentBody": 3,
@@ -7336,7 +7340,6 @@
       "<anon settleQueueEjected/names.map(name)#0>": 1.000657516232432,
       "admitsRearm": 4,
       "baseRequiresQueue": 1,
-      "blockOnDoneFlipFailed": 1,
       "blockWith": 1,
       "closeOwnsMerge": 4,
       "isCleanAndGreen": 6,
@@ -7344,6 +7347,7 @@
       "maybeMergeOnGreen": 4,
       "onMergeObserved": 4,
       "pendingAtWaitBound": 1,
+      "pendOnDoneFlipFailed": 1,
       "pollToTerminal": 2.0030052592036065,
       "queuedExhaustionVerdict": 2,
       "readEjection": 5,
@@ -7379,6 +7383,7 @@
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/finish.js": {
       "<anon blocked(terminal,storyId,prUrl)#0>": 1,
+      "<anon blockedLabelLine(terminal)#0>": 2,
       "<anon failed(terminal,storyId,prUrl)#0>": 1,
       "<anon finishWithMergeWait/runPostLandTailFn(args)#0>": 1,
       "<anon landed(_terminal,storyId,prUrl)#0>": 1,
@@ -7436,10 +7441,10 @@
       "<anon recordRed/disarmFn()#0>": 1,
       "blockIfOperatorOwned": 2,
       "blockNeverArmed": 1,
-      "blockOnFlipFailed": 3,
       "blockOnUnlanded": 6,
       "closeBlock": 1,
       "neverArmedOverride": 3,
+      "pendOnFlipFailed": 3,
       "pinnedRun": 2,
       "postFriction": 2,
       "recordRed": 2
@@ -7638,8 +7643,12 @@
       "reviewBlock": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/review-halt.js": {
+      "capReasonOf": 1,
+      "haltError": 2,
       "haltMessage": 2,
       "noVerdictReasonOf": 2,
+      "operatorBlockOf": 3,
+      "overrideHalt": 1,
       "resolveReviewHalt": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/review-outcome.js": {
@@ -8155,6 +8164,7 @@
       "<anon verifiedBy(record,families)#0>": 2,
       "criticalRounds": 1,
       "criticalStop": 3,
+      "measureReviewCap": 1,
       "onlyCheckerBacked": 2,
       "openCriticalLines": 4,
       "persistence": 1,

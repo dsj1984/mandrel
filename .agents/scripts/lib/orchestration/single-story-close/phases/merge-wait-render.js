@@ -175,10 +175,10 @@ export function formatFlipFailedFriction({
     `but the \`agent::closing\` → \`agent::done\` label write failed. The code is ` +
     `on the base branch — this is a label-write fault, not a merge fault, so ` +
     `there is nothing to diagnose about branch protection or required checks.\n\n` +
-    `**Block class:** \`${MERGED_FLIP_FAILED_BLOCK_CLASS}\`\n\n` +
+    `**Class:** \`${MERGED_FLIP_FAILED_BLOCK_CLASS}\`\n\n` +
     `**Reason:** ${reason}\n\n` +
-    `Story transitioned to \`agent::blocked\` so the merged-but-mislabelled ` +
-    `state is explicit rather than silently resting at \`agent::closing\`.\n\n` +
+    `Labels are unchanged: the close reported \`pending\` with the confirm as ` +
+    `its next command, so only the tail is owed.\n\n` +
     `**Remedy:** re-run the merge confirmation — it is idempotent and flips ` +
     `the label from the already-merged PR:\n\n` +
     `\`\`\`bash\n${NEXT_COMMANDS.confirmMerge(storyId)}\n\`\`\``

@@ -1,7 +1,8 @@
 /**
- * single-story-close/failed-terminal.js — the `failed` envelope a close
- * emits when a phase throws, so a crashed close still reports which phase
- * died and which gates had run.
+ * single-story-close/failed-terminal.js — the envelope a close emits when a
+ * phase throws, so a crashed close still reports which phase died and which
+ * gates had run: `failed`, or `blocked` when the phase tagged the operator
+ * block it already flipped (`err.closeBlock`).
  */
 
 import { Logger } from '../../Logger.js';
@@ -102,6 +103,24 @@ function failureFor(err) {
 }
 
 /**
+ * `failed`, or `blocked` for a phase that flipped `agent::blocked` and tagged
+ * `err.closeBlock` (`{ blockClass, reason }`) so the envelope agrees with the
+ * label.
+ */
+function outcomeFor(err) {
+  const block = err?.closeBlock;
+  if (!block) return { status: 'failed', failure: failureFor(err) };
+  return {
+    status: 'blocked',
+    blocked: {
+      blockClass: block.blockClass,
+      reason: block.reason,
+      frictionCommentId: block.frictionCommentId ?? null,
+    },
+  };
+}
+
+/**
  * Never throws: a build failure here must not replace the original error as
  * the run's reported cause, so it returns null and the caller rethrows.
  * `err.closePhase` and `err.closeGates` are tagged by the runner; a phase
@@ -119,13 +138,12 @@ export function failedTerminalFor(err, args = {}) {
   try {
     return buildTerminalEnvelope({
       storyId,
-      status: 'failed',
+      ...outcomeFor(err),
       phase,
       gates: gatesForFailedPhase(phase, {
         ...args,
         observedGates: err?.closeGates ?? null,
       }),
-      failure: failureFor(err),
       nextCommand: nextCommandFor(err, storyId),
       elapsedSeconds: 0,
       phaseDurations: err?.closePhaseDurations ?? undefined,

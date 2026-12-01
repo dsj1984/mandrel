@@ -3,7 +3,6 @@ import { Logger } from '../../Logger.js';
 import { recordCloseTelemetry } from '../../observability/close-telemetry.js';
 import { finishCloseTerminal } from '../../observability/story-outcome.js';
 import { emitTerseResult } from '../../observability/terse-result.js';
-import { MERGED_FLIP_FAILED_BLOCK_CLASS } from '../lifecycle/emit-merge-flip-failed.js';
 import { reviewGateValue } from '../review-providers/degraded-gates.js';
 import {
   buildTerminalEnvelope,
@@ -116,11 +115,8 @@ export async function alreadyClosedResult(
   return { success: true, result, terminal };
 }
 
-/**
- * Reuses the classifier's fallback class: the vocabulary is pinned by the
- * terminal schema, so `reason` names the blocker instead.
- */
-const PREFLIGHT_BLOCK_CLASS = 'api-race-other';
+/** An auth fault only an operator clears; the preflight flipped `agent::blocked`. */
+const PREFLIGHT_BLOCK_CLASS = 'graphql-auth';
 
 /**
  * Returned, not thrown: a classified block, not a crash (a throw surfaces as
@@ -246,7 +242,7 @@ export function deriveObservedMerge({
 }) {
   return (
     waitOutcome?.confirmed === true ||
-    waitOutcome?.blockClass === MERGED_FLIP_FAILED_BLOCK_CLASS ||
+    waitOutcome?.mergedFlipFailed === true ||
     directMerged === true
   );
 }

@@ -32,6 +32,7 @@ import path from 'node:path';
 import { describe, it, mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { setLevel } from '../../.agents/scripts/lib/Logger.js';
+import { BLOCK_CLASS_RECOVERY } from '../../.agents/scripts/lib/orchestration/block-class-recovery.js';
 import {
   isValidBlockClass,
   MERGE_UNLANDED_BLOCK_CLASSES,
@@ -55,6 +56,16 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/** The operator classes a close or confirm phase raises outside the merge wait. */
+const CLOSE_PHASE_BLOCK_CLASSES = Object.freeze([
+  'review-cap',
+  'review-no-verdict',
+  'base-sync-refused',
+  'graphql-auth',
+  'ci-ratchet-red',
+]);
+
 const SCHEMAS_DIR = path.resolve(__dirname, '..', '..', '.agents', 'schemas');
 const readSchema = (...segments) =>
   JSON.parse(fs.readFileSync(path.join(SCHEMAS_DIR, ...segments), 'utf8'));
@@ -775,12 +786,33 @@ describe('story-deliver-terminal — blocked / failed', () => {
     // The merged-flip-failed terminal is not an unlanded attribution (the
     // merge landed) but is a legitimate blocked class on the envelope.
     assert.ok(schemaClasses.includes('merged-flip-failed'));
+    // Close-phase operator classes are not unlanded attributions either.
     for (const cls of schemaClasses) {
       if (cls === 'merged-flip-failed') continue;
+      if (CLOSE_PHASE_BLOCK_CLASSES.includes(cls)) continue;
       assert.ok(
         isValidBlockClass(cls),
         `terminal schema class "${cls}" is not a merge-block-class.js attribution`,
       );
+    }
+  });
+
+  it('the schema block-class enum is exactly the recovery table', () => {
+    const schemaClasses = SCHEMA.properties.blocked.properties.blockClass.enum;
+    assert.deepEqual(
+      [...schemaClasses].sort(),
+      Object.keys(BLOCK_CLASS_RECOVERY).sort(),
+    );
+    for (const cls of CLOSE_PHASE_BLOCK_CLASSES) {
+      assert.equal(BLOCK_CLASS_RECOVERY[cls], 'operator', cls);
+      const env = buildTerminalEnvelope({
+        storyId: 6243,
+        status: 'blocked',
+        phase: 'init',
+        blocked: { blockClass: cls, reason: 'r', frictionCommentId: null },
+        nextCommand: NEXT_COMMANDS.close(6243),
+      });
+      assert.equal(env.blocked.recovery, 'operator', cls);
     }
   });
 
