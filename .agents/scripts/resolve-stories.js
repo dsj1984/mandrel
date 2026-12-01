@@ -31,11 +31,13 @@ import {
   parseIds,
   readNativeBlockedBy,
   toStoryRecord,
+  withTicketCache,
 } from './lib/orchestration/resolve-stories.js';
 import { resolveRunDispatchInputs } from './lib/orchestration/resume-effort.js';
 import { createProvider } from './lib/provider-factory.js';
 import { concurrentMap } from './lib/util/concurrent-map.js';
 import { paginateRest } from './providers/github/request-helpers.js';
+import { openingTitle } from './session-title.js';
 
 export {
   buildStoriesEnvelope,
@@ -54,7 +56,7 @@ const HELP = `\
 Usage:
   resolve-stories.js --ids <n,n,...> [--pretty] [--no-native]
 
-Resolve Story ids into the { stories, dag, done } envelope /mandrel-deliver sequences
+Resolve Story ids into the { stories, dag, done, sessionTitle } envelope /mandrel-deliver sequences
 from. Dependencies are discovered from live state: body edges union native
 blocked_by edges, with every blocker (in-set or foreign) resolved against its
 real issue state.
@@ -188,6 +190,25 @@ export async function resolveForeignDone({ provider, dag, inSetIds }) {
 }
 
 /**
+ * Foreign blockers already landed, read off a provisional graph that warns
+ * once about what the final envelope will drop silently.
+ *
+ * @returns {Promise<number[]>}
+ */
+async function foreignDoneFor({ provider, stories, nativeEdges }) {
+  const provisional = buildStoriesEnvelope({
+    stories,
+    nativeEdges,
+    warn: (m) => Logger.warn(m),
+  });
+  return resolveForeignDone({
+    provider,
+    dag: provisional.dag,
+    inSetIds: new Set(stories.map((s) => s.id)),
+  });
+}
+
+/**
  * @param {{ ids: string, native?: boolean, pretty?: boolean,
  *   allowUnlabelled?: boolean }} args
  * @param {{ provider: object, config: object, stdout?: { write(s: string): void },
@@ -199,6 +220,7 @@ export async function runResolveStories(
   { provider, config, stdout = process.stdout, countPriorBlocksFn },
 ) {
   const ids = parseIds(rawIds);
+  provider = withTicketCache(provider);
   const owner = config.github?.owner;
   const repo = config.github?.repo;
 
@@ -207,33 +229,19 @@ export async function runResolveStories(
     ? await readNativeEdges({ provider, stories, owner, repo })
     : new Map();
 
-  const inSetIds = new Set(stories.map((s) => s.id));
-  const provisional = buildStoriesEnvelope({
-    stories,
-    nativeEdges,
-    warn: (m) => Logger.warn(m),
-  });
-  const foreignDone = await resolveForeignDone({
-    provider,
-    dag: provisional.dag,
-    inSetIds,
-  });
   const envelope = buildStoriesEnvelope({
     stories,
     nativeEdges,
-    foreignDone,
+    foreignDone: await foreignDoneFor({ provider, stories, nativeEdges }),
     warn: () => {},
     ...(await resolveRunDispatchInputs(stories, {
       config,
       countFn: countPriorBlocksFn,
     })),
   });
+  envelope.sessionTitle = await openingTitle(ids, config, provider.ticketTitle);
 
-  stdout.write(
-    pretty
-      ? `${JSON.stringify(envelope, null, 2)}\n`
-      : `${JSON.stringify(envelope)}\n`,
-  );
+  stdout.write(`${JSON.stringify(envelope, null, pretty ? 2 : 0)}\n`);
   return 0;
 }
 
