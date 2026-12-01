@@ -415,8 +415,8 @@ drifted, 2 means drift remains, and 1 means the audit could not run. With
 
 Digest § 5 states the rule: `story-handoff.js` runs, after the base merge
 and before the credited suite run, close's own `typecheck`, `lint` and
-`format` gates, `quality-preview.js --changed-since origin/<baseBranch>`,
-then the shipped standalone ratchets CI's `baselines` job runs —
+`format` gates, `quality-preview.js --changed-since origin/<baseBranch>
+--crap-floor`, then the shipped standalone ratchets CI's `baselines` job runs —
 `check-dead-exports.js` (default and `--production`), `check-arch-cycles.js`
 and `check-cyclomatic.js` — in the worktree. It runs **before** the credited
 run because a fix commit afterwards would void that run's credit.
@@ -428,8 +428,8 @@ run because a fix commit afterwards would void that run's credit.
   that scan). A finding there settles `fix-required` naming the check and
   quoting its failure rows, and none of typecheck, lint, format,
   quality-preview, the ratchets or the held review starts; `--report-all`
-  lists it and runs the rest. A clean lane starts the held review, then the
-  checks below.
+  lists it and runs the rest. A clean lane runs the checks below; the held
+  review starts only once all of them are clean.
 - **One pass, every finding.** After the fast lane, every check runs, even
   after a finding. Any finding settles one `fix-required` whose `detail` lists
   each finding on its
@@ -487,10 +487,18 @@ run because a fix commit afterwards would void that run's credit.
   close round-trip, and a type error found after the suite costs the whole
   lock-plus-suite phase. Seconds of preflight in the worktree is cheaper than
   either.
-- **The CRAP half never captures.** It scores whatever coverage artifact is
-  on disk — the worker's credited capture when one exists — and triggers no
-  capture of its own. With no artifact its methods report unscorable; a stale
-  one can invent a violation. `--only mi` runs the maintainability half alone.
+- **The CRAP half never captures.** It scores a fresh coverage artifact
+  when one matches the tree and triggers no capture of its own. With none,
+  `--crap-floor` scores every method at full coverage, where CRAP equals
+  cyclomatic complexity — the lowest score any test can reach — and reports
+  only a baselined method whose complexity exceeds its baseline CRAP beyond
+  the tolerance, or a new method whose complexity exceeds
+  `newMethodCeiling`. Such a finding settles `fix-required` with cause
+  `crap-floor` before the suite, naming each method; lower its complexity,
+  or re-run at the same HEAD to accept the rise (handoff state
+  `crapFloorHead`), which the post-capture gate and a `baseline-refresh:` row
+  rewrite then judge. A new commit judges the floor again. `--only mi` runs
+  the maintainability half alone.
 - **Ratchets run only when seeded.** Each runs only when its committed
   baseline (`baselines/dead-exports.json`, `dead-exports-production.json`,
   `arch-cycles.json`, `cyclomatic.json`) exists, and is judged by its exit
@@ -652,14 +660,14 @@ review; post-seat checks wait for a real run, because it seats nothing.
 ## Held review at hand-off {#held-review}
 
 The one home of this rule; the digest and the worker contract point here.
-`story-handoff.js` starts the Story-scope code review once preflight's fast
-lane passes — the `delivery.handoff.firstChecks` entries and close's
-independent baseline compare — before its first credited check (and before a
-`test`-depositor seat, whose generated-only commit keeps the digest), so it
-runs alongside the rest of preflight, and awaits it after the push, skipping
-the computation when a deposit already matches the diff digest. A fast-lane
-finding starts no review: its fix changes the diff, so that review would be
-thrown away. A precheck refusal, a base merge that does not settle (conflict,
+`story-handoff.js` starts the Story-scope code review once the whole
+preflight is clean, before the credited run (and before a `test`-depositor
+seat, whose generated-only commit keeps the digest), so it runs alongside
+the suite, and awaits it after the push, skipping the computation when a
+deposit already matches the diff digest. A preflight finding starts no
+review: its fix changes the diff, so that review would be thrown away, and
+the Story's exhaustive first pass is spent on a diff every static check
+passed. A precheck refusal, a base merge that does not settle (conflict,
 failed fetch, missing merge driver) or any stop before preflight starts no
 review either. The envelope's `reviewMs` sits beside the run's
 `suiteTimings`. The same computation stands alone for a manual re-run:

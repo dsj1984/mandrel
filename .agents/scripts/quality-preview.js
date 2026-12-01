@@ -19,7 +19,7 @@ import { loadCoverage } from './lib/coverage-utils.js';
 
 const USAGE = {
   invocation:
-    'node .agents/scripts/quality-preview.js [--staged | --changed-since <ref>] [--only mi|crap] [--coverage-artifact <path>] [--json]',
+    'node .agents/scripts/quality-preview.js [--staged | --changed-since <ref>] [--only mi|crap] [--coverage-artifact <path>] [--crap-floor] [--json]',
   summary:
     'Preview the per-file maintainability and CRAP deltas for the change set, and exit non-zero on any threshold violation.',
   flags: [
@@ -38,6 +38,10 @@ const USAGE = {
     [
       '--coverage-artifact <path>',
       'Score the CRAP half against this coverage-final.json (e.g. a CI artifact) instead of the configured one, without checking its capture stamp. Read-only; exit 2 when it cannot be loaded.',
+    ],
+    [
+      '--crap-floor',
+      'With no fresh coverage artifact, score the CRAP half at full coverage (CRAP = complexity) and report only the violations no test can clear, one `[crap-floor]` diagnostic each. Inert when the artifact is fresh.',
     ],
     ['--json', 'Emit both gate envelopes plus the merged table as JSON.'],
   ],
@@ -80,6 +84,11 @@ export function parseJsonFlag(argv) {
  */
 export function parseStagedFlag(argv) {
   return argv.includes('--staged');
+}
+
+/** `--crap-floor`: judge a stale CRAP half at full coverage. */
+function parseCrapFloorFlag(argv) {
+  return argv.includes('--crap-floor');
 }
 
 /** The halves `--only` can select. */
@@ -177,6 +186,17 @@ function halfLine(only) {
  */
 function resolveRef(argv, staged) {
   return staged ? null : (parseChangedSinceArg(argv) ?? 'HEAD');
+}
+
+/** What each half's runner receives. */
+function gateArgs({ argv, cwd, staged, ref, artifact }) {
+  return {
+    cwd,
+    staged,
+    changedSinceRef: ref,
+    coverageArtifact: artifact?.path ?? null,
+    crapFloor: parseCrapFloorFlag(argv),
+  };
 }
 
 /** A half `--only` left out: clean, with no envelope to merge. */
@@ -550,12 +570,7 @@ export async function runCli({
 
   const { miResult, crapResult } = await runHalves({
     only,
-    args: {
-      cwd,
-      staged,
-      changedSinceRef: ref,
-      coverageArtifact: artifact?.path ?? null,
-    },
+    args: gateArgs({ argv, cwd, staged, ref, artifact }),
     runMi,
     runCrap,
     stderr,

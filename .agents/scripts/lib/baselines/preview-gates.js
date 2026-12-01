@@ -216,6 +216,7 @@ export async function runCrapPreview({
   changedSinceRef = null,
   staged = false,
   coverageArtifact = null,
+  crapFloor = false,
 } = {}) {
   const { scopeSet, scope, diffRef } = resolvePreviewScope({
     staged,
@@ -258,5 +259,6 @@ export async function runCrapPreview({
     baseline,
     baseBranch: config?.project?.baseBranch,
     coverageArtifact,
+    crapFloor,
   });
 }

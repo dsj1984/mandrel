@@ -60,6 +60,40 @@ export function listCyclomaticAdvisories(rows) {
 }
 
 /**
+ * Under `crapFloor` with no fresh artifact, every method is scored at
+ * coverage 1.0, where CRAP equals cyclomatic
+ * complexity: the lowest score any test suite can reach, so a regression
+ * judged on these rows is one a full capture must also report. An empty
+ * coverage map with `requireCoverage: false` keeps every method of an
+ * original-coordinate file; its 0% fill is then replaced.
+ */
+async function scanAtFullCoverage(opts) {
+  const scan = await scanAndScore({
+    ...opts,
+    coverage: {},
+    requireCoverage: false,
+  });
+  const rows = scan.rows.map((r) => ({
+    ...r,
+    coverage: 1,
+    crap: r.cyclomatic,
+  }));
+  return { ...scan, rows };
+}
+
+/** A floor violation: the method, what it is judged against, its complexity. */
+function floorDiagnostic(v) {
+  const against =
+    v.kind === 'new'
+      ? `new method over newMethodCeiling ${v.ceiling}`
+      : `baseline CRAP ${v.baseline.toFixed(2)}`;
+  return {
+    name: 'crap-floor',
+    message: `${v.file}::${v.method} (line ${v.startLine}) complexity ${v.cyclomatic} > ${against}`,
+  };
+}
+
+/**
  * @param {{
  *   crap: object,
  *   cwd: string,
@@ -70,6 +104,7 @@ export function listCyclomaticAdvisories(rows) {
  *   baseBranch?: string,
  *   git?: Function,
  *   coverageArtifact?: string|null,
+ *   crapFloor?: boolean,
  * }} opts
  * @returns {Promise<{ exitCode: number, envelope: object }>}
  */
@@ -83,6 +118,7 @@ export async function computeCrapPreviewScan({
   baseBranch,
   git,
   coverageArtifact = null,
+  crapFloor = false,
 }) {
   const targetDirs = Array.isArray(crap.targetDirs) ? crap.targetDirs : [];
   const crapIgnoreGlobs = Array.isArray(crap.ignoreGlobs)
@@ -103,23 +139,28 @@ export async function computeCrapPreviewScan({
     scope,
     diffRef,
   });
-  if (notRun) return notRun;
-  const incremental = resolveCrapPreviewIncremental({
-    crap,
-    diffRef,
-    baseBranch,
-    cwd,
-    baselineRows: baseline.rows,
-  });
-  const scan = await scanAndScore({
+  if (notRun && !crapFloor) return notRun;
+  const floor = Boolean(notRun);
+  const scanOpts = {
     targetDirs,
-    coverage,
-    requireCoverage,
     cwd,
     scopeFiles: scopeSet,
     ignoreGlobs: crapIgnoreGlobs,
-    incremental,
-  });
+  };
+  const scan = floor
+    ? await scanAtFullCoverage(scanOpts)
+    : await scanAndScore({
+        ...scanOpts,
+        coverage,
+        requireCoverage,
+        incremental: resolveCrapPreviewIncremental({
+          crap,
+          diffRef,
+          baseBranch,
+          cwd,
+          baselineRows: baseline.rows,
+        }),
+      });
   const baselineRows = resolveBaselineRows(baseline, scopeSet);
   const result = compareCrap({
     currentRows: scan.rows,
@@ -138,9 +179,12 @@ export async function computeCrapPreviewScan({
     scopeInfo: { scope, diffRef },
   });
   envelope.cyclomaticAdvisories = listCyclomaticAdvisories(scan.rows);
-  if (result.informational.length > 0) {
-    envelope.diagnostics = outsideDiffDiagnostics(result.informational);
+  const diagnostics = outsideDiffDiagnostics(result.informational);
+  if (floor) {
+    envelope.floor = true;
+    diagnostics.push(...envelope.violations.map(floorDiagnostic));
   }
+  if (diagnostics.length > 0) envelope.diagnostics = diagnostics;
   const exitCode = hasCrapRegressions(result) ? 1 : 0;
   return { exitCode, envelope };
 }

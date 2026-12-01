@@ -145,6 +145,23 @@ describe('CRAP preview without a fresh artifact', () => {
     assert.equal(exitCode, 1);
     assert.equal(envelope.violations.length, 2);
   });
+
+  it('crapFloor is inert on a fresh artifact: measured CRAP governs', async () => {
+    const { exitCode, envelope } = await computeCrapPreviewScan({
+      crap: crapConfig(),
+      cwd: plant(),
+      scopeSet: new Set([REL]),
+      scope: 'diff',
+      diffRef: 'origin/main',
+      baseline: {
+        rows: REGRESSED_BASELINE.rows.map((r) => ({ ...r, crap: 4 })),
+      },
+      crapFloor: true,
+    });
+    assert.equal(exitCode, 1, 'measured at 0% each method scores 20');
+    assert.equal(envelope.floor, undefined);
+    assert.equal(envelope.violations.length, 2);
+  });
 });
 
 describe('CRAP preview against a named coverage artifact', () => {
