@@ -17,6 +17,7 @@ import {
   gitFetchWithRetry as defaultGitFetchWithRetry,
   gitSpawn as defaultGitSpawn,
 } from '../git-utils.js';
+import { retryTransient } from '../util/retry-transient.js';
 import { keepStoryRowsIn } from './baseline-conflict-rows.js';
 
 /**
@@ -161,6 +162,8 @@ function unmergedPaths(gitSpawn, cwd) {
  * @param {(tag: string, msg: string) => void} [opts.log]
  * @param {typeof defaultGitFetchWithRetry} [opts.gitFetchWithRetry]
  * @param {typeof defaultGitSpawn} [opts.gitSpawn]
+ * @param {(ms: number) => Promise<void>} [opts.sleepFn] Backoff between
+ *   retries of a transport-class fetch failure.
  * @param {(projectRoot: string) => unknown} [opts.registerMergeDriver]
  *   Registers a declared-but-unset driver; its own seam because the
  *   registration spawns through `spawnImpl`, not `gitSpawn`.
@@ -181,6 +184,7 @@ export async function syncBranchFromBase({
   gitFetchWithRetry = defaultGitFetchWithRetry,
   gitSpawn = defaultGitSpawn,
   registerMergeDriver = defaultRegisterMergeDriver,
+  sleepFn,
 } = {}) {
   if (typeof cwd !== 'string' || cwd.length === 0) {
     throw new TypeError('syncBranchFromBase: cwd must be a non-empty string');
@@ -204,7 +208,13 @@ export async function syncBranchFromBase({
   }
 
   log('SYNC', `Fetching origin/${baseBranch}...`);
-  const fetch = await gitFetchWithRetry(cwd, 'origin', baseBranch);
+  const fetch = await retryTransient(
+    () => gitFetchWithRetry(cwd, 'origin', baseBranch),
+    {
+      failureOf: (res) => (res.status === 0 ? null : `${res.stderr ?? ''}`),
+      sleepFn,
+    },
+  );
   if (fetch.status !== 0) {
     return {
       synced: false,

@@ -1,6 +1,7 @@
 /** The push stage: push the Story branch and confirm the remote ref equals HEAD. */
 
 import { remoteBranchSha } from '../../git-branch-lifecycle.js';
+import { retryTransient } from '../../util/retry-transient.js';
 import { blocked, fixRequired, ran, runLogged, skipped } from './shared.js';
 
 // GitHub's ruleset engine failing mid-evaluation; it prints a `[remote
@@ -172,10 +173,18 @@ async function pushOrStep(ctx, tip) {
   return steppedPush(ctx, tip, push);
 }
 
+/** Origin's tip for the Story branch, a transport-class failure retried. */
+function readRemoteTip(ctx) {
+  return retryTransient(() => remoteBranchSha(ctx.cwd, ctx.branch, ctx.git), {
+    failureOf: (read) => (read.reachable ? null : read.detail),
+    sleepFn: ctx.retrySleep,
+  });
+}
+
 /** @param {object} ctx @returns {Promise<StepResult>} */
 export async function stepPush(ctx) {
   const name = 'push';
-  const before = remoteBranchSha(ctx.cwd, ctx.branch, ctx.git);
+  const before = await readRemoteTip(ctx);
   if (!before.reachable) {
     return blocked(name, 'remote-unreachable', before.detail);
   }
@@ -184,7 +193,15 @@ export async function stepPush(ctx) {
   }
   const push = await pushOrStep(ctx, before.sha);
   if (push.failure) return push.failure;
-  const after = remoteBranchSha(ctx.cwd, ctx.branch, ctx.git);
+  const after = await readRemoteTip(ctx);
+  if (!after.reachable) {
+    // The push may have landed; the re-run's already-at-HEAD check confirms it.
+    return fixRequired(
+      name,
+      `pushed, but origin/${ctx.branch} could not be read back (${after.detail || 'no detail'}) — re-run`,
+      { evidencePath: push.evidencePath, cause: 'other' },
+    );
+  }
   if (after.sha !== ctx.head) {
     return blocked(
       name,

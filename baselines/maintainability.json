@@ -1312,7 +1312,7 @@
     },
     {
       "path": ".agents/scripts/lib/git/sync-from-base.js",
-      "mi": 102.038
+      "mi": 102.858
     },
     {
       "path": ".agents/scripts/lib/github-url.js",
@@ -1900,7 +1900,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/remote-verifier.js",
-      "mi": 87.938
+      "mi": 93.218
     },
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
@@ -2068,7 +2068,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/auto-merge.js",
-      "mi": 96.389
+      "mi": 97.416
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/base-sync.js",
@@ -2296,7 +2296,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
-      "mi": 103.264
+      "mi": 104.679
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-handoff/review-cap.js",
@@ -2657,6 +2657,10 @@
     {
       "path": ".agents/scripts/lib/util/regex.js",
       "mi": 151.987
+    },
+    {
+      "path": ".agents/scripts/lib/util/retry-transient.js",
+      "mi": 98.894
     },
     {
       "path": ".agents/scripts/lib/util/sleep.js",

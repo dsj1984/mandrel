@@ -367,6 +367,31 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
     assert.deepEqual(deleted, [31]);
   });
 
+  it('awaits the retried remote probe and blocks on its final detail', async () => {
+    const provider = recordingProvider();
+    provider.getTicket = async () => ({
+      labels: ['type::story', 'agent::ready'],
+      title: 'Story 4620',
+      body: '## Goal\nx',
+      assignees: ['dsj1984'],
+      state: 'open',
+    });
+    await assert.rejects(
+      () =>
+        runSingleStoryInit(
+          baseArgs(provider, {
+            injectedVerifyRemote: async () => ({
+              remoteVerified: false,
+              remoteUrl: 'https://github.com/dsj1984/mandrel.git',
+              detail: 'unreachable after 3 attempts',
+            }),
+          }),
+        ),
+      /remote verification failed.*unreachable after 3 attempts/,
+    );
+    assert.deepEqual(provider.transitions, ['agent::blocked']);
+  });
+
   it('on the happy path flips agent::executing before provisioning and does not roll back', async () => {
     const provider = recordingProvider();
     provider.getTicket = async () => ({

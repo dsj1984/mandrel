@@ -365,6 +365,16 @@ function failedFromWaitOutcome(waitOutcome, prBase, common) {
 }
 
 /**
+ * Merged with only the done flip owed: the idempotent confirm, no wait. Never
+ * armed after a transport failure: close again, which re-arms.
+ */
+function pendingNextCommand(waitOutcome, storyId) {
+  if (waitOutcome.mergedFlipFailed) return NEXT_COMMANDS.confirmMerge(storyId);
+  if (waitOutcome.armTransient) return NEXT_COMMANDS.close(storyId);
+  return NEXT_COMMANDS.resumeLand(storyId);
+}
+
+/**
  * Map a `runConfirmMergePhase` outcome onto the terminal envelope; the other
  * fields pass through.
  *
@@ -413,10 +423,7 @@ export function terminalFromWaitOutcome({
         checksStatus: waitOutcome.prProbe?.checksStatus ?? null,
       },
       waitBudget: waitOutcome.waitBudget,
-      // Merged with only the done flip owed: the idempotent confirm, no wait.
-      nextCommand: waitOutcome.mergedFlipFailed
-        ? NEXT_COMMANDS.confirmMerge(storyId)
-        : NEXT_COMMANDS.resumeLand(storyId),
+      nextCommand: pendingNextCommand(waitOutcome, storyId),
     });
   }
 

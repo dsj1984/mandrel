@@ -81,7 +81,8 @@ const configFor = (overrides = {}) => ({
 
 /**
  * A git double over a tiny mutable world: HEAD, the remote branch sha, and
- * whether the tree is dirty (the seat scripts dirty it).
+ * whether the tree is dirty (the seat scripts dirty it). `lsRemoteFails` is
+ * `true` (every read fails) or a predicate over the 0-based read index.
  */
 function gitWorld({
   head = HEAD,
@@ -93,7 +94,9 @@ function gitWorld({
   mergeBase = null,
   added = [],
 } = {}) {
-  const world = { head, remote, dirty: [], calls: [] };
+  const world = { head, remote, dirty: [], calls: [], lsRemoteReads: 0 };
+  const readFails =
+    typeof lsRemoteFails === 'function' ? lsRemoteFails : () => lsRemoteFails;
   const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
   world.git = (_cwd, ...args) => {
     world.calls.push(args);
@@ -110,7 +113,7 @@ function gitWorld({
       );
     }
     if (verb === 'ls-remote') {
-      if (lsRemoteFails) {
+      if (readFails(world.lsRemoteReads++)) {
         return { status: 128, stdout: '', stderr: 'Could not resolve host' };
       }
       return ok(world.remote ? `${world.remote}\trefs/heads/${branch}\n` : '');
@@ -255,6 +258,8 @@ function harness({
       blocks.push(args);
     },
     logDir: path.join(tempRoot, 'orchestration'),
+    // The transient-failure backoff: no test waits on a real one.
+    retrySleep: async () => {},
     now: () => 0,
     evidenceCwd: tempRoot,
     scopeGate: scopeOutFormat,
@@ -1580,6 +1585,44 @@ describe('story-handoff — a ruleset-evaluation push failure is retried stepped
     for (const args of pushes(h)) {
       assert.ok(!args.some((a) => /no-verify|^-n$/.test(a)), args.join(' '));
     }
+  });
+
+  test('a pre-push remote read that fails once and then succeeds proceeds to the push', async () => {
+    const h = harness({ world: gitWorld({ lsRemoteFails: (n) => n === 0 }) });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 0);
+    assert.equal(envelope.status, 'ready');
+    assert.ok(pushes(h).length > 0, 'the push ran');
+    assert.equal(h.world.lsRemoteReads, 3);
+  });
+
+  test('a post-push read still unreachable after the retries is fix-required, not blocked', async () => {
+    const h = harness({ world: gitWorld({ lsRemoteFails: (n) => n > 0 }) });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.status, 'fix-required');
+    assert.equal(envelope.failedStep, 'push');
+    assert.equal(h.blocks.length, 0);
+    assert.equal(h.world.lsRemoteReads, 4);
+  });
+
+  test('the base merge hands its fetch the injected backoff', async () => {
+    const h = harness();
+    const seen = [];
+    h.deps.syncFromBase = async (input) => {
+      seen.push(input);
+      return { synced: true, kind: 'noop-already-current', changedPaths: [] };
+    };
+    await h.run();
+    assert.equal(seen[0].sleepFn, h.deps.retrySleep);
+  });
+
+  test('an unreachable remote is blocked only after three reads', async () => {
+    const h = harness({ world: gitWorld({ lsRemoteFails: true }) });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 1);
+    assert.equal(envelope.reason, 'remote-unreachable');
+    assert.equal(h.world.lsRemoteReads, 3);
   });
 
   test('AC-3: a stepped push the remote does not confirm is blocked push-unconfirmed', async () => {

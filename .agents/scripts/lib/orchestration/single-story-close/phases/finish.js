@@ -108,6 +108,7 @@ export async function finishWithMergeWait(prCtx, deps) {
     autoMergeReason: prCtx.autoMergeReason,
     // Positive evidence for the re-arm rule: this close armed the PR.
     closeArmed: closeArmedPr(prCtx),
+    armTransient: prCtx.armTransient,
     advisoryGate: prCtx.advisoryGate,
     provider: deps.provider,
     config: prCtx.config,

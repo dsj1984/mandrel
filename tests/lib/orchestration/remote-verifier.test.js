@@ -39,7 +39,7 @@ function makeSpawnStub(responses) {
 }
 
 describe('verifyRemote', () => {
-  it('verifies when origin is configured and ls-remote answers', () => {
+  it('verifies when origin is configured and ls-remote answers', async () => {
     const { spawnFn, calls } = makeSpawnStub({
       remote: {
         status: 0,
@@ -52,7 +52,7 @@ describe('verifyRemote', () => {
         stderr: '',
       },
     });
-    const result = verifyRemote({ cwd: '/tmp/repo', spawnFn });
+    const result = await verifyRemote({ cwd: '/tmp/repo', spawnFn });
     assert.equal(result.remoteVerified, true);
     assert.equal(result.remoteUrl, 'https://github.com/o/r.git');
     assert.match(result.detail, /origin verified/);
@@ -74,7 +74,7 @@ describe('verifyRemote', () => {
     }
   });
 
-  it('fails with no-origin detail (and skips ls-remote) when no origin is configured', () => {
+  it('fails with no-origin detail (and skips ls-remote) when no origin is configured', async () => {
     const { spawnFn, calls } = makeSpawnStub({
       remote: {
         status: 2,
@@ -82,7 +82,7 @@ describe('verifyRemote', () => {
         stderr: "error: No such remote 'origin'",
       },
     });
-    const result = verifyRemote({ cwd: '/tmp/repo', spawnFn });
+    const result = await verifyRemote({ cwd: '/tmp/repo', spawnFn });
     assert.equal(result.remoteVerified, false);
     assert.equal(result.remoteUrl, null);
     assert.match(result.detail, /no 'origin' remote configured/);
@@ -91,33 +91,118 @@ describe('verifyRemote', () => {
     assert.equal(calls.length, 1);
   });
 
-  it('fails with unreachable detail when ls-remote exits non-zero', () => {
+  it('fails with unreachable detail when ls-remote exits non-zero', async () => {
     const { spawnFn } = makeSpawnStub({
       remote: { status: 0, stdout: 'git@github.com:o/r.git\n', stderr: '' },
       'ls-remote': { status: 128, stdout: '', stderr: 'fatal: could not read' },
     });
-    const result = verifyRemote({ cwd: '/x', spawnFn });
+    const result = await verifyRemote({ cwd: '/x', spawnFn });
     assert.equal(result.remoteVerified, false);
     assert.equal(result.remoteUrl, 'git@github.com:o/r.git');
     assert.match(result.detail, /unreachable/);
     assert.match(result.detail, /could not read/);
   });
 
-  it('fails when ls-remote succeeds but returns no output (killed at the timeout bound)', () => {
+  it('fails when ls-remote succeeds but returns no output (killed at the timeout bound)', async () => {
     // spawnSync reports a SIGKILLed child as status null → normalized 1,
     // but even a status-0 empty answer must not verify.
     const { spawnFn } = makeSpawnStub({
       remote: { status: 0, stdout: 'https://github.com/o/r.git', stderr: '' },
       'ls-remote': { status: 0, stdout: '', stderr: '' },
     });
-    const result = verifyRemote({ cwd: '/x', spawnFn });
+    const result = await verifyRemote({ cwd: '/x', spawnFn });
     assert.equal(result.remoteVerified, false);
     assert.match(result.detail, /empty ls-remote output/);
   });
 });
 
+describe('verifyRemote — transient ls-remote failures', () => {
+  /** A spawnFn whose ls-remote answers come from `answers`, one per attempt. */
+  function sequencedLsRemote(answers) {
+    let lsRemoteCalls = 0;
+    const spawnFn = (_cmd, args) => {
+      if (args[0] === 'remote') {
+        return { status: 0, stdout: 'https://github.com/o/r.git', stderr: '' };
+      }
+      const answer = answers[Math.min(lsRemoteCalls, answers.length - 1)];
+      lsRemoteCalls += 1;
+      return answer;
+    };
+    return { spawnFn, lsRemoteCalls: () => lsRemoteCalls };
+  }
+  const RESET = {
+    status: 128,
+    stdout: '',
+    stderr:
+      "fatal: unable to access 'https://github.com/o/r.git/': Connection reset by peer",
+  };
+  const OK = { status: 0, stdout: 'abc123\tHEAD\n', stderr: '' };
+
+  it('AC-2: verifies when the first ls-remote fails with a connection error and the second succeeds', async () => {
+    const sleeps = [];
+    const { spawnFn, lsRemoteCalls } = sequencedLsRemote([RESET, OK]);
+    const result = await verifyRemote({
+      cwd: '/x',
+      spawnFn,
+      sleepFn: async (ms) => sleeps.push(ms),
+    });
+    assert.equal(result.remoteVerified, true);
+    assert.equal(lsRemoteCalls(), 2);
+    assert.deepEqual(sleeps, [2000]);
+  });
+
+  it('AC-2: reports remoteVerified false only after three failed attempts', async () => {
+    const { spawnFn, lsRemoteCalls } = sequencedLsRemote([RESET]);
+    const result = await verifyRemote({
+      cwd: '/x',
+      spawnFn,
+      sleepFn: async () => {},
+    });
+    assert.equal(result.remoteVerified, false);
+    assert.equal(lsRemoteCalls(), 3);
+    assert.match(result.detail, /Connection reset/);
+  });
+
+  it('retries a spawn timeout, which leaves stderr empty', async () => {
+    const timedOut = {
+      status: null,
+      stdout: '',
+      stderr: '',
+      error: Object.assign(new Error('spawnSync git ETIMEDOUT'), {
+        code: 'ETIMEDOUT',
+      }),
+    };
+    const { spawnFn, lsRemoteCalls } = sequencedLsRemote([timedOut, OK]);
+    const result = await verifyRemote({
+      cwd: '/x',
+      spawnFn,
+      sleepFn: async () => {},
+    });
+    assert.equal(result.remoteVerified, true);
+    assert.equal(lsRemoteCalls(), 2);
+  });
+
+  it('makes one attempt when the remote refuses authentication', async () => {
+    const { spawnFn, lsRemoteCalls } = sequencedLsRemote([
+      {
+        status: 128,
+        stdout: '',
+        stderr:
+          'remote: Invalid username or password.\nfatal: Authentication failed',
+      },
+    ]);
+    const result = await verifyRemote({
+      cwd: '/x',
+      spawnFn,
+      sleepFn: async () => assert.fail('an auth failure is never retried'),
+    });
+    assert.equal(result.remoteVerified, false);
+    assert.equal(lsRemoteCalls(), 1);
+  });
+});
+
 describe('probeRemoteBranch', () => {
-  it('reports exists with the remote SHA when the ref is on origin', () => {
+  it('reports exists with the remote SHA when the ref is on origin', async () => {
     const { spawnFn, calls } = makeSpawnStub({
       'ls-remote': {
         status: 0,
@@ -141,7 +226,7 @@ describe('probeRemoteBranch', () => {
     assert.equal(calls[0].opts.timeout, REMOTE_PROBE_TIMEOUT_MS);
   });
 
-  it('reports never-pushed when ls-remote answers with no ref', () => {
+  it('reports never-pushed when ls-remote answers with no ref', async () => {
     const { spawnFn } = makeSpawnStub({
       'ls-remote': { status: 0, stdout: '', stderr: '' },
     });
@@ -150,7 +235,7 @@ describe('probeRemoteBranch', () => {
     assert.match(result.detail, /never pushed/);
   });
 
-  it('reports the probe failure detail when ls-remote exits non-zero', () => {
+  it('reports the probe failure detail when ls-remote exits non-zero', async () => {
     const { spawnFn } = makeSpawnStub({
       'ls-remote': { status: 128, stdout: '', stderr: 'fatal: no remote' },
     });
@@ -159,7 +244,7 @@ describe('probeRemoteBranch', () => {
     assert.match(result.detail, /fatal: no remote/);
   });
 
-  it('rejects an empty branch', () => {
+  it('rejects an empty branch', async () => {
     assert.throws(
       () => probeRemoteBranch({ branch: '', cwd: '/x' }),
       /non-empty string/,

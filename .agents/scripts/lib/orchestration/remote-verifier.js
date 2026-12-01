@@ -11,6 +11,8 @@
 
 import { spawnSync } from 'node:child_process';
 
+import { retryTransient } from '../util/retry-transient.js';
+
 /**
  * Per-probe bound, SIGKILLed, so a hanging remote degrades to
  * `remoteVerified: false` instead of parking the entry seam.
@@ -29,8 +31,15 @@ function runProbe({ args, cwd, spawnFn, timeoutMs }) {
     args: ['git', ...args].join(' '),
     status: result.status ?? 1,
     stdout: (result.stdout ?? '').trim(),
-    stderr: (result.stderr ?? '').trim(),
+    // A spawn timeout leaves stderr empty; its error names the cause.
+    stderr: (result.stderr || result.error?.message || '').trim(),
   };
+}
+
+/** A failed or empty `ls-remote` answer, as the retry classifies it. */
+function lsRemoteFailure(probe) {
+  if (probe.status === 0 && probe.stdout.length > 0) return null;
+  return probe.stderr || 'empty ls-remote output';
 }
 
 /**
@@ -38,8 +47,10 @@ function runProbe({ args, cwd, spawnFn, timeoutMs }) {
  *   cwd?: string,
  *   spawnFn?: typeof spawnSync,
  *   timeoutMs?: number,
- * }} [opts]
- * @returns {{
+ *   sleepFn?: (ms: number) => Promise<void>,
+ * }} [opts] A transport-class `ls-remote` failure is retried before
+ *   `remoteVerified: false` is reported.
+ * @returns {Promise<{
  *   remoteVerified: boolean,
  *   remoteUrl: string|null,
  *   detail: string,
@@ -47,12 +58,13 @@ function runProbe({ args, cwd, spawnFn, timeoutMs }) {
  *     getUrl: { args: string, status: number, stdout: string, stderr: string },
  *     lsRemote: { args: string, status: number, stdout: string, stderr: string }|null,
  *   },
- * }}
+ * }>}
  */
-export function verifyRemote({
+export async function verifyRemote({
   cwd = process.cwd(),
   spawnFn = spawnSync,
   timeoutMs = REMOTE_PROBE_TIMEOUT_MS,
+  sleepFn,
 } = {}) {
   const getUrl = runProbe({
     args: ['remote', 'get-url', 'origin'],
@@ -70,12 +82,16 @@ export function verifyRemote({
   }
   const remoteUrl = getUrl.stdout;
 
-  const lsRemote = runProbe({
-    args: ['ls-remote', 'origin', 'HEAD'],
-    cwd,
-    spawnFn,
-    timeoutMs,
-  });
+  const lsRemote = await retryTransient(
+    () =>
+      runProbe({
+        args: ['ls-remote', 'origin', 'HEAD'],
+        cwd,
+        spawnFn,
+        timeoutMs,
+      }),
+    { failureOf: lsRemoteFailure, sleepFn },
+  );
   if (lsRemote.status !== 0 || lsRemote.stdout.length === 0) {
     return {
       remoteVerified: false,
