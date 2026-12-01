@@ -34,8 +34,9 @@ import {
 export const WEDGED_EXIT_CODE = 3;
 
 /**
- * A Story carries `agent::blocked` — the HITL pause no beat can clear.
- * Probe mode only: flag-mode nodes carry no labels.
+ * A Story carries `agent::blocked` and nothing else can move: no id is
+ * ready, in flight or awaiting confirm. Probe mode only: flag-mode nodes
+ * carry no labels.
  */
 export const BLOCKED_EXIT_CODE = 4;
 
@@ -349,7 +350,8 @@ function readDag({ dagJson, dagFile }) {
 /**
  * Probe-mode beat: graph and progress from live state. Adds `done`,
  * `epilogueDue` (every listed Story done — the run-end signal), `blocked`
- * (non-empty ends the loop) and `stalledDispatch` (`--dispatched` ids still
+ * (relayed; it ends the loop only under exit 4) and `stalledDispatch`
+ * (`--dispatched` ids still
  * `agent::ready`, which only the caller can tell from a dead spawn).
  *
  * @param {object} args
@@ -465,7 +467,11 @@ function probedBeatResult(
 
   const done = [...doneIds].sort((a, b) => a - b);
   const epilogueDue =
-    nodes.length > 0 && nodes.every((node) => doneIds.has(node.id));
+    nodes.length > 0 &&
+    blockedIds.length === 0 &&
+    nodes.every((node) => doneIds.has(node.id));
+  const stuck =
+    envelope.ready.length === 0 && inFlight === 0 && confirmIds.length === 0;
   return {
     envelope: {
       ...envelope,
@@ -480,11 +486,22 @@ function probedBeatResult(
       ...crossRun,
     },
     records: nodes,
-    // Blocked outranks a wedge (its blockers are moot while a human owes a
-    // decision) but not a cycle, which invalidates the run's state.
-    exitCode:
-      blockedIds.length > 0 && !envelope.cycleError
-        ? BLOCKED_EXIT_CODE
-        : exitCode,
+    // A block pauses the run only once nothing else can move; until then
+    // the beat exits 0 and siblings keep going. Blocked outranks a wedge
+    // (its blockers are moot while a human owes a decision) but not a cycle,
+    // which invalidates the run's state.
+    exitCode: blockedExitCode(blockedIds, envelope, exitCode, stuck),
   };
+}
+
+/**
+ * @param {number[]} blockedIds
+ * @param {{ cycleError: string|null }} envelope
+ * @param {number} exitCode The unblocked beat's exit code.
+ * @param {boolean} stuck Nothing is ready, in flight or awaiting confirm.
+ * @returns {number}
+ */
+function blockedExitCode(blockedIds, envelope, exitCode, stuck) {
+  if (blockedIds.length === 0 || envelope.cycleError) return exitCode;
+  return stuck ? BLOCKED_EXIT_CODE : 0;
 }
