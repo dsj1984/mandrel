@@ -199,12 +199,11 @@ describe('decideMergeWaitPoll — merge-queue anchor', () => {
     assert.equal(decision.cumulativeMs, 3_600_000);
   });
 
-  it('an unreadable enqueue time or an unread membership keeps the createdAt anchor', () => {
+  it('an unreadable enqueue time keeps the createdAt anchor', () => {
     for (const probe of [
       queued({ mergeQueueEnqueuedAt: null }),
       queued({ mergeQueueEnqueuedAt: 'not-a-date' }),
-      queued({ inMergeQueue: undefined }),
-      queued({ inMergeQueue: false }),
+      queued({ inMergeQueue: undefined, mergeQueueEnqueuedAt: undefined }),
     ]) {
       const decision = decide({ state: polled, probe });
       assert.equal(decision.cumulativeMs, 7_200_000);

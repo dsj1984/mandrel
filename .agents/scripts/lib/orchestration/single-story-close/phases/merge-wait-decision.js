@@ -190,7 +190,7 @@ export function decideMergeWaitPoll({
   const anchorMs = resolveBudgetAnchorMs({
     createdAt: probe.createdAt,
     enabledAt: probe.autoMergeEnabledAt,
-    enqueuedAt: probe.inMergeQueue === true && probe.mergeQueueEnqueuedAt,
+    enqueuedAt: probe.mergeQueueEnqueuedAt,
     fallbackMs: state.startedAtMs,
   });
   const waitedMs = nowMs - state.startedAtMs;

@@ -94,12 +94,15 @@ const CLOSED_UNMERGED_REASON =
  * An enqueued PR reads BLOCKED with every check green, which the classifier
  * would call human-required — but the queue lands it unattended.
  */
+/** Keyed by whether the entry time was read: then it anchors the clock, which is the time in the queue. */
+const QUEUED_WAIT_PHRASE = Object.freeze({
+  true: 'has been in the merge queue for',
+  false: 'is still in the merge queue after',
+});
+
 function queuedExhaustionVerdict(probe, cumulativeMs) {
   if (probe?.inMergeQueue !== true) return {};
-  // A readable entry is the budget anchor, so the cumulative clock is the time in the queue.
-  const waited = probe.mergeQueueEnqueuedAt
-    ? 'has been in the merge queue for'
-    : 'is still in the merge queue after';
+  const waited = QUEUED_WAIT_PHRASE[Boolean(probe.mergeQueueEnqueuedAt)];
   return {
     blockClassOverride: 'checks-pending-timeout',
     reasonOverride: `PR ${waited} ${Math.round(cumulativeMs / 1000)} seconds — GitHub merges it when the queue's checks pass; a queued base may need a larger delivery.mergeWatch.maxBudgetSeconds`,
