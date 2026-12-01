@@ -136,7 +136,7 @@ function jsBlocks(source) {
 function hashBlocks(source) {
   const blocks = [];
   let open = false;
-  source.split('\n').forEach((raw, k) => {
+  source.split(/\r?\n/).forEach((raw, k) => {
     const line = k + 1;
     if (line === 1 && raw.startsWith('#!')) {
       open = false;

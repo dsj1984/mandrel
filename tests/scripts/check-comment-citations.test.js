@@ -141,6 +141,16 @@ describe('scanCommentCitations', () => {
     );
   });
 
+  it('reads # comments in CRLF files', () => {
+    assert.deepEqual(
+      findCitations('# see Story #123\r\nfoo: 1 # Epic #9\r\n', 'hash'),
+      [
+        { line: 1, match: 'Story #123' },
+        { line: 2, match: 'Epic #9' },
+      ],
+    );
+  });
+
   it('scans a changed path that contains a space', () => {
     const root = branchWith({
       'src/my file.js': '// see Story #12\nexport {};\n',
