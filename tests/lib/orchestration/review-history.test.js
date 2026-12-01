@@ -11,6 +11,7 @@ import test from 'node:test';
 import {
   appendReviewRun,
   earlierCriticals,
+  instancesOverlap,
   markRepeats,
   readReviewHistory,
   recordOverriddenIds,
@@ -295,4 +296,28 @@ test('#5974 AC-9: a history written before earlier-CRITICAL outcomes reads as op
   assert.equal(entry.status, 'open');
   assert.equal(entry.finding.title, undefined);
   assert.deepEqual(earlierCriticals({ runs: [], overridden: [] }), []);
+});
+
+test('instancesOverlap: a shared file within ten lines, or two empty lists', () => {
+  const at = (file, line) => ({ file, line });
+  assert.equal(instancesOverlap([at('a.js', 10)], [at('a.js', 20)]), true);
+  assert.equal(instancesOverlap([at('a.js', 10)], [at('a.js', 21)]), false);
+  assert.equal(instancesOverlap([at('a.js', 10)], [at('b.js', 10)]), false);
+  assert.equal(instancesOverlap([], []), true);
+  assert.equal(instancesOverlap([at('a.js', 10)], []), false);
+});
+
+test('appendReviewRun: a carried CRITICAL keeps its recheck outcome', (t) => {
+  const { config } = deps(t);
+  appendReviewRun(
+    9,
+    {
+      headSha: 'abc',
+      findings: [finding({ carried: 'timed out', recheck: 'errored' })],
+    },
+    { config },
+  );
+  const [stored] = readReviewHistory(9, { config }).runs[0].findings;
+  assert.equal(stored.carried, 'timed out');
+  assert.equal(stored.recheck, 'errored');
 });

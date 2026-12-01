@@ -5361,13 +5361,15 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     assert.match(at.blocks[0].detail, /after 4 rounds \(ceiling 4 = 2 × /);
   });
 
-  test('a CRITICAL carried forward still open counts toward its persistence', async () => {
+  test('a CRITICAL carried forward with a confirmed recheck counts toward its persistence', async () => {
     const h = harness({
       deposit: HALTED,
       history: {
         runs: [
           runOf(critical('c1')),
-          runOf(critical('c1', { carried: 'still there' })),
+          runOf(
+            critical('c1', { carried: 'still there', recheck: 'confirmed' }),
+          ),
         ],
         overridden: [],
       },
