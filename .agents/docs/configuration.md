@@ -255,6 +255,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `quality.autoRefresh.enabled` | No | `boolean` | `true` | Master switch for the auto-refresh path. When false, every baseline refresh is a deliberate operator action. |
 | `quality.ratchets` | No | `object` | — | CI's standalone ratchets as the handoff preflight runs them. |
 | `quality.ratchets.coveredByLint` | No | `array<enum>` | `[]` | Standalone ratchets the handoff preflight skips once the same pass's whole-tree `lint` check exited 0. Each listed ratchet MUST be run, with the same arguments and over the whole repository, by the command `project.commands.lint` resolves to; mandrel cannot inspect that command, so this is the consumer's declaration. A lint that is absent, disabled, failing or narrowed to changed files covers nothing, and CI stays the backstop. Default `[]` runs every ratchet whose baseline is committed. |
+| `quality.ratchets.coveredByCi` | No | `array<enum>` | `[]` | Standalone ratchets the handoff preflight never runs because a required CI job already does. Unlike `coveredByLint` the skip does not depend on this pass's lint, and each skip is reported as covered by CI, never as passed. Mandrel cannot see what a CI job executes, so this is the consumer's declaration. A key in both lists is skipped as CI-covered. Default `[]` runs every ratchet whose baseline is committed. |
 | `quality.requireBaselines` | No | `boolean` | `false` | Story #4495. Fail-closed baseline-enforcement policy for the unified check-baselines close-validation gate. When false (default), a consumer that enables baseline gates (crap/maintainability/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try close failure. Set true to keep the gate registered so an absent baseline artifact fails close-validation with a preflight hint naming the fix (the fail-closed posture). |
 | `mergeWatch` | No | `object` | — | Knobs consumed by the close-and-land merge wait (Story #4543). `mode` (Story #4698) selects the close-time merge posture. `maxWaitSeconds` bounds ONE invocation of the merge wait and its expiry returns a resumable `pending` terminal with no label mutation; `maxBudgetSeconds` bounds the CUMULATIVE wait across resumes (anchored at the latest of the PR's createdAt, its latest auto-merge arm and its merge-queue entry, so a `--wait` resume does not restart the clock while a re-close that re-arms or a queue entry gets a fresh budget) and exhausting it is the genuine give-up that classifies and blocks. The poll cadence is internal (at most 30s while checks run, at most 10s once they are green and the PR is unmerged); it and the cap of 3 behind-the-base updates are not configurable. |
 | `mergeWatch.mode` | No | `"sync"` \| `"async"` | — | Close-time merge-wait posture (Story #4698). `sync` (default) keeps the in-close foreground merge wait unchanged. `async` caps the per-invocation wait to a short ~60s probe window — long enough to catch an instant merge and, via the head-anchored required-check predicate, an instantly-red required check — then returns the resumable `pending` terminal (exit 3) with a `nextCommand`. Opt in when slow CI makes the foreground wait routinely expire: the worker launches `nextCommand` in the background instead of burning the host tool slot polling. `maxBudgetSeconds` (the cumulative give-up) is unchanged. |
@@ -864,6 +865,22 @@ it from fresh evidence for the same HEAD and tree. A failing lint settles
 disabled or narrowed lint covers nothing, so every ratchet runs. CI's ratchet
 jobs stay the backstop. The preflight step's detail lists covered keys apart
 from the checks that ran clean.
+
+#### `delivery.quality.ratchets.coveredByCi` — ratchets a required CI job runs
+
+Use `coveredByCi` instead of `coveredByLint` when a ratchet runs in a required
+CI job rather than in `project.commands.lint`. The preflight never spawns a
+listed ratchet, whatever this pass's lint did, and prints
+`⏭ <key> covered by CI (delivery.quality.ratchets.coveredByCi)`; the step's
+detail names the keys as `covered by CI: …`, never among the checks reported
+clean. A key in both lists is skipped as CI-covered.
+
+The value is declared, not derived: whether a required job runs a ratchet lives
+in workflow steps behind package-manager and task-runner indirection, and
+branch protection names a check, not what it executes. Mandrel does not verify
+the job exists, is required, or runs the ratchet, so a wrong declaration moves
+the finding from the handoff to CI. Close runs none of the standalone ratchets
+either way.
 
 #### `delivery.worktreeIsolation` — node_modules strategies
 

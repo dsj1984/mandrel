@@ -632,11 +632,14 @@ describe('story-handoff — ratchets covered by a whole-tree lint (Story #5964)'
 
   /** A harness whose config lists `coveredByLint`, recording progress lines. */
   function coveredHarness(coveredByLint = COVERED, opts = {}) {
+    return ratchetsHarness({ coveredByLint }, opts);
+  }
+
+  /** A harness whose config sets the whole `ratchets` block. */
+  function ratchetsHarness(ratchets, opts = {}) {
     const h = harness({
       cwd: allBaselines(),
-      config: configFor({
-        delivery: { quality: { ratchets: { coveredByLint } } },
-      }),
+      config: configFor({ delivery: { quality: { ratchets } } }),
       ...opts,
     });
     h.lines = [];
@@ -742,6 +745,77 @@ describe('story-handoff — ratchets covered by a whole-tree lint (Story #5964)'
     assert.equal(envelope.status, 'ready');
     assert.deepEqual(ratchetCalls(h.runCommand), []);
     assert.equal(coveredLines(h).length, STANDALONE_RATCHETS.length);
+  });
+
+  const ciLines = (h) =>
+    h.lines.filter((m) =>
+      / covered by CI \(delivery\.quality\.ratchets\.coveredByCi\)$/.test(m),
+    );
+  const CI = ['dead-exports', 'arch-cycles'];
+
+  test('coveredByCi AC-1/AC-2: listed ratchets never spawn, each prints one line and the summary names them apart', async () => {
+    const h = ratchetsHarness({ coveredByCi: CI });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.deepEqual(ratchetCalls(h.runCommand), [
+      'check-dead-exports.js --production',
+      'check-cyclomatic.js',
+    ]);
+    assert.deepEqual(
+      ciLines(h),
+      CI.map(
+        (k) => `⏭ ${k} covered by CI (delivery.quality.ratchets.coveredByCi)`,
+      ),
+    );
+    const preflight = envelope.steps.find((st) => st.name === 'preflight');
+    assert.match(
+      preflight.detail,
+      /; covered by CI: dead-exports, arch-cycles$/,
+    );
+    assert.doesNotMatch(preflight.detail.split(';')[0], /arch-cycles/);
+  });
+
+  test("coveredByCi AC-1: the skip holds whatever this pass's lint did", async () => {
+    const h = ratchetsHarness(
+      { coveredByCi: CI },
+      { outputs: { lint: { status: 1, stdout: 'lib/x.js: unused' } } },
+    );
+    const { exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    for (const call of ['check-dead-exports.js', 'check-arch-cycles.js']) {
+      assert.ok(!ratchetCalls(h.runCommand).includes(call));
+    }
+    assert.equal(ciLines(h).length, CI.length);
+  });
+
+  for (const [label, ratchets] of [
+    ['unset', {}],
+    ['empty', { coveredByCi: [] }],
+  ]) {
+    test(`coveredByCi AC-3: ${label} runs every seeded ratchet`, async () => {
+      const h = ratchetsHarness(ratchets);
+      await h.run();
+      assert.deepEqual(ratchetCalls(h.runCommand), Object.keys(RATCHET_KEYS));
+      assert.equal(ciLines(h).length, 0);
+    });
+  }
+
+  test('coveredByCi AC-3: a key in both lists is skipped as CI-covered', async () => {
+    const both = ratchetsHarness({
+      coveredByLint: COVERED,
+      coveredByCi: ['cyclomatic'],
+    });
+    const { envelope } = await both.run();
+    assert.deepEqual(ratchetCalls(both.runCommand), ['check-arch-cycles.js']);
+    assert.deepEqual(ciLines(both), [
+      '⏭ cyclomatic covered by CI (delivery.quality.ratchets.coveredByCi)',
+    ]);
+    assert.equal(coveredLines(both).length, 2);
+    const preflight = envelope.steps.find((st) => st.name === 'preflight');
+    assert.match(
+      preflight.detail,
+      /; covered by lint: dead-exports, dead-exports-production; covered by CI: cyclomatic$/,
+    );
   });
 });
 

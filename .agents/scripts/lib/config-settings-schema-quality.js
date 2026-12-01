@@ -35,6 +35,14 @@ const RATCHETS_SCHEMA = {
       description:
         "Standalone ratchets the handoff preflight skips once the same pass's whole-tree `lint` check exited 0. Each listed ratchet MUST be run, with the same arguments and over the whole repository, by the command `project.commands.lint` resolves to; mandrel cannot inspect that command, so this is the consumer's declaration. A lint that is absent, disabled, failing or narrowed to changed files covers nothing, and CI stays the backstop. Default `[]` runs every ratchet whose baseline is committed.",
     },
+    coveredByCi: {
+      type: 'array',
+      uniqueItems: true,
+      items: { type: 'string', enum: [...STANDALONE_RATCHET_KEYS] },
+      default: [],
+      description:
+        "Standalone ratchets the handoff preflight never runs because a required CI job already does. Unlike `coveredByLint` the skip does not depend on this pass's lint, and each skip is reported as covered by CI, never as passed. Mandrel cannot see what a CI job executes, so this is the consumer's declaration. A key in both lists is skipped as CI-covered. Default `[]` runs every ratchet whose baseline is committed.",
+    },
   },
   additionalProperties: false,
 };

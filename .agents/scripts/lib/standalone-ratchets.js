@@ -1,8 +1,9 @@
 /**
  * standalone-ratchets.js — CI's standalone ratchets, stated once. The handoff
  * preflight runs each whose baseline is committed, and the config schema's
- * `delivery.quality.ratchets.coveredByLint` enum is these keys, so neither can
- * gain a ratchet without the other. Imports nothing: the schema loads it.
+ * `delivery.quality.ratchets.coveredByLint` and `coveredByCi` enums are these
+ * keys, so neither can gain a ratchet without the other. Imports nothing:
+ * the schema loads it.
  */
 
 export const STANDALONE_RATCHETS = Object.freeze([

@@ -43,16 +43,6 @@ import {
  * @returns {Array<{ key: string, cmd: string, args: string[], gated?: boolean, deposit?: object }>}
  */
 function preflightChecks(ctx) {
-  const covered = new Set(getQuality(ctx.config).ratchets.coveredByLint);
-  const ratchets = STANDALONE_RATCHETS.filter((r) =>
-    fs.existsSync(path.join(ctx.cwd, r.baseline)),
-  ).map((r) => ({
-    key: r.key,
-    cmd: 'node',
-    args: [path.join(SCRIPTS_DIR, r.script), ...r.args],
-    gated: true,
-    coveredByLint: covered.has(r.key),
-  }));
   return [
     ...creditedPreflight(ctx),
     {
@@ -64,8 +54,23 @@ function preflightChecks(ctx) {
         `origin/${ctx.baseBranch}`,
       ],
     },
-    ...ratchets,
+    ...ratchetChecks(ctx),
   ];
+}
+
+/** Each standalone ratchet whose baseline is committed, with its covers. */
+function ratchetChecks(ctx) {
+  const { coveredByLint, coveredByCi } = getQuality(ctx.config).ratchets;
+  return STANDALONE_RATCHETS.filter((r) =>
+    fs.existsSync(path.join(ctx.cwd, r.baseline)),
+  ).map((r) => ({
+    key: r.key,
+    cmd: 'node',
+    args: [path.join(SCRIPTS_DIR, r.script), ...r.args],
+    gated: true,
+    coveredByLint: coveredByLint.includes(r.key),
+    coveredByCi: coveredByCi.includes(r.key),
+  }));
 }
 
 /**
@@ -140,7 +145,12 @@ export async function stepPreflight(ctx) {
       { cause: 'preflight-unresolved' },
     );
   }
-  const pass = { checks: [...fast, ...rest], lint: null, covered: [] };
+  const pass = {
+    checks: [...fast, ...rest],
+    lint: null,
+    covered: [],
+    ciCovered: [],
+  };
   const lane = await runFastLane(ctx, fast, pass);
   const rescore = lane.rescore ? [lane.rescore] : [];
   if (lane.findings.length > 0 && !ctx.reportAll) {
@@ -240,12 +250,14 @@ const RATCHET_KEYS = new Set([
 ]);
 
 /**
- * Runs one check unless this pass's lint covers it; records the lint result
- * and credits a passed check.
+ * Runs one check unless CI or this pass's lint covers it; records the lint
+ * result and credits a passed check. A CI-covered check is never spawned and
+ * earns no credit.
  *
  * @returns {Promise<{ check: string, detail: string, evidencePath?: string }|null>}
  */
 async function runPreflightCheck(ctx, check, pass, env) {
+  if (skipCiCovered(ctx, check, pass)) return null;
   const cover = lintCovers(check, pass);
   if (cover === 'covered') {
     pass.covered.push(check.key);
@@ -273,6 +285,17 @@ async function runPreflightCheck(ctx, check, pass, env) {
     raisedDuplicationSuffix(ctx, check, MAX_OFFENDING_LINES) +
     seatHint(ctx, check);
   return { check: check.key, detail, evidencePath: run.evidencePath };
+}
+
+/** Records and announces a CI-covered check; `true` when it was one. */
+function skipCiCovered(ctx, check, pass) {
+  if (!check.coveredByCi) return false;
+  pass.ciCovered.push(check.key);
+  ctx.progress(
+    'preflight',
+    `⏭ ${check.key} covered by CI (delivery.quality.ratchets.coveredByCi)`,
+  );
+  return true;
 }
 
 /**
@@ -311,12 +334,15 @@ function lintCovers(check, { checks, lint }) {
   return lint === 'passed' ? 'covered' : 'lint-failed';
 }
 
-/** The clean checks, then the ratchets lint covered, named apart. */
-function preflightSummary({ checks, covered }) {
-  const clean = checks.map((c) => c.key).filter((k) => !covered.includes(k));
-  const note =
-    covered.length > 0 ? `; covered by lint: ${covered.join(', ')}` : '';
-  return `${clean.join(', ')} clean${note}`;
+/** The clean checks, then the ratchets lint and CI covered, named apart. */
+function preflightSummary({ checks, covered, ciCovered }) {
+  const skipped = new Set([...covered, ...ciCovered]);
+  const clean = checks.map((c) => c.key).filter((k) => !skipped.has(k));
+  return `${clean.join(', ')} clean${coveredNote('lint', covered)}${coveredNote('CI', ciCovered)}`;
+}
+
+function coveredNote(label, keys) {
+  return keys.length > 0 ? `; covered by ${label}: ${keys.join(', ')}` : '';
 }
 
 /** A held `lint` waits for the post-seat checks; any other check credits now. */

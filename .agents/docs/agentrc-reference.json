@@ -227,7 +227,8 @@
         "enabled": true
       },
       "ratchets": {
-        "coveredByLint": []
+        "coveredByLint": [],
+        "coveredByCi": []
       },
       "requireBaselines": false
     },
