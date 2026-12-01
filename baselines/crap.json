@@ -476,6 +476,7 @@
       "emit": 2,
       "main": 3.01382567137005,
       "parseCsvPaths": 3,
+      "requireGateText": 2,
       "runBackstopMode": 5.474074074074075,
       "runGateMode": 4.001903243002718,
       "runLightGate": 1
@@ -5889,7 +5890,7 @@
     ".agents/scripts/lib/orchestration/light-suitability.js": {
       "<anon checkLightDiffBackstop/changedFiles.filter(f)#0>": 2,
       "<anon checkLightDiffBackstop/objections.map(objection)#0>": 1,
-      "<anon deriveUnwaivableRisk/shape.sensitiveClasses.filter(c)#0>": 2,
+      "<anon selectRefusingClasses/classes.filter(c)#0>": 1,
       "buildReceiptStoryTicket": 4,
       "checkLightDiffBackstop": 10,
       "deriveLightSuitability": 3,
@@ -5907,6 +5908,7 @@
       "resolveImplAdded": 4,
       "resolveLedgeredVerdict": 3,
       "resolveLightGateOutcome": 3,
+      "selectRefusingClasses": 2,
       "slugifyPrompt": 1,
       "toReceiptChanges": 5
     },

@@ -7,6 +7,7 @@
  * @module lib/orchestration/light-backstop
  */
 
+import { resolveCaptureBaseRef } from '../changed-files.js';
 import { gitSpawn } from '../git-utils.js';
 import { computeChangeSet } from './change-set.js';
 import { readNumstatRows, summarizeDiffMagnitude } from './diff-magnitude.js';
@@ -24,9 +25,12 @@ import { hasUncommittedWork } from './worktree-dirty.js';
 const EXIT_BACKSTOP_BLOCKED = 3;
 
 /**
+ * `baseRef` defaults to `origin/<baseBranch>`, the base handoff merges in.
+ *
  * @param {{
  *   storyId: number,
  *   baseRef?: string,
+ *   baseBranch?: string,
  *   cwd?: string,
  *   computeFn?: typeof computeChangeSet,
  *   readRowsFn?: typeof readNumstatRows,
@@ -38,12 +42,13 @@ const EXIT_BACKSTOP_BLOCKED = 3;
  */
 function runDiffBackstop({
   storyId,
-  baseRef = 'main',
+  baseBranch = 'main',
   cwd = process.cwd(),
+  gitFn = gitSpawn,
+  baseRef = resolveCaptureBaseRef({ baseBranch, cwd, gitSpawnFn: gitFn }).ref,
   computeFn = computeChangeSet,
   readRowsFn = readNumstatRows,
   dirtyProbeFn = hasUncommittedWork,
-  gitFn = gitSpawn,
   injectedRules,
 } = {}) {
   const headRef = `story-${storyId}`;

@@ -28,7 +28,8 @@ over-scope work silently.
 
 There is exactly **one gate** at prediction time, and it asks one question:
 does the predicted footprint trip an absolute **risk** rule? Two do — a path in
-a registered sensitive class, and a migration paired with its consumers — and
+a refusing sensitive class (`security`, `billing`, `data-migration`), and a
+migration paired with its consumers — and
 both are derived from the paths you name, not from anything you assert about
 the size of your own request.
 
@@ -40,7 +41,9 @@ nothing; Story #5344 deleted them. Every one was supplied by the same agent
 asking to proceed, so the axis and the answer had a single author.
 
 **Size is enforced where ground truth is available:** the diff backstop in
-step 4, against the actual committed change set. `LIGHT_DIFF_CEILINGS` —
+step 4, against the actual committed change set, measured as the three-dot
+diff `origin/<project.baseBranch>...story-<id>` (the local base branch only
+when the remote-tracking ref is absent). `LIGHT_DIFF_CEILINGS` —
 added implementation lines, a wider churn tripwire, and a file-sprawl
 tripwire — is the only size block on this path, and it reads a diff rather
 than a declaration.
@@ -57,23 +60,28 @@ cut a 1443-line file to 351 and was turned away at 1587 changed lines, then
 had to be recycled through `/mandrel-plan`. Deletions are not free, so
 `maxImplChurn` (5000, additions + deletions) still stops a mass removal.
 
-Sensitivity is the exception and stays absolute: a footprint touching an auth,
-crypto, billing, or migration class routes `full` however small or mechanical,
-at prediction time and again at the backstop. That one was never a ceiling and
-is not being loosened.
+Sensitivity is the exception and stays absolute for exactly three classes —
+`security`, `billing` and `data-migration` (`LIGHT_REFUSING_SENSITIVE_CLASSES`):
+a footprint touching one routes `full` however small or mechanical, at
+prediction time and again at the backstop. Every other sensitive class
+(`public-api`, `destructive-mutation`, `deploy-runtime`) proceeds light: its
+derived level is still `high`, so close still buys the deep review, exactly as
+on the planned path.
 
 ## Four invariants (do not skip one)
 
 1. **Risk gate.** The predicted footprint is judged by the shared risk
    machinery (`deriveStoryShape` / `deriveChangeLevel`) **and** a ledgered
-   verdict carrying a recorded reason.
-2. **Only risk and the ledger refuse.** An un-waivable risk rule (a
-   sensitive-path class, a migration span) or an unrecorded reason emits an
-   **`escalated` terminal envelope** (§ Escalation ends this path), attended or
-   not. Nothing else refuses at prediction time.
-3. **Diff-derived backstop.** After implementation the ACTUAL change set is
-   re-checked — the diff is the real scope signal — and an over-ceiling diff is
-   blocked rather than landed.
+   verdict carrying a recorded reason; a missing `--reason` is a usage error
+   (exit 1) — nothing is judged, so no envelope and no refusal is recorded.
+2. **Only risk refuses.** An un-waivable risk rule (a refusing sensitive-path
+   class, a migration span) emits an **`escalated` terminal envelope**
+   (§ Escalation ends this path), attended or not. Nothing else refuses at
+   prediction time.
+3. **Diff-derived backstop.** After the last implementation commit, before
+   the handoff, the ACTUAL change set is re-checked — the diff is the real
+   scope signal — and an over-ceiling diff is blocked before the suite, the
+   review and the push are paid.
 4. **Minimal receipt Story.** A `type::story` is authored inline so `refs #`,
    history, telemetry, and the `agent::executing → agent::done` state machine
    all survive.
@@ -115,17 +123,12 @@ Title the session `node .agents/scripts/session-title.js --event deliver-prompt 
    This is [`/mandrel-deliver`](../mandrel-deliver.md)'s worktree/branch/lease/label engine,
    invoked, not reimplemented.
 
-3. **Implement + self-eval + handoff.** `cd` into `workCwd`, implement the
-   change and commit on `story-<id>` with `(refs #<storyId>)`. Then the
-   skeleton-scored self-eval — `acceptance-eval.js --story <storyId> --init
-   --cwd <workCwd>`, fill every record, score it once
-   ([`deliver-story.md`](deliver-story.md) Step 1a) — followed by the one
-   tail command, `story-handoff.js --story <storyId> --cwd <workCwd>`: its
-   credited suite run is what close credits
-   ([`deliver-digest.md`](deliver-digest.md) § 5, unchanged here).
-   `fix-required` → fix, commit, re-run it.
+3. **Implement.** `cd` into `workCwd`, implement the change and commit on
+   `story-<id>` with `(refs #<storyId>)`.
 
-4. **Diff backstop.** Before close, re-check the ACTUAL diff:
+4. **Diff backstop.** After the last implementation commit and **before** the
+   handoff, re-check the ACTUAL diff, so an over-ceiling diff is refused
+   before the suite, the review and the push are paid:
 
    ```bash
    node .agents/scripts/deliver-light.js --backstop --story <storyId>
@@ -154,7 +157,18 @@ Title the session `node .agents/scripts/session-title.js --event deliver-prompt 
    it already carries the branch, the worktree, and the implementation, all of
    which are evidence the plan should read.
 
-5. **Close and land (same engine).** Exactly [`/mandrel-deliver`](../mandrel-deliver.md)'s close:
+   The backstop reads the three-dot diff against `origin/<base>`, so the
+   handoff's later base merge and baseline seat do not change its verdict.
+
+5. **Self-eval + handoff.** The skeleton-scored self-eval —
+   `acceptance-eval.js --story <storyId> --init --cwd <workCwd>`, fill every
+   record, score it once ([`deliver-story.md`](deliver-story.md) Step 1a) —
+   followed by the one tail command, `story-handoff.js --story <storyId>
+   --cwd <workCwd>`: its credited suite run is what close credits
+   ([`deliver-digest.md`](deliver-digest.md) § 5, unchanged here).
+   `fix-required` → fix, commit, re-run it.
+
+6. **Close and land (same engine).** Exactly [`/mandrel-deliver`](../mandrel-deliver.md)'s close:
 
    ```bash
    node .agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo>
@@ -166,8 +180,7 @@ Title the session `node .agents/scripts/session-title.js --event deliver-prompt 
 
 ## Escalation ends this path {#escalation-is-terminal}
 
-A refused gate — an un-ledgered verdict or an un-waivable risk rule, attended
-or unattended alike — emits a schema-validated `story-deliver-terminal`
+A refused gate — an un-waivable risk rule, attended or unattended alike — emits a schema-validated `story-deliver-terminal`
 envelope with **`status: "escalated"`**, `storyId: null`, and a `nextCommand`
 naming the `/mandrel-plan` invocation that owns the work.
 
@@ -186,8 +199,8 @@ You may run the `nextCommand` **in this same session**, and when you do, seed
 it deliberately:
 
 - hand `/mandrel-plan` the **original prompt** and the envelope's
-  `escalation.reasons` verbatim — the reasons name the risk class or the
-  missing ledger, which is planning input, not noise;
+  `escalation.reasons` verbatim — the reasons name the risk rule that
+  fired, which is planning input, not noise;
 - state plainly that the light path refused it, so the planning pass starts
   from "this is not small" rather than from the framing that produced the
   prompt.
