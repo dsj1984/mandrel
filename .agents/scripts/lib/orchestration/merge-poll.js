@@ -166,11 +166,8 @@ export const CHECKS_FAILED_CLASS = 'checks-failed';
  * @param {string} [evidencePath]
  * @returns {string}
  */
-export function formatChecksFailedReason(prProbe, evidencePath, conclusion) {
-  const what = conclusion
-    ? `concluded ${conclusion}, an infrastructure red to rerun per ci-remediation.md`
-    : 'failed';
-  return `a required check ${what} (mergeStateStatus=${prProbe?.mergeStateStatus ?? 'n/a'}${evidencePath ? `, evidence=${evidencePath}` : ''})`;
+export function formatChecksFailedReason(prProbe, evidencePath) {
+  return `a required check failed (mergeStateStatus=${prProbe?.mergeStateStatus ?? 'n/a'}${evidencePath ? `, evidence=${evidencePath}` : ''})`;
 }
 
 /**
@@ -461,20 +458,33 @@ export function decideMergeWaitFailFast({
   if (!failingChecksBlockMerge(probe)) {
     return keepPolling(0);
   }
-  const evidence = probe?.requiredRunEvidence;
-  if (evidence && requiredCheckFailedBlocksMerge(probe)) {
-    return checksFailedVerdict(probe, 'per-run', 0);
-  }
-  const infra = evidence?.requiredRunInfraConclusion;
-  if (evidence && !infra) {
-    // In flight, only non-required red, or review owns BLOCKED: keep polling.
-    return keepPolling(0);
+  if (probe?.requiredRunEvidence) {
+    if (requiredCheckFailedBlocksMerge(probe)) {
+      return checksFailedVerdict(probe, 'per-run', 0);
+    }
+    return decideInfraFailFast(probe, consecutiveRequiredFailSnapshots);
   }
   const next = consecutiveRequiredFailSnapshots + 1;
   if (next >= 2 && !reviewOwnsBlockedState(probe)) {
-    return checksFailedVerdict(probe, 'consecutive-probe', next, infra);
+    return checksFailedVerdict(probe, 'consecutive-probe', next);
   }
   return keepPolling(next);
+}
+
+/**
+ * A required check settled on an infrastructure conclusion fails fast on its
+ * confirming probe; anything else with per-run evidence (in flight, only
+ * non-required red, review owns `BLOCKED`) keeps polling.
+ */
+function decideInfraFailFast(probe, consecutiveRequiredFailSnapshots) {
+  const conclusion = probe.requiredRunEvidence.requiredRunInfraConclusion;
+  if (!conclusion || reviewOwnsBlockedState(probe)) return keepPolling(0);
+  const next = consecutiveRequiredFailSnapshots + 1;
+  if (next < 2) return keepPolling(next);
+  return {
+    ...checksFailedVerdict(probe, 'consecutive-probe', next),
+    reason: `a required check concluded ${conclusion}, an infrastructure red to rerun per ci-remediation.md (mergeStateStatus=${probe.mergeStateStatus}, evidence=consecutive-probe)`,
+  };
 }
 
 function keepPolling(consecutiveRequiredFailSnapshots) {
@@ -485,14 +495,13 @@ function checksFailedVerdict(
   probe,
   evidencePath,
   consecutiveRequiredFailSnapshots,
-  conclusion,
 ) {
   return {
     failFast: true,
     consecutiveRequiredFailSnapshots,
     evidencePath,
     blockClass: CHECKS_FAILED_CLASS,
-    reason: formatChecksFailedReason(probe, evidencePath, conclusion),
+    reason: formatChecksFailedReason(probe, evidencePath),
     prProbe: { ...probe, evidencePath },
   };
 }

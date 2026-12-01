@@ -219,11 +219,15 @@ export async function readProbeRunEvidence({
   if (names instanceof Set && Array.isArray(rollup) && rollup.length > 0) {
     return deriveAttributedEvidence(rollup, names);
   }
+  return deriveUnscopedEvidence(rollup);
+}
+
+/** The unscoped rule: any run in flight may be the re-run, so none may be. */
+function deriveUnscopedEvidence(rollup) {
   const evidence = deriveRequiredRunEvidence(rollup);
   if (!evidence) return null;
   return {
     ...evidence,
-    // Unscoped, any run in flight may be the re-run, so none may be.
     requiredRunInfraConclusion: evidence.requiredRunInFlight
       ? null
       : deriveSettledInfraConclusion(rollup, () => true),
