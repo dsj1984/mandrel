@@ -318,6 +318,34 @@ export function buildStoriesEnvelope({
 }
 
 /**
+ * The provider with each ticket read once per resolve, plus `ticketTitle`,
+ * which answers from those reads and throws for a ticket never read.
+ *
+ * @param {object} provider
+ * @returns {object}
+ */
+export function withTicketCache(provider) {
+  const tickets = new Map();
+  const cached = Object.create(provider);
+  cached.getTicket = (id) => {
+    if (!tickets.has(id)) tickets.set(id, provider.getTicket(id));
+    return tickets.get(id);
+  };
+  cached.ticketTitle = (id) => readTitle(tickets.get(Number(id)));
+  return cached;
+}
+
+/**
+ * @param {Promise<object|null>|undefined} read
+ * @returns {Promise<string>}
+ */
+async function readTitle(read) {
+  const title = (await read)?.title;
+  if (typeof title !== 'string') throw new Error('no fetched ticket title');
+  return title;
+}
+
+/**
  * Expands `A-B` ranges; shared with `stories-wave-tick.js --stories`.
  *
  * @param {string|undefined} raw

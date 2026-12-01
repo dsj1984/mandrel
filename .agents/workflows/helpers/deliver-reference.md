@@ -238,9 +238,7 @@ Two rules keep this honest:
 
 `--yes` is deliberately **absent** from the table. It is not an intent an
 operator expresses; it is a runner asserting *nobody is at the keyboard*, and
-it changes fail-closed behavior (it is what turns the unplanned path's
-over-scope stop into an `escalated` terminal envelope, and what auto-proceeds
-`/mandrel-plan`'s gates). Cron, `/loop`, and headless dispatch set it. An attended run
+it changes fail-closed behavior (it auto-proceeds `/mandrel-plan`'s gates). Cron, `/loop`, and headless dispatch set it. An attended run
 never does, however the operator phrases their impatience.
 
 ## Operator-merge implies no-wait

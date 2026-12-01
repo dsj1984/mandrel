@@ -82,9 +82,9 @@ One branch, one PR to `main`, commits against the inline `acceptance[]` /
 
 **Coordination events.** Init, `acceptance-eval.js`, `story-handoff.js` and
 close each print the events pertinent to the Story on stderr and carry them
-as `coordination` in their envelope. They inform; nothing gates on them. At
-each commit checkpoint run `coordination.js inbox --story <storyId>` and
-apply [`story-worker.md`](../../agents/story-worker.md) § Coordination events
+as `coordination` in their envelope: that is the inbox, and nothing gates on
+it. Act on a pertinent event per
+[`story-worker.md`](../../agents/story-worker.md) § Coordination events
 ([runbook](../../docs/runbooks/coordination-channel.md)).
 
 ### Step 1a — Bounded acceptance self-eval loop (**required**)

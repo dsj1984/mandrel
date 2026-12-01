@@ -110,8 +110,8 @@ exit code, a status, a label or a gate outcome.
 | `plan-persist.js` | Publishes one `plan-change` event per created or rewritten Story whose declared footprint shares a concrete path with another open `agent::executing` Story, naming those Stories and paths. `--dry-run` publishes nothing. |
 
 A failed `landed` publish is logged and swallowed; a failed `plan-change`
-publish is a persist warning. A delivering agent also runs `inbox` at each
-commit checkpoint and publishes `decision` itself: the rule is in
+publish is a persist warning. A delivering agent reads those envelopes as its
+inbox and publishes `decision` itself: the rule is in
 [`story-worker.md`](../../agents/story-worker.md) § Coordination events.
 
 ## The orchestrator

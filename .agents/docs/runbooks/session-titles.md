@@ -74,7 +74,10 @@ A delivery retitles on every stage change, not only at its end:
   same session carries on, it retitles before its next command: `landing`
   when it resumes inside close, `deliver` before it. A `deliver-run.js` beat
   carries the `deliver` command on the first beat after a block clears.
-  Re-invoking `/mandrel-deliver` titles `deliver` at the start, as always.
+  Re-invoking `/mandrel-deliver` titles `deliver` at the start, as always:
+  the `resolve-stories.js` envelope carries that title as `sessionTitle`,
+  built by the same function from the tickets it already read, or `null`
+  when it could not build one.
 - **Only on a change.** A beat's `sessionTitle` is null unless the stage
   changes, so a run is not renamed every beat: `delivered` and `blocked`
   while they hold, `landing` on the beat that hands back a one-Story close,

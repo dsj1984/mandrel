@@ -227,24 +227,41 @@ async function boundedLookup(lookup, timeoutMs) {
 }
 
 /**
- * The summary: an id event's normalised ticket title, else the given text.
+ * The title object for one event: `{ title, apply: true }`, or
+ * `{ title: null, apply: false, reason: 'disabled' }` when titles are off.
+ * `lookupTitle` returns an id event's raw ticket title; it decides what a
+ * failed lookup means, so the CLI bounds it and the resolve envelope lets it
+ * throw.
  *
- * @param {{ ids: string[] | null, text: string }} parsed
- * @param {object} config resolved config
- * @param {{ lookupTitleImpl: typeof lookupTicketTitle, lookupTimeoutMs: number }} lookup
- * @returns {Promise<string>}
+ * @param {{ event?: string, ids?: string, summary?: string, lens?: string }} values
+ * @param {{ config: object, lookupTitle: (id: string) => Promise<string|null> }} deps
+ * @returns {Promise<{ title: string|null, apply: boolean, reason?: string }>}
+ * @throws {Error} a usage error for an unknown event or a wrong input
  */
-async function resolveSummary(
-  parsed,
-  config,
-  { lookupTitleImpl, lookupTimeoutMs },
-) {
-  if (!parsed.ids) return parsed.text;
-  const raw = await boundedLookup(
-    () => lookupTitleImpl(parsed.ids[0], config),
-    lookupTimeoutMs,
-  );
-  return normaliseTicketTitle(raw);
+async function buildSessionTitle(values, { config, lookupTitle }) {
+  const parsed = parseEvent(values);
+  if (!getDeliveryRouting(config).sessionTitles) {
+    return { title: null, apply: false, reason: 'disabled' };
+  }
+  const summary = parsed.ids
+    ? normaliseTicketTitle(await lookupTitle(parsed.ids[0]))
+    : parsed.text;
+  return { title: fit(parsed, summary), apply: true };
+}
+
+/**
+ * The `deliver` title for a resolved id set, or null when it cannot be built.
+ *
+ * @param {number[]} ids
+ * @param {object} config resolved config
+ * @param {(id: string) => Promise<string|null>} lookupTitle
+ * @returns {Promise<object|null>}
+ */
+export function openingTitle(ids, config, lookupTitle) {
+  return buildSessionTitle(
+    { event: 'deliver', ids: ids.join(',') },
+    { config, lookupTitle },
+  ).catch(() => null);
 }
 
 /**
@@ -268,9 +285,9 @@ export async function runSessionTitle(
     stderr = process.stderr,
   } = {},
 ) {
-  let parsed;
+  let values;
   try {
-    const { values } = parseArgs({
+    ({ values } = parseArgs({
       args: argv,
       options: {
         event: { type: 'string' },
@@ -281,25 +298,19 @@ export async function runSessionTitle(
       },
       strict: true,
       allowPositionals: false,
-    });
-    parsed = parseEvent(values);
+    }));
+    parseEvent(values);
   } catch (err) {
     stderr.write(`[session-title] ${err.message}\n\n${HELP}`);
     return 2;
   }
   const config = resolveConfigImpl();
-  if (!getDeliveryRouting(config).sessionTitles) {
-    stdout.write(
-      `${JSON.stringify({ title: null, apply: false, reason: 'disabled' })}\n`,
-    );
-    return 0;
-  }
-  const summary = await resolveSummary(parsed, config, {
-    lookupTitleImpl,
-    lookupTimeoutMs,
+  const result = await buildSessionTitle(values, {
+    config,
+    lookupTitle: (id) =>
+      boundedLookup(() => lookupTitleImpl(id, config), lookupTimeoutMs),
   });
-  const title = fit(parsed, summary);
-  stdout.write(`${JSON.stringify({ title, apply: true })}\n`);
+  stdout.write(`${JSON.stringify(result)}\n`);
   return 0;
 }
 

@@ -39,6 +39,7 @@ import {
   readNativeEdges,
   runResolveStories,
 } from '../../.agents/scripts/resolve-stories.js';
+import { runSessionTitle } from '../../.agents/scripts/session-title.js';
 import { parseDag } from '../../.agents/scripts/stories-wave-tick.js';
 
 const REPO = { owner: 'dsj1984', repo: 'mandrel', issueNumber: 4534 };
@@ -1201,5 +1202,97 @@ describe('the agent::* dispatch guard', () => {
       { provider, config, stdout: { write: (s) => written.push(s) } },
     );
     assert.equal(JSON.parse(written.join('')).stories[0].id, 101);
+  });
+});
+
+describe('sessionTitle — the opening title rides the resolve envelope', () => {
+  const CONFIG = { github: { owner: 'dsj1984', repo: 'mandrel' } };
+  const issues = new Map([
+    [101, issue({ title: 'feat(x): First Story title (refs #101)' })],
+    [102, issue({ number: 102, title: 'Second Story' })],
+    [
+      200,
+      {
+        number: 200,
+        title: 'The container Epic',
+        labels: [{ name: 'type::epic' }],
+        state: 'open',
+        body: '## Stories\n\n- [ ] #101\n- [ ] #102\n',
+      },
+    ],
+  ]);
+
+  async function resolve(ids, { provider: over = {}, config = CONFIG } = {}) {
+    const reads = [];
+    const provider = {
+      getTicket: async (id) => {
+        reads.push(id);
+        return issues.get(Number(id)) ?? null;
+      },
+      _gh: makeDependenciesGh([]),
+      ...over,
+    };
+    const chunks = [];
+    const code = await runResolveStories(
+      { ids, native: false },
+      { provider, config, stdout: { write: (s) => chunks.push(s) } },
+    );
+    return { code, reads, envelope: JSON.parse(chunks.join('')) };
+  }
+
+  async function cliTitle(ids) {
+    let out = '';
+    await runSessionTitle(
+      { argv: ['--event', 'deliver', '--ids', ids] },
+      {
+        resolveConfigImpl: () => CONFIG,
+        lookupTitleImpl: async (id) => issues.get(Number(id))?.title ?? null,
+        stdout: { write: (s) => (out += s) },
+      },
+    );
+    return JSON.parse(out);
+  }
+
+  for (const ids of ['101', '101,102', '200']) {
+    it(`equals session-title.js --event deliver --ids ${ids}`, async () => {
+      const { code, envelope } = await resolve(ids);
+      assert.equal(code, 0);
+      assert.ok(envelope.sessionTitle?.title, 'a title was built');
+      assert.deepEqual(envelope.sessionTitle, await cliTitle(ids));
+    });
+  }
+
+  it('reuses the fetched records: no ticket is read twice', async () => {
+    const { reads } = await resolve('200');
+    assert.equal(reads.length, new Set(reads).size);
+  });
+
+  it('a lookup failure yields null and leaves the rest unchanged', async () => {
+    const good = await resolve('101');
+    const failed = await resolve('101', {
+      provider: {
+        getTicket: async (id) => {
+          const { title: _drop, ...rest } = issues.get(Number(id));
+          return rest;
+        },
+      },
+    });
+    assert.equal(failed.code, good.code);
+    assert.equal(failed.envelope.sessionTitle, null);
+    const { sessionTitle: _a, ...restGood } = good.envelope;
+    const { sessionTitle: _b, ...restFailed } = failed.envelope;
+    restGood.stories[0].title = '';
+    assert.deepEqual(restFailed, restGood);
+  });
+
+  it('carries the disabled object when titles are off', async () => {
+    const { envelope } = await resolve('101', {
+      config: { ...CONFIG, delivery: { routing: { sessionTitles: false } } },
+    });
+    assert.deepEqual(envelope.sessionTitle, {
+      title: null,
+      apply: false,
+      reason: 'disabled',
+    });
   });
 });
