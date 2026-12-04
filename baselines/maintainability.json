@@ -1812,7 +1812,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js",
-      "mi": 97.064
+      "mi": 97.717
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/soft-findings.js",
@@ -1845,6 +1845,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/supersede-ops.js",
       "mi": 99.355
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/plan-persist/verify-flag-repair.js",
+      "mi": 107.702
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/wave-collision-gate.js",
@@ -2404,7 +2408,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/verify-credit.js",
-      "mi": 97.277
+      "mi": 98.065
     },
     {
       "path": ".agents/scripts/lib/orchestration/worktree-dirty.js",

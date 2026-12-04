@@ -5,7 +5,8 @@
  * manufactures a pass.
  */
 
-import { globSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { spawnChild } from '../child-exec.js';
 import { resolveTestGateArgv } from '../close-validation/commands.js';
@@ -19,6 +20,7 @@ import {
 } from '../coverage-capture-passes.js';
 import { gitSpawn } from '../git-utils.js';
 import { hasNpmScript, readPackageScripts } from '../npm-scripts.js';
+import { TEST_RUNNER_FLAGS } from '../test-runner-contract.js';
 import {
   hashCommandConfig,
   shouldSkip,
@@ -329,10 +331,19 @@ export function classifyVerifyEntries(entries) {
 
 const unquote = (token) => token.replace(/^(['"])(.*)\1$/, '$2');
 
+const MODULE_MOCK_FLAG = TEST_RUNNER_FLAGS.find((flag) =>
+  flag.endsWith('module-mocks'),
+);
+
+const GLOB_CHARS = /[*?[\]{}]/;
+
 /** Runner and test paths of a simple `vitest run` / `node --test`, else null. */
 function extractTestPaths(command) {
   if (COMPOUND_SHELL.test(command)) return null;
-  const tokens = command.split(' ').map(unquote);
+  const tokens = command
+    .split(' ')
+    .map(unquote)
+    .filter((token, i) => i !== 1 || token !== MODULE_MOCK_FLAG);
   let runner = 'node';
   let start = 2;
   if (tokens[0] !== 'node' || tokens[1] !== '--test') {
@@ -350,6 +361,36 @@ function extractTestPaths(command) {
     else if (VALUE_FLAGS.has(tokens[i])) i += 1;
   }
   return { runner, paths };
+}
+
+/** A glob or unreadable path counts as not using `mock.module`. */
+function usesModuleMocks(testPath, cwd) {
+  if (GLOB_CHARS.test(testPath)) return false;
+  try {
+    return readFileSync(path.resolve(cwd, testPath), 'utf8').includes(
+      'mock.module',
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Insert the module-mocks flag after `node` in a `node --test` command that
+ * lacks it and names a file using `mock.module`: the flag is refused in
+ * NODE_OPTIONS. Any other command comes back unchanged.
+ *
+ * @param {string} command
+ * @param {string} cwd Test paths resolve against it.
+ * @returns {string}
+ */
+export function withModuleMockFlag(command, cwd) {
+  const text = String(command ?? '').trim();
+  const selection = extractTestPaths(text.replace(/\s+/g, ' '));
+  if (selection?.runner !== 'node') return text;
+  if (text.split(/\s+/).includes(MODULE_MOCK_FLAG)) return text;
+  if (!selection.paths.some((p) => usesModuleMocks(p, cwd))) return text;
+  return text.replace(/^node\s/, `node ${MODULE_MOCK_FLAG} `);
 }
 
 /** @param {string} pattern @param {string} cwd @returns {number} */
@@ -409,7 +450,10 @@ export function runScopedVerifyEntry(command, { cwd }, deps = {}) {
   const selection = extractTestPaths(command);
   const count = selection?.runner === 'vitest' ? listVitestImpl : globImpl;
   const deadPaths = (selection?.paths ?? []).filter((p) => count(p, cwd) < 1);
-  const exitCode = deadPaths.length > 0 ? null : spawnImpl(command, cwd);
+  const exitCode =
+    deadPaths.length > 0
+      ? null
+      : spawnImpl(withModuleMockFlag(command, cwd), cwd);
   return {
     command,
     exitCode,

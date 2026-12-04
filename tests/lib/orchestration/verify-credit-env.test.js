@@ -8,7 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { runScopedVerifyEntry } from '../../../.agents/scripts/lib/orchestration/verify-credit.js';
+import {
+  runScopedVerifyEntry,
+  withModuleMockFlag,
+} from '../../../.agents/scripts/lib/orchestration/verify-credit.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 const PLANTED = {
@@ -22,6 +25,8 @@ const PLANTED = {
   mandrel_test_credential_file: 'planted',
 };
 const KEPT = 'MANDREL_TEST_PLAIN_VALUE';
+// Interpolated so the mock.module ratchet does not count this fixture as a user.
+const MOCK_CALL = 'mock.module';
 
 describe('runScopedVerifyEntry — child environment', () => {
   const saved = {};
@@ -75,5 +80,56 @@ describe('runScopedVerifyEntry — child environment', () => {
 
     assert.deepEqual([pass.exitCode, pass.outcome], [0, 'pass']);
     assert.deepEqual([fail.exitCode, fail.outcome], [1, 'fail']);
+  });
+});
+
+describe('runScopedVerifyEntry — module-mocks flag', () => {
+  const FLAG = '--experimental-test-module-mocks';
+  let dir;
+
+  before(() => {
+    dir = makeTempDir('mandrel-verify-mocks-');
+    fs.writeFileSync(
+      path.join(dir, 'mocks.test.mjs'),
+      "import { test } from 'node:test';\n" +
+        `test('mocks', (t) => { t.${MOCK_CALL}('node:os', {}); });\n`,
+    );
+    fs.writeFileSync(path.join(dir, 'plain.test.mjs'), '// no mocks\n');
+  });
+
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('AC-2: spawns a mock.module file with the flag after node and passes', () => {
+    const written = 'node --test mocks.test.mjs';
+    const spawned = [];
+    const seen = runScopedVerifyEntry(
+      written,
+      { cwd: dir },
+      {
+        spawnImpl: (command) => {
+          spawned.push(command);
+          return 0;
+        },
+      },
+    );
+    assert.deepEqual(spawned, [`node ${FLAG} --test mocks.test.mjs`]);
+    assert.equal(seen.command, written, 'the evidence key stays as written');
+
+    const real = runScopedVerifyEntry(written, { cwd: dir });
+    assert.deepEqual([real.exitCode, real.outcome], [0, 'pass']);
+  });
+
+  it('AC-3: leaves flagged, non-node, mock-free, glob and unreadable commands unchanged', () => {
+    for (const command of [
+      `node --test ${FLAG} mocks.test.mjs`,
+      `node ${FLAG} --test mocks.test.mjs`,
+      'npx vitest run mocks.test.mjs',
+      'node mocks.test.mjs',
+      'node --test plain.test.mjs',
+      "node --test 'mocks*.test.mjs'",
+      'node --test missing.test.mjs',
+    ]) {
+      assert.equal(withModuleMockFlag(command, dir), command);
+    }
   });
 });
