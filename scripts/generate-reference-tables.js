@@ -291,16 +291,11 @@ export function renderRegions() {
   };
 }
 
-async function main(argv = process.argv.slice(2)) {
-  const { values } = parseArgs({
-    args: argv,
-    options: {
-      check: { type: 'boolean', default: false },
-      root: { type: 'string' },
-    },
-    allowPositionals: false,
-  });
-  const root = values.root ? path.resolve(values.root) : REPO_ROOT;
+const CLI_OPTIONS = { root: { type: 'string' }, check: { type: 'boolean' } };
+
+async function main() {
+  const { values } = parseArgs({ options: CLI_OPTIONS });
+  const root = path.resolve(values.root ?? REPO_ROOT);
   const stale = [];
   for (const [rel, regions] of Object.entries(renderRegions())) {
     const docPath = path.join(root, rel);
