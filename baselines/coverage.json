@@ -4887,6 +4887,12 @@
       "functions": 100
     },
     {
+      "path": "lib/migrations/steps/2.136.0-retire-code-review-autofix-severity.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js",
       "lines": 100,
       "branches": 92.11,
