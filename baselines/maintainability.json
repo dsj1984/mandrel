@@ -1847,6 +1847,10 @@
       "mi": 99.355
     },
     {
+      "path": ".agents/scripts/lib/orchestration/plan-persist/verify-flag-repair.js",
+      "mi": 107.702
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/plan-persist/wave-collision-gate.js",
       "mi": 113.557
     },
