@@ -1,9 +1,7 @@
 # Application Security Baseline
 
 Non-negotiable security MUSTs — the SSOT for security taxonomy, inviolable
-per [`.agents/instructions.md` § 1.K](../instructions.md). The companion skill
-[`core/security-and-hardening`](../skills/core/security-and-hardening/SKILL.md)
-shows **how** to apply them.
+per [`.agents/instructions.md` § 1.K](../instructions.md).
 
 ## Input Validation
 

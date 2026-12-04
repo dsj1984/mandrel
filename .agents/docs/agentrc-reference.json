@@ -250,7 +250,6 @@
           "optional": true
         }
       ],
-      "autoFixSeverity": "medium",
       "invokeTimeoutMs": 600000,
       "maxChunkChars": 80000,
       "onNoVerdict": "report"

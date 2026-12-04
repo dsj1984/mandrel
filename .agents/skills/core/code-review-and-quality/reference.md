@@ -1,32 +1,15 @@
 # Code Review and Quality — Reference (on-demand)
 
-**Read this when** a task engages one of the sections below and the Policy
-Capsule in [`SKILL.md`](SKILL.md) does not settle it on its own. The capsule is
-the contract; this file is the reference material behind it. The generic
-five-axis review method, change-sizing heuristics, and review-etiquette prose
-are frontier-known and are not reproduced here — this file keeps the two
-project-specific contracts: the finding-severity table and the measured
-post-green refactor pass.
-
-## Finding-Severity Table
-
-Label every review comment with its severity so the author knows what's
-required vs. optional — this prevents authors from treating all feedback as
-mandatory:
-
-| Prefix                        | Meaning            | Author Action                                           |
-| ----------------------------- | ------------------ | ------------------------------------------------------- |
-| _(no prefix)_                 | Required change    | Must address before merge                               |
-| **Critical:**                 | Blocks merge       | Security vulnerability, data loss, broken functionality |
-| **Nit:**                      | Minor, optional    | Author may ignore — formatting, style preferences       |
-| **Optional:** / **Consider:** | Suggestion         | Worth considering but not required                      |
-| **FYI**                       | Informational only | No action needed — context for future reference         |
+**Read this when** a `delivery.refactorStage` pass or a measured refactor
+engages the steps below and the Policy Capsule in [`SKILL.md`](SKILL.md) does
+not settle it on its own. The capsule is the contract; this file is the
+procedure behind it.
 
 ## Post-Green Refactor Pass
 
-Review's sibling discipline is the **behaviour-preserving refactor** that drives
-CRAP (Change Risk Anti-Patterns) and duplication down _after_ the code is green
-— the pass wired in as the opt-in `delivery.refactorStage` checkpoint. It
+The **behaviour-preserving refactor** drives CRAP (Change Risk Anti-Patterns)
+and duplication down _after_ the code is green — the pass wired in as the
+opt-in `delivery.refactorStage` checkpoint. It
 optimises for the measured CRAP and duplication axes the baselines ratchet, not
 for subjective readability, and it never runs from red.
 

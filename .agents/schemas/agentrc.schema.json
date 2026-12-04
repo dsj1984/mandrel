@@ -1587,12 +1587,6 @@
                 }
               ]
             },
-            "autoFixSeverity": {
-              "type": "string",
-              "enum": ["high", "medium"],
-              "description": "Severity threshold for on-branch remediation in /mandrel-deliver Phase 5 (code-review). `medium` (default) routes 🔴/🟠/🟡 findings into the host-LLM focused-fix routing (Mediums batched per lens: one commit per lens, a single validation + rescan at the end) while 🟢 suggestions still graduate to follow-up issues; `high` reproduces the pre-4399 Critical/High-only routing. Hard cutover — no back-compat flag.",
-              "default": "medium"
-            },
             "sensitivePaths": {
               "type": "object",
               "description": "The project's own sensitive-path classes, merged additively over the shipped `audit-rules.json` `sensitivePaths`: a class named like a shipped one appends its patterns to it, a new name adds a class, and no shipped class or pattern can be removed or narrowed. A changed file matching any class derives a `high` change level, which drives both code-review depth (`deep`, never `light`) and plan-time routing. Patterns are globs matched with `dot: true`.",
@@ -1777,7 +1771,7 @@
                 "required": ["cmd"],
                 "additionalProperties": false
               },
-              "description": "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here installs the comment-citation checker, which then owns that rule in the held review and the review cap (see helpers/code-review.md). Default [] runs only the compare first.",
+              "description": "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here installs the comment-citation checker, which then owns that rule in the held review and the review cap (the reviewer prompt in `.agents/scripts/lib/orchestration/review-providers/code-review.js`). Default [] runs only the compare first.",
               "default": []
             },
             "postSeatChecks": {

@@ -270,8 +270,7 @@ Human reviewers should **keep using the main checkout** — not a worktree:
 - Each Story's diff is reviewed on its PR on GitHub (`story-<id>` → `main`);
   no local branch accumulates a cumulative diff for review.
 - Opening a worktree in an IDE can mislead: the working directory looks like the
-  main repo but carries a different HEAD. The main checkout is the canonical
-  place to run the `helpers/code-review.md` procedure.
+  main repo but carries a different HEAD. Review from the main checkout.
 - `git worktree list --porcelain` on the main checkout enumerates any still
   in-flight story worktrees if you need to inspect one — prefer read-only
   operations (`git log`, `git show`) when you do.
