@@ -12,7 +12,7 @@ import { before, describe, it } from 'node:test';
 
 import { listChangedFilesForFormatGate } from '../../../.agents/scripts/lib/close-validation/commands.js';
 import { gitSync } from '../../../.agents/scripts/lib/git-utils.js';
-import { listChangedFiles } from '../../../.agents/scripts/lib/orchestration/story-close/format-autofix.js';
+import { runScopedFormatAutofix } from '../../../.agents/scripts/lib/orchestration/story-close/format-autofix.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 let root;
@@ -43,13 +43,23 @@ describe('format gate scope excludes deleted paths', () => {
     assert.deepEqual(files.sort(), ['added.json', 'keep.js']);
   });
 
-  it('the scoped autofix list omits a deleted .js path', () => {
-    const files = listChangedFiles({
+  it('the scoped autofix never hands a deleted .js path to the formatter', () => {
+    const formatterCalls = [];
+    const out = runScopedFormatAutofix({
       cwd: root,
+      storyId: 1,
       baseBranch: 'main',
       storyBranch: 'story-1',
-      git: (args, opts) => execFileSync('git', args, opts),
+      logger: { info: () => {}, warn: () => {} },
+      gitSync: (args, opts) => execFileSync('git', args, opts),
+      spawnSync: (_file, args) => {
+        formatterCalls.push(args);
+        return '';
+      },
     });
-    assert.deepEqual(files.sort(), ['added.json', 'keep.js']);
+    assert.equal(out.ran, true);
+    assert.equal(formatterCalls.length, 1);
+    assert.ok(formatterCalls[0].includes('keep.js'));
+    assert.ok(!formatterCalls[0].includes('gone.js'));
   });
 });

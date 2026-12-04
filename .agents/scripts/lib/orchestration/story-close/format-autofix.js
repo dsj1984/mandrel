@@ -111,13 +111,21 @@ export function commitDirtyPaths({ cwd, git, subject, paths }) {
 }
 
 /**
- * Files changed (not deleted) in `baseBranch...storyBranch`, bridging the local
+ * Files changed in `baseBranch...storyBranch`, bridging the local
  * `(args, opts)` git interface to the `gitSpawn` shape `diffNameOnly` takes.
  *
- * @param {{ cwd: string, baseBranch: string, storyBranch: string, git: Function }} opts
+ * `diffFilter: 'd'` drops deleted paths, which a formatter cannot read.
+ *
+ * @param {{ cwd: string, baseBranch: string, storyBranch: string, git: Function, diffFilter?: string }} opts
  * @returns {string[]}
  */
-export function listChangedFiles({ cwd, baseBranch, storyBranch, git }) {
+export function listChangedFiles({
+  cwd,
+  baseBranch,
+  storyBranch,
+  git,
+  diffFilter,
+}) {
   const gitSpawn = (_cwd, ...args) => {
     try {
       const stdout = git(args, {
@@ -136,7 +144,7 @@ export function listChangedFiles({ cwd, baseBranch, storyBranch, git }) {
   };
   return diffNameOnly({
     range: `${baseBranch}...${storyBranch}`,
-    diffFilter: 'd',
+    diffFilter,
     cwd,
     gitSpawn,
   });
@@ -203,6 +211,7 @@ export function runScopedFormatAutofix({
     baseBranch,
     storyBranch,
     git,
+    diffFilter: 'd',
   });
   if (changed.length === 0) {
     logger.info?.(
