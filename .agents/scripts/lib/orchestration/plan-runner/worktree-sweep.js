@@ -20,12 +20,12 @@ import { NOOP_LOGGER } from '../../Logger.js';
 import { AGENT_LABELS } from '../../label-constants.js';
 import { concurrentMap } from '../../util/concurrent-map.js';
 import { canonicalPath } from '../../worktree/canonical-path.js';
-import { parseWorktreePorcelain, samePath } from '../../worktree/inspector.js';
 import { forceDrainPendingCleanup } from '../../worktree/lifecycle/force-drain.js';
 import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
 } from '../../worktree/lifecycle/reap.js';
+import { parseWorktreePorcelain, samePath } from '../../worktree-manager.js';
 
 const TICKET_READ_CONCURRENCY = 8;
 

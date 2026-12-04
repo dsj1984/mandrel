@@ -62,6 +62,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 import {
   assertDocMentions,
   assertDocOmits,
@@ -378,26 +379,6 @@ function scriptsWithUsageDescriptor() {
     .sort();
 }
 
-/**
- * Strip block and line comments.
- *
- * Load-bearing, not tidiness. The very comment explaining why a parser passes
- * `allowNegative` contains the token `allowNegative`, so an un-stripped scan
- * accepts prose as proof: deleting the real option leaves the explanation
- * behind and the arm still passes. The mutation check in this suite is what
- * surfaced that — the guard has to read code, not documentation.
- *
- * @param {string} src
- * @returns {string}
- */
-function stripComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .split('\n')
-    .map((line) => line.replace(/(^|\s)\/\/.*$/, '$1'))
-    .join('\n');
-}
-
 /** Static + template-literal local import specifiers in one source file. */
 const LOCAL_IMPORT_RE =
   /(?:import|export)[\s\S]{0,600}?from\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]\s*\)|import\(\s*`(\.[^`$]+\.js)/g;
@@ -474,7 +455,7 @@ describe('advertised --no-* flags are honoured by their parser', () => {
       const flags = advertisedNegationFlags(script);
       if (flags.length === 0) return;
       const source = localModuleGraph(path.join(SCRIPTS_DIR, script))
-        .map((file) => stripComments(fs.readFileSync(file, 'utf8')))
+        .map((file) => stripJsComments(fs.readFileSync(file, 'utf8')))
         .join('\n');
       const allowsNegative = /\ballowNegative\b/.test(source);
       for (const flag of flags) {
