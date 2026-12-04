@@ -154,5 +154,8 @@ await runAsCli(import.meta.url, main, {
         'Also select the cross-Story audit lens roster and post plan-run-audit-roster (off by default; the host then walks every listed lens).',
       ],
     ],
+    notes: [
+      'Steps, in order: follow-up-rollup rolls up friction follow-ups across every Story in the run (filing issues when auto-file is on; posts follow-ups); epic-close reports, read-only, which of the run’s container Epics their land tails left closed and which are still open. With --audit-roster the lens roster is selected over the combined landed tip and posted on the primary Story; without it no roster comment is posted and no auditor is spawned.',
+    ],
   },
 });

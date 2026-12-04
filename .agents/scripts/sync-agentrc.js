@@ -24,6 +24,7 @@ const USAGE = {
   ],
   notes: [
     'Exit codes:\n  0  config is valid (advisories may still appear)\n  1  `.agentrc.json` is missing, either file is malformed, or the merged config fails schema validation',
+    'Reconciliation rules:\n  - A merged config that validates is preserved unconditionally; a failing one aborts with every validation error on one line.\n  - A required key missing from both files aborts via the validator; one supplied only by `.agentrc.local.json` is valid.\n  - An optional key left absent stays absent: the runtime layers its default at read time, so nothing is auto-filled.\n  - A committed leaf deep-equal to its default (`.agents/docs/agentrc-reference.json`) prints a [REDUNDANT] advisory; the file is never modified.\n  - Overlay leaves and identity placeholder paths (`github.owner`, `github.repo`, …) are never flagged.\n  - A missing `github.operatorHandle` error names where to set it.',
   ],
 };
 

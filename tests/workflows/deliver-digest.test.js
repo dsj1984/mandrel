@@ -22,6 +22,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -515,4 +516,95 @@ describe('base-sync conflict routing — resolve, then re-run close (#5520)', ()
       'deliver-story.md Step 3 must route the base-sync failure envelope',
     );
   });
+});
+
+// A reference section that now points at a script's --help is only sound
+// while that help prints what the section used to say. Each row pairs a
+// pointing doc with tokens from the facts that moved into the script.
+describe('reference docs point at script help that carries the moved facts', () => {
+  const HELPERS = path.join(WORKFLOWS, 'helpers');
+  const help = (script) => {
+    const result = spawnSync(
+      process.execPath,
+      [path.join(REPO_ROOT, '.agents', 'scripts', script), '--help'],
+      { cwd: REPO_ROOT, encoding: 'utf8', timeout: 60_000 },
+    );
+    assert.equal(result.status, 0, `${script} --help exited ${result.status}`);
+    return result.stdout;
+  };
+  const ROWS = [
+    [
+      'deliver-reference.md',
+      'story-handoff.js',
+      [
+        'MANDREL_HANDOFF_STEP',
+        'firstChecks',
+        'preflightConcurrency',
+        'coveredByCi',
+        'crapFloorHead',
+        'seat rows for new methods',
+        'reviewRound',
+        'review-first retry',
+        'signals.ndjson',
+      ],
+    ],
+    [
+      'deliver-reference.md',
+      'story-review-compute.js',
+      ['patch-id', 'Unreviewed'],
+    ],
+    [
+      'deliver-reference.md',
+      'single-story-close.js',
+      ['skipped-already-at-head', 'bodyTrailers', 'delta since'],
+    ],
+    [
+      'deliver-reference.md',
+      'closeout-audit.js',
+      ['board-status', 'sweep lock'],
+    ],
+    ['deliver-reference.md', 'plan-run-epilogue.js', ['follow-up-rollup']],
+    ['deliver-reference.md', 'deliver-run.js', ['stalledDispatch', 'effort']],
+    [
+      'deliver-story-reference.md',
+      'single-story-init.js',
+      ['single-story-sweep.lock', 'protected[]', 'boardSync'],
+    ],
+    [
+      'deliver-story-reference.md',
+      'single-story-close.js',
+      ['base-sync-refused', 'check-baselines-coverage', 'leaseReleased'],
+    ],
+    [
+      'plan-reference.md',
+      'plan-persist.js',
+      [
+        '|| exit 1',
+        'pinned-identifier',
+        'sourceTicketOrigin',
+        'plan-rewrite',
+        'superseded-by',
+        'older than 7 days',
+      ],
+    ],
+    ['worktree-lifecycle.md', 'drain-pending-cleanup.js', ['taskkill']],
+    ['mandrel-sync-config.md', 'sync-agentrc.js', ['[REDUNDANT]']],
+  ];
+
+  for (const [doc, script, tokens] of ROWS) {
+    it(`${doc} points at ${script} --help, which prints the moved facts`, () => {
+      const source = read(path.join(HELPERS, doc));
+      assert.ok(
+        source.includes(script) && source.includes('--help'),
+        `${doc} must point the reader at ${script} --help`,
+      );
+      const text = help(script);
+      for (const token of tokens) {
+        assert.ok(
+          text.includes(token),
+          `${script} --help no longer prints "${token}" — the fact ${doc} points at it for`,
+        );
+      }
+    });
+  }
 });

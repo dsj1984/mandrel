@@ -46,6 +46,8 @@ const USAGE = {
   notes: [
     'Exit 0 nothing drifted, 2 drift remains, 1 the audit could not run.',
     'An unknown check (probe could not run) is reported, never repaired.',
+    'Checks per Story: story-state, board-status, remote-branch, local-branch, worktree and scratch, each ok, drift or unknown with one line of evidence and the command that fixes it.',
+    '--execute repairs in order — confirm-merge first, then the status resync, the branch delete, the protected sweeps and the per-Story temp purge — all under the sweep lock. A row stays drifted, with its reason, when a seam refuses (dirty tree, unpushed work, the running tree).',
   ],
 };
 

@@ -265,23 +265,16 @@ or `--tickets` plan has nothing to attribute and omits the field.
 
 ## Cross-Story conflict analysis at persist
 
-The conflict passes run **twice**: once over the raw `stories.json` payload
-(alongside the freshness, file-assumption and sizing gates), and again over the
-**assembled, footer-stamped bodies** — the artifact persist actually posts,
-where top-level `acceptance[]` / `verify[]` have been folded in. `shared-editor`
-is the one conflict kind. Both passes complete before the first `createIssue`,
-so a refusal still costs no writes.
-
-`shared-editor` findings are rendered into the plan-summary section of every
-Story's posted `story-plan-state` comment, directly beneath the wave table: the
-table promises which Stories can run together, and a path two same-wave Stories
-both write is exactly where that promise breaks.
-
-Every conflict class is advisory: co-editing one file is routine and often
-correct — the delivery scheduler already serializes file-overlapping Stories —
-and a path reference matched by substring can read as a dependency a prose
-mention never meant. A finding names the Stories and the fix (a `depends_on`
-edge, or folding the shared edit into one Story) for the operator to weigh.
+When the conflict passes run and where a `shared-editor` finding is rendered
+are in `plan-persist.js --help`. Every conflict class is advisory:
+co-editing one file is routine and often correct — the delivery scheduler
+already serializes file-overlapping Stories — and a path reference matched by
+substring can read as a dependency a prose mention never meant. A finding
+names the Stories and the fix (a `depends_on` edge, or folding the shared
+edit into one Story) for the operator to weigh. The rendering sits beneath
+the wave table on purpose: the table promises which Stories can run
+together, and a path two same-wave Stories both write is exactly where that
+promise breaks.
 
 ## Tickets mode — the source ticket is evidence
 
@@ -375,35 +368,13 @@ a re-author round.
 ## What `--dry-run` actually gates
 
 A bare `plan-persist.js` runs the whole gate list write-free and then, on a
-clean list, persists in the same invocation; `--dry-run` is that same first
-half with the second suppressed. Either way every gate runs before the first
-`createIssue` would fire. The gates split two ways, and the dry-run output is
-where the second half is read:
-
-**Hard — the run refuses:** a body that does not parse, a ticket that is not
-a Story, an empty `acceptance[]`, a `verify[]` entry that can exit 0 after a
-failure (`|| true`, `|| :`, `|| break`, `|| continue`, or a loop with no
-failing `exit`; use `|| exit 1`), an unknown or cyclic `depends_on`, the
-same-wave collision refusal at N>1, a supersede claim on a non-source id or
-one claimed twice, and a `deletes` entry naming a path absent at base.
-Commit subjects are not scanned — the `commit-msg` hook and
-`normalize-pr-title.js` enforce them.
-
-**Warnings — listed, then the persist proceeds:** a `creates` on a path that
-exists at base or a `refactors-existing` on one that does not (including a
-path the base branch deleted or renamed, named with the removing commit), a
-goal, acceptance or `## Context` path absent at base, a bare `references[]`
-entry absent at base, an empty `verify[]`, a source id
-assigned to the primary Story by default, a `verify[]` command naming an
-absent test file, an `open-question` in a body (`Flag if…`, `TBD`, a trailing
-`?`), and a `pinned-identifier` in an acceptance item — a backticked bare symbol
-that is not a path, a label, a kebab token, a flag or a command, which the
-advisory `changes[]` is free to reshape out from under the criterion. The
-list also names every **repair** the run applied — a plain-string bullet or a
-trailing parenthetical rewritten into `{ path, assumption }` by probing base,
-a bare reference present at base derived as `exists`, and an `AC-<n>:` handle normalised off an acceptance item. The same list rides
-the result envelope as `warnings[]` and `repairs[]`, carried from the
-write-free pass onto the chained run's envelope.
+clean list, persists in the same invocation; `--dry-run` is that first half
+alone. Which findings refuse the run, which only warn, and which repairs it
+applies on its own are printed by `node .agents/scripts/plan-persist.js
+--help`. Read the dry run's `warnings[]` and `repairs[]` before persisting:
+a warning is the plan telling you something it could not prove, and a
+`verify[]` entry that can exit 0 after a failure is refused — end it
+`|| exit 1`, never `|| true`.
 
 A dry run that comes back clean has paid for every deterministic refusal, so
 the real persist has nothing left to discover except network failure.
@@ -504,22 +475,12 @@ state.
 
 ## Ready means fully persisted
 
-`agent::ready` is the **terminal** step, not part of the creating POST.
-The order is: create unlabelled → upsert `story-plan-state` on every Story (one
-comment carrying the plan summary: story set, delivery order, deliver command)
-→ flip every Story to `agent::ready`.
-
-This is what lets `/mandrel-deliver` trust the label: a Story carrying
-`agent::ready` always has the operator's delivery instructions on the ticket,
-so nothing can pick it up mid-write and act on a half-persisted plan.
-
-After the flip, persist publishes one `plan-change` coordination event for
-each created or rewritten Story whose declared footprint shares a concrete
-path with another open `agent::executing` Story. The event is posted on the
-new Story, names the in-flight Stories and the colliding paths, and reaches
-their inboxes ([runbook](../../docs/runbooks/coordination-channel.md)).
-`--dry-run` publishes nothing, and a failed publish is a persist warning,
-never a failure.
+`agent::ready` is the **terminal** step, not part of the creating POST; the
+write order and the `plan-change` events published after it are in
+`plan-persist.js --help`. This is what lets `/mandrel-deliver` trust the
+label: a Story carrying `agent::ready` always has the operator's delivery
+instructions on the ticket, so nothing can pick it up mid-write and act on a
+half-persisted plan.
 
 ## Resuming a failed persist
 
@@ -540,29 +501,19 @@ Just re-run the same command. Do not hand-delete the stranded issues first.
 
 ## Temp hygiene
 
-A terminal-success run deletes its own `--plan-dir`. Every persist also reaps
-abandoned `temp/plan-*` directories older than 7 days, so dry-runs, failed
-gates, and abandoned authoring sessions do not accumulate under `temp/`.
+Persist cleans up after itself — what it deletes and when is in its `--help`
+— so never park anything you want to keep under `--plan-dir` or
+`temp/plan-*`.
 
 ## How the source ids reach persist
 
-In `--tickets` mode persist needs to know which ids were fetched. It resolves
-them **envelope-first**:
-
-| Channel | When it wins |
-| --- | --- |
-| Envelope `sourceTickets[]` | **The normal path.** Written by step 1 to `<tempRoot>/plan-<slug>/` (or wherever `--out` points), then read from `--plan-context <file>` or auto-discovered at `<plan-dir>/plan-context.json`. No ids to re-type. |
-| `--source-tickets <ids>` | Explicit **override** for hand-driven runs (no captured envelope, or deliberately narrowing the set). Wins over the envelope; a disagreement is warned about, not silently reconciled. |
-
-The result envelope's `supersede.sourceTicketOrigin` reports which channel was
-used (`envelope` \| `flag` \| `none`). Every path with no envelope is
-**audible**: an absent envelope warns and degrades to `--source-tickets` (a
-`--seed` run legitimately has none), while an explicitly named but missing
-`--plan-context`, or an unparseable envelope, is **fatal**.
-
-Whichever channel supplies them, the supersede-map partition above still
-fail-closes: a `--tickets` run whose Stories forgot `supersedes[]` is
-**caught** (`source ticket #N is not claimed by any Story`).
+In `--tickets` mode persist reads the fetched ids from the plan-context
+envelope; `--source-tickets <ids>` overrides it for a hand-driven run (no
+captured envelope, or deliberately narrowing the set). Precedence, the
+`supersede.sourceTicketOrigin` report and which gaps are fatal are in
+`plan-persist.js --help`. Whichever channel supplies them, the supersede-map
+partition above still fail-closes: a `--tickets` run whose Stories forgot
+`supersedes[]` is **caught** (`source ticket #N is not claimed by any Story`).
 
 ## Rewriting a one-for-one source in place
 
@@ -579,61 +530,26 @@ Gate #2 still asks, so the operator can choose either way:
 
 Under `--yes` the question is skipped and the default applies.
 
-**The write order** keeps "`agent::ready` means fully persisted" true even
-for a source that was already `agent::ready`:
-
-1. If the source carries no `plan-rewrite` comment, post one holding its
-   original title and body in a collapsed block. **First write wins** — a
-   later re-plan never replaces it, so the pre-plan evidence survives.
-2. One PATCH sets the new title and body (with the plan fingerprint, so a
-   retried persist adopts the rewritten issue instead of duplicating it),
-   adds the Story's labels and this run's `plan-run::` label, and removes
-   every `agent::*` label and any earlier run's `plan-run::` label. When the
-   original body's last non-blank line is a single HTML comment — a
-   consumer's machine-readable marker such as
-   `<!-- design-lab-ship branch=… sha=… -->` — that line is appended
-   verbatim after the fingerprint, so it stays the body's last line. It is
-   read from the preserved `plan-rewrite` original when one exists, so a
-   re-plan keeps exactly one copy; Mandrel's own fingerprint and
-   structured-comment markers are never carried.
-3. The `story-plan-state` comment, then the terminal `agent::ready` flip.
-
-The supersede phase lists the rewritten id under `supersede.rewritten` and
-neither comments on nor closes it; the result's `rewrite` field names the
-ticket or why there was none, and `rewrite.preservedMarker` says whether a
-trailing marker was carried (a dry run reports the same answer).
-
-**Falls back to create-and-close** with no warning for any other shape
-(several sources, several Stories), under `--no-rewrite-source`, and under
-`--no-close-superseded` — that flag means the remainder of the source must
-stay open as itself, which a rewrite would destroy. It **falls back with a
-warning** naming the reason when the source is closed, inaccessible, a
-`type::epic` container, or mid-delivery (`agent::executing`,
-`agent::closing`, or `agent::blocked` — a paused delivery still owns its
-branch and PR).
+Its write order — the preserved `plan-rewrite` original, the one PATCH,
+then the terminal `agent::ready` flip — and when it falls back to
+create-and-close (silently, or with a warning naming the reason) are in
+`plan-persist.js --help`. The order keeps "`agent::ready` means fully
+persisted" true even for a source that was already `agent::ready`, and a
+consumer's trailing machine-readable HTML-comment marker survives the
+rewrite.
 
 ## Closing superseded source tickets
 
-**Default on** for every source not rewritten in place (above). After the
-Stories exist, persist comments on each source issue naming the specific Story that claims it — plus that Story's optional
-per-supersede `note` — and closes it with reason **`duplicate`**
-(`state_reason`): the claiming Story carries the work, and nothing has
-shipped at persist time, so `completed` would be a lie. A provider that
-refuses `duplicate` gets one logged retry as `not_planned`.
+**Default on** for every source not rewritten in place (above): persist
+comments on each source naming the Story that claims it (plus that Story's
+per-supersede `note`) and closes it as **`duplicate`** — the claiming Story
+carries the work, and nothing has shipped at persist time, so `completed`
+would be a lie. The comment's `superseded-by` structured-comment marker is a
+**stable consumer contract** that will not change shape without a CHANGELOG
+`BREAKING CHANGE`. The rest — the retry, the label clear, idempotence and the
+report — is in `plan-persist.js --help`.
 
-The comment opens with
-`<!-- ap:structured-comment type="superseded-by" story="<id>" -->`, `<id>`
-the claiming Story's issue number. That marker is a **stable consumer
-contract** — tooling mirroring issue state may follow it to the successor —
-and will not change shape without a CHANGELOG `BREAKING CHANGE`.
-
-The default also **clears the source's `agent::*` label** in the same write — a
-retired ticket has no agent state. Pass **`--no-close-superseded`** for a
-genuinely partial supersede — when the plan folded in only *part* of an issue
-and the remainder must stay open. The phase is idempotent (keyed off a
-`superseded-by` marker), skips already-closed or inaccessible sources, and
-**never fails the run**: its `supersede` report names which tickets were and
-were not closed so the operator can finish by hand.
-
-`--seed` / `--seed-file` modes have no source tickets, so no close phase
-runs at all.
+Pass **`--no-close-superseded`** for a genuinely partial supersede — when the
+plan folded in only *part* of an issue and the remainder must stay open. The
+phase never fails the run: when its `supersede` report names a ticket that
+was not closed, finish it by hand.

@@ -31,17 +31,9 @@ underneath the project's values at read time. The only thing the helper
 writes today is a structured report. The mechanical work is delegated to
 [`.agents/scripts/sync-agentrc.js`](../../scripts/sync-agentrc.js).
 
-The reconciliation rules:
-
-| Scenario                                                  | Behavior                                                                                |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Merged config (`.agentrc.json` + `.agentrc.local.json`) validates | **Preserve** unconditionally                                                    |
-| Project value fails validation                            | **Abort** with a list of validation errors                                              |
-| Required key missing from both files                      | **Abort via validator** — the schema catches it; the helper does not auto-fill         |
-| Required key supplied only by `.agentrc.local.json`       | **Valid** — the overlay is merged before validation, as the runtime resolver does      |
-| Optional key missing in project                           | **Leave absent** — the runtime resolves the framework default at read time              |
-| Project value deep-equals framework default               | **Emit `[REDUNDANT]` advisory** (informational only — the file is never modified)       |
-| Identity placeholder paths (`github.owner` / `repo` / …)  | **Never flagged** — they carry no usable framework default                              |
+The reconciliation rules — what is preserved, what aborts, what is flagged
+`[REDUNDANT]` and what is never flagged — are printed by
+`node .agents/scripts/sync-agentrc.js --help`.
 
 The defaults source of truth is
 [`.agents/docs/agentrc-reference.json`](../../docs/agentrc-reference.json), consulted via
@@ -67,41 +59,17 @@ Run from the consumer repo root:
 node .agents/scripts/sync-agentrc.js
 ```
 
-The script:
+Flags and exit codes are in its `--help`. When it exits 1, the remedy
+depends on what it names:
 
-1. Reads `.agentrc.json` from the working directory (`--cwd <path>` to
-   override). When the file is missing, prints an error asking the
-   operator to run `mandrel init` (new project) or
-   `node .agents/scripts/bootstrap.js` (existing project) and exits 1.
-2. When a gitignored `.agentrc.local.json` exists, deep-merges it over
-   `.agentrc.json` exactly as the runtime resolver does (a malformed overlay
-   is reported by name and exits 1). Per-operator identity such as
-   `github.operatorHandle` may therefore live in the overlay alone — see
-   [Multi-operator repos](../../docs/configuration.md#multi-operator-repos).
-3. Validates the merged config against the framework AJV schema
-   (`getAgentrcValidator()`). On any failure, prints a single-line error
-   list and exits 1 — the operator must fix the typo / missing required
-   key before re-running. A missing `github.operatorHandle` names where to
-   set it.
-4. Walks every default leaf path. For each path where the committed
-   `.agentrc.json` carries a value deep-equal to the framework default,
-   prints a `[REDUNDANT]` advisory row (overlay leaves are never flagged). Advisories are informational — the
-   project file is never modified.
-5. Prints the summary line and exits 0.
-
-### Exit codes
-
-| Code | Meaning                                                                       |
-| ---- | ----------------------------------------------------------------------------- |
-| 0    | Config is valid (advisories may still appear)                                 |
-| 1    | `.agentrc.json` is missing, either file is malformed, or the merged config fails schema validation |
-
-### Flags
-
-| Flag           | Description                                                        |
-| -------------- | ------------------------------------------------------------------ |
-| `--cwd <path>` | Project root (defaults to `process.cwd()`)                         |
-| `--quiet`      | Suppress the per-key advisory rows (keep only the summary line)    |
+- **`.agentrc.json` missing** → run `mandrel init` (new project) or
+  `node .agents/scripts/bootstrap.js` (existing project).
+- **A malformed file** (either one, named in the error) → fix the JSON and
+  re-run.
+- **A validation error** → fix the typo or missing required key it lists,
+  then re-run; the helper never auto-patches. Per-operator identity such as
+  `github.operatorHandle` may live in `.agentrc.local.json` alone — see
+  [Multi-operator repos](../../docs/configuration.md#multi-operator-repos).
 
 ## Sample output
 
