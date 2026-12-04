@@ -485,7 +485,6 @@ describe('reviewer roles declare their tool scope in frontmatter (#5978)', () =>
     assert.ok(body, `${file} was not materialized`);
     return body.match(/^---\n([\s\S]*?)\n---\n/)[1];
   };
-  const SCOPE_KEY = /^(tools|disallowedTools|hooks):/m;
 
   test('plan-critic is limited to Read, Grep and Glob, with no hook', () => {
     const fm = frontmatterOf('plan-critic.md');
@@ -510,7 +509,17 @@ describe('reviewer roles declare their tool scope in frontmatter (#5978)', () =>
     });
   }
 
-  test('story-worker declares no allowlist, denylist or hooks', () => {
-    assert.doesNotMatch(frontmatterOf('story-worker.md'), SCOPE_KEY);
+  test('story-worker runs the guard on Bash only, with no allowlist or denylist', () => {
+    const fm = frontmatterOf('story-worker.md');
+    assert.doesNotMatch(fm, /^(tools|disallowedTools):/m);
+    assert.match(
+      fm,
+      /^hooks:\n {2}PreToolUse:\n {4}- matcher: "Bash"\n {6}hooks:\n {8}- type: command\n/m,
+    );
+    assert.ok(
+      fm.includes(
+        `command: 'node "$CLAUDE_PROJECT_DIR/.agents/scripts/role-scope-guard.js" --role story-worker'`,
+      ),
+    );
   });
 });

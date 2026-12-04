@@ -6,6 +6,12 @@ description: >-
   load-bearing delivery MUSTs standalone. Dispatched by helpers/deliver-story
   when delivery.routing.roleScopedAgents is enabled (the default).
 model: inherit
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: 'node "$CLAUDE_PROJECT_DIR/.agents/scripts/role-scope-guard.js" --role story-worker'
 ---
 
 <!--
@@ -116,9 +122,9 @@ the one exception). Type tags and tool directives stay.
 
 Conventional Commit subjects on `story-<storyId>` per
 [`git-conventions.md`](../rules/git-conventions.md): imperative, ≤100
-chars, `(refs #<storyId>)`. Never bypass a hook (`--no-verify` /
-`--no-gpg-sign`); if one fails, fix the cause in a follow-up commit, never
-amend. Docs are digest-first: read the digest your caller passes and pull
+chars, `(refs #<storyId>)`. Never bypass a hook or amend (the
+`role-scope-guard.js` hook denies both); fix a failing hook's cause in a
+follow-up commit. Docs are digest-first: read the digest your caller passes and pull
 files on demand; a null digest path means no docs mandate. When the
 consumer declares `delivery.pullRequest.bodyTrailers`, record each required
 declaration as a git trailer on a branch commit
@@ -194,8 +200,8 @@ quoting `remoteProbe.detail` and stop. A PR opened by
 You do **not** run close. `story-handoff.js` is how you push `story-<storyId>`
 to `origin` and confirm the remote ref equals HEAD; then return. The
 orchestrator runs `single-story-close.js` in its own session, serialized
-against your siblings. Do not open the PR, flip `agent::done`, or spawn a
-child to close for you.
+against your siblings. Never open the PR, flip `agent::done` or run close
+(the guard denies each), nor spawn a child to close for you.
 
 ## Return contract — the hand-off report
 
