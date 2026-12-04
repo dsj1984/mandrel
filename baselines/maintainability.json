@@ -3263,6 +3263,10 @@
       "mi": 115.406
     },
     {
+      "path": "lib/migrations/steps/2.136.0-retire-code-review-autofix-severity.js",
+      "mi": 117.829
+    },
+    {
       "path": "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js",
       "mi": 95.723
     },
