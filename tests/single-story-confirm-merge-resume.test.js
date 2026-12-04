@@ -124,6 +124,10 @@ describe('single-story-confirm-merge --wait', () => {
     assert.equal(terminal.status, 'blocked');
     assert.equal(terminal.blocked.blockClass, 'checks-pending-timeout');
     assert.equal(success, true, 'blocked is a reported terminal, not a crash');
+    assert.equal(
+      terminal.sessionTitle,
+      'node .agents/scripts/session-title.js --event blocked --ids 555',
+    );
   });
 
   it('reports landed with the tail when the resumed wait sees the merge', async () => {
@@ -156,6 +160,45 @@ describe('single-story-confirm-merge --wait', () => {
 
     assert.equal(terminal.status, 'landed');
     assert.equal(terminal.tail.followUps, true);
+    assert.equal(
+      terminal.sessionTitle,
+      'node .agents/scripts/session-title.js --event delivered --ids 555',
+    );
+  });
+
+  it('carries a null sessionTitle when delivery.routing.sessionTitles is false', async () => {
+    const { terminal } = await runConfirmMerge({
+      storyId: 555,
+      cwd: '/repo',
+      pr: 77,
+      wait: true,
+      injectedProvider: makeProvider(OPEN_STORY),
+      injectedConfig: {
+        ...fakeConfig(),
+        delivery: { routing: { sessionTitles: false } },
+      },
+      injectedGh: makeGh(),
+      injectedNotify: async () => {},
+      runConfirmMergePhaseFn: async () => ({
+        confirmed: true,
+        terminal: 'landed',
+        tail: {
+          followUps: true,
+          statusResync: true,
+          worktreeReap: true,
+          refCleanup: true,
+          baseFastForward: true,
+          tempPurge: true,
+          leaseRelease: true,
+          epicRollup: true,
+          details: {},
+        },
+        prProbe: { state: 'MERGED', checksStatus: 'success' },
+      }),
+    });
+
+    assert.equal(terminal.status, 'landed');
+    assert.equal(terminal.sessionTitle, null);
   });
 
   it('without --wait stays a one-shot flip and never enters the wait phase', async () => {

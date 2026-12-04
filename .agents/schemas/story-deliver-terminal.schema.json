@@ -345,7 +345,7 @@
     "sessionTitle": {
       "type": ["string", "null"],
       "minLength": 1,
-      "description": "The session-title.js command close's ending owes the session: --event delivered for landed, landing for pending or failed, blocked for blocked, each over the Story id; null for escalated and whenever delivery.routing.sessionTitles is false. Absent on an envelope a non-close script emits. Run a non-null one and apply what it prints (runbooks/session-titles.md)."
+      "description": "The session-title.js command a close or confirm-merge ending owes the session: --event delivered for landed, landing for pending or failed, blocked for blocked, each over the Story id; null for escalated and whenever delivery.routing.sessionTitles is false. Absent on an envelope deliver-light emits. Run a non-null one and apply what it prints (runbooks/session-titles.md)."
     },
     "timestamp": { "type": "string", "format": "date-time" }
   },
