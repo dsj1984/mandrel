@@ -54,7 +54,7 @@ not reported missing.
 
    ```bash
    command -v zizmor >/dev/null 2>&1 && zizmor --no-progress .github/workflows/ || \
-     echo "zizmor: not installed — recommend adding it (Security & Compliance gap)"
+     echo "zizmor: not installed — recommend adding it (Standardization gap)"
    ```
 
    Treat each `zizmor` finding (unpinned action refs, `pull_request_target`
@@ -66,7 +66,7 @@ not reported missing.
 
    ```bash
    command -v hadolint >/dev/null 2>&1 && hadolint <Dockerfile paths> || \
-     echo "hadolint: not installed — recommend adding it (Security & Compliance gap)"
+     echo "hadolint: not installed — recommend adding it (Standardization gap)"
    ```
 
 4. **Pipeline reliability history (`gh run list`).** Cite real durations and
@@ -172,3 +172,17 @@ environment protection rules / required reviewers on the production
 environment, absent rollback or canary strategy, and publish steps that run
 without provenance / SLSA attestation. Cite the `gh run list` history for the
 release workflow's reliability.
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title and a closing
+roadmap section:
+
+```markdown
+# DevOps Audit Report
+
+## Proposed Implementation Roadmap
+
+1. [Phase 1 — the quick, low-risk fixes, citing their findings.]
+2. [Phase 2 — the structural changes that build on phase 1.]
+```

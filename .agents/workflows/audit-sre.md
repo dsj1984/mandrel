@@ -90,3 +90,30 @@ Evaluate the release candidate against these **production-readiness** criteria.
   wired into the orchestrator so a bad rollout is caught before it takes
   traffic?
 - **On-Call Escalation:** Is ownership / escalation for this surface documented?
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title, the `Category`
+finding field and the readiness checklist:
+
+```markdown
+# Release Readiness Audit Report
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Category:** [Rollback & Recovery | Observability | Resilience | Runbooks]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+
+## Release Readiness Checklist
+
+| Category | Status |
+| --- | --- |
+| Rollback & Recovery | [✅ Clear / ⚠️ Issues Found] |
+| Observability | [✅ Clear / ⚠️ Issues Found] |
+| Resilience | [✅ Clear / ⚠️ Issues Found] |
+| Runbooks | [✅ Clear / ⚠️ Issues Found] |
+```

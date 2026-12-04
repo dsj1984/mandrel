@@ -16,7 +16,7 @@ Self-check your change against this lens's concerns before you ship:
 - [ ] Step 1a — Identify the meta mechanism.
 - [ ] Step 1b — Enumerate the routes.
 - [ ] Step 1c — Per-route metadata probe.
-- [ ] Traditional SEO
-- [ ] AIO & GEO (Answer Engine Optimization)
-- [ ] Statically-provable Core Web Vitals defects only
+- [ ] SEO
+- [ ] GEO (Answer Engine Optimization)
+- [ ] Core Web Vitals (statically-provable defects only)
 - [ ] Crawlability

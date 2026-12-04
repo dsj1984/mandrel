@@ -151,7 +151,25 @@ confirmed), and surface runtime-only violations the static pass could not see.
 
 Beyond the shared skeleton, the Executive Summary states the runtime mode's
 status (ran against `<env>`, or the scaffold's skip reason), and the report
-ends with a **Runtime Verification** section: per-route median-of-3
-accessibility scores when the runtime mode ran, or that skip reason verbatim.
-Drop every claimed
-violation that names no concrete element and no specific WCAG success criterion.
+ends with a **Runtime Verification** section. Drop every claimed violation
+that names no concrete element and no specific WCAG success criterion.
+
+```markdown
+# Accessibility Audit Report
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Dimension:** [the Step 1 check that raised it]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- **WCAG:** [the violated success criterion, e.g. `1.1.1 Non-text Content (A)`]
+- **Evidence:** [measured | static | provisional — the observable]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+
+## Runtime Verification
+
+[Per-route median-of-3 accessibility scores when the runtime mode ran, or the
+scaffold's skip reason verbatim.]
+```

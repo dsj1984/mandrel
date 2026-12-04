@@ -215,8 +215,25 @@ that opens off-screen.
 Beyond the shared skeleton, the Executive Summary states the runtime mode's
 status (ran against `<env>`, or the scaffold's skip reason) and names the
 narrowest breakpoint the project declares, so a reader can tell what "mobile"
-meant for this run. The report ends with a **Runtime Viewport Pass** section:
-per-route, per-form-factor observations when the runtime mode ran, or the
-scaffold's skip reason verbatim.
+meant for this run. The report ends with a **Runtime Viewport Pass** section.
 Drop every claimed finding that names no concrete element, style rule, or test
 file.
+
+```markdown
+# Mobile Audit Report
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Dimension:** [Layout & Viewport | Touch Ergonomics | Responsive Assets | Mobile Verification]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- **Evidence:** [measured | static | provisional — the observable]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+
+## Runtime Viewport Pass
+
+[Per-route, per-form-factor observations when the runtime mode ran, or the
+scaffold's skip reason verbatim.]
+```
