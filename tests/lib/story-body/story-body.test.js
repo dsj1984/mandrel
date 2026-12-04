@@ -367,6 +367,45 @@ describe('parse() — machine comment markers in path sections', () => {
     assert.deepEqual(body.non_goals, ['no Y']);
   });
 
+  it('ends a trailing References list at a blockquote instead of parsing it as an entry', () => {
+    const md = [
+      '## Goal',
+      'Wire X to Y.',
+      '',
+      '## Changes',
+      '- src/foo.js',
+      '',
+      '## Acceptance',
+      '- [ ] it works',
+      '',
+      '## References',
+      '- `docs/foo.md` — exists',
+      '',
+      '> **Amended 2026-12-04:** scope narrowed after review.',
+      '',
+      '<!-- plan-story: 0fb6766e8d24d695 -->',
+    ].join('\n');
+    const { body, warnings } = parse(md);
+    assert.deepEqual(body.references, [
+      { path: 'docs/foo.md', assumption: 'exists' },
+    ]);
+    assert.deepEqual(
+      body.changes.map((e) => e.path),
+      ['src/foo.js'],
+    );
+    assert.ok(warnings.some((w) => w.startsWith('path-list-trailing-prose')));
+  });
+
+  it('ends a trailing Changes list at a prose paragraph', () => {
+    const md =
+      '## Goal\nWire X.\n\n## Acceptance\n- [ ] it works\n\n## Changes\n- src/foo.js\n- src/bar.js\n\nNote: bar is shared with a sibling Story.';
+    const { body } = parse(md);
+    assert.deepEqual(
+      body.changes.map((e) => e.path),
+      ['src/foo.js', 'src/bar.js'],
+    );
+  });
+
   it('still refuses a prose bullet that merely contains a comment', () => {
     const md =
       '## Goal\nWire X to Y.\n\n## Changes\n- src/foo.js <!-- note --> extra words\n\n## Acceptance\n- [ ] it works';
