@@ -30,6 +30,7 @@ import {
   STORIES_TEMPLATE_FILENAME,
 } from './lib/orchestration/plan-context.js';
 import { recordPlanInvocation } from './lib/orchestration/plan-metrics.js';
+import { stageTitle } from './lib/orchestration/run-session-title.js';
 import { createProvider } from './lib/provider-factory.js';
 import { slugifyLabel } from './lib/util/slug.js';
 
@@ -81,6 +82,36 @@ export function resolveDefaultOutPath({
     `plan-${slugifyPlanLabel(label)}`,
     'plan-context.json',
   );
+}
+
+/**
+ * @param {{ seedFilePath?: string, seedFileContent?: string }} args
+ * @returns {string} the file's name, else its first non-blank line
+ */
+function seedFileSummary({ seedFilePath, seedFileContent }) {
+  if (seedFilePath) return path.parse(seedFilePath).name.replace(/[-_]+/g, ' ');
+  return (
+    String(seedFileContent ?? '')
+      .split('\n')
+      .find((line) => line.trim()) ?? ''
+  );
+}
+
+/**
+ * The opening title: `plan-ticket` over the re-planned ids, else `plan-seed`
+ * summarised from the seed.
+ *
+ * @param {{ mode: string, seedText?: string, seedFilePath?: string, seedFileContent?: string, ticketIds?: number[], amendsId?: number, config?: object }} args
+ * @returns {string | null}
+ */
+function planSessionTitle(args) {
+  const { mode, config } = args;
+  if (mode === 'tickets' || mode === 'amends') {
+    const ids = mode === 'tickets' ? args.ticketIds : [args.amendsId];
+    return stageTitle(config, 'plan-ticket', { ids });
+  }
+  const summary = mode === 'seed-file' ? seedFileSummary(args) : args.seedText;
+  return stageTitle(config, 'plan-seed', { summary });
 }
 
 /** @param {string} token a `#` prefix is stripped */
@@ -199,6 +230,15 @@ export async function emitPlanContext({
       // Names what was cut when the envelope exceeded the context ceiling.
       truncated: envelope.truncated ?? null,
       amends: envelope.amends ? { id: envelope.amends.id } : null,
+      sessionTitle: planSessionTitle({
+        mode,
+        seedText,
+        seedFilePath,
+        seedFileContent,
+        ticketIds,
+        amendsId,
+        config,
+      }),
     };
     stdout.write(`${JSON.stringify(digest)}\n`);
   }

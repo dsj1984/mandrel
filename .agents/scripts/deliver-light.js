@@ -27,6 +27,7 @@ import {
   assemblePlanStories,
   createStoryIssues,
 } from './lib/orchestration/plan-persist/story-ops.js';
+import { stageTitle } from './lib/orchestration/run-session-title.js';
 import {
   buildEscalationTerminal,
   emitTerminalEnvelope,
@@ -264,7 +265,8 @@ export async function runGateMode(values, deps = {}) {
     return exitCodeForTerminal(envelope);
   }
 
-  const provider = createProviderFn(resolveConfigFn());
+  const config = resolveConfigFn();
+  const provider = createProviderFn(config);
   const receipt = await createReceiptFn({
     provider,
     prompt: String(values.prompt),
@@ -282,6 +284,9 @@ export async function runGateMode(values, deps = {}) {
       url: receipt.url,
       nextCommands: buildNextCommands(receipt.storyId),
       outcome: gate.outcome,
+      sessionTitle: stageTitle(config, 'deliver-prompt', {
+        summary: values.prompt,
+      }),
     },
     values.pretty,
   );

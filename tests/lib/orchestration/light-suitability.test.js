@@ -912,9 +912,10 @@ const OVER_SCOPE = {
  * that the code never reached the call sites that would create anything.
  *
  * @param {object} values
+ * @param {object} [config] what the resolved config reads as
  * @returns {Promise<{ code: number, terminals: object[], gateEnvelopes: object[], created: number, providers: number, receiptArgs: object[] }>}
  */
-async function driveGate(values) {
+async function driveGate(values, config = {}) {
   const terminals = [];
   const gateEnvelopes = [];
   const receiptArgs = [];
@@ -925,7 +926,7 @@ async function driveGate(values) {
       providers += 1;
       return {};
     },
-    resolveConfigFn: () => ({}),
+    resolveConfigFn: () => config,
     createReceiptFn: async (args) => {
       created += 1;
       receiptArgs.push(args);
@@ -1052,6 +1053,23 @@ describe('attended and unattended over-scope both escalate (Story #5313)', () =>
     assert.equal(terminals.length, 0);
     assert.equal(gateEnvelopes[0].action, 'proceed-light');
     assert.equal(Object.hasOwn(gateEnvelopes[0], 'warnings'), false);
+  });
+
+  test('proceed-light carries the light-path start title, null when titles are off', async () => {
+    const values = {
+      prompt: 'add a bin/hello.js greeter; rm it',
+      creates: 'bin/hello.js',
+      reason: 'single additive file',
+    };
+    const { gateEnvelopes } = await driveGate(values);
+    assert.equal(
+      gateEnvelopes[0].sessionTitle,
+      'node .agents/scripts/session-title.js --event deliver-prompt --summary "add a bin hello.js greeter rm"',
+    );
+    const off = await driveGate(values, {
+      delivery: { routing: { sessionTitles: false } },
+    });
+    assert.equal(off.gateEnvelopes[0].sessionTitle, null);
   });
 
   test('Story #5344: a footprint past every retired ceiling proceeds light silently', async () => {

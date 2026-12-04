@@ -379,6 +379,26 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.doesNotMatch(comment.body, /risk-verdict/);
   });
 
+  it('carries the planned title over the created Stories, null on a dry run or when off', async () => {
+    const persist = (config, opts = {}) =>
+      runPlanPersist({
+        provider: fakeProvider(),
+        artifacts: { stories: [ticket('solo')] },
+        config,
+        opts: { skipCleanup: true, ...opts },
+      });
+    const result = await persist({});
+    assert.equal(
+      result.sessionTitle,
+      `node .agents/scripts/session-title.js --event planned --ids ${result.primaryStoryId}`,
+    );
+    assert.equal((await persist({}, { dryRun: true })).sessionTitle, null);
+    const off = await persist({
+      delivery: { routing: { sessionTitles: false } },
+    });
+    assert.equal(off.sessionTitle, null);
+  });
+
   it('omits the cohort-filter epilogue line when the label ensure was refused', async () => {
     // Story #5201: both descriptions persist shipped exceeded GitHub's
     // 100-character cap, so `gh label create` 422'd on every run — and the

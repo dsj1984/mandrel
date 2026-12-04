@@ -762,6 +762,31 @@ describe('sweeps over a run ledger (AC-8)', () => {
     ]);
   });
 
+  it('only the first sweep carries the orchestrate title, null when titles are off', async () => {
+    const ledgerFile = path.join(makeTempDir('orchestrate-'), 'ledger.ndjson');
+    const sweep = (config, now) =>
+      runInventory({
+        config,
+        cwd: REPO_ROOT,
+        runId: 'r1',
+        ledgerFile,
+        gh: fakeGh({ prs: [graphqlPr(1)] }).gh,
+        now,
+      });
+    assert.equal(
+      (await sweep({}, NOW)).sessionTitle,
+      'node .agents/scripts/session-title.js --event orchestrate',
+    );
+    assert.equal((await sweep({}, NOW + 60_000)).sessionTitle, null);
+    const off = await runInventory({
+      config: { delivery: { routing: { sessionTitles: false } } },
+      cwd: REPO_ROOT,
+      gh: fakeGh({ prs: [graphqlPr(1)] }).gh,
+      now: NOW,
+    });
+    assert.equal(off.sessionTitle, null);
+  });
+
   it('without a run id changes[] is empty and nothing is written', async () => {
     const env = await runInventory({
       config: {},

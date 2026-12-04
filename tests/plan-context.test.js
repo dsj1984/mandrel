@@ -494,6 +494,50 @@ describe('plan-context stdout purity (Story #2278 discipline)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it('the digest carries the opening title for its entry form, null when titles are off', async () => {
+    const dir = await makeTempDir('plan-ctx-title-');
+    const titleFor = async (args, config = {}) => {
+      let captured = '';
+      await emitPlanContext({
+        provider: buildProvider(),
+        config,
+        settings: {},
+        outPath: path.join(dir, PLAN_CONTEXT_FILENAME),
+        stdout: { write: (chunk) => (captured += chunk) },
+        ...args,
+      });
+      return JSON.parse(captured.trim()).sessionTitle;
+    };
+    const cmd = 'node .agents/scripts/session-title.js --event';
+    assert.equal(
+      await titleFor({
+        mode: 'seed',
+        seedText: 'Add a --json flag to `doctor`',
+      }),
+      `${cmd} plan-seed --summary "Add a json flag to doctor"`,
+    );
+    assert.equal(
+      await titleFor({
+        mode: 'seed-file',
+        seedFilePath: 'temp/notes/big_idea-v2.md',
+        seedFileContent: ONE_PAGER,
+      }),
+      `${cmd} plan-seed --summary "big idea v2"`,
+    );
+    assert.equal(
+      await titleFor({ mode: 'tickets', ticketIds: [4525, 4526] }),
+      `${cmd} plan-ticket --ids 4525,4526`,
+    );
+    assert.equal(
+      await titleFor(
+        { mode: 'seed', seedText: 'x' },
+        { delivery: { routing: { sessionTitles: false } } },
+      ),
+      null,
+    );
+    await rm(dir, { recursive: true, force: true });
+  });
+
   it('resolveDefaultOutPath names the directory from each entry form', () => {
     const config = { project: { paths: { tempRoot: '/t' } } };
     const at = (args) =>

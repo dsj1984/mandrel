@@ -497,24 +497,37 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
 });
 
 describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
-  function compose(boardSync) {
+  function compose(boardSync, { routing = {}, dryRun = false } = {}) {
     return composeStoryInitResult({
       storyId: 5784,
       storyBranch: 'story-5784',
       baseBranch: 'main',
-      config: { project: { baseBranch: 'main' } },
+      config: { project: { baseBranch: 'main' }, delivery: { routing } },
       story: { title: 't' },
       runtime: { worktreeEnabled: true },
       workCwd: '/tmp/wt',
       worktreeCreated: true,
       installStatus: { status: 'skipped' },
       worktreeSweep: null,
-      dryRun: false,
+      dryRun,
       remote: { remoteVerified: true },
       checklistPath: null,
       boardSync,
     });
   }
+
+  it('carries the Story-start title on the stdout line, null when off or dry', () => {
+    const { result, summary } = compose(null);
+    const command =
+      'node .agents/scripts/session-title.js --event deliver --ids 5784';
+    assert.equal(summary.sessionTitle, command);
+    assert.equal(result.sessionTitle, command);
+    assert.equal(
+      compose(null, { routing: { sessionTitles: false } }).summary.sessionTitle,
+      null,
+    );
+    assert.equal(compose(null, { dryRun: true }).summary.sessionTitle, null);
+  });
 
   it('names a refused board sync and its reason on the stdout line', () => {
     const { result, summary } = compose({
