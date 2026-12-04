@@ -31,16 +31,21 @@ const MAX_EXAMPLES_ROWS = 12;
 
 // Advisory unless --strict: consumer corpora wire this gate into their own CI.
 const STEP_CONTENT_RULES = [
+  // A bare `.csv` or `#billing` is business text: a class needs a hyphen,
+  // an id needs an element.
   [
     'step-selector',
-    /data-testid|\[[\w-]+[~|^$*]?=|(?:^|[\s"'(])[#.][a-z][\w-]*/i,
+    /data-testid|\[[\w-]+[~|^$*]?=|(?:^|[\s"'(])\.[a-z]\w*-[\w-]*|\b(?:button|div|form|input|li|select|span|table|td|tr|ul)[.#][a-z][\w-]*/i,
   ],
   [
     'step-sql',
     /\b(?:SELECT\b.+\bFROM|INSERT INTO|UPDATE \S+ SET|DELETE FROM)\b/,
   ],
   ['step-url-path', /(?:^|[\s"'(])\/[\w-]/],
-  ['step-status-code', /\b(?:status(?: code)?|HTTP|returns)\s+[1-5]\d\d\b/i],
+  [
+    'step-status-code',
+    /\b(?:[Ss]tatus(?: code)?|HTTP)\s+[1-5]\d\d\b|\breturns\s+[1-5]\d\d\b(?!\s+[a-z])/,
+  ],
 ];
 const ADVISORY_KINDS = new Set([
   'domain-tags',
@@ -252,7 +257,7 @@ function collectActiveScenarios(container, inheritedTags, exempt) {
 /**
  * @returns {Array<{ kind: string, file: string, line: number, text: string }>}
  */
-export function styleFindings({ feature, file, exemptionTags }) {
+function styleFindings({ feature, file, exemptionTags }) {
   const findings = [];
   const exempt = new Set(exemptionTags);
   for (const { scenario, tags } of collectActiveScenarios(
