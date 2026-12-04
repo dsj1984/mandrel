@@ -5,7 +5,6 @@
 
 import { GATES_SCHEMA } from './config/gates/index.js';
 import { DEFAULT_REVIEW_PROVIDERS } from './config/review-chain-default.js';
-import { DEFAULT_CODE_REVIEW } from './config/runners.js';
 import { STANDALONE_RATCHET_KEYS } from './standalone-ratchets.js';
 
 const AUTO_REFRESH_SCHEMA = {
@@ -134,13 +133,6 @@ export const CODE_REVIEW_SCHEMA = {
       description:
         "Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (maintainability scoring of the changed files) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain.",
       default: DEFAULT_REVIEW_PROVIDERS,
-    },
-    autoFixSeverity: {
-      type: 'string',
-      enum: ['high', 'medium'],
-      description:
-        'Severity threshold for on-branch remediation in /mandrel-deliver Phase 5 (code-review). `medium` (default) routes 🔴/🟠/🟡 findings into the host-LLM focused-fix routing (Mediums batched per lens: one commit per lens, a single validation + rescan at the end) while 🟢 suggestions still graduate to follow-up issues; `high` reproduces the pre-4399 Critical/High-only routing. Hard cutover — no back-compat flag.',
-      default: DEFAULT_CODE_REVIEW.autoFixSeverity,
     },
     sensitivePaths: {
       type: 'object',

@@ -1358,20 +1358,19 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
     );
   });
 
-  it('keeps autoFixSeverity and rejects the retired maxFixScopeFiles / maxFixAttempts', () => {
+  it('rejects the retired autoFixSeverity / maxFixScopeFiles / maxFixAttempts', () => {
     assert.equal(
       validate({
         ...REQ,
-        delivery: {
-          codeReview: {
-            providers: [{ name: 'native' }],
-            autoFixSeverity: 'high',
-          },
-        },
+        delivery: { codeReview: { providers: [{ name: 'native' }] } },
       }),
       true,
     );
-    for (const codeReview of [{ maxFixScopeFiles: 5 }, { maxFixAttempts: 3 }]) {
+    for (const codeReview of [
+      { autoFixSeverity: 'high' },
+      { maxFixScopeFiles: 5 },
+      { maxFixAttempts: 3 },
+    ]) {
       expectErrors(
         { ...REQ, delivery: { codeReview } },
         /additional properties/,

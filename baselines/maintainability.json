@@ -964,7 +964,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/runners.js",
-      "mi": 111.489
+      "mi": 116.597
     },
     {
       "path": ".agents/scripts/lib/config/runtime.js",
@@ -3265,6 +3265,10 @@
     {
       "path": "lib/migrations/steps/2.11.0-retire-max-seed-words.js",
       "mi": 115.406
+    },
+    {
+      "path": "lib/migrations/steps/2.136.0-retire-code-review-autofix-severity.js",
+      "mi": 117.829
     },
     {
       "path": "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js",

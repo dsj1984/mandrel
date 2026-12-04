@@ -1,4 +1,4 @@
-/** `delivery.deliverRunner` / `delivery.codeReview` accessor. */
+/** `delivery.deliverRunner` accessor. */
 
 export const DEFAULT_DECOMPOSER = Object.freeze({
   concurrencyCap: 3,
@@ -16,15 +16,10 @@ const DEFAULT_DELIVER_RUNNER = Object.freeze({
   footprintGuard: 'enforce',
 });
 
-export const DEFAULT_CODE_REVIEW = Object.freeze({
-  autoFixSeverity: 'medium',
-});
-
 /**
  * @param {object | null | undefined} config
  * @returns {{
  *   deliverRunner: { concurrencyCap: number, footprintGuard: 'enforce'|'advisory' },
- *   codeReview: { autoFixSeverity: 'high'|'medium' },
  *   decomposer: { concurrencyCap: number },
  * }}
  */
@@ -34,7 +29,6 @@ export function getRunners(config) {
       DEFAULT_DELIVER_RUNNER,
       config?.delivery?.deliverRunner,
     ),
-    codeReview: withDefaults(DEFAULT_CODE_REVIEW, config?.delivery?.codeReview),
     decomposer: DEFAULT_DECOMPOSER,
   };
 }

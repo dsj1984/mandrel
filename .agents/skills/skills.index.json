@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T15:52:55.613Z",
+  "generatedAt": "2026-12-04T16:16:18.150Z",
   "generator": "generate-skills-index.js@1",
   "skills": [
     {
@@ -17,7 +17,7 @@
       "tier": "core",
       "category": "core",
       "path": ".agents/skills/core/code-review-and-quality/SKILL.md",
-      "description": "Conducts multi-axis code review and runs the disciplined post-green refactor pass. Use before merging any change, when reviewing code written by yourself, another agent, or a human, or when the opt-in `delivery.refactorStage` checkpoint asks for a behaviour-preserving CRAP/duplication pass after the suite is green.",
+      "description": "Runs the disciplined post-green refactor pass — the behaviour-preserving CRAP and duplication reduction the opt-in `delivery.refactorStage` checkpoint invokes after the suite is green. The held code review's rubric is the reviewer prompt, not this skill.",
       "policyCapsuleBullets": 7,
       "allowedTools": null,
       "vendor": null
@@ -49,16 +49,6 @@
       "path": ".agents/skills/core/idea-refinement/SKILL.md",
       "description": "Refines ideas iteratively. Refine ideas through structured divergent and convergent thinking. Use \"idea-refine\" or \"ideate\" to trigger.",
       "policyCapsuleBullets": 10,
-      "allowedTools": null,
-      "vendor": null
-    },
-    {
-      "name": "security-and-hardening",
-      "tier": "core",
-      "category": "core",
-      "path": ".agents/skills/core/security-and-hardening/SKILL.md",
-      "description": "Hardens code against vulnerabilities. Use when handling user input, authentication, data storage, or external integrations. The non-negotiable security MUSTs live in `.agents/rules/security-baseline.md`; this skill shows how to apply them, with the project's surfacing and validation-response process.",
-      "policyCapsuleBullets": 6,
       "allowedTools": null,
       "vendor": null
     },
