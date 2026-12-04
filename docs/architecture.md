@@ -245,7 +245,7 @@ graph TB
 
 | Module                                   | Role                                                                                                                                                              |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/orchestration/code-review.js`       | Inline review companion to `helpers/code-review.md`; persists results as a `code-review` structured comment. |
+| `lib/orchestration/code-review.js`       | Inline review orchestrator over the provider chain; persists results as a `code-review` structured comment. |
 | `lib/orchestration/change-set.js`        | The **one** Story change-set enumerator (`computeChangeSet`): computed once per delivery and injected into ceremony routing, review depth, and every acceptance critic, so no consumer re-derives a different set. Total — an unenumerable diff yields `{ files: null }`. |
 | `lib/duplicate-search.js`                | `/mandrel-plan` ideation entry — title + body keyword search across open Stories; returns a ranked list or `[]`. |
 | `lib/orchestration/epic-container.js`    | The **one** description of a container Epic — the `## Goal` + child-checklist shape, rendered by `plan-persist` and read back by expansion, so the written and read shapes cannot drift. Companions: `epic-checklist.js` (surgical in-place child insertion on adoption, preserving ticked rows) and `epic-candidates.js` (ranks the open Epics a new plan could join, for Gate #3). |
@@ -756,7 +756,7 @@ path under `crap.targetDirs` spends the stamp, and close re-captures.
 | (host fan-out)      | There is no `story-launcher` module: the `/mandrel-deliver` host session itself fans out up to `concurrencyCap` Story sub-agents per ready-set beat, per [`workflows/mandrel-deliver.md`](../.agents/workflows/mandrel-deliver.md). |
 | `notification-hook` | Fire-and-forget webhook; never blocks execution.                                                    |
 | `column-sync`       | Drives the Projects v2 Status column from `agent::` labels (best-effort).                           |
-| `code-review`       | `lib/orchestration/code-review.js` — inline review (companion to `helpers/code-review.md`). |
+| `code-review`       | `lib/orchestration/code-review.js` — inline review over the provider chain. |
 | `run-epilogue`      | Cross-Story epilogue for rare N>1 runs (`plan-run-epilogue.js` / `lib/orchestration/run-epilogue.js`). |
 
 `agent::blocked` is the sole runtime pause point, enforced by the workflow
@@ -909,7 +909,8 @@ changing its shape (full per-field reference:
   `codeReview.maxChunkChars` is reviewed in file-aligned chunks, each call
   bounded by `codeReview.invokeTimeoutMs`, and `codeReview.onNoVerdict`
   decides whether a slice left without a verdict is reported or blocks
-  (see [`helpers/code-review.md`](../.agents/workflows/helpers/code-review.md)).
+  (the rubric is `PROMPT_HEAD` in
+  [`review-providers/code-review.js`](../.agents/scripts/lib/orchestration/review-providers/code-review.js)).
 - **`delivery.mergeWatch.{mode,maxWaitSeconds,maxBudgetSeconds}`** — posture
   and wall-clock budgets for merge confirmation after auto-merge is armed
   (the poll cadence is a fixed 30s; the cumulative budget defaults to
@@ -1432,7 +1433,7 @@ is invisible to all of them.
 
 ### Evidence-aware gate caching
 
-Local close-validation, the `helpers/code-review.md` review pass, and `/mandrel-deliver` Phase 3
+Local close-validation, the held code review, and `/mandrel-deliver` Phase 3
 (close-validation) wrap each gate in `evidence-gate.js`. On a successful
 run the wrapper records
 `{ gateName, commitSha, commandConfigHash, timestamp }` at

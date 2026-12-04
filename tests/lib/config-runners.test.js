@@ -80,24 +80,10 @@ describe('getRunners', () => {
     assert.equal(r.decomposer.concurrencyCap, 3);
   });
 
-  it('returns documented defaults for delivery.codeReview (Story #2611)', () => {
-    for (const input of [null, undefined, {}, { delivery: {} }]) {
-      const r = getRunners(input);
-      assert.deepEqual(r.codeReview, { autoFixSeverity: 'medium' });
-    }
-  });
-
-  it('ignores the removed maxFixAttempts key (Story #5382 — no reader)', () => {
-    const r = getRunners({
-      delivery: { codeReview: { maxFixAttempts: 0 } },
-    });
-    assert.deepEqual(r.codeReview, { autoFixSeverity: 'medium' });
-  });
-
-  it('reads delivery.codeReview.autoFixSeverity override (Story #4399)', () => {
+  it('exposes no codeReview accessor: autoFixSeverity had no reader', () => {
     const r = getRunners({
       delivery: { codeReview: { autoFixSeverity: 'high' } },
     });
-    assert.equal(r.codeReview.autoFixSeverity, 'high');
+    assert.deepEqual(Object.keys(r).sort(), ['decomposer', 'deliverRunner']);
   });
 });

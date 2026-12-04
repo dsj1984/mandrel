@@ -141,16 +141,24 @@ text — the forbidden list is
   meaningful where a tier exercises integration paths rather than isolated
   logic.
 
-## Anti-Gaming (review-side complement)
+## Anti-Gaming
 
-These standards say what a *correct* test looks like; they cannot catch a
-change that reaches green by **weakening the check rather than fixing the
-code**. That taxonomy and its detection lens live in the **Anti-Gaming /
-Shortcut Detection** pillar (Pillar 4) of
-[`../workflows/helpers/code-review.md`](../workflows/helpers/code-review.md#pillar-4-anti-gaming--shortcut-detection).
-When you loosen a matcher, quarantine a test, or remove coverage, record the
-spec-sanctioned rationale in the commit body or Story comment so that pillar
-reads it as deliberate rather than gaming.
+Reach green by fixing the code, never by weakening the check that caught it.
+A green suite reports success either way, so these count as gaming unless the
+Spec sanctions them:
+
+- **Weakened assertions** — an expected value widened, a threshold moved, or a
+  schema check softened to admit the current output.
+- **Loosened matchers** — an exact matcher swapped for a looser one
+  (`toEqual` → `toBeTruthy`, a value → `expect.anything()`).
+- **Quarantined or skipped tests** — `it.skip` / `xit` / `describe.skip`, an
+  early `return`, a name-pattern exclusion, or a test commented out.
+- **Removed coverage** — a test deleted, or a path added to a coverage exclude.
+- **Special-cased inputs** — a branch keyed on the test's own input, or a
+  hardcoded return standing in for the logic.
+
+When the Spec does sanction one, record that rationale in the commit body or a
+Story comment so a reviewer reads it as deliberate.
 
 ## Applying the Standards {#applying-the-standards}
 

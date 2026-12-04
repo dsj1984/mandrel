@@ -758,6 +758,9 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   its merged head posted by the land tail before the temp purge, else an
   `Unreviewed` marker naming `no-deposit` or `stale-deposit`, and a
   `review-recorded-at-land` friction signal.
+- **Measuring the reviewer.** Every disposition lands in a ledger;
+  `node .agents/scripts/review-dispositions-report.js [--since <YYYY-MM-DD>] [--json]`
+  prints its per-provider precision and false-blocker rates.
 
 ## Handoff telemetry {#handoff-telemetry}
 
