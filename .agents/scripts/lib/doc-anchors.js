@@ -7,7 +7,7 @@
 
 // GitHub's algorithm: lowercase, drop everything but letters, marks, digits,
 // connector punctuation, spaces and hyphens, then each space becomes a hyphen.
-export function slugifyHeading(text) {
+function slugifyHeading(text) {
   return text
     .replace(/<[^>]*>/g, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')

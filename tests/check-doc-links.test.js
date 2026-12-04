@@ -19,7 +19,6 @@ import {
 import {
   collectAnchors,
   linkFragment,
-  slugifyHeading,
 } from '../.agents/scripts/lib/doc-anchors.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
@@ -555,13 +554,21 @@ test('percent-decode: a percent-encoded escape from .agents/** is payload-bounda
 
 // --- Anchor validation (opt-in) ---------------------------------------------
 
-test('slugifyHeading: follows the GitHub algorithm', () => {
-  assert.equal(slugifyHeading('Pruning & Archiving'), 'pruning--archiving');
-  assert.equal(
-    slugifyHeading('`delivery.worktreeIsolation` — node_modules strategies'),
-    'deliveryworktreeisolation--node_modules-strategies',
+test('collectAnchors: slugs headings by the GitHub algorithm', () => {
+  const source = [
+    '## Pruning & Archiving',
+    '#### `delivery.worktreeIsolation` — node_modules strategies',
+    '## See [the docs](x.md) now',
+  ].join('\n');
+  const anchors = collectAnchors(source, maskCodeRegions(source));
+  assert.deepEqual(
+    [...anchors],
+    [
+      'pruning--archiving',
+      'deliveryworktreeisolation--node_modules-strategies',
+      'see-the-docs-now',
+    ],
   );
-  assert.equal(slugifyHeading('See [the docs](x.md) now'), 'see-the-docs-now');
 });
 
 test('collectAnchors: suffixes repeats, honours {#id} and <a id>, skips fenced headings', () => {
