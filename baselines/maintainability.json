@@ -1159,6 +1159,10 @@
       "mi": 98.246
     },
     {
+      "path": ".agents/scripts/lib/doc-anchors.js",
+      "mi": 96.786
+    },
+    {
       "path": ".agents/scripts/lib/doc-tiers.js",
       "mi": 102.525
     },
