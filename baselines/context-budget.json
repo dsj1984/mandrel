@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-04T17:40:12.202Z",
+  "generatedAt": "2026-12-04T18:03:53.117Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
@@ -46,7 +46,7 @@
       ]
     },
     "workflow": {
-      "totalBytes": 413999,
+      "totalBytes": 413726,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -170,7 +170,7 @@
         },
         {
           "path": ".agents/workflows/helpers/deliver-story.md",
-          "bytes": 11374
+          "bytes": 11101
         },
         {
           "path": ".agents/workflows/mandrel-deliver.md",
@@ -236,132 +236,132 @@
     ]
   },
   "workflowClosure": {
-    "reachableTotalBytes": 609947,
+    "reachableTotalBytes": 609674,
     "entryPoints": [
       {
         "path": ".agents/workflows/audit-accessibility.md",
         "mandatoryBytes": 8828,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-adrs.md",
         "mandatoryBytes": 13505,
-        "reachableBytes": 476808
+        "reachableBytes": 476535
       },
       {
         "path": ".agents/workflows/audit-architecture.md",
         "mandatoryBytes": 17613,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-baselines.md",
         "mandatoryBytes": 17525,
-        "reachableBytes": 404850
+        "reachableBytes": 404577
       },
       {
         "path": ".agents/workflows/audit-clean-code.md",
         "mandatoryBytes": 9403,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-data-model.md",
         "mandatoryBytes": 12353,
-        "reachableBytes": 399678
+        "reachableBytes": 399405
       },
       {
         "path": ".agents/workflows/audit-dependencies.md",
         "mandatoryBytes": 7069,
-        "reachableBytes": 394394
+        "reachableBytes": 394121
       },
       {
         "path": ".agents/workflows/audit-devops.md",
         "mandatoryBytes": 8933,
-        "reachableBytes": 396258
+        "reachableBytes": 395985
       },
       {
         "path": ".agents/workflows/audit-documentation.md",
         "mandatoryBytes": 12989,
-        "reachableBytes": 476808
+        "reachableBytes": 476535
       },
       {
         "path": ".agents/workflows/audit-exceptions.md",
         "mandatoryBytes": 12783,
-        "reachableBytes": 436038
+        "reachableBytes": 435765
       },
       {
         "path": ".agents/workflows/audit-lean.md",
         "mandatoryBytes": 6470,
-        "reachableBytes": 393795
+        "reachableBytes": 393522
       },
       {
         "path": ".agents/workflows/audit-mobile.md",
         "mandatoryBytes": 12486,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-navigability.md",
         "mandatoryBytes": 7209,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-performance.md",
         "mandatoryBytes": 10975,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-policies.md",
         "mandatoryBytes": 10195,
-        "reachableBytes": 476808
+        "reachableBytes": 476535
       },
       {
         "path": ".agents/workflows/audit-privacy.md",
         "mandatoryBytes": 4081,
-        "reachableBytes": 391406
+        "reachableBytes": 391133
       },
       {
         "path": ".agents/workflows/audit-quality.md",
         "mandatoryBytes": 17479,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-red-team.md",
         "mandatoryBytes": 8681,
-        "reachableBytes": 407342
+        "reachableBytes": 407069
       },
       {
         "path": ".agents/workflows/audit-resilience.md",
         "mandatoryBytes": 13277,
-        "reachableBytes": 400602
+        "reachableBytes": 400329
       },
       {
         "path": ".agents/workflows/audit-security.md",
         "mandatoryBytes": 11336,
-        "reachableBytes": 398661
+        "reachableBytes": 398388
       },
       {
         "path": ".agents/workflows/audit-seo.md",
         "mandatoryBytes": 6032,
-        "reachableBytes": 393357
+        "reachableBytes": 393084
       },
       {
         "path": ".agents/workflows/audit-sre.md",
         "mandatoryBytes": 4858,
-        "reachableBytes": 416796
+        "reachableBytes": 416523
       },
       {
         "path": ".agents/workflows/audit-state-machines.md",
         "mandatoryBytes": 9841,
-        "reachableBytes": 397166
+        "reachableBytes": 396893
       },
       {
         "path": ".agents/workflows/audit-to-stories.md",
         "mandatoryBytes": 23574,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/audit-ux-ui.md",
         "mandatoryBytes": 5208,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/clean-git.md",
@@ -381,22 +381,22 @@
       {
         "path": ".agents/workflows/git-deliver.md",
         "mandatoryBytes": 7762,
-        "reachableBytes": 410484
+        "reachableBytes": 410211
       },
       {
         "path": ".agents/workflows/helpers/deliver-story.md",
-        "mandatoryBytes": 20580,
-        "reachableBytes": 387325
+        "mandatoryBytes": 20307,
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/mandrel-deliver.md",
         "mandatoryBytes": 11066,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/mandrel-leverage.md",
         "mandatoryBytes": 9245,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/mandrel-orchestrate.md",
@@ -406,7 +406,7 @@
       {
         "path": ".agents/workflows/mandrel-plan.md",
         "mandatoryBytes": 8877,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/mandrel-update.md",
@@ -416,27 +416,27 @@
       {
         "path": ".agents/workflows/memory-consolidate.md",
         "mandatoryBytes": 5917,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/prototype.md",
         "mandatoryBytes": 5180,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/qa-assist.md",
         "mandatoryBytes": 13933,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/qa-explore.md",
         "mandatoryBytes": 11074,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       },
       {
         "path": ".agents/workflows/qa-run.md",
         "mandatoryBytes": 12863,
-        "reachableBytes": 387325
+        "reachableBytes": 387052
       }
     ]
   }

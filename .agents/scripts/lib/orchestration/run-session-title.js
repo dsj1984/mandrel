@@ -1,7 +1,8 @@
 /**
  * The one builder of the session-title.js commands entry envelopes carry:
  * `stageTitle` for an entry script's own stage, `nextRunTitle` for a
- * deliver-run beat.
+ * deliver-run beat. Both are null when `delivery.routing.sessionTitles` is
+ * false.
  *
  * A deliver-run beat hands back a command only on a stage change:
  * delivered and blocked while they hold, landing on the beat a one-Story run
@@ -90,17 +91,19 @@ function pickEvent(tick, { ids, handoffIds, lastTitle }) {
 }
 
 /**
- * @param {{ runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[] }} run
+ * @param {{ config?: object | null, runTempDir: string, tick: { epilogueDue?: boolean, blocked?: number[] }, ids: number[], handoffIds: number[] }} run
  * @param {{ readFileFn?: (p: string, enc: string) => string, writeFileFn?: (p: string, c: string, enc: string) => void }} [deps]
- * @returns {string | null} the session-title.js command, or null when the stage is unchanged
+ * @returns {string | null} the session-title.js command, or null when the stage is unchanged or titles are off
  */
 export function nextRunTitle(
-  { runTempDir, tick, ids, handoffIds },
+  { config, runTempDir, tick, ids, handoffIds },
   { readFileFn = fs.readFileSync, writeFileFn = fs.writeFileSync } = {},
 ) {
   const statePath = path.join(runTempDir, STATE_FILE);
   const lastTitle = readLastTitle(statePath, readFileFn);
-  const event = pickEvent(tick, { ids, handoffIds, lastTitle });
+  const event =
+    getDeliveryRouting(config).sessionTitles &&
+    pickEvent(tick, { ids, handoffIds, lastTitle });
   if (!event) return null;
   writeFileFn(statePath, `${JSON.stringify({ lastTitle: event })}\n`, 'utf8');
   return titleCommand(event, {
