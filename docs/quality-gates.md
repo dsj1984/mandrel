@@ -347,6 +347,10 @@ ratchet — and it enforces two things:
   definitions of **its own scope only**. A file that fails must-compile is
   excluded from must-bind — a broken file parses as an arbitrary subset of
   itself, and linting the remainder buries the one actionable finding.
+- **style (advisory).** More than one `@domain-*` tag, more than one `When`,
+  an Examples table over 12 rows, or a selector, SQL statement, route path or
+  status code in step text is a warning that leaves the exit code alone;
+  `--strict` makes it an error. Project-defined tags are never flagged.
 
 The gate is **opt-in**: with no `qa.gherkinLint` block in `.agentrc.json` it
 reports that it is not configured and exits 0, even when `.feature` files
