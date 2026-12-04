@@ -111,7 +111,8 @@ semantics:
 
 When one of the above appears in a `.feature` file, delete it and add (or
 extend) a contract test covering it; the scenario asserts the **user-visible
-outcome** only. Its mirror is
+outcome** only. `check-gherkin-corpus.js` flags status codes and SQL in step
+text — the forbidden list is
 [`gherkin-standards.md § Forbidden Patterns`](./gherkin-standards.md#forbidden-patterns).
 
 ## Mocking & Isolation

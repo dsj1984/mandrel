@@ -1,74 +1,52 @@
 # Gherkin Authoring Standards
 
-Rules for authoring `.feature` files so scenarios remain business-readable,
-reusable across projects, and free of implementation leakage. Applies to every
-Gherkin file (`*.feature`) in any project that consumes this framework. The
-companion stack skill is
+This rule applies when authoring or reviewing a `.feature` file. Scenarios
+stay business-readable, reusable across projects, and free of implementation
+leakage. The companion stack skill is
 [`stack/qa/gherkin-authoring`](../skills/stack/qa/gherkin-authoring/SKILL.md);
 test-layer responsibilities live in
 [`testing-standards.md`](./testing-standards.md).
 
+**Checked, not restated.** When `qa.gherkinLint` is configured,
+`node .agents/scripts/check-gherkin-corpus.js` reports each rule below marked
+_(checked: `<kind>`)_ as a warning, and as an error under `--strict`. An
+exemption tag (default `@skip`) silences a scenario.
+
 ## Tag Taxonomy
 
-Tags are the only supported mechanism for selecting, filtering, and routing
-scenarios. Use the canonical set below; do not invent ad-hoc tags.
+Tags select, filter, and route scenarios. The framework reads these; any other
+tag is the project's own and is never flagged.
 
 - `@smoke` — minimal critical-path scenarios that MUST pass on every PR.
-- `@risk-high` — scenarios covering flows flagged `risk::high` on their
-  originating ticket. Run on every release candidate.
-- `@platform-web` — scenarios that only make sense on the web client.
-- `@platform-mobile` — scenarios that only make sense on the mobile client.
-- `@domain-<slug>` — domain scope (e.g. `@domain-billing`, `@domain-auth`).
-  The slug is project-defined; one tag per scenario.
-- `@flaky` — operational quarantine tag. Scenarios carrying this tag are
-  excluded from the gating suite and run in a dedicated non-blocking job
-  until stabilized. Treat `@flaky` as a debt marker, not a permanent label.
-- `@skip` — scaffold-gating tag. Applied to scenarios scaffolded ahead of
-  their implementation (e.g. by a wave-0 BDD scaffold Story); the scenario
-  is excluded from the gating suite until the implementing Story removes
-  the tag (the "de-skip" edit). Unlike `@flaky`, `@skip` marks planned
-  not-yet-implemented behavior, never a stability problem.
+- `@risk-high` — flows flagged `risk::high` on their originating ticket.
+- `@platform-web` / `@platform-mobile` — client-only scenarios; mutually
+  exclusive, and a scenario for both platforms carries neither.
+- `@domain-<slug>` — domain scope, slug project-defined. At most one per
+  scenario, counting inherited Feature and Rule tags _(checked: `domain-tags`)_.
+- `@flaky` — operational quarantine, run in a non-blocking job until
+  stabilized; a debt marker, not a permanent label.
+- `@skip` — scaffold gating for planned, not-yet-implemented behavior; the
+  implementing Story removes it.
 
-Retired: the `@epic-<id>-ac-N` AC tag is inert — do not apply it to new
-scenarios; `mandrel update` strips surviving instances from consumer files.
-
-Rules:
-
-- Every `Scenario` or `Scenario Outline` MUST carry exactly one `@domain-*`
-  tag.
-- Platform tags are mutually exclusive. A scenario that applies to both
-  platforms carries neither.
-- `@smoke` and `@risk-high` are orthogonal to domain/platform and may be
-  combined freely.
-- Tag at the `Feature:` level when every scenario shares the tag; tag at the
-  scenario level otherwise. Do not duplicate feature-level tags onto
-  scenarios.
-- Tags not in this taxonomy MUST be proposed in a PR that updates this rule
-  before use.
+Tag at the `Feature:` level when every scenario shares the tag, and do not
+duplicate it onto scenarios. The retired `@epic-<id>-ac-N` tag is inert;
+`mandrel update` strips it.
 
 ## Forbidden Patterns
 
-`.feature` files describe business intent. The following MUST NOT appear in
-any `Feature`, `Background`, `Scenario`, `Scenario Outline`, or `Examples`
-block. They belong in step definitions or contract-layer tests instead.
+`.feature` files describe business intent; step definitions and contract
+tests own the implementation. Step text MUST NOT carry:
 
-- **Raw SQL or ORM calls.** `SELECT ... FROM ...`, `INSERT INTO ...`,
-  `prisma.user.findMany(...)`, Knex builders, etc. Database access is a step
-  definition concern.
-- **HTTP status codes.** `200`, `401`, `expect status 404`. Status-code
-  assertions are contract-layer tests; scenarios assert user-visible
-  outcomes.
-- **DOM selectors.** CSS selectors, XPath, `#id`, `.class`, `[data-testid=...]`,
-  element tag names. Selectors live inside step definitions.
-- **Raw URLs or route paths.** `/api/v1/users/123`, `https://...`. Reference
-  the business resource (e.g. "the user's profile"), not the transport path.
-- **JSON/request/response payloads.** Shape and field assertions belong in
-  contract-layer tests.
-- **Framework or tooling names.** No `Playwright`, `Cucumber`, `Jest`,
-  `Prisma`, `React` in scenario text.
-- **Timings or waits.** `wait 2 seconds`, `sleep`, `retry 3 times`. Use
-  business-level readiness ("until the invoice is issued"); step definitions
-  own timing.
+- DOM selectors or `data-testid` values _(checked: `step-selector`)_;
+- SQL statements _(checked: `step-sql`)_ or ORM calls;
+- route paths _(checked: `step-url-path`)_ or raw URLs — name the business
+  resource ("the user's profile");
+- HTTP status codes phrased as a status _(checked: `step-status-code`)_;
+- JSON payloads, framework or tooling names, or explicit waits — use
+  business-level readiness ("until the invoice is issued").
+
+Each scenario has exactly one `When` _(checked: `when-steps`)_; two actions are
+two scenarios.
 
 ## Scenario Outline Conventions
 
@@ -86,8 +64,8 @@ behavior, write separate `Scenario` blocks.
 - Split `Examples` tables by tag when rows need different tags (e.g.
   `@risk-high` for admin rows). Each `Examples` block may carry its own
   tags.
-- Keep `Examples` tables under ~12 rows. Larger matrices indicate the
-  scenario is really several scenarios and should be split.
+- An `Examples` table holds at most 12 rows _(checked: `examples-rows`)_; a
+  larger matrix is several scenarios.
 
 Example skeleton:
 
@@ -115,10 +93,9 @@ implementation detail.
 - Step definitions resolve concepts to selectors. Prefer `data-testid`
   attributes (e.g. `data-testid="submit-invoice"`); fall back to role-based
   queries (`getByRole`) only when `data-testid` is unavailable.
-- `data-testid` values MUST NOT appear in `.feature` files. If a step needs
-  to distinguish between two similar elements, encode the distinction in
-  business language ("the primary submit button"), then let the step
-  definition map that to the `data-testid`.
+- To distinguish two similar elements, encode the distinction in business
+  language ("the primary submit button") and let the step definition map it
+  to the `data-testid` (see § Forbidden Patterns).
 - When a new UI element needs a stable hook, add the `data-testid` in the
   component and reference the business concept in the scenario in the same
   PR.
@@ -150,6 +127,5 @@ authored:
 When a step is superseded, mark it deprecated and migrate every call site in
 the same PR; do not leave two near-identical steps live.
 
-When `qa.gherkinLint` is configured, `node .agents/scripts/check-gherkin-corpus.js`
-enforces this statically: every `.feature` must compile, and every active
-step must bind within its own scope.
+The same check enforces the outcome as errors: every `.feature` must compile,
+and every active step must bind within its own scope.

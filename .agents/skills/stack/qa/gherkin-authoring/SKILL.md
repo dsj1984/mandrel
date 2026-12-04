@@ -13,12 +13,10 @@ description:
 ## Policy Capsule
 
 - Write `Given` clauses as stative preconditions, `When` as a single business action, and `Then` as a user-visible outcome.
-- Allow exactly one `When` per scenario; if you need two, split into two scenarios.
-- Never assert on HTTP status codes, SQL state, DOM selectors, URLs, or JSON payloads inside `.feature` prose — push those to contract tests.
-- Tag every Scenario or Outline with exactly one canonical `@domain-*` tag and the appropriate risk/platform tags from the gherkin-standards taxonomy.
 - Use `Background` only when every scenario in the file genuinely shares the precondition with no per-scenario variation.
 - Complete the step-reuse sequence in [`gherkin-standards.md` § Step Reuse](../../../../rules/gherkin-standards.md#step-reuse--grep-before-you-write) before authoring any scenario text; that rule is the only home for it.
-- Author one scenario per PRD acceptance criterion; for bounded matrices, use a Scenario Outline with ≤12 Examples rows.
+- Author one scenario per PRD acceptance criterion; use a Scenario Outline only for a bounded matrix.
+- Tags, forbidden step content, the single `When` and the Examples cap are [`gherkin-standards.md`](../../../../rules/gherkin-standards.md)'s, and `check-gherkin-corpus.js` checks them.
 - Use third-person present-tense, role-qualified actors (`the billing-admin`), never first person.
 
 The enforcement rules — tag taxonomy, forbidden patterns, Outline conventions,
