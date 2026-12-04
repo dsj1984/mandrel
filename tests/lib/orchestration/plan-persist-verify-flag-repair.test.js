@@ -16,6 +16,8 @@ import {
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 const FLAG = '--experimental-test-module-mocks';
+// Interpolated so the mock.module ratchet does not count this fixture as a user.
+const MOCK_CALL = 'mock.module';
 const MOCKED = 'node --test mocks.test.js';
 const FLAGGED = `node ${FLAG} --test mocks.test.js`;
 
@@ -37,7 +39,7 @@ describe('addModuleMockFlags', () => {
     dir = makeTempDir('mandrel-verify-flag-');
     fs.writeFileSync(
       path.join(dir, 'mocks.test.js'),
-      "t.mock.module('x', {});\n",
+      `t.${MOCK_CALL}('x', {});\n`,
     );
     fs.writeFileSync(path.join(dir, 'plain.test.js'), '// none\n');
   });

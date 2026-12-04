@@ -25,6 +25,8 @@ const PLANTED = {
   mandrel_test_credential_file: 'planted',
 };
 const KEPT = 'MANDREL_TEST_PLAIN_VALUE';
+// Interpolated so the mock.module ratchet does not count this fixture as a user.
+const MOCK_CALL = 'mock.module';
 
 describe('runScopedVerifyEntry — child environment', () => {
   const saved = {};
@@ -90,7 +92,7 @@ describe('runScopedVerifyEntry — module-mocks flag', () => {
     fs.writeFileSync(
       path.join(dir, 'mocks.test.mjs'),
       "import { test } from 'node:test';\n" +
-        "test('mocks', (t) => { t.mock.module('node:os', {}); });\n",
+        `test('mocks', (t) => { t.${MOCK_CALL}('node:os', {}); });\n`,
     );
     fs.writeFileSync(path.join(dir, 'plain.test.mjs'), '// no mocks\n');
   });
