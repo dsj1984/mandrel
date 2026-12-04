@@ -83,8 +83,7 @@ run the tools first.
 
 5. **Non-JS ecosystems.** Detect ecosystems per the core's
    [Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection) and
-   run each detected one's rung (absent scanner = Low `Standardization` gap;
-   undetected ecosystem = inapplicable, never a finding). **Python:**
+   run each detected one's rung. **Python:**
 
    ```bash
    radon cc -s -a <srcDir> && radon mi -s <srcDir>      # complexity / MI

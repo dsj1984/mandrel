@@ -27,11 +27,8 @@ Per the core's Scope interpretation:
 
 ## Execution strategy
 
-Dispatch this lens as one `subagent_type: auditor` call. Fan its resource
-dimensions out across parallel `auditor` subagents (parallel-tooling Rule 3),
-merging under the self-cross-check, only when the operator explicitly asks for
-per-dimension fan-out. Sequential inline execution is the fallback (see the
-core's Execution strategy).
+Run this lens as one `subagent_type: auditor` dispatch per the core's
+Execution strategy.
 
 > **Measurement is non-mutating, not forbidden.** This lens is read-only with
 > respect to source, but the auditor MUST be allowed to *run* measurements. It
@@ -77,8 +74,7 @@ du -sh dist/ && find dist -name '*.js' -exec wc -c {} + | sort -n | tail
 
 **Non-JS ecosystems.** Detect ecosystems per the core's
 [Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection) and run
-each detected one's rung (absent profiler = Low `Standardization` gap;
-undetected ecosystem = inapplicable, never a finding). **Python** — timing,
+each detected one's rung. **Python** — timing,
 CPU, memory, and interleaving:
 
 ```bash
@@ -207,10 +203,21 @@ shared-state path.
 ## Report additions
 
 Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title and a Low-Hanging Fruit section:
+core), this lens's report carries its own title, the `Evidence` finding field
+and a Low-Hanging Fruit section:
 
 ```markdown
 # Performance Audit Report
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Dimension:** [the Step 2 dimension]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- **Evidence:** [the Step 0 repro command or quoted code path — measured | estimated]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
 
 ## Low-Hanging Fruit
 

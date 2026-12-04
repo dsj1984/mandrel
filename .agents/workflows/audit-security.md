@@ -1,5 +1,5 @@
 ---
-description: Audit dependency CVEs, input-validation gaps, secrets handling, auth boundaries, and the trust-boundary attack classes the baseline is silent on (business logic, SSRF/traversal, deserialization, crypto misuse, feature abuse, LLM tool-binding); emit a structured High/Medium/Low findings report.
+description: Audit dependency CVEs, input-validation gaps, secrets handling, auth boundaries, and the trust-boundary attack classes the baseline is silent on (business logic, SSRF/traversal, deserialization, crypto misuse, feature abuse, LLM tool-binding); emit a structured findings report on the canonical severity scale.
 ---
 
 # Security & Vulnerability Audit
@@ -46,10 +46,8 @@ A finding that fits neither tier is out of scope for this lens.
 
 Ground every finding in tool output, not vibes. Each rung is **presence-** and
 **ecosystem-gated** per the core's
-[Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection): a
-scanner absent for a detected ecosystem falls through to the next rung and is
-noted as a `Security Misconfiguration` finding (recommend adopting it); one
-for an undetected ecosystem is inapplicable and never a finding.
+[Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection); a
+scanner absent for a detected ecosystem falls through to the next rung.
 
 1. **Dependency CVEs, per detected ecosystem.** Never recall CVEs from memory:
 
@@ -200,7 +198,8 @@ grade lower than instinct suggests.
 ## Report additions
 
 Beyond the core's shared skeleton, this lens adds its title, a Defensive
-Recommendations section and the CWE ID / Baseline MUST / Boundary fields:
+Recommendations section before the findings and the CWE ID / Baseline MUST /
+Boundary fields:
 
 ```markdown
 # Security Audit Report
@@ -209,6 +208,8 @@ Recommendations section and the CWE ID / Baseline MUST / Boundary fields:
 
 - [3-5 headers, configs or libraries to harden the app, then every
   hardening note the Boundary gate demoted.]
+
+## Detailed Findings
 
 ### `path/to/primary-file.ext` — [Short title of the issue]
 

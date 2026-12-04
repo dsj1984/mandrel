@@ -5,6 +5,7 @@
  * stopping at the report-template boundary; falls back to step headings.
  */
 
+import { normalizeSeverity } from '../findings/severity.js';
 import { clampSummary, extractFrontmatter } from './frontmatter.js';
 
 // RegExp constructors, not literals: typhonjs-escomplex crashes on literals.
@@ -29,7 +30,7 @@ const BOILERPLATE_SECTION_RE = new RegExp(
 );
 // Everything from this heading on is report-template scaffolding.
 const OUTPUT_BOUNDARY_RE = new RegExp(
-  '(Output Requirements|Generate the Report)',
+  '^(Report additions|Not-applicable report)\\b',
   'i',
 );
 // biome-ignore-end lint/complexity/useRegexLiterals: typhonjs-escomplex MI workaround
@@ -76,7 +77,8 @@ export function extractLensConcerns(content) {
     const item = BOLD_LEAD_ITEM_RE.exec(line);
     if (item) {
       const label = item[1].replace(TRAILING_COLON_RE, '').trim();
-      if (label) concerns.push(label);
+      // A severity grading anchor is not a concern.
+      if (label && !normalizeSeverity(label, null)) concerns.push(label);
     }
   }
 

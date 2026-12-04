@@ -53,8 +53,7 @@ close or on a file pattern.
 ## Execution strategy
 
 Run this lens as one `subagent_type: auditor` dispatch per the core's
-Execution strategy. Fan out per dimension only when the operator's invocation
-asks for it.
+Execution strategy.
 
 ## Step 0: Adversary model
 
