@@ -6,7 +6,7 @@
 
 # Security & Vulnerability Audit — authoring checklist
 
-> Audit dependency CVEs, input-validation gaps, secrets handling, auth boundaries, and the trust-boundary attack classes the baseline is silent on (business logic, SSRF/traversal, deserialization, crypto misuse, feature abuse, LLM tool-binding); emit a structured High/Medium/Low f…
+> Audit dependency CVEs, input-validation gaps, secrets handling, auth boundaries, and the trust-boundary attack classes the baseline is silent on (business logic, SSRF/traversal, deserialization, crypto misuse, feature abuse, LLM tool-binding); emit a structured findings report o…
 
 Self-check your change against this lens's concerns before you ship:
 
@@ -28,8 +28,3 @@ Self-check your change against this lens's concerns before you ship:
 - [ ] An unfillable Boundary is not a finding.
 - [ ] Defense-in-depth gaps are hardening notes.
 - [ ] Severity never exceeds the demonstrated result.
-- [ ] Critical
-- [ ] High
-- [ ] Medium
-- [ ] Low
-- [ ] Info

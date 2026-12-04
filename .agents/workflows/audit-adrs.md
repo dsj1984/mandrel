@@ -233,6 +233,9 @@ explicit report instead of empty findings — and stop:
 entry file and no `decisions/` directory under the configured docs root), so
 the ADR lens has nothing to inspect and was skipped.
 
+Self-cross-check: kept 0 / dropped 0.
+Severity tally: Critical 0 / High 0 / Medium 0 / Low 0
+
 ## Detailed Findings
 
 _None — lens not applicable._

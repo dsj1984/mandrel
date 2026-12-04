@@ -23,11 +23,8 @@ Per the core's Scope interpretation:
 
 ## Execution strategy
 
-Dispatch this lens as one `subagent_type: auditor` call. Fan its dimensions
-out across parallel `auditor` subagents (parallel-tooling Rule 3), merging
-under the self-cross-check, only when the operator explicitly asks for
-per-dimension fan-out. Sequential inline execution is the fallback (see the
-core's Execution strategy).
+Run this lens as one `subagent_type: auditor` dispatch per the core's
+Execution strategy.
 
 ## Step 0: Tool-first detection (mandatory — run before any LLM dimension)
 
@@ -77,8 +74,7 @@ the failure mode this lens exists to prevent.
 
 4. **Non-JS ecosystems.** Detect ecosystems per the core's
    [Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection) and
-   run each detected one's rung (absent scanner = Low `Standardization` gap;
-   undetected ecosystem = inapplicable, never a finding). **Python:**
+   run each detected one's rung. **Python:**
 
    ```bash
    pydeps <package> --show-cycles --no-output   # import graph / cycles
@@ -95,10 +91,10 @@ the failure mode this lens exists to prevent.
    that no tool grounds and no Step 2 dimension covers does not belong in this
    report — route it to the ceded clean-code dimensions instead.
 
-When a checker for a **detected** ecosystem exits non-zero or is genuinely
-absent, record that as an **Automated Architecture Guardrails** finding (the
-guardrail is missing or broken) rather than skipping the step silently. A
-checker for an undetected ecosystem is inapplicable and never a finding.
+When a checker for a **detected** ecosystem exits non-zero, record that as an
+**Automated Architecture Guardrails** finding (the guardrail is broken) rather
+than skipping the step silently. An absent checker is the core's Low
+`Standardization` gap.
 
 ## Step 1: Context Gathering (Read-Only Scan)
 
@@ -289,10 +285,21 @@ evidence supports.
 ## Report additions
 
 Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title and two lens-specific sections:
+core), this lens's report carries its own title, the `Impact` and `Category`
+finding fields and two lens-specific sections:
 
 ```markdown
 # Architecture & Clean Code Review
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Dimension:** [the Step 2 dimension]
+- **Impact:** [Critical | High | Medium | Low | Info]
+- **Category:** [Quick Win | Structural Change]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
 
 ## Triage Summary
 

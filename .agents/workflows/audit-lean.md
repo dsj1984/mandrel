@@ -123,7 +123,29 @@ call sites but one string reference is used.
 
 ## Report additions
 
-Every finding carries the core skeleton plus **Replacement:** and **Lean:**.
-The Executive Summary ends with the summed line
-`Lean: -N lines, -M dependencies possible.`, totalled over the kept
-findings, so a reader sees the size of the prize before the detail.
+Beyond the core's shared skeleton, this lens adds its title, the two finding
+fields and a summed `Lean:` line closing the Executive Summary, totalled over
+the kept findings, so a reader sees the size of the prize before the detail:
+
+```markdown
+# Lean Audit Report
+
+## Executive Summary
+
+[Headline read.]
+
+Self-cross-check: kept <k> / dropped <d>.
+Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
+Lean: -N lines, -M dependencies possible.
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Dimension:** [Reuse | Stdlib & Platform | YAGNI | Dependency Weight | Near-Copy]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- **Replacement:** [an existing path and symbol, a named API, or the inlined body]
+- **Lean:** [-N lines, plus -M dependencies when a package goes]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+```

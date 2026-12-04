@@ -78,7 +78,7 @@ the consumer ships the tooling:
 
 ## Step 2: Evaluation Dimensions
 
-Evaluate the persistence layer along these five dimensions:
+Evaluate the persistence layer along these six dimensions:
 
 1. **Model↔migration↔seed drift:** Do the ORM model definitions match the schema
    the migrations actually produce, and do the seeds/fixtures match both? Flag a
@@ -120,9 +120,6 @@ Evaluate the persistence layer along these five dimensions:
    - **Common identifiers are runtime-only:** a column whose name is a common
      identifier (`id`, `name`, `createdAt`, `updatedAt`, and the like) matches
      unrelated code, so the static pass never reports it.
-
-   The core's **Entry points & public API surface** and **Dynamic / framework
-   reachability** exclusions apply unchanged.
 
 ## Step 3: Live Schema Verification (opt-in, manual runs only)
 
@@ -186,6 +183,9 @@ of empty findings — and stop:
 no migrations directory, and no tracked `.prisma` / `.sql` schema files), so the
 data-model lens has nothing to inspect and was skipped.
 
+Self-cross-check: kept 0 / dropped 0.
+Severity tally: Critical 0 / High 0 / Medium 0 / Low 0
+
 ## Detailed Findings
 
 _None — lens not applicable._
@@ -208,3 +208,31 @@ opted-in database:
   introspected schema under `{{auditOutputDir}}`. API-contract/serialization coverage is
 out of scope (deferred `audit-contract-compat` territory), and runtime query
 profiling belongs to `audit-performance`, which owns measured behavior.
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title, the `Evidence`
+finding field and two sections:
+
+```markdown
+# Data Model & Persistence Audit Report
+
+## Detailed Findings
+
+### `path/to/schema-or-migration.ext` — [Short title of the issue]
+
+- **Dimension:** [Drift | Constraint Completeness | Migration Hygiene | Type Fidelity | Access-Pattern Fit | Dead Schema]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- **Evidence:** [the reference-count or introspection command — measured | static | provisional]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+
+## Low-Hanging Fruit
+
+- [The cheapest safe fixes among the findings above.]
+
+## Live Schema Verification
+
+[What the Step 3 pass compared against the opted-in database, or its skip
+reason verbatim.]
+```
