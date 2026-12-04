@@ -92,7 +92,7 @@ export async function recordGateRefusal({
  * }} args
  * @returns {Promise<string>} The recycle command.
  */
-export async function handleBlockedBackstop({
+async function handleBlockedBackstop({
   storyId,
   result,
   preservation,

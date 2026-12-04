@@ -62,7 +62,6 @@ import {
 import { resolveBackstopOutcome } from '../../../.agents/scripts/lib/orchestration/light-backstop.js';
 import {
   blockAndRecycle,
-  handleBlockedBackstop,
   preserveRefusedWork,
   recordGateRefusal,
 } from '../../../.agents/scripts/lib/orchestration/light-escalation.js';
@@ -1405,7 +1404,7 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
     // Tickets mode already rewrites a ticket into planned Stories and closes it
     // as superseded — so the receipt becomes the plan's INPUT rather than an
     // open issue with no successor.
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: {
         reasons: ['too big'],
@@ -1523,7 +1522,7 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
 describe('light-path rejections are telemetered (Story #4856)', () => {
   test('a scope rejection emits one light-scope-rejected friction signal', async () => {
     const seen = [];
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: {
         reasons: ['too big'],
@@ -1602,7 +1601,7 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
   });
 
   test('telemetry never changes the verdict — a throwing emitter is swallowed', async () => {
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: { reasons: ['too big'] },
       emitFn: async () => {
@@ -1852,7 +1851,7 @@ describe('a refused light run leaves its work recoverable (AC-3)', () => {
 
   test('the refusal telemetry records whether the work was preserved', async () => {
     const seen = [];
-    await handleBlockedBackstop({
+    await blockAndRecycle({
       storyId: 4741,
       result: { reasons: ['too big'] },
       preservation: { preserved: false },
@@ -2038,7 +2037,7 @@ describe('the light-refusal friction category encodes the refusal class', () => 
   test('the diff-backstop refusal emits the CLASSED category and records the class', async () => {
     const seen = [];
     const emitFor = async (refusalClass) => {
-      await handleBlockedBackstop({
+      await blockAndRecycle({
         storyId: 4741,
         result: { reasons: ['blocked'], refusalClass },
         preservation: { preserved: true },
@@ -2063,7 +2062,7 @@ describe('the light-refusal friction category encodes the refusal class', () => 
   });
 
   test('an uncommitted-work refusal hands back the backstop RE-RUN, not the recycle command', async () => {
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: {
         reasons: ['empty but dirty'],
