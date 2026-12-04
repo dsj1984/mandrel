@@ -122,8 +122,9 @@ describe('renderLensChecklist (pure)', () => {
     '',
     '1. **First Concern:** do the thing.',
     '2. **Second Concern:** do the other thing.',
+    '   - **High** — a severity anchor, not a concern.',
     '',
-    '## Step 3: Output Requirements',
+    '## Report additions',
     '',
     '- **Impact:** template field, must be excluded.',
     '',
@@ -145,6 +146,7 @@ describe('renderLensChecklist (pure)', () => {
     assert.match(out, /- \[ \] First Concern/);
     assert.match(out, /- \[ \] Second Concern/);
     assert.doesNotMatch(out, /Not A Concern/);
+    assert.doesNotMatch(out, /- \[ \] High/);
     assert.doesNotMatch(out, /Impact/);
     assert.doesNotMatch(out, /Severity/);
   });
@@ -168,7 +170,7 @@ describe('renderLensChecklist (pure)', () => {
       '',
       'Prose only, no bold list items.',
       '',
-      '## Step 2: Output Requirements',
+      '## Report additions',
       '',
     ].join('\n');
     const out = renderLensChecklist('bare', noConcerns);
@@ -191,7 +193,7 @@ describe('renderLensChecklist (pure)', () => {
       '',
       ...many,
       '',
-      '## Step 3: Output Requirements',
+      '## Report additions',
       '',
     ].join('\n');
     const out = renderLensChecklist('huge', huge);
@@ -204,11 +206,13 @@ describe('renderLensChecklist (pure)', () => {
 });
 
 describe('extractLensConcerns / resolveDescription', () => {
-  it('stops at the first report-template H1 or Output Requirements heading', () => {
-    const { concerns } = extractLensConcerns(
-      '# T\n\n## Step 1: X\n\n- **Keep:** yes.\n\n## Step 2: Output Requirements\n\n- **Drop:** no.\n',
-    );
-    assert.deepEqual(concerns, ['Keep']);
+  it('stops at the Report additions and Not-applicable report boundaries', () => {
+    for (const boundary of ['Report additions', 'Not-applicable report']) {
+      const { concerns } = extractLensConcerns(
+        `# T\n\n## Step 1: X\n\n- **Keep:** yes.\n\n## ${boundary}\n\n- **Drop:** no.\n`,
+      );
+      assert.deepEqual(concerns, ['Keep'], boundary);
+    }
   });
 
   it('folds a YAML block-scalar description into one line', () => {

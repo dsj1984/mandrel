@@ -115,25 +115,28 @@ base branch and analyse only the delta:
 
 ## Report additions
 
-Beyond the shared skeleton, emit these lens-specific report sections:
+Beyond the shared skeleton, this lens adds its title and three sections. Collapse
+every dev-only advisory into one Detailed Findings entry: Dimension
+`Security Fix`, Impact `Low | Medium`, Location `package-lock.json`, Acceptance
+signal ``npm audit --json`` dev-only advisory count returns to zero.
 
 ```markdown
+# Dependency Audit Report
+
 ## Health Summary
 
 - **Outdated Packages:** [exact count from `npm outdated --json`]
 - **Unused Dependencies:** [exact count from `npx knip --production` / `depcheck`]
 - **Vulnerabilities:** [Critical: #, High: #, Mod: #] (production-reachable / dev-only split)
 - **Node-engine drift:** [None | describe the mismatch across engines / .nvmrc / CI matrix]
-```
 
-- **Dev-only advisories (aggregate)** — one Detailed Findings entry collapsing
-  all dev-only advisories: Dimension `Security Fix`, Impact `Low | Medium`,
-  Location `package-lock.json`, Acceptance signal
-  ``npm audit --json`` dev-only advisory count returns to zero.
-- **Upgrade Batches** — group the safe upgrade path into discrete batches, each
-  with its own acceptance signal: one batch of all non-breaking patch/minor
-  bumps (`wanted` within range), and one batch **per** major bump (each crosses
-  a breaking boundary and lands independently).
-- **Recommended Removals/Replacements** — remove unused packages (per
-  `npx knip --production`); replace heavy libraries with lighter or native
-  alternatives.
+## Upgrade Batches
+
+- [One batch of every non-breaking patch/minor bump (`wanted` within range),
+  then one batch per major bump — each with its own acceptance signal.]
+
+## Recommended Removals/Replacements
+
+- [Unused packages to remove (per `npx knip --production`); heavy libraries to
+  replace with lighter or native alternatives.]
+```

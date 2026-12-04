@@ -86,12 +86,12 @@ on a Next.js app that sets them through `generateMetadata` is a false finding.
 
 Evaluate the gathered context against the following dimensions:
 
-1. **Traditional SEO:** Meta mechanism coverage (per Step 1), semantic structure,
+1. **SEO:** Meta mechanism coverage (per Step 1), semantic structure,
    heading hierarchy, `<img alt>`, internal linking logic, and canonical URLs.
-2. **AIO & GEO (Answer Engine Optimization):** Entity clarity, concise answer
+2. **GEO (Answer Engine Optimization):** Entity clarity, concise answer
    formatting, structured data (Schema.org), and token efficiency for LLM
    retrieval.
-3. **Statically-provable Core Web Vitals defects only:** flag *code-visible*
+3. **Core Web Vitals (statically-provable defects only):** flag *code-visible*
    regressions — unsized images or media embeds (CLS risk), render-blocking synchronous
    scripts, and fonts loaded without `display=swap`. **Do not estimate or score
    measured CWV** (LCP/INP/CLS numbers): measured Core Web Vitals are owned by
@@ -100,3 +100,31 @@ Evaluate the gathered context against the following dimensions:
 4. **Crawlability:** `robots.txt`, `sitemap.xml` (including generated
    `sitemap.*`/`robots.*` route handlers), and any `noindex` directives that may
    unintentionally block indexable pages.
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title, the `Category`
+finding field and two sections:
+
+```markdown
+# SEO & GEO Audit Report
+
+## Detailed Audit Table
+
+| Finding | Category | Severity |
+| --- | --- | --- |
+| [title of a Detailed Findings entry] | [SEO / GEO / Core Web Vitals / Crawlability] | [level] |
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Category:** [SEO | GEO | Core Web Vitals | Crawlability]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+
+## GEO-Specific Recommendations
+
+- [Entity, answer-formatting and structured-data changes for answer engines.]
+```

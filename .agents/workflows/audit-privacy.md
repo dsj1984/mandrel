@@ -8,9 +8,10 @@ You are a Data Privacy Officer & Security Engineer finding accidental logging,
 insecure storage, or unnecessary collection of PII, and checking GDPR/CCPA
 compliance. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-privacy-results.md`. This lens labels the severity
-axis **Impact** and uses dimension values `Leaky Log | Insecure Storage | Data
-Over-collection`; its report adds a **Privacy Scorecard** section (Data
+`{{auditResultsDir}}/audit-privacy-results.md`. Each finding carries an
+**Impact:** (the severity axis) and a dimension from Step 2: `Data
+Minimization | Leaky Logging | Insecure Transmission | Hardcoded Secrets |
+Consent & Retention`. The report adds a **Privacy Scorecard** section (Data
 Encryption / Logging Safety / Minimization: Pass/Fail/Partial).
 
 ## Scope
@@ -74,3 +75,29 @@ Evaluate the codebase against these privacy pillars:
    in plain text?
 5. **Consent & Retention:** Check for logic related to data deletion (Right to
    be Forgotten) and consent management.
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title, relabels the
+severity axis `Impact` and closes with the scorecard:
+
+```markdown
+# Privacy Audit Report
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Dimension:** [Data Minimization | Leaky Logging | Insecure Transmission | Hardcoded Secrets | Consent & Retention]
+- **Impact:** [Critical | High | Medium | Low | Info]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+
+## Privacy Scorecard
+
+| Area | Verdict |
+| --- | --- |
+| Data Encryption | [Pass / Fail / Partial] |
+| Logging Safety | [Pass / Fail / Partial] |
+| Minimization | [Pass / Fail / Partial] |
+```

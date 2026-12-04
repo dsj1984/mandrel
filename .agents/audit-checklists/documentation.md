@@ -6,7 +6,7 @@
 
 # Documentation Staleness & Completeness Audit — authoring checklist
 
-> Audit the repository's main documentation for staleness, semantic drift, and completeness; emit a structured High/Medium/Low findings report.
+> Audit the repository's main documentation for staleness, semantic drift, and completeness; emit a structured findings report.
 
 Self-check your change against this lens's concerns before you ship:
 
