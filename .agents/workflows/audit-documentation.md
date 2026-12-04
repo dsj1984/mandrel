@@ -150,7 +150,7 @@ recognition heuristic — a shape you can spot from the prose itself.
   narratives no reader acts on anymore. Recognition: a section whose every
   checkbox is ticked, or a changelog / decision run whose historical rows
   dwarf the live ones. **Remediation:** apply the documentation-and-adrs
-  [Pruning & Archiving](../skills/core/documentation-and-adrs/SKILL.md#pruning--archiving)
+  [Pruning & Archiving](../skills/core/documentation-and-adrs/reference.md#pruning--archiving)
   convention — lift any still-live gotcha into the live doc **first**, then
   **archive, don't delete**: relocate the verbatim history to a dated
   `docs/archive/<name>-<YYYY-MM>.md`, collapse each completed checklist to a

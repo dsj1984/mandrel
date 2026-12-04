@@ -511,6 +511,9 @@ run because a fix commit afterwards would void that run's credit.
 - **Close stays authoritative.** Its `quality-preview-crap` gate scores a
   fresh capture after `coverage-capture`; a preflight pass never skips it.
   The handoff's post-capture step (§ Credited run) runs that gate early too.
+- **Ad-hoc read of the checks registry.** `node .agents/scripts/diagnose.js
+  --scope all` runs the `lib/checks/` registry read-only and prints its
+  findings, outside any run.
 
 ## Credited run (situational) {#credited-run}
 

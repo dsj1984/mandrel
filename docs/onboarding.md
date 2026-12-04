@@ -26,7 +26,7 @@ mandrel/
 │   ├── workflows/            # SDLC & audit slash-command workflows
 │   ├── scripts/              # Deterministic JS tooling (orchestration engine)
 │   ├── schemas/              # JSON Schemas for structured output validation
-│   ├── templates/            # Planning prompt templates
+│   ├── templates/            # Doc stubs `mandrel init` scaffolds
 │   ├── docs/                 # Shipped consumer reference docs (configuration.md, execution-reference.md, workflows.md, agentrc-reference.json)
 │   ├── runtime-deps.json     # Runtime dependencies the payload needs present
 │   ├── starter-agentrc.json  # Bootstrap delta-seed — consumers copy to project root
