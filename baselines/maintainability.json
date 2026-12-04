@@ -3167,6 +3167,10 @@
       "mi": 122.447
     },
     {
+      "path": "lib/cli/subcommands.js",
+      "mi": 90.884
+    },
+    {
       "path": "lib/cli/sync-agents.js",
       "mi": 135.605
     },
@@ -3405,6 +3409,10 @@
     {
       "path": "scripts/check-workflow-timeouts.js",
       "mi": 94.248
+    },
+    {
+      "path": "scripts/generate-reference-tables.js",
+      "mi": 104.763
     },
     {
       "path": "scripts/install-matrix-assert.js",
