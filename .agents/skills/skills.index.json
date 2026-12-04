@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-17T13:37:08.250Z",
+  "generatedAt": "2026-12-04T15:52:55.613Z",
   "generator": "generate-skills-index.js@1",
   "skills": [
     {
@@ -68,7 +68,7 @@
       "category": "qa",
       "path": ".agents/skills/stack/qa/gherkin-authoring/SKILL.md",
       "description": "Authors `.feature` files that stay business-readable, translate cleanly from PRD acceptance criteria, and reuse a shared step-definition library. Use when writing or editing scenarios — the SSOT enforcement rules live in `.agents/rules/gherkin-standards.md`; this skill shows authors how to apply them.",
-      "policyCapsuleBullets": 8,
+      "policyCapsuleBullets": 6,
       "allowedTools": null,
       "vendor": null
     },

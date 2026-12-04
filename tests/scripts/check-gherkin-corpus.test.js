@@ -40,11 +40,11 @@ const SCRIPT = path.join(
 );
 
 /** Drive the CLI body in-process against one fixture project. */
-async function run(fixture) {
+async function run(fixture, argv = []) {
   const out = [];
   const err = [];
   const code = await runCli({
-    argv: [],
+    argv,
     cwd: path.join(CORPUS, fixture),
     stdout: { write: (s) => out.push(s) },
     stderr: { write: (s) => err.push(s) },
@@ -138,6 +138,49 @@ describe('escapes for a false unbound', () => {
     const { code, stderr } = await run('malformed');
     assert.equal(code, 1);
     assert.match(stderr, /broken\.feature:6:3/);
+  });
+});
+
+describe('advisory style findings', () => {
+  const EXPECTED = [
+    ['domain-tags', 5],
+    ['when-steps', 8],
+    ['examples-rows', 15],
+    ['step-selector', 32],
+    ['step-selector', 33],
+    ['step-sql', 34],
+    ['step-url-path', 35],
+    ['step-status-code', 36],
+    ['step-status-code', 37],
+  ];
+
+  it('warns on each class by name and keeps exit 0 without --strict', async () => {
+    const { code, stdout, stderr } = await run('style-violations');
+    assert.equal(code, 0);
+    assert.equal(stderr, '');
+    for (const [kind, line] of EXPECTED) {
+      assert.match(
+        stdout,
+        new RegExp(
+          `warning ${kind} features[/\\\\]violations\\.feature:${line} `,
+        ),
+        `missing ${kind} at line ${line}:\n${stdout}`,
+      );
+    }
+    assert.match(stdout, /9 advisory warning\(s\)/);
+  });
+
+  it('never flags project tags, numeric step text or an exempt scenario', async () => {
+    const { stdout } = await run('style-violations');
+    assert.ok(!stdout.includes('clean.feature'), stdout);
+    assert.ok(!/violations\.feature:4[0-3] /.test(stdout), stdout);
+  });
+
+  it('fails on the same findings under --strict', async () => {
+    const { code, stderr } = await run('style-violations', ['--strict']);
+    assert.equal(code, 1);
+    assert.match(stderr, /❌ 9 finding\(s\)/);
+    assert.match(stderr, /\] step-sql features[/\\]violations\.feature:34 /);
   });
 });
 
@@ -245,9 +288,12 @@ describe('parser resolution', () => {
 
 describe('pure helpers', () => {
   it('parseArgs reads --cwd and ignores a dangling flag', () => {
-    assert.deepEqual(parseArgs(['--cwd', '/tmp/x']), { cwd: '/tmp/x' });
-    assert.deepEqual(parseArgs(['--cwd']), { cwd: null });
-    assert.deepEqual(parseArgs([]), { cwd: null });
+    assert.deepEqual(parseArgs(['--cwd', '/tmp/x']), {
+      cwd: '/tmp/x',
+      strict: false,
+    });
+    assert.deepEqual(parseArgs(['--cwd']), { cwd: null, strict: false });
+    assert.deepEqual(parseArgs(['--strict']), { cwd: null, strict: true });
   });
 
   it('toParseFindings flattens a composite exception and defaults its position', () => {
@@ -291,7 +337,7 @@ describe('pure helpers', () => {
     ]);
   });
 
-  it('renderFinding formats both finding kinds on one line each', () => {
+  it('renderFinding formats each finding kind on one line each', () => {
     assert.equal(
       renderFinding({
         kind: 'parse-error',
@@ -311,6 +357,13 @@ describe('pure helpers', () => {
         scope: 'web',
       }),
       '[gherkin-corpus] unbound [web] a.feature:9 a step',
+    );
+    assert.equal(
+      renderFinding(
+        { kind: 'step-sql', file: 'a.feature', line: 3, text: 'x' },
+        { warning: true },
+      ),
+      '[gherkin-corpus] warning step-sql a.feature:3 x',
     );
   });
 });

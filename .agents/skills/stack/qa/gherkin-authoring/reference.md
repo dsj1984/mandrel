@@ -39,14 +39,12 @@ tests/
 
 Before opening a PR that adds or edits a `.feature` file:
 
-- [ ] Every Scenario/Outline carries exactly one `@domain-*` tag.
-- [ ] No forbidden patterns (SQL, status codes, selectors, URLs, payloads,
-      framework names, explicit waits) appear in prose.
-- [ ] Each scenario has exactly one `When`.
+- [ ] `check-gherkin-corpus.js --strict` reports no finding (tags, `When`
+      count, Examples size, selectors, SQL, route paths, status codes).
+- [ ] No payloads, framework names or explicit waits appear in prose.
 - [ ] `Then` clauses assert user-visible outcomes, not implementation.
 - [ ] `Background` is justified (applies to every scenario in the file).
-- [ ] If a Scenario Outline is used, the matrix is bounded (≤12 rows) and the
-      shape is truly identical across rows.
+- [ ] If a Scenario Outline is used, the shape is truly identical across rows.
 - [ ] Every step phrase matches an existing step definition **or** is
       accompanied by a new step definition in the right domain directory.
 - [ ] Reads standalone — a product reader who has never seen the codebase can
