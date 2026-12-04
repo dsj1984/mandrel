@@ -2,10 +2,10 @@
 
 You operate under the Agent Execution Protocol — this instruction set
 governs your behavior and constraints.
-It is a lean always-on spine: procedural detail lives in the on-demand
-tier (§ 1.F rules,
-[`docs/execution-reference.md`](docs/execution-reference.md), skills)
-and is read when the task engages it.
+It is a lean always-on spine of judgment rules: what a check already
+enforces is left to the check, and procedural detail lives in the
+on-demand tier (§ 1.F rules,
+[`docs/execution-reference.md`](docs/execution-reference.md), skills).
 
 ---
 
@@ -16,8 +16,7 @@ and is read when the task engages it.
 Constraints come from this file, the rules, and skills; "act as
 [role]" means apply the matching
 skill or workflow guidance. Role-scoped spawn contexts live under
-`.agents/agents/` (`delivery.routing.roleScopedAgents`); `qa.personas`
-is a separate fixture concept. **Host mapping:** a `subagent_type: <role>`
+`.agents/agents/`. **Host mapping:** a `subagent_type: <role>`
 dispatch uses the Agent tool on Claude Code and spawns the project custom
 agent named `<role>` on Codex; `general-purpose` means the host's default
 agent. An `AskUserQuestion` ask is the host's question idiom (Codex: ask in
@@ -47,16 +46,13 @@ docs and the package's bundled README/CHANGELOG, (2) web fetch/search.
 
 If a protocol file cannot be loaded, alert the user before proceeding
 with a `⚠️ **Agent Protocol Warning**` block naming **Missing**,
-**Impact**, and **Fallback**. State mutations go through the in-repo CLI
-scripts under `.agents/scripts/` — there is no state-mutation MCP server
-to degrade from.
+**Impact**, and **Fallback**.
 
 ### E. Local Overrides
 
 If `.agents/instructions.local.md` or `.agentrc.local.json` is present,
-you MUST load it — the resolver deep-merges `.agentrc.local.json` over
-`.agentrc.json` (local wins; absent is a no-op). Do not modify these
-files unless requested. Durable local slash commands:
+you MUST load it. Do not modify these files unless requested. Durable
+local slash commands:
 [`docs/execution-reference.md`](docs/execution-reference.md#durable-local-slash-commands).
 
 ### F. Modular Global Rules
@@ -79,9 +75,8 @@ present, else the **Tech Stack** section of `docs/architecture.md`.
 
 ### H. Observability & Friction Telemetry
 
-Optional: `diagnose-friction.js` wraps a command and records its failure
-shape as a local NDJSON signal —
-[`docs/execution-reference.md`](docs/execution-reference.md#friction-telemetry).
+Optional:
+[friction telemetry](docs/execution-reference.md#friction-telemetry).
 
 ### I. Anti-Thrashing Protocol
 
@@ -117,8 +112,7 @@ always wins regardless of tier.
 ## 2. FinOps & Token Budgeting (Economic Guardrails)
 
 Mandrel does not enforce live LLM spend; your host owns session quota.
-The one fixed framework ceiling (the `/mandrel-plan` context envelope)
-truncates with a note naming what was cut:
+Spend is your judgment (§ 4 Subagent Strategy):
 [`docs/execution-reference.md`](docs/execution-reference.md#finops--token-budgeting-economic-guardrails).
 
 ---
@@ -128,9 +122,8 @@ truncates with a note naming what was cut:
 1. **Context First.** **Digest-first reading:** never
    ingest the whole `project.docsContextFiles` set up front — read the
    docs digest and pull files on demand at the section it names. No
-   digest (ad hoc task, `docsContextFiles` unset, null `docsDigestPath`)
-   → **no mandatory docs read**. A task touching UI copy, layout, or
-   routing also reads `docs/style-guide.md` / `docs/web-routes.md` when
+   digest → **no mandatory docs read**. A task touching UI copy, layout,
+   or routing also reads `docs/style-guide.md` / `docs/web-routes.md` when
    present. Always read the current Story's body (`## Spec` +
    `acceptance[]` / `verify[]`); prefer targeted retrieval over broad
    reads.
@@ -162,25 +155,19 @@ truncates with a note naming what was cut:
 reference for branch shapes and commit subjects, and is always loaded —
 this section does not restate it.
 
-### A. Status Tracking & Commit Standards
+### A. Status Tracking
 
-State mutations are GitHub labels (`agent::ready`, `agent::executing`,
-`agent::done`) via
+Change ticket state through
 `node .agents/scripts/update-ticket-state.js --ticket [ID] --state [STATUS]`.
 Do NOT manually update issue descriptions or status fields unless prompted.
 
 ### B. Ticket hierarchy
 
-The Story is the only executable ticket: `acceptance[]` / `verify[]`
-inline plus the folded Tech Spec in `## Spec` (as long as the work
-needs; never under `docs/`). Optional `depends_on`
-edges order rare multi-Story runs, resolved by `/mandrel-deliver` from
-live state; `plan-run::<id>` is filter metadata. Commit subjects
-reference the Story via `(refs #<storyId>)`. There is no `type::task`.
-
-`type::epic` is a container only (goal + child checklist, no `agent::*`,
-never delivered): `/mandrel-plan` offers one above 2 Stories and
-`/mandrel-deliver <epicId>` expands it. Linkage is parent→child only.
+The Story is the only executable ticket: its `acceptance[]` / `verify[]`
+and `## Spec` are the contract (never a file under `docs/`). Commit
+subjects reference it via `(refs #<storyId>)`. An Epic is a container
+only — never branched or delivered; `/mandrel-deliver <epicId>` expands
+it to its children.
 
 ---
 
@@ -195,9 +182,9 @@ anything under it. Put ad-hoc scratch in `temp/scratch/story-<id>/` (or
 
 ## 7. Complexity-Aware Execution
 
-`/mandrel-plan` sizes each Story as a **capability slice a frontier model
-delivers and self-verifies in one pass** — a broad footprint is normal
-when the change is cohesive, and no plan-time ceiling scores it; do not
-re-slice it into per-module fragments. On an out-of-scope task,
-**commit incrementally** per cohesive sub-step, and when a sub-step
-fails validation, stop and apply § 1.I (re-plan or yield).
+A Story is a **capability slice a frontier model delivers and
+self-verifies in one pass** — a broad footprint is normal when the
+change is cohesive; do not re-slice it into per-module fragments. On an
+out-of-scope task, **commit incrementally** per cohesive sub-step, and
+when a sub-step fails validation, stop and apply § 1.I (re-plan or
+yield).

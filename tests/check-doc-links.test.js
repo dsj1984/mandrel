@@ -16,6 +16,10 @@ import {
   SLASH_ALLOWLIST,
   SUPERSEDED_COMMAND_SPELLINGS,
 } from '../.agents/scripts/check-doc-links.js';
+import {
+  collectAnchors,
+  linkFragment,
+} from '../.agents/scripts/lib/doc-anchors.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
@@ -310,8 +314,8 @@ test('payload-boundary: an .agents/** link to a framework-only path is a violati
   write(root, 'tests/diagnose-output.test.js', '// real file\n');
   const abs = write(
     root,
-    '.agents/workflows/helpers/diagnose.md',
-    '# diagnose\n\nSee [the test](../../../tests/diagnose-output.test.js).\n',
+    '.agents/workflows/helpers/example.md',
+    '# example\n\nSee [the test](../../../tests/diagnose-output.test.js).\n',
   );
   const v = checkFile(abs, root);
   assert.equal(v.length, 1);
@@ -436,6 +440,11 @@ test('parseArgs: no flags reproduces the pre-#4801 defaults', () => {
   const parsed = parseArgs([]);
   assert.deepEqual(parsed.scanRoots, [...DEFAULT_SCAN_ROOTS]);
   assert.deepEqual(parsed.exclude, []);
+  assert.equal(parsed.anchors, false);
+});
+
+test('parseArgs: --anchors opts in to anchor validation', () => {
+  assert.equal(parseArgs(['--anchors']).anchors, true);
 });
 
 test('parseArgs: --scan-root and --exclude are repeatable and --scan-root replaces the defaults', () => {
@@ -532,8 +541,8 @@ test('percent-decode: a percent-encoded escape from .agents/** is payload-bounda
   write(root, 'tests/api/[token]/submit.test.js', '// real file\n');
   const abs = write(
     root,
-    '.agents/workflows/helpers/diagnose.md',
-    '# diagnose\n\nSee [the test](../../../tests/api/%5Btoken%5D/submit.test.js).\n',
+    '.agents/workflows/helpers/example.md',
+    '# example\n\nSee [the test](../../../tests/api/%5Btoken%5D/submit.test.js).\n',
   );
   const v = checkFile(abs, root);
   assert.equal(v.length, 1);
@@ -541,4 +550,95 @@ test('percent-decode: a percent-encoded escape from .agents/** is payload-bounda
   assert.notEqual(v[0].kind, 'broken-link');
   assert.match(v[0].message, /tests\/api\/\[token\]\/submit\.test\.js/);
   assert.doesNotMatch(v[0].message, /→ [^\n]*%5B/);
+});
+
+// --- Anchor validation (opt-in) ---------------------------------------------
+
+test('collectAnchors: slugs headings by the GitHub algorithm', () => {
+  const source = [
+    '## Pruning & Archiving',
+    '#### `delivery.worktreeIsolation` — node_modules strategies',
+    '## See [the docs](x.md) now',
+  ].join('\n');
+  const anchors = collectAnchors(source, maskCodeRegions(source));
+  assert.deepEqual(
+    [...anchors],
+    [
+      'pruning--archiving',
+      'deliveryworktreeisolation--node_modules-strategies',
+      'see-the-docs-now',
+    ],
+  );
+});
+
+test('collectAnchors: suffixes repeats, honours {#id} and <a id>, skips fenced headings', () => {
+  const source = [
+    '# Intro',
+    '## Setup',
+    '## Setup',
+    '## Ecosystem detection & rules {#ecosystem}',
+    '<a id="Custom-Target"></a>',
+    '```md',
+    '## Not A Heading',
+    '```',
+  ].join('\n');
+  const anchors = collectAnchors(source, maskCodeRegions(source));
+  for (const id of [
+    'intro',
+    'setup',
+    'setup-1',
+    'ecosystem',
+    'ecosystem-detection--rules',
+    'custom-target',
+  ]) {
+    assert.ok(anchors.has(id), id);
+  }
+  assert.equal(anchors.has('not-a-heading'), false);
+});
+
+function anchorFixture() {
+  const root = makeFakeRepo();
+  write(root, 'docs/target.md', '# Target\n\n## Live Section\n');
+  write(
+    root,
+    'docs/source.md',
+    '[ok](./target.md#live-section) [bad](./target.md#gone) [enc](./target.md#Live%2DSection)\n',
+  );
+  return root;
+}
+
+test('anchors: without --anchors a missing heading does not change the exit code', () => {
+  const result = runCheck({ repoRoot: anchorFixture(), scanRoots: ['docs'] });
+  assert.equal(result.exitCode, 0);
+});
+
+test('anchors: with --anchors only the fragment matching no heading is reported', () => {
+  const result = runCheck({
+    repoRoot: anchorFixture(),
+    scanRoots: ['docs'],
+    anchors: true,
+  });
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.violations.length, 1);
+  assert.equal(result.violations[0].kind, 'broken-anchor');
+  assert.equal(result.violations[0].file, 'docs/source.md');
+  assert.match(result.violations[0].message, /#gone/);
+});
+
+test('linkFragment: decodes and lowercases, empty when there is none', () => {
+  assert.equal(linkFragment('a.md#Live%2DSection'), 'live-section');
+  assert.equal(linkFragment('a.md#100%'), '100%');
+  assert.equal(linkFragment('a.md'), '');
+});
+
+test('anchors: a fragment on a non-markdown target is not validated', () => {
+  const root = makeFakeRepo();
+  write(root, 'docs/data.json', '{}\n');
+  write(root, 'docs/source.md', '[d](./data.json#anything)\n');
+  const result = runCheck({
+    repoRoot: root,
+    scanRoots: ['docs'],
+    anchors: true,
+  });
+  assert.equal(result.exitCode, 0);
 });

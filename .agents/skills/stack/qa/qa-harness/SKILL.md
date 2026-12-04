@@ -19,7 +19,7 @@ description:
 - Driving rules (navigation-first, semantic `Then`, mandatory redaction, sequential-only) live in one prose home — [`qa-run-scenario.md`](../../../../workflows/helpers/qa-run-scenario.md); apply them, do not restate them.
 - Resolve the `qa` contract first and fail loudly when it is absent or malformed; there is no auto-detection fallback and no headless degrade.
 - Resolve the target **environment** before driving (via `resolveQaEnvironment`); each environment keys its own `baseUrl`, `signInSeam`, and `allowWrites`, and its name is recorded on the ledger.
-- Sign in only through the resolved `signInSeam` (`kind: 'url'` dev impersonation or `kind: 'skill'` with a stored `credentialRef`). **Never** type real credentials inline and never fabricate a session.
+- Sign in only through the resolved `signInSeam` (`{ urlTemplate }` dev impersonation or `{ skill }`, a consumer sign-in skill reading a persona's stored `credentialRef`). **Never** type real credentials inline and never fabricate a session.
 - Hold the read-only capture invariant absolutely: no source edits, no product mutations — the only write is appending to the `temp/qa/<sessionId>` ledger.
 - Scrub captured console, network, and headers of tokens, session cookies, and PII before any finding reaches disk or GitHub; findings are posted to GitHub at approval time.
 - Capture console and network per surface; turn each non-allowlisted console error and each failed/error-status request into one structured `F#` finding.
@@ -40,9 +40,7 @@ depend on. Assertion-tier rules live in
 [`testing-standards.md`](../../../../rules/testing-standards.md)
 (§ Assertion Placement); scenario prose conventions live in
 [`gherkin-authoring`](../gherkin-authoring/SKILL.md); browser-locator
-discipline is shared with [`playwright`](../playwright/SKILL.md); browser
-instrumentation lives in
-[`browser-testing-with-devtools`](../../../core/browser-testing-with-devtools/SKILL.md).
+discipline is shared with [`playwright`](../playwright/SKILL.md).
 Read this skill before instrumenting a live surface; read the workflow for the
 run order.
 
@@ -95,14 +93,16 @@ not a soft preference.
   input does not pin an unambiguous target and the contract declares more than
   one environment, prompt (or accept `defaultEnvironment`) — never silently
   pick one. Record the resolved name on the ledger.
-- **Sign in through the seam, never inline.** The two seam kinds:
-  - **`kind: 'url'` (dev impersonation).** Substitute the persona **name** into
-    the seam's URL template and navigate there. The persona name is the sole
-    input; no per-persona auth material is read.
-  - **`kind: 'skill'` (procedural / credential).** Invoke the named consumer
-    sign-in skill, which reads a per-persona **`credentialRef`** — an indirect
-    handle to a stored credential, never an inline secret. Read that skill's
-    `SKILL.md` and follow it.
+- **Sign in through the seam, never inline.** `signInSeam` is one of two
+  shapes (`qa.environments.<name>.signInSeam` in the config schema):
+  - **`{ urlTemplate }` (dev impersonation).** Substitute the persona **name**
+    into the `{persona}` placeholder and navigate there. The persona name is
+    the sole input; no per-persona auth material is read.
+  - **`{ skill }` (procedural / credential).** A tier-relative skill id such as
+    `stack/qa/acme-sso`, resolved to a `SKILL.md` under `.agents/skills/` or
+    `.agents/local/skills/`. That skill reads a per-persona
+    **`credentialRef`** — an indirect handle to a stored credential, never an
+    inline secret. Read it and follow it.
 
   The agent MUST NOT type real usernames, passwords, or tokens, and MUST NOT
   fabricate or forge a session. This is a hard security boundary, not a
@@ -176,7 +176,7 @@ and the schema validates:
   "surface": "/invoices",           // the user-reachable surface, not a deep link
   "symptom": "...",                 // one-line user-visible / captured symptom
   "likelyRootCause": null,          // null unless the cause is evidenced, not guessed
-  "disposition": "follow-up",       // blocker | follow-up
+  "disposition": null,              // null at capture; Triage sets file | defer | dismiss
   "acceptance": null,               // AC this folds into, when known
   "evidence": {
     "console": [{ "level": "error", "text": "..." }],
@@ -188,10 +188,11 @@ and the schema validates:
 - **Determinism is load-bearing.** Re-running the same selector over the same
   captured console with the same allowlist yields the same findings in the same
   order. Do not reorder or renumber findings between sweeps.
-- **Blocker vs. follow-up.** A finding is a **blocker** when it breaks the
-  scenario's user-visible outcome or exposes an authorization gap. Everything
-  else — noise that does not break the journey, cosmetic token drift — is a
-  **follow-up**.
+- **Capture leaves `disposition` unset.** It is a Triage output, one of the
+  ledger schema's `file` / `defer` / `dismiss` (with `null`, `pending` or
+  `untriaged` while untriaged). A finding that breaks the scenario's
+  user-visible outcome or exposes an authorization gap is the case for `file`;
+  noise that does not break the journey is usually `defer` or `dismiss`.
 - **Symptom over diagnosis.** When unsure of the root cause, record the precise
   symptom and leave `likelyRootCause: null`. A wrong guess is worse than an
   honest "unknown" the operator can triage.
@@ -254,5 +255,4 @@ write gate. That gate is the safety boundary against spurious filing.
 - Assertion-tier rules: [`testing-standards.md`](../../../../rules/testing-standards.md).
 - Scenario prose: [`gherkin-authoring`](../gherkin-authoring/SKILL.md).
 - Browser-locator discipline: [`playwright`](../playwright/SKILL.md).
-- Browser instrumentation: [`browser-testing-with-devtools`](../../../core/browser-testing-with-devtools/SKILL.md).
 - Evidence scrubbing / read-only boundary: [`security-baseline.md`](../../../../rules/security-baseline.md).

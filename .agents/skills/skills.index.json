@@ -1,17 +1,7 @@
 {
-  "generatedAt": "2026-12-04T16:16:18.150Z",
+  "generatedAt": "2026-12-04T17:07:58.295Z",
   "generator": "generate-skills-index.js@1",
   "skills": [
-    {
-      "name": "browser-testing-with-devtools",
-      "tier": "core",
-      "category": "core",
-      "path": ".agents/skills/core/browser-testing-with-devtools/SKILL.md",
-      "description": "Tests in real browsers. Use when building or debugging anything that runs in a browser. Use when you need to inspect the DOM, capture console errors, analyze network requests, profile performance, or verify visual output with real runtime data via Chrome DevTools MCP.",
-      "policyCapsuleBullets": 8,
-      "allowedTools": null,
-      "vendor": null
-    },
     {
       "name": "code-review-and-quality",
       "tier": "core",

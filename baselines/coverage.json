@@ -1761,6 +1761,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/doc-anchors.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/doc-tiers.js",
       "lines": 98.61,
       "branches": 85.29,

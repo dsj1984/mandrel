@@ -288,8 +288,10 @@
       "extractLinks": 2,
       "extractSlashTokens": 2,
       "formatViolation": 2,
+      "hasAnchor": 2,
       "isExcludedRelPath": 2,
       "isExternalOrInternalAnchor": 4,
+      "linkViolation": 10,
       "main": 6,
       "maskCodeRegions": 6,
       "offsetToLine": 3,
@@ -297,6 +299,7 @@
       "runCheck": 2,
       "slashAllowlistFor": 2,
       "stripAnchorAndQuery": 3,
+      "unknownCommandMessage": 5,
       "walkMarkdown": 7.06721536351166
     },
     ".agents/scripts/check-gherkin-corpus.js": {
@@ -3909,6 +3912,11 @@
       "holderRefusal": 6,
       "sharedRefusal": 3,
       "unavailable": 3
+    },
+    ".agents/scripts/lib/doc-anchors.js": {
+      "collectAnchors": 5,
+      "linkFragment": 2,
+      "slugifyHeading": 1
     },
     ".agents/scripts/lib/doc-tiers.js": {
       "<anon docsContextPaths/contextDocs.map(f)#0>": 1,

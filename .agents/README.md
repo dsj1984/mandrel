@@ -429,7 +429,7 @@ what keeps that footer refused. The execution-model contract is owned by
 | [`scripts/lib/orchestration/`](scripts/lib/orchestration/) | In-process orchestration SDK used by the CLI wrappers. |
 | [`scripts/lib/checks/`](scripts/lib/checks/) | Discovery-based self-healing checks registry for preflight, the `diagnose.js` viewer, and retro surfaces. |
 | [`schemas/`](schemas/) | JSON Schema contracts for config, manifests, reports, and persisted runtime artefacts. |
-| [`templates/`](templates/) | Prompt and planning templates used by the orchestration flow. |
+| [`templates/`](templates/) | Doc stubs `mandrel init` copies for a missing `project.docsContextFiles` entry. |
 | [`mods/`](mods/) | Beta, opt-in Claude Code mods. Inert until a developer loads one; see [`docs/runbooks/mods.md`](docs/runbooks/mods.md). |
 
 ---
@@ -785,7 +785,7 @@ classification into the framework or consumer repo. The toggle
 (`delivery.feedbackLoop.retroProposals`, default `false` since Story #5341),
 the opt-in example, and the idempotency-marker behaviour are documented once
 in
-[`docs/configuration.md` § delivery.feedbackLoop](docs/configuration.md#deliveryfeedbackloop--retro-auto-graduation).
+[`docs/configuration.md` § delivery.feedbackLoop](docs/configuration.md#deliveryfeedbackloop--retro-auto-graduation-and-the-outcome-record).
 
 ## Worktree dependency strategies
 

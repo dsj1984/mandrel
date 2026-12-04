@@ -104,7 +104,7 @@ mandrel/
 │   │   ├── lib/              ←   Shared modules & interfaces
 │   │   └── providers/        ←   Ticketing provider implementations
 │   ├── schemas/              ← JSON Schema for structured output
-│   ├── templates/            ← Prompt and planning templates
+│   ├── templates/            ← Doc stubs `mandrel init` scaffolds
 │   └── docs/                 ← Shipped consumer reference docs
 │       ├── configuration.md  ←   Every .agentrc.json key (shipped)
 │       └── agentrc-reference.json ← Exhaustive editor reference
@@ -145,19 +145,18 @@ The instruction layer defines **what agents are** and **how they must behave**.
 
 #### Skill Architecture
 
-Skills use a **two-tier layout**:
+Skills use a **two-tier layout**; `.agents/skills/skills.index.json` is the
+generated catalogue (`npm run skills:index`, gated by `skills:check`):
 
-- **`core/`** — Universal, process-driven skills (debugging, TDD, security,
-  code review, context engineering, etc.)
-- **`stack/`** — Technology-specific skills organized by category:
-  - `architecture/` — Monorepo strategies, system design
-  - `backend/` — Server frameworks, API patterns
-  - `frontend/` — UI frameworks, CSS systems
-  - `qa/` — Testing frameworks (Playwright, Vitest)
-  - `security/` — Hardening patterns
+- **`core/`** — Universal process skills: `code-review-and-quality`
+  (the post-green refactor pass), `documentation-and-adrs`,
+  `gates-and-baselines`, and `idea-refinement` (the `/prototype` step).
+- **`stack/qa/`** — The only stack category shipped: `playwright`,
+  `playwright-bdd`, `gherkin-authoring`, and `qa-harness` (the
+  `/qa-run` contract).
 
-Each skill contains a `SKILL.md` file with constraints and an optional
-`examples/` directory.
+Each skill is a `SKILL.md` opening with its Policy Capsule, with an optional
+`reference.md` and `examples/` read on demand.
 
 ---
 
