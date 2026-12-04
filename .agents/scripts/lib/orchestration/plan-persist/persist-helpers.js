@@ -9,6 +9,7 @@ import { validateTaskBodies } from '../task-body-validator.js';
 import { validateAndNormalizeTickets } from '../ticket-validator.js';
 import { normalizeAcceptanceHandles } from './acceptance-handle-repair.js';
 import { repairChangeEntries } from './changes-repair.js';
+import { addModuleMockFlags } from './verify-flag-repair.js';
 
 /**
  * Reads `project.baseBranch` from resolved config; flat `baseBranch` serves
@@ -89,7 +90,20 @@ function defineHidden(validated, extras) {
 }
 
 /**
- * Repair the mechanical `acceptance[]` / `changes[]` formalities (reported on
+ * @param {object[]} tickets Mutated in place.
+ * @param {{ baseBranchRef: string|null, cwd?: string, gitRunner?: Function }} opts
+ * @returns {object[]}
+ */
+function repairTickets(tickets, opts) {
+  return [
+    ...normalizeAcceptanceHandles(tickets),
+    ...addModuleMockFlags(tickets, { cwd: opts.cwd ?? process.cwd() }),
+    ...repairChangeEntries(tickets, { existsAtBase: makeExistsAtBase(opts) }),
+  ];
+}
+
+/**
+ * Repair the mechanical `acceptance[]` / `changes[]` / `verify[]` formalities (reported on
  * `repairs`), then validate.
  *
  * @param {object[]} tickets Mutated in place.
@@ -100,16 +114,7 @@ function defineHidden(validated, extras) {
 export function validateTickets(tickets, config, opts = {}) {
   const baseBranch = resolveBaseBranchRef(config);
   const baseBranchRef = resolveProbeRef({ baseBranch, cwd: opts.cwd });
-  const repairs = [
-    ...normalizeAcceptanceHandles(tickets),
-    ...repairChangeEntries(tickets, {
-      existsAtBase: makeExistsAtBase({
-        baseBranchRef,
-        cwd: opts.cwd,
-        gitRunner: opts.gitRunner,
-      }),
-    }),
-  ];
+  const repairs = repairTickets(tickets, { ...opts, baseBranchRef });
   const validated = validateAndNormalizeTickets(tickets, {
     baseBranchRef: baseBranchRef ?? undefined,
     gitRunner: opts.gitRunner,
