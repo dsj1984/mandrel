@@ -3,11 +3,6 @@
   "ceiling": 12,
   "rows": [
     {
-      "file": ".agents/scripts/check-doc-links.js",
-      "methodsAboveCeiling": 1,
-      "maxCyclomatic": 13
-    },
-    {
       "file": ".agents/scripts/diagnose-friction.js",
       "methodsAboveCeiling": 1,
       "maxCyclomatic": 13
