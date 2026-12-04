@@ -34,7 +34,8 @@
  * `--merge-watch-mode async` is passed per close by the orchestrator, the only
  * party that knows the run has N Stories and a foreground wait is dead time.
  *
- * Every invocation emits ONE terminal envelope; the exit code mirrors its
+ * Every invocation emits ONE terminal envelope, carrying the
+ * `sessionTitle` command for its status; the exit code mirrors its
  * status: 0 `landed`; 3 `pending` (resumable — the per-invocation wait
  * expired with the PR healthy, or the operator owns the merge; nothing
  * mutated, run `nextCommand`); 1 `blocked` or `failed`.
@@ -45,6 +46,7 @@
 
 import { parseSprintArgsTolerant } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
+import { resolveConfig } from './lib/config-resolver.js';
 import { formatCliError } from './lib/error-redactor.js';
 import { Logger } from './lib/Logger.js';
 import { emitCloseCrashSignals } from './lib/observability/story-outcome.js';
@@ -62,6 +64,7 @@ import {
   parsePrNumber,
   runStoryScopeReview,
 } from './lib/orchestration/single-story-close/phases/code-review.js';
+import { closeTitle } from './lib/orchestration/single-story-close/result.js';
 import {
   emitTerminalEnvelope,
   exitCodeForTerminal,
@@ -89,6 +92,20 @@ export async function runSingleStoryClose(opts) {
 }
 
 /**
+ * The crash path's config, read only for the session-title opt-out; an
+ * unreadable config titles by the defaults.
+ *
+ * @returns {object | null}
+ */
+function crashConfig() {
+  try {
+    return resolveConfig();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Exit code comes from the envelope's status. The catch parses argv with the
  * non-throwing wrapper: the strict parser may be what just threw, and every
  * invocation must still emit exactly one envelope.
@@ -102,6 +119,7 @@ async function main() {
     if (!terminal) throw err;
     // Mirrors runAsCli's default error line, which this catch pre-empts.
     Logger.error(`[single-story-close] Fatal error: ${formatCliError(err)}`);
+    terminal.sessionTitle = closeTitle(crashConfig(), terminal);
     emitTerminalEnvelope(terminal);
     await emitCloseCrashSignals(terminal);
     return exitCodeForTerminal(terminal);

@@ -124,8 +124,7 @@ terminal envelope.
 ## Step 3 — Close and land (`single-story-close.js`)
 
 **The orchestrator's step** (§ Who owns which step), run in the **foreground**,
-serialized against sibling Stories. An inline run retitles at each close
-stage ([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)):
+serialized against sibling Stories:
 
 ```bash
 node <main-repo>/.agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo> \
@@ -172,9 +171,7 @@ ends. Loop on the envelope's `status` (**digest § 6**) until `landed`:
    `agent::blocked`), a PR a human closed, a `capacity` /
    `unreproducible-tier` verdict filed with `--block`, or the third failure
    with the same fix shape ([`instructions.md` § 1.I](../../instructions.md)) — for the last two, flip
-   `agent::blocked` with `update-ticket-state.js` and say why. When the
-   operator clears the block and tells this session to carry on, retitle
-   before the next command (§ Return contract).
+   `agent::blocked` with `update-ticket-state.js` and say why.
 
 Internals, merge-wait budgets, the slow-CI **async** confirm mode, the
 `autoMerge` policy and every close flag: reference § Step 3.
@@ -187,9 +184,9 @@ hand-composed object. Statuses, exits and fields: **digest § 6** (SSOT: the
 shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
 `pending` is the only sanctioned no-merge ending.
 
-**Inline run: title the end state here** — the top-level session only, on
-`landed` or an operator pause, and again on an in-session resume
-([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)).
+An inline run also runs each close terminal's non-null `sessionTitle`
+([runbook](../../docs/runbooks/session-titles.md#applying-a-title)); a
+`deliver-run.js` run titles from its beat instead.
 
 ## Steps 4–6 — Recovery (**recovery-only**) {#recover}
 

@@ -367,6 +367,28 @@ describe('deliver-run — stage-transition session titles', () => {
     assert.strictEqual(steady.envelope.sessionTitle, null);
   });
 
+  it('names nothing when delivery.routing.sessionTitles is false', async () => {
+    const off = {
+      ...CONFIG,
+      delivery: { ...CONFIG.delivery, routing: { sessionTitles: false } },
+    };
+    const done = await beat(
+      {
+        nodes: [node(101, { labels: ['agent::done'] })],
+        doneIds: new Set([101]),
+      },
+      { stories: '101', config: off },
+    );
+    assert.strictEqual(done.envelope.done, true);
+    assert.strictEqual(done.envelope.sessionTitle, null);
+
+    const handoff = await beat(
+      { nodes: [node(101)] },
+      { stories: '101', handoff: ['101'], config: off },
+    );
+    assert.strictEqual(handoff.envelope.sessionTitle, null);
+  });
+
   it('reads an unreadable title state as no prior title', async () => {
     const cwd = makeTempDir('deliver-run-');
     const first = await beat({ nodes: [node(101)] }, { stories: '101', cwd });

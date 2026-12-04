@@ -75,36 +75,38 @@ workflow names an event:
 | `plan-persist.js` result | `planned` over the Epic, else the created Stories; null on a dry run |
 | `deliver-light.js` gate (`proceed-light`) | `deliver-prompt` |
 | `single-story-init.js` | `deliver` over the Story; null on a dry run |
+| `single-story-close.js` terminal | `delivered` (landed), `landing` (pending, failed), `blocked` (blocked) over the Story; null when escalated |
 | `orchestrate-inventory.js` | `orchestrate` on a run's first sweep only |
 | `deliver-run.js` beat | a stage change (below) |
 
 `resolve-stories.js` carries the built title object rather than a command.
-With `delivery.routing.sessionTitles: false` the entry scripts' fields are
-null; a `deliver-run.js` beat's command then prints `apply: false`. Audit and QA
-runs have no entry script: their workflows still name the event.
+With `delivery.routing.sessionTitles: false` every one of these fields is
+null. Audit and QA runs have no entry script: their workflows still name the
+event.
+
+Close's terminal titles only an inline run. In a `deliver-run.js` run the beat
+owns the title, so the session running each close ignores the terminal's
+`sessionTitle`; otherwise one Story's close would rename a run of several.
 
 ## When the stage changes
 
-A delivery retitles on every stage change, not only at its end:
+The envelopes above carry every stage change; no workflow retitles by hand.
 
-- **Delivering → landing.** An inline Story titles `landing` as close starts.
-  A one-Story `deliver-run.js` run carries the `landing` command in the beat
-  that hands back its close. A run of more than one Story stays `◑`
-  throughout, because its Stories implement and land at the same time.
-- **Blocked → back in progress.** When the operator clears a block and the
-  same session carries on, it retitles before its next command: `landing`
-  when it resumes inside close, `deliver` before it. A `deliver-run.js` beat
-  carries the `deliver` command on the first beat after a block clears.
-  Re-invoking `/mandrel-deliver` titles `deliver` at the start, as always:
-  the `resolve-stories.js` envelope carries that title as `sessionTitle`,
-  built by the same function from the tickets it already read, or `null`
-  when it could not build one.
-- **Only on a change.** A beat's `sessionTitle` is null unless the stage
+- **Inline run.** Init's envelope titles `deliver`. Each close terminal titles
+  its own ending: `landing` while the land is still in flight (`pending`, or
+  `failed` and re-run), `delivered` once it lands, `blocked` on a block. A
+  re-run close after a cleared block titles from its new terminal.
+- **`deliver-run.js` run.** A beat's `sessionTitle` is null unless the stage
   changes, so a run is not renamed every beat: `delivered` and `blocked`
   while they hold, `landing` on the beat that hands back a one-Story close,
-  `deliver` once after a block clears. The last emitted event lives in the
-  run directory's `session-title.json`, read only to spot the block clearing;
-  a missing or unreadable file reads as no prior title.
+  `deliver` once after a block clears. A run of more than one Story stays `◑`
+  throughout, because its Stories implement and land at the same time. The
+  last emitted event lives in the run directory's `session-title.json`, read
+  only to spot the block clearing; a missing or unreadable file reads as no
+  prior title.
+- **Re-invoking `/mandrel-deliver`** titles `deliver` at the start: the
+  `resolve-stories.js` envelope carries that title as `sessionTitle`, or
+  `null` when it could not build one.
 
 ## Applying a title
 
@@ -141,8 +143,8 @@ When the desktop app asks before renaming:
 
 | Symptom | Cause | What happens |
 | --- | --- | --- |
-| The run finished but the title still says `◑` or `◕` | The end-state rename was skipped | `deliver-run.js` beats carry `sessionTitle`, the stage-change command, so a multi-Story run titles from the envelope it already reads; an inline run titles at `deliver-story.md` § Return contract |
-| The block was cleared but the title still says `⊗` | The session resumed without retitling | Retitle per § When the stage changes; `deliver-story.md` § Drive to merge carries the step |
+| The run finished but the title still says `◑` or `◕` | The envelope's `sessionTitle` was not run | Run it: a close terminal carries the end state of an inline run, a `deliver-run.js` beat that of a run it drives |
+| The block was cleared but the title still says `⊗` | No envelope has been read since the block cleared | The next close terminal, or the next `deliver-run.js` beat, carries the new stage |
 | The app asked to approve the title | The current title was set by hand | Approve it, or keep your title — a declined rename is ignored |
 | An unattended session keeps its old title | Nobody can approve replacing a hand-set title | The app declines; the run carries on |
 | The call failed with an unknown tool | The rename tool was called before it was loaded | Load it with `ToolSearch` first (above) |

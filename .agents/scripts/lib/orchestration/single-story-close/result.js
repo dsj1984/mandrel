@@ -4,6 +4,7 @@ import { recordCloseTelemetry } from '../../observability/close-telemetry.js';
 import { finishCloseTerminal } from '../../observability/story-outcome.js';
 import { emitTerseResult } from '../../observability/terse-result.js';
 import { reviewGateValue } from '../review-providers/degraded-gates.js';
+import { stageTitle } from '../run-session-title.js';
 import {
   buildTerminalEnvelope,
   emitTerminalEnvelope,
@@ -15,6 +16,30 @@ const progress = Logger.createProgress('single-story-close', { stderr: true });
 
 const UNTIMED = Object.freeze({ stamp() {} });
 
+/**
+ * A failed close leaves its labels untouched and the session fixes and
+ * re-runs it, so it is still landing; escalated has no Story to title.
+ */
+const CLOSE_EVENTS = Object.freeze({
+  landed: 'delivered',
+  pending: 'landing',
+  failed: 'landing',
+  blocked: 'blocked',
+});
+
+/**
+ * The session-title.js command a close terminal envelope carries.
+ *
+ * @param {object | null | undefined} config resolved config
+ * @param {{ status?: string, storyId?: number | null }} terminal
+ * @returns {string | null} null when titles are off or the status has no stage
+ */
+export function closeTitle(config, terminal) {
+  const event = CLOSE_EVENTS[terminal?.status];
+  if (!event || !terminal.storyId) return null;
+  return stageTitle(config, event, { ids: [terminal.storyId] });
+}
+
 /** No worker figures: an inline close, or an ending before they resolve. */
 const NO_WORKER = Object.freeze({
   workerTokens: null,
@@ -25,8 +50,9 @@ const NO_WORKER = Object.freeze({
 /**
  * The single terminal writer: the retry signal, the result summary (with its
  * `telemetry`), the envelope callers parse, and terminal friction — so no
- * ending can forget one. Must be awaited: the CLI `process.exit`s as soon as
- * `main` resolves.
+ * ending can forget one. It stamps `sessionTitle` onto the terminal the caller
+ * returns, so the emitted and returned envelopes agree. Must be awaited: the
+ * CLI `process.exit`s as soon as `main` resolves.
  */
 export async function emitTerminal({
   terminal,
@@ -36,6 +62,7 @@ export async function emitTerminal({
   worker = NO_WORKER,
   provider,
 }) {
+  terminal.sessionTitle = closeTitle(config, terminal);
   phaseTimer.stamp(terminal);
   await recordCloseTelemetry({ terminal, result, config, ...worker });
   if (result) {
