@@ -15,6 +15,37 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.136.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.135.0...mandrel-v2.136.0) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* delivery.codeReview.autoFixSeverity is retired and a config that sets it fails validation. The 2.136.0 migration (retire-code-review-autofix-severity) strips it from .agentrc.json and .agentrc.local.json on `mandrel update`.
+
+### Added
+
+* a Story verify line that runs a mock.module test file works as written ([#6265](https://github.com/dsj1984/mandrel/issues/6265)) ([#6281](https://github.com/dsj1984/mandrel/issues/6281)) ([ecb9922](https://github.com/dsj1984/mandrel/commit/ecb9922d0e555528b44580846665075b64901974))
+* a story-worker command guard and a commit-type sync test replace the git prohibitions written as prose ([#6256](https://github.com/dsj1984/mandrel/issues/6256)) ([#6270](https://github.com/dsj1984/mandrel/issues/6270)) ([de32745](https://github.com/dsj1984/mandrel/commit/de32745b8fbcc6cefc40cb9e1f5a9a77ff95d782))
+* acceptance-eval and the light backstop flip agent::blocked and post friction themselves ([#6257](https://github.com/dsj1984/mandrel/issues/6257)) ([#6278](https://github.com/dsj1984/mandrel/issues/6278)) ([4c8c7af](https://github.com/dsj1984/mandrel/commit/4c8c7afd08e1b43983960bbba3946782a492595d))
+* check-gherkin-corpus enforces the tag taxonomy and forbidden step content that gherkin-standards states in prose ([#6259](https://github.com/dsj1984/mandrel/issues/6259)) ([#6269](https://github.com/dsj1984/mandrel/issues/6269)) ([ce5b878](https://github.com/dsj1984/mandrel/commit/ce5b878b352eb3ac68823d467ff7230225bd7de2))
+* close terminal envelope carries its own sessionTitle (delivered/landing… ([#6283](https://github.com/dsj1984/mandrel/issues/6283)) ([#6284](https://github.com/dsj1984/mandrel/issues/6284)) ([724977e](https://github.com/dsj1984/mandrel/commit/724977e2287eb3e21a88c0c090ac1b7802bc196f))
+* every planning and delivery entry envelope carries its own sessionTitle command ([#6258](https://github.com/dsj1984/mandrel/issues/6258)) ([#6280](https://github.com/dsj1984/mandrel/issues/6280)) ([82764f8](https://github.com/dsj1984/mandrel/commit/82764f811d3ae59025c683821d40721971c85901))
+* held review has one rubric source: the orphaned review helper, the duplicate security skill and the inert autoFixSeverity key are retired ([#6263](https://github.com/dsj1984/mandrel/issues/6263)) ([#6277](https://github.com/dsj1984/mandrel/issues/6277)) ([f67d6f3](https://github.com/dsj1984/mandrel/commit/f67d6f343b5f8dcecf2845aaa55a6ead720f5f6e))
+* single-story-confirm-merge terminal envelope carries its own sessionTit… ([#6286](https://github.com/dsj1984/mandrel/issues/6286)) ([#6287](https://github.com/dsj1984/mandrel/issues/6287)) ([9dc9bca](https://github.com/dsj1984/mandrel/commit/9dc9bca94f6860866a1132fe59a349b664bdd0ad))
+* unread guidance is deleted, instructions.md keeps only what no check can catch, and the rules tier is held to its own contract ([#6264](https://github.com/dsj1984/mandrel/issues/6264)) ([#6279](https://github.com/dsj1984/mandrel/issues/6279)) ([94043bc](https://github.com/dsj1984/mandrel/commit/94043bc425f6f2be6b28b21aa01c11f49da39d6e))
+
+
+### Fixed
+
+* a note after a trailing Changes or References list no longer widens the Story footprint to ** ([#6285](https://github.com/dsj1984/mandrel/issues/6285)) ([f65b108](https://github.com/dsj1984/mandrel/commit/f65b108026a0cceaaefdc95d1c3a663a98cfa6e6))
+* the code conventions in docs/patterns and test-seams are enforcement tests, and the stale claims in the contributor docs are corrected ([#6262](https://github.com/dsj1984/mandrel/issues/6262)) ([#6274](https://github.com/dsj1984/mandrel/issues/6274)) ([b1f47e1](https://github.com/dsj1984/mandrel/commit/b1f47e169a5e95e635b3f910c116d9210bd7cdab))
+* the handoff and close format gate passes deleted files to Biome: listCh… ([#6275](https://github.com/dsj1984/mandrel/issues/6275)) ([#6276](https://github.com/dsj1984/mandrel/issues/6276)) ([4c6dc61](https://github.com/dsj1984/mandrel/commit/4c6dc61aecaa6d66fc7ab1002bf6d33d24123ed0))
+
+
+### Changed
+
+* the README CLI table and the dispatch and coordination reference tables are generated from code under docs:check ([#6261](https://github.com/dsj1984/mandrel/issues/6261)) ([#6273](https://github.com/dsj1984/mandrel/issues/6273)) ([f4cd2e1](https://github.com/dsj1984/mandrel/commit/f4cd2e11e1db53d05e7c650bfa52c10959ba9539))
+
 ## [2.135.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.134.0...mandrel-v2.135.0) (2026-12-01)
 
 
