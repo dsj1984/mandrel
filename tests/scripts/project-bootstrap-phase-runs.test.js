@@ -8,7 +8,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { applyProjectBootstrap } from '../../.agents/scripts/lib/bootstrap/project-bootstrap.js';
+import {
+  applyProjectBootstrap,
+  REQUIRED_NODE_FLOOR,
+} from '../../.agents/scripts/lib/bootstrap/project-bootstrap.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const scratch = [];
@@ -221,6 +224,7 @@ describe('applyProjectBootstrap — full pipeline on a scratch project', () => {
       answers: { owner: 'acme', repo: 'widget', baseBranch: 'main' },
       spawnImpl,
       platform: 'linux',
+      nodeVersion: REQUIRED_NODE_FLOOR,
     });
     assert.deepEqual(Object.keys(report), CANONICAL_ORDER);
     assert.equal(report.pkg.created, true);
