@@ -6262,6 +6262,7 @@
       "makeExistsAtBase": 2,
       "probeSkipWarnings": 2,
       "refResolves": 1,
+      "repairTickets": 1,
       "resolveBaseBranchRef": 1,
       "resolveProbeRef": 1,
       "validateTickets": 1
@@ -6277,6 +6278,7 @@
       "<anon announcePlanChanges/stories.map(story)#0>": 1,
       "<anon collectTextHygieneWarnings/findings.map(finding)#0>": 1,
       "<anon enforceTicketValidation/errors.map(error)#0>": 1,
+      "<anon enforceTicketValidation/map(repair)#0>": 2,
       "<anon logPersistEpilogue/adopted.map(s2)#0>": 1,
       "<anon logPersistEpilogue/created.filter(story)#0>": 1,
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
@@ -6453,6 +6455,15 @@
       "sameIdSet": 2,
       "supersedeCloseMutations": 3,
       "supersedeUnit": 4
+    },
+    ".agents/scripts/lib/orchestration/plan-persist/verify-flag-repair.js": {
+      "<anon repairStringBody/map(line)#0>": 3,
+      "<anon repairSurface/surface.verify.map(entry)#0>": 2,
+      "addModuleMockFlags": 6,
+      "renderVerifyFlagRepair": 1,
+      "repairEntry": 3,
+      "repairStringBody": 1,
+      "repairSurface": 2
     },
     ".agents/scripts/lib/orchestration/plan-persist/wave-collision-gate.js": {
       "<anon formatCollision/map(clause)#0>": 1,
@@ -8514,13 +8525,16 @@
       "<anon classifyVerifyEntries/filter(command)#0>": 1,
       "<anon classifyVerifyEntries/required.filter(command)#0>": 1,
       "<anon countVitestFiles/filter(line)#0>": 2,
+      "<anon extractTestPaths/filter(token,i)#0>": 2,
       "<anon hasNarrowingFlag/tokens.some(token)#0/NARROWING_FLAGS.some(flag)#0>": 2,
       "<anon hasNarrowingFlag/tokens.some(token)#0>": 1,
       "<anon isFullSuiteCommand/rest.every(t)#0>": 1,
       "<anon planVerifyExecution/map(entry)#0>": 1,
       "<anon runScopedVerifyEntry/filter(p)#0>": 1,
       "<anon scrubCredentialEnv/filter(name)#0>": 1,
+      "<anon TEST_RUNNER_FLAGS.find(flag)#0>": 1,
       "<anon unquote(token)#0>": 1,
+      "<anon withModuleMockFlag/selection.paths.some(p)#0>": 1,
       "classifyVerifyEntries": 1,
       "countGlobFiles": 1.0233236151603498,
       "countVitestFiles": 2,
@@ -8536,7 +8550,9 @@
       "resolveVerifyCredit": 5,
       "runScopedVerifyEntry": 4,
       "scrubCredentialEnv": 1,
-      "spawnVerifyCommand": 2
+      "spawnVerifyCommand": 2,
+      "usesModuleMocks": 2,
+      "withModuleMockFlag": 4
     },
     ".agents/scripts/lib/orchestration/worktree-dirty.js": {
       "<anon resolveBranchCheckout/find(record)#0>": 1,
