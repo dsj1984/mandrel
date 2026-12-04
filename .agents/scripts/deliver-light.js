@@ -193,10 +193,12 @@ async function runBackstopMode(values, deps = {}) {
     process.stderr.write(HELP);
     throw new Error('[deliver-light] --backstop requires --story <id>');
   }
+  const config = resolveConfig();
   const { result, nextCommand, preservation, exitCode, message } =
     await resolveFn({
       storyId,
-      baseBranch: resolveConfig().project.baseBranch,
+      baseBranch: config.project.baseBranch,
+      provider: () => createProvider(config),
     });
   const extra = nextCommand === null ? {} : { nextCommand, preservation };
   emit({ mode: 'backstop', storyId, ...result, ...extra }, values.pretty);

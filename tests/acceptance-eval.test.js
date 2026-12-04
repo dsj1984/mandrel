@@ -66,9 +66,11 @@ const verdictFixture = (overrides = {}) => ({
 function harness({ verdict = verdictFixture(), envelope, exitCode = 0 } = {}) {
   const infos = [];
   const seen = [];
+  const blocks = [];
   return {
     infos,
     seen,
+    blocks,
     deps: {
       readFileSyncImpl: () => JSON.stringify(verdict),
       resolveConfigImpl: () => ({
@@ -94,6 +96,10 @@ function harness({ verdict = verdictFixture(), envelope, exitCode = 0 } = {}) {
           },
           exitCode,
         };
+      },
+      recordBlockFn: async (args) => {
+        blocks.push(args);
+        return true;
       },
       logger: { info: (m) => infos.push(m) },
     },
@@ -254,13 +260,88 @@ describe('runAcceptanceEvalCli', () => {
           /round cap \(2\) reached with criteria still unmet/,
         );
         assert.match(err.message, /#3 \(not-met\), #5 \(unclear\)/);
-        assert.match(err.message, /Transition the Story to agent::blocked/);
+        assert.match(err.message, /now agent::blocked with a friction comment/);
         return true;
       },
     );
     // The envelope is still printed before the throw — the loop's record of
     // why it blocked must survive the non-zero exit.
     assert.equal(JSON.parse(h.infos[0]).decision, 'block');
+    assert.equal(h.blocks.length, 1);
+    assert.equal(h.blocks[0].storyId, 4780);
+    assert.match(h.blocks[0].message, /- #3 AC-3 \(not-met\)/);
+    assert.match(h.blocks[0].message, /- #5 AC-5 \(unclear\)/);
+  });
+
+  const capReached = {
+    exitCode: 1,
+    envelope: {
+      storyId: 4780,
+      decision: 'block',
+      round: 2,
+      cap: 2,
+      unmetCriteria: [
+        {
+          index: 1,
+          criterion: 'AC-1',
+          verdict: 'not-met',
+          evidence: 'no test',
+        },
+      ],
+    },
+  };
+  const scoreBlocked = (provider) => {
+    const h = harness(capReached);
+    delete h.deps.recordBlockFn;
+    h.deps.createProviderFn = () => provider;
+    return runAcceptanceEvalCli(
+      ['--story', '4780', '--verdict', 'v.json'],
+      h.deps,
+    );
+  };
+
+  it('at the cap, posts the unmet criteria as friction and flips agent::blocked through the provider', async () => {
+    const comments = [];
+    const updates = [];
+    await assert.rejects(
+      scoreBlocked({
+        async getTicketComments() {
+          return [];
+        },
+        async postComment(id, payload) {
+          comments.push({ id, body: payload.body });
+          return { id: 1 };
+        },
+        async deleteComment() {},
+        async updateTicket(id, payload) {
+          updates.push({ id, payload });
+        },
+      }),
+      /now agent::blocked/,
+    );
+    assert.equal(comments[0].id, 4780);
+    assert.match(comments[0].body, /- #1 AC-1 \(not-met\): no test/);
+    assert.equal(updates.length, 1);
+    assert.deepEqual(updates[0].payload.labels.add, ['agent::blocked']);
+  });
+
+  it('a missing provider is logged and keeps the cap refusal', async () => {
+    await assert.rejects(scoreBlocked(null), /flip agent::blocked by hand/);
+  });
+
+  it('a provider that cannot comment or transition is logged and keeps the cap refusal', async () => {
+    const boom = async () => {
+      throw new Error('GitHub down');
+    };
+    await assert.rejects(
+      scoreBlocked({
+        getTicketComments: boom,
+        postComment: boom,
+        updateTicket: boom,
+        getTicket: boom,
+      }),
+      /round cap \(2\) reached[\s\S]*flip agent::blocked by hand/,
+    );
   });
 });
 

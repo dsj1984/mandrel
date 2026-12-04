@@ -18,7 +18,7 @@ import { EventEmitter } from 'node:events';
 import test from 'node:test';
 
 import { graduateRetroProposals } from '../../../.agents/scripts/lib/feedback-loop/retro-proposals-graduator.js';
-import { handleBlockedBackstop } from '../../../.agents/scripts/lib/orchestration/light-escalation.js';
+import { blockAndRecycle } from '../../../.agents/scripts/lib/orchestration/light-escalation.js';
 import { checkLightDiffBackstop } from '../../../.agents/scripts/lib/orchestration/light-suitability.js';
 import { composeRoutedProposals } from '../../../.agents/scripts/lib/orchestration/retro-proposals.js';
 
@@ -1338,7 +1338,7 @@ async function captureRefusalSignal({
     storyBranch: `story-${storyId}`,
   });
   const captured = [];
-  await handleBlockedBackstop({
+  await blockAndRecycle({
     storyId,
     result,
     preservation: { preserved: true },

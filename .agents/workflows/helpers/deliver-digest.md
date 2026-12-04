@@ -89,7 +89,7 @@ Refused before scoring (no round): a `criteria[]` length off the
 gate runs scoped entries in `--cwd`.
 
 `proceed` → § 5. `redraft` → one more round inside the cap. `block` → **do
-not close**: post a `friction` comment and flip `agent::blocked`.
+not close**: the gate already flipped `agent::blocked`.
 Per-round mechanics: [`acceptance-self-eval.md`](acceptance-self-eval.md).
 
 ## 5. The one credited run — `story-handoff.js`

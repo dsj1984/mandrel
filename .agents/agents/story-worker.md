@@ -143,7 +143,8 @@ evidence, and score it in one call (`--verdict <path> --cwd <workCwd>`). Under `
 owner is a fresh critic
 ([`acceptance-self-eval.md`](../workflows/helpers/acceptance-self-eval.md));
 hand it that same `files` list. **proceed** → the handoff; **redraft** → fix,
-commit, re-init, re-score; **block** → the blocked path. Never hand off an
+commit, re-init, re-score; **block** → it already flipped `agent::blocked`;
+exit non-zero. Never hand off an
 unscored branch.
 
 ## Close gates — one credited run, via `story-handoff.js`
@@ -184,15 +185,15 @@ Waiter traps: [`parallel-tooling.md`](../workflows/helpers/parallel-tooling.md) 
   `Story #<id>: implementing → pushed`), not a label: the Story stays
   `agent::executing` until close opens the PR.
 - **Blocked.** When you cannot proceed, transition the Story to
-  `agent::blocked`, post a `friction` comment naming the decision needed
-  (or the unmet criteria and their evidence), and **exit non-zero**.
+  `agent::blocked`, post a `friction` comment naming the decision needed,
+  and **exit non-zero**.
   **Never fall silent** — a stalled child with no label and no commit is
   indistinguishable from a dead one.
 
 ## Land or block — the only sanctioned landing (MUST)
 
-`remoteVerified: false` in the init envelope → flip to `agent::blocked`
-quoting `remoteProbe.detail` and stop. A PR opened by
+`remoteVerified: false` in the init envelope → init already flipped
+`agent::blocked` with a friction comment; stop. A PR opened by
 `single-story-close.js` is the only sanctioned landing.
 
 ## Your turn ends at a pushed branch (MUST)
