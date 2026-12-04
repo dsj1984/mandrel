@@ -1,9 +1,4 @@
-import { Logger } from '../Logger.js';
-import {
-  STATE_LABELS,
-  transitionTicketState,
-  upsertStructuredComment,
-} from './ticketing.js';
+import { recordStoryBlock } from './story-block.js';
 
 /**
  * Fail closed when the repository remote cannot be verified. The Story is
@@ -25,27 +20,12 @@ export async function handleRemoteVerificationFailure({
 }
 
 async function recordRemoteBlock(provider, storyId, message) {
-  try {
-    await upsertStructuredComment(
-      provider,
-      storyId,
-      'friction',
-      `### Remote verification blocked delivery\n\n${message}`,
-    );
-  } catch (err) {
-    Logger.warn(
-      `[single-story-init] failed to post remote-verification friction: ${err?.message ?? err}`,
-    );
-  }
-  // Use the canonical mutator: a direct label write skips the Projects v2
-  // column sync and leaves the board reading To Do for a blocked Story.
-  try {
-    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {
-      block: { reason: 'remote verification failed', phase: 'init' },
-    });
-  } catch (err) {
-    Logger.warn(
-      `[single-story-init] failed to block Story after remote verification: ${err?.message ?? err}`,
-    );
-  }
+  await recordStoryBlock({
+    provider,
+    storyId,
+    source: 'single-story-init',
+    heading: 'Remote verification blocked delivery',
+    message,
+    block: { reason: 'remote verification failed', phase: 'init' },
+  });
 }

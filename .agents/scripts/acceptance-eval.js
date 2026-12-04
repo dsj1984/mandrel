@@ -5,8 +5,8 @@
  * scorer of the round's single authored verdict: validate it against the
  * schema (malformed is a hard error), decide `proceed | redraft | block` under
  * `delivery.acceptanceEval.maxRounds`, emit an `acceptance-eval` signal, and
- * print one JSON envelope. Only `block` exits non-zero; the ticket transition
- * stays the workflow's job.
+ * print one JSON envelope. Only `block` exits non-zero, after it posts a
+ * friction comment and flips the Story to `agent::blocked`.
  *
  * One verdict, one gate call per round, covering every `acceptance[]` item in
  * order — the count is read off the Story body and a mismatch is rejected
@@ -38,6 +38,7 @@ import {
   resolveAcceptanceEvalRound,
   scoreVerifyRuns,
 } from './lib/orchestration/acceptance-eval-decision.js';
+import { recordStoryBlock } from './lib/orchestration/story-block.js';
 import { publishDeliveryStage } from './lib/orchestration/story-stage-publish.js';
 import {
   classifyVerifyEntries,
@@ -602,6 +603,16 @@ function requireStoryId(storyId) {
   );
 }
 
+/** @param {Array<{ index: number, criterion?: string, verdict: string, evidence?: string|null }>} unmet */
+function formatUnmet(unmet) {
+  return unmet
+    .map(
+      (c) =>
+        `- #${c.index} ${c.criterion ?? 'criterion'} (${c.verdict})${c.evidence ? `: ${c.evidence}` : ''}`,
+    )
+    .join('\n');
+}
+
 /** The throttled inbox read of both modes: the envelope's `coordination`. */
 function surfaceCoordination({ storyId, config, cwd, deps }) {
   const createProviderFn = deps.createProviderFn ?? createProvider;
@@ -663,6 +674,7 @@ async function runInitCli({ storyId, cwd, resolveConfigImpl, logger, deps }) {
  *   readHeadImpl?: typeof readHeadSha,
  *   initSkeletonImpl?: typeof initVerdictSkeleton,
  *   createProviderFn?: typeof createProvider,
+ *   recordBlockFn?: typeof recordStoryBlock,
  *   coordination?: object,
  *   logger?: { info: Function, warn?: Function },
  * }} [deps]
@@ -680,6 +692,7 @@ export async function runAcceptanceEvalCli(
     readAcceptanceCountImpl = readStoryAcceptanceCount,
     readVerifyImpl = readStoryVerify,
     readHeadImpl = readHeadSha,
+    recordBlockFn = recordStoryBlock,
     logger = Logger,
   } = deps;
   const { storyId, init, cwd, verdictPath, expectedCriteria, emitSignal } =
@@ -766,9 +779,20 @@ export async function runAcceptanceEvalCli(
     const names = envelope.unmetCriteria
       .map((c) => `#${c.index} (${c.verdict})`)
       .join(', ');
+    const summary = `round cap (${envelope.cap}) reached with criteria still unmet: ${names}.`;
+    const blocked = await recordBlockFn({
+      provider: () => (deps.createProviderFn ?? createProvider)(config),
+      storyId,
+      source: 'acceptance-eval',
+      heading: 'Acceptance self-eval blocked delivery',
+      message: `The ${summary}\n\n${formatUnmet(envelope.unmetCriteria)}`,
+      block: { reason: 'acceptance criteria unmet', phase: 'acceptance-eval' },
+    });
     throw new Error(
-      `acceptance-eval: round cap (${envelope.cap}) reached with criteria still unmet: ${names}. ` +
-        'Transition the Story to agent::blocked and post a friction comment.',
+      `acceptance-eval: ${summary} ` +
+        (blocked
+          ? 'The Story is now agent::blocked with a friction comment.'
+          : 'Blocking the Story failed; flip agent::blocked by hand.'),
     );
   }
 

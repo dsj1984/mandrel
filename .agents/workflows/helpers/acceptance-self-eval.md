@@ -147,9 +147,9 @@ per-criterion, mid-delivery, and evaluates the actual work product.
      exit 0. Redraft the flagged criteria (named in `unmetCriteria[]`), commit
      the fix, re-run `--init` for the next round's skeleton, and score again.
    + **`decision: "block"`** (round cap reached, criteria still unmet) → exit
-     non-zero. **Do not proceed to close.** Take the caller's blocked path
-     (transition to `agent::blocked`) and post a `friction` comment naming the
-     unmet criteria and their evidence. Never silently proceed to close.
+     non-zero, after the gate posts a `friction` comment naming the unmet
+     criteria and their evidence and flips the Story to `agent::blocked`.
+     **Do not proceed to close.**
 
 Write the verdict under `temp/scratch/story-<id>/` only — a scratch artifact
 the Story's landing reaps.

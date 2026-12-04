@@ -179,17 +179,10 @@ pass over the criteria. The invocation and the one-verdict-one-call rule are
 digest § 4; per-round mechanics are
 [`acceptance-self-eval.md`](acceptance-self-eval.md).
 
-**On `decision: "block"`** — post a `friction` comment naming the unmet
-criteria, then transition the Story to `agent::blocked`:
-
-```bash
-node .agents/scripts/diagnose-friction.js --story <storyId> \
-  --cmd node .agents/scripts/acceptance-eval.js --story <storyId> --verdict <verdict-path> --cwd <workCwd>
-node .agents/scripts/update-ticket-state.js --ticket <storyId> --state agent::blocked \
-  --reason "acceptance self-eval: unmet <criteria>"
-```
-
-`--reason` rides the operator's blocked alert; keep it to one short line.
+**On `decision: "block"`** — the gate itself posts a `friction` comment
+naming the unmet criteria and transitions the Story to `agent::blocked`. A
+failed post or transition is logged and named in its error, never masking
+the non-zero exit; only then flip `agent::blocked` by hand.
 
 ---
 

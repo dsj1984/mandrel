@@ -61,6 +61,7 @@ import {
 } from '../../../.agents/scripts/lib/observability/runtime-friction.js';
 import { resolveBackstopOutcome } from '../../../.agents/scripts/lib/orchestration/light-backstop.js';
 import {
+  blockAndRecycle,
   handleBlockedBackstop,
   preserveRefusedWork,
   recordGateRefusal,
@@ -1443,7 +1444,14 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
       {
         encoding: 'utf8',
         cwd: REPO_ROOT,
-        env: { ...process.env, [TEST_TEMP_ROOT_ENV]: scratchRoot },
+        // No token and an empty gh store: the Story block fails offline.
+        env: {
+          ...process.env,
+          [TEST_TEMP_ROOT_ENV]: scratchRoot,
+          GITHUB_TOKEN: '',
+          GH_TOKEN: '',
+          GH_CONFIG_DIR: scratchRoot,
+        },
       },
     );
     // A branch that does not exist yields an unenumerable diff → blocked (3).
@@ -1537,6 +1545,60 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
     assert.equal(seen[0].details.surface, 'diff-backstop');
     assert.equal(seen[0].details.implLines, 4000);
     assert.equal(seen[0].details.implFiles, 9);
+  });
+
+  const blockingProvider = () => {
+    const calls = { comments: [], updates: [] };
+    return {
+      calls,
+      provider: {
+        async getTicketComments() {
+          return [];
+        },
+        async postComment(id, payload) {
+          calls.comments.push({ id, body: payload.body });
+          return { id: 1 };
+        },
+        async deleteComment() {},
+        async updateTicket(id, payload) {
+          calls.updates.push({ id, payload });
+        },
+      },
+    };
+  };
+
+  test('a scope refusal blocks the Story with a friction comment through the provider', async () => {
+    const { calls, provider } = blockingProvider();
+    const next = await blockAndRecycle({
+      storyId: 4741,
+      result: {
+        reasons: ['too big'],
+        refusalClass: LIGHT_REFUSAL_CLASSES.OVER_CEILING,
+      },
+      provider,
+      emitFn: async () => true,
+    });
+    assert.equal(next, '/mandrel-plan 4741');
+    assert.equal(calls.comments[0].id, 4741);
+    assert.match(calls.comments[0].body, /too big/);
+    assert.match(calls.comments[0].body, /\/mandrel-plan 4741/);
+    assert.equal(calls.updates.length, 1);
+    assert.deepEqual(calls.updates[0].payload.labels.add, ['agent::blocked']);
+  });
+
+  test('the uncommitted-work refusal does not block the Story', async () => {
+    const { calls, provider } = blockingProvider();
+    const next = await blockAndRecycle({
+      storyId: 4741,
+      result: {
+        reasons: ['nothing committed'],
+        refusalClass: LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK,
+      },
+      provider,
+      emitFn: async () => true,
+    });
+    assert.match(next, /deliver-light\.js --backstop --story 4741/);
+    assert.deepEqual(calls, { comments: [], updates: [] });
   });
 
   test('telemetry never changes the verdict — a throwing emitter is swallowed', async () => {

@@ -11,10 +11,7 @@ import { resolveCaptureBaseRef } from '../changed-files.js';
 import { gitSpawn } from '../git-utils.js';
 import { computeChangeSet } from './change-set.js';
 import { readNumstatRows, summarizeDiffMagnitude } from './diff-magnitude.js';
-import {
-  handleBlockedBackstop,
-  preserveRefusedWork,
-} from './light-escalation.js';
+import { blockAndRecycle, preserveRefusedWork } from './light-escalation.js';
 import {
   checkLightDiffBackstop,
   LIGHT_REFUSAL_CLASSES,
@@ -102,7 +99,8 @@ function describeBlockedTail({ storyId, preservation, nextCommand }) {
  * @param {{
  *   storyId: number,
  *   runFn?: typeof runDiffBackstop,
- *   handleBlockedFn?: typeof handleBlockedBackstop,
+ *   provider?: object|(() => object),
+ *   handleBlockedFn?: typeof blockAndRecycle,
  *   preserveFn?: typeof preserveRefusedWork,
  * }} args Further keys forward to the backstop run.
  * @returns {Promise<{
@@ -115,8 +113,9 @@ function describeBlockedTail({ storyId, preservation, nextCommand }) {
  */
 export async function resolveBackstopOutcome({
   storyId,
+  provider,
   runFn = runDiffBackstop,
-  handleBlockedFn = handleBlockedBackstop,
+  handleBlockedFn = blockAndRecycle,
   preserveFn = preserveRefusedWork,
   ...seams
 } = {}) {
@@ -133,7 +132,12 @@ export async function resolveBackstopOutcome({
   const preservation = isUncommittedRefusal(result)
     ? null
     : preserveFn({ storyId, cwd: seams.cwd });
-  const nextCommand = await handleBlockedFn({ storyId, result, preservation });
+  const nextCommand = await handleBlockedFn({
+    storyId,
+    result,
+    preservation,
+    provider,
+  });
   return {
     result,
     nextCommand,

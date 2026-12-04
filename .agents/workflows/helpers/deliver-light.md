@@ -119,7 +119,7 @@ Title the session `node .agents/scripts/session-title.js --event deliver-prompt 
    node .agents/scripts/single-story-init.js --story <storyId>
    ```
 
-   Capture `workCwd`; `remoteVerified: false` → flip `agent::blocked` and stop.
+   Capture `workCwd`; `remoteVerified: false` → init already blocked it; stop.
    This is [`/mandrel-deliver`](../mandrel-deliver.md)'s worktree/branch/lease/label engine,
    invoked, not reimplemented.
 
@@ -150,7 +150,8 @@ Title the session `node .agents/scripts/session-title.js --event deliver-prompt 
    re-run, not an escalation.
 
    Exit `3` (`blocked: true`) otherwise means the diff exceeds a light ceiling or
-   touches a sensitive-path class. STOP, flip `agent::blocked`, and **recycle the
+   touches a sensitive-path class; the backstop has already flipped the Story to
+   `agent::blocked` with a `friction` comment. STOP and **recycle the
    receipt** through the envelope's `nextCommand` (`/mandrel-plan <storyId>`) —
    tickets mode rewrites it into properly-planned Stories and closes it as
    superseded. Do not land, and do not leave the receipt open with no successor:
