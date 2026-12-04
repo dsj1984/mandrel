@@ -224,5 +224,8 @@ runAsCli(import.meta.url, main, {
         'Worktree root (default: delivery.worktreeIsolation.root).',
       ],
     ],
+    notes: [
+      'Without --no-escalate, a stuck entry on Windows has its user-mode handle holders terminated (taskkill /T /F) before the retry. Exits 0 unless the config or runtime is broken; entries that remain are reported on stderr and kept for the next sweep.',
+    ],
   },
 });

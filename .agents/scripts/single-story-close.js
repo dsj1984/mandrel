@@ -157,6 +157,17 @@ runAsCli(import.meta.url, main, {
     ],
     notes: [
       'Exit codes:\n  0  landed\n  1  blocked or failed\n  3  pending (resumable — run the envelope’s nextCommand)',
+      `Pipeline, in order:
+  0. Early merged-PR probe: a merged PR whose head every surviving branch tip equals short-circuits to the land tail, before any sync or gate.
+  1. Base sync: git fetch origin <base>, then git merge --no-edit origin/<base> in the worktree, so the gated tree is the pushed tree. A no-op, fast-forward or clean merge proceeds. A conflict on a confirmed base aborts the merge, posts friction listing the files, and ends failed at base-sync with labels unchanged; so does a failed fetch (with its stderr). A missing merge driver, a conflict on an unconfirmed base or any other merge failure blocks as base-sync-refused (recovery: operator, agent::blocked).
+  2. Gates, cheapest first: typecheck, lint, format and check-baselines-independent in parallel; only once they are green, coverage-capture then check-baselines-coverage. Gate lines go to temp/orchestration/close-gates-<id>.log, with a one-line digest on success and the failed gate’s tail replayed inline; AGENT_LOG_LEVEL=verbose streams them live.
+  3. Push story-<id>. pushOutcome reads pushed, or skipped-already-at-head when origin already held the tip (no git push, no pre-push); --skip-validation, an unreadable tip or a failed ls-remote always pushes.
+  4. Open (or reuse) the PR story-<id> → <base> carrying Closes #<id> and each delivery.pullRequest.bodyTrailers git trailer (the last branch commit carrying it wins), and arm native auto-merge (--auto --squash --delete-branch) unless --no-auto-merge or ci.autoMerge "strict". An arm failure is non-fatal.
+  5. Flip agent::closing and leave the issue open; agent::done follows only a confirmed merge.
+  6. Leave the worktree: only the post-land tail reaps it (tail.worktreeReap, before tail.refCleanup; reapOnSuccess: false keeps it). A missing worktree is recreated from story-<id> before the first git operation, here and in the --wait resume, never falling back to the main checkout.
+  7. Release the lease only after the merge is confirmed (a no-op when the operator no longer holds it); every other ending keeps it and the next close re-affirms it. A failed release is logged and reported as leaseReleased.`,
+      'Merge wait: a DIRTY PR is merged with origin/<base> in the worktree in the same poll (baseline-only conflicts auto-resolve) and pushed with hooks, spending one BEHIND update attempt; a conflict, other sync failure or spent budget posts friction and ends failed at base-sync naming the files and the worktree. A PR a new head disarmed is re-armed once per head SHA, only when close armed it — never under --no-auto-merge or strict, nor when the CI digest recorded a red at that head.',
+      'Delta re-credit: when the base sync merged incoming paths, the pre-sync head holds test credit and project.commands.testChanged is set, close runs testChanged (pre-sync head in MANDREL_CHANGED_SINCE, under the full-suite lock) instead of the full suite, logged as "test (delta since <sha12>, <n> incoming path(s))"; green deposits test evidence for the merged tree (scope: delta). An incoming coverage-config or Story file, no credit, no command, or coverage-capture running the suite logs "test delta re-credit not eligible (<reason>)" and runs the full suite.',
     ],
   },
 });

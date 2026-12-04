@@ -880,5 +880,11 @@ runAsCli(import.meta.url, runSingleStoryInit, {
         'Main-repo checkout to run from (default: project root).',
       ],
     ],
+    notes: [
+      'Lease: the single assignee is the lease owner (github.operatorHandle), taken before any git mutation. Fail-closed: with no lifecycle ledger to prove a foreign claim stale, any foreign assignee exits non-zero naming the owner; an unclaimed or self-held Story proceeds (a self-held claim is re-affirmed without rewriting assignees). The claim lasts the whole delivery: close releases it only after the merge is confirmed, and init rolls it back itself when provisioning fails or the agent::executing flip (not best-effort) does not land. A blocked or failed close keeps it.',
+      'Envelope: boardSync reports the Projects v2 outcome of the agent::executing flip; a Status that did not move logs one warning naming the fix.',
+      'Branch seed: reuse, fetch or create story-<id>, keyed off local and remote ref presence, so re-running init on a partly initialized Story is idempotent.',
+      'Merged-sibling sweep: between the fetch and the seed, the clean-git.js primitive runs scoped to story-* (--execute --remote), excluding this Story, reaping merged siblings’ local, origin/ and stale tracking refs. A candidate with unpushed-work (HEAD differs from the PR headRefOid), dirty-tree or ticket-not-done is skipped and listed under protected[] and in the CLEANUP log line. It takes <tempRoot>/single-story-sweep.lock first: on contention the sweep is skipped with a warning, and a lock older than 60 seconds counts as expired. A failed or skipped sweep never blocks init.',
+    ],
   },
 });

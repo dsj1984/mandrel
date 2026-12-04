@@ -121,21 +121,12 @@ PowerShell `Get-CimInstance Win32_Process`, terminating them with
 ### Manual usage
 
 ```bash
-# Default: drain + escalate (kill holders on Windows)
 node .agents/scripts/drain-pending-cleanup.js
-
-# Passive drain only — retry Stage 1 without killing anything
-node .agents/scripts/drain-pending-cleanup.js --no-escalate
-
-# Inspect what would be killed without acting
-node .agents/scripts/drain-pending-cleanup.js --dry-run
-
-# Override the worktree root (rare)
-node .agents/scripts/drain-pending-cleanup.js --worktree-root /tmp/wt
 ```
 
-The script always exits 0 unless the config or runtime is broken; remaining
-entries are reported on stderr and re-enter the next sweep.
+Its flags — the passive `--no-escalate` drain, the `--dry-run` inspection and
+the `--worktree-root` override — and its exit behaviour are in `--help`.
+Remaining entries are reported on stderr and re-enter the next sweep.
 
 ### Escalation limitations
 
@@ -197,31 +188,14 @@ other tracked path.
 
 ## node_modules strategies
 
-| Strategy       | Behavior                                                              | When to pick it                                                        |
-| -------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `per-worktree` | Each worktree runs its own `npm/pnpm install`. Default.               | Correct everywhere. Choose for small repos or when disk is cheap.      |
-| `symlink`      | Symlinks `<wt>/node_modules` → `<primeFromPath>/node_modules`.        | Large monorepos where install time dominates. Requires a primed donor. |
-| `pnpm-store`   | Each worktree still runs `pnpm install --frozen-lockfile`; savings come from the shared content-addressable store, not from skipping install. | Repos already on pnpm. Gets most of symlink's speed without fragility. |
-
-Symlink strategy:
-
-- `primeFromPath` (relative to repo root) must exist and contain `node_modules`.
-- On Windows, `allowSymlinkOnWindows: true` is required — symlink semantics vary
-  by Windows version and may demand admin rights.
-- `nodeModulesStrategy: "symlink"` without `primeFromPath` is a config error.
-
-`pnpm-store` strategy — install is **not** eliminated:
-
-- `installDependencies` in `lib/worktree/node-modules-strategy.js` runs
-  `pnpm install --frozen-lockfile` in every new worktree regardless of
-  strategy (symlink is the only strategy that truly skips install).
-- The speed-up vs. `per-worktree` comes from pnpm's global
-  content-addressable store at `~/.local/share/pnpm/store` (or the platform
-  equivalent) — reused packages are hard-linked into the worktree instead of
-  re-downloaded and re-extracted. First-run on a cold store is no faster than
-  `per-worktree`. Operators can prime the store once in the main
-  checkout (`pnpm install --frozen-lockfile`) to avoid paying first-run
-  cost in parallel story windows.
+The strategies, their platform defaults and the `symlink` prerequisites
+(`primeFromPath`, `allowSymlinkOnWindows`) are documented once, in
+[`configuration.md` § node_modules strategies](../../docs/configuration.md#deliveryworktreeisolation--node_modules-strategies).
+The one judgement it leaves out: `pnpm-store` still runs an install in every
+worktree and saves time only through pnpm's shared content-addressable store,
+so a cold store is no faster than `per-worktree` — prime it once in the main
+checkout (`pnpm install --frozen-lockfile`) before parallel Stories pay that
+first-run cost side by side.
 
 ## Windows notes
 

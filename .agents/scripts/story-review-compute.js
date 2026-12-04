@@ -41,6 +41,11 @@ const USAGE = {
       'Checkout to resolve the branch and diff in (default: the current directory).',
     ],
   ],
+  notes: [
+    'It runs close’s own review computation (the configured provider chain), posts nothing, takes no full-suite lock, and writes temp/orchestration/story-review-<id>.json beside the terminal envelope. A provider throw reports error and close then computes the review itself.',
+    'Diff digest: sha256 of the three-dot diff less every section the reviewer sees stubbed — linguist-generated paths, baselines/*.json and configured gate baselinePaths, lockfiles, and agentRoot files whose head blob equals the installed package’s (a failed lookup keeps its class) — with every index line dropped and every hunk header reduced to a bare @@ (git patch-id --stable sameness). Every +, -, context, path and mode line still counts; the reviewer itself gets the unreduced diff.',
+    'Adoption: close starts no review when the deposit’s digest equals the digest at its held-review start, and posts the deposit after PR-open. A base sync moving only offsets or index lines, or a seat commit writing only generated baselines, keeps the deposit; a commit changing a reviewed line does not. Close deposits every non-degraded review it computes (held or serial post-PR), keyed on the SHA it reviewed; a degraded result is never deposited and a failed write is one REVIEW warning. A Story landed without close gets the deposit matching its merged head posted by the land tail, else an Unreviewed marker (no-deposit or stale-deposit) and a review-recorded-at-land friction signal.',
+  ],
 };
 
 export { parseStoryCwdArgv as parseArgv };

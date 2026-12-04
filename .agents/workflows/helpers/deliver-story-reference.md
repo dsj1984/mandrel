@@ -18,57 +18,25 @@ caller: helpers/deliver-story.md
 
 ## Step 0 — Lease preflight and merged-sweep
 
-### Lease preflight
+### Lease, branch seed and merged-sibling sweep
 
-Before any git mutation, init takes an exclusive, time-bounded **lease** on
-the Story ticket via the assignee-as-lease primitive
-(`lib/orchestration/ticket-lease.js`). The single assignee _is_ the lease
-owner (resolved from `github.operatorHandle`), and it is the only guard
-against a concurrent `single-story-init` clobbering an in-flight run.
+Init takes an exclusive, fail-closed **lease** on the Story (the assignee is
+the lease), reuses or seeds `story-<id>`, and sweeps merged `story-*`
+siblings before seeding. How each behaves — who may proceed, how long the
+claim lives, which sweep candidates are protected, the sweep lock — is in
+`node .agents/scripts/single-story-init.js --help`. What to do when one of
+them stops you:
 
-**Fail-closed.** The standalone path has **no Epic-scoped lifecycle ledger**
-to read a per-owner `story.heartbeat` from, so it cannot tell whether a
-foreign claim is stale — a foreign assignee is treated as a _live_ claim:
-
-- **Unclaimed / self-held** → init proceeds (a self-held claim is
-  re-affirmed without re-writing assignees).
-- **Any foreign assignee** → init **exits non-zero** with a message naming
-  the current owner. Coordinate with that operator, or pass **`--steal`** to
-  forcibly transfer the claim once you have confirmed the other run is dead.
-
-`--dry-run` skips the lease (no assignee mutation). The claim lives for the
-Story's whole delivery: it is released only by close's post-land tail once
-the merge is confirmed (Step 3), or by init's own rollback when provisioning
-fails or the `agent::executing` flip does not land — that flip is not
-best-effort, so init exits non-zero rather than leave a ready Story assigned.
-A blocked or failed close **keeps** the claim. The flip's Projects v2 outcome
-is reported as `boardSync` in the init envelope; a Status that did not move
-logs one warning naming the fix (`gh auth refresh -h github.com -s project`
-for a token without the `project` scope).
-
-### Branch reuse
-
-When a `story-<id>` branch already exists locally, init **reuses** it. The
-seed decision (`reuse` / `fetch` / `create`) keys off local + remote ref
-presence, so re-running init on a partially-initialized Story is idempotent.
-
-### Merged-`story-*` sweep
-
-Between the fetch and the branch seed, init runs the same primitive as
-`<agentRoot>/scripts/clean-git.js` scoped to `story-*` in
-`--execute --remote` mode, excluding this run's `story-<id>`, reaping merged
-siblings' local refs, `origin/` refs and stale tracking refs in one pass.
-
-- **Per-candidate protection.** A candidate is skipped — listed under
-  `protected[]` and named in the `CLEANUP` log line — on `unpushed-work`
-  (branch HEAD differs from the PR's `headRefOid`), `dirty-tree` (its
-  worktree has uncommitted changes) or `ticket-not-done` (the Story is
-  neither closed nor `agent::done`).
-- **Cross-session lock.** The sweep takes `<tempRoot>/single-story-sweep.lock`
-  before planning. On contention this run's sweep is **skipped** with a warn
-  log; a lockfile older than the fixed 60-second timeout is treated as expired.
-
-Sweep failure or skip never blocks init. `--dry-run` also skips the sweep.
+- **A foreign assignee holds the lease** (init exits non-zero naming the
+  owner) → coordinate with that operator; pass **`--steal`** only once you
+  have confirmed the other run is dead. The lease never expires on its own,
+  so a claim stranded by a failed release is cleared only by `--steal` or by
+  de-assigning the ticket.
+- **`boardSync` reports a Status that did not move** → the warning names the
+  fix; for a token without the `project` scope it is
+  `gh auth refresh -h github.com -s project`.
+- **The sweep was skipped or failed** → nothing to do; it never blocks init,
+  and the next init sweeps again.
 
 ### Worktree scope is not just the Bash cwd
 
@@ -323,73 +291,32 @@ judgment that help text cannot carry.
 
 ## Step 3 — Close pipeline detail
 
-The `single-story-close.js` script, in order:
+What `single-story-close.js` runs, in order — the early merged-PR probe,
+base sync and its outcomes, the cheapest-first gate chain, push, PR and
+auto-merge arm, the `agent::closing` flip, worktree and lease lifetime, and
+the merge wait's own base syncs — is printed by
+`node .agents/scripts/single-story-close.js --help`; what a gate exit code
+means is [`deliver-reference.md` § Gate output](deliver-reference.md#gate-output).
+Why it stops at `agent::closing` rather than `agent::done`: auto-merge
+completes after the arm, so closing the issue at PR-open would strand a
+CLOSED issue with no merged work if the PR failed CI, fell `BEHIND` or closed
+unmerged. What to do when it stops:
 
-1. **Syncs the Story branch from `origin/<baseBranch>`** — before the gates,
-   so the tree the gates validate is the tree the push sends, and a conflict
-   costs no gate run. It runs `git fetch origin <baseBranch>` then
-   `git merge --no-edit origin/<baseBranch>` in the worktree, defending against
-   parallel Stories leaving a lagging PR "behind base". Outcomes:
-   - **No-op / fast-forward / clean merge-commit** → close proceeds to
-     push.
-   - **Merge conflict on a confirmed base** → the merge is aborted, a
-     `friction` comment lists the conflicting files and the recovery
-     commands, labels stay unchanged, and close ends `failed` at
-     `base-sync`. Resolve in the worktree (`git merge origin/<base>` + fix
-     conflicts + `git commit --no-edit`) and run `nextCommand`.
-   - **Fetch failed** → `failed` at `base-sync` with the git stderr, labels
-     unchanged; `nextCommand` re-runs close.
-   - **Missing merge driver, a conflict on an unconfirmed base, or any
-     other merge failure** → `blocked` as `base-sync-refused`
-     (`recovery: operator`) and the Story flips to `agent::blocked`.
+- **A gate failed** → fix it and re-run close.
+- **`failed` at `base-sync` on a conflict** (the friction comment lists the
+  files) → resolve in the worktree (`git merge origin/<base>`, fix the
+  conflicts, `git commit --no-edit`) and run `nextCommand`. The same applies
+  when the merge wait's own sync conflicts: resolve in the named worktree,
+  commit, re-run close.
+- **`failed` at `base-sync` on a fetch failure** → `nextCommand` re-runs
+  close.
+- **`blocked` as `base-sync-refused`** → an operator owns it (missing merge
+  driver, unconfirmed base); the Story is `agent::blocked`.
+- **A lease stranded by a failed release** → it never expires on its own;
+  clear it with `--steal` or by de-assigning the ticket.
 
-   Without a merge queue a residual race remains between PR open and
-   auto-merge fire; the merge queue re-tests against the queue tip.
-
-2. Runs the close-validation gates against `baseBranch`; any failure throws —
-   fix and re-run close. The chain fails cheapest-first: `typecheck`, `lint`,
-   `format` and `check-baselines-independent` run in parallel, and only once
-   they are green does the serial walk pay for `coverage-capture` and
-   `check-baselines-coverage`. Gate output is captured (digest § 6).
-3. Pushes `story-<id>` to `origin`.
-4. Opens (or reuses) a PR with `head = story-<id>` against `<baseBranch>`,
-   carrying `Closes #<storyId>`, and arms native auto-merge
-   (`gh pr merge <prNumber> --auto --squash --delete-branch`) unless
-   `--no-auto-merge` or `autoMerge: "strict"`. An arm failure is non-fatal.
-5. Flips the Story to **`agent::closing`** (NOT `agent::done`) and leaves
-   the issue **OPEN**: auto-merge completes after the arm, so closing here
-   would strand a CLOSED issue with no merged work if the PR failed CI, went
-   `BEHIND` base, or closed unmerged. A Story only reaches `agent::done` once
-   its PR to `main` is confirmed merged (Step 5).
-6. **Leaves the worktree in place.** Worktree lifetime is Story lifetime:
-   only the post-land tail reaps it (`tail.worktreeReap`, run before
-   `tail.refCleanup` because `git branch -D` refuses a branch a live
-   worktree holds; `reapOnSuccess: false` keeps it), so a `pending`,
-   `blocked` or `failed` close keeps its working copy. A missing worktree is
-   recreated from `story-<id>` before close's first git operation — and the
-   `--wait` resume's — never falling back to the main checkout.
-7. **Releases the Story lease only after the merge is confirmed** — the
-   post-land tail's step, a no-op when the operator no longer holds the
-   claim, so a late close never yanks a live claim. Every other ending keeps
-   it: a red gate, a review-critical halt, a base-sync conflict, a blocked
-   GraphQL preflight, `pending` and `blocked` all leave the Story assigned,
-   because its label still says it is owned; the next close re-affirms the
-   claim as `already-held`. Best-effort: a release failure is logged, not
-   fatal, and reported as `leaseReleased: <boolean>`. The fail-closed lease
-   never expires on its own, so a claim stranded by a failed release is
-   cleared only by `--steal` or by de-assigning the ticket.
-
-The merge wait recovers on its own when `main` moves under the queued PR. A
-`DIRTY` PR is merged with `origin/<base>` in the Story worktree in that same
-poll (baseline-only conflicts auto-resolve), pushed with hooks, and the wait
-continues — each sync spends one of the BEHIND update attempts. A conflict,
-any other sync failure, or a spent budget posts `friction`, leaves the labels
-alone, and ends `failed` at `phase: base-sync` naming the conflicted files
-and the worktree: resolve there, commit, re-run close. The worktree is
-resolved only for that sync, never to confirm a merge. A PR a new head
-disarmed is re-armed once per head SHA, only when close armed it (the close
-itself, or its persisted envelope) — never a `--no-auto-merge` or `strict`
-PR, and not when the CI digest recorded a red against that head.
+Without a merge queue a residual race remains between PR open and auto-merge
+fire; the merge queue re-tests against the queue tip.
 
 ---
 
