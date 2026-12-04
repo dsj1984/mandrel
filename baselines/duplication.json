@@ -51,12 +51,6 @@
       "percentage": 4.92
     },
     {
-      "path": ".agents/scripts/generate-workflows-doc.js",
-      "duplicatedLines": 17,
-      "totalLines": 225,
-      "percentage": 7.56
-    },
-    {
       "path": ".agents/scripts/lib/audit-exceptions/adapters/inline-suppressions.js",
       "duplicatedLines": 9,
       "totalLines": 116,
@@ -361,12 +355,6 @@
       "duplicatedLines": 9,
       "totalLines": 287,
       "percentage": 3.14
-    },
-    {
-      "path": "scripts/generate-reference-tables.js",
-      "duplicatedLines": 13,
-      "totalLines": 342,
-      "percentage": 3.8
     },
     {
       "path": "scripts/lib/test-isolate/runner.js",
