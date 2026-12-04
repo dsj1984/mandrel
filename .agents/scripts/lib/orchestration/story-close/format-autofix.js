@@ -111,7 +111,7 @@ export function commitDirtyPaths({ cwd, git, subject, paths }) {
 }
 
 /**
- * Files changed in `baseBranch...storyBranch`, bridging the local
+ * Files changed (not deleted) in `baseBranch...storyBranch`, bridging the local
  * `(args, opts)` git interface to the `gitSpawn` shape `diffNameOnly` takes.
  *
  * @param {{ cwd: string, baseBranch: string, storyBranch: string, git: Function }} opts
@@ -136,6 +136,7 @@ export function listChangedFiles({ cwd, baseBranch, storyBranch, git }) {
   };
   return diffNameOnly({
     range: `${baseBranch}...${storyBranch}`,
+    diffFilter: 'd',
     cwd,
     gitSpawn,
   });
