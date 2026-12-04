@@ -61,7 +61,7 @@ import {
 } from '../../../.agents/scripts/lib/observability/runtime-friction.js';
 import { resolveBackstopOutcome } from '../../../.agents/scripts/lib/orchestration/light-backstop.js';
 import {
-  handleBlockedBackstop,
+  blockAndRecycle,
   preserveRefusedWork,
   recordGateRefusal,
 } from '../../../.agents/scripts/lib/orchestration/light-escalation.js';
@@ -1404,7 +1404,7 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
     // Tickets mode already rewrites a ticket into planned Stories and closes it
     // as superseded — so the receipt becomes the plan's INPUT rather than an
     // open issue with no successor.
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: {
         reasons: ['too big'],
@@ -1443,7 +1443,14 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
       {
         encoding: 'utf8',
         cwd: REPO_ROOT,
-        env: { ...process.env, [TEST_TEMP_ROOT_ENV]: scratchRoot },
+        // No token and an empty gh store: the Story block fails offline.
+        env: {
+          ...process.env,
+          [TEST_TEMP_ROOT_ENV]: scratchRoot,
+          GITHUB_TOKEN: '',
+          GH_TOKEN: '',
+          GH_CONFIG_DIR: scratchRoot,
+        },
       },
     );
     // A branch that does not exist yields an unenumerable diff → blocked (3).
@@ -1515,7 +1522,7 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
 describe('light-path rejections are telemetered (Story #4856)', () => {
   test('a scope rejection emits one light-scope-rejected friction signal', async () => {
     const seen = [];
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: {
         reasons: ['too big'],
@@ -1539,8 +1546,62 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
     assert.equal(seen[0].details.implFiles, 9);
   });
 
+  const blockingProvider = () => {
+    const calls = { comments: [], updates: [] };
+    return {
+      calls,
+      provider: {
+        async getTicketComments() {
+          return [];
+        },
+        async postComment(id, payload) {
+          calls.comments.push({ id, body: payload.body });
+          return { id: 1 };
+        },
+        async deleteComment() {},
+        async updateTicket(id, payload) {
+          calls.updates.push({ id, payload });
+        },
+      },
+    };
+  };
+
+  test('a scope refusal blocks the Story with a friction comment through the provider', async () => {
+    const { calls, provider } = blockingProvider();
+    const next = await blockAndRecycle({
+      storyId: 4741,
+      result: {
+        reasons: ['too big'],
+        refusalClass: LIGHT_REFUSAL_CLASSES.OVER_CEILING,
+      },
+      provider,
+      emitFn: async () => true,
+    });
+    assert.equal(next, '/mandrel-plan 4741');
+    assert.equal(calls.comments[0].id, 4741);
+    assert.match(calls.comments[0].body, /too big/);
+    assert.match(calls.comments[0].body, /\/mandrel-plan 4741/);
+    assert.equal(calls.updates.length, 1);
+    assert.deepEqual(calls.updates[0].payload.labels.add, ['agent::blocked']);
+  });
+
+  test('the uncommitted-work refusal does not block the Story', async () => {
+    const { calls, provider } = blockingProvider();
+    const next = await blockAndRecycle({
+      storyId: 4741,
+      result: {
+        reasons: ['nothing committed'],
+        refusalClass: LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK,
+      },
+      provider,
+      emitFn: async () => true,
+    });
+    assert.match(next, /deliver-light\.js --backstop --story 4741/);
+    assert.deepEqual(calls, { comments: [], updates: [] });
+  });
+
   test('telemetry never changes the verdict — a throwing emitter is swallowed', async () => {
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: { reasons: ['too big'] },
       emitFn: async () => {
@@ -1790,7 +1851,7 @@ describe('a refused light run leaves its work recoverable (AC-3)', () => {
 
   test('the refusal telemetry records whether the work was preserved', async () => {
     const seen = [];
-    await handleBlockedBackstop({
+    await blockAndRecycle({
       storyId: 4741,
       result: { reasons: ['too big'] },
       preservation: { preserved: false },
@@ -1976,7 +2037,7 @@ describe('the light-refusal friction category encodes the refusal class', () => 
   test('the diff-backstop refusal emits the CLASSED category and records the class', async () => {
     const seen = [];
     const emitFor = async (refusalClass) => {
-      await handleBlockedBackstop({
+      await blockAndRecycle({
         storyId: 4741,
         result: { reasons: ['blocked'], refusalClass },
         preservation: { preserved: true },
@@ -2001,7 +2062,7 @@ describe('the light-refusal friction category encodes the refusal class', () => 
   });
 
   test('an uncommitted-work refusal hands back the backstop RE-RUN, not the recycle command', async () => {
-    const next = await handleBlockedBackstop({
+    const next = await blockAndRecycle({
       storyId: 4741,
       result: {
         reasons: ['empty but dirty'],

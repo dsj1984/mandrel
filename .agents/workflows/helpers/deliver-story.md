@@ -57,8 +57,8 @@ It validates `type::story`, takes the Story lease, seeds `story-<id>` from
 `baseBranch`, materializes a worktree and flips `agent::executing` (reference
 § Step 0). Capture `workCwd` from the envelope.
 
-**Land or block.** `remoteVerified: false` → flip `agent::blocked` quoting
-`remoteProbe.detail` and stop. Implementing outside the worktree/branch/PR path,
+**Land or block.** `remoteVerified: false` → init already flipped
+`agent::blocked`; stop. Implementing outside the worktree/branch/PR path,
 or committing to local `main`, is forbidden.
 
 **Step 0.5 — `cd "<workCwd>"`**, and prefix every path-based
@@ -95,8 +95,8 @@ change set and verdict owner — fill it, and score it with `acceptance-eval.js`
 **digest § 4** carries the invocations and the proceed / redraft / block
 contract; per-round mechanics live in
 [`acceptance-self-eval.md`](acceptance-self-eval.md). **`proceed`** →
-Step 2. **`block`** → **do not close**: post a `friction` comment and flip
-`agent::blocked` (reference § Step 1a).
+Step 2. **`block`** → **do not close**: the gate already flipped
+`agent::blocked` with a `friction` comment (reference § Step 1a).
 
 ## Step 2 — Ceremony (the profile alone)
 
