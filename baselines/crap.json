@@ -7778,6 +7778,7 @@
       "baselinesEnvelopeGates": 2,
       "closeEnvelopeGates": 3,
       "closeResult": 1,
+      "closeTitle": 3,
       "codeReviewGate": 3,
       "deferredGates": 2,
       "deriveObservedMerge": 3,
@@ -10165,6 +10166,7 @@
       "trimToWords": 4
     },
     ".agents/scripts/single-story-close.js": {
+      "crashConfig": 1.0233236151603498,
       "main": 2,
       "runSingleStoryClose": 1
     },
