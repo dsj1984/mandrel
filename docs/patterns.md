@@ -313,9 +313,10 @@ entry point, consumed by `single-story-init.js` and `deliver-run.js`.
    imports the submodules, composes them, and re-exports the exact set
    of public symbols external callers currently consume.
 3. For class-based modules (like `WorktreeManager`), the facade's class
-   delegates each method body to a submodule helper that takes a
-   lightweight `ctx` bag. State (e.g. caches) lives on the facade
-   instance.
+   delegates each method body to a submodule helper, passing the
+   collaborators it needs as explicit named arguments (no shared `ctx`
+   bag — see § Standing gotchas). State (e.g. caches) lives on the
+   facade instance.
 4. Preserve every test in the existing suite without edits. Where
    pre-existing tests probe internal helpers, add short
    backwards-compat delegate methods on the facade rather than
@@ -347,7 +348,7 @@ entry point, consumed by `single-story-init.js` and `deliver-run.js`.
 ### Example
 
 ```text
-.agents/scripts/lib/worktree-manager.js       ← 223-LOC facade (public surface)
+.agents/scripts/lib/worktree-manager.js       ← facade (public surface)
 .agents/scripts/lib/worktree/
   lifecycle-manager.js                        ← git worktree ops
   node-modules-strategy.js                    ← per-worktree / symlink / pnpm-store
@@ -355,9 +356,12 @@ entry point, consumed by `single-story-init.js` and `deliver-run.js`.
   inspector.js                                ← porcelain + path helpers
 ```
 
-External callers continue to import `WorktreeManager` and
-`parseWorktreePorcelain` from the facade path verbatim; the four
-submodule paths are free to rename without a major version bump.
+External callers import `WorktreeManager` and the inspector helpers
+(`parseWorktreePorcelain`, `samePath`, `isInsideWorktree`) from the facade
+path; the four submodule paths are free to rename without a major version
+bump. `tests/enforcement/worktree-facade-imports.test.js` fails any shipped
+module outside the facade and `lib/worktree/` that imports one of them; test
+files may import a submodule to unit-test it.
 
 ---
 
@@ -528,6 +532,50 @@ that own their own cadence.
 -   One module to audit for jitter / abort / rate-limit behaviour.
 -   Test fixtures can inject a fake clock against one module instead of
     three.
+
+Enforced by `tests/enforcement/no-hand-rolled-poll.test.js`: a
+`new Promise` whose `setTimeout` only resolves it fails anywhere in
+shipped source (`.agents/scripts/`, `lib/`, `bin/`) outside
+`lib/util/sleep.js` (`defaultSleep`) and `lib/util/poll-loop.js`. A timer
+that resolves a value or rejects is a timeout race and stays legal; tests
+are out of scope.
+
+## Injectable test seams
+
+Applies to modules under `.agents/scripts/lib/` that do filesystem I/O or
+spawn a child process. A function that hard-binds `fs` or `spawnSync` at
+module scope cannot be unit-tested without touching the real filesystem or
+spawning a real process, so it takes its I/O through an optional final
+parameter — a `deps` object, or named params such as `fsImpl` and
+`spawnImpl` — that defaults to the real implementation:
+
+```js
+import fs from 'node:fs';
+import { spawnSync as defaultSpawnSync } from 'node:child_process';
+
+export function ensureSomething(ctx, { fsImpl = fs, spawnImpl = defaultSpawnSync } = {}) {
+  if (fsImpl.existsSync(ctx.target)) return { action: 'already-present' };
+  fsImpl.writeFileSync(ctx.target, ctx.body, 'utf8');
+  return { action: 'created' };
+}
+```
+
+`lib/bootstrap/project-bootstrap.js` (its exported step functions) is the
+in-repo reference. The rules, numbered because test headers cite them:
+
+1. **Default to the real impl**, so production callers change nothing.
+2. **One seam per I/O surface** — `fsImpl` for the filesystem, `spawnImpl`
+   for child processes. Bundle them into one opaque `deps` object only on a
+   function that is not exported.
+3. **No module-level seam state.** Seams live on each function's
+   parameters; a module-level variable resets only on re-import, which
+   breaks parallel test isolation.
+4. **Forward the seam.** A private helper called with `fsImpl` accepts and
+   passes it on rather than re-acquiring `fs`.
+5. **Inject stubs through the parameter, not module mocking.** Enforced by
+   `tests/enforcement/mock-module-ratchet.test.js`: only the test files on
+   its committed allowlist may call `mock.module`, and an allowlisted file
+   that stops calling it must leave the list.
 
 ## Per-Story friction signal emission (NDJSON)
 
@@ -745,10 +793,9 @@ try {
 - **Crash safety.** A mid-write crash leaves either the previous valid
   contents at the final path, or both the previous contents and a stray
   `.tmp` sibling. Never a corrupt target.
-- **Observability.** When the pattern is surfaced through an MCP tool
-  result (the `dispatch_wave` case adds `manifestPersisted` and
-  `manifestPersistError`), callers can react to persist failures instead
-  of trusting a read-after-write.
+- **Observability.** A writer that reports the persist outcome in its
+  result (a persisted flag plus the error) lets callers react to a
+  failed write instead of trusting a read-after-write.
 - **Filesystem assumption.** `rename` is atomic only when source and
   target live on the same filesystem. Putting the `.tmp` file next to the
   target guarantees this.

@@ -1,18 +1,17 @@
 /**
- * tests/lib/orchestration/story-close/baseline-upward-writeback.test.js —
- * Story #5224.
+ * tests/lib/orchestration/story-close/baseline-upward-writeback.test.js
  *
  * The upward write-back is the only step in the close that *writes* to a
  * committed baseline, so the tests that matter are the ones that pin what it
  * must never write: a regression, a row for a file outside the branch's own
  * changed set, or a second commit over an already-refreshed tree.
  *
- * Every collaborator is injected per `docs/contributing/test-seams.md` — no git is
+ * Every collaborator is injected per `docs/patterns.md` (Injectable test seams) — no git is
  * spawned, no baseline is scored, and nothing touches the real filesystem. The
  * `git` stub records its argv so the assertions can read what the step
  * actually staged and committed rather than inferring it from a return value.
  *
- * One suite is the deliberate exception (Story #5277): the rollback on a
+ * One suite is the deliberate exception: the rollback on a
  * rejected commit is a claim about the FILE, and the pre-fix implementation
  * issued a plausible-looking `git checkout -- <path>` that restored nothing.
  * Argv could only ever agree with it, so that suite drives a real repository

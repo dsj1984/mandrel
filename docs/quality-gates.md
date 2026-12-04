@@ -36,8 +36,8 @@ it once and reuse the context as you read through any individual gate.
 ## Concurrent close safety
 
 `/mandrel-deliver` may close multiple Stories from separate branches in quick
-succession; each rebases onto the latest `main` in its own base-sync phase
-(`phases/base-sync.js`) before the push, so concurrent closes serialize
+succession; each merges the latest `main` into its Story branch in its own
+base-sync phase (`phases/base-sync.js`) before the push, so concurrent closes serialize
 through their own worktrees rather than racing one shared branch. The push
 does not retry — a rejected push or a real content conflict fails the close
 non-zero and leaves the tree clean for manual resolution. See
@@ -55,12 +55,12 @@ matches the host, and on very-wide dev hosts the cap of 16 bounds the
 filesystem-race surface from shared FS fixtures (`memfs` mounts, `temp/`
 snapshot dirs, the `coverage/` artifact directory shared with the CRAP gate).
 
-The coverage run is the exception: `npm run test:coverage`
-(`scripts/run-coverage.js` in mandrel's own repository) pins
-`--test-concurrency=8` so coverage timings stay comparable across hosts. Any
-change to the clamp bounds or the coverage pin should be validated on both a
-Windows dev host and a GitHub Actions runner to confirm it doesn't reintroduce
-concurrency flakes.
+The coverage run uses the same clamped value: `npm run test:coverage`
+(`scripts/run-coverage.js` in mandrel's own repository) spawns with the
+shared `TEST_RUNNER_FLAGS` from `lib/test-runner-contract.js`, so the two
+runners cannot disagree on any `node --test` flag. Any change to the clamp
+bounds should be validated on both a Windows dev host and a GitHub Actions
+runner to confirm it doesn't reintroduce concurrency flakes.
 
 ---
 

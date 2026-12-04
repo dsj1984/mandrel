@@ -36,7 +36,7 @@ mandrel/
 ├── .agentrc.json             # Root config for this repo (dogfooding)
 ├── baselines/                # Committed quality/ratchet baselines
 ├── docs/                     # Human reference (SDLC.md, quality-gates.md), plans and changelog
-│   └── contributing/         # Contributor-only rules (known-tooling-behavior, test-seams, orchestration-error-handling, comment-policy)
+│   └── contributing/         # Contributor-only rules (known-tooling-behavior, orchestration-error-handling, comment-policy)
 ├── scripts/                  # Contributor-only CLIs (lint/verify aggregates, CI ratchets) — not distributed
 ├── tests/                    # Framework tests
 ├── package.json              # Tooling: biome, markdownlint, husky
@@ -77,7 +77,7 @@ mandrel/
    `git-conventions.md`) and an on-demand set (`testing-standards.md`,
    `api-conventions.md`, and the domain rules) read only when the task
    engages them. The rules that only govern mandrel's own tooling —
-   `known-tooling-behavior.md`, `test-seams.md`,
+   `known-tooling-behavior.md`,
    `orchestration-error-handling.md` and
    [`comment-policy.md`](contributing/comment-policy.md) — live under
    [`docs/contributing/`](contributing/) instead and do not ship. See
