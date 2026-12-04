@@ -55,7 +55,9 @@ node .agents/scripts/single-story-init.js --story <storyId>
 Every script below documents its own flags — run it with `--help`.
 It validates `type::story`, takes the Story lease, seeds `story-<id>` from
 `baseBranch`, materializes a worktree and flips `agent::executing` (reference
-§ Step 0). Capture `workCwd` from the envelope.
+§ Step 0). Capture `workCwd` from the envelope; an inline run also runs its
+non-null `sessionTitle`
+([runbook](../../docs/runbooks/session-titles.md#applying-a-title)).
 
 **Land or block.** `remoteVerified: false` → init already flipped
 `agent::blocked`; stop. Implementing outside the worktree/branch/PR path,
@@ -122,9 +124,8 @@ terminal envelope.
 ## Step 3 — Close and land (`single-story-close.js`)
 
 **The orchestrator's step** (§ Who owns which step), run in the **foreground**,
-serialized against sibling Stories. An inline run titles the session
-`--event landing --ids <storyId>` as close starts
-([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)):
+serialized against sibling Stories. An inline run retitles at each close
+stage ([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)):
 
 ```bash
 node <main-repo>/.agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo> \
@@ -186,11 +187,8 @@ hand-composed object. Statuses, exits and fields: **digest § 6** (SSOT: the
 shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
 `pending` is the only sanctioned no-merge ending.
 
-**Inline run: title the end state here** — the top-level session only:
-`node .agents/scripts/session-title.js --event delivered --ids <storyId>` on
-`landed`, `--event blocked --ids <storyId>` on an operator pause. On an
-in-session resume after that pause, retitle `--event landing` inside close,
-`--event deliver` before it
+**Inline run: title the end state here** — the top-level session only, on
+`landed` or an operator pause, and again on an in-session resume
 ([runbook](../../docs/runbooks/session-titles.md#when-the-stage-changes)).
 
 ## Steps 4–6 — Recovery (**recovery-only**) {#recover}

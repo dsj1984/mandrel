@@ -18,6 +18,7 @@ import { classifyRollupEntry } from '../orchestration/check-state.js';
 import { isRunInFlight, readRunName } from '../orchestration/merge-poll.js';
 import { parseGraphqlData } from '../orchestration/merge-queue.js';
 import { readBaseRequiredNames } from '../orchestration/required-checks.js';
+import { stageTitle } from '../orchestration/run-session-title.js';
 import { createProvider } from '../provider-factory.js';
 import { concurrentMap, FANOUT_CONCURRENCY } from '../util/concurrent-map.js';
 import { buildEnvelope, rollup } from './classify.js';
@@ -523,6 +524,10 @@ export async function runInventory({
       }),
     envelope.coordination,
   );
+  // Only a run's first sweep retitles; later sweeps leave the title alone.
+  envelope.sessionTitle = lastSweep(records)
+    ? null
+    : stageTitle(config, 'orchestrate');
   if (ledgerFile)
     ledgerSweep({ envelope, snapshot, records, file: ledgerFile, now });
   return envelope;

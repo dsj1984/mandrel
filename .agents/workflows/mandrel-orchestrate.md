@@ -26,8 +26,9 @@ the ledger:
 
 - `node .agents/scripts/orchestrate-inventory.js --run-id <id> --json` — every
   open PR in exactly one state, plus `overlaps[]`, `inherited[]`, `landed[]`,
-  `runners`, `changes[]`, `base.transition`, `coordination.events[]` and
-  `degraded[]`.
+  `runners`, `changes[]`, `base.transition`, `coordination.events[]`,
+  `degraded[]` and `sessionTitle` (run when non-null:
+  [runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 - `node .agents/scripts/orchestrate-ledger.js <authority|record|summary> --run-id <id>`
   — the authority record, the action records, and the hand-back.
 
@@ -43,8 +44,6 @@ job listing or a job log; a failure is named by its check and first
 annotation, which the inventory already carries.
 
 ## Start — record authority before the first sweep
-
-Title the session `node .agents/scripts/session-title.js --event orchestrate` ([runbook](../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
 
 1. Ask the operator which actions this run may take unattended, using the
    host's question idiom (`.agents/instructions.md` § 1.A), offering each

@@ -2052,7 +2052,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/run-session-title.js",
-      "mi": 104.408
+      "mi": 106.67
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/close-note.js",
@@ -2348,7 +2348,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-init-result.js",
-      "mi": 95.017
+      "mi": 96.752
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-progress.js",
@@ -2836,7 +2836,7 @@
     },
     {
       "path": ".agents/scripts/plan-context.js",
-      "mi": 93.673
+      "mi": 94.329
     },
     {
       "path": ".agents/scripts/plan-critics.js",

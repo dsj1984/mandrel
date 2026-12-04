@@ -6,6 +6,7 @@
  */
 
 import { pinRunScopedConfig } from './run-scoped-config.js';
+import { stageTitle } from './run-session-title.js';
 
 /** `installStatus.status` → the envelope's `dependenciesInstalled` string. */
 const INSTALL_FLAGS = Object.freeze({ installed: 'true', failed: 'false' });
@@ -48,6 +49,7 @@ export function composeStoryInitResult({
 }) {
   const dependenciesInstalled =
     INSTALL_FLAGS[installStatus.status] ?? 'skipped';
+  const sessionTitle = storyStartTitle(config, storyId, dryRun);
   const result = {
     storyId,
     epicId: null,
@@ -74,6 +76,7 @@ export function composeStoryInitResult({
     checklistPath,
     boardSync,
     coordination,
+    sessionTitle,
   };
   const summary = {
     storyId,
@@ -85,8 +88,14 @@ export function composeStoryInitResult({
     checklistPath,
     dryRun,
     boardSync: summarizeBoardSync(boardSync),
+    sessionTitle,
   };
   return { result, summary };
+}
+
+/** A dry run starts nothing, so it titles nothing. */
+function storyStartTitle(config, storyId, dryRun) {
+  return dryRun ? null : stageTitle(config, 'deliver', { ids: [storyId] });
 }
 
 /** The status, plus its reason when the board did not move. */

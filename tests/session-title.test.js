@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stageTitle } from '../.agents/scripts/lib/orchestration/run-session-title.js';
 import {
   normaliseTicketTitle,
   openingTitle,
@@ -280,5 +281,40 @@ describe('session-title — openingTitle, the resolve envelope title', () => {
       throw new Error('offline');
     };
     assert.equal(await openingTitle([12], {}, failing), null);
+  });
+});
+
+describe('session-title — stageTitle, the entry-envelope command', () => {
+  /** The argv a shell hands session-title.js for a printed command. */
+  const argvOf = (command) =>
+    [...command.matchAll(/"([^"]*)"|(\S+)/g)]
+      .map(([, quoted, bare]) => quoted ?? bare)
+      .slice(2);
+
+  test('every input shape builds a command session-title.js accepts', async () => {
+    const commands = [
+      stageTitle({}, 'plan-ticket', { ids: [12, 13] }),
+      stageTitle({}, 'orchestrate'),
+      stageTitle({}, 'deliver-prompt', {
+        summary: '--json `rm -rf` $(boom) "quoted" and; more words here',
+      }),
+    ];
+    assert.equal(
+      commands[2],
+      'node .agents/scripts/session-title.js --event deliver-prompt --summary "json rm rf boom quoted and"',
+    );
+    for (const command of commands) {
+      const { code } = await run(argvOf(command));
+      assert.equal(code, 0, command);
+    }
+  });
+
+  test('a summary with no usable word builds no command', () => {
+    assert.equal(stageTitle({}, 'plan-seed', { summary: '!!! ###' }), null);
+  });
+
+  test('sessionTitles: false builds no command', () => {
+    const off = { delivery: { routing: { sessionTitles: false } } };
+    assert.equal(stageTitle(off, 'orchestrate'), null);
   });
 });

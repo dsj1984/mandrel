@@ -62,6 +62,27 @@ which workflow is running:
 
 `node .agents/scripts/session-title.js --help` prints the same table.
 
+## Entry envelopes carry the command
+
+**Run any envelope's non-null `sessionTitle`, then apply what it prints
+(§ Applying a title).** Each entry script knows its stage and builds the
+command itself, through `lib/orchestration/run-session-title.js`, so no
+workflow names an event:
+
+| Envelope | Event |
+| --- | --- |
+| `plan-context.js` digest | `plan-seed` (seed, seed-file), `plan-ticket` (tickets, amends) |
+| `plan-persist.js` result | `planned` over the Epic, else the created Stories; null on a dry run |
+| `deliver-light.js` gate (`proceed-light`) | `deliver-prompt` |
+| `single-story-init.js` | `deliver` over the Story; null on a dry run |
+| `orchestrate-inventory.js` | `orchestrate` on a run's first sweep only |
+| `deliver-run.js` beat | a stage change (below) |
+
+`resolve-stories.js` carries the built title object rather than a command.
+With `delivery.routing.sessionTitles: false` the entry scripts' fields are
+null; a `deliver-run.js` beat's command then prints `apply: false`. Audit and QA
+runs have no entry script: their workflows still name the event.
+
 ## When the stage changes
 
 A delivery retitles on every stage change, not only at its end:

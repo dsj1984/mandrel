@@ -6281,6 +6281,7 @@
       "<anon logPersistEpilogue/created.filter(story)#0>": 1,
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
       "<anon persistStoryArtifacts/concurrentMap(story)#0>": 1,
+      "<anon plannedTitle/created.map(s)#0>": 1,
       "<anon reapStalePlanDirs/result.purged.map(entry)#0>": 1,
       "<anon runPlanPersist/stories.map(s)#0>": 1,
       "<anon runPlanPersist/summaryFor(storyId)#0>": 1,
@@ -6298,6 +6299,7 @@
       "logWarnings": 2,
       "persistHeadline": 2,
       "persistStoryArtifacts": 1,
+      "plannedTitle": 3,
       "reapStalePlanDirs": 2,
       "renderRunScopedPlanMetricsLine": 2.0044282258395176,
       "resolveRewrite": 1,
@@ -7253,9 +7255,13 @@
       "resolveRunScopedConfig": 4
     },
     ".agents/scripts/lib/orchestration/run-session-title.js": {
+      "<anon shellSafeSummary/map(word)#0>": 1,
       "nextRunTitle": 3,
       "pickEvent": 6,
-      "readLastTitle": 2
+      "readLastTitle": 2,
+      "shellSafeSummary": 1,
+      "stageTitle": 2,
+      "titleCommand": 4
     },
     ".agents/scripts/lib/orchestration/single-story-close/close-note.js": {
       "deriveCloseNote": 5
@@ -8303,6 +8309,7 @@
     },
     ".agents/scripts/lib/orchestration/story-init-result.js": {
       "composeStoryInitResult": 1,
+      "storyStartTitle": 2,
       "summarizeBoardSync": 3
     },
     ".agents/scripts/lib/orchestration/story-progress.js": {
@@ -9724,12 +9731,15 @@
       "<anon resolveDefaultOutPath/amends()#0>": 1,
       "<anon resolveDefaultOutPath/seed-file()#0>": 1,
       "<anon resolveDefaultOutPath/tickets()#0>": 1,
+      "<anon seedFileSummary/find(line)#0>": 1,
       "emitPlanContext": 4,
       "main": 16.474099586486318,
       "parseAmendsId": 5,
       "parseIdToken": 1,
       "parseTicketIds": 4,
+      "planSessionTitle": 5,
       "resolveDefaultOutPath": 1,
+      "seedFileSummary": 2,
       "slugifyPlanLabel": 1,
       "writeEnvelopeFile": 1.037037037037037,
       "writeStoriesTemplateFile": 1.008

@@ -29,6 +29,7 @@ import {
   renderReachabilityOrphans,
 } from '../plan-reachability.js';
 import { evaluateTextHygiene } from '../plan-text-hygiene.js';
+import { stageTitle } from '../run-session-title.js';
 import {
   computeAssembledConflictFindings,
   conflictFindingKey,
@@ -669,5 +670,18 @@ export async function runPlanPersist({
       preservedMarker: Boolean(rewrite.target?.trailingMarker),
     },
     epic: containerEpic,
+    sessionTitle: plannedTitle({ config, dryRun, containerEpic, created }),
   };
+}
+
+/**
+ * `planned` over the container Epic when one groups the run, else the
+ * created Stories; null on a dry run, which persisted nothing to title.
+ *
+ * @returns {string | null}
+ */
+function plannedTitle({ config, dryRun, containerEpic, created }) {
+  if (dryRun) return null;
+  const ids = containerEpic ? [containerEpic.id] : created.map((s) => s.id);
+  return stageTitle(config, 'planned', { ids });
 }

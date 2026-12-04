@@ -51,7 +51,7 @@ node .agents/scripts/plan-context.js --seed "<seed>"
 # or: --seed-file <path> | --tickets 123,456 | --amends #<id>
 ```
 
-**Title the session** ([runbook](../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming): `node .agents/scripts/session-title.js --event plan-seed --summary "<3–6 words>"` in seed / seed-file mode, `--event plan-ticket --ids <ids>` in tickets / amends mode.
+Run the digest's non-null `sessionTitle` ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 
 It writes the envelope and **`stories.template.json`** (step 2's skeleton) to
 `<tempRoot>/plan-<slug>/` and prints a digest naming both; `--out` overrides
@@ -109,8 +109,10 @@ the same-wave collision refusal the core omits. In **tickets mode** also read
 template — re-derive `acceptance[]` rather than carrying its list, handles
 and tier suffixes forward.
 
-**Tickets mode:** every Story authors a top-level `supersedes[]`; persist
-refuses a partial map ([shape](helpers/plan-reference.md)).
+**Tickets mode:** every Story authors a top-level `supersedes[]`. Persist
+refuses an id claimed twice or one that was not a source; an unclaimed source
+id is assigned to the primary Story with a warning
+([shape](helpers/plan-reference.md)).
 
 The maker-blind **pre-mortem** critic is not a step of this spine: run
 `plan-critics.js` only when the operator asks for it
@@ -161,7 +163,7 @@ is the **terminal** flip after receipts land; stdout is pure JSON. Tickets mode
 rewrites a one-for-one source in place, else comments on and closes each
 source id ([ref](helpers/plan-reference.md)).
 
-After a clean persist, title the session `node .agents/scripts/session-title.js --event planned --ids <ids>`: the Epic id when one was created or adopted, else the created Story ids ([runbook](../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
+After a clean persist, run the result's non-null `sessionTitle` ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 
 ## Constraints
 
