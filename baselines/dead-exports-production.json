@@ -1365,10 +1365,6 @@
     },
     {
       "file": ".agents/scripts/lib/orchestration/verify-credit.js",
-      "symbol": "parseVerifyEntry"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/verify-credit.js",
       "symbol": "planVerifyExecution"
     },
     {
