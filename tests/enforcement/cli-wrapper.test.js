@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -36,7 +37,8 @@ function listTopLevelJs(dir) {
 
 function classifyScript(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  if (RUN_AS_CLI_RE.test(content)) return 'runAsCli';
+  // The opt-out marker is itself a comment, so only the call is read stripped.
+  if (RUN_AS_CLI_RE.test(stripJsComments(content))) return 'runAsCli';
   if (OPT_OUT_RE.test(content)) return 'opt-out';
   return 'missing';
 }

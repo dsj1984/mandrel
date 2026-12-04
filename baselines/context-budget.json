@@ -1,10 +1,10 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-04T16:22:00.380Z",
+  "generatedAt": "2026-12-04T16:17:41.197Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
-      "totalBytes": 18219,
+      "totalBytes": 18300,
       "files": [
         {
           "path": ".agents/instructions.md",
@@ -12,7 +12,7 @@
         },
         {
           "path": ".agents/rules/git-conventions.md",
-          "bytes": 3267
+          "bytes": 3348
         },
         {
           "path": ".agents/rules/security-baseline.md",
@@ -25,7 +25,7 @@
       ]
     },
     "mandatoryRead": {
-      "totalBytes": 532199,
+      "totalBytes": 534670,
       "files": [
         {
           "path": "docs/architecture.md",
@@ -33,7 +33,7 @@
         },
         {
           "path": "docs/data-dictionary.md",
-          "bytes": 40624
+          "bytes": 40709
         },
         {
           "path": "docs/decisions.md",
@@ -41,7 +41,7 @@
         },
         {
           "path": "docs/patterns.md",
-          "bytes": 52160
+          "bytes": 54546
         }
       ]
     },
@@ -231,7 +231,7 @@
       },
       {
         "path": ".agents/agents/story-worker.md",
-        "bytes": 10957
+        "bytes": 10730
       }
     ]
   },

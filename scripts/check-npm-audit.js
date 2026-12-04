@@ -60,7 +60,7 @@ function exceptionLine({ exception, status }) {
 
 /**
  * The gate, with its I/O collaborators injectable
- * (`docs/contributing/test-seams.md`).
+ * (`docs/patterns.md` (Injectable test seams)).
  *
  * @returns {{ exitCode: number, lines: string[] }}
  */

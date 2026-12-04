@@ -1,12 +1,12 @@
 /**
  * lib/test-isolate/run-isolate.js — the `test-isolate` orchestration.
  *
- * Story #5316: moved out of `scripts/test-isolate.js` (CRAP 56 at
+ * Moved out of `scripts/test-isolate.js` (CRAP 56 at
  * cyclomatic 7, 0% coverage) so it can be driven from a test. The CLI shell
  * that remains does nothing but call this and translate the exit code.
  *
  * `resolveFiles` and `diagnose` are named seams defaulting to the real
- * implementations, per [`docs/contributing/test-seams.md`](../../../docs/contributing/test-seams.md):
+ * implementations, per [`docs/patterns.md`](../../../docs/patterns.md#injectable-test-seams):
  * a unit test substitutes them rather than running real suites in child
  * processes, and the production caller passes neither.
  */

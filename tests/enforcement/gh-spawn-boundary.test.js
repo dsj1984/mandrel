@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -48,24 +49,11 @@ const GH_SPAWN_PATTERNS = [
 ];
 
 /**
- * Comments carry prose like "`spawnSync('gh', …)`"; only code counts. A
- * `//` preceded by `:` (a URL inside a string) is not a comment.
- *
- * @param {string} source
- * @returns {string}
- */
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
-}
-
-/**
  * @param {string} source
  * @returns {boolean}
  */
 function spawnsGhDirectly(source) {
-  const code = stripComments(source);
+  const code = stripJsComments(source);
   return GH_SPAWN_PATTERNS.some((re) => re.test(code));
 }
 

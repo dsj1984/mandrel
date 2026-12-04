@@ -5,14 +5,14 @@ import { describe, it } from 'node:test';
 import { runDrainPendingCleanup } from '../.agents/scripts/drain-pending-cleanup.js';
 
 /**
- * Story #4780 — the force-drain CLI scored CRAP 110, the worst untested
+ * the force-drain CLI scored CRAP 110, the worst untested
  * entrypoint in the repo: every reporting branch (dry-run, escalation,
  * kernel-held locks, persistent locks, still-pending) was unreached, on a
  * tool whose escalation path terminates processes.
  *
  * Everything it touches — config, the manifest reader, the holder probe, the
  * drain engine, git, and the progress sink — is injected through the optional
- * final `deps` parameter (`docs/contributing/test-seams.md` rules 1 and 5).
+ * final `deps` parameter (`docs/patterns.md` seam rules 1 and 5).
  */
 
 const ROOT = path.resolve(path.sep, 'repo');

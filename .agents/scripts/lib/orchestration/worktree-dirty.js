@@ -5,7 +5,7 @@
  */
 
 import { gitSpawn } from '../git-utils.js';
-import { parseWorktreePorcelain } from '../worktree/inspector.js';
+import { parseWorktreePorcelain } from '../worktree-manager.js';
 
 /**
  * @param {{ status?: number, stdout?: unknown }|null|undefined} result
