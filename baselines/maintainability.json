@@ -2219,6 +2219,10 @@
       "mi": 119.136
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-block.js",
+      "mi": 120.396
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-body-gate.js",
       "mi": 103.587
     },
