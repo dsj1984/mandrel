@@ -55,9 +55,12 @@ const bash = (command) => ({
   tool_input: { command },
 });
 
-function assertDenied(result, pattern) {
+function assertDenied(result, pattern, role = 'auditor') {
   assert.equal(result.status, 2, result.stderr);
-  assert.match(result.stderr, /^role-scope-guard: auditor [\w-]+ denied — /);
+  assert.match(
+    result.stderr,
+    new RegExp(`^role-scope-guard: ${role} [\\w-]+ denied — `),
+  );
   assert.match(result.stderr, pattern);
 }
 
@@ -172,6 +175,68 @@ describe('Bash mutation classes are denied', { concurrency: true }, () => {
       assert.equal(result.status, 0, result.stderr);
     });
   }
+});
+
+describe('story-worker policy', { concurrency: true }, () => {
+  const worker = (payload) => guard(payload, 'story-worker');
+  const denied = {
+    'git commit --no-verify -m x': 'git commit hook bypass',
+    'env X=1 git commit -n -m x': 'git commit hook bypass',
+    'git commit -anm x': 'git commit hook bypass',
+    'git commit --no-gpg-sign -m x': 'git commit hook bypass',
+    'echo $(git push --no-verify)': 'git push hook bypass',
+    'git commit --amend --no-edit': 'git commit --amend',
+    'git -C /w reset --hard HEAD~1': 'git reset --hard',
+    'git checkout --force main': 'git checkout --force',
+    'git checkout -f main': 'git checkout --force',
+    'git push -f origin story-1': 'git push --force',
+    'git push --force-with-lease': 'git push --force',
+    'gh pr create --fill': 'gh pr create',
+    'gh pr edit 7 --body x': 'gh pr edit',
+    'gh pr merge 7 --squash': 'gh pr merge',
+    'node .agents/scripts/single-story-close.js --story 1':
+      'single-story-close.js',
+    'node /r/.agents/scripts/update-ticket-state.js --ticket 1 --state agent::done':
+      'update-ticket-state.js --state agent::done',
+    'node update-ticket-state.js --state=agent::closing --ticket 1':
+      'update-ticket-state.js --state agent::closing',
+  };
+  for (const [command, rule] of Object.entries(denied)) {
+    it(`denies ${JSON.stringify(command)}`, () => {
+      assertDenied(
+        worker(bash(command)),
+        new RegExp(`forbidden class '${rule.replace(/[-.]/g, '\\$&')}'`),
+        'story-worker',
+      );
+    });
+  }
+
+  const allowed = [
+    'git add -A',
+    'git commit -m "feat: x (refs #1)"',
+    'git push origin story-1',
+    'git reset --soft HEAD~1',
+    'git checkout -b story-1',
+    'gh pr view 7',
+    'gh issue comment 5 --body hi',
+    'npm install',
+    "sed -i '' s/a/b/ f.js",
+    'node .agents/scripts/update-ticket-state.js --ticket 1 --state agent::blocked',
+    'cat .agents/scripts/single-story-close.js',
+  ];
+  for (const command of allowed) {
+    it(`allows ${JSON.stringify(command)}`, () => {
+      const result = worker(bash(command));
+      assert.equal(result.status, 0, result.stderr);
+    });
+  }
+
+  it('does not scope writes', () => {
+    for (const target of [path.join(project, 'src', 'index.js'), '/w/a.js']) {
+      const result = worker(write(target, 'Edit'));
+      assert.equal(result.status, 0, result.stderr);
+    }
+  });
 });
 
 describe('fail closed', { concurrency: true }, () => {

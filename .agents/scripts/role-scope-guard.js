@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 
 /**
- * PreToolUse hook for the reviewer roles (`acceptance-critic`, `auditor`).
- * Reads the hook payload on stdin; exit 0 allows the call, exit 2 denies it
- * with a one-line stderr reason. A write tool may only target the project's
- * tempRoot (or a `.worktrees/<name>/` checkout's); a Bash command is denied
- * when a segment matches a named mutation class. A deny-list, not a sandbox.
+ * PreToolUse hook for the role-scoped agents. Reads the hook payload on
+ * stdin; exit 0 allows the call, exit 2 denies it with a one-line stderr
+ * reason. Reviewer roles (`acceptance-critic`, `auditor`, any unlisted role)
+ * may only write under the project's tempRoot (or a `.worktrees/<name>/`
+ * checkout's) and run no Bash mutation class; `story-worker` writes freely
+ * but may not bypass hooks, rewrite history, or run the close tail. A
+ * deny-list, not a sandbox.
  */
 
 import fs from 'node:fs';
@@ -131,11 +133,16 @@ function tokens(segment) {
   }
 }
 
-/** @param {string[]} args git argv after `git` */
-function gitRule(args) {
+/** @param {string[]} args git argv after `git`, global options dropped */
+function gitCommand(args) {
   let i = 0;
   while (args[i]?.startsWith('-')) i += GIT_VALUE_OPTIONS.has(args[i]) ? 2 : 1;
-  const [verb, sub, ...rest] = args.slice(i);
+  return args.slice(i);
+}
+
+/** @param {string[]} args git argv after `git` */
+function gitRule(args) {
+  const [verb, sub, ...rest] = gitCommand(args);
   if (GIT_WRITE_VERBS.has(verb)) return `git ${verb}`;
   if (verb === 'worktree' && ['add', 'remove', 'prune'].includes(sub)) {
     return `git worktree ${sub}`;
@@ -192,6 +199,77 @@ function segmentRule(words) {
 }
 
 /**
+ * True when `args` carries a long flag in `long` (or `--flag=value`) or a
+ * short-flag cluster holding one of `short`'s letters.
+ * @param {string[]} args
+ * @param {string[]} long
+ * @param {string} [short]
+ */
+function hasFlag(args, long, short = '') {
+  return args.some(
+    (a) =>
+      long.includes(a.split('=')[0]) ||
+      (/^-[A-Za-z]+$/.test(a) && [...short].some((c) => a.includes(c))),
+  );
+}
+
+/** @param {string[]} args git argv after `git` */
+function workerGitRule(args) {
+  const [verb, ...rest] = gitCommand(args);
+  if (
+    (verb === 'commit' || verb === 'push') &&
+    hasFlag(rest, ['--no-verify', '--no-gpg-sign'], 'n')
+  ) {
+    return `git ${verb} hook bypass`;
+  }
+  if (verb === 'commit' && hasFlag(rest, ['--amend']))
+    return 'git commit --amend';
+  if (verb === 'reset' && hasFlag(rest, ['--hard'])) return 'git reset --hard';
+  if (verb === 'checkout' && hasFlag(rest, ['--force'], 'f')) {
+    return 'git checkout --force';
+  }
+  if (
+    verb === 'push' &&
+    hasFlag(rest, ['--force', '--force-with-lease'], 'f')
+  ) {
+    return 'git push --force';
+  }
+  return null;
+}
+
+/** @param {string[]} words the script name, or `node [flags] <script>` */
+function scriptName(words) {
+  if (words[0] !== 'node') return words[0];
+  const script = words.slice(1).find((w) => !w.startsWith('-'));
+  return script && path.posix.basename(script.replace(/\\/g, '/'));
+}
+
+/** @param {string[]} words */
+function workerRule(words) {
+  const [cmd, ...args] = words;
+  if (cmd === 'git') return workerGitRule(args);
+  if (
+    cmd === 'gh' &&
+    args[0] === 'pr' &&
+    ['create', 'edit', 'merge'].includes(args[1])
+  ) {
+    return `gh pr ${args[1]}`;
+  }
+  const script = scriptName(words);
+  if (script === 'single-story-close.js') return script;
+  return script === 'update-ticket-state.js' ? closeStateRule(args) : null;
+}
+
+/** @param {string[]} args update-ticket-state.js argv */
+function closeStateRule(args) {
+  const at = args.findIndex((a) => a === '--state' || a.startsWith('--state='));
+  const state = at < 0 ? '' : (args[at].split('=')[1] ?? args[at + 1]);
+  return ['agent::done', 'agent::closing'].includes(state)
+    ? `update-ticket-state.js --state ${state}`
+    : null;
+}
+
+/**
  * Subshells, substitutions and brace groups become segment breaks; a brace
  * only as a whole word, so `{owner}` placeholders and `${VAR}` survive.
  * @param {string} command
@@ -202,22 +280,42 @@ function flattenGroups(command) {
     .replace(/(^|\s)[{}](?=\s|;|$)/g, '$1;');
 }
 
-/** @param {unknown} command */
-function checkBash(command) {
+/** Per-role policy; a role not listed gets the reviewer policy. */
+const ROLE_POLICIES = new Map([
+  [
+    'story-worker',
+    { bashRule: workerRule, label: 'forbidden', scopeWrites: false },
+  ],
+]);
+const REVIEWER_POLICY = {
+  bashRule: segmentRule,
+  label: 'mutation',
+  scopeWrites: true,
+};
+
+/**
+ * @param {unknown} command
+ * @param {typeof REVIEWER_POLICY} policy
+ */
+function checkBash(command, policy) {
   if (typeof command !== 'string') deny('Bash command missing');
   const flat = flattenGroups(command);
   for (const segment of flat.split(/\|\||&&|(?<![&>])&(?![&>])|[;|\n]/)) {
-    const rule = segmentRule(tokens(segment));
-    if (rule) deny(`mutation class '${rule}'`);
+    const rule = policy.bashRule(tokens(segment));
+    if (rule) deny(`${policy.label} class '${rule}'`);
   }
 }
 
-/** @param {any} payload the parsed PreToolUse payload */
-function evaluate(payload) {
+/**
+ * @param {any} payload the parsed PreToolUse payload
+ * @param {string} role
+ */
+function evaluate(payload, role) {
+  const policy = ROLE_POLICIES.get(role) ?? REVIEWER_POLICY;
   const tool = payload?.tool_name;
   const input = payload?.tool_input ?? {};
-  if (tool === 'Bash') return checkBash(input.command);
-  if (!WRITE_TOOLS.has(tool)) return;
+  if (tool === 'Bash') return checkBash(input.command, policy);
+  if (!policy.scopeWrites || !WRITE_TOOLS.has(tool)) return;
   const projectDir = process.env.CLAUDE_PROJECT_DIR || payload.cwd;
   if (!projectDir) deny('no project directory to scope writes to');
   const { tempRoot } = getPaths(
@@ -243,7 +341,7 @@ async function main() {
       deny('stdin is not a JSON hook payload (fail closed)');
     }
     tool = payload?.tool_name ?? tool;
-    evaluate(payload);
+    evaluate(payload, role);
     return 0;
   } catch (err) {
     const rule = err instanceof Denied ? err.message : `guard error: ${err}`;
@@ -261,7 +359,12 @@ runAsCli(import.meta.url, main, {
   usage: {
     invocation: 'node .agents/scripts/role-scope-guard.js --role <role>',
     summary:
-      'PreToolUse hook: deny reviewer-role writes outside tempRoot and Bash mutation classes (exit 2).',
-    flags: [['--role <role>', 'The reviewer role named in a deny reason.']],
+      'PreToolUse hook: deny role-scoped agent writes and Bash command classes outside its role policy (exit 2).',
+    flags: [
+      [
+        '--role <role>',
+        'The role whose policy applies; named in a deny reason.',
+      ],
+    ],
   },
 });
