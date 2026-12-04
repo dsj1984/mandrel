@@ -177,22 +177,10 @@
       "percentage": 1.71
     },
     {
-      "path": ".agents/scripts/lib/orchestration/plan-persist/acceptance-handle-repair.js",
-      "duplicatedLines": 9,
-      "totalLines": 70,
-      "percentage": 12.86
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/plan-persist/changes-repair.js",
       "duplicatedLines": 9,
       "totalLines": 349,
       "percentage": 2.58
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/plan-persist/verify-flag-repair.js",
-      "duplicatedLines": 8,
-      "totalLines": 93,
-      "percentage": 8.6
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js",

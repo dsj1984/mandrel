@@ -65,11 +65,8 @@ function repairSurface(surface, cwd, rewrites) {
  */
 export function addModuleMockFlags(tickets, { cwd }) {
   const repairs = [];
-  for (const ticket of Array.isArray(tickets) ? tickets : []) {
-    if (!ticket || typeof ticket !== 'object' || ticket.type !== 'story') {
-      continue;
-    }
-    const slug = ticket.slug ?? ticket.title ?? '<unknown>';
+  const stories = Array.isArray(tickets) ? tickets : [];
+  for (const ticket of stories.filter((t) => t?.type === 'story')) {
     const rewrites = new Map();
     repairSurface(ticket, cwd, rewrites);
     const body = ticket.body;
@@ -77,6 +74,7 @@ export function addModuleMockFlags(tickets, { cwd }) {
     if (typeof body === 'string' && rewrites.size > 0) {
       ticket.body = repairStringBody(body, rewrites);
     }
+    const slug = ticket.slug ?? ticket.title ?? '<unknown>';
     for (const [from, to] of rewrites) {
       repairs.push({ kind: 'verify-flag', slug, from, to });
     }
