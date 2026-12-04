@@ -26,8 +26,7 @@ subject referencing the Story via `(refs #<storyId>)` — see
 - MUST follow `<type>(<optional scope>): <description>`, imperative
   mood.
 - Types: `feat:`, `fix:`, `perf:`, `refactor:`, `revert:`, `docs:`,
-  `style:`, `chore:`, `test:`, `build:`, `ci:` — mirrors
-  `changelog-sections` in `release-please-config.json`; keep in sync.
+  `style:`, `chore:`, `test:`, `build:`, `ci:`.
 - The `commit-msg` Husky hook runs `commitlint` on every local commit.
   It does **not** run on squash-merge titles edited in the GitHub UI —
   author the PR title in conventional form so the squash commit parses

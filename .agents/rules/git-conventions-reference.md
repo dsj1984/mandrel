@@ -74,10 +74,8 @@ should also get a step in `lib/migrations/` — see that directory's README;
 
 ## Push Validation — the known false-negative signature
 
-The core rule is: **never bypass hooks** (`--no-verify`, `--no-gpg-sign`, or
-other hook-skipping flags) unless the operator explicitly authorizes it, and
-if a hook fails, investigate the underlying cause. One recognized exception
-signature is worth naming:
+**Never bypass hooks** (the core rule; `role-scope-guard.js` denies it to a
+story-worker). One false-negative signature is worth naming:
 
 - **Known false-negative signature**: a `pre-push`/`pre-commit` failure
   whose message is a _zero-match_ error (e.g. Biome's
@@ -87,7 +85,7 @@ signature is worth naming:
   `.claude/worktrees/<name>/` against a `files.includes` glob like
   `"!**/.claude"`), is a **consumer-tooling gap**, not a real lint
   failure. It does not authorize `--no-verify`. See
-  [`worktree-lifecycle.md` § Harness-worktree ⇄ consumer-lint-ignore interaction](../workflows/helpers/worktree-lifecycle.md#harness-worktree-consumer-lint-ignore-interaction-story-152)
+  [`worktree-lifecycle.md` § Harness-worktree ⇄ consumer-lint-ignore interaction](../workflows/helpers/worktree-lifecycle.md#harness-worktree--consumer-lint-ignore-interaction)
   for the recognition signature and the sanctioned consumer-side fix
   (`--no-errors-on-unmatched` or equivalent) before escalating via
   `agent::blocked`.
@@ -159,7 +157,8 @@ different hazards:
   checkout that intersect the Story's diff. **Resolution**: relocate those
   edits under the worktree, restore the main checkout
   (`git -C <main-repo> checkout -- <files>`), then re-run `/mandrel-deliver <storyId>`.
-  Never `git reset --hard` or `git checkout --force` to clear the way.
+  Never `git reset --hard` or `git checkout --force` (a story-worker's
+  guard denies both).
 
 ## Meta Labels (Retrospective Signal Routing)
 
