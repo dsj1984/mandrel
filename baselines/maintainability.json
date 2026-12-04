@@ -120,7 +120,7 @@
     },
     {
       "path": ".agents/scripts/deliver-light.js",
-      "mi": 94.257
+      "mi": 95.558
     },
     {
       "path": ".agents/scripts/deliver-recover.js",
@@ -2340,7 +2340,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-init-remote.js",
-      "mi": 110.722
+      "mi": 115.364
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-init-result.js",
