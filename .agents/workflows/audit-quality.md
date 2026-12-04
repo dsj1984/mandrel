@@ -57,9 +57,8 @@ already compute and commit, rather than prose-scanning the tests:
 **When `baselines/*.json` do not exist** (a consumer that does not run
 Mandrel's baseline gates, or a non-JS repo), measure from the ecosystem's own
 tools instead of reporting the missing baseline. Detect ecosystems per the
-core's [Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection)
-(absent scanner = Low `Standardization` gap; undetected ecosystem =
-inapplicable, never a finding). **Python:**
+core's [Ecosystem detection](helpers/audit-lens-core.md#ecosystem-detection).
+**Python:**
 
 ```bash
 coverage report -m            # coverage.py, read an existing .coverage file
@@ -157,8 +156,7 @@ Evaluate the gathered context against the following test quality dimensions:
    point and fails when the seam is unwired. Grade a dead guard/gate **High** or
    **Critical** (the enforcement has never been in force and the bar reads green
    because it never runs), other dead wiring **Medium**. The core's exclusion
-   list still applies: a sanctioned test seam or a declared entry point is not a
-   finding here. Route the *architectural* framing of the same defect to
+   list bounds this mandate. Route the *architectural* framing of the same defect to
    [`audit-architecture`](audit-architecture.md)'s Shipped-But-Never-Wired
    dimension; this lens owns the **missing-test** framing.
 8. **Property-Based Coverage — Invariants Tested Only by Examples.** Flag a
@@ -282,11 +280,20 @@ outside the workspace `temp/` tree.
 ## Report additions
 
 Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title and a Test Strategy Assessment
-table:
+core), this lens's report carries its own title, the `Category` finding field
+and a Test Strategy Assessment table:
 
 ```markdown
 # Testing & Quality Assurance Audit
+
+## Detailed Findings
+
+### `path/to/primary-file.ext` — [Short title of the issue]
+
+- **Category:** [Flakiness | Coverage | Performance | Mocking | Test Plans]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
 
 ## Test Strategy Assessment
 

@@ -402,7 +402,10 @@ runAsCli(import.meta.url, main, {
         'Group key → opened issue number, as JSON or a path to a JSON file. Required by --wire-edges.',
       ],
       ['--glob <pattern>', 'Override the audit-results glob.'],
-      ['--severity <level>', 'Lowest severity to include (high|medium|low).'],
+      [
+        '--severity <level>',
+        'Lowest severity to include (critical|high|medium|low|info|all).',
+      ],
       [
         '--plan <path>',
         'Read a previously emitted plan instead of re-scanning.',

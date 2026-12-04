@@ -18,9 +18,6 @@ Self-check your change against this lens's concerns before you ship:
 - [ ] Documented architecture boundaries
 - [ ] Automated boundary checks
 - [ ] Testable Surface (Humble-Object Boundary)
-- [ ] High
-- [ ] Medium
-- [ ] Low
 - [ ] Automated Architecture Guardrails
 - [ ] Shipped-But-Never-Wired Seams (mandatory).
 - [ ] A produced-but-never-consumed artifact.

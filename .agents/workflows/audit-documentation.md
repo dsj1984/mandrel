@@ -1,5 +1,5 @@
 ---
-description: Audit the repository's main documentation for staleness, semantic drift, and completeness; emit a structured High/Medium/Low findings report.
+description: Audit the repository's main documentation for staleness, semantic drift, and completeness; emit a structured findings report.
 ---
 
 # Documentation Staleness & Completeness Audit
@@ -67,11 +67,8 @@ with the config-driven target set above.
 
 ## Execution strategy
 
-Dispatch this lens as one `subagent_type: auditor` call. Fan its per-doc /
-per-dimension verification out across parallel `auditor` subagents
-(parallel-tooling Rule 3), merging under the self-cross-check, only when the
-operator explicitly asks for per-dimension fan-out. Sequential inline
-execution is the fallback (see the core's Execution strategy).
+Run this lens as one `subagent_type: auditor` dispatch per the core's
+Execution strategy.
 
 ## Step 1: Deterministic Signal First
 
@@ -232,10 +229,20 @@ still applies: never prune an ADR by archiving — supersede it in place.
 ## Report additions
 
 Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title and a Target Set Coverage table:
+core), this lens's report carries its own title, the `Category` finding field
+and a Target Set Coverage table:
 
 ```markdown
 # Documentation Audit Report
+
+## Detailed Findings
+
+### `path/to/doc.md` — [Short title of the issue]
+
+- **Category:** [Broken Instruction | Stale Description | Missing Coverage | Generator Drift | Link Integrity | History Bloat | Contradiction | Authority Drift]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
 
 ## Target Set Coverage
 

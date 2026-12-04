@@ -100,3 +100,16 @@ baseline — a mechanical hit is a *candidate*, not automatically a finding.
 > suite exercises a non-desktop viewport belong to [`/audit-mobile`](audit-mobile.md).
 > This lens keeps the token/component question at whatever viewport the surface
 > renders.
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title and a closing
+section:
+
+```markdown
+# UX/UI Audit Report
+
+## Micro-animation Opportunities
+
+- [Interactions where a small, token-driven transition would clarify state.]
+```

@@ -69,7 +69,8 @@ rather than re-parsing the reports.
 `Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>` in its
 Executive Summary; the scan compares that line with what it parsed and carries
 each disagreement on `summary.reportFailures[]` (`missing-tally`,
-`tally-mismatch`, `unresolved-severity`, `finding-outside-section`), printed to
+`tally-mismatch`, `duplicate-tally`, `unresolved-severity`,
+`finding-outside-section`), printed to
 stderr before `--scan` returns its plan. `finding-outside-section` names each
 `###` / `####` block that carries a severity bullet but sits outside
 `## Detailed Findings` (`titles[]` with the `sections[]` they sit under); it is
@@ -98,7 +99,7 @@ threshold so the plan envelope already reflects the filter:
 ```bash
 node .agents/scripts/audit-to-stories.js --scan \
   --glob "<resolved-glob>" \
-  --severity <critical|high|medium|low> \
+  --severity <critical|high|medium|low|info|all> \
   --out temp/audits/audit-to-stories-plan.json
 ```
 

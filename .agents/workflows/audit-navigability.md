@@ -138,3 +138,23 @@ hand):
   the tool via `--refs`.
 
 Only a route that clears **all** of these is a genuine orphan worth a finding.
+
+## Report additions
+
+Beyond the core's shared skeleton, this lens adds its title and two finding
+fields:
+
+```markdown
+# Navigability Audit Report
+
+## Detailed Findings
+
+### `path/to/route-or-nav-file.ext` — [Short title of the issue]
+
+- **Dimension:** [Orphaned Route | Dead Nav Href]
+- **Severity:** [Critical | High | Medium | Low | Info]
+- **Route / Door:** [the route path or nav href]
+- **Persona(s):** [persona identifiers]
+- [Location, Current State, Recommendation & Rationale, Acceptance signal —
+  per the core skeleton]
+```

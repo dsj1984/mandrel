@@ -126,6 +126,7 @@ drops or renames a shared field.
 and the severity tally line below. A lens may mandate additional report
 sections between here and the findings — its own body names them.]
 
+Self-cross-check: kept <k> / dropped <d>.
 Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
 
 ## Detailed Findings
