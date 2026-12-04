@@ -72,7 +72,7 @@ superseded — open it before citing it.
 | [`20260912-5312`](#adr-20260912-5312-the-planning-diet--a-story-is-as-large-and-as-loosely-prescribed-as-the-work-needs) | The planning diet: no plan-time limit that never fires on real work | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |
 | [`20260911-5300`](#adr-20260911-5300-follow-up-ownership-is-three-buckets-and-an-unroutable-bucket-is-an-outcome-not-a-fallback) | Follow-up ownership is three buckets; unroutable is an outcome | `.agents/scripts/lib/github/framework-repo.js` | Accepted |
 | [`20260906-5160a`](#adr-20260906-5160a-why-the-ci-verdict-set-carries-capacity-and-unreproducible-tier) | Why the CI verdict set carries `capacity` and `unreproducible-tier` | `.agents/rules/ci-remediation.md` | Accepted |
-| [`20260906-5160b`](#adr-20260906-5160b-the-baseline-refresh-true-body-trailer-is-the-canonical-refresh-marker) | The `baseline-refresh: true` body trailer is the canonical refresh marker | `.agents/skills/core/gates-and-baselines/reference.md` | Accepted |
+| [`20260906-5160b`](#adr-20260906-5160b-the-baseline-refresh-subject-token-is-the-canonical-refresh-marker) | The `baseline-refresh:` subject token is the canonical refresh marker | `.agents/scripts/lib/orchestration/check-baselines/phases/refresh-ack.js` | Accepted |
 | [`20260905-5139`](#adr-20260905-5139-the-container-epic-a-grouping-ticket-with-parentchild-linkage-only) | The container Epic — grouping only, parent→child linkage | `.agents/scripts/lib/orchestration/epic-container.js` | Accepted |
 | [`20260902-5111`](#adr-20260902-5111-keep-process-isolation-in-the-test-runner) | Keep process isolation in the test runner | `.agents/scripts/lib/test-runner-contract.js` | Accepted |
 | [`20260828-5077a`](#adr-20260828-5077a-the-dispatch-record-is-the-story-github-surface-not-a-manifest-artifact) | The dispatch record is the Story's GitHub surface | `.agents/scripts/lib/orchestration/ticketing.js` | Accepted |
@@ -2011,53 +2011,56 @@ establishes `unreproducible-tier`. Neither licenses a re-run of a failed job.
 - A future proposal to collapse the verdict set has a recorded reason to
   answer instead of rediscovering the hole.
 
-## ADR 20260906-5160b: The `baseline-refresh: true` body trailer is the canonical refresh marker
+## ADR 20260906-5160b: The `baseline-refresh:` subject token is the canonical refresh marker
 
 **Status:** Accepted
 **Date:** 2026-09-06
 **Deciders:** @dsj1984
-**Surface:** `.agents/skills/core/gates-and-baselines/reference.md`
+**Surface:** `.agents/scripts/lib/orchestration/check-baselines/phases/refresh-ack.js`
 **Story:** #5160
+
+*(Amended, Story #6255: this entry first named a `baseline-refresh: true` body
+trailer as the marker and rejected a subject token. The gate never read the
+body — `refresh-ack.js` matches `REFRESH_TAG` against the commit subject only —
+so a refresh written to that prose was never acknowledged. The entry now
+records the contract the code implements.)*
 
 ### Context
 
 A baseline refresh commit needs two things: a subject `commitlint` accepts, and
-a marker a program can key on. Early refreshes used an ad-hoc leading token,
-`baseline-refresh:`, which satisfies the second and fails the first. The
-`gates-and-baselines` skill carried the fix plus a parenthetical breadcrumb
-about the marker's only reader — `baseline-refresh-rate.js`, retired with the
-execution-analysis surface in Story #4545. That breadcrumb is a decision
-record, not a procedure step, and Story #5160 moved it here.
+a marker a program can key on. `check-baselines.js` is that program: its
+refresh-acknowledgment phase reads the subjects of `<baseRef>..HEAD` commits
+that touch a kind's baseline file and never reads a body.
 
 ### Decision
 
-The subject is a plain Conventional-Commits `chore(baselines)` subject, and the
-machine-readable marker is the **body trailer** `baseline-refresh: true` (plus
-`Story: #<storyId>`). A subject-level leading token is not, and must not be,
-used for this purpose.
+The marker is the substring `baseline-refresh:` in the commit **subject**,
+placed after a Conventional-Commits type so commitlint still passes:
+`chore(baselines): baseline-refresh: <kind> for <reason> (refs #<storyId>)`.
+Every framework writeback (close's upward and ratchet-shrink writebacks, the
+context-budget writeback, handoff's seat commit) already commits this shape.
 
-The trailer stands even with **no reader**. `baseline-refresh-rate.js` was its
-only consumer and went out with the execution-analysis surface; the convention
-survives it because a trailer costs nothing to keep, is what any future reader
-would look for, and is the only place the refresh intent is stated in a form a
-program can parse. `release-please` consumes the subject on `main`, and
-`chore(baselines):` correctly keeps internal hygiene out of the user-facing
-changelog.
+A tagged commit acknowledges only the rows it itself rewrote, and only while
+they have not drifted worse since; the acknowledgment is one-shot and leaves
+with the range once the branch merges. A leading `baseline-refresh:` type
+remains wrong — commitlint rejects it.
 
 ### Alternatives considered
 
-- **Drop the trailer now that nothing reads it.** Rejected — re-establishing a
-  convention across a log of historical commits costs far more than carrying
-  it, and the retired reader is not evidence the marker was wrong.
-- **Keep the ad-hoc `baseline-refresh:` subject token.** Rejected — the
-  `commit-msg` hook rejects it, and `--no-verify` is forbidden.
+- **A `baseline-refresh: true` body trailer.** Rejected — the gate would have
+  to read bodies, and the skill prose that prescribed it had already drifted
+  from the code it described. A contract test now ties the skill's example
+  subject to `REFRESH_TAG`.
+- **A leading `baseline-refresh:` subject type.** Rejected — the `commit-msg`
+  hook rejects it, and `--no-verify` is forbidden.
 
 ### Consequences
 
-- The skill states the contract; the reason the marker outlived its reader is
-  recorded once, here.
-- A future reader of refresh cadence has a parseable marker already present in
-  the history.
+- The `gates-and-baselines` skill states the subject contract, and
+  `tests/contract/baseline-refresh-contract.test.js` fails when its example
+  stops carrying the token the gate matches.
+- `release-please` sees `chore(baselines):`, which keeps internal hygiene out
+  of the user-facing changelog.
 
 ## ADR 20260905-5139: The container Epic, a grouping ticket with parent→child linkage only
 
