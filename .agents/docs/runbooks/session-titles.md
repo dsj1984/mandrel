@@ -75,7 +75,7 @@ workflow names an event:
 | `plan-persist.js` result | `planned` over the Epic, else the created Stories; null on a dry run |
 | `deliver-light.js` gate (`proceed-light`) | `deliver-prompt` |
 | `single-story-init.js` | `deliver` over the Story; null on a dry run |
-| `single-story-close.js` terminal | `delivered` (landed), `landing` (pending, failed), `blocked` (blocked) over the Story; null when escalated |
+| `single-story-close.js` and `single-story-confirm-merge.js` terminals | `delivered` (landed), `landing` (pending, failed), `blocked` (blocked) over the Story; null when escalated |
 | `orchestrate-inventory.js` | `orchestrate` on a run's first sweep only |
 | `deliver-run.js` beat | a stage change (below) |
 
@@ -84,9 +84,10 @@ With `delivery.routing.sessionTitles: false` every one of these fields is
 null. Audit and QA runs have no entry script: their workflows still name the
 event.
 
-Close's terminal titles only an inline run. In a `deliver-run.js` run the beat
-owns the title, so the session running each close ignores the terminal's
-`sessionTitle`; otherwise one Story's close would rename a run of several.
+Close and confirm-merge terminals title only an inline run. In a
+`deliver-run.js` run the beat owns the title, so the session running each
+close ignores the terminal's `sessionTitle`; otherwise one Story's close would
+rename a run of several.
 
 ## When the stage changes
 
@@ -95,7 +96,8 @@ The envelopes above carry every stage change; no workflow retitles by hand.
 - **Inline run.** Init's envelope titles `deliver`. Each close terminal titles
   its own ending: `landing` while the land is still in flight (`pending`, or
   `failed` and re-run), `delivered` once it lands, `blocked` on a block. A
-  re-run close after a cleared block titles from its new terminal.
+  `pending` close's `nextCommand` (`single-story-confirm-merge.js`) titles
+  the same way, and so does a re-run close after a cleared block.
 - **`deliver-run.js` run.** A beat's `sessionTitle` is null unless the stage
   changes, so a run is not renamed every beat: `delivered` and `blocked`
   while they hold, `landing` on the beat that hands back a one-Story close,

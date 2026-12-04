@@ -37,6 +37,7 @@ import { resolveMergeWaitConfig } from './lib/orchestration/single-story-close/p
 import { assertNoRetiredFlags } from './lib/orchestration/single-story-close/phases/options.js';
 import { runPostLandTail } from './lib/orchestration/single-story-close/phases/post-land.js';
 import { resolveStoryWorktree } from './lib/orchestration/single-story-close/phases/worktree-restore.js';
+import { closeTitle } from './lib/orchestration/single-story-close/result.js';
 import {
   buildTerminalEnvelope,
   emitTerminalEnvelope,
@@ -153,6 +154,7 @@ async function logConfirmResult(result, terminal, { config, provider }) {
       status: terminal?.status,
     },
   });
+  terminal.sessionTitle = closeTitle(config, terminal);
   emitTerminalEnvelope(terminal, { config });
   await emitTerminalFriction({ envelope: terminal, tool: CLI_SOURCE, config });
   await recordStoryOutcome({
@@ -473,6 +475,21 @@ export async function runConfirmMerge({
 }
 
 /**
+ * The crash path's config, read only for the session-title opt-out; an
+ * unreadable config titles by the defaults.
+ *
+ * @param {string} [cwd]
+ * @returns {object | null}
+ */
+function crashConfig(cwd) {
+  try {
+    return resolveConfig(cwd ? { cwd } : undefined);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A throw still emits a `failed` envelope: it is the landing surface's
  * contract.
  *
@@ -496,6 +513,7 @@ async function failWithEnvelope(err, phase, fullArgv) {
   Logger.error(
     `[single-story-confirm-merge] Fatal error: ${formatCliError(err)}`,
   );
+  terminal.sessionTitle = closeTitle(crashConfig(args.cwd), terminal);
   emitTerminalEnvelope(terminal);
   await emitTerminalFriction({ envelope: terminal, tool: CLI_SOURCE });
   await recordStoryOutcome({
