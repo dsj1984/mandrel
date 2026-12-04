@@ -27,25 +27,51 @@ import { resolveConfig } from './lib/config-resolver.js';
 
 const TAG = '[gherkin-corpus]';
 const PARSER_PACKAGE = '@cucumber/gherkin';
+const MAX_EXAMPLES_ROWS = 12;
+
+// Advisory unless --strict: consumer corpora wire this gate into their own CI.
+const STEP_CONTENT_RULES = [
+  [
+    'step-selector',
+    /data-testid|\[[\w-]+[~|^$*]?=|(?:^|[\s"'(])[#.][a-z][\w-]*/i,
+  ],
+  [
+    'step-sql',
+    /\b(?:SELECT\b.+\bFROM|INSERT INTO|UPDATE \S+ SET|DELETE FROM)\b/,
+  ],
+  ['step-url-path', /(?:^|[\s"'(])\/[\w-]/],
+  ['step-status-code', /\b(?:status(?: code)?|HTTP|returns)\s+[1-5]\d\d\b/i],
+];
+const ADVISORY_KINDS = new Set([
+  'domain-tags',
+  'when-steps',
+  'examples-rows',
+  ...STEP_CONTENT_RULES.map(([kind]) => kind),
+]);
 
 const HELP = {
-  invocation: 'node .agents/scripts/check-gherkin-corpus.js [--cwd <dir>]',
+  invocation:
+    'node .agents/scripts/check-gherkin-corpus.js [--cwd <dir>] [--strict]',
   summary:
     'Static gate over the Gherkin corpus: every in-scope .feature must compile with the real parser, and every active step must bind to a definition under its own scope.',
-  flags: [['--cwd <dir>', 'Project root to check. Default: process.cwd().']],
+  flags: [
+    ['--cwd <dir>', 'Project root to check. Default: process.cwd().'],
+    ['--strict', 'Fail on the advisory style findings too.'],
+  ],
   notes: [
     'Opt-in: the gate runs only when `qa.gherkinLint` is configured in .agentrc.json.',
     'Escapes for a false unbound: `exemptionTags` (default ["@skip"]) and `stepWaivers`.',
-    'Exit codes:\n  0  clean, or not configured\n  1  parse error, unbound step, or a fail-closed condition',
+    'Style findings (one @domain-* tag, one When, <=12 Examples rows, no selector/SQL/URL path/status code in steps) are warnings unless --strict.',
+    'Exit codes:\n  0  clean, warnings only, or not configured\n  1  parse error, unbound step, a fail-closed condition, or any finding under --strict',
   ],
 };
 
 /**
  * @param {string[]} argv
- * @returns {{ cwd: string | null }}
+ * @returns {{ cwd: string | null, strict: boolean }}
  */
 export function parseArgs(argv = []) {
-  return parseGateArgv(argv, { strings: ['cwd'] });
+  return parseGateArgv(argv, { strings: ['cwd'], booleans: ['strict'] });
 }
 
 /**
@@ -200,6 +226,70 @@ export function collectActiveSteps(feature, exemptionTags) {
 }
 
 /**
+ * @returns {Array<{ scenario: object, tags: string[] }>}
+ */
+function collectActiveScenarios(container, inheritedTags, exempt) {
+  const active = [];
+  for (const child of container?.children ?? []) {
+    if (child.rule) {
+      active.push(
+        ...collectActiveScenarios(
+          child.rule,
+          [...inheritedTags, ...tagNames(child.rule)],
+          exempt,
+        ),
+      );
+    }
+    if (!child.scenario) continue;
+    const tags = [...inheritedTags, ...tagNames(child.scenario)];
+    if (!tags.some((tag) => exempt.has(tag))) {
+      active.push({ scenario: child.scenario, tags });
+    }
+  }
+  return active;
+}
+
+/**
+ * @returns {Array<{ kind: string, file: string, line: number, text: string }>}
+ */
+export function styleFindings({ feature, file, exemptionTags }) {
+  const findings = [];
+  const exempt = new Set(exemptionTags);
+  for (const { scenario, tags } of collectActiveScenarios(
+    feature,
+    tagNames(feature),
+    exempt,
+  )) {
+    const at = (kind, line, text) => findings.push({ kind, file, line, text });
+    const domains = tags.filter((tag) => tag.startsWith('@domain-'));
+    if (domains.length > 1) {
+      at('domain-tags', scenario.location.line, domains.join(' '));
+    }
+    const whens = (scenario.steps ?? []).filter(
+      (step) => step.keyword.trim() === 'When',
+    );
+    if (whens.length > 1) {
+      at('when-steps', scenario.location.line, `${whens.length} When steps`);
+    }
+    for (const example of scenario.examples ?? []) {
+      const rows = example.tableBody?.length ?? 0;
+      if (rows > MAX_EXAMPLES_ROWS) {
+        at('examples-rows', example.location.line, `${rows} rows`);
+      }
+    }
+  }
+  for (const step of collectActiveSteps(feature, exemptionTags)) {
+    const variants = expandStepText(step.text, step.examples);
+    for (const [kind, pattern] of STEP_CONTENT_RULES) {
+      if (variants.some((variant) => pattern.test(variant))) {
+        findings.push({ kind, file, line: step.line, text: step.text });
+      }
+    }
+  }
+  return findings;
+}
+
+/**
  * Bound when ANY Examples expansion matches: a partial bind is almost always
  * an index parameter-type mismatch, not a corpus defect.
  * @returns {Array<{ kind: 'unbound', file: string, line: number, text: string, scope: string }>}
@@ -266,6 +356,7 @@ export function scanScope({
         exemptionTags,
         waivers,
       }),
+      ...styleFindings({ feature: document.feature, file, exemptionTags }),
     );
   }
 
@@ -298,11 +389,15 @@ function findMissingFeatureRoots(scopes, root) {
   return null;
 }
 
-export function renderFinding(finding) {
+export function renderFinding(finding, { warning = false } = {}) {
+  const tag = warning ? `${TAG} warning` : TAG;
   if (finding.kind === 'parse-error') {
-    return `${TAG} parse-error ${finding.file}:${finding.line}:${finding.column} ${finding.message}`;
+    return `${tag} parse-error ${finding.file}:${finding.line}:${finding.column} ${finding.message}`;
   }
-  return `${TAG} unbound [${finding.scope}] ${finding.file}:${finding.line} ${finding.text}`;
+  if (finding.kind === 'unbound') {
+    return `${tag} unbound [${finding.scope}] ${finding.file}:${finding.line} ${finding.text}`;
+  }
+  return `${tag} ${finding.kind} ${finding.file}:${finding.line} ${finding.text}`;
 }
 
 /**
@@ -377,13 +472,25 @@ export async function runCli({
     findings.push(...result.findings);
   }
 
-  if (findings.length === 0) {
-    stdout.write(`${TAG} ✅ ${checked} feature file(s) compile and bind.\n`);
+  const errors = findings.filter(
+    (finding) => args.strict || !ADVISORY_KINDS.has(finding.kind),
+  );
+  const warnings = findings.filter((finding) => !errors.includes(finding));
+  for (const finding of warnings) {
+    stdout.write(`${renderFinding(finding, { warning: true })}\n`);
+  }
+  if (errors.length === 0) {
+    const advisory = warnings.length
+      ? `; ${warnings.length} advisory warning(s), --strict fails on them`
+      : '';
+    stdout.write(
+      `${TAG} ✅ ${checked} feature file(s) compile and bind${advisory}.\n`,
+    );
     return 0;
   }
-  for (const finding of findings) stderr.write(`${renderFinding(finding)}\n`);
+  for (const finding of errors) stderr.write(`${renderFinding(finding)}\n`);
   stderr.write(
-    `${TAG} ❌ ${findings.length} finding(s) across ${checked} feature file(s).\n`,
+    `${TAG} ❌ ${errors.length} finding(s) across ${checked} feature file(s).\n`,
   );
   return 1;
 }
