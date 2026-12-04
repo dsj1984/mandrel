@@ -221,6 +221,7 @@ describe('applyProjectBootstrap — full pipeline on a scratch project', () => {
       answers: { owner: 'acme', repo: 'widget', baseBranch: 'main' },
       spawnImpl,
       platform: 'linux',
+      nodeVersion: '22.22.1',
     });
     assert.deepEqual(Object.keys(report), CANONICAL_ORDER);
     assert.equal(report.pkg.created, true);
