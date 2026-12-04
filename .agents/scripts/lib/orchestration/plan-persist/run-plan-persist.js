@@ -51,6 +51,7 @@ import {
 } from './story-ops.js';
 import { buildPlanSummaryCommentBody, buildWaveTable } from './summary.js';
 import { closeSupersededTickets } from './supersede-ops.js';
+import { renderVerifyFlagRepair } from './verify-flag-repair.js';
 import { assertNoWaveCollisions } from './wave-collision-gate.js';
 
 /** Marker that makes a re-persist upsert the comment in place. */
@@ -92,7 +93,11 @@ function enforceTicketValidation(validated) {
     );
   }
   const warnings = [
-    ...(validated.repairs ?? []).map(renderRepair),
+    ...(validated.repairs ?? []).map((repair) =>
+      repair.kind === 'verify-flag'
+        ? renderVerifyFlagRepair(repair)
+        : renderRepair(repair),
+    ),
     ...(validated.warnings ?? []),
   ];
   return {
