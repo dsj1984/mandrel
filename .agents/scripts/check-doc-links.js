@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 
 // Resolves relative Markdown links and `/slash-command` tokens across active
-// docs (anchors stripped, not validated), rejects retired commands even when a
-// stale workflow file exists, and rejects `.agents/**` links that escape the
-// materialized payload.
+// docs, rejects retired commands even when a stale workflow file exists, and
+// rejects `.agents/**` links that escape the materialized payload. Anchors are
+// validated against the target's headings only under `--anchors`, so a
+// consumer's existing CI keeps its exit behaviour on upgrade.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseStandardCliArgs } from './lib/cli/standard-args.js';
 import { runAsCli } from './lib/cli-utils.js';
+import { collectAnchors, linkFragment } from './lib/doc-anchors.js';
 import { Logger } from './lib/Logger.js';
 import { isGlobMatch } from './lib/util/glob-match.js';
 import { toPosix } from './lib/util/paths.js';
@@ -288,91 +290,110 @@ function slashAllowlistFor(relFile) {
   return new Set([...SLASH_ALLOWLIST, ...superseded]);
 }
 
-export function checkFile(absPath, repoRoot) {
+function hasAnchor(resolved, fragment, anchorCache) {
+  if (!anchorCache.has(resolved)) {
+    const source = fs.readFileSync(resolved, 'utf8');
+    anchorCache.set(resolved, collectAnchors(source, maskCodeRegions(source)));
+  }
+  return anchorCache.get(resolved).has(fragment);
+}
+
+/** One violation for a relative link, or `null` when it resolves. */
+function linkViolation(target, ctx) {
+  const { relFile, fileDir, repoRoot, anchors, anchorCache } = ctx;
+  if (isExternalOrInternalAnchor(target)) return null;
+  const rawPathOnly = stripAnchorAndQuery(target);
+  if (!rawPathOnly) return null;
+  // Decode after stripping, so an escaped `%23` cannot become an anchor.
+  const pathOnly = decodeLinkPath(rawPathOnly);
+  const resolved = pathOnly.startsWith('/')
+    ? path.join(repoRoot, pathOnly)
+    : path.resolve(fileDir, pathOnly);
+  // Boundary wins over existence; one link reports one kind.
+  const relTarget = toPosix(path.relative(repoRoot, resolved));
+  if (escapesPayload(relFile, relTarget)) {
+    return {
+      kind: 'payload-boundary',
+      message:
+        `link escapes the materialized payload: ${target} → ${relTarget}. ` +
+        `Only '${MATERIALIZED_ROOT}/' is materialized into a consumer project, ` +
+        'so this resolves here but dangles for every consumer. Use an absolute ' +
+        'GitHub URL or a non-link code span.',
+    };
+  }
+  if (!fs.existsSync(resolved)) {
+    return { kind: 'broken-link', message: `broken relative link: ${target}` };
+  }
+  const fragment =
+    anchors && resolved.endsWith('.md') ? linkFragment(target) : '';
+  if (fragment && !hasAnchor(resolved, fragment, anchorCache)) {
+    return {
+      kind: 'broken-anchor',
+      message: `anchor matches no heading in ${relTarget}: ${target}`,
+    };
+  }
+  return null;
+}
+
+/** A helpers/ module is a valid command target too. */
+function unknownCommandMessage(token, workflowsDir) {
+  if (token.includes(':')) {
+    const [ns, name] = token.split(':');
+    return fs.existsSync(path.join(workflowsDir, ns, `${name}.md`))
+      ? null
+      : `slash command /${token} does not resolve to .agents/workflows/${ns}/${name}.md`;
+  }
+  const workflowFile = path.join(workflowsDir, `${token}.md`);
+  const helperFile = path.join(workflowsDir, 'helpers', `${token}.md`);
+  if (fs.existsSync(workflowFile) || fs.existsSync(helperFile)) return null;
+  return `slash command /${token} does not resolve to .agents/workflows/${token}.md`;
+}
+
+/**
+ * @param {string} absPath
+ * @param {string} repoRoot
+ * @param {{ anchors?: boolean, anchorCache?: Map<string, Set<string>> }} [options]
+ */
+export function checkFile(absPath, repoRoot, options = {}) {
   const violations = [];
-  const source = fs.readFileSync(absPath, 'utf8');
-  const masked = maskCodeRegions(source);
-  const fileDir = path.dirname(absPath);
+  const masked = maskCodeRegions(fs.readFileSync(absPath, 'utf8'));
   const relFile = toPosix(path.relative(repoRoot, absPath));
   const workflowsDir = path.join(repoRoot, '.agents', 'workflows');
-
   const slashTokens = extractSlashTokens(masked);
+  const ctx = {
+    relFile,
+    fileDir: path.dirname(absPath),
+    repoRoot,
+    anchors: options.anchors === true,
+    anchorCache: options.anchorCache ?? new Map(),
+  };
 
   // Retired commands win over the allowlist and over resolution.
   for (const { token, line } of slashTokens) {
-    if (RETIRED_COMMANDS.has(token)) {
-      violations.push({
-        file: relFile,
-        line,
-        kind: 'retired-command',
-        message: `retired slash command /${token} is not allowed in active docs`,
-      });
-    }
+    if (!RETIRED_COMMANDS.has(token)) continue;
+    violations.push({
+      file: relFile,
+      line,
+      kind: 'retired-command',
+      message: `retired slash command /${token} is not allowed in active docs`,
+    });
   }
 
   for (const { target, line } of extractLinks(masked)) {
-    if (isExternalOrInternalAnchor(target)) continue;
-    const rawPathOnly = stripAnchorAndQuery(target);
-    if (!rawPathOnly) continue;
-    // Decode after stripping, so an escaped `%23` cannot become an anchor.
-    const pathOnly = decodeLinkPath(rawPathOnly);
-    let resolved;
-    if (pathOnly.startsWith('/')) {
-      resolved = path.join(repoRoot, pathOnly);
-    } else {
-      resolved = path.resolve(fileDir, pathOnly);
-    }
-    // Boundary wins over existence; one link reports one kind.
-    const relTarget = toPosix(path.relative(repoRoot, resolved));
-    if (escapesPayload(relFile, relTarget)) {
-      violations.push({
-        file: relFile,
-        line,
-        kind: 'payload-boundary',
-        message:
-          `link escapes the materialized payload: ${target} → ${relTarget}. ` +
-          `Only '${MATERIALIZED_ROOT}/' is materialized into a consumer project, ` +
-          'so this resolves here but dangles for every consumer. Use an absolute ' +
-          'GitHub URL or a non-link code span.',
-      });
-      continue;
-    }
-    if (!fs.existsSync(resolved)) {
-      violations.push({
-        file: relFile,
-        line,
-        kind: 'broken-link',
-        message: `broken relative link: ${target}`,
-      });
-    }
+    const v = linkViolation(target, ctx);
+    if (v) violations.push({ file: relFile, line, ...v });
   }
 
-  // A helpers/ module is a valid command target too.
   const slashAllowlist = slashAllowlistFor(relFile);
   for (const { token, line } of slashTokens) {
-    if (RETIRED_COMMANDS.has(token)) continue;
-    if (slashAllowlist.has(token)) continue;
-    if (token.includes(':')) {
-      const [ns, name] = token.split(':');
-      const nsFile = path.join(workflowsDir, ns, `${name}.md`);
-      if (!fs.existsSync(nsFile)) {
-        violations.push({
-          file: relFile,
-          line,
-          kind: 'unknown-command',
-          message: `slash command /${token} does not resolve to .agents/workflows/${ns}/${name}.md`,
-        });
-      }
-      continue;
-    }
-    const workflowFile = path.join(workflowsDir, `${token}.md`);
-    const helperFile = path.join(workflowsDir, 'helpers', `${token}.md`);
-    if (!fs.existsSync(workflowFile) && !fs.existsSync(helperFile)) {
+    if (RETIRED_COMMANDS.has(token) || slashAllowlist.has(token)) continue;
+    const message = unknownCommandMessage(token, workflowsDir);
+    if (message) {
       violations.push({
         file: relFile,
         line,
         kind: 'unknown-command',
-        message: `slash command /${token} does not resolve to .agents/workflows/${token}.md`,
+        message,
       });
     }
   }
@@ -387,15 +408,18 @@ export const DEFAULT_SCAN_ROOTS = Object.freeze(['docs', '.agents']);
  * @param {string} [options.repoRoot]
  * @param {string[]} [options.scanRoots]
  * @param {string[]} [options.exclude]
+ * @param {boolean} [options.anchors]
  */
 export function runCheck(options = {}) {
   const repoRoot = options.repoRoot ?? REPO_ROOT;
   const scanRoots = options.scanRoots ?? [...DEFAULT_SCAN_ROOTS];
   const exclude = options.exclude ?? [];
+  const anchors = options.anchors === true;
+  const anchorCache = new Map();
   const files = discoverMarkdown(repoRoot, scanRoots, exclude);
   const violations = [];
   for (const abs of files) {
-    const fileViolations = checkFile(abs, repoRoot);
+    const fileViolations = checkFile(abs, repoRoot, { anchors, anchorCache });
     violations.push(...fileViolations);
   }
   return {
@@ -416,17 +440,22 @@ export function parseArgs(argv) {
     extras: {
       'scan-root': { type: 'string-multi', alias: 'scanRoot' },
       exclude: { type: 'string-multi', alias: 'exclude' },
+      anchors: { type: 'boolean' },
     },
   });
   const scanRoots = values.scanRoot?.length
     ? values.scanRoot
     : [...DEFAULT_SCAN_ROOTS];
-  return { scanRoots, exclude: values.exclude ?? [] };
+  return {
+    scanRoots,
+    exclude: values.exclude ?? [],
+    anchors: values.anchors === true,
+  };
 }
 
 async function main() {
-  const { scanRoots, exclude } = parseArgs(process.argv.slice(2));
-  const result = runCheck({ scanRoots, exclude });
+  const { scanRoots, exclude, anchors } = parseArgs(process.argv.slice(2));
+  const result = runCheck({ scanRoots, exclude, anchors });
   if (result.violations.length === 0) {
     Logger.info(
       `[check-doc-links] OK — scanned ${result.scanned} active markdown file(s); no violations.`,
@@ -447,7 +476,7 @@ runAsCli(import.meta.url, main, {
   source: 'check-doc-links',
   usage: {
     invocation:
-      'node .agents/scripts/check-doc-links.js [--scan-root <path>] [--exclude <glob>]',
+      'node .agents/scripts/check-doc-links.js [--scan-root <path>] [--exclude <glob>] [--anchors]',
     summary:
       'Validate every relative Markdown link and /slash-command token across docs/ and .agents/, reject mentions of retired commands, and reject links that escape the materialized .agents/ payload.',
     flags: [
@@ -458,6 +487,10 @@ runAsCli(import.meta.url, main, {
       [
         '--exclude <glob>',
         'Repeatable. glob; matching files are dropped from the scan.',
+      ],
+      [
+        '--anchors',
+        "Also validate the #fragment of a relative link to a .md file against that file's headings (GitHub slugs) and <a id|name> targets.",
       ],
     ],
     notes: [

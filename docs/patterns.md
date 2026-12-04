@@ -227,7 +227,7 @@ never has to be flipped per-environment.
 For the architectural map, config keys, node_modules strategies, and the
 Windows path-length notes see
 [`docs/architecture.md`](architecture.md#worktree-isolation),
-[`.agents/docs/configuration.md`](../.agents/docs/configuration.md#orchestrationworktreeisolation),
+[`.agents/docs/configuration.md`](../.agents/docs/configuration.md#deliveryworktreeisolation--node_modules-strategies),
 and [`.agents/workflows/helpers/worktree-lifecycle.md`](../.agents/workflows/helpers/worktree-lifecycle.md).
 
 ---

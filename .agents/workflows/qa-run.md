@@ -145,13 +145,13 @@ matched `<selector>`" and stop.
 ### Step 2 — Sign in via the environment's `signInSeam`
 
 Sign in **once per persona** before driving that persona's scenarios, using the
-resolved environment's discriminated-union seam (anchored on `baseUrl`):
+resolved environment's seam (anchored on `baseUrl`), one of two shapes:
 
-- **`kind: 'url'`** — substitute the persona **name** into `template` (e.g.
+- **`{ urlTemplate }`** — substitute the persona **name** into it (e.g.
   `/dev/sign-in-as/{persona}`) and `navigate_page` there. The name is the sole
   input; under a `urlTemplate` seam the contract is authored as a plain name
   array and no per-persona auth material is read.
-- **`kind: 'skill'`** — invoke the named consumer sign-in skill (procedural /
+- **`{ skill }`** — invoke the named consumer sign-in skill (procedural /
   non-URL sign-in), reading the `SKILL.md` at the seam's resolved `skillPath`.
   Real auth uses **only `credentialRef`-indirected material** the skill
   dereferences; raw passwords, tokens, or API keys are never inlined into the
