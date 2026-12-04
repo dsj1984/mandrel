@@ -29,11 +29,11 @@ import {
 const CLOSE_LOCK_EVENTS_FILE_ENV = 'MANDREL_CLOSE_LOCK_EVENTS_FILE';
 
 /**
- * Story #4780 — `main` scored CRAP 42.7: the gate that decides whether
+ * `main` scored CRAP 42.7: the gate that decides whether
  * `npm run test:coverage` runs before the CRAP gate fires had no unit test,
  * because the module used to `process.exit()` on import. It is now guarded by
  * a direct-invocation check, and its decision table is driven entirely
- * through the optional final `deps` parameter (`docs/contributing/test-seams.md`
+ * through the optional final `deps` parameter (`docs/patterns.md` seam
  * rules 1 and 5) — no suite is ever spawned by this file.
  */
 

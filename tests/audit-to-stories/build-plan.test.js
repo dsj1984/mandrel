@@ -10,13 +10,13 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
- * Story #4780, AC-6 — `buildPlan` scored CRAP 110 despite 21 audit-to-stories
+ * `buildPlan` scored CRAP 110 despite 21 audit-to-stories
  * test files existing: not one of them reached the function that turns audit
  * findings into a dedup-checked plan. This file closes that gap, and covers
  * the two passes that hang off it (`runAuto`, `buildAndGateStories`).
  *
  * The provider and the classifier are injected through `buildPlan`'s
- * optional final `deps` parameter (`docs/contributing/test-seams.md` rules 1
+ * optional final `deps` parameter (`docs/patterns.md` seam rules 1
  * and 5) — plain functions, no module mocking — so no GitHub lookup happens.
  * The report glob and the report reads run against a real temp directory, so
  * `collectReportPaths` and `readReports` are exercised for real.

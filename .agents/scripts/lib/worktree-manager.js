@@ -15,8 +15,10 @@ import {
 } from './workspace-provisioner.js';
 import { materializeGitHooks } from './worktree/git-hooks.js';
 import {
+  isInsideWorktree,
   maybeWarnWindowsPath,
   parseWorktreePorcelain,
+  samePath,
 } from './worktree/inspector.js';
 import {
   ensure,
@@ -29,7 +31,7 @@ import {
   sweepStaleLocks,
 } from './worktree/lifecycle-manager.js';
 
-export { parseWorktreePorcelain };
+export { isInsideWorktree, parseWorktreePorcelain, samePath };
 
 export class WorktreeManager {
   /**

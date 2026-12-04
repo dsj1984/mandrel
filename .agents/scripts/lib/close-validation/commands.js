@@ -62,6 +62,7 @@ export function isDefaultFormatCheck(formatCheckRaw) {
 /**
  * Story-diff scope for the format gate: run against `.` inside
  * `.worktrees/story-*`, a consumer's `.worktrees` ignore glob excludes everything.
+ * Deleted paths are excluded: biome fails `fs/cantRead` on a file that is gone.
  *
  * @param {{ cwd: string, baseRef: string }} opts
  * @returns {string[]}
@@ -70,7 +71,7 @@ export function listChangedFilesForFormatGate({ cwd, baseRef }) {
   if (!cwd) throw new Error('listChangedFilesForFormatGate: cwd is required');
   if (!baseRef)
     throw new Error('listChangedFilesForFormatGate: baseRef is required');
-  return diffNameOnly({ baseRef, cwd });
+  return diffNameOnly({ baseRef, cwd, diffFilter: 'd' });
 }
 
 /**

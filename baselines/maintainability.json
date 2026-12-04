@@ -108,7 +108,7 @@
     },
     {
       "path": ".agents/scripts/coordination.js",
-      "mi": 96.745
+      "mi": 97.67
     },
     {
       "path": ".agents/scripts/coverage-capture.js",
@@ -3064,7 +3064,7 @@
     },
     {
       "path": "bin/mandrel.js",
-      "mi": 85.85
+      "mi": 89.563
     },
     {
       "path": "bin/postinstall.js",
@@ -3165,6 +3165,10 @@
     {
       "path": "lib/cli/registry.js",
       "mi": 122.447
+    },
+    {
+      "path": "lib/cli/subcommands.js",
+      "mi": 90.884
     },
     {
       "path": "lib/cli/sync-agents.js",
@@ -3409,6 +3413,10 @@
     {
       "path": "scripts/check-workflow-timeouts.js",
       "mi": 94.248
+    },
+    {
+      "path": "scripts/generate-reference-tables.js",
+      "mi": 104.763
     },
     {
       "path": "scripts/install-matrix-assert.js",

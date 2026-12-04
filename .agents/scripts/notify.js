@@ -19,6 +19,7 @@ import {
   SEVERITY_RANK,
 } from './lib/notifications/notifier.js';
 import { createProvider } from './lib/provider-factory.js';
+import { defaultSleep } from './lib/util/sleep.js';
 
 const SEVERITY_TO_COMMENT_TYPE = {
   low: 'progress',
@@ -107,10 +108,7 @@ async function attemptWebhook(url, init, fetchImpl, timeoutMs) {
   }
 }
 
-async function sendWebhook(url, payloadBody, opts = {}) {
-  const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
-  const timeoutMs = opts.timeoutMs ?? WEBHOOK_TIMEOUT_MS;
-  const retryDelayMs = opts.retryDelayMs ?? WEBHOOK_RETRY_DELAY_MS;
+function webhookHeaders(payloadBody) {
   const headers = { 'Content-Type': 'application/json' };
   const webhookSecret = process.env.WEBHOOK_SECRET;
   if (webhookSecret) {
@@ -119,10 +117,18 @@ async function sendWebhook(url, payloadBody, opts = {}) {
       .digest('hex');
     headers['X-Signature-256'] = `sha256=${signature}`;
   }
+  return headers;
+}
+
+async function sendWebhook(url, payloadBody, opts = {}) {
+  const fetchImpl = opts.fetchImpl ?? globalThis.fetch;
+  const timeoutMs = opts.timeoutMs ?? WEBHOOK_TIMEOUT_MS;
+  const retryDelayMs = opts.retryDelayMs ?? WEBHOOK_RETRY_DELAY_MS;
+  const headers = webhookHeaders(payloadBody);
   const init = { method: 'POST', headers, body: payloadBody };
   const first = await attemptWebhook(url, init, fetchImpl, timeoutMs);
   if (!first.retry) return;
-  await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+  await defaultSleep(retryDelayMs);
   await attemptWebhook(url, init, fetchImpl, timeoutMs);
 }
 

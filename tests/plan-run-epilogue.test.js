@@ -5,13 +5,13 @@ import { runPlanRunEpilogue } from '../.agents/scripts/lib/orchestration/run-epi
 import { main } from '../.agents/scripts/plan-run-epilogue.js';
 
 /**
- * Story #4780 — `main` scored CRAP 39.6: the per-run closeout's id parsing,
+ * `main` scored CRAP 39.6: the per-run closeout's id parsing,
  * its synthesized `adhoc-<ids>` run id, and both loud operator warnings (the
  * unresolvable landed diff and the suspiciously-empty friction roll-up) were
  * unreached.
  *
  * Config, provider, epilogue engine and log sink are injected through the
- * optional final `deps` parameter (`docs/contributing/test-seams.md` rules 1 and
+ * optional final `deps` parameter (`docs/patterns.md` seam rules 1 and
  * 5) — no GitHub call, no module mocking.
  */
 

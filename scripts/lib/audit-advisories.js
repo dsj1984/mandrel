@@ -13,7 +13,7 @@
  * it was carrying B. Diffing advisory ids at or above `high` reports both facts
  * separately: B introduced, A pre-existing.
  *
- * The npm spawn is injectable (`docs/contributing/test-seams.md`), so the whole
+ * The npm spawn is injectable (`docs/patterns.md` (Injectable test seams)), so the whole
  * projection is reachable without a registry round-trip.
  */
 

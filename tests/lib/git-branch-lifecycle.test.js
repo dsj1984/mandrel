@@ -223,12 +223,12 @@ describe('checkoutStoryBranch', () => {
 });
 
 /**
- * Story #4780 — `seedStoryBranchRef` scored CRAP 123.8, the worst method in
+ * `seedStoryBranchRef` scored CRAP 123.8, the worst method in
  * the repo: the single-homed story-branch seed switch that every `/mandrel-deliver`
  * run goes through had no test at all.
  *
  * Its git seams are supplied through the function's own parameters — plain
- * stubs, never a module mock (`docs/contributing/test-seams.md` rules 3 and 5) —
+ * stubs, never a module mock (`docs/patterns.md` seam rules 3 and 5) —
  * and the defaults-bind-to-cwd contract (rule 1) is proven against a real
  * throwaway repository rather than by mocking.
  */

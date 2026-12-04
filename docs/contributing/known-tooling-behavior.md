@@ -166,7 +166,7 @@ dead-exports:update` — `scripts/update-dead-exports-baseline.js`,
 which rewrites the rows knip currently reports and fails closed rather than
 persisting an empty snapshot from a knip run that never worked. Never
 hand-edit `baselines/dead-exports*.json`: a hand-written row set is the one
-input no gate re-derives. `docs/contributing/test-seams.md` governs which seams
+input no gate re-derives. `docs/patterns.md` § Injectable test seams governs which seams
 are sanctioned. Never remove the `!` suffixes from `knip.json` to quieten the
 production pass.
 

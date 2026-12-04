@@ -17,6 +17,87 @@ import { POLL_TIMEOUT, readInbox } from './lib/coordination/inbox.js';
 import { storyIdFromBranch } from './lib/coordination/pertinence.js';
 import { flushStdio } from './lib/stdio-flush.js';
 
+/** Each flag's parse type, its argument placeholder and its help line; the runbook flag tables render from these too. */
+export const PUBLISH_FLAGS = Object.freeze({
+  kind: { type: 'string', arg: '<kind>', help: 'One of the kinds. Required.' },
+  summary: {
+    type: 'string',
+    arg: '<text>',
+    help: 'One line, at most 200 characters. Required. Control characters are stripped.',
+  },
+  paths: {
+    type: 'string',
+    arg: 'a,b',
+    help: 'Repo-relative paths or globs the event concerns.',
+  },
+  stories: {
+    type: 'string',
+    arg: '1,2',
+    help: 'Story ids the event concerns.',
+  },
+  link: {
+    type: 'string',
+    arg: '<ref>',
+    help: 'A repo-relative path with no `..` segment, or a URL under this repository on github.com.',
+  },
+  story: {
+    type: 'string',
+    arg: '<id>',
+    help: 'The acting Story. Defaults to the current `story-<id>` branch; with none, the event posts on the `meta::coordination` issue.',
+  },
+  once: {
+    type: 'boolean',
+    help: 'Post nothing when an event of this kind is already on that issue.',
+  },
+});
+
+export const INBOX_FLAGS = Object.freeze({
+  story: {
+    type: 'string',
+    arg: '<id>',
+    help: 'The reading Story. Defaults to the current `story-<id>` branch.',
+  },
+  all: {
+    type: 'boolean',
+    help: 'Every trusted event, unfiltered. For operators and orchestrators.',
+  },
+  peek: { type: 'boolean', help: 'Read without advancing the cursor.' },
+  'since-start': {
+    type: 'boolean',
+    help: 'Re-list everything pertinent since the reader started. The cursor is untouched.',
+  },
+  throttle: {
+    type: 'boolean',
+    help: 'Skip the read when the last one was under 120 seconds ago.',
+  },
+  json: {
+    type: 'boolean',
+    help: 'Print the envelope as JSON instead of the text block.',
+  },
+});
+
+/**
+ * @param {Record<string, { arg?: string }>} flags
+ * @param {string} name
+ * @returns {string}
+ */
+export function flagSignature(flags, name) {
+  const { arg } = flags[name];
+  return arg ? `--${name} ${arg}` : `--${name}`;
+}
+
+const flagLines = (flags) =>
+  Object.entries(flags)
+    .map(
+      ([name, { help }]) => `  ${flagSignature(flags, name).padEnd(20)}${help}`,
+    )
+    .join('\n');
+
+const optionsOf = (flags) =>
+  Object.fromEntries(
+    Object.entries(flags).map(([name, { type }]) => [name, { type }]),
+  );
+
 const USAGE = `Usage:
   node .agents/scripts/coordination.js publish --kind <kind> --summary <text> [--paths a,b] [--stories 1,2] [--link <ref>] [--story <id>] [--once]
   node .agents/scripts/coordination.js inbox [--story <id> | --all] [--peek] [--since-start] [--throttle] [--json]
@@ -28,26 +109,10 @@ gates on it. Runbook: .agents/docs/runbooks/coordination-channel.md.
 Kinds: ${Object.keys(EVENT_KINDS).join(', ')}.
 
 publish flags:
-  --kind <kind>       One of the kinds above (required).
-  --summary <text>    One line, at most 200 characters (required).
-  --paths a,b         Repo-relative paths or globs the event concerns.
-  --stories 1,2       Story ids the event concerns.
-  --link <ref>        A repo-relative path or a URL under this repository.
-  --story <id>        The acting Story (default: the current story-<id>
-                      branch). With none, the event posts on the
-                      meta::coordination issue.
-  --once              Post nothing when an event of this kind is already on
-                      that issue.
+${flagLines(PUBLISH_FLAGS)}
 
 inbox flags:
-  --story <id>        The reading Story (default: the current branch).
-  --all               Every trusted event, unfiltered.
-  --peek              Read without advancing the cursor.
-  --since-start       Re-list everything pertinent since the reader started;
-                      the cursor is untouched.
-  --throttle          Skip the read when the last one was under 120 seconds
-                      ago.
-  --json              Print the envelope as JSON instead of the text block.
+${flagLines(INBOX_FLAGS)}
 
   --help              Show this message.
 
@@ -57,24 +122,9 @@ envelope refuses.
 
 class UsageError extends Error {}
 
-const PUBLISH_OPTIONS = {
-  kind: { type: 'string' },
-  summary: { type: 'string' },
-  paths: { type: 'string' },
-  stories: { type: 'string' },
-  link: { type: 'string' },
-  story: { type: 'string' },
-  once: { type: 'boolean' },
-};
+const PUBLISH_OPTIONS = optionsOf(PUBLISH_FLAGS);
 
-const INBOX_OPTIONS = {
-  story: { type: 'string' },
-  all: { type: 'boolean' },
-  peek: { type: 'boolean' },
-  'since-start': { type: 'boolean' },
-  throttle: { type: 'boolean' },
-  json: { type: 'boolean' },
-};
+const INBOX_OPTIONS = optionsOf(INBOX_FLAGS);
 
 /**
  * @param {string[]} args

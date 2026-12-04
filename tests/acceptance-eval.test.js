@@ -38,13 +38,13 @@ import {
 } from './helpers/coordination-channel.js';
 
 /**
- * Story #4780 — `main` scored CRAP 69.1: the gate's whole error table
+ * `main` scored CRAP 69.1: the gate's whole error table
  * (missing flags, unreadable verdict, non-JSON verdict, storyId mismatch,
  * block) was unreached, on the CLI that decides whether a Story may close.
  *
  * The verdict reader, config resolver, decision core, and log sink are
  * injected through the optional final `deps` parameter
- * (`docs/contributing/test-seams.md` rules 1 and 5) — no file is written, no
+ * (`docs/patterns.md` seam rules 1 and 5) — no file is written, no
  * signal is appended, and nothing is module-mocked.
  */
 
@@ -126,7 +126,7 @@ describe('validateVerdict', () => {
 
   it('does not memoise the compiled validator across differing schemas', () => {
     // A module-level cache would make this second call reuse the first
-    // schema and pass — the regression guard for test-seams rule 3.
+    // schema and pass — the regression guard for seam rule 3.
     validateVerdict(verdictFixture());
     assert.throws(
       () =>

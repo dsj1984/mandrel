@@ -100,6 +100,7 @@ function parseNameOnlyStdout(stdout) {
  * @param {string} [params.baseRef]
  * @param {string} [params.headRef='HEAD']
  * @param {boolean} [params.threeDot=true] Merge-base (`...`) semantics.
+ * @param {string} [params.diffFilter] Passed as `--diff-filter=<value>`.
  * @param {string} [params.cwd=process.cwd()]
  * @param {((cwd: string, ...args: string[]) => { status: number, stdout: string, stderr: string }) | null} [params.gitSpawn]
  * @returns {string[]}
@@ -110,13 +111,15 @@ export function diffNameOnly({
   baseRef,
   headRef = 'HEAD',
   threeDot = true,
+  diffFilter,
   cwd = process.cwd(),
   gitSpawn,
 } = {}) {
   const resolvedRange =
     range ?? `${baseRef}${threeDot ? '...' : '..'}${headRef}`;
   const spawnFn = gitSpawn ?? createGitInterface({}).gitSpawn;
-  const res = spawnFn(cwd, 'diff', '--name-only', resolvedRange);
+  const filterArgs = diffFilter ? [`--diff-filter=${diffFilter}`] : [];
+  const res = spawnFn(cwd, 'diff', '--name-only', ...filterArgs, resolvedRange);
   if (res.status !== 0) {
     const detail = res.stderr || res.stdout || `exit ${res.status}`;
     throw new Error(

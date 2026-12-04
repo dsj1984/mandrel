@@ -22,13 +22,13 @@ const NO_WORKTREE_SWEEP = {
 };
 
 /**
- * Story #4780 — the boot sweep's CLI shell scored CRAP 72: the argv →
+ * the boot sweep's CLI shell scored CRAP 72: the argv →
  * sweep → render path (the one `/mandrel-deliver` and `/mandrel-plan` call at boot) was
  * unreached, so a flag that silently stopped reaching the engine would have
  * shipped green.
  *
  * The sweep engine and the log sink are injected through the optional final
- * `deps` parameter (`docs/contributing/test-seams.md` rules 1 and 5), so no real
+ * `deps` parameter (`docs/patterns.md` seam rules 1 and 5), so no real
  * branch is ever reaped by this suite.
  */
 

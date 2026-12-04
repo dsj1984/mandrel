@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -59,9 +60,10 @@ function walkJs(dir) {
 }
 
 function findOffenders(content) {
+  const code = stripJsComments(content);
   const matches = [];
   for (const re of PATTERNS) {
-    const m = content.match(re);
+    const m = code.match(re);
     if (m) matches.push(m[0]);
   }
   return matches;
@@ -82,6 +84,12 @@ test('PATTERNS ignore comment / docstring mentions of parseCliArgs', () => {
     // Replaces the hand-rolled parseCliArgs walkers.
     /** parseCliArgs is the historical name. */
   `;
+  assert.equal(findOffenders(sample).length, 0);
+});
+
+test('findOffenders ignores a commented-out export', () => {
+  const sample =
+    '// export function parseCliArgs(argv) {}\n/* export { parseCliArgs } */';
   assert.equal(findOffenders(sample).length, 0);
 });
 

@@ -16,14 +16,14 @@ import {
 } from '../.agents/scripts/nav-registry-diff.js';
 
 /**
- * Story #4780 — the navigability cross-check had no test file, leaving
+ * the navigability cross-check had no test file, leaving
  * `main` (CRAP 72), `orphanExemption` (42), `routeTemplateMatchesHref` (35)
  * and `isDynamicSegment` (30) unreached. These are the rules that decide
  * whether a route is reported as an orphan, so an unverified branch here is
  * a silently wrong lens verdict.
  *
  * `runNavRegistryDiff`'s filesystem and stdout are injected through its
- * optional final `deps` parameter (`docs/contributing/test-seams.md` rules 1, 4
+ * optional final `deps` parameter (`docs/patterns.md` seam rules 1, 4
  * and 5) — plain stub objects, no module mocking.
  */
 
