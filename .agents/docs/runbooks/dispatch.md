@@ -228,37 +228,48 @@ start by hand does; dispatch never claims it.
 stdout is one JSON envelope (the `--status` table without `--json` is the
 only exception).
 
-- **0**: success, `{ ok: true, action, storyId, environment, launchOptions, pid?, logPath?, sessionUrl? }`.
-  `launchOptions` is `{ model, effort, ignoredOverrides? }`, each of `model`
-  and `effort` a `{ value, source }` with `source` one of `override`,
-  `environment`, `claude-default` or `routine`. Dispatch, resume and dry
-  run carry it.
-- **2**: a refusal, `{ ok: false, action, reason, detail }`.
-- **1**: the command itself could not run (bad arguments, a GitHub failure, a
-  process that did not start), `{ ok: false, error }`; or a cloud fire failed,
-  `{ ok: false, action, storyId, environment, reason, detail }` with reason
-  `launch-failed`, `rate-limited` or `launch-unconfirmed`; or the record
-  could not be written, with reason `record-failed`.
+<!-- BEGIN GENERATED:dispatch-exits -->
 
-## Refusal reasons
+| Exit | Means | Reasons |
+| --- | --- | --- |
+| 0 | Success, `{ ok: true, action, storyId, environment, launchOptions, pid?, logPath?, sessionUrl? }`. | — |
+| 1 | The command could not run (bad arguments, a GitHub failure, a process that did not start), `{ ok: false, error }`; or a cloud fire or the record write failed, `{ ok: false, action, storyId, environment, reason, detail }`. | `launch-failed`, `rate-limited`, `launch-unconfirmed`, `record-failed` |
+| 2 | A refusal, `{ ok: false, action, reason, detail }`. | `unknown-environment`, `epic`, `not-ready`, `already-dispatched`, `foreign-lease`, `unmet-dependency`, `at-capacity`, `offline`, `not-blocked`, `wrong-environment`, `not-held`, `in-progress`, `closing`, `invalid-done-limit`, `invalid-launch-option` |
 
-| Reason | Meaning |
-| --- | --- |
-| `unknown-environment` | No configured environment has that name. |
-| `epic` | The id is an Epic; `detail` names its children to dispatch instead. |
-| `not-ready` | A dispatch needs an `agent::ready` Story. |
-| `already-dispatched` | The Story already holds an environment. |
-| `foreign-lease` | Someone else holds the Story's assignee lease. |
-| `unmet-dependency` | A `blocked by #<id>` footer names an issue still open; `detail` lists them. |
-| `at-capacity` | The environment already holds `capacity` Stories. |
-| `offline` | The environment cannot take a Story; for `claude-cloud`, its `tokenEnv` variable is unset (`missing-token`). |
-| `not-blocked` | A resume needs an `agent::blocked` Story. |
-| `wrong-environment` | `--env` names a different environment than the Story's label, or a stop targets a Story no environment holds. |
-| `not-held` | A stop of a Story whose `env::` label is history: it is closed, or in no state that holds an environment. |
-| `in-progress` | Another dispatch, resume or stop of the Story is running. |
-| `closing` | A stop of an `agent::closing` Story; let close land, or recover it with `deliver-recover.js`. |
-| `invalid-done-limit` | `--done-limit` is not 10, 20, 50 or 100. This envelope has no `action`. |
-| `invalid-launch-option` | A `model::` value outside the allowlist, an `effort::` value that is not a level, or two labels of one kind; `detail` names it. |
+<!-- END GENERATED:dispatch-exits -->
+
+`launchOptions` is `{ model, effort, ignoredOverrides? }`, each of `model`
+and `effort` a `{ value, source }` with `source` one of `override`,
+`environment`, `claude-default` or `routine`. Dispatch, resume and dry run
+carry it.
+
+## Reasons
+
+<!-- BEGIN GENERATED:dispatch-reasons -->
+
+| Reason | Exit | Meaning |
+| --- | --- | --- |
+| `unknown-environment` | 2 | No configured environment has that name. |
+| `epic` | 2 | The id is an Epic; `detail` names its children to dispatch instead. |
+| `not-ready` | 2 | A dispatch needs an `agent::ready` Story. |
+| `already-dispatched` | 2 | The Story already holds an environment. |
+| `foreign-lease` | 2 | Someone else holds the Story's assignee lease. |
+| `unmet-dependency` | 2 | A `blocked by #<id>` footer names an issue still open; `detail` lists them. |
+| `at-capacity` | 2 | The environment already holds `capacity` Stories. |
+| `offline` | 2 | The environment cannot take a Story; for `claude-cloud`, its `tokenEnv` variable is unset (`missing-token`). A cloud fire that finds the variable unset exits 1 with this reason. |
+| `not-blocked` | 2 | A resume needs an `agent::blocked` Story. |
+| `wrong-environment` | 2 | `--env` names a different environment than the Story's label, or a stop targets a Story no environment holds. |
+| `not-held` | 2 | A stop of a Story whose `env::` label is history: it is closed, or in no state that holds an environment. |
+| `in-progress` | 2 | Another dispatch, resume or stop of the Story is running. |
+| `closing` | 2 | A stop of an `agent::closing` Story; let close land, or recover it with `deliver-recover.js`. |
+| `invalid-done-limit` | 2 | `--done-limit` is not 10, 20, 50 or 100. This envelope has no `action`. |
+| `invalid-launch-option` | 2 | A `model::` value outside the allowlist, an `effort::` value that is not a level, or two labels of one kind; `detail` names it. |
+| `launch-failed` | 1 | The routine refused a cloud fire with a non-2xx other than 429; `status` is the HTTP code. The `env::` label is removed. |
+| `rate-limited` | 1 | The routine refused a cloud fire with 429; `retryAfter` is the `Retry-After` header. The `env::` label is removed. |
+| `launch-unconfirmed` | 1 | A cloud fire got no response, or no session URL. The `env::` label is **kept**: a session may have started. |
+| `record-failed` | 1 | The dispatch record could not be written. A local process is signalled and the label removed; a fired cloud session keeps running, so the label is kept and `sessionUrl` names the session to archive. |
+
+<!-- END GENERATED:dispatch-reasons -->
 
 ## Headless permissions
 

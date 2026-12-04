@@ -4743,6 +4743,12 @@
       "functions": 100
     },
     {
+      "path": "lib/cli/subcommands.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": "lib/cli/sync-agents.js",
       "lines": 100,
       "branches": 100,
@@ -5094,6 +5100,12 @@
       "path": "scripts/check-workflow-timeouts.js",
       "lines": 99.3,
       "branches": 94.64,
+      "functions": 100
+    },
+    {
+      "path": "scripts/generate-reference-tables.js",
+      "lines": 100,
+      "branches": 98.15,
       "functions": 100
     },
     {

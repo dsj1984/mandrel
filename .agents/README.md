@@ -206,17 +206,23 @@ workflow fragments there rather than editing synced files in place.
 Run `mandrel --help` for a subcommand list. Each subcommand supports
 `--dry-run` (where noted) to preview without writing.
 
-| Subcommand | Purpose | Key flags |
-| ---------- | ------- | --------- |
-| `init` | Install + configure mandrel in the current project (cold-start). | `--assume-yes`, `--skip-github`, `--dry-run` |
-| `sync` | Re-materialize `.agents/` from the installed package payload. | `--dry-run` |
-| `sync-commands` | Regenerate `.claude/commands/` and the Codex skills under `.agents/skills/workflows/` from `.agents/workflows/`. | — |
-| `sync-agents` | Regenerate `.claude/agents/` and `.codex/agents/mandrel-<role>.toml` from `.agents/agents/`. | — |
-| `doctor` | Run readiness checks and print per-check remedies. | — |
+<!-- BEGIN GENERATED:cli-subcommands -->
+
+| Subcommand | Purpose | Flags |
+| --- | --- | --- |
+| `init` | Install and configure mandrel in the current project. | `--assume-yes`, `--skip-github`, `--owner`, `--repo`, `--base-branch`, `--project-number`, `--operator-handle`, `--dry-run` |
+| `sync` | Materialize .agents/ payload from installed package. | `--dry-run` |
+| `sync-commands` | Regenerate .claude/commands/ and the Codex skills from .agents/workflows/. | — |
+| `sync-agents` | Regenerate .claude/agents/ and the Codex role agents from .agents/agents/. | — |
+| `doctor` | Run readiness checks and report remedies. | — |
 | `update` | Upgrade mandrel to the newest published version. | `--dry-run`, `--install-cmd` |
 | `migrate` | Apply version-keyed migrations for a version range. | `--from`, `--to`, `--dry-run` |
-| `explain` | Print resolved config values with their sources. | `--json` |
+| `explain` | Print resolved config values and their sources. | `--json` |
+| `dispatch` | Start, resume or stop a Story in a named environment. | `--env`, `--resume`, `--stop`, `--status`, `--json`, `--done-limit`, `--dry-run` |
+| `ui` | Serve the local dispatch board on 127.0.0.1. | `--port` |
 | `uninstall` | Reverse a recorded install using the install ledger. | `--include-github`, `--dry-run` |
+
+<!-- END GENERATED:cli-subcommands -->
 
 ### `mandrel explain`
 
@@ -415,7 +421,7 @@ what keeps that footer refused. The execution-model contract is owned by
 | [`agentrc-reference.json`](docs/agentrc-reference.json) | Exhaustive editor reference enumerating every schema key with its framework default. |
 | [`agents/`](agents/) | Optional role-scoped spawn boot contexts (`delivery.routing.roleScopedAgents`). |
 | [`rules/`](rules/) | Domain-agnostic coding, security, testing, git, and workflow rules. |
-| [`skills/core/`](skills/core/) | Universal process skills such as scope triage, security, documentation, and code review. |
+| [`skills/core/`](skills/core/) | Universal process skills such as security, documentation, and code review. |
 | [`skills/stack/`](skills/stack/) | Stack-specific guardrails for frameworks, services, and testing tools. |
 | [`workflows/`](workflows/) | Workflow definitions. Top-level files are projected into the flat `.claude/commands/` tree and invoked as `/<name>`. |
 | [`workflows/helpers/`](workflows/helpers/) | Workflow fragments read by parent workflows; not exposed as commands. |
@@ -486,26 +492,23 @@ judgment (Skill) or of a parseable transform (script).
 ### Worked example 1 — split: the plan pipeline
 
 The collapsed plan pipeline (`plan-context.js` → author → `plan-persist.js`,
-Epic #4474) is a **split**: the deterministic halves stay as scripts, the
-judgment middle moves to a Skill.
+Epic #4474) is a **split**: the deterministic halves stay as scripts, and
+the host LLM does the judgment middle.
 
 - **`--emit-context`** (script half) — fetches the seed/source tickets
   and scrapes project docs, emits a JSON envelope. Parseable in,
   parseable out. Stays a script.
-- **Authoring middle** (Skill half) — given the envelope, author the
-  Story JSON. Pure prompt + judgment. Migrates to a Skill
-  under `.agents/skills/core/` so it ships with declarative
-  `allowed_tools` and a smoke test rather than bespoke prompt-template
-  plumbing inside a Node module.
+- **Authoring middle** (judgment half) — given the envelope, the host LLM
+  authors the Story JSON as the `/mandrel-plan` workflow directs. Pure
+  prompt + judgment, with no Node module in the loop.
 - **Persist half** (script half) — given the author-provided tickets
   JSON, validate against the schema, create the `type::story` issue(s)
   and label them `agent::ready`. Deterministic GitHub I/O + schema
   validation. Stays a script.
 
-The split codifies the "host LLM authors directly" pattern explicitly:
-the prompt+judgment step gets a `description`, an
-`allowed_tools` declaration, and a smoke test; the GitHub I/O around it
-keeps its imperative implementation.
+The split codifies the "host LLM authors directly" pattern: the judgment
+step lives in prose the host reads, and the GitHub I/O around it keeps its
+imperative implementation.
 
 ### Worked example 2 — pure script: `resync-status-column.js`
 
@@ -580,7 +583,7 @@ resolves config, and delegates business logic to the SDK.
 
 Provider operations are mediated through `ITicketingProvider`. The shipped
 ticketing provider is GitHub, resolved by `provider-factory.js` from the
-`orchestration.provider` config key. CLI scripts receive provider
+`github` config block. CLI scripts receive provider
 instances from the SDK surface rather than importing provider
 implementations directly. Execution is Claude-Code-in-session — there is
 no separate adapter abstraction; a Story's GitHub labels and structured
@@ -716,8 +719,8 @@ Module boundary rules:
 ## Baselines
 
 The framework's quality gates compare against per-kind baseline files under
-`baselines/<kind>.json` (coverage, crap, maintainability, mutation,
-bundle-size, duplication), all sharing one envelope and funnelled through a
+`baselines/<kind>.json`, one per gate the project enables (coverage, crap,
+maintainability and the like), all sharing one envelope and funnelled through a
 shared reader / writer
 ([`reader.js`](scripts/lib/baselines/reader.js) /
 [`writer.js`](scripts/lib/baselines/writer.js)). The full reference — envelope
