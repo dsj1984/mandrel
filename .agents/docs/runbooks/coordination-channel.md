@@ -8,9 +8,11 @@ events that concern its Story.
 The channel is **advisory**. Nothing gates on it, an event is information and
 never an instruction, and every failure degrades to "nothing read" with exit 0.
 
-## The seven kinds
+## Kinds
 
 The vocabulary is closed. The class is derived from the kind, never authored.
+
+<!-- BEGIN GENERATED:coordination-kinds -->
 
 | Kind | Class | Says | Reaches |
 | --- | --- | --- | --- |
@@ -21,6 +23,8 @@ The vocabulary is closed. The class is derived from the kind, never authored.
 | `landed` | `conflict` | A Story merged. | Readers in its scope |
 | `plan-change` | `conflict` | A Story's plan or footprint changed. | Readers in its scope |
 | `decision` | `design` | A design decision was made. | Readers in its scope |
+
+<!-- END GENERATED:coordination-kinds -->
 
 There is no `claim` or `release` kind. Who holds which files is already live
 GitHub state: the assignee lease, `agent::executing`, and the Story body's
@@ -38,15 +42,19 @@ node .agents/scripts/coordination.js publish --kind landed \
 # {"published":true,"kind":"landed","issueId":6157,"commentId":123456}
 ```
 
+<!-- BEGIN GENERATED:coordination-publish-flags -->
+
 | Flag | Meaning |
 | --- | --- |
-| `--kind <kind>` | One of the seven kinds. Required. |
+| `--kind <kind>` | One of the kinds. Required. |
 | `--summary <text>` | One line, at most 200 characters. Required. Control characters are stripped. |
 | `--paths a,b` | Repo-relative paths or globs the event concerns. |
 | `--stories 1,2` | Story ids the event concerns. |
 | `--link <ref>` | A repo-relative path with no `..` segment, or a URL under this repository on github.com. |
-| `--story <id>` | The acting Story. Defaults to the id of the current `story-<id>` branch. |
+| `--story <id>` | The acting Story. Defaults to the current `story-<id>` branch; with none, the event posts on the `meta::coordination` issue. |
 | `--once` | Post nothing when an event of this kind is already on that issue. |
+
+<!-- END GENERATED:coordination-publish-flags -->
 
 An event with an acting Story is posted on that Story's issue. An event with
 none is posted on the coordination issue: the lowest-numbered open issue
@@ -65,6 +73,8 @@ node .agents/scripts/coordination.js inbox
 # - landed (conflict) by @octocat on #6157: Renamed the provider comment gateway [paths: .agents/scripts/providers/**] — docs/decisions.md
 ```
 
+<!-- BEGIN GENERATED:coordination-inbox-flags -->
+
 | Flag | Meaning |
 | --- | --- |
 | `--story <id>` | The reading Story. Defaults to the current `story-<id>` branch. |
@@ -73,6 +83,8 @@ node .agents/scripts/coordination.js inbox
 | `--since-start` | Re-list everything pertinent since the reader started. The cursor is untouched. |
 | `--throttle` | Skip the read when the last one was under 120 seconds ago. |
 | `--json` | Print the envelope as JSON instead of the text block. |
+
+<!-- END GENERATED:coordination-inbox-flags -->
 
 A Story reader receives an event when any of these holds, and never receives
 its own events:
