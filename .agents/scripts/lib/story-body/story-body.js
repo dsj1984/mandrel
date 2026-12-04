@@ -109,6 +109,8 @@ function stripListMarker(line) {
   return line.replace(/^-\s+(?:\[\s*[xX ]?\s*\]\s+)?/, '').trim();
 }
 
+const LIST_BULLET_RE = /^-\s/;
+
 // `path` — assumption: the shape serialize() emits. The inline-JSON bullet is
 // still accepted at parse time because live issue bodies are never rewritten.
 const HUMANIZED_PATH_ENTRY_RE = /^`([^`]+)`\s+—\s+(\S+)$/;
@@ -432,13 +434,33 @@ function parseTextBlockSection(lines) {
  */
 function parsePathEntrySection(lines, warnings) {
   const entries = [];
-  for (const line of lines.filter(isNotCommentLine)) {
+  for (const line of listLines(lines.filter(isNotCommentLine), warnings)) {
     const stripped = stripListMarker(line);
     if (!stripped) continue;
     const entry = parsePathEntry(stripped, warnings);
     if (entry !== null) entries.push(entry);
   }
   return entries;
+}
+
+/**
+ * The lines up to the first non-bullet block after a bullet: an appended
+ * note (e.g. `> **Amended …**`) ends the list rather than joining it.
+ *
+ * @param {string[]} lines
+ * @param {string[]} warnings
+ * @returns {string[]}
+ */
+function listLines(lines, warnings) {
+  const firstBullet = lines.findIndex((l) => LIST_BULLET_RE.test(l));
+  const end = lines.findIndex(
+    (l, i) => i > firstBullet && l.trim() && !LIST_BULLET_RE.test(l),
+  );
+  if (firstBullet < 0 || end < 0) return lines;
+  warnings.push(
+    `path-list-trailing-prose: dropped text after the list: ${lines[end].trim().slice(0, 80)}`,
+  );
+  return lines.slice(0, end);
 }
 
 /**

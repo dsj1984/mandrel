@@ -216,6 +216,30 @@ describe('storyFootprintPaths — plain strings, never a crash', () => {
     assert.equal(warnings.length, 1);
     assert.match(warnings[0], /#7/);
   });
+
+  it('an amendment blockquote after a trailing References list keeps the real footprint', () => {
+    const body = [
+      '## Goal',
+      'Wire X.',
+      '',
+      '## Changes',
+      '- src/foo.js',
+      '',
+      '## Acceptance',
+      '- [ ] it works',
+      '',
+      '## References',
+      '- `docs/foo.md` — exists',
+      '',
+      '> **Amended 2026-12-04:** footprint narrowed.',
+      '',
+      '<!-- plan-story: 0fb6766e8d24d695 -->',
+    ].join('\n');
+    const warnings = [];
+    const paths = storyFootprintPaths(body, 9, (m) => warnings.push(m));
+    assert.deepEqual(paths, ['src/foo.js']);
+    assert.deepEqual(warnings, []);
+  });
 });
 
 describe('the resolver envelope composes with the scheduler adapter', () => {
