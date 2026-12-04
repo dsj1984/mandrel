@@ -1,12 +1,11 @@
 /**
  * payload-boundary.js — the ratchet that keeps contributor tooling out of the
- * `.agents/` payload (Story #5381).
+ * `.agents/` payload.
  *
  * `mandrel sync` materializes `.agents/` into every consumer checkout, so a
  * CLI that only mandrel's own package.json, CI or hooks ever run costs every
- * consumer bytes and command surface for nothing. Story #5381 moved 24 such
- * CLIs to the repository's root `scripts/`, which is outside the npm `files`
- * array. This module holds the two rules that stop them drifting back:
+ * consumer bytes and command surface for nothing. Such CLIs live in the
+ * repository's root `scripts/`, outside the npm `files` array. This module holds the two rules that stop them drifting back:
  *
  *  1. **Every top-level `.agents/scripts/*.js` CLI is named by a consumer
  *     surface.** A consumer surface is anything that runs, or is read, in a
@@ -26,7 +25,7 @@
  *     materialized alone into a consumer checkout. Moved code may import the
  *     payload; the payload must never import moved code.
  *
- * Pure over an injected `fsImpl` (`docs/contributing/test-seams.md` rule 1),
+ * Pure over an injected `fsImpl` (`docs/patterns.md` seam rule 1),
  * so the suite drives both rules against a planted tree.
  */
 

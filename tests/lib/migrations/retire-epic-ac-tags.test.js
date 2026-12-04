@@ -5,12 +5,12 @@ import { describe, it } from 'node:test';
 import { retireEpicAcTags } from '../../../lib/migrations/steps/2.2.0-retire-epic-ac-tags.js';
 
 /**
- * Story #4780 — `stripEpicAcTags` (CRAP 42) and `collectFeatureFiles`
+ * `stripEpicAcTags` (CRAP 42) and `collectFeatureFiles`
  * (CRAP 30) were unreached: the migration step had no test at all, so the
  * tag-line rewrite rules it encodes were unverified.
  *
  * Every stub below is a plain object passed through the step's optional final
- * `fsImpl` parameter (`docs/contributing/test-seams.md` rules 1 and 5) — no
+ * `fsImpl` parameter (`docs/patterns.md` seam rules 1 and 5) — no
  * module mocking, no module-level seam state.
  */
 

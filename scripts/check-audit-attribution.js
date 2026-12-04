@@ -96,7 +96,7 @@ const defaultGit = (cwd, ...args) => execFileCapture('git', args, { cwd });
 
 /**
  * The decision core, with every I/O collaborator injectable
- * (`docs/contributing/test-seams.md` rules 1-2, 4) so the whole verdict table is
+ * (`docs/patterns.md` seam rules 1-2, 4) so the whole verdict table is
  * reachable without a git history, a network, or an npm spawn.
  *
  * @returns {{ verdict: string, exitCode: number, lines: string[] }}

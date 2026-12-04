@@ -29,14 +29,14 @@ import { makeGhRunner } from './lib/single-story-sweep/protection-ctx.js';
 import { formatBytes } from './lib/temp-retention.js';
 import { canonicalPath } from './lib/worktree/canonical-path.js';
 import {
-  isInsideWorktree,
-  parseWorktreePorcelain,
-  samePath,
-} from './lib/worktree/inspector.js';
-import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
 } from './lib/worktree/lifecycle/reap.js';
+import {
+  isInsideWorktree,
+  parseWorktreePorcelain,
+  samePath,
+} from './lib/worktree-manager.js';
 
 export const CLASSES = Object.freeze({
   CLOSED_STORY: 'closed-story',

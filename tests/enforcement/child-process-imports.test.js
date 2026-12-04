@@ -35,6 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -339,47 +340,6 @@ function filesMatching(files, read, pattern) {
 }
 
 /**
- * Blank out comments, keeping offsets and newlines, so a runner named in
- * prose or JSDoc is never a site. String contents are kept verbatim.
- *
- * @param {string} src
- * @returns {string}
- */
-function stripComments(src) {
-  let out = '';
-  let quote = null;
-  let i = 0;
-  while (i < src.length) {
-    const ch = src[i];
-    const next = src[i + 1];
-    if (quote) {
-      if (ch === '\\') {
-        out += ch + (next ?? '');
-        i += 2;
-        continue;
-      }
-      if (ch === quote) quote = null;
-      out += ch;
-      i += 1;
-      continue;
-    }
-    if (ch === '/' && (next === '*' || next === '/')) {
-      const end =
-        next === '*' ? src.indexOf('*/', i + 2) : src.indexOf('\n', i);
-      let stop = src.length;
-      if (end !== -1) stop = next === '*' ? end + 2 : end;
-      out += src.slice(i, stop).replace(/[^\n]/g, ' ');
-      i = stop;
-      continue;
-    }
-    if (ch === "'" || ch === '"' || ch === '`') quote = ch;
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
-
-/**
  * Text between the parenthesis at `open` and its match.
  *
  * @param {string} code
@@ -429,7 +389,7 @@ function rawRunnerBindings(code) {
  * @returns {string[]}
  */
 function rawCaptureSites(source) {
-  const code = stripComments(source);
+  const code = stripJsComments(source);
   const { bindings, spans } = rawRunnerBindings(code);
   const sites = [];
   for (const [local, runner] of bindings) {

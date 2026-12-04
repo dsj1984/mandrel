@@ -9,13 +9,13 @@ import {
 } from '../.agents/scripts/generate-lens-checklists.js';
 
 /**
- * Story #4780 — the generator's CLI shell scored CRAP 90: neither the
+ * the generator's CLI shell scored CRAP 90: neither the
  * `--check` drift gate (wired into `npm run docs:check`) nor the write/prune
  * pass had a single test, so a drift gate that stopped detecting drift would
  * have looked green.
  *
  * The filesystem, the lens taxonomy, and both directories are injected
- * through the optional final `deps` parameter (`docs/contributing/test-seams.md`
+ * through the optional final `deps` parameter (`docs/patterns.md` seam
  * rules 1 and 5) — a plain stub object, never a module mock, so the real
  * `.agents/audit-checklists` tree is untouched.
  */

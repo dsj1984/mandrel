@@ -117,9 +117,10 @@ without a major version bump.
 | ---------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `lib/worktree-manager.js`                | `lib/worktree/`                     | `lifecycle-manager`, `node-modules-strategy`, `bootstrapper`, `inspector`                                       |
 
-Downstream consumers must import from the façade column. Tests and
-CLI entry points inside this repository also import from the façade column —
-the split is internal. See `docs/architecture.md` and `docs/patterns.md` for
+Downstream consumers must import from the façade column, and so must every
+shipped module outside the submodule directory —
+`tests/enforcement/worktree-facade-imports.test.js` fails any other importer.
+Test files may import a submodule to unit-test it. See `docs/architecture.md` and `docs/patterns.md` for
 the responsibility map.
 
 ---
