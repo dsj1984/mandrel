@@ -250,9 +250,31 @@ describe('loading a pass', () => {
         'skeptic',
       ),
     });
-    const { verdicts } = effectiveVerdicts(root);
+    const { verdicts, unreviewed } = effectiveVerdicts(root);
     assert.equal(verdicts.get('a').category, 'valuable');
     assert.equal(verdicts.get('b').category, 'tautology');
+    assert.deepEqual(unreviewed, []);
+  });
+
+  it('drops a consequential verdict the skeptic has not confirmed', () => {
+    const root = runDir({
+      'batches/batch-0001.json': {
+        batch: 'batch-0001',
+        comments: [comment('a'), comment('b')],
+      },
+      'verdicts/batch-0001.json': file([
+        verdict('a', 'stale', 'delete'),
+        verdict('b', 'tautology', 'delete'),
+      ]),
+      'skeptic/batch-0001.json': {
+        batch: 'batch-0001',
+        comments: [comment('a')],
+      },
+      'skeptic-verdicts/batch-0001.json': '{ not json',
+    });
+    const { verdicts, unreviewed } = effectiveVerdicts(root);
+    assert.deepEqual(unreviewed, ['a']);
+    assert.deepEqual([...verdicts.keys()], ['b']);
   });
 });
 

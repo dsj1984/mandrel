@@ -166,7 +166,9 @@ export function loadPass(runDir, pass, fs = nodeFs) {
 }
 
 /**
- * The verdict that governs each comment: the skeptic's where one exists.
+ * The verdict that governs each comment: the skeptic's where one exists. A
+ * consequential classifier verdict the skeptic has not confirmed governs
+ * nothing, so its comment is kept and listed as `unreviewed`.
  *
  * @param {string} runDir
  * @param {typeof nodeFs} [fs]
@@ -174,11 +176,15 @@ export function loadPass(runDir, pass, fs = nodeFs) {
 export function effectiveVerdicts(runDir, fs = nodeFs) {
   const classify = loadPass(runDir, 'classify', fs);
   const skeptic = loadPass(runDir, 'skeptic', fs);
-  return {
-    verdicts: new Map([...classify.verdicts, ...skeptic.verdicts]),
-    classify,
-    skeptic,
-  };
+  const unreviewed = [...classify.verdicts.values()]
+    .filter(
+      (v) =>
+        SKEPTIC_CATEGORIES.includes(v.category) && !skeptic.verdicts.has(v.id),
+    )
+    .map((v) => v.id);
+  const verdicts = new Map([...classify.verdicts, ...skeptic.verdicts]);
+  for (const id of unreviewed) verdicts.delete(id);
+  return { verdicts, unreviewed, classify, skeptic };
 }
 
 /**

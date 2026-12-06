@@ -118,6 +118,17 @@ describe('apply precedence', () => {
     assert.deepEqual(result.report.downgraded, [result.records[0].id]);
   });
 
+  it('downgrades a trim that would leave a directive or nothing', () => {
+    for (const [source, text] of [
+      ['a(); // do not eslint-disable this\n', '// eslint-disable'],
+      ['a(); // gone entirely\n', '//'],
+    ]) {
+      const result = apply(source, () => trim(text));
+      assert.equal(result.source, source);
+      assert.deepEqual(result.report.counts, { downgraded: 1 });
+    }
+  });
+
   it('routes a JSDoc delete through the tag rule', () => {
     const { source, report } = apply(
       '/**\n * Noise.\n * @param {string} a\n * @param {Shape} b\n */\nfunction f(a, b) {}\n',

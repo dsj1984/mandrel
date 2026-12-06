@@ -7,10 +7,15 @@ import path from 'node:path';
 
 import { extractComments } from './inventory.js';
 import { resolveJsdoc } from './jsdoc-tags.js';
+import { preclassify } from './preclass.js';
 import { sameCode } from './token-equality.js';
 import { isWordSubset } from './verdicts.js';
 
 const keep = (note) => ({ action: 'keep', note });
+
+/** A trim only removes words, and never leaves a directive or an empty comment. */
+const isCleanTrim = (original, trimmed) =>
+  isWordSubset(original, trimmed) && preclassify(trimmed) === null;
 
 function awaitsDecision(record, verdict, state) {
   if (verdict.category === 'excuse') {
@@ -47,7 +52,7 @@ function decide(record, verdict, state) {
   if (!verdict) return keep('no-verdict');
   if (awaitsDecision(record, verdict, state)) return keep('pending-decision');
   if (verdict.action === 'keep') return keep('kept');
-  if (verdict.action === 'trim' && !isWordSubset(record.text, verdict.text)) {
+  if (verdict.action === 'trim' && !isCleanTrim(record.text, verdict.text)) {
     return keep('downgraded');
   }
   return editFor(record, verdict);

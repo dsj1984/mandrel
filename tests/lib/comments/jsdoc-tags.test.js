@@ -224,6 +224,16 @@ describe('resolveJsdoc', () => {
     assert.equal(resolveJsdoc(original, 'trim', trimmed), original);
   });
 
+  it('never duplicates a forced tag a short trimmed block already carries', () => {
+    const original = block('Old story. Live reason.', '@type {Config}');
+    for (const trimmed of [
+      '/** @type {Config} */',
+      '/** Live reason.\n * @type {Config} */',
+    ]) {
+      assert.equal(resolveJsdoc(original, 'trim', trimmed), original, trimmed);
+    }
+  });
+
   it('on trim to a single line rebuilds the block around the forced tags', () => {
     const original = block('Old story. Live reason.', '@type {Config}');
     assert.equal(

@@ -170,7 +170,9 @@ same Charter sections, the skeptic batch path, the verdict path
 > Excuse, overturn to Valuable if the comment explains a real external
 > constraint. For Decision Record, re-test the architecture-significant bar.
 
-Run `review` again to confirm the skeptic pass is complete. **The skeptic's
+Run `review` again to confirm the skeptic pass is complete. An Excuse, Decision
+Record or Stale verdict the skeptic has not confirmed governs nothing: `report`
+and `apply` count it as `unreviewed` and keep the comment. **The skeptic's
 verdict is final, and the caller never overrides either pass.** A verdict you
 disagree with is corrected by adding the comment's id to
 `keep-overrides.json`, which only ever keeps.

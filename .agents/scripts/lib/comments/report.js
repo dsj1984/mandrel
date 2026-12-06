@@ -77,14 +77,34 @@ function findingBlock(group, members) {
   ].join('\n');
 }
 
+const GROUP_TEXT = [
+  'group',
+  'title',
+  'rootCause',
+  'recommendation',
+  'acceptance',
+];
+
+function shapeProblems(group) {
+  const name = group?.group ?? '(unnamed group)';
+  const problems = GROUP_TEXT.filter(
+    (field) => typeof group?.[field] !== 'string' || group[field] === '',
+  ).map((field) => `${name}: ${field} is required`);
+  if (!SEVERITIES.includes(group?.severity)) {
+    problems.push(`${name}: severity must be one of ${SEVERITIES}`);
+  }
+  if (!Array.isArray(group?.ids) || group.ids.length === 0) {
+    problems.push(`${name}: ids must list at least one Excuse`);
+  }
+  return problems;
+}
+
 function groupProblems(groups, excuseIds) {
   const problems = [];
   const grouped = new Set();
   for (const group of groups) {
-    if (!SEVERITIES.includes(group.severity)) {
-      problems.push(`${group.group}: severity must be one of ${SEVERITIES}`);
-    }
-    for (const id of group.ids ?? []) {
+    problems.push(...shapeProblems(group));
+    for (const id of Array.isArray(group?.ids) ? group.ids : []) {
       if (!excuseIds.has(id))
         problems.push(`${group.group}: ${id} is no Excuse`);
       if (grouped.has(id)) problems.push(`${id}: in more than one group`);
@@ -107,11 +127,9 @@ export function renderExcuseReport(groups, excuses) {
   const byId = new Map(excuses.map((e) => [e.id, e]));
   const { problems, ungrouped } = groupProblems(groups, new Set(byId.keys()));
   if (problems.length > 0) return { markdown: null, problems, ungrouped };
-  const ordered = [...groups]
-    .filter((g) => g.ids.length > 0)
-    .sort(
-      (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
-    );
+  const ordered = [...groups].sort(
+    (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
+  );
   const tally = SEVERITIES.map(
     (s) => `${s} ${ordered.filter((g) => g.severity === s).length}`,
   ).join(' / ');

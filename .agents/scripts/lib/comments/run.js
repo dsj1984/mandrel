@@ -129,7 +129,7 @@ function areaFiles(fs, runDir, area) {
 
 /** Phase 4: apply the effective verdicts, to one area or the whole run. */
 export function runApply({ cwd, runDir, area, dryRun = false, fs = nodeFs }) {
-  const { verdicts } = effectiveVerdicts(runDir, fs);
+  const { verdicts, unreviewed } = effectiveVerdicts(runDir, fs);
   const listed = area ? areaFiles(fs, runDir, area) : null;
   const all = readInventory(fs, runDir);
   const records = listed ? all.filter((r) => listed.includes(r.file)) : all;
@@ -142,7 +142,12 @@ export function runApply({ cwd, runDir, area, dryRun = false, fs = nodeFs }) {
     dryRun,
     fs,
   });
-  const result = { area: area ?? null, dryRun, ...report };
+  const result = {
+    area: area ?? null,
+    dryRun,
+    unreviewed: unreviewed.length,
+    ...report,
+  };
   if (!dryRun) {
     writeJson(fs, path.join(runDir, 'apply-report.json'), result);
     fs.writeFileSync(
@@ -186,7 +191,7 @@ const editsFile = (record, verdicts) =>
 /** Phase 3: summary, Excuse report, ADR candidates and the area plan. */
 export function runReport({ runDir, fs = nodeFs }) {
   const records = readInventory(fs, runDir);
-  const { verdicts } = effectiveVerdicts(runDir, fs);
+  const { verdicts, unreviewed } = effectiveVerdicts(runDir, fs);
   const excuses = findingsOf(records, verdicts, (v) => v.category === 'excuse');
   const adrCandidates = findingsOf(
     records,
@@ -208,6 +213,7 @@ export function runReport({ runDir, fs = nodeFs }) {
   if (written) fs.writeFileSync(reportPath, report.markdown);
   return {
     counts: summary.counts,
+    unreviewed: unreviewed.length,
     excuses: excuses.length,
     ungroupedExcuses: report.ungrouped,
     groupProblems: report.problems,

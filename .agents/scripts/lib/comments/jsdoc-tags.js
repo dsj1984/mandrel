@@ -141,7 +141,12 @@ function assemble({ first, pre, blocks, close }, gap = false) {
 }
 
 /** The trimmed block with every forced tag of the original restored. */
-function mergeTrim(original, trimmedText) {
+function mergeTrim(original, trimmedText, source) {
+  // A short trimmed block that carries tags of its own cannot be merged
+  // without risking a duplicate: the comment is kept as it was.
+  if (!parseBlock(trimmedText) && /(?<=^|[\s*])@\w/.test(trimmedText)) {
+    return source;
+  }
   const gutter = original.close.replace(/\*\/\s*$/, '* ');
   const trimmed = parseBlock(trimmedText) ?? {
     first: original.first,
@@ -200,6 +205,8 @@ export function resolveJsdoc(original, action, trimmedText) {
   const parsed = parseBlock(original);
   // Kept whole unless the block parser accounts for every tag the count found.
   if (parsed?.blocks.filter(forced).length !== expected) return original;
-  if (action === 'trim' && trimmedText) return mergeTrim(parsed, trimmedText);
+  if (action === 'trim' && trimmedText) {
+    return mergeTrim(parsed, trimmedText, original);
+  }
   return assemble({ ...parsed, pre: [], blocks: parsed.blocks.filter(forced) });
 }

@@ -306,6 +306,8 @@ describe('comment-audit toolchain', () => {
     const { cwd, runDir } = makeRepo();
     runInventory({ cwd, runDir });
     writeVerdicts(runDir, 'batches', 'verdicts', 'classify', classify);
+    runReview({ runDir });
+    writeVerdicts(runDir, 'skeptic', 'skeptic-verdicts', 'skeptic', classify);
     runReport({ runDir });
     const [excuse] = readJson(path.join(runDir, 'excuses.json'));
     writeJson(path.join(runDir, 'excuse-groups.json'), {
@@ -348,11 +350,57 @@ describe('comment-audit toolchain', () => {
     runInventory({ cwd, runDir });
     writeVerdicts(runDir, 'batches', 'verdicts', 'classify', classify);
     writeJson(path.join(runDir, 'excuse-groups.json'), {
-      groups: [{ group: 'g', severity: 'Urgent', ids: ['nope'] }],
+      groups: [
+        {
+          group: 'g',
+          title: 't',
+          rootCause: 'r',
+          recommendation: 'r',
+          acceptance: 'a',
+          severity: 'Urgent',
+          ids: ['nope'],
+        },
+        { group: 'no-ids', severity: 'Low' },
+        null,
+      ],
     });
     const report = runReport({ runDir });
     assert.equal(report.excuseReport, null);
-    assert.equal(report.groupProblems.length, 2);
+    assert.deepEqual(report.groupProblems, [
+      'g: severity must be one of Critical,High,Medium,Low',
+      'g: nope is no Excuse',
+      'no-ids: title is required',
+      'no-ids: rootCause is required',
+      'no-ids: recommendation is required',
+      'no-ids: acceptance is required',
+      'no-ids: ids must list at least one Excuse',
+      '(unnamed group): group is required',
+      '(unnamed group): title is required',
+      '(unnamed group): rootCause is required',
+      '(unnamed group): recommendation is required',
+      '(unnamed group): acceptance is required',
+      '(unnamed group): severity must be one of Critical,High,Medium,Low',
+      '(unnamed group): ids must list at least one Excuse',
+    ]);
+    assert.ok(existsSync(path.join(runDir, 'summary.json')));
+  });
+
+  it('applies no consequential verdict the skeptic has not confirmed', () => {
+    const { cwd, runDir } = makeRepo();
+    runInventory({ cwd, runDir });
+    writeVerdicts(runDir, 'batches', 'verdicts', 'classify', classify);
+    runReview({ runDir });
+    const report = runReport({ runDir });
+    assert.equal(report.unreviewed, 3);
+    assert.equal(report.excuses, 0);
+    assert.equal(report.adrCandidates, 0);
+    const applied = runApply({ cwd, runDir });
+    assert.equal(applied.unreviewed, 3);
+    assert.equal(applied.counts['no-verdict'], 3);
+    const source = readFileSync(path.join(cwd, 'src/a.js'), 'utf8');
+    assert.ok(source.includes('// Story 12 added this.'), 'stale trim held');
+    assert.ok(source.includes('// HACK'), 'excuse held');
+    assert.ok(!source.includes('// increment i'), 'tautology still deleted');
   });
 
   it('plans areas of at most 200 edited files, each listing its files', () => {
