@@ -3346,6 +3346,7 @@
       "<anon overlapsOf/inFlight.filter(other)#0>": 1,
       "<anon overlapsOf/map(other)#0>": 1,
       "<anon publishLanded/files.map(file)#0>": 1,
+      "<anon publishLanded/stopWhen(_batch,items)#0>": 1,
       "<anon publishPlanChanges/executing.map(id,body)#0>": 1,
       "<anon publishPlanChanges/hits.flatMap(hit)#0>": 1,
       "<anon publishPlanChanges/hits.map(hit)#0>": 1,
@@ -5354,6 +5355,7 @@
       "<anon buildRepairs/worktree(e)#0>": 2,
       "<anon buildWithLock/(fn)#0>": 2,
       "<anon evaluateStory/CHECKS.map(c)#0>": 1.0004551661356396,
+      "<anon listMergedStoryIds/stopWhen(batch)#0>": 1,
       "<anon markOutcome/after.checks.map(c)#0/before.checks.find(b)#0>": 1,
       "<anon markOutcome/after.checks.map(c)#0>": 4,
       "<anon refusalFromSweep/result.contentMerged.some(p)#0>": 1,
@@ -9990,6 +9992,7 @@
       "resolveOwnerId": 4.096168294515402
     },
     ".agents/scripts/providers/github/request-helpers.js": {
+      "<anon isLastPage(batch,items,perPage,stopWhen)#0>": 2,
       "<anon paginateRest/withTransientRetry()#0>": 1,
       "<anon postEdges/concurrentMap(edge)#0>": 1,
       "defaultRetryWarn": 4,
