@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 
-// scripts/prune-baseline-orphans.js — Story #5012.
-//
 // Delete the baseline rows that are provably inert, and nothing else.
 //
 // This is the cheap remedy that makes `check-baseline-scope.js` fair. A gate
@@ -27,7 +25,7 @@
 
 // Fail-fast if the framework's runtime deps are not installed — must be the
 // first import so the check runs before any third-party-importing sibling
-// module is evaluated (Story #3432).
+// module is evaluated.
 import '../.agents/scripts/lib/runtime-deps/ensure-installed.js';
 import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 import { getQuality } from '../.agents/scripts/lib/config/quality.js';
@@ -58,7 +56,6 @@ const HELP = {
  * Parse argv into an options bag. An unknown flag is an error, never a silent
  * no-op — a typo'd `--dry-run` must not read as "write the files".
  *
- * @param {string[]} argv
  * @returns {{ kinds: string[], check: boolean, json: boolean, cwd: string }}
  */
 export function parseArgs(argv = []) {
@@ -89,13 +86,6 @@ export function parseArgs(argv = []) {
   return out;
 }
 
-/**
- * Render one kind's outcome as indented text lines.
- *
- * @param {object} entry
- * @param {boolean} check
- * @returns {string[]}
- */
 function renderKind(entry, check) {
   if (!entry.present) return [];
   const suffix = entry.degraded
@@ -111,12 +101,6 @@ function renderKind(entry, check) {
   ];
 }
 
-/**
- * Render the whole report as text.
- *
- * @param {object} report
- * @returns {string}
- */
 export function formatReport(report) {
   const verb = report.check ? 'would prune' : 'pruned';
   const lines = [
@@ -137,9 +121,7 @@ export function formatReport(report) {
 /**
  * CLI entry point. Returns its exit code rather than calling `process.exit()`,
  * so `runAsCli`'s `propagateExitCode` path settles it through `flushStdio` and
- * an unbounded report is not truncated at a pipe boundary (Story #4783).
- *
- * @returns {Promise<number>}
+ * an unbounded report is not truncated at a pipe boundary.
  */
 async function main() {
   let opts;

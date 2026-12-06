@@ -11,8 +11,7 @@ name: Dependency Advisory Audit
 # between PRs without anybody's diff causing it. The first PR opened afterwards
 # is then the discovery mechanism: its required check fails, and its author
 # debugs a supply-chain advisory from inside a failing log that has nothing to
-# do with their change. That has recurred at least six times (commits 86d315ec,
-# 090c4672, issues #4659, #4983, #5042, and the fast-uri set in PR #5103).
+# do with their change.
 #
 # ── Why Renovate does not already cover it ───────────────────────────────────
 # Renovate remediates declared *ranges*. A transitive-only package — one with
@@ -30,9 +29,6 @@ name: Dependency Advisory Audit
 # LABEL, closed automatically when the tree comes back clean, and the run
 # failing last so GitHub's scheduled-run failure mail is the notification while
 # the issue is the durable surface.
-#
-# Action pinning mirrors ci.yml: first-party `actions/*` stay on major-version
-# tags so Dependabot's github-actions ecosystem can bump them in place.
 
 on:
   schedule:

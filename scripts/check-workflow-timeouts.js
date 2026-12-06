@@ -1,14 +1,7 @@
 /**
  * CLI: GitHub Actions job-timeout gate.
  *
- * Story #4936. Every job in this repository inherited GitHub's 360-minute
- * default because not one of the four workflow files set `timeout-minutes`.
- * That is not a theoretical cost: a deadlocked `Windows Smoke` job burned 44
- * minutes of a `windows-latest` runner, and — because the run stayed
- * `in_progress` — GitHub withheld the logs of the *required* check that had
- * already failed on the same run, so the real merge blocker could not be
- * diagnosed until the run was cancelled by hand. An unbounded job costs
- * runner time and diagnosability at once.
+ * An unbounded job costs runner time and diagnosability at once.
  *
  * A ceiling only helps if it is bounded on both ends, so this gate fails on
  * two shapes:
@@ -54,9 +47,7 @@ export const MAX_TIMEOUT_MINUTES = 30;
  * Returns absolute paths sorted for deterministic output. A missing directory
  * yields an empty list.
  *
- * @param {string} dir Absolute workflows directory.
  * @param {typeof fs} [fsLike]
- * @returns {string[]}
  */
 export function listWorkflowFiles(dir, fsLike = fs) {
   let entries;
@@ -77,7 +68,6 @@ export function listWorkflowFiles(dir, fsLike = fs) {
  * The single parse point for both the violation scan and the job count, so
  * the two can never disagree about what a workflow's job set is.
  *
- * @param {string} text The file contents.
  * @param {(s: string) => unknown} parse YAML parser; injected in tests.
  * @returns {{ jobs: Record<string, unknown> | null, error: Error | null }}
  */
@@ -104,7 +94,6 @@ function readJobs(text, parse) {
  * callee's own jobs carry their timeouts, and setting one here is a schema
  * error rather than a fix.
  *
- * @param {unknown} body The `jobs.<id>` value.
  * @returns {{ timeout: number | null, reason: string } | null}
  */
 function judgeJobTimeout(body) {
@@ -147,8 +136,6 @@ function judgeJobTimeout(body) {
  * be enumerated cannot be certified as bounded, and failing open would let
  * the very drift this gate exists to catch through.
  *
- * @param {string} file Relative file label used in violation rows.
- * @param {string} text The file contents.
  * @param {(s: string) => unknown} [parse] YAML parser; injected in tests.
  * @returns {Array<{ file: string, job: string, timeout: number | null, reason: string }>}
  */
@@ -175,12 +162,7 @@ export function scanWorkflowText(file, text, parse = load) {
 }
 
 /**
- * Pure helper: render the human-readable report. One line per violation
- * followed by a one-line summary carrying a `(gate fail)` / `(ok)` marker.
- *
  * @param {Array<{ file: string, job: string, timeout: number | null, reason: string }>} violations
- * @param {number} jobsScanned
- * @returns {string}
  */
 export function renderReport(violations, jobsScanned) {
   const lines = violations.map((v) => `${v.file} job ${v.job} — ${v.reason}`);
@@ -196,9 +178,7 @@ export function renderReport(violations, jobsScanned) {
  * reusable-workflow calls the violation scan exempts — the summary reports
  * how many jobs were enumerated, not how many were eligible.
  *
- * @param {string} text
  * @param {(s: string) => unknown} [parse]
- * @returns {number}
  */
 export function countJobs(text, parse = load) {
   const { jobs } = readJobs(text, parse);

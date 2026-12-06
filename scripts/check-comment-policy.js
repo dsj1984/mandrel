@@ -80,9 +80,6 @@ const HELP = {
 };
 
 /**
- * Parse argv into options.
- *
- * @param {string[]} argv
  * @returns {{ root: string, base: string | null, ref: string | null, only: string[], report: boolean }}
  */
 function parseOptions(argv) {
@@ -105,13 +102,6 @@ function parseOptions(argv) {
   return opts;
 }
 
-/**
- * Run git in `root` and return stdout.
- *
- * @param {string} root
- * @param {string[]} args
- * @returns {string}
- */
 function git(root, args) {
   return execFileSync('git', args, {
     cwd: root,
@@ -120,26 +110,12 @@ function git(root, args) {
   });
 }
 
-/**
- * Tracked and untracked-but-not-ignored scanned files under `roots`.
- *
- * @param {string} root
- * @param {string[]} roots
- * @returns {string[]}
- */
 function listSources(root, roots) {
   return git(root, ['ls-files', '-co', '--exclude-standard', '--', ...roots])
     .split('\n')
     .filter((f) => f && isScannedSource(f));
 }
 
-/**
- * True when `file` is under one of `prefixes` (or no prefix is given).
- *
- * @param {string} file
- * @param {string[]} prefixes
- * @returns {boolean}
- */
 function inScope(file, prefixes) {
   return (
     prefixes.length === 0 ||
@@ -148,9 +124,6 @@ function inScope(file, prefixes) {
 }
 
 /**
- * Global comment and total bytes, printing the per-file report when asked.
- *
- * @param {string} root
  * @param {{ only: string[], report: boolean }} opts
  * @returns {{ comment: number, total: number }}
  */
@@ -177,11 +150,7 @@ function globalCounts(root, opts) {
 }
 
 /**
- * The ratio ratchet, judged per change (see `ratioVerdict`).
- *
- * @param {string} root
  * @param {{ base: string | null, only: string[], report: boolean }} opts
- * @returns {boolean}
  */
 function checkRatio(root, opts) {
   const counts = globalCounts(root, opts);
@@ -195,12 +164,6 @@ function checkRatio(root, opts) {
   return ok;
 }
 
-/**
- * The provenance lint.
- *
- * @param {string} root
- * @returns {boolean}
- */
 function checkProvenance(root) {
   const offenders = [];
   for (const file of listSources(root, PROVENANCE_ROOTS)) {
@@ -222,13 +185,6 @@ function checkProvenance(root) {
   return false;
 }
 
-/**
- * Differences between two multisets of sorted keys, as `-key` / `+key`.
- *
- * @param {string[]} before
- * @param {string[]} after
- * @returns {string[]}
- */
 function lostKeys(before, after) {
   const remaining = new Map();
   for (const k of after) remaining.set(k, (remaining.get(k) ?? 0) + 1);
@@ -242,11 +198,7 @@ function lostKeys(before, after) {
 }
 
 /**
- * The comment-only assertion against `ref`.
- *
- * @param {string} root
  * @param {{ ref: string, only: string[] }} opts
- * @returns {boolean}
  */
 function assertCodeUnchanged(root, opts) {
   const changed = new Set(
@@ -306,13 +258,6 @@ function assertCodeUnchanged(root, opts) {
   return false;
 }
 
-/**
- * Where two normalized sources first differ, as a pair of short excerpts.
- *
- * @param {string} a
- * @param {string} b
- * @returns {string}
- */
 function firstDifference(a, b) {
   let i = 0;
   while (i < a.length && a[i] === b[i]) i += 1;
@@ -320,12 +265,6 @@ function firstDifference(a, b) {
   return `    base: …${around(a)}…\n    now:  …${around(b)}…`;
 }
 
-/**
- * Run the policy for `argv`, printing offenders.
- *
- * @param {string[]} argv
- * @returns {boolean} True when the policy holds.
- */
 export function checkCommentPolicy(argv) {
   const opts = parseOptions(argv);
   return opts.ref

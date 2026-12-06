@@ -24,7 +24,6 @@ const TAP_FILE = 'test-profile.tap';
 const SUMMARY_FILE = 'test-profile.summary.txt';
 
 /**
- * @param {string[]} argv
  * @returns {{ outDir: string, topN: number, testArgv: string[] }}
  */
 export function parseProfileArgv(argv) {
@@ -53,8 +52,6 @@ export function parseProfileArgv(argv) {
 
 /**
  * @param {object} [opts]
- * @param {string[]} [opts.argv]
- * @param {string} [opts.cwd]
  * @param {Function} [opts.spawn] - Injected child runner; defaults to the
  *   shared surface's real `spawnSync`.
  * @param {typeof fs} [opts.fs]

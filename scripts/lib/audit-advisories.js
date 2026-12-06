@@ -22,12 +22,6 @@ import { spawnCapture } from '../../.agents/scripts/lib/child-exec.js';
 /** The levels the required SCA step fails on, so the levels attribution reads. */
 const BLOCKING_SEVERITIES = new Set(['critical', 'high']);
 
-/**
- * Whether a severity is one the required SCA step fails on.
- *
- * @param {unknown} severity
- * @returns {boolean}
- */
 export function isBlockingSeverity(severity) {
   return BLOCKING_SEVERITIES.has(String(severity ?? '').toLowerCase());
 }
@@ -40,9 +34,6 @@ export function isBlockingSeverity(severity) {
  * `via` entry that is a bare string names another package rather than an
  * advisory and is handled by the package-level fallback in
  * {@link extractBlockingAdvisories}.
- *
- * @param {object} via
- * @returns {string|null}
  */
 function advisoryIdOf(via) {
   if (via?.source !== undefined && via.source !== null) {
@@ -85,8 +76,6 @@ export function extractBlockingAdvisories(report) {
  * a `package:<name>` entry when its `via` list names packages rather than
  * advisories.
  *
- * @param {string} name
- * @param {object} entry
  * @param {Map<string, object>} found
  */
 function collectPackageAdvisories(name, entry, found) {
@@ -180,9 +169,6 @@ export function runAuditReport(
  * Parse `npm audit --json` stdout, returning `null` for anything that is not a
  * real audit report. Never throws: a probe that crashed on its own output would
  * be the second failure mode this module exists to avoid.
- *
- * @param {unknown} stdout
- * @returns {object|null}
  */
 function parseAuditJson(stdout) {
   try {
@@ -194,13 +180,10 @@ function parseAuditJson(stdout) {
 }
 
 /**
- * Render the per-advisory detail lines that follow the verdict.
- *
  * Named lists, not counts: "3 introduced" sends the reader back to the raw
  * audit output, which is the trip attribution exists to save.
  *
  * @param {{ introduced?: Array<object>, preExisting?: Array<object> }} input
- * @returns {string[]}
  */
 export function renderAdvisoryDetail({ introduced = [], preExisting = [] }) {
   const list = (advisories) =>

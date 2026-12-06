@@ -118,9 +118,7 @@ const REASON_LITERAL =
   /(?:reason:\s*|(?:refuse|CloudLaunchError|UsageRefusal)\(\s*(?:\w+,\s*|'[a-z]+',\s*)?)'([a-z][a-z-]*)'/g;
 
 /**
- * @param {string} label
  * @param {Iterable<string>} fromCode
- * @param {object} documented
  */
 function assertSameKeys(label, fromCode, documented) {
   const code = new Set(fromCode);
@@ -135,10 +133,6 @@ function assertSameKeys(label, fromCode, documented) {
   }
 }
 
-/**
- * @param {string[]} sources Source texts to scan.
- * @returns {string[]} Every reason literal, sorted.
- */
 export function scanReasons(sources) {
   const found = new Set();
   for (const src of sources) {
@@ -166,7 +160,6 @@ export function renderCliTable(subcommands) {
 }
 
 /**
- * @param {string[]} reasons Reason literals found in the dispatch sources.
  * @returns {{ exits: string, reasons: string }}
  */
 export function renderDispatchTables(reasons) {
@@ -236,11 +229,6 @@ export function renderCoordinationTables(schema, kindClasses, flagSets) {
 
 /**
  * Replaces the body between `<!-- BEGIN GENERATED:<id> -->` and its END.
- *
- * @param {string} doc
- * @param {string} id
- * @param {string} body
- * @returns {string}
  */
 export function spliceRegion(doc, id, body) {
   const begin = `<!-- BEGIN GENERATED:${id} -->`;
