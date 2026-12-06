@@ -6,7 +6,7 @@ import { repairChangeEntries } from './changes-repair.js';
 import { addModuleMockFlags } from './verify-flag-repair.js';
 
 export function resolveBaseBranchRef(config) {
-  return config?.project?.baseBranch ?? config?.baseBranch ?? 'main';
+  return config?.project?.baseBranch ?? 'main';
 }
 
 function refResolves(ref, cwd) {

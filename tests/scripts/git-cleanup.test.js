@@ -1004,29 +1004,28 @@ describe('git-cleanup.parsePrunedRefs', () => {
 });
 
 describe('git-cleanup.computeExitCode', () => {
+  const branchesPlan = { candidates: [{ branch: 'fix/a' }] };
+
   it('returns 2 when no candidates matched', () => {
-    assert.equal(computeExitCode({ candidates: [] }, null), 2);
+    assert.equal(computeExitCode({ branchesPlan: { candidates: [] } }), 2);
   });
 
   it('returns 1 when execute produced failures', () => {
     assert.equal(
-      computeExitCode({ candidates: [{ branch: 'fix/a' }] }, { ok: false }),
+      computeExitCode({ branchesPlan, branchesResult: { ok: false } }),
       1,
     );
   });
 
   it('returns 0 when execute succeeded', () => {
     assert.equal(
-      computeExitCode({ candidates: [{ branch: 'fix/a' }] }, { ok: true }),
+      computeExitCode({ branchesPlan, branchesResult: { ok: true } }),
       0,
     );
   });
 
   it('returns 0 on a dry-run with candidates (no result)', () => {
-    assert.equal(
-      computeExitCode({ candidates: [{ branch: 'fix/a' }] }, null),
-      0,
-    );
+    assert.equal(computeExitCode({ branchesPlan }), 0);
   });
 });
 

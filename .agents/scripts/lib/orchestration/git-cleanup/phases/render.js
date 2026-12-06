@@ -257,12 +257,6 @@ export function buildJsonEnvelope({
   };
 }
 
-function legacyExitCode(plan, result) {
-  if ((plan?.candidates?.length ?? 0) === 0) return 2;
-  if (result && !result.ok) return 1;
-  return 0;
-}
-
 function anyPhaseFailed({ branchesResult, fastForward, prune, stashes }) {
   return [branchesResult, fastForward, prune, stashes].some(
     (phase) => phase && !phase.ok,
@@ -282,19 +276,11 @@ function anyPhaseWork({ branchesPlan, fastForward, prune, stashes }) {
   );
 }
 
-function multiPhaseExitCode(ctx) {
-  if (anyPhaseFailed(ctx)) return 1;
-  return anyPhaseWork(ctx) ? 0 : 2;
-}
-
 /**
- * @param {{ candidates?: Array, branchesPlan?: object, branchesResult?: object, fastForward?: object, prune?: object, stashes?: object } | { candidates: Array }} ctx
- * @param {{ ok: boolean } | null | undefined} [legacyResult]
+ * @param {{ branchesPlan?: object, branchesResult?: object, fastForward?: object, prune?: object, stashes?: object }} ctx
  * @returns {0 | 1 | 2}
  */
-export function computeExitCode(ctx, legacyResult) {
-  if (legacyResult !== undefined || Array.isArray(ctx?.candidates)) {
-    return legacyExitCode(ctx, legacyResult);
-  }
-  return multiPhaseExitCode(ctx ?? {});
+export function computeExitCode(ctx = {}) {
+  if (anyPhaseFailed(ctx)) return 1;
+  return anyPhaseWork(ctx) ? 0 : 2;
 }
