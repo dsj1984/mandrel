@@ -161,11 +161,12 @@ function mergeTrim(original, trimmedText, source) {
     trimmed.blocks.length === 0 &&
     trimmed.pre.length > 0 &&
     !isBlank(trimmed.pre.at(-1));
-  for (const b of original.blocks.filter(forced)) {
-    const match = trimmed.blocks.find((k) => identity(k) === identity(b));
-    if (!match) trimmed.blocks.push(b);
-    else if (!forced(match)) match.lines = b.lines;
-  }
+  // Tags follow the original, in its order: a forced tag verbatim, since its
+  // type is not the classifier's to judge; any other only where the trim kept it.
+  const kept = new Map(trimmed.blocks.map((k) => [identity(k), k]));
+  trimmed.blocks = original.blocks
+    .map((b) => (forced(b) ? b : kept.get(identity(b))))
+    .filter(Boolean);
   return assemble(trimmed, gap);
 }
 

@@ -234,6 +234,32 @@ describe('resolveJsdoc', () => {
     }
   });
 
+  it('on trim never lets the trimmed text narrow or reshape a forced tag', () => {
+    const original = block(
+      'Old story. Live reason.',
+      '',
+      '@param {Shape | Other} a the input',
+      '@param {string} b',
+      '@returns {Map<string, Shape>} by id',
+    );
+    const trimmed = block(
+      'Live reason.',
+      '',
+      '@param {Shape} a',
+      '@returns {Map} by id',
+      '@param {Other} c',
+    );
+    assert.equal(
+      resolveJsdoc(original, 'trim', trimmed),
+      block(
+        'Live reason.',
+        '',
+        '@param {Shape | Other} a the input',
+        '@returns {Map<string, Shape>} by id',
+      ),
+    );
+  });
+
   it('on trim to a single line rebuilds the block around the forced tags', () => {
     const original = block('Old story. Live reason.', '@type {Config}');
     assert.equal(
