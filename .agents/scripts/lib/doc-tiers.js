@@ -14,17 +14,11 @@ import { resolveWorkflowClosures } from './workflow-closure.js';
 /**
  * Claude Code's project-root entry precedence: it reads `CLAUDE.md` when
  * present and falls back to `AGENTS.md` only when `CLAUDE.md` is absent.
- *
- * @type {string[]}
  */
 const ENTRY_DOC_PRECEDENCE = ['CLAUDE.md', 'AGENTS.md'];
 
 /**
- * The root entry doc the host loads, or null when neither exists.
- *
- * @param {string} root
  * @param {{ fs?: FsLike }} [opts]
- * @returns {string | null}
  */
 function resolveEntryDoc(root, { fs = nodeFs } = {}) {
   return (
@@ -34,14 +28,8 @@ function resolveEntryDoc(root, { fs = nodeFs } = {}) {
   );
 }
 
-/**
- * @type {string[]}
- */
 const ALWAYS_ON_RULES = ['security-baseline.md', 'git-conventions.md'];
 
-/**
- * @type {string[]}
- */
 const CONDITIONAL_DOCS = ['style-guide.md', 'web-routes.md'];
 
 /** Candidates only; the file-existence check filters out prose `@` tokens. */
@@ -57,9 +45,6 @@ const IMPORT_RE = /(?:^|\s)@([^\s'"`)\]}>,]+)/gm;
 
 /**
  * Trailing `.`/`:` is trimmed so `@AGENTS.md.` still resolves.
- *
- * @param {string} source
- * @returns {string[]}
  */
 export function parseImportSpecifiers(source) {
   const specs = [];
@@ -73,18 +58,11 @@ export function parseImportSpecifiers(source) {
   return specs;
 }
 
-/**
- * @param {string} root
- * @param {string} abs
- * @returns {string}
- */
 function toRepoRel(root, abs) {
   return toPosix(path.relative(root, abs));
 }
 
 /**
- * @param {string} root
- * @param {string} rel
  * @param {FsLike} fs
  * @returns {{ path: string, bytes: number } | null}
  */
@@ -103,7 +81,6 @@ function fileEntry(root, rel, fs) {
 /**
  * Cycle-safe; nested imports resolve relative to the importing file.
  *
- * @param {string} root
  * @param {{ fs?: FsLike }} [opts]
  * @returns {Array<{ path: string, bytes: number }>}
  */
@@ -148,9 +125,6 @@ export function resolveAlwaysLoadedClosure(root, { fs = nodeFs } = {}) {
 
 /**
  * Reads `project.*` first, then the legacy top-level keys.
- *
- * @param {object} config
- * @returns {string[]}
  */
 export function docsContextPaths(config) {
   const project = config?.project ?? config;
@@ -241,9 +215,7 @@ export function resolveDocTiers(
 }
 
 /**
- * @param {string} root
  * @param {FsLike} fs
- * @returns {string[]}
  */
 function listAgentDefs(root, fs) {
   const agentsDir = path.resolve(root, '.agents', 'agents');
@@ -260,9 +232,7 @@ function listAgentDefs(root, fs) {
 }
 
 /**
- * @param {string} root
  * @param {FsLike} fs
- * @returns {string[]}
  */
 function listOnDemandRules(root, fs) {
   const rulesDir = path.resolve(root, '.agents', 'rules');
@@ -280,7 +250,6 @@ function listOnDemandRules(root, fs) {
 
 /**
  * @param {Array<{ bytes: number }>} entries
- * @returns {number}
  */
 export function tierTotalBytes(entries) {
   return (entries ?? []).reduce((sum, e) => sum + (e?.bytes ?? 0), 0);

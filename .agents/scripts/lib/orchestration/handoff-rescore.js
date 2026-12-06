@@ -19,7 +19,6 @@ const pct = (v) => (v === null || v === undefined ? 'none' : `${v}%`);
 
 /**
  * @param {Array<{ path: string, before: number|null, after: number|null }>} moved
- * @returns {string}
  */
 function describeMoved(moved) {
   return moved
@@ -45,7 +44,6 @@ function settle(ctx, result, readHead) {
   return { outcome: 'error', detail: result?.reason ?? 'no result' };
 }
 
-/** Close's re-score inputs for this handoff. */
 function rescoreInput(ctx) {
   const log = (m) => ctx.progress('duplication-rescore', m);
   return {
@@ -72,7 +70,6 @@ function record(ctx, result, readHead) {
   return settled;
 }
 
-/** The skip a HEAD already re-scored settles; `null` when it was not. */
 function alreadyRescored(ctx) {
   if (ctx.state.duplicationRescore?.head !== ctx.head) return null;
   return {
@@ -156,7 +153,6 @@ export async function joinDuplicationScan(ctx, started, readHead) {
   }
 }
 
-/** @returns {string} the configured duplication baseline path. */
 function baselineRelPath(config) {
   try {
     return (
@@ -168,7 +164,6 @@ function baselineRelPath(config) {
   }
 }
 
-/** Path → percentage; `null` on any read or parse failure. */
 function rowsOf(text) {
   try {
     const rows = JSON.parse(text)?.rows;
@@ -223,10 +218,7 @@ function raisedDuplicationRows(
  * The post-capture finding's suffix naming raised duplication rows; `''` for
  * a gate that does not score duplication or when nothing was raised.
  *
- * @param {object} ctx
  * @param {{ scoresDuplication?: boolean, baselineRef?: string }} failed
- * @param {number} limit
- * @returns {string}
  */
 export function raisedDuplicationSuffix(ctx, failed, limit) {
   if (!failed.scoresDuplication) return '';

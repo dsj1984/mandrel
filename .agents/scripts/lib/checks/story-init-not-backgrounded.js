@@ -22,9 +22,7 @@ const BACKGROUND_TOKENS = [
 ];
 
 /**
- * @param {string} dir
  * @param {typeof nodeFs} [fsImpl]
- * @returns {string[]}
  */
 export function walkSources(dir, fsImpl = nodeFs) {
   const out = [];
@@ -57,8 +55,6 @@ export function walkSources(dir, fsImpl = nodeFs) {
 /**
  * Every `story-init.js` line with a backgrounding token within ±WINDOW_LINES.
  *
- * @param {string} file
- * @param {string} src
  * @returns {Array<{ line: number, kind: string }>}
  */
 export function scanFile(file, src) {

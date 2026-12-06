@@ -91,7 +91,6 @@ function isWithin(child, parent, platform) {
  * does not expose them (Windows) — callers then skip the live-process check.
  *
  * @param {{ platform?: string, fsImpl?: typeof fs, spawn?: Function }} [deps]
- * @returns {string[]|null}
  */
 export function listProcessCwds({
   platform = process.platform,
@@ -134,9 +133,7 @@ function darwinProcessCwds(spawn) {
  * Directory size in bytes; `du` where available, else a recursive walk that
  * never follows symlinks. `null` when unreadable.
  *
- * @param {string} dir
  * @param {{ platform?: string, spawn?: Function, fsImpl?: typeof fs }} [deps]
- * @returns {number|null}
  */
 export function dirSizeBytes(
   dir,
@@ -199,7 +196,6 @@ export function enumerateWorktrees({ cwd, git, platform, fsImpl = fs }) {
   return { projectRoot, registered, orphans };
 }
 
-/** Kept-reason for a tree the running process or a live process uses. */
 function liveUseReason(wtPath, env) {
   if (findRunningCodeInside(env, wtPath, env.guardPaths)) {
     return 'running-from-tree';
@@ -211,7 +207,6 @@ function liveUseReason(wtPath, env) {
   return null;
 }
 
-/** Kept-reason when the tree holds work that exists nowhere else. */
 function uniqueWorkReason(rec, env) {
   const status = env.git.gitSpawn(rec.path, 'status', '--porcelain');
   if (status.status !== 0 || status.stdout.trim() !== '') return 'dirty-tree';
@@ -285,8 +280,6 @@ function localKeepReason(rec, env) {
 }
 
 /**
- * @param {object} rec a `parseWorktreePorcelain` record
- * @param {object} env
  * @returns {Promise<{ class?: string, reason?: string }>}
  */
 async function classifyRegistered(rec, env) {
@@ -301,9 +294,6 @@ async function classifyRegistered(rec, env) {
 /**
  * Classify every worktree: exactly one of `class` (a candidate) or `reason`
  * (kept) per entry.
- *
- * @param {object} env resolved dependencies (see `buildEnv`)
- * @returns {Promise<object[]>}
  */
 export async function classifyWorktrees(env) {
   const entries = [];
@@ -358,8 +348,6 @@ async function decide(entry, opts) {
  * Remove the candidates `decide` approves; returns bytes reclaimed.
  *
  * @param {object[]} entries mutated in place (`action`, `reason`)
- * @param {object} opts `{ yes, confirm, removeFn }`
- * @returns {Promise<number>}
  */
 export async function executeRemovals(entries, opts) {
   let bytes = 0;
@@ -420,12 +408,6 @@ function makePrLookup(projectRoot) {
     );
 }
 
-/**
- * Resolve every dependency, defaulting to the real ones.
- *
- * @param {object} args
- * @returns {object}
- */
 function buildEnv(args) {
   const platform = args.platform ?? process.platform;
   const git = args.git ?? defaultGit;
@@ -458,13 +440,6 @@ function buildEnv(args) {
 /**
  * Enumerate, classify and (under `execute`) remove. Seams for tests: every
  * `buildEnv` dependency may be injected.
- *
- * @param {object} [args]
- * @param {string} [args.cwd]
- * @param {boolean} [args.execute]
- * @param {boolean} [args.yes]
- * @param {Function|null} [args.confirm] per-entry interactive prompt
- * @returns {Promise<object>} the `clean-worktrees` envelope.
  */
 export async function runCleanWorktrees(args = {}) {
   const env = buildEnv(args);
@@ -485,12 +460,6 @@ export async function runCleanWorktrees(args = {}) {
   };
 }
 
-/**
- * The human table: class, path, size, branch/HEAD, action and reason.
- *
- * @param {object} result the `runCleanWorktrees` envelope
- * @returns {string}
- */
 export function renderTable(result) {
   const rows = result.entries.map((e) => [
     e.class ?? 'kept',
@@ -528,11 +497,7 @@ async function promptConfirm(entry) {
 }
 
 /**
- * CLI core: parse argv, run, render.
- *
- * @param {string[]} [argv]
  * @param {{ runImpl?: typeof runCleanWorktrees, write?: (text: string) => void, isTTY?: boolean }} [deps]
- * @returns {Promise<object|undefined>}
  */
 export async function runCleanWorktreesCli(
   argv = process.argv.slice(2),

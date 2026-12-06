@@ -6,17 +6,11 @@
 
 import { checkVerdict, classifyRollupEntry } from './check-state.js';
 
-/** Fixed poll interval; default for `delivery.mergeWatch.maxBudgetSeconds`. */
 export const DEFAULT_INTERVAL_SECONDS = 30;
 
 /** Checks green, PR unmerged: the merge is imminent, so observe it sooner. */
 const GREEN_INTERVAL_SECONDS = 10;
 
-/**
- * @param {string|undefined} checksStatus
- * @param {number} intervalSeconds The in-flight cadence.
- * @returns {number} Milliseconds until the next poll.
- */
 export function pollIntervalMs(checksStatus, intervalSeconds) {
   const seconds =
     checksStatus === 'success'
@@ -64,7 +58,6 @@ export function deriveChecksStatus(statusCheckRollup) {
  * `mergedAt` counts even when `state` lags. A closed issue proves nothing.
  *
  * @param {{ state?: string|null, mergedAt?: string|null }|null|undefined} pr
- * @returns {boolean}
  */
 export function isPrMerged(pr) {
   return pr?.state === 'MERGED' || Boolean(pr?.mergedAt);
@@ -76,7 +69,6 @@ export function isPrMerged(pr) {
  * infrastructure conclusion separately, behind a two-probe confirmation.
  *
  * @param {{ conclusion?: string, state?: string }} [check]
- * @returns {string|null}
  */
 export function redConclusionOf(check) {
   const conclusion = String(check?.conclusion ?? '').toUpperCase();
@@ -90,7 +82,6 @@ export function redConclusionOf(check) {
  * An unnamed run never matches an allowlist entry, so it always blocks.
  *
  * @param {{ name?: string, context?: string }} [check]
- * @returns {string|null}
  */
 export function readRunName(check) {
   for (const value of [check?.name, check?.context]) {
@@ -101,7 +92,6 @@ export function readRunName(check) {
 
 /**
  * @param {{ status?: string, state?: string }} [check]
- * @returns {boolean}
  */
 export function isRunInFlight(check) {
   const status = String(check?.status ?? '').toUpperCase();
@@ -131,7 +121,6 @@ export function deriveRequiredRunEvidence(statusCheckRollup) {
   };
 }
 
-/** The `mergeStateStatus` meaning GitHub itself gates the merge. */
 const MERGE_GATED_STATE = 'BLOCKED';
 
 /**
@@ -140,7 +129,6 @@ const MERGE_GATED_STATE = 'BLOCKED';
  * wrong fail-fast strands a merged PR while waiting only costs poll time.
  *
  * @param {{ checksStatus?: string, mergeStateStatus?: string }} [prProbe]
- * @returns {boolean}
  */
 export function failingChecksBlockMerge(prProbe) {
   if (prProbe?.checksStatus !== 'failure') return false;
@@ -153,7 +141,6 @@ export function failingChecksBlockMerge(prProbe) {
  * A missing review competes as the explanation for `BLOCKED`.
  *
  * @param {{ reviewDecision?: string }} [prProbe]
- * @returns {boolean}
  */
 function reviewOwnsBlockedState(prProbe) {
   return prProbe?.reviewDecision === 'REVIEW_REQUIRED';
@@ -163,8 +150,6 @@ export const CHECKS_FAILED_CLASS = 'checks-failed';
 
 /**
  * @param {{ mergeStateStatus?: string }} [prProbe]
- * @param {string} [evidencePath]
- * @returns {string}
  */
 export function formatChecksFailedReason(prProbe, evidencePath) {
   return `a required check failed (mergeStateStatus=${prProbe?.mergeStateStatus ?? 'n/a'}${evidencePath ? `, evidence=${evidencePath}` : ''})`;
@@ -178,7 +163,6 @@ export function formatChecksFailedReason(prProbe, evidencePath) {
  * @param {{ checksStatus?: string, mergeStateStatus?: string,
  *   reviewDecision?: string,
  *   requiredRunEvidence?: { requiredRunFailed?: boolean, requiredRunInFlight?: boolean } }} [prProbe]
- * @returns {boolean}
  */
 export function requiredCheckFailedBlocksMerge(prProbe) {
   if (!failingChecksBlockMerge(prProbe) || reviewOwnsBlockedState(prProbe)) {
@@ -198,12 +182,6 @@ export function requiredCheckFailedBlocksMerge(prProbe) {
  */
 const MERGE_ADVISORY_STATE = 'UNSTABLE';
 
-/**
- * The run's own account of why it went red (rollup or enriched check-run).
- *
- * @param {object} [check] A rollup entry, or an enriched check-run record.
- * @returns {string|undefined} `undefined` when the record carries no text.
- */
 export function readRunSummary(check) {
   const parts = [];
   for (const field of ['description', 'title', 'summary', 'text']) {
@@ -214,12 +192,6 @@ export function readRunSummary(check) {
   return parts.length > 0 ? parts.join(' — ') : undefined;
 }
 
-/**
- * `null` means "nothing to re-run".
- *
- * @param {string} [detailsUrl]
- * @returns {number|null}
- */
 export function parseWorkflowRunId(detailsUrl) {
   if (typeof detailsUrl !== 'string') return null;
   const match = /\/actions\/runs\/(\d+)/.exec(detailsUrl);
@@ -258,10 +230,7 @@ export function deriveRedHeadRuns(statusCheckRollup) {
 }
 
 /**
- * Red runs not exempted by the allowlist (exact name match).
- *
  * @param {Array<{ name: string|null, conclusion: string }>} redHeadRuns
- * @param {string[]} [allowlist]
  * @returns {Array<{ name: string|null, conclusion: string }>}
  */
 function selectBlockingRedRuns(redHeadRuns, allowlist = []) {
@@ -280,8 +249,6 @@ function selectBlockingRedRuns(redHeadRuns, allowlist = []) {
  * other state: a wrong block strands a PR; a miss is a revertable landing.
  *
  * @param {{ mergeStateStatus?: string, redHeadRuns?: Array<{name: string|null, conclusion: string}> }} [prProbe]
- * @param {string[]} [allowlist] `delivery.ci.advisoryAllowlist`.
- * @returns {boolean}
  */
 function advisoryCheckFailedBlocksArm(prProbe, allowlist = []) {
   if (
@@ -320,9 +287,6 @@ const VIOLATION_WORD = /\bviolations?\b|\bfailed assertion/i;
 
 /**
  * A counted phrase wins over the bare word.
- *
- * @param {string} text A non-empty run summary.
- * @returns {boolean}
  */
 function reportsViolations(text) {
   const counted = VIOLATION_COUNT.exec(text);
@@ -349,7 +313,6 @@ function classifyAdvisoryRedRun(run) {
  * reason via {@link resolveAdvisoryGateVerdict}.
  *
  * @param {Array<{ summary?: string }>} runs
- * @returns {string} one of the two advisory classes above
  */
 function deriveAdvisoryGateClass(runs) {
   if (runs.length === 0) return ADVISORY_GATE_RED_CLASS;
@@ -379,7 +342,6 @@ export function resolveAdvisoryGateVerdict({
  * `null` means keep polling. Reflects rollup text only; the caller may enrich
  * and re-resolve.
  *
- * @param {object} args
  * @returns {{ blockingRuns: Array<object>, reason: string, blockClass: string } | null}
  */
 export function decideAdvisoryGateBlock({
@@ -400,7 +362,6 @@ export function decideAdvisoryGateBlock({
 /**
  * @param {Array<{ name: string|null, conclusion: string }>} runs
  * @param {{ blockClass: string, rerunAllowance: number }} options
- * @returns {string}
  */
 function formatAdvisoryGateReason(runs, { blockClass, rerunAllowance }) {
   const named =

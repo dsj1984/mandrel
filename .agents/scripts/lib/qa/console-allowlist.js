@@ -5,8 +5,6 @@
  */
 
 /**
- * Only these levels can become a finding.
- *
  * @type {ReadonlySet<string>}
  */
 const ERROR_LEVELS = new Set(['error', 'severe']);
@@ -14,7 +12,6 @@ const ERROR_LEVELS = new Set(['error', 'severe']);
 /**
  * Capture surfaces disagree on field names, so accept the common spellings.
  *
- * @param {unknown} message
  * @returns {{ level: string, text: string }}
  */
 function normaliseMessage(message) {
@@ -33,10 +30,6 @@ function normaliseMessage(message) {
 /**
  * Case-sensitive substring match (not regex, so operators never escape
  * metacharacters). A blank pattern is ignored — it would swallow every error.
- *
- * @param {string} text Normalised console message text.
- * @param {string[]} allowlist
- * @returns {boolean} `true` when the message is allowlisted (suppress it).
  */
 export function isAllowlisted(text, allowlist) {
   if (!Array.isArray(allowlist) || allowlist.length === 0) {
@@ -53,7 +46,6 @@ export function isAllowlisted(text, allowlist) {
 /**
  * @param {{ level: string, text: string }} message Normalised console error.
  * @param {{ surface?: string, index: number }} ctx
- * @returns {object} Structured `F#` finding (console-derived subset).
  */
 function buildFinding(message, ctx) {
   return {
@@ -75,9 +67,7 @@ function buildFinding(message, ctx) {
  * Findings in capture order, ids `F1`, `F2`, …
  *
  * @param {Array<unknown>} messages Captured console messages.
- * @param {string[]} [allowlist] `qa.consoleAllowlist` patterns.
  * @param {{ surface?: string }} [opts]
- * @returns {object[]}
  */
 export function filterConsoleMessages(messages, allowlist = [], opts = {}) {
   if (!Array.isArray(messages)) {

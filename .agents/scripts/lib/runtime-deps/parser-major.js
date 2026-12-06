@@ -22,9 +22,6 @@ let parserVersion;
 
 /**
  * The package exports no version, so its manifest is the only source.
- *
- * @returns {string|null} The resolved version, or `null` when the manifest
- *   cannot be read.
  */
 function resolveParserVersion() {
   if (parserVersion !== undefined) return parserVersion;
@@ -39,9 +36,6 @@ function resolveParserVersion() {
   return parserVersion;
 }
 
-/**
- * @returns {number|null}
- */
 function resolveParserMajor() {
   const version = resolveParserVersion();
   if (version === null) return null;
@@ -56,8 +50,6 @@ function resolveParserMajor() {
  *
  * @param {{major?: number|null, version?: string|null}} [resolved] Overrides
  *   the resolved parser (test seam).
- * @returns {string|null} The message, or `null` when the resolved parser is
- *   supported (or its version is unknowable).
  */
 export function describeParserMajorError(resolved = {}) {
   const { major = resolveParserMajor(), version = resolveParserVersion() } =

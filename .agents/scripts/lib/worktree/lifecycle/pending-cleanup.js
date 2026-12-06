@@ -27,10 +27,6 @@ export function manifestPath(worktreeRoot) {
   return path.join(worktreeRoot, MANIFEST_FILENAME);
 }
 
-/**
- * @param {string} worktreeRoot
- * @returns {string}
- */
 function manifestLockPath(worktreeRoot) {
   return path.join(worktreeRoot, MANIFEST_LOCK_FILENAME);
 }

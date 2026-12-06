@@ -80,7 +80,6 @@ export async function probeBaseSync({
   };
 }
 
-/** One human line for a probe answer, naming the decision and its reason. */
 function describeProbe(probe) {
   if (probe.skip) {
     return `skipped — merge is conflict-free and shares no path (${probe.incoming} incoming path(s))`;
@@ -112,7 +111,7 @@ function baseSyncDecision({ mode, probe, kind, changedPaths }) {
   };
 }
 
-/** `delivery.close.baseSync`; an unresolvable config keeps today's `always`. */
+/** `delivery.close.baseSync`; an unresolvable config keeps `always`. */
 function configuredMode(resolveConfigImpl, cwd) {
   try {
     return resolveConfigImpl({ cwd })?.delivery?.close?.baseSync ?? 'always';
@@ -127,7 +126,6 @@ function configuredMode(resolveConfigImpl, cwd) {
  * merge-base as `baselineRef`; every result carries its `decision`.
  *
  * @param {{ cwd: string, baseBranch: string, log?: (tag: string, msg: string) => void, resolveConfigImpl?: typeof resolveConfig, probeImpl?: typeof probeBaseSync, syncImpl?: typeof syncBranchFromBase }} opts
- * @returns {Promise<object>} `syncBranchFromBase`'s result plus `decision`.
  */
 export async function syncFromBaseByMode({
   cwd,

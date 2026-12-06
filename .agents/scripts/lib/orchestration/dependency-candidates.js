@@ -14,9 +14,7 @@ import { parse as parseStoryBody } from '../story-body/story-body.js';
 import { storyFootprint } from '../wave-runner/footprint.js';
 
 /**
- * @param {number} id
  * @param {{ owner?: string, repo?: string }} [opts]
- * @returns {string}
  */
 function buildStoryUrl(id, { owner, repo } = {}) {
   if (owner && repo) return `https://github.com/${owner}/${repo}/issues/${id}`;
@@ -26,7 +24,6 @@ function buildStoryUrl(id, { owner, repo } = {}) {
 /**
  * Declared footprint; empty (never a candidate) when unparseable.
  *
- * @param {object} issue
  * @returns {Set<string>}
  */
 function footprintOf(issue) {

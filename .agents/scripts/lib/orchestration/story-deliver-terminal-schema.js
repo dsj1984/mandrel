@@ -50,7 +50,6 @@ const VALIDATORS = new WeakMap();
 
 /**
  * @param {{ schema: object|null }} source
- * @returns {Function|null}
  */
 function getValidator(source) {
   if (!source?.schema) return null;
@@ -67,9 +66,6 @@ let _unvalidatedWarned = false;
 /**
  * Once per process, straight to stderr: like the envelope itself, the notice
  * must survive `AGENT_LOG_LEVEL=silent`.
- *
- * @param {string|null|undefined} error
- * @returns {void}
  */
 function warnUnvalidated(error) {
   if (_unvalidatedWarned) return;

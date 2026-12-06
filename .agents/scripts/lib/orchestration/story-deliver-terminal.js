@@ -40,9 +40,6 @@ const PLAN_PROMPT_MAX = 200;
 
 /**
  * One line, quote-escaped, length-capped. A non-string yields `''`.
- *
- * @param {unknown} prompt
- * @returns {string}
  */
 function quoteForPlan(prompt) {
   const text =
@@ -65,29 +62,21 @@ export const NEXT_COMMANDS = Object.freeze({
   /** Confirm a merged-but-mislabelled Story (the idempotent flip + tail). */
   confirmMerge: (storyId) =>
     `node .agents/scripts/single-story-confirm-merge.js --story ${storyId}`,
-  /** Enter the red-CI fix loop against the failing PR. */
   watchCi: (storyId, prNumber) =>
     `node .agents/scripts/pr-watch-with-update.js --pr ${prNumber} --story ${storyId}`,
   /** Re-run close for a Story whose PR was never opened. */
   close: (storyId) =>
     `node .agents/scripts/single-story-close.js --story ${storyId}`,
-  /** Resume implementation in the Story worktree. */
   implement: (storyId) =>
     `node .agents/scripts/single-story-init.js --story ${storyId}`,
-  /** Re-assert a drifted Projects v2 Status column. */
   resync: (storyId) =>
     `node .agents/scripts/resync-status-column.js --story ${storyId}`,
-  /** Probe a stranded Story and print its single next command. */
   recover: (storyId) =>
     `node .agents/scripts/deliver-recover.js --story ${storyId}`,
   /** A slash command, not a script: the work has no Story yet. */
   escalateToPlan: (prompt) => `/mandrel-plan "${quoteForPlan(prompt)}"`,
 });
 
-/**
- * @param {object} obj
- * @returns {object}
- */
 function compact(obj) {
   const out = {};
   for (const [k, v] of Object.entries(obj)) {
@@ -106,21 +95,9 @@ function withRecovery(blocked) {
  * Throws a `TypeError` on a schema violation — callers trust the status
  * without re-probing GitHub. An unreadable schema does not throw.
  *
- * @param {object} args
  * @param {number|null} args.storyId `null` only for `escalated`.
  * @param {'landed'|'pending'|'blocked'|'failed'|'escalated'} args.status
- * @param {string} args.phase
- * @param {string} [args.storyBranch]
- * @param {string} [args.baseBranch]
- * @param {object|null} [args.pr]
- * @param {object} [args.gates]
- * @param {object|null} [args.tail]
- * @param {object|null} [args.blocked]
- * @param {object|null} [args.failure]
- * @param {object|null} [args.escalation]
- * @param {string|null} [args.nextCommand]
- * @param {number} args.elapsedSeconds
- * @param {object|null} [args.waitBudget]
+ * @param {Record<string, number>|null} [args.phaseDurations] Seconds per phase.
  * @param {{ waitedSeconds: number, expired: boolean, holder?: object }|null} [args.lockWait]
  *   Full-suite lock wait; `waitBudget` is merge-wait only.
  * @param {{ lockWaitMs: number, hostWaitMs: number|null, testRunMs: number, source: 'close'|'credited-run', spawns: object[] }|null} [args.suiteTimings]
@@ -131,10 +108,8 @@ function withRecovery(blocked) {
  * @param {{ mode: 'ci', applied: 'full'|'deferred-to-ci', reason: string, detail?: string, deferredGates: string[], ciChecks: string[] }} [args.revalidation]
  *   Close's post-merge revalidation; absent unless `revalidateAfterBaseSync` is `ci`.
  * @param {{ events: object[] }} [args.coordination] Close's inbox read.
- * @param {string} [args.timestamp]
  * @param {{ schema: object|null, error: string|null }} [args.schemaSource]
  *   Test seam.
- * @returns {object} The validated envelope.
  */
 export function buildTerminalEnvelope({
   storyId,
@@ -211,7 +186,6 @@ export function buildTerminalEnvelope({
  *   elapsedSeconds?: number,
  *   timestamp?: string,
  * }} args
- * @returns {object} The validated `escalated` envelope.
  */
 export function buildEscalationTerminal({
   prompt,
@@ -248,10 +222,6 @@ export function buildEscalationTerminal({
   });
 }
 
-/**
- * @param {object} envelope
- * @returns {number}
- */
 export function exitCodeForTerminal(envelope) {
   return TERMINAL_EXIT_CODES[envelope?.status] ?? 1;
 }
@@ -263,7 +233,6 @@ export const TERMINAL_END_MARKER = '--- END TERMINAL ---';
  * `undefined` on an unreadable config: the default temp root beats no copy.
  *
  * @param {typeof resolveConfig} resolveConfigImpl
- * @returns {object|undefined}
  */
 function tolerantConfig(resolveConfigImpl) {
   try {
@@ -280,7 +249,6 @@ function tolerantConfig(resolveConfigImpl) {
  * poll mid-close). `config` is resolved lazily because crash-path emitters
  * have none, and the default temp root is where no router looks.
  *
- * @param {object} envelope A validated terminal envelope.
  * @param {{
  *   config?: object,
  *   fsImpl?: typeof nodeFs,
@@ -309,13 +277,11 @@ export function persistTerminalEnvelope(
  * Single home of the marker format for every emit site. Persists first, so a
  * caller that read the markers can rely on the file existing.
  *
- * @param {object} envelope
  * @param {{
  *   write?: (s: string) => void,
  *   config?: object,
  *   persist?: typeof persistTerminalEnvelope,
  * }} [opts] `write` and `persist` are test seams.
- * @returns {void}
  */
 export function emitTerminalEnvelope(
   envelope,
@@ -377,8 +343,6 @@ function pendingNextCommand(waitOutcome, storyId) {
 /**
  * Map a `runConfirmMergePhase` outcome onto the terminal envelope; the other
  * fields pass through.
- *
- * @returns {object} A validated `story-deliver-terminal` envelope.
  */
 export function terminalFromWaitOutcome({
   waitOutcome,

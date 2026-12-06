@@ -42,21 +42,16 @@ export class FetchCache {
 
 const moduleCache = new FetchCache();
 
-/** Test-only. */
 export function __resetModuleCache() {
   moduleCache.reset();
 }
 
-/** Test-only. */
 export function __moduleCacheSize() {
   return moduleCache.size();
 }
 
 /**
- * @param {string} cwd
  * @param {string} ref  `''` fetches without a ref.
- * @param {object} [opts]
- * @param {number} [opts.windowMs=30000]
  * @param {FetchCache} [opts.cache]
  * @param {typeof defaultGitFetchWithRetry} [opts.fetchFn]
  * @returns {Promise<{ status: 0, cached: true, attempts: 0 } | { status: number, stdout: string, stderr: string, attempts: number, cached: false }>}
@@ -82,11 +77,7 @@ export async function cachedGitFetch(
 }
 
 /**
- * @param {string} cwd
- * @param {string} ref
- * @param {object} opts
  * @param {(cwd: string, ...args: string[]) => { status: number, stdout: string, stderr: string }} opts.gitSpawn
- * @param {number} [opts.windowMs=30000]
  * @param {FetchCache} [opts.cache]
  * @returns {{ status: 0, cached: true } | { status: number, stdout: string, stderr: string, cached: false }}
  */

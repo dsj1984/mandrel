@@ -22,7 +22,6 @@ import {
   upsertStructuredComment,
 } from '../orchestration/ticketing.js';
 
-/** @param {object} run @returns {boolean} */
 function isGreen(run) {
   const verdict = String(run?.conclusion || run?.state || '').toUpperCase();
   return verdict === 'SUCCESS';
@@ -81,7 +80,6 @@ async function blockOnRedRatchet({ provider, storyId, detail }) {
  *
  * @param {{ config?: object, prNumber: number, storyId: number, provider: object,
  *   gh?: object, progress?: Function, blockFn?: typeof blockOnRedRatchet }} args
- * @returns {Promise<object|null>}
  */
 export async function holdForCiRatchet({
   config,
@@ -131,7 +129,6 @@ export async function holdForCiRatchet({
  *
  * @param {{ action: string, reason?: string, detail?: string }} confirmation
  * @param {{ prProbe?: object, elapsedSeconds?: number }} wait
- * @returns {object|null}
  */
 export function ratchetWaitOutcome(confirmation, { prProbe, elapsedSeconds }) {
   if (!String(confirmation.reason ?? '').startsWith('ci-ratchet-')) return null;

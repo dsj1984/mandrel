@@ -30,7 +30,6 @@ const RECORD_RE = /```json\n(\{[^\n]*"kind":"delivery-stage"[^\n]*\})\n```/;
 
 const HISTORY_LIMIT = 10;
 
-/** The comment body: a one-line summary, then the machine block. */
 function formatDeliveryStageBody(fields) {
   const record = { kind: DELIVERY_STAGE_TYPE, ...fields };
   return `Delivery stage: **${fields.stage}** (Story #${fields.storyId}).\n\n\`\`\`json\n${JSON.stringify(record)}\n\`\`\``;
@@ -56,7 +55,6 @@ function priorHistory(previous) {
  * Exported for readers that list an issue's comments.
  *
  * @public
- * @param {unknown} body
  * @returns {object|null} The record; `history` is `[]` on an older one.
  */
 export function parseDeliveryStage(body) {

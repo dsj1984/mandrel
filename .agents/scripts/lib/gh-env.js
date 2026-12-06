@@ -9,7 +9,6 @@ import { applyLocalOverlay } from './config/agentrc-overlay.js';
 import { applyGhConfigDir } from './config/gh-config-dir.js';
 import { resolveAgentrcRoot, storeRoot } from './config/git-roots.js';
 
-/** Applied dir (or null) per anchor root. */
 const _ensuredByRoot = new Map();
 
 function readCommittedAgentrc(fsImpl, root) {
@@ -26,8 +25,6 @@ function readCommittedAgentrc(fsImpl, root) {
  * Export `GH_CONFIG_DIR` from `github.cliConfigDir` before any `gh` spawn. A
  * relative dir resolves against the main checkout, where the gitignored
  * store lives. Memoised per anchor root unless deps are injected.
- *
- * @returns {string|null} the applied dir.
  */
 export function ensureGhEnv(deps = {}) {
   const { cwd, env = process.env, fsImpl = fs, exec } = deps;

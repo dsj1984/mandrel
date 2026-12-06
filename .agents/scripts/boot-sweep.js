@@ -43,9 +43,6 @@ import { sweepTempRetention } from './lib/temp-retention.js';
 /**
  * Story ids from reaped branch names — only exact `story-<id>`, so a purge is
  * never triggered by a name this framework did not create.
- *
- * @param {string[]|undefined} branches
- * @returns {number[]}
  */
 export function storyIdsFromBranches(branches) {
   const ids = [];
@@ -288,7 +285,6 @@ export async function runBootSweep({
   }
 }
 
-/** `; <text>` for a nonzero count, else nothing. */
 function countSuffix(list, render) {
   const count = list?.length ?? 0;
   return count > 0 ? `; ${render(count)}` : '';
@@ -298,7 +294,6 @@ function countSuffix(list, render) {
  * One-line summary; a nonzero `contentMerged` count adds a `/clean-git` hint.
  *
  * @param {{ localDeleted: number, remoteDeleted: number, protected?: Array, contentMerged?: Array }} result
- * @returns {string}
  */
 export function buildSummaryLine(result) {
   const protectedCount = result.protected?.length ?? 0;
@@ -327,11 +322,7 @@ export function buildSummaryLine(result) {
 }
 
 /**
- * CLI core: parse argv, run the sweep, render the report.
- *
- * @param {string[]} [argv]
  * @param {{ runBootSweepImpl?: typeof runBootSweep, logger?: { info: Function } }} [deps]
- * @returns {Promise<object>} the sweep envelope that was rendered.
  */
 export async function runBootSweepCli(
   argv = process.argv.slice(2),

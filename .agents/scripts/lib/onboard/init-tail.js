@@ -1,5 +1,5 @@
 /**
- * init-tail.js — `mandrel init`'s post-bootstrap tail: offer to scaffold
+ * `mandrel init`'s post-bootstrap tail: offer to scaffold
  * missing docsContextFiles, gate on `mandrel doctor`, then print the
  * `/mandrel-plan` handoff. Idempotent: the scaffolder writes only absent
  * files and doctor is read-only.
@@ -11,17 +11,10 @@ import readline from 'node:readline/promises';
 
 import { STUB_MARKER, scaffoldDocs } from './scaffold-docs.js';
 
-/**
- * @type {string}
- */
 export const PLAN_HANDOFF_TEXT =
   '\n✅  Mandrel is ready. Start your first project:\n\n' +
   '    /mandrel-plan --seed "<one-line description of what you want to build>"\n';
 
-/**
- * @param {string[]} missing
- * @returns {string}
- */
 function formatMissingList(missing) {
   if (missing.length === 0) return '';
   const list = missing.map((f) => `  • ${f}`).join('\n');
@@ -32,7 +25,6 @@ function formatMissingList(missing) {
   );
 }
 
-/** Prompt text shown only on a TTY when asking to scaffold. */
 const SCAFFOLD_PROMPT = '\nCreate placeholders? [y/N]: ';
 
 /**
@@ -41,7 +33,6 @@ const SCAFFOLD_PROMPT = '\nCreate placeholders? [y/N]: ';
  * terminal mode's cursor escapes erase the caller's pre-written prompt.
  *
  * @param {{ createInterface?: typeof readline.createInterface }} [opts]
- * @returns {Promise<boolean>}
  */
 export async function readConfirm({
   createInterface = readline.createInterface,
@@ -62,12 +53,9 @@ export async function readConfirm({
 }
 
 /**
- * @param {object} [opts]
- * @param {string} [opts.root]
  * @param {(msg: string) => void} [opts.stdout]
  * @param {() => boolean} [opts.confirmScaffold]
  * @param {(extraArgs?: string[]) => { status: number|null }} [opts.runDoctor]
- * @param {boolean} [opts.isTTY]
  * @returns {Promise<{
  *   scaffoldResult: object,
  *   doctorStatus: number,

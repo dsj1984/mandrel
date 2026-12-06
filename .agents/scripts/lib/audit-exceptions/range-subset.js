@@ -17,7 +17,6 @@ const VERSION_RE = /^v?(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?$/;
 const COMPARATOR_RE = /^(>=|<=|>|<|=|\^|~)?\s*(.+)$/;
 
 /**
- * @param {string} raw
  * @returns {{ parts: number[], wild: number }|null} `wild` = index of the
  *   first wildcard / missing part (3 when fully specified).
  */
@@ -67,7 +66,6 @@ function tildeHi({ parts, wild }) {
 }
 
 /**
- * @param {string} op
  * @param {{ parts: number[], wild: number }} v
  * @returns {{ lo: number[], hi: number[]|null }}
  */
@@ -99,7 +97,6 @@ function intersect(a, b) {
 }
 
 /**
- * @param {string} set - a space-separated comparator set (one `||` arm).
  * @returns {{ lo: number[], hi: number[]|null }|null}
  */
 function parseSet(set) {
@@ -119,7 +116,6 @@ function parseSet(set) {
 }
 
 /**
- * @param {unknown} range
  * @returns {Array<{ lo: number[], hi: number[]|null }>|null}
  */
 function parseRange(range) {
@@ -138,8 +134,6 @@ function within(inner, outer) {
 /**
  * Is every version `inner` admits also admitted by `outer`?
  *
- * @param {string} inner
- * @param {string} outer
  * @returns {boolean|null} `null` when either range is outside the supported shapes,
  *   or when only a union of `outer` arms could cover an `inner` arm.
  */

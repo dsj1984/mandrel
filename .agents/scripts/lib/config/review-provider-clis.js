@@ -1,4 +1,4 @@
-/** Each review provider's CLIs, in probe order. Built-ins only, for doctor. */
+/** Each review provider's CLIs, in probe order. Built-ins only. */
 const clis = {
   'code-review': ['claude'],
   'security-review': ['claude'],

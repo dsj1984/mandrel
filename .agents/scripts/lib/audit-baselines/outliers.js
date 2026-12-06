@@ -3,8 +3,6 @@
  * Rows fold to the file grain (worst value kept), then `severityWeight` is
  * the position in the kind's own distribution (0 best … 1 worst) — which is
  * what makes unit-less axes like CRAP and MI summable in a cluster.
- *
- * @module lib/audit-baselines/outliers
  */
 
 import { KIND_SPECS } from './kinds.js';
@@ -37,9 +35,6 @@ function aggregateById(rows, worse) {
 /**
  * 1 is always the worst end; a degenerate distribution scores all 1.
  *
- * @param {number} value
- * @param {number} min
- * @param {number} max
  * @param {'higher' | 'lower'} worse
  * @returns {number} 0..1
  */

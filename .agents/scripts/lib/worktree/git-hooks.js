@@ -23,9 +23,7 @@ const SKIP_SAME_CHECKOUT = 'same-checkout';
 /**
  * `core.hooksPath`, or `null` when unset or empty.
  *
- * @param {string} repoRoot
  * @param {{ gitSpawn: Function }} gitImpl
- * @returns {string|null}
  */
 function readHooksPath(repoRoot, gitImpl) {
   const res = gitImpl.gitSpawn(repoRoot, 'config', '--get', 'core.hooksPath');
@@ -35,9 +33,7 @@ function readHooksPath(repoRoot, gitImpl) {
 }
 
 /**
- * @param {string} dir
  * @param {typeof fs} fsImpl
- * @returns {string[]}
  */
 function hookFileNames(dir, fsImpl) {
   return fsImpl
@@ -50,9 +46,6 @@ function hookFileNames(dir, fsImpl) {
 /**
  * Idempotent; replaces an existing target so no stale shim survives.
  *
- * @param {object} opts
- * @param {string} opts.repoRoot
- * @param {string} opts.worktree
  * @param {{ gitSpawn: Function }} [opts.gitImpl]
  * @param {typeof fs} [opts.fsImpl]
  * @returns {{ action: 'materialized' | 'skipped', reason?: string,
@@ -145,9 +138,7 @@ function verifyHooks(source, target, fsImpl) {
 /**
  * The main checkout: parent of `--git-common-dir`, from any working tree.
  *
- * @param {string} cwd
  * @param {{ execFileSyncImpl?: typeof execFileSync }} [deps]
- * @returns {string}
  */
 export function resolveCommonCheckout(
   cwd,

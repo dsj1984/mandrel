@@ -11,9 +11,6 @@ import { BODY_FORMAT_LINTS } from '../story-body/body-format-lints.js';
  * only).
  */
 
-/**
- * @returns {string}
- */
 export function renderStoryAuthorCore() {
   const {
     definition: granularityDefinition,
@@ -136,9 +133,6 @@ ${envelopeFloor}
 Express execution ordering between Stories with \`depends_on\` — the slugs of the Stories that must land first. Never emit a parent field.`;
 }
 
-/**
- * @returns {string}
- */
 export function renderStorySplitRules() {
   return `#### MULTI-STORY DRAFT — the story count must earn itself:
 
@@ -165,8 +159,6 @@ Each Story carries its **own** \`## Spec\`; a shared \`techspec.md\` cannot be f
  * A `--tickets` seed already arrives in Story shape, and an author reading it
  * as a template carries stale handles and retired suffixes forward; the
  * source is evidence, not a draft.
- *
- * @returns {string}
  */
 function renderStoryTicketsRules() {
   return `#### TICKETS-MODE DRAFT — the source ticket is evidence, not a template:
@@ -182,7 +174,6 @@ You are planning from one or more existing tickets. Read them for **what the wor
 
 /**
  * @param {{ storyCount?: number }} [args]
- * @returns {string}
  */
 export function renderStoryAuthorPrompt({ storyCount = 1 } = {}) {
   const core = renderStoryAuthorCore();
@@ -193,7 +184,6 @@ export function renderStoryAuthorPrompt({ storyCount = 1 } = {}) {
  * Spreadable into `systemPrompts`: present only in tickets mode, since
  * elsewhere it would send the author looking for a source ticket.
  *
- * @param {string|undefined} mode The plan-context mode.
  * @returns {{ storyTicketsRules?: string }}
  */
 export function ticketsModePromptField(mode) {

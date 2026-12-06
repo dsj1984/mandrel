@@ -1,5 +1,3 @@
-/** Renders the `runBootstrap` result envelope into operator-facing lines. */
-
 import { Logger } from '../Logger.js';
 
 export function formatProjectSummary(project) {

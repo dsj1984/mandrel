@@ -15,7 +15,6 @@ import { resolveConfig } from './lib/config-resolver.js';
 
 const EXIT = Object.freeze({ clean: 0, findings: 1, usage: 2 });
 
-/** @param {string[]} argv */
 export function parseArgs(argv) {
   const { values } = parseStandardCliArgs({
     argv,

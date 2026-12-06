@@ -56,9 +56,6 @@ export function loadReviewGuidance({
 
 /**
  * The guidance block, or '' so a prompt without guidance is unchanged.
- *
- * @param {string|null|undefined} guidance
- * @returns {string}
  */
 export function renderGuidanceBlock(guidance) {
   if (typeof guidance !== 'string' || guidance.length === 0) return '';

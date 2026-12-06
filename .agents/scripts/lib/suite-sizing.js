@@ -135,7 +135,6 @@ export function admissionRecord(workload, backfilled) {
   };
 }
 
-/** The sizing and backfill fields a workload entry declares, if any. */
 export function sizingFields(entry) {
   return {
     ...(entry.tiers

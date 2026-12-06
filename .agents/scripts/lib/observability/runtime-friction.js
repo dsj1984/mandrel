@@ -45,7 +45,6 @@ export const RUNTIME_FRICTION_CATEGORIES = Object.freeze({
  * @param {string|null} [refusalClass] A
  *   {@link module:lib/orchestration/light-suitability.LIGHT_REFUSAL_CLASSES}
  *   value, or nullish for the unclassified refusal.
- * @returns {string}
  */
 export function lightScopeRejectedCategory(refusalClass) {
   const suffix = typeof refusalClass === 'string' ? refusalClass.trim() : '';
@@ -53,21 +52,12 @@ export function lightScopeRejectedCategory(refusalClass) {
   return suffix === '' ? base : `${base}-${suffix}`;
 }
 
-/** Cap on free-form reason text copied into a signal's `details`. */
 const REASON_PREVIEW_LIMIT = 500;
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function preview(value) {
   return String(value ?? '').slice(0, REASON_PREVIEW_LIMIT);
 }
 
-/**
- * @param {unknown} value
- * @returns {number|null}
- */
 function positiveIntOrNull(value) {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -76,13 +66,6 @@ function positiveIntOrNull(value) {
 /**
  * Append one `friction` record. Never throws.
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {number|null} [args.epicId]
- * @param {string} args.category
- * @param {string} args.tool
- * @param {object} [args.details]
- * @param {object} [args.config]
  * @returns {Promise<boolean>} true when a record was appended.
  */
 export async function emitRuntimeFriction({
@@ -135,11 +118,6 @@ export async function emitRuntimeFriction({
  * A `recovered: true` `story-blocked` record on leaving `agent::blocked`, so
  * the retro nets the block out (same category, or it would aggregate itself).
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {string} [args.fromState]
- * @param {string} [args.toState]
- * @param {object} [args.config]
  * @returns {Promise<boolean>} true when a record was appended.
  */
 export async function emitBlockRecoveredFriction({
@@ -202,11 +180,6 @@ export async function emitInvalidTransitionFriction(
  * emitted over an existing un-recovered record — otherwise it would suppress
  * a bucket the Story never hit. A read failure emits nothing.
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {string} args.category
- * @param {string} [args.tool]
- * @param {object} [args.config]
  * @returns {Promise<boolean>} true when a record was appended.
  */
 export async function emitRecoveredFrictionMarker({
@@ -258,12 +231,6 @@ export async function emitRecoveredFrictionMarker({
   });
 }
 
-/**
- * @param {object} args
- * @param {number} args.storyId
- * @param {object} [args.config]
- * @returns {Promise<boolean>} true when a record was appended.
- */
 export async function emitCloseRecoveredFriction({ storyId, config } = {}) {
   return emitRecoveredFrictionMarker({
     storyId,
@@ -307,9 +274,6 @@ export function normalizeGatheredSignal(parsed, fallbackStoryId) {
 /**
  * `null` for an unreadable `ts`, so the row is excluded from the recurrence
  * window rather than aged in as recent.
- *
- * @param {unknown} value
- * @returns {string|null}
  */
 function parsableTimestamp(value) {
   if (typeof value !== 'string') return null;
@@ -320,9 +284,6 @@ function parsableTimestamp(value) {
 /**
  * Category-agnostic recovery-marker test; a marker only cancels its own
  * `(category, storyId)` bucket.
- *
- * @param {object} signal
- * @returns {boolean}
  */
 export function isRecoveredSignal(signal) {
   return (
@@ -336,7 +297,6 @@ export function isRecoveredSignal(signal) {
   );
 }
 
-/** `baselinesKinds` rides along only when the failed terminal carried it. */
 function closeFailedDetails(phase, failure) {
   const kinds = failure?.baselinesKinds;
   return {
@@ -397,10 +357,6 @@ function frictionForTerminal(envelope) {
  * `tool` must be the calling CLI's name: two CLIs emit terminal envelopes and
  * the retro attributes by `emitter.tool`.
  *
- * @param {object} args
- * @param {object} args.envelope
- * @param {string} [args.tool]
- * @param {object} [args.config]
  * @returns {Promise<boolean>} true when a record was appended.
  */
 export async function emitTerminalFriction({

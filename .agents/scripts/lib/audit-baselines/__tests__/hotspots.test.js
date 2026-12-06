@@ -1,5 +1,5 @@
 /**
- * hotspots.test.js — cross-gate clustering and ranking (Story #4902).
+ * hotspots.test.js — cross-gate clustering and ranking.
  *
  * The property under test is the reason the section exists: a file that is an
  * outlier in two gates is one cluster carrying both memberships, and it
@@ -66,9 +66,6 @@ function writeFixture() {
 }
 
 /**
- * Extract outliers for both fixture gates.
- *
- * @param {string} root
  * @returns {Array<object>}
  */
 function outliersFrom(root) {

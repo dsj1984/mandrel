@@ -9,7 +9,6 @@ import { reapOnExit } from './test-temp.js';
 /** Per-process memo: one scratch tree per runner process. */
 let _createdScratchDir = null;
 
-/** Test-only: clear the scratch memo. */
 export function _clearTestScratchTempRootCache() {
   _createdScratchDir = null;
 }
@@ -20,7 +19,6 @@ export function _clearTestScratchTempRootCache() {
  *
  * @param {NodeJS.ProcessEnv} [baseEnv=process.env]
  * @param {{ mkdtemp?: typeof mkdtempSync, onExit?: (fn: () => void) => void }} [deps]
- * @returns {string} absolute scratch tempRoot
  */
 export function ensureTestScratchTempRoot(
   baseEnv = process.env,

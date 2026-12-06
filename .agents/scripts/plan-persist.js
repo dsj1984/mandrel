@@ -92,9 +92,6 @@ async function readJsonFile(filePath, label) {
   }
 }
 
-/**
- * @param {object} values Parsed `parseArgs` values.
- */
 export function resolveInputPaths(values) {
   const planDir = values['plan-dir'] ? path.resolve(values['plan-dir']) : null;
   return {
@@ -127,7 +124,6 @@ async function loadArtifacts(paths) {
  * Title and goal are required together; exactly one is a usage error rather
  * than a silent no-Epic run.
  *
- * @param {object} values
  * @returns {{ title: string, goal: string }|null}
  */
 export function resolveEpicRequest(values) {
@@ -146,10 +142,6 @@ export function resolveEpicRequest(values) {
 
 /**
  * A run joins an Epic or opens one, never both.
- *
- * @param {object} values
- * @returns {void}
- * @throws {Error}
  */
 export function assertEpicFlagsExclusive(values) {
   const adopts = (values.epic ?? '').trim() !== '';
@@ -168,9 +160,6 @@ export function assertEpicFlagsExclusive(values) {
 /**
  * `--epic <id>` shape check before any provider call; existence is verified
  * later against live state.
- *
- * @param {object} values
- * @returns {number|null}
  */
 export function resolveEpicAdoptionId(values) {
   const raw = (values.epic ?? '').trim();
@@ -186,10 +175,6 @@ export function resolveEpicAdoptionId(values) {
 
 /**
  * A `--x` / `--no-x` pair: the negation always wins.
- *
- * @param {object} values
- * @param {string} name
- * @returns {boolean}
  */
 function negatableFlag(values, name) {
   return values[`no-${name}`] !== true && values[name] !== false;
@@ -199,10 +184,7 @@ function negatableFlag(values, name) {
  * Where envelope-derived source ids meet the engine; a break here silently
  * un-wires `--tickets` superseding.
  *
- * @param {object} values
  * @param {ReturnType<typeof resolveInputPaths>} paths
- * @param {object|null} planContextEnvelope
- * @returns {object}
  */
 export function buildPersistOptions(values, paths, planContextEnvelope) {
   const source = resolveSourceTicketIds({
@@ -265,7 +247,6 @@ async function runPersistInvocation({
  *
  * @param {{ values: object, config: object, provider: object,
  *   artifacts: object, metricsSince: string }} args
- * @returns {Promise<object>} the persist result, plus a `chain` receipt.
  */
 export async function runPersistChain({
   values,
@@ -309,10 +290,6 @@ export async function runPersistChain({
 
 /**
  * Ordered union, deduped by serialized content.
- *
- * @param {unknown} first
- * @param {unknown} second
- * @returns {unknown[]}
  */
 function mergeEvidence(first, second) {
   const merged = [];
@@ -329,10 +306,6 @@ function mergeEvidence(first, second) {
   return merged;
 }
 
-/**
- * @param {object} values
- * @returns {boolean} `true` to run the gates and then persist.
- */
 export function shouldChainPersist(values) {
   return values?.['dry-run'] !== true;
 }
@@ -340,10 +313,6 @@ export function shouldChainPersist(values) {
 /**
  * Attach the plan-metrics roll-up for this invocation. The Epic-less (`null`)
  * ledger is shared by every plan run, so `since` scopes it to this one.
- *
- * @param {object} result Mutated in place with `planMetrics`.
- * @param {object} config
- * @param {string} since ISO-8601 instant this invocation started.
  */
 async function attachPlanMetrics(result, config, since) {
   try {

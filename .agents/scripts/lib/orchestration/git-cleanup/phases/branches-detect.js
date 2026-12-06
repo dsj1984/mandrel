@@ -1,12 +1,9 @@
 /**
  * Branch-reap detection signals beyond the PR probe, and the remote-only walk.
- *
- * @module lib/orchestration/git-cleanup/phases/branches-detect
  */
 
 import { classifyLatestPr } from './git-probes.js';
 
-/** Fields a planner verdict forwards onto its `skipped[]` entry. */
 const SKIP_DETAIL_FIELDS = ['prNumber', 'tipSha', 'mergedSha', 'detail'];
 
 export function skipEntryFromVerdict(branch, verdict) {

@@ -1,9 +1,8 @@
 /**
- * lib/audit-suite/__tests__/lens-contract.test.js — the suite-wide findings
- * contract conformance gate (Story #4625, recomposed under Story #4665).
+ * The suite-wide findings contract conformance gate.
  *
  * Every non-retired audit lens report must be machine-visible to the
- * `audit-to-stories` pipeline. Under Story #4665 the shared finding-block
+ * `audit-to-stories` pipeline. The shared finding-block
  * skeleton, severity scale, self-cross-check, and execution strategy are
  * single-sourced into `helpers/audit-lens-core.md`, and each lens carries only
  * its own frontmatter, preamble, `{{changedFiles}}` fence, and lens-specific
@@ -36,12 +35,6 @@ import {
   parseAuditReport,
 } from '../../audit-to-stories/parse-audit-md.js';
 
-/**
- * Registered exemption list for the findings-contract gate (Story #4625). A
- * retired lens keeps its `audit-<lens>.md` workflow for history but is exempt
- * from the unified contract; `audit-lighthouse` is retired wholesale by the
- * accessibility Story.
- */
 const RETIRED_LENSES = Object.freeze(['lighthouse']);
 const isRetiredLens = (lens) => RETIRED_LENSES.includes(lens);
 
@@ -58,7 +51,7 @@ const WORKFLOWS_DIR = path.resolve(
 const HELPERS_DIR = path.join(WORKFLOWS_DIR, 'helpers');
 const CORE_HELPER = path.join(HELPERS_DIR, 'audit-lens-core.md');
 
-/** Helpers absorbed into `audit-lens-core.md` (Story #4665) and deleted. */
+/** Helpers absorbed into `audit-lens-core.md` and deleted. */
 const ABSORBED_HELPERS = Object.freeze([
   'audit-severity-scale.md',
   'audit-self-check.md',
@@ -70,10 +63,6 @@ const DIMENSION_KEYS = ['dimension', 'category', 'area', 'type'];
 
 const NON_RETIRED_LENSES = AUDIT_LENSES.filter((lens) => !isRetiredLens(lens));
 
-/**
- * @param {string} lens
- * @returns {string} raw `audit-<lens>.md` markdown.
- */
 function readLens(lens) {
   return fs.readFileSync(path.join(WORKFLOWS_DIR, `audit-${lens}.md`), 'utf8');
 }
@@ -82,9 +71,6 @@ function readLens(lens) {
  * Extract the fenced ```markdown report-template block that contains the
  * `## Detailed Findings` section — the exact finding-block skeleton the core
  * mandates and every lens composes onto.
- *
- * @param {string} md
- * @returns {string|null}
  */
 function extractReportTemplate(md) {
   const lines = md.split(/\r?\n/);
@@ -164,8 +150,7 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
   });
 
   it('documents the severity scale, self-cross-check, severity order and the Acceptance signal field', () => {
-    // Story #4877: all five canonical levels. The four-level list this
-    // replaces omitted `info`, so a lens had no sanctioned way to grade a
+    // All five canonical levels: without `info`, a lens had no sanctioned way to grade a
     // below-Low finding and improvised words the parser resolves to no
     // severity — dropping the finding from every severity-filtered run.
     assert.match(
@@ -177,7 +162,7 @@ describe('audit-lens-core shared contract (Story #4665)', () => {
       coreTemplate.includes('**Acceptance signal:**'),
       'core skeleton has no Acceptance signal field',
     );
-    // Story #5569: the per-finding Agent Prompt was retired — nothing read it
+    // The per-finding Agent Prompt was retired — nothing read it
     // that the Recommendation did not already carry.
     assert.ok(
       !coreTemplate.includes('Agent Prompt'),
@@ -389,7 +374,6 @@ describe('audit-performance lens rework (Story #4631)', () => {
       /profile/i.test(md) && /inapplicable/i.test(md),
       'performance lens does not branch on repo profile / declare inapplicable dimensions',
     );
-    // Web-only dimension must be gated, not universal.
     assert.ok(
       /web only/i.test(md),
       'performance lens does not gate the payload/bundle dimension to web repos',

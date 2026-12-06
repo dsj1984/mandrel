@@ -9,10 +9,6 @@
 
 import { auditLabelsPerStory } from './audit-attribution.js';
 
-/**
- * @param {object|null} envelope
- * @returns {boolean}
- */
 function seedWasTruncated(envelope) {
   return (envelope?.truncated ?? []).some((t) => t?.field === 'seed');
 }
@@ -49,7 +45,6 @@ export function resolveSeedProvenance(envelope) {
  * the labels of the findings stamped on its body.
  *
  * @param {Array<object>} stories
- * @param {string} [provenanceSource]
  * @returns {Array<object>}
  */
 export function withAuditLabels(stories, provenanceSource) {

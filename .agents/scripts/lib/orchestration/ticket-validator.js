@@ -128,13 +128,6 @@ function makeMemoizedGitRunner(runner) {
  * Warn (never refuse) on Story-referenced code paths absent at the base —
  * goal / acceptance / verify code-asset paths and every backticked path in
  * `## Context`: narrative paths are prose, not a contract to enforce.
- *
- * @param {object}   opts
- * @param {object[]} opts.tickets
- * @param {string}   opts.baseBranchRef
- * @param {Function} [opts.gitRunner]
- * @param {string}   [opts.cwd]
- * @returns {string[]} One warning line per missing reference, empty when clean.
  */
 export function validateAcFreshness({
   tickets,
@@ -185,11 +178,6 @@ function renderMissLine({ slug, path }, baseBranchRef) {
  * path absent at base), `warnings` (demoted footprint probes) and
  * `normalizations` (`refactors-existing`→`creates` rewrites).
  *
- * @param {object[]}                   tickets
- * @param {object}                     [opts]
- * @param {string}                     [opts.baseBranchRef] - Enables the base-branch probes.
- * @param {Function}                   [opts.gitRunner]
- * @param {string}                     [opts.cwd]
  * @returns {object[] & { findings: object[], errors: string[], warnings: string[], normalizations: object[] }}
  */
 
@@ -216,7 +204,6 @@ function indexTicketsBySlug(tickets) {
   return { ticketBySlug, stories, slugAdjacency };
 }
 
-/** Every ticket must be `type: "story"`, and at least one must exist. */
 function assertAllTicketsAreStories({ tickets, stories }) {
   const nonStories = (tickets ?? []).filter((t) => t.type !== 'story');
   if (nonStories.length > 0) {
@@ -262,9 +249,6 @@ const FAILING_EXIT_RE = /\bexit\s+(?:[1-9]\d*|\$\?)/;
  * True when a verify command can exit 0 after its check failed: a failure
  * branch that discards status, or a loop (status = last iteration's) with no
  * failing `exit`. Quoted strings are ignored. `|| echo …` passes on purpose.
- *
- * @param {string} entry
- * @returns {boolean}
  */
 function discardsExitStatus(entry) {
   const code = String(entry ?? '').replace(QUOTED_RE, "''");
@@ -285,10 +269,6 @@ function assertVerifyKeepsExitStatus({ stories }) {
   );
 }
 
-/**
- * @param {object[]} stories
- * @returns {string[]}
- */
 function collectMissingVerifyWarnings(stories) {
   return (stories ?? [])
     .filter((s) => !Array.isArray(s?.verify) || s.verify.length === 0)
@@ -306,7 +286,6 @@ function collectMissingVerifyWarnings(stories) {
  * Story owning nothing. Absent is valid (inherits the seed-wide union).
  *
  * @param {{ stories: object[] }} args
- * @throws {Error} naming each malformed field.
  */
 function assertStoryProvenanceShape({ stories }) {
   const violations = [];
@@ -434,7 +413,6 @@ export function validateAndNormalizeTickets(tickets, opts = {}) {
   return tickets;
 }
 
-// Internal helpers exposed for unit tests; not part of the public surface.
 export const _internal = {
   assertStoryBodiesParse,
   indexTicketsBySlug,

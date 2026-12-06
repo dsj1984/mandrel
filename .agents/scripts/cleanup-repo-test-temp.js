@@ -30,8 +30,6 @@ function isReservedTestEpicTempDirName(name) {
 }
 
 /**
- * @param {object} [opts]
- * @param {string} [opts.repoRoot=process.cwd()]
  * @returns {{ skipped: boolean, removed: string[] }}
  */
 export function cleanupRepoTestTempArtifacts({

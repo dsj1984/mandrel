@@ -30,7 +30,6 @@ const CLOSE_EVENTS = Object.freeze({
 /**
  * The session-title.js command a close terminal envelope carries.
  *
- * @param {object | null | undefined} config resolved config
  * @param {{ status?: string, storyId?: number | null }} terminal
  * @returns {string | null} null when titles are off or the status has no stage
  */
@@ -84,8 +83,6 @@ export async function emitTerminal({
 }
 
 /**
- * @param {number} storyId
- * @param {string} reason
  * @returns {{ storyId: number, standalone: true, action: 'noop', reason: string }}
  */
 function noopResult(storyId, reason) {
@@ -211,27 +208,19 @@ function deferredGates(validationGates) {
  * Derived from the review's degradation kinds, never the bare `degraded` flag;
  * `skipped` when this run reviewed nothing (an already-merged PR).
  *
- * @param {object|null} reviewOverride
  * @param {ReadonlyArray<object>} [reviewDegradations]
- * @param {boolean} [reviewSkipped]
- * @returns {string}
  */
 function codeReviewGate(reviewOverride, reviewDegradations, reviewSkipped) {
   if (isUnreviewed(reviewOverride, reviewSkipped)) return 'skipped';
   return reviewGateValue(reviewDegradations, { overridden: !!reviewOverride });
 }
 
-/**
- * @param {object|null} reviewOverride
- * @param {boolean} [reviewSkipped]
- */
 const isUnreviewed = (reviewOverride, reviewSkipped) =>
   !reviewOverride && !!reviewSkipped;
 
 /**
  * @param {{ skipValidation?: boolean, skipSync?: boolean }} options
  * @param {Record<string, string>|null} validationGates
- * @param {object|null} reviewOverride
  * @param {ReadonlyArray<object>} [reviewDegradations]
  * @param {{ reviewSkipped?: boolean }} [review]
  * @returns {Record<string, string>}
@@ -261,7 +250,6 @@ export function closeEnvelopeGates(
  * direct-merged? Observation only, never intent.
  *
  * @param {{ waitOutcome?: object|null, directMerged?: boolean }} args
- * @returns {boolean}
  */
 export function deriveObservedMerge({
   waitOutcome = null,
@@ -320,10 +308,6 @@ export function closeResult({
   };
 }
 
-/**
- * @param {number} startedAtMs
- * @returns {number}
- */
 export function elapsedSecondsSince(startedAtMs) {
   return Math.round((Date.now() - startedAtMs) / 1000);
 }

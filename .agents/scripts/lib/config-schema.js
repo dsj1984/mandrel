@@ -2,7 +2,6 @@
 
 // Shell-injection constants live in config-schema-shared.js so the settings
 // schema file can import them without pulling this module's AJV bundle.
-// Re-exported here for backward-compatible import paths.
 export { SHELL_INJECTION_RE_STRICT } from './config-schema-shared.js';
 
 // The full agentrc schema lives in its own module to keep this file under

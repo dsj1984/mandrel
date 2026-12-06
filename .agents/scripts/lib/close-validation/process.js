@@ -68,10 +68,6 @@ const BIOME_NO_FILES_PROCESSED =
  */
 const MARKER_PROBE_TAIL_LINES = 32;
 
-/**
- * @param {string} output - Combined stdout/stderr.
- * @returns {boolean}
- */
 export function isBiomeNoFilesProcessed(output) {
   return (
     typeof output === 'string' && output.includes(BIOME_NO_FILES_PROCESSED)
@@ -91,8 +87,6 @@ export function isBiomeNoFilesProcessed(output) {
  * as three figures, and both reach `onLockEvent` as structured events. Each child leads its own process group so a timeout,
  * abort or parent signal kills its workers too.
  *
- * @param {string} cmd
- * @param {string[]} args
  * @param {{ cwd: string, signal?: AbortSignal, gateName?: string, log?: (m: string) => void, env?: Record<string, string>, tolerateNoFilesProcessed?: boolean, retainFailureRows?: boolean, fullSuiteLock?: boolean, timeoutMs?: number, lockOptions?: object, onLockEvent?: (event: object) => void, skipIfSatisfied?: () => {status: number}|undefined, spawnImpl?: typeof spawn }} opts
  * @returns {Promise<{ status: number, failureRows?: string[] }>}
  */
@@ -130,8 +124,6 @@ function refusedGateStatus() {
 }
 
 /**
- * @param {string} cmd
- * @param {string[]} args
  * @param {Parameters<typeof defaultGateRunner>[2]} opts
  * @param {{ lockWaitMs?: number }} [lock] How long the full-suite lock queued it.
  * @returns {Promise<{ status: number }>}
@@ -168,9 +160,6 @@ function spawnGate(cmd, args, opts, lock) {
  * last) so every gate and its `npm run` grandchildren resolve the worktree's
  * `.agentrc.json`, not the config of the checkout holding the scripts.
  *
- * @param {string} cmd
- * @param {string[]} args
- * @param {string} cwd
  * @param {Record<string, string>} [env]
  */
 function spawnGateChild(cmd, args, cwd, env, spawnImpl = spawn) {

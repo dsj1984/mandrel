@@ -38,8 +38,6 @@ import {
 let _runUpwardCascade = async () => {};
 
 /**
- * Called once by `state.js` at module-evaluation time.
- *
  * @param {(provider: object, ticketId: number, opts: object) => Promise<void>} runner
  */
 export function registerCascadeRunner(runner) {
@@ -56,7 +54,6 @@ export function registerCascadeRunner(runner) {
  */
 let _defaultNotify = null;
 
-/** @param {Function|null} notifier */
 export function registerDefaultNotifier(notifier) {
   _defaultNotify = typeof notifier === 'function' ? notifier : null;
 }
@@ -67,18 +64,10 @@ export function registerDefaultNotifier(notifier) {
  */
 const _columnSyncRegistry = new WeakMap();
 
-/**
- * @param {object} provider
- */
 export function _resetColumnSyncCache(provider) {
   _columnSyncRegistry.delete(provider);
 }
 
-/**
- * @param {string} newState - Target `agent::*` label.
- * @returns {string} The validated newState, returned for fluent reuse.
- * @throws {Error} when `newState` is not a recognised state label.
- */
 function validateTransitionInputs(newState) {
   if (!ALL_STATES.includes(newState)) {
     throw new Error(`Invalid state: ${newState}`);
@@ -100,10 +89,7 @@ const OBSERVED_STATES = Object.values(AGENT_LABELS);
  * provider's label merge reuses it instead of its own read. Returns `null`
  * on transient failure.
  *
- * @param {object} provider
  * @param {{ ticketSnapshot?: object|null }} opts
- * @param {number} ticketId
- * @returns {Promise<object|null>}
  */
 async function loadTicketSnapshot(provider, opts, ticketId) {
   if (opts.ticketSnapshot) return opts.ticketSnapshot;
@@ -156,9 +142,6 @@ function columnSyncFor(provider, _makeColumnSync, config) {
  * board failure never blocks the label transition; the outcome is returned.
  * An injected `_makeColumnSync` bypasses the registry.
  *
- * @param {object} provider
- * @param {number} ticketId
- * @param {string} newState
  * @param {(opts: object) => { sync: (id: number, labels: string[]) => Promise<object> }} [_makeColumnSync]
  * @returns {Promise<{ status: string, reason?: string, column?: string, detail?: string }>}
  */
@@ -280,11 +263,7 @@ async function notifyTransition(provider, ticketId, ctx) {
  * Awaited, not fire-and-forget: CLI entry points `process.exit` as soon as
  * `main` resolves, which would drop a pending append. The emitters never throw.
  *
- * @param {number} ticketId
- * @param {string|null} fromState  Prior state label, or null.
- * @param {string} newState
  * @param {{ config?: object }} opts
- * @returns {Promise<void>}
  */
 async function emitBlockedFriction(ticketId, fromState, newState, opts) {
   if (newState === STATE_LABELS.BLOCKED) {
@@ -388,8 +367,6 @@ export async function transitionTicketState(
  * Toggle `- [ ] #N` ↔ `- [x] #N` in the parent's body.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId - ID of parent ticket
- * @param {number} subIssueId - ID of child ticket
  * @param {{ checked: boolean }} opts
  */
 export async function toggleTasklistCheckbox(
@@ -429,9 +406,7 @@ export async function toggleTasklistCheckbox(
  * read sees it.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId
  * @param {'progress'|'friction'|'notification'} type
- * @param {string} payload
  * @returns {Promise<unknown>} The provider's `postComment` result (may be
  *   `undefined`; treat any id as best-effort).
  */

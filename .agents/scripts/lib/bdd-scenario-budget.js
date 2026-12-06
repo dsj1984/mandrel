@@ -46,8 +46,6 @@ export function capBddScenarios(scenarios, opts = {}) {
 
 /**
  * @param {Array<object>} list
- * @param {number} cut
- * @param {number} byteBudget
  * @returns {null | { droppedScenarios: number, note: string }}
  */
 function describeTruncation(list, cut, byteBudget) {

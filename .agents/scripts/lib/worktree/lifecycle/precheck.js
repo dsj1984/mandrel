@@ -1,6 +1,4 @@
 /**
- * worktree/lifecycle/precheck.js
- *
  * The "is the tree itself shaped for removal?" half of `isSafeToRemove`.
  * Owns the defensive guard cascade — missing path, dirty index, detached
  * HEAD, rev-parse failure — and returns `{ safe, reason, branch? }`. The
@@ -28,9 +26,7 @@ import fs from 'node:fs';
  *   the path is missing, so the caller can short-circuit the rest of the
  *   pipeline).
  * @property {string} [branch]
- *   Only set on `safe: true` from a normal (not path-missing) check —
- *   carries the worktree's current branch name so the reachability gate
- *   can grep the Epic log for the matching merge commit.
+ *   Only set on `safe: true` from a normal (not path-missing) check.
  */
 
 /**
@@ -40,8 +36,6 @@ import fs from 'node:fs';
  * gate. Every other failure mode is reported as `safe: false` with a
  * machine-readable `reason`.
  *
- * @param {object} ctx
- * @param {string} wtPath
  * @returns {PrecheckResult}
  */
 export function checkLocalSafety(ctx, wtPath) {
@@ -56,13 +50,6 @@ export function checkLocalSafety(ctx, wtPath) {
 }
 
 /**
- * Predicate: does `git status --porcelain` come back clean? Returns
- * `{ safe: true }` when the worktree has no uncommitted edits, or
- * `{ safe: false, reason }` for either a status-command failure or a
- * non-empty status output.
- *
- * @param {object} ctx
- * @param {string} wtPath
  * @returns {{safe: boolean, reason?: string}}
  */
 export function checkWorktreeDirty(ctx, wtPath) {
@@ -77,14 +64,9 @@ export function checkWorktreeDirty(ctx, wtPath) {
 }
 
 /**
- * Predicate: read the worktree's current branch via
- * `git rev-parse --abbrev-ref HEAD`. Returns the branch name on success,
- * or a `{ safe: false, reason }` envelope when the command fails or HEAD
- * is detached. The detached-HEAD case is treated as unsafe because the
+ * The detached-HEAD case is treated as unsafe because the
  * branch identity is the lookup key the reachability gate needs.
  *
- * @param {object} ctx
- * @param {string} wtPath
  * @returns {{safe: boolean, reason?: string, branch?: string}}
  */
 export function readWorkingBranch(ctx, wtPath) {

@@ -36,10 +36,6 @@ const OPERATOR_MERGE_ARM_REASONS = Object.freeze([
   'disabled-by-policy-strict',
 ]);
 
-/**
- * @param {string|null|undefined} reason
- * @returns {boolean}
- */
 export function isOperatorMergeReason(reason) {
   return OPERATOR_MERGE_ARM_REASONS.includes(reason);
 }
@@ -67,10 +63,6 @@ export function closeArmedPr(pr) {
 const LOCAL_CLEANUP_FAILURE =
   /cannot delete branch[^\n]*used by worktree|failed to delete (?:the )?local branch/i;
 
-/**
- * @param {string|undefined|null} stderr
- * @returns {boolean}
- */
 function isLocalCleanupOnlyFailure(stderr) {
   return LOCAL_CLEANUP_FAILURE.test(String(stderr ?? ''));
 }
@@ -80,9 +72,6 @@ function isLocalCleanupOnlyFailure(stderr) {
  * the repo disallows it, or the PR is already clean with nothing to queue
  * behind (`enablePullRequestAutoMerge` "clean status"). Both are safe to
  * retry as a direct squash-merge; any other failure keeps blocking.
- *
- * @param {string|undefined|null} stderr
- * @returns {boolean}
  */
 function isAutoMergeUnavailable(stderr) {
   const text = String(stderr ?? '').toLowerCase();
@@ -217,10 +206,6 @@ function armedOutcome(result) {
     : { enabled: true };
 }
 
-/**
- * `--auto --squash --delete-branch`, falling back to a direct squash-merge
- * only when native auto-merge is unavailable.
- */
 async function armNativeAutoMerge({ exec, prNumber, armCwd, sleepFn }) {
   try {
     const result = await retryTransient(
@@ -329,7 +314,6 @@ function makeDefaultGhAutoMergeRunner(gh) {
  * Native auto-merge waits on REQUIRED contexts only, so mandrel must refuse
  * to arm over a red advisory gate itself.
  *
- * @param {object} args
  * @returns {Promise<{ blocked: boolean, blockingRuns?: Array<object>, reason?: string }>}
  */
 async function readAdvisoryProbe({ prNumber, gh }) {
@@ -393,7 +377,6 @@ async function disableNativeAutoMerge({ ref, gh, progress }) {
 }
 
 /**
- * @param {string} detail The operator-legible `gh` failure line.
  * @returns {{ disarmed: boolean, alreadyUnarmed: boolean, detail: string }}
  */
 function classifyDisarmFailure(detail) {
@@ -458,10 +441,8 @@ async function evaluateAdvisoryGate({
   };
 }
 
-/** The fields every standing arm reports. */
 const ARMED = Object.freeze({ autoMergeEnabled: true, autoMergeReason: null });
 
-/** How each kind of standing arm reports, and the outcome it returns. */
 const ARMED_REPORTS = Object.freeze({
   mergeOnGreen: ({ result, prNumber }) => [
     `↪ The CCR auto-merge route refused PR #${prNumber} (${result.reason || 'no detail'}) — ` +
@@ -510,8 +491,6 @@ function armedKind(result) {
 }
 
 /**
- * Report an arm that stood, naming how it will land.
- *
  * @returns {{ autoMergeEnabled: true, autoMergeReason: string|null, localCleanupDeferred: boolean, directMerged?: boolean, mergeQueue?: boolean }}
  */
 function reportArmed({ result, prNumber, progress }) {

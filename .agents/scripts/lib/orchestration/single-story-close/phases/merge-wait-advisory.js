@@ -19,7 +19,6 @@ import { describeFailures, failureOfRun } from './merge-wait-render.js';
  * fresh verdict from the stale pre-rerun snapshot.
  *
  * @param {{name?: string|null, runId?: number, completedAt?: string}} run
- * @returns {string}
  */
 function advisoryRunSignature(run) {
   return `${run?.name ?? '(unnamed)'}@${run?.runId ?? 'no-run'}#${run?.completedAt ?? 'no-stamp'}`;
@@ -122,7 +121,6 @@ async function rerunAdvisoryRuns({ blockingRuns, gh, ghTimeoutMs, progress }) {
  * fails fast as `checks-failed` and never reaches the rerun path.
  *
  * @param {{ remaining: number }} rerunState
- * @returns {number}
  */
 function advisoryRerunsLeft(rerunState) {
   return isRerunPermitted({ required: false }) ? rerunState.remaining : 0;

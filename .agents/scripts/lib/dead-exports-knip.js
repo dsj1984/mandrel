@@ -68,10 +68,6 @@ function parseKnipStdout(stdout) {
   }
 }
 
-/**
- * @param {string} filePath
- * @returns {unknown}
- */
 export function readKnipOutput(filePath) {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
@@ -108,7 +104,6 @@ function extractDeadFileNames(issue, fallbackFile) {
  * Accepts `name` or the older `symbol` field.
  *
  * @param {{ exports?: unknown }} issue
- * @returns {string[]}
  */
 function extractDeadExportSymbols(issue) {
   const entries = Array.isArray(issue.exports) ? issue.exports : [];

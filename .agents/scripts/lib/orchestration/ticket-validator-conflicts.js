@@ -5,9 +5,6 @@ import { computeStoryReachability } from './story-reachability.js';
 /**
  * Parse a serialized string body so the passes see the production shape. An
  * unparseable string yields `body: null` rather than throwing mid-validation.
- *
- * @param {object} story
- * @returns {object} A shallow clone of `story` with a structured `body`.
  */
 function normalizeStoryBody(story) {
   const body = story?.body;
@@ -58,10 +55,6 @@ function storySlugOf(story) {
   return story.slug;
 }
 
-/**
- * `Map<path, Array<{storySlug, taskSlug}>>`; `taskSlug` is the Story's own
- * slug, kept for shape compatibility.
- */
 function indexProducers(stories) {
   const producers = new Map();
   for (const story of stories) {
@@ -111,8 +104,6 @@ function computeSharedEditorFindings(producers, reach, severity) {
 }
 
 /**
- * @param {object}    input
- * @param {object[]}  input.stories
  * @returns {ConflictFinding[]}
  */
 export function computeConflictFindings({ stories } = {}) {
@@ -144,9 +135,6 @@ export function computeAssembledConflictFindings({ stories } = {}) {
  * Lets the post-assembly pass report only genuinely new findings.
  * The separator is written as the `\u0000` escape and never as a raw byte — a
  * literal NUL would make git classify this file as binary and drop its diffs.
- *
- * @param {object} finding
- * @returns {string}
  */
 export function conflictFindingKey(finding) {
   return [
@@ -164,7 +152,6 @@ export function conflictFindingKey(finding) {
 /** SSOT for which finding kinds are cross-Story conflicts. */
 export const CONFLICT_KINDS = Object.freeze(new Set(['shared-editor']));
 
-/** Every finding is soft now; the name survives for its importers. */
 export function renderHardConflictError(finding) {
   if (finding.kind === 'shared-editor') {
     const stories = finding.storySlugs.map((s) => `"${s}"`).join(', ');

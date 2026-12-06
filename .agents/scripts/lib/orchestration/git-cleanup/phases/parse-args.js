@@ -1,9 +1,3 @@
-/**
- * Argv parser for the git-cleanup CLI.
- *
- * @module lib/orchestration/git-cleanup/phases/parse-args
- */
-
 import { parseArgs } from 'node:util';
 
 const CLI_OPTIONS = {

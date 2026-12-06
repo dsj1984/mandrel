@@ -3,16 +3,10 @@
  * For a sweep the Epic is the default (shared provenance), declinable at the
  * HITL stop; adoption of an existing Epic is named first so a repeat sweep
  * does not open a second container.
- *
- * @module lib/audit-to-stories/epic-grouping-directive
  */
 
 import { EPIC_SUGGESTION_THRESHOLD } from '../orchestration/plan-persist/epic-ops.js';
 
-/**
- * @param {unknown[]} groups The proposed Stories (only the count is read).
- * @returns {string} Markdown paragraph(s).
- */
 export function formatEpicGrouping(groups) {
   const count = Array.isArray(groups) ? groups.length : 0;
   if (count < EPIC_SUGGESTION_THRESHOLD) {

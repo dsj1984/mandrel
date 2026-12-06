@@ -1,8 +1,6 @@
 /**
  * Head-vs-base compare stage of check-baselines: scope, base read, per-kind
  * classifier, tolerance.
- *
- * @module lib/orchestration/check-baselines/phases/compare
  */
 
 import { decodeEnvelope } from '../../../baselines/codec.js';
@@ -75,7 +73,6 @@ function readBaseBaselinePayload(scope, kind, gateBlock, cwd) {
   }
 }
 
-/** Git renames since the base ref, keyed by canonical baseline path. */
 function canonicalRenames(ref, cwd) {
   const out = new Map();
   for (const [to, from] of readRenamesFromGit(ref, { cwd })) {
@@ -176,7 +173,6 @@ function regressionExceedsTolerance(reg, threshold, kindModule) {
   return magnitudes.length === 0 || magnitudes.some((m) => m >= threshold);
 }
 
-/** The positive absolute threshold, or `null` when tolerance is off. */
 function absoluteThreshold(tolerance) {
   if (tolerance?.kind !== 'absolute') return null;
   const threshold = Number(tolerance.value);

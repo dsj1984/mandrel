@@ -33,9 +33,6 @@ export function runGhOrThrow(args, opts, runner) {
   return out;
 }
 
-/**
- * @returns {number}
- */
 export function getSpawnCount() {
   return _spawnCount;
 }
@@ -121,9 +118,6 @@ export class GhGraphqlError extends GhExecError {
 /**
  * Message plus the last stderr line — where `gh` prints the actionable
  * reason, which the classified message omits.
- *
- * @param {unknown} err
- * @returns {string}
  */
 export function describeGhFailure(err) {
   const message = String(err?.message ?? err ?? 'unknown error');
@@ -136,12 +130,6 @@ export function describeGhFailure(err) {
 }
 
 /**
- * @param {object} ctx
- * @param {string} [ctx.stderr]
- * @param {number|null} [ctx.code]
- * @param {string[]} [ctx.args]
- * @param {string} [ctx.stdout]
- * @param {Error}  [ctx.spawnError]
  * @returns {GhExecError}
  */
 /**
@@ -246,11 +234,6 @@ export function classify({
 const BROKEN_PIPE_CODES = new Set(['EPIPE', 'EOF']);
 
 /**
- * @param {object} opts
- * @param {string[]} opts.args
- * @param {string} [opts.input]
- * @param {number} [opts.timeoutMs]
- * @param {Function} [opts.spawnImpl]
  * @returns {Promise<object|{stdout:string,stderr:string,code:number}>}
  *   Parsed JSON when `args` contains `--json`, else the raw envelope.
  */
@@ -403,8 +386,6 @@ export function setGraphqlAvailability(verdict) {
 /**
  * Synchronous read for callers that cannot await: true only once the latch
  * has settled on `unavailable`.
- *
- * @returns {boolean}
  */
 export function prSurfaceUsesRest() {
   return transportForVerdict(graphqlLatch) === 'rest';
@@ -425,7 +406,6 @@ export async function prTransportOf(facade) {
 /**
  * Typed `gh` facade over an `exec` implementation (tests inject a fake).
  *
- * @param {Function} execImpl
  * @param {object} [defaultExecOpts] — per-call options win.
  * @param {{ lazyProbe?: boolean }} [transportOpts] `lazyProbe`: probe GraphQL
  *   on first PR-surface use when nothing seeded the latch. Defaults on for the
@@ -437,15 +417,6 @@ export function createGh(
   { lazyProbe = execImpl === exec } = {},
 ) {
   const execWithDefaults = (opts) => execImpl({ ...defaultExecOpts, ...opts });
-  /**
-   * @param {object} opts
-   * @param {string} [opts.method='GET']
-   * @param {string} opts.endpoint
-   * @param {object} [opts.body]          Written to stdin via --input -.
-   * @param {string[]} [opts.fields]      Projected as `--jq .a,.b`.
-   * @param {boolean} [opts.paginate]
-   * @param {object}  [opts.execOpts]
-   */
   function api({
     method = 'GET',
     endpoint,
@@ -597,7 +568,6 @@ const GRAPHQL_PROBE_TIMEOUT_MS = 15_000;
  * arrives as a 403 but says nothing about reachability, so it is matched
  * before the bare 403.
  *
- * @param {unknown} err
  * @returns {{ verdict: 'available'|'unavailable'|'auth-failed', reason: string }}
  */
 function classifyGraphqlProbeFailure(err) {
@@ -661,7 +631,6 @@ export async function probeGraphqlAvailability({ ghFacade = gh } = {}) {
 
 /**
  * @param {{ verdict?: string, detail?: string|null }} probe
- * @returns {string}
  */
 export function describeGraphqlPreflight({ verdict, detail } = {}) {
   const suffix = detail ? ` (gh said: ${detail})` : '';

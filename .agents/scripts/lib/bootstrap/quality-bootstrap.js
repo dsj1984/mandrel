@@ -2,8 +2,6 @@
  * Idempotent, additive installer for the quality-gates surface: guardrails
  * helper, pre-commit hook, npm scripts, config defaults, baseline merge
  * driver, and pruning the retired `baselines/epic/` tree.
- *
- * @module bootstrap/quality-bootstrap
  */
 
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
@@ -15,7 +13,6 @@ import { isObject } from '../json-utils.js';
 import { ensureBaselineMergeDriver } from './baseline-merge-driver.js';
 import { readJsonIfExists, writeJson } from './json-io.js';
 
-/** The framework's own pre-commit body. */
 const FRAMEWORK_PRE_COMMIT = `node scripts/check-version-sync.js
 npx lint-staged
 # Story #1395 / Epic #1386: catch MI/CRAP drift at git-commit time so the
@@ -53,11 +50,6 @@ export const QUALITY_NPM_SCRIPTS = Object.freeze({
   'quality:watch': 'node .agents/scripts/quality-watch.js',
 });
 
-/**
- * @param {object} ctx
- * @param {string} ctx.projectRoot
- * @param {string} [ctx.frameworkRoot] - Defaults to `<projectRoot>/.agents`.
- */
 function ensureGuardrailsHelper(ctx) {
   const projectRoot = ctx.projectRoot;
   const target = path.join(
@@ -89,8 +81,6 @@ function ensureGuardrailsHelper(ctx) {
  * Create the hook when absent; an existing hook without the marker is never
  * overwritten — `custom-hook-skip` hands the operator the snippet to merge.
  *
- * @param {object} ctx
- * @param {string} ctx.projectRoot
  * @param {'framework'|'downstream'} [ctx.variant='downstream']
  */
 function ensurePreCommitHook(ctx) {
@@ -160,10 +150,6 @@ function ensureQualityNpmScripts(ctx) {
  * default-equal write would be flagged `[REDUNDANT]` by sync-agentrc.
  * Default-equal keys are reported in `skippedKeys`. Mutates `target`.
  *
- * @param {object} target
- * @param {object} defaults
- * @param {unknown} frameworkDefaults — resolved defaults at the seed root.
- * @param {string} prefix — dotted path under construction.
  * @param {{ addedKeys: string[], skippedKeys: string[] }} [out]
  */
 function mergeMissingKeys(
@@ -255,8 +241,6 @@ const LEGACY_EPIC_BASELINES_RELPATH = 'baselines/epic';
  * --ignore-unmatch` stages it when tracked and no-ops otherwise; the caller
  * commits the delta.
  *
- * @param {object} ctx
- * @param {string} ctx.projectRoot
  * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
  * @returns {{ action: 'absent'|'pruned', path: string, gitStatus?: number|null }}
  */
@@ -286,9 +270,6 @@ function pruneLegacyEpicBaselines(ctx) {
 }
 
 /**
- * @param {object} ctx
- * @param {string} ctx.projectRoot
- * @param {string} [ctx.frameworkRoot]
  * @param {'framework'|'downstream'} [ctx.variant]
  * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
  */

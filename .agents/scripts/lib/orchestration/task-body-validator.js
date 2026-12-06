@@ -16,9 +16,6 @@ import { FILE_ASSUMPTION_VALUES } from './file-assumption-enum.js';
 
 /**
  * Non-Stories and empty bodies are skipped; string bodies are NOT.
- *
- * @param {object} ticket
- * @returns {boolean}
  */
 function shouldSkipTicket(ticket) {
   if (!ticket) return true;
@@ -57,10 +54,6 @@ const CONTRACT_FIELDS = Object.freeze(['acceptance', 'verify']);
  * Fall back to top-level `acceptance[]` / `verify[]` (the preferred authoring
  * shape): assembly syncs them into the body only after validation. A
  * disagreeing body section is left to the sync, which fails closed.
- *
- * @param {object} ticket
- * @param {object} bodyObject
- * @returns {object} A copy of `bodyObject` with the contract fields resolved.
  */
 function resolveContractFieldsFromTopLevel(ticket, bodyObject) {
   const resolved = { ...bodyObject };
@@ -74,10 +67,6 @@ function resolveContractFieldsFromTopLevel(ticket, bodyObject) {
   return resolved;
 }
 
-/**
- * @param {object} ticket Story whose `body` passed `shouldSkipTicket`.
- * @returns {string[]}
- */
 export function validateTaskBodyShape(ticket) {
   const prefix = `Story "${ticket.title}" (${ticket.slug})`;
   const { body: parsed, error } = resolveStructuredBody(ticket);
@@ -111,9 +100,6 @@ export function isObjectPathEntry(entry) {
 
 /**
  * An object that is not a valid entry, so it gets a specific error message.
- *
- * @param {unknown} entry
- * @returns {boolean}
  */
 export function isMalformedObjectPathEntry(entry) {
   if (entry === null || typeof entry !== 'object') return false;
@@ -121,11 +107,6 @@ export function isMalformedObjectPathEntry(entry) {
   return true;
 }
 
-/**
- * @param {string} prefix
- * @param {unknown} rawChanges
- * @returns {string[]}
- */
 function collectChangesErrors(prefix, rawChanges) {
   const changes = Array.isArray(rawChanges) ? rawChanges : [];
   if (changes.length === 0) {
@@ -163,7 +144,6 @@ function collectChangesErrors(prefix, rawChanges) {
  * A bare `references[]` entry: a path string, or an object with no
  * assumption (the parser's shape for a bare bullet).
  *
- * @param {unknown} entry
  * @returns {string|null} The path, or `null` when the entry is not bare.
  */
 export function bareReferencePath(entry) {
@@ -171,27 +151,14 @@ export function bareReferencePath(entry) {
   return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
 }
 
-/**
- * @param {unknown} entry
- * @returns {unknown} The `path` of an assumption-less object, else `null`.
- */
 function bareObjectPath(entry) {
   return entry?.assumption == null ? entry?.path : null;
 }
 
-/**
- * @param {unknown} entry
- * @returns {boolean} A pinned `{ path, assumption }` object or a bare path.
- */
 function isValidReferenceEntry(entry) {
   return isObjectPathEntry(entry) || bareReferencePath(entry) !== null;
 }
 
-/**
- * @param {string} prefix
- * @param {unknown} rawReferences
- * @returns {string[]}
- */
 function collectReferencesErrors(prefix, rawReferences) {
   if (rawReferences === undefined || rawReferences === null) return [];
   if (!Array.isArray(rawReferences)) {
@@ -210,11 +177,6 @@ function collectReferencesErrors(prefix, rawReferences) {
   return errors;
 }
 
-/**
- * @param {string} prefix
- * @param {unknown} rawAcceptance
- * @returns {string[]}
- */
 function collectAcceptanceErrors(prefix, rawAcceptance) {
   const acceptance = Array.isArray(rawAcceptance) ? rawAcceptance : [];
   if (acceptance.length === 0) {
@@ -225,15 +187,6 @@ function collectAcceptanceErrors(prefix, rawAcceptance) {
   return [];
 }
 
-/**
- * @param {string} prefix
- * @param {unknown} rawVerify
- * @returns {string[]}
- */
-/**
- * @param {object[]} tickets
- * @returns {string[]}
- */
 export function collectTaskBodyErrors(tickets) {
   const errors = [];
   for (const ticket of tickets) {
@@ -243,10 +196,6 @@ export function collectTaskBodyErrors(tickets) {
   return errors;
 }
 
-/**
- * @param {object[]} tickets
- * @returns {object[]}
- */
 export function validateTaskBodies(tickets) {
   const errs = collectTaskBodyErrors(tickets);
   if (errs.length === 0) return tickets;

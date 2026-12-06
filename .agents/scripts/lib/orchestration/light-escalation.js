@@ -8,8 +8,6 @@
  * the backstop because its id drives the lease, branch, labels and commit
  * subjects.
  * Telemetry failure never changes a verdict.
- *
- * @module lib/orchestration/light-escalation
  */
 
 import { getStoryBranch, gitSpawn } from '../git-utils.js';
@@ -21,10 +19,6 @@ import {
 import { LIGHT_REFUSAL_CLASSES } from './light-suitability.js';
 import { recordStoryBlock } from './story-block.js';
 
-/**
- * @param {number} storyId
- * @returns {string}
- */
 function buildRecycleCommand(storyId) {
   return `/mandrel-plan ${storyId}`;
 }
@@ -32,9 +26,6 @@ function buildRecycleCommand(storyId) {
 /**
  * Uncommitted work is not a scope refusal: re-run the backstop after
  * committing rather than recycling a fine receipt.
- *
- * @param {number} storyId
- * @returns {string}
  */
 function buildRerunBackstopCommand(storyId) {
   return `node .agents/scripts/deliver-light.js --backstop --story ${storyId}`;
@@ -44,9 +35,6 @@ function buildRerunBackstopCommand(storyId) {
  * `--amends` (with or without a leading `#`) as an issue number, else `null`. The only
  * Story a gate-stage refusal can be attributed to (no receipt exists yet);
  * never fabricate one.
- *
- * @param {unknown} amends
- * @returns {number|null}
  */
 function normalizeAmendsId(amends) {
   const match = /^#?(\d+)$/.exec(String(amends ?? '').trim());
@@ -61,7 +49,6 @@ function normalizeAmendsId(amends) {
  *   amends?: unknown,
  *   recordFrictionFn?: typeof recordScopeFriction,
  * }} args
- * @returns {Promise<boolean>}
  */
 export async function recordGateRefusal({
   gate,
@@ -82,15 +69,12 @@ export async function recordGateRefusal({
 }
 
 /**
- * Record a blocked backstop as friction and return the next command.
- *
  * @param {{
  *   storyId: number,
  *   result: object,
  *   preservation?: ReturnType<typeof preserveRefusedWork>,
  *   recordFrictionFn?: typeof recordScopeFriction,
  * }} args
- * @returns {Promise<string>} The recycle command.
  */
 async function handleBlockedBackstop({
   storyId,
@@ -130,7 +114,6 @@ async function handleBlockedBackstop({
  *   provider?: object|(() => object),
  *   recordBlockFn?: typeof recordStoryBlock,
  * }} args
- * @returns {Promise<string>} The next command.
  */
 export async function blockAndRecycle({
   provider,
@@ -144,7 +127,6 @@ export async function blockAndRecycle({
   return next;
 }
 
-/** The `recordStoryBlock` args for a backstop scope refusal. */
 function scopeBlock({ provider, storyId, result, recycle }) {
   return {
     provider,
@@ -208,6 +190,8 @@ export function preserveRefusedWork({
 
 /**
  * Never throws; `false` when the signals surface is unavailable.
+ * `category` defaults to the unclassified bucket (gate refusals precede any
+ * diff).
  *
  * @param {{
  *   storyId?: number|null,
@@ -218,7 +202,6 @@ export function preserveRefusedWork({
  *   emitFn?: typeof emitRuntimeFriction,
  * }} args `category` defaults to the unclassified bucket (gate refusals
  *   precede any diff).
- * @returns {Promise<boolean>}
  */
 async function recordScopeFriction({
   storyId,

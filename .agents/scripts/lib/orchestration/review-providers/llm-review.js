@@ -18,15 +18,11 @@ import {
 } from './codex.js';
 import { probeClaudeCli } from './security-review.js';
 
-/** The delegate each CLI serves: what it probes and what it runs. */
 const DELEGATE_BY_CLI = Object.freeze({
   claude: { name: 'code-review', cli: 'claude', runs: 'claude --print' },
   codex: { name: 'codex', cli: 'codex', runs: 'codex exec' },
 });
 
-/**
- * @returns {Error}
- */
 export function buildLlmReviewUnavailableError() {
   return new Error(
     '[ReviewProviderFactory] codeReview provider "llm-review" found neither ' +
@@ -37,8 +33,6 @@ export function buildLlmReviewUnavailableError() {
 }
 
 /**
- * The first delegate whose CLI answers, or null.
- *
  * @param {{ probeClaudeFn?: () => boolean, probeCodexFn?: () => boolean }} [deps]
  * @returns {(typeof DELEGATE_BY_CLI)[keyof typeof DELEGATE_BY_CLI] | null}
  */
@@ -51,7 +45,6 @@ export function resolveLlmReviewDelegate(deps = {}) {
   return DELEGATE_BY_CLI[cli] ?? null;
 }
 
-/** The delegate's own preflight, when it declares one. */
 const preflightOf = (delegate) =>
   typeof delegate.preflight === 'function'
     ? { preflight: () => delegate.preflight() }

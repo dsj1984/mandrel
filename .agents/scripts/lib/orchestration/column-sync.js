@@ -30,10 +30,6 @@ export const LABEL_TO_COLUMN = Object.freeze({
   [AGENT_LABELS.DONE]: 'Done',
 });
 
-/**
- * `done` wins, then an in-flight label, then `blocked` (On Hold), then parking labels; `null` when no
- * `agent::*` label is present.
- */
 export function columnForLabels(labels) {
   const set = new Set(labels);
   if (set.has(AGENT_LABELS.DONE)) return 'Done';
@@ -75,7 +71,6 @@ async function getProjectItemId(provider, issueId, projectId) {
   return match?.id ?? null;
 }
 
-/** Push one Status option onto a board item. */
 async function updateStatusField(provider, meta, itemId, optionId) {
   await provider.graphql(
     `
@@ -130,10 +125,6 @@ export class ColumnSync {
     this._accessFailure = null;
   }
 
-  /**
-   * @param {number} issueId
-   * @param {string[]} labels
-   */
   async sync(issueId, labels) {
     const column = columnForLabels(labels);
     if (!column) return { status: 'skipped', reason: 'no-matching-label' };
@@ -144,7 +135,6 @@ export class ColumnSync {
    * Set a column directly, without label derivation — for container Epics,
    * which carry no `agent::*` label by invariant.
    *
-   * @param {number} issueId
    * @param {string} column Board column name (`Todo` | `In Progress` | `On Hold` | `Done`).
    */
   async setColumn(issueId, column) {
@@ -296,9 +286,6 @@ export class ColumnSync {
   /**
    * Live Status column, or `null`. Drift checks must read this, not labels:
    * the Projects bot rewrites Status without touching labels.
-   *
-   * @param {number} issueId
-   * @returns {Promise<string|null>}
    */
   async readCurrentColumn(issueId) {
     if (!this.projectNumber) return null;

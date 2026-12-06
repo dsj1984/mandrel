@@ -67,7 +67,6 @@ function tryParseJson(text) {
 const AUTH_PREFIX_CHARS = 200;
 const AUTH_RETRY_DELAY_MS = 2000;
 
-/** A PII-free, length-capped prefix of raw CLI output. */
 const prefixOf = (text) =>
   redactPii(text).replace(/\s+/g, ' ').trim().slice(0, AUTH_PREFIX_CHARS);
 
@@ -117,7 +116,6 @@ export function readAuthStatus(result) {
 /**
  * The end index of the balanced JSON array opening at `start`, string-aware.
  *
- * @param {string} text
  * @param {number} start - index of a `[`.
  * @returns {number} index of the closing `]`, or -1.
  */
@@ -139,12 +137,7 @@ function matchArrayEnd(text, start) {
   return -1;
 }
 
-/**
- * The last top-level JSON array in free text.
- *
- * @param {string} text
- * @returns {unknown[] | undefined}
- */
+/** The last top-level JSON array in free text. */
 function lastBareArray(text) {
   let found;
   let i = text.indexOf('[');
@@ -162,12 +155,7 @@ function lastBareArray(text) {
   return found;
 }
 
-/**
- * The findings list from a JSON value: a bare array or `{ findings }`.
- *
- * @param {unknown} value
- * @returns {unknown[] | undefined}
- */
+/** The findings list from a JSON value: a bare array or `{ findings }`. */
 function asFindingList(value) {
   if (value === undefined) return undefined;
   const unwrapped = unwrapEnvelope(value);
@@ -177,9 +165,6 @@ function asFindingList(value) {
 /**
  * Fallback over the envelope's `result` text: the last fenced block, else
  * the last top-level JSON array — so a prose preamble is still a verdict.
- *
- * @param {string} text
- * @returns {unknown[] | undefined}
  */
 function parseVerdictText(text) {
   const fences = [...text.matchAll(/```[a-z]*[^\S\n]*\n([\s\S]*?)```/gi)];

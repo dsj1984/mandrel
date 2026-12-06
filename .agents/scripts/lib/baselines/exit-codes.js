@@ -28,9 +28,6 @@ const VALID = new Set([
 /**
  * Maximum of the valid codes; invalid codes are dropped so garbage can never
  * lower the signal. No input → `EXIT_PASS`.
- *
- * @param {...number} codes - Per-gate exit codes to collapse.
- * @returns {number} The most severe code in the input, or `EXIT_PASS`.
  */
 export function aggregate(...codes) {
   let max = EXIT_PASS;

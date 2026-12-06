@@ -1,5 +1,5 @@
 /**
- * Colocated unit tests for the rebuilt audit Story-body shape (Story #4270).
+ * Colocated unit tests for the rebuilt audit Story-body shape.
  *
  * Asserts the inline-contract acceptance criteria:
  *   1. goal is the group intent only — no ordinal, no [SEVERITY]/(dimension).
@@ -25,7 +25,6 @@ const { buildAndGateStories } = auditCli;
 // the module needs no test-only export).
 const DEFAULT_VERIFY = ['npm run lint (validate)', 'npm test (unit)'];
 
-/** A representative cross-audit group with files[], recommendations, prompts. */
 function makeGroup(overrides = {}) {
   return {
     groupKey: 'file:.agents/scripts/lib/audit-to-stories/build-story-body.js',
@@ -87,12 +86,10 @@ describe('buildStoryBody acceptance (criterion 2)', () => {
       assert.match(item, /is remediated/);
       assert.match(item, /no longer reproducible/);
     }
-    // Must NOT be the verbatim recommendation paragraph.
     assert.ok(
       !body.acceptance.some((a) => a.includes('drop summaryFromGroup')),
       'acceptance must not echo the verbatim recommendation',
     );
-    // Anchored on the primary file.
     assert.ok(
       body.acceptance[0].includes('build-story-body.js'),
       'acceptance should name the primary file',
@@ -112,9 +109,6 @@ describe('buildStoryBody changes + edges (criterion 3)', () => {
   });
 
   it('carries only the edges anchored on the group (Story #5044)', () => {
-    // The prose `## Sequencing` block this replaced declared nothing any
-    // scheduler could read, which is why standalone audit Stories shipped with
-    // depends_on: [] and were serialized only by accident.
     const group = makeGroup();
     const edges = [
       { fromGroupKey: group.groupKey, toGroupKey: 'file:other.js', via: 'x' },
@@ -130,7 +124,6 @@ describe('buildStoryBody changes + edges (criterion 3)', () => {
       issueByGroupKey: { [group.groupKey]: 500, 'file:other.js': 499 },
     });
     assert.deepEqual(parse(wired.body).body.depends_on, ['#499']);
-    // The unrelated edge's target must not leak in.
     assert.ok(!wired.body.includes('file:nope.js'));
   });
 
@@ -156,8 +149,6 @@ describe('buildStoryBody verify (criterion 4)', () => {
 describe('buildStoryBody round-trip (criterion 6)', () => {
   it('round-trips the canonical structured sections through parse()/serialize()', () => {
     const { body } = parse(buildStoryBody({ group: makeGroup() }).body);
-    // Re-serialize the parsed structured body and re-parse; the structured
-    // fields must be stable.
     const reparsed = parse(serialize(body)).body;
     assert.equal(reparsed.goal, body.goal);
     assert.deepEqual(reparsed.changes, body.changes);
@@ -178,7 +169,7 @@ describe('buildAndGateStories inline-contract gate (criterion 5)', () => {
     assert.ok(body.acceptance.length > 0 && body.verify.length > 0);
     // The edge rides the returned object, not the body: at create time the
     // blocker has no issue number, so there is no `#N` to declare yet. The
-    // `--wire-edges` pass resolves it once the issues exist (Story #5044).
+    // `--wire-edges` pass resolves it once the issues exist.
     assert.deepEqual(built[0].dependsOn, ['file:other.js']);
     assert.equal(built[0].groupKey, group.groupKey);
   });

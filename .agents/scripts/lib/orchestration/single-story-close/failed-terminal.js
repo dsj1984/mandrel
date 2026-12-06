@@ -1,5 +1,5 @@
 /**
- * single-story-close/failed-terminal.js — the envelope a close emits when a
+ * The envelope a close emits when a
  * phase throws, so a crashed close still reports which phase died and which
  * gates had run: `failed`, or `blocked` when the phase tagged the operator
  * block it already flipped (`err.closeBlock`).
@@ -35,11 +35,6 @@ const GATE_PHASES = Object.freeze([
   ['codeReview', 'code-review'],
 ]);
 
-/**
- * Mirrors `BASELINES_GATE_NAMES` in `lib/close-validation/gates.js`. A local
- * copy, not an import, because close suites mock that module wholesale and a
- * named import would fail to link; a test pins the two lists equal.
- */
 const BASELINES_ENTRY_NAMES = Object.freeze([
   'check-baselines',
   'check-baselines-independent',
@@ -65,7 +60,6 @@ function baselinesGatesObserved(observedGates) {
  * Every gate's outcome, never omitted (a missing gate would read as passing);
  * an unreached or operator-skipped gate is `skipped`.
  *
- * @param {string} phase The phase the run died in.
  * @param {{ skipValidation?: boolean, skipSync?: boolean,
  *   observedGates?: Record<string, string>|null }} args
  * @returns {Record<string, 'passed'|'failed'|'skipped'>}
@@ -83,17 +77,11 @@ export function gatesForFailedPhase(phase, args = {}) {
   return { ...gates, ...baselinesGatesObserved(args.observedGates) };
 }
 
-/**
- * @param {unknown} err
- * @param {number} storyId
- * @returns {string}
- */
 function nextCommandFor(err, storyId) {
   const tagged = err?.closeNextCommand;
   return typeof tagged === 'string' ? tagged : NEXT_COMMANDS.recover(storyId);
 }
 
-/** `baselinesKinds` only when close-validation tagged the failing kinds. */
 function failureFor(err) {
   const kinds = err?.closeBaselinesKinds;
   return {
@@ -127,7 +115,6 @@ function outcomeFor(err) {
  * that knows its own resume (a handed-back base-sync conflict re-runs close)
  * tags `err.closeNextCommand`.
  *
- * @param {unknown} err
  * @param {{ storyId?: string|number, skipValidation?: boolean, skipSync?: boolean }} args
  * @returns {object|null} null when the story id is unknown or assembly failed.
  */

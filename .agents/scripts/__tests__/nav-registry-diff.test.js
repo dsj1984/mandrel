@@ -1,6 +1,5 @@
 /**
- * .agents/scripts/__tests__/nav-registry-diff.test.js — unit + CLI contract for
- * the deterministic route ↔ nav-registry cross-check (Story #4630, AC-4/AC-5).
+ * Unit + CLI contract for the deterministic route ↔ nav-registry cross-check.
  *
  * The script is the mechanical half of the navigability lens: it turns the
  * route-tree ↔ nav-registry set-difference into a runnable diff and applies the
@@ -147,9 +146,7 @@ describe('computeNavDiff — the two invariants', () => {
       routes: ['/users/:id'],
       nav: ['/users/42'],
     });
-    // The concrete href resolves to the template, so no dead href …
     assert.deepEqual(diff.deadHrefs, []);
-    // … and the route is surfaced, so it is not orphaned.
     assert.deepEqual(diff.orphanedRoutes, []);
   });
 });
@@ -288,12 +285,6 @@ describe('formatDiffText', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CLI contract (AC-4): the script runs over a fixture route tree + nav registry,
-// prints the two-way diff, and exits 0.
-// ---------------------------------------------------------------------------
-
-/** Write JSON fixtures into an isolated temp dir; return their paths. */
 function writeFixtures({ routes, nav, refs }) {
   const dir = makeTempDir('nav-registry-diff-');
   const routesFile = path.join(dir, 'routes.json');

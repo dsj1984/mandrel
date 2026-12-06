@@ -25,7 +25,6 @@
  * text changing (`usage: HELP`).
  */
 
-/** Tokens that request help. */
 export const HELP_FLAGS = Object.freeze(['--help', '-h']);
 
 /** Left column width for the flag table; longer flags wrap to their own line. */
@@ -35,9 +34,6 @@ const FLAG_COLUMN = 22;
  * Did the caller ask for help? Scans up to the `--` end-of-flags separator so
  * a positional literally named `--help` after `--` is not mistaken for a
  * request.
- *
- * @param {string[]} argv Argument vector without the node/script entries.
- * @returns {boolean}
  */
 export function wantsHelp(argv = []) {
   if (!Array.isArray(argv)) return false;
@@ -74,7 +70,6 @@ function normalizeFlag(entry) {
  * the flag itself is wider than the column.
  *
  * @param {{ flag: string, description: string }} row
- * @returns {string}
  */
 function renderFlagRow({ flag, description }) {
   if (!description) return `  ${flag}`;
@@ -117,13 +112,6 @@ export function formatUsage(spec) {
   return `${blocks.join('\n\n')}\n`;
 }
 
-/**
- * Coerce either accepted `usage` shape — a spec object or a pre-rendered
- * string — into the text to print.
- *
- * @param {object|string} usage
- * @returns {string}
- */
 export function renderUsage(usage) {
   if (typeof usage === 'string') {
     return usage.endsWith('\n') ? usage : `${usage}\n`;
@@ -139,10 +127,7 @@ export function renderUsage(usage) {
  * still owes the contract non-empty stdout, so a minimal line is emitted
  * rather than a silent exit that reads as a broken CLI.
  *
- * @param {string[]} argv
- * @param {object|string} usage
  * @param {{ write: (s: string) => void }} [out] Defaults to `process.stdout`.
- * @returns {boolean}
  */
 export function respondToHelp(argv, usage, out = process.stdout) {
   if (!wantsHelp(argv)) return false;

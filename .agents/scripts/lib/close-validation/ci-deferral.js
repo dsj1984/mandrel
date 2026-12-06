@@ -21,7 +21,6 @@ export function presetCiDeferral(gate, acc) {
   return presetSuiteOfRecord(gate, acc);
 }
 
-/** A `ciDeferred` gate: settled deferred, naming the checks that own it. */
 function deferToChecks(gate, { deferred, log, spawnCwd }) {
   const { reason, checks } = gate.ciDeferred;
   log(

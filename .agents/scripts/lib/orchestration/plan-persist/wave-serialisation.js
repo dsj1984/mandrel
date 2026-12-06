@@ -8,10 +8,6 @@
 import { detectCollision } from '../../wave-runner/footprint.js';
 
 /**
- * Same-wave pairs the dispatch guard will refuse to co-dispatch, computed by
- * running the runtime's own {@link detectCollision} pairwise — never a
- * reimplementation — so the prediction cannot drift from the behaviour.
- *
  * @param {ReturnType<typeof buildWaveTable>} waveTable
  * @param {Array<{ slug: string, title?: string, body?: string, spec?: string, changes?: Array }>} stories
  * @param {{ tempRoot?: string }} [options] Accepted for compatibility; unread.
@@ -49,7 +45,6 @@ export function predictWaveSerialisation(waveTable, stories, options = {}) {
  * same promise.
  *
  * @param {ReturnType<typeof predictWaveSerialisation>} collisions
- * @returns {string[]}
  */
 export function renderPredictedSerialisationLines(collisions) {
   const list = Array.isArray(collisions) ? collisions : [];

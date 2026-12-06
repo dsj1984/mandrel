@@ -8,9 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Precedence: pnpm > yarn > bun > package-lock > bare `package.json` (npm).
- *
- * @param {string} root - Absolute directory to probe (consumer project root).
  * @param {(p: string) => boolean} [exists=fs.existsSync] - Path existence probe.
  * @returns {'pnpm'|'yarn'|'bun'|'npm'|null}
  */
@@ -27,7 +24,6 @@ export function detectPackageManager(root, exists = fs.existsSync) {
  * `workspaceRoot` is true only for pnpm with `pnpm-workspace.yaml` — then
  * `pnpm add` needs `-w`.
  *
- * @param {string} root - Absolute directory to probe.
  * @param {(p: string) => boolean} [exists=fs.existsSync] - Path existence probe.
  * @returns {{ packageManager: 'pnpm'|'yarn'|'bun'|'npm', workspaceRoot: boolean }}
  */
@@ -45,10 +41,7 @@ export function detectPackageManagerWithWorkspace(
  * The argv that runs `package.json` script `script` under `root`'s package
  * manager — `npm` when none is detected. All four managers honour `run`.
  *
- * @param {string} root - Absolute directory to probe.
- * @param {string} script - The `package.json` script name.
  * @param {(p: string) => boolean} [exists=fs.existsSync] - Path existence probe.
- * @returns {string[]} `[<pm>, 'run', script]`.
  */
 export function packageScriptArgv(root, script, exists = fs.existsSync) {
   return [detectPackageManager(root, exists) ?? 'npm', 'run', script];

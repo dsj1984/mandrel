@@ -42,7 +42,6 @@ export const COVERAGE_GATE_DEFAULTS = Object.freeze({
   ownFixDeltaMaxFiles: 0,
 });
 
-/** Schema bounds on `coverage.timeoutMs`: one minute to two hours. */
 export const COVERAGE_TIMEOUT_BOUNDS = Object.freeze({
   min: 60_000,
   max: 7_200_000,

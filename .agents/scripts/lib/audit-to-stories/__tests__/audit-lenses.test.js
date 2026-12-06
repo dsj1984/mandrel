@@ -1,9 +1,9 @@
 /**
- * Colocated unit tests for the canonical audit lens derivation (Story #4195).
+ * Colocated unit tests for the canonical audit lens derivation.
  *
  * Two surfaces:
  *   1. `lensFromSourceReport` / `auditLabelsForFindings` — the basename →
- *      lens mapping that replaces the old junk-dimension derivation.
+ *      lens mapping.
  *   2. `buildStoryBody().labels` — the integration assertion the acceptance
  *      calls for: a multi-dimension group yields ONLY canonical
  *      `audit::<lens>` labels, derived from each finding's `sourceReport`,
@@ -123,8 +123,7 @@ describe('auditLabelsForFindings', () => {
 
 describe('buildStoryBody label derivation (acceptance: multi-dimension group)', () => {
   // A synthetic cross-audit group: three findings whose *dimensions* are
-  // free-form prose that would have minted junk labels under the old
-  // `audit::<dimension>` derivation, sourced from two distinct lens reports.
+  // free-form prose, sourced from two distinct lens reports.
   const multiDimensionGroup = {
     title: 'Harden src/auth/session.js',
     dimensions: ['injection', 'maintainability', 'efficiency (cpu)'],
@@ -197,7 +196,7 @@ describe('buildStoryBody label derivation (acceptance: multi-dimension group)', 
     // up", so emitting it here routed an unenriched body straight into
     // delivery. The sweep files the Story with no agent axis at all;
     // `/mandrel-plan` stamps `agent::ready` as its terminal flip once the
-    // finding has become a scoped capability slice (Story #5229).
+    // finding has become a scoped capability slice.
     const { labels } = buildStoryBody({ group: multiDimensionGroup });
     assert.ok(labels.includes('type::story'));
     assert.deepEqual(

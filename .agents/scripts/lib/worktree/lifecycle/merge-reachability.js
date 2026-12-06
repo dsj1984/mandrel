@@ -5,8 +5,6 @@
  */
 
 /**
- * @param {object} ctx
- * @param {string} wtPath
  * @returns {{ok: true, sha: string, short: string} | {ok: false, reason: string}}
  */
 export function resolveHeadSha(ctx, wtPath) {
@@ -21,9 +19,6 @@ export function resolveHeadSha(ctx, wtPath) {
 /**
  * `merge-base --is-ancestor`: exit 0 ancestor, 1 not, else error (unsafe).
  *
- * @param {object} ctx
- * @param {string} headSha
- * @param {string} epicRef
  * @returns {{outcome: 'ancestor'} | {outcome: 'not-ancestor'} | {outcome: 'error', reason: string}}
  */
 export function checkHeadAncestor(ctx, headSha, epicRef) {
@@ -45,11 +40,6 @@ export function checkHeadAncestor(ctx, headSha, epicRef) {
 /**
  * True when `git cherry` lists at least one commit and all are `- ` (already
  * upstream by patch-id under different SHAs).
- *
- * @param {object} ctx
- * @param {string} branch
- * @param {string} epicRef
- * @returns {boolean}
  */
 export function hasRebasedEquivalents(ctx, branch, epicRef) {
   const res = ctx.git.gitSpawn(ctx.repoRoot, 'cherry', epicRef, branch);
@@ -63,9 +53,6 @@ export function hasRebasedEquivalents(ctx, branch, epicRef) {
 }
 
 /**
- * @param {object} ctx
- * @param {string} wtPath
- * @param {string} branch
  * @param {string} epicRef Base ref the work must be integrated into.
  * @returns {Promise<{safe: boolean, reason: string}>}
  */

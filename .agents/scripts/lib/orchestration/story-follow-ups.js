@@ -34,12 +34,6 @@ const FOLLOW_UPS_COMMENT_TYPE = 'follow-ups';
  * roll-up as a temp artifact — a "nothing to do" comment on every Story trains
  * readers to skip the one that matters.
  *
- * @param {object} args
- * @param {number} args.anchorId
- * @param {string} args.body
- * @param {number} args.filedCount
- * @param {object} args.provider
- * @param {object} [args.config]
  * @returns {Promise<{ posted: boolean, artifactPath: string|null, summary: string }>}
  */
 export async function publishFollowUpsRollup({
@@ -55,7 +49,6 @@ export async function publishFollowUpsRollup({
 }
 
 /**
- * @param {object} args
  * @returns {Promise<{ posted: true, artifactPath: null, summary: string }>}
  */
 async function postFollowUpsComment({ anchorId, body, filedCount, provider }) {
@@ -73,7 +66,6 @@ async function postFollowUpsComment({ anchorId, body, filedCount, provider }) {
 }
 
 /**
- * @param {object} args
  * @returns {Promise<{ posted: false, artifactPath: string, summary: string }>}
  */
 async function parkFollowUpsRollup({ anchorId, body, config }) {
@@ -100,7 +92,6 @@ const FRICTION_WINDOW_DAYS = 30;
  * Slug-shaped adapter over `resolveOwnershipRepos`. `platform` has no default:
  * unconfigured stays `null` so platform work is never filed somewhere plausible.
  *
- * @param {object} [config]
  * @returns {{ frameworkRepo: string, consumerRepo: string, platform: (string|null), currentRepo: { owner: string, repo: string }, repos: { consumer: object|null, framework: object|null, platform: object|null } }}
  */
 export function resolveFollowUpRepos(config) {
@@ -127,8 +118,6 @@ export function resolveFollowUpRepos(config) {
  * Signals keep `storyId` and `details` — recovery netting keys on both. The
  * record's own `storyId` wins; the argument is the fallback.
  *
- * @param {number} storyId
- * @param {object} [config]
  * @returns {Promise<Array<{ category: string, source: 'framework'|'consumer', storyId: number, details: object }>>}
  */
 export async function gatherStoryFrictionSignals(storyId, config) {
@@ -147,11 +136,6 @@ export async function gatherStoryFrictionSignals(storyId, config) {
 
 /**
  * De-dup key: the producer-minted `eventId`, else the stable `file:line`.
- *
- * @param {unknown} parsed
- * @param {string} file
- * @param {number} lineNumber
- * @returns {string}
  */
 function signalIdentity(parsed, file, lineNumber) {
   const eventId =
@@ -246,9 +230,6 @@ export async function gatherRunFrictionSignals(
 /**
  * Zero signals over one Story reads as quiet; over N > 1 it is flagged as a
  * claim, since "telemetry never fired" looks identical to a clean run.
- *
- * @param {number} storyCount
- * @returns {string[]}
  */
 function renderEmptyRollupLines(storyCount) {
   if (storyCount <= 1) {
@@ -299,12 +280,6 @@ export function summarizeSignalCategories(signals) {
  * like a routing regression) and `unfiledProposals` (actionable proposals,
  * none filed, for a non-benign reason).
  *
- * @param {object} args
- * @param {number} args.signalCount
- * @param {number} args.proposalCount
- * @param {number} args.discardedCount
- * @param {number} args.filedCount
- * @param {string[]} [args.filingErrors]
  * @param {Array<{ reason?: string }>} [args.filingSkipped]
  * @returns {{ zeroProposals: boolean, unfiledProposals: boolean, blockingSkipReasons: string[] }}
  */
@@ -336,9 +311,7 @@ export function assessRollupOutcome({
 }
 
 /**
- * @param {number} signalCount
  * @param {Array<{ category: string, occurrences: number }>} categories
- * @returns {string[]}
  */
 function renderZeroProposalLines(signalCount, categories) {
   const named =
@@ -355,12 +328,6 @@ function renderZeroProposalLines(signalCount, categories) {
   ];
 }
 
-/**
- * @param {number} proposalCount
- * @param {string[]} filingErrors
- * @param {string[]} blockingSkipReasons
- * @returns {string[]}
- */
 function renderUnfiledProposalLines(
   proposalCount,
   filingErrors,
@@ -383,7 +350,6 @@ function renderUnfiledProposalLines(
  * Descriptive fields are optional so hand-built or older proposals render.
  *
  * @param {{ category: string, occurrences: number, tools?: string[], fingerprint?: string, storyCount?: number }} item
- * @returns {string}
  */
 function renderDiscardedItem(item) {
   const parts = [`\`${item.category}\` ×${item.occurrences}`];
@@ -401,8 +367,6 @@ function renderDiscardedItem(item) {
 }
 
 /**
- * @param {object|null|undefined} proposals
- * @param {object|null|undefined} graduated
  * @returns {{ filed: object[], framework: object[], consumer: object[],
  *   discarded: object[], filingErrors: string[] }}
  */
@@ -417,10 +381,6 @@ function normalizeRollupBuckets(proposals, graduated) {
   };
 }
 
-/**
- * @param {object[]} filed
- * @returns {string[]}
- */
 function renderFiledSection(filed) {
   if (filed.length === 0) return [];
   return [
@@ -435,10 +395,6 @@ function renderFiledSection(filed) {
 
 /**
  * Hand-run command stanzas, shown only when auto-filing produced nothing.
- *
- * @param {object[]} actionable framework + consumer, in that order
- * @param {object[]} filed
- * @returns {string[]}
  */
 function renderActionableSection(actionable, filed) {
   if (actionable.length === 0 || filed.length > 0) return [];
@@ -451,10 +407,6 @@ function renderActionableSection(actionable, filed) {
   return lines;
 }
 
-/**
- * @param {object[]} discarded
- * @returns {string[]}
- */
 function renderDiscardedSection(discarded) {
   if (discarded.length === 0) return [];
   return [
@@ -469,7 +421,6 @@ function renderDiscardedSection(discarded) {
 /**
  * @param {{ empty: boolean, outcome: {zeroProposals: boolean},
  *   signalCount: number, categories: object[], storyCount: number }} args
- * @returns {string[]}
  */
 function renderEmptySection({
   empty,
@@ -489,9 +440,6 @@ function renderEmptySection({
 
 /**
  * Machine-readable twin of the prose, so callers never regex the body.
- *
- * @param {object} args
- * @returns {object}
  */
 function buildRollupPayload({
   storyId,
@@ -534,7 +482,6 @@ function buildRollupPayload({
  *   categories?: Array<{ category: string, occurrences: number }>,
  * }} args - `storyCount` (default 1) decides whether an empty result reads
  *   as quiet or as a flagged claim.
- * @returns {string}
  */
 export function buildFollowUpsCommentBody({
   storyId,
@@ -604,10 +551,7 @@ export function buildFollowUpsCommentBody({
 }
 
 /**
- * @param {number} sid
  * @param {Array<object>} signals
- * @param {object} [config]
- * @returns {object}
  */
 function composeStoryProposals(sid, signals, config) {
   const repos = resolveFollowUpRepos(config);
@@ -621,10 +565,6 @@ function composeStoryProposals(sid, signals, config) {
   });
 }
 
-/**
- * @param {object} args
- * @returns {Promise<object>}
- */
 function fileStoryProposals({ sid, proposals, provider, config, cwd }) {
   const repos = resolveFollowUpRepos(config);
   return graduateRetroProposals({
@@ -643,13 +583,7 @@ function fileStoryProposals({ sid, proposals, provider, config, cwd }) {
  * Called by the land tail after the merge is confirmed. Never throws — the
  * land must not fail because follow-up filing flaked.
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {object} args.provider
- * @param {object} [args.config]
- * @param {string} [args.cwd]
  * @param {(tag: string, msg: string) => void} [args.progress]
- * @returns {Promise<object>}
  */
 export async function captureStoryFollowUps({
   storyId,
@@ -703,8 +637,6 @@ export async function captureStoryFollowUps({
 }
 
 /**
- * @param {number} sid
- * @param {unknown} err
  * @param {((tag: string, msg: string) => void)} [progress]
  * @returns {{ ok: false, reason: string, error: string }}
  */

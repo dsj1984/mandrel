@@ -67,7 +67,6 @@ export function parseArgv(argv) {
 }
 
 /**
- * @param {object} [args]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   createProviderImpl?: typeof createProvider,

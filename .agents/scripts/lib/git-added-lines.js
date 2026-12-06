@@ -5,7 +5,6 @@
  * file; a `+++` header it still cannot read fails closed.
  */
 
-/** @param {unknown} s */
 export const clip = (s) =>
   String(s ?? '')
     .trim()

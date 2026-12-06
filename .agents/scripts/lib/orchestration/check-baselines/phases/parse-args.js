@@ -1,9 +1,3 @@
-/**
- * check-baselines CLI flag parsing and `--help` text.
- *
- * @module lib/orchestration/check-baselines/phases/parse-args
- */
-
 import { parseStandardCliArgs } from '../../../cli/standard-args.js';
 
 export const KNOWN_KINDS = Object.freeze([

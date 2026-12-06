@@ -3,8 +3,6 @@
  * the Story issue, upserted on every close and confirm-merge terminal when
  * `delivery.feedbackLoop.outcomeRecord` is on. Best-effort: a failure logs
  * one warning and never touches the envelope, result or exit code.
- *
- * @module lib/observability/story-outcome
  */
 
 import path from 'node:path';
@@ -42,15 +40,10 @@ const NOOP_REASONS = new Set([
 ]);
 const JSON_BLOCK = /```json\n([\s\S]*?)\n```/;
 
-/** @param {object|null|undefined} config */
 function outcomeRecordEnabled(config) {
   return config?.delivery?.feedbackLoop?.outcomeRecord === true;
 }
 
-/**
- * @param {string} [root]
- * @returns {string|null}
- */
 function resolveMandrelVersion(root = PROJECT_ROOT) {
   const own = readJsonOrNull(path.join(root, 'package.json'));
   const pkg =
@@ -104,7 +97,6 @@ function clip(value) {
 /**
  * @param {{ envelope: object, tool: string, worker?: object, rows?: object[],
  *   nowMs?: number, mandrelVersion?: string|null }} args
- * @returns {object}
  */
 function buildAttempt({
   envelope,
@@ -163,10 +155,7 @@ function normalizeSummary(raw = {}) {
  * Counters carry forward from `prior`, so trimming old attempts (count or
  * body-size cap) never lowers a count; `acceptanceRounds` is max-shaped.
  *
- * @param {object|null} prior
- * @param {object} attempt
  * @param {{ storyId: number, acceptanceRounds?: number }} ctx
- * @returns {object}
  */
 function tallyGates(prior, gates) {
   const tally = { ...prior };
@@ -216,7 +205,6 @@ function mergeOutcomeRecord(prior, attempt, { storyId, acceptanceRounds = 0 }) {
   };
 }
 
-/** @param {object} record */
 function renderOutcomeBody(record) {
   const { summary } = record;
   const last = record.attempts.at(-1);
@@ -243,10 +231,6 @@ function renderBoundedBody(record) {
   return body;
 }
 
-/**
- * @param {string} body
- * @returns {object|null} the record, or null when the JSON block is unusable.
- */
 export function parseOutcomeBody(body) {
   const match = JSON_BLOCK.exec(String(body ?? ''));
   if (!match) return null;
@@ -383,8 +367,6 @@ export async function recordStoryOutcome({
 const CLOSE_TOOL = 'single-story-close';
 
 /**
- * The tail of the close terminal writer, after the envelope is out.
- *
  * @param {{ terminal: object, result?: object|null, config?: object,
  *   worker?: object, provider?: object }} args
  */

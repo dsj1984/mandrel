@@ -41,9 +41,6 @@ export const WEDGED_EXIT_CODE = 3;
 export const BLOCKED_EXIT_CODE = 4;
 
 /**
- * @param {string} message
- * @param {number|null} [concurrencyCap]
- * @param {number} [inFlightValue]
  * @returns {{ envelope: object, exitCode: 1 }}
  */
 export function inputErrorResult(
@@ -318,8 +315,6 @@ export function runStoriesWaveTick({
 }
 
 /**
- * Read, JSON-parse and validate the flag-mode DAG.
- *
  * @param {{ dagJson?: string, dagFile?: string }} args
  * @returns {{ nodes: Array<object>|null, error: string|null }}
  */
@@ -432,9 +427,6 @@ export async function runProbedStoriesWaveTick({
 }
 
 /**
- * Plan the beat from probed live state and add the probe-only fields.
- *
- * @param {object} probed The `probeLiveState` result.
  * @param {{ concurrencyCap: number, capPrecedence: object, cwd?: string,
  *   config?: object, warn: Function }} ctx
  * @returns {{ envelope: object, exitCode: number, records: object[] }}

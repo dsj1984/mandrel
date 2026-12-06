@@ -63,8 +63,6 @@ export function ensureRuntimeDepsInstalled(opts = {}) {
  * Absence first: installing is the prerequisite for any version complaint.
  *
  * @param {{ missing: string[], mismatched: {name: string, required: string, resolved: string}[] }} result
- * @param {string} cwd
- * @returns {string}
  */
 function describeFailure(result, cwd) {
   if (result.missing.length === 0) {
@@ -77,10 +75,6 @@ function describeFailure(result, cwd) {
   });
 }
 
-/**
- * @param {string} name
- * @returns {string | null}
- */
 function defaultReadVersion(name) {
   return resolveDependencyVersion(name, frameworkRequire);
 }

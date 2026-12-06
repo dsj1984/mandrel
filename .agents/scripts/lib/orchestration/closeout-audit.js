@@ -40,7 +40,6 @@ const CHECKS = Object.freeze([
 
 export const DEFAULT_SINCE_HOURS = 24;
 
-// shortcut: one page of 100 recent merged PRs, raise it if a window holds more.
 const MERGED_PR_PAGE = 100;
 
 const auditCommand = (id) =>
@@ -103,9 +102,7 @@ function presenceRow(check, storyId, present, evidence) {
 /**
  * Pure: one row per check from a Story's probe readings.
  *
- * @param {number} storyId
  * @param {object} r `{ ticket, pr, board, branch, remote, scratch }`
- * @returns {object[]}
  */
 function evaluateStory(storyId, r) {
   const branchName = getStoryBranch(storyId);
@@ -303,7 +300,6 @@ export function renderAudit(envelope) {
  *
  * @param {Array<{ headRefName?: string, mergedAt?: string }>} rows
  * @param {{ sinceHours: number, nowMs: number }} window
- * @returns {number[]}
  */
 function selectMergedStoryIds(rows, { sinceHours, nowMs }) {
   const cutoff = nowMs - sinceHours * 3_600_000;

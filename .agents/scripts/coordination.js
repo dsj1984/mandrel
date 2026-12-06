@@ -78,8 +78,6 @@ export const INBOX_FLAGS = Object.freeze({
 
 /**
  * @param {Record<string, { arg?: string }>} flags
- * @param {string} name
- * @returns {string}
  */
 export function flagSignature(flags, name) {
   const { arg } = flags[name];
@@ -126,11 +124,6 @@ const PUBLISH_OPTIONS = optionsOf(PUBLISH_FLAGS);
 
 const INBOX_OPTIONS = optionsOf(INBOX_FLAGS);
 
-/**
- * @param {string[]} args
- * @param {object} options
- * @returns {object}
- */
 function parseFlags(args, options) {
   try {
     return parseArgs({ args, options, strict: true, allowPositionals: false })
@@ -140,10 +133,6 @@ function parseFlags(args, options) {
   }
 }
 
-/**
- * @param {string|undefined} raw
- * @returns {string[]}
- */
 function csv(raw) {
   return (raw ?? '')
     .split(',')
@@ -151,11 +140,6 @@ function csv(raw) {
     .filter((item) => item !== '');
 }
 
-/**
- * @param {string} raw
- * @param {string} flag
- * @returns {number}
- */
 function toId(raw, flag) {
   const text = raw.trim().replace(/^#/, '');
   if (!/^[1-9]\d*$/.test(text)) {
@@ -164,7 +148,6 @@ function toId(raw, flag) {
   return Number(text);
 }
 
-/** `--story`, else the id of the current `story-<id>` branch, else null. */
 function actingStory(story, ctx) {
   if (story !== undefined) return toId(story, '--story');
   try {
@@ -191,10 +174,6 @@ async function publishCommand(args, ctx) {
   return result.refused ? 1 : 0;
 }
 
-/**
- * @param {object} result A `readInbox` envelope.
- * @returns {string}
- */
 function renderInbox(result) {
   if (result.disabled) return '[Coordination] disabled — nothing read.';
   if (result.skipped) return `[Coordination] ${result.skipped} — nothing read.`;

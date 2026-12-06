@@ -92,7 +92,6 @@ const LOCK_DEFAULTS = Object.freeze({
  * is fixed, never derived from the waiter's budget — a waiter with a shorter
  * budget than the holder's timeout must not read a live holder stale.
  *
- * @param {number} [killBoundMs]
  * @returns {{ waitMs: number, staleMs: number }}
  */
 export function resolveFullSuiteLockBudget(killBoundMs) {
@@ -104,7 +103,6 @@ export function resolveFullSuiteLockBudget(killBoundMs) {
  * Both hatches (env, then config) can only turn the lock off.
  *
  * @param {{ config?: object, env?: Record<string, string|undefined> }} [opts]
- * @returns {boolean}
  */
 export function isFullSuiteLockEnabled({ config, env = process.env } = {}) {
   const raw = env?.[FULL_SUITE_LOCK_ENV];
@@ -163,7 +161,6 @@ function afterFirst(first) {
 
 /**
  * @param {{ enabled: boolean, cwd: string, lockPath?: string }} where
- * @returns {string|null}
  */
 function lockHome({ enabled, cwd, lockPath }) {
   if (!enabled) return null;
@@ -233,7 +230,7 @@ function admitAndSpawn(opts, spawn) {
     : spawnInside(opts, inherited, spawn);
 }
 
-/** Unsized spawns stay synchronous up to the spawn, as before sizing existed. */
+/** Unsized spawns stay synchronous up to the spawn. */
 function lockAndSpawn(opts, spawn) {
   return needsSizing(opts)
     ? sizedOpts(opts).then((sized) => reserveAndSpawn(sized, spawn))
@@ -360,9 +357,7 @@ function reportCompleted(opts, wait, ranMs) {
  * The one admission policy every caller resolves: enablement, budget,
  * capacity, and the workload `argv` classifies to.
  *
- * @param {object} [config]
  * @param {Record<string, string|undefined>} [env]
- * @param {string[]} [argv]
  */
 export function fullSuiteLockPolicy(config, env = process.env, argv) {
   return {
@@ -378,9 +373,7 @@ export function fullSuiteLockPolicy(config, env = process.env, argv) {
  * where `script` is the pass's own (an own CRAP source) or the coverage
  * gate's `captureScript`.
  *
- * @param {object} [config]
  * @param {{ cwd?: string, script?: string }} [captureOpts]
- * @returns {string[]}
  */
 function coverageCaptureArgv(config, { cwd, script } = {}) {
   return packageScriptArgv(
@@ -394,10 +387,7 @@ function coverageCaptureArgv(config, { cwd, script } = {}) {
  * every skip/freshness decision, so a credited capture never waits. The
  * admission policy is resolved per spawn, from that spawn's argv.
  *
- * @param {Function} runCaptureFn
- * @param {object} [config]
  * @param {Record<string, string|undefined>} [env]
- * @param {object} [lockOptions]
  * @returns {(opts?: object) => Promise<number>}
  */
 export function lockedCapture(

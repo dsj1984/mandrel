@@ -1,5 +1,5 @@
 /**
- * Story #5144 — the report cross-check gate.
+ * The report cross-check gate.
  *
  * Every lens report must declare a machine-readable
  * `Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>` line, and
@@ -85,10 +85,6 @@ after(() => {
 
 /**
  * Write one report into its own audits dir so each case globs in isolation.
- *
- * @param {string} name — case name (becomes the sub-directory).
- * @param {string} markdown — report body.
- * @returns {string} the case directory (the CLI's cwd).
  */
 function plant(name, markdown) {
   const caseDir = path.join(workDir, name);
@@ -105,8 +101,6 @@ function plant(name, markdown) {
  * not `execFileSync` — because both halves of this contract are assertions
  * about a non-zero exit AND the stderr that came with it.
  *
- * @param {string} cwd
- * @param {string[]} args
  * @returns {{ status: number, stdout: string, stderr: string }}
  */
 function run(cwd, args) {

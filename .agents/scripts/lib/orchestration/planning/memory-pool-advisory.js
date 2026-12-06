@@ -18,9 +18,6 @@ const INDEX_FILENAME = 'MEMORY.md';
 
 /**
  * Harness per-project dir naming: every `/` and `.` becomes `-`.
- *
- * @param {string} absPath
- * @returns {string}
  */
 function slugifyProjectPath(absPath) {
   return String(absPath ?? '').replace(/[/.]/g, '-');
@@ -53,8 +50,6 @@ function resolveMemoryPoolDir({ cwd, env = process.env, homedir } = {}) {
 }
 
 /**
- * Run one filesystem probe, falling back on any failure.
- *
  * @template T
  * @param {() => T} read
  * @param {T|null} [fallback]
@@ -70,8 +65,6 @@ function probe(read, fallback = null) {
 
 /**
  * Stat'd, never read: this module never reads a memory's text.
- *
- * @returns {number|null}
  */
 function readIndexBytes({ poolDir, fsImpl }) {
   const size = probe(
@@ -80,9 +73,6 @@ function readIndexBytes({ poolDir, fsImpl }) {
   return Number.isFinite(size) ? size : null;
 }
 
-/**
- * @returns {number|null} `null` when the directory cannot be listed
- */
 function countEntries({ poolDir, fsImpl }) {
   return probe(
     () =>
@@ -96,7 +86,6 @@ function countEntries({ poolDir, fsImpl }) {
 /**
  * The envelope shape, declared once and defaulted to "no usable pool".
  *
- * @param {object} fields
  * @returns {{ present: boolean, entryCount: number, indexBytes: number|null,
  *            recommend: boolean, reasons: string[] }}
  */
@@ -114,12 +103,7 @@ function envelope(fields) {
 /**
  * Advisory only: no routing authority, and nothing here mutates the store.
  *
- * @param {object} [opts]
- * @param {string} [opts.cwd] — defaults to `process.cwd()`
  * @param {Record<string,string|undefined>} [opts.env]
- * @param {object} [opts.fsImpl] — node:fs-compatible seam
- * @param {string} [opts.homedir]
- * @param {number} [opts.indexByteCeiling]
  * @returns {{ present: boolean, entryCount: number, indexBytes: number|null,
  *            recommend: boolean, reasons: string[] }}
  */
@@ -167,8 +151,6 @@ export function buildMemoryPoolAdvisory({
 /**
  * `null` is an unreadable index, not a small one: stay quiet and say why.
  *
- * @param {number|null} indexBytes
- * @param {number} indexByteCeiling
  * @returns {{ recommend: boolean, reason: string }}
  */
 function judgeIndex(indexBytes, indexByteCeiling) {

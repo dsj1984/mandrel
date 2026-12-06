@@ -40,9 +40,6 @@ export const DEFAULT_BASELINE_REL_PATH = 'baselines/duplication.json';
 
 /**
  * Untagged on purpose (see the module header): never `baseline-refresh:`.
- *
- * @param {number|string} storyId
- * @returns {string}
  */
 function buildCommitSubject(storyId) {
   return `chore(baselines): re-score duplication rows for changed files (story #${storyId})`;
@@ -50,7 +47,6 @@ function buildCommitSubject(storyId) {
 
 /**
  * @param {Array<{ path: string, before: number|null, after: number|null }>} moved
- * @returns {string}
  */
 function buildCommitBody(moved) {
   const fmt = (v) => (v === null ? 'none' : `${v}%`);
@@ -64,21 +60,15 @@ function buildCommitBody(moved) {
   ].join('\n');
 }
 
-/**
- * @param {object} logger
- * @param {string} reason
- */
 function skip(logger, reason, extra = {}) {
   logger.info?.(`${TAG} no re-score commit (${reason}).`);
   return { ran: false, committed: false, reason, ...extra };
 }
 
-/** A completed scan that moved nothing still reports its clone partners. */
 function unchanged(logger, partners) {
   return skip(logger, 'unchanged', { moved: [], partners });
 }
 
-/** @returns {object} a committed re-score's result. */
 function committedResult(sha, moved, partners) {
   const movedPaths = moved.map((m) => m.path);
   return { ran: true, committed: true, sha, movedPaths, moved, partners };
@@ -88,7 +78,6 @@ function committedResult(sha, moved, partners) {
  * Prefer `origin/<base>`: a stale local base widens the three-dot range.
  *
  * @param {{ workTree: string, git: Function, baseBranch: string }} ctx
- * @returns {string}
  */
 function resolveScopeBase({ workTree, git, baseBranch }) {
   try {
@@ -107,7 +96,6 @@ function resolveScopeBase({ workTree, git, baseBranch }) {
  * raw-path rule. Throws on a failed diff.
  *
  * @param {{ workTree: string, git: Function, scopeBase: string, baselineRef: string }} ctx
- * @returns {string[]}
  */
 function listIncomingFiles({ workTree, git, scopeBase, baselineRef }) {
   const out = git(
@@ -121,8 +109,6 @@ function listIncomingFiles({ workTree, git, scopeBase, baselineRef }) {
 }
 
 /**
- * The change-set base and the incoming paths a skipped base sync excludes.
- *
  * @param {{ workTree: string, git: Function, baseBranch: string, baselineRef?: string }} ctx
  * @returns {{ diffBase: string, exclude: string[] }}
  */
@@ -179,8 +165,6 @@ function readHead(workTree, git) {
 /**
  * Why the scanned rows may not be committed now: HEAD moved since the scan,
  * the branch changed, or a dirty baseline would be swept into the commit.
- *
- * @returns {Promise<string|null>}
  */
 async function applyRefusal({ relPath, head }, opts) {
   const { workTree, git } = gitFor(opts);
@@ -221,7 +205,6 @@ function diffScopedRows({ files, priorRows, nextRows }) {
  * so the gates score the tree the close found.
  *
  * @param {{ workTree: string, git: Function, relPath: string, subject: string, body: string }} args
- * @returns {string} the short sha
  */
 function commitBaseline({ workTree, git, relPath, subject, body }) {
   git(['add', '--', relPath], { cwd: workTree });
@@ -240,7 +223,6 @@ function commitBaseline({ workTree, git, relPath, subject, body }) {
 
 /**
  * @param {() => Promise<object>|object} fn
- * @param {string} label the skip-reason prefix on a throw
  * @returns {Promise<{ value?: object, reason?: string }>}
  */
 async function attempt(fn, label) {
@@ -327,7 +309,6 @@ async function resolveGate(config) {
   return gate;
 }
 
-/** Score the scoped files without writing the baseline. */
 function refreshScope({
   refreshBaseline = defaultRefreshBaseline,
   scorer,
@@ -348,7 +329,6 @@ function refreshScope({
   });
 }
 
-/** A completed scan: the envelope to write and the scoped rows that moved. */
 function scanResult(refreshed, { files, priorRows, ...rest }) {
   const { partners = {}, envelope, wrote = false } = refreshed;
   const changed = refreshed.changed ?? wrote;
@@ -388,7 +368,6 @@ export async function applyDuplicationRescore(scan, opts = {}) {
   return commitScan(scan, opts);
 }
 
-/** Commit a written scan untagged; a refused commit is a named skip. */
 async function commitScan({ relPath, moved, partners }, opts) {
   const { storyId, logger = DefaultLogger } = opts;
   const committed = await attempt(
@@ -409,12 +388,7 @@ async function commitScan({ relPath, moved, partners }, opts) {
 }
 
 /**
- * Close's re-score: {@link scanDuplicationRescore} then
- * {@link applyDuplicationRescore}.
- *
  * @param {RescoreOptions} opts
- * @returns {Promise<object>} `moved` and `partners` (write-scope clone
- *   partners) whenever a scan completed.
  */
 export async function runDuplicationCloseRescore(opts = {}) {
   return applyDuplicationRescore(await scanDuplicationRescore(opts), opts);

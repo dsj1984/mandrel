@@ -58,9 +58,6 @@ export function deriveChangeLevel(input = {}) {
 
 /**
  * `null` = width unknown: neither triggers `deep` nor blocks `light`.
- *
- * @param {unknown} value
- * @returns {number|null}
  */
 function normalizeChangedFileCount(value) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
@@ -70,9 +67,6 @@ function normalizeChangedFileCount(value) {
 }
 
 /**
- * `deep` on a sensitive path or a wide diff; `light` only when known-low and
- * small; otherwise `standard`.
- *
  * @param {{
  *   derivedLevel?: (ChangeLevel|string|null|undefined),
  *   changedFileCount?: (number|null|undefined),
@@ -112,11 +106,8 @@ const DEFAULT_EFFORT_BY_DEPTH = Object.freeze({
 });
 
 /**
- * Anything but `light`/`deep` (including no depth) resolves as `standard`.
- *
  * @param {ReviewDepth|undefined} depth
  * @param {Partial<Record<ReviewDepth, string>>|null|undefined} effortByDepth
- * @returns {string}
  */
 export function resolveReviewEffort(depth, effortByDepth) {
   return { ...DEFAULT_EFFORT_BY_DEPTH, ...effortByDepth }[

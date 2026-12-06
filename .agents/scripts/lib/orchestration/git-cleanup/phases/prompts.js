@@ -1,10 +1,3 @@
-/**
- * Readline prompts for git-cleanup. Each opens a fresh interface and closes
- * it in `finally` so the process can exit cleanly.
- *
- * @module lib/orchestration/git-cleanup/phases/prompts
- */
-
 import readline from 'node:readline';
 
 const TAG = '[git-cleanup]';

@@ -12,9 +12,6 @@ import nodeFs from 'node:fs';
 import path from 'node:path';
 import { toPosix } from './util/paths.js';
 
-/**
- * @type {string}
- */
 const WORKFLOWS_ROOT = '.agents/workflows';
 
 /** Path-segment count of a top-level workflow (`.agents/workflows/x.md`). */
@@ -43,10 +40,6 @@ const COMMAND_H1_RE = new RegExp(String.raw`^#\s+/([A-Za-z0-9._-]+)`, 'm');
  * @typedef {{ rel: string, bytes: number, source: string }} WorkflowDoc
  */
 
-/**
- * @param {string} value
- * @returns {string}
- */
 function unquote(value) {
   const t = String(value ?? '').trim();
   const quoted =
@@ -56,10 +49,6 @@ function unquote(value) {
   return quoted ? t.slice(1, -1).trim() : t;
 }
 
-/**
- * @param {string} source
- * @returns {string}
- */
 function frontmatterBlock(source) {
   const m = FRONTMATTER_RE.exec(String(source ?? ''));
   return m ? m[1] : '';
@@ -67,10 +56,6 @@ function frontmatterBlock(source) {
 
 /**
  * YAML block sequence from `start`; blank lines skipped, first other line ends it.
- *
- * @param {string[]} lines
- * @param {number} start
- * @returns {string[]}
  */
 function blockSequence(lines, start) {
   const out = [];
@@ -86,10 +71,6 @@ function blockSequence(lines, start) {
   return out;
 }
 
-/**
- * @param {string} inline
- * @returns {string[]}
- */
 function flowSequence(inline) {
   const body = inline.replace('[', '').replace(']', '');
   return body
@@ -101,7 +82,6 @@ function flowSequence(inline) {
 /**
  * `mandatoryReads:` in flow, block, or scalar form; absent key → `[]`.
  *
- * @param {string} source
  * @returns {string[]} raw specifiers, relative to the declaring file
  */
 function parseMandatoryReads(source) {
@@ -116,9 +96,6 @@ function parseMandatoryReads(source) {
 
 /**
  * Markdown link targets, anchors stripped.
- *
- * @param {string} source
- * @returns {string[]}
  */
 function parseLinkTargets(source) {
   const out = [];
@@ -134,9 +111,7 @@ function parseLinkTargets(source) {
  * non-markdown, or outside the workflow tree.
  *
  * @param {string} fromRel repo-relative posix path of the declaring file
- * @param {string} spec
  * @param {Map<string, WorkflowDoc>} docs
- * @returns {string | null}
  */
 function resolveSpec(fromRel, spec, docs) {
   if (!spec.endsWith('.md')) return null;
@@ -148,7 +123,6 @@ function resolveSpec(fromRel, spec, docs) {
 /**
  * @param {WorkflowDoc} doc
  * @param {Map<string, WorkflowDoc>} docs
- * @returns {string[]}
  */
 function mandatoryEdges(doc, docs) {
   const out = [];
@@ -167,7 +141,6 @@ function mandatoryEdges(doc, docs) {
 /**
  * Cycle-fatal DFS of the mandatory-edge graph.
  *
- * @param {string} rel
  * @param {Map<string, WorkflowDoc>} docs
  * @param {string[]} stack in-progress DFS path
  * @param {Set<string>} seen finished nodes
@@ -192,7 +165,6 @@ function walkMandatory(rel, docs, stack, seen) {
 /**
  * Cycle-tolerant BFS of the link graph; each file counted once.
  *
- * @param {string} rel
  * @param {Map<string, WorkflowDoc>} docs
  * @returns {Set<string>}
  */
@@ -215,9 +187,6 @@ function walkReachable(rel, docs) {
  * Recursive `.md` listing; an unreadable directory yields nothing.
  *
  * @param {FsLike} fs
- * @param {string} dirAbs
- * @param {string} root
- * @param {string[]} out
  * @returns {string[]} `out`
  */
 function listMarkdown(fs, dirAbs, root, out) {
@@ -237,7 +206,6 @@ function listMarkdown(fs, dirAbs, root, out) {
 }
 
 /**
- * @param {string} root absolute repo root
  * @param {FsLike} fs
  * @returns {Map<string, WorkflowDoc>}
  */
@@ -264,7 +232,6 @@ function loadDocs(root, fs) {
  * filename — an appendix titled after the command it documents is not.
  *
  * @param {WorkflowDoc} doc
- * @returns {boolean}
  */
 function isEntryPoint(doc) {
   if (doc.rel.split('/').length === TOP_LEVEL_DEPTH) return true;
@@ -286,7 +253,6 @@ function toEntries(rels, docs) {
 /**
  * @param {Iterable<string>} rels
  * @param {Map<string, WorkflowDoc>} docs
- * @returns {number}
  */
 function sumBytes(rels, docs) {
   let total = 0;

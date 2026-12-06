@@ -38,10 +38,6 @@ export const VALID_TRANSITIONS = {
 
 /**
  * A `null` / `undefined` `fromState` is initial entry and permits any state.
- *
- * @param {string|null|undefined} fromState
- * @param {string} toState
- * @returns {boolean}
  */
 export function isValidTransition(fromState, toState) {
   if (fromState == null) return Object.values(AGENT_LABELS).includes(toState);
@@ -91,7 +87,6 @@ export const PLANNING_LABELS = {
   HEALTHCHECK_WAIVED: 'planning::healthcheck-waived',
 };
 
-/** Literal duplicated on purpose so a grep for name and value hits one line. */
 export const PLANNING_HEALTHCHECK_WAIVED = 'planning::healthcheck-waived';
 
 /**

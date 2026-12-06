@@ -1,6 +1,5 @@
 /**
- * lib/audit-suite/__tests__/applicability-probe.test.js — the persistence-layer
- * applicability probe behind the `target: "data-model"` gate (Story #4633).
+ * The persistence-layer applicability probe behind the `target: "data-model"` gate.
  *
  * The `audit-data-model` lens reads a persistence layer (ORM models, schema
  * migrations, seed data). A project with none of those has nothing for it to
@@ -18,13 +17,13 @@
  *     matches its `filePatterns`, and IS selected once the probe reports a
  *     persistence layer.
  *
- * The `target: "policies"` gate's `hasPolicyCorpus` probe (Story #5848) is
+ * The `target: "policies"` gate's `hasPolicyCorpus` probe is
  * pinned the same way: configured corpus globs or a conventional policy file
  * make a project applicable, a bare `privacy.md` does not, and the Mandrel
  * checkout self-skips `audit-policies`.
  *
- * The `target: "integrations"` gate's `hasExternalDependencies` probe (Story
- * #5892) is pinned likewise: an integration SDK, a platform-binding config or
+ * The `target: "integrations"` gate's `hasExternalDependencies` probe is
+ * pinned likewise: an integration SDK, a platform-binding config or
  * an outbound call in non-test source makes a project applicable.
  */
 
@@ -49,14 +48,12 @@ const __dirname = path.dirname(__filename);
 // __tests__ → audit-suite → lib → scripts → .agents → repo root
 const MANDREL_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 
-/** Create a throwaway fixture repo root, applying `build(root)` to populate it. */
 function makeFixture(build) {
   const root = makeTempDir('data-model-probe-');
   build(root);
   return root;
 }
 
-/** Write a file under `root`, creating parent directories as needed. */
 function writeUnder(root, relPath, contents) {
   const abs = path.join(root, relPath);
   fs.mkdirSync(path.dirname(abs), { recursive: true });

@@ -32,8 +32,6 @@ export function deriveUncoveredFiles(currentRows) {
  *
  * @param {{file: string, crap: number, cyclomatic?: number}} row
  * @param {Set<string>} uncoveredFiles
- * @param {string[]} [untestableWiringGlobs]
- * @returns {number}
  */
 export function newMethodGateScore(
   row,
@@ -63,11 +61,6 @@ function matchesAny(file, globs) {
 /**
  * `gateScore` is set only when it differs from `crap`, so the printer names
  * the number that actually failed.
- *
- * @param {object} row
- * @param {number} ceiling
- * @param {number} gateScore
- * @returns {object}
  */
 export function buildNewViolation(row, ceiling, gateScore) {
   return {
@@ -81,7 +74,6 @@ export function buildNewViolation(row, ceiling, gateScore) {
 
 /**
  * @param {{crap: number, gateScore?: number}} v
- * @returns {string}
  */
 export function formatNewViolationMeasure(v) {
   if (v.gateScore === undefined) return `crap=${v.crap.toFixed(2)}`;

@@ -108,7 +108,6 @@ export function parseLedgerArgv(argv) {
   };
 }
 
-/** @returns {number} the exit code */
 export function runLedgerCommand(
   args,
   { file, now = Date.now(), out = process.stdout, err = process.stderr },

@@ -1,5 +1,5 @@
 /**
- * story-progress.test.js — the live phase record's writer (Story #5553).
+ * story-progress.test.js — the live phase record's writer.
  *
  * Pins the load-bearing invariants: the path helper (and that retention keys
  * the file to its Story), the atomic tmp-then-rename write, the never-throws
@@ -27,7 +27,6 @@ afterEach(() => {
   fs.rmSync(tempRoot, { recursive: true, force: true });
 });
 
-/** A clock that advances one second per read. */
 function tickingClock(startIso = '2026-10-02T10:00:00.000Z') {
   let ms = Date.parse(startIso);
   return () => {

@@ -89,9 +89,6 @@ export const HUMAN_INTENT_FIELDS = [
 
 /**
  * Double-quoted single-line YAML scalar; newlines become literal `\n`.
- *
- * @param {string} value
- * @returns {string}
  */
 function yamlQuote(value) {
   const escaped = String(value)
@@ -103,7 +100,6 @@ function yamlQuote(value) {
 
 /**
  * @param {(typeof HUMAN_INTENT_FIELDS)[number]} field
- * @returns {string}
  */
 function renderFieldBlock(field) {
   return [
@@ -120,8 +116,6 @@ function renderFieldBlock(field) {
 
 /**
  * `depends_on` serializes to `blocked by` footer lines, not a heading.
- *
- * @returns {string}
  */
 function renderDependsOnBlock() {
   return [
@@ -151,11 +145,8 @@ const GENERATED_BANNER =
   '# (lint-issue-body.js) is the drift guard between this form and the parser.';
 
 /**
- * Deterministic Story form YAML.
- *
  * @param {'story'} ticketType
  * @param {IssueFormOptions} [opts]
- * @returns {string}
  */
 export function renderIssueForm(ticketType, opts = {}) {
   if (ticketType !== 'story') {
@@ -224,9 +215,6 @@ export function assembleBodyFromFormValues(values = {}) {
 export const CONFORMANCE_WORKFLOW_RELATIVE_PATH =
   '.github/workflows/issue-body-conformance.yml';
 
-/**
- * @returns {string}
- */
 function renderConformanceWorkflow() {
   return `# Issue-body conformance lint (Story #4227).
 #

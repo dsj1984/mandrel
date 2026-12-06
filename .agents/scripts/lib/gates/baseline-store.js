@@ -37,7 +37,6 @@ function absPath(baselinePath, projectRoot) {
     : path.resolve(projectRoot ?? process.cwd(), baselinePath);
 }
 
-// Default working-tree reader. Throws `BaselineNotFoundError` when absent.
 function defaultReadFromTree({ baselinePath, projectRoot } = {}) {
   const abs = absPath(baselinePath, projectRoot);
   if (!fs.existsSync(abs)) {
@@ -85,7 +84,6 @@ export function loadBaseline({
   return readFromTree({ baselinePath, projectRoot });
 }
 
-/** Atomic write via temp-file + rename. */
 export function writeBaseline({
   baselinePath,
   data,

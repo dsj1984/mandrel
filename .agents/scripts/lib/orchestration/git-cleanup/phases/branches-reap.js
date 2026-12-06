@@ -1,8 +1,6 @@
 /**
  * Per-candidate reap helpers for git-cleanup's branches phase. Each records
  * its outcome on the supplied accumulators and hard failures on `failures`.
- *
- * @module lib/orchestration/git-cleanup/phases/branches-reap
  */
 
 import { parseStoryBranch } from '../../../git-utils.js';

@@ -42,8 +42,6 @@ const NULLABLE_NONEMPTY_SAFE_STRING = {
   not: { type: 'string', pattern: SHELL_INJECTION_PATTERN_STRING },
 };
 
-// project.*
-
 const PATHS_SCHEMA = {
   type: 'object',
   description:
@@ -180,8 +178,6 @@ const PROJECT_SCHEMA = {
   },
   additionalProperties: false,
 };
-
-// github.*
 
 /**
  * Webhook allowlist vocabulary: only events the runtime can actually emit, so
@@ -423,8 +419,6 @@ const GITHUB_SCHEMA = {
   additionalProperties: false,
 };
 
-// planning.* — `additionalProperties: false`, so a retired key fails loudly.
-
 const PLANNING_SCHEMA = {
   type: 'object',
   description:
@@ -455,8 +449,6 @@ const PLANNING_SCHEMA = {
   },
   additionalProperties: false,
 };
-
-// qa.* — agent-driven QA harness contract.
 
 // No default in this file may name a skill id: the framework ships no sign-in
 // skill, so any baked-in id is a dangling pointer consumers copy verbatim.

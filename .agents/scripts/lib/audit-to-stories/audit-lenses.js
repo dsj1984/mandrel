@@ -40,10 +40,6 @@ export const AUDIT_LENSES = Object.freeze([
 
 const LENS_SET = new Set(AUDIT_LENSES);
 
-/**
- * @param {string} lens
- * @returns {boolean} true when `lens` is one of the canonical {@link AUDIT_LENSES}.
- */
 export function isCanonicalLens(lens) {
   return LENS_SET.has(lens);
 }

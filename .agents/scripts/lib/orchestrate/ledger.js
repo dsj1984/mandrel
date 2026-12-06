@@ -85,7 +85,6 @@ function refusal(records, { action, text }) {
   return null;
 }
 
-/** Why this action repeats an earlier record, or null. */
 function repeatOf(records, { action, pr, story, state, event }) {
   const earlier = records.filter(
     (r) => r.kind === 'action' && r.action === action && r.story === story,
@@ -168,7 +167,6 @@ export function landedSince(records) {
  * base clears only once its checks have passed, so a new commit whose checks
  * are unreported, running or cancelled never reads as cleared.
  *
- * @param {object|null} previous the last sweep record
  * @param {{ red: boolean, passed: boolean }} base
  * @returns {{ baseRed: boolean, transition: 'red'|'green'|null }}
  */
@@ -195,11 +193,6 @@ export function recordSweep({
   });
 }
 
-/**
- * The hand-back, from the ledger alone.
- *
- * @param {object[]} records
- */
 export function summarize(records) {
   const sweep = lastSweep(records);
   const states = sweep?.states ?? {};

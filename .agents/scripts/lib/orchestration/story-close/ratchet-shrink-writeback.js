@@ -37,9 +37,6 @@ const TAG = '[ratchet-shrink]';
 
 /**
  * Carries the `baseline-refresh:` marker `refresh-ack.js` recognises.
- *
- * @param {number|string} storyId
- * @returns {string}
  */
 function buildCommitSubject(storyId) {
   return `chore(baselines): baseline-refresh: drop burnt-down ratchet rows (story #${storyId})`;
@@ -47,7 +44,6 @@ function buildCommitSubject(storyId) {
 
 /**
  * @param {Array<{ relPath: string, lines: string[] }>} shrinks
- * @returns {string}
  */
 function buildCommitBody(shrinks) {
   const out = [
@@ -59,18 +55,12 @@ function buildCommitBody(shrinks) {
   return out.join('\n');
 }
 
-/**
- * @param {object} logger
- * @param {string} reason
- */
 function skip(logger, reason) {
   logger.info?.(`${TAG} no write-back (${reason}).`);
   return { ran: false, committed: false, reason };
 }
 
 /**
- * One dead-export mode: the shrunk envelope, or a skip reason.
- *
  * @param {{ workTree: string, production: boolean, runKnip: Function, diffRows: Function }} ctx
  * @returns {{ relPath: string, envelope?: object, lines?: string[], reason?: string }}
  */
@@ -136,8 +126,6 @@ function shrinkCyclomaticRows(rows, diff) {
 }
 
 /**
- * The cyclomatic shrink: the lowered envelope, or a skip reason.
- *
  * @param {{ workTree: string, config: object, scanCyclomatic: Function, resolveScanScope: Function }} ctx
  * @returns {{ relPath: string, envelope?: object, lines?: string[], reason?: string }}
  */
@@ -194,9 +182,7 @@ function planCyclomaticShrink({
 /**
  * Run a planner; a throw becomes a named skip for that baseline only.
  *
- * @param {string} relPath
  * @param {() => object} plan
- * @returns {object}
  */
 function safePlan(relPath, plan) {
   try {
@@ -210,7 +196,6 @@ function safePlan(relPath, plan) {
  * Write every shrunk envelope and fold them into one commit; a throw at any
  * step restores every path, then re-throws.
  *
- * @param {object} args
  * @returns {string} the short sha
  */
 function commitShrinks({ workTree, git, shrinks, storyId, writeFile }) {
@@ -245,10 +230,7 @@ function commitShrinks({ workTree, git, shrinks, storyId, writeFile }) {
 }
 
 /**
- * Adapt `gitSync(cwd, ...args)` to the `(args, opts)` shape format-autofix uses.
- *
  * @param {(cwd: string, ...args: string[]) => string} gitSync
- * @param {string} workTree
  * @returns {(args: string[], opts?: { cwd?: string }) => string}
  */
 function bindGit(gitSync, workTree) {

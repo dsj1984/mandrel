@@ -46,9 +46,7 @@ export const BLOCK_CLASS_RECOVERY = Object.freeze({
 });
 
 /**
- * @param {string} blockClass
  * @returns {'agent'|'operator'}
- * @throws {Error} on a class the table does not cover.
  */
 export function recoveryOf(blockClass) {
   const recovery = BLOCK_CLASS_RECOVERY[blockClass];

@@ -32,7 +32,6 @@ const QUEUE_RUNS = 'repos/{owner}/{repo}/actions/runs?event=merge_group';
 /** Inherited ejections re-armed per head; the next one counts as own. */
 const MAX_INHERITED_REARMS = 3;
 
-/** Block class: the merge queue ejected the PR on its own failure. */
 export const QUEUE_EJECTED_BLOCK_CLASS = 'queue-ejected';
 
 /** `gh` stderr when the base requires a merge queue and the arm spelling is wrong. */
@@ -41,7 +40,6 @@ export const MERGE_QUEUE_REFUSAL = /when merge queue enabled/i;
 /** Block class: a merge-queue base reached over the REST transport. */
 export const MERGE_QUEUE_REST_BLOCK_CLASS = 'merge-queue-rest-unsupported';
 
-/** The remedy that block carries: the CCR route refused to arm the queue base. */
 export const MERGE_QUEUE_REST_REMEDY =
   "The PR's base branch requires a merge queue, and this session reaches GitHub over " +
   'repo-scoped REST only (GraphQL answers 403). The CCR auto-merge route refused this PR, ' +
@@ -71,7 +69,6 @@ async function readMergeQueueStateRest({ prRef, prNodeId, facade, timeoutMs }) {
 
 /**
  * @param {{ stdout?: string }|string|undefined} result
- * @returns {object|null}
  */
 export function parseGraphqlData(result) {
   const text = typeof result === 'string' ? result : result?.stdout;

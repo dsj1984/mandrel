@@ -37,10 +37,11 @@ function replyError({ message, code }) {
 }
 
 /**
+ * An injected `detect` scans in-process and forks nothing.
+ *
  * @param {{ targetDirs: string[], cwd: string, ignoreGlobs?: string[], additionalFormats?: string[] }} scan
  * @param {{ detect?: (opts: object) => Promise<object[]>, scanHeapMb?: number, forkImpl?: typeof fork }} [opts]
  *   an injected `detect` scans in-process and forks nothing
- * @returns {Promise<object[]>} the scan's rows
  */
 export function runDuplicationScan(
   scan,

@@ -56,7 +56,6 @@ const PERMISSION_MESSAGES = ['unauthorized', 'forbidden', 'permission'];
 const TRANSIENT_NETWORK_RE =
   /i\/o timeout|dial tcp|TLS handshake timeout|connection reset|connection refused|temporary failure|could not resolve host|no such host|network is unreachable|socket hang up|fetch failed|ConnectTimeoutError|UND_ERR_CONNECT_TIMEOUT|ETIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|\b50[234]\b/i;
 
-/** Scans stderr, message, code and `cause.*` from both transport paths. */
 function isTransientNetworkError(err) {
   const hay = [
     err?.stderr,
@@ -78,22 +77,11 @@ function matchesAny(haystack, needles) {
 /** `gh` renders the HTTP status onto stderr as `HTTP 403: <reason>`. */
 const GH_STDERR_STATUS_RE = /\bHTTP (\d{3})\b/i;
 
-/**
- * Separate function to keep {@link extractErrorFields}'s complexity down.
- *
- * @param {unknown} err
- * @returns {string}
- */
 function stderrText(err) {
   return typeof err?.stderr === 'string' ? err.stderr : '';
 }
 
-/**
- * The `gh` transport has no `err.status`, only the status printed on stderr.
- *
- * @param {unknown} stderr
- * @returns {number|undefined}
- */
+/** The `gh` transport has no `err.status`, only the status printed on stderr. */
 function statusFromStderr(stderr) {
   if (typeof stderr !== 'string') return undefined;
   const m = GH_STDERR_STATUS_RE.exec(stderr);
@@ -135,7 +123,6 @@ export function isPermissionSignal(status, lower) {
 
 export function classifyGithubError(err) {
   if (!err) return 'permanent';
-  // Matched by name to avoid a circular import with `lib/gh-exec.js`.
   if (err.name === 'GhExecTimeoutError') return 'transient';
   // Rule order is load-bearing: every transient rule precedes permission.
   const { detail, status, code } = extractErrorFields(err);
@@ -155,10 +142,6 @@ const PROXY_SCOPE_REFUSAL_RE =
 
 const CAUSE_DEPTH = 3;
 
-/**
- * @param {unknown} err
- * @returns {string}
- */
 function failureText(err) {
   const parts = [];
   let cur = err;
@@ -172,18 +155,10 @@ function failureText(err) {
   return parts.join(' ');
 }
 
-/**
- * @param {unknown} err
- * @returns {boolean}
- */
 export function isGraphqlBlocked(err) {
   return GRAPHQL_BLOCKED_RE.test(failureText(err));
 }
 
-/**
- * @param {unknown} err
- * @returns {boolean}
- */
 export function isProxyScopeRefusal(err) {
   return PROXY_SCOPE_REFUSAL_RE.test(failureText(err));
 }

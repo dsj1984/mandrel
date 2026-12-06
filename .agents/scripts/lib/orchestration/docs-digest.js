@@ -17,7 +17,6 @@ function byteLen(s) {
 }
 
 /**
- * @param {string} content
  * @returns {Array<{ level: number, text: string, line: number }>}
  */
 function extractOutline(content) {
@@ -34,9 +33,7 @@ function extractOutline(content) {
 /**
  * First paragraph under a heading; '' when the section has no prose.
  *
- * @param {string[]} lines
  * @param {number} headingLine 1-based
- * @returns {string}
  */
 function firstParagraphAfter(lines, headingLine) {
   const para = [];
@@ -54,7 +51,6 @@ function firstParagraphAfter(lines, headingLine) {
 
 /**
  * @param {{ path: string, content: string }} doc
- * @returns {string} markdown block
  */
 function renderDocSection(doc) {
   const content = typeof doc.content === 'string' ? doc.content : '';
@@ -86,7 +82,6 @@ function renderDocSection(doc) {
  * file.
  *
  * @param {{ docsContextFiles?: string[], docsRoot?: string }} args
- * @returns {Promise<string|null>}
  */
 export async function buildDocsDigest({ docsContextFiles, docsRoot } = {}) {
   const files = Array.isArray(docsContextFiles) ? docsContextFiles : [];

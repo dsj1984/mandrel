@@ -1,8 +1,3 @@
-/**
- * Flat `{ crap, maintainability }` view over each gate's `baselinePath`;
- * `refreshCommand` is always `null`, kept for shape stability.
- */
-
 export const BASELINES_DEFAULTS = Object.freeze({
   crap: Object.freeze({ path: 'baselines/crap.json', refreshCommand: null }),
   maintainability: Object.freeze({
@@ -12,7 +7,6 @@ export const BASELINES_DEFAULTS = Object.freeze({
 });
 
 /**
- * @param {object | null | undefined} config
  * @returns {{ crap: { path: string, refreshCommand: null }, maintainability: { path: string, refreshCommand: null } }}
  */
 export function getBaselines(config) {

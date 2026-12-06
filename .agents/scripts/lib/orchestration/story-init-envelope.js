@@ -17,7 +17,6 @@ import { orchestrationLogDir } from '../config/temp-paths.js';
  *   config?: object,
  *   readFileFn?: typeof readFileSync,
  * }} args
- * @returns {object|null} the parsed init result, or `null`.
  */
 function readStoryInitEnvelope({ storyId, config, readFileFn = readFileSync }) {
   const file = path.join(

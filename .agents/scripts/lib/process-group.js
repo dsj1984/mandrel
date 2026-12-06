@@ -14,7 +14,6 @@ const FORWARDED_SIGNALS = Object.freeze(['SIGINT', 'SIGTERM']);
 /**
  * `detached` on win32 opens a new console instead.
  *
- * @param {string} [platform]
  * @returns {{ detached?: boolean }}
  */
 export function groupSpawnOptions(platform = process.platform) {
@@ -23,9 +22,7 @@ export function groupSpawnOptions(platform = process.platform) {
 
 /**
  * @param {{ pid?: number, kill?: (signal?: string) => void }} child
- * @param {string} [signal]
  * @param {{ platform?: string, killFn?: (pid: number, signal: string) => void }} [opts]
- * @returns {boolean}
  */
 export function killProcessGroup(
   child,
@@ -58,7 +55,6 @@ let detachForwarding = null;
  * re-raise here so the process still dies as asked.
  *
  * @param {NodeJS.Process} processImpl
- * @param {string} signal
  */
 function forwardSignal(processImpl, signal) {
   for (const [child, childSignal] of supervised) {
@@ -113,6 +109,8 @@ export function spawnSupervised(spawnChild, supervise) {
 
 /**
  * Kill the group on timeout, abort or parent signal; `release()` on exit.
+ * `signalOnParentSignal`: SIGKILL for a bare suite, SIGTERM for a
+ * child with its own cleanup (a capture holding the lock).
  *
  * @param {{ pid?: number, kill?: (signal?: string) => void }} child
  * @param {{

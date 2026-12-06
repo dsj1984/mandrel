@@ -23,9 +23,6 @@ import { classifySignalSource } from './source-classifier.js';
 /**
  * `source` means only framework/consumer (the tool lives in `emitter`); a
  * caller-set canonical value is kept, anything else overwritten.
- *
- * @param {unknown} signal
- * @returns {unknown}
  */
 function tagSignalSource(signal) {
   if (signal === null || typeof signal !== 'object' || Array.isArray(signal)) {
@@ -47,11 +44,6 @@ function tagSignalSource(signal) {
   }
 }
 
-/**
- * @param {unknown} record
- * @param {string} label
- * @returns {boolean} true when the record is valid (safe to append).
- */
 function validateOrDrop(record, label) {
   const { valid, violatingField, message } = validateSignal(record);
   if (valid) return true;
@@ -61,11 +53,6 @@ function validateOrDrop(record, label) {
   return false;
 }
 
-/**
- * @param {string} targetPath
- * @param {unknown} record
- * @returns {Promise<boolean>} true on success, false on any swallowed failure.
- */
 async function appendOne(targetPath, record) {
   let line;
   try {
@@ -95,7 +82,6 @@ async function appendOne(targetPath, record) {
 
 /**
  * @param {{ epicId: number, storyId: number, signal: unknown, config?: object }} args
- * @returns {Promise<boolean>}
  */
 export async function appendSignal(args) {
   const { epicId, storyId, signal, config } = args ?? {};
@@ -118,9 +104,7 @@ export async function appendSignal(args) {
 /**
  * Shared reader spine; malformed lines and callback throws are skipped.
  *
- * @param {string} target
  * @param {(parsed: unknown, lineNumber: number) => unknown | Promise<unknown>} cb
- * @param {string} label
  * @returns {Promise<{ linesRead: number, linesParsed: number, missing: boolean }>}
  */
 async function forEachLineIn(target, cb, label) {
@@ -173,10 +157,7 @@ async function forEachLineIn(target, cb, label) {
 }
 
 /**
- * @param {number} epicId
- * @param {number} storyId
  * @param {(parsed: unknown, lineNumber: number) => unknown | Promise<unknown>} cb
- * @param {object} [config]
  * @returns {Promise<{ linesRead: number, linesParsed: number, missing: boolean }>}
  */
 export async function forEachLine(epicId, storyId, cb, config) {
@@ -205,7 +186,6 @@ const RUN_DIR_RE = /^run-\d+$/;
 const STORY_DIR_RE = /^story-(\d+)$/;
 
 /**
- * @param {string} dir
  * @returns {Promise<import('node:fs').Dirent[]>}
  */
 async function readDirEntries(dir) {
@@ -220,7 +200,6 @@ async function readDirEntries(dir) {
  * Every surviving stream (both layouts) — the recurrence window. Sorted so
  * composed proposals are deterministic.
  *
- * @param {object} [config]
  * @returns {Promise<Array<{ storyId: number, file: string }>>}
  */
 async function listStorySignalStreams(config) {

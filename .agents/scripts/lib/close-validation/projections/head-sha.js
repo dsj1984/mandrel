@@ -1,9 +1,5 @@
 import { gitSpawn as defaultGitSpawn } from '../../git-utils.js';
 
-/**
- * @param {string|undefined|null} stdout
- * @returns {string|null}
- */
 function parseHeadSha(stdout) {
   const sha = (stdout || '').trim();
   return sha.length > 0 ? sha : null;
@@ -12,9 +8,7 @@ function parseHeadSha(stdout) {
 /**
  * Never throws; `null` disables the evidence skip so the gate runs.
  *
- * @param {string} cwd
  * @param {typeof defaultGitSpawn} [gitSpawn]
- * @returns {string|null}
  */
 export function defaultGetHeadSha(cwd, gitSpawn = defaultGitSpawn) {
   try {

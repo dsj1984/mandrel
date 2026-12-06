@@ -1,8 +1,6 @@
 /**
  * CLAUDE.md → AGENTS.md fold for bootstrap and the update migration: a
  * surviving CLAUDE.md would shadow AGENTS.md, since the host prefers it.
- *
- * @module bootstrap/agents-md-fold
  */
 
 import fs from 'node:fs';
@@ -32,7 +30,6 @@ const LEGACY_SYSTEM_PROMPT_BLOCK = `## System Prompt
 ${SYSTEM_PROMPT_IMPORT}
 `;
 
-/** Install template for a fresh entry doc. */
 export const SYSTEM_PROMPT_ENTRY_DOC = `# Agent Protocols
 
 ${SYSTEM_PROMPT_BLOCK}`;
@@ -45,20 +42,10 @@ const SELF_IMPORT = '@AGENTS.md';
 /** @type {readonly string[]} */
 const BOOTSTRAP_REMOVED_PATHS = Object.freeze([LEGACY_ENTRY_DOC]);
 
-/**
- * @param {string} text
- * @returns {string}
- */
 function withTrailingNewline(text) {
   return text.length === 0 || text.endsWith('\n') ? text : `${text}\n`;
 }
 
-/**
- * Keep the first system-prompt import line, drop every later one.
- *
- * @param {string[]} lines
- * @returns {string[]}
- */
 function dedupeImport(lines) {
   let seen = false;
   return lines.filter((line) => {
@@ -73,7 +60,6 @@ function dedupeImport(lines) {
  * `agents` null means AGENTS.md is absent.
  *
  * @param {{ claude: string, agents?: string|null }} input
- * @returns {string} the resulting AGENTS.md content
  */
 function foldEntryDocs({ claude, agents = null }) {
   const claudeBody = claude
@@ -96,9 +82,6 @@ function foldEntryDocs({ claude, agents = null }) {
  * Place {@link SYSTEM_PROMPT_BLOCK} at the top of an entry doc — directly
  * after a leading H1 when there is one. Codex stops reading AGENTS.md at
  * `project_doc_max_bytes`, so an appended block in a long file never loads.
- *
- * @param {string} text - entry-doc content without the block.
- * @returns {string}
  */
 function insertSystemPromptBlock(text) {
   const h1 = /^(?:[ \t]*\r?\n)*# [^\n]*\n?/.exec(text);
@@ -112,9 +95,6 @@ function insertSystemPromptBlock(text) {
 /**
  * Byte offset just past a leading H1 and its blank lines — where the block
  * belongs.
- *
- * @param {string} text
- * @returns {number}
  */
 function topOffset(text) {
   return /^(?:\s*\n)*(?:# [^\n]*\n(?:[ \t]*\n)*)?/.exec(text)[0].length;
@@ -123,7 +103,6 @@ function topOffset(text) {
 /**
  * Locate a recognizable Mandrel block (current or legacy shape).
  *
- * @param {string} text
  * @returns {{ start: number, end: number, current: boolean } | null}
  */
 function findSystemPromptBlock(text) {
@@ -140,9 +119,6 @@ function findSystemPromptBlock(text) {
 /**
  * True when an entry doc carries a recognizable Mandrel block that is not
  * the current block at the top — the migration's `detect`.
- *
- * @param {string} text
- * @returns {boolean}
  */
 export function needsSystemPromptHoist(text) {
   const found = findSystemPromptBlock(text);
@@ -153,9 +129,6 @@ export function needsSystemPromptHoist(text) {
 /**
  * Move a recognizable block to the top, upgrading a legacy one. Text with no
  * recognizable block (a hand-edited import) is returned unchanged.
- *
- * @param {string} text
- * @returns {string}
  */
 export function hoistSystemPromptBlock(text) {
   if (!needsSystemPromptHoist(text)) return text;
@@ -171,7 +144,6 @@ export function hoistSystemPromptBlock(text) {
  * Fold a root CLAUDE.md into AGENTS.md on disk and delete CLAUDE.md. No-op
  * when CLAUDE.md is absent, so a second pass mutates nothing.
  *
- * @param {string} projectRoot
  * @param {typeof fs} [fsImpl]
  * @returns {{ action: 'folded'|'none', path: string }}
  */
@@ -194,7 +166,6 @@ export function foldClaudeMdIntoAgentsMd(projectRoot, fsImpl = fs) {
  * Wire the system-prompt import into AGENTS.md, folding a CLAUDE.md in first.
  * Creates, folds, inserts the block at the top, or no-ops.
  *
- * @param {string} projectRoot
  * @param {typeof fs} [fsImpl]
  * @returns {{ action: 'created'|'folded'|'inserted'|'already-present', path: string }}
  */

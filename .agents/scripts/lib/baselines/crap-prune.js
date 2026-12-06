@@ -29,7 +29,6 @@ async function changedFiles({ baseRef, headRef, cwd }) {
  * The method stems a source file yields now: empty for a deleted file,
  * `null` when it cannot be scored, so its rows are kept.
  *
- * @param {string} abs
  * @param {typeof nodeFs} fs
  * @returns {Set<string>|null}
  */
@@ -42,7 +41,6 @@ function currentMethodStems(abs, fs) {
   return new Set(rows.map((row) => methodStem(row.method)));
 }
 
-/** Prior rows minus each change-set file's rows whose stem no longer exists. */
 function withoutStaleRows(rows, changed, stemsOf) {
   const stems = new Map();
   return rows.filter((row) => {

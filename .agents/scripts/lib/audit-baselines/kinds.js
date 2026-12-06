@@ -1,8 +1,6 @@
 /**
  * Both halves of the baseline surface (gate kinds and out-of-band ratchets)
  * and how to read rows from each.
- *
- * @module lib/audit-baselines/kinds
  */
 
 import { KNOWN_KINDS } from '../baselines/envelope.js';
@@ -29,7 +27,6 @@ export const ALL_KINDS = Object.freeze([...GATE_KINDS, ...RATCHET_KINDS]);
 /**
  * Honours `gates.<kind>.baselinePath`, else `baselines/<kind>.json`.
  *
- * @param {string} kind
  * @param {object | null | undefined} quality resolved `delivery.quality`
  * @returns {string} repo-relative path
  */
@@ -45,7 +42,6 @@ export function baselinePathFor(kind, quality) {
  * All three `context-budget.json` sections measure bytes, so they fold into
  * one row set.
  *
- * @param {object} baseline
  * @returns {Array<{ id: string, value: number }>}
  */
 function contextBudgetRows(baseline) {
@@ -65,9 +61,6 @@ function contextBudgetRows(baseline) {
 }
 
 /**
- * Allowlisted-cycle memberships per module.
- *
- * @param {object} baseline
  * @returns {Array<{ id: string, value: number }>}
  */
 function archCycleRows(baseline) {
@@ -83,7 +76,6 @@ function archCycleRows(baseline) {
 /**
  * Dead exports per file (rows are per symbol).
  *
- * @param {object} baseline
  * @returns {Array<{ id: string, value: number }>}
  */
 function deadExportRows(baseline) {
@@ -96,8 +88,6 @@ function deadExportRows(baseline) {
 }
 
 /**
- * @param {string} idKey
- * @param {string} metric
  * @returns {(baseline: object) => Array<{ id: string, value: number }>}
  */
 function envelopeRows(idKey, metric) {
@@ -209,10 +199,6 @@ export const KIND_SPECS = Object.freeze({
  * The `*` rollup derived from the rows (the committed file carries none), or
  * `null` for a kind without rollup arithmetic — a zero-cycle `arch-cycles` is
  * a passing gate, not a stub.
- *
- * @param {string} kind
- * @param {object | null} baseline
- * @returns {object | null}
  */
 export function rollupOf(kind, baseline) {
   const rows = baseline?.rows;
@@ -223,8 +209,6 @@ export function rollupOf(kind, baseline) {
  * Whole-repo quantity in its own unit; differs from `rowCount` whenever the
  * row grain is not the unit.
  *
- * @param {string} kind
- * @param {object | null} baseline
  * @returns {{ unit: string, value: number } | null}
  */
 export function measuredTotalOf(kind, baseline) {
@@ -238,10 +222,6 @@ export function measuredTotalOf(kind, baseline) {
 /**
  * Trend comparison rollup: the derived one, else (ratchets) the measured
  * total under its unit, so ratchets appear in `trend[]` too.
- *
- * @param {string} kind
- * @param {object | null} baseline
- * @returns {object | null}
  */
 export function trendRollupOf(kind, baseline) {
   if (!baseline) return null;

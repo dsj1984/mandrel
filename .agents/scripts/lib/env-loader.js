@@ -8,7 +8,6 @@ import { Logger } from './Logger.js';
  * literal). An unclosed quote falls through to the unquoted rule.
  *
  * @param {string} raw — the text after the `=`, unparsed.
- * @returns {string} The value with any inline comment removed.
  */
 function parseEnvValue(raw) {
   const trimmed = raw.trim();

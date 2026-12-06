@@ -1,5 +1,3 @@
-/** Shared argument validator for the close-validation projections. */
-
 /**
  * @typedef {Object} ProjectionInputs
  * @property {string} [cwd]

@@ -17,7 +17,6 @@ const SUMMARY_MAX_CHARS = 280;
 /**
  * Flat key→value map; quotes unwrapped, `:`-less lines skipped.
  *
- * @param {string} content
  * @returns {Record<string, string>}
  */
 export function extractFrontmatter(content) {
@@ -40,10 +39,6 @@ export function extractFrontmatter(content) {
   return fm;
 }
 
-/**
- * @param {string} text
- * @returns {string}
- */
 export function clampSummary(text) {
   const trimmed = text.trim();
   if (!trimmed) return '';

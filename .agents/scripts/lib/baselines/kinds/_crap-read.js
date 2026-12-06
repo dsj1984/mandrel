@@ -27,7 +27,6 @@ const STAMP_RE = /^method-identity-v(\d+)$/;
  * Order a baseline's `scoringSemantics` against the running stamp: `ahead`
  * only for a higher `method-identity-v<N>`; any other mismatch is `behind`.
  *
- * @param {unknown} stamp
  * @returns {'current'|'ahead'|'behind'}
  */
 export function classifyScoringSemantics(stamp) {
@@ -62,7 +61,6 @@ export function aheadStampOf(envelope) {
  * shape. `null` on any failure; the preview gate then fails open.
  *
  * @param {{baselinePath?: string, projectRoot?: string}} [opts]
- * @returns {object|null}
  */
 function readCrapBaselineFromTree({ baselinePath, projectRoot } = {}) {
   const cwd = projectRoot ?? process.cwd();
@@ -91,8 +89,6 @@ function readCrapBaselineFromTree({ baselinePath, projectRoot } = {}) {
 }
 
 /**
- * Re-key `path` to `file`, the field the comparator matches on.
- *
  * @param {{path: string, method: string, crap: number}} row
  * @returns {{file: string, method: string, crap: number}}
  */
@@ -127,7 +123,6 @@ export function loadCrapBaseline({
   return aheadStampOf(parsed) ? parsed : shapeCheckedAtRef(parsed);
 }
 
-/** The ref read's shape-check and `tsTranspilerVersion` back-fill. */
 function shapeCheckedAtRef(parsed) {
   if (typeof parsed.kernelVersion !== 'string') return null;
   if (typeof parsed.escomplexVersion !== 'string') return null;

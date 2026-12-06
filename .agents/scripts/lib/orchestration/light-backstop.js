@@ -3,8 +3,6 @@
  * actual diff, not the prompt, is the real scope signal. Files come from the
  * canonical `computeChangeSet`, line counts from numstat; both read committed
  * state, so an empty diff is disambiguated by `hasUncommittedWork`.
- *
- * @module lib/orchestration/light-backstop
  */
 
 import { resolveCaptureBaseRef } from '../changed-files.js';
@@ -18,7 +16,6 @@ import {
 } from './light-suitability.js';
 import { hasUncommittedWork } from './worktree-dirty.js';
 
-/** Exit code when the diff backstop blocked the land. */
 const EXIT_BACKSTOP_BLOCKED = 3;
 
 /**
@@ -67,7 +64,6 @@ function runDiffBackstop({
 
 /**
  * @param {{ refusalClass?: string|null }} result
- * @returns {boolean}
  */
 function isUncommittedRefusal(result) {
   return result.refusalClass === LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK;
@@ -82,7 +78,6 @@ function isUncommittedRefusal(result) {
  *   preservation: { detail: string }|null,
  *   nextCommand: string,
  * }} args
- * @returns {string}
  */
 function describeBlockedTail({ storyId, preservation, nextCommand }) {
   return preservation === null

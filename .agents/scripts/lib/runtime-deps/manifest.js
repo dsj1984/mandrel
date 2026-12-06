@@ -26,7 +26,6 @@ const MANIFEST_PATH = path.resolve(HERE, '..', '..', '..', 'runtime-deps.json');
  * Throws on a missing or malformed file rather than yielding an empty set,
  * so a packaging regression fails loudly.
  *
- * @param {string} [manifestPath=MANIFEST_PATH]
  * @returns {RuntimeDepsManifest}
  */
 export function loadRuntimeDepsManifest(manifestPath = MANIFEST_PATH) {

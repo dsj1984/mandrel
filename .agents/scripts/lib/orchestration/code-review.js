@@ -1,5 +1,5 @@
 /**
- * lib/orchestration/code-review.js — in-process Story-scope code review:
+ * In-process Story-scope code review:
  * load the configured review adapter (default `native`), collect its
  * `Finding[]`, render and post the `verification-results` comment (adapters
  * never post), and report `halted` on any surviving critical finding or,
@@ -50,10 +50,6 @@ import { createReviewProvider } from './review-providers/review-provider-factory
 import { upsertStructuredComment } from './ticketing.js';
 
 /**
- * Review depth (light → standard → deep), from the diff's sensitivity and
- * width. An input to `runReview` only; never changes the output envelope or
- * the posted comment.
- *
  * @typedef {import('./review-depth.js').ReviewDepth} ReviewDepth
  */
 
@@ -65,7 +61,6 @@ function resolveConfigBase(config) {
   return remoteBaseRef(config?.project?.baseBranch ?? 'main');
 }
 
-/** Positive-integer override, else the supplied default. */
 function resolveCommentTargetId(commentTargetId, fallback) {
   return Number.isInteger(commentTargetId) && commentTargetId > 0
     ? commentTargetId
@@ -204,7 +199,6 @@ function buildReviewInput({
     typeof opts.changedFileCount === 'number'
       ? opts.changedFileCount
       : (changedFiles?.length ?? null);
-  // Width is the diff's file count, decoupled from planning model capacity.
   const { level } = deriveChangeLevel({ changedFiles });
   const depth = resolveDepth({
     derivedLevel: level,
@@ -220,13 +214,9 @@ function buildReviewInput({
   };
 }
 
-/** A first pass reviews `deep` and exhaustively, whatever the diff derived. */
 const depthFields = (firstPass, depth) =>
   firstPass ? { depth: 'deep', exhaustive: true } : { depth };
 
-/**
- * Optional `getPromptMessages`; absent or throwing yields `[]`.
- */
 async function resolvePromptMessages(reviewProvider, reviewInput, logger) {
   if (typeof reviewProvider.getPromptMessages !== 'function') return [];
   try {
@@ -278,7 +268,6 @@ export async function postReviewComment({
   }
 }
 
-/** A `deferPost` review holds its report for the caller to post. */
 async function postUnlessDeferred(opts, post) {
   if (opts.deferPost) return { posted: false, postedCommentId: null };
   return postReviewComment(post);
@@ -306,7 +295,6 @@ function resolveCriticalByProvider({ findings, providerName, severity }) {
   return tally;
 }
 
-/** Tally, halt verdict and per-provider criticals of grounded findings. */
 function scoreFindings(findings, providerName, haltContext) {
   const severity = countBySeverity(findings);
   const halted = hasSurvivingCritical(severity);
@@ -370,10 +358,8 @@ function resolveHistoryDeps(opts, config) {
   return opts.reviewProvider ? null : { config };
 }
 
-/** A first pass has a history seam and no recorded run. */
 const isFirstPass = (history) => history?.runs.length === 0;
 
-/** The Story's review history, or `null` without a history seam. */
 function readHistory(ticketId, historyDeps) {
   return historyDeps ? readReviewHistory(ticketId, historyDeps) : null;
 }
@@ -467,7 +453,6 @@ async function carryForward({ findings, history, reviewInput, opts, owned }) {
   return { ...checked, findings: [...findings, ...carried], outcomes };
 }
 
-/** Every earlier surviving CRITICAL with this run's status for the comment. */
 function earlierSection(history, outcomes) {
   const now = new Map(outcomes.map((o) => [o.id, o]));
   return earlierCriticals(history).map((e) => {
@@ -501,7 +486,6 @@ async function applyHistory({ findings, history, reviewInput, opts, owned }) {
   return { ...carry, earlier: earlierSection(history, carry.outcomes) };
 }
 
-/** Sum two verifier tallies; an absent second one adds nothing. */
 const addVerification = (a, b = {}) =>
   Object.fromEntries(Object.entries(a).map(([k, n]) => [k, n + (b[k] ?? 0)]));
 

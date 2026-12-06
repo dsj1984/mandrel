@@ -1,8 +1,6 @@
 /**
  * Tolerant, strictly read-only fs access: a missing or malformed file is
  * evidence for the envelope, never a throw.
- *
- * @module lib/audit-baselines/read
  */
 
 import fs from 'node:fs';
@@ -13,7 +11,6 @@ import { toPosix } from '../util/paths.js';
 /**
  * A baseline envelope comes back decoded by the layout codec.
  *
- * @param {string} absolutePath
  * @returns {{ exists: boolean, parsed: object | null, parseError: string | null }}
  */
 export function readJsonFile(absolutePath) {
@@ -39,7 +36,6 @@ export function readJsonFile(absolutePath) {
 }
 
 /**
- * @param {string} repoRoot
  * @param {string} rootDir repo-relative directory to walk
  * @param {Iterable<string>} [scannerSkip] directory names a gate's scanner
  *   never descends into, skipped on top of the lens's own cost guard
@@ -71,10 +67,6 @@ export function listFilesUnder(repoRoot, rootDir, scannerSkip = []) {
 
 /**
  * Whole days; `null` (unknown) rather than a fabricated 0.
- *
- * @param {unknown} generatedAt
- * @param {Date} now
- * @returns {number | null}
  */
 export function ageInDays(generatedAt, now) {
   if (typeof generatedAt !== 'string') return null;

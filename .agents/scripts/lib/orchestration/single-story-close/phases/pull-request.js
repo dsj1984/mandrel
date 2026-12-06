@@ -58,7 +58,6 @@ function probeEmptyDiff({ cwd, baseBranch, storyBranch, computeChangeSet }) {
 
 /**
  * @param {{ storyBranch: string, baseRef: string, storyId: number }} args
- * @returns {Error}
  */
 function emptyDiffError({ storyBranch, baseRef, storyId }) {
   return new Error(

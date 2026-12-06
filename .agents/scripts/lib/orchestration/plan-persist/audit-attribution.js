@@ -16,7 +16,6 @@ import {
 import { globMatcher } from '../../util/glob-match.js';
 
 /**
- * @param {unknown} changes — `changes[]` entries, strings or `{ path }`.
  * @returns {Array<(file: string) => boolean>}
  */
 function coverageMatchers(changes) {
@@ -33,8 +32,6 @@ function coverageMatchers(changes) {
 
 /**
  * @param {Array<{ index: number, covers: Array<(f: string) => boolean> }>} candidates
- * @param {string[]} files
- * @returns {number[]}
  */
 function coveringIndexes(candidates, files) {
   const covering = (file) =>
@@ -51,7 +48,6 @@ function coveringIndexes(candidates, files) {
  * Seed shas with no record are unattributable: carried like an unattributed
  * finding so every seed sha still reaches a Story.
  *
- * @param {string} provenanceSource
  * @returns {Array<{ sha: string, key: string, label: string|null, files: string[] }>}
  */
 function seedIdentities(provenanceSource) {
@@ -63,14 +59,6 @@ function seedIdentities(provenanceSource) {
   return [...records, ...bare];
 }
 
-/**
- * Whether persist attributes per Story: an N>1 draft whose seed carries at
- * least one `audit-finding` record. Anything else keeps the union path.
- *
- * @param {number} storyCount
- * @param {string} [provenanceSource]
- * @returns {boolean}
- */
 function attributionApplies(storyCount, provenanceSource) {
   return (
     storyCount > 1 &&
@@ -145,10 +133,7 @@ export function attributeSeedProvenance(stories, provenanceSource) {
  * widens the next sweep's corpus (matching is by fingerprint), so erring
  * wide is safe.
  *
- * @param {string} body
  * @param {Map<string, string|null>} labelBySha
- * @param {string[]} union
- * @returns {string[]}
  */
 function attributedLabels(body, labelBySha, union) {
   const out = [];
@@ -166,8 +151,6 @@ function attributedLabels(body, labelBySha, union) {
  * path: each Story gets the labels of the findings stamped on its body.
  *
  * @param {Array<{ body?: string }>} stories
- * @param {string} provenanceSource
- * @returns {string[][]}
  */
 export function auditLabelsPerStory(stories, provenanceSource) {
   const union = parseAuditLabelFooter(provenanceSource);

@@ -28,7 +28,6 @@ export function hasSurvivingCritical(input) {
  *
  * @param {{ rollup?: object, rows?: Array<object> }} envelope
  * @param {Record<string, string[]>} components
- * @param {string} keyField
  * @param {(rows: Array<object>) => Record<string, number>} [recompute]
  * @returns {Record<string, Record<string, number>>}
  */

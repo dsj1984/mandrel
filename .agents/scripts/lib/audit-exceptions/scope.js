@@ -28,7 +28,6 @@ const LOCAL_OVERRIDE_FILES = Object.freeze([
 const FRAMEWORK_PACKAGE = 'mandrel';
 
 /**
- * @param {string} root
  * @returns {{ files: string[]|null, detail: string }}
  */
 function listTracked(root) {
@@ -38,7 +37,6 @@ function listTracked(root) {
 }
 
 /**
- * @param {string[]} prefixes
  * @returns {(rel: string) => boolean}
  */
 function excludedBy(prefixes) {
@@ -51,10 +49,6 @@ function excludedBy(prefixes) {
 /**
  * Workspace globs from `package.json#workspaces` (array or `{packages}`) and
  * `pnpm-workspace.yaml#packages`.
- *
- * @param {object|null} rootPkg
- * @param {object|null} pnpmWorkspace
- * @returns {string[]}
  */
 function workspaceGlobs(rootPkg, pnpmWorkspace) {
   const ws = rootPkg?.workspaces;
@@ -69,10 +63,6 @@ function workspaceGlobs(rootPkg, pnpmWorkspace) {
  * Every manifest the dependency adapters read: the root plus each tracked
  * `package.json` whose directory a workspace glob matches.
  *
- * @param {string} root
- * @param {object|null} rootPkg
- * @param {string[]} files
- * @param {object|null} pnpmWorkspace
  * @returns {Array<{ dir: string, rel: string, pkg: object }>}
  */
 function collectManifests(root, rootPkg, files, pnpmWorkspace) {

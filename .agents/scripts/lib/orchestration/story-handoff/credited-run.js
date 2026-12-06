@@ -38,9 +38,6 @@ const SUITE_FAILURE_CAUSES = Object.freeze({
 
 /**
  * The suite exit codes § 5 distinguishes from a red run.
- *
- * @param {number} status
- * @returns {string}
  */
 function describeSuiteFailure(status) {
   if (status === LOCK_WAIT_EXPIRED_EXIT_CODE) {
@@ -86,7 +83,6 @@ function testDeposit(ctx) {
   return deposit;
 }
 
-/** The depositor's node argv and its step label. */
 function depositorArgv(ctx) {
   if (ctx.depositor === 'coverage-capture') {
     const script = path.join(SCRIPTS_DIR, 'coverage-capture.js');
@@ -129,7 +125,6 @@ function runChangedTests(ctx, testChanged, signal) {
   );
 }
 
-/** @param {object} ctx @param {AbortSignal} signal @returns {Promise<StepResult>} */
 async function creditedRun(ctx, signal) {
   const name = 'credited-run';
   if (ctx.state.creditHead === ctx.head) {
@@ -195,14 +190,12 @@ export async function stepCreditedRun(ctx) {
   return run.outcome === 'aborted' ? [run, halted] : run;
 }
 
-/** A non-zero depositor exit: lost workers block, else {@link settleCodeExit}. */
 function settleSuiteExit(ctx, name, { status, output }, extra) {
   return status === COVERAGE_HOST_RESOURCES_EXIT_CODE
     ? settleHostResources(ctx, name, output, extra)
     : settleCodeExit(ctx, name, status, extra);
 }
 
-/** An over-budget depositor settles by policy, anything else is a fix. */
 function settleCodeExit(ctx, name, status, extra) {
   return isOverBudgetExit(status)
     ? settleOverBudget(ctx, name, extra)

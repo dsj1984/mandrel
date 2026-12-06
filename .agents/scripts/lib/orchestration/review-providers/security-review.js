@@ -33,7 +33,6 @@ export const SECURITY_REVIEW_REMEDIATIONS = Object.freeze({
  * Shared by every `claude --print` provider.
  *
  * @param {{ spawnFn?: typeof spawnSync }} [opts]
- * @returns {boolean}
  */
 export function probeClaudeCli(opts = {}) {
   const spawnFn = opts.spawnFn ?? spawnSync;
@@ -49,9 +48,6 @@ export function probeClaudeCli(opts = {}) {
   }
 }
 
-/**
- * @returns {Error}
- */
 export function buildSecurityReviewUnavailableError() {
   return new Error(
     '[ReviewProviderFactory] codeReview provider "security-review" requires ' +
@@ -61,14 +57,11 @@ export function buildSecurityReviewUnavailableError() {
 }
 
 /**
- * The shared provider vocabulary, kept under this provider's export name.
- *
  * @type {Readonly<Record<string, Severity>>}
  */
 export const SECURITY_REVIEW_SEVERITY_MAP = PROVIDER_SEVERITY_MAP;
 
 /**
- * @param {unknown} raw
  * @returns {Severity}
  */
 export function mapSecurityReviewSeverity(raw) {
@@ -78,9 +71,7 @@ export function mapSecurityReviewSeverity(raw) {
 }
 
 /**
- * @param {string} rawStdout
  * @returns {Finding[]}
- * @throws {Error} when stdout is not parseable JSON.
  */
 export function parseSecurityReviewFindings(rawStdout) {
   return parseProviderFindings(rawStdout, {
@@ -91,10 +82,6 @@ export function parseSecurityReviewFindings(rawStdout) {
   });
 }
 
-/**
- * Wraps `/security-review`: severity rules, then the class rule and any
- * project guidance, then the JSON-emit instruction.
- */
 const SECURITY_REVIEW_INVOKE_PROMPT =
   'Run /security-review against the diff `{baseRef}`...`{headRef}` ' +
   'for {scopeLabel} #{ticketId}. {depthDirective}\n\n' +
@@ -111,7 +98,6 @@ const SECURITY_REVIEW_INVOKE_PROMPT =
 
 /**
  * @param {ReviewInput} input
- * @returns {string}
  */
 export function buildSecurityReviewPrompt(input) {
   const scopeLabel = 'Story';

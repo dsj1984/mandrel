@@ -25,7 +25,6 @@ export const TICKET_BODY_SECTIONS = Object.freeze({
 /** Distinct from `## Acceptance Criteria`, which stays the SSOT it anchors to. */
 export const ACCEPTANCE_TABLE_HEADING = '## Acceptance Table';
 
-/** SSOT for the `## (Delivery) Slicing` heading, case-insensitive. */
 export const DELIVERY_SLICING_RE = /^##\s+(?:Delivery\s+)?Slicing\s*$/im;
 
 /**
@@ -46,7 +45,6 @@ function descriptor(kind) {
  * `null` when a marker is missing or out of order: treated as absent so a
  * writer re-appends a well-formed region instead of corrupting further.
  *
- * @param {string} body
  * @param {'techSpec'|'acceptanceTable'} kind
  * @returns {{ startIdx: number, contentStart: number, contentEnd: number, endIdx: number }|null}
  */
@@ -62,9 +60,7 @@ function locate(body, kind) {
 }
 
 /**
- * @param {string} body
  * @param {'techSpec'|'acceptanceTable'} kind
- * @returns {boolean}
  */
 export function hasTicketSection(body, kind) {
   return locate(body, kind) !== null;
@@ -74,10 +70,7 @@ export function hasTicketSection(body, kind) {
  * Insert or replace a managed region. An absent region is appended, except
  * `techSpec`, which goes before an existing `acceptanceTable` to keep order.
  *
- * @param {string} body
  * @param {'techSpec'|'acceptanceTable'} kind
- * @param {string} content Section content (headings included).
- * @returns {string}
  */
 export function upsertTicketSection(body, kind, content) {
   const { start, end } = descriptor(kind);
@@ -112,11 +105,7 @@ export function upsertTicketSection(body, kind, content) {
 }
 
 /**
- * Remove a region and the blank lines the writer added around it.
- *
- * @param {string} body
  * @param {'techSpec'|'acceptanceTable'} kind
- * @returns {string}
  */
 export function stripTicketSection(body, kind) {
   const { end } = descriptor(kind);
@@ -129,9 +118,6 @@ export function stripTicketSection(body, kind) {
 
 /**
  * Folded Tech Spec present: the region, or a hand-authored slicing heading.
- *
- * @param {string} body
- * @returns {boolean}
  */
 export function hasTechSpecContent(body) {
   if (hasTicketSection(body, 'techSpec')) return true;
@@ -153,9 +139,6 @@ const DELIVERY_DROP_HEADINGS = new Set([
  * Slice a planning body to what a delivering agent acts on: drops the
  * `acceptanceTable` region and the {@link DELIVERY_DROP_HEADINGS} sections.
  * Fail-open — any other heading is kept so operator content is never lost.
- *
- * @param {string} body
- * @returns {string}
  */
 export function sliceTicketBodyForDelivery(body) {
   if (typeof body !== 'string' || body.length === 0) return '';
@@ -201,13 +184,6 @@ export function sliceTicketBodyForDelivery(body) {
     .trimEnd();
 }
 
-/**
- * Strip a `## Planning Artifacts` section, up to the next `## `, managed
- * marker, or EOF.
- *
- * @param {string} body
- * @returns {string}
- */
 export function stripPlanningArtifactsSection(body) {
   if (typeof body !== 'string' || body.length === 0) return '';
   const headingMatch = body.match(/^##\s+Planning Artifacts[^\n]*$/m);

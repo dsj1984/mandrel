@@ -29,7 +29,6 @@ const DEPOSIT_KIND = 'story-review-deposit';
 
 /**
  * @param {{ cwd: string, ref: string, gitSpawnFn: Function }} args
- * @returns {string|null} the commit `ref` points at.
  */
 export function resolveRefSha({ cwd, ref, gitSpawnFn }) {
   try {
@@ -47,7 +46,6 @@ export function resolveRefSha({ cwd, ref, gitSpawnFn }) {
   }
 }
 
-/** A section less its `index` lines, each hunk header reduced to `@@`. */
 function identityOf(section) {
   return section
     .trimEnd()
@@ -57,7 +55,6 @@ function identityOf(section) {
     .join('\n');
 }
 
-/** Stubbed sections dropped, the rest reduced to their identity. */
 function reviewedText(diff, deps) {
   const sections = diffSections(diff);
   const generated = stubbedPaths(
@@ -77,7 +74,6 @@ function reviewedText(diff, deps) {
  *
  * @param {{ cwd: string, baseRef: string|null, headRef: string|null,
  *   gitSpawnFn: Function }} args
- * @returns {string|null}
  */
 export function computeReviewDiffDigest({ cwd, baseRef, headRef, gitSpawnFn }) {
   if (!baseRef || !headRef) return null;
@@ -106,16 +102,12 @@ function haltCauseOf(record) {
   return record.haltCause === 'no-verdict' ? 'no-verdict' : 'critical';
 }
 
-/** The installed checkers' status at the reviewed head, when any ran. */
 const checkerRunsField = ({ checkerRuns }) =>
   checkerRuns ? { checkerRuns } : {};
 
 /**
- * Flatten a computed review `result` into the deposit record.
- *
  * @param {{ storyId: number, headSha: string, baseRef: string,
  *   diffDigest: string, result: object, createdAt?: string }} args
- * @returns {object}
  */
 export function buildReviewDeposit({
   storyId,
@@ -151,7 +143,6 @@ export function buildReviewDeposit({
  * The deposit as `computeStoryScopeReview`'s `{ result }` shape, ready for
  * `settleStoryScopeReview` to post.
  *
- * @param {object} deposit
  * @returns {{ result: object }}
  */
 export function depositAsComputedReview(deposit) {
@@ -178,9 +169,7 @@ export function depositAsComputedReview(deposit) {
 /**
  * Atomic write (pid-scoped tmp + rename): close may read it mid-write.
  *
- * @param {object} deposit
  * @param {{ config?: object, fsImpl?: typeof nodeFs }} [deps]
- * @returns {string} the path written.
  */
 export function writeReviewDeposit(deposit, { config, fsImpl = nodeFs } = {}) {
   const target = storyReviewDepositPath(deposit.storyId, config);
@@ -188,11 +177,6 @@ export function writeReviewDeposit(deposit, { config, fsImpl = nodeFs } = {}) {
   return target;
 }
 
-/**
- * @param {unknown} record
- * @param {number} storyId
- * @returns {boolean}
- */
 function isDeposit(record, storyId) {
   return (
     record?.kind === DEPOSIT_KIND &&
@@ -206,10 +190,7 @@ function isDeposit(record, storyId) {
 }
 
 /**
- * @param {number} storyId
  * @param {{ config?: object, fsImpl?: typeof nodeFs }} [deps]
- * @returns {object|null} the Story's deposit, or `null` when absent or
- *   malformed.
  */
 export function readReviewDeposit(storyId, { config, fsImpl = nodeFs } = {}) {
   try {
