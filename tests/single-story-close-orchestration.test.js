@@ -24,6 +24,9 @@ import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer
 import { ensurePullRequestWith } from '../.agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { makeChannelProvider } from './helpers/coordination-channel.js';
+import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
+
+const makeFakeGh = (handler) => makeSharedFakeGh(handler, { view: true });
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -81,55 +84,6 @@ const POST_LAND_URL = pathToFileURL(
     '.agents/scripts/lib/orchestration/single-story-close/phases/post-land.js',
   ),
 ).href;
-/**
- * Build a fake `lib/gh-exec.js` `gh` facade for direct injection into
- * `runSingleStoryClose({ injectedGh })`, `ensurePullRequestWith({ gh })`,
- * and `enableAutoMergeWith({ gh })`. The `handler(args)` callback receives
- * the argv that would have been passed to `gh` (e.g. `['pr', 'list',
- * '--head', 'story-1234', '--state', 'open', '--json', 'url']`) and may
- * either return a value or throw. For `pr list` calls (which carry
- * `--json`) the handler returns the array shape `gh --json` would emit
- * (e.g. `[{ url: 'https://…' }]`, or `[]` for "no PR"). For
- * `pr create` / `pr merge` calls (no `--json`) the handler returns the
- * URL string; the wrapper
- * normalizes it into the `{ stdout, stderr, code }` envelope the
- * `lib/gh-exec.js` facade actually produces.
- */
-function makeFakeGh(handler) {
-  const dispatch = async (args) => {
-    const wantsJson = Array.isArray(args) && args.includes('--json');
-    const raw = handler(args);
-    if (wantsJson) return raw ?? [];
-    const text = typeof raw === 'string' ? raw : (raw?.stdout ?? '');
-    return { stdout: text, stderr: '', code: 0 };
-  };
-  return {
-    pr: {
-      list: (flags = [], fields) =>
-        dispatch([
-          'pr',
-          'list',
-          ...flags,
-          ...(Array.isArray(fields) && fields.length
-            ? ['--json', fields.join(',')]
-            : []),
-        ]),
-      create: (flags = []) => dispatch(['pr', 'create', ...flags]),
-      merge: (id, flags = []) =>
-        dispatch(['pr', 'merge', String(id), ...flags]),
-      view: (id, fields) =>
-        dispatch([
-          'pr',
-          'view',
-          String(id),
-          ...(Array.isArray(fields) && fields.length
-            ? ['--json', fields.join(',')]
-            : []),
-        ]),
-    },
-  };
-}
-
 function makeFakeProvider({
   initialStory = {
     id: 1234,

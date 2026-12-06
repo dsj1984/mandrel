@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsCommentsAndStrings } from '../helpers/strip-js-comments-and-strings.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -32,76 +33,6 @@ function listJsFiles(dir) {
     } else if (entry.isFile() && entry.name.endsWith('.js')) {
       out.push(full);
     }
-  }
-  return out;
-}
-
-/**
- * Scrub comments and string literals from JS source while preserving line
- * count AND byte offsets. Block comments and strings are replaced with
- * spaces / newlines so a regex scanner can match real code without tripping
- * on JSDoc references to the call pattern.
- *
- * String literal bodies are scrubbed too — if a `Logger.fatal` literally
- * appears inside a quoted message argument, we don't want to confuse it
- * with a call-site. The downside is that we can't see the call's argument
- * via the scrubbed text; we read the argument back from the raw source
- * using a paren-balance walk. Length preservation matters because
- * `scanFileForBadFatal` uses a `match.index` from the cleaned text to
- * seek into the raw text — any drift between the two would land the
- * arg-walker in unrelated code.
- */
-function stripCommentsAndStrings(source) {
-  let out = '';
-  let i = 0;
-  while (i < source.length) {
-    const ch = source[i];
-    const next = source[i + 1];
-    if (ch === '/' && next === '*') {
-      out += '  ';
-      i += 2;
-      while (
-        i < source.length &&
-        !(source[i] === '*' && source[i + 1] === '/')
-      ) {
-        out += source[i] === '\n' ? '\n' : ' ';
-        i += 1;
-      }
-      if (i < source.length) {
-        out += '  ';
-        i += 2;
-      }
-      continue;
-    }
-    if (ch === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') {
-        out += ' ';
-        i += 1;
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      const quote = ch;
-      out += ' ';
-      i += 1;
-      while (i < source.length && source[i] !== quote) {
-        if (source[i] === '\\') {
-          out += '  ';
-          i += 2;
-          continue;
-        }
-        if (source[i] === '\n' && quote !== '`') break;
-        out += source[i] === '\n' ? '\n' : ' ';
-        i += 1;
-      }
-      if (i < source.length) {
-        out += ' ';
-        i += 1;
-      }
-      continue;
-    }
-    out += ch;
-    i += 1;
   }
   return out;
 }
@@ -166,7 +97,7 @@ function lineNumberAtIndex(source, index) {
 
 function scanFileForBadFatal(filePath) {
   const raw = fs.readFileSync(filePath, 'utf8');
-  const cleaned = stripCommentsAndStrings(raw);
+  const cleaned = stripJsCommentsAndStrings(raw);
   const offenses = [];
   for (const match of cleaned.matchAll(LOGGER_FATAL_OPEN_RE)) {
     const openParenIndex = match.index + match[0].length - 1;
@@ -285,5 +216,4 @@ export {
   LOGGER_FATAL_OPEN_RE,
   readArgList,
   scanFileForBadFatal,
-  stripCommentsAndStrings,
 };

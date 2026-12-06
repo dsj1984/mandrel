@@ -15,6 +15,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
+import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -63,37 +64,6 @@ const FAILED_TERMINAL_URL = pathToFileURL(
 const WORKTREE_MANAGER_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/worktree-manager.js'),
 ).href;
-
-/**
- * see
- * `tests/single-story-close-orchestration.test.js#makeFakeGh` for the
- * full contract.
- */
-function makeFakeGh(handler) {
-  const dispatch = async (args) => {
-    const wantsJson = Array.isArray(args) && args.includes('--json');
-    const raw = handler(args);
-    if (wantsJson) return raw ?? [];
-    const text = typeof raw === 'string' ? raw : (raw?.stdout ?? '');
-    return { stdout: text, stderr: '', code: 0 };
-  };
-  return {
-    pr: {
-      list: (flags = [], fields) =>
-        dispatch([
-          'pr',
-          'list',
-          ...flags,
-          ...(Array.isArray(fields) && fields.length
-            ? ['--json', fields.join(',')]
-            : []),
-        ]),
-      create: (flags = []) => dispatch(['pr', 'create', ...flags]),
-      merge: (id, flags = []) =>
-        dispatch(['pr', 'merge', String(id), ...flags]),
-    },
-  };
-}
 
 /**
  * A `gitSpawn` stub for the review phase's base-ref resolution.

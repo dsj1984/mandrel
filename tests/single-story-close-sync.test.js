@@ -32,6 +32,9 @@ import {
   handleSyncFailure,
   resolveRunScopedConfig,
 } from '../.agents/scripts/single-story-close.js';
+import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
+
+const makeFakeGh = (handler) => makeSharedFakeGh(handler, { api: true });
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -112,38 +115,6 @@ function plantInitEnvelope({ baseBranch, storyId = 4242, extra = null }) {
 
 function pinOf(values) {
   return () => values;
-}
-
-function makeFakeGh(handler) {
-  const dispatch = async (args) => {
-    const wantsJson = Array.isArray(args) && args.includes('--json');
-    const raw = handler(args);
-    if (wantsJson) return raw ?? [];
-    const text = typeof raw === 'string' ? raw : (raw?.stdout ?? '');
-    return { stdout: text, stderr: '', code: 0 };
-  };
-  return {
-    // the close's GraphQL preflight asks this same facade for
-    // one `gh api graphql` read before any phase runs, so a facade without
-    // `api` would answer every close in this file with an inconclusive
-    // probe. Answering it healthily keeps these tests on the available path,
-    // which is the one they are about.
-    api: () => dispatch(['api', '-X', 'POST', 'graphql']),
-    pr: {
-      list: (flags = [], fields) =>
-        dispatch([
-          'pr',
-          'list',
-          ...flags,
-          ...(Array.isArray(fields) && fields.length
-            ? ['--json', fields.join(',')]
-            : []),
-        ]),
-      create: (flags = []) => dispatch(['pr', 'create', ...flags]),
-      merge: (id, flags = []) =>
-        dispatch(['pr', 'merge', String(id), ...flags]),
-    },
-  };
 }
 
 function gitUtilsMock() {

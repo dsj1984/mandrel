@@ -20,6 +20,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -100,31 +101,6 @@ function mockCollaborators(t, calls) {
   });
 }
 
-function makeFakeGh() {
-  const dispatch = async (args) => {
-    const wantsJson = Array.isArray(args) && args.includes('--json');
-    const raw = args[1] === 'create' ? 'https://github.com/o/r/pull/7' : '';
-    if (wantsJson) return [];
-    return { stdout: raw, stderr: '', code: 0 };
-  };
-  return {
-    pr: {
-      list: (flags = [], fields) =>
-        dispatch([
-          'pr',
-          'list',
-          ...flags,
-          ...(Array.isArray(fields) && fields.length
-            ? ['--json', fields.join(',')]
-            : []),
-        ]),
-      create: (flags = []) => dispatch(['pr', 'create', ...flags]),
-      merge: (id, flags = []) =>
-        dispatch(['pr', 'merge', String(id), ...flags]),
-    },
-  };
-}
-
 function fakeProvider() {
   let story = {
     id: STORY_ID,
@@ -180,7 +156,9 @@ function closeArgs({ cwd, config }) {
     skipSync: true,
     noWaitForMerge: true,
     injectedNotify: () => Promise.resolve(),
-    injectedGh: makeFakeGh(),
+    injectedGh: makeFakeGh((args) =>
+      args[1] === 'create' ? 'https://github.com/o/r/pull/7' : undefined,
+    ),
     injectedRunCodeReview: async () => ({
       status: 'ok',
       severity: { critical: 0, high: 0, medium: 0, suggestion: 0 },
