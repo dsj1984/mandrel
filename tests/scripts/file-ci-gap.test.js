@@ -14,7 +14,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ import {
   renderFrictionComment,
   runFileCiGap,
 } from '../../.agents/scripts/file-ci-gap.js';
+import { writeCiDigest } from '../../.agents/scripts/lib/orchestration/ci-rerun-guard.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const REPO_ROOT = path.resolve(
@@ -515,5 +516,44 @@ describe('file-ci-gap — governance-label recovery', () => {
     );
     assert.equal(provider.posted.length, 0);
     rmSync(tempRoot, { recursive: true, force: true });
+  });
+});
+
+describe('file-ci-gap — digest root derived from config', () => {
+  it('reads the digest the writer placed under a configured tempRoot', async () => {
+    const cwd = makeTempDir('mandrel-ci-gap-cwd-');
+    const tempRoot = 'scratch/ci';
+    mkdirSync(path.join(cwd, tempRoot), { recursive: true });
+    const written = writeCiDigest({
+      storyId: 5300,
+      prNumber: 42,
+      headSha: 'head-cfg',
+      failures: [{ name: 'Launch-journey e2e canary', outcome: 'failure' }],
+      tempRoot,
+      cwd,
+      checkRunFn: () => ({ runId: 77, url: 'https://example.test/runs/77' }),
+      logTailFn: () => 'boom\n',
+    });
+    assert.equal(
+      written.jsonPath,
+      path.join(cwd, tempRoot, 'story-5300-ci-digest.json'),
+    );
+
+    const result = await runFileCiGap({
+      ...BASE,
+      digest: undefined,
+      config: { ...CONFIG, project: { paths: { tempRoot } } },
+      cwd,
+      verdict: 'capacity',
+      owner: 'platform',
+      evidence: 'proof',
+      ports: stubPorts(),
+      provider: stubProvider(),
+    });
+
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.rerunAllowance.headSha, 'head-cfg');
+    const onDisk = JSON.parse(readFileSync(written.jsonPath, 'utf8'));
+    assert.deepEqual(onDisk.rerunAllowance, result.rerunAllowance);
   });
 });

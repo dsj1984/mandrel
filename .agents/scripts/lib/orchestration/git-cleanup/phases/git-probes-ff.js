@@ -1,11 +1,5 @@
 import { gitSpawn } from '../../../git-utils.js';
-
-const WORKTREE_LOCK_RE =
-  /(permission denied|access is denied|directory not empty|resource busy|device or resource busy|sharing violation|used by another process|EACCES|EBUSY|ENOTEMPTY)/i;
-
-export function isWorktreeLockFailure(stderr) {
-  return WORKTREE_LOCK_RE.test(stderr ?? '');
-}
+import { isWorktreeLockFailure } from '../../../worktree/lifecycle/shared.js';
 
 /**
  * @param {(cwd: string, ...args: string[]) => { status: number, stdout: string, stderr: string }} [spawn]
