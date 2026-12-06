@@ -8402,7 +8402,6 @@
     ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js": {
       "<anon computeAssembledConflictFindings/map(story)#0>": 2,
       "<anon computeSharedEditorFindings/entries.map(e)#0>": 1,
-      "<anon renderHardConflictError/finding.storySlugs.map(s)#0>": 1,
       "collectStoryProducerPaths": 3,
       "computeAssembledConflictFindings": 2,
       "computeConflictFindings": 1,
@@ -8411,7 +8410,6 @@
       "indexProducers": 2,
       "inSameWave": 4,
       "normalizeStoryBody": 3.0416666666666665,
-      "renderHardConflictError": 4,
       "storySlugOf": 1
     },
     ".agents/scripts/lib/orchestration/ticket-validator.js": {
