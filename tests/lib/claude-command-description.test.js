@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { load } from 'js-yaml';
+
 import {
   applyClaudeDescription,
   CLAUDE_DESCRIPTION_MAX,
@@ -146,4 +148,36 @@ test('projectClaudeDescriptions: applies each short description and leaves the r
       ['bare.md', bare],
     ],
   );
+});
+
+const folded = (text) =>
+  `---\ndescription: long\nclaude-description: >-\n  ${text}\n---\nBody\n`;
+const projectedDescription = (source) =>
+  load(/^---\n([\s\S]*?)\n---\n/.exec(applyClaudeDescription(source))[1])
+    .description;
+
+test('applyClaudeDescription: quotes folded text a plain scalar would misread', () => {
+  for (const text of [
+    'Audit: the thing',
+    'Fix issue #2 and report',
+    '`npm` wrapper for upgrades',
+    'Ends with a colon:',
+    'Says "quoted" things: twice',
+  ]) {
+    assert.equal(projectedDescription(folded(text)), text);
+  }
+});
+
+test('applyClaudeDescription: leaves safe folded text and inline values as authored', () => {
+  assert.equal(
+    applyClaudeDescription(folded('Plan work into Stories.')),
+    '---\ndescription: Plan work into Stories.\n---\nBody\n',
+  );
+  const inline =
+    '---\ndescription: long\nclaude-description: "Audit: the thing"\n---\nBody\n';
+  assert.equal(
+    applyClaudeDescription(inline),
+    '---\ndescription: "Audit: the thing"\n---\nBody\n',
+  );
+  assert.equal(projectedDescription(inline), 'Audit: the thing');
 });

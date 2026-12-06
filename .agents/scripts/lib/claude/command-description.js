@@ -16,6 +16,8 @@ export const CLAUDE_DESCRIPTION_TOTAL_MAX = 3000;
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/;
 const BEFORE_KEY = /\r?\n(?=[A-Za-z][\w-]*\s*:)/;
 const SHORT_KEY = 'claude-description';
+const BLOCK_SCALAR = /^[ \t]*[>|][-+]?[ \t]*(?=\r?\n|$)/;
+const PLAIN_UNSAFE = /^[^A-Za-z0-9]|: | #|:$/;
 
 /**
  * Frontmatter split into one block per column-0 key.
@@ -43,10 +45,24 @@ export function claudeDescription(content) {
   if (key === undefined) return null;
   const value = key
     .slice(SHORT_KEY.length + 1)
-    .replace(/^[ \t]*[>|][-+]?[ \t]*(?=\r?\n|$)/, '')
+    .replace(BLOCK_SCALAR, '')
     .replace(/\s+/g, ' ')
     .trim();
   return value === '' ? null : value;
+}
+
+/**
+ * `text` as a one-line YAML value. Block-scalar text is literal, so it is
+ * quoted when a plain scalar would misread it; an inline value is already
+ * the author's YAML and passes through.
+ *
+ * @param {string} key - The `claude-description` key block as authored.
+ * @param {string} text - Its collapsed value.
+ * @returns {string}
+ */
+function oneLineScalar(key, text) {
+  const literal = BLOCK_SCALAR.test(key.slice(SHORT_KEY.length + 1));
+  return literal && PLAIN_UNSAFE.test(text) ? JSON.stringify(text) : text;
 }
 
 /**
@@ -64,7 +80,8 @@ export function applyClaudeDescription(content) {
   const eol = block.includes('\r\n') ? '\r\n' : '\n';
   const shortAt = keys.findIndex((k) => k.startsWith(`${SHORT_KEY}:`));
   const longAt = keys.findIndex((k) => k.startsWith('description:'));
-  keys[longAt < 0 ? shortAt : longAt] = `description: ${short}`;
+  const value = oneLineScalar(keys[shortAt], short);
+  keys[longAt < 0 ? shortAt : longAt] = `description: ${value}`;
   if (longAt >= 0) keys.splice(shortAt, 1);
   return `---${eol}${keys.join(eol)}${eol}---${eol}${content.slice(block.length)}`;
 }
