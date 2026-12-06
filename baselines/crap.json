@@ -2625,6 +2625,15 @@
       "readAgentModels": 1,
       "syncClaudeAgents": 4
     },
+    ".agents/scripts/lib/claude/command-description.js": {
+      "<anon applyClaudeDescription/keys.findIndex(k)#0>": 1,
+      "<anon applyClaudeDescription/keys.findIndex(k)#1>": 1,
+      "<anon claudeDescription/keys.find(k)#0>": 1,
+      "applyClaudeDescription": 5,
+      "claudeDescription": 3,
+      "frontmatterKeys": 2,
+      "oneLineScalar": 3
+    },
     ".agents/scripts/lib/claude/commands-projection.js": {
       "<anon commandRelsIn/map(f)#0>": 1,
       "<anon listGeneratedClaudeCommands/filter(rel)#0>": 1,
@@ -2636,6 +2645,11 @@
       "mdFilesIn": 2,
       "reapPluginTree": 1.0013717421124828,
       "syncClaudeCommands": 4
+    },
+    ".agents/scripts/lib/claude/description-budget.js": {
+      "<anon projectClaudeDescriptions/map(rel,body)#0>": 1,
+      "findingsFor": 5,
+      "projectClaudeDescriptions": 1
     },
     ".agents/scripts/lib/clean-temp.js": {
       "<anon bucketTotals/inBucket.reduce(sum,r)#0>": 1,

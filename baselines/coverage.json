@@ -1113,10 +1113,22 @@
       "functions": 87.5
     },
     {
+      "path": ".agents/scripts/lib/claude/command-description.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/claude/commands-projection.js",
       "lines": 98.91,
       "branches": 94.74,
       "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/claude/description-budget.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 66.67
     },
     {
       "path": ".agents/scripts/lib/clean-temp.js",
