@@ -37,6 +37,7 @@ const EXPECTED_TIERS = {
   'audit-ux-ui': 'local',
   'audit-mobile': 'local',
   'audit-seo': 'local',
+  'audit-agent-text': 'cumulative',
   'audit-architecture': 'cumulative',
   'audit-baselines': 'cumulative',
   'audit-dependencies': 'cumulative',
@@ -57,11 +58,11 @@ test('the schema scope enum is the local|cumulative|global tuple', () => {
   assert.deepEqual(LENS_TIERS, ['local', 'cumulative', 'global']);
 });
 
-test('audit-rules.json registers all 24 lenses, each with a scope in the enum', () => {
+test('audit-rules.json registers all 25 lenses, each with a scope in the enum', () => {
   assert.equal(
     LENS_KEYS.length,
-    24,
-    `expected 24 registered lenses, got ${LENS_KEYS.length}: ${LENS_KEYS.join(', ')}`,
+    25,
+    `expected 25 registered lenses, got ${LENS_KEYS.length}: ${LENS_KEYS.join(', ')}`,
   );
   for (const lens of LENS_KEYS) {
     const { scope } = rules.audits[lens];

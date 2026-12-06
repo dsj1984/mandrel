@@ -35,6 +35,11 @@ const LENS_REPORTS = Object.freeze({
     sections: ['Decision Coverage'],
     fields: [],
   },
+  'agent-text': {
+    title: 'Agent Text Audit Report',
+    sections: ['Text Inventory'],
+    fields: ['Verdict', 'Conversion', 'Bytes'],
+  },
   architecture: {
     title: 'Architecture & Clean Code Review',
     sections: ['Triage Summary', 'Architecture Guardrail Coverage'],
