@@ -3177,7 +3177,7 @@ describe('merge wait — decisions made once (Story #5383)', () => {
         },
       },
     };
-    const state = await readPrMergeState({ cwd: '/repo', prNumber: 99, gh });
+    const state = await readPrMergeState({ prNumber: 99, gh });
     assert.deepEqual(calls, [[99, ['state', 'mergedAt']]]);
     // A non-string field is not a timestamp.
     assert.deepEqual(state, { state: 'MERGED', mergedAt: null });
@@ -3186,7 +3186,6 @@ describe('merge wait — decisions made once (Story #5383)', () => {
   it('AC-4: readPrMergeState reads a missing or malformed view as unknown', async () => {
     const readWith = (view) =>
       readPrMergeState({
-        cwd: '/repo',
         prNumber: 99,
         gh: { pr: { view: async () => view } },
       });

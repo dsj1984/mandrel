@@ -605,7 +605,7 @@ must not halt the runner) and are picked up out-of-band by the analyzer
    `timestamp` alias), provenance is `emitter: { tool, command }` (`source`
    carries only the `framework`/`consumer` tag `tagSignalSource` injects), and
    `details` MUST be an object. `diagnose-friction.js` writes the canonical
-   record: `{ kind: 'friction', eventId, ts, epicId, storyId, taskId,
+   record: `{ kind: 'friction', eventId, ts, epicId, storyId,
    category, emitter: { tool, command }, details: { errorPreview, ... } }`.
    The pre-cutover `friction-event.schema.json` was deleted in Story #4938 —
    nothing loaded it, and a payload authored from it is dropped for the

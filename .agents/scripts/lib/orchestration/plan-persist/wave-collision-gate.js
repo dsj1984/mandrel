@@ -47,16 +47,14 @@ function formatCollision({ wave, source, ...collision }) {
  *
  * @param {ReturnType<typeof import('./summary.js').buildWaveTable>} waveTable
  * @param {Array<object>} stories The assembled Stories, in draft order.
- * @param {{ tempRoot?: string }} [options] Threaded to the predicate.
  * @returns {ReturnType<typeof predictWaveSerialisation>}
  * @throws {Error} When an N>1 draft has at least one colliding same-wave pair.
  */
-export function assertNoWaveCollisions(waveTable, stories, options = {}) {
+export function assertNoWaveCollisions(waveTable, stories) {
   const list = Array.isArray(stories) ? stories : [];
   const collisions = predictWaveSerialisation(
     waveTable,
     list.map(withDeclaredFootprint),
-    options,
   );
   if (list.length <= 1 || collisions.length === 0) return collisions;
   throw new Error(
