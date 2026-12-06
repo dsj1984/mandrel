@@ -21,9 +21,6 @@ const ROW_KEY = 'rows';
 
 /**
  * Kind from `$schema`, or `null` for anything not a known per-kind envelope.
- *
- * @param {unknown} envelope
- * @returns {string|null}
  */
 export function kindFromEnvelope(envelope) {
   const ref = envelope?.$schema;
@@ -38,9 +35,6 @@ export function kindFromEnvelope(envelope) {
 /**
  * `undefined` = absent on that side, so deletion is just another value.
  *
- * @param {unknown} base
- * @param {unknown} ours
- * @param {unknown} theirs
  * @returns {{ conflict: boolean, value?: unknown }}
  */
 function choose(base, ours, theirs) {
@@ -55,7 +49,6 @@ function choose(base, ours, theirs) {
  *
  * @param {Array<object>} rows
  * @param {(row: object) => string} rowIdentity
- * @param {string} side
  * @returns {Map<string, object>}
  */
 function indexRows(rows, rowIdentity, side) {
@@ -81,9 +74,6 @@ function indexRows(rows, rowIdentity, side) {
  * 3-way merge of envelope stamps; a double bump to different values is a
  * real conflict (two scorers).
  *
- * @param {object} base
- * @param {object} ours
- * @param {object} theirs
  * @returns {{ merged: object, conflicts: Array<object> }}
  */
 function mergeStamps(base, ours, theirs) {
@@ -208,10 +198,6 @@ export function mergeEnvelopes({ base, ours, theirs, kind } = {}) {
 /**
  * Declared key order, then leftovers (never dropped), so a clean merge stays
  * byte-identical to the generator's insertion-ordered output.
- *
- * @param {object} obj
- * @param {string[]} order
- * @returns {object}
  */
 function orderKeys(obj, order) {
   const out = {};
@@ -256,9 +242,6 @@ const PLAIN_SCHEMA_KINDS = Object.freeze({
 /**
  * The production dead-export pass reports as its own kind so the remedy
  * names the right command.
- *
- * @param {unknown} envelope
- * @returns {string|null}
  */
 export function plainKindFromEnvelope(envelope) {
   const ref = envelope?.$schema;
@@ -366,9 +349,6 @@ const REGENERATE_COMMANDS = Object.freeze({
 /**
  * After a conflicted merge, hand-resolved rows describe a tree nobody scored,
  * so the driver must name the regeneration command.
- *
- * @param {string} kind
- * @returns {string}
  */
 export function baselineRegenerateRemedy(kind) {
   return REGENERATE_COMMANDS[kind] ?? `npm run ${kind}:update`;

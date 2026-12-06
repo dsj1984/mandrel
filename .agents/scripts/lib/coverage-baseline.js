@@ -90,7 +90,6 @@ export function scoreCoverageFinal({ raw, cwd, scope }) {
   return out;
 }
 
-/** Throws, naming the capture contract, when the artifact is missing. */
 export function readCoverageFinal(cwd, opts = {}, fsImpl) {
   const resolvedFs = fsImpl ?? fs;
   const coveragePath =

@@ -88,7 +88,6 @@ function hex(color) {
   return String(color).replace('#', '');
 }
 
-/** Derived from the same lens SSOT the generator uses. */
 const AUDIT_LENS_LABELS = Object.freeze(
   [...AUDIT_LENSES, AUDIT_CUSTOM_LENS].map((name) => ({
     name: `audit::${name}`,
@@ -128,10 +127,6 @@ export const AUDIT_LABEL_TAXONOMY = Object.freeze([
 
 const DEFINED_NAMES = new Set(AUDIT_LABEL_TAXONOMY.map((l) => l.name));
 
-/**
- * @param {unknown} name
- * @returns {boolean}
- */
 export function definesAuditLabel(name) {
   return typeof name === 'string' && DEFINED_NAMES.has(name);
 }

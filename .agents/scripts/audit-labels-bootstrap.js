@@ -98,8 +98,6 @@ export async function bootstrapAuditLabels({
 }
 
 /**
- * Flags, then `github.{owner,repo}`; throws unless both resolve.
- *
  * @param {{ owner?: string, repo?: string }} values
  * @param {{ github?: { owner?: string, repo?: string } }} [config]
  * @returns {{ owner: string, repo: string }}

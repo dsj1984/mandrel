@@ -78,9 +78,6 @@ export const LABEL_TAXONOMY = [
 /**
  * The repo-wide description for `name`, so another taxonomy that creates the
  * same label carries this one instead of its own copy.
- *
- * @param {string} name
- * @returns {string|undefined}
  */
 export function labelDescription(name) {
   return LABEL_TAXONOMY.find((row) => row.name === name)?.description;

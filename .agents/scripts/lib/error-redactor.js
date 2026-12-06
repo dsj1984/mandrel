@@ -10,8 +10,6 @@ const REPO_ROOT_CACHE = { value: null };
 
 /**
  * Memoised — the redactor runs on the error-printing hot path.
- *
- * @returns {string}
  */
 export function resolveRepoRoot() {
   if (REPO_ROOT_CACHE.value) return REPO_ROOT_CACHE.value;
@@ -25,12 +23,6 @@ const TOKEN_SHAPED = /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|[A-Fa-f0-9]{32,})\b/g;
 
 /**
  * Handles both Windows and POSIX path separators.
- *
- * @param {string|undefined} message
- * @param {object} [options]
- * @param {string} [options.repoRoot]  Override the auto-resolved repo root.
- * @param {string} [options.home]      Override the home directory.
- * @returns {string}
  */
 export function redactErrorMessage(message, options = {}) {
   if (typeof message !== 'string' || message.length === 0) {
@@ -66,9 +58,6 @@ const UUID = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi;
 /**
  * `redactErrorMessage`, after blanking JSON string values and email- and
  * UUID-shaped tokens — for raw output that may carry account PII.
- *
- * @param {string|undefined} text
- * @returns {string}
  */
 export function redactPii(text) {
   return redactErrorMessage(
@@ -110,10 +99,6 @@ function isTruthyEnv(value) {
   return true;
 }
 
-/**
- * @param {unknown} err
- * @returns {string}
- */
 export function formatCliError(err) {
   const body = err?.stack ?? err?.message ?? err;
   return parseQuietErrorsFlag() ? redactErrorMessage(body) : body;

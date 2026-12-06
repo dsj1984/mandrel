@@ -32,7 +32,6 @@ export const WORKTREE_ISOLATION_DEFAULTS = Object.freeze({
 /**
  * Accepts the full config, the `delivery` bag, or the block itself.
  *
- * @param {object | null | undefined} config
  * @returns {typeof WORKTREE_ISOLATION_DEFAULTS}
  */
 export function getWorktreeIsolation(config) {

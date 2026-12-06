@@ -63,7 +63,6 @@ const GUARD_REASONS = new Set([
  * Deltas under the tolerance are float noise; writing them is churn.
  *
  * @param {object|undefined} gate resolved `delivery.quality.gates.maintainability`
- * @returns {number}
  */
 function resolveTolerance(gate) {
   const configured = gate?.tolerance;
@@ -78,9 +77,6 @@ function resolveTolerance(gate) {
  * Read the DECLARED `quality.gates[kind]` block, not the `quality[kind]`
  * projection, which drops `enabled` and flattens `tolerance`. A resolver that
  * throws reads as framework defaults (gate enabled).
- *
- * @param {object|undefined} config
- * @returns {object|undefined}
  */
 function resolveGate(config) {
   try {
@@ -147,7 +143,6 @@ function selectImprovedRows({ scoredRows, baselineRows, tolerance }) {
  *
  * @param {Array<{ path: string, mi: number }>} improved
  * @param {Array<object>} baselineRows
- * @returns {string}
  */
 function buildCommitBody(improved, baselineRows) {
   const priorByPath = new Map(
@@ -170,9 +165,6 @@ function buildCommitBody(improved, baselineRows) {
  * Conventional for commitlint, carrying the `baseline-refresh:` marker that
  * `refresh-ack.js` recognises, and fixed-length apart from the id so it stays
  * under the 100-char cap.
- *
- * @param {number|string} storyId
- * @returns {string}
  */
 function buildCommitSubject(storyId) {
   return `chore(baselines): baseline-refresh: improved maintainability rows (story #${storyId})`;
@@ -217,7 +209,6 @@ function commitBaseline({ cwd, git, relPath, subject, body }) {
  * laundered.
  *
  * @param {{ gate: object|undefined, workTree: string, storyBranch: string, git: Function, changed: string[], relPath: string }} ctx
- * @returns {string|null}
  */
 function precheck({ gate, workTree, storyBranch, git, changed, relPath }) {
   if (gate?.enabled === false) return 'gate-disabled';
@@ -232,7 +223,6 @@ function precheck({ gate, workTree, storyBranch, git, changed, relPath }) {
  * Fails CLOSED on unreadable status; skipping only costs a stale upward row.
  *
  * @param {{ workTree: string, git: Function, relPath: string }} ctx
- * @returns {boolean}
  */
 function isDirty({ workTree, git, relPath }) {
   try {
@@ -247,7 +237,6 @@ function isDirty({ workTree, git, relPath }) {
  * the three-dot range to files landed after the fork, violating invariant 3.
  *
  * @param {{ workTree: string, git: Function, baseBranch: string }} ctx
- * @returns {string}
  */
 function resolveScopeBase({ workTree, git, baseBranch }) {
   try {
@@ -413,10 +402,6 @@ async function persist({
   return { ran: true, committed: true, sha, improvedPaths };
 }
 
-/**
- * @param {object} logger
- * @param {string} reason
- */
 function skip(logger, reason) {
   logger.info?.(`${TAG} no write-back (${reason}).`);
   return { ran: !GUARD_REASONS.has(reason), committed: false, reason };

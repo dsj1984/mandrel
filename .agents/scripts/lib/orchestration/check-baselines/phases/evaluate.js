@@ -1,8 +1,6 @@
 /**
  * Per-kind check-baselines pipeline: load → floor → compare → tolerance →
  * acknowledgment → report.
- *
- * @module lib/orchestration/check-baselines/phases/evaluate
  */
 
 import { groupRows, resolveComponents } from '../../../baselines/components.js';
@@ -25,7 +23,6 @@ import { applyRefreshAcknowledgment } from './refresh-ack.js';
  * could otherwise breach a global floor.
  *
  * @param {{ kind: string, baseline: { rows?: object[] }, ignoreGlobs?: string[], cwd?: string }} args
- * @returns {object}
  */
 function floorRollupOf({ kind, baseline, ignoreGlobs, components, cwd }) {
   const mod = getKindModule(kind);
@@ -50,7 +47,6 @@ function floorRollupOf({ kind, baseline, ignoreGlobs, components, cwd }) {
  * hold to a floor.
  *
  * @param {{ keyField: string, rollup: (rows: object[]) => Record<string, object> }} mod
- * @param {object[]} rows
  * @param {Record<string, string[]> | undefined} components
  * @returns {Record<string, object>}
  */
@@ -68,7 +64,6 @@ function withComponentRollups(mod, rows, components) {
   return out;
 }
 
-/** The kind's ahead-stamp skip, read off the raw baseline file. */
 function aheadSkipOf(kind, cwd, configPath) {
   const ahead = checkBaselineAhead(
     kind,

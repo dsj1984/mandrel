@@ -39,7 +39,6 @@ function listCommits({ cwd, relPath, limit, run }) {
 
 /**
  * @param {{ cwd: string, kind: string, sha: string, relPath: string, run?: Function }} args
- * @returns {object | null}
  */
 function rollupAt({ cwd, kind, sha, relPath, run }) {
   let stdout;
@@ -63,8 +62,6 @@ function rollupAt({ cwd, kind, sha, relPath, run }) {
  * `to - from` per axis; an axis missing on either side is omitted, since an
  * invented delta would read as a regression.
  *
- * @param {object} from
- * @param {object} to
  * @returns {Record<string, number>}
  */
 function rollupDelta(from, to) {

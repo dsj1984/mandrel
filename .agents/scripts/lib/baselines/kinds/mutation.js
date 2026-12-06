@@ -35,10 +35,6 @@ export function projectRow(row) {
   };
 }
 
-/**
- * @param {unknown} version
- * @returns {number|null} The major, or null when unparseable/absent.
- */
 function majorOf(version) {
   const match = /^(\d+)\./.exec(String(version ?? ''));
   return match ? Number(match[1]) : null;
@@ -50,7 +46,6 @@ function majorOf(version) {
  * reaches no exit code, so this hook is the real guard. A missing stamp is
  * rejected too.
  *
- * @param {object|null} baseline A loaded v2 baseline envelope.
  * @returns {string|null} Operator-facing message, or null when compatible.
  */
 export function assertBaselineCompatible(baseline) {
@@ -67,19 +62,10 @@ export function assertBaselineCompatible(baseline) {
   );
 }
 
-/**
- * @param {object} row
- * @returns {number}
- */
 function mutantsOf(row) {
   return (row.killed ?? 0) + (row.survived ?? 0);
 }
 
-/**
- * @param {object[]} rows
- * @param {string} field
- * @returns {number}
- */
 function sumOf(rows, field) {
   let total = 0;
   for (const r of rows) total += r[field] ?? 0;
@@ -88,10 +74,6 @@ function sumOf(rows, field) {
 
 /**
  * Zero mutants yields 0, keeping `NaN` out of the schema-validated envelope.
- *
- * @param {object[]} rows
- * @param {number} mutants Total mutant count across `rows`.
- * @returns {number}
  */
 function weightedScore(rows, mutants) {
   if (mutants <= 0) return 0;
@@ -101,7 +83,6 @@ function weightedScore(rows, mutants) {
 }
 
 /**
- * @param {object[]} rows
  * @returns {{score: number, killed: number, survived: number, noCoverage: number}}
  */
 function aggregate(rows) {

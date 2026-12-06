@@ -1,18 +1,14 @@
 /**
- * Colocated dedup tests (Story #4195, acceptance: dedup classifies a
- * known-fingerprint match as skip-*).
+ * Colocated dedup tests.
  *
  * The shared `classifyGroupsAgainstGitHub` is driven through the real
  * fingerprint footer the production path stamps into issue bodies (rendered
  * by `renderFingerprintFooter`), with an in-memory provider standing in for
  * the GitHubProvider `searchIssues` port. A known-fingerprint hit must
- * classify as `skip-open` (open issue) or `skip-reoccurring` (closed issue),
- * proving the dedup gate is no longer a silent no-op once a real
- * `searchIssues` port resolves.
+ * classify as `skip-open` (open issue) or `skip-reoccurring` (closed issue).
  *
  * Also asserts the loud `dedupSkippedWarning` text the CLI emits when no
- * provider port resolves (or `--no-provider` is passed) — the operator-visible
- * signal that replaces the old invisible create-only fall-through.
+ * provider port resolves (or `--no-provider` is passed).
  */
 
 import assert from 'node:assert/strict';
@@ -27,7 +23,6 @@ import {
 
 const { dedupSkippedWarning } = auditCli;
 
-/** Build a real, fingerprinted audit finding + its group. */
 function auditFinding(dimension, normalisedTitle, file) {
   return { dimension, normalisedTitle, files: file ? [file] : [] };
 }
@@ -40,7 +35,6 @@ function footerFor(finding) {
   // story-body stamps into an opened issue.
   return renderFingerprintFooter(withFingerprints([finding]));
 }
-/** In-memory stand-in for the GitHubProvider searchIssues port. */
 function inMemoryProvider(issues) {
   return {
     async findIssuesByFingerprint(sha) {

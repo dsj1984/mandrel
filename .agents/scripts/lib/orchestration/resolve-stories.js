@@ -1,5 +1,5 @@
 /**
- * lib/orchestration/resolve-stories.js — resolve Story ids into the
+ * Resolve Story ids into the
  * `{ stories, dag, done }` delivery envelope. Every dependency resolves
  * against live state, so a long-landed foreign blocker is satisfied.
  *
@@ -21,10 +21,6 @@ const DONE_LABEL = 'agent::done';
 /** Any `agent::*` label proves the Story has been through planning. */
 const AGENT_LABEL_PREFIX = 'agent::';
 
-/**
- * @param {object} issue
- * @returns {string[]}
- */
 function normalizeIssueLabels(issue) {
   const raw = issue?.labels;
   if (!Array.isArray(raw)) return [];
@@ -37,8 +33,6 @@ function normalizeIssueLabels(issue) {
  * Map one fetched issue into a Story record, or throw naming the id and the
  * remedy — never `null`, since the operator named this issue.
  *
- * @param {object} issue
- * @param {number} [requestedId] The id the operator asked for, for error text.
  * @param {{ allowUnlabelled?: boolean }} [options] `allowUnlabelled` waives the
  *   `agent::*` guard (deliberate escape hatch).
  * @returns {{ id, title, body, url, labels, state, assignees }}
@@ -87,10 +81,6 @@ export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
  * Refuse a Story still awaiting planning (`agent::review-spec`, which the
  * issue form applies) or an unplanned one (audit sweeps file them unlabelled
  * on purpose).
- *
- * @param {number} id
- * @param {string[]} labels
- * @param {boolean} [allowUnlabelled]
  */
 function assertDispatchable(id, labels, allowUnlabelled) {
   if (labels.includes(AGENT_LABELS.REVIEW_SPEC)) {
@@ -110,10 +100,7 @@ function assertDispatchable(id, labels, allowUnlabelled) {
 }
 
 /**
- * A blocker stops gating once closed or labelled `agent::done`.
- *
  * @param {{ state?: string, labels?: string[] }} issue
- * @returns {boolean}
  */
 export function isSatisfiedBlocker(issue) {
   const state = String(issue?.state ?? '').toLowerCase();
@@ -134,10 +121,7 @@ const UNKNOWN_FOOTPRINT = Object.freeze(['**']);
  * `{ path, isGlob }` objects `extractChangePaths` returns). Never throws on a
  * malformed body; fails safe to {@link UNKNOWN_FOOTPRINT}.
  *
- * @param {string} body
- * @param {number} [id] Story id, for the warning.
  * @param {(msg: string) => void} [warn]
- * @returns {string[]}
  */
 export function storyFootprintPaths(body, id, warn) {
   let parsed;
@@ -172,7 +156,6 @@ export function storyFootprintPaths(body, id, warn) {
  * `{ id, dependsOn }` reaches the adjacency builder, so it cannot re-derive a
  * different edge set from the body.
  *
- * @param {object[]} stories
  * @param {Map<number, number[]>} [nativeEdges]
  * @param {(msg: string) => void} [warn]
  * @returns {{ id: number, dependsOn: number[], files: string[] }[]}
@@ -200,9 +183,7 @@ export function storiesToDag(stories, nativeEdges = new Map(), warn) {
  * Issue NUMBERS, not database `id`s (which match no Story and wedge the gate).
  * A cross-repo blocker is dropped with a warning, scoped to its Story.
  *
- * @param {unknown} data Parsed API response.
  * @param {{ owner: string, repo: string, issueNumber: number, warn?: (msg: string) => void }} ctx
- * @returns {number[]}
  */
 export function nativeBlockedByNumbers(
   data,
@@ -240,7 +221,6 @@ export function nativeBlockedByNumbers(
  * @param {{ gh: object, owner: string, repo: string, issueNumber: number,
  *   paginate: (gh: object, endpoint: string, opts?: object) => Promise<unknown[]>,
  *   warn?: (msg: string) => void }} opts
- * @returns {Promise<number[]>}
  */
 export async function readNativeBlockedBy({
   gh,
@@ -275,7 +255,6 @@ export async function readNativeBlockedBy({
 }
 
 /**
- * @param {object[]} stories
  * @param {Map<number, number[]>} nativeEdges
  * @param {number[]} foreignDone Ids outside the set already satisfied.
  * @param {(msg: string) => void} [warn]
@@ -320,9 +299,6 @@ export function buildStoriesEnvelope({
 /**
  * The provider with each ticket read once per resolve, plus `ticketTitle`,
  * which answers from those reads and throws for a ticket never read.
- *
- * @param {object} provider
- * @returns {object}
  */
 export function withTicketCache(provider) {
   const tickets = new Map();
@@ -337,7 +313,6 @@ export function withTicketCache(provider) {
 
 /**
  * @param {Promise<object|null>|undefined} read
- * @returns {Promise<string>}
  */
 async function readTitle(read) {
   const title = (await read)?.title;
@@ -347,10 +322,6 @@ async function readTitle(read) {
 
 /**
  * Expands `A-B` ranges; shared with `stories-wave-tick.js --stories`.
- *
- * @param {string|undefined} raw
- * @param {string} [flag] Flag name, for the error message.
- * @returns {number[]}
  */
 export function parseIds(raw, flag = '--ids') {
   const { ids, error } = expandIdList(raw, {

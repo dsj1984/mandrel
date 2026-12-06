@@ -1,8 +1,6 @@
 /**
  * check-baselines dispatch: enabled kinds in parallel, aggregated exit
  * codes, friction emission, final report.
- *
- * @module lib/orchestration/check-baselines/phases/pipeline
  */
 
 import {

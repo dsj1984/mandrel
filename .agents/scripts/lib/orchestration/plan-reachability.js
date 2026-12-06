@@ -33,10 +33,8 @@ const FALLBACK_REGISTRY_TOKENS = ['nav registry', 'navigation'];
  */
 
 /**
- * @param {object} input
  * @param {Array<{ slug?: string, title?: string, body?: string }>} input.tickets
  *   The draft ticket set about to be created.
- * @param {object} [input.config] Resolved `.agentrc.json`.
  * @returns {DraftReachabilityResult}
  */
 export function evaluateDraftReachability({ tickets, config }) {
@@ -110,7 +108,6 @@ export function evaluateDraftReachability({ tickets, config }) {
 
 /**
  * @param {DraftReachabilityResult} result A `status: 'orphans'` result.
- * @returns {string}
  */
 export function renderReachabilityOrphans(result) {
   const lines = [

@@ -118,17 +118,14 @@ function stepOrder({ depositor, overlapRescore, reviewFirst }) {
   ];
 }
 
-/** The review-first await, present only on that retry. */
 function reviewFirstStep(reviewFirst) {
   return reviewFirst ? [stepReviewFirst] : [];
 }
 
-/** The standalone re-score step, absent when it overlaps preflight. */
 function serialRescore(overlapRescore) {
   return overlapRescore ? [] : [stepDuplicationRescore];
 }
 
-/** Admit preflight lanes once per run; the re-score overlaps them unless `--report-all`. */
 function resolveLanes(ctx) {
   ctx.lanes = requestedLanes(ctx);
   ctx.overlapRescore = Boolean(ctx.lanes) && !ctx.reportAll;
@@ -137,7 +134,6 @@ function resolveLanes(ctx) {
 /** `--report-all`: the steps that spawn no suite and write nothing. */
 const REPORT_ALL_STEPS = Object.freeze([stepPreflight, stepPostCapture]);
 
-/** `run`'s results, each carrying the call's wall time unless it set its own. */
 async function timed(ctx, run) {
   const startedAt = ctx.now();
   const results = await run();
@@ -188,7 +184,6 @@ async function runSteps(ctx, steps, seams) {
   return none;
 }
 
-/** Every finding the steps settled; a step without a list is one finding. */
 function reportAllFindings(steps) {
   return steps
     .filter((s) => s.stop)
@@ -206,7 +201,6 @@ const PRECHECK = Object.freeze({ cause: 'precheck' });
  * Refusals before any step: the handoff runs on the Story branch with the
  * implementation committed.
  *
- * @param {object} ctx
  * @returns {StepResult|null}
  */
 function precheck(ctx) {
@@ -232,7 +226,6 @@ function precheck(ctx) {
   return null;
 }
 
-/** Each stage's injected seams, keyed by its step name. */
 function stageSeams(deps) {
   const gates = {
     scopeGate: deps.scopeGate ?? applyChangedFileScope,
@@ -310,7 +303,6 @@ async function runHandoff(ctx, seams) {
   return { steps, stop: leadingStop(outrankingStop(stop, review), review) };
 }
 
-/** Flip `agent::blocked` for a blocked stop; a failed flip is reported, never thrown. */
 async function blockOnStop(ctx, stop, block) {
   try {
     await block({
@@ -324,7 +316,6 @@ async function blockOnStop(ctx, stop, block) {
   }
 }
 
-/** The envelope's failure fields, present only when a step stopped the run. */
 function stopEnvelope(stop) {
   if (!stop) return {};
   return {
@@ -336,7 +327,6 @@ function stopEnvelope(stop) {
   };
 }
 
-/** @returns {Promise<object>} the settled `story-handoff` envelope. */
 async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
   const credited = steps.find((s) => s.name === 'credited-run');
   return {
@@ -368,7 +358,6 @@ async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
   };
 }
 
-/** Every pertinent coordination event since the Story started. */
 function surfaceCoordination(ctx, io) {
   return surfaceInbox({
     storyId: ctx.storyId,
@@ -382,7 +371,6 @@ function surfaceCoordination(ctx, io) {
   });
 }
 
-/** Persist the state and envelope a re-run reads, then record the telemetry. */
 async function recordRun(ctx, envelope, io) {
   writeFileAtomic(
     handoffStatePath(io.logDir, ctx.storyId),

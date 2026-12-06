@@ -78,14 +78,12 @@ export function parseWrapperArgs(argv) {
 const USAGE =
   'Usage: node evidence-gate.js --standalone --scope-id <id> --gate <name> [--worktree <path>] [--no-evidence] [--changed-since <sha>] -- <cmd> [args...]';
 
-/** The usage refusal, or `null` when the params may run. */
 function usageError({ scopeId, standalone, gate, runnerArgs, changedSince }) {
   if (!scopeId || !standalone || !gate || !runnerArgs?.length) return USAGE;
   const scoped = changedSinceError(gate, changedSince);
   return scoped ? `[evidence-gate] ${scoped}` : null;
 }
 
-/** The spawned argv and evidence identity; `--changed-since` scopes a `test` run. */
 function resolveRun({ runnerArgs, changedSince }, cwd, loadConfigFn) {
   const [cmd, ...args] = runnerArgs;
   return changedSince
@@ -124,7 +122,6 @@ function resolveEvidenceKeys({ spawnCwd, gitSpawnFn, useEvidence }) {
   };
 }
 
-/** Evidence applies only with a HEAD and a tree matching it. */
 function evidenceUsable({ gate, headSha, spawnCwd, gitSpawnFn, logger }) {
   if (!headSha) return false;
   const reason = dirtyTreeReason(spawnCwd, gitSpawnFn);
@@ -307,7 +304,6 @@ export function runLockedSuite(
   );
 }
 
-/** The `test` gate runs locked and supervised; any other gate plainly. */
 async function runGateCommand({
   gate,
   cmd,
@@ -365,7 +361,6 @@ function reportGateExit({ gate, status, spawnCwd, logger }) {
   );
 }
 
-/** An unloadable config falls back to the defaults. */
 function loadConfig(cwd) {
   try {
     return resolveConfig({ cwd });

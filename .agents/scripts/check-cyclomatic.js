@@ -24,7 +24,6 @@ import { resolveScanScope } from './lib/cyclomatic-scope.js';
 import { readJsonBaseline } from './lib/gates/baseline-store.js';
 
 /**
- * @param {string[]} argv
  * @returns {{ baselinePath: string | null, json: boolean, update: boolean }}
  */
 function parseArgv(argv = []) {
@@ -62,7 +61,6 @@ function writeUpdatedBaseline({
 
 /**
  * @param {{ policy: object, baseline: object|null, baselineRows: Array<object>, baselinePath: string, scan: object, diff: object, exitCode: number }} args
- * @returns {string}
  */
 function renderJsonReport({
   policy,
@@ -97,7 +95,6 @@ function renderJsonReport({
  * so a meaningless verdict is never read as clean.
  *
  * @param {{ baseline: object|null, mustFix: number, baselinePath: string, stderr: { write: (s: string) => void } }} args
- * @returns {void}
  */
 function warnAboutBaseline({ baseline, mustFix, baselinePath, stderr }) {
   if (!baseline) {

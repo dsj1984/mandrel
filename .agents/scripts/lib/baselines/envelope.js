@@ -1,17 +1,8 @@
-/**
- * Build and validate baseline envelopes.
- *
- * @module lib/baselines/envelope
- */
-
 import {
   BASELINE_KIND_SCHEMA_FILES,
   buildBaselineSchemaAjv,
 } from '../baseline-schema-registry.js';
 
-/**
- * Derived from the schema registry, so every known kind has a compiled schema.
- */
 export const KNOWN_KINDS = Object.freeze(
   BASELINE_KIND_SCHEMA_FILES.map((file) => file.replace(/\.schema\.json$/, '')),
 );
@@ -25,11 +16,6 @@ function kernelVersionPattern() {
 }
 
 /**
- * The committed shape carries neither a run timestamp nor a rollup: both were
- * rewritten on every refresh, so two branches refreshing disjoint rows always
- * conflicted on a platform that never runs the merge driver. Readers derive
- * the rollup from `rows`.
- *
  * @param {{
  *   kind: string,
  *   rows: Array<object>,
@@ -83,7 +69,6 @@ function ajv() {
 }
 
 /**
- * @param {string} kind
  * @returns {import('ajv').ValidateFunction}
  */
 function getValidator(kind) {
@@ -98,7 +83,6 @@ const REQUIRED_TOP_LEVEL_KEYS = Object.freeze([
 ]);
 
 /**
- * @param {string} kindLabel — operator-facing label (e.g. `CRAP`, `MI`).
  * @returns {{name: string, severity: 'fatal', check: (ctx: {baseline: unknown}) => string|null}}
  */
 export function missingBaselineAxis(kindLabel) {
@@ -115,7 +99,6 @@ export function missingBaselineAxis(kindLabel) {
 /**
  * Warn-only: kernel drift is a refresh nudge, not a validation failure.
  *
- * @param {string} kindLabel
  * @returns {{name: string, severity: 'warn', check: (ctx: {baseline: {kernelVersion?: string}|null|undefined, runningKernelVersion: string}) => string|null}}
  */
 export function kernelDriftAxis(kindLabel) {
@@ -154,13 +137,6 @@ export function reduceCompatAxes(axes, ctx) {
   );
 }
 
-/**
- * Structural pre-check, then AJV against the schema named in `$schema`.
- *
- * @param {object} envelope
- * @returns {void}
- * @throws {Error}
- */
 export function assertEnvelope(envelope) {
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope)) {
     throw new TypeError('envelope.assertEnvelope: expected an object envelope');

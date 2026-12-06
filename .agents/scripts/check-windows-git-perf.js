@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 
 /**
- * check-windows-git-perf.js — Verify host-level git perf settings on Windows.
- *
  * The framework drives many git operations per Story (worktree create / fetch /
  * status / branch deletes). On Windows, three settings shave seconds off every
  * `git status`-shaped call across the lifecycle:

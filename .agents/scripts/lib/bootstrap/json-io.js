@@ -7,7 +7,6 @@ export function readJsonIfExists(file, fsImpl = fs) {
   return JSON.parse(fsImpl.readFileSync(file, 'utf8'));
 }
 
-/** Pretty-printed with a trailing newline; creates the parent directory. */
 export function writeJson(file, data, fsImpl = fs) {
   fsImpl.mkdirSync(path.dirname(file), { recursive: true });
   fsImpl.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, 'utf8');

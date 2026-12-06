@@ -42,7 +42,6 @@ const relTo = (root, file) =>
     path.relative(realOrSelf(root), realOrSelf(path.resolve(root, file))),
   );
 
-/** Each tool: package + bin, when it applies, its args, and how to read hits. */
 const TOOLS = Object.freeze([
   {
     id: 'biome',
@@ -123,9 +122,6 @@ const TOOLS = Object.freeze([
 ]);
 
 /**
- * @param {string} root
- * @param {string} pkg
- * @param {string} binName
  * @returns {string|null} absolute path of the package's JS bin.
  */
 function resolveBin(root, pkg, binName) {
@@ -146,9 +142,6 @@ function matches(record, hit) {
 }
 
 /**
- * @param {object} tool
- * @param {object[]} records
- * @param {object} opts
  * @returns {Promise<{ flagged: number, degradation: object|null }>}
  */
 async function runTool(tool, records, { root, timeoutMs, spawn }) {
@@ -191,12 +184,6 @@ async function runTool(tool, records, { root, timeoutMs, spawn }) {
 /**
  * Flip every record a tool reports unused to `probe: dead (tool)`.
  *
- * @param {object[]} records
- * @param {object} opts
- * @param {string} opts.root
- * @param {object} opts.scope
- * @param {number} [opts.timeoutMs]
- * @param {Function} [opts.spawn] - `spawnCaptureAsync` seam.
  * @returns {Promise<{ tools: Array<{id: string, flagged: number}>, degradations: object[] }>}
  */
 export async function runProbes(

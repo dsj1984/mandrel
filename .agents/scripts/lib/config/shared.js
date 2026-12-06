@@ -4,8 +4,6 @@
  * An array replaces the default; `{ append, prepend }` extends it, deduped.
  *
  * @param {readonly string[]} defaultList
- * @param {unknown} userValue
- * @returns {string[]}
  */
 export function resolveListValue(defaultList, userValue) {
   if (userValue === undefined) return [...defaultList];

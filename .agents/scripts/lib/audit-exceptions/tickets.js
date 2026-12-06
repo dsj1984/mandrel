@@ -16,12 +16,6 @@ import { gitSpawn } from '../git-utils.js';
 
 export const DEFAULT_TICKET_LIMIT = 50;
 
-/**
- * `owner/repo` of the analysed checkout's `origin`, or `null`.
- *
- * @param {string} root
- * @returns {string|null}
- */
 function originSlug(root) {
   const res = gitSpawn(root, 'remote', 'get-url', 'origin');
   if (res.status !== 0) return null;
@@ -47,10 +41,6 @@ async function fetchState(ghFacade, target) {
 }
 
 /**
- * @param {string[]} refs
- * @param {object} opts
- * @param {string} opts.root
- * @param {number} [opts.limit]
  * @param {object} [opts.gh] - `createGh()` facade (test seam).
  * @returns {Promise<{ states: Map<string, string>, degradations: object[] }>}
  */

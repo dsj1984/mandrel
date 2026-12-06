@@ -50,9 +50,6 @@ const POLICY = Object.freeze({
 
 /**
  * The prose line, then the key line directly beneath it; none without a reason.
- *
- * @param {string|null|undefined} reason
- * @returns {string[]}
  */
 export function deferralLines(reason) {
   if (!reason) return [];
@@ -61,9 +58,6 @@ export function deferralLines(reason) {
 
 /**
  * The reason a PR body's key line carries, else `null`.
- *
- * @param {string|null|undefined} body
- * @returns {string|null}
  */
 export function readDeferralMarker(body) {
   const match = new RegExp(
@@ -76,24 +70,17 @@ export function readDeferralMarker(body) {
 /**
  * `body` with its deferral lines replaced by `reason`'s, placed beneath
  * `Closes #<id>` (appended when that line is missing).
- *
- * @param {string|null|undefined} body @param {string} reason
- * @returns {string}
  */
 export function rewriteDeferralLines(body, reason) {
   return replaceBeneathCloses(body, isDeferralLine, deferralLines(reason));
 }
 
-/** A prose or key line of any deferral reason. */
 function isDeferralLine(line) {
   return PROSE_LINES.has(line) || line.startsWith(`${COVERAGE_DEFERRED_KEY}:`);
 }
 
 /**
- * Record a deferral and its reason at `head`.
- *
  * @param {{ coverageDeferredHead?: string, coverageDeferredReason?: string }} state
- * @param {string} head @param {string} reason
  */
 export function deferCoverage(state, head, reason) {
   state.coverageDeferredHead = head;

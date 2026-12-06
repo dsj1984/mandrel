@@ -18,11 +18,6 @@ const SEARCH_BUDGET_DEFAULTS = Object.freeze({
  * bucket and blocks every `take()` until the reset, so the batch pauses once
  * instead of each call retrying into the empty window.
  *
- * @param {object} [opts]
- * @param {number} [opts.capacity] — max tokens (and burst size).
- * @param {number} [opts.windowMs] — window over which `capacity` tokens accrue.
- * @param {number} [opts.cooldownMs] — pause applied when a rate limit reports
- *   no readable reset time.
  * @param {() => number} [opts.now] — millisecond clock (injected for tests).
  * @param {(ms: number) => Promise<void>} [opts.sleep] — delay primitive.
  * @returns {{ take: () => Promise<void>, noteRateLimited: (resetAtMs?: number) => void }}

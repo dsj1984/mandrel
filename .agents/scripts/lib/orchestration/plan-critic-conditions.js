@@ -40,9 +40,7 @@ function quoteList(values) {
 }
 
 /**
- * @param {string} planText
  * @param {string[]} knownPackages - Specifiers the repo's own manifests declare.
- * @returns {string[]}
  */
 function matchExternalScopedPackages(planText, knownPackages) {
   const known = new Set(
@@ -61,9 +59,7 @@ function matchExternalScopedPackages(planText, knownPackages) {
  * References outside the configured repo; silent when no owner is configured
  * rather than flag every URL as foreign.
  *
- * @param {string} planText
  * @param {{ owner?: string|null, repo?: string|null }|null} ownerRepo
- * @returns {string[]}
  */
 function matchCrossRepoRefs(planText, ownerRepo) {
   const owner =
@@ -84,10 +80,6 @@ function matchCrossRepoRefs(planText, ownerRepo) {
   return uniquePreserveOrder(matches);
 }
 
-/**
- * @param {string} planText
- * @returns {string[]}
- */
 function matchExternalServicePrereqs(planText) {
   const matches = [];
   for (const m of planText.matchAll(SERVICE_PREREQ_MARKER)) {
@@ -99,9 +91,6 @@ function matchExternalServicePrereqs(planText) {
 /**
  * Marker-only scan of the plan text for out-of-repo dependencies.
  *
- * @param {object} input
- * @param {string} [input.planText] - Tech spec + serialized tickets.
- * @param {string[]} [input.knownPackages]
  * @param {{ owner?: string|null, repo?: string|null }|null} [input.ownerRepo]
  * @returns {{ matched: boolean, reasons: string[] }}
  */
@@ -139,9 +128,6 @@ export function evaluateExternalDependencyProbe({
 }
 
 /**
- * @param {object} input
- * @param {string} [input.planText]
- * @param {string[]} [input.knownPackages]
  * @param {{ owner?: string|null, repo?: string|null }|null} [input.ownerRepo]
  * @returns {CriticDispatchDecision}
  */

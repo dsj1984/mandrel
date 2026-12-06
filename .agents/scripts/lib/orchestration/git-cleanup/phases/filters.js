@@ -1,23 +1,11 @@
-/**
- * Pure branch-filter and protected-branch helpers for git-cleanup.
- *
- * @module lib/orchestration/git-cleanup/phases/filters
- */
-
 import { globMatcher } from '../../../util/glob-match.js';
 
-/**
- * Pure: build a `(branch) => boolean` filter from include/exclude globs.
- */
 export function buildGlobFilter({ include = [], exclude = [] } = {}) {
   const includeMatch = include.length > 0 ? globMatcher(include) : () => true;
   const excludeMatch = exclude.length > 0 ? globMatcher(exclude) : () => false;
   return (branch) => includeMatch(branch) && !excludeMatch(branch);
 }
 
-/**
- * Pure: compute the protected-branch skip set.
- */
 export function computeProtectedSet({ baseBranch, currentBranch, configured }) {
   const set = new Set();
   if (baseBranch) set.add(baseBranch);

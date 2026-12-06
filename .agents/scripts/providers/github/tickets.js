@@ -252,7 +252,6 @@ export class TicketGateway {
 
   /**
    * @param {{ title: string, body: string, labels: string[] }} payload
-   * @returns {Promise<object>}
    */
   async _postIssue(payload) {
     return parseApiJson(
@@ -269,7 +268,6 @@ export class TicketGateway {
    * the server commits, so only the server's state can say.
    *
    * @param {(() => Promise<object|null>)|null} findExisting
-   * @returns {Promise<object|null>} the already-created issue, or `null`.
    */
   async _findAlreadyCreated(findExisting) {
     return typeof findExisting === 'function' ? await findExisting() : null;
@@ -298,9 +296,6 @@ export class TicketGateway {
   /**
    * Additive assignee write: cannot evict an assignee another run added
    * concurrently. Empty/absent list is a no-op.
-   *
-   * @param {number} ticketId
-   * @param {string[]|undefined} logins
    */
   async _addAssignees(ticketId, logins) {
     if (!(logins?.length > 0)) return;
@@ -343,7 +338,6 @@ export class TicketGateway {
       return { skipPatch: true };
     }
 
-    // Reuse a caller-supplied snapshot rather than re-fetching.
     const ticket = ticketSnapshot ?? (await this.getTicket(ticketId));
     const currentLabels = new Set(ticket.labels ?? []);
     for (const l of remove) currentLabels.delete(l);

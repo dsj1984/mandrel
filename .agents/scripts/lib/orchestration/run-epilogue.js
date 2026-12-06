@@ -76,7 +76,6 @@ async function executeEpicClose({ stories, provider }) {
  * guessed.
  *
  * @param {{ storyId: number, provider: object }} opts
- * @returns {Promise<object|null>}
  */
 async function readContainerFor({ storyId, provider }) {
   if (typeof provider?.getParentIssue !== 'function') return null;
@@ -94,7 +93,6 @@ async function readContainerFor({ storyId, provider }) {
 
 /**
  * @param {string|number|{ id?: string|number, slug?: string }} entry
- * @returns {string|null}
  */
 function normalizeStoryId(entry) {
   if (typeof entry === 'string') return entry.trim() || null;
@@ -110,7 +108,6 @@ function normalizeStoryId(entry) {
 
 /**
  * @param {Array<string|number|{ id?: string|number, slug?: string }>} stories
- * @returns {string[]}
  */
 function normalizeStoryIds(stories) {
   const list = Array.isArray(stories) ? stories : [];
@@ -126,11 +123,7 @@ function normalizeStoryIds(stories) {
 }
 
 /**
- * @param {object} args
- * @param {string} args.planRunId
  * @param {Array<string|number|{ id?: string|number, slug?: string }>} args.stories
- * @param {boolean} [args.auditRoster] Default `false`.
- * @returns {object}
  */
 export function planRunEpilogue({
   planRunId,
@@ -193,7 +186,6 @@ export function planRunEpilogue({
 
 /**
  * The run's merges sit near the tip; this only bounds the pathological case.
- * @type {number}
  */
 const BASE_SCAN_LIMIT = 500;
 
@@ -203,10 +195,6 @@ const FIELD_SEP = '\x1f';
 /**
  * Newest-first.
  *
- * @param {object} args
- * @param {string} args.cwd
- * @param {string} args.baseRef
- * @param {number} args.scanLimit
  * @param {{ gitSpawn: Function }} args.git
  * @returns {{ ok: true, commits: Array<{sha: string, parents: string[], subject: string}> }
  *          | { ok: false, reason: string }}
@@ -278,11 +266,7 @@ function trailingMarkerIds(subject) {
  * Story's `(#<storyId>)` marker. `origin/main...HEAD` would be empty by
  * construction, since the epilogue runs after the last land.
  *
- * @param {object} args
  * @param {Array<string|number>} args.stories
- * @param {string} args.cwd
- * @param {string} [args.baseRef] - e.g. `origin/main`.
- * @param {number} [args.scanLimit]
  * @param {{ gitSpawn: Function }} [args.git]
  * @returns {{ resolved: true, baseSha: string, mergeSha: string, storyId: number, baseRef: string }
  *          | { resolved: false, reason: string, baseRef: string }}
@@ -421,7 +405,6 @@ function resolveCombinedDiff({ stories, cwd, baseRef, git }) {
  * An unresolved base reads as a loud failure, never as zero files.
  *
  * @param {ReturnType<typeof resolveCombinedDiff>} diff
- * @returns {string[]}
  */
 function renderDiffLines(diff) {
   if (!diff.resolved) {
@@ -441,10 +424,6 @@ function renderDiffLines(diff) {
   ];
 }
 
-/**
- * @param {object} config
- * @returns {string} the remote-tracking base ref, e.g. `origin/main`.
- */
 function resolveBaseRef(config) {
   const baseBranch = config?.project?.baseBranch;
   const branch =
@@ -454,10 +433,6 @@ function resolveBaseRef(config) {
   return `origin/${branch}`;
 }
 
-/**
- * @param {object} args
- * @returns {string}
- */
 function renderAuditRosterBody({
   planRunId,
   stories,
@@ -478,7 +453,6 @@ function renderAuditRosterBody({
       ? selectedAudits.map((lens) => `- \`${lens}\``)
       : ['- _(none — docs-only or no matching change-set lenses)_']),
     '',
-    // Lenses are read-only and independent; state the fan-out shape explicitly.
     '**Dispatch shape (MUST): flat, parallel, one turn.** Spawn one ' +
       '`auditor` sub-agent per lens listed above and issue every one of those ' +
       'spawns in a SINGLE turn — no nested fan-out, no serial walk. A ' +
@@ -567,7 +541,6 @@ async function executeAuditRoster({
     selectedAudits,
     // A keyword-only roster's silence about a lens says nothing about the code.
     lensGrounding,
-    // `null`, not `0`, when unresolved.
     changedFileCount: diff.resolved ? diff.changedFiles.length : null,
     changedFiles: diff.resolved ? diff.changedFiles : null,
     baseResolution: {
@@ -580,10 +553,6 @@ async function executeAuditRoster({
   };
 }
 
-/**
- * @param {object} args
- * @returns {object}
- */
 function composeRunProposals({
   primaryId,
   planRunId,
@@ -604,10 +573,6 @@ function composeRunProposals({
   });
 }
 
-/**
- * @param {object} args
- * @returns {Promise<object>}
- */
 function fileRunProposals({
   primaryId,
   proposals,
@@ -694,10 +659,6 @@ async function executeFollowUpRollup({
   });
 }
 
-/**
- * @param {object} args
- * @returns {Promise<void>}
- */
 async function publishRunRollup({
   primaryId,
   planRunId,
@@ -734,9 +695,6 @@ async function publishRunRollup({
 /**
  * The step result carries every suspect flag so the CLI never regexes the
  * comment body.
- *
- * @param {object} args
- * @returns {object}
  */
 function buildRollupStepResult({
   signals,
@@ -778,17 +736,10 @@ function buildRollupStepResult({
 /**
  * Throws only on programmer misuse; step failures collect into `errors[]`.
  *
- * @param {object} args
- * @param {string} args.planRunId
  * @param {Array<string|number>} args.stories
- * @param {object} args.provider
- * @param {object} [args.config]
- * @param {string} [args.cwd]
  * @param {{ gitSpawn: Function }} [args.git]
  * @param {typeof selectAudits} [args.selectAuditsFn]
  * @param {typeof graduateRetroProposals} [args.graduateFn]
- * @param {boolean} [args.auditRoster] Default `false`.
- * @returns {Promise<object>}
  */
 export async function runPlanRunEpilogue({
   planRunId,

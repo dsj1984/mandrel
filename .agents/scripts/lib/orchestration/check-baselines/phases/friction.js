@@ -2,8 +2,6 @@
  * The single check-baselines friction emission site: exactly one event per
  * (kind, severity), severity one of `floor | regression | schema |
  * kernel-mismatch`.
- *
- * @module lib/orchestration/check-baselines/phases/friction
  */
 
 import { emitFrictionSignal } from '../../../gates/friction.js';

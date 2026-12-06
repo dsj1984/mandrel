@@ -33,7 +33,6 @@ export const DEFAULT_HOTSPOT_LIMIT = 50;
 /**
  * A broken `.agentrc.json` must not abort: default baseline paths still read.
  *
- * @param {string} cwd
  * @returns {{ quality: object, configError: string | null }}
  */
 function resolveQualityBlock(cwd) {
@@ -47,9 +46,6 @@ function resolveQualityBlock(cwd) {
 /**
  * Anchored to the analysed repo (`--cwd`), not the process's checkout as
  * `resolvedTempRoot()` would be.
- *
- * @param {string} cwd
- * @returns {string}
  */
 function tempRootFor(cwd) {
   let relative = 'temp';
@@ -120,10 +116,6 @@ export function runEngine({
 
 /**
  * Terminal-sized stdout summary; never carries a row set.
- *
- * @param {object} envelope
- * @param {string} outPath
- * @returns {object}
  */
 export function summarize(envelope, outPath) {
   return {

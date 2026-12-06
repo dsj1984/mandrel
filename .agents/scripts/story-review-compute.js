@@ -50,10 +50,6 @@ const USAGE = {
 
 export { parseStoryCwdArgv as parseArgv };
 
-/**
- * @param {object} severity
- * @returns {string}
- */
 function formatTally(severity) {
   const s = severity ?? {};
   return `critical=${s.critical ?? 0} high=${s.high ?? 0} medium=${s.medium ?? 0} suggestion=${s.suggestion ?? 0}`;
@@ -136,13 +132,11 @@ export async function computeStoryReviewDeposit(
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   stdout?: { write: (s: string) => void },
  *   cwd?: string,
  * } & Parameters<typeof computeStoryReviewDeposit>[1]} [deps]
- * @returns {Promise<object>} the outcome
  */
 export async function runStoryReviewComputeCli(
   argv = process.argv.slice(2),

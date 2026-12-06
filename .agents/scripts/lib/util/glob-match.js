@@ -1,12 +1,3 @@
-/**
- * glob-match.js — the one glob matcher for shipped scripts.
- *
- * Every repo-relative glob (config, audit rules, footprints) is matched here,
- * on POSIX semantics on every platform, so a pattern means the same thing on
- * a Windows runner as on Linux. Built on minimatch; picomatch was dropped
- * because no release fixes GHSA-fc5q-39xc-vjpf.
- */
-
 import { Minimatch } from 'minimatch';
 
 const BASE_OPTIONS = Object.freeze({ platform: 'linux', nocomment: true });
@@ -33,10 +24,7 @@ export function globMatcher(patterns, opts = {}) {
 }
 
 /**
- * @param {string} file
- * @param {string|string[]} patterns
  * @param {{ dot?: boolean }} [opts]
- * @returns {boolean}
  */
 export function isGlobMatch(file, patterns, opts = {}) {
   return globMatcher(patterns, opts)(file);
@@ -48,7 +36,6 @@ const hasMagic = (segment) => new Minimatch(segment, BASE_OPTIONS).hasMagic();
  * Split a glob into its static directory prefix and whether it has magic. A
  * literal path is its own base; a leading `!` is not part of the base.
  *
- * @param {string} glob
  * @returns {{ base: string, isGlob: boolean }}
  */
 export function scanGlob(glob) {

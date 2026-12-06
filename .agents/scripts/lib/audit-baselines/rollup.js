@@ -30,9 +30,7 @@ function cyclomaticRollup(rows) {
 /**
  * `null` for a kind without rollup arithmetic.
  *
- * @param {string} kind
  * @param {Array<object>} rows
- * @returns {object | null}
  */
 export function rollupOfRows(kind, rows) {
   if (KNOWN_KINDS.includes(kind)) return getKindModule(kind).rollup(rows)['*'];

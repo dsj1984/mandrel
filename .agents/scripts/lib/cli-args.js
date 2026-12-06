@@ -3,9 +3,6 @@ import { AGENT_MODEL_PATTERN } from './config/agent-models.js';
 
 /**
  * Positive integer with an optional leading `#`; `null` when invalid.
- *
- * @param {string|number|null|undefined} value
- * @returns {number|null}
  */
 export function parseTicketId(value) {
   if (value === null || value === undefined) return null;
@@ -67,9 +64,6 @@ export function parseGateArgv(argv, { strings = [], booleans = [] }) {
 
 /**
  * Under `strict: false`, `--flag=false` arrives as the string `'false'`.
- *
- * @param {boolean|string|null|undefined} value
- * @returns {boolean}
  */
 function coerceBooleanFlag(value) {
   if (value === undefined || value === null) return false;
@@ -82,7 +76,6 @@ function coerceBooleanFlag(value) {
   return Boolean(value);
 }
 
-/** Like coerceBooleanFlag, but preserves `undefined` (flag absent). */
 function optionalBooleanFlag(value) {
   if (value === undefined) return undefined;
   return coerceBooleanFlag(value);
@@ -91,9 +84,6 @@ function optionalBooleanFlag(value) {
 /**
  * `undefined` when absent (caller falls back to config). Junk is treated as
  * absent, never coerced to 0.
- *
- * @param {unknown} value
- * @returns {number|undefined}
  */
 function parsePositiveInt(value) {
   if (value === undefined || value === null) return undefined;
@@ -101,12 +91,6 @@ function parsePositiveInt(value) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
-/**
- * As {@link parsePositiveInt}, for a flag whose zero is meaningful.
- *
- * @param {unknown} value
- * @returns {number|undefined}
- */
 function parseNonNegativeInt(value) {
   if (value === undefined || value === null) return undefined;
   const parsed = Number.parseInt(String(value), 10);
@@ -119,7 +103,6 @@ const MERGE_WATCH_MODES = ['sync', 'async'];
  * `undefined` when absent. An unrecognized value throws: degrading to `sync`
  * would silently serialize a multi-Story run. Runs before any mutation.
  *
- * @param {unknown} value
  * @returns {'sync'|'async'|undefined}
  */
 export function parseMergeWatchMode(value) {
@@ -134,7 +117,6 @@ export function parseMergeWatchMode(value) {
 /**
  * Non-throwing variant; safe only because a tolerant parse runs no phase.
  *
- * @param {unknown} value
  * @returns {'sync'|'async'|undefined}
  */
 function tolerantMergeWatchMode(value) {
@@ -153,7 +135,6 @@ const MIN_OVERRIDE_REASON_LENGTH = 12;
  * mandatory: a bare flag throws before any phase rather than arming a silent
  * override.
  *
- * @param {unknown} value
  * @returns {string|undefined} the trimmed reason, or `undefined` when absent.
  */
 export function parseOverrideReviewBlock(value) {
@@ -169,12 +150,6 @@ export function parseOverrideReviewBlock(value) {
   );
 }
 
-/**
- * Non-throwing variant, as {@link tolerantMergeWatchMode}.
- *
- * @param {unknown} value
- * @returns {string|undefined}
- */
 function tolerantOverrideReviewBlock(value) {
   try {
     return parseOverrideReviewBlock(value);
@@ -186,7 +161,6 @@ function tolerantOverrideReviewBlock(value) {
 /**
  * Best-effort: absent or junk is `null` plus a warning, never a throw.
  *
- * @param {unknown} value
  * @returns {{ tokens: number|null, warning: string|null }}
  */
 export function parseWorkerTokens(value) {
@@ -211,7 +185,6 @@ export function parseWorkerTokens(value) {
  * Best-effort, like {@link parseWorkerTokens}, except that absence is the
  * normal inline case and carries no warning.
  *
- * @param {unknown} value
  * @returns {{ model: string|null, warning: string|null }}
  */
 export function parseWorkerModel(value) {
@@ -244,10 +217,8 @@ function workerFields(values) {
  * Throws when a validating flag parser rejects a value; error handlers use
  * {@link parseSprintArgsTolerant} instead of re-calling this.
  *
- * @param {string[]} args Array of arguments (defaults to process.argv)
  * @param {{ tolerant?: boolean }} [options] `tolerant` degrades a rejected
  *   flag to its absent value instead of throwing. For reporting only.
- * @returns {object} Parsed and typed argument values
  */
 export function parseSprintArgs(
   args = process.argv,
@@ -321,10 +292,6 @@ export function parseSprintArgs(
   return parsed;
 }
 
-/**
- * @param {string[]} args
- * @returns {object}
- */
 function parseSprintArgsOrEmpty(args) {
   try {
     return parseSprintArgs(args, { tolerant: true });
@@ -338,7 +305,6 @@ function parseSprintArgsOrEmpty(args) {
  * error handler can still build its terminal envelope. Only the failing flag
  * degrades. Use the result to report, never to run a pipeline.
  *
- * @param {string[]} [args] Array of arguments (defaults to `process.argv`)
  * @returns {{ args: object, error: Error|null }}
  */
 export function parseSprintArgsTolerant(args = process.argv) {

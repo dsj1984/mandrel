@@ -1,6 +1,5 @@
-// .agents/scripts/lib/orchestration/__tests__/pr-watch-still-running.test.js
 /**
- * Story #4358 — slow-vs-failed watch semantics.
+ * Slow-vs-failed watch semantics.
  *
  * Pins the load-bearing distinction the unified CI-watch mechanism must
  * hold, at both layers:
@@ -17,8 +16,6 @@
  *       - red → exit 1 immediately + a digest is written for the epic;
  *       - still-running → exit 2 (the reserved `STILL_RUNNING_EXIT_CODE`),
  *         never 1.
- *   - Config wiring: `resolveWatchKnobs` reads `delivery.ci.watch.*`
- *     (pollIntervalMs / maxPolls / maxResumes) with CLI-flag override.
  */
 
 import assert from 'node:assert/strict';
@@ -193,7 +190,7 @@ describe('runPrWatch — three-way exit codes (Story #4358)', () => {
         digestArgs = args;
         return { jsonPath: '/tmp/story-4355-ci-digest.json', mdPath: '/x.md' };
       },
-      // Story #4865 — the red path now disarms native auto-merge and reads
+      // The red path disarms native auto-merge and reads
       // the PR head SHA. Both are `gh` calls; stub them so this unit test
       // never touches the network (or a real PR).
       headShaFn: () => 'head-sha',
@@ -262,7 +259,6 @@ describe('resolveWatchKnobs — flag → default precedence (Stories #4356/#4358
   it('a CLI flag overrides the framework default', () => {
     const knobs = resolveWatchKnobs({ flags: { maxPolls: 99 } });
     assert.equal(knobs.maxPolls, 99, 'flag wins');
-    // maxResumes: no flag → framework default.
     assert.equal(knobs.maxResumes, WATCH_DEFAULTS.maxResumes);
   });
 

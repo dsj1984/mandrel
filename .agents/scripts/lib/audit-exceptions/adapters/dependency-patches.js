@@ -18,7 +18,6 @@ const PATCH_FILE_RE = /(?:^|\/)patches\/([^/]+)\.patch$/;
 /**
  * `@scope+name+1.2.3` / `parent++child+1.0.0` → `{ name, version }`.
  *
- * @param {string} stem
  * @returns {{ name: string, version: string }|null}
  */
 function parsePatchPackageStem(stem) {
@@ -39,7 +38,6 @@ function parsePnpmPatchKey(key) {
 
 /**
  * @param {{ name: string, version: string|null }} target
- * @param {object} index
  * @returns {{ verdict: string, basis: string }}
  */
 function patchProbe(target, index) {

@@ -13,7 +13,6 @@ import { Logger } from '../../Logger.js';
 import { LABEL_COLORS, TYPE_LABELS } from '../../label-constants.js';
 import { composeEpicBody } from '../epic-container.js';
 
-/** Story count at which `/mandrel-plan` offers a container Epic. */
 export const EPIC_SUGGESTION_THRESHOLD = 3;
 
 const EPIC_FINGERPRINT_LENGTH = 8;
@@ -28,7 +27,6 @@ const EPIC_FINGERPRINT_MARKER_PREFIX = 'mandrel-epic-fingerprint';
  * — a literal NUL makes git classify the file binary and drop its diffs.
  *
  * @param {{ title: string, childIds: number[] }} opts
- * @returns {string}
  */
 function epicFingerprint({ title, childIds }) {
   const ids = [...childIds].sort((a, b) => a - b).join(',');
@@ -38,10 +36,6 @@ function epicFingerprint({ title, childIds }) {
     .slice(0, EPIC_FINGERPRINT_LENGTH);
 }
 
-/**
- * @param {string} fingerprint
- * @returns {string}
- */
 function epicFingerprintMarker(fingerprint) {
   return `<!-- ${EPIC_FINGERPRINT_MARKER_PREFIX} ${fingerprint} -->`;
 }

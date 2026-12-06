@@ -38,8 +38,6 @@ export {
  * Returns the exit code rather than calling `process.exit()`: exiting early
  * truncates a large report at the 64 KiB pipe boundary; `runAsCli` sets
  * `process.exitCode` and lets stdout drain.
- *
- * @returns {Promise<number>} An exit code from the `EXIT_*` contract.
  */
 async function main() {
   let result;

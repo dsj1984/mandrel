@@ -47,7 +47,7 @@ import { formatSuiteTimings } from './lib/supervised-suite.js';
 
 /**
  * A `null` ref defers the fallback to `resolveCaptureBaseRef`.
- * @param {string[]} argv
+ *
  * @returns {{ skipWhenNoCrapFiles: boolean, requireCredited: boolean, ref: string | null, cwd: string }}
  */
 export function parseArgs(argv) {
@@ -68,7 +68,6 @@ export function parseArgs(argv) {
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   getQualityImpl?: typeof getQuality,
@@ -86,7 +85,6 @@ export function parseArgs(argv) {
  *   lockOptions?: object,
  *   env?: Record<string, string|undefined>,
  * }} [deps]
- * @returns {Promise<number>}
  */
 export async function runCoverageCapture(argv = process.argv, deps = {}) {
   const {
@@ -202,7 +200,6 @@ const SOURCE_LABELS = {
  * The credited runner, failing a green run that wrote no artifact at the
  * pass's source.
  *
- * @param {Function} locked
  * @param {{ args: object, source: { coveragePath: string, script?: string, configKey?: string }, existsSync?: Function, logger: object }} opts
  * @returns {(opts: object) => Promise<number>}
  */
@@ -218,14 +215,12 @@ function reportTimings(timings, logger, lockHooks) {
   lockHooks.onTimings(timings);
 }
 
-/** @param {string[]} argv */
 function rerunCommandFor(argv) {
   return ['node', ...argv.slice(1)].join(' ');
 }
 
 /**
  * @param {{ crap: object, coverage: object, args: object, capture: Function, deps: object }} opts
- * @returns {Promise<number>}
  */
 async function runCaptureScopes({ crap, coverage, args, capture, deps }) {
   const {

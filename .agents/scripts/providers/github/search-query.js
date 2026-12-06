@@ -8,11 +8,6 @@ const GITHUB_SEARCH_MAX_QUERY = 256;
 /**
  * Truncate the free text on a whole-token boundary to fit `max`. Qualifiers
  * are the scope and are never dropped, even if they alone exceed `max`.
- *
- * @param {string} freeText — the caller's free-text search term(s).
- * @param {string[]} qualifiers — fixed qualifier tokens (e.g. `repo:o/r`).
- * @param {number} [max] — character ceiling for the composed query.
- * @returns {string} the composed query, at most `max` characters.
  */
 export function composeBoundedQuery(
   freeText,
@@ -30,13 +25,7 @@ export function composeBoundedQuery(
   return bounded.length > 0 ? `${bounded} ${quals}`.trim() : quals;
 }
 
-/**
- * Leading tokens that fit `budget`; '' when even the first doesn't.
- *
- * @param {string[]} tokens
- * @param {number} budget
- * @returns {string}
- */
+/** Leading tokens that fit `budget`; '' when even the first doesn't. */
 function fitTokens(tokens, budget) {
   const kept = [];
   let length = 0;

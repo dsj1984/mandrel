@@ -67,9 +67,6 @@ const AUDIT_RESULTS_DIRNAME = 'audit-results';
 const RUN_DIR_PATTERN = /^run-\d+$/;
 
 /**
- * Effective retention policy, defaults filled in.
- *
- * @param {object} [config] Resolved config bag.
  * @returns {{ enabled: boolean, staleDays: number, classes: Record<string, boolean> }}
  */
 export function resolveTempRetention(config) {
@@ -91,11 +88,6 @@ export function resolveTempRetention(config) {
  * beneath it; widening it would change when an abandoned dir becomes eligible.
  *
  * @param {typeof fsPromises} fsp
- * @param {string} target
- * @param {string} className
- * @param {number|null} storyId
- * @param {boolean} keep
- * @returns {Promise<object|null>}
  */
 async function makeEntry(fsp, target, className, storyId, keep = false) {
   let stats;
@@ -120,9 +112,6 @@ const ORCHESTRATION_EXTENSIONS = Object.freeze(['.log', '.json']);
 /**
  * Story id from an `orchestration/` basename; every writer there ends the
  * name with `-<id>`.
- *
- * @param {string} name
- * @returns {number|null}
  */
 function storyIdFromLogName(name) {
   const match = TRAILING_ID_PATTERN.exec(name.replace(/\.(log|json)$/, ''));
@@ -264,7 +253,6 @@ const SCANNERS = Object.freeze({
   scratch: scanScratch,
 });
 
-/** Fixed top-level dirs a class scanner walks. */
 const CLASS_OWNED_DIRNAMES = Object.freeze([
   ORCHESTRATION_DIRNAME,
   'standalone',
@@ -275,9 +263,6 @@ const CLASS_OWNED_DIRNAMES = Object.freeze([
 /**
  * Keep in lockstep with the scanners: an entry no class walks must surface
  * as unrecognized.
- *
- * @param {string} name
- * @returns {boolean}
  */
 function isClassOwnedTopLevel(name) {
   return (
@@ -290,9 +275,6 @@ function isClassOwnedTopLevel(name) {
 /**
  * Top-level names no path may ever delete: the reserved trees, lock files,
  * and the never-purged basenames.
- *
- * @param {string} name
- * @returns {boolean}
  */
 export function isReservedTopLevel(name) {
   return (
@@ -307,7 +289,6 @@ export function isReservedTopLevel(name) {
  * entry's own mtime. The auto-purge never deletes one; only an operator-
  * confirmed `purgeUnrecognizedEntries` call does.
  *
- * @param {string} tempRoot
  * @param {typeof fsPromises} fsp
  * @returns {Promise<Array<{ path: string, bytes: number, mtimeMs: number }>>}
  */
@@ -351,11 +332,6 @@ export async function collectTempEntries({
   };
 }
 
-/**
- * @param {object} entry
- * @param {object} ctx
- * @returns {boolean}
- */
 function isPurgeable(entry, ctx) {
   if (entry.keep) return false;
   if (KEEP_BASENAMES.includes(path.basename(entry.path))) return false;
@@ -370,17 +346,10 @@ function isPurgeable(entry, ctx) {
  * Purge core; module-private because each exported entry point encodes the
  * Story-keyed vs. age-floored policy a direct caller could get wrong.
  *
- * @param {object} [args]
- * @param {object} [args.config]
  * @param {number[]} [args.storyIds] Stories whose merge the caller CONFIRMED.
  * @param {boolean} [args.sweepStale] Opt into the age floor for un-keyed entries.
- * @param {string[]|null} [args.only]
- * @param {string[]} [args.excludePaths]
- * @param {number} [args.now]
- * @param {string} [args.tempRoot]
  * @param {typeof fsPromises} [args.fsp]
  * @param {{ info: Function }} [args.logger]
- * @param {string} [args.label]
  * @param {boolean} [args.dryRun] Report what would go; delete nothing.
  * @returns {Promise<object>} Result envelope; never throws.
  */
@@ -440,11 +409,7 @@ async function purgeTempArtifacts({
 }
 
 /**
- * One summary line for a purge that deleted something.
- *
  * @param {{ info?: Function }|undefined} logger
- * @param {string} label
- * @param {object} result
  */
 function reportPurge(logger, label, result) {
   if (result.purged.length === 0) return;
@@ -455,13 +420,8 @@ function reportPurge(logger, label, result) {
 }
 
 /**
- * Remove (or, on a dry run, only record) one purgeable entry into `result`.
- *
  * @param {typeof fsPromises} fsp
  * @param {{ path: string, bytes: number }} entry
- * @param {object} result Mutated in place.
- * @param {boolean} dryRun
- * @returns {Promise<void>}
  */
 async function purgeOne(fsp, entry, result, dryRun) {
   if (dryRun) {

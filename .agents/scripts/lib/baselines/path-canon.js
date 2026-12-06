@@ -4,17 +4,12 @@
  * never transforms), and `canonicalizeBaselinePath` (permissive, coerces raw
  * tool output). All strip a leading `.worktrees/<workspace>/` so worktree and
  * main-checkout refreshes key identically. Both transformers are idempotent.
- *
- * @module lib/baselines/path-canon
  */
 
 const WORKTREE_PREFIX = /^\.worktrees\/[^/\\]+[/\\]/;
 
 /**
  * Windows or POSIX absolute (including drive-relative `C:foo`).
- *
- * @param {string} value
- * @returns {boolean}
  */
 function isAbsolute(value) {
   if (value.startsWith('/')) return true;
@@ -25,9 +20,6 @@ function isAbsolute(value) {
 
 /**
  * Splits on both separators so `src\..\x` is caught before normalisation.
- *
- * @param {string} value
- * @returns {boolean}
  */
 function hasTraversal(value) {
   const parts = value.split(/[/\\]/);
@@ -35,8 +27,6 @@ function hasTraversal(value) {
 }
 
 /**
- * @param {string} input  A repo-relative path.
- * @returns {string}
  * @throws {TypeError}    When `input` is not a string.
  * @throws {Error}        When `input` is absolute or contains a `..` segment.
  */
@@ -80,10 +70,6 @@ export function canonicalise(input) {
 /**
  * Throw unless `input` is already canonical, so the writer never silently
  * rewrites a row's identity.
- *
- * @param {string} input
- * @returns {void}
- * @throws {TypeError|Error}
  */
 export function assertCanonical(input) {
   if (typeof input !== 'string') {
@@ -131,8 +117,6 @@ export function assertCanonical(input) {
  * on absolute, drive-letter or UNC input. Idempotent, so Windows and Linux
  * rows compare equal.
  *
- * @param {string} input  A raw filesystem path.
- * @returns {string}
  * @throws {TypeError}    When `input` is not a string.
  */
 export function canonicalizeBaselinePath(input) {

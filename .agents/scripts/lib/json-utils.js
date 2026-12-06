@@ -5,10 +5,6 @@
 
 import fs from 'node:fs';
 
-/**
- * @param {unknown} v
- * @returns {boolean}
- */
 export function isObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }

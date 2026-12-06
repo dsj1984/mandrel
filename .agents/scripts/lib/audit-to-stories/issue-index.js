@@ -11,8 +11,6 @@ import {
 
 /**
  * @param {Map<string, object[]>} map
- * @param {string} key
- * @param {object} record
  */
 function push(map, key, record) {
   const bucket = map.get(key);
@@ -48,8 +46,6 @@ export function buildIssueIndex(issues) {
  * number, and the exact-identity one should survive into confirmation.
  *
  * @param {{ byFingerprint: Map, bySemanticKey: Map }} index
- * @param {string} sha
- * @param {string} semanticKey
  * @returns {{ exact: object[], pool: object[] }}
  */
 export function lookupLocally(index, sha, semanticKey) {

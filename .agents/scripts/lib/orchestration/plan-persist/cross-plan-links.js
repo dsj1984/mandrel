@@ -2,8 +2,6 @@
  * A plan's references to live tracker state (`--epic <id>`, `#<id>`
  * blockers), verified together before the first create, dry run included —
  * cheap to fix then, costly after.
- *
- * @module lib/orchestration/plan-persist/cross-plan-links
  */
 
 import { adoptContainerEpic, resolveAdoptionTarget } from './epic-adoption.js';
@@ -35,7 +33,6 @@ export async function resolveCrossPlanLinks({ provider, stories, epicId }) {
  *   created: Array<{ id: number }>,
  *   opts?: { dryRun?: boolean },
  * }} args
- * @returns {Promise<object|null>}
  */
 export async function resolveContainerEpic({
   provider,

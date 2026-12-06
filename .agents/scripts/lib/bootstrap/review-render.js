@@ -1,5 +1,3 @@
-/** The operator-facing review summary and the `--dry-run` plan. */
-
 import { Logger } from '../Logger.js';
 import { resolveRepoVisibility } from './github-resources.js';
 
@@ -58,7 +56,6 @@ export function renderDryRunPlan(state) {
   ].join('\n');
 }
 
-/** --dry-run gate: print the plan and halt before any mutation. */
 export function dryRunPlan(state) {
   if (!state.flags['dry-run']) return { ok: true, payload: {} };
   Logger.info(

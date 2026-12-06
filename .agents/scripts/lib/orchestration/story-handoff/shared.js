@@ -75,9 +75,6 @@ export const blocked = (name, reason, detail, extra = {}) => ({
 });
 
 /**
- * @param {Function} git
- * @param {string} cwd
- * @param {string[]} args
  * @returns {string|null} trimmed stdout, `null` on a non-zero exit.
  */
 export function gitLine(git, cwd, args) {
@@ -86,7 +83,6 @@ export function gitLine(git, cwd, args) {
   return (res.stdout ?? '').toString().trim();
 }
 
-/** @param {object} ctx */
 export function headSha(ctx) {
   return gitLine(ctx.git, ctx.cwd, ['rev-parse', 'HEAD']);
 }
@@ -113,10 +109,6 @@ function worktreeEnv(ctx, env) {
  * Run one child with its combined output streamed live into the step's
  * evidence log (announced, and recorded in story-progress, before it spawns).
  *
- * @param {object} ctx
- * @param {string} logName
- * @param {string} cmd
- * @param {string[]} args
  * @param {Record<string, string|undefined>} [env] the child's whole env.
  * @param {AbortSignal} [signal]
  * @returns {Promise<{ status: number, output: string, evidencePath: string }>}
@@ -140,11 +132,6 @@ export async function runLogged(ctx, logName, cmd, args, env, signal) {
 
 const PORCELAIN_STATUS = /^\s*[ MADRCUT?!]{1,2}\s/;
 
-/**
- * @param {Function} git
- * @param {string} cwd
- * @returns {string[]} paths `git status` reports changed.
- */
 export function changedPaths(git, cwd) {
   const res = git(cwd, 'status', '--porcelain');
   if (res?.status !== 0) return [];

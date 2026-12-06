@@ -1,8 +1,6 @@
 /**
  * The lines a FAIL kind prints under its status: the diff-scoped remedy and
  * the surviving regression rows. Never a full-scope or reanchor command.
- *
- * @module lib/orchestration/check-baselines/phases/fail-detail
  */
 
 const MAX_REGRESSION_LINES = 20;
@@ -17,7 +15,6 @@ const UPDATERS = Object.freeze({
   maintainability: { script: 'update-maintainability-baseline.js' },
 });
 
-/** The command that re-scores a kind's rows, or `null` for an unknown kind. */
 function remedyCommand(g) {
   if (g.kind === 'mutation') {
     return "re-running the project's own mutation run (Mandrel ships no updater)";
@@ -79,10 +76,6 @@ function formatRegressionLines(g) {
 /**
  * A FAIL kind's lines: remedy first (a capped quote keeps it), then the
  * floor violations, then the surviving regression rows.
- *
- * @param {object} g - one gate report.
- * @param {string[]} violations - its formatted floor-violation lines.
- * @returns {string[]}
  */
 export function formatFailDetail(g, violations) {
   return [...formatRemedyLine(g), ...violations, ...formatRegressionLines(g)];

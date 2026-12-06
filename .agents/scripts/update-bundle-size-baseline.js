@@ -17,7 +17,6 @@ import { Logger } from './lib/Logger.js';
 
 const DEFAULT_BASELINE_PATH = 'baselines/bundle-size.json';
 
-/** `runAsCli` answers `--help` before `main`, so a usage probe never writes. */
 const USAGE = {
   invocation: 'node .agents/scripts/update-bundle-size-baseline.js',
   summary:

@@ -36,8 +36,6 @@ export const MIN_POLLS_BEFORE_BUDGET_BLOCK = 2;
  * cheap (solo) or serialized dead time (a wave). An explicit max-wait
  * override also beats the async cap.
  *
- * @param {object} [config]
- * @param {number} [maxWaitSecondsOverride]
  * @param {'sync'|'async'} [modeOverride]
  * @returns {{ mode: 'sync'|'async', singleProbe: boolean, intervalSeconds: number, maxWaitSeconds: number, maxBudgetSeconds: number, updateAttempts: number }}
  */
@@ -105,8 +103,6 @@ export function resolveBudgetAnchorMs({ fallbackMs, ...times }) {
  * `--rerun-advisory` beats `delivery.ci.rerunAdvisory`; both default 0
  * because a rerun spends CI minutes. An invalid override falls back to config.
  *
- * @param {object|null} config
- * @param {number} [override]
  * @returns {number} allowance ≥ 0
  */
 export function resolveAdvisoryRerunAllowance(config, override) {
@@ -115,8 +111,6 @@ export function resolveAdvisoryRerunAllowance(config, override) {
 }
 
 /**
- * Everything one poll hands the next.
- *
  * @param {{ startedAtMs: number, intervalSeconds: number }} args
  * @returns {{ startedAtMs: number, polls: number, intervalMs: number,
  *   updatesUsed: number, consecutiveRequiredFailSnapshots: number }}

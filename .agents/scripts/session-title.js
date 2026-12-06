@@ -76,10 +76,6 @@ Flags:
 
 class UsageError extends Error {}
 
-/**
- * @param {string} raw
- * @returns {string[]}
- */
 function parseIds(raw) {
   const ids = raw
     .split(',')
@@ -91,20 +87,12 @@ function parseIds(raw) {
   return ids;
 }
 
-/**
- * @param {string[]} ids
- * @returns {string}
- */
 function formatIds(ids) {
   if (ids.length <= 3) return ids.map((id) => `#${id}`).join(' ');
   const nums = ids.map(Number);
   return `#${Math.min(...nums)}–#${Math.max(...nums)} (${ids.length})`;
 }
 
-/**
- * @param {string} raw
- * @returns {string}
- */
 function collapse(raw) {
   return raw
     .replace(/\s+/g, ' ')
@@ -116,9 +104,6 @@ function collapse(raw) {
 /**
  * Reduce a ticket title to its subject: no Conventional-Commit prefix and no
  * trailing issue reference.
- *
- * @param {unknown} raw
- * @returns {string}
  */
 export function normaliseTicketTitle(raw) {
   if (typeof raw !== 'string') return '';
@@ -131,10 +116,6 @@ export function normaliseTicketTitle(raw) {
 /**
  * Cut text to the budget at a word boundary with `…`; '' when not one word
  * fits.
- *
- * @param {string} text
- * @param {number} budget characters
- * @returns {string}
  */
 function trimToWords(text, budget) {
   if ([...text].length <= budget) return text;
@@ -153,8 +134,6 @@ function trimToWords(text, budget) {
  * appears only when a summary follows.
  *
  * @param {{ head: string, idGroup: string }} parsed
- * @param {string} summary
- * @returns {string}
  */
 function fit({ head, idGroup }, summary) {
   const lead = [head, idGroup].filter(Boolean).join(' ');
@@ -197,11 +176,6 @@ function parseEvent(values) {
   return { head, ids: null, idGroup: '', text };
 }
 
-/**
- * @param {string} id
- * @param {object} config resolved config
- * @returns {Promise<string|null>}
- */
 async function lookupTicketTitle(id, config) {
   const ticket = await createProvider(config).getTicket(Number(id));
   return ticket?.title ?? null;
@@ -211,8 +185,6 @@ async function lookupTicketTitle(id, config) {
  * Bound a lookup: any failure or a timeout yields null.
  *
  * @param {() => Promise<string|null>} lookup
- * @param {number} timeoutMs
- * @returns {Promise<string|null>}
  */
 async function boundedLookup(lookup, timeoutMs) {
   let timer;
@@ -236,7 +208,6 @@ async function boundedLookup(lookup, timeoutMs) {
  * @param {{ event?: string, ids?: string, summary?: string, lens?: string }} values
  * @param {{ config: object, lookupTitle: (id: string) => Promise<string|null> }} deps
  * @returns {Promise<{ title: string|null, apply: boolean, reason?: string }>}
- * @throws {Error} a usage error for an unknown event or a wrong input
  */
 async function buildSessionTitle(values, { config, lookupTitle }) {
   const parsed = parseEvent(values);
@@ -252,10 +223,7 @@ async function buildSessionTitle(values, { config, lookupTitle }) {
 /**
  * The `deliver` title for a resolved id set, or null when it cannot be built.
  *
- * @param {number[]} ids
- * @param {object} config resolved config
  * @param {(id: string) => Promise<string|null>} lookupTitle
- * @returns {Promise<object|null>}
  */
 export function openingTitle(ids, config, lookupTitle) {
   return buildSessionTitle(
@@ -273,7 +241,6 @@ export function openingTitle(ids, config, lookupTitle) {
  *   stdout?: { write: (s: string) => unknown },
  *   stderr?: { write: (s: string) => unknown },
  * }} [deps]
- * @returns {Promise<number>} exit code
  */
 export async function runSessionTitle(
   { argv = process.argv.slice(2) } = {},

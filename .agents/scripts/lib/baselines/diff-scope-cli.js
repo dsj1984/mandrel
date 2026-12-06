@@ -7,9 +7,6 @@
 /**
  * Accepts `--diff-scope <ref>` and `--diff-scope=<ref>`; `null` when absent.
  * Throws a TypeError when the value is missing. Pure.
- *
- * @param {string[]} argv
- * @returns {string | null}
  */
 export function parseDiffScopeFlag(argv = []) {
   for (let i = 0; i < argv.length; i += 1) {

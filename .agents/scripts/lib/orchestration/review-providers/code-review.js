@@ -55,7 +55,6 @@ import {
 import { renderGuidanceBlock } from './review-guidance.js';
 import { probeClaudeCli } from './security-review.js';
 
-/** @param {string} effort */
 const claudeArgs = (effort) => [
   '--print',
   '--effort',
@@ -111,7 +110,7 @@ const PROMPT_HEAD =
 const WHOLE_DIFF_NOTE =
   'The diff below is authoritative — files on disk may not reflect it. ';
 
-/** @param {number} index - 1-based. @param {number} total */
+/** @param {number} index - 1-based. */
 const sliceNote = (index, total) =>
   `The diff below is chunk ${index} of ${total} of one change, split for ` +
   'size; files on disk may not reflect it. Every file in <manifest> is ' +
@@ -131,7 +130,6 @@ function tierOf(file) {
 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Tier, then directory, then path. */
 function compareSections(a, b) {
   return (
     a.tier - b.tier ||
@@ -143,7 +141,6 @@ function compareSections(a, b) {
 /**
  * Split a diff at `diff --git` boundaries into per-file sections.
  *
- * @param {string} diff
  * @returns {{ file: string, text: string }[]}
  */
 function splitSections(diff) {
@@ -174,7 +171,6 @@ function openChunk(chunks, section, budget) {
  * section over the budget gets a chunk of its own (truncated when reviewed).
  *
  * @param {{ file: string, text: string }[]} sections
- * @param {number} budget
  */
 function packChunks(sections, budget) {
   const chunks = [];
@@ -212,7 +208,6 @@ function halve(sections) {
   return [sections.slice(0, at), sections.slice(at)];
 }
 
-/** @param {string} text */
 const sectionsOf = (text) =>
   splitSections(text).filter((s) => s.text.length > 0);
 
@@ -243,11 +238,8 @@ function dedupeFindings(findings) {
 
 /**
  * @param {ReviewInput} input
- * @param {string} diff
  * @param {string} callers - the `<callers>` section, or '' below `deep`.
- * @param {number} [cap]
  * @param {string} [scope] - the slice note and `<manifest>` of a chunk.
- * @returns {string}
  */
 function buildPrompt(input, diff, callers, cap, scope = WHOLE_DIFF_NOTE) {
   const truncated = diff.length > cap;
@@ -275,9 +267,6 @@ function buildPrompt(input, diff, callers, cap, scope = WHOLE_DIFF_NOTE) {
 /**
  * A Windows shell joins argv unquoted, which would drop `--tools ""` and
  * split the schema; quote each arg for the MSVCRT argv parser.
- *
- * @param {string} arg
- * @returns {string}
  */
 function quoteWindowsArg(arg) {
   const escaped = arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1');
@@ -413,7 +402,6 @@ function timeoutVerdict({ status }, timeoutMs) {
   };
 }
 
-/** Waits out the failure's `delayMs`, when it names one. */
 async function pauseFor({ delayMs }, deps) {
   if (delayMs) await (deps.sleepFn ?? defaultSleep)(delayMs);
 }

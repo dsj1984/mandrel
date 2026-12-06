@@ -1,5 +1,5 @@
 /**
- * conflicts.js — which of a conflicting PR's paths a custom merge driver
+ * Which of a conflicting PR's paths a custom merge driver
  * resolves. Reads a local `git merge-tree` of base and head, and
  * `git check-attr merge` (so a consumer's own driver rows count).
  */

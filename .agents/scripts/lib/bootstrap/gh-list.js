@@ -1,28 +1,16 @@
 /**
  * bootstrap/gh-list — `gh`-backed list providers for live pickers.
  *
- * Provides the selection substrate for interactive pickers: thin wrappers
- * over `gh repo list` / `gh project list` that shell out via `runGh`
- * (see `gh-preflight.js`). Both providers return a plain array of string
- * values and degrade to an **empty array on any non-zero exit** (or spawn
+ * Both providers degrade to an **empty array on any non-zero exit** (or spawn
  * error), so a missing scope, an unauthenticated host, or a `gh` that is
  * too old never throws here — the caller (the `resolveFromPicker` resolver
  * in `prompt.js`) treats an empty list as "no picker available" and falls
  * through to manual entry.
- *
- * The `runner` seam mirrors `gh-preflight.js`: it defaults to a real
- * `runGh` spawn but lets tests inject a stub returning the canonical
- * `{ status, stdout, stderr, error }` shape without spawning a child.
  */
 
 import { runGh } from '../gh-exec.js';
 
 /**
- * Default runner: synchronously execs `gh <args>` and returns the canonical
- * `{ status, stdout, stderr, error }` shape. Extracted so tests can inject a
- * stub without spawning a real child process.
- *
- * @param {string[]} args
  * @returns {{ status: number|null, stdout: string, stderr: string,
  *             error?: NodeJS.ErrnoException }}
  */
@@ -37,14 +25,7 @@ function defaultGhRunner(args) {
 }
 
 /**
- * Parse newline-delimited JSON-array stdout into a flat list of strings via
- * the supplied `mapItem`. Returns `[]` for empty/whitespace stdout or any
- * shape that does not parse to an array. Non-string mapped values are
- * dropped so the picker only ever renders selectable strings.
- *
- * @param {string} stdout
  * @param {(item: unknown) => unknown} mapItem
- * @returns {string[]}
  */
 function parseJsonList(stdout, mapItem) {
   const trimmed = (stdout || '').trim();
@@ -62,15 +43,10 @@ function parseJsonList(stdout, mapItem) {
 }
 
 /**
- * List repositories for an owner via `gh repo list <owner>`. Returns the
- * `owner/name` slug for each repo, or `[]` on any non-zero exit / spawn
- * error / missing owner.
- *
  * @param {{ owner?: string, runner?: (args: string[]) => {
  *   status: number|null, stdout: string, stderr: string,
  *   error?: NodeJS.ErrnoException
  * } }} [opts]
- * @returns {string[]}
  */
 export function listRepos(opts = {}) {
   const { owner, runner = defaultGhRunner } = opts;
@@ -91,12 +67,6 @@ export function listRepos(opts = {}) {
 }
 
 /**
- * List projects (Projects v2) for an owner via `gh project list --owner
- * <owner>`. Returns one `{ label, value }` choice per project — `label` is
- * the human-readable title (with the number appended) and `value` is the
- * numeric Projects V2 number as a string — or `[]` on any non-zero exit /
- * spawn error / missing owner.
- *
  * @param {{ owner?: string, runner?: (args: string[]) => {
  *   status: number|null, stdout: string, stderr: string,
  *   error?: NodeJS.ErrnoException

@@ -9,18 +9,12 @@ export const PATHS_DEFAULTS = Object.freeze({
   tempRoot: 'temp',
 });
 
-/**
- * Audit working area and its reports-only subfolder.
- *
- * @param {string} tempRoot
- */
 function auditDirs(tempRoot) {
   const auditOutputDir = `${tempRoot}/audits`;
   return { auditOutputDir, auditResultsDir: `${auditOutputDir}/audit-results` };
 }
 
 /**
- * @param {object|undefined} userPaths
  * @returns {{
  *   agentRoot: string,
  *   docsRoot: string,
@@ -55,7 +49,6 @@ export function resolvePaths(userPaths) {
 }
 
 /**
- * @param {object | null | undefined} config
  * @returns {ReturnType<typeof resolvePaths>}
  */
 export function getPaths(config) {

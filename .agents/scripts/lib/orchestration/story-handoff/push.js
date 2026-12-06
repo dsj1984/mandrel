@@ -32,7 +32,6 @@ const PUSH_STRIDE = 3;
  * behind its remote, a ruleset-evaluation failure or a failing `pre-push`
  * hook is the worker's to fix.
  *
- * @param {string} output
  * @returns {'ruleset-eval-failed'|'push-rejected'|'remote-unreachable'|'ref-behind'|null}
  */
 function classifyPushFailure(output) {
@@ -42,7 +41,6 @@ function classifyPushFailure(output) {
   return null;
 }
 
-/** @param {object} ctx @param {object} evidence @returns {StepResult} */
 function refBehind(ctx, evidence) {
   return fixRequired(
     'push',
@@ -51,14 +49,12 @@ function refBehind(ctx, evidence) {
   );
 }
 
-/** @param {object} ctx @param {string} sha */
 const refPush = (ctx, sha) => [
   'push',
   'origin',
   `${sha}:refs/heads/${ctx.branch}`,
 ];
 
-/** @param {object} ctx @param {string[]} range @param {object} evidence */
 function rulesetFailure(ctx, range, evidence) {
   const shas = range.length > 0 ? range : ['<sha>'];
   const recipe = shas.map((sha) => `git ${refPush(ctx, sha).join(' ')}`);
@@ -72,9 +68,6 @@ function rulesetFailure(ctx, range, evidence) {
 /**
  * Every PUSH_STRIDE-th commit of the range before HEAD (each one in a short
  * range).
- *
- * @param {string[]} range
- * @returns {string[]}
  */
 function stepTargets(range) {
   const last = range.length - 1;
@@ -89,9 +82,7 @@ const FIXABLE_PUSH = Object.freeze({
 });
 
 /**
- * @param {object} ctx
  * @param {{ output: string, evidencePath: string|null }} push
- * @param {string[]} [range] first-parent commits, oldest first.
  * @returns {StepResult}
  */
 function pushFailure(ctx, push, range = []) {
@@ -111,10 +102,6 @@ function pushFailure(ctx, push, range = []) {
 /**
  * HEAD's first-parent commits, oldest first, on neither the base nor the
  * remote Story branch tip.
- *
- * @param {object} ctx
- * @param {string|null} tip
- * @returns {string[]}
  */
 function firstParentRange(ctx, tip) {
   const res = ctx.git(
@@ -134,7 +121,6 @@ function firstParentRange(ctx, tip) {
  * Retry a ruleset-evaluation failure as a stepped push: the step targets,
  * then the branch itself.
  *
- * @param {object} ctx
  * @param {string|null} tip the remote Story branch sha before the push.
  * @param {{ evidencePath: string|null }} first the failed first push.
  * @returns {Promise<{ failure: StepResult }|{ evidencePath: string, how: string }>}
@@ -162,7 +148,6 @@ async function steppedPush(ctx, tip, first) {
   };
 }
 
-/** The branch push, retried stepped on a ruleset-evaluation failure. */
 async function pushOrStep(ctx, tip) {
   const args = ['push', '-u', 'origin', ctx.branch];
   const push = await runLogged(ctx, 'push', 'git', args);
@@ -173,7 +158,6 @@ async function pushOrStep(ctx, tip) {
   return steppedPush(ctx, tip, push);
 }
 
-/** Origin's tip for the Story branch, a transport-class failure retried. */
 function readRemoteTip(ctx) {
   return retryTransient(() => remoteBranchSha(ctx.cwd, ctx.branch, ctx.git), {
     failureOf: (read) => (read.reachable ? null : read.detail),
@@ -181,7 +165,6 @@ function readRemoteTip(ctx) {
   });
 }
 
-/** @param {object} ctx @returns {Promise<StepResult>} */
 export async function stepPush(ctx) {
   const name = 'push';
   const before = await readRemoteTip(ctx);

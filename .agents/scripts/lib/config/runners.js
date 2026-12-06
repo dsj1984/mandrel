@@ -1,5 +1,3 @@
-/** `delivery.deliverRunner` accessor. */
-
 export const DEFAULT_DECOMPOSER = Object.freeze({
   concurrencyCap: 3,
 });
@@ -17,7 +15,6 @@ const DEFAULT_DELIVER_RUNNER = Object.freeze({
 });
 
 /**
- * @param {object | null | undefined} config
  * @returns {{
  *   deliverRunner: { concurrencyCap: number, footprintGuard: 'enforce'|'advisory' },
  *   decomposer: { concurrencyCap: number },
@@ -39,7 +36,6 @@ export function getRunners(config) {
  *
  * @template {Record<string, unknown>} T
  * @param {T} defaults
- * @param {object|null|undefined} user
  * @returns {T}
  */
 function withDefaults(defaults, user) {

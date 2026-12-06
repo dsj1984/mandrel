@@ -11,9 +11,6 @@ import { buildChecklistPayload } from './checklist-threading.js';
 
 /**
  * Accepts `{ path }` entries or bare strings.
- *
- * @param {unknown} entries
- * @returns {string[]}
  */
 function footprintFromEntries(entries) {
   if (!Array.isArray(entries)) return [];
@@ -27,7 +24,6 @@ function footprintFromEntries(entries) {
  * Module-local so it adds no test-only export for the dead-export ratchet.
  *
  * @param {{ changes?: unknown, references?: unknown }} [args]
- * @returns {string[]}
  */
 function deriveDispatchFootprint({ changes, references } = {}) {
   return [
@@ -36,11 +32,6 @@ function deriveDispatchFootprint({ changes, references } = {}) {
   ];
 }
 
-/**
- * @param {string} filePath
- * @param {string} content
- * @returns {void}
- */
 function defaultWriteFile(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, content, 'utf8');
@@ -49,12 +40,6 @@ function defaultWriteFile(filePath, content) {
 /**
  * No matched lens → nothing written, `checklistPath: null`.
  *
- * @param {object} args
- * @param {number|string} args.storyId
- * @param {unknown} [args.changes]
- * @param {unknown} [args.references]
- * @param {string} args.runTempDir
- * @param {number} [args.tokenBudget]
  * @param {typeof buildChecklistPayload} [args.buildPayloadFn]
  * @param {(filePath: string, content: string) => void} [args.writeFileFn]
  * @returns {{

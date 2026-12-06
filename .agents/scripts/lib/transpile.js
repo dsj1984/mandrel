@@ -44,7 +44,6 @@ function resolveEntry(anchor) {
   return entry;
 }
 
-/** One load per installation. */
 function loadCompiler(entry) {
   if (_compilerByEntry.has(entry)) return _compilerByEntry.get(entry);
   let ts = null;
@@ -71,12 +70,7 @@ function loadTypeScriptFor(filePath) {
   return null;
 }
 
-/**
- * Nearest ancestor holding a `package.json` (else the file's directory).
- *
- * @param {string} filePath
- * @returns {string}
- */
+/** Nearest ancestor holding a `package.json` (else the file's directory). */
 export function owningPackageDir(filePath) {
   const start = path.dirname(path.resolve(String(filePath)));
   if (_packageDirByDir.has(start)) return _packageDirByDir.get(start);
@@ -121,10 +115,6 @@ export class CompilerMissingError extends Error {
   }
 }
 
-/**
- * @param {unknown} value
- * @returns {boolean}
- */
 export function isCompilerMissing(value) {
   return value === COMPILER_MISSING;
 }
@@ -143,12 +133,6 @@ export function preparedFailureFields(prepared) {
 /** Compiler modules already diagnosed as API-less — one warning per module. */
 const _unsupportedDiagnosed = new WeakSet();
 
-/**
- * Warn once per API-less module rather than once per file.
- *
- * @param {object} ts
- * @returns {boolean}
- */
 function isUsableCompiler(ts) {
   if (typeof ts.transpileModule === 'function') return true;
   if (!_unsupportedDiagnosed.has(ts)) {
@@ -214,8 +198,6 @@ const SOURCE_MAPPING_URL_RE = /\n?\/\/# sourceMappingURL=[^\n]*\n?$/;
  * mapping at or *before* a position, so columns are walked and only an entry
  * on the same generated line is accepted; an unmapped line yields `null`.
  *
- * @param {string} sourceMapText
- * @param {string} code
  * @returns {((line: number) => number|null)|null}
  */
 function buildLineMapper(sourceMapText, code) {
@@ -309,10 +291,6 @@ const _reportDiagnosed = new Set();
  * For report-only callers (review, report worker): a string, or `null` to
  * report a parse error. A missing compiler is diagnosed once per package,
  * never handed back as a sentinel.
- *
- * @param {string} filePath
- * @param {string} source
- * @returns {string|null}
  */
 export function transpileForReport(filePath, source) {
   const prepared = transpileIfNeeded(filePath, source);
@@ -354,7 +332,6 @@ export function prepareSourceForScoring(abs, deps = {}) {
   }
   if (prepared === null || prepared === undefined)
     return { error: 'transpile' };
-  // Tolerate a `deps.transpile` stub that still returns a bare string.
   if (typeof prepared === 'string') return { code: prepared, mapLine: null };
   if (typeof prepared.code !== 'string') return { error: 'transpile' };
   return { code: prepared.code, mapLine: prepared.mapLine ?? null };

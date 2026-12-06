@@ -12,9 +12,7 @@ import { planFingerprintMarker } from './story-identity.js';
  * The posted body: sibling slugs resolved to issue ids, plus the fingerprint
  * marker.
  *
- * @param {object} story
  * @param {Map<string, number>} idBySlug
- * @returns {string}
  */
 export function renderStoryBodyForCreate(story, idBySlug) {
   const dependencyRefs = story.depends_on.map((slug) =>
@@ -41,9 +39,7 @@ export function renderStoryBodyForCreate(story, idBySlug) {
 /**
  * Dry-run receipts: placeholder ids, or the source's id for a rewrite.
  *
- * @param {object[]} list
  * @param {{ id: number }|null} rewriting
- * @returns {object[]}
  */
 export function dryRunEntries(list, rewriting) {
   if (rewriting) {
@@ -72,7 +68,6 @@ export function dryRunEntries(list, rewriting) {
  * @param {{ slug: string, title: string }} story
  * @param {{ id: number, url?: string }} already
  * @param {{ id: number }|null} rewriting
- * @returns {object}
  */
 export function adoptedEntry(story, already, rewriting) {
   const entry = {

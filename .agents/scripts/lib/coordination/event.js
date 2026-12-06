@@ -50,18 +50,12 @@ function validator() {
   return _validate;
 }
 
-/**
- * @param {unknown} text
- * @returns {string}
- */
 function stripControl(text) {
   return String(text).replace(CONTROL, '');
 }
 
 /**
- * @param {string} link
  * @param {{ owner?: string, repo?: string }} [github]
- * @returns {boolean}
  */
 function isRepoUrl(link, github) {
   if (!github?.owner || !github?.repo) return false;
@@ -86,9 +80,7 @@ function isRepoUrl(link, github) {
  * Null, a repo-relative path with no `..` segment, or a URL under the
  * configured repository on github.com.
  *
- * @param {unknown} link
  * @param {{ owner?: string, repo?: string }} [github]
- * @returns {boolean}
  */
 function isAllowedLink(link, github) {
   if (link === null) return true;
@@ -100,7 +92,6 @@ function isAllowedLink(link, github) {
 }
 
 /**
- * @param {object} event
  * @param {{ owner?: string, repo?: string }} [github]
  * @returns {string|null} Why the event is refused, or null when it is valid.
  */
@@ -163,9 +154,6 @@ export function buildEvent(input, { github, now = () => new Date() } = {}) {
  * The comment body: marker, one visible line, then the payload in a trailing
  * HTML comment. `<` and `>` are escaped in both, so the payload cannot close
  * its own comment and the visible line cannot open one.
- *
- * @param {object} event
- * @returns {string}
  */
 export function encodeEventComment(event) {
   const link = event.link ? ` — ${event.link}` : '';
@@ -183,18 +171,10 @@ export function encodeEventComment(event) {
   ].join('\n');
 }
 
-/**
- * @param {unknown} body
- * @returns {boolean}
- */
 export function isEventComment(body) {
   return typeof body === 'string' && body.includes(MARKER_PREFIX);
 }
 
-/**
- * @param {string} body
- * @returns {object|null}
- */
 function parsePayload(body) {
   const match = PAYLOAD_LINE.exec(body.trimEnd().split('\n').at(-1).trim());
   if (!match) return null;
@@ -235,10 +215,6 @@ export function decodeEventComment(comment, github) {
   };
 }
 
-/**
- * @param {object} event
- * @returns {string}
- */
 function renderScope({ scope }) {
   const parts = [];
   if (scope.paths.length > 0) parts.push(`paths: ${scope.paths.join(', ')}`);
@@ -251,9 +227,6 @@ function renderScope({ scope }) {
 /**
  * The block an agent reads. It always opens with the fixed informational
  * header, so event text never reads as an instruction.
- *
- * @param {object[]} events
- * @returns {string}
  */
 export function renderEvents(events) {
   const lines = [

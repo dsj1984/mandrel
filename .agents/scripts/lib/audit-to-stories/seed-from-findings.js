@@ -73,9 +73,6 @@ function formatProblemStatement(findings) {
 /**
  * A count per dimension, not recommendation text: each finding's fix lives
  * under it in MVP Scope, so repeating a truncated sample here only misleads.
- *
- * @param {object[]} findings
- * @returns {string}
  */
 function formatRecommendedDirection(findings) {
   const byDim = Map.groupBy(findings, (f) => f.dimension);
@@ -94,9 +91,6 @@ function formatRecommendedDirection(findings) {
  * is the planner's cohesion call. Worst first, each finding carrying its own
  * Location, Recommendation and Acceptance signal so the planner need not
  * reopen the source report.
- *
- * @param {object[]} findings
- * @returns {string}
  */
 function formatFindingsList(findings) {
   return sortBySeverity(findings)
@@ -116,9 +110,6 @@ function formatFindingsList(findings) {
  * Per-group dedup footers (fingerprint, semantic key, `audit::*` labels) as
  * HTML comments: invisible to the planner, byte-identical to the standalone
  * path. Without the labels an indexed sweep never sees the Story.
- *
- * @param {object[]} groups
- * @returns {string}
  */
 function formatDedupFooters(groups) {
   return groups
@@ -137,9 +128,6 @@ function formatDedupFooters(groups) {
  * One `audit-finding` record per fingerprinted finding, so an N>1 plan can
  * attribute each identity to the Stories that cover its files instead of
  * smearing the group footers across every Story. Seed-only.
- *
- * @param {object[]} groups
- * @returns {string}
  */
 function formatFindingRecords(groups) {
   return groups
@@ -181,7 +169,6 @@ function formatKeyAssumptions(sourceReports) {
  */
 /**
  * @param {{ groups: object[], findings: object[], sourceReports: object[] }} opts
- * @returns {string} The `/mandrel-plan` seed one-pager.
  */
 export function buildPlanSeedMarkdown({ groups, findings, sourceReports }) {
   if (

@@ -21,7 +21,6 @@ const RUN_SCOPED_CONFIG_KEYS = {
 };
 
 /**
- * @param {object} config Resolved config.
  * @param {typeof RUN_SCOPED_CONFIG_KEYS} [keys]
  * @returns {Record<string, unknown>} the pinned values, keyed by config key.
  */
@@ -68,7 +67,6 @@ function comparePinToCurrent({ pinned: pin, current, keys }) {
 
 /**
  * @param {{ storyId: number, conflicts: Array<{ label: string, pinned: unknown, current: unknown }> }} args
- * @returns {string}
  */
 function formatRunScopedConflict({ storyId, conflicts }) {
   const rows = conflicts.map(
@@ -163,7 +161,6 @@ export async function resolveRunScopedConfig({
 /**
  * @param {Record<string, unknown>} values
  * @param {typeof RUN_SCOPED_CONFIG_KEYS} keys
- * @returns {string}
  */
 function describeValues(values, keys) {
   return Object.entries(keys)

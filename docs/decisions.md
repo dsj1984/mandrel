@@ -29,13 +29,19 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (77).** Each governs the surface named beside it; a
+**In force (83).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261206-ci-gates-only-protection`](#adr-20261206-ci-gates-only-protection-bootstrapped-repositories-are-governed-by-ci-gates-only) | Bootstrap applies CI-gates-only branch protection and squash-only merges | `.agents/scripts/lib/bootstrap/branch-protection.js` | Accepted |
+| [`20261206-baseline-envelope-shape`](#adr-20261206-baseline-envelope-shape-committed-baseline-envelopes-carry-no-run-timestamp-and-no-rollup) | Committed baseline envelopes carry no run timestamp and no rollup | `.agents/scripts/lib/baselines/envelope.js` | Accepted |
+| [`20261206-single-child-exec`](#adr-20261206-single-child-exec-all-child-process-execution-goes-through-libchild-execjs) | All child-process execution goes through one module | `.agents/scripts/lib/child-exec.js` | Accepted |
+| [`20261206-single-glob-matcher`](#adr-20261206-single-glob-matcher-shipped-scripts-match-globs-through-one-minimatch-based-posix-matcher) | Shipped scripts match globs through one POSIX-semantics matcher built on minimatch | `.agents/scripts/lib/util/glob-match.js` | Accepted |
+| [`20261206-action-pinning`](#adr-20261206-action-pinning-third-party-github-actions-are-pinned-to-commit-shas-first-party-actions-stay-on-major-tags) | Third-party GitHub Actions are pinned to full commit SHAs; first-party `actions/*` stay on major tags | `scripts/check-action-pinning.js` | Accepted |
+| [`20261206-payload-boundary`](#adr-20261206-payload-boundary-contributor-only-tooling-lives-outside-the-agents-payload-and-shipped-code-never-imports-unshipped-code) | Contributor-only tooling lives outside the `.agents/` payload; shipped code never imports unshipped code | `scripts/lib/payload-boundary.js` | Accepted |
 | [`20261201-6229`](#adr-20261201-6229-the-ratchets-ci-runs-raise-the-agentrc-leaf-key-ceiling-to-178) | The ratchets CI runs raise the agentrc leaf-key ceiling to 178 | `.agents/scripts/lib/orchestration/story-handoff/preflight.js` | Accepted |
 | [`20261128-6183b`](#adr-20261128-6183b-the-coordination-channel-is-advisory-typed-events-on-github-issue-comments) | The coordination channel is advisory typed events on issue comments | `.agents/scripts/lib/coordination/pertinence.js` | Accepted |
 | [`20261128-6183a`](#adr-20261128-6183a-the-dispatch-board-lives-inside-the-package-as-mandrel-ui-a-face-over-mandrel-dispatch) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` | `lib/cli/ui/server.js` | Accepted |
@@ -151,6 +157,160 @@ at the release tag named in the entry.
 - [Earlier ADRs (001 / 002 / 003)](#earlier-adrs-001--002--003)
 
 <!-- ADR-INDEX:END -->
+
+## ADR 20261206-ci-gates-only-protection: Bootstrapped repositories are governed by CI gates only
+
+**Status:** Accepted
+**Date:** 2026-12-06
+**Surface:** `.agents/scripts/lib/bootstrap/branch-protection.js`
+
+### Context
+
+Delivery is agent-driven: a Story lands through a PR that the delivering flow iterates to green. A required human approval adds a wait and no signal, and an admin bypass lets a red suite merge.
+
+### Decision
+
+Bootstrap writes branch protection with `enforce_admins: true` and `required_approving_review_count: 0`, and configures squash-only merges so each Story is one conventional commit for release-please.
+
+- A fresh rule is written directly, with no prompt.
+- An existing rule that already matches the stance only gains missing required-check contexts, with no prompt.
+- An existing rule that diverges on a behaviour-shifting field (admin enforcement, approval count, strict checks, or a dropped required check) goes through `hitlConfirm`; a decline or a non-TTY run is a no-op.
+- A write failure is logged and reported as `failed`; the rest of bootstrap continues.
+
+Rejected: requiring one or more approvals, and silently overwriting a diverging rule.
+
+### Consequences
+
+The required checks are the only merge gate, so a missing required check is a hole no reviewer covers. An operator who wants approvals must set them after bootstrap and decline the prompt on later runs.
+
+Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
+
+## ADR 20261206-baseline-envelope-shape: Committed baseline envelopes carry no run timestamp and no rollup
+
+**Status:** Accepted
+**Date:** 2026-12-06
+**Surface:** `.agents/scripts/lib/baselines/envelope.js`
+
+### Context
+
+Every refresh rewrote the envelope's timestamp and rollup. Two branches that refreshed disjoint rows therefore always conflicted on GitHub, which never runs the repository's baseline merge driver.
+
+### Decision
+
+A committed envelope holds only `$schema`, `kernelVersion`, per-kind extras and `rows`. Every reader derives the rollup from `rows` through the kind module.
+
+Rejected: keeping a stored rollup or timestamp and relying on the merge driver, because the host that merges PRs does not run it.
+
+### Consequences
+
+Disjoint row edits merge as text. Nothing in the file says when a baseline was last refreshed; its age is its last-commit date.
+
+Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
+
+## ADR 20261206-single-child-exec: All child-process execution goes through lib/child-exec.js
+
+**Status:** Accepted
+**Date:** 2026-12-06
+**Surface:** `.agents/scripts/lib/child-exec.js`
+
+### Context
+
+Callers that spawned through `node:child_process` directly each re-learned the same traps: Node's 1 MB default `maxBuffer` kills a child with ENOBUFS for a reason unrelated to the command, a shell string invites injection, and each caller normalised exit status and errors differently.
+
+### Decision
+
+`lib/child-exec.js` is the one module that imports `node:child_process`. It owns the stdout ceiling, shell-free argv, and result and error normalisation. Each wrapper takes an optional injected `run`, so callers keep their own test seams. An enforcement test allowlists the importers.
+
+Rejected: per-module spawning with a shared options object, which leaves normalisation to each caller.
+
+### Consequences
+
+A new spawn shape is added to this module, not written inline. A module that needs raw `child_process` must be added to the enforcement allowlist, which makes the exception visible in review.
+
+Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
+
+## ADR 20261206-single-glob-matcher: Shipped scripts match globs through one minimatch-based POSIX matcher
+
+**Status:** Accepted
+**Date:** 2026-12-06
+**Surface:** `.agents/scripts/lib/util/glob-match.js`
+
+### Context
+
+Globs come from config, audit rules and Story footprints, and the same pattern must select the same files on a Windows runner as on Linux. picomatch carried advisory GHSA-fc5q-39xc-vjpf with no fixed release.
+
+### Decision
+
+Every repo-relative glob is matched through `lib/util/glob-match.js`, which is built on minimatch and forces POSIX semantics on every platform.
+
+Rejected: picomatch, because no release fixes the advisory; and per-call-site matchers, because pattern semantics then differ by caller.
+
+### Consequences
+
+Callers pass repo-relative, forward-slash paths; a native Windows path matches nothing. Returning to picomatch is a new decision that needs a fixed release first.
+
+Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
+
+## ADR 20261206-action-pinning: Third-party GitHub Actions are pinned to commit SHAs; first-party actions stay on major tags
+
+**Status:** Accepted
+**Date:** 2026-12-06
+**Surface:** `scripts/check-action-pinning.js`
+
+### Context
+
+The code behind a third-party action's branch or floating tag can change with no change in this repository (CWE-1357).
+
+### Decision
+
+Every third-party `uses:` ref in `.github/workflows` is pinned to a 40-character commit SHA with a trailing `# vX.Y.Z` comment. First-party `actions/*` refs stay on major-version tags. `scripts/check-action-pinning.js` fails CI on a reversion.
+
+First-party refs were left on tags because SHA-pinning them needs a manual bump per release with no automated PR surface.
+
+Rejected: floating majors or `@main` for third-party actions.
+
+### Consequences
+
+A third-party action is upgraded by editing its SHA and version comment together. The original rationale assumed Dependabot bumps first-party tags in place; this repository has no `.github/dependabot.yml`, so those tags move only when GitHub moves them. Revisit first-party pinning if Dependabot action updates are enabled.
+
+Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
+
+## ADR 20261206-payload-boundary: Contributor-only tooling lives outside the .agents payload, and shipped code never imports unshipped code
+
+**Status:** Accepted
+**Date:** 2026-12-06
+**Surface:** `scripts/lib/payload-boundary.js`
+
+### Context
+
+`mandrel sync` materializes `.agents/` into every consumer checkout. A CLI that only mandrel's own `package.json`, CI or hooks run costs every consumer bytes and command surface for nothing, and an import that escapes `.agents/` cannot resolve in a consumer install.
+
+### Decision
+
+Contributor-only CLIs live in the root `scripts/`, outside the npm `files` array. Two ratcheted rules hold the boundary:
+
+1. Every top-level `.agents/scripts/*.js` CLI is named by a consumer surface: the workflows, skills, rules, agent files, templates, docs and `instructions.md` under `.agents/`; the package's `bin/` and `lib/`; or comment-stripped payload code, including `lib/bootstrap/`. A CLI never vouches for itself, and the basename catalogue in `source-classifier.js` is not evidence of use.
+2. No shipped file imports a module that does not ship. `bin/` and `lib/` may import `.agents/`, `bin/` or `lib/`; a file under `.agents/` may import only `.agents/`.
+
+Rejected: leaving contributor tooling in the payload, and accepting a mention in a code comment as proof of use.
+
+### Consequences
+
+Moved code may import the payload, never the reverse. A new `.agents/scripts` CLI fails the ratchet until a consumer surface names it.
+
+Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
 
 ## ADR 20261017-5767: Hook-injected session context and a codebase map — Rejected
 

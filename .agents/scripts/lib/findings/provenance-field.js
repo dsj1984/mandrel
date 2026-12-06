@@ -23,9 +23,7 @@ const PROVENANCE_FIELDS = Object.freeze({
 });
 
 /**
- * @param {unknown} list
  * @param {{ where: string, field: string, pattern: RegExp, expected: string }} spec
- * @returns {string[]} Trimmed, de-duplicated, first-seen order.
  */
 function normalizeList(list, { where, field, pattern, expected }) {
   if (list === null || list === undefined) return [];

@@ -1,9 +1,3 @@
-/**
- * Branch / worktree / PR probes for the git-cleanup branches planner.
- *
- * @module lib/orchestration/git-cleanup/phases/git-probes
- */
-
 import { execFileCapture } from '../../../child-exec.js';
 import { runGhOrThrow } from '../../../gh-exec.js';
 import { gitSpawn } from '../../../git-utils.js';
@@ -35,10 +29,6 @@ export function listLocalBranches(cwd) {
  * rejected on the raw line, before the strip, so a real branch named
  * `origin` (`origin/origin`) stays reapable. Shared by both remote listers so
  * their names match.
- *
- * @param {string} stdout
- * @param {string} remoteName
- * @returns {string[]}
  */
 function shortRemoteNames(stdout, remoteName) {
   const prefix = `${remoteName}/`;
@@ -67,11 +57,6 @@ export function listRemoteBranches(cwd, remoteName = 'origin') {
  * The remote-only walk's ancestry source: the `-r` twin of
  * {@link listMergedBranches} (which sees local heads only). Offline — reads
  * the already-fetched remote-tracking refs.
- *
- * @param {string} cwd
- * @param {string} base
- * @param {string} [remoteName]
- * @returns {string[]}
  */
 /* node:coverage ignore next -- thin git spawn shim; parsing tested via __testing.shortRemoteNames */
 export function listRemoteMergedBranches(cwd, base, remoteName = 'origin') {
@@ -203,8 +188,6 @@ export function probeMergedPr(branch, cwd, runGh = defaultGhRunner) {
  * reaped on a stale historical merge. `headRefOid` lets the planner catch a
  * post-merge force-push.
  *
- * @param {string} branch
- * @param {string} cwd
  * @param {(args: string[], opts: { cwd: string }) => string} runGh
  * @returns {{ number: number, state: 'OPEN'|'CLOSED'|'MERGED', mergedAt: string|null, closedAt: string|null, headRefOid: string|null } | null}
  */
@@ -254,9 +237,7 @@ export function probeLatestPr(branch, cwd, runGh = defaultGhRunner) {
  * skipped. Every failure reports `complete: false` so the fallback stays
  * armed; a parsed empty array is genuinely complete.
  *
- * @param {string} cwd
  * @param {(args: string[], opts: { cwd: string }) => string} runGh
- * @param {number} limit
  * @returns {{ index: Map<string, { number: number, state: string, mergedAt: string|null, closedAt: string|null, headRefOid: string|null }>, complete: boolean }}
  */
 export function probeAllPrs(cwd, runGh = defaultGhRunner, limit = 1000) {
@@ -303,19 +284,11 @@ export function probeAllPrs(cwd, runGh = defaultGhRunner, limit = 1000) {
 
 const SHA_RE = /^[0-9a-f]{7,40}$/i;
 
-/**
- * @param {string} raw
- * @returns {string | null}
- */
 function validSha(raw) {
   const sha = (raw ?? '').trim();
   return SHA_RE.test(sha) ? sha : null;
 }
 
-/**
- * @param {string} stdout
- * @returns {string}
- */
 function firstLsRemoteSha(stdout) {
   const first = stdout
     .split('\n')
@@ -329,7 +302,6 @@ function firstLsRemoteSha(stdout) {
  * cross-check available", not a failure.
  *
  * @param {{ cwd: string, branch: string, remoteName?: string, localExists?: boolean }} args
- * @returns {string | null}
  */
 export function branchTipSha({
   cwd,
@@ -345,7 +317,6 @@ export function branchTipSha({
   return res.status !== 0 ? null : validSha(firstLsRemoteSha(res.stdout));
 }
 
-// Guards the `<remote>/<base>` ancestry union.
 /* node:coverage ignore next -- thin git spawn shim; tests inject refExistsFn */
 export function refExists(cwd, ref) {
   const res = gitSpawn(cwd, 'rev-parse', '--verify', '--quiet', ref);
@@ -356,10 +327,7 @@ export function refExists(cwd, ref) {
  * Last-commit time for the `not-merged` skip line; `localExists: false`
  * reads `refs/remotes/<remote>/<branch>`.
  *
- * @param {string} cwd
- * @param {string} branch
  * @param {{ localExists?: boolean, remoteName?: string }} [opts]
- * @returns {string | null}
  */
 /* node:coverage ignore next -- thin git spawn shim; real-git run in git-cleanup-content-merged.integration.test.js */
 export function branchLastCommitAt(cwd, branch, opts = {}) {
@@ -372,10 +340,6 @@ export function branchLastCommitAt(cwd, branch, opts = {}) {
   return res.stdout.trim() || null;
 }
 
-/**
- * @param {string} stdout
- * @returns {string}
- */
 function firstStdoutLine(stdout) {
   const first = (stdout ?? '')
     .split('\n')

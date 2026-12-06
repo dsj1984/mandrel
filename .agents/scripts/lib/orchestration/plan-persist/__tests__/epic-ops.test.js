@@ -1,5 +1,5 @@
 /**
- * epic-ops.test.js — the plan-side container-Epic write (Story #5139).
+ * epic-ops.test.js — the plan-side container-Epic write.
  *
  * The degradation posture is what these tests mostly pin, because it is
  * deliberately asymmetric and easy to get backwards:
@@ -22,7 +22,6 @@ import { createContainerEpic, EPIC_SUGGESTION_THRESHOLD } from '../epic-ops.js';
 const EPIC = { title: 'Auth hardening', goal: 'Group the auth work.' };
 const THREE = [{ id: 11 }, { id: 12 }, { id: 13 }];
 
-/** A provider double with every surface `createContainerEpic` reaches for. */
 function providerDouble({
   ensure = async () => ({ missing: [] }),
   existing = [],
@@ -192,10 +191,6 @@ describe('createContainerEpic — degradation', () => {
   });
 
   it("warns with gh's own reason when the label ensure throws", async (t) => {
-    // Story #5201: the degrade warning logged `err.message` only, which for a
-    // classified gh failure is just the exit status — the sentence GitHub
-    // actually returned never reached the operator. The Epic-skip posture is
-    // unchanged; only the warning gained the reason.
     const warnings = [];
     t.mock.method(Logger, 'warn', (msg) => warnings.push(String(msg)));
     const provider = providerDouble({

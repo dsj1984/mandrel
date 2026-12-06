@@ -11,18 +11,10 @@ import { TYPE_LABELS } from '../../label-constants.js';
 
 const EXTERNAL_REF_RE = /^#(\d+)$/;
 
-/**
- * @param {unknown} entry
- * @returns {boolean}
- */
 export function isExternalDependencyRef(entry) {
   return typeof entry === 'string' && EXTERNAL_REF_RE.test(entry.trim());
 }
 
-/**
- * @param {unknown} entry
- * @returns {number|null}
- */
 export function externalDependencyId(entry) {
   if (typeof entry !== 'string') return null;
   const match = entry.trim().match(EXTERNAL_REF_RE);
@@ -33,7 +25,6 @@ export function externalDependencyId(entry) {
 
 /**
  * @param {Array<{ depends_on?: string[] }>} stories
- * @returns {number[]}
  */
 export function collectExternalDependencyIds(stories) {
   const seen = new Set();
@@ -49,10 +40,6 @@ export function collectExternalDependencyIds(stories) {
   return out;
 }
 
-/**
- * @param {unknown} raw
- * @returns {string[]}
- */
 function labelNames(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -60,11 +47,6 @@ function labelNames(raw) {
     .filter((n) => typeof n === 'string');
 }
 
-/**
- * @param {number} id
- * @param {object|null} issue
- * @returns {string|null}
- */
 function rejectionReason(id, issue) {
   if (!issue) return `#${id} does not exist`;
   const state = String(issue.state ?? 'open').toLowerCase();
@@ -85,7 +67,6 @@ function rejectionReason(id, issue) {
  * Every external ref must be an open Story; the error lists every bad ref.
  *
  * @param {{ provider: object, stories: Array<{ slug: string, depends_on?: string[] }> }} args
- * @returns {Promise<number[]>}
  * @throws {Error} When any ref is missing, closed, an Epic, or not a Story.
  */
 export async function assertExternalDependenciesResolvable({

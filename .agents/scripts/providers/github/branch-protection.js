@@ -1,8 +1,3 @@
-/**
- * GitHub Provider — BranchProtectionGateway, plus the shared
- * `isNotFoundError` predicate.
- */
-
 import { withTransientRetry } from './errors.js';
 import { parseApiJson } from './request-helpers.js';
 

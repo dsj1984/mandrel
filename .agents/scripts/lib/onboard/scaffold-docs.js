@@ -17,18 +17,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AGENT_ROOT = path.resolve(__dirname, '../../..');
 const DOCS_TEMPLATE_DIR = path.join(AGENT_ROOT, 'templates', 'docs');
 
-/**
- * Marker in every stub; the `/mandrel-plan` first-run preflight detects
- * unedited stubs by this exact string — changing it is a hard cutover.
- *
- * @type {string}
- */
 export const STUB_MARKER = '<!-- MANDREL:STUB -->';
 
-/**
- * @param {string} fileName - e.g. `data-dictionary.md`
- * @returns {string}
- */
 function genericStub(fileName) {
   const base = fileName.replace(/\.[^.]+$/, '');
   const title = base
@@ -46,9 +36,7 @@ function genericStub(fileName) {
 }
 
 /**
- * @param {string} fileName
  * @param {import('node:fs')} fsImpl
- * @returns {string}
  */
 function stubContentFor(fileName, fsImpl) {
   const templatePath = path.join(DOCS_TEMPLATE_DIR, fileName);
@@ -64,8 +52,6 @@ function stubContentFor(fileName, fsImpl) {
  * @param {object} [opts]
  * @param {string} [opts.root] - Project root to resolve config + docs root
  *   against.
- * @param {string[]} [opts.docsContextFiles] - Override the configured list.
- * @param {string} [opts.docsRoot] - Override the docs-root directory name.
  * @param {boolean} [opts.write=true] - `false` only detects.
  * @param {import('node:fs')} [opts.fs] - Injectable fs implementation.
  * @returns {{

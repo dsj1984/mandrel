@@ -72,10 +72,7 @@ function deriveBlockedIds(storyRecords) {
 const UNLANDED_CLOSE_REASONS = new Set(['not_planned', 'duplicate']);
 
 /**
- * Closed, not `agent::done`, not superseded; ascending.
- *
  * @param {Array<{id?: number, number?: number, labels?: string[], state?: string, stateReason?: string|null}>} storyRecords
- * @returns {number[]}
  */
 function deriveConfirmIds(storyRecords) {
   return storyRecords
@@ -124,10 +121,6 @@ function deriveForeignHeld(storyRecords, self, warn) {
 }
 
 /**
- * Provider + repo coordinates, via `resolve-stories.js`'s provider seam.
- *
- * @param {object} [deps]
- * @param {Function} [deps.resolveProvider]
  * @returns {{ provider: object, owner: string|undefined, repo: string|undefined, self: string|null }}
  */
 export function createProbeContext({
@@ -242,10 +235,6 @@ export async function probeLiveState({
  * Synthesize `agent::executing` for a dispatched-but-unlabelled Story. The
  * `inFlight` count only reserves capacity; eligibility is per-record from
  * labels, so without this the Story stays `ready` and is re-dispatched.
- *
- * @param {string[]} labels
- * @param {boolean} inFlight
- * @returns {string[]}
  */
 function projectInFlightLabels(labels, inFlight) {
   if (!inFlight || classifyStory({ labels }) === 'executing') return labels;
@@ -258,14 +247,6 @@ function projectInFlightLabels(labels, inFlight) {
  * reality. `--dispatched` is allowed because it is additive and filtered by
  * live state.
  *
- * @param {object} flags
- * @param {boolean} [flags.probeLive]
- * @param {string} [flags.stories]
- * @param {string} [flags.dag]
- * @param {string} [flags.dagFile]
- * @param {string} [flags.done]
- * @param {string} [flags.inFlight]
- * @param {string} [flags.dispatched]
  * @returns {string|null} An error message, or `null` when the flags are valid.
  */
 export function validateProbeFlags({

@@ -1,5 +1,5 @@
 /**
- * sub-issue-add.test.js — the container-Epic sub-issue writer (Story #5139).
+ * sub-issue-add.test.js — the container-Epic sub-issue writer.
  *
  * Two contracts carry the weight:
  *   1. `sub_issue_id` must be the child's **database id**, never its issue
@@ -15,7 +15,6 @@ import { describe, it } from 'node:test';
 
 import { addSubIssueEdges, linkStoriesToEpic } from '../sub-issue-add.js';
 
-/** A `gh` double recording every POST. */
 function ghDouble({ fail = () => false } = {}) {
   const posts = [];
   return {
@@ -176,10 +175,6 @@ describe('linkStoriesToEpic', () => {
 
 describe('linkStoriesToEpic — ids the caller already holds (Story #5280)', () => {
   it('issues no getTicket for a child whose database id createIssue returned', async () => {
-    // `plan-persist` creates the cohort and is handed `internalId` in each
-    // response, then threw it away — so linking the Epic re-read every Story
-    // the same process had created seconds earlier, one round-trip per Story,
-    // to recover a field it already had.
     const gh = ghDouble();
     const looked = [];
     await linkStoriesToEpic({

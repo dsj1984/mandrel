@@ -66,7 +66,6 @@ function matchDeposit(ctx, headSha) {
 
 /**
  * @param {{ storyId: number|string, reason: string, headSha: string }} args
- * @returns {string}
  */
 function buildUnreviewedMarker({ storyId, reason, headSha }) {
   return [
@@ -154,7 +153,6 @@ function emit(ctx, category, details) {
 }
 
 /**
- * @param {object} args
  * @returns {Promise<{ ok: boolean, detail: string }>} `ok` is false only when
  *   the record failed to post; a read failure throws for `step()` to degrade.
  */

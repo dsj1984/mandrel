@@ -126,8 +126,6 @@ function safeList(fn) {
 }
 
 /**
- * The Step 3 question list, bound to this script's `gh` listers.
- *
  * @returns {Array<object>}
  */
 export function buildQuestions(
@@ -147,7 +145,6 @@ export function buildQuestions(
   });
 }
 
-/** Run git in `cwd` → `{ ok, status, stdout, stderr, error }`. */
 function runGit(args, cwd) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
   return {
@@ -176,10 +173,6 @@ function gitIdentityArgs(cwd, answers) {
   ];
 }
 
-/**
- * Idempotently init the repo and ensure a commit exists for
- * `gh repo create --push`.
- */
 function ensureGitInitialized(state) {
   const cwd = state.projectRoot;
   const branch = state.answers.baseBranch || 'main';
@@ -272,7 +265,6 @@ async function runGithubBootstrap(answers, opts) {
     github: config.github,
     assumeYes: opts.assumeYes,
     baseBranch: answers.baseBranch,
-    // Default-deny at the boundary gate (see parseAndValidate).
     githubAdminApproved: opts.githubAdminApproved === true,
     withProjectBoard: opts.withProjectBoard === true,
     reapConflictingWorkflows: Boolean(opts.reapConflictingWorkflows),
@@ -317,7 +309,6 @@ export function parseAndValidate(argv, opts = {}) {
   };
 }
 
-/** Step 1b — resolve paths, infer defaults from git, and echo them. */
 export function prepareContext(state, opts = {}) {
   const scriptUrl = opts.scriptUrl ?? import.meta.url;
   const here = path.dirname(fileURLToPath(scriptUrl));
@@ -339,7 +330,6 @@ export function prepareContext(state, opts = {}) {
   };
 }
 
-/** Step 2 — preflight; the work-tree check is informational only. */
 export async function runPreflightPhase(state, opts = {}) {
   const run = opts.run ?? runPreflight;
   const skipGithub = Boolean(state.flags['skip-github']);
@@ -377,10 +367,6 @@ export async function runPreflightPhase(state, opts = {}) {
   };
 }
 
-/**
- * Which answers name resources that do not exist yet: a repo `repoExists`
- * denies, or a non-numeric (typed) project answer.
- */
 async function detectCreation(answers, skipGithub) {
   const creation = { newRepo: false, newProject: false };
   if (skipGithub) return creation;
@@ -423,7 +409,6 @@ async function confirmSummary(state, answers, creation, projectsList) {
   return confirmYesNo('Is this correct?', state.interactive);
 }
 
-/** Owner repo/project lists, fetched once for pickers and summary. */
 function fetchPickerLists(state, skipGithub) {
   const owner = resolveOwnerForPicker(state.defaults, state.flags);
   if (skipGithub || !owner) return { reposList: [], projectsList: [] };
@@ -433,10 +418,6 @@ function fetchPickerLists(state, skipGithub) {
   };
 }
 
-/**
- * Steps 3 + 4 — collect answers and loop until the summary is confirmed, then
- * get creation approval and the opt-ins.
- */
 export async function collectAndConfirm(state) {
   const skipGithub = Boolean(state.flags['skip-github']);
   const lists = fetchPickerLists(state, skipGithub);
@@ -503,7 +484,6 @@ export async function provisionResources(state, deps = {}) {
   return { ok: true, payload: {} };
 }
 
-/** Init the local repo and its first commit; false on failure. */
 function initLocalGit(state) {
   const git = ensureGitInitialized(state);
   if (!git.ok) {
@@ -516,7 +496,6 @@ function initLocalGit(state) {
   return true;
 }
 
-/** Repo, board, then the link between them; false on a failed create. */
 async function provisionGithub(state, execImpl) {
   const { newRepo, newProject } = state.creation;
   if (!(await provisionGithubRepo(state, execImpl))) return false;
@@ -528,7 +507,6 @@ async function provisionGithub(state, execImpl) {
   return true;
 }
 
-/** Create the new repo, or wire `origin` to an existing one; false on failure. */
 async function provisionGithubRepo(state, execImpl) {
   if (!state.creation.newRepo) {
     await ensureGitRemote(state, execImpl);
@@ -543,7 +521,6 @@ async function provisionGithubRepo(state, execImpl) {
   }
 }
 
-/** Create (or adopt) the typed board; false on failure. */
 async function provisionGithubProject(state, execImpl) {
   if (!state.creation.newProject) return true;
   try {
@@ -556,7 +533,6 @@ async function provisionGithubProject(state, execImpl) {
   }
 }
 
-/** Step 6a — project-side bootstrap (every phase runs). */
 export async function executeBootstrap(state) {
   Logger.info(
     `[Bootstrap] Starting project bootstrap at ${state.projectRoot} (owner=${state.answers.owner} repo=${state.answers.repo} base=${state.answers.baseBranch})`,
@@ -571,7 +547,6 @@ export async function executeBootstrap(state) {
   return { ok: true, payload: { report } };
 }
 
-/** Step 6b — GitHub-side bootstrap. Honours `--skip-github`. */
 export async function executeGithubBootstrap(state) {
   if (state.flags['skip-github']) {
     Logger.info('[Bootstrap] --skip-github set; skipping GitHub bootstrap.');

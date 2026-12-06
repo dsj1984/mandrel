@@ -23,7 +23,6 @@ export const OVERLAP_SOURCES = Object.freeze({
  * Union of `files`, `changes` and `changeset` (strings or `{ path }`),
  * trimmed. An empty set overlaps nothing.
  *
- * @param {object} story
  * @returns {Set<string>}
  */
 export function storyFootprint(story) {
@@ -44,10 +43,6 @@ export function storyFootprint(story) {
   return out;
 }
 
-/**
- * @param {string} path
- * @returns {boolean}
- */
 export function isGlobPath(path) {
   return path.includes('*') || path.includes('?') || path.includes('{');
 }
@@ -57,9 +52,6 @@ const GLOB_OPTIONS = Object.freeze({ dot: true });
 /**
  * The glob's static directory prefix — `''` for a glob such as `**` or
  * `*.md` that is rooted nowhere.
- *
- * @param {string} glob
- * @returns {string}
  */
 function globBase(glob) {
   return scanGlob(glob).base;
@@ -68,10 +60,6 @@ function globBase(glob) {
 /**
  * Whole-segment prefix overlap: `lib` covers `lib/x`, never `libs`. An empty
  * base overlaps everything.
- *
- * @param {string} x
- * @param {string} y
- * @returns {boolean}
  */
 function basesOverlap(x, y) {
   if (x === '' || y === '' || x === y) return true;
@@ -83,20 +71,13 @@ function basesOverlap(x, y) {
  * Whether two globs may match a common path, judged by their static bases.
  * Conservative by design: two globs sharing a base may still be disjoint
  * (`lib/*.js` vs `lib/*.md`), and the predicate serializes them anyway.
- *
- * @param {string} g
- * @param {string} h
- * @returns {boolean}
  */
 export function globsOverlap(g, h) {
   return basesOverlap(globBase(g), globBase(h));
 }
 
 /**
- * Record that `side` declared `path` as a colliding path.
- *
  * @param {Map<string, Set<string>>} hits
- * @param {string} path
  * @param {'a'|'b'} side
  */
 function addHit(hits, path, side) {

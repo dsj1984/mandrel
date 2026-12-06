@@ -10,7 +10,6 @@ import { createAjv } from './util/ajv.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/** Absolute path to `.agents/schemas/baselines/` resolved from this module. */
 export const BASELINE_SCHEMAS_DIR = path.resolve(
   __dirname,
   '..',
@@ -19,10 +18,8 @@ export const BASELINE_SCHEMAS_DIR = path.resolve(
   'baselines',
 );
 
-/** Envelope schema filename. */
 export const BASELINE_ENVELOPE_FILE = 'baseline-envelope.schema.json';
 
-/** Per-kind baseline schema filenames in stable registration order. */
 export const BASELINE_KIND_SCHEMA_FILES = Object.freeze([
   'coverage.schema.json',
   'crap.schema.json',
@@ -38,7 +35,6 @@ export const BASELINE_KIND_SCHEMA_FILES = Object.freeze([
  */
 const BASELINE_REPORT_SCHEMA_FILES = ['audit-baselines-envelope.schema.json'];
 
-/** Every baseline schema filename (envelope + per-kind + report) in registration order. */
 export const BASELINE_SCHEMA_FILES = Object.freeze([
   BASELINE_ENVELOPE_FILE,
   ...BASELINE_KIND_SCHEMA_FILES,

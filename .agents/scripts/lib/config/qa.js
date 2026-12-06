@@ -18,8 +18,6 @@ function stringArray(value, fallback) {
 }
 
 /**
- * @param {string} name
- * @param {object} raw
  * @returns {{ name: string, featureRoots: string[], stepRoots: string[] }}
  */
 function normalizeScope(name, raw) {
@@ -31,7 +29,6 @@ function normalizeScope(name, raw) {
 }
 
 /**
- * @param {object | null | undefined} raw
  * @returns {{
  *   scopes: Array<{ name: string, featureRoots: string[], stepRoots: string[] }>,
  *   exemptionTags: string[],
@@ -57,7 +54,6 @@ function resolveGherkinLint(raw) {
 }
 
 /**
- * @param {object | null | undefined} config
  * @returns {ReturnType<typeof resolveGherkinLint>}
  */
 export function getGherkinLint(config) {

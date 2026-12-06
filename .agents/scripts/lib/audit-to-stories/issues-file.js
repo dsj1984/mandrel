@@ -12,7 +12,6 @@ const CLOSE_REASONS = ['completed', 'not_planned', 'duplicate'];
  * The one normaliser for every corpus source; any closed-ish `state` or
  * `state_reason` spelling becomes `'closed'`.
  *
- * @param {object} hit
  * @returns {{ number: number, state: 'open'|'closed', stateReason: 'completed'|'not_planned'|'duplicate'|null, title: string, body: string }}
  */
 export function normaliseIssueHit(hit) {
@@ -74,9 +73,6 @@ export function loadIssuesFile(
 
 /**
  * Without a numeric `number` an entry can never confirm a match, so it drops.
- *
- * @param {unknown} entry
- * @returns {boolean}
  */
 function isIssueLike(entry) {
   return (
@@ -86,10 +82,6 @@ function isIssueLike(entry) {
   );
 }
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function describeShape(value) {
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'an array';

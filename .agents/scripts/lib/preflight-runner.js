@@ -78,7 +78,6 @@ function pick(logger, level) {
 
 /**
  * @param {Array<object>} fixed
- * @param {object} [logger]
  */
 function logFixes(fixed, logger = DEFAULT_LOGGER) {
   const info = pick(logger, 'info');
@@ -90,9 +89,7 @@ function logFixes(fixed, logger = DEFAULT_LOGGER) {
 }
 
 /**
- * @param {string} scope
  * @param {Array<object>} blockers
- * @param {object} [logger]
  */
 function logBlockers(scope, blockers, logger = DEFAULT_LOGGER) {
   const error = pick(logger, 'error');
@@ -126,7 +123,6 @@ function logBlockers(scope, blockers, logger = DEFAULT_LOGGER) {
 
 /**
  * @param {Array<object>} findings
- * @param {object} [logger]
  */
 function logNonBlockers(findings, logger = DEFAULT_LOGGER) {
   const warn = pick(logger, 'warn');
@@ -136,5 +132,4 @@ function logNonBlockers(findings, logger = DEFAULT_LOGGER) {
   }
 }
 
-/** Project-wide "preflight refused" exit code. */
 export const PREFLIGHT_REFUSED_EXIT_CODE = 2;

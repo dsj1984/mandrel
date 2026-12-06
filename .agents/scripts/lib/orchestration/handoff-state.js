@@ -9,11 +9,6 @@ import path from 'node:path';
 
 import { orchestrationLogDir } from '../config/temp-paths.js';
 
-/**
- * @param {string} logDir
- * @param {number} storyId
- * @returns {string}
- */
 export function handoffStatePath(logDir, storyId) {
   return path.join(logDir, `story-handoff-${storyId}.json`);
 }
@@ -22,8 +17,6 @@ export function handoffStatePath(logDir, storyId) {
  * `null` unless the state's `creditTimings` is keyed to its current
  * `creditHead` and that run spawned a suite.
  *
- * @param {number} storyId
- * @param {object} config
  * @param {{ fsImpl?: typeof fs }} [opts]
  * @returns {{ head: string, lockWait: object|null, suiteTimings: object, spawns: object[] }|null}
  */
@@ -47,7 +40,6 @@ export function readCreditTimings(storyId, config, { fsImpl = fs } = {}) {
  * judges the floor again.
  *
  * @param {{ crapFloorHead?: string }} state
- * @param {string} head
  * @returns {boolean} `true` when the finding is accepted at `head`.
  */
 export function acknowledgeCrapFloor(state, head) {

@@ -1,10 +1,3 @@
-/**
- * .agents/scripts/update-ticket-state.js — CLI entrypoint for ticket
- * label transitions. Core logic lives in `lib/orchestration/ticketing.js`;
- * this file is the operator-facing command surface (not a compatibility
- * layer).
- */
-
 import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
@@ -35,7 +28,6 @@ const USAGE = {
   notes: ['Exactly one of --state or --remove-label is required.'],
 };
 
-/** @param {string[]} argv */
 function parseTicketStateArgs(argv) {
   const { values } = parseArgs({
     args: argv,
@@ -79,8 +71,6 @@ export async function runUpdateTicketState({
   const { ticketId, state, removeLabel, reason } = parseTicketStateArgs(argv);
   const ticketing = provider ?? createProvider(config);
 
-  // Label-only mutation path — no state transition. Callers that just
-  // need to drop a single label without flipping the agent::* state.
   if (removeLabel && !state) {
     Logger.info(
       `[State-Sync] Removing label \`${removeLabel}\` from ticket #${ticketId}...`,

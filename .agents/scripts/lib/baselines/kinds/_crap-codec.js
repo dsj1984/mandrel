@@ -10,7 +10,6 @@
  *
  * @param {{path: string, method: string}} a
  * @param {{path: string, method: string}} b
- * @returns {number}
  */
 export function compareCrapRows(a, b) {
   if (a.path !== b.path) return a.path.localeCompare(b.path);
@@ -53,7 +52,6 @@ const OURS = '<<<<<<< ours';
 const SPLIT = '=======';
 const THEIRS = '>>>>>>> theirs';
 
-/** A method's line in the grouped layout: `"<method key>": <crap>`. */
 function crapLine(row) {
   return `      ${JSON.stringify(row.method)}: ${JSON.stringify(row.crap)}`;
 }
@@ -105,12 +103,10 @@ function blockUnits(lines, start) {
   return { units, end: i };
 }
 
-/** A line both sides share. */
 function sharedUnit(lines, i) {
   return { at: i, next: i + 1, ours: [lines[i]], theirs: [lines[i]] };
 }
 
-/** One conflict hunk opening at `i`, split into its two sides. */
 function hunkUnit(lines, i) {
   const split = lines.indexOf(SPLIT, i);
   const close = lines.indexOf(THEIRS, split);
@@ -122,7 +118,6 @@ function hunkUnit(lines, i) {
   };
 }
 
-/** Every line but the side's last carries the separating comma. */
 function terminate(side) {
   return side.map(
     (line, n) => `${line.replace(/,$/, '')}${n < side.length - 1 ? ',' : ''}`,
@@ -149,18 +144,13 @@ function tailStart(units) {
   return Math.max(Math.min(lastWith('ours'), lastWith('theirs')), 0);
 }
 
-/** One conflict hunk joining the units' sides, each comma-terminated. */
 function hunkOf(span) {
   const side = (key) => terminate(span.flatMap((u) => u[key]));
   return [OURS, ...side('ours'), SPLIT, ...side('theirs'), THEIRS];
 }
 
 /**
- * Render every row conflict of a merged grouped-layout CRAP file.
- *
- * @param {string} text
  * @param {Array<{ours?: object, theirs?: object}>} conflicts
- * @returns {string}
  */
 export function renderCrapConflicts(text, conflicts) {
   const lines = text.split('\n');

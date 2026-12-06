@@ -69,12 +69,6 @@ export function buildExpected({
   return { expected, missing, strays };
 }
 
-/**
- * @param {string} basename
- * @param {string} [checklistsDir]
- * @param {string} [projectRoot]
- * @returns {string}
- */
 function relChecklist(
   basename,
   checklistsDir = CHECKLISTS_DIR,
@@ -86,7 +80,6 @@ function relChecklist(
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   fsImpl?: typeof fs,
  *   lenses?: ReadonlyArray<string>,
@@ -175,9 +168,6 @@ export async function runGenerateLensChecklists(
   return { wrote, pruned: strays.length };
 }
 
-/**
- * @param {string[]} [argv]
- */
 async function main(argv = process.argv.slice(2)) {
   await runGenerateLensChecklists(argv);
 }

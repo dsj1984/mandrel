@@ -20,10 +20,6 @@
 
 import { gitSpawn } from '../git-utils.js';
 
-/**
- * @param {string} stdout
- * @returns {string[]}
- */
 function normalizeFileList(stdout) {
   const seen = new Set();
   for (const line of stdout.split('\n')) {

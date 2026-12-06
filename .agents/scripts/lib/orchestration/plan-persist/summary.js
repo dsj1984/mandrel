@@ -38,7 +38,6 @@ export function buildWaveTable(tickets) {
 
 /**
  * @param {ReturnType<typeof buildWaveTable>} waveTable
- * @returns {string[]}
  */
 function renderWaveTableLines(waveTable) {
   if (!Array.isArray(waveTable) || waveTable.length === 0) {
@@ -54,9 +53,6 @@ function renderWaveTableLines(waveTable) {
 /**
  * Same-wave Stories writing one path — the caveat to the wave table's
  * parallelism promise, kept on the same durable surface. Advisory.
- *
- * @param {object[]|null} conflictFindings
- * @returns {string[]}
  */
 function renderSharedEditorLines(conflictFindings) {
   const shared = (
@@ -105,7 +101,6 @@ export function buildPlanSummaryCommentBody({
   stories = null,
   conflictFindings = null,
   waveCollisions = null,
-  // Unused; accepted so older call sites don't crash.
   single = null,
   amend = null,
 }) {
@@ -133,7 +128,6 @@ export function buildPlanSummaryCommentBody({
     ? ['- ⚠️ Review: operator-forced via `--force-review`.']
     : [];
 
-  // The operator's primary instruction: must name real ids.
   const deliverCommand =
     Array.isArray(stories) && stories.length > 0
       ? `/mandrel-deliver ${stories.map((s) => s.id).join(' ')}`

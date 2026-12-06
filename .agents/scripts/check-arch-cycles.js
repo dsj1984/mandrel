@@ -20,7 +20,6 @@ import {
 } from './lib/import-graph.js';
 import { writeFileAtomic } from './lib/util/atomic-write.js';
 
-// Shared with `audit-baselines.js`; re-exported as part of this module's contract.
 export {
   buildGraph,
   collectJsFiles,
@@ -32,7 +31,6 @@ export {
 const BASELINE_SCHEMA = 'https://mandrel.dev/baselines/arch-cycles.schema.json';
 
 /**
- * @param {string[]} argv
  * @returns {{ baselinePath: string | null, rootPath: string | null, json: boolean, update: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -51,9 +49,6 @@ export function parseArgv(argv = []) {
 /**
  * Rotate a cycle to start at its smallest member, so it serializes the same
  * whatever the DFS entry point.
- *
- * @param {string[]} cycle
- * @returns {string[]}
  */
 export function normalizeCycle(cycle) {
   if (cycle.length === 0) return [];
@@ -69,7 +64,6 @@ export function normalizeCycle(cycle) {
  * slice as a cycle. Normalized, deduplicated, sorted.
  *
  * @param {Map<string, string[]>} graph
- * @returns {string[][]} normalized cycles
  */
 export function findCycles(graph) {
   const WHITE = 0;
@@ -125,8 +119,6 @@ export function findCycles(graph) {
 /**
  * Both sides normalized, so a rotation never counts as drift.
  *
- * @param {string[][]} allowlisted
- * @param {string[][]} detected
  * @returns {{ added: string[][], removed: string[][] }}
  */
 export function diffCycles(allowlisted, detected) {
@@ -141,7 +133,6 @@ export function diffCycles(allowlisted, detected) {
 
 /**
  * @param {{ added: string[][], removed: string[][] }} diff
- * @returns {string}
  */
 export function renderDiff(diff) {
   const lines = [];
@@ -164,8 +155,6 @@ export function renderDiff(diff) {
  * `--root` scans one root relative to itself; otherwise every root is
  * relativized against `cwd` so cross-root edges join one graph.
  *
- * @param {string} cwd
- * @param {string | null} rootPath
  * @returns {{ graphRoot: string, detected: string[][] }}
  */
 function detectCycles(cwd, rootPath) {

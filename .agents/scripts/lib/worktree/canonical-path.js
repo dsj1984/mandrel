@@ -13,9 +13,7 @@ import path from 'node:path';
  * may carry the short one. A path that no longer exists canonicalises its
  * nearest existing ancestor and re-appends the rest.
  *
- * @param {string} p
  * @param {{ realpath?: (p: string) => string }} [deps]
- * @returns {string}
  */
 export function canonicalPath(p, { realpath = fs.realpathSync.native } = {}) {
   const resolved = path.resolve(p);

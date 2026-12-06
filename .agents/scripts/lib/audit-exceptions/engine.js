@@ -32,9 +32,6 @@ const CLUSTER_FILE_SAMPLE = 10;
 /**
  * The temp root relative to the analysed repo; an unreadable config falls
  * back to the default so the run never aborts on it.
- *
- * @param {string} root
- * @returns {string}
  */
 function tempRelFor(root) {
   try {
@@ -156,19 +153,6 @@ function dedupe(degradations) {
   });
 }
 
-/**
- * @param {object} opts
- * @param {string} opts.cwd - analysed repository root.
- * @param {boolean} [opts.probe]
- * @param {string|null} [opts.changedSince]
- * @param {number} [opts.ticketLimit]
- * @param {number} [opts.blameLimit]
- * @param {number} [opts.maxRecords]
- * @param {string} [opts.today] - ISO date (test seam).
- * @param {object} [opts.gh] - gh facade (test seam).
- * @param {Function} [opts.spawn] - probe spawn (test seam).
- * @returns {Promise<object>} the envelope.
- */
 export async function runEngine({
   cwd,
   probe = false,
@@ -230,11 +214,6 @@ export async function runEngine({
   };
 }
 
-/**
- * @param {object} envelope
- * @param {string} outPath
- * @returns {object}
- */
 export function summarize(envelope, outPath) {
   return {
     kind: 'audit-exceptions-summary',

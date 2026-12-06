@@ -93,7 +93,6 @@ const findingName = (f) =>
 /**
  * @param {Finding} finding
  * @param {{ baseRef: string, headRef: string }} refs
- * @returns {string}
  */
 function buildVerifierPrompt(finding, { baseRef, headRef }) {
   const subject = {
@@ -124,7 +123,6 @@ function tryParseJson(text) {
   }
 }
 
-/** @returns {object|null} the verdict object of a successful envelope. */
 function verdictPayload(result) {
   const envelope = result.status === 0 ? tryParseJson(result.stdout) : null;
   if (!isObject(envelope) || envelope.subtype !== 'success') return null;

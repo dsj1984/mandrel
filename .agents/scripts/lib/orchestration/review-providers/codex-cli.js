@@ -113,7 +113,6 @@ export function defaultProbeCodexCommand(opts = {}) {
 /**
  * @param {{ baseRef: string, headRef: string, depth?: ReviewDepth,
  *   exhaustive?: boolean, guidance?: string|null }} args
- * @returns {string}
  */
 function buildReviewPrompt({ baseRef, headRef, depth, exhaustive, guidance }) {
   return (
@@ -131,10 +130,6 @@ function buildReviewPrompt({ baseRef, headRef, depth, exhaustive, guidance }) {
   );
 }
 
-/**
- * @param {string} file
- * @returns {string|null}
- */
 function readIfPresent(file) {
   try {
     return fs.readFileSync(file, 'utf8');

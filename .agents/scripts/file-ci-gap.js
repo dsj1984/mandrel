@@ -87,8 +87,6 @@ const USAGE = {
 
 /**
  * `gh` rather than the provider facade: a filing may target another repo.
- * @param {object} opts
- * @returns {object}
  */
 function liveIntakePorts({ provider, searchRepo, cwd, logger }) {
   const labelCache = new Map();
@@ -129,10 +127,6 @@ function liveIntakePorts({ provider, searchRepo, cwd, logger }) {
   };
 }
 
-/**
- * @param {object} opts
- * @returns {string}
- */
 export function renderFrictionComment({
   verdict,
   result,
@@ -167,7 +161,6 @@ const GRADUATE_LINE =
 
 /**
  * @param {{ headSha: string } | null} rerunAllowance
- * @returns {string}
  */
 function renderRerunLine(rerunAllowance) {
   return rerunAllowance
@@ -177,7 +170,6 @@ function renderRerunLine(rerunAllowance) {
     : 'This verdict does **not** license a re-run of the failed job.';
 }
 
-/** The injected digest, else the Story's on-disk one; throws when absent. */
 function loadCiDigest({ sid, digest, digestRoot, cwd }) {
   const ciDigest =
     digest ?? readCiDigest({ storyId: sid, tempRoot: digestRoot, cwd });
@@ -189,10 +181,6 @@ function loadCiDigest({ sid, digest, digestRoot, cwd }) {
   return ciDigest;
 }
 
-/**
- * @param {object} opts
- * @returns {Promise<object>}
- */
 export async function runFileCiGap({
   storyId,
   verdict,
@@ -218,7 +206,6 @@ export async function runFileCiGap({
     throw new Error('--story <id> is required (a positive issue number).');
   }
   const resolved = config ?? resolveConfig();
-  // Must resolve exactly as `pr-watch-with-update.js` does when writing it.
   const digestRoot = tempRoot ?? resolved?.project?.paths?.tempRoot ?? 'temp';
   const ciDigest = loadCiDigest({ sid, digest, digestRoot, cwd });
 
@@ -311,7 +298,6 @@ export async function runFileCiGap({
   return { storyId: sid, verdict, ...result, actions, rerunAllowance };
 }
 
-/** Parsed JSON of a `gh api` read; `null` on a failed or unparseable one. */
 function readGhApi(args, cwd) {
   const res = runGh(['api', ...args], { cwd });
   if ((res?.status ?? 1) !== 0) return null;
@@ -378,7 +364,6 @@ export function proveLabelTransition({ history, label, since }) {
 
 /**
  * @param {{ digest: object, evidence: object }} opts
- * @returns {string}
  */
 export function renderGovernanceComment({ digest, evidence }) {
   const red = digest?.runUrl ?? `run id ${digest?.runId ?? 'unresolved'}`;
@@ -405,8 +390,6 @@ export function renderGovernanceComment({ digest, evidence }) {
  * `governance-label`: prove the label transition, record the allowance and
  * post the audit comment. Throws (non-zero exit, nothing written) when the
  * transition is unproven.
- *
- * @returns {Promise<object>}
  */
 async function runGovernanceRecovery({
   sid,
@@ -483,9 +466,6 @@ async function runGovernanceRecovery({
   return result;
 }
 
-/**
- * @returns {Promise<void>}
- */
 async function main() {
   const { values } = parseArgs({
     args: process.argv.slice(2),

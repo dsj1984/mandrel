@@ -63,7 +63,6 @@ const CAPTURE_SCOPES = ['full', 'incremental', 'affected'];
  *
  * @param {{coveragePath: string, targetDirs: string[]}} options
  * @param {{isFresh?: Function, cwd: string}} deps
- * @returns {boolean}
  */
 export function isCaptureFresh(
   { coveragePath, targetDirs },
@@ -76,7 +75,6 @@ export function isCaptureFresh(
 }
 
 /**
- * @param {string} kind
  * @returns {(row: object) => string}
  */
 export function seatKeyFor(kind) {
@@ -86,10 +84,7 @@ export function seatKeyFor(kind) {
 }
 
 /**
- * Candidate rows whose seat key no prior row carries. Pure.
- *
  * @param {{kind: string, priorRows: object[], candidateRows: object[]}} args
- * @returns {object[]}
  */
 export function selectMissingRows({ kind, priorRows, candidateRows }) {
   const key = seatKeyFor(kind);
@@ -127,7 +122,6 @@ export function checkSeatResolution(resolution, fixCommand) {
  * Three-dot range (from the merge-base): the files this branch changed.
  *
  * @param {{baseRef: string, headRef: string, cwd: string}} args
- * @returns {Promise<string[]>}
  */
 async function mergeBaseGitDiff({ baseRef, headRef, cwd }) {
   const { stdout } = await execFileCaptureAsync(
@@ -169,7 +163,6 @@ function handOff(ahead) {
   return { seated: 0, wrote: false, files: [], ahead };
 }
 
-/** `seated: N`, preceded by the hand-off line when the baseline was ahead. */
 function logSeated(logger, label, { seated, ahead }) {
   if (ahead) logger.info(ahead.message);
   logger.info(`[${label}] seated: ${seated}`);
@@ -295,9 +288,7 @@ export async function runSeatMissing({
  * `update-maintainability-baseline.js --seat-missing`. MI is static, so the
  * default scorer needs no coverage precondition. Resolves to the exit code.
  *
- * @param {string[]} argv
  * @param {{config?: object, cwd?: string}} [deps]
- * @returns {Promise<number>}
  */
 export function seatMaintainabilityBaseline(
   argv,
@@ -314,7 +305,6 @@ export function seatMaintainabilityBaseline(
   });
 }
 
-/** @param {string} coveragePath @param {string[]} inScope @param {string} cwd */
 function staleRefusal(coveragePath, inScope, cwd) {
   return new SeatRefusal(
     `[Coverage] --seat-missing refused: no coverage artifact at ${coveragePath} is fresh for the current tree ` +
@@ -356,12 +346,7 @@ function buildCoverageSeatScorer(
 }
 
 /**
- * `update-coverage-baseline.js --seat-missing`: seat rows for the diff's
- * files that have none. Resolves to the exit code.
- *
- * @param {string[]} argv
  * @param {{ config?: object, cwd?: string, logger?: object }} [deps]
- * @returns {Promise<number>}
  */
 export function seatCoverageBaseline(
   argv,

@@ -1,9 +1,3 @@
-/**
- * Fast-forward-main phase of git-cleanup.
- *
- * @module lib/orchestration/git-cleanup/phases/fast-forward
- */
-
 import { Logger } from '../../../Logger.js';
 import { defaultFfProbes } from './git-probes-ff.js';
 
@@ -97,7 +91,6 @@ function maybeCheckout({ plan, baseBranch, cwd, checkoutFn, logger }) {
   return { ok: true };
 }
 
-/** Execute the fast-forward-main phase. */
 export function executeFastForward(ctx) {
   const {
     cwd,

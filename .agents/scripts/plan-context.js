@@ -39,9 +39,6 @@ const PLAN_SLUG_MAX_LENGTH = 48;
 /**
  * Deliberately lossy: a handle, not an identity — the same seed reuses (and
  * overwrites) the same directory.
- *
- * @param {string} raw
- * @returns {string} `plan` when nothing survives.
  */
 export function slugifyPlanLabel(raw) {
   return slugifyLabel(raw, { max: PLAN_SLUG_MAX_LENGTH, fallback: 'plan' });
@@ -50,16 +47,6 @@ export function slugifyPlanLabel(raw) {
 /**
  * Envelope path when no `--out` is given. Always written, because persist
  * discovers source ids and the template from this directory.
- *
- * @param {object} args
- * @param {string} args.mode
- * @param {string} [args.seedText]
- * @param {string} [args.seedFilePath]
- * @param {number[]} [args.ticketIds]
- * @param {number} [args.amendsId]
- * @param {object} [args.config]
- * @param {string} [args.cwd]
- * @returns {string} Absolute path.
  */
 export function resolveDefaultOutPath({
   mode,
@@ -86,7 +73,6 @@ export function resolveDefaultOutPath({
 
 /**
  * @param {{ seedFilePath?: string, seedFileContent?: string }} args
- * @returns {string} the file's name, else its first non-blank line
  */
 function seedFileSummary({ seedFilePath, seedFileContent }) {
   if (seedFilePath) return path.parse(seedFilePath).name.replace(/[-_]+/g, ' ');
@@ -98,11 +84,7 @@ function seedFileSummary({ seedFilePath, seedFileContent }) {
 }
 
 /**
- * The opening title: `plan-ticket` over the re-planned ids, else `plan-seed`
- * summarised from the seed.
- *
  * @param {{ mode: string, seedText?: string, seedFilePath?: string, seedFileContent?: string, ticketIds?: number[], amendsId?: number, config?: object }} args
- * @returns {string | null}
  */
 function planSessionTitle(args) {
   const { mode, config } = args;
@@ -114,15 +96,10 @@ function planSessionTitle(args) {
   return stageTitle(config, 'plan-seed', { summary });
 }
 
-/** @param {string} token a `#` prefix is stripped */
 function parseIdToken(token) {
   return Number(token.trim().replace(/^#/, ''));
 }
 
-/**
- * @param {string} raw
- * @returns {number[]}
- */
 export function parseTicketIds(raw) {
   if (typeof raw !== 'string' || raw.replace(/[,\s]/g, '').length === 0) {
     throw new Error('--tickets requires one or more positive issue ids.');
@@ -139,10 +116,6 @@ export function parseTicketIds(raw) {
   return [...new Set(ids)];
 }
 
-/**
- * @param {string} raw
- * @returns {number}
- */
 export function parseAmendsId(raw) {
   if (typeof raw !== 'string' || raw.trim().length === 0) {
     throw new Error('--amends requires a single prior Story id.');
@@ -156,10 +129,6 @@ export function parseAmendsId(raw) {
   return id;
 }
 
-/**
- * @param {object} args
- * @returns {Promise<object>} the emitted envelope.
- */
 export async function emitPlanContext({
   mode,
   seedFilePath,
@@ -248,9 +217,6 @@ export async function emitPlanContext({
 /**
  * Throws on failure: a missing envelope makes persist silently see no source
  * tickets.
- *
- * @param {string} outPath
- * @param {string} json
  */
 async function writeEnvelopeFile(outPath, json) {
   const resolved = path.resolve(outPath);
@@ -267,10 +233,7 @@ async function writeEnvelopeFile(outPath, json) {
 
 /**
  * Write the ready-to-fill authoring template beside the envelope, with
- * `changes[]` pre-resolved from `complexitySignals`. Throws on failure.
- *
- * @param {string} outPath
- * @param {object} [envelope]
+ * `changes[]` pre-resolved from `complexitySignals`.
  */
 async function writeStoriesTemplateFile(outPath, envelope = {}) {
   const resolved = path.resolve(

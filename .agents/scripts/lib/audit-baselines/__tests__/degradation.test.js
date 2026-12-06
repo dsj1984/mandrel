@@ -1,7 +1,4 @@
 /**
- * degradation.test.js — the three optional inputs, all absent at once
- * (Story #4902).
- *
  * Git history, the friction ledger, and the import graph are all things a
  * consumer repository may simply not have — a shallow CI clone, a fresh
  * checkout, sources outside the scanned roots. The engine's contract is that
@@ -24,8 +21,6 @@ const NEUTRAL_WEIGHT = 1;
 /**
  * A repository-shaped fixture with baselines but nothing else: no `.git`, no
  * `temp/` ledger, and none of the roots the import graph scans.
- *
- * @returns {string} fixture root
  */
 function writeBareFixture() {
   const root = makeTempDir('audit-baselines-degraded-');

@@ -32,10 +32,7 @@ const MAINTAINABILITY_REPORT_WORKER_URL = new URL(
  * Read the file at `headRef`, never from disk: close runs from the main
  * checkout, where disk holds the BASE content. `null` when absent at head.
  *
- * @param {string} relPath
- * @param {string} headRef
  * @param {typeof gitSpawn} [gitSpawnFn]
- * @returns {string|null}
  */
 export function readHeadSource(relPath, headRef, gitSpawnFn = gitSpawn) {
   const res = gitSpawnFn(PROJECT_ROOT, 'show', `${headRef}:${relPath}`);
@@ -47,8 +44,6 @@ export function readHeadSource(relPath, headRef, gitSpawnFn = gitSpawn) {
  * Score a source string (TS transpiled first). Returns a parse-error report
  * rather than throwing.
  *
- * @param {string} source
- * @param {string} relPath  Used only to pick the transpile mode.
  * @returns {ReturnType<typeof calculateReport>}
  */
 export function scoreSourceReport(source, relPath) {
@@ -137,7 +132,6 @@ function accumulateClassified(results, classified) {
   if (mediumFinding) results.mediumFindings.push(mediumFinding);
 }
 
-/** Score every file whose head source was read, in-process. */
 function scoreSerially(
   results,
   { scorableFiles, sources, scoreReport, classifier },
@@ -165,7 +159,7 @@ async function scoreOnPool(
   { scorableFiles, sources, classifier, runOnPoolFn },
 ) {
   const poolItems = [];
-  const poolIndex = []; // poolItems[k] corresponds to scorableFiles[poolIndex[k]]
+  const poolIndex = [];
   for (let i = 0; i < scorableFiles.length; i += 1) {
     if (sources[i] == null) continue;
     poolItems.push({ source: sources[i], label: scorableFiles[i] });
@@ -197,7 +191,6 @@ async function scoreOnPool(
  * An injected `reportFn` forces the serial path (a closure cannot cross the
  * worker boundary).
  *
- * @param {string[]} changedFiles
  * @param {{ reportFn?: Function, classifier?: Function, runOnPoolFn?: typeof runOnPool, headRef?: string|null, gitSpawnFn?: typeof gitSpawn, readHeadSourceFn?: typeof readHeadSource, serialThreshold?: number }} [deps]
  * @returns {Promise<{ totalFiles: number, jsFiles: number, maintainability: object[], criticalFindings: Finding[], mediumFindings: Finding[] }>}
  */
@@ -322,8 +315,6 @@ export function createNativeProvider(deps = {}) {
 }
 
 /**
- * Zero-arg registry entry point.
- *
  * @returns {ReviewProvider}
  */
 export function createNativeProviderForRegistry() {

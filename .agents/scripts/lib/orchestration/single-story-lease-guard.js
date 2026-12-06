@@ -13,8 +13,6 @@ import { releaseLease } from './ticket-lease.js';
 /**
  * Missing-handle policy is `'throw'`: init has no best-effort leg to degrade.
  *
- * @param {object} config
- * @returns {string} Bare operator handle.
  * @throws {Error} When `github.operatorHandle` is unset or the placeholder.
  */
 export function resolveOperator(config) {
@@ -32,12 +30,7 @@ export function resolveOperator(config) {
 }
 
 /**
- * @param {object} opts
- * @param {object} opts.provider
- * @param {number} opts.storyId
- * @param {object} opts.config
  * @param {string} [opts.operator]         Test override.
- * @param {boolean} [opts.steal=false]
  * @returns {Promise<{ acquired: boolean, owner: string, previousOwner: string|null, reason: string }>}
  * @throws {Error} When a foreign claim refuses the acquire (no `steal`).
  */
@@ -64,10 +57,6 @@ export async function acquireStoryLease({
 }
 
 /**
- * @param {object} opts
- * @param {object} opts.provider
- * @param {number} opts.storyId
- * @param {object} opts.config
  * @param {string} [opts.operator]  Test override.
  * @returns {Promise<{ released: boolean, owner: string|null, reason: string }>}
  */

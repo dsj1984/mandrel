@@ -1,5 +1,5 @@
 /**
- * source-classifier.js — tag a friction signal `"framework"` or `"consumer"`.
+ * Tag a friction signal `"framework"` or `"consumer"`.
  * Defaults to consumer: under-tagging beats mis-routing. Pure.
  */
 
@@ -108,13 +108,8 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
 /** @type {ReadonlySet<string>} */
 const FRAMEWORK_SCRIPT_BASENAME_SET = new Set(FRAMEWORK_SCRIPT_BASENAMES);
 
-/** @type {RegExp} */
 const TOKEN_TRIM = /^[\s'"`(,;:]+|[\s'"`),;:]+$/g;
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function toScanString(value) {
   if (typeof value !== 'string') return '';
   return value;
@@ -122,9 +117,6 @@ function toScanString(value) {
 
 /**
  * Substring match: prefixes appear mid-command and under absolute paths.
- *
- * @param {string} haystack
- * @returns {boolean}
  */
 function containsFrameworkPrefix(haystack) {
   if (haystack.length === 0) return false;
@@ -136,9 +128,6 @@ function containsFrameworkPrefix(haystack) {
 
 /**
  * Exact token match only: `./tools/notify.js` is the consumer's own script.
- *
- * @param {string} haystack
- * @returns {boolean}
  */
 function containsFrameworkScriptBasename(haystack) {
   if (haystack.length === 0) return false;
@@ -149,20 +138,12 @@ function containsFrameworkScriptBasename(haystack) {
   return false;
 }
 
-/**
- * @param {string} haystack
- * @returns {boolean}
- */
 function namesFrameworkSurface(haystack) {
   if (containsFrameworkPrefix(haystack)) return true;
   return containsFrameworkScriptBasename(haystack);
 }
 
 /**
- * Framework wins if either input names it.
- *
- * @param {unknown} failingPath
- * @param {unknown} command
  * @returns {"framework"|"consumer"}
  */
 export function classifyPathSource(failingPath, command) {
@@ -176,26 +157,16 @@ export function classifyPathSource(failingPath, command) {
 /**
  * Literal copy of `RUNTIME_FRICTION_CATEGORIES.TOOL_DEGRADED` (importing it
  * would close a cycle); a test pins them together.
- *
- * @type {string}
  */
 const TOOL_DEGRADED_CATEGORY = 'tool-degraded';
 
 /** @type {readonly string[]} */
 const DETAIL_SCAN_KEYS = Object.freeze(['reason', 'surface', 'phase']);
 
-/**
- * @param {unknown} value
- * @returns {boolean}
- */
 function isSupplied(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-/**
- * @param {unknown} details
- * @returns {string}
- */
 function detailsScanText(details) {
   if (details === null || typeof details !== 'object') return '';
   const record = /** @type {Record<string, unknown>} */ (details);
@@ -213,7 +184,6 @@ function detailsScanText(details) {
  * "Runtime-emitted means framework" is wrong — `close-failed` often blames
  * consumer code.
  *
- * @param {unknown} record
  * @returns {"framework"|"consumer"}
  */
 export function classifySignalSource(record) {

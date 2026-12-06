@@ -21,8 +21,6 @@ import {
 /**
  * Pure scoring after depositor and seat: no lock, no suite, no evidence, so
  * close re-scores them and stays authoritative.
- *
- * @param {object} ctx @returns {Promise<StepResult>}
  */
 export async function stepPostCapture(ctx) {
   const name = 'post-capture';
@@ -42,13 +40,11 @@ export async function stepPostCapture(ctx) {
   return settledPostCapture(name, gates, post);
 }
 
-/** Whether any capture stamp vouches for the CRAP artifact at this tree. */
 function hasFreshArtifact(ctx) {
   const { coveragePath, targetDirs } = getQuality(ctx.config).crap;
   return ctx.isCaptureFresh({ coveragePath, targetDirs }, { cwd: ctx.cwd });
 }
 
-/** Why the post-seat checks do not run; a `--report-all` run seats nothing. */
 function postSeatSkipReason(ctx) {
   if (ctx.reportAll) return 'report-all seats nothing';
   return isCoverageDeferred(ctx) ? 'coverage deferred' : null;
@@ -74,7 +70,6 @@ async function runPostSeatChecks(ctx, run) {
   return { checks, failures };
 }
 
-/** A failed post-seat check as the handoff's finding. */
 function postSeatFailure(check, res) {
   const label = [check.cmd, ...check.args].join(' ');
   return {
@@ -84,7 +79,6 @@ function postSeatFailure(check, res) {
   };
 }
 
-/** One `fix-required` listing every post-capture finding, in run order. */
 function postCaptureFixRequired(ctx, name, failed) {
   const findings = failed.map((f) => ({
     check: f.gate,
@@ -99,7 +93,6 @@ function postCaptureFixRequired(ctx, name, failed) {
   });
 }
 
-/** The clean post-capture result, naming the post-seat checks' outcome. */
 function settledPostCapture(name, gates, post) {
   const names = gates.map((g) => g.name);
   if (post.checks.length > 0) {

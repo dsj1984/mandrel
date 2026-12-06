@@ -1,7 +1,5 @@
 /**
  * Pure floor-comparison helpers for check-baselines.
- *
- * @module lib/orchestration/check-baselines/phases/floors
  */
 
 import { EXIT_CONFIG } from '../../../baselines/exit-codes.js';
@@ -9,8 +7,6 @@ import { EXIT_CONFIG } from '../../../baselines/exit-codes.js';
 /**
  * Floor polarity per axis; the single table every consumer must share.
  *
- * @param {string} kind
- * @param {string} axis
  * @returns {'gte' | 'lte'}
  */
 export function axisDirection(kind, axis) {
@@ -25,7 +21,6 @@ export function axisDirection(kind, axis) {
   return 'gte';
 }
 
-/** Axis violations of one rollup component against its floor. */
 export function compareToFloor(kind, aggregate, floor) {
   const out = [];
   if (!floor || typeof floor !== 'object') return out;

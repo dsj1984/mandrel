@@ -7,7 +7,6 @@ import { assertBranchSafe } from './branch-name-guard.js';
 import { gitPullWithRetry, gitSpawn, gitSync } from './git-utils.js';
 
 /**
- * @param {string} cwd
  * @returns {string|null} null in detached HEAD state
  */
 export function currentBranch(cwd) {
@@ -16,11 +15,6 @@ export function currentBranch(cwd) {
   return result.stdout;
 }
 
-/**
- * @param {string} branch
- * @param {string} cwd
- * @returns {boolean}
- */
 export function branchExistsLocally(branch, cwd) {
   assertBranchSafe(branch);
   return (
@@ -29,13 +23,7 @@ export function branchExistsLocally(branch, cwd) {
   );
 }
 
-/**
- * Network call; prefer `branchExistsViaTrackingRef` after a fetch.
- *
- * @param {string} branch
- * @param {string} cwd
- * @returns {boolean}
- */
+/** Network call; prefer `branchExistsViaTrackingRef` after a fetch. */
 export function branchExistsRemotely(branch, cwd) {
   assertBranchSafe(branch);
   const result = gitSpawn(cwd, 'ls-remote', '--heads', 'origin', branch);
@@ -51,13 +39,7 @@ export function remoteBranchSha(cwd, branch, git = gitSpawn) {
   return { reachable: true, sha, detail: '' };
 }
 
-/**
- * Local-only; authoritative once `git fetch origin` has run.
- *
- * @param {string} branch
- * @param {string} cwd
- * @returns {boolean}
- */
+/** Local-only; authoritative once `git fetch origin` has run. */
 export function branchExistsViaTrackingRef(branch, cwd) {
   assertBranchSafe(branch);
   return (
@@ -153,9 +135,6 @@ export function seedStoryBranchRef({
  * Check out a Story branch, creating it from `epicBranch` when absent.
  * Non-destructive: an existing branch is plain-checked-out, never `-B`-reset.
  *
- * @param {string} storyBranch
- * @param {string} epicBranch
- * @param {string} cwd
  * @param {{ progress?: (phase: string, message: string) => void }} [opts]
  */
 export async function checkoutStoryBranch(
@@ -205,9 +184,6 @@ export async function checkoutStoryBranch(
  * Ensure a branch ref exists, creating it from `baseBranch`; HEAD is left on
  * `baseBranch`.
  *
- * @param {string} branchName
- * @param {string} baseBranch
- * @param {string} cwd
  * @param {{ log?: (message: string) => void }} [opts]
  */
 export function ensureLocalBranch(branchName, baseBranch, cwd, opts = {}) {

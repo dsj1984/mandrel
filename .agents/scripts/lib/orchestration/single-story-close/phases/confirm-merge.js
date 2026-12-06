@@ -274,7 +274,6 @@ const DEFINITIVE_SETTLERS = Object.freeze({
   'checks-failed': settleChecksFailed,
 });
 
-/** The verdicts that settle a resumable `pending`, keyed to their headline. */
 const PENDING_HEADLINES = Object.freeze({
   'wait-bound': 'Merge wait bound reached',
   'single-probe': 'Async single probe settled',
@@ -352,7 +351,6 @@ async function recoverOpenPr(ctx, decision, probe) {
   return { state, outcome: null };
 }
 
-/** Merge-on-green lands; an own ejection blocks; otherwise the re-arm rule runs. */
 async function settleOpenPr(ctx, decision, probe) {
   const landed = await maybeMergeOnGreen(ctx, decision, probe);
   if (landed) return landed;
@@ -483,7 +481,6 @@ async function maybeMergeOnGreen(ctx, decision, probe) {
   });
 }
 
-/** The provisional verdict's own ending: budget block, `pending`, or none. */
 async function settleVerdict(ctx, decision, probe) {
   if (decision.verdict === 'budget-exhausted') {
     return await blockWith(ctx, {
@@ -560,30 +557,11 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * Poll an armed Story PR to merge confirmation, a resumable `pending`
  * expiry, or a classified `agent::blocked` terminal.
  *
- * @param {object} args
  * @param {string} args.cwd            The MAIN checkout.
  * @param {string|null} [args.worktreePath] The Story worktree a DIRTY sync runs in.
- * @param {number} args.storyId
- * @param {string} [args.storyBranch]
- * @param {string} [args.baseBranch]
- * @param {number|null} args.prNumber
- * @param {string} args.prUrl
- * @param {boolean} args.autoMergeEnabled
- * @param {string|null} args.autoMergeReason
- * @param {object} args.provider
- * @param {object} [args.config]
  * @param {'sync'|'async'} [args.mergeWatchMode]
  * @param {(tag: string, msg: string) => void} [args.progress]
- * @param {number} [args.rerunAdvisory]
- * @param {object} [args.injectedGh]
- * @param {Function} [args.injectedNotify]
  * @param {Function} [args.confirmStoryMergedFn] The one shared merged/`agent::done` implementation.
- * @param {Function} [args.readPrWaitProbeFn]
- * @param {Function} [args.readPrMergeStateFn]
- * @param {Function} [args.classifyMergeBlockFn]
- * @param {Function} [args.emitMergeUnlandedFn]
- * @param {Function} [args.runPostLandTailFn]
- * @param {Function} [args.disarmAutoMergeFn]
  * @param {Function} [args.recordRequiredRedFn] The shared first-red handling (disarm + CI digest).
  * @param {Function} [args.mergeOnGreenFn] The merge-on-green squash-merge (`auto-merge.js#mergeOnGreen`).
  * @param {Function} [args.readMergeQueueStateFn] Whether the base requires a merge queue.
@@ -593,7 +571,6 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * @param {(ms: number) => Promise<void>} [args.sleepFn]
  * @param {() => number} [args.nowMsFn]
  * @param {number} [args.ghTimeoutMs] Test seam only, not config.
- * @returns {Promise<object>}
  */
 export async function runConfirmMergePhase({
   maxWaitSeconds: maxWaitSecondsOverride,
@@ -693,7 +670,6 @@ async function pollToTerminal(ctx) {
   return tick.outcome;
 }
 
-/** The wait's limits and advisory policy, from config plus CLI overrides. */
 function waitPolicyOf(
   config,
   { maxWaitSecondsOverride, mergeWatchModeOverride, rerunAdvisoryOverride },

@@ -29,10 +29,6 @@ const VALID_SCOPES = new Set(['story']);
 /** @type {Map<string, Function>} */
 const _validators = new Map();
 
-/**
- * @param {string} schemaFile
- * @returns {Function}
- */
 function getValidator(schemaFile) {
   const cached = _validators.get(schemaFile);
   if (cached) return cached;
@@ -46,7 +42,6 @@ function getValidator(schemaFile) {
 }
 
 /**
- * @param {string} emitter
  * @param {{ scope: string, ticketId: number, prNumber: number, reason: string, elapsedSeconds: number }} fields
  */
 export function assertMergeTerminalFields(
@@ -73,14 +68,6 @@ export function assertMergeTerminalFields(
 }
 
 /**
- * @param {object} args
- * @param {string} args.emitter
- * @param {string} args.schemaFile
- * @param {object} args.payload
- * @param {number} args.ticketId
- * @param {string} args.timestamp
- * @param {object} [args.config]
- * @param {string} [args.ledgerPath]
  * @returns {{ ledgerPath: string, record: object }}
  */
 export function appendLedgerEvent({

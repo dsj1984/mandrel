@@ -33,17 +33,11 @@ const SCORABLE_SOURCE_EXTENSIONS = Object.keys(SCORABLE_SOURCES);
 
 /**
  * For paths arriving as raw text (git output lines).
- *
- * @type {RegExp}
  */
 export const SCORABLE_SOURCE_EXT_RE = new RegExp(
   `\\.(?:${SCORABLE_SOURCE_EXTENSIONS.map((ext) => ext.slice(1)).join('|')})$`,
 );
 
-/**
- * @param {string} filePath
- * @returns {boolean}
- */
 export function isScorableSourceFile(filePath) {
   return SCORABLE_SOURCE_EXTENSIONS.includes(
     path.extname(String(filePath)).toLowerCase(),
@@ -53,8 +47,6 @@ export function isScorableSourceFile(filePath) {
 /**
  * The jscpd formats covering the scorable list. Derived, never declared: the
  * duplication gate always scans the files the other gates score.
- *
- * @returns {string[]}
  */
 export function jscpdFormatsFor() {
   return [...new Set(Object.values(SCORABLE_SOURCES))];

@@ -17,9 +17,6 @@ const DEFAULT_META_TTL_MS = 60 * 60 * 1000;
 
 /**
  * Anchored to the main checkout so worktree children and the host share it.
- *
- * @param {object} [config] Optional resolved config bag.
- * @returns {string}
  */
 function projectMetaCachePath(config) {
   return path.join(
@@ -29,11 +26,6 @@ function projectMetaCachePath(config) {
   );
 }
 
-/**
- * @param {string|null|undefined} owner
- * @param {number|string|null|undefined} projectNumber
- * @returns {string|null} null when un-keyable (caller skips the cache).
- */
 function projectMetaCacheKey(owner, projectNumber) {
   if (!owner || projectNumber === null || projectNumber === undefined) {
     return null;
@@ -44,7 +36,6 @@ function projectMetaCacheKey(owner, projectNumber) {
 /**
  * A missing or corrupt file reads as `{}` — a cold miss.
  *
- * @param {string} filePath
  * @returns {Record<string, object>}
  */
 function readCacheFile(filePath) {

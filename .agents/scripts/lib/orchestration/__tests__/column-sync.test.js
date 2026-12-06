@@ -1,10 +1,9 @@
 /**
- * column-sync — on-disk board-metadata cache tests (Story #4252).
+ * column-sync — on-disk board-metadata cache tests.
  *
  * The companion behavioural suite for `columnForLabels` / `ColumnSync.sync` /
  * `readCurrentColumn` lives at `tests/lib/orchestration/column-sync.test.js`.
- * This file is the test home the Story's `verify[]` command names and is
- * scoped to the disk-cache contract: warm-cache collapses a flip to ~1
+ * This file is scoped to the disk-cache contract: warm-cache collapses a flip to ~1
  * GraphQL call, the cache is keyed by `owner/projectNumber` under `tempRoot`,
  * it carries a TTL, and it is invalidated on a GraphQL mutation error so a
  * mid-run board reconfiguration self-heals.
@@ -22,7 +21,7 @@ import {
 } from '../project-meta-cache.js';
 
 // The on-disk cache layout under tempRoot (mirrors the module's internal
-// `projectMetaCachePath`). Pinned here so the AC5 assertion verifies the
+// `projectMetaCachePath`). Pinned here so the assertion verifies the
 // exact path shape independently of the implementation helper.
 const cachePathFor = (tmpDir) =>
   path.join(tmpDir, 'cache', 'project-meta.json');
@@ -126,7 +125,6 @@ describe('project-meta disk cache (Story #4252)', () => {
     await sync.sync(321, ['agent::executing']);
 
     const cacheFile = cachePathFor(tmp.dir);
-    // The cache file lives under the resolved tempRoot.
     assert.ok(
       cacheFile.startsWith(tmp.dir),
       `cache file ${cacheFile} should live under tempRoot ${tmp.dir}`,
@@ -171,13 +169,11 @@ describe('project-meta disk cache (Story #4252)', () => {
     );
     assert.equal(countMutations(warm), 1, 'still issues exactly the mutation');
     // ~1 GraphQL call: the mutation. (An item-id lookup is still needed to
-    // address the per-issue project item; it is not board metadata and is
-    // out of scope per the Story.)
+    // address the per-issue project item; it is not board metadata.)
     assert.equal(countItemLookups(warm), 1, 'one item-id lookup, no resolve');
   });
 
   it('treats an expired entry as a miss and re-resolves (TTL)', async () => {
-    // Seed a stale entry well outside the TTL window.
     writeProjectMetaCache({
       owner: 'acme',
       projectNumber: 42,
@@ -196,7 +192,6 @@ describe('project-meta disk cache (Story #4252)', () => {
     const sync = new ColumnSync({ provider, config: tmp.config });
     const res = await sync.sync(321, ['agent::executing']);
     assert.equal(res.status, 'synced');
-    // Expired → resolve fired again and the live projectId was used.
     assert.ok(
       countResolveCalls(provider) >= 1,
       'expired entry forced a re-resolve',
@@ -212,7 +207,6 @@ describe('project-meta disk cache (Story #4252)', () => {
   });
 
   it('invalidates the disk cache on a GraphQL mutation error so the next flip re-resolves', async () => {
-    // Warm the cache from a clean process.
     const warmProvider = recordingProvider();
     await new ColumnSync({ provider: warmProvider, config: tmp.config }).sync(
       321,
@@ -243,7 +237,6 @@ describe('project-meta disk cache (Story #4252)', () => {
       /board reconfigured/,
     );
 
-    // The error invalidated the cache entry — the next flip will re-resolve.
     assert.equal(
       readProjectMetaCache({
         owner: 'acme',
@@ -254,7 +247,6 @@ describe('project-meta disk cache (Story #4252)', () => {
       'cache entry was invalidated after the mutation error',
     );
 
-    // Prove self-heal: a fresh process now re-resolves against the live board.
     const healed = recordingProvider();
     const healedRes = await new ColumnSync({
       provider: healed,
@@ -281,8 +273,6 @@ describe('project-meta disk cache (Story #4252)', () => {
       () => sync.sync(321, ['agent::executing']),
       /transient API blip/,
     );
-    // The resolve still wrote the cache; a transient mutation failure must
-    // not discard freshly-resolved, valid metadata.
     assert.ok(
       readProjectMetaCache({
         owner: 'acme',
