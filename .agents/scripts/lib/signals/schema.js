@@ -44,7 +44,6 @@ export const FIELDS = Object.freeze({
   TS: 'ts',
   EPIC_ID: 'epicId',
   STORY_ID: 'storyId',
-  TASK_ID: 'taskId',
   KIND: 'kind',
 
   EMITTER: 'emitter',

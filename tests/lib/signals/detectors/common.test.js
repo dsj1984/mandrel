@@ -85,7 +85,6 @@ describe('validateDetectorArgs() — full preamble (rework/retry shape)', () => 
     tracesPath: '/tmp/traces.ndjson',
     epicId: 10,
     storyId: 20,
-    taskId: 30,
     threshold: 2,
   });
 
@@ -94,15 +93,16 @@ describe('validateDetectorArgs() — full preamble (rework/retry shape)', () => 
     assert.equal(out.tracesPath, '/tmp/traces.ndjson');
     assert.equal(out.epicId, 10);
     assert.equal(out.storyId, 20);
-    assert.equal(out.taskId, 30);
     assert.equal(out.threshold, 2);
     assert.equal(typeof out.nowFn, 'function');
   });
 
-  it('defaults taskId to null when omitted', () => {
-    const { taskId, ...rest } = baseArgs();
-    const out = validateDetectorArgs(rest, { fnName: 'detectRework' });
-    assert.equal(out.taskId, null);
+  it('ignores a taskId like any other unknown key', () => {
+    const out = validateDetectorArgs(
+      { ...baseArgs(), taskId: 0 },
+      { fnName: 'detectRework' },
+    );
+    assert.equal(Object.hasOwn(out, 'taskId'), false);
   });
 
   it('defaults nowFn to a real ISO clock when omitted', () => {
@@ -175,17 +175,6 @@ describe('validateDetectorArgs() — full preamble (rework/retry shape)', () => 
     );
   });
 
-  it('throws RangeError for a non-positive taskId (when not null)', () => {
-    assert.throws(
-      () =>
-        validateDetectorArgs(
-          { ...baseArgs(), taskId: 0 },
-          { fnName: 'detectRework' },
-        ),
-      RangeError,
-    );
-  });
-
   it('throws RangeError for a negative threshold', () => {
     assert.throws(
       () =>
@@ -238,7 +227,7 @@ describe('validateDetectorArgs() — gated preamble (hotspot shape)', () => {
     assert.equal(out.epicId, 7);
     assert.equal(out.tracesPath, undefined);
     assert.equal(out.storyId, undefined);
-    assert.equal(out.taskId, undefined);
+    assert.equal(Object.hasOwn(out, 'taskId'), false);
     assert.equal(out.threshold, undefined);
     assert.equal(typeof out.nowFn, 'function');
   });

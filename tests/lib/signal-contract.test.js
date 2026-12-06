@@ -62,7 +62,6 @@ const diagnoseFriction = {
   ts: NOW,
   epicId: 4406,
   storyId: 4413,
-  taskId: null,
   category: 'Execution Error',
   emitter: { tool: 'diagnose-friction.js', command: 'npm test' },
   details: { errorPreview: 'SyntaxError: unexpected token' },
@@ -126,7 +125,6 @@ const traceBash = {
   emitter: { tool: 'Bash' },
   epicId: 4406,
   storyId: 4413,
-  taskId: null,
   phase: 'implement',
   details: {
     durationMs: 12,

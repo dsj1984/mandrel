@@ -8,12 +8,13 @@
 import { detectCollision } from '../../wave-runner/footprint.js';
 
 /**
+ * The predicate is the runtime's own `detectCollision`, never a reimplementation.
+ *
  * @param {ReturnType<typeof buildWaveTable>} waveTable
  * @param {Array<{ slug: string, title?: string, body?: string, spec?: string, changes?: Array }>} stories
- * @param {{ tempRoot?: string }} [options] Accepted for compatibility; unread.
  * @returns {Array<{ wave: number, slugs: [string, string], paths: string[], source: string, declaredBy: Record<string, string> }>}
  */
-export function predictWaveSerialisation(waveTable, stories, options = {}) {
+export function predictWaveSerialisation(waveTable, stories) {
   const bySlug = new Map(
     (Array.isArray(stories) ? stories : []).map((s) => [s.slug, s]),
   );
@@ -26,7 +27,7 @@ export function predictWaveSerialisation(waveTable, stories, options = {}) {
         const a = bySlug.get(members[i].slug);
         const b = bySlug.get(members[j].slug);
         if (!a || !b) continue;
-        const collision = detectCollision(a, b, options);
+        const collision = detectCollision(a, b);
         if (collision) {
           out.push({
             wave,

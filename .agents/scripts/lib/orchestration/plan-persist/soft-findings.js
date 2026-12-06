@@ -1,7 +1,7 @@
 import { Logger } from '../../Logger.js';
 import {
   CONFLICT_KINDS,
-  renderHardConflictError,
+  renderConflictMessage,
 } from '../ticket-validator-conflicts.js';
 
 /**
@@ -18,9 +18,7 @@ export function surfaceSoftConflictFindings(findings, tag = 'plan-persist') {
       `[${tag}] ${conflicts.length} soft cross-Story conflict finding(s) — review before approving the plan:`,
     );
     for (const finding of conflicts) {
-      Logger.warn(
-        `[${tag}] soft conflict: ${renderHardConflictError(finding)}`,
-      );
+      Logger.warn(`[${tag}] soft conflict: ${renderConflictMessage(finding)}`);
     }
   }
   if (advisories.length > 0) {
@@ -29,7 +27,7 @@ export function surfaceSoftConflictFindings(findings, tag = 'plan-persist') {
     );
     for (const finding of advisories) {
       Logger.warn(
-        `[${tag}] advisory (${finding.kind}): ${renderHardConflictError(finding)}`,
+        `[${tag}] advisory (${finding.kind}): ${renderConflictMessage(finding)}`,
       );
     }
   }
