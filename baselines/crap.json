@@ -3177,7 +3177,6 @@
       "<anon forcedTagCount/tags.filter(tag,n)#0>": 3,
       "<anon isBlank(line)#0>": 1,
       "<anon mergeTrim/map(line)#0>": 1,
-      "<anon mergeTrim/trimmed.blocks.find(k)#0>": 1,
       "assemble": 2,
       "dropTrailingBlank": 3,
       "forcedTagCount": 1,
