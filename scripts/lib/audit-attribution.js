@@ -16,14 +16,6 @@
  * the same audit, evaluated against the pull request's merge base.
  *
  * It buys legibility, never permission — see `attributionExitCode`.
- *
- * The comparison is **per advisory**, not per exit code. Reading only "did the
- * base audit fail too" collapses the case a busy repository meets most: a base
- * that is already red for advisory A, and a diff that adds advisory B. That
- * answered `pre-existing` — a true statement about A, and a misleading one
- * about the branch, because the author was told their diff was innocent while
- * it was carrying B. Diffing advisory ids at or above `high` reports both
- * facts separately: B introduced, A pre-existing.
  */
 
 // The per-advisory machinery lives next door and is re-exported here, so this

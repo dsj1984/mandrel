@@ -192,7 +192,7 @@ jobs:
           exit 1
 
   ruleset-drift:
-    # Story #5866: `.github/ruleset.json` is a snapshot, not enforcement. A
+    # `.github/ruleset.json` is a snapshot, not enforcement. A
     # context added to CI and to the snapshot but never to the live ruleset
     # stops gating merges with no signal anywhere, so diff the two nightly and
     # file the same kind of reusable tracking issue as the job above.

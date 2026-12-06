@@ -2,20 +2,6 @@
  * knip-config-resolver.js — resolve a repository's knip configuration the way
  * knip itself would, and hand back its declared entry patterns.
  *
- * Split out of `knip-entry-sync.js` (Story #5039) because these are two
- * concerns that change for different reasons: *what knip's config says* tracks
- * knip's own releases, while *which CLIs something invokes* tracks this
- * repository's callers. Keeping them in one file also pushed that module's
- * maintainability index below its floor.
- *
- * Why not read the file ourselves: #5026 hardcoded
- * `JSON.parse(<root>/knip.json)`, so all seven of knip's other config
- * locations plus `package.json#knip` resolved to ENOENT and failed the gate
- * closed. That made it unusable in exactly the repositories that adopt the
- * shared `knip.base.json` — knip 6 has no root-level `extends`, so inheriting
- * the base means spreading it inside a TypeScript module, which a static
- * `knip.json` structurally cannot express.
- *
  * Going through `createOptions` also drops the assumption that `entry` is
  * *statically declared*. A config may build the array programmatically, so
  * even a purpose-built `knip.config.ts` parser would read the wrong thing;
@@ -40,10 +26,7 @@ function importKnipSession() {
 /**
  * Collect every declared entry pattern from a resolved knip configuration.
  *
- * Entries live in two places and #5026 read only the first. A pnpm-workspace
- * config — the shape that made this gate unusable in `Beestera/swarm-os` —
- * declares them per workspace, so a config with no top-level `entry` at all is
- * still fully enumerated. A named workspace's patterns are workspace-relative
+ * A named workspace's patterns are workspace-relative
  * and are joined to the workspace name; the root workspace (`.`) is already
  * repo-relative. A leading `!` is knip's *negation* marker (as opposed to the
  * trailing production marker) and stays at the front of the pattern rather

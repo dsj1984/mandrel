@@ -1,6 +1,6 @@
 /**
- * Filter agent-cost rows and summarise them by agentType × effort × model
- * (Story #5607). Pure functions over the rows `read-transcripts.js` builds.
+ * Filter agent-cost rows and summarise them by agentType × effort × model.
+ * Pure functions over the rows `read-transcripts.js` builds.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -42,10 +42,6 @@ export function filterRows(rows, filters = {}) {
   });
 }
 
-/**
- * @param {number[]} values
- * @returns {number|null}
- */
 function median(values) {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -57,9 +53,6 @@ function median(values) {
 
 /**
  * Nearest-rank p90.
- *
- * @param {number[]} values
- * @returns {number|null}
  */
 function p90(values) {
   if (values.length === 0) return null;
@@ -67,16 +60,11 @@ function p90(values) {
   return sorted[Math.max(0, Math.ceil(0.9 * sorted.length) - 1)];
 }
 
-/**
- * @param {number[]} values
- */
 function stats(values) {
   return { median: median(values), p90: p90(values) };
 }
 
 /**
- * Group rows by `(agentType, primary effort, primary model)`.
- *
  * @param {import('./read-transcripts.js').CostRow[]} rows
  */
 export function summarize(rows) {
@@ -136,7 +124,7 @@ export function summarize(rows) {
 
 /**
  * One entry per non-null storyId: row count, token and wall sums, the landed
- * diff (Story #5766) and tokens per changed line. Sorted by storyId
+ * diff and tokens per changed line. Sorted by storyId
  * descending.
  *
  * @param {Array<import('./read-transcripts.js').CostRow & {
@@ -155,7 +143,6 @@ function summarizePerStory(rows) {
 }
 
 /**
- * @param {number} storyId
  * @param {Parameters<typeof summarizePerStory>[0]} storyRows
  */
 function perStoryEntry(storyId, storyRows) {
@@ -172,39 +159,26 @@ function perStoryEntry(storyId, storyRows) {
 }
 
 /**
- * @param {number} totalTokens
  * @param {import('./delivered-diff.js').DeliveredDiff|null} delivered
- * @returns {number|null}
  */
 function perChangedLine(totalTokens, delivered) {
   const changed = delivered ? delivered.insertions + delivered.deletions : 0;
   return changed > 0 ? totalTokens / changed : null;
 }
 
-/**
- * @param {number[]} values
- */
 function sum(values) {
   return values.reduce((acc, v) => acc + v, 0);
 }
 
-/**
- * @param {number|null} n
- */
 function fmt(n) {
   return n == null ? '—' : Math.round(n).toLocaleString('en-US');
 }
 
-/**
- * @param {number|null} ms
- */
 function fmtSeconds(ms) {
   return ms == null ? '—' : `${(ms / 1000).toFixed(1)}s`;
 }
 
 /**
- * Render the summary as Markdown.
- *
  * @param {ReturnType<typeof summarize>} summary
  * @param {{ projectDirs: string[], filters: object, skippedLines: number,
  *   base?: string }} context
@@ -245,7 +219,6 @@ export function renderSummaryMarkdown(summary, context) {
  * The `## Per Story` table; `—` where the Story has no landed commit.
  *
  * @param {ReturnType<typeof summarizePerStory>} perStory
- * @returns {string[]}
  */
 function renderPerStoryTable(perStory) {
   const lines = [
@@ -261,7 +234,6 @@ function renderPerStoryTable(perStory) {
 
 /**
  * @param {ReturnType<typeof perStoryEntry>} s
- * @returns {string}
  */
 function perStoryLine(s) {
   const d = s.delivered;

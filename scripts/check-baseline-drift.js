@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // scripts/check-baseline-drift.js — scheduled full-scope baseline
-// drift check (Story #4776).
+// drift check.
 //
 // The three per-PR enforcement sites (close-validation, pre-push, CI) are all
 // diff-scoped: they compare the files a branch touched against their committed
@@ -33,7 +33,7 @@
 
 // Fail-fast if the framework's runtime deps are not installed — must be the
 // first import so the check runs before any third-party-importing sibling
-// module is evaluated (Story #3432).
+// module is evaluated.
 import '../.agents/scripts/lib/runtime-deps/ensure-installed.js';
 import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 import {
@@ -68,7 +68,6 @@ commit the result with a \`baseline-refresh:\` tagged subject (non-empty body).`
  * Parse the CLI surface. Unknown flags are rejected so a typo'd `--gate`
  * cannot silently widen a scheduled job's scope.
  *
- * @param {string[]} argv
  * @returns {{ kinds: string[], tolerance: number|null, json: boolean, requireScored: boolean }}
  */
 export function parseArgs(argv = []) {
@@ -130,7 +129,6 @@ export function parseArgs(argv = []) {
  * ratcheted entry point, and this is the branch's natural home anyway.
  *
  * @param {{ results?: Array<{ kind: string, skipped?: string }> }} run
- * @param {boolean} requireScored  Whether `--require-scored` was passed.
  * @returns {string|null} the operator-facing failure note, or null.
  */
 function requireScoredFailure(run, requireScored) {
@@ -183,9 +181,8 @@ export async function runCheckBaselineDrift({
  * `process.exit()` — this CLI prints one row per drifted baseline entry
  * full-scope, so its report is exactly the kind of payload that outgrows the
  * 64 KiB pipe buffer under a `| tee`. `process.exit()` terminates before a
- * queued async pipe write drains, silently truncating it (Story #4783, the
- * same defect `check-baselines.js` carried). Handing the code back lets
- * `runAsCli`'s `propagateExitCode` path settle it through
+ * queued async pipe write drains, silently truncating it. Handing the code
+ * back lets `runAsCli`'s `propagateExitCode` path settle it through
  * `settleCli`/`flushStdio` instead. The 0/1/2 contract documented at the top
  * of this file is unchanged — only *when* the process leaves is.
  *

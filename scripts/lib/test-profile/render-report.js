@@ -3,7 +3,6 @@ import { selectSlowestEntries } from './parse-tap.js';
 /**
  * @param {import('./parse-tap.js').TapProfile} profile
  * @param {{ topN?: number, wallDurationMs?: number | null }} [opts]
- * @returns {string}
  */
 export function renderProfileReport(profile, opts = {}) {
   const topN = opts.topN ?? 20;

@@ -13,10 +13,6 @@
  * catching drift at commit time prevents shipping a `package.json` bump with
  * a stale manifest entry.
  *
- * Under npm distribution `package.json` is the single source of truth for the
- * framework version; the legacy plaintext version marker is retired, so this
- * gate no longer cross-checks it.
- *
  * This script intentionally lives outside `.agents/` because it is specific
  * to this repository's release process — the `.agents/` tree is distributed
  * to consumer projects and should only contain protocol tooling that is

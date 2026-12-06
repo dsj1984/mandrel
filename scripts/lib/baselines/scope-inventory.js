@@ -1,6 +1,4 @@
-// scripts/lib/baselines/scope-inventory.js
-//
-// Story #5012 — the ONE in-scope file inventory the honesty surface reads.
+// the ONE in-scope file inventory the honesty surface reads.
 //
 // A ratchet gate can be green while measuring almost nothing: nothing checks
 // that a committed baseline's row set still describes the tree it claims to
@@ -84,7 +82,6 @@ export const KIND_SCOPE_POLICY = Object.freeze({
   }),
 });
 
-/** Every kind the honesty surface knows about, in report order. */
 export const SCOPE_KINDS = Object.freeze(Object.keys(KIND_SCOPE_POLICY));
 
 /**
@@ -92,7 +89,6 @@ export const SCOPE_KINDS = Object.freeze(Object.keys(KIND_SCOPE_POLICY));
  * module has never heard of has no scope model, and inventing one would be the
  * phantom-row failure above with extra steps.
  *
- * @param {string} kind
  * @returns {readonly string[]}
  */
 export function directionsFor(kind) {
@@ -103,9 +99,6 @@ export function directionsFor(kind) {
  * The row field `kind` keys on — `path` for the file-keyed kinds, `bundle`
  * for bundle-size. Mirrors `kinds/<kind>.js#keyField`;
  * kept here so a caller can classify without importing the kernel.
- *
- * @param {string} kind
- * @returns {string}
  */
 export function keyFieldFor(kind) {
   return KIND_SCOPE_POLICY[kind]?.keyField ?? 'path';
@@ -114,15 +107,11 @@ export function keyFieldFor(kind) {
 /**
  * True when `kind` keys its rows on a repo-relative file path, so a directory
  * walk can be compared against its row set at all.
- *
- * @param {string} kind
- * @returns {boolean}
  */
 export function isFileKeyed(kind) {
   return keyFieldFor(kind) === 'path' && Object.hasOwn(KIND_SCOPE_POLICY, kind);
 }
 
-/** Glob metacharacters that end a pattern's literal prefix. */
 const GLOB_META = /[*?[\]{}!+@()]/;
 
 /**

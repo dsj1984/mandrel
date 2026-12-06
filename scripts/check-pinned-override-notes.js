@@ -52,9 +52,7 @@ export function parseArgs(argv) {
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{ readPackage?: (cwd: string) => object, logger?: object }} [deps]
- * @returns {number} process exit code
  */
 export function runCheck(argv = process.argv, deps = {}) {
   const { readPackage = defaultReadPackage, logger = Logger } = deps;
