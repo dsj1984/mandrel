@@ -126,6 +126,13 @@ describe('spliceRegion — in-place rewrite', () => {
 });
 
 describe('generate-config-docs CLI --check', () => {
+  const liveDocPath = path.join(
+    repoRoot,
+    '.agents',
+    'docs',
+    'configuration.md',
+  );
+
   it('exits 0 against the live .agents/docs/configuration.md (already up to date)', () => {
     const res = spawnSync(process.execPath, [bin, '--check'], {
       cwd: repoRoot,
@@ -138,34 +145,53 @@ describe('generate-config-docs CLI --check', () => {
     );
   });
 
-  it('exits non-zero with a regenerate hint when the doc is doctored', () => {
-    const docPath = path.join(repoRoot, '.agents', 'docs', 'configuration.md');
-    const original = readFileSync(docPath, 'utf8');
-    const beginIdx = original.indexOf(REGION_BEGIN);
-    assert.ok(beginIdx !== -1, 'expected REGION_BEGIN marker in the live doc');
+  function checkSandboxDoc(content) {
     const sandboxDir = makeTempDir('gen-config-docs-');
     try {
-      const doctored = original.replace(
-        REGION_BEGIN,
-        `${REGION_BEGIN}\n\n_doctored line_\n`,
-      );
-      writeFileSync(docPath, doctored, 'utf8');
-      try {
-        const res = spawnSync(process.execPath, [bin, '--check'], {
-          cwd: repoRoot,
-          encoding: 'utf8',
-        });
-        assert.notEqual(res.status, 0, 'expected non-zero exit on stale doc');
-        assert.match(
-          res.stderr,
-          /drifted from the runtime schema[\s\S]*regenerate/i,
-          `expected regenerate hint in stderr; got: ${res.stderr}`,
-        );
-      } finally {
-        writeFileSync(docPath, original, 'utf8');
-      }
+      const copy = path.join(sandboxDir, 'configuration.md');
+      writeFileSync(copy, content, 'utf8');
+      return spawnSync(process.execPath, [bin, '--check', '--doc', copy], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      });
     } finally {
       rmSync(sandboxDir, { recursive: true, force: true });
     }
+  }
+
+  it('exits 0 for an up-to-date copy passed via --doc', () => {
+    const res = checkSandboxDoc(readFileSync(liveDocPath, 'utf8'));
+    assert.equal(
+      res.status,
+      0,
+      `expected exit 0; got ${res.status}; stderr=${res.stderr}`,
+    );
+  });
+
+  it('exits non-zero with a regenerate hint when the --doc copy is doctored', () => {
+    const original = readFileSync(liveDocPath, 'utf8');
+    assert.ok(
+      original.includes(REGION_BEGIN),
+      'expected REGION_BEGIN marker in the live doc',
+    );
+    const res = checkSandboxDoc(
+      original.replace(REGION_BEGIN, `${REGION_BEGIN}\n\n_doctored line_\n`),
+    );
+    assert.notEqual(res.status, 0, 'expected non-zero exit on stale doc');
+    assert.match(
+      res.stderr,
+      /drifted from the runtime schema[\s\S]*regenerate/i,
+      `expected regenerate hint in stderr; got: ${res.stderr}`,
+    );
+  });
+
+  it('blames the --doc file, not the tracked doc, for a lone region marker', () => {
+    const res = checkSandboxDoc(`# Doc\n${REGION_BEGIN}\n`);
+    assert.notEqual(res.status, 0, 'expected non-zero exit on a lone marker');
+    assert.match(res.stderr, /Only one region marker present/);
+    assert.ok(
+      !res.stderr.includes(liveDocPath),
+      `stderr must not name the tracked doc; got: ${res.stderr}`,
+    );
   });
 });

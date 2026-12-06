@@ -150,6 +150,26 @@ describe('providers/github/request-helpers — paginateRest', () => {
     assert.equal(gh.calls.length, 3);
   });
 
+  it('stopWhen ends the read after the page it accepts, seeing the rows held', async () => {
+    const fullPage = new Array(100).fill(0).map((_, i) => ({ id: i + 1 }));
+    const gh = makeFakeGh([fullPage, fullPage, fullPage]);
+    const seen = [];
+    const items = await paginateRest(gh, '/s', {
+      pageCap: 2,
+      onRetry: () => {},
+      stopWhen: (batch, held) => {
+        seen.push([batch.length, held.length]);
+        return held.length >= 200;
+      },
+    });
+    assert.equal(items.length, 200);
+    assert.deepEqual(seen, [
+      [100, 100],
+      [100, 200],
+    ]);
+    assert.equal(gh.calls.length, 2);
+  });
+
   it('uses DEFAULT_PAGE_CAP and DEFAULT_PER_PAGE when opts omit them', async () => {
     // The defaults are positive integers — sanity-check them so a future
     // refactor that accidentally zeros them out is caught here.

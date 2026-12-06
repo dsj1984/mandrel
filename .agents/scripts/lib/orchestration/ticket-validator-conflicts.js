@@ -25,7 +25,7 @@ function normalizeStoryBody(story) {
  *
  * @typedef {object} SharedEditorFinding
  * @property {'shared-editor'} kind
- * @property {'hard'|'soft'}   severity
+ * @property {'soft'}          severity
  * @property {string}          path
  * @property {string[]}        storySlugs
  *
@@ -59,7 +59,7 @@ function indexProducers(stories) {
   const producers = new Map();
   for (const story of stories) {
     for (const path of collectStoryProducerPaths(story)) {
-      const entry = { storySlug: storySlugOf(story), taskSlug: story.slug };
+      const entry = { storySlug: storySlugOf(story) };
       const existing = producers.get(path);
       if (existing) existing.push(entry);
       else producers.set(path, [entry]);
@@ -152,7 +152,7 @@ export function conflictFindingKey(finding) {
 /** SSOT for which finding kinds are cross-Story conflicts. */
 export const CONFLICT_KINDS = Object.freeze(new Set(['shared-editor']));
 
-export function renderHardConflictError(finding) {
+export function renderConflictMessage(finding) {
   if (finding.kind === 'shared-editor') {
     const stories = finding.storySlugs.map((s) => `"${s}"`).join(', ');
     return `Shared-editor conflict: "${finding.path}" is written by ${finding.storySlugs.length} concurrent Stories (${stories}). Add depends_on chains between them or split the edits into a dedicated late-wave wiring Story.`;

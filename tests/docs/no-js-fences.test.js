@@ -9,32 +9,61 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 const TARGETS = ['.agents/workflows/helpers/deliver-story.md'];
 
-const JS_FENCE_RE = /^```(js|javascript)\b/m;
+const JS_FENCE_RE = /^\s*```(js|javascript)\b/;
+
+/**
+ * Fence openers tagged js/javascript, as `{ line, text }` with `line` the
+ * 1-based line on disk. HTML comments are blanked, newlines kept.
+ */
+function findJsFences(markdown) {
+  return markdown
+    .replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '))
+    .split('\n')
+    .flatMap((text, i) =>
+      JS_FENCE_RE.test(text) ? [{ line: i + 1, text: text.trim() }] : [],
+    );
+}
+
+test('findJsFences: flags indented and unindented js / javascript openers', () => {
+  const md = [
+    '# Title',
+    '```js',
+    '```',
+    '   ```javascript',
+    '   ```',
+    '```json',
+    '```',
+    '```jsx',
+    '```',
+    '```bash',
+    '```',
+  ].join('\n');
+  assert.deepStrictEqual(findJsFences(md), [
+    { line: 2, text: '```js' },
+    { line: 4, text: '```javascript' },
+  ]);
+});
+
+test('findJsFences: ignores a fence inside an HTML comment', () => {
+  const md = ['<!--', '```js', 'x()', '```', '-->', 'prose'].join('\n');
+  assert.deepStrictEqual(findJsFences(md), []);
+});
+
+test('findJsFences: reports the on-disk line after a multi-line HTML comment', () => {
+  const md = ['<!-- one', 'two', 'three -->', '', '```js', '```'].join('\r\n');
+  assert.deepStrictEqual(findJsFences(md), [{ line: 5, text: '```js' }]);
+});
 
 for (const relPath of TARGETS) {
   test(`no JS code fences in ${relPath}`, () => {
-    const absPath = path.join(REPO_ROOT, relPath);
-    const body = readFileSync(absPath, 'utf8');
-
-    // Strip <!-- ... --> HTML comments before scanning so an intentional
-    // narrative comment near a fence-mention does not falsely match.
-    const stripped = body.replace(/<!--[\s\S]*?-->/g, '');
-
-    const match = stripped.match(JS_FENCE_RE);
-    assert.strictEqual(
-      match,
-      null,
-      `${relPath} contains a fenced \`\`\`${match?.[1]} block — these MDs must reference CLIs only.`,
+    const body = readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
+    const offenders = findJsFences(body).map(
+      (o) => `${relPath}:${o.line} starts a JS fence (\`${o.text}\`)`,
     );
-
-    const lines = stripped.split(/\r?\n/);
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
-      if (/^\s*```(js|javascript)\b/.test(line)) {
-        assert.fail(
-          `${relPath}:${i + 1} starts a JS fence (\`${line.trim()}\`).`,
-        );
-      }
-    }
+    assert.deepStrictEqual(
+      offenders,
+      [],
+      'These MDs must reference CLIs only.',
+    );
   });
 }

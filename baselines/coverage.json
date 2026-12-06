@@ -4011,6 +4011,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/util/file-lock.js",
+      "lines": 96.95,
+      "branches": 93.94,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/util/glob-match.js",
       "lines": 100,
       "branches": 91.3,

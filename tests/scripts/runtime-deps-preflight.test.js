@@ -164,6 +164,93 @@ describe('checkRuntimeDeps', () => {
     assert.deepEqual(mismatched, []);
   });
 
+  describe('0.x ranges', () => {
+    const probe = (range, resolved) =>
+      checkRuntimeDeps({
+        required: ['p'],
+        resolve: (s) => `/resolved/${s}`,
+        ranges: { p: range },
+        readVersion: () => resolved,
+      }).mismatched;
+
+    it('reports a resolved version on another 0.y line', () => {
+      assert.deepEqual(probe('^0.1.0', '0.2.3'), [
+        { name: 'p', required: '^0.1.0', resolved: '0.2.3' },
+      ]);
+      assert.deepEqual(probe('^0.2.1', '0.1.1'), [
+        { name: 'p', required: '^0.2.1', resolved: '0.1.1' },
+      ]);
+      assert.equal(probe('^0.1.0', '1.0.0').length, 1, '0.x against a major');
+      assert.equal(
+        probe('^0.1.0', '0.10.0').length,
+        1,
+        'minor is not a prefix',
+      );
+    });
+
+    it('admits a resolved version on the declared line', () => {
+      assert.deepEqual(probe('^0.1.0', '0.1.9'), [], 'above the patch');
+      assert.deepEqual(probe('^0.2.1', '0.2.0'), [], 'below the patch');
+      assert.deepEqual(probe('~0.2.1', '0.2.5'), [], 'tilde');
+      assert.deepEqual(probe('0.2.1', '0.2.5'), [], 'bare exact');
+      assert.deepEqual(probe('^0.2', '0.2.5'), [], 'no patch');
+      assert.deepEqual(probe('^0.0.3', '0.0.9'), [], '0.0 line');
+    });
+
+    it('stays silent on a 0 major whose minor is not numeric', () => {
+      for (const range of ['0.x', '^0.x', '0.*', '^0.1.0 || 0.x']) {
+        assert.deepEqual(probe(range, '0.5.0'), [], `range ${range}`);
+      }
+      assert.deepEqual(probe('^0.1.0', '0.x'), [], 'resolved 0.x');
+      assert.deepEqual(probe('^0.1.0', '0.'), [], 'resolved 0.');
+    });
+
+    it('admits either line of a union mixing 0.x with a major', () => {
+      const range = '^0.2.1 || ^1.0.0';
+      assert.deepEqual(probe(range, '0.2.4'), [], '0.x alternative');
+      assert.deepEqual(probe(range, '1.3.0'), [], 'major alternative');
+      assert.equal(probe(range, '0.1.1').length, 1, 'other 0.y line');
+      assert.equal(probe(range, '0.3.0').length, 1, 'between the two');
+      assert.equal(probe(range, '2.0.0').length, 1, 'major above');
+    });
+
+    it('enforces the shipped 0.x ranges at the minor line', () => {
+      const { dependencies } = loadRuntimeDepsManifest();
+      // Each package: the version its range declares, then an older published
+      // release on another 0.y line.
+      const shipped = {
+        'escomplex-plugin-metrics-module': ['0.1.0', '0.0.13'],
+        'escomplex-plugin-syntax-babylon': ['0.1.0', '0.0.13'],
+        'typhonjs-ast-walker': ['0.2.1', '0.1.1'],
+        'typhonjs-escomplex-commons': ['0.1.1', '0.0.16'],
+      };
+      assert.deepEqual(
+        Object.keys(dependencies).filter((d) =>
+          dependencies[d].startsWith('^0.'),
+        ),
+        Object.keys(shipped),
+        'every shipped 0.x range is covered',
+      );
+      const run = (pick) =>
+        checkRuntimeDeps({
+          required: Object.keys(shipped),
+          resolve: (s) => `/resolved/${s}`,
+          ranges: dependencies,
+          readVersion: (dep) => shipped[dep][pick],
+        }).mismatched;
+
+      assert.deepEqual(run(0), [], 'declared versions');
+      assert.deepEqual(
+        run(1),
+        Object.entries(shipped).map(([name, [, resolved]]) => ({
+          name,
+          required: dependencies[name],
+          resolved,
+        })),
+      );
+    });
+  });
+
   it('probes the bare specifier before the manifest subpath', () => {
     const seen = [];
     isResolvable('some-pkg', (s) => {
@@ -184,7 +271,8 @@ describe('formatMismatchedDepsMessage', () => {
     assert.match(msg, /@babel\/parser: need \^7\.29\.3, resolved 8\.0\.5/);
     assert.match(msg, /\/consumer/);
     // The remedy is a pin, not an install — the package is already there.
-    assert.match(msg, /Pin a/);
+    assert.match(msg, /Pin a\s+compatible version/);
+    assert.doesNotMatch(msg, /\bmajor\b/i);
     assert.doesNotMatch(msg, /npm install/);
   });
 });

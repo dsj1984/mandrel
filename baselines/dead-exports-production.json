@@ -721,10 +721,6 @@
     },
     {
       "file": ".agents/scripts/lib/gh-exec.js",
-      "symbol": "GhExecTimeoutError"
-    },
-    {
-      "file": ".agents/scripts/lib/gh-exec.js",
       "symbol": "GhGraphqlError"
     },
     {
@@ -796,10 +792,6 @@
       "symbol": "ACCEPTANCE_NA"
     },
     {
-      "file": ".agents/scripts/lib/label-constants.js",
-      "symbol": "PLANNING_HEALTHCHECK_WAIVED"
-    },
-    {
       "file": ".agents/scripts/lib/Logger.js",
       "symbol": "setLevel"
     },
@@ -862,10 +854,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
       "symbol": "hasLegacyChangeBullets"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes-ff.js",
-      "symbol": "isWorktreeLockFailure"
     },
     {
       "file": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes-ff.js",
@@ -1594,10 +1582,6 @@
     {
       "file": ".agents/scripts/lib/workspace-provisioner.js",
       "symbol": "verify"
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/bootstrapper.js",
-      "symbol": "*"
     },
     {
       "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",

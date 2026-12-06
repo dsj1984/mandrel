@@ -8,28 +8,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  remoteBaseRef,
   resolveSharedBaseRef,
   unresolvedBaseReviewOutcome,
 } from '../../../.agents/scripts/lib/orchestration/review-base-ref.js';
 
 const found = { status: 0, stdout: 'deadbeefdeadbeef\n', stderr: '' };
 const missing = { status: 1, stdout: '', stderr: '' };
-
-describe('remoteBaseRef', () => {
-  it('qualifies a bare branch name and passes an already-qualified one through', () => {
-    assert.equal(remoteBaseRef('main'), 'origin/main');
-    assert.equal(remoteBaseRef('  trunk  '), 'origin/trunk');
-    assert.equal(remoteBaseRef('origin/main'), 'origin/main');
-  });
-
-  it('returns null for input that cannot name a ref', () => {
-    assert.equal(remoteBaseRef(''), null);
-    assert.equal(remoteBaseRef('   '), null);
-    assert.equal(remoteBaseRef(undefined), null);
-    assert.equal(remoteBaseRef(42), null);
-  });
-});
 
 describe('resolveSharedBaseRef', () => {
   it('resolves the remote-tracking ref when git can verify it', () => {

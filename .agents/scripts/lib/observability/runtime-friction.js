@@ -91,7 +91,6 @@ export async function emitRuntimeFriction({
     ts: new Date().toISOString(),
     epicId: positiveIntOrNull(epicId),
     storyId: sid,
-    taskId: null,
     category: category.trim(),
     emitter: { tool: tool || 'runtime-friction' },
     details: details && typeof details === 'object' ? details : {},

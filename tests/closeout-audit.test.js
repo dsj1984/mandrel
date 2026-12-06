@@ -242,42 +242,107 @@ describe('closeout-audit core', () => {
 
 describe('closeout-audit scope', () => {
   const now = Date.parse('2026-11-10T12:00:00Z');
+  const pr = (ref, merged_at, updated_at = merged_at) => ({
+    head: { ref },
+    merged_at,
+    updated_at,
+  });
   const rows = [
-    { headRefName: 'story-1', mergedAt: '2026-11-10T01:00:00Z' },
-    { headRefName: 'story-2', mergedAt: '2026-11-08T01:00:00Z' },
-    { headRefName: 'story-3-fix', mergedAt: '2026-11-10T01:00:00Z' },
-    { headRefName: 'feature/story-4', mergedAt: '2026-11-10T01:00:00Z' },
-    { headRefName: 'story-1', mergedAt: '2026-11-10T02:00:00Z' },
+    pr('story-1', '2026-11-10T02:00:00Z'),
+    pr('story-1', '2026-11-10T01:00:00Z'),
+    pr('story-3-fix', '2026-11-10T01:00:00Z'),
+    pr('feature/story-4', '2026-11-10T01:00:00Z'),
+    pr('story-6', null, '2026-11-10T00:30:00Z'),
+    pr('story-2', '2026-11-08T01:00:00Z'),
   ];
 
+  /** A `gh.api` over `listing`, sliced by the requested `page`. */
+  function pagedGh(listing, { failOnPage } = {}) {
+    const gh = {
+      endpoints: [],
+      async api({ endpoint }) {
+        gh.endpoints.push(endpoint);
+        const page = Number(/[?&]page=(\d+)/.exec(endpoint)[1]);
+        if (failOnPage === page) throw new Error('gh: HTTP 404');
+        return {
+          stdout: JSON.stringify(listing.slice((page - 1) * 100, page * 100)),
+        };
+      },
+    };
+    return gh;
+  }
+
+  /** `count` Story PRs, ids from 1, merged one minute apart going back. */
+  const minutely = (count) =>
+    Array.from({ length: count }, (_, i) =>
+      pr(`story-${i + 1}`, new Date(now - (i + 1) * 60_000).toISOString()),
+    );
+
   it('AC-2: only exact story-<id> heads merged inside the window', async () => {
-    const gh = { pr: { list: async () => rows } };
     const ids = (sinceHours) =>
-      listMergedStoryIds({ gh, baseBranch: 'main', sinceHours, nowMs: now });
+      listMergedStoryIds({
+        gh: pagedGh(rows),
+        baseBranch: 'main',
+        sinceHours,
+        nowMs: now,
+      });
     assert.deepEqual(await ids(24), [1]);
     assert.deepEqual(await ids(72), [1, 2]);
   });
 
-  it('lists merged PRs against the base branch', async () => {
-    let flags;
-    const list = async (f) => {
-      flags = f;
-      return rows;
-    };
-    const gh = { pr: { list } };
+  it('reads closed PRs on the base branch over REST, newest update first', async () => {
+    const gh = pagedGh(rows);
+    await listMergedStoryIds({
+      gh,
+      baseBranch: 'release/1.x',
+      sinceHours: 24,
+      nowMs: now,
+    });
+    assert.deepEqual(gh.endpoints, [
+      'repos/{owner}/{repo}/pulls?state=closed&base=release%2F1.x&sort=updated&direction=desc&page=1&per_page=100',
+    ]);
+  });
+
+  it('returns every Story merged in a window of several pages, then stops paging', async () => {
+    // 2h window = 120 in-window PRs; 400 are listed, so page 2 ends past it.
+    const gh = pagedGh(minutely(400));
+    const ids = await listMergedStoryIds({
+      gh,
+      baseBranch: 'main',
+      sinceHours: 2,
+      nowMs: now,
+    });
+    assert.deepEqual(
+      ids,
+      Array.from({ length: 120 }, (_, i) => i + 1),
+    );
+    assert.equal(gh.endpoints.length, 2);
+  });
+
+  it('keeps paging while a full page still ends inside the window', async () => {
+    const gh = pagedGh(minutely(250));
     const ids = await listMergedStoryIds({
       gh,
       baseBranch: 'main',
       sinceHours: 24,
       nowMs: now,
     });
-    assert.deepEqual(ids, [1]);
-    assert.deepEqual(flags.slice(0, 4), [
-      '--state',
-      'merged',
-      '--base',
-      'main',
-    ]);
+    assert.equal(ids.length, 250);
+    assert.equal(gh.endpoints.length, 3);
+  });
+
+  it('rejects, with no partial result, when a later page fails', async () => {
+    const gh = pagedGh(minutely(250), { failOnPage: 2 });
+    await assert.rejects(
+      listMergedStoryIds({
+        gh,
+        baseBranch: 'main',
+        sinceHours: 24,
+        nowMs: now,
+      }),
+      /HTTP 404/,
+    );
+    assert.equal(gh.endpoints.length, 2);
   });
 });
 

@@ -195,7 +195,7 @@ describe("nativeChildReader — the expansion path's native reader", () => {
     const calls = [];
     return {
       calls,
-      _getNativeSubIssues: async (parentNodeId, parentId) => {
+      getNativeSubIssues: async (parentNodeId, parentId) => {
         calls.push({ parentNodeId, parentId });
         if (typeof parentNodeId !== 'string' || parentNodeId === '') {
           throw new Error(

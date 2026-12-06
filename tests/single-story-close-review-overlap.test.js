@@ -26,6 +26,7 @@ import {
   startHeldReview,
 } from '../.agents/scripts/lib/orchestration/single-story-close/review-overlap.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -827,30 +828,11 @@ function fakeConfig() {
   };
 }
 
-function makeFakeGh(events) {
-  const handle = async (args) => {
-    events.push(`gh ${args[1]}`);
-    if (args[1] === 'list') return [];
-    if (args[1] === 'create') {
-      return { stdout: `${PR_URL}\n`, stderr: '', code: 0 };
-    }
-    if (args[1] === 'merge') return { stdout: '', stderr: '', code: 0 };
-    throw new Error(`unexpected gh: ${args.join(' ')}`);
-  };
-  return {
-    pr: {
-      list: (flags = [], fields) =>
-        handle(['pr', 'list', ...flags, '--json', (fields ?? []).join(',')]),
-      create: (flags = []) => handle(['pr', 'create', ...flags]),
-      merge: (id, flags = []) => handle(['pr', 'merge', String(id), ...flags]),
-    },
-  };
-}
-
 function mockCollaborators(t, { gitSpawn, runCloseValidation }) {
   t.mock.module(GIT_UTILS_URL, {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
+      isStoryBranch: (name) => /^story-\d+$/.test(name),
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
@@ -897,7 +879,13 @@ function closeArgs({ recorder, events, runCodeReview, ...rest }) {
     noWaitForMerge: true,
     injectedProvider: recorder.provider,
     injectedConfig: fakeConfig(),
-    injectedGh: makeFakeGh(events),
+    injectedGh: makeFakeGh((args) => {
+      events.push(`gh ${args[1]}`);
+      if (args[1] === 'list') return [];
+      if (args[1] === 'create') return `${PR_URL}\n`;
+      if (args[1] === 'merge') return '';
+      throw new Error(`unexpected gh: ${args.join(' ')}`);
+    }),
     injectedRunCodeReview: runCodeReview,
     ...rest,
   };

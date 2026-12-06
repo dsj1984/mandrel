@@ -10,7 +10,7 @@
  */
 
 import { rm } from 'node:fs/promises';
-import { getPaths, PROJECT_ROOT } from '../../config-resolver.js';
+import { PROJECT_ROOT } from '../../config-resolver.js';
 import { publishPlanChanges } from '../../coordination/lifecycle.js';
 import { Logger } from '../../Logger.js';
 import { sweepTempRetention } from '../../temp-retention.js';
@@ -538,9 +538,7 @@ export async function runPlanPersist({
 
   // The dispatcher's own predicate over the assembled bodies, so a draft it
   // would serialize is refused here rather than promised as parallel.
-  const waveCollisions = assertNoWaveCollisions(waveTable, stories, {
-    tempRoot: getPaths(config).tempRoot,
-  });
+  const waveCollisions = assertNoWaveCollisions(waveTable, stories);
 
   const rewrite = await resolveRewrite(
     {
@@ -577,7 +575,6 @@ export async function runPlanPersist({
       freshness,
       healthcheck: { skipped: true },
       waveTable,
-      mode: 'stories',
       planMetricsLine,
       stories: created,
       conflictFindings: assembledConflicts,

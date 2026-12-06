@@ -4,6 +4,7 @@
  * operator-recovery class only — the `agent::blocked` flip; all best-effort.
  */
 
+import { tempRootFrom } from '../../../config/temp-paths.js';
 import { recoveryOf } from '../../block-class-recovery.js';
 import { writeCiDigest } from '../../ci-rerun-guard.js';
 import {
@@ -129,7 +130,7 @@ export async function recordRed(ctx, probe, failures, run = null) {
       prNumber,
       prRef: String(prNumber),
       failures,
-      tempRoot: config?.project?.paths?.tempRoot ?? 'temp',
+      tempRoot: tempRootFrom(config),
       cwd,
       headSha: probe?.headSha ?? null,
       disarmFn: () => disarmAutoMergeFn({ prNumber, gh, progress }),

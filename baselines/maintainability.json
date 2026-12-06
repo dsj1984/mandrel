@@ -932,7 +932,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/baselines.js",
-      "mi": 111.856
+      "mi": 116.815
     },
     {
       "path": ".agents/scripts/lib/config/ci.js",
@@ -1248,7 +1248,7 @@
     },
     {
       "path": ".agents/scripts/lib/feedback-loop/graduate-steps.js",
-      "mi": 85.174
+      "mi": 84.022
     },
     {
       "path": ".agents/scripts/lib/feedback-loop/graduator-core.js",
@@ -1612,7 +1612,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/dependency-analyzer.js",
-      "mi": 93.343
+      "mi": 116.022
     },
     {
       "path": ".agents/scripts/lib/orchestration/dependency-candidates.js",
@@ -1640,7 +1640,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-container.js",
-      "mi": 105.604
+      "mi": 106.156
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-expansion.js",
@@ -1688,7 +1688,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes-ff.js",
-      "mi": 103.526
+      "mi": 102.568
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
@@ -1888,7 +1888,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/summary.js",
-      "mi": 109.344
+      "mi": 111.478
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/supersede-ops.js",
@@ -1940,7 +1940,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/preflight-lanes.js",
-      "mi": 108.766
+      "mi": 110.925
     },
     {
       "path": ".agents/scripts/lib/orchestration/project-meta-cache.js",
@@ -1976,7 +1976,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-base-ref.js",
-      "mi": 105.212
+      "mi": 102.622
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-deposit.js",
@@ -2180,7 +2180,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js",
-      "mi": 98.581
+      "mi": 98.003
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-render.js",
@@ -2536,7 +2536,7 @@
     },
     {
       "path": ".agents/scripts/lib/signals/detectors/common.js",
-      "mi": 111.34
+      "mi": 112.136
     },
     {
       "path": ".agents/scripts/lib/signals/index.js",
@@ -2697,6 +2697,10 @@
     {
       "path": ".agents/scripts/lib/util/concurrent-map.js",
       "mi": 98.282
+    },
+    {
+      "path": ".agents/scripts/lib/util/file-lock.js",
+      "mi": 99.082
     },
     {
       "path": ".agents/scripts/lib/util/glob-match.js",
@@ -2976,7 +2980,7 @@
     },
     {
       "path": ".agents/scripts/providers/github/request-helpers.js",
-      "mi": 101.289
+      "mi": 102.017
     },
     {
       "path": ".agents/scripts/providers/github/search-budget.js",

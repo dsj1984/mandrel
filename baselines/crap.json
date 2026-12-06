@@ -1429,6 +1429,7 @@
     ".agents/scripts/lib/audit-to-stories/issues-file.js": {
       "<anon normaliseIssueHit/CLOSE_REASONS.find(r)#0>": 1,
       "describeShape": 3,
+      "isClosedSpelling": 1,
       "isIssueLike": 3,
       "loadIssuesFile": 2,
       "normaliseIssueHit": 2
@@ -2167,9 +2168,9 @@
     ".agents/scripts/lib/baselines/writer.js": {
       "<anon write/projected.forEach(row,idx)#0>": 1.0016283329940974,
       "<anon write/rows.map(row,idx)#0>": 1.0016283329940974,
+      "assertPriorRows": 4,
       "assertScopedSemantics": 6,
       "isEnvelopeObject": 2,
-      "resolvePriorEnvelope": 3,
       "scopeMergeRows": 4,
       "stabiliseRows": 8,
       "write": 8.104213311622226,
@@ -3346,6 +3347,7 @@
       "<anon overlapsOf/inFlight.filter(other)#0>": 1,
       "<anon overlapsOf/map(other)#0>": 1,
       "<anon publishLanded/files.map(file)#0>": 1,
+      "<anon publishLanded/stopWhen(_batch,items)#0>": 1,
       "<anon publishPlanChanges/executing.map(id,body)#0>": 1,
       "<anon publishPlanChanges/hits.flatMap(hit)#0>": 1,
       "<anon publishPlanChanges/hits.map(hit)#0>": 1,
@@ -4048,7 +4050,6 @@
       "tapFailureRows": 2
     },
     ".agents/scripts/lib/feedback-loop/graduate-steps.js": {
-      "<anon dedupFinding/probe(marker)#0>": 1,
       "dedupFinding": 4,
       "fileFinding": 5,
       "probeFindingPath": 5,
@@ -5355,6 +5356,7 @@
       "<anon buildRepairs/worktree(e)#0>": 2,
       "<anon buildWithLock/(fn)#0>": 2,
       "<anon evaluateStory/CHECKS.map(c)#0>": 1.0004551661356396,
+      "<anon listMergedStoryIds/stopWhen(batch)#0>": 1,
       "<anon markOutcome/after.checks.map(c)#0/before.checks.find(b)#0>": 1,
       "<anon markOutcome/after.checks.map(c)#0>": 4,
       "<anon refusalFromSweep/result.contentMerged.some(p)#0>": 1,
@@ -5500,6 +5502,7 @@
       "unarmedVerdict": 2
     },
     ".agents/scripts/lib/orchestration/dependency-analyzer.js": {
+      "<anon computeStoryWaves/filter(dep)#0>": 2,
       "computeStoryWaves": 7
     },
     ".agents/scripts/lib/orchestration/dependency-candidates.js": {
@@ -5716,7 +5719,6 @@
       "<anon makeWorktreeOps/dropStash(ref,cwd)#0>": 2,
       "<anon makeWorktreeOps/pruneRemoteTracking(cwd,remoteName,parsePruneFn)#0>": 2,
       "<anon makeWorktreeOps/removeWorktree(worktreePath,cwd)#0>": 4,
-      "isWorktreeLockFailure": 1,
       "makeFfProbes": 1,
       "makeWorktreeOps": 1
     },
@@ -5806,8 +5808,6 @@
       "computeExitCode": 3,
       "contentMergedNote": 2,
       "formatCommitAge": 5,
-      "legacyExitCode": 4,
-      "multiPhaseExitCode": 3,
       "renderCandidateList": 1,
       "renderCandidateRow": 4,
       "renderDeferredLine": 3,
@@ -6416,6 +6416,7 @@
       "<anon buildPlanSummaryCommentBody/stories.map(s)#0>": 1,
       "<anon buildPlanSummaryCommentBody/stories.map(s)#1>": 1,
       "<anon buildWaveTable/filter(dep)#0>": 1,
+      "<anon buildWaveTable/list.map(t)#0>": 1,
       "<anon buildWaveTable/map(wave)#0>": 1,
       "<anon buildWaveTable/sort(a,b)#0>": 1,
       "<anon renderSharedEditorLines/filter(finding)#0>": 1,
@@ -6607,7 +6608,6 @@
       "<anon runPreflightLanes/admittedLane()#0>": 3,
       "<anon runPreflightLanes/any()#0>": 1,
       "<anon runPreflightLanes/baseLane()#0>": 2,
-      "<anon runPreflightLanes/checks.forEach(check,i)#0>": 4,
       "<anon runPreflightLanes/checks.map(check,index)#0>": 1,
       "<anon runPreflightLanes/map(i)#0>": 1,
       "<anon runPreflightLanes/take(eligible)#0/queue.findIndex(check)#0>": 1,
@@ -6619,7 +6619,6 @@
       "exitMiss": 1,
       "guardedRun": 1,
       "isLaneEligible": 2,
-      "reconcileDeposit": 2,
       "requestedLanes": 3,
       "runPreflightLanes": 2,
       "serialReason": 3,
@@ -6759,7 +6758,6 @@
     },
     ".agents/scripts/lib/orchestration/review-base-ref.js": {
       "haltFields": 1,
-      "remoteBaseRef": 1,
       "resolveSharedBaseRef": 3,
       "unresolvedBaseDegradations": 1,
       "unresolvedBaseReviewOutcome": 1
@@ -8404,7 +8402,7 @@
     ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js": {
       "<anon computeAssembledConflictFindings/map(story)#0>": 2,
       "<anon computeSharedEditorFindings/entries.map(e)#0>": 1,
-      "<anon renderHardConflictError/finding.storySlugs.map(s)#0>": 1,
+      "<anon renderConflictMessage/finding.storySlugs.map(s)#0>": 1,
       "collectStoryProducerPaths": 3,
       "computeAssembledConflictFindings": 2,
       "computeConflictFindings": 1,
@@ -8413,7 +8411,7 @@
       "indexProducers": 2,
       "inSameWave": 4,
       "normalizeStoryBody": 3.0416666666666665,
-      "renderHardConflictError": 4,
+      "renderConflictMessage": 4,
       "storySlugOf": 1
     },
     ".agents/scripts/lib/orchestration/ticket-validator.js": {
@@ -8698,9 +8696,9 @@
       "checkRuntimeDeps": 6,
       "formatMismatchedDepsMessage": 1,
       "isResolvable": 1,
-      "majorMismatch": 3,
-      "majorOf": 3,
-      "wantedMajors": 3
+      "lineMismatch": 3,
+      "lineOf": 3,
+      "wantedLines": 3
     },
     ".agents/scripts/lib/runtime-deps/ensure-installed.js": {
       "<anon ensureRuntimeDepsInstalled/(s)#0>": 1,
@@ -9262,6 +9260,15 @@
       "concurrentMap": 6.04548595344797,
       "concurrentMap/worker": 4
     },
+    ".agents/scripts/lib/util/file-lock.js": {
+      "acquire": 5,
+      "contentsOf": 1,
+      "createLock": 2,
+      "isAbandoned": 3.0987654320987654,
+      "release": 2,
+      "takeOver": 2.0078125,
+      "withFileLock": 1
+    },
     ".agents/scripts/lib/util/glob-match.js": {
       "<anon compile/(file)#0>": 1,
       "<anon compile/(file)#1>": 2,
@@ -9321,7 +9328,8 @@
     ".agents/scripts/lib/validation-evidence.js": {
       "<anon assertValidEvidence/map(e)#0>": 2,
       "<anon dirtyTreeReason/map(line)#0>": 1,
-      "<anon recordPass/doc.records.filter(r)#0>": 1,
+      "<anon recordPass/withFileLock()#0/doc.records.filter(r)#0>": 1,
+      "<anon recordPass/withFileLock()#0>": 1,
       "<anon resolveOpts/()#0>": 1,
       "<anon shouldSkip/doc.records.find(r)#0>": 1,
       "assertCleanTree": 2,
@@ -9673,6 +9681,7 @@
       "prune": 5.5026296018031555
     },
     ".agents/scripts/lib/worktree/lifecycle/shared.js": {
+      "isWorktreeLockFailure": 1,
       "validateBranch": 2,
       "validateStoryId": 4
     },
@@ -9992,6 +10001,7 @@
       "resolveOwnerId": 4.096168294515402
     },
     ".agents/scripts/providers/github/request-helpers.js": {
+      "<anon isLastPage(batch,items,perPage,stopWhen)#0>": 2,
       "<anon paginateRest/withTransientRetry()#0>": 1,
       "<anon postEdges/concurrentMap(edge)#0>": 1,
       "defaultRetryWarn": 4,

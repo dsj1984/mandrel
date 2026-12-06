@@ -260,9 +260,9 @@ describe('diagnose-friction.js — appends friction signal to NDJSON', () => {
     assert.equal(signal.epicId, 1030, 'signal.epicId carries the epic id');
     assert.equal(signal.storyId, 1042, 'signal.storyId carries the story id');
     assert.equal(
-      signal.taskId,
-      null,
-      'signal.taskId is always null (2-tier: no Task tier)',
+      Object.hasOwn(signal, 'taskId'),
+      false,
+      'the signal carries no Task-tier id',
     );
     assert.ok(
       typeof signal.category === 'string' && signal.category.length > 0,

@@ -46,10 +46,27 @@ function makeFakeFs() {
     unlinkSync: (p) => {
       files.delete(path.resolve(p));
     },
-    writeFileSync: (p, data) => {
-      files.set(path.resolve(p), String(data));
+    rmSync: (p) => {
+      files.delete(path.resolve(p));
+    },
+    linkSync: (from, to) => {
+      if (files.has(path.resolve(to))) throw fsError('EEXIST', to);
+      files.set(path.resolve(to), files.get(path.resolve(from)));
+    },
+    statSync: (p) => {
+      if (!files.has(path.resolve(p))) throw fsError('ENOENT', p);
+      return { mtimeMs: Date.now() };
+    },
+    writeFileSync: (p, data, options) => {
+      const key = path.resolve(p);
+      if (options?.flag === 'wx' && files.has(key)) throw fsError('EEXIST', p);
+      files.set(key, String(data));
     },
   };
+}
+
+function fsError(code, p) {
+  return Object.assign(new Error(`${code}: ${p}`), { code });
 }
 
 const FIXED_NOW = new Date('2026-04-25T20:00:00Z');
@@ -371,13 +388,17 @@ test('recordPass() writes a pid-scoped tmp sibling and renames it over the targe
   const ops = [];
   const traced = {
     ...fs,
-    writeFileSync: (p, data) => {
+    writeFileSync: (p, data, options) => {
       ops.push(['write', path.basename(p)]);
-      fs.writeFileSync(p, data);
+      fs.writeFileSync(p, data, options);
     },
     renameSync: (from, to) => {
       ops.push(['rename', path.basename(from), path.basename(to)]);
       fs.renameSync(from, to);
+    },
+    rmSync: (p) => {
+      ops.push(['rm', path.basename(p)]);
+      fs.rmSync(p);
     },
   };
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
@@ -386,10 +407,25 @@ test('recordPass() writes a pid-scoped tmp sibling and renames it over the targe
     baseOpts({ fs: traced }),
   );
   const tmp = `validation-evidence.json.${process.pid}.tmp`;
-  assert.deepEqual(ops, [
-    ['write', tmp],
-    ['rename', tmp, 'validation-evidence.json'],
-  ]);
+  const lock = 'validation-evidence.json.lock';
+  const isLockOp = (op) => op[1] === lock;
+  assert.deepEqual(
+    ops.filter((op) => !isLockOp(op)),
+    [
+      ['write', tmp],
+      ['rename', tmp, 'validation-evidence.json'],
+    ],
+  );
+  assert.deepEqual(
+    ops.filter(isLockOp),
+    [
+      ['write', lock],
+      ['rm', lock],
+    ],
+    'the lock brackets the write',
+  );
+  assert.deepEqual(ops[0], ['write', lock]);
+  assert.deepEqual(ops.at(-1), ['rm', lock]);
   assert.deepEqual(
     [...fs.files.keys()].map((p) => path.basename(p)),
     ['validation-evidence.json'],
@@ -433,6 +469,63 @@ test('a failure between the tmp write and the rename leaves the previous evidenc
     [...fs.files.keys()].map((p) => path.basename(p)),
     ['validation-evidence.json'],
     'the tmp sibling is reaped',
+  );
+});
+
+test('a deposit made while another writer is mid-write is refused, and neither record is lost', () => {
+  const fs = makeFakeFs();
+  const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
+  const depositFormat = () =>
+    recordPass(
+      { storyId: 901, gateName: 'format', sha: 'abcdef0', configHash: cfg },
+      baseOpts({ fs, lock: { waitMs: 5, retryMs: 1 } }),
+    );
+  let refusal = null;
+  const interleaved = {
+    ...fs,
+    writeFileSync: (p, data, options) => {
+      // Lint has read the document and not yet renamed its replacement.
+      if (p.endsWith('.tmp')) {
+        try {
+          depositFormat();
+        } catch (err) {
+          refusal = err;
+        }
+      }
+      fs.writeFileSync(p, data, options);
+    },
+  };
+  recordPass(
+    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    baseOpts({ fs: interleaved }),
+  );
+  const gates = () =>
+    loadEvidence(901, baseOpts({ fs })).records.map((r) => r.gateName);
+
+  assert.match(refusal?.message ?? '', /validation-evidence\.json\.lock/);
+  assert.deepEqual(gates(), ['lint']);
+
+  depositFormat();
+  assert.deepEqual(gates(), ['lint', 'format']);
+  assert.deepEqual(
+    [...fs.files.keys()].map((p) => path.basename(p)),
+    ['validation-evidence.json'],
+  );
+});
+
+test('a lock left by a dead holder does not block a deposit', () => {
+  const fs = makeFakeFs();
+  const opts = baseOpts({ fs, lock: { isAlive: () => false } });
+  const file = evidencePath(901, { cwd: FAKE_CWD, standalone: true });
+  fs.writeFileSync(`${file}.lock`, '4242\nabandoned\n');
+  const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
+  recordPass(
+    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    opts,
+  );
+  assert.deepEqual(
+    [...fs.files.keys()].map((p) => path.basename(p)),
+    ['validation-evidence.json'],
   );
 });
 

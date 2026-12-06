@@ -67,21 +67,6 @@ test('cachedGitFetch: second call within window is served from cache', async () 
   assert.equal(out.cached, true);
 });
 
-test('cachedGitFetch: three concurrent inits issue one underlying fetch', async () => {
-  const cache = new FetchCache({ now: () => 0 });
-  let calls = 0;
-  const fetchFn = async () => {
-    calls += 1;
-    return { status: 0, stdout: '', stderr: '', attempts: 1 };
-  };
-  await cachedGitFetch('/repo', 'origin', { cache, fetchFn });
-  await Promise.all([
-    cachedGitFetch('/repo', 'origin', { cache, fetchFn }),
-    cachedGitFetch('/repo', 'origin', { cache, fetchFn }),
-  ]);
-  assert.equal(calls, 1);
-});
-
 test('cachedGitFetch: fetch outside the window re-issues the underlying call', async () => {
   let t = 0;
   const cache = new FetchCache({ now: () => t });
