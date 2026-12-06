@@ -45,8 +45,51 @@ describe('normaliseIssueHit collapses every state spelling', () => {
     );
     assert.equal(
       normaliseIssueHit({ number: 2, state_reason: 'not_planned' }).state,
-      'open',
+      'closed',
     );
+  });
+
+  const stateOf = (hit) => normaliseIssueHit({ number: 2, ...hit }).state;
+
+  it('reads a state-less hit carrying a close reason as closed', () => {
+    for (const reason of ['completed', 'not_planned', 'duplicate']) {
+      for (const spelled of [reason, reason.toUpperCase()]) {
+        assert.equal(stateOf({ state_reason: spelled }), 'closed', spelled);
+        assert.equal(stateOf({ stateReason: spelled }), 'closed', spelled);
+      }
+    }
+    assert.equal(stateOf({ stateReason: 'Not_Planned' }), 'closed');
+    assert.equal(
+      stateOf({ state_reason: null, stateReason: 'completed' }),
+      'closed',
+    );
+  });
+
+  it('reads a state-less hit with any other reason, or none, as open', () => {
+    assert.equal(stateOf({ state_reason: 'reopened' }), 'open');
+    assert.equal(stateOf({ stateReason: 'reopened' }), 'open');
+    assert.equal(stateOf({ state_reason: null }), 'open');
+    assert.equal(stateOf({ state_reason: '' }), 'open');
+    assert.equal(stateOf({}), 'open');
+  });
+
+  it('lets an explicit state govern over a close reason beside it', () => {
+    assert.equal(stateOf({ state: 'open', state_reason: 'completed' }), 'open');
+    assert.equal(stateOf({ state: 'OPEN', stateReason: 'duplicate' }), 'open');
+    assert.equal(
+      stateOf({ state: 'closed', state_reason: 'reopened' }),
+      'closed',
+    );
+  });
+
+  it('never returns a close reason beside an open state for a state-less hit', () => {
+    const reasons = ['completed', 'NOT_PLANNED', 'duplicate', 'reopened', null];
+    for (const state_reason of [...reasons, undefined]) {
+      for (const stateReason of [...reasons, undefined]) {
+        const hit = normaliseIssueHit({ number: 2, state_reason, stateReason });
+        assert.equal(hit.state === 'closed', hit.stateReason !== null);
+      }
+    }
   });
 
   it('defaults a stateless entry to open and fills absent text fields', () => {
@@ -97,6 +140,25 @@ describe('loadIssuesFile accepts a raw host-fetched list', () => {
         body: 'b',
       },
     ]);
+  });
+
+  it('loads an entry carrying only a number, a body and a close reason as closed', () => {
+    assert.deepEqual(
+      loadLiteral(
+        JSON.stringify([
+          { number: 4076, body: 'footer', state_reason: 'not_planned' },
+        ]),
+      ),
+      [
+        {
+          number: 4076,
+          state: 'closed',
+          stateReason: 'not_planned',
+          title: '',
+          body: 'footer',
+        },
+      ],
+    );
   });
 
   it('drops an entry that cannot identify an issue rather than indexing it under nothing', () => {
