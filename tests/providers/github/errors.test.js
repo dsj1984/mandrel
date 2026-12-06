@@ -90,23 +90,25 @@ describe('providers/github/errors.js — classifyGithubError', () => {
     );
   });
 
-  it('transient branch: GhExecTimeoutError is reclassified by err.name (Story #2860)', () => {
-    // GhExecTimeoutError's message is "gh-exec: gh ... exceeded Nms" — no
-    // transient keyword and no `.status` / `.code`. Without the name-based
-    // branch, classifyGithubError would fall through to
-    // 'permanent' and withTransientRetry would never fire on a real
-    // gh subprocess timeout.
+  it('transient branch: a GhExecTimeoutError instance classifies by class identity, whatever its name says', () => {
+    // The message carries no transient keyword, status or code.
     const err = new GhExecTimeoutError(
       'gh-exec: gh api /repos exceeded 60000ms',
       { args: ['api', '/repos'], timeoutMs: 60000 },
     );
     assert.strictEqual(classifyGithubError(err), 'transient');
+    err.name = 'CustomBenignError';
+    assert.strictEqual(classifyGithubError(err), 'transient');
   });
 
-  it('regression guard: a plain Error with a non-matching name is not reclassified', () => {
-    const err = new Error('something unrelated went wrong');
-    err.name = 'CustomBenignError';
-    assert.strictEqual(classifyGithubError(err), 'permanent');
+  it('regression guard: a look-alike carrying only the timeout class name is not a timeout', () => {
+    assert.strictEqual(
+      classifyGithubError({
+        name: 'GhExecTimeoutError',
+        message: 'gh-exec: gh api /repos exceeded 60000ms',
+      }),
+      'permanent',
+    );
   });
 
   it('permanent branch: null err and anything that doesn’t match the others', () => {

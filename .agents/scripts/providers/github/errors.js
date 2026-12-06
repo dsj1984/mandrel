@@ -7,6 +7,7 @@
  * permission rule because a secondary rate limit arrives as HTTP 403.
  */
 
+import { GhExecTimeoutError } from '../../lib/gh-exec.js';
 import { defaultSleep } from '../../lib/util/sleep.js';
 
 /**
@@ -123,7 +124,7 @@ export function isPermissionSignal(status, lower) {
 
 export function classifyGithubError(err) {
   if (!err) return 'permanent';
-  if (err.name === 'GhExecTimeoutError') return 'transient';
+  if (err instanceof GhExecTimeoutError) return 'transient';
   // Rule order is load-bearing: every transient rule precedes permission.
   const { detail, status, code } = extractErrorFields(err);
   if (matchesAny(detail, FEATURE_DISABLED_MESSAGES)) return 'feature-disabled';
