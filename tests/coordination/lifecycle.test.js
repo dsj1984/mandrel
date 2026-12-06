@@ -213,14 +213,17 @@ describe('surfaceInbox', () => {
   });
 });
 
-function ghWithFiles(filenames) {
+function ghWithFiles(filenames, { failOnPage } = {}) {
   const endpoints = [];
   return {
     endpoints,
     async api({ method, endpoint }) {
       endpoints.push(`${method} ${endpoint}`);
+      const page = Number(/[?&]page=(\d+)/.exec(endpoint)[1]);
+      if (failOnPage === page) throw new Error('gh: HTTP 502');
+      const rows = filenames.slice((page - 1) * 100, page * 100);
       return {
-        stdout: JSON.stringify(filenames.map((filename) => ({ filename }))),
+        stdout: JSON.stringify(rows.map((filename) => ({ filename }))),
       };
     },
   };
@@ -247,7 +250,7 @@ describe('publishLanded', () => {
     assert.equal(result.published, true);
     assert.equal(result.issueId, 8);
     assert.deepEqual(gh.endpoints, [
-      'GET repos/octo/demo/pulls/42/files?per_page=100',
+      'GET repos/octo/demo/pulls/42/files?page=1&per_page=100',
     ]);
     const [event, ...rest] = eventsOn(w.provider);
     assert.deepEqual(rest, []);
@@ -283,11 +286,68 @@ describe('publishLanded', () => {
     );
   });
 
-  it('broadcasts when the one page of files is full', async () => {
+  const filesNamed = (count, name = (i) => `lib/f${i}.js`) =>
+    Array.from({ length: count }, (_, i) => name(i));
+  const pagesRead = (gh) =>
+    gh.endpoints.map((e) => Number(/[?&]page=(\d+)/.exec(e)[1]));
+
+  it('scopes a PR spanning three pages to every path, reading each page once in order', async () => {
     const w = world();
-    const page = Array.from({ length: 100 }, (_, i) => `lib/f${i}.js`);
-    await landed(w, ghWithFiles(page));
-    assert.equal(eventsOn(w.provider)[0].scope.broadcast, true);
+    const files = filesNamed(250);
+    const gh = ghWithFiles(files);
+    await landed(w, gh);
+    assert.deepEqual(pagesRead(gh), [1, 2, 3]);
+    assert.deepEqual(eventsOn(w.provider)[0].scope, {
+      paths: files,
+      stories: [],
+      broadcast: false,
+    });
+  });
+
+  it('a 100-file PR is scoped, not broadcast', async () => {
+    const w = world();
+    const files = filesNamed(100);
+    await landed(w, ghWithFiles(files));
+    const { scope } = eventsOn(w.provider)[0];
+    assert.equal(scope.broadcast, false);
+    assert.deepEqual(scope.paths, files);
+  });
+
+  it('broadcasts with no paths when the listing reaches the 3000-file cap', async () => {
+    const w = world();
+    const gh = ghWithFiles(filesNamed(3500));
+    await landed(w, gh);
+    assert.deepEqual(
+      pagesRead(gh),
+      Array.from({ length: 30 }, (_, i) => i + 1),
+    );
+    assert.deepEqual(eventsOn(w.provider)[0].scope, {
+      paths: [],
+      stories: [],
+      broadcast: true,
+    });
+  });
+
+  it('broadcasts with no paths when the path list exceeds the comment budget', async () => {
+    const w = world();
+    const long = 'd'.repeat(300);
+    const files = filesNamed(250, (i) => `${long}/f${i}.js`);
+    assert.ok(JSON.stringify(files).length > 60000);
+    await landed(w, ghWithFiles(files));
+    assert.deepEqual(eventsOn(w.provider)[0].scope, {
+      paths: [],
+      stories: [],
+      broadcast: true,
+    });
+  });
+
+  it('a failure on a later page answers degraded at once and posts nothing', async () => {
+    const w = world();
+    const gh = ghWithFiles(filesNamed(250), { failOnPage: 2 });
+    const result = await landed(w, gh);
+    assert.equal(result.degraded, 'unavailable: gh: HTTP 502');
+    assert.deepEqual(pagesRead(gh), [1, 2]);
+    assert.deepEqual(eventsOn(w.provider), []);
   });
 
   it('answers degraded, and posts nothing, when the files read or the post fails', async () => {

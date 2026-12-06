@@ -5,6 +5,7 @@
  */
 
 import path from 'node:path';
+import { paginateRest } from '../../providers/github/request-helpers.js';
 import { spawnChild } from '../child-exec.js';
 import { tempRootFrom } from '../config/temp-paths.js';
 import { readDeferralMarker } from '../coverage-deferral.js';
@@ -40,8 +41,6 @@ const CHECKS = Object.freeze([
 ]);
 
 export const DEFAULT_SINCE_HOURS = 24;
-
-const MERGED_PR_PAGE = 100;
 
 const auditCommand = (id) =>
   `node .agents/scripts/closeout-audit.js --story ${id} --execute`;
@@ -299,38 +298,37 @@ export function renderAudit(envelope) {
 /**
  * Pure scope filter: exact `story-<id>` heads merged at or after the cutoff.
  *
- * @param {Array<{ headRefName?: string, mergedAt?: string }>} rows
- * @param {{ sinceHours: number, nowMs: number }} window
+ * @param {Array<{ head?: { ref?: string }, merged_at?: string|null }>} rows
+ * @param {number} cutoff Epoch ms.
  */
-function selectMergedStoryIds(rows, { sinceHours, nowMs }) {
-  const cutoff = nowMs - sinceHours * 3_600_000;
+function selectMergedStoryIds(rows, cutoff) {
   const ids = new Set();
-  for (const r of Array.isArray(rows) ? rows : []) {
-    const id = parseStoryBranch(r?.headRefName);
-    const merged = Date.parse(r?.mergedAt ?? '');
+  for (const r of rows) {
+    const id = parseStoryBranch(r?.head?.ref);
+    const merged = Date.parse(r?.merged_at ?? '');
     if (id !== null && Number.isFinite(merged) && merged >= cutoff) ids.add(id);
   }
   return [...ids];
 }
 
+/**
+ * The Stories whose PR merged inside the window. Pages closed PRs newest
+ * update first and stops at the first page ending before the cutoff: a PR
+ * never merges after its last update, so nothing later is in the window.
+ */
 export async function listMergedStoryIds({
   gh = defaultGh,
   baseBranch,
   sinceHours,
   nowMs = Date.now(),
 }) {
-  const rows = await gh.pr.list(
-    [
-      '--state',
-      'merged',
-      '--base',
-      baseBranch,
-      '--limit',
-      String(MERGED_PR_PAGE),
-    ],
-    ['number', 'headRefName', 'mergedAt'],
+  const cutoff = nowMs - sinceHours * 3_600_000;
+  const rows = await paginateRest(
+    gh,
+    `repos/{owner}/{repo}/pulls?state=closed&base=${encodeURIComponent(baseBranch)}&sort=updated&direction=desc`,
+    { stopWhen: (batch) => Date.parse(batch.at(-1)?.updated_at) < cutoff },
   );
-  return selectMergedStoryIds(rows, { sinceHours, nowMs });
+  return selectMergedStoryIds(rows, cutoff);
 }
 
 /** Live probes over the main checkout; every one settles, none throws. */

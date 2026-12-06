@@ -24,11 +24,15 @@ export function defaultRetryWarn({ attempt, maxAttempts, delay, err, label }) {
   );
 }
 
+const isLastPage = (batch, items, perPage, stopWhen) =>
+  batch.length < perPage || Boolean(stopWhen?.(batch, items));
+
 /**
  * Concatenate pages until a short page lands. Each page retries transient
  * errors on its own, so a blip on page N keeps pages 1..N-1. Hitting the page
  * cap throws (naming endpoint and count) rather than truncating silently.
  * An aborted `signal` throws its reason before the next page is requested.
+ * `stopWhen` returning true after a page ends the read with the rows held.
  *
  * @param {{
  *   pageCap?: number,
@@ -37,6 +41,7 @@ export function defaultRetryWarn({ attempt, maxAttempts, delay, err, label }) {
  *   label?: string,
  *   onRetry?: (info: object) => void,
  *   signal?: AbortSignal,
+ *   stopWhen?: (batch: Array<*>, items: Array<*>) => boolean,
  * }} [opts]
  */
 export async function paginateRest(ghFacade, endpoint, opts = {}) {
@@ -67,7 +72,7 @@ export async function paginateRest(ghFacade, endpoint, opts = {}) {
     const batch = parseApiJson(result);
     if (!Array.isArray(batch)) return items;
     items.push(...batch);
-    if (batch.length < perPage) return items;
+    if (isLastPage(batch, items, perPage, opts.stopWhen)) return items;
     if (page === pageCap) {
       throw new Error(
         `[paginateRest] page cap exceeded for ${endpoint} ` +
