@@ -4,8 +4,6 @@
 /**
  * post-structured-comment.js — CLI wrapper for structured comment upsert.
  *
- * Successor to the retired mandrel MCP tools. See ADR 20260424-702a in docs/decisions.md for the migration table.
- *
  * Delegates to `upsertStructuredComment` from `lib/orchestration/ticketing.js`
  * and emits the `{ success, ticketId, type }` JSON envelope on stdout.
  *
@@ -72,10 +70,6 @@ export function parseArgv(argv) {
 }
 
 /**
- * Pure: validate the required CLI inputs for `post-structured-comment`. The
- * orchestrator is otherwise too dense to score under the CRAP cap, and these
- * rules deserve their own targeted tests.
- *
  * @param {Record<string, unknown>} values parsed CLI values
  * @returns {{ ticketId: number, errors: string[] }} `errors` is empty on success.
  */

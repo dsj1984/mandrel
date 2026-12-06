@@ -12,38 +12,13 @@
  *   Tests under `tests/lifecycle/**` are exempt — fixtures that prove the rule
  *   bites need to carry the pattern.
  *
- *   (Story #5024 narrowed the rationale. It was "the bus is a strictly
- *   sequential mediator; parallelizing listeners breaks repeatability", which
- *   stopped being the reason when the bus was deleted. The rule still guards a
- *   real property of what remains.)
- *
- *   The old Rule 2 — "wildcard-observer firewall", gating any module under
- *   `lifecycle/listeners/**` that called `bus.on('*', …)` — was deleted by
- *   Story #5024 along with the bus. Both halves of its predicate became
- *   unsatisfiable in the same commit (the directory is gone and there is no
- *   `bus` to call `.on` on), so it returned zero violations by construction
- *   rather than by verification: a gate that cannot fire, of exactly the class
- *   Story #5004 retired `check-gherkin-placeholders.js` for.
- *
- * Rule 3 — "Auto-merge lockout" (Story #2253 / Task #2255, Epic #2172
- *   review High-1).
+ * Rule 3 — "Auto-merge lockout".
  *   String literals containing the substring `gh pr merge` MUST NOT
  *   appear in any file under `.agents/scripts/**` EXCEPT
- *   `lib/orchestration/single-story-close/phases/auto-merge.js` — the v2
- *   close path that replaced the Epic-era `AutomergeArmer` listener the rule
- *   was originally written against. The original safety hole was an
- *   unconditional `gh pr merge <pr> --auto --squash --delete-branch`
- *   call in `epic-deliver-finalize.js` that armed GitHub's native
- *   auto-merge BEFORE the framework's automerge predicate evaluated
- *   blocker / review state; the lockout backstops the deletion so a
- *   future refactor cannot quietly re-add it outside the armer.
+ *   `lib/orchestration/single-story-close/phases/auto-merge.js`.
  *
  *   The rule scans STRING LITERALS only (single-quoted, double-quoted,
- *   or back-ticked) — comments are exempt because the deletion site
- *   needs prose explaining what was removed and why.
- *
- *   The exempt path is matched by suffix so it bites even before the
- *   armer file lands (Wave 7); pre-existence is not required.
+ *   or back-ticked) — comments are exempt.
  *
  * Scan root:
  *   --root <dir>  Scan <dir> instead of this checkout. Both surfaces are
@@ -51,24 +26,9 @@
  *                 Defaults to the repository this script ships in, which is
  *                 what `npm run lint` gets by passing nothing.
  *
- *   The seam exists for tests (Story #5052). The CLI test that proves a
- *   violation is *caught* has to plant one, and it used to plant into the
- *   live `.agents/` tree — which `tests/e2e/sync-prune.integration.test.js`
- *   copies with the real binary, so the two raced: the sync either lost the
- *   file between enumeration and `copyfile` (ENOENT) or copied it once and
- *   pruned it on the second pass, tripping an idempotence assertion. Pointing
- *   the planting test at a temp root keeps what that test was written for —
- *   discovery is still the CLI's own walk, not an injected file list — while
- *   leaving the shared tree untouched. Mirrors the `--root` seam
- *   `check-test-temp-hygiene.js` already ships for the same reason.
- *
  * Exit codes:
  *   0 — clean.
  *   1 — at least one violation; offending file + line printed to stderr.
- *
- * This script ships as part of `npm run lint`. It is intentionally
- * Node-only (no ESLint dependency) because the repo's lint surface is
- * biome + markdownlint; a custom rule fits cleanly alongside.
  */
 
 import { readFileSync } from 'node:fs';
@@ -87,7 +47,6 @@ const walkJs = (dir) =>
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-/** Rule 1's scan surface for a given repository root. */
 function lifecycleDirFor(root) {
   return path.join(
     root,
@@ -99,17 +58,12 @@ function lifecycleDirFor(root) {
   );
 }
 
-/** Rule 3's scan surface for a given repository root. */
 function scriptsDirFor(root) {
   return path.join(root, '.agents', 'scripts');
 }
 
 /**
- * Files exempt from the merge-lockout rule. The path is matched by
- * suffix against the absolute file path so the entry bites even before
- * the file lands (Wave 7, Story #2256 / Task 8-3 adds
- * `automerge-armer.js`; the rule still has to be in place beforehand
- * so the lockout is enforced from the moment the deletion ships).
+ * Files exempt from the merge-lockout rule.
  *
  * Maintainers: do NOT widen this list without an architectural review
  * — every additional exempt path is a new place an unauthorized
@@ -117,7 +71,7 @@ function scriptsDirFor(root) {
  */
 const MERGE_LOCKOUT_ALLOWED_SUFFIXES = Object.freeze([
   // v2 Story close path — the sole production code path authorized to
-  // call `gh pr merge` after the Epic AutomergeArmer listener was removed.
+  // call `gh pr merge`.
   path.join(
     'lib',
     'orchestration',
@@ -134,7 +88,6 @@ const MERGE_LOCKOUT_ALLOWED_SUFFIXES = Object.freeze([
  * here — see `MERGE_LOCKOUT_ALLOWED_SUFFIXES`.
  */
 const MERGE_LOCKOUT_INFRASTRUCTURE_SUFFIXES = Object.freeze([
-  // The lint script itself (this file).
   path.join('scripts', 'check-lifecycle-lint.js'),
 ]);
 
@@ -153,7 +106,6 @@ export function findPromiseAllViolations(
     const lines = text.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
-      // skip lines explicitly opting out
       if (line.includes('lint-lifecycle-disable')) continue;
       if (/\bPromise\.all\s*\(/.test(line)) {
         violations.push({
@@ -168,11 +120,10 @@ export function findPromiseAllViolations(
 }
 
 /**
- * Rule 3 enforcement (Story #2253 / Task #2255, Epic #2172 review
- * High-1). Returns an array of `{ file, line, hint }` violations for
+ * Rule 3 enforcement. Returns an array of `{ file, line, hint }` violations for
  * any file under `rootDir` (recursively) whose source — with comments
  * stripped — contains a string literal carrying the substring
- * `gh pr merge`. The allow-list (`automerge-armer.js`) and the
+ * `gh pr merge`. The allow-list and the
  * infrastructure list (the lint script + fixtures it owns) are
  * matched by absolute-path suffix.
  *
@@ -195,7 +146,6 @@ export function findMergeLockoutViolations(
   const FORBIDDEN = 'gh pr merge';
   const lineRe = /(['"`])((?:\\.|(?!\1).)*)\1/g;
   for (const file of walkJs(rootDir)) {
-    // Skip the armer (intentional carrier) and the lint infrastructure.
     const allExempt = [...allowSuffixes, ...infrastructureSuffixes];
     if (allExempt.some((suffix) => file.endsWith(suffix))) continue;
 
@@ -210,8 +160,6 @@ export function findMergeLockoutViolations(
       // marker check. Kept consistent with Rule 1.
       const rawLine = rawLines[i] ?? '';
       if (rawLine.includes('lint-lifecycle-disable')) continue;
-      // Find every string literal on the (comment-stripped) line and
-      // inspect its body.
       lineRe.lastIndex = 0;
       let match = lineRe.exec(line);
       while (match !== null) {
@@ -235,7 +183,6 @@ export function findMergeLockoutViolations(
  * Parse the argument vector. The only option is the scan root; anything
  * else is ignored so an extra flag can never silently narrow the scan.
  *
- * @param {string[]} argv Arguments without the node/script entries.
  * @returns {{ root: string }}
  */
 function parseArgv(argv) {
@@ -267,9 +214,6 @@ async function main() {
     return 0;
   }
   for (const v of all) {
-    // Both finders always stamp a 1-based `line`, so there is no file-only
-    // fallback to render — the ternary that used to guard this was an
-    // unreachable branch (Story #5024).
     process.stderr.write(
       `[lifecycle-lint][${v.rule}] ${v.file}:${v.line}\n  ${v.hint}\n`,
     );

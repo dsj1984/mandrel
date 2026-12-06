@@ -1,5 +1,5 @@
 /**
- * Join each Story's landed diff size onto agent-cost rows (Story #5766).
+ * Join each Story's landed diff size onto agent-cost rows.
  * A Story lands as one squash commit on the base branch whose subject carries
  * `(refs #<id>)`; its `git show --shortstat` gives files / insertions /
  * deletions. Offline and local — no GitHub API.
@@ -21,9 +21,6 @@ import { gitSpawn } from '../../../.agents/scripts/lib/git-utils.js';
  */
 
 /**
- * The default git seam: `gitSpawn` at `cwd`, stdout on exit 0, else null.
- *
- * @param {string} cwd
  * @returns {GitFn}
  */
 export function defaultGitFn(cwd) {
@@ -37,7 +34,6 @@ export function defaultGitFn(cwd) {
  * Parse a `git show --shortstat --format=` line, e.g.
  * ` 16 files changed, 506 insertions(+), 71 deletions(-)`.
  *
- * @param {string} text
  * @returns {{ files: number, insertions: number, deletions: number }}
  */
 function parseShortstat(text) {
@@ -53,9 +49,6 @@ function parseShortstat(text) {
 }
 
 /**
- * Resolve one Story's landed squash commit on `baseRef`.
- *
- * @param {number} storyId
  * @param {{ gitFn: GitFn, baseRef: string }} opts
  * @returns {DeliveredDiff|null} null when no first-parent commit matches
  */

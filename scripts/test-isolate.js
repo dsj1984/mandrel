@@ -24,12 +24,8 @@
  * Output: human-readable text by default; pass `--json` for the raw
  * report envelope.
  *
- * **Shell only (Story #5316).** Nothing imports this file, so nothing here is
- * reachable from a test — which is why every function it used to hold scored
- * the CRAP formula's untested maximum. Argv parsing, report rendering,
- * progress logging and the run orchestration now live under
- * `lib/test-isolate/`, beside the `list-files` / `parse-tap` / `runner`
- * modules that were always there. Keep this file a shell: anything with a
+ * **Shell only.** Nothing imports this file, so nothing here is
+ * reachable from a test. Keep this file a shell: anything with a
  * branch in it belongs next door, where a test can reach it.
  */
 

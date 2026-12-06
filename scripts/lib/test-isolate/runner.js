@@ -50,11 +50,6 @@ const NODE_TEST_BASE = [
  */
 
 /**
- * @param {object} opts
- * @param {string} opts.repoRoot
- * @param {string} opts.file
- * @param {string} [opts.envOutDir]  Directory for env-diff output files.
- * @param {number} [opts.timeoutMs]
  * @param {typeof spawn} [opts.spawnFn]
  * @returns {Promise<IsolatedResult>}
  */
@@ -187,11 +182,6 @@ function sanitizeEnv(source) {
  * Run a list of test files inside a single `node --test` invocation at the
  * given concurrency. Returns per-file pass/fail parsed from TAP.
  *
- * @param {object} opts
- * @param {string} opts.repoRoot
- * @param {string[]} opts.files
- * @param {number} [opts.concurrency]
- * @param {number} [opts.timeoutMs]
  * @param {typeof spawn} [opts.spawnFn]
  * @returns {Promise<{ results: SuiteResult[], exitCode: number, stdout: string, stderr: string }>}
  */
@@ -255,14 +245,6 @@ function runSuite({
 }
 
 /**
- * Run isolated runs in parallel across a worker pool.
- *
- * @param {object} opts
- * @param {string} opts.repoRoot
- * @param {string[]} opts.files
- * @param {string} [opts.envOutDir]
- * @param {number} [opts.workers]
- * @param {number} [opts.timeoutMs]
  * @param {(r: IsolatedResult) => void} [opts.onResult]
  * @returns {Promise<IsolatedResult[]>}
  */
@@ -306,12 +288,6 @@ async function runIsolatedPool({
  * reproduces, the bisection is marked inconclusive and the residual
  * candidate set returned as suspects.
  *
- * @param {object} opts
- * @param {string} opts.repoRoot
- * @param {string} opts.target           File that flipped (passed alone, failed in suite).
- * @param {string[]} opts.candidates     All other files in the suite.
- * @param {number} [opts.concurrency]
- * @param {number} [opts.maxDepth]
  * @param {(stage: string, payload: object) => void} [opts.onProgress]
  * @returns {Promise<BisectionResult>}
  */
@@ -381,15 +357,6 @@ export async function bisectFlipper({
 }
 
 /**
- * Drive the full isolation diagnosis.
- *
- * @param {object} opts
- * @param {string} opts.repoRoot
- * @param {string[]} opts.files
- * @param {number} [opts.suiteConcurrency]
- * @param {number} [opts.workers]
- * @param {number} [opts.maxBisectTargets]
- * @param {number} [opts.maxBisectDepth]
  * @param {(stage: string, payload?: object) => void} [opts.onProgress]
  * @returns {Promise<IsolateReport>}
  */

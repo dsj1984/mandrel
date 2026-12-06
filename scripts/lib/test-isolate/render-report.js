@@ -1,13 +1,8 @@
 /**
  * lib/test-isolate/render-report.js — the human-readable `test-isolate` report.
  *
- * Story #5316: extracted verbatim from `scripts/test-isolate.js`,
- * where no test could reach it (CRAP 72 at cyclomatic 8, 0% coverage). Pure
+ * Pure
  * string building — no I/O, no clock — so the whole surface is assertable.
- *
- * The three sections it renders are split into helpers so each is
- * independently readable and none of them alone approaches the cyclomatic
- * ceiling; `renderReport` is left as the composition.
  */
 
 /**
@@ -40,7 +35,6 @@ function pushFlipperSection(lines, report) {
  * omitted, so a file that only added a var reads as `added=[...]` alone.
  *
  * @param {{added: string[], removed: string[], changed: string[]}} envDiff
- * @returns {string}
  */
 function formatEnvDiff(envDiff) {
   const parts = [];
@@ -77,10 +71,7 @@ function pushEnvSection(lines, report) {
 }
 
 /**
- * Render the diagnostic report as text.
- *
  * @param {import('./runner.js').IsolateReport} report
- * @returns {string}
  */
 export function renderReport(report) {
   const lines = [];

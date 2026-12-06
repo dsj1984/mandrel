@@ -1,51 +1,20 @@
 /**
  * knip-entry-sync.js — derive which top-level `.agents/scripts/*.js` CLIs are
  * actually invoked, and diff that set against the `entry` array of whatever
- * configuration knip itself would load (Story #5039; #5026 could only read a
- * literal `knip.json`).
+ * configuration knip itself would load.
  *
- * Why this exists (Story #5001 → the #5012 near-miss):
- *
- * #5001 replaced the blanket `.agents/scripts/*.js!` entry glob with an
- * explicit list, precisely so that a top-level CLI **nothing invokes** stops
- * being declared live by the glob and surfaces as dead. It simultaneously
- * promoted knip's `files` rule to `error`, so whole-file death now produces
- * `{ file, symbol: '*' }` baseline rows.
- *
- * That pairing has a silent failure mode. A CLI added *after* #5001 is not in
- * the hand-written list, so knip reads it as unreachable and emits a whole-file
- * row for it — plus transitive rows for every lib module only that CLI imports.
- * During #5012's delivery this produced 5 false rows (`check-baseline-scope.js`,
- * `prune-baseline-orphans.js`, and their three `lib/baselines/*` modules). The
- * natural remedy — accept the ratchet's diff — would have permanently recorded
- * live, working operator CLIs as expected-dead, blinding the ratchet to their
- * real death later. It was caught only because a base-sync conflict forced a
- * manual read of the diff.
- *
- * The fix is to stop depending on a human remembering to edit the config.
- * #5001's own wording already names the derivation rule — entries are derived
- * "from what package.json scripts, husky hooks, .github/workflows, and the
- * .agents workflow/skill markdown actually invoke". This module mechanizes
- * exactly that rule and asserts it in both directions:
- *
- *   missing — invoked by a real caller but absent from `entry`. This is the
- *     #5012 bug: knip will call it dead and the ratchet will offer to record
- *     the lie.
- *   stale — listed in `entry` but invoked by nothing. This is the blind spot
- *     #5001 closed: a declared entry point is immortal, so its death can never
- *     surface.
+ *   missing — invoked by a real caller but absent from `entry`: knip will call
+ *     it dead and the ratchet will offer to record the lie.
+ *   stale — listed in `entry` but invoked by nothing: a declared entry point
+ *     is immortal, so its death can never surface.
  *
  * Deliberately NOT a filesystem-derived list. Restoring `.agents/scripts/*.js!`
  * — or regenerating the array from `readdirSync` — would make every file live
- * by construction and undo #5001's AC-2. Liveness here means *invoked*, not
- * *present*.
+ * by construction. Liveness here means *invoked*, not *present*.
  *
  * Deliberately NOT conferred by documentation prose. `.agents/docs/**` and
  * `docs/**` describe operator-run commands; a paragraph naming a CLI is not a
- * caller. Three CLIs are named only in prose today
- * (`check-baseline-drift.js`, `post-structured-comment.js`,
- * `provision-git-hooks.js`) and #5001 recorded all of them as whole-file dead
- * rows on purpose. Counting prose would silently resurrect them.
+ * caller.
  *
  * A CLI that is only *imported* by another script (`cleanup-repo-test-temp.js`,
  * imported by `run-tests.js` and `run-coverage.js`) is correctly neither: it is
@@ -62,14 +31,12 @@ import {
   __testing as resolverTesting,
 } from './knip-config-resolver.js';
 
-// Only `resolveEntrySync` and `renderEntrySyncReport` are public — they are
-// what `check-knip-entries.js` calls. Everything else is module-private and
+// Everything else is module-private and
 // reached by the suite through the `__testing` bundle at the foot of this file,
 // the same seam `source-classifier.js` and five sibling modules use. Exporting
 // the internals individually would put seven test-only symbols on the
 // production dead-export baseline and make private helpers look like API.
 
-/** Top-level CLI directory, repo-relative. */
 const SCRIPTS_DIR = path.join('.agents', 'scripts');
 
 /**
@@ -89,7 +56,7 @@ const INVOCATION_SURFACES = Object.freeze([
   { kind: 'dir', at: path.join('.agents', 'agents'), test: /\.md$/ },
   { kind: 'dir', at: path.join('.agents', 'rules'), test: /\.md$/ },
   { kind: 'dir', at: SCRIPTS_DIR, test: /\.js$/ },
-  // Contributor-only CLIs moved out of the payload (Story #5381) still invoke
+  // Contributor-only CLIs moved out of the payload still invoke
   // payload CLIs — `run-lint.js` is what runs `check-gherkin-corpus.js`.
   { kind: 'dir', at: 'scripts', test: /\.js$/ },
 ]);
@@ -101,7 +68,7 @@ const INVOCATION_SURFACES = Object.freeze([
  * never mattered — a sibling is imported as `./foo.js`, which no invocation
  * pattern matches — but a contributor CLI under repo-root `scripts/` imports a
  * payload module as `../.agents/scripts/foo.js`, which reads exactly like a
- * path-literal invocation (Story #5381).
+ * path-literal invocation.
  *
  * @param {string} text comment-stripped JavaScript source
  * @returns {string}
@@ -111,13 +78,8 @@ function stripStaticImports(text) {
 }
 
 /**
- * Files under `dir`, skipping `node_modules` and `.git` unless `opts` says
- * otherwise; an unreadable directory is skipped.
- *
- * @param {string} dir absolute path
  * @param {typeof fs} fsImpl
  * @param {{ skipDirs?: string[] | ((name: string) => boolean), filter?: Function }} [opts]
- * @returns {string[]} absolute file paths
  */
 function walk(dir, fsImpl, opts = { skipDirs: ['node_modules', '.git'] }) {
   return walkFiles(dir, { ...opts, onError: () => {}, fsImpl });
@@ -198,10 +160,7 @@ function buildInvocationPatterns(cli) {
 }
 
 /**
- * List the top-level CLI basenames actually present in `.agents/scripts/`.
- *
  * @param {{ repoRoot: string, fsImpl?: typeof fs }} opts
- * @returns {string[]} sorted basenames
  */
 function listTopLevelClis({ repoRoot, fsImpl = fs }) {
   // Every subdirectory is pruned: only the top level is listed.
@@ -219,15 +178,14 @@ function listTopLevelClis({ repoRoot, fsImpl = fs }) {
  * Resolution goes through knip's own loader — see
  * `knip-config-resolver.js` for why, and for the skipped / error / resolved
  * contract this forwards. All this adds is the projection onto top-level CLI
- * basenames: glob-bearing patterns are dropped, so what remains is the explicit
- * enumeration #5001 made authoritative.
+ * basenames: glob-bearing patterns are dropped.
  *
  * The trailing `!` is knip's production-mode marker and is load-bearing, not
  * decoration: in a `--production` run knip keeps only the suffixed entries and
  * *negates* the rest (`WorkspaceWorker`'s `hasProductionSuffix` /
  * `hasNoProductionSuffix` split). So an entry written without it leaves the CLI
- * unreachable in exactly the pass that emits whole-file rows — the #5012 shape
- * this gate exists to catch. Reading it as satisfied would point the operator
+ * unreachable in exactly the pass that emits whole-file rows.
+ * Reading it as satisfied would point the operator
  * away from the cause, so unsuffixed entries are reported as their own
  * divergence rather than silently normalized. `createOptions` preserves the
  * suffix, so the marker survives resolution.
@@ -292,12 +250,11 @@ async function readKnipEntries({ repoRoot, loadKnipSession }) {
  *   unsuffixed: string[],
  * }>}
  *   `skipped` — nothing to check; the caller passes rather than failing.
- *   `missing` — invoked but not declared (the #5012 bug).
+ *   `missing` — invoked but not declared.
  *   `stale` — declared but invoked by nothing.
  *   `phantom` — declared but no such file on disk (a rename left the list behind).
  *   `unsuffixed` — declared without the `!` production marker, which knip's
- *     production pass negates rather than honours (the #5012 bug wearing a
- *     declared entry).
+ *     production pass negates rather than honours.
  */
 export async function resolveEntrySync({
   repoRoot,
@@ -371,7 +328,6 @@ export async function resolveEntrySync({
  * report but missed by the exit code.
  *
  * @param {ReturnType<typeof resolveEntrySync>} report
- * @returns {number}
  */
 export function countDivergences(report) {
   return (
@@ -388,7 +344,6 @@ export function countDivergences(report) {
  * dead-exports ratchet's diff) is the tempting one.
  *
  * @param {ReturnType<typeof resolveEntrySync>} report
- * @returns {string}
  */
 export function renderEntrySyncReport(report) {
   const lines = [];
