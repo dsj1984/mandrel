@@ -3086,6 +3086,7 @@
       "<anon editSource/items.map(item)#0>": 1,
       "<anon editSource/items.map(item)#1>": 2,
       "<anon editSource/placed.filter(p)#0>": 2,
+      "<anon editSource/placed.map(p)#0>": 1,
       "<anon editSource/reduce(text,p)#0>": 1,
       "<anon editSource/sort(a,b)#0>": 1,
       "<anon editSource/texts.filter(t,i)#0>": 1,
@@ -3104,8 +3105,10 @@
       "deletionSpan": 4,
       "editFor": 5,
       "editSource": 1,
+      "fillsBraces": 2,
       "loadState": 1,
       "locate": 5,
+      "noteFor": 4,
       "outcomes": 1,
       "readJson": 1,
       "removeSpan": 3
@@ -3156,6 +3159,14 @@
       "pathExclusion": 7,
       "skip": 1,
       "yamlBlocks": 1.0046296296296295
+    },
+    ".agents/scripts/lib/comments/js-tokens.js": {
+      "<anon isCode(token)#0>": 2,
+      "<anon isComment(token)#0>": 2,
+      "<anon jsTokens/broken(token,i)#0>": 2,
+      "<anon jsTokens/tokens.map(token,i)#0>": 2,
+      "<anon render(token)#0>": 1,
+      "jsTokens": 1
     },
     ".agents/scripts/lib/comments/jsdoc-tags.js": {
       "<anon assemble/blocks.flatMap(b)#0>": 1,

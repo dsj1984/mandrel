@@ -1299,6 +1299,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/comments/js-tokens.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/comments/jsdoc-tags.js",
       "lines": 100,
       "branches": 96.77,
