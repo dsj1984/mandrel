@@ -872,7 +872,7 @@
     },
     {
       "path": ".agents/scripts/lib/comments/apply.js",
-      "mi": 97.578
+      "mi": 103.123
     },
     {
       "path": ".agents/scripts/lib/comments/batching.js",
@@ -880,7 +880,7 @@
     },
     {
       "path": ".agents/scripts/lib/comments/inventory.js",
-      "mi": 99.499
+      "mi": 101.403
     },
     {
       "path": ".agents/scripts/lib/comments/js-tokens.js",
@@ -888,11 +888,11 @@
     },
     {
       "path": ".agents/scripts/lib/comments/jsdoc-tags.js",
-      "mi": 97.013
+      "mi": 98.309
     },
     {
       "path": ".agents/scripts/lib/comments/preclass.js",
-      "mi": 113.586
+      "mi": 115.943
     },
     {
       "path": ".agents/scripts/lib/comments/report.js",
@@ -904,7 +904,7 @@
     },
     {
       "path": ".agents/scripts/lib/comments/token-equality.js",
-      "mi": 122.207
+      "mi": 123.073
     },
     {
       "path": ".agents/scripts/lib/comments/verdicts.js",
