@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-06T18:35:12.343Z",
+  "generatedAt": "2026-12-06T18:35:28.376Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
@@ -46,7 +46,7 @@
       ]
     },
     "workflow": {
-      "totalBytes": 441407,
+      "totalBytes": 441404,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -158,7 +158,7 @@
         },
         {
           "path": ".agents/workflows/clean-git.md",
-          "bytes": 5380
+          "bytes": 5377
         },
         {
           "path": ".agents/workflows/clean-temp.md",
@@ -248,7 +248,7 @@
     ]
   },
   "workflowClosure": {
-    "reachableTotalBytes": 637355,
+    "reachableTotalBytes": 637352,
     "entryPoints": [
       {
         "path": ".agents/workflows/audit-accessibility.md",
@@ -387,8 +387,8 @@
       },
       {
         "path": ".agents/workflows/clean-git.md",
-        "mandatoryBytes": 5380,
-        "reachableBytes": 5380
+        "mandatoryBytes": 5377,
+        "reachableBytes": 5377
       },
       {
         "path": ".agents/workflows/clean-temp.md",
@@ -398,7 +398,7 @@
       {
         "path": ".agents/workflows/clean-worktrees.md",
         "mandatoryBytes": 3161,
-        "reachableBytes": 8541
+        "reachableBytes": 8538
       },
       {
         "path": ".agents/workflows/git-deliver.md",
