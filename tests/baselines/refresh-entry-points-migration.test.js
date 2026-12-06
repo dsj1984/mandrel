@@ -112,7 +112,11 @@ describe('update-maintainability-baseline.js — end-to-end smoke', () => {
       path.join(workDir, '.agentrc.json'),
       JSON.stringify(
         {
-          project: { baseBranch: 'main' },
+          project: {
+            baseBranch: 'main',
+            paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+          },
+          github: { owner: 'o', repo: 'r', operatorHandle: '@x' },
           delivery: {
             quality: {
               gates: {
