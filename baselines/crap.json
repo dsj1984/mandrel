@@ -3204,7 +3204,6 @@
       "<anon groupProblems/filter(id)#0>": 1,
       "<anon oneLine(text)#0>": 1,
       "<anon renderExcuseReport/excuses.map(e)#0>": 1,
-      "<anon renderExcuseReport/filter(g)#0>": 1,
       "<anon renderExcuseReport/ordered.map(g)#0/g.ids.map(id)#0>": 1,
       "<anon renderExcuseReport/ordered.map(g)#0>": 1,
       "<anon renderExcuseReport/SEVERITIES.map(s)#0/ordered.filter(g)#0>": 1,
