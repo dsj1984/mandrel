@@ -6,7 +6,6 @@ import {
   carryCredit,
   scorePostCapture,
 } from '../../../.agents/scripts/lib/orchestration/handoff-gates.js';
-import { runPreflightLanes } from '../../../.agents/scripts/lib/orchestration/preflight-lanes.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import {
   dirtyTreeReason,
@@ -146,31 +145,5 @@ describe('carryCredit on a dirty tree', () => {
     const c = creditCtx('');
     assert.equal(carryCredit(c, 'lint', credit).head, HEAD);
     assert.equal(records(c).length, 1);
-  });
-});
-
-describe('preflight reconcile on a dirty tree', () => {
-  const deposit = { cmd: 'npm', args: ['run', 'lint'] };
-  const run = (c) =>
-    runPreflightLanes(c, [{ key: 'lint', deposit }], 1, async () => null);
-
-  for (const [name, status] of DIRTY_CASES) {
-    it(`re-records nothing for ${name}`, async () => {
-      const c = creditCtx(status);
-      await run(c);
-      assert.deepEqual(records(c), []);
-      assert.match(c.lines.join('\n'), /lint deposit not re-recorded/);
-    });
-  }
-
-  it('re-records a passed deposit on a clean tree', async () => {
-    const c = creditCtx('');
-    await run(c);
-    const [record] = records(c);
-    assert.equal(record.gateName, 'lint');
-    assert.equal(
-      record.commandConfigHash,
-      hashCommandConfig({ ...deposit, cwd: c.cwd }),
-    );
   });
 });

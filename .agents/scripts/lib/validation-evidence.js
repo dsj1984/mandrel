@@ -9,9 +9,12 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync as defaultExistsSync,
+  linkSync as defaultLinkSync,
   mkdirSync as defaultMkdirSync,
   readFileSync as defaultReadFileSync,
   renameSync as defaultRenameSync,
+  rmSync as defaultRmSync,
+  statSync as defaultStatSync,
   unlinkSync as defaultUnlinkSync,
   writeFileSync as defaultWriteFileSync,
 } from 'node:fs';
@@ -20,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { storyTempDir } from './config/temp-paths.js';
 import { createAjv2020 } from './util/ajv.js';
 import { writeFileAtomic } from './util/atomic-write.js';
+import { withFileLock } from './util/file-lock.js';
 
 export const SCHEMA_VERSION = 1;
 const DEFAULT_TEMP_DIR = 'temp';
@@ -51,9 +55,12 @@ function getEvidenceValidator() {
 
 const defaultFsAdapter = {
   existsSync: defaultExistsSync,
+  linkSync: defaultLinkSync,
   mkdirSync: defaultMkdirSync,
   readFileSync: defaultReadFileSync,
   renameSync: defaultRenameSync,
+  rmSync: defaultRmSync,
+  statSync: defaultStatSync,
   unlinkSync: defaultUnlinkSync,
   writeFileSync: defaultWriteFileSync,
 };
@@ -167,7 +174,8 @@ export function loadEvidence(scopeId, opts = {}) {
  *   scope?: 'full'|'delta',
  *   since?: string,
  * }} input
- * @param {{ cwd?: string, tempDir?: string, standalone?: boolean, fs?: object, now?: Function }} opts
+ * @param {{ cwd?: string, tempDir?: string, standalone?: boolean, fs?: object, now?: Function, lock?: object }} opts
+ *   `lock` tunes the write lock (`waitMs`, `staleMs`, `sleep`, `isAlive`, `pid`).
  * @returns {object} The persisted record.
  */
 export function recordPass(
@@ -194,7 +202,6 @@ export function recordPass(
     ...resolved,
     standalone: opts.standalone,
   };
-  const doc = loadEvidence(storyId, evidenceOpts);
   const record = {
     gateName,
     commitSha: sha,
@@ -208,13 +215,22 @@ export function recordPass(
     ...(since ? { since } : {}),
     timestamp: resolved.now().toISOString(),
   };
-  doc.records = [...doc.records.filter((r) => r.gateName !== gateName), record];
-
-  assertValidEvidence(doc);
-  writeFileAtomic(
-    evidencePath(storyId, evidenceOpts),
-    JSON.stringify(doc, null, 2),
-    { fsImpl: resolved.fs },
+  const file = evidencePath(storyId, evidenceOpts);
+  // Serializes the read-to-rename window against other depositing processes.
+  withFileLock(
+    `${file}.lock`,
+    () => {
+      const doc = loadEvidence(storyId, evidenceOpts);
+      doc.records = [
+        ...doc.records.filter((r) => r.gateName !== gateName),
+        record,
+      ];
+      assertValidEvidence(doc);
+      writeFileAtomic(file, JSON.stringify(doc, null, 2), {
+        fsImpl: resolved.fs,
+      });
+    },
+    { ...opts.lock, fsImpl: resolved.fs },
   );
   return record;
 }
