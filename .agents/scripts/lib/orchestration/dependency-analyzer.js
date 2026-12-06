@@ -1,51 +1,26 @@
 import { assignLayers, detectCycle } from '../Graph.js';
 
 /**
- * @param {Map<number, {storyId: number|string, tasks: object[]}>} storyGroups
- * @param {Map<number|string, number[]>} [explicitDeps] storyId → blocker ids.
+ * @param {Iterable<number|string>} storyIds
+ * @param {Map<number|string, Array<number|string>>} [explicitDeps] storyId →
+ *   blocker ids; an edge to itself or outside `storyIds` is dropped.
  * @returns {Map<number|string, number>} Map of storyId → wave index.
  */
-export function computeStoryWaves(storyGroups, explicitDeps) {
-  const taskToStory = new Map();
-  for (const [storyId, group] of storyGroups.entries()) {
-    for (const task of group.tasks) {
-      taskToStory.set(task.id, storyId);
-    }
-  }
-
+export function computeStoryWaves(storyIds, explicitDeps) {
+  const ids = new Set(storyIds);
   const storyAdjacency = new Map();
-  for (const storyId of storyGroups.keys()) {
-    storyAdjacency.set(storyId, []);
-  }
-
-  for (const [storyId, group] of storyGroups.entries()) {
-    const depStories = new Set();
-    for (const task of group.tasks) {
-      for (const depId of task.dependsOn ?? []) {
-        const depStory = taskToStory.get(depId);
-        if (depStory !== undefined && depStory !== storyId) {
-          depStories.add(depStory);
-        }
-      }
-    }
-
-    if (explicitDeps) {
-      const explicit = explicitDeps.get(storyId) ?? [];
-      for (const depStoryId of explicit) {
-        if (depStoryId !== storyId && storyGroups.has(depStoryId)) {
-          depStories.add(depStoryId);
-        }
-      }
-    }
-
-    storyAdjacency.set(storyId, [...depStories]);
+  for (const storyId of ids) {
+    const blockers = (explicitDeps?.get(storyId) ?? []).filter(
+      (dep) => dep !== storyId && ids.has(dep),
+    );
+    storyAdjacency.set(storyId, [...new Set(blockers)]);
   }
 
   const cycle = detectCycle(storyAdjacency);
   if (cycle) {
     throw new Error(
       `[Graph] Story-level dependency cycle detected: ${cycle.join(' → ')}. ` +
-        'This usually means cross-story task dependencies form a circular chain.',
+        'This usually means `depends_on` edges form a circular chain.',
     );
   }
 

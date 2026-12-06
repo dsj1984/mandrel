@@ -135,6 +135,7 @@ describe('AC-1: one retry signal per non-landed close, with its cause', () => {
       assert.equal(retries.length, 1);
       assert.equal(retries[0].details.cause, cause);
       assert.equal(retries[0].storyId, 7101);
+      assert.equal(Object.hasOwn(retries[0], 'taskId'), false);
       assert.equal(validateSignal(retries[0]).valid, true);
     });
   }

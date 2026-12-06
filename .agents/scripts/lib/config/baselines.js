@@ -1,21 +1,16 @@
 export const BASELINES_DEFAULTS = Object.freeze({
-  crap: Object.freeze({ path: 'baselines/crap.json', refreshCommand: null }),
-  maintainability: Object.freeze({
-    path: 'baselines/maintainability.json',
-    refreshCommand: null,
-  }),
+  crap: Object.freeze({ path: 'baselines/crap.json' }),
+  maintainability: Object.freeze({ path: 'baselines/maintainability.json' }),
 });
 
 /**
- * @returns {{ crap: { path: string, refreshCommand: null }, maintainability: { path: string, refreshCommand: null } }}
+ * @returns {{ crap: { path: string }, maintainability: { path: string } }}
  */
 export function getBaselines(config) {
   const gates = config?.delivery?.quality?.gates ?? {};
-  const merge = (key) => {
-    const fallback = BASELINES_DEFAULTS[key];
-    const path = gates[key]?.baselinePath ?? fallback.path;
-    return { path, refreshCommand: null };
-  };
+  const merge = (key) => ({
+    path: gates[key]?.baselinePath ?? BASELINES_DEFAULTS[key].path,
+  });
   return {
     crap: merge('crap'),
     maintainability: merge('maintainability'),
