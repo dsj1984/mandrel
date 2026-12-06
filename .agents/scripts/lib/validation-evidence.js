@@ -26,7 +26,6 @@ const DEFAULT_TEMP_DIR = 'temp';
 const EVIDENCE_FILENAME = 'validation-evidence.json';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// scripts/lib/ → scripts/ → .agents/ → schemas/
 const SCHEMA_PATH = path.resolve(
   __dirname,
   '..',
@@ -315,7 +314,7 @@ export function shouldSkip(
 }
 
 /**
- * Idempotent delete, run at Story init so a re-run starts clean.
+ * Idempotent delete.
  *
  * @param {number|string} scopeId
  * @param {{ cwd?: string, tempDir?: string, standalone?: boolean, fs?: object }} opts

@@ -49,7 +49,6 @@ export function resolveTestGateArgv(config) {
   return { cmd, args };
 }
 
-/** @param {object|null|undefined} config */
 export function resolveFormatWriteCommand(config) {
   return resolveProjectCommand(config, 'formatWrite').raw;
 }
@@ -65,7 +64,6 @@ export function isDefaultFormatCheck(formatCheckRaw) {
  * Deleted paths are excluded: biome fails `fs/cantRead` on a file that is gone.
  *
  * @param {{ cwd: string, baseRef: string }} opts
- * @returns {string[]}
  */
 export function listChangedFilesForFormatGate({ cwd, baseRef }) {
   if (!cwd) throw new Error('listChangedFilesForFormatGate: cwd is required');
@@ -76,7 +74,7 @@ export function listChangedFilesForFormatGate({ cwd, baseRef }) {
 
 /**
  * What biome formats. Handing biome only ineligible paths exits 1 ("No files
- * were processed"). Only the default biome command gets a changed-file scope.
+ * were processed").
  */
 const FORMATTER_ELIGIBLE_EXTENSIONS = new Set([
   'ts',
@@ -90,10 +88,6 @@ const FORMATTER_ELIGIBLE_EXTENSIONS = new Set([
   'css',
 ]);
 
-/**
- * @param {string} filePath - Repo-relative.
- * @returns {boolean}
- */
 export function isFormatterEligible(filePath) {
   if (typeof filePath !== 'string') return false;
   const lastSlash = Math.max(

@@ -32,9 +32,6 @@ export function isLabelAlreadyExistsError(err) {
 /**
  * Only a 404 counts: reading a 403 or 422 as "already gone" would let a
  * sweep report labels reaped that still exist.
- *
- * @param {unknown} err
- * @returns {boolean}
  */
 export function isLabelNotFoundError(err) {
   if (!err) return false;
@@ -53,7 +50,6 @@ const LABEL_DESCRIPTION_MAX_LENGTH = 100;
  * description is text nobody chose.
  *
  * @param {{ name?: string, description?: string }} def
- * @throws {Error} when the description exceeds the cap.
  */
 function assertLabelDescriptionWithinCap(def) {
   const description = def?.description ?? '';

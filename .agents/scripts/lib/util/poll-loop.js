@@ -62,9 +62,7 @@ export async function pollUntil(opts) {
  * runner cancels subtests awaiting an unref'd timer. Abort the signal for a
  * clean shutdown instead.
  *
- * @param {number} ms
  * @param {AbortSignal} [signal]
- * @returns {Promise<void>}
  */
 export function sleep(ms, signal) {
   return new Promise((resolve) => {

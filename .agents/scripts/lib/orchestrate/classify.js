@@ -1,5 +1,5 @@
 /**
- * classify.js — one state per open PR from a normalised snapshot, and the
+ * One state per open PR from a normalised snapshot, and the
  * terse inventory envelope built around it. Pure: every read happened before.
  */
 
@@ -14,7 +14,6 @@ const CONFLICTS_SHOWN = 10;
 const BUDGET_BYTES = 16384;
 const OVERLAPS_KEPT = 10;
 
-/** A check that concluded and passed: done, not red, not halted. */
 const passed = (c) => c.phase === 'done' && !c.red && !c.halted;
 
 /**
@@ -24,7 +23,6 @@ const passed = (c) => c.phase === 'done' && !c.red && !c.halted;
  * least one of them reported and every one that did has passed.
  *
  * @param {Array<{ name: string, phase: string, red: boolean, halted?: boolean }>} checks
- * @param {string[]|null} required
  */
 export function rollup(checks, required) {
   const want = required ? new Set(required) : null;
@@ -69,7 +67,6 @@ function isEjected(pr, queueReadable) {
  * red-inherited, red-own-failure, checks-cancelled, waiting-on-runner,
  * green-not-queued, stale, moving.
  *
- * @param {object} pr normalised snapshot row
  * @param {{ queueReadable: boolean, inheritedPrs: Set<number>,
  *   required: string[]|null, now: number }} ctx
  * @returns {{ state: string, checks: ReturnType<typeof rollup>, conflict?: object }}
@@ -106,7 +103,6 @@ function quietState(pr, checks, ctx) {
 
 /**
  * @param {{ cmd: string, args?: string[] }|null} requeueCommand
- * @param {number} number
  */
 function substitute(requeueCommand, number) {
   if (!requeueCommand) return null;
@@ -206,7 +202,6 @@ const sweepFields = () => ({
 /**
  * The inventory envelope, `sweepFields` and `base.transition` left empty.
  *
- * @param {object} snapshot normalised reads (see `inventory.js`)
  * @param {{ now: number, vetoLabel?: string|null, vetoHeld?: boolean,
  *   requeueCommand?: object|null }} opts
  */

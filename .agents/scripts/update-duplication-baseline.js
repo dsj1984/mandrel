@@ -17,7 +17,6 @@ import { getBaselineEpsilon } from './lib/config/quality.js';
 import { getQuality, resolveConfig } from './lib/config-resolver.js';
 import { Logger } from './lib/Logger.js';
 
-/** `runAsCli` answers `--help` before `main`, so a usage probe never writes. */
 const USAGE = {
   invocation:
     'node .agents/scripts/update-duplication-baseline.js [--baseline <path>] [--full-scope | --diff-scope <ref>]',
@@ -43,30 +42,17 @@ const USAGE = {
   ],
 };
 
-/**
- * @param {string[]} argv
- * @returns {boolean}
- */
 function parseFullScopeFlag(argv = []) {
   return argv.includes('--full-scope');
 }
 
-/**
- * @param {object} config
- * @returns {object}
- */
 function resolveDuplicationGate(config) {
   const gates = getQuality(config).gates ?? {};
   return gates.duplication ?? {};
 }
 
 /**
- * Split out of `main` because nothing here is covered by tests, so CRAP is
- * `c² + c`; small helpers keep each row under the ceiling.
- *
- * @param {string[]} argv
  * @returns {{ fullScope: boolean, diffScopeRef: string | null }}
- * @throws {Error} when both scope flags are supplied.
  */
 function resolveScopeSelection(argv) {
   const diffScopeRef = parseDiffScopeFlag(argv);
@@ -79,11 +65,6 @@ function resolveScopeSelection(argv) {
   return { fullScope, diffScopeRef };
 }
 
-/**
- * @param {string[]} argv
- * @param {object} gate
- * @returns {string}
- */
 function resolveAbsBaselinePath(argv, gate) {
   const baselinePath =
     parseGateArgv(argv, { strings: ['baseline'] }).baseline ??
@@ -111,7 +92,6 @@ function logScopeDecision({ fullScope, diffScopeRef }) {
 
 /**
  * @param {{ fullScope: boolean, diffScopeRef: string | null, absBaselinePath: string, epsilon: number }} args
- * @returns {object}
  */
 function buildRefreshOpts({
   fullScope,
@@ -159,12 +139,7 @@ async function main() {
   );
 }
 
-/**
- * A missing optional peer is an install step, not a crash: no stack.
- *
- * @param {unknown} err
- * @returns {string}
- */
+/** A missing optional peer is an install step, not a crash: no stack. */
 function fatalDetail(err) {
   if (err?.code === JSCPD_MISSING) return err.message;
   return err?.stack ?? err?.message ?? String(err);

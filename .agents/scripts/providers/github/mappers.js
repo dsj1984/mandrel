@@ -17,9 +17,6 @@ function normalizeLabels(issue) {
 
 /**
  * Fields every REST-issue mapper shares.
- *
- * @param {object} issue
- * @returns {object}
  */
 export function baseIssueFields(issue) {
   const labels = normalizeLabels(issue);
@@ -67,7 +64,6 @@ export function subIssueNodeToTicket(node) {
  * Skips null entries; a non-array yields `[]`.
  *
  * @param {Array<object|null|undefined>|null|undefined} nodes
- * @returns {object[]}
  */
 export function subIssueNodesToTickets(nodes) {
   if (!Array.isArray(nodes)) return [];

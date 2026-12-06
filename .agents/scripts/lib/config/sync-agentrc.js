@@ -20,7 +20,7 @@ import {
 
 /**
  * @typedef {Object} SyncChange
- * @property {'REDUNDANT'|'ADDED'|'ERROR'} op
+ * @property {'REDUNDANT'} op
  * @property {string} path
  * @property {unknown} [value]
  * @property {string} [reason]
@@ -28,7 +28,7 @@ import {
 
 /**
  * @typedef {Object} SyncResult
- * @property {'noop'|'updated'|'invalid'|'missing-config'} status
+ * @property {'noop'|'invalid'|'missing-config'} status
  * @property {SyncChange[]} changes
  * @property {string[]} errors
  * @property {string} configPath
@@ -117,9 +117,6 @@ function invalidResult(configPath, localPath, errors) {
  * Skips identity placeholders and leaves their parent schema requires
  * (deleting those would invalidate the config).
  *
- * @param {object} project
- * @param {object} defaults
- * @param {object} [schema]
  * @returns {SyncChange[]}
  */
 export function collectRedundantAdvisories(
@@ -148,10 +145,6 @@ export function collectRedundantAdvisories(
  * Only the leaf's membership in its immediate parent's `required[]` counts;
  * a required ancestor stays present. Assumes a `$ref`-free schema. A path
  * off the schema is removable (the advisory is informational).
- *
- * @param {object} rootSchema
- * @param {string} dottedPath
- * @returns {boolean}
  */
 function isLeafSchemaRemovable(rootSchema, dottedPath) {
   if (!rootSchema || typeof rootSchema !== 'object') return true;
@@ -177,7 +170,6 @@ function isLeafSchemaRemovable(rootSchema, dottedPath) {
 
 /**
  * @param {SyncResult} result
- * @returns {string}
  */
 export function formatSyncReport(result) {
   const lines = [];

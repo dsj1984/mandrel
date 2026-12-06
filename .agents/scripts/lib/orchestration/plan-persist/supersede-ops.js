@@ -37,7 +37,6 @@ const AGENT_STATE_LABELS = Object.freeze(Object.values(AGENT_LABELS));
  * but still blocked. No agent label → bare close, sparing a read-back.
  *
  * @param {{ labels?: unknown }} ticket The probe's fresh copy.
- * @returns {object} Mutations for `provider.updateTicket`.
  */
 function supersedeCloseMutations(ticket, reason = SUPERSEDE_CLOSE_REASON) {
   const close = { state: 'closed', state_reason: reason };
@@ -50,8 +49,6 @@ function supersedeCloseMutations(ticket, reason = SUPERSEDE_CLOSE_REASON) {
 /**
  * Coerce a number, `"#N"` string, or `{ id, note }` into `{ id, note }`.
  *
- * @param {unknown} entry
- * @param {string} slug Story slug, for error reporting.
  * @returns {{ id: number, note: string|null }}
  */
 function normalizeSupersedeEntry(entry, slug) {
@@ -79,8 +76,6 @@ function normalizeSupersedeEntry(entry, slug) {
 }
 
 /**
- * @param {object} ticket
- * @param {string} slug
  * @returns {Array<{ id: number, note: string|null }>}
  */
 export function normalizeSupersedes(ticket, slug) {
@@ -105,11 +100,6 @@ export function normalizeSupersedes(ticket, slug) {
   return normalized;
 }
 
-/**
- * @param {unknown} ids
- * @param {string} [label] Channel named in the error message.
- * @returns {number[]}
- */
 export function normalizeSourceTicketIds(ids, label = '--source-tickets') {
   if (ids === undefined || ids === null) return [];
   const list = Array.isArray(ids)
@@ -132,10 +122,6 @@ export function normalizeSourceTicketIds(ids, label = '--source-tickets') {
   return out;
 }
 
-/**
- * @param {object|null} envelope
- * @returns {number[]}
- */
 export function extractEnvelopeSourceTicketIds(envelope) {
   const raw = envelope?.sourceTickets;
   if (!Array.isArray(raw) || raw.length === 0) return [];
@@ -540,21 +526,17 @@ function supersedeUnit(
  * The source IS the Story now; closing it would close the work.
  *
  * @param {{ id: number, rewritten?: boolean }} createdStory
- * @param {number} id
- * @returns {boolean}
  */
 function isRewrittenSource(createdStory, id) {
   return createdStory.rewritten === true && createdStory.id === id;
 }
 
-/** Outcomes recorded as a bare ticket id. */
 const ID_OUTCOMES = new Set(['closed', 'rewritten']);
 
 /**
  * @param {SupersedeReport} report
  * @param {{ id: number, createdStory: object|undefined }} unit
  * @param {{ outcome: string, reason?: string }} result
- * @returns {void}
  */
 function recordSupersedeOutcome(report, unit, result) {
   if (ID_OUTCOMES.has(result.outcome)) {

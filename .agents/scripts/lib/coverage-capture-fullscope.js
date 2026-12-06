@@ -17,8 +17,6 @@ import {
 /**
  * `--skip-when-no-crap-files`: true when no changed file is under
  * `crap.targetDirs`. A bad ref must not relax the gate, so it answers false.
- *
- * @returns {boolean}
  */
 function noCrapFilesChanged({ crap, args, getChangedFilesImpl, logger }) {
   const changed = resolveChangedSet({
@@ -31,7 +29,6 @@ function noCrapFilesChanged({ crap, args, getChangedFilesImpl, logger }) {
   return Boolean(changed) && !anyChangedUnderTargets(changed, crap.targetDirs);
 }
 
-/** @returns {boolean} true when the no-CRAP-files skip applies (logged). */
 function skipNoCrapFiles({ crap, args, getChangedFilesImpl, logger }) {
   if (!args.skipWhenNoCrapFiles) return false;
   if (!noCrapFilesChanged({ crap, args, getChangedFilesImpl, logger })) {
@@ -68,7 +65,6 @@ function announceCapture({ crap, verdict, logger }) {
  *   readHeadCommitImpl?: Function,
  *   logger: { info: Function, warn: Function, error: Function },
  * }} opts
- * @returns {Promise<number>} process exit code
  */
 export async function runFullScopeCapture(opts) {
   const { crap, args, logger } = opts;

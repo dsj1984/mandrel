@@ -15,12 +15,6 @@ export const DEFAULT_RUN_CHILD_TIMEOUT_MS = 30000;
  * throws: spawn and config errors land in `spawnError`; an overrun is SIGKILL'd and resolves `timedOut: true`.
  * `timeoutMs` of `0`/`Infinity` disables the watchdog.
  *
- * @param {object} opts
- * @param {string} opts.cmd
- * @param {string[]} opts.args
- * @param {Function} [opts.spawnImpl]
- * @param {string} [opts.cwd]
- * @param {number} [opts.timeoutMs]
  * @returns {Promise<{ code: number|null, stdout: string, stderr: string, spawnError: Error|null, timedOut: boolean }>}
  */
 export function runChild({
@@ -122,12 +116,6 @@ function childFailed(res) {
  * `git cat-file -e <ref>:<path>`; a spawn failure/timeout is `probeError`,
  * distinct from a confirmed-missing file.
  *
- * @param {object} opts
- * @param {string} opts.ref
- * @param {string} opts.path
- * @param {Function} [opts.spawnImpl]
- * @param {string} [opts.cwd]
- * @param {number} [opts.timeoutMs]
  * @returns {Promise<{ exists: boolean, probeError: boolean }>}
  */
 export async function probePathStatus({ ref, path, ...gh }) {
@@ -141,9 +129,6 @@ export async function probePathStatus({ ref, path, ...gh }) {
 /**
  * GitHub search indexes the text inside an HTML-comment marker, but a query
  * carrying the `<!--`/`-->` delimiters never matches it; strip them.
- *
- * @param {string} marker
- * @returns {string}
  */
 function normalizeMarkerQuery(marker) {
   if (typeof marker !== 'string') return '';
@@ -154,7 +139,6 @@ function normalizeMarkerQuery(marker) {
  * `state` defaults to `''`, never `'open'`: an unknown state must not
  * authorize editing an issue.
  *
- * @param {object} row
  * @returns {{ number: number|null, state: string, url: string }}
  */
 function toFollowUpRef(row) {
@@ -201,11 +185,6 @@ export async function searchFollowUpByMarker({ marker, owner, repo, ...gh }) {
  * counts, so a marker-format change does not re-file the backlog. `null` on
  * no match or error (degrade toward filing).
  *
- * @param {object} opts
- * @param {string[]} opts.markers
- * @param {string} opts.owner
- * @param {string} opts.repo
- * @param {string[]} [opts.labels]
  * @returns {Promise<{ number: number|null, state: string, url: string }|null>}
  */
 export async function findExistingFollowUp({
@@ -292,7 +271,6 @@ const FRICTION_LABEL_PREFIX = 'friction::';
 /**
  * Only `meta::*` and `friction::<category>` labels reach this path.
  *
- * @param {string} name
  * @returns {{ color: string, description: string }}
  */
 function describeMintedLabel(name) {
@@ -359,10 +337,6 @@ async function readLiveLabelNames({ owner, repo, labelCache, gh }) {
  * bootstrap can pre-create them. An unreadable live set reports nothing
  * `missing`, so the caller still attempts the filing.
  *
- * @param {object} opts
- * @param {string} opts.owner
- * @param {string} opts.repo
- * @param {string[]} opts.labels
  * @param {Map<string, Set<string>>} [opts.labelCache]
  * @returns {Promise<{ created: string[], missing: string[], errors: string[] }>}
  */

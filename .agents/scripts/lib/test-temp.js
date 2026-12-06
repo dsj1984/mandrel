@@ -25,11 +25,8 @@ const stderrWarn = (msg) => process.stderr.write(`${msg}\n`);
  * Remove a directory, reporting rather than throwing: a passing suite must
  * not fail on an unlinkable directory (Windows lock, read-only mount).
  *
- * @param {string} target absolute path to remove
- * @param {string} label
  * @param {typeof fs} fsImpl
  * @param {(msg: string) => void} warn
- * @returns {void}
  */
 function rmQuietly(target, label, fsImpl, warn) {
   try {
@@ -58,9 +55,6 @@ const VANISHED_EXIT_CODE = 1;
 /**
  * Never lowers an exit code already set: a real test failure is the more
  * informative verdict.
- *
- * @param {number} code
- * @returns {void}
  */
 function raiseExitCode(code) {
   if (!process.exitCode) process.exitCode = code;
@@ -74,10 +68,7 @@ export function _resetSuiteTempRootForTests() {
 }
 
 /**
- * Report every root that vanished under this process and fail the run.
- *
  * @param {{ warn?: (msg: string) => void, setExitCode?: (code: number) => void }} [deps]
- * @returns {void}
  */
 function reportVanishedRoots({
   warn = stderrWarn,
@@ -95,8 +86,6 @@ function reportVanishedRoots({
 /**
  * The suite root this process owns, without minting one (asking
  * {@link suiteTempRoot} would create one and destroy the evidence).
- *
- * @returns {string|null}
  */
 export function _currentSuiteTempRoot() {
   return _suiteRoot;
@@ -107,7 +96,6 @@ export function _currentSuiteTempRoot() {
  * `_suiteRoot` live so a re-minted root is reaped and a replaced one never is.
  *
  * @param {{ fsImpl?: typeof fs, warn?: (msg: string) => void }} [deps]
- * @returns {string|null} the removed root, or `null` when there was none
  */
 export function reapSuiteTempRoot({ fsImpl = fs, warn = stderrWarn } = {}) {
   const root = _suiteRoot;
@@ -122,7 +110,6 @@ export function reapSuiteTempRoot({ fsImpl = fs, warn = stderrWarn } = {}) {
  * later `makeTempDir`s, and nothing holds a handle to the root itself.
  *
  * @param {{ fsImpl?: typeof fs, tmpdir?: () => string, onExit?: (fn: () => void) => void, warn?: (msg: string) => void, setExitCode?: (code: number) => void }} [deps]
- * @returns {string} absolute path to the suite root
  */
 export function suiteTempRoot(deps = {}) {
   const fsImpl = deps.fsImpl ?? fs;
@@ -132,7 +119,6 @@ export function suiteTempRoot(deps = {}) {
 
 /**
  * @param {{ fsImpl?: typeof fs, tmpdir?: () => string, onExit?: (fn: () => void) => void, warn?: (msg: string) => void, setExitCode?: (code: number) => void }} deps
- * @returns {string} absolute path to the new suite root
  */
 function mintSuiteRoot({
   fsImpl = fs,
@@ -170,9 +156,7 @@ function mintSuiteRoot({
  * Drop-in for `mkdtempSync(path.join(os.tmpdir(), prefix))`, nested in the
  * suite root and reaped with it.
  *
- * @param {string} [prefix='t-']
  * @param {{ fsImpl?: typeof fs, tmpdir?: () => string, onExit?: (fn: () => void) => void, warn?: (msg: string) => void }} [deps]
- * @returns {string} absolute path to the new directory
  */
 export function makeTempDir(prefix = 't-', deps = {}) {
   const root = suiteTempRoot(deps);
@@ -185,9 +169,7 @@ export function makeTempDir(prefix = 't-', deps = {}) {
  * outside the suite tree. Call only from the branch that minted it — an
  * inheriting process would delete its parent's scratch mid-run.
  *
- * @param {string} dirPath absolute path this process minted
  * @param {{ fsImpl?: typeof fs, onExit?: (fn: () => void) => void, warn?: (msg: string) => void }} [deps]
- * @returns {void}
  */
 export function reapOnExit(
   dirPath,
@@ -201,9 +183,7 @@ export function reapOnExit(
 }
 
 /**
- * @param {string} tmpDir
  * @param {{ fsImpl?: typeof fs }} [deps]
- * @returns {string[]}
  */
 export function listSuiteTempRoots(tmpDir, { fsImpl = fs } = {}) {
   if (!fsImpl.existsSync(tmpDir)) return [];
@@ -229,10 +209,7 @@ function isDirectory(p, fsImpl) {
  * Suite roots created since the snapshot and still on disk. Diffing against
  * the snapshot keeps a concurrent suite from failing this one.
  *
- * @param {string} tmpDir
- * @param {string[]} snapshotRoots
  * @param {{ fsImpl?: typeof fs }} [deps]
- * @returns {string[]}
  */
 export function survivingSuiteTempRoots(tmpDir, snapshotRoots, deps = {}) {
   const known = new Set(snapshotRoots ?? []);
@@ -252,8 +229,6 @@ const LINT_ESCAPE = 'test-temp-allow';
 /**
  * Raw OS-temp mints outside {@link makeTempDir}, in explicit globs only.
  *
- * @param {string} repoRoot
- * @param {string[]} globs repo-relative glob patterns
  * @param {{ fsImpl?: typeof fs }} [deps]
  * @returns {{ file: string, line: number, text: string }[]}
  */
@@ -288,9 +263,7 @@ export function findRawTmpdirMkdtemp(repoRoot, globs, { fsImpl = fs } = {}) {
  * POSIX-relative JS sources under `root`; descends dot-directories (the
  * `.agents/` payload has `__tests__`) but skips non-source trees.
  *
- * @param {string} root
  * @param {typeof fs} fsImpl
- * @returns {string[]}
  */
 function listJsSources(root, fsImpl) {
   return walkFiles(root, {

@@ -33,6 +33,7 @@ function parseArguments(args) {
 
 /**
  * First rule with any matching marker wins.
+ *
  * @type {ReadonlyArray<{markers: string[], category: string, remediation: string}>}
  */
 const FRICTION_RULES = [
@@ -71,14 +72,12 @@ function classifyFrictionCategory(errorOutput) {
 
 /**
  * `spawnSync`'s timeout kills with SIGTERM; any other signal came from outside.
- * @type {string}
  */
 const INTERCEPTOR_TIMEOUT_SIGNAL = 'SIGTERM';
 
 /**
  * A maxBuffer overflow is also a SIGTERM; only this error code tells it
  * apart from a timeout.
- * @type {string}
  */
 const OVERFLOW_ERROR_CODE = 'ENOBUFS';
 
@@ -89,8 +88,8 @@ const BYTES_PER_MIB = 1024 * 1024;
 /**
  * For a `null` status, which must never reach `process.exit` (null exits 0).
  * SIGTERM + ENOBUFS = buffer overflow, SIGTERM otherwise = timeout, any other
- * signal = the host. Kept module-local: exporting it for tests would trip the
- * `--production` dead-exports gate.
+ * signal = the host.
+ *
  * @param {{signal: (string|null), error?: {message?: string, code?: string}}}
  *   result
  * @param {{executionTimeoutMs: number, executionMaxBuffer: number}} bounds
@@ -189,7 +188,6 @@ function buildFrictionSignal({
     ts: new Date().toISOString(),
     epicId: epicId ?? null,
     storyId: storyId ?? null,
-    // No Task tier; kept for schema compatibility.
     taskId: null,
     category,
     // `classifySignalSource` scans `emitter.command` first to attribute source.

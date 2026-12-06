@@ -2,8 +2,6 @@
 /* node:coverage ignore file -- multi-phase repo-cleanup CLI; thin shell over `git` + `gh` */
 
 /**
- * Thin CLI shell over the `lib/orchestration/git-cleanup/phases/` pipeline.
- *
  * Exit codes: 0 clean or dry-run, 1 a phase failed, 2 nothing to do.
  */
 

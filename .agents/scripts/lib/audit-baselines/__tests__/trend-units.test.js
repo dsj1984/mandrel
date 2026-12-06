@@ -1,6 +1,6 @@
 /**
  * trend-units.test.js — the roll-up counts what the instrument measures, and
- * staleness runs on two clocks (Story #4962).
+ * staleness runs on two clocks.
  *
  * Both defects this suite pins reported **zero movement while the surface
  * moved**, which is the worst failure mode a ratchet instrument has: it does
@@ -42,12 +42,6 @@ function deadExportsBaseline({ files, symbols }) {
   return { rows };
 }
 
-/**
- * A context-budget baseline holding one tier of `bytes`-sized files.
- *
- * @param {number[]} bytes
- * @returns {object}
- */
 function contextBudgetBaseline(bytes) {
   return {
     generatedAt: '2026-08-02T00:00:00.000Z',
@@ -85,10 +79,7 @@ function fakeTrendGit(history) {
 }
 
 /**
- * Build a two-sample history for one kind and return its `trend[]` entry.
- *
  * @param {{ kind: string, previous: object, current: object }} args
- * @returns {object | undefined}
  */
 function trendFor({ kind, previous, current }) {
   const relPath = `baselines/${kind}.json`;
@@ -198,10 +189,7 @@ describe('gateSurface reports the measured total beside the row count', () => {
 });
 
 /**
- * Write a fixture repo root from `[relPath, body]` pairs.
- *
  * @param {Array<[string, object]>} files
- * @returns {string}
  */
 function makeFixture(files) {
   const root = makeTempDir('audit-baselines-staleness-');
@@ -215,7 +203,7 @@ function makeFixture(files) {
 
 /**
  * A coverage baseline with two rows to key the surface on. It carries no
- * stamp (Story #5400): its age is its last-commit date, which
+ * stamp: its age is its last-commit date, which
  * `fakeSurfaceGit` reports as "now".
  */
 const FRESH_COVERAGE = {
@@ -246,8 +234,6 @@ function fakeSurfaceGit({ commits }) {
 }
 
 /**
- * Index a fixture's surface entries by kind.
- *
  * @param {{ root: string, run: Function, quality?: object }} args
  * @returns {Map<string, object>}
  */

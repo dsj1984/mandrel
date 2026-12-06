@@ -8,7 +8,6 @@
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 
 /**
- * @param {string} installCmd
  * @returns {{ bin: string, args: string[], shell: boolean }}
  */
 function parseInstallCmd(installCmd) {
@@ -26,8 +25,6 @@ function parseInstallCmd(installCmd) {
 }
 
 /**
- * @param {string} installCmd
- * @param {string} cwd
  * @param {{ spawnSync?: typeof defaultSpawnSync }} [deps] — test seam
  * @returns {{ status: number, stderr: string }}
  */

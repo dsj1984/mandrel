@@ -40,7 +40,6 @@ export async function reconcileDoneLabel(ctx, deps, progress) {
   }
 }
 
-/** The Story branch's head PR, or `null` when it is not MERGED. */
 async function readMergedHead(storyBranch, gh) {
   const rows = await (gh ?? defaultGh).pr.list(
     ['--head', storyBranch, '--state', 'all'],

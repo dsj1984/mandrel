@@ -10,8 +10,6 @@ import {
 } from '../story-body/story-body.js';
 
 /**
- * @param {object} story Story whose `body` is a non-empty markdown string.
- * @returns {object} The structured body.
  * @throws {ValidationError} `code: 'story-body-unparseable'`.
  */
 export function parseStoryBodyOrThrow(story) {
@@ -41,7 +39,6 @@ export function parseStoryBodyOrThrow(story) {
  * Must run before the git-probe gates, whose whitelist is the parsed body.
  *
  * @param {{ tickets: object[] }} opts
- * @throws {ValidationError} On the first offending Story.
  */
 export function assertStoryBodiesParse({ tickets }) {
   for (const story of (tickets ?? []).filter((t) => t.type === 'story')) {

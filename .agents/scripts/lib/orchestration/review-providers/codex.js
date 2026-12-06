@@ -28,9 +28,6 @@ export const CODEX_REMEDIATIONS = Object.freeze({
     'in-process maintainability/lint provider instead.',
 });
 
-/**
- * @returns {Error}
- */
 export function buildCodexUnavailableError() {
   return new Error(
     '[ReviewProviderFactory] codeReview.providers includes "codex" but the ' +
@@ -40,7 +37,6 @@ export function buildCodexUnavailableError() {
 }
 
 /**
- * @param {unknown} raw
  * @returns {Severity}
  */
 export function mapCodexSeverity(raw) {

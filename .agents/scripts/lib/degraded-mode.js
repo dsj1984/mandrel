@@ -5,8 +5,6 @@
  */
 
 /**
- * @param {string} reason  Machine-readable code (e.g. `GIT_DIFF_TIMEOUT`).
- * @param {string} [detail] Human-readable explanation for operators.
  * @returns {{ ok: false, degraded: true, reason: string, detail: string }}
  */
 export function degraded(reason, detail = '') {
@@ -30,8 +28,6 @@ export function isGateMode({ argv = process.argv, env = process.env } = {}) {
 }
 
 /**
- * @param {string} reason
- * @param {string} [detail]
  * @param {{ argv?: string[], env?: NodeJS.ProcessEnv }} [opts]
  * @returns {{ ok: false, degraded: true, reason: string, detail: string }}
  */

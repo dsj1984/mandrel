@@ -34,7 +34,6 @@ const rel = (...parts) => path.posix.join(...parts);
 
 /**
  * @param {MutationManifestEntry['phaseGroup']} phaseGroup
- * @param {boolean} reversible
  * @returns {(target: string, action: string, detail: string) => MutationManifestEntry}
  */
 function entryFor(phaseGroup, reversible) {
@@ -156,10 +155,7 @@ function githubAdminEntries(answers) {
  * File targets are POSIX paths so output is platform-identical; the group
  * set honours the same flags the executing pipeline does.
  *
- * @param {object} [ctx]
  * @param {{ owner?: string, repo?: string }} [ctx.answers]
- * @param {boolean} [ctx.skipGithub]
- * @param {boolean} [ctx.withQuality]
  * @returns {MutationManifestEntry[]}
  */
 export function buildMutationManifest(ctx = {}) {

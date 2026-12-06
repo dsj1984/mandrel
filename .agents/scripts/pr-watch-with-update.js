@@ -39,7 +39,6 @@ import {
 } from './lib/orchestration/single-story-close/phases/auto-merge.js';
 import { sleep as defaultSleep } from './lib/util/poll-loop.js';
 
-/** Exit code reserved for the slow-but-not-red `still-running` verdict. */
 export const STILL_RUNNING_EXIT_CODE = 2;
 
 /**
@@ -50,7 +49,6 @@ export const STILL_RUNNING_EXIT_CODE = 2;
  */
 export const REQUIRED_CONTEXT_ATTACH_WINDOW_MS = 1_200_000;
 
-/** Framework fallbacks when no CLI flag supplies a value. */
 export const WATCH_DEFAULTS = Object.freeze({
   pollIntervalMs: 10_000,
   maxPolls: 180,
@@ -105,7 +103,6 @@ export function reconcileGreenVerdict({
   };
 }
 
-/** Default merge-state probe: one `gh pr view --json mergeStateStatus`. */
 async function defaultMergeStateProbe({ prRef }) {
   try {
     const view = await defaultGh.pr.view(prRef, ['mergeStateStatus']);
@@ -117,7 +114,6 @@ async function defaultMergeStateProbe({ prRef }) {
   }
 }
 
-/** Reuse an injected `ghPrViewFn` port as the merge-state probe. */
 function mergeStateProbeFromView(ghPrViewFn) {
   return async ({ prUrl, repo, cwd }) => {
     try {
@@ -193,8 +189,6 @@ function parsePositiveInt(raw, fallback) {
  * Resolve poll knobs: a nullish or malformed flag falls back to
  * {@link WATCH_DEFAULTS}.
  *
- * @param {object} opts
- * @param {object} [opts.flags]
  * @returns {{ pollIntervalMs: number, maxPolls: number, maxResumes: number, maxUpdates: number, attachWindowMs: number }}
  */
 export function resolveWatchKnobs({ flags = {} } = {}) {
@@ -205,7 +199,6 @@ export function resolveWatchKnobs({ flags = {} } = {}) {
   return knobs;
 }
 
-/** Default re-arm: the sanctioned auto-merge enablement path. */
 function defaultReArm({ cwd, prNumber }) {
   return enableAutoMergeWith({ cwd, prNumber });
 }
@@ -277,8 +270,6 @@ async function handleRedWatch({
 }
 
 /**
- * Green path: adjudicate the green against any recorded red digest.
- *
  * @returns {Promise<{ verdict: string, reason: string, exitCode: number, headSha: string|null, reArmed?: boolean, blocked?: boolean }>}
  */
 async function evaluateGreenWatch({
@@ -362,12 +353,7 @@ function resolveWatchContext({ config, tempRoot, logger, flags }) {
   return { knobs, effectiveTempRoot, cwd: process.cwd() };
 }
 
-/**
- * Ports are spread in only when supplied so the watch keeps its own defaults.
- *
- * @param {object} params
- * @returns {object}
- */
+/** Ports are spread in only when supplied so the watch keeps its own defaults. */
 function buildWatchArgs({
   prRef,
   repo,
@@ -400,9 +386,6 @@ function buildWatchArgs({
 /**
  * No required check attached (slow, exit 2) vs. unreadable PR (`gh` fault,
  * exit 1).
- *
- * @param {object} params
- * @returns {number} exit code
  */
 function reportUnattachedOrError({
   result,
@@ -442,9 +425,6 @@ function reportUnattachedOrError({
 /**
  * Settle an all-green watch. The observed set is from the FIRST probe and may
  * undercount, so an unreconcilable set exits 2 rather than a false green.
- *
- * @param {object} params
- * @returns {Promise<number>} exit code
  */
 async function settleGreenWatch({
   result,
@@ -495,12 +475,7 @@ async function settleGreenWatch({
   return guard.exitCode;
 }
 
-/**
- * Poll cap and resume budget exhausted, none red: hand off, exit 2.
- *
- * @param {object} params
- * @returns {number} exit code
- */
+/** Poll cap and resume budget exhausted, none red: hand off, exit 2. */
 function reportStillRunning({ result, envelope, logger, print }) {
   print(JSON.stringify(envelope));
   const stillPending = Object.entries(result.outcomes)
@@ -533,10 +508,6 @@ function collectFailures(outcomes) {
     .map(([name, outcome]) => ({ name, outcome }));
 }
 
-/**
- * @param {object} params
- * @returns {Promise<number>} exit code
- */
 async function settleRedWatch({
   result,
   envelope,
@@ -594,31 +565,7 @@ async function settleRedWatch({
  * 1 red, forbidden same-SHA re-run, or unreadable PR; 2 slow-but-not-red
  * (still running, unreconcilable green, or no context attached in the window).
  *
- * @param {object} opts
- * @param {number} opts.prNumber
- * @param {string|null} [opts.repo]
- * @param {number|string} [opts.maxUpdates]
- * @param {number|string} [opts.pollIntervalMs]
- * @param {number|string} [opts.maxPolls]
- * @param {number|string} [opts.maxResumes]
- * @param {number|string} [opts.attachWindowMs]
- * @param {object|null} [opts.config]
- * @param {string} [opts.tempRoot]
- * @param {Function} [opts.ghPrChecksFn]
- * @param {Function} [opts.ghPrViewFn]
- * @param {Function} [opts.ghPrUpdateBranchFn]
- * @param {Function} [opts.ghApiFn]
- * @param {Function} [opts.sleepFn]
- * @param {Function} [opts.writeDigestFn]
- * @param {Function} [opts.readDigestFn]
- * @param {Function} [opts.retireDigestFn]
- * @param {Function} [opts.headShaFn]
- * @param {Function} [opts.disarmAutoMergeFn]
- * @param {Function} [opts.reArmAutoMergeFn]
- * @param {Function} [opts.blockDeliveryFn]
- * @param {object} [opts.logger]
  * @param {(line: string) => void} [opts.print]
- * @returns {Promise<number>}
  */
 export async function runPrWatch({
   prNumber,
@@ -758,7 +705,6 @@ export async function runPrWatch({
   });
 }
 
-/** Resolve config without letting a config error abort the watch. */
 function safeResolveConfig(logger) {
   try {
     return resolveConfig();

@@ -73,7 +73,6 @@ import { isFooterSeparator, parseFooterBlockedByRefs } from './footer-block.js';
 /** Thrown when a Story body cannot be parsed; never catch to continue. */
 export class StoryBodyParseError extends Error {
   /**
-   * @param {string} message
    * @param {{ field?: string, raw?: string }} [context]
    */
   constructor(message, context) {
@@ -84,7 +83,7 @@ export class StoryBodyParseError extends Error {
   }
 }
 
-// Keys are lower-cased with `-` folded to `_` (see splitSections).
+// Keys are lower-cased with `-` folded to `_`.
 const HEADING_TO_FIELD = new Map([
   ['goal', 'goal'],
   ['slicing', 'slicing'],
@@ -101,10 +100,6 @@ const TEXT_BLOCK_FIELDS = new Set(['slicing', 'spec', 'context']);
 // Spec prose. Context is planner-authored, never an Issue Form label.
 const H2_ONLY_FIELDS = new Set(['context']);
 
-/**
- * @param {string} line
- * @returns {string}
- */
 function stripListMarker(line) {
   return line.replace(/^-\s+(?:\[\s*[xX ]?\s*\]\s+)?/, '').trim();
 }
@@ -129,10 +124,6 @@ const META_BLOCK_RE = /<!--\s*meta:[\s\S]*?-->/;
 // can land in any list; a whole-line comment is never a list entry.
 const WHOLE_LINE_COMMENT_RE = /^\s*<!--.*-->\s*$/;
 
-/**
- * @param {string} line
- * @returns {boolean}
- */
 function isNotCommentLine(line) {
   return !WHOLE_LINE_COMMENT_RE.test(line);
 }
@@ -141,8 +132,6 @@ function isNotCommentLine(line) {
  * Parse one `changes` / `references` bullet: bare path (`assumption: null`),
  * humanized `` `path` — assumption ``, or inline-JSON object.
  *
- * @param {string|object} raw
- * @param {string[]} warnings
  * @returns {PathEntry}
  */
 function parsePathEntry(raw, warnings) {
@@ -163,7 +152,6 @@ function parsePathEntry(raw, warnings) {
  * malformed JSON, not a path. Prose and non-path tokens get distinct refusals
  * because they need different fixes.
  *
- * @param {string} str
  * @returns {PathEntry}
  */
 function pathEntryFromBare(str) {
@@ -184,9 +172,6 @@ function pathEntryFromBare(str) {
 /**
  * A canonical value (pinned), `null` (omitted — persist derives it), or
  * `undefined` (not an assumption — a typo must fail closed).
- *
- * @param {unknown} raw
- * @returns {string|null|undefined}
  */
 function readAssumption(raw) {
   if (FILE_ASSUMPTION_VALUES.includes(raw)) return raw;
@@ -194,7 +179,6 @@ function readAssumption(raw) {
 }
 
 /**
- * @param {object} raw
  * @returns {PathEntry}
  */
 function pathEntryFromObject(raw) {
@@ -212,7 +196,6 @@ function pathEntryFromObject(raw) {
 /**
  * `null` when not the humanized shape; throws when recognized but invalid.
  *
- * @param {string} str
  * @returns {PathEntry|null}
  */
 function pathEntryFromHumanized(str) {
@@ -231,7 +214,6 @@ function pathEntryFromHumanized(str) {
 /**
  * `null` when not a JSON object (the caller then tries the bare form).
  *
- * @param {string} str
  * @returns {PathEntry|null}
  */
 function pathEntryFromInlineJson(str) {
@@ -247,13 +229,6 @@ function pathEntryFromInlineJson(str) {
     : null;
 }
 
-/**
- * ` Suggested fix: …` suffix for a rejected bullet, or '' when nothing is
- * inferable.
- *
- * @param {string} raw The rejected bullet text.
- * @returns {string}
- */
 function pathEntryFixIt(raw) {
   const suggestion = suggestPathEntryFix(raw);
   if (suggestion === null) return '';
@@ -264,7 +239,6 @@ function pathEntryFixIt(raw) {
  * Split markdown into named sections plus the footer block; content after
  * the footer separator is not parsed as sections.
  *
- * @param {string} markdown
  * @returns {{ sections: Map<string, string[]>, footer: string, preamble: string }}
  */
 function splitSections(markdown) {
@@ -317,9 +291,6 @@ function splitSections(markdown) {
 /**
  * The canonical field a `##` / `###` heading opens, or `null`. The token is a
  * single `[\w-]+` word, lower-cased with `-` folded to `_`.
- *
- * @param {string} line
- * @returns {string|null}
  */
 function matchFieldHeading(line) {
   const match = line.match(/^(#{2,3})\s+([\w-]+)\s*$/);
@@ -333,11 +304,6 @@ function matchFieldHeading(line) {
  * A non-canonical heading closes the current section so appended extended
  * content (e.g. `## Agent Prompts`) never bleeds into `verify[]` /
  * `acceptance[]`. Text-block sections keep their own headings.
- *
- * @param {string} line
- * @param {boolean} inPreamble
- * @param {string|null} currentSection
- * @returns {boolean}
  */
 function isSectionTerminatorHeading(line, inPreamble, currentSection) {
   return (
@@ -347,10 +313,6 @@ function isSectionTerminatorHeading(line, inPreamble, currentSection) {
   );
 }
 
-/**
- * @param {string} line
- * @returns {boolean}
- */
 function isMachineMarkerLine(line) {
   return (
     META_BLOCK_RE.test(line) ||
@@ -363,9 +325,6 @@ function isMachineMarkerLine(line) {
  * Minimal result for a body with no structured section: goal falls back to
  * the preamble, `depends_on` is still read from the footer.
  *
- * @param {string} input
- * @param {string} preamble
- * @param {string} footer
  * @returns {ParseResult}
  */
 function parseUnstructuredBody(input, preamble, footer) {
@@ -402,10 +361,6 @@ function parseUnstructuredBody(input, preamble, footer) {
   };
 }
 
-/**
- * @param {string[]} lines
- * @returns {string}
- */
 function parseGoalSection(lines) {
   return lines
     .map((l) => l.trim())
@@ -416,9 +371,6 @@ function parseGoalSection(lines) {
 /**
  * Line breaks are preserved so lists and tables round-trip; only blank edge
  * lines and trailing whitespace are normalized.
- *
- * @param {string[]} lines
- * @returns {string}
  */
 function parseTextBlockSection(lines) {
   return lines
@@ -428,8 +380,6 @@ function parseTextBlockSection(lines) {
 }
 
 /**
- * @param {string[]} lines
- * @param {string[]} warnings
  * @returns {PathEntry[]}
  */
 function parsePathEntrySection(lines, warnings) {
@@ -446,10 +396,6 @@ function parsePathEntrySection(lines, warnings) {
 /**
  * The lines up to the first non-bullet block after a bullet: an appended
  * note (e.g. `> **Amended …**`) ends the list rather than joining it.
- *
- * @param {string[]} lines
- * @param {string[]} warnings
- * @returns {string[]}
  */
 function listLines(lines, warnings) {
   const firstBullet = lines.findIndex((l) => LIST_BULLET_RE.test(l));
@@ -463,10 +409,6 @@ function listLines(lines, warnings) {
   return lines.slice(0, end);
 }
 
-/**
- * @param {string[]} lines
- * @returns {string[]}
- */
 function parseTextListSection(lines) {
   return lines
     .filter(isNotCommentLine)
@@ -479,7 +421,6 @@ function parseTextListSection(lines) {
  * position, so a kept handle would render doubled; parse and persist share
  * this so they agree on the grammar.
  *
- * @param {string} item
  * @returns {{ text: string, stripped: boolean }} The handle-free text, and
  *   whether anything was removed.
  */
@@ -495,7 +436,6 @@ export function stripAcceptanceHandle(item) {
 /**
  * Parse a Story issue body (markdown or structured object).
  *
- * @param {string|object} input - Markdown string or already-structured body object.
  * @returns {ParseResult}
  * @throws {StoryBodyParseError} When the body is structurally unrecoverable.
  */
@@ -593,7 +533,6 @@ export function parse(input) {
 /**
  * Normalize a structured body object (pre-serialization decomposer output).
  *
- * @param {object} obj
  * @returns {ParseResult}
  */
 function parseStructuredObject(obj) {
@@ -661,7 +600,6 @@ const STRUCTURED_FIELD_NORMALIZERS = {
 
 /**
  * @param {PathEntry | string} entry
- * @returns {string}
  */
 function serializePathEntry(entry) {
   if (typeof entry === 'string') return entry;
@@ -744,7 +682,6 @@ const SERIALIZE_SECTIONS = [
 /**
  * @param {StoryBody} body
  * @param {SerializeOptions} opts
- * @returns {string}
  */
 function serializeFooter(body, opts) {
   if (!opts.includeFooter) return '';
@@ -762,7 +699,6 @@ function serializeFooter(body, opts) {
 /**
  * @param {StoryBody} body
  * @param {SerializeOptions} [opts]
- * @returns {string}
  */
 export function serialize(body, opts = {}) {
   if (!body || typeof body !== 'object') {

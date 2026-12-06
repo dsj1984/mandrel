@@ -35,17 +35,12 @@ import { existingWorktreePath } from './worktree-restore.js';
 
 /**
  * Under the MAIN checkout's `.git`, so every concurrent close contends on one file.
- *
- * @param {string} cwd Main checkout root.
- * @returns {string}
  */
 function postLandLockPath(cwd) {
   return path.join(cwd, '.git', 'mandrel-post-land-tail.lock');
 }
 
 /**
- * Converts any throw into `{ ok: false, detail }`.
- *
  * @template T
  * @param {() => Promise<{ ok: boolean, detail?: string|null }>} run
  * @param {{ name: string, progress?: Function }} ctx
@@ -148,10 +143,6 @@ async function stepWorktreeReap({
   };
 }
 
-/**
- * Reap the local `story-<id>` ref, then its tracking ref; already absent is
- * success.
- */
 async function stepRefCleanup({ cwd, storyBranch, progress, gitSpawnFn }) {
   const exists = gitSpawnFn(
     cwd,
@@ -257,7 +248,6 @@ async function stepLeaseRelease({
   };
 }
 
-/** Named in the reap warning so the remedy is in the message. */
 const REAP_SWEEP_REMEDY = 'node .agents/scripts/prune-plan-run-labels.js';
 
 /**
@@ -395,7 +385,6 @@ async function runLockedLocalSteps({
   }
 }
 
-/** Step outcomes → the per-step booleans plus their `details`. */
 function toTailReport(outcomes) {
   const entries = Object.entries(outcomes);
   return {
@@ -410,31 +399,10 @@ function toTailReport(outcomes) {
  * dispositions, temp purge and lease release.
  *
  * @param {object} args
- * @param {number} args.storyId
- * @param {string} args.storyBranch
- * @param {string} args.baseBranch
  * @param {string} args.cwd            The MAIN checkout (never the worktree).
  * @param {number|null} [args.prNumber] Absent skips the review record.
- * @param {string|null} [args.prUrl]
  * @param {object} [args.gh] The caller's gh, for the review record's PR read.
- * @param {object} args.provider
- * @param {object} [args.config]
  * @param {(tag: string, msg: string) => void} [args.progress]
- * @param {Function} [args.captureStoryFollowUpsFn]
- * @param {Function} [args.emitCloseRecoveredFrictionFn]
- * @param {Function} [args.emitRecoveredFrictionMarkerFn]
- * @param {Function} [args.reassertStatusColumnFn]
- * @param {Function} [args.gitSpawnFn]
- * @param {Function} [args.planFastForwardFn]
- * @param {Function} [args.executeFastForwardFn]
- * @param {Function} [args.acquireLockWithWaitFn]
- * @param {Function} [args.purgeStoryTempArtifactsFn]
- * @param {Function} [args.releaseStoryLeaseFn]
- * @param {Function} [args.reapPlanRunLabelsForStoryFn]
- * @param {Function} [args.rollUpEpicForStoryFn]
- * @param {Function} [args.reapWorktreePhaseFn]
- * @param {Function} [args.recordStoryDispositionsFn]
- * @param {Function} [args.recordLandReviewFn]
  * @returns {Promise<{ reviewRecord: boolean, followUps: boolean, statusResync: boolean, worktreeReap: boolean, refCleanup: boolean, baseFastForward: boolean, reviewDispositions: boolean, tempPurge: boolean, leaseRelease: boolean, epicRollup: boolean, details: Record<string, string|null> }>}
  */
 export async function runPostLandTail({

@@ -1,5 +1,5 @@
 /**
- * base-sync-revalidation.js — `delivery.close.revalidateAfterBaseSync: "ci"`:
+ * `delivery.close.revalidateAfterBaseSync: "ci"`:
  * after a conflict-free base merge, hand typecheck, lint and the coverage
  * capture to the named CI checks instead of re-running them. All or nothing;
  * the first failing rule is the reason the close re-runs everything.
@@ -15,7 +15,6 @@ import {
 const DEFERRABLE_GATES = new Set(['typecheck', 'lint', 'coverage-capture']);
 const PREFLIGHT_GATES = ['typecheck', 'lint'];
 
-/** @param {object|null|undefined} config @returns {'full'|'ci'} */
 function revalidationMode(config) {
   return config?.delivery?.close?.revalidateAfterBaseSync === 'ci'
     ? 'ci'

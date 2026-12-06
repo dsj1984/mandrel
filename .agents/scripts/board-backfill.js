@@ -58,9 +58,6 @@ const ADD_ITEM_MUTATION = `
 
 /**
  * Raise a scope/auth refusal as the typed error; return anything else.
- *
- * @param {unknown} err
- * @returns {unknown}
  */
 function classify(err) {
   if (isProjectAccessFailure(err)) throw toProjectAccessError(err);
@@ -110,7 +107,6 @@ export async function listBoardCandidates(provider) {
  * nothing. Epics never get a Status target here.
  *
  * @param {{ labels: string[], items: object[] }} issue
- * @param {string} projectId
  */
 export function planIssue(issue, projectId) {
   const isEpic = issue.labels.includes('type::epic');

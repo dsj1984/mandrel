@@ -111,8 +111,6 @@ export async function pendOnFlipFailed({
  * A `checks-failed` fail-fast or an advisory block gets the same first-red
  * handling as the watcher: disarm, then write the CI digest `file-ci-gap.js`
  * and the re-arm guard read. Never throws — the block stands regardless.
- *
- * @returns {Promise<object>} the `recordRequiredRed` outcome.
  */
 export async function recordRed(ctx, probe, failures, run = null) {
   const {

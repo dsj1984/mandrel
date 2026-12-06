@@ -1,11 +1,9 @@
 /**
- * AC-3 (Story #4626): the recommended `/mandrel-plan --seed-file` path keeps dedup.
+ * The recommended `/mandrel-plan --seed-file` path keeps dedup.
  *
  * The plan seed emitted by `buildPlanSeedMarkdown` MUST carry each finding
  * group's `audit-fingerprints` footer so a Story authored from the seed
- * inherits the dedup identity and the next sweep recognizes it. Historically
- * the seed dropped the footer, permanently breaking dedup on the recommended
- * path.
+ * inherits the dedup identity and the next sweep recognizes it.
  */
 
 import assert from 'node:assert/strict';

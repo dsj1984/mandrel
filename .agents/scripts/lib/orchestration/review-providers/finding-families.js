@@ -35,24 +35,14 @@ const FINDING_FAMILIES = Object.freeze([
 
 const byFamily = new Map(FINDING_FAMILIES.map((f) => [f.family, f]));
 
-/**
- * The registered family slug `cls` belongs to, else `cls` unchanged.
- *
- * @param {string|null|undefined} cls
- * @returns {string|null|undefined}
- */
 export function canonicalClass(cls) {
   if (!cls) return cls;
   return FINDING_FAMILIES.find((f) => f.alias.test(cls))?.family ?? cls;
 }
 
-/** @param {string|null|undefined} cls */
 export const isRegisteredFamily = (cls) => byFamily.has(canonicalClass(cls));
 
 /**
- * The families whose checker this config installs.
- *
- * @param {object|null|undefined} config
  * @returns {Set<string>}
  */
 export function checkerBackedFamilies(config) {

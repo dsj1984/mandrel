@@ -8,8 +8,6 @@
  * derived as a read (`exists`); an absent one stays bare for the
  * file-assumption probe to warn on. Kept apart from the validator, whose
  * collectors are pure.
- *
- * @module lib/orchestration/plan-persist/changes-repair
  */
 
 import { matchBarePathToken } from '../../story-body/body-format-lints.js';
@@ -27,7 +25,6 @@ const TRAILING_PARENTHETICAL_RE = /\s*\([^)]*\)\s*$/;
 const HUMANIZED_RE = /^`([^`]+)`\s+—\s+(\S+)$/;
 
 /**
- * @param {string} raw
  * @returns {{ path: string, stripped: boolean }}
  */
 function stripParenthetical(raw) {
@@ -38,9 +35,6 @@ function stripParenthetical(raw) {
 /**
  * Path-shaped means `matchBarePathToken` — the parser's own grammar, so the
  * repair and the parser accept the same class.
- *
- * @param {string} raw
- * @returns {string|null}
  */
 function salvagePath(raw) {
   let s = raw
@@ -57,7 +51,6 @@ function salvagePath(raw) {
 }
 
 /**
- * @param {string} path
  * @param {(path: string) => boolean} existsAtBase
  * @returns {'refactors-existing'|'creates'}
  */
@@ -68,7 +61,6 @@ function probeAssumption(path, existsAtBase) {
 /**
  * `null` when the item needs no repair or cannot be repaired.
  *
- * @param {unknown} item
  * @param {(path: string) => boolean} existsAtBase
  * @returns {{ entry: { path: string, assumption: string }, repair: object }|null}
  */
@@ -103,7 +95,6 @@ function repairStructuredItem(item, existsAtBase) {
 }
 
 /**
- * @param {string} line
  * @param {(path: string) => boolean} existsAtBase
  * @returns {{ line: string, repair: object }|null}
  */
@@ -157,7 +148,6 @@ function repairSectionLine(line, existsAtBase) {
 /**
  * A bare reference present at base becomes `exists`; anything else is left.
  *
- * @param {unknown} item
  * @param {(path: string) => boolean} existsAtBase
  * @returns {{ entry: { path: string, assumption: 'exists' }, repair: object }|null}
  */
@@ -185,7 +175,6 @@ function deriveReferenceItem(item, existsAtBase) {
 }
 
 /**
- * @param {string} line
  * @param {(path: string) => boolean} existsAtBase
  * @returns {{ line: string, repair: object }|null}
  */
@@ -204,7 +193,6 @@ function deriveReferenceLine(line, existsAtBase) {
   };
 }
 
-/** Section repairers for the serialized body, keyed by heading. */
 const SECTION_REPAIRERS = [
   { heading: CHANGES_HEADING_RE, repairLine: repairSectionLine },
   { heading: REFERENCES_HEADING_RE, repairLine: deriveReferenceLine },
@@ -214,7 +202,6 @@ const SECTION_REPAIRERS = [
  * Touches only the `## Changes` / `## References` sections; the rest stays
  * byte-identical.
  *
- * @param {string} body
  * @param {(path: string) => boolean} existsAtBase
  * @returns {{ body: string, repairs: object[] }}
  */
@@ -243,9 +230,7 @@ function repairSerializedBody(body, existsAtBase) {
 }
 
 /**
- * @param {unknown[]|null} list Mutated in place.
  * @param {(item: unknown) => ({ entry: object, repair: object }|null)} repairItem
- * @returns {object[]}
  */
 function repairList(list, repairItem) {
   if (list === null) return [];
@@ -262,9 +247,7 @@ function repairList(list, repairItem) {
 /**
  * The body's own array when it has one, else the top-level field.
  *
- * @param {object} ticket
  * @param {'changes'|'references'} field
- * @returns {unknown[]|null}
  */
 function structuredList(ticket, field) {
   const body = ticket.body;
@@ -275,9 +258,7 @@ function structuredList(ticket, field) {
 }
 
 /**
- * @param {object} ticket Mutated in place.
  * @param {(path: string) => boolean} existsAtBase
- * @returns {object[]}
  */
 function repairTicket(ticket, existsAtBase) {
   const body = ticket.body;
@@ -298,7 +279,6 @@ function repairTicket(ticket, existsAtBase) {
 
 /**
  * @param {{ slug: string, from: string, path: string, assumption: string, reason: string }} repair
- * @returns {string}
  */
 export function renderChangeRepair(repair) {
   return repair.reason === 'derived-read'
@@ -308,7 +288,6 @@ export function renderChangeRepair(repair) {
 
 /**
  * @param {{ slug: string, from: string, path: string }} repair
- * @returns {string}
  */
 function renderDerivedRead({ slug, from, path }) {
   return `Story "${slug}": references[] entry "${from}" derived as a read of an existing path — {"path":"${path}","assumption":"exists"} by probing base.`;
@@ -316,7 +295,6 @@ function renderDerivedRead({ slug, from, path }) {
 
 /**
  * @param {{ slug: string, from: string, path: string, assumption: string, reason: string }} repair
- * @returns {string}
  */
 function renderPathRepair({ slug, from, path, assumption, reason }) {
   const why =
@@ -332,7 +310,6 @@ function renderPathRepair({ slug, from, path, assumption, reason }) {
  * Mutates `tickets` in place — persist threads this same array on to
  * assembly.
  *
- * @param {object[]} tickets
  * @param {{ existsAtBase: (path: string) => boolean }} args
  * @returns {Array<{ slug: string, from: string, path: string, assumption: string, reason: string }>}
  */

@@ -57,8 +57,6 @@ const SUPPORTED_KINDS = Object.freeze([
 ]);
 
 /**
- * Widened by `additionalFormats`.
- *
  * @param {{ additionalFormats?: string[] }} [opts]
  * @returns {(p: string) => boolean}
  */
@@ -90,7 +88,6 @@ const KIND_FILE_FILTERS = Object.freeze({
  * the raw, un-defaulted gates path. Explicit `quality` wins over `config`.
  *
  * @param {{ quality?: object, config?: object }} opts
- * @returns {object}
  */
 function resolveQualityBlock({ quality, config } = {}) {
   if (quality && typeof quality === 'object') return quality;
@@ -98,7 +95,6 @@ function resolveQualityBlock({ quality, config } = {}) {
   return {};
 }
 
-/** @param {string} absPath */
 function refuseMissingArtifact(absPath) {
   throw new MissingCoverageArtifactError(absPath);
 }
@@ -460,7 +456,6 @@ export async function refreshBaseline(opts = {}) {
   };
 }
 
-/** Write a changed envelope unless `write` is off. */
 function persistEnvelope({ priorEnvelope, envelope, write, writePath, fs }) {
   const changed = priorEnvelope === null || envelope !== priorEnvelope;
   const wrote = changed && write;
@@ -515,7 +510,6 @@ function widenWriteScope({ kind, scope, rows, priorRows }) {
   ];
 }
 
-/** A prior row whose clones vanished (no head row) or shrank. */
 function isShrunk(prior, head) {
   return !head || head.percentage < prior.percentage;
 }
@@ -523,10 +517,6 @@ function isShrunk(prior, head) {
 /**
  * Rows leave the service canonical whatever scorer produced them. Only
  * path-keyed kinds carry a path; bundle-size rows are keyed on a name.
- *
- * @param {string} kind
- * @param {object[]} rows
- * @returns {object[]}
  */
 function canonicalizeRows(kind, rows) {
   if (getKindModule(kind).keyField !== 'path') return rows;
@@ -570,7 +560,6 @@ function assertRequiredScopeRows({
  * two refs now. `execFile`, never a shell.
  *
  * @param {{ baseRef: string, headRef: string, cwd: string }} args
- * @returns {Promise<string[]>}
  */
 async function defaultGitDiff({ baseRef, headRef, cwd }) {
   const range = `${baseRef}..${headRef}`;
@@ -626,7 +615,6 @@ export async function deriveScopeFromDiff({
 /**
  * `opts.additionalFormats` widens only the duplication filter.
  *
- * @param {string} kind
  * @param {{ additionalFormats?: string[] }} [opts]
  * @returns {(p: string) => boolean}
  */
@@ -641,12 +629,6 @@ export function fileFilterFor(kind, opts) {
 }
 
 /**
- * The diff-scope filter for `kind`.
- * Best-effort config read:
- * an unreadable config widens nothing.
- *
- * @param {string} kind
- * @param {string} cwd
  * @returns {(p: string) => boolean}
  */
 function diffScopeFilterFor(kind, cwd) {
@@ -660,7 +642,6 @@ function diffScopeFilterFor(kind, cwd) {
   return fileFilterFor(kind, { additionalFormats });
 }
 
-/** Full, then explicit list, then diff-derived. */
 async function resolveScope({
   kind,
   scopeFiles,
@@ -692,9 +673,7 @@ async function resolveScope({
 /**
  * `null` on any read/parse/shape failure, which the caller treats as a fresh write.
  *
- * @param {string} writePath
  * @param {typeof nodeFs} fs
- * @returns {object | null}
  */
 export function readPriorEnvelope(writePath, fs) {
   return readPriorState(writePath, fs).envelope;
@@ -705,9 +684,7 @@ export function readPriorEnvelope(writePath, fs) {
  * is newer than this code: then `envelope` is null and nothing may write it
  * short of a full-scope re-seed.
  *
- * @param {string} writePath
  * @param {typeof nodeFs} fs
- * @param {string} [kind]
  * @returns {{envelope: object|null, ahead: object|null}}
  */
 export function readPriorState(writePath, fs, kind) {

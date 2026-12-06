@@ -30,8 +30,6 @@ const RUNTIME_DEPS_HINT =
  * Raw `runGh`, not the `exec()` facade: these probes decide whether the
  * facade (which assumes an authenticated `gh`) is usable at all.
  *
- * @param {string[]} args
- * @param {Function} [spawnImpl]
  * @returns {{ status: number|null, stdout: string, stderr: string,
  *             error?: NodeJS.ErrnoException }}
  */
@@ -49,22 +47,12 @@ function resolveRunner(opts) {
   return opts.runner ?? ((args) => defaultGhRunner(args, opts.spawnImpl));
 }
 
-/**
- * @param {string} stdout
- * @returns {string|null}
- */
 export function parseGhVersion(stdout) {
   const match = /(\d+)\.(\d+)\.(\d+)/.exec(stdout || '');
   return match ? `${match[1]}.${match[2]}.${match[3]}` : null;
 }
 
-/**
- * Missing or non-numeric segments compare as 0.
- *
- * @param {string} a
- * @param {string} b
- * @returns {number}
- */
+/** Missing or non-numeric segments compare as 0. */
 export function compareSemver(a, b) {
   const pa = String(a)
     .split('.')
@@ -100,7 +88,6 @@ export async function preflightGh(opts = {}) {
  * Every "not installed correctly" shape throws {@link GhNotInstalledError}.
  *
  * @param {(args: string[]) => object} runner
- * @returns {string}
  */
 function resolveGhVersion(runner) {
   const versionResult = runner(['--version']);
@@ -124,9 +111,6 @@ function resolveGhVersion(runner) {
   return version;
 }
 
-/**
- * @param {string} version
- */
 function assertGhVersionFloor(version) {
   if (compareSemver(version, MIN_GH_VERSION) < 0) {
     throw new GhVersionError(
@@ -142,7 +126,6 @@ function assertGhVersionFloor(version) {
 function assertGhAuth(runner) {
   const authResult = runner(['auth', 'status']);
   if (authResult.error?.code === 'ENOENT') {
-    // PATH race after `--version` passed.
     throw new GhNotInstalledError(
       `gh CLI disappeared between version and auth check. ${GH_INSTALL_HINT}`,
     );
@@ -200,7 +183,6 @@ function classifyProjectScopes(scopeLine) {
  * import into a {@link MissingRuntimeDepsError} naming the remedy.
  *
  * @param {{ resolver?: (specifier: string) => string | Promise<string> }} [opts]
- * @returns {Promise<void>}
  */
 export async function preflightRuntimeDeps(opts = {}) {
   const resolver =

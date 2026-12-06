@@ -17,9 +17,6 @@ const GLOB_CHAR_RE = /[*?[\]{}()!]/;
 
 /**
  * Leading static directory of a glob (`src/gen/**\/*.ts` → `src/gen`).
- *
- * @param {string} glob
- * @returns {string}
  */
 function staticBase(glob) {
   const segments = glob.split('/');
@@ -33,10 +30,6 @@ function staticBase(glob) {
 
 /**
  * gitignore-style line (`dist`, `/build/`, `*.log`) → globs relative to `dir`.
- *
- * @param {string} line
- * @param {string} [dir]
- * @returns {string[]}
  */
 export function ignoreLineGlobs(line, dir = '') {
   const anchored = line.startsWith('/') || line.slice(0, -1).includes('/');
@@ -56,8 +49,6 @@ function byDesignHint(glob) {
 }
 
 /**
- * @param {object} ctx
- * @param {string} glob - repo-relative.
  * @returns {{ verdict: string, basis: string }}
  */
 function probeOne(ctx, glob) {
@@ -98,8 +89,6 @@ function probeOne(ctx, glob) {
  * Probe several globs that form one exemption: `live` if any is live, `dead`
  * only if every one is dead, otherwise `unknown`.
  *
- * @param {object} ctx
- * @param {string[]} globs
  * @returns {{ verdict: string, basis: string }}
  */
 export function globsProbe(ctx, globs) {

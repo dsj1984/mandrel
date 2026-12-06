@@ -342,9 +342,6 @@ function toStatusContextNode(status) {
 /**
  * `gh api` output (`{ stdout }`, a string, or an already-parsed value) as JSON.
  * An empty body (a 204) reads as `null`.
- *
- * @param {unknown} result
- * @returns {unknown}
  */
 export function parseApiJson(result) {
   if (result && typeof result === 'object' && !('stdout' in result))

@@ -31,7 +31,6 @@ export const PENDING_TAGS = Object.freeze(
   new Set(Object.values(BDD_RUNNER_TAG_TABLE).flatMap(withAndWithoutAt)),
 );
 
-/** @param {string} tag */
 function withAndWithoutAt(tag) {
   return [tag, tag.startsWith('@') ? tag.slice(1) : `@${tag}`];
 }
@@ -140,8 +139,6 @@ export async function verifyBddRunnerPendingTag(opts = {}) {
 /**
  * Workspace `package.json` paths from `pnpm-workspace.yaml`, else the root
  * `workspaces` field. Non-fatal: `[]` on any failure.
- *
- * @returns {Promise<string[]>}
  */
 async function defaultListWorkspacePkgPaths({ cwd, rootPkg, logger }) {
   const log = logger ?? Logger;
@@ -292,7 +289,6 @@ const CANONICAL_FEATURE_ROOTS = Object.freeze([
  * Existing canonical feature roots; `[]` when the project has not adopted BDD.
  *
  * @param {{ cwd?: string }} [opts]
- * @returns {string[]}
  */
 export function resolveFeatureRoots(opts = {}) {
   const cwd = opts.cwd ?? process.cwd();

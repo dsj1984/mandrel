@@ -10,11 +10,6 @@ import { createGitInterface } from './git-utils.js';
 
 const _cache = new Map();
 
-/**
- * @param {string} ref
- * @param {string} path
- * @returns {string}
- */
 export function cacheKeyFor(ref, path) {
   // NUL is legal in neither a ref nor a path, so keys cannot collide.
   return `${ref}\u0000${path}`;
@@ -26,10 +21,6 @@ export function clearBaselineCache() {
 }
 
 /**
- * @param {string} ref
- * @param {string} path Repo-relative.
- * @param {object} [opts]
- * @param {string} [opts.cwd]
  * @param {ReturnType<typeof createGitInterface>} [opts.git]
  * @returns {unknown} Parsed JSON, decoded by the layout codec; the schema is
  *   the caller's contract.

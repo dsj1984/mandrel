@@ -2,8 +2,6 @@
  * collision-message.js — the clauses of a same-wave refusal line, naming
  * who declared each colliding path, so a Story that declared
  * nothing is never blamed for a sibling's glob.
- *
- * @module lib/orchestration/plan-persist/collision-message
  */
 
 import { globsOverlap, isGlobPath } from '../../wave-runner/footprint.js';
@@ -15,7 +13,6 @@ import { globsOverlap, isGlobPath } from '../../wave-runner/footprint.js';
  * is not restated from the other direction.
  *
  * @param {{ slugs: [string, string], paths: string[], declaredBy?: Record<string, string> }} collision
- * @returns {string[]}
  */
 export function declarerClauses({ slugs, paths, declaredBy = {} }) {
   const name = { a: `"${slugs[0]}"`, b: `"${slugs[1]}"` };

@@ -11,10 +11,6 @@ const DEFAULT_LIMIT = 25;
  */
 const DEFAULT_QUERY_BUDGET = 200;
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function normaliseText(value) {
   if (value === null || value === undefined) return '';
   return String(value)
@@ -24,7 +20,6 @@ function normaliseText(value) {
 }
 
 /**
- * @param {string} text
  * @returns {Set<string>}
  */
 function tokenize(text) {
@@ -37,9 +32,9 @@ function tokenize(text) {
 
 /**
  * 0 when either set is empty, so an empty query never matches.
+ *
  * @param {Set<string>} a
  * @param {Set<string>} b
- * @returns {number} similarity in [0, 1]
  */
 function jaccard(a, b) {
   if (a.size === 0 || b.size === 0) return 0;
@@ -53,8 +48,6 @@ function jaccard(a, b) {
 
 /**
  * Only the basename carries signal; the full path would waste query budget.
- * @param {unknown} value
- * @returns {string}
  */
 function basename(value) {
   const str = String(value ?? '');
@@ -65,10 +58,6 @@ function basename(value) {
 /**
  * Title, area, file basename — highest signal first, cut to `budget` on a
  * token boundary.
- * @param {object} finding
- * @param {object} [options]
- * @param {number} [options.budget] — max query length in characters.
- * @returns {string}
  */
 export function buildQuery(finding, { budget = DEFAULT_QUERY_BUDGET } = {}) {
   const tokens = [finding?.title, finding?.area, basename(finding?.primaryFile)]
@@ -91,9 +80,9 @@ export function buildQuery(finding, { budget = DEFAULT_QUERY_BUDGET } = {}) {
 
 /**
  * Title overlap dominates so a verbose body cannot drown a precise title.
+ *
  * @param {Set<string>} queryTokens
  * @param {{ title?: string, body?: string }} issue
- * @returns {number} relevance score in [0, 1]
  */
 function scoreIssue(queryTokens, issue) {
   const titleScore = jaccard(queryTokens, tokenize(issue?.title));

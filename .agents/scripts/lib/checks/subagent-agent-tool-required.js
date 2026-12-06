@@ -12,16 +12,11 @@ const WORKFLOWS_DIR_DEFAULT = path.join('.agents', 'workflows');
 
 /**
  * Harness-announced ceiling (only depth 2 is verified); `state.supportedDepth` overrides.
- *
- * @type {number}
  */
 export const ANNOUNCED_MAX_DEPTH = 5;
 
 /**
  * Non-recursive: `helpers/` modules are never sub-agents themselves.
- *
- * @param {string} dir
- * @returns {string[]}
  */
 function listWorkflowFiles(dir) {
   let entries;
@@ -36,7 +31,6 @@ function listWorkflowFiles(dir) {
 }
 
 /**
- * @param {string} src
  * @returns {{ frontmatter: string, body: string }}
  */
 function splitFrontmatter(src) {
@@ -52,9 +46,6 @@ function splitFrontmatter(src) {
 /**
  * `sub-agent` within the first 100 lines is a role declaration; later
  * mentions are context.
- *
- * @param {string} src
- * @returns {boolean}
  */
 function isSubAgentWorkflow(src) {
   const head = src.split(/\r?\n/).slice(0, 100).join('\n');
@@ -66,7 +57,6 @@ function isSubAgentWorkflow(src) {
  * frontmatter or body; returns the fragment for the finding detail.
  *
  * @param {{ frontmatter: string, body: string }} parts
- * @returns {string | null}
  */
 function findAgentToolDeclaration(parts) {
   const { frontmatter, body } = parts;
@@ -97,7 +87,6 @@ function findAgentToolDeclaration(parts) {
  * `<!-- nesting-depth: N -->` body marker; `null` when undeclared.
  *
  * @param {{ frontmatter: string, body: string }} parts
- * @returns {number | null}
  */
 function parseDeclaredDepth(parts) {
   const { frontmatter, body } = parts;
@@ -114,7 +103,6 @@ function parseDeclaredDepth(parts) {
 
 /**
  * @param {{ supportedDepth?: unknown } | null | undefined} state
- * @returns {number}
  */
 function resolveCeiling(state) {
   const override = state?.supportedDepth;

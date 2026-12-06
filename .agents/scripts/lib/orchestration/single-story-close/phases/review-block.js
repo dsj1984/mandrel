@@ -5,7 +5,6 @@ import {
   upsertStructuredComment,
 } from '../../ticketing.js';
 
-/** What halted: the no-verdict cause, or the review cap a CRITICAL reached. */
 function haltLines({ prUrl, criticalCount, noVerdictReason, capReason }) {
   if (noVerdictReason) {
     return [

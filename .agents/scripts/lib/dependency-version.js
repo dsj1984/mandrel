@@ -15,9 +15,7 @@ import path from 'node:path';
  * Tries `<pkg>/package.json` first; when `exports` withholds it, resolves the
  * main entry and walks up — still evaluation-free.
  *
- * @param {string} name
  * @param {NodeJS.Require} requireFn
- * @returns {string | null}
  */
 function resolveManifestPath(name, requireFn) {
   try {
@@ -45,9 +43,7 @@ function resolveManifestPath(name, requireFn) {
 /**
  * `null` — never a guess or a throw — when unresolvable or versionless.
  *
- * @param {string} name
  * @param {NodeJS.Require} requireFn
- * @returns {string | null}
  */
 export function resolveDependencyVersion(name, requireFn) {
   const manifest = resolveManifestPath(name, requireFn);

@@ -1,6 +1,4 @@
 /**
- * worktree/lifecycle/gc.js
- *
  * Sweep abandoned worktrees: enumerate every story-<id> worktree git knows
  * about, drop the ones not in `openStoryIds`, and forward each candidate to
  * `reap`. Reuses pure helpers from sibling submodules; never touches state

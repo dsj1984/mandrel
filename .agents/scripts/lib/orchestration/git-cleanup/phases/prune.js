@@ -1,9 +1,3 @@
-/**
- * Prune-remotes phase of git-cleanup.
- *
- * @module lib/orchestration/git-cleanup/phases/prune
- */
-
 import { Logger } from '../../../Logger.js';
 import { pruneRemoteTracking } from './git-probes.js';
 
@@ -26,11 +20,6 @@ export function parsePrunedRefs(output, remoteName) {
   return out;
 }
 
-/**
- * Execute the prune-remotes phase. Thin wrapper around
- * `pruneRemoteTracking` so the orchestrator can treat it uniformly with
- * the other phases.
- */
 export function executePrune(ctx) {
   const {
     cwd,

@@ -5,10 +5,6 @@
 const VALID_MODES = new Set(['full', 'diff']);
 const DEFAULT_DIFF_REF = 'main';
 
-/**
- * @param {unknown} v
- * @returns {string | null}
- */
 function asNonEmptyString(v) {
   return typeof v === 'string' && v.length > 0 ? v : null;
 }
@@ -16,7 +12,6 @@ function asNonEmptyString(v) {
 /**
  * An unknown string means "unspecified", not invalid.
  *
- * @param {unknown} v
  * @returns {'full' | 'diff' | null}
  */
 function asMode(v) {

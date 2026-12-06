@@ -26,7 +26,6 @@ import { headSha } from './shared.js';
  * The previous run's state and envelope; `{ state: {} }` when absent or
  * corrupt, and a corrupt file is reported.
  *
- * @param {string} statePath
  * @param {(tag: string, msg: string) => void} progress
  * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, postCaptureHead?: string, duplicationRescore?: { head: string, partners: Record<string, string[]> } } }}
  */
@@ -98,7 +97,6 @@ async function defaultBlock({
   }
 }
 
-/** The dependencies every stage shares, defaulted. */
 export function sharedDeps(config, deps) {
   const progress = deps.progress ?? (() => {});
   return {
@@ -123,7 +121,6 @@ export function sharedDeps(config, deps) {
   };
 }
 
-/** The evidence-log path and writer for one Story's handoff steps. */
 function evidenceWriters(logDir, storyId) {
   const evidencePathFor = (name) =>
     path.join(logDir, `story-handoff-${storyId}-${name}.log`);

@@ -19,7 +19,6 @@ const progress = Logger.createProgress('single-story-close', { stderr: true });
 /**
  * An already-merged PR skips the arm (`gh pr merge` would fail and block it).
  *
- * @param {object} args
  * @returns {Promise<{ autoMergeEnabled: boolean, autoMergeReason: string|null,
  *   localCleanupDeferred: boolean, directMerged: boolean }>}
  */
@@ -36,13 +35,11 @@ export async function resolveAutoMergeOutcome({ alreadyMerged, ...phaseArgs }) {
   return await runAutoMergePhase(phaseArgs);
 }
 
-/** Only an operator-recovery block carries `agent::blocked`. */
 const blockedLabelLine = (terminal) =>
   terminal.blocked?.recovery === 'operator'
     ? 'Story is at agent::blocked.'
     : 'Story stays at agent::closing.';
 
-/** One console line per non-landed wait ending, keyed by status. */
 const WAIT_TERMINAL_LINES = Object.freeze({
   pending: (terminal, { storyId, prUrl }) => [
     'PENDING',
@@ -70,7 +67,6 @@ const WAIT_TERMINAL_LINES = Object.freeze({
  *
  * @param {{ status: string, nextCommand: string }} terminal
  * @param {{ storyId: number, prUrl: string|null }} ctx
- * @returns {void}
  */
 function reportWaitTerminal(terminal, ctx) {
   const line =
@@ -81,17 +77,12 @@ function reportWaitTerminal(terminal, ctx) {
 /**
  * Reaped only by the post-land tail, and only when it actually removed the
  * tree (a skipped reap reports ok with a detail).
- *
- * @param {object|null|undefined} tail
- * @returns {boolean}
  */
 function tailReapedWorktree(tail) {
   return tail?.worktreeReap === true && !tail?.details?.worktreeReap;
 }
 
 /**
- * @param {object} prCtx
- * @param {object} deps
  * @returns {Promise<{ success: boolean, result: object, terminal: object }>}
  */
 export async function finishWithMergeWait(prCtx, deps) {
@@ -195,8 +186,6 @@ function closeEnvelopeFields({
  * The no-wait ending: a human owns the land, so it is `pending` with one
  * command to finish it. A direct merge by the arm is still observed.
  *
- * @param {object} prCtx
- * @param {string} waitForMergeReason
  * @returns {Promise<{ success: boolean, result: object, terminal: object }>}
  */
 export async function finishWithoutMergeWait(prCtx, waitForMergeReason) {
@@ -274,7 +263,6 @@ export async function finishDeferred(
 /**
  * @param {{ waitForMergeReason: string, autoMergeReason: string|null,
  *   storyId: number, waitForMergeExplicit?: boolean }} args
- * @returns {void}
  */
 export function reportOperatorMergeSkip({
   waitForMergeReason,

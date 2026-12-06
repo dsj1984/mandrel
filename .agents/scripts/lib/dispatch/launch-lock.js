@@ -78,7 +78,6 @@ function heldByLive(observed, isAlive) {
  * Take the Story's launch lock. A lock whose holder pid is dead is taken over
  * once; an unreadable pid counts as live.
  *
- * @param {number} storyId
  * @param {{ config?: object, fsImpl?: typeof fs, pid?: number,
  *   isAlive?: typeof isHolderAlive }} [opts]
  * @returns {(() => void)|null} The release, or `null` while another holds it.

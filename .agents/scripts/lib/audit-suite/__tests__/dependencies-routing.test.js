@@ -1,6 +1,5 @@
 /**
- * lib/audit-suite/__tests__/dependencies-routing.test.js — the audit-dependencies
- * lockfile-routing selector gate (Story #4632).
+ * The audit-dependencies lockfile-routing selector gate.
  *
  * The reworked dependencies lens runs a supply-chain delta pass in its scoped
  * mode, which only fires when a change set that bumps a lockfile actually
@@ -31,7 +30,6 @@ const AUDIT_RULES_PATH = path.resolve(
   'audit-rules.json',
 );
 
-/** @returns {string[]} the audit-dependencies entry's registered filePatterns. */
 function dependencyFilePatterns() {
   const rules = JSON.parse(fs.readFileSync(AUDIT_RULES_PATH, 'utf8'));
   const entry = rules.audits?.['audit-dependencies'];

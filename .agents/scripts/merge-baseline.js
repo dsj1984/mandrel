@@ -49,9 +49,7 @@ function rowBlock(row) {
  * Wrap each conflicting row in markers within the canonical text, so the rest
  * is byte-identical to a clean merge.
  *
- * @param {string} text
  * @param {Array<object>} conflicts
- * @returns {string}
  */
 export function renderConflictMarkers(text, conflicts) {
   let out = text;
@@ -131,8 +129,6 @@ function delegateToGit(basePath, oursPath, theirsPath) {
  * Envelope kinds or plain row baselines (cyclomatic,
  * dead-exports*); anything else resolves `null` and goes back to git.
  *
- * @param {unknown} ours
- * @param {unknown} theirs
  * @returns {{ kind: string, envelopeKind: boolean }|null}
  */
 function resolveMergeTarget(ours, theirs) {
@@ -147,9 +143,7 @@ function resolveMergeTarget(ours, theirs) {
  * Plain baselines use their generators' exact serialization so a clean merge
  * is byte-identical to a regeneration.
  *
- * @param {string} oursPath
  * @param {{ envelope: object }} merged
- * @param {boolean} isEnvelopeKind
  */
 function writeMerged(oursPath, merged, isEnvelopeKind) {
   if (isEnvelopeKind) {
@@ -162,8 +156,6 @@ function writeMerged(oursPath, merged, isEnvelopeKind) {
 /**
  * `--install`: the per-clone git config does not travel with the repo and its
  * absence is silent, so `prepare` runs this (idempotent).
- *
- * @returns {number} Process exit code.
  */
 function runInstall() {
   const result = ensureBaselineMergeDriver({ projectRoot: process.cwd() });
@@ -221,9 +213,6 @@ export function runMergeBaseline(argv) {
 
 /**
  * A merge that throws is handed back to git rather than half-written.
- *
- * @param {object} ctx
- * @returns {number} Process exit code.
  */
 function mergeResolved({
   target,

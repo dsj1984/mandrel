@@ -42,11 +42,6 @@ function isStoryDone(ticket) {
  * The Story id of a `<worktreeRoot>/story-<id>` entry, else `null` — a
  * `story-<id>` directory anywhere else (e.g. `.claude/worktrees/`) is not
  * this sweep's to judge.
- *
- * @param {string} wtPath
- * @param {string} worktreeRoot
- * @param {string} platform
- * @returns {number|null}
  */
 function storyIdFromPath(wtPath, worktreeRoot, platform) {
   const parent = path.dirname(canonicalPath(wtPath));
@@ -54,12 +49,6 @@ function storyIdFromPath(wtPath, worktreeRoot, platform) {
   return defaultGit.parseStoryBranch(path.basename(path.resolve(wtPath)));
 }
 
-/**
- * Validate and normalise the options bag.
- *
- * @param {object} opts
- * @returns {object}
- */
 function resolveSweepOptions(opts) {
   const ctx = opts.ctx;
   const provider = opts.provider ?? ctx?.provider;
@@ -113,11 +102,6 @@ function readStoryTickets(entries, o) {
   );
 }
 
-/**
- * Why a read entry must be kept, or `null` when it may be removed.
- *
- * @returns {string|null}
- */
 function keepReason(r, o) {
   if (r.kind === 'provider-error') {
     o.logger.warn(
@@ -161,9 +145,6 @@ async function removeOne(r, o) {
  *
  * @param {object} opts
  * @param {object} opts.provider    Only `getTicket(id)` is required.
- * @param {string} opts.repoRoot    Absolute path to the main checkout.
- * @param {object} [opts.git]
- * @param {object} [opts.logger]
  * @param {string[]} [opts.runningPaths] Extra paths the running process owns.
  * @returns {Promise<{
  *   reaped: Array<{ storyId: number, path: string }>,

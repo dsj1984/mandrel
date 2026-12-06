@@ -61,7 +61,6 @@ const USAGE = {
 };
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   runHandoffImpl?: typeof runStoryHandoff,

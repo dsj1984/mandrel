@@ -1,7 +1,7 @@
 /**
- * review-dispositions.js — at land, what became of every finding the
- * Story-scope review raised, appended to a local NDJSON ledger so a review
- * prompt, provider or model change can be judged on fix and override rates.
+ * At land, what became of every finding the Story-scope review raised,
+ * appended to a local NDJSON ledger so a review prompt, provider or model
+ * change can be judged on fix and override rates.
  * Records carry ids, provider, severity, class and disposition only: never a
  * title, body, path or excerpt.
  */
@@ -26,7 +26,6 @@ export const DISPOSITIONS = [
 
 const LEDGER_BASENAME = 'review-dispositions.ndjson';
 
-/** @param {object} [config] @returns {string} */
 function ledgerPath(config) {
   return path.join(anchorTempRoot(tempRootFrom(config)), LEDGER_BASENAME);
 }
@@ -45,17 +44,14 @@ function dispositionOf(id, final, overridden, resolved) {
   return resolvedOr(id, resolved, 'open-at-merge');
 }
 
-/** How an earlier CRITICAL was last resolved, else `fallback`. */
 const resolvedOr = (id, resolved, fallback) =>
   RESOLVED[resolved.get(id)] ?? fallback;
 
-/** @param {object} run @returns {object[]} */
 const runFindings = (run) => (Array.isArray(run?.findings) ? run.findings : []);
 
 /**
  * First occurrence and appearance count of every finding id.
  *
- * @param {object[][]} runs
  * @returns {Map<string, { first: object, runs: number }>}
  */
 function firstSeen(runs) {
@@ -97,7 +93,6 @@ function deriveDispositions(history) {
   }));
 }
 
-/** @param {string} filePath @returns {Promise<object[]>} */
 async function readLedgerFile(filePath) {
   let text;
   try {
@@ -119,7 +114,6 @@ async function readLedgerFile(filePath) {
  *
  * @param {{ config?: object, since?: string|null }} [opts] - `since` keeps
  *   records whose `ts` is on or after that ISO date.
- * @returns {Promise<object[]>}
  */
 export async function readDispositions({ config, since = null } = {}) {
   const file = ledgerPath(config);
@@ -172,7 +166,6 @@ export async function recordStoryDispositions({
   return { ok: true, appended, detail: null };
 }
 
-/** @param {object[]} records */
 function tally(records) {
   const counts = Object.fromEntries(DISPOSITIONS.map((d) => [d, 0]));
   for (const r of records) {
@@ -197,7 +190,6 @@ function tally(records) {
   };
 }
 
-/** @param {object[]} records @param {string} key */
 function groupTally(records, key) {
   const groups = new Map();
   for (const r of records) {
@@ -211,11 +203,6 @@ function groupTally(records, key) {
   );
 }
 
-/**
- * Counts and rates of each disposition, overall, per provider and per severity.
- *
- * @param {object[]} records
- */
 export function summarizeDispositions(records) {
   return {
     overall: tally(records),

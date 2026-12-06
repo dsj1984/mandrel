@@ -113,9 +113,6 @@ function splitAlternation(word) {
 /**
  * Alternation is per word, as in the real grammar; whole-string alternation
  * would anchor the wrong alternatives.
- *
- * @param {string} expression
- * @returns {RegExp}
  */
 function expressionToRegExp(expression) {
   const tokens = String(expression).split(/(\s+)/);
@@ -135,7 +132,6 @@ function expressionToRegExp(expression) {
  * Not `walkFiles`: this walk follows symlinked directories. An unreadable
  * scope yields zero step definitions (the gate's fail-closed path).
  *
- * @param {string[]} roots
  * @returns {string[]} absolute paths, sorted
  */
 export function listStepFiles(roots) {
@@ -175,8 +171,6 @@ function isDirAt(target) {
 }
 
 /**
- * @param {string} source
- * @param {string} file
  * @returns {Array<{ file: string, line: number, source: string, regex: RegExp }>}
  */
 function parseStepDefinitions(source, file) {
@@ -232,7 +226,6 @@ export function buildStepIndex({ files, readFile }) {
 /**
  * @param {{ entries: Array<{ regex: RegExp }> }} index
  * @param {string} text Step text without its keyword.
- * @returns {object | null}
  */
 export function matchStep(index, text) {
   for (const entry of index?.entries ?? []) {

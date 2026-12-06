@@ -20,7 +20,6 @@ const OWNERSHIP_CONFIG_KEYS = Object.freeze({
 });
 
 /**
- * @param {string|null|undefined} slug
  * @returns {{ owner: string, repo: string } | null}
  */
 export function parseRepoSlug(slug) {
@@ -34,7 +33,6 @@ export function parseRepoSlug(slug) {
 
 /**
  * @param {{ owner?: string, repo?: string }|null|undefined} repo
- * @returns {string|null}
  */
 export function formatRepoSlug(repo) {
   if (!repo || typeof repo !== 'object') return null;

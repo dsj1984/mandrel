@@ -12,9 +12,6 @@ import { stalenessOf } from './staleness.js';
 
 /**
  * A rollup with no numeric leaves is not all-zero.
- *
- * @param {object | null} rollup
- * @returns {boolean}
  */
 function isAllZeroRollup(rollup) {
   if (!rollup || typeof rollup !== 'object') return false;
@@ -27,7 +24,6 @@ function isAllZeroRollup(rollup) {
  * called a stub.
  *
  * @param {{ rowCount: number, rollup: object | null }} args
- * @returns {boolean}
  */
 function isStubInstrument({ rowCount, rollup }) {
   return rowCount === 0 && isAllZeroRollup(rollup);
@@ -49,7 +45,6 @@ const SCANNER_SKIP_DIRS = Object.freeze({
 const NO_SKIP = new Set();
 
 /**
- * @param {string} kind
  * @returns {ReadonlySet<string>}
  */
 export function scannerSkipDirsFor(kind) {
@@ -76,9 +71,7 @@ const GLOB_META = /[*?[\]{}()!+@]/;
  * A glob is latent when one of its literal segments names a generated tree the
  * scanner would walk into, so an empty match today is not evidence of death.
  *
- * @param {string} glob
  * @param {ReadonlySet<string>} scannerSkipDirs
- * @returns {boolean}
  */
 function isLatentGlob(glob, scannerSkipDirs) {
   return glob
@@ -92,9 +85,7 @@ function isLatentGlob(glob, scannerSkipDirs) {
 }
 
 /**
- * @param {unknown} glob
  * @param {ReadonlySet<string>} scannerSkipDirs
- * @returns {boolean} a non-empty, non-latent glob string
  */
 function isJudgeableGlob(glob, scannerSkipDirs) {
   return (
@@ -104,18 +95,12 @@ function isJudgeableGlob(glob, scannerSkipDirs) {
   );
 }
 
-/**
- * @param {string} glob
- * @param {string[]} files
- * @returns {boolean}
- */
 function matchesNothing(glob, files) {
   const isMatch = globMatcher(glob, { dot: true });
   return !files.some((f) => isMatch(f));
 }
 
 /**
- * @param {string[]} ignoreGlobs
  * @param {string[]} files repo-relative posix paths the gate's scanner walks
  * @param {ReadonlySet<string>} scannerSkipDirs
  * @returns {string[]} non-latent globs matching zero files

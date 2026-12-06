@@ -1,31 +1,13 @@
-/**
- * Fast-forward / worktree / prune git wrappers for git-cleanup.
- *
- * @module lib/orchestration/git-cleanup/phases/git-probes-ff
- */
-
 import { gitSpawn } from '../../../git-utils.js';
 
-/**
- * OS file-lock signatures (mirrors `worktree/lifecycle/reap.js`). A lock-class
- * worktree removal failure defers to pending-cleanup instead of aborting the
- * ref reap.
- */
 const WORKTREE_LOCK_RE =
   /(permission denied|access is denied|directory not empty|resource busy|device or resource busy|sharing violation|used by another process|EACCES|EBUSY|ENOTEMPTY)/i;
 
-/**
- * @param {string} stderr
- * @returns {boolean}
- */
 export function isWorktreeLockFailure(stderr) {
   return WORKTREE_LOCK_RE.test(stderr ?? '');
 }
 
 /**
- * The single implementation of the FF git wrappers; callers needing an
- * injected spawn use this factory rather than a parallel copy.
- *
  * @param {(cwd: string, ...args: string[]) => { status: number, stdout: string, stderr: string }} [spawn]
  * @returns {{
  *   isClean: (cwd: string) => boolean,
@@ -89,13 +71,9 @@ export function makeFfProbes(spawn = gitSpawn) {
   };
 }
 
-/** The FF wrappers bound to the real `gitSpawn` — the phase defaults. */
 export const defaultFfProbes = makeFfProbes(gitSpawn);
 
 /**
- * The destructive worktree / prune / stash wrappers over an injected spawn,
- * like {@link makeFfProbes}.
- *
  * @param {(cwd: string, ...args: string[]) => { status: number, stdout: string, stderr: string }} [spawn]
  */
 export function makeWorktreeOps(spawn = gitSpawn) {

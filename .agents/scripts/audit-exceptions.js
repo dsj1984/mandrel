@@ -46,9 +46,6 @@ let validator;
 
 /**
  * Throws on a schema mismatch — a malformed envelope is an engine bug.
- *
- * @param {object} envelope
- * @returns {void}
  */
 export function assertEnvelope(envelope) {
   if (!validator) {
@@ -67,7 +64,6 @@ export function assertEnvelope(envelope) {
 /**
  * @param {{ argv?: string[], cwd?: string, stdout?: { write: (s: string) => void },
  *   gh?: object, spawn?: Function }} [opts]
- * @returns {Promise<number>} exit code
  */
 export async function runCli({
   argv = process.argv.slice(2),

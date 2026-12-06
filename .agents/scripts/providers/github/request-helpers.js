@@ -1,7 +1,3 @@
-/**
- * GitHub Provider — shared REST request helpers.
- */
-
 import { Logger } from '../../lib/Logger.js';
 import { concurrentMap } from '../../lib/util/concurrent-map.js';
 import { withTransientRetry } from './errors.js';
@@ -34,8 +30,6 @@ export function defaultRetryWarn({ attempt, maxAttempts, delay, err, label }) {
  * cap throws (naming endpoint and count) rather than truncating silently.
  * An aborted `signal` throws its reason before the next page is requested.
  *
- * @param {object} ghFacade           bound gh facade (provider._gh)
- * @param {string} endpoint           REST endpoint without `page=` set
  * @param {{
  *   pageCap?: number,
  *   perPage?: number,

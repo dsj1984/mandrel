@@ -84,8 +84,6 @@ async function probeOrRegisterDriver({
 
 /**
  * @param {typeof defaultGitSpawn} gitSpawn
- * @param {string} cwd
- * @returns {string|null}
  */
 function readHead(gitSpawn, cwd) {
   const head = gitSpawn(cwd, 'rev-parse', 'HEAD');
@@ -98,9 +96,6 @@ function readHead(gitSpawn, cwd) {
  * A failed probe answers `[]` so the stamp warning never cries wolf.
  *
  * @param {typeof defaultGitSpawn} gitSpawn
- * @param {string} cwd
- * @param {string|null} fromSha
- * @returns {string[]}
  */
 function diffPaths(gitSpawn, cwd, fromSha) {
   if (!fromSha) return [];
@@ -122,11 +117,6 @@ const DRIVER_OWNED_BASELINE = /^baselines\/[^/]+\.json$/;
  * the merge. False on any failed step.
  *
  * @param {typeof defaultGitSpawn} gitSpawn
- * @param {string} cwd
- * @param {string} baseBranch
- * @param {string[]} files
- * @param {string[]} wholeFile
- * @returns {boolean}
  */
 function resolveBaselinesToBase(gitSpawn, cwd, baseBranch, files, wholeFile) {
   const steps = [

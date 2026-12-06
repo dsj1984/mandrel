@@ -23,10 +23,7 @@ const DEFAULT_GIT_TIMEOUT_MS = 30000;
 const LENS_TIERS = Object.freeze(['local', 'cumulative', 'global']);
 
 /**
- * @param {string} lens Lens key registered in `audit-rules.json`.
  * @returns {'local' | 'cumulative' | 'global'} The lens's declared tier.
- * @throws {Error} When the lens is unregistered, the manifest is unreadable, or
- *   its scope is outside {@link LENS_TIERS}.
  */
 export function resolveLensTier(lens) {
   const rulesData = readAuditRulesSync();
@@ -58,7 +55,6 @@ export function resolveLensTier(lens) {
  *   injectedConfig?: object,
  * }} [params]
  * @returns {string[]} The matched class names, in effective-map order.
- * @throws {Error} When the manifest or the config cannot be resolved.
  */
 export function selectSensitivePathClasses({
   changedFiles,
@@ -142,9 +138,7 @@ export function _resetWebSurfaceCache() {
  * Tri-state: `null` when the manifest exists but is unreadable/unparseable
  * (callers fail open); an absent manifest is a determinate `false`.
  *
- * @param {string} root
  * @param {readonly string[]} packageList
- * @returns {boolean|null}
  */
 function declaresDependencyIn(root, packageList) {
   let raw;
@@ -172,10 +166,6 @@ function declaresDependencyIn(root, packageList) {
   );
 }
 
-/**
- * @param {string} root
- * @returns {boolean|null}
- */
 function declaresWebFramework(root) {
   return declaresDependencyIn(root, WEB_FRAMEWORK_PACKAGES);
 }
@@ -183,9 +173,6 @@ function declaresWebFramework(root) {
 /**
  * `null` on an unreadable root or exhausted budget: a half-walked tree must
  * not report "no web surface".
- *
- * @param {string} root
- * @returns {boolean|null}
  */
 function scanForWebAssets(root) {
   let budget = WEB_SCAN_MAX_ENTRIES;
@@ -285,10 +272,6 @@ export function _resetPersistenceLayerCache() {
   _persistenceFsCache.clear();
 }
 
-/**
- * @param {string} root
- * @returns {boolean|null}
- */
 function declaresOrmDependency(root) {
   return declaresDependencyIn(root, ORM_PACKAGES);
 }
@@ -335,10 +318,6 @@ function scanNearRoot(root, { isMarkerDir = () => false, isMarkerFile }) {
   return false;
 }
 
-/**
- * @param {string} root
- * @returns {boolean|null}
- */
 function scanForPersistenceArtifacts(root) {
   return scanNearRoot(root, {
     isMarkerDir: (dir, name) =>
@@ -372,10 +351,6 @@ export function hasPersistenceLayer({ projectRoot = PROJECT_ROOT } = {}) {
   return result;
 }
 
-/**
- * @param {object|null|undefined} config Resolved `.agentrc.json` wrapper.
- * @returns {string[]} Policy corpus globs, or `[]` when unconfigured.
- */
 function resolvePolicyCorpusGlobs(config) {
   const globs = config?.project?.policies?.corpusGlobs;
   return Array.isArray(globs) ? globs.filter((g) => typeof g === 'string') : [];
@@ -407,11 +382,6 @@ export function _resetPolicyCorpusCache() {
   _policyCorpusFsCache.clear();
 }
 
-/**
- * @param {string} dir Directory holding `name`.
- * @param {string} name File basename.
- * @returns {boolean}
- */
 function isPolicyTextFile(dir, name) {
   if (!POLICY_TEXT_EXTENSIONS.includes(path.extname(name).toLowerCase())) {
     return false;
@@ -422,10 +392,6 @@ function isPolicyTextFile(dir, name) {
   return underPolicyDir || POLICY_BASENAME_PATTERN.test(name);
 }
 
-/**
- * @param {string} root
- * @returns {boolean|null}
- */
 function scanForPolicyFiles(root) {
   return scanNearRoot(root, {
     isMarkerFile: (dir, name) =>
@@ -481,7 +447,6 @@ export function _resetExternalDependenciesCache() {
 
 const TEST_FILE_PATTERN = /\.(test|spec)\./;
 
-/** First {@link OUTBOUND_SNIFF_BYTES} of a file, or `''` when unreadable. */
 function readHead(file) {
   try {
     return readFileSync(file, 'utf8').slice(0, OUTBOUND_SNIFF_BYTES);
@@ -552,19 +517,12 @@ const TEST_DIR_RE = new RegExp(
 // biome-ignore lint/complexity/useRegexLiterals: constructor form keeps the MI walker able to score this module.
 const CODE_EXT_RE = new RegExp(String.raw`\.[cm]?[jt]sx?$`);
 
-/**
- * @param {string} file
- * @returns {boolean}
- */
 function isTestFile(file) {
   return TEST_FILE_RE.test(file) || TEST_DIR_RE.test(file);
 }
 
 /**
  * Basename without `.test`/`.spec` infix and code extension.
- *
- * @param {string} file
- * @returns {string}
  */
 function stemOf(file) {
   const base = file.split('/').pop() ?? file;
@@ -574,9 +532,6 @@ function stemOf(file) {
 /**
  * `sourceWithoutSiblingTest`: a source file changed with no same-stem test
  * in the change set.
- *
- * @param {string[]|null|undefined} changedFiles
- * @returns {boolean}
  */
 export function changeSetLacksSiblingTest(changedFiles) {
   const files = (Array.isArray(changedFiles) ? changedFiles : []).filter(
@@ -596,15 +551,11 @@ export function changeSetLacksSiblingTest(changedFiles) {
  * envelope (gate-mode throws) on git timeout or an unresolvable `headRef`.
  *
  * @param {object} params
- * @param {number} params.ticketId
- * @param {string} params.gate
  * @param {import('../ITicketingProvider.js').ITicketingProvider} params.provider
  * @param {string[]} [params.changedFiles] Known change set (skips `git diff`);
  *   required post-land, where `base...head` is empty.
- * @param {string} [params.baseBranch]
  * @param {string} [params.headRef] Pass explicitly in a shared checkout.
  * @param {(cwd: string, ...args: string[]) => Promise<{status:number, stdout:string, stderr:string}>} [params.injectedGitSpawn]
- * @param {number} [params.gitTimeoutMsOverride]
  * @param {{ argv?: string[], env?: NodeJS.ProcessEnv }} [params.gateModeOpts]
  * @param {typeof hasWebSurface} [params.hasWebSurfaceFn]
  * @param {typeof hasPersistenceLayer} [params.hasPersistenceLayerFn]
@@ -693,10 +644,6 @@ export async function selectAudits({
   };
 }
 
-/**
- * @param {object} config Resolved `.agentrc.json` wrapper.
- * @returns {Promise<object>}
- */
 async function loadAuditRules(config) {
   const rulesPath = path.join(
     PROJECT_ROOT,
@@ -721,7 +668,6 @@ function ticketSearchText(ticket) {
  * degrades instead. Returns `null` when it resolves.
  *
  * @param {{ runGit: Function, headRef: string, timeoutMs: number, gateModeOpts?: object }} params
- * @returns {Promise<object|null>}
  */
 async function resolveHeadRefOrDegrade({
   runGit,
@@ -805,10 +751,6 @@ async function acquireChangedFilesFromDiff({
 
 /**
  * Whole-word match: a substring test fires on fragments ("auth" in "author").
- *
- * @param {string[]} keywords
- * @param {string} content Lower-cased ticket text.
- * @returns {boolean}
  */
 function matchesAnyKeyword(keywords, content) {
   return keywords.some((kw) => {
@@ -846,12 +788,6 @@ function makeTargetApplicabilityProbe({
   };
 }
 
-/**
- * @param {object} triggers The lens's `triggers` block.
- * @param {string} contentToSearch Lower-cased ticket text.
- * @param {string[]} changedFiles
- * @returns {boolean}
- */
 function lensTriggerFires(triggers, contentToSearch, changedFiles) {
   return (
     matchesAnyKeyword(triggers.keywords || [], contentToSearch) ||
@@ -869,7 +805,6 @@ function lensTriggerFires(triggers, contentToSearch, changedFiles) {
  *   changedFiles: string[],
  *   projectSupportsTarget: (target: string) => boolean,
  * }} params
- * @returns {string[]} Selected lens identifiers, in manifest order.
  */
 function matchAuditRules({
   audits,

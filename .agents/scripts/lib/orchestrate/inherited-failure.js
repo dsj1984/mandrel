@@ -1,5 +1,5 @@
 /**
- * inherited-failure.js — is a red PR failing for its own reasons, or for one
+ * Is a red PR failing for its own reasons, or for one
  * it shares with the base branch or with an unrelated PR? Pure.
  */
 
@@ -9,18 +9,12 @@ const SIGNATURE_MAX = 120;
  * A failure signature: the check name plus its first failure annotation.
  *
  * @param {{ name: string, note?: string|null }} check
- * @returns {string}
  */
 export function failureSignature(check) {
   const sig = check.note ? `${check.name}: ${check.note}` : check.name;
   return sig.replace(/\s+/g, ' ').slice(0, SIGNATURE_MAX);
 }
 
-/**
- * @param {string[]} a
- * @param {string[]} b
- * @returns {boolean}
- */
 function sharesPath(a, b) {
   const seen = new Set(a);
   return b.some((p) => seen.has(p));

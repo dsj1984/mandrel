@@ -2,8 +2,6 @@
  * Per-file clusters of per-gate outliers. Severity adds across gate
  * memberships before the cost multipliers apply, so convergence (one file bad
  * on several gates) outranks a single membership.
- *
- * @module lib/audit-baselines/hotspots
  */
 
 /**

@@ -41,7 +41,6 @@ export const MAX_CHECKLIST_LINES = 40;
 const HEADER_LINE_BUDGET = 12;
 
 /**
- * @param {string} content — raw `audit-<lens>.md` markdown.
  * @returns {{ title: string|null, concerns: string[], stepHeadings: string[] }}
  */
 export function extractLensConcerns(content) {
@@ -89,9 +88,7 @@ export function extractLensConcerns(content) {
  * One clamped description line; folds a YAML block scalar, whose indicator
  * token is all `extractFrontmatter` sees.
  *
- * @param {string} content — raw workflow markdown.
  * @param {Record<string, string>} fm — parsed frontmatter map.
- * @returns {string} a single-line description (possibly empty).
  */
 export function resolveDescription(content, fm) {
   const raw = (fm.description ?? '').trim();
@@ -115,12 +112,6 @@ export function resolveDescription(content, fm) {
   return clampSummary(collected.join(' ')).replace(COLLAPSE_WS_RE, ' ');
 }
 
-/**
- * Case-insensitive, first-seen order.
- *
- * @param {string[]} items
- * @returns {string[]}
- */
 function dedupePreserveOrder(items) {
   const seen = new Set();
   const out = [];
@@ -133,13 +124,6 @@ function dedupePreserveOrder(items) {
   return out;
 }
 
-/**
- * Deterministic, capped at {@link MAX_CHECKLIST_LINES} lines.
- *
- * @param {string} lens — canonical lens name (e.g. `security`).
- * @param {string} content — raw `audit-<lens>.md` markdown.
- * @returns {string} the checklist markdown (ends with a single newline).
- */
 export function renderLensChecklist(lens, content) {
   const fm = extractFrontmatter(content);
   const description = resolveDescription(content, fm);

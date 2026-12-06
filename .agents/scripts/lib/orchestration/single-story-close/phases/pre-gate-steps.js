@@ -16,10 +16,6 @@ import { runDuplicationCloseRescore as defaultRunDuplicationCloseRescore } from 
 import { runScopedFormatAutofix as defaultRunScopedFormatAutofix } from '../../story-close/format-autofix.js';
 import { runRatchetShrinkWriteback as defaultRunRatchetShrinkWriteback } from '../../story-close/ratchet-shrink-writeback.js';
 
-/**
- * @param {object} ctx the shared step context (see {@link runPreGateSteps})
- * @returns {void}
- */
 function formatAutofixStep({
   cwd,
   worktreePath,
@@ -52,11 +48,7 @@ function formatAutofixStep({
 }
 
 /**
- * Serves every write-back, which share an input and result shape.
- *
- * @param {object} ctx the shared step context (see {@link runPreGateSteps})
  * @param {{ tag: string, run: Function, describe: (w: object) => string, noun: string }} step
- * @returns {Promise<void>}
  */
 async function writebackStep(
   { cwd, worktreePath, storyId, baseBranch, storyBranch, config, progress },
@@ -83,7 +75,6 @@ async function writebackStep(
  * Absorbs any throw: these are refresh halves; enforcement runs right after.
  *
  * @param {{ tag: string, label: string, progress: Function, run: () => Promise<void>|void }} opts
- * @returns {Promise<void>}
  */
 async function bestEffort({ tag, label, progress, run }) {
   try {

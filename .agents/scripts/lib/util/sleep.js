@@ -4,10 +4,6 @@
  * @module lib/util/sleep
  */
 
-/**
- * @param {number} ms
- * @returns {Promise<void>}
- */
 export function defaultSleep(ms) {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);

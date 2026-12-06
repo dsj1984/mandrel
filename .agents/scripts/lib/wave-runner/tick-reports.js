@@ -7,7 +7,6 @@
 import { OVERLAP_SOURCES } from './footprint.js';
 import { WITHHOLD_SCOPES } from './ready-set.js';
 
-/** Machine-readable reason a reservation withheld a Story. */
 const RESERVATION_REASONS = Object.freeze({
   EARLIER_BEAT: 'in-flight-earlier-beat',
   FOREIGN_LEASE: 'foreign-lease',
@@ -92,12 +91,6 @@ export function buildFootprintGuardReport(footprintWithholds, mode) {
   };
 }
 
-/**
- * @param {object[]} beat
- * @param {object[]} advisory
- * @param {string} mode
- * @returns {string|null}
- */
 function footprintGuardNote(beat, advisory, mode) {
   const detail = (entries) =>
     entries
@@ -181,10 +174,6 @@ export function crossRunFields(probed) {
   return {};
 }
 
-/**
- * @param {object[]} [overlaps]
- * @returns {string[]}
- */
 export function crossRunWarnings(overlaps = []) {
   return overlaps.map(({ id, otherId, holder, paths }) => {
     const who = holder ? `held by @${holder}` : 'holder unknown';
@@ -195,10 +184,6 @@ export function crossRunWarnings(overlaps = []) {
   });
 }
 
-/**
- * @param {number[]} blockedIds
- * @returns {string|null}
- */
 export function blockedReasonFor(blockedIds) {
   if (blockedIds.length === 0) return null;
   const list = blockedIds.map((id) => `#${id}`).join(', ');
@@ -214,7 +199,6 @@ export function blockedReasonFor(blockedIds) {
 
 /**
  * @param {Array<{id: number, holder: string}>} foreignHeld
- * @returns {string|null}
  */
 export function foreignHeldReasonFor(foreignHeld) {
   if (!Array.isArray(foreignHeld) || foreignHeld.length === 0) return null;

@@ -46,7 +46,6 @@ const nonBlank = (value) =>
  * A claim is kept only when its `kind` is known and carries the field that
  * kind is checked by; anything else is dropped, never grounded.
  *
- * @param {unknown} raw
  * @returns {FindingClaim | null}
  */
 export function buildClaim(raw) {
@@ -64,7 +63,6 @@ const NOT_BLOCKING = ['ungrounded', 'unverified'];
  * Report lines saying why a finding did not block, or was reviewed blind.
  *
  * @param {Finding} finding
- * @returns {string[]}
  */
 export function groundingNotes(finding) {
   const notes = NOT_BLOCKING.filter((key) => finding[key]).map(
@@ -191,7 +189,6 @@ function headDegradations({ findings, headRef, cwd, git }) {
   ];
 }
 
-/** Names a degradation reason carries, split on its list punctuation. */
 function reasonTokens(degradations) {
   return new Set(
     degradations.flatMap((d) => String(d.reason).split(/[\s,()]+/)),

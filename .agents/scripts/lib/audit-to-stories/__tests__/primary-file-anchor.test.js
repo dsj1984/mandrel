@@ -1,15 +1,11 @@
 /**
  * Regression tests for the finding → primary-file anchor that drives grouping.
  *
- * A live full-scope sweep grouped 39 unrelated documentation findings under a
- * single `file:docs/CHANGELOG.md` key — a file only 3 of them even mentioned,
- * and one the documentation lens explicitly excludes from semantic review. The
- * cause was in the parser, not the grouper: `files[]` was built from a
- * slash-only guard, so every **root-level** file (`AGENTS.md`, `README.md`,
- * `package.json`) was discarded even when it was the finding's explicit
- * `Location:`. Parsing then fell through to prose scraping and picked up an
- * incidental path quoted in the finding's prose, which `pickPrimaryFile`
- * returns verbatim as the group key.
+ * `files[]` was once built from a slash-only guard, so every **root-level**
+ * file (`AGENTS.md`, `README.md`, `package.json`) was discarded even when it
+ * was the finding's explicit `Location:`. Parsing then fell through to prose
+ * scraping and picked up an incidental path quoted in the finding's prose,
+ * which `pickPrimaryFile` returns verbatim as the group key.
  *
  * These tests pin the four shapes that failure depended on.
  */

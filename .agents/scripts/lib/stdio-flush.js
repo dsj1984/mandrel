@@ -37,7 +37,6 @@ function drainStream(stream) {
  * Never rejects.
  *
  * @param {Array<NodeJS.WritableStream|undefined>} [streams]
- * @returns {Promise<void>}
  */
 export async function flushStdio(streams = [process.stdout, process.stderr]) {
   await Promise.all(streams.map((stream) => drainStream(stream)));

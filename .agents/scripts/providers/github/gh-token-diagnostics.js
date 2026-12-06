@@ -17,7 +17,6 @@ function redactTokens(text) {
   return String(text ?? '').replace(TOKEN_SHAPE, '[redacted]');
 }
 
-/** Last stderr line (or the message), redacted. */
 export function failureDetail(err) {
   const lines = String(err?.stderr ?? '')
     .split('\n')

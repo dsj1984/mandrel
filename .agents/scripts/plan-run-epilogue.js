@@ -28,14 +28,12 @@ const CLI_OPTIONS = {
 };
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   createProviderImpl?: typeof createProvider,
  *   runPlanRunEpilogueImpl?: typeof runPlanRunEpilogue,
  *   logger?: { info: Function, warn: Function },
  * }} [deps]
- * @returns {Promise<object>}
  */
 export async function main(argv = process.argv.slice(2), deps = {}) {
   const {
@@ -90,9 +88,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
  * `--audit-roster`: silence would read as "nothing changed" and the lens walk
  * would look complete while covering nothing.
  *
- * @param {object} result - `runPlanRunEpilogue` envelope.
  * @param {{ warn: Function }} [logger]
- * @returns {void}
  */
 function warnOnUnresolvedBase(result, logger = Logger) {
   const roster = (result?.results ?? []).find(
@@ -113,9 +109,7 @@ function warnOnUnresolvedBase(result, logger = Logger) {
  * indistinguishable from a run whose friction went unrecorded, so the
  * operator decides which it was.
  *
- * @param {object} result - `runPlanRunEpilogue` envelope.
  * @param {{ warn: Function }} [logger]
- * @returns {void}
  */
 function warnOnEmptyRollup(result, logger = Logger) {
   const rollup = (result?.results ?? []).find(

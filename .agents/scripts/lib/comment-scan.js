@@ -29,7 +29,6 @@ const KEYWORDS_BEFORE_EXPRESSION = new Set([
  * code emitted so far.
  *
  * @param {string} code code-only text preceding the slash
- * @returns {boolean}
  */
 function slashOpensRegex(code) {
   const trimmed = code.trimEnd();
@@ -42,13 +41,6 @@ function slashOpensRegex(code) {
   return !/[)\].'"`]/.test(last);
 }
 
-/**
- * Index just past a quoted string opening at `start`.
- *
- * @param {string} s
- * @param {number} start
- * @returns {number}
- */
 function endOfString(s, start) {
   const quote = s[start];
   let i = start + 1;
@@ -60,13 +52,6 @@ function endOfString(s, start) {
   return s.length;
 }
 
-/**
- * Index just past a regex literal opening at `start`.
- *
- * @param {string} s
- * @param {number} start
- * @returns {number}
- */
 function endOfRegex(s, start) {
   let i = start + 1;
   let inClass = false;
@@ -90,10 +75,6 @@ function endOfRegex(s, start) {
 
 /**
  * Index just past the comment opening at `i`, or -1 when none opens there.
- *
- * @param {string} s
- * @param {number} i
- * @returns {number}
  */
 function endOfComment(s, i) {
   if (s[i] !== '/') return -1;
@@ -113,7 +94,6 @@ function endOfComment(s, i) {
  * open template `${` expression began, so its closing `}` resumes the template.
  */
 class CommentScanner {
-  /** @param {string} s */
   constructor(s) {
     this.s = s;
     /** @type {Array<{ kind: 'code' | 'comment' | 'literal', text: string }>} */
@@ -124,12 +104,10 @@ class CommentScanner {
     this.braceDepth = 0;
   }
 
-  /** @param {string} text */
   remember(text) {
     this.tail = (this.tail + text).slice(-64);
   }
 
-  /** @param {string} ch */
   pushCode(ch) {
     this.code += ch;
     this.remember(ch);
@@ -137,9 +115,6 @@ class CommentScanner {
 
   /**
    * @param {'comment' | 'literal'} kind
-   * @param {number} start
-   * @param {number} end
-   * @returns {number}
    */
   pushOther(kind, start, end) {
     if (this.code) this.parts.push({ kind: 'code', text: this.code });
@@ -152,9 +127,6 @@ class CommentScanner {
 
   /**
    * Scan template text from `start` to the closing backtick or the next `${`.
-   *
-   * @param {number} start
-   * @returns {number}
    */
   endOfTemplate(start) {
     const s = this.s;
@@ -173,9 +145,6 @@ class CommentScanner {
 
   /**
    * End of the literal opening at `i`, or -1 when none opens there.
-   *
-   * @param {number} i
-   * @returns {number}
    */
   endOfLiteral(i) {
     const ch = this.s[i];
@@ -188,9 +157,6 @@ class CommentScanner {
   /**
    * Consume a brace at `i`; a `}` closing a template expression resumes the
    * template as a literal.
-   *
-   * @param {number} i
-   * @returns {number}
    */
   brace(i) {
     const ch = this.s[i];
@@ -207,12 +173,6 @@ class CommentScanner {
     return i + 1;
   }
 
-  /**
-   * Consume one token at `i`.
-   *
-   * @param {number} i
-   * @returns {number}
-   */
   step(i) {
     const commentEnd = endOfComment(this.s, i);
     if (commentEnd !== -1) return this.pushOther('comment', i, commentEnd);
@@ -225,9 +185,6 @@ class CommentScanner {
 }
 
 /**
- * Split JavaScript source into code, comment and literal segments.
- *
- * @param {string} source
  * @returns {Array<{ kind: 'code' | 'comment' | 'literal', text: string }>}
  */
 export function tokenizeComments(source) {
@@ -238,12 +195,6 @@ export function tokenizeComments(source) {
   return scanner.parts;
 }
 
-/**
- * The comments in `source`, in order.
- *
- * @param {string} source
- * @returns {string[]}
- */
 export function extractComments(source) {
   return tokenizeComments(source)
     .filter((p) => p.kind === 'comment')

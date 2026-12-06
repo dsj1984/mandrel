@@ -21,7 +21,7 @@ const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
 /**
  * The `--root` seam lets the drift gate's test use a fixture root: mutating
  * the real workflow file dirties the shared checkout for parallel test files.
- * @param {string} [root]
+ *
  * @returns {{ root: string, workflowsDir: string, docPath: string }}
  */
 export function resolveTargets(root) {
@@ -38,8 +38,6 @@ const { workflowsDir: WORKFLOWS_DIR, docPath: DOC_PATH } = resolveTargets();
 /**
  * Escapes `*`/`_` so a glob like `audit-*` is not parsed as emphasis (MD037);
  * safe globally because descriptions put neither inside code spans.
- * @param {string | null} description
- * @returns {string}
  */
 function cellEscape(description) {
   if (!description) return '_(no description)_';
@@ -52,7 +50,6 @@ function cellEscape(description) {
 /**
  * @param {Array<{ name: string, description: string | null, vague: boolean }>} catalog
  * @param {Array<{ name: string, description: string | null, vague: boolean }>} [loopCatalog]
- * @returns {string}
  */
 export function renderWorkflowsDoc(catalog, loopCatalog = []) {
   const lines = [
@@ -147,7 +144,6 @@ export function renderWorkflowsDoc(catalog, loopCatalog = []) {
 }
 
 /**
- * @param {string} [root]
  * @returns {{
  *   generated: string,
  *   original: string | null,
@@ -166,9 +162,6 @@ export function buildExpected(root) {
   return { generated, original, root: resolvedRoot, docPath };
 }
 
-/**
- * @param {string[]} argv
- */
 async function main(argv = process.argv.slice(2)) {
   const { values } = parseArgs({
     args: argv,

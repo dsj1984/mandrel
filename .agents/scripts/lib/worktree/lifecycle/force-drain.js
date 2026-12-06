@@ -40,10 +40,6 @@ function mergeDrainPasses(prev, next) {
  * Windows processes whose executable or command line references `wtPath`.
  * Best-effort: any failure, or non-Windows, returns `[]`.
  *
- * @param {string} wtPath
- * @param {object} [opts]
- * @param {Function} [opts.spawn]
- * @param {string} [opts.platform]
  * @returns {Array<{pid:number, name:string, path?:string, commandLine?:string}>}
  */
 export function findHoldersInPath(wtPath, opts = {}) {
@@ -104,7 +100,6 @@ export function findHoldersInPath(wtPath, opts = {}) {
  * Pids never to kill: `selfPid` (always, even with an empty table) plus its
  * ancestor chain. Cycle-guarded.
  *
- * @param {number} selfPid
  * @param {Array<{ pid: number, ppid?: number }>} table
  * @returns {Set<number>}
  */
@@ -120,7 +115,7 @@ export function computeProtectedPids(selfPid, table) {
   let cursor = selfPid;
   while (parentOf.has(cursor)) {
     const ppid = parentOf.get(cursor);
-    if (protectedPids.has(ppid)) break; // cycle guard
+    if (protectedPids.has(ppid)) break;
     protectedPids.add(ppid);
     cursor = ppid;
   }
@@ -130,9 +125,6 @@ export function computeProtectedPids(selfPid, table) {
 /**
  * Windows process table as `{ pid, ppid }`; `[]` on any failure.
  *
- * @param {object} [opts]
- * @param {Function} [opts.spawn]
- * @param {string} [opts.platform]
  * @returns {Array<{ pid: number, ppid: number }>}
  */
 export function fetchProcessTable(opts = {}) {

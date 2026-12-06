@@ -49,8 +49,6 @@ registerDefaultNotifier(async (...args) => {
  * Epic still receives derived-state updates; every other opt passes through.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} storyId
- * @param {string} newState - Must be one of STATE_LABELS.
  * @param {{ notify?: Function, cascade?: boolean, ticketSnapshot?: object }} [opts]
  */
 export async function transitionStoryDirect(
@@ -69,9 +67,6 @@ export async function transitionStoryDirect(
  * prepended. `attrs` keeps several snapshots of one type side by side.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId
- * @param {string} type - a registered structured-comment type.
- * @param {string} body - markdown payload.
  * @param {Record<string, string|number>} [attrs]
  * @returns {Promise<{ commentId: number }>}
  */

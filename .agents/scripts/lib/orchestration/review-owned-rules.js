@@ -73,8 +73,6 @@ export function resolveOwnedRules({ config, baseRef, headRef, opts }) {
 const inCheckerScope = (instance) => scanKind(instance.file) !== null;
 
 /**
- * Every location of `finding` sits in a file the citation checker reads.
- *
  * @param {Finding} finding
  */
 export function inCitationScope(finding) {
@@ -85,12 +83,10 @@ export function inCitationScope(finding) {
 const ownedFamily = (finding, owned) =>
   owned.families.has(canonicalClass(finding?.class));
 
-/** Owned: an owned family, every location in a language the checker reads. */
 function isOwned(finding, owned) {
   return ownedFamily(finding, owned) && inCitationScope(finding);
 }
 
-/** An owned-family finding keeps only the locations the checker cannot read. */
 function withoutOwnedLocations(finding) {
   const rest = findingInstances(finding).filter((i) => !inCheckerScope(i));
   const [first] = rest;

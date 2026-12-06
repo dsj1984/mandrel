@@ -28,10 +28,6 @@ const GATE_NAME = 'test';
  * The `test` credit identity. It must hash identically to the argv close
  * spawns, so both derive from {@link resolveTestGateArgv}
  * (`project.commands.test`, default `npm test`).
- *
- * @param {object|null|undefined} config - Resolved config; null → the default.
- * @param {string} cwd
- * @returns {string}
  */
 function testGateConfigHash(config, cwd) {
   const { cmd, args } = resolveTestGateArgv(config);
@@ -41,10 +37,6 @@ function testGateConfigHash(config, cwd) {
 /**
  * The injected config, else the checkout's resolved config, or null (→ the
  * `npm test` default) when it cannot be read — a deposit never fails the run.
- *
- * @param {object|null|undefined} config
- * @param {string} cwd
- * @returns {object|null}
  */
 function depositConfig(config, cwd) {
   if (config !== undefined) return config;
@@ -55,12 +47,6 @@ function depositConfig(config, cwd) {
   }
 }
 
-/**
- * @param {Function} gitSpawnFn
- * @param {string} cwd
- * @param {string[]} args
- * @returns {string|null}
- */
 function gitLine(gitSpawnFn, cwd, args) {
   try {
     const res = gitSpawnFn(cwd, ...args);
@@ -74,10 +60,6 @@ function gitLine(gitSpawnFn, cwd, args) {
 
 /**
  * The main checkout (where close reads evidence), via `--git-common-dir`.
- *
- * @param {string} cwd
- * @param {Function} gitSpawnFn
- * @returns {string|null}
  */
 export function resolveEvidenceRoot(cwd, gitSpawnFn) {
   const common = gitLine(gitSpawnFn, cwd, ['rev-parse', '--git-common-dir']);
@@ -133,8 +115,6 @@ export function depositTestRunCredit({
 }
 
 /**
- * Deposit and report the outcome (with reason) on stderr.
- *
  * @param {Parameters<typeof depositTestRunCredit>[0] & { log?: (line: string) => void }} args
  * @returns {ReturnType<typeof depositTestRunCredit>}
  */
@@ -165,7 +145,6 @@ export function reportTestRunCredit({
  *   shouldSkipImpl?: typeof defaultShouldSkip,
  *   log?: (line: string) => void,
  * }} opts
- * @returns {boolean}
  */
 export function predictsTestEvidenceCredit({
   config,

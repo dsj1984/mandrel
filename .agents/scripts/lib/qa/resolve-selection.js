@@ -16,25 +16,15 @@ import path from 'node:path';
 import { listFeatureFiles, scanBddScenarios } from '../bdd-scenario-scanner.js';
 import { toPosix } from '../util/paths.js';
 
-/**
- * @param {string} featureRoot - Absolute path to the feature root.
- * @param {string} file - Absolute path to a `.feature` file.
- * @returns {string} POSIX-style path relative to `featureRoot`.
- */
 function relFromRoot(featureRoot, file) {
   return toPosix(path.relative(featureRoot, file));
 }
 
-/**
- * @param {string} relPath
- * @returns {string}
- */
 function stripFeatureExt(relPath) {
   return relPath.replace(/\.feature$/i, '');
 }
 
 /**
- * @param {string} raw
  * @returns {{ type: string, value?: string }}
  */
 function classifyToken(raw) {
@@ -54,7 +44,6 @@ function classifyToken(raw) {
 }
 
 /**
- * @param {string} expression
  * @returns {Array<{ type: string, value?: string }>}
  */
 function tokenizeTagExpression(expression) {
@@ -93,7 +82,6 @@ function tokenizeTagExpression(expression) {
  *
  * Tag atoms match case-insensitively (with the leading `@`).
  *
- * @param {string} expression
  * @returns {(tags: Set<string>) => boolean}
  */
 export function parseTagExpression(expression) {

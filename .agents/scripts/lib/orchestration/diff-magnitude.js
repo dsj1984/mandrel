@@ -45,9 +45,6 @@ const COMPANION_PATH_GLOBS = Object.freeze([
 /**
  * Resolve a numstat rename (`old => new` or `dir/{old => new}/f.js`) to its
  * destination.
- *
- * @param {string} raw
- * @returns {string}
  */
 function normalizeNumstatPath(raw) {
   const value = typeof raw === 'string' ? raw.trim() : '';
@@ -65,7 +62,6 @@ function normalizeNumstatPath(raw) {
  * Parse numstat rows. Binary rows count zero lines; any malformed line
  * returns `null` ("magnitude unknown").
  *
- * @param {unknown} stdout
  * @returns {Array<{ additions: number, deletions: number, path: string }>|null}
  */
 function parseNumstatRows(stdout) {
@@ -89,9 +85,7 @@ function parseNumstatRows(stdout) {
  * A throwing matcher yields `false` (implementation): a classification
  * failure must never shrink the magnitude.
  *
- * @param {unknown} file
  * @param {{ matchFn?: typeof matchesAnyFilePattern }} [deps]
- * @returns {boolean}
  */
 function isCompanionPath(file, { matchFn = matchesAnyFilePattern } = {}) {
   if (typeof file !== 'string' || file.trim() === '') return false;

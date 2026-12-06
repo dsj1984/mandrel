@@ -114,7 +114,6 @@ function auditCiRecords(ctx) {
   );
 }
 
-/** The comment line directly above `index`, if any. */
 function commentAbove(lines, index) {
   const prev = lines[index - 1]?.trim() ?? '';
   return /^[#;]/.test(prev) ? prev.replace(/^[#;]+/, '') : null;

@@ -13,7 +13,6 @@ import { gitSpawn as defaultGitSpawn } from '../git-utils.js';
  * Parse `git worktree list --porcelain` stanzas; a detached worktree has
  * `branch: null`.
  *
- * @param {string} stdout
  * @returns {Array<{ path: string, branch: string|null }>}
  */
 export function parseWorktreeList(stdout) {
@@ -41,7 +40,6 @@ export function parseWorktreeList(stdout) {
  * branch during delivery.
  *
  * @param {Array<{ path: string, branch: string|null }>} records
- * @returns {string|null}
  */
 export function pickPrimaryWorktreePath(records) {
   if (!Array.isArray(records) || records.length === 0) return null;
@@ -52,9 +50,7 @@ export function pickPrimaryWorktreePath(records) {
 }
 
 /**
- * @param {string} cwd — the cwd the caller would otherwise arm from.
  * @param {{ gitSpawn?: typeof import('../git-utils.js').gitSpawn }} [deps]
- * @returns {string} a cwd safe to run `gh pr merge --delete-branch` from.
  */
 export function resolveAutoMergeArmCwd(
   cwd,

@@ -1,4 +1,4 @@
-// Story #5880 — the `test` delta re-credit, driven through the phase with the
+// The `test` delta re-credit, driven through the phase with the
 // real gate builder and every git / evidence probe injected.
 
 import assert from 'node:assert/strict';

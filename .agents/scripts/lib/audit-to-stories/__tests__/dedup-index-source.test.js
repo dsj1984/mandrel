@@ -1,14 +1,9 @@
 /**
  * Provider-less dedup: `classifyGroupsAgainstGitHub` answers from a corpus the
- * caller already holds (Story #5301).
+ * caller already holds.
  *
- * The architecture was already right — with an index in play `portsFor` returns
- * a local `searchIssues` on both branches, so `provider.findIssuesByFingerprint`
- * is never invoked. Two things stood between that and a run on a host with no
- * `gh` CLI: a hard-throw guard demanding the port that is never called, and the
- * `useProvider` gate in `buildPlan` that short-circuited the whole classify call
- * before the module ever saw it. These tests pin both, plus the honesty
- * invariants that keep a provider-less run from reading as "checked, found
+ * These tests pin the
+ * honesty invariants that keep a provider-less run from reading as "checked, found
  * nothing" when it checked nothing at all.
  */
 
@@ -111,8 +106,7 @@ describe('an injected issue corpus dedups without a provider', () => {
   });
 
   it('omits dedupIndex entirely when no corpus source was wired', async () => {
-    // The summary a pure per-finding-search run emits is unchanged by this
-    // Story: with nothing to describe, the field is absent rather than
+    // With nothing to describe, the field is absent rather than
     // reporting an empty one, which would read as "an index was consulted".
     const { summary } = await classifyGroupsAgainstGitHub({
       groups: [fakeGroup([FINDING])],
@@ -233,7 +227,6 @@ describe('a failed index pre-fetch is surfaced, not swallowed', () => {
 describe('buildPlan runs dedup off a corpus even under --no-provider', () => {
   const reportPath = 'temp/audits/audit-fake-results.md';
 
-  /** Drive buildPlan with stub seams; returns `{ plan, warnings }`. */
   async function runBuildPlan({ useProvider, issues, classifySpy }) {
     const warnings = [];
     const plan = await buildPlan(

@@ -78,7 +78,7 @@ function findFileEntry(map, relPath) {
   let match = null;
   for (const [norm, entry] of idx.byNormalizedSuffix) {
     if (!norm.endsWith(needle)) continue;
-    if (match !== null) return null; // ambiguous suffix — refuse to guess
+    if (match !== null) return null;
     match = entry ?? null;
   }
   return match;
@@ -86,11 +86,6 @@ function findFileEntry(map, relPath) {
 
 export { findFileEntry as findCoverageEntry };
 
-/**
- * @param {object|null} map
- * @param {string} relPath
- * @returns {boolean}
- */
 export function hasCoverageFor(map, relPath) {
   return findFileEntry(map, relPath) !== null;
 }

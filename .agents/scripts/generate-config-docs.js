@@ -47,18 +47,12 @@ const REFERENCE_SCHEMA_POINTER = '../schemas/agentrc.schema.json';
 // Order drives section emission.
 const TOP_LEVEL_KEYS = ['project', 'github', 'planning', 'delivery', 'qa'];
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function canonicalJson(value) {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
 /**
  * `null` when absent or unparseable — a mangled artifact is stale, not a crash.
- * @param {string} file
- * @returns {string | null}
  */
 function readCanonicalJson(file) {
   if (!fs.existsSync(file)) return null;
@@ -71,8 +65,6 @@ function readCanonicalJson(file) {
 
 /**
  * Shared sub-schemas are inlined at each use rather than hoisted to `$defs`.
- * @param {object} schema
- * @returns {object}
  */
 function buildMirrorSchema(schema) {
   return { ...MIRROR_ENVELOPE, ...structuredClone(schema) };
@@ -81,7 +73,6 @@ function buildMirrorSchema(schema) {
 /**
  * A node carrying `default` contributes it verbatim and is not descended
  * into, so an object- or array-shaped default is declared in one place.
- * @param {object} node
  * @returns {unknown} `undefined` when nothing is contributed.
  */
 function collectDefaults(node) {
@@ -96,10 +87,6 @@ function collectDefaults(node) {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/**
- * @param {object} schema
- * @returns {object}
- */
 function buildReferenceInventory(schema) {
   return {
     $schema: REFERENCE_SCHEMA_POINTER,
@@ -110,8 +97,6 @@ function buildReferenceInventory(schema) {
 /**
  * `allOf` only hangs `if`/`then` constraints off a block, so the base type is
  * what the docs need.
- * @param {object} node
- * @returns {object}
  */
 function flattenAllOf(node) {
   if (!node || typeof node !== 'object') return node;
@@ -126,10 +111,6 @@ function flattenAllOf(node) {
   return merged;
 }
 
-/**
- * @param {object} flat
- * @returns {string}
- */
 function renderArrayType(flat) {
   const items = flat.items;
   if (items && typeof items === 'object') {
@@ -143,10 +124,6 @@ function renderArrayType(flat) {
   return '`array`';
 }
 
-/**
- * @param {object} flat
- * @returns {string}
- */
 function renderObjectType(flat) {
   if (
     flat.additionalProperties &&
@@ -199,8 +176,6 @@ const TYPE_RULES = [
 
 /**
  * An unmatched shape renders `?` so the gap is visible.
- * @param {object} node
- * @returns {string}
  */
 function renderType(node) {
   if (!node || typeof node !== 'object') return '?';
@@ -209,10 +184,6 @@ function renderType(node) {
   return rule ? rule.render(flat) : '?';
 }
 
-/**
- * @param {object} node
- * @returns {string}
- */
 function renderDefault(node) {
   if (!node || !Object.hasOwn(node, 'default')) return '—';
   const value = node.default;
@@ -228,16 +199,13 @@ function renderDefault(node) {
   }
 }
 
-/**
- * @param {string} text
- * @returns {string}
- */
 function escapeCell(text) {
   return String(text).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|');
 }
 
 /**
  * `null` when not a properties-bearing object, so the next builder runs.
+ *
  * @param {{flat: object, keyPath: string, pathParts: string[], propName: string, isRequired: boolean, description: string}} ctx
  * @returns {Array<object> | null}
  */
@@ -261,6 +229,7 @@ function nestedObjectRows(ctx) {
 
 /**
  * One `[]`-suffixed row per array of objects, item keys in the Description.
+ *
  * @param {{flat: object, keyPath: string, isRequired: boolean, description: string}} ctx
  * @returns {Array<object> | null}
  */
@@ -305,8 +274,6 @@ function leafRow(ctx) {
 const ROW_BUILDERS = [nestedObjectRows, arrayOfObjectsRows, leafRow];
 
 /**
- * @param {object} node
- * @param {string[]} pathParts
  * @param {Set<string>} required
  * @returns {Array<{key:string, required:string, type:string, def:string, description:string}>}
  */
@@ -339,11 +306,6 @@ function flattenObject(node, pathParts, required) {
   return rows;
 }
 
-/**
- * @param {object} schema
- * @param {string} topKey
- * @returns {string}
- */
 function renderSection(schema, topKey) {
   const node = (schema.properties || {})[topKey];
   if (!node) {
@@ -382,10 +344,6 @@ function renderSection(schema, topKey) {
   return lines.join('\n');
 }
 
-/**
- * @param {object} schema
- * @returns {string}
- */
 function renderRegion(schema) {
   const blocks = [
     '',
@@ -408,9 +366,6 @@ function renderRegion(schema) {
 /**
  * Absent markers are inserted after the "## Top-level shape" block's `---`,
  * else above the first `## ` heading, else appended.
- * @param {string} original
- * @param {string} body
- * @returns {string}
  */
 function spliceRegion(original, body) {
   const beginIdx = original.indexOf(REGION_BEGIN);
@@ -460,6 +415,7 @@ function spliceRegion(original, body) {
 /**
  * The Markdown artifact compares raw: its hand-authored prose must survive
  * byte-for-byte.
+ *
  * @param {{ schema?: object, schemaPath?: string, referencePath?: string,
  *   docPath?: string }} [opts]
  * @returns {Array<{ name: string, file: string, generated: string,
@@ -502,9 +458,6 @@ function buildArtifacts(opts = {}) {
   return artifacts;
 }
 
-/**
- * @param {string[]} argv
- */
 async function main(argv = process.argv.slice(2)) {
   const { values } = parseArgs({
     args: argv,

@@ -68,8 +68,6 @@ const USAGE = {
 /**
  * Stable across beats of one run, distinct across concurrent runs — only the
  * sorted id set satisfies both.
- * @param {number[]} ids
- * @returns {string}
  */
 export function deriveRunId(ids) {
   const key = [...new Set(ids)].sort((a, b) => a - b).join(',');
@@ -79,9 +77,8 @@ export function deriveRunId(ids) {
 /**
  * An unreadable ledger is empty, not fatal: refusing the beat would strand a
  * live run on a bookkeeping artifact.
- * @param {string} ledgerPath
+ *
  * @param {{ readFileFn?: (p: string, enc: string) => string }} [deps]
- * @returns {number[]}
  */
 export function readLedgerDispatched(
   ledgerPath,
@@ -104,14 +101,8 @@ export function readLedgerDispatched(
 
 /**
  * Append-only: nothing removes an id, so none can be forgotten.
- * @param {object} args
- * @param {string} args.ledgerPath
- * @param {string} args.runId
- * @param {number[]} args.stories
- * @param {number[]} args.dispatched
- * @param {number[]} args.ready
+ *
  * @param {{ writeFileFn?: (p: string, c: string, enc: string) => void }} [deps]
- * @returns {number[]}
  */
 function writeLedger(
   { ledgerPath, runId, stories, dispatched, ready },
@@ -134,9 +125,9 @@ function writeLedger(
  * siblings, sync closes serialize every merge wait; alone, sync lands fastest.
  * The worker flags ride every close a beat renders — every Story a beat hands
  * out is worker-dispatched, a one-Story resume included.
+ *
  * @param {{ storyId: number, mainRepo: string, storyCount: number,
  *   workerModel?: string|null, workerEffort?: string|null }} args
- * @returns {string}
  */
 export function renderCloseCommand({
   storyId,
@@ -156,11 +147,6 @@ export function renderCloseCommand({
   return parts.join(' ');
 }
 
-/**
- * @param {string|null|undefined} workerModel
- * @param {string|null|undefined} workerEffort
- * @returns {string[]}
- */
 function workerCloseFlags(workerModel, workerEffort) {
   const flags = [];
   if (workerModel) flags.push(`--worker-model ${workerModel}`);
@@ -168,17 +154,8 @@ function workerCloseFlags(workerModel, workerEffort) {
   return flags;
 }
 
-/** The planner handoff sections the dispatch prompt embeds verbatim. */
 const EMBEDDED_SECTIONS = Object.freeze(['Context', 'References']);
 
-/**
- * Each of the Story body's `## Context` / `## References` sections, verbatim
- * (heading included, trailing blank lines trimmed), in that order; an absent
- * or empty section is omitted.
- *
- * @param {string} body
- * @returns {string[]}
- */
 export function extractBodySections(body) {
   const lines = `${body ?? ''}`.split(/\r?\n/);
   return EMBEDDED_SECTIONS.map((heading) => {
@@ -191,24 +168,10 @@ export function extractBodySections(body) {
   }).filter(Boolean);
 }
 
-/**
- * @param {string[]} [sections]
- * @returns {string[]} each section followed by a blank line.
- */
 function embeddedSectionLines(sections = []) {
   return sections.flatMap((section) => [section, '']);
 }
 
-/**
- * The whole spawn payload for one ready Story.
- * @param {object} args
- * @param {number} args.storyId
- * @param {string} args.mainRepo
- * @param {string|null} args.docsDigestPath
- * @param {string|null} args.checklistPath
- * @param {string[]} [args.bodySections] - verbatim `## Context` / `## References`.
- * @returns {string}
- */
 export function renderDispatchPrompt({
   storyId,
   mainRepo,
@@ -276,15 +239,6 @@ export function renderDispatchPrompt({
 }
 
 /**
- * @param {object} args
- * @param {number} args.storyId
- * @param {string} args.body
- * @param {string} args.runTempDir
- * @param {string} args.mainRepo
- * @param {string|null} args.docsDigestPath
- * @param {object} [args.config]
- * @param {string|null} [args.effort] The resume effort; null inherits.
- * @param {object} [deps]
  * @returns {{ id: number, promptPath: string, effort: string|null }}
  */
 function buildDispatchEntry(
@@ -304,7 +258,6 @@ function buildDispatchEntry(
     storyId,
     body,
     config,
-    // `undefined` falls through to the helper's own default builder.
     buildChecklistFn,
   });
   const promptPath = path.join(runTempDir, `dispatch-${storyId}.md`);
@@ -323,7 +276,6 @@ function buildDispatchEntry(
 }
 
 /**
- * @param {number[]} ids
  * @param {(storyId: number) => Promise<string|null>} effortFn
  * @returns {Promise<Map<number, string|null>>}
  */
@@ -334,7 +286,6 @@ async function resolveEfforts(ids, effortFn) {
 }
 
 /**
- * @param {object} envelope
  * @returns {Array<{id: number, blockedBy: number, reason: string, paths: string[]}>}
  */
 function collectWithheld(envelope) {
@@ -359,9 +310,8 @@ function collectWithheld(envelope) {
 /**
  * Report, never release: a slow init and a dead spawn look identical here,
  * and releasing the first re-dispatches a live Story onto its own branch.
- * @param {number[]} ids
+ *
  * @param {{ ledgerPath: string, runId: string }} run
- * @returns {string|null}
  */
 export function renderStalledDispatchReason(ids, { ledgerPath, runId }) {
   if (!Array.isArray(ids) || ids.length === 0) return null;
@@ -381,7 +331,7 @@ export function renderStalledDispatchReason(ids, { ledgerPath, runId }) {
 
 /**
  * Shaped like a beat envelope so callers branching on `kind` need no special case.
- * @param {string} message
+ *
  * @returns {{ envelope: object, exitCode: 1 }}
  */
 function inputError(message) {
@@ -426,16 +376,6 @@ export function resolveRunIds({ stories, handoff }) {
 }
 
 /**
- * @param {object} args
- * @param {string} args.stories
- * @param {string[]} [args.handoff]
- * @param {string} [args.concurrency]
- * @param {string} [args.runId]
- * @param {string} [args.cwd]
- * @param {object} [args.config]
- * @param {Function} [args.probe]
- * @param {Function} [args.context]
- * @param {object} [deps]
  * @returns {Promise<{ envelope: object, exitCode: number }>}
  */
 export async function runDeliverRunBeat(
@@ -589,9 +529,6 @@ export async function runDeliverRunBeat(
 
 /**
  * A Story awaiting close can still move, so a block beside it is no pause.
- * @param {number} tickExitCode
- * @param {number[]} handoffIds
- * @returns {number}
  */
 function beatExitCode(tickExitCode, handoffIds) {
   return tickExitCode === BLOCKED_EXIT_CODE && handoffIds.length > 0
@@ -602,9 +539,8 @@ function beatExitCode(tickExitCode, handoffIds) {
 /**
  * Only an exit-0 beat hands its ready[] out; ledgering any other would later
  * misread an id never spawned as a stalled dispatch.
- * @param {number} exitCode
+ *
  * @param {Parameters<typeof writeLedger>[0]} entry
- * @param {object} deps
  */
 function ledgerHandout(exitCode, entry, deps) {
   if (exitCode === 0) writeLedger(entry, deps);
@@ -619,7 +555,6 @@ function renderConfirmEntries(ids) {
 }
 
 /**
- * @param {string[]} argv
  * @returns {{ stories?: string, handoff: string[], concurrency?: string, runId?: string, cwd?: string }}
  */
 function parseArgv(argv) {

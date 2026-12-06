@@ -1,11 +1,5 @@
 import { createGitInterface } from './git-utils.js';
 
-/**
- * `main` → `origin/main`; already-qualified input passes through.
- *
- * @param {unknown} baseBranch
- * @returns {string|null} the remote-tracking ref, or `null` when unnameable.
- */
 export function remoteBaseRef(baseBranch) {
   const base = trimmedName(baseBranch);
   return base ? base.replace(/^(?!origin\/)/, 'origin/') : null;
@@ -22,7 +16,6 @@ function trimmedName(value) {
  * Pure: no git call. Every consumer routes through here.
  *
  * @param {{ crap: object, ref: string | null | undefined, baseBranch?: string }} opts
- * @returns {string}
  */
 export function resolveChangedFilesRef({ crap, ref, baseBranch }) {
   return (
@@ -79,9 +72,6 @@ function refResolves(spawnFn, cwd, ref) {
 
 /**
  * Forward-slash separators so set membership matches scorer paths on Windows.
- *
- * @param {string | null | undefined} stdout
- * @returns {string[]}
  */
 function parseNameOnlyStdout(stdout) {
   if (!stdout) return [];
@@ -134,12 +124,7 @@ export function diffNameOnly({
  * Throws on a bad ref: `--changed-since` must never degrade to "no
  * regressions found".
  *
- * @param {object} [params]
- * @param {string} [params.ref='main']
- * @param {string} [params.cwd=process.cwd()]
  * @param {ReturnType<typeof createGitInterface>} [params.git]
- * @returns {string[]}
- * @throws {Error} When git exits non-zero.
  */
 export function getChangedFiles({
   ref = 'main',
@@ -169,10 +154,7 @@ const OBJECT_ID_RE = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
  * octopus `MERGE_HEAD` fails `--verify` and yields `null` (wider scope is
  * safe; wrongly narrower would hide a regression). Never throws.
  *
- * @param {object} [params]
- * @param {string} [params.cwd=process.cwd()]
  * @param {ReturnType<typeof createGitInterface>} [params.git]
- * @returns {string | null} The merge head's object id, or `null`.
  */
 export function resolveMergeHead({ cwd = process.cwd(), git } = {}) {
   const gitIface = git ?? createGitInterface({});
@@ -188,11 +170,7 @@ export function resolveMergeHead({ cwd = process.cwd(), git } = {}) {
 }
 
 /**
- * @param {object} params
- * @param {string} params.cwd
  * @param {ReturnType<typeof createGitInterface>} params.git
- * @param {string | null} params.mergeHead
- * @returns {string[]}
  */
 function stagedFilesAgainst({ cwd, git, mergeHead }) {
   const args = ['diff', '--name-only', '--cached'];
@@ -210,10 +188,7 @@ function stagedFilesAgainst({ cwd, git, mergeHead }) {
  * the merge-base (which would re-admit everything the base landed since the
  * fork). Throws on git failure rather than widen scope.
  *
- * @param {object} [params]
- * @param {string} [params.cwd=process.cwd()]
  * @param {ReturnType<typeof createGitInterface>} [params.git]
- * @returns {string[]}
  */
 export function getStagedFiles({ cwd = process.cwd(), git } = {}) {
   const gitIface = git ?? createGitInterface({});

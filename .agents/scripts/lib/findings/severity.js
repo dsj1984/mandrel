@@ -33,8 +33,6 @@ const SEVERITY_ALIASES = Object.freeze({
  * A named declaration, not a module-scope arrow: CRAP `--seat-missing` cannot
  * resolve coverage for an anonymous function with no enclosing one.
  *
- * @param {string} severity
- * @param {number} index
  * @returns {[string, number]}
  */
 function rankEntry(severity, index) {
@@ -48,10 +46,6 @@ export const SEVERITY_RANK = Object.freeze(
 
 /**
  * Never throws — severity is advisory, never a gate.
- *
- * @param {unknown} value
- * @param {string} [fallback=DEFAULT_SEVERITY]
- * @returns {string}
  */
 export function normalizeSeverity(value, fallback = DEFAULT_SEVERITY) {
   if (typeof value !== 'string') return fallback;
@@ -64,9 +58,6 @@ export function normalizeSeverity(value, fallback = DEFAULT_SEVERITY) {
  * Fingerprint-only projection: absent stays `''` and unknown passes through,
  * so no filed fingerprint moves; aliases resolve, so the hash is invariant
  * under normalisation.
- *
- * @param {unknown} value
- * @returns {string}
  */
 export function fingerprintSeverity(value) {
   if (typeof value !== 'string') return '';
@@ -77,7 +68,6 @@ export function fingerprintSeverity(value) {
 
 /**
  * @param {Iterable<unknown>} values
- * @returns {string}
  */
 export function highestSeverity(values) {
   let best = DEFAULT_SEVERITY;

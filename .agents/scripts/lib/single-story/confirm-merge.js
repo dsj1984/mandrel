@@ -32,8 +32,6 @@ const DONE_FLIP_RETRY_DELAYS_MS = Object.freeze([500, 2000]);
  * @returns {Promise<{ state: string|null, mergedAt: string|null }>}
  */
 export async function readPrMergeState({ cwd, prNumber, gh = defaultGh }) {
-  // gh-exec spawns against the process cwd (the main repo); `cwd` is
-  // accepted for call-site clarity only.
   void cwd;
   const view = await gh.pr.view(prNumber, ['state', 'mergedAt']);
   return {
@@ -43,16 +41,9 @@ export async function readPrMergeState({ cwd, prNumber, gh = defaultGh }) {
 }
 
 /**
- * @param {object} args
- * @param {object} args.provider        Ticketing provider.
- * @param {number} args.storyId
- * @param {number} args.prNumber
- * @param {string} [args.prUrl]
- * @param {string} args.cwd
- * @param {object} [args.config]
- * @param {Function} [args.progress]
- * @param {object} [args.injectedGh]
- * @param {Function} [args.injectedNotify]
+ * @param {{ state: string|null, mergedAt: string|null }} [args.prState] The
+ *   merge state the caller already read, so a land reads it once; omitted,
+ *   it is read here.
  * @param {(args: object) => Promise<{state: string|null, mergedAt: string|null}>} [args.readPrMergeStateFn]
  * @param {{ state: string|null, mergedAt: string|null }} [args.prState] The
  *   merge state the caller already read, so a land reads it once; omitted,
@@ -161,7 +152,6 @@ async function unconfirmedResult({ pr, ratchet }) {
   return pendingResult({ ...ratchet, state: pr.state });
 }
 
-/** The PR is not merged yet: the Story stays at `agent::closing`. */
 function pendingResult({ storyId, prNumber, state, progress }) {
   const reason = state === 'CLOSED' ? 'pr-not-merged' : 'pr-open';
   progress?.(

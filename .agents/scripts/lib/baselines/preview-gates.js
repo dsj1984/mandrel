@@ -33,7 +33,6 @@ export const MI_PREVIEW_DEFAULT_TOLERANCE = 0.5;
  * preview agrees with `check-baselines`.
  *
  * @param {{ explicit?: number | null, configured?: number, fallback?: number }} opts
- * @returns {number}
  */
 export function resolvePreviewTolerance({
   explicit = null,
@@ -46,13 +45,8 @@ export function resolvePreviewTolerance({
 }
 
 /**
- * Pure: replicate the legacy `check-maintainability.js compareScores`
- * behavior so the preview runner can build the stats block the report
- * builder expects.
- *
  * @param {Record<string, number>} scores
  * @param {Record<string, number>} baseline
- * @param {number} tolerance
  */
 function compareScores(scores, baseline, tolerance) {
   let regressions = 0;
@@ -86,7 +80,6 @@ function compareScores(scores, baseline, tolerance) {
  * compare against — no baseline, or the gate disabled.
  *
  * @param {{scope: string, diffRef: string|null}} scopeInfo
- * @returns {object}
  */
 function emptyCrapEnvelope({ scope, diffRef }) {
   return {
@@ -124,8 +117,6 @@ function applyDiffScopeMi({ files, baseline, scopeSet, cwd }) {
 }
 
 /**
- * Run the maintainability gate in preview mode.
- *
  * @param {{
  *   cwd?: string,
  *   changedSinceRef?: string | null,
@@ -208,9 +199,6 @@ function aheadSkip(ahead, empty) {
   return { exitCode: 0, envelope: suppressVerdicts(empty, diagnostic) };
 }
 
-/**
- * Run the CRAP gate in preview mode.
- */
 export async function runCrapPreview({
   cwd = process.cwd(),
   changedSinceRef = null,

@@ -1,6 +1,4 @@
 /**
- * single-story-sweep/protection-ctx.js
- *
  * The one builder of the `evaluateProtection` ctx for every sweep caller.
  * `ghRunner` stays synchronous (gh-exec's `runGh`, not the async `exec()`
  * facade) because the checks run inside a synchronous candidate-filter loop.
@@ -10,8 +8,6 @@ import { runGh } from '../gh-exec.js';
 import { gitSpawn } from '../git-utils.js';
 
 /**
- * @param {string} cwd Repo root used as the default spawn cwd.
- * @param {Function} [spawnImpl] - `spawnSync`-shaped; defaults to `spawnSync`.
  * @returns {(args: string[], opts?: { cwd?: string }) => string}
  */
 export function makeGhRunner(cwd, spawnImpl) {

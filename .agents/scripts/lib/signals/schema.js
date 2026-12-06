@@ -30,8 +30,6 @@ export const EVENT_KINDS = Object.freeze({
   IDLE: 'idle',
   RETRY: 'retry',
   ACCEPTANCE_EVAL: 'acceptance-eval',
-  // Written by the notify dispatcher so resume can prove a dispatch survived a
-  // crash window; enumerated so the write-time validator does not drop it.
   NOTIFICATION_EMITTED: 'notification.emitted',
 });
 
@@ -58,25 +56,17 @@ export const FIELDS = Object.freeze({
 
 /**
  * "Looks like a timestamp string" — the format is not validated.
- *
- * @param {unknown} v
- * @returns {boolean}
  */
 function isTimestamp(v) {
   return typeof v === 'string' && v.length > 0;
 }
 
-/**
- * @param {unknown} evt
- * @returns {boolean}
- */
 export function hasCommonEnvelope(evt) {
   if (!isObject(evt)) return false;
   if (typeof evt.kind !== 'string' || !EVENT_KIND_VALUES.has(evt.kind)) {
     return false;
   }
   if (!isTimestamp(evt.ts)) return false;
-  // The key must be present; its value may be null but never a non-positive int.
   if (!Object.hasOwn(evt, 'epicId')) return false;
   if (evt.epicId !== null && !isPositiveInt(evt.epicId)) return false;
   return true;
@@ -85,10 +75,6 @@ export function hasCommonEnvelope(evt) {
 /**
  * Cheap envelope gate for the streaming reader; the full shape check is the
  * AJV validator in `lib/observability/signal-validator.js`.
- *
- * @param {unknown} evt
- * @param {string} [kind] — optional kind to match (one of `EVENT_KINDS`).
- * @returns {boolean}
  */
 export function isValidSignal(evt, kind) {
   if (!hasCommonEnvelope(evt)) return false;

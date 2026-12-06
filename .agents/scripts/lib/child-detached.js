@@ -10,8 +10,6 @@ import { closeSync, openSync } from 'node:fs';
  * `logPath`, so it outlives this process. Resolves with the pid once the
  * child has spawned; rejects on a spawn error (e.g. ENOENT).
  *
- * @param {string}   file
- * @param {string[]} args
  * @param {{ logPath: string, cwd?: string, run: Function, open?: Function, close?: Function }} opts
  * @returns {Promise<{ pid: number }>}
  */

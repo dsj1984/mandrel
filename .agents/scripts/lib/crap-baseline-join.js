@@ -12,7 +12,6 @@ import {
  * Per-file half of the CRAP row identity (`${path}::${method}`).
  *
  * @param {{method: string}} row
- * @returns {string}
  */
 function methodIdentityKey(row) {
   return row.method;
@@ -56,9 +55,7 @@ export function resolveIncrementalContext(incremental) {
 /**
  * Outside incremental mode every file is `touched`.
  *
- * @param {object} item Base queue item (`{ abs, relPath, requireCoverage, coverageAvailable }`).
  * @param {{ touchedFiles: Set<string>|null, baselineByFile: Map<string, Map<string, object>>|null }} ctx
- * @returns {object} `item` plus `{ touched, baselineByKey }`.
  */
 export function resolveQueueIncrementalFields(
   item,
@@ -72,20 +69,14 @@ export function resolveQueueIncrementalFields(
 }
 
 /**
- * @param {boolean} touched
  * @param {Map<string, object>|null} baselineByKey
- * @returns {boolean}
  */
 function isIncrementalJoinActive(touched, baselineByKey) {
   return !touched && baselineByKey != null && baselineByKey.size > 0;
 }
 
 /**
- * @param {boolean} requireCoverage
- * @param {object|null} entry Istanbul coverage entry for this file.
- * @param {boolean} touched
  * @param {Map<string, object>|null} baselineByKey
- * @returns {boolean}
  */
 export function shouldSkipFileForNoCoverage(
   requireCoverage,
@@ -103,7 +94,6 @@ export function shouldSkipFileForNoCoverage(
 /**
  * The per-row `requireCoverage` policy, shared by both finalize paths.
  *
- * @param {object} mr A raw row from `methodRowsFromReport`.
  * @param {{requireCoverage: boolean, coverageAvailable: boolean}} opts
  * @returns {{ resolved: boolean, row: object | null }} `row: null` means
  *   skipped-and-counted; `resolved` tracks the join alone.

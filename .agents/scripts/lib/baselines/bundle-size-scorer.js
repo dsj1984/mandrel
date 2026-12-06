@@ -13,13 +13,8 @@ import { gzipSync } from 'node:zlib';
 import { globMatcher, scanGlob } from '../util/glob-match.js';
 import { toPosix, walkFiles } from '../util/paths.js';
 
-/** Directories a bundle glob never descends into. */
 const SKIPPED_DIRS = ['.git', 'node_modules'];
 
-/**
- * @param {number} bytes
- * @returns {number} KB, two decimals.
- */
 function toKb(bytes) {
   return Number((bytes / 1024).toFixed(2));
 }
@@ -38,12 +33,7 @@ function staticBase(segments) {
 }
 
 /**
- * Repo-relative files a bundle `path` (literal or glob) matches, sorted.
- *
- * @param {string} pattern
- * @param {string} cwd
  * @param {typeof nodeFs} fs
- * @returns {string[]} Absolute paths.
  */
 function resolveBundleFiles(pattern, cwd, fs = nodeFs) {
   const posix = pattern.replace(/\\/g, '/').replace(/^\.\//, '');
@@ -63,7 +53,6 @@ function resolveBundleFiles(pattern, cwd, fs = nodeFs) {
 
 /**
  * @param {{ name: string, path: string }} bundle
- * @param {string} cwd
  * @param {typeof nodeFs} fs
  * @returns {{ bundle: string, rawKb: number, gzippedKb: number }}
  */

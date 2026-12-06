@@ -2,8 +2,6 @@
  * Kind-module registry and kernel-version resolution. CRAP and MI stamp the
  * installed scorer package version; the other kinds stamp a static semver
  * bumped by hand when their scoring or rollup math changes.
- *
- * @module lib/baselines/kernel
  */
 
 import {
@@ -92,9 +90,6 @@ import {
 /**
  * Named imports, not `import * as`: knip cannot see members reached through
  * a namespace, which reports the protocol surface as dead exports.
- *
- * @param {object} members
- * @returns {object}
  */
 function bindKindModule(members) {
   // `rowIdentity` is the merge identity, distinct from the `keyField`
@@ -191,9 +186,6 @@ const KIND_MODULES = Object.freeze({
 });
 
 /**
- * Throws on an unregistered kind.
- *
- * @param {string} kind
  * @returns {{ name: string, keyField: string, kernelVersion: () => string,
  *           projectRow: (row: object) => object,
  *           sortRows: (rows: object[]) => object[],
@@ -210,18 +202,10 @@ export function getKindModule(kind) {
   return mod;
 }
 
-/**
- * @param {string} kind
- * @returns {string}
- */
 export function currentKernelVersion(kind) {
   return getKindModule(kind).kernelVersion();
 }
 
-/**
- * @param {string} kind
- * @returns {object|null}
- */
 function tryGetKindModule(kind) {
   try {
     return getKindModule(kind);
@@ -234,9 +218,6 @@ function tryGetKindModule(kind) {
  * Semantic compatibility, which `kernelVersion` cannot express: scoring can
  * change while the stamped package does not. Kinds without the hook pass.
  *
- * @param {string} kind
- * @param {object|null} baseline
- * @param {object} [ctx] Passed through to the kind's hook (e.g. scan anchors).
  * @returns {string|null} Operator-facing message, or null when compatible.
  */
 export function checkBaselineSemantics(kind, baseline, ctx = {}) {
@@ -249,8 +230,6 @@ export function checkBaselineSemantics(kind, baseline, ctx = {}) {
  * The kind's `aheadStampOf` hook over a raw (unvalidated) envelope; kinds
  * without it are never ahead.
  *
- * @param {string} kind
- * @param {unknown} envelope
  * @returns {{baseline: string, running: string, message: string}|null}
  */
 export function checkBaselineAhead(kind, envelope) {
@@ -260,8 +239,6 @@ export function checkBaselineAhead(kind, envelope) {
 }
 
 /**
- * @param {string} kind
- * @param {string} baselineVersion
  * @returns {{ match: boolean, current: string }}
  */
 export function checkKernelVersion(kind, baselineVersion) {
@@ -272,9 +249,6 @@ export function checkKernelVersion(kind, baselineVersion) {
   };
 }
 
-/**
- * @returns {string[]}
- */
 export function listKinds() {
   return Object.keys(KIND_MODULES);
 }

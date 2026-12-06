@@ -40,7 +40,6 @@ import {
  * Typecheck, lint and format (deposited), quality-preview, then each ratchet
  * whose baseline is committed.
  *
- * @param {object} ctx
  * @returns {Array<{ key: string, cmd: string, args: string[], gated?: boolean, deposit?: object }>}
  */
 function preflightChecks(ctx) {
@@ -60,7 +59,6 @@ function preflightChecks(ctx) {
   ];
 }
 
-/** Each standalone ratchet whose baseline is committed, with its covers. */
 function ratchetChecks(ctx) {
   const { coveredByLint, coveredByCi } = getQuality(ctx.config).ratchets;
   return STANDALONE_RATCHETS.filter((r) =>
@@ -121,8 +119,6 @@ function preflightFinding(check, run) {
  * order. The held review starts only once the whole preflight is clean. With the re-score overlapped, the scan runs beside
  * the first checks and the compare waits for its join, so it scores the
  * committed rows.
- *
- * @param {object} ctx @returns {Promise<StepResult|StepResult[]>}
  */
 export async function stepPreflight(ctx) {
   const name = 'preflight';
@@ -179,7 +175,6 @@ async function runFastLane(ctx, checks, pass) {
   return { findings, rescore };
 }
 
-/** Each check in order; the findings it settled. */
 async function runSerial(ctx, checks, pass) {
   const findings = [];
   for (const check of checks) {
@@ -189,14 +184,12 @@ async function runSerial(ctx, checks, pass) {
   return findings;
 }
 
-/** Preflight passed at HEAD and, when overlapped, the re-score ran there. */
 function preflightCredited(ctx) {
   const { preflightHead, duplicationRescore } = ctx.state;
   if (preflightHead !== ctx.head) return false;
   return !ctx.overlapRescore || duplicationRescore?.head === ctx.head;
 }
 
-/** Run `checks` over the admitted lanes, or serially. */
 async function runChecks(ctx, checks, pass) {
   if (!ctx.lanes) {
     return { findings: await runSerial(ctx, checks, pass), pass, extra: {} };
@@ -208,7 +201,6 @@ async function runChecks(ctx, checks, pass) {
   return { findings: run.findings, pass, extra: { concurrency } };
 }
 
-/** One `fix-required` naming every finding, or the clean pass at HEAD. */
 function settlePreflight(ctx, { findings: all, pass, extra }) {
   const name = 'preflight';
   const findings = all.filter((f) => !crapFloorAccepted(ctx, f));
@@ -255,7 +247,6 @@ function crapFloorAccepted(ctx, finding) {
   return accepted;
 }
 
-/** A baselined ratchet's finding is a `ratchet`; any other check is its own key. */
 function preflightCause(key) {
   const cause = key.replace(/^first-check-\d+$/, 'first-check');
   return RATCHET_KEYS.has(cause) ? 'ratchet' : cause;
@@ -339,7 +330,6 @@ function skipCovered(ctx, check, pass) {
   return cover !== null;
 }
 
-/** Records and announces a CI-covered check; `true` when it was one. */
 function skipCiCovered(ctx, check, pass) {
   if (!check.coveredByCi) return false;
   pass.ciCovered.push(check.key);
@@ -386,7 +376,6 @@ function lintCovers(check, { checks, lint }) {
   return lint === 'passed' ? 'covered' : 'lint-failed';
 }
 
-/** The clean checks, then the ratchets lint and CI covered, named apart. */
 function preflightSummary({ checks, covered, ciCovered }) {
   const skipped = new Set([...covered, ...ciCovered]);
   const clean = checks.map((c) => c.key).filter((k) => !skipped.has(k));

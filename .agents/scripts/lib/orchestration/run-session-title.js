@@ -24,9 +24,6 @@ const SUMMARY_WORDS = 6;
  * Only letters, digits, spaces and `_.-` survive, so the summary is inert
  * inside the double quotes the agent's shell sees; no word may open with
  * punctuation, so the summary never parses as a flag.
- *
- * @param {unknown} raw
- * @returns {string}
  */
 function shellSafeSummary(raw) {
   return String(raw ?? '')
@@ -39,7 +36,6 @@ function shellSafeSummary(raw) {
 }
 
 /**
- * @param {string} event
  * @param {{ ids?: Array<number|string>, summary?: string }} [input]
  * @returns {string | null} null when a summary event has no usable words
  */
@@ -52,10 +48,6 @@ function titleCommand(event, { ids, summary } = {}) {
 }
 
 /**
- * The session-title.js command an entry envelope carries for its stage.
- *
- * @param {object | null | undefined} config resolved config
- * @param {string} event
  * @param {{ ids?: Array<number|string>, summary?: string }} [input]
  * @returns {string | null} null when `delivery.routing.sessionTitles` is false
  */
@@ -65,9 +57,7 @@ export function stageTitle(config, event, input) {
 }
 
 /**
- * @param {string} statePath
  * @param {(p: string, enc: string) => string} readFileFn
- * @returns {string | null}
  */
 function readLastTitle(statePath, readFileFn) {
   try {
@@ -81,7 +71,6 @@ function readLastTitle(statePath, readFileFn) {
 /**
  * @param {{ epilogueDue?: boolean, blocked?: number[] }} tick
  * @param {{ ids: number[], handoffIds: number[], lastTitle: string | null }} run
- * @returns {string | null}
  */
 function pickEvent(tick, { ids, handoffIds, lastTitle }) {
   if (tick.epilogueDue === true) return 'delivered';

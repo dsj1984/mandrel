@@ -1,7 +1,3 @@
-/**
- * phases/options.js — CLI / injection option parsing for `single-story-close`.
- */
-
 import path from 'node:path';
 import {
   parseMergeWatchMode,
@@ -25,23 +21,12 @@ function resolveFlag(paramValue, parsedValue) {
   return paramValue ?? parsedValue;
 }
 
-/**
- * A boolean flag: param beats parsed arg, absent reads as `false`.
- *
- * @param {unknown} paramValue
- * @param {unknown} parsedValue
- * @returns {boolean}
- */
 function booleanFlag(paramValue, parsedValue) {
   return !!resolveFlag(paramValue, parsedValue);
 }
 
 /**
  * Junk reads as absent (so the config default applies), never coerced.
- *
- * @param {unknown} value
- * @param {number} min
- * @returns {number|undefined}
  */
 function intAtLeast(value, min) {
   return Number.isInteger(value) && value >= min ? value : undefined;
@@ -93,12 +78,6 @@ const RETIRED_FLAGS = Object.freeze({
     'per-close evidence control was never wired here; the working flag of that name belongs to the gate wrappers.',
 });
 
-/**
- * Matches `--flag` and `--flag=value` only.
- *
- * @param {string[]} argv
- * @throws {Error}
- */
 export function assertNoRetiredFlags(argv) {
   for (const [flag, why] of Object.entries(RETIRED_FLAGS)) {
     const present = argv.some((a) => a === flag || a.startsWith(`${flag}=`));
@@ -114,8 +93,6 @@ export function assertNoRetiredFlags(argv) {
  * The story-worker figures close records in its telemetry. Raw: validated
  * best-effort by the runner, never thrown on.
  *
- * @param {unknown} tokensParam
- * @param {unknown} modelParam
  * @param {{ workerTokens?: unknown, workerModel?: unknown }} parsed
  * @returns {{ workerTokens: unknown, workerModel: unknown }}
  */
@@ -127,9 +104,7 @@ function workerFlags(tokensParam, modelParam, parsed) {
 }
 
 /**
- * @param {unknown} effortParam
  * @param {{ workerEffort?: unknown }} parsed
- * @returns {unknown}
  */
 function workerEffortFlag(effortParam, parsed) {
   return resolveFlag(effortParam, parsed.workerEffort);

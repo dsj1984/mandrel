@@ -1,39 +1,3 @@
-/**
- * bootstrap/branch-protection
- *
- * Consumer-parity branch-protection writer. The bootstrap applies a
- * CI-gates-only stance every project in the framework inherits:
- *
- *   - `enforce_admins: true` — admins do not bypass the prGate suite.
- *   - `required_pull_request_reviews.required_approving_review_count: 0` —
- *     CI is the gate; the operator monitors and iterates the open PR
- *     to green via `/mandrel-deliver`'s Phase 7 watch loop.
- *
- * Behaviour rules
- * ---------------
- * Fresh rule (no existing protection):
- *   The framework writes the full opinionated payload directly. No HITL
- *   prompt — there is nothing to diff against.
- *
- * Existing rule that already matches the target stance:
- *   Pure-additive append of any missing prGate.checks contexts. No HITL
- *   prompt (preserves the today-non-interactive contract for additive
- *   changes).
- *
- * Existing rule that *diverges* on a behavior-shifting field
- * (enforce_admins flip, approval-count change, strict-checks flip, or any
- * required-check context dropped):
- *   Routes the proposed payload through `hitlConfirm`. On rejection or
- *   non-TTY abort, the call is a no-op and we return
- *   `{ status: 'skipped', reason: 'hitl-declined' }`. On approval, we
- *   apply the diverging payload.
- *
- * Errors (insufficient scopes, repo permission denied, etc.) are logged
- * and surfaced as `{ status: 'failed' }` — the rest of the bootstrap is
- * not aborted. Matches `agents-bootstrap-github.js` failure handling so
- * the wrapper stays predictable.
- */
-
 const TARGET_ENFORCE_ADMINS = true;
 const TARGET_APPROVAL_COUNT = 0;
 
@@ -44,7 +8,7 @@ const TARGET_APPROVAL_COUNT = 0;
  * operator sees exactly what would flip.
  */
 function diffProtection(current, targetContexts) {
-  if (!current) return null; // create-from-scratch path; no diff needed.
+  if (!current) return null;
 
   const diff = {};
   const liveEnforceAdmins = current?.enforce_admins?.enabled ?? false;
@@ -99,7 +63,7 @@ function isBehaviorShifting(diff) {
  *   `getBranchProtection(branch)` and `setBranchProtection(branch, opts)`.
  * @param {object} args.settings - The resolved settings bag. Carries
  *   `baseBranch` (default `main`) and `github.branchProtection.{enforce,
- *   requiredChecks}` post-reshape.
+ *   requiredChecks}`.
  * @param {(args:{summary:string, current:object|null, proposed:object})=>Promise<boolean>}
  *   [args.hitlConfirm] - HITL gate. Defaults to "abort on diverge"
  *   (returns false) when omitted — matching the non-TTY contract.
@@ -112,9 +76,6 @@ export async function applyBranchProtection({
   log = () => {},
 }) {
   const baseBranch = settings?.baseBranch ?? 'main';
-  // Post-reshape: branch protection lives under `github.branchProtection`.
-  // The legacy `quality.prGate` location is gone from the schema; reading
-  // it here is a transitional fallback only.
   const branchProtection =
     settings?.github?.branchProtection ?? settings?.quality?.prGate ?? null;
   const enforce =

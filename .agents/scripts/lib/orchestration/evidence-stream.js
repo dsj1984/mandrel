@@ -75,10 +75,8 @@ function openSink(file, fsImpl) {
   };
 }
 
-/** @param {number} ms */
 const seconds = (ms) => Math.round(ms / 1000);
 
-/** Report elapsed time on each tick that finds the child silent. */
 function startHeartbeat({ progress, tag, heartbeatMs, now, lastOutput }) {
   const startedAt = now();
   const timer = setInterval(() => {
@@ -117,7 +115,6 @@ function trapCancellation(signalTarget) {
   };
 }
 
-/** @param {number} ms */
 function describeTimeout(ms) {
   return `[handoff] child timed out after ${Number((ms / 1000).toFixed(1))}s`;
 }

@@ -24,7 +24,6 @@ const BUILT_IN_MODELS = Object.freeze(['opus', 'sonnet', 'haiku']);
 const MODEL_LABEL_PREFIX = 'model::';
 const EFFORT_LABEL_PREFIX = 'effort::';
 
-/** Each override label kind: its prefix and the colour it is minted with. */
 const LABEL_KINDS = Object.freeze({
   model: { prefix: MODEL_LABEL_PREFIX, color: '#1D76DB' },
   effort: { prefix: EFFORT_LABEL_PREFIX, color: '#FBCA04' },
@@ -37,9 +36,6 @@ const isModel = (value) => typeof value === 'string' && MODEL_RE.test(value);
 /**
  * The models an override may pick: the built-ins, `delivery.dispatchModels`,
  * then every environment's configured `model`, deduplicated in that order.
- *
- * @param {object} [config]
- * @returns {string[]}
  */
 export function modelChoices(config) {
   const extra = config?.delivery?.dispatchModels;
@@ -86,10 +82,8 @@ function fillPart(part, values) {
  * `{model}` and `{effort}` replaced in every argv element; an element whose
  * placeholder has no resolved value is dropped.
  *
- * @param {string[]} argv
  * @param {{ model?: string|null, effort?: string|null }} options Values
  *   already resolved against the allowlist.
- * @returns {string[]}
  */
 function fillLaunchOptions(argv, { model = null, effort = null } = {}) {
   const values = [
@@ -99,7 +93,6 @@ function fillLaunchOptions(argv, { model = null, effort = null } = {}) {
   return argv.map((part) => fillPart(part, values)).filter((p) => p !== null);
 }
 
-/** A local environment's command with the resolved options filled in. */
 function withLaunchOptions(environment, { model, effort }) {
   if (!environment.command) return environment;
   const values = { model: model.value, effort: effort.value };
@@ -117,7 +110,6 @@ const valuesOf = (labels, prefix) =>
 /**
  * The raw override values a Story's labels carry, `null` where none.
  *
- * @param {string[]} [labels]
  * @returns {{ model: string|null, effort: string|null }}
  */
 export function overridesOf(labels) {
@@ -127,7 +119,6 @@ export function overridesOf(labels) {
   };
 }
 
-/** Whether `label` is a `model::` or `effort::` override label. */
 function isLaunchLabel(label) {
   return Object.values(LABEL_KINDS).some(({ prefix }) =>
     label.startsWith(prefix),
@@ -138,7 +129,6 @@ function isLaunchLabel(label) {
  * The label that sets `kind` to `value`, as `provider.ensureLabels` takes it.
  *
  * @param {'model'|'effort'} kind
- * @param {string} value
  */
 function launchLabel(kind, value) {
   const { prefix, color } = LABEL_KINDS[kind];
@@ -153,7 +143,6 @@ function launchLabel(kind, value) {
  * The label write that sets a Story's overrides to `choice` (`null` clears
  * one): the labels to mint and add, and every other override label to remove.
  *
- * @param {string[]} labels The Story's current labels.
  * @param {{ model: string|null, effort: string|null }} choice
  * @returns {{ add: Array<{ name: string, color: string, description: string }>,
  *   remove: string[] }}
@@ -194,8 +183,6 @@ function pick(override, environment, key) {
  * chosen). A cloud routine runs its own model: its overrides are ignored.
  *
  * @param {{ target?: string, model?: string|null, effort?: string|null }|null} environment
- * @param {string[]} labels
- * @param {string[]} choices {@link modelChoices}
  * @returns {{ ok: true, model: { value: string|null, source: string },
  *   effort: { value: string|null, source: string }, ignoredOverrides?: string[] }
  *   | { ok: false, reason: 'invalid-launch-option', detail: string }}
@@ -229,10 +216,7 @@ export function resolveLaunchOptions(environment, labels, choices) {
  * refusal before anything is written; any other verdict passes through.
  *
  * @param {{ ok: boolean, action: string, environment?: string }} verdict
- * @param {object[]} environments The resolved environments.
  * @param {{ labels: string[] }} story
- * @param {object} [config]
- * @returns {object} The verdict, a refusal, or the verdict with `launch`.
  */
 export function gateLaunch(verdict, environments, { labels }, config) {
   if (!verdict.ok || verdict.action === 'stop') return verdict;

@@ -37,7 +37,6 @@ function survive(chains, f, bumped) {
   chain.instances = f.instances ?? [];
 }
 
-/** Drop the chains of every id a run settled `fixed` or `refuted`. */
 function resetSettled(chains, run) {
   const outcomes = Array.isArray(run?.earlierCriticals)
     ? run.earlierCriticals

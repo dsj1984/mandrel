@@ -13,10 +13,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // scripts/lib/config/ → scripts/lib/ → scripts/ → .agents/ → project root
 const PROJECT_ROOT = path.resolve(__dirname, '../../../..');
 
-/**
- * @param {object|null} config - `null` for zero-config callers.
- * @throws {Error}
- */
 export function validateOrchestrationConfig(config) {
   if (config == null) return;
   if (typeof config !== 'object' || Array.isArray(config)) {

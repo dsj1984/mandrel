@@ -31,9 +31,6 @@ const BASELINE_REL_PATH = 'baselines/context-budget.json';
 
 /**
  * Carries the `baseline-refresh:` marker `refresh-ack.js` recognises.
- *
- * @param {number|string} storyId
- * @returns {string}
  */
 function buildCommitSubject(storyId) {
   return `chore(baselines): baseline-refresh: lower context-budget totals (story #${storyId})`;
@@ -41,7 +38,6 @@ function buildCommitSubject(storyId) {
 
 /**
  * @param {Array<{ tier: string, current: number, baseline: number }>} shrunk
- * @returns {string}
  */
 function buildCommitBody(shrunk) {
   return [
@@ -53,20 +49,13 @@ function buildCommitBody(shrunk) {
   ].join('\n');
 }
 
-/**
- * @param {object} logger
- * @param {string} reason
- */
 function skip(logger, reason) {
   logger.info?.(`${TAG} no write-back (${reason}).`);
   return { ran: false, committed: false, reason };
 }
 
 /**
- * Returns a skip reason or `null`.
- *
  * @param {{ workTree: string, storyBranch: string, git: Function, relPath: string }} ctx
- * @returns {string|null}
  */
 function precheck({ workTree, storyBranch, git, relPath }) {
   const onBranch = git(['rev-parse', '--abbrev-ref', 'HEAD'], {
@@ -84,7 +73,6 @@ function precheck({ workTree, storyBranch, git, relPath }) {
  * Write the envelope and fold it into one commit; a throw at any step restores
  * the file, then re-throws.
  *
- * @param {object} args
  * @returns {{ sha: string }}
  */
 function commitBaseline({

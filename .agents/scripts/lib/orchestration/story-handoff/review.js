@@ -4,9 +4,6 @@ import { criticalStop } from './review-cap.js';
 import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
 
 /**
- * @param {object} ctx
- * @param {object} deposit
- * @param {string|null} depositPath
  * @param {StepResult} settled
  * @returns {StepResult}
  */
@@ -32,7 +29,6 @@ function haltedReview(ctx, deposit, depositPath) {
   return criticalStop(ctx, deposit, evidence);
 }
 
-/** @param {object} ctx @returns {Promise<StepResult>} */
 async function computeHeldReview(ctx) {
   const name = 'review';
   const held = ctx.probeReview({
@@ -105,7 +101,6 @@ export function stepReview(ctx) {
   return ctx.reviewPending;
 }
 
-/** Start the held review once per run, never under `--report-all`. */
 export function ensureReview(ctx) {
   if (!ctx.reviewPending && !ctx.reportAll) startReview(ctx);
 }
@@ -141,7 +136,6 @@ export function leadingStop(stop, review) {
   return { ...review, detail };
 }
 
-/** Append the settled review unless a step already recorded it. */
 export function appendReview(steps, review) {
   if (review && !steps.some((s) => s.name === 'review')) steps.push(review);
 }

@@ -43,7 +43,6 @@ function parseBlame(porcelain) {
 /**
  * Sets `addedAt` on up to `limit` records, one `git blame` per file.
  *
- * @param {object[]} records
  * @param {{ root: string, limit?: number }} opts
  * @returns {object[]} degradations
  */
@@ -71,7 +70,6 @@ export function addBlame(records, { root, limit = DEFAULT_BLAME_LIMIT }) {
 }
 
 /**
- * @param {string} diff - `git diff -U0` output.
  * @returns {Map<string, Set<number>>}
  */
 function parseAddedLines(diff) {
@@ -96,7 +94,6 @@ function parseAddedLines(diff) {
 /**
  * Marks `introduced: true` on records whose line was added relative to `ref`.
  *
- * @param {object[]} records
  * @param {{ root: string, ref: string }} opts
  * @returns {object[]} degradations
  */

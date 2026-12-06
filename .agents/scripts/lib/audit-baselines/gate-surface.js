@@ -9,13 +9,6 @@ import { ALL_KINDS, baselinePathFor } from './kinds.js';
 import { listFilesUnder, readJsonFile } from './read.js';
 import { scannerSkipDirsFor, surfaceEntryFor } from './surface-entry.js';
 
-/**
- * One gate's declared `targetDirs`, deduplicated.
- *
- * @param {object | null | undefined} quality
- * @param {string} kind
- * @returns {string[]}
- */
 function targetDirsOf(quality, kind) {
   const dirs = new Set();
   for (const dir of quality?.gates?.[kind]?.targetDirs ?? []) {
@@ -27,11 +20,6 @@ function targetDirsOf(quality, kind) {
 /**
  * The files one gate's scanner could visit: its own `targetDirs`, walked with
  * its own skip set.
- *
- * @param {string} cwd
- * @param {object | null | undefined} quality
- * @param {string} kind
- * @returns {string[]}
  */
 function candidateFilesFor(cwd, quality, kind) {
   const skip = scannerSkipDirsFor(kind);

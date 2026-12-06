@@ -119,7 +119,9 @@ export function applyChangedFileScope({ gate, spawnCwd, log }) {
  * `worktreePath`; evidence is keyed to `cwd` (main checkout). With
  * `storyId` + `standalone`, a matching evidence record skips a gate and a
  * pass is recorded. Projection advisories run only after every gate passes
- * and never affect `ok`. `onGateStart` errors propagate.
+ * and never affect `ok`. `onGateStart` errors propagate. An expired
+ * full-suite lock wait spawns nothing (here or in any gate child) and
+ * reports `LOCK_WAIT_EXPIRED_EXIT_CODE`.
  *
  * @param {{
  *   cwd: string,
@@ -270,7 +272,7 @@ export async function runCloseValidation({
 
   const { independent, serial } = partitionGates(gates);
 
-  // Phase 1. The first failure aborts siblings; they are still awaited (no
+  // The first failure aborts siblings; they are still awaited (no
   // leaked children) but only one error surfaces.
   const ac = new AbortController();
   let firstIndepFailure = null;
@@ -367,7 +369,6 @@ export async function runCloseValidation({
   return { ok: failed.length === 0, failed, skipped, deferred };
 }
 
-/** The gate's `evidenceIdentity` argv hash, else its spawned argv's. */
 function gateConfigHash(gate, execution, cwd) {
   const { cmd, args } = gate.evidenceIdentity ?? execution;
   return hashCommandConfig({ cmd, args, cwd });
@@ -409,8 +410,6 @@ function gateEnv(gate, lockEvents) {
  * `fullSuiteLock: false` / `MANDREL_FULL_SUITE_LOCK=0` reach close as well.
  *
  * @param {{ cmd: string, args?: string[] }} gate
- * @param {number} timeoutMs
- * @param {object|null} config
  */
 function fullSuiteGateOptions(gate, timeoutMs, config) {
   const argv = [gate.cmd, ...(gate.args ?? [])];
@@ -426,11 +425,7 @@ function fullSuiteGateOptions(gate, timeoutMs, config) {
 }
 
 /**
- * Mutates the caller's `failed` / `skipped` accumulators.
- *
  * @param {Array<object>} serial
- * @param {object} deps
- * @returns {Promise<void>}
  */
 async function runSerialGates(
   serial,
@@ -555,10 +550,6 @@ function reportHintedExit({ gate, status, cwd, log, outcome, hint, line }) {
   return { gate: { ...gate, hint }, status, cwd, outcome };
 }
 
-/**
- * The gate's execution: a skip once a suite gate deferred and the gate reads
- * its artifact, else its changed-file scope.
- */
 function resolveSerialExecution({ gate, spawnCwd, log, deferred }) {
   if (!(gate.readsCoverageArtifact && suiteGateDeferral(deferred))) {
     return applyChangedFileScope({ gate, spawnCwd, log });
@@ -614,7 +605,6 @@ function deferOverBudget(gate, status, { deferred, log, spawnCwd }) {
  *   config: object|null,
  *   log: (m: string) => void,
  * }} opts
- * @returns {Promise<void>}
  */
 async function runAdvisoryProjections({
   runProjections,

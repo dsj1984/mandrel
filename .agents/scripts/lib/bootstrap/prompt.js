@@ -34,7 +34,6 @@ const KNOWN_FLAGS = Object.freeze({
 /**
  * Unknown long flags become string flags so they can be forwarded.
  *
- * @param {string[]} argv
  * @returns {Record<string, string|boolean>}
  */
 export function parseFlags(argv) {
@@ -65,7 +64,6 @@ export function parseFlags(argv) {
 }
 
 /**
- * @param {string} url
  * @returns {{ owner: string, repo: string } | null}
  */
 export function parseGitRemoteUrl(url) {
@@ -92,9 +90,6 @@ function runGit(args, cwd) {
 /**
  * Stored `github.projectNumber` as a numeric string. A re-run must default to
  * it so `detectCreation` sees an existing project and no duplicate board is made.
- *
- * @param {string} projectRoot
- * @returns {string|null}
  */
 export function inferStoredProjectNumber(projectRoot) {
   if (typeof projectRoot !== 'string' || projectRoot.length === 0) return null;
@@ -277,11 +272,7 @@ export function normalizePickerChoice(choice) {
 }
 
 /**
- * An empty line takes the default.
- *
  * @param {readline.Interface} rl
- * @param {object} q
- * @returns {Promise<string>}
  */
 async function askOnce(rl, q) {
   const defaultLabel = q.default ? ` [${q.default}]` : '';

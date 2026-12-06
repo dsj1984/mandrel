@@ -101,7 +101,6 @@ function assigneesFor(storyId, issues) {
   return nodesOf(issue?.assignees).map((a) => a.login);
 }
 
-/** A GraphQL PR node as a snapshot row. */
 function normalizeGraphqlPr(node) {
   const commit = nodesOf(node.commits)[0]?.commit ?? {};
   const checks = nodesOf(commit.statusCheckRollup?.contexts).map(
@@ -259,7 +258,6 @@ async function readMerged(gh, base, since) {
     }));
 }
 
-/** A failed optional read degrades to `fallback` and names itself. */
 async function settle(degraded, name, read, fallback) {
   try {
     return await read();
@@ -303,7 +301,6 @@ async function readSnapshot({ gh, owner, repo, base, since = null, now }) {
   };
 }
 
-/** `delivery.orchestrate`, malformed commands dropped. */
 function orchestrateConfig(config) {
   const block = config?.delivery?.orchestrate ?? {};
   const command = (c) =>
@@ -324,7 +321,6 @@ function orchestrateConfig(config) {
 const runVetoCommand = ({ cmd, args }, cwd) =>
   spawnCapture(cmd, args, { cwd }).status !== 0;
 
-/** Whether `delivery.orchestrate.releaseVeto` holds a PR carrying `labels`. */
 export function releaseVetoHolds({
   config,
   labels,
@@ -431,10 +427,6 @@ function owedTransition(records, { baseRed, transition }) {
   return baseRed ? 'red' : 'green';
 }
 
-/**
- * Number this sweep within the run, fill `changes[]` and the owed
- * `base.transition`, then append it.
- */
 function ledgerSweep({ envelope, snapshot, records, file, now }) {
   const previous = lastSweep(records);
   envelope.sweep = records.filter((r) => r.kind === 'sweep').length + 1;
@@ -456,11 +448,6 @@ function ledgerSweep({ envelope, snapshot, records, file, now }) {
   });
 }
 
-/**
- * One sweep: read, resolve conflicts and the veto, classify, read the
- * coordination channel, and with a run id append the sweep and fill `sweep`,
- * `changes[]` and `base.transition`.
- */
 export async function runInventory({
   config,
   cwd,
@@ -539,7 +526,6 @@ function baseLine(base) {
   return `base ${base.branch}@${base.sha ?? '?'}${red}${turned}`;
 }
 
-/** The new channel events, under the channel's informational header. */
 function eventLines({ events, omitted }) {
   const lines = events.map((e) => {
     const stories = e.pertinentStories.map((id) => `#${id}`).join(', ');
@@ -553,7 +539,6 @@ function eventLines({ events, omitted }) {
   return lines;
 }
 
-/** One line per PR, for an operator reading the terminal. */
 export function renderInventory(envelope) {
   const lines = [baseLine(envelope.base)];
   for (const pr of envelope.prs) {

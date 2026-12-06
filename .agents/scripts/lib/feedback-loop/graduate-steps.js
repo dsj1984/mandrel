@@ -67,9 +67,6 @@ export function routeFinding({
 }
 
 /**
- * Checks the content-hash marker, then the legacy ordinal marker so
- * pre-fingerprint filings are not re-filed.
- *
  * @returns {Promise<{ number: number|null, state: string, url: string }|null>}
  */
 export async function dedupFinding({
@@ -152,7 +149,6 @@ function strongReadExisting(walk, labels) {
   });
 }
 
-/** Cap → label mint → strong-read confirm → create. */
 export async function fileFinding(walk, { title, body, labels }) {
   const { finding, routedRepo, envelope, decorate, skip, gh } = walk;
   if (envelope.filed.length >= walk.maxFilingsPerRun) {

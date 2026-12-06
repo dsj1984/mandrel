@@ -27,7 +27,6 @@ const kindOf = (kind) =>
 /**
  * Keep only well-formed records, so a misbehaving provider cannot corrupt output.
  *
- * @param {unknown} input
  * @returns {GateDegradation[]}
  */
 export function normalizeDegradations(input) {
@@ -52,7 +51,6 @@ export function normalizeDegradations(input) {
 /**
  * Close's `gates.codeReview`: overridden > unreviewed > partial > degraded > passed.
  *
- * @param {unknown} degradations
  * @param {{ overridden?: boolean }} [opts]
  * @returns {'overridden'|'unreviewed'|'partial'|'degraded'|'passed'}
  */
@@ -73,10 +71,6 @@ const NOT_VOUCHED =
   'unless `delivery.codeReview.onNoVerdict` is `block`; nothing here vouches ' +
   'for those surfaces.';
 
-/**
- * @param {unknown} degradations
- * @returns {string[]}
- */
 export function reviewGapLines(degradations) {
   const gate = reviewGateValue(degradations);
   if (gate === 'unreviewed') {
@@ -104,10 +98,6 @@ const NO_VERDICT_FIXES = [
   [/remote-base-ref-unresolved/, 'fetch the base ref'],
 ];
 
-/**
- * @param {string} reason
- * @returns {string}
- */
 export function fixFor(reason) {
   const hit = NO_VERDICT_FIXES.find(([re]) => re.test(reason));
   return hit ? hit[1] : 'fix the cause';
@@ -165,7 +155,6 @@ export async function collectProviderDegradations(reviewProvider, logger) {
  * Empty renders `none`, so the field is always present.
  *
  * @param {ReadonlyArray<GateDegradation>} degradations
- * @returns {string}
  */
 export function summarizeDegradations(degradations) {
   const rows = normalizeDegradations(degradations);
@@ -174,7 +163,6 @@ export function summarizeDegradations(degradations) {
 }
 
 /**
- * @param {unknown} degradations
  * @returns {{ degraded: boolean, degradations: GateDegradation[] }}
  */
 export function degradationEnvelope(degradations) {
@@ -210,7 +198,6 @@ export async function mergeChainDegradations(entries, logger) {
 
 /**
  * @param {ReadonlyArray<GateDegradation>} degraded  Already normalized.
- * @returns {string[]}
  */
 export function renderDegradedHeaderLines(degraded) {
   if (degraded.length === 0) return [];
@@ -221,7 +208,6 @@ export function renderDegradedHeaderLines(degraded) {
  * With a degraded gate, an all-zero tally must not read as a clean verdict.
  *
  * @param {ReadonlyArray<GateDegradation>} degraded  Already normalized.
- * @returns {string[]}
  */
 export function renderNoFindingsBlock(degraded) {
   if (degraded.length === 0) {
@@ -241,7 +227,6 @@ export function renderNoFindingsBlock(degraded) {
 
 /**
  * @param {ReadonlyArray<GateDegradation>} degradations
- * @returns {string[]} markdown lines
  */
 export function renderDegradedGatesSection(degradations) {
   const rows = normalizeDegradations(degradations);

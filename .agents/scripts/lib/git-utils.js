@@ -58,9 +58,6 @@ export function __setGitRunners(exec, spawn) {
 
 /**
  * @param {typeof execFileSync} exec
- * @param {string} cwd
- * @param {string[]} args
- * @returns {string}
  */
 function runGitSync(exec, cwd, args) {
   assertGitAllowed(cwd, args);
@@ -76,8 +73,6 @@ function runGitSync(exec, cwd, args) {
 
 /**
  * @param {typeof spawnSync} spawn
- * @param {string} cwd
- * @param {string[]} args
  * @returns {GitResult}
  */
 function runGitSpawn(spawn, cwd, args) {
@@ -89,18 +84,11 @@ function runGitSpawn(spawn, cwd, args) {
   });
 }
 
-/**
- * @param {string}   cwd
- * @param {...string} args
- * @returns {string} Trimmed stdout.
- */
 export function gitSync(cwd, ...args) {
   return runGitSync(_execFileSync, cwd, args);
 }
 
 /**
- * @param {string}   cwd
- * @param {...string} args
  * @returns {GitResult}
  */
 export function gitSpawn(cwd, ...args) {
@@ -110,11 +98,9 @@ export function gitSpawn(cwd, ...args) {
 /**
  * Same shape as this module's exports, over injected runners (`ctx.git`).
  *
- * @param {object} [deps]
  * @param {typeof execFileSync} [deps.exec]
  * @param {typeof spawnSync}    [deps.spawn]
  * @param {(ms: number) => Promise<void>} [deps.sleep]
- * @param {number} [deps.jitter]
  */
 export function createGitInterface(deps = {}) {
   const exec = deps.exec ?? execFileSync;
@@ -178,9 +164,6 @@ const CONTENTION_BACKOFF_MS = Object.freeze([250, 500, 1000]);
  *
  * @param {{ spawnGit: (cwd: string, ...args: string[]) => GitResult,
  *   sleep: (ms: number) => Promise<void>, jitterFactor: number }} runners
- * @param {string} cwd
- * @param {string[]} argvPrefix
- * @param {string[]} args
  * @returns {Promise<{ status: number, stdout: string, stderr: string, attempts: number }>}
  */
 async function gitWithContentionRetry(
@@ -217,8 +200,6 @@ function moduleRetryRunners() {
 }
 
 /**
- * @param {string} cwd
- * @param {...string} args
  * @returns {Promise<{ status: number, stdout: string, stderr: string, attempts: number }>}
  */
 export function gitFetchWithRetry(cwd, ...args) {
@@ -226,8 +207,6 @@ export function gitFetchWithRetry(cwd, ...args) {
 }
 
 /**
- * @param {string} cwd
- * @param {...string} args
  * @returns {Promise<{ status: number, stdout: string, stderr: string, attempts: number }>}
  */
 export function gitPullWithRetry(cwd, ...args) {
@@ -239,10 +218,6 @@ export function gitPullWithRetry(cwd, ...args) {
   );
 }
 
-/**
- * @param {string|number} storyId
- * @returns {string}
- */
 export function getStoryBranch(storyId) {
   const id =
     typeof storyId === 'number' ? storyId : Number.parseInt(storyId, 10);
@@ -253,10 +228,7 @@ export function getStoryBranch(storyId) {
 }
 
 /**
- * Whether `path` exists in the tree at `baseBranchRef` (`git cat-file -e`).
- *
  * @param {{ baseBranchRef: string, path: string, cwd?: string }} opts
- * @returns {boolean}
  */
 export function pathExistsAtBase({ baseBranchRef, path, cwd }) {
   return (
@@ -268,20 +240,12 @@ export function pathExistsAtBase({ baseBranchRef, path, cwd }) {
 /** Positive ids only: `story-0` (and a zero-padded id) is not a Story branch. */
 const STORY_BRANCH_RE = /^story-([1-9]\d*)$/;
 
-/**
- * @param {string} name
- * @returns {number|null}
- */
 export function parseStoryBranch(name) {
   if (typeof name !== 'string') return null;
   const match = STORY_BRANCH_RE.exec(name);
   return match ? Number.parseInt(match[1], 10) : null;
 }
 
-/**
- * @param {string} name
- * @returns {boolean}
- */
 export function isStoryBranch(name) {
   return parseStoryBranch(name) !== null;
 }

@@ -27,7 +27,6 @@ import { applyQualityBootstrap } from './quality-bootstrap.js';
 
 export const SYNC_COMMAND = 'node .agents/scripts/sync-claude-commands.js';
 
-// The agent projection runs everywhere the command projection does.
 const SYNC_AGENTS_COMMAND = 'node .agents/scripts/sync-claude-agents.js';
 
 export const BOOTSTRAP_COMMAND = 'node .agents/scripts/bootstrap.js';
@@ -42,7 +41,6 @@ export const LEGACY_PREPARE_COMMAND = `${SYNC_COMMAND} && ${SYNC_AGENTS_COMMAND}
  */
 const PREPARE_GUARD = `node -e "process.exit(require('fs').existsSync('.agents/scripts')?1:0)"`;
 
-/** The `prepare` script bootstrap writes: guarded, then both projections. */
 export const PREPARE_COMMAND = `${PREPARE_GUARD} || (${LEGACY_PREPARE_COMMAND})`;
 
 export {
@@ -97,16 +95,12 @@ function agentRootOf(ctx) {
 }
 
 /**
- * Node floor SSOT (`node:sqlite` stabilised at 22.22.1); import it, never
+ * Node floor SSOT; import it, never
  * duplicate. Matches `package.json` `engines.node` (`>=22.22.1 <25`).
  */
 export const REQUIRED_NODE_FLOOR = '22.22.1';
 export const REQUIRED_NODE_CEILING_MAJOR = 25;
 
-/**
- * @param {string} version
- * @returns {boolean}
- */
 export function satisfiesNodeEngine(version) {
   const [majorRaw, minorRaw, patchRaw] = version.split('.');
   const major = Number.parseInt(majorRaw, 10) || 0;
@@ -120,9 +114,6 @@ export function satisfiesNodeEngine(version) {
   return patch >= 1;
 }
 
-/**
- * @param {string} [version=process.versions.node]
- */
 export function checkNodeVersion(version = process.versions.node) {
   return {
     ok: satisfiesNodeEngine(version),
@@ -132,9 +123,6 @@ export function checkNodeVersion(version = process.versions.node) {
 }
 
 /**
- * Lockfile-based; defaults to `npm`.
- *
- * @param {string} projectRoot
  * @param {typeof fs} [fsImpl]
  * @returns {'pnpm'|'yarn'|'npm'}
  */
@@ -155,7 +143,6 @@ const PREPARE_PROJECTIONS = Object.freeze([
   ['sync-claude-agents.js', SYNC_AGENTS_COMMAND],
 ]);
 
-/** Outcomes that mean `ensurePackageJson` changed the manifest. */
 const PACKAGE_JSON_MUTATIONS = new Set([true, 'added', 'appended', 'upgraded']);
 
 /**
@@ -189,7 +176,6 @@ export function ensurePrepareScript(scripts) {
  * touches `dependencies` — framework deps arrive transitively via `mandrel`.
  * An operator-defined `bootstrap` script always wins.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  */
 function ensurePackageJson(ctx) {
@@ -228,7 +214,6 @@ function ensurePackageJson(ctx) {
 /**
  * Install dependencies when the sentinel module (`ajv`) is unresolvable.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
  */
@@ -265,7 +250,6 @@ function ensureDependenciesInstalled(ctx) {
  * Seed a missing `.agentrc.json` from `starter-agentrc.json` with identity
  * placeholders filled. Never overwrites an existing file.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  * @returns {{ action: string, path: string, source?: string }}
  */
@@ -310,7 +294,6 @@ function agentrcVerdict(validate, data) {
 /**
  * Validate `.agentrc.json` against the AJV schema; the caller decides whether to abort.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  */
 async function validateAgentrc(ctx) {
@@ -335,7 +318,6 @@ async function validateAgentrc(ctx) {
 /**
  * Append each missing {@link GITIGNORE_BLOCKS} entry, keyed off its presence pattern.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  * @param {readonly string[]} [keys] - Restrict to these block keys (default: all).
  */
@@ -362,12 +344,6 @@ export function ensureGitignore(ctx, keys = Object.keys(GITIGNORE_BLOCKS)) {
   return { ...outcomes, path: target };
 }
 
-/**
- * Materialize the generated Issue Forms; returns per-form actions keyed by ticket type.
- *
- * @param {object} ctx
- * @param {string} ctx.projectRoot
- */
 function ensureIssueFormsPhase(ctx) {
   const { forms } = ensureIssueForms({ projectRoot: ctx.projectRoot });
   const outcomes = {};
@@ -378,9 +354,6 @@ function ensureIssueFormsPhase(ctx) {
 }
 
 /**
- * Run the command and agent projections; the sync itself enforces parity.
- *
- * @param {object} ctx
  * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
  */
 function runSyncCommands(ctx) {
@@ -418,7 +391,6 @@ function runSyncCommands(ctx) {
  * Verify `.claude/commands/*.md` matches the projectable workflows. Shares
  * `isCommandExcluded` with the sync so `command: false` workflows never drift.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  */
 function checkParity(ctx) {
@@ -451,7 +423,6 @@ function checkParity(ctx) {
 /**
  * Windows git-perf hints, warn-only; never mutates global git config.
  *
- * @param {object} ctx
  * @param {typeof fs} [ctx.fsImpl]
  * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
  */
@@ -545,7 +516,6 @@ const BOOTSTRAP_PHASES = Object.freeze([
   {
     name: 'systemPromptWiring',
     phaseGroup: PHASE_GROUPS.IDE_WIRING,
-    // AGENTS.md must import the system prompt; CLAUDE.md is folded in first.
     run: (ctx) => wireEntryDoc(ctx.projectRoot, ctx.fsImpl),
   },
   {
@@ -589,7 +559,6 @@ const BOOTSTRAP_PHASES = Object.freeze([
 
 /**
  * @param {BootstrapPhase} phase
- * @param {any} result
  */
 function throwIfFatal(phase, result) {
   if (!phase.isFatal) return;
@@ -599,8 +568,6 @@ function throwIfFatal(phase, result) {
 
 /**
  * @param {ReadonlyArray<BootstrapPhase>} phases
- * @param {object} ctx
- * @returns {Promise<object>}
  */
 async function runPhases(phases, ctx) {
   const report = {};
@@ -614,20 +581,13 @@ async function runPhases(phases, ctx) {
 
 /**
  * @param {object} ctx
- * @param {string} ctx.projectRoot
- * @param {string} [ctx.agentRoot]
  * @param {{ owner: string, repo: string, baseBranch: string,
  *           operatorHandle: string|null }} ctx.answers
- * @param {boolean} [ctx.withQuality]
- * @param {boolean} [ctx.skipGithub]
- * @param {boolean} [ctx.skipInstall]
- * @param {boolean} [ctx.quiet]
  * @param {typeof fs} [ctx.fsImpl]
  * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
  * @param {string} [ctx.nodeVersion] - Test seam; defaults to the running Node.
  * @param {readonly string[]} [ctx.onlyPhases] - Test seam: run only these
  *   phases (in pipeline order) instead of the whole pipeline.
- * @returns {Promise<object>}
  */
 export async function applyProjectBootstrap(ctx) {
   const phases = ctx.onlyPhases

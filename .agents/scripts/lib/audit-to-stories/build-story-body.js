@@ -31,16 +31,12 @@ function uniq(items) {
 
 /**
  * The group intent only — no ordinal or `[SEVERITY]`/`(dimension)` prefix.
- *
- * @param {object} group
- * @returns {string}
  */
 function goalFromGroup(group) {
   return (group.title ?? '').trim();
 }
 
 /**
- * @param {object} group
  * @returns {Array<{ path: string, assumption: string }>}
  */
 function changesFromGroup(group) {
@@ -59,10 +55,6 @@ function changesFromGroup(group) {
 /**
  * A checkable end-state anchored on title and primary file, for a finding
  * whose lens wrote no Acceptance signal.
- *
- * @param {object} finding
- * @param {string} title
- * @returns {string}
  */
 function synthesizedAcceptance(finding, title) {
   const primaryFile =
@@ -76,9 +68,6 @@ function synthesizedAcceptance(finding, title) {
 /**
  * The lens's own Acceptance signal when it wrote one, else the synthesized
  * end-state — never the verbatim recommendation, which stays in `## Findings`.
- *
- * @param {object} finding
- * @returns {string}
  */
 function acceptanceItemFromFinding(finding) {
   const title = (finding.title ?? 'finding').trim();
@@ -92,9 +81,7 @@ function acceptanceCriteriaFromGroup(group) {
 }
 
 /**
- * @param {object} group
  * @param {Array<{ fromGroupKey: string, toGroupKey: string }>} edges
- * @returns {string[]}
  */
 function sequencingDepsForGroup(group, edges) {
   if (!Array.isArray(edges) || edges.length === 0) return [];
@@ -111,9 +98,7 @@ function sequencingDepsForGroup(group, edges) {
  * object: `applyBlockedByDependencies` indexes the same map by property, so a
  * `Map` would silently skip every edge.
  *
- * @param {string[]} deps                     Group keys this group depends on.
  * @param {Record<string, number>|null} issueByGroupKey
- * @returns {string[]} `#N` refs, in `deps` order.
  */
 function dependencyRefs(deps, issueByGroupKey) {
   if (!issueByGroupKey) return [];
@@ -127,9 +112,6 @@ function dependencyRefs(deps, issueByGroupKey) {
  * `####`, never `###`: the story-body parser reads a one-word `##`/`###`
  * heading as a canonical section, so a finding titled `Verify` would bleed
  * its bullets into `verify[]`.
- *
- * @param {object} finding
- * @returns {string} a heading and the finding's present fields.
  */
 function findingBlock(finding) {
   return [
@@ -142,9 +124,6 @@ function findingBlock(finding) {
 /**
  * One block per finding, worst first, carrying the remediation detail the
  * acceptance list deliberately leaves out.
- *
- * @param {object} group
- * @returns {string}
  */
 function findingsSection(group) {
   return sortBySeverity(group.findings).map(findingBlock).join('\n\n');
@@ -153,9 +132,6 @@ function findingsSection(group) {
 /**
  * Link each source report once (basename label, path target); repeating the
  * path is a token the footprint guard can scrape as edit intent.
- *
- * @param {object} group
- * @returns {string}
  */
 function contextLinksFromGroup(group) {
   const reports = uniq(
@@ -184,10 +160,6 @@ function labelsForGroup(group) {
 /**
  * Throws rather than emit a label the repo lacks: a create would drop or fail
  * on it, and silently losing `risk::high` on a Critical is worse.
- *
- * @param {string[]} labels
- * @returns {string[]} the same labels, when every one is defined.
- * @throws {Error} naming the offending labels.
  */
 function assertLabelsInTaxonomy(labels) {
   const undefinedLabels = labels.filter((l) => !definesAuditLabel(l));

@@ -25,8 +25,6 @@ const OWNER_SCOPES = Object.freeze([
 
 /**
  * @param {{ root: string, needsOwner: boolean }} scope
- * @param {string} projectFields — the selection body inside `projectV2 { … }`.
- * @returns {string}
  */
 function buildScopedQuery(scope, projectFields) {
   if (scope.needsOwner) {

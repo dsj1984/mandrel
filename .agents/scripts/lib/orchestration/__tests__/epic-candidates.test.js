@@ -1,5 +1,5 @@
 /**
- * epic-candidates.test.js — the open-Epic candidate list (Story #5155).
+ * epic-candidates.test.js — the open-Epic candidate list.
  *
  * What matters here is the two properties an operator's Gate #3 decision
  * rests on: the list is **complete** (never thresholded — a hidden candidate
@@ -24,7 +24,6 @@ function epicIssue({ number, title, body = '', labels = ['type::epic'] }) {
   return { id: number, title, body, labels, state: 'open' };
 }
 
-/** A provider double over a fixed open-Epic list. */
 function providerDouble({ epics = [], listThrows = false, titles = {} } = {}) {
   const calls = { list: 0, getTicket: [] };
   return {

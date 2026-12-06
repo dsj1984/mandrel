@@ -31,8 +31,6 @@ export function handleMaintainabilityWorkerMessage(msg, deps = {}) {
   const filePath = msg.item;
   const scoreFn = deps.score ?? scoreFile;
   try {
-    // `scoreFn` returns `{ score, unscorable, reason }` — spread so the flag
-    // and its reason reach the pool caller intact.
     return {
       kind: 'reply',
       message: { ok: true, result: { filePath, ...scoreFn(filePath) } },

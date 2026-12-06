@@ -5,7 +5,6 @@
 
 import { checkVerdict, classifyRequiredCheck } from './check-state.js';
 
-/** Entries with a string `name`; `[]` for malformed input. */
 export function parseGhPrChecks(stdout) {
   const trimmed = String(stdout ?? '').trim();
   if (trimmed.length === 0) return [];
@@ -61,17 +60,6 @@ async function identityDiscount(_entries, outcomes) {
 /**
  * A transient `gh` failure is skipped; `maxPolls` bounds a broken `gh`.
  *
- * @param {object} opts
- * @param {string} opts.prUrl
- * @param {string} opts.cwd
- * @param {string|null} [opts.repo] `owner/repo` passed to `gh` as `--repo`.
- * @param {object} opts.outcomes  Initial `{ checkName: outcome }` map.
- * @param {number} opts.polls     Current poll counter.
- * @param {number} opts.maxPolls  Hard cap on total poll iterations.
- * @param {Function} opts.ghPrChecksFn
- * @param {number} opts.pollIntervalMs
- * @param {Function} opts.sleepFn
- * @param {Function} [opts.discountFn]
  * @param {{ warn?: Function }} opts.logger
  * @returns {Promise<{ outcomes: object, polls: number }>}
  */

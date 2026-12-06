@@ -15,7 +15,6 @@ import { getBaselineEpsilon } from './lib/config/quality.js';
 import { getBaselines, resolveConfig } from './lib/config-resolver.js';
 import { Logger } from './lib/Logger.js';
 
-/** `runAsCli` answers `--help` before `main`, so a usage probe never writes. */
 const USAGE = {
   invocation:
     'node .agents/scripts/update-maintainability-baseline.js [--full-scope | --diff-scope <ref>] [--seat-missing]',
@@ -37,10 +36,6 @@ const USAGE = {
   ],
 };
 
-/**
- * @param {string[]} argv
- * @returns {boolean}
- */
 function parseFullScopeFlag(argv = []) {
   return argv.includes('--full-scope');
 }

@@ -22,10 +22,6 @@ const HEADER =
 const LOCAL_HEADER =
   '<!-- AUTO-GENERATED from .agents/local/ — do not edit. Source of truth: .agents/local/agents/ -->\n<!-- Re-run: npm run sync:agents -->\n\n';
 
-/**
- * @param {string} dir
- * @returns {string[]}
- */
 function agentFilesIn(dir) {
   if (!dirExists(dir)) return [];
   return fs
@@ -38,7 +34,6 @@ function agentFilesIn(dir) {
  * `agentModels` with local merged over base per role, as `resolveConfig()`
  * would, minus AJV; invalid entries are dropped.
  *
- * @param {string} projectRoot
  * @returns {Record<string, string>}
  */
 function readAgentModels(projectRoot) {
@@ -91,10 +86,6 @@ export function expectedClaudeAgents({
   return expected;
 }
 
-/**
- * @param {string} destDir
- * @returns {string[]}
- */
 export function listGeneratedClaudeAgents(destDir) {
   return agentFilesIn(destDir)
     .filter((f) => !f.startsWith('.'))
