@@ -127,6 +127,37 @@ test('sync-claude-commands: command body is byte-identical to applyHeader(source
   }
 });
 
+test('sync-claude-commands: a claude-description becomes the projected description', () => {
+  const body = ['', '# Fixture', '', 'Body content.', ''];
+  const source = [
+    '---',
+    'description: >-',
+    '  The long description every other host reads, folded across',
+    '  two lines.',
+    'claude-description: Short text for the Claude Code listing.',
+    'dispatchModel: haiku',
+    '---',
+    ...body,
+  ].join('\n');
+  const projected = [
+    '---',
+    'description: Short text for the Claude Code listing.',
+    'dispatchModel: haiku',
+    '---',
+    ...body,
+  ].join('\n');
+
+  const run = runSyncWith({ 'fixture-short.md': source });
+  try {
+    assert.equal(
+      run.commands['fixture-short.md'],
+      applyHeader(projected, HEADER),
+    );
+  } finally {
+    run.cleanup();
+  }
+});
+
 test('sync-claude-commands: excludes the helpers/ subdirectory', () => {
   const source = ['---', 'description: Fixture.', '---', '', 'Body.', ''].join(
     '\n',
