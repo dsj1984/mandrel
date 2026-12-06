@@ -18,12 +18,10 @@
 # unconsumed stdin can leak into the next command on some shells.
 cat > /dev/null
 
-# Coverage is captured BEFORE the preview scores it (Story #5356). The CRAP
+# Coverage is captured BEFORE the preview scores it. The CRAP
 # score is a function of complexity AND coverage, so a preview run against
 # whatever `coverage/coverage-final.json` happened to be on disk describes
-# neither the old tree nor the new one: during #5343 that invented an
-# `evaluateBudget` violation (coverage reported 0 on a two-line pure
-# function) which vanished on re-capture. The failure is asymmetric — a
+# neither the old tree nor the new one. The failure is asymmetric — a
 # stale artifact that under-reports coverage fabricates a violation, one
 # that over-reports hides a real one — and neither is distinguishable from
 # a true reading at the point the hook fails. Both steps are anchored on
@@ -35,8 +33,8 @@ cat > /dev/null
 #
 # `origin/main` below is literal on both lines because capture honours the
 # ref it is handed: a `--ref` the caller names outranks
-# `delivery.quality.gates.crap.incrementalCoverage.baseRef` (Story #5365,
-# `resolveCaptureRef`). The preview has no config ref to consult, so before
+# `delivery.quality.gates.crap.incrementalCoverage.baseRef`
+# (`resolveCaptureRef`). The preview has no config ref to consult, so before
 # that rule a consumer who set `baseRef` captured against one ref while the
 # preview scored another — the same stale read, reopened by configuration
 # rather than by editing this file.
@@ -49,9 +47,8 @@ fi
 npm run crap:check
 
 # The two resident-context measurements, both pure-Node and sub-second, so
-# they belong on the fast diff-scoped surface. Story #5004 put the first one
-# here when it was still a ratchet that reddened on a shrink; Story #5340
-# demoted both to reports — `check-context-budget.js` now fails on the
+# they belong on the fast diff-scoped surface.
+# `check-context-budget.js` now fails on the
 # `alwaysLoaded` tier alone, and `check-workflow-citations.js` never fails.
 # They stay because the numbers are worth reading before a push, not because
 # they can stop one.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * CLI: `.agentrc` leaf-key ceiling (Story #5382).
+ * CLI: `.agentrc` leaf-key ceiling.
  *
  * Counts the leaf keys of the runtime `AGENTRC_SCHEMA` and fails when the
  * count rises above the landed ceiling, so a new key must displace an old one

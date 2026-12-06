@@ -8,8 +8,6 @@
  * collect the failing leaf-test names for diagnostic surfacing.
  *
  * @typedef {{ status: 'pass' | 'fail', failingTests: string[] }} TopLevelResult
- *
- * @param {string} tapText
  * @returns {Map<string, TopLevelResult>}
  */
 export function parseSuiteTap(tapText) {
@@ -52,12 +50,8 @@ export function parseSuiteTap(tapText) {
 
 /**
  * Parse a single-file `node --test` TAP run and return whether the file as a
- * whole passed plus the list of failing leaf-test names. The single-file run
- * has no top-level file subtest wrapper, so we look at the `# tests`/`# pass`
- * footer plus the deepest `not ok` entries.
+ * whole passed plus the list of failing leaf-test names.
  *
- * @param {string} tapText
- * @param {number} exitCode
  * @returns {{ status: 'pass' | 'fail', failingTests: string[] }}
  */
 export function parseSingleFileTap(tapText, exitCode) {

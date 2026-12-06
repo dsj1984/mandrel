@@ -22,9 +22,6 @@ import {
 } from '../.agents/scripts/lib/worktree/git-hooks.js';
 
 /**
- * @param {object} [opts]
- * @param {string[]} [opts.argv]
- * @param {string} [opts.cwd]
  * @returns {{ action: string, reason?: string, hooksPath: string|null,
  *   target: string|null, hooks: string[], worktree: string, repoRoot: string }}
  */

@@ -1,19 +1,13 @@
 /**
  * lib/test-isolate/progress-log.js — the `onProgress` sink for a
  * `diagnoseIsolation` run.
- *
- * Story #5316: this was an anonymous arrow inlined into `runTestIsolate`'s
- * argument list, which is exactly why it scored CRAP 72 (cyclomatic 8 at 0%
- * coverage) under a name — `<anon runTestIsolate/(stage,payload)#0>` — that no
- * test could address. As a named factory it is a plain table lookup.
  */
 
 /** How many bisection suspects are named inline before eliding the rest. */
 const SUSPECT_PREVIEW = 3;
 
 /**
- * Per-stage line formatters. A stage with no entry here is ignored, which is
- * what the `else if` ladder this replaces did by falling off the end — so a
+ * Per-stage line formatters. A stage with no entry here is ignored, so a
  * new stage emitted by the runner stays silent rather than throwing.
  */
 const STAGE_LINES = {
@@ -31,9 +25,6 @@ const STAGE_LINES = {
 };
 
 /**
- * Build the progress callback `diagnoseIsolation` calls as each phase starts
- * and finishes.
- *
  * @param {(line: string) => void} onLog
  * @returns {(stage: string, payload: object) => void}
  */

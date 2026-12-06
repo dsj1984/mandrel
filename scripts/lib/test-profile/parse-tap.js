@@ -49,7 +49,6 @@ const LINE_HANDLERS = [
 ];
 
 /**
- * @param {string} tapText
  * @returns {TapProfile}
  */
 export function parseTapOutput(tapText) {
@@ -145,7 +144,6 @@ function flushIfComplete(state) {
 
 /**
  * @param {TapTimingEntry[]} entries
- * @param {number} [topN=20]
  * @returns {TapTimingEntry[]}
  */
 export function selectSlowestEntries(entries, topN = 20) {

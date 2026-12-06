@@ -9,11 +9,10 @@
  * Node script keeps the env injection portable.
  *
  * Pipeline:
- *   0. Run the full tier's preflight (`runTierPreflight`). Story #4936: this
- *      used to be a `pretest:coverage` npm script that CI had to name
- *      explicitly, because `.npmrc`'s `ignore-scripts=true` (CWE-1357
- *      defence, which stays) suppresses every `pre*` hook. The runner
- *      invokes it now, so it executes however the coverage run is started.
+ *   0. Run the full tier's preflight (`runTierPreflight`). `.npmrc`'s
+ *      `ignore-scripts=true` (CWE-1357 defence, which stays) suppresses
+ *      every `pre*` hook. The runner invokes it now, so it executes
+ *      however the coverage run is started.
  *   1. Run the test suite under `NODE_V8_COVERAGE` so each worker writes
  *      raw V8 dumps under `coverage/tmp/`. The suite targets are the
  *      shared `FULL_TIER_GLOBS` from `lib/test-tiers.js` — the same set
@@ -33,17 +32,11 @@
  * leaves its raw dumps unscored; `--report-only` runs steps 2-3 over the
  * dumps the shards produced. A bare run is all four steps.
  *
- * The previous shape of this script wrapped tests in `c8 <cmd>`. A
- * one-off A/B benchmark (now retired) showed the NODE_V8_COVERAGE +
- * `c8 report` path is ~19% faster end-to-end on a Windows dev host
- * while producing an identical `coverage-final.json` artifact for the
- * CRAP gate.
- *
  * Test-runner flags: the suite spawn reuses `TEST_RUNNER_FLAGS` from
  * `lib/test-runner-contract.js` — the single source of truth for the
  * `node --test` flag set, including the host-derived
  * `--test-concurrency` value clamped to `[TEST_CONCURRENCY_MIN,
- * TEST_CONCURRENCY_MAX]`. Story #4936: sharing the whole flag set (not
+ * TEST_CONCURRENCY_MAX]`. Sharing the whole flag set (not
  * just the concurrency number) is what stops this runner and
  * `run-tests.js` disagreeing about whether a test can execute at all —
  * `--experimental-test-module-mocks` decides whether `t.mock.module`
@@ -82,21 +75,13 @@ const C8_CONFIG = require('../.c8rc.cjs');
  *   - `TEST_RUNNER_FLAGS` — the single source of truth for the host-aware,
  *     clamped `--test-concurrency` value.
  *   - `FULL_TIER_GLOBS` — the single source of truth for *which files the
- *     full tier runs*. Story #4922: this script used to restate
- *     `tests/**\/*.test.js` on its own, so the 47 colocated `__tests__`
- *     suites under `lib/` and `.agents/scripts/` executed under `npm test`
- *     but never under the measuring run — the coverage and CRAP numbers
- *     were computed over code the coverage run had not executed.
- *
- * Both parameters are injected in tests so the argv can be asserted without
- * touching the OS.
+ *     full tier runs*.
  *
  * @param {object} [opts]
  * @param {readonly string[]} [opts.runnerFlags]
  * @param {readonly string[]} [opts.testGlobs]
  * @param {{ index: number, total: number } | null} [opts.shard] Adds Node's
  *   native `--test-shard`, which partitions the resolved glob list itself.
- * @returns {string[]}
  */
 export function buildCoverageTestArgs({
   runnerFlags = TEST_RUNNER_FLAGS,
@@ -118,7 +103,6 @@ const MODE_ERROR =
  * Parse the runner's argv. Positionals are ignored (they would run as tests); a typo'd
  * flag throws rather than falling through to an unsharded run.
  *
- * @param {string[]} argv
  * @returns {{ shard: { index: number, total: number } | null, reportOnly: boolean }}
  */
 export function parseCoverageArgv(argv) {
@@ -151,8 +135,8 @@ function reportAndGate({ spawn, repoRoot, v8Tmp }) {
 
   // `c8 report` does not auto-load `.c8rc.cjs`, so every scope knob it needs
   // is forwarded explicitly from the config object — including `all`, which
-  // is what puts a 0 % row on a source file no test ever loaded (Story
-  // #4922). Reading it off the config keeps `.c8rc.cjs` the one declaration.
+  // is what puts a 0 % row on a source file no test ever loaded.
+  // Reading it off the config keeps `.c8rc.cjs` the one declaration.
   const allArgs = C8_CONFIG.all ? ['--all'] : [];
 
   const reportRun = spawn(
@@ -194,18 +178,12 @@ function reportAndGate({ spawn, repoRoot, v8Tmp }) {
  * pass); a refused preflight short-circuits before anything is spawned or
  * removed.
  *
- * Every collaborator is injected so the pipeline's wiring — above all
- * *that the preflight actually runs, and runs first* — is assertable
- * without spawning the real suite.
- *
  * @param {object} [opts]
  * @param {string[]} [opts.argv] CLI flags; see `parseCoverageArgv`.
  * @param {typeof spawnSync} [opts.spawn]
  * @param {(opts: { tier: string, repoRoot: string }) => number} [opts.preflight]
  * @param {(opts: { repoRoot: string }) => unknown} [opts.cleanup]
- * @param {string} [opts.repoRoot]
  * @param {(line: string) => unknown} [opts.writeErr]
- * @returns {number}
  */
 export function runCoveragePipeline({
   argv = [],

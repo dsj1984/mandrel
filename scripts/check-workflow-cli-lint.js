@@ -2,8 +2,7 @@
 
 /**
  * check-workflow-cli-lint.js — enforce the "no workflow instructs a
- * no-CLI library call" rule (Epic #4474 PR5; sibling of
- * check-lifecycle-lint.js).
+ * no-CLI library call" rule.
  *
  * The measured failure mode this rule kills: workflow prose that tells the
  * host LLM to "Call `someExportedFunction({...})` exported from
@@ -24,8 +23,7 @@
  *     a capitalized imperative directly instructing a function call.
  *
  *   Rule 2 — "exported from" instruction. A paragraph containing both a
- *     backticked call token (`ident(`) and the phrase "exported from" —
- *     the canonical shape of the retired Phase 2/3/4 prose.
+ *     backticked call token (`ident(`) and the phrase "exported from".
  *
  *   Rule 3 — prose-level lib import. `import(` / `require(` naming a
  *     `scripts/lib/` path OUTSIDE a fenced code block. (A complete,
@@ -60,26 +58,17 @@ const BACKTICK_CALL_RE = /`[A-Za-z_$][\w$]*\s*\(/;
 const EXPORTED_FROM_RE = /\bexported from\b/;
 const LIB_IMPORT_RE = /\b(?:import|require)\(\s*['"`][^'"`]*scripts\/lib\//;
 
-/** A markdown table row (leading pipe, optionally indented). */
 const TABLE_ROW_RE = /^\s*\|/;
-/** A markdown heading of any level — the lookback boundary for Rule 4. */
 const HEADING_RE = /^\s*#{1,6}\s/;
-/** A backticked `--flag` occupying a table row's first cell. */
 const FLAG_CELL_RE = /^\s*\|\s*`?--[\w-]+/;
-/** A `.js` script filename — bare or path-qualified. */
 const SCRIPT_NAME_RE = /([\w./-]*[\w-]+\.js)\b/;
-/** A markdown table's delimiter row (`| --- | --- |`). */
 const TABLE_DELIMITER_RE = /^\s*\|[\s|:-]+\|?\s*$/;
-/** Minimum `--flag` rows before a table counts as a flag *table*. */
 export const MIN_FLAG_ROWS = 2;
 
 /**
  * Strip fenced code blocks (``` / ~~~), replacing their lines with empty
  * strings so line numbers stay stable. Complete runnable commands live in
  * fences and are exempt by design (see header).
- *
- * @param {string} source
- * @returns {string[]} lines with fenced content blanked.
  */
 export function stripFences(source) {
   const lines = source.split('\n');
@@ -98,7 +87,6 @@ export function stripFences(source) {
  * Split blanked lines into paragraphs — runs of consecutive non-empty
  * lines — keeping the 1-based line number of each paragraph's first line.
  *
- * @param {string[]} lines
  * @returns {Array<{ text: string, line: number }>}
  */
 export function toParagraphs(lines) {
@@ -123,8 +111,8 @@ export function toParagraphs(lines) {
  * of a script the repo already owns, and flag them as duplicated surface.
  *
  * The script's own argument parser is the source of truth for its flags, and
- * it prints them itself; a copy in prose is drift waiting to happen (the very
- * drift Story #4546 removed). Prose must point at the command instead.
+ * it prints them itself; a copy in prose is drift waiting to happen.
+ * Prose must point at the command instead.
  *
  * The signal is deliberately narrow, to stay at zero false positives:
  *
@@ -154,20 +142,18 @@ export function lintFlagTables(rawLines) {
     }
     if (inFence || !TABLE_ROW_RE.test(rawLines[i])) continue;
 
-    // Collect the contiguous table block starting here.
     const start = i;
     let end = i;
     while (end + 1 < rawLines.length && TABLE_ROW_RE.test(rawLines[end + 1])) {
       end += 1;
     }
-    i = end; // continue scanning after this table
+    i = end;
 
     const flagRows = rawLines
       .slice(start, end + 1)
       .filter((l) => !TABLE_DELIMITER_RE.test(l) && FLAG_CELL_RE.test(l));
     if (flagRows.length < MIN_FLAG_ROWS) continue;
 
-    // Look back to the nearest heading (inclusive) for a named script.
     let script = null;
     for (let j = start - 1; j >= 0; j--) {
       const m = SCRIPT_NAME_RE.exec(rawLines[j]);
@@ -195,10 +181,6 @@ export function lintFlagTables(rawLines) {
 }
 
 /**
- * Lint one markdown source. Returns violations
- * `{ rule, line, hint }[]` (empty when clean).
- *
- * @param {string} source markdown content.
  * @returns {Array<{ rule: string, line: number, hint: string }>}
  */
 export function lintWorkflowSource(source) {
@@ -241,12 +223,6 @@ export function lintWorkflowSource(source) {
   return violations;
 }
 
-/**
- * Recursively collect `*.md` files under a directory.
- *
- * @param {string} dir
- * @returns {string[]} absolute paths.
- */
 export function collectMarkdown(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -259,10 +235,6 @@ export function collectMarkdown(dir) {
 }
 
 /**
- * Run the check over a workflows directory. Exported for tests (pass a
- * fixture directory).
- *
- * @param {string} [workflowsDir]
  * @returns {Array<{ file: string, rule: string, line: number, hint: string }>}
  */
 export function runCheck(workflowsDir = DEFAULT_WORKFLOWS_DIR) {

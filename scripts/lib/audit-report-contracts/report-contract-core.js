@@ -1,4 +1,3 @@
-// scripts/lib/audit-report-contracts/report-contract-core.js
 /**
  * Shared markdown section contract assertions for audit report lenses.
  *

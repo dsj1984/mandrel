@@ -2,25 +2,14 @@
 
 /**
  * update-dead-exports-baseline.js — the producer behind the dead-export
- * ratchet (Story #5011).
+ * ratchet.
  *
- * `check-dead-exports.js` has shipped since Story #1852 with no way to write
- * the baseline it ratchets against. Every seed and every refresh was therefore
- * a hand-edit: run the checker with `--json`, copy `currentRows` out of the
- * report, re-sort them, and preserve `$schema` / `kernelVersion` / `mode` by
- * hand. That is the gap this CLI closes — dead-exports now sits beside its four
- * `update-*-baseline.js` siblings instead of being the one baseline an operator
- * had to author in a text editor.
- *
- * **Fail closed, unlike the checker.** `check-dead-exports.js` treats a knip
- * spawn or parse failure as advisory (exit 0 + a stderr warning) because it
- * still holds a committed snapshot to compare against — a broken knip install
- * must not redden CI on its own. The producer has no such fallback: the file it
+ * **Fail closed.** The file it
  * is about to write *is* the snapshot. An empty row set persisted from a failed
  * run would silently grandfather every dead export in the repository and blind
  * the ratchet permanently. So this CLI exits non-zero and writes **nothing**
  * whenever knip cannot run, its report cannot be parsed, or the knip version
- * cannot be resolved. That asymmetry with the checker is deliberate.
+ * cannot be resolved.
  *
  * **Envelope, not the shared writer.** Dead-exports does not route through
  * `lib/baselines/writer.js`: that writer admits only the kinds registered in
@@ -57,7 +46,6 @@ import {
 import { resolveDeadExportsMode } from '../.agents/scripts/lib/dead-exports-mode.js';
 import { writeFileAtomic } from '../.agents/scripts/lib/util/atomic-write.js';
 
-/** `$schema` ref stamped into every dead-export baseline envelope. */
 export const DEAD_EXPORTS_SCHEMA_REF =
   'https://mandrel.dev/baselines/dead-exports.schema.json';
 
@@ -67,7 +55,6 @@ export const DEAD_EXPORTS_SCHEMA_REF =
  * report instead of spawning knip, and mirrors the checker's flag of the same
  * name so a captured report drives both sides of the ratchet.
  *
- * @param {string[]} argv
  * @returns {{ baselinePath: string | null, knipOutputPath: string | null, production: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -100,7 +87,6 @@ export function parseArgv(argv = []) {
  * later run that the scorer moved underneath it.
  *
  * @param {{ cwd?: string, readFileImpl?: typeof fs.readFileSync }} [opts]
- * @returns {string | null}
  */
 export function resolveKnipKernelVersion({
   cwd = process.cwd(),
@@ -148,7 +134,6 @@ export function normalizeRows(rows) {
  * churn the committed file for no signal.
  *
  * @param {{ kernelVersion: string, mode: string, rows: Array<object> }} args
- * @returns {object}
  */
 export function buildEnvelope({ kernelVersion, mode, rows }) {
   const envelope = { $schema: DEAD_EXPORTS_SCHEMA_REF, kernelVersion };
@@ -193,9 +178,6 @@ export function collectKnipReport({
  * posture for an advisory checker and the wrong one for a producer: an
  * unrecognised report and a genuinely clean repository would persist the same
  * empty row set. Returns an error string, or `null` when the report is usable.
- *
- * @param {unknown} envelope
- * @returns {string | null}
  */
 export function describeUnusableReport(envelope) {
   if (!envelope || typeof envelope !== 'object')

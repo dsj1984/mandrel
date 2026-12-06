@@ -220,7 +220,6 @@ function auditTheHead({ args, auditHead }) {
  * attach it to or `--no-tracking-issue` said not to spend the round-trip.
  *
  * @param {{ verdict: string, args: object, lookupTrackingIssue: Function }} ctx
- * @returns {number|null}
  */
 function resolveTrackingIssue({ verdict, args, lookupTrackingIssue }) {
   if (verdict === UNKNOWN || !args.trackingIssue) return null;
@@ -231,7 +230,6 @@ function resolveTrackingIssue({ verdict, args, lookupTrackingIssue }) {
  * Materialize the merge base and audit it, converting every way that can fail
  * into a `reason` rather than a throw. The scratch directory is always removed.
  *
- * @param {object} ctx
  * @returns {{ baseAudit: object|null, reason: string|null }}
  */
 function auditTheBase({ args, git, auditBase, materialize, cleanup }) {
