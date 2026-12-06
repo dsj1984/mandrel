@@ -892,7 +892,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/baselines.js",
-      "mi": 111.856
+      "mi": 116.815
     },
     {
       "path": ".agents/scripts/lib/config/ci.js",
@@ -1572,7 +1572,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/dependency-analyzer.js",
-      "mi": 93.343
+      "mi": 116.022
     },
     {
       "path": ".agents/scripts/lib/orchestration/dependency-candidates.js",
@@ -1848,7 +1848,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/summary.js",
-      "mi": 109.344
+      "mi": 111.478
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/supersede-ops.js",
@@ -2496,7 +2496,7 @@
     },
     {
       "path": ".agents/scripts/lib/signals/detectors/common.js",
-      "mi": 111.34
+      "mi": 112.136
     },
     {
       "path": ".agents/scripts/lib/signals/index.js",
