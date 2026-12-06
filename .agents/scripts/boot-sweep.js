@@ -25,6 +25,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
+import { tempRootFrom } from './lib/config/temp-paths.js';
 import { PROJECT_ROOT, resolveConfig } from './lib/config-resolver.js';
 import { parseStoryBranch } from './lib/git-utils.js';
 import { Logger } from './lib/Logger.js';
@@ -200,7 +201,7 @@ export async function runBootSweep({
 
     // Shared with `single-story-init.js`, which reaps the same branches: one
     // lock path, or the two sweeps race to delete each other's plans.
-    const tempRoot = config?.project?.paths?.tempRoot ?? 'temp';
+    const tempRoot = tempRootFrom(config);
     const lockPath = resolveSweepLockPath({ cwd: root, tempRoot });
     const lockTimeoutMs =
       config.delivery?.worktreeIsolation?.sweepLockMs ?? 60_000;

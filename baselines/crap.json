@@ -5716,7 +5716,6 @@
       "<anon makeWorktreeOps/dropStash(ref,cwd)#0>": 2,
       "<anon makeWorktreeOps/pruneRemoteTracking(cwd,remoteName,parsePruneFn)#0>": 2,
       "<anon makeWorktreeOps/removeWorktree(worktreePath,cwd)#0>": 4,
-      "isWorktreeLockFailure": 1,
       "makeFfProbes": 1,
       "makeWorktreeOps": 1
     },
@@ -6758,7 +6757,6 @@
     },
     ".agents/scripts/lib/orchestration/review-base-ref.js": {
       "haltFields": 1,
-      "remoteBaseRef": 1,
       "resolveSharedBaseRef": 3,
       "unresolvedBaseDegradations": 1,
       "unresolvedBaseReviewOutcome": 1
@@ -9672,6 +9670,7 @@
       "prune": 5.5026296018031555
     },
     ".agents/scripts/lib/worktree/lifecycle/shared.js": {
+      "isWorktreeLockFailure": 1,
       "validateBranch": 2,
       "validateStoryId": 4
     },

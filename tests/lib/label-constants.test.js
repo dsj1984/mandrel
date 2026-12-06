@@ -10,7 +10,6 @@ import {
   isValidTransition,
   LABEL_COLORS,
   META_LABELS,
-  PLANNING_HEALTHCHECK_WAIVED,
   PLANNING_LABELS,
   VALID_TRANSITIONS,
 } from '../../.agents/scripts/lib/label-constants.js';
@@ -50,11 +49,6 @@ test('PLANNING_LABELS.HEALTHCHECK_WAIVED equals "planning::healthcheck-waived"',
   );
 });
 
-test('PLANNING_HEALTHCHECK_WAIVED named export mirrors PLANNING_LABELS.HEALTHCHECK_WAIVED', () => {
-  assert.equal(PLANNING_HEALTHCHECK_WAIVED, 'planning::healthcheck-waived');
-  assert.equal(PLANNING_HEALTHCHECK_WAIVED, PLANNING_LABELS.HEALTHCHECK_WAIVED);
-});
-
 test('AJV settings schema accepts planning::healthcheck-waived in every planning-label enum', async () => {
   // Walk the runtime AJV schema and assert that any enum
   // whose values are planning labels (i.e. all values match
@@ -78,7 +72,10 @@ test('AJV settings schema accepts planning::healthcheck-waived in every planning
         node.enum.every(
           (v) => typeof v === 'string' && v.startsWith('planning::'),
         );
-      if (allPlanning && !node.enum.includes(PLANNING_HEALTHCHECK_WAIVED)) {
+      if (
+        allPlanning &&
+        !node.enum.includes(PLANNING_LABELS.HEALTHCHECK_WAIVED)
+      ) {
         offenders.push(pathParts.join('.'));
       }
     }
@@ -91,7 +88,7 @@ test('AJV settings schema accepts planning::healthcheck-waived in every planning
   assert.deepEqual(
     offenders,
     [],
-    `planning-label enum(s) missing PLANNING_HEALTHCHECK_WAIVED: ${offenders.join(', ')}`,
+    `planning-label enum(s) missing PLANNING_LABELS.HEALTHCHECK_WAIVED: ${offenders.join(', ')}`,
   );
 });
 

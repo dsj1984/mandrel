@@ -9,10 +9,8 @@ import path from 'node:path';
 import * as defaultGit from './git-utils.js';
 import { Logger } from './Logger.js';
 import { assertPathContainment } from './path-security.js';
-import {
-  DEFAULT_WORKSPACE_FILES,
-  provision as provisionWorkspace,
-} from './workspace-provisioner.js';
+import { DEFAULT_WORKSPACE_FILES } from './workspace-provisioner.js';
+import { copyBootstrapFiles } from './worktree/bootstrapper.js';
 import { materializeGitHooks } from './worktree/git-hooks.js';
 import {
   isInsideWorktree,
@@ -109,39 +107,11 @@ export class WorktreeManager {
           },
           wtPath,
         ),
-      copyBootstrapFiles: (wtPath) => {
-        const files = this.config?.bootstrapFiles;
-        if (!Array.isArray(files) || files.length === 0) return;
-        const wrapped = {
-          info: (m) =>
-            this.logger.info(
-              String(m).replace(
-                /^workspace-provisioner:/,
-                'worktree.bootstrap',
-              ),
-            ),
-          warn: (m) =>
-            this.logger.warn(
-              String(m).replace(
-                /^workspace-provisioner:/,
-                'worktree.bootstrap',
-              ),
-            ),
-          error: (m) =>
-            this.logger.error(
-              String(m).replace(
-                /^workspace-provisioner:/,
-                'worktree.bootstrap',
-              ),
-            ),
-        };
-        return provisionWorkspace({
-          sourceRoot: this.repoRoot,
-          targetWorktree: wtPath,
-          files,
-          logger: wrapped,
-        });
-      },
+      copyBootstrapFiles: (wtPath) =>
+        copyBootstrapFiles(
+          { repoRoot: this.repoRoot, config: this.config, logger: this.logger },
+          wtPath,
+        ),
       provisionGitHooks: (wtPath) => {
         const result = materializeGitHooks({
           repoRoot: this.repoRoot,
