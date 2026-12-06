@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// scripts/install-matrix-assert.js
 /**
- * Golden-path install assertions for the install matrix (Story #3472).
+ * Golden-path install assertions for the install matrix.
  *
  * The `.github/workflows/install-matrix.yml` workflow exercises the published
  * package contract — install `mandrel`, run `mandrel sync`, run
@@ -95,15 +94,7 @@ const FRAMEWORK_RUNTIME_DEPS = [
 const SHAREABLE_RUNTIME_DEPS = ['@babel/parser', 'babel-runtime'];
 
 /**
- * Is this framework dependency's presence in a consumer manifest evidence of a
- * mutated manifest?
- *
- * Only for packages the framework claims exclusively. A shareable one is
- * declared by ordinary repositories for their own reasons.
- *
- * @param {string} dep
  * @param {Record<string, string>} declared Consumer's merged declared deps.
- * @returns {boolean}
  */
 function isLeak(dep, declared) {
   if (!(dep in declared)) return false;
@@ -113,16 +104,11 @@ function isLeak(dep, declared) {
 /** Exported for the manifest-mirror drift assertion. */
 export { FRAMEWORK_RUNTIME_DEPS, SHAREABLE_RUNTIME_DEPS };
 
-/** The verdict marker `mandrel doctor` prints when every check passes. */
 const DOCTOR_READY_MARKER = '✅  Ready';
 
 const ALL_CHECKS = ['materialized', 'manifest-clean', 'doctor-ready'];
 
 /**
- * Parse `--flag value` / `--flag=value` argv into an options object. Repeated
- * `--check` flags accumulate into an array.
- *
- * @param {string[]} argv
  * @returns {{ consumer?: string, checks: string[], doctorOutput?: string, packageName: string }}
  */
 export function parseArgs(argv) {
@@ -157,8 +143,6 @@ export function parseArgs(argv) {
 }
 
 /**
- * Assert the `.agents/` payload was materialized into the consumer project.
- *
  * @param {{ consumer: string, fs?: typeof nodeFs }} opts
  * @returns {{ ok: boolean, detail: string }}
  */
@@ -174,10 +158,6 @@ export function checkMaterialized({ consumer, fs = nodeFs }) {
 }
 
 /**
- * Assert the consumer's package.json was not mutated with framework runtime
- * deps. Installing `mandrel` itself is expected; the framework's
- * internal runtime packages are not.
- *
  * @param {{ consumer: string, packageName: string, fs?: typeof nodeFs }} opts
  * @returns {{ ok: boolean, detail: string }}
  */
@@ -221,9 +201,6 @@ export function checkManifestClean({ consumer, packageName, fs = nodeFs }) {
 }
 
 /**
- * Assert `mandrel doctor` printed the ready verdict. The workflow captures
- * doctor's stdout to a file and passes it via `--doctor-output`.
- *
  * @param {{ doctorOutput?: string, fs?: typeof nodeFs }} opts
  * @returns {{ ok: boolean, detail: string }}
  */
@@ -255,9 +232,6 @@ export function checkDoctorReady({ doctorOutput, fs = nodeFs }) {
 }
 
 /**
- * Run the requested checks and report a per-check result. Exits non-zero when
- * any requested check fails.
- *
  * @param {{
  *   argv?: string[],
  *   fs?: typeof nodeFs,
@@ -316,7 +290,6 @@ export function runAssertions({
 // cli-opt-out: synchronous CLI whose bespoke main-guard forwards an explicit
 // 0/1 exit code from runAssertions(); runAsCli's async-main signature does not
 // preserve that result code (same rationale as coverage-capture.js).
-// Run when invoked directly (not when imported by tests).
 const invokedDirectly = process.argv[1]?.endsWith('install-matrix-assert.js');
 if (invokedDirectly) {
   const { ok } = runAssertions();

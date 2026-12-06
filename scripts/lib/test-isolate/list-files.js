@@ -7,9 +7,7 @@ import { toPosix, walkFiles } from '../../../.agents/scripts/lib/util/paths.js';
  * Walk a directory and return repo-relative `*.test.js` paths (forward
  * slashes). Skips `node_modules`, `.worktrees`, and dot-prefixed dirs.
  *
- * @param {string} root
  * @param {typeof fs} [fsLike]
- * @returns {string[]}
  */
 export function walkTestFiles(root, fsLike = fs) {
   return walkFiles(root, {
@@ -30,12 +28,7 @@ export function walkTestFiles(root, fsLike = fs) {
  * - a directory (walked for `*.test.js` descendants)
  * - omitted (defaults to `tests/**\/*.test.js`)
  *
- * @param {object} opts
- * @param {string} [opts.pattern]
- * @param {string} opts.repoRoot
- * @param {string[]} [opts.allFiles] Override the discovered file list for tests.
  * @param {typeof fs} [opts.fsLike]
- * @returns {string[]}
  */
 export function resolveTestFiles({ pattern, repoRoot, allFiles, fsLike = fs }) {
   const discoverAll = () => allFiles ?? walkTestFiles(repoRoot, fsLike);
@@ -44,13 +37,11 @@ export function resolveTestFiles({ pattern, repoRoot, allFiles, fsLike = fs }) {
     return discoverAll().filter((f) => f.startsWith('tests/'));
   }
 
-  // Absolute path → relativize.
   let target = pattern.replace(/\\/g, '/');
   if (path.isAbsolute(target)) {
     target = path.relative(repoRoot, path.resolve(target)).replace(/\\/g, '/');
   }
 
-  // Directory → walk it for *.test.js files.
   const absTarget = path.resolve(repoRoot, target);
   if (fsLike.existsSync(absTarget)) {
     const stat = fsLike.statSync(absTarget);
@@ -68,7 +59,6 @@ export function resolveTestFiles({ pattern, repoRoot, allFiles, fsLike = fs }) {
     }
   }
 
-  // Glob → filter the universe.
   const isMatch = globMatcher(target, { dot: true });
   return discoverAll().filter((f) => isMatch(f));
 }

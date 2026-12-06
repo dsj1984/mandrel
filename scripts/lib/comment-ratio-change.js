@@ -18,13 +18,6 @@ import {
   RATIO_ROOT,
 } from './comment-policy.js';
 
-/**
- * Run git in `root` and return stdout.
- *
- * @param {string} root
- * @param {string[]} args
- * @returns {string}
- */
 function git(root, args) {
   return execFileSync('git', args, {
     cwd: root,
@@ -34,13 +27,6 @@ function git(root, args) {
   });
 }
 
-/**
- * Run git in `root`, returning stdout or `null` on a non-zero exit.
- *
- * @param {string} root
- * @param {string[]} args
- * @returns {string | null}
- */
 function tryGit(root, args) {
   try {
     return git(root, args);
@@ -53,9 +39,6 @@ function tryGit(root, args) {
  * `project.baseBranch` from the local override, then `.agentrc.json`. Read
  * directly rather than through the config resolver, which loads `.env` and
  * rewrites the GitHub CLI environment as side effects.
- *
- * @param {string} root
- * @returns {string}
  */
 function baseBranchOf(root) {
   for (const name of ['.agentrc.local.json', '.agentrc.json']) {
@@ -74,10 +57,6 @@ function baseBranchOf(root) {
  * The commit a change is judged against: `--base` as given, else the merge
  * base of HEAD and the remote-tracking base branch, so a stale local branch
  * cannot widen the change. `null` when nothing resolves.
- *
- * @param {string} root
- * @param {string | null} override
- * @returns {string | null}
  */
 export function resolveBase(root, override) {
   if (override)
@@ -94,9 +73,6 @@ export function resolveBase(root, override) {
 }
 
 /**
- * Comment and total bytes of `source`, or zeros when it is absent.
- *
- * @param {string | null} source
  * @returns {{ comment: number, total: number }}
  */
 function countsOf(source) {
@@ -107,8 +83,6 @@ function countsOf(source) {
  * Net comment and total bytes the working tree adds to the ratio surface
  * over `base`: tracked edits (uncommitted included) and untracked files.
  *
- * @param {string} root
- * @param {string} base
  * @returns {{ comment: number, total: number }}
  */
 export function changeDelta(root, base) {

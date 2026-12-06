@@ -4,7 +4,7 @@
  * CLI: required-status-check drift between the committed ruleset snapshot
  * (`.github/ruleset.json`) and the live `main` branch rules. The snapshot is
  * not enforcement, so a context added to CI and the snapshot but never to the
- * live ruleset silently stops gating merges (Story #5866).
+ * live ruleset silently stops gating merges.
  *
  * Exit codes: 0 = the context sets match; 1 = they differ.
  */
@@ -27,7 +27,6 @@ print every context present on one side only.
 Exits 0 when the sets match, 1 when they differ.
 `;
 
-/** Contexts of every `required_status_checks` rule in a rule list. */
 export function requiredContexts(rules) {
   return new Set(
     rules

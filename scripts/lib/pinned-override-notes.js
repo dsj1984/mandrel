@@ -9,8 +9,7 @@
  *
  * A note like that is consulted precisely when someone is deciding whether a
  * bump is safe — so a stale version inside it hands out wrong premises about
- * a coupling the note itself calls a trap. Nothing enforced either claim, and
- * both had drifted: the note described `^4.2.0` while the pin had moved twice.
+ * a coupling the note itself calls a trap.
  *
  * This module derives the checks from the `"//"` keys themselves rather than
  * naming any package, so a second pinned override gets the same guarantee by
@@ -65,7 +64,6 @@ export function auditPinnedOverrideNotes(pkg) {
  * Every other note in the block — a peer-dependency rationale, say — is not
  * this gate's business and is skipped rather than scored.
  *
- * @param {object} pkg
  * @returns {Array<{ key: string, name: string, text: unknown }>}
  */
 function documentedOverrides(pkg) {
@@ -81,7 +79,6 @@ function documentedOverrides(pkg) {
  * actually stands behind.
  *
  * @param {{ kind: string }} resolved
- * @returns {boolean}
  */
 function isCheckable(resolved) {
   return resolved.kind !== 'missing' && resolved.kind !== 'unsupported';
