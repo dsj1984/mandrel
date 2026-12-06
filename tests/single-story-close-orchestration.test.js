@@ -197,6 +197,7 @@ function defaultGitUtilsMock({ pushImpl } = {}) {
   return {
     namedExports: {
       getStoryBranch: (storyId) => `story-${Number(storyId)}`,
+      isStoryBranch: (name) => /^story-\d+$/.test(name),
       gitSync:
         pushImpl ?? ((..._args) => ({ status: 0, stdout: '', stderr: '' })),
       // sync-from-base imports these at module load. Even

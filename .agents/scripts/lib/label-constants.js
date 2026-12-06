@@ -87,8 +87,6 @@ export const PLANNING_LABELS = {
   HEALTHCHECK_WAIVED: 'planning::healthcheck-waived',
 };
 
-export const PLANNING_HEALTHCHECK_WAIVED = 'planning::healthcheck-waived';
-
 /**
  * `META`/`FRICTION` labels are minted on demand by the graduator (friction
  * names come from live telemetry), not by the bootstrap taxonomy.

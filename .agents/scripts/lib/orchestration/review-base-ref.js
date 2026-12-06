@@ -6,16 +6,12 @@
  * findings, and a halt under `delivery.codeReview.onNoVerdict: "block"`.
  */
 
-import { remoteBaseRef as sharedRemoteBaseRef } from '../changed-files.js';
+import { remoteBaseRef } from '../changed-files.js';
 import { gitSpawn } from '../git-utils.js';
 import {
   degradationEnvelope,
   resolveNoVerdictHalt,
 } from './review-providers/degraded-gates.js';
-
-export function remoteBaseRef(baseBranch) {
-  return sharedRemoteBaseRef(baseBranch);
-}
 
 /**
  * Verified present in this clone; no local-ref fallback.

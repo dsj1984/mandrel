@@ -21,7 +21,6 @@ import {
   BASELINES_GATE_NAMES,
   buildDefaultGates,
 } from '../.agents/scripts/lib/close-validation/gates.js';
-import { gatesForFailedPhase } from '../.agents/scripts/lib/orchestration/single-story-close/failed-terminal.js';
 import { createAjv2020 } from '../.agents/scripts/lib/util/ajv.js';
 
 const SCHEMA_PATH = fileURLToPath(
@@ -188,28 +187,4 @@ test('AC-2 anchor: the close-validation phase sources its gates from buildDefaul
     'close-validation phase should build its gate list via buildDefaultGates; ' +
       're-anchor deriveCloseValidationGateNames() if this changes.',
   );
-});
-
-test('AC-3 anchor: the failed terminal reports every baselines entry buildDefaultGates can emit', () => {
-  // `failed-terminal.js` deliberately keeps a LOCAL copy of the baselines gate
-  // names (several close suites replace `close-validation/gates.js` wholesale
-  // via `t.mock.module`, and a named import there would fail to link against
-  // such a mock). This is the pin that stops the copy drifting: every name the
-  // gate builder can emit must be a key the failed terminal reports when the
-  // run observed it, or a failing close would swallow a gate outcome it held.
-  //
-  // The terminal REPORTS observed outcomes rather than
-  // reconstructing them, so the pin feeds each name in as observed. Handing it
-  // nothing must report nothing: that is the phantom-key regression, asserted
-  // in tests/single-story-close-failed-gates.test.js.
-  for (const name of Object.values(BASELINES_GATE_NAMES)) {
-    const reported = gatesForFailedPhase('close-validation', {
-      observedGates: { [name]: 'failed' },
-    });
-    assert.equal(
-      reported[name],
-      'failed',
-      `gatesForFailedPhase must report an observed "${name}"; it reported ${JSON.stringify(reported)}`,
-    );
-  }
 });

@@ -17,6 +17,7 @@
  */
 import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
+import { tempRootFrom } from './lib/config/temp-paths.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { gh as defaultGh } from './lib/gh-exec.js';
 import { Logger } from './lib/Logger.js';
@@ -348,8 +349,7 @@ function resolveWatchContext({ config, tempRoot, logger, flags }) {
   const resolvedConfig =
     config !== undefined ? config : safeResolveConfig(logger);
   const knobs = resolveWatchKnobs({ flags });
-  const effectiveTempRoot =
-    tempRoot ?? resolvedConfig?.project?.paths?.tempRoot ?? 'temp';
+  const effectiveTempRoot = tempRoot ?? tempRootFrom(resolvedConfig);
   return { knobs, effectiveTempRoot, cwd: process.cwd() };
 }
 
