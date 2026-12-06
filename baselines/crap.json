@@ -2165,6 +2165,7 @@
     ".agents/scripts/lib/baselines/writer.js": {
       "<anon write/projected.forEach(row,idx)#0>": 1.0016283329940974,
       "<anon write/rows.map(row,idx)#0>": 1.0016283329940974,
+      "assertPriorRows": 4,
       "assertScopedSemantics": 6,
       "isEnvelopeObject": 2,
       "scopeMergeRows": 4,
