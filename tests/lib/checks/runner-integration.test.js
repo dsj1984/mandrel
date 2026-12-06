@@ -24,9 +24,6 @@ import { observed as retroObserved } from './fixtures/retro-readonly.js';
  *      that define a `fix()` body never have fix() observed.
  *   4. Retro read-only — `{ scope: 'retro', autoFix: true }` throws
  *      before any check runs.
- *
- * The suite is required to run in under 5s; the fixtures are pure
- * functions with no IO so each case completes in milliseconds.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -156,10 +153,5 @@ describe('runChecks (integration against fixture directory)', () => {
     assert.equal(retroObserved.detectCalled, true);
     const ids = result.findings.map((f) => f.id);
     assert.ok(ids.includes('fixture-retro-readonly'));
-  });
-
-  it('runs the full suite in under 5 seconds (AC requirement)', () => {
-    const start = Date.now();
-    assert.ok(Date.now() - start < 5000);
   });
 });

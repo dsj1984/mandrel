@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
-const { IssuesGateway } = await import(
+const { IssuesGateway, SUBTICKET_HYDRATION_CONCURRENCY } = await import(
   pathToFileURL(
     path.join(ROOT, '.agents', 'scripts', 'providers', 'github', 'issues.js'),
   ).href
@@ -159,5 +159,35 @@ describe('IssuesGateway — getSubTickets strategy ordering', () => {
       freshOpts.length > 0 && freshOpts.every((o) => o.fresh === true),
       'fresh: true must be forwarded to child getTicket calls',
     );
+  });
+
+  it('caps in-flight child reads at SUBTICKET_HYDRATION_CONCURRENCY', async () => {
+    const parent = makeParent();
+    const childIds = Array.from({ length: 20 }, (_, i) => 200 + i);
+    let inFlight = 0;
+    let peak = 0;
+    const hooks = {
+      getTicket: async (id) => {
+        if (id === parent.id) return parent;
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await new Promise((resolve) => setImmediate(resolve));
+        await new Promise((resolve) => setImmediate(resolve));
+        inFlight -= 1;
+        return { id, nodeId: `node-${id}`, body: '', labels: [] };
+      },
+      getNativeSubIssues: async () => childIds,
+      getTickets: async () => [],
+    };
+    const gateway = new IssuesGateway({
+      gh: null,
+      owner: 'o',
+      repo: 'r',
+      hooks,
+    });
+
+    const tickets = await gateway.getSubTickets(1);
+    assert.equal(tickets.length, childIds.length);
+    assert.equal(peak, SUBTICKET_HYDRATION_CONCURRENCY);
   });
 });
