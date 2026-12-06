@@ -721,10 +721,6 @@
     },
     {
       "file": ".agents/scripts/lib/gh-exec.js",
-      "symbol": "GhExecTimeoutError"
-    },
-    {
-      "file": ".agents/scripts/lib/gh-exec.js",
       "symbol": "GhGraphqlError"
     },
     {
