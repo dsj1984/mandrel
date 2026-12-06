@@ -45,9 +45,6 @@ const PAYLOAD_HEADER =
 /**
  * The short-description rule, restated independently: an authored
  * `claude-description` replaces the `description` block and its own line goes.
- *
- * @param {string} content
- * @returns {string}
  */
 function shortened(content) {
   const short = /^claude-description: (.+)$/m.exec(content);
@@ -61,7 +58,6 @@ function shortened(content) {
  * The projection rule, restated independently: top-level `*.md` plus
  * `loops/*.md` (minus README), skipping `command: false`.
  *
- * @param {string} src
  * @returns {Map<string, string>}
  */
 function oracle(src) {
@@ -87,7 +83,6 @@ function oracle(src) {
 }
 
 /**
- * @param {string} dir
  * @returns {Map<string, string>}
  */
 function readTree(dir) {

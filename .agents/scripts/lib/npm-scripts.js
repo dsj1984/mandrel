@@ -7,7 +7,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /**
- * @param {string|undefined|null} cwd - Directory containing `package.json`.
  * @returns {Record<string, string>} The scripts map, or `{}` on any failure.
  */
 export function readPackageScripts(cwd) {
@@ -27,8 +26,6 @@ export function readPackageScripts(cwd) {
  * Runnable means a present, non-empty string.
  *
  * @param {Record<string, string>} scripts - A scripts map.
- * @param {string} name - The script name to check (e.g. the coverage gate's `captureScript`).
- * @returns {boolean}
  */
 export function hasNpmScript(scripts, name) {
   const s = scripts?.[name];

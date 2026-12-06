@@ -13,20 +13,11 @@ const TIME = /^(\d\d):(\d\d):(\d\d(?:\.\d+)?)(z|([+-])(\d\d)(?::?(\d\d))?)?$/i;
 const DATE_TIME_SEPARATOR = /t|\s/i;
 const DAYS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-/**
- * @param {number} year
- * @returns {boolean}
- */
 function isLeapYear(year) {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
 }
 
-/**
- * RFC 3339 full-date on a real calendar day.
- *
- * @param {string} str
- * @returns {boolean}
- */
+/** RFC 3339 full-date on a real calendar day. */
 function isDate(str) {
   const m = DATE.exec(str);
   if (!m) return false;
@@ -41,7 +32,6 @@ function isDate(str) {
  * A `:60` second is valid only at 23:59 UTC once the offset is applied.
  *
  * @param {RegExpExecArray} m
- * @returns {boolean}
  */
 function isLeapSecond(m) {
   const sign = m[5] === '-' ? -1 : 1;
@@ -51,12 +41,7 @@ function isLeapSecond(m) {
   return atLastHour && (utcMin === 59 || utcMin === -1) && +m[3] < 61;
 }
 
-/**
- * RFC 3339 full-time with a required `Z` or `±hh:mm` offset.
- *
- * @param {string} str
- * @returns {boolean}
- */
+/** RFC 3339 full-time with a required `Z` or `±hh:mm` offset. */
 function isTime(str) {
   const m = TIME.exec(str);
   if (!m || !m[4]) return false;
@@ -65,12 +50,7 @@ function isTime(str) {
   return isLeapSecond(m);
 }
 
-/**
- * RFC 3339 date-time: full-date, a `T`/`t`/space separator, full-time.
- *
- * @param {string} str
- * @returns {boolean}
- */
+/** RFC 3339 date-time: full-date, a `T`/`t`/space separator, full-time. */
 function isDateTime(str) {
   const parts = str.split(DATE_TIME_SEPARATOR);
   return parts.length === 2 && isDate(parts[0]) && isTime(parts[1]);

@@ -4,7 +4,6 @@ import { handoffRerunSkip } from '../../git/base-sync-probe.js';
 import { reviewAtMerge } from './review.js';
 import { blocked, fixRequired, headSha, ran, skipped } from './shared.js';
 
-/** A baseline-only conflict the shared sync resolved is named. */
 function mergedDetail(sync, baseBranch) {
   const resolved = sync.resolvedBaselineFiles ?? [];
   const suffix =
@@ -14,7 +13,6 @@ function mergedDetail(sync, baseBranch) {
   return `${sync.kind} from origin/${baseBranch}${suffix}`;
 }
 
-/** @param {object} ctx @returns {Promise<StepResult>} */
 export async function stepBaseMerge(ctx) {
   const name = 'base-merge';
   const skip = await handoffRerunSkip(ctx);

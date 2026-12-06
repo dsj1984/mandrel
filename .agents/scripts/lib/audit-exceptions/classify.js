@@ -18,7 +18,6 @@ export const VERDICTS = Object.freeze([
 ]);
 
 /**
- * @param {object} record
  * @param {Map<string, string>} ticketStates - ref → `open` | `closed`.
  * @param {string} today - ISO date.
  * @returns {{ verdict: string, verdictBasis: string }}
@@ -50,9 +49,7 @@ function decide(record, ticketStates, today) {
  * still needs is a different finding from an unjustified redundant one), and
  * the transient `probe` field removed.
  *
- * @param {object[]} records
  * @param {{ ticketStates?: Map<string, string>, today: string }} opts
- * @returns {object[]}
  */
 export function classifyAll(records, { ticketStates = new Map(), today }) {
   for (const record of records) {

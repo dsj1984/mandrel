@@ -24,7 +24,6 @@ const SUBMODULE_DIR = '.agents/scripts/lib/worktree/';
 const SUBMODULE_IMPORT_RE =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)['"`][^'"`]*\/worktree\/(?:inspector|lifecycle-manager|node-modules-strategy|bootstrapper)(?:\.js)?['"`]/;
 
-/** @returns {string[]} repo-relative POSIX paths of shipped non-test `.js`. */
 function listShippedSource() {
   const found = [];
   const walk = (dir) => {

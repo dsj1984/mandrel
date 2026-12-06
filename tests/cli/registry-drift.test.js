@@ -1,22 +1,11 @@
-// tests/cli/registry-drift.test.js
 /**
  * Unit tests for the `agents-drift` doctor check in lib/cli/registry.js.
  *
  * The check compares the consumer's materialized `./.agents/<f>` bytes against
  * the installed `mandrel` package payload, excluding the
- * `.agents/local/` zone (Story #3498). Every branch is driven through
+ * `.agents/local/` zone. Every branch is driven through
  * injectable seams (`cwd`, `fsImpl`, `resolvePackageRoot`) so no real
- * filesystem or package is touched — matching the seam style of the other
- * registry checks (see tests/cli/registry.test.js).
- *
- * Coverage contract (per AC):
- *   1. Compares ./.agents/ bytes to the package payload, excluding .agents/local/
- *   2. A hand-edited materialized file → ok:false naming the file + a remedy
- *      pointing at `mandrel sync` / the .agents/local/ zone
- *   3. The check logs only paths and counts — never file contents
- *   4. (Story #4193) A `statSync` size short-circuit reports drift on a size
- *      mismatch WITHOUT reading either file's contents; an equal-size pair
- *      still falls through to the byte comparison.
+ * filesystem or package is touched.
  */
 
 import assert from 'node:assert/strict';
@@ -24,11 +13,6 @@ import { describe, it } from 'node:test';
 
 import { registry } from '../../lib/cli/registry.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Locate the agents-drift check, failing fast if it is missing. */
 function driftCheck() {
   const check = registry.find((c) => c.name === 'agents-drift');
   assert.ok(check, 'Expected an `agents-drift` check in the registry');
@@ -36,9 +20,6 @@ function driftCheck() {
 }
 
 /**
- * Assert the standard doctor result shape: `{ ok, detail, remedy? }`, with a
- * non-empty `remedy` whenever `ok` is false.
- *
  * @param {{ ok: unknown, detail: unknown, remedy?: unknown }} result
  * @param {{ expectOk?: boolean }} [opts]
  */
@@ -63,10 +44,6 @@ function assertResultShape(result, { expectOk } = {}) {
 }
 
 /**
- * Build an in-memory fs seam from a `{ '<relPosixPath>': Buffer|string }` map.
- * Keys are relative to a root the test passes as `root`; entries describe both
- * the package-payload tree and the materialized tree under their own roots.
- *
  * The map's keys are absolute paths (already joined by the test). Directories
  * are inferred from the file paths.
  *
@@ -81,7 +58,6 @@ function makeFs(fileMap) {
     ]),
   );
 
-  // Collect the set of directory paths implied by the file paths.
   const dirs = new Set();
   for (const filePath of files.keys()) {
     let dir = parentOf(filePath);
@@ -135,7 +111,7 @@ function makeFs(fileMap) {
 }
 
 /**
- * Build a stat-aware fs seam (Story #4193) on top of {@link makeFs}.
+ * Build a stat-aware fs seam on top of {@link makeFs}.
  *
  * Each entry supplies the file's byte `content` plus the `size` that
  * `statSync` should report — decoupling the two so a test can force a
@@ -184,12 +160,10 @@ function makeStatFs(entries) {
   };
 }
 
-/** Normalize OS separators to POSIX for the in-memory map keys. */
 function normalize(p) {
   return String(p).replace(/\\/g, '/');
 }
 
-/** Return the parent directory of a normalized path, or '' at the root. */
 function parentOf(p) {
   const idx = p.lastIndexOf('/');
   return idx <= 0 ? '' : p.slice(0, idx);
@@ -197,10 +171,6 @@ function parentOf(p) {
 
 const PKG_ROOT = '/fake/project/node_modules/mandrel';
 const PROJECT = '/fake/project';
-
-// ---------------------------------------------------------------------------
-// agents-drift
-// ---------------------------------------------------------------------------
 
 describe('agents-drift check', () => {
   it('returns ok=true when every materialized file matches the payload', () => {
@@ -250,8 +220,6 @@ describe('agents-drift check', () => {
   });
 
   it('excludes the .agents/local/ zone from the drift comparison', () => {
-    // The local zone has no payload counterpart and arbitrary local content.
-    // It must NOT be reported as drift.
     const fsImpl = makeFs({
       [`${PKG_ROOT}/.agents/instructions.md`]: 'same',
       [`${PROJECT}/.agents/instructions.md`]: 'same',
@@ -287,7 +255,6 @@ describe('agents-drift check', () => {
     const fsImpl = makeFs({
       [`${PKG_ROOT}/.agents/instructions.md`]: 'body',
       [`${PKG_ROOT}/.agents/rules/security.md`]: 'rule',
-      // instructions.md present; rules/security.md absent in destination.
       [`${PROJECT}/.agents/instructions.md`]: 'body',
     });
     const result = driftCheck().run({
@@ -364,10 +331,6 @@ describe('agents-drift check', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// agents-drift — statSync size short-circuit (Story #4193)
-// ---------------------------------------------------------------------------
-
 describe('agents-drift statSync size short-circuit', () => {
   it('reports drift on a size mismatch WITHOUT reading either file', () => {
     const src = `${PKG_ROOT}/.agents/instructions.md`;
@@ -386,8 +349,6 @@ describe('agents-drift statSync size short-circuit', () => {
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /instructions\.md/);
     assert.match(result.detail, /differs/);
-    // The byte read MUST be skipped for the size-mismatched file: stat alone
-    // proved the drift, so neither src nor dest contents were read.
     assert.deepEqual(
       readPaths,
       [],
@@ -396,8 +357,6 @@ describe('agents-drift statSync size short-circuit', () => {
   });
 
   it('falls through to the byte read when sizes are equal but content differs', () => {
-    // Same reported size, different bytes — the size check cannot prove drift,
-    // so the byte comparison must still run and catch it.
     const src = `${PKG_ROOT}/.agents/instructions.md`;
     const dest = `${PROJECT}/.agents/instructions.md`;
     const { fsImpl, readPaths } = makeStatFs({
@@ -413,7 +372,6 @@ describe('agents-drift statSync size short-circuit', () => {
 
     assertResultShape(result, { expectOk: false });
     assert.match(result.detail, /differs/);
-    // Equal size ⇒ both files were read for the byte comparison.
     assert.ok(
       readPaths.includes(normalize(src)) && readPaths.includes(normalize(dest)),
       'both files must be byte-read when sizes are equal',

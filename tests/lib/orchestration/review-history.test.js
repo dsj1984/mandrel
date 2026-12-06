@@ -1,8 +1,3 @@
-/**
- * Unit tests for `review-history.js` and `finding-identity.js`: the per-Story
- * review history, the stable finding id, and repeat marking.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -193,8 +188,6 @@ test('markRepeats: a repeat of an overridden CRITICAL is downgraded; a fresh one
   const [fresh] = markRepeats([f], { runs: [], overridden: [id] });
   assert.equal(fresh.severity, 'critical');
 });
-
-// --- Earlier CRITICALs (Story #5974) ---------------------------------------
 
 test('appendReviewRun: a critical keeps what re-verification needs; lower severities stay id-only', (t) => {
   const { config } = deps(t);

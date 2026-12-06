@@ -39,13 +39,8 @@ function loadPlan(planPath) {
   return JSON.parse(fs.readFileSync(planPath, 'utf8'));
 }
 
-/** The `--auto` severity floor when `--severity` names none. */
 const DEFAULT_SEVERITY_FLOOR = 'high';
 
-/**
- * @param {string|undefined} explicit
- * @returns {string}
- */
 function severityFloorOf(explicit) {
   return explicit || DEFAULT_SEVERITY_FLOOR;
 }
@@ -55,12 +50,6 @@ function severityFloorOf(explicit) {
  * create-eligible Story payloads (none under `--dry-run`). Writes nothing and
  * never prompts.
  *
- * @param {object} params
- * @param {string} [params.glob]
- * @param {string} [params.severity] — explicit floor override.
- * @param {boolean} [params.dryRun]
- * @param {boolean} [params.useProvider]
- * @param {string} [params.issuesFile]
  * @param {{ buildPlanImpl?: typeof buildPlan }} [deps]
  * @returns {Promise<{ summary: object, stories: Array<object> }>}
  */
@@ -189,9 +178,6 @@ export const __testing = {
 /**
  * Reject an unknown `--severity`: `meetsSeverity` would read a typo as rank 0
  * and silently widen the run to every finding. Absent stays absent.
- *
- * @param {string|undefined} raw
- * @returns {string|undefined} the canonical level.
  */
 function validateSeverityFlag(raw) {
   if (raw === undefined || raw === null || raw === '') return undefined;
@@ -224,14 +210,13 @@ const CLI_OPTIONS = {
 };
 
 /**
- * @param {string[]} argv
  * @returns {Record<string, string|boolean|undefined>}
  */
 function parseCliValues(argv) {
   const { values } = parseArgs({
     args: argv,
     options: CLI_OPTIONS,
-    // Strict: a retired flag (the 2.70 ledger pair) must error, not be
+    // Strict: a retired flag must error, not be
     // silently ignored by a sweep that still passes it.
     strict: true,
   });
@@ -245,7 +230,6 @@ const json = (value) => JSON.stringify(value, null, 2);
  * The sub-command table, in precedence order: `[flag, render, newlineOnStdout]`.
  *
  * @param {Record<string, string|boolean|undefined>} values
- * @param {object} impls — the resolved `runAuditToStories` seams.
  * @returns {Array<[string, () => Promise<string>|string, boolean]>}
  */
 function buildSubcommands(values, impls) {
@@ -304,9 +288,6 @@ function buildSubcommands(values, impls) {
 }
 
 /**
- * The CLI core: dispatch one sub-command and persist its output.
- *
- * @param {string[]} [argv]
  * @param {{
  *   buildPlanImpl?: typeof buildPlan,
  *   runAutoImpl?: typeof runAuto,
@@ -316,7 +297,6 @@ function buildSubcommands(values, impls) {
  *   persistImpl?: typeof persist,
  *   stdout?: { write: (s: string) => void },
  * }} [deps]
- * @returns {Promise<void>}
  */
 export async function runAuditToStories(
   argv = process.argv.slice(2),

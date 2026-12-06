@@ -1,26 +1,3 @@
-/**
- * bootstrap — Branch Protection Step (Epic #1142 Story #1157)
- *
- * Tests `applyBranchProtection` from `branch-protection.js`, the successor
- * to the helper removed in Story #4048 B2. The same scenario matrix is
- * preserved so contract coverage is not lost:
- *
- *   1. Create-from-scratch — no existing protection rule on `main`. The
- *      step writes one carrying requiredChecks names plus minimal defaults.
- *   2. Additive merge — an existing protection rule with operator-supplied
- *      contexts. The step preserves every existing context and appends only
- *      the missing requiredChecks names.
- *   3. Opt-out — `enforce: false` skips the step entirely.
- *   4. No-checks — `requiredChecks` empty/absent skips the step.
- *   5. Failure — provider rejects the write. The step logs and returns a
- *      `{ status: 'failed' }` summary without aborting the rest of the run.
- *   6. Non-default base branch is respected.
- *
- * Tests use a stub provider (no GitHub API calls). The runtime AJV schema is
- * exercised via the existing config-settings-schema and
- * config-schema-mirror-drift suites — this file focuses on behaviour.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -77,10 +54,6 @@ function makeStubProvider({ existing = null, throws = null } = {}) {
   };
 }
 
-/**
- * Build the settings bag `applyBranchProtection` expects for the sample
- * prGate config. Mirrors what `runBootstrap` assembles for its caller.
- */
 function makeSettings({
   baseBranch = 'main',
   enforce = true,
@@ -215,12 +188,3 @@ describe('applyBranchProtection (Epic #1142 Story #1157 contract)', () => {
     assert.equal(provider.calls.setBranchProtection[0].branch, 'trunk');
   });
 });
-
-// Provider-layer behaviour test: the additive merge math used to live in
-// `providers/github/branches.setBranchProtection`. After Epic #1179 / Story
-// #1363 the algorithm moved onto `GitHubProvider.setBranchProtection`
-// (gh-exec-backed) and is exercised directly by
-// `tests/providers-github.test.js` under the `setBranchProtection()`
-// describe — see the "additively merges contexts when a rule already
-// exists" / "preserves operator overrides" cases. The orchestrator-wiring
-// tests above remain the responsibility of this file.

@@ -22,7 +22,7 @@ import {
   writeFiles,
 } from '../fixtures/git-fixture.js';
 
-// Story #5958 — a Story's own small post-credit fix is re-measured as a
+// a Story's own small post-credit fix is re-measured as a
 // delta when `coverage.ownFixDeltaMaxFiles` opts in. Real git fixtures; the
 // suite runner is a stub that records its env and writes an artifact.
 
@@ -89,7 +89,6 @@ before(async () => {
   await capture(stamped);
 });
 
-/** Helpers bound to the repository at `dir`. */
 function repoAt(dir) {
   const git = (...args) => runGit(dir, ...args);
   const write = (rel, body) => writeFiles(dir, { [rel]: body });
@@ -98,12 +97,10 @@ function repoAt(dir) {
     git('commit', '-q', '-m', msg);
     return git('rev-parse', 'HEAD');
   };
-  /** Move main to a prebuilt `sync/<name>` commit, then merge it into the Story branch. */
   const baseSync = (name) => {
     git('branch', '-f', 'main', `sync/${name}`);
     git('merge', '-q', '--no-edit', 'main');
   };
-  /** The Story's own small fix: one non-merge commit. */
   const ownFix = (files = { 'src/a.js': 'export const a = 3;\n' }) => {
     writeFiles(dir, files);
     return commit('story fix');
@@ -174,7 +171,6 @@ async function capture(dir, { coverage = {} } = {}) {
 
 const KEY = { ownFixDeltaMaxFiles: 10 };
 
-/** A suite that clobbers the artifact, then fails. */
 function redSuite(_cmd, _args, opts) {
   const child = new EventEmitter();
   fs.writeFileSync(path.join(opts.cwd, CRAP.coveragePath), '{"red":1}');

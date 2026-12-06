@@ -5,8 +5,6 @@
  * thresholded: hiding a low scorer is how one body of work gets two
  * containers. Scoring reuses `duplicate-search.js`'s tokenizer and overlap —
  * a triage signal, not semantic search.
- *
- * @module lib/orchestration/epic-candidates
  */
 
 import { overlapScore, tokenize } from '../duplicate-search.js';
@@ -16,9 +14,7 @@ import { concurrentMap, FANOUT_CONCURRENCY } from '../util/concurrent-map.js';
 import { isEpicTicket, readEpicChildIds } from './epic-container.js';
 
 /**
- * @param {number} id
  * @param {{ owner?: string, repo?: string }} [opts]
- * @returns {string}
  */
 function buildEpicUrl(id, { owner, repo } = {}) {
   if (owner && repo) return `https://github.com/${owner}/${repo}/issues/${id}`;
@@ -30,7 +26,6 @@ function buildEpicUrl(id, { owner, repo } = {}) {
  * Best-effort: failures only reduce tokens.
  *
  * @param {{ childIds: number[], provider: object }} opts
- * @returns {Promise<string>} Space-joined child titles ('' when none resolved).
  */
 async function readChildTitles({ childIds, provider }) {
   if (childIds.length === 0 || typeof provider?.getTicket !== 'function') {
@@ -117,7 +112,6 @@ export async function findOpenEpicCandidates({ seed, provider, owner, repo }) {
     { concurrency: FANOUT_CONCURRENCY },
   );
 
-  // Ties break on id.
   return scored
     .filter((c) => c !== null)
     .sort((a, b) => b.score - a.score || a.id - b.id);

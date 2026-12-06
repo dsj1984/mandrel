@@ -26,7 +26,6 @@ installAstCompat();
  * No mapper: already original coordinates. An unresolved mapping stays
  * transpiled, and says so.
  *
- * @param {number} rawStartLine escomplex's `lineStart`.
  * @param {((line: number) => number|null)|null} mapLine
  * @returns {{startLine: number, coordinateSystem: 'original'|'transpiled'}}
  */
@@ -43,9 +42,7 @@ function resolveCoordinate(rawStartLine, mapLine) {
 /**
  * `undefined` when unmapped, which keeps the statement-span fallback off.
  *
- * @param {unknown} rawEndLine
  * @param {((line: number) => number|null)|null} mapLine
- * @returns {number|undefined}
  */
 function resolveEndLine(rawEndLine, mapLine) {
   if (typeof rawEndLine !== 'number') return undefined;
@@ -59,8 +56,6 @@ function resolveEndLine(rawEndLine, mapLine) {
  * A row still in transpiled coordinates joins no coverage: a transpiled line
  * can land inside an unrelated function's `fnMap` range and mis-attribute it.
  *
- * @param {object|null} report An `escomplex.analyzeModule` report.
- * @param {object|null} coverageForFile Istanbul coverage entry for this file.
  * @param {((line: number) => number|null)|null} [mapLine]
  * @returns {Array<{
  *   method: string,
@@ -152,8 +147,6 @@ export { finalizeMethodRowsWithBaseline } from './crap-baseline-join.js';
  * coverage yields `null` fields. Callers MUST branch on `rows === null`
  * ({@link UNSCORABLE}) before iterating.
  *
- * @param {string} source JavaScript source text (possibly transpiled).
- * @param {object|null} coverageForFile This file's `coverage-final.json` entry.
  * @param {((line: number) => number|null)|null} [mapLine] Transpiled →
  *   original line resolver.
  * @returns {Array<{

@@ -1,19 +1,3 @@
-/**
- * runtime-deps-preflight.test — Story #3432
- *
- * Exercises the dependency-presence preflight and its supporting pieces:
- *
- *   1. loadRuntimeDepsManifest — parses the SSOT, throws on missing/malformed.
- *   2. checkRuntimeDeps        — collects unresolvable required packages.
- *   3. detectPackageManager    — lockfile-driven manager detection.
- *   4. formatMissingDepsMessage— actionable remediation string.
- *   5. ensureRuntimeDepsInstalled — no-op on a healthy install; on a missing
- *      dep it writes the remediation message and exits non-zero (the
- *      fail-fast behaviour that replaces a raw ERR_MODULE_NOT_FOUND).
- *   6. scan-imports            — robust third-party import extraction, incl.
- *      comment stripping, scope/subpath collapse, and name validation.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +34,6 @@ describe('loadRuntimeDepsManifest', () => {
     assert.ok(m.required.includes('ajv'));
     assert.ok(m.required.includes('minimatch'));
     assert.ok(m.declared.has('ajv'));
-    // optional deps are declared but kept out of the required (preflight) set.
     assert.ok(m.optional.includes('chokidar'));
     assert.ok(!m.required.includes('chokidar'));
     assert.ok(m.declared.has('chokidar'));
@@ -232,7 +215,6 @@ describe('formatMissingDepsMessage', () => {
     assert.match(msg, /not installed/);
     assert.match(msg, /ajv, minimatch/);
     assert.match(msg, /pnpm install/);
-    // The other two arms of installCommand.
     assert.match(
       formatMissingDepsMessage(['ajv'], { root: '/c', packageManager: 'yarn' }),
       /yarn install/,
@@ -301,8 +283,7 @@ describe('ensureRuntimeDepsInstalled', () => {
 
   it('reports a version mismatch, not an install, when nothing is missing', () => {
     // The mismatched-only failure path: every package resolves, so re-running
-    // the installer changes nothing and the remedy has to be a pin. Untested
-    // until now, which is what made it a coverage regression.
+    // the installer changes nothing and the remedy has to be a pin.
     let written = '';
     let exited = null;
     ensureRuntimeDepsInstalled({

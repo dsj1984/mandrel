@@ -8,8 +8,6 @@
 import { createHash } from 'node:crypto';
 
 /**
- * Every location of a finding: its `instances`, else its own `file`/`line`.
- *
  * @param {Finding} finding
  * @returns {{ file: string, line?: number }[]}
  */
@@ -23,7 +21,6 @@ export function findingInstances(finding) {
     : [{ file: finding.file }];
 }
 
-/** @param {unknown} title */
 function normalizeTitle(title) {
   return String(title ?? '')
     .toLowerCase()
@@ -38,7 +35,6 @@ function normalizeTitle(title) {
  * forward from the review history keeps the id it was recorded under.
  *
  * @param {Finding} finding
- * @returns {string}
  */
 export const findingId = (finding) => finding?.carriedId ?? contentId(finding);
 

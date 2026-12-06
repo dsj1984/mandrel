@@ -10,12 +10,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
 const SCRIPTS = [
-  // Story #2259 / Task #2264 (Epic #2172) — the legacy
-  // deliver-runner CLI wrapper was retired with the listener-chain
-  // conversion. The remaining launcher-shaped CLIs continue to enforce
-  // the same orchestration schema contract. Epic #4474 PR7 — the
-  // epic-plan-spec / epic-plan-decompose delegates were retired; the
-  // collapsed plan CLIs carry the same launcher contract.
   {
     name: 'plan-context',
     relPath: '.agents/scripts/plan-context.js',
@@ -24,9 +18,9 @@ const SCRIPTS = [
   {
     name: 'plan-persist',
     relPath: '.agents/scripts/plan-persist.js',
-    // v2 Stage 3: flat Story CLI — flags only need to clear parseArgs so
-    // config validation runs before any file/provider I/O. Story #4542 retired
-    // `--risk-verdict`; `--stories` alone satisfies the usage guard.
+    // flags only need to clear parseArgs so
+    // config validation runs before any file/provider I/O.
+    // `--stories` alone satisfies the usage guard.
     args: ['--stories', 'stories.json'],
   },
 ];
@@ -35,7 +29,7 @@ function buildInvalidFixture() {
   const raw = JSON.parse(
     fs.readFileSync(path.join(PROJECT_ROOT, '.agentrc.json'), 'utf8'),
   );
-  // Post-reshape: force a validation failure by adding an unknown top-level
+  // force a validation failure by adding an unknown top-level
   // key (additionalProperties: false on the new schema rejects this).
   raw.unknownTopLevel = true;
   return raw;

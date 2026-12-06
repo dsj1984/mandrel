@@ -1,17 +1,3 @@
-/**
- * Unit tests for `security-review.js` — Story #2871.
- *
- * Verifies:
- *   - Probe failure throws the canonical remediation Error (the
- *     chain treats it as a skip when entry is `optional: true`).
- *   - JSON output parses into canonical Finding[] with severity
- *     mapping.
- *   - Non-JSON output collapses to a single advisory suggestion
- *     (no false high-risk; no chain halt).
- *   - The provider NEVER posts to GitHub — it returns findings
- *     and the orchestrator owns persistence.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

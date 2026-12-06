@@ -265,7 +265,6 @@ describe('renderTransitionMessage', () => {
       toState: 'agent::done',
     });
     assert.ok(msg.endsWith('xxxxxxxx'));
-    // Title slice cap is 80 chars.
     assert.ok(msg.length <= `story #5 · → \`agent::done\` — `.length + 80);
   });
 });

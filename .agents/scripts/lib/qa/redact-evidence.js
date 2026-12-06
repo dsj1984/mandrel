@@ -23,14 +23,9 @@ const PLACEHOLDERS = Object.freeze({
 /**
  * Must appear as a whole `_`/`.`/`-` segment of the cookie name, so
  * `connect.sid` matches but `author` or `tokenize` do not.
- *
- * @type {string}
  */
 const SESSION_WORDS = 'session|sessionid|sid|auth|token|jsessionid|csrf|xsrf';
 
-/**
- * @returns {RegExp}
- */
 function buildCookiePattern() {
   const segment = '[A-Za-z0-9]+';
   const sessionSegment = `(?:${SESSION_WORDS})`;
@@ -43,9 +38,6 @@ function buildCookiePattern() {
 /**
  * Confirms 13–19 digits after the loose match, so a longer numeric id is
  * never partially masked.
- *
- * @param {string} candidate
- * @returns {boolean}
  */
 function isCreditCard(candidate) {
   const digits = candidate.replace(/[ -]/g, '');
@@ -111,10 +103,6 @@ const RULES = Object.freeze([
 /**
  * Non-string input returns '' so a secret-bearing object is never
  * stringified.
- *
- * @param {unknown} evidence Raw captured evidence text.
- * @returns {string} Redacted evidence (or the original string when no rule
- *   matched).
  */
 export function redactEvidence(evidence) {
   if (typeof evidence !== 'string') {

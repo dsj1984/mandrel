@@ -1,25 +1,8 @@
 /**
- * deliver-run.test.js — Story #5345.
- *
  * `deliver-run.js` is the multi-Story delivery beat: tick, dispatch prompts,
  * run ledger, close commands. The tests drive the real beat over an injected
  * probe, so the scheduling kernel, the ledger round-trip and the prompt writer
  * are all exercised together — only the GitHub read is stubbed.
- *
- * Covered:
- *   - AC-1: one beat, one compact envelope; exit codes 2 / 3 / 4 preserved
- *   - AC-2: a repeat beat withholds what the ledger recorded, with no
- *     --dispatched from the caller
- *   - AC-3: a dispatch prompt per ready Story, carrying id, docs digest path,
- *     checklist path and the change-set discipline
- *   - AC-4: --merge-watch-mode async on a multi-Story run, absent on N=1
- *
- * Story #5608 adds the resume effort: each ready entry carries `effort` from
- * the Story's local prior blocks, and every close carries the worker flags.
- *
- * Story #5363 adds the stalled-dispatch report: a ledgered id live state still
- * reports as `agent::ready` is named in the envelope with its recovery, is
- * still withheld, and never changes the ready set.
  */
 
 import assert from 'node:assert/strict';
@@ -133,10 +116,6 @@ const beat = async (probed, overrides = {}, deps = {}) =>
     deps,
   );
 
-// ---------------------------------------------------------------------------
-// AC-1 — one beat, one envelope
-// ---------------------------------------------------------------------------
-
 describe('deliver-run — one beat, one envelope (AC-1)', () => {
   it('lists each ready Story with its dispatch prompt path', async () => {
     const { envelope, exitCode } = await beat(
@@ -249,10 +228,6 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-2 — the run ledger replaces --dispatched
-// ---------------------------------------------------------------------------
-
 describe('deliver-run — the run ledger (AC-2)', () => {
   it('withholds on a repeat beat with no --dispatched from the caller', async () => {
     const cwd = makeTempDir('deliver-run-');
@@ -303,10 +278,6 @@ describe('deliver-run — the run ledger (AC-2)', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// The session title follows the run's stage transitions
-// ---------------------------------------------------------------------------
 
 describe('deliver-run — stage-transition session titles', () => {
   const TITLE = 'node .agents/scripts/session-title.js --event';
@@ -406,10 +377,6 @@ describe('deliver-run — stage-transition session titles', () => {
     assert.strictEqual(envelope.sessionTitle, `${TITLE} landing --ids 101`);
   });
 });
-
-// ---------------------------------------------------------------------------
-// AC-3 — the dispatch prompt
-// ---------------------------------------------------------------------------
 
 describe('deliver-run — the dispatch prompt (AC-3)', () => {
   it('carries the Story id, the digest path and the change-set discipline', async () => {
@@ -539,10 +506,6 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-4 — the close command
-// ---------------------------------------------------------------------------
-
 describe('deliver-run — the close command (AC-4)', () => {
   it('adds --merge-watch-mode async on a multi-Story run', async () => {
     const { envelope } = await beat(
@@ -601,10 +564,6 @@ describe('deliver-run — the close command (AC-4)', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5519 — the close command carries the dispatched worker's model
-// ---------------------------------------------------------------------------
 
 describe('deliver-run — the worker model on the close command (#5519)', () => {
   it('a multi-Story close carries the resolved story-worker model', async () => {
@@ -711,10 +670,6 @@ describe('deliver-run — the worker model on the close command (#5519)', () => 
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5363 — the stalled-dispatch report
-// ---------------------------------------------------------------------------
 
 describe('deliver-run — a dispatch that never reached init (#5363)', () => {
   it('names a ledgered id live state still reports as agent::ready', async () => {
@@ -837,10 +792,6 @@ describe('deliver-run — a dispatch that never reached init (#5363)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// id parsing
-// ---------------------------------------------------------------------------
-
 describe('deliver-run — id resolution', () => {
   it('expands ranges in --stories and --handoff', () => {
     const { ids, handoffIds, error } = resolveRunIds({
@@ -858,10 +809,6 @@ describe('deliver-run — id resolution', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CLI surface
-// ---------------------------------------------------------------------------
-
 describe('deliver-run — CLI', () => {
   it('prints usage for --help without ticking', () => {
     const out = spawnSync(process.execPath, [CLI, '--help'], {
@@ -874,8 +821,7 @@ describe('deliver-run — CLI', () => {
   });
 
   it('leaves --help to the CLI bootstrap, which never reaches main (AC-7)', () => {
-    // `runAsCli` intercepts --help/-h before `main` runs, so declaring a
-    // `help` option in the beat's own parseArgs was a flag nothing read.
+    // `runAsCli` intercepts --help/-h before `main` runs
     const short = spawnSync(process.execPath, [CLI, '-h'], {
       encoding: 'utf8',
     });
@@ -951,8 +897,6 @@ describe('deliver-run — the resume effort on each ready entry (#5608)', () => 
   });
 });
 
-// confirm[]: closed Stories still owing agent::done
-
 describe('deliver-run — confirm[] (Story #5705)', () => {
   it('renders a confirm-merge command per closed Story missing agent::done', async () => {
     const { envelope, exitCode } = await beat(
@@ -1027,10 +971,6 @@ describe('deliver-run — confirm[] (Story #5705)', () => {
     assert.deepEqual(envelope.confirm, []);
   });
 });
-
-// ---------------------------------------------------------------------------
-// A blocked sibling pauses the run only once nothing else can move
-// ---------------------------------------------------------------------------
 
 describe('deliver-run — a blocked sibling does not stop the run', () => {
   const BLOCKED = { labels: ['agent::blocked'] };

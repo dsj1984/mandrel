@@ -37,9 +37,6 @@ function unwrapInlineCode(value) {
  * Delegates to the canonical normaliser so this parser never knows a narrower
  * vocabulary than the pipeline. Returns `null` (not `info`) for no severity,
  * so {@link deriveSeverity} can tell "no severity" from "said `info`".
- *
- * @param {unknown} token
- * @returns {string|null}
  */
 function normaliseSeverity(token) {
   if (typeof token !== 'string') return null;
@@ -72,9 +69,6 @@ function deriveDimension(fields, fallbackDimension) {
 /**
  * Strip wrapping quotes/brackets, trailing punctuation, and a `Location:`
  * anchor (`:line`, `:line:col`, `:start-end`) from a raw token.
- *
- * @param {string} raw
- * @returns {string}
  */
 function stripTokenDecoration(raw) {
   return raw
@@ -84,13 +78,6 @@ function stripTokenDecoration(raw) {
     .replace(/:\d+(?:-\d+)?(?::\d+)?$/, '');
 }
 
-/**
- * Drop the `repoRoot` prefix (either separator) from a token, if present.
- *
- * @param {string} token
- * @param {string} [repoRoot]
- * @returns {string}
- */
 function relativiseToRoot(token, repoRoot) {
   if (typeof repoRoot !== 'string' || repoRoot.length === 0) return token;
   for (const sep of ['/', '\\']) {
@@ -119,10 +106,7 @@ function isAcceptedShape(token, requireSeparator) {
  * structured fields; `requireSeparator` rejects it in prose, where it is more
  * likely a word.
  *
- * @param {string} raw
- * @param {string} [repoRoot] Absolute tokens beneath it are relativised.
  * @param {{ requireSeparator?: boolean }} [options]
- * @returns {string|null}
  */
 function normalisePathToken(raw, repoRoot, { requireSeparator = false } = {}) {
   if (typeof raw !== 'string') return null;
@@ -146,10 +130,7 @@ function deriveTitleFile(title, repoRoot) {
 }
 
 /**
- * `Location:` paths with `:line` suffixes and backticks stripped.
- *
  * @param {Record<string, string>} fields
- * @returns {string[]}
  */
 function deriveLocationFiles(fields, repoRoot) {
   const raw = fields.location;
@@ -167,19 +148,12 @@ function deriveLocationFiles(fields, repoRoot) {
 /**
  * A field label made only of `/`-joined severity-axis names (`Impact /
  * Severity`) is the severity field.
- *
- * @param {string} key — a lower-cased field label.
- * @returns {boolean}
  */
 function isSeverityKey(key) {
   const parts = key.split('/').map((part) => part.trim());
   return parts.every((part) => SEVERITY_AXIS.has(part));
 }
 
-/**
- * @param {string} line
- * @returns {boolean}
- */
 function isSeverityLine(line) {
   const m = KEY_LINE.exec(line);
   return Boolean(m) && isSeverityKey(m[1].trim().toLowerCase());
@@ -266,7 +240,6 @@ function splitFindingBlocks(reportText) {
 
 /**
  * @param {{ bodyLines: string[] }} block
- * @returns {boolean}
  */
 function carriesSeverity(block) {
   return block.bodyLines.some(isSeverityLine);
@@ -274,7 +247,6 @@ function carriesSeverity(block) {
 
 /**
  * @param {{ bodyLines: string[] }} block
- * @returns {boolean}
  */
 function carriesFieldBullet(block) {
   return block.bodyLines.some((line) => KEY_LINE.test(line));
@@ -285,7 +257,6 @@ function carriesFieldBullet(block) {
  * never a finding, or an unattended sweep files an empty Story.
  *
  * @param {{ bodyLines: string[] }} block
- * @returns {boolean}
  */
 function isEmptyBlock(block) {
   return !carriesSeverity(block) && !carriesFieldBullet(block);
@@ -299,7 +270,6 @@ function isEmptyBlock(block) {
  *
  * @param {{ title: string, bodyLines: string[] }} parent
  * @param {Array<{ title: string, bodyLines: string[] }>} children
- * @returns {boolean}
  */
 function isGroupingHeader(parent, children) {
   if (!isEmptyBlock(parent)) return false;
@@ -348,7 +318,6 @@ function foldGroupingHeaders(blocks) {
 }
 
 /**
- * @param {string} markdown
  * @returns {{ start: number, end: number }|null} character offsets.
  */
 function executiveSummaryRange(markdown) {
@@ -368,7 +337,6 @@ function executiveSummaryRange(markdown) {
  * since adopting either would make the cross-check arbitrary. `Info` is never
  * counted.
  *
- * @param {string} markdown
  * @returns {{ tally: {critical:number,high:number,medium:number,low:number}|null,
  *   matches: string[], duplicate: boolean }}
  */
@@ -495,7 +463,6 @@ export function parseAuditReport({ markdown, sourceReport, repoRoot }) {
  * Heading blocks outside `## Detailed Findings` that carry a severity bullet —
  * a finding the parser would silently drop. Fenced code is skipped.
  *
- * @param {string} markdown
  * @returns {Array<{ title: string, section: string }>}
  */
 export function findingBlocksOutsideSection(markdown) {

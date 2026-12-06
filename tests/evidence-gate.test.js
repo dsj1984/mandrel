@@ -84,7 +84,7 @@ test('parseWrapperArgs() defaults --standalone to false', () => {
 });
 
 /**
- * Story #5278 — the credit survives close's own base-sync.
+ * The credit survives close's own base-sync.
  *
  * The worker deposits `lint` / `typecheck` evidence before the push. Close
  * then fast-forwards the Story branch from `origin/main` and runs the gates.

@@ -86,7 +86,7 @@ describe('resolveWorktreeEnabled', () => {
     );
   });
 
-  // Story #5357 — the concurrency clamp in `stories-wave-tick.js` keys off
+  // The concurrency clamp in `stories-wave-tick.js` keys off
   // this helper's result, so the difference between "the operator disabled
   // isolation" and "the config never mentioned it" is now load-bearing for
   // something other than worktree creation: the first must clamp a run to one
@@ -162,7 +162,6 @@ describe('resolveSessionId', () => {
       CLAUDE_CODE_REMOTE_SESSION_ID: '!@#$%^&*()',
     });
     assert.match(id, /^[a-z0-9]{1,12}$/);
-    // Must not be the empty-sanitised remote value
     assert.notEqual(id, '');
   });
 

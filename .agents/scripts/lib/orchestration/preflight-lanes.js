@@ -26,9 +26,6 @@ const MISS_REASONS = Object.freeze({
 /**
  * The lane count to run, or `null` for the serial loop. Above 1 but
  * unbounded by admission, one progress line names why it stays serial.
- *
- * @param {object} ctx
- * @returns {number|null}
  */
 export function requestedLanes(ctx) {
   const n = ctx.config?.delivery?.execution?.preflightConcurrency ?? 1;
@@ -52,7 +49,6 @@ function serialReason(ctx) {
   return null;
 }
 
-/** A deposited close gate close itself runs in its independent bucket. */
 function isLaneEligible(check) {
   return Boolean(check.deposit) && isIndependentGate(check.key);
 }
@@ -62,9 +58,6 @@ function isLaneEligible(check) {
  * aborts a sibling; a check an admitted lane could not admit returns to the
  * queue in check order and that lane retires.
  *
- * @param {object} ctx
- * @param {object[]} checks
- * @param {number} requested
  * @param {(check: object, env?: object) => Promise<object|null>} runCheck
  * @returns {Promise<{ findings: object[], admitted: string[] }>}
  */
@@ -146,7 +139,6 @@ async function admitAndRun(ctx, check, runCheck) {
   return typeof out === 'number' ? exitMiss(out) : out;
 }
 
-/** Close's argv for `check`, admitted with no wait. */
 function admissionOptions(ctx, check) {
   return {
     argv: [check.deposit.cmd, ...check.deposit.args],
@@ -158,7 +150,6 @@ function admissionOptions(ctx, check) {
   };
 }
 
-/** Run `check` inside the reservation, flagging its own throw on `crash`. */
 function guardedRun(ctx, check, runCheck, crash) {
   return async ({ env }) => {
     try {
@@ -182,10 +173,6 @@ function exitMiss(out) {
   };
 }
 
-/**
- * Re-record a passed deposit two overlapping `evidence-gate.js` writes may
- * have lost, hashed as close hashes it; best-effort, like `carryCredit`.
- */
 function reconcileDeposit(ctx, check) {
   const configHash = hashCommandConfig({ ...check.deposit, cwd: ctx.cwd });
   const opts = { cwd: ctx.evidenceCwd, standalone: true };

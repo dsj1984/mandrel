@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// bin/mandrel.js — mandrel CLI entry point
 
 /**
  * Allowlist dispatcher: only SUBCOMMANDS entries load, and unknown flags are
@@ -13,9 +12,6 @@ import { SUBCOMMANDS } from '../lib/cli/subcommands.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-/**
- * @returns {string}
- */
 function installedVersion() {
   const req = createRequire(import.meta.url);
   const manifest = req('../package.json');
@@ -40,10 +36,6 @@ function printHelp(write = (s) => process.stdout.write(s)) {
   write(lines.join(''));
 }
 
-/**
- * @param {string} input
- * @returns {string | undefined}
- */
 function suggest(input) {
   for (const name of SUBCOMMANDS.keys()) {
     if (levenshtein(input, name) <= 2) return name;
@@ -53,10 +45,6 @@ function suggest(input) {
 
 /**
  * Edit distance; returns 4 early when lengths differ by more than 3.
- *
- * @param {string} a
- * @param {string} b
- * @returns {number}
  */
 function levenshtein(a, b) {
   if (a === b) return 0;
@@ -81,11 +69,6 @@ const UNIVERSAL_FLAGS = new Set(['--help', '-h']);
 
 /**
  * Only flag names are checked (`--flag=value` is split).
- *
- * @param {string} subName
- * @param {string[]} knownFlags
- * @param {string[]} argv
- * @returns {string | null}
  */
 function findUnknownFlag(subName, knownFlags, argv) {
   for (const arg of argv) {

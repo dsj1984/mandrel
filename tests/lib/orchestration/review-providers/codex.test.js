@@ -1,23 +1,3 @@
-/**
- * Unit tests for the Codex ReviewProvider adapter.
- *
- * Story #2830 (Epic #2815) — verifies:
- *   - Probe failure throws a hard-fail Error naming both remediations
- *     (install the Codex CLI + `codex login`, or set provider: native).
- *   - The probe runs `codex --version`; the default invoke spawns
- *     `codex exec` (read-only sandbox, ephemeral, output schema, last
- *     message under the tempRoot) and never `claude`.
- *   - Probe success returns a provider whose `runReview` is an async fn.
- *   - The Codex severity vocabulary maps onto the canonical
- *     {critical, high, medium, suggestion} enum (table-driven).
- *   - parseCodexFindings accepts bare-array, {findings: []}, and
- *     enveloped (`result` / `data`) shapes; drops entries lacking
- *     title or body; preserves file/line/category when present.
- *   - runReview surfaces a non-zero exit from the invoker as an Error
- *     and rejects invalid input shapes with TypeError.
- *   - Adapter does NOT call any GitHub provider method.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -109,7 +89,6 @@ test('defaultProbeCodexCommand: a spawn throw reads as absent (no crash)', () =>
 
 test('mapCodexSeverity: table-driven coverage of the Codex severity vocabulary', () => {
   const cases = [
-    // [input, expectedCanonicalSeverity]
     ['blocker', 'critical'],
     ['BLOCKER', 'critical'],
     ['critical', 'critical'],

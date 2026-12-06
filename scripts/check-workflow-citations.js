@@ -34,7 +34,6 @@ import process from 'node:process';
 import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 import { toPosix } from '../.agents/scripts/lib/util/paths.js';
 
-/** Default workflow root, relative to the repository root. */
 const DEFAULT_ROOT = path.join('.agents', 'workflows');
 
 /**
@@ -45,9 +44,6 @@ const DEFAULT_ROOT = path.join('.agents', 'workflows');
 const CITATION_RE = /#\d{3,5}\b/g;
 
 /**
- * Parse argv. Exported so unit tests can pin the parser.
- *
- * @param {string[]} argv
  * @returns {{ rootPath: string | null, json: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -65,13 +61,6 @@ export function parseArgv(argv = []) {
   return out;
 }
 
-/**
- * Recursively collect `.md` files under `rootDir`. Returns absolute paths,
- * sorted for determinism.
- *
- * @param {string} rootDir
- * @returns {string[]}
- */
 export function collectMarkdownFiles(rootDir) {
   const out = [];
   const walk = (dir) => {
@@ -91,12 +80,6 @@ export function collectMarkdownFiles(rootDir) {
   return out.sort();
 }
 
-/**
- * Pure helper: count citations in source text.
- *
- * @param {string} source
- * @returns {number}
- */
 export function countCitations(source) {
   return (String(source ?? '').match(CITATION_RE) ?? []).length;
 }
@@ -106,8 +89,6 @@ export function countCitations(source) {
  * the report serializes identically on every platform. Files with zero
  * citations are omitted — the report names where the tax lives.
  *
- * @param {string[]} files absolute paths
- * @param {string} cwd
  * @param {{ readFile?: (p: string) => string }} [opts]
  * @returns {{ total: number, files: Array<{ path: string, count: number }> }}
  */
@@ -133,12 +114,7 @@ export function tallyCitations(files, cwd, { readFile } = {}) {
 }
 
 /**
- * Pure helper: render the human-readable report — one line per file that
- * carries a citation, then the total. No `+` / `-` ratchet vocabulary: there
- * is nothing to regress against.
- *
  * @param {{ total: number, files: Array<{ path: string, count: number }> }} tally
- * @returns {string}
  */
 export function renderReport(tally) {
   const lines = tally.files.map((row) => `  ${row.path}: ${row.count}`);
@@ -149,16 +125,12 @@ export function renderReport(tally) {
 }
 
 /**
- * Top-level CLI entry. Exported so tests can drive the pipeline against a
- * tmpdir fixture corpus.
- *
  * @param {{
  *   argv?: string[],
  *   cwd?: string,
  *   stdout?: { write: (s: string) => void },
  *   stderr?: { write: (s: string) => void },
  * }} [opts]
- * @returns {Promise<number>} always 0 — this is a report, not a gate
  */
 export async function runCli({
   argv = process.argv.slice(2),

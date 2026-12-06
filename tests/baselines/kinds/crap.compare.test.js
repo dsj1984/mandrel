@@ -6,12 +6,6 @@ import { resolveIncrementalContext } from '../../../.agents/scripts/lib/crap-bas
 /**
  * The per-file baseline index, read through its production door.
  *
- * `indexBaselineRowsByFile` / `methodIdentityKey` became module-local when
- * Story #5002 folded `crap-baseline-index.js` into `crap-baseline-join.js` —
- * both callers now live inside that module, so exporting them would have left
- * two entry points nothing in production reaches.
- * `resolveIncrementalContext` is the one that does.
- *
  * @param {Array<object>|undefined} baselineRows
  * @returns {Map<string, Map<string, object>>}
  */
@@ -19,11 +13,8 @@ function indexBaselineRowsByFile(baselineRows) {
   return resolveIncrementalContext({ baselineRows }).baselineByFile;
 }
 
-// ---------------------------------------------------------------------------
-// crap.compare.test.js — pure compare(head, base) for the CRAP kind
-// (Story #1961 / Task #1966). Higher CRAP is worse. Rows are keyed by
+// Higher CRAP is worse. Rows are keyed by
 // `path::method` — no line number reaches the persisted identity.
-// ---------------------------------------------------------------------------
 
 function row(path, method, _startLine, crap) {
   return { path, method, crap };
@@ -149,7 +140,7 @@ describe('kinds/crap.compare()', () => {
   });
 });
 
-// Story #4981 — the incremental-coverage join reuses this method-identity
+// The incremental-coverage join reuses this method-identity
 // half-key (the row identity minus the file component) rather than reinventing
 // file diffing or a second identity scheme.
 describe('the per-file baseline index (Story #4981, folded by #5002)', () => {

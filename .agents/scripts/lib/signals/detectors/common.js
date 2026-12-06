@@ -1,22 +1,9 @@
-/**
- * detectors/common.js — shared predicates for the signals layer.
- */
-
-/**
- * The canonical numeric-id guard for signal writers and readers.
- *
- * @param {unknown} v
- * @returns {boolean}
- */
 export function isPositiveInt(v) {
   return Number.isInteger(v) && v > 0;
 }
 
 /**
  * `emitter.tool` is canonical; `details.tool` is accepted defensively.
- *
- * @param {object} rec
- * @returns {string|null}
  */
 export function extractTool(rec) {
   if (typeof rec?.emitter?.tool === 'string' && rec.emitter.tool.length > 0) {

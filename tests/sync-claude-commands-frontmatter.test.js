@@ -1,6 +1,5 @@
 /**
- * sync-claude-commands flat projection (Story #1324, Epic #1185; trimmed in
- * Story #2590; plugin cutover #3576 reverted back to flat /<name> commands).
+ * sync-claude-commands flat projection.
  *
  * The writer projects each top-level workflow into a flat `.claude/commands/`
  * tree so it is invocable as a bare `/<name>` slash command (no plugin, no
@@ -80,8 +79,6 @@ test('sync-claude-commands: preserves dispatchModel verbatim in the command', ()
       run.commands['fixture-dispatch.md'],
       'expected fixture-dispatch.md',
     );
-    // Frontmatter stays on line 1; the header is injected after the closing
-    // `---`, and the frontmatter survives byte-for-byte.
     assert.ok(
       run.commands['fixture-dispatch.md'].startsWith('---\n'),
       'frontmatter must lead the file so Claude Code parses it',
@@ -170,7 +167,6 @@ test('sync-claude-commands: excludes the helpers/ subdirectory', () => {
     fs.mkdirSync(helpers, { recursive: true });
     fs.mkdirSync(dest, { recursive: true });
     fs.writeFileSync(path.join(src, 'top-level.md'), source, 'utf8');
-    // A helper module lives under helpers/ — it must NOT become a command.
     fs.writeFileSync(path.join(helpers, 'a-helper.md'), source, 'utf8');
     const result = runProjection(syncClaudeCommands, {
       projectRoot: tmp,
@@ -216,7 +212,6 @@ test('sync-claude-commands: re-running is idempotent (no churn)', () => {
       after2,
       'second run leaves the command byte-identical',
     );
-    // The second run reports zero newly-synced files.
     assert.match(second.stdout, /0 file\(s\) synced/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -246,7 +241,6 @@ test('sync-claude-commands: frontmatter `command: false` excludes the workflow a
     '',
   ].join('\n');
 
-  // First run: only the included workflow projects.
   const run = runSyncWith({
     'excluded-lens.md': excluded,
     'included.md': included,

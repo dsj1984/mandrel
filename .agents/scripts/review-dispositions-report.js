@@ -30,10 +30,8 @@ const USAGE = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** @param {number|null} r */
 const pct = (r) => (r === null ? '-' : `${(r * 100).toFixed(1)}%`);
 
-/** @param {string} label @param {Record<string, object>} groups */
 function renderTable(label, groups) {
   const header = [label, 'total', ...DISPOSITIONS, 'precision', 'false-blk'];
   const rows = Object.entries(groups).map(([key, t]) => [
@@ -46,7 +44,6 @@ function renderTable(label, groups) {
   return alignRows([header, ...rows]).join('\n');
 }
 
-/** @param {string[][]} rows @returns {string[]} space-padded columns. */
 export function alignRows(rows) {
   const widths = [];
   for (const row of rows) {
@@ -63,7 +60,6 @@ export function alignRows(rows) {
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   stdout?: { write: (s: string) => void },

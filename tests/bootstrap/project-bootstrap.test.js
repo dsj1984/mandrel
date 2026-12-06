@@ -1,6 +1,4 @@
 /**
- * project-bootstrap.test — Story #2074
- *
  * Exercises the per-step helpers in
  * `.agents/scripts/lib/bootstrap/project-bootstrap.js` against a tmp
  * project tree. Each helper must be idempotent: running it twice with
@@ -123,7 +121,7 @@ describe('ensurePackageJson', () => {
     assert.equal(pkg.scripts['sync:commands'], SYNC_COMMAND);
     assert.equal(pkg.scripts['sync:agents'], SYNC_AGENTS_COMMAND);
     // Both projections run on prepare — command tree AND role-scoped agents —
-    // behind the container guard (Story #5581).
+    // behind the container guard.
     assert.equal(pkg.scripts.prepare, PREPARE_COMMAND);
     assert.ok(pkg.scripts.prepare.includes(SYNC_COMMAND));
     assert.ok(pkg.scripts.prepare.includes(SYNC_AGENTS_COMMAND));
@@ -159,7 +157,7 @@ describe('ensurePackageJson', () => {
   });
 
   it('never seeds framework runtime deps into the consumer manifest', async () => {
-    // Story #3466: the dependency-merge loop was removed — framework deps
+    // Framework deps
     // arrive transitively via mandrel, so bootstrap must leave the
     // consumer manifest's dependency surface entirely untouched.
     const outcome = await ensurePackageJson({ projectRoot: tmpRoot });
@@ -265,10 +263,8 @@ describe('ensureGitignore', () => {
     assert.equal(outcome.env, 'added');
     assert.equal(outcome.installLedger, 'added');
     const body = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
-    // The flat .claude/commands/ tree is the ignored generated path.
     assert.ok(body.includes('.claude/commands/'));
     assert.ok(body.includes('.mcp.json'));
-    // Story #3894: .env (secrets) and the install ledger are now ignored.
     assert.ok(/^\.env$/m.test(body));
     assert.ok(body.includes(LEDGER_RELATIVE_PATH));
   });
@@ -294,7 +290,6 @@ describe('ensureGitignore', () => {
     for (const key of Object.keys(GITIGNORE_BLOCKS)) {
       assert.equal(second[key], 'already-present');
     }
-    // Exactly one occurrence of each ignored path.
     assert.equal((after.match(/^\.env$/gm) ?? []).length, 1);
     assert.equal((after.match(/^\.mcp\.json$/gm) ?? []).length, 1);
   });
@@ -439,9 +434,6 @@ describe('ensureAgentrc', () => {
     assert.equal(seeded.project.baseBranch, 'trunk');
   });
 
-  // Story #3700 — a flag/env-supplied `@`-prefixed handle, after the
-  // bootstrap's `normalizeHandleAnswer`, seeds a single-`@` value (not `@@me`)
-  // and a second seed run is a no-op (operator wins).
   it('seeds a single-@ handle from an @-prefixed answer and is idempotent', async () => {
     const fakeAgentRoot = path.join(tmpRoot, '.agents');
     writeFile(
@@ -471,7 +463,6 @@ describe('ensureAgentrc', () => {
     const seeded = readJson(path.join(tmpRoot, '.agentrc.json'));
     assert.equal(seeded.github.operatorHandle, '@me');
 
-    // Second run: the file already exists → no-op, no double-@ accumulation.
     const before = fs.readFileSync(path.join(tmpRoot, '.agentrc.json'), 'utf8');
     const second = await ensureAgentrc({
       projectRoot: tmpRoot,
@@ -490,18 +481,15 @@ describe('parity phase — command:false workflows', () => {
   function seed({ commandFalse = true, withCommand = true } = {}) {
     const wf = path.join(tmpRoot, '.agents', 'workflows');
     const cmd = path.join(tmpRoot, '.claude', 'commands');
-    // A normal projectable workflow + its generated command.
     writeFile(
       path.join(wf, 'plan.md'),
       '---\ndescription: Plan\n---\n# Plan\n',
     );
     writeFile(path.join(cmd, 'plan.md'), '# Plan\n');
-    // A lens workflow that declines a command via frontmatter.
     writeFile(
       path.join(wf, 'audit-security.md'),
       `---\ndescription: Security lens\n${commandFalse ? 'command: false\n' : ''}---\n# Security\n`,
     );
-    // Optionally give it a command too (the caller controls the failing case).
     if (withCommand) {
       writeFile(path.join(cmd, 'audit-security.md'), '# Security\n');
     }
@@ -527,7 +515,6 @@ describe('parity phase — command:false workflows', () => {
     // Guard against over-correcting: a normal workflow with no command is a
     // real drift the check must keep catching.
     seed({ commandFalse: false, withCommand: false });
-    // Parity is fatal: the drift aborts the pipeline, naming the workflow.
     await assert.rejects(
       runPhase('parity', { projectRoot: tmpRoot }),
       /Parity check failed — workflows missing commands: audit-security;/,

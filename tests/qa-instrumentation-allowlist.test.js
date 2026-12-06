@@ -7,12 +7,12 @@ import {
 } from '../.agents/scripts/lib/qa/console-allowlist.js';
 
 /**
- * Story #3295 — console-allowlist instrumentation filter.
+ * Console-allowlist instrumentation filter.
  *
- * The QA harness (Epic #3214) captures per-surface console messages and turns
+ * The QA harness captures per-surface console messages and turns
  * non-allowlisted console errors into structured findings while suppressing
  * benign noise matched by `qa.consoleAllowlist`. These tests pin the two
- * load-bearing behaviours from the Story's acceptance criteria:
+ * load-bearing behaviours:
  *
  *   1. a console error not matched by any allowlist pattern → a finding;
  *   2. a console message matched by an allowlist pattern → suppressed.

@@ -27,7 +27,6 @@ const NAME_ALTERNATIVES = [
   '[A-Z0-9_]+_(?:ALLOWLIST|ALLOW_LIST|EXEMPT(?:ED|IONS?)?|EXCEPTIONS|WAIVERS?|GRANDFATHERED|QUARANTINED?)',
 ].map(group);
 
-/** Cheap whole-file prefilter. */
 const NAME_RE = new RegExp(NAME_ALTERNATIVES.join('|'));
 const EXACT_NAME_RE = new RegExp(
   ['^(?:', NAME_ALTERNATIVES.join('|'), ')$'].join(''),
@@ -38,11 +37,6 @@ const DECL_RE =
 const ENTRY_RE = /(['"])((?:(?!\1).)+)\1/g;
 const PATH_LIKE_RE = /^[\w.@-]+(?:\/[\w.@-]+)+\.[A-Za-z0-9]+$/;
 
-/**
- * @param {string[]} lines
- * @param {number} start - index of the declaration line.
- * @returns {number} index of the line closing the literal.
- */
 function literalEnd(lines, start) {
   let depth = 0;
   for (let i = start; i < lines.length; i += 1) {
@@ -56,7 +50,6 @@ function literalEnd(lines, start) {
 
 const COMMENT_LINE_RE = /^(?:\/\/|\/\*|\*)/;
 
-/** The contiguous comment block directly above the declaration line. */
 function docComment(lines, declIndex) {
   const block = [];
   for (

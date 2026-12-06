@@ -1,6 +1,6 @@
 /**
- * Story #5637 — an explicit `project.commands.typecheck: null` disables the
- * close `typecheck` gate as a reported skip; absent or malformed config keeps
+ * An explicit `project.commands.typecheck: null` disables the close
+ * `typecheck` gate as a reported skip; absent or malformed config keeps
  * the `npm run typecheck` fallback. Tier: unit, every seam injected.
  */
 

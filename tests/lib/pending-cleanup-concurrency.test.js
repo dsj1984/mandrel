@@ -1,5 +1,5 @@
 /**
- * Story #5112 — the pending-cleanup manifest under concurrent writers.
+ * The pending-cleanup manifest under concurrent writers.
  *
  * `recordPendingCleanup` (close reap) and `drainPendingCleanup` (plan boot)
  * run in different sessions against one file. The drain holds its snapshot
@@ -37,7 +37,6 @@ let worktreeRoot;
  */
 const MANIFEST_LOCK = '.pending-cleanup.lock';
 
-/** Lockfiles currently sitting in the worktree root. */
 function strayLocks() {
   return fs.readdirSync(worktreeRoot).filter((n) => n.endsWith('.lock'));
 }

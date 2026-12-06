@@ -1,9 +1,3 @@
-/**
- * Base-branch resolution and the repair-then-validate pass for plan persist.
- *
- * @module lib/orchestration/plan-persist/persist-helpers
- */
-
 import { gitSpawn, pathExistsAtBase } from '../../git-utils.js';
 import { validateTaskBodies } from '../task-body-validator.js';
 import { validateAndNormalizeTickets } from '../ticket-validator.js';
@@ -11,22 +5,10 @@ import { normalizeAcceptanceHandles } from './acceptance-handle-repair.js';
 import { repairChangeEntries } from './changes-repair.js';
 import { addModuleMockFlags } from './verify-flag-repair.js';
 
-/**
- * Reads `project.baseBranch` from resolved config; flat `baseBranch` serves
- * legacy settings-bag callers.
- *
- * @param {object} [config]
- * @returns {string}
- */
 export function resolveBaseBranchRef(config) {
   return config?.project?.baseBranch ?? config?.baseBranch ?? 'main';
 }
 
-/**
- * @param {string} ref
- * @param {string} cwd
- * @returns {boolean}
- */
 function refResolves(ref, cwd) {
   return (
     gitSpawn(cwd, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`)
@@ -40,7 +22,6 @@ function refResolves(ref, cwd) {
  * absent (a shallow checkout has neither).
  *
  * @param {{ baseBranch: string, cwd?: string }} opts
- * @returns {string|null}
  */
 function resolveProbeRef({ baseBranch, cwd }) {
   const repo = cwd ?? process.cwd();
@@ -60,11 +41,6 @@ function makeExistsAtBase({ baseBranchRef, cwd, gitRunner }) {
   return (path) => Boolean(runner({ baseBranchRef, path, cwd }));
 }
 
-/**
- * @param {string} baseBranch
- * @param {string|null} baseBranchRef
- * @returns {string[]}
- */
 function probeSkipWarnings(baseBranch, baseBranchRef) {
   if (baseBranchRef !== null) return [];
   return [
@@ -75,7 +51,6 @@ function probeSkipWarnings(baseBranch, baseBranchRef) {
 }
 
 /**
- * @param {object[]} validated
  * @param {Record<string, unknown>} extras
  */
 function defineHidden(validated, extras) {
@@ -92,7 +67,6 @@ function defineHidden(validated, extras) {
 /**
  * @param {object[]} tickets Mutated in place.
  * @param {{ baseBranchRef: string|null, cwd?: string, gitRunner?: Function }} opts
- * @returns {object[]}
  */
 function repairTickets(tickets, opts) {
   return [
@@ -107,7 +81,6 @@ function repairTickets(tickets, opts) {
  * `repairs`), then validate.
  *
  * @param {object[]} tickets Mutated in place.
- * @param {object} config
  * @param {{ cwd?: string, gitRunner?: Function }} [opts]
  * @returns {object[] & { findings: object[], errors: string[], warnings: string[], normalizations: object[], repairs: object[], probeRef: string|null }}
  */

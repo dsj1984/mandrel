@@ -1,7 +1,5 @@
 /* node:coverage ignore file -- AJV schema declaration (data-as-code); MI < 70 is inherent to large flat schema literals, no business logic to test */
 
-// delivery.* sub-schemas of AGENTRC_SCHEMA.
-
 import { ACCEPTANCE_EVAL_DEFAULTS } from './config/acceptance-eval.js';
 import {
   AGENT_MODEL_PATTERN,

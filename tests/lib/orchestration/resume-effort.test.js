@@ -1,6 +1,4 @@
 /**
- * resume-effort.test.js — Story #5608.
- *
  * The prior-block counter reads the Story's local signals stream through the
  * same emitter the ticket transition uses, and the ladder maps the count to
  * the Agent tool's per-call effort: 0 → null, 1 → high, ≥2 → xhigh. Driven
@@ -46,7 +44,6 @@ function block(storyId) {
   });
 }
 
-/** Leaving `agent::blocked` — the recovered twin. */
 function unblock(storyId) {
   return emitBlockRecoveredFriction({
     storyId,
@@ -62,7 +59,6 @@ const BLOCKED = {
   details: { toState: 'agent::blocked' },
 };
 
-/** A reader that replays `records` as the Story's signals stream. */
 const replay = (records) => async (_epicId, _storyId, cb) => {
   for (const record of records) await cb(record);
 };

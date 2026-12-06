@@ -16,8 +16,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import { createAjv } from '../../../.agents/scripts/lib/util/ajv.js';
 
 /**
- * Story #3723 — session-id + ledger resume helper (Epic #3686).
- *
  * The resume seam lets a later /qa-explore run pick up where the last left
  * off: it resolves a stable session-id, finds the ledger under `temp/qa/`,
  * reads the parsed items plus the still-un-triaged subset (the rolling
@@ -25,7 +23,7 @@ import { createAjv } from '../../../.agents/scripts/lib/util/ajv.js';
  * ledger rather than overwriting it. These tests pin those four acceptance
  * criteria.
  *
- * Story #3738 adds a round-trip guard: the captured-but-untriaged items that
+ * Round-trip guard: the captured-but-untriaged items that
  * `readLedger` / `resolveQaSession` carry forward as the rolling backlog MUST
  * validate against `.agents/schemas/qa-ledger.schema.json`. If they did not,
  * any validate-on-read or validate-on-resume step would reject exactly the
@@ -43,7 +41,6 @@ const LEDGER_SCHEMA_PATH = path.resolve(
   'qa-ledger.schema.json',
 );
 
-/** Compile the on-disk qa-ledger schema into an AJV validator. */
 function compileLedgerSchema() {
   const schema = JSON.parse(fs.readFileSync(LEDGER_SCHEMA_PATH, 'utf8'));
   const ajv = createAjv({ allErrors: true, strict: false });
@@ -65,12 +62,10 @@ function fullLedgerItem(overrides = {}) {
 }
 
 let tmpRoot;
-/** A config bag whose tempRoot points at an isolated tmp dir for each test. */
 function configFor(root) {
   return { project: { paths: { tempRoot: root } } };
 }
 
-/** Write ndjson `items` to the session ledger, creating `qa/` as needed. */
 function seedLedger(ledgerPath, items) {
   fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
   const body = items.map((i) => JSON.stringify(i)).join('\n');
@@ -229,10 +224,8 @@ describe('resolveQaSession — resume contract', () => {
 
     const session = resolveQaSession({ sessionId: 'same-session', config });
 
-    // The resolver must surface the reuse signal …
     assert.equal(session.reused, true);
     assert.equal(session.ledgerPath, ledgerPath);
-    // … and must not have touched the on-disk ledger.
     assert.deepEqual(fs.readFileSync(ledgerPath), originalBytes);
   });
 });
@@ -254,12 +247,10 @@ describe('untriaged-backlog round-trip — schema validity (Story #3738)', () =>
 
     const { untriaged } = readLedger(ledgerPath);
 
-    // The backlog is exactly the un-triaged subset …
     assert.deepEqual(
       untriaged.map((i) => i.id),
       ['L2', 'L3', 'L4'],
     );
-    // … and each carried-forward item must satisfy the ledger schema.
     for (const item of untriaged) {
       const ok = validate(item);
       assert.equal(
@@ -285,10 +276,8 @@ describe('untriaged-backlog round-trip — schema validity (Story #3738)', () =>
 
     const { items } = readLedger(ledgerPath);
 
-    // The routedTo link survives the read intact …
     assert.equal(items.length, 1);
     assert.deepEqual(items[0].routedTo, routedTo);
-    // … and the round-tripped item still satisfies the ledger schema.
     const ok = validate(items[0]);
     assert.equal(
       ok,

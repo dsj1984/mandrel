@@ -17,10 +17,6 @@ import { makeRecord } from '../record.js';
 
 /**
  * The package.json `//` note for a key, e.g. `"//": { "overrides.js-yaml": "…" }`.
- *
- * @param {object} pkg
- * @param {string} key
- * @returns {string|null}
  */
 export function noteFor(pkg, key) {
   const notes = pkg?.['//'];
@@ -67,7 +63,6 @@ function flatLeaves(node, toTarget) {
 }
 
 /**
- * @param {string} name
  * @param {string|null} range - the pinned range; `null` when not comparable.
  * @param {object} index - from `buildDependencyIndex`.
  * @returns {{ verdict: string, basis: string }}

@@ -1,10 +1,4 @@
 /**
- * Round-trip tests for the JSON schemas published by Story #1039 under
- * Epic #1030 — signal-event and the agentrc `agentSettings.limits.signals`
- * block. (The `story-perf-summary` / `epic-perf-report` schemas were deleted
- * in Story #4545 along with the execution-analysis surface that produced
- * them — the analyzer they fed had no workflow invoker.)
- *
  * The schemas are draft-07 JSON Schema files consumed by the signals
  * writer and config validation. These tests assert:
  *   1. Each `.json` file parses as a JSON Schema draft-07 document Ajv can
@@ -117,8 +111,8 @@ describe('signal-event.schema.json', () => {
     );
   });
 
-  // Epic #4406 canonical envelope: `taskId` (nullable) is a first-class
-  // field again — every trace / detector writer emits `taskId: null`, so
+  // `taskId` (nullable) is a first-class
+  // field — every trace / detector writer emits `taskId: null`, so
   // the schema that "validates every writer's real output" MUST accept it.
   it('accepts a 2-tier signal event with taskId: null', () => {
     const validate = compile(schema);

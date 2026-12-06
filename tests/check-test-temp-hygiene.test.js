@@ -1,6 +1,4 @@
 /**
- * Unit tests for `.agents/scripts/check-test-temp-hygiene.js` (Story #4696).
- *
  * Every test builds an isolated fake repo root under `os.tmpdir()` and points
  * the guard at it via `--root` / the `repoRoot` option, so the suite never
  * touches the real `temp/` tree it is meant to protect.
@@ -37,12 +35,11 @@ beforeEach(() => {
   repoRoot = makeTempDir('temp-hygiene-');
 });
 afterEach(() => {
-  // The default baseline lives OUTSIDE repoRoot (Story #4711) — sweep it too.
+  // The default baseline lives OUTSIDE repoRoot — sweep it too.
   rmSync(defaultBaselinePath(repoRoot), { force: true });
   rmSync(repoRoot, { recursive: true, force: true });
 });
 
-/** Write a stream file at temp/<rel> with `content`, creating parents. */
 function writeStream(rel, content) {
   const abs = path.join(tempDirFor(repoRoot), rel);
   mkdirSync(path.dirname(abs), { recursive: true });
@@ -232,7 +229,7 @@ describe('check-test-temp-hygiene — findFixtureDirs / cleanFixtureDirs (AC-4)'
   it('finds run-<id> and standalone story dirs matching fixture ids', () => {
     writeStream('run-4428/lifecycle.ndjson', 'x\n');
     writeStream('standalone/stories/story-10/signals.ndjson', 'y\n');
-    writeStream('run-999/lifecycle.ndjson', 'real\n'); // non-fixture id
+    writeStream('run-999/lifecycle.ndjson', 'real\n');
 
     const found = findFixtureDirs(
       tempDirFor(repoRoot),
@@ -251,7 +248,6 @@ describe('check-test-temp-hygiene — findFixtureDirs / cleanFixtureDirs (AC-4)'
     const { candidates, removed } = cleanFixtureDirs({ repoRoot });
     assert.equal(candidates.length, 2);
     assert.deepEqual(removed, []);
-    // Nothing deleted.
     await fs.stat(path.join(tempDirFor(repoRoot), 'run-4428'));
     await fs.stat(
       path.join(tempDirFor(repoRoot), 'standalone', 'stories', 'story-10'),
@@ -267,7 +263,6 @@ describe('check-test-temp-hygiene — findFixtureDirs / cleanFixtureDirs (AC-4)'
     await assert.rejects(() =>
       fs.stat(path.join(tempDirFor(repoRoot), 'run-4428')),
     );
-    // Non-fixture dir survives.
     await fs.stat(path.join(tempDirFor(repoRoot), 'run-999'));
   });
 
@@ -319,7 +314,6 @@ describe('check-test-temp-hygiene — parseArgv', () => {
   });
 });
 
-/** Capture the guard's log lines instead of writing them to stdout. */
 const collect = () => {
   const lines = [];
   return { lines, log: (l) => lines.push(l) };
@@ -327,7 +321,7 @@ const collect = () => {
 
 describe('check-test-temp-hygiene — runHygiene', () => {
   /**
-   * An isolated OS temp root. The suite-root dimension added in #4808 reads
+   * An isolated OS temp root. The suite-root dimension reads
    * the real one, so without this a sibling test process minting its own
    * suite root between this test's snapshot and assert flips the exit code
    * these assertions pin — an intermittent failure, not a real regression.
@@ -556,7 +550,6 @@ describe('check-test-temp-hygiene — raw-tmpdir lint dimension (Story #4808)', 
     fakeTmp = makeTempDir('fake-os-tmp-lint-');
   });
 
-  /** Stage a test file under the fake repo root. */
   const writeTest = (rel, body) => {
     const abs = path.join(repoRoot, rel);
     mkdirSync(path.dirname(abs), { recursive: true });
@@ -628,10 +621,6 @@ describe('check-test-temp-hygiene — raw-tmpdir lint dimension (Story #4808)', 
     assert.ok(lines.join('\n').includes('no test file mints OS temp dirs'));
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4892 — fixture-id streams in the real temp tree fail the run
-// ---------------------------------------------------------------------------
 
 describe('check-test-temp-hygiene — reserved fixture-id streams (Story #4892)', () => {
   it('finds streams owned by a reserved id in either layout', () => {

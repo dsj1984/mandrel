@@ -1,8 +1,3 @@
-// scripts/lib/baselines/orphan-pruner.js
-//
-// Story #5012 — the measurement-free remedy that makes hard-failing on a stale
-// baseline row defensible.
-//
 // The scope gate (`check-baseline-scope.js`) blocks a PR that leaves a row
 // pointing at a file it deleted. A hard gate is only fair while its remedy is
 // cheap, and the existing remedy — re-run the scorer, re-derive the baseline —
@@ -41,7 +36,6 @@ import {
   SCOPE_KINDS,
 } from './scope-inventory.js';
 
-/** Every kind whose rows key on a repo-relative file path. */
 export const PRUNABLE_KINDS = Object.freeze(SCOPE_KINDS.filter(isFileKeyed));
 
 /**
@@ -109,9 +103,7 @@ export function pruneEnvelope({ envelope, inventory, existsOnDisk } = {}) {
  * (a kind this repository does not use) and throws only on malformed JSON,
  * which is a real defect the caller should surface rather than swallow.
  *
- * @param {string} absPath
  * @param {typeof fs} fsImpl
- * @returns {object | null}
  */
 function readEnvelope(absPath, fsImpl) {
   let raw;
@@ -123,13 +115,6 @@ function readEnvelope(absPath, fsImpl) {
   return decodeEnvelope(JSON.parse(raw));
 }
 
-/**
- * Prune one kind end to end: resolve its baseline path, read it, build the
- * scope inventory, plan, and (unless `check`) write.
- *
- * @param {object} params
- * @returns {object} One entry of the report's `kinds` array.
- */
 function pruneKind({ kind, cwd, quality, check, fsImpl, requireFn }) {
   const absPath = readerInternals.resolveBaselinePath(kind, { cwd });
   const relPath = toPosix(path.relative(cwd, absPath));
@@ -158,8 +143,6 @@ function pruneKind({ kind, cwd, quality, check, fsImpl, requireFn }) {
 }
 
 /**
- * Prune every file-keyed baseline under `cwd`.
- *
  * @param {{
  *   cwd?: string,
  *   kinds?: string[],

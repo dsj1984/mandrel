@@ -93,9 +93,7 @@ function createFailureRowCollector({ max = DEFAULT_MAX_ROWS } = {}) {
 /**
  * The quoted rows of a whole output; empty means nothing parsed.
  *
- * @param {string} output
  * @param {{ max?: number }} [opts]
- * @returns {string[]}
  */
 export function extractFailureRows(output, opts) {
   const collector = createFailureRowCollector(opts);

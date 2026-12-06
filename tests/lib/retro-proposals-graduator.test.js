@@ -1,8 +1,6 @@
 /**
- * tests/lib/retro-proposals-graduator.test.js — Story #4418 / Epic #4406.
- *
  * Pins the retro auto-filer contract: the retro's actionable routed
- * proposals are filed (default ON) as `meta::<framework-gap|
+ * proposals are filed as `meta::<framework-gap|
  * consumer-improvement>` + `friction::<category>` issues via the graduator
  * pre-parsed-findings seam, before the retro body composes; a re-run files
  * nothing (idempotency marker probe); the `delivery.feedbackLoop.retroProposals`
@@ -31,11 +29,9 @@ import {
 } from '../../.agents/scripts/lib/feedback-loop/retro-proposals-graduator.js';
 
 /**
- * Route a spawn by command / first args to a responder. Faithful to the
- * corrected search semantics (Story #4657): GitHub full-text search indexes
+ * Route a spawn by command / first args to a responder. GitHub full-text search indexes
  * the text INSIDE an HTML comment, so `gh search` matches any created issue
- * whose body contains the (delimiter-free) query as a substring; the raw
- * `<!-- … -->` form the probe used to send never matched. `gh issue list`
+ * whose body contains the (delimiter-free) query as a substring. `gh issue list`
  * models the strongly-consistent read (optionally narrowed by `--label`).
  * `gh issue create` records the body + labels and returns a fresh URL. `git`
  * is never expected (path-less findings).
@@ -104,8 +100,6 @@ function makeSpawnStub() {
  * A "blind probes" spawn stub: both read probes (`gh search`, `gh issue
  * list`) always report empty, so the ONLY dedup mechanism left is the
  * in-process filed-marker memo. `gh issue create` still records + counts.
- * Story #4657 AC-6 uses this to prove the shared memo — not the network
- * probes — catches a cross-bucket same-category duplicate.
  */
 function makeBlindProbeSpawnStub() {
   const calls = [];
@@ -151,7 +145,6 @@ function makeProvider() {
   };
 }
 
-/** Two actionable routed proposals — one framework, one consumer. */
 function makeRoutedProposals() {
   return {
     framework: [
@@ -180,12 +173,6 @@ function makeRoutedProposals() {
 
 const REPO = { owner: 'o', repo: 'r' };
 
-/**
- * Story #5341 flipped `retroProposals` to opt-in. Every filing assertion below
- * is about what the graduator does when a consumer has asked for it, so each
- * one now says so explicitly instead of relying on a default that no longer
- * points that way.
- */
 const AUTO_FILE_ON = { delivery: { feedbackLoop: { retroProposals: true } } };
 
 describe('AC1 — the toggle ON files actionable proposals via the pre-parsed seam', () => {
@@ -223,7 +210,6 @@ describe('AC1 — the toggle ON files actionable proposals via the pre-parsed se
     );
     assert.equal(createCalls.length, 2, 'two gh issue create invocations');
 
-    // No git cat-file path probe for path-less findings.
     assert.ok(
       !spawnImpl.calls.some((c) => c.cmd === 'git'),
       'path-less findings must not invoke a git path probe',
@@ -341,12 +327,6 @@ describe('AC3 — the config key validates against the runtime AJV schema', () =
   });
 });
 
-/**
- * Story #4850 AC-7 pinned the knob in the RUNTIME AJV. Story #5382 folded the
- * never-set key into the fixed `FRICTION_WINDOW_DAYS` (30), so the runtime
- * AJV now rejects every value — a leftover key fails loudly at load rather
- * than configuring nothing, and the upgrade migration strips it first.
- */
 describe('AC-7 — frictionWindowDays is rejected by the runtime AJV (Story #5382)', () => {
   const base = {
     project: {
@@ -513,15 +493,8 @@ describe('unit helpers', () => {
 });
 
 /**
- * Story #4837 — the idempotency key must identify the FINDING, not the run
+ * The idempotency key must identify the FINDING, not the run
  * that happened to observe it.
- *
- * The measured defect: `run-epilogue.js` anchors a run-scoped roll-up on
- * `Number(stories[0])`, the run's first Story, so the old
- * `epic-<anchorId>-<fp>` marker changed every run and could never match a
- * prior filing. Closed issues #4833 and #4834 are the artifact — one
- * `story-blocked` finding filed twice under anchors 101 and 777, sharing the
- * fingerprint `e59976671e0b848b` and differing only in the anchor.
  */
 /**
  * A spawn stub over a MUTABLE issue table: `gh issue list` reports each row's
@@ -572,15 +545,12 @@ function makeStatefulSpawnStub(issues) {
 }
 
 describe('AC-1/AC-2 — anchor-invariant idempotency identity (Story #4837)', () => {
-  /** The category behind the measured #4833/#4834 collision. */
   const STORY_BLOCKED = { category: 'story-blocked' };
 
   it('AC-1: the same finding yields the same marker under two different anchors', () => {
-    // Arrange / Act — two anchors, one finding.
     const underAnchorA = buildContentMarker(101, STORY_BLOCKED);
     const underAnchorB = buildContentMarker(777, STORY_BLOCKED);
 
-    // Assert — identity survives the anchor.
     assert.equal(
       underAnchorA,
       underAnchorB,
@@ -593,16 +563,13 @@ describe('AC-1/AC-2 — anchor-invariant idempotency identity (Story #4837)', ()
   });
 
   it('AC-2: the measured #4833/#4834 collision resolves to one identity', () => {
-    // Arrange — the two markers those issues actually carry, verbatim.
     const filedOn4833 =
       '<!-- retro-proposal-followup: epic-101-e59976671e0b848b -->';
     const filedOn4834 =
       '<!-- retro-proposal-followup: epic-777-e59976671e0b848b -->';
 
-    // Act — what this finding is keyed on now.
     const marker = buildContentMarker(101, STORY_BLOCKED);
 
-    // Assert — one key, and it is the shared fingerprint half.
     assert.equal(marker, '<!-- retro-proposal-followup: e59976671e0b848b -->');
     assert.equal(buildContentMarker(777, STORY_BLOCKED), marker);
 
@@ -627,7 +594,6 @@ describe('AC-1/AC-2 — anchor-invariant idempotency identity (Story #4837)', ()
     };
     const spawnImpl = makeStatefulSpawnStub([existing]);
 
-    // Act — a fresh run under anchor 101.
     const res = await graduateRetroProposals({
       epicId: 101,
       provider: { getTicketComments: async () => [] },
@@ -641,7 +607,6 @@ describe('AC-1/AC-2 — anchor-invariant idempotency identity (Story #4837)', ()
       spawnImpl,
     });
 
-    // Assert — the existing issue was refreshed, not duplicated.
     assert.equal(res.filed.length, 1);
     assert.equal(res.filed[0].action, 'updated');
     assert.ok(
@@ -661,7 +626,6 @@ describe('AC-1/AC-2 — anchor-invariant idempotency identity (Story #4837)', ()
   });
 });
 
-/** Helper: a minimal actionable routed item. */
 function mkItem(category, source) {
   return {
     category,

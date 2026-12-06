@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 
-/** Project the role agents for Claude, then Codex, from `process.cwd()`. */
-
 import {
   CLAUDE_AGENTS_DIR,
   syncClaudeAgents,
@@ -15,7 +13,6 @@ import { getAgentModels } from './lib/config/agent-models.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { Logger } from './lib/Logger.js';
 
-/** @returns {Promise<void>} */
 async function main() {
   // cwd, never `__dirname/../..`, which lands inside node_modules.
   const projectRoot = process.cwd();

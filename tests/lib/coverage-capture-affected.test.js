@@ -12,7 +12,7 @@ import { tryScopedCapture } from '../../.agents/scripts/lib/coverage-capture-aff
 const AFFECTED_CAPTURE_SCRIPT = 'test:coverage:affected';
 const COVERAGE_BASE_REF_ENV = 'MANDREL_COVERAGE_BASE_REF';
 
-// Story #5472 — `captureScope: "affected"`. No suite is spawned here: every
+// No suite is spawned here: every
 // capture runs through an injected runner and an in-memory artifact store.
 
 const CWD = path.resolve('/repo');
@@ -297,7 +297,7 @@ describe('coverage-capture CLI under captureScope', () => {
       computeContentDigestImpl: () => null,
       writeCaptureStampImpl: () => true,
       // The stub run writes nothing; the full-scope path's artifact check
-      // (Story #5672) is asserted in tests/coverage-capture.test.js.
+      // is asserted in tests/coverage-capture.test.js.
       coverageArtifactExistsImpl: () => true,
       logger,
     };

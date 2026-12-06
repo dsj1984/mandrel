@@ -1,6 +1,6 @@
 /**
- * metrics-ledger.js — the one append tail for the plan-metrics ledger, kept
- * outside the plan domain so the close spine needn't import plan internals.
+ * The one append tail for the plan-metrics ledger, kept outside the plan
+ * domain so the close spine needn't import plan internals.
  * Public appenders are best-effort so capture never fails a phase or close.
  */
 
@@ -16,17 +16,11 @@ import {
 export const PLAN_METRICS_BASENAME = 'plan-metrics.json';
 export const PLAN_METRICS_SCHEMA_VERSION = 1;
 
-/** Evidence for dropping a lens that stays at zero findings. */
-
 /** ~5000 records; rotation only fires on pathological accumulation. */
 export const MAX_LEDGER_BYTES = 1024 * 1024;
 
 /**
  * `null` `epicId` → the standalone stream.
- *
- * @param {number|null} epicId
- * @param {object} [config]
- * @returns {string}
  */
 export function planMetricsPath(epicId, config) {
   if (epicId === null || epicId === undefined) {
@@ -43,9 +37,6 @@ export function planMetricsPath(epicId, config) {
  * Roll over to `<file>.1` (replacing any prior) when the append would exceed
  * `maxBytes`.
  *
- * @param {string} filePath
- * @param {number} incomingBytes
- * @param {number} maxBytes
  * @returns {Promise<boolean>} true when a rotation happened.
  */
 export async function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
@@ -64,13 +55,11 @@ export async function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
  * Throws on fs failure; the wrapping public appenders own the best-effort
  * posture and label their own failure.
  *
- * @param {object} record
  * @param {{
  *   epicId?: number|null,
  *   config?: object,
  *   maxBytes?: number,
  * }} [opts]
- * @returns {Promise<void>}
  */
 export async function appendLedgerRecord(record, opts = {}) {
   const filePath = planMetricsPath(opts.epicId ?? null, opts.config);

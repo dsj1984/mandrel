@@ -5,16 +5,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 /**
- * Story #4786 — contract tests for the decision log and the pattern archive.
+ * contract tests for the decision log and the pattern archive.
  *
  * These pin the four invariants the ADR pruning depends on:
  *
  *   1. Every entry below the ADR index carries a `**Status:**` line and a
- *      `<date>-<ticket>` identifier. Story #5077 made this the enabling
- *      invariant: the ADR predicate used to be `statusLine !== ''`, so an
- *      entry missing the very field these assertions validate was
- *      reclassified as not-an-ADR and skipped by all of them, while the index
- *      went on counting it as in force.
+ *      `<date>-<ticket>` identifier.
  *   2. An `Accepted` ADR names a `**Surface:**` path that exists on disk. An
  *      ADR is a claim about the current system; a decision cannot be in force
  *      while the file it decided is gone. Body paths are deliberately NOT
@@ -42,7 +38,6 @@ const ARCHIVE = path.join(REPO_ROOT, 'docs', 'archive', 'patterns-2026-07.md');
  */
 const NON_ADR_HEADINGS = new Set(['Earlier ADRs (001 / 002 / 003)']);
 
-/** Split a decision log into `## `-delimited entries. */
 export function parseAdrs(source) {
   const lines = source.split('\n');
   const indexEnd = lines.findIndex((l) => l.includes('<!-- ADR-INDEX:END -->'));
@@ -66,7 +61,7 @@ export function parseAdrs(source) {
       hasStatus: statusLine !== '',
       // Structural, NOT `statusLine !== ''`. Keying the ADR predicate on a
       // field these tests validate makes an entry that omits it disappear
-      // from the contract instead of failing it (Story #5077). A log with no
+      // from the contract instead of failing it. A log with no
       // index block yields no ADRs at all, which the populated-log assertion
       // below turns into a failure rather than a silent pass.
       isAdr:
@@ -142,9 +137,6 @@ test('every ADR identifier in docs/decisions.md is unique', () => {
   const unidentified = [];
   for (const adr of adrs) {
     const id = adrIdentifier(adr.title);
-    // An entry with no identifier used to `continue` here, so "no id at all"
-    // passed the identifier contract silently — and nothing could supersede
-    // the entry by reference, because there was no name to cite (#5077).
     if (!id) {
       unidentified.push(`${DECISIONS}:${adr.line} ${adr.title}`);
       continue;
@@ -201,7 +193,6 @@ test('the index lists every ADR with its current status', () => {
     'the status-annotated index must link every entry in the log',
   );
 
-  // Accepted entries are listed in the in-force table, ahead of the closed one.
   const closedHeading = index.indexOf('**Closed (');
   assert.ok(
     closedHeading !== -1,
@@ -241,7 +232,6 @@ test('every archived pattern section has a pointer line in docs/patterns.md', ()
     'relocated history must leave a pointer line behind in the live doc',
   );
 
-  // And the pointers must resolve to a real heading in the archive.
   const archiveAnchors = new Set(sections.map(slugify));
   const broken = [...live.matchAll(/archive\/patterns-2026-07\.md#([^)]+)\)/g)]
     .map((m) => m[1])

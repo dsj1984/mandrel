@@ -117,7 +117,6 @@ describe('project.* shape', () => {
     );
   });
 
-  // Story #5004 retired `lint-baseline.js`, the only consumer of this key.
   // `COMMANDS_SCHEMA` is `additionalProperties: false`, so a consumer config
   // that still carries it is REJECTED, not silently ignored — the operator
   // gets a validation error naming the key rather than a command that quietly
@@ -140,7 +139,6 @@ describe('project.* shape', () => {
     );
   });
 
-  // Story #5880 — the opt-in changed-tests command for the delta re-credit.
   it('accepts commands.testChanged as a string or null, guarded like test', () => {
     for (const testChanged of [
       'pnpm vitest run --changed $MANDREL_CHANGED_SINCE',
@@ -286,9 +284,6 @@ describe('planning.* shape', () => {
   });
 
   it('rejects planning.modelCapacity — collapsed to a framework constant', () => {
-    // Session-capacity thresholds live only as DEFAULT_MODEL_CAPACITY.
-    // `additionalProperties: false` on the planning block rejects the
-    // removed key (same pattern as planning.maxTickets / Story #4163).
     expectErrors(
       {
         ...REQ,
@@ -304,8 +299,6 @@ describe('planning.* shape', () => {
   });
 
   it('rejects the retired planning.taskSizing key (v2 Stage 2)', () => {
-    // File/AC ceilings were replaced by DEFAULT_MODEL_CAPACITY; additionalProperties
-    // false on the planning block rejects the retired key.
     expectErrors(
       {
         ...REQ,
@@ -318,9 +311,6 @@ describe('planning.* shape', () => {
   });
 
   it('rejects planning.maxTickets — collapsed to a framework constant (Story #4163)', () => {
-    // `maxTickets` is no longer an operator-configurable knob; it lives only
-    // as LIMITS_DEFAULTS.maxTickets. `additionalProperties: false` on the
-    // planning block now rejects the removed key.
     expectErrors(
       { ...REQ, planning: { maxTickets: 60 } },
       /additional propert/i,
@@ -328,11 +318,7 @@ describe('planning.* shape', () => {
   });
 
   it('rejects the retired planning.context block (Story #4541)', () => {
-    // `planning.context.{maxBytes, summaryMode}` fed an `applyBudget` pass
-    // that lost its last caller in the v2 cutover — the key resolved but
-    // capped nothing. It is gone; `additionalProperties: false` on the
-    // planning block now rejects it, so a resurrected key fails loudly
-    // instead of silently doing nothing. The live bound on planner-context
+    // The live bound on planner-context
     // size is PLAN_CONTEXT_ENVELOPE_BYTE_CEILING (a framework constant).
     expectErrors(
       { ...REQ, planning: { context: { maxBytes: 50000 } } },
@@ -345,13 +331,6 @@ describe('planning.* shape', () => {
   });
 
   it('rejects the retired planning.codebaseSnapshot block (Story #4811)', () => {
-    // The pre-computed structural view is gone: its default include globs
-    // missed the standard monorepo layout, and its knobs only re-filtered the
-    // same matched set. Spec authoring is grounded by the author's own
-    // targeted retrieval plus the Phase 8 file-assumption gate — neither
-    // configurable. `additionalProperties: false` on the planning block
-    // rejects the retired key (the 2.20.0-retire-codebase-snapshot migration
-    // strips it on consumer upgrade).
     expectErrors(
       {
         ...REQ,
@@ -391,7 +370,6 @@ describe('delivery.* shape', () => {
     expectErrors(withPolicy('skip'), /allowed values/);
   });
 
-  // Story #5964 — ratchets the consumer's whole-tree lint already runs.
   it('accepts any subset of the standalone ratchets for ratchets.coveredByLint and rejects anything else', () => {
     const withCovered = (coveredByLint) => ({
       ...REQ,
@@ -469,7 +447,6 @@ describe('delivery.* shape', () => {
     );
   });
 
-  // Story #5954 AC-7 — the close base-sync posture and the coverage delta keys.
   it('accepts delivery.close.baseSync always/on-conflict and rejects any other', () => {
     const withMode = (baseSync) => ({
       ...REQ,
@@ -484,7 +461,6 @@ describe('delivery.* shape', () => {
     );
   });
 
-  // Story #6050 AC-5 — the post-merge revalidation keys, runtime and mirror.
   it('accepts a populated revalidation block in the runtime schema and the mirror', () => {
     const mirror = JSON.parse(
       readFileSync(
@@ -513,7 +489,6 @@ describe('delivery.* shape', () => {
     expectErrors(withClose({ revalidateAlwaysPaths: [''] }), /fewer than 1/);
   });
 
-  // Story #6068 AC-5 — the CRAP untestable-wiring allowlist.
   it('accepts a populated crap.untestableWiringGlobs and resolves it', () => {
     const crap = { untestableWiringGlobs: ['.agents/scripts/*-cli.js'] };
     const doc = { ...REQ, delivery: { quality: { gates: { crap } } } };
@@ -858,9 +833,9 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
     );
   });
 
-  // Story #2032 / Task #2041: `*` is no longer required on `floors`. Operators
+  // `*` is not required on `floors`. Operators
   // may omit it entirely, in which case the framework default (e.g. MI ≥ 70
-  // for the maintainability gate) is injected by the resolver (Story #2125).
+  // for the maintainability gate) is injected by the resolver.
   it('accepts a floors block without the catch-all `*` key', () => {
     const doc = {
       ...REQ,
@@ -879,9 +854,6 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
     assert.equal(validate(doc), true);
   });
 
-  // Story #2125: the `paths` escape-valve key was removed along with the
-  // dead per-row enforcement machinery. A floors block carrying `paths`
-  // is now rejected as schema-invalid.
   it('rejects a floors.paths bag (removed in Story #2125)', () => {
     expectErrors(
       {
@@ -1030,8 +1002,8 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
     );
   });
 
-  // Story #5738 — the jscpd formats derive from the scorable-extension list,
-  // so `formats` (added by Story #5605) is retired; the 2.91.0 migration
+  // The jscpd formats derive from the scorable-extension list,
+  // so `formats` is retired; the 2.91.0 migration
   // strips it from a consumer config before validation sees it.
   it('rejects the retired gates.duplication.formats key', () => {
     expectErrors(
@@ -1045,12 +1017,12 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
     );
   });
 
-  // Story #4981 (AC-6) — the new opt-in key validates through the FULL
+  // The opt-in key validates through the FULL
   // AGENTRC_SCHEMA chain (config-settings-schema-delivery.js's DELIVERY_SCHEMA
   // → config-settings-schema-quality.js's QUALITY_SCHEMA → config/gates/
   // index.js's GATES_SCHEMA → config/gates/crap.schema.js's CRAP_GATE), so a
-  // pass here proves the key is registered on both runtime AJV surfaces the
-  // Story names, not just the leaf schema file.
+  // pass here proves the key is registered on both runtime AJV surfaces,
+  // not just the leaf schema file.
   describe('gates.crap.incrementalCoverage (Story #4981)', () => {
     it('accepts the opt-in shape', () => {
       assert.equal(
@@ -1073,7 +1045,6 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
       );
     });
 
-    // Story #5173 — the split pair (the deprecated `enabled` alias went in #5382).
     it('accepts the split switches, together and apart', () => {
       for (const incrementalCoverage of [
         { skipWhenUnchanged: true },
@@ -1157,7 +1128,7 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
   });
 });
 
-// Story #5173 — `delivery.execution.fullSuiteLock` MUST live on the runtime
+// `delivery.execution.fullSuiteLock` MUST live on the runtime
 // AJV delivery schema. A key declared only in the generated JSON-Schema mirror
 // never reaches config resolution, so it would be inert: the operator would
 // set it, AJV would reject the file, and the switch would never resolve.
@@ -1179,7 +1150,7 @@ describe('AGENTRC_SCHEMA — delivery.execution.fullSuiteLock (Story #5173)', ()
   });
 });
 
-// Story #5668 — the admission contract resolves from the runtime AJV schema,
+// The admission contract resolves from the runtime AJV schema,
 // and an invalid declaration fails at load instead of enabling overlap.
 describe('AGENTRC_SCHEMA — delivery.execution capacity/workloads (Story #5668)', () => {
   const execution = (block) => ({ ...REQ, delivery: { execution: block } });
@@ -1239,7 +1210,6 @@ describe('AGENTRC_SCHEMA — delivery.execution capacity/workloads (Story #5668)
     );
   });
 
-  // Story #5963 — size tiers, their sizing command and the backfill opt-in.
   const sized = (extra) => ({
     command: 'pnpm run test:coverage:affected',
     weight: 8,
@@ -1280,7 +1250,6 @@ describe('AGENTRC_SCHEMA — delivery.execution capacity/workloads (Story #5668)
   });
 });
 
-// Story #5997 — the per-host opt-in for admitted preflight lanes.
 describe('AGENTRC_SCHEMA — delivery.execution.preflightConcurrency (Story #5997)', () => {
   const execution = (block) => ({ ...REQ, delivery: { execution: block } });
 
@@ -1379,9 +1348,7 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
   });
 
   it('rejects the retired feedbackLoop.auditResultsAutoFile, keeping its siblings (Story #5366)', () => {
-    // The graduator this toggle switched was deleted two releases ago, so the
-    // key had no runtime reader: a consumer setting it was configuring
-    // nothing. `feedbackLoop` is closed to additional properties, which is
+    // `feedbackLoop` is closed to additional properties, which is
     // what makes the removal a hard validation failure on upgrade — and why
     // the 2.60.0 migration strips it from both config surfaces.
     expectErrors(
@@ -1446,16 +1413,11 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
   });
 });
 
-// ---------------------------------------------------------------------------
-// Notification event vocabularies
-// ---------------------------------------------------------------------------
-
 describe('notification event vocabularies', () => {
   it('lets `story-closing` be allowlisted for comment delivery, not just webhooks', () => {
     // The event is Story-scoped and `level: "story"` (see
     // `lib/single-story/story-merged-notify.js`), so the ticket comment
-    // channel is a meaningful destination for it. It was previously
-    // webhook-only, which made the allowlist unexpressible.
+    // channel is a meaningful destination for it.
     assert.ok(COMMENT_EVENT_NAMES.includes('story-closing'));
     assert.equal(
       validate({
@@ -1509,12 +1471,6 @@ describe('notification event vocabularies', () => {
   });
 
   it('rejects the retired loop.tick on BOTH notification channels', () => {
-    // Story #5024 retired `loop.tick` with the lifecycle bus that was its
-    // only producer. Removing it from the enum is what makes a resurrection
-    // fail loudly at config-validation time instead of silently never firing
-    // — the same contract that retired `story.heartbeat` (A22). It shipped in
-    // NOTIFICATIONS_DEFAULTS, so every consumer was subscribed by default to
-    // an event no code path could deliver.
     assert.ok(!WEBHOOK_EVENT_NAMES.includes('loop.tick'));
     assert.ok(!COMMENT_EVENT_NAMES.includes('loop.tick'));
     for (const channel of ['webhookEvents', 'commentEvents']) {
@@ -1604,7 +1560,6 @@ describe('close-validation gate economy — populated blocks are accepted', () =
 });
 
 describe('qa.environments.*.signInSeam.skill — id pattern (Story #5285)', () => {
-  /** A one-environment `qa` block whose `local` seam names `skill`. */
   const withSkill = (skill) => ({
     ...REQ,
     qa: {
@@ -1635,7 +1590,6 @@ describe('qa.environments.*.signInSeam.skill — id pattern (Story #5285)', () =
 });
 
 describe('the Story #5382 removed keys fail validation naming the key', () => {
-  /** Build a config setting `dotted` to `value` on top of `REQ`. */
   const withKey = (dotted, value) => {
     const doc = structuredClone(REQ);
     const segments = dotted.split('.');

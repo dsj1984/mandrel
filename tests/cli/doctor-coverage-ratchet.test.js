@@ -1,5 +1,5 @@
 /**
- * Story #5955 — `mandrel doctor`'s `coverage-ratchet` check fails when
+ * `mandrel doctor`'s `coverage-ratchet` check fails when
  * coverage can be deferred to CI with no `ciRatchetCheck` to ratchet it,
  * reading `.agentrc.json` with `.agentrc.local.json` merged over it.
  */
@@ -12,7 +12,6 @@ import { describe, it } from 'node:test';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { runCoverageRatchet } from '../../lib/cli/doctor-checks/coverage-ratchet.js';
 
-/** A project root holding `.agentrc.json` and, optionally, a local overlay. */
 function project(coverage, localCoverage) {
   const root = fs.realpathSync(makeTempDir('doctor-coverage-ratchet-'));
   const write = (name, gate) =>

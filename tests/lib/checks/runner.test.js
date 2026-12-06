@@ -13,10 +13,9 @@ import {
  * invariant it cares about.
  *
  * The disk-discovery path is covered separately in
- * `runner-integration.test.js` (Task #1296) using fixture files.
+ * `runner-integration.test.js` using fixture files.
  */
 
-/** Build a fixture check with sensible defaults. */
 function makeCheck(overrides = {}) {
   return {
     id: 'fixture-check',
@@ -28,7 +27,6 @@ function makeCheck(overrides = {}) {
   };
 }
 
-/** Build a Finding shaped like a check would return one. */
 function makeFinding(overrides = {}) {
   return {
     id: 'fixture-check',
@@ -121,10 +119,6 @@ describe('runChecks', () => {
   });
 
   it('NEVER invokes fix() when autoCorrect === "refuse-and-print", even with autoFix:true', async () => {
-    // Invariant #2 (the load-bearing one from the README). A check that
-    // declares refuse-and-print is asserting "my fix is unsafe / I refuse
-    // to auto-correct" — the runner must respect that even if fix() is
-    // defined.
     let fixCalled = false;
     const registry = [
       makeCheck({
@@ -170,7 +164,7 @@ describe('runChecks', () => {
   });
 
   it('returns findings in registry order even when detect() runs concurrently', async () => {
-    // Story #2463: detect() runs via Promise.all. Promise.all preserves
+    // detect() runs via Promise.all. Promise.all preserves
     // input order on its resolved array, so even if probe `b` resolves
     // before probe `a`, the resulting findings[] still appears in [a, b, c]
     // registry order. We force `a` to resolve LAST to make the ordering
@@ -213,10 +207,8 @@ describe('runChecks', () => {
       state: {},
       registry,
     });
-    // Detection completion order proves concurrency: b finished before a.
     assert.equal(order[0], 'b', 'b detect() must complete before a');
     assert.equal(order[order.length - 1], 'a', 'a detect() resolves last');
-    // Findings order matches registry order regardless of completion order.
     assert.deepEqual(
       result.findings.map((f) => f.id),
       ['a', 'b', 'c'],
@@ -336,7 +328,6 @@ describe('runChecks', () => {
       1,
       'fix() must run strictly serially — peak in-flight count must be 1',
     );
-    // a finishes before b starts.
     assert.deepEqual(seen, ['a-done', 'b-start']);
     assert.equal(result.fixed.length, 2);
   });
@@ -364,8 +355,6 @@ describe('loadRegistry + getCheck (discovery)', () => {
   });
 
   it('returns the canonical registry from the default directory', async () => {
-    // The default registry may be empty at this Task's commit time — only
-    // index.js + state.js exist. Either way the call must succeed.
     const registry = await loadRegistry();
     assert.ok(Array.isArray(registry));
   });

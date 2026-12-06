@@ -1,7 +1,7 @@
 /**
  * Unit tests for the board seams' access-failure latches —
  * `.agents/scripts/lib/orchestration/board-access-latch.js` (missing
- * `project` scope) and `board-graphql-latch.js` (Story #5794: a session
+ * `project` scope) and `board-graphql-latch.js` (a session
  * whose proxy refuses GraphQL).
  */
 

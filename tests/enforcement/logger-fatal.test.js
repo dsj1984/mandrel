@@ -1,6 +1,4 @@
 /**
- * tests/enforcement/logger-fatal.test.js
- *
  * Enforces that every `Logger.fatal(...)` call carries a non-empty message
  * argument. The fatal path prints `[Orchestrator] ❌ <message>` and exits
  * the process; calling it with no arguments or an empty string emits the
@@ -23,8 +21,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, '.agents', 'scripts');
 
-// Match `Logger.fatal(` with the call left open so we can inspect the
-// arguments separately.
 const LOGGER_FATAL_OPEN_RE = /\bLogger\.fatal\s*\(/g;
 
 function listJsFiles(dir) {

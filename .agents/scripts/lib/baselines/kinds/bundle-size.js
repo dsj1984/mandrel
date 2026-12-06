@@ -27,10 +27,7 @@ export function projectRow(row) {
 }
 
 /**
- * `bundle` is unique per row.
- *
  * @param {{bundle: string, rawKb: number, gzippedKb: number}} row
- * @returns {string}
  */
 export function rowIdentity(row) {
   return row.bundle;
@@ -95,7 +92,6 @@ export function compare(head, base) {
   return { regressions, improvements, unchanged };
 }
 
-/** A larger `rawKb` or `gzippedKb` is the worsening tolerance measures. */
 export function worsening(head, base) {
   if (!head || !base) return [];
   return ['rawKb', 'gzippedKb']
@@ -115,11 +111,8 @@ export function rollup(rows, components = []) {
 }
 
 /**
- * The delta is the larger of the raw and gzipped KB deltas.
- *
  * @param {Array<{bundle: string, rawKb: number, gzippedKb: number}>} prior
  * @param {Array<{bundle: string, rawKb: number, gzippedKb: number}>} regenerated
- * @param {number} epsilon non-negative absolute tolerance in KB
  * @returns {Array<object>}
  */
 export function applyEpsilon(prior, regenerated, epsilon) {

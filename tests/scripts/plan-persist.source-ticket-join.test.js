@@ -1,6 +1,6 @@
 /**
  * The plan-persist.js CLI join: parsed flags → envelope discovery →
- * `runPlanPersist` opts (Story #4554).
+ * `runPlanPersist` opts.
  *
  * The unit tests around `resolveSourceTicketIds` prove the resolver; these
  * prove the CLI actually *wires it up*. Without this, a regression in
@@ -59,7 +59,6 @@ describe('plan-persist CLI join — source ticket ids (Story #4554)', () => {
     assert.equal(resolveInputPaths(values()).planContextPath, null);
   });
 
-  // The end-to-end join: --plan-dir only, no --source-tickets anywhere.
   it('threads envelope-derived ids into the persist opts with no --source-tickets flag', async () => {
     const dir = await planDirWithEnvelope();
     const paths = resolveInputPaths(values({ 'plan-dir': dir }));
@@ -104,7 +103,6 @@ describe('plan-persist CLI join — source ticket ids (Story #4554)', () => {
     assert.equal(opts.closeSuperseded, false);
   });
 
-  // Story #5604 — a one-for-one plan rewrites its source unless opted out.
   it('defaults to rewriting the source and lets --no-rewrite-source opt out', () => {
     const paths = resolveInputPaths(values());
     assert.equal(
@@ -123,7 +121,7 @@ describe('plan-persist CLI join — source ticket ids (Story #4554)', () => {
 });
 
 /**
- * Story #5139 — the container-Epic flags reach `runPlanPersist` as one
+ * The container-Epic flags reach `runPlanPersist` as one
  * `epic` opt, and a half-specified request is a loud usage error rather than
  * a silent no-Epic run. The silent form is the dangerous one: the operator
  * asked for a container and would never learn they did not get one.

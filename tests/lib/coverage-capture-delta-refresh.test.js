@@ -26,7 +26,7 @@ import {
   writeFiles,
 } from '../fixtures/git-fixture.js';
 
-// Story #5487 — a base-sync that merges main commits sharing no file with the
+// A base-sync that merges main commits sharing no file with the
 // Story re-measures only main's delta. Real git fixture repos; the suite
 // runner is always a stub that records its env and writes an artifact.
 
@@ -61,7 +61,7 @@ const CONFIGS = [
 const SYNCS = {
   unrelated: UNRELATED,
   shared: { ...BASELINE, 'src/shared.js': `${SHARED_ON_MAIN.join('\n')}\n` },
-  // Story #5903: suite input outside targetDirs; baseline-only; mixed.
+  // Suite input outside targetDirs; baseline-only; mixed.
   script: { 'scripts/tool.js': 'export const t = 1;\n' },
   baseline: BASELINE,
   mixed: { ...UNRELATED, ...BASELINE },
@@ -100,7 +100,6 @@ before(async () => {
   await capture(stamped);
 });
 
-/** Helpers bound to the repository at `dir`. */
 function repoAt(dir) {
   const git = (...args) => runGit(dir, ...args);
   const write = (rel, body) => writeFiles(dir, { [rel]: body });
@@ -213,7 +212,6 @@ describe('delta refresh after a base-sync (captureScope: affected)', () => {
     assert.equal(freshAffected(repo.dir), true);
     assert.equal(repo.readStamp().commit, merged);
     assert.equal(repo.readStamp().scope, 'affected');
-    // AC-5: the delta-refresh line names the verdict and the delta size.
     assert.match(
       second.log,
       /stamp scope: affected, required scope: affected, verdict: delta-refresh, delta: 1 file\(s\)/,
@@ -247,7 +245,6 @@ describe('delta refresh after a base-sync (captureScope: affected)', () => {
   });
 });
 
-// Story #5903 — the planner shares the probe's staleness and suite-input overlap.
 describe('delta refresh sees what the freshness probe sees (Story #5903)', () => {
   it('AC-1: tree-digest-only staleness plans a delta refresh on the stamped commit', async () => {
     const repo = fixtureRepo({ captured: true });
@@ -431,7 +428,6 @@ describe('delta-refresh helpers', () => {
   });
 });
 
-// Story #5880 — close's `test` delta re-credit shares these rules.
 describe('deltaIneligibility — the rules shared with close (Story #5880)', () => {
   const rule = (delta, storyFiles) =>
     closeDeltaIneligibility({ delta, storyFiles, config: {} });
@@ -506,12 +502,9 @@ describe('deltaIneligibility — the rules shared with close (Story #5880)', () 
   });
 });
 
-// Story #5954 — consumer-declared non-input globs, the config-change
-// declaration, and a base-only overlap re-measured as a delta.
 describe('narrower delta rule (Story #5954)', () => {
   const DOCS = { nonInputGlobs: ['docs/**'] };
 
-  /** A Story commit since the stamp that touches only a Markdown file. */
   function storyDocCommit(repo) {
     repo.write('docs/notes.md', '# notes\n');
     return repo.commit('story docs');

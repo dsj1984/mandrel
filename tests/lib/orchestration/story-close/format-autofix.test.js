@@ -1,7 +1,6 @@
 /**
- * format-autofix.test.js — the scoped autofix's captures go through the
- * child-exec wrapper, and its `git status` walks only the candidate paths
- * (Story #5739).
+ * the scoped autofix's captures go through the
+ * child-exec wrapper, and its `git status` walks only the candidate paths.
  *
  * The runner below honours `maxBuffer` the way `execFileSync` does: output
  * past the bound (Node's 1 MiB default when none is passed) throws ENOBUFS.

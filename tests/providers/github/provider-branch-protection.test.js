@@ -3,17 +3,12 @@
  *
  * Tests GitHubProvider's getBranchProtection / setBranchProtection /
  * branchExists methods with a mocked gh-exec facade — no live API calls.
- * Split from the former root monolith `tests/providers-github.test.js`
- * (Story #4084).
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createTestProvider, makeGh } from './_helpers.js';
 
-// ---------------------------------------------------------------------------
-// getBranchProtection / setBranchProtection — Task #1371
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — getBranchProtection()', () => {
   it('returns {enabled:true, raw} when the branch is protected', async () => {
     const raw = {
@@ -160,7 +155,6 @@ describe('GitHubProvider — setBranchProtection()', () => {
       body.required_pull_request_reviews.required_approving_review_count,
       0,
     );
-    // dismiss_stale_reviews survives the override.
     assert.equal(
       body.required_pull_request_reviews.dismiss_stale_reviews,
       true,
@@ -168,15 +162,11 @@ describe('GitHubProvider — setBranchProtection()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// branchExists — Story #2018 (Bug 3)
-//
 // `lib/bootstrap/branch-protection.js` consults `provider.branchExists()`
 // before attempting a protection write so empty-repo bootstraps get a clean
 // "no-base-branch" skip instead of a confusing PUT 404. The probe is a
 // thin GET wrapper that returns true/false on 404 and propagates anything
 // else so auth/scope failures don't masquerade as a missing branch.
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — branchExists()', () => {
   it('returns true when GET /repos/.../branches/{branch} resolves', async () => {
     const gh = makeGh({

@@ -236,8 +236,6 @@ describe('createGateLogSink — streaming and degradation', () => {
   });
 
   it('survives a mid-run write failure without aborting the close', async () => {
-    // Story #4766 — the artifact is now a stream, so the failure mode under
-    // test is a throwing/erroring `stream.write`, not a throwing `writeSync`.
     let calls = 0;
     const sink = createGateLogSink({
       storyId: 4736,

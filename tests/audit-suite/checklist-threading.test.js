@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/checklist-threading.test.js — Story #4410 (Epic #4405).
- *
  * Pins the write-time local-lens checklist threading contract:
  *   - selection is `resolveLensTier(lens) === 'local'` + the pure
  *     `matchesAnyFilePattern` matcher against the predicted footprint, NEVER
@@ -31,7 +29,6 @@ import {
   readAuditRules,
 } from '../../.agents/scripts/lib/audit-suite/index.js';
 
-/** Mirror of the hydrator's private ≈4-chars/token estimate. */
 const estimateTokens = (text) => Math.ceil(String(text ?? '').length / 4);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -46,7 +43,6 @@ const MODULE_PATH = path.join(
   'checklist-threading.js',
 );
 
-/** A logger spy that records every `warn` line. */
 function makeLoggerSpy() {
   const warnings = [];
   return {
@@ -56,7 +52,7 @@ function makeLoggerSpy() {
 }
 
 test('matchLocalLenses: a test-only footprint threads only the universal clean-code lens', () => {
-  // Since Story #4628 `audit-quality` routes on `sourceWithoutSiblingTest`, not
+  // `audit-quality` routes on `sourceWithoutSiblingTest`, not
   // a test-file glob: a diff that only touches tests has, if anything, *more*
   // coverage, so quality must NOT thread. `audit-clean-code` (local, universal
   // `**/*` pattern) still matches every footprint.
@@ -81,9 +77,7 @@ test('matchLocalLenses: source WITH its sibling test does not thread the quality
 
 test('matchLocalLenses: the universal clean-code lens matches EVERY footprint', () => {
   // `audit-clean-code` carries the universal `**/*` filePattern, so its
-  // concern is threaded at write-time for any change set (the write-time tier
-  // of its formerly-`alwaysRun` behaviour). It is nonetheless a `local` lens,
-  // so it is excluded from the Epic-close roster (no double-verification).
+  // concern is threaded at write-time for any change set.
   for (const footprint of [
     ['docs/architecture.md'],
     ['.github/workflows/ci.yml'],
@@ -100,13 +94,10 @@ test('matchLocalLenses: the universal clean-code lens matches EVERY footprint', 
 });
 
 test('buildChecklistPayload: local-lens footprint returns that checklist', () => {
-  // `src/foo.js` lacks a sibling test, so the coverage-gap quality lens threads
-  // alongside the universal clean-code lens, in AUDIT_LENSES order.
   const result = buildChecklistPayload({ footprint: ['app/service.js'] });
   assert.deepEqual(result.matchedLenses, ['clean-code', 'quality']);
   assert.deepEqual(result.includedLenses, ['clean-code', 'quality']);
   assert.deepEqual(result.droppedLenses, []);
-  // Payload concatenates both real distilled checklists.
   const cleanCodeOnDisk = readFileSync(
     path.join(HERE, '..', '..', '.agents', 'audit-checklists', 'clean-code.md'),
     'utf8',
@@ -155,9 +146,7 @@ test('buildChecklistPayload: empty / absent footprint returns nothing', () => {
 });
 
 test('buildChecklistPayload: over-budget match is truncated deterministically and logged', () => {
-  // This footprint matches multiple LOCAL lenses: lighthouse (**/*.html),
-  // performance (src/**/*.js), security (**/auth/*.js), seo (**/*.html), plus
-  // the universal clean-code — in AUDIT_LENSES order. (Quality does NOT match:
+  // (Quality does NOT match:
   // src/auth/login.js has its sibling tests/login.test.js in the same set.)
   const footprint = [
     'app/index.html',
@@ -176,8 +165,6 @@ test('buildChecklistPayload: over-budget match is truncated deterministically an
   const tokenBudget = 200;
   const result = buildChecklistPayload({ footprint, tokenBudget, logger });
 
-  // Deterministic prefix truncation: kept lenses are a prefix of the matched
-  // set, and at least one lens was dropped.
   assert.deepEqual(
     result.includedLenses,
     full.matchedLenses.slice(0, result.includedLenses.length),
@@ -192,13 +179,11 @@ test('buildChecklistPayload: over-budget match is truncated deterministically an
     'included + dropped must exactly partition the matched set',
   );
 
-  // The assembled payload never exceeds the configured cap.
   assert.ok(
     estimateTokens(result.payload) <= tokenBudget,
     `payload ${estimateTokens(result.payload)} tokens exceeds budget ${tokenBudget}`,
   );
 
-  // The drop is logged, naming the dropped lenses.
   assert.ok(
     logger.warnings.some(
       (w) =>
@@ -208,7 +193,6 @@ test('buildChecklistPayload: over-budget match is truncated deterministically an
     `expected a logged drop naming ${result.droppedLenses.join(', ')}; got ${JSON.stringify(logger.warnings)}`,
   );
 
-  // Determinism: a second run with identical inputs yields identical accounting.
   const rerun = buildChecklistPayload({
     footprint,
     tokenBudget,
@@ -223,8 +207,8 @@ test('buildChecklistPayload: default budget is generous enough to never truncate
   // Every local lens matched at once still fits under the default cap — the
   // cap is a safety ceiling, not a routine squeeze.
   const footprint = [
-    'app/index.html', // lighthouse, seo
-    'app/styles/main.css', // ux-ui, lighthouse
+    'app/index.html',
+    'app/styles/main.css',
     'src/auth/login.js', // security, performance (sibling test present)
     'src/user-profile/settings.js', // privacy, quality (no sibling test)
     'tests/login.test.js', // login.js's sibling
@@ -247,7 +231,7 @@ test('threading path is provider-free and git-diff-free (no selectAudits)', () =
     .split('\n')
     .filter((line) => /^\s*import\b/.test(line));
   for (const forbidden of [
-    'selector.js', // selectAudits / the git-diffing selector entry (only the pure matchers are pulled — see below)
+    'selector.js',
     'git-utils',
     'provider-factory',
     'ITicketingProvider',

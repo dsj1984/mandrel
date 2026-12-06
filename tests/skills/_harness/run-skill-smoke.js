@@ -1,16 +1,9 @@
 /**
- * Skill smoke-test harness (Epic #1181 / Story #1441 / Task #1453).
- *
  * One reusable helper — `runSkillSmoke({ skillName, fixture, validator })`
  * — that loads any migrated Skill from `.agents/skills/`, asserts its
  * front-matter declares `name`, `description`, and `allowed_tools`, and
  * runs a caller-provided validator against the parsed Skill plus the
- * fixture path. Used by every per-Skill smoke spec under `tests/skills/`.
- *
- * Why a harness instead of inline duplication: the front-matter contract
- * is shared across every Skill in the framework, and the negative-control
- * acceptance (Tests fail loudly if `allowed_tools` is missing) is easier
- * to keep honest in one place than five.
+ * fixture path.
  *
  * The harness deliberately avoids `js-yaml` — front-matter in this repo is
  * a flat block (`name:`, `description:`, optional `allowed_tools:` list).
@@ -30,11 +23,6 @@ const SKILLS_ROOTS = [
   path.join(REPO_ROOT, '.agents', 'skills', 'stack'),
 ];
 
-/**
- * Walk a skills root and return the directory matching `name` (the leaf
- * directory containing `SKILL.md`). Searches one level deep for `core/`
- * and two levels deep for `stack/` (category → name).
- */
 async function findSkillDir(skillName) {
   for (const root of SKILLS_ROOTS) {
     let topEntries;
@@ -80,10 +68,6 @@ async function fileExists(filePath) {
  * Parse a SKILL.md file. Returns `{ frontMatter, body }` where
  * `frontMatter` is an object containing scalar fields (`name`,
  * `description`) and any list field (`allowed_tools`) as a JS array.
- *
- * The parser intentionally rejects content that lacks a leading `---`
- * fence — that's exactly the failure the harness needs to surface when a
- * migration is incomplete.
  */
 export function parseSkillMarkdown(source) {
   if (typeof source !== 'string') {

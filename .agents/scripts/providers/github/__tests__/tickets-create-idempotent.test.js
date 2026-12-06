@@ -1,5 +1,5 @@
 /**
- * Story #5112 — `createIssue` must not file a duplicate for a lost response.
+ * `createIssue` must not file a duplicate for a lost response.
  *
  * The failure this pins is invisible to the client: the server commits the
  * create and the connection dies before the response arrives, so the error
@@ -95,7 +95,6 @@ describe('TicketGateway.createIssue — lost-response idempotency (Story #5112)'
     const result = await gateway.createIssue({
       title: 'A Story',
       body: BODY,
-      // The create genuinely failed: the probe finds nothing.
       findExisting: async () => null,
     });
 

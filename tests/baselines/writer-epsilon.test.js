@@ -1,15 +1,3 @@
-/**
- * writer-epsilon.test.js — wires per-kind applyEpsilon into writer.write
- * (Story #1964 / Task #1979).
- *
- * Acceptance:
- *   - writer.write({...}) without epsilon retains current behavior
- *     (regression-fail-safe — the rows pass through unchanged).
- *   - Writer epsilon test exits 0 with zero-row diff on the ±0.3
- *     perturbation against an MI baseline (epsilon = 0.5).
- *   - Negative or non-finite epsilon is rejected.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -32,8 +20,6 @@ describe('writer.write — epsilon parameter (Story #1964)', () => {
       kind: 'maintainability',
       rows: regen,
     });
-    // Without epsilon, the writer must NOT consult prior — the regenerated
-    // rows land verbatim (modulo projection + sort).
     assert.equal(env.rows.length, 3);
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
     assert.equal(byPath['src/a.js'], 72.3);
@@ -49,8 +35,6 @@ describe('writer.write — epsilon parameter (Story #1964)', () => {
       prior: PRIOR_MI_ROWS,
       epsilon: 0.5,
     });
-    // Every row's delta is within epsilon, so the writer must fold each
-    // back to its prior bytes — the on-disk envelope is byte-stable.
     const sortedPrior = [...PRIOR_MI_ROWS].sort((a, b) =>
       a.path.localeCompare(b.path),
     );
@@ -66,9 +50,7 @@ describe('writer.write — epsilon parameter (Story #1964)', () => {
       epsilon: 0.5,
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
-    // src/a.js shifted by 2.0 (over epsilon) — regenerated wins.
     assert.equal(byPath['src/a.js'], 74);
-    // src/b.js and src/c.js shifted within epsilon — prior bytes preserved.
     assert.equal(byPath['src/b.js'], 88);
     assert.equal(byPath['src/c.js'], 65.5);
   });
@@ -86,7 +68,6 @@ describe('writer.write — epsilon parameter (Story #1964)', () => {
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
     assert.equal(byPath['src/new.js'], 95);
-    // Pre-existing rows still stabilised.
     assert.equal(byPath['src/a.js'], 72);
   });
 

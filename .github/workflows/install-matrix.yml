@@ -1,6 +1,6 @@
 name: Install Matrix
 
-# Golden-path install test matrix (Story #3472, Feature #3464, Epic #3436).
+# Golden-path install test matrix.
 #
 # Proves the published-package consumer contract end to end across every
 # supported package manager and OS axis:
@@ -19,21 +19,10 @@ name: Install Matrix
 #   2. The consumer package.json is not mutated with framework runtime deps.
 #   3. `mandrel doctor` returns a ready verdict.
 #
-# `mandrel doctor`'s `gh-auth` check confirms the GitHub CLI can authenticate,
-# so each leg exports the workflow's GITHUB_TOKEN as GH_TOKEN. `gh auth status`
-# performs live token validation that an Actions installation token cannot pass
-# (`GET /user` → 403 for integration tokens), so the check degrades to
-# warn-and-skip when a token is present in the environment — the runtime
-# authenticates non-interactively with that token regardless.
-# Doctor's `commands-in-sync` check compares `.agents/workflows/` to
-# `.claude/commands/` relative to the installed package, so the leg also runs
-# `mandrel sync-commands` (the same step the bootstrap/postinstall flow runs)
-# before doctor so the verdict is honestly green.
-#
 # Action pinning mirrors ci.yml: first-party `actions/*` stay on major-version
 # tags so Dependabot's github-actions ecosystem can bump them in place.
 #
-# ── Release gating (Story #3564) ─────────────────────────────────────────────
+# ── Release gating ─────────────────────────────────────────────
 # This workflow is the release gate for the published-package consumer contract.
 # To avoid the classic required-check + path-filter deadlock (a path-filtered
 # workflow never reports on PRs that don't touch the filtered paths, so a
@@ -55,33 +44,7 @@ name: Install Matrix
 #     regressions are still caught (≤24h latency) without taxing every PR or
 #     adding flake surface to the release-blocking path.
 #
-# ── Extra contract legs (Story #4049 — C2) ───────────────────────────────────
-# Three additional nightly-coverage legs run in the `install-contract` job
-# (schedule / workflow_dispatch only — non-blocking; not added to branch
-# protection to avoid the required-check deadlock):
-#
-#   1. postinstall-materialization — installs npm WITHOUT --ignore-scripts,
-#      so the postinstall hook (bin/postinstall.js → mandrel sync) runs at
-#      install time. Asserts .agents/ is materialized and doctor is ready
-#      WITHOUT a manual `mandrel sync` step.
-#   2. cold-start — exercises the Story #4045 `mandrel init` single-command
-#      path end-to-end: npm install → mandrel init --assume-yes (non-interactive)
-#      → doctor ready.
-#   3. materialized-script-run (pnpm) — installs with pnpm (isolated
-#      layout), mandrel sync, then runs a materialized .agents/scripts/*.js
-#      from the consumer root. This exercises the Story #4046 anchoring fix:
-#      if scripts free-ride on consumer node_modules they fail here.
-#   4. update-reexec-pnpm — installs with pnpm (--ignore-scripts, so .agents/
-#      is NOT materialized = drift), then drives `mandrel update`'s drift-heal
-#      path with the registry probe forced to the installed version (target ==
-#      current → no real bump). That path re-execs `sync` / `sync-commands`
-#      from the NEW binary via resolveNewBinPath(projectRoot) →
-#      node_modules/.bin/mandrel, the exact seam that diverges under pnpm's
-#      symlinked / `.pnpm` layout (Story #4034, #4173). Asserts the re-exec
-#      materialized .agents/ and that `mandrel doctor` is ready afterward,
-#      proving resolveNewBinPath resolved a runnable binary under pnpm.
-#
-# Gate-vs-nightly decision (Story #4173 AC3): the update-reexec-pnpm leg stays
+# Gate-vs-nightly decision: the update-reexec-pnpm leg stays
 # NIGHTLY-ONLY (Coverage profile), NOT promoted to the required branch-protection
 # Gate set. Rationale: it shares the same required-check + path-filter deadlock
 # risk the file header documents, adds a `mandrel update` re-exec (extra spawn /
@@ -89,26 +52,6 @@ name: Install Matrix
 # re-exec boundary is a regression-catcher (≤24h latency acceptable), not a
 # release-correctness invariant the Gate legs already cover. Promote only if a
 # pnpm-layout resolveNewBinPath regression slips a release despite nightly cover.
-#
-# ── Engine upper-bound leg (Story #4081 → #4784) ─────────────────────────────
-# `engines.node` advertises `>=22.22.1 <25`, but every substantive job resolves
-# Node from the repo-root `.nvmrc` (`22`), so 23/24 were advertised and
-# exercised by nothing. The `node-upper-bound` job below closes that drift by
-# running the quick test tier on the HIGHEST major the declared range admits.
-#
-# It derives that major from `engines.node` itself rather than restating a
-# version literal, so the advertised range and the tested range cannot drift
-# apart again: widen `engines.node` and the leg follows on the next run.
-# `.nvmrc` therefore stays the sole SSOT for the *development* Node, and
-# `engines.node` is the sole SSOT for the *supported ceiling* — no workflow
-# hardcodes either.
-#
-# It is deliberately NON-BLOCKING (schedule / workflow_dispatch only, NOT added
-# to branch protection) for exactly the reason the header documents above: a
-# job that does not report on every `pull_request` hangs a required check
-# "pending" forever. Upper-bound coverage is a regression-catcher with an
-# acceptable ≤24h latency, not a release-correctness invariant — the Gate legs
-# and ci.yml already cover the `.nvmrc` Node the project actually ships on.
 #
 # OPERATOR ACTION (branch protection on `main`): add these two job names to the
 # required-status-check set so the Install Matrix gate actually blocks merges
@@ -129,7 +72,6 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened]
   schedule:
-    # Nightly full-coverage sweep (06:17 UTC) across all 6 legs.
     - cron: '17 6 * * *'
   workflow_dispatch: # Allow manual triggering (runs the full 6-leg sweep)
 
@@ -151,8 +93,7 @@ jobs:
     # branch-protection required checks — it is not a gate.
     name: select-matrix
     runs-on: ubuntu-latest
-    # Story #4936: a single `case` over the trigger event, no checkout and no
-    # install. 10 minutes is the gate's floor and orders of magnitude of
+    # 10 minutes is the gate's floor and orders of magnitude of
     # headroom for a job that finishes in seconds.
     timeout-minutes: 10
     outputs:
@@ -175,7 +116,6 @@ jobs:
               include="$full"
               ;;
             *)
-              # Unknown trigger: fall back to the safe required GATE subset.
               include="$gate"
               ;;
           esac
@@ -188,7 +128,7 @@ jobs:
     # `install (npm / ubuntu-latest)` and `install (yarn / windows-latest)`.
     name: install (${{ matrix.package-manager }} / ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # Story #4936: the slowest legs here do a real `npm pack` plus a cold
+    # The slowest legs here do a real `npm pack` plus a cold
     # third-party package-manager install on Windows, so this job gets the
     # most generous bound the gate allows — 25 minutes still bounds a hung
     # install to a fraction of GitHub's 360-minute default.
@@ -232,9 +172,7 @@ jobs:
       - name: Pack the framework into a tarball
         # `npm pack` honors package.json `files` (`.agents/`, `bin/`, `lib/`)
         # and the publishable surface, so the consumer install below exercises
-        # exactly what `npm publish` would ship. Deps are installed above so the
-        # `prepare` hook resolves regardless of how the runner's npm treats
-        # `--ignore-scripts` on pack.
+        # exactly what `npm publish` would ship.
         shell: bash
         run: |
           mkdir -p artifact
@@ -324,7 +262,7 @@ jobs:
         run: node "$MANDREL_BIN" sync-commands
 
       - name: Sync role agents (mandrel sync-agents)
-        # Story #4530: doctor's agents-in-sync check is now fatal (not
+        # Doctor's agents-in-sync check is fatal (not
         # advisory) when delivery.routing.roleScopedAgents is true (the
         # default) and .agents/agents/ sources exist but .claude/agents/ is
         # unmaterialized. Populate it here — the same step the bootstrap/
@@ -353,7 +291,7 @@ jobs:
             --check doctor-ready \
             --doctor-output "$RUNNER_TEMP/doctor-output.txt"
 
-  # ── Engine upper-bound leg (Story #4081 → #4784) ───────────────────────────
+  # ── Engine upper-bound leg ───────────────────────────
   # Non-blocking nightly coverage for the top of the declared `engines.node`
   # range. Do NOT add this to branch-protection required checks — see the
   # required-check deadlock note in the file header.
@@ -361,7 +299,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: node-upper-bound
     runs-on: ubuntu-latest
-    # Story #4936: `npm ci` plus the quick test tier on an uncached Node
+    # `npm ci` plus the quick test tier on an uncached Node
     # major. 20 minutes covers a cold install with room to spare.
     timeout-minutes: 20
     steps:
@@ -406,7 +344,7 @@ jobs:
         shell: bash
         run: npm run test:quick
 
-  # ── Extra contract legs (Story #4049 — C2) ─────────────────────────────────
+  # ── Extra contract legs ─────────────────────────────────
   # Non-blocking nightly-coverage legs. Do NOT add these to branch-protection
   # required checks — see the required-check deadlock note in the file header.
   install-contract:
@@ -415,7 +353,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: install-contract (${{ matrix.leg }})
     runs-on: ubuntu-latest
-    # Story #4936: each leg packs the tarball and installs it into a scratch
+    # Each leg packs the tarball and installs it into a scratch
     # consumer project; the `update-reexec-pnpm` leg installs twice.
     # 20 minutes bounds a hung leg without reddening a slow-but-honest run.
     timeout-minutes: 20
@@ -488,7 +426,7 @@ jobs:
         run: node "$MANDREL_BIN" sync-commands
 
       - name: "[postinstall] Sync role agents (mandrel sync-agents)"
-        # Story #4530: agents-in-sync is fatal by default; populate
+        # agents-in-sync is fatal by default; populate
         # .claude/agents/ so doctor-ready is honestly reachable here too.
         if: matrix.leg == 'postinstall-materialization'
         shell: bash
@@ -517,7 +455,7 @@ jobs:
             --doctor-output "$RUNNER_TEMP/doctor-output.txt"
 
       # ── Leg: cold-start ───────────────────────────────────────────────────────
-      # Exercises the Story #4045 single-command path end-to-end:
+      # Exercises the single-command path end-to-end:
       #   npm install --ignore-scripts → mandrel init --assume-yes --skip-github
       #   → doctor ready.
       # `--skip-github` is required here: the throwaway consumer is not a git
@@ -537,10 +475,6 @@ jobs:
         if: matrix.leg == 'cold-start'
         shell: bash
         working-directory: ${{ env.CONSUMER_DIR }}
-        # --assume-yes accepts all prompts non-interactively; --skip-github
-        # scopes the run to the files + local configuration (no GitHub
-        # provisioning, no inferable owner/repo needed). Together they exercise
-        # the single-command bootstrap path introduced in Story #4045.
         run: node "$MANDREL_BIN" init --assume-yes --skip-github
 
       - name: "[cold-start] Assert materialization after mandrel init"
@@ -571,9 +505,9 @@ jobs:
       # pnpm's default isolated layout hoists mandrel's transitive deps only
       # into the `.pnpm` virtual store — never to the top level — so the
       # materialized scripts (and the doctor `runtime-deps` check anchored at
-      # the consumer root, Story #4046 A2) genuinely cannot resolve them.
+      # the consumer root) genuinely cannot resolve them.
       # `--shamefully-hoist` lifts them to the top level, which IS the supported
-      # pnpm consumer contract (see .agents/README.md). This leg therefore
+      # pnpm consumer contract. This leg therefore
       # exercises the supported configuration end to end; a pnpm-without-hoist
       # install is intentionally NOT supported (doctor correctly reports it
       # unready).
@@ -596,7 +530,7 @@ jobs:
         run: node "$MANDREL_BIN" sync-commands
 
       - name: "[script-run] Sync role agents (mandrel sync-agents)"
-        # Story #4530: agents-in-sync is fatal by default; populate
+        # agents-in-sync is fatal by default; populate
         # .claude/agents/ so the doctor-ready check below is honestly green.
         if: matrix.leg == 'materialized-script-run'
         shell: bash
@@ -608,8 +542,7 @@ jobs:
         shell: bash
         working-directory: ${{ env.CONSUMER_DIR }}
         # The materialized .agents/scripts/ free-ride on the consumer's
-        # top-level node_modules (Story #4046 A2 anchors the doctor runtime-deps
-        # check there to mirror that). With --shamefully-hoist applied above the
+        # top-level node_modules. With --shamefully-hoist applied above the
         # deps are present at the top level; a free-ride breakage (e.g. a
         # missing-hoist regression) would surface here as MODULE_NOT_FOUND.
         run: |
@@ -624,15 +557,11 @@ jobs:
         if: matrix.leg == 'materialized-script-run'
         shell: bash
         working-directory: ${{ env.CONSUMER_DIR }}
-        # Regression class: pnpm free-ride / dependency anchoring (Story #4046).
         # The previous step runs the *packaged* doctor bin; this step executes
         # a file genuinely materialized under $CONSUMER_DIR/.agents/scripts/
         # with cwd=$CONSUMER_DIR. validate-skills.js imports third-party deps
         # (ajv) at module top, so even its read-only `--help` run
-        # (exits 0) proves materialized scripts resolve runtime deps through
-        # the package-root anchoring rather than free-riding on the consumer's
-        # node_modules layout — under pnpm's isolated layout a free-ride
-        # regression dies here with ERR_MODULE_NOT_FOUND.
+        # (exits 0) proves materialized scripts resolve runtime deps.
         run: node ./.agents/scripts/validate-skills.js --help
 
       # ── Leg: update-reexec-pnpm ──────────────────────────────────────────────
@@ -640,12 +569,12 @@ jobs:
       # (resolveNewBinPath → node_modules/.bin/mandrel → sync / sync-commands
       # from the NEW binary) under pnpm's symlinked / `.pnpm` node_modules
       # layout — the seam most likely to diverge from the npm happy path the
-      # unit tests cover (Story #4034, #4173).
+      # unit tests cover.
       #
       # `--shamefully-hoist` is intentional: it hoists mandrel's transitive
       # runtime deps (ajv, js-yaml, …) to the consumer's top-level node_modules
-      # so the doctor `runtime-deps` check (anchored at the consumer root, Story
-      # #4046 A2) is reachable. Without it, doctor fails `runtime-deps` for an
+      # so the doctor `runtime-deps` check (anchored at the consumer root) is
+      # reachable. Without it, doctor fails `runtime-deps` for an
       # ORTHOGONAL pnpm-hoisting reason and masks the re-exec boundary this leg
       # exists to test. The `.pnpm` virtual store and the symlinked
       # `node_modules/.bin/mandrel` shim remain pnpm-specific, so
@@ -723,7 +652,6 @@ jobs:
           });
           NODE
           node ./drive-update-reexec.mjs
-          # The re-exec'd `sync` must have restored the file we deleted.
           test -f .agents/instructions.md || {
             echo "::error::drift-heal re-exec did not restore .agents/instructions.md" >&2
             exit 1
@@ -732,8 +660,6 @@ jobs:
       - name: "[update-reexec] Assert re-exec materialized .agents/ under pnpm"
         if: matrix.leg == 'update-reexec-pnpm'
         shell: bash
-        # Proves resolveNewBinPath resolved a RUNNABLE binary under pnpm: the
-        # re-exec'd `sync` from node_modules/.bin/mandrel materialized .agents/.
         run: |
           node "$GITHUB_WORKSPACE/scripts/install-matrix-assert.js" \
             --consumer "$CONSUMER_DIR" \
@@ -744,7 +670,6 @@ jobs:
         if: matrix.leg == 'update-reexec-pnpm'
         shell: bash
         working-directory: ${{ env.CONSUMER_DIR }}
-        # AC2: after the update re-exec, doctor must report ready under pnpm.
         run: |
           set -o pipefail
           node "$MANDREL_BIN" doctor 2>&1 | tee "$RUNNER_TEMP/doctor-output.txt"

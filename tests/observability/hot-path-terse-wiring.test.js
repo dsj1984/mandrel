@@ -1,6 +1,4 @@
 /**
- * tests/observability/hot-path-terse-wiring.test.js — Story #4685.
- *
  * Per-script guard: every hot-path orchestration script an agent invokes on a
  * delivery turn routes its result dump through `emitTerseResult` (single-line
  * summary + detail-to-disk) rather than dumping pretty JSON straight to
@@ -20,7 +18,6 @@ const REPO_ROOT = path.resolve(
   '../..',
 );
 
-/** Hot-path scripts that previously dumped a verbose result to stdout. */
 const HOT_PATH_SCRIPTS = [
   '.agents/scripts/single-story-init.js',
   '.agents/scripts/single-story-confirm-merge.js',

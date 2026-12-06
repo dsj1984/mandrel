@@ -1,5 +1,5 @@
 /**
- * Story #5205 — the post-land tail rolls the closing Story's container Epic
+ * The post-land tail rolls the closing Story's container Epic
  * up from its children, and reports the outcome as its own per-step boolean.
  *
  * This is the seam that makes the rollup hold at N=1: the run epilogue that
@@ -62,7 +62,6 @@ afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-/** Run the tail with the quiet seams plus this test's overrides. */
 function runTail(overrides = {}, progress) {
   return runPostLandTail({
     storyId: 5205,

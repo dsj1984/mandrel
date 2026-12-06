@@ -48,7 +48,7 @@ describe('gh-exec classify() — direct pattern matching', () => {
       args: ['issue', 'view', '1'],
     });
     assert.ok(err instanceof GhNotInstalledError);
-    assert.ok(err instanceof GhExecError); // base-class instanceof must hold
+    assert.ok(err instanceof GhExecError);
   });
 
   it('"command requires authentication" maps to GhAuthError', () => {
@@ -137,7 +137,6 @@ describe('gh-exec exec() — non-zero exit routing', () => {
   });
 
   it('does not parse JSON when exit code is non-zero (error path wins)', async () => {
-    // Even when --json is present, a non-zero exit must not try to parse.
     const fake = makeFakeSpawn({
       stdout: 'not really json',
       stderr: 'gh: command requires authentication',
@@ -167,7 +166,7 @@ describe('gh-exec exec() — non-zero exit routing', () => {
 
 describe('describeGhFailure', () => {
   it("appends gh's own last stderr line to the classified message", () => {
-    // Story #5201: the classified message keeps only the exit status, so the
+    // the classified message keeps only the exit status, so the
     // 422 reason GitHub returned was lost at every degrade site. `gh` puts the
     // actionable sentence last, under the HTTP banner and the API URL.
     const err = new GhExecError('gh-exec: gh exited with code 1', {

@@ -1,19 +1,3 @@
-// tests/contract/audit-labels-bootstrap.test.js
-//
-// Story #3049 — contract test for `audit-labels-bootstrap.js`. Exercises
-// `bootstrapAuditLabels({ owner, repo, gh })` with an in-process fake `gh`
-// facade. No live GitHub calls.
-//
-// Coverage:
-//   - missing owner/repo → throws.
-//   - empty repo → every label in the taxonomy is created.
-//   - idempotent re-run against a complete label set → every label is
-//     skipped, no creates fired.
-//   - `gh label create` rejects → failures surface in the envelope.
-//   - Story #4877: the taxonomy is the whole generated set, not just the
-//     `audit::<lens>` half — the bootstrap must create the story-axis labels
-//     the filer applies, `risk::high` included.
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

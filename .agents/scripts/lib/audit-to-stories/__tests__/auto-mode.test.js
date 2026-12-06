@@ -1,5 +1,5 @@
 /**
- * AC-6 (Story #4626): unattended sweeps are possible.
+ * AC-6: unattended sweeps are possible.
  *
  * `node .agents/scripts/audit-to-stories.js --auto --dry-run` over a fixture
  * results dir exits 0 without prompting, applies the configured severity
@@ -88,7 +88,6 @@ test('AC-6: --auto --dry-run exits 0 and reports a run summary', () => {
 test('AC-6: the default severity floor (high) filters out the Low finding', () => {
   const summary = runAuto([]);
   assert.equal(summary.severityFloor, 'high');
-  // Only the High finding clears the floor.
   assert.equal(summary.totals.filtered, 1);
 });
 
@@ -99,7 +98,7 @@ test('AC-6: an explicit --severity floor overrides the default', () => {
 });
 
 /**
- * Story #5305 — `--auto` opens no Issues itself, so the group keys are the only
+ * `--auto` opens no Issues itself, so the group keys are the only
  * thing standing between its summary and the `--wire-edges --ids` map a
  * scheduled sweep needs to record what it filed.
  */

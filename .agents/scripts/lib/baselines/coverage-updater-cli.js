@@ -17,7 +17,6 @@ import {
 import { Logger } from '../Logger.js';
 import { parseDiffScopeFlag } from './diff-scope-cli.js';
 
-/** CommonJS `require`, for the `.c8rc.cjs` scope config. */
 const require = createRequire(import.meta.url);
 
 /**
@@ -27,7 +26,6 @@ const require = createRequire(import.meta.url);
  * `.c8rc.cjs`: that is an unscoped artifact, mirroring the refresh-service
  * default scorer.
  *
- * @param {string} cwd
  * @returns {{ include?: string[], exclude?: string[] }}
  */
 export function loadC8ScopeConfig(cwd) {
@@ -37,9 +35,6 @@ export function loadC8ScopeConfig(cwd) {
 }
 
 /**
- * Throws when both scope flags are present.
- *
- * @param {string[]} [argv]
  * @returns {{fullScope: boolean, diffScopeRef: string|null}}
  */
 export function resolveCoverageUpdaterScope(argv = []) {
@@ -67,7 +62,6 @@ function readOrRefuse(readCoverage, cwd, logger) {
  * Narrows to the c8 include/exclude scope, and in diff mode to the in-scope
  * files so untouched rows are preserved rather than re-scored.
  *
- * @param {string} cwd
  * @param {{readCoverage: Function, loadScope: Function, buildScope: Function,
  *   score: Function, logger?: object}} deps
  * @returns {(files: string[], opts: object) => object[]}
@@ -97,10 +91,8 @@ function buildCoverageUpdaterScorer(
  * so untouched rows are preserved rather than re-scored.
  *
  * @param {Record<string, object>} scores
- * @param {string[]} files
  * @param {{ fullScope?: boolean } | undefined} opts
  * @param {{ info: Function }} logger
- * @returns {object[]}
  */
 function projectScoredRows(scores, files, opts, logger) {
   const inScope =
@@ -122,7 +114,6 @@ function projectScoredRows(scores, files, opts, logger) {
  * hardcoded default.
  *
  * @param {{ coveragePath: string, baselinePath: string }} coverageGate
- * @param {string} cwd
  * @returns {{ coveragePath: string, baselinePath: string,
  *   absBaselinePath: string, readCoverage: (dir: string) => object }}
  */
@@ -139,11 +130,9 @@ export function coverageUpdaterTargets({ coveragePath, baselinePath }, cwd) {
  * `refreshBaseline` options for the coverage updater. `deps` substitutes the
  * scorer's scope and scoring seams so a test never touches a real artifact.
  *
- * @param {string} cwd
  * @param {{ absBaselinePath: string, readCoverage: Function }} targets
  * @param {{ loadScope?: Function, buildScope?: Function, score?: Function,
  *   logger?: object }} [deps]
- * @returns {object}
  */
 export function buildCoverageRefreshOpts(
   cwd,

@@ -1,6 +1,4 @@
 /**
- * duplication-jscpd-optional-peer.test.js — Story #5672.
- *
  * jscpd is an optional peer dependency: a consumer installs it only when it
  * enables the duplication gate. Pins:
  *

@@ -58,7 +58,6 @@ const WRAPPERS = new Map([
 
 class Denied extends Error {}
 
-/** @param {string} rule */
 function deny(rule) {
   throw new Denied(rule);
 }
@@ -70,7 +69,6 @@ function isInside(root, abs) {
 }
 
 /**
- * @param {string} target
  * @param {{ projectDir: string, cwd: string, tempRoot: string }} ctx
  */
 function checkWriteTarget(target, { projectDir, cwd, tempRoot }) {
@@ -91,7 +89,6 @@ function checkWriteTarget(target, { projectDir, cwd, tempRoot }) {
   deny(`write target ${target} is outside ${tempRoot}/`);
 }
 
-/** @param {string[]} words drops leading `NAME=value` env prefixes */
 function dropEnvPrefixes(words) {
   while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
 }
@@ -107,7 +104,6 @@ function dropWrapper(words, valued) {
   }
 }
 
-/** @param {string} segment */
 function rawWords(segment) {
   return segment
     .trim()
@@ -140,7 +136,6 @@ function gitCommand(args) {
   return args.slice(i);
 }
 
-/** @param {string[]} args git argv after `git` */
 function gitRule(args) {
   const [verb, sub, ...rest] = gitCommand(args);
   if (GIT_WRITE_VERBS.has(verb)) return `git ${verb}`;
@@ -153,7 +148,6 @@ function gitRule(args) {
   return null;
 }
 
-/** @param {string[]} args gh argv after `gh api` */
 function ghApiRule(args) {
   for (let i = 0; i < args.length; i += 1) {
     const method = /^(?:-X|--method)=?(.*)$/.exec(args[i]);
@@ -166,7 +160,6 @@ function ghApiRule(args) {
   return null;
 }
 
-/** @param {string[]} args gh argv after `gh` */
 function ghRule(args) {
   const [group, verb] = args;
   if ((group === 'issue' || group === 'pr') && GH_WRITE_VERBS.has(verb)) {
@@ -176,7 +169,6 @@ function ghRule(args) {
   return group === 'api' ? ghApiRule(args.slice(1)) : null;
 }
 
-/** @param {string} arg true when a sed/perl argv entry edits in place */
 function isInPlaceFlag(arg) {
   return (
     /^--in-place(=|$)/.test(arg) ||
@@ -184,7 +176,6 @@ function isInPlaceFlag(arg) {
   );
 }
 
-/** @param {string[]} words */
 function segmentRule(words) {
   const [cmd, ...args] = words;
   if (cmd === 'git') return gitRule(args);
@@ -201,9 +192,6 @@ function segmentRule(words) {
 /**
  * True when `args` carries a long flag in `long` (or `--flag=value`) or a
  * short-flag cluster holding one of `short`'s letters.
- * @param {string[]} args
- * @param {string[]} long
- * @param {string} [short]
  */
 function hasFlag(args, long, short = '') {
   return args.some(
@@ -213,7 +201,6 @@ function hasFlag(args, long, short = '') {
   );
 }
 
-/** @param {string[]} args git argv after `git` */
 function workerGitRule(args) {
   const [verb, ...rest] = gitCommand(args);
   if (
@@ -244,7 +231,6 @@ function scriptName(words) {
   return script && path.posix.basename(script.replace(/\\/g, '/'));
 }
 
-/** @param {string[]} words */
 function workerRule(words) {
   const [cmd, ...args] = words;
   if (cmd === 'git') return workerGitRule(args);
@@ -260,7 +246,6 @@ function workerRule(words) {
   return script === 'update-ticket-state.js' ? closeStateRule(args) : null;
 }
 
-/** @param {string[]} args update-ticket-state.js argv */
 function closeStateRule(args) {
   const at = args.findIndex((a) => a === '--state' || a.startsWith('--state='));
   const state = at < 0 ? '' : (args[at].split('=')[1] ?? args[at + 1]);
@@ -272,7 +257,6 @@ function closeStateRule(args) {
 /**
  * Subshells, substitutions and brace groups become segment breaks; a brace
  * only as a whole word, so `{owner}` placeholders and `${VAR}` survive.
- * @param {string} command
  */
 function flattenGroups(command) {
   return command
@@ -294,7 +278,6 @@ const REVIEWER_POLICY = {
 };
 
 /**
- * @param {unknown} command
  * @param {typeof REVIEWER_POLICY} policy
  */
 function checkBash(command, policy) {
@@ -306,10 +289,6 @@ function checkBash(command, policy) {
   }
 }
 
-/**
- * @param {any} payload the parsed PreToolUse payload
- * @param {string} role
- */
 function evaluate(payload, role) {
   const policy = ROLE_POLICIES.get(role) ?? REVIEWER_POLICY;
   const tool = payload?.tool_name;
@@ -328,7 +307,6 @@ function evaluate(payload, role) {
   });
 }
 
-/** @returns {Promise<number>} */
 async function main() {
   const { values } = parseArgs({ options: { role: { type: 'string' } } });
   const role = values.role ?? 'unknown-role';

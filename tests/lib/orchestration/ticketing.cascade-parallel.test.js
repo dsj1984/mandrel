@@ -11,9 +11,6 @@ import { cascadeParentState } from '../../../.agents/scripts/lib/orchestration/t
  *   - Lets callers inject a per-parent latency (in ms) on the cascade's
  *     `transitionTicketState` call so disjoint parents have a real window
  *     in which to overlap.
- *
- * The trigger ticket (the one passed to `cascadeCompletion`) is implicit:
- * callers pass the trigger id directly to `cascadeCompletion`.
  */
 function makeProvider({ tickets, subTicketsMap, parentLatencyMs = {} }) {
   const updateRecords = [];
@@ -88,7 +85,6 @@ test('cascadeCompletion sequential dispatch (Story #4017)', async (t) => {
     const u41 = provider.updateRecords.find((r) => r.id === 41);
     const u42 = provider.updateRecords.find((r) => r.id === 42);
     assert.ok(u41 && u42, 'both parents must have been updated');
-    // Strict sequencing: #41 must finish before #42 starts.
     assert.ok(
       u41.finishedAt <= u42.startedAt,
       `parents must run sequentially; #41=${u41.startedAt}-${u41.finishedAt} #42=${u42.startedAt}-${u42.finishedAt}`,
@@ -98,9 +94,6 @@ test('cascadeCompletion sequential dispatch (Story #4017)', async (t) => {
   await t.test(
     'two shared-ancestor parents complete strictly sequentially in input order',
     async () => {
-      // Trigger #100 has parents #41 and #42; both climb to a shared
-      // grandparent #40 via `parent: #40`. They land in the same group
-      // and must run strictly sequentially in input order.
       const tickets = {
         40: {
           id: 40,
@@ -148,7 +141,6 @@ test('cascadeCompletion sequential dispatch (Story #4017)', async (t) => {
       const u41 = provider.updateRecords.find((r) => r.id === 41);
       const u42 = provider.updateRecords.find((r) => r.id === 42);
       assert.ok(u41 && u42, 'both parents must have been updated');
-      // Strict sequencing: #41 must finish before #42 starts.
       assert.ok(
         u41.finishedAt <= u42.startedAt,
         `shared-ancestor parents must run sequentially; #41=${u41.startedAt}-${u41.finishedAt} #42=${u42.startedAt}-${u42.finishedAt}`,
@@ -159,9 +151,6 @@ test('cascadeCompletion sequential dispatch (Story #4017)', async (t) => {
   await t.test(
     'captured log output remains deterministic for the same input',
     async () => {
-      // Stage 5 removed the former Epic-skip warn line. The same input should
-      // now produce no buffered log records, and a repeated serial run should
-      // match byte-for-byte.
       const tickets = {
         1: {
           id: 1,
@@ -184,9 +173,6 @@ test('cascadeCompletion sequential dispatch (Story #4017)', async (t) => {
       };
       const subTicketsMap = { 1: [3], 2: [3], 3: [] };
 
-      // Capture mode: pass a capture logger via the internal `_logger`
-      // hook. Parents run sequentially, so emission follows input order
-      // (#1 before #2).
       const captured = [];
       const captureLogger = {
         debug(m) {
@@ -207,8 +193,6 @@ test('cascadeCompletion sequential dispatch (Story #4017)', async (t) => {
 
       assert.deepEqual(captured, []);
 
-      // Serial baseline: run the same scenario again with a fresh
-      // provider and capture logger. The output must be byte-identical.
       const captured2 = [];
       const captureLogger2 = {
         debug(m) {

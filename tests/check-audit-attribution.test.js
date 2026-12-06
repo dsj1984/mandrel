@@ -1,6 +1,4 @@
 /**
- * tests/check-audit-attribution.test.js — Story #5248.
- *
  * The probe exists so an author whose diff did not cause a supply-chain
  * failure can see that in one line instead of debugging it. Two properties
  * carry that, and both are pinned here: the verdict is right, and the probe
@@ -40,7 +38,6 @@ const REPO_ROOT = path.resolve(
 
 const argv = (...flags) => ['node', 'check-audit-attribution.js', ...flags];
 
-/** Project a list of advisory ids onto the audit shape the probe consumes. */
 function auditResult(ids) {
   return {
     failed: ids.length > 0,
@@ -231,10 +228,6 @@ describe('runAttribution — every break degrades to unknown', () => {
     assert.doesNotMatch(out.lines.join('\n'), /#\d+/);
   });
 
-  // Story #5281 — this used to pass a flag the CLI did not parse, so it
-  // asserted nothing about the flag: the run took the ordinary path and the
-  // lookup's own failure was what kept the verdict. The flag is real now, and
-  // the assertion is that the lookup does not run at all.
   it('--no-tracking-issue skips the lookup entirely', () => {
     const h = harness({ baseFailed: true });
     const out = runAttribution(
@@ -284,7 +277,7 @@ describe('runAttribution — every break degrades to unknown', () => {
 });
 
 /**
- * Story #5559 — attribution must agree with the gate. With no injected
+ * Attribution must agree with the gate. With no injected
  * auditors, both trees are scored through the head's audit-exceptions.json, so
  * an excepted advisory is never named as introduced or pre-existing.
  */

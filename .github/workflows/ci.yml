@@ -1,11 +1,5 @@
 name: CI / CD
 
-# Action pinning (Story #3399): third-party `uses:` refs are pinned to full
-# 40-char commit SHAs with a `# vX.Y.Z` comment. First-party `actions/*`
-# remain on major-version tags (`@v4`) — Dependabot's `github-actions`
-# ecosystem updates those tags in-place and SHA-pinning would require a
-# manual bump per release with no automated PR surface. Revisit when
-# Dependabot action pinning is enabled repo-wide.
 
 on:
   push:
@@ -52,38 +46,9 @@ jobs:
       - name: Setup Node & Install
         uses: ./.github/actions/setup
 
-      # Story #5004: the `Maintainability Check` step that used to sit here
-      # ran `npm run maintainability:check` — `check-baselines.js --gate
-      # maintainability`, a strict subset of the `Run check-baselines` step in
-      # the required `baselines` job below, against the same default scope on
-      # PR runs. It failed on nothing the required job did not already fail on,
-      # so it bought a second baseline read and no protection.
-      #
-      # A later correction pass revisited the rest of what #5004 recorded here. That comment
-      # claimed the step's push-to-main-only
-      # `BASELINE_SCOPE: ${{ github.event_name == 'pull_request' && '' || 'full' }}`
-      # leg was a full-scope SWEEP that re-scored untouched files, and that
-      # deleting the step lost it. It was not, and it did not.
-      # `check-baselines.js` is a reader: it loads the COMMITTED baseline
-      # envelope and never invokes a scorer. On that path `full` means only
-      # "skip the head-vs-base compare arm" — see `evaluateCompare` in
-      # .agents/scripts/lib/orchestration/check-baselines/phases/compare.js,
-      # which returns an empty result whenever `scope.mode !== 'diff'`.
-      # Measured: the default scope compares 556 rows against the base
-      # baseline; `BASELINE_SCOPE=full` compares 0 and reports
-      # `baseRead: false`, in 0.18s (no escomplex pass happens at all). The
-      # push leg was therefore floors-only — strictly WEAKER than the PR leg,
-      # and a strict subset of the required `baselines` job on push runs too.
-      # Nothing was lost with the step.
-      #
-      # Full-scope RE-SCORING lives on the write path (`*:update
-      # -- --full-scope`) and in `check-baseline-drift.js`. Nothing in CI ran
-      # the latter until this repository added
-      # `.github/workflows/baseline-drift.yml` — a nightly job, deliberately
-      # off the per-PR path so this duplication is not reintroduced.
 
       - name: Restore node-pty build cache
-        # Story #5866: the source build below costs ~4-60s depending on the
+        # The source build below costs ~4-60s depending on the
         # runner, and its output depends only on the runner OS, the Node
         # major (.nvmrc) and the locked node-pty version. Restore after
         # `npm ci` (which recreates node_modules) and skip the build on a hit.
@@ -121,11 +86,11 @@ jobs:
           key: ${{ steps.node-pty-cache.outputs.cache-primary-key }}
 
       - name: Snapshot temp/ stream hygiene (pre-test)
-        # Story #4696: fingerprint the friction / lifecycle / trace NDJSON
+        # Fingerprint the friction / lifecycle / trace NDJSON
         # streams under temp/ before the suite runs, so the post-test assert
         # can fail the build if any test appended fixture records to the real
         # telemetry tree (the writer-isolation regression this guards).
-        # Story #4711: the baseline lives OUTSIDE the protected temp/ tree
+        # The baseline lives OUTSIDE the protected temp/ tree
         # (runner temp), so a test wiping temp/ cannot destroy the baseline
         # and fail the guard open.
         run: node .agents/scripts/check-test-temp-hygiene.js --snapshot --baseline "$RUNNER_TEMP/test-temp-hygiene-snapshot.json"
@@ -133,29 +98,18 @@ jobs:
       - name: Run Tests with Coverage
         # Capture stderr too — Node's test runner and the coverage-threshold
         # gate both emit failures on stderr, and a stdout-only redirect
-        # hides them in the uploaded artifact (see Epic #441 Story 4.1).
-        #
-        # Story #4922 made this step name `pretest:coverage` explicitly,
-        # because `.npmrc`'s `ignore-scripts=true` (supply-chain defence,
-        # CWE-1357, which stays) suppresses every `pre*` / `post*` lifecycle
-        # hook for `npm run` as well as for installs. Story #4936 moved the
-        # invocation into the runner itself
-        # (`lib/test-runner-contract.js#runTierPreflight`), so the preflight
-        # now fires for every tier and for every caller — including a bare
-        # `node scripts/run-coverage.js` — instead of only where a
-        # caller remembered to name it. There is deliberately no `pretest*`
-        # script left to invoke here.
+        # hides them in the uploaded artifact.
         run: |
           set -o pipefail
           npm run test:coverage -- --shard ${{ matrix.shard }}/3 2>&1 | tee test-output.txt
 
       - name: Assert temp hygiene (post-test)
-        # Story #4696: fail the build if the suite added or grew any stream
+        # Fail the build if the suite added or grew any stream
         # file under temp/ relative to the pre-test snapshot. A future writer
         # that bypasses the scratch seam reds here instead of silently
         # polluting friction / rollup / loop-health consumers. A missing
-        # baseline is a hard failure (Story #4711) — never a re-baseline.
-        # Story #4808: --lint-globs additionally fails the build when a test
+        # baseline is a hard failure — never a re-baseline.
+        # --lint-globs additionally fails the build when a test
         # file mints an OS temp dir outside makeTempDir(), which is what let
         # ~26k unreaped directories accumulate in the shared temp root. The
         # flag is passed here rather than defaulted on because this script
@@ -266,10 +220,7 @@ jobs:
           name: test-results
           path: test-output.txt
 
-      # Story #1981 (Epic #1943): the per-kind coverage / CRAP /
-      # maintainability / mutation gates have been folded into the
-      # unified `check-baselines.js` runner — see the dedicated
-      # `baselines` job below. The c8 coverage map is still uploaded
+      # The c8 coverage map is uploaded
       # for downstream agent workflows that re-read per-method
       # coverage without re-running the suite.
       - name: Upload Coverage Artifact
@@ -338,16 +289,10 @@ jobs:
         run: node scripts/check-audit-attribution.js --base "$BASE_SHA"
 
   baselines:
-    # Story #1912 / Task #1914 — surface the unified floor + tolerance +
-    # schema gate as its own status check named `baselines`. As of
-    # Epic #1943 (Story #1981) this is the *only* baseline gate: the
-    # per-kind coverage / CRAP / maintainability / mutation gates have
-    # been deleted and `branchProtection.requiredChecks` has been
-    # collapsed to `["lint", "test", "baselines"]`.
     name: baselines
     runs-on: ubuntu-latest
     # Observed 23s of pure-Node ratchets (run 39841959348), plus ~14s for the
-    # static guards Story #5866 moved here. 10 minutes is the floor the
+    # static guards. 10 minutes is the floor the
     # workflow-timeout gate enforces and still ~15x headroom here.
     timeout-minutes: 10
     permissions:
@@ -361,18 +306,11 @@ jobs:
       - name: Setup Node & Install
         uses: ./.github/actions/setup
 
-      # Story #5866: the four static guards below moved here verbatim from
-      # `validate`, where they ran serially ahead of the coverage suite and
-      # added ~14s to the longest required job. This job checks out with
-      # full history already and finishes well inside its own timeout.
       - name: Action Pinning Guard
-        # Story #4079: fail the build if any third-party `uses:` ref drifts off
+        # Fail the build if any third-party `uses:` ref drifts off
         # a full 40-char commit SHA onto a branch head (`@main`/`@master`) or a
         # floating tag (`@v5`). First-party `actions/*` refs may stay on
-        # major-version tags (Dependabot bumps those in-place). This is the
-        # real, automated gate the comments below reference — there is no
-        # `npm run audit-security` script (that name is only the manual
-        # `/audit-security` slash-command lens).
+        # major-version tags (Dependabot bumps those in-place).
         run: node scripts/check-action-pinning.js
 
       - name: Secret Scanning (TruffleHog)
@@ -387,87 +325,28 @@ jobs:
           extra_args: --debug --only-verified
 
       - name: Lint and Format
-        # Story #1829: `npm run lint` now invokes `biome ci .` (lint +
-        # format check + import order) in parallel with `markdownlint-cli2`
-        # via run-lint.js (npm run verify's own lint step), so the prior separate
-        # `npm run format:check` step is folded in and removed.
         run: npm run lint
 
       - name: Test Portability Guard
-        # Story #5284: the `windows-smoke` job was advisory then, so a
-        # Windows-only break in a test file lands on main behind a green
-        # auto-merge — three did in one week. Two of those shapes are
+        # Two Windows-only break shapes are
         # statically visible: a RegExp built from an interpolated filesystem
-        # path (literal on POSIX, escaped on Windows — PR #5276) and a
+        # path (literal on POSIX, escaped on Windows) and a
         # dynamic import() of a raw path (not a valid ESM specifier on
-        # Windows). This catches both here, on the required leg, instead of
-        # in the advisory one nobody blocks on.
+        # Windows). This catches both here.
         run: node scripts/check-test-portability.js
 
       - name: Run check-baselines
         run: node .agents/scripts/check-baselines.js --format text
 
       - name: Architecture Cycle Check
-        # Story #4070: wire the import-cycle ratchet (check-arch-cycles.js,
-        # allowlist baselines/arch-cycles.json) and the dead-export ratchet
-        # (check-dead-exports.js, baseline baselines/dead-exports.json) into
-        # the required `baselines` gate. Both are pure-Node, baseline-aware,
-        # sub-second checks that were green-but-unenforced — running them here
-        # converts documented-but-unenforced boundaries into build-failing
-        # guardrails.
-        #
-        # Story #4438: the context-budget ratchet (check-context-budget.js,
-        # budget baselines/context-budget.json) joins the same standalone-ratchet
-        # slot — it measures the always-loaded doc closure + resolved
-        # docsContextFiles byte totals and fails when the always-loaded tier
-        # grows beyond the committed tolerance, so growth in the closure every
-        # session re-pays becomes a conscious baseline-refresh decision.
-        #
-        # Story #4575: the dead-export ratchet runs a second, production-mode
+        # The dead-export ratchet runs a second, production-mode
         # pass (baseline baselines/dead-exports-production.json). The default
         # pass treats tests/** as knip entry points, so an export whose last
         # importer is a test still reads as used — test usage keeps
         # production-dead code invisible. The production pass discounts test
         # importers and ratchets separately, because this repo sanctions
-        # test-only exports (docs/contributing/test-seams.md) and its row set is
+        # test-only exports and its row set is
         # therefore large and largely intentional.
-        #
-        # Story #5340 demoted two of the commands below to REPORTS. They still
-        # run here — the measurement is worth seeing on every change — but
-        # neither can fail this job any more:
-        #   - `check-workflow-citations.js` counts provenance asides across
-        #     `.agents/workflows/**` and always exits 0; its baseline
-        #     (baselines/workflow-citations.json) is deleted.
-        #   - `check-context-budget.js` keeps failing on the `alwaysLoaded`
-        #     tier alone. Its workflow tier, and the per-file 8 KB agent-boot
-        #     ceiling, are report-only / gone.
-        # Both ratchets failed a *rise*, so a prose fix had to be paid for with
-        # an unrelated trim in the same commit — which is how three reference
-        # sections came to describe retired mechanisms. See docs/decisions.md,
-        # ADR 20260917-5340.
-        #
-        # Story #4923: the cyclomatic ratchet (check-cyclomatic.js, baseline
-        # baselines/cyclomatic.json) joins the slot as the first consumer of
-        # `codingGuardrails.cyclomaticMustFix`, which had been schema-validated,
-        # bootstrap-defaulted and resolver-resolved while being read by nothing.
-        # It records the existing over-ceiling functions per file and fails when
-        # a change adds one or worsens a file's worst function.
-        #
-        # Story #4938: the orphan-schema gate (check-schema-references.js) joins
-        # the slot. A schema under `.agents/schemas/` that no code path compiles
-        # still reads as an enforced contract to every human and every audit
-        # lens — one such file produced a High audit finding and a wrong
-        # acceptance criterion before anyone read the validator. The gate has no
-        # baseline: the answer is always zero, and a deliberate exception is
-        # declared in the schema's own `x-mandrel-uncompiled` block.
-        #
-        # Story #5012: the baseline honesty surface. `check-baseline-scope.js`
-        # asserts that each committed baseline's ROW SET still describes the
-        # tree — an in-scope file with no row, a row whose file is gone or has
-        # left the gate's scope — because every gate above can be green while
-        # measuring almost nothing, and nothing checked that. It is
-        # measurement-free — no scorer, no coverage artifact — so it costs
-        # milliseconds and needs no test run to have happened.
         #
         # `prune-baseline-orphans.js --check` deliberately does NOT run here.
         # It reports the same `extra` direction (absent / out-of-scope rows)
@@ -480,18 +359,6 @@ jobs:
         # not create and cannot fix from their branch. The scope gate already
         # surfaces that row as an inherited warning; the pruner stays the
         # operator's remedy for clearing it.
-        #
-        # `check-knip-entries.js` runs ahead of the dead-exports pair it exists
-        # to protect. #5001 made knip's entry list explicit (so an uninvoked CLI
-        # surfaces as dead) and its `files` rule fatal (so whole-file death
-        # produces rows) — but left the list hand-maintained. A CLI added after
-        # #5001 is therefore unreachable to knip by default and emits a false
-        # whole-file row, dragging its private lib modules along; #5012 produced
-        # 5 such rows and was one accepted ratchet diff away from recording live
-        # operator CLIs as expected-dead. This gate derives the invoked set from
-        # the executable surfaces #5001's own AC-2 named and asserts it matches
-        # the list, so the failure names its cause instead of arriving disguised
-        # as debt.
         run: |
           node .agents/scripts/check-arch-cycles.js --format text
           node scripts/check-knip-entries.js
@@ -504,26 +371,14 @@ jobs:
           node scripts/check-baseline-scope.js
 
   e2e:
-    # Story #5111 — the real-binary tier, as its own job.
-    #
     # `tests/e2e/**` packs this repository, installs it into a temp consumer
-    # and drives the shipped `mandrel` binary end to end. Measured on the
-    # authoring machine, `update-chain.integration.test.js` alone cost ~7 s of
-    # system time and ~17 s of summed `npm install` wall clock — and every
-    # second of it was charged to `npm test`, so every pre-push hook and every
-    # local iteration paid for a signal that only moves when the release-shaped
-    # install path moves. The tier now leaves `npm test`; this job is what
-    # keeps the per-PR signal.
+    # and drives the shipped `mandrel` binary end to end.
     #
-    # Advisory, not required: `branchProtection.requiredChecks` in
-    # `.agentrc.json` stays `lint` / `test` / `baselines`. Two of these three
+    # Advisory, not required: two of these three
     # suites degrade to a documented skip on a fresh runner by design — the
     # update chain probes for a warm npm cache (ENOTCACHED) and the
     # interactive-init guard probes for a loadable node-pty addon — so a
-    # required check here would gate merges on cache warmth. The required
-    # coverage job still *executes* these files (`FULL_TIER_GLOBS` in
-    # lib/test-tiers.js is deliberately a superset of the `full` runner tier),
-    # so nothing about the measured surface depends on this job's verdict.
+    # required check here would gate merges on cache warmth.
     name: e2e
     runs-on: ubuntu-latest
     # Observed 33s on CI (run 39841959348) for the whole tier including a real
@@ -542,7 +397,7 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Restore node-pty build cache
-        # Story #5866: the source build below costs ~4-60s depending on the
+        # The source build below costs ~4-60s depending on the
         # runner, and its output depends only on the runner OS, the Node
         # major (.nvmrc) and the locked node-pty version. Restore after
         # `npm ci` (which recreates node_modules) and skip the build on a hit.
@@ -554,7 +409,7 @@ jobs:
 
       - name: Build node-pty for the PTY init guard
         if: steps.node-pty-cache.outputs.cache-hit != 'true'
-        # Same rationale as the `validate` job: node-pty ships no Linux
+        # node-pty ships no Linux
         # prebuild and the shared setup installs with `--ignore-scripts`, so
         # without an explicit source build
         # tests/e2e/init-interactive.integration.test.js skips its guard.
@@ -578,11 +433,8 @@ jobs:
         run: npm run test:e2e
 
   windows-smoke:
-    # Story #3389 — Windows leg, a required check (docs/ci-contract.md lists
-    # the required set). Story #5866 made this job the fan-in: the work runs
-    # in the four `windows-smoke-shard` jobs below and this ubuntu job owns
-    # the required `Windows Smoke` check name, so the live ruleset needed no
-    # edit. `always()` makes it run (and fail) when a shard failed, was
+    # Windows leg, a required check (docs/ci-contract.md lists
+    # the required set). `always()` makes it run (and fail) when a shard failed, was
     # cancelled or was skipped — a required check that is merely skipped
     # would otherwise read as passing.
     name: Windows Smoke
@@ -653,12 +505,10 @@ jobs:
         run: npm run test:quick -- --shard ${{ matrix.shard }}/4
 
       - name: Worktree Manager Real-Git Contract
-        # Story #4922: this suite is integration-tier, so `test:quick` above
-        # excludes it — and the ubuntu leg is the only job that ran it. Its
+        # This suite is integration-tier, so `test:quick` above
+        # excludes it. Its
         # drive-letter-case regression guard (v5.11.5) is gated on
-        # `process.platform === 'win32'`, so the one assertion that exists
-        # solely to catch a Windows defect executed in no CI job at all: on
-        # Linux it skipped, on Windows it never ran. Running the file here is
+        # `process.platform === 'win32'`. Running the file here is
         # what makes that guard real.
         if: matrix.shard == 1
         run: >-

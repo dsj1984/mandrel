@@ -29,10 +29,6 @@ export const LOCAL_SKILLS_SEGMENTS = Object.freeze([
  */
 export const SKILL_ID_RE = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)+$/;
 
-/**
- * @param {string} rootDir
- * @returns {string[]} absolute paths
- */
 function walkSkillFiles(rootDir) {
   return walkFiles(rootDir, {
     filter: (_abs, dirent) => dirent.isFile() && dirent.name === 'SKILL.md',
@@ -40,11 +36,6 @@ function walkSkillFiles(rootDir) {
   });
 }
 
-/**
- * @param {string[]} files
- * @param {string} repoRoot
- * @returns {string[]}
- */
 function sortByRepoRelative(files, repoRoot) {
   return [...files].sort((a, b) => {
     const ra = toPosix(path.relative(repoRoot, a));
@@ -54,9 +45,7 @@ function sortByRepoRelative(files, repoRoot) {
 }
 
 /**
- * @param {string} repoRoot
  * @param {readonly string[]} rootSegments One of the exported segment lists.
- * @returns {string[]} absolute paths
  */
 function collectUnderRoot(repoRoot, rootSegments) {
   const skillsRoot = path.join(repoRoot, ...rootSegments);
@@ -68,18 +57,11 @@ function collectUnderRoot(repoRoot, rootSegments) {
 
 /**
  * The set the shipped index is generated from — never local-zone skills.
- *
- * @param {string} repoRoot
- * @returns {string[]} absolute paths
  */
 export function collectSkillFiles(repoRoot) {
   return collectUnderRoot(repoRoot, PAYLOAD_SKILLS_SEGMENTS);
 }
 
-/**
- * @param {string} repoRoot
- * @returns {string[]} absolute paths
- */
 export function collectLocalSkillFiles(repoRoot) {
   return collectUnderRoot(repoRoot, LOCAL_SKILLS_SEGMENTS);
 }
@@ -90,8 +72,6 @@ export function collectLocalSkillFiles(repoRoot) {
  * `{ reason: 'invalid-id' }` (fix the id; nothing was searched) need
  * different remedies.
  *
- * @param {string} repoRoot
- * @param {string} skillId Tier-relative id, e.g. `stack/qa/acme-sso`.
  * @returns {{ path: string, root: string } | { reason: 'invalid-id' } | null}
  */
 export function resolveSkillFile(repoRoot, skillId) {

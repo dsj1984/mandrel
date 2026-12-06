@@ -1,11 +1,3 @@
-// tests/contract/check-baselines-duplication-floor.test.js
-//
-// Story #4923 (AC-1) — the duplication ratchet was inert. Its baseline was
-// stamped 2026-06-14, 39 of its 99 rows named files that no longer existed,
-// and `check-baselines.js --gate duplication` reported every remaining row
-// `unchanged` with `head` byte-identical to `base`. A gate in that state is
-// indistinguishable, from its exit code alone, from a gate that is working.
-//
 // Regenerating the baseline fixes the staleness, but "the baseline is fresh"
 // is not the same claim as "the gate can fail". This test makes the second
 // claim checkable: it spawns the real dispatcher against a synthetic repo

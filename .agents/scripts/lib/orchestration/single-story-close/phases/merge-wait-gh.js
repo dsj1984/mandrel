@@ -45,9 +45,7 @@ export function withGhTimeout(promise, timeoutMs, label) {
  * A string field off a `gh pr view` payload; `""` (gh's unreadable field)
  * counts as absent.
  *
- * @param {unknown} value
  * @param {null|undefined} [absent] `undefined` where absence must not shadow a downstream default.
- * @returns {string|null|undefined}
  */
 function readString(value, absent = undefined) {
   return typeof value === 'string' && value ? value : absent;
@@ -56,9 +54,6 @@ function readString(value, absent = undefined) {
 /**
  * Whether the PR carries an auto-merge request; `undefined` when the payload
  * has no such field, so an unread field is never mistaken for a disarm.
- *
- * @param {object|null|undefined} view
- * @returns {boolean|undefined}
  */
 function readAutoMergeArmed(view) {
   if (!view || !Object.hasOwn(view, 'autoMergeRequest')) return undefined;
@@ -68,9 +63,6 @@ function readAutoMergeArmed(view) {
 /**
  * When auto-merge was last armed — the budget anchor; `null` when disarmed
  * or unreadable, so the anchor falls back to `createdAt`.
- *
- * @param {object|null|undefined} view
- * @returns {string|null}
  */
 function readAutoMergeEnabledAt(view) {
   return readString(view?.autoMergeRequest?.enabledAt, null);
@@ -116,7 +108,6 @@ const CHECK_STATE_OF_VERDICT = Object.freeze({
  * `name → success|pending|failure` for the head's rollup, the red-fix guard's
  * `checks` input. A name seen twice keeps its worst state.
  *
- * @param {unknown} statusCheckRollup
  * @returns {Record<string, string>}
  */
 function deriveCheckStates(statusCheckRollup) {
@@ -140,8 +131,6 @@ function deriveCheckStates(statusCheckRollup) {
 /**
  * One probe per poll iteration. A failed or timed-out read degrades to
  * `{ checksStatus: 'pending', error }` so a flaky read is never a verdict.
- *
- * @returns {Promise<object>}
  */
 export async function readPrWaitProbe({
   prNumber,

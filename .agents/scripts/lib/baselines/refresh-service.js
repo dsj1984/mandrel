@@ -57,8 +57,6 @@ const SUPPORTED_KINDS = Object.freeze([
 ]);
 
 /**
- * Widened by `additionalFormats`.
- *
  * @param {{ additionalFormats?: string[] }} [opts]
  * @returns {(p: string) => boolean}
  */
@@ -90,7 +88,6 @@ const KIND_FILE_FILTERS = Object.freeze({
  * the raw, un-defaulted gates path. Explicit `quality` wins over `config`.
  *
  * @param {{ quality?: object, config?: object }} opts
- * @returns {object}
  */
 function resolveQualityBlock({ quality, config } = {}) {
   if (quality && typeof quality === 'object') return quality;
@@ -98,7 +95,6 @@ function resolveQualityBlock({ quality, config } = {}) {
   return {};
 }
 
-/** @param {string} absPath */
 function refuseMissingArtifact(absPath) {
   throw new MissingCoverageArtifactError(absPath);
 }
@@ -247,38 +243,39 @@ const KIND_SCORER_BUILDERS = Object.freeze({
 });
 
 /**
- * Default scorer for `kind`, configured from `cwd`. Config resolution is
- * best-effort (a throw yields a config-less scorer). Exported so the drift
- * detector re-scores through the same scorer that writes the baseline; a
- * parallel implementation would report its own disagreement as drift.
+ * The quality block of the config at `cwd`: defaults when no config file
+ * exists, a throw when the file is malformed or schema-invalid.
+ */
+function readQuality(cwd) {
+  return getQuality(resolveConfig({ cwd })) ?? undefined;
+}
+
+/**
+ * Default scorer for `kind`, configured from `quality` or else the config at
+ * `cwd`. Exported so the drift detector re-scores through the same scorer
+ * that writes the baseline; a parallel implementation would report its own
+ * disagreement as drift.
  *
  * @param {string} kind
- * @param {{ cwd: string, detect?: (opts: object) => Promise<object[]> }} opts
+ * @param {{ cwd: string, quality?: object, detect?: (opts: object) => Promise<object[]> }} opts
  * @returns {((files: string[], opts: object) => Promise<object[]> | object[]) | undefined}
+ * @throws when `quality` is absent and the config at `cwd` is invalid
  */
-export function resolveDefaultScorer(kind, { cwd, detect } = {}) {
+export function resolveDefaultScorer(kind, { cwd, quality, detect } = {}) {
   const builder = KIND_SCORER_BUILDERS[kind];
   if (typeof builder !== 'function') return undefined;
   const effectiveCwd = cwd ?? process.cwd();
-  let quality;
-  try {
-    quality = getQuality(resolveConfig({ cwd: effectiveCwd })) ?? undefined;
-  } catch {
-    quality = undefined;
-  }
-  return builder({ cwd: effectiveCwd, quality, detect });
+  return builder({
+    cwd: effectiveCwd,
+    quality: quality ?? readQuality(effectiveCwd),
+    detect,
+  });
 }
 
 /** The CRAP stamp anchors where check-baselines does: target dirs + root. */
-function defaultExtrasContext(kind, cwd) {
+function defaultExtrasContext(kind, cwd, quality) {
   if (kind !== 'crap') return { cwd };
-  let targetDirs;
-  try {
-    targetDirs = getQuality(resolveConfig({ cwd }))?.crap?.targetDirs;
-  } catch {
-    targetDirs = undefined;
-  }
-  return { cwd, targetDirs };
+  return { cwd, targetDirs: quality()?.crap?.targetDirs };
 }
 
 /**
@@ -297,8 +294,9 @@ function aheadHandOff({ prior, fullScope, kind, writePath, scopeFiles }) {
   };
 }
 
-function requireScorer(kind, scorer, cwd) {
-  const resolved = scorer ?? resolveDefaultScorer(kind, { cwd });
+function requireScorer(kind, scorer, cwd, quality) {
+  const resolved =
+    scorer ?? resolveDefaultScorer(kind, { cwd, quality: quality() });
   if (typeof resolved !== 'function') {
     throw new Error(
       `refreshBaseline: no scorer registered for kind "${kind}" (inject one via opts.scorer)`,
@@ -377,7 +375,14 @@ export async function refreshBaseline(opts = {}) {
   });
   if (handedOff) return handedOff;
 
-  const resolvedScorer = requireScorer(kind, scorer, cwd);
+  // Read on first use, so a refresh that needs no config never reads one.
+  let qualityRead;
+  const quality = () => {
+    qualityRead ??= { value: readQuality(cwd) };
+    return qualityRead.value;
+  };
+
+  const resolvedScorer = requireScorer(kind, scorer, cwd, quality);
 
   const scope = await resolveScope({
     kind,
@@ -387,6 +392,7 @@ export async function refreshBaseline(opts = {}) {
     headRef,
     gitDiff,
     cwd,
+    quality,
   });
 
   // On full scope `files` is empty: the scorer owns the directory walk.
@@ -428,7 +434,7 @@ export async function refreshBaseline(opts = {}) {
     prior: priorEnvelope?.rows,
     priorEnvelope,
     epsilon,
-    extrasContext: extrasContext ?? defaultExtrasContext(kind, cwd),
+    extrasContext: extrasContext ?? defaultExtrasContext(kind, cwd, quality),
     scope:
       scope.mode === 'full'
         ? null
@@ -460,7 +466,6 @@ export async function refreshBaseline(opts = {}) {
   };
 }
 
-/** Write a changed envelope unless `write` is off. */
 function persistEnvelope({ priorEnvelope, envelope, write, writePath, fs }) {
   const changed = priorEnvelope === null || envelope !== priorEnvelope;
   const wrote = changed && write;
@@ -515,7 +520,6 @@ function widenWriteScope({ kind, scope, rows, priorRows }) {
   ];
 }
 
-/** A prior row whose clones vanished (no head row) or shrank. */
 function isShrunk(prior, head) {
   return !head || head.percentage < prior.percentage;
 }
@@ -523,10 +527,6 @@ function isShrunk(prior, head) {
 /**
  * Rows leave the service canonical whatever scorer produced them. Only
  * path-keyed kinds carry a path; bundle-size rows are keyed on a name.
- *
- * @param {string} kind
- * @param {object[]} rows
- * @returns {object[]}
  */
 function canonicalizeRows(kind, rows) {
   if (getKindModule(kind).keyField !== 'path') return rows;
@@ -570,7 +570,6 @@ function assertRequiredScopeRows({
  * two refs now. `execFile`, never a shell.
  *
  * @param {{ baseRef: string, headRef: string, cwd: string }} args
- * @returns {Promise<string[]>}
  */
 async function defaultGitDiff({ baseRef, headRef, cwd }) {
   const range = `${baseRef}..${headRef}`;
@@ -626,7 +625,6 @@ export async function deriveScopeFromDiff({
 /**
  * `opts.additionalFormats` widens only the duplication filter.
  *
- * @param {string} kind
  * @param {{ additionalFormats?: string[] }} [opts]
  * @returns {(p: string) => boolean}
  */
@@ -641,26 +639,14 @@ export function fileFilterFor(kind, opts) {
 }
 
 /**
- * The diff-scope filter for `kind`.
- * Best-effort config read:
- * an unreadable config widens nothing.
- *
- * @param {string} kind
- * @param {string} cwd
  * @returns {(p: string) => boolean}
  */
-function diffScopeFilterFor(kind, cwd) {
-  let additionalFormats;
-  try {
-    additionalFormats = getQuality(resolveConfig({ cwd }))?.gates?.duplication
-      ?.additionalFormats;
-  } catch {
-    additionalFormats = undefined;
-  }
-  return fileFilterFor(kind, { additionalFormats });
+function diffScopeFilterFor(kind, quality) {
+  return fileFilterFor(kind, {
+    additionalFormats: quality?.gates?.duplication?.additionalFormats,
+  });
 }
 
-/** Full, then explicit list, then diff-derived. */
 async function resolveScope({
   kind,
   scopeFiles,
@@ -669,6 +655,7 @@ async function resolveScope({
   headRef,
   gitDiff,
   cwd,
+  quality,
 }) {
   if (fullScope) {
     return { mode: 'full', files: [] };
@@ -682,7 +669,7 @@ async function resolveScope({
   const files = await deriveScopeFromDiff({
     baseRef,
     headRef,
-    predicate: diffScopeFilterFor(kind, cwd),
+    predicate: diffScopeFilterFor(kind, quality()),
     gitDiff,
     cwd,
   });
@@ -692,9 +679,7 @@ async function resolveScope({
 /**
  * `null` on any read/parse/shape failure, which the caller treats as a fresh write.
  *
- * @param {string} writePath
  * @param {typeof nodeFs} fs
- * @returns {object | null}
  */
 export function readPriorEnvelope(writePath, fs) {
   return readPriorState(writePath, fs).envelope;
@@ -705,9 +690,7 @@ export function readPriorEnvelope(writePath, fs) {
  * is newer than this code: then `envelope` is null and nothing may write it
  * short of a full-scope re-seed.
  *
- * @param {string} writePath
  * @param {typeof nodeFs} fs
- * @param {string} [kind]
  * @returns {{envelope: object|null, ahead: object|null}}
  */
 export function readPriorState(writePath, fs, kind) {

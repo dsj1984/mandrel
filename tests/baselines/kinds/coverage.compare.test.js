@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compare } from '../../../.agents/scripts/lib/baselines/kinds/coverage.js';
 
-// ---------------------------------------------------------------------------
-// coverage.compare.test.js — pure compare(head, base) for the coverage kind
-// (Story #1961 / Task #1966). Higher % is better.
-// ---------------------------------------------------------------------------
-
 function row(path, lines, branches = lines, functions = lines) {
   return { path, lines, branches, functions };
 }

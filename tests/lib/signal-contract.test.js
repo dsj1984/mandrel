@@ -1,6 +1,6 @@
 /**
  * Producer↔consumer contract tests for the canonical NDJSON signal
- * envelope (Epic #4406 / Story #4413).
+ * envelope.
  *
  * These tests are the binding evidence for the "one envelope written by
  * every emitter, read by every consumer" contract. For each live writer we
@@ -56,10 +56,6 @@ function assertValid(record, label) {
     )}`,
   );
 }
-
-// ---------------------------------------------------------------------------
-// Canonical records as each live writer emits them (post-cutover shape).
-// ---------------------------------------------------------------------------
 
 const diagnoseFriction = {
   kind: 'friction',
@@ -176,7 +172,6 @@ describe('signal contract — every live writer validates against the schema', (
     ['acceptance-eval', null], // filled below
     ['wave tick (epic-level)', waveStart],
     ['trace hook (Bash)', traceBash],
-    // Story #5970 — one record per story-handoff run.
     ['story-handoff retry', handoffRetry],
     ['story-handoff trace', handoffTrace],
   ];
@@ -207,13 +202,6 @@ describe('signal contract — every live writer validates against the schema', (
   });
 });
 
-// Story #4545 — the perf round-trips that used to live here (frictionByCategory
-// / reworkScore / retryDensity via computeStoryPerfSummary, and the baseline
-// windowing via aggregateBaselineFrictionFromSignals) went with the
-// execution-analysis surface. Those consumers had no production caller: the
-// only CLI that drove them, analyze-execution.js, hard-failed without an Epic
-// id and no workflow invoked it. The retro extraction below is the remaining
-// live consumer of the envelope.
 describe('signal contract — round-trips through live consumers', () => {
   it('friction records route through the retro extraction (top-level category + string source)', () => {
     // gather-signals reads top-level `category` and the string `source`
@@ -317,13 +305,12 @@ describe('signal contract — write-time validation drops invalid records (item 
       false,
       'invalid record must be dropped (appendSignal returns false)',
     );
-    // Nothing was written to the signals file.
     const records = [];
     await forEachLine(4406, 4413, (r) => records.push(r), cfg);
     assert.equal(records.length, 0, 'the invalid record must not be appended');
   });
 
-  // Story #5003 — the persisted per-Epic reject tally was keyed on a positive
+  // The persisted per-Epic reject tally was keyed on a positive
   // `epicId`, and v2 Stories are standalone, so no row was ever written and
   // its only reader could never see one. Both halves are gone; pin their
   // absence so the write-only limb cannot be reintroduced.

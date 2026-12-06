@@ -69,8 +69,6 @@ function baseOpts(extra = {}) {
 }
 
 test('evidencePath() throws when standalone is not set', () => {
-  // v2.0.0 removed the Epic tier: the storyId-anchored standalone keyspace
-  // is the only keyspace, so `standalone` is no longer optional.
   assert.throws(
     () => evidencePath(901, { cwd: FAKE_CWD }),
     /requires opts\.standalone/,
@@ -104,7 +102,6 @@ test('recordPass()/shouldSkip() round-trip via the standalone keyspace (Story #4
     { storyId: 4250, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
     opts,
   );
-  // The record must land in the standalone path, not an Epic-keyed one.
   const standalonePath = evidencePath(4250, {
     cwd: FAKE_CWD,
     standalone: true,
@@ -123,8 +120,6 @@ test('typecheck is a recordable evidence gate (Story #4250)', () => {
   const fs = makeFakeFs();
   const opts = { cwd: FAKE_CWD, now: fixedNow, standalone: true, fs };
   const cfg = hashCommandConfig({ cmd: 'node', args: ['--version'] });
-  // Prior to Story #4250 the schema enum excluded `typecheck`, so recordPass
-  // threw schema-validation. It must now persist cleanly.
   const record = recordPass(
     { storyId: 4250, gateName: 'typecheck', sha: 'abcdef0', configHash: cfg },
     opts,
@@ -498,8 +493,6 @@ test('shouldSkip() grants skip on inputFingerprint when SHA differs but inputs a
     cwd: FAKE_CWD,
   });
 
-  // Record a pass against an old SHA, with an input fingerprint over the
-  // gate's effective inputs.
   recordPass(
     {
       storyId: 901,
@@ -527,7 +520,6 @@ test('shouldSkip() grants skip on inputFingerprint when SHA differs but inputs a
   assert.equal(verdict.reason, 'fingerprint-match');
   assert.equal(verdict.record.commitSha, 'a1b2c3d4e5f60000');
 
-  // Different fingerprint → no skip (inputs actually changed).
   const noSkip = shouldSkip(
     {
       storyId: 901,
@@ -541,7 +533,6 @@ test('shouldSkip() grants skip on inputFingerprint when SHA differs but inputs a
   assert.equal(noSkip.skip, false);
   assert.equal(noSkip.reason, 'sha-mismatch');
 
-  // No fingerprint supplied → falls back to legacy SHA-mismatch behaviour.
   const legacyMiss = shouldSkip(
     {
       storyId: 901,

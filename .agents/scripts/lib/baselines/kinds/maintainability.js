@@ -78,8 +78,6 @@ export const {
   },
 });
 
-// CLI-facing pure helpers for `check-maintainability.js`.
-
 // `--json` report version; bump when the report shape changes.
 export const MI_REPORT_KERNEL_VERSION = '1.1.0';
 
@@ -120,7 +118,6 @@ export function buildMaintainabilityReport(scores, stats, scopeInfo) {
   };
 }
 
-/** Returns the flat `{ path: mi }` map the comparators expect. */
 export function loadMaintainabilityBaseline({
   baselinePath,
   epicRef,

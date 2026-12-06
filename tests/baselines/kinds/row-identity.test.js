@@ -1,6 +1,4 @@
 /**
- * row-identity.test.js — the `rowIdentity` protocol member (Story #5215).
- *
  * `rowIdentity(row)` is the string a 3-way baseline merge keys a row on. It
  * is deliberately NOT `keyField`: `keyField` is the rollup/scope grouping
  * key, and CRAP groups by file while shipping one row per method. A merge

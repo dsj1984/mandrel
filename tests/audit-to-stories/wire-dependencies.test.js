@@ -1,15 +1,3 @@
-/**
- * wire-dependencies.test.js — Story #5044
- *
- * Standalone audit Stories used to hardcode `depends_on: []` and express their
- * ordering as a prose `## Sequencing` block nothing could act on. What actually
- * kept a cohort off colliding branches was an accident — siblings shared the
- * sweep-wide audit provenance footers, and the delivery footprint guard scraped
- * path-shaped tokens out of them. Narrowing that scrape removes the accident,
- * so these tests pin the real serializer that replaces it: `blocked by #N` body
- * footers plus native `blocked_by` relations, both wired post-create.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +9,7 @@ import { parse as parseStoryBody } from '../../.agents/scripts/lib/story-body/st
 
 const { loadProvider, wireEdges } = __testing;
 
-/** A fixture provider with dedup ports and no `updateTicket` (Story #4678). */
+/** A fixture provider with dedup ports and no `updateTicket`. */
 const SEARCH_ONLY_FIXTURE = path.resolve(
   import.meta.dirname,
   '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/failing-subset-provider.js',
@@ -208,8 +196,7 @@ describe('wireAuditStoryEdges — declared ordering for a standalone audit cohor
 /**
  * A provider shaped like the live `GitHubProvider`: every port is a prototype
  * method reaching through `this`, so a port carried across the adapter
- * unbound throws on first call rather than quietly writing nothing. That is
- * exactly what `loadProvider`'s narrowing hid until Story #5143.
+ * unbound throws on first call rather than quietly writing nothing.
  */
 class StubLiveProvider {
   constructor() {
@@ -244,7 +231,6 @@ class StubLiveProvider {
   }
 }
 
-/** Drive the real adapter off `stub` through `loadProvider`'s seams. */
 const liveAdapter = (stub) => () =>
   loadProvider({
     createProviderImpl: () => stub,
@@ -261,9 +247,6 @@ const PLAN = {
 
 describe('wireEdges — the live provider reaches the wire step (Story #5143)', () => {
   it('carries updateTicket/getTicket/getDependencyWriteContext through the dedup adapter (AC-1)', async () => {
-    // Pre-change, `loadProvider` returned an adapter narrowed to the two dedup
-    // search ports, so this threw "--wire-edges needs a provider exposing
-    // updateTicket" against a correctly configured, correctly authed repo.
     const stub = new StubLiveProvider();
     const writes = [];
     const realWrite = fs.writeFileSync;
@@ -280,7 +263,7 @@ describe('wireEdges — the live provider reaches the wire step (Story #5143)', 
     } finally {
       fs.writeFileSync = realWrite;
     }
-    // Story #5502 — the wiring pass writes nothing to disk; the footers it
+    // The wiring pass writes nothing to disk; the footers it
     // stamps are the only cross-run record.
     assert.deepEqual(writes, [], 'no file is written');
 

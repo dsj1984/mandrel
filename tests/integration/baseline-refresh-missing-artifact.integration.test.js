@@ -1,6 +1,4 @@
 /**
- * baseline-refresh-missing-artifact.integration.test.js — Story #5683.
- *
  * Drives the real `update-coverage-baseline.js` and `update-crap-baseline.js`
  * CLIs on a scoped (`--diff-scope`) refresh in a throwaway git repo that has a
  * committed prior baseline and NO coverage artifact. Both must exit non-zero
@@ -31,7 +29,7 @@ const SCRIPTS = path.join(REPO_ROOT, '.agents', 'scripts');
 
 // Every `GIT_*` variable dropped: under a husky hook from a linked worktree,
 // GIT_DIR points at the shared main gitdir and a fixture `git init` would
-// write into the MAIN checkout's config (#4580).
+// write into the MAIN checkout's config.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );

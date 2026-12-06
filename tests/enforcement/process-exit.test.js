@@ -1,6 +1,4 @@
 /**
- * tests/enforcement/process-exit.test.js
- *
  * Enforces that library code under `.agents/scripts/lib/` does not call
  * `process.exit(...)` directly. The two sanctioned wrappers — `cli-utils.js`
  * (the `runAsCli` entry-point harness) and `Logger.js` (the `Logger.fatal`
@@ -19,9 +17,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const LIB_DIR = path.join(REPO_ROOT, '.agents', 'scripts', 'lib');
 
-// File paths (relative to LIB_DIR, POSIX-style) that are allowed to call
-// `process.exit(...)`. These are the canonical CLI exit wrappers; library
-// code should call into them rather than reimplement exit semantics.
 const SANCTIONED_WRAPPERS = new Set(['cli-utils.js', 'Logger.js']);
 
 const PROCESS_EXIT_RE = /\bprocess\.exit\s*\(/;
@@ -67,12 +62,10 @@ function stripCommentsAndStrings(source) {
       i += 2;
       continue;
     }
-    // Line comment.
     if (ch === '/' && next === '/') {
       while (i < source.length && source[i] !== '\n') i += 1;
       continue;
     }
-    // String / template literal — collapse body to spaces.
     if (ch === '"' || ch === "'" || ch === '`') {
       const quote = ch;
       out += ' ';

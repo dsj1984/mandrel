@@ -1,7 +1,5 @@
-// tests/lib/orchestration/acceptance-eval-decision.test.js
-//
-// Unit-tier coverage for the acceptance self-eval decision core (Story
-// #3819). Exercises the three terminal actions (proceed / redraft /
+// Unit-tier coverage for the acceptance self-eval decision core.
+// Exercises the three terminal actions (proceed / redraft /
 // block), the round-bounding logic, the open-loop guard (a degraded cap
 // can never yield an unbounded redraft chain), and the PII-free
 // per-criterion signal payload.
@@ -105,7 +103,6 @@ describe('decideAcceptanceEval — open-loop guard', () => {
   });
 
   it('never permits redraft once the effective cap is reached', () => {
-    // With cap=1, any unmet criterion at round 1 must block, never redraft.
     const out = decideAcceptanceEval({
       verdict: { criteria: [crit(0, 'met'), crit(1, 'unmet')] },
       maxRounds: 1,

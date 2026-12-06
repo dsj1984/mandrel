@@ -1,14 +1,7 @@
 /**
- * story-deliver-script-references.test.js — Phase 5 CR-1 regression guard.
- *
  * Greps every `node .agents/scripts/<name>.js` invocation out of the
  * workflow markdown under `.agents/workflows/*.md` and asserts the
  * corresponding script file exists on disk.
- *
- * Background: Task #3157 deleted `.agents/scripts/story-task-progress.js`
- * but `/mandrel-deliver` and `/mandrel-deliver` continued to reference it,
- * MODULE_NOT_FOUND-ing every Story sub-agent. This test prevents that
- * drift by tying the workflow prose to the on-disk script surface.
  */
 
 import { strict as assert } from 'node:assert';
@@ -57,7 +50,6 @@ test('every node .agents/scripts/<name>.js invocation in workflows resolves to a
     for (const m of matches) {
       const scriptName = m[1];
       const scriptPath = path.join(SCRIPTS_DIR, `${scriptName}.js`);
-      // Skip if path uses subdirectories (none today, but defensive).
       if (scriptName.includes('/')) continue;
       const exists = await fileExists(scriptPath);
       if (!exists) {

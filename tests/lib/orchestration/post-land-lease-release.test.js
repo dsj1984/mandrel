@@ -1,5 +1,5 @@
 /**
- * Story #4860 — the assignee-lease is released by the post-land tail, on a
+ * The assignee-lease is released by the post-land tail, on a
  * CONFIRMED merge, and nowhere else.
  *
  * The close used to release it immediately after the PR was opened and armed,
@@ -64,7 +64,6 @@ afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-/** Run the tail with the quiet seams plus whatever this test overrides. */
 function runTail(overrides = {}) {
   return runPostLandTail({
     storyId: 4860,

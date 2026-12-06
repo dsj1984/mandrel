@@ -1,5 +1,5 @@
 /**
- * Story #1795 — Process-level structured-comment ID cache contract tests.
+ * Process-level structured-comment ID cache contract tests.
  *
  * `findStructuredComment` / `upsertStructuredComment` memoise their
  * resolved (ticketId, type, attrs) row in a process-level cache so
@@ -74,12 +74,8 @@ describe('structured-comment ID cache (Story #1795)', () => {
       'story-plan-state',
       'new body',
     );
-    // The first call DID hit getTicketComments — it had to discover the
-    // pre-existing comment.
     assert.equal(provider.getCommentsCalls.length, 1);
-    // Delete fired against the discovered id.
     assert.deepEqual(provider.deleteCalls, [42]);
-    // Repost happened.
     assert.equal(provider.postCalls.length, 1);
   });
 

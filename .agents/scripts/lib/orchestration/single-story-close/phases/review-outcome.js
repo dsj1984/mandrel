@@ -12,7 +12,6 @@ import {
 
 /**
  * @param {{ severity: { critical: number, high: number, medium: number, suggestion: number }, degradations?: unknown }} args
- * @returns {string}
  */
 export function buildOutcomeTally({ severity, degradations }) {
   return (
@@ -29,7 +28,6 @@ export function buildOutcomeTally({ severity, degradations }) {
  *   prNumber: number,
  *   posted: boolean,
  * }} args
- * @returns {string[]}
  */
 export function formatReviewOutcomeLines({
   severity,

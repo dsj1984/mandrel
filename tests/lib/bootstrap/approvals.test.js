@@ -1,5 +1,3 @@
-/** approvals: the interactive yes/no prompt. */
-
 import assert from 'node:assert/strict';
 import readline from 'node:readline/promises';
 import { describe, it } from 'node:test';

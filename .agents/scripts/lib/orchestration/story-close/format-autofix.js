@@ -14,12 +14,6 @@ import { Logger as DefaultLogger } from '../../Logger.js';
 
 const SCOPED_TAG = '[format-autofix-scoped]';
 
-/**
- * `-- <paths…>` when pathspecs are given, else nothing (whole tree).
- *
- * @param {string[]} [paths]
- * @returns {string[]}
- */
 const pathspecArgs = (paths = []) => (paths.length ? ['--', ...paths] : []);
 
 /**
@@ -27,10 +21,7 @@ const pathspecArgs = (paths = []) => (paths.length ? ['--', ...paths] : []);
  * pair's leading space is significant, so slice 3 chars rather than trim.
  * With `paths`, the status walk is limited to those pathspecs.
  *
- * @param {string} cwd
  * @param {(args: string[], opts: object) => string} git
- * @param {string[]} [paths] - Pathspecs to scope the status to.
- * @returns {string[]}
  */
 export function listDirtyPaths(cwd, git, paths) {
   const scope = pathspecArgs(paths);
@@ -64,9 +55,7 @@ function resolveFormatterCmd({ commands } = {}) {
  * Checked-out branch at `cwd`, or `null` on failure or detached HEAD. Guards
  * commits against landing on the wrong branch.
  *
- * @param {string} cwd
  * @param {(args: string[], opts: object) => string} git
- * @returns {string|null}
  */
 export function currentBranch(cwd, git) {
   try {
@@ -94,7 +83,6 @@ export function currentBranch(cwd, git) {
  *   subject: string,
  *   paths?: string[],
  * }} opts
- * @returns {string} short HEAD SHA of the new commit
  */
 export function commitDirtyPaths({ cwd, git, subject, paths }) {
   const scope = pathspecArgs(paths);
@@ -117,7 +105,6 @@ export function commitDirtyPaths({ cwd, git, subject, paths }) {
  * `diffFilter: 'd'` drops deleted paths, which a formatter cannot read.
  *
  * @param {{ cwd: string, baseBranch: string, storyBranch: string, git: Function, diffFilter?: string }} opts
- * @returns {string[]}
  */
 export function listChangedFiles({
   cwd,

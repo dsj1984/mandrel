@@ -1,4 +1,4 @@
-// tests/cli/ui-sources.test.js — the board sources' read side: per-Story
+// the board sources' read side: per-Story
 // liveness and stage time on `readState`, and the `readStory` detail.
 // Every dependency is injected; the only file I/O is a per-test temp root.
 
@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { runDispatch } from '../../.agents/scripts/dispatch.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { createSources } from '../../lib/cli/ui/sources.js';
+import { readComments } from '../../lib/cli/ui/story-detail.js';
 import { makeDispatchBoard } from '../helpers/dispatch-board.js';
 
 const SENTINEL = 'ghp_SENTINEL_never_echo_0123456789';
@@ -108,12 +109,12 @@ describe('readState (AC-3)', () => {
   });
 });
 
-describe('readState: blocker and dispatch record (AC-5, AC-6)', () => {
-  const friction = (heading, url) => ({
-    body: `<!-- ap:structured-comment type="friction" -->\n\n⚠️ **Friction**\n\n${heading}\n\nDetail.`,
-    html_url: url,
-  });
+const friction = (heading, url) => ({
+  body: `<!-- ap:structured-comment type="friction" -->\n\n⚠️ **Friction**\n\n${heading}\n\nDetail.`,
+  html_url: url,
+});
 
+describe('readState: blocker and dispatch record (AC-5, AC-6)', () => {
   it("names the latest friction comment's heading from one comments read", async () => {
     const reads = [];
     const { sources, board } = sourcesOver(
@@ -169,6 +170,25 @@ describe('readState: blocker and dispatch record (AC-5, AC-6)', () => {
   });
 });
 
+describe('readComments', () => {
+  it('rejects with the provider error when the read fails', async () => {
+    const down = new Error('down');
+    const provider = {
+      getTicketComments: async () => {
+        throw down;
+      },
+    };
+    await assert.rejects(readComments(provider, 4), (err) => err === down);
+  });
+
+  it('is an empty list only when the provider reports no comments', async () => {
+    for (const none of [null, undefined, []]) {
+      const provider = { getTicketComments: async () => none };
+      assert.deepEqual(await readComments(provider, 4), []);
+    }
+  });
+});
+
 describe('readState: comment reads follow updatedAt', () => {
   const at = (id, updatedAt) => ({ ...executing(id), updatedAt });
 
@@ -192,6 +212,72 @@ describe('readState: comment reads follow updatedAt', () => {
     board.store.get(1).updatedAt = 'T2';
     await sources.readState();
     assert.deepEqual(reads, [1]);
+  });
+
+  it('retries a failed read on the next refresh of an unchanged Story, then memoises the success', async () => {
+    const { sources, board } = sourcesOver([at(1, 'T1'), at(2, 'T1')], {
+      comments: {
+        1: [friction('### handoff blocked: lint'), stageComment(1, 'handoff')],
+        2: [stageComment(2, 'check')],
+      },
+    });
+    const read = board.deps.provider.getTicketComments;
+    const reads = [];
+    let down = true;
+    board.deps.provider.getTicketComments = async (id) => {
+      reads.push(id);
+      if (down && id === 1) throw new Error('down');
+      return read(id);
+    };
+    const rows = async () =>
+      Object.fromEntries(
+        (await sources.readState()).stories.map((s) => [s.id, s]),
+      );
+
+    const failed = await rows();
+    assert.equal(failed[1].stage, null);
+    assert.equal(failed[1].blocker, null);
+    assert.equal(failed[2].stage, 'check', 'other Stories are unaffected');
+
+    down = false;
+    reads.length = 0;
+    const recovered = await rows();
+    assert.deepEqual(reads, [1], 'only the failed Story is re-read');
+    assert.equal(recovered[1].stage, 'handoff');
+    assert.equal(recovered[1].blocker.text, 'handoff blocked: lint');
+
+    reads.length = 0;
+    await rows();
+    assert.deepEqual(reads, [], 'the successful read is memoised');
+  });
+
+  it('shows the last read stage and blocker while a changed Story cannot be read', async () => {
+    const { sources, board } = sourcesOver([at(1, 'T1')], {
+      comments: {
+        1: [friction('### handoff blocked: lint'), stageComment(1, 'handoff')],
+      },
+    });
+    await sources.readState();
+
+    const read = board.deps.provider.getTicketComments;
+    let reads = 0;
+    let down = true;
+    board.deps.provider.getTicketComments = async (id) => {
+      reads += 1;
+      if (down) throw new Error('down');
+      return [...(await read(id)), stageComment(1, 'check')];
+    };
+    board.store.get(1).updatedAt = 'T2';
+    for (const _ of [1, 2]) {
+      const [row] = (await sources.readState()).stories;
+      assert.equal(row.stage, 'handoff');
+      assert.equal(row.blocker.text, 'handoff blocked: lint');
+    }
+    assert.equal(reads, 2, 'each refresh retries the failing read');
+
+    down = false;
+    const [row] = (await sources.readState()).stories;
+    assert.equal(row.stage, 'check');
   });
 
   it('re-reads every refresh for a Story with no updatedAt', async () => {

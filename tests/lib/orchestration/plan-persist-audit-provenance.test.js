@@ -60,7 +60,6 @@ function ticket(slug, overrides = {}) {
   };
 }
 
-/** Assemble a plan the way the orchestrator does, seed included. */
 function plan(tickets) {
   const { stories } = assemblePlanStories(tickets, { provenanceSource: SEED });
   return { tickets, stories };
@@ -119,10 +118,6 @@ describe('resolveSeedProvenance', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// AC-5 — an audit seed large enough for plan-context to truncate.
-// ---------------------------------------------------------------------------
 
 const GROUPS = 125;
 const shaFor = (i) => i.toString(16).padStart(40, '0');
@@ -264,10 +259,6 @@ describe('AC-5: footer carriage survives a truncated audit seed', () => {
     assert.equal(fs.existsSync('baselines/audit-ledger.json'), false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5597 — N>1 plans attribute each finding to the Stories covering it
-// ---------------------------------------------------------------------------
 
 const SHA_ONE = '1'.repeat(40);
 const SHA_TWO = '2'.repeat(40);

@@ -14,10 +14,6 @@ import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
  * Unit tests for `verifyBddRunnerPendingTag` — the package.json scan that
  * decides whether the acceptance-spec records a verified pending tag
  * (features-first ordering) or falls back to dependencies-first.
- *
- * The function is pure: it only reads `package.json`. Tests stub the file
- * read via the `readPkg` injection so they exercise every branch without
- * touching disk.
  */
 describe('bdd-runner-detect:verifyBddRunnerPendingTag', () => {
   it('records the verified tag when a known runner is in dependencies', async () => {
@@ -106,7 +102,7 @@ describe('bdd-runner-detect:verifyBddRunnerPendingTag', () => {
     });
   });
 
-  // Story #2956 — workspace-aware detection. The runner often lives in a
+  // The runner often lives in a
   // workspace package (e.g. `apps/web/package.json`) in pnpm/npm/yarn
   // monorepos; the detector must union deps across the root and every
   // declared workspace before deciding to fall back.
@@ -306,7 +302,6 @@ describe('bdd-runner-detect:verifyBddRunnerPendingTag', () => {
           'packages:\n  - apps/*\n  - "!apps/web"\n',
         );
         const result = await verifyBddRunnerPendingTag({ cwd: root });
-        // apps/web is excluded → no runner detected anywhere.
         assert.equal(result.fallback, true);
         assert.equal(result.reason, 'no-bdd-runner-detected');
       });

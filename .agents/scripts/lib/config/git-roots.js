@@ -55,7 +55,6 @@ export function resolveAgentrcRoot({
   return path.resolve(cwdRoot(processCwd(), exec));
 }
 
-/** The config dir of the work tree `here` is in, or `PROJECT_ROOT`. */
 function cwdRoot(here, exec) {
   const top = gitToplevel(here, exec);
   return top === null ? PROJECT_ROOT : nearestConfig(here, top);

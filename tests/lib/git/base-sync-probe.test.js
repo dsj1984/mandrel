@@ -13,8 +13,7 @@ import {
   writeFiles,
 } from '../../fixtures/git-fixture.js';
 
-// Story #5954 — the conflict-only base-sync probe, on real git repos. The
-// fetch is stubbed; `origin/main` is a local remote-tracking ref.
+// The fetch is stubbed; `origin/main` is a local remote-tracking ref.
 
 for (const key of Object.keys(process.env)) {
   if (key.startsWith('GIT_')) delete process.env[key];

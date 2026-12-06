@@ -24,22 +24,12 @@ const UNSCORABLE_TRANSPILE_REASON =
  * TS is transpiled first, as the baseline scanner does, so a `.tsx` projects
  * the score its baseline row holds. `null` when the transpile fails: no
  * projection beats a phantom 0-score regression.
- *
- * @param {string} source
- * @param {string} absPath  Used only to pick the transpile mode and compiler.
- * @returns {number | null}
  */
 function scoreHeadSource(source, absPath) {
   const prepared = transpileForReport(absPath, source);
   return prepared === null ? null : calculateForSource(prepared);
 }
 
-/**
- * Collapse `missing-*` to the public `missing-args` reason.
- *
- * @param {string} reason
- * @returns {string}
- */
 function normaliseSkipReason(reason) {
   return MISSING_ARG_REASONS.has(reason) ? 'missing-args' : reason;
 }
@@ -48,8 +38,6 @@ function normaliseSkipReason(reason) {
  * Close may not have base-synced yet; the fetch cache makes this free when
  * story-init already fetched.
  *
- * @param {string} cwd
- * @param {string} baseBranch
  * @param {{ gitSpawn: typeof defaultGitSpawn }} git
  * @returns {{ ok: true } | { ok: false, detail: string }}
  */
@@ -84,8 +72,6 @@ function diffChangedFiles({ cwd, baseBranch, storyBranch, git }) {
 }
 
 /**
- * `null` when deleted on the story branch or within tolerance.
- *
  * @param {{
  *   cwd: string,
  *   storyBranch: string,
@@ -250,10 +236,7 @@ export function projectMaintainabilityRegressions({
 }
 
 /**
- * `null` when there is nothing to surface.
- *
  * @param {ReturnType<typeof projectMaintainabilityRegressions>} result
- * @returns {string | null}
  */
 export function formatMaintainabilityProjection(result) {
   if (!result || !Array.isArray(result.regressions)) return null;

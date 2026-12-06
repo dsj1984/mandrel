@@ -43,10 +43,6 @@ export const KNOWN_FIXTURE_STORY_IDS = Object.freeze([
   4428, 10, 4242, 5, 42, 100, 555, 2839, 4257, 4258, 4259,
 ]);
 
-/**
- * @param {string} repoRoot
- * @returns {string}
- */
 export function tempDirFor(repoRoot) {
   return path.join(repoRoot, 'temp');
 }
@@ -55,8 +51,6 @@ export function tempDirFor(repoRoot) {
  * Snapshot path outside the protected `temp/` tree (a test wiping `temp/`
  * must not destroy the attestation), keyed by repo root so worktrees never
  * collide.
- * @param {string} repoRoot
- * @returns {string}
  */
 export function defaultBaselinePath(repoRoot) {
   const key = createHash('sha256')
@@ -72,9 +66,6 @@ export function defaultBaselinePath(repoRoot) {
 
 /**
  * Refuse a baseline inside `temp/`: attesting from inside the tree fails open.
- * @param {string} repoRoot
- * @param {string} baselinePath
- * @returns {string} the resolved baseline path
  */
 function checkedBaselinePath(repoRoot, baselinePath) {
   const resolved = path.resolve(baselinePath);
@@ -89,8 +80,6 @@ function checkedBaselinePath(repoRoot, baselinePath) {
 
 /**
  * Stream files are `*.ndjson` under `run-<id>/` or `standalone/stories/`.
- * @param {string} rel
- * @returns {boolean}
  */
 export function isStreamFile(rel) {
   if (!rel.endsWith('.ndjson')) return false;
@@ -99,13 +88,8 @@ export function isStreamFile(rel) {
   return rel.startsWith('standalone/stories/');
 }
 
-/**
- * @param {string} tempDir
- * @returns {string[]}
- */
 export function listStreamFiles(tempDir) {
   if (!existsSync(tempDir)) return [];
-  /** @type {string[]} */
   const out = [];
   const walk = (absDir, relDir) => {
     for (const ent of readdirSync(absDir, { withFileTypes: true })) {
@@ -123,7 +107,6 @@ export function listStreamFiles(tempDir) {
 }
 
 /**
- * @param {string} absPath
  * @returns {{ size: number, sha256: string }}
  */
 export function fingerprintFile(absPath) {
@@ -135,7 +118,6 @@ export function fingerprintFile(absPath) {
 }
 
 /**
- * @param {string} tempDir
  * @returns {Record<string, { size: number, sha256: string }>}
  */
 export function buildManifest(tempDir) {
@@ -148,8 +130,6 @@ export function buildManifest(tempDir) {
 }
 
 /**
- * @param {string} repoRoot
- * @param {string} [baselinePath]
  * @param {{ tmpDir?: string }} [deps]
  * @returns {{ snapshotPath: string, count: number, suiteRoots: number }}
  */
@@ -172,8 +152,6 @@ export function writeSnapshot(repoRoot, baselinePath, { tmpDir } = {}) {
 }
 
 /**
- * @param {string} repoRoot
- * @param {string} [baselinePath]
  * @returns {Record<string, { size: number, sha256: string }> | null}
  */
 export function readSnapshot(repoRoot, baselinePath) {
@@ -187,7 +165,7 @@ export function readSnapshot(repoRoot, baselinePath) {
 
 /**
  * A stream that vanished is not a pollution signal, so it is ignored.
- * @param {string} tempDir
+ *
  * @param {Record<string, { size: number, sha256: string }>} snapshot
  * @returns {{ added: string[], changed: string[] }}
  */
@@ -206,17 +184,12 @@ export function diffAgainstSnapshot(tempDir, snapshot) {
   return { added: added.sort(), changed: changed.sort() };
 }
 
-/**
- * @param {string} name
- * @returns {number|null}
- */
 function runDirId(name) {
   const m = /^run-(\d+)$/.exec(name);
   return m ? Number(m[1]) : null;
 }
 
 /**
- * @param {string} tempDir
  * @param {ReadonlySet<number>} ids
  * @returns {{ id: number, kind: 'run' | 'standalone-story', rel: string }[]}
  */
@@ -249,10 +222,7 @@ export function findFixtureDirs(tempDir, ids) {
 }
 
 /**
- * @param {object} opts
- * @param {string} opts.repoRoot
  * @param {Iterable<number>} [opts.ids]
- * @param {boolean} [opts.apply=false]
  * @returns {{ candidates: { id: number, kind: string, rel: string }[], removed: string[] }}
  */
 export function cleanFixtureDirs({
@@ -275,8 +245,6 @@ export function cleanFixtureDirs({
 /**
  * A nested `run-<eid>/…/story-<sid>/` stream yields both ids, so a fixture
  * Story under a real run cannot slip past.
- * @param {string} rel
- * @returns {number[]}
  */
 function streamOwnerIds(rel) {
   const ids = [];
@@ -290,8 +258,6 @@ function streamOwnerIds(rel) {
 /**
  * Streams owned by a reserved test-fixture id. Covers local runs the CI-only
  * snapshot bracket cannot, and needs no baseline: only a test can own one.
- * @param {string} tempDir
- * @returns {string[]}
  */
 export function findReservedIdStreamFiles(tempDir) {
   return listStreamFiles(tempDir).filter((rel) =>
@@ -302,11 +268,9 @@ export function findReservedIdStreamFiles(tempDir) {
 /**
  * Scans the main checkout's temp tree, not `cwd`: writers anchor relative
  * `tempRoot` there, so scanning a worktree would pass vacuously.
- * @param {object} [opts]
- * @param {string} [opts.cwd=process.cwd()]
+ *
  * @param {(line: string) => void} [opts.log]
  * @param {(cwd: string) => string|null} [opts.resolveRoot]
- * @returns {number}
  */
 export function assertNoReservedIdStreams({
   cwd = process.cwd(),
@@ -330,7 +294,6 @@ export function assertNoReservedIdStreams({
 const MODE_FLAGS = ['--snapshot', '--assert', '--clean'];
 
 /**
- * @param {string[]} argv
  * @returns {{ mode: 'snapshot'|'assert'|'clean', apply: boolean, ids: number[]|null, repoRoot: string, baseline: string|null, lintGlobs: string[] }}
  */
 export function parseArgv(argv) {
@@ -354,7 +317,6 @@ export function parseArgv(argv) {
   };
 }
 
-/** @param {string} raw */
 function splitList(raw) {
   return raw
     .split(',')
@@ -366,7 +328,6 @@ function splitList(raw) {
  * @param {ReturnType<typeof parseArgv>} opts
  * @param {(line: string) => void} [log]
  * @param {{ tmpDir?: string }} [deps]
- * @returns {number}
  */
 export function runHygiene(
   opts,
@@ -405,7 +366,6 @@ export function runHygiene(
     }
     return 0;
   }
-  // mode === 'assert'
   const snapshotPath = baseline ?? defaultBaselinePath(repoRoot);
   const snapshot = readSnapshot(repoRoot, snapshotPath);
   if (snapshot === null) {
@@ -424,10 +384,8 @@ export function runHygiene(
 }
 
 /**
- * @param {string} repoRoot
  * @param {Record<string, unknown>} snapshot
  * @param {(line: string) => void} log
- * @returns {number} exit code
  */
 function assertStreamTree(repoRoot, snapshot, log) {
   const { added, changed } = diffAgainstSnapshot(
@@ -451,10 +409,9 @@ function assertStreamTree(repoRoot, snapshot, log) {
 
 /**
  * A suite root that appeared since the snapshot and survived was never reaped.
+ *
  * @param {Record<string, unknown>} snapshot
  * @param {(line: string) => void} log
- * @param {string} tmpDir
- * @returns {number} exit code
  */
 function assertNoSurvivingSuiteRoots(snapshot, log, tmpDir) {
   const before = Array.isArray(snapshot[SUITE_ROOTS_KEY])
@@ -476,10 +433,7 @@ function assertNoSurvivingSuiteRoots(snapshot, log, tmpDir) {
 }
 
 /**
- * @param {string} repoRoot
- * @param {string[]} globs
  * @param {(line: string) => void} log
- * @returns {number} exit code
  */
 function assertNoRawTmpdirMkdtemp(repoRoot, globs, log) {
   if (!globs || globs.length === 0) {

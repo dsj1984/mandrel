@@ -45,7 +45,6 @@ const parentCascadeLocks = new Map();
  * propagate to the next.
  *
  * @template R
- * @param {number} parentId
  * @param {() => Promise<R>} fn
  * @returns {Promise<R>}
  */
@@ -71,9 +70,6 @@ export function __resetParentCascadeLocks() {
 
 /**
  * Rate limit, 5xx, or transport failure — worth a backoff retry.
- *
- * @param {unknown} err
- * @returns {boolean}
  */
 function isTransientCascadeError(err) {
   if (!err || typeof err !== 'object') return false;
@@ -99,9 +95,6 @@ function isTransientCascadeError(err) {
 /**
  * One-line rendering that keeps stderr and exit code, so a failure stays
  * classifiable after the fact.
- *
- * @param {unknown} err
- * @returns {string}
  */
 function formatCascadeError(err) {
   if (!err) return 'unknown error';
@@ -151,7 +144,6 @@ async function retryTransient(fn, opts = {}) {
 }
 
 /**
- * @param {number} ticketId  The ticket whose transition triggered the cascade.
  * @param {{ failed?: Array<{ parentId: number, error: string }> } | null} cascade
  */
 export function logCascadePartialFailures(ticketId, cascade) {
@@ -165,9 +157,6 @@ export function logCascadePartialFailures(ticketId, cascade) {
 
 /**
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId  - The ticket whose `agent::done` transition
- *                             triggered the cascade.
- * @param {number} parentId  - The parent currently being processed.
  * @param {{ notify?: Function, _logger?: object }} opts
  * @returns {Promise<{ cascadedTo: number[], failed: Array<{ parentId: number, error: string }>, error?: Error }>}
  */
@@ -183,8 +172,6 @@ async function processCascadeParent(provider, ticketId, parentId, opts) {
  * would otherwise complete an unrelated or childless parent.
  *
  * @param {Array<{ id: number, labels: string[], state: string }>} subTickets
- * @param {number} ticketId
- * @returns {boolean}
  */
 function childSetCompletesParent(subTickets, ticketId) {
   return (
@@ -280,7 +267,6 @@ async function processCascadeParentLocked(
  * check); per-parent failures are collected, never discarding sibling work.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId
  * @param {{ notify?: Function, _logger?: object }} [opts] - `_logger` is for
  *   nested calls only.
  * @returns {Promise<{ cascadedTo: number[], failed: Array<{ parentId: number, error: string }> }>}
@@ -322,7 +308,6 @@ async function cascadeCompletion(provider, ticketId, opts = {}) {
  * renumber later arrows and fake drift.
  *
  * @param {{ labels?: string[], state?: string }} sibling
- * @returns {string[]}
  */
 function liveChildLabels(sibling) {
   if (sibling?.state === 'closed') return [];
@@ -337,7 +322,6 @@ function liveChildLabels(sibling) {
  * pin its Epic open.
  *
  * @param {Array<{ labels?: string[], state?: string }>} siblings
- * @returns {string|null} A `STATE_LABELS.*` value, or `null` for no-op.
  */
 export function deriveParentState(siblings) {
   if (!Array.isArray(siblings) || siblings.length === 0) return null;
@@ -364,7 +348,6 @@ export function deriveParentState(siblings) {
  * completed; none means `not_planned`.
  *
  * @param {Array<{ labels?: string[] }>} children
- * @returns {boolean} True when at least one child carries `agent::done`.
  */
 export function anyChildLanded(children) {
   if (!Array.isArray(children)) return false;
@@ -381,7 +364,6 @@ export function anyChildLanded(children) {
  * Same sequential, locked, failure-isolated walk.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId
  * @param {{ notify?: Function, _logger?: object }} [opts]
  * @returns {Promise<{ cascadedTo: number[], failed: Array<{ parentId: number, error: string }> }>}
  */
@@ -420,9 +402,6 @@ export async function cascadeParentState(provider, ticketId, opts = {}) {
 
 /**
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {object} _ticket
- * @param {number} ticketId
- * @returns {Promise<number[]>}
  */
 async function resolveParentIds(provider, _ticket, ticketId) {
   const { blocks: parentIds } = await provider.getTicketDependencies(ticketId);

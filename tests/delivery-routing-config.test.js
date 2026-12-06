@@ -1,10 +1,3 @@
-// tests/delivery-routing-config.test.js
-//
-// Unit tier: the `delivery.routing` accessor mirrors the framework-defaults
-// pattern of `lib/config/ci.js#getCiDelivery`. Stage 6 dropped
-// `singleDelivery`; Story #5313 dropped `freshCriticSampleRate`. These tests
-// pin role-scoped agents, the ceremony profile, and the retired keys' absence.
-
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import {

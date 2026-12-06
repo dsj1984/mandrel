@@ -1,12 +1,9 @@
 /**
- * The Claude agent projection module and its thin CLI (Story #5742).
+ * The Claude agent projection module and its thin CLI.
  *
  *   - The module is injectable: `expectedClaudeAgents` / `syncClaudeAgents`
  *     take the project root, sources, destination, `agentModels` and log
  *     sinks as arguments.
- *   - AC-1 snapshot: over the repository's own role files, the CLI writes
- *     exactly the bytes the pre-module script did — each role
- *     `applyHeader`-ed with the payload header — and the Codex agents beside.
  */
 
 import assert from 'node:assert/strict';
@@ -41,7 +38,6 @@ const ROLE = (model) =>
   `---\nname: worker\nmodel: ${model}\n---\n\n# Worker body\n`;
 
 /**
- * @param {string} src
  * @returns {Map<string, string>}
  */
 function oracle(src) {
@@ -58,8 +54,6 @@ function oracle(src) {
 /**
  * A fixture project root carrying the shipped role files, the rule their `@`
  * import names (the Codex half inlines it) and a minimal config.
- *
- * @returns {string}
  */
 function fixtureProject() {
   const root = makeTempDir('agents-proj-cli-');

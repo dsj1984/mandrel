@@ -19,7 +19,6 @@ const PR = 77;
 const HEAD = 'a'.repeat(40);
 const PR_URL = `https://github.com/o/r/pull/${PR}`;
 
-/** In-memory provider: comments per ticket, read and written in order. */
 function fakeProvider() {
   const comments = new Map();
   let nextId = 1;

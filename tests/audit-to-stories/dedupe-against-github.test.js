@@ -126,7 +126,7 @@ test('classifyGroupsAgainstGitHub summary tallies multiple groups', async () => 
     { number: 2, state: 'CLOSED', body: footerFor(FINDING_B) },
   ]);
   const { summary } = await classifyGroupsAgainstGitHub({ groups, provider });
-  // `dedupDegraded` is always reported alongside the counters (Story #4678):
+  // `dedupDegraded` is always reported alongside the counters:
   // zero degradations when every lookup completes.
   assert.deepEqual(summary, {
     create: 1,
@@ -152,12 +152,10 @@ test('classifyGroupsAgainstGitHub throws on non-array groups', async () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #5079 — the semantic port widens the fingerprint lookup, never
+// The semantic port widens the fingerprint lookup, never
 // replaces it. Production always injects `searchCandidates`, so before the
 // union the exact `findIssuesByFingerprint` lookup never ran on the live path
 // and already-filed groups re-classified `create`.
-// ---------------------------------------------------------------------------
 
 test('classifyGroupsAgainstGitHub skips an open match the semantic port does not return (Story #5079)', async () => {
   const groups = [fakeGroup([FINDING_A])];
@@ -203,22 +201,19 @@ test('classifyGroupsAgainstGitHub degrades when the fingerprint lookup fails und
   assert.equal(degraded.length, 1);
 });
 
-// ---------------------------------------------------------------------------
-// Story #5143 — the adapter `loadProvider` builds now also carries the live
+// The adapter `loadProvider` builds now also carries the live
 // provider's write ports, so `--wire-edges` can reach them. The dedup module
 // still consumes only the two search ports, and the fixture seam is still the
 // whole adapter rather than a provider to widen.
-// ---------------------------------------------------------------------------
 
 const { loadProvider, loadProviderOrNull } = __testing;
 
-/** A fixture provider with a dedup port and no write ports (Story #4678). */
+/** A fixture provider with a dedup port and no write ports. */
 const SEARCH_ONLY_FIXTURE = path.resolve(
   import.meta.dirname,
   '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/failing-subset-provider.js',
 );
 
-/** Run `fn` with the fixture-provider seam pointed at `fixturePath`. */
 async function withFixtureProvider(fixturePath, fn) {
   const previous = process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
   process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE = fixturePath;
@@ -335,8 +330,6 @@ test('loadProvider reports a throwing config resolve as no-config (Story #5143)'
   );
 });
 
-// --- Story #5281: the dedup corpus is fetched once, not once per finding -----
-
 const SOURCE_REPORT = 'temp/audits/audit-security-results.md';
 
 /** A finding shaped so `auditLabelsForFindings` resolves it to a real lens. */
@@ -397,7 +390,6 @@ test('AC-11: one list request per page, and a search only for findings with no e
     'a search is spent only on the findings with no exact fingerprint hit',
   );
 
-  // And the classification itself is unchanged: the 30 known findings dedupe.
   assert.equal(summary.skipOpen, 30);
   assert.equal(summary.create, 70);
   assert.equal(classifications[0].action, 'skip-open');

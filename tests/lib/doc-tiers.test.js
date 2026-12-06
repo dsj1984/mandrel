@@ -12,17 +12,13 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
- * Unit coverage for the doc-tier resolver (Story #4438).
+ * Unit coverage for the doc-tier resolver.
  *
  * Exercises the pure helpers directly, then drives `resolveDocTiers` end-to-end
  * against tmpdir fixtures — the always-loaded `@`-import closure (recursive,
  * cycle-safe, prose-`@` tolerant), the four-tier partition (highest tier wins),
  * and the empty-closure degradation.
  */
-
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Materialize a fixture repo under a fresh tmpdir. `files` maps repo-relative
@@ -37,10 +33,6 @@ function makeRepo(files) {
   }
   return root;
 }
-
-// ---------------------------------------------------------------------------
-// parseImportSpecifiers
-// ---------------------------------------------------------------------------
 
 test('parseImportSpecifiers harvests line-start and inline @-imports', () => {
   const specs = parseImportSpecifiers(
@@ -66,10 +58,6 @@ test('parseImportSpecifiers handles empty / nullish input', () => {
   assert.deepEqual(parseImportSpecifiers(''), []);
   assert.deepEqual(parseImportSpecifiers(undefined), []);
 });
-
-// ---------------------------------------------------------------------------
-// resolveAlwaysLoadedClosure
-// ---------------------------------------------------------------------------
 
 test('resolveAlwaysLoadedClosure follows @-imports recursively and includes the entry', () => {
   const root = makeRepo({
@@ -144,10 +132,6 @@ test('resolveAlwaysLoadedClosure returns [] when neither entry doc exists', () =
   assert.deepEqual(resolveAlwaysLoadedClosure(root), []);
 });
 
-// ---------------------------------------------------------------------------
-// docsContextPaths
-// ---------------------------------------------------------------------------
-
 test('docsContextPaths prefixes docsContextFiles with docsRoot', () => {
   const config = {
     project: {
@@ -164,10 +148,6 @@ test('docsContextPaths prefixes docsContextFiles with docsRoot', () => {
 test('docsContextPaths returns [] when unconfigured', () => {
   assert.deepEqual(docsContextPaths({ project: {} }), []);
 });
-
-// ---------------------------------------------------------------------------
-// resolveDocTiers — four-tier partition
-// ---------------------------------------------------------------------------
 
 test('resolveDocTiers partitions the four tiers with highest-tier-wins dedup', () => {
   const root = makeRepo({
@@ -208,7 +188,6 @@ test('resolveDocTiers partitions the four tiers with highest-tier-wins dedup', (
     tiers.onDemand.map((e) => e.path),
     ['.agents/rules/api-conventions.md', '.agents/rules/testing-standards.md'],
   );
-  // Every entry carries { path, bytes }.
   for (const tier of Object.values(tiers)) {
     for (const e of tier) {
       assert.equal(typeof e.path, 'string');
@@ -313,10 +292,6 @@ test('resolveDocTiers skips absent context / conditional docs silently', () => {
   assert.deepEqual(tiers.mandatoryRead, []);
   assert.deepEqual(tiers.digestVisible, []);
 });
-
-// ---------------------------------------------------------------------------
-// tierTotalBytes
-// ---------------------------------------------------------------------------
 
 test('tierTotalBytes sums entry bytes and tolerates nullish', () => {
   assert.equal(tierTotalBytes([{ bytes: 10 }, { bytes: 5 }]), 15);

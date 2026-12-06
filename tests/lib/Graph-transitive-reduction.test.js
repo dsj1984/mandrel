@@ -1,4 +1,3 @@
-// tests/lib/Graph-transitive-reduction.test.js
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -77,7 +76,6 @@ function buildChainWithShortcuts() {
     if (i === 20) {
       adj.set(i, []);
     } else if (i === 1) {
-      // 1 has a direct edge to every higher node
       adj.set(
         i,
         Array.from({ length: 19 }, (_, k) => k + 2),
@@ -173,9 +171,6 @@ for (const [label, build] of fixtures) {
 }
 
 test('transitiveReduction: chain-with-shortcuts reduces to a simple chain', () => {
-  // Sanity check on a known-correct shape: after reduction, node 1
-  // should only point to node 2 (every other edge is redundant via
-  // the chain).
   const adj = buildChainWithShortcuts();
   const reduced = transitiveReduction(adj);
   assert.deepStrictEqual(reduced.get(1), [2]);
@@ -184,8 +179,6 @@ test('transitiveReduction: chain-with-shortcuts reduces to a simple chain', () =
 test('transitiveReduction: dense-layered keeps L→L+1 and drops L→L+2', () => {
   const adj = buildDenseLayered();
   const reduced = transitiveReduction(adj);
-  // Node 1 (layer 0) points to layer 1 only after reduction.
   assert.deepStrictEqual([...reduced.get(1)].sort(cmp), [6, 7, 8, 9, 10]);
-  // Last layer keeps empty deps.
   assert.deepStrictEqual(reduced.get(20), []);
 });

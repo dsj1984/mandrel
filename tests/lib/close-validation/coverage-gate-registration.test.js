@@ -1,6 +1,4 @@
 /**
- * tests/lib/close-validation/coverage-gate-registration.test.js — Story #4473.
- *
  * The coverage-capture gate spawns `npm run test:coverage`, so registering it
  * for a consumer that has no such script is a guaranteed first-try close
  * failure — and because CRAP mode drops the plain `test` gate, that consumer
@@ -135,7 +133,7 @@ describe('buildDefaultGates — coverage-capture registration (Story #4473)', ()
     assert.deepEqual([testGate.cmd, ...testGate.args], ['npm', 'test']);
   });
 
-  // Story #5173 — the plain `test` gate is the one gate here that spawns a
+  // the plain `test` gate is the one gate here that spawns a
   // whole suite, so it carries the host-lock flag `defaultGateRunner` acts on.
   // It is flagged on this entry alone precisely because the two full-suite
   // gates are mutually exclusive: when `coverage-capture` is registered
@@ -215,8 +213,6 @@ describe('buildDefaultGates — the test gate never vanishes (Story #5278)', () 
       },
     });
 
-  // Story #5962 — the skip prediction, the capture and the CRAP preview's
-  // incremental join resolve one ref in a close run.
   it('AC-6: the skip prediction, the capture and the CRAP preview join resolve the same origin/<baseBranch>', async () => {
     const predicted = [];
     build(['tests/a.test.js'], CRAP_ON, predicted);
@@ -307,7 +303,7 @@ describe('buildDefaultGates — the test gate never vanishes (Story #5278)', () 
     assert.ok(!names(off).includes('test'));
   });
 
-  // Story #5313 — a green bare `npm test` deposited the `test` evidence, so
+  // a green bare `npm test` deposited the `test` evidence, so
   // the plain `test` gate is registered beside the capture and the runner's
   // evidence check reports it as credited instead of silently folding the
   // suite into coverage-capture.
@@ -379,7 +375,7 @@ describe('buildDefaultGates — the test gate never vanishes (Story #5278)', () 
   });
 });
 
-// Story #5961 — the skip branch's `test` gate runs `testChanged` since the
+// the skip branch's `test` gate runs `testChanged` since the
 // origin/<baseBranch> merge-base, credited under the full-suite identity.
 describe('buildDefaultGates — the skip-branch scoped `test` gate (Story #5961)', () => {
   const MERGE_BASE = '9'.repeat(40);
@@ -671,7 +667,7 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
   });
 });
 
-// Story #5477 — digest § 5 makes the worker's one credited run the coverage
+// digest § 5 makes the worker's one credited run the coverage
 // capture on a capture-active project. That only pays off if close, which
 // still registers `coverage-capture` (its gate list is unchanged), finds the
 // worker's stamp fresh and skips the suite. This drives the registered gate

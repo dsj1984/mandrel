@@ -1,12 +1,8 @@
 /**
  * Grep gate: forbid direct `signals.ndjson` parsing outside the canonical
- * locations (Epic #1181 / Story #1438 / Task #1462).
+ * locations.
  *
- * The Story #1438 rewrite routed every signals consumer through one reader.
- * Story #5003 deleted `lib/signals/read.js` (its last consumer, the debug
- * viewer, went with it), leaving `signals-writer.js`'s own `forEachLine` /
- * `forEachSignalStreamLine` walkers as the canonical read path. The
- * allow-list is unchanged — both live under the same two roots. To keep the
+ * To keep the
  * property durable, this test scans
  * the project's source trees for the disallowed parse patterns and
  * fails CI if any new file resurrects a direct `readFileSync`,
@@ -43,21 +39,15 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 
-// Source trees the gate walks. Each entry is relative to REPO_ROOT.
 const SCAN_ROOTS = [path.join('.agents', 'scripts')];
 
-// Sub-paths that are allowed to do direct NDJSON parsing.
 const ALLOW_PREFIXES = [
   path.join('.agents', 'scripts', 'lib', 'signals'),
   path.join('.agents', 'scripts', 'lib', 'observability', 'signals-writer.js'),
 ];
 
-// File extensions to scan.
 const EXTS = new Set(['.js', '.mjs', '.cjs', '.ts']);
 
-// The disallowed-pattern regex. Each captures a Node I/O intrinsic in
-// proximity to the literal `signals.ndjson` reference. We accept on the
-// same line OR within ~3 lines (multiline flag covers wrapped calls).
 const FORBIDDEN = [
   {
     name: 'readFileSync on signals.ndjson',
@@ -100,7 +90,6 @@ function* walk(dir) {
   for (const ent of entries) {
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) {
-      // skip node_modules, .git, .worktrees, coverage, dist
       if (
         ent.name === 'node_modules' ||
         ent.name === '.git' ||
@@ -185,9 +174,6 @@ describe('grep gate — direct signals.ndjson parsing is forbidden outside lib/s
   });
 
   it('does not flag analyze-execution-style forEachLine usage', () => {
-    // analyze-execution.js currently imports `forEachLine` from
-    // signals-writer.js and threads (eid, sid, cb) through it. That
-    // path is an EXPORTED reader — the gate must NOT catch it.
     const synthetic = `
       import { forEachLine } from './lib/observability/signals-writer.js';
       for await (const evt of forEachLine(1, 2, (parsed) => parsed)) {}

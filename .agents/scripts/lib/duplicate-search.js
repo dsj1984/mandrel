@@ -70,7 +70,6 @@ const DEFAULT_SEARCH_TOKEN_CAP = 3;
 const SEARCH_RESULT_CAP = 100;
 
 /**
- * @param {string} text
  * @returns {Set<string>}
  */
 export function tokenize(text) {
@@ -85,10 +84,6 @@ export function tokenize(text) {
 
 /**
  * Longest first (specificity), then alphabetical.
- *
- * @param {string} seed
- * @param {number} [maxTokens]
- * @returns {string[]}
  */
 export function pickSearchTokens(seed, maxTokens = DEFAULT_SEARCH_TOKEN_CAP) {
   const tokens = tokenize(seed);
@@ -97,10 +92,6 @@ export function pickSearchTokens(seed, maxTokens = DEFAULT_SEARCH_TOKEN_CAP) {
     .slice(0, maxTokens);
 }
 
-/**
- * @param {string} seed
- * @returns {string}
- */
 export function buildOpenStorySearchQuery(seed) {
   const tokens = pickSearchTokens(seed);
   return [`label:"${TYPE_LABELS.STORY}"`, 'state:open', ...tokens].join(' ');
@@ -109,7 +100,6 @@ export function buildOpenStorySearchQuery(seed) {
 /**
  * @param {Set<string>} a
  * @param {Set<string>} b
- * @returns {number} 0..1
  */
 export function overlapScore(a, b) {
   if (!a || !b || a.size === 0 || b.size === 0) return 0;
@@ -120,9 +110,7 @@ export function overlapScore(a, b) {
 }
 
 /**
- * @param {number|string} id
  * @param {{ owner?: string, repo?: string }} [opts]
- * @returns {string}
  */
 function buildIssueUrl(id, opts = {}) {
   const owner = opts.owner || process.env.GITHUB_OWNER;
@@ -134,7 +122,6 @@ function buildIssueUrl(id, opts = {}) {
 }
 
 /**
- * @param {object} issue
  * @returns {{ id: number, title: string, body: string, url?: string }}
  */
 function normalizeIssue(issue) {
@@ -204,8 +191,6 @@ function rankOpenStoryDuplicates({
 }
 
 /**
- * @param {object} provider
- * @param {string} seed
  * @returns {Promise<Array<{ id:number, title:string, body:string, url?:string }>>}
  */
 async function fetchOpenStoriesViaSearch(provider, seed) {
@@ -216,7 +201,6 @@ async function fetchOpenStoriesViaSearch(provider, seed) {
 }
 
 /**
- * @param {object} provider
  * @returns {Promise<Array<{ id:number, title:string, body:string, url?:string }>>}
  */
 async function fetchOpenStoriesViaList(provider) {
@@ -240,9 +224,6 @@ let searchRefusedByProxy = false;
  * Search hits, or `null` to use the label listing. An empty search is
  * evidence about the AND-ed query, not about the backlog.
  *
- * @param {object} provider
- * @param {string} seed
- * @param {boolean} hasList
  * @returns {Promise<Array<object>|null>}
  */
 async function trySearch(provider, seed, hasList) {
@@ -260,7 +241,6 @@ async function trySearch(provider, seed, hasList) {
   return null;
 }
 
-/** @param {unknown} err */
 function reportSearchFailure(err) {
   if (isProxyScopeRefusal(err)) {
     searchRefusedByProxy = true;
@@ -281,8 +261,6 @@ function reportSearchFailure(err) {
  * Search first; fall back to the label listing when search errors, is
  * unavailable, was refused by the cloud proxy, or returns no hits.
  *
- * @param {object} provider
- * @param {string} seed
  * @returns {Promise<Array<{ id:number, title:string, body:string, url?:string }>>}
  */
 async function fetchOpenStoryCandidates(provider, seed) {

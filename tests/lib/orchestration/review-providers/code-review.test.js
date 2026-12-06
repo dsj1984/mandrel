@@ -1,6 +1,4 @@
 /**
- * Unit tests for `review-providers/code-review.js` — Stories #5426, #5663.
- *
  * Every test injects the probe, git and `claude` spawn seams: none spawns
  * the real `claude` binary.
  */
@@ -121,7 +119,6 @@ function countSeverity(findings) {
   return out;
 }
 
-/** Exactly one degraded-gate record for the model bug review. */
 function assertOneDegradation(provider, reasonRe, kind) {
   const rows = provider.getDegradations();
   assert.equal(rows.length, 1);
@@ -1169,8 +1166,6 @@ test('#5976: input.effort sets --effort on every chunk and in the log line; argv
   assert.ok(!lines.some((m) => /--effort low/.test(m)));
 });
 
-// Story #5982 — degradation kinds and the single transient retry.
-
 test('#5982 AC-1: a whole-review no verdict is verdict-missing', async () => {
   const unreadable = harness({
     diff: { status: 128, stdout: '', stderr: 'bad revision' },
@@ -1364,8 +1359,6 @@ test('#5982 AC-10: no retry log line or reason carries account identity', async 
   assert.doesNotMatch(text, /operator@example\.com|Example Org|org-123/);
 });
 
-// A timeout is split, never re-sent; the timeout and the cap are configurable.
-
 /** A `verdictFor` answer: the call runs out the clock, then exits 143. */
 const TIMED_OUT = Symbol('timed-out');
 
@@ -1384,7 +1377,6 @@ function clockedHarness(diff, verdictFor) {
 const TIMEOUT_REASON =
   /claude --print timed out after 600s \(status 143\).*delivery\.codeReview\.invokeTimeoutMs.*delivery\.codeReview\.maxChunkChars/;
 
-/** The `<diff>` body a prompt carries. */
 const diffBody = (prompt) => prompt.split('<diff>\n')[1].split('\n</diff>')[0];
 
 const ok = (findings = []) => ({

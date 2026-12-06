@@ -86,7 +86,6 @@ export function dedupSkippedWarning(reason) {
  * rate limit) and so degraded to `create` unchecked.
  *
  * @param {Array<{ group: string, reason: string }>} entries
- * @returns {string}
  */
 export function dedupDegradedWarning(entries) {
   const lines = (entries ?? []).map((e) => `  - ${e.group}: ${e.reason}`);
@@ -104,7 +103,6 @@ export function dedupDegradedWarning(entries) {
  * fetch), so the operator decides.
  *
  * @param {{ source?: string, size?: number }} dedupIndex
- * @returns {string}
  */
 export function dedupIndexWarning({ size = 0 } = {}) {
   if (size === 0) {
@@ -120,9 +118,6 @@ export function dedupIndexWarning({ size = 0 } = {}) {
 
 /**
  * Warning for a failed index pre-fetch; dedup falls back to per-finding search.
- *
- * @param {string} reason
- * @returns {string}
  */
 export function dedupIndexDegradedWarning(reason) {
   return (
@@ -187,7 +182,6 @@ async function runDedupPhase(
 
 /**
  * @param {{ issues?: Array<object>|null, summary: object }} params
- * @returns {string[]}
  */
 function dedupPhaseWarnings({ issues, summary }) {
   const warnings = [];
@@ -203,10 +197,6 @@ function dedupPhaseWarnings({ issues, summary }) {
   return warnings;
 }
 
-/**
- * @param {string} [severity]
- * @returns {object} the plan envelope for a glob that matched no report.
- */
 function emptyPlan(severity) {
   return {
     generatedAt: new Date().toISOString(),

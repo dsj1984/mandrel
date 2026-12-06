@@ -1,10 +1,3 @@
-/**
- * tests/lib/gh-pr-rest.test.js — the REST `pr` facade (Story #5793): the
- * `gh pr` surface over repo-scoped REST for a session whose GitHub proxy
- * refuses GraphQL, plus the REST readers built on it (required checks, the
- * merge-queue probe).
- */
-
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
@@ -38,10 +31,6 @@ const PULL = Object.freeze({
   base: { ref: 'main', repo: { full_name: 'o/r' } },
 });
 
-/**
- * A recording `api` answering by `METHOD endpoint`; a function answer is
- * called with the request, an Error answer is thrown.
- */
 function recordingApi(routes) {
   const calls = [];
   const api = async (req) => {
@@ -443,7 +432,6 @@ describe('parseApiJson / readBranchRules', () => {
   });
 });
 
-/** A `createGh` facade over a recording exec that answers REST routes. */
 function restFacade(routes) {
   const argvs = [];
   const exec = async ({ args, input }) => {

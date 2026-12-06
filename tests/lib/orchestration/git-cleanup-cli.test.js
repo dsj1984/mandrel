@@ -6,7 +6,6 @@ import { runCleanup } from '../../../.agents/scripts/lib/orchestration/git-clean
 
 const CWD = os.tmpdir();
 
-/** Stub drivers that record their calls and return canned phase results. */
 function stubDeps(overrides = {}) {
   const calls = [];
   const written = [];

@@ -1,5 +1,5 @@
 /**
- * Story #5485 — the suite timeout is spent on tests, never on waits.
+ * The suite timeout is spent on tests, never on waits.
  *
  * Real child processes stand in for the suite (a `spawnImpl` that runs a
  * node one-liner in place of `npm run test:coverage`), so the supervisor's
@@ -141,7 +141,7 @@ describe('suite-ready handshake (Story #5485)', {
   it('AC-4: host wait plus test run may exceed timeoutMs when each phase fits', async () => {
     // Its own bound: each phase keeps a 1200 ms margin for child startup and
     // the ready-file poll (600 ms phases under the shared 1000 ms bound left
-    // 400 ms, which a loaded host overran into a 124 kill — Story #5756).
+    // 400 ms, which a loaded host overran into a 124 kill).
     const boundMs = 3000;
     const phaseMs = 1800;
     let timings = null;

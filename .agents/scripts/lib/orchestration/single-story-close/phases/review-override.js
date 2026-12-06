@@ -18,7 +18,6 @@ import {
 
 const REASON_SIGNAL_LIMIT = 500;
 
-/** The halt being overridden, as one sentence. */
 function haltSummary({ prUrl, criticalCount, noVerdictReason }) {
   if (noVerdictReason) {
     return `The Story-scope review produced **no verdict** on ${prUrl}: ${noVerdictReason}`;
@@ -28,7 +27,6 @@ function haltSummary({ prUrl, criticalCount, noVerdictReason }) {
 
 /**
  * @param {{ prUrl: string, criticalCount: number, reason: string, noVerdictReason?: string|null }} args
- * @returns {string}
  */
 function buildReviewOverrideBody({ reason, ...halt }) {
   return [

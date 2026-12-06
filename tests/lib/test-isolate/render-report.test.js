@@ -1,8 +1,7 @@
 /**
- * render-report.test.js — the `test-isolate` text report (Story #5316).
+ * render-report.test.js — the `test-isolate` text report.
  *
- * Extracted from the unreachable CLI shell, where it scored CRAP 72 at 0%
- * coverage. The report is what an operator reads to decide which test file to
+ * The report is what an operator reads to decide which test file to
  * open, so these assert the content that carries that decision — which files
  * are named, which suspects, which env keys — rather than the exact framing.
  */
@@ -11,7 +10,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { renderReport } from '../../../scripts/lib/test-isolate/render-report.js';
 
-/** A clean run: files scanned, nothing wrong. */
 function cleanReport(over = {}) {
   return {
     files: ['tests/a.test.js', 'tests/b.test.js'],

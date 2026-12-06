@@ -201,7 +201,6 @@ export function computeContentDigest(cwd, targetDirs, io = {}) {
 /** Gate-written output: a baseline-refresh commit must not void the run it records. */
 const SUITE_DIGEST_EXCLUDED_DIRS = Object.freeze(['baselines']);
 
-/** @param {string|null|undefined} coveragePath */
 function suiteDigestExcludedDirs(coveragePath) {
   const coverageDir = path.posix.dirname(
     String(coveragePath ?? '').replace(/\\/g, '/'),
@@ -266,10 +265,8 @@ export function computeTreeDigest(cwd, coveragePath, io = {}) {
   }
 }
 
-/** @param {string} value */
 const nonEmpty = (value) => typeof value === 'string' && value.length > 0;
 
-/** Scoped-stamp fields, each written only when it carries a value. */
 function optionalStampFields({ scope, files, ref, commit }) {
   const out = {};
   if (scope !== undefined) out.scope = scope;
@@ -287,10 +284,9 @@ function definedOnly(fields) {
 }
 
 /**
- * Best-effort: a write failure returns `false` (next check falls back to
- * mtime). Full-scope callers omit `scope`, keeping the `{ digest, capturedAt }`
- * shape. `commit` is the HEAD sha the run measured; a stamp without it reads
- * exactly as before and is never delta-refresh eligible.
+ * Best-effort: a write failure returns `false`. Full-scope callers omit
+ * `scope`. `commit` is the HEAD sha the run measured; a stamp without it
+ * is never delta-refresh eligible.
  *
  * @param {{
  *   cwd: string,
@@ -711,13 +707,6 @@ export async function captureAndStamp({
   return code;
 }
 
-/**
- * Changed files under a `targetDirs` prefix, forward-slash-normalised.
- *
- * @param {string[]} changedFiles
- * @param {string[]} targetDirs
- * @returns {string[]} Forward-slash-normalised matches, in `changedFiles` order.
- */
 export function filterFilesUnderTargets(changedFiles, targetDirs) {
   if (!Array.isArray(changedFiles) || changedFiles.length === 0) return [];
   if (!Array.isArray(targetDirs) || targetDirs.length === 0) return [];
@@ -731,10 +720,6 @@ export function filterFilesUnderTargets(changedFiles, targetDirs) {
 
 /**
  * Pre-push fast path: skip capture when nothing in CRAP scope changed.
- *
- * @param {string[]} changedFiles
- * @param {string[]} targetDirs
- * @returns {boolean}
  */
 export function anyChangedUnderTargets(changedFiles, targetDirs) {
   return filterFilesUnderTargets(changedFiles, targetDirs).length > 0;
@@ -855,46 +840,28 @@ export async function runCapture(opts = {}) {
   return holdingLastGreen(opts, () => runSupervisedSuite(supervised));
 }
 
-/** @param {number} code */
 function lockWaitExpiredMessage(code) {
   return `[coverage-capture] ⏸ the full-suite lock wait expired with another suite still running, so this capture was deferred — no suite ran. Exiting ${code}; re-run it once that suite finishes.`;
 }
 
-/**
- * @param {number} code
- * @param {string} script
- */
 function timeoutMessage(code, script) {
   return `[coverage-capture] ⏱ the ${script} capture script timed out and was killed (exit ${code}) — no test verdict exists. This is usually host contention, not a failing test; re-run once the host is quieter.`;
 }
 
-/**
- * @param {number} code
- * @param {string} script
- */
 function overBudgetMessage(code, script) {
   return `[coverage-capture] ⏭ the ${script} capture script declared its slice over this host's budget (exit ${code}) — no suite ran and nothing was stamped. delivery.quality.gates.coverage.onOverBudget decides whether this defers to CI or blocks.`;
 }
 
-/**
- * @param {number} code
- * @param {string} script
- */
 function hostResourcesMessage(code, script) {
   return `[coverage-capture] ⛔ the ${script} capture script lost test workers to host memory (exit ${code}) — no test failed and nothing was stamped. Do not re-run unchanged on this host: use fewer workers or a larger host.`;
 }
 
-/**
- * @param {number} code
- * @param {string} script
- */
 function failingSuiteMessage(code, script) {
   return `[coverage-capture] ✖ the ${script} capture script exited ${code}. Fix failing tests or coverage-threshold breaches before re-running the CRAP gate.`;
 }
 
 /**
- * Exits that are not a failing suite, each with its own report: an expired
- * lock wait ran nothing, and a timeout killed the suite before any verdict.
+ * Exits that are not a failing suite, each with its own report.
  * Named functions: V8 coverage omitted an inline arrow here, so CRAP could
  * not resolve it.
  */
@@ -908,14 +875,10 @@ const NON_FAILURE_CAPTURE_EXITS = Object.freeze({
 const FAILING_SUITE_REPORT = Object.freeze(['error', failingSuiteMessage]);
 
 /**
- * Report a non-zero capture; an expired lock wait or a timeout is not a
- * failing suite, so neither prints the failing-tests line. `script` is the
+ * Report a non-zero capture. `script` is the
  * one the pass ran (an own CRAP source runs `crap.captureScript`).
  *
- * @param {number} code
  * @param {{ info: Function, error: Function }} logger
- * @param {string} [script]
- * @returns {number}
  */
 export function reportCaptureFailure(
   code,

@@ -20,19 +20,12 @@ export const REAP_REASONS = Object.freeze({
   UNREFERENCED: 'unreferenced',
 });
 
-/**
- * @param {unknown} name
- * @returns {boolean}
- */
 function isPlanRunLabel(name) {
   return typeof name === 'string' && name.startsWith(PLAN_RUN_LABEL_PREFIX);
 }
 
 /**
- * Sorted, de-duplicated cohort label names from strings or `{ name }` rows.
- *
  * @param {Array<string|{ name?: string }>} [names]
- * @returns {string[]}
  */
 function selectCohortLabels(names) {
   const seen = new Set();
@@ -212,8 +205,6 @@ export async function reapPlanRunLabelsForStory({
 }
 
 /**
- * Sweep every cohort label in the repository.
- *
  * @param {{
  *   provider: object,
  *   includeUnreferenced?: boolean,

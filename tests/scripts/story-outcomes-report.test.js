@@ -1,8 +1,3 @@
-/**
- * story-outcomes-report.js: per-Story rows and a roll-up over fixture
- * `story-outcome` comments, read-only (Story #5977).
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

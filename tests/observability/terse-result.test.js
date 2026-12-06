@@ -1,6 +1,4 @@
 /**
- * tests/observability/terse-result.test.js — Story #4685.
- *
  * The hot-path orchestration CLIs route their verbose result dumps through
  * `emitTerseResult`: full pretty detail to a temp log, a single structured
  * summary line to the agent's stdout in its place. This locks that contract
@@ -17,7 +15,6 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 /** The env var that restores the legacy inline pretty dump (module-private). */
 const RESULT_DETAIL_ENV = 'MANDREL_RESULT_DETAIL';
 
-/** Capture Logger-shaped output into an array. */
 function captureLog() {
   const lines = [];
   return { lines, info: (m) => lines.push(m) };
@@ -56,7 +53,6 @@ describe('emitTerseResult', () => {
     assert.equal(log.lines.length, 1, 'exactly one line emitted');
     const [line] = log.lines;
     assert.ok(!line.includes('\n'), 'the summary is a single line');
-    // The fields the agent acts on are present, verbatim JSON.
     assert.ok(line.includes('"status":"landed"'));
     assert.ok(line.includes('STORY CLOSE RESULT'));
     assert.ok(line.includes('full detail'));
@@ -79,7 +75,6 @@ describe('emitTerseResult', () => {
     const detail = nodeFs.readFileSync(logPath, 'utf8');
     assert.ok(detail.includes('--- STORY INIT RESULT ---'));
     assert.ok(detail.includes('--- END RESULT ---'));
-    // Full fidelity: every field survives to disk, pretty-printed.
     assert.deepEqual(
       JSON.parse(
         detail

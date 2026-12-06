@@ -14,13 +14,11 @@ import { Logger } from '../Logger.js';
 const PROJECT_SCOPE = 'project';
 const PROJECT_SCOPE_REMEDY = 'gh auth refresh -h github.com -s project';
 
-/** The outcome shape a board seam reports for a scope failure. */
 export const SCOPE_FAILURE = Object.freeze({
   reason: 'insufficient-scope',
   scope: PROJECT_SCOPE,
 });
 
-// GraphQL `FORBIDDEN`, or an explicit HTTP 401/403 from the GraphQL endpoint.
 const AUTH_FAILURE_RE =
   /\bFORBIDDEN\b|Bad credentials|\b(?:HTTP|GraphQL) 40[13]\b/;
 
@@ -32,7 +30,6 @@ const ACCESS_ERROR_NAMES = new Set(['ProjectAccessError', 'GhScopeError']);
  */
 export class ProjectAccessError extends Error {
   /**
-   * @param {string} message
    * @param {{ cause?: unknown }} [opts]
    */
   constructor(message, { cause } = {}) {
@@ -46,9 +43,6 @@ export class ProjectAccessError extends Error {
 /**
  * Is `err` a token-scope / auth refusal (as opposed to a NOT_FOUND miss or a
  * transient failure)? A `ProjectAccessError` or `GhScopeError` always is.
- *
- * @param {unknown} err
- * @returns {boolean}
  */
 export function isProjectAccessFailure(err) {
   if (!err) return false;
@@ -59,9 +53,6 @@ export function isProjectAccessFailure(err) {
 }
 
 /**
- * Wrap a raw scope/auth error in a `ProjectAccessError` (idempotent).
- *
- * @param {unknown} err
  * @returns {ProjectAccessError}
  */
 export function toProjectAccessError(err) {
@@ -101,7 +92,6 @@ export function reportBoardScopeFailure({ logger = Logger } = {}) {
  * Classify a board-call failure: a scope/auth refusal trips the latch and
  * yields the outcome fields to report; anything else yields null.
  *
- * @param {unknown} err
  * @param {{ logger?: { warn?: Function } }} [opts]
  * @returns {{ reason: 'insufficient-scope', scope: 'project' } | null}
  */

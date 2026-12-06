@@ -1,13 +1,5 @@
-// tests/lib/close-validation/runner-evidence.test.js
 /**
- * Story #5278 — the close runner's two credit seams.
- *
- * Both were plumbed and unreachable. `inputFingerprint` was threaded through
- * `runCloseValidation` into `shouldSkip`/`recordPass` and then read from a
- * `gate.inputFingerprint` property nothing ever set, so every gate the worker
- * paid for was discarded as `sha-mismatch` the moment close's own base-sync
- * moved HEAD. And the one gate that can WAIT on the host lock had no way to
- * notice that the wait had made its spawn unnecessary.
+ * The close runner's two credit seams.
  *
  * These are asserted at the runner, not at `validation-evidence.js`: a unit
  * test on the store can only show that a fingerprint match grants a skip, not
@@ -304,7 +296,6 @@ describe('runCloseValidation — the delta re-credit identity (Story #5880)', ()
   });
 });
 
-// Story #5961 AC-2 — the handoff's scoped deposit is the credit close spends.
 describe('the skip-branch scoped deposit credits close at the same HEAD (Story #5961)', () => {
   it("a green `evidence-gate --changed-since` run skips close's scoped `test` gate without spawning", async () => {
     const head = 'c'.repeat(40);

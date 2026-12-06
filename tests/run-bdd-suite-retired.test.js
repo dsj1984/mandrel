@@ -1,9 +1,9 @@
 /**
- * run-bdd-suite retirement guard (Epic #3214 / Story #3298).
+ * run-bdd-suite retirement guard.
  *
  * Acceptance: the headless `/run-bdd-suite` workflow is hard-cutover deleted
  * and every live reference is repointed to its agent-driven successor
- * `/qa-run` (authored in Story #3297).
+ * `/qa-run`.
  *
  * This spec is a structural assertion that:
  *   1. `.agents/workflows/run-bdd-suite.md` no longer exists.
@@ -40,8 +40,6 @@ const SCAN_ROOTS = [
   path.join(REPO_ROOT, 'docs'),
 ];
 
-// Directories that hold historical breadcrumbs, generated mirrors, or
-// installed dependencies — none of which are live consumers.
 const EXCLUDED_DIRS = new Set(['node_modules', '.worktrees']);
 
 const REFERENCE = /run-bdd-suite/;

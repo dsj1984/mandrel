@@ -49,12 +49,6 @@ export function getAgentModels(config) {
   );
 }
 
-/**
- * The `model:` a role file's frontmatter declares, or null.
- *
- * @param {string} content
- * @returns {string|null}
- */
 function frontmatterModel(content) {
   const block = String(content ?? '').match(FRONTMATTER_RE);
   const line = block?.[1].match(MODEL_LINE_RE);

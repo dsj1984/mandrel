@@ -13,7 +13,6 @@ import { isIgnoredByGlobs } from '../../maintainability-utils.js';
  * scoring nothing would silently retire the dimension.
  *
  * @param {{ resolveConfigFn?: typeof resolveConfig, getQualityFn?: typeof getQuality }} [deps]
- * @returns {string[]} glob patterns; `[]` when unset or unresolvable.
  */
 export function resolveMaintainabilityIgnoreGlobs({
   resolveConfigFn = resolveConfig,
@@ -31,9 +30,6 @@ export function resolveMaintainabilityIgnoreGlobs({
  * Matches through `isIgnoredByGlobs`, the same rule the baseline uses; a
  * local glob matcher would let the two surfaces disagree.
  *
- * @param {string[]} files
- * @param {string[]} ignoreGlobs
- * @param {string} cwd root for repo-relative glob resolution
  * @returns {{ scored: string[], ignored: string[] }}
  */
 function partitionByIgnoreGlobs(files, ignoreGlobs, cwd) {
@@ -51,9 +47,6 @@ function partitionByIgnoreGlobs(files, ignoreGlobs, cwd) {
 
 /**
  * Name the exempted files, since silence cannot tell "healthy" from "never scored".
- *
- * @param {string[]|undefined} ignoredFiles
- * @returns {string|null}
  */
 function formatExemptionNotice(ignoredFiles) {
   const files = Array.isArray(ignoredFiles) ? ignoredFiles : [];
@@ -65,7 +58,6 @@ function formatExemptionNotice(ignoredFiles) {
 }
 
 /**
- * @param {string[]} changedFiles
  * @param {{
  *   cwd: string,
  *   resolveIgnoreGlobsFn?: typeof resolveMaintainabilityIgnoreGlobs,

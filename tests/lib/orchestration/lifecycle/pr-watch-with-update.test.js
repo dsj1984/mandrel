@@ -1,29 +1,3 @@
-// tests/lib/orchestration/lifecycle/pr-watch-with-update.test.js
-/**
- * Unit tests for the `pr-watch-with-update.js` CLI (Story #3902).
- *
- * The CLI used to be an empty-bus emit shim that watched nothing and
- * always exited 0; Phase 8 therefore advanced to auto-merge with CI red
- * or still running. Story #3902 un-shimmed it onto the shared
- * `watchPrToTerminal` primitive. These tests pin the three load-bearing
- * paths through `runPrWatch` with injected `gh` spawns (no real network,
- * no real `process.exit`):
- *
- *   - green  → every required check terminal + green → exit 0
- *   - red    → a required check fails → exit 1, red check named in map
- *   - BEHIND → all green but PR is BEHIND base → one update-branch +
- *              re-poll → exit 0
- *
- * Plus the guard rails: a malformed `--pr` throws, and an unresolvable
- * `gh pr checks` failure exits non-zero while still printing the map.
- *
- * Story #4144 adds the CLI-wiring regression: the real `main()` path
- * injects NO gh ports, so `watchPrToTerminal` must default them to the
- * real `gh` invokers instead of throwing `ghPrChecksFn is not a
- * function`. That case drives `runPrWatch` with no function injection
- * against a fake `gh` on PATH.
- */
-
 import assert from 'node:assert/strict';
 import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -78,7 +52,6 @@ describe('runPrWatch — green path', () => {
       pollIntervalMs: 0,
       sleepFn: async () => {},
       ghPrChecksFn: () => greenChecks,
-      // PR is CLEAN — no BEHIND recovery needed.
       ghPrViewFn: () => ({
         status: 0,
         stdout: JSON.stringify({ mergeStateStatus: 'CLEAN' }),
@@ -111,7 +84,7 @@ describe('runPrWatch — red path', () => {
       maxResumes: 0,
       sleepFn: async () => {},
       // No storyId → no digest is written (scoped by filename), so this
-      // test never touches the filesystem. Story #4865: the red path also
+      // test never touches the filesystem. The red path also
       // disarms native auto-merge — stub that `gh` call so the unit test
       // never reaches a real PR.
       disarmAutoMergeFn: () => ({
@@ -142,9 +115,6 @@ describe('runPrWatch — red path', () => {
     assert.equal(out.terminal, true);
     assert.equal(out.stillRunning, false);
     assert.equal(out.checkOutcomes.baselines, 'failure');
-    // The failing check is named on one of the error lines (Story #4358
-    // added the red-green remediation handoff line after it; #4482 retired
-    // the loops/ starter units, so the handoff is prose, not a command).
     assert.ok(
       errorLines.some((l) => /baselines=failure/.test(l)),
       'failing check named in error output',
@@ -156,7 +126,7 @@ describe('runPrWatch — red path', () => {
   });
 });
 
-// Story #5534 — a concurrency-cancelled duplicate run's red aggregate check
+// A concurrency-cancelled duplicate run's red aggregate check
 // is read from the live sibling run, so it never disarms auto-merge.
 describe('runPrWatch — concurrency-cancelled run discount', () => {
   const cancelledRedChecks = {
@@ -347,7 +317,7 @@ describe('runPrWatch — unresolvable gh failure', () => {
         stdout: '',
         stderr: 'gh: not authenticated',
       }),
-      // Story #4890: an empty required set is classified against a STRUCTURAL
+      // An empty required set is classified against a STRUCTURAL
       // probe of the pull request itself. `gh` is unauthenticated here, so the
       // PR does not read back either — a genuine fault, still exit 1.
       ghPrViewFn: () => ({
@@ -389,15 +359,12 @@ describe('runPrWatch — unresolvable gh failure', () => {
   });
 });
 
-// Regression for Story #4144. The CLI path (real `main()` → `runPrWatch`)
+// The CLI path (real `main()` → `runPrWatch`)
 // injects NO gh ports, so `watchPrToTerminal` must default
 // `ghPrChecksFn` / `ghPrViewFn` / `ghPrUpdateBranchFn` / `sleepFn` to the
-// real invokers. Before the fix those params were `undefined` and
-// `watchPrToTerminal` threw `TypeError: ghPrChecksFn is not a function`
-// at the first probe (watcher.js:401). We exercise the un-stubbed wiring
+// real invokers. We exercise the un-stubbed wiring
 // end to end by putting a fake `gh` on PATH (so the real spawns resolve
-// to it) and driving `runPrWatch` with NO function injection — the
-// precise call shape that used to crash.
+// to it) and driving `runPrWatch` with NO function injection.
 describe('runPrWatch — CLI path wiring (no injected gh ports, Story #4144)', () => {
   let tmpDir;
   let originalPath;
@@ -406,7 +373,6 @@ describe('runPrWatch — CLI path wiring (no injected gh ports, Story #4144)', (
     return process.platform === 'win32' ? ';' : ':';
   }
 
-  /** Write an executable fake `gh` and prepend its dir to PATH. */
   function installFakeGh(script) {
     const ghPath = join(tmpDir, 'gh');
     writeFileSync(ghPath, script, { mode: 0o755 });
@@ -453,8 +419,6 @@ describe('runPrWatch — CLI path wiring (no injected gh ports, Story #4144)', (
     );
 
     const { print, lines } = collectPrint();
-    // NB: NO ghPrChecksFn / ghPrViewFn / ghPrUpdateBranchFn injected —
-    // this is the exact CLI call shape that used to throw a TypeError.
     let code;
     await assert.doesNotReject(async () => {
       code = await runPrWatch({
@@ -574,26 +538,14 @@ describe('runPrWatch — CLI path wiring (no injected gh ports, Story #4144)', (
 });
 
 /**
- * Story #4873 — the watcher's two GitHub oracles are no longer trusted on a
- * single reading.
- *
- * Both defects were measured on this repo: a watch launched right after
- * `gh pr create` failed the delivery because the ruleset had not attached its
- * required contexts yet, and a watch reported GREEN while GitHub reported the
- * same PR BLOCKED because the observed required set was smaller than branch
- * protection's.
- */
-/**
- * Story #4890 — the attach window has to survive the arrival latency of the
+ * The attach window has to survive the arrival latency of the
  * SLOWEST required context, and exhausting it is a slow condition, not a red
  * check.
  *
- * #4873 calibrated the window at 90 seconds against a cold ruleset. This
+ * This
  * repository's required context is an aggregator job gated on every other
  * tier, so it is by construction the last check to appear — a measured case
- * attached 16m52s after the PR opened. The 90s window therefore still
- * exhausted, and exhaustion mapped onto exit 1 (the code the module reserves
- * for a check that genuinely failed) with no CI digest for the caller to read.
+ * attached 16m52s after the PR opened.
  */
 describe('runPrWatch — required-context attach window (Stories #4873, #4890)', () => {
   // `gh` overloads exit 1 for "no required check is attached right now" and for
@@ -614,8 +566,7 @@ describe('runPrWatch — required-context attach window (Stories #4873, #4890)',
     const { print, lines } = collectPrint();
     // The measured aggregator attached at 16m52s. 102 empty probes at the 10s
     // default cadence advances the simulated clock to 17m00s — past the
-    // measured case, and an order of magnitude past the retired 90s window
-    // under which this exact watch aborted.
+    // measured case.
     const emptyProbes = 102;
     let calls = 0;
     let now = 0;
@@ -746,9 +697,8 @@ describe('resolveWatchKnobs — attachWindowMs ladder (Story #4890 AC-4, #5382)'
 });
 
 /**
- * Story #4890 AC-3 — `gh` has no `<owner/repo>#<number>` argument form; it
- * parses that string as a BRANCH NAME, so every `--repo` invocation failed at
- * the first probe with a misleading `gh-checks-failed:status=1`. The repository
+ * `gh` has no `<owner/repo>#<number>` argument form; it
+ * parses that string as a BRANCH NAME. The repository
  * must reach `gh` as a real flag.
  */
 describe('runPrWatch — --repo is passed to gh as a real flag (Story #4890)', () => {

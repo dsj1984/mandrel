@@ -66,7 +66,6 @@ export const COORDINATION_DEFAULTS = Object.freeze({
 /**
  * `github.coordination` with the environment kill switch applied.
  *
- * @param {object | null | undefined} config
  * @param {NodeJS.ProcessEnv} [env=process.env]
  * @returns {{ enabled: boolean, trustedAuthors: string[] }}
  */
@@ -85,7 +84,6 @@ export function getCoordination(config, env = process.env) {
 /**
  * Shallow overlay; `requiredChecks` is replaced wholesale when present.
  *
- * @param {object | null | undefined} config
  * @returns {{
  *   owner: string|null,
  *   repo: string|null,

@@ -13,32 +13,18 @@ import { slugifyLabel } from '../util/slug.js';
 
 const RESULT_DETAIL_ENV = 'MANDREL_RESULT_DETAIL';
 
-/**
- * @param {string} label
- * @returns {string}
- */
 function slugify(label) {
   return slugifyLabel(String(label), { fallback: 'result' });
 }
 
-/**
- * @param {string} label
- * @param {unknown} result
- * @returns {string}
- */
 function detailBlock(label, result) {
   return `--- ${label} ---\n${JSON.stringify(result, null, 2)}\n--- END RESULT ---`;
 }
 
 /**
- * @param {object} args
- * @param {string} args.label
- * @param {unknown} args.result
- * @param {Record<string, unknown>} [args.summary]
  * @param {string|number} [args.scope] Log-name suffix so concurrent
  *   deliveries don't clobber one file.
- * @param {string} [args.logDir]
- * @param {object} [args.config]
+ * @param {Record<string, unknown>} [args.summary]
  * @param {typeof nodeFs} [args.fs]
  * @param {{ info: (m: string) => void }} [args.log]
  * @param {NodeJS.ProcessEnv} [args.env]

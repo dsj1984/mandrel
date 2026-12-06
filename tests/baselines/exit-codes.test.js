@@ -1,8 +1,4 @@
-// tests/baselines/exit-codes.test.js
-//
-// Story #1962 / Task #1968 — Lock the unified exit-code contract that
-// `check-baselines.js` and every per-kind regression CLI in Epic #1943
-// will share. The numeric precedence is the load-bearing invariant: the
+// The numeric precedence is the load-bearing invariant: the
 // dispatcher fans out per-kind work and collapses the per-gate exit
 // codes via `aggregate()`, so the test grid below covers every adjacent
 // pair plus the empty-input identity.
@@ -62,7 +58,6 @@ describe('aggregate()', () => {
   });
 
   it('returns regression over config over schema over floor over pass', () => {
-    // The full precedence stack: regression dominates everything else.
     assert.equal(
       aggregate(
         EXIT_PASS,

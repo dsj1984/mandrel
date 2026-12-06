@@ -1,13 +1,9 @@
-// tests/contract/notifications/test-mode-webhook-guard.test.js
 /**
- * Story #2975 / Story #3342 — guarantee that tests do NOT POST to the
+ * Guarantee that tests do NOT POST to the
  * operator's real Slack webhook even when `.env` sets
  * `NOTIFICATION_WEBHOOK_URL`.
  *
- * The NODE_ENV=test library band-aid that previously lived in `notify.js`
- * has been removed (Story #3342): it conflated "we are running tests" with
- * "do not deliver", which made the signing and error branches untestable
- * without an env guard. The surviving defenses are:
+ * The defenses are:
  *
  *   1. `run-tests.js` scrubs `NOTIFICATION_WEBHOOK_URL` from the test
  *      child env and sets `NODE_ENV=test` (see `buildWebhookSafeTestEnv`,
@@ -95,7 +91,7 @@ describe('notify() — webhook isolation via injected fetch (Story #3342)', () =
       { config: makeConfig(), provider: makeProvider(), fetchImpl: fakeFetch },
     );
 
-    // The env URL resolves (the NODE_ENV band-aid is gone) but the POST is
+    // The env URL resolves but the POST is
     // routed through the injected fake, not the real global fetch.
     assert.equal(injectedCalls.length, 1, 'injected fetch handles the POST');
     assert.equal(injectedCalls[0].url, SENTINEL_URL);

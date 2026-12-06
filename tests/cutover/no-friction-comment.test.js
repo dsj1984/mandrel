@@ -3,10 +3,7 @@
  *
  * Asserts that no source file under `.agents/scripts/` references the
  * `structured:friction` comment marker or imports from the retired
- * `friction-emitter` module. Per Tech Spec #1032 ("Hard cutover validation"),
- * the per-event friction structured-comment surface is replaced by the
- * `story-perf-summary` / `epic-perf-report` aggregates; reintroducing either
- * grep target signals a regression.
+ * `friction-emitter` module.
  *
  * The test fails closed: any single file containing either pattern fails
  * the suite with the offending path + line.
@@ -22,9 +19,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(ROOT, '.agents', 'scripts');
 
-// ---------------------------------------------------------------------------
-// File walker (exclude this test file itself + node_modules just in case)
-// ---------------------------------------------------------------------------
 function walkJsFiles(dir, acc = []) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -39,9 +33,6 @@ function walkJsFiles(dir, acc = []) {
   return acc;
 }
 
-// ---------------------------------------------------------------------------
-// Pattern scanner — returns [{ file, line, lineNumber }, ...]
-// ---------------------------------------------------------------------------
 function scan(files, pattern) {
   const hits = [];
   for (const file of files) {
@@ -60,9 +51,6 @@ function scan(files, pattern) {
   return hits;
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 describe('cutover: no per-event friction comment surface', () => {
   const files = walkJsFiles(SCRIPTS_DIR);
 
@@ -74,9 +62,6 @@ describe('cutover: no per-event friction comment surface', () => {
   });
 
   it('no source references the `structured:friction` comment marker', () => {
-    // Matches the literal marker used inside HTML comments
-    // (`<!-- structured:friction -->`). The cutover replaces this with
-    // `structured:story-perf-summary` / `structured:epic-perf-report`.
     const hits = scan(files, /structured:friction\b/);
     assert.equal(
       hits.length,
@@ -88,10 +73,6 @@ describe('cutover: no per-event friction comment surface', () => {
   });
 
   it('no source imports from the retired `friction-emitter` module', () => {
-    // Matches `import ... from '...friction-emitter...'` and
-    // `require('...friction-emitter...')`. The module is deleted by the
-    // cutover; any remaining import is a stale reference that will fail
-    // at runtime.
     const hits = scan(files, /friction-emitter/);
     assert.equal(
       hits.length,

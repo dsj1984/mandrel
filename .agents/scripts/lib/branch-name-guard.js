@@ -8,21 +8,12 @@
 import { isSafeBranchComponent } from './dependency-parser.js';
 import { isObject } from './json-utils.js';
 
-/**
- * Names that must never be forwarded to a destructive git operation.
- * The set is exposed as a frozen object so callers can introspect.
- */
 export const PROTECTED_BRANCH_NAMES = Object.freeze(['main', 'master', 'HEAD']);
 
 /**
- * Pure predicate: returns `true` iff `name` is safe to forward to a git
- * subprocess as a branch name. Does not throw.
- *
- * @param {unknown} name
  * @param {{ protected?: boolean }} [opts]
  *   When `opts.protected` is `true`, additionally reject `main`,
  *   `master`, `HEAD`, and `refs/*` (used by destructive callers).
- * @returns {boolean}
  */
 export function isSafeBranchName(name, opts = {}) {
   if (typeof name !== 'string') return false;
@@ -46,8 +37,6 @@ export function isSafeBranchName(name, opts = {}) {
  * caller about to invoke a destructive git operation.
  *
  * @param {...(unknown | { protected?: boolean })} args
- * @throws {Error} when any name fails {@link isSafeBranchName}.
- * @returns {void}
  */
 export function assertBranchSafe(...args) {
   let opts = {};

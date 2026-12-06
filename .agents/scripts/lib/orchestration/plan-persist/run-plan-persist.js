@@ -59,11 +59,6 @@ const STORY_PLAN_STATE_TYPE = 'story-plan-state';
 
 /**
  * The one comment persist posts per Story, carrying the plan summary.
- *
- * @param {object} provider
- * @param {number} storyId
- * @param {string} summary Must be non-empty.
- * @returns {Promise<void>}
  */
 export async function writePlanSummaryComment(provider, storyId, summary) {
   if (!Number.isInteger(storyId)) {
@@ -79,9 +74,6 @@ export async function writePlanSummaryComment(provider, storyId, summary) {
 }
 
 /**
- * Throw on validator hard errors; return warnings (with applied `changes[]`
- * repairs) and freshness counts for the summary.
- *
  * @returns {{ warnings: string[], freshness: { stale: number, ambiguous: number } }}
  */
 function enforceTicketValidation(validated) {
@@ -110,8 +102,6 @@ function enforceTicketValidation(validated) {
  * Every validator warning counts `stale` when a base ref was read, else
  * `ambiguous` (the probes were skipped, nothing was verified).
  *
- * @param {string|null} probeRef
- * @param {string[]} warnings
  * @returns {{ stale: number, ambiguous: number }}
  */
 function freshnessCounts(probeRef, warnings) {
@@ -126,9 +116,6 @@ const TEXT_HYGIENE_LABELS = {
 
 /**
  * Advisory text-hygiene lints (warnings, never refusals).
- *
- * @param {object[]} rawStories
- * @returns {string[]}
  */
 function collectTextHygieneWarnings(rawStories) {
   return evaluateTextHygiene({ draftStories: rawStories }).findings.map(
@@ -139,10 +126,6 @@ function collectTextHygieneWarnings(rawStories) {
   );
 }
 
-/**
- * @param {string[]} warnings
- * @returns {void}
- */
 function logWarnings(warnings) {
   if (warnings.length === 0) return;
   Logger.warn(
@@ -270,11 +253,6 @@ export async function reapStalePlanDirs({
   return { reaped: result.purged.map((entry) => entry.path) };
 }
 
-/**
- * @param {unknown} rawStories
- * @returns {void}
- * @throws {Error} On an empty payload.
- */
 function assertPersistablePlan(rawStories) {
   if (!Array.isArray(rawStories) || rawStories.length === 0) {
     throw new Error(
@@ -288,8 +266,6 @@ function assertPersistablePlan(rawStories) {
  * Orphans throw; a skip is ledgered.
  *
  * @param {{ status: string, reasons: string[], orphans?: object[] }} reachability
- * @param {object} config
- * @returns {Promise<void>}
  * @throws {Error} `PLAN_REACHABILITY_ORPHANS` when the draft orphans a Story.
  */
 async function enforceReachability(reachability, config) {
@@ -316,9 +292,6 @@ async function enforceReachability(reachability, config) {
  * Plan comments fan out concurrently, but the whole fan-out is awaited before
  * the first `agent::ready` flip, so `ready` always means "fully persisted".
  * Never overlap the two phases.
- *
- * @param {object} args
- * @returns {Promise<void>}
  */
 async function persistStoryArtifacts({ provider, created, summaryFor }) {
   await concurrentMap(
@@ -353,7 +326,6 @@ async function announcePlanChanges({ created, stories, ...lib }, warnings) {
 
 /**
  * @param {{ config: object, planDir: string|null, skipCleanup: boolean }} args
- * @returns {Promise<void>}
  */
 async function cleanupPlanDirs({ config, planDir, skipCleanup }) {
   if (!skipCleanup && planDir) {
@@ -382,9 +354,7 @@ async function resolveRewrite(args, warnings) {
 }
 
 /**
- * @param {object[]} created
  * @param {{ id: number, rewritten?: boolean }} primary
- * @returns {string}
  */
 function persistHeadline(created, primary) {
   if (primary.rewritten) {
@@ -403,7 +373,6 @@ function persistHeadline(created, primary) {
  *   planRunLabel: string,
  *   planRunLabelApplied: boolean,
  * }} args
- * @returns {void}
  */
 function logPersistEpilogue({
   created,
@@ -600,7 +569,6 @@ export async function runPlanPersist({
     mode: dryRun ? 'dry-run' : 'persist',
   });
 
-  // Each Story's comment heading names that Story.
   const summaryFor = (storyId) =>
     buildPlanSummaryCommentBody({
       storyId,

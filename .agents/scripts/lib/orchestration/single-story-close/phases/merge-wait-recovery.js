@@ -1,5 +1,5 @@
 /**
- * phases/merge-wait-recovery.js — the merge wait's answer to a PR `main`
+ * The merge wait's answer to a PR `main`
  * moved under. DIRTY: sync in the Story worktree and push, spending the
  * BEHIND budget; any failure hands back a `failed` / `base-sync` outcome,
  * labels untouched. Un-armed: re-arm once per head SHA and guard verdict,

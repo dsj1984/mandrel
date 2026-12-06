@@ -14,7 +14,6 @@ const CHECKER_SCRIPT = /(?:^|[\\/])check-comment-citations\.js$/;
  * The checker's install state: listed in `delivery.handoff.firstChecks`,
  * with the `--external-id` values that entry carries.
  *
- * @param {object|null|undefined} config
  * @returns {{ installed: boolean, externalIds: string[] }}
  */
 export function commentCitationInstall(config) {
@@ -25,7 +24,6 @@ export function commentCitationInstall(config) {
   return { installed: true, externalIds: externalIdArgs(entry.args) };
 }
 
-/** @param {string[]} args */
 function externalIdArgs(args) {
   const ids = [];
   args.forEach((arg, i) => {

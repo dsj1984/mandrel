@@ -1,6 +1,4 @@
-// tests/scripts/check-agentrc-key-ceiling.test.js
-//
-// Story #5382 — the `.agentrc` leaf-key ceiling. The counting rule is driven
+// The `.agentrc` leaf-key ceiling. The counting rule is driven
 // against small literal schemas; one case pins the real schema at the landed
 // ceiling and one runs the real CLI against this repository.
 
@@ -17,7 +15,6 @@ import {
   formatCeilingBreach,
 } from '../../scripts/lib/agentrc-key-ceiling.js';
 
-/** The leaf paths the ceiling counts. */
 const collectLeafKeys = (schema) => checkLeafKeyCeiling(schema).leaves;
 
 /** The landed ceiling, read back through the check's own default. */

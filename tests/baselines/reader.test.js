@@ -1,11 +1,3 @@
-// tests/baselines/reader.test.js
-//
-// Story #1892 / Task #1903 — covers the shared baseline reader (load,
-// loadFile, schema-validation, defensive canonicalisation). Story #5400:
-// the loaded envelope carries neither `generatedAt` nor `rollup` — the
-// committed file has neither, and the floors phase derives the rollup from
-// the rows itself.
-
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -174,7 +166,6 @@ describe('baselines/reader — load (config-driven)', () => {
   });
 
   it("load('coverage') reads the default-path baseline without a rollup", () => {
-    // Stage the default-path baseline under cwd/baselines/coverage.json.
     const dir = path.join(tmp, 'baselines');
     mkdirSync(dir, { recursive: true });
     writeJson(
@@ -209,18 +200,7 @@ describe('baselines/reader — load (config-driven)', () => {
 
 // The projection in `shapeEnvelope` is an ALLOW-LIST, so a stamp that is not
 // named there is dropped silently — and the compat axes that read these stamps
-// off the LOADED envelope fail closed when one reads `undefined`. That pairing
-// turns a one-line omission into a gate that rejects every baseline in a repo
-// for a stamp which is present on disk, and it is not hypothetical: it is what
-// `provenanceStamped` did between Story #4901 (which added the marker and its
-// `provenance-unstamped` axis) and the fix these tests land with.
-//
-// Nothing caught it because no test asserted carry-through for ANY stamp —
-// `scoringSemantics` and `tsTranspilerVersion` were each added with a comment
-// warning of this exact failure and no assertion behind it. So this block pins
-// every stamp at BOTH exits rather than only the one that regressed: the bug
-// was never about which stamp, it was about the projection being writable in
-// two places with nothing checking they agree.
+// off the LOADED envelope fail closed when one reads `undefined`.
 const ENVELOPE_STAMPS = [
   ['scoringSemantics', 'method-identity-v5'],
   ['tsTranspilerVersion', '5.9.3'],
@@ -254,9 +234,6 @@ describe('baselines/reader — envelope stamps survive the narrowing', () => {
   }
 
   it('carries every stamp on one envelope, through both entry points alike', () => {
-    // The parity assertion the duplicated projection needed and never had: the
-    // two exits must hand back the same shape, so a stamp added to one and not
-    // the other fails here rather than in a consumer's gate.
     const stamped = Object.fromEntries(ENVELOPE_STAMPS);
     const dir = path.join(tmp, 'baselines');
     mkdirSync(dir, { recursive: true });

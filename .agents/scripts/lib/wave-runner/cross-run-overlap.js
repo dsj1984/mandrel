@@ -35,7 +35,6 @@ async function listOpenStories(provider) {
 }
 
 /**
- * @param {object[]} tickets
  * @param {Set<number>} inSetIds
  * @returns {Array<{id: number, files: string[], holder: string|null}>}
  */
@@ -81,9 +80,7 @@ function findCrossRunOverlaps(probed, outside) {
 
 /**
  * @param {{ tickets?: object[], error?: string }} listing
- * @param {object[]} nodes
  * @param {Set<number>} inSetIds
- * @returns {object}
  */
 function buildReport(listing, nodes, inSetIds) {
   if (listing.error) {

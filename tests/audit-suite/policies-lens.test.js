@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/policies-lens.test.js — Story #5848.
- *
  * Contract tests for the `audit-policies` lens: the one lens that reads a
  * project's published customer-facing policies and checks them against the
  * implementation in both directions, without ever editing the policy text.
@@ -49,10 +47,6 @@ const PROJECT = {
   paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
 };
 
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
 test('audit-rules.json registers audit-policies as a cumulative lens behind the policies target', () => {
   const entry = rules.audits['audit-policies'];
   assert.ok(entry, 'audit-policies is not registered');
@@ -86,10 +80,6 @@ test('the report basename labels findings audit::policies', () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Config
-// ---------------------------------------------------------------------------
-
 test('the runtime validator accepts a populated project.policies block', () => {
   const validate = getAgentrcValidator();
   const ok = validate({
@@ -122,10 +112,6 @@ test('the runtime validator accepts a config with project.policies absent', () =
   const validate = getAgentrcValidator();
   assert.equal(validate({ project: PROJECT }), true);
 });
-
-// ---------------------------------------------------------------------------
-// Body contract
-// ---------------------------------------------------------------------------
 
 test('lens: names its six dimensions as bold-lead bullets', () => {
   for (const dimension of [
@@ -218,10 +204,6 @@ test('lens and documentation lens state the corpus boundary both ways', () => {
     /The published policy corpus is excluded\..*never enter this lens's target set/,
   );
 });
-
-// ---------------------------------------------------------------------------
-// Report shape
-// ---------------------------------------------------------------------------
 
 test('a fixture report in the lens template parses with no report failures', () => {
   const sourceReport =

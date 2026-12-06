@@ -86,7 +86,6 @@ export function resolveScanScope({
 }
 
 /**
- * @param {string[]} files
  * @param {{ cwd: string, ignoreGlobs?: string[], scopeFiles?: Set<string> | null }} args
  * @returns {Array<{ abs: string, rel: string }>}
  */

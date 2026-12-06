@@ -15,8 +15,6 @@ export const PLAN_CONTEXT_FILENAME = 'plan-context.json';
 /**
  * An explicit `--plan-context` wins over the file inside `--plan-dir`.
  *
- * @param {string|null|undefined} explicitPath
- * @param {string|null|undefined} planDir
  * @returns {{ path: string, explicit: boolean }|null}
  */
 export function resolvePlanContextPath(explicitPath, planDir) {
@@ -43,7 +41,6 @@ const CAPTURE_HINT =
  * a missing explicit file or an unparseable envelope throws.
  *
  * @param {{ path: string, explicit: boolean }|null} planContext
- * @returns {Promise<object|null>}
  */
 export async function loadPlanContextEnvelope(planContext) {
   if (!planContext) {

@@ -46,24 +46,19 @@ test('runVerifySteps runs audit, lint, test, baselines, then the ratchets in ord
     ['npm', 'test'],
     ['node', '.agents/scripts/check-baselines.js'],
     // Ahead of the dead-exports pair on purpose: when a new CLI is missing from
-    // knip.json's entry list both gates fail, but only this one names the cause
-    // (Story #5012 read the ratchet's diff first and nearly recorded live CLIs
-    // as expected-dead).
+    // knip.json's entry list both gates fail, but only this one names the cause.
     ['node', 'scripts/check-knip-entries.js'],
     ['node', '.agents/scripts/check-dead-exports.js'],
     ['node', '.agents/scripts/check-dead-exports.js', '--production'],
     ['node', '.agents/scripts/check-context-budget.js'],
-    // A report since Story #5340, and mirrored here from the same Story: the
-    // test that used to re-run its ratchet no longer does.
     ['node', 'scripts/check-workflow-citations.js'],
     ['node', '.agents/scripts/check-cyclomatic.js'],
     ['node', 'scripts/check-schema-references.js'],
   ]);
 });
 
-// Story #4549: verify advertises itself as a true CI mirror, so every gate CI's
-// `baselines` job runs must be reachable from it. A clean verify that skipped
-// the dead-export ratchet is exactly what let PR #4548 reach a red CI.
+// verify advertises itself as a true CI mirror, so every gate CI's
+// `baselines` job runs must be reachable from it.
 test('runVerifySteps runs the ratchets CI’s "Architecture Cycle Check" step covers', () => {
   const calls = [];
   runVerifySteps({
@@ -81,21 +76,11 @@ test('runVerifySteps runs the ratchets CI’s "Architecture Cycle Check" step co
   }
 });
 
-// Story #5004: the guard above names two scripts by hand, so a ratchet ADDED to
-// CI's standalone slot later is invisible to it — which is exactly how
-// check-cyclomatic.js (#4923) and check-schema-references.js (#4938) each
-// reached `main` uncovered by `npm run verify`. Read CI's own step instead and
+// The guard above names two scripts by hand, so a ratchet ADDED to
+// CI's standalone slot later is invisible to it. Read CI's own step instead and
 // require every script it names to be accounted for: covered by verify,
 // covered by lint, or listed here as a deliberate, reasoned exemption.
 const CI_RATCHETS_NOT_MIRRORED_LOCALLY = new Map([
-  // `check-workflow-citations.js` left this map in Story #5340. It was
-  // exempted because `tests/check-workflow-citations.test.js` re-ran the same
-  // ratchet through the `test` step, so a verify step would have double-paid
-  // it. Demoting it to a report ended that: the test asserts the report, and
-  // the verify step is now the only local surface that prints the count.
-  // Story #5866 moved the two static guards from `validate` into this job.
-  // Neither is a ratchet: each is a whole-tree scan with no baseline, and
-  // neither was ever mirrored locally while it ran in `validate`.
   [
     'check-action-pinning.js',
     'Static workflow-pinning guard, not a ratchet; CI-only since Story #4079.',
@@ -129,8 +114,8 @@ test('every ratchet CI’s `baselines` job runs is mirrored locally or exempted'
 
   const ciScripts = [
     ...new Set(
-      // Contributor-only ratchets live under repo-root `scripts/` since Story
-      // #5381; the rest still ship under `.agents/scripts/`.
+      // Contributor-only ratchets live under repo-root `scripts/`; the rest ship
+      // under `.agents/scripts/`.
       [
         ...baselinesJob.matchAll(
           /(?:^|[\s/])(?:\.agents\/)?scripts\/([\w-]+\.js)/gm,
@@ -174,7 +159,6 @@ test('every ratchet CI’s `baselines` job runs is mirrored locally or exempted'
       'CI_RATCHETS_NOT_MIRRORED_LOCALLY with the reason it cannot be.',
   );
 
-  // The exemption list must not outlive its entries either.
   for (const script of CI_RATCHETS_NOT_MIRRORED_LOCALLY.keys()) {
     assert.ok(
       ciScripts.includes(script),
@@ -183,7 +167,7 @@ test('every ratchet CI’s `baselines` job runs is mirrored locally or exempted'
   }
 });
 
-// Story #5004: the duplicate `Maintainability Check` step in the `validate`
+// The duplicate `Maintainability Check` step in the `validate`
 // job was a byte-for-byte subset of the required `baselines` job's
 // check-baselines run on PRs. Pin its absence so it is not reinstated by a
 // merge that "restores" a step nobody meant to keep.

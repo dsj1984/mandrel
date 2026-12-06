@@ -1,12 +1,8 @@
 /**
- * mandrel-update-migration — Story #1401 (Epic #1386)
+ * Drives the `/mandrel-update` Step 3.5 install procedure against three
+ * tmp-project fixtures:
  *
- * Drives the `/mandrel-update` Step 3.5 install procedure (Epic #1386
- * stabilized-quality-gates surface) against three tmp-project fixtures:
- *
- *   1. **Fresh-upgrade path.** A project that was last bootstrapped on a
- *      pre-Epic #1386 framework version. The four `applyQualityBootstrap`
- *      steps mutate; a re-run produces no-change everywhere. Idempotence is
+ *   1. **Fresh-upgrade path.** Idempotence is
  *      part of the workflow contract, not a coincidence.
  *
  *   2. **Custom-hook-skip path.** A project that already maintains its own
@@ -14,10 +10,7 @@
  *      notice with the snippet the operator must merge in by hand. Silent
  *      overwrite is the failure mode this test guards against.
  *
- *   3. **Legacy `baselines/epic/` prune path.** Story #5007 retired the
- *      per-Epic layout migration along with the epic model that gave it a
- *      reader. Its one surviving hygiene step gets a committed pre-v2
- *      `baselines/epic/` tree out of version control. The main-tracked
+ *   3. **Legacy `baselines/epic/` prune path.** The main-tracked
  *      baselines at the root are NOT touched — that's the contract
  *      regression guard.
  */
@@ -80,11 +73,10 @@ describe('mandrel-update — fresh-upgrade path', () => {
     assert.equal(first.helper.action, 'copied');
     assert.equal(first.hook.action, 'created');
     assert.equal(first.scripts.action, 'updated');
-    // Story #2281: default-equal config seeds are skipped to avoid
+    // Default-equal config seeds are skipped to avoid
     // contradicting sync-agentrc's [REDUNDANT] advisories on next run.
     assert.equal(first.config.action, 'no-change');
 
-    // Operator's existing lint script survived.
     const pkg = readJson(path.join(projectRoot, 'package.json'));
     assert.equal(pkg.scripts.lint, 'eslint .');
     assert.equal(
@@ -92,8 +84,6 @@ describe('mandrel-update — fresh-upgrade path', () => {
       QUALITY_NPM_SCRIPTS['quality:preview'],
     );
 
-    // Config stays at the minimum that validates — no default-equal
-    // scaffolding has been written under delivery.quality.
     const cfg = readJson(path.join(projectRoot, '.agentrc.json'));
     assert.ok(
       cfg.delivery === undefined ||
@@ -102,7 +92,6 @@ describe('mandrel-update — fresh-upgrade path', () => {
       'default-equal seeds must not materialise as on-disk keys',
     );
 
-    // Re-run is a no-op everywhere.
     const second = applyQualityBootstrap({ projectRoot, frameworkRoot });
     assert.equal(second.helper.action, 'already-present');
     assert.equal(second.hook.action, 'already-present');
@@ -132,15 +121,11 @@ describe('mandrel-update — custom-hook-skip path', () => {
     const result = applyQualityBootstrap({ projectRoot, frameworkRoot });
     assert.equal(result.hook.action, 'custom-hook-skip');
     assert.match(result.hook.notice, /Custom \.husky\/pre-commit detected/);
-    // Operator's hook body is untouched, byte-for-byte.
     assert.equal(fs.readFileSync(hookPath, 'utf8'), customBody);
-    // The recommended snippet the operator must merge in is returned.
     assert.ok(result.hook.snippet.includes(PRE_COMMIT_MARKER));
 
-    // The other three install paths still ran.
     assert.equal(result.helper.action, 'copied');
     assert.equal(result.scripts.action, 'updated');
-    // Story #2281: default-equal config seeds are skipped.
     assert.equal(result.config.action, 'no-change');
 
     // Re-run after the operator merges in the snippet manually
@@ -211,7 +196,6 @@ describe('mandrel-update — legacy baselines/epic prune (Story #5007)', () => {
     ]);
     assert.ok(!fs.existsSync(path.join(projectRoot, 'baselines', 'epic')));
 
-    // Idempotent: the second pass finds nothing and spawns no git.
     const second = makeGitStub();
     assert.equal(prune(projectRoot, second.spawnImpl).action, 'absent');
     assert.equal(second.calls.length, 0);

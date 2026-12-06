@@ -1,11 +1,9 @@
 /**
- * tests/lifecycle/merge-unlanded.test.js — Story #4426 (Epic #4425).
- *
  * Contract for the `merge.unlanded` lifecycle event:
  *   1. The schema exists and validates a sample payload carrying scope,
  *      ticketId, prNumber, blockClass, reason, and elapsedSeconds — and
  *      rejects an unknown blockClass value.
- *   2. `emitMergeUnlanded` (pattern of `emit-story-heartbeat.js`) writes
+ *   2. `emitMergeUnlanded` writes
  *      a schema-valid `emitted` record to the ledger.
  *   3. A `scope: 'story'` emit has a defined on-disk ledger destination
  *      — the story-scope seam in `temp-paths.js` (`storyLedgerPath`) —

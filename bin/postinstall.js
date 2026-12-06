@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// bin/postinstall.js — best-effort `.agents/` materializer on install.
 
 /**
  * Runs `mandrel sync` on install. Best-effort by contract: always exits 0 so

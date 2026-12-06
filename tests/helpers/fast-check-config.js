@@ -26,10 +26,7 @@ export const DEFAULT_NUM_RUNS = 100;
 /**
  * Parse one integer override. `undefined` / empty means "not set".
  *
- * @param {string|undefined} raw
- * @param {string} name Env var name, for the error message.
  * @param {(n: number) => boolean} valid
- * @returns {number|null}
  */
 function parseOverride(raw, name, valid) {
   if (raw === undefined || raw.trim() === '') return null;
@@ -41,8 +38,6 @@ function parseOverride(raw, name, valid) {
 }
 
 /**
- * Resolve `{ seed, numRuns }` from an environment.
- *
  * @param {Record<string, string|undefined>} [env=process.env]
  * @returns {{ seed: number, numRuns: number }}
  */
@@ -66,7 +61,6 @@ export function resolveRunParameters(env = process.env) {
  * for a property that must pin something extra (e.g. `examples`); a property
  * MUST NOT override `seed` — that defeats the env override.
  *
- * @param {object} [overrides]
  * @returns {{ seed: number, numRuns: number }}
  */
 export function fcParams(overrides = {}) {

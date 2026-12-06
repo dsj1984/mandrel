@@ -3,8 +3,6 @@
  *
  * Covers getSubTickets strategy ordering: native + checklist run first;
  * _getReferencedChildren is only called when both produce empty results.
- *
- * Story #3657 — Unconditional full-repo issue scan inside every `getSubTickets`.
  */
 
 import assert from 'node:assert/strict';
@@ -21,7 +19,6 @@ const { IssuesGateway } = await import(
   ).href
 );
 
-/** Minimal stub ticket used across tests. */
 const makeParent = (overrides = {}) => ({
   id: 1,
   nodeId: 'node-parent-1',
@@ -30,7 +27,6 @@ const makeParent = (overrides = {}) => ({
   ...overrides,
 });
 
-/** Build a basic IssuesGateway with injectable hooks. */
 function makeGateway({
   parent = makeParent(),
   nativeIds = [],
@@ -67,7 +63,6 @@ describe('IssuesGateway — getSubTickets strategy ordering', () => {
     const tickets = await gateway.getSubTickets(1);
     const ids = tickets.map((t) => t.id).sort((a, b) => a - b);
 
-    // Only native results — reverse-search must NOT have been called.
     assert.deepEqual(ids, [10, 11]);
     assert.equal(
       referencedChildrenCalls.length,
@@ -113,7 +108,6 @@ describe('IssuesGateway — getSubTickets strategy ordering', () => {
   });
 
   it('deduplicates ids across native, checklist, and reverse-search', async () => {
-    // Native returns #10; checklist also mentions #10.
     const parent = makeParent({ body: '- [ ] #10\n- [ ] #12' });
     const { gateway, referencedChildrenCalls } = makeGateway({
       parent,
@@ -124,7 +118,6 @@ describe('IssuesGateway — getSubTickets strategy ordering', () => {
     const tickets = await gateway.getSubTickets(1);
     const ids = tickets.map((t) => t.id).sort((a, b) => a - b);
 
-    // #10 appears in both native and checklist — must appear only once.
     assert.deepEqual(ids, [10, 11, 12]);
     // Reverse-search suppressed because native was non-empty.
     assert.equal(referencedChildrenCalls.length, 0);

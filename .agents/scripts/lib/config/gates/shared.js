@@ -2,8 +2,6 @@
 
 import { SHELL_INJECTION_PATTERN_STRING } from '../../config-schema-shared.js';
 
-/** Shared sub-schema fragments for `delivery.quality.gates.<tier>`. */
-
 export const SAFE_STRING = {
   type: 'string',
   not: { pattern: SHELL_INJECTION_PATTERN_STRING },

@@ -1,6 +1,4 @@
 /**
- * tests/lib/orchestration/story-close/baseline-upward-writeback.test.js
- *
  * The upward write-back is the only step in the close that *writes* to a
  * committed baseline, so the tests that matter are the ones that pin what it
  * must never write: a regression, a row for a file outside the branch's own
@@ -84,7 +82,6 @@ function makeGit({
   return git;
 }
 
-/** A refresh stub that records what it was asked to persist. */
 function makeRefresh({ wrote = true } = {}) {
   const seen = [];
   const refresh = async (opts) => {
@@ -143,14 +140,12 @@ describe('runBaselineUpwardWriteback — Story #5224', () => {
     assert.equal(result.sha, 'feedface');
     assert.deepEqual(result.improvedPaths, ['.agents/scripts/lib/a.js']);
 
-    // The improved head row is what reaches the write funnel.
     assert.equal(refresh.seen.length, 1);
     assert.equal(refresh.seen[0].kind, 'maintainability');
     assert.deepEqual(await refresh.seen[0].scorer(), [
       { path: '.agents/scripts/lib/a.js', mi: 78 },
     ]);
 
-    // Staged the baseline file by path, then committed it.
     assert.deepEqual(git.argvFor('add')[0], [
       'add',
       '--',
@@ -514,7 +509,6 @@ describe('runBaselineUpwardWriteback — Story #5224', () => {
 describe('runBaselineUpwardWriteback — rollback in a real repository (AC-5)', () => {
   const REL = 'baselines/maintainability.json';
 
-  /** An envelope carrying one row at `mi`. */
   const envelope = (mi) =>
     `${JSON.stringify(
       {
@@ -528,8 +522,7 @@ describe('runBaselineUpwardWriteback — rollback in a real repository (AC-5)', 
 
   /**
    * A repo on `story-5224` with the baseline committed at mi 70, and a
-   * `commit-msg` hook that rejects — the shape commitlint produces, and the
-   * one that made the pre-Story-#5277 rollback observable.
+   * `commit-msg` hook that rejects — the shape commitlint produces.
    */
   function repoWithRejectingCommitHook() {
     const dir = makeTempDir('writeback-rollback-');

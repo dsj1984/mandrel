@@ -1,25 +1,3 @@
-/**
- * Unit tests for the shared lockfile-probe helper (Story #4048 B3).
- *
- * Prior to this story, several independent `detectPackageManager`
- * implementations existed across the codebase with subtly different semantics:
- *
- *   - `lib/cli/update.js`              → returns { packageManager, workspaceRoot }
- *   - `lib/bootstrap/project-bootstrap.js` → returns 'pnpm'|'yarn'|'npm'
- *   - `lib/runtime-deps/preflight.js`  → returns 'pnpm'|'yarn'|'npm'
- *   - `lib/worktree/node-modules-strategy.js` (inline probe)
- *
- * This suite exercises the unified `detectPackageManager` and
- * `detectPackageManagerWithWorkspace` functions and covers the edge cases that
- * previously diverged:
- *
- *   - When no manifest exists at all, some copies defaulted to `'npm'`; the
- *     shared helper returns `null`.
- *   - The shared helper detects `bun` from `bun.lockb` (some copies did not).
- *   - `update.js` needed `workspaceRoot`; the others did not.
- *     `detectPackageManagerWithWorkspace` provides that.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -37,7 +15,6 @@ const { detectPackageManager, detectPackageManagerWithWorkspace } =
 
 /**
  * Build a fake `exists` function that reports only the given basenames.
- * Mirrors the in-memory fixtures used by the individual caller tests.
  */
 function makeExists(present = []) {
   const set = new Set(present.map((f) => path.basename(f)));

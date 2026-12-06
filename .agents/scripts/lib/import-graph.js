@@ -31,10 +31,6 @@ export function collectJsFiles(rootDir) {
 
 const IMPORT_RE = /from\s+['"](\.\.?\/[^'"]+\.js)['"]/g;
 
-/**
- * @param {string} source
- * @returns {string[]}
- */
 export function parseRelativeImports(source) {
   const specs = [];
   for (const m of source.matchAll(IMPORT_RE)) {

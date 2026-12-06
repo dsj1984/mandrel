@@ -1,15 +1,3 @@
-/**
- * epic-container.js — the one module describing a container Epic: a
- * `type::epic` issue whose body is a `## Goal` paragraph and a `- [ ] #N`
- * child checklist. Never delivered itself; `/mandrel-deliver <epicId>`
- * expands it. Linkage is parent→child only (Story bodies are never touched),
- * and its board state is derived by `epic-rollup.js`, never labelled.
- * `plan-persist` writes and `resolve-stories` reads through here so the
- * shapes cannot drift.
- *
- * @module lib/orchestration/epic-container
- */
-
 import { TYPE_LABELS } from '../label-constants.js';
 
 /**
@@ -39,9 +27,6 @@ export const NO_CHILDREN_PLACEHOLDER = '_No child Stories linked._';
 
 /**
  * Labels arrive as `{ name }` objects or bare strings.
- *
- * @param {unknown} raw
- * @returns {string[]}
  */
 function normalizeLabels(raw) {
   if (!Array.isArray(raw)) return [];
@@ -55,7 +40,6 @@ function normalizeLabels(raw) {
  * hand-edited Epic would be reclassified and hard-error delivery.
  *
  * @param {{ labels?: unknown }} issue
- * @returns {boolean}
  */
 export function isEpicTicket(issue) {
   return normalizeLabels(issue?.labels).includes(TYPE_LABELS.EPIC);
@@ -67,7 +51,6 @@ export function isEpicTicket(issue) {
  * undefined `ID!` is classified `permanent` and reported as a hard failure.
  *
  * @param {{ nodeId?: unknown, node_id?: unknown }} epic
- * @returns {string|null}
  */
 function resolveEpicNodeId(epic) {
   const nodeId = epic?.nodeId ?? epic?.node_id;
@@ -79,14 +62,12 @@ function resolveEpicNodeId(epic) {
  * rollup: if they diverged, an Epic could be expandable but never closable.
  * Missing node id yields `[]`.
  *
- * @param {object} provider
  * @returns {(epic: object) => Promise<number[]>}
  */
 export function nativeChildReader(provider) {
   return async (epic) => {
     const nodeId = resolveEpicNodeId(epic);
     if (nodeId === null) return [];
-    // Legacy private alias kept for older test doubles.
     const read =
       provider?.getNativeSubIssues ?? provider?._getNativeSubIssues ?? null;
     if (typeof read !== 'function') return [];
@@ -100,7 +81,6 @@ export function nativeChildReader(provider) {
  * not, or that fact would be invisible to the agents delivering them.
  *
  * @param {{ goal: string, childIds?: number[] }} opts
- * @returns {string} Canonical Epic body markdown.
  */
 export function composeEpicBody({ goal, childIds = [] } = {}) {
   const text = typeof goal === 'string' ? goal.trim() : '';
@@ -118,12 +98,6 @@ export function composeEpicBody({ goal, childIds = [] } = {}) {
   return `${lines.join('\n')}\n`;
 }
 
-/**
- * Positive integers, deduped, order-preserving.
- *
- * @param {unknown} raw
- * @returns {number[]}
- */
 export function normalizeChildIds(raw) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
@@ -141,9 +115,6 @@ export function normalizeChildIds(raw) {
 /**
  * Child ids from the body checklist alone; API-capable callers should use
  * {@link readEpicChildIdsFrom}, since UI links bypass the checklist.
- *
- * @param {string|null|undefined} body
- * @returns {number[]}
  */
 export function readEpicChildIds(body) {
   if (typeof body !== 'string' || body === '') return [];

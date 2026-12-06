@@ -1,10 +1,3 @@
-/**
- * Unit tests for `.agents/scripts/providers/github/request-helpers.js`.
- *
- * Story #2852: covers the dedup'd `paginateRest` + `parseApiJson` helpers
- * and the two Story #2852 guards (transient retry + hard page cap).
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';

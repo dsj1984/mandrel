@@ -2,8 +2,6 @@
  * One signal per story-handoff run: a `retry` naming the stopping step and
  * cause, or a `trace` for a ready run. Best-effort — a failed read or write
  * never changes the handoff's outcome. Details carry no file path.
- *
- * @module lib/observability/handoff-telemetry
  */
 
 import crypto from 'node:crypto';
@@ -49,12 +47,10 @@ const HANDOFF_CAUSES = Object.freeze(
   ]),
 );
 
-/** @param {unknown} cause @returns {string} a closed-set cause, else `other`. */
 export function handoffCause(cause) {
   return HANDOFF_CAUSES.has(cause) ? cause : 'other';
 }
 
-/** @param {unknown} record */
 export function isHandoffRecord(record) {
   return (
     record?.phase === HANDOFF_PHASE && record?.emitter?.tool === HANDOFF_TOOL
@@ -77,7 +73,6 @@ const pick = (obj, keys) =>
 const reviewRoundField = ({ reviewRound }) =>
   reviewRound ? { reviewRound } : {};
 
-/** @param {object} envelope @returns {object} the record's kind-specific details. */
 function recordDetails(envelope) {
   const common = {
     attempt: envelope.attempt,
@@ -112,7 +107,6 @@ function recordDetails(envelope) {
 
 /**
  * @param {{ storyId: number, envelope: object, ts?: string }} args
- * @returns {object} a schema-valid signal.
  */
 function buildHandoffRecord({ storyId, envelope, ts }) {
   return {
@@ -132,7 +126,6 @@ function buildHandoffRecord({ storyId, envelope, ts }) {
  * Prior handoff records in the Story's stream, plus one; `null` on a failed read.
  *
  * @param {{ storyId: number, config?: object, readFn?: typeof forEachLine }} args
- * @returns {Promise<number|null>}
  */
 export async function nextHandoffAttempt({
   storyId,
@@ -158,7 +151,6 @@ export async function nextHandoffAttempt({
 /**
  * @param {{ storyId: number, envelope: object, config?: object,
  *   writeFn?: typeof appendSignal, warn?: (msg: string) => void }} args
- * @returns {Promise<boolean>} true when the record was appended.
  */
 export async function emitHandoffRecord({
   storyId,

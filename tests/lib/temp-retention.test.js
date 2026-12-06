@@ -1,5 +1,5 @@
 /**
- * temp-retention.test.js — the allowlisted temp auto-purge (Story #4794).
+ * temp-retention.test.js — the allowlisted temp auto-purge.
  *
  * Every case runs against a real temp tree under an **absolute** `tempRoot`
  * in `os.tmpdir()`. Absolute roots bypass `anchorTempRoot`'s scratch redirect
@@ -33,14 +33,12 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 const DAY = 24 * 60 * 60 * 1000;
 const roots = [];
 
-/** A fresh absolute temp root, torn down after the suite. */
 function makeRoot() {
   const root = makeTempDir('temp-retention-');
   roots.push(root);
   return root;
 }
 
-/** Write a file (creating parents), optionally aged by `ageMs`. */
 function writeAged(target, body = 'x', ageMs = 0) {
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, body);
@@ -51,7 +49,6 @@ function writeAged(target, body = 'x', ageMs = 0) {
   return target;
 }
 
-/** Make a directory, optionally aged by `ageMs`. */
 function mkdirAged(target, ageMs = 0) {
   mkdirSync(target, { recursive: true });
   if (ageMs > 0) {
@@ -61,11 +58,9 @@ function mkdirAged(target, ageMs = 0) {
   return target;
 }
 
-/** The standalone story dir for `sid` under `root`. */
 const storyDir = (root, sid) =>
   path.join(root, 'standalone', 'stories', `story-${sid}`);
 
-/** A silent logger so the suite's output stays clean. */
 const quiet = { info: () => {} };
 
 after(() => {
@@ -597,9 +592,6 @@ describe('formatBytes', () => {
 
 describe('the persisted terminal envelope is reapable (#4816)', () => {
   it('claims story-deliver-terminal-<id>.json for the orchestrationLogs class', async () => {
-    // Before this, the scanner took `*.log` only — so the envelope the close
-    // now persists would have been the one file in `orchestration/` the purge
-    // could never reap, accumulating one per delivered Story forever.
     const root = makeRoot();
     writeAged(
       path.join(root, 'orchestration', 'story-deliver-terminal-4816.json'),

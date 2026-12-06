@@ -13,13 +13,6 @@ import {
   resolveNoVerdictHalt,
 } from './review-providers/degraded-gates.js';
 
-/**
- * Re-export of the shared spelling in `changed-files.js`, kept for review
- * importers.
- *
- * @param {unknown} baseBranch
- * @returns {string|null}
- */
 export function remoteBaseRef(baseBranch) {
   return sharedRemoteBaseRef(baseBranch);
 }
@@ -60,7 +53,6 @@ export function resolveSharedBaseRef({
   return { ref: null, resolved: false, remoteRef };
 }
 
-/** @param {string} surface */
 function unresolvedBaseDegradations(surface) {
   return [
     {
@@ -73,7 +65,6 @@ function unresolvedBaseDegradations(surface) {
   ];
 }
 
-/** A halt under `onNoVerdict: "block"`, else none. */
 function haltFields(args) {
   const halt = resolveNoVerdictHalt(args);
   return {
@@ -95,7 +86,6 @@ function haltFields(args) {
  *   progressTag?: string,
  *   onNoVerdict?: string,
  * }} args
- * @returns {object}
  */
 export function unresolvedBaseReviewOutcome({
   storyId,

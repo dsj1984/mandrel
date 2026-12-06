@@ -22,11 +22,6 @@ const NO_WORKTREE_SWEEP = {
 };
 
 /**
- * the boot sweep's CLI shell scored CRAP 72: the argv →
- * sweep → render path (the one `/mandrel-deliver` and `/mandrel-plan` call at boot) was
- * unreached, so a flag that silently stopped reaching the engine would have
- * shipped green.
- *
  * The sweep engine and the log sink are injected through the optional final
  * `deps` parameter (`docs/patterns.md` seam rules 1 and 5), so no real
  * branch is ever reaped by this suite.
@@ -211,7 +206,7 @@ describe('runBootSweep', () => {
 });
 
 /**
- * Story #4794 — the temp-retention catch-up. The sweep already confirms each
+ * the temp-retention catch-up. The sweep already confirms each
  * merge it reaps (merged PR + matching headRefOid), so those branch names are
  * the evidence the purge needs; the age floor collects the rest. The purge is
  * injected here so no suite run touches a real temp tree.
@@ -309,7 +304,7 @@ describe('runBootSweep — temp-retention catch-up (Story #4794)', () => {
 });
 
 /**
- * Story #5652 — a Story whose PR auto-merged after its close process was gone
+ * a Story whose PR auto-merged after its close process was gone
  * is closed by the `Closes #<id>` footer but strands at `agent::closing`. The
  * boot sweep finishes the flip when the `story-<id>` PR is MERGED.
  */
@@ -372,7 +367,6 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
     };
   }
 
-  /** A land-tail double recording each Story it ran for. */
   function fakeTail() {
     const ran = [];
     const fn = async (args) => {
@@ -414,7 +408,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       [[4561, 'story-4561', 'main', '/repo']],
       'the land tail runs on the sweep path (Story #5705)',
     );
-    // Story #5975: the sweep hands the tail the PR for its review record.
+    // the sweep hands the tail the PR for its review record.
     assert.equal(tail.ran[0].prNumber, 4573);
     assert.deepEqual(out, { ok: true, reconciled: [4561], skipped: [] });
     const labelWrites = provider.updates.filter((u) => u.patch.labels);

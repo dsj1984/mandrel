@@ -1,21 +1,14 @@
-// tests/lib/orchestration/ceremony-routing.test.js
-//
-// Unit tier (Epic #4478, M7-B, Part 2; re-based on the derived level by Story
-// #4542, off it again by Story #5343, and narrowed to it by Story #5366): the
-// acceptance-ceremony resolver.
+// Unit tier: the acceptance-ceremony resolver.
 //
 // Three things are pinned here:
 //
-//   1. **The output table (Story #5366 AC-2).** `PINNED_DECISIONS` is the
+//   1. **The output table.** `PINNED_DECISIONS` is the
 //      current release's profile → { mode, verdictOwner } mapping, written out
-//      literally rather than computed, so the surface reduction that narrowed
-//      the resolver's signature cannot also have moved an answer. A change to
+//      literally rather than computed. A change to
 //      any cell has to be made here, deliberately.
-//   2. **The signature (Story #5366 AC-1).** The resolver reads the ceremony
+//   2. **The signature.** The resolver reads the ceremony
 //      profile and nothing else, and its documented `@param` shape names
-//      nothing else either — `derivedLevel` and `clusterIndex` used to be
-//      accepted "for call-site compatibility" against call sites that no
-//      longer existed.
+//      nothing else either.
 //   3. **Totality.** An absent, malformed or unrecognised profile degrades to
 //      `standard` rather than throwing.
 //
@@ -41,8 +34,7 @@ const MODULE_PATH = path.resolve(
 
 /**
  * The current release's decision table, written literally. This is the
- * regression pin: the Story #5366 surface reduction is a signature change, and
- * an output change would be a behaviour change it was not licensed to make.
+ * regression pin.
  */
 const PINNED_DECISIONS = Object.freeze({
   minimal: { mode: 'inline', verdictOwner: 'inline-self-eval' },

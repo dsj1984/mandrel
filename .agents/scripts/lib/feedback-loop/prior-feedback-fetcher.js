@@ -56,10 +56,6 @@ function extractRecurringDefectClasses(issues) {
 }
 
 /**
- * @param {object} opts
- * @param {string} opts.ghPath
- * @param {string[]} opts.args
- * @param {Function} [opts.spawnImpl]
  * @returns {Promise<{ code: number|null, stdout: string, stderr: string, spawnError: Error|null }>}
  */
 function runGh({ ghPath, args, spawnImpl }) {
@@ -67,9 +63,7 @@ function runGh({ ghPath, args, spawnImpl }) {
 }
 
 /**
- * @param {string} label
  * @param {{ code: number|null, stderr: string, spawnError: Error|null }} result
- * @returns {string}
  */
 function formatGhError(label, { code, stderr, spawnError }) {
   if (spawnError) {
@@ -88,7 +82,6 @@ function formatGhError(label, { code, stderr, spawnError }) {
  * Deliberately narrow: the planner envelope is budgeted. The body is fetched
  * only to derive `intake` (CI-gap intake marker) and is not carried.
  *
- * @param {object} raw
  * @returns {{ number: number, title: string, url: string, labels: string[], intake: boolean }|null}
  */
 function normalizeIssue(raw) {
@@ -109,7 +102,6 @@ function normalizeIssue(raw) {
 
 /**
  * @param {{ html_url?: unknown, url?: unknown }} raw
- * @returns {string}
  */
 function issueUrl(raw) {
   if (typeof raw.html_url === 'string') return raw.html_url;
@@ -118,9 +110,6 @@ function issueUrl(raw) {
 
 /**
  * Accepts `gh` label objects or plain strings.
- *
- * @param {unknown} raw
- * @returns {string[]}
  */
 function normalizeLabels(raw) {
   if (!Array.isArray(raw)) return [];
@@ -135,7 +124,6 @@ const REST_PER_PAGE_MAX = 100;
  * REST, not `gh issue list` (GraphQL, refused in cloud sessions).
  *
  * @param {{ owner: string, repo: string, label: string, limit: number }} opts
- * @returns {string[]}
  */
 function restIssuesArgs({ owner, repo, label, limit }) {
   const perPage = Math.min(Math.max(1, limit), REST_PER_PAGE_MAX);
@@ -154,13 +142,6 @@ function restIssuesArgs({ owner, repo, label, limit }) {
 }
 
 /**
- * @param {object} opts
- * @param {string} opts.owner
- * @param {string} opts.repo
- * @param {string} opts.label
- * @param {string} opts.ghPath
- * @param {number} opts.limit
- * @param {Function} [opts.spawnImpl]
  * @returns {Promise<{ issues: object[], error: string|null }>}
  */
 async function fetchByLabel({ owner, repo, label, ghPath, limit, spawnImpl }) {
@@ -199,10 +180,7 @@ async function fetchByLabel({ owner, repo, label, ghPath, limit, spawnImpl }) {
  * `seen` spans all buckets so a multi-labelled issue lands once, in the
  * first bucket to claim it.
  *
- * @param {object[]} bucket
- * @param {object[]} issues
  * @param {Set<number>} seen
- * @returns {void}
  */
 function dedupeInto(bucket, issues, seen) {
   for (const issue of issues) {
@@ -216,12 +194,6 @@ function dedupeInto(bucket, issues, seen) {
  * One array per ownership bucket (framework, consumer, platform); an issue
  * with several meta labels appears once, in that precedence order.
  *
- * @param {object} opts
- * @param {string} opts.owner
- * @param {string} opts.repo
- * @param {string} [opts.ghPath="gh"]
- * @param {number} [opts.limit=50] — per label.
- * @param {Function} [opts.spawnImpl]
  * @returns {Promise<{
  *   frameworkGaps: object[],
  *   consumerImprovements: object[],

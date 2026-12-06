@@ -14,9 +14,6 @@ const USERNAME_PLACEHOLDER = '[USERNAME]';
 /**
  * Bare login (trimmed, one leading `@` stripped) so it matches assignee
  * logins. `null` for empty or placeholder input; callers decide how to fail.
- *
- * @param {unknown} raw
- * @returns {string|null}
  */
 export function normalizeOperatorHandle(raw) {
   if (typeof raw !== 'string') return null;
@@ -29,9 +26,6 @@ export function normalizeOperatorHandle(raw) {
 
 /**
  * The first assignee is authoritative.
- *
- * @param {string[]|undefined|null} assignees
- * @returns {string|null}
  */
 export function currentOwner(assignees) {
   if (!Array.isArray(assignees) || assignees.length === 0) return null;
@@ -45,8 +39,6 @@ function sameLogin(a, b) {
 }
 
 /**
- * @param {string} op
- * @param {object} opts
  * @returns {{ provider: object, ticketId: number, operator: string }}
  */
 function normaliseOpts(op, opts) {
@@ -131,8 +123,6 @@ export async function acquireLease(opts) {
  * simultaneous claimer, hiding the collision verify keys on. Replacing only
  * for a steal.
  *
- * @param {string} operator
- * @param {string|null} previousOwner
  * @returns {{ addAssignees: string[] }|{ assignees: string[] }}
  */
 function claimMutation(operator, previousOwner) {

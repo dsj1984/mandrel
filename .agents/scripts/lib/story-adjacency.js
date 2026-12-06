@@ -1,8 +1,6 @@
 /**
  * The single Story-records → `Map<storyId, number[]>` adjacency builder for
- * the `lib/Graph.js` kernel. Dependency sources must match planning
- * (`manifest-builder.js`) so scheduling never disagrees: body `blocked by` /
- * `depends on` refs, unioned with a `dependencies` / `dependsOn` array.
+ * the `lib/Graph.js` kernel.
  *
  * @module lib/story-adjacency
  */

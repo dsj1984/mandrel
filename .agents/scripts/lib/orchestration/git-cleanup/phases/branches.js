@@ -1,8 +1,3 @@
-/**
- * Branch-reap phase of git-cleanup: `planCleanup` + `executeCleanup`.
- * @module lib/orchestration/git-cleanup/phases/branches
- */
-
 import { dirname } from 'node:path';
 
 import {
@@ -122,7 +117,6 @@ function evaluateLocalBranch({
  * Normalize `prIndexFn`'s result to `{ index, complete }`. A bare `Map` reads
  * as incomplete, keeping the per-branch fallback armed (the safe direction).
  *
- * @param {unknown} value
  * @returns {{ index: Map, complete: boolean }}
  */
 function normalizePrIndex(value) {
@@ -263,7 +257,6 @@ export function planCleanup(ctx) {
   return { candidates, skipped, ghDegraded };
 }
 
-/** Pending-cleanup manifest root: the worktree's parent dir, or `null`. */
 function worktreeRootFor(cand) {
   if (!cand.worktreePath) return null;
   return dirname(cand.worktreePath);
@@ -331,7 +324,6 @@ export function executeCleanup(ctx) {
     });
   }
   let prune = null;
-  // Prune only when some remote delete actually ran.
   if (remote && remoteResults.some((r) => !r.skipped)) {
     prune = buildPruneSummary({ pruneRemoteFn, cwd, remoteName, failures });
   }

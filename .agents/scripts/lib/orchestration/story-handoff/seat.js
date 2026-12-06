@@ -14,7 +14,6 @@ function isCoverageGateEnabled(config) {
  * The post-capture seat's kinds: CRAP by close's own predicate, coverage
  * when the capture deposits the artifact and its gate is enabled.
  *
- * @param {object} ctx
  * @returns {Array<keyof typeof SEAT_SCRIPTS>}
  */
 function seatKinds(ctx) {
@@ -31,7 +30,6 @@ function seatsCoverage(ctx) {
   );
 }
 
-/** @param {object} ctx @returns {Promise<StepResult>} */
 export function stepSeat(ctx) {
   return seatAndCommit(ctx, seatableKinds(ctx, seatKinds(ctx)), {
     name: 'seat',

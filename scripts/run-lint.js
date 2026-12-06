@@ -37,7 +37,7 @@ const useShell = process.platform === 'win32';
  * scanning this file's source text for literal script paths, and four of the
  * gates below are invoked from nowhere else. Interpolating the path made them
  * invisible to that derivation, so knip called them dead and the ratchet
- * offered to record live gates as expected-dead — the Story #5012 trap.
+ * offered to record live gates as expected-dead.
  *
  * @param {string} name reported in this driver's own error prefix
  * @param {string} script repo-relative path, spelled as one literal
@@ -54,7 +54,7 @@ const tasks = [
     env: { RUST_BACKTRACE: '1' },
   },
   {
-    // `docs/**/*.md` sat outside these globs until PR #4970's follow-up,
+    // `docs/**/*.md` sat outside these globs,
     // so `npm run lint` reported "0 error(s)" while the close-time
     // code-review lens — which lints the whole changed surface, not just
     // what this driver globs — raised pre-existing `docs/` violations
@@ -73,44 +73,39 @@ const tasks = [
       '!.worktrees/**',
     ],
   },
-  // Lifecycle surface (Story #2227). Enforces (1) no `Promise.all` under
+  // Lifecycle surface. Enforces (1) no `Promise.all` under
   // `.agents/scripts/lib/orchestration/lifecycle/**` — the ledger is
   // append-only and a parallel write interleaves records; and (2) the
   // auto-merge lockout: the `gh pr merge` literal appears only in
   // `single-story-close/phases/auto-merge.js`. Neither has a biome
-  // equivalent. Story #5024 dropped the third rule (the wildcard-observer
-  // firewall) with the bus and the `listeners/` directory its predicate
-  // required.
+  // equivalent.
   nodeGate('lifecycle-lint', 'scripts/check-lifecycle-lint.js'),
-  // Workflow prose surface (Epic #4474 PR5). No workflow may instruct calling
-  // an exported library function that has no CLI entrypoint — the measured
-  // shim-writing failure mode the /mandrel-plan collapse killed. See
+  // Workflow prose surface. No workflow may instruct calling
+  // an exported library function that has no CLI entrypoint. See
   // check-workflow-cli-lint.js for the paragraph-level heuristic.
   nodeGate('workflow-cli-lint', 'scripts/check-workflow-cli-lint.js'),
   // Label-vocabulary citations in `docs/SDLC.md` and
-  // `.agents/workflows/**/*.md` (Story #2892). Greps inline backtick code
+  // `.agents/workflows/**/*.md`. Greps inline backtick code
   // spans for axis-shaped tokens (`type/epic`, etc.) and asserts only the
   // canonical `<axis>::<value>` separator from `lib/label-constants.js`
-  // appears. Closes the drift gap that let the original `type/epic` typo land.
+  // appears.
   nodeGate('label-vocabulary', 'scripts/lint-label-vocabulary.js'),
-  // GitHub Actions job-timeout gate (Story #4936). Fails a `jobs.<id>` that
+  // GitHub Actions job-timeout gate. Fails a `jobs.<id>` that
   // sets no `timeout-minutes` (inheriting GitHub's 360-minute default) or sets
-  // one above the ceiling. A deadlocked Windows job burned 44 minutes of a
-  // runner and withheld the failing required check's logs for the whole time.
+  // one above the ceiling.
   nodeGate('workflow-timeouts', 'scripts/check-workflow-timeouts.js'),
-  // Architecture cycle ratchet (Story #3991). Detects directed import cycles
+  // Architecture cycle ratchet. Detects directed import cycles
   // under `.agents/scripts/` and fails on any cycle not in the committed
   // allowlist (`baselines/arch-cycles.json`).
   nodeGate('arch-cycles', '.agents/scripts/check-arch-cycles.js'),
-  // Payload boundary (Story #5381). Every top-level `.agents/scripts` CLI must
+  // Payload boundary. Every top-level `.agents/scripts` CLI must
   // be named by a consumer surface, and nothing under `.agents/` may import
   // from outside it — the ratchet that keeps contributor tooling in `scripts/`.
   nodeGate('payload-boundary', 'scripts/check-payload-boundary.js'),
-  // `.agentrc` leaf-key ceiling (Story #5382). The schema was cut from 183
-  // leaf keys to 128; a new key must displace an old one or raise the
+  // `.agentrc` leaf-key ceiling. A new key must displace an old one or raise the
   // ceiling deliberately.
   nodeGate('agentrc-key-ceiling', 'scripts/check-agentrc-key-ceiling.js'),
-  // Static Gherkin corpus gate (Story #5013): must-compile with the real
+  // Static Gherkin corpus gate: must-compile with the real
   // parser, then must-bind scoped per step root. Opt-in behind
   // `qa.gherkinLint`, so it exits 0 as "not configured" in this repo. Here
   // rather than in run-verify.js so it reaches CI through the same `lint`

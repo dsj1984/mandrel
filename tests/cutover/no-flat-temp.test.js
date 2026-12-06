@@ -2,20 +2,10 @@
  * Cutover smoke test — flat `temp/<artifact>-run-<id>.<ext>` path absence.
  *
  * Asserts that no source file under `.agents/scripts/` writes to a flat
- * per-Epic temp path. Per Tech Spec #1032 (`tempRoot rationalization`,
- * AC13), every Epic-scoped artifact moves under `temp/run-<id>/`. The
- * helper `lib/config/temp-paths.js` is the single canonical writer and
- * consumes this regex as its grep target.
+ * per-Epic temp path.
  *
  * Fail-closed: any string literal in source matching the flat-temp regex
  * fails the suite, unless it appears on the explicit allowlist below.
- *
- * Allowlist conventions:
- *   - JSDoc / inline-comment references that *describe* the retired
- *     pattern (e.g. inside `temp-paths.js`)
- *     are tolerated by exempting their files entirely.
- *   - Stray prose strings (CHANGELOG fixtures, doc-template literals)
- *     can be added to LITERAL_ALLOWLIST as exact substrings.
  *
  * The allowlist is an *exception* mechanism, not a default — leave it
  * empty unless a CI failure forces a deliberate carve-out.
@@ -31,25 +21,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(ROOT, '.agents', 'scripts');
 
-// ---------------------------------------------------------------------------
 // Allowlist — files whose flat-temp matches are documented references, not
 // live writers. Keep this list minimal and document each entry inline.
-// ---------------------------------------------------------------------------
 const FILE_ALLOWLIST = new Set(
-  [
-    // The path-helper module's JSDoc describes the retired pattern as the
-    // module's own grep target. Live writers route through its exports.
-    '.agents/scripts/lib/config/temp-paths.js',
-  ].map((p) => p.split('/').join(path.sep)),
+  ['.agents/scripts/lib/config/temp-paths.js'].map((p) =>
+    p.split('/').join(path.sep),
+  ),
 );
 
 // Per-line literal allowlist — exact substring matches on a hit's `line`
 // field exempt that single occurrence. Use sparingly.
 const LITERAL_ALLOWLIST = [];
 
-// ---------------------------------------------------------------------------
-// File walker
-// ---------------------------------------------------------------------------
 function walkJsFiles(dir, acc = []) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
@@ -64,9 +47,6 @@ function walkJsFiles(dir, acc = []) {
   return acc;
 }
 
-// ---------------------------------------------------------------------------
-// Scan — flat-temp regex per Task #1069 spec
-// ---------------------------------------------------------------------------
 const FLAT_TEMP_RE = /temp\/[^/]*-epic-[\w-]+\.(md|json|ndjson)/;
 
 function scan(files) {
@@ -86,9 +66,6 @@ function scan(files) {
   return hits;
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 describe('cutover: no flat `temp/<artifact>-run-<id>` paths', () => {
   const files = walkJsFiles(SCRIPTS_DIR);
 

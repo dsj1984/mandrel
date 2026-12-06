@@ -1,29 +1,19 @@
 /**
  * tests/cli/postinstall.test.js — unit tests for bin/postinstall.js
  *
- * The published-package `postinstall` hook (Story #3469) MUST run
+ * The published-package `postinstall` hook MUST run
  * `mandrel sync` best-effort and exit 0 even when the sync fails, logging a
  * "run `mandrel sync`" hint so `--ignore-scripts` / sandboxed installs degrade
  * to the doctor-detected state instead of failing the consumer's install.
  *
- * The source-checkout guard (Story #3489) adds a no-op short-circuit: when the
+ * The source-checkout guard adds a no-op short-circuit: when the
  * hook runs inside the Mandrel framework source repo, it MUST skip the
  * materializer entirely so `mandrel sync` never clobbers the committed
  * `.agents/` source — even under `npm install --ignore-scripts=false`.
  *
- * Story #3580 fixes that guard: it previously resolved the package's **own**
- * `package.json` (always named `mandrel`) instead of the consumer
- * root, so it misfired on every consumer install and skipped the sync.
- * `isSourceCheckout` now keys off two fail-safe signals — a `node_modules`
+ * `isSourceCheckout` keys off two fail-safe signals — a `node_modules`
  * ancestor in the module path (→ consumer install) and, outside
  * `node_modules`, the `INIT_CWD`-rooted `package.json#name` (→ source repo).
- *
- * Tests drive `runPostinstall` through its injectable seams (`sync`,
- * `isSourceCheckout`, `writeErr`, `exit`) and `isSourceCheckout` through its
- * `fs` / `initCwd` / `moduleUrl` seams, so no real package resolution,
- * filesystem I/O, or process exit occurs (testing-standards § Unit). The
- * consumer-path suites inject `isSourceCheckout: () => false` to isolate the
- * materializer behaviour from the source-checkout guard.
  */
 
 import assert from 'node:assert/strict';
@@ -264,7 +254,7 @@ describe('isSourceCheckout — consumer vs. source-repo detection (Story #3580)'
   it('returns false for a consumer install detected via the node_modules path guard', () => {
     // The fake fs would report mandrel (as the package's own
     // package.json does), proving the node_modules path guard wins and the
-    // name check never runs — the exact bug Story #3580 fixes.
+    // name check never runs.
     const fs = makeFs(JSON.stringify({ name: 'mandrel' }));
     assert.equal(
       isSourceCheckout({

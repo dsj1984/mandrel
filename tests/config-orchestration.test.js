@@ -5,10 +5,6 @@ import {
   validateOrchestrationConfig,
 } from '../.agents/scripts/lib/config-resolver.js';
 
-// ---------------------------------------------------------------------------
-// resolveConfig — canonical top-level shape (Epic #1720 Story #1739).
-// Epic #2880 deleted the legacy `agentSettings` / `orchestration` output shim.
-// ---------------------------------------------------------------------------
 describe('resolveConfig — canonical github surface', () => {
   it('returns project / github / planning / delivery blocks', () => {
     const config = resolveConfig({ bustCache: true });
@@ -33,9 +29,6 @@ describe('resolveConfig — canonical github surface', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// validateOrchestrationConfig — security checks (post-reshape behaviour)
-// ---------------------------------------------------------------------------
 describe('validateOrchestrationConfig — security checks only', () => {
   it('null config passes (not configured)', () => {
     assert.doesNotThrow(() => validateOrchestrationConfig(null));

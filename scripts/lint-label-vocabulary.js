@@ -7,9 +7,9 @@
  * `<axis>::<value>` separator established by
  * `.agents/scripts/lib/label-constants.js`.
  *
- * Why this exists (Tech Spec F9, Epic #2880): the framework's label
+ * Why this exists: the framework's label
  * vocabulary is the contract between docs and the runtime. A typo such
- * as `type/epic` (the original F9 finding at epic-plan.md:49) drifts
+ * as `type/epic` drifts
  * silently because nothing reads doc prose against the constants file.
  * This lint closes that gap by failing CI on any inline code span that
  * cites a known axis with the wrong separator.
@@ -20,11 +20,8 @@
  *   - Tokens scanned: inline backtick code spans only (e.g. `type/epic`).
  *     Prose mentions like "planning/audit metadata" are intentionally
  *     ignored — only fenced citations are treated as label references.
- *   - Axes recognized: the union of namespaces exported from
- *     `lib/label-constants.js` (`agent`, `type`, `status`, `context`,
- *     `acceptance`, `meta`, `planning`) plus the persona prefix.
  *   - Violation shape: any axis token using a separator other than `::`
- *     (e.g. `/`, `:`, `-`). False-positive risk is low because the axes
+ *     (e.g. `/`, `:`). False-positive risk is low because the axes
  *     are project-specific identifiers, not common English words.
  *
  * Exit codes:
@@ -104,16 +101,13 @@ function* resolveTargets(targets) {
 export function findVocabularyViolations(src, axes = KNOWN_AXES) {
   const violations = [];
   const lines = src.split('\n');
-  // Match inline code spans: `…` where the content does not include a
-  // newline or another backtick. Greedy enough for label citations,
-  // strict enough to avoid swallowing prose.
   const codeSpanRe = /`([^`\n]+)`/g;
   const axisSet = new Set(axes);
   // Anchored axis-drift check. We only flag a code span when its body,
   // taken as a whole, has the shape `<axis><sep><value>` where:
   //   - axis is a known label axis (case-insensitive)
   //   - sep is one of the non-canonical separators we treat as drift:
-  //     `/` (the original F9 finding) or a single `:` (also wrong).
+  //     `/` or a single `:` (also wrong).
   //     Hyphens (`agent-protocol`) are intentionally NOT flagged —
   //     they collide with legitimate concept slugs and filenames.
   //   - value is a lowercase identifier (`[a-z][a-z0-9-]*`)
@@ -158,8 +152,6 @@ export function findVocabularyViolations(src, axes = KNOWN_AXES) {
 }
 
 /**
- * Aggregate violations across all target files.
- *
  * @param {readonly string[]} targets
  * @param {{ read?: typeof readFileSync }} [opts]
  * @returns {Array<{ file: string, line: number, token: string, axis: string, separator: string }>}

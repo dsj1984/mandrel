@@ -5,9 +5,6 @@
  * The gateway preserves the contract that `getMergeMethods` returns only
  * the bootstrap-relevant fields and `setMergeMethods` sends a sparse
  * body that touches only what the caller supplied.
- *
- * Story #2462 / Task #2479 — MergeMethodsGateway is the seventh slice of
- * the seven-gateway split.
  */
 
 import assert from 'node:assert/strict';

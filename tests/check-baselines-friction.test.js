@@ -1,7 +1,3 @@
-// tests/check-baselines-friction.test.js
-//
-// Story #1965 / Task #1976 — centralised friction emission contract.
-//
 // The dispatcher (`check-baselines.js`) is the single emission site for
 // baseline friction events. Per-kind modules MUST NOT emit friction
 // directly. Each (kind, severity) tuple MUST produce exactly one
@@ -98,7 +94,6 @@ describe('check-baselines — friction emission (Task #1976)', () => {
   it('emits exactly one regression event per kind when two kinds regress', async () => {
     root = setupTmpRepo();
 
-    // Head baselines: each kind has one row that regressed vs base.
     writeJson(
       path.join(root, 'baselines', 'coverage.json'),
       coverageEnvelope({
@@ -151,7 +146,6 @@ describe('check-baselines — friction emission (Task #1976)', () => {
     const kinds = regressionEvents.map((e) => e.kind).sort();
     assert.deepEqual(kinds, ['coverage', 'mutation']);
 
-    // Canonical payload shape.
     for (const ev of regressionEvents) {
       assert.equal(ev.tool, 'check-baselines');
       assert.equal(typeof ev.kind, 'string');
@@ -193,12 +187,10 @@ describe('check-baselines — friction emission (Task #1976)', () => {
 
   it('emits exactly one schema event per kind when the head baseline is malformed', async () => {
     root = setupTmpRepo();
-    // Coverage: malformed (missing required fields).
     writeJson(path.join(root, 'baselines', 'coverage.json'), {
       $schema: 'coverage.schema.json',
       rows: 'not-an-array',
     });
-    // Mutation: also malformed.
     writeJson(path.join(root, 'baselines', 'mutation.json'), {
       $schema: 'mutation.schema.json',
       rows: 'not-an-array',
@@ -241,8 +233,6 @@ describe('check-baselines — friction emission (Task #1976)', () => {
   });
 
   it('per-kind modules contain no direct friction emission (single-site invariant)', async () => {
-    // Read each kind module and assert it does not import the friction
-    // helper. The invariant is that only the dispatcher emits.
     const fs = await import('node:fs');
     const dir = path.resolve('.agents/scripts/lib/baselines/kinds');
     const files = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));

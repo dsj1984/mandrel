@@ -1,19 +1,3 @@
-/**
- * tests/lib/orchestration/task-body-validator.test.js
- *
- * Plan-time validation coverage for the Story-body shape (2-tier world).
- * Story #5312 deleted the verify[] tier-suffix contract (and the
- * `manual:<reason>` escape with it): a verify entry is any command.
- *   - Story tickets with structured bodies are validated; Feature tickets
- *     and string-bodied Story tickets still pass through.
- *   - assumption enum values in changes[] / references[] are validated for
- *     story bodies.
- *
- * The root-level tests/task-body-validator.test.js covers the core
- * validation surface using Story fixtures; this file extends coverage for
- * the Story-body and tier-suffix paths.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { normalizeStoryTicket } from '../../../.agents/scripts/lib/orchestration/plan-persist/story-ops.js';
@@ -22,10 +6,6 @@ import {
   validateTaskBodyShape,
 } from '../../../.agents/scripts/lib/orchestration/task-body-validator.js';
 import { serialize } from '../../../.agents/scripts/lib/story-body/story-body.js';
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 function story(slug, body) {
   return {
@@ -45,14 +25,6 @@ const VALID_STORY_BODY = {
   acceptance: ['npm run test exits 0', 'the feature works end-to-end'],
   verify: ['npm run test -- src/x.test.ts (unit)'],
 };
-
-// ---------------------------------------------------------------------------
-// VERIFY_TIER_VALUES export
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Story body: shouldSkipTicket routing
-// ---------------------------------------------------------------------------
 
 describe('collectTaskBodyErrors — Story ticket routing (2-tier)', () => {
   it('validates a Story with a structured body', () => {
@@ -103,10 +75,6 @@ describe('collectTaskBodyErrors — Story ticket routing (2-tier)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story body: required section validation
-// ---------------------------------------------------------------------------
-
 describe('collectTaskBodyErrors — Story body required sections', () => {
   it('rejects an empty goal', () => {
     const errs = collectTaskBodyErrors([
@@ -151,18 +119,6 @@ describe('collectTaskBodyErrors — Story body required sections', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// verify[] tier-suffix validation
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// verify[] tier auto-append (Story #5005)
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// assumption enum validation for Story changes[]
-// ---------------------------------------------------------------------------
 
 describe('collectTaskBodyErrors — verify[] entries are commands (Story #5312)', () => {
   it('accepts a tier-less command, a tagged one, and a former manual: escape alike', () => {
@@ -229,10 +185,6 @@ describe('collectTaskBodyErrors — assumption enum (Story changes[])', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// assumption enum validation for Story references[]
-// ---------------------------------------------------------------------------
-
 describe('collectTaskBodyErrors — assumption enum (Story references[])', () => {
   it('accepts valid references[] entries on a Story', () => {
     const errs = collectTaskBodyErrors([
@@ -270,10 +222,6 @@ describe('collectTaskBodyErrors — assumption enum (Story references[])', () =>
     assert.match(errs[0], /body\.references must be an array/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// validateTaskBodyShape direct predicate — Story-specific prefix
-// ---------------------------------------------------------------------------
 
 describe('validateTaskBodyShape — Story prefix in error messages', () => {
   it('uses "Story" as the prefix for type::story tickets', () => {

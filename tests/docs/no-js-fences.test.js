@@ -27,8 +27,6 @@ for (const relPath of TARGETS) {
       `${relPath} contains a fenced \`\`\`${match?.[1]} block — these MDs must reference CLIs only.`,
     );
 
-    // Belt-and-braces: scan every line independently so the regex above
-    // can't be tricked by a leading blank line at offset 0.
     const lines = stripped.split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];

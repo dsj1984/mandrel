@@ -3,20 +3,13 @@
  *
  * Tests GitHubProvider's Projects v2 methods (ensureProjectFields,
  * isInsufficientScopes, ensureStatusField) against a mocked global `fetch`
- * — no live API calls. Split from the former root monolith
- * `tests/providers-github.test.js` (Story #4084).
- *
- * Note: ensureProjectViews was removed in Story #4234 (hard cutover — views
- * are no longer created; no compatibility shim).
+ * — no live API calls.
  */
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createTestProvider, GitHubProvider } from './_helpers.js';
 
-// ---------------------------------------------------------------------------
-// ensureProjectFields
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — ensureProjectFields()', () => {
   let originalFetch;
 
@@ -40,9 +33,6 @@ describe('GitHubProvider — ensureProjectFields()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// isInsufficientScopes
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — isInsufficientScopes()', () => {
   it('detects GraphQL INSUFFICIENT_SCOPES error', () => {
     const err = new Error(
@@ -66,9 +56,6 @@ describe('GitHubProvider — isInsufficientScopes()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// ensureStatusField
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — ensureStatusField()', () => {
   let originalFetch;
 
@@ -270,9 +257,6 @@ describe('GitHubProvider — ensureStatusField()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// ensureProjectViews — removed (#4234)
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — ensureProjectViews removed (#4234)', () => {
   it('ensureProjectViews no longer exists on the provider', () => {
     const provider = createTestProvider({ projectNumber: 1 });

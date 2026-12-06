@@ -38,12 +38,10 @@ export const ENFORCED_TIERS = ['alwaysLoaded'];
 
 /**
  * Seeded by `--update` when the baseline carries none.
- * @type {number}
  */
 export const DEFAULT_TOLERANCE_BYTES = 2048;
 
 /**
- * @param {string[]} argv
  * @returns {{ baselinePath: string|null, rootPath: string|null, update: boolean, json: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -61,8 +59,6 @@ export function parseArgv(argv = []) {
 
 /**
  * @param {{ tiers: Record<string, Array<{ path: string, bytes: number }>> }} tierMap
- * @param {number} toleranceBytes
- * @returns {object}
  */
 export function buildBaseline(tierMap, toleranceBytes) {
   const tiers = {};
@@ -171,7 +167,6 @@ export function diffBudget(tierMap, baseline) {
 
 /**
  * @param {{ tier?: string }} entry
- * @returns {boolean}
  */
 function isEnforced(entry) {
   return ENFORCED_TIERS.includes(entry?.tier);
@@ -181,7 +176,6 @@ function isEnforced(entry) {
  * The single definition of the failure set: enforced-tier `grown` + `absent`.
  *
  * @param {ReturnType<typeof diffBudget>} diff
- * @returns {number}
  */
 export function budgetFailureCount(diff) {
   const grown = (diff?.grown ?? []).filter(isEnforced).length;
@@ -196,7 +190,6 @@ const REPORT_ONLY_NOTE = ' — reported, never gated';
  * says whether it broke the build.
  *
  * @param {{ tier: string }} row
- * @param {string} enforcedPrefix
  * @returns {{ prefix: string, note: string }}
  */
 function gateMarks(row, enforcedPrefix) {
@@ -207,7 +200,6 @@ function gateMarks(row, enforcedPrefix) {
 
 /**
  * @param {ReturnType<typeof diffBudget>} diff
- * @returns {string}
  */
 export function renderDiff(diff) {
   const lines = [];
@@ -236,11 +228,8 @@ export function renderDiff(diff) {
 }
 
 /**
- * The workflow reachable-closure line, or `''`.
- *
  * @param {{ workflowClosure?: { reachableTotalBytes?: number, entryPoints?: unknown[] } }} tierMap
  * @param {{ workflowClosure?: { reachableTotalBytes?: number } } | null} [baseline]
- * @returns {string}
  */
 export function renderReachable(tierMap, baseline) {
   const closure = tierMap?.workflowClosure;
@@ -256,7 +245,6 @@ export function renderReachable(tierMap, baseline) {
  * The agent-boot size line (total and largest role def), or `''`.
  *
  * @param {{ tiers?: { agentBoot?: Array<{ path: string, bytes: number }> } }} tierMap
- * @returns {string}
  */
 function renderAgentBoot(tierMap) {
   const files = tierMap?.tiers?.agentBoot ?? [];
@@ -268,7 +256,6 @@ function renderAgentBoot(tierMap) {
 /**
  * Preserves the recorded tolerance so `--update` never widens the gate.
  *
- * @param {object} params
  * @returns {0}
  */
 function writeUpdatedBaseline({ tierMap, resolvedBaselinePath, json, stdout }) {
@@ -295,7 +282,6 @@ function writeUpdatedBaseline({ tierMap, resolvedBaselinePath, json, stdout }) {
 }
 
 /**
- * @param {object} params
  * @returns {0}
  */
 function reportMissingBaseline({
@@ -328,10 +314,6 @@ function evaluateBudget({ tierMap, baseline }) {
   return { diff, exitCode: budgetFailureCount(diff) > 0 ? 1 : 0 };
 }
 
-/**
- * @param {object} params
- * @returns {void}
- */
 function renderJsonReport({
   tierMap,
   baseline,
@@ -363,9 +345,6 @@ function renderJsonReport({
 
 /**
  * One remediation line per failing condition (each is fixed differently).
- *
- * @param {object} params
- * @returns {void}
  */
 function renderFailureDiagnostics({ report, stderr }) {
   const { diff } = report;
@@ -383,7 +362,6 @@ function renderFailureDiagnostics({ report, stderr }) {
 
 /**
  * @param {{ tierMap: object, baseline: object | null }} params
- * @returns {string[]}
  */
 function optionalReportLines({ tierMap, baseline }) {
   return [renderReachable(tierMap, baseline), renderAgentBoot(tierMap)].filter(
@@ -391,10 +369,6 @@ function optionalReportLines({ tierMap, baseline }) {
   );
 }
 
-/**
- * @param {object} params
- * @returns {void}
- */
 function renderTextReport({ tierMap, baseline, report, stdout, stderr }) {
   const { diff, exitCode } = report;
   stdout.write(`\n--- context-budget preview ---\n`);

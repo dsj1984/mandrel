@@ -21,7 +21,6 @@ import { writeFileAtomic } from '../util/atomic-write.js';
 /**
  * @param {DispatchRecord} record
  * @param {{ config?: object }} [opts]
- * @returns {string} The record path.
  */
 export function writeRecord(record, { config } = {}) {
   const file = dispatchRecordPath(record.storyId, config);
@@ -32,7 +31,6 @@ export function writeRecord(record, { config } = {}) {
 /**
  * The Story's record, or `null` when none was written or it is unreadable.
  *
- * @param {number} storyId
  * @param {{ config?: object, fsImpl?: typeof fs }} [opts]
  * @returns {DispatchRecord|null}
  */
@@ -47,7 +45,6 @@ export function readRecord(storyId, { config, fsImpl = fs } = {}) {
 }
 
 /**
- * @param {number} storyId
  * @param {{ config?: object, fsImpl?: typeof fs }} [opts]
  */
 export function removeRecord(storyId, { config, fsImpl = fs } = {}) {

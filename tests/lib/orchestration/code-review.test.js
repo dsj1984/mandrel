@@ -1,20 +1,3 @@
-/**
- * Unit tests for the in-process `runCodeReview` wrapper.
- *
- * Story #1155 (Epic #1142) — original wrapper extracted the helper-driven
- * `epic-code-review` invocation into a callable module.
- *
- * Story #2831 (Epic #2815) — refactored to load the review provider
- * through the factory, render the structured comment via
- * `findings-renderer`, and post via `upsertStructuredComment`. These
- * tests now stub the factory + upsert seam (the runner-stub indirection
- * is gone — the adapter is the seam).
- *
- * v2.0.0 removed the Epic tier: Story is the only scope, and the
- * Epic-scoped `code-review.start` / `.end` lifecycle emits (whose schema
- * requires `epicId`) are gone with it — hence no bus wiring here.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,12 +101,6 @@ test('runCodeReview: passes scope/ticketId/baseRef/headRef to the adapter', asyn
     upsertCommentFn: noopUpsert(),
   });
   assert.equal(adapter.calls.length, 1);
-  // Story #2871 — ReviewInput now carries an optional `labels` field
-  // (defaults to []) so chain-entry gate predicates can read ticket
-  // labels at invocation time.
-  // Story #3876 — ReviewInput now also carries a `depth` field derived from
-  // the judged risk envelope's overallLevel. With no planningRisk supplied it
-  // resolves to the neutral `standard` default.
   assert.deepEqual(adapter.calls[0], {
     scope: 'story',
     ticketId: 42,
@@ -174,7 +151,7 @@ test('runCodeReview: defaults baseRef to the REMOTE project.baseBranch when arg 
     }),
     upsertCommentFn: noopUpsert(),
   });
-  // Story #5325 — the bare name resolves to the LOCAL `refs/heads/trunk`,
+  // The bare name resolves to the LOCAL `refs/heads/trunk`,
   // whose drift would be scored as the ticket's own change. A caller that
   // omits a base must inherit the remote-tracking ref instead.
   assert.equal(adapter.calls[0].baseRef, 'origin/trunk');
@@ -216,8 +193,6 @@ test('runCodeReview: routes provider name from delivery.codeReview to the factor
   assert.equal(factoryCalls.length, 1);
   assert.deepEqual(factoryCalls[0], { providers: [{ name: 'native' }] });
 });
-
-// --- Claim grounding (Story #5904) -----------------------------------------
 
 function groundingRun({ findings, degradations = [], catFile = 0 }) {
   return runCodeReview({
@@ -303,8 +278,6 @@ test('#5904 AC-5: a degradation naming the finding file annotates it without cha
   assert.equal(out.halted, true);
   assert.equal(out.degraded, true);
 });
-
-// --- Critical verifier (Story #5919) ---------------------------------------
 
 const verdictEnvelope = (verdict) => ({
   status: 0,
@@ -579,8 +552,6 @@ test('AC-7: a repeat of an overridden CRITICAL does not halt; one never overridd
   assert.equal(afterOverride.findings[0].ungrounded, 'overridden earlier');
 });
 
-// --- Earlier CRITICALs carried forward (Story #5974) -----------------------
-
 const CONFIRMED_AT_HEAD = verdictEnvelope({
   verdict: 'confirmed',
   evidence: { file: 'src/a.js', line: 1 },
@@ -802,9 +773,6 @@ test('#6156: the config validator accepts both review limits and rejects a bad v
   }
 });
 
-// Story #5982 — `delivery.codeReview.onNoVerdict` and `haltCause`.
-
-/** An adapter that returns `findings` and records `degradations`. */
 function degradedAdapter(degradations, findings = []) {
   return {
     runReview: async () => findings,
@@ -911,8 +879,6 @@ test('#5982 AC-10: the no-verdict blocker carries no account identity', async ()
   );
   assert.doesNotMatch(out.blockerReason, /@|org-|Example Org/);
 });
-
-// --- The installed comment-citation checker owns its rule -------------------
 
 function installedConfig() {
   return () => ({

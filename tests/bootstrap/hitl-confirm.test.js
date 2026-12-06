@@ -1,15 +1,3 @@
-/**
- * bootstrap/hitl-confirm — TTY vs non-TTY contract (Epic #1235 Story 5).
- *
- * Covers:
- *   - Non-TTY → returns false, writes the canonical abort message to
- *     stderr.
- *   - `opts.assume === 'yes'` → returns true, no I/O.
- *   - `opts.assume === 'no'`  → returns false, no I/O.
- *   - TTY + "y" answer → returns true.
- *   - TTY + "n" / empty answer → returns false (N is the default).
- */
-
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { describe, it } from 'node:test';

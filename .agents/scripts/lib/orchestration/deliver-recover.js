@@ -34,9 +34,6 @@ import { STATE_LABELS } from './ticketing.js';
  */
 const CLOSE_IN_FLIGHT_WINDOW_MS = 120_000;
 
-/**
- * @returns {Promise<object>}
- */
 export async function probeTicket({ provider, storyId }) {
   try {
     const ticket = await provider.getTicket(storyId);
@@ -59,8 +56,6 @@ export async function probeTicket({ provider, storyId }) {
 
 /**
  * Local branch, remote tracking ref and worktree path. No network.
- *
- * @returns {object}
  */
 export function probeBranch({ cwd, storyBranch, config, gitSpawnFn }) {
   const spawn = gitSpawnFn ?? defaultGitSpawn;
@@ -97,9 +92,6 @@ export function probeBranch({ cwd, storyBranch, config, gitSpawnFn }) {
 /**
  * Whether the row carries an auto-merge request; `undefined` when the field
  * was not returned, so an unread field never reads as a disarm.
- *
- * @param {object|null|undefined} row
- * @returns {boolean|undefined}
  */
 function readAutoMergeArmed(row) {
   if (!row || !Object.hasOwn(row, 'autoMergeRequest')) return undefined;
@@ -127,8 +119,6 @@ async function probePrQueue({ pr, nodeId, gh, readMergeQueueStateFn }) {
 
 /**
  * `--state all`: the merged-but-label-stale strand needs the merged PR.
- *
- * @returns {Promise<object|null>}
  */
 export async function probePr({
   storyBranch,
@@ -259,9 +249,6 @@ export function probeCloseArtifacts({
 /**
  * A fresh gate log newer than the envelope wins: a Story can be closed more
  * than once, and a prior attempt's envelope must not mask a live one.
- *
- * @param {object} artifacts A {@link probeCloseArtifacts} reading.
- * @returns {boolean}
  */
 function closeLooksLive(artifacts) {
   if (!artifacts?.gateLogFresh) return false;
@@ -400,9 +387,6 @@ function decideBlockedChecksFailed({ storyId, pr, closeArtifacts, evidence }) {
 }
 
 /**
- * A blocked Story: the checks-failed route when it applies, else the
- * class-specific remediation the friction comment already carries.
- *
  * @returns {{ shape: string, nextCommand: string, detail: string, evidence: string[] }}
  */
 function decideBlocked({ storyId, pr, closeArtifacts, evidence }) {
@@ -713,18 +697,7 @@ async function probeAndDecide({
  * are re-probed after a settle window: a match returns the fresher verdict,
  * a divergence returns `in-transition`.
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {string} args.cwd
- * @param {object} args.provider
- * @param {object} [args.config]
- * @param {object} [args.gh]
- * @param {Function} [args.gitSpawnFn]
- * @param {boolean} [args.reprobe=true] Skip the stability pass when false.
- * @param {number} [args.stabilityDelayMs] Settle window between the probes.
- * @param {Function} [args.sleepFn] Test seam for the settle wait.
  * @param {typeof nodeFs} [args.fsImpl] Test seam for the close-artifact reads.
- * @returns {Promise<object>}
  */
 export async function recoverStory({
   storyId,
@@ -790,9 +763,6 @@ export async function recoverStory({
 
 /**
  * Render the report with its evidence so the reasoning can be checked.
- *
- * @param {object} recovery
- * @returns {string}
  */
 export function renderRecovery(recovery) {
   const lines = [

@@ -1,6 +1,4 @@
-// tests/contract/check-baselines-kernel-mismatch.test.js
-//
-// Story #1972 / Task #1982 — dispatcher contract test (kernel mismatch).
+// Dispatcher contract test (kernel mismatch).
 //
 // Spawns the real `check-baselines.js` binary against a synthetic git
 // repository whose head baseline carries a kernelVersion that differs
@@ -16,7 +14,7 @@
 // Friction-signal *append* (`emitFrictionSignal`) only fires when
 // `--story` / `--epic` are supplied; the canonical observable for an
 // unscoped CLI run is the per-gate `kernelMatch`/`kernelBaseline`/
-// `kernelCurrent` fields in the JSON report. Per Task #1976 the
+// `kernelCurrent` fields in the JSON report. The
 // dispatcher is the single emission site, so seeing the drift surface
 // here is sufficient evidence that friction emission ran.
 

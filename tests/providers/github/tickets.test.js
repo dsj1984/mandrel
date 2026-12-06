@@ -4,9 +4,6 @@
  * Covers ticket CRUD (create / get / list / update) plus cache priming
  * semantics. Uses a fake gh-exec facade so no subprocess fires; the test
  * routes on the `[method, endpoint]` shape produced by `gh.api(...)`.
- *
- * Story #2462 / Task #2482 — TicketGateway is the first slice of the
- * seven-gateway split.
  */
 
 import assert from 'node:assert/strict';
@@ -115,7 +112,6 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     assert.equal(first.title, 'T42');
     const second = await gateway.getTicket(42);
     assert.equal(second.id, 42);
-    // Cache hit means the second call did NOT add a new exec invocation.
     assert.equal(gh.__exec.calls.length, 1);
   });
 
@@ -261,12 +257,9 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     const callsAfterFirst = gh.__exec.calls.length;
     const second = await gateway.getTickets(10);
     assert.equal(second.length, 1);
-    // Memo hit: no additional gh calls.
     assert.equal(gh.__exec.calls.length, callsAfterFirst);
-    // Different filters miss the memo.
     await gateway.getTickets(10, { state: 'open' });
     assert.ok(gh.__exec.calls.length > callsAfterFirst);
-    // A write clears the memo.
     const callsBeforeWrite = gh.__exec.calls.length;
     await gateway.createIssue({ title: 't', body: 'b' });
     await gateway.getTickets(10);
@@ -282,7 +275,7 @@ describe('providers/github/tickets.js — TicketGateway', () => {
           id: 550,
           node_id: 'node_55',
           title: 'T55',
-          // `blockedBy` is footer-scoped (Story #5046): only a `blocked by #N`
+          // `blockedBy` is footer-scoped: only a `blocked by #N`
           // line inside the `---` footer block declares an edge; the
           // `blocks #N` parent edge is footer-scoped the same way.
           body: 'blocks #30\n\n---\nblocked by #10\nblocks #20',
@@ -425,9 +418,7 @@ describe('providers/github/tickets.js — TicketGateway', () => {
       cache,
     });
     await gateway.updateTicket(50, { labels: { add: ['agent::executing'] } });
-    // Cache was invalidated.
     assert.equal(cache.has(50), false);
-    // One exec call only (the additive labels POST).
     assert.equal(gh.__exec.calls.length, 1);
   });
 
@@ -543,13 +534,11 @@ describe('providers/github/tickets.js — TicketGateway', () => {
   });
 });
 
-// Story #3097 (Wave-0 additive, Epic #3078 Strategy B) — Storyless mapper
+// Storyless mapper
 // guard. In 2-tier mode a Story can legitimately have zero Task children,
 // which surfaces at the provider boundary as an empty/missing sub-issue
 // node in the GraphQL response. The mappers must return `null` (or an
-// empty list) instead of throwing on missing children — pinned here so
-// the Storyless code path is contractually exercised at the provider
-// surface called out in the task body.
+// empty list) instead of throwing on missing children.
 describe('providers/github mappers — Storyless tolerance (Story #3097)', () => {
   it('subIssueNodeToTicket returns null for a missing sub-issue node', async () => {
     const mappersMod = await import(
@@ -583,8 +572,6 @@ describe('providers/github mappers — Storyless tolerance (Story #3097)', () =>
       ).href
     );
     const { subIssueNodesToTickets } = mappersMod;
-    // The Storyless invariant: the GraphQL response carries an empty
-    // `nodes` array under the Story → child relation.
     assert.deepEqual(subIssueNodesToTickets([]), []);
     assert.deepEqual(subIssueNodesToTickets(null), []);
     assert.deepEqual(subIssueNodesToTickets(undefined), []);

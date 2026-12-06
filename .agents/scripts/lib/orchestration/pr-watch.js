@@ -1,7 +1,7 @@
 /**
  * pr-watch.js — the required-check poll loop for an open PR. Check names come
  * from `gh pr checks --required` at runtime, never config, so drift cannot
- * skip or wait forever on a check. Returns a verdict; no side effects.
+ * skip or wait forever on a check.
  */
 
 import { runGh as spawnGh } from '../gh-exec.js';
@@ -21,9 +21,6 @@ import {
 /**
  * `gh` has no `<owner/repo>#<number>` form (it parses one as a branch), so
  * every port builds `--repo` here.
- *
- * @param {string|null|undefined} repo `owner/repo`, or nullish to infer.
- * @returns {string[]}
  */
 function ghRepoFlag(repo) {
   const trimmed = String(repo ?? '').trim();
@@ -183,7 +180,6 @@ async function runPollArm(ctx, state) {
   }
 }
 
-/** Re-arm only when pending-but-not-failed with resume budget left. */
 function shouldResume(ctx, state) {
   return (
     !allTerminal(state.outcomes) &&
@@ -217,19 +213,12 @@ function finalVerdict(ctx, state) {
  *
  * @param {object} opts
  * @param {string} opts.prUrl              PR URL or number (passed to `gh` verbatim).
- * @param {string} opts.cwd
  * @param {string|null} [opts.repo]        `owner/repo`, threaded to every port
  *   as `--repo`; nullish infers from the cwd's remote.
  * @param {number} opts.maxPolls           Hard cap on total poll iterations per arm.
  * @param {number} opts.maxUpdates         Cap on `gh pr update-branch` recovery calls.
  * @param {number} [opts.maxResumes]       Re-arms after the poll cap fires with
  *   checks pending and none failed, before a `still-running` verdict.
- * @param {number} opts.pollIntervalMs     Delay between poll ticks.
- * @param {Function} [opts.ghPrChecksFn]
- * @param {Function} [opts.ghPrViewFn]
- * @param {Function} [opts.ghPrUpdateBranchFn]
- * @param {Function} [opts.sleepFn]
- * @param {Function} [opts.ghApiFn]
  * @param {{ info?: Function, warn?: Function, debug?: Function }} opts.logger
  * @param {{status:number,stdout:string,stderr:string}} [opts.firstProbe]
  *   An already-issued `gh pr checks` result, so the first call is not

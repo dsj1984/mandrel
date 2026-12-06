@@ -1,6 +1,5 @@
-// scripts/lib/baselines/drift-detector.js
 /**
- * drift-detector.js — full-scope baseline drift detection (Story #4776).
+ * drift-detector.js — full-scope baseline drift detection.
  *
  * Every enforcement site for the maintainability and CRAP baselines is
  * **diff-scoped**: close-validation, the pre-push hook and CI all compare
@@ -33,8 +32,7 @@
  * internal helper below stays module-local and is exercised through them
  * (`detectBaselineDrift` forwards its `loadBaselineRows` / `scoreFullScope`
  * seams straight down). Exporting the helpers so tests could reach them
- * directly would ship five entry points nothing in production reaches —
- * exactly the orphaning this Story exists to stop.
+ * directly would ship five entry points nothing in production reaches.
  */
 
 import { getKindModule } from '../../../.agents/scripts/lib/baselines/kernel.js';
@@ -86,10 +84,6 @@ const KIND_SPECS = Object.freeze({
 /**
  * The kind's gate block: MI and CRAP read the flat `quality[kind]`
  * projection; duplication lives only under `quality.gates.duplication`.
- *
- * @param {object|undefined} quality
- * @param {string} kind
- * @returns {object|undefined}
  */
 function resolveGate(quality, kind) {
   return quality?.[kind] ?? quality?.gates?.[kind];
@@ -99,18 +93,14 @@ function resolveGate(quality, kind) {
  * Nothing scored is a skip — except for a presence kind, where it means every
  * row vanished, which is drift.
  *
- * @param {object} spec the kind's KIND_SPECS entry
  * @param {Array<object>} currentRows
- * @returns {boolean}
  */
 function isUnscored(spec, currentRows) {
   return currentRows.length === 0 && !spec.presenceIsDrift;
 }
 
 /**
- * @param {object} spec the kind's KIND_SPECS entry
  * @param {{ drifted: Array<object>, added: Array<object>, removed: Array<object> }} diff
- * @returns {boolean}
  */
 function isClean(spec, { drifted, added, removed }) {
   if (drifted.length > 0) return false;
@@ -146,7 +136,6 @@ function resolveTolerance(kind, gate, override) {
  * what makes the two sides comparable at all (it also reconciles the CRAP
  * scorer's `file` key with the envelope's `path`).
  *
- * @param {string} kind
  * @param {Array<object>} rows
  * @returns {Array<object>}
  */
@@ -283,8 +272,6 @@ async function detectKindDrift({
 }
 
 /**
- * Run the drift check across several kinds.
- *
  * @param {{ kinds?: string[], cwd?: string, tolerance?: number|null, quality?: object }} opts
  * @returns {Promise<{ ok: boolean, results: Array<object> }>}
  */
@@ -344,9 +331,6 @@ async function defaultScoreFullScope(kind, cwd) {
 
 /**
  * Header suffix naming added/removed rows for a kind where presence is drift.
- *
- * @param {object} result
- * @returns {string}
  */
 function presenceSuffix(result) {
   if (!KIND_SPECS[result.kind]?.presenceIsDrift) return '';
@@ -355,9 +339,6 @@ function presenceSuffix(result) {
 
 /**
  * One line per added/removed row: for a presence kind these ARE the drift.
- *
- * @param {object} result
- * @returns {string[]}
  */
 function formatPresenceRows(result) {
   return [
@@ -370,9 +351,6 @@ function formatPresenceRows(result) {
  * Render one kind's result as an operator-facing block: a per-row
  * before/after table plus the refresh remedy. Returns a string always —
  * a clean kind reports one line so a scheduled job's log shows it ran.
- *
- * @param {object} result
- * @returns {string}
  */
 function formatKindDrift(result) {
   if (result.skipped) {
@@ -390,10 +368,7 @@ function formatKindDrift(result) {
 }
 
 /**
- * The per-row before/after table; empty when nothing drifted.
- *
  * @param {Array<object>} drifted
- * @returns {string[]}
  */
 function formatDriftTable(drifted) {
   if (drifted.length === 0) return [];
@@ -411,9 +386,6 @@ function formatDriftTable(drifted) {
 /**
  * Added/removed rows: listed for a presence kind (they are the drift), a
  * one-line count otherwise.
- *
- * @param {object} result
- * @returns {string[]}
  */
 function formatAddedRemoved(result) {
   if (KIND_SPECS[result.kind]?.presenceIsDrift)
@@ -425,10 +397,7 @@ function formatAddedRemoved(result) {
 }
 
 /**
- * Render the whole run.
- *
  * @param {{ ok: boolean, results: Array<object> }} run
- * @returns {string}
  */
 export function formatDriftReport(run) {
   const body = run.results.map(formatKindDrift).join('\n');

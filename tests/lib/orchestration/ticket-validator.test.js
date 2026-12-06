@@ -7,19 +7,6 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/ticket-validator.js';
 import { serialize } from '../../../.agents/scripts/lib/story-body/story-body.js';
 
-/**
- * Stories-only backlog invariant (Story #4041).
- *
- * `assertAllTicketsAreStories` is a deterministic, HARD invariant under the
- * 2-tier hierarchy (Epic → Story): every ticket the decomposer emits must
- * be `type: "story"` and at least one Story must be present. Any other type
- * (the retired `feature` / `task` tiers, or planner hallucinations) rejects
- * the decomposition with a throw that names the offending tickets.
- *
- * Every Story carries its top-level inline contract (`acceptance[]` +
- * `verify[]`) plus a structured body.
- */
-
 function story(slug, title = `Story ${slug}`) {
   return {
     slug,
@@ -120,13 +107,7 @@ describe('assertAllTicketsAreStories unit (Story #4041)', () => {
 });
 
 /**
- * Soft `## Spec` word-budget pass (Story #4723, AC-3): an over-budget Spec
- * produces an advisory `'soft'` finding and NEVER an error — the persist
- * proceeds. An under-budget Spec produces no finding at all.
- */
-
-/**
- * Optional per-Story `provenance` shape gate (Story #5045).
+ * Optional per-Story `provenance` shape gate.
  *
  * The field decides which audit identities persist stamps into a Story body.
  * A malformed entry must fail here rather than at the stamper: past assembly,
@@ -236,8 +217,6 @@ describe('ticket-validator: external `#<id>` depends_on refs (Story #5155)', () 
 });
 
 /**
- * Story #5342 — the inline contract narrowed to `acceptance[]`.
- *
  * An empty `acceptance[]` leaves a Story with no observable criterion and
  * nothing downstream can recover it, so it stays a refusal. An empty
  * `verify[]` only means the deliverer picks the commands — worth saying on

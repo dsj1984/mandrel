@@ -1,6 +1,4 @@
 /**
- * worktree/lifecycle/drift-detection.js
- *
  * Sweep stale `*.lock` files left behind under `.git/` and per-worktree admin
  * directories after crashed git processes — a frequent residue from AV /
  * search-indexer scans on Windows that blocks subsequent git operations with

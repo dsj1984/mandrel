@@ -21,12 +21,6 @@ const DEFAULT_BASELINE_PATHS = Object.freeze({
   crap: 'baselines/crap.json',
 });
 
-/**
- * @param {string} kind
- * @param {object} gate resolved `delivery.quality.gates.<kind>` block
- * @param {string} cwd
- * @returns {string}
- */
 function resolveBaselinePath(kind, gate, cwd) {
   const rel =
     typeof gate?.baselinePath === 'string' && gate.baselinePath.length > 0
@@ -37,9 +31,6 @@ function resolveBaselinePath(kind, gate, cwd) {
 
 /**
  * An absent gate block means defaults, which enable it.
- *
- * @param {object|undefined} gate
- * @returns {boolean}
  */
 function isEnabled(gate) {
   return gate?.enabled !== false;
@@ -49,7 +40,6 @@ function isEnabled(gate) {
  * `null` when the projection threw.
  *
  * @param {{ kind: string, log: (m: string) => void, run: () => Promise<object>|object, format: (r: object) => string|null }} opts
- * @returns {Promise<object|null>}
  */
 async function runOne({ kind, log, run, format }) {
   let result;

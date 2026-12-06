@@ -1,13 +1,9 @@
-/** Pure metric factories shared by the per-kind baseline modules. */
-
 import { componentMatches } from '../component-matcher.js';
 
 /**
  * Nearest-rank percentile over a pre-sorted ascending array.
  *
- * @param {number[]} sortedValues
  * @param {number} p - percentile in [0, 100]
- * @returns {number}
  */
 export function percentile(sortedValues, p) {
   if (sortedValues.length === 0) return 0;

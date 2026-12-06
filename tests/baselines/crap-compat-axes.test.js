@@ -19,22 +19,13 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 // what the compat axis expects would fail this suite rather than hide.
 const SCORING_SEMANTICS = envelopeExtras().scoringSemantics;
 
-// ---------------------------------------------------------------------------
-// crap-compat-axes.test.js — Story #2467 / Task #2491.
-//
-// Exercises the declarative CRAP_COMPAT_AXES table and the reduce-based
-// rewrite of evaluateBaselineCompatibility. Each axis is asserted both in
-// isolation (its `check` function alone) and through the public reducer so
-// the table-driven contract is exact.
-// ---------------------------------------------------------------------------
-
 function axis(name) {
   const found = CRAP_COMPAT_AXES.find((a) => a.name === name);
   assert.ok(found, `axis ${name} must exist`);
   return found;
 }
 
-// Story #4866: the ts-transpiler axis is scoped to baselines that actually
+// the ts-transpiler axis is scoped to baselines that actually
 // contain transpiled sources, so the shared fixture carries one TS row.
 const VALID_BASELINE = {
   escomplexVersion: '0.8.0',
@@ -49,7 +40,6 @@ const JS_ONLY_BASELINE = {
   rows: [{ path: 'src/a.js', method: 'run', crap: 2 }],
 };
 
-/** The previous `rows[]` layout, as its writer left it on disk. */
 const PREVIOUS_LAYOUT_FILE = {
   $schema: '.agents/schemas/baselines/crap.schema.json',
   kernelVersion: '0.8.0',
@@ -144,13 +134,10 @@ describe('CRAP_COMPAT_AXES — per-axis check()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4866 — the transpiler axis stops being advisory, and stops being
-// dead. A TS row's startLine is an original-source coordinate only because
+// A TS row's startLine is an original-source coordinate only because
 // the transpiler's sourcemap said so, and that coordinate is half the
 // `path::method@startLine` identity key — so a transpiler change can move
 // every TS row's key while nothing about the code changed.
-// ---------------------------------------------------------------------------
 
 describe('ts-transpiler-drift axis — coordinate-invalidating (AC-7)', () => {
   it('is fatal, not an advisory warning', () => {
@@ -179,7 +166,7 @@ describe('ts-transpiler-drift axis — coordinate-invalidating (AC-7)', () => {
   });
 
   it('leaves a pure-JavaScript baseline alone — no TS coordinate to move', () => {
-    // The Story's invariant. JavaScript coordinates ARE original-source
+    // JavaScript coordinates ARE original-source
     // coordinates; no sourcemap resolved them, so no transpiler bump can
     // invalidate them. Failing a JS-only repo's gate on a TS bump would be a
     // pure false positive.
@@ -230,9 +217,6 @@ describe('ts-transpiler-drift axis — coordinate-invalidating (AC-7)', () => {
 
 describe('assertBaselineCompatible — the production door (AC-7)', () => {
   it('reaches the ts-transpiler axis, not the scoring stamp alone', () => {
-    // Before this Story the axis was reachable only from its own unit test:
-    // nothing in production called evaluateBaselineCompatibility, and this
-    // door deliberately checked scoring-semantics-drift only.
     const message = assertBaselineCompatible(VALID_BASELINE, {
       runningTsTranspilerVersion: '5.5.0',
     });
@@ -291,9 +275,6 @@ describe('evaluateBaselineCompatibility — reduce semantics', () => {
   });
 
   it('short-circuits on a fatal axis and ignores warn axes', () => {
-    // Previously asserted through `escomplex-mismatch`, which was removed for
-    // being unfireable. The contract under test is the reduce's, not that
-    // axis's: a fatal verdict stops the reduce and discards warn-level output.
     const out = evaluateBaselineCompatibility({
       ...VALID_CTX,
       baseline: { ...VALID_BASELINE, scoringSemantics: 'method-identity-v1' },
@@ -316,8 +297,6 @@ describe('evaluateBaselineCompatibility — reduce semantics', () => {
   });
 
   it('short-circuits on ts-transpiler drift ahead of the kernel warning', () => {
-    // Story #4866 promoted the axis to fatal, so it no longer accumulates
-    // alongside kernel drift — it stops the reduce.
     const out = evaluateBaselineCompatibility({
       ...VALID_CTX,
       runningKernelVersion: '0.9.0',
@@ -328,14 +307,12 @@ describe('evaluateBaselineCompatibility — reduce semantics', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4775 — scoring-semantics stamp. `kernelVersion` and
+// Scoring-semantics stamp. `kernelVersion` and
 // `escomplexVersion` both track the SAME upstream package, so a change to how
 // this repo joins escomplex methods to istanbul coverage moves neither. The
 // stamp is the only axis that can catch it, and it must fail CLOSED: rows
 // scored by the old join are not comparable to rows scored by the new one, so
 // an unstamped baseline is a re-baseline, never a silent comparison.
-// ---------------------------------------------------------------------------
 
 describe('scoring-semantics-drift axis', () => {
   it('is fatal, not a warning', () => {
@@ -395,7 +372,7 @@ describe('scoring-semantics-drift axis', () => {
   });
 });
 
-// Story #5991: stamps one step either side of the running one, derived so the
+// stamps one step either side of the running one, derived so the
 // suite survives the next bump.
 const RUNNING_N = Number(/^method-identity-v(\d+)$/.exec(SCORING_SEMANTICS)[1]);
 const AHEAD_STAMP = `method-identity-v${RUNNING_N + 1}`;
@@ -473,24 +450,6 @@ describe('the previous rows[] layout — the fail-CLOSED door (AC-8)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5002 — the ONE read path.
-//
-// `assertBaselineCompatible` used to be fed by TWO allow-list projections of
-// the same on-disk envelope: `baselines/reader.js` (the `check-baselines`
-// gate) and `crap-utils.js`'s own `projectCrapEnvelopeToLegacy` (the
-// `quality-preview` pre-commit arm). Three stamps half-landed across that
-// seam — #4866, #4969 and #4986's `provenanceStamped` — each producing a gate
-// that rejected a valid baseline with a re-seed remedy that could not work,
-// because re-deriving writes the stamp the read path then discards.
-//
-// The second projection is gone: `loadCrapBaseline` reads through the reader
-// and nothing else, so the drift class is structurally impossible rather than
-// merely tested for. What remains to assert is that the surviving door is
-// complete — every stamp the writer emits reaches the compat axes, the rows
-// arrive re-keyed onto `file`, and `escomplexVersion` is back-filled.
-// ---------------------------------------------------------------------------
-
 describe('read path — one door, complete (#5002)', () => {
   /**
    * Write `envelope` to a throwaway checkout and return its baseline path.
@@ -512,7 +471,6 @@ describe('read path — one door, complete (#5002)', () => {
     return { dir, baselinePath };
   }
 
-  /** Load `baselinePath` through the production door. */
   function loadViaProductionDoor(baselinePath) {
     return loadCrapBaseline({ baselinePath, epicRef: null });
   }
@@ -534,8 +492,6 @@ describe('read path — one door, complete (#5002)', () => {
     try {
       const loaded = loadViaProductionDoor(baselinePath);
       for (const field of Object.keys(envelopeExtras())) {
-        // Against the file, not against a second projection — that second
-        // projection is what this Story deleted.
         assert.equal(
           loaded[field],
           VALID_BASELINE[field],

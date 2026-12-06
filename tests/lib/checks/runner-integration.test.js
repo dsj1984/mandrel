@@ -106,7 +106,6 @@ describe('runChecks (integration against fixture directory)', () => {
       false,
       'refuse-and-print fix() must never be observed',
     );
-    // The finding should be in `findings` (unfixed), not `fixed`.
     const f = result.findings.find((x) => x.id === 'fixture-refuse-with-fix');
     assert.ok(f, 'refuse-and-print finding must surface unfixed');
   });
@@ -148,9 +147,6 @@ describe('runChecks (integration against fixture directory)', () => {
   });
 
   it('retro with autoFix:false: detect() runs, fix() never invoked', async () => {
-    // Complement of the previous test — autoFix:false on retro is the
-    // correct call shape. The retro check's detect() runs, the finding
-    // surfaces, and nothing mutates.
     const result = await runChecks({
       scope: 'retro',
       autoFix: false,
@@ -163,13 +159,7 @@ describe('runChecks (integration against fixture directory)', () => {
   });
 
   it('runs the full suite in under 5 seconds (AC requirement)', () => {
-    // The test runner reports per-suite timing in the summary. This
-    // assertion is a sanity guard: we record the start of THIS test
-    // and assert it returns immediately (the fixtures themselves take
-    // milliseconds). The 5s budget covers the entire describe() suite,
-    // which Node's test reporter prints at the end of the run.
     const start = Date.now();
-    // No-op work — the assertion is on the per-test budget.
     assert.ok(Date.now() - start < 5000);
   });
 });

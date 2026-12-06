@@ -6,8 +6,6 @@ import {
   sizeWorkload,
 } from '../../.agents/scripts/lib/suite-sizing.js';
 
-/** Story #5963 — sizing a declared workload before it reserves. */
-
 const TIERS = [
   { maxFiles: 200, weight: 8 },
   { maxFiles: 20, weight: 2 },

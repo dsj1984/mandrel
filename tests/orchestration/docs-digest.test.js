@@ -1,5 +1,5 @@
 /**
- * Unit tests for the per-Epic docs digest builder (Story #4338).
+ * Unit tests for the per-Epic docs digest builder.
  *
  * `buildDocsDigest` reads the configured `docsContextFiles` from `docsRoot`
  * and emits one compact markdown outline per file (path, byte size, heading
@@ -79,22 +79,18 @@ test('emits path, byte size, heading outline with line numbers, and first paragr
   // Relative path (not absolute) is used as the section key.
   assert.match(digest, /### `architecture\.md`/);
   assert.doesNotMatch(digest, new RegExp(docsRoot.replace(/[/\\]/g, '.')));
-  // Byte size surfaced.
   assert.match(
     digest,
     new RegExp(`\\(${Buffer.byteLength(body, 'utf-8')} bytes\\)`),
   );
-  // Heading outline with line numbers for the H2/H3 headings.
   assert.match(digest, /L3 `##` Overview/);
   assert.match(digest, /L10 `###` Sub-detail/);
   assert.match(digest, /L14 `##` Data flow/);
-  // First paragraph under each H2 (joined across wrapped lines).
   assert.match(
     digest,
     /The system is layered\. Second line of the same paragraph\./,
   );
   assert.match(digest, /Requests flow inbound\./);
-  // A later paragraph under the same heading is excluded.
   assert.doesNotMatch(digest, /must NOT appear/);
 });
 

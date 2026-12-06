@@ -1,19 +1,15 @@
-// scripts/lib/audit-report-contracts/security-report-contract.js
 import { assertSectionsContract } from './report-contract-core.js';
 
 /**
- * The `audit-security` report contract (Epic #3597, Story #3613).
+ * The `audit-security` report contract.
  *
  * This is the **single source of truth** for the report shape the lens
  * (`.agents/workflows/audit-security.md` Step 3) MUST emit to
  * `{{auditResultsDir}}/audit-security-results.md`. Keeping it here lets the
  * contract-tier test assert report conformance against one definition rather
  * than re-deriving headings from prose.
- *
- * @module audit-report-contracts/security-report-contract
  */
 
-/** The artifact filename the lens writes under `auditResultsDir`. */
 export const REPORT_ARTIFACT_BASENAME = 'audit-security-results.md';
 
 /**
@@ -27,7 +23,6 @@ export const REQUIRED_SECTIONS = Object.freeze([
   'Defensive Recommendations',
 ]);
 
-/** The H1 title the report opens with. */
 export const REPORT_TITLE = 'Security Audit Report';
 
 /**
@@ -35,7 +30,7 @@ export const REPORT_TITLE = 'Security Audit Report';
  * `## Detailed Findings`. Mirrors the strict per-finding structure in the
  * lens template: the shared core fields plus the three lens-added ones —
  * `CWE ID`, `Baseline MUST` (a MUST or `none — trust-boundary class`) and
- * `Boundary` (the six-clause candidate gate, Story #5606).
+ * `Boundary` (the six-clause candidate gate).
  */
 export const FINDING_FIELDS = Object.freeze([
   'Dimension',
@@ -62,14 +57,6 @@ export const SEVERITY_LEVELS = Object.freeze([
 ]);
 
 /**
- * Assert that a rendered markdown report conforms to the contract: it has the
- * H1 title and every required `##` section heading. Returns a structured
- * result rather than throwing, so callers (the
- * contract tests) can report precisely which sections are missing.
- *
- * Pure function — string analysis only.
- *
- * @param {string} markdown - The rendered report body.
  * @returns {{ conformant: boolean, missingSections: string[], hasTitle: boolean }}
  */
 export function assertReportContract(markdown) {

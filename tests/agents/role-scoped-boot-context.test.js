@@ -1,6 +1,4 @@
-// tests/agents/role-scoped-boot-context.test.js
-//
-// DEFAULT-VALUE GATE (Epic #4478, M7-B). The adopted design ships
+// DEFAULT-VALUE GATE. The adopted design ships
 // `delivery.routing.roleScopedAgents` defaulting to TRUE — but ONLY if the
 // role-scoped boot context can safely carry the load-bearing delivery MUSTs a
 // worker booting on the diet relies on. A byte-size assertion is explicitly NOT
@@ -11,15 +9,12 @@
 //
 //   story-worker:      creates + verifies its branch, hits the close gate list,
 //                      can transition agent::blocked, and lands only via the
-//                      sanctioned close path (#4483). (The story.heartbeat MUST
-//                      was dropped in A22 — its emitter was structurally inert
-//                      and has been deleted; agent::blocked is the real signal.)
+//                      sanctioned close path.
 //   acceptance-critic: is maker-blind and emits a schema-VALID verdict against
 //                      acceptance-eval-verdict.schema.json.
 //
 // If any MUST were missing from the boot context, a worker booting on the diet
-// would silently drop it → the default must be false. These tests are the gate
-// the PR keys the default-true decision on.
+// would silently drop it → the default must be false.
 
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -91,17 +86,16 @@ function bootContext(fileName) {
 describe('story-worker boot context carries every delivery MUST (default-true gate)', () => {
   test('the @-import resolves to the real security-baseline from the host location', () => {
     const { imported } = bootContext('story-worker.md');
-    // The inviolable security core is present in the booted context.
     assert.match(imported, /MUST/);
     assert.match(imported, /secret/i);
   });
 
   test('creates AND verifies its branch before committing', () => {
     const { body } = bootContext('story-worker.md');
-    assert.match(body, /story-init\.js/); // branch creation
-    assert.match(body, /branch --show-current/); // verify-branch step
-    assert.match(body, /story-<storyId>/); // the expected branch name
-    assert.match(body, /before .*commit/i); // verify BEFORE committing
+    assert.match(body, /story-init\.js/);
+    assert.match(body, /branch --show-current/);
+    assert.match(body, /story-<storyId>/);
+    assert.match(body, /before .*commit/i);
   });
 
   test('carries the full close gate list', () => {
@@ -123,11 +117,6 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     }
   });
 
-  // Story #5341 — the credited run had four homes (this boot context, the
-  // spine's Step 2.5, the reference and the digest) and they had already
-  // drifted: #5324 had to patch the same sentence in two of them. The rule now
-  // lives in `deliver-digest.md` § 5 alone and every other surface points at
-  // it, so the guard here inverts: the worker must route, not restate.
   test('AC-1: routes the credited run at the digest instead of restating it (#5341)', () => {
     const { body } = bootContext('story-worker.md');
     assertDocMentions(
@@ -167,8 +156,7 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     );
   });
 
-  // Story #5518 superseded #5313's worker-side ceremony-derive call: the
-  // skeleton init derives the change set and owner with the same function,
+  // the skeleton init derives the change set and owner with the same function,
   // so the worker makes one call, not two. ceremony-derive.js stays for close
   // and the critic hand-off.
   test('derives the change set through the verdict skeleton, with no import block (#5313, #5518)', () => {
@@ -218,16 +206,10 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     const { body } = bootContext('story-worker.md');
     assert.match(body, /#4483|[Ll]and or block/);
     assert.match(body, /remoteVerified/);
-    assert.match(body, /story-close\.js/); // the only sanctioned landing
+    assert.match(body, /story-close\.js/);
   });
 
   test('returns a hand-off, and never hand-composes a terminal envelope', () => {
-    // Story #4543 — this used to assert the boot context declared its OWN
-    // `"state"` field. That was the bug: `helpers/deliver-story.md` declared a
-    // different shape, neither was validated, and the two drifted. Story #4876
-    // then moved the close-and-land tail off the worker entirely, so the
-    // envelope contract moved with it (asserted over the orchestrator spines in
-    // the suite below); what the worker still owes is a hand-off it can back.
     const { body } = bootContext('story-worker.md');
     assertDocMentions(
       body,
@@ -263,13 +245,6 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
   });
 
   test('ends its turn at a pushed branch and does not own the tail (#4876)', () => {
-    // #4816 put "hold the turn until the envelope arrives" here, and it did not
-    // hold: three of five workers in one measured wave backgrounded close and
-    // ended the turn anyway, and a sub-agent gets no notification to resume
-    // itself. #4876 moved the seam instead of re-wording the prohibition — the
-    // worker stops at a pushed branch and the orchestrator runs close. The
-    // foreground/never-background wording moved with the responsibility; it is
-    // asserted over the orchestrator spines in the suite below.
     const { body } = bootContext('story-worker.md');
     assertDocMentions(
       body,
@@ -314,8 +289,6 @@ describe('the close-and-land tail belongs to the orchestrator (Story #4876)', ()
   });
 
   test(`${DELIVER_STORY} keeps the foreground-close MUST, relocated (#4816)`, () => {
-    // These phrases were pinned on story-worker.md until #4876. They did not
-    // disappear — they moved to the role that now runs close.
     const body = spine(DELIVER_STORY);
     assertDocMentions(body, /foreground/i, 'close must run in the foreground');
     assertDocMentions(
@@ -394,12 +367,11 @@ describe('acceptance-critic boot context produces a valid maker-blind verdict (d
     const { body } = bootContext('acceptance-critic.md');
     assert.match(body, /maker-blind/i);
     assert.match(body, /must not/i);
-    // Grades the work product, not the maker's narration.
     assert.match(body, /self-assessment|narration|homework/i);
   });
 
   test('scores every criterion exactly once — and carries no cluster protocol', () => {
-    // Story #5343 retired clustering outright: the verdict is one file per
+    // The verdict is one file per
     // Story covering the whole acceptance[] array, so the boot context must
     // not describe a slice, a merge, or a cluster-unique verdict path.
     const { body } = bootContext('acceptance-critic.md');
@@ -458,7 +430,6 @@ describe('acceptance-critic boot context produces a valid maker-blind verdict (d
   });
 });
 
-// Story #5519 — each role declares a model default the host dispatches on.
 describe('every projected role file carries its model default (#5519)', () => {
   const DEFAULTS = {
     'story-worker.md': 'inherit',
@@ -479,7 +450,6 @@ describe('every projected role file carries its model default (#5519)', () => {
   }
 });
 
-// Story #5978 — the reviewer roles' tool scope rides in frontmatter.
 describe('reviewer roles declare their tool scope in frontmatter (#5978)', () => {
   const frontmatterOf = (file) => {
     const body = materialized.get(file);

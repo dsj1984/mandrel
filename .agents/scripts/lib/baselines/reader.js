@@ -41,9 +41,7 @@ function ajv() {
 }
 
 /**
- * @param {string} kind
  * @param {{ configPath?: string, cwd?: string }} [opts]
- * @returns {string} absolute path
  */
 function resolveBaselinePath(kind, opts = {}) {
   const cwd = opts.cwd ?? process.cwd();
@@ -72,9 +70,6 @@ function resolveBaselinePath(kind, opts = {}) {
 /**
  * Strip a `.worktrees/<name>/` prefix that hand-edits inside a worktree can
  * smuggle into a committed baseline.
- *
- * @param {string} value
- * @returns {string}
  */
 export function canonicaliseRowPath(value) {
   if (typeof value !== 'string' || value.length === 0) return value;
@@ -83,7 +78,6 @@ export function canonicaliseRowPath(value) {
 }
 
 /**
- * @param {string} kind
  * @param {Record<string, unknown>} row
  * @returns {Record<string, unknown>}
  */
@@ -97,11 +91,6 @@ function canonicaliseRow(kind, row) {
   return { ...row, [field]: canonical };
 }
 
-/**
- * @param {string} kind
- * @param {unknown} parsed
- * @param {string} sourceHint  Path or descriptor included in error text.
- */
 function validate(kind, parsed, sourceHint) {
   const schemaFile = KIND_TO_SCHEMA_FILE[kind];
   if (!schemaFile) {
@@ -135,8 +124,6 @@ function validate(kind, parsed, sourceHint) {
  * come out of the layout codec. The committed file carries no rollup; a
  * consumer that needs one derives it from `rows` through the kind module.
  *
- * @param {string} kind
- * @param {object} parsed A validated baseline envelope.
  * @returns {{ rows: Array<object>, kernelVersion: string }}
  */
 function shapeEnvelope(kind, parsed) {
@@ -153,8 +140,6 @@ function shapeEnvelope(kind, parsed) {
 }
 
 /**
- * @param {string} kind
- * @param {string} absolutePath
  * @returns {{ rows: Array<object>, kernelVersion: string }}
  */
 function readAndShape(kind, absolutePath) {
@@ -178,12 +163,6 @@ function readAndShape(kind, absolutePath) {
   return shapeEnvelope(kind, parsed);
 }
 
-/**
- * Kind from a `$schema` ending in `<kind>.schema.json`, or null.
- *
- * @param {unknown} schemaValue
- * @returns {string | null}
- */
 function inferKindFromSchema(schemaValue) {
   if (typeof schemaValue !== 'string') return null;
   const tail = schemaValue.split('/').pop() ?? '';
@@ -194,7 +173,6 @@ function inferKindFromSchema(schemaValue) {
 }
 
 /**
- * @param {string} kind
  * @param {{ configPath?: string, cwd?: string }} [opts]
  * @returns {{ rows: Array<object>, kernelVersion: string }}
  */
@@ -213,7 +191,6 @@ export function load(kind, opts = {}) {
 /**
  * Kind is inferred from `$schema` unless `opts.kind` is given.
  *
- * @param {string} absolutePath
  * @param {{ kind?: string }} [opts]
  * @returns {{ rows: Array<object>, kernelVersion: string }}
  */
@@ -252,9 +229,6 @@ export function loadFile(absolutePath, opts = {}) {
 /**
  * Parsed JSON with no schema check, or null on any read/parse failure: lets a
  * caller read a stamp off an envelope whose layout this code predates.
- *
- * @param {string} absolutePath
- * @returns {unknown}
  */
 export function peekFile(absolutePath) {
   try {
@@ -267,9 +241,7 @@ export function peekFile(absolutePath) {
 /**
  * {@link peekFile} at the path `load(kind, opts)` would read.
  *
- * @param {string} kind
  * @param {{ configPath?: string, cwd?: string }} [opts]
- * @returns {unknown}
  */
 export function peek(kind, opts = {}) {
   return peekFile(resolveBaselinePath(kind, opts));

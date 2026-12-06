@@ -12,16 +12,6 @@ import { acquireSweepLock } from '../.agents/scripts/lib/single-story-sweep/swee
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { hashCommandConfig } from '../.agents/scripts/lib/validation-evidence.js';
 
-/**
- * Unit tests for the extracted `runEvidenceGate` runner. Drives the runner
- * directly with stubbed `gitSpawn` / `spawnSync` / evidence store so the
- * tests exercise only the orchestration logic — no disk, no child
- * processes, no real validation-evidence file.
- *
- * Companion to tests/evidence-gate.test.js (which covers `splitOnDashDash`
- * + `parseWrapperArgs` argv shaping).
- */
-
 function makeLogger() {
   const calls = { info: [], warn: [], error: [], fatal: [] };
   return {
@@ -262,7 +252,6 @@ test('runEvidenceGate: --no-evidence path skips both shouldSkip and recordPass',
       runnerArgs: ['npm', 'run', 'lint'],
     },
     {
-      // gitSpawnFn must NOT be called when useEvidence is false; trip if it is.
       gitSpawnFn: () => {
         throw new Error('gitSpawn must not be invoked with --no-evidence');
       },
@@ -575,7 +564,7 @@ for (const status of [75, 77]) {
   });
 }
 
-// Story #5662 — the gate's lock wait streams `lock-progress` events onto the
+// The gate's lock wait streams `lock-progress` events onto the
 // claimed channel, beside the `lock-wait` outcome close already reads.
 test('runLockedSuite: emits lock-progress on the claimed channel while it waits', async () => {
   const dir = makeTempDir('mandrel-eg-progress-');
@@ -637,7 +626,6 @@ test('runLockedSuite: emits lock-progress on the claimed channel while it waits'
   }
 });
 
-// Story #5961 — the skip-branch scoped deposit.
 const SINCE = 'e'.repeat(40);
 const SCOPED_CONFIG = { project: { commands: { test: 'npm run test:all' } } };
 

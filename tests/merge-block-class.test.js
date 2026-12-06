@@ -1,6 +1,4 @@
 /**
- * tests/merge-block-class.test.js — Story #4426 (Epic #4425, slice 1).
- *
  * Table-driven coverage for the shared block-class classifier
  * (`.agents/scripts/lib/orchestration/merge-block-class.js`). Every
  * table case exercises `classifyMergeBlock` with representative
@@ -35,8 +33,7 @@ const BLOCK_CLASSES = Object.freeze([
 ]);
 
 // Valid attributions emitted directly by their phases, never by the
-// classifier: predicate-refused (Story #4472), the advisory-gate pair
-// (Stories #5096 / #5266) and the REST merge-queue refusal.
+// classifier.
 const DIRECT_ONLY_CLASSES = Object.freeze([
   'predicate-refused',
   'advisory-gate-red',
@@ -119,8 +116,7 @@ describe('merge-block-class (Story #4426)', () => {
       // Protected-branch steady state: GitHub reports BLOCKED for the
       // entire time required checks run, so a budget exhaustion with
       // positive checks-in-flight evidence MUST classify as the timeout
-      // (headless budget extension), never human-required. Regression
-      // pin for the classifier-ordering fix.
+      // (headless budget extension), never human-required.
       name: 'budget exhausted with BLOCKED merge state and checks still pending → checks-pending-timeout',
       input: {
         prProbe: { mergeStateStatus: 'BLOCKED', checksStatus: 'pending' },
@@ -170,17 +166,12 @@ describe('merge-block-class (Story #4426)', () => {
       expected: 'api-race-other',
     },
     {
-      // Story #4543 — a red required check is definitive, so it outranks the
-      // budget branch entirely. This case previously fell through to the
-      // `api-race-other` fallback, which told the operator nothing about the
-      // failing check actually blocking them.
+      // a red required check is definitive, so it outranks the
+      // budget branch entirely.
       //
       // `mergeStateStatus: BLOCKED` is what makes the red check REQUIRED:
       // GitHub gates the merge on it. Without that, a red check is not
       // evidence the merge is blocked at all (see the UNSTABLE cases below).
-      // Story #4695 additionally requires HEAD-ANCHORED evidence of a
-      // genuinely failed run with none in flight — the raw rollup `failure`
-      // alone (which counts cancelled superseded runs) no longer suffices.
       name: 'budget exhausted with a genuinely red required check (evidence) → checks-failed',
       input: {
         prProbe: {
@@ -196,12 +187,11 @@ describe('merge-block-class (Story #4426)', () => {
       expected: 'checks-failed',
     },
     {
-      // Story #4695 AC-1 — the false-positive shape. Rollup reads `failure`
+      // the false-positive shape. Rollup reads `failure`
       // (a cancelled superseded run) and `mergeStateStatus: BLOCKED`, but a
       // required run is still queued/in_progress on the head. This is the
       // protected-branch PENDING steady state — NOT a red required check — so
-      // it must NOT classify `checks-failed`. Without the head-anchored gate
-      // this hard-blocked Stories whose PRs merged untouched.
+      // it must NOT classify `checks-failed`.
       name: 'red rollup + BLOCKED but a required run still in flight → NOT checks-failed',
       input: {
         prProbe: {
@@ -216,7 +206,7 @@ describe('merge-block-class (Story #4426)', () => {
       expected: 'api-race-other',
     },
     {
-      // Story #5415 — attributed evidence: a non-required red while required
+      // attributed evidence: a non-required red while required
       // runs are still going is pending, not a human gate.
       name: 'attributed: non-required red, required run in flight → NOT checks-failed',
       input: {
@@ -235,7 +225,7 @@ describe('merge-block-class (Story #4426)', () => {
       expected: 'checks-pending-timeout',
     },
     {
-      // Story #5415 AC-5 — a required red with unrelated runs still going is
+      // a required red with unrelated runs still going is
       // checks-failed, agreeing with the merge wait's fail-fast.
       name: 'attributed: required red, unrelated run in flight → checks-failed',
       input: {
@@ -253,7 +243,7 @@ describe('merge-block-class (Story #4426)', () => {
       expected: 'checks-failed',
     },
     {
-      // Story #4695 AC-2 — a genuine red required check (a run concluded
+      // a genuine red required check (a run concluded
       // failure, none in flight) still classifies `checks-failed`, even with
       // no budget signal at all (the first evidence-bearing probe).
       name: 'genuinely red required check, none in flight, no budget → checks-failed',
@@ -297,10 +287,7 @@ describe('merge-block-class (Story #4426)', () => {
     },
     {
       // The same red check on a protected base, where GitHub also reports
-      // BLOCKED. Without the dedicated class this classified as
-      // branch-protection-human-required and sent the operator to inspect
-      // rules that were working correctly. Story #4695 carries the
-      // head-anchored evidence that makes it genuinely red.
+      // BLOCKED.
       name: 'genuinely red required check on a protected base → checks-failed, not branch-protection',
       input: {
         prProbe: {
@@ -442,9 +429,6 @@ describe('merge-block-class (Story #4426)', () => {
 });
 
 describe('head-anchored required-check gating (Story #4695)', () => {
-  // AC-1: the false-positive shape — a red rollup + BLOCKED while a required
-  // run is still in flight — must NOT classify checks-failed. Pinned here as a
-  // standalone assertion in addition to the table case above.
   it('AC-1: a red rollup with a required run still in flight is NOT checks-failed', () => {
     const verdict = classifyMergeBlock({
       prProbe: {
@@ -463,9 +447,6 @@ describe('head-anchored required-check gating (Story #4695)', () => {
     );
   });
 
-  // AC-2: a genuine red required check (a run concluded failure, none in
-  // flight) still classifies checks-failed on the first evidence-bearing
-  // probe — no budget signal required.
   it('AC-2: a genuinely red required check with none in flight is checks-failed', () => {
     const verdict = classifyMergeBlock({
       prProbe: {
@@ -491,13 +472,10 @@ describe('head-anchored required-check gating (Story #4695)', () => {
     assert.notEqual(verdict.blockClass, 'checks-failed');
   });
 
-  // Story #4710 AC-4: the rollup evidence cannot prove required-ness (`gh`'s
+  // the rollup evidence cannot prove required-ness (`gh`'s
   // projection has no `isRequired`), so when the probe carries a competing
   // explanation for the BLOCKED merge state — a missing required review —
-  // the human-required verdict wins over checks-failed. Before this gate, a
-  // red *optional* check beside `reviewDecision: 'REVIEW_REQUIRED'` fail-
-  // fasted as checks-failed and sent the operator to fix a check that was
-  // never gating the merge.
+  // the human-required verdict wins over checks-failed.
   it('AC-4 (Story #4710): a red check beside a missing required review classifies human-required, not checks-failed', () => {
     const verdict = classifyMergeBlock({
       prProbe: {

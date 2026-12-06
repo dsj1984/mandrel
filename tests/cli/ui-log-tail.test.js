@@ -1,4 +1,4 @@
-// tests/cli/ui-log-tail.test.js — the Story detail's log tail: read only
+// the Story detail's log tail: read only
 // inside the dispatch directory, bounded, one readable line per event.
 
 import assert from 'node:assert/strict';

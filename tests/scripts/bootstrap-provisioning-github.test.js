@@ -58,8 +58,7 @@ function makeTmpDir() {
 
 // Env with every `GIT_*` variable dropped. Under a husky pre-push from a
 // linked worktree, git exports GIT_DIR pointing at the shared main gitdir —
-// git under that env acts on the MAIN checkout instead of the fixture
-// (#4580).
+// git under that env acts on the MAIN checkout instead of the fixture.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -169,7 +168,6 @@ describe('provisionResources — repo provisioning (gh repo create)', () => {
     );
     assert.equal(res.ok, false);
     assert.equal(res.exit, 1);
-    // The pipeline halted at repo create — project create never fired.
     assert.equal(callsFor(exec, 'project create').length, 0);
   });
 });
@@ -196,7 +194,6 @@ describe('provisionResources — project provisioning (gh project create)', () =
     const res = await provisionResources(state, { exec });
 
     assert.equal(res.ok, true);
-    // The typed name was rewritten to the assigned numeric id.
     assert.equal(state.answers.projectNumber, '12');
     // newProject was flipped off so downstream treats it as existing.
     assert.equal(state.creation.newProject, false);
@@ -278,7 +275,6 @@ describe('ID threading — created project number reaches the github config (no-
       answers: { ...ANSWERS, projectNumber: 'Roadmap' },
     };
 
-    // Provision (captures the assigned number) then persist it.
     await provisionResources(state, { exec });
     const persist = persistProjectNumber(state);
 
@@ -289,7 +285,6 @@ describe('ID threading — created project number reaches the github config (no-
     // The created board number (12) is now the stored source of truth the
     // downstream GitHub bootstrap reads — so no second board is created.
     assert.equal(written.github.projectNumber, 12);
-    // Exactly one project create fired across the whole run — no duplicate.
     assert.equal(callsFor(exec, 'project create').length, 1);
   });
 });
@@ -320,12 +315,9 @@ describe('dedupe — typed name matching an existing board adopts it (no duplica
     const res = await provisionResources(state, { exec });
 
     assert.equal(res.ok, true);
-    // Adopted the matching board's number instead of minting a new one.
     assert.equal(state.answers.projectNumber, '7');
     assert.equal(state.creation.newProject, false);
-    // Zero `gh project create` calls — the dedupe short-circuited it.
     assert.equal(callsFor(exec, 'project create').length, 0);
-    // The adopted number flows to link.
     const links = callsFor(exec, 'project link');
     assert.equal(links.length, 1);
     assert.ok(links[0].includes('7'));
@@ -431,17 +423,14 @@ describe('idempotent re-run — two consecutive --assume-yes provisioning passes
       answers: { ...ANSWERS, projectNumber: 'Roadmap' },
     });
 
-    // Pass 1 — board does not exist yet → create.
     const first = makeState();
     await provisionResources(first, { exec });
     assert.equal(first.answers.projectNumber, '100');
 
-    // Pass 2 — same typed name → dedupe adopts the board pass 1 created.
     const second = makeState();
     await provisionResources(second, { exec });
     assert.equal(second.answers.projectNumber, '100');
 
-    // Exactly one board exists and exactly one create ran across both passes.
     assert.equal(boards.length, 1);
     assert.equal(callsFor(exec, 'project create').length, 1);
   });
@@ -475,7 +464,6 @@ describe('dry-run-safe — no provisioning mutations under --dry-run', () => {
       { exec },
     );
     assert.equal(res.ok, true);
-    // No gh call of any kind reached the fake.
     assert.equal(exec.calls.length, 0);
     // Local git WAS still provisioned (the skip-github guard only blocks gh).
     assert.equal(git(['rev-parse', '--verify', 'HEAD'], dir).status, 0);

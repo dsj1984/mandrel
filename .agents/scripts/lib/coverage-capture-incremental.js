@@ -67,7 +67,6 @@ function announceCapture({ scopedFiles, crap, detail, logger }) {
  *   readHeadCommitImpl?: Function,
  *   logger: { info: Function, warn: Function, error: Function },
  * }} opts
- * @returns {Promise<number | null>}
  */
 export async function tryIncrementalCapture(opts) {
   const { crap, args, getChangedFilesImpl, logger } = opts;

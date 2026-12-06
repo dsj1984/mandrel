@@ -1,13 +1,4 @@
 /**
- * tests/lib/feedback-loop/graduator-core.test.js — Story #3845
- *
- * Unit tests for the shared graduator core extracted in Story #3845. The
- * audit-results and code-review graduators are now thin shells over this
- * module; these tests pin the shared mechanism directly (the spawn
- * helper's error envelope, the path/idempotency probes, the filer, the
- * toggle factory, and the parametrized `graduate()` walk with an injected
- * parser + body builder).
- *
  * The gh/git child processes are stubbed via the `spawnImpl` seam; no real
  * network, git, or filesystem access occurs.
  */
@@ -95,9 +86,8 @@ describe('runChild', () => {
 });
 
 describe('makeIsAutoFileEnabled', () => {
-  // Story #5341 inverted the default: the auto-filers are opt-in, so an
-  // unset toggle reads as OFF. The key-binding half of the contract is what
-  // is unchanged, and it is the half that has actually broken before — a
+  // The auto-filers are opt-in, so an
+  // unset toggle reads as OFF. A
   // reader that answered to any sibling key would silently enable a filer
   // nobody asked for.
   it('binds to the supplied toggle key and defaults to false', () => {
@@ -112,7 +102,6 @@ describe('makeIsAutoFileEnabled', () => {
       reader({ delivery: { feedbackLoop: { myToggle: false } } }),
       false,
     );
-    // A different key must not enable it.
     assert.equal(
       reader({ delivery: { feedbackLoop: { otherToggle: true } } }),
       false,
@@ -213,17 +202,10 @@ describe('createFollowUpIssue', () => {
   });
 });
 
-/**
- * The pre-parsed findings every walk below files. Story #5003 made this the
- * ONLY source: the structured-comment read/parse limb (`spec.parseFindings`,
- * `spec.commentMarker`, `provider.getTicketComments`) went with the Epic-era
- * audit-results graduator.
- */
 const FINDINGS = () => [
   { severity: 'low', path: 'src/x.js', summary: 'FIND', index: 0 },
 ];
 
-/** Minimal spec for the parametrized graduate() walk. */
 function makeSpec(overrides = {}) {
   return {
     fnName: 'testGraduate',
@@ -267,10 +249,7 @@ describe('graduate (parametrized walk)', () => {
     assert.equal(called, false, 'nothing spawns when toggled off');
   });
 
-  // Story #5341 — the two guards below used to be reached incidentally, by
-  // real callers that passed `config: {}` and fell through a default-ON
-  // toggle. With the toggle opt-in those callers stop at `toggle-disabled`,
-  // so the guards need asking for directly. They are worth asking for: each
+  // Each
   // returns an `errors[]` envelope rather than throwing, and a silent
   // regression to a throw would take the close down with it.
   it('rejects a missing or invalid epicId without throwing', async () => {
@@ -315,9 +294,6 @@ describe('graduate (parametrized walk)', () => {
     }
   });
 
-  // Story #5003 — findings[] is now the only source. A caller that omits it
-  // short-circuits into errors[] rather than silently filing nothing, which
-  // is what the deleted structured-comment limb would have degraded to.
   it('short-circuits into errors[] when findings[] is absent', async () => {
     const env = await graduate({
       epicId: 1,
@@ -349,7 +325,7 @@ describe('graduate (parametrized walk)', () => {
     assert.equal(env.filed[0].path, 'src/x.js');
     assert.equal(env.filed[0].url, 'https://x/issues/1');
     // The injected builder body must have been threaded through. Match
-    // `issue create` specifically: since Story #4828 the walk also spawns
+    // `issue create` specifically: the walk also spawns
     // `gh label create` for a label the repo does not carry yet, and both
     // share `create` at args[1].
     const createCall = spawnImpl.calls.find(
@@ -388,9 +364,7 @@ describe('graduate (parametrized walk)', () => {
   });
 
   it('skips a framework finding as `unroutable` rather than filing it locally', async () => {
-    // Story #5300 — the retired `frameworkRepo ? frameworkRepo : currentRepo`
-    // fallback filed framework-owned work into the CONSUMER's tracker when
-    // the key was unset. With no framework bucket the finding must be named
+    // With no framework bucket the finding must be named
     // and deferred, never re-pointed at whatever repo the run stands in.
     const provider = {
       postComment: async () => {},
@@ -429,9 +403,7 @@ describe('graduate (parametrized walk)', () => {
   it('never throws — a failing cross-repo comment upsert lands in errors[]', async () => {
     // `persistCrossRepoDeferred` upserts through the ticketing helper, which
     // reads the existing comments first. A provider that faults there is the
-    // failure this asserts degrades into errors[] rather than throwing —
-    // Story #5003 removed the up-front `getTicketComments` precondition, so
-    // this is now the walk's only provider-fault path.
+    // failure this asserts degrades into errors[] rather than throwing.
     const provider = {
       postComment: async () => {},
       getTicketComments: async () => {
@@ -456,7 +428,7 @@ describe('graduate (parametrized walk)', () => {
 });
 
 /**
- * Story #4657 — the idempotency probe repair. The wrapped `<!-- … -->`
+ * The wrapped `<!-- … -->`
  * marker form never matched the search index; these pin the delimiter
  * normalization (via the exported `probeMarkerExists` seam), the strong-read
  * confirmation on the would-file path, and the preserved degrade-toward-
@@ -484,7 +456,6 @@ describe('probeMarkerExists — query normalization (AC-1)', () => {
         `no search arg carries comment delimiters: ${arg}`,
       );
     }
-    // And the query is the bare marker text the index actually matches.
     assert.ok(
       searchCall.args.includes('retro-proposal-followup: epic-1-abc'),
       'the undelimited marker text is the query',
@@ -495,7 +466,6 @@ describe('probeMarkerExists — query normalization (AC-1)', () => {
 describe('graduate — dedup dispatch (Story #4657)', () => {
   const currentRepo = { owner: 'o', repo: 'r' };
 
-  // The content marker the minimal spec embeds, in wrapped form.
   const wrappedMarker = (epicId, index) => `<!-- f-${epicId}-${index} -->`;
 
   it('AC-2: identifies the marker via the undelimited search query', async () => {
@@ -519,10 +489,8 @@ describe('graduate — dedup dispatch (Story #4657)', () => {
     });
     assert.equal(env.filed.length, 0, 'no filing when already present');
     assert.equal(env.skipped[0]?.reason, 'already-filed');
-    // The search query carried no delimiters.
     const searchCall = spawnImpl.calls.find((c) => c.args[0] === 'search');
     assert.equal(searchCall.args[2], 'f-42-0');
-    // No create was attempted.
     assert.ok(!spawnImpl.calls.some((c) => c.args[1] === 'create'));
   });
 
@@ -606,7 +574,7 @@ describe('graduate — dedup dispatch (Story #4657)', () => {
   it('AC-5: the strong read runs only on the would-file path', async () => {
     const provider = {};
     // Search already reports a match → no gh issue list spawn. The match
-    // carries no `state`, which since Story #4837 is deliberately NOT read as
+    // carries no `state`, which is deliberately NOT read as
     // open: an unknown state never authorizes an edit, so this stays a skip.
     const spawnImpl = makeSpawnStub({
       git: () => ({ code: 0 }),
@@ -632,7 +600,6 @@ describe('graduate — dedup dispatch (Story #4657)', () => {
 
   it('AC-7: an undecidable probe still files rather than swallowing', async () => {
     const provider = {};
-    // Both read probes error; only the create succeeds.
     const spawnImpl = makeSpawnStub({
       git: () => ({ code: 0 }),
       ghSearch: () => {
@@ -658,8 +625,6 @@ describe('graduate — dedup dispatch (Story #4657)', () => {
 });
 
 /**
- * Story #4837 — a recurrence updates the issue it already filed.
- *
  * Dedup used to mean "do not file a second issue this run". With an
  * anchor-free identity it means one issue per finding over time, so the
  * loop's job on every subsequent sighting is to keep that issue current
@@ -671,7 +636,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
   const provider = {};
 
   it('edits the existing open issue in place and never creates a second one', async () => {
-    // Arrange — the search index already holds an OPEN follow-up.
     const spawnImpl = makeSpawnStub({
       git: () => ({ code: 0 }),
       ghSearch: () => ({
@@ -684,7 +648,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       ghEdit: () => ({ stdout: 'https://x/issues/4836\n', code: 0 }),
     });
 
-    // Act.
     const env = await graduate({
       epicId: 42,
       findings: FINDINGS(),
@@ -695,7 +658,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       spec: makeSpec(),
     });
 
-    // Assert — one live write, and it was an edit of #4836.
     assert.equal(env.filed.length, 1);
     assert.equal(env.filed[0].action, 'updated');
     assert.equal(env.filed[0].issueNumber, 4836);
@@ -720,7 +682,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
   });
 
   it('leaves a CLOSED follow-up alone — decided is not reopened, nor re-filed', async () => {
-    // Arrange — the only match is closed (the #4833/#4834 shape).
     const spawnImpl = makeSpawnStub({
       git: () => ({ code: 0 }),
       ghSearch: () => ({
@@ -731,7 +692,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       }),
     });
 
-    // Act.
     const env = await graduate({
       epicId: 42,
       findings: FINDINGS(),
@@ -742,7 +702,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       spec: makeSpec(),
     });
 
-    // Assert — nothing was written at all.
     assert.equal(env.filed.length, 0);
     assert.equal(env.skipped[0]?.reason, 'already-filed');
     assert.ok(
@@ -773,7 +732,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       }),
     });
 
-    // Act.
     const env = await graduate({
       epicId: 42,
       findings: FINDINGS(),
@@ -784,7 +742,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       spec: makeSpec(),
     });
 
-    // Assert.
     assert.equal(env.filed.length, 1);
     assert.equal(env.filed[0].action, 'updated');
     assert.equal(env.filed[0].issueNumber, 51);
@@ -814,7 +771,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       }),
     });
 
-    // Act.
     const env = await graduate({
       epicId: 42,
       findings: FINDINGS(),
@@ -830,7 +786,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
       }),
     });
 
-    // Assert.
     assert.equal(env.filed[0]?.issueNumber, 88);
     assert.ok(
       !spawnImpl.calls.some(
@@ -866,14 +821,6 @@ describe('graduate — recurrence updates the open follow-up (Story #4837)', () 
 });
 
 /**
- * Story #4837 — the blast-radius guard.
- *
- * Issues #4833 and #4834 were created against the live `dsj1984/mandrel`
- * tracker by a development run of this walk, from fixture findings anchored
- * to `epic-101` / `epic-777`. Nothing distinguished that from a real close,
- * so the only thing between a test and the production tracker was the author
- * remembering to stub `spawnImpl`.
- *
  * Every case below is a REFUSAL case, deliberately: a test asserting that a
  * production-shaped context is allowed would, if the guard were wrong, be
  * the very live call this Story exists to prevent. The allow path is covered
@@ -889,7 +836,6 @@ describe('graduate — live-API guard fails closed (Story #4837)', () => {
   const currentRepo = { owner: 'o', repo: 'r' };
   const provider = {};
 
-  /** Run the walk with NO injected spawn seam. */
   const walkWithoutSeam = (overrides) =>
     graduate({
       epicId: 42,

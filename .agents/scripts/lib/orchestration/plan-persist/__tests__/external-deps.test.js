@@ -1,5 +1,5 @@
 /**
- * external-deps.test.js — cross-plan `depends_on` refs (Story #5155).
+ * external-deps.test.js — cross-plan `depends_on` refs.
  *
  * A `#<id>` entry names a blocker that already exists on the tracker. The
  * refusals below all run **before any create**, which is the point: an

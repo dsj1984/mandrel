@@ -1,5 +1,3 @@
-// tests/lib/worktree/git-hooks-commit.integration.test.js
-//
 // The regression test for the defect itself: a commit made from a LINKED
 // WORKTREE must be subject to commitlint.
 //
@@ -31,8 +29,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 // Strip every GIT_* var so the fixture's cwd wins: when this suite itself runs
 // under a git hook, the parent git exports GIT_DIR / GIT_INDEX_FILE, which
 // override execFileSync's `cwd` and would silently retarget the fixture at the
-// real repository. That failure mode is exactly what this Story makes possible
-// by making hooks fire during delivery, so it is guarded here first.
+// real repository.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -54,7 +51,6 @@ function git(cwd, ...args) {
   });
 }
 
-/** Attempt a commit, returning the raw result instead of throwing. */
 function tryCommit(cwd, subject) {
   return spawnSync('git', ['commit', '--allow-empty', '-m', subject], {
     cwd,
@@ -130,8 +126,7 @@ function seedFixture() {
   fs.writeFileSync(path.join(shim, '.gitignore'), '*\n');
 
   // Rules inline rather than `extends`, so the fixture needs no module
-  // resolution of its own. 100 mirrors config-conventional's default, which is
-  // the limit the two unvalidated Story #4936 commits broke.
+  // resolution of its own. 100 mirrors config-conventional's default.
   fs.writeFileSync(
     path.join(main, 'package.json'),
     `${JSON.stringify({ name: 'hooks-fixture', private: true, type: 'module' }, null, 2)}\n`,
@@ -180,11 +175,9 @@ test('a commit made from a linked worktree is subject to commitlint', {
   assert.notEqual(headSha(worktree), before, 'control: HEAD should have moved');
   git(worktree, 'reset', '--hard', before);
 
-  // The fix.
   const result = materializeGitHooks({ repoRoot: main, worktree });
   assert.equal(result.action, 'materialized');
 
-  // THE ASSERTION THIS STORY EXISTS FOR.
   const guarded = tryCommit(worktree, OVERLONG_SUBJECT);
   assert.notEqual(
     guarded.status,

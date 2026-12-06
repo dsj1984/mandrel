@@ -165,8 +165,6 @@ export async function recordPlanInvocation(meta, fn) {
 /**
  * Read the active ledger generation; malformed lines are counted, not thrown.
  *
- * @param {number|null} epicId
- * @param {object} [config]
  * @returns {Promise<{ entries: object[], malformedLines: number, missing: boolean }>}
  */
 export async function readPlanMetrics(epicId, config) {
@@ -200,10 +198,6 @@ export async function readPlanMetrics(epicId, config) {
   return { entries, malformedLines, missing: false };
 }
 
-/**
- * @param {object} entry
- * @returns {string|null}
- */
 function recordTimestamp(entry) {
   const stamp = typeof entry?.kind === 'string' ? entry.at : entry?.startedAt;
   return typeof stamp === 'string' ? stamp : null;
@@ -315,7 +309,6 @@ function spanBetween(first, last) {
 
 /**
  * @param {ReturnType<typeof summarizePlanMetrics>} summary
- * @returns {string}
  */
 export function renderPlanMetricsSummaryLine(summary) {
   if (!summary) return 'plan-metrics: no invocations recorded';
@@ -344,9 +337,6 @@ export function renderPlanMetricsSummaryLine(summary) {
 
 /**
  * `45s`, `12m 3s`, `2h 5m`.
- *
- * @param {number} ms
- * @returns {string}
  */
 function formatSpan(ms) {
   const totalSeconds = Math.round(ms / 1000);

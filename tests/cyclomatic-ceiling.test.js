@@ -1,17 +1,3 @@
-// tests/cyclomatic-ceiling.test.js
-//
-// Story #4923 — `delivery.quality.codingGuardrails.cyclomaticMustFix` shipped
-// schema-validated, bootstrap-defaulted and resolver-resolved, and was then
-// read by nothing: `.agents/workflows/helpers/code-quality-guardrails.md`
-// promised "the close-validation chain refuses the merge" over a value with no
-// consumer. `check-cyclomatic.js` is that consumer.
-//
-// Story #5313 retired the config key: the enforced ceiling is the fixed
-// `CYCLOMATIC_CEILING` (12), so a consumer cannot bound this gate by tuning a
-// number. The assertions below pin that a c=13 function fails the gate, a
-// c=12 one passes, and a leftover `cyclomaticMustFix` in a config tunes
-// nothing.
-
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -344,8 +330,6 @@ describe('check-cyclomatic.js enforces the fixed ceiling of 12', () => {
     mkdirSync(path.join(root, 'baselines'), { recursive: true });
     await captureRun(root, ['--update']);
 
-    // The "new or changed code" case the AC names: the baselined breach is
-    // forgiven, the one this change introduces is not.
     writeFileSync(
       path.join(root, 'src', 'added.js'),
       branchySource('addedLater', 14),

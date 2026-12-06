@@ -1,5 +1,3 @@
-// tests/scripts/single-story-init-checklist.test.js — Story #5518.
-//
 // The footprint-matched write-time checklist reaches every delivery path:
 // `single-story-init.js` builds it from the Story body and returns its path
 // in the init envelope (so a one-Story inline run gets it too), and a

@@ -1,4 +1,3 @@
-// tests/cli/partition.test.js
 /**
  * Invariant test: enforces the lifecycle/runtime partition boundary.
  *
@@ -8,19 +7,6 @@
  * CLI subcommands — must NOT be wired into agent-facing surfaces such as
  * `.claude/settings.json` hooks via their bare `.agents/scripts/<name>`
  * path.
- *
- * Story #4527/#4530: this test originally checked only the
- * `UserPromptSubmit` hook, which has since been removed (it re-ran
- * `mandrel sync-commands` on every prompt, racing the harness's own read of
- * `.claude/commands/` mid-slash-command-expansion, and reported "0 file(s)
- * synced" on effectively every invocation — the real sync points already
- * cover every case: `prepare` on install, `mandrel sync`/`update` on
- * upgrade, doctor's `commands-in-sync`/`agents-in-sync` on hand-edits). The
- * invariant itself outlives that one hook: no hook event anywhere in
- * `.claude/settings.json` may bare-invoke a lifecycle script. This scans
- * every hook event (`PreToolUse`, `PostToolUse`, and any future addition),
- * not one specific key, so the check survives future hook wiring changes
- * the way the retired narrow version did not.
  */
 
 import assert from 'node:assert/strict';
@@ -43,14 +29,6 @@ const LIFECYCLE_SCRIPT_BASENAMES = [
   'sync-claude-agents.js',
 ];
 
-/**
- * Collect every `command` string from every hook event in `settings.hooks`
- * (`PreToolUse`, `PostToolUse`, `UserPromptSubmit`, or any future addition)
- * — not just one specific event key.
- *
- * @param {object} settings
- * @returns {string[]}
- */
 function getAllHookCommands(settings) {
   const hooks = settings?.hooks ?? {};
   const commands = [];

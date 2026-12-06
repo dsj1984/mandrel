@@ -63,11 +63,6 @@ const HELP = [
 ].join('\n');
 
 /**
- * Parse the CLI argv slice (i.e. argv without the leading node/script
- * elements). Exported for direct unit testing — keeps the parse pure so
- * tests can drive it without spawning a subprocess.
- *
- * @param {string[]} argv
  * @returns {{ scope: string, failOnBlocker: boolean, json: boolean }}
  */
 export function parseArgs(argv) {
@@ -113,17 +108,7 @@ export function parseArgs(argv) {
 }
 
 /**
- * Render a list of findings as a fixed-width plain-text table. The column
- * order is the same one the README documents and the tests pin:
- * `id`, `severity`, `scope`, `summary`, `fix command`.
- *
- * An empty findings list renders as a single-line `(no findings)` marker
- * underneath the column header, so the output shape is stable across the
- * clean-state and dirty-state cases — operators see the same columns
- * either way.
- *
  * @param {Array<import('./lib/checks/index.js').Finding>} findings
- * @returns {string}
  */
 export function renderTable(findings) {
   const headers = ['id', 'severity', 'scope', 'summary', 'fix command'];
@@ -150,19 +135,11 @@ export function renderTable(findings) {
 }
 
 /**
- * Programmatic entry point. Exported so tests can call it directly and
- * inspect the return shape without spawning a subprocess.
- *
- * @param {object} [opts]
- * @param {string[]} [opts.argv]   Defaults to `process.argv.slice(2)`.
- * @param {string} [opts.cwd]      Defaults to `process.cwd()`.
  * @param {(line: string) => void} [opts.stdout]
  *   Defaults to a `process.stdout.write` wrapper that appends a newline.
  * @param {Array<import('./lib/checks/index.js').Check>} [opts.registry]
  *   Optional pre-loaded registry — tests pass fixture checks. When omitted
  *   the runner discovers checks from the default `lib/checks/` directory.
- * @param {string} [opts.dir]      Override the discovery dir for the
- *   default registry path. Forwarded to `loadRegistry()`.
  * @returns {Promise<{ exitCode: number, findings: object[], scope: string }>}
  */
 export async function runDiagnose({
@@ -202,18 +179,6 @@ export async function runDiagnose({
 }
 
 /**
- * Classify a caught error from `runDiagnose` into a side-effect-free
- * response envelope. Returns one of:
- *
- *   - `{ kind: 'help', text }`  — user passed `--help` / `-h`.
- *   - `{ kind: 'error', text, exitCode }` — every other thrown shape.
- *
- * Extracted from `main` so the CLI's terminal branch (which `main`
- * exercises) stays straight-line and so the help-vs-error guard cascade
- * is testable without spawning the CLI or stubbing `process.exit`. The
- * caller owns the actual stdout/stderr write and exit.
- *
- * @param {unknown} err
  * @returns {{kind: 'help', text: string} | {kind: 'error', text: string, exitCode: number}}
  */
 export function validateDiagnoseArgs(err) {

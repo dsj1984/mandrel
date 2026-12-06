@@ -24,9 +24,7 @@ function repairEntry(entry, cwd) {
  * A string body is parsed later, so its bullet must match the top-level
  * entry or the contract sync refuses the mismatch.
  *
- * @param {string} body
  * @param {Map<string, string>} rewrites
- * @returns {string}
  */
 function repairStringBody(body, rewrites) {
   return body
@@ -84,7 +82,6 @@ export function addModuleMockFlags(tickets, { cwd }) {
 
 /**
  * @param {{ slug: string, from: string, to: string }} repair
- * @returns {string}
  */
 export function renderVerifyFlagRepair({ slug, from, to }) {
   return `Story "${slug}": verify[] entry "${from}" runs a mock.module test file — rewritten to "${to}" so it passes as written.`;

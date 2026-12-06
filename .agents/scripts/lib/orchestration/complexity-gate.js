@@ -18,16 +18,12 @@ import { deriveChangeLevel } from './review-depth.js';
 // a measurement. Size is bounded only by the diff backstop
 // (`light-suitability.checkLightDiffBackstop`); the rules here read paths.
 
-/** Paths that are schema migrations rather than ordinary source. */
 const MIGRATION_PATH_RE =
   /(?:^|\/)(?:migrations?|migrate)(?:\/|$)|\.sql$|(?:^|\/)schema\.(?:prisma|rb)$/i;
 
 /**
  * A migration plus the code that reads through it is epic scope: the
  * ordering is the design work.
- *
- * @param {string[]} paths
- * @returns {boolean}
  */
 function spansMigrationAndConsumers(paths) {
   const migrations = paths.filter((p) => MIGRATION_PATH_RE.test(String(p)));
@@ -74,7 +70,6 @@ const RISK_RULES = Object.freeze([
 ]);
 
 /**
- * @param {object} shape
  * @returns {{ code: string, reason: string }|null}
  */
 function firstRiskViolation(shape) {
@@ -88,9 +83,6 @@ function firstRiskViolation(shape) {
 
 /**
  * Count enumerated lines (`- `, `* `, `1. `) in a seed.
- *
- * @param {string} text
- * @returns {number}
  */
 function countSeedArtifacts(text) {
   if (typeof text !== 'string' || text.length === 0) return 0;
@@ -105,7 +97,6 @@ const MAX_PREDICTED_PATHS = 50;
 /**
  * Path-like tokens (a `/` plus a dotted extension) in a seed.
  *
- * @param {string} text
  * @returns {string[]} Deduplicated, in order of first appearance.
  */
 function extractPredictedPaths(text) {
@@ -183,10 +174,6 @@ export function buildComplexitySignals({
 
 /**
  * @param {'lite'|'full'} route
- * @param {string|null} code
- * @param {string} reason
- * @param {object|null} [shape]
- * @returns {object}
  */
 function decide(route, code, reason, shape = null) {
   return { route, reasons: [reason], code, shape };
@@ -196,7 +183,6 @@ function decide(route, code, reason, shape = null) {
  * Read the footprint into path entries, or a shape-less rejection when it
  * cannot be read.
  *
- * @param {unknown} changes
  * @returns {{ entries: Array<{ path: string, isGlob?: boolean }>|null, rejection: object|null }}
  */
 function readFootprintEntries(changes) {
@@ -228,8 +214,6 @@ function readFootprintEntries(changes) {
  * A glob footprint has unknowable width; `null` when judgeable.
  *
  * @param {Array<{ isGlob?: boolean }>} entries
- * @param {object} shape
- * @returns {object|null}
  */
 function unjudgeableFootprintRejection(entries, shape) {
   if (entries.some((e) => e.isGlob)) {
@@ -349,8 +333,6 @@ export function resolveStoryDispatchMode({
 }
 
 /**
- * @param {unknown} priorBlocks
- * @param {unknown} roleScopedAgents
  * @returns {{ mode: 'inline'|'subagent', reasons: string[] }}
  */
 function singleStoryDispatch(priorBlocks, roleScopedAgents) {
@@ -359,11 +341,6 @@ function singleStoryDispatch(priorBlocks, roleScopedAgents) {
     : inlineDispatch();
 }
 
-/**
- * @param {unknown} priorBlocks
- * @param {unknown} roleScopedAgents
- * @returns {boolean}
- */
 function isResumeDispatch(priorBlocks, roleScopedAgents) {
   return roleScopedAgents === true && Number(priorBlocks) >= 1;
 }
@@ -389,7 +366,6 @@ function multiStoryDispatch() {
 }
 
 /**
- * @param {number} priorBlocks
  * @returns {{ mode: 'subagent', reasons: string[] }}
  */
 function resumeDispatch(priorBlocks) {

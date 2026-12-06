@@ -13,7 +13,6 @@ import { buildDispatchChecklist } from './dispatch-checklist.js';
  * `changes[]` + `references[]` off the Story body; an unparseable body is an
  * empty footprint.
  *
- * @param {string} body
  * @returns {{ changes: unknown[], references: unknown[] }}
  */
 function footprintOf(body) {
@@ -33,10 +32,6 @@ function footprintOf(body) {
  * Never throws: a builder failure costs the checklist (`checklistPath: null`),
  * never the caller.
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {string} [args.body]
- * @param {object} [args.config]
  * @param {(tag: string, msg: string) => void} [args.progress]
  * @param {typeof buildDispatchChecklist} [args.buildChecklistFn]
  * @returns {{ checklistPath: string|null }}

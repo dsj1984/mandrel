@@ -26,7 +26,6 @@ import { Logger } from './lib/Logger.js';
  * baseline differs from a missing one.
  */
 
-/** `runAsCli` answers `--help` before `main`, so a usage probe never writes. */
 const USAGE = {
   invocation:
     'node .agents/scripts/update-crap-baseline.js [--baseline <path>] [--coverage <path>] [--full-scope | --diff-scope <ref>] [--seat-missing]',
@@ -81,7 +80,6 @@ async function main() {
   logRefresh(result, options.absBaselinePath);
 }
 
-/** An ahead baseline was left untouched; otherwise report the write. */
 function logRefresh(result, baselinePath) {
   if (result.ahead) {
     Logger.info(result.ahead.message);

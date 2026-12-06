@@ -1,11 +1,6 @@
 /**
- * plan-navigation.js — navigability helpers for `plan-reachability.js`.
- */
-
-/**
  * Opt-in: no `planning.navigation.routeGlobs` means a silent no-op.
  *
- * @param {object} config Resolved `.agentrc.json`.
  * @returns {{ routeGlobs: string[], navRegistry: string[] }}
  */
 export function resolveNavConfig(config) {
@@ -23,9 +18,6 @@ export function resolveNavConfig(config) {
 /**
  * `**` any depth, `*` any non-separator run, `?` one non-separator char;
  * everything else literal.
- *
- * @param {string} glob
- * @returns {RegExp}
  */
 export function globToRegExp(glob) {
   // Collapse `**/**` and `***` to `**`: adjacent `.*` runs backtrack
@@ -55,9 +47,6 @@ export function globToRegExp(glob) {
 /**
  * Paths a Story declares: `"path": "…"` change descriptors plus path-like
  * inline code spans.
- *
- * @param {string} body
- * @returns {string[]}
  */
 export function extractStoryPaths(body) {
   if (typeof body !== 'string' || body.length === 0) return [];

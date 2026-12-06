@@ -9,7 +9,7 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/handoff-state.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
-/** Story #5879 — close reads the credited run's figures from handoff state. */
+/** Close reads the credited run's figures from handoff state. */
 describe('handoff-state — readCreditTimings', () => {
   let tempRoot;
   const config = () => ({ project: { paths: { tempRoot } } });
@@ -58,7 +58,7 @@ describe('handoff-state — readCreditTimings', () => {
     assert.equal(readCreditTimings(7, config()), null, 'corrupt');
   });
 
-  // Story #5937 — the lint carry-forward and post-capture keys share the file.
+  // The lint carry-forward and post-capture keys share the file.
   it('reads the credit beside the lint credit and post-capture head', () => {
     const creditTimings = { head: 'h1', suiteTimings: spawn, spawns: [spawn] };
     write({

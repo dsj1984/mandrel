@@ -1,6 +1,4 @@
-// tests/lib/orchestration/git-cleanup-content-merged.integration.test.js
-//
-// Real-git round-trip tests for the Story #4395 content-equivalence signal
+// Real-git round-trip tests for the content-equivalence signal
 // (`probeContentEquivalent` + `planCleanup`'s `content-merged` detection).
 // These spawn real git processes against a tmp repo and take longer than
 // the mocked unit suite in tests/scripts/git-cleanup.test.js; excluded from
@@ -38,16 +36,8 @@ function writeFile(repo, name, content) {
 }
 
 describe('probeContentEquivalent + planCleanup content-merged (real git, Story #4395)', () => {
-  /** The per-test working copy — every test mutates it (branches, commits). */
   let repo;
-  /**
-   * The seeded `main` these tests all branch from, built once (Story #5121).
-   *
-   * The four-spawn seed was rebuilt per test; each test then does its own real
-   * git work, which is the point of the suite and stays untouched. Only the
-   * shared starting state is hoisted, and each test still receives a private
-   * copy it may freely mutate.
-   */
+  /** The seeded `main` these tests all branch from, built once. */
   let pristine;
 
   before(() => {
@@ -74,7 +64,6 @@ describe('probeContentEquivalent + planCleanup content-merged (real git, Story #
   });
 
   it('reports equivalent: true for a squash-orphaned branch', () => {
-    // Branch off main, add a feature commit.
     run(repo, 'checkout', '-b', 'story-100');
     writeFile(repo, 'feature.txt', 'hello from story-100\n');
     run(repo, 'add', '.');

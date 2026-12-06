@@ -3,23 +3,15 @@
  *
  * Tests GitHubProvider's issue methods (getEpic, getTicket,
  * getTicketDependencies, updateTicket) with a mocked
- * gh-exec facade — no live API calls. Split from the former root monolith
- * `tests/providers-github.test.js` (Story #4084).
+ * gh-exec facade — no live API calls.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createTestProvider, makeGh } from './_helpers.js';
 
-// ---------------------------------------------------------------------------
-// getEpic
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — getEpic()', () => {
   it('returns the raw body without linked-issue parsing (legacy Planning Artifacts lines are inert)', async () => {
-    // Story #4324 retired the context-ticket classes: the Epic body is the
-    // single planning document. A historical `## Planning Artifacts` list
-    // (PRD / Tech Spec refs) rides along verbatim in `body` and no
-    // `linkedIssues` slot is derived from it.
     const legacyBody =
       'Goal description\n\n## Planning Artifacts\n- [ ] PRD: #11\n- [ ] Tech Spec: #12\n';
     const gh = makeGh({
@@ -86,9 +78,6 @@ describe('GitHubProvider — getEpic()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// getTicket
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — getTicket()', () => {
   it('returns ticket with all metadata', async () => {
     const gh = makeGh({
@@ -115,9 +104,6 @@ describe('GitHubProvider — getTicket()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// getTicketDependencies
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — getTicketDependencies()', () => {
   it('parses blocked by and blocks patterns', async () => {
     const gh = makeGh({
@@ -166,9 +152,6 @@ describe('GitHubProvider — getTicketDependencies()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// updateTicket
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — updateTicket()', () => {
   it('patches body and assignees', async () => {
     const gh = makeGh({
@@ -205,7 +188,6 @@ describe('GitHubProvider — updateTicket()', () => {
       },
     });
 
-    // Should have made 2 calls: GET + PATCH
     assert.equal(gh.__exec.calls.length, 2);
     assert.equal(gh.__exec.calls[0].args[2], 'GET');
     assert.ok(gh.__exec.calls[0].args[3].includes('/issues/42'));

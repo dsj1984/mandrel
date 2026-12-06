@@ -5,8 +5,6 @@ import path from 'node:path';
  * Tmp-then-rename via a pid-scoped sibling; reaps the tmp and rethrows on
  * failure. A string is written as UTF-8; a Buffer is written byte-for-byte.
  *
- * @param {string} target
- * @param {string | Buffer} contents
  * @param {{ fsImpl?: typeof fs }} [opts]
  */
 export function writeFileAtomic(target, contents, { fsImpl = fs } = {}) {

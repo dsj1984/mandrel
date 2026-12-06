@@ -36,9 +36,6 @@ const SCORER_PACKAGE = 'escomplex-plugin-metrics-module';
 /**
  * Nearest installed `SCORER_PACKAGE` version walking up from `cwd`;
  * `'0.0.0'` (unknown environment) when not found.
- *
- * @param {string} [cwd]
- * @returns {string}
  */
 export function resolveEscomplexVersion(cwd = process.cwd()) {
   let dir = path.resolve(cwd);
@@ -258,11 +255,6 @@ function buildScanQueue(
   return queue;
 }
 
-/**
- * @param {string} relPath Canonical repo-relative path of the scanned file.
- * @param {object} mr A row from `finalizeMethodRowsWithBaseline`.
- * @returns {object}
- */
 function projectScanRow(relPath, mr) {
   return {
     file: relPath,

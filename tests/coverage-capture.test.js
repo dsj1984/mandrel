@@ -28,15 +28,6 @@ import {
 
 const CLOSE_LOCK_EVENTS_FILE_ENV = 'MANDREL_CLOSE_LOCK_EVENTS_FILE';
 
-/**
- * `main` scored CRAP 42.7: the gate that decides whether
- * `npm run test:coverage` runs before the CRAP gate fires had no unit test,
- * because the module used to `process.exit()` on import. It is now guarded by
- * a direct-invocation check, and its decision table is driven entirely
- * through the optional final `deps` parameter (`docs/patterns.md` seam
- * rules 1 and 5) — no suite is ever spawned by this file.
- */
-
 const CRAP = {
   enabled: true,
   targetDirs: ['.agents/scripts', 'lib'],
@@ -82,7 +73,7 @@ function harness({
     log,
     calls,
     deps: {
-      // Story #5173 — the CLI wraps the capture runner in the real
+      // The CLI wraps the capture runner in the real
       // `lockedCapture`, so the stub config disables the host lock: a unit
       // test must not create a lockfile in the developer's checkout. The
       // enabled path is driven explicitly below and in
@@ -123,7 +114,7 @@ function harness({
         args.log('capture says hello');
         return captureCode;
       },
-      // Story #5278 — the capture paths digest the tree TWICE (before the
+      // The capture paths digest the tree TWICE (before the
       // spawn and after it), so a test can model a tree that moved mid-run by
       // handing back a different value on the second call.
       computeContentDigestImpl: () => {
@@ -154,9 +145,9 @@ describe('coverage-capture parseArgs', () => {
   it('defaults to a non-skipping capture against origin/main in the cwd', async () => {
     const parsed = parseArgs(argv());
     assert.equal(parsed.skipWhenNoCrapFiles, false);
-    // Story #5365 — `null` is "the caller named no ref", which is what lets
+    // `null` is "the caller named no ref", which is what lets
     // `resolveChangedFilesRef` apply the configured baseRef and then
-    // `origin/<baseBranch>` (Story #5962).
+    // `origin/<baseBranch>`.
     assert.equal(parsed.ref, null);
     assert.equal(
       resolveChangedFilesRef({ crap: {}, ref: parsed.ref }),
@@ -409,9 +400,7 @@ describe('runCoverageCapture', () => {
     );
   });
 
-  // Story #4981 — the capture skip. Story #5173 split the one `enabled`
-  // switch into `skipWhenUnchanged` (this path) and `baselineJoin` (the CRAP
-  // join) and defaulted the skip ON, so these fixtures use the RESOLVED shape
+  // These fixtures use the RESOLVED shape
   // `config/quality.js` hands the CLI, not the raw user block.
   describe('capture skip (Story #4981, defaulted on by #5173)', () => {
     const SKIP_ON = {
@@ -423,7 +412,7 @@ describe('runCoverageCapture', () => {
       },
     };
 
-    // Story #5065 — the changed-file set decides WHETHER to capture and is
+    // The changed-file set decides WHETHER to capture and is
     // recorded on the stamp; it is never forwarded to the capture spawn. The
     // spawn takes no positional file arguments, because Node's runner would
     // execute those source files as tests instead of running the suite.
@@ -515,9 +504,6 @@ describe('runCoverageCapture', () => {
     });
   });
 
-  // Story #5173 — the CLI composes the host lock over the capture runner, so
-  // whichever capture path reaches the spawn is serialized without knowing it.
-  // ───────────────────────────────────────────────────────────────────────
   // The uncredited-capture probe.
   //
   // A full-suite capture is the most expensive thing a close does. Before
@@ -596,7 +582,7 @@ describe('runCoverageCapture', () => {
       assert.equal(h.calls.capture.length, 0);
     });
 
-    // Story #5278 — the defect the flag replaces. When the CLI read
+    // The defect the flag replaces. When the CLI read
     // `delivery.execution.requireCreditedCapture` itself, enabling the policy
     // refused EVERY invocation, the depositing one included: there was no
     // path left that could earn the credit the refusal demanded, so the CRAP
@@ -834,7 +820,7 @@ describe('content-keyed capture stamps (Story #5278)', () => {
 });
 
 /**
- * Story #5485 — the standalone capture queues on the host lock and never
+ * The standalone capture queues on the host lock and never
  * overlaps a live holder, and its closing line splits the run's time into the
  * lock wait, the host wait and the test run.
  */
@@ -855,7 +841,7 @@ describe('runCoverageCapture — full-suite lock and timings (Story #5485)', () 
         lockOptions: { waitMs: 0 },
       });
       const events = channel.read();
-      // Story #5662 — the live progress events precede the outcome.
+      // The live progress events precede the outcome.
       assert.deepEqual(
         events.map((e) => e.phase ?? e.kind),
         ['waiting', 'expired', 'lock-wait'],
@@ -972,7 +958,7 @@ describe('coverage-capture — artifact contract (Story #5672)', () => {
 });
 
 /**
- * Story #5717 — an own CRAP coverage source. The coverage gate's artifact is
+ * An own CRAP coverage source. The coverage gate's artifact is
  * captured exactly as today; the CRAP artifact gets its own full-scope pass
  * via `crap.captureScript`, stamped in its own directory.
  */
@@ -1141,7 +1127,7 @@ describe('runCoverageCapture — own CRAP coverage source (Story #5717)', () => 
   });
 });
 
-// Story #5962 — the changed-file set is measured against origin/<baseBranch>,
+// The changed-file set is measured against origin/<baseBranch>,
 // so a local `main` that trails it cannot widen a Story's slice.
 describe('coverage-capture — base ref (Story #5962)', () => {
   const INCREMENTAL = {

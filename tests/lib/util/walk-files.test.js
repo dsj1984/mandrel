@@ -6,7 +6,6 @@ import { describe, it } from 'node:test';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import { walkFiles } from '../../../.agents/scripts/lib/util/paths.js';
 
-/** Empty files at each repo-relative path, under a fresh temp root. */
 function tree(files) {
   const root = makeTempDir('walk-');
   for (const rel of files) {

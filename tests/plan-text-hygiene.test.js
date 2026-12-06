@@ -1,16 +1,8 @@
-/**
- * plan-text-hygiene.test.js — the deterministic text-hygiene lints (Story
- * #4599): the pure evaluator's three finding kinds, and the advisory-only
- * `textHygiene` entry `evaluatePlanCritics` gains alongside the unchanged
- * consolidation / premortem dispatch verdicts.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { evaluateTextHygiene } from '../.agents/scripts/lib/orchestration/plan-text-hygiene.js';
 
-/** Build a draft Story whose body carries the given Goal/Spec/Slicing text. */
 function story({ slug = 's1', goal = 'Ship the change.', spec, slicing } = {}) {
   const sections = [`## Goal\n${goal}`];
   if (slicing !== undefined) sections.push(`## Slicing\n${slicing}`);
@@ -108,7 +100,6 @@ describe('evaluateTextHygiene — input edges', () => {
 });
 
 describe('evaluateTextHygiene — pinned-identifier (Story #5323)', () => {
-  /** A draft Story carrying `acceptance` at the ticket's top level. */
   function withAcceptance(acceptance, slug = 's1') {
     return { ...story({ slug }), acceptance };
   }

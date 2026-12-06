@@ -1,13 +1,4 @@
 /**
- * git-utils-maxbuffer.test.js — Story #4948.
- *
- * `runGitSync` / `runGitSpawn` passed no `maxBuffer`, so both inherited the
- * 1 MB child-process default. `git push` relays the whole `pre-push` hook
- * output, which is unbounded by design — this repo's hook emits a full
- * `check-baselines` envelope (measured 2,166,643 bytes), so every Story close
- * died at `phase: push` with `ENOBUFS` once Story #4943 made hooks reachable
- * inside worktrees. Gates had already passed; only the push failed.
- *
  * These tests drive **real child output past the old 1 MB ceiling** rather
  * than asserting the option is present. `assert.match(source, /maxBuffer/)`
  * would pass against a ceiling still below the hook's output, which is the

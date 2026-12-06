@@ -1,10 +1,8 @@
 /**
- * tests/lib/orchestration/ci-rerun-guard.test.js
- *
  * The CI digest records whether each failure was a required or an advisory
  * check, and the green-verdict classifier admits `advisory-cleared` only when
  * every recorded failure is advisory and the probe reads each green on the
- * same head (Story #5876).
+ * same head.
  */
 
 import { strict as assert } from 'node:assert';
@@ -191,7 +189,7 @@ describe('classifyGreenVerdict — advisory-cleared', () => {
 });
 
 /**
- * Story #5945 — two same-name checks on one head (an earlier failed run and a
+ * Two same-name checks on one head (an earlier failed run and a
  * later green one a governance label started): the digest blames the failed
  * run, never the green one.
  */

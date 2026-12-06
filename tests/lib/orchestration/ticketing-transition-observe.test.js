@@ -1,5 +1,5 @@
 /**
- * Story #5805 — `transitionTicketState` observes, never refuses, a flip
+ * `transitionTicketState` observes, never refuses, a flip
  * outside `VALID_TRANSITIONS`: an invalid non-self pair records one
  * `invalid-agent-transition` friction signal naming both states, and the
  * label write still happens. A self-transition (idempotent re-apply) and a

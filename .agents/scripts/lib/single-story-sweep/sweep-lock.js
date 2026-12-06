@@ -1,6 +1,4 @@
 /**
- * single-story-sweep/sweep-lock.js
- *
  * Best-effort cross-process lockfile (atomic `wx` create) for the merged-branch
  * sweep. Never load-bearing: a contended caller skips or proceeds. A live
  * holder is never mistaken for a crashed one: it heartbeats its mtime. Only
@@ -34,16 +32,11 @@ const MERGED_BRANCH_SWEEP_LOCK_FILENAME = 'merged-branch-sweep.lock';
 
 /**
  * @param {{ cwd: string, tempRoot?: string }} args
- * @returns {string} absolute path to the shared lockfile.
  */
 export function resolveSweepLockPath({ cwd, tempRoot = 'temp' } = {}) {
   return path.resolve(cwd, tempRoot, MERGED_BRANCH_SWEEP_LOCK_FILENAME);
 }
 
-/**
- * @param {number} timeoutMs
- * @returns {number} an interval strictly below `timeoutMs`.
- */
 function heartbeatIntervalFor(timeoutMs) {
   const derived = Math.floor(
     (Number.isFinite(timeoutMs) ? timeoutMs : DEFAULT_TIMEOUT_MS) /
@@ -60,7 +53,6 @@ const RELEASE_ON_SIGNALS = Object.freeze(['SIGINT', 'SIGTERM']);
  * `kill(pid, 0)`: returns → alive; `EPERM` → alive (exists, not ours);
  * `ESRCH` → dead. Also used by the full-suite waiter queue.
  *
- * @param {number|null} pid
  * @param {(pid: number, signal: number) => void} [killFn]
  * @returns {boolean|null} `null` when the pid is unknown.
  */
@@ -79,8 +71,6 @@ export function isHolderAlive(pid, killFn = process.kill.bind(process)) {
  * steal that re-checks all three cannot remove a lock created or refreshed in
  * the interim.
  *
- * @param {string} lockPath
- * @param {object} [fsImpl]
  * @returns {{ mtimeMs: number, ino: number|null, dev: number|null }|null}
  */
 function readLockIdentity(lockPath, fsImpl = fs) {
@@ -101,11 +91,6 @@ export function readLockMtime(lockPath, fsImpl = fs) {
   return readLockIdentity(lockPath, fsImpl)?.mtimeMs ?? null;
 }
 
-/**
- * @param {string} lockPath
- * @param {object} [fsImpl]
- * @returns {string|null}
- */
 function readLockOwner(lockPath, fsImpl = fs) {
   try {
     const raw = fsImpl.readFileSync(lockPath, 'utf8');
@@ -119,10 +104,6 @@ function readLockOwner(lockPath, fsImpl = fs) {
 /**
  * The holder pid (third line), so a waiter can name who it waits on.
  * Advisory: `null` just means the wait line says less.
- *
- * @param {string} lockPath
- * @param {object} [fsImpl]
- * @returns {number|null}
  */
 export function readLockHolderPid(lockPath, fsImpl = fs) {
   try {
@@ -139,7 +120,6 @@ export function readLockHolderPid(lockPath, fsImpl = fs) {
  *
  * @param {ReturnType<typeof readLockIdentity>} a
  * @param {ReturnType<typeof readLockIdentity>} b
- * @returns {boolean}
  */
 function sameLockIdentity(a, b) {
   if (!a || !b) return false;
@@ -184,16 +164,9 @@ function tryCreateFile(lockPath, ownerId, fsImpl) {
  * Single attempt, with one stale-takeover retry.
  *
  * @param {object} opts
- * @param {string} opts.lockPath
  * @param {number} [opts.timeoutMs=60000]  Stale-lock threshold.
  * @param {string} [opts.ownerId]          Persisted for postmortem.
- * @param {object} [opts.nowFn]
- * @param {object} [opts.fsImpl]
  * @param {number} [opts.heartbeatMs]      Defaults to `timeoutMs / 3`; `0` disables.
- * @param {Function} [opts.setIntervalFn]
- * @param {Function} [opts.clearIntervalFn]
- * @param {Function} [opts.killFn]        Holder liveness probe seam.
- * @param {object} [opts.processImpl]     Seam for release-on-signal.
  * @param {(event: LockEvent) => void} [opts.onLockEvent] Theft observer.
  * @returns {{ acquired: true, release: () => void, ownerId: string }
  *          | { acquired: false, reason: 'contended' | 'error', detail?: string }}
@@ -253,8 +226,6 @@ export function acquireSweepLock({
  * the re-create, so concurrent breakers yield one acquisition.
  *
  * @param {{ lockPath: string, ownerId: string, fsImpl: object, nowFn: () => number }} holder
- * @param {number} timeoutMs
- * @returns {boolean}
  */
 function tryStaleTakeover(
   { lockPath, ownerId, fsImpl, nowFn, killFn },
@@ -279,7 +250,6 @@ function tryStaleTakeover(
  * hung holder would be immortal.
  *
  * @param {{ lockPath: string, fsImpl: object, nowFn: () => number, killFn?: Function, observed: {mtimeMs: number}, timeoutMs: number }} args
- * @returns {boolean}
  */
 function isHolderStale({
   lockPath,
@@ -302,7 +272,6 @@ function isHolderStale({
  *
  * @param {{ lockPath: string, fsImpl: object, nowFn: () => number }} where
  * @param {ReturnType<typeof readLockIdentity>} observed
- * @returns {boolean}
  */
 function breakStaleLock(where, observed) {
   return Boolean(withBreakMutex(where, () => unlinkIfSame(where, observed)));
@@ -342,7 +311,6 @@ function reclaimStaleMutex(mutexPath, fsImpl, nowFn) {
   return tryCreateFile(mutexPath, 'break', fsImpl);
 }
 
-/** @returns {boolean} whether the unlink landed. */
 function unlinkQuietly(file, fsImpl) {
   try {
     fsImpl.unlinkSync(file);
@@ -428,11 +396,6 @@ function startHeartbeat(holder) {
   return stop;
 }
 
-/**
- * @param {string} lockPath
- * @param {string} ownerId
- * @param {object} fsImpl
- */
 function unlinkIfOwned(lockPath, ownerId, fsImpl) {
   const isOwn = () => readLockOwner(lockPath, fsImpl) === ownerId;
   const removeOwn = () => isOwn() && unlinkQuietly(lockPath, fsImpl);
@@ -490,7 +453,6 @@ function buildAcquired(holder) {
  * Drop the lock on SIGINT/SIGTERM, then re-raise: only cleanup changes, the
  * process still dies under the default disposition (exit 128 + signum).
  *
- * @param {object} processImpl
  * @param {() => void} release
  * @returns {() => void} detach
  */
@@ -534,18 +496,9 @@ const DEFAULT_POLL_MS = 150;
  * post-land tail, not mutual exclusion: on exhaustion the caller proceeds
  * anyway. A hard I/O error returns immediately.
  *
- * @param {object} opts
- * @param {string} opts.lockPath
- * @param {number} [opts.waitMs]
- * @param {number} [opts.pollMs]
  * @param {number} [opts.timeoutMs]  Stale-lock expiry.
- * @param {string} [opts.ownerId]
  * @param {() => number} [opts.nowFn]
  * @param {(ms: number) => Promise<void>} [opts.sleepFn]
- * @param {object} [opts.fsImpl]
- * @param {number} [opts.heartbeatMs]
- * @param {Function} [opts.setIntervalFn]
- * @param {Function} [opts.clearIntervalFn]
  * @param {(event: LockEvent) => void} [opts.onLockEvent]
  * @returns {Promise<{ acquired: true, release: () => void, ownerId: string }
  *          | { acquired: false, reason: 'contended-after-wait' | 'error', detail?: string }>}

@@ -1,4 +1,3 @@
-// tests/lifecycle/lifecycle-lint.test.js
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -78,9 +77,7 @@ const REPO_ROOT = path.resolve(
 const SCRIPT_PATH = path.join(REPO_ROOT, 'scripts', 'check-lifecycle-lint.js');
 
 describe('lifecycle-lint/cli', () => {
-  // Story #5024: `main()` was the whole uncovered surface of this script — the
-  // pure rule finders were tested, the CLI that wires them and picks the exit
-  // code never was. A lint whose runner is unexercised can report clean because
+  // A lint whose runner is unexercised can report clean because
   // it never assembled the rule set.
   it('exits 0 against the live tree and names both surviving rules', () => {
     const result = spawnSync(process.execPath, [SCRIPT_PATH], {
@@ -104,8 +101,7 @@ describe('lifecycle-lint/cli', () => {
     // with the real binary: the sync either lost the file between enumeration
     // and `copyfile` (ENOENT) or copied it on the first pass and pruned it on
     // the second, tripping the idempotence assertion. Both tests were correct
-    // in isolation; this one mutated shared state the other read (Story #5052,
-    // filed as #5051).
+    // in isolation; this one mutated shared state the other read.
     const root = makeTempDir('mandrel-lint-cli-');
     try {
       const lifecycleDir = path.join(
@@ -221,8 +217,7 @@ describe('lifecycle-lint/cli', () => {
 
   it('--help exits 0 with a usage block and never reaches the scan', () => {
     // Supplying `usage` is what makes runAsCli short-circuit --help before
-    // main(); this script used to fall through and run a full scan, which is
-    // why it sat in KNOWN_HELP_GAPS (tests/scripts/cli-help-contract.test.js).
+    // main().
     const result = spawnSync(process.execPath, [SCRIPT_PATH, '--help'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -252,8 +247,7 @@ describe('lifecycle-lint/edge cases', () => {
   });
 
   it('treats a missing directory as clean rather than throwing', () => {
-    // Load-bearing since Story #5024 deleted lifecycle/listeners/: a scan of a
-    // directory that no longer exists must not crash the lint. ENOENT is the
+    // ENOENT is the
     // only swallowed error — any other readdir failure still propagates.
     const gone = path.join(dir, 'no-such-dir');
     assert.deepEqual(findPromiseAllViolations(gone), []);

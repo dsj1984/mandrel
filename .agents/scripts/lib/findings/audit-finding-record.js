@@ -17,7 +17,6 @@ const RECORD_MARKER = 'audit-finding:';
  * is delimited by. Never stamped on a Story body.
  *
  * @param {{ sha: string, key?: string, label?: string|null, files?: string[] }} record
- * @returns {string}
  */
 export function auditFindingRecord({
   sha,
@@ -39,10 +38,6 @@ export function auditFindingRecord({
   return `<!-- ${RECORD_MARKER} ${parts.join(' ')} -->`;
 }
 
-/**
- * @param {string} raw
- * @returns {string|null} null when the value is not valid URI encoding.
- */
 function decodeRecordValue(raw) {
   try {
     return decodeURIComponent(raw);
@@ -52,7 +47,6 @@ function decodeRecordValue(raw) {
 }
 
 /**
- * @param {string} inner — the record's `k=v k=v` payload.
  * @returns {{ sha: string, key: string, label: string|null, files: string[] }|null}
  */
 function parseRecordPayload(inner) {
@@ -78,7 +72,6 @@ function parseRecordPayload(inner) {
 /**
  * Every well-formed `audit-finding` record in `text`, first-seen per sha.
  *
- * @param {unknown} text
  * @returns {Array<{ sha: string, key: string, label: string|null, files: string[] }>}
  */
 export function parseAuditFindingRecords(text) {

@@ -96,8 +96,6 @@ function fromYarnLock(text, present) {
 }
 
 /**
- * @param {string} root
- * @param {string} pm
  * @returns {Map<string, Set<string>>|null}
  */
 /** npm lockfile v1 has no `packages` map: walk its nested `dependencies` tree. */
@@ -116,7 +114,6 @@ function fromNpmLock(lock, present, dependents) {
   else fromPackageLockV1(lock?.dependencies, present, dependents);
 }
 
-/** Lockfile per package manager, and how to read presence from it. */
 const LOCK_READERS = Object.freeze({
   npm: (root, present, dependents) =>
     fromNpmLock(readJsonc(root, 'package-lock.json'), present, dependents),
@@ -132,8 +129,6 @@ const LOCK_READERS = Object.freeze({
  * An empty map would read as "nothing is in the tree" and prove every pin
  * dead, the one verdict the engine may never guess.
  *
- * @param {string} root
- * @param {string|null} pm
  * @param {Map} dependents
  * @returns {Map<string, Set<string>>|null}
  */
@@ -198,8 +193,6 @@ function walkInstalled(dir, depth, seen, visit) {
 }
 
 /**
- * @param {string} root
- * @param {string[]} manifestDirs
  * @param {Map} dependents
  * @returns {boolean} whether any `node_modules` was readable.
  */
@@ -220,8 +213,6 @@ function readInstalled(root, manifestDirs, dependents) {
 }
 
 /**
- * @param {object} scope - from `buildScope`.
- * @param {string} root
  * @returns {{ pm: string|null, present: Map<string, Set<string>>|null,
  *   dependents: Map<string, Array<{from: string, range: string}>>|null,
  *   declared: Set<string>, degradations: object[] }}

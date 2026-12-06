@@ -35,8 +35,6 @@ const isCloud = (environment) => environment.target === CLOUD_TARGET;
  * One configured entry with its defaults; a cloud entry is online only when
  * its token variable is set in `env`.
  *
- * @param {string} name
- * @param {object} entry
  * @param {Record<string, string|undefined>} env
  * @returns {import('./environments.js').Environment}
  */
@@ -59,7 +57,6 @@ export function resolveEntry(name, entry, env) {
     : { ...cloud, online: false, offlineReason: 'missing-token' };
 }
 
-/** The launcher `deps` provides for the environment's target. */
 export function launcherFor(environment, deps) {
   return isCloud(environment) ? deps.launchCloudImpl : deps.launchImpl;
 }

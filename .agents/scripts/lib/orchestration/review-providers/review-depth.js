@@ -40,7 +40,6 @@ const EXHAUSTIVE_DIRECTIVE =
 /**
  * Anything unrecognised, including `undefined`, is `standard`.
  *
- * @param {unknown} depth
  * @returns {ReviewDepth}
  */
 export function normalizeDepth(depth) {
@@ -51,18 +50,11 @@ export function normalizeDepth(depth) {
  * Always non-empty and carrying a `Review depth:` marker.
  *
  * @param {ReviewDepth|undefined} depth
- * @returns {string}
  */
 export function renderDepthDirective(depth) {
   return DEPTH_DIRECTIVES[normalizeDepth(depth)];
 }
 
-/**
- * `EXHAUSTIVE_DIRECTIVE` on a first pass; otherwise empty.
- *
- * @param {boolean|undefined} exhaustive
- * @returns {string}
- */
 export function renderExhaustiveDirective(exhaustive) {
   return exhaustive ? EXHAUSTIVE_DIRECTIVE : '';
 }

@@ -1,5 +1,3 @@
-// tests/lib/worktree-manager.integration.test.js
-//
 // Real-git round-trip tests for WorktreeManager. These tests spawn real git
 // processes against a tmp repo and take O(seconds); they are excluded from the
 // `test:quick` TDD loop and run only under `test:integration` / `npm test`.
@@ -23,8 +21,6 @@ const CLEAN_ENV = Object.fromEntries(
 );
 
 const SILENT_LOGGER = { info() {}, warn() {}, error() {} };
-
-// ─────────────────── Integration test (real git) ───────────────────
 
 test('integration: round-trips worktree add and remove on a real repo', async () => {
   // Canonicalize via realpathSync.native so paths are in long-name form
@@ -115,8 +111,6 @@ test('integration: reap() tolerates drive-letter-case mismatch on repoRoot (v5.1
     assert.equal(ensured.created, true);
 
     // Flip the drive letter on the repoRoot that close() will construct.
-    // This mirrors a shell invoking story-close.js with `--cwd
-    // c:\repo` while git still stores `C:\repo`.
     const driveLetter = tmp[0];
     const flipped =
       driveLetter === driveLetter.toUpperCase()
@@ -151,7 +145,7 @@ test('integration: reap() tolerates drive-letter-case mismatch on repoRoot (v5.1
   }
 });
 
-// Story #4943 — hooks must be live in a worktree the manager created, via the
+// hooks must be live in a worktree the manager created, via the
 // real creation path with real git. The unit tests exercise the ctx binding in
 // isolation; this asserts the binding is actually wired into `ensure`, which
 // is the part a refactor can silently drop.

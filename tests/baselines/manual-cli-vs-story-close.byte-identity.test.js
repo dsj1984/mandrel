@@ -1,21 +1,8 @@
 /**
- * manual-cli-vs-story-close.byte-identity.test.js — Story #2202 / Task #2212.
- *
- * Acceptance (AC-3, Epic #2173):
- *   - For the same input scope (same source files, same prior baseline),
- *     the on-disk envelope produced by the
- *     manual `update-maintainability-baseline.js` CLI is **byte-identical**
- *     to the envelope that story-close's auto-refresh path emits.
- *
- * The contract that makes this possible is that both code paths now
- * funnel through `refreshBaseline({ kind: 'maintainability' })` from
- * `.agents/scripts/lib/baselines/refresh-service.js`:
- *
- *   - The manual CLI (Task #2215) imports `refreshBaseline` directly and
- *     forwards the operator's scope flags.
- *   - The story-close auto-refresh runner (Story #2199, in-flight) will
- *     drive the same `refreshBaseline()` against the Story's diff
- *     footprint.
+ * For the same input scope (same source files, same prior baseline),
+ * the on-disk envelope produced by the
+ * manual `update-maintainability-baseline.js` CLI is **byte-identical**
+ * to the envelope that story-close's auto-refresh path emits.
  *
  * Because both consumers share the same service, the byte-identity
  * contract reduces to: "calling `refreshBaseline()` twice with the same
@@ -27,11 +14,6 @@
  * byte-for-byte. The two invocation shapes are the worst case for the
  * byte-identity claim (different scope resolution paths through the
  * service), so equality here implies equality for every saner pair.
- *
- * Failure mode (AC checklist item 2): when the buffers diverge, the
- * assertion names the first divergent byte offset and prints a short
- * context window from each buffer so the operator can spot the drift
- * without re-running the fixture by hand.
  */
 
 import assert from 'node:assert/strict';
@@ -42,8 +24,6 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { refreshBaseline } from '../../.agents/scripts/lib/baselines/refresh-service.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-// Helper: report the first byte where two Buffers diverge plus a short
-// context window from each side. Drives the AC2 failure-mode claim.
 function assertBuffersEqual(actual, expected, label = 'envelope') {
   if (actual.equals(expected)) return;
   const len = Math.min(actual.length, expected.length);
@@ -148,8 +128,7 @@ describe('manual CLI vs story-close — byte-identity (AC-3, Task #2212)', () =>
     });
 
     // Story-close path: same scope, but presented as an explicit
-    // scopeFiles array (the shape the auto-refresh runner uses once
-    // Story #2199 migrates it). Skip the gitDiff seam — explicit scope
+    // scopeFiles array. Skip the gitDiff seam — explicit scope
     // bypasses derivation by design.
     const storyResult = await refreshBaseline({
       kind: 'maintainability',
@@ -159,8 +138,6 @@ describe('manual CLI vs story-close — byte-identity (AC-3, Task #2212)', () =>
       cwd: workDir,
     });
 
-    // Both refreshes must have actually written (priors differ from the
-    // regen for alpha; delta survives verbatim).
     assert.equal(manualResult.wrote, true);
     assert.equal(storyResult.wrote, true);
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Agent cost report (Story #5607): per-session and per-subagent effort,
+ * Agent cost report: per-session and per-subagent effort,
  * model, tokens and wall time, read from the transcripts Claude Code already
  * writes under `~/.claude/projects/<slug>/`. Mandrel has no per-spawn cost
  * telemetry of its own; this gives delegation-layer changes a measured
@@ -35,9 +35,6 @@ const WORKTREE_SEGMENT = `${path.sep}.worktrees${path.sep}`;
  * The main checkout's root: a Story worktree lives at
  * `<main>/.worktrees/story-<id>/`, and Claude Code keys transcripts by the
  * directory a session started in, which is the main checkout.
- *
- * @param {string} root
- * @returns {string}
  */
 export function mainCheckoutOf(root) {
   const at = root.indexOf(WORKTREE_SEGMENT);
@@ -47,19 +44,12 @@ export function mainCheckoutOf(root) {
 /**
  * Claude Code's projects dir for a checkout: its absolute path with every
  * `/` and `.` replaced by `-`.
- *
- * @param {string} checkoutRoot
- * @param {string} homeDir
- * @returns {string}
  */
 export function defaultProjectDir(checkoutRoot, homeDir) {
   const slug = checkoutRoot.replace(/[\\/.:]/g, '-');
   return path.join(homeDir, '.claude', 'projects', slug);
 }
 
-/**
- * @param {string[]} argv
- */
 function parseReportArgv(argv) {
   const { values } = parseArgs({
     args: argv,
@@ -78,9 +68,6 @@ function parseReportArgv(argv) {
 }
 
 /**
- * Read, filter and delivered-join the rows of every project dir.
- *
- * @param {string[]} projectDirs
  * @param {ReturnType<typeof parseReportArgv>} values
  * @param {{ fsLike: typeof fs, gitFn: Function, stderr: { write: (s: string) => unknown } }} deps
  */
@@ -126,9 +113,7 @@ function writeOutputs(fsLike, { reportPath, summaryPath }, report) {
 
 /**
  * @param {object} [opts]
- * @param {string[]} [opts.argv]
  * @param {string} [opts.root]     checkout the default dirs derive from
- * @param {string} [opts.homeDir]
  * @param {typeof fs} [opts.fs]
  * @param {{ write: (s: string) => unknown }} [opts.stdout]
  * @param {{ write: (s: string) => unknown }} [opts.stderr]

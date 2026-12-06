@@ -1,18 +1,11 @@
 /**
  * tests/contract/story-deliver-terminal.test.js — the terminal-envelope
- * contract (Story #4543).
- *
- * The delivery tail used to have two divergent prose return contracts — one
- * in `helpers/deliver-story.md`, a different one in `agents/story-worker.md`
- * — and neither was validated by any schema, so nothing could catch them
- * drifting apart. This suite is what replaces "two docs that hopefully
- * agree" with an enforced shape.
+ * contract.
  *
  * It pins:
  *   - the status enum is exactly landed | pending | blocked | failed |
  *     escalated, and the builder rejects anything else — no status can be
- *     smuggled in without landing here first (Story #4746 added `escalated`
- *     deliberately, and this suite is where that had to be argued);
+ *     smuggled in without landing here first;
  *   - `escalated` is the pre-Story terminal: storyId null, an escalation block
  *     whose `created` flags are structurally false, and its own exit code;
  *   - the builder VALIDATES and throws rather than emitting a malformed
@@ -138,7 +131,7 @@ describe('story-deliver-terminal — the status contract', () => {
     // from "hard block, come look" without parsing stdout.
     assert.notEqual(TERMINAL_EXIT_CODES.pending, TERMINAL_EXIT_CODES.landed);
     assert.notEqual(TERMINAL_EXIT_CODES.pending, TERMINAL_EXIT_CODES.blocked);
-    // Story #4746 — escalation delivered nothing, so it must not read as a
+    // Escalation delivered nothing, so it must not read as a
     // land; it is also not a block, so it must not be diagnosed as one.
     assert.equal(TERMINAL_EXIT_CODES.escalated, 2);
     assert.notEqual(TERMINAL_EXIT_CODES.escalated, TERMINAL_EXIT_CODES.landed);
@@ -168,11 +161,6 @@ describe('story-deliver-terminal — escalated (Story #4746)', () => {
   });
 
   it('Story #5344: the loosening changed no part of this shape', () => {
-    // The Story narrowed WHAT escalates (the predicted-shape ceilings are
-    // gone) and loosened WHAT FOLLOWS (/mandrel-plan may run in the escalating
-    // session, seeded with these reasons). Neither is an envelope change, and
-    // this pins that: the same builder call still validates against the
-    // unchanged schema, still names no Story, and still exits 2.
     const env = buildEscalationTerminal({
       prompt: 'add billing retries',
       reasons: ESCALATION_REASONS,
@@ -356,9 +344,6 @@ describe('story-deliver-terminal — landed', () => {
   });
 
   it('exposes a partial-tail degradation WITHOUT failing the land', () => {
-    // The reap defect this repo fixed existed because a phase reported an
-    // outcome it never checked. A degraded step must be visible and must not
-    // demote a merge that demonstrably landed.
     const env = buildTerminalEnvelope({
       storyId: 4543,
       status: 'landed',
@@ -763,8 +748,7 @@ describe('story-deliver-terminal — blocked / failed', () => {
 
   it('the schema block-class enum stays a superset of the shared classifier vocabulary', () => {
     // A hand-maintained enum drifts from its classifier the moment someone
-    // adds a class on one side only. `checks-failed` (Story #4543) is exactly
-    // that case; pin the relationship so the next one fails here first.
+    // adds a class on one side only. Pin the relationship so the next one fails here first.
     const schemaClasses = SCHEMA.properties.blocked.properties.blockClass.enum;
     const unlandedSchemaClasses = UNLANDED_SCHEMA.properties.blockClass.enum;
     for (const cls of MERGE_UNLANDED_BLOCK_CLASSES) {
@@ -1084,7 +1068,7 @@ describe('emitTerminalEnvelope — the contract payload is not level-gated', () 
       .split(TERMINAL_BEGIN_MARKER)[1]
       .split(TERMINAL_END_MARKER)[0];
     assert.deepEqual(JSON.parse(body), envelope);
-    // Story #4685 — the contract payload is compact (single-line), not the
+    // The contract payload is compact (single-line), not the
     // former 2-space pretty JSON, so it stops paying per-turn cache rent.
     assert.equal(body.trim().split('\n').length, 1, 'envelope JSON is compact');
   });

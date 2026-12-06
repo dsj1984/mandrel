@@ -38,18 +38,12 @@ const MID_DELIVERY_LABELS = Object.freeze([
  */
 
 /**
- * @param {string} reason
- * @param {string[]} [warnings]
  * @returns {RewriteResolution}
  */
 function noRewrite(reason, warnings = []) {
   return { target: null, ticketId: null, reason, warnings };
 }
 
-/**
- * @param {object} ticket
- * @returns {string|null} Why this source cannot be rewritten in place.
- */
 function stateRefusal(ticket) {
   if (String(ticket.state ?? 'open').toLowerCase() === 'closed') {
     return 'closed';
@@ -65,8 +59,6 @@ function stateRefusal(ticket) {
 }
 
 /**
- * @param {object} provider
- * @param {number} id
  * @returns {Promise<{ ticket: object|null, reason: string|null }>}
  */
 async function probeSource(provider, id) {
@@ -84,12 +76,6 @@ async function probeSource(provider, id) {
  * opted out (`--no-rewrite-source`) or asked to keep the source open
  * (`--no-close-superseded`: the remainder must survive as itself).
  *
- * @param {object} args
- * @param {object} args.provider
- * @param {number} args.storyCount
- * @param {number[]} args.sourceTicketIds
- * @param {boolean} [args.rewriteSource=true]
- * @param {boolean} [args.closeSuperseded=true]
  * @returns {Promise<RewriteResolution>}
  */
 export async function resolveRewriteTarget({
@@ -126,7 +112,6 @@ const SINGLE_COMMENT_LINE_RE = /^<!--(?:(?!-->)[\s\S])*-->$/;
 const MANDREL_MARKER_RE = /^<!--\s*(?:plan-story:|ap:structured-comment\b)/;
 
 /**
- * @param {unknown} body
  * @returns {string|null} The last non-blank line when it is a consumer's
  *   single-line HTML-comment marker.
  */
@@ -157,10 +142,7 @@ function originalBodyOf(commentBody) {
  * The pre-plan body decides: a preserved original wins over a body an earlier
  * rewrite already replaced. Reads only, so a dry run resolves it too.
  *
- * @param {object} provider
- * @param {number} id
  * @param {{ body?: string }} ticket
- * @returns {Promise<string|null>}
  */
 async function resolveTrailingMarker(provider, id, ticket) {
   try {
@@ -177,8 +159,6 @@ async function resolveTrailingMarker(provider, id, ticket) {
 }
 
 /**
- * @param {string} body
- * @param {string|null|undefined} marker
  * @returns {string} `body` with `marker` as its last line, exactly once.
  */
 function withTrailingMarker(body, marker) {
@@ -188,7 +168,6 @@ function withTrailingMarker(body, marker) {
 
 /**
  * @param {{ title?: string, body?: string }} ticket
- * @returns {string}
  */
 function buildPlanRewriteCommentBody(ticket) {
   const body = (ticket.body ?? '').trim();
@@ -211,13 +190,8 @@ function buildPlanRewriteCommentBody(ticket) {
  * already at `agent::ready` is never deliverable mid-rewrite; the ready flip
  * stays the persist's terminal step.
  *
- * @param {object} args
- * @param {object} args.provider
  * @param {{ id: number, ticket: object, trailingMarker?: string|null }} args.target
- * @param {string} args.title
- * @param {string} args.body
  * @param {{ add: string[], remove: string[] }} args.labels
- * @returns {Promise<void>}
  */
 export async function rewriteSourceTicket({
   provider,

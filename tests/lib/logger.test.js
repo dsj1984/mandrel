@@ -86,8 +86,6 @@ describe('Logger', () => {
 });
 
 describe('Logger lazy level resolution (Story #3329)', () => {
-  // The level seam lets every branch be exercised in-process — no child
-  // process per level, unlike the load-time `LEVEL` constant it replaced.
   beforeEach(() => {
     mock.method(console, 'log', () => {});
     mock.method(console, 'warn', () => {});

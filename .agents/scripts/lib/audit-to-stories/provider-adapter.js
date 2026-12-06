@@ -12,8 +12,6 @@ import { normaliseIssueHit } from './issues-file.js';
  * Test-only seam: `AUDIT_TO_STORIES_PROVIDER_FIXTURE` names a module whose
  * default export replaces the whole provider adapter, so the real CLI runs
  * with no network.
- *
- * @returns {Promise<object|null>}
  */
 async function loadFixtureProvider() {
   const fixturePath = process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
@@ -43,8 +41,6 @@ class ProviderUnavailableError extends Error {
  * OR) and merge them deduplicated. The list endpoint has a far larger
  * rate-limit budget than search.
  *
- * @param {object} provider
- * @param {string[]} labels
  * @returns {Promise<Array<object>>}
  */
 async function listIssuesForLabels(provider, labels) {
@@ -81,7 +77,6 @@ function buildDedupPorts(provider, { owner, repo }) {
      * Every Issue carrying one of the run's `audit::*` labels, for the
      * fingerprint index. `null` (no list port) falls back to per-finding search.
      *
-     * @param {string[]} labels
      * @returns {Promise<Array<object>|null>}
      */
     async listAuditIssues(labels) {
@@ -104,7 +99,6 @@ function buildDedupPorts(provider, { owner, repo }) {
  * `this`, so an unbound reference throws. A missing port is omitted, not
  * stubbed, so the wire step's per-port degradation still sees it.
  *
- * @param {object} provider
  * @returns {Record<string, Function>}
  */
 function bindWritePorts(provider) {
@@ -127,7 +121,6 @@ const PROVIDER_WRITE_PORTS = [
 /**
  * @param {{ createProviderImpl?: Function, resolveConfigImpl?: Function }} seams
  * @returns {Promise<{ config: object, provider: object }>}
- * @throws {ProviderUnavailableError}
  */
 async function constructProvider({ createProviderImpl, resolveConfigImpl }) {
   let config;
@@ -197,7 +190,6 @@ export async function loadProvider({
  * Soft-fail `loadProvider` for dedup, which degrades to create-only and warns.
  *
  * @param {{ createProviderImpl?: Function, resolveConfigImpl?: Function }} [seams]
- * @returns {Promise<object|null>}
  */
 export async function loadProviderOrNull(seams = {}) {
   try {

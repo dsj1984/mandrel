@@ -1,4 +1,3 @@
-// tests/e2e/helpers/cli-harness.js
 /**
  * Real-binary e2e harness for the `mandrel` CLI (Story #4123).
  *
@@ -58,22 +57,10 @@ export const REPO_ROOT = fs.realpathSync(
   path.resolve(fileURLToPath(import.meta.url), '..', '..', '..', '..'),
 );
 
-/**
- * Absolute path to the real CLI entry point spawned by {@link runMandrel}.
- *
- * @type {string}
- */
 export const BIN_PATH = path.join(REPO_ROOT, 'bin', 'mandrel.js');
 
-/** Package name the consumer symlink advertises (matches `package.json`). */
 const PACKAGE_NAME = 'mandrel';
 
-/**
- * Temp dirs created by this harness, in creation order. {@link cleanupAll}
- * removes every entry and clears the list.
- *
- * @type {string[]}
- */
 const createdDirs = [];
 
 /**
@@ -115,8 +102,6 @@ export function makeTempConsumer({ prefix = 'mandrel-e2e-' } = {}) {
   const dir = fs.realpathSync(makeTempDir(prefix));
   createdDirs.push(dir);
 
-  // Wire a node_modules/mandrel directory symlink → repo root so the real
-  // binary's package resolution finds this package without an npm install.
   const nodeModules = path.join(dir, 'node_modules');
   fs.mkdirSync(nodeModules, { recursive: true });
   // 'dir' (=> a Windows junction on win32) keeps creation working without the
@@ -226,7 +211,6 @@ export async function runMandrelPTY(
   { input, inputDelayMs = 400, timeoutMs = 15000, env } = {},
 ) {
   ensurePtySpawnHelperExecutable();
-  // Lazy native import — only the PTY path loads node-pty.
   const pty = await import('node-pty');
 
   return await new Promise((resolve) => {

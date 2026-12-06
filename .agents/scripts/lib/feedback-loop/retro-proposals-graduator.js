@@ -17,10 +17,6 @@ import {
   makeIsAutoFileEnabled,
 } from './graduator-core.js';
 
-/**
- * @param {object|undefined|null} config
- * @returns {boolean}
- */
 export const isAutoFileEnabled = makeIsAutoFileEnabled('retroProposals');
 
 /**
@@ -28,7 +24,6 @@ export const isAutoFileEnabled = makeIsAutoFileEnabled('retroProposals');
  * would re-file a duplicate whenever the count changed.
  *
  * @param {{ category?: string }} finding
- * @returns {string}
  */
 function proposalFingerprint(finding) {
   return contentFingerprint({
@@ -44,7 +39,6 @@ function proposalFingerprint(finding) {
  *
  * @param {number} _epicId — unused; `graduate()` owns the signature.
  * @param {{ category?: string }} finding
- * @returns {string}
  */
 export function buildContentMarker(_epicId, finding) {
   return `<!-- retro-proposal-followup: ${proposalFingerprint(finding)} -->`;
@@ -55,16 +49,11 @@ export function buildContentMarker(_epicId, finding) {
  * marker (`…: epic-<anchor>-<fp> -->`), so those filings still dedup.
  *
  * @param {{ finding: { category?: string }, contentMarker: string }} args
- * @returns {string[]}
  */
 function buildMatchTokens({ finding, contentMarker }) {
   return [contentMarker, `-${proposalFingerprint(finding)} -->`];
 }
 
-/**
- * @param {string} source
- * @returns {string}
- */
 function metaSourceLabel(source) {
   return source === 'framework'
     ? META_LABELS.FRAMEWORK_GAP
@@ -73,7 +62,6 @@ function metaSourceLabel(source) {
 
 /**
  * @param {'framework'|'consumer'} source
- * @returns {object}
  */
 function makeSpec(source) {
   return {
@@ -107,8 +95,6 @@ function makeSpec(source) {
 /**
  * @param {object} item — a `RoutedItem` from `composeRoutedProposals`.
  * @param {'framework'|'consumer'} source
- * @param {number} index
- * @returns {object}
  */
 function toFinding(item, source, index) {
   return {
@@ -128,19 +114,10 @@ function toFinding(item, source, index) {
 /**
  * The per-run filing cap is threaded across both buckets. Never throws.
  *
- * @param {object} opts
- * @param {number} opts.epicId
- * @param {object} opts.provider
- * @param {object} [opts.config]
  * @param {{owner: string, repo: string}} opts.currentRepo
  * @param {{owner: string, repo: string}} [opts.platformRepo]
  * @param {{owner: string, repo: string}} [opts.frameworkRepo]
  * @param {{ framework?: object[], consumer?: object[] }} [opts.routedProposals]
- * @param {string} [opts.ghPath='gh']
- * @param {Function} [opts.spawnImpl]
- * @param {string} [opts.cwd]
- * @param {number} [opts.timeoutMs]
- * @param {number} [opts.maxFilingsPerRun]
  * @param {{info?: Function, warn?: Function, debug?: Function}} [opts.logger]
  * @returns {Promise<{
  *   filed: Array<{ index: number, source: string, repo: string, url: string|null, category: string, title: string }>,
@@ -226,10 +203,6 @@ export async function graduateRetroProposals({
   return envelope;
 }
 
-/**
- * @param {string|null|undefined} url
- * @returns {number|null}
- */
 export function issueNumberFromUrl(url) {
   if (typeof url !== 'string') return null;
   const m = url.match(/(\d+)\s*$/);
@@ -286,19 +259,10 @@ export function enrichRoutedProposalsWithFilings(routedProposals, filed) {
  * File, then enrich the proposals with the filed issues. Never throws: a
  * failure degrades to the unenriched proposals plus an `errors[]` entry.
  *
- * @param {object} opts
- * @param {number} opts.epicId
- * @param {object} opts.provider
- * @param {object} [opts.config]
  * @param {string} [opts.frameworkRepo] — `"<owner>/<repo>"` slug.
  * @param {string} [opts.consumerRepo] — `"<owner>/<repo>"` slug.
  * @param {{ framework?: object[], consumer?: object[], discarded?: object[] }} [opts.routedProposals]
- * @param {string} [opts.ghPath]
- * @param {Function} [opts.spawnImpl]
- * @param {string} [opts.cwd]
- * @param {number} [opts.maxFilingsPerRun]
  * @param {{info?: Function, warn?: Function}} [opts.logger]
- * @param {Function} [opts.graduateFn]
  * @returns {Promise<{ routedProposals: object|null, summary: { filed: object[], skipped: object[], errors: string[] } }>}
  */
 export async function fileRetroProposals({

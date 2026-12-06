@@ -23,10 +23,6 @@ const ok = () => ({ ok: true });
 const quiet = { info() {}, warn() {}, error() {} };
 const never = () => assert.fail('prompt must not be asked');
 
-// ---------------------------------------------------------------------
-// Fast-forward phase
-// ---------------------------------------------------------------------
-
 /** FF seams for a clean tree `behind` commits behind its remote. */
 function ffSeams({ behind = 2, current = 'main', ...overrides } = {}) {
   const calls = { checkout: [], merge: [] };
@@ -152,10 +148,6 @@ describe('runFastForwardPhase', () => {
   });
 });
 
-// ---------------------------------------------------------------------
-// Prune phase
-// ---------------------------------------------------------------------
-
 describe('runPrunePhase', () => {
   const pruned = (refs) => () => ({ ok: true, pruned: refs });
 
@@ -213,10 +205,6 @@ describe('runPrunePhase', () => {
     assert.deepEqual(out.pruned, []);
   });
 });
-
-// ---------------------------------------------------------------------
-// Branch phase
-// ---------------------------------------------------------------------
 
 /**
  * planCleanup + executeCleanup seams. `merged` local branches are
@@ -407,10 +395,6 @@ describe('runBranchPhase', () => {
     assert.deepEqual(optedIn.deleted.remote, ['story-4200']);
   });
 });
-
-// ---------------------------------------------------------------------
-// Stash phase
-// ---------------------------------------------------------------------
 
 const STASHES = [
   { ref: 'stash@{0}', createdAt: '2026-01-01', message: 'keep me' },

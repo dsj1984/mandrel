@@ -1,5 +1,3 @@
-/** provider-adapter and wire-edges: sparse provider replies and refusals. */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { loadProvider } from '../provider-adapter.js';

@@ -72,7 +72,6 @@ const HELP = {
 };
 
 /**
- * @param {string[]} argv
  * @returns {{ cwd: string | null, strict: boolean }}
  */
 export function parseArgs(argv = []) {
@@ -81,9 +80,9 @@ export function parseArgs(argv = []) {
 
 /**
  * Resolves from the checked project first, then the framework's own install.
+ *
  * @param {{ cwd: string }} params
  * @returns {Promise<{ parse: (source: string) => object }>}
- * @throws {Error}
  */
 export async function loadGherkinParser({ cwd }) {
   const anchors = [
@@ -125,8 +124,6 @@ export async function loadGherkinParser({ cwd }) {
 }
 
 /**
- * @param {unknown} error
- * @param {string} file
  * @returns {Array<{ kind: 'parse-error', file: string, line: number, column: number, message: string }>}
  */
 export function toParseFindings(error, file) {
@@ -145,9 +142,7 @@ function tagNames(node) {
 }
 
 /**
- * @param {string} text
  * @param {Array<{ tableHeader?: object, tableBody?: object[] }>} examples
- * @returns {string[]}
  */
 export function expandStepText(text, examples) {
   if (!text.includes('<')) return [text];
@@ -169,8 +164,7 @@ export function expandStepText(text, examples) {
 /**
  * Background steps are checked once, and only while their container still
  * holds a non-exempt scenario.
- * @param {object} feature
- * @param {string[]} exemptionTags
+ *
  * @returns {Array<{ line: number, text: string, examples: object[] }>}
  */
 export function collectActiveSteps(feature, exemptionTags) {
@@ -297,6 +291,7 @@ function styleFindings({ feature, file, exemptionTags }) {
 /**
  * Bound when ANY Examples expansion matches: a partial bind is almost always
  * an index parameter-type mismatch, not a corpus defect.
+ *
  * @returns {Array<{ kind: 'unbound', file: string, line: number, text: string, scope: string }>}
  */
 function bindFindings({ feature, file, scope, index, exemptionTags, waivers }) {
@@ -375,9 +370,8 @@ export function scanScope({
 /**
  * A missing featureRoot is a blackout (green over an unchecked corpus); an
  * existing but empty one is a legitimate not-yet-written corpus.
+ *
  * @param {Array<{ name: string, featureRoots: string[] }>} scopes
- * @param {string} root
- * @returns {string | null}
  */
 function findMissingFeatureRoots(scopes, root) {
   for (const scope of scopes) {
@@ -405,9 +399,6 @@ export function renderFinding(finding, { warning = false } = {}) {
   return `${tag} ${finding.kind} ${finding.file}:${finding.line} ${finding.text}`;
 }
 
-/**
- * @returns {Promise<number>}
- */
 export async function runCli({
   argv = process.argv.slice(2),
   cwd = process.cwd(),

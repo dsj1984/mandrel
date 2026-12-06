@@ -1,18 +1,3 @@
-/**
- * Unit tests for `composeRoutedProposals` (Story #2558, Epic #2547).
- *
- * Coverage:
- *   - Empty/invalid input → empty arrays.
- *   - >=2 occurrences ⇒ actionable; ==1 ⇒ discarded.
- *   - Source routing follows the dominant `source` tag.
- *   - Memory section is a free-text instruction list (not frontmatter).
- *   - Memorable single-occurrence categories are NOT discarded.
- *   - Unresolved agent::blocked events force actionable even with < 2 occurrences.
- *   - Deterministic ordering (sorted by category).
- *   - Pre-drafted `gh issue create` command shape includes `--repo`,
- *     `--label`, and `--body-file - <<EOF` heredoc.
- */
-
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
@@ -53,7 +38,6 @@ test('composeRoutedProposals: returns empty arrays for null/undefined/invalid in
     consumer: [],
     discarded: [],
   });
-  // Missing anchorId
   assert.deepEqual(
     composeRoutedProposals({
       frameworkRepo: 'a/b',
@@ -61,7 +45,6 @@ test('composeRoutedProposals: returns empty arrays for null/undefined/invalid in
     }),
     { framework: [], consumer: [], discarded: [] },
   );
-  // Missing repos
   assert.deepEqual(composeRoutedProposals({ anchorId: 1 }), {
     framework: [],
     consumer: [],
@@ -93,11 +76,9 @@ test('composeRoutedProposals: routes by dominant source tag', () => {
   const out = composeRoutedProposals(
     baseInput({
       signals: [
-        // 2× framework, 1× consumer ⇒ framework dominant
         { category: 'mixed', source: 'framework' },
         { category: 'mixed', source: 'framework' },
         { category: 'mixed', source: 'consumer' },
-        // 3× consumer ⇒ consumer dominant
         { category: 'consumer-only', source: 'consumer' },
         { category: 'consumer-only', source: 'consumer' },
         { category: 'consumer-only', source: 'consumer' },
@@ -135,10 +116,6 @@ test('composeRoutedProposals: source tie resolves to first-seen source determini
 });
 
 test('composeRoutedProposals: single-occurrence friction is discarded (no memory rescue)', () => {
-  // The former "memory pane" rescued single-occurrence memorable
-  // categories from the discarded bucket. That pane was deleted in the
-  // Epic #4406 cutover — a lone occurrence is now always discarded, and
-  // the result carries no `memory` bucket.
   const out = composeRoutedProposals(
     baseInput({
       signals: [{ category: 'edge-case', source: 'consumer' }],
@@ -252,7 +229,7 @@ test('composeRoutedProposals: skips malformed signal records without crashing', 
         undefined,
         'not-an-object',
         42,
-        { category: '', source: 'framework' }, // empty category dropped
+        { category: '', source: 'framework' },
         { category: 'good', source: 'framework' },
         { category: 'good', source: 'framework' },
       ],
@@ -261,8 +238,6 @@ test('composeRoutedProposals: skips malformed signal records without crashing', 
   assert.equal(out.framework.length, 1);
   assert.equal(out.framework[0].category, 'good');
 });
-
-// --- Story #4622: net out transient (self-resolved) blocks ---------------
 
 const blk = (storyId, extra = {}) => ({
   category: 'story-blocked',
@@ -295,7 +270,6 @@ test('netOutRecoveredIncidents: terminal blocks (no recovery) still count', () =
 test('netOutRecoveredIncidents: only the recovered Story is netted out; terminal peers remain', () => {
   const out = composeRoutedProposals(
     baseInput({
-      // Story 5 recovered; Stories 6 and 7 stayed blocked.
       signals: [blk(5), recovered(5), blk(6), blk(7)],
     }),
   );
@@ -324,8 +298,6 @@ test('netOutRecoveredIncidents: does not touch other categories', () => {
     'the recovered block contributes nothing',
   );
 });
-
-// --- Story #4649: netting generalizes past story-blocked -------------------
 
 const closeFailed = (storyId, extra = {}) => ({
   category: 'close-failed',
@@ -415,8 +387,6 @@ test('netOutRecoveredIncidents: a marker with no story id nets nothing', () => {
   assert.equal(failed.occurrences, 3, 'the unattributable marker nets nothing');
 });
 
-// --- Story #4649: the threshold is uniform across anchors ------------------
-
 test('isActionableFriction: story anchor discards a singleton, same as run', () => {
   const out = composeRoutedProposals(
     baseInput({
@@ -426,8 +396,6 @@ test('isActionableFriction: story anchor discards a singleton, same as run', () 
     }),
   );
   assert.deepEqual(out.framework, []);
-  // Story #4824 widened DiscardedItem with the descriptive fields a
-  // below-threshold roll-up needs to name what it discarded.
   assert.deepEqual(out.discarded, [
     {
       category: 'lint-loop',
@@ -466,7 +434,7 @@ test('anchorKind still selects the wording', () => {
   );
   assert.match(story.framework[0].title, /in Story #42/);
 
-  // Story #4850 — a run corpus confined to the run's own Stories keeps the
+  // a run corpus confined to the run's own Stories keeps the
   // plain wording; `anchorStoryIds` is what says the corpus IS this run.
   const run = composeRoutedProposals(
     baseInput({
@@ -476,8 +444,6 @@ test('anchorKind still selects the wording', () => {
   );
   assert.match(run.framework[0].title, /in plan-run 2547/);
 });
-
-// --- Story #4850: the title must not misname its own corpus -----------------
 
 /** A dated `tool-degraded` row, the shape a systemic framework defect emits. */
 function dated(storyId, ts) {
@@ -569,9 +535,6 @@ test('AC-8: a corpus confined to the run keeps naming the run in title and body'
 });
 
 test('the triggering-anchor label tracks anchorKind on both paths', () => {
-  // Story #4850 introduced the fact with a fixed `Triggering run` label, so the
-  // story-scope path called a Story a run ("Triggering run: Story #7"). The
-  // wording must follow the anchor the way every other label in this file does.
   const story = composeRoutedProposals(
     baseInput({
       anchorKind: 'story',
@@ -622,8 +585,7 @@ test('AC-1: an undateable corpus omits the range rather than inventing one', () 
 });
 
 test('AC-6: the run token reaches the composer as an input, not as a post-hoc patch', () => {
-  // The pre-#4850 epilogue rewrote `plan-run <primary story id>` by regex. The
-  // composer must render the caller's token itself, including a non-numeric
+  // The composer must render the caller's token itself, including a non-numeric
   // one no `plan-run \d+` pattern could ever have matched.
   const out = composeRoutedProposals(
     baseInput({
@@ -636,8 +598,6 @@ test('AC-6: the run token reaches the composer as an input, not as a post-hoc pa
   assert.match(out.framework[0].title, /in plan-run adhoc-4850-4851$/);
   assert.doesNotMatch(out.framework[0].title, /plan-run 4850\b/);
 });
-
-// --- Story #4824: the framework bucket is reachable end to end -------------
 
 /**
  * Route `gh` child processes for the graduator walk. Both read probes report
@@ -687,9 +647,6 @@ const stubProvider = {
 };
 
 test('framework-sourced signals compose a non-empty framework bucket', () => {
-  // Pre-#4824 no production path could produce a framework-tagged signal at
-  // all, so this bucket was permanently empty and everything downstream of it
-  // was dead code.
   const out = composeRoutedProposals(
     baseInput({
       signals: [
@@ -718,7 +675,7 @@ test('framework-sourced signals compose a non-empty framework bucket', () => {
 });
 
 /**
- * Story #5341 made `retroProposals` opt-in, so the two routing tests below —
+ * the two routing tests below —
  * which are about WHERE a filing lands, not whether filing happens — now ask
  * for filing explicitly rather than relying on a default that points the other
  * way.
@@ -797,20 +754,6 @@ test('a framework proposal routes to frameworkRepo, not the consumer it ran in',
   );
 });
 
-/**
- * Story #4828 — the run epilogue over Stories 4824 + 4825 gathered nine
- * friction signals and filed nothing, and the leading hypothesis was that
- * `normaliseInput` had rejected the epilogue's input and short-circuited
- * `composeRoutedProposals` to `emptyResult()`.
- *
- * It had not. Replaying the real corpus proved the composer routes it
- * correctly, which is what moved the investigation downstream to the filer.
- * These two tests pin that verdict so the disproven hypothesis stays
- * disproven: the first fixes the exact shape the epilogue builds, the second
- * fixes what `emptyResult()` is actually for, so a future regression cannot
- * quietly re-answer either question.
- */
-
 /** The exact corpus the run epilogue read: 9 signals across two Stories. */
 function epilogueCorpus() {
   const toolDegraded = [4825, 4801, 4802, 4808, 4811].map((storyId) => ({
@@ -869,16 +812,10 @@ test('the run epilogue input shape routes rather than returning an empty result'
 });
 
 /**
- * Story #4837 — an auto-filed issue must be actionable by someone who was
+ * an auto-filed issue must be actionable by someone who was
  * not in the run.
- *
- * Story #4824 put the emitting tools, a details fingerprint and a
- * distinct-Story span on the aggregate entry, but projected them only onto
- * the discarded rows. The one bucket that became a real GitHub issue was
- * still rendered from a category and a count.
  */
 test('AC-5: a rendered body names the emitter, surface, reason and contributing Stories', () => {
-  // Arrange — one category, two emitters, three Stories.
   const signals = [
     {
       category: 'close-failed',
@@ -906,10 +843,8 @@ test('AC-5: a rendered body names the emitter, surface, reason and contributing 
     },
   ];
 
-  // Act.
   const out = composeRoutedProposals(baseInput({ anchorId: 4801, signals }));
 
-  // Assert — every piece of evidence the reader needs is in the body.
   const { body } = out.framework[0];
   assert.match(body, /Emitted by: merge-watch, single-story-close/);
   assert.match(body, /Surface: auto-merge, close-validation/);
@@ -921,7 +856,7 @@ test('AC-5: a rendered body names the emitter, surface, reason and contributing 
 
 test('AC-6: the finding behind issue #4836 names the scoped-lint surface and its emitter', () => {
   // Arrange — the real shape `native-review-lint` emits when the scoped lint
-  // runner cannot execute and the review gate fails open (Story #4699).
+  // runner cannot execute and the review gate fails open.
   const degraded = (storyId) => ({
     category: 'tool-degraded',
     source: 'consumer',
@@ -934,7 +869,6 @@ test('AC-6: the finding behind issue #4836 names the scoped-lint surface and its
     },
   });
 
-  // Act.
   const out = composeRoutedProposals(
     baseInput({
       anchorId: 4828,
@@ -942,7 +876,6 @@ test('AC-6: the finding behind issue #4836 names the scoped-lint surface and its
     }),
   );
 
-  // Assert — the body describes the degraded gate, not just "×3".
   const item = out.consumer[0];
   assert.equal(item.category, 'tool-degraded');
   assert.match(item.body, /Emitted by: native-review-lint/);
@@ -950,8 +883,6 @@ test('AC-6: the finding behind issue #4836 names the scoped-lint surface and its
   assert.match(item.body, /lint runner produced no parseable output/);
   assert.match(item.body, /Contributing Stories \(3\): #4828, #4829, #4830/);
 
-  // Regression pin: the pre-#4837 body was exactly these two lines and
-  // nothing else — that is what made issue #4836 unactionable.
   assert.match(
     item.body,
     /Recurring friction category "tool-degraded" surfaced 3 times/,
@@ -1036,10 +967,6 @@ test('emptyResult is reserved for input the composer cannot use at all', () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #4892 — unresolvable contributing-Story evidence is never published
-// ---------------------------------------------------------------------------
-
 /**
  * The measured shape behind issue #4870: the light path's diff-backstop
  * refusal, emitted once by a real Story and once by a `--story 999999` test
@@ -1051,9 +978,7 @@ const rejected = (storyId) => ({
   storyId,
   tool: 'deliver-light',
   // The PLURAL key, because that is what `recordScopeFriction` actually
-  // writes. The singular `reason` this fixture used to carry is a shape no
-  // light-path emitter has ever produced, which is how the dropped-reasons
-  // defect (issue #5237) stayed invisible to this suite.
+  // writes.
   details: {
     surface: 'diff-backstop',
     reasons: ['actual change set is unknown'],
@@ -1073,7 +998,6 @@ test('#4892 AC-3: an unresolvable contributing id is withheld from the filed bod
   // Both occurrences still count — the bucket recurred twice, and netting the
   // OCCURRENCE would be a different (and wrong) fix.
   assert.equal(item.occurrences, 2);
-  // Only the resolvable Story is named, and the count matches what is named.
   assert.match(item.body, /Contributing Stories \(1\): #4856$/m);
   assert.ok(
     !item.body.includes('999999'),
@@ -1141,17 +1065,11 @@ test('#4892 AC-5: the cross-run window survives — a real Story outside the run
   assert.ok(!item.title.includes('in plan-run'), 'the corpus is not confined');
 });
 
-// ---------------------------------------------------------------------------
-// Story #5238 — the light path's refusal reasons reach the filed body, and
-// unrelated refusal classes stop aggregating into one follow-up (issue #5237)
-// ---------------------------------------------------------------------------
-
 const EMPTY_DIFF_REASON =
   'actual change set is unknown or empty — cannot verify the diff is light; escalate to /mandrel-plan';
 const SENSITIVE_REASON =
   'diff intersects sensitive-path class(es) public-api — escalate to /mandrel-plan (do not land light)';
 
-/** A diff-backstop refusal in the shape the light path emits it. */
 const backstopRefusal = ({ storyId, category, reasons }) => ({
   category,
   source: 'framework',
@@ -1180,14 +1098,11 @@ test('#5238 AC-1: a plural details.reasons[] reaches the rendered Reason line', 
   );
 
   const item = out.framework[0];
-  // The whole point of the ticket: this line used to be absent entirely, so
-  // the filed issue named a count and a category and nothing else.
   assert.match(item.body, /^Reason: /m);
   assert.match(
     item.body,
     /diff intersects sensitive-path class\(es\) public-api/,
   );
-  // And it rides into the pre-drafted command an operator pastes.
   assert.match(item.command, /diff intersects sensitive-path/);
 });
 
@@ -1305,17 +1220,10 @@ test('#5238 AC-4: N refusals of the SAME class still coalesce into one proposal'
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #5238 — the emitter↔composer CONTRACT, driven by real verdicts
-//
-// This is the test the defect needed. Both halves of issue #5237 were
-// single-module-correct: the emitter wrote `details.reasons[]` and the composer
-// read `details.reason`, and each had passing tests over its own hand-written
-// fixture. Only a test that carries the ACTUAL emitted signal into the ACTUAL
+// Only a test that carries the ACTUAL emitted signal into the ACTUAL
 // composer can see the seam between them, so this one asserts on what
 // `handleBlockedBackstop` really emits for a real `checkLightDiffBackstop`
 // verdict — no fixture in the middle to be wrong in the same way twice.
-// ---------------------------------------------------------------------------
 
 /**
  * Capture the friction signal the light path emits for one real backstop
@@ -1371,7 +1279,6 @@ test('#5238 AC-2: the reason text the EMITTER wrote reaches the composed body', 
     rules: SECURITY_RULES,
   });
 
-  // The emitter's own wire shape: plural, and no singular key at all.
   assert.ok(Array.isArray(first.signal.details.reasons));
   assert.equal(Object.hasOwn(first.signal.details, 'reason'), false);
 

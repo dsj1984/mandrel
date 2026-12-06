@@ -19,9 +19,6 @@ const MET_VERDICTS = Object.freeze(new Set(['met']));
 /**
  * Integer ≥ 1 — the last guard against an unbounded redraft loop. Shared
  * with the handoff's held-review round cap, so the two gates cannot drift.
- *
- * @param {unknown} value
- * @returns {number}
  */
 export function effectiveCap(value) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
@@ -150,13 +147,9 @@ export function decideAcceptanceEval({
 
 /**
  * PII-free by construction: indices, verdicts and the decision only.
+ * Returns the record without `ts` (the caller stamps it).
  *
- * @param {object} args
- * @param {number} args.storyId
- * @param {number | null} args.epicId
  * @param {ReturnType<typeof decideAcceptanceEval>} args.outcome
- * @param {string} [args.phase]
- * @returns {object} The record without `ts` (the caller stamps it).
  */
 export function buildAcceptanceEvalSignal({
   storyId,
@@ -199,15 +192,9 @@ export function buildAcceptanceEvalSignal({
  * never wedges the gate. `clusterId` counts per AC cluster on the epic-level
  * stream.
  *
- * @param {object} args
- * @param {number|null} args.epicId
- * @param {number} args.storyId
- * @param {string|null} [args.clusterId]
- * @param {object} [args.config]
  * @param {(p: string) => string} [args.readFile]
  * @param {(eid: number|null, sid: number, config?: object) => string} [args.signalsPathResolver]
  * @param {(eid: number, config?: object) => string} [args.epicSignalsPathResolver]
- * @returns {object[]}
  */
 function readPriorAcceptanceEvalRecords({
   epicId,
@@ -270,7 +257,6 @@ function withGateInputs(canonical, { verifyRuns = [], headSha = null } = {}) {
  *
  * @param {{ criteria?: Array<object> }} verdict
  * @param {{ verifyRuns?: Array<{ command: string, outcome: string }>, headSha?: string|null }} [gate]
- * @returns {string}
  */
 export function computeVerdictFingerprint(verdict, gate) {
   const criteria = Array.isArray(verdict?.criteria) ? verdict.criteria : [];

@@ -38,10 +38,7 @@ describe('listKinds()', () => {
 
 describe('currentKernelVersion()', () => {
   it("returns the installed metric-core version for 'crap'", () => {
-    // The stamp names the package that computes the metrics. It named the
-    // displaced `typhonjs-escomplex` shell until Story #5336; reading a
-    // package that is no longer installed would yield the '0.0.0' sentinel and
-    // the writer would refuse to persist a baseline.
+    // The stamp names the package that computes the metrics.
     const pkgPath = path.join(
       REPO_ROOT,
       'node_modules',

@@ -31,7 +31,6 @@ export function scoreSource(sourceCode) {
 }
 
 /**
- * @param {string} reason
  * @returns {{ score: number, unscorable: boolean, reason: string }}
  */
 function unscorable(reason) {
@@ -51,18 +50,11 @@ function compilerMissing(filePath) {
 
 /**
  * Ambiguous 0 when unscorable — prefer {@link scoreSource}.
- *
- * @param {string} sourceCode
- * @returns {number}
  */
 export function calculateForSource(sourceCode) {
   return scoreSource(sourceCode).score;
 }
 
-/**
- * @param {string} filePath
- * @returns {number}
- */
 export function calculateForFile(filePath) {
   return scoreFile(filePath).score;
 }
@@ -144,7 +136,6 @@ export function calculateReport(sourceCode) {
 }
 
 /**
- * @param {string} filePath
  * @returns {ReturnType<typeof calculateReport>}
  */
 export function calculateReportForFile(filePath) {

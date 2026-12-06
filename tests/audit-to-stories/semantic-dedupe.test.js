@@ -1,5 +1,5 @@
 /**
- * AC-4 (Story #4626): reworded duplicates are caught.
+ * Reworded duplicates are caught.
  *
  * With the semantic candidate port wired (as `loadProvider` wires it), a
  * finding whose title was rephrased but whose LOCATION matches an existing

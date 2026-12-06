@@ -1,5 +1,3 @@
-/** collectAndConfirm: project display branches, missing answers, opt-ins. */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -153,7 +151,6 @@ describe('collectAndConfirm — exits and opt-ins', () => {
   });
 });
 
-// Story #5584 — every skip path resolves to no board under --assume-yes.
 describe('collectAndConfirm — Projects V2 skip paths', () => {
   const skipState = (flags) => ({
     ...state({ owner: 'acme', 'assume-yes': true, ...flags }),

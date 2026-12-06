@@ -1,5 +1,3 @@
-/** github-resources: repo probe, board link, board adoption and creation. */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -15,7 +13,6 @@ const quiet = (t) => {
   t.mock.method(Logger, 'warn', () => {});
 };
 
-/** An exec that answers `project list` with `listed` and `project create` with `created`. */
 function projectExec({ listed, created, listThrows = false }) {
   const calls = [];
   const execImpl = async ({ args }) => {

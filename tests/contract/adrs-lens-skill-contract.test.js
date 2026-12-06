@@ -76,7 +76,6 @@ const STATUS_VOCABULARY = [
 const REVERTED_GLOSS =
   /reverted decision was \*\*undone\*\*\s+rather than replaced/i;
 
-/** The five dimensions that make up this lens's finding vocabulary. */
 const DIMENSIONS = [
   'Decision Drift',
   'Supersede-Chain Integrity',

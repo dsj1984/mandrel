@@ -13,9 +13,7 @@ import { walkFiles } from './util/paths.js';
  * An unreadable or missing directory is logged at debug and skipped, never
  * thrown; its readable siblings are still listed.
  *
- * @param {string[]} roots
  * @param {{ logger?: { debug: Function } }} [opts]
- * @returns {string[]}
  */
 export function listFeatureFiles(roots, opts = {}) {
   const logger = opts.logger ?? Logger;
@@ -42,7 +40,7 @@ function rootReadable(root, onError) {
 function isFeatureFile(abs, dirent, logger) {
   if (!dirent.isFile() || !abs.toLowerCase().endsWith('.feature')) return false;
   try {
-    return statSync(abs).size <= 256 * 1024; // skip obviously bogus inputs
+    return statSync(abs).size <= 256 * 1024;
   } catch (err) {
     logger.debug(
       `[bdd-scenario-scanner] stat failed for ${abs}: ${err?.message ?? err}`,
@@ -85,10 +83,6 @@ const STOP_WORDS = new Set([
   'were',
 ]);
 
-/**
- * @param {string} text
- * @returns {string[]}
- */
 export function extractOutcomeKeywords(text) {
   if (typeof text !== 'string' || text.length === 0) return [];
   const tokens = text
@@ -108,7 +102,6 @@ const STEP_KEYWORD_RE = /^\s*(?:Given|When|Then|And|But|\*)\s+/i;
  * Only `Then`/`And`/`But` lines feed `outcomeKeywords`; Background steps are
  * setup, not outcomes, and are excluded.
  *
- * @param {string} body
  * @returns {Array<{ scenarioTitle: string, line: number, tags: string[], outcomeKeywords: string[] }>}
  */
 export function parseFeatureBody(body) {
@@ -208,7 +201,6 @@ export function scanBddScenarios(opts = {}) {
  * Shared keywords over the smaller set's size, so terse ACs are not
  * penalised against verbose scenarios.
  *
- * @param {string} acOutcome
  * @param {{ outcomeKeywords: string[] }} scenario
  * @returns {number} Score in [0, 1].
  */
@@ -226,7 +218,6 @@ export function scoreMatch(acOutcome, scenario) {
 /**
  * Conservative: a false match costs more than a duplicate scenario.
  *
- * @param {string} acOutcome
  * @param {Array<{ outcomeKeywords: string[] }>} scenarios
  * @param {{ minScore?: number }} [opts]
  * @returns {{ scenario: object, score: number } | null}

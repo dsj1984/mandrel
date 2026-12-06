@@ -18,7 +18,6 @@ export const DELIVERY_ROUTING_DEFAULTS = Object.freeze({
 const CEREMONY_PROFILES = ['minimal', 'standard', 'strict'];
 
 /**
- * @param {unknown} value
  * @returns {'minimal'|'standard'|'strict'}
  */
 function normalizeCeremonyProfile(value) {
@@ -30,7 +29,6 @@ function normalizeCeremonyProfile(value) {
 /**
  * Accepts the full config, the `delivery` bag, or the `routing` bag.
  *
- * @param {object | null | undefined} config
  * @returns {{
  *   roleScopedAgents: boolean,
  *   ceremonyProfile: 'minimal'|'standard'|'strict',

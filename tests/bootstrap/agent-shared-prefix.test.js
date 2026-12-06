@@ -27,7 +27,6 @@ const AGENTS_DIR = path.join(REPO_ROOT, '.agents', 'agents');
 /** The line that ends the shared common core in every role file. */
 const ROLE_DELTA_MARKER = '<!-- role-delta:';
 
-/** Strip leading YAML frontmatter; returns the body after the closing ---. */
 function stripFrontmatter(content, fileName) {
   assert.ok(
     content.startsWith('---\n'),
@@ -136,7 +135,7 @@ describe('role-scoped agent boots share a byte-identical common-core prefix (Sto
   });
 });
 
-/** Story #5426: evaluators run at a pinned effort; delivery inherits the session's. */
+/** evaluators run at a pinned effort; delivery inherits the session's. */
 const PINNED_EFFORT = Object.freeze({
   'plan-critic.md': 'medium',
   'acceptance-critic.md': 'medium',

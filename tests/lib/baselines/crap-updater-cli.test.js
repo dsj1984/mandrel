@@ -1,9 +1,5 @@
 /**
- * crap-updater-cli.test.js — the `update-crap-baseline` CLI's own logic
- * (Story #5316).
- *
- * All three subjects used to live inside `main`, unreachable from a test:
- * `parseCliArgs` scored CRAP 56, the inlined scorer 72, and `main` itself 90.
+ * crap-updater-cli.test.js — the `update-crap-baseline` CLI's own logic.
  *
  * The scorer's two fail-closed refusals are the reason this CLI keeps a
  * bespoke scorer instead of taking the service's default, so they are asserted
@@ -21,7 +17,6 @@ import {
   seatCrapBaseline,
 } from '../../../.agents/scripts/lib/baselines/crap-updater-cli.js';
 
-/** A logger that records instead of printing. */
 function recordingLogger() {
   const lines = { info: [], warn: [], error: [] };
   return {
@@ -354,7 +349,6 @@ describe('own CRAP coverage source (Story #5717)', () => {
 });
 
 describe('buildCrapUpdaterScorer — rows and reporting', () => {
-  /** Build a scorer over a fixed scan summary. */
   function scorerFor(summary, logger) {
     const options = resolveCrapUpdaterOptions({}, CONFIG, '/repo');
     return scorerOf(options, {

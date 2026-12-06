@@ -1,6 +1,4 @@
 /**
- * worktree/lifecycle/creation.js
- *
  * `ensure` — idempotently provision `.worktrees/story-<id>/` on `branch`.
  * Threads the `ctx` bag built by `WorktreeManager`; cross-cutting work
  * (workspace bootstrap, Windows long-path warning) is supplied via callbacks

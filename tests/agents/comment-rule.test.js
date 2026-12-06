@@ -12,7 +12,6 @@ const REPO_ROOT = path.resolve(
 const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 const flat = (text) => text.replace(/\s+/g, ' ');
 
-/** The body of a `## ` section, up to the next one. */
 function section(src, heading) {
   const start = src.indexOf(`\n${heading}\n`);
   assert.notEqual(start, -1, `no "${heading}" section`);

@@ -32,7 +32,6 @@ export {
 
 export const DEFAULT_MAX_FILINGS_PER_RUN = 20;
 
-/** @returns {Promise<boolean>} */
 export async function probeMarkerExists(opts) {
   return (await searchFollowUpByMarker(opts)) !== null;
 }
@@ -53,10 +52,7 @@ const NON_PRODUCTION_NODE_ENVS = new Set(['test', 'development']);
  * not a test/development run. Fails closed — an undecidable env refuses — and
  * refusal is a skip, never a throw: observability must not fail a close.
  *
- * @param {object} opts
- * @param {Function} [opts.spawnImpl]
  * @param {NodeJS.ProcessEnv} [opts.env]
- * @param {string[]} [opts.execArgv]
  * @returns {{ allowed: boolean, reason: string|null }}
  */
 function resolveFilingContext({
@@ -89,7 +85,6 @@ function resolveFilingContext({
  * sibling reordering (SHA-256 truncated to 16 hex).
  *
  * @param {{ category?: unknown, path?: unknown, title?: unknown }} parts
- * @returns {string} 16-char lowercase hex digest.
  */
 export function contentFingerprint({ category, path, title } = {}) {
   const norm = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
@@ -101,7 +96,6 @@ export function contentFingerprint({ category, path, title } = {}) {
  * Opt-in `delivery.feedbackLoop.<key>` reader: only an explicit `true`
  * enables filing, because unattended filings were dominated by noise.
  *
- * @param {string} toggleKey
  * @returns {(config: object|undefined|null) => boolean}
  */
 export function makeIsAutoFileEnabled(toggleKey) {
@@ -147,7 +141,6 @@ function makeSkip({ envelope, decorate, finding }) {
     );
 }
 
-/** Walk one finding; every outcome lands on `ctx.envelope`. */
 async function processGraduateFinding(ctx) {
   const { finding, epicId, spec } = ctx;
   const skip = makeSkip(ctx);
@@ -197,7 +190,6 @@ function renderCrossRepoDeferredBody(deferred, spec) {
   return [header, '', ...rows].join('\n');
 }
 
-/** Best-effort upsert; failures land in `envelope.errors`, never thrown. */
 async function persistCrossRepoDeferred({
   epicId,
   provider,
@@ -225,33 +217,22 @@ async function persistCrossRepoDeferred({
 /**
  * Never throws; every failure lands in `errors[]`. Each finding carries
  * `{ severity, path, summary, index }`. `spec` supplies `buildContentMarker`,
- * `buildLegacyMarker`, optional `buildMatchTokens` (strong-read substrings,
+ * optional `buildMatchTokens` (strong-read substrings,
  * default `[contentMarker]`), `buildFollowUp`, `buildCrossRepoLog`,
  * `decorateRecord`, and `crossRepoCommentAttrs`.
  *
- * @param {object} opts
- * @param {number} opts.epicId
- * @param {object} opts.provider
- * @param {object} [opts.config]
+ * @param {{owner: string, repo: string}} [opts.frameworkRepo] — absent means
+ *   unroutable, never the consumer's repo.
  * @param {{owner: string, repo: string}} opts.currentRepo
  * @param {{owner: string, repo: string}} [opts.frameworkRepo] — absent means
  *   unroutable, never the consumer's repo.
  * @param {{owner: string, repo: string}} [opts.platformRepo]
- * @param {string} [opts.gitRef='HEAD']
- * @param {Function} [opts.classifier=classifyPathSource]
- * @param {string} [opts.ghPath='gh']
- * @param {Function} [opts.spawnImpl]
- * @param {string} [opts.cwd]
- * @param {number} [opts.timeoutMs]
- * @param {number} [opts.maxFilingsPerRun]
  * @param {Array<object>} opts.findings — a non-array is an error, not a no-op.
  * @param {Set<string>} [opts.filedMarkers] — share across calls of one
  *   invocation so a repeat short-circuits without a spawn.
  * @param {Map<string, Set<string>>} [opts.labelCache] — share likewise.
  * @param {NodeJS.ProcessEnv} [opts.env]
- * @param {string[]} [opts.execArgv]
  * @param {{info?: Function, warn?: Function, debug?: Function}} [opts.logger]
- * @param {object} opts.spec
  * @returns {Promise<{ filed: object[], skipped: object[], errors: string[] }>}
  */
 export async function graduate({
@@ -298,7 +279,6 @@ export async function graduate({
   }
   const findings = preParsedFindings;
 
-  // Decided once, before any spawn.
   const filing = resolveFilingContext({
     spawnImpl,
     ...(env === undefined ? {} : { env }),

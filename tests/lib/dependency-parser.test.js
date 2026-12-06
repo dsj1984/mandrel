@@ -11,8 +11,6 @@ import {
 describe('dependency-parser', () => {
   describe('parseBlockedBy — footer-scoped and strict (Story #5046)', () => {
     // A declared edge lives on its own line inside the `---` footer block.
-    // The unanchored predecessor scanned the whole body, so any prose
-    // mentioning a blocker minted a real dispatch gate.
     const footer = (...lines) =>
       ['## Goal', 'Do the thing.', '', '---', ...lines].join('\n');
 
@@ -47,9 +45,6 @@ describe('dependency-parser', () => {
     });
 
     it('does NOT mint a gate from prose outside the footer', () => {
-      // The live reproduction: Story #5046's own acceptance text contained
-      // the phrase below as an EXAMPLE, and the old parser turned it into a
-      // real dispatch edge on #123.
       assert.deepEqual(parseBlockedBy('This is blocked by #123.'), []);
       assert.deepEqual(parseBlockedBy('blocked by #456'), []);
       assert.deepEqual(

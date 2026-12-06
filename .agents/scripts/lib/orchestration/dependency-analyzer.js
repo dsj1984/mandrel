@@ -1,10 +1,6 @@
 import { assignLayers, detectCycle } from '../Graph.js';
 
 /**
- * Story-level waves from cross-story task dependencies (empty in practice —
- * Stories carry no Tasks — kept for task-bearing adapters) plus explicit
- * `blocked by` edges. Throws on a cycle.
- *
  * @param {Map<number, {storyId: number|string, tasks: object[]}>} storyGroups
  * @param {Map<number|string, number[]>} [explicitDeps] storyId → blocker ids.
  * @returns {Map<number|string, number>} Map of storyId → wave index.

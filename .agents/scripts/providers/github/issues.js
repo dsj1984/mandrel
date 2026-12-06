@@ -27,9 +27,6 @@ import { composeBoundedQuery } from './search-query.js';
 /**
  * Rate-limit is non-transient for search: the shared search budget owns the
  * wait, so retrying would only re-issue into an empty window.
- *
- * @param {unknown} err
- * @returns {string}
  */
 function classifySearchRetry(err) {
   if (err instanceof GhRateLimitError) return 'rate-limited';
@@ -145,9 +142,6 @@ export class IssuesGateway {
    * Resolve an issue's container parent in one request via `Issue.parent`.
    * `null` means "no parent"; a degraded lookup throws after retries.
    *
-   * @param {number} number Issue number whose parent to resolve.
-   * @returns {Promise<object|null>} Mapped parent ticket, or null.
-   * @throws {Error} When the lookup degrades.
    * @field-manifest GraphQL Issue.parent: number, id, title, body, state,
    *                 labels.nodes.name, assignees.nodes.login
    */

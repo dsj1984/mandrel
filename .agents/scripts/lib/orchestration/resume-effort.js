@@ -20,7 +20,6 @@ const AGENT_EFFORT_LEVELS = Object.freeze([
 ]);
 
 /**
- * @param {unknown} value
  * @returns {{ effort: string|null, warning: string|null }}
  */
 export function parseWorkerEffort(value) {
@@ -35,10 +34,6 @@ export function parseWorkerEffort(value) {
   };
 }
 
-/**
- * @param {unknown} record
- * @returns {boolean}
- */
 function isPriorBlockRecord(record) {
   return (
     record !== null &&
@@ -52,7 +47,6 @@ function isPriorBlockRecord(record) {
 /**
  * The ladder's single source; absolute, not relative to session effort.
  *
- * @param {number} priorBlocks
  * @returns {'high'|'xhigh'|null}
  */
 function resumeEffortFor(priorBlocks) {
@@ -61,9 +55,7 @@ function resumeEffortFor(priorBlocks) {
 }
 
 /**
- * @param {number} storyId
  * @param {{ config?: object, readFn?: typeof forEachLine }} [opts]
- * @returns {Promise<number>}
  */
 async function countPriorBlocks(
   storyId,
@@ -91,7 +83,6 @@ async function countPriorBlocks(
 }
 
 /**
- * @param {number} storyId
  * @param {{ config?: object, readFn?: typeof forEachLine }} [opts]
  * @returns {Promise<'high'|'xhigh'|null>}
  */

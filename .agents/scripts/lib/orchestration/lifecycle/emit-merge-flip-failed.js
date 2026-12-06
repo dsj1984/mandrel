@@ -13,15 +13,7 @@ import {
 export const MERGED_FLIP_FAILED_BLOCK_CLASS = 'merged-flip-failed';
 
 /**
- * @param {object} opts
  * @param {'story'} opts.scope
- * @param {number} opts.ticketId
- * @param {number} opts.prNumber
- * @param {string} opts.reason
- * @param {number} opts.elapsedSeconds
- * @param {string} [opts.timestamp]
- * @param {object} [opts.config]
- * @param {string} [opts.ledgerPath]
  * @returns {{ ledgerPath: string, record: object }}
  */
 export function emitMergeFlipFailed(opts) {

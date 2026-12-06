@@ -205,13 +205,6 @@ export function buildVerdictSkeleton({
   };
 }
 
-/**
- * Indices of records still carrying the skeleton's empty `verdict` or
- * `evidence`.
- *
- * @param {unknown} verdict
- * @returns {number[]}
- */
 export function findUnfilledCriteria(verdict) {
   const criteria = Array.isArray(verdict?.criteria) ? verdict.criteria : [];
   const blank = (v) => typeof v !== 'string' || v.trim().length === 0;
@@ -225,9 +218,6 @@ export function findUnfilledCriteria(verdict) {
 /**
  * Refuse a verdict with unfilled records before schema validation or
  * scoring, so the mistake costs no round.
- *
- * @param {unknown} verdict
- * @returns {void}
  */
 export function assertVerdictFilled(verdict) {
   const unfilled = findUnfilledCriteria(verdict);
@@ -238,7 +228,6 @@ export function assertVerdictFilled(verdict) {
   );
 }
 
-/** @param {string} cwd @returns {string|null} */
 function readHeadSha(cwd) {
   const res = gitSpawn(cwd, 'rev-parse', 'HEAD');
   const sha = res.status === 0 ? `${res.stdout ?? ''}`.trim() : '';
@@ -345,12 +334,6 @@ async function resolveExpectedCriteriaCount({
   return expected;
 }
 
-/**
- * `--expected-criteria` as a positive integer, or `null` when absent.
- *
- * @param {string|null|undefined} raw
- * @returns {number|null}
- */
 export function resolveExpectedCriteria(raw) {
   if (raw === null || raw === undefined) return null;
   // Digits only — `parseInt('4abc')` is 4, which would wave a typo through.
@@ -449,9 +432,7 @@ export function collectFullSuiteVerifyCommands(verdict) {
 }
 
 /**
- * @param {object} verdict — schema-validated verdict.
  * @param {{ warn?: Function }} logger
- * @returns {string[]} the offending commands (empty when the shape is fine).
  */
 function warnOnFullSuiteVerify(verdict, logger) {
   const commands = collectFullSuiteVerifyCommands(verdict);
@@ -566,7 +547,6 @@ export async function runAcceptanceEval(
   return { envelope, exitCode };
 }
 
-/** Check the verdict's verify evidence, then run the scoped entries. */
 async function resolveVerifyGate({
   storyId,
   config,
@@ -595,7 +575,6 @@ async function resolveVerifyGate({
   };
 }
 
-/** @param {number|null} storyId */
 function requireStoryId(storyId) {
   if (storyId) return;
   throw new Error(
@@ -799,10 +778,6 @@ export async function runAcceptanceEvalCli(
   return envelope;
 }
 
-/**
- * @param {string[]} [argv]
- * @returns {Promise<object>}
- */
 export async function main(argv = process.argv.slice(2)) {
   return runAcceptanceEvalCli(argv);
 }

@@ -112,7 +112,6 @@ async function assertReviewReady({ config, story, storyId, probe }) {
 
 /**
  * @param {{ labels: string[], state: string }} story
- * @param {number} storyId
  */
 export function assertDeliverableStory(story, storyId) {
   if (!story.labels.includes(TYPE_LABELS.STORY)) {
@@ -139,13 +138,8 @@ export function assertDeliverableStory(story, storyId) {
  * lease alone misses it. Runs after the acquire, before any git mutation, and
  * releases the just-taken lease on refusal so the ticket is left as found.
  *
- * @param {object} args
  * @param {{ labels?: string[] }} args.story
  * @param {{ reason: string, previousOwner: string|null }} args.lease
- * @param {boolean} args.stealRequested
- * @param {number} args.storyId
- * @param {object} args.provider
- * @param {object} args.config
  */
 export async function assertNotForeignExecuting({
   story,
@@ -204,11 +198,6 @@ async function flipStoryToExecuting(provider, storyId, story, config) {
 /**
  * Roll a container Epic's status up from its children (it carries no
  * `agent::*` label of its own). Never throws.
- *
- * @param {object} provider
- * @param {number} storyId
- * @param {object} config
- * @returns {Promise<void>}
  */
 async function rollUpContainerEpic(provider, storyId, config) {
   const outcome = await rollUpEpicForStory({ storyId, provider, config });
@@ -226,11 +215,6 @@ async function rollUpContainerEpic(provider, storyId, config) {
  * Best-effort revert of label, lease and published stage after a
  * provisioning failure, so the Story is not stranded as phantom-executing
  * (withheld by every probe).
- *
- * @param {object} provider
- * @param {number} storyId
- * @param {object} config
- * @returns {Promise<void>}
  */
 async function rollbackClaimOnInitFailure(provider, storyId, config) {
   try {
@@ -448,16 +432,6 @@ async function reapMergedBranches({
  * Fetch, reap, and fast-forward the local base branch so new Story branches
  * seed from origin's tip.
  *
- * @param {object} opts
- * @param {string} opts.cwd
- * @param {string} opts.baseBranch
- * @param {string} opts.storyBranch
- * @param {object} opts.config
- * @param {object} opts.provider
- * @param {Function|undefined} opts.injectedSweep
- * @param {Function} [opts.worktreeSweepFn] Test override for the
- *   closed-Story worktree sweep.
- * @param {Function} opts.progress
  * @param {import('./lib/git/cached-fetch.js').FetchCache} [opts.fetchCache]
  *   Test override; production shares the module singleton.
  * @returns {Promise<{ worktreeSweep: object }>}
@@ -583,12 +557,6 @@ function fastForwardBase({ cwd, baseBranch, progress }) {
  * Idempotent seed from `origin/<base>`, or the local base when no remote ref
  * resolves. Assumes `materializeBaseBranch` already fetched, so tracking refs
  * are authoritative (no `ls-remote`).
- *
- * @param {object} opts
- * @param {string} opts.cwd
- * @param {string} opts.storyBranch
- * @param {string} opts.baseBranch
- * @param {Function} opts.progress
  */
 export function seedStoryBranch({ cwd, storyBranch, baseBranch, progress }) {
   // No concurrent creator to race here, so create failures are fatal.
@@ -614,13 +582,6 @@ export function seedStoryBranch({ cwd, storyBranch, baseBranch, progress }) {
 /**
  * Provision a worktree, or check out the branch in single-tree mode.
  *
- * @param {object} opts
- * @param {object} opts.runtime
- * @param {string} opts.cwd
- * @param {number} opts.storyId
- * @param {string} opts.storyBranch
- * @param {object} opts.config
- * @param {Function} opts.progress
  * @returns {Promise<{ workCwd: string, worktreeCreated: boolean, installStatus: object }>}
  */
 export async function provisionWorktree({
@@ -807,7 +768,6 @@ export async function runSingleStoryInit({
       await rollbackClaimOnInitFailure(provider, storyId, config);
       throw err;
     }
-    // Every mutation has landed: the Story is now in its build stage.
     await publishDeliveryStage({ provider, storyId, stage: 'build' });
     // The default read starts this Story's cursor, 24 hours back.
     coordination = await surfaceInbox({

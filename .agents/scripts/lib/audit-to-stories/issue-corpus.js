@@ -38,9 +38,7 @@ async function resolveIssueCorpus({ listAuditIssues, groups, issues }) {
 /**
  * Omits `dedupIndex` when no index was expected; describes a failed prefetch.
  *
- * @param {object} summary — the seeded counters.
  * @param {{ source: string, index: object|null, error?: unknown }} resolution
- * @returns {object} the same summary, with `dedupIndex` when applicable.
  */
 function withIndexDescription(summary, { source, index, error }) {
   if (source === 'none' && !error) return summary;

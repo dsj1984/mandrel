@@ -106,9 +106,9 @@
     },
     {
       "path": ".agents/scripts/lib/bootstrap/gh-list.js",
-      "duplicatedLines": 20,
-      "totalLines": 152,
-      "percentage": 13.16
+      "duplicatedLines": 13,
+      "totalLines": 122,
+      "percentage": 10.66
     },
     {
       "path": ".agents/scripts/lib/bootstrap/gh-preflight.js",
@@ -184,9 +184,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js",
-      "duplicatedLines": 18,
-      "totalLines": 226,
-      "percentage": 7.96
+      "duplicatedLines": 13,
+      "totalLines": 207,
+      "percentage": 6.28
     },
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
@@ -196,9 +196,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/resolve-stories.js",
-      "duplicatedLines": 17,
-      "totalLines": 341,
-      "percentage": 4.99
+      "duplicatedLines": 15,
+      "totalLines": 340,
+      "percentage": 4.41
     },
     {
       "path": ".agents/scripts/lib/orchestration/run-epilogue.js",
@@ -232,9 +232,9 @@
     },
     {
       "path": ".agents/scripts/lib/single-story-sweep/protection.js",
-      "duplicatedLines": 12,
-      "totalLines": 179,
-      "percentage": 6.7
+      "duplicatedLines": 11,
+      "totalLines": 170,
+      "percentage": 6.47
     },
     {
       "path": ".agents/scripts/lib/story-body/body-format-lints.js",

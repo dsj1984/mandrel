@@ -26,9 +26,6 @@ function hostResourcesFromLine(line) {
 /**
  * The consumer's optional counts: the last output line that parses as a JSON
  * object with an object-valued `hostResources` key.
- *
- * @param {string} output
- * @returns {object|null}
  */
 function parseHostResources(output) {
   const lines = String(output ?? '').split(/\r?\n/);
@@ -41,7 +38,6 @@ function parseHostResources(output) {
   return null;
 }
 
-/** @param {object|null} counts */
 function countsSuffix(counts) {
   const parts = HOST_COUNT_KEYS.filter((k) => Number.isFinite(counts?.[k])).map(
     (k) => `${k}: ${counts[k]}`,
@@ -54,7 +50,6 @@ function countsSuffix(counts) {
  * credit, one `host-resources` friction record. `ctx.hostResources` carries
  * the consumer's counts to the envelope.
  *
- * @param {object} ctx @param {string} name @param {string} output @param {object} extra
  * @returns {Promise<object>}
  */
 export async function settleHostResources(ctx, name, output, extra) {
@@ -86,7 +81,6 @@ export async function settleHostResources(ctx, name, output, extra) {
   };
 }
 
-/** The envelope's `hostResources` field, present only when the consumer reported counts. */
 export function hostResourcesEnvelope(ctx) {
   return ctx.hostResources ? { hostResources: ctx.hostResources } : {};
 }

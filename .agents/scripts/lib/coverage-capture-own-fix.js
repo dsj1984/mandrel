@@ -40,7 +40,6 @@ function git(ctx, args) {
   return { status: res?.status ?? 1, stdout: res?.stdout ?? '' };
 }
 
-/** stdout of a git call that must succeed. */
 function must(ctx, args) {
   const res = git(ctx, args);
   if (res.status !== 0) refuse(`git ${args[0]} failed`);

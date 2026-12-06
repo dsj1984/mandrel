@@ -45,7 +45,6 @@ function buildValidator() {
   }
 }
 
-/** `undefined` until the first `validateSignal` call builds it. */
 let _validate;
 
 /** @returns {import('ajv').ValidateFunction | null} */
@@ -56,7 +55,6 @@ function getValidator() {
 
 /**
  * @param {import('ajv').ErrorObject[] | null | undefined} errors
- * @returns {string}
  */
 function violatingFieldOf(errors) {
   const first = Array.isArray(errors) && errors.length > 0 ? errors[0] : null;
@@ -77,7 +75,6 @@ function violatingFieldOf(errors) {
 }
 
 /**
- * @param {unknown} record
  * @returns {{ valid: boolean, violatingField: string|null, message: string|null }}
  */
 export function validateSignal(record) {

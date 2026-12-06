@@ -11,12 +11,6 @@ import {
   resolvePreviewScope,
 } from '../../.agents/scripts/lib/changed-files.js';
 
-/**
- * Tests for the `--changed-since` helper. Covers the contract that matters
- * at the CLI boundary: successful diff parsing, empty-diff handling, path
- * normalization, and fail-closed behavior on a bad ref.
- */
-
 function makeGit(result) {
   const calls = [];
   return {
@@ -158,7 +152,7 @@ function makeMergeGit({ mergeHead = null, staged = '', revParseStatus } = {}) {
   };
 }
 
-// Story #5131 — `git diff --cached` diffs the index against HEAD, which during
+// `git diff --cached` diffs the index against HEAD, which during
 // a merge is still the pre-merge tip. Left alone it put every file the base
 // branch landed into the pre-commit gate's scope.
 describe('resolveMergeHead', () => {
@@ -327,9 +321,6 @@ describe('resolvePreviewScope', () => {
   });
 });
 
-// `parseNameOnlyStdout` went module-private in Story #4944 (its last
-// out-of-file consumer, `diff-scope-cli.js#resolveDiffScopeFiles`, was
-// deleted when the duplication CLI migrated onto `refreshBaseline()`).
 // `diffNameOnly` returns its output verbatim, so driving the same inputs
 // through the exported function keeps the parsing contract pinned without
 // re-exporting a seam only the tests would reach.
@@ -473,7 +464,7 @@ describe('diffNameOnly', () => {
   });
 });
 
-// Story #5962 — the default is the remote-tracking base, so a local base that
+// The default is the remote-tracking base, so a local base that
 // trails origin cannot widen a Story's change set.
 describe('resolveChangedFilesRef / resolveCaptureBaseRef', () => {
   const CONFIGURED = { incrementalCoverage: { baseRef: 'upstream/dev' } };

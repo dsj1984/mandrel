@@ -17,15 +17,6 @@ import {
 } from '../.agents/scripts/lib/orchestration/task-body-validator.js';
 import { makeGitRepo } from './fixtures/git-fixture.js';
 
-/**
- * Story #2636 — Phase 8 path-assumption gate.
- *
- * Story #3276 reworked the gate onto the 2-tier Story inline contract:
- * the validator inspects each Story's body.changes and body.references
- * for object-form `{ path, assumption }` entries and verifies them
- * against `baseBranchRef`. Legacy string-form bullets are rejected.
- */
-
 function makeStory({ slug = 'demo-story', body }) {
   return { type: 'story', slug, title: slug, body };
 }
@@ -193,7 +184,6 @@ describe('hasLegacyChangeBullets — partial migration cue', () => {
 });
 
 describe('validateStoryFileAssumptions — rules table', () => {
-  // Each row exercises one (assumption × actual-state) combination.
   const cases = [
     {
       label: 'creates + absent → ok',
@@ -202,7 +192,7 @@ describe('validateStoryFileAssumptions — rules table', () => {
       expectError: false,
     },
     {
-      // Story #5312: a `creates` on an existing path is advisory — the
+      // A `creates` on an existing path is advisory — the
       // deliverer revises the sketch against the real tree.
       label: 'creates + present → warning',
       assumption: 'creates',
@@ -217,7 +207,7 @@ describe('validateStoryFileAssumptions — rules table', () => {
       expectError: false,
     },
     {
-      // #4496 fix 5: a changes-sourced refactor declaration on a
+      // A changes-sourced refactor declaration on a
       // base-untracked path is deterministically a create — it
       // auto-normalizes with a warning instead of rejecting.
       label:
@@ -293,7 +283,7 @@ describe('validateStoryFileAssumptions — rules table', () => {
   }
 
   it('only scans type==="story" tickets — Features and Epics are skipped', () => {
-    // 2-tier regression (Story #3276): the gate partitions on the Story
+    // The gate partitions on the Story
     // tier. A non-Story ticket carrying a mismatched assumption must be
     // ignored so the gate never fires on narrative Feature/Epic bodies.
     const tickets = [
@@ -355,14 +345,13 @@ describe('validateStoryFileAssumptions — rules table', () => {
         },
       }),
     ];
-    // Both probes return the *opposite* of what each story expects.
     const probe = ({ path }) => path === 'src/a.ts'; // a exists (bad for creates), b absent (bad for deletes)
     const report = validateStoryFileAssumptions({
       tickets,
       baseBranchRef: 'main',
       gitRunner: probe,
     });
-    // Story #5312: the creates-clobber is a warning; the absent delete is
+    // The creates-clobber is a warning; the absent delete is
     // the refusal.
     assert.equal(report.warnings.length, 1);
     assert.match(report.warnings[0], /"story-a"/);
@@ -458,8 +447,6 @@ describe('validateStoryFileAssumptions — rules table', () => {
 });
 
 describe('validateStoryFileAssumptions — wave-aware predecessor tree (Story #3960)', () => {
-  // Helper: a Story that declares one `{ path, assumption }` change and an
-  // optional `depends_on` link list.
   function waveStory({ slug, path, assumption, depends_on = [] }) {
     return {
       type: 'story',
@@ -818,7 +805,7 @@ describe('refactors-existing auto-normalization on base-untracked paths (#4496 f
 });
 
 describe('validateStoryFileAssumptions — removed-path discrimination (Story #5265)', () => {
-  // The `refactors-existing` → `creates` auto-normalization (#4496 fix 5) is
+  // The `refactors-existing` → `creates` auto-normalization is
   // correct for a path that never existed and wrong for one the base branch
   // used to track. Both look identical to the existence probe; only history
   // separates them, so the discriminator is `historyRunner` — injectable

@@ -1,25 +1,4 @@
 /**
- * refresh-service.duplication.test.js — Story #4944.
- *
- * `update-duplication-baseline.js` was the last manual baseline CLI still on
- * the legacy `buildWriterScopeArgs` path, which is why its `--full-scope`
- * flag was documented but unparsed and its no-flag default was a full
- * rewrite rather than the diff-scoped refresh the usage text promised.
- * Migrating it onto `refreshBaseline()` moves that contract into the
- * service, so this file pins the service-side half:
- *
- *   - `duplication` is an accepted kind (it used to throw "unknown kind").
- *   - Diff scope preserves out-of-scope rows verbatim and rewrites only the
- *     in-scope ones.
- *   - `fullScope: true` rewrites everything (no merge).
- *   - A scoped file whose clones are gone loses its row — the duplication
- *     row set is "files with detected duplication", so absence is the
- *     correct representation of "no longer duplicated", not a stale keep.
- *   - The default scorer ignores its `files` argument and always scans the
- *     whole target tree. Duplication is pairwise: narrowing the *scan* to the
- *     diff would drop every clone between a changed file and an unchanged
- *     one. Scope narrowing for this kind is a write-side concern.
- *
  * Every write lands under a temp dir — the repo's own
  * `baselines/duplication.json` is never touched.
  */
@@ -41,7 +20,6 @@ import {
 } from '../../.agents/scripts/lib/baselines/writer.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-/** `{ path, duplicatedLines, totalLines, percentage }` — the kind's row shape. */
 function row(p, duplicatedLines, totalLines) {
   return {
     path: p,
@@ -52,8 +30,8 @@ function row(p, duplicatedLines, totalLines) {
 }
 
 const PRIOR_ROWS = [
-  row('src/a.js', 10, 100), // 10%
-  row('src/b.js', 10, 100), // 10%
+  row('src/a.js', 10, 100),
+  row('src/b.js', 10, 100),
   row('src/c.js', 40, 100), // 40% — out of scope throughout
   row('src/d.js', 40, 100), // 40% — out of scope throughout
 ];
@@ -73,7 +51,7 @@ function readEnvelope(writePath) {
 }
 
 /**
- * The committed file carries no rollup (Story #5400); the floors phase
+ * The committed file carries no rollup; the floors phase
  * derives it from the rows exactly like this.
  */
 function derivedRollup(envelope) {
@@ -125,8 +103,8 @@ describe('refreshBaseline — duplication kind (Story #4944)', () => {
       writePath,
       scopeFiles: ['src/a.js', 'src/b.js'],
       scorer: () => [
-        row('src/a.js', 30, 100), // in scope → 30%
-        row('src/b.js', 0, 100), // in scope → 0%
+        row('src/a.js', 30, 100),
+        row('src/b.js', 0, 100),
         row('src/c.js', 99, 100), // OUT of scope → must be ignored
         row('src/d.js', 99, 100), // OUT of scope → must be ignored
       ],
@@ -161,7 +139,6 @@ describe('refreshBaseline — duplication kind (Story #4944)', () => {
 
     const after = byPath(readEnvelope(writePath));
     assert.equal(after.has('src/a.js'), false);
-    // …and the out-of-scope rows are still all there.
     assert.deepEqual([...after.keys()].sort(), [
       'src/b.js',
       'src/c.js',
@@ -221,11 +198,6 @@ describe('refreshBaseline — duplication kind (Story #4944)', () => {
   });
 });
 
-/**
- * Story #5702 — a diff-scoped refresh used to keep a clone partner's row
- * verbatim, so a branch that removed one side of a clone left the other
- * side's row stale until the nightly full-scope re-score flagged it.
- */
 describe('refreshBaseline — duplication clone-partner scope (Story #5702)', () => {
   let workDir;
   let writePath;
@@ -363,8 +335,6 @@ describe('refreshBaseline — default duplication scorer scans whole-tree (Story
       'the scanner owns the jscpd resolution seam (moved out of the CLI)',
     );
 
-    // Drive the service's diff path with an injected scorer that records what
-    // it was handed, mirroring the default scorer's signature.
     const seen = [];
     const writePath = path.join(workDir, 'baselines', 'duplication.json');
     await refreshBaseline({
@@ -393,10 +363,7 @@ describe('refreshBaseline — default duplication scorer scans whole-tree (Story
 });
 
 /**
- * Story #5605 — the default scorer used to hand jscpd `['javascript']` only,
- * so a TypeScript consumer's gate read clean while every `.ts`/`.tsx` file
- * went unmeasured. Story #5738 derives the formats from the scorable-extension
- * list rather than a config key. These drive the real scorer + real jscpd over
+ * These drive the real scorer + real jscpd over
  * a fixture holding cloned TS, JSX and JS pairs.
  */
 describe('default duplication scorer — derived jscpd formats (Stories #5605, #5738)', () => {
@@ -473,8 +440,8 @@ describe('default duplication scorer — derived jscpd formats (Stories #5605, #
 });
 
 /**
- * Story #5849 — `additionalFormats` extends the scan past the scorable list,
- * so a polyglot consumer's Python clones are measured again. Real scorer,
+ * `additionalFormats` extends the scan past the scorable list,
+ * so a polyglot consumer's Python clones are measured. Real scorer,
  * real jscpd, over cloned Python and TS pairs.
  */
 describe('default duplication scorer — additionalFormats (Story #5849)', () => {
@@ -512,7 +479,6 @@ describe('default duplication scorer — additionalFormats (Story #5849)', () =>
     ).join('\n');
   }
 
-  /** Writes the fixture tree and its `.agentrc.json`; returns its src dir. */
   function seedFixture(duplicationExtras = {}) {
     const srcDir = path.join(workDir, 'src');
     mkdirSync(srcDir, { recursive: true });

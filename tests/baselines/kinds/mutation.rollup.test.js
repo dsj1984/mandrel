@@ -7,12 +7,9 @@ import {
   rollup,
 } from '../../../.agents/scripts/lib/baselines/kinds/mutation.js';
 
-// ---------------------------------------------------------------------------
-// mutation.rollup.test.js — the mutant-weighted rollup aggregate and its
-// fail-closed semantics migration (Story #5058). `aggregate` is not exported;
+// `aggregate` is not exported;
 // it is reached through `rollup(rows)['*']`, which is how every production
 // caller reaches it too.
-// ---------------------------------------------------------------------------
 
 function row(path, score, killed = 0, survived = 0) {
   return { path, score, killed, survived };

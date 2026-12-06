@@ -34,7 +34,6 @@ const SECRET_SEGMENT_PATTERNS = Object.freeze([
  * @type {Readonly<Record<string, string>>}
  */
 const KEY_MEANINGS = Object.freeze({
-  // project.*
   'project.baseBranch':
     'Default base branch Stories branch from and merge back into.',
   'project.paths.agentRoot':
@@ -55,7 +54,6 @@ const KEY_MEANINGS = Object.freeze({
   'project.commands.formatWrite':
     'Format-write command that applies formatting in place.',
 
-  // github.*
   'github.owner': 'GitHub owner/org the repo lives under.',
   'github.repo': 'GitHub repository name for ticket and PR operations.',
   'github.projectNumber':
@@ -84,13 +82,11 @@ const KEY_MEANINGS = Object.freeze({
   'github.notifications.webhookEvents':
     'Allowlist of events that fire a webhook notification.',
 
-  // planning.*
   'planning.navigation.routeGlobs':
     'Glob patterns marking paths that add a user-facing route (plan-time reachability gate, navigability lens, audit web probe).',
   'planning.navigation.navRegistry':
     'Tokens identifying the nav-registry SSOT a route-adding Story is expected to reference.',
 
-  // delivery.*
   'delivery.ci.autoMerge':
     'Merge posture: trust-ci merges on green checks; strict also requires a clean review gate.',
   'delivery.docsFreshness.paths':
@@ -132,7 +128,6 @@ const KEY_MEANINGS = Object.freeze({
   'delivery.acceptanceEval.maxRounds':
     'Redraft rounds the per-Story acceptance self-eval loop runs before escalating to agent::blocked (default 2; clamped to a hard ceiling that cannot be disabled).',
 
-  // qa.*
   'qa.featureRoot': 'Root directory holding the QA harness .feature files.',
   'qa.fixturesManifest': 'Path to the QA fixtures manifest.',
   'qa.consoleAllowlist': 'Console-message patterns the QA harness tolerates.',
@@ -189,10 +184,6 @@ const BLOCK_MEANINGS = Object.freeze({
   qa: 'Agent-driven QA harness contract.',
 });
 
-/**
- * @param {string} dottedPath
- * @returns {boolean}
- */
 export function isSecretKey(dottedPath) {
   return dottedPath
     .split('.')
@@ -201,10 +192,6 @@ export function isSecretKey(dottedPath) {
     );
 }
 
-/**
- * @param {string} dottedPath
- * @returns {string}
- */
 export function meaningFor(dottedPath) {
   if (Object.hasOwn(KEY_MEANINGS, dottedPath)) {
     return KEY_MEANINGS[dottedPath];
@@ -225,9 +212,6 @@ export function meaningFor(dottedPath) {
 }
 
 /**
- * @param {string} dottedPath
- * @param {object|null} rawAgentrc — merged agentrc + local overlay.
- * @param {unknown} defaultValue
  * @returns {{ source: 'agentrc'|'default', value: unknown }}
  */
 function attribute(dottedPath, rawAgentrc, defaultValue) {

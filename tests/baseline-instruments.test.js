@@ -1,14 +1,4 @@
-// tests/baseline-instruments.test.js
-//
-// Story #4923 — repo invariants over the committed baseline surface.
-//
-// The Story's finding was that most of that surface could not fail: four
-// zero-row all-zero-rollup baselines that had read green since 2026-05-15, a
-// duplication baseline whose rows named deleted files, a maintainability
-// baseline that skipped 47 in-scope files, and two `ignoreGlobs` entries
-// matching nothing. Every one of those is a state a future commit can
-// re-enter silently, so each gets an assertion here rather than a one-time
-// cleanup.
+// Repo invariants over the committed baseline surface.
 //
 // The checks deliberately drive the repository's OWN measurement helpers —
 // `buildGateSurface` for stub detection and dead globs, `scanDirectory` for
@@ -101,7 +91,7 @@ describe('baselines/duplication.json is a live measurement', () => {
   });
 
   test('the file carries no rollup that could disagree with its rows', () => {
-    // Story #5400: the rollup the floor is checked against is derived from the
+    // The rollup the floor is checked against is derived from the
     // rows on read, so a committed copy could only ever go stale.
     assert.equal(Object.hasOwn(baseline, 'rollup'), false);
     assert.equal(
@@ -164,7 +154,7 @@ describe('baselines/maintainability.json covers the declared scope', () => {
 });
 
 describe('the committed floors are tightened to the measured levels', () => {
-  // The committed files carry no rollup (Story #5400); derive the one the
+  // The committed files carry no rollup; derive the one the
   // floors gate compares against from the rows the reader loads.
   const readRollup = (kind) =>
     rollupOfRows(kind, load(kind, { cwd: REPO_ROOT }).rows);
@@ -188,11 +178,7 @@ describe('the committed floors are tightened to the measured levels', () => {
   });
 
   test('the duplication floor sits at the measured rollup', () => {
-    // Story #4962 held this floor more than the tolerance above the
-    // measurement while the baseline had no automated writer. Story #5626
-    // gave it one (close re-scores changed files untagged; the nightly drift
-    // job re-anchors the rest), so the floor now sits at the measurement like
-    // CRAP's: any net rise in duplicated lines breaches it. The floor phase
+    // The floor phase
     // compares `value <= floor` with no tolerance, so equality is satisfiable.
     const floor = quality.gates.duplication.floors['*'].percentage;
     const measured = readRollup('duplication').percentage;

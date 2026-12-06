@@ -1,10 +1,9 @@
 /**
  * Append one `merge.unlanded` record to the Story's lifecycle ledger when a
- * delivery run gives up without a confirmed merge (after arming, unlike the
- * pre-arm `epic.merge.blocked`). Callers must catch a failed append and still
- * drive the blocked-state transition. The schema forbids extra properties, so
- * the signature is narrow; `blockClass` must be a `merge-block-class.js`
- * value.
+ * delivery run gives up without a confirmed merge. Callers must catch a failed
+ * append and still drive the blocked-state transition. The schema forbids
+ * extra properties, so the signature is narrow; `blockClass` must be a
+ * `merge-block-class.js` value.
  */
 
 import {
@@ -17,16 +16,7 @@ import {
 } from './emit-ledger-event.js';
 
 /**
- * @param {object} opts
  * @param {'story'} opts.scope
- * @param {number} opts.ticketId
- * @param {number} opts.prNumber
- * @param {string} opts.blockClass
- * @param {string} opts.reason
- * @param {number} opts.elapsedSeconds
- * @param {string} [opts.timestamp]
- * @param {object} [opts.config]
- * @param {string} [opts.ledgerPath]
  * @returns {{ ledgerPath: string, record: object }}
  */
 export function emitMergeUnlanded(opts) {
