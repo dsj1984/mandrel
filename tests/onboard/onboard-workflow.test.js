@@ -1,20 +1,3 @@
-/**
- * Story #4045 — init tail sequencing, stub-marker detection, and /mandrel-plan handoff.
- *
- * The `/onboard` slash command has been retired. Its four phases now live in
- * `lib/onboard/init-tail.js` and run as the configure-path tail of
- * `mandrel init`. These unit tests cover:
- *
- *   - init tail sequences all three phases in order.
- *   - Phase 1 (scaffold offer) is skipped when all docs are present.
- *   - Phase 1 scaffold offer fires for missing docs; declines are logged loudly.
- *   - Phase 1 acceptance writes stubs and reports the MANDREL:STUB marker.
- *   - Phase 2 (doctor) gate: non-zero exit stops the tail (ok: false).
- *   - Phase 2 (doctor) gate: zero exit proceeds to Phase 3.
- *   - Phase 3 (/mandrel-plan handoff) text is printed on a green doctor run.
- *   - Non-TTY: scaffold offer auto-declines without prompting.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,11 +19,6 @@ const { STUB_MARKER } = await import(
   ).href
 );
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/** Create a temp project root with a minimal .agentrc.json. */
 function makeProject(docsContextFiles = []) {
   const root = makeTempDir('init-tail-');
   fs.writeFileSync(
@@ -68,7 +46,6 @@ function track(root) {
   return root;
 }
 
-/** Collect stdout output from runInitTail. */
 async function runTail(root, overrides = {}) {
   const lines = [];
   const stdout = (s) => lines.push(s);
@@ -76,12 +53,7 @@ async function runTail(root, overrides = {}) {
   return { result, output: lines.join('') };
 }
 
-/** Doctor stub that returns the given status. */
 const doctor = (status) => () => ({ status });
-
-// ---------------------------------------------------------------------------
-// Phase 1 — scaffold offer
-// ---------------------------------------------------------------------------
 
 describe('init tail — Phase 1 (scaffold offer)', async () => {
   it('skips the offer when all docsContextFiles are present', async () => {
@@ -123,9 +95,7 @@ describe('init tail — Phase 1 (scaffold offer)', async () => {
       runDoctor: doctor(0),
       isTTY: false,
     });
-    // Offer text should not appear on non-TTY
     assert.doesNotMatch(output, /Create placeholders/i);
-    // Decline log should appear (auto-declined)
     assert.match(output, /degraded context/i);
   });
 
@@ -164,10 +134,6 @@ describe('init tail — Phase 1 (scaffold offer)', async () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Phase 2 — doctor gate
-// ---------------------------------------------------------------------------
-
 describe('init tail — Phase 2 (doctor gate)', async () => {
   it('returns ok=false and stops when doctor exits non-zero', async () => {
     const root = track(makeProject([]));
@@ -178,7 +144,6 @@ describe('init tail — Phase 2 (doctor gate)', async () => {
     assert.strictEqual(result.ok, false);
     assert.strictEqual(result.doctorStatus, 1);
     assert.match(output, /Doctor check failed/i);
-    // Phase 3 handoff must not appear
     assert.doesNotMatch(output, /Mandrel is ready/i);
   });
 
@@ -192,10 +157,6 @@ describe('init tail — Phase 2 (doctor gate)', async () => {
     assert.strictEqual(result.doctorStatus, 0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Phase 3 — /mandrel-plan handoff
-// ---------------------------------------------------------------------------
 
 describe('init tail — Phase 3 (/mandrel-plan handoff)', async () => {
   it('prints the /mandrel-plan handoff text when doctor passes', async () => {
@@ -221,10 +182,6 @@ describe('init tail — Phase 3 (/mandrel-plan handoff)', async () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// /onboard retirement
-// ---------------------------------------------------------------------------
-
 describe('/onboard retirement', async () => {
   it('onboard.md no longer exists in .agents/workflows/', async () => {
     const onboardPath = path.join(
@@ -240,10 +197,6 @@ describe('/onboard retirement', async () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// readConfirm — scaffold-prompt erase regression guard
-// ---------------------------------------------------------------------------
 
 describe('init tail — readConfirm readline options', () => {
   it('creates the readline interface with terminal:false so the scaffold prompt is not erased', async () => {

@@ -1,5 +1,5 @@
 /**
- * mandrel-update-contract — Story #2281
+ * mandrel-update-contract
  *
  * The `/mandrel-update` workflow runs two `.agentrc.json` reconcilers back
  * to back:
@@ -9,16 +9,6 @@
  *   - Helper B — `quality-bootstrap`'s config-defaults seed
  *     seeds `delivery.quality.{codingGuardrails,autoRefresh}` keys.
  *
- * Before Story #2281 the two helpers contradicted each other: Helper A
- * told operators to strip default-equal keys; Helper B wrote them. The
- * original bug report from athportal traced this to two separable
- * failures — (1) Helper A's redundancy check ignored the schema's
- * `required` arrays, so following its `safe to delete` advice on
- * `project.paths.*` produced a config that failed schema validation;
- * (2) Helper B's `mergeMissingKeys` seeded keys whose intended value
- * equalled the framework default, only to have Helper A flag them as
- * redundant on the next run.
- *
  * This test exercises both helpers in sequence against a fixture
  * project and asserts the two invariants that keep them coherent:
  *
@@ -26,10 +16,6 @@
  *      leave the config valid against the framework schema.
  *   2. No key Helper B writes appears in Helper A's subsequent
  *      `[REDUNDANT]` advisory list.
- *
- * Together these two invariants are the load-bearing contract: when
- * either side regresses, this fixture-driven test fails fast — long
- * before a downstream consumer hits the same wall.
  */
 
 import assert from 'node:assert/strict';
@@ -167,7 +153,6 @@ describe('mandrel-update contract — Helper B does not seed Helper A redundancy
     const bootstrap = applyQualityBootstrap({ projectRoot, frameworkRoot });
     const writtenKeys = bootstrap.config.addedKeys ?? [];
 
-    // Now run Helper A and collect its advisories.
     const sync = syncAgentrc({ projectRoot });
     const redundantPaths = new Set(
       sync.changes.filter((c) => c.op === 'REDUNDANT').map((c) => c.path),

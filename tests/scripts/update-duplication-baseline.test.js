@@ -1,6 +1,4 @@
 /**
- * update-duplication-baseline.test.js — Story #3664.
- *
  * Covers the duplication refresh CLI's parse→envelope path with the
  * scanner mocked:
  *   - The pure `buildDuplicationRows` folds jscpd clone pairs + per-file
@@ -13,13 +11,6 @@
  *     'duplication' })`) and produce a schema-valid, kernel-stamped
  *     envelope — the funnel the refresh service drives on the CLI's behalf.
  *   - The CLI source stays a thin wrapper (no inline jscpd parsing).
- *
- * Story #4944 re-pointed the CLI-wrapper block: the CLI no longer calls the
- * writer itself. It dispatches `refreshBaseline({ kind: 'duplication' })`
- * like its three siblings, so the invariants asserted here mirror
- * `update-maintainability-baseline.test.js` — including the negative one
- * that the CLI must NOT reach for `writer.write` / `writeFile` /
- * `buildWriterScopeArgs` directly.
  */
 
 import assert from 'node:assert/strict';
@@ -489,7 +480,6 @@ describe('scanDuplication() — injected detect + readLineCount seams', () => {
       detect,
       readLineCount,
     });
-    // detect received the configured target dirs + a silent/no-reporter scan.
     assert.deepEqual(detectCalls[0].path, [
       path.resolve(REPO_ROOT, 'src').split(path.sep).join('/'),
     ]);
@@ -519,20 +509,18 @@ describe('duplication refresh — scanner rows flow through the shared writer', 
       detect,
       readLineCount,
     });
-    // Same funnel the CLI uses: write({ kind: 'duplication', rows }).
     const envelope = write({ kind: 'duplication', rows });
     assert.equal(
       envelope.$schema,
       '.agents/schemas/baselines/duplication.schema.json',
     );
     assert.match(envelope.kernelVersion, /^\d+\.\d+\.\d+$/);
-    // No committed rollup (Story #5400): readers derive it from the rows.
+    // No committed rollup: readers derive it from the rows.
     assert.equal(Object.hasOwn(envelope, 'rollup'), false);
     const rollup = rollupOfRows('duplication', envelope.rows);
     assert.equal(rollup.duplicatedLines, 20);
     assert.equal(rollup.totalLines, 200);
     assert.equal(rollup.percentage, 10);
-    // Rows are canonicalised + sorted.
     assert.deepEqual(
       envelope.rows.map((r) => r.path),
       ['src/a.js', 'src/b.js'],
@@ -590,9 +578,8 @@ describe('update-duplication-baseline — thin CLI wrapper (Story #4944)', () =>
 
   it('AC: no flag → no unconditional fullScope assignment (diff-scoped default)', () => {
     // The USAGE summary promises a diff-scoped default. An unconditional
-    // `refreshOpts.fullScope = true` would silently restore the pre-#4944
-    // full-rewrite behaviour while the help text kept claiming otherwise —
-    // exactly the doc/behaviour split this Story closed.
+    // `refreshOpts.fullScope = true` would silently restore the
+    // full-rewrite behaviour while the help text kept claiming otherwise.
     const fullScopeAssignments = [
       ...source.matchAll(/refreshOpts\.fullScope\s*=\s*true/g),
     ];
@@ -629,10 +616,9 @@ describe('update-duplication-baseline — thin CLI wrapper (Story #4944)', () =>
 
   it('AC: does NOT call kind-internal envelope writers directly', () => {
     // refresh-service is the only legitimate caller of writer.write /
-    // writer.writeFile / the legacy scope-args helper. Story #4944 removed
-    // the last of them from this CLI.
+    // writer.writeFile / the legacy scope-args helper.
     const forbidden = [
-      /\bwrite\s*\(\s*\{\s*kind:/, // writer.write({ kind: ... })
+      /\bwrite\s*\(\s*\{\s*kind:/,
       /\bwriteFile\s*\(/,
       /\bsaveBaseline\s*\(/,
       /\bbuildWriterScopeArgs\s*\(/, // legacy scope-args helper

@@ -1,4 +1,4 @@
-// tests/cli/ui-server.test.js — `mandrel ui`: the loopback server's
+// `mandrel ui`: the loopback server's
 // security invariants, its API over injected state and action functions,
 // the sources behind them, and the subcommand entry. No test reaches GitHub
 // or starts a process: every source and runner is a fake, and the server
@@ -142,7 +142,6 @@ function close(server) {
   return new Promise((resolve) => server.close(resolve));
 }
 
-/** The headers the Spec requires on every response, verbatim. */
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

@@ -1,30 +1,7 @@
 /**
- * tests/single-story-close-failed-gates.test.js
- *
  * The terminal schema's `gates` contract: "A gate the run skipped … reports
  * `skipped` rather than being omitted, so a missing gate is never mistaken
  * for a passing one."
- *
- * The failed-terminal builder used to name ONLY the gate that died and omit
- * the other two entirely — exactly the ambiguity the contract forbids. A
- * reader of a base-sync failure could not tell whether validation had passed
- * or had never run. Story #5172 added the baselines entries under their own
- * names so the cheap coverage-independent half is separable from the
- * coverage-consuming one.
- *
- * Story #5279 changes where those names come from. They used to be
- * RECONSTRUCTED from the dead phase over a hardcoded pair, so every failed
- * close reported both split names whether or not the run had ever registered
- * them: a config resolving to the unsplit `check-baselines`, or to one half of
- * the pair, got envelope keys for gates that did not exist, and a run that
- * died at `init` got them reported as `skipped` — which reads as "the gate is
- * turned off" rather than "there was no such gate". They are now REPORTED
- * from `observedGates` (the runner's `err.closeGates`), so a gate appears only
- * when the run observed it.
- *
- * The three phase-derived gates (`validation` / `baseSync` / `codeReview`) are
- * unchanged: they are pipeline phases, not registrations, so the strictly
- * sequential phase order still decides them.
  */
 
 import assert from 'node:assert/strict';
@@ -70,7 +47,7 @@ describe('gatesForFailedPhase — the phase-derived gates', () => {
   });
 
   it('names the dead gate failed and leaves later gates skipped, not passed', () => {
-    // Story #5172 — base-sync precedes close-validation, so reaching the
+    // base-sync precedes close-validation, so reaching the
     // gates means the sync already cleared.
     assert.deepEqual(gatesForFailedPhase('close-validation', {}), {
       validation: 'failed',
@@ -121,8 +98,7 @@ describe('gatesForFailedPhase — baselines entries are reported, not invented (
     Object.keys(gates).filter((k) => !PHASE_GATES.includes(k));
 
   it('AC-2: reports no baselines key at all when the run observed no gates', () => {
-    // The regression: a run that died before close-validation ever registered
-    // a gate still reported both split names. `skipped` is not a harmless
+    // `skipped` is not a harmless
     // default here — it asserts a gate existed and was turned off.
     for (const phase of PHASES) {
       assert.deepEqual(
@@ -145,9 +121,6 @@ describe('gatesForFailedPhase — baselines entries are reported, not invented (
   });
 
   it('AC-2: reports the unsplit entry under its own name, as the success path does', () => {
-    // `runner.js#baselinesEnvelopeGates` projects all three names on the
-    // success path. Reporting only the split pair here meant one run's two
-    // endings keyed the same gate differently.
     const gates = gatesForFailedPhase('push', {
       observedGates: { [BASELINES_GATE_NAMES.single]: 'passed' },
     });

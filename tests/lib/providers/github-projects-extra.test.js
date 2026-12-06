@@ -176,8 +176,7 @@ describe('resolveOrCreateProject', () => {
     // projectNumber unset → falls into the createProject branch where the
     // owner-lookup throws a scopes error and the soft-degrade envelope is
     // returned. The projectNumber-set branch relies on the soft `fetchProjectV2`
-    // path swallowing scope errors and surfacing "Project not found" instead
-    // (preserved verbatim from the pre-shim behaviour).
+    // path swallowing scope errors and surfacing "Project not found" instead.
     const { ctx } = buildCtx({
       runGraphqlScript: () => {
         throw SCOPES_ERR;

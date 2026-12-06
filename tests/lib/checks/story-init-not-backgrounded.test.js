@@ -8,10 +8,6 @@ import check, {
 } from '../../../.agents/scripts/lib/checks/story-init-not-backgrounded.js';
 
 /**
- * `scanFile` scored CRAP 72 and `walkSources` 21.5 with no test
- * file at all: the blocker check that stops `single-story-init.js` from being
- * backgrounded had none of its own detection rules verified.
- *
  * The filesystem is injected as a plain stub through the optional final
  * `fsImpl` parameter (`docs/patterns.md` seam rules 1, 4 and 5). No
  * module mocking, and the seam lives on the functions — never on a

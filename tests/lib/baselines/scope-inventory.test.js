@@ -1,6 +1,5 @@
-// tests/lib/baselines/scope-inventory.test.js
 /**
- * Story #5012 — the shared in-scope inventory behind the baseline honesty
+ * The shared in-scope inventory behind the baseline honesty
  * surface.
  *
  * The load-bearing property is not "it lists files". It is that each kind's
@@ -43,10 +42,7 @@ after(() => {
 let fixtureSeq = 0;
 
 /**
- * Materialise a throwaway repo.
- *
  * @param {{ files: Record<string, string>, c8rc?: object }} spec
- * @returns {string} Absolute fixture root.
  */
 function fixture({ files, c8rc }) {
   fixtureSeq += 1;

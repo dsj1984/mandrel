@@ -1,7 +1,7 @@
 /**
  * runtime-deps closure — the manifest must describe what actually loads.
  *
- * Three properties, each of which was false before Story #5336:
+ * Three properties:
  *
  *  1. The install-matrix mirror is the whole declared set, so the check that
  *     guards a consumer's manifest cannot silently stop covering a package.
@@ -65,7 +65,7 @@ describe('runtime-deps closure', () => {
   });
 
   it('nothing in the tree imports a displaced package', () => {
-    // Story #5336's first CI red: a test still imported typhonjs-escomplex and
+    // A test still imported typhonjs-escomplex and
     // passed locally anyway, because a worktree's module walk-up escapes into
     // the parent checkout where the removed package still sits installed. CI's
     // fresh clone has no such parent. Asserting the source text closes that
@@ -150,10 +150,6 @@ describe('runtime-deps closure', () => {
   });
 
   it('reports a dependency reached only through an aliased require', () => {
-    // `scan-imports` matched the literal `require`/`import` callees, so a
-    // module reached through a `createRequire` bound to another name was a
-    // runtime dependency the drift guard could not see — which is how
-    // typhonjs-escomplex-commons stayed undeclared while being imported.
     const aliased = extractThirdPartyImports(
       [
         "import { createRequire } from 'node:module';",

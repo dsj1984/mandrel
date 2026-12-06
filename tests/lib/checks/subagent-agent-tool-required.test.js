@@ -184,12 +184,10 @@ describe('subagent-agent-tool-required.detect', () => {
         '# /depth-two',
       ].join('\n'),
     );
-    // Ceiling 2 → depth 2 is allowed.
     assert.equal(
       check.detect({ scanRoot: fixture.root, supportedDepth: 2 }),
       null,
     );
-    // Ceiling 1 → depth 2 now exceeds it and is flagged.
     const finding = check.detect({ scanRoot: fixture.root, supportedDepth: 1 });
     assert.ok(
       finding,
@@ -231,10 +229,8 @@ describe('subagent-agent-tool-required.detect', () => {
     );
     const finding = check.detect({ scanRoot: fixture.root });
     assert.ok(finding);
-    // The remediation is about depth, not removing the capability.
     assert.match(finding.fixCommand, /depth/i);
     assert.match(finding.fixCommand, /supported/i);
-    // It must affirm the capability, not deny it.
     assert.match(finding.fixCommand, /Sub-agents CAN\b/);
     // It must NOT repeat the retired "strip Agent / sub-agents cannot
     // dispatch" remediation prose.

@@ -7,7 +7,7 @@ import {
 } from '../.agents/scripts/lib/coverage-baseline.js';
 
 /**
- * Story #6044: an axis with no denominator (0/0) persists as 100, the
+ * An axis with no denominator (0/0) persists as 100, the
  * istanbul/c8 convention, not 0. A 0 would score a branch-free file as
  * fully uncovered and drag the unweighted `*` rollup below its floor.
  */

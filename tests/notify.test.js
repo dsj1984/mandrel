@@ -461,8 +461,6 @@ describe('notify script', () => {
     };
 
     try {
-      // Arrange: a fake fetch local to this test, returning a not-ok
-      // response with a configurable status to drive the 4xx/5xx branch.
       const calls = [];
       let nextResponse = { ok: true };
       const fakeFetch = async (url, options) => {
@@ -472,8 +470,6 @@ describe('notify script', () => {
 
       const opts = { ...defaultOpts, fetchImpl: fakeFetch };
 
-      // Act 1 — happy path: assert the injected fetch saw a POST with the
-      // signed envelope body and the HMAC signature header.
       await notify(
         500,
         {
@@ -505,14 +501,12 @@ describe('notify script', () => {
       assert.equal(body.event, 'epic-blocked');
       assert.equal(body.epicId, 500);
 
-      // The signature is the HMAC-SHA256 of the exact serialized body.
       const { createHmac } = await import('node:crypto');
       const expectedSig = createHmac('sha256', 'inject-secret')
         .update(calls[0].options.body)
         .digest('hex');
       assert.equal(sig, `sha256=${expectedSig}`);
 
-      // Act 2 — 4xx branch: a not-ok response warns instead of throwing.
       nextResponse = {
         ok: false,
         status: 404,
@@ -528,7 +522,6 @@ describe('notify script', () => {
         '4xx response surfaces a Logger.warn',
       );
 
-      // Act 3 — 5xx branch: same non-throwing warn path.
       nextResponse = {
         ok: false,
         status: 503,

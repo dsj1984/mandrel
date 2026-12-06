@@ -1,5 +1,5 @@
 /**
- * Defaults-inventory fidelity (Story #5007), replacing the hand-parity suite.
+ * Defaults-inventory fidelity.
  *
  * `.agents/docs/agentrc-reference.json` is the sync/explain defaults SSOT via
  * `getAgentrcDefaults()`. It used to be hand-authored alongside the runtime
@@ -165,9 +165,6 @@ describe('agentrc-reference.json — retired keys stay out', () => {
   const ref = getAgentrcDefaults({ bustCache: true });
 
   it('omits the retired planning.context block (Story #4541)', () => {
-    // The budget it fed lost its last caller in the v2 cutover, so the key
-    // resolved but capped nothing. Gone from both the runtime defaults and
-    // the exhaustive reference; the schema now rejects it outright.
     assert.equal(ref.planning.context, undefined);
     assert.equal('planningContext' in LIMITS_DEFAULTS, false);
   });

@@ -1,7 +1,3 @@
-/**
- * Unit tests for the `/mandrel-plan --tickets` supersede close phase (Story #4535).
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Logger } from '../../../.agents/scripts/lib/Logger.js';
@@ -20,7 +16,6 @@ function story(slug, supersedes = []) {
   return { slug, supersedes };
 }
 
-/** A minimal `plan-context.js --tickets` envelope. */
 function ticketsEnvelope(ids) {
   return {
     mode: 'tickets',
@@ -222,10 +217,6 @@ describe('extractEnvelopeSourceTicketIds', () => {
 });
 
 describe('resolveSourceTicketIds', () => {
-  // The Story #4554 regression: before the envelope was threaded through,
-  // omitting --source-tickets left the id set empty, so the partition passed
-  // vacuously and the close phase short-circuited on a run that had really
-  // fetched source tickets.
   it('derives the ids from the envelope when no flag is passed', () => {
     assert.deepEqual(
       resolveSourceTicketIds({ envelope: ticketsEnvelope([4525, 4526]) }),
@@ -261,7 +252,7 @@ describe('resolveSourceTicketIds', () => {
   it('an envelope-derived set still reaches the partition when a Story forgot supersedes[]', () => {
     // The whole point: deriving the ids turns the old silent no-op into an
     // audible outcome — now an assignment with a warning rather than a
-    // refusal (Story #5342), but never a source ticket left quietly open.
+    // refusal, but never a source ticket left quietly open.
     const { ids } = resolveSourceTicketIds({
       envelope: ticketsEnvelope([4525]),
     });
@@ -293,9 +284,6 @@ describe('buildSupersedeCommentBody', () => {
   });
 
   it('never names a plan-run label — Story #4540 retired it', () => {
-    // This comment used to list the batch label alongside the type/state
-    // labels for N>1. The label no longer exists, so the comment must not
-    // advertise it for any N.
     for (const sourceTicketIds of [[4525], [4525, 4526]]) {
       const body = buildSupersedeCommentBody({
         story: story4530,

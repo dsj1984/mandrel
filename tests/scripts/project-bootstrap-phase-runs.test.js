@@ -36,7 +36,6 @@ const CANONICAL_ORDER = [
   'winPerf',
 ];
 
-/** One phase's result, driven through the public entry point. */
 async function runPhase(name, ctx) {
   const report = await applyProjectBootstrap({ ...ctx, onlyPhases: [name] });
   return report[name];

@@ -1,5 +1,5 @@
 /**
- * Parity suite for the in-repo complexity kernel (Story #5333).
+ * Parity suite for the in-repo complexity kernel.
  *
  * The kernel this replaced — `typhonjs-escomplex` — is no longer installed, so
  * there is nothing left to diff against at runtime. The evidence is instead a
@@ -46,9 +46,6 @@ const provenance = JSON.parse(
  * Score one fixture through the kernel under test and project it onto the same
  * shape the capture recorded — including the thrown-error shape, so a
  * construct the displaced kernel could not handle must still not be handled.
- *
- * @param {string} source
- * @returns {object}
  */
 function scoreFixture(source) {
   let report;

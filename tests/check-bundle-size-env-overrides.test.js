@@ -9,10 +9,7 @@ const resolveBundleSizeEnvOverrides = (env) =>
   resolveKindRefreshOverrides('bundle-size', env);
 
 /**
- * Tests for `resolveBundleSizeEnvOverrides` (Story #151 upstream port,
- * mandrel-platform#151 / PR #156). Mirrors the precedence + malformed-value
- * coverage style of `tests/check-crap-env-overrides.test.js` for the
- * `CRAP_TOLERANCE` resolver — pinning that `BUNDLE_SIZE_REFRESH` is a true
+ * Tests for `resolveBundleSizeEnvOverrides` — pinning that `BUNDLE_SIZE_REFRESH` is a true
  * one-shot acknowledge flag: no persistence, strict truthy-value parsing,
  * case-insensitive, and a no-op (not a crash) on anything malformed.
  */
@@ -101,8 +98,6 @@ test('resolveBundleSizeEnvOverrides — other env vars present do not interfere'
   assert.strictEqual(result.acknowledged, true);
   assert.strictEqual(result.overrides.length, 1);
 });
-
-// --- Kind-generic surface (Story #4802) ------------------------------------
 
 // The env-var naming rule is pinned through the public resolver: each kind is
 // acknowledged by its upper-snaked name and by nothing else. That is a

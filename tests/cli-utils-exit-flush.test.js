@@ -1,6 +1,4 @@
-// tests/cli-utils-exit-flush.test.js
-//
-// Story #4783 — `runAsCli` must not terminate before its stdio drains.
+// `runAsCli` must not terminate before its stdio drains.
 //
 // These run a *real* child process, because the defect only exists across a
 // real pipe: `process.stdout` is synchronous on a TTY and on a file, and only
@@ -9,10 +7,6 @@
 // not JavaScript's. Each fixture is a minimal CLI wired through the real
 // `runAsCli`, spawned with a piped stdout and (for the truncation test) a
 // deliberately slow reader.
-//
-// The exit-code cases are the other half of the contract: the refactor
-// replaced `process.exit(code)` with `process.exitCode = code`, and every one
-// of the ~88 consumers must observe the identical code.
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -43,21 +37,12 @@ after(() => {
 const BULK_BYTES = 256 * 1024;
 
 /**
- * Readiness handshake for the slow-reader cases (Story #4926).
+ * Readiness handshake for the slow-reader cases.
  *
  * The bulk fixtures write this to **stderr** — a second, eagerly-drained pipe
  * — the instant `process.stdout.write` reports the kernel pipe buffer full and
  * the remainder queued in userland. That is the exact precondition these tests
  * need: the child is on its exit path with bytes still outstanding.
- *
- * This replaced a `setTimeout(300)` that *guessed* the window had opened.
- * Fake timers cannot substitute for that sleep: the thing being waited on is a
- * separate OS process filling a kernel pipe, and `mock.timers` only rewrites
- * the parent's clock — firing the callback instantly would remove the
- * backpressure the assertion depends on rather than control it. A handshake on
- * a real observable is the deterministic fix, and it is strictly stronger:
- * `QUEUED` also proves the queue formed, so the test can no longer pass
- * vacuously on a machine whose buffer never filled.
  */
 const QUEUED_MARKER = '__STDOUT_QUEUED__';
 
@@ -70,8 +55,7 @@ const QUEUED_MARKER = '__STDOUT_QUEUED__';
  * (`flushStdio()` inside `settleCli`) is the very fix these tests pin. So the
  * `close`-based guard below is structurally unreachable on the no-marker path:
  * the child that fails to signal is exactly the child that cannot die. Left
- * unbounded that is not a slow test, it is an unkillable one (Story #4926
- * burned a 44-minute `windows-latest` runner before the job was cancelled).
+ * unbounded that is not a slow test, it is an unkillable one.
  *
  * The ceiling is deliberately far above any real handshake — this is a
  * liveness backstop, not a timing assumption, and it *fails* the test with the
@@ -107,10 +91,8 @@ const SIGNAL_QUEUED = [
 /**
  * Write a fixture CLI that routes `body` through the real `runAsCli`.
  *
- * @param {string} name    Fixture basename.
  * @param {string} body    The body of `main()`.
  * @param {string} options `runAsCli`'s options bag, as source.
- * @returns {string} Absolute path to the fixture.
  */
 function writeFixture(name, body, options = '{}') {
   const file = path.join(TMP, `${name}.mjs`);
@@ -132,7 +114,6 @@ function writeFixture(name, body, options = '{}') {
  * Run a fixture and collect its exit code plus the exact byte count that
  * reached the reader.
  *
- * @param {string} fixture
  * @param {{ slow?: boolean }} [opts] `slow` holds stdout paused until the
  *   child reports (over stderr) that the pipe buffer is full and the rest of
  *   its output is queued — the window the old `process.exit()` lost.

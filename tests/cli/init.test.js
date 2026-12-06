@@ -1,24 +1,10 @@
-// tests/cli/init.test.js
 /**
- * Unit tests for lib/cli/init.js — the `mandrel init` one-command cold start
- * (Story #3975).
+ * Unit tests for lib/cli/init.js — the `mandrel init` one-command cold start.
  *
  * Every test drives `planInit` through its injectable seams (argv, exists,
  * runStep, confirm, stdout, isTTY). The suite is hermetic: no real TTY, no real
  * npm install, no network, and no filesystem writes occur (testing-standards
  * § Unit — all external I/O MUST be mocked; pure-logic assertions only).
- *
- * Coverage contract (Story #3975 AC):
- *   - Module shape: `planInit` named export + default function export.
- *   - `.agents/` absent → install `mandrel --ignore-scripts` then `sync`, in
- *     that order, against the hardcoded `mandrel` package name.
- *   - `.agents/` present → no install/sync steps run.
- *   - The yes/no prompt renders the question and `[Y/n]` hint.
- *   - Answering yes → bootstrap step is execPath + bootstrap.js + forwarded argv.
- *   - Answering no → no bootstrap, hint printed, ranBootstrap false, exit 0.
- *   - `--assume-yes` → confirm seam not consulted, bootstrap carries the flag.
- *   - Non-TTY without `--assume-yes` → files-only, exit 0.
- *   - Bin dispatch: `mandrel init --help` reaches the module (integration).
  */
 
 import assert from 'node:assert/strict';
@@ -32,10 +18,6 @@ import init, { defaultConfirm, planInit } from '../../lib/cli/init.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BIN = path.join(REPO_ROOT, 'bin', 'mandrel.js');
-
-// ---------------------------------------------------------------------------
-// Seam helpers
-// ---------------------------------------------------------------------------
 
 /**
  * Build a recording `runStep` seam. Every invocation is captured; the status
@@ -51,7 +33,6 @@ function makeRunStep({ statuses = [] } = {}) {
   return { calls, runStep };
 }
 
-/** Capture stdout writes into an array. */
 function makeStdout() {
   const out = [];
   return { out, write: (s) => out.push(s) };
@@ -70,20 +51,12 @@ function makeConfirm(answer) {
   return { state, confirm };
 }
 
-// ---------------------------------------------------------------------------
-// Module shape
-// ---------------------------------------------------------------------------
-
 describe('init — module shape', () => {
   it('exports planInit (named) and a default run function', async () => {
     assert.equal(typeof planInit, 'function');
     assert.equal(typeof init, 'function');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Step 1 — install-if-absent
-// ---------------------------------------------------------------------------
 
 describe('init — install when .agents/ is absent', () => {
   it('installs the hardcoded `mandrel` with --ignore-scripts, then syncs, in order', async () => {
@@ -93,7 +66,7 @@ describe('init — install when .agents/ is absent', () => {
 
     const result = await planInit({
       argv: [],
-      exists: () => false, // .agents/ absent
+      exists: () => false,
       runStep,
       confirm,
       stdout: write,
@@ -102,7 +75,7 @@ describe('init — install when .agents/ is absent', () => {
 
     // First two steps are install then sync, in that order. The sync step is
     // dispatched against the locally installed bin via process.execPath, NOT a
-    // bare `mandrel` on PATH (Story #4016).
+    // bare `mandrel` on PATH.
     assert.equal(calls[0].cmd, 'npm');
     assert.deepEqual(calls[0].args, ['install', 'mandrel', '--ignore-scripts']);
     assert.equal(calls[1].cmd, process.execPath);
@@ -131,14 +104,13 @@ describe('init — install when .agents/ is absent', () => {
 
     await planInit({
       argv: [],
-      exists: () => false, // .agents/ absent → install + sync path
+      exists: () => false,
       runStep,
       confirm,
       stdout: write,
       isTTY: true,
     });
 
-    // No step may invoke a bare `mandrel` (the PATH-dependent shape).
     const bareMandrel = calls.find((c) => c.cmd === 'mandrel');
     assert.equal(
       bareMandrel,
@@ -146,7 +118,6 @@ describe('init — install when .agents/ is absent', () => {
       'sync must not spawn a bare `mandrel` on PATH',
     );
 
-    // The sync step is process.execPath + the cwd-relative local bin + `sync`.
     const syncCall = calls.find((c) => c.args.includes('sync'));
     assert.ok(syncCall, 'expected a sync step');
     assert.equal(
@@ -213,7 +184,7 @@ describe('init — skip install when .agents/ is present', () => {
 
     const result = await planInit({
       argv: [],
-      exists: () => true, // .agents/ present
+      exists: () => true,
       runStep,
       confirm,
       stdout: write,
@@ -231,10 +202,6 @@ describe('init — skip install when .agents/ is present', () => {
     assert.equal(result.installed, false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Step 2 — yes/no prompt
-// ---------------------------------------------------------------------------
 
 describe('init — yes/no prompt rendering', () => {
   it('renders the yes/no question on a TTY without --assume-yes', async () => {
@@ -256,10 +223,6 @@ describe('init — yes/no prompt rendering', () => {
     assert.match(prompt, /\[Y\/n\]:/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Answering yes — configure (run bootstrap)
-// ---------------------------------------------------------------------------
 
 describe('init — answering yes runs bootstrap.js with forwarded argv', () => {
   it('invokes process.execPath + bootstrap.js + forwarded flags', async () => {
@@ -294,10 +257,6 @@ describe('init — answering yes runs bootstrap.js with forwarded argv', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Answering no — files-only
-// ---------------------------------------------------------------------------
-
 describe('init — answering no skips bootstrap and prints the hint', () => {
   it('runs no bootstrap step, prints the re-run hint, sets ranBootstrap false, exits 0', async () => {
     const { calls, runStep } = makeRunStep();
@@ -320,10 +279,6 @@ describe('init — answering no skips bootstrap and prints the hint', () => {
     assert.equal(result.exitCode, 0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// --assume-yes
-// ---------------------------------------------------------------------------
 
 describe('init — --assume-yes skips the prompt and forwards the flag', () => {
   it('does not consult confirm and forwards --assume-yes to bootstrap', async () => {
@@ -371,10 +326,6 @@ describe('init — --assume-yes skips the prompt and forwards the flag', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Non-TTY default
-// ---------------------------------------------------------------------------
-
 describe('init — non-TTY stdin defaults to files-only', () => {
   it('chooses files-only (no bootstrap) and exits 0 when stdin is not a TTY', async () => {
     const { calls, runStep } = makeRunStep();
@@ -403,13 +354,9 @@ describe('init — non-TTY stdin defaults to files-only', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// afterBootstrap seam — init tail is called after bootstrap succeeds
-// ---------------------------------------------------------------------------
-
 describe('init — afterBootstrap seam called after successful bootstrap', () => {
   it('calls afterBootstrap with the cwd when bootstrap exits 0', async () => {
-    const { runStep } = makeRunStep({ statuses: [0] }); // bootstrap exits 0
+    const { runStep } = makeRunStep({ statuses: [0] });
     const { confirm } = makeConfirm(true);
     const { write } = makeStdout();
 
@@ -418,7 +365,7 @@ describe('init — afterBootstrap seam called after successful bootstrap', () =>
 
     await planInit({
       argv: [],
-      exists: () => true, // .agents/ present — no install/sync
+      exists: () => true,
       runStep,
       confirm,
       stdout: write,
@@ -438,7 +385,7 @@ describe('init — afterBootstrap seam called after successful bootstrap', () =>
   });
 
   it('does not call afterBootstrap when bootstrap exits non-zero', async () => {
-    const { runStep } = makeRunStep({ statuses: [1] }); // bootstrap fails
+    const { runStep } = makeRunStep({ statuses: [1] });
     const { confirm } = makeConfirm(true);
     const { write } = makeStdout();
 
@@ -466,7 +413,7 @@ describe('init — afterBootstrap seam called after successful bootstrap', () =>
 
   it('does not call afterBootstrap on the files-only path', async () => {
     const { runStep } = makeRunStep();
-    const { confirm } = makeConfirm(false); // files-only
+    const { confirm } = makeConfirm(false);
     const { write } = makeStdout();
 
     let afterBootstrapCalled = false;
@@ -491,7 +438,7 @@ describe('init — afterBootstrap seam called after successful bootstrap', () =>
   });
 
   it('exits 1 when the init tail reports ok: false (doctor gate failed)', async () => {
-    const { runStep } = makeRunStep({ statuses: [0] }); // bootstrap exits 0
+    const { runStep } = makeRunStep({ statuses: [0] });
     const { confirm } = makeConfirm(true);
     const { write } = makeStdout();
 
@@ -532,10 +479,6 @@ describe('init — afterBootstrap seam called after successful bootstrap', () =>
   });
 });
 
-// ---------------------------------------------------------------------------
-// Bin dispatch integration — mandrel init --help reaches the module
-// ---------------------------------------------------------------------------
-
 describe('mandrel init — bin dispatch integration', () => {
   it('dispatches `mandrel init --help` to the module and exits 0', async () => {
     const result = spawnSync(process.execPath, [BIN, 'init', '--help'], {
@@ -551,10 +494,6 @@ describe('mandrel init — bin dispatch integration', () => {
     assert.match(result.stdout, /Usage: mandrel init/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// defaultConfirm — prompt-erase regression guard
-// ---------------------------------------------------------------------------
 
 describe('init — defaultConfirm readline options', () => {
   it('creates the readline interface with terminal:false so the pre-written prompt is not erased', async () => {

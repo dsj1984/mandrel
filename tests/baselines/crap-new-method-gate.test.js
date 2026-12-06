@@ -21,7 +21,6 @@ import {
 // Story #6068 narrows that relief to files matching `untestableWiringGlobs`.
 // ---------------------------------------------------------------------------
 
-/** A scanned row, defaulted to the shape `compareCrap` expects. */
 function row({ file, method, startLine = 1, cyclomatic, coverage }) {
   return {
     file,
@@ -170,12 +169,6 @@ describe('newMethodGateScore — the untestable-wiring allowlist (#6068)', () =>
 
 describe('crap-baseline-join — the folded module is the one door (#5002)', () => {
   it('AC-4: every former crap-utils-incremental / crap-baseline-index export resolves here', () => {
-    // `crap-baseline-index.js` and `crap-utils-incremental.js` are gone. The
-    // two the scanner still calls across a module boundary are exported here;
-    // `methodIdentityKey` / `indexBaselineRowsByFile` became module-local
-    // because both of their callers moved inside this file, and
-    // `shouldRunSerial` / `resolvedFromBaselineFlag` inlined at their single
-    // call sites in `crap-utils.js#scanAndScore`.
     for (const fn of [
       resolveIncrementalContext,
       resolveQueueIncrementalFields,

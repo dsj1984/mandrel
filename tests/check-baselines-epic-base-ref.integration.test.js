@@ -1,6 +1,4 @@
-// tests/check-baselines-epic-base-ref.integration.test.js
-//
-// Story #3890 — the close-validation `check-baselines` gate must compare a
+// The close-validation `check-baselines` gate must compare a
 // Story/Epic's head baseline against the **epic integration branch**
 // (`origin/<baseBranch>`), not the framework-default `origin/main`, so
 // inherited main-vs-epic drift in files OUTSIDE the Story's own diff does
@@ -104,7 +102,6 @@ function makeEpicBaselineRepo() {
   const baselineAbs = path.join(dir, BASELINE_PATH);
   execFileSync('mkdir', ['-p', path.dirname(baselineAbs)]);
 
-  // main: pre-drift baseline.
   writeFileSync(
     baselineAbs,
     maintainabilityBaseline([
@@ -115,7 +112,6 @@ function makeEpicBaselineRepo() {
   git('add', BASELINE_PATH);
   commit('seed main baseline (pre-drift)');
 
-  // epic/9999: file-a already drifted down to 80 on the integration branch.
   git('checkout', '-q', '-b', 'epic/9999');
   writeFileSync(
     baselineAbs,

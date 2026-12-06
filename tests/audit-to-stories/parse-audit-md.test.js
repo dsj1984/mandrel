@@ -126,7 +126,7 @@ test('extractFilePaths ignores bare words but captures paths', () => {
 });
 
 test('parseAuditReport emits the #### findings under severity-less ### grouping headers', () => {
-  // Story #5144: a lens that groups its findings by dimension writes
+  // A lens that groups its findings by dimension writes
   // `### Perceivable` (no Severity line) with `####` findings under it. Read
   // flat, that report parsed as one empty finding per dimension header — no
   // files, no recommendation, no severity — and `--auto` filed the empties.
@@ -146,7 +146,6 @@ test('parseAuditReport emits the #### findings under severity-less ### grouping 
       `${finding.title} carries a recommendation`,
     );
   }
-  // The grouping headers themselves are never findings.
   const titles = findings.map((f) => f.title);
   assert.equal(titles.includes('Perceivable'), false);
   assert.equal(titles.includes('Operable'), false);

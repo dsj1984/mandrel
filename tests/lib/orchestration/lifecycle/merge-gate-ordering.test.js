@@ -1,37 +1,3 @@
-// tests/lib/orchestration/lifecycle/merge-gate-ordering.test.js
-/**
- * Contract test for the merge-gate-ordering invariant
- * (Story #2256 / Task #2263 / Epic #2172).
- *
- * Two invariants are asserted, both load-bearing for the merge-gate
- * safety chain that Wave 7 ships:
- *
- *   1. **Ordering**: every `epic.merge.armed` event in a lifecycle
- *      ledger MUST be preceded by an `epic.merge.ready` event from the
- *      same run. The Acceptance Predicate is the ONLY emitter of
- *      `epic.merge.ready`; the AutomergeArmer is the ONLY listener
- *      subscribed to it. If `epic.merge.armed` lands without a prior
- *      `epic.merge.ready`, the safety gate has been bypassed and the
- *      run is unsafe to merge.
- *
- *      This is asserted by `assertMergeGateOrdering` — a pure helper
- *      that walks a ledger record array and returns `{ ok, violations }`.
- *      The healthy fixture passes; a synthetic armed-before-ready
- *      ledger fails with a non-empty violation list.
- *
- *   2. **Sole caller**: the literal `gh pr merge` MUST appear in
- *      production code at exactly one path —
- *      `.agents/scripts/lib/orchestration/lifecycle/listeners/automerge-armer.js`.
- *      This is the repo-wide grep that the merge-lockout ESLint rule
- *      (in `check-lifecycle-lint.js`) enforces; this test is the
- *      independent contract-tier backstop that catches drift if the
- *      lockout rule is accidentally loosened.
- *
- * Fixtures live inline (no on-disk artifacts) — both invariants are
- * checked against synthetic, well-typed ledger record arrays so the
- * test is hermetic and CI-stable.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -44,15 +10,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, '.agents', 'scripts');
 
-/**
- * Pure: walk a ledger record array (chronological) and verify that
- * every `epic.merge.armed` event was preceded by an `epic.merge.ready`
- * event in the SAME run. Exported here as a local helper because the
- * ordering invariant has no production caller yet — the contract test
- * is the canonical consumer.
- *
- * Returns `{ ok: boolean, violations: Array<{ seqId, reason }> }`.
- */
 export function assertMergeGateOrdering(records) {
   const violations = [];
   const reportedSeqIds = new Set();
@@ -80,11 +37,6 @@ export function assertMergeGateOrdering(records) {
   return { ok: violations.length === 0, violations };
 }
 
-/**
- * Build a synthetic healthy ledger: pr.created → epic.watch.start →
- * epic.watch.end → epic.merge.ready → epic.merge.armed. Each record
- * has the minimum shape the assertion walks.
- */
 function healthyLedger() {
   return [
     { kind: 'emitted', event: 'pr.created', seqId: 1 },
@@ -100,10 +52,6 @@ function healthyLedger() {
   ];
 }
 
-/**
- * Synthetic bypassed ledger — `epic.merge.armed` lands WITHOUT a
- * preceding `epic.merge.ready`. The invariant must reject this.
- */
 function armedWithoutReadyLedger() {
   return [
     { kind: 'emitted', event: 'pr.created', seqId: 1 },
@@ -131,9 +79,6 @@ describe('assertMergeGateOrdering (lifecycle invariant)', () => {
   });
 
   it('flags an armed event that only follows a FAILED ready emit', () => {
-    // `kind: 'failed'` records mean the ready handler threw; the
-    // matching `armed` afterwards is still a violation because no
-    // green-path ready was ever completed.
     const ledger = [
       { kind: 'emitted', event: 'epic.merge.ready', seqId: 1 },
       { kind: 'failed', event: 'epic.merge.ready', seqId: 1 },

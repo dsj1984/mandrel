@@ -1,5 +1,5 @@
 /**
- * handoff.test.js — `delivery.handoff.postSeatChecks` (Story #5960): the
+ * `delivery.handoff.postSeatChecks`: the
  * schema accepts `{ cmd, args }` entries and rejects an unknown key, and the
  * getter drops malformed entries.
  */

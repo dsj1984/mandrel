@@ -1,10 +1,3 @@
-/**
- * Bootstrap Tests — Unit tests with mocked provider
- *
- * Validates the bootstrap script's idempotent label and field creation
- * using a mock ITicketingProvider.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -35,10 +28,6 @@ const { ITicketingProvider } = await import(
     path.join(ROOT, '.agents', 'scripts', 'lib', 'ITicketingProvider.js'),
   ).href
 );
-
-// ---------------------------------------------------------------------------
-// Mock Provider
-// ---------------------------------------------------------------------------
 
 class MockProvider extends ITicketingProvider {
   constructor() {
@@ -85,18 +74,10 @@ class MockProvider extends ITicketingProvider {
   }
 }
 
-// We need to mock createProvider to return our MockProvider.
-// Since runBootstrap calls createProvider internally, we test indirectly
-// by verifying the exported data and behavior via the provider.
-
-// ---------------------------------------------------------------------------
-// Label Taxonomy
-// ---------------------------------------------------------------------------
 describe('Bootstrap — LABEL_TAXONOMY', () => {
   it('contains all required type labels', () => {
     const names = LABEL_TAXONOMY.map((l) => l.name);
-    // Story #5139 — the type axis is Story plus the CONTAINER Epic. The v1
-    // execution tier is not back: `type::epic` marks a grouping ticket with
+    // the type axis is Story plus the CONTAINER Epic. `type::epic` marks a grouping ticket with
     // no execution payload, and the `Epic: #N` footer stays refused.
     const typeLabels = names.filter((n) => n.startsWith('type::')).sort();
     assert.deepEqual(typeLabels, ['type::epic', 'type::story']);
@@ -112,9 +93,6 @@ describe('Bootstrap — LABEL_TAXONOMY', () => {
   it('contains status labels; the context axis is fully retired', () => {
     const names = LABEL_TAXONOMY.map((l) => l.name);
     assert.ok(names.includes('status::blocked'));
-    // Story #4314 retired `context::prd`; Story #4324 retired the rest of
-    // the context axis (Tech Spec / Acceptance Spec now live as managed
-    // sections of the Epic body) — no `context::*` label is provisioned.
     assert.ok(!names.includes('context::prd'));
     assert.ok(!names.includes('context::tech-spec'));
     assert.ok(!names.includes('context::acceptance-spec'));
@@ -122,8 +100,6 @@ describe('Bootstrap — LABEL_TAXONOMY', () => {
   });
 
   it('keeps the acceptance::n-a waiver label (survives Story #4324)', () => {
-    // The waiver survives the context-ticket fold with unchanged meaning:
-    // it now waives the Epic body's `## Acceptance Table` section.
     const names = LABEL_TAXONOMY.map((l) => l.name);
     assert.ok(names.includes('acceptance::n-a'));
   });
@@ -136,22 +112,6 @@ describe('Bootstrap — LABEL_TAXONOMY', () => {
   });
 
   it('label count matches the Story-only taxonomy (no persona axis)', () => {
-    // Story #2144 — added `agent::closing` to the taxonomy as the
-    // intermediate state between executing and done.
-    // Story #2921 (Epic #2880 F7) — added `planning::healthcheck-waived`
-    // as the operator override for the post-plan readiness healthcheck.
-    // Epic #3078 Task #3155 — `type::task` removed (2-tier hard cutover).
-    // Story #3704 — removed `plan::acknowledged` (story-plan ack feature
-    // retired in a hard cutover).
-    // Story #4041 — removed the Feature tier label (2-tier hard cutover).
-    // Story #4314 — removed the `context::prd` label (PRD artifact retired).
-    // Story #4324 — removed `context::tech-spec` + `context::acceptance-spec`
-    // (planning content folded into managed Epic-body sections).
-    // Epic #4474 PR4 — added `delivery::single`; removed again post-v2
-    // (never applied or read once the single-delivery reader was retired).
-    // v2 persona deletion — removed the `persona::*` axis entirely.
-    // Story #5139 — added `type::epic` back as a container-only grouping
-    // label (no execution payload, never carries `agent::*`).
     const taxonomyBase = 10;
     assert.equal(LABEL_TAXONOMY.length, taxonomyBase);
   });
@@ -228,9 +188,6 @@ describe('Bootstrap — LABEL_TAXONOMY', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Project Field Definitions
-// ---------------------------------------------------------------------------
 describe('Bootstrap — PROJECT_FIELD_DEFS', () => {
   it('has exactly 1 field definition', () => {
     assert.equal(PROJECT_FIELD_DEFS.length, 1);
@@ -244,9 +201,6 @@ describe('Bootstrap — PROJECT_FIELD_DEFS', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// STATUS_FIELD_OPTIONS
-// ---------------------------------------------------------------------------
 describe('Bootstrap — STATUS_FIELD_OPTIONS', () => {
   it('contains the four Status options in canonical order', () => {
     assert.deepEqual(STATUS_FIELD_OPTIONS, [
@@ -258,16 +212,12 @@ describe('Bootstrap — STATUS_FIELD_OPTIONS', () => {
   });
 });
 
-// PROJECT_VIEW_DEFS was hard-cutover deleted in Story #4234.
 describe('Bootstrap — PROJECT_VIEW_DEFS (deleted in Story #4234)', () => {
   it('is no longer exported from label-taxonomy.js', () => {
     assert.equal(PROJECT_VIEW_DEFS, undefined);
   });
 });
 
-// ---------------------------------------------------------------------------
-// runBootstrap behavior
-// ---------------------------------------------------------------------------
 describe('Bootstrap — runBootstrap()', () => {
   const config = {
     provider: 'github',
@@ -323,10 +273,8 @@ describe('Bootstrap — runBootstrap()', () => {
 
     assert.equal(result.project.scopesMissing, true);
     assert.equal(result.project.skipped, true);
-    // Status + Fields are skipped when the project is unavailable.
     assert.equal(mock.ensureStatusFieldCalls.length, 0);
     assert.equal(mock.ensureProjectFieldsCalls.length, 0);
-    // Labels still succeed.
     assert.equal(mock.ensureLabelsCalls.length, 1);
   });
 
@@ -366,9 +314,6 @@ describe('Bootstrap — runBootstrap()', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Script exports
-// ---------------------------------------------------------------------------
 describe('Bootstrap — module exports', () => {
   it('exports runBootstrap function', () => {
     assert.equal(typeof runBootstrap, 'function');
@@ -392,17 +337,6 @@ describe('Bootstrap — module exports', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #2018 (Bug 1) — verifyApiAccess() 404 detection.
-//
-// The original implementation matched on `err.message.includes('404')`,
-// which doesn't fire for `gh-exec`-classified errors (their message is
-// `gh-exec: resource not found`, no `'404'` substring). A fresh-repo
-// bootstrap therefore fatal-failed on the preflight even though issue #1
-// genuinely doesn't exist on a brand-new repo. The fix matches both the
-// typed-error surface (`err.name === 'GhNotFoundError'`) and a richer set
-// of message/stderr patterns.
-// ---------------------------------------------------------------------------
 describe('Bootstrap — verifyApiAccess() (Story #2018, Bug 1)', () => {
   let isApiAccessNotFoundError;
   let verifyApiAccess;
@@ -476,10 +410,6 @@ describe('Bootstrap — verifyApiAccess() (Story #2018, Bug 1)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5584 — the board is skippable: a declined project continues the run,
-// and a skipped project never reaches board provisioning.
-// ---------------------------------------------------------------------------
 describe('Bootstrap — skipping the Projects V2 board (Story #5584)', async () => {
   const { approveCreation, renderDryRunPlan, resolveBoardDecoration } =
     await import(

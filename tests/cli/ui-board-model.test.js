@@ -1,4 +1,4 @@
-// tests/cli/ui-board-model.test.js — the `mandrel ui` view model places
+// the `mandrel ui` view model places
 // Stories where the read model says and derives verdict text from `drops`.
 
 import assert from 'node:assert/strict';
@@ -39,7 +39,6 @@ const COLUMN_IDS = [
   'done',
 ];
 
-/** The one card buildBoard renders for a lone Story. */
 function cardOf(row) {
   return buildBoard({ environments: [], stories: [row] })
     .columns.flatMap((c) =>

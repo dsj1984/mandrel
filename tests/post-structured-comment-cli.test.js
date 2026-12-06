@@ -52,10 +52,8 @@ test('runPostStructuredComment: CLI delegates to the same SDK function (state pa
     provider: cliProvider,
   });
 
-  // Direct SDK invocation — should produce the same comment shape.
   await upsertStructuredComment(sdkProvider, 7, 'friction', 'blocker foo');
 
-  // Strip volatile ids before comparison.
   const strip = (cs) =>
     cs.map(({ ticketId, type, body }) => ({ ticketId, type, body }));
   assert.deepEqual(strip(cliProvider.comments), strip(sdkProvider.comments));

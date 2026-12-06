@@ -1,11 +1,3 @@
-// tests/scripts/check-baselines.test.js
-//
-// Story #1912 / Task #1915 — contract tests for the thin unified runtime
-// gate at `.agents/scripts/check-baselines.js`. Cover the pass / floor-
-// breach / schema-error / config-error exit paths plus the small set of
-// pure helpers (`parseArgs`, `selectEnabledGates`, `compareToFloor`,
-// `applyFloors`, `formatReport`).
-
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -260,7 +252,6 @@ describe('check-baselines — integration (pass / floor-breach / schema-error / 
   });
 
   it('Story #2125: framework defaults pass when rollup clears them', async () => {
-    // Same setup but the derived rollup is comfortably above the default.
     root = setupTmpRepo({
       coverageGate: {
         enabled: true,
@@ -345,7 +336,6 @@ describe('check-baselines — integration (pass / floor-breach / schema-error / 
 
   it('exits 2 on schema validation error', async () => {
     root = setupTmpRepo();
-    // Missing required fields → schema rejection.
     writeJson(path.join(root, 'baselines', 'coverage.json'), {
       $schema: 'coverage.schema.json',
       rows: 'not-an-array',

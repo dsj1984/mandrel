@@ -2,15 +2,6 @@
  * crap-utils.worker-parity.test.js — the serial and worker CRAP scorers must
  * return the same rows and the same unscorable verdict for one input.
  *
- * Story #5311. `install()` from `lib/escomplex-ast-compat.js` used to have
- * exactly one importer, `lib/maintainability-engine.js`. The serial scorer
- * reached it only as a side effect of `crap-utils.js` importing
- * `scanDirectory` from `maintainability-utils.js`; `lib/workers/crap-worker.js`
- * spawned a module graph that never did. Measured over `.agents/scripts/lib`
- * (516 files, one coverage map, both paths): serial 4143 rows, worker 3781 —
- * 362 methods across 21 files scored zero on the worker path, which
- * `POOL_SERIAL_THRESHOLD` (256) makes the only path a real repo takes.
- *
  * The fixtures below are ordinary modern JavaScript that reaches one of the
  * nine escomplex traits which re-serialise a sub-AST through the kernel's
  * ESTree-era code generator. Without the shim `analyzeModule` throws for the

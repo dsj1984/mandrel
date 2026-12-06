@@ -1,8 +1,3 @@
-// tests/check-test-portability.test.js
-//
-// Unit tier (Story #5284): the static guard for the two Windows-only shapes
-// that reach `main` through the advisory `windows-smoke` job.
-//
 // The guard is driven through its CLI rather than through imported helpers on
 // purpose: it exports nothing, because an export consumed only by a test is
 // what `check-dead-exports.js --production` reds on, and the guard's contract

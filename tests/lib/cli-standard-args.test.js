@@ -1,19 +1,3 @@
-/**
- * tests/lib/cli-standard-args.test.js — Task #2474 (Epic #2453, Story #2460).
- *
- * Pins the contract for `parseStandardCliArgs`, the shared dispatcher CLI
- * flag parser. Coverage targets the three contract surfaces called out
- * in the Task body:
- *
- *   1. Deterministic shape: every supported flag round-trips into a
- *      stable `values` slot.
- *   2. Schema-driven required-field enforcement (positive + negative).
- *   3. Unknown-flag rejection at parse time (no silent drop).
- *
- * Plus one assertion per flag to anchor the per-flag coercion (ticket /
- * string / boolean) so a future schema edit can't silently regress.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -42,8 +26,6 @@ describe('parseStandardCliArgs — deterministic shape', () => {
   });
 
   it('no longer recognises the Task-tier --task flag (2-tier hierarchy)', () => {
-    // Epic #3163 removed the Task tier: the standard parser must not carry
-    // a --task / taskId surface. Passing it now surfaces as UNKNOWN_FLAG.
     assert.equal(Object.hasOwn(SUPPORTED_FLAGS, 'task'), false);
     assert.equal(FLAG_NAMES.includes('task'), false);
     assert.throws(
@@ -373,8 +355,6 @@ describe('parseStandardCliArgs — unknown-flag rejection', () => {
   });
 
   it('stops scanning for unknown flags after a `--` separator', () => {
-    // Tokens after `--` are positionals; even if shaped like flags they
-    // should not trip the unknown-flag walker.
     const { positionals } = parseStandardCliArgs({
       argv: ['--story', '2460', '--', '--would-be-unknown'],
     });

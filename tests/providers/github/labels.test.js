@@ -5,9 +5,6 @@
  * already-exists detector across CLI / API / test-mock shapes, and the
  * post-loop reconcile path that promotes silently-missing labels into
  * the `missing[]` envelope.
- *
- * Story #2462 / Task #2478 — LabelGateway is the fourth slice of the
- * seven-gateway split.
  */
 
 import assert from 'node:assert/strict';
@@ -169,7 +166,7 @@ describe('providers/github/labels.js — LabelGateway', () => {
   });
 
   it('ensureLabels: refuses an over-long description before gh is spawned', async () => {
-    // Story #5201: GitHub caps a label description at 100 characters and
+    // GitHub caps a label description at 100 characters and
     // answers a longer one with an HTTP 422 that `gh label create` surfaces
     // as a bare exit 1. Catching it here — before the spawn — is what makes
     // the length the message instead of an exit status.

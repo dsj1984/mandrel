@@ -1,9 +1,8 @@
 /**
- * tests/lib/orchestration/soft-findings.test.js — the persist soft-finding
- * surface (`soft-findings.js`, the survivor of the retired fan-out gate,
- * Story #5312).
+ * the persist soft-finding
+ * surface (`soft-findings.js`).
  *
- * Every finding is advisory now, and the surface still announces a
+ * Every finding is advisory, and the surface still announces a
  * cross-Story conflict as a conflict and a single-Story nudge as an advisory,
  * so the operator reads each under the kind it is.
  */

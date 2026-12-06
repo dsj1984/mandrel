@@ -10,11 +10,6 @@ import {
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
- * `buildPlan` scored CRAP 110 despite 21 audit-to-stories
- * test files existing: not one of them reached the function that turns audit
- * findings into a dedup-checked plan. This file closes that gap, and covers
- * the two passes that hang off it (`runAuto`, `buildAndGateStories`).
- *
  * The provider and the classifier are injected through `buildPlan`'s
  * optional final `deps` parameter (`docs/patterns.md` seam rules 1
  * and 5) — plain functions, no module mocking — so no GitHub lookup happens.
@@ -248,7 +243,7 @@ describe('buildPlan', () => {
   });
 
   it('writes no cross-run record: the summary carries no ledger, no action is suppressed', async () => {
-    // Story #5502 — Issue provenance footers are the only cross-run memory,
+    // Issue provenance footers are the only cross-run memory,
     // so a scan neither reports a ledger nor relabels a group it would file.
     const plan = await buildPlan(
       { glob: reportGlob, useProvider: false },
@@ -653,7 +648,7 @@ describe('runAuditToStories (sub-command dispatch)', () => {
   });
 
   /**
-   * Story #5139 — the container Epic is the DEFAULT grouping for an audit
+   * The container Epic is the DEFAULT grouping for an audit
    * sweep, so both output paths must say so. The `--json` form deliberately
    * stays a bare array (a documented shape the test above asserts); the Epic
    * is an operator decision the workflow's Phase 4 stop owns.
@@ -680,10 +675,6 @@ describe('runAuditToStories (sub-command dispatch)', () => {
     assert.ok(Array.isArray(JSON.parse(h.persisted[0].text)));
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5044 — the --wire-edges second pass
-// ---------------------------------------------------------------------------
 
 describe('parseIssueMap', () => {
   it('accepts inline JSON', () => {
@@ -778,7 +769,7 @@ describe('wireEdges', () => {
   });
 });
 
-// Story #5281 — the two report shapes an unattended sweep meets, driven
+// The two report shapes an unattended sweep meets, driven
 // through `buildPlan` so the cross-check itself (not just the parser) is what
 // is being asserted.
 describe('buildPlan cross-check — unattended report shapes', () => {

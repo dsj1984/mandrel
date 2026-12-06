@@ -26,7 +26,6 @@ const INBOX = path.resolve(
 const NOW = Date.parse('2026-11-20T10:00:00Z');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A provider whose repo-comment read pages through 20 slow full pages. */
 function slowPagingProvider({ pageMs = 20, pages = 20 } = {}) {
   const requested = [];
   const gh = {

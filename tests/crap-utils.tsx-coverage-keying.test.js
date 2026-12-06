@@ -6,14 +6,14 @@ import { scanAndScore } from '../.agents/scripts/lib/crap-utils.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
- * Acceptance criterion (Story #829, 5.29.0): when scoring a `.tsx`
+ * Acceptance criterion: when scoring a `.tsx`
  * source whose coverage entry is keyed on the original `.tsx` path,
  * CRAP must resolve coverage correctly at the FILE-PATH level. The
  * transpile is in-memory only — vitest's `coverage-final.json` keys on
  * the source file, never the transpiled output, so the original path is
  * what the lookup must use.
  *
- * Line numbers (Story #4775): `ts.transpileModule` does NOT preserve line
+ * Line numbers: `ts.transpileModule` does NOT preserve line
  * numbers. JSX runtime imports add a line at the top of TSX output and
  * interface elision shifts subsequent code in plain TS, so escomplex's
  * per-method `lineStart` is in TRANSPILED coordinates while the coverage
@@ -23,13 +23,7 @@ import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
  *
  * This fixture therefore lays its coverage entry at the REAL source line
  * — the line a reader opening `Greeting.tsx` would see — which is the only
- * configuration a real `coverage-final.json` can contain. The previous
- * revision of this file laid the entry at the transpiled line instead and
- * asserted that `compareCrap`'s line-drift fallback absorbed the
- * difference; it does not. `compareCrap` reconciles CURRENT rows against
- * BASELINE rows at comparison time, long after an unresolved method has
- * already been dropped at scoring time — which is precisely how the
- * production path stayed broken while this test stayed green.
+ * configuration a real `coverage-final.json` can contain.
  */
 
 function mkTmp() {
@@ -128,12 +122,10 @@ test('scanAndScore — TSX source resolves coverage keyed on original .tsx path'
     // The file-path lookup hit even though the entry key is the
     // absolute .tsx path — proves no key mismatch from the transpile.
     assert.strictEqual(result.skippedFilesNoCoverage, 0);
-    // Greeting function is scored.
     assert.ok(
       result.rows.length >= 1,
       `expected ≥1 row; got ${result.rows.length}`,
     );
-    // The path stored in the row is the original .tsx path (POSIX).
     for (const row of result.rows) {
       assert.match(row.file, /\.tsx$/, 'rows must use original TSX path');
       assert.notStrictEqual(
@@ -144,7 +136,7 @@ test('scanAndScore — TSX source resolves coverage keyed on original .tsx path'
       assert.ok(row.coverage >= 0 && row.coverage <= 1);
     }
     // Every method resolved — nothing was silently dropped for want of a
-    // coordinate remap (Story #4775, AC-2).
+    // coordinate remap.
     assert.strictEqual(result.skippedMethodsNoCoverage, 0);
     assert.strictEqual(result.resolution.rate, 1);
     // And the persisted startLine is a line a reader can open in the .tsx.

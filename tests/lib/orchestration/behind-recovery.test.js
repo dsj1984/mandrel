@@ -1,16 +1,9 @@
 /**
- * tests/lib/orchestration/behind-recovery.test.js — Story #5006.
- *
  * The one bounded BEHIND → `gh pr update-branch` decision, shared by the
- * CI-watch loop (`watchPrToTerminal`) and the close-side merge wait
- * (`single-story-close/phases/confirm-merge.js#maybeUpdateBehindPr`). Each
- * call site's wiring is pinned in its own suite —
- * `lifecycle/activation/watcher-behind-recovery.test.js` and
- * `single-store-close-confirm-merge.test.js` respectively; this file pins the
- * decision itself.
+ * CI-watch loop (`watchPrToTerminal`) and the close-side merge wait.
+ * This file pins the decision itself.
  *
- * The two properties that matter, because the two copies this replaced
- * disagreed on both:
+ * The two properties that matter:
  *
  *   1. **not-BEHIND is checked before the budget**, so an exhausted budget is
  *      announced only for a PR that actually wanted an update.
@@ -25,7 +18,6 @@ import { describe, it } from 'node:test';
 
 import { applyBehindUpdate } from '../../../.agents/scripts/lib/orchestration/behind-recovery.js';
 
-/** Records every callback the helper fires, in order. */
 function recorder() {
   const events = [];
   return {

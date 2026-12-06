@@ -58,7 +58,6 @@ after(() => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
-/** A provider that records every label write. */
 function recordingProvider() {
   let labels = ['agent::closing'];
   const updates = [];
@@ -83,7 +82,6 @@ function recordingProvider() {
 const quiet = () => {};
 const exercised = new Set();
 
-/** The invariant, in both directions. */
 function assertAgreement(label, provider, envelope) {
   const operatorBlocked =
     envelope.status === 'blocked' && envelope.blocked.recovery === 'operator';

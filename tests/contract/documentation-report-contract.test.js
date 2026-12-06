@@ -1,6 +1,4 @@
-// tests/contract/documentation-report-contract.test.js
-//
-// Contract tier (Story #4024): the `audit-documentation` report
+// Contract tier: the `audit-documentation` report
 // contract is the boundary between the lens and its downstream consumer.
 // These tests assert that:
 //   1. The contract definition matches the lens markdown's Step 3 template
@@ -41,13 +39,11 @@ const CORE = readFileSync(
   'utf8',
 );
 // The shared finding-block skeleton, severity scale, and the two normalized
-// axes now live in the core helper (Story #4665); the lens composes its own
+// axes live in the core helper; the lens composes its own
 // title + lens-specific sections/fields onto it. The contract is satisfied by
 // the composed source.
 const SOURCE = `${LENS}
 ${CORE}`;
-
-// --- the lens markdown declares the contract the auditor emits -----
 
 test('lens markdown writes the canonical artifact basename', () => {
   assert.ok(
@@ -90,8 +86,6 @@ test('lens markdown references the impact taxonomy', () => {
   }
 });
 
-// --- assertReportContract distinguishes conformant from broken reports -----
-
 test('assertReportContract: a fully-formed report is conformant', () => {
   const report = [
     `# ${REPORT_TITLE}`,
@@ -122,8 +116,6 @@ test('assertReportContract: a report missing the title is non-conformant', () =>
   assert.equal(result.conformant, false);
   assert.equal(result.hasTitle, false);
 });
-
-// --- downstream consumer parity --------------------------------------------
 
 test('contract headings match what audit-to-stories parses', () => {
   const parser = readFileSync(

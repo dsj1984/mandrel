@@ -1,7 +1,5 @@
 /**
- * tests/audit-suite/selector-keyword-boundary.test.js
- *
- * Contract tests for #4579's over/under-selection halves:
+ * Contract tests for over/under-selection halves:
  *
  * 1. Keyword triggers match **whole words only**. The old bare substring
  *    test selected web lenses on accidental fragments — `"ui"` inside

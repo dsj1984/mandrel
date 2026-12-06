@@ -5,10 +5,6 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { canonicalizeBaselinePath } from '../../.agents/scripts/lib/baselines/path-canon.js';
 
-// ---------------------------------------------------------------------------
-// canonicalize-path-fixture.test.js — cross-platform determinism snapshot
-// test for Story #2192 (Epic #2173, Unified Baseline Refresh Service).
-//
 // Walks the fixture corpus at tests/fixtures/baselines/cross-platform/,
 // feeds every .js file's repo-relative path through
 // canonicalizeBaselinePath(), and asserts the emitted POSIX key list
@@ -16,7 +12,6 @@ import { canonicalizeBaselinePath } from '../../.agents/scripts/lib/baselines/pa
 // Linux CI and on a Windows developer machine, the same key list emerges
 // byte-for-byte. If a future change to the canonicalizer breaks that
 // property, this test fails on one platform first.
-// ---------------------------------------------------------------------------
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

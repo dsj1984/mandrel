@@ -1,13 +1,3 @@
-/**
- * cli-options.test.js — the `test-isolate` argv parse (Story #5316).
- *
- * This logic used to live in `scripts/test-isolate.js`, which no test
- * imports, so it sat at 0% coverage and scored CRAP 210 — the formula's
- * untested maximum at cyclomatic 14. These cases exist to make that number a
- * measurement of tested code rather than of silence, so they cover every
- * branch of the parse, not just the happy flags.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseIsolateArgv } from '../../../scripts/lib/test-isolate/cli-options.js';
@@ -50,8 +40,6 @@ describe('parseIsolateArgv — numeric flags', () => {
   }
 
   it('consumes the value so it is never mistaken for the pattern', () => {
-    // The ladder this replaced advanced `i` past the value; a table dispatch
-    // that forgot to would read "4" as the positional pattern.
     assert.equal(parseIsolateArgv(['--workers', '4']).pattern, undefined);
   });
 

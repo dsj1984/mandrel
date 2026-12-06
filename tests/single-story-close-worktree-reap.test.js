@@ -1,6 +1,4 @@
 /**
- * tests/single-story-close-worktree-reap.test.js — Story #4539.
- *
  * These tests drive `reapWorktreePhase` against the REAL `WorktreeManager`
  * (only `git` is faked), because the two bugs this Story fixes both hid in
  * the seam between the phase and the manager:
@@ -173,7 +171,7 @@ describe('reapWorktreePhase — the close-path call shape (Story #4539)', () => 
   });
 
   it('refuses to delete the tree the running script was loaded from', async () => {
-    // The #4784 failure. `node .agents/scripts/single-story-close.js` invoked
+    // `node .agents/scripts/single-story-close.js` invoked
     // with the shell cwd inside the Story worktree resolves to the
     // WORKTREE's copy of the script — so the reap deleted the running
     // program. Node had already loaded the static module graph, so nothing

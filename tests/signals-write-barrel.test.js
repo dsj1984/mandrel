@@ -15,16 +15,13 @@ import {
 } from '../.agents/scripts/lib/signals/write.js';
 
 /**
- * Story #1476 — `lib/signals/` re-exports the writer surface so new
+ * `lib/signals/` re-exports the writer surface so new
  * code can converge on one barrel. The implementation still lives in
  * `lib/observability/signals-writer.js`; the re-export must point at the same
  * function objects so behaviour is literally identical and tests/mocks that
  * swap the implementation by reference work transparently.
  *
- * Story #5003 removed `appendTrace` (its only producer, the tool-trace hook,
- * went with it) and the `read` / `buildSpanTree` reader half (the
- * `signals-view.js` viewer that consumed them walked a `run-<id>/` layout no
- * v2 writer populates). The barrel is now a write-plus-schema surface, and
+ * The barrel is now a write-plus-schema surface, and
  * this test pins that shape so a reader half cannot be re-exported without a
  * live consumer.
  */

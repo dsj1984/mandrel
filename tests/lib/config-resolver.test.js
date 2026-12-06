@@ -28,13 +28,6 @@ import {
 import { resolveQaContract } from '../../.agents/scripts/lib/qa/resolve-qa-contract.js';
 import { setupFsMock } from './fs-mock.js';
 
-/**
- * Post-reshape (Epic #1720 Story #1739) the resolver loads the new
- * top-level shape `{ project, github, planning, delivery }`. The required
- * keys are now `project.paths.{agentRoot, docsRoot, tempRoot}`. The
- * resolver still exposes a legacy `agentSettings` + `orchestration` shim
- * for the migration window.
- */
 const REQ = Object.freeze({
   project: Object.freeze({
     paths: Object.freeze({
@@ -166,12 +159,9 @@ describe('config-resolver — cache key isolation', () => {
 });
 
 /**
- * Story #3312 — `resolveConfig` must carry the optional top-level `qa`
+ * `resolveConfig` must carry the optional top-level `qa`
  * block through `applyDefaults` so `/qa-run` Step 0 can read it
- * off the resolved wrapper. Before the fix, `applyDefaults` returned a
- * fixed `{ project, github, planning, delivery }` reshape that silently
- * discarded `raw.qa`, so the harness resolver fell back to treating the
- * whole wrapper as the bare block and threw "not bound".
+ * off the resolved wrapper.
  */
 describe('config-resolver — qa block round-trip (Story #3312)', () => {
   let vol;
@@ -308,10 +298,8 @@ describe('helper accessors against the post-reshape shape', () => {
         signals: { rework: { editsPerFile: 9 } },
       },
     });
-    // maxTickets is a framework constant, not configurable; maxTokenBudget retired.
     assert.equal(lim.maxTickets, LIMITS_DEFAULTS.maxTickets);
     assert.equal('maxTokenBudget' in lim, false);
-    // Story #5382 folded execution.timeoutMs: a leftover value tunes nothing.
     assert.equal(lim.executionTimeoutMs, LIMITS_DEFAULTS.executionTimeoutMs);
     assert.equal('signals' in lim, false);
   });
@@ -417,7 +405,7 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
       assert.deepEqual(q.gates.crap.floors, {
         '*': { max: 30, p95: 20, methodsAbove20: 50 },
       });
-      // Story #2193: default MI floor targets the rollup `min` axis (the
+      // Default MI floor targets the rollup `min` axis (the
       // legacy `maintainability` key silently no-oped because the rollup
       // exposes `min` / `p50` / `p95`, not `maintainability`).
       assert.deepEqual(q.gates.maintainability.floors, {
@@ -458,13 +446,11 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
           },
         },
       });
-      // Consumer's named workspace is preserved as-is.
       assert.deepEqual(q.gates.coverage.floors['team-a'], {
         lines: 75,
         branches: 60,
         functions: 70,
       });
-      // The catch-all `*` from defaults is injected alongside.
       assert.deepEqual(q.gates.coverage.floors['*'], {
         lines: 90,
         branches: 85,
@@ -476,8 +462,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
       const input = { gates: { coverage: { floors: {} } } };
       const q1 = resolveQuality(input);
       const q2 = resolveQuality(input);
-      // Mutate q1's floor and confirm q2 is unaffected (i.e. defaults
-      // were cloned, not aliased).
       q1.gates.coverage.floors['*'].lines = 50;
       assert.equal(q2.gates.coverage.floors['*'].lines, 90);
     });
@@ -491,11 +475,9 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
       });
       assert.deepEqual(q.gates.crap.targetDirs, ['src']);
       assert.deepEqual(q.gates.maintainability.targetDirs, ['src', 'tests']);
-      // Floors still get defaults injected.
       assert.deepEqual(q.gates.crap.floors, {
         '*': { max: 30, p95: 20, methodsAbove20: 50 },
       });
-      // Story #2193: maintainability default targets rollup `min` axis.
       assert.deepEqual(q.gates.maintainability.floors, {
         '*': { min: 70 },
       });
@@ -565,7 +547,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
       assert.equal(q.crap.coveragePath, 'coverage-py/coverage-final.json');
       assert.equal(q.crap.captureScript, 'test:coverage:py');
       assert.equal(q.crap.ownCoverageSource, true);
-      // The coverage gate keeps its own artifact.
       assert.equal(q.coverage.coveragePath, 'coverage/coverage-final.json');
     });
 
@@ -650,9 +631,6 @@ describe('config-resolver — commands defaults', () => {
         },
       }),
     );
-    // Epic #2880 / F14B removed `agentSettings` from the resolved config
-    // (hard-cutover of the legacy shim per `git-conventions.md`). The
-    // canonical surface for these defaults is `project.commands`.
     const { project } = resolveConfig({ bustCache: true });
     assert.equal(project.commands.test, COMMANDS_DEFAULTS.test);
     assert.equal(project.commands.formatCheck, COMMANDS_DEFAULTS.formatCheck);
@@ -701,7 +679,6 @@ describe('config-resolver — worktreeIsolation defaults', () => {
     assert.deepEqual(wi.bootstrapFiles, [
       ...WORKTREE_ISOLATION_DEFAULTS.bootstrapFiles,
     ]);
-    // And `resolveWorktreeEnabled()` must return true via the defaulted block.
     assert.equal(resolveWorktreeEnabled({ config }, {}), true);
   });
 
@@ -717,13 +694,6 @@ describe('config-resolver — worktreeIsolation defaults', () => {
   });
 });
 
-/**
- * Regression: notify.js reads `orchestration.notifications.{commentEvents,
- * webhookEvents}` directly, and an empty allowlist suppresses the channel
- * entirely. The legacy shim and applyDefaults() must enrich an omitted
- * `github.notifications` block with NOTIFICATIONS_DEFAULTS so comment +
- * webhook channels don't silently disable themselves.
- */
 describe('config-resolver — notifications defaults', () => {
   let vol;
 
@@ -744,9 +714,6 @@ describe('config-resolver — notifications defaults', () => {
         github: { owner: 'org', repo: 'repo', operatorHandle: '@me' },
       }),
     );
-    // Epic #2880 / F14B removed `orchestration` from the resolved config
-    // (hard-cutover of the legacy shim per `git-conventions.md`). The
-    // canonical surface for these defaults is `github.notifications`.
     const { github } = resolveConfig({ bustCache: true });
     assert.deepEqual(github.notifications, {
       mentionOperator: NOTIFICATIONS_DEFAULTS.mentionOperator,

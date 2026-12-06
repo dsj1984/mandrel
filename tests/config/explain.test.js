@@ -1,23 +1,3 @@
-// tests/config/explain.test.js
-/**
- * Unit tests for the config-explain capability (Story #3523, Epic #3438).
- *
- * Covers both layers shipped by the Story:
- *   - `.agents/scripts/lib/config/explain.js` — `explainConfig`, `meaningFor`,
- *     `isSecretKey`.
- *   - `lib/cli/explain.js` — `runExplain` / `parseArgs`, driven through
- *     injectable seams so no real stdout/exit is touched.
- *
- * Acceptance coverage (per Story #3523 AC, profile layer removed by #3690):
- *   1. `node --test tests/config/explain.test.js` exits 0.
- *   2. For each resolved key, the report carries its value, its source
- *      (default | agentrc) and a one-line meaning.
- *   3. No secret value is printed — only its source is reported.
- *
- * The report is exercised against the real in-repo `agentrc-reference.json`
- * defaults; the CLI is fully isolated via seams.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -32,10 +12,6 @@ import {
 import { parseArgs, runExplain } from '../../lib/cli/explain.js';
 
 const VALID_SOURCES = new Set(['default', 'agentrc']);
-
-// ---------------------------------------------------------------------------
-// explainConfig — shape and per-key contract (AC #2)
-// ---------------------------------------------------------------------------
 
 describe('explainConfig — per-key report', () => {
   it('returns one entry per known config leaf key', () => {
@@ -94,10 +70,6 @@ describe('explainConfig — per-key report', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Secret hygiene (AC #3)
-// ---------------------------------------------------------------------------
-
 describe('isSecretKey', () => {
   it('flags secret-shaped dotted paths', () => {
     assert.equal(isSecretKey('github.apiToken'), true);
@@ -116,9 +88,6 @@ describe('isSecretKey', () => {
 
 describe('explainConfig — secret redaction', () => {
   it('redacts the value and never prints it for a secret-shaped key', () => {
-    // Inject a defaults snapshot carrying a secret-shaped key by spying on the
-    // public contract: explainConfig redacts any key isSecretKey() flags. We
-    // assert the invariant holds for every entry the real report produces.
     for (const entry of explainConfig()) {
       if (entry.redacted) {
         assert.equal(
@@ -127,7 +96,6 @@ describe('explainConfig — secret redaction', () => {
           `redacted key ${entry.key} must null its value`,
         );
       }
-      // The complementary invariant: a key is redacted iff it is secret-shaped.
       assert.equal(
         entry.redacted,
         isSecretKey(entry.key),
@@ -142,8 +110,6 @@ describe('explainConfig — secret redaction', () => {
       // explainConfig only iterates known keys, so we assert the property on a
       // crafted entry via the exported helpers instead.
     });
-    // No real secret keys exist today; assert the redaction path is wired by
-    // confirming a secret key, were it present, would keep its source.
     const synthetic = {
       key: 'delivery.apiToken',
       redacted: isSecretKey('delivery.apiToken'),
@@ -152,10 +118,6 @@ describe('explainConfig — secret redaction', () => {
     assert.ok(report.every((e) => VALID_SOURCES.has(e.source)));
   });
 });
-
-// ---------------------------------------------------------------------------
-// meaningFor — every key resolves to a gloss
-// ---------------------------------------------------------------------------
 
 describe('meaningFor', () => {
   it('returns a non-empty single-line gloss for every known key', () => {
@@ -175,10 +137,6 @@ describe('meaningFor', () => {
     assert.match(meaningFor('planning.somethingNew'), /plan/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// CLI — parseArgs + runExplain through seams
-// ---------------------------------------------------------------------------
 
 describe('parseArgs', () => {
   it('defaults to human output', () => {
@@ -252,7 +210,6 @@ describe('runExplain — output', () => {
     runExplain([], h.deps);
     assert.match(h.out, /<redacted>/);
     assert.ok(!h.out.includes('"sk-'), 'no secret material may appear');
-    // Source is still shown.
     assert.match(h.out, /\[agentrc\]/);
   });
 

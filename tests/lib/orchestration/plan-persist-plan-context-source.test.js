@@ -1,6 +1,5 @@
 /**
- * Envelope discovery + read policy for `/mandrel-plan --tickets` source ids
- * (Story #4554).
+ * Envelope discovery + read policy for `/mandrel-plan --tickets` source ids.
  *
  * These exercise the real filesystem wiring — the part that decides whether a
  * `--tickets` run can silently lose its source set — rather than hand-feeding
@@ -97,8 +96,7 @@ describe('loadPlanContextEnvelope', () => {
     );
   });
 
-  // A corrupt envelope must never read as "no source tickets" — that is the
-  // vacuous pass this Story closes.
+  // A corrupt envelope must never read as "no source tickets".
   it('throws on a present-but-unparseable envelope rather than reading it as empty', async () => {
     const dir = await makeTempDir('plan-ctx-corrupt-');
     const file = path.join(dir, PLAN_CONTEXT_FILENAME);

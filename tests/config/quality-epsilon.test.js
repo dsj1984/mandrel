@@ -1,18 +1,3 @@
-/**
- * quality-epsilon.test.js — per-kind baseline epsilon (Story #1964 /
- * Task #1978), folded into the fixed `BASELINE_EPSILON` constant by
- * Story #5382.
- *
- * Covers:
- *   - The constant carries the Story #1964 acceptance values for every
- *     surviving kind, and none for the removed `lint` / `lighthouse` kinds.
- *   - `getQuality` surfaces the constant whatever a leftover
- *     `delivery.quality.baselineEpsilon` block says (the schema now rejects
- *     that block, and the upgrade migration strips it).
- *   - `getBaselineEpsilon(kind)` returns the constant and throws on an
- *     unknown kind.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -21,7 +6,6 @@ import {
   getQuality,
 } from '../../.agents/scripts/lib/config/quality.js';
 
-/** The fixed per-kind epsilon, read back through the resolver. */
 const BASELINE_EPSILON = getQuality({}).baselineEpsilon;
 
 describe('BASELINE_EPSILON — the fixed per-kind epsilon', () => {
@@ -30,7 +14,7 @@ describe('BASELINE_EPSILON — the fixed per-kind epsilon', () => {
     assert.equal(BASELINE_EPSILON.crap, 0.5);
     assert.equal(BASELINE_EPSILON.coverage, 0.1);
     assert.equal(BASELINE_EPSILON.mutation, 0.5);
-    // Story #5672 — KB, the bundle-size row unit (it was 1024, read as KB).
+    // KB, the bundle-size row unit.
     assert.equal(BASELINE_EPSILON['bundle-size'], 1);
     assert.equal(BASELINE_EPSILON.duplication, 0.5);
   });

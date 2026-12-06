@@ -30,7 +30,7 @@ function makeGit({ revParse = {}, status = {} } = {}) {
 }
 
 function makeGh(viewByPr) {
-  return (args /*, _opts */) => {
+  return (args) => {
     if (args[0] === 'pr' && args[1] === 'view') {
       const prNumber = Number.parseInt(args[2], 10);
       const data = viewByPr[prNumber];

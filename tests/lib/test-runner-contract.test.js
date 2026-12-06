@@ -1,6 +1,4 @@
-// tests/lib/test-runner-contract.test.js
-//
-// Story #4936 — the checks that would have caught two silent harness gaps.
+// The checks that would have caught two silent harness gaps.
 //
 //   1. Divergent runner flags. `run-tests.js` passed
 //      `--experimental-test-module-mocks`; the coverage runner had to be kept
@@ -27,7 +25,6 @@ import {
   TEST_RUNNER_FLAGS,
 } from '../../.agents/scripts/lib/test-runner-contract.js';
 
-/** Record every spawn a preflight run issues, returning a fixed status. */
 function recordingSpawn(statuses = []) {
   const calls = [];
   let i = 0;
@@ -102,7 +99,7 @@ describe('runTierPreflight — the preflight actually executes', () => {
     );
   });
 
-  // Story #5111 — the `e2e` tier is new, and a tier absent from the preflight
+  // A tier absent from the preflight
   // map does not fail: the lookup falls through to `[]`, so it runs no probe
   // at all and the omission is invisible in a green run.
   test('the e2e tier runs its preflight', () => {
@@ -130,8 +127,6 @@ describe('runTierPreflight — the preflight actually executes', () => {
   });
 
   test('every declared tier runs at least one preflight script', () => {
-    // The regression this guards is the original defect in its purest form:
-    // a tier whose preflight silently runs nothing at all.
     for (const tier of ['full', 'quick', 'integration', 'e2e']) {
       const { spawn, calls } = recordingSpawn();
       runTierPreflight({ tier, repoRoot: '/repo', spawn });

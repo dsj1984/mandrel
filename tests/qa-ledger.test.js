@@ -1,28 +1,16 @@
 /**
  * Contract tests for `.agents/schemas/qa-ledger.schema.json`.
  *
- * Story #3716 (Feature #3710 "f3-qa-explore-core", Epic #3686). The
+ * The
  * exploratory-QA ledger turns observations captured while exploring a consumer
  * surface into structured ledger items; this schema is the contract those
- * items are validated against before Triage parses a session. Since Story
- * #4330 folded `/qa-run` onto this same ledger, it is the sole QA finding
- * artifact — the browser-sweep `qa-finding` schema was retired.
+ * items are validated against before Triage parses a session.
  *
- * Verifies:
- *   1. The schema exists, parses, declares draft-07, and compiles under AJV.
- *   2. A valid ledger item carrying id, class, severity, evidence, coverage,
- *      missingTest, disposition, and relates round-trips cleanly.
- *   3. A ledger item whose class is outside the enum is rejected.
- *   4. (Story #3738) The two-phase item lifecycle: a captured-but-untriaged
- *      item — Capture-phase fields present, `disposition` absent / null /
- *      `pending` / `untriaged` — validates, while a fully-triaged item
- *      (resolved `disposition`) validates exactly as before, and genuinely
- *      malformed items (out-of-enum `class`, missing Capture field, bad
- *      `disposition`) still fail. The Capture phase appends an item before
- *      Triage assigns a disposition (see `.agents/scripts/lib/qa/qa-session.js`,
- *      `readLedger` / `isUntriaged`), so the schema MUST accept that
- *      mid-flight shape or the resume path rejects exactly the records it is
- *      built to recover.
+ * The Capture phase appends an item before
+ * Triage assigns a disposition (see `.agents/scripts/lib/qa/qa-session.js`,
+ * `readLedger` / `isUntriaged`), so the schema MUST accept that
+ * mid-flight shape or the resume path rejects exactly the records it is
+ * built to recover.
  */
 
 import assert from 'node:assert/strict';
@@ -43,7 +31,6 @@ function compile() {
   return ajv.compile(schema);
 }
 
-/** Canonical valid ledger item — every field present, including relates. */
 function validLedgerItem(overrides = {}) {
   return {
     id: 'L1',
@@ -125,8 +112,8 @@ describe('qa-ledger.schema.json — rejects malformed ledger items', () => {
   });
 
   // Capture-phase fields are required at capture time, before Triage assigns
-  // a disposition. `disposition` is deliberately NOT in this list (Story
-  // #3738): it is only required once the item is triaged, so its absence is a
+  // a disposition. `disposition` is deliberately NOT in this list:
+  // it is only required once the item is triaged, so its absence is a
   // valid captured-but-untriaged shape — exercised in the lifecycle block
   // below — not a malformed item.
   for (const field of [
@@ -248,7 +235,6 @@ describe('qa-ledger.schema.json — captured-but-untriaged lifecycle (Story #373
 describe('qa-ledger.schema.json — routedTo finding-to-issue link (Story #3808)', () => {
   const validate = compile();
 
-  /** A valid routedTo link recording where Triage filed the item. */
   function routedTo(overrides = {}) {
     return {
       issue: 4242,

@@ -1,5 +1,5 @@
 /**
- * Off-branch end-to-end regression tests (Story #676 / Task #687).
+ * Off-branch end-to-end regression tests.
  *
  * Exercises the worktreeIsolation=false codepath through the checkpoints the
  * task description calls out as "must-not-regress":
@@ -9,20 +9,6 @@
  *      CLAUDE_CODE_REMOTE auto-detect.
  *   2. WorktreeManager lifecycle methods short-circuit with no fs/git calls
  *      when constructed with `enabled: false`.
- *
- * A third checkpoint over the Epic-era post-merge `worktreeReapPhase` was
- * dropped in Story #4545 along with that phase directory — it had no
- * production importer, so the test was the module's only caller.
- *
- * A fourth case once claimed to hold a "regression baseline" of the operator
- * log shape against `tests/fixtures/off-branch-baseline.md`. It never
- * compared anything: it built a Set of expected prefixes and asserted only
- * that the Set was non-empty, and the fixture it named had no reader. Both
- * were deleted — the tokens were retired v1 vocabulary (`[CONTEXT] Epic:`,
- * `[TASKS] Found`) describing a log surface the v2 cutover replaced. The
- * cases below are what actually exercise the off-branch path. See ADR
- * 20260424-668a in `docs/decisions.md`; do not restore a log-shape
- * assertion without a real capture-and-compare behind it.
  *
  * The tests do not require a real GitHub provider or a live git repo; mocks
  * isolate the branch under test.

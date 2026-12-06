@@ -1,13 +1,7 @@
 /**
- * tests/scripts/plan-persist.summary.test.js
+ * Unit coverage for the `story-plan-state` comment body.
  *
- * Unit coverage for the `story-plan-state` comment body (Story #5343 folded
- * the two markers into one; Story #5367 deleted the machine checkpoint that
- * shared the body, leaving the plan summary as the whole of it).
- *
- * Story #4542 retired the risk/routing receipts this file used to pin (the
- * `- Risk: <level> · <gateDecision> (review routing: …)` line and the
- * acceptance auto-waiver line, #4496 fix 2). Nothing computes a risk level, a
+ * Nothing computes a risk level, a
  * gate decision, or an acceptance disposition at plan time any more, so
  * printing one would document a mechanism that does not run — the regression
  * guard below asserts exactly that. `--force-review` is the one review gate the
@@ -62,8 +56,7 @@ describe('plan summary — review receipt (Story #4542)', () => {
 
   it('never reports a risk level, gate decision, or acceptance disposition', () => {
     // The retired chain's receipts. Persist derives none of them, so the
-    // summary must not claim any — a stale line here is exactly the
-    // "documents a mechanism that does not run" defect #4542 removed.
+    // summary must not claim any.
     const body = buildPlanSummaryCommentBody({ ...BASE, forceReview: true });
     assert.doesNotMatch(body, /- Risk:/);
     assert.doesNotMatch(body, /gateDecision|review routing/i);
@@ -83,9 +76,7 @@ describe('plan summary — names the exact deliver command (Story #4540)', () =>
 
   it('prints the literal ids for a multi-Story plan', () => {
     // This comment is posted to GitHub on every plan run, so it is the
-    // operator's primary instruction. It used to end with
-    // "/mandrel-deliver --run <planRunId> (N>1)" — a flag that no longer exists —
-    // and to claim "Plan-run: single Story (default)" even for N=3.
+    // operator's primary instruction.
     const body = buildPlanSummaryCommentBody({
       ...base,
       ticketCount: 3,
@@ -126,8 +117,7 @@ describe('plan summary — findings persist beside the promise (Story #5045)', (
 
   it('renders shared-editor findings next to the wave table', () => {
     // The wave table promises "these run together"; the shared-editor pass
-    // knows exactly where that promise breaks. Until now the promise was
-    // posted and the caveat died on stderr.
+    // knows exactly where that promise breaks.
     const body = buildPlanSummaryCommentBody({
       ...BASE,
       conflictFindings: [sharedEditor('lib/shared.js', ['a', 'b'])],
@@ -312,7 +302,6 @@ describe('plan summary — the heading names the posted-on Story (Story #5517)',
 });
 
 describe('one comment per Story — the summary is its whole body (#5343, #5367)', () => {
-  /** A provider that records every structured-comment write. */
   function recordingProvider() {
     const comments = [];
     return {

@@ -24,14 +24,11 @@ import {
 } from '../../.agents/scripts/lib/transpile.js';
 
 /**
- * Story #4775 — the per-method coverage join, in ONE coordinate system.
+ * The per-method coverage join, in ONE coordinate system.
  *
  * escomplex reports each method's `lineStart` against the code it parsed,
  * which for a TypeScript source is the TRANSPILED output. istanbul's `fnMap`
- * is keyed against the ORIGINAL source. Before this Story the join compared
- * the two by exact equality, so a TS repo resolved ~5% of its methods — and
- * the ~5% that did "resolve" were numeric collisions joining a method to an
- * unrelated function's coverage. Both halves of the fix are required and are
+ * is keyed against the ORIGINAL source. Both halves of the fix are required and are
  * asserted separately here:
  *
  *   1. **Remap** — `transpileIfNeeded(…, {withLineMap: true})` returns a
@@ -240,7 +237,6 @@ test('scanAndScore — a TS fixture keyed at real source lines resolves 100% of 
       byMethod.retry.crap,
       byMethod.retry.cyclomatic ** 2 + byMethod.retry.cyclomatic,
     );
-    // And the persisted coordinates are the ones a reader can open.
     assert.equal(byMethod.classify.startLine, CLASSIFY_SOURCE_LINE);
     assert.equal(byMethod.retry.startLine, RETRY_SOURCE_LINE);
   } finally {
@@ -408,18 +404,6 @@ describe('checkResolutionFloor — fail closed on a thin result (AC-6)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4866 — the mix, end to end, and the two refusals it forces.
-//
-// #4775 fixed the remap but let an unresolvable line fall back to the raw
-// transpiled coordinate. The row then looked exactly like a remapped one, so
-// a whole file could land in a coordinate system the baseline did not share:
-// every row missed `exact`, fell into the nearest-line `drifted` heuristic,
-// and — because the coverage join reads that same wrong coordinate — filled
-// 0% and scored `c² + c` against a baseline resolved at 100%. That is a
-// regression no edit can satisfy.
-// ---------------------------------------------------------------------------
-
 test('scanAndScore — a TS scan whose sourcemap never resolves emits NO mixed-coordinate rows (AC-3)', async () => {
   const dir = mkTmp();
   try {
@@ -560,16 +544,12 @@ test('a REAL TS source whose map resolves one method and not the other never mix
   const crapRows = calculateCrapForSource(prepared.code, entry, partialMap);
   const byMethod = Object.fromEntries(crapRows.map((r) => [r.method, r]));
 
-  // The resolved method reports an ORIGINAL coordinate and joins coverage.
   assert.equal(byMethod.classify.coordinateSystem, COORDINATE_ORIGINAL);
   assert.equal(byMethod.classify.startLine, CLASSIFY_SOURCE_LINE);
   assert.equal(byMethod.classify.coverage, 1);
 
   // The unresolved one is reported AS unresolved — it keeps the transpiled
-  // line, says so, and joins nothing. Before this Story it carried the same
-  // transpiled line with no marking at all, and that line falls INSIDE
-  // classify's fnMap range: the join would have reported this untested
-  // method as fully covered.
+  // line, says so, and joins nothing.
   assert.equal(byMethod.retry.coordinateSystem, COORDINATE_TRANSPILED);
   assert.equal(byMethod.retry.startLine, generatedRetry);
   assert.equal(byMethod.retry.coverage, null);

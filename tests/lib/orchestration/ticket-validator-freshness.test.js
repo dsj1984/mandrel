@@ -56,7 +56,7 @@ test('validateAcFreshness: passes when every referenced path exists at baseBranc
 test('validateAcFreshness: warns when a verify path is absent from main AND not declared in body.changes', () => {
   // The planner claims to verify against an aggregator script, but never
   // declared it in body.changes — so the path is a stale reference, not a
-  // net-new file. The freshness gate reports it (Story #5312: as a warning
+  // net-new file. The freshness gate reports it (as a warning
   // the dry-run lists, never a refusal).
   const tickets = [
     makeStory('T1', {
@@ -69,11 +69,7 @@ test('validateAcFreshness: warns when a verify path is absent from main AND not 
   const warnings = validateAcFreshness({
     tickets,
     baseBranchRef: 'main',
-    gitRunner: fakeGitRunner([
-      // The path declared in `changes` exists; the verify-only path
-      // does not — and is not in `changes`, so it must trip the gate.
-      '.agents/scripts/some-other-tool.js',
-    ]),
+    gitRunner: fakeGitRunner(['.agents/scripts/some-other-tool.js']),
   });
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /T1/);
@@ -82,9 +78,6 @@ test('validateAcFreshness: warns when a verify path is absent from main AND not 
 });
 
 test('validateAcFreshness: verify path that IS declared in body.changes and absent from main still passes', () => {
-  // Net-new test file: declared in `changes`, referenced in `verify`, and
-  // absent from the base branch tree. The freshness gate must accept it
-  // — the planner is creating the file, not hallucinating it.
   const tickets = [
     makeStory('T1', {
       goal: 'Add freshness regression test.',
@@ -100,9 +93,6 @@ test('validateAcFreshness: verify path that IS declared in body.changes and abse
     validateAcFreshness({
       tickets,
       baseBranchRef: 'main',
-      // gitRunner returns true only for the existing validator path —
-      // the brand-new test file is absent. The expected-new short-circuit
-      // is what makes this scenario pass.
       gitRunner: fakeGitRunner([
         '.agents/scripts/lib/orchestration/ticket-validator.js',
       ]),
@@ -155,9 +145,6 @@ test('validateAcFreshness: regex bounds — only the three roots are scanned', (
       verify: ['manual: visual review of docs'],
     }),
   ];
-  // gitRunner returns false for everything — if the regex over-matches and
-  // probes any of the above, this test will throw. The pass-through proves
-  // the roots are bounded.
   assert.doesNotThrow(() =>
     validateAcFreshness({
       tickets,
@@ -183,8 +170,6 @@ test('validateAcFreshness: Tasks with no file references pass unchanged', () => 
     validateAcFreshness({
       tickets,
       baseBranchRef: 'main',
-      // Empty fixture: any probe call would throw because no key matches.
-      // The pass-through proves no probe was triggered.
       gitRunner: () => {
         throw new Error(
           'gitRunner should not be called when no paths are referenced',
@@ -225,7 +210,7 @@ test('validateAcFreshness: one warning per offending Story slug + path', () => {
 });
 
 test('validateAcFreshness: each warning carries a per-path remediation hint pointing at changes[]', () => {
-  // Regression for Story #2279. A Task declares a brand-new test file in
+  // A Task declares a brand-new test file in
   // `verify` but forgets to list it in `body.changes`; the gate trips
   // and the operator-visible warning MUST hint at the actual fix
   // (declare the path in `changes[]`) rather than just calling the
@@ -250,17 +235,12 @@ test('validateAcFreshness: each warning carries a per-path remediation hint poin
     gitRunner: () => false,
   });
   const joined = warnings.join('\n');
-  // Per-path hint must name changes[] as the remediation target, in the
-  // paste-ready object form.
   assert.match(
     joined,
     /\{"path":"tests\/lib\/orchestration\/new-fresh\.test\.js","assumption":"creates"\}/,
   );
-  // Tests/** paths get the explicit "add test file" verb shape.
   assert.match(joined, /new-fresh\.test\.js[^\n]*add test file/);
-  // Non-test paths get the generic "create" verb shape.
   assert.match(joined, /missing-helper\.js[^\n]*\(create\)/);
-  // Each line points at both branches (declare vs. correct).
   assert.match(joined, /if net-new, declare/);
   assert.match(joined, /fix the typo or stale reference/);
 });
@@ -309,7 +289,7 @@ test('validateAndNormalizeTickets: freshness gate is opt-in via opts.baseBranchR
   // legacy callers (and existing tests) keep their semantics.
   assert.deepEqual(validateAndNormalizeTickets(tickets).warnings, []);
   // With baseBranchRef + a runner that returns false, the chain attaches the
-  // warning and still returns the tickets (Story #5312: never a throw).
+  // warning and still returns the tickets (never a throw).
   const validated = validateAndNormalizeTickets(tickets, {
     baseBranchRef: 'main',
     gitRunner: ({ path }) => path.endsWith('ticket-validator.js'),
@@ -320,13 +300,7 @@ test('validateAndNormalizeTickets: freshness gate is opt-in via opts.baseBranchR
   assert.match(validated.warnings[0], /missing\.js/);
 });
 
-// --- Object-form body.changes (Story #2680 / framework-gap #1) -----------
-
 test('validateAcFreshness: object-form `{path, assumption: "creates"}` entries short-circuit the probe', () => {
-  // Story #2636 introduced the object form; the freshness gate's
-  // `collectTaskChangesPaths` must recognise it the same way it recognises
-  // legacy string bullets. The path is declared as net-new in `changes`
-  // and cited verbatim by `verify` — the gate must accept it.
   const tickets = [
     makeStory('T1', {
       goal: 'Author the freshness regression test.',
@@ -345,10 +319,6 @@ test('validateAcFreshness: object-form `{path, assumption: "creates"}` entries s
     validateAcFreshness({
       tickets,
       baseBranchRef: 'main',
-      // Only the existing validator path is on `main`; the test file is
-      // net-new. Without the object-form fix the gate would reject the
-      // verify citation because String({path,...}) would never match the
-      // freshness regex.
       gitRunner: fakeGitRunner([
         '.agents/scripts/lib/orchestration/ticket-validator.js',
       ]),
@@ -413,16 +383,12 @@ test('validateAcFreshness: object-form `{path, assumption: "exists"}` in body.re
     validateAcFreshness({
       tickets,
       baseBranchRef: 'main',
-      // Empty fixture: every probe would return false. The pass-through
-      // proves the references-declared path joined the expected-new set.
       gitRunner: () => false,
     }),
   );
 });
 
 test('validateAcFreshness: mixed string + object form in the same body.changes array', () => {
-  // Backwards compat: planners (and tests) emitting a mix of the two
-  // shapes during the migration window must work too.
   const tickets = [
     makeStory('T1', {
       goal: 'Half-migrated planner output.',
@@ -449,7 +415,7 @@ test('validateAcFreshness: mixed string + object form in the same body.changes a
   );
 });
 
-// Story #5516 AC-3: backticked repo paths inside `## Context` are probed at
+// backticked repo paths inside `## Context` are probed at
 // persist and warn — never refuse — when absent at base.
 const CONTEXT_WITH_STALE_PATH =
   '- Entry point: `src/present.js` — `run`.\n' +

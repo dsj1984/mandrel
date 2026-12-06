@@ -1,14 +1,3 @@
-/**
- * refresh-service.api.test.js — unit coverage for the refreshBaseline()
- * API surface (Story #2197, Task #2203).
- *
- * Acceptance:
- *   - refreshBaseline throws when kind is unknown.
- *   - refreshBaseline uses canonicalizeBaselinePath on every output row path.
- *   - Export is a named ESM export.
- *   - writePath / scopeFiles / fullScope option-bag contract is enforced.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -73,7 +62,7 @@ const FIXTURE_ROOT = fileURLToPath(
 
 /**
  * The rows that walk produces. Persisted paths are canonicalized against the
- * repository root (Story #2192), not the scan cwd, so they carry the
+ * repository root, not the scan cwd, so they carry the
  * fixture's location rather than the config-relative `src/`.
  */
 const FIXTURE_ROWS = [
@@ -81,9 +70,6 @@ const FIXTURE_ROWS = [
   'tests/fixtures/refresh-service-fixture/src/b.js',
 ];
 
-// Deterministic scorer used across the suite. Returns the supplied
-// `staticRows` regardless of which files the service hands it; that's all
-// the API surface needs to assert.
 function makeStaticScorer(staticRows) {
   return (_files, _opts) => staticRows;
 }
@@ -163,11 +149,6 @@ describe('refreshBaseline — option-bag validation', () => {
   });
 
   it('uses the registered default scorer when no scorer is injected (Story #3658)', async () => {
-    // Story #3658 completes the Epic #2173 migration: all four kinds now have
-    // registered default scorers, so callers no longer need to inject one. A
-    // full-scope invocation with no scorer must resolve the registered
-    // scorer, honour the `targetDirs` it reads from the config at `cwd`,
-    // and write a valid envelope.
     const writePath = path.join(workDir, 'm.json');
     const result = await refreshBaseline({
       kind: 'maintainability',
@@ -301,8 +282,6 @@ describe('refreshBaseline — path canonicalization (AC-7)', () => {
     });
     const parsed = JSON.parse(readFileSync(writePath, 'utf8'));
     const paths = parsed.rows.map((r) => r.path);
-    // Sorted by writer.sortRows; canonical form has forward slashes and
-    // no leading `./` or drive prefix.
     assert.deepEqual(paths.sort(), [
       'abs/src/abs.js',
       'src/dotrel.js',

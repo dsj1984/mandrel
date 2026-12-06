@@ -1,7 +1,5 @@
-// tests/cli/update-golden-path.test.js
 /**
- * Golden-path update-cycle test (roadmap Finding 17 — f-integration-docs-tests,
- * Story #3506, Epic #3437 — Auto-Update & Version Lifecycle).
+ * Golden-path update-cycle test.
  *
  * This is the **integration-flavored** counterpart to the per-branch unit
  * tests in `lib/cli/__tests__/update.test.js` / `update-version-resolution.test.js`. Those
@@ -11,12 +9,6 @@
  *
  *     resolve → npm-update → sync → sync-commands → migrate → doctor
  *     → surfaceChangelog
- *
- * The post-install phases (sync, sync-commands, migrate, doctor) run through
- * the `spawnPhase` re-exec boundary — the sole post-install path since
- * Story #4182 retired the in-process runSync/runMigrations/runDoctor seam set
- * (No-Shim). The fixture's `spawnPhase` stub composes the same stateful
- * working-tree mutations keyed on the phase name.
  *
  * against one cohesive, **stateful** fixture and asserts two things the
  * unit tests do not:
@@ -30,25 +22,6 @@
  *      cycle the lockfile bump sits in the tree with HEAD unmoved.
  *      (update.js § "No git mutation".)
  *
- * **Story #5339 — the staging report.** The cycle used to close by *asserting*
- * "The lockfile bump is staged for review" whatever the index actually held.
- * That is a claim only `npm install` sometimes makes true; `pnpm add` /
- * `yarn add` stage nothing, so a pnpm consumer was told to review an empty
- * index. The orchestrator now *reports* the index through the read-only
- * `gitStatus` seam, and the second describe block below drives the golden path
- * under every state the seam can report — staged, unstaged (with and without a
- * tracked `.agents/` tree), and git unavailable — asserting each report line
- * verbatim.
- *
- * **Story #5364 — what "staged" means.** The probe read only the index, so a
- * manifest pair the operator staged *before* running the command still counted
- * as staged after the install rewrote both files on disk. Staged now means the
- * index differs from HEAD **and** the worktree agrees with the index, which the
- * in-memory fixture models by holding index *content* rather than a path set.
- * The final describe block drives `defaultGitStatus` against a **real**
- * throwaway git repository, because the porcelain column semantics the fix
- * turns on cannot be proven by a stub that merely re-states them.
- *
  * Tier: contract (testing-standards § Contract). The boundary under test is
  * the ordered contract between the update orchestrator and its downstream
  * phases (npm-update, then the sync / sync-commands / migrate / doctor spawn
@@ -58,10 +31,6 @@
  * faithful in-memory fake. Only the final `defaultGitStatus` block spawns real
  * `git`, against a temporary repository under the OS temp dir that it removes
  * again.
- *
- * Security (security-baseline § 5 — Data Leakage & Logging): the fixture
- * carries only version strings and file paths; no tokens, credentials, or
- * env values are constructed or logged.
  */
 
 import assert from 'node:assert/strict';
@@ -78,10 +47,6 @@ import {
   runUpdate,
 } from '../../lib/cli/update.js';
 import { isStale } from '../../lib/cli/version-check.js';
-
-// ---------------------------------------------------------------------------
-// Golden-path fixture
-// ---------------------------------------------------------------------------
 
 const CURRENT_VERSION = '1.43.0';
 const TARGET_VERSION = '1.44.0';
@@ -100,14 +65,14 @@ const AGENTS_PATH = '.agents/rules/security-baseline.md';
  *   - `index`      — the content `git add` captured, per path.
  *
  * The index holds **content**, not just a path set, because "staged" is a
- * two-sided fact (Story #5364): the index must differ from HEAD *and* the
+ * two-sided fact: the index must differ from HEAD *and* the
  * worktree must agree with the index. Modelling the index as a path set was
  * what let a pair staged before the install — and rewritten on disk by it —
  * read back as staged.
  *
  * The orchestrator's contract is that it bumps the manifest + lockfile and
  * never stages or commits them itself — whether the package manager staged
- * them is what the staging report reads back (Story #5339). This fixture lets
+ * them is what the staging report reads back. This fixture lets
  * the tests assert every shape: a tree whose install staged the pair, one
  * whose install left everything unstaged, and one staged *before* the install
  * rewrote it.
@@ -135,11 +100,9 @@ function makeWorkingTree({ lockfile = LOCKFILE, tracksAgents = false } = {}) {
     tracksAgents,
     commits,
     isStaged,
-    /** Current on-disk content. */
     read(path) {
       return workingTree.get(path);
     },
-    /** Write to the working tree (does not stage or commit). */
     write(path, content) {
       workingTree.set(path, content);
     },
@@ -179,11 +142,10 @@ function makeWorkingTree({ lockfile = LOCKFILE, tracksAgents = false } = {}) {
  * `tree` so the steps compose the way the live cycle does: `npmUpdate` bumps
  * the lockfile and the installed `package.json` version (the framework version
  * SSOT under npm distribution) — staging them only when the fixture's package
- * manager does (`stageInstall`, Story #5339); the `spawnPhase` stub then drives
+ * manager does (`stageInstall`); the `spawnPhase` stub then drives
  * the post-install phases keyed on the phase name — `sync` re-materializes the
  * `.agents/` payload, `sync-commands` regenerates the command tree (no-op
- * here); `sync-agents` regenerates the role-agent tree (no-op here, Story
- * #4528/#4530); `migrate` is a no-op (empty registry on the 1.x line); and
+ * here); `sync-agents` regenerates the role-agent tree (no-op here); `migrate` is a no-op (empty registry on the 1.x line); and
  * `doctor` inspects the resulting tree and returns its verdict via `ok`.
  *
  * The `gitStatus` / `detectLockfile` seams read the same fixture, so the
@@ -199,7 +161,7 @@ function makeGoldenPathSeams(tree, { stageInstall = true, gitStatus } = {}) {
     calls,
     currentVersion: CURRENT_VERSION,
     cwd: () => '/fake/consumer',
-    // Story #4613 — the re-exec resolves the bin *script* from the consumer
+    // The re-exec resolves the bin *script* from the consumer
     // root; stub it so the fake cwd needs no real `mandrel` install on disk.
     resolveBinScript: () =>
       '/fake/consumer/node_modules/mandrel/bin/mandrel.js',
@@ -224,8 +186,7 @@ function makeGoldenPathSeams(tree, { stageInstall = true, gitStatus } = {}) {
       if (phase === 'sync') {
         calls.push('sync');
         // Re-materialize the `.agents/` payload from the new package version.
-        // On a consumer that tracks the tree this is a real, unstaged diff —
-        // the one the old success line invited operators to miss.
+        // On a consumer that tracks the tree this is a real, unstaged diff.
         if (tree.tracksAgents)
           tree.write(AGENTS_PATH, `payload@${TARGET_VERSION}`);
         return { ok: true, stdout: '', stderr: '' };
@@ -250,7 +211,7 @@ function makeGoldenPathSeams(tree, { stageInstall = true, gitStatus } = {}) {
       // target and the lockfile carries it too. Doctor deliberately does NOT
       // require the pair to be staged: staging is the package manager's
       // business and the operator's decision, which is exactly why the CLI
-      // reports the index rather than asserting it (Story #5339).
+      // reports the index rather than asserting it.
       calls.push('doctor');
       const versionOk =
         tree.read(PACKAGE_JSON) === `{"version":"${TARGET_VERSION}"}`;
@@ -262,14 +223,13 @@ function makeGoldenPathSeams(tree, { stageInstall = true, gitStatus } = {}) {
     surfaceChangelog: async (version) => {
       calls.push(`changelog:${version}`);
     },
-    // Story #5339 — the read-only index probe. Defaults to a faithful read of
+    // The read-only index probe. Defaults to a faithful read of
     // the fixture; a test passes its own stub to model "git unavailable".
     gitStatus: gitStatus ?? (() => tree.gitState()),
     detectLockfile: () => tree.lockfile,
   };
 }
 
-/** Capture stdout/stderr writes and the exit code. */
 function makeCapture() {
   const out = [];
   const err = [];
@@ -289,8 +249,6 @@ function makeCapture() {
 }
 
 /**
- * Drive the golden path once and return the run result plus the capture.
- *
  * @param {ReturnType<typeof makeWorkingTree>} tree
  * @param {{ stageInstall?: boolean, gitStatus?: Function }} [opts]
  */
@@ -307,22 +265,14 @@ async function driveGoldenPath(tree, opts = {}) {
   return { result, cap, seams, joined: cap.out.join('') };
 }
 
-// ---------------------------------------------------------------------------
-// Golden path
-// ---------------------------------------------------------------------------
-
 describe('update golden path — full cycle, doctor-pass, uncommitted lockfile', () => {
   it('drives resolve → npm-update → sync → sync-commands → sync-agents → migrate → doctor → changelog and reports success', async () => {
-    // Arrange
     const tree = makeWorkingTree();
 
-    // Act
     const { result, cap, seams, joined } = await driveGoldenPath(tree);
 
     // Assert — the full ordered cycle ran exactly once, in order; resolve is
-    // the observable entry point (sync-commands runs between sync and
-    // sync-agents — Story #4046 A1c; sync-agents runs between sync-commands
-    // and migrate — Story #4528/#4530).
+    // the observable entry point.
     assert.deepEqual(seams.calls, [
       'resolve',
       `npm-update:${TARGET_VERSION}`,
@@ -334,7 +284,6 @@ describe('update golden path — full cycle, doctor-pass, uncommitted lockfile',
       `changelog:${TARGET_VERSION}`,
     ]);
 
-    // Assert — doctor-pass success path.
     assert.equal(result.ok, true);
     assert.equal(result.action, 'updated');
     assert.equal(result.targetVersion, TARGET_VERSION);
@@ -351,24 +300,16 @@ describe('update golden path — full cycle, doctor-pass, uncommitted lockfile',
   });
 
   it('leaves the lockfile bump uncommitted — no git commit fired', async () => {
-    // Arrange
     const tree = makeWorkingTree();
 
-    // Act
     await driveGoldenPath(tree);
 
-    // Assert — the lockfile was bumped on disk to the target version…
     assert.equal(tree.read(LOCKFILE), `{"version":"${TARGET_VERSION}"}`);
     // …and this fixture's package manager staged it (the npm shape)…
     assert.equal(tree.isStaged(LOCKFILE), true);
-    // …but the orchestrator performed NO commit: HEAD never advanced.
     assert.deepEqual(tree.commits, []);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5339 — the staging report tells the truth about the index
-// ---------------------------------------------------------------------------
 
 describe('update golden path — staging report reflects the real index', () => {
   it('reports the bump as staged when the index actually carries the manifest and lockfile', async () => {
@@ -409,7 +350,7 @@ describe('update golden path — staging report reflects the real index', () => 
   });
 
   it('appends .agents/ to the git add hint when the consumer tracks the materialized tree', async () => {
-    // The exact Beestera/swarm-os shape the Story was filed from: a pnpm
+    // A pnpm
     // consumer that commits `.agents/`, so the sync's re-materialization is a
     // real unstaged diff the operator must not miss.
     const tree = makeWorkingTree({
@@ -428,7 +369,6 @@ describe('update golden path — staging report reflects the real index', () => 
         '.agents/ is tracked here, so stage the re-materialized payload too. ' +
         'Review and stage it: git add package.json pnpm-lock.yaml .agents/\n',
     );
-    // The re-materialized payload really is dirty and unstaged in the fixture.
     assert.equal(tree.isStaged(AGENTS_PATH), false);
     assert.equal(result.ok, true);
     assert.equal(cap.exitCode, null);
@@ -455,11 +395,10 @@ describe('update golden path — staging report reflects the real index', () => 
         `✅  Updated to v${TARGET_VERSION}. Review the working tree and commit the bump ` +
         '(git not available to report staging state).\n',
     );
-    // AC-2: the degraded probe never turns a successful update into a failure.
+    // The degraded probe never turns a successful update into a failure.
     assert.equal(result.ok, true);
     assert.equal(result.action, 'updated');
     assert.equal(cap.exitCode, null);
-    // …and no git mutation was attempted even on the degraded path.
     assert.deepEqual(tree.commits, []);
   });
 
@@ -483,7 +422,7 @@ describe('update golden path — staging report reflects the real index', () => 
     assert.doesNotMatch(joined, /staged for review/);
   });
 
-  // AC-1 — the regression Story #5364 was filed on. The operator staged the
+  // The operator staged the
   // manifest pair BEFORE running the command; the install then rewrote both
   // files on disk. Reading the index alone still called that "staged".
   it('reports a pair staged before the install — and rewritten by it — as NOT staged', async () => {
@@ -510,7 +449,6 @@ describe('update golden path — staging report reflects the real index', () => 
     assert.equal(result.ok, true);
   });
 
-  // AC-7 — a seam that throws is absorbed the same way a degraded probe is.
   it('degrades to the neutral line and exits 0 when a probe seam throws', async () => {
     const tree = makeWorkingTree();
 
@@ -530,10 +468,6 @@ describe('update golden path — staging report reflects the real index', () => 
     assert.equal(cap.exitCode, null);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5364 — the drift-heal path reports too
-// ---------------------------------------------------------------------------
 
 /**
  * Drive the drift-heal branch: the installed version is already newest, but
@@ -563,8 +497,6 @@ async function driveDriftHeal({ gitStatus, detectLockfile = () => LOCKFILE }) {
 }
 
 describe('update drift heal — the re-materialized payload is reported', () => {
-  // AC-4: the heal used to return with no staging line at all, so a consumer
-  // that commits `.agents/` was told nothing about the diff it just produced.
   it('names the unstaged payload when the consumer tracks the materialized tree', async () => {
     const { result, joined } = await driveDriftHeal({
       gitStatus: () => ({
@@ -619,7 +551,6 @@ describe('update drift heal — the re-materialized payload is reported', () => 
     assert.doesNotMatch(joined, /staged/);
   });
 
-  // AC-7, on the heal branch: a degraded probe never fails the heal.
   it('degrades to the neutral line and still reports success', async () => {
     const { result, cap, joined } = await driveDriftHeal({
       gitStatus: () => {
@@ -633,12 +564,7 @@ describe('update drift heal — the re-materialized payload is reported', () => 
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5364 — the lockfile the consumer actually has
-// ---------------------------------------------------------------------------
-
 describe('update staging report — lockfile detection', () => {
-  /** Minimal `existsSync`-only fs seam over an explicit path allowlist. */
   // `path.basename`, not a `/`-suffix match: `path.join` emits `\` separators
   // on Windows, where a hardcoded forward slash never matches and both cases
   // fail for a reason that has nothing to do with lockfile detection.
@@ -676,10 +602,6 @@ describe('update staging report — lockfile detection', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5364 — the probe against a REAL git repository (AC-6)
-// ---------------------------------------------------------------------------
 
 /**
  * Build a throwaway git repository with a committed manifest pair and run the
@@ -747,7 +669,6 @@ describe('defaultGitStatus — the real git probe', () => {
     });
   });
 
-  // AC-5: path matching is anchored at the probe root.
   it('does not let a nested workspace manifest satisfy the root check', () => {
     withGitRepo((repo, git) => {
       fs.mkdirSync(path.join(repo, 'packages', 'app'), { recursive: true });
@@ -812,7 +733,6 @@ describe('defaultGitStatus — the real git probe', () => {
     }
   });
 
-  // AC-8: the probe answers the whole contract from two reads.
   it('issues no more than two git invocations per run', () => {
     const invocations = [];
     const spy = (bin, args, opts) => {

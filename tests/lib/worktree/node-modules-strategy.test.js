@@ -133,7 +133,7 @@ test('runInstallWithRetry: succeeds on first attempt without sleeping', () => {
 /**
  * A `spawnSync`-shaped runner that enforces the `maxBuffer` it is handed, the
  * way Node does: output past the bound (1 MiB when none is passed) kills the
- * child — SIGTERM, null status, ENOBUFS (Story #5739).
+ * child — SIGTERM, null status, ENOBUFS.
  */
 function bufferHonouringSpawn(stdout) {
   const calls = [];
@@ -380,8 +380,7 @@ test('installDependencies: no package.json in worktree reports skipped', () => {
   );
 });
 
-// ---- probeReusedInstall (Story #4018: reuse must not defeat install retry) ----
-// Story #4249: the freshness check is now keyed on a byte-exact lockfile hash,
+// the freshness check is keyed on a byte-exact lockfile hash,
 // never mtime — so the fs facade serves file *contents*, not mtimes.
 
 function probeFsLike({ files = [], contents = {} } = {}) {
@@ -455,8 +454,6 @@ test('probeReusedInstall: pnpm marker (.modules.yaml) counts as completed instal
   });
 });
 
-// ---- lockfile freshness key (byte-exact, never mtime) ----
-
 function installedWorktree(root, name, lockBytes) {
   const dir = path.join(root, name);
   fs.mkdirSync(path.join(dir, 'node_modules'), { recursive: true });
@@ -489,8 +486,6 @@ test('isInstallSkippable: identical lockfile bytes match; a single byte change d
     'lockfile-mismatch',
   );
 });
-
-// ---- isInstallSkippable (the single shared freshness predicate) ----
 
 function skipFsLike({ files = [], contents = {} } = {}) {
   return {
@@ -557,7 +552,6 @@ test('isInstallSkippable: forces install when the completion marker is absent', 
   });
 });
 
-// ---- cloneNodeModules (copy-on-write clone with clean fall-back) ----
 // The cp-driven cases are POSIX-only: on a real Windows host cloneNodeModules
 // short-circuits to the per-worktree fallback BEFORE spawning cp (no reflink
 // equivalent), so the clone/cp assertions are guarded with `{ skip }` on win32
@@ -687,11 +681,8 @@ test('applyNodeModulesStrategy: clone is wired through (no throw regardless of h
   );
 });
 
-// ---- installDependencies: clone install-skip vs forced install ----
-
 test('installDependencies: clone skips the install when lockfile matches donor + marker present', () => {
   const root = makeTempDir('cl-');
-  // Donor (repoRoot) lockfile.
   fs.writeFileSync(path.join(root, 'package-lock.json'), 'LOCK-A');
   // Worktree carries a matching lockfile + a completed-install marker.
   const wtPath = path.join(root, '.worktrees', 'story-10');

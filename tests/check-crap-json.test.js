@@ -91,7 +91,6 @@ test('buildCrapReport — empty envelope validates against crap-report.schema.js
   );
   assert.strictEqual(envelope.violations.length, 0);
   assert.strictEqual(envelope.summary.total, 0);
-  // Story #1394: envelope summary now carries scope + diffRef.
   assert.strictEqual(envelope.summary.scope, 'diff');
   assert.strictEqual(envelope.summary.diffRef, 'main');
 });
@@ -217,7 +216,6 @@ test('buildCrapReport — round-trip: each single-axis fix reduces CRAP to ≤ t
   const [v] = envelope.violations;
   const target = v.baseline;
 
-  // Coverage fix: hold complexity, lift coverage to `minCoverageAtCurrentComplexity`.
   const covFixScore = crapFormula(
     v.cyclomatic,
     v.fixGuidance.minCoverageAtCurrentComplexity,
@@ -227,9 +225,6 @@ test('buildCrapReport — round-trip: each single-axis fix reduces CRAP to ≤ t
     `coverage fix failed: crap=${covFixScore} > target=${target}`,
   );
 
-  // Complexity fix: reduce to `minComplexityAt100Cov`, regardless of coverage
-  // (the fix posits 100% coverage, but even at cov=0 CRAP ≤ target since the
-  // formula collapses to c when cov=1; we assert the 100%-cov branch).
   const cplxFixScore = crapFormula(v.fixGuidance.minComplexityAt100Cov, 1);
   assert.ok(
     cplxFixScore <= target,
@@ -324,14 +319,10 @@ test('buildCrapReport — drifted-regression kind surfaces through the envelope'
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #4969 — the re-keying, seen from the comparator and the artefact.
-//
 // `tests/lib/crap-engine.test.js` proves the identity itself is
 // order-independent. These assert what the gate does with it: a real
 // regression is still caught, the old baseline is refused wholesale rather
 // than drift-paired, and the shipped baseline validates re-keyed.
-// ---------------------------------------------------------------------------
 
 const BASELINE_SCHEMA_PATH = path.resolve(
   '.agents/schemas/baselines/crap.schema.json',
@@ -710,7 +701,6 @@ describe('AC-5: the shipped baseline is the grouped, startLine-free layout', () 
 });
 
 describe('crap:check against a baseline stamped ahead (#5991 AC-4/AC-5)', () => {
-  /** A repo whose CRAP baseline is ahead, beside a coverage baseline. */
   function aheadRepo(coverageLines) {
     const root = makeTempDir('crap-ahead-');
     fs.mkdirSync(path.join(root, 'baselines'));

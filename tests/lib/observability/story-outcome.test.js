@@ -1,6 +1,6 @@
 /**
  * story-outcome.js: the opt-in per-Story outcome record upserted on every
- * close and confirm-merge terminal (Story #5977).
+ * close and confirm-merge terminal.
  */
 
 import assert from 'node:assert/strict';

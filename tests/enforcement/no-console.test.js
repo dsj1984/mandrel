@@ -1,6 +1,4 @@
 /**
- * tests/enforcement/no-console.test.js
- *
  * Enforces that scripts under `.agents/scripts/` route human-facing log lines
  * through `Logger.{info,warn,error}` rather than calling `console.{log,warn,error}`
  * directly. Routing all chatter through one logger gives the framework
@@ -19,8 +17,7 @@
  *                                   file). Importing Logger would violate
  *                                   the "no new dependencies" contract the
  *                                   script documents.
- * Machine-parsable stdout (e.g. the JSON envelopes emitted by
- * `lint-baseline.js` and `check-crap.js --json`) is not an exception to this
+ * Machine-parsable stdout is not an exception to this
  * rule because that path uses `process.stdout.write`, not `console.log`. The
  * test does NOT flag `process.stdout.write` / `process.stderr.write`; those
  * are the correct escape hatch for structured output that downstream tools
@@ -60,13 +57,6 @@ function listJsFiles(dir, out = []) {
   return out;
 }
 
-/**
- * Scrub comments and string literals from a JS source while preserving line
- * count, so a line-by-line scan matches real code without tripping on JSDoc
- * mentions like "fall back to console.log" or string literals like
- * `'do not console.warn'`. Same pragma the sibling `process-exit.test.js`
- * uses — quick-and-dirty by design.
- */
 function stripCommentsAndStrings(source) {
   let out = '';
   let i = 0;

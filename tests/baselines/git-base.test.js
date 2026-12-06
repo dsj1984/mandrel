@@ -1,6 +1,4 @@
-// tests/baselines/git-base.test.js
-//
-// Story #1962 / Task #1969 — Lock the contract for `readBaseFromGit`:
+// Lock the contract for `readBaseFromGit`:
 //
 //   - `child_process.spawn`-shaped invocation (no shell).
 //   - LRU cache hits skip the subprocess entirely (per-process budget).
@@ -22,7 +20,7 @@ import {
   readRenamesFromGit,
 } from '../../.agents/scripts/lib/baselines/git-base.js';
 
-/** The explicit stdout ceiling both git reads must pass (Story #4914). */
+/** The explicit stdout ceiling both git reads must pass. */
 const EXPECTED_MAX_BUFFER = 64 * 1024 * 1024;
 
 describe('readBaseFromGit', () => {
@@ -88,7 +86,6 @@ describe('readBaseFromGit', () => {
     readBaseFromGit('main', 'baselines/coverage.json');
     readBaseFromGit('epic/1943', 'baselines/lint.json');
     assert.equal(calls, 3);
-    // Re-asking for the first key still hits the cache.
     readBaseFromGit('main', 'baselines/lint.json');
     assert.equal(calls, 3);
   });
@@ -141,7 +138,7 @@ describe('readBaseFromGit', () => {
     );
   });
 
-  // Story #4914 / AC-2 — the observed production failure. A base baseline
+  // A base baseline
   // larger than spawnSync's 1 MB default kills the child: `status` is null
   // (died by signal), not a git exit code. That MUST throw, because the
   // compare phase now treats `null` as "path absent at ref" and nothing else.
@@ -170,9 +167,6 @@ describe('readBaseFromGit', () => {
     assert.match(thrown.message, /status=null/);
   });
 
-  // Story #4914 / AC-3 — the other half of the same distinction: exit 128
-  // still means "path absent at ref" and still returns null rather than
-  // throwing. AC-2 and AC-3 together pin the contract compare.js depends on.
   it('still returns null (does not throw) on git exit 128, alongside the ENOBUFS throw', () => {
     __setSpawnRunner({
       spawn: () => ({
@@ -184,7 +178,7 @@ describe('readBaseFromGit', () => {
     assert.equal(readBaseFromGit('main', 'baselines/crap.json'), null);
   });
 
-  // Story #4914 / AC-4 — read the bound off the mock's recorded options, not
+  // Read the bound off the mock's recorded options, not
   // off the source text, so the assertion tracks behaviour rather than syntax.
   it('passes an explicit 64 MB maxBuffer to git show', () => {
     let lastOpts = null;
@@ -205,7 +199,7 @@ describe('readRangeCommitsTouchingFile (Story #4914, #5179)', () => {
     __resetForTests();
   });
 
-  // AC-4 — the second spawn site carries the same bound. A refresh-tag walk
+  // The second spawn site carries the same bound. A refresh-tag walk
   // over a long range is exactly as capable of overflowing 1 MB.
   it('passes the same explicit 64 MB maxBuffer to git log', () => {
     let lastOpts = null;
@@ -223,7 +217,7 @@ describe('readRangeCommitsTouchingFile (Story #4914, #5179)', () => {
     assert.equal(lastOpts.maxBuffer, 67108864);
   });
 
-  // Story #5179 — the SHA is the whole point of this read: without a commit
+  // The SHA is the whole point of this read: without a commit
   // handle the acknowledgment cannot ask what the refresh actually rewrote.
   it('asks git for SHA and subject, NUL-separated', () => {
     let lastArgs = null;
@@ -279,7 +273,7 @@ describe('readRangeCommitsTouchingFile (Story #4914, #5179)', () => {
     );
   });
 
-  // AC-8 — the tolerant contract is deliberate and unchanged: this path
+  // The tolerant contract is deliberate: this path
   // reports "no acknowledging commit found", which is the safe answer when
   // the range cannot be walked. It must never throw into the gate.
   it('still returns [] (never throws) on a non-zero git status', () => {

@@ -1,7 +1,4 @@
 /**
- * bootstrap-main-phases.test — Story #2459 / Task #2471, repointed at the
- * collapsed orchestrator by Story #3690.
- *
  * Exercises the phase helpers exported by `bootstrap.js` (the single
  * bootstrap orchestrator):
  *
@@ -56,7 +53,7 @@ describe('parseAndValidate', () => {
     assert.equal(res.payload.interactive, true);
     assert.equal(res.payload.assumeYes, false);
     // An interactive run consents via the summary confirm loop, so the
-    // GitHub-admin phase is approved (Story #3897).
+    // GitHub-admin phase is approved.
     assert.equal(res.payload.githubAdminApproved, true);
   });
 
@@ -71,8 +68,6 @@ describe('parseAndValidate', () => {
   });
 
   it('halts in non-TTY mode without a consent signal even when owner+repo flags are supplied (Story #3897)', () => {
-    // Previously this advanced and silently applied GitHub-admin mutations
-    // with no consent flag, contradicting the --help contract.
     const res = parseAndValidate(['--owner', 'acme', '--repo', 'widget'], {
       stdout: { write: () => {} },
       env: {},
@@ -109,13 +104,12 @@ describe('parseAndValidate', () => {
     assert.equal(res.ok, true);
     assert.equal(res.payload.assumeYes, false);
     assert.equal(res.payload.interactive, false);
-    // The dedicated consent flag approves the GitHub-admin phase.
     assert.equal(res.payload.githubAdminApproved, true);
   });
 
   it('advances in non-TTY mode with a consent signal even when owner/repo are absent — they resolve downstream (Story #3897)', () => {
     // A consent signal alone advances; owner/repo are inferred from the git
-    // remote (or flags/env) by the later phases, matching the pre-Story #3897
+    // remote (or flags/env) by the later phases — the
     // `--assume-yes` behaviour the Windows Smoke dry-run relies on.
     const res = parseAndValidate(['--assume-yes', '--skip-github'], {
       stdout: { write: () => {} },
@@ -436,10 +430,6 @@ describe('executeGithubBootstrap', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #3700 — bootstrap hardening
-// ---------------------------------------------------------------------------
-
 describe('normalizeHandleAnswer (Story #3700 — @-handle normalization)', () => {
   it('strips a single leading @ so the template never doubles it', () => {
     assert.equal(normalizeHandleAnswer('@foo'), 'foo');
@@ -531,7 +521,6 @@ describe('persistProjectNumber — minimal write (Story #3700)', () => {
       answers: { projectNumber: '7' },
     });
     assert.equal(res.ok, true);
-    // Byte-for-byte identical — no reformatting churn.
     assert.equal(fs.readFileSync(target, 'utf8'), original);
     assert.equal(fs.statSync(target).mtimeMs, before);
   });
@@ -547,7 +536,6 @@ describe('persistProjectNumber — minimal write (Story #3700)', () => {
     const afterFirst = fs.readFileSync(target, 'utf8');
     assert.match(afterFirst, /"projectNumber": 12/);
 
-    // Second run with the same number must not mutate the file again.
     persistProjectNumber({
       projectRoot: dir,
       answers: { projectNumber: '12' },

@@ -1,6 +1,4 @@
 /**
- * tests/lib/worktree/lifecycle/precheck.test.js
- *
  * Direct branch coverage for the precheck half of `isSafeToRemove`. The
  * helpers here are pure with respect to the `ctx` bag, so the tests fake
  * `ctx.git.gitSpawn` with table-driven outcomes — no tmp repo required.

@@ -15,12 +15,6 @@ import check, {
 } from '../../.agents/scripts/lib/checks/loop-health.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-/**
- * Unit tests for the loop-health retro check. Drives `detectLoopHealth`
- * against real on-disk fixture temp trees (mkdtemp) so the sampler and the
- * retro-mirror scanner exercise their real fs seams.
- */
-
 const VALID = (ts) => JSON.stringify({ kind: 'friction', ts });
 const INVALID_ENUM = (ts) => JSON.stringify({ kind: 'not-a-kind', ts });
 const MISSING_KIND = (ts) => JSON.stringify({ ts });
@@ -236,7 +230,6 @@ describe('detectLoopHealth', () => {
     assert.match(finding.detail, /schema-invalid samples/);
   });
 
-  // Story #5003 — the persisted reject tally is gone (v2 never wrote one).
   // A stale `signal-rejects.json` left behind by a pre-cutover run must not
   // resurrect the dimension.
   it('ignores a stale signal-rejects.json entirely', () => {

@@ -290,7 +290,6 @@ function assertRollupInvariants({ writes, log, epicWasOpen, bodyAtRead }) {
     assert.ok(droppable, `closed over an unreadable native child #${id}`);
   }
 
-  // Read-justified closure.
   const read = [...log.reads.values()].filter(
     (c) => !c.labels.includes('type::epic'),
   );
@@ -314,10 +313,6 @@ function assertRollupInvariants({ writes, log, epicWasOpen, bodyAtRead }) {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Arbitraries
-// ---------------------------------------------------------------------------
 
 const rare = (n) => fc.integer({ min: 0, max: n }).map((v) => v === 0);
 
@@ -369,10 +364,6 @@ const planArb = fc.record({
     maxLength: FAULT_SLOTS,
   }),
 });
-
-// ---------------------------------------------------------------------------
-// Commands — each mutates ground truth or runs one rollup against it.
-// ---------------------------------------------------------------------------
 
 const pick = (world, idx) => world.childIds[idx % world.childIds.length];
 
@@ -479,10 +470,6 @@ const commandsArb = fc.commands(
   ],
   { maxCommands: 16 },
 );
-
-// ---------------------------------------------------------------------------
-// Properties
-// ---------------------------------------------------------------------------
 
 describe('rollUpEpicForStory — properties (fast-check)', () => {
   before(() => {

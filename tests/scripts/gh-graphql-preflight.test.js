@@ -1,6 +1,6 @@
 /**
- * tests/scripts/gh-graphql-preflight.test.js — the GraphQL reachability
- * preflight (Story #5355): the probe in `lib/gh-exec.js`, the refusal text it
+ * The GraphQL reachability
+ * preflight: the probe in `lib/gh-exec.js`, the refusal text it
  * feeds, and the close-side step in
  * `single-story-close/phases/graphql-preflight.js` that turns a refusing
  * verdict into an `agent::blocked` Story.
@@ -31,7 +31,6 @@ import {
 } from '../../.agents/scripts/lib/gh-exec.js';
 import { runGraphqlPreflight } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/graphql-preflight.js';
 
-/** A gh facade whose single `api` call records its args and answers `reply`. */
 function facadeThatAnswers(reply) {
   const calls = [];
   return {
@@ -43,7 +42,6 @@ function facadeThatAnswers(reply) {
   };
 }
 
-/** A gh facade whose single `api` call rejects with `err`. */
 function facadeThatRejects(err) {
   const calls = [];
   return {
@@ -64,7 +62,6 @@ function graphql403() {
 }
 
 describe('probeGraphqlAvailability', () => {
-  // AC-4 — the happy path costs one API read and says so.
   it('reports available on one API read when GraphQL answers', async () => {
     const facade = facadeThatAnswers({
       stdout: '{"data":{"viewer":{"login":"octocat"}}}',
@@ -87,8 +84,6 @@ describe('probeGraphqlAvailability', () => {
     );
   });
 
-  // AC-3 (first half) — the 403 shape, carrying no rate-limit evidence, is
-  // its own verdict.
   it('reports unavailable on an HTTP 403 from the GraphQL endpoint', async () => {
     const probe = await probeGraphqlAvailability({
       ghFacade: facadeThatRejects(graphql403()),
@@ -99,9 +94,7 @@ describe('probeGraphqlAvailability', () => {
     assert.match(probe.detail, /403/);
   });
 
-  // Story #5362 AC-1 — GitHub answers a secondary rate limit with HTTP 403.
-  // A throttle says nothing about reachability, and the `unavailable` remedy
-  // ("re-run from a local session") would send the operator to reproduce it.
+  // GitHub answers a secondary rate limit with HTTP 403.
   it('falls open to available when a 403 carries secondary-rate-limit text', async () => {
     const probe = await probeGraphqlAvailability({
       ghFacade: facadeThatRejects(
@@ -133,7 +126,7 @@ describe('probeGraphqlAvailability', () => {
     assert.equal(probe.reason, 'rate-limited-inconclusive');
   });
 
-  // Story #5362 AC-2 — the typed error the shared classifier already produces
+  // The typed error the shared classifier already produces
   // is rate-limit evidence on its own, whatever status text it carries.
   it('falls open to available on the typed rate-limit error, 403 text and all', async () => {
     const probe = await probeGraphqlAvailability({
@@ -150,7 +143,7 @@ describe('probeGraphqlAvailability', () => {
     assert.equal(probe.reason, 'rate-limited-inconclusive');
   });
 
-  // Story #5362 AC-4 — rate-limit evidence must not swallow an auth fault.
+  // Rate-limit evidence must not swallow an auth fault.
   it('still reports auth-failed when a rate-limited session also has no token', async () => {
     const probe = await probeGraphqlAvailability({
       ghFacade: facadeThatRejects(
@@ -166,8 +159,6 @@ describe('probeGraphqlAvailability', () => {
     assert.equal(probe.reason, 'auth');
   });
 
-  // AC-3 (second half) — an auth fault is a DIFFERENT verdict, not the same
-  // one with a different sentence.
   it('reports auth-failed for a missing or expired token', async () => {
     const probe = await probeGraphqlAvailability({
       ghFacade: facadeThatRejects(
@@ -230,8 +221,6 @@ describe('probeGraphqlAvailability', () => {
 });
 
 describe('describeGraphqlPreflight', () => {
-  // Story #5793 — an unavailable verdict no longer refuses, so only the auth
-  // fault carries a remedy; any other verdict is a plain, non-auth line.
   it('describes a non-auth verdict without the re-authenticate remedy', () => {
     const message = describeGraphqlPreflight({
       verdict: 'unavailable',
@@ -242,8 +231,6 @@ describe('describeGraphqlPreflight', () => {
     assert.doesNotMatch(message, /gh auth login/);
   });
 
-  // AC-3 — the two faults do not share a sentence, and the auth remedy is
-  // explicitly NOT "go somewhere else".
   it('gives the auth fault its own message and its own remedy', () => {
     const auth = describeGraphqlPreflight({
       verdict: 'auth-failed',
@@ -310,7 +297,7 @@ describe('runGraphqlPreflight', () => {
     assert.ok(lines.some((l) => l.includes('reachable')));
   });
 
-  // Story #5362 AC-5 — a throttled probe is an `available` verdict, so the
+  // A throttled probe is an `available` verdict, so the
   // close proceeds on its own terms: no friction comment, no `agent::blocked`.
   it('mutates nothing when the probe was rate-limited', async () => {
     const provider = recordingProvider();
@@ -332,8 +319,6 @@ describe('runGraphqlPreflight', () => {
     assert.ok(lines.some((l) => l.includes('rate-limited-inconclusive')));
   });
 
-  // Story #5793 AC-1 — the proxy 403 selects the REST transport instead of
-  // refusing: nothing is posted, nothing is blocked, the latch is seeded.
   it('selects the REST transport on an unavailable verdict, mutating nothing', async () => {
     const provider = recordingProvider();
     const { lines, progress } = recorder();
@@ -370,7 +355,7 @@ describe('runGraphqlPreflight', () => {
     assert.equal(prSurfaceUsesRest(), false);
   });
 
-  // Story #5793 AC-5 — REST would fail an auth fault the same way, so it
+  // REST would fail an auth fault the same way, so it
   // still refuses with today's re-authenticate wording.
   it('refuses, flips agent::blocked and posts friction on an auth-failed verdict', async () => {
     const provider = recordingProvider();
@@ -426,7 +411,6 @@ describe('runGraphqlPreflight', () => {
     );
   });
 
-  // AC-4 — the preflight may never be the reason a healthy close dies.
   it('fails open when the probe itself throws', async () => {
     const { lines, progress } = recorder();
     const outcome = await runGraphqlPreflight({

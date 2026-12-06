@@ -1,10 +1,3 @@
-/**
- * Unit tests for `.agents/scripts/providers/github/cache.js`.
- *
- * Covers insert, peek/peekFresh, primeIfAbsent, primeMany, invalidate,
- * and the maxAgeMs eviction branch (the AC's named branch).
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -70,7 +63,6 @@ describe('providers/github/cache.js — createInlineTicketCache', () => {
     cache.primeIfAbsent(ticket(7));
     assert.strictEqual(cache.has(7), true);
 
-    // Second prime with a different title must NOT overwrite.
     cache.primeIfAbsent({ id: 7, title: 'updated' });
     assert.strictEqual(cache.peek(7)?.title, 'Ticket #7');
   });

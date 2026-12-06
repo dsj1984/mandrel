@@ -1,5 +1,5 @@
 /**
- * Tests for runtime-derived friction emission (Story #4578).
+ * Tests for runtime-derived friction emission.
  *
  * The interesting behaviour splits in two:
  *   - **Terminal policy** — which terminals are worth a retro record and
@@ -63,12 +63,6 @@ async function readStorySignals(storyId) {
   return rows;
 }
 
-/**
- * Terminal-envelope policy, exercised through the real emit contract
- * (`emitTerminalFriction` + the stream) rather than an exported pure
- * helper: the policy is internal, and an export solely for testability
- * would be production-dead code.
- */
 describe('terminal-envelope friction policy', () => {
   /** @returns {Promise<object|null>} the single emitted record, or null. */
   async function emitAndRead(envelope) {
@@ -108,7 +102,7 @@ describe('terminal-envelope friction policy', () => {
   });
 
   it('flags a pending terminal whose CUMULATIVE budget is exhausted (the parked worker)', async () => {
-    // AC-4 — genuine exhaustion (cumulativeSeconds >= maxBudgetSeconds) still
+    // genuine exhaustion (cumulativeSeconds >= maxBudgetSeconds) still
     // routes, so the residual case the source-side guard cannot suppress (a
     // merge that spends its whole budget and lands on a later resume) stays
     // observable.
@@ -133,7 +127,6 @@ describe('terminal-envelope friction policy', () => {
   });
 
   it('does NOT flag a pending window rollover still under cumulative budget', async () => {
-    // AC-3 — the routine long-CI rollover the category name wrongly claimed.
     // The `pending` return is reached at the per-invocation `maxWaitSeconds`
     // bound with `cumulativeSeconds` still under `maxBudgetSeconds`, so it is
     // NOT exhaustion and must emit nothing.
@@ -473,7 +466,6 @@ describe('close-recovery friction (Story #4649)', () => {
   });
 
   it('nets a fail-then-land close out to zero filed proposals', async () => {
-    // The AC-6 contract, end to end: writer → marker → composer.
     await seedCloseFailure(4653);
     await emitCloseRecoveredFriction({ storyId: 4653, config });
 
@@ -512,14 +504,10 @@ describe('close-recovery friction (Story #4649)', () => {
 });
 
 /**
- * Story #4850 — the composer had no notion of *when* its corpus happened, so it
- * borrowed the triggering run as the window and titled every proposal with a
- * claim its own evidence block contradicted.
- *
  * The timestamp is carried in the ONE shared normalizer both gathers call, not
  * re-read beside either of them. Two independent reads of the same stream is
- * precisely the drift that made the recovery-netting unreachable on real data
- * in Story #4649, so these tests assert the property through both gathers.
+ * precisely the drift that made the recovery-netting unreachable on real data,
+ * so these tests assert the property through both gathers.
  */
 describe('normalizeGatheredSignal carries ts (Story #4850)', () => {
   it('AC-3: the story-scope gather surfaces the row ts the writer stamped', async () => {
@@ -692,8 +680,7 @@ describe('isRecoveredSignal (Story #4622, generalized by #4649)', () => {
   });
 
   it('is category-agnostic — a recovered close-failed is a marker too', () => {
-    // Pre-#4649 this returned false, which is why `close-failed` had no
-    // recovery path at all. The composer nets per (category, storyId), so a
+    // The composer nets per (category, storyId), so a
     // marker can still only cancel records in its own bucket.
     assert.equal(
       isRecoveredSignal({

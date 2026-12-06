@@ -77,7 +77,6 @@ describe('syncAgentrc — starter shape', () => {
     const paths = result.changes
       .filter((c) => c.op === 'REDUNDANT')
       .map((c) => c.path);
-    // Optional leaves that equal the default are advisory.
     assert.ok(paths.includes('project.baseBranch'));
   });
 
@@ -189,7 +188,6 @@ describe('syncAgentrc — failure modes', () => {
     const result = syncAgentrc({ projectRoot: root });
     assert.equal(result.status, 'noop');
     assert.equal(result.wrote, false);
-    // Read back the file — no additional keys must have appeared.
     const after = JSON.parse(
       readFileSync(path.join(root, '.agentrc.json'), 'utf8'),
     );

@@ -1,7 +1,5 @@
 /**
- * applyEpsilon.test.js — per-kind epsilon stabilizer (Story #1964 / Task #1971).
- *
- * Each of the seven shipped kinds exports `applyEpsilon(prior, regenerated,
+ * Each of the shipped kinds exports `applyEpsilon(prior, regenerated,
  * epsilon)`. The stabilizer is pure: under-epsilon row deltas resolve to
  * the prior row bytes (so the writer never re-serialises sub-significant
  * env variance), over-epsilon deltas yield the regenerated row, and rows

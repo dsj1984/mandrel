@@ -36,7 +36,6 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 
 const tempRoots = [];
 
-/** Build a throwaway repo-shaped fixture: `.agents/workflows` and nothing else. */
 function makeFixture({ docs = {} } = {}) {
   const root = makeTempDir('workflow-citations-');
   tempRoots.push(root);
@@ -50,7 +49,6 @@ function makeFixture({ docs = {} } = {}) {
   return root;
 }
 
-/** Capture stdout/stderr writes for assertion. */
 function capture() {
   const chunks = { out: '', err: '' };
   return {

@@ -1,6 +1,4 @@
 /**
- * refresh-service.coverage-artifact.test.js — Story #5672.
- *
  * The coverage and CRAP refreshes both read the one Istanbul per-file
  * artifact the capture contract names (`coverage.coveragePath`). Pins:
  *

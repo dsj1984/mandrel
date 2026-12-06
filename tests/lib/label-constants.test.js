@@ -20,7 +20,6 @@ import { LABEL_TAXONOMY } from '../../.agents/scripts/lib/label-taxonomy.js';
 // constraint, pinned as a literal so the assertion is independent of ours.
 const LABEL_DESCRIPTION_MAX_LENGTH = 100;
 
-// ── Story #2554 — meta-axis labels for retrospective signal routing ─────
 test('META_LABELS.FRAMEWORK_GAP equals "meta::framework-gap"', () => {
   assert.equal(META_LABELS.FRAMEWORK_GAP, 'meta::framework-gap');
 });
@@ -29,7 +28,6 @@ test('META_LABELS.CONSUMER_IMPROVEMENT equals "meta::consumer-improvement"', () 
   assert.equal(META_LABELS.CONSUMER_IMPROVEMENT, 'meta::consumer-improvement');
 });
 
-// ── Story #4324 — context-ticket label classes retired (hard cutover) ───
 test('context label exports are gone (Story #4324 hard cutover)', () => {
   assert.equal(labelConstants.CONTEXT_LABELS, undefined);
   assert.equal(labelConstants.CONTEXT_ACCEPTANCE_SPEC, undefined);
@@ -45,7 +43,6 @@ test('ACCEPTANCE_NA named export mirrors ACCEPTANCE_LABELS.N_A', () => {
   assert.equal(ACCEPTANCE_NA, ACCEPTANCE_LABELS.N_A);
 });
 
-// ── Story #2921 — planning-axis label for healthcheck waiver (F7) ────────
 test('PLANNING_LABELS.HEALTHCHECK_WAIVED equals "planning::healthcheck-waived"', () => {
   assert.equal(
     PLANNING_LABELS.HEALTHCHECK_WAIVED,
@@ -59,9 +56,7 @@ test('PLANNING_HEALTHCHECK_WAIVED named export mirrors PLANNING_LABELS.HEALTHCHE
 });
 
 test('AJV settings schema accepts planning::healthcheck-waived in every planning-label enum', async () => {
-  // AC #2 of Story #2921 Task #2933: "AJV schema accepts
-  // 'planning::healthcheck-waived' wherever a planning label is
-  // enumerated." Walk the runtime AJV schema and assert that any enum
+  // Walk the runtime AJV schema and assert that any enum
   // whose values are planning labels (i.e. all values match
   // /^planning::/) includes the new constant. When no such enum exists
   // yet the assertion is trivially true; the test guards against a
@@ -115,8 +110,6 @@ test('LABEL_COLORS includes a dedicated ACCEPTANCE swatch', () => {
     `expected hex color for LABEL_COLORS.ACCEPTANCE, got ${LABEL_COLORS.ACCEPTANCE}`,
   );
 });
-
-// ── Story #2144 — agent::closing state machine ────────────────────────────
 
 test('AGENT_LABELS.CLOSING equals "agent::closing"', () => {
   assert.equal(AGENT_LABELS.CLOSING, 'agent::closing');
@@ -174,10 +167,6 @@ test('isValidTransition rejects self-transitions', () => {
 });
 
 test('isValidTransition still allows the legacy executing → done path for Tasks (no regression)', () => {
-  // Tasks never route through `agent::closing` — story-close fires at the
-  // Story level only. The validator must continue to recognise the direct
-  // `executing → done` edge so per-Task closes from `story-task-progress.js`
-  // are not falsely rejected.
   assert.equal(
     isValidTransition(AGENT_LABELS.EXECUTING, AGENT_LABELS.DONE),
     true,
@@ -209,12 +198,9 @@ test('done is terminal — no outbound transitions', () => {
   );
 });
 
-// ── Story #5201 — GitHub's label-description cap ────────────────────────
 test('every shipped label description fits inside the cap', () => {
   // A description over the cap is not truncated — the create fails outright
-  // with an HTTP 422, and `gh` reports it as a bare exit 1. Two ad-hoc
-  // plan-persist descriptions shipped that way for the life of the cohort
-  // label; this asserts the static taxonomies never join them.
+  // with an HTTP 422, and `gh` reports it as a bare exit 1.
   const rows = [
     ...LABEL_TAXONOMY.map((row) => ['LABEL_TAXONOMY', row]),
     ...AUDIT_LABEL_TAXONOMY.map((row) => ['AUDIT_LABEL_TAXONOMY', row]),
@@ -230,7 +216,6 @@ test('every shipped label description fits inside the cap', () => {
   }
 });
 
-// ── Story #5517 — one description per label, matching its runtime meaning ──
 test('a label both taxonomies create carries the repo-wide description', () => {
   const repoWide = new Map(LABEL_TAXONOMY.map((row) => [row.name, row]));
   const shared = AUDIT_LABEL_TAXONOMY.filter((row) =>

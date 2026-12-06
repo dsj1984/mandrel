@@ -1,5 +1,5 @@
 /**
- * Story #5410 — `claude-code-version` doctor check: fails an AGENTS.md-only
+ * `claude-code-version` doctor check: fails an AGENTS.md-only
  * project on a Claude Code host below the AGENTS.md floor; skips (ok) when
  * `claude` is absent, its output is unparseable, or CLAUDE.md is present.
  */

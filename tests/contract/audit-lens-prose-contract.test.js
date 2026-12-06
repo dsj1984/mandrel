@@ -1,5 +1,5 @@
 /**
- * Story #4877 — contract tests over the audit lens *prose*.
+ * Contract tests over the audit lens *prose*.
  *
  * The lens markdown is executable in the only sense that matters: it is the
  * prompt an auditor runs on. When the prose documents a narrower severity
@@ -33,7 +33,6 @@ const REPO_ROOT = path.resolve(
 
 const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
-/** Every file that tells an auditor what vocabulary to grade on. */
 const SEVERITY_VOCABULARY_SURFACES = [
   '.agents/workflows/helpers/audit-lens-core.md',
   '.agents/agents/auditor.md',
@@ -199,8 +198,7 @@ describe('the capacity verdict (Story #4877, AC-8)', () => {
   });
 
   it('gates the one rerun on a RECORDED filing, never on the verdict alone', () => {
-    // Story #5343 narrowed the universal prohibition to a single, evidence-
-    // gated exception. The failure mode this guards is `capacity` drifting
+    // The failure mode this guards is `capacity` drifting
     // back into the excuse it was written to remove: the allowance must be
     // earned by the filing, spendable once, and refused for pre-existing.
     const text = rule();
@@ -244,7 +242,7 @@ describe('the capacity verdict (Story #4877, AC-8)', () => {
 });
 
 /**
- * Story #5281 — the runtime-pass scaffold is written once.
+ * The runtime-pass scaffold is written once.
  *
  * Two lenses carried the same four numbered steps verbatim. Duplicated prose is
  * duplicated in the sense that matters here: the tool-unavailable skip reason

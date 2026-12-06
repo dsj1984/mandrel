@@ -22,7 +22,6 @@ function makeExecuteFake({ failures = [], extraLocalDropped = 0 } = {}) {
   return ({ candidates }) => {
     const local = candidates.map((c) => ({ branch: c.branch, ok: true }));
     const remote = candidates.map((c) => ({ branch: c.branch, ok: true }));
-    // Allow simulating partial failures via injected `failures`.
     for (let i = 0; i < extraLocalDropped && local.length > 0; i += 1) {
       local[local.length - 1 - i].ok = false;
     }
@@ -60,9 +59,8 @@ describe('sweepMergedStoryBranches', () => {
   });
 
   it('excludes the current story branch even when merged', async () => {
-    // Planner pool includes the run's own branch — the filter must drop it.
     const candidates = [
-      { branch: 'story-200', detectedBy: 'gh' }, // current
+      { branch: 'story-200', detectedBy: 'gh' },
       { branch: 'story-100', detectedBy: 'gh' },
     ];
     const result = await sweepMergedStoryBranches({

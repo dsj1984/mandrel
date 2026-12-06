@@ -1,26 +1,3 @@
-/**
- * stories-wave-tick.test.js — Story #4156
- *
- * Unit tests for the continuous ready-set adapter in stories-wave-tick.js.
- *
- * The file is now a thin adapter over the path-agnostic scheduling core
- * (`lib/wave-runner/ready-set.js#planReadySet`): it no longer batches
- * Stories into fully-draining waves (the static wave-batch plan built via
- * `Graph.js#assignLayers` is gone). It parses the operator DAG + the live
- * run progress (`--done` / `--in-flight`) and emits the set of Stories safe
- * to dispatch on this beat under the same global cap and file-overlap guard
- * the Epic path uses.
- *
- * Exercises:
- *   - parseDag: validates the DAG input format
- *   - parseDoneIds / parseInFlight: validate the live-progress flags
- *   - parseConcurrencyOverride / resolveConcurrencyCap: cap resolution
- *   - buildReadySetEnvelope: continuous selection through planReadySet
- *   - runStoriesWaveTick: end-to-end helper (no subprocess)
- *   - CLI: two real spawns (the --help contract and one end-to-end smoke),
- *     with every other CLI case driving runStoriesWaveTick in-process
- */
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -52,10 +29,6 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const CLI = path.join(REPO_ROOT, '.agents', 'scripts', 'stories-wave-tick.js');
-
-// ---------------------------------------------------------------------------
-// parseDag
-// ---------------------------------------------------------------------------
 
 describe('parseDag', () => {
   it('accepts a valid DAG array', () => {
@@ -126,10 +99,6 @@ describe('parseDag', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// parseDoneIds
-// ---------------------------------------------------------------------------
-
 describe('parseDoneIds', () => {
   it('returns an empty set for absent / empty input', () => {
     assert.deepEqual([...parseDoneIds(undefined).ids], []);
@@ -183,10 +152,6 @@ describe('parseDoneIds', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// parseInFlight
-// ---------------------------------------------------------------------------
-
 describe('parseInFlight', () => {
   it('defaults to 0 for absent input', () => {
     const { value, error } = parseInFlight(undefined);
@@ -225,10 +190,6 @@ describe('parseInFlight', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// buildReadySetEnvelope (continuous selection through the shared core)
-// ---------------------------------------------------------------------------
-
 describe('buildReadySetEnvelope', () => {
   it('returns an empty ready set for an empty DAG', () => {
     const { envelope, exitCode } = buildReadySetEnvelope([], {
@@ -254,7 +215,6 @@ describe('buildReadySetEnvelope', () => {
   });
 
   it('only roots are ready on the first beat; dependents are withheld', () => {
-    // 101 → 102 → 103: on beat 0 (nothing done) only 101 is dispatchable.
     const nodes = [
       { id: 101, dependsOn: [] },
       { id: 102, dependsOn: [101] },
@@ -293,7 +253,6 @@ describe('buildReadySetEnvelope', () => {
       concurrencyCap: 3,
       doneIds: new Set([101]),
     });
-    // 101 done → excluded; 102 now eligible.
     assert.deepEqual(envelope.ready, [102]);
   });
 
@@ -349,13 +308,9 @@ describe('buildReadySetEnvelope', () => {
       { id: 2, dependsOn: [], files: ['lib/shared.js'] },
     ];
     const { envelope } = buildReadySetEnvelope(nodes, { concurrencyCap: 3 });
-    assert.deepEqual(envelope.ready, [1]); // 2 withheld this beat
+    assert.deepEqual(envelope.ready, [1]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// runStoriesWaveTick (end-to-end helper)
-// ---------------------------------------------------------------------------
 
 describe('runStoriesWaveTick', () => {
   it('returns exitCode 0 and a valid envelope for a simple DAG', () => {
@@ -367,7 +322,6 @@ describe('runStoriesWaveTick', () => {
     assert.strictEqual(exitCode, 0);
     assert.strictEqual(envelope.kind, 'stories-ready-set');
     assert.strictEqual(envelope.cycleError, null);
-    // Only the root is ready on the first beat.
     assert.deepEqual(envelope.ready, [1]);
   });
 
@@ -460,10 +414,6 @@ describe('runStoriesWaveTick', () => {
     assert.ok(envelope.inputError);
   });
 
-  // -------------------------------------------------------------------------
-  // concurrencyCap resolution
-  // -------------------------------------------------------------------------
-
   it('(a) default config (no override) → concurrencyCap 3 in the envelope', () => {
     const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
     // Inject an empty config so getRunners falls back to the default of 3 —
@@ -552,10 +502,6 @@ describe('runStoriesWaveTick', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// resolveConcurrencyCap
-// ---------------------------------------------------------------------------
-
 describe('resolveConcurrencyCap', () => {
   it('falls back to the default of 3 for an empty config', () => {
     assert.strictEqual(resolveConcurrencyCap({ config: {}, env: {} }), 3);
@@ -574,10 +520,6 @@ describe('resolveConcurrencyCap', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// parseConcurrencyOverride
-// ---------------------------------------------------------------------------
 
 describe('parseConcurrencyOverride', () => {
   it('returns null/null for an absent value', () => {
@@ -623,12 +565,8 @@ describe('parseConcurrencyOverride', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CLI smoke tests (spawnSync)
-// ---------------------------------------------------------------------------
-
 /**
- * The CLI's observable contract, in-process (Story #5111).
+ * The CLI's observable contract, in-process.
  *
  * `main` in `stories-wave-tick.js` parses argv, hands the values to the
  * exported `runStoriesWaveTick`, and prints the envelope. Only the first and
@@ -664,7 +602,6 @@ describe('CLI', () => {
     });
     assert.strictEqual(result.status, 0);
     assert.ok(result.stdout.includes('stories-wave-tick'));
-    // Story #5488: the cross-session advisory is documented as advisory.
     assert.match(
       result.stdout,
       /crossRunOverlaps \(probe mode only\) is ADVISORY/,
@@ -687,7 +624,6 @@ describe('CLI', () => {
     const envelope = JSON.parse(result.stdout);
     assert.strictEqual(envelope.kind, 'stories-ready-set');
     assert.strictEqual(envelope.cycleError, null);
-    // Only the root dispatches on the first beat.
     assert.deepEqual(envelope.ready, [101]);
   });
 
@@ -753,8 +689,6 @@ describe('CLI', () => {
   });
 
   it('--dag forwards a declared file footprint so the overlap guard fires end-to-end', () => {
-    // Two unblocked roots touching the same file: parseDag must preserve the
-    // footprint and the core must withhold one on this beat.
     const { status, envelope } = runCli({
       dag: [
         { id: 1, dependsOn: [], files: ['lib/shared.js'] },
@@ -868,10 +802,6 @@ describe('wedge detection (Story #4540)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4875 — the --concurrency override is reconciled, never silent
-// ---------------------------------------------------------------------------
-
 describe('resolveCapPrecedence — the flag wins, and says that it won (AC-6)', () => {
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
   // Pin the environment: every assertion here is about the flag-vs-config
@@ -960,10 +890,6 @@ describe('the beat envelope reports the cap precedence (AC-6)', () => {
     assert.strictEqual(typeof envelope.capPrecedence.note, 'string');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5357 — concurrency is clamped to 1 when worktree isolation is off
-// ---------------------------------------------------------------------------
 
 describe('resolveCapPrecedence — the worktree-isolation safety floor', () => {
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
@@ -1156,10 +1082,6 @@ describe('the ready set never exceeds one Story when isolation is off (AC-1)', (
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4950 — the tick reports the in-flight footprint reservation
-// ---------------------------------------------------------------------------
-
 describe('buildReadySetEnvelope — inFlightReservation (Story #4950)', () => {
   const held = (id, files) => ({
     id,
@@ -1190,7 +1112,7 @@ describe('buildReadySetEnvelope — inFlightReservation (Story #4950)', () => {
         reason: 'in-flight-earlier-beat',
         // Both sides declared lib/shared.js in changes[], so this is the
         // guard serializing an intended collision, not an artifact of the
-        // evidence widening (Story #5044).
+        // evidence widening.
         source: 'declared-overlap',
         paths: ['lib/shared.js'],
       },
@@ -1280,7 +1202,6 @@ describe('buildReadySetEnvelope — inFlightReservation (Story #4950)', () => {
 describe('runProbedStoriesWaveTick — threads the probed in-flight records (AC-2)', () => {
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
 
-  /** Run a probe-mode tick against an injected probe result. */
   const tick = (probed) =>
     runProbedStoriesWaveTick({
       stories: '1,2,9',
@@ -1380,10 +1301,6 @@ describe('runProbedStoriesWaveTick — threads the probed in-flight records (AC-
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5363 — a dispatch that never reached init is named, not released
-// ---------------------------------------------------------------------------
-
 describe('runProbedStoriesWaveTick — stalledDispatch pass-through (#5363)', () => {
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
 
@@ -1433,15 +1350,8 @@ describe('runProbedStoriesWaveTick — stalledDispatch pass-through (#5363)', ()
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5044 — every withhold is explained, and the guard has a knob
-// ---------------------------------------------------------------------------
-
 describe('buildReadySetEnvelope — footprintGuard reports the beat-local half (AC-4)', () => {
   it('names the beat-local skip, its blocker, and the colliding paths', () => {
-    // Before #5044 this Story simply vanished from ready[]: the same-beat skip
-    // was a bare `continue` and no envelope field mentioned it, so an unfilled
-    // slot was indistinguishable from a cap that was never reached.
     const { envelope } = buildReadySetEnvelope(
       [
         { id: 1, dependsOn: [], files: ['lib/shared.js'] },
@@ -1510,11 +1420,8 @@ describe('buildReadySetEnvelope — footprintGuard reports the beat-local half (
   });
 
   it('does not manufacture a collision from audit provenance footers (#4875 × #4877)', () => {
-    // The composition pin the two Stories never got: #4875 widened the
-    // footprint from body text, #4877 made the audit filers stamp provenance
-    // footers into that same body text, and nothing tested them together. A
-    // semantic key is `area␟primaryFile`, so the path half scraped as evidence
-    // and every sibling of an audit-derived plan collided (issue #5040).
+    // A semantic key is `area␟primaryFile`, so the path half scraped as evidence
+    // and every sibling of an audit-derived plan collided.
     const footers = [
       fingerprintFooter(['b'.repeat(40)]),
       semanticKeyFooter([
@@ -1665,10 +1572,6 @@ describe('the withheld entry names declared paths only (Story #5313)', () => {
     assert.equal('attribution' in envelope.footprintGuard.withheld[0], false);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5488 — cross-session overlap is reported, never acted on
-// ---------------------------------------------------------------------------
 
 describe('runProbedStoriesWaveTick — crossRunOverlaps pass-through (#5488)', () => {
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };

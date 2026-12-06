@@ -159,10 +159,6 @@ const LENS_REPORTS = Object.freeze({
 /**
  * Fenced blocks inside every `## <heading>` section, fences skipped when
  * finding section boundaries.
- *
- * @param {string} md
- * @param {string} heading
- * @returns {string[]}
  */
 function sectionFences(md, heading) {
   const blocks = [];
@@ -195,8 +191,6 @@ const CORE_FINDINGS = `## Detailed Findings${CORE_FINDINGS_BODY}`;
  * The template as an auditor fills it: the core's Executive Summary and
  * Detailed Findings where the lens adds none, tally placeholders counted.
  *
- * @param {string} template
- * @param {string} sourceReport
  * @returns {{ markdown: string, findings: object[] }}
  */
 function fillReport(template, sourceReport) {
@@ -265,8 +259,6 @@ function absentScannerDimensions(md) {
 }
 
 /**
- * @param {string} lens
- * @param {string} md
  * @param {{ title: string, sections: string[], fields: string[] }} row
  * @returns {string[]} one message per contract breach.
  */

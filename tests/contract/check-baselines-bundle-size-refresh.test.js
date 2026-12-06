@@ -1,23 +1,10 @@
-// tests/contract/check-baselines-bundle-size-refresh.test.js
-//
-// Story #151 upstream port (mandrel-platform#151 / PR #156) — dispatcher
+// Dispatcher
 // contract test for the `BUNDLE_SIZE_REFRESH=1` one-shot acknowledge flag.
 //
 // Mirrors `tests/contract/check-baselines-regression.test.js`'s technique:
 // spawn the real `check-baselines.js` binary against a synthetic git
 // repository whose initial commit holds a "base" bundle-size baseline, and
-// whose working-tree baseline regresses against that base. Asserts:
-//
-//   - Without the env var: a bundle-size regression exits 4 (EXIT_REGRESSION).
-//   - With BUNDLE_SIZE_REFRESH=1: the same regression is acknowledged and
-//     the run exits 0 — but the JSON report still records
-//     `acknowledged: true` on the bundle-size gate so the outcome is
-//     auditable, not silently invisible.
-//   - Floors still apply even when acknowledged: a regression that also
-//     breaches the configured `floors` budget still fails (EXIT_FLOOR)
-//     with BUNDLE_SIZE_REFRESH=1 set.
-//   - A malformed/absent env var value is a no-op — falls back to full
-//     strict enforcement (same as the "without the env var" case).
+// whose working-tree baseline regresses against that base.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

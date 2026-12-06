@@ -2,17 +2,13 @@
  * GitHubProvider facade — merge-methods surface.
  *
  * Tests GitHubProvider's getMergeMethods / setMergeMethods methods with a
- * mocked gh-exec facade — no live API calls. Split from the former root
- * monolith `tests/providers-github.test.js` (Story #4084).
+ * mocked gh-exec facade — no live API calls.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createTestProvider, makeGh } from './_helpers.js';
 
-// ---------------------------------------------------------------------------
-// getMergeMethods / setMergeMethods — Task #1373
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — getMergeMethods()', () => {
   it('returns the merge-method allowlist + auto-merge / delete-branch flags', async () => {
     const gh = makeGh({

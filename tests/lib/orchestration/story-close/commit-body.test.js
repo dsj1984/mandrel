@@ -1,4 +1,4 @@
-// Story #5859 — close-time commit bodies stay within commitlint's 100 chars.
+// close-time commit bodies stay within commitlint's 100 chars.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -8,9 +8,7 @@ import {
 
 /**
  * Tests for `lib/baseline-loader.js` — the single seam every close-validation
- * gate uses to read a baseline JSON file at an arbitrary git ref. Covers the
- * five paths the Task acceptance demands: hit, miss, parse-error, missing-ref,
- * and cache-reuse.
+ * gate uses to read a baseline JSON file at an arbitrary git ref.
  */
 
 function makeGit(byKey) {

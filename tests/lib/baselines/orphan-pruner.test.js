@@ -1,6 +1,5 @@
-// tests/lib/baselines/orphan-pruner.test.js
 /**
- * Story #5012 — the measurement-free orphan pruner.
+ * The measurement-free orphan pruner.
  *
  * The pruner is the remedy that makes the scope gate's hard failure fair, so
  * what it MUST NOT do is as load-bearing as what it does. Two prohibitions
@@ -12,7 +11,7 @@
  *
  * Plus the two failure modes: a pruned envelope must stay schema-valid with
  * only `rows` changed (the committed shape carries no rollup — readers derive
- * it from the surviving rows, Story #5400), and an unreadable scope config
+ * it from the surviving rows), and an unreadable scope config
  * must degrade to orphan-only rather than reading unknown scope as empty
  * scope — which would hand the pruner the entire baseline.
  */
@@ -125,10 +124,6 @@ const QUALITY = {
   },
 };
 
-/**
- * @param {string} baselinePath
- * @returns {object}
- */
 function readJson(baselinePath) {
   return JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
 }

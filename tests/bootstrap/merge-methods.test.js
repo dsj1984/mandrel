@@ -1,15 +1,3 @@
-/**
- * bootstrap/merge-methods — Epic #1235 Story 5
- *
- * Covers:
- *   - In-target-state: applyMergeMethods is a no-op (status=unchanged).
- *   - Drift + HITL decline: returns skipped, no PATCH.
- *   - Drift + HITL approve: PATCH with target payload lands.
- *   - Per-consumer override: settings.github.mergeMethods overrides
- *     framework defaults before diffing.
- *   - Read failure: surfaces failed without throwing.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -136,10 +124,8 @@ describe('bootstrap/applyMergeMethods', () => {
       settings: {},
       log: (msg) => logs.push(msg),
     });
-    // Under non-TTY the framework stance must be applied (A4 defused)
     assert.equal(result.status, 'patched');
     assert.equal(provider.calls.setMergeMethods.length, 1);
-    // An explicit log line must announce the non-TTY default-apply
     const autoLog = logs.find((m) => /non-TTY/i.test(m));
     assert.ok(autoLog, 'should log a non-TTY auto-apply message');
   });
@@ -157,7 +143,6 @@ describe('bootstrap/applyMergeMethods', () => {
     });
     assert.equal(result.status, 'skipped');
     assert.equal(result.reason, 'hitl-declined');
-    // Decline must be loud: logs must mention the consequence (auto-merge)
     const declineLog = logs.find(
       (m) => /auto.?merge/i.test(m) || /consequence/i.test(m),
     );

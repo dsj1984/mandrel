@@ -1,6 +1,4 @@
-// tests/baselines/driverless-textual-merge.test.js
-//
-// Story #5400 — GitHub never runs the `mandrel-baseline` merge driver (not for
+// GitHub never runs the `mandrel-baseline` merge driver (not for
 // PR mergeability, update-branch, or a merge queue), so two Stories that
 // refresh disjoint baseline rows must merge as plain text. Each case writes a
 // base baseline through the kind's real producer, forks two branches that edit
@@ -40,7 +38,7 @@ const dispatcherBin = path.join(
 );
 
 // A fixture `git init` under a husky hook's GIT_DIR would write into the
-// shared main gitdir (#4580).
+// shared main gitdir.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -113,7 +111,6 @@ function kernelEmitter(kind) {
   };
 }
 
-/** A minimal `.agentrc.json` enabling one gate. */
 function gateConfig(kind, gate) {
   return {
     project: {

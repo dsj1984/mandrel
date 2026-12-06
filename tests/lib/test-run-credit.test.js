@@ -1,7 +1,5 @@
-// tests/lib/test-run-credit.test.js
-//
-// Story #5313 — a green `npm test` in a Story worktree deposits the `test`
-// gate's evidence record close reads. Story #5324 scopes that claim: the
+// A green `npm test` in a Story worktree deposits the `test`
+// gate's evidence record close reads. The
 // deposit fires only where `npm test` routes through mandrel's own runner,
 // which is why the last describe below pins the module's reach to that single
 // call site. The deposit every project can rely on is `evidence-gate.js …
@@ -31,7 +29,6 @@ const REPO = path.resolve('/repo');
 const WORKTREE = path.join(REPO, '.worktrees', 'story-4321');
 const GIT_DIR = path.join(REPO, '.git');
 
-/** A git stub answering the three questions the depositor asks. */
 const gitFor = ({
   branch = 'story-4321',
   sha = 'a'.repeat(40),
@@ -273,7 +270,7 @@ describe('reach — the runner-side deposit is a bonus, not the contract', () =>
     // run-tests.js, so it never reaches this module — no record, and no line
     // on stderr either. That silence is the whole reason `mandrel doctor`
     // carries the `test-credit-path` check and the delivery surfaces name
-    // `evidence-gate.js` instead (Story #5324). If a second caller is ever
+    // `evidence-gate.js` instead. If a second caller is ever
     // added, that reasoning has to be re-checked rather than quietly widened.
     const callers = [];
     const walk = (dir) => {

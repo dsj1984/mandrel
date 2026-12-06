@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/resilience-lens.test.js — Story #5892.
- *
  * Contract tests for the `audit-resilience` lens: a global lens that builds a
  * dependency inventory and follows each failure through its barrier to a
  * human. Registration, the body contract (dimensions, mandatory sections, the

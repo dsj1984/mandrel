@@ -29,7 +29,7 @@ import {
 } from '../../.agents/scripts/lib/validation-evidence.js';
 
 /**
- * Story #5668 — capacity admission. These drive real lockfiles and
+ * Capacity admission. These drive real lockfiles and
  * reservation files in a temp directory; only the clock is faked, so a
  * five-minute wait runs in microseconds.
  */
@@ -572,7 +572,7 @@ describe('suite admission (Story #5668)', () => {
 });
 
 /**
- * Story #5684 — the exclusive drain check used to skip the admission mutex
+ * The exclusive drain check used to skip the admission mutex
  * whenever the reservations directory read empty. A declared run that had
  * passed its legacy-holder check but not yet written its reservation is
  * exactly that state, so both could be admitted. The interleaving is made
@@ -702,7 +702,7 @@ describe('suite admission — exclusive vs mid-admission declared (Story #5684)'
 });
 
 /**
- * Story #5963 — a tiered workload books its slice's tier weight, and a
+ * A tiered workload books its slice's tier weight, and a
  * `backfill` workload may pass earlier declared waiters it provably fits
  * beside while the oldest has waited under the window.
  */

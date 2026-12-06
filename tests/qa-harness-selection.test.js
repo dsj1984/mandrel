@@ -10,7 +10,7 @@ import {
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
- * Story #3296 — scenario-selection resolver for the agent-driven QA harness.
+ * Scenario-selection resolver for the agent-driven QA harness.
  *
  * The harness is invoked with a single selector (feature id, tag expression,
  * or domain) that scopes a sweep to a concrete set of `.feature` scenarios

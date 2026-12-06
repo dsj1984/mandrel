@@ -5,17 +5,11 @@ import {
   canonicalizeBaselinePath,
 } from '../../.agents/scripts/lib/baselines/path-canon.js';
 
-// ---------------------------------------------------------------------------
-// canonicalize-path.test.js — pin every rule in the
-// canonicalizeBaselinePath() pipeline plus idempotency. Story #2192,
-// Epic #2173 (Unified Baseline Refresh Service).
-//
 // The helper is the single funnel that converts raw filesystem paths (as
 // they appear in git diff output or tool reports) into the byte-identical
 // POSIX key shape that the refresh service and gate reader compare against.
 // Every rule it enforces is asserted explicitly so downstream determinism
 // tests can rely on the property without re-proving it.
-// ---------------------------------------------------------------------------
 
 describe('canonicalizeBaselinePath()', () => {
   describe('windows drive-letter stripping', () => {
@@ -88,15 +82,13 @@ describe('canonicalizeBaselinePath()', () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // Story #3695 — worktree-prefix stripping must match canonicalise().
+  // Worktree-prefix stripping must match canonicalise().
   //
   // The strict canonicaliser (used by the per-kind projectRow) strips the
   // `.worktrees/<workspace>/` prefix. The permissive coercer builds the
   // diff-scope `scope.files` membership set, so it MUST strip the prefix too —
   // otherwise a worktree-rooted run can never match a scored row's path
   // against its scope entry and a brand-new file's row is dropped.
-  // -------------------------------------------------------------------------
   describe('worktree-prefix stripping (Story #3695)', () => {
     it("strips a leading '.worktrees/<workspace>/' prefix", () => {
       assert.equal(

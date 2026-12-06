@@ -1,6 +1,4 @@
 /**
- * bootstrap-provisioning.test — Story #3690.
- *
  * Exercises the cold-start provisioning phase (`provisionResources`) and the
  * install-ledger recording phase (`recordLedger`) of the collapsed bootstrap
  * orchestrator through their network-free paths:
@@ -52,8 +50,7 @@ function makeTmpDir() {
 
 // Env with every `GIT_*` variable dropped. Under a husky pre-push from a
 // linked worktree, git exports GIT_DIR pointing at the shared main gitdir —
-// git under that env acts on the MAIN checkout instead of the fixture
-// (#4580).
+// git under that env acts on the MAIN checkout instead of the fixture.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -81,17 +78,14 @@ describe('provisionResources — local git provisioning (no network)', () => {
     const res = await provisionResources(state);
     assert.equal(res.ok, true);
     assert.equal(state.gitInitialized, true);
-    // A real repo with a resolvable HEAD on the requested base branch.
     assert.equal(git(['rev-parse', '--is-inside-work-tree'], dir).status, 0);
     assert.equal(git(['rev-parse', '--verify', 'HEAD'], dir).status, 0);
     assert.equal(git(['branch', '--show-current'], dir).stdout.trim(), 'main');
-    // --skip-github: no remote was wired, nothing was created on GitHub.
     assert.notEqual(git(['remote', 'get-url', 'origin'], dir).status, 0);
   });
 
   it('is idempotent on an already-initialized repo with commits', async () => {
     const dir = makeTmpDir();
-    // Arrange a real repo with one commit.
     await provisionResources({
       projectRoot: dir,
       gitInitialized: false,
@@ -100,7 +94,6 @@ describe('provisionResources — local git provisioning (no network)', () => {
       answers: { ...ANSWERS },
     });
     const headBefore = git(['rev-parse', 'HEAD'], dir).stdout.trim();
-    // Act — re-run on the initialized repo.
     const res = await provisionResources({
       projectRoot: dir,
       gitInitialized: true,
@@ -109,7 +102,6 @@ describe('provisionResources — local git provisioning (no network)', () => {
       answers: { ...ANSWERS },
     });
     assert.equal(res.ok, true);
-    // No second commit was created.
     assert.equal(git(['rev-parse', 'HEAD'], dir).stdout.trim(), headBefore);
   });
 
@@ -141,7 +133,6 @@ describe('provisionResources — local git provisioning (no network)', () => {
     fs.writeFileSync(path.join(dir, '.mcp.json'), '{"servers":{}}\n', 'utf8');
     fs.writeFileSync(path.join(dir, 'README.md'), '# real project\n', 'utf8');
 
-    // Act — the cold-start provisioning phase (git init + initial commit).
     const res = await provisionResources({
       projectRoot: dir,
       gitInitialized: false,
@@ -155,10 +146,8 @@ describe('provisionResources — local git provisioning (no network)', () => {
     // immediately-following `gh repo create --push` cannot leak the secret.
     const tracked = git(['ls-files'], dir).stdout.trim();
     assert.equal(tracked, '', 'initial commit must track zero files');
-    // The secret file is untracked (still present on disk, never committed).
     const status = git(['status', '--porcelain', '--', '.env'], dir).stdout;
     assert.match(status, /^\?\? \.env$/m);
-    // HEAD resolves (the push has a commit to upload).
     assert.equal(git(['rev-parse', '--verify', 'HEAD'], dir).status, 0);
   });
 
@@ -268,7 +257,7 @@ describe('recordLedger — applied phase groups', () => {
     );
   });
 
-  // Story #3895 — the live agentrc phase outcome is recorded as
+  // The live agentrc phase outcome is recorded as
   // `executedAction` so uninstall can distinguish a seeded file from a
   // pre-existing one and never delete operator content.
   it('records executedAction=seeded for .agentrc.json when the install authored it', () => {

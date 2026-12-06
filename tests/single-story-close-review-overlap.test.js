@@ -1,6 +1,5 @@
 /**
- * tests/single-story-close-review-overlap.test.js — Story #5473: the
- * Story-scope review runs concurrently with the close-validation gates.
+ * The Story-scope review runs concurrently with the close-validation gates.
  *
  * Two layers:
  *   - `review-overlap.js` + `runCloseValidationPhase` directly, through their
@@ -47,7 +46,6 @@ const MOVED_SHA = 'ffffeeeeddddccccbbbbaaaa9999888877776666';
 const PR_URL = 'https://github.com/owner/repo/pull/123';
 const CLEAN = { critical: 0, high: 0, medium: 0, suggestion: 0 };
 
-/** A deferred promise: settle it from outside. */
 function deferred() {
   let resolve;
   let reject;
@@ -119,7 +117,6 @@ function recordingProvider() {
   };
 }
 
-/** A review double; `onCall` sees each opts bag. */
 function reviewDouble({ severity = CLEAN, onCall = () => {} } = {}) {
   const calls = [];
   const fn = async (opts) => {
@@ -140,7 +137,6 @@ function reviewDouble({ severity = CLEAN, onCall = () => {} } = {}) {
   return fn;
 }
 
-/** A `writeDepositFn` that records instead of writing; `.deposits` holds them. */
 function depositRecorder() {
   const deposits = [];
   const fn = (deposit) => {
@@ -168,7 +164,6 @@ function overlapArgs(overrides = {}) {
 const sha256 = (text) =>
   createHash('sha256').update(text, 'utf8').digest('hex');
 
-/** A worker deposit for `diffText`, reviewed at `headSha`. */
 function workerDeposit({
   diffText = SAME_DIFF(),
   headSha = PINNED_SHA,
@@ -531,7 +526,7 @@ describe('worker deposit adoption (Story #5480)', () => {
     );
   });
 
-  // Story #5905 AC-4: the digest drops linguist-generated sections, so a
+  // The digest drops linguist-generated sections, so a
   // seat commit that only writes baselines keeps the deposit adoptable.
   it('a commit touching only generated paths keeps the deposit; a reviewed path voids it', async () => {
     const SRC = 'diff --git a/x.js b/x.js\n+const x = 1;\n';
@@ -810,10 +805,6 @@ describe('runCloseValidationPhase onPreGateStepsDone', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// runSingleStoryClose, end to end.
-// ---------------------------------------------------------------------------
-
 let tempRoot;
 beforeEach(() => {
   tempRoot = makeTempDir('mandrel-review-overlap-');
@@ -957,12 +948,11 @@ describe('runSingleStoryClose — review overlaps close-validation', () => {
       events.indexOf('review start') < events.indexOf('gates end'),
       `review overlaps the gates: ${events.join(' → ')}`,
     );
-    // Findings post only after the PR exists, to the PR.
     const [reviewComment] = prComments(recorder);
     assert.ok(reviewComment, 'the held report posts to the PR');
     assert.match(reviewComment.payload.body, new RegExp(PINNED_SHA));
     assert.ok(events.indexOf('gh create') < events.indexOf('gh merge'));
-    // AC-6: the review's own wall time, which overlaps close-validation.
+    // The review's own wall time, which overlaps close-validation.
     const reviewSeconds = terminal.phaseDurations['code-review'];
     assert.equal(typeof reviewSeconds, 'number');
     assert.ok(reviewSeconds >= 0.2, `review wall time ${reviewSeconds}s`);

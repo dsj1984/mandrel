@@ -1,5 +1,5 @@
 /**
- * The shared fast-check run parameters (Story #5424): pinned defaults, and
+ * The shared fast-check run parameters: pinned defaults, and
  * `MANDREL_FC_SEED` / `MANDREL_FC_NUM_RUNS` overriding both without editing a
  * test. A malformed override must fail loudly, never fall back silently.
  */

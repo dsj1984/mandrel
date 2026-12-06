@@ -9,23 +9,14 @@
  * synchronous Bash ceiling, and improvised waiters are buggy in ways that
  * outlive the agent that spawned them.
  *
- * `parallel-tooling.md` Rule 2 has always carried the correct pattern, but
- * it sat outside the worker's reachable closure: `story-worker.md` cited no
- * dispatch guidance at all, and `deliver-story.md` declares `deliver-digest.md`
- * as its only mandatoryRead. This test pins the reachability — the citation
+ * This test pins the reachability — the citation
  * is the durable fix, so a later edit that deletes it fails here rather than
  * silently returning every worker to improvising.
  *
- * ## What this guard is allowed to pin (Story #5284)
+ * ## What this guard is allowed to pin
  *
  * The boot context rides resident in every spawned worker, so every
- * worker-side edit is a rewrite under budget pressure — and this file had
- * grown seven verbatim-phrase assertions against it. That is a guard
- * asserting the *wording* rather than the contract: a rewrite that says the
- * same thing in fewer bytes reds here, which makes a trim unaffordable and
- * this guard the thing that gets deleted. (Story #5340 removed the hard 8 KB
- * ceiling that made the squeeze acute; the cap below stays, because a
- * wording-pinned guard is a bad guard at any size.)
+ * worker-side edit is a rewrite under budget pressure.
  *
  * So the durable claims are tested structurally — the section exists, it
  * cites `parallel-tooling.md` Rule 2, it names background dispatch, and it no
@@ -159,12 +150,6 @@ describe('story-worker carries a reachable long-command dispatch contract', () =
     );
   });
 
-  // Story #5341 removed this suite's worker-side no-credit pin. The claim is
-  // not dropped — it moved to its one home, and the digest assertion at the
-  // bottom of this file ('names the legitimate skip in the credited-full-suite
-  // section') is the same assertion at the new address. Keeping both is the
-  // duplication that made #5324 patch one sentence in two files.
-
   it('routes that verdict through the output, never the exit status', () => {
     const section = creditedRunSection(read(WORKER));
     assertDocMentions(
@@ -195,7 +180,7 @@ describe('story-worker carries a reachable long-command dispatch contract', () =
 });
 
 /**
- * Story #5515 — `agent::closing` means "PR open, merge unconfirmed", and
+ * `agent::closing` means "PR open, merge unconfirmed", and
  * `single-story-close.js` is its only writer. A worker that flips it at
  * hand-off leaves a Story at `closing` with no PR for as long as the
  * orchestrator takes to reach its close. Asserted by omission over the whole
@@ -282,10 +267,6 @@ describe('the bundled delivery read pins the same dispatch shape', () => {
     );
   });
 
-  // Story #5477 moved the situational half (runner shapes, background
-  // dispatch, redraft rounds) to deliver-reference.md § Credited run to keep
-  // the digest inside its budget. § 5 keeps the no-credit outcome and the
-  // output-over-exit-code rule, and must point at the relocated prose.
   it('names the legitimate skip in the credited-full-suite section', () => {
     const src = read(DIGEST);
     const start = src.indexOf('## 5.');
@@ -322,7 +303,7 @@ describe('the bundled delivery read pins the same dispatch shape', () => {
 });
 
 /**
- * Story #5979 — a host that runs unattended stops a background command at its
+ * a host that runs unattended stops a background command at its
  * time limit (30 minutes by default), so every surface that backgrounds a
  * delivery command must name an explicit timeout and reach Rule 2. Asserted
  * structurally; none of this counts toward {@link MAX_EXACT_SENTENCE_PINS}.

@@ -1,7 +1,4 @@
 /**
- * bootstrap-question-pickers.test — Story #3377, repointed at the collapsed
- * orchestrator by Story #3690.
- *
  * Pins the picker wiring on the bootstrap question list:
  *
  *   1. `buildQuestions` attaches a `picker: { list }` to the `repo` and
@@ -48,10 +45,6 @@ function findQuestion(questions, key) {
   return q;
 }
 
-// ---------------------------------------------------------------------------
-// resolveOwnerForPicker
-// ---------------------------------------------------------------------------
-
 describe('resolveOwnerForPicker', () => {
   it('prefers the --owner flag over env and default', () => {
     assert.equal(
@@ -79,10 +72,6 @@ describe('resolveOwnerForPicker', () => {
     assert.equal(resolveOwnerForPicker({ owner: null }, {}, {}), null);
   });
 });
-
-// ---------------------------------------------------------------------------
-// buildQuestions — picker attachment
-// ---------------------------------------------------------------------------
 
 describe('buildQuestions picker attachment', () => {
   it('attaches a repo picker that serves the pre-fetched bare repo names', () => {
@@ -129,10 +118,6 @@ describe('buildQuestions picker attachment', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// buildQuestions — projectNumber default (re-run dedupe, Story #3896)
-// ---------------------------------------------------------------------------
-
 describe('buildQuestions projectNumber default', () => {
   it('uses the stored numeric projectNumber as the default when present', () => {
     const questions = buildQuestions(
@@ -161,10 +146,6 @@ describe('buildQuestions projectNumber default', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Precedence — pickers do not run when values are supplied
-// ---------------------------------------------------------------------------
 
 describe('picker precedence in collectAnswers', () => {
   // A readline stub that fails loudly if any resolver tries to prompt — these
@@ -289,10 +270,6 @@ describe('picker precedence in collectAnswers', () => {
     assert.deepEqual(await resolveFromPicker(ctx), { kind: 'skip' });
   });
 });
-
-// ---------------------------------------------------------------------------
-// buildQuestions — owner/repo required-ness tracks --skip-github
-// ---------------------------------------------------------------------------
 
 describe('buildQuestions owner/repo requiredness under --skip-github', () => {
   const EMPTY = Object.freeze({}); // no inferable defaults (fresh non-git dir)

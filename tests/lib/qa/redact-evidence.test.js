@@ -7,18 +7,11 @@ import {
 } from '../../../.agents/scripts/lib/qa/redact-evidence.js';
 
 /**
- * Story #3717 — evidence redaction pass before persistence.
+ * Evidence redaction pass before persistence.
  *
- * The QA harness (Epic #3686) must scrub secrets and PII from captured
+ * The QA harness must scrub secrets and PII from captured
  * evidence before any disk write or GitHub post, per the security baseline
- * (`.agents/rules/security-baseline.md` § Data Leakage & Logging). These
- * tests pin the four load-bearing behaviours from the Story's acceptance
- * criteria:
- *
- *   1. bearer tokens, session cookies, and email addresses are removed;
- *   2. the pass is idempotent (re-running on redacted text is a no-op);
- *   3. text matching no rule passes through unchanged;
- *   4. the suite exits 0 (asserted by CI running `node --test`).
+ * (`.agents/rules/security-baseline.md` § Data Leakage & Logging).
  */
 
 describe('redactEvidence — secret & PII removal', () => {
@@ -107,13 +100,6 @@ describe('redactEvidence — secret & PII removal', () => {
   });
 });
 
-/**
- * Story #3737 — broaden the rule set to the full security-baseline secret/PII
- * taxonomy: passwords, API keys, credit-card numbers (PANs), and SSNs, on top
- * of the original bearer / cookie / email rules. Each class gets a positive
- * (value scrubbed, placeholder substituted) and a negative (benign look-alike
- * passes through) case.
- */
 describe('redactEvidence — passwords', () => {
   it('scrubs password assignments in =, :, and JSON shapes', () => {
     for (const input of [

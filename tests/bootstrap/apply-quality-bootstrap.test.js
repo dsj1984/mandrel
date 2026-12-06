@@ -1,24 +1,8 @@
 /**
- * apply-quality-bootstrap — Story #4171
- * (refactor(mandrel-update): extract the quality-bootstrap heredoc into a
- * tested script)
- *
- * Exercises the script that replaced Step 3.5's inline `node -e` heredoc. The
- * Story's acceptance criteria are:
- *
- *   1. The script calls `applyQualityBootstrap` and prints the `{ quality }`
- *      JSON envelope.
- *   2. It is idempotent — a second run is a no-op beyond reporting.
- *   3. A unit test exercises the script against the helper, covering the
- *      success path and an idempotent re-run.
- *
  * The composition is tested two ways: against the *real* helper in a tmp
  * project tree (success path + idempotent re-run, asserting on-disk effects),
  * and against an injected stub (asserting the wiring — that the helper is
  * invoked with the project root).
- *
- * Story #5007 retired the second `migrateBaselinesLayout` step, so the
- * envelope no longer carries a `baselines` key.
  */
 
 import assert from 'node:assert/strict';
@@ -51,11 +35,9 @@ describe('applyBootstrapAndMigration — wiring (stubbed helper)', () => {
       },
     });
 
-    // applyQualityBootstrap receives { projectRoot }.
     assert.equal(calls.quality.length, 1);
     assert.deepEqual(calls.quality[0], { projectRoot });
 
-    // Story #5007: the retired baselines migration is gone from the envelope.
     assert.deepEqual(Object.keys(result), ['quality']);
     assert.deepEqual(result.quality, { helper: { action: 'already-present' } });
   });
@@ -105,10 +87,6 @@ describe('applyBootstrapAndMigration — real helper against a tmp project', () 
     assert.ok(result.quality.scripts);
     assert.ok(result.quality.config);
 
-    // Quality bootstrap applied its on-disk effects: the guardrails helper
-    // is present, the pre-commit hook was created, and the npm scripts were
-    // backfilled. (The helper reports `already-present` because the npm
-    // distribution materializes it under `.agents/` ahead of the bootstrap.)
     assert.equal(result.quality.helper.action, 'already-present');
     assert.equal(result.quality.hook.action, 'created');
     assert.equal(result.quality.scripts.action, 'updated');
@@ -134,10 +112,8 @@ describe('applyBootstrapAndMigration — real helper against a tmp project', () 
   });
 
   it('is idempotent — a second run is a no-op beyond reporting and leaves identical on-disk state', () => {
-    // First run lands all effects.
     applyBootstrapAndMigration({ projectRoot: tmpRoot });
 
-    // Snapshot the files the bootstrap writes after the first run.
     const snapshot = () => ({
       hook: fs.readFileSync(path.join(tmpRoot, '.husky', 'pre-commit'), 'utf8'),
       pkg: fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8'),
@@ -147,15 +123,12 @@ describe('applyBootstrapAndMigration — real helper against a tmp project', () 
 
     const second = applyBootstrapAndMigration({ projectRoot: tmpRoot });
 
-    // Every install path reports the idempotent no-op outcome on re-run.
     assert.equal(second.quality.helper.action, 'already-present');
     assert.equal(second.quality.hook.action, 'already-present');
     assert.equal(second.quality.scripts.action, 'no-change');
     assert.equal(second.quality.config.action, 'no-change');
     assert.equal(second.quality.legacyBaselines.action, 'absent');
 
-    // The files are byte-for-byte identical after the second run — the
-    // re-run mutates nothing on disk.
     assert.deepEqual(snapshot(), before);
   });
 });

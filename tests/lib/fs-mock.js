@@ -2,14 +2,10 @@ import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
 
 /**
- * Global filesystem stubbing utility for full memfs sandbox isolation.
- * Safely redirects node:fs and node:fs/promises methods to memfs.
- *
  * @param {import('node:test').TestContext} t - The node:test test context
  * @param {import('memfs').IFs} memfsVol - The memfs volume to use
  */
 export function setupFsMock(t, memfsVol) {
-  // Sync methods
   t.mock.method(fs, 'existsSync', (pathStr) => {
     return memfsVol.existsSync(pathStr);
   });
@@ -30,7 +26,6 @@ export function setupFsMock(t, memfsVol) {
     return memfsVol.accessSync(pathStr, mode);
   });
 
-  // Async methods
   t.mock.method(fsPromises, 'access', async (pathStr, mode) => {
     return memfsVol.promises.access(pathStr, mode);
   });

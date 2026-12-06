@@ -1,20 +1,7 @@
-// tests/baselines/scope.test.js
-//
-// Story #1962 / Task #1970 — Lock the precedence ladder for the unified
+// Lock the precedence ladder for the unified
 // `resolveScope({kind, envScope, envRef})` helper. The check-baselines
 // dispatcher calls it exactly once per gate per run; the wrong precedence
 // here silently changes which ref every gate compares against.
-//
-// Story #4922 — the CLI/operator-override layer (`cliFlags.fullScope`,
-// `cliFlags.changedSinceRef`) and the `cliFlags.changedFiles` → `files`
-// plumbing were removed. Nothing in production ever populated them; only
-// this file did, which is how a shipped `--full-scope` / `--changed-since`
-// contract that `check-baselines.js` never implemented stayed green for
-// nine Stories. The tests below assert the layer is GONE.
-//
-// Story #5382 — the config layer (`configScope` / `configRef`, fed by the
-// never-set `delivery.quality.gateScoping` block) was removed too; the tests
-// that exercised it now assert it is ignored.
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';

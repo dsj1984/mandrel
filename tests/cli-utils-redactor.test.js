@@ -1,6 +1,4 @@
 /**
- * Story #1651 (CWE-209) — redactErrorMessage + parseQuietErrorsFlag
- *
  * Pins the redaction shape so CI logs stop leaking absolute filesystem
  * paths and token-shaped substrings from `throw new Error(...)` envelopes
  * routed through `runAsCli`.
@@ -171,8 +169,6 @@ describe('parseQuietErrorsFlag', () => {
 describe('resolveRepoRoot', () => {
   it('points at the directory that holds .agents/', () => {
     const root = resolveRepoRoot();
-    // Sanity check: the resolver should return an absolute path whose
-    // tail matches the project name and whose .agents subdir exists.
     assert.equal(path.isAbsolute(root), true);
   });
 });

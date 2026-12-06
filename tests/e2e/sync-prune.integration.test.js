@@ -1,7 +1,5 @@
-// tests/e2e/sync-prune.integration.test.js
 /**
- * End-to-end (real-binary) coverage of `mandrel sync`'s copy + prune contract
- * (Story #4123, under Epic #4118 / Story #4046's sync-prune behavior).
+ * End-to-end (real-binary) coverage of `mandrel sync`'s copy + prune contract.
  *
  * Unlike `lib/cli/__tests__/sync.test.js`, which drives `runSync` through
  * injected fakes (in-memory fs, fake package resolver), this suite spawns the
@@ -19,11 +17,6 @@
  *   1. Managed payload files are copied into ./.agents/.
  *   2. A stale managed file (no payload counterpart) is DELETED by prune.
  *   3. A `.agents/local/**` addition — and a `*.local.*` override — SURVIVE.
- *
- * Extended by Story #4534: every file in the generated, never-pruned registry
- * SURVIVES a real sync, and the chain that motivated the registry —
- * bootstrap → sync → `mandrel uninstall` — is proven end to end against the
- * real binaries rather than inferred from the unit fakes.
  */
 
 import assert from 'node:assert/strict';
@@ -72,7 +65,6 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
     );
     assert.match(stdout, /Installed \d+ file\(s\) into \.\/\.agents\//);
 
-    // A top-level and a nested payload file both materialized as real files.
     assert.ok(
       fs.statSync(path.join(consumer.agentsDir, KNOWN_PAYLOAD_FILE)).isFile(),
       `expected ${KNOWN_PAYLOAD_FILE} to be copied into .agents/`,
@@ -112,10 +104,8 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
     fs.writeFileSync(localAddition, '# consumer-owned, must survive\n');
     fs.writeFileSync(localOverride, '# local override, must survive\n');
 
-    // Act: run the real binary.
     const { status, stdout, stderr } = runMandrel(consumer.dir, ['sync']);
 
-    // Assert: clean exit and the prune was reported.
     assert.equal(
       status,
       0,
@@ -123,13 +113,11 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
     );
     assert.match(stdout, /pruned \d+ stale file\(s\)/);
 
-    // (a) The stale managed file is gone.
     assert.ok(
       !fs.existsSync(staleManagedFile),
       'stale managed file should have been pruned',
     );
 
-    // (b) The .agents/local/** addition survived, byte-for-byte.
     assert.ok(
       fs.existsSync(localAddition),
       '.agents/local/** addition must survive sync',
@@ -139,13 +127,11 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
       '# consumer-owned, must survive\n',
     );
 
-    // (c) The *.local.* override survived.
     assert.ok(
       fs.existsSync(localOverride),
       'top-level *.local.* override must survive sync',
     );
 
-    // And the real payload still landed alongside the survivors.
     assert.ok(
       fs.existsSync(path.join(consumer.agentsDir, KNOWN_PAYLOAD_FILE)),
       'payload file must still be copied during the prune run',
@@ -153,8 +139,6 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
   });
 
   it('--dry-run plans the prune without writing or deleting anything', () => {
-    // Seed a stale file; the dry run must report it as prunable but leave it
-    // on disk (and create no .agents/ materialization).
     const staleManagedFile = path.join(
       consumer.agentsDir,
       'rules',
@@ -176,12 +160,10 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
     assert.match(stdout, /Dry run:/);
     assert.match(stdout, /would prune .*phantom-stale-rule\.md/);
 
-    // Nothing was written: the known payload file was NOT materialized…
     assert.ok(
       !fs.existsSync(path.join(consumer.agentsDir, KNOWN_PAYLOAD_FILE)),
       'dry-run must not copy payload files',
     );
-    // …and the stale file was NOT deleted.
     assert.ok(
       fs.existsSync(staleManagedFile),
       'dry-run must not prune the stale file',
@@ -273,8 +255,6 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
     const ledgerPath = path.join(consumer.agentsDir, '.install-manifest.json');
     const gitignorePath = path.join(consumer.dir, '.gitignore');
 
-    // Arrange: a .gitignore carrying the block a real bootstrap would have
-    // merged in, plus the ledger recording that mutation.
     const mandrelBlock = GITIGNORE_BLOCKS.mcp.block;
     fs.writeFileSync(gitignorePath, `node_modules/\n${mandrelBlock}`);
     fs.mkdirSync(consumer.agentsDir, { recursive: true });
@@ -300,14 +280,11 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
       )}\n`,
     );
 
-    // Act 1: sync — the step that used to destroy the ledger.
     const sync = runMandrel(consumer.dir, ['sync']);
     assert.equal(sync.status, 0, `sync failed: ${sync.stderr}`);
 
-    // Act 2: uninstall — must find the ledger sync just ran over.
     const uninstall = runMandrel(consumer.dir, ['uninstall']);
 
-    // Assert: the exact failure signature of the bug is absent.
     assert.doesNotMatch(
       uninstall.stdout,
       /No install ledger found/,
@@ -315,7 +292,6 @@ describe('mandrel sync — real-binary copy + prune (e2e)', () => {
     );
     assert.equal(uninstall.status, 0, `uninstall failed: ${uninstall.stderr}`);
 
-    // …and the recorded mutation was actually reversed, not merely reported.
     assert.match(uninstall.stdout, /reverted\s+\.gitignore/);
     const gitignoreAfter = fs.readFileSync(gitignorePath, 'utf8');
     assert.doesNotMatch(

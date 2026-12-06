@@ -1,4 +1,3 @@
-// tests/e2e/init-interactive.integration.test.js
 /**
  * PTY-backed interactive regression guard for `mandrel init` (Story #4124,
  * under Epic #4118). Closes the blind spot every seam-mocked `init` test has:
@@ -98,8 +97,6 @@ const TEST_TIMEOUT_MS = 30000;
 function makeSeededConsumer() {
   const consumer = makeTempConsumer({ prefix: 'mandrel-init-pty-' });
   fs.mkdirSync(consumer.agentsDir, { recursive: true });
-  // A marker so `.agents/` is a non-empty real directory; `planInit` only
-  // probes existence, but a present file keeps the seed unambiguous.
   fs.writeFileSync(
     path.join(consumer.agentsDir, '.seeded'),
     '# pre-seeded so init skips cold-start install\n',
@@ -168,7 +165,6 @@ describe('mandrel init — PTY-backed interactive prompt (#4106 regression, e2e)
     timeout: TEST_TIMEOUT_MS,
     skip: PTY_SKIP,
   }, async () => {
-    // Arrange + Act: drive the real binary under a PTY, answering "n\r".
     const result = await runMandrelPTY(consumer.dir, ['init'], {
       input: 'n\r',
       timeoutMs: 15000,
@@ -194,7 +190,6 @@ describe('mandrel init — PTY-backed interactive prompt (#4106 regression, e2e)
     timeout: TEST_TIMEOUT_MS,
     skip: PTY_SKIP,
   }, async () => {
-    // Arrange + Act.
     const result = await runMandrelPTY(consumer.dir, ['init'], {
       input: 'n\r',
       timeoutMs: 15000,
@@ -209,7 +204,6 @@ describe('mandrel init — PTY-backed interactive prompt (#4106 regression, e2e)
         `Captured output:\n${result.output}`,
     );
 
-    // Sanity: the prompt was emitted at all (the prompt path ran).
     assert.ok(
       result.output.includes(PROMPT_NEEDLE),
       `expected the "[Y/n]" prompt to be written; the prompt path may not ` +
@@ -217,12 +211,6 @@ describe('mandrel init — PTY-backed interactive prompt (#4106 regression, e2e)
         `Captured output:\n${JSON.stringify(result.output)}`,
     );
 
-    // Assert (the load-bearing #4106 "prompt not erased" guard): the readline
-    // terminal-mode erase escape (`\x1b[1G\x1b[0J`) is ABSENT. In terminal
-    // mode that sequence wipes the prompt line; with the `terminal: false`
-    // fix readline emits no such escape. Asserting on the escape — not on the
-    // prompt bytes, which are present in the raw stream regardless — is what
-    // makes this catch the regression (see ERASE_DISPLAY_SEQUENCE).
     assert.ok(
       !result.output.includes(ERASE_DISPLAY_SEQUENCE),
       `readline emitted a column-1 + erase-to-end-of-display escape that ` +
@@ -231,8 +219,6 @@ describe('mandrel init — PTY-backed interactive prompt (#4106 regression, e2e)
         `Captured output:\n${JSON.stringify(result.output)}`,
     );
 
-    // And the decline branch actually ran (the answer was read, then routed
-    // to files-only), proving the prompt round-trip completed end to end.
     assert.ok(
       result.output.includes(FILES_ONLY_NEEDLE),
       `expected the files-only hint after answering "n"; the confirm answer ` +

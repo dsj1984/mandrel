@@ -17,19 +17,6 @@ import {
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
- * Unit coverage for the arch-cycle ratchet gate (Story #3991).
- *
- * Modeled on the sibling `check-dead-exports.test.js`: exercise the pure
- * helpers directly, then drive `runCli` end-to-end against tmpdir fixture
- * graphs — acyclic passes, new cycle fails, allowlisted cycle passes, and
- * normalization is rotation-stable.
- */
-
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
-/**
  * Materialize a fixture project under a fresh tmpdir.
  * `modules` maps relative module paths to arrays of relative import specs.
  * Returns `{ cwd, root }` where `root` is the scanned scripts dir.
@@ -91,10 +78,6 @@ function makeMultiRootFixture(modules, { cycles } = {}) {
   return { cwd };
 }
 
-// ---------------------------------------------------------------------------
-// parseArgv
-// ---------------------------------------------------------------------------
-
 test('parseArgv: returns defaults when no flags supplied', () => {
   const out = parseArgv([]);
   assert.equal(out.baselinePath, null);
@@ -115,10 +98,6 @@ test('parseArgv: --baseline without a value falls back to null', () => {
   assert.equal(out.baselinePath, null);
   assert.equal(out.json, true);
 });
-
-// ---------------------------------------------------------------------------
-// normalizeCycle (rotation stability)
-// ---------------------------------------------------------------------------
 
 test('normalizeCycle: rotates to the lexicographically-smallest member', () => {
   assert.deepEqual(normalizeCycle(['c.js', 'a.js', 'b.js']), [
@@ -141,10 +120,6 @@ test('normalizeCycle: every rotation of the same cycle normalizes identically', 
 test('normalizeCycle: empty cycle returns empty', () => {
   assert.deepEqual(normalizeCycle([]), []);
 });
-
-// ---------------------------------------------------------------------------
-// collectJsFiles / buildGraph / findCycles
-// ---------------------------------------------------------------------------
 
 test('collectJsFiles: walks recursively, skips node_modules and non-js', () => {
   const { root } = makeFixture({
@@ -200,10 +175,6 @@ test('findCycles: detects a longer cycle and dedupes by normalized identity', ()
   assert.deepEqual(findCycles(graph), [['a.js', 'b.js', 'c.js']]);
 });
 
-// ---------------------------------------------------------------------------
-// loadBaseline / diffCycles / renderDiff
-// ---------------------------------------------------------------------------
-
 test('loadBaseline: returns null for missing or unparseable files', () => {
   const dir = makeTempDir('arch-base-');
   assert.equal(loadBaseline(path.join(dir, 'nope.json')), null);
@@ -243,10 +214,6 @@ test('renderDiff: clean diff renders ok summary only', () => {
   const out = renderDiff({ added: [], removed: [] });
   assert.match(out, /added=0 removed=0 \(ok\)/);
 });
-
-// ---------------------------------------------------------------------------
-// runCli end-to-end against tmpdir fixtures
-// ---------------------------------------------------------------------------
 
 test('runCli: acyclic fixture graph passes (exit 0)', async () => {
   const { cwd } = makeFixture(
@@ -359,10 +326,6 @@ test('runCli: throws when the scan root does not exist', async () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Multi-root (distributed-surface) scan — cross-root cycle detection (#4071)
-// ---------------------------------------------------------------------------
-
 test('DEFAULT_ROOTS spans the distributed surface (.agents/scripts, bin, lib)', () => {
   assert.deepEqual(DEFAULT_ROOTS, [
     path.join('.agents', 'scripts'),
@@ -447,8 +410,6 @@ test('runCli: explicit --root keeps the single-root contract (no cross-root edge
 });
 
 test('runCli: default scan tolerates a missing optional root', async () => {
-  // Only one of the default roots is materialized; the scan proceeds over the
-  // present root(s) rather than throwing.
   const cwd = makeTempDir('arch-partial-');
   fs.mkdirSync(path.join(cwd, '.agents', 'scripts'), { recursive: true });
   fs.writeFileSync(

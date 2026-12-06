@@ -1,9 +1,6 @@
 /**
- * prompt-resolvers.test — Story #2459 / Task #2470
- *
  * Exercises each `resolveFrom*` helper in isolation. The resolvers are a
- * priority-ordered chain (`RESOLVERS`) that replaces the seven-`continue`
- * loop the previous `collectAnswers` implementation carried. Each helper
+ * priority-ordered chain (`RESOLVERS`). Each helper
  * returns one of three outcomes:
  *
  *   { kind: 'value', value }  — accepted this answer
@@ -129,7 +126,6 @@ describe('resolveFromSilent', () => {
 });
 
 describe('resolveInteractive', () => {
-  /** Build a fake readline interface backed by a scripted list of answers. */
   function makeRl(scriptedAnswers) {
     const queue = [...scriptedAnswers];
     return {
@@ -245,7 +241,7 @@ describe('resolveAssumeYes', () => {
 
 describe('RESOLVERS priority order', () => {
   it('is a frozen array: the explicit skip, then the six resolvers in order', () => {
-    // Story #5584 — a module-private explicit-skip resolver runs first.
+    // A module-private explicit-skip resolver runs first.
     assert.equal(RESOLVERS.length, 7);
     assert.equal(RESOLVERS[0].name, 'resolveExplicitSkip');
     assert.equal(RESOLVERS[1], resolveFromFlag);

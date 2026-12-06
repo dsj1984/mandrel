@@ -144,7 +144,7 @@ test('contract: mixed open+closed store prefers the open match', async () => {
 
 // --- Shared entrypoint: audit-to-stories AND qa-explore route through routeFinding ---
 //
-// These tests prove the F1 hard-cutover invariant for Story #3720: an
+// These tests prove an
 // audit-to-stories-shaped finding and a qa-explore-shaped finding both
 // resolve through the SAME routeFinding entrypoint after each producer's
 // native shape is projected onto the canonical identity. There is no
@@ -248,7 +248,7 @@ test('contract: both producers share the closed-Issue regression route', async (
 
 /**
  * Fingerprints captured from the implementation as it stood BEFORE the severity
- * normalisation landed (`git show main:…/route-finding.js`, Story #4877). Any
+ * normalisation landed. Any
  * future change that moves one of these shas has re-minted a filed finding's
  * identity, and every Issue whose footer carries the old sha stops matching.
  *

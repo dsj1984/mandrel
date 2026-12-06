@@ -1,12 +1,11 @@
-// tests/lib/transpile-degradation.test.js
 /**
  * Verifies graceful degradation when TypeScript is absent (B4).
  *
  * With no resolvable compiler `transpileIfNeeded` returns a compiler-missing
  * outcome (never throws); the child-process path is transpile-consumer-resolution.
  *
- * `resolveTsTranspilerVersion` degrades on a **different** input (Story
- * #5109): it never evaluates the compiler at all, it resolves and reads the
+ * `resolveTsTranspilerVersion` degrades on a **different** input: it never
+ * evaluates the compiler at all, it resolves and reads the
  * package manifest, so its `'0.0.0'` sentinel is reached when the *manifest*
  * cannot be resolved or parsed. The doubles below model that resolution, not
  * the old `loadTypeScript()` call — a double that mirrors an implementation
@@ -27,10 +26,6 @@ const TRANSPILE_PATH = path.resolve(
   '../../.agents/scripts/lib/transpile.js',
 );
 
-// ---------------------------------------------------------------------------
-// Real module behaviour (TS is present in this repo as a dev dep)
-// ---------------------------------------------------------------------------
-
 describe('transpile.js — real TS present', () => {
   it('transpileIfNeeded returns the original source for .js files (no-op)', async () => {
     const { transpileIfNeeded } = await import(
@@ -49,7 +44,6 @@ describe('transpile.js — real TS present', () => {
     const result = transpileIfNeeded('foo.ts', tsSrc);
     assert.notEqual(result, null, 'must produce output when TS is present');
     assert.ok(typeof result === 'string', 'output must be a string');
-    // Type annotation should be stripped
     assert.doesNotMatch(result, /: number/, 'type annotation must be stripped');
   });
 
@@ -85,12 +79,6 @@ describe('transpile.js — real TS present', () => {
     assert.equal(resolveTsTranspilerVersion(), manifest.version);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Graceful degradation when TS is absent
-//
-// Exercised through the public seams; the module already holds a compiler.
-// ---------------------------------------------------------------------------
 
 describe('transpile.js — TS-absent degradation (simulated)', () => {
   it('resolveTsTranspilerVersion returns "0.0.0" when the manifest is unresolvable', () => {

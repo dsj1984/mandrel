@@ -1,8 +1,3 @@
-// tests/scripts/check-comment-policy.test.js
-//
-// The comment policy ratchets: the literal-aware scanner, the provenance lint,
-// the ratio ceiling, and the comment-only assertion against a git ref.
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -39,7 +34,6 @@ const CLI = path.resolve(
   'check-comment-policy.js',
 );
 
-/** Run git in `cwd`, failing the test on a non-zero exit. */
 function git(cwd, ...args) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -68,7 +62,6 @@ function fixtureRepo(files, branch = 'main') {
   return root;
 }
 
-/** Commit `files` on a new `feature` branch cut from the fixture's HEAD. */
 function onBranch(root, files) {
   git(root, 'checkout', '-q', '-b', 'feature');
   writeFiles(root, files);
@@ -76,7 +69,6 @@ function onBranch(root, files) {
   git(root, 'commit', '-q', '--no-verify', '-m', 'change');
 }
 
-/** The scanned surface's comment ratio in `root`'s working tree. */
 function ratioOf(root) {
   let comment = 0;
   let total = 0;

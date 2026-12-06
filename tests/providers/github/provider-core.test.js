@@ -3,17 +3,13 @@
  *
  * Tests GitHubProvider construction (ITicketingProvider inheritance, config
  * storage, token resolution) and the cross-cutting REST/GraphQL error surface
- * with a mocked gh-exec facade — no live API calls. Split from the former
- * root monolith `tests/providers-github.test.js` (Story #4084).
+ * with a mocked gh-exec facade — no live API calls.
  */
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { createTestProvider, ITicketingProvider, makeGh } from './_helpers.js';
 
-// ---------------------------------------------------------------------------
-// Basic construction
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — construction', () => {
   it('extends ITicketingProvider', () => {
     const provider = createTestProvider();
@@ -34,9 +30,6 @@ describe('GitHubProvider — construction', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Error handling
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — error handling', () => {
   let originalFetch;
 
@@ -70,15 +63,12 @@ describe('GitHubProvider — error handling', () => {
   });
 
   it('error message carries the failing argv for gh-exec failures', async () => {
-    // 422 (not retried) is a deterministic terminal failure under the new
-    // gh-exec error surface. The argv is captured on the thrown error via
-    // gh-exec's classify() path.
+    // 422 (not retried) is a deterministic terminal failure.
     const gh = makeGh({
       'GET /issues/1': { status: 422, json: { message: 'validation failed' } },
     });
     const provider = createTestProvider({ gh });
     await assert.rejects(provider.getEpic(1), (err) => {
-      // The argv shape includes the endpoint path.
       return /code 422/.test(err.message);
     });
   });
@@ -93,7 +83,6 @@ describe('GitHubProvider — error handling', () => {
     const provider = createTestProvider({ gh });
     const result = await provider.graphql('query { viewer { login } }');
     assert.strictEqual(result.viewer.login, 'tester');
-    // Verify argv routes through `gh api -X POST graphql`.
     const call = gh.__exec.calls[0];
     assert.strictEqual(call.args[0], 'api');
     assert.strictEqual(call.args[2], 'POST');

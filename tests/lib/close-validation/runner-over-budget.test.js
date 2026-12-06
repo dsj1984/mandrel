@@ -1,5 +1,5 @@
 /**
- * Story #5949 — a capture script that exits 76 declares its slice over this
+ * A capture script that exits 76 declares its slice over this
  * host's budget. Under `coverage.onOverBudget: "defer-to-ci"` close records
  * the capture as deferred, skips every gate that reads the artifact it never
  * wrote and says so in the envelope and the PR body; under the default
@@ -162,7 +162,6 @@ describe('runCloseValidation — exit 76', () => {
   });
 });
 
-// Story #5961 — a `test` gate's exit 76, in any form, settles by the same policy.
 describe('runCloseValidation — a `test` gate exit 76 (Story #5961)', () => {
   const TEST_FORMS = {
     full: { name: 'test', cmd: 'npm', args: ['test'] },

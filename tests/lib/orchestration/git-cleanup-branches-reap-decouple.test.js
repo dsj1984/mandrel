@@ -1,11 +1,7 @@
-// tests/lib/orchestration/git-cleanup-branches-reap-decouple.test.js
-//
-// Story #3598 — the branches phase must not strand an already-merged
+// The branches phase must not strand an already-merged
 // local ref when worktree removal fails (Windows file lock). Ref reap is
 // decoupled from worktree reap; lock-class removal failures degrade to a
 // non-fatal deferred pending-cleanup handoff instead of a hard failure.
-//
-// Run: node --test tests/lib/orchestration/git-cleanup-branches-reap-decouple.test.js
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -60,7 +56,6 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
       candidates: [mergedCandidate()],
       cwd: '/repo',
       remote: false,
-      // Worktree removal fails with a Windows lock-class error.
       removeWorktreeFn: () => ({
         ok: false,
         dirty: true,
@@ -76,7 +71,6 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
       logger: SILENT_LOGGER,
     });
 
-    // The ref was deleted despite the worktree removal failing.
     assert.deepEqual(deleted, ['story-1285']);
     assert.equal(out.local.length, 1);
     assert.equal(out.local[0].ok, true);
@@ -167,7 +161,6 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
       candidates: [mergedCandidate()],
       cwd: '/repo',
       remote: false,
-      // Not a lock-class error: a genuine git problem.
       removeWorktreeFn: () => ({
         ok: false,
         dirty: true,
@@ -180,7 +173,6 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
       logger: SILENT_LOGGER,
     });
 
-    // Ref is still reaped (decoupled), but the worktree failure is hard.
     assert.equal(out.local.length, 1);
     assert.equal(out.local[0].ok, true);
     assert.equal(out.ok, false);

@@ -12,26 +12,9 @@ import {
 import { serialize as serializeStoryBody } from '../../../.agents/scripts/lib/story-body/story-body.js';
 
 /**
- * Cross-Story path-conflict & implicit-dependency findings (Story #2296).
- *
- * Acceptance scenarios drawn from the Story body:
- *
- *   (a) two Stories writing the same path in the same wave → shared-editor finding
- *   (b) two Stories writing the same path in serial waves   → no finding
- *   (c) consumer Story has transitive depends_on to producer → no finding
- *   (d) flag upgrade path rejects on finding                → severity 'hard' + errors[] populated
- *
- * Story #5332 retired the `implicit-cross-story-dep` and
- * `missing-bdd-scaffold` advisories — both substring-matched a producer path
- * inside a consumer's `acceptance[]` / `verify[]` prose — leaving
- * `shared-editor` as the one conflict kind.
- *
- * 2-tier (Epic #3238): each Story is its own implementation unit and
- * carries the `body` (goal / changes / acceptance / verify) that the
- * conflict pass scans, plus the top-level `acceptance[]` + `verify[]`
- * inline contract the validator requires. The conflict pass is exercised
- * through `validateAndNormalizeTickets` end-to-end so the integration
- * surface (findings + errors stitched onto the array) is also covered.
+ * The conflict pass is exercised through `validateAndNormalizeTickets`
+ * end-to-end so the integration surface (findings + errors stitched onto the
+ * array) is also covered.
  */
 
 function makeStory(slug, body = {}, extras = {}) {
@@ -51,10 +34,6 @@ function makeStory(slug, body = {}, extras = {}) {
     ...extras,
   };
 }
-
-// ---------------------------------------------------------------------------
-// (a) — shared-editor: same path, concurrent Stories
-// ---------------------------------------------------------------------------
 
 test('emits shared-editor finding when two Stories in the same wave write the same path', () => {
   const tickets = [
@@ -84,10 +63,6 @@ test('emits shared-editor finding when two Stories in the same wave write the sa
   assert.deepEqual(result.errors, []);
 });
 
-// ---------------------------------------------------------------------------
-// (b) — shared-editor suppressed when a depends_on chain serialises the Stories
-// ---------------------------------------------------------------------------
-
 test('does not emit shared-editor finding when depends_on serialises the writers', () => {
   const tickets = [
     makeStory('s-a', {
@@ -116,10 +91,6 @@ test('does not emit shared-editor finding when depends_on serialises the writers
   assert.deepEqual(shared, []);
 });
 
-// ---------------------------------------------------------------------------
-// No overlap, no finding
-// ---------------------------------------------------------------------------
-
 test('emits no conflict findings on a spec with non-overlapping paths', () => {
   const tickets = [
     makeStory('s-a', {
@@ -133,10 +104,6 @@ test('emits no conflict findings on a spec with non-overlapping paths', () => {
   const conflict = result.findings.filter((f) => f.kind === 'shared-editor');
   assert.deepEqual(conflict, []);
 });
-
-// ---------------------------------------------------------------------------
-// Producer-set wave detection — three concurrent writers all surface
-// ---------------------------------------------------------------------------
 
 test('shared-editor cluster surfaces every concurrent writer of the path', () => {
   const tickets = [
@@ -156,10 +123,6 @@ test('shared-editor cluster surfaces every concurrent writer of the path', () =>
   assert.deepEqual(shared[0].storySlugs, ['s-a', 's-b', 's-c']);
 });
 
-// ---------------------------------------------------------------------------
-// Pure-function unit coverage on the internal helpers
-// ---------------------------------------------------------------------------
-
 test('inSameWave: true only when neither story reaches the other', () => {
   const { inSameWave } = _internal;
   const reach = new Map([
@@ -177,12 +140,6 @@ test('computeConflictFindings: empty inputs return empty findings', () => {
   assert.deepEqual(computeConflictFindings({}), []);
   assert.deepEqual(computeConflictFindings({ stories: [] }), []);
 });
-
-// ---------------------------------------------------------------------------
-// 2-tier guard: a Story missing its inline acceptance contract is rejected
-// before the conflict pass runs (Epic #3238; narrowed to acceptance-only by
-// Story #5342).
-// ---------------------------------------------------------------------------
 
 test('rejects a Story that lacks an inline acceptance contract', () => {
   const tickets = [
@@ -218,7 +175,7 @@ test('renderHardConflictError: produces a remediation hint per finding kind', ()
   assert.match(shared, /Shared-editor conflict/);
   assert.match(shared, /depends_on/);
 
-  // Story #5332: `shared-editor` is the only kind with a bespoke line. Any
+  // `shared-editor` is the only kind with a bespoke line. Any
   // other kind renders its own `message`, so the soft surface stays legible
   // without this module knowing every pass's shape.
   const other = renderHardConflictError({
@@ -362,18 +319,6 @@ test('collectStoryProducerPaths: object-form writes only, dropping reads', () =>
   ]);
 });
 
-// ---------------------------------------------------------------------------
-// Canonical serialized STRING body — production shape (Story #4271)
-//
-// The decomposer mandates `body` as a serialized markdown string, but the
-// conflict passes (`indexAssumptionEntries`, the sibling-create scan in
-// `computeRegistryFindings`, and the advisories Story #5332 retired)
-// historically read `story.body` only when it was already an object — so on
-// the production string shape they emitted nothing. `computeConflictFindings`
-// now normalizes every body up front, so these fixtures exercise the
-// canonical string shape at parity with the object-body cases above.
-// ---------------------------------------------------------------------------
-
 /**
  * Build a Story whose `body` is the canonical serialized **string** the
  * decomposer emits, with the authoritative top-level `acceptance[]` /
@@ -454,7 +399,7 @@ test('string body: a depends_on chain still serialises string-body writers (no s
 });
 
 // ---------------------------------------------------------------------------
-// Post-assembly re-run (Story #5045)
+// Post-assembly re-run
 //
 // `validateTickets` runs over the raw `stories.json` payload, before assembly
 // serializes the bodies persist actually posts. `computeAssembledConflictFindings`
@@ -499,24 +444,6 @@ test('computeAssembledConflictFindings is total on absent and malformed input', 
   );
 });
 
-// ---------------------------------------------------------------------------
-// One conflict-policy resolver, two passes (Story #5045 follow-up)
-//
-// The raw pass (`validateTickets`) and the assembled pass
-// (`computeAssembledConflictFindings`) each resolved `planning.*` through a
-// private copy, and the copies drifted: `failOnMissingBddScaffold` reached
-// only the assembled pass; `crossCuttingRegistries` (and the fan-out knobs)
-// only the raw one. Both passes now share `resolveConflictPolicy`; these
-// tests pin one previously-missing knob to each side so a re-split of the
-// resolver fails here before it ships.
-// ---------------------------------------------------------------------------
-
-/**
- * A Story carrying the full inline contract `validateTickets` requires
- * (top-level `acceptance[]` / `verify[]` plus the serialized body), so the
- * same fixture drives the raw pass directly and the assembled pass via
- * `{ slug, title, body }`.
- */
 function contractedStory(slug, { changes, verify }) {
   const acceptance = [`${slug} lands observably`];
   return {

@@ -1,14 +1,3 @@
-/**
- * limits-override.test.js — regression test for limits override resolution.
- *
- * Story #4163 collapsed the never-overridden `planning.maxTickets` operator
- * knob to a framework constant, and Story #5312 deleted the constant itself:
- * the reviewability budget never fired on a real plan. The knob stays gone
- * from the AJV schema, so a config that still declares it fails the
- * load-time validation gate; and `getLimits` neither reads nor returns it.
- * This regression test pins both halves of that contract.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { beforeEach, describe, it } from 'node:test';
@@ -62,7 +51,6 @@ describe('limits-override regression — maxTickets is gone (Story #4163 → #53
       PROJECT_ROOT,
       '.worktrees/story-4163-fixture-constant',
     );
-    // A valid (knob-free) config resolves a limits surface with no budget.
     writeFixture(root, { navigation: { routeGlobs: ['pages/**'] } });
 
     const resolved = resolveConfig({ bustCache: true, cwd: root });

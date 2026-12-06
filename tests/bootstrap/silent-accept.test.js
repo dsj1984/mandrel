@@ -1,6 +1,4 @@
 /**
- * silent-accept.test — Story #2121
- *
  * Exercises `resolveSilentAccept` from bootstrap.js: which keys can be
  * auto-accepted from inferred git defaults without prompting.
  */
@@ -74,7 +72,7 @@ describe('resolveSilentAccept', () => {
   });
 });
 
-// Story #5584 — a non-interactive run never creates a board from the repo name.
+// a non-interactive run never creates a board from the repo name.
 describe('buildQuestions projectNumber default', () => {
   const projectQ = (defaults, flags, opts) =>
     buildQuestions(defaults, flags, {}, {}, opts).find(

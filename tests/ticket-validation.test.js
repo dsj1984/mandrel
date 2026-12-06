@@ -4,7 +4,7 @@ import { validateAndNormalizeTickets } from '../.agents/scripts/lib/orchestratio
 import { serialize } from '../.agents/scripts/lib/story-body/story-body.js';
 
 /**
- * 2-tier ticket hierarchy (Story #4041): the backlog is a flat Story
+ * 2-tier ticket hierarchy: the backlog is a flat Story
  * array attached directly to the Epic, with every Story carrying its own
  * inline `acceptance[]` + `verify[]` contract. There is no Feature or
  * Task tier.
@@ -55,8 +55,6 @@ test('ticket-validator: fails on duplicate slug', () => {
 
 test('ticket-validator: fails when a Story lacks an inline acceptance contract', () => {
   // A Story with no top-level acceptance[] carries no observable criterion.
-  // With the Task tier removed, such a Story is unimplementable and is
-  // rejected outright.
   const tickets = [
     {
       slug: 'S1',
@@ -73,8 +71,6 @@ test('ticket-validator: fails when a Story lacks an inline acceptance contract',
 });
 
 test('ticket-validator: accepts a 2-tier Story (inline acceptance + verify)', () => {
-  // The canonical 2-tier Story carries inline acceptance + verify and is
-  // the implementation unit itself.
   const tickets = [
     makeStory('S1', {
       title: '2-tier story',
@@ -82,7 +78,6 @@ test('ticket-validator: accepts a 2-tier Story (inline acceptance + verify)', ()
       acceptance: ['Observable criterion is met.'],
       verify: ['node --test tests/foo.test.js'],
     }),
-    // Second well-formed Story.
     makeStory('S2', {
       title: '2-tier story sibling',
       labels: ['complexity::fast'],
@@ -95,7 +90,7 @@ test('ticket-validator: accepts a 2-tier Story (inline acceptance + verify)', ()
 });
 
 test('ticket-validator: an empty acceptance[] does not satisfy the contract', () => {
-  // Story #5342 narrowed the invariant: an empty `acceptance[]` is still a
+  // An empty `acceptance[]` is still a
   // refusal, and an empty `verify[]` is a warning the dry-run lists.
   const tickets = [
     {
@@ -113,7 +108,7 @@ test('ticket-validator: an empty acceptance[] does not satisfy the contract', ()
     /lack an inline acceptance contract/,
   );
   // A Story with only `acceptance` (no `verify`) is warned about, not
-  // refused — the deliverer picks the commands (Story #5342).
+  // refused — the deliverer picks the commands.
   const onlyAcceptance = [
     {
       slug: 'S1',
@@ -237,8 +232,6 @@ test('ticket-validator: shared probe cache — each path probed once across both
     gitRunner,
   });
 
-  // Each unique path should be probed at most once, even though two
-  // validators both inspect the same path.
   const uniqueCalls = [...new Set(probeCalls)];
   assert.deepEqual(
     uniqueCalls,
@@ -248,14 +241,13 @@ test('ticket-validator: shared probe cache — each path probed once across both
 });
 
 /**
- * Story #4541 — the canonical authoring shape is a **serialized string
+ * The canonical authoring shape is a **serialized string
  * body** with `acceptance[]` at the ticket's **top level**. Two gates read
  * the body only, so on every real plan they scanned nothing and passed
  * vacuously. These tests drive that exact shape rather than mirroring the
  * criteria into both places (which is what hid the defect).
  */
 
-/** Build a Story in the canonical shape: string body, top-level contract. */
 function canonicalStory(slug, { acceptance, body }) {
   return {
     slug,
@@ -278,9 +270,6 @@ function canonicalStory(slug, { acceptance, body }) {
 }
 
 test('acceptance items no longer carry a subject-prefix gate (Story #5342)', () => {
-  // The validator's `validateAcceptanceSubjectPrefix` scan is deleted: the
-  // `commit-msg` hook and `normalize-pr-title.js` are what actually stop a
-  // non-Conventional-Commits subject, so a Story quoting one persists.
   assert.doesNotThrow(() =>
     validateAndNormalizeTickets([
       canonicalStory('S1', {

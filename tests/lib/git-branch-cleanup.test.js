@@ -1,8 +1,3 @@
-/**
- * git-branch-cleanup — local + remote deletion helpers with idempotent
- * "branch not found" handling.
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { after, describe, it } from 'node:test';
@@ -18,11 +13,6 @@ after(() => {
   __setGitRunners(execFileSync, spawnSync);
 });
 
-/**
- * Install a scripted spawn mock that returns `results[callIndex]` on each
- * call and records the args. Fails if the suite runs more git calls than
- * scripted results.
- */
 function installScriptedSpawn(results) {
   const calls = [];
   __setGitRunners(

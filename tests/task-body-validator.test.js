@@ -1,18 +1,3 @@
-/**
- * Schema validation tests for the structured Story body (2-tier world).
- *
- *   - rejects each empty-section variant (changes / acceptance / verify);
- *   - rejects bullets that name no path-shaped token;
- *   - rejects vague verbs without a named target;
- *   - accepts any verify[] command (Story #5312 deleted the tier suffix);
- *   - skips legacy string / undefined bodies (only structured object
- *     bodies are inspected).
- *
- * Story-typed fixtures are used throughout this file; under the 2-tier
- * hierarchy (Epic → Story) only `type: 'story'` tickets carry
- * structured bodies the validator inspects.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -153,8 +138,6 @@ describe('collectTaskBodyErrors — body routing (Story #3906)', () => {
   });
 
   it('validates Story tickets with structured (object) bodies (2-tier)', () => {
-    // Under the 2-tier hierarchy Stories carry the implementation scope inline.
-    // A Story with a structured body that violates the schema IS an error.
     const tickets = [
       { slug: 's1', type: 'story', title: 'S', body: { weird: true } },
     ];
@@ -166,9 +149,6 @@ describe('collectTaskBodyErrors — body routing (Story #3906)', () => {
   });
 
   it('validates a serialized (string) Story body — the canonical decompose shape', () => {
-    // Story #3906: the canonical decomposition serializes the body to a
-    // markdown string. The validator now parses it back and validates the
-    // sections rather than skipping it.
     const serialized = serialize(validStoryBody);
     assert.deepEqual(collectTaskBodyErrors([story('s1', serialized)]), []);
   });
@@ -275,7 +255,7 @@ describe('validateTaskBodyShape (predicate)', () => {
       expectIncludes: 'acceptance must list at least one criterion',
     },
     {
-      // Story #5342: the ticket validator warns on an empty verify[]; this
+      // The ticket validator warns on an empty verify[]; this
       // validator no longer scores the field at all.
       name: 'verify empty array is clean here',
       body: { ...validStoryBody, verify: [] },
@@ -311,10 +291,7 @@ describe('validateTaskBodyShape (predicate)', () => {
 describe('contract fields resolve from the ticket top level (Story #4541)', () => {
   // The decomposer prompt tells authors to write acceptance[] / verify[]
   // once at top level and OMIT the matching body sections; persist syncs
-  // them in at assemble time, which is *after* this validator runs. The
-  // validator used to read the parsed body only, so it rejected the exact
-  // shape its own prompt prescribes — the pipeline worked solely because
-  // the authoring LLM ignored the instruction and mirrored the lists.
+  // them in at assemble time, which is *after* this validator runs.
   const acceptance = ['persist creates the Story'];
   const verify = ['npm test (unit)'];
 
@@ -358,14 +335,13 @@ describe('contract fields resolve from the ticket top level (Story #4541)', () =
     const errs = collectTaskBodyErrors([
       canonicalTicket({ acceptance: undefined, verify: undefined }),
     ]);
-    // Story #5342: acceptance is the one half this validator still refuses on.
+    // acceptance is the one half this validator still refuses on.
     assert.equal(errs.length, 1);
     assert.ok(errs.some((e) => /acceptance must list at least one/.test(e)));
   });
 
   it('keeps validating body sections when the author mirrored them', () => {
-    // Mirroring stays legal — the body value wins the resolve, so a body
-    // section with a bad verify tier must still be caught.
+    // Mirroring stays legal — the body value wins the resolve
     const errs = collectTaskBodyErrors([
       canonicalTicket({
         verify: ['npm test (unit)'],

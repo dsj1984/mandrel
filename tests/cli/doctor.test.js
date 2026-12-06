@@ -1,19 +1,3 @@
-// tests/cli/doctor.test.js
-/**
- * Unit tests for lib/cli/doctor.js — the mandrel doctor subcommand.
- *
- * All tests drive the doctor via injectable seams (`checks`, `write`, `exit`)
- * so no real child processes are spawned and no real filesystem is touched.
- *
- * Coverage contract (per Story #3450 AC):
- *   1. All-pass scenario: exit 0, ✔ per check, ✅ summary
- *   2. Missing-token scenario: ✘ for github-token, → remedy line, exit 1
- *   3. Missing-gh scenario: ✘ for gh-available, → remedy line, exit 1
- *   4. Final summary shows correct N/N counts
- *   5. Failed check without a remedy does not emit a → line
- *   6. runDoctor is exported; default export is a function
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,13 +12,7 @@ import doctor, {
 import { createRunner } from '../../lib/cli/doctor-checks/spawn.js';
 import { registry } from '../../lib/cli/registry.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 /**
- * Capture all write() calls into an array and collect the exit code.
- *
  * @returns {{ lines: string[], exitCode: number|null, write: Function, exit: Function }}
  */
 function makeCapture() {
@@ -55,18 +33,11 @@ function makeCapture() {
 }
 
 /**
- * Build a minimal fake check.
- *
- * @param {string} name
  * @param {{ ok: boolean, detail: string, remedy?: string }} result
  */
 function fakeCheck(name, result) {
   return { name, run: () => result };
 }
-
-// ---------------------------------------------------------------------------
-// Module shape
-// ---------------------------------------------------------------------------
 
 describe('doctor module exports', () => {
   it('exports runDoctor as a named export', () => {
@@ -77,10 +48,6 @@ describe('doctor module exports', () => {
     assert.equal(typeof doctor, 'function');
   });
 });
-
-// ---------------------------------------------------------------------------
-// All-pass scenario
-// ---------------------------------------------------------------------------
 
 describe('runDoctor — all checks pass', () => {
   const checks = [
@@ -160,10 +127,6 @@ describe('runDoctor — all checks pass', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Missing-token scenario
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — github-token fails', () => {
   const checks = [
     fakeCheck('node-version', { ok: true, detail: 'v22.22.1' }),
@@ -231,10 +194,6 @@ describe('runDoctor — github-token fails', () => {
     assert.match(joined, /❌\s+Not ready \(1\/7 checks failed\)/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Missing-gh scenario
-// ---------------------------------------------------------------------------
 
 describe('runDoctor — gh-available fails', () => {
   const ghNotFoundRemedy =
@@ -306,10 +265,6 @@ describe('runDoctor — gh-available fails', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Multiple failures
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — multiple checks fail', () => {
   const checks = [
     fakeCheck('check-a', {
@@ -362,10 +317,6 @@ describe('runDoctor — multiple checks fail', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Failed check with no remedy
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — failed check with no remedy', () => {
   const checks = [
     fakeCheck('no-remedy-check', { ok: false, detail: 'something is wrong' }),
@@ -394,10 +345,6 @@ describe('runDoctor — failed check with no remedy', () => {
     assert.doesNotMatch(joined, /→/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Summary counts
-// ---------------------------------------------------------------------------
 
 describe('runDoctor — summary N/N counts', () => {
   it('reports 0/3 passed when all fail', async () => {
@@ -449,10 +396,6 @@ describe('runDoctor — summary N/N counts', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Result cache (temp/doctor-result.json)
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — result cache verdict', () => {
   it('records "ready" when all checks pass', async () => {
     const checks = [fakeCheck('a', { ok: true, detail: 'ok' })];
@@ -489,7 +432,6 @@ describe('runDoctor — result cache verdict', () => {
 });
 
 describe('writeDoctorResultCache', () => {
-  /** In-memory fs fake covering mkdirSync + writeFileSync. */
   function makeFakeFs() {
     const writes = new Map();
     const dirs = [];
@@ -537,10 +479,6 @@ describe('writeDoctorResultCache', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// formatClosureReport — the report-only always-loaded closure line (#4438)
-// ---------------------------------------------------------------------------
 
 describe('formatClosureReport', () => {
   it('reports file count and KB when a closure resolves', () => {
@@ -598,12 +536,7 @@ describe('runDoctor closure report line (#4438)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// merge-driver: a set-but-broken key surfaces through the doctor (Story #5277)
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — merge-driver reports a broken driver, not just a missing key', () => {
-  /** A project root whose `.gitattributes` opts into the driver. */
   function optedInProject() {
     const dir = makeTempDir('mandrel-doctor-driver-');
     fs.writeFileSync(
@@ -674,15 +607,9 @@ describe('runDoctor — merge-driver reports a broken driver, not just a missing
   });
 });
 
-// ---------------------------------------------------------------------------
-// github-project-access: a token that cannot read the board fails the run
-// (Story #5727)
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — github-project-access', () => {
   const entry = registry.find((c) => c.name === 'github-project-access');
 
-  /** A project root whose `.agentrc.json` carries the given `github` block. */
   function projectWith(github) {
     const dir = makeTempDir('mandrel-doctor-board-');
     fs.writeFileSync(
@@ -796,10 +723,6 @@ describe('runDoctor — github-project-access', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// gh checks run with the configured GH_CONFIG_DIR (Story #5740)
-// ---------------------------------------------------------------------------
-
 describe('doctor gh checks run with the configured GH_CONFIG_DIR', () => {
   const byName = (name) => registry.find((c) => c.name === name);
   let project;
@@ -832,7 +755,6 @@ describe('doctor gh checks run with the configured GH_CONFIG_DIR', () => {
     fs.rmSync(project, { recursive: true, force: true });
   });
 
-  /** Records every spawn's command and env; answers like a logged-in gh. */
   function recordingRunner() {
     const calls = [];
     const runner = (cmd, args, opts) => {
@@ -901,10 +823,6 @@ describe('doctor gh checks report a gh-env config error as a result', () => {
     });
   }
 });
-
-// ---------------------------------------------------------------------------
-// llm-review-provider (Story #5741)
-// ---------------------------------------------------------------------------
 
 describe('llm-review-provider check', () => {
   const check = () => registry.find((c) => c.name === 'llm-review-provider');
@@ -1002,14 +920,9 @@ describe('llm-review-provider check', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Concurrent run, one shared runner (Story #5814)
-// ---------------------------------------------------------------------------
-
 describe('runDoctor — concurrent checks share one memoized runner', () => {
   const quiet = { writeResultCache: () => {}, closureReport: () => '' };
 
-  /** Answers every probe like a healthy host whose gh login is `login`. */
   function healthyHost(login) {
     const calls = [];
     const run = (cmd, args) => {
@@ -1055,7 +968,6 @@ describe('runDoctor — concurrent checks share one memoized runner', () => {
     return dir;
   }
 
-  /** The registry, pointed at `dir`. */
   const rooted = (dir, checks = registry) =>
     checks.map((c) => ({
       ...c,

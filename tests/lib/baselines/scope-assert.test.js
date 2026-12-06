@@ -1,6 +1,5 @@
-// tests/lib/baselines/scope-assert.test.js
 /**
- * Story #5012 — the both-directions row-set assertion and its merge-base
+ * The both-directions row-set assertion and its merge-base
  * attribution.
  *
  * Three properties are pinned here, each answering a way the gate could be
@@ -21,12 +20,6 @@
  *     attributable to `merge-base(base, HEAD)..HEAD` may block — and the
  *     resolution fails towards strict whenever the diff can no longer explain
  *     the divergence.
- *
- * The module under test is pure, so the first three suites run on hand-built
- * inputs — no fixture repository, no git, no filesystem. The last two spawn
- * `check-baseline-scope.js`, because the exit code is what a required CI check
- * consumes and attribution only becomes observable once real git history sits
- * underneath it.
  */
 
 import assert from 'node:assert/strict';
@@ -355,13 +348,6 @@ describe('attributeDivergence — a PR is blocked only for what it created (AC-5
   });
 });
 
-// ---------------------------------------------------------------------------
-// The CLI that carries the pure surface above. Spawned rather than imported:
-// the exit code IS the contract a required CI check consumes, and `runAsCli`
-// settles it through `process.exitCode` — which an in-process import cannot
-// observe without also inheriting the module's side effects.
-// ---------------------------------------------------------------------------
-
 const CLI = fileURLToPath(
   new URL('../../../scripts/check-baseline-scope.js', import.meta.url),
 );
@@ -570,8 +556,7 @@ describe('check-baseline-scope CLI — exit codes are the contract', () => {
 /**
  * Env with every `GIT_*` variable dropped. Under a husky pre-push from a linked
  * worktree, git exports `GIT_DIR` pointing at the shared main gitdir, and a
- * fixture `git init` under that env writes into the MAIN checkout's config
- * (#4580).
+ * fixture `git init` under that env writes into the MAIN checkout's config.
  */
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),

@@ -2,26 +2,15 @@
  * GitHubProvider facade — labels surface.
  *
  * Tests GitHubProvider.ensureLabels() — per-def `gh label create` with the
- * "already exists" swallow path plus the Story #2018 (Bug 2) post-loop
+ * "already exists" swallow path plus the post-loop
  * verification — using purpose-built per-call gh-exec mocks (no live API
- * calls). Split from the former root monolith
- * `tests/providers-github.test.js` (Story #4084).
+ * calls).
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createGh, createTestProvider } from './_helpers.js';
 
-// ---------------------------------------------------------------------------
-// ensureLabels — Task #1373
-//
-// Story #1359 (Task #1373) rewrote `ensureLabels` to iterate per def and
-// shell to `gh label create`, swallowing the "already exists" stderr as
-// the idempotent skip path. We assert both the argv shape per create and
-// the swallow-on-exists path. The mock allows a custom `error` field so a
-// route can simulate the CLI's exit-non-zero-with-stderr behaviour for
-// the duplicate-name case.
-// ---------------------------------------------------------------------------
 describe('GitHubProvider — ensureLabels()', () => {
   // Local exec that exposes per-call control via a routes Map. Unlike
   // makeGh's createGhExec we want to differentiate per labelDef so this
@@ -65,11 +54,11 @@ describe('GitHubProvider — ensureLabels()', () => {
     assert.deepEqual(result.skipped, ['area::docs']);
     // Post-loop verification was unable to read live labels (test mock
     // returns empty stdout), so the missing-reconcile is best-effort and
-    // returns []. Story #2018 (Bug 2) added this envelope key.
+    // returns [].
     assert.deepEqual(result.missing, []);
 
     // Two `gh label create` calls plus the post-loop `gh label list`
-    // verification (Story #2018, Bug 2).
+    // verification.
     assert.equal(gh.__exec.calls.length, 3);
     assert.deepEqual(gh.__exec.calls[0].args, [
       'label',
@@ -92,7 +81,7 @@ describe('GitHubProvider — ensureLabels()', () => {
       { name: 'new-label', color: '#FF0000', description: '' },
     ]);
     const args = gh.__exec.calls[0].args;
-    assert.equal(args[args.indexOf('--color') + 1], 'FF0000'); // No # prefix
+    assert.equal(args[args.indexOf('--color') + 1], 'FF0000');
   });
 
   it('propagates non-already-exists errors so transport faults stay loud', async () => {
@@ -113,9 +102,6 @@ describe('GitHubProvider — ensureLabels()', () => {
     );
   });
 
-  // -------------------------------------------------------------------------
-  // Story #2018 (Bug 2) — post-loop verification + tightened matcher.
-  //
   // The fresh-repo bootstrap regression report showed `ensureLabels` reporting
   // `skipped: 23` when zero labels were actually present on the remote. Two
   // safety nets keep that from happening silently: a tightened
@@ -123,7 +109,6 @@ describe('GitHubProvider — ensureLabels()', () => {
   // and a post-loop reconcile that lists live labels and surfaces any
   // already-counted name that isn't actually present via the `missing[]`
   // envelope. The bootstrap caller then renders a loud warning.
-  // -------------------------------------------------------------------------
   describe('Story #2018 (Bug 2) — post-loop verification', () => {
     function makeReconcileGh({ createResponses, listStdout }) {
       const calls = [];

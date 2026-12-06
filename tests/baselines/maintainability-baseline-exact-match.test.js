@@ -7,12 +7,6 @@ import { getBaseline } from '../../.agents/scripts/lib/baselines/maintainability
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 // ---------------------------------------------------------------------------
-// maintainability-baseline-exact-match.test.js — Story #4603.
-//
-// Records (and enforces) the ruling-out of the suffix-collision hypothesis
-// raised while root-causing why #4593's -5.86 MI ratchet violation landed
-// un-gated.
-//
 // THE HYPOTHESIS. The real `baselines/maintainability.json` carries two rows:
 //
 //   A  .agents/scripts/lib/orchestration/single-story-close/phases/code-review.js  mi 90.602
@@ -22,14 +16,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 // `single-story-close` itself ends with `story-close`. Both A and B satisfy
 // `path.endsWith('story-close/phases/code-review.js')`, so any suffix- or
 // substring-keyed lookup for B is AMBIGUOUS and a `find()`-style resolver
-// returns A (90.602) first. That number is ~B's post-#4593 score (90.61), which
-// would make a real -5.86 regression present as a ~0.008 delta and sail through
-// the 0.5 tolerance. That is precisely the masking the hypothesis proposed.
-//
-// (Note the hypothesis as originally stated — "A ends with B" — is literally
-// false for the FULL paths: `A.endsWith(B) === false`, since B carries the
-// `.agents/scripts/lib/orchestration/` prefix. The real collision is on the
-// shared tail, which is the only shape a fuzzy resolver could confuse.)
+// returns A (90.602) first.
 //
 // THE VERDICT: FALSE. Resolution is a plain object-key lookup —
 // `projectMaintainabilityEnvelopeToFlat` builds `flat[row.path]` and
@@ -43,15 +30,12 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 // the MI ratchet again.
 // ---------------------------------------------------------------------------
 
-/** The two suffix-colliding paths as they appear in the real baseline. */
 const ROW_A =
   '.agents/scripts/lib/orchestration/single-story-close/phases/code-review.js';
 const ROW_B =
   '.agents/scripts/lib/orchestration/story-close/phases/code-review.js';
-/** The tail both rows end with — the ambiguous key. */
 const SHARED_TAIL = 'story-close/phases/code-review.js';
 
-/** Write an envelope-shaped baseline to a temp file; returns its path. */
 function writeBaseline(rows) {
   const dir = makeTempDir('mi-baseline-exact-');
   const file = path.join(dir, 'maintainability.json');
@@ -67,7 +51,6 @@ function writeBaseline(rows) {
 
 describe('maintainability baseline resolution is exact-match (Story #4603)', () => {
   it('the fixture reproduces the real shared-tail collision', () => {
-    // Guards the premise of every assertion below.
     assert.ok(
       ROW_A.endsWith(SHARED_TAIL),
       'row A must end with the shared tail',

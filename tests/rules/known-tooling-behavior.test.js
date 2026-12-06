@@ -1,6 +1,6 @@
 /**
- * tests/rules/known-tooling-behavior.test.js — the anti-rot ratchet for
- * `docs/contributing/known-tooling-behavior.md` (Story #4825, AC-1 / AC-2 / AC-3).
+ * The anti-rot ratchet for
+ * `docs/contributing/known-tooling-behavior.md`.
  *
  * The rule's whole value is that an agent can trust it without re-measuring.
  * That trust is only earned if two properties hold structurally rather than by
@@ -65,12 +65,6 @@ function entries() {
   return found;
 }
 
-/**
- * Extract the fenced `bash` blocks inside an entry body.
- *
- * @param {string} body
- * @returns {string[]}
- */
 function bashBlocks(body) {
   return [...body.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]);
 }
@@ -87,9 +81,6 @@ function bashBlocks(body) {
  * The extension alternation is ordered longest-first and anchored with `\b`:
  * an unordered `js|json` truncates `baselines/dead-exports.json` to
  * `…/dead-exports.js` and reports a phantom missing file.
- *
- * @param {string} body
- * @returns {string[]}
  */
 function pathTokens(body) {
   const matches =

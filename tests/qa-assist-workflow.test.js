@@ -1,27 +1,12 @@
 /**
- * /qa-assist workflow contract (Epic #3798 / Story #3811, f2-qa-assist).
+ * /qa-assist workflow contract.
  *
  * The human-led front-end ingests a single operator observation, enriches it
  * (repro + root-cause file:line + per-tier coverage), asks clarifying questions
  * when the observation is ambiguous, and appends a redacted ledger item to a
  * persistent, resumable rolling session under temp/qa/. This spec is a
  * structural assertion over the authored workflow source — it does not execute
- * the workflow (that is the host LLM's job); it pins the load-bearing contract:
- *
- *   1. `.agents/workflows/qa-assist.md` exists and is projected by
- *      sync-commands (top-level `.md`, with a `description` frontmatter block).
- *   2. It defines Intake, Enrich, and Record phases.
- *   3. It adopts the `qa-engineer` persona.
- *   4. It is human-led: ingests a human observation and asks clarifying
- *      questions when the observation is ambiguous.
- *   5. It enriches with repro + root-cause (file:line) + per-tier coverage.
- *   6. It defaults to a persistent, resumable rolling session and CONSUMES the
- *      shared core helpers (qa-session, context-hydrator, classify,
- *      route, promote) rather than reimplementing them.
- *   7. It HITL-gates every phase transition and every write, and runs
- *      redaction before any evidence reaches disk or GitHub.
- *   8. It writes its ledger under temp/qa/<sessionId>.ndjson.
- *   9. The generated `.agents/docs/workflows.md` lists `/qa-assist`.
+ * the workflow (that is the host LLM's job).
  */
 
 import assert from 'node:assert/strict';
@@ -48,7 +33,7 @@ const WORKFLOWS_DOC_PATH = path.join(
   'workflows.md',
 );
 // The shared contract/session/redaction/QaLedgerItem/triage/HITL machinery is
-// single-homed in helpers/qa-core.md (Story #4666); the workflow references it
+// single-homed in helpers/qa-core.md; the workflow references it
 // by pointer. Assert wired-helper paths against the union of the two so the
 // guard stays meaningful without forcing the workflow to restate the core.
 const QA_CORE_PATH = path.join(

@@ -1,6 +1,4 @@
 /**
- * child-exec.test.js — the shared child-process surface (Story #5009).
- *
  * The bound is read off the runner's *recorded options*, never off the source
  * text: `assert.match(source, /maxBuffer/)` would pass against a ceiling still
  * below the output that killed the child, which is the bug this module exists
@@ -34,7 +32,6 @@ import { streamChild } from '../../.agents/scripts/lib/child-stream.js';
  */
 const MAX_BUFFER_BYTES = 64 * 1024 * 1024;
 
-/** Records what the wrapper handed the runner, and returns `value`. */
 function recorder(value) {
   const calls = [];
   const run = (file, args, opts) => {
@@ -344,7 +341,6 @@ describe('streamChild — signal forwarding (Story #5913)', () => {
 });
 
 describe('spawnDetached', () => {
-  /** A fake child that emits `event` on the next tick. */
   function fakeSpawn(event, payload) {
     const calls = [];
     const run = (file, args, opts) => {

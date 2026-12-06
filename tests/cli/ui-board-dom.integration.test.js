@@ -1,4 +1,4 @@
-// tests/cli/ui-board-dom.integration.test.js — the `mandrel ui` page driven
+// the `mandrel ui` page driven
 // in happy-dom: board.html with board.js evaluated against a stub server,
 // real events dispatched and DOM state asserted.
 

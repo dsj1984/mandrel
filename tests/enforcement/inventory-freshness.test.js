@@ -72,11 +72,9 @@ test('scanReadmeVersionClaims: no literal next to VERSION passes', () => {
   assert.deepStrictEqual(offenses, []);
 });
 
-// The post-slim README (Story #1007) no longer enumerates persona / rule /
-// skill counts inline — those tables moved to per-directory README files
-// and to docs/. The inventory-freshness contract is now: *if* the README
-// claims a count, it must match disk; the slim README simply doesn't make
-// the claim, so the tests pass vacuously when the claim is absent.
+// The inventory-freshness contract is: *if* the README
+// claims a count, it must match disk; the tests pass vacuously when the
+// claim is absent.
 
 test('.agents/personas/ directory is deleted (no persona pack inventory)', () => {
   assert.strictEqual(

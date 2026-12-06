@@ -1,7 +1,3 @@
-// tests/check-baselines-exit-codes.test.js
-//
-// Story #1965 / Task #1975 — exit-code contract for the dispatcher.
-//
 // Locks the 0/1/2/3/4 exit-code contract end-to-end with one fixture per
 // code plus a mixed-failure fixture asserting precedence.
 //
@@ -161,7 +157,6 @@ describe('check-baselines — exit-code contract (Task #1975)', () => {
       path.join(root, 'baselines', 'coverage.json'),
       coverageEnvelope({ rows: [covRow('src/a.js', 60), ...healthy] }),
     );
-    // Base baseline: same paths, src/a.js higher → head is a regression.
     const baseCoverage = JSON.stringify(
       coverageEnvelope({ rows: [covRow('src/a.js', 95), ...healthy] }),
     );

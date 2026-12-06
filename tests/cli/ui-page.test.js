@@ -1,4 +1,4 @@
-// tests/cli/ui-page.test.js — the `mandrel ui` page: no inline script or
+// the `mandrel ui` page: no inline script or
 // style, same-origin references only, the fixed test ids, and a script that
 // builds content from text nodes and never assigns raw HTML.
 
@@ -17,7 +17,6 @@ const html = read('board.html');
 const script = read('board.js');
 const css = read('board.css');
 
-/** Test ids the Spec lists that are not generated per item. */
 const FIXED_TEST_IDS = [
   'board',
   'zone-verdict',
@@ -58,11 +57,6 @@ const FIXED_TEST_IDS = [
   'launch-options-save',
 ];
 
-/**
- * Ids the header tabs and the Connections dialog carried before the panel
- * views, then the Environments panel, the Done header and each card's Move
- * and details buttons before the card's one action button.
- */
 const REMOVED_TEST_IDS = [
   'tab-board',
   'tab-environments',
@@ -75,10 +69,8 @@ const REMOVED_TEST_IDS = [
   'done-count',
 ];
 
-/** Per-item id prefixes the card no longer generates. */
 const REMOVED_PREFIXES = ['card-move-', 'card-details-'];
 
-/** The Environments and Connections panel views' ids, set by the script. */
 const PANEL_VIEW_TEST_IDS = [
   'connections-view',
   'connections-github-login',
@@ -90,7 +82,6 @@ const PANEL_VIEW_TEST_IDS = [
   'settings-reset',
 ];
 
-/** Per-item ids the script generates. */
 const GENERATED_TEST_IDS = [
   'lane-',
   'card-',
@@ -105,7 +96,6 @@ const GENERATED_TEST_IDS = [
   'card-settings-',
 ];
 
-/** The Story detail view's ids, set once by the script. */
 const DETAIL_TEST_IDS = [
   'story-detail',
   'story-detail-log',

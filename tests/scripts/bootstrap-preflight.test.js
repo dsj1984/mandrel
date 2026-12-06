@@ -1,17 +1,3 @@
-/**
- * bootstrap-preflight.test — Story #3375
- *
- * Exercises the unified prerequisite preflight:
- *
- *   1. runPreflight()        — aggregates Node / git / inside-work-tree /
- *                              gh checks; ok is false when any fails; each
- *                              failing check carries a remedy; skipGithub
- *                              drops the gh checks but keeps Node + git.
- *   2. runPreflightPhase()   — the bootstrap pipeline phase wrapper; halts
- *                              with exit 1 and prints remedies on failure,
- *                              advances with the preflight payload on pass.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -22,8 +8,6 @@ import {
   preflightGh,
 } from '../../.agents/scripts/lib/bootstrap/gh-preflight.js';
 import { runPreflight } from '../../.agents/scripts/lib/bootstrap/preflight.js';
-
-// --- Stub runners -----------------------------------------------------------
 
 const okNode = () => ({ ok: true, version: '22.22.1', required: '22.22.1' });
 const oldNode = () => ({ ok: false, version: '18.0.0', required: '22.22.1' });
@@ -225,10 +209,6 @@ describe('runPreflightPhase', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// checkProjectScopes — fine-grained-PAT-safe project-scope probe (Story #3690)
-// ---------------------------------------------------------------------------
-
 describe('checkProjectScopes', () => {
   function authStatusRunner(text, { onStderr = false } = {}) {
     return () => ({
@@ -282,15 +262,7 @@ describe('checkProjectScopes', () => {
   });
 });
 
-// --- preflightGh: the gh version + auth gate --------------------------------
-//
-// Story #5316. `runPreflight` above only ever injects a stubbed `preflightGh`,
-// so the real one — and the three module-private helpers behind it — sat at 0%
-// coverage. `resolveGhVersion` alone scored CRAP 42, one of the ten methods
-// Story #5311's honest re-anchor made visible.
-//
-// It needs no refactor and no new export: `preflightGh`'s `runner` seam
-// reaches every branch. Each case drives one distinct "gh is not usable"
+// Each case drives one distinct "gh is not usable"
 // shape, because each maps to a different remedy an operator has to act on.
 
 /**

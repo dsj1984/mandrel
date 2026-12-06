@@ -5,17 +5,6 @@ import {
   LIMITS_DEFAULTS,
 } from '../../../.agents/scripts/lib/config/limits.js';
 
-// ---------------------------------------------------------------------------
-// Post-reshape (Epic #1720 Story #1739) — the surviving limit was
-// `delivery.execution.timeoutMs`, and Story #5382 folded that never-set key
-// into the fixed `LIMITS_DEFAULTS.executionTimeoutMs`.
-//
-// `planning.context.{maxBytes,summaryMode}` was removed in Story #4541,
-// `maxTickets` in Story #5312, and `delivery.signals.{rework, retry}` with
-// `SIGNALS_DEFAULTS` / `getSignals` in Story #5313 (the delivery diet):
-// `getLimits` neither reads nor returns any of them.
-// ---------------------------------------------------------------------------
-
 describe('LIMITS_DEFAULTS export', () => {
   it('carries only the execution timeout — the signals block is retired', () => {
     assert.deepEqual(Object.keys(LIMITS_DEFAULTS), ['executionTimeoutMs']);

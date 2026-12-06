@@ -60,7 +60,7 @@ function mockCloseValidation(t, { namedExports }) {
   const { buildDefaultGates, runCloseValidation } = namedExports;
   t.mock.module(CLOSE_VALIDATION_GATES_URL, {
     namedExports: {
-      // Story #5172 — `single-story-close/runner.js` statically imports the
+      // `single-story-close/runner.js` statically imports the
       // split baselines gate names alongside the builder, so a mock that
       // omits them fails to link the module under test.
       BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
@@ -82,13 +82,10 @@ const FORMAT_AUTOFIX_URL = pathToFileURL(
 ).href;
 
 /**
- * Story #4891, re-homed by #5343 — plant the init envelope
+ * plant the init envelope
  * `single-story-init.js` writes, in the shape `emitTerseResult` writes it
  * (human markers around pretty JSON), under a throwaway tempRoot. Returns
  * that tempRoot so a test can point a config at it.
- *
- * The pin used to live on a `story-init` ticket comment; #5343 retired that
- * write, so the envelope on disk is the one source.
  */
 function plantInitEnvelope({ baseBranch, storyId = 4242, extra = null }) {
   const tempRoot = makeTempDir('mandrel-init-envelope-');
@@ -113,17 +110,10 @@ function plantInitEnvelope({ baseBranch, storyId = 4242, extra = null }) {
   return tempRoot;
 }
 
-/** The pin reader a test hands `resolveRunScopedConfig` for a planted value. */
 function pinOf(values) {
   return () => values;
 }
 
-/**
- * Story #2990: build a fake `lib/gh-exec.js` `gh` facade for direct
- * injection via `injectedGh`. See
- * `tests/single-story-close-orchestration.test.js#makeFakeGh` for the
- * full shape — duplicated here so this file remains self-contained.
- */
 function makeFakeGh(handler) {
   const dispatch = async (args) => {
     const wantsJson = Array.isArray(args) && args.includes('--json');
@@ -133,7 +123,7 @@ function makeFakeGh(handler) {
     return { stdout: text, stderr: '', code: 0 };
   };
   return {
-    // Story #5355 — the close's GraphQL preflight asks this same facade for
+    // the close's GraphQL preflight asks this same facade for
     // one `gh api graphql` read before any phase runs, so a facade without
     // `api` would answer every close in this file with an inconclusive
     // probe. Answering it healthily keeps these tests on the available path,
@@ -161,13 +151,13 @@ function gitUtilsMock() {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
-      // refs #3685 — single-story-close reaches base-sync / changed-files
+      // single-story-close reaches base-sync / changed-files
       // through the lazily-imported runner, i.e. only after this mock is
       // installed. Surface every git-utils export the chain imports at load
       // time (sync retries + the createGitInterface seam) or the loader throws.
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
-      // Story #4543 — the shared land tail (`phases/post-land.js`) reaps the
+      // the shared land tail (`phases/post-land.js`) reaps the
       // local story ref and fast-forwards the base in-process, putting
       // `gitSpawn` in the close import graph. Same rule as the retries above:
       // the static import resolves whether or not the tail runs, so the mock
@@ -198,7 +188,7 @@ function worktreeManagerMock() {
       WorktreeManager: class {
         async reap() {}
       },
-      // Story #4543 — the land tail's fast-forward probes
+      // the land tail's fast-forward probes
       // (`git-cleanup/phases/git-probes.js`) statically import this, so it is
       // now in the close import graph and the mock must surface it.
       parseWorktreePorcelain: () => [],
@@ -232,9 +222,6 @@ function fakeProvider({ labels = ['agent::executing'], comments } = {}) {
   const posted = [];
   return {
     getTicket: async () => ({ ...story, labels: [...story.labels] }),
-    // Story #4891 — close reads the run's `story-init` receipt through
-    // `findStructuredComment`, which lists the ticket's comments. Omitting
-    // `comments` models the absent-receipt fallback path.
     getTicketComments: async () =>
       (comments ?? []).map((body, i) => ({ id: i + 1, body })),
     postComment: async (id, { type, body }) => {
@@ -344,7 +331,7 @@ describe('buildSyncFailureCommentBody', () => {
     assert.match(body, /git merge --no-edit origin\/main/);
   });
 
-  // Story #4891 AC-3 — advising `git merge origin/<base>` against a base the
+  // advising `git merge origin/<base>` against a base the
   // Story was never seeded from permanently contaminates the branch and its
   // PR diff. The advice is withheld until close has confirmed the base.
   it('withholds the base-merge advice when the base is unconfirmed', () => {
@@ -397,9 +384,6 @@ describe('handleSyncFailure', () => {
       result: { kind: 'conflict', conflictFiles: ['src/x.js'] },
       progress,
     });
-    // Two provider mutations: comment upsert (best-effort via
-    // upsertStructuredComment which goes through provider methods) and
-    // the label flip.
     const labelUpdate = provider
       ._updates()
       .find((u) => u.patch.labels?.add?.includes('agent::blocked'));
@@ -481,7 +465,7 @@ describe('handleSyncFailure', () => {
     });
   }
 
-  // Story #5533 — the merge wait's PR is already open, so every sync failure
+  // the merge wait's PR is already open, so every sync failure
   // it meets is handed back: re-running close is the remedy, not a human.
   for (const result of [
     { kind: 'merge-failed', stderr: 'boom' },
@@ -510,9 +494,6 @@ describe('handleSyncFailure', () => {
 
   it('does not throw when comment upsert fails (best-effort)', async () => {
     const provider = {
-      // upsertStructuredComment indirectly calls findCommentByMarker /
-      // listComments; we make every call throw to simulate a hostile
-      // provider and assert the helper still runs the label flip.
       getTicket: async () => {
         throw new Error('provider down');
       },
@@ -860,15 +841,8 @@ describe('runSingleStoryClose — sync integration', () => {
 
 describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
   /**
-   * `fakeConfig()` resolves `project.baseBranch` to the `main` default (its
-   * legacy `agentSettings` shape carries no `project` block), so a receipt
-   * pinning anything else models "a concurrent session edited `.agentrc`
-   * during the implementation window".
-   */
-  /**
    * A config whose `project.baseBranch` is `baseBranch` and whose tempRoot
    * holds an init envelope pinning `pinnedBase` (default: the same value).
-   * Story #5343 — the pin is read off that envelope, not off a ticket comment.
    */
   function pinnedConfig(baseBranch, pinnedBase = baseBranch) {
     const tempRoot = plantInitEnvelope({ baseBranch: pinnedBase });
@@ -954,8 +928,6 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     assert.equal(pushAttempted, false, 'push must not run');
   });
 
-  // AC-1 — the base handed to base-sync is the envelope's, and AC-3 — with the
-  // base confirmed against that pin, the merge advice is emitted.
   it('base-syncs against the pinned base and advises the merge on a conflict', async (t) => {
     t.mock.module(GIT_UTILS_URL, gitUtilsMock());
     mockCloseValidation(t, closeValidationMock());
@@ -990,7 +962,7 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     assert.match(friction.body, /git merge --no-edit origin\/trunk/);
   });
 
-  // Story #5520 AC-3 — a source conflict against a confirmed base is the
+  // a source conflict against a confirmed base is the
   // delivering agent's to resolve: friction, labels unchanged, and a `failed`
   // envelope at base-sync whose next command re-runs close.
   it('hands a confirmed-base conflict back to the agent: labels unchanged, close re-run next', async (t) => {
@@ -1047,9 +1019,6 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     );
   });
 
-  // AC-4 — no receipt: close still runs, but on the announced fallback, and
-  // AC-3 — an unconfirmed base withholds the merge advice.
-  /** A config whose tempRoot holds no init envelope at all. */
   function unpinnedConfig(baseBranch) {
     const tempRoot = makeTempDir('mandrel-unpinned-');
     return { ...fakeConfig(), project: { baseBranch, paths: { tempRoot } } };
@@ -1108,8 +1077,7 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
    * Model HEAD as a value the pre-push phases move: base-sync writes the
    * merge commit that integrates the base, close-validation observes whatever
    * HEAD it is handed, and the push sends whatever HEAD is current when it
-   * runs. Under the pre-#5172 order those last two disagreed on every close
-   * that merged anything — the gates validated a tree the push then replaced.
+   * runs.
    */
   function orderHarness(t, { syncResult, gh, gates = [] }) {
     const order = [];
@@ -1187,7 +1155,6 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
       return '';
     });
 
-  // AC-7 — base-sync is invoked before the validation runner.
   it('runs base-sync before close-validation', async (t) => {
     const h = orderHarness(t, {
       syncResult: { synced: true, kind: 'merge-commit' },
@@ -1198,7 +1165,7 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     assert.deepEqual(h.order, ['base-sync', 'close-validation', 'push']);
   });
 
-  // Story #5520 AC-1 — a baseline-only conflict the sync resolved is a clean
+  // a baseline-only conflict the sync resolved is a clean
   // merge: close-validation runs and the Story is never blocked.
   it('continues to close-validation after resolving a baseline-only conflict', async (t) => {
     const h = orderHarness(t, {
@@ -1215,7 +1182,6 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     assert.deepEqual(h.order, ['base-sync', 'close-validation', 'push']);
   });
 
-  // AC-7 — a conflict costs no gate run at all.
   it('never invokes the validation runner when base-sync conflicts', async (t) => {
     const h = orderHarness(t, {
       syncResult: { synced: false, kind: 'conflict', conflictFiles: ['a.js'] },
@@ -1227,7 +1193,6 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     assert.deepEqual(h.order, ['base-sync']);
   });
 
-  // AC-8 — the validated tree is the pushed tree.
   it('pushes the exact SHA close-validation ran against', async (t) => {
     const h = orderHarness(t, {
       syncResult: { synced: true, kind: 'merge-commit' },
@@ -1242,7 +1207,7 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     );
   });
 
-  // Story #5954 AC-9 — a conflict-free, disjoint base move under on-conflict
+  // a conflict-free, disjoint base move under on-conflict
   // creates no merge commit: close validates and pushes the tree it has.
   it('on-conflict skips a conflict-free disjoint sync and reports it', async (t) => {
     const h = orderHarness(t, {
@@ -1276,7 +1241,6 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     });
   });
 
-  // Story #5954 AC-8 — unset, close merges as before and pins no merge-base.
   it('always merges by default and records the merge', async (t) => {
     const h = orderHarness(t, {
       syncResult: {
@@ -1307,7 +1271,6 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     });
   });
 
-  // Story #6050 — the revalidation record reaches the terminal envelope.
   describe('revalidateAfterBaseSync', () => {
     const MERGED = {
       synced: true,
@@ -1412,8 +1375,6 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     assert.deepEqual(h.order, ['base-sync', 'push']);
   });
 
-  // AC-3 — the envelope half: the two entries are named individually, so a
-  // reader can tell which of them a close actually exercised.
   it('names each split baselines entry in the terminal envelope gates map', async (t) => {
     const independent = {
       name: 'check-baselines-independent',
@@ -1487,10 +1448,10 @@ describe('runBaseSyncPhase — the spent-credit warning (Story #5267/#5278)', ()
    * envelope, and collect every `progress` line the phase emits. The warning
    * is the phase's whole job here: the worker banks tree-keyed gate evidence
    * and ONE full-suite capture stamp before the push, and this sync can spend
-   * either — silently, before Story #5267 said so out loud.
+   * either.
    *
    * A stub config carries `coveragePath` because the two credits are spent
-   * on different conditions (Story #5278, narrowed by #5548): any tracked
+   * on different conditions: any tracked
    * path spends the evidence, any path but baseline JSON spends the stamp.
    */
   async function runWithSync(
@@ -1519,7 +1480,6 @@ describe('runBaseSyncPhase — the spent-credit warning (Story #5267/#5278)', ()
 
   const warnings = (lines) => lines.filter((l) => l.startsWith('⚠️'));
 
-  // Story #5520 AC-1 — a baseline-only conflict the sync resolved is named.
   it('names the baselines a resolved conflict took from the base', async () => {
     const lines = await runWithSync({
       synced: true,
@@ -1560,7 +1520,6 @@ describe('runBaseSyncPhase — the spent-credit warning (Story #5267/#5278)', ()
     assert.ok(warned.some((l) => l.includes('lib/git/x.js')));
   });
 
-  // AC-9 — the header speaks for the credit that ANY tracked path spends.
   it('AC-9: names lint/typecheck evidence as spent whenever the tree moved', async () => {
     const warned = warnings(
       await runWithSync({
@@ -1573,7 +1532,7 @@ describe('runBaseSyncPhase — the spent-credit warning (Story #5267/#5278)', ()
   });
 
   // AC-9 — and the capture stamp whenever a merged path is a suite input:
-  // Story #5548 — the suite reads docs and CI files too, not only sources.
+  // the suite reads docs and CI files too, not only sources.
   it('AC-9: names the capture stamp spent unless every merged path is baseline JSON', async () => {
     for (const changedPaths of [
       ['lib/git/x.js', 'README.md'],
@@ -1748,10 +1707,8 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
     return { order, provider, releaseCalls, run };
   }
 
-  // Story #5793 — the proxy 403 no longer stops the run: it selects the
-  // repo-scoped REST transport and the pipeline runs exactly as it would on
-  // GraphQL. (The REST requests themselves are pinned end to end in
-  // `single-story-close-orchestration.test.js`.)
+  // The REST requests themselves are pinned end to end in
+  // `single-story-close-orchestration.test.js`.
   it('proceeds on an unavailable verdict, with the PR surface on REST', async (t) => {
     t.after(() => setGraphqlAvailability(null));
     const h = preflightHarness(t, {
@@ -1774,7 +1731,6 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
     validateTerminalEnvelope(out.terminal);
   });
 
-  // AC-3 — the auth fault takes the same exit with a different message.
   it('refuses an auth failure with its own message, not the 403 one', async (t) => {
     const h = preflightHarness(t, {
       probe: async () => ({
@@ -1787,7 +1743,6 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
     const out = await h.run();
     assert.equal(out.terminal.status, 'blocked');
     assert.equal(out.terminal.phase, 'init');
-    // The flip and the envelope agree: an operator re-authenticates.
     assert.equal(out.terminal.blocked.blockClass, 'graphql-auth');
     assert.equal(out.terminal.blocked.recovery, 'operator');
     assert.ok(h.provider._labels().includes('agent::blocked'));
@@ -1799,7 +1754,6 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
     assert.deepEqual(h.order, []);
   });
 
-  // AC-4 — an available verdict leaves the pipeline exactly as it was.
   it('changes nothing when GraphQL is available', async (t) => {
     const h = preflightHarness(t, {
       probe: async () => ({
@@ -1875,8 +1829,6 @@ describe('runBaseSyncPhase — the result the gate chain reads (Story #5880)', (
   });
 });
 
-// Story #5954 AC-10 — under on-conflict every probe answer but a skip merges
-// exactly as today, and the decision names why.
 describe('runBaseSyncPhase — on-conflict probe answers (Story #5954)', () => {
   const run = (probe) => {
     const lines = [];

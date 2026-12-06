@@ -11,10 +11,6 @@ import {
 } from '../../../lib/cli/version-helpers.js';
 
 /**
- * `satisfiesPinSpec` scored CRAP 60.7 because nothing reached
- * it: the caret/tilde/exact range table is what `mandrel doctor`'s
- * `pin-current` check decides on, and it was entirely unexercised.
- *
  * The filesystem-touching pair below is driven through the module's
  * `fsImpl` seam (`docs/patterns.md` seam rules 1 and 5) — a plain stub
  * object passed as the final parameter, never a module mock.
@@ -101,7 +97,6 @@ describe('satisfiesPinSpec', () => {
 });
 
 describe('resolveConsumerPinSpec / resolveConsumerPinVersion', () => {
-  /** @param {string} json */
   const fsStub = (json) => ({
     readFileSync: () => {
       if (json === null) throw new Error('ENOENT');

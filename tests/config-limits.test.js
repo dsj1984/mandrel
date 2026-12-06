@@ -7,11 +7,6 @@ import {
   LIMITS_DEFAULTS,
 } from '../.agents/scripts/lib/config/limits.js';
 
-// ---------------------------------------------------------------------------
-// Story #3875 — size Stories against session-mass ceilings, not a token-budget
-// envelope. `maxTokenBudget` was retired; `getLimits` never exposes it.
-// ---------------------------------------------------------------------------
-
 const LIMITS_SOURCE_PATH = fileURLToPath(
   new URL('../.agents/scripts/lib/config/limits.js', import.meta.url),
 );

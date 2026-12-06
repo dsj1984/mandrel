@@ -4,9 +4,6 @@
  * Covers comment CRUD (recent / per-ticket / delete / post) plus the
  * structured-comment badge prefix that `postComment` prepends when the
  * payload carries a known `type`.
- *
- * Story #2462 / Task #2480 — CommentGateway is the second slice of the
- * seven-gateway split.
  */
 
 import assert from 'node:assert/strict';
@@ -162,8 +159,6 @@ describe('providers/github/comments.js — CommentGateway', () => {
     assert.equal(sentBody, 'msg');
   });
 
-  // Story #2852: end-to-end retry exercised through getTicketComments to
-  // prove paginateRest's wrap survives a real gateway round-trip.
   it('getTicketComments: retries on a transient 502 and recovers without losing prior pages', async () => {
     // Three logical pages: full-page 1, transient 502, page 2 (short).
     // The gw passes through paginateRest → withTransientRetry → gh.api,
@@ -193,8 +188,6 @@ describe('providers/github/comments.js — CommentGateway', () => {
       },
     };
     const gw = new CommentGateway({ gh, owner: 'o', repo: 'r' });
-    // The default retry sleeps with setTimeout — keep delay small so the
-    // test stays fast. The retry path itself is verified by the call count.
     const out = await gw.getTicketComments(42);
     assert.equal(out.length, 101);
     assert.equal(call, 3, 'transient triggered exactly one retry of page 2');

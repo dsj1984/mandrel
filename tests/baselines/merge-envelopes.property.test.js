@@ -1,6 +1,6 @@
 /**
  * merge-envelopes.property.test.js — fast-check invariants for the 3-way
- * baseline merge driver (Story #5683).
+ * baseline merge driver.
  *
  * `merge-envelopes.test.js` pins hand-picked examples; these properties pin
  * the contract every merge must keep, over generated base/ours/theirs triples
@@ -30,10 +30,8 @@ const KIND = 'maintainability';
 const SCHEMA = `.agents/schemas/baselines/${KIND}.schema.json`;
 const POOL = ['a.js', 'b.js', 'c.js', 'd.js', 'e.js'];
 
-/** A cell is absent (`undefined`) or one of a few MI values. */
 const cell = fc.option(fc.integer({ min: 60, max: 63 }), { nil: undefined });
 
-/** `{ path: mi | undefined }` over the identity pool. */
 const side = fc
   .tuple(...POOL.map(() => cell))
   .map((values) => Object.fromEntries(POOL.map((p, i) => [p, values[i]])));

@@ -5,15 +5,6 @@ import {
   buildEnvelope,
 } from '../../.agents/scripts/lib/baselines/envelope.js';
 
-// ---------------------------------------------------------------------------
-// envelope.test.js — assembly + AJV validation of the shared baseline
-// envelope (Story #1891). Covers:
-//   - $schema / kernelVersion stamping (no run timestamp, no rollup)
-//   - missing-key rejection for every required top-level key
-//   - rejection of the retired generatedAt / rollup keys (Story #5400)
-//   - cross-kind schema validation (the kind in $schema is the one AJV uses)
-// ---------------------------------------------------------------------------
-
 function canonicalMaintainability() {
   return buildEnvelope({
     kind: 'maintainability',
