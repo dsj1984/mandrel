@@ -2167,7 +2167,6 @@
       "<anon write/rows.map(row,idx)#0>": 1.0016283329940974,
       "assertScopedSemantics": 6,
       "isEnvelopeObject": 2,
-      "resolvePriorEnvelope": 3,
       "scopeMergeRows": 4,
       "stabiliseRows": 8,
       "write": 8.104213311622226,
@@ -4046,7 +4045,6 @@
       "tapFailureRows": 2
     },
     ".agents/scripts/lib/feedback-loop/graduate-steps.js": {
-      "<anon dedupFinding/probe(marker)#0>": 1,
       "dedupFinding": 4,
       "fileFinding": 5,
       "probeFindingPath": 5,
@@ -5804,8 +5802,6 @@
       "computeExitCode": 3,
       "contentMergedNote": 2,
       "formatCommitAge": 5,
-      "legacyExitCode": 4,
-      "multiPhaseExitCode": 3,
       "renderCandidateList": 1,
       "renderCandidateRow": 4,
       "renderDeferredLine": 3,
