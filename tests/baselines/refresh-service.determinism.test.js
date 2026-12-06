@@ -136,7 +136,6 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
     });
     const firstBytes = readFileSync(writePath);
-    const firstMtimeMs = firstBytes.byteLength;
 
     // A second refresh with the same scorer output must produce
     // byte-identical output: the writer's short-circuit returns the prior
@@ -148,7 +147,6 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
     });
     const secondBytes = readFileSync(writePath);
-    assert.equal(secondBytes.byteLength, firstMtimeMs);
     assert.equal(secondBytes.equals(firstBytes), true);
     assert.equal(
       result.wrote,

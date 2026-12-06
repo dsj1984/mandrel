@@ -84,27 +84,22 @@ describe('emitFrictionSignal', () => {
   });
 
   it('swallows underlying append failures after a logger.warn', async () => {
-    let warnings = 0;
-    let warnedMessage = '';
+    const warnings = [];
     await emitFrictionSignal({
       storyId: 42,
       epicId: 7,
       category: 'x',
       tool: 't.js',
       details: 'd',
-      config: {
-        agentSettings: {
-          orchestration: { tempRoot: 'X:\\0\\not-a-real-path' },
-        },
-      },
-      logger: {
-        warn: (msg) => {
-          warnings += 1;
-          warnedMessage = msg;
-        },
-      },
+      config: tempConfig(),
+      logger: { warn: (msg) => warnings.push(msg) },
       logLabel: 'TestLabel',
+      appendSignalFn: async () => {
+        throw new Error('disk on fire');
+      },
     });
-    assert.ok(warnings === 0 || warnedMessage.includes('TestLabel'));
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /\[TestLabel\]/);
+    assert.match(warnings[0], /disk on fire/);
   });
 });

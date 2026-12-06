@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   getAgentrcDefaults,
@@ -9,6 +11,7 @@ import {
   isSecretKey,
   meaningFor,
 } from '../../.agents/scripts/lib/config/explain.js';
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { parseArgs, runExplain } from '../../lib/cli/explain.js';
 
 const VALID_SOURCES = new Set(['default', 'agentrc']);
@@ -88,7 +91,12 @@ describe('isSecretKey', () => {
 
 describe('explainConfig — secret redaction', () => {
   it('redacts the value and never prints it for a secret-shaped key', () => {
-    for (const entry of explainConfig()) {
+    const report = explainConfig();
+    assert.ok(
+      report.some((e) => e.redacted),
+      'the defaults must carry at least one secret-shaped key',
+    );
+    for (const entry of report) {
       if (entry.redacted) {
         assert.equal(
           entry.value,
@@ -105,17 +113,35 @@ describe('explainConfig — secret redaction', () => {
   });
 
   it('reports the source even when the value is redacted', () => {
-    const report = explainConfig({
-      // Force a secret-shaped synthetic entry through the documented contract:
-      // explainConfig only iterates known keys, so we assert the property on a
-      // crafted entry via the exported helpers instead.
-    });
-    const synthetic = {
-      key: 'delivery.apiToken',
-      redacted: isSecretKey('delivery.apiToken'),
-    };
-    assert.equal(synthetic.redacted, true);
-    assert.ok(report.every((e) => VALID_SOURCES.has(e.source)));
+    const SENTINEL = 'sentinel-credential-ref-do-not-print';
+    const cwd = makeTempDir('explain-redaction-');
+    try {
+      fs.writeFileSync(
+        path.join(cwd, '.agentrc.json'),
+        JSON.stringify({
+          project: {
+            paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+          },
+          github: { owner: 'o', repo: 'r', operatorHandle: '@[USERNAME]' },
+          qa: { personas: { admin: { credentialRef: SENTINEL } } },
+        }),
+      );
+      const report = explainConfig({ cwd });
+      const admin = report.find(
+        (e) => e.key === 'qa.personas.admin.credentialRef',
+      );
+      const member = report.find(
+        (e) => e.key === 'qa.personas.member.credentialRef',
+      );
+      assert.equal(admin.value, null);
+      assert.equal(admin.redacted, true);
+      assert.equal(admin.source, 'agentrc');
+      assert.equal(member.value, null);
+      assert.equal(member.source, 'default');
+      assert.ok(!JSON.stringify(report).includes(SENTINEL));
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   });
 });
 
