@@ -68,8 +68,7 @@ export function nativeChildReader(provider) {
   return async (epic) => {
     const nodeId = resolveEpicNodeId(epic);
     if (nodeId === null) return [];
-    const read =
-      provider?.getNativeSubIssues ?? provider?._getNativeSubIssues ?? null;
+    const read = provider?.getNativeSubIssues;
     if (typeof read !== 'function') return [];
     // Diagnostics only: REST names the number `number`, mapped tickets `id`.
     return (await read.call(provider, nodeId, epic?.number ?? epic?.id)) ?? [];

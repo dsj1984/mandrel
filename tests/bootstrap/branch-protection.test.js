@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { applyBranchProtection } from '../../.agents/scripts/lib/bootstrap/branch-protection.js';
 
-const PR_GATE = {
-  checks: [
-    { name: 'lint', cmd: ['npm', 'run', 'lint'] },
-    { name: 'test', cmd: ['npm', 'test'] },
-  ],
-  enforceBranchProtection: true,
-};
+const REQUIRED_CHECKS = [
+  { name: 'lint', cmd: ['npm', 'run', 'lint'] },
+  { name: 'test', cmd: ['npm', 'test'] },
+];
+
+function makeSettings({
+  enforce = true,
+  requiredChecks = REQUIRED_CHECKS,
+} = {}) {
+  return { github: { branchProtection: { enforce, requiredChecks } } };
+}
 
 function makeProvider({ existing = null, throws = null } = {}) {
   const calls = { getBranchProtection: [], setBranchProtection: [] };
@@ -43,7 +47,7 @@ describe('bootstrap/applyBranchProtection', () => {
     };
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
       hitlConfirm: hitl,
     });
     assert.equal(result.status, 'created');
@@ -68,7 +72,7 @@ describe('bootstrap/applyBranchProtection', () => {
     let hitlCalls = 0;
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
       hitlConfirm: async () => {
         hitlCalls++;
         return true;
@@ -93,7 +97,7 @@ describe('bootstrap/applyBranchProtection', () => {
     let proposedSeen = null;
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
       hitlConfirm: async ({ proposed }) => {
         proposedSeen = proposed;
         return false;
@@ -119,7 +123,7 @@ describe('bootstrap/applyBranchProtection', () => {
     });
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
       hitlConfirm: async () => true,
     });
     assert.equal(result.status, 'merged');
@@ -139,7 +143,7 @@ describe('bootstrap/applyBranchProtection', () => {
     });
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
       // hitlConfirm omitted → defaults to false
     });
     assert.equal(result.status, 'skipped');
@@ -147,29 +151,41 @@ describe('bootstrap/applyBranchProtection', () => {
     assert.equal(provider.calls.setBranchProtection.length, 0);
   });
 
-  it('opt-out: enforceBranchProtection=false skips entirely', async () => {
+  it('opt-out: enforce=false skips entirely', async () => {
     const provider = makeProvider({ existing: null });
     const result = await applyBranchProtection({
       provider,
-      settings: {
-        quality: {
-          prGate: { ...PR_GATE, enforceBranchProtection: false },
-        },
-      },
+      settings: makeSettings({ enforce: false }),
     });
     assert.equal(result.status, 'skipped');
     assert.equal(result.reason, 'opt-out');
     assert.equal(provider.calls.setBranchProtection.length, 0);
   });
 
-  it('no-checks: empty/absent prGate.checks skips', async () => {
+  it('no-checks: empty requiredChecks skips', async () => {
     const provider = makeProvider({ existing: null });
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: { checks: [] } } },
+      settings: makeSettings({ requiredChecks: [] }),
     });
     assert.equal(result.status, 'skipped');
     assert.equal(result.reason, 'no-checks');
+  });
+
+  it('retired quality.prGate shape is not read: skipped as no-checks, no write', async () => {
+    const provider = makeProvider({ existing: null });
+    const result = await applyBranchProtection({
+      provider,
+      settings: {
+        quality: {
+          prGate: { checks: REQUIRED_CHECKS, enforceBranchProtection: true },
+        },
+      },
+    });
+    assert.equal(result.status, 'skipped');
+    assert.equal(result.reason, 'no-checks');
+    assert.equal(provider.calls.getBranchProtection.length, 0);
+    assert.equal(provider.calls.setBranchProtection.length, 0);
   });
 
   it('write failure: returns failed without throwing', async () => {
@@ -179,7 +195,7 @@ describe('bootstrap/applyBranchProtection', () => {
     });
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
     });
     assert.equal(result.status, 'failed');
     assert.match(result.reason, /403 Forbidden/);
@@ -198,7 +214,7 @@ describe('bootstrap/applyBranchProtection', () => {
     provider.branchExists = async () => false;
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
     });
     assert.equal(result.status, 'skipped');
     assert.equal(result.reason, 'no-base-branch');
@@ -215,7 +231,7 @@ describe('bootstrap/applyBranchProtection', () => {
     };
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
     });
     assert.equal(probed, 1);
     assert.equal(result.status, 'created');
@@ -232,7 +248,7 @@ describe('bootstrap/applyBranchProtection', () => {
     };
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
     });
     assert.equal(result.status, 'created');
     assert.equal(provider.calls.setBranchProtection.length, 1);
@@ -245,7 +261,7 @@ describe('bootstrap/applyBranchProtection', () => {
     const provider = makeProvider({ existing: null });
     const result = await applyBranchProtection({
       provider,
-      settings: { quality: { prGate: PR_GATE } },
+      settings: makeSettings(),
     });
     assert.equal(result.status, 'created');
     assert.equal(provider.calls.setBranchProtection.length, 1);

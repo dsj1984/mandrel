@@ -218,13 +218,13 @@ describe('base-branch resolution (Story #4541)', () => {
     );
   });
 
-  it('falls back to the legacy flat settings bag, then to main', () => {
-    assert.equal(resolveBaseBranchRef({ baseBranch: 'trunk' }), 'trunk');
+  it('falls back to main when project.baseBranch is unset', () => {
     assert.equal(resolveBaseBranchRef({}), 'main');
     assert.equal(resolveBaseBranchRef(undefined), 'main');
   });
 
-  it('prefers project.baseBranch over a stale flat key', () => {
+  it('ignores a flat top-level baseBranch key', () => {
+    assert.equal(resolveBaseBranchRef({ baseBranch: 'trunk' }), 'main');
     assert.equal(
       resolveBaseBranchRef({
         baseBranch: 'stale',
@@ -796,7 +796,7 @@ describe('runPlanPersist — flat Story ops', () => {
     const result = await runPlanPersist({
       provider,
       artifacts: { stories: [carried] },
-      config: { baseBranch: 'HEAD' },
+      config: { project: { baseBranch: 'HEAD' } },
       opts: { skipCleanup: true },
     });
 
@@ -853,7 +853,7 @@ describe('runPlanPersist — flat Story ops', () => {
       artifacts: { stories: [mismatched] },
       // `HEAD` always resolves and the committed file is present at it, so
       // the mismatch is found on a CI `actions/checkout` too.
-      config: { baseBranch: 'HEAD' },
+      config: { project: { baseBranch: 'HEAD' } },
       opts: { skipCleanup: true },
     });
 

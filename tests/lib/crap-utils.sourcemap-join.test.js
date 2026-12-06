@@ -200,13 +200,12 @@ describe('prepareSourceForScoring', () => {
     assert.equal(transpileFail.error, 'transpile');
   });
 
-  it('tolerates a transpile stub that returns a bare string', () => {
+  it('reports a transpile step that returns a bare string as a transpile error', () => {
     const prepared = prepareSourceForScoring('/x/a.ts', {
       readFile: () => 'ignored',
       transpile: () => 'export const a = 1;',
     });
-    assert.equal(prepared.code, 'export const a = 1;');
-    assert.equal(prepared.mapLine, null);
+    assert.deepEqual(prepared, { error: 'transpile' });
   });
 });
 

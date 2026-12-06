@@ -31,17 +31,16 @@ import {
   MissingRuntimeDepsError,
 } from '../../.agents/scripts/lib/errors/index.js';
 
-const PR_GATE = {
-  checks: [
-    { name: 'lint', cmd: ['npm', 'run', 'lint'] },
-    { name: 'test', cmd: ['npm', 'test'] },
-  ],
-  enforceBranchProtection: true,
+const GITHUB_BLOCK = {
+  branchProtection: {
+    enforce: true,
+    requiredChecks: [
+      { name: 'lint', cmd: ['npm', 'run', 'lint'] },
+      { name: 'test', cmd: ['npm', 'test'] },
+    ],
+  },
 };
-const PROJECT_BLOCK = {
-  baseBranch: 'main',
-  quality: { prGate: PR_GATE },
-};
+const PROJECT_BLOCK = { baseBranch: 'main' };
 const ORCHESTRATION = {
   provider: 'github',
   github: { owner: 'acme', repo: 'widgets' },
@@ -119,6 +118,7 @@ describe('agents-bootstrap-github — end-to-end integration', () => {
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       assumeYes: true,
       githubAdminApproved: true,
     });
@@ -146,6 +146,7 @@ describe('agents-bootstrap-github — end-to-end integration', () => {
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       githubAdminApproved: true,
     });
     assert.equal(result.branchProtection.status, 'merged');
@@ -173,6 +174,7 @@ describe('agents-bootstrap-github — end-to-end integration', () => {
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       hitlConfirm: async () => false,
       githubAdminApproved: true,
     });
@@ -212,6 +214,7 @@ describe('agents-bootstrap-github — end-to-end integration', () => {
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       githubAdminApproved: true,
       isTTY: false,
       quiet: true,

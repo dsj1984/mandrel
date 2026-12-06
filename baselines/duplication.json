@@ -160,9 +160,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-container.js",
-      "duplicatedLines": 14,
-      "totalLines": 200,
-      "percentage": 7
+      "duplicatedLines": 13,
+      "totalLines": 170,
+      "percentage": 7.65
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",

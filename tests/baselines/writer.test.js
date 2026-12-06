@@ -347,10 +347,16 @@ describe('write() — structural-equality short-circuit (Story #2135 / Task #214
     assert.equal(result.rows[0].mi, FIXTURES.maintainability.rows[0].mi - 5);
   });
 
-  it('accepts the prior as a full envelope passed via `prior`', () => {
+  it('rejects a full envelope passed via `prior`, with or without an epsilon', () => {
     const prior = write(FIXTURES.maintainability);
-    const result = write({ ...FIXTURES.maintainability, prior });
-    assert.equal(result, prior);
+    for (const extra of [{}, { epsilon: 0.5 }]) {
+      assert.throws(
+        () => write({ ...FIXTURES.maintainability, prior, ...extra }),
+        (err) =>
+          err instanceof TypeError &&
+          /prior must be an array when provided/.test(err.message),
+      );
+    }
   });
 
   it('recognises a rollup-less prior envelope — rows alone qualify it', () => {

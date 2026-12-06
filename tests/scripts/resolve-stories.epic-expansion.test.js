@@ -36,7 +36,7 @@ const epic = (number, childIds) => ({
 function providerFor(issues, { native } = {}) {
   return {
     getTicket: async (id) => issues.get(Number(id)) ?? null,
-    _getNativeSubIssues: native,
+    getNativeSubIssues: native,
   };
 }
 
@@ -117,7 +117,7 @@ describe('nativeChildReader', () => {
   it('reads children through the provider GraphQL surface', async () => {
     const seen = [];
     const provider = {
-      _getNativeSubIssues: async (nodeId, id) => {
+      getNativeSubIssues: async (nodeId, id) => {
         seen.push({ nodeId, id });
         return [10, 11];
       },
