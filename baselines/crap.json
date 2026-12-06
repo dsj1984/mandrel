@@ -6605,7 +6605,6 @@
       "<anon runPreflightLanes/admittedLane()#0>": 3,
       "<anon runPreflightLanes/any()#0>": 1,
       "<anon runPreflightLanes/baseLane()#0>": 2,
-      "<anon runPreflightLanes/checks.forEach(check,i)#0>": 4,
       "<anon runPreflightLanes/checks.map(check,index)#0>": 1,
       "<anon runPreflightLanes/map(i)#0>": 1,
       "<anon runPreflightLanes/take(eligible)#0/queue.findIndex(check)#0>": 1,
@@ -6617,7 +6616,6 @@
       "exitMiss": 1,
       "guardedRun": 1,
       "isLaneEligible": 2,
-      "reconcileDeposit": 2,
       "requestedLanes": 3,
       "runPreflightLanes": 2,
       "serialReason": 3,
@@ -9318,7 +9316,6 @@
     ".agents/scripts/lib/validation-evidence.js": {
       "<anon assertValidEvidence/map(e)#0>": 2,
       "<anon dirtyTreeReason/map(line)#0>": 1,
-      "<anon recordPass/doc.records.filter(r)#0>": 1,
       "<anon resolveOpts/()#0>": 1,
       "<anon shouldSkip/doc.records.find(r)#0>": 1,
       "assertCleanTree": 2,

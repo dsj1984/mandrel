@@ -2659,6 +2659,10 @@
       "mi": 98.282
     },
     {
+      "path": ".agents/scripts/lib/util/file-lock.js",
+      "mi": 99.082
+    },
+    {
       "path": ".agents/scripts/lib/util/glob-match.js",
       "mi": 116.305
     },
