@@ -107,6 +107,14 @@ function applyEdit(source, at, record, decision) {
     : removeSpan(source, ...deletionSpan(source, at, end));
 }
 
+function noteFor({ at, record, decision }, source) {
+  if (at === -1) return 'drifted';
+  const soleContent =
+    decision.action === 'delete' &&
+    fillsBraces(source, at, at + record.text.length);
+  return soleContent ? 'sole-content' : decision.note;
+}
+
 /**
  * Apply one file's decisions. Comments are located in the unedited source,
  * then edited bottom-up so those offsets stay valid.
@@ -127,15 +135,7 @@ function editSource(source, items, blocks) {
         ? null
         : locate(item.record, blocks, taken, shared),
   }));
-  for (const p of placed) {
-    if (p.at === -1) p.note = 'drifted';
-    else if (
-      p.decision.action === 'delete' &&
-      fillsBraces(source, p.at, p.at + p.record.text.length)
-    ) {
-      p.note = 'sole-content';
-    } else p.note = p.decision.note;
-  }
+  for (const p of placed) p.note = noteFor(p, source);
   const notes = placed.map((p) => ({ id: p.record.id, note: p.note }));
   const out = placed
     .filter((p) => p.note === p.decision.note && p.decision.action !== 'keep')
