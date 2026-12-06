@@ -1,15 +1,8 @@
-/**
- * Does a branch's checkout carry uncommitted changes?
- *
- * @module lib/orchestration/worktree-dirty
- */
-
 import { gitSpawn } from '../git-utils.js';
 import { parseWorktreePorcelain } from '../worktree-manager.js';
 
 /**
  * @param {{ status?: number, stdout?: unknown }|null|undefined} result
- * @returns {string|null}
  */
 function readableStdout(result) {
   if (result?.status !== 0) return null;
@@ -20,7 +13,6 @@ function readableStdout(result) {
  * `worktree list` includes the main checkout, so no second fallback is needed.
  *
  * @param {{ branch: string, cwd: string, gitFn: typeof gitSpawn }} args
- * @returns {string|null}
  */
 function resolveBranchCheckout({ branch, cwd, gitFn }) {
   const listed = readableStdout(gitFn(cwd, 'worktree', 'list', '--porcelain'));
@@ -37,7 +29,6 @@ function resolveBranchCheckout({ branch, cwd, gitFn }) {
  * unreadable surface answers `false` — a blind probe must not soften a refusal.
  *
  * @param {{ branch: string, cwd?: string, gitFn?: typeof gitSpawn }} args
- * @returns {boolean}
  */
 export function hasUncommittedWork({
   branch,

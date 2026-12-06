@@ -15,7 +15,6 @@ export const CONFLICTING_WORKFLOWS = Object.freeze([
   'Pull request linked to issue',
 ]);
 
-/** Built-ins that leave Status alone or agree with the orchestrator. */
 export const COMPATIBLE_WORKFLOWS = Object.freeze([
   'Item closed',
   'Item added to project',
@@ -156,7 +155,6 @@ export async function reapConflictingWorkflows(args) {
  *   provider: { graphql: Function, owner?: string|null, projectOwner?: string|null },
  *   projectNumber: number,
  * }} args
- * @returns {Promise<string|null>}
  */
 export async function resolveProjectIdByNumber(args) {
   const { provider, projectNumber } = args ?? {};
@@ -185,7 +183,6 @@ export async function resolveProjectIdByNumber(args) {
 
 /**
  * @param {Awaited<ReturnType<typeof auditProjectWorkflows>>} audit
- * @returns {string}
  */
 export function formatAuditSummary(audit) {
   const c = audit.conflicting.length;

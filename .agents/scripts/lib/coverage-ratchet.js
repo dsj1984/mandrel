@@ -54,7 +54,6 @@ function argError({ artifact, head, scope }) {
   return {};
 }
 
-/** Tracked files with uncommitted changes, from `git status --porcelain`. */
 function dirtyTracked(cwd, git) {
   const res = git(cwd, 'status', '--porcelain', '--untracked-files=no');
   if (res.status !== 0) return ['(git status failed)'];
@@ -73,11 +72,6 @@ function unreadableArtifact(artifact) {
   }
 }
 
-/**
- * The first reason the artifact may not be adopted here, else `null`: the
- * declared head is not HEAD, a tracked file is dirty, or the artifact is
- * missing or unparseable.
- */
 function adoptRefusal({ cwd, artifact, head, git, readHead }) {
   const actual = readHead(cwd);
   if (!actual || actual !== head) {

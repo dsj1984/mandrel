@@ -1,5 +1,5 @@
 /**
- * read-only.test.js — the invariant the whole engine rests on (Story #4902).
+ * read-only.test.js — the invariant the whole engine rests on.
  *
  * A hotspot engine that refreshed a baseline while measuring it would destroy
  * the evidence it was asked to gather: the ratchet's whole value is that the
@@ -28,8 +28,6 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
 const BASELINES_DIR = path.join(REPO_ROOT, 'baselines');
 
 /**
- * SHA-256 of every file under `baselines/`, keyed by relative path.
- *
  * @returns {Map<string, string>}
  */
 function hashBaselines() {
@@ -77,8 +75,7 @@ describe('read-only invariant over baselines/', () => {
   });
 
   it('bounds the envelope well below the size of the baselines it reads', () => {
-    // crap.json alone is ~650KB of per-method rows; embedding a baseline
-    // wholesale is the failure mode the topN bound exists to prevent.
+    // Embedding a baseline wholesale is the failure mode the topN bound exists to prevent.
     const envelopeBytes = fs.statSync(outPath).size;
     const crapBytes = fs.statSync(path.join(BASELINES_DIR, 'crap.json')).size;
     assert.ok(

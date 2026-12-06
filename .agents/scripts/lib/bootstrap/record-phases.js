@@ -9,7 +9,6 @@ import { Logger } from '../Logger.js';
 import { buildLedgerRecord, writeInstallLedger } from './install-ledger.js';
 import { buildMutationManifest, PHASE_GROUPS } from './manifest.js';
 
-/** True only when every github-admin sub-mutation that ran succeeded. */
 function githubSubMutationsSucceeded(gh) {
   if (gh.branchProtection?.status === 'failed') return false;
   if (gh.mergeMethods?.status === 'failed') return false;
@@ -20,7 +19,6 @@ function githubSubMutationsSucceeded(gh) {
  * Phase groups that landed, for the install ledger. Every project-side group
  * always runs; only GitHub-admin is variable.
  *
- * @param {object|undefined} report — the live execution report.
  * @returns {Set<string>}
  */
 function resolveAppliedGroups(report) {
@@ -77,7 +75,6 @@ export function resolveBoardDecoration(state) {
   return false;
 }
 
-/** Step 6c — Record the install ledger for a future uninstall. */
 export function recordLedger(state) {
   const appliedGroups = resolveAppliedGroups(state.report);
   const manifestCtx = {

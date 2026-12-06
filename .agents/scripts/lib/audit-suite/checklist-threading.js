@@ -17,37 +17,22 @@ import {
 
 /**
  * ~4 chars per token; what matters is that payload and cap agree on one number.
- *
- * @param {string} text
- * @returns {number}
  */
 function estimateTokens(text) {
   return Math.ceil(String(text ?? '').length / 4);
 }
 
 /**
- * Safety ceiling, not a routine squeeze: all seven local lenses together fit.
+ * Safety ceiling, not a routine squeeze: all local lenses together fit.
  */
 export const DEFAULT_CHECKLIST_TOKEN_BUDGET = 4000;
 
 const SECTION_SEPARATOR = '\n\n';
 
-/**
- * Manifest key for a bare taxonomy lens name (`clean-code` → `audit-clean-code`).
- *
- * @param {string} lens
- * @returns {string}
- */
 function lensKeyFor(lens) {
   return `audit-${lens}`;
 }
 
-/**
- * `<agentRoot>/audit-checklists`, honouring a relocated agent root.
- *
- * @param {object} [config]
- * @returns {string}
- */
 function checklistsDir(config = resolveConfig()) {
   return path.join(
     PROJECT_ROOT,
@@ -57,9 +42,6 @@ function checklistsDir(config = resolveConfig()) {
 }
 
 /**
- * Parse `audit-rules.json` from the configured `schemasRoot`.
- *
- * @param {object} [config]
  * @returns {{ audits?: Record<string, { triggers?: { filePatterns?: string[] } }> }}
  */
 export function readAuditRules(config = resolveConfig()) {
@@ -71,28 +53,14 @@ export function readAuditRules(config = resolveConfig()) {
   return JSON.parse(fs.readFileSync(rulesPath, 'utf8'));
 }
 
-/**
- * @param {object} rules parsed `audit-rules.json`.
- * @param {string} lens canonical lens name.
- * @returns {string[]}
- */
 function filePatternsFor(rules, lens) {
   return rules?.audits?.[lensKeyFor(lens)]?.triggers?.filePatterns ?? [];
 }
 
-/**
- * @param {object} rules parsed `audit-rules.json`.
- * @param {string} lens canonical lens name.
- * @returns {object|undefined}
- */
 function triggerFor(rules, lens) {
   return rules?.audits?.[lensKeyFor(lens)]?.triggers;
 }
 
-/**
- * @param {unknown} footprint
- * @returns {string[]}
- */
 function normalizeFootprint(footprint) {
   if (!Array.isArray(footprint)) return [];
   return footprint
@@ -105,11 +73,7 @@ function normalizeFootprint(footprint) {
  * LOCAL lenses matching the footprint, in {@link AUDIT_LENSES} order. A lens
  * whose tier cannot be resolved is skipped rather than failing the selection.
  *
- * @param {object} params
- * @param {string[]} params.footprint predicted footprint path list.
- * @param {object} [params.rules] parsed `audit-rules.json`.
  * @param {(lens: string) => string} [params.resolveTier]
- * @returns {string[]} matched local lens names, in taxonomy order.
  */
 export function matchLocalLenses({
   footprint,
@@ -142,11 +106,6 @@ export function matchLocalLenses({
   return matched;
 }
 
-/**
- * @param {string} lens
- * @param {object} [config]
- * @returns {string|null} `null` when the checklist artifact is absent
- */
 function readChecklistFile(lens, config = resolveConfig()) {
   const file = path.join(checklistsDir(config), `${lens}.md`);
   try {
@@ -160,10 +119,6 @@ function readChecklistFile(lens, config = resolveConfig()) {
  * Prefix truncation: the first overflowing lens and all later ones are
  * dropped and logged.
  *
- * @param {object} params
- * @param {string[]} params.footprint predicted footprint path list.
- * @param {number} [params.tokenBudget]
- * @param {object} [params.rules] parsed `audit-rules.json`.
  * @param {(lens: string) => string} [params.resolveTier]
  * @param {(lens: string) => (string|null)} [params.readChecklist]
  * @param {{ warn?: (msg: string) => void }} [params.logger]

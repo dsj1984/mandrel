@@ -2,8 +2,6 @@
  * epic-checklist.js — amend a live, possibly hand-edited Epic body's child
  * checklist by surgical line insertion, never a re-render: goal prose,
  * markers, order and existing checked state are untouchable.
- *
- * @module lib/orchestration/epic-checklist
  */
 
 import {
@@ -14,12 +12,6 @@ import {
   readEpicChildIds,
 } from './epic-container.js';
 
-/**
- * Index of the last `- [ ] #N` row in a body's lines, or -1.
- *
- * @param {string[]} lines
- * @returns {number}
- */
 function findLastChecklistIndex(lines) {
   for (let i = lines.length - 1; i >= 0; i--) {
     if (CHECKLIST_ITEM_LINE_RE.test(lines[i])) return i;
@@ -31,7 +23,6 @@ function findLastChecklistIndex(lines) {
  * Splice target: replace the empty placeholder, else append after the last
  * row, else open under the heading.
  *
- * @param {string[]} lines
  * @returns {[number, number]|null} `null` when there is no section to extend.
  */
 function locateInsertion(lines) {
@@ -53,8 +44,6 @@ function locateInsertion(lines) {
 /**
  * Append child ids idempotently — a re-run persist passes the same cohort.
  *
- * @param {string} body
- * @param {number[]} childIds
  * @returns {string} The updated body (byte-identical when nothing was added).
  */
 export function appendEpicChildIds(body, childIds) {

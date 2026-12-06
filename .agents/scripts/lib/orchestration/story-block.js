@@ -3,8 +3,6 @@
  * friction comment, then flip the Story to `agent::blocked`. Each step's
  * failure is logged, never thrown, so it cannot mask the refusal the caller
  * is about to report.
- *
- * @module lib/orchestration/story-block
  */
 
 import { Logger } from '../Logger.js';

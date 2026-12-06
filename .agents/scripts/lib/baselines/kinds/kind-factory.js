@@ -64,9 +64,6 @@ export function makeBaselineKind({
   /**
    * "Is this the same row" — distinct from `keyField` ("which component"),
    * though derived from it here. Callers must never rebuild it from `keyField`.
-   *
-   * @param {object} row
-   * @returns {string}
    */
   function rowIdentity(row) {
     return String(keyOf(row));
@@ -104,10 +101,6 @@ export function makeBaselineKind({
   /**
    * Positive magnitude of every axis that moved the worse way; `[]` when
    * either side is absent.
-   *
-   * @param {object | null} head
-   * @param {object | null} base
-   * @returns {number[]}
    */
   function worsening(head, base) {
     if (!head || !base) return [];

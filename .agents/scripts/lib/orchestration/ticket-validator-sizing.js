@@ -14,7 +14,6 @@ export const DELIVERABLE_GRANULARITY_GUIDANCE = Object.freeze({
     '**Thin dependent slices are a merge signal.** A Story that is neither parallel-deliverable nor orthogonal to its siblings — especially a short `depends_on` fragment whose only job is to feed one consumer — should be **merged into its consumer**. Modern frontier models one-shot capability-sized changes, so a chain of small dependent Stories needlessly pays a full delivery session (branch, PR, review, CI) per link. Merge such links up unless a parallelism or orthogonality reason justifies the separate slice.',
 });
 
-/** Binding-vs-advisory authoring altitude and the New-File Contract. */
 export const AUTHORING_ALTITUDE_GUIDANCE = Object.freeze({
   altitude:
     '**Binding contract vs advisory sketch.** `acceptance[]` and `verify[]` are the Story\'s **binding contract** — the executor MUST satisfy them exactly, and they are the only definition of "done." `changes[]`, `references[]` (the files to read before editing — author them) and `## Context` are an **advisory implementation sketch**: your best prediction of the footprint, which the executor MAY revise when the real codebase diverges from it. Author `acceptance[]` / `verify[]` to assert the **outcome** independent of any one file layout — never pin an incidental implementation detail (an internal helper name, a private file path) into an acceptance item that the advisory `changes[]` is free to reshape; assert the observable behaviour instead.',

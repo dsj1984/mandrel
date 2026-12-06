@@ -34,9 +34,6 @@ const FLAG_SPEC = {
 
 /**
  * Throws on a schema mismatch — a malformed envelope is an engine bug.
- *
- * @param {object} envelope
- * @returns {void}
  */
 export function assertEnvelope(envelope) {
   const validate = buildBaselineSchemaAjv().getSchema(ENVELOPE_SCHEMA_FILE);
@@ -56,7 +53,6 @@ export function assertEnvelope(envelope) {
 
 /**
  * @param {{ argv?: string[], cwd?: string, stdout?: { write: (s: string) => void } }} [opts]
- * @returns {Promise<number>} exit code
  */
 export async function runCli({
   argv = process.argv.slice(2),

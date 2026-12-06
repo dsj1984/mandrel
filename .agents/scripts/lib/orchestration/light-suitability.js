@@ -22,10 +22,6 @@ export const LIGHT_REFUSING_SENSITIVE_CLASSES = Object.freeze([
   'data-migration',
 ]);
 
-/**
- * @param {unknown} classes
- * @returns {string[]}
- */
 function selectRefusingClasses(classes) {
   return Array.isArray(classes)
     ? classes.filter((c) => LIGHT_REFUSING_SENSITIVE_CLASSES.includes(c))
@@ -90,10 +86,6 @@ export const LIGHT_DIFF_CEILINGS = Object.freeze({
 
 /**
  * A malformed ceiling falls back to the default, never widens or zeroes.
- *
- * @param {unknown} value
- * @param {number} fallback
- * @returns {number}
  */
 function normalizeCeiling(value, fallback) {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 1) {
@@ -236,10 +228,6 @@ export const LIGHT_REFUSAL_CLASSES = Object.freeze({
   OVER_CEILING: 'over-ceiling',
 });
 
-/**
- * @param {unknown} storyBranch
- * @returns {string}
- */
 function describeStoryBranch(storyBranch) {
   const name = typeof storyBranch === 'string' ? storyBranch.trim() : '';
   return name === '' ? 'the Story branch' : name;
@@ -343,7 +331,6 @@ export function checkLightDiffBackstop({
  * A missing or malformed `implAdded` falls back to `implLines`: churn is
  * never smaller than additions, so the fallback can only over-count.
  *
- * @param {unknown} magnitude
  * @returns {{ implFiles: number, implLines: number, implAdded: number }|null}
  */
 function normalizeMagnitude(magnitude) {
@@ -358,11 +345,6 @@ function normalizeMagnitude(magnitude) {
   };
 }
 
-/**
- * @param {unknown} added
- * @param {number} implLines
- * @returns {number}
- */
 function resolveImplAdded(added, implLines) {
   const valid = Number.isFinite(added) && added >= 0 && added <= implLines;
   return valid ? added : implLines;
@@ -451,9 +433,6 @@ function describeLineCeiling(measured, ceilings) {
 }
 
 /**
- * @param {string} measured
- * @param {string} name
- * @param {number} limit
  * @returns {Objection}
  */
 function overCeiling(measured, name, limit) {
@@ -465,10 +444,6 @@ function overCeiling(measured, name, limit) {
 
 const RECEIPT_SLUG_MAX = 48;
 
-/**
- * @param {string} text
- * @returns {string}
- */
 function slugifyPrompt(text) {
   return slugifyLabel(text, {
     max: RECEIPT_SLUG_MAX,
@@ -480,9 +455,6 @@ const RECEIPT_TITLE_MAX = 72;
 
 /**
  * `#<n>`, `<n>` or a number → positive issue number, else `null`.
- *
- * @param {unknown} amends
- * @returns {number|null}
  */
 function normalizeAmends(amends) {
   if (typeof amends === 'number' && Number.isInteger(amends) && amends > 0) {
@@ -498,11 +470,6 @@ function normalizeAmends(amends) {
   return null;
 }
 
-/**
- * @param {string} text
- * @param {number|null} amendsId
- * @returns {string}
- */
 function deriveReceiptTitle(text, amendsId) {
   const oneLine = text.replace(/\s+/g, ' ').trim();
   const prefix = amendsId !== null ? `Amend #${amendsId}: ` : '';
@@ -517,7 +484,6 @@ function deriveReceiptTitle(text, amendsId) {
 /**
  * All `refactors-existing`: the light path does not assert creates.
  *
- * @param {unknown} changedFiles
  * @returns {Array<{ path: string, assumption: string }>}
  */
 function toReceiptChanges(changedFiles) {

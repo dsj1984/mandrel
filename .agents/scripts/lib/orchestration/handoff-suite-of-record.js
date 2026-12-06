@@ -14,7 +14,6 @@ import { changedTestsGuard } from './handoff-changed-tests.js';
 const UNDECLARED_DETAIL =
   'delivery.quality.gates.coverage.suiteOfRecord is "ci" but delivery.quality.gates.coverage.ciRatchetCheck is unset — name the CI check that runs coverage-ratchet.js, or set suiteOfRecord to "local"';
 
-/** Why this depositor holds the credited run, named in the deferred detail. */
 function depositorReason(ctx) {
   if (ctx.depositor === 'coverage-capture') return 'coverage-capture';
   return ctx.skipBranch
@@ -23,9 +22,6 @@ function depositorReason(ctx) {
 }
 
 /**
- * The deferred step, once the changed-tests guard did not stop the run.
- *
- * @param {object} ctx @param {string} name @param {string} ciRatchetCheck
  * @param {{ note: string, extra?: object }} checked
  */
 function deferred(ctx, name, ciRatchetCheck, checked) {
@@ -45,9 +41,7 @@ function deferred(ctx, name, ciRatchetCheck, checked) {
  * ratchet. `null` when the posture is off.
  *
  * @param {{ config: object, depositor: string, skipBranch?: boolean, head: string, state: object }} ctx
- * @param {string} name
  * @param {{ run: Function, signal: AbortSignal }} guard runs `testChanged`.
- * @returns {Promise<object|null>}
  */
 export async function settleSuiteOfRecord(ctx, name, guard) {
   const { ci, ciRatchetCheck } = suiteOfRecord(ctx.config);

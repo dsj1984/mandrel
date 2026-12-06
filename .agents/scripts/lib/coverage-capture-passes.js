@@ -41,7 +41,6 @@ function isCaptureGateEnabled({ crap, coverage }) {
   return crap.enabled !== false || coverage.enabled !== false;
 }
 
-/** @param {object} crap */
 function crapOwnsSource(crap) {
   return crap.enabled !== false && crap.ownCoverageSource === true;
 }
@@ -151,10 +150,6 @@ function planPasses({ crap, coverage, scripts, hasNpmScriptImpl, logger }) {
 /**
  * A capture runner that defaults `script` to the pass's capture script; an
  * explicit `script` (the affected scope's) still wins.
- *
- * @param {Function} capture
- * @param {string|undefined} script
- * @returns {Function}
  */
 function withDefaultScript(capture, script) {
   return script ? (opts) => capture({ script, ...opts }) : capture;
@@ -173,7 +168,6 @@ function withDefaultScript(capture, script) {
  *   runShared: (opts: object) => Promise<number>,
  *   deps: object,
  * }} opts
- * @returns {Promise<number>}
  */
 export async function runCapturePasses({
   crap,
@@ -212,7 +206,6 @@ export async function runCapturePasses({
 
 /**
  * @param {{ crap: object, coverage: object, args: object, capture: Function, deps: object }} opts
- * @returns {Promise<number>}
  */
 function runOwnSource({ crap, coverage, args, capture, deps }) {
   deps.logger.info(

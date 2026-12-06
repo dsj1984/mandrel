@@ -23,7 +23,6 @@ import { globMatcher } from './util/glob-match.js';
 const COVERAGE_CONFIG_RE =
   /^(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|tsconfig.*\.json|(vitest|vite|jest|nyc)\.(config|workspace)\.[cm]?[jt]s|\.c8rc.*|\.nycrc.*)$/;
 
-/** @param {string} file @returns {boolean} */
 export function isCoverageConfigFile(file) {
   return COVERAGE_CONFIG_RE.test(path.posix.basename(String(file)));
 }
@@ -34,7 +33,6 @@ function git(cwd, args, spawn) {
   return { status: res?.status ?? 1, stdout: res?.stdout ?? '' };
 }
 
-/** @returns {string | null} The HEAD sha, or `null` when unavailable. */
 export function readHeadCommit(cwd, io = {}) {
   const res = git(cwd, ['rev-parse', 'HEAD'], io.gitSpawn ?? gitSpawn);
   const sha = res?.status === 0 ? res.stdout.trim() : '';
@@ -92,7 +90,6 @@ export function formatFreshnessDetail({
   return `(stamp scope: ${stampScopeOf(stamp)}, required scope: ${requiredScope}, verdict: ${verdict}${delta})`;
 }
 
-/** {@link formatFreshnessDetail} for the stamp on disk. */
 export function describeStampFreshness({
   cwd,
   coveragePath,
@@ -168,7 +165,6 @@ function treeIneligibility({ cwd, commit, spawn }) {
   return null;
 }
 
-/** `nonInputGlobs` as a predicate; an unset list matches nothing. */
 function nonInputMatcher(globs) {
   return Array.isArray(globs) && globs.length > 0
     ? globMatcher(globs, { dot: true })

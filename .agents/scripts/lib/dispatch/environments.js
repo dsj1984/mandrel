@@ -19,7 +19,6 @@ const ENV_LABEL_PREFIX = 'env::';
 
 const SESSION_PLACEHOLDER = '{sessionId}';
 
-/** The colour an `env::` label is created with. */
 export const ENV_LABEL_COLOR = '#5319E7';
 
 /** States in which a labelled open Story counts against its environment. */
@@ -40,7 +39,6 @@ const LOAD_STATES = new Set([
  * Every configured environment with its defaults applied; one implicit
  * `local` environment (capacity 1) when none is configured.
  *
- * @param {object} [config]
  * @param {Record<string, string|undefined>} [env] Where a cloud token is looked up.
  * @returns {Environment[]}
  */
@@ -55,31 +53,15 @@ export function resolveEnvironments(config, env = process.env) {
   );
 }
 
-/**
- * @param {string} name
- * @returns {string}
- */
 export function envLabel(name) {
   return `${ENV_LABEL_PREFIX}${name}`;
 }
 
-/**
- * The environment a Story's labels name, or `null`.
- *
- * @param {string[]} [labels]
- * @returns {string|null}
- */
 export function environmentOf(labels) {
   const label = (labels ?? []).find((l) => l.startsWith(ENV_LABEL_PREFIX));
   return label ? label.slice(ENV_LABEL_PREFIX.length) : null;
 }
 
-/**
- * The Story's `agent::*` state label, or `null`.
- *
- * @param {string[]} [labels]
- * @returns {string|null}
- */
 export function agentStateOf(labels) {
   const states = Object.values(AGENT_LABELS);
   return (labels ?? []).find((l) => states.includes(l)) ?? null;
@@ -90,7 +72,6 @@ export function agentStateOf(labels) {
  * dispatched-or-delivering state. A label on a closed Story is history.
  *
  * @param {{ state?: string, labels?: string[] }} ticket
- * @returns {boolean}
  */
 export function holdsEnvironment(ticket) {
   if (String(ticket?.state ?? '').toLowerCase() !== 'open') return false;
@@ -99,8 +80,6 @@ export function holdsEnvironment(ticket) {
 }
 
 /**
- * Load per environment name over a ticket list.
- *
  * @param {Environment[]} environments
  * @param {Array<{ state?: string, labels?: string[] }>} tickets
  * @returns {Record<string, number>}
@@ -118,11 +97,6 @@ export function computeLoads(environments, tickets) {
 /**
  * The argv for one Story: `{id}` and `{sessionId}` replaced in every
  * element; a dry run keeps the session placeholder.
- *
- * @param {string[]} command
- * @param {number} storyId A validated positive integer.
- * @param {string} [sessionId]
- * @returns {string[]}
  */
 export function commandFor(command, storyId, sessionId = SESSION_PLACEHOLDER) {
   return command.map((part) =>
@@ -132,7 +106,6 @@ export function commandFor(command, storyId, sessionId = SESSION_PLACEHOLDER) {
   );
 }
 
-/** Whether a command asks for a session id. */
 export function wantsSessionId(command) {
   return command.some((part) => part.includes(SESSION_PLACEHOLDER));
 }

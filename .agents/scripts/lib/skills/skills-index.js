@@ -8,9 +8,7 @@ import path from 'node:path';
 export const INDEX_FILENAME = 'skills.index.json';
 
 /**
- * @param {string} repoRoot
  * @param {readonly string[]} rootSegments From `walk-skill-files.js`.
- * @returns {string}
  */
 export function indexPathFor(repoRoot, rootSegments) {
   return path.join(repoRoot, ...rootSegments, INDEX_FILENAME);
@@ -19,7 +17,6 @@ export function indexPathFor(repoRoot, rootSegments) {
 /**
  * `reason` separates "missing" from "unparseable" so callers can say which.
  *
- * @param {string} indexPath
  * @returns {{ manifest: object | null, reason: string | null }}
  */
 export function readManifest(indexPath) {
@@ -40,7 +37,6 @@ export function readManifest(indexPath) {
 }
 
 /**
- * @param {string} indexPath
  * @returns {{ exists: boolean, paths: Set<string> | null, manifest: object | null, indexPath: string, parseError?: string }}
  */
 export function readIndexPaths(indexPath) {
@@ -67,11 +63,6 @@ export function readIndexPaths(indexPath) {
 
 /**
  * Ignores the volatile `generatedAt`; `null` when the manifests match.
- *
- * @param {object | null} diskManifest
- * @param {object} freshManifest
- * @param {string} label Manifest name for the message.
- * @returns {string | null}
  */
 export function diffManifests(diskManifest, freshManifest, label) {
   if (diskManifest === null) {
@@ -94,10 +85,7 @@ export function diffManifests(diskManifest, freshManifest, label) {
 /**
  * The validator is injected so this module avoids schema-loading side effects.
  *
- * @param {object} manifest
- * @param {string} indexRelPath
  * @param {(m: object) => boolean} validateManifest Compiled AJV validator.
- * @returns {string[]}
  */
 function validateManifestSchema(manifest, indexRelPath, validateManifest) {
   const findings = [];
@@ -115,10 +103,8 @@ function validateManifestSchema(manifest, indexRelPath, validateManifest) {
  * Present, parseable and schema-valid — the same bar for both roots.
  *
  * @param {{ exists: boolean, paths: Set<string> | null, manifest: object | null, parseError?: string }} indexInfo
- * @param {string} indexRelPath
  * @param {(m: object) => boolean} validateManifest
  * @param {{ required: boolean }} options
- * @returns {string[]}
  */
 export function auditIndex(
   indexInfo,

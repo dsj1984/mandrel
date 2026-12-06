@@ -12,7 +12,6 @@ export async function stepReviewFirst(ctx) {
 
 const REVIEW_FIRST_SKIP = 'review-first retry: held review still CRITICAL';
 
-/** Every step after the review-first stop, listed `skipped`. */
 function skippedAfterReviewFirst(order) {
   return order
     .slice(order.indexOf(stepReviewFirst) + 1)
@@ -20,7 +19,6 @@ function skippedAfterReviewFirst(order) {
     .map((step) => skipped(handoffStepName(step), REVIEW_FIRST_SKIP));
 }
 
-/** `--report-all` never retries review-first. */
 export function reviewFirstFor(prior, reportAll) {
   return !reportAll && isReviewFirstRetry(prior);
 }

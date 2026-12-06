@@ -22,9 +22,6 @@ const PACKAGE_NAME = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 
 /**
  * `@scope/pkg/sub` → `@scope/pkg`; `pkg/sub` → `pkg`.
- *
- * @param {string} specifier
- * @returns {string}
  */
 export function toTopLevelPackage(specifier) {
   const segments = specifier.split('/');
@@ -32,10 +29,6 @@ export function toTopLevelPackage(specifier) {
   return segments[0];
 }
 
-/**
- * @param {string} name
- * @returns {boolean}
- */
 export function isValidPackageName(name) {
   return typeof name === 'string' && PACKAGE_NAME.test(name);
 }
@@ -53,9 +46,6 @@ const REQUIRE_ALIAS =
 /**
  * `null` when the source binds no alias (aliases named `require` are already
  * covered).
- *
- * @param {string} cleaned Comment-stripped source.
- * @returns {RegExp|null}
  */
 function aliasedRequireMatcher(cleaned) {
   REQUIRE_ALIAS.lastIndex = 0;
@@ -72,10 +62,6 @@ function aliasedRequireMatcher(cleaned) {
   return new RegExp(`\\b(?:${alternation})\\s*\\(\\s*['"]([^'"]+)['"]`, 'g');
 }
 
-/**
- * @param {string} cleaned Comment-stripped source.
- * @returns {RegExp[]}
- */
 function specifierMatchers(cleaned) {
   const aliased = aliasedRequireMatcher(cleaned);
   if (!aliased) return [STATIC_FROM, SIDE_EFFECT, CALL_FORM];
@@ -83,7 +69,6 @@ function specifierMatchers(cleaned) {
 }
 
 /**
- * @param {string} source
  * @returns {Set<string>}
  */
 export function extractThirdPartyImports(source) {
@@ -113,10 +98,6 @@ export function extractThirdPartyImports(source) {
   return found;
 }
 
-/**
- * @param {string} dir
- * @returns {string[]}
- */
 export function listJsFiles(dir) {
   return walkFiles(dir, {
     filter: (abs, dirent) => dirent.isFile() && abs.endsWith('.js'),
@@ -124,7 +105,6 @@ export function listJsFiles(dir) {
 }
 
 /**
- * @param {string} dir — directory root to scan (e.g. `.agents/scripts`).
  * @returns {{ packages: Set<string>, byPackage: Map<string, string[]> }}
  */
 export function scanThirdPartyImports(dir) {

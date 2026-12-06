@@ -8,32 +8,6 @@
  * `--no-auto-merge`, `autoMerge: "strict"`); an arm FAILURE still waits and
  * blocks, keeping the must-land contract.
  *
- * Usage:
- *   node single-story-close.js --story <STORY_ID> [--cwd <main-repo>]
- *                              [--skip-validation] [--skip-sync]
- *                              [--no-auto-merge]
- *                              [--wait-merge | --no-wait-merge]
- *                              [--merge-watch-mode <sync|async>]
- *                              [--rerun-advisory <n>]
- *                              [--override-review-block <reason>]
- *                              [--worker-tokens <n>]
- *                              [--worker-model <model>]
- *                              [--worker-effort <level>]
- *
- * `--worker-tokens <n>` is the story-worker's host-reported token total,
- * recorded best-effort in the close result's `telemetry` (absent or invalid →
- * `null` plus a warning; never a change of status or exit code).
- * `--worker-model <model>` is the dispatched story-worker's resolved model,
- * which deliver-run renders on every worker-dispatched close
- * (`telemetry.workerModel`; an inline close omits it and records `null`).
- * `--worker-effort <level>` is the per-call effort a resumed story-worker ran
- * at (`telemetry.workerEffort`), rendered beside it when the Story resumed
- * after a prior block.
- * `--override-review-block <reason>` is the audited escape past a code-review
- * CRITICAL blocker (instead of a hand-merge that records no override).
- * `--merge-watch-mode async` is passed per close by the orchestrator, the only
- * party that knows the run has N Stories and a foreground wait is dead time.
- *
  * Every invocation emits ONE terminal envelope, carrying the
  * `sessionTitle` command for its status; the exit code mirrors its
  * status: 0 `landed`; 3 `pending` (resumable — the per-invocation wait
@@ -94,8 +68,6 @@ export async function runSingleStoryClose(opts) {
 /**
  * The crash path's config, read only for the session-title opt-out; an
  * unreadable config titles by the defaults.
- *
- * @returns {object | null}
  */
 function crashConfig() {
   try {

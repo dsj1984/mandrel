@@ -13,8 +13,6 @@ const REDACTED = '[redacted]';
 /** A refused or unconfirmed fire; `keepLabel` when the session may exist. */
 export class CloudLaunchError extends Error {
   /**
-   * @param {string} reason
-   * @param {string} detail
    * @param {{ keepLabel?: boolean, status?: number, retryAfter?: string|null }} [extra]
    */
   constructor(reason, detail, { keepLabel = false, ...extra } = {}) {
@@ -26,11 +24,7 @@ export class CloudLaunchError extends Error {
 }
 
 /**
- * The fire request for one Story.
- *
  * @param {{ routine: string }} environment
- * @param {number} storyId
- * @param {string} token
  * @returns {{ url: string, method: string, headers: Record<string, string>, body: string }}
  */
 function fireRequest(environment, storyId, token) {
@@ -48,8 +42,6 @@ function fireRequest(environment, storyId, token) {
 }
 
 /**
- * The envelope fields a failed fire reports.
- *
  * @param {CloudLaunchError} err
  * @returns {{ reason: string, detail: string, status?: number, retryAfter?: string|null }}
  */
@@ -123,8 +115,6 @@ async function sessionOf(response) {
  *   provider: { postComment: Function } }} args
  * @param {{ fetchImpl?: typeof fetch, env?: Record<string, string|undefined>,
  *   now?: () => Date }} [deps]
- * @returns {Promise<object>} The dispatch record.
- * @throws {CloudLaunchError}
  */
 export async function launchCloud(
   { storyId, environment, provider },

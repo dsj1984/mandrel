@@ -6,7 +6,6 @@ import { runWrongTreeGuardPhase } from './wrong-tree-guard.js';
 
 const progress = Logger.createProgress('single-story-close', { stderr: true });
 
-/** Base-sync's result, or `null` when `--skip-sync` elides it. */
 async function runSyncStep(ctx, deps) {
   const { options, worktreePath, baseBranch, storyBranch, storyId, setPhase } =
     ctx;
@@ -33,8 +32,6 @@ async function runSyncStep(ctx, deps) {
  * the validated tree is the pushed tree (base-sync's merge commit included),
  * and a cheap conflict is found before the expensive gates.
  *
- * @param {object} ctx
- * @param {object} deps
  * @returns {Promise<{
  *   validationGates: Record<string, string>|null,
  *   lockWait: { waitedSeconds: number, expired: boolean }|null,
@@ -108,7 +105,6 @@ export async function runPrePushPhases(ctx, deps) {
   return validatedResult(validation);
 }
 
-/** The pre-push result of a gate chain that ran. */
 function validatedResult(validation) {
   return {
     validationGates: validation?.gates ?? null,

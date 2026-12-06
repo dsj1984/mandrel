@@ -36,14 +36,8 @@ const KIND = 'story-review-history';
 const LINE_WINDOW = 10;
 /** Same bound as the `review-block-overridden` friction signal. */
 const OVERRIDE_REASON_LIMIT = 500;
-/** A stored CRITICAL body is clipped to this many characters. */
 const BODY_LIMIT = 4000;
 
-/**
- * @param {number} storyId
- * @param {object} [config]
- * @returns {string}
- */
 function historyPath(storyId, config) {
   return path.join(
     path.dirname(storyReviewDepositPath(storyId, config)),
@@ -51,16 +45,13 @@ function historyPath(storyId, config) {
   );
 }
 
-/** @param {string} reason */
 const redactReason = (reason) =>
   redactErrorMessage(reason.slice(0, OVERRIDE_REASON_LIMIT));
 
-/** @param {unknown} reason @param {(r: string) => string} [map] */
 const reasonField = (reason, map = (r) => r) =>
   typeof reason === 'string' ? { overrideReason: map(reason) } : {};
 
 /**
- * @param {number} storyId
  * @param {{ config?: object, fsImpl?: typeof nodeFs }} [deps]
  * @returns {ReviewHistory} empty when absent or malformed.
  */
@@ -83,7 +74,6 @@ export function readReviewHistory(storyId, { config, fsImpl = nodeFs } = {}) {
 }
 
 /**
- * @param {number} storyId
  * @param {(history: ReviewHistory) => ReviewHistory} update
  * @param {{ config?: object, fsImpl?: typeof nodeFs }} [deps]
  */
@@ -136,7 +126,6 @@ function toHistoryFinding(f) {
 }
 
 /**
- * @param {number} storyId
  * @param {{ headSha: string, findings: Finding[],
  *   earlierCriticals?: EarlierOutcome[], exhaustive?: boolean }} entry
  * @param {{ config?: object, fsImpl?: typeof nodeFs }} [deps]
@@ -165,13 +154,11 @@ function toHistoryRun({
 const exhaustiveField = (exhaustive) =>
   exhaustive ? { exhaustive: true } : {};
 
-/** Which installed checkers ran at this head, and how they settled. */
 const checkerRunsField = (checkerRuns) => (checkerRuns ? { checkerRuns } : {});
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const RESOLVED = new Set(['fixed', 'refuted']);
 
-/** Raised as `critical` and survived grounding and verification. */
 const survived = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
@@ -199,7 +186,6 @@ export function earlierCriticals(history) {
   return markOverridden([...byId.values()], list(history?.overridden));
 }
 
-/** Overridden ids end `overridden`. */
 function markOverridden(entries, ids) {
   const overridden = new Set(ids);
   return entries.map((e) =>
@@ -207,14 +193,12 @@ function markOverridden(entries, ids) {
   );
 }
 
-/** A run's `fixed`/`refuted` outcome closes an entry. */
 function resolveEntry(byId, outcome) {
   const entry = byId.get(outcome?.id);
   if (!entry || !RESOLVED.has(outcome.status)) return;
   Object.assign(entry, { status: outcome.status, reason: outcome.reason });
 }
 
-/** A surviving CRITICAL (re-)opens its entry; carried keeps the first head. */
 function openEntry(byId, finding, headSha) {
   const prev = byId.get(finding.id);
   byId.set(finding.id, {
@@ -226,8 +210,6 @@ function openEntry(byId, finding, headSha) {
 }
 
 /**
- * @param {number} storyId
- * @param {string[]} ids - the overridden CRITICALs.
  * @param {{ config?: object, fsImpl?: typeof nodeFs, reason?: string }} [deps]
  *   `reason` is stored redacted and clipped.
  */

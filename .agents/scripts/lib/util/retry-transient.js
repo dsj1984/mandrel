@@ -42,9 +42,6 @@ function failureText(failure) {
 /**
  * Whether `failure` — a string, a thrown error, or a `{ stderr, timedOut }`
  * result — is a transport-class failure worth retrying.
- *
- * @param {unknown} failure
- * @returns {boolean}
  */
 export function isTransientFailure(failure) {
   const text = failureText(failure);

@@ -33,7 +33,6 @@ export function reportUnscorable(perFile) {
  * unscorable entries carry a sentinel, not an index.
  *
  * @param {{ score?: number|null, unscorable?: boolean }} entry
- * @returns {boolean}
  */
 export function isScored(entry) {
   return typeof entry?.score === 'number' && !entry.unscorable;

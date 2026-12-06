@@ -1,5 +1,5 @@
 /**
- * Unit tests for the `/search/issues` token-bucket budget (Story #4678).
+ * Unit tests for the `/search/issues` token-bucket budget.
  *
  * The bucket is pure and injectable: `now` and `sleep` are driven off a mutable
  * fake clock so the tests exercise the throttle and the rate-limit pause with
@@ -11,10 +11,6 @@ import { describe, it } from 'node:test';
 
 import { createSearchBudget, parseRateLimitResetMs } from '../search-budget.js';
 
-/**
- * A deterministic clock: `now()` reads the current value; `sleep(ms)` advances
- * it and records the delay. No real timers.
- */
 function fakeClock(start = 0) {
   let current = start;
   const sleeps = [];
@@ -59,7 +55,7 @@ describe('createSearchBudget', () => {
 
     await budget.take();
     await budget.take();
-    await budget.take(); // must wait for the third token
+    await budget.take();
 
     assert.equal(clock.sleeps.length, 1, 'the over-capacity call waited once');
     assert.ok(clock.sleeps[0] >= 500, 'waited at least one refill interval');
@@ -74,11 +70,11 @@ describe('createSearchBudget', () => {
       sleep: clock.sleep,
     });
 
-    await budget.take(); // one request goes out
+    await budget.take();
     const resetAt = 1_000 + 30_000;
     budget.noteRateLimited(resetAt); // window is empty until reset
 
-    await budget.take(); // the next call must pause until the reset
+    await budget.take();
 
     assert.equal(clock.sleeps.length, 1, 'paused exactly once');
     assert.equal(clock.sleeps[0], 30_000, 'waited precisely until the reset');

@@ -23,7 +23,6 @@ export const ULTRAREVIEW_PROMPT_TEMPLATE =
 
 /**
  * @param {ReviewInput} input
- * @returns {string}
  */
 export function buildUltrareviewMessage(input) {
   const scopeLabel = 'Story';
@@ -35,7 +34,6 @@ export function buildUltrareviewMessage(input) {
     .replace('{depthDirective}', directives(input));
 }
 
-/** The depth directive, then the exhaustive one on a first pass. */
 function directives(input) {
   return (
     renderDepthDirective(input?.depth) +

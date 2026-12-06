@@ -33,7 +33,6 @@ const COVERAGE_CAPTURE_USAGE = {
 };
 
 /**
- * @param {string[]} argv Full `process.argv`-shaped array.
  * @param {{ write: (s: string) => void }} [out] Defaults to `process.stdout`.
  * @returns {boolean} `true` when help was printed and the run must not proceed.
  */

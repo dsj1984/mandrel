@@ -14,7 +14,6 @@ import { spawnDetached } from '../child-exec.js';
 import { dispatchLogPath } from '../config/temp-paths.js';
 import { commandFor, wantsSessionId } from './environments.js';
 
-/** The argv with a fresh session id, plus that id when the command used it. */
 function sessionLaunch(command, storyId, sessionId) {
   const argv = commandFor(command, storyId, sessionId);
   return wantsSessionId(command) ? { argv, sessionId } : { argv };
@@ -56,7 +55,6 @@ export async function launchLocal(
  * (detached children lead their own), else the pid. A process that is
  * already gone counts as stopped.
  *
- * @param {number} pid
  * @param {{ kill?: typeof process.kill, platform?: string }} [deps]
  * @returns {boolean} Whether a live process was signalled.
  */

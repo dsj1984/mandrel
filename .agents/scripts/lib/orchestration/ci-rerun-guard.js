@@ -45,7 +45,6 @@ const RERUN_ALLOWANCE_VERDICTS = Object.freeze([
 /** The audited recovery verdict: allowance only, never an intake filing. */
 export const GOVERNANCE_LABEL_VERDICT = 'governance-label';
 
-/** REST check-run conclusions that mean the run failed. */
 const FAILED_REST_CONCLUSIONS = new Set([
   'failure',
   'timed_out',
@@ -69,7 +68,6 @@ export function resolveDigestScope({ storyId = null } = {}) {
  * Coarse classification from a check name; steers the next move, not a
  * root-cause verdict.
  *
- * @param {string} name  failing required-check name.
  * @returns {'test'|'lint'|'baseline'|'build'|'unknown'}
  */
 export function classifyFailure(name) {
@@ -99,9 +97,6 @@ function ciDigestPaths({ storyId = null, tempRoot, cwd }) {
   };
 }
 
-/**
- * Tail of the failed job log; best-effort, empty on any failure.
- */
 function ghRunLogTail({ runId, cwd, spawnFn, maxLines = 40 }) {
   if (!runId) return '';
   const result = runGh(
@@ -139,8 +134,6 @@ function prNumberOfRef(prRef) {
 /**
  * The head SHA over the REST transport (GraphQL answers 403 there, and
  * `gh pr view` needs it).
- *
- * @returns {string|null}
  */
 function resolvePrHeadShaRest({ prRef, cwd, spawnFn }) {
   const n = prNumberOfRef(prRef);
@@ -254,7 +247,6 @@ export function resolvePassingCheckRun({ prRef, checkName, cwd, spawnFn }) {
  * unverifiable, never as "changed".
  *
  * @param {{ prRef: string, cwd: string, spawnFn?: Function }} opts
- * @returns {string|null}
  */
 export function resolvePrHeadSha({ prRef, cwd, spawnFn }) {
   if (prSurfaceUsesRest()) return resolvePrHeadShaRest({ prRef, cwd, spawnFn });
@@ -271,7 +263,6 @@ export function resolvePrHeadSha({ prRef, cwd, spawnFn }) {
  * absent.
  *
  * @param {{ storyId?: number|string|null, tempRoot: string, cwd: string }} opts
- * @returns {object|null}
  */
 export function readCiDigest({ storyId = null, tempRoot, cwd }) {
   const paths = ciDigestPaths({ storyId, tempRoot, cwd });
@@ -288,8 +279,6 @@ export function readCiDigest({ storyId = null, tempRoot, cwd }) {
 }
 
 /**
- * Retire the digest once its red is resolved.
- *
  * @param {{ storyId?: number|string|null, tempRoot: string, cwd: string }} opts
  * @returns {{ jsonPath: string, mdPath: string } | null}
  */
@@ -332,7 +321,6 @@ function isRequiredFailure(failure) {
   return failure?.required !== false;
 }
 
-/** `name`=outcome plus whether the check is required or advisory. */
 function describeFailure(failure) {
   const kind = isRequiredFailure(failure) ? 'required' : 'advisory';
   return `\`${failure.name}\`=${failure.outcome} (${kind})`;
@@ -379,19 +367,12 @@ function renderDigestMarkdown(digest, failures) {
 /**
  * Write the digest (`.json` + `.md`); `null` without a Story id.
  *
- * @param {object} opts
- * @param {number|string|null} [opts.storyId] The v2 delivery scope.
- * @param {number} opts.prNumber
- * @param {string|null} [opts.headSha] PR head SHA at the moment of the red.
  * @param {Array<{name:string, outcome:string, required?:boolean, runId?:string|number}>} opts.failures
  *   `required` is recorded per entry; anything but `false` is stored as `true`.
  *   A `runId` names the red run itself.
- * @param {string} opts.tempRoot
- * @param {string} opts.cwd
- * @param {string} opts.prRef
- * @param {Function} [opts.checkRunFn]
- * @param {Function} [opts.logTailFn]
- * @param {Function} [opts.spawnFn] Child runner for the default `gh` probes.
+ * @param {Array<{name:string, outcome:string, required?:boolean, runId?:string|number}>} opts.failures
+ *   `required` is recorded per entry; anything but `false` is stored as `true`.
+ *   A `runId` names the red run itself.
  * @returns {{ jsonPath: string, mdPath: string } | null}
  */
 export function writeCiDigest({
@@ -455,12 +436,10 @@ export function writeCiDigest({
   return { jsonPath: paths.jsonPath, mdPath: paths.mdPath };
 }
 
-/** A failure entry's own red run id as a string, else `null`. */
 function runIdOf(failure) {
   return failure.runId != null ? String(failure.runId) : null;
 }
 
-/** `{ evidence }` when given, else nothing — an audit-free allowance stays as before. */
 function evidenceField(evidence) {
   return evidence ? { evidence } : {};
 }
@@ -510,8 +489,6 @@ export function recordRerunAllowance({
 }
 
 /**
- * @param {object|null} digest
- * @param {string|null} headSha
  * @returns {{ verdict: string, headSha: string } | null}
  */
 function allowanceFor(digest, headSha) {
@@ -530,7 +507,6 @@ function allowanceFor(digest, headSha) {
  * `success` on this head; `null` otherwise (a required, still-red or unread
  * check keeps the no-rerun guard).
  *
- * @param {object} digest
  * @param {Record<string, string>|null|undefined} checks
  * @returns {Array<{ name: string, outcome: string }>|null}
  */
@@ -612,7 +588,6 @@ function failureSignature(digest) {
  * The friction comment body, also the watcher's stderr report.
  *
  * @param {{ digest: object, headSha: string|null, prNumber: number, reason: string }} opts
- * @returns {string}
  */
 export function formatRerunViolation({ digest, headSha, prNumber, reason }) {
   return [
@@ -653,7 +628,6 @@ export function formatRerunViolation({ digest, headSha, prNumber, reason }) {
   ].join('\n');
 }
 
-/** The friction body's first line, without its markdown heading marks. */
 function frictionHeading(body) {
   return String(body ?? '')
     .split('\n')[0]

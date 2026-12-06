@@ -15,7 +15,6 @@ export const KEEP_BASENAMES = Object.freeze(['signals.ndjson']);
  * `readdir` yielding `[]` for an absent or unreadable directory.
  *
  * @param {typeof import('node:fs/promises')} fsp
- * @param {string} dir
  * @returns {Promise<import('node:fs').Dirent[]>}
  */
 export async function safeReaddir(fsp, dir) {
@@ -30,8 +29,6 @@ export async function safeReaddir(fsp, dir) {
  * Recursive byte total; a vanished child is skipped.
  *
  * @param {typeof import('node:fs/promises')} fsp
- * @param {string} target
- * @returns {Promise<number>}
  */
 export async function sizeOf(fsp, target) {
   let total = 0;
@@ -59,8 +56,6 @@ export async function sizeOf(fsp, target) {
  * Paths of every never-purged basename at any depth under `target`.
  *
  * @param {typeof import('node:fs/promises')} fsp
- * @param {string} target
- * @returns {Promise<string[]>}
  */
 async function findKeptDescendants(fsp, target) {
   const kept = [];
@@ -82,7 +77,6 @@ async function findKeptDescendants(fsp, target) {
  * one by one and the kept files (with their parent dirs) stay.
  *
  * @param {typeof import('node:fs/promises')} fsp
- * @param {string} target
  * @param {number} [knownBytes] Pre-computed size, spared a second walk.
  * @returns {Promise<{ bytes: number, kept: string[] }>}
  */

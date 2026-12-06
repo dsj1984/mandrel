@@ -98,7 +98,6 @@ const DELEGATIONS = [
   ['updateTicket', 'tickets.updateTicket'],
   ['_applyLabelMutations', 'tickets._applyLabelMutations'],
   ['getNativeSubIssues', 'subIssues.getNativeSubIssues'],
-  // Legacy private alias with live call sites; same target, so both agree.
   ['_getNativeSubIssues', 'subIssues.getNativeSubIssues'],
   ['getTicketComments', 'comments.getTicketComments'],
   ['getRepoCommentsSince', 'comments.getRepoCommentsSince'],
@@ -123,7 +122,6 @@ for (const [name, target] of DELEGATIONS) {
   };
 }
 
-// Synchronous (void-returning or non-promise) delegations.
 GitHubProvider.prototype.primeTicketCache = function (t) {
   this.tickets.primeTicketCache(t);
 };

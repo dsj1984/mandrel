@@ -90,7 +90,6 @@ export function closeGitSync(cwd, ...args) {
   }
 }
 
-/** `⚠️` plus a warn-level log for a refused commit, else `⏭`. */
 export function refusalMark(tag, reason) {
   if (!String(reason ?? '').includes(COMMIT_REFUSED)) return '⏭';
   Logger.warn(

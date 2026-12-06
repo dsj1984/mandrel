@@ -56,7 +56,6 @@ function byClosedAtDesc(a, b) {
   return closedAtMs(b) - closedAtMs(a);
 }
 
-/** Closed Stories at any stranded label, de-duplicated by id. */
 async function listStranded(provider) {
   const byId = new Map();
   for (const labels of STRANDED_LABELS) {

@@ -23,7 +23,6 @@ const CI_KNOB_VALIDATORS = Object.freeze({
 /**
  * Accepts the full config, the `delivery` bag, or the `ci` bag.
  *
- * @param {object | null | undefined} config
  * @returns {{ autoMerge: 'trust-ci' | 'strict', blockOnAdvisoryFailure: boolean,
  *   advisoryAllowlist: string[], rerunAdvisory: number }}
  */

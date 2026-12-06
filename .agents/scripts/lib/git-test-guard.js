@@ -72,7 +72,6 @@ function samePath(a, b) {
     : a === b;
 }
 
-/** The toplevel of the repository `cwd` sits in, or null outside one. */
 function toplevelOf(cwd) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
@@ -102,10 +101,7 @@ export function armGitGuard(env, baseEnv) {
  * Throw before a moving git command runs in the guarded checkout. A nested
  * fixture repository has its own toplevel, so it is never refused.
  *
- * @param {string} cwd
- * @param {string[]} args
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {void}
  */
 export function assertGitAllowed(cwd, args, env = process.env) {
   const root = env[TEST_GUARD_ROOT_ENV];

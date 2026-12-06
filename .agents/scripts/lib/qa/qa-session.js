@@ -22,7 +22,6 @@ export const TRIAGED_DISPOSITIONS = Object.freeze(['file', 'defer', 'dismiss']);
 
 /**
  * @param {{ disposition?: unknown }} item
- * @returns {boolean}
  */
 export function isUntriaged(item) {
   const disposition = item?.disposition;
@@ -31,9 +30,6 @@ export function isUntriaged(item) {
 
 /**
  * Filesystem-safe slug; guards against a hostile label escaping `qa/`.
- *
- * @param {string} raw
- * @returns {string}
  */
 function slugifySessionId(raw) {
   const slug = String(raw)
@@ -45,8 +41,6 @@ function slugifySessionId(raw) {
 
 /**
  * Date-prefixed with short entropy so same-day runs never collide.
- *
- * @returns {string}
  */
 function deriveSessionId() {
   const date = new Date().toISOString().slice(0, 10);
@@ -55,10 +49,7 @@ function deriveSessionId() {
 }
 
 /**
- * Explicit `sessionId`, then `QA_SESSION_ID`, then a derived id.
- *
  * @param {{ sessionId?: string, env?: NodeJS.ProcessEnv }} [opts]
- * @returns {string}
  */
 export function resolveSessionId(opts = {}) {
   const explicit = opts.sessionId;
@@ -72,11 +63,6 @@ export function resolveSessionId(opts = {}) {
   return deriveSessionId();
 }
 
-/**
- * @param {string} sessionId
- * @param {object} [config]
- * @returns {string} `<tempRoot>/qa/<sessionId>.ndjson`
- */
 export function ledgerPathFor(sessionId, config) {
   const slug = slugifySessionId(sessionId);
   return path.join(tempRootFrom(config), QA_LEDGER_DIRNAME, `${slug}.ndjson`);
@@ -84,9 +70,6 @@ export function ledgerPathFor(sessionId, config) {
 
 /**
  * Malformed lines are skipped so a crashed run's partial ledger still resumes.
- *
- * @param {string} line
- * @returns {object | null}
  */
 function parseLine(line) {
   const trimmed = line.trim();
@@ -99,7 +82,6 @@ function parseLine(line) {
 }
 
 /**
- * @param {string} ledgerPath
  * @param {{ fsImpl?: typeof fs }} [opts]
  * @returns {{ exists: boolean, items: object[], untriaged: object[] }}
  */

@@ -31,9 +31,6 @@ const COMMENT_CITATION_SCOPE = Object.freeze({
  * The framework prompt's comment rules. The citation clause names no file
  * scope, matching {@link COMMENT_CITATION_SCOPE}: test files included. It is
  * left out when the installed checker owns the rule at the reviewed head.
- *
- * @param {boolean} citationsOwned
- * @returns {string}
  */
 export function commentRulesSentence(citationsOwned) {
   return citationsOwned
@@ -52,7 +49,6 @@ const BUILT_IN_PATTERNS = [
 ];
 
 /**
- * @param {string} file
  * @returns {'js'|'hash'|null} the comment syntax the scan reads, or null.
  */
 export function scanKind(file) {
@@ -90,7 +86,6 @@ function matchesIn(text, patterns) {
   return kept;
 }
 
-/** Strip the comment markers from each line of one JS comment. */
 function jsCommentLines(text, firstLine) {
   const line = text.startsWith('//');
   return text.split('\n').map((raw, k) => ({

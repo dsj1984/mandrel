@@ -26,7 +26,6 @@ function pickPrimaryFile(finding) {
  * "graded lowest", and callers distinguish them.
  *
  * @param {Array<{ severity?: string }>} findings
- * @returns {string|null} a canonical severity, or null when none is stated.
  */
 function highestSeverity(findings) {
   const stated = findings
@@ -181,8 +180,6 @@ function signatureOverlap(a, b) {
   return overlap;
 }
 
-// Merge single-finding groups into a same-directory group sharing ≥ 3
-// signature tokens; returns the absorbed keys.
 function mergeSameDirectorySingletons(groupArray, sigBuckets) {
   const merged = new Set();
   for (let i = 0; i < groupArray.length; i += 1) {

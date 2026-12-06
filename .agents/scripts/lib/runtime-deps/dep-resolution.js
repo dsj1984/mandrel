@@ -11,9 +11,6 @@
 /**
  * Anything not `<major>.`-shaped yields `null` (not range-checked): a
  * conservative miss is a no-op, a false positive blocks a working install.
- *
- * @param {string|null|undefined} spec
- * @returns {number|null}
  */
 function majorOf(spec) {
   if (typeof spec !== 'string') return null;
@@ -25,9 +22,6 @@ function majorOf(spec) {
  * The majors a range admits, one per `||` alternative — or none (not
  * range-checked) when any alternative is unreadable, the same conservative
  * miss as a single unreadable range.
- *
- * @param {string|null|undefined} range
- * @returns {number[]}
  */
 function wantedMajors(range) {
   if (typeof range !== 'string') return [];
@@ -35,14 +29,6 @@ function wantedMajors(range) {
   return majors.includes(null) ? [] : majors;
 }
 
-/**
- * `false` when either side is unreadable. `0.x` minors are not separated —
- * accepted, since the range this enforces is `@babel/parser`'s `^7`.
- *
- * @param {string|null|undefined} range
- * @param {string|null|undefined} resolved
- * @returns {boolean}
- */
 function majorMismatch(range, resolved) {
   const wanted = wantedMajors(range);
   if (wanted.length === 0) return false;
@@ -55,9 +41,7 @@ function majorMismatch(range, resolved) {
  * Falls back to `<name>/package.json`: a package with no `main`/`exports`
  * cannot be resolved by name, and reporting it missing would exit the process.
  *
- * @param {string} dep
  * @param {(specifier: string) => string} resolve
- * @returns {boolean}
  */
 export function isResolvable(dep, resolve) {
   try {
@@ -80,7 +64,6 @@ export function isResolvable(dep, resolve) {
  *
  * @param {{name: string, required: string, resolved: string}[]} mismatched
  * @param {{ root: string }} ctx
- * @returns {string}
  */
 export function formatMismatchedDepsMessage(mismatched, { root }) {
   const lines = mismatched.map(

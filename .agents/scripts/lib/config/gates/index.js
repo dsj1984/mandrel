@@ -7,7 +7,6 @@ import { DUPLICATION_GATE } from './duplication.schema.js';
 import { MAINTAINABILITY_GATE } from './maintainability.schema.js';
 import { MUTATION_GATE } from './mutation.schema.js';
 
-/** Composite `delivery.quality.gates` schema — closed shape. */
 export const GATES_SCHEMA = {
   type: 'object',
   description:

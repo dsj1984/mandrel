@@ -33,7 +33,6 @@ export function toCanonicalFinding(finding) {
 }
 
 /**
- * @param {object} finding
  * @returns {{ short: string, full: string, components: object }}
  */
 function fingerprintAuditFinding(finding) {
@@ -42,9 +41,6 @@ function fingerprintAuditFinding(finding) {
 
 /**
  * Location-based key, stable across a reworded title.
- *
- * @param {object} finding
- * @returns {string}
  */
 function semanticKeyForAuditFinding(finding) {
   return semanticKeyFor(toCanonicalFinding(finding));
@@ -69,7 +65,6 @@ export function withFingerprints(findings) {
  * Findings must already carry `fingerprint.full` ({@link withFingerprints}).
  *
  * @param {Array<{ fingerprint?: { full?: string } }>} findings
- * @returns {string}
  */
 export function renderFingerprintFooter(findings) {
   if (!Array.isArray(findings)) {
@@ -85,7 +80,6 @@ export function renderFingerprintFooter(findings) {
  * Lets a reworded finding at the same location still confirm a dedup match.
  *
  * @param {Array<object>} findings
- * @returns {string}
  */
 export function renderSemanticKeyFooter(findings) {
   if (!Array.isArray(findings)) {

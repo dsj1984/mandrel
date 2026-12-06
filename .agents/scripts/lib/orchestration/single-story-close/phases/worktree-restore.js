@@ -13,7 +13,6 @@ import { Logger } from '../../../Logger.js';
 import { WorktreeManager as DefaultWorktreeManager } from '../../../worktree-manager.js';
 import { catchUpWithOrigin } from './story-branch-catch-up.js';
 
-/** `<cwd>/<root>/story-<id>` when it exists on disk, else `null`. */
 export function existingWorktreePath({
   cwd,
   wtIsolation,
@@ -62,7 +61,6 @@ function createManager({ WorktreeManager, cwd, wtIsolation, progress }) {
   });
 }
 
-/** `ensure` the worktree from the (fetched if needed) local story ref. */
 /**
  * A deleted-but-registered worktree makes `ensure` take its reuse branch and
  * return a path that is not there, so the stale entry is pruned first.

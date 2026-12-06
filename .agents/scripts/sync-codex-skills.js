@@ -14,7 +14,6 @@ import {
 } from './lib/codex/skills-projection.js';
 import { Logger } from './lib/Logger.js';
 
-/** @returns {Promise<void>} */
 async function main() {
   const { written, total } = syncCodexSkills({
     projectRoot: process.cwd(),

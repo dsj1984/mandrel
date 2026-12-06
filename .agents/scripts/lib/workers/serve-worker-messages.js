@@ -16,10 +16,6 @@ function deliver(port, out) {
   else port.postMessage(out.message);
 }
 
-/**
- * @param {unknown} err
- * @returns {string}
- */
 export function errorText(err) {
   return typeof err?.message === 'string' ? err.message : String(err);
 }

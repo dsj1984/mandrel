@@ -29,8 +29,6 @@ const isTimestamp = (value) =>
  * the watermark the reader started from, so `sinceStart` re-lists everything
  * it was ever given.
  *
- * @param {string} file
- * @param {number} nowMs
  * @returns {{ since: string, startedAt: string, seen: number[], polledAt: string|null }}
  */
 function loadCursor(file, nowMs) {

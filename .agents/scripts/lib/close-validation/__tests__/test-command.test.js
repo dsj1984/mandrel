@@ -1,6 +1,6 @@
 /**
- * Story #5582 — `project.commands.test` is the close `test` gate's command
- * and the one identity every `test` credit hashes.
+ * `project.commands.test` is the close `test` gate's command and the one
+ * identity every `test` credit hashes.
  *
  * Pins, through the public seams only: the resolver's fallback and trim; the
  * argv `buildDefaultGates` registers for the plain `test` gate; and that the

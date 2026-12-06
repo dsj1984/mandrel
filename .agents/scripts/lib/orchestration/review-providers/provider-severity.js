@@ -1,7 +1,4 @@
 /**
- * review-providers/provider-severity.js — the severity vocabulary shared by
- * the LLM-backed providers.
- *
  * @typedef {import('./types.js').Severity} Severity
  */
 

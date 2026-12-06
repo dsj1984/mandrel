@@ -1,17 +1,10 @@
 /**
  * CLI bootstrap helpers shared by every entry-point script under .agents/scripts.
  *
- * Before this module, 15 entry points each reimplemented the same main-guard
- * and error-handling boilerplate:
- *
- *   if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
- *     main().catch((err) => { ... Logger.fatal / console.error ... });
- *   }
- *
- * `runAsCli` centralises that pattern. Callers pass `import.meta.url`, a main
- * function, and an options bag for customising the error prefix, exit code,
- * or a fully-custom onError handler for scripts with non-standard failure
- * behaviour.
+ * `runAsCli` centralises the main-guard and error-handling pattern. Callers
+ * pass `import.meta.url`, a main function, and an options bag for customising
+ * the error prefix, exit code, or a fully-custom onError handler for scripts
+ * with non-standard failure behaviour.
  */
 
 import path from 'node:path';
@@ -20,13 +13,6 @@ import { respondToHelp } from './cli-usage.js';
 import { formatCliError } from './error-redactor.js';
 import { flushStdio } from './stdio-flush.js';
 
-/**
- * Is the current module being executed directly as a CLI (as opposed to
- * imported by another module)?
- *
- * @param {string} importMetaUrl The caller's `import.meta.url`.
- * @returns {boolean}
- */
 export function isDirectInvocation(importMetaUrl) {
   const entry = process.argv[1];
   if (!entry) return false;
@@ -40,7 +26,6 @@ export function isDirectInvocation(importMetaUrl) {
  * @param {() => Promise<unknown>} main
  * @param {{ source: string, exitCode: number, onError?: (err: Error) => void,
  *   propagateExitCode: boolean, errorPrefix?: string }} settings
- * @returns {Promise<void>}
  */
 async function settleCli(main, settings) {
   const { source, exitCode, onError, propagateExitCode, errorPrefix } =
@@ -73,14 +58,11 @@ async function settleCli(main, settings) {
  * structurally true for every adopting script, rather than something each
  * `main` has to remember to check before its first side effect.
  *
- * @param {string} importMetaUrl        Caller's `import.meta.url`.
  * @param {() => Promise<unknown>} main The CLI's main function.
  * @param {object} [options]
  * @param {string} [options.source='CLI']           Prefix used in the default error message.
  * @param {number} [options.exitCode=1]             Exit code used by the default error handler.
  * @param {(err: Error) => void} [options.onError]  Full override of the error handler.
- * @param {boolean} [options.propagateExitCode=false] Adopt `main`'s resolved
- *   value as the process exit code.
  * @param {string} [options.errorPrefix]            Overrides the `[source] Fatal error` prefix.
  * @param {object|string} [options.usage]           Usage spec (or pre-rendered
  *   text) printed for `--help`; see `lib/cli-usage.js`.

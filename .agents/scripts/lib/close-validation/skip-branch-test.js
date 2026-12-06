@@ -16,7 +16,6 @@ import {
 
 const HEX_SHA = /^[0-9a-f]{7,64}$/i;
 
-/** The merge-base sha, or `null` when git fails or prints nothing. */
 function readMergeBase(gitSpawnImpl, cwd, baseBranch) {
   try {
     const res = gitSpawnImpl(cwd, 'merge-base', `origin/${baseBranch}`, 'HEAD');
@@ -44,7 +43,6 @@ function resolveSkipBranchScope({
   return since ? { testChanged, since } : { fallback: 'merge-base unreadable' };
 }
 
-/** Close's skip-branch `test` gate. */
 function buildSkipBranchTestGate({ config, testChanged, since }) {
   const short = since.slice(0, 12);
   return {
@@ -58,10 +56,6 @@ function buildSkipBranchTestGate({ config, testChanged, since }) {
   };
 }
 
-/**
- * Close's `test` gate: the scoped run when a skip-branch scope resolved,
- * else the plain full suite (`project.commands.test`).
- */
 export function closeTestGate(config, scope) {
   return scope?.since
     ? buildSkipBranchTestGate({ config, ...scope })
@@ -71,14 +65,12 @@ export function closeTestGate(config, scope) {
 const SKIP_PREFIX =
   '[close-validation] coverage-capture will take the incremental skip (no changed file under the CRAP target dirs) — registering';
 
-/** Close's one log line naming the `test` shape the skip branch registers. */
 function describeCloseScope(scope) {
   return scope.since
     ? `${SKIP_PREFIX} the \`test\` gate as \`project.commands.testChanged\` since ${scope.since.slice(0, 12)}, credited as the full suite.`
     : `${SKIP_PREFIX} the plain \`test\` gate (${scope.fallback}) so this close still runs the suite.`;
 }
 
-/** On the skip branch, close's scope (logged); elsewhere `null`. */
 export function closeTestScope({ skipBranch, log, gitSpawnImpl, ...where }) {
   if (!skipBranch) return null;
   const scope = resolveSkipBranchScope({
@@ -118,7 +110,6 @@ export function skipBranchDeposit({ config, cwd, baseBranch, gitSpawnImpl }) {
   };
 }
 
-/** evidence-gate's `--changed-since` refusal, or `null` when it may run. */
 export function changedSinceError(gate, changedSince) {
   if (changedSince === null || changedSince === undefined) return null;
   if (gate !== 'test') return '--changed-since is valid only with --gate test';

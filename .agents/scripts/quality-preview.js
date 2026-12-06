@@ -53,9 +53,6 @@ const DEFAULT_CYCLOMATIC_FLAG = CODING_GUARDRAILS.cyclomaticFlag;
  * `--changed-since <ref>` (bare flag → `HEAD`, absent → `null`). Last
  * occurrence wins so `npm run <alias> -- --changed-since <base>` overrides a
  * flag baked into the npm script.
- *
- * @param {string[]} argv
- * @returns {string | null}
  */
 export function parseChangedSinceArg(argv) {
   let resolved = null;
@@ -67,10 +64,6 @@ export function parseChangedSinceArg(argv) {
   return resolved;
 }
 
-/**
- * @param {string[]} argv
- * @returns {boolean}
- */
 export function parseJsonFlag(argv) {
   return argv.includes('--json');
 }
@@ -78,9 +71,6 @@ export function parseJsonFlag(argv) {
 /**
  * `--staged` scores only index paths and takes precedence over
  * `--changed-since`.
- *
- * @param {string[]} argv
- * @returns {boolean}
  */
 export function parseStagedFlag(argv) {
   return argv.includes('--staged');
@@ -91,15 +81,11 @@ function parseCrapFloorFlag(argv) {
   return argv.includes('--crap-floor');
 }
 
-/** The halves `--only` can select. */
 const PREVIEW_HALVES = new Set(['mi', 'crap']);
 
 /**
  * `--only <half>` (last occurrence wins); `null` runs both halves. A value
  * outside {@link PREVIEW_HALVES} is returned as-is for the caller to refuse.
- *
- * @param {string[]} argv
- * @returns {string | null}
  */
 function parseOnlyArg(argv) {
   const at = argv.lastIndexOf('--only');
@@ -115,7 +101,6 @@ function parseCoverageArtifactArg(argv, cwd) {
   return { given, path: path.resolve(cwd, given) };
 }
 
-/** The refusal for an unusable argv, or `null`. */
 function usageError({ only, artifact }) {
   if (isUnknownHalf(only)) {
     return `--only takes mi or crap (got "${only}").`;
@@ -127,17 +112,11 @@ function usageError({ only, artifact }) {
   return null;
 }
 
-/**
- * @param {string|null} only
- * @returns {boolean}
- */
 function isUnknownHalf(only) {
   return only !== null && !PREVIEW_HALVES.has(only);
 }
 
 /**
- * Run `half` unless `--only` selected the other one.
- *
  * @param {{ only: string|null, half: 'mi'|'crap', run: () => Promise<{exitCode: number, envelope: object|null}> }} opts
  * @returns {Promise<{exitCode: number, envelope: object|null}>}
  */
@@ -149,46 +128,29 @@ function runHalf({ only, half, run }) {
  * The `--json` field naming the selected half; empty for the default run so
  * its envelope stays byte-identical.
  *
- * @param {string|null} only
  * @returns {{ only?: string }}
  */
 function onlyField(only) {
   return only ? { only } : {};
 }
 
-/** The `--json` field naming the scored artifact; empty without the flag. */
 function coverageArtifactField(artifact) {
   return artifact ? { coverageArtifact: artifact.path } : {};
 }
 
-/** The scope header, then the named artifact's line when there is one. */
 function withArtifactLine(scopeLine, artifact) {
   if (!artifact) return scopeLine;
   return `${scopeLine.trimEnd()}\ncoverage=${artifact.given} (named artifact; capture stamp not checked)\n\n`;
 }
 
-/**
- * The report line naming the selected half; empty for the default run.
- *
- * @param {string|null} only
- * @returns {string}
- */
 function halfLine(only) {
   return only ? `half=${only} only — the other half was not run\n` : '';
 }
 
-/**
- * `--staged` wins; otherwise `--changed-since` (absent → `HEAD`).
- *
- * @param {string[]} argv
- * @param {boolean} staged
- * @returns {string|null}
- */
 function resolveRef(argv, staged) {
   return staged ? null : (parseChangedSinceArg(argv) ?? 'HEAD');
 }
 
-/** What each half's runner receives. */
 function gateArgs({ argv, cwd, staged, ref, artifact }) {
   return {
     cwd,
@@ -224,22 +186,14 @@ async function runHalves({ only, args, runMi, runCrap, stderr }) {
   return { miResult, crapResult };
 }
 
-/**
- * @param {unknown} value
- * @returns {number}
- */
 function normalizeFlag(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : DEFAULT_CYCLOMATIC_FLAG;
 }
 
 /**
- * Fold one CRAP violation into its per-file row (mutates `row`).
- *
  * @param {{ worstCrapDelta: number, newOverCeilingMethods: number }} row
  * @param {{ crap?: number, ceiling?: number, baseline?: number, cyclomatic?: number, kind?: string }} v
- * @param {number} flag
- * @returns {void}
  */
 function foldCrapViolation(row, v, flag) {
   const crap = Number(v.crap ?? 0);
@@ -343,7 +297,6 @@ function advisoriesOf(crapEnvelope) {
 /**
  * @param {Array<object>} advisories
  * @param {{ write: (s: string) => void }} stdout
- * @returns {void}
  */
 function writeAdvisories(advisories, stdout) {
   const block = renderAdvisories(advisories);
@@ -352,7 +305,6 @@ function writeAdvisories(advisories, stdout) {
 
 /**
  * @param {Array<{ file: string, method: string, startLine: number, cyclomatic: number }>} advisories
- * @returns {string|null}
  */
 export function renderAdvisories(advisories) {
   const list = Array.isArray(advisories) ? advisories : [];
@@ -370,7 +322,6 @@ export function renderAdvisories(advisories) {
  * meaningful). Surfaced verbatim: the gate exits 0, so silence reads as clean.
  *
  * @param {Array<{ envelope: { diagnostics?: Array<{name: string, message: string}> } | null }>} results
- * @returns {string | null}
  */
 export function renderDiagnostics(results) {
   const lines = [];
@@ -387,9 +338,6 @@ export function renderDiagnostics(results) {
  * advisories never affect it.
  *
  * @param {{ rows: Array<unknown>, totals: { miRegressions: number, crapViolations: number } }} merged
- * @param {number} miExit
- * @param {number} crapExit
- * @returns {number}
  */
 export function computeExitCode(merged, miExit, crapExit) {
   if (miExit !== 0 || crapExit !== 0) return 1;
@@ -403,7 +351,6 @@ export function computeExitCode(merged, miExit, crapExit) {
  * Placeholder row on a clean diff keeps the "no drift" signal visible.
  *
  * @param {Array<{ file: string, miDrop: number, worstCrapDelta: number, newOverCeilingMethods: number }>} rows
- * @returns {string[]}
  */
 function tableBodyLines(rows) {
   if (rows.length === 0) return ['| _(no per-file regressions)_ | — | — | — |'];
@@ -415,7 +362,6 @@ function tableBodyLines(rows) {
 
 /**
  * @param {{ rows: Array<{ file: string, miDrop: number, worstCrapDelta: number, newOverCeilingMethods: number }>, totals: { miRegressions: number, crapViolations: number }, cyclomaticFlag?: number }} merged
- * @returns {string}
  */
 export function renderTable(merged) {
   const flag = normalizeFlag(merged?.cyclomaticFlag);
@@ -458,7 +404,6 @@ function runGateSafely(runner, args, label, stderr) {
  * (which every scope kind populates).
  *
  * @param {{ staged: boolean, ref: string|null, cwd: string }} args
- * @returns {string}
  */
 function stagedScopeLine({ staged, ref, cwd }) {
   if (!staged) return `scope=diff ref=${ref}\n\n`;
@@ -472,8 +417,6 @@ function stagedScopeLine({ staged, ref, cwd }) {
 }
 
 /**
- * Write the `--json` envelope or the table + diagnostics; reports only.
- *
  * @param {{
  *   json: boolean,
  *   only: string|null,
@@ -487,7 +430,6 @@ function stagedScopeLine({ staged, ref, cwd }) {
  *   stdout: { write: (s: string) => void },
  *   stderr: { write: (s: string) => void },
  * }} args
- * @returns {void}
  */
 function emitReport({
   json,

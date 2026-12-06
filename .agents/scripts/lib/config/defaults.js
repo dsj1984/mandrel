@@ -28,7 +28,6 @@ let _cache = null;
 
 /**
  * @param {{ bustCache?: boolean }} [opts]
- * @returns {object}
  */
 export function getAgentrcDefaults(opts = {}) {
   if (!opts.bustCache && _cache) return _cache;
@@ -48,7 +47,6 @@ function deepFreeze(obj) {
 /**
  * Arrays are leaves.
  *
- * @param {object} defaults
  * @returns {Generator<[string, unknown]>}
  */
 export function* iterDefaultLeaves(defaults, prefix = '') {
@@ -67,10 +65,6 @@ export function* iterDefaultLeaves(defaults, prefix = '') {
   }
 }
 
-/**
- * @param {object|null|undefined} obj
- * @param {string} dottedPath
- */
 export function lookupPath(obj, dottedPath) {
   if (obj == null || typeof obj !== 'object') {
     return { present: false, value: undefined };

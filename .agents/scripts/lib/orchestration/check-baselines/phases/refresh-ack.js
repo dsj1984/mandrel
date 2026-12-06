@@ -1,8 +1,6 @@
 /**
  * One-shot baseline refresh acknowledgment, scoped to the rows a tagged
  * commit actually refreshed.
- *
- * @module lib/orchestration/check-baselines/phases/refresh-ack
  */
 
 import { decodeEnvelope } from '../../../baselines/codec.js';

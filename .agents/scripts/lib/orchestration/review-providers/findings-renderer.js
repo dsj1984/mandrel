@@ -56,7 +56,6 @@ export function countBySeverity(findings) {
 /** @param {{ file: string, line?: number }} i */
 const formatLocation = (i) => (i.line ? `${i.file}:${i.line}` : i.file);
 
-/** An `Instances:` list when the finding has more than one location. */
 function renderInstances(finding) {
   const instances = findingInstances(finding);
   if (instances.length < 2) return [];
@@ -70,7 +69,6 @@ function renderInstances(finding) {
  * carries the finding's stable id.
  *
  * @param {Finding} finding
- * @returns {string}
  */
 export function renderFinding(finding) {
   const meta = SEVERITY_META[finding.severity];
@@ -91,7 +89,6 @@ export function renderFinding(finding) {
  * A repeat collapses to title, id and locations: it was posted in full before.
  *
  * @param {Finding} finding
- * @returns {string}
  */
 function renderRepeat(finding) {
   const emoji = SEVERITY_META[finding.severity]?.emoji ?? '⚪';
@@ -132,7 +129,6 @@ function renderEarlier(e) {
   );
 }
 
-/** Every earlier surviving CRITICAL, in history order, with its status. */
 function renderEarlierSection(earlier) {
   if (!Array.isArray(earlier) || earlier.length === 0) return [];
   return [
@@ -143,10 +139,6 @@ function renderEarlierSection(earlier) {
   ];
 }
 
-/**
- * The findings, or the no-findings block unless an earlier CRITICAL is
- * still open.
- */
 function renderBody(findings, totalKnown, degraded, earlier = []) {
   if (totalKnown > 0) return renderFindingSections(findings);
   return earlier.some((e) => e.status === 'still-open')
@@ -178,7 +170,6 @@ function renderFindingSections(findings) {
 
 /**
  * @param {ReadonlyArray<string>} messages
- * @returns {string[]}  lines to append (empty when no messages)
  */
 function renderManualPromptsSection(messages) {
   const filtered = Array.isArray(messages)
@@ -193,7 +184,6 @@ function renderManualPromptsSection(messages) {
   return lines;
 }
 
-/** The count of locations the installed citation checker owns, when any. */
 const ownedByCheckerLine = (count) =>
   count > 0
     ? [
@@ -273,7 +263,6 @@ export function renderFindings(input) {
  * The critical-verifier tally; nothing when no verifier ran.
  *
  * @param {Record<string, number>|undefined} v
- * @returns {string[]}
  */
 function renderVerificationLine(v) {
   if (!(v?.attempted > 0)) return [];
@@ -285,7 +274,6 @@ function renderVerificationLine(v) {
 
 /**
  * @param {Finding} finding
- * @returns {string}
  */
 function buildAttribution(finding) {
   if (!finding.file) return '';

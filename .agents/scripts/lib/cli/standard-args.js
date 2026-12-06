@@ -12,7 +12,6 @@
 
 import { defineFlags, parseTicketId } from '../cli-args.js';
 
-/** Kebab-case flag → `{ key` on `values`, `type }`. */
 const SUPPORTED_FLAGS = Object.freeze({
   epic: { key: 'epicId', type: 'ticket' },
   story: { key: 'storyId', type: 'ticket' },
@@ -26,7 +25,6 @@ const FLAG_NAMES = Object.keys(SUPPORTED_FLAGS);
 
 const isNullish = (v) => v === null || v === undefined;
 
-/** Per-type rules shared by built-in and extra flags. */
 const FLAG_TYPES = Object.freeze({
   string: {
     normalise: (v, orDefault) =>
@@ -50,7 +48,6 @@ function camelCase(name) {
 }
 
 /**
- * @param {unknown} opts
  * @returns {{ argv: string[], schema: object | undefined, extras: object | undefined }}
  */
 function normaliseCallSignature(opts) {

@@ -30,11 +30,7 @@ export function isTrustedComment(comment, trustedAuthors = []) {
 }
 
 /**
- * The Story id of the branch checked out at `cwd`, or null.
- *
- * @param {string} cwd
  * @param {{ gitSpawn: Function }} [git]
- * @returns {number|null}
  */
 export function storyIdFromBranch(cwd, git = createGitInterface({})) {
   const res = git.gitSpawn(cwd, 'branch', '--show-current');

@@ -15,10 +15,6 @@ export const PLAN_RUN_LABEL_COLOR = '#C5DEF5';
 
 const PLAN_RUN_ID_LENGTH = 8;
 
-/**
- * @param {string} id
- * @returns {string}
- */
 export function normalizePlanRunId(id) {
   const token = String(id ?? '')
     .trim()
@@ -34,9 +30,6 @@ export function normalizePlanRunId(id) {
 /**
  * Never mints a random token — that would split a resumed persist's cohort
  * across two labels; derive the id via {@link derivePlanRunId}.
- *
- * @param {string} id
- * @returns {string}
  */
 export function planRunLabel(id) {
   return `${PLAN_RUN_LABEL_PREFIX}${normalizePlanRunId(id)}`;
@@ -45,9 +38,6 @@ export function planRunLabel(id) {
 /**
  * Hash of the sorted per-Story fingerprints, so a resumed persist derives the
  * same label its adopted Stories already carry, independent of creation order.
- *
- * @param {string[]} fingerprints
- * @returns {string}
  */
 export function derivePlanRunId(fingerprints) {
   const sorted = (Array.isArray(fingerprints) ? fingerprints : [])
@@ -80,7 +70,6 @@ const PLAN_FINGERPRINT_LENGTH = 16;
  * join is unambiguous.
  *
  * @param {{ slug: string, title: string, body?: string }} story
- * @returns {string}
  */
 export function planStoryFingerprint({ slug, title, body = '' }) {
   return createHash('sha256')
@@ -89,10 +78,6 @@ export function planStoryFingerprint({ slug, title, body = '' }) {
     .slice(0, PLAN_FINGERPRINT_LENGTH);
 }
 
-/**
- * @param {string} fingerprint
- * @returns {string}
- */
 export function planFingerprintMarker(fingerprint) {
   return `<!-- ${PLAN_FINGERPRINT_MARKER_PREFIX} ${fingerprint} -->`;
 }
@@ -104,9 +89,6 @@ const PLAN_FINGERPRINT_MARKER_RE = new RegExp(
 /**
  * The single marker reader, shared by the resume index and the create-retry
  * probe so they never disagree on "already created".
- *
- * @param {unknown} body
- * @returns {string|null}
  */
 export function extractPlanFingerprint(body) {
   if (typeof body !== 'string') return null;

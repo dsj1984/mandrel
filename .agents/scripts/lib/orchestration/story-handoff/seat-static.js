@@ -37,7 +37,6 @@ function staticSeatKinds(config) {
   return mi === false ? [] : ['maintainability'];
 }
 
-/** @param {object} ctx @returns {Promise<StepResult>} */
 export function stepSeatStatic(ctx) {
   return seatAndCommit(ctx, staticSeatKinds(ctx.config), {
     name: 'seat-static',

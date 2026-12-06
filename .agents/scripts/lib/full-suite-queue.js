@@ -32,7 +32,6 @@ let sequence = 0;
  * @typedef {{ dir: string, name: string, file: string }} Ticket
  */
 
-/** The ticket body: a declared waiter's weight and resources, else exclusive. */
 function ticketBody(workload) {
   return JSON.stringify(
     workload?.kind === 'declared'
@@ -126,7 +125,6 @@ function dequeueWaiter(ticket, { fsImpl = fs } = {}) {
 
 /**
  * @param {{ dir: string, name: string, staleMs: number, nowFn: () => number, fsImpl: object, killFn?: Function }} args
- * @returns {boolean}
  */
 function isLiveEntry({ dir, name, staleMs, nowFn, fsImpl, killFn }) {
   const match = TICKET_RE.exec(name);
@@ -163,7 +161,6 @@ function liveAhead({
     );
 }
 
-/** Live waiters ahead of `ticket`; `null` when the queue is unreadable. */
 function countAhead(opts) {
   return liveAhead(opts)?.length ?? null;
 }
@@ -213,7 +210,6 @@ function tryBackfill(opts, ticket, state) {
  *   fsImpl?: object,
  *   killFn?: Function,
  * }} opts
- * @returns {boolean}
  */
 export function isFirstInLine(opts) {
   return (countAhead(opts) ?? 0) === 0;
@@ -226,7 +222,6 @@ export function isFirstInLine(opts) {
 /**
  * Lockfile lines: owner id, creation stamp, pid. Unreadable parts are null.
  *
- * @param {string} lockPath
  * @param {{ fsImpl?: object, nowFn?: () => number }} [opts]
  * @returns {LockHolder}
  */

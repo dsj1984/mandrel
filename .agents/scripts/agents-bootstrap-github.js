@@ -140,9 +140,6 @@ async function ensureStatusField(provider, log) {
  * request merged" rewriting Status); warn by default, delete only under
  * `reap` — the GraphQL delete is irreversible. Always returns an envelope.
  *
- * @param {object} provider
- * @param {number} projectNumber
- * @param {boolean} reap
  * @param {(line: string) => void} log
  */
 async function auditAndOptionallyReapWorkflows(
@@ -214,7 +211,6 @@ async function ensureProjectFields(provider, project, log) {
  * boundary: unless `opts.githubAdminApproved === true` it returns before
  * constructing the provider — zero mutations, zero network I/O.
  *
- * @param {object} config - Resolved config wrapper with a `github` block.
  * @param {{
  *   token?: string,
  *   quiet?: boolean,
@@ -283,9 +279,6 @@ export async function runBootstrap(config, opts = {}) {
     log('[Bootstrap] Project board decoration skipped (opt-in not set).');
   }
 
-  // The CI-gates-only stance: branch protection (enforce_admins, 0 approvals)
-  // and squash-only merges. Behaviour-shifting branch-protection drift goes
-  // through the HITL gate, which aborts on non-TTY.
   const projectCfg = opts.project ?? config.project ?? {};
   const githubCfg = opts.github ?? {};
   const settings = {
@@ -413,7 +406,6 @@ async function main() {
   }
 }
 
-// Re-exported: callers import the gh-preflight surface from here.
 export {
   compareSemver,
   isApiAccessNotFoundError,

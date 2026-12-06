@@ -37,9 +37,6 @@ export const DEFAULT_NEW_METHOD_CEILING = 30;
 
 /**
  * Collapse `missing-*` to `missing-args`, matching the MI projection.
- *
- * @param {string} reason
- * @returns {string}
  */
 function normaliseSkipReason(reason) {
   return MISSING_ARG_REASONS.has(reason) ? 'missing-args' : reason;
@@ -49,7 +46,6 @@ function normaliseSkipReason(reason) {
  * Re-keys on-disk `path` to the `file` field `compareCrap` matches on;
  * `[]` when absent or unreadable.
  *
- * @param {string} baselinePath
  * @returns {Array<{file: string, method: string, crap: number}>}
  */
 function loadCrapBaselineRows(baselinePath) {
@@ -106,11 +102,8 @@ export function createCrapScorer({
 }
 
 /**
- * Close may not have base-synced yet; the fetch cache makes this free when
- * story-init already fetched.
+ * Close may not have base-synced yet.
  *
- * @param {string} cwd
- * @param {string} baseBranch
  * @param {{ gitSpawn: typeof defaultGitSpawn }} git
  * @returns {{ ok: true } | { ok: false, detail: string }}
  */
@@ -157,7 +150,6 @@ function semanticsMismatch(raw) {
   return { reason: 'semantics-behind', detail: behindDetail(raw) };
 }
 
-/** Invalid inputs, then a semantics mismatch, as a skip; else null. */
 function inputsSkip(inputs, peekBaseline) {
   const validation = validateProjectionInputs(inputs);
   if (!validation.ok) {
@@ -166,7 +158,6 @@ function inputsSkip(inputs, peekBaseline) {
   return semanticsMismatch(peekBaseline(inputs.baselinePath));
 }
 
-/** The stamp pair a behind baseline reports. */
 function behindDetail(raw) {
   return `baseline=${raw.scoringSemantics ?? '(unstamped)'} running=${SCORING_SEMANTICS}`;
 }
@@ -259,10 +250,6 @@ export async function projectCrapBreaches({
   return { ok: breaches.length === 0, breaches };
 }
 
-/**
- * @param {object} b
- * @returns {string}
- */
 function formatBreach(b) {
   const where = `${b.file}::${b.method} (line ${b.startLine})`;
   const projected = Number(b.crap ?? 0).toFixed(2);
@@ -277,7 +264,6 @@ function formatBreach(b) {
  * `null` when there is nothing to surface.
  *
  * @param {Awaited<ReturnType<typeof projectCrapBreaches>>} result
- * @returns {string | null}
  */
 export function formatCrapProjection(result) {
   if (!result || !Array.isArray(result.breaches)) return null;

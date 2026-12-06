@@ -95,8 +95,6 @@ const MODULE_SEAMS = Object.freeze({
  * `undefined` so its phase applies its own default.
  *
  * @param {{ cwd: string }} options
- * @param {object} injected
- * @returns {object}
  */
 function resolveCloseDeps(options, injected) {
   const config = injected.injectedConfig || resolveConfig({ cwd: options.cwd });
@@ -343,10 +341,6 @@ async function findLandedPr(ctx, deps) {
   }
 }
 
-/**
- * A head whose PR already merged short-circuits to the confirm before any
- * worktree restore; otherwise a missing worktree is recreated.
- */
 async function resolveCloseWorktree(ctx, deps) {
   ctx.landedPr = await findLandedPr(ctx, deps);
   if (ctx.landedPr) {
@@ -552,8 +546,6 @@ const CLOSE_PIPELINE = Object.freeze([
 ]);
 
 /**
- * @param {object} run
- * @param {object} deps
  * @returns {Promise<{ success: boolean, result: object, terminal: object }>}
  */
 async function runClosePipeline(run, deps) {

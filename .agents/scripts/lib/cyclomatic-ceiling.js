@@ -17,7 +17,6 @@ export const DEFAULT_CYCLOMATIC_BASELINE = 'baselines/cyclomatic.json';
 
 /**
  * Fixed, not configurable, so a consumer cannot loosen the gate.
- * @type {number}
  */
 export const CYCLOMATIC_CEILING = 12;
 
@@ -167,7 +166,6 @@ export function diffCyclomaticRows(baselineRows, currentRows) {
  * textually wherever the merge driver does not run.
  *
  * @param {{ rows: Array<object>, ceiling: number }} args
- * @returns {object}
  */
 export function buildCyclomaticEnvelope({ rows, ceiling }) {
   return {
@@ -181,8 +179,6 @@ export function buildCyclomaticEnvelope({ rows, ceiling }) {
  * Always ends with a summary line, even on a clean run.
  *
  * @param {{ added: Array, worsened: Array, removed: Array, improved: Array }} diff
- * @param {number} ceiling
- * @returns {string}
  */
 export function renderCyclomaticDiff(diff, ceiling) {
   const lines = [];

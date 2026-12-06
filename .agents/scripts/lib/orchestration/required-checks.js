@@ -59,7 +59,6 @@ const REQUIRED_CHECKS_QUERY =
   '} } } } } } } } }';
 
 /**
- * @param {object|string} result `gh api graphql` output
  * @returns {Set<string>}
  */
 function parseRequiredNames(result) {
@@ -82,8 +81,6 @@ function parseRequiredNames(result) {
 
 /**
  * Classic branch protection's required contexts; no protection (404) is none.
- *
- * @returns {Promise<string[]>}
  */
 async function readProtectionContexts({ api, base, timeoutMs }) {
   try {
@@ -105,9 +102,6 @@ async function readProtectionContexts({ api, base, timeoutMs }) {
 }
 
 /**
- * REST required names: `required_status_checks` rules on the base, unioned
- * with classic protection.
- *
  * @returns {Promise<Set<string>>}
  */
 async function readRequiredNamesRest({ prNumber, gh, timeoutMs }) {
@@ -118,8 +112,6 @@ async function readRequiredNamesRest({ prNumber, gh, timeoutMs }) {
 }
 
 /**
- * The base branch's required check names, over REST on either transport.
- *
  * @param {{ api: Function, base: string, timeoutMs?: number }} args
  * @returns {Promise<Set<string>>}
  */
@@ -153,7 +145,6 @@ async function readRequiredNamesGraphql({ prNodeId, prNumber, gh, timeoutMs }) {
   );
 }
 
-/** Per-head cache: required attribution is read at most once per PR head. */
 const requiredNamesCache = new Map();
 
 /**
@@ -192,7 +183,6 @@ async function readRequiredCheckNames({
  *
  * @param {{ view?: object, checksStatus?: string, prNumber: number|string,
  *   gh: object, ghTimeoutMs?: number, readFn?: Function }} args
- * @returns {Promise<object|null>}
  */
 export async function readProbeRunEvidence({
   view,

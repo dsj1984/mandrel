@@ -112,7 +112,6 @@ class UsageRefusal extends Error {
   }
 }
 
-/** A usage refusal exits 2; anything else means the command could not run. */
 function failureResult(err) {
   if (err instanceof UsageRefusal) {
     return {
@@ -197,7 +196,6 @@ async function openDependencies(provider, body) {
   return unmet;
 }
 
-/** Everything `decide` needs about one Story, read live. */
 async function gatherVerdictInput({ ctx, mode, storyId, envName }) {
   const { provider, environments } = ctx;
   const story = await provider.getTicket(storyId);
@@ -227,7 +225,6 @@ async function gatherVerdictInput({ ctx, mode, storyId, envName }) {
 const unlabel = (provider, storyId, label) =>
   provider.updateTicket(storyId, { labels: { remove: [label] } });
 
-/** Mint the environment's `env::` label and apply it to the Story. */
 async function claim(provider, storyId, name) {
   const label = envLabel(name);
   await provider.ensureLabels([
@@ -272,7 +269,6 @@ async function launch({ ctx, verdict, storyId }) {
   return recordLaunch({ ctx, verdict, storyId, record, label, head });
 }
 
-/** The launch envelope once the record is written, or the failed write's. */
 async function recordLaunch({ ctx, record, head, ...rest }) {
   try {
     ctx.deps.writeRecordImpl(record, { config: ctx.config });
@@ -343,7 +339,6 @@ function dryRunEnvelope({ verdict, storyId }) {
   };
 }
 
-/** The verdict, gated on the Story's launch options before any write. */
 const decideLaunch = (ctx, input) =>
   gateLaunch(decide(input), ctx.environments, input.story, ctx.config);
 

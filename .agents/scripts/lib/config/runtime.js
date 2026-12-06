@@ -12,7 +12,6 @@ const SESSION_ID_ALLOWED_CHAR_RE = /[^a-z0-9]/g;
  *
  * @param {{ config?: { delivery?: { worktreeIsolation?: { enabled?: boolean } } | null } }} [opts]
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {boolean}
  */
 export function resolveWorktreeEnabled(opts = {}, env = process.env) {
   if (env.AP_WORKTREE_ENABLED === 'true') return true;
@@ -23,13 +22,6 @@ export function resolveWorktreeEnabled(opts = {}, env = process.env) {
 
 /**
  * Pure. `worktreeRoot` containment is enforced by `validateOrchestrationConfig`.
- *
- * @param {object} opts
- * @param {boolean} opts.worktreeEnabled
- * @param {string} opts.repoRoot — absolute.
- * @param {number|string} [opts.storyId] — required when `worktreeEnabled`.
- * @param {string} [opts.worktreeRoot]
- * @returns {string}
  */
 export function resolveWorkingPath({
   worktreeEnabled,
@@ -93,7 +85,6 @@ export function resolveRuntime(opts = {}, env = process.env) {
  * injection guard). A remote id that sanitises to empty falls back to local.
  *
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {string}
  */
 export function resolveSessionId(env = process.env) {
   const remote = env.CLAUDE_CODE_REMOTE_SESSION_ID;

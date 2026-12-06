@@ -27,7 +27,6 @@ import {
   treeFingerprint,
 } from '../validation-evidence.js';
 
-/** @type {string} */
 export const FULL_SUITE_SHAPE_WARNING =
   'verify[] should be scoped entries plus the single credited full-suite run ' +
   '(deliver-digest.md § 5) — a full-suite command listed in verify[] is ' +
@@ -47,10 +46,6 @@ const NARROWING_FLAGS = Object.freeze([
   '--test-only',
 ]);
 
-/**
- * @param {string[]} tokens
- * @returns {boolean}
- */
 function hasNarrowingFlag(tokens) {
   return tokens.some((token) =>
     NARROWING_FLAGS.some(
@@ -87,7 +82,6 @@ function probeCaptureStamp({
  * Strip a trailing `(<tier>)` tag, which would otherwise make every entry
  * look scoped.
  *
- * @param {string} entry
  * @returns {{ command: string, tier: string|null }}
  */
 export function parseVerifyEntry(entry) {
@@ -100,9 +94,6 @@ export function parseVerifyEntry(entry) {
 /**
  * Deliberately narrow: a false positive credits a scoped command without
  * running it. Any positional argument or narrowing flag means scoped.
- *
- * @param {string} command
- * @returns {boolean}
  */
 export function isFullSuiteCommand(command) {
   const tokens = String(command ?? '')
@@ -123,11 +114,6 @@ export function isFullSuiteCommand(command) {
   return rest.length === 1;
 }
 
-/**
- * @param {string} cwd
- * @param {Function} gitSpawnFn
- * @returns {string|null}
- */
 function readHeadSha(cwd, gitSpawnFn) {
   const res = gitSpawnFn(cwd, 'rev-parse', 'HEAD');
   if (res?.status !== 0) return null;
@@ -380,9 +366,7 @@ function usesModuleMocks(testPath, cwd) {
  * lacks it and names a file using `mock.module`: the flag is refused in
  * NODE_OPTIONS. Any other command comes back unchanged.
  *
- * @param {string} command
  * @param {string} cwd Test paths resolve against it.
- * @returns {string}
  */
 export function withModuleMockFlag(command, cwd) {
   const text = String(command ?? '').trim();
@@ -393,7 +377,6 @@ export function withModuleMockFlag(command, cwd) {
   return text.replace(/^node\s/, `node ${MODULE_MOCK_FLAG} `);
 }
 
-/** @param {string} pattern @param {string} cwd @returns {number} */
 function countGlobFiles(pattern, cwd) {
   try {
     return globSync(pattern, { cwd }).length;

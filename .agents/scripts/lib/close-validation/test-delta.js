@@ -12,8 +12,6 @@ import { resolveTestGateArgv } from './commands.js';
 /**
  * `project.commands.testChanged`: absent or `null` is disabled with no argv —
  * it has no default. The schema guards it like every other command.
- *
- * @param {object|null|undefined} config
  */
 export function resolveTestChangedCommand(config) {
   const raw = config?.project?.commands?.testChanged?.trim() || null;
@@ -39,7 +37,6 @@ export function substituteChangedSince({ cmd, args }, since) {
 
 export const NO_TEST_CHANGED = 'no `project.commands.testChanged`';
 
-/** `testChanged` keyed on `since`, credited as the full suite. */
 function buildTestDeltaGate({ config, testChanged, since, incoming }) {
   const label = `test (delta since ${since.slice(0, 12)}, ${incoming} incoming path(s))`;
   return {
@@ -74,7 +71,6 @@ function testDeltaIneligibility({
   });
 }
 
-/** The Story's own change set against the synced base, or `null`. */
 function readStoryFiles({ cwd, baseBranch, getChangedFilesImpl }) {
   if (!cwd || !baseBranch) return null;
   try {
@@ -85,7 +81,6 @@ function readStoryFiles({ cwd, baseBranch, getChangedFilesImpl }) {
   }
 }
 
-/** The run an ineligible delta leaves in place, for its log line. */
 function keptRun(gate) {
   return gate?.evidenceNote ? 'the skip-branch scoped run' : 'the full suite';
 }
@@ -93,7 +88,6 @@ function keptRun(gate) {
 /** The replaced gate's flags the delta keeps: over-budget, and CI ownership. */
 const CARRIED_FLAGS = ['deferOnOverBudget', 'suiteOfRecordCi'];
 
-/** The replaced gate's carried flags that are set. */
 function carriedFlags(gate) {
   return Object.fromEntries(
     CARRIED_FLAGS.filter((key) => gate[key]).map((key) => [key, gate[key]]),

@@ -11,7 +11,6 @@ import { PROJECT_ROOT, resolveConfig } from './lib/config-resolver.js';
 import { resolveDocTiers } from './lib/doc-tiers.js';
 
 /**
- * @param {string[]} argv
  * @returns {{ rootPath: string | null, json: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -33,7 +32,6 @@ export function parseArgv(argv = []) {
  *   resolveConfigImpl?: typeof resolveConfig,
  *   resolveDocTiersImpl?: typeof resolveDocTiers,
  * }} [deps]
- * @returns {Promise<number>} always 0
  */
 export async function runCli(
   { argv = process.argv.slice(2), config, root, stdout = process.stdout } = {},

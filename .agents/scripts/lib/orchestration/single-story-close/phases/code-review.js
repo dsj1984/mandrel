@@ -24,10 +24,6 @@ import {
   formatReviewOutcomeLines,
 } from './review-outcome.js';
 
-/**
- * @param {string|null|undefined} prUrl
- * @returns {number|null}
- */
 export const parsePrNumber = parsePrNumberFromUrl;
 
 /**
@@ -37,7 +33,6 @@ export const parsePrNumber = parsePrNumberFromUrl;
  *   commentUrl: string,
  *   severity: { critical: number, high: number, medium: number, suggestion: number },
  * }} args
- * @returns {string}
  */
 export function buildStoryReviewCrossRefBody({
   prUrl,
@@ -94,10 +89,8 @@ async function postStoryReviewCrossRef({
   return false;
 }
 
-/** @param {object} [config] */
 const onNoVerdictOf = (config) => config?.delivery?.codeReview?.onNoVerdict;
 
-/** @param {unknown} prUrl */
 const prNumberDegradation = (prUrl) => ({
   tool: 'story-scope-review',
   gate: 'pr-number',
@@ -106,7 +99,6 @@ const prNumberDegradation = (prUrl) => ({
   reason: 'pr-number-unparseable',
 });
 
-/** @param {object|null} halt */
 const haltFieldsOf = (halt) => ({
   halted: halt !== null,
   haltCause: halt?.haltCause ?? null,
@@ -199,8 +191,6 @@ function haltCauseOf({ halted, haltCause, blockerReason }) {
 /**
  * Settle a computed review on the PR: post a held report via `postReportFn`,
  * report the tally, cross-reference the Story.
- *
- * @returns {Promise<object>} the review outcome.
  */
 export async function settleStoryScopeReview({
   computed,

@@ -5,8 +5,6 @@
  * one, else its last-commit date: row-set baselines carry no stamp, since one
  * rewritten on every refresh conflicted every concurrent merge. Unknown
  * reports `null`, never a reassuring 0.
- *
- * @module lib/audit-baselines/staleness
  */
 
 import { execFileCapture } from '../child-exec.js';
@@ -16,9 +14,7 @@ import { ageInDays } from './read.js';
 /**
  * Trimmed stdout, or `null` on failure or empty output.
  *
- * @param {string[]} args
  * @param {{ cwd: string, run?: Function }} io
- * @returns {string | null}
  */
 function git(args, { cwd, run }) {
   try {
@@ -40,7 +36,6 @@ function git(args, { cwd, run }) {
  * rather than a bundle name as a git pathspec.
  *
  * @param {{ kind: string, gateBlock: object | null, rows: Array<{id: string}> }} args
- * @returns {string[]}
  */
 function measuredSurfaceOf({ kind, gateBlock, rows }) {
   const dirs = (gateBlock?.targetDirs ?? []).filter(
@@ -55,7 +50,6 @@ function measuredSurfaceOf({ kind, gateBlock, rows }) {
  * Empty surface → `null`: nothing checked, nothing claimed.
  *
  * @param {{ relPath: string, surfacePaths: string[], io: object }} args
- * @returns {number | null}
  */
 function commitsSinceBaseline({ relPath, surfacePaths, io }) {
   if (surfacePaths.length === 0) return null;
@@ -71,7 +65,6 @@ function commitsSinceBaseline({ relPath, surfacePaths, io }) {
 
 /**
  * @param {{ baseline: object, relPath: string, io: object }} args
- * @returns {string | null}
  */
 function writtenAtOf({ baseline, relPath, io }) {
   if (typeof baseline.generatedAt === 'string') return baseline.generatedAt;

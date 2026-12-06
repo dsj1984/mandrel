@@ -56,9 +56,6 @@ function mark(fn) {
 
 /**
  * @param {Record<string, Function>} table
- * @param {string} name
- * @param {Function} handler
- * @returns {boolean}
  */
 function addMissing(table, name, handler) {
   if (typeof table[name] === 'function') return false;
@@ -68,9 +65,6 @@ function addMissing(table, name, handler) {
 
 /**
  * Moves a Babel method's function bits under `value` for `MethodDefinition`.
- *
- * @param {object} node
- * @returns {object}
  */
 function asMethodDefinition(node) {
   return {

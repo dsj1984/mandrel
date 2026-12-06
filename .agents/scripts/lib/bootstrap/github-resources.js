@@ -7,7 +7,6 @@
 import { GhNotFoundError } from '../gh-exec.js';
 import { Logger } from '../Logger.js';
 
-/** Log a `GhExecError` with its gh stderr/stdout/args so it is diagnosable. */
 export function logGhError(label, err) {
   Logger.error(`[Bootstrap] ${label} failed: ${err.message}`);
   if (err.stderr)
@@ -69,7 +68,6 @@ export function resolveRepoVisibility(flags = {}) {
   return REPO_VISIBILITIES.includes(value) ? value : null;
 }
 
-/** Create, link as `origin`, and push the repo. Throws GhExecError. */
 export async function createGithubRepo(state, execImpl) {
   const { owner, repo } = state.answers;
   const slug = `${owner}/${repo}`;
@@ -95,11 +93,6 @@ export async function createGithubRepo(state, execImpl) {
 /**
  * The number of the owner's board titled `title` (case-insensitive), or
  * `null` — including on any list failure, which must not block creation.
- *
- * @param {string} owner
- * @param {string} title
- * @param {Function} execImpl the `gh-exec` runner.
- * @returns {Promise<number|null>}
  */
 async function findExistingProjectNumber(owner, title, execImpl) {
   const wanted = title.trim().toLowerCase();

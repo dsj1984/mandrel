@@ -41,9 +41,6 @@ const silent = Object.freeze({ info: () => {} });
 /**
  * Distinct issue-id candidates in a basename (extension stripped). More than
  * one means the entry cannot be attributed to any of them.
- *
- * @param {string} name
- * @returns {number[]}
  */
 function idCandidates(name) {
   const stem = name.replace(/\.[^.]*$/, '');
@@ -51,7 +48,6 @@ function idCandidates(name) {
 }
 
 /**
- * @param {string[]} argv
  * @returns {{ execute: boolean, yes: boolean, json: boolean, cwd: string|undefined }}
  */
 function parseCleanTempArgs(argv) {
@@ -72,8 +68,6 @@ function parseCleanTempArgs(argv) {
  * The tempRoot a relative `project.paths.tempRoot` names, anchored at the
  * project root, and whether it lies strictly inside that root.
  *
- * @param {string} projectRoot
- * @param {object} config
  * @returns {{ tempRoot: string, inside: boolean }}
  */
 function resolveScopedTempRoot(projectRoot, config) {
@@ -91,7 +85,6 @@ function resolveScopedTempRoot(projectRoot, config) {
  * flight. A failed read is `error`, which every caller treats as "not
  * closed" — reads fail safe.
  *
- * @param {object|null} provider
  * @param {Iterable<number>} ids
  * @returns {Promise<Map<number, 'closed'|'open'|'error'>>}
  */
@@ -113,12 +106,10 @@ async function readIssueStates(provider, ids) {
   return new Map(list.map((id, i) => [id, read[i]]));
 }
 
-/** Top-level name of `target` beneath `tempRoot`. */
 function topLevelName(tempRoot, target) {
   return path.relative(tempRoot, target).split(path.sep)[0];
 }
 
-/** Every id the scan could need a state for. */
 function idsToRead(scan) {
   const ids = new Set();
   for (const entry of scan.entries) {
@@ -131,14 +122,11 @@ function idsToRead(scan) {
   return ids;
 }
 
-/** Closed ids among `states`. */
 function closedIds(states) {
   return [...states].filter(([, s]) => s === 'closed').map(([id]) => id);
 }
 
 /**
- * Bucket one unrecognized entry.
- *
  * @param {{ path: string, bytes: number, mtimeMs: number }} u
  * @param {Map<number, string>} states
  * @param {{ now: number, staleMs: number }} ctx
@@ -161,12 +149,6 @@ function classifyUnrecognized(u, states, ctx) {
   return { bucket: 'kept', reason: `${label}, too recent` };
 }
 
-/**
- * One row per top-level entry under tempRoot.
- *
- * @param {object} args
- * @returns {Promise<object[]>}
- */
 async function buildRows({ tempRoot, scan, preview, states, ctx, fsp }) {
   const spent = new Map();
   for (const p of preview.purged) {
@@ -208,7 +190,6 @@ async function buildRows({ tempRoot, scan, preview, states, ctx, fsp }) {
 }
 
 /**
- * @param {object[]} rows
  * @returns {Record<string, { count: number, bytes: number }>}
  */
 function bucketTotals(rows) {
@@ -223,10 +204,6 @@ function bucketTotals(rows) {
   return totals;
 }
 
-/**
- * @param {object[]} rows
- * @returns {string}
- */
 function renderTable(rows) {
   const lines = [
     'bucket        entry                                    size      age   reason',
@@ -266,8 +243,6 @@ async function purgeUnrecognizedEntries({ tempRoot, paths, fsp }) {
 }
 
 /**
- * Delete one bucket through the engine.
- *
  * @returns {Promise<{ bytes: number, errors: string[] }>}
  */
 async function executeBucket(bucket, rows, env) {
@@ -291,8 +266,6 @@ async function executeBucket(bucket, rows, env) {
 }
 
 /**
- * Decide whether a bucket may be deleted this run.
- *
  * @returns {Promise<{ run: boolean, note?: string }>}
  */
 async function approveBucket(bucket, total, opts, confirm) {
@@ -339,7 +312,6 @@ async function executeBuckets(rows, totals, opts, env) {
  * returned exit code.
  *
  * @param {object} args
- * @param {string[]} args.argv
  * @param {string} args.cwd Invocation dir; `--cwd` overrides it.
  * @param {(projectRoot: string) => object} args.loadConfig Resolved config bag.
  * @param {(cwd: string) => string} [args.resolveRoot] The project root the
@@ -349,7 +321,6 @@ async function executeBuckets(rows, totals, opts, env) {
  * @param {(question: string) => Promise<boolean>} args.confirm
  * @param {(text: string) => void} args.write stdout sink.
  * @param {(text: string) => void} args.writeErr stderr sink.
- * @param {number} [args.now]
  * @param {typeof fsPromises} [args.fsp]
  * @returns {Promise<{ exitCode: number, envelope: object }>}
  */
@@ -419,10 +390,6 @@ export async function runCleanTemp({
   return { exitCode: envelope.errors.length > 0 ? 1 : 0, envelope };
 }
 
-/**
- * @param {object} envelope
- * @returns {string}
- */
 function renderSummary(envelope) {
   const parts = Object.entries(envelope.buckets).map(
     ([bucket, t]) => `${bucket}=${t.count} (${formatBytes(t.bytes)})`,

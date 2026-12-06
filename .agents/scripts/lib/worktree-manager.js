@@ -36,9 +36,7 @@ export { isInsideWorktree, parseWorktreePorcelain, samePath };
 export class WorktreeManager {
   /**
    * @param {object} opts
-   * @param {string} opts.repoRoot
    * @param {object} [opts.config]        Resolved `orchestration.worktreeIsolation` config.
-   * @param {object} [opts.logger]
    * @param {object} [opts.git]           Injected `{ gitSync, gitSpawn }`.
    * @param {NodeJS.Platform} [opts.platform]
    * @param {(phase: 'worktree-create'|'bootstrap'|'install') => void} [opts.onPhase]
@@ -174,9 +172,6 @@ export class WorktreeManager {
 
   /**
    * Idempotent.
-   *
-   * @param {number|string} storyId
-   * @param {string} branch
    */
   ensure(storyId, branch) {
     if (this._isDisabled()) {
@@ -215,7 +210,6 @@ export class WorktreeManager {
     return reap(this._ctx(), storyId, opts);
   }
 
-  /** Sweep abandoned worktrees not in `openStoryIds`. */
   gc(openStoryIds, opts) {
     if (this._isDisabled()) {
       return { reaped: [], skipped: [], skippedReason: 'isolation-disabled' };
@@ -223,7 +217,6 @@ export class WorktreeManager {
     return gc(this._ctx(), openStoryIds, opts);
   }
 
-  /** Sweep stale `*.lock` files under the shared `.git/` dir. */
   sweepStaleLocks(opts) {
     if (this._isDisabled()) {
       return { removed: [], skipped: [], skippedReason: 'isolation-disabled' };

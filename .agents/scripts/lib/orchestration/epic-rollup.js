@@ -69,10 +69,6 @@ function resolveEpicOwner(config) {
   });
 }
 
-/**
- * @param {unknown} raw
- * @returns {string[]}
- */
 function normalizeAssignees(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -82,7 +78,6 @@ function normalizeAssignees(raw) {
 
 /**
  * @param {{ state?: string }} issue
- * @returns {boolean}
  */
 function isClosed(issue) {
   return String(issue?.state ?? '').toLowerCase() === 'closed';

@@ -59,7 +59,6 @@ export function retryCauseForTerminal(envelope) {
 
 /**
  * @param {{ envelope: object, config?: object }} args
- * @returns {Promise<boolean>}
  */
 async function emitCloseRetrySignal({ envelope, config }) {
   const cause = retryCauseForTerminal(envelope);
@@ -88,7 +87,6 @@ async function emitCloseRetrySignal({ envelope, config }) {
 
 /**
  * @param {{ envelope: object, config?: object }} args
- * @returns {Promise<void>}
  */
 export async function emitCloseTerminalSignals({ envelope, config } = {}) {
   await emitCloseRetrySignal({ envelope, config });
@@ -98,7 +96,6 @@ export async function emitCloseTerminalSignals({ envelope, config } = {}) {
 /**
  * @param {{ storyId: number, prNumber?: number|null, criticalCount: number,
  *   criticalByProvider?: Record<string, number>, config?: object }} args
- * @returns {Promise<boolean>} true when a record was appended.
  */
 export function emitReviewBlockedFriction({
   storyId,
@@ -167,7 +164,6 @@ function mergeHandoffTally(into, from) {
 /**
  * One incident per provider that raised a critical finding, not per finding.
  *
- * @param {object} details
  * @returns {Record<string, number>}
  */
 function providerIncidents(details) {
@@ -249,7 +245,6 @@ function mergeTelemetryTallies(tallies) {
  * A halt no override rejected, on a Story that then landed.
  *
  * @param {ReturnType<typeof emptyTelemetryTally>} tally
- * @param {boolean} landed
  * @returns {Record<string, number>}
  */
 function confirmedHalts(tally, landed) {
@@ -283,7 +278,6 @@ async function readStoryTally({ storyId, config, readFn = forEachLine }) {
  * @param {{ storyId: number, config?: object, workerTokens?: number|null,
  *   workerModel?: string|null, workerEffort?: string|null, landed?: boolean,
  *   readFn?: typeof forEachLine }} args
- * @returns {Promise<object>}
  */
 async function buildCloseTelemetry({
   storyId,
@@ -313,7 +307,6 @@ async function buildCloseTelemetry({
  * Over the run's own Stories, not the friction recurrence window.
  *
  * @param {Array<string|number>} storyIds
- * @param {object} [config]
  * @param {{ readFn?: typeof forEachLine }} [opts]
  * @returns {Promise<ReturnType<typeof emptyTelemetryTally> & { storyCount: number }>}
  */
@@ -327,30 +320,18 @@ export async function gatherRunTelemetry(storyIds, config, { readFn } = {}) {
   return { ...mergeTelemetryTallies(tallies), storyCount: tallies.length };
 }
 
-/**
- * @param {unknown} raw
- * @returns {number|null}
- */
 export function resolveWorkerTokens(raw) {
   const { tokens, warning } = parseWorkerTokens(raw);
   if (warning) Logger.warn(`[single-story-close] ${warning}`);
   return tokens;
 }
 
-/**
- * @param {unknown} raw
- * @returns {string|null}
- */
 export function resolveWorkerModel(raw) {
   const { model, warning } = parseWorkerModel(raw);
   if (warning) Logger.warn(`[single-story-close] ${warning}`);
   return model;
 }
 
-/**
- * @param {unknown} raw
- * @returns {string|null}
- */
 export function resolveWorkerEffort(raw) {
   const { effort, warning } = parseWorkerEffort(raw);
   if (warning) Logger.warn(`[single-story-close] ${warning}`);
@@ -364,7 +345,6 @@ export function resolveWorkerEffort(raw) {
  * @param {{ terminal: object, result?: object|null, config?: object,
  *   workerTokens?: number|null, workerModel?: string|null,
  *   workerEffort?: string|null, readFn?: typeof forEachLine }} args
- * @returns {Promise<void>}
  */
 export async function recordCloseTelemetry({
   terminal,

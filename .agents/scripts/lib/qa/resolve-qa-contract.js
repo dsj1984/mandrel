@@ -74,7 +74,6 @@ function normalizePersonas(personas) {
 
 /**
  * @param {import('ajv').ErrorObject} err
- * @returns {string}
  */
 function describeError(err) {
   const field = err.instancePath ? err.instancePath.replace(/^\//, '') : '';
@@ -90,7 +89,6 @@ function describeError(err) {
  * Accepts the full config or the bare `qa` bag; returns a fresh normalized
  * contract.
  *
- * @param {object | null | undefined} config Full resolved config or bare qa block.
  * @returns {{
  *   featureRoot: string,
  *   fixturesManifest: string,
@@ -141,7 +139,6 @@ export function resolveQaContract(config) {
     environments[name] = { ...env };
   }
 
-  // `local` when declared, else the first-declared environment.
   const environmentNames = Object.keys(environments);
   const defaultEnvironment = Object.hasOwn(
     environments,
@@ -167,10 +164,6 @@ export function resolveQaContract(config) {
   };
 }
 
-/**
- * @param {string} value
- * @returns {string | null}
- */
 function toOrigin(value) {
   try {
     return new URL(value).origin;
@@ -186,10 +179,7 @@ function toOrigin(value) {
  * one get different messages because they need different fixes (the
  * malformed branch is reachable past a degraded validator).
  *
- * @param {object | undefined} seam
- * @param {string} envName Environment name, for the error message.
  * @param {{ repoRoot?: string }} options
- * @returns {object | null}
  */
 function resolveSignInSeam(seam, envName, options) {
   if (seam == null) return null;
@@ -226,7 +216,6 @@ function resolveSignInSeam(seam, envName, options) {
  * the `local` environment is audited by default.
  *
  * @param {{ urlEnv: string, allowAudit?: boolean } | undefined} database
- * @param {boolean} isDefaultLocal
  * @returns {{ urlEnv: string, allowAudit: boolean } | null}
  */
 function resolveDatabaseTarget(database, isDefaultLocal) {

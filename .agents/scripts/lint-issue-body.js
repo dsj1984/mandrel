@@ -46,8 +46,6 @@ function parseFailureProblem(err) {
 
 /**
  * Issue Forms render a skipped field as `_No response_`; treat it as absent.
- * @param {string} body
- * @returns {string}
  */
 function stripNoResponseSentinel(body) {
   return body
@@ -68,7 +66,7 @@ function stripNoResponseSentinel(body) {
 /**
  * Pure. Parse errors become a non-conformant verdict, never a throw: the
  * caller's job is to comment, not crash CI.
- * @param {string} body
+ *
  * @returns {ConformanceVerdict}
  */
 export function evaluateIssueBody(body) {
@@ -134,8 +132,8 @@ export function evaluateIssueBody(body) {
 /**
  * Built only from fixed strings and the fixed-vocabulary `problems`; warning
  * text echoes issue content, so only the count is shown.
+ *
  * @param {ConformanceVerdict} verdict
- * @returns {string}
  */
 export function renderConformanceComment(verdict) {
   const lines = [
@@ -161,10 +159,6 @@ export function renderConformanceComment(verdict) {
   return lines.join('\n');
 }
 
-/**
- * @param {string[]} args
- * @returns {string}
- */
 function gh(args) {
   const res = runGh(args, { encoding: 'utf8' });
   if (res.status !== 0) {
@@ -175,10 +169,6 @@ function gh(args) {
   return (res.stdout ?? '').trim();
 }
 
-/**
- * @param {string[]} labelNames
- * @returns {boolean}
- */
 export function isStoryTicket(labelNames) {
   return Array.isArray(labelNames) && labelNames.includes('type::story');
 }

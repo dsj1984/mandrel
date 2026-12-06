@@ -215,8 +215,6 @@ function affectedProbe({ isCoverageFreshImpl, crap, args }) {
 }
 
 /**
- * Probe at affected scope and log the verdict with its stamp detail.
- *
  * @returns {{ fresh: boolean, reason: string }}
  */
 function probeAndReport({ probe, crap, args, logger }) {

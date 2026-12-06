@@ -21,7 +21,6 @@ const ABSENT_COMMANDS = Object.freeze({
   testChanged: null,
 });
 
-/** The gates an explicit `null` disables. */
 const OPTIONAL_COMMAND_KEYS = Object.freeze([
   'typecheck',
   'lint',
@@ -29,17 +28,14 @@ const OPTIONAL_COMMAND_KEYS = Object.freeze([
   'testChanged',
 ]);
 
-/** @param {string} raw */
 function splitArgv(raw) {
   return raw.split(/\s+/).filter(Boolean);
 }
 
-/** @param {string} detail */
 function configError(detail) {
   return new Error(`[config] project.commands${detail}.`);
 }
 
-/** @param {object|null|undefined} config */
 function commandsBlock(config) {
   const commands = config?.project?.commands;
   if (commands === undefined) return {};
@@ -49,12 +45,10 @@ function commandsBlock(config) {
   return commands;
 }
 
-/** @param {string} raw @param {'default'|'config'} source */
 function enabled(raw, source) {
   return { argv: splitArgv(raw), raw, disabled: false, source };
 }
 
-/** @param {string} key */
 function disabledCommand(key) {
   if (!OPTIONAL_COMMAND_KEYS.includes(key)) {
     throw configError(`.${key} cannot be null — that gate is mandatory`);
@@ -62,18 +56,15 @@ function disabledCommand(key) {
   return { argv: [], raw: null, disabled: true, source: 'disabled' };
 }
 
-/** @param {object} commands @param {string} key */
 function isUnset(commands, key) {
   return !Object.hasOwn(commands, key) || commands[key] === undefined;
 }
 
-/** @param {string} key */
 function absentCommand(key) {
   const fallback = ABSENT_COMMANDS[key];
   return fallback ? enabled(fallback, 'default') : disabledCommand(key);
 }
 
-/** @param {string} key @param {unknown} value */
 function configuredCommand(key, value) {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (raw.length === 0) {
@@ -82,7 +73,6 @@ function configuredCommand(key, value) {
   return enabled(raw, 'config');
 }
 
-/** @param {string} key */
 function assertKnownKey(key) {
   if (!Object.hasOwn(ABSENT_COMMANDS, key)) {
     throw configError(`.${key} is not a known command`);
@@ -90,7 +80,6 @@ function assertKnownKey(key) {
 }
 
 /**
- * @param {object|null|undefined} config
  * @param {keyof typeof COMMANDS_DEFAULTS | 'testChanged'} key
  * @returns {{ argv: string[], raw: string|null, disabled: boolean, source: 'default'|'disabled'|'config' }}
  */

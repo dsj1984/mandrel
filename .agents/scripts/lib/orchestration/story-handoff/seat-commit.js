@@ -33,7 +33,6 @@ const SEAT_SCRIPTS = Object.freeze({
  */
 
 /**
- * @param {object} ctx
  * @param {{ total: number, evidencePath: string|null }} seated
  * @param {{ name: string, headKey: string }} step whose idempotency key it sets.
  * @returns {Promise<StepResult>}

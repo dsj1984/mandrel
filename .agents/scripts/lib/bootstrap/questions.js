@@ -12,16 +12,12 @@ export function bareRepoName(slug) {
 /**
  * Strip one leading `@`: the starter template's `@[USERNAME]` would otherwise
  * seed `@@foo`, and the flag/env paths bypass the interactive validator.
- *
- * @param {string|undefined|null} handle
- * @returns {string|undefined|null} the input with a single leading `@` removed
  */
 export function normalizeHandleAnswer(handle) {
   if (typeof handle !== 'string') return handle;
   return handle.replace(/^@/, '');
 }
 
-/** Resolve the GitHub owner for the pickers: flag → env → inferred default. */
 export function resolveOwnerForPicker(defaults, flags, env = process.env) {
   if (typeof flags?.owner === 'string' && flags.owner.length > 0) {
     return flags.owner;
@@ -76,7 +72,6 @@ const BASE_BRANCH_QUESTION = Object.freeze({
  * A picker over a pre-fetched list, falling back to a live fetch keyed off
  * the typed `answers.owner` when the owner was unknown up front.
  *
- * @param {string[]|undefined} prefetched
  * @param {(answers: object) => string|null} pickerOwner
  * @param {(owner: string) => Array<unknown>} fetchFor
  */
@@ -118,7 +113,6 @@ function projectQuestion(defaultValue, picker) {
     default: defaultValue,
     required: false,
     picker,
-    // Blank (skip), an existing number, or a new project name.
     validate: (v) =>
       v.length === 0 || /^\d+$/.test(v) || /^[A-Za-z0-9 ._-]+$/.test(v)
         ? null
@@ -182,7 +176,6 @@ const ENV_BY_KEY = Object.freeze({
   operatorHandle: 'GH_OPERATOR_HANDLE',
 });
 
-/** Keys whose git-inferred default is accepted without prompting. */
 export function resolveSilentAccept(defaults, flags, env = process.env) {
   const out = [];
   for (const key of INFERRED_KEYS) {

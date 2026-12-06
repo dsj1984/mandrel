@@ -19,12 +19,8 @@ import {
 } from '../../ticketing.js';
 
 /**
- * Best-effort: a notification failure must not replace the real blocker.
- * Canonical mutators only, so the Projects v2 column syncs.
- *
  * @param {{ provider: object, storyId: number, reason: string,
  *   progress: (tag: string, msg: string) => void }} args
- * @returns {Promise<void>}
  */
 function preflightBlock(storyId, reason) {
   const resume = `node .agents/scripts/single-story-close.js --story ${storyId}`;
@@ -81,7 +77,6 @@ async function readVerdict({ probe, ghFacade, progress }) {
   }
 }
 
-/** The line a proceeding verdict prints, keyed by its transport. */
 const PROCEED_LINES = Object.freeze({
   graphql: (verdict) => `✅ GitHub GraphQL reachable (${verdict?.reason}).`,
   rest: () =>

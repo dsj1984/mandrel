@@ -19,7 +19,6 @@ import { NEXT_COMMANDS } from '../../story-deliver-terminal.js';
  * and implicates nothing (re-run first); `red` reported a real violation.
  *
  * @param {{ storyId: number, blockClass: string }} args
- * @returns {string}
  */
 function advisoryGateRemedy({ storyId, blockClass, redRecord }) {
   const mergeable =
@@ -49,7 +48,6 @@ function advisoryGateRemedy({ storyId, blockClass, redRecord }) {
   );
 }
 
-/** The disarming checks the advisory digest recorded, as a remedy line. */
 function disarmedOn(redRecord) {
   const failures = redRecord?.failures ?? [];
   if (failures.length === 0) return '';
@@ -59,7 +57,6 @@ function disarmedOn(redRecord) {
 
 /**
  * @param {{ storyId: number, prNumber: number|null, blockClass: string }} args
- * @returns {string}
  */
 function unlandedRemedy(args) {
   const remedy = REMEDY_OF_CLASS[args.blockClass];
@@ -84,7 +81,6 @@ const REMEDY_OF_CLASS = Object.freeze({
  * digest that did not happen — then names both ci-remediation routes.
  *
  * @param {{ storyId: number, prNumber: number|null, redRecord?: object }} args
- * @returns {string}
  */
 function checksFailedRemedy({ storyId, prNumber, redRecord }) {
   const disarm = redRecord?.disarm;
@@ -111,7 +107,6 @@ function digestLineOf(redRecord, rewrite) {
     : `⚠️ No CI digest was written (${redRecord?.digestError ?? 'no Story scope'}); \`${rewrite}\` rewrites it.`;
 }
 
-/** The queue run's own failure: fix on the Story branch, hand off again. */
 function queueEjectedRemedy({ storyId, prNumber, redRecord }) {
   const run = redRecord?.queueRun ?? {};
   return (
@@ -194,12 +189,10 @@ export function failureOfRun(run) {
   };
 }
 
-/** `{ runId }` when the rollup run carries one, else nothing. */
 function runIdField(run) {
   return run?.runId ? { runId: run.runId } : {};
 }
 
-/** `policy-impact=failure, …` — the checks a block names. */
 export function describeFailures(failures) {
   return failures.map((f) => `${f.name}=${f.outcome}`).join(', ');
 }

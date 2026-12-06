@@ -60,18 +60,10 @@ const SECURITY_TOKENS = Object.freeze([
   'cve',
 ]);
 
-/**
- * @param {object} finding
- * @returns {string} one of {@link SEVERITIES}
- */
 function resolveSeverity(finding) {
   return normalizeSeverity(finding?.severity);
 }
 
-/**
- * @param {object} finding
- * @returns {boolean}
- */
 function resolveSecuritySignal(finding) {
   if (finding?.security === true) return true;
 
@@ -89,12 +81,6 @@ function resolveSecuritySignal(finding) {
   );
 }
 
-/**
- * @param {object} finding
- * @returns {string} one of {@link FINDING_CLASSES}
- * @throws {TypeError} when `finding` is not an object
- * @throws {RangeError} when the class is absent, empty, or unknown
- */
 function resolveClass(finding) {
   if (finding === null || typeof finding !== 'object') {
     throw new TypeError('classifyFinding: finding must be an object');
@@ -118,10 +104,7 @@ function resolveClass(finding) {
  * Classify a finding and route it to its label set. `severity` and `security`
  * are additive signals; they never alter the labels.
  *
- * @param {object} finding — a ledger item carrying a `class` field.
  * @returns {{ class: string, labels: string[], severity: string, security: boolean }}
- * @throws {TypeError|RangeError} on a non-object finding or an
- *   unknown/empty class.
  */
 export function classifyFinding(finding) {
   const findingClass = resolveClass(finding);

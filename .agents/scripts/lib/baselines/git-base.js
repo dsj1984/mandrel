@@ -7,22 +7,13 @@
 
 import { formatChildFailure, spawnChild } from '../child-exec.js';
 
-// Seven kinds × two refs is 14 entries; 64 bounds long-lived runs without
-// evicting hot entries.
+// 64 bounds long-lived runs without evicting hot entries.
 const DEFAULT_MAX_ENTRIES = 64;
 
-/** @type {Function | undefined} */
 let _spawnRunner;
 let _cache = new Map();
 let _maxEntries = DEFAULT_MAX_ENTRIES;
 
-/**
- * Test-only.
- *
- * @param {object} [opts]
- * @param {Function} [opts.spawn]    - Mock spawnSync.
- * @param {number} [opts.maxEntries] - Override LRU capacity.
- */
 export function __setSpawnRunner(opts = {}) {
   if (opts.spawn) {
     _spawnRunner = opts.spawn;
@@ -41,10 +32,6 @@ export function __resetForTests() {
 
 /**
  * NUL-joined: neither refs nor paths may contain NUL.
- *
- * @param {string} ref
- * @param {string} file
- * @returns {string}
  */
 function cacheKey(ref, file) {
   return `${ref}\u0000${file}`;
@@ -52,9 +39,6 @@ function cacheKey(ref, file) {
 
 /**
  * Move to the MRU end (Map iteration is insertion order) and evict the LRU.
- *
- * @param {string} key
- * @param {string | null} value
  */
 function touch(key, value) {
   _cache.delete(key);
@@ -84,7 +68,6 @@ function stdoutOf(result) {
 }
 
 /**
- * @param {string[]} args
  * @param {{ cwd?: string }} opts
  */
 function runGit(args, opts) {
@@ -96,10 +79,7 @@ function runGit(args, opts) {
 }
 
 /**
- * @param {string} ref
- * @param {string} file    - Repo-relative path.
  * @param {{ cwd?: string }} [opts]
- * @returns {string | null}
  */
 export function readBaseFromGit(ref, file, opts = {}) {
   if (!isNonEmptyString(ref)) {
@@ -147,8 +127,6 @@ export function readBaseFromGit(ref, file, opts = {}) {
  * acknowledgment scope to what that commit rewrote. `[]` on failure keeps the
  * ratchet strict. Uncached: depends on live HEAD.
  *
- * @param {string} baseRef
- * @param {string} file    - Repo-relative path to the baseline file.
  * @param {{ cwd?: string }} [opts]
  * @returns {{ sha: string, subject: string }[]} newest first; `[]` on any failure.
  */
@@ -183,7 +161,6 @@ export function readRangeCommitsTouchingFile(baseRef, file, opts = {}) {
  * Renames in `<baseRef>...HEAD` as new path → old path. Uncached: depends on
  * live HEAD. An empty map on any failure leaves the compare unchanged.
  *
- * @param {string} baseRef
  * @param {{ cwd?: string }} [opts]
  * @returns {Map<string, string>}
  */
@@ -222,11 +199,6 @@ function addRename(renames, line) {
   if (status?.startsWith('R') && from && to) renames.set(to, from);
 }
 
-/**
- * Test-only.
- *
- * @returns {number}
- */
 export function __cacheSize() {
   return _cache.size;
 }

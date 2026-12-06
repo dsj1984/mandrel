@@ -1,6 +1,4 @@
 /**
- * close-note.js — the human-readable `note` on close's result record.
- *
  * Invariant: no note may assert a state the same object denies, so every
  * branch derives from the result's own fields. A merge is not a completed
  * land (`landCompleted`), and the unmerged branches claim nothing about label

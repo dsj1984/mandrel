@@ -1,9 +1,3 @@
-/**
- * conventional-subject.test.js — regression gates for the three squash-subject
- * rules the squash-subject repair fixed. Each `assert` here corresponds to a subject
- * observed live on `main` that the old derivation got wrong.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -14,10 +8,6 @@ import {
   pickDominantType,
   shapeDescription,
 } from '../conventional-subject.js';
-
-// ---------------------------------------------------------------------------
-// Rule 1 — type precedence follows release impact
-// ---------------------------------------------------------------------------
 
 test('pickDominantType: a release-significant type outranks housekeeping', () => {
   assert.equal(
@@ -50,9 +40,7 @@ test('pickDominantType: the visible tier is strictly ordered', () => {
 });
 
 test('pickDominantType: Story #5004 resolves to chore, not docs', () => {
-  // The live defect: `docs` outranked `chore` on a hand-ordered list, so a
-  // three-commit sweep that deleted five modules, two CLIs and a dependency
-  // landed on `main` as `docs: …`. Inside the hidden tier there is no honest
+  // Inside the hidden tier there is no honest
   // ordering, so the branch's own weight decides — two chores beat one docs.
   assert.equal(
     pickDominantType([
@@ -82,12 +70,7 @@ test('pickDominantType: a breaking marker does not hide the type', () => {
   assert.equal(pickDominantType(['chore: a', 'feat(api)!: b']), 'feat');
 });
 
-// ---------------------------------------------------------------------------
-// Rule 2 — casing leaves acronyms alone
-// ---------------------------------------------------------------------------
-
 test('shapeDescription: preserves a leading acronym', () => {
-  // The live defect: `refactor: cRAP surface diet …` on `main`.
   assert.equal(
     shapeDescription('CRAP surface diet: delete the dead combined scan'),
     'CRAP surface diet: delete the dead combined scan',
@@ -116,10 +99,6 @@ test('shapeDescription: trims and tolerates empty input', () => {
   assert.equal(shapeDescription(''), '');
   assert.equal(shapeDescription(undefined), '');
 });
-
-// ---------------------------------------------------------------------------
-// Rule 3 — breaking changes survive the squash
-// ---------------------------------------------------------------------------
 
 test('collectBreakingNotes: reads a footer out of any constituent commit', () => {
   const result = collectBreakingNotes({
@@ -240,14 +219,9 @@ test('markBreaking: inserts `!` where the parser reads it', () => {
     markBreaking('chore(gates): retire a gate'),
     'chore(gates)!: retire a gate',
   );
-  // Idempotent, and a no-op on a subject it cannot parse.
   assert.equal(markBreaking('feat!: add a thing'), 'feat!: add a thing');
   assert.equal(markBreaking('Rename the package'), 'Rename the package');
 });
-
-// ---------------------------------------------------------------------------
-// Shared predicates
-// ---------------------------------------------------------------------------
 
 test('isConventionalSubject', () => {
   assert.equal(isConventionalSubject('feat(cli): add a flag'), true);

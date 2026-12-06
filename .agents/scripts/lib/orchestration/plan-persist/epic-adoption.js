@@ -3,8 +3,6 @@
  * A bad target is a hard error raised before the first create — silently not
  * adopting would misfile the plan. Once Stories exist, link failures only
  * warn.
- *
- * @module lib/orchestration/plan-persist/epic-adoption
  */
 
 import { Logger } from '../../Logger.js';
@@ -142,7 +140,6 @@ export async function adoptContainerEpic({
  * PATCH when nothing changes. Non-fatal.
  *
  * @param {{ provider: object, target: { id: number, body: string }, childIds: number[] }} opts
- * @returns {Promise<void>}
  */
 async function appendChecklist({ provider, target, childIds }) {
   if (typeof provider?.updateTicket !== 'function') {
@@ -170,7 +167,6 @@ async function appendChecklist({ provider, target, childIds }) {
  * back to the snapshot, which still links this run's children.
  *
  * @param {{ provider: object, target: { id: number, body: string } }} opts
- * @returns {Promise<string>}
  */
 async function readFreshEpicBody({ provider, target }) {
   if (typeof provider?.getTicket !== 'function') return target.body;

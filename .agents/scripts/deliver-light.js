@@ -74,10 +74,6 @@ Backstop options:
   --help             Show this help.
 `;
 
-/**
- * @param {string|undefined} csv
- * @returns {string[]}
- */
 export function parseCsvPaths(csv) {
   if (typeof csv !== 'string' || csv.trim() === '') return [];
   return csv
@@ -100,6 +96,7 @@ export function buildPredictedChanges({ creates = [], refactors = [] } = {}) {
 /**
  * Pure. The prompt and `--amends` are deliberately not inputs: only the
  * recorded reason and the predicted paths carry a routing signal.
+ *
  * @param {{
  *   creates?: string[],
  *   refactors?: string[],
@@ -160,7 +157,6 @@ export async function createLightReceipt({
 }
 
 /**
- * @param {number} storyId
  * @returns {{ init: string, close: string }}
  */
 export function buildNextCommands(storyId) {
@@ -170,10 +166,6 @@ export function buildNextCommands(storyId) {
   };
 }
 
-/**
- * @param {object} envelope
- * @param {boolean} pretty
- */
 function emit(envelope, pretty) {
   process.stdout.write(
     pretty
@@ -183,9 +175,7 @@ function emit(envelope, pretty) {
 }
 
 /**
- * @param {object} values
  * @param {{ resolveFn?: typeof resolveBackstopOutcome }} [deps]
- * @returns {Promise<number>}
  */
 async function runBackstopMode(values, deps = {}) {
   const { resolveFn = resolveBackstopOutcome } = deps;
@@ -209,7 +199,6 @@ async function runBackstopMode(values, deps = {}) {
 }
 
 /**
- * @param {object} values
  * @param {'prompt'|'reason'} flag
  */
 function requireGateText(values, flag) {
@@ -221,7 +210,7 @@ function requireGateText(values, flag) {
 /**
  * The escalate branch sits above every creation call site, so "nothing was
  * started" is a property of the control flow, not a claim of the envelope.
- * @param {object} values
+ *
  * @param {{
  *   createProviderFn?: typeof createProvider,
  *   resolveConfigFn?: typeof resolveConfig,
@@ -229,7 +218,6 @@ function requireGateText(values, flag) {
  *   emitFn?: typeof emit,
  *   emitTerminalFn?: typeof emitTerminalEnvelope,
  * }} [deps]
- * @returns {Promise<number>}
  */
 export async function runGateMode(values, deps = {}) {
   const {

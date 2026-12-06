@@ -1,7 +1,3 @@
-/**
- * jscpd-backed scanner for the duplication baseline (lower is better).
- */
-
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -30,7 +26,6 @@ export const JSCPD_MISSING = 'JSCPD_MISSING';
  * surfacing `MODULE_NOT_FOUND`; any other load failure propagates as-is.
  *
  * @param {NodeJS.Require} requireFn
- * @returns {object}
  */
 function loadJscpd(requireFn) {
   try {
@@ -47,9 +42,6 @@ function loadJscpd(requireFn) {
 
 /**
  * Extend-only: no input can drop a scorable format.
- *
- * @param {unknown} additionalFormats
- * @returns {string[]}
  */
 function scanFormatsFor(additionalFormats) {
   const extra = Array.isArray(additionalFormats) ? additionalFormats : [];
@@ -60,7 +52,6 @@ function scanFormatsFor(additionalFormats) {
  * Dot-prefixed extensions from jscpd's own format table. An unknown name
  * throws rather than scanning nothing.
  *
- * @param {string[]} formats
  * @param {NodeJS.Require} [requireFn] substitutes the module resolver
  * @returns {Set<string>}
  */
@@ -240,10 +231,6 @@ function reportSide(file, root, canonicalize) {
 
 /**
  * POSIX repo-relative path, defending against an absolute `sourceId`.
- *
- * @param {string} sourceId
- * @param {string} cwd
- * @returns {string}
  */
 export function relativisePath(sourceId, cwd) {
   if (typeof sourceId !== 'string' || sourceId.length === 0) return sourceId;
@@ -259,7 +246,6 @@ export function relativisePath(sourceId, cwd) {
  * file's end line), and widening or clamping it records phantom lines.
  *
  * @param {{ start?: { line?: number }, end?: { line?: number } }} dup
- * @param {number} [maxLine] the file's counted length, when known
  * @returns {Array<number>} the 1-based line numbers the clone covers
  */
 function cloneLineNumbers(dup, maxLine) {
@@ -281,7 +267,6 @@ function cloneLineNumbers(dup, maxLine) {
  *
  * @param {Array<{duplicationA?: object, duplicationB?: object}>} clones
  * @param {Map<string, number>|Record<string, number>} fileLineCounts
- * @param {string} [cwd]
  * @returns {Array<{path: string, duplicatedLines: number, totalLines: number, percentage: number, partners: string[]}>}
  */
 export function buildDuplicationRows(
@@ -328,7 +313,6 @@ export function buildDuplicationRows(
 
 /**
  * @param {Map<string, Set<string>>} partnersByFile
- * @param {string[]} files both sides of one clone
  */
 function addClonePartners(partnersByFile, files) {
   for (const file of files) {
@@ -349,10 +333,6 @@ function toLineCountMap(fileLineCounts) {
   return map;
 }
 
-/**
- * @param {string} absPath
- * @returns {number}
- */
 export function readLineCount(absPath) {
   const text = readFileSync(absPath, 'utf8');
   if (text.length === 0) return 0;
@@ -367,10 +347,6 @@ export function readLineCount(absPath) {
  * option, so a repo-relative ignore glob only ever matches the process tree.
  * Anchor each one at `cwd`; absolute and `**\/`-prefixed globs pass through,
  * as jscpd itself treats them.
- *
- * @param {unknown} ignoreGlobs
- * @param {string} cwd
- * @returns {string[]}
  */
 function anchorIgnoreGlobs(ignoreGlobs, cwd) {
   if (!Array.isArray(ignoreGlobs)) return [];
@@ -436,7 +412,6 @@ export async function scanDuplication({
  * so the baseline records exactly the files with detected duplication.
  *
  * @param {Array<object>} clones
- * @param {string} cwd
  * @returns {string[]} canonical POSIX repo-relative paths, deduped + sorted
  */
 export function collectVisitedFiles(clones, cwd = process.cwd()) {

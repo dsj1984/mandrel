@@ -29,16 +29,11 @@ function reportBoardGraphqlBlocked({ logger = Logger } = {}) {
   return true;
 }
 
-/**
- * @param {unknown} err
- * @returns {boolean}
- */
 export function isBoardAccessFailure(err) {
   return isGraphqlBlocked(err) || isProjectAccessFailure(err);
 }
 
 /**
- * @param {unknown} err
  * @returns {'graphql-blocked' | 'insufficient-scope' | null}
  */
 export function boardAccessFailureReason(err) {
@@ -64,7 +59,6 @@ export function reportBoardAccessFailure(reason, { logger } = {}) {
 }
 
 /**
- * @param {unknown} err
  * @param {{ logger?: { warn?: Function } }} [opts]
  * @returns {{ reason: string, scope?: string } | null}
  */

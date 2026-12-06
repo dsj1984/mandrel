@@ -1,5 +1,5 @@
 /**
- * Unit tests for `buildQuery` bounding (Story #4678, AC-4).
+ * Unit tests for `buildQuery` bounding.
  *
  * The query is filled highest-signal-first (title, area, primaryFile basename)
  * up to a character budget on a whole-token boundary, so a long title over a
@@ -40,7 +40,6 @@ describe('buildQuery bounding', () => {
       q.length <= budget,
       `q is ${q.length} chars, must be <= ${budget}`,
     );
-    // Whole-token boundary: every kept token is intact (no partial `wordNN`).
     for (const tok of q.split(' ')) {
       assert.match(tok, /^word\d+$/, `token "${tok}" is whole`);
     }

@@ -56,10 +56,6 @@ function workspacePatterns(pkg) {
 
 /**
  * Handles `dir/*` (one level) and literal paths; never throws.
- *
- * @param {string} rootDir
- * @param {string[]} patterns
- * @returns {Promise<string[]>}
  */
 async function resolveWorkspaceManifestPaths(rootDir, patterns) {
   const paths = [];
@@ -91,7 +87,6 @@ async function resolveWorkspaceManifestPaths(rootDir, patterns) {
  * yields `[]`, which only widens what counts as external.
  *
  * @param {{ rootDir?: string }} [opts]
- * @returns {Promise<string[]>}
  */
 export async function collectRepoPackages({ rootDir = process.cwd() } = {}) {
   const root = readJsonOrNull(path.join(rootDir, 'package.json'));
@@ -139,9 +134,7 @@ export async function loadCriticArtifacts({
  * The ledger write is best-effort and never fails the plan step.
  *
  * @param {{ premortem: object }} verdict
- * @param {object} config
  * @param {{ append?: typeof appendCriticSkip }} [deps]
- * @returns {Promise<void>}
  */
 export async function recordCriticSkips(
   verdict,
@@ -174,7 +167,6 @@ export async function recordCriticSkips(
  *   knownPackages?: string[],
  *   append?: typeof appendCriticSkip,
  * }} args
- * @param {string[]} [args.knownPackages]
  * @returns {Promise<{ premortem: object }>}
  */
 export async function evaluateCriticArtifacts({

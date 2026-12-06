@@ -11,9 +11,6 @@ import path from 'node:path';
 /**
  * Frontmatter `description:` as one whitespace-collapsed line; handles both
  * inline and folded/literal block forms.
- *
- * @param {string} source — full file contents.
- * @returns {string | null}
  */
 export function extractDescription(source) {
   if (typeof source !== 'string') return null;
@@ -54,9 +51,6 @@ export function extractDescription(source) {
 
 /**
  * Advisory nudge for a too-short description; never blocks rendering.
- *
- * @param {string | null} description
- * @returns {boolean}
  */
 export function isVagueDescription(description) {
   if (!description) return true;
@@ -67,7 +61,6 @@ export function isVagueDescription(description) {
 /**
  * Top-level `*.md` entries of `dir` (README excluded), sorted by name.
  *
- * @param {string} dir
  * @returns {Array<{ name: string, description: string | null, vague: boolean }>}
  */
 function catalogDir(dir) {
@@ -91,7 +84,6 @@ function catalogDir(dir) {
 /**
  * Top-level files only, mirroring `sync-claude-commands.js`.
  *
- * @param {string} workflowsDir — absolute path to `.agents/workflows/`.
  * @returns {Array<{ name: string, description: string | null, vague: boolean }>}
  */
 export function buildCatalog(workflowsDir) {
@@ -107,7 +99,6 @@ export function buildCatalog(workflowsDir) {
  * `loops/<name>.md` units, invoked as `/loops:<name>`; an absent `loops/`
  * directory yields `[]`, not an error.
  *
- * @param {string} workflowsDir — absolute path to `.agents/workflows/`.
  * @returns {Array<{ name: string, description: string | null, vague: boolean }>}
  */
 export function buildLoopCatalog(workflowsDir) {
@@ -117,7 +108,6 @@ export function buildLoopCatalog(workflowsDir) {
 
 /**
  * @param {Array<{ name: string, description: string | null, vague: boolean }>} catalog
- * @returns {string}
  */
 export function renderCatalog(catalog) {
   if (catalog.length === 0) {

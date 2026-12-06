@@ -39,7 +39,6 @@ const MUTATING_METHODS = Object.freeze({
   repo: ['edit'],
 });
 
-/** A `createGh` facade whose writes await `ensure()` first. */
 function guardMutations(gh, ensure) {
   const before =
     (fn) =>
@@ -152,7 +151,6 @@ export function gateProviderGh(gh, operatorHandle, opts) {
   return { _gh: guardMutations(gh, ensure), _ensureIdentity: ensure };
 }
 
-/** Runs `ctx.ensureIdentity` before a GraphQL mutation; queries pass. */
 export async function ensureIdentityForQuery(ctx, query) {
   if (isGraphqlMutation(query)) await ctx.ensureIdentity?.();
 }

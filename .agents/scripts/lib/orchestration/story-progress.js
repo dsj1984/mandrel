@@ -22,9 +22,6 @@ const STORY_PROGRESS_KIND = 'story-progress';
  * A handoff step's reported name from its function name: `stepBaseMerge` →
  * `base-merge`. The handoff suite pins that these equal the names each step
  * reports in its envelope.
- *
- * @param {Function} step
- * @returns {string}
  */
 export function handoffStepName(step) {
   return step.name
@@ -35,8 +32,6 @@ export function handoffStepName(step) {
 /**
  * Write `record` to `file` atomically. Never throws.
  *
- * @param {string} file
- * @param {object} record
  * @param {{ fsImpl?: typeof fs, debug?: (msg: string) => void }} [deps]
  * @returns {boolean} whether the record landed
  */
@@ -55,10 +50,7 @@ function writeStoryProgress(file, record, deps = {}) {
 /**
  * The configured progress path, or `null` when it cannot be resolved.
  *
- * @param {number} storyId
- * @param {object|undefined} config
  * @param {((msg: string) => void)|undefined} debug
- * @returns {string|null}
  */
 function resolveProgressPath(storyId, config, debug) {
   try {

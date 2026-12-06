@@ -23,9 +23,6 @@ const CLASS_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * Unwrap a bare array, `{ findings }`, or either under `result`/`data`.
  * A non-array result is returned for the caller to reject.
- *
- * @param {unknown} parsed
- * @returns {unknown}
  */
 export function unwrapEnvelope(parsed) {
   let value = parsed;
@@ -40,10 +37,6 @@ export function unwrapEnvelope(parsed) {
   return value;
 }
 
-/**
- * @param {unknown} value
- * @returns {string | null}
- */
 export function coerceString(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -54,7 +47,6 @@ export function coerceString(value) {
  * `body` (or its `message` alias) is kept untrimmed; `category` falls back
  * to `defaultCategory`.
  *
- * @param {unknown} entry
  * @param {{
  *   mapSeverity: (raw: unknown) => Severity,
  *   defaultCategory?: string,
@@ -83,7 +75,6 @@ export function buildFinding(entry, { mapSeverity, defaultCategory }) {
   return attachLocation(finding, entry);
 }
 
-/** `{ file, line? }` when well-formed, else null. */
 function toInstance(raw) {
   if (!isObject(raw) || typeof raw.file !== 'string' || raw.file.length === 0)
     return null;
@@ -110,7 +101,6 @@ function buildInstances(finding, raw) {
   else delete finding.line;
 }
 
-/** Well-formed `file`, `line`, `class`, `instances` and `claim` only. */
 function attachLocation(finding, entry) {
   if (typeof entry.file === 'string' && entry.file.length > 0) {
     finding.file = entry.file;
@@ -127,7 +117,6 @@ function attachLocation(finding, entry) {
 }
 
 /**
- * @param {string} rawStdout
  * @param {{
  *   errorPrefix: string,
  *   mapSeverity: (raw: unknown) => Severity,

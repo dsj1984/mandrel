@@ -35,7 +35,6 @@ const EVIDENCE_GATE = path.resolve(
   'evidence-gate.js',
 );
 
-/** Close's gate list, built with the inputs its validation phase passes. */
 function closeGates(ctx) {
   return buildDefaultGates({
     config: ctx.config,
@@ -65,7 +64,6 @@ function holdsLint(ctx, gate) {
   return gate.name === 'lint' && getPostSeatChecks(ctx.config).length > 0;
 }
 
-/** The argv a preflight check runs: bare when held, else deposited. */
 function preflightArgv(ctx, gate, run) {
   if (ctx.reportAll || holdsLint(ctx, gate)) {
     return { cmd: run.cmd, args: run.args, held: true };
@@ -175,7 +173,6 @@ export function carryCredit(ctx, gateName, credit) {
   }
 }
 
-/** Re-key each credit deposited at `priorHead` onto the seated HEAD. */
 export function carryPreflightCredits(ctx, priorHead) {
   const credits = ctx.state.preflightCredits ?? {};
   for (const [gateName, credit] of Object.entries(credits)) {
@@ -186,22 +183,12 @@ export function carryPreflightCredits(ctx, priorHead) {
 }
 
 /**
- * Did the credited run defer coverage to CI at this HEAD?
- *
  * @param {{ head: string, state: { coverageDeferredHead?: string } }} ctx
- * @returns {boolean}
  */
 export function isCoverageDeferred(ctx) {
   return Boolean(ctx.head) && ctx.state.coverageDeferredHead === ctx.head;
 }
 
-/**
- * Did the depositor — the capture or the `test` run — declare its slice over
- * this host's budget?
- *
- * @param {number} status
- * @returns {boolean}
- */
 export function isOverBudgetExit(status) {
   return status === COVERAGE_OVER_BUDGET_EXIT_CODE;
 }
@@ -209,9 +196,6 @@ export function isOverBudgetExit(status) {
 /**
  * An over-budget depositor's step result: deferred to CI (no credit, the
  * coverage-reading gates skipped) or `blocked`, by `coverage.onOverBudget`.
- *
- * @param {object} ctx @param {string} name @param {object} extra
- * @returns {object}
  */
 export function settleOverBudget(ctx, name, extra) {
   const exit = `exit ${COVERAGE_OVER_BUDGET_EXIT_CODE}`;
@@ -235,7 +219,6 @@ export function settleOverBudget(ctx, name, extra) {
   };
 }
 
-/** The envelope's `coverage` field, present only after a deferral. */
 export function coverageEnvelope(ctx) {
   if (!isCoverageDeferred(ctx)) return {};
   return { coverage: deferralEnvelope(ctx.state.coverageDeferredReason) };
@@ -269,7 +252,6 @@ export function postCaptureSettled(ctx) {
 /** Seat kinds that read the coverage artifact, which a deferral never writes. */
 const ARTIFACT_SEATS = new Set(['crap', 'coverage']);
 
-/** CRAP and coverage seating need a fresh artifact. */
 export function seatableKinds(ctx, kinds) {
   const deferred = isCoverageDeferred(ctx);
   return kinds.filter((kind) => !deferred || !ARTIFACT_SEATS.has(kind));
@@ -289,7 +271,6 @@ function postCaptureGates(ctx) {
   return closeGates(ctx).filter(keep);
 }
 
-/** A registered, unskipped artifact reader; none after a deferral. */
 function postCaptureFilter(names, deferred) {
   return (g) =>
     names.has(g.name) && !g.skip && !deferred && g.readsCoverageArtifact;
@@ -301,7 +282,6 @@ function gateKinds(gate) {
   return i === -1 ? null : gate.args[i + 1];
 }
 
-/** The gate name, plus the kinds a baselines entry scores. */
 function describeGate(gate) {
   const kinds = gateKinds(gate);
   return kinds ? `${gate.name} (kinds: ${kinds})` : gate.name;
@@ -313,7 +293,6 @@ function scoresDuplication(gate) {
   return (gateKinds(gate) ?? 'duplication').includes('duplication');
 }
 
-/** A non-zero post-capture exit as the handoff's finding. */
 function failure(gate, res) {
   return {
     gate: gate.name,
@@ -324,7 +303,6 @@ function failure(gate, res) {
   };
 }
 
-/** Run every post-capture gate through `run`; each non-zero exit is a finding. */
 export async function scorePostCapture(ctx, run) {
   const gates = postCaptureGates(ctx);
   const failures = [];

@@ -23,9 +23,6 @@ import { Logger } from './lib/Logger.js';
  * @property {string} [fix]     Copy-pasteable remediation hint.
  */
 
-/**
- * @param {string} projectRoot
- */
 export function makeProbes(projectRoot) {
   return {
     /** `null` when missing or unparseable. */

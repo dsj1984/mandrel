@@ -1,6 +1,6 @@
 /**
  * Soft-fail dedup: a lookup that cannot complete degrades one group to
- * `create` instead of aborting the whole scan (Story #4678, AC-6 / AC-7).
+ * `create` instead of aborting the whole scan.
  *
  * `classifyGroupsAgainstGitHub` stays pure orchestration — it accepts an
  * optional `onDegraded` sink and reports `summary.dedupDegraded`. A search port
@@ -75,7 +75,6 @@ describe('classifyGroupsAgainstGitHub soft-fail', () => {
     assert.equal(byKey['g-bad'], 'create', 'failed group degrades to create');
     assert.equal(summary.skipOpen, 1);
     assert.equal(summary.create, 1);
-    // AC-7: the degrade is reported, not silent.
     assert.equal(summary.dedupDegraded.count, 1);
     assert.equal(summary.dedupDegraded.groups[0].group, 'g-bad');
     assert.match(summary.dedupDegraded.groups[0].reason, /422/);

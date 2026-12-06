@@ -7,7 +7,6 @@ import { resolveReviewHalt } from './review-halt.js';
 
 const progress = Logger.createProgress('single-story-close', { stderr: true });
 
-/** What `ensurePullRequestWith` needs from the close context. */
 function pullRequestArgs(ctx, deps) {
   const { options, story, storyId, storyBranch, baseBranch, prePush } = ctx;
   return {

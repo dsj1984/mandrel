@@ -1,5 +1,5 @@
 /**
- * Unit tests for the `audit-labels` footer vocabulary (Story #5307).
+ * Unit tests for the `audit-labels` footer vocabulary.
  *
  * The dedup corpus is listed by `audit::*` label, so this footer is how a
  * finding's lens labels reach the Story the chained planning path files. It
@@ -31,8 +31,7 @@ test('accepts a single label as a bare string', () => {
 });
 
 test('drops anything that is not an audit:: label', () => {
-  // A label the taxonomy never defined must never reach a Story — the junk
-  // derivation Story #4195 closed, held shut here too.
+  // A label the taxonomy never defined must never reach a Story.
   assert.equal(auditLabelFooter(['junk', 'type::story', 42, null]), '');
   assert.equal(
     auditLabelFooter(['junk', 'audit::devops']),

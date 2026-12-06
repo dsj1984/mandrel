@@ -18,7 +18,6 @@ const PRODUCTION_BASELINE = path.join(
 );
 
 /**
- * @param {boolean} production
  * @returns {{ mode: 'production'|'default', label: string, baseline: string }}
  */
 export function resolveDeadExportsMode(production) {

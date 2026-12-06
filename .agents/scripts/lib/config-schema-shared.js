@@ -13,7 +13,6 @@ export const SHELL_INJECTION_PATTERN_STRING = '([;&|`]|\\$\\()';
  */
 export const SHELL_INJECTION_RE_STRICT = /[&|;`<>()$]/;
 
-// Canonical import surface for the baseline schema registry.
 export {
   BASELINE_ENVELOPE_FILE,
   BASELINE_KIND_SCHEMA_FILES,

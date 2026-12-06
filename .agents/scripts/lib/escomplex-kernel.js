@@ -60,10 +60,6 @@ if (parserProblem !== null) {
 
 /**
  * Both plugins mutate the same `data`.
- *
- * @param {string} method
- * @param {object} passthru
- * @returns {object}
  */
 function dispatch(method, passthru) {
   const event = {
@@ -81,24 +77,12 @@ function dispatch(method, passthru) {
   return event.data;
 }
 
-/**
- * @param {object|undefined} syntax
- * @param {object} node
- * @param {object} parent
- * @returns {string[]}
- */
 function traitIgnoreKeys(syntax, node, parent) {
   return typeof syntax === 'object' && syntax?.ignoreKeys
     ? syntax.ignoreKeys.valueOf(node, parent)
     : [];
 }
 
-/**
- * @param {object|undefined} syntax
- * @param {object} node
- * @param {object} parent
- * @returns {object|null}
- */
 function traitNewScope(syntax, node, parent) {
   if (typeof syntax !== 'object' || !syntax?.newScope) return null;
   return syntax.newScope.valueOf(node, parent) ?? null;
@@ -181,9 +165,6 @@ function buildVisitor({ moduleReport, scopeControl, syntaxes, settings }) {
 }
 
 /**
- * @param {string} source
- * @param {object} [options]
- * @returns {object}
  * @throws {SyntaxError}
  */
 export function analyzeModule(source, options = {}) {

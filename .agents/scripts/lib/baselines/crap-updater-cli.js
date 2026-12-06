@@ -31,7 +31,6 @@ const DEFAULT_MIN_RESOLUTION_RATE = 0.75;
  * Scope flags are not reconciled here; {@link resolveCrapUpdaterOptions} owns
  * that refusal.
  *
- * @param {string[]} [argv]
  * @returns {{baselinePath: string|undefined, coveragePath: string|undefined,
  *   fullScope: boolean, diffScopeRef: string|null, seatMissing: boolean}}
  */
@@ -65,7 +64,6 @@ export function parseCrapUpdaterArgs(argv = []) {
  * @param {{baselinePath?: string, coveragePath?: string, fullScope?: boolean,
  *   diffScopeRef?: string|null, seatMissing?: boolean}} args
  * @param {{crap?: object, baselines?: object}} sources
- * @param {string} [cwd]
  * @returns {{targetDirs: string[], ignoreGlobs: string[],
  *   requireCoverage: boolean, minMethodResolutionRate: number,
  *   coveragePath: string, baselinePath: string, absBaselinePath: string,
@@ -140,7 +138,6 @@ function reportScanSummary(summary, logger = Logger) {
   }
 }
 
-/** @param {string} coverageAbs */
 function refuseMissingCoverage(coverageAbs) {
   throw new MissingCoverageArtifactError(coverageAbs, { prefix: '[CRAP] ' });
 }
@@ -154,7 +151,6 @@ function refuseMissingCoverage(coverageAbs) {
  * @param {ReturnType<typeof resolveCrapUpdaterOptions>} options
  * @param {{loadCoverage: Function, epsilon?: number, cwd?: string,
  *   scan?: Function, logger?: object}} deps
- * @returns {object}
  */
 export function buildCrapRefreshOptions(
   options,
@@ -223,12 +219,8 @@ function buildCrapUpdaterScorer(
 }
 
 /**
- * The coverage artifact when any capture stamp marks it fresh for the
- * current tree; otherwise `null`.
- *
  * @param {{coveragePath: string, targetDirs: string[]}} options
  * @param {{isFresh: Function, loadCoverage: Function, cwd: string}} deps
- * @returns {object|null}
  */
 function loadFreshCoverage(options, { isFresh, loadCoverage, cwd }) {
   return isCaptureFresh(options, { isFresh, cwd })
@@ -242,10 +234,7 @@ function loadFreshCoverage(options, { isFresh, loadCoverage, cwd }) {
  * against the walk's directory skips — that only keeps the refusal, never
  * seats an unmeasured file.
  *
- * @param {string} file
  * @param {{targetDirs: string[], ignoreGlobs: string[]}} options
- * @param {string} cwd
- * @returns {boolean}
  */
 function isInCrapScope(file, { targetDirs, ignoreGlobs }, cwd) {
   if (!isScorableSourceFile(file)) return false;
@@ -318,9 +307,7 @@ export function buildCrapSeatScorer(
  * `update-crap-baseline.js --seat-missing`: seat the diff's new methods
  * through {@link buildCrapSeatScorer}. Resolves to the exit code.
  *
- * @param {string[]} argv
  * @param {{config?: object}} [deps]
- * @returns {Promise<number>}
  */
 export function seatCrapBaseline(argv, { config = resolveConfig() } = {}) {
   const options = resolveCrapUpdaterOptions(parseCrapUpdaterArgs(argv), {

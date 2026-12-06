@@ -14,11 +14,6 @@ import { expandIdList } from '../util/parse-id-list.js';
 
 const isPositiveInt = (v) => Number.isInteger(v) && v > 0;
 
-/**
- * @param {number[]} dependsOn
- * @param {string} where `DAG entry at index <i> (id=<id>)`
- * @returns {string|null}
- */
 function dependsOnError(dependsOn, where) {
   const j = dependsOn.findIndex((dep) => !isPositiveInt(dep));
   return j === -1
@@ -26,10 +21,6 @@ function dependsOnError(dependsOn, where) {
     : `${where}: dependsOn[${j}] must be a positive integer`;
 }
 
-/**
- * @param {unknown} files
- * @returns {boolean}
- */
 function isStringArray(files) {
   return Array.isArray(files) && files.every((f) => typeof f === 'string');
 }
@@ -102,7 +93,6 @@ export function parseIdCsv(raw, flag) {
 }
 
 /**
- * @param {string|undefined} raw
  * @returns {{ ids: Set<number>|null, error: string|null }}
  */
 export function parseDoneIds(raw) {
@@ -110,7 +100,6 @@ export function parseDoneIds(raw) {
 }
 
 /**
- * @param {unknown} raw Absent defaults to 0.
  * @returns {{ value: number|null, error: string|null }}
  */
 export function parseInFlight(raw) {
@@ -134,7 +123,6 @@ export function parseInFlight(raw) {
 export const WORKTREE_DISABLED_CONCURRENCY_CAP = 1;
 
 /**
- * @param {unknown} raw
  * @returns {{ value: number|null, error: string|null }}
  */
 export function parseConcurrencyOverride(raw) {
@@ -152,12 +140,7 @@ export function parseConcurrencyOverride(raw) {
 }
 
 /**
- * @param {object} [opts]
- * @param {string} [opts.cwd]
- * @param {object} [opts.config] Pre-resolved config (test injection).
- * @param {number} [opts.override] Validated `--concurrency`.
  * @param {NodeJS.ProcessEnv} [opts.env]
- * @returns {number}
  */
 export function resolveConcurrencyCap(opts = {}) {
   return resolveCapPrecedence(opts).cap;

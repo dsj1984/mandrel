@@ -33,7 +33,6 @@ function gitLog(messages, ownMessages = messages) {
   return fn;
 }
 
-/** Build fields for `storyTitle` against a canned branch history. */
 function build({
   storyTitle,
   storyId = 4321,
@@ -57,10 +56,6 @@ function build({
     },
   });
 }
-
-// ---------------------------------------------------------------------------
-// Title
-// ---------------------------------------------------------------------------
 
 test('an already-conventional Story title is preserved verbatim', () => {
   const { title } = build({
@@ -160,10 +155,6 @@ test('a title that already carries `!` is not double-marked', () => {
   assert.equal(title, 'feat(api)!: drop the v1 endpoint (#7)');
 });
 
-// ---------------------------------------------------------------------------
-// Body
-// ---------------------------------------------------------------------------
-
 test('the body carries the Closes footer, and nothing else when clean', () => {
   const { body } = build({ storyTitle: 'Tidy up', storyId: 5004 });
   assert.equal(body, 'Closes #5004\n\n_Auto-opened by `/mandrel-deliver`._');
@@ -181,10 +172,6 @@ test('the BREAKING CHANGE footer goes last', () => {
     'BREAKING CHANGE: delete `project.commands.lintBaseline`.',
   );
 });
-
-// ---------------------------------------------------------------------------
-// Lifted trailers (Story #5875)
-// ---------------------------------------------------------------------------
 
 test('a declared trailer is lifted after the marker', () => {
   const { body } = build({
@@ -277,10 +264,6 @@ test('no declared keys leaves the body byte-identical even when trailers exist',
   assert.equal(body, 'Closes #5004\n\n_Auto-opened by `/mandrel-deliver`._');
 });
 
-// ---------------------------------------------------------------------------
-// The branch read
-// ---------------------------------------------------------------------------
-
 test('the branch read is oldest-first over the base..head range', () => {
   const gitSpawn = gitLog(['docs: older', 'chore: newer']);
   const { title } = buildPullRequestFields({
@@ -327,10 +310,6 @@ test('a failed or throwing read degrades to the default type', () => {
     assert.equal(breaking, false);
   }
 });
-
-// ---------------------------------------------------------------------------
-// Merge commits (Story #5942)
-// ---------------------------------------------------------------------------
 
 test('merged-in commits cannot set the type; only the own-commit read does', () => {
   const { title } = build({

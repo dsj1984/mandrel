@@ -62,8 +62,6 @@ export function clearStateCache() {
 /**
  * Never throws; a failure reads as `{ ok: false }`.
  *
- * @param {string} cwd
- * @param {...string} args
  * @returns {{ ok: boolean, stdout: string }}
  */
 function defaultGitProbe(cwd, ...args) {
@@ -74,16 +72,11 @@ function defaultGitProbe(cwd, ...args) {
   return { ok: true, stdout: String(result.stdout ?? '').trim() };
 }
 
-/**
- * @param {string} absPath
- * @returns {boolean}
- */
 function defaultFsProbe(absPath) {
   return existsSync(absPath);
 }
 
 /**
- * @param {string} name
  * @returns {'set' | 'missing'}
  */
 function defaultEnvProbe(name) {
@@ -91,10 +84,7 @@ function defaultEnvProbe(name) {
 }
 
 /**
- * @param {object} args
- * @param {string} args.cwd
  * @param {(cwd: string, ...args: string[]) => { ok: boolean, stdout: string }} args.git
- * @returns {string|null}
  */
 function probeHeadRef({ cwd, git }) {
   const result = git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD');
@@ -103,7 +93,6 @@ function probeHeadRef({ cwd, git }) {
 
 /**
  * @param {{ ok: boolean, stdout: string }} result
- * @returns {string[]}
  */
 function parseBranchList(result) {
   return result.ok && result.stdout
@@ -115,10 +104,7 @@ function parseBranchList(result) {
 }
 
 /**
- * @param {object} args
- * @param {string} args.cwd
  * @param {(cwd: string, ...args: string[]) => { ok: boolean, stdout: string }} args.git
- * @returns {string[]}
  */
 function probeLocalBranches({ cwd, git }) {
   return parseBranchList(
@@ -127,10 +113,7 @@ function probeLocalBranches({ cwd, git }) {
 }
 
 /**
- * @param {object} args
- * @param {string} args.cwd
  * @param {(cwd: string, ...args: string[]) => { ok: boolean, stdout: string }} args.git
- * @returns {string|null}
  */
 function probeCoreBare({ cwd, git }) {
   const result = git(cwd, 'config', '--get', 'core.bare');
@@ -138,8 +121,6 @@ function probeCoreBare({ cwd, git }) {
 }
 
 /**
- * Keyed by the field after `git.`.
- *
  * @type {Record<string, (ctx: { cwd: string, git: (cwd: string, ...args: string[]) => { ok: boolean, stdout: string } }) => unknown>}
  */
 const GIT_PROBES = Object.freeze({
@@ -150,7 +131,6 @@ const GIT_PROBES = Object.freeze({
 
 /**
  * @param {readonly string[]} keys
- * @param {string} cwd
  * @param {(cwd: string, ...args: string[]) => { ok: boolean, stdout: string }} git
  * @returns {Record<string, unknown>}
  */
@@ -168,7 +148,6 @@ function probeGit(keys, cwd, git) {
 
 /**
  * @param {readonly string[]} keys
- * @param {string} cwd
  * @param {(absPath: string) => boolean} fs
  * @returns {Record<string, unknown>}
  */

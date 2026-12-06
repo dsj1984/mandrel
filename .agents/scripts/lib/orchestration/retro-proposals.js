@@ -71,30 +71,17 @@ function emptyResult() {
   return { framework: [], consumer: [], discarded: [] };
 }
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function asString(value) {
   if (typeof value !== 'string') return '';
   return value.trim();
 }
 
-/**
- * @param {unknown} ts
- * @returns {number|null}
- */
 function tsMillis(ts) {
   if (typeof ts !== 'string') return null;
   const ms = Date.parse(ts.trim());
   return Number.isFinite(ms) ? ms : null;
 }
 
-/**
- * @param {string} category
- * @param {number} storyId
- * @returns {string}
- */
 function incidentKey(category, storyId) {
   return `${category}\u0000${storyId}`;
 }
@@ -167,11 +154,6 @@ export function deriveUnresolvedBlockedEvents(signals) {
 /**
  * Hash of the emitting tools and `details` KEYS (values vary per event, so
  * would identify nothing). Descriptive only — routing stays keyed on category.
- *
- * @param {string} category
- * @param {string[]} tools       Sorted, de-duplicated.
- * @param {string[]} detailKeys  Sorted, de-duplicated.
- * @returns {string} 8 hex characters.
  */
 function fingerprintBucket(category, tools, detailKeys) {
   return crypto
@@ -185,9 +167,6 @@ function fingerprintBucket(category, tools, detailKeys) {
  * Reason texts from both emitter shapes: singular `details.reason` and the
  * light-path refusal's `details.reasons` array. Non-strings are skipped, not
  * coerced to `[object Object]`.
- *
- * @param {object} details
- * @returns {string[]}
  */
 function collectReasons(details) {
   const out = [];
@@ -206,8 +185,6 @@ function collectReasons(details) {
  * A row with no usable `ts` is counted but never moves the window.
  *
  * @param {{ firstMs: number|null, lastMs: number|null }} entry
- * @param {number|null} ms
- * @returns {void}
  */
 function widenWindow(entry, ms) {
   if (ms === null) return;
@@ -289,7 +266,6 @@ function aggregateByCategory(signals) {
  * then cite evidence that resolves to nothing. No ids at all is fine.
  *
  * @param {{ storyIds: Set<number>, withheldStoryIds: Set<number> }} entry
- * @returns {boolean}
  */
 function hasPublishableStoryEvidence(entry) {
   return entry.storyIds.size > 0 || entry.withheldStoryIds.size === 0;
@@ -353,28 +329,14 @@ function emptyEvidence() {
   };
 }
 
-/** Most reason texts a rendered body lists before eliding the rest. */
 const MAX_RENDERED_REASONS = 3;
 
-/** Most contributing Story ids a rendered body names before eliding. */
 const MAX_RENDERED_STORIES = 12;
 
-/**
- * `null` (omitted) rather than "none" when there are no values.
- *
- * @param {string} label
- * @param {string[]} values
- * @returns {string|null}
- */
 function evidenceLine(label, values) {
   return values.length > 0 ? `${label}: ${values.join(', ')}` : null;
 }
 
-/**
- * @param {number[]} storyIds
- * @param {number} storyCount
- * @returns {string|null}
- */
 function storiesLine(storyIds, storyCount) {
   if (storyIds.length === 0) return null;
   const shown = storyIds.slice(0, MAX_RENDERED_STORIES).map((id) => `#${id}`);
@@ -384,10 +346,6 @@ function storiesLine(storyIds, storyCount) {
   return `Contributing Stories (${storyCount}): ${list}`;
 }
 
-/**
- * @param {string[]} reasons
- * @returns {string|null}
- */
 function reasonsLine(reasons) {
   if (reasons.length === 0) return null;
   const shown = reasons.slice(0, MAX_RENDERED_REASONS);
@@ -411,9 +369,6 @@ function dominantSource(entry) {
 
 /**
  * @param {'story'|'run'} kind
- * @param {number} id
- * @param {string} runToken
- * @returns {string}
  */
 function formatAnchor(kind, id, runToken) {
   return kind === 'run' ? `plan-run ${runToken || id}` : `Story #${id}`;
@@ -421,7 +376,6 @@ function formatAnchor(kind, id, runToken) {
 
 /**
  * @param {'story'|'run'} kind
- * @returns {string}
  */
 function formatTriggerLabel(kind) {
   return kind === 'run' ? 'Triggering run' : 'Triggering Story';
@@ -430,9 +384,6 @@ function formatTriggerLabel(kind) {
 /**
  * UTC day, deliberately: a full timestamp would rewrite the live issue body on
  * every recurrence.
- *
- * @param {number|null} ms
- * @returns {string}
  */
 function isoDay(ms) {
   return ms === null ? '' : new Date(ms).toISOString().slice(0, 10);
@@ -442,7 +393,6 @@ function isoDay(ms) {
  * `''` when the corpus is undateable — never a made-up range.
  *
  * @param {{ firstMs: number|null, lastMs: number|null }} window
- * @returns {string}
  */
 function windowPhrase(window) {
   const first = isoDay(window.firstMs);
@@ -453,7 +403,6 @@ function windowPhrase(window) {
 
 /**
  * @param {{ firstMs: number|null, lastMs: number|null }} window
- * @returns {string}
  */
 function windowSpan(window) {
   const first = isoDay(window.firstMs);
@@ -462,10 +411,6 @@ function windowSpan(window) {
   return first === last ? first : `${first} → ${last}`;
 }
 
-/**
- * @param {number} storyCount
- * @returns {string}
- */
 function storySpan(storyCount) {
   if (!Number.isInteger(storyCount) || storyCount <= 0) return '';
   return `across ${storyCount} ${storyCount === 1 ? 'Story' : 'Stories'}`;
@@ -480,10 +425,7 @@ function isActionableFriction(total, force) {
 /**
  * Sized and dated by the corpus itself, never by the triggering run.
  *
- * @param {string} category
- * @param {number} occurrences
  * @param {{ storyCount: number, window: { firstMs: number|null, lastMs: number|null } }} evidence
- * @returns {string}
  */
 function corpusSentence(category, occurrences, evidence) {
   const bits = [`surfaced ${occurrences} times`];
@@ -509,7 +451,6 @@ function corpusSentence(category, occurrences, evidence) {
  *     window: { firstMs: number|null, lastMs: number|null },
  *   },
  * }} args
- * @returns {string}
  */
 function renderIssueBody({ anchor, category, occurrences, source, evidence }) {
   const facts = [
@@ -543,7 +484,6 @@ function renderIssueBody({ anchor, category, occurrences, source, evidence }) {
  *   category: string,
  *   body: string,
  * }} args
- * @returns {string}
  */
 function renderIssueCommand({ repo, title, metaLabel, category, body }) {
   const labels = `meta::${metaLabel},friction::${category}`;
@@ -567,7 +507,6 @@ function renderIssueCommand({ repo, title, metaLabel, category, body }) {
  *   confined: boolean,
  *   evidence: { storyCount: number, window: { firstMs: number|null, lastMs: number|null } },
  * }} args
- * @returns {string}
  */
 function renderIssueTitle({
   category,
@@ -586,9 +525,7 @@ function renderIssueTitle({
 /**
  * An empty corpus counts as confined.
  *
- * @param {number[]} storyIds
  * @param {Set<number>} anchorStoryIds
- * @returns {boolean}
  */
 function isCorpusConfined(storyIds, anchorStoryIds) {
   return storyIds.every((id) => anchorStoryIds.has(id));
@@ -643,7 +580,6 @@ function buildRoutedItem({
 }
 
 /**
- * @param {unknown} input
  * @returns {{
  *   anchor: { label: string, trigger: string, storyIds: Set<number> },
  *   frameworkRepo: string,
@@ -659,8 +595,6 @@ function normalizeAnchorKind(kind) {
 /**
  * Defaults to the anchor itself, so story scope is confined by construction.
  *
- * @param {unknown} raw
- * @param {number} anchorId
  * @returns {Set<number>}
  */
 function anchorStoryIdSet(raw, anchorId) {

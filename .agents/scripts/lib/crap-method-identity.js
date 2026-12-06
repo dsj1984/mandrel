@@ -23,10 +23,6 @@ function spanOf(m) {
 const ANCHOR_UNSAFE_RE = /[^A-Za-z0-9_.$:-]/g;
 const ANCHOR_MAX = 40;
 
-/**
- * @param {unknown} anchor
- * @returns {string}
- */
 function sanitizeAnchor(anchor) {
   if (typeof anchor !== 'string') return '';
   return anchor.replace(ANCHOR_UNSAFE_RE, '_').slice(0, ANCHOR_MAX);
@@ -35,9 +31,6 @@ function sanitizeAnchor(anchor) {
 /**
  * A label with every `#<ordinal>` stripped: what a row's identity is apart
  * from its tie-breaks, for re-pairing on a key miss.
- *
- * @param {string} label
- * @returns {string}
  */
 export function methodStem(label) {
   return String(label).replace(/#\d+/g, '');
@@ -46,11 +39,8 @@ export function methodStem(label) {
 /**
  * `<anchor>(<params>)#<ordinal>`, counting the ordinal in `ordinals`.
  *
- * @param {object} m
  * @param {{anchor?: string|null}|undefined} site
- * @param {string} parentPath
  * @param {Map<string, number>} ordinals
- * @returns {string}
  */
 function anonymousSegment(m, site, parentPath, ordinals) {
   const params = Array.isArray(m?.paramNames) ? m.paramNames : [];
@@ -68,8 +58,6 @@ function anonymousSegment(m, site, parentPath, ordinals) {
  * is the line-span parent.
  *
  * @param {Array<{lineEnd: number, scopePath: string}>} openAncestors
- * @param {number} lineStart
- * @returns {string}
  */
 function innermostOpenPath(openAncestors, lineStart) {
   while (openAncestors.length > 0 && openAncestors.at(-1).lineEnd < lineStart) {
@@ -81,9 +69,7 @@ function innermostOpenPath(openAncestors, lineStart) {
 /**
  * The first holder of `scopePath` keeps it bare; each later one gets `#<n>`.
  *
- * @param {string} scopePath
  * @param {Map<string, number>} seen
- * @returns {string}
  */
 function disambiguate(scopePath, seen) {
   const n = seen.get(scopePath) ?? 0;

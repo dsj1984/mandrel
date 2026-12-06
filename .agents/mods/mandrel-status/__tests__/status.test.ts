@@ -165,7 +165,6 @@ const textsOf = async (
     .map((one) => one.text ?? '')
     .filter((text) => text !== 'engine band');
 
-/** True when the band drew nothing of its own. */
 const isQuiet = async (ui: Awaited<ReturnType<typeof band>>) =>
   (await textsOf(ui)).length === 0;
 

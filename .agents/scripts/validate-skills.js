@@ -67,18 +67,10 @@ function buildManifestValidator(repoRoot) {
   return compileSchema(repoRoot, 'skills-index.schema.json');
 }
 
-/**
- * Read one root's manifest into the `{ exists, paths, manifest, indexPath }`
- * shape the findings pass consumes.
- */
 function readIndex(repoRoot, rootSegments = PAYLOAD_SKILLS_SEGMENTS) {
   return readIndexPaths(indexPathFor(repoRoot, rootSegments));
 }
 
-/**
- * Validate a single SKILL.md. Returns an array of finding strings; an
- * empty array means the file passed every gate.
- */
 function validateOne(absPath, repoRoot, validateFrontmatter, indexPaths) {
   const findings = [];
   let parsed;
@@ -117,10 +109,6 @@ function validateOne(absPath, repoRoot, validateFrontmatter, indexPaths) {
 function rel(absPath, repoRoot) {
   return toPosix(path.relative(repoRoot, absPath));
 }
-
-/**
- * Pure entry point used by tests. Returns `{ status, output, findings }`.
- */
 
 export function run({ argv = [], repoRoot } = {}) {
   const parsed = parseArgs(argv);

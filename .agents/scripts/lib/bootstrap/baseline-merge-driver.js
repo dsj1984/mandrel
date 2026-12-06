@@ -29,7 +29,6 @@ const DRIVER_PLACEHOLDERS = '%O %A %B %P';
  * leaves the file conflicted. Quoting covers paths with spaces.
  *
  * @param {string} [execPath] Absolute path to the node binary.
- * @returns {string}
  */
 function buildBaselineMergeDriverCommand(execPath = process.execPath) {
   return `"${execPath}" ${DRIVER_SCRIPT} ${DRIVER_PLACEHOLDERS}`;
@@ -66,9 +65,6 @@ export function parseBaselineMergeDriverCommand(command) {
 
 /**
  * Comment lines do not count.
- *
- * @param {string|null|undefined} gitattributes
- * @returns {boolean}
  */
 function declaresBaselineMergeDriver(gitattributes) {
   return String(gitattributes ?? '')
@@ -149,7 +145,6 @@ function ensureGitattributesLine(projectRoot, fsImpl = fs) {
 }
 
 /**
- * @param {string} projectRoot
  * @param {typeof spawnCapture} [spawnImpl]
  * @returns {{ action: 'set'|'already-present'|'not-a-repo'|'failed' }}
  */
@@ -199,7 +194,6 @@ function ensureDriverGitConfig(projectRoot, spawnImpl = spawnCapture) {
 }
 
 /**
- * @param {string} projectRoot
  * @param {typeof fs} fsImpl
  * @returns {{ action: 'already-present'|'absent', path: string }}
  */

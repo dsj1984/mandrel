@@ -1,5 +1,5 @@
 /**
- * check-state.js — the one CI check-state classifier and rerun rule; the
+ * The one CI check-state classifier and rerun rule; the
  * merge wait and recovery watch keep separate sources but adapt through here
  * so a GitHub state means the same on both sides. Pure.
  */
@@ -35,9 +35,6 @@ const NON_FAILING_OUTCOMES = new Set(['success', 'neutral', 'skipped']);
 
 /**
  * Unknown → `skipped`, so a new GitHub state cannot wedge a poll loop.
- *
- * @param {unknown} raw
- * @returns {string}
  */
 function classifyCheckState(raw) {
   const key = String(raw ?? '')
@@ -47,7 +44,6 @@ function classifyCheckState(raw) {
 }
 
 /**
- * @param {string} outcome A {@link classifyCheckState} result.
  * @returns {'pass'|'fail'|'pending'}
  */
 export function checkVerdict(outcome) {
@@ -59,7 +55,6 @@ export function checkVerdict(outcome) {
  * CheckRun (`status`/`conclusion`) or legacy StatusContext (`state`).
  *
  * @param {{ status?: string, conclusion?: string, state?: string }} [check]
- * @returns {string}
  */
 export function classifyRollupEntry(check) {
   const conclusion = String(check?.conclusion ?? '').trim();
@@ -71,7 +66,6 @@ export function classifyRollupEntry(check) {
 
 /**
  * @param {{ state?: string, bucket?: string }} [entry]
- * @returns {string}
  */
 export function classifyRequiredCheck(entry) {
   return classifyCheckState(entry?.state || entry?.bucket || '');
@@ -83,7 +77,6 @@ export function classifyRequiredCheck(entry) {
  * check may be. Anything not `required: false` counts as required.
  *
  * @param {{ required?: boolean, allowanceRecorded?: boolean }} [check]
- * @returns {boolean}
  */
 export function isRerunPermitted({ required, allowanceRecorded = false } = {}) {
   if (required === false) return true;

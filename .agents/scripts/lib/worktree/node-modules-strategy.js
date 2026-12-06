@@ -18,11 +18,6 @@ import { sleepSync } from '../util/sleep.js';
  * applies: a chatty install overflowing Node's 1 MiB default would be killed
  * mid-write and leave a half-populated `node_modules`. An injected `spawnFn`
  * becomes the wrapper's `run` seam, so tests still see every call.
- *
- * @param {Function|undefined} spawnFn - `spawnSync`-shaped seam; omitted → real.
- * @param {string} cmd
- * @param {string[]} args
- * @param {object} opts
  */
 function runChild(spawnFn, cmd, args, opts) {
   return spawnChild(cmd, args, spawnFn ? { ...opts, run: spawnFn } : opts);
@@ -32,7 +27,6 @@ function runChild(spawnFn, cmd, args, opts) {
  * Clone donor: `primeFromPath` when pinned, else the (host-installed) repo root.
  *
  * @param {{ config: object, repoRoot: string }} ctx
- * @returns {string}
  */
 function resolveCloneDonor(ctx) {
   const primeFromPath = ctx.config?.primeFromPath;
@@ -42,10 +36,7 @@ function resolveCloneDonor(ctx) {
 }
 
 /**
- * Apply `nodeModulesStrategy` to a freshly created worktree.
- *
  * @param {{ config: object, platform: NodeJS.Platform, logger: object, repoRoot: string }} ctx
- * @param {string} wtPath
  */
 export function applyNodeModulesStrategy(ctx, wtPath) {
   const strategy = ctx.config.nodeModulesStrategy ?? 'per-worktree';
@@ -72,7 +63,6 @@ export function applyNodeModulesStrategy(ctx, wtPath) {
   }
 }
 
-/** Link the worktree's `node_modules` to the pinned donor's. */
 function symlinkNodeModules(ctx, wtPath) {
   const primeFromPath = ctx.config.primeFromPath;
   if (!primeFromPath) {
@@ -187,8 +177,6 @@ export function cloneNodeModules(ctx, wtPath, io = {}) {
 /**
  * Install command for a strategy, or `null` for `symlink` / no `package.json`.
  *
- * @param {string} strategy
- * @param {string} wtPath
  * @param {{ existsSync: (p: string) => boolean }} [fsLike]
  * @returns {{ cmd: string, args: string[] } | null}
  */
@@ -223,9 +211,7 @@ const LOCKFILES = ['package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'];
  * SHA-256 of the first lockfile in `dir`, or `null`. The freshness key is a
  * content hash, never mtime, which clones and checkouts do not preserve.
  *
- * @param {string} dir
  * @param {{ existsSync: Function, readFileSync: Function }} [fsLike]
- * @returns {string | null}
  */
 function lockfileHash(dir, fsLike = fs) {
   const lockfile = LOCKFILES.map((l) => path.join(dir, l)).find((p) =>
@@ -244,9 +230,6 @@ function lockfileHash(dir, fsLike = fs) {
  * The install is skippable iff a completed-install marker exists and the
  * worktree lockfile hash matches the donor's (vacuous with no donor).
  *
- * @param {object} opts
- * @param {string} opts.wtPath
- * @param {string} [opts.donorPath]
  * @param {{ existsSync: Function, readFileSync: Function }} [opts.fsLike]
  * @returns {{ skippable: boolean, reason: string }}
  */
@@ -278,8 +261,6 @@ export function isInstallSkippable({ wtPath, donorPath, fsLike = fs }) {
  * Whether a reused worktree has a completed install. Reports `failed` rather
  * than a blind `skipped` so a prior failed install is retried.
  *
- * @param {string} strategy
- * @param {string} wtPath
  * @param {{ existsSync: Function, readFileSync: Function }} [fsLike]
  * @returns {{ status: 'skipped' | 'failed', reason: string }}
  */
@@ -313,13 +294,11 @@ export function installRetryPolicy(cmd) {
   };
 }
 
-/** Pure: classify a failed `spawnSync` result for the warn-line. */
 function describeAttemptFailure(result, timeoutMs) {
   if (result.signal === 'SIGTERM') return `timeout after ${timeoutMs / 1000}s`;
   return `exit ${result.status}`;
 }
 
-/** Relative path of the per-machine pnpm-store prime sentinel (under tempRoot). */
 const PNPM_STORE_PRIME_SENTINEL = path.join('temp', '.pnpm-store-primed');
 
 /**
@@ -377,8 +356,6 @@ function primePnpmStore({
 }
 
 /**
- * Run the install under the retry policy.
- *
  * @returns {{ ok: boolean, attempts: number, lastResult: object }}
  */
 export function runInstallWithRetry({
@@ -428,7 +405,6 @@ export function runInstallWithRetry({
  * `node_modules`), or `null` on success.
  *
  * @param {{ config: object, platform: NodeJS.Platform, logger: object }} ctx
- * @param {string} wtPath
  * @returns {{ status: 'installed' | 'failed' | 'skipped', reason?: string }}
  */
 function verifyInstallOutcome(ctx, wtPath, selection, run, policy) {

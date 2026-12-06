@@ -33,10 +33,6 @@ const BUCKET_META_LABEL = Object.freeze({
   platform: META_LABELS.PLATFORM_GAP,
 });
 
-/**
- * @param {string} verdict
- * @returns {string}
- */
 function assertIntakeVerdict(verdict) {
   if (verdict === REFUSED_VERDICT) {
     throw new Error(
@@ -51,10 +47,6 @@ function assertIntakeVerdict(verdict) {
   return verdict;
 }
 
-/**
- * @param {string} bucket
- * @returns {string}
- */
 function assertOwnershipBucket(bucket) {
   if (!OWNERSHIP_BUCKETS.includes(bucket)) {
     throw new Error(
@@ -64,10 +56,6 @@ function assertOwnershipBucket(bucket) {
   return bucket;
 }
 
-/**
- * @param {object} digest
- * @returns {string}
- */
 function failureSignature(digest) {
   const line = String(digest?.logTail ?? '')
     .split('\n')
@@ -78,9 +66,6 @@ function failureSignature(digest) {
 
 /**
  * Strip run-specific noise so repeat occurrences fingerprint identically.
- *
- * @param {string} line
- * @returns {string}
  */
 function normaliseSignature(line) {
   return String(line ?? '')
@@ -97,12 +82,6 @@ function normaliseSignature(line) {
 /**
  * `area` folds in the verdict: the same signature under two verdicts is two
  * different owners' work.
- *
- * @param {object} opts
- * @param {object} opts.digest
- * @param {string} opts.verdict
- * @param {string} opts.bucket
- * @returns {object}
  */
 function buildIntakeFinding({ digest, verdict, bucket }) {
   return {
@@ -114,10 +93,6 @@ function buildIntakeFinding({ digest, verdict, bucket }) {
   };
 }
 
-/**
- * @param {object} occurrence
- * @returns {string}
- */
 function renderOccurrenceRow({ at, runUrl, headSha, prNumber }) {
   const cells = [
     at ?? new Date().toISOString(),
@@ -137,9 +112,6 @@ const OCCURRENCES_HEADER = [
 
 /**
  * Makes a mis-route visible: names the destination or the missing key.
- *
- * @param {object} routing
- * @returns {string}
  */
 function renderRouting(routing) {
   const lines = ['## Routing', '', `- **Owner:** \`${routing.bucket}\``];
@@ -162,10 +134,6 @@ function renderRouting(routing) {
   return lines.join('\n');
 }
 
-/**
- * @param {object} opts
- * @returns {string}
- */
 function renderIntakeBody({
   digest,
   verdict,
@@ -210,10 +178,6 @@ function renderIntakeBody({
 
 /**
  * Grafts a fresh table when a hand-edited body lost it.
- *
- * @param {string} body
- * @param {object} occurrence
- * @returns {string}
  */
 function appendOccurrence(body, occurrence) {
   const row = renderOccurrenceRow(occurrence);
@@ -234,19 +198,11 @@ function appendOccurrence(body, occurrence) {
   return lines.join('\n');
 }
 
-/**
- * @param {object} opts
- * @returns {string}
- */
 function buildIntakeTitle({ digest, verdict }) {
   const signature = failureSignature(digest).slice(0, 110);
   return `CI gap (${verdict}): \`${digest?.failingCheck ?? 'unknown check'}\` — ${signature}`;
 }
 
-/**
- * @param {object} opts
- * @returns {Promise<object>}
- */
 async function recordRecurrence({
   matchedIssue,
   occurrence,
@@ -285,8 +241,6 @@ async function recordRecurrence({
  * A refused cross-repo write degrades to a local filing naming the owning
  * repo; `routing` is mutated so envelope and body agree.
  *
- * @param {object} opts
- * @param {Function} opts.render
  * @returns {Promise<{ created: object, body: string }>}
  */
 async function createWithDegrade({
@@ -331,19 +285,7 @@ async function createWithDegrade({
  * Port failures land in `errors[]`; only an invalid verdict or bucket throws,
  * before any side effect.
  *
- * @param {object} opts
- * @param {object} opts.digest
- * @param {string} opts.verdict
- * @param {string} opts.bucket
- * @param {string} [opts.evidence]
- * @param {object} opts.repos
  * @param {{owner: string, repo: string}} opts.currentRepo
- * @param {number|null} [opts.prNumber]
- * @param {boolean} [opts.dryRun]
- * @param {object} opts.ports
- * @param {object} [opts.logger]
- * @param {string} [opts.now]
- * @returns {Promise<object>}
  */
 export async function fileCiGapIntake({
   digest,

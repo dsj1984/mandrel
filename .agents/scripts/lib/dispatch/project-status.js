@@ -30,7 +30,6 @@ function chunkQuery(ids) {
   }`;
 }
 
-/** The Status name on project `projectNumber`, or `null`. */
 function statusOn(issue, projectNumber) {
   const item = (issue?.projectItems?.nodes ?? []).find(
     (node) => node?.project?.number === projectNumber,
@@ -49,7 +48,6 @@ async function readChunk(provider, ids, { owner, repo, projectNumber }) {
  * project. Empty when no project is configured or any read fails.
  *
  * @param {{ graphql?: Function }} provider
- * @param {number[]} ids
  * @param {{ github?: { owner?: string, repo?: string, projectNumber?: number|null } }} config
  * @returns {Promise<Map<number, string>>}
  */

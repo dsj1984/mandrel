@@ -1,5 +1,5 @@
 /**
- * Unit tests for the composed `/search/issues` query bound (Story #4678, AC-5).
+ * Unit tests for the composed `/search/issues` query bound.
  *
  * The guard lives where the qualifiers are known: it truncates the free-text
  * portion on a whole-token boundary so the whole composed `q` fits GitHub
@@ -12,7 +12,6 @@ import { describe, it } from 'node:test';
 import { composeBoundedQuery } from '../search-query.js';
 
 const QUALIFIERS = ['repo:dsj1984/mandrel', 'type:issue'];
-/** GitHub Search's documented maximum query length, in characters. */
 const GITHUB_SEARCH_MAX_QUERY = 256;
 
 describe('composeBoundedQuery', () => {

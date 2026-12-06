@@ -17,12 +17,6 @@ export const DEFAULT_STALLED_PROBE_LIMIT = 20;
 
 const HOUR_MS = 3_600_000;
 
-/**
- * A positive number of hours, else the default.
- *
- * @param {unknown} value
- * @returns {number}
- */
 export function resolveStalledAfterHours(value) {
   const hours = typeof value === 'string' ? Number(value) : value;
   return typeof hours === 'number' && Number.isFinite(hours) && hours > 0
@@ -44,7 +38,6 @@ function repoPath(config) {
   return `/repos/${owner}/${repo}`;
 }
 
-/** Epoch ms of an ISO timestamp, `NaN` when absent or unparseable. */
 function parseMs(iso) {
   return Date.parse(iso ?? '');
 }
