@@ -1,26 +1,22 @@
-// scripts/lib/audit-report-contracts/architecture-report-contract.js
 import { assertSectionsContract } from './report-contract-core.js';
 
 /**
- * The `audit-architecture` report contract (Epic #3597, Story #3612).
+ * The `audit-architecture` report contract.
  *
  * This is the **single source of truth** for the report shape the lens
- * (`.agents/workflows/audit-architecture.md` Step 3) MUST emit to
+ * (`.agents/workflows/audit-architecture.md`) MUST emit to
  * `{{auditResultsDir}}/audit-architecture-results.md`. Keeping it here lets the
  * contract-tier test assert report conformance against one definition rather
  * than re-deriving headings from prose.
  *
- * This module documents the existing shape, it does not introduce a new one.
- *
  * @module audit-report-contracts/architecture-report-contract
  */
 
-/** The artifact filename the lens writes under `auditResultsDir`. */
 export const REPORT_ARTIFACT_BASENAME = 'audit-architecture-results.md';
 
 /**
  * The required top-level (`##`) section headings, in document order, that the
- * lens markdown's Step 3 template defines. A conformant report MUST contain
+ * lens markdown's template defines. A conformant report MUST contain
  * each of these headings.
  */
 export const REQUIRED_SECTIONS = Object.freeze([
@@ -30,7 +26,6 @@ export const REQUIRED_SECTIONS = Object.freeze([
   'Detailed Findings',
 ]);
 
-/** The H1 title the report opens with. */
 export const REPORT_TITLE = 'Architecture & Clean Code Review';
 
 /**
@@ -52,9 +47,6 @@ export const FINDING_FIELDS = Object.freeze([
  * result rather than throwing, so callers (the
  * contract tests) can report precisely which sections are missing.
  *
- * Pure function — string analysis only.
- *
- * @param {string} markdown - The rendered report body.
  * @returns {{ conformant: boolean, missingSections: string[], hasTitle: boolean }}
  */
 export function assertReportContract(markdown) {

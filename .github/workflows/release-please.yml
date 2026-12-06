@@ -1,8 +1,5 @@
 name: Release Please
 
-# Action pinning (Story #3399): third-party `uses:` refs are pinned to full
-# 40-char commit SHAs with a `# vX.Y.Z` comment. First-party `actions/*`
-# remain on major-version tags (`@v4`) — see ci.yml header for rationale.
 
 on:
   push:
@@ -18,7 +15,7 @@ jobs:
   release-please:
     name: Run release-please
     runs-on: ubuntu-latest
-    # Story #4936: one action that reads commit history and opens/updates the
+    # one action that reads commit history and opens/updates the
     # release PR, then records the LOC baseline row on it. 15 minutes bounds a
     # hung GitHub API call.
     timeout-minutes: 15
@@ -30,22 +27,14 @@ jobs:
     #
     # The root `mandrel` package has manifest path `.`, so its outputs are the
     # **un-prefixed** `release_created` / `tag_name`. There is no
-    # `.--release_created` output — keying off it (as the initial Story #3891
-    # wiring did) silently skips the root publish on every release. The
+    # `.--release_created` output — keying off it
+    # silently skips the root publish on every release. The
     # singular `release_created` is set when the root path releases, so it is
     # the correct, drift-proof gate for the root publish; `releases_created`
     # (plural) is the "any package released" boolean and is NOT used here.
     outputs:
       root_release_created: ${{ steps.release.outputs.release_created }}
     steps:
-      # Pinned to an exact release tag rather than a floating major (`@v5`)
-      # or the moving `@main` ref — a third-party action's default branch
-      # is a supply-chain risk vector (CWE-1357). Bump deliberately when a
-      # new release-please-action ships; the `Action Pinning Guard` step in
-      # ci.yml (scripts/check-action-pinning.js) scans every
-      # workflow — including this one — and fails the build on any reversion
-      # to `@main` / `@master` / a floating tag.
-      #
       # Token preference: RELEASE_PLEASE_TOKEN (operator-managed PAT or
       # GitHub App installation token) first, default GITHUB_TOKEN as
       # fallback. The default GITHUB_TOKEN deliberately does NOT trigger
@@ -118,9 +107,7 @@ jobs:
   npm-publish:
     # Publish the root `mandrel` package to the npm registry with
     # build provenance once release-please cuts a release for the **root**
-    # package. This replaces the retired `dist` branch mirror: consumers now
-    # install a versioned, provenance-signed package from npm instead of
-    # pinning a Git submodule to the `dist` branch. `id-token: write` lets
+    # package. `id-token: write` lets
     # npm exchange the GitHub Actions OIDC token for short-lived publish
     # credentials via npm Trusted Publishing — no stored `NPM_TOKEN`, no
     # rotation, no 2FA-bypass concern — and the same token mints the signed
@@ -129,8 +116,6 @@ jobs:
     # Node 22 (bundled npm 10.x), so the workflow explicitly upgrades npm
     # before publishing.
     #
-    # Gated on the root component's release output so the publish runs only
-    # when release-please cuts a new root release.
     # Normally gated on the root release-please cut. Also runs on a manual
     # `workflow_dispatch` so a **stuck release** — one release-please already
     # tagged/released but whose npm publish failed (e.g. the npm 12.0.0
@@ -143,7 +128,7 @@ jobs:
     needs: release-please
     if: ${{ needs.release-please.outputs.root_release_created == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    # Story #4936: install, npm upgrade, and a provenance-signed publish that
+    # install, npm upgrade, and a provenance-signed publish that
     # waits on Sigstore. 20 minutes bounds a hung registry or OIDC exchange.
     timeout-minutes: 20
     permissions:
@@ -162,7 +147,7 @@ jobs:
       - name: Install Dependencies
         run: npm ci --ignore-scripts
 
-      # Pinned, not `npm@latest` (Story #3399 supply-chain policy applied to
+      # Pinned, not `npm@latest` (supply-chain policy applied to
       # the toolchain, not just `uses:` refs). The floating `@latest` bit us
       # when npm 12.0.0 shipped: its in-place global self-upgrade leaves the
       # freshly-replaced global npm tree unable to resolve the bundled

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Tracks lines-of-code and byte size of the `.agents/` payload over Mandrel
-// releases, so the framework's context-diet work (e.g. #4474 /plan collapse,
-// #4479 skills diet, #4482 dead-surface retirement, #4475 single-delivery) is
+// releases, so the framework's context-diet work is
 // measurable over time. Bytes tell the prose-diet story that LOC understates:
 // markdown cuts drop many bytes per line, JS cuts drop many lines per byte.
 //

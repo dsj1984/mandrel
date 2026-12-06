@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * CLI: payload-boundary gate (Story #5381).
+ * CLI: payload-boundary gate.
  *
  * Fails when a top-level `.agents/scripts/*.js` CLI is named by no consumer
  * surface, or when a shipped file (`.agents/`, `bin/`, `lib/`) imports a
@@ -29,7 +29,6 @@ const HELP = {
 };
 
 /**
- * @param {string[]} argv
  * @returns {{ cwd: string }}
  */
 export function parseArgs(argv) {

@@ -1,19 +1,6 @@
 #!/usr/bin/env node
 /**
- * CLI: keep the committed `.agentrc` validator in step with its schema
- * (Story #5109).
- *
- * `getAgentrcValidator()` used to compile `AGENTRC_SCHEMA` with AJV in every
- * process that touched configuration — 36 of the 79 entry scripts, at ~35 ms
- * each — to produce a function that is a pure derivative of a literal already
- * committed to the repository. The compile is now done **once, here**, and its
- * output is committed as `lib/generated/agentrc-validator.js`; the runtime
- * imports that module and only falls back to a live compile behind
- * `MANDREL_AGENTRC_VALIDATOR=dynamic`.
- *
- * A generated artifact that nothing re-derives is a lie waiting to happen, so
- * this script joins the standalone-ratchet family — `check-arch-cycles.js`,
- * `check-cyclomatic.js`, `check-dead-exports.js` — and follows their contract:
+ * CLI: keep the committed `.agentrc` validator in step with its schema.
  *
  *   - `--check` regenerates in memory and compares against the committed
  *     file. Exit 0 when they agree, exit 1 (naming the fix) when they do not.
@@ -37,11 +24,9 @@ import { AGENTRC_SCHEMA } from '../.agents/scripts/lib/config-settings-schema.js
 
 const require = createRequire(import.meta.url);
 
-/** Repo-relative home of the committed artifact. */
 export const GENERATED_VALIDATOR_PATH =
   '.agents/scripts/lib/generated/agentrc-validator.js';
 
-/** The command that rewrites it — quoted in every failure message. */
 const REGEN_COMMAND = 'npm run validator:gen';
 
 /**
@@ -115,9 +100,6 @@ const SCHEMA_KEYWORDS = new Set([
  * validator: dead bytes, and literals (a script name, an artifact path) that
  * would live twice. Property names are never touched — a config key may be
  * called `default`.
- *
- * @param {unknown} schema
- * @returns {unknown}
  */
 export function stripAnnotations(schema) {
   if (Array.isArray(schema)) return schema.map(stripAnnotations);
@@ -129,7 +111,6 @@ export function stripAnnotations(schema) {
   );
 }
 
-/** @param {string} key @param {unknown} value */
 function stripKeywordValue(key, value) {
   if (SCHEMA_KEYWORDS.has(key)) return stripAnnotations(value);
   if (!SCHEMA_MAP_KEYWORDS.has(key)) return value;
@@ -158,12 +139,6 @@ export function generateValidatorSource() {
   return `${BANNER}\n${body.trim()}\n`;
 }
 
-/**
- * Read the committed artifact, or `null` when it is absent.
- *
- * @param {string} absPath
- * @returns {string | null}
- */
 function readCommitted(absPath) {
   try {
     return fs.readFileSync(absPath, 'utf-8');
