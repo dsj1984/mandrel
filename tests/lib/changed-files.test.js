@@ -484,6 +484,18 @@ describe('resolveChangedFilesRef / resolveCaptureBaseRef', () => {
     assert.equal(remoteBaseRef('origin/main'), 'origin/main');
   });
 
+  it('remoteBaseRef trims a bare name and qualifies it', () => {
+    assert.equal(remoteBaseRef('main'), 'origin/main');
+    assert.equal(remoteBaseRef('  trunk  '), 'origin/trunk');
+  });
+
+  it('remoteBaseRef returns null for input that cannot name a ref', () => {
+    assert.equal(remoteBaseRef(''), null);
+    assert.equal(remoteBaseRef('   '), null);
+    assert.equal(remoteBaseRef(undefined), null);
+    assert.equal(remoteBaseRef(42), null);
+  });
+
   it('AC-2: a named ref, then a configured baseRef, win unprobed', () => {
     assert.deepEqual(
       resolveCaptureBaseRef({

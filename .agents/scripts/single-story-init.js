@@ -15,6 +15,7 @@ import path from 'node:path';
 import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { parseSprintArgs } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
+import { tempRootFrom } from './lib/config/temp-paths.js';
 import {
   PROJECT_ROOT,
   resolveConfig,
@@ -328,7 +329,7 @@ export async function reapMergedStoryBranches({
   const sweepFn =
     injectedSweep ??
     (await import('./lib/single-story-sweep.js')).sweepMergedStoryBranches;
-  const tempRoot = config?.project?.paths?.tempRoot ?? 'temp';
+  const tempRoot = tempRootFrom(config);
   const lockPath = resolveSweepLockPath({ cwd, tempRoot });
   const lockTimeoutMs =
     config?.delivery?.worktreeIsolation?.sweepLockMs ?? 60_000;

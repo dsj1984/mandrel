@@ -5,6 +5,7 @@
  * block it already flipped (`err.closeBlock`).
  */
 
+import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
 import { Logger } from '../../Logger.js';
 import {
   buildTerminalEnvelope,
@@ -35,12 +36,6 @@ const GATE_PHASES = Object.freeze([
   ['codeReview', 'code-review'],
 ]);
 
-const BASELINES_ENTRY_NAMES = Object.freeze([
-  'check-baselines',
-  'check-baselines-independent',
-  'check-baselines-coverage',
-]);
-
 /**
  * Baselines outcomes the run actually observed (`err.closeGates`) — reported,
  * never reconstructed, so a gate the run never registered cannot appear.
@@ -49,9 +44,10 @@ const BASELINES_ENTRY_NAMES = Object.freeze([
  * @returns {Record<string, 'passed'|'failed'|'skipped'>}
  */
 function baselinesGatesObserved(observedGates) {
+  const registered = Object.values(BASELINES_GATE_NAMES);
   const out = {};
   for (const [name, outcome] of Object.entries(observedGates ?? {})) {
-    if (BASELINES_ENTRY_NAMES.includes(name)) out[name] = outcome;
+    if (registered.includes(name)) out[name] = outcome;
   }
   return out;
 }
