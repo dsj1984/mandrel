@@ -22,7 +22,7 @@ const UNRESOLVED_METHODS = [
 
 function stubDeps({
   readFile = () => 'export const x = 1;',
-  transpile = (_abs, src) => src,
+  transpile = (_abs, src) => ({ code: src, mapLine: null }),
   calculateCrap = () => [],
 } = {}) {
   return { readFile, transpile, calculateCrap };

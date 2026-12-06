@@ -69,28 +69,13 @@ export function routeFinding({
 /**
  * @returns {Promise<{ number: number|null, state: string, url: string }|null>}
  */
-export async function dedupFinding({
-  finding,
-  epicId,
-  routedRepo,
-  contentMarker,
-  gh,
-  spec,
-}) {
-  const probe = (marker) =>
-    searchFollowUpByMarker({
-      marker,
-      owner: routedRepo.owner,
-      repo: routedRepo.repo,
-      ...gh,
-    });
-  const hit = await probe(contentMarker);
-  if (hit) return hit;
-  const legacyMarker =
-    typeof spec.buildLegacyMarker === 'function'
-      ? spec.buildLegacyMarker(epicId, finding.index)
-      : null;
-  return legacyMarker ? probe(legacyMarker) : null;
+export async function dedupFinding({ routedRepo, contentMarker, gh }) {
+  return searchFollowUpByMarker({
+    marker: contentMarker,
+    owner: routedRepo.owner,
+    repo: routedRepo.repo,
+    ...gh,
+  });
 }
 
 /**

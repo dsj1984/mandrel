@@ -106,11 +106,7 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       ['getTicketDependencies', [1], 'tickets.getTicketDependencies'],
       ['updateTicket', [1, {}], 'tickets.updateTicket'],
       ['_applyLabelMutations', [1, {}, false], 'tickets._applyLabelMutations'],
-      // sub-issues — the declared port and the legacy private alias must
-      // reach the same gateway method, or the two can answer differently
-      // while the older name is being retired.
       ['getNativeSubIssues', ['NODE', 1], 'subIssues.getNativeSubIssues'],
-      ['_getNativeSubIssues', ['NODE', 1], 'subIssues.getNativeSubIssues'],
       ['listTicketsByLabel', [{}], 'issues.listTicketsByLabel'],
       ['getParentIssue', [1], 'issues.getParentIssue'],
       ['getTicketComments', [1], 'comments.getTicketComments'],

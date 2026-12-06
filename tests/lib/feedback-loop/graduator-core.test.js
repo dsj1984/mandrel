@@ -212,8 +212,6 @@ function makeSpec(overrides = {}) {
     isAutoFileEnabled: () => true,
     buildContentMarker: (epicId, finding) =>
       `<!-- f-${epicId}-${finding.index} -->`,
-    buildLegacyMarker: (epicId, index) =>
-      `<!-- legacy-f-${epicId}-${index} -->`,
     buildCrossRepoLog: ({ routedRepo }) => `xrepo ${routedRepo.repo}`,
     buildFollowUp: ({ finding, source, epicId, idMarker }) => ({
       title: `t ${finding.path}`,
@@ -492,38 +490,6 @@ describe('graduate — dedup dispatch (Story #4657)', () => {
     const searchCall = spawnImpl.calls.find((c) => c.args[0] === 'search');
     assert.equal(searchCall.args[2], 'f-42-0');
     assert.ok(!spawnImpl.calls.some((c) => c.args[1] === 'create'));
-  });
-
-  it('AC-3: legacy ordinal markers get the same normalization', async () => {
-    const provider = {};
-    // Content marker absent; the legacy marker is present — matched only in
-    // its undelimited form.
-    const spawnImpl = makeSpawnStub({
-      git: () => ({ code: 0 }),
-      ghSearch: (args) => ({
-        stdout: args[2] === 'legacy-f-1-0' ? '[{"number":4}]' : '[]',
-        code: 0,
-      }),
-    });
-    const env = await graduate({
-      epicId: 1,
-      findings: FINDINGS(),
-      provider,
-      currentRepo,
-      classifier: () => 'consumer',
-      spawnImpl,
-      spec: makeSpec(),
-    });
-    assert.equal(env.filed.length, 0);
-    assert.equal(env.skipped[0]?.reason, 'already-filed');
-    const legacySearch = spawnImpl.calls.find(
-      (c) => c.args[0] === 'search' && c.args[2] === 'legacy-f-1-0',
-    );
-    assert.ok(legacySearch, 'the legacy marker was probed undelimited');
-    assert.ok(
-      !legacySearch.args.some((a) => a.includes('<!--') || a.includes('-->')),
-      'the legacy query carried no delimiters',
-    );
   });
 
   it('AC-4: a duplicate inside the search-index window is caught by the strong read', async () => {

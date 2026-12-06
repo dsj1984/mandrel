@@ -142,20 +142,7 @@ describe('routeFinding', () => {
 });
 
 describe('dedupFinding', () => {
-  it('falls back to the legacy marker when the content marker misses', async () => {
-    const { gh, calls } = stubSpawn((_cmd, args) =>
-      args[2] === 'legacy-1'
-        ? { stdout: '[{"number":9,"state":"OPEN","url":"u"}]' }
-        : { stdout: '[]' },
-    );
-    const existing = await dedupFinding(
-      makeWalk({ gh, spec: { buildLegacyMarker: () => 'legacy-1' } }),
-    );
-    assert.deepEqual(existing, { number: 9, state: 'open', url: 'u' });
-    assert.equal(calls.length, 2);
-  });
-
-  it('returns null without a legacy builder when nothing matches', async () => {
+  it('returns null after one content-marker search when nothing matches', async () => {
     const { gh, calls } = stubSpawn(() => ({ stdout: '[]' }));
     assert.equal(await dedupFinding(makeWalk({ gh })), null);
     assert.equal(calls.length, 1);

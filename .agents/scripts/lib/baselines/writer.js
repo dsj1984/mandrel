@@ -50,6 +50,7 @@ export function write({
   if (!Array.isArray(rows)) {
     throw new TypeError('writer.write: rows must be an array');
   }
+  assertPriorRows(prior);
 
   const mod = getKindModule(kind);
   const projected = rows.map((row, idx) => {
@@ -75,7 +76,7 @@ export function write({
     });
   }
 
-  const priorEnv = resolvePriorEnvelope(priorEnvelope, prior);
+  const priorEnv = isEnvelopeObject(priorEnvelope) ? priorEnvelope : null;
   const extras =
     typeof mod.envelopeExtras === 'function'
       ? mod.envelopeExtras(extrasContext)
@@ -121,10 +122,10 @@ function assertScopedSemantics(kind, scope, priorEnv, extras) {
   );
 }
 
-function resolvePriorEnvelope(priorEnvelope, prior) {
-  if (isEnvelopeObject(priorEnvelope)) return priorEnvelope;
-  if (isEnvelopeObject(prior)) return prior;
-  return null;
+function assertPriorRows(prior) {
+  if (prior !== undefined && prior !== null && !Array.isArray(prior)) {
+    throw new TypeError('writer.write: prior must be an array when provided');
+  }
 }
 
 function isEnvelopeObject(value) {

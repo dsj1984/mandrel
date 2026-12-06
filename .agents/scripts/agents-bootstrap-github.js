@@ -285,7 +285,6 @@ export async function runBootstrap(config, opts = {}) {
     ...projectCfg,
     baseBranch: opts.baseBranch ?? projectCfg.baseBranch ?? 'main',
     github: githubCfg,
-    quality: projectCfg.quality,
   };
   const hitlConfirm =
     opts.hitlConfirm ??
