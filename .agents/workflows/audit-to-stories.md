@@ -4,6 +4,7 @@ description:
   GitHub Stories. Reads temp/audits/audit-results/audit-*-results.md, groups findings
   cross-audit, deduplicates against existing Issues by fingerprint, and
   either chains into /mandrel-plan --seed-file or opens standalone Stories.
+claude-description: Convert audit findings into deduplicated GitHub Stories.
 ---
 
 # /audit-to-stories [audit-file-or-glob]

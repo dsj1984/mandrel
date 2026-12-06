@@ -5,6 +5,7 @@ description: >-
   or commit + push + open a PR with native auto-merge — picking the default
   from observable state and letting flags pin any level explicitly. Replaces
   the retired git-commit-all, git-push, and git-pr-all trio.
+claude-description: Commit, push and open a PR for working-tree changes outside the Story flow.
 ---
 
 # /git-deliver [Message] [--no-push] [--pr] [--draft] [--no-auto-merge] [--branch <name>] [--base <branch>]

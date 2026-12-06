@@ -5,6 +5,7 @@ description: >-
   actually does, in both directions — promises the system does not keep and
   practices no policy discloses. Never edits policy text; every finding names a
   decision.
+claude-description: Audit published policies (Terms, Privacy, Cookie, refunds) against what the code does.
 ---
 
 # Policy Consistency Audit

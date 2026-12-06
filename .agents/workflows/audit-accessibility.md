@@ -1,5 +1,6 @@
 ---
 description: Audit WCAG accessibility conformance (static-first) with an optional runtime verification pass, and produce a structured findings report
+claude-description: Audit WCAG accessibility conformance and report findings.
 ---
 
 # Accessibility (WCAG) Audit

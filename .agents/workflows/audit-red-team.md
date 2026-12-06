@@ -5,6 +5,7 @@ description: >-
   repository or inbound content, hostile operations and operator hazards —
   graded under a reproduced-or-reasoned evidence bar. A deliberately-global
   lens that runs on any project.
+claude-description: Red-team the project as an adversary, chaining attack paths and feature abuse.
 ---
 
 # Red-Team Audit

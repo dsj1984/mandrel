@@ -4,6 +4,7 @@ description: >-
   tree has outgrown, broken supersede chains, structural gaps, and directional
   changes that landed with no decision recorded. A deliberately-global lens over
   whichever decisions-log layout the consumer ships.
+claude-description: Audit the decisions log for stale ADRs, broken supersede chains and missing decisions.
 ---
 
 # Decisions-Log (ADR) Audit

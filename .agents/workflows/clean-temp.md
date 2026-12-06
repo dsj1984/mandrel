@@ -3,6 +3,7 @@ description: >-
   Clear the temp-tree backlog the land-time purge cannot attribute: sort every
   top-level entry under the project's tempRoot into framework, closed-issue,
   aged and kept buckets, preview by default, and delete only confirmed buckets.
+claude-description: Clear stale entries from the project's temp tree, previewing before any delete.
 ---
 
 # /clean-temp [--execute] [--yes] [--json]

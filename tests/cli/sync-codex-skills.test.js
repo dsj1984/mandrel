@@ -131,6 +131,24 @@ describe('codex skill projection — the command entry point writes both hosts',
     );
   });
 
+  it('keeps the long description for Codex when a workflow also carries a claude-description', () => {
+    write(
+      '.agents/workflows/both.md',
+      '---\ndescription: >-\n  The long text Codex reads.\nclaude-description: Short for Claude.\n---\n\n# Both\n',
+    );
+    run();
+    assert.equal(
+      frontmatter(readSkill('both')).description,
+      'The long text Codex reads.',
+    );
+    const command = fs.readFileSync(
+      path.join(root, '.claude', 'commands', 'both.md'),
+      'utf8',
+    );
+    assert.equal(frontmatter(command).description, 'Short for Claude.');
+    assert.equal(frontmatter(command)['claude-description'], undefined);
+  });
+
   it("cuts a description to Codex's 1024-character limit", () => {
     run();
     const { description } = frontmatter(readSkill('long'));

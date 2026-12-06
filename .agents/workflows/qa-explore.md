@@ -1,5 +1,6 @@
 ---
 description: Agent-led exploratory-QA loop — the agent Plans a surface with an explicit static-vs-drive method choice, drives it (browser MCP or static), and captures ledger items read-only, then Triages — a bounded per-surface session, HITL-gated at every phase transition, routed through the shared dedup/coverage/classification/missing-test/redaction/session core under temp/qa/
+claude-description: Run agent-led exploratory QA on one surface and capture findings to a ledger.
 ---
 
 # /qa-explore

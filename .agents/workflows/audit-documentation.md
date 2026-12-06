@@ -1,5 +1,6 @@
 ---
 description: Audit the repository's main documentation for staleness, semantic drift, and completeness; emit a structured findings report.
+claude-description: Audit the main documentation for staleness, drift and gaps.
 ---
 
 # Documentation Staleness & Completeness Audit

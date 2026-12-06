@@ -1,5 +1,6 @@
 ---
 description: Audit SEO fundamentals and Generative Engine Optimization signals (meta, structured data, crawlability); only relevant for web targets.
+claude-description: Audit SEO and generative-engine signals (meta, structured data, crawlability).
 ---
 
 # SEO & Generative Engine Optimization Audit

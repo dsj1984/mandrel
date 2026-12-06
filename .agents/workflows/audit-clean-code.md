@@ -1,5 +1,6 @@
 ---
 description: Audit code smells, dead code, complexity hotspots, and maintainability-index outliers; emit a structured findings report.
+claude-description: Audit code smells, dead code, complexity hotspots and maintainability outliers.
 ---
 
 # Clean Code & Maintainability Audit

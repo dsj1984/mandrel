@@ -1,5 +1,6 @@
 ---
 description: Audit UX/UI consistency and design system adherence
+claude-description: Audit UX/UI consistency and design-system adherence.
 ---
 
 # UX/UI & Design System Audit

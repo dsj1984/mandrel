@@ -560,6 +560,29 @@ description: <one-paragraph summary surfaced in the skill index>
 audit-suite summary helpers truncate after three sentences. Missing
 frontmatter falls back to the file's first prose paragraph.
 
+`claude-description` is an optional second, shorter description for Claude
+Code only:
+
+```yaml
+---
+description: <the full summary every other surface reads>
+claude-description: <verb-first, one line, at most 150 characters>
+---
+```
+
+Claude Code budgets its skill listing at 1% of the context window and, past
+that, drops the descriptions of the least-invoked skills. So the projected
+`.claude/commands/<name>.md` carries `claude-description` as its
+`description`, while the Codex skill, the catalog and the generated docs keep
+the long one. A workflow without the key projects its `description` as-is.
+
+Every workflow Mandrel ships carries the key. Each value stays within 150
+characters and all of them together within 3,000;
+`tests/claude-description-budget.test.js` fails otherwise. A local workflow
+over a ceiling only draws a `budget` warning from `npm run sync:commands`.
+Lead with the verb and the object an operator would say, and leave out
+mechanism, phase lists and cross-references.
+
 Workflow frontmatter does **not** carry model identifiers. `Agent`
 sub-dispatches inherit from the `general-purpose` sub-agent definition
 unless a specific call in the workflow body passes a per-call `model:`

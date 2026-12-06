@@ -1,5 +1,6 @@
 ---
 description: Audit performance by measuring first — profile hot paths, I/O, memory, and payload against the repo's own numbers — and audit interleaving/partial-failure correctness (TOCTOU, unawaited promises, non-atomic writes) as a first-class dimension.
+claude-description: Audit performance by profiling hot paths, I/O, memory and payload, plus race conditions.
 ---
 
 # Performance & Bottleneck Audit

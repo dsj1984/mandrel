@@ -1,5 +1,6 @@
 ---
 description: "Audit production-readiness for a release candidate: SLOs, observability, runbooks, error budgets, and rollback paths."
+claude-description: Audit production readiness, covering SLOs, observability, runbooks and rollback.
 ---
 
 # Production Release Candidate Audit

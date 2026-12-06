@@ -3,6 +3,7 @@ description: >-
   Reclaim disk from dead worktrees: list every worktree of this project as a
   removal candidate (closed Story, merged branch, orphaned directory, detached
   HEAD) or as kept with a reason, then remove candidates only on `--execute`.
+claude-description: Reclaim disk by listing and removing dead git worktrees.
 ---
 
 # /clean-worktrees [--execute] [--yes] [--json]
