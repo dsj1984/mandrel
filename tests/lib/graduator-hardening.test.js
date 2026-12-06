@@ -1,6 +1,6 @@
 /**
  * Pins the graduator-hardening contract: content-hash idempotency
- * fingerprints (with legacy-marker recognition), a bounded `runChild`
+ * fingerprints, a bounded `runChild`
  * spawn timeout, a per-run filing cap, the pre-parsed / path-less
  * `graduate()` seam the retro auto-filer consumes, the probe-error vs
  * confirmed-missing distinction, and durable persistence of
@@ -74,8 +74,6 @@ function makeSpec(overrides = {}) {
         path: finding.path,
         title: finding.summary,
       })} -->`,
-    buildLegacyMarker: (epicId, index) =>
-      `<!-- legacy-${epicId}-finding-${index} -->`,
     buildCrossRepoLog: ({ routedRepo }) =>
       `xrepo would file in ${routedRepo.owner}/${routedRepo.repo}`,
     buildFollowUp: ({ finding, source, epicId, idMarker }) => ({
@@ -264,48 +262,6 @@ describe('AC4 — pre-parsed findings + path-less seam', () => {
       'a path-less finding must not be misclassified file-removed',
     );
     assert.equal(spawnImpl.calls.filter((c) => c.cmd === 'git').length, 0);
-  });
-});
-
-describe('AC5 — legacy (epicId, parse-index) marker recognition', () => {
-  it('skips re-filing when only the legacy marker is present', async () => {
-    const finding = {
-      severity: 'low',
-      path: 'src/x.js',
-      summary: 's',
-      index: 3,
-    };
-    const spawnImpl = makeSpawnStub({
-      git: () => ({ code: 0 }),
-      ghSearch: (args) => {
-        // The probe queries the delimiter-stripped marker text,
-        // so the query ends with `-finding-<idx>` and carries
-        // no trailing `-->`. Content marker not found; the legacy
-        // `-finding-<idx>` marker is.
-        const query = args[2];
-        if (/-finding-\d+$/.test(query)) {
-          return { stdout: '[{"number":88}]', code: 0 };
-        }
-        return { stdout: '[]', code: 0 };
-      },
-      ghCreate: () => ({ stdout: 'https://x/issues/1', code: 0 }),
-    });
-    const env = await graduate({
-      epicId: 4406,
-      provider: { getTicketComments: async () => [] },
-      currentRepo: { owner: 'o', repo: 'r' },
-      classifier: () => 'consumer',
-      spawnImpl,
-      findings: [finding],
-      spec: makeSpec(),
-    });
-    assert.equal(env.filed.length, 0);
-    assert.equal(env.skipped.length, 1);
-    assert.equal(env.skipped[0].reason, 'already-filed');
-    assert.equal(
-      makeSpec().buildLegacyMarker(4406, 3),
-      '<!-- legacy-4406-finding-3 -->',
-    );
   });
 });
 
