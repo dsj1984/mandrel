@@ -3086,7 +3086,6 @@
       "<anon editSource/items.map(item)#0>": 1,
       "<anon editSource/items.map(item)#1>": 2,
       "<anon editSource/placed.filter(p)#0>": 2,
-      "<anon editSource/placed.map(record,decision,at)#0>": 2,
       "<anon editSource/reduce(text,p)#0>": 1,
       "<anon editSource/sort(a,b)#0>": 1,
       "<anon editSource/texts.filter(t,i)#0>": 1,
@@ -3245,12 +3244,8 @@
       "writeBatches": 1
     },
     ".agents/scripts/lib/comments/token-equality.js": {
-      "<anon isComment(token)#0>": 2,
       "<anon js(source,file)#0>": 1,
-      "<anon jsTokens/map(token)#0>": 1,
-      "<anon jsTokens/tokens.filter(token)#0>": 1,
       "<anon yaml(source)#0>": 1,
-      "jsTokens": 1,
       "sameCode": 1
     },
     ".agents/scripts/lib/comments/verdicts.js": {

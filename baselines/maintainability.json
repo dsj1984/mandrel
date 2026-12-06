@@ -883,6 +883,10 @@
       "mi": 99.499
     },
     {
+      "path": ".agents/scripts/lib/comments/js-tokens.js",
+      "mi": 124.815
+    },
+    {
       "path": ".agents/scripts/lib/comments/jsdoc-tags.js",
       "mi": 97.013
     },
