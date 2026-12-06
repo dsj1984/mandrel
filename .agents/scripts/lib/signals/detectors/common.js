@@ -25,13 +25,12 @@ export function extractTool(rec) {
  * @param {object} opts
  * @param {string} opts.fnName — error-message prefix (e.g. `'detectRework'`).
  * @param {boolean} [opts.requireTracesPath=true]
- * @param {boolean} [opts.requireStoryId=true] — also gates the optional `taskId`.
+ * @param {boolean} [opts.requireStoryId=true]
  * @param {boolean} [opts.requireThreshold=true]
  * @returns {{
  *   tracesPath: string|undefined,
  *   epicId: number,
  *   storyId: number|undefined,
- *   taskId: number|null|undefined,
  *   threshold: number|undefined,
  *   nowFn: () => string,
  * }}
@@ -51,20 +50,18 @@ export function validateDetectorArgs(args, opts) {
     );
   }
 
-  const values = { ...args, taskId: args.taskId ?? null };
   for (const rule of DETECTOR_ARG_RULES) {
-    const value = values[rule.field];
+    const value = args[rule.field];
     if (gates[rule.gate] && rule.invalid(value)) {
       throw new rule.Error(`${fnName}: ${rule.message(value)}`);
     }
   }
 
   return {
-    tracesPath: gates.requireTracesPath ? values.tracesPath : undefined,
-    epicId: values.epicId,
-    storyId: gates.requireStoryId ? values.storyId : undefined,
-    taskId: gates.requireStoryId ? values.taskId : undefined,
-    threshold: gates.requireThreshold ? values.threshold : undefined,
+    tracesPath: gates.requireTracesPath ? args.tracesPath : undefined,
+    epicId: args.epicId,
+    storyId: gates.requireStoryId ? args.storyId : undefined,
+    threshold: gates.requireThreshold ? args.threshold : undefined,
     nowFn: args.nowFn ?? (() => new Date().toISOString()),
   };
 }
@@ -98,13 +95,6 @@ const DETECTOR_ARG_RULES = [
     invalid: (v) => !isPositiveInt(v),
     Error: RangeError,
     message: (v) => `storyId must be a positive integer (got ${v})`,
-  },
-  {
-    field: 'taskId',
-    gate: 'requireStoryId',
-    invalid: (v) => v !== null && !isPositiveInt(v),
-    Error: RangeError,
-    message: (v) => `taskId must be a positive integer or null (got ${v})`,
   },
   {
     field: 'threshold',

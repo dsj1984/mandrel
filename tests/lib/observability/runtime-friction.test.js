@@ -274,7 +274,7 @@ describe('emitRuntimeFriction (write path)', () => {
     // Standalone Story: epicId is present-but-null, which is what the
     // envelope guard and the JSON schema both require.
     assert.equal(row.epicId, null);
-    assert.equal(row.taskId, null);
+    assert.equal(Object.hasOwn(row, 'taskId'), false);
     assert.equal(row.emitter.tool, 'transitionTicketState');
     // `source` is the framework/consumer classifier tag injected by the
     // writer — its presence proves the record went through the real path.

@@ -7,7 +7,7 @@ import {
   computeAssembledConflictFindings,
   computeConflictFindings,
   conflictFindingKey,
-  renderHardConflictError,
+  renderConflictMessage,
 } from '../../../.agents/scripts/lib/orchestration/ticket-validator-conflicts.js';
 import { serialize as serializeStoryBody } from '../../../.agents/scripts/lib/story-body/story-body.js';
 
@@ -165,10 +165,10 @@ test('rejects a Story that lacks an inline acceptance contract', () => {
   );
 });
 
-test('renderHardConflictError: produces a remediation hint per finding kind', () => {
-  const shared = renderHardConflictError({
+test('renderConflictMessage: produces a remediation hint per finding kind', () => {
+  const shared = renderConflictMessage({
     kind: 'shared-editor',
-    severity: 'hard',
+    severity: 'soft',
     path: '.github/workflows/quality.yml',
     storySlugs: ['s-a', 's-b'],
   });
@@ -178,13 +178,13 @@ test('renderHardConflictError: produces a remediation hint per finding kind', ()
   // `shared-editor` is the only kind with a bespoke line. Any
   // other kind renders its own `message`, so the soft surface stays legible
   // without this module knowing every pass's shape.
-  const other = renderHardConflictError({
+  const other = renderConflictMessage({
     kind: 'some-other-pass',
     message: 'A finding from another pass.',
   });
   assert.equal(other, 'A finding from another pass.');
 
-  const bare = renderHardConflictError({ kind: 'nameless', path: 'src/x.js' });
+  const bare = renderConflictMessage({ kind: 'nameless', path: 'src/x.js' });
   assert.match(bare, /Conflict finding nameless on path "src\/x\.js"/);
 });
 
@@ -424,11 +424,7 @@ test('computeAssembledConflictFindings scans the serialized body strings', () =>
   assert.equal(shared.length, 1);
   assert.equal(shared[0].path, 'lib/shared.js');
   assert.deepEqual(shared[0].storySlugs, ['s-a', 's-b']);
-  assert.equal(
-    shared[0].severity,
-    'soft',
-    'advisory unless policy upgrades it',
-  );
+  assert.equal(shared[0].severity, 'soft', 'every finding is advisory');
 });
 
 test('computeAssembledConflictFindings is total on absent and malformed input', () => {
@@ -482,7 +478,7 @@ test('conflictFindingKey is stable across passes and separates distinct findings
     conflictFindingKey(finding),
     conflictFindingKey({
       ...finding,
-      severity: 'hard',
+      severity: 'other',
       storySlugs: ['s-b', 's-a'],
     }),
     'severity and slug order are not identity — the same collision keys alike',

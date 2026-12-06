@@ -115,7 +115,6 @@ function buildHandoffRecord({ storyId, envelope, ts }) {
     ts: ts ?? new Date().toISOString(),
     epicId: null,
     storyId,
-    taskId: null,
     phase: HANDOFF_PHASE,
     emitter: { tool: HANDOFF_TOOL },
     details: recordDetails(envelope),

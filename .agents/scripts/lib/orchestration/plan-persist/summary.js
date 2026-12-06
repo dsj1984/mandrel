@@ -15,16 +15,17 @@ import { renderPredictedSerialisationLines } from './wave-serialisation.js';
 export function buildWaveTable(tickets) {
   const list = Array.isArray(tickets) ? tickets : [];
   if (list.length === 0) return [];
-  const storyGroups = new Map();
   const explicitDeps = new Map();
   for (const t of list) {
-    storyGroups.set(t.slug, { storyId: t.slug, tasks: [] });
     explicitDeps.set(
       t.slug,
       (t.depends_on ?? []).filter((dep) => typeof dep === 'string'),
     );
   }
-  const assignment = computeStoryWaves(storyGroups, explicitDeps);
+  const assignment = computeStoryWaves(
+    list.map((t) => t.slug),
+    explicitDeps,
+  );
   const byWave = new Map();
   for (const t of list) {
     const wave = assignment.get(t.slug) ?? 0;
@@ -96,18 +97,11 @@ export function buildPlanSummaryCommentBody({
   freshness,
   healthcheck,
   waveTable,
-  mode = 'stories',
   planMetricsLine = null,
   stories = null,
   conflictFindings = null,
   waveCollisions = null,
-  single = null,
-  amend = null,
 }) {
-  void mode;
-  void single;
-  void amend;
-
   const freshnessLine =
     (freshness?.stale ?? 0) > 0 || (freshness?.ambiguous ?? 0) > 0
       ? `- ⚠️ Spec freshness: ${freshness.stale} stale / ${freshness.ambiguous} ambiguous reference(s).`
