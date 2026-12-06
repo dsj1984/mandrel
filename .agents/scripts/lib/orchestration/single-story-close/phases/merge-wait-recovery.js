@@ -7,6 +7,7 @@
  */
 
 import { getCiDelivery } from '../../../config/ci.js';
+import { tempRootFrom } from '../../../config/temp-paths.js';
 import { syncBranchFromBase as defaultSyncBranchFromBase } from '../../../git/sync-from-base.js';
 import { gitSpawn } from '../../../git-utils.js';
 import {
@@ -262,7 +263,7 @@ function isUnarmedOpenPr(probe, ctx) {
 function rearmGuard(ctx, headSha, checks) {
   const digest = ctx.readCiDigestFn({
     storyId: ctx.storyId,
-    tempRoot: ctx.config?.project?.paths?.tempRoot ?? 'temp',
+    tempRoot: tempRootFrom(ctx.config),
     cwd: ctx.cwd,
   });
   return classifyGreenVerdict({ digest, headSha, checks });

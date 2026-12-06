@@ -7,12 +7,12 @@
  */
 
 import { hasSurvivingCritical } from '../audit-suite/findings.js';
+import { remoteBaseRef } from '../changed-files.js';
 import { resolveConfig } from '../config-resolver.js';
 import { gitSpawn } from '../git-utils.js';
 import { PROJECT_ROOT } from '../project-root.js';
 import { globMatcher } from '../util/glob-match.js';
 import { computeChangeSet } from './change-set.js';
-import { remoteBaseRef } from './review-base-ref.js';
 import {
   deriveChangeLevel,
   resolveDepth,

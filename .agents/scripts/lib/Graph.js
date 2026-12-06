@@ -1,5 +1,10 @@
 /** DAG utilities: cycle detection, layering, reduction, topological sort. */
 
+// DFS colours: unvisited, on the current path, finished.
+const WHITE = 0;
+const GRAY = 1;
+const BLACK = 2;
+
 export function buildGraph(tasks) {
   const adjacency = new Map();
   const taskMap = new Map();
@@ -14,9 +19,6 @@ export function buildGraph(tasks) {
 
 /** The first cycle found as an array of ids, or null. */
 export function detectCycle(adjacency) {
-  const WHITE = 0,
-    _GRAY = 1,
-    _BLACK = 2;
   const color = new Map();
   const parent = new Map();
 
@@ -35,10 +37,10 @@ export function detectCycle(adjacency) {
 }
 
 function dfsVisit(u, adjacency, color, parent) {
-  color.set(u, 1);
+  color.set(u, GRAY);
 
   for (const v of adjacency.get(u) || []) {
-    if (color.get(v) === 1) {
+    if (color.get(v) === GRAY) {
       // Back edge: reconstruct the cycle.
       const cycle = [v, u];
       let cur = u;
@@ -48,14 +50,14 @@ function dfsVisit(u, adjacency, color, parent) {
       }
       return cycle.reverse();
     }
-    if (color.get(v) === 0) {
+    if (color.get(v) === WHITE) {
       parent.set(v, u);
       const cycle = dfsVisit(v, adjacency, color, parent);
       if (cycle) return cycle;
     }
   }
 
-  color.set(u, 2);
+  color.set(u, BLACK);
   return null;
 }
 
