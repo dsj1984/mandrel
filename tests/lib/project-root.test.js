@@ -1,10 +1,3 @@
-/**
- * project-root — proves the `PROJECT_ROOT` leaf module extracted from
- * `config-resolver.js` (Story #3993) resolves the identical path the
- * old in-barrel computation produced, and that the barrel re-export
- * keeps the public surface unchanged.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';

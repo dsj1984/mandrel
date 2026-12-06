@@ -41,7 +41,6 @@ test('buildStoryBody emits all canonical sections', () => {
   ]) {
     assert.ok(body.includes(section), `expected section "${section}" in body`);
   }
-  // Story #5569: the per-finding Agent Prompt is retired.
   assert.ok(!body.includes('## Agent Prompts'));
   assert.ok(title.length > 0);
 });
@@ -51,7 +50,7 @@ test('buildStoryBody applies one canonical audit::<lens> label per distinct sour
   assert.ok(labels.includes('type::story'));
   // No `agent::` state, deliberately: `agent::ready` is what
   // `/mandrel-deliver` reads as "available for pickup", and these bodies are
-  // audit prose awaiting the enrichment `/mandrel-plan` owns (Story #5229).
+  // audit prose awaiting the enrichment `/mandrel-plan` owns.
   assert.deepEqual(
     labels.filter((l) => l.startsWith('agent::')),
     [],
@@ -64,7 +63,6 @@ test('buildStoryBody applies one canonical audit::<lens> label per distinct sour
   // non-existent labels.
   assert.ok(labels.includes('audit::security'));
   assert.ok(labels.includes('audit::clean-code'));
-  // None of the junk dimension-derived labels may appear.
   assert.ok(!labels.includes('audit::injection'));
   assert.ok(!labels.includes('audit::maintainability'));
   assert.ok(!labels.includes('audit::security-misconfiguration'));
@@ -116,27 +114,24 @@ test('buildStoryBody Context section links every distinct source report', () => 
 });
 
 test('buildStoryBody (real fixtures) clears the inline-contract bar and round-trips', () => {
-  // Story #4270: a generated audit Story body must parse into a clean,
+  // A generated audit Story body must parse into a clean,
   // structured StoryBody with a populated changes[] footprint, non-empty
   // observable acceptance[], and a non-empty tier-tagged verify[] — and the
   // trailing Findings / Context blocks must NOT bleed into those arrays.
   const group = loginGroup();
   const { body } = parseStoryBody(buildStoryBody({ group }).body);
 
-  // Goal is the group intent only — no leftover ordinal / [SEVERITY] prefix.
   assert.ok(!/^\d+\.\s/.test(body.goal), 'goal must not lead with an ordinal');
   assert.ok(!/\[[A-Z]+\]/.test(body.goal), 'goal must not carry [SEVERITY]');
 
-  // changes[] is canonical { path, assumption } entries drawn from files[].
   assert.ok(body.changes.length > 0, 'changes[] must be populated');
   for (const c of body.changes) {
     assert.equal(typeof c.path, 'string');
     assert.equal(c.assumption, 'refactors-existing');
   }
 
-  // acceptance[] is observable and is NOT swamped by extended sections.
   assert.equal(body.acceptance.length, group.findings.length);
-  // Story #5569: each item is the finding's own Acceptance signal, prefixed
+  // Each item is the finding's own Acceptance signal, prefixed
   // by its title — every fixture finding in this group carries one.
   for (const a of body.acceptance) {
     const finding = group.findings.find((f) => a.startsWith(`${f.title} — `));
@@ -145,13 +140,8 @@ test('buildStoryBody (real fixtures) clears the inline-contract bar and round-tr
     assert.ok(!a.includes('## Findings'));
   }
 
-  // verify[] survives intact — extended markdown did not bleed in.
   assert.deepEqual(body.verify, ['npm run lint (validate)', 'npm test (unit)']);
 });
-
-// ---------------------------------------------------------------------------
-// Story #5044 — standalone audit cohorts carry declared ordering
-// ---------------------------------------------------------------------------
 
 test('buildStoryBody renders each source-report link exactly once (AC-6)', () => {
   // The link used to render as `- [`path`](path)` — the same
@@ -167,8 +157,6 @@ test('buildStoryBody renders each source-report link exactly once (AC-6)', () =>
       1,
       `expected ${report} to appear once, saw ${occurrences}`,
     );
-    // Still a link, still labelled — the file name is the label, the path is
-    // the target.
     assert.ok(body.includes(`[${path.basename(report)}](${report})`));
   }
 });
@@ -201,7 +189,6 @@ test('buildStoryBody resolves group edges to a blocked by #N footer (AC-6)', () 
   // this Story's ordering from exactly where it reads every other Story's.
   const parsed = parseStoryBody(built.body).body;
   assert.deepEqual(parsed.depends_on, ['#4199']);
-  // ...and the rest of the inline contract still round-trips around it.
   assert.equal(parsed.acceptance.length, group.findings.length);
   assert.deepEqual(parsed.verify, [
     'npm run lint (validate)',
@@ -222,10 +209,6 @@ test('buildStoryBody drops an edge whose target was never opened (AC-6)', () => 
   assert.ok(!built.body.includes('blocked by'));
   assert.deepEqual(parseStoryBody(built.body).body.depends_on, []);
 });
-
-// ---------------------------------------------------------------------------
-// Story #5569 — Findings section and Acceptance-signal acceptance
-// ---------------------------------------------------------------------------
 
 function syntheticGroup() {
   const base = {

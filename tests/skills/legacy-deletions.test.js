@@ -1,19 +1,3 @@
-/**
- * Legacy-deletions spec (Epic #1181 / Story #1441 / Task #1455).
- *
- * Acceptance: the planning Skills migration retires
- *   - `.agents/scripts/epic-planner.js`       (replaced by epic-plan-spec.js)
- *   - `.agents/scripts/ticket-decomposer.js`  (inlined into epic-plan-decompose.js)
- *
- * This spec is a structural assertion that both files are absent AND that
- * no live consumer in `.agents/scripts/` or `tests/` still imports them
- * via `import ... from '<path>/(epic-planner|ticket-decomposer)(.js)?'`.
- *
- * Docs and baselines (CHANGELOG, audits, MI / coverage baselines) are
- * allowed to mention the retired files by name as breadcrumbs — those are
- * historical references, not runtime consumers.
- */
-
 import assert from 'node:assert/strict';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';

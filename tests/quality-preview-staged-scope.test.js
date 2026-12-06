@@ -15,7 +15,7 @@ import { seedGitIdentity } from './fixtures/git-fixture.js';
 // Env with every `GIT_*` variable dropped. Under a husky pre-push from a
 // linked worktree, git exports GIT_DIR pointing at the shared main gitdir —
 // a fixture `git init` under that env writes `core.bare=true` into the MAIN
-// checkout's `.git/config` (#4580).
+// checkout's `.git/config`.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -81,15 +81,12 @@ describe('quality-preview staged scope (git integration)', () => {
 });
 
 /**
- * Story #5131 — the base-sync merge case, against real git.
+ * The base-sync merge case, against real git.
  *
  * `single-story-close`'s base-sync phase tells the operator to run
  * `git merge --no-edit origin/<base>` by hand. A CLEAN merge auto-commits and
  * git never fires `pre-commit`, so only the CONFLICTED case reaches the gate:
  * the operator resolves, runs `git commit`, and the hook scores the index.
- * Before this Story that index was diffed against HEAD — the pre-merge tip —
- * so every file the base branch had landed entered the scope and was scored
- * against the branch's baseline rows.
  */
 function initMergeConflict() {
   const repo = makeTempDir('qp-merge-');
@@ -107,7 +104,6 @@ function initMergeConflict() {
     env: CLEAN_ENV,
   }).trim();
 
-  // The Story branch edits the shared file and adds one of its own.
   git(repo, 'checkout', '-b', 'story-x');
   fs.writeFileSync(path.join(repo, 'shared.js'), 'export const v = 1;\n');
   fs.writeFileSync(path.join(repo, 'branch-only.js'), 'export const n = 1;\n');
@@ -155,7 +151,6 @@ describe('quality-preview staged scope during a base-sync merge', () => {
   it('scopes to the branch contribution and excludes incoming base files', () => {
     const repo = initMergeConflict();
 
-    // What the gate used to see: the base branch's own landed files.
     const naive = new Set(
       execSync('git diff --name-only --cached', {
         cwd: repo,

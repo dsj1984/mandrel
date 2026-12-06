@@ -1,15 +1,3 @@
-/**
- * Unit tests for `review-provider-factory.js`.
- *
- * Story #2825 (Epic #2815) — verifies:
- *   - Unset / empty `codeReview.providers` falls back to the default
- *     chain (`native` + optional `llm-review`).
- *   - Unknown provider name throws an Error whose message names the
- *     unknown value, lists the supported values, and points the
- *     operator at `.agentrc.json` for remediation.
- *   - A custom registry can be injected for adapter-extension tests.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -108,7 +96,6 @@ test('createReviewProvider: codex selection hard-fails when probe reports absent
       ),
     (err) => {
       assert.ok(err instanceof Error);
-      // Both remediations MUST be named in the message.
       assert.ok(err.message.includes(CODEX_REMEDIATIONS.install));
       assert.ok(err.message.includes(CODEX_REMEDIATIONS.fallback));
       assert.match(err.message, /codex login/);
@@ -144,7 +131,6 @@ test('createReviewProvider: honors injected registry for adapter tests', async (
     { registry: { fake: () => sentinel } },
   );
   assert.strictEqual(provider.chain.inline[0].provider, sentinel);
-  // Smoke-call the stub to keep the contract intact.
   const findings = await provider.runReview({
     scope: 'story',
     ticketId: 1,

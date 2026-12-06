@@ -1,6 +1,5 @@
 /**
- * tests/lib/orchestration/changes-repair.test.js — the `changes[]` repair
- * pass persist runs before judging (Story #5312, AC-5).
+ * The `changes[]` repair pass persist runs before judging.
  *
  * A plain-string bullet or a trailing parenthetical is rewritten into
  * `{ path, assumption }` by probing the base branch, on both authoring
@@ -213,8 +212,6 @@ describe("AC-2: the repair pass scores the parser's grammar (Story #5361)", () =
   it('agrees with the parser bullet for bullet — one grammar, two consumers', () => {
     const story = stringStory(WIDE.map((path) => `- \`${path}\``));
     repairChangeEntries([story], { existsAtBase });
-    // The parser reads back exactly the entries the repair pass wrote, which
-    // is the invariant the two copies of the token class used to break.
     assert.deepEqual(
       parseStoryBody(story.body).body.changes,
       WIDE.map((path) => ({ path, assumption: 'creates' })),

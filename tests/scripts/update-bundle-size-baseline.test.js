@@ -1,8 +1,5 @@
 /**
- * update-bundle-size-baseline.test.js — Story #5672.
- *
- * The bundle-size gate had a kind module and a checker but no way to
- * generate its baseline. Pins the refresh end to end against a temp repo:
+ * Pins the refresh end to end against a temp repo:
  *
  *   - one row per declared bundle, raw + gzipped KB summed over every file
  *     its `path` (literal or glob) matches;

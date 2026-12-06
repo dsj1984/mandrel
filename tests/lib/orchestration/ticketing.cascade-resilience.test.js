@@ -7,11 +7,9 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/ticketing.js';
 
 /**
- * Story #1817 — Regression coverage for cascade-completion resilience.
+ * Regression coverage for cascade-completion resilience.
  *
- * The legacy implementation collapsed `gh`-thrown errors to a bare "exit 1"
- * message and offered no retry, mutex, or idempotency for the parent
- * transition. These tests exercise the documented failure modes against a
+ * These tests exercise the documented failure modes against a
  * mock provider whose error shapes mirror what `gh-exec` produces in
  * production:
  *
@@ -126,7 +124,6 @@ test('cascadeCompletion resilience (Story #1817)', async (t) => {
         retryLines.length >= 2,
         `expected retry warn lines; got ${JSON.stringify(captured)}`,
       );
-      // stderr must be surfaced — the legacy log swallowed it.
       assert.ok(
         retryLines.some((c) => /secondary rate limit/i.test(c.message)),
         'retry warn line must include stderr context',
@@ -238,14 +235,11 @@ test('cascadeCompletion resilience (Story #1817)', async (t) => {
         cascadeParentState(provider, 101),
       ]);
 
-      // Exactly one transition must have run end-to-end.
       assert.equal(
         transitions.length,
         1,
         `expected exactly one parent transition; got ${transitions.length}`,
       );
-      // One winner reports cascadedTo=[41]; the other short-circuits with
-      // cascadedTo=[].
       const winners = [r1, r2].filter((r) => r.cascadedTo.includes(41));
       const noops = [r1, r2].filter((r) => r.cascadedTo.length === 0);
       assert.equal(winners.length, 1, 'exactly one cascade must win');

@@ -1,4 +1,3 @@
-// tests/scripts/update-ticket-state.test.js
 /**
  * Unit tests for the sanctioned label-mutation CLI's decision body,
  * `runUpdateTicketState`: argument validation, the remove-label-only path

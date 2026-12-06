@@ -1,6 +1,4 @@
 /**
- * tests/wave-runner/live-probe.test.js — Stories #4594, #4601.
- *
  * Probe mode exists to delete hand-maintained accounting from the `/mandrel-deliver`
  * beat: the host LLM used to re-seed `--done` and count `--in-flight` by
  * following prose, and every one of those transcriptions was a chance to
@@ -16,16 +14,8 @@
  *   3. `epilogueDue` is true exactly when every listed Story is done.
  *   4. Probe mode feeds the SAME cycle (2) / wedge (3) exits as flag mode —
  *      one kernel, two adapters.
- *
- * Story #4601 pins the two live states probe mode classified incompletely,
- * both of which presented as an ordinary "waiting" beat:
- *
  *   5. A **dispatched-but-unlabelled** Story holds its slot and is not handed
- *      back. There is a window between the host spawning a sub-agent and that
- *      agent publishing `agent::executing` (Story #4620 shrank it by flipping
- *      before the install rather than after, but it is non-zero), so every
- *      test here that sets the label explicitly was skipping the window where
- *      the bug lives.
+ *      back.
  *   6. An **`agent::blocked`** Story ends the loop (exit 4) instead of being
  *      polled forever.
  */
@@ -101,7 +91,6 @@ function issue(
   };
 }
 
-/** Run a probe-mode tick against a stubbed provider — no network, no config. */
 function tick(issues, { ids, native, concurrency, dispatched, self } = {}) {
   const provider = stubProvider(issues, { native });
   return runProbedStoriesWaveTick({
@@ -430,10 +419,6 @@ describe('runProbedStoriesWaveTick — the flag-free beat', () => {
   });
 
   it('exits 4 and names the Story when one carries agent::blocked', async () => {
-    // Before Story #4601 this was exit 0 / ready: [] / wedged: null forever:
-    // blocked is neither done nor ready nor in-flight, and detectWedge drops a
-    // Story with no unmet blockers. /mandrel-deliver read that as "waiting" and polled
-    // a state no beat could ever change.
     const { envelope, exitCode } = await tick({
       101: issue(101, { labels: ['agent::blocked'] }),
       102: issue(102, { blockedBy: 101 }),
@@ -739,7 +724,6 @@ describe('probeLiveState — foreign-lease withholding (Story #4620)', () => {
       warn: (m) => warnings.push(m),
     });
 
-    // No assignee-based withholding: the node stays ready and nothing is held.
     assert.equal(nodes[0].labels.includes('agent::executing'), false);
     assert.deepEqual(foreignHeld, []);
     assert.equal(
@@ -757,17 +741,12 @@ describe('probeLiveState — foreign-lease withholding (Story #4620)', () => {
       { self: 'dsj1984' },
     );
 
-    // Only #102 is dispatchable; #101 is withheld and reported.
     assert.deepEqual(envelope.ready, [102]);
     assert.deepEqual(envelope.foreignHeld, [{ id: 101, holder: 'bob' }]);
     assert.match(envelope.foreignHeldReason, /#101 held by @bob/);
     assert.equal(exitCode, 0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4950 — the probe surfaces the in-flight Stories' RECORDS, not a count
-// ---------------------------------------------------------------------------
 
 describe('probeLiveState — inFlightRecords feed the footprint reservation', () => {
   it('returns the full record for every Story occupying a slot', async () => {
@@ -969,7 +948,6 @@ describe('probeLiveState — cross-session overlap advisory (Story #5488)', () =
     };
   }
 
-  /** Probe-mode tick whose provider also answers the one labelled list query. */
   async function crossTick(issues, listing, { ids } = {}) {
     const provider = {
       ...stubProvider(issues),
@@ -1121,7 +1099,6 @@ describe('probeLiveState — cross-session overlap advisory (Story #5488)', () =
   });
 });
 
-/** Closed-but-not-done Stories are listed on `confirm`, never gated. */
 describe('probe-mode tick — confirm[] for closed Stories missing agent::done (Story #5705)', () => {
   it('lists a closed Story without agent::done and excludes superseded closes', async () => {
     const { envelope } = await tick({

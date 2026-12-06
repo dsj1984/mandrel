@@ -1,12 +1,11 @@
 /**
- * Story #4578 — an `agent::blocked` transition MUST leave a `friction`
+ * An `agent::blocked` transition MUST leave a `friction`
  * record in the Story's signals stream.
  *
  * `agent::blocked` is the single runtime HITL pause point, and
  * `transitionTicketState` is its canonical mutator — so this one hook is
  * what makes a parked worker visible to the retro regardless of which path
- * parked it. Before this, a block was only ever a *label*: a run could park
- * a worker and still produce a zero-signal roll-up.
+ * parked it.
  *
  * The emit MUST also be unable to break the transition it observes
  * (`signals-writer.js`'s best-effort contract; `docs/patterns.md` friction
@@ -109,7 +108,6 @@ describe('agent::blocked → friction signal (Story #4578)', () => {
       _makeColumnSync: noopColumnSync,
     });
 
-    // The transition — the thing that actually matters — is unharmed.
     assert.equal(provider.updates.length, 1);
     assert.deepEqual(provider.updates[0].mutations.labels.add, [
       STATE_LABELS.BLOCKED,

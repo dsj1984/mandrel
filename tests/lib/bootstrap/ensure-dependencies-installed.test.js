@@ -1,4 +1,3 @@
-// tests/lib/bootstrap/ensure-dependencies-installed.test.js
 /**
  * Unit tests for the bootstrap step that installs a consumer's dependencies.
  *
@@ -6,10 +5,6 @@
  * manager to spawn, and whether a non-zero exit is fatal. All four outcomes
  * are pinned here against injected `fsImpl` / `spawnImpl` seams
  * (testing-standards § Unit) — no install is ever run.
- *
- * It previously had no test of its own and was covered only incidentally by
- * the suite of an unrelated module that Story #5114 deleted; this file makes
- * that coverage explicit rather than borrowed.
  */
 
 import assert from 'node:assert/strict';

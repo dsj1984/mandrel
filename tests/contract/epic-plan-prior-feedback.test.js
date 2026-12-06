@@ -1,13 +1,4 @@
 /**
- * tests/contract/epic-plan-prior-feedback.test.js — Story #2554
- *
- * Contract: `epic-plan-spec.js --emit-context` (via `buildAuthoringContext`)
- * MUST attach a `priorFeedback` key to the planner-context envelope with the
- * canonical `{ frameworkGaps, consumerImprovements, fetchedAt, errors }`
- * shape. The fetcher runs against the configured GitHub owner/repo and
- * tolerates the absence of `gh`/network — every failure mode lands in
- * `errors[]` and never throws.
- *
  * The test stubs the provider (so no GitHub round-trip occurs for the Epic)
  * and exercises the real fetcher path; on a CI/dev box without `gh`
  * configured, the fetcher returns empty arrays and one or more strings in
@@ -83,7 +74,6 @@ describe('epic-plan-spec --emit-context: priorFeedback envelope contract', () =>
 
   it('emits empty arrays and a populated errors[] when github config is missing (no throw)', async () => {
     const provider = makeProvider();
-    // Omit github → fetcher reports missing-owner/missing-repo into errors[].
     const ctx = await buildAuthoringContext(1, provider, {}, {});
 
     const pf = ctx.priorFeedback;

@@ -1,5 +1,5 @@
 /**
- * Pins the anti-thrashing "attack the premise" wording (Story #5898) in the
+ * Pins the anti-thrashing "attack the premise" wording in the
  * spine, the on-demand procedure, and every role-agent shared prefix.
  */
 

@@ -1,18 +1,3 @@
-/**
- * Unit tests for the shared JSON-findings parser.
- *
- * Story #4074 — the CC-30 `parseProviderFindings` body was decomposed
- * into three pure helpers. These tests pin each helper independently
- * plus the collapsed orchestration body:
- *   - unwrapEnvelope: bare array, {findings}, {result}, {data}, and the
- *     {result:{findings}} double-envelope; non-array passthrough.
- *   - coerceString: trims, rejects blank/whitespace, rejects non-strings.
- *   - buildFinding: title/body required, `message` body alias, category
- *     default vs. present, conditional file/line inclusion, null on junk.
- *   - parseProviderFindings: empty stdout, invalid JSON throw, end-to-end
- *     shape preservation across the helpers.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -25,8 +10,6 @@ import {
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/parse-findings.js';
 
 const identitySeverity = (raw) => (typeof raw === 'string' ? raw : 'unknown');
-
-// --- unwrapEnvelope -------------------------------------------------------
 
 test('unwrapEnvelope: bare array passes through unchanged', () => {
   const arr = [{ title: 'A' }];
@@ -65,8 +48,6 @@ test('unwrapEnvelope: non-array, non-envelope value returned as-is', () => {
   assert.equal(unwrapEnvelope(42), 42);
 });
 
-// --- coerceString ---------------------------------------------------------
-
 test('coerceString: returns trimmed string for non-empty input', () => {
   assert.equal(coerceString('  hello  '), 'hello');
   assert.equal(coerceString('x'), 'x');
@@ -85,8 +66,6 @@ test('coerceString: non-string inputs → null', () => {
   assert.equal(coerceString({}), null);
   assert.equal(coerceString(['a']), null);
 });
-
-// --- buildFinding ---------------------------------------------------------
 
 const opts = { mapSeverity: identitySeverity };
 
@@ -226,8 +205,6 @@ test('buildFinding: a malformed claim is dropped, never kept for grounding', () 
   );
   assert.deepEqual(kept.claim, { kind: 'path-absent', path: 'x.sql' });
 });
-
-// --- parseProviderFindings (orchestration body) ---------------------------
 
 const parseOpts = {
   errorPrefix: 'Failed to parse /test stdout',

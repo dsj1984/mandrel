@@ -15,16 +15,6 @@ import {
 } from '../.agents/scripts/lib/dead-exports-knip.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
-/**
- * Unit coverage for the advisory dead-export ratchet.
- *
- * Modeled on the sibling `check-crap*.test.js` files: exercise the pure
- * helpers (`diffRows`, `extractRowsFromKnip`, `parseArgv`, `renderDiff`)
- * directly, then drive `runCli` end-to-end with stubbed knip output and a
- * fixture baseline. The diff helper is the canonical surface called out in
- * the Task AC; the added/removed branches are both covered here.
- */
-
 test('parseArgv: returns defaults when no flags supplied', () => {
   const out = parseArgv([]);
   assert.equal(out.baselinePath, null);
@@ -73,8 +63,6 @@ test('loadBaseline: returns null on malformed JSON', () => {
   assert.equal(loadBaseline(file), null);
 });
 
-// Story #5001 — whole-file death.
-//
 // Mapping only `issues[].exports[]` made the ratchet structurally blind to a
 // module losing its last importer: knip reports that once under the `files`
 // category and suppresses the module's per-export rows, so an export-only
@@ -324,7 +312,6 @@ test('runCli: exits 1 and includes exitCode in JSON envelope when added exports 
     stdout: stdout.stream,
     stderr: stderr.stream,
   });
-  // Ratchet-down gate: added exports cause exit 1.
   assert.equal(exit, 1);
   const envelope = JSON.parse(stdout.text());
   assert.deepEqual(envelope.added, [{ file: 'c.js', symbol: 'baz' }]);
@@ -401,7 +388,6 @@ test('runCli: human output prints + and - lines for drift and gate-fail marker',
     stdout: stdout.stream,
     stderr: stderr.stream,
   });
-  // Added exports → gate fail → exit 1.
   assert.equal(exit, 1);
   const out = stdout.text();
   assert.match(out, /\+ c\.js: baz/);
@@ -439,11 +425,10 @@ test('runCli: exits 1 when baseline is missing and current rows are non-empty', 
 });
 
 test('runCli: a newly dead file fails the gate (whole-file ratchet)', async () => {
-  // AC-4 — the regression this Story exists to prevent. A file under
+  // A file under
   // `.agents/scripts/lib` that nothing imports arrives from knip as a
   // files-category issue with an EMPTY `exports` array (knip suppresses
-  // per-export rows for an unused file). Before Story #5001 that produced
-  // zero rows and the gate stayed green.
+  // per-export rows for an unused file).
   const tmp = makeTempDir('dead-exports-wholefile-');
   const baselinePath = path.join(tmp, 'baseline.json');
   fs.writeFileSync(
@@ -538,8 +523,6 @@ test('runCli: a knip spawn failure fails the gate closed (exit 2)', async () => 
   );
 });
 
-// Story #4575 — the production-mode (test-only-importer discount) pass.
-//
 // Default mode treats `tests/**` as knip entry points, so an export whose only
 // remaining importer is a test reads as "used" and stays invisible. Production
 // mode drops the test entries, surfacing exports that no production code
@@ -547,8 +530,6 @@ test('runCli: a knip spawn failure fails the gate closed (exit 2)', async () => 
 // gate keeps its meaning and the production gate can carry its own (larger)
 // starting set.
 
-// Story #5001 — the knip entry configuration.
-//
 // A blanket `.agents/scripts/*.js!` entry glob declared every top-level CLI
 // live by construction, so knip could never report one as unreachable however
 // long nothing had invoked it. The entry set is now an explicit list; these
@@ -794,14 +775,13 @@ test('runCli: --production labels its human output distinctly', async () => {
   assert.match(stdout.text(), /dead-exports:production/);
 });
 
-// Story #5736 — a knip failure of any kind fails the gate closed (exit 2)
+// A knip failure of any kind fails the gate closed (exit 2)
 // instead of reporting a green run with zero rows. The fake runners below
 // stand in for `spawnSync` *inside* the child-exec wrapper, so they see the
 // real options (including `maxBuffer`) the wrapper passes.
 
 const MIB = 1024 * 1024;
 
-/** A baseline + cwd for a real-`runKnip` CLI run with an injected spawn. */
 function knipCliFixture() {
   const tmp = makeTempDir('dead-exports-knip-fail-');
   const baselinePath = path.join(tmp, 'baseline.json');
@@ -812,7 +792,6 @@ function knipCliFixture() {
   return { tmp, baselinePath };
 }
 
-/** Drive `runCli --json` through the real `runKnip` with a fake spawn. */
 async function runJsonWithSpawn(spawn) {
   const { tmp, baselinePath } = knipCliFixture();
   const stdout = captureStream();

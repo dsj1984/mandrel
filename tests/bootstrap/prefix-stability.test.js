@@ -1,7 +1,4 @@
 /**
- * tests/bootstrap/prefix-stability.test.js — no volatile bytes ahead of the
- * stable closure (Story #4708, AC-6).
- *
  * Prompt-cache is keyed on the exact byte prefix of the assembled context:
  * one early dynamic byte (a timestamp, a run id, a generated-at banner)
  * invalidates the cache for everything after it, every turn, in every
@@ -29,7 +26,6 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-/** The files that make up the always-on @-closure a session boots on. */
 const CLOSURE_FILES = [
   'AGENTS.md',
   '.agents/instructions.md',
@@ -37,10 +33,6 @@ const CLOSURE_FILES = [
   '.agents/rules/git-conventions.md',
 ];
 
-/**
- * Volatile-content signatures. Each entry names the class so a failure
- * message says what leaked, not just where.
- */
 const VOLATILE_PATTERNS = [
   { name: 'ISO datetime', re: /\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/ },
   { name: 'generated-at banner', re: /generated (?:at|on)[:\s]+\d/i },

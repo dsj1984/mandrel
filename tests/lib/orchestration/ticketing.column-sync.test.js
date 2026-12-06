@@ -6,11 +6,8 @@ import { transitionTicketState } from '../../../.agents/scripts/lib/orchestratio
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 /**
- * Story #2548 — `transitionTicketState` MUST mirror every label flip
- * onto the Projects v2 Status column via `ColumnSync`. Prior to this
- * Story the sync was only wired from the epic-runner against the Epic
- * ticket; Stories and Tasks never had their `agent::executing` /
- * `agent::blocked` flips reflected on the board.
+ * `transitionTicketState` MUST mirror every label flip
+ * onto the Projects v2 Status column via `ColumnSync`.
  *
  * These tests pump a fake provider's `graphql` calls and assert (a) the
  * happy path issues exactly one `updateProjectV2ItemFieldValue` with the
@@ -96,7 +93,7 @@ function buildFakeProvider({ throwOnMutation = false } = {}) {
 }
 
 describe('transitionTicketState — Projects v2 Status column sync', () => {
-  // Isolate the on-disk project-meta cache (issue #4555). The ColumnSync
+  // Isolate the on-disk project-meta cache. The ColumnSync
   // driven here reads and WRITES `<tempRoot>/cache/project-meta.json`, and a
   // relative tempRoot anchors to the MAIN checkout — so with no config this
   // suite wrote its `acme/42` fixture ids (`PROJ`/`FIELD`) into the cache real
@@ -170,8 +167,6 @@ describe('transitionTicketState — Projects v2 Status column sync', () => {
       'column-sync errors must be swallowed',
     );
 
-    // The label flip still landed via provider.updateTicket regardless
-    // of the column-sync failure.
     assert.ok(
       provider._labels.includes('agent::executing'),
       'label flip survives graphql failure',

@@ -1,6 +1,4 @@
 /**
- * bootstrap-picker-resolver.test — Story #3374
- *
  * Pins the selection substrate for live pickers:
  *
  *   1. `gh-list` providers (`listRepos` / `listProjects`) — shell out via an
@@ -50,10 +48,6 @@ function baseCtx(overrides = {}) {
     output: overrides.output ?? { write: () => {} },
   };
 }
-
-// ---------------------------------------------------------------------------
-// gh-list providers
-// ---------------------------------------------------------------------------
 
 describe('listRepos', () => {
   it('maps nameWithOwner out of the JSON array on success', () => {
@@ -150,10 +144,6 @@ describe('listProjects', () => {
     assert.deepEqual(listProjects({ runner: okRunner('[]') }), []);
   });
 });
-
-// ---------------------------------------------------------------------------
-// resolveFromPicker
-// ---------------------------------------------------------------------------
 
 describe('resolveFromPicker', () => {
   it('is wired into RESOLVERS after resolveFromSilent and before resolveInteractive', () => {

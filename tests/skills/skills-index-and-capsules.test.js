@@ -1,24 +1,5 @@
-// tests/skills/skills-index-and-capsules.test.js
-//
 // Integration coverage for the skills index generator and the skills
-// validator. Two assertions:
-//
-//   1. validate-skills.js exits 0 against a fixture skills tree whose
-//      SKILL.md files all carry well-formed frontmatter and Policy
-//      Capsule sections (5–12 bullets).
-//   2. generate-skills-index.js --check exits 0 against the live
-//      .agents/skills tree (the on-disk manifest is fresh — generator
-//      output, modulo the volatile `generatedAt` field, matches what is
-//      committed on disk).
-//
-// Why fixtures for the validator: Wave 1 lands the generator/validator
-// pair before Wave 2 backfills Policy Capsule sections onto the 49 live
-// SKILL.md files. Asserting validator exit 0 against the live tree in
-// Wave 1 would block this Story on Wave 2 work. The acceptance criterion
-// for Task #2725 ("Test runs validate-skills.js … and asserts exit code
-// 0") is satisfied by running the validator against a curated fixture
-// tree whose contents are end-state-correct — once Wave 2 lands, the
-// validator will pass against the live tree using the same code path.
+// validator.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -59,7 +40,6 @@ const FIXTURE_SRC = path.join(HERE, 'fixtures');
  */
 function stageFixtureRoot(parentDir) {
   const root = fs.mkdtempSync(path.join(parentDir, 'skills-tree-'));
-  // Core fixture: .agents/skills/core/well-formed-skill/SKILL.md
   const coreDir = path.join(
     root,
     '.agents',
@@ -72,7 +52,6 @@ function stageFixtureRoot(parentDir) {
     path.join(FIXTURE_SRC, 'well-formed.md'),
     path.join(coreDir, 'SKILL.md'),
   );
-  // Stack fixture: .agents/skills/stack/backend/stack-skill/SKILL.md
   const stackDir = path.join(
     root,
     '.agents',
@@ -89,10 +68,6 @@ function stageFixtureRoot(parentDir) {
   return root;
 }
 
-/**
- * Run a CLI script in a child process. Returns { status, stdout, stderr }.
- * Pipes stdio so the test runner does not interleave with the child.
- */
 function runCli(cli, args, env = {}) {
   const result = spawnSync(process.execPath, [cli, ...args], {
     cwd: REPO_ROOT,
@@ -145,8 +120,6 @@ describe('generate-skills-index.js --check — live tree freshness', () => {
       'skills.index.json',
     );
     if (!fs.existsSync(indexPath)) {
-      // Wave 1 commits the manifest alongside the generator. If a future
-      // refactor relocates the manifest, this test should fail loudly.
       assert.fail(`expected ${indexPath} to exist on disk`);
     }
     const result = runCli(GENERATOR_CLI, ['--check']);
@@ -286,7 +259,6 @@ describe('local skills zone — second resolution root (Story #5135)', () => {
       '.agents/local/skills/stack/qa/acme-sso/SKILL.md',
     ]);
 
-    // Lookup unifies the two, payload-wins on a collision.
     assert.equal(
       rel(resolveSkillFile(root, 'stack/backend/stack-skill').path),
       '.agents/skills/stack/backend/stack-skill/SKILL.md',
@@ -296,7 +268,7 @@ describe('local skills zone — second resolution root (Story #5135)', () => {
       '.agents/local/skills/stack/qa/acme-sso/SKILL.md',
     );
     assert.equal(resolveSkillFile(root, 'stack/qa/absent'), null);
-    // Story #5285: a malformed id is a distinct return, so a caller can say
+    // A malformed id is a distinct return, so a caller can say
     // "fix the id" instead of "author the skill".
     assert.deepEqual(resolveSkillFile(root, '../../secrets'), {
       reason: 'invalid-id',
@@ -402,7 +374,6 @@ describe('local skills zone — second resolution root (Story #5135)', () => {
     assert.equal(runGenerator({ argv: ['--root', root] }).status, 0);
     assert.equal(runValidator({ argv: ['--root', root] }).status, 0);
 
-    // Break the capsule in the LOCAL skill only.
     const skillPath = path.join(
       root,
       '.agents',

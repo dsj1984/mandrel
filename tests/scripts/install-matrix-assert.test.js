@@ -1,19 +1,8 @@
 /**
- * install-matrix-assert.test — Story #3472 (Feature #3464, Epic #3436).
- *
  * Unit-tests the golden-path install assertions that
  * `.github/workflows/install-matrix.yml` runs in every matrix leg. Each check
  * is driven through the script's injectable seams (`fs`, `write`, `writeErr`)
  * so no real filesystem is touched — an in-memory volume (memfs) stands in.
- *
- * Coverage contract:
- *   - parseArgs: flag/value forms, repeated --check, default check set
- *   - checkMaterialized: pass when instructions.md present, fail when absent
- *   - checkManifestClean: pass for a clean manifest (framework pkg allowed),
- *     fail when a framework runtime dep leaked into the consumer manifest
- *   - checkDoctorReady: pass on the "✅  Ready" marker, fail without it,
- *     fail when --doctor-output is missing
- *   - runAssertions: aggregate ok, missing --consumer guard, per-check report
  */
 
 import assert from 'node:assert/strict';
@@ -30,8 +19,6 @@ import {
 } from '../../scripts/install-matrix-assert.js';
 
 /**
- * Build an in-memory fs from a path→content map.
- *
  * @param {Record<string, string>} files
  * @returns {import('node:fs')}
  */
@@ -39,10 +26,6 @@ function makeFs(files) {
   const vol = Volume.fromJSON(files);
   return /** @type {import('node:fs')} */ (createFsFromVolume(vol));
 }
-
-// ---------------------------------------------------------------------------
-// parseArgs
-// ---------------------------------------------------------------------------
 
 describe('parseArgs', () => {
   it('parses --flag value form', () => {
@@ -84,10 +67,6 @@ describe('parseArgs', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// checkMaterialized
-// ---------------------------------------------------------------------------
-
 describe('checkMaterialized', () => {
   it('passes when .agents/instructions.md exists', () => {
     const fs = makeFs({ '/c/.agents/instructions.md': '# hi' });
@@ -103,10 +82,6 @@ describe('checkMaterialized', () => {
     assert.match(r.detail, /did not materialize/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// checkManifestClean
-// ---------------------------------------------------------------------------
 
 describe('checkManifestClean', () => {
   it('passes when only the framework package and own deps are declared', () => {
@@ -182,10 +157,6 @@ describe('checkManifestClean', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// checkDoctorReady
-// ---------------------------------------------------------------------------
-
 describe('checkDoctorReady', () => {
   it('passes when the ready marker is present', () => {
     const fs = makeFs({
@@ -219,10 +190,6 @@ describe('checkDoctorReady', () => {
     assert.match(r.detail, /could not read doctor output/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// runAssertions
-// ---------------------------------------------------------------------------
 
 describe('runAssertions', () => {
   it('returns ok when every requested check passes', () => {

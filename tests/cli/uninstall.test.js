@@ -1,4 +1,3 @@
-// tests/cli/uninstall.test.js
 /**
  * Unit tests for lib/cli/uninstall.js — the `mandrel uninstall` subcommand.
  *
@@ -10,14 +9,6 @@
  * (created in beforeEach, removed in afterEach) — no network, no shared
  * state — so this is a unit test of the reversal logic per
  * testing-standards.md.
- *
- * Acceptance contract (Story #3525):
- *   1. node --test tests/cli/uninstall.test.js exits 0
- *   2. uninstall removes install-added npm scripts, the pre-commit hook,
- *      the CLAUDE.md import block, and the generated slash-command files
- *   3. a CLAUDE.md / agentrc key / settings hook present before install is
- *      left intact after uninstall
- *   4. GitHub-side settings are untouched unless --include-github is passed
  */
 
 import assert from 'node:assert/strict';
@@ -51,10 +42,6 @@ import uninstall, {
   runUninstall,
 } from '../../lib/cli/uninstall.js';
 
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
-
 let tmpRoot;
 
 function writeJson(p, obj) {
@@ -66,7 +53,6 @@ function readJson(p) {
   return JSON.parse(fs.readFileSync(p, 'utf8'));
 }
 
-/** The full set of reversible local-file ledger entries the install records. */
 function reversibleEntries() {
   return [
     {
@@ -104,7 +90,7 @@ function reversibleEntries() {
       target: '.agentrc.json',
       action: 'create',
       reversible: true,
-      // Schema v2 (Story #3895): the live `agentrc` phase outcome. A fresh
+      // Schema v2: the live `agentrc` phase outcome. A fresh
       // install seeds the file from the starter → `seeded`, which is the only
       // outcome that authorizes deletion on uninstall.
       executedAction: 'seeded',
@@ -118,7 +104,6 @@ function reversibleEntries() {
   ];
 }
 
-/** The irreversible github-admin entries the install records. */
 function githubEntries() {
   return [
     {
@@ -154,10 +139,6 @@ function writeLedger(
   });
 }
 
-/**
- * Materialize a fresh-install tree (no pre-existing user content): every file
- * is exactly what the bootstrap would author from nothing.
- */
 function seedFreshInstall(root) {
   fs.mkdirSync(root, { recursive: true });
   fs.writeFileSync(
@@ -247,10 +228,6 @@ afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// Module shape
-// ---------------------------------------------------------------------------
-
 describe('uninstall module exports', () => {
   it('exports runUninstall and planUninstall as named exports', () => {
     assert.equal(typeof runUninstall, 'function');
@@ -261,10 +238,6 @@ describe('uninstall module exports', () => {
     assert.equal(typeof uninstall, 'function');
   });
 });
-
-// ---------------------------------------------------------------------------
-// planUninstall — pure partitioning over the ledger
-// ---------------------------------------------------------------------------
 
 describe('planUninstall', () => {
   it('dedupes file targets and routes irreversible entries to manual', () => {
@@ -292,10 +265,6 @@ describe('planUninstall', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC2 — fresh install reversal
-// ---------------------------------------------------------------------------
-
 describe('runUninstall — fresh install (AC2)', () => {
   it('removes npm scripts, pre-commit hook, CLAUDE.md import, and slash commands', () => {
     seedFreshInstall(tmpRoot);
@@ -310,9 +279,7 @@ describe('runUninstall — fresh install (AC2)', () => {
     assert.equal(cap.exitCode, 0);
     assert.equal(result.ledgerFound, true);
 
-    // CLAUDE.md was install-authored (only the framework block) → removed.
     assert.equal(fs.existsSync(path.join(tmpRoot, 'CLAUDE.md')), false);
-    // Generated plugin command surface is gone.
     assert.equal(
       fs.existsSync(path.join(tmpRoot, '.claude', 'plugins', 'mandrel')),
       false,
@@ -321,23 +288,18 @@ describe('runUninstall — fresh install (AC2)', () => {
       fs.existsSync(path.join(tmpRoot, '.claude', '.claude-plugin')),
       false,
     );
-    // Install-authored settings.json (only the sync hook) is removed.
     assert.equal(
       fs.existsSync(path.join(tmpRoot, '.claude', 'settings.json')),
       false,
     );
-    // pre-commit hook (framework-only) is removed.
     assert.equal(
       fs.existsSync(path.join(tmpRoot, '.husky', 'pre-commit')),
       false,
     );
-    // package.json framework scripts are gone.
     const pkg = readJson(path.join(tmpRoot, 'package.json'));
     assert.equal(pkg.scripts, undefined);
-    assert.equal(pkg.name, 'fresh'); // operator fields preserved
-    // Install-created .agentrc.json is removed.
+    assert.equal(pkg.name, 'fresh');
     assert.equal(fs.existsSync(path.join(tmpRoot, '.agentrc.json')), false);
-    // The ledger itself is removed so a re-run is a no-op.
     assert.equal(fs.existsSync(ledgerPath(tmpRoot)), false);
   });
 
@@ -351,10 +313,6 @@ describe('runUninstall — fresh install (AC2)', () => {
     assert.match(cap.text, /No install ledger found/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// AC3 — pre-existing user content is preserved
-// ---------------------------------------------------------------------------
 
 describe('runUninstall — preserves pre-existing content (AC3)', () => {
   it('keeps an operator CLAUDE.md, strips only the framework import block', () => {
@@ -470,9 +428,9 @@ describe('runUninstall — preserves pre-existing content (AC3)', () => {
 
     const pkg = readJson(path.join(tmpRoot, 'package.json'));
     assert.equal(pkg.scripts.test, 'vitest');
-    assert.equal(pkg.scripts.bootstrap, 'echo my-own-bootstrap'); // preserved
-    assert.equal(pkg.scripts['sync:commands'], undefined); // removed
-    assert.equal(pkg.scripts.prepare, 'husky'); // fragment stripped
+    assert.equal(pkg.scripts.bootstrap, 'echo my-own-bootstrap');
+    assert.equal(pkg.scripts['sync:commands'], undefined);
+    assert.equal(pkg.scripts.prepare, 'husky');
   });
 
   it('keeps an operator .gitignore line while removing framework entries', () => {
@@ -518,15 +476,8 @@ describe('runUninstall — preserves pre-existing content (AC3)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #3541 — heading-only / comment-only operator content is preserved
-// ---------------------------------------------------------------------------
-
 describe('runUninstall — heading-only and comment-only operator content (Story #3541)', () => {
   it('preserves a CLAUDE.md whose only non-framework content is markdown headings', () => {
-    // Operator wrote a CLAUDE.md that is nothing but headings before install.
-    // The install appended SYSTEM_PROMPT_BLOCK — uninstall must strip the block
-    // and keep the headings rather than deleting the file.
     fs.mkdirSync(tmpRoot, { recursive: true });
     const operatorHeadings = `# My Project\n\n## Architecture\n\n### Subsection\n\n${SYSTEM_PROMPT_BLOCK}`;
     fs.writeFileSync(path.join(tmpRoot, 'CLAUDE.md'), operatorHeadings, 'utf8');
@@ -536,7 +487,6 @@ describe('runUninstall — heading-only and comment-only operator content (Story
 
     runUninstall({ projectRoot: tmpRoot, write: () => {}, exit: () => {} });
 
-    // File must still exist (operator content preserved).
     assert.equal(
       fs.existsSync(path.join(tmpRoot, 'CLAUDE.md')),
       true,
@@ -553,7 +503,6 @@ describe('runUninstall — heading-only and comment-only operator content (Story
   });
 
   it('removes a CLAUDE.md that is byte-identical to the install-authored template', () => {
-    // The install created the file from nothing — uninstall should delete it.
     fs.mkdirSync(tmpRoot, { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, 'CLAUDE.md'),
@@ -574,9 +523,6 @@ describe('runUninstall — heading-only and comment-only operator content (Story
   });
 
   it('preserves a pre-commit hook whose only non-framework lines are shebang/comments', () => {
-    // Operator hook: shebang + a comment, no executable lines.  The install
-    // appended PRE_COMMIT_MARKER — uninstall must strip the line and keep the
-    // shebang/comment rather than deleting the file.
     fs.mkdirSync(path.join(tmpRoot, '.husky'), { recursive: true });
     const operatorHook = `#!/bin/sh\n# My project pre-commit notes\n${PRE_COMMIT_MARKER}\n`;
     fs.writeFileSync(
@@ -590,7 +536,6 @@ describe('runUninstall — heading-only and comment-only operator content (Story
 
     runUninstall({ projectRoot: tmpRoot, write: () => {}, exit: () => {} });
 
-    // File must still exist (operator content preserved).
     assert.equal(
       fs.existsSync(path.join(tmpRoot, '.husky', 'pre-commit')),
       true,
@@ -610,7 +555,6 @@ describe('runUninstall — heading-only and comment-only operator content (Story
   });
 
   it('removes a pre-commit hook that is byte-identical to the install-authored template', () => {
-    // The install created the file from nothing — uninstall should delete it.
     fs.mkdirSync(path.join(tmpRoot, '.husky'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.husky', 'pre-commit'),
@@ -631,13 +575,8 @@ describe('runUninstall — heading-only and comment-only operator content (Story
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #3542 — retain .mcp.json gitignore entry when .mcp.json exists
-// ---------------------------------------------------------------------------
-
 describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
   it('retains the .mcp.json ignore entry when a real .mcp.json is present', () => {
-    // Arrange: a .gitignore with both framework blocks and a real .mcp.json.
     fs.mkdirSync(tmpRoot, { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.gitignore'),
@@ -653,11 +592,9 @@ describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
       entries: [{ target: '.gitignore', reversible: true }],
     });
 
-    // Act
     const cap = makeCapture();
     runUninstall({ projectRoot: tmpRoot, write: cap.write, exit: cap.exit });
 
-    // Assert: commands entry removed, mcp entry kept
     const gi = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
     assert.equal(
       gi.includes('.claude/commands/'),
@@ -669,7 +606,6 @@ describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
   });
 
   it('reports the retention reason in the outcome detail', () => {
-    // Arrange
     fs.mkdirSync(tmpRoot, { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.gitignore'),
@@ -685,11 +621,9 @@ describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
       entries: [{ target: '.gitignore', reversible: true }],
     });
 
-    // Act
     const cap = makeCapture();
     runUninstall({ projectRoot: tmpRoot, write: cap.write, exit: cap.exit });
 
-    // Assert: outcome line mentions the retention
     assert.match(
       cap.text,
       /\.mcp\.json/,
@@ -699,7 +633,6 @@ describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
   });
 
   it('removes the .mcp.json ignore entry when no .mcp.json exists', () => {
-    // Arrange: framework blocks present, no real .mcp.json on disk.
     fs.mkdirSync(tmpRoot, { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.gitignore'),
@@ -710,10 +643,8 @@ describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
       entries: [{ target: '.gitignore', reversible: true }],
     });
 
-    // Act
     runUninstall({ projectRoot: tmpRoot, write: () => {}, exit: () => {} });
 
-    // Assert: both framework entries removed
     const gi = fs.readFileSync(path.join(tmpRoot, '.gitignore'), 'utf8');
     assert.equal(
       gi.includes('.claude/commands/'),
@@ -729,13 +660,8 @@ describe('runUninstall — .mcp.json gitignore retention (Story #3542)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #3543 — .agentrc.json reversal (contract mismatch fix)
-// ---------------------------------------------------------------------------
-
 describe('runUninstall — .agentrc.json reversal (Story #3543)', () => {
   it('removes an install-created .agentrc.json', () => {
-    // Arrange: bootstrap created .agentrc.json from nothing.
     fs.mkdirSync(tmpRoot, { recursive: true });
     writeJson(path.join(tmpRoot, '.agentrc.json'), {
       $schema: './.agents/schemas/agentrc.schema.json',
@@ -760,7 +686,6 @@ describe('runUninstall — .agentrc.json reversal (Story #3543)', () => {
   });
 
   it('reports skipped when .agentrc.json is absent (idempotent re-run)', () => {
-    // Arrange: ledger references .agentrc.json but the file is already gone.
     fs.mkdirSync(tmpRoot, { recursive: true });
     writeLedger(tmpRoot, {
       entries: [{ target: '.agentrc.json', reversible: true }],
@@ -784,21 +709,13 @@ describe('runUninstall — .agentrc.json reversal (Story #3543)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #3895 — uninstall preserves a pre-existing .agentrc.json (data loss)
-// ---------------------------------------------------------------------------
-//
 // The bootstrap records the live `agentrc` phase outcome in the ledger as
 // `executedAction` (schema v2). `seeded` means the install authored the file
 // from the starter; `already-present` means an operator-authored file was left
-// untouched. Uninstall must delete ONLY the `seeded` case — deleting an
-// `already-present` file is the data loss this Story closes.
-// ---------------------------------------------------------------------------
+// untouched. Uninstall must delete ONLY the `seeded` case.
 
 describe('runUninstall — preserves a pre-existing .agentrc.json (Story #3895)', () => {
   it('does NOT delete an .agentrc.json the install did not create (executedAction=already-present)', () => {
-    // Arrange: the operator hand-authored .agentrc.json before install; the
-    // bootstrap left it untouched and recorded `already-present`.
     fs.mkdirSync(tmpRoot, { recursive: true });
     const handAuthored = {
       $schema: './.agents/schemas/agentrc.schema.json',
@@ -819,7 +736,6 @@ describe('runUninstall — preserves a pre-existing .agentrc.json (Story #3895)'
     const cap = makeCapture();
     runUninstall({ projectRoot: tmpRoot, write: cap.write, exit: cap.exit });
 
-    // The pre-existing file MUST survive, byte-for-byte.
     assert.equal(cap.exitCode, 0);
     assert.equal(
       fs.existsSync(path.join(tmpRoot, '.agentrc.json')),
@@ -835,7 +751,6 @@ describe('runUninstall — preserves a pre-existing .agentrc.json (Story #3895)'
   });
 
   it('still removes an install-created .agentrc.json (executedAction=seeded)', () => {
-    // Arrange: a fresh install seeded the file from the starter.
     fs.mkdirSync(tmpRoot, { recursive: true });
     writeJson(path.join(tmpRoot, '.agentrc.json'), {
       $schema: './.agents/schemas/agentrc.schema.json',
@@ -901,10 +816,6 @@ describe('runUninstall — preserves a pre-existing .agentrc.json (Story #3895)'
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC4 — GitHub-side state untouched unless --include-github
-// ---------------------------------------------------------------------------
-
 describe('runUninstall — GitHub admin entries (AC4)', () => {
   it('surfaces github-admin entries as manual follow-ups, never acting on them', () => {
     seedFreshInstall(tmpRoot);
@@ -939,10 +850,6 @@ describe('runUninstall — GitHub admin entries (AC4)', () => {
     assert.match(cap.text, /reverse manually via the GitHub UI\/API/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Edge cases
-// ---------------------------------------------------------------------------
 
 describe('runUninstall — edge cases', () => {
   it('reports a benign no-op (exit 0) when no ledger exists', () => {
@@ -1035,13 +942,8 @@ describe('runUninstall — edge cases', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #3544 — per-target JSON.parse guard (corrupt operator file)
-// ---------------------------------------------------------------------------
-
 describe('runUninstall — corrupt target file guard (Story #3544)', () => {
   it('yields a skipped outcome (not an uncaught throw) when settings.json is invalid JSON', () => {
-    // Arrange: an operator-edited .claude/settings.json that is invalid JSON.
     fs.mkdirSync(path.join(tmpRoot, '.claude'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.claude', 'settings.json'),
@@ -1053,7 +955,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
     });
 
     const cap = makeCapture();
-    // Must not throw — the per-target guard must catch the JSON.parse error.
     let result;
     assert.doesNotThrow(() => {
       result = runUninstall({
@@ -1063,7 +964,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
       });
     });
 
-    // AC2: yields a skipped outcome rather than an uncaught throw
     assert.equal(cap.exitCode, 0);
     assert.match(cap.text, /skipped/);
     assert.match(cap.text, /unparseable/);
@@ -1071,7 +971,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
   });
 
   it('yields a skipped outcome (not an uncaught throw) when package.json is invalid JSON', () => {
-    // Arrange: an operator-edited package.json that is invalid JSON.
     fs.mkdirSync(tmpRoot, { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, 'package.json'),
@@ -1099,7 +998,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
   });
 
   it('continues reverting other targets after a corrupt file (AC3 — one bad file does not abort)', () => {
-    // Arrange: settings.json is corrupt; CLAUDE.md and .agentrc.json are valid.
     fs.mkdirSync(path.join(tmpRoot, '.claude'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.claude', 'settings.json'),
@@ -1125,8 +1023,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
     const cap = makeCapture();
     runUninstall({ projectRoot: tmpRoot, write: cap.write, exit: cap.exit });
 
-    // The corrupt settings.json is skipped, but CLAUDE.md and .agentrc.json
-    // are still reverted.
     assert.equal(cap.exitCode, 0);
     assert.equal(
       fs.existsSync(path.join(tmpRoot, 'CLAUDE.md')),
@@ -1138,13 +1034,11 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
       false,
       '.agentrc.json must be reverted even though settings.json was corrupt',
     );
-    // The corrupt target is reported as skipped.
     assert.match(cap.text, /skipped/);
     assert.match(cap.text, /unparseable/);
   });
 
   it('leaves the install ledger intact when a target is skipped due to parse error (AC4 — resume possible)', () => {
-    // Arrange: settings.json is corrupt; only this one entry in ledger.
     fs.mkdirSync(path.join(tmpRoot, '.claude'), { recursive: true });
     fs.writeFileSync(
       path.join(tmpRoot, '.claude', 'settings.json'),
@@ -1157,7 +1051,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
 
     runUninstall({ projectRoot: tmpRoot, write: () => {}, exit: () => {} });
 
-    // Ledger must still exist so operator can fix the file and re-run.
     assert.equal(
       fs.existsSync(ledgerPath(tmpRoot)),
       true,
@@ -1165,10 +1058,6 @@ describe('runUninstall — corrupt target file guard (Story #3544)', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #3545 — prepare-removal reporting: empty-after-strip and no-match
-// ---------------------------------------------------------------------------
 
 describe('runUninstall — guarded prepare and .claude/agents/ ignore (Story #5581)', () => {
   for (const [label, prepare] of [
@@ -1209,7 +1098,6 @@ describe('runUninstall — guarded prepare and .claude/agents/ ignore (Story #55
 describe('revertPackageJson — prepare-removal reporting (Story #3545)', () => {
   it('deletes the prepare key when stripping the fragment leaves an empty string', () => {
     // `prepare` is exactly ` && <sync>` — after strip + trim the value is "".
-    // The key must be deleted, not written as `"prepare": ""`.
     fs.mkdirSync(tmpRoot, { recursive: true });
     writeJson(path.join(tmpRoot, 'package.json'), {
       name: 'empty-prepare',
@@ -1224,7 +1112,6 @@ describe('revertPackageJson — prepare-removal reporting (Story #3545)', () => 
     runUninstall({ projectRoot: tmpRoot, write: () => {}, exit: () => {} });
 
     const pkg = readJson(path.join(tmpRoot, 'package.json'));
-    // The key must be absent (not set to "").
     assert.equal(
       pkg.scripts?.prepare,
       undefined,
@@ -1233,8 +1120,6 @@ describe('revertPackageJson — prepare-removal reporting (Story #3545)', () => 
   });
 
   it('does not report prepare as removed when the sync fragment is absent', () => {
-    // `prepare` is an operator value with no SYNC_COMMAND in it — uninstall
-    // must leave it completely intact and not list it in the removed scripts.
     fs.mkdirSync(tmpRoot, { recursive: true });
     writeJson(path.join(tmpRoot, 'package.json'), {
       name: 'no-sync-prepare',
@@ -1250,20 +1135,14 @@ describe('revertPackageJson — prepare-removal reporting (Story #3545)', () => 
     runUninstall({ projectRoot: tmpRoot, write: () => {}, exit: () => {} });
 
     const pkg = readJson(path.join(tmpRoot, 'package.json'));
-    // prepare must be untouched.
     assert.equal(
       pkg.scripts.prepare,
       'husky',
       'prepare must survive when it contains no sync fragment',
     );
-    // The framework sync:commands key was removed.
     assert.equal(pkg.scripts['sync:commands'], undefined);
   });
 });
-
-// ---------------------------------------------------------------------------
-// runUninstall — --dry-run (Story #4047 B6)
-// ---------------------------------------------------------------------------
 
 describe('runUninstall — --dry-run', () => {
   it('exits 0 in dry-run mode', () => {
@@ -1291,7 +1170,6 @@ describe('runUninstall — --dry-run', () => {
       exit: cap.exit,
       dryRun: true,
     });
-    // File must be unchanged
     const afterClaude = fs.readFileSync(
       path.join(tmpRoot, 'CLAUDE.md'),
       'utf8',
@@ -1327,7 +1205,6 @@ describe('runUninstall — --dry-run', () => {
       dryRun: true,
     });
     assert.match(cap.text, /dry run/i);
-    // Should show some file targets
     assert.match(cap.text, /CLAUDE\.md/);
   });
 
@@ -1343,10 +1220,6 @@ describe('runUninstall — --dry-run', () => {
     assert.equal(result.revertedCount, 0);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5410 — AGENTS.md is the wired entry doc
-// ---------------------------------------------------------------------------
 
 describe('runUninstall — AGENTS.md wiring (Story #5410)', () => {
   const run = () =>

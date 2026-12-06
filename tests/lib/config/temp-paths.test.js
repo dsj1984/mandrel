@@ -1,10 +1,3 @@
-/**
- * Unit tests for `lib/config/temp-paths.js` (Epic #1030 Story #1039 / Task
- * #1051). Covers the five named helpers, the missing-tempRoot fallback,
- * argument validation, and Windows-friendly `path.join` normalization
- * (no double-slashes regardless of how the operator wrote `tempRoot`).
- */
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -41,9 +34,9 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 const SEP = path.sep;
 
 // The shared test bootstrap sets MANDREL_TEST_TEMP_ROOT so stray writers land
-// in scratch (Story #4696). This suite verifies the *production* main-checkout
+// in scratch. This suite verifies the *production* main-checkout
 // anchoring, so it must run with the override cleared — otherwise every
-// relative-root assertion would resolve under scratch. Since Story #4711 the
+// relative-root assertion would resolve under scratch. The
 // test-context fallback would then re-arm scratch lazily, so the suite also
 // sets the explicit real-tree opt-out (it only computes paths, never writes).
 // Node runs each test file in its own process, so mutating the env here does
@@ -68,7 +61,7 @@ after(() => {
 
 /**
  * The directory helpers anchor a *relative* tempRoot to the main checkout
- * root (Story #3900). In the test process — which runs inside the repo
+ * root. In the test process — which runs inside the repo
  * working tree — `mainCheckoutRoot()` resolves to a real path, so the
  * expected directory is `<root>/<relative-suffix>`. Helper to build the
  * expected anchored path for a relative-tempRoot suffix.
@@ -191,8 +184,6 @@ describe('lib/config/temp-paths.js — artifact-name guards', () => {
 
 describe('lib/config/temp-paths.js — path.join semantics (Windows + POSIX)', () => {
   it('round-trips through path.join with no double-separators', () => {
-    // path.join collapses repeated separators; round-tripping the result
-    // through path.normalize should be a no-op.
     const cfg = { project: { paths: { tempRoot: 'temp' } } };
     const candidates = [
       runTempDir(1030, cfg),
@@ -249,9 +240,6 @@ describe('lib/config/temp-paths.js — path.join semantics (Windows + POSIX)', (
   });
 
   it('honours platform-native separators', () => {
-    // On Windows path.join produces backslashes; on POSIX it produces
-    // forward slashes. Either way the helper must use path.join — assert
-    // the exact separator that ships on the host.
     const dir = storyTempDir(1030, 1042);
     assert.ok(
       dir.includes(`run-1030${SEP}stories${SEP}story-1042`),
@@ -367,7 +355,7 @@ describe('lib/config/temp-paths.js — scratch tempRoot seam (Story #4696)', () 
   it('anchorTempRoot ignores an empty / relative override (would re-anchor to the repo)', () => {
     // An empty or relative override is treated as unset, so a relative root
     // falls through to main-checkout anchoring rather than the scratch join.
-    // (Real-tree opt-out set: without it the Story #4711 test-context
+    // (Real-tree opt-out set: without it the test-context
     // fallback would divert to lazy scratch instead of the main checkout.)
     const root = mainCheckoutRoot();
     const expected = root ? path.join(root, 'temp') : 'temp';
@@ -396,7 +384,7 @@ describe('lib/config/temp-paths.js — scratch tempRoot seam (Story #4696)', () 
   it('anchorTempRoot falls back to main-checkout anchoring when no override is set (opt-out)', () => {
     // With the override cleared and the real-tree opt-out set, a relative
     // root anchors to the real main checkout, not scratch. (Without the
-    // opt-out a node:test context now lazily arms scratch — Story #4711.)
+    // opt-out a node:test context now lazily arms scratch.)
     const resolved = anchorTempRoot('temp', {
       [TEST_ALLOW_REAL_TEMP_ENV]: '1',
     });
@@ -510,9 +498,6 @@ describe('lib/config/temp-paths.js — test-context arming fallback (Story #4711
 });
 
 /**
- * Byte sizes of every `.ndjson` stream file under `dir`.
- *
- * @param {string} dir
  * @returns {Map<string, number>}
  */
 function streamSizes(dir) {
@@ -540,12 +525,9 @@ function streamSizes(dir) {
  * Stream files under `dir` whose bytes appended since `sizesBefore` carry
  * `nonce`. Attributes a write to the fixture that stamped the nonce: the
  * shared checkout's streams are appended to by every concurrent delivery on
- * the host, so growth alone is not evidence of a leak (#5613).
+ * the host, so growth alone is not evidence of a leak.
  *
- * @param {string} dir
  * @param {Map<string, number>} sizesBefore
- * @param {string} nonce
- * @returns {string[]}
  */
 function streamsCarryingNonce(dir, sizesBefore, nonce) {
   const hits = [];
@@ -611,8 +593,7 @@ describe('lib/config/temp-paths.js — direct `node --test` appends zero bytes t
     const nonce = `leak-probe-${randomUUID()}`;
 
     // Fixture: resolves the standalone story-4428 signals path through the
-    // production helper and appends one line to it — exactly the measured
-    // #4711 bypass shape — printing the resolved path for the outer assert.
+    // production helper and appends one line to it — printing the resolved path for the outer assert.
     const tempPathsUrl = new URL(
       '../../../.agents/scripts/lib/config/temp-paths.js',
       import.meta.url,
@@ -638,8 +619,7 @@ describe('lib/config/temp-paths.js — direct `node --test` appends zero bytes t
     );
 
     try {
-      // Strip every arming/opt-out variable: this is the raw direct-run shape
-      // that measurably appended 12 fixture records pre-#4711.
+      // Strip every arming/opt-out variable: this is the raw direct-run shape.
       const env = { ...process.env };
       delete env[TEST_TEMP_ROOT_ENV];
       delete env[TEST_ALLOW_REAL_TEMP_ENV];

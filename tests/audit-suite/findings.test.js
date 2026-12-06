@@ -3,10 +3,6 @@ import test from 'node:test';
 
 import { aggregateBaselineDelta } from '../../.agents/scripts/lib/audit-suite/findings.js';
 
-// ---------------------------------------------------------------------------
-// aggregateBaselineDelta — Task #1920 (per-component rollup deltas)
-// ---------------------------------------------------------------------------
-
 test('aggregateBaselineDelta: unchanged baselines produce empty delta', () => {
   const env = { rollup: { '*': { lines: 90, branches: 80 } }, rows: [] };
   const delta = aggregateBaselineDelta({ before: env, after: env });
@@ -58,7 +54,7 @@ test('aggregateBaselineDelta: regression in one component does not pollute other
   const after = {
     rollup: {
       '*': { lines: 90 },
-      api: { lines: 80 }, // regressed
+      api: { lines: 80 },
       worker: { lines: 88 }, // unchanged
     },
   };

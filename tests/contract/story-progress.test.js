@@ -1,6 +1,5 @@
 /**
- * tests/contract/story-progress.test.js — the story-progress record contract
- * (Story #5553).
+ * tests/contract/story-progress.test.js — the story-progress record contract.
  *
  * Live tooling polls `<tempRoot>/orchestration/story-progress-<id>.json` to
  * see which handoff step or close phase a Story is in. This suite pins:

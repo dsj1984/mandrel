@@ -1,7 +1,4 @@
 /**
- * tests/lib/gate-scan-fast-path.test.js — the fast paths Story #5109 added to
- * the gate-scan pipeline, each pinned by the invariant that made it safe.
- *
  * Every optimisation here is a *cost* change, so each test asserts the
  * unchanged **result** rather than the improved number: a benchmark rots the
  * day the runner changes, whereas "the fast path and the slow path agree" is
@@ -63,7 +60,6 @@ const MI_WORKER_URL = pathToFileURL(
   path.join(REPO_ROOT, '.agents/scripts/lib/workers/maintainability-worker.js'),
 );
 
-/** The maintainability gate's resolved scope — the real one, not a fixture. */
 function realMaintainabilityScope() {
   const quality = getQuality(resolveConfig({ cwd: REPO_ROOT }));
   const mi = quality.maintainability;
@@ -73,7 +69,6 @@ function realMaintainabilityScope() {
   };
 }
 
-/** Every scorable source file under the gate's target dirs, ignore-globs off. */
 function allScopedFiles(targetDirs) {
   const files = [];
   for (const dir of targetDirs) {

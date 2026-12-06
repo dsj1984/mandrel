@@ -1,9 +1,6 @@
 /**
- * tests/check-pinned-override-notes.test.js — Story #5248.
- *
  * The `"//"` note on a pinned override is read at exactly one moment: when
- * someone is deciding whether bumping it is safe. It had drifted two bumps
- * behind the pin it describes, and nothing noticed. These tests pin the two
+ * someone is deciding whether bumping it is safe. These tests pin the two
  * claims the notes themselves make — the stated version is the version in
  * force, and the override range and the direct range move in lockstep.
  */
@@ -35,8 +32,7 @@ const pkgWith = ({ note, override, direct }) => ({
 // it serves. What matters is that a note quoting the range in force is never
 // scored — whatever OTHER versions it cites as history ("pulls js-yaml 4.1.1",
 // "declares an exact 5.2.1"), and whether or not the range in force carries a
-// prefix. An exact pin used to be invisible to the matcher entirely, which
-// exempted its note from the guarantee (Story #5281).
+// prefix.
 describe('range extraction, through the audit', () => {
   it('is satisfied by the range in force among versions cited as history', () => {
     assert.deepEqual(
@@ -190,8 +186,6 @@ describe('the committed package.json', () => {
     assert.deepEqual(auditPinnedOverrideNotes(pkg).findings, []);
   });
 
-  // The regression this Story was filed for: the note said ^4.2.0 while the
-  // pin had moved to ^4.3.2, and the lockstep claim was unenforced.
   it('keeps the js-yaml override and direct range in lockstep', () => {
     const pkg = JSON.parse(
       readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'),
@@ -202,8 +196,6 @@ describe('the committed package.json', () => {
     );
   });
 });
-
-// --- Story #5281: the shapes an npm-native overrides block actually carries ---
 
 describe('npm-native override shapes', () => {
   it('resolves a "$name" reference to the direct range it points at', () => {

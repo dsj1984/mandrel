@@ -1,20 +1,13 @@
-// tests/lib/orchestration/pr-watch-behind-recovery.test.js
 /**
  * BEHIND auto-recovery preservation test
- * — Story #2327, re-pointed by Story #5006, re-homed by Story #5024.
  *
  * The `pr-watch-with-update.js` CLI performs a fast-forward recovery when
  * every required check goes green AND the PR's `mergeStateStatus` is
  * `BEHIND`: it issues one `gh pr update-branch` call to merge the base into
  * the head, then re-polls the freshly-rebased commit's CI cycle. That flow
  * lives in `watchPrToTerminal`, and the decision inside it is now the shared
- * `applyBehindUpdate` (Story #5006) that the close-side merge wait also
+ * `applyBehindUpdate` that the close-side merge wait also
  * runs. This file pins the CLI-side call site of that shared helper.
- *
- * (This originally drove the flow through the `Watcher` listener's
- * classification log. Story #5006 deleted the listener — nothing emitted
- * `pr.created` at it — so the assertions read `watchPrToTerminal`'s returned
- * verdict, which is the surface the CLI has always consumed.)
  *
  * Acceptance contract:
  *   - Stubbed gh CLI returns `mergeStateStatus: BEHIND` on the first
@@ -87,8 +80,6 @@ describe('watchPrToTerminal — mergeStateStatus BEHIND auto-recovery', () => {
   it('issues exactly one gh pr update-branch between two view probes when first probe is BEHIND and second is CLEAN', async () => {
     const { calls, verdict } = await runWatch(['BEHIND', 'CLEAN']);
 
-    // Exactly one `gh pr update-branch` invocation, recorded between
-    // the two `gh pr view` probes.
     assert.equal(
       calls.filter((c) => c.cmd === 'gh pr update-branch').length,
       1,
@@ -101,8 +92,7 @@ describe('watchPrToTerminal — mergeStateStatus BEHIND auto-recovery', () => {
     );
 
     // Ordering invariant: the update-branch call must land between
-    // the two view probes. (Legacy parity: first view → BEHIND →
-    // update-branch → second view → CLEAN.)
+    // the two view probes.
     const cmdOrder = calls.map((c) => c.cmd);
     const firstView = cmdOrder.indexOf('gh pr view');
     const lastView = cmdOrder.lastIndexOf('gh pr view');

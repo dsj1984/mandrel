@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compare } from '../../../.agents/scripts/lib/baselines/kinds/maintainability.js';
 
-// ---------------------------------------------------------------------------
-// maintainability.compare.test.js — pure compare(head, base) for the MI kind
-// (Story #1961 / Task #1966). Higher MI is better.
-// ---------------------------------------------------------------------------
-
 describe('kinds/maintainability.compare()', () => {
   it('classifies a dropped MI as a regression', () => {
     const head = { rows: [{ path: 'src/a.js', mi: 60 }] };
@@ -41,10 +36,6 @@ describe('kinds/maintainability.compare()', () => {
   });
 
   it('low-MI new files (e.g. 22 vs implicit 100) are additions, not regressions', () => {
-    // Regression test for the specific Story #2012 scenario: a new file
-    // with an MI well below 100 used to surface as a -78 MI drop and
-    // breached any reasonable maintainability.tolerance. With the fix it
-    // lands in `additions` and the regression arm stays empty.
     const head = { rows: [{ path: 'lib/new.js', mi: 22 }] };
     const base = { rows: [] };
     const out = compare(head, base);

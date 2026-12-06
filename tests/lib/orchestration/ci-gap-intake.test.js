@@ -1,5 +1,5 @@
 /**
- * Story #5300 — the CI-gap intake filer.
+ * The CI-gap intake filer.
  *
  * These pin the four behaviours the prose-only predecessor could not have:
  * a closed verdict set, occurrence-accumulating dedup, an unroutable bucket
@@ -43,21 +43,18 @@ const DIGEST = Object.freeze({
 
 const CURRENT = Object.freeze({ owner: 'acme', repo: 'product' });
 
-/** Repos map with every bucket resolvable. */
 const REPOS_ALL = Object.freeze({
   consumer: CURRENT,
   framework: { owner: 'dsj1984', repo: 'mandrel' },
   platform: { owner: 'acme', repo: 'platform' },
 });
 
-/** Repos map with no platform bucket configured — the unroutable case. */
 const REPOS_NO_PLATFORM = Object.freeze({
   consumer: CURRENT,
   framework: { owner: 'dsj1984', repo: 'mandrel' },
   platform: null,
 });
 
-/** Ports that record calls and report success. */
 function makePorts({ hits = [], createResult, updateResult } = {}) {
   const calls = { search: [], create: [], update: [] };
   return {

@@ -84,7 +84,6 @@ describe('resolveProjectMeta', () => {
     assert.deepEqual(node, NODE);
     assert.equal(provider.calls.length, 3);
     assert.ok(provider.calls[2].query.includes('viewer {'));
-    // viewer rung carries no owner variable
     assert.equal(provider.calls[2].vars.owner, undefined);
     assert.equal(provider.calls[2].vars.number, 3);
   });

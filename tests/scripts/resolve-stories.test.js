@@ -1,6 +1,4 @@
 /**
- * tests/scripts/resolve-stories.test.js — Story #4540.
- *
  * `/mandrel-deliver` takes only Story ids; this resolver discovers the graph from
  * live state. Three of these tests pin defects a pre-mortem caught before
  * implementation — each would have shipped as a silent wedge or an
@@ -122,8 +120,8 @@ function storyBody({
 }
 
 // A deliverable Story carries a lifecycle label: `/mandrel-plan` applies one at the
-// end of planning, and the resolver now refuses a Story that has none (Story
-// #5281). The fixture carries `agent::ready` so every case below tests what it
+// end of planning, and the resolver refuses a Story that has none. The
+// fixture carries `agent::ready` so every case below tests what it
 // says it tests rather than the guard.
 function issue(over = {}) {
   return {
@@ -145,8 +143,6 @@ describe('toStoryRecord — an id-scoped fetch errors rather than filtering', ()
   });
 
   it('hard-errors on a non-Story instead of silently dropping it', () => {
-    // The label-scoped ancestor returned null here, which is right for
-    // incidental query noise and wrong when the operator NAMED this id:
     // dropping it yields a partial envelope that under-delivers silently.
     assert.throws(
       () => toStoryRecord(issue({ labels: [] }), 101),
@@ -260,7 +256,6 @@ describe('the resolver envelope composes with the scheduler adapter', () => {
 
 describe('nativeBlockedByNumbers — issue numbers, not database ids (run-breaker #2)', () => {
   it('emits the issue number when id and number differ', () => {
-    // The live shape observed on #4534 → #4530.
     const data = [
       {
         id: 4902374986,
@@ -355,7 +350,7 @@ describe('AC-2: a 404 on the native read is an auth failure, not "no edges"', ()
   // GitHub answers "this issue has no dependencies" with `200 []` — and
   // answers "your token cannot see the dependencies API" with 404. Reading
   // the second as the first erased every native edge in the run under a
-  // mis-scoped token, silently, with a clean exit code (Story #5046).
+  // mis-scoped token, silently, with a clean exit code.
   it('the read no longer resolves edge-free on 404 — it degrades loud, naming the story', async () => {
     const gh = makeDependenciesGh([], { failWith: 'HTTP 404: Not Found' });
     await assert.rejects(
@@ -464,11 +459,7 @@ describe('storiesToDag — body and native edges union into one graph', () => {
 });
 
 describe('AC-4: prose no longer mints dispatch gates — only the footer declares', () => {
-  // The live reproduction this Story shipped from: Story #5046's own body
-  // contained the phrase "blocked by #123" inside an acceptance criterion
-  // describing this very defect, and the unanchored whole-body scan minted it
-  // into a real dispatch edge (`resolve-stories --ids 5046` reported
-  // `dependsOn [123]`). A body is prose an operator writes; it must not gate
+  // A body is prose an operator writes; it must not gate
   // dispatch by accident.
   const prose = [
     'Prose that merely MENTIONS a blocker declares nothing:',
@@ -542,8 +533,6 @@ describe('AC-4: prose no longer mints dispatch gates — only the footer declare
 });
 
 describe('AC-3: a cross-repo edge degrades its own Story, never the whole set', () => {
-  // It used to throw out of the per-Story read and take the entire resolution
-  // down: one Story's unsupported edge meant no sibling resolved at all.
   const CROSS_REPO = {
     id: 1,
     number: 4530,
@@ -626,8 +615,7 @@ describe('AC-3: a cross-repo edge degrades its own Story, never the whole set', 
 });
 
 describe('buildStoriesEnvelope — per-Story dispatchMode (Story #4722)', () => {
-  // Story #4736 put a run-topology rule ahead of the shape read, and Story
-  // #5006 removed the shape read entirely: `resolveStoryDispatchMode` sees
+  // `resolveStoryDispatchMode` sees
   // only the resolved set size. Every assertion below therefore pins the ONE
   // remaining axis — a sibling in the set — against the inputs that used to
   // move the verdict and no longer can.
@@ -648,7 +636,7 @@ describe('buildStoriesEnvelope — per-Story dispatchMode (Story #4722)', () => 
   });
 
   it('AC-4/AC-5: the route::lite label never routes — it is not even read', () => {
-    // Full-shaped by EFFORT since Story #4764 (two deployables), carrying the
+    // Full-shaped by EFFORT (two deployables), carrying the
     // lite hint label. Neither input reaches the dispatch decision.
     const wide = storyBody({
       changes: ['apps/api/src/a.js', 'apps/web/src/b.js'],
@@ -685,14 +673,8 @@ describe('buildStoriesEnvelope — per-Story dispatchMode (Story #4722)', () => 
   });
 });
 
-/**
- * Story #4736 — the resolver is where `/mandrel-deliver` reads the dispatch decision,
- * so this is where the run-topology rule has to be true end to end: a
- * one-Story `--ids` list yields `inline`, and adding a sibling puts the shape
- * axis back in charge.
- */
 describe('buildStoriesEnvelope — single-Story runs dispatch inline (Story #4736)', () => {
-  // Full-shaped by effort (two deployables), not by file count — Story #4764.
+  // Full-shaped by effort (two deployables), not by file count.
   const wideBody = storyBody({
     changes: ['apps/api/src/a.js', 'apps/web/src/b.js'],
   });
@@ -1118,8 +1100,6 @@ describe('runResolveStories — the injectable CLI flow core (Story #4842)', () 
     assert.deepEqual(envelope.dag.find((n) => n.id === 101).dependsOn, []);
   });
 });
-
-// --- Story #5281: an unenriched audit Story is not dispatchable --------------
 
 describe('the agent::* dispatch guard', () => {
   it('refuses a Story with no agent::* label, naming the enrich step', () => {

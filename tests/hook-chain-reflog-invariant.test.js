@@ -1,10 +1,5 @@
-// tests/hook-chain-reflog-invariant.test.js
-//
-// Story #2014 — husky pre-commit / pre-push hook chain MUST NOT mutate
-// the working tree's branch ref. The bug surfaced during Story #2011's
-// execution where the local repo's HEAD reflog gained unexpected
-// `checkout: moving from story-X to epic/Y` and `merge story-Z` entries
-// around hook runs.
+// Husky pre-commit / pre-push hook chain MUST NOT mutate
+// the working tree's branch ref.
 //
 // This test file pins two layers of invariant:
 //
@@ -21,9 +16,6 @@
 //      reflog is compared before and after. Any `checkout: moving`
 //      or `merge ` entry that appears during the run fails the test,
 //      no matter which script wrote it.
-//
-// Both layers run on every CI invocation (Linux) and on the Windows
-// dev host where the bug was originally observed.
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -43,13 +35,9 @@ import { runCapture } from '../.agents/scripts/lib/coverage-capture.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { seedGitIdentity } from './fixtures/git-fixture.js';
 
-// ---------------------------------------------------------------------------
-// The mutating-subcommand set. Any first-arg in this list — when passed
-// to `git` from a hook-reachable script — represents a regression of
-// Story #2014. The list mirrors every git subcommand that can produce a
+// The list mirrors every git subcommand that can produce a
 // `HEAD` reflog entry beyond the read-only surface the hooks actually
 // need (`diff`, `show`, `rev-parse`, `merge-base --is-ancestor`).
-// ---------------------------------------------------------------------------
 
 const MUTATING_SUBCOMMANDS = Object.freeze([
   'checkout',
@@ -74,10 +62,6 @@ function assertSubcommandIsReadOnly(args, label) {
     `${label}: hook chain invoked mutating git subcommand "${sub}" (full argv: ${JSON.stringify(args)})`,
   );
 }
-
-// ---------------------------------------------------------------------------
-// Unit guard — each hook-reachable git surface, with a stubbed spawn.
-// ---------------------------------------------------------------------------
 
 describe('hook chain unit guard: getChangedFiles (pre-commit + pre-push)', () => {
   it('invokes only `git diff` and never a mutating subcommand', () => {
@@ -144,10 +128,6 @@ describe('hook chain unit guard: runCapture (pre-push, coverage capture)', () =>
   });
 });
 
-// ---------------------------------------------------------------------------
-// Reflog harness — spawn the actual hook scripts against a real git fixture.
-// ---------------------------------------------------------------------------
-
 function repoRoot() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   return path.resolve(here, '..');
@@ -167,7 +147,6 @@ function makeHookFixture() {
   const run = gitInRepo(dir);
   run('init', '--initial-branch=main');
   seedGitIdentity(dir);
-  // Seed commit so HEAD resolves.
   writeFileSync(path.join(dir, 'README.md'), '# repro\n');
   run('add', 'README.md');
   run('commit', '-m', 'seed');

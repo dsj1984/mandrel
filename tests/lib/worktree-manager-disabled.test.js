@@ -1,10 +1,6 @@
 /**
  * Verifies that `WorktreeManager.ensure / .reap / .gc / .sweepStaleLocks`
- * are true no-ops when constructed with `config.enabled === false`. The
- * call sites in `story-init`, `story-close`, and
- * `post-merge-pipeline` already gate on `wtConfig?.enabled`, but a
- * defense-in-depth guard at the manager level protects against future
- * gating drift on the off-branch (e.g. CLAUDE_CODE_REMOTE web sessions).
+ * are true no-ops when constructed with `config.enabled === false`.
  *
  * Each test injects a `git` adapter that fails the assertion on the first
  * call, so a regression that drops the guard surfaces as a hard error
@@ -84,7 +80,7 @@ test('on-branch behaviour is preserved when enabled is undefined (existing tests
   // suite that build managers without setting the flag.
   const wm = new WorktreeManager({
     repoRoot: process.cwd(),
-    config: {}, // no enabled key
+    config: {},
     logger: SILENT_LOGGER,
     git: {
       gitSync: () => '',

@@ -14,7 +14,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 const CLOSE_LOCK_EVENTS_FILE_ENV = 'MANDREL_CLOSE_LOCK_EVENTS_FILE';
 
 /**
- * Story #5642 — the channel close reads `lockWait` / `suiteTimings` from.
+ * The channel close reads `lockWait` / `suiteTimings` from.
  * A child claims it out of its env before spawning a suite, so nothing a
  * test prints or spawns can reach it.
  */

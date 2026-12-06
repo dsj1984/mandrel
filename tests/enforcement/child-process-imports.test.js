@@ -1,6 +1,5 @@
 /**
- * child-process-imports.test.js — the ratchet behind the one exec surface
- * (Stories #5009, #5739).
+ * child-process-imports.test.js — the ratchet behind the one exec surface.
  *
  * `.agents/scripts/lib/child-exec.js` owns the child-process stdout ceiling,
  * the `shell: false` posture, and the child failure-message shape. That
@@ -9,7 +8,7 @@
  *
  *  - **Imports (coarse outer guard).** The set of modules importing
  *    `node:child_process` directly is captured; a new importer fails.
- *  - **Raw capture call sites (Story #5739).** An allowlisted import was a
+ *  - **Raw capture call sites.** An allowlisted import was a
  *    licence to keep a raw, 1 MiB-buffer capture forever — the knip gate was
  *    the first casualty. So every use of a raw runner (`spawnSync`,
  *    `execSync`, `execFileSync`, `spawn`, `exec`, …) outside the wrapper is
@@ -23,7 +22,7 @@
  * The failure mode this prevents is the one the ENOBUFS class kept
  * reproducing — a new spawn site with no `maxBuffer`, inheriting Node's 1 MB
  * default, killing its own child on a large `git show` or a chatty `pre-push`
- * hook, and getting fixed one site at a time (Stories #4914, #4915, #4948).
+ * hook, and getting fixed one site at a time.
  *
  * Removing a module from the tree means removing its allowlist line: the
  * stale-entry test below refuses to let the allowlist outlive its files, so
@@ -43,7 +42,6 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 /** Shipped source roots. Everything else (tests, fixtures, temp) is out of scope. */
 const SCAN_ROOTS = ['.agents/scripts', 'bin', 'lib'];
 
-/** Directory names never descended into while scanning. */
 const SKIP_DIRS = new Set([
   '.git',
   '.worktrees',
@@ -87,7 +85,7 @@ const NO_CAPTURE_STDIO_RE = /stdio\s*:\s*['"](?:inherit|ignore)['"]/;
 const WRAPPER = '.agents/scripts/lib/child-exec.js';
 
 /**
- * Modules importing `node:child_process` directly as of Story #5009.
+ * Modules importing `node:child_process` directly.
  *
  * Grandfathered, not endorsed. New code calls `child-exec.js` instead; an
  * addition here needs a reason that the wrapper genuinely cannot serve —
@@ -114,7 +112,7 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/onboard/init-tail.js',
   '.agents/scripts/lib/orchestration/remote-verifier.js',
   '.agents/scripts/lib/orchestration/review-providers/security-review.js',
-  // Story #5485: streams a full suite as a supervised process group (inherit
+  // Streams a full suite as a supervised process group (inherit
   // stdio, group kill, suite-ready handshake) that the wrapper cannot serve.
   '.agents/scripts/lib/supervised-suite.js',
   '.agents/scripts/lib/test-runner-contract.js',
@@ -137,8 +135,8 @@ const GIT_PROBE_REASON =
 /**
  * Every surviving raw runner use outside the wrapper, per file: callee →
  * count, where `<runner> (seam)` is a reference seeding an injectable default
- * and a bare `<runner>` is a direct capturing call. Pinned against the tree
- * this Story landed on (#5739); lower a count when you migrate a site.
+ * and a bare `<runner>` is a direct capturing call. Lower a count when you
+ * migrate a site.
  */
 const RAW_CAPTURE_SITES = {
   '.agents/scripts/bootstrap.js': {
@@ -266,10 +264,8 @@ const RAW_CAPTURE_SITES = {
 const BASE_RAW_CAPTURE_SITE_COUNT = 42;
 
 /**
- * A numeric `maxBuffer` option literal — the hand-copied constant this Story
- * consolidated, and the shape that had drifted to 10 / 16 / 64 MB across nine
- * modules. `maxBuffer: someIdentifier` is fine: the identifier resolves to an
- * import from the wrapper.
+ * A numeric `maxBuffer` option literal. `maxBuffer: someIdentifier` is fine:
+ * the identifier resolves to an import from the wrapper.
  */
 const NUMERIC_MAX_BUFFER_RE = /maxBuffer\s*:\s*\d/;
 
@@ -278,9 +274,6 @@ const MAX_BUFFER_DEFINITION_RE = /\bMAX_BUFFER_BYTES\s*=/;
 
 /**
  * Every non-test `.js` file under `SCAN_ROOTS`, as repo-relative POSIX paths.
- *
- * @param {string} root - Absolute repository root.
- * @returns {string[]}
  */
 function listSourceFiles(root) {
   const found = [];
@@ -328,12 +321,7 @@ function auditChildProcessImports(files, read, allowlist) {
 }
 
 /**
- * Source files whose text matches `pattern`.
- *
- * @param {string[]} files
  * @param {(file: string) => string} read
- * @param {RegExp} pattern
- * @returns {string[]}
  */
 function filesMatching(files, read, pattern) {
   return files.filter((file) => pattern.test(read(file)));
@@ -341,10 +329,6 @@ function filesMatching(files, read, pattern) {
 
 /**
  * Text between the parenthesis at `open` and its match.
- *
- * @param {string} code
- * @param {number} open
- * @returns {string}
  */
 function callArguments(code, open) {
   let depth = 0;
@@ -384,9 +368,6 @@ function rawRunnerBindings(code) {
  * capturing call, `<runner> (seam)` for a reference that seeds a runner
  * default. Exempt: calls whose options inherit or ignore stdio, and object
  * keys that merely share the runner's name.
- *
- * @param {string} source
- * @returns {string[]}
  */
 function rawCaptureSites(source) {
   const code = stripJsComments(source);

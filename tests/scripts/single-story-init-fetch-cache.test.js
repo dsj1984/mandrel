@@ -1,14 +1,11 @@
 /**
- * tests/scripts/single-story-init-fetch-cache.test.js — Story #3654
- *
  * Verifies that `materializeBaseBranch` routes its `git fetch origin` call
  * through `cachedGitFetch` so concurrent standalone Story waves share the
- * same per-process coalescing window that Epic-attached stories get via
- * `branch-initializer.js#fetchMainRefs`.
+ * same per-process coalescing window.
  *
  * Every call runs against a throwaway clone of a fixture origin, never the
  * checkout under test: `materializeBaseBranch` fast-forwards the local base,
- * which checked out `main` in the real worktree mid-suite (#6101).
+ * which checked out `main` in the real worktree mid-suite.
  */
 
 import assert from 'node:assert/strict';
@@ -28,27 +25,15 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { materializeBaseBranch } from '../../.agents/scripts/single-story-init.js';
 import { makeGitRepo } from '../fixtures/git-fixture.js';
 
-// ---------------------------------------------------------------------------
-// Shared stubs
-// ---------------------------------------------------------------------------
-
-/** Stub sweep — always no-op so only the fetch path is exercised. */
 const noopSweep = async () => ({});
 
-/** Keeps the closed-Story worktree sweep off the real checkout (Story #5461). */
+/** Keeps the closed-Story worktree sweep off the real checkout. */
 const noopWorktreeSweep = async () => ({ reaped: [], skipped: [] });
 
-/** Stub config — minimal shape the function needs. */
 const stubConfig = {};
 
-/** Stub provider — unused here since sweep is injected. */
 const stubProvider = {};
 
-/**
- * Build a progress recorder that captures `[level, msg]` pairs. Lets tests
- * assert which progress messages were emitted without asserting on the exact
- * wording of unrelated lines.
- */
 function makeProgress() {
   const calls = [];
   const fn = (level, msg) => {
@@ -89,10 +74,6 @@ const materialize = (cwd, cache, progress) =>
     progress,
     fetchCache: cache,
   });
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 describe('materializeBaseBranch — cachedGitFetch coalescing (Story #3654)', () => {
   let dirs;

@@ -1,6 +1,4 @@
 /**
- * tests/close-validation-gate-output-volume.test.js — Story #4766.
- *
  * The close path's gate drain under volume. `runCloseValidation` reads each
  * gate child's stdout/stderr line-by-line and hands every line to the capture
  * sink; the first cut of that sink wrote each line with `fs.writeSync`, which
@@ -77,7 +75,6 @@ function writeEmitterScript(name) {
   return scriptPath;
 }
 
-/** A sink over the real implementation, rooted in this run's temp dir. */
 function realSink(name, fs = nodeFs) {
   return createGateLogSink({
     storyId: 4766,

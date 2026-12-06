@@ -1,6 +1,4 @@
 /**
- * tests/lib/feedback-loop/prior-feedback-fetcher.test.js — Story #2554
- *
  * Unit tests for `fetchPriorFeedback`. The gh CLI is stubbed via the
  * `spawnImpl` test seam; no real network or process spawn occurs.
  */
@@ -47,7 +45,6 @@ function fieldValue(args, key) {
   return null;
 }
 
-/** The label a fetch asked for. */
 function labelOf(args) {
   return fieldValue(args, 'labels');
 }
@@ -103,7 +100,6 @@ describe('fetchPriorFeedback', () => {
       typeof result.fetchedAt === 'string' && result.fetchedAt.length > 0,
       'fetchedAt must be a non-empty ISO timestamp',
     );
-    // Confirm it parses as a valid ISO date.
     assert.ok(
       !Number.isNaN(new Date(result.fetchedAt).getTime()),
       'fetchedAt must be a valid ISO timestamp',
@@ -123,7 +119,6 @@ describe('fetchPriorFeedback', () => {
       spawnImpl: makeSpawnStub(responder),
     });
 
-    // One invocation per ownership bucket (Story #5300 added the third).
     assert.equal(seen.length, 3, 'expected one gh invocation per meta label');
     assert.deepEqual(seen.map(labelOf).sort(), [
       'meta::consumer-improvement',

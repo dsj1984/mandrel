@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/selector-sibling-test.test.js — Story #4628.
- *
  * Pins the coverage-gap routing trigger that replaced audit-quality's backwards
  * test-file `filePatterns` with the `sourceWithoutSiblingTest` predicate:
  *
@@ -20,8 +18,6 @@ import {
   selectAudits,
 } from '../../.agents/scripts/lib/audit-suite/selector.js';
 import { MockProvider } from '../fixtures/mock-provider.js';
-
-// --- the pure predicate over fixture diffs ---------------------------------
 
 test('changeSetLacksSiblingTest: source without any test fires', () => {
   assert.equal(changeSetLacksSiblingTest(['src/checkout.js']), true);
@@ -74,8 +70,6 @@ test('changeSetLacksSiblingTest: tolerates null / non-string entries', () => {
   assert.equal(changeSetLacksSiblingTest(null), false);
   assert.equal(changeSetLacksSiblingTest([null, 42, 'src/x.js']), true);
 });
-
-// --- selectAudits routes audit-quality on the flipped trigger --------------
 
 /** Keyword-free ticket so audit-quality can only be selected via the trigger. */
 function makeProvider() {

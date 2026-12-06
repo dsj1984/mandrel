@@ -1,6 +1,4 @@
 /**
- * tests/lib/worktree/lifecycle/merge-reachability.test.js
- *
  * Direct branch coverage for the merge-reachability half of
  * `isSafeToRemove`. Fakes `ctx.git.gitSpawn` so every ancestor / cherry
  * branch is exercised without spinning up a git repo — the end-to-end

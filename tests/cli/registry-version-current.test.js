@@ -1,24 +1,12 @@
-// tests/cli/registry-version-current.test.js
 /**
  * Unit tests for the `version-current` doctor check in lib/cli/registry.js.
  *
  * The check reads the daily freshness cache written by lib/cli/version-check.js
- * (Story #3500) and surfaces a NON-FATAL advisory when a newer version than the
+ * and surfaces a NON-FATAL advisory when a newer version than the
  * installed one is already cached locally. It is cache-only — it calls
  * `readCache`, never `isStale`, so it issues NO network request. Every branch is
  * driven through injectable seams (`cachePath`, `installedVersion`, `fsImpl`) so
- * no real filesystem or network access occurs (testing-standards § Unit: all
- * filesystem and network I/O MUST be mocked).
- *
- * Coverage contract (per Story #3507 AC):
- *   1. The registry exposes a `version-current` check whose run() reads the
- *      freshness cache only (no network) and returns { ok, detail, remedy? }.
- *   2. When a newer version is cached, the check reports it as a non-fatal
- *      advisory: ok:true (so it never blocks CI / flips the doctor exit code),
- *      `detail` names the available version, and an actionable `remedy` points
- *      at `mandrel update`. The registry entry is flagged `advisory: true`.
- *   3. A current / missing / malformed cache returns ok:true with no remedy.
- *   4. `node --test tests/cli/registry-version-current.test.js` exits 0.
+ * no real filesystem or network access occurs.
  */
 
 import assert from 'node:assert/strict';
@@ -28,13 +16,8 @@ import { fileURLToPath } from 'node:url';
 
 import { registry } from '../../lib/cli/registry.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 const CACHE_PATH = '/tmp/mandrel/version-check.json';
 
-/** Locate the version-current check, failing fast if it is missing. */
 function versionCurrentCheck() {
   const check = registry.find((c) => c.name === 'version-current');
   assert.ok(check, 'Expected a `version-current` check in the registry');
@@ -42,10 +25,6 @@ function versionCurrentCheck() {
 }
 
 /**
- * Assert the standard doctor result shape: `{ ok, detail, remedy? }`, with a
- * non-empty `remedy` whenever `ok` is false. Mirrors the helper in the sibling
- * registry test files.
- *
  * @param {{ ok: unknown, detail: unknown, remedy?: unknown }} result
  * @param {{ expectOk?: boolean }} [opts]
  */
@@ -71,8 +50,7 @@ function assertResultShape(result, { expectOk } = {}) {
 
 /**
  * Build a minimal in-memory fs seam exposing only `readFileSync`, seeded with a
- * `{ absolutePath: stringContents }` map. A `readCount` accumulator records
- * every read so a test can prove the check never reaches beyond the cache.
+ * `{ absolutePath: stringContents }` map.
  *
  * @param {Record<string, string>} seed
  * @returns {{ readFileSync: (p: string) => string, reads: string[] }}
@@ -97,10 +75,6 @@ function cacheJson(latestVersion, checkedAt = new Date().toISOString()) {
   return `${JSON.stringify({ latestVersion, checkedAt }, null, 2)}\n`;
 }
 
-// ---------------------------------------------------------------------------
-// Registry wiring
-// ---------------------------------------------------------------------------
-
 describe('version-current registry entry', () => {
   it('is registered with a run function', () => {
     const check = versionCurrentCheck();
@@ -113,10 +87,6 @@ describe('version-current registry entry', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Newer version cached → non-fatal advisory
-// ---------------------------------------------------------------------------
-
 describe('version-current — a newer version is cached', () => {
   const fsImpl = makeReadOnlyFs({ [CACHE_PATH]: cacheJson('2.0.0') });
 
@@ -127,7 +97,6 @@ describe('version-current — a newer version is cached', () => {
       installedVersion: '1.43.0',
       fsImpl,
     });
-    // Non-fatal: ok stays true so the doctor exit code / CI is never flipped.
     assert.equal(result.ok, true, 'a stale advisory must not fail the doctor');
     assert.equal(typeof result.remedy, 'string');
     assert.ok(
@@ -163,10 +132,6 @@ describe('version-current — a newer version is cached', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Up to date / minor-or-equal cache → ok, no remedy
-// ---------------------------------------------------------------------------
-
 describe('version-current — installed version is current', () => {
   it('returns ok:true with no remedy when the cached version equals the installed one', () => {
     const check = versionCurrentCheck();
@@ -192,10 +157,6 @@ describe('version-current — installed version is current', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Missing / malformed cache → non-fatal, no remedy
-// ---------------------------------------------------------------------------
-
 describe('version-current — no usable cache', () => {
   it('returns ok:true with no remedy when the cache file is absent', () => {
     const check = versionCurrentCheck();
@@ -220,10 +181,6 @@ describe('version-current — no usable cache', () => {
     assert.equal(result.remedy, undefined);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Installed version unknown → non-fatal skip
-// ---------------------------------------------------------------------------
 
 describe('version-current — installed version cannot be resolved', () => {
   it('returns ok:true and skips when the package manifest is unreadable', () => {

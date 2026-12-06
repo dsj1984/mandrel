@@ -1,7 +1,7 @@
 /**
  * Unit tests for `.agents/scripts/providers/github/board-add.js`.
  *
- * Story #3822 — the shared "add issue to the Projects V2 board" helper
+ * the shared "add issue to the Projects V2 board" helper
  * is the single source of truth for the post-create board-add step used
  * by `createTicket` and `createIssue`. The contract under test:
  *

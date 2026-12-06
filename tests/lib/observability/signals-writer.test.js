@@ -1,14 +1,3 @@
-/**
- * Unit tests for `lib/observability/signals-writer.js` (Epic #1030
- * Story #1041 / Task #1056). Covers append correctness, JSON validity
- * per line, lazy directory creation, error swallowing, the trace
- * sibling, and the streaming `forEachLine` reader.
- *
- * Each test uses an isolated `os.tmpdir()` workspace and threads it
- * through the writer's `config.paths.tempRoot` so we never touch the
- * repo's real `temp/` tree.
- */
-
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -45,7 +34,7 @@ const signalsPath = (eid, sid) =>
     `story-${sid}`,
     'signals.ndjson',
   );
-// Canonical friction record helper (Epic #4406). The writer now validates
+// Canonical friction record helper. The writer validates
 // every record against `signal-event.schema.json` before appending, so
 // test fixtures must carry the canonical envelope (`kind`, `ts`, `epicId`).
 // Extra fields survive (`additionalProperties: true`).
@@ -86,7 +75,6 @@ describe('signals-writer — appendSignal correctness', () => {
 
   it('lazily creates the per-Story directory on first append', async () => {
     const dir = path.dirname(signalsPath(2000, 2100));
-    // pre-flight: directory does not yet exist
     await assert.rejects(() => fs.stat(dir));
 
     const ok = await appendSignal({
@@ -122,7 +110,6 @@ describe('signals-writer — appendSignal correctness', () => {
       config: cfg,
     });
     assert.equal(ok, false);
-    // No file should have been created
     await assert.rejects(() => fs.stat(signalsPath(1, 2)));
   });
 
@@ -167,7 +154,7 @@ describe('signals-writer — appendSignal correctness', () => {
     // that an EACCES on a permission-locked file would hit.
     const target = signalsPath(7, 8);
     await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.mkdir(target); // directory where a file should be
+    await fs.mkdir(target);
 
     const ok = await appendSignal({
       epicId: 7,
@@ -176,14 +163,13 @@ describe('signals-writer — appendSignal correctness', () => {
       config: cfg,
     });
     assert.equal(ok, false);
-    // The directory should still exist (we did not delete on failure).
     const stat = await fs.stat(target);
     assert.ok(stat.isDirectory());
   });
 
   it('drops a schema-invalid record (returns false, writes nothing)', async () => {
     // A non-canonical record — no `ts`, unknown `kind` — is rejected by
-    // the write-time validator (Epic #4406 / Story #4413).
+    // the write-time validator.
     const ok = await appendSignal({
       epicId: 555,
       storyId: 556,
@@ -282,7 +268,7 @@ describe('signals-writer — source tagging (framework/consumer classifier)', ()
 
   it('degrades to a swallowed warn when classifier accessor throws', async () => {
     // Build a signal whose `failingPath` is a throwing getter. The
-    // writer's tagSignalSource MUST catch that (Tech Spec #2550: classifier
+    // writer's tagSignalSource MUST catch that (classifier
     // failures degrade to Logger.warn and do not throw out of the writer).
     // The returned status may be `false` because JSON.stringify also fails
     // on the throwing getter, but `appendSignal` MUST NOT throw — that
@@ -308,7 +294,7 @@ describe('signals-writer — source tagging (framework/consumer classifier)', ()
   });
 
   it('drops non-object signals (string/number) as schema-invalid', async () => {
-    // Post the Epic #4406 cutover the writer validates every record; a
+    // The writer validates every record; a
     // bare scalar is not a valid signal object and is dropped (never
     // written), and the writer still does not throw.
     const ok = await appendSignal({
@@ -322,9 +308,6 @@ describe('signals-writer — source tagging (framework/consumer classifier)', ()
   });
 });
 
-// Story #5003 — `appendTrace` and the `traces.ndjson` sibling stream were
-// deleted with the tool-trace hook, their only producer. The writer surface
-// is signals-only; this asserts the entry point cannot silently come back.
 describe('signals-writer — no trace surface (Story #5003)', () => {
   it('does not export appendTrace', async () => {
     const writer = await import(
@@ -438,7 +421,6 @@ describe('signals-writer — forEachLine reader', () => {
       cfg,
     );
 
-    // All three should have been visited even though one threw.
     assert.deepEqual(seen, [0, 1, 2]);
   });
 
@@ -456,7 +438,7 @@ describe('signals-writer — forEachLine reader', () => {
     assert.equal(result.missing, false);
   });
 
-  // Story #2553 / Task #2559 — back-compat: forEachLine MUST yield
+  // back-compat: forEachLine MUST yield
   // records unchanged regardless of whether the `source` key is present.
   // This is what guarantees pre-Story fixtures and brand-new framework
   // signals coexist in the same stream without crashing readers.
@@ -485,7 +467,6 @@ describe('signals-writer — forEachLine reader', () => {
     assert.equal(result.linesParsed, 2);
     assert.equal(seen[0].source, 'framework');
     assert.equal(seen[1].source, 'consumer');
-    // ID + kind survive verbatim.
     assert.deepEqual(
       seen.map((s) => s.id),
       [1, 2],
@@ -493,7 +474,7 @@ describe('signals-writer — forEachLine reader', () => {
   });
 
   it('yields records without the source field unchanged (Story #2553)', async () => {
-    // Legacy fixture — pre-Story-2553 records lack the `source` key.
+    // Legacy fixture — records lack the `source` key.
     // forEachLine MUST passthrough them without injecting anything.
     const dir = path.dirname(signalsPath(1400, 1401));
     await fs.mkdir(dir, { recursive: true });
@@ -557,7 +538,7 @@ describe('signals-writer — forEachLine reader', () => {
   });
 });
 
-// Story #4696 (AC-2): a writer invoked under the test bootstrap *without* an
+// A writer invoked under the test bootstrap *without* an
 // explicit tempRoot must land in the per-process scratch root, never the
 // repo's real `temp/` telemetry tree. This is the regression guard for the
 // pollution that put 99% fixture records into friction streams.
@@ -587,7 +568,6 @@ describe('signals-writer — scratch-root isolation under the test bootstrap (St
     });
     assert.equal(ok, true);
 
-    // The resolved path must sit under scratch …
     const resolved = signalsFile(4696, 4697);
     assert.ok(
       resolved.startsWith(scratchRoot + path.sep),
@@ -597,7 +577,6 @@ describe('signals-writer — scratch-root isolation under the test bootstrap (St
     assert.ok(raw.endsWith('\n'));
     assert.equal(JSON.parse(raw.trim()).kind, 'friction');
 
-    // … and NOT under the repo's real temp/ tree.
     const root = mainCheckoutRoot();
     if (root) {
       const repoTemp = path.join(root, 'temp');

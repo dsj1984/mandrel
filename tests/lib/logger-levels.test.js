@@ -1,12 +1,3 @@
-/**
- * Logger.js — branch coverage for the level-resolution table.
- *
- * The `LEVEL` constant is evaluated at module load, so each level
- * needs its own child process. We spawn a tiny inline harness that
- * imports the module fresh under each `AGENT_LOG_LEVEL` and prints
- * which methods produced output.
- */
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';

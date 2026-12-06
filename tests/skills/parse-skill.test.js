@@ -1,5 +1,3 @@
-// tests/skills/parse-skill.test.js
-//
 // Unit coverage for lib/skills/parse-skill.js. Uses fs fixtures under
 // tests/skills/fixtures/ rather than the live .agents/skills/ tree so the
 // suite stays stable as real SKILL.md files evolve.

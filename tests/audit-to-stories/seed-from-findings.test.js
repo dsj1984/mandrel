@@ -71,7 +71,6 @@ test('the single-plan seed states findings flat, deciding no partition (Story #5
     .split('\n')
     .filter((line) => line.trim() !== '' && !line.trim().startsWith('<!--'));
 
-  // No ordinal Story numbering anywhere in the visible list.
   for (const line of visible) {
     assert.doesNotMatch(
       line,
@@ -80,7 +79,6 @@ test('the single-plan seed states findings flat, deciding no partition (Story #5
     );
   }
 
-  // One visible bullet per finding — the findings themselves, not groups.
   const bullets = visible.filter((line) => line.startsWith('- **'));
   assert.equal(bullets.length, findings.length);
   for (const f of findings) {
@@ -145,10 +143,6 @@ test('buildPlanSeedMarkdown handles zero findings gracefully', () => {
   assert.ok(md.includes('_(no concrete file paths surfaced)_'));
 });
 
-// ---------------------------------------------------------------------------
-// Story #5569 — each finding carries its own fix; the direction is a tally
-// ---------------------------------------------------------------------------
-
 function seedFromFixtures() {
   const findings = withFingerprints(parseAuditReports(loadAll()));
   const { groups } = groupFindings(findings);
@@ -200,10 +194,6 @@ test('Recommended Direction is a per-dimension tally with no recommendation text
     /— \d+ findings? \(\d+ (Critical|High|Medium|Low|Info)/,
   );
 });
-
-// ---------------------------------------------------------------------------
-// Story #5597 — one `audit-finding` record per finding, group footers intact
-// ---------------------------------------------------------------------------
 
 test('the seed carries one audit-finding record per fingerprinted finding', () => {
   const { findings, md } = seedFromFixtures();

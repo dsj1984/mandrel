@@ -1,6 +1,4 @@
 /**
- * tests/lib/orchestration/remote-verifier.test.js — issue #4483.
- *
  * Unit tests for the deterministic remote-evidence probes that back the
  * `/mandrel-deliver` land-or-block entry contract:
  *
@@ -23,10 +21,6 @@ import {
   verifyRemote,
 } from '../../../.agents/scripts/lib/orchestration/remote-verifier.js';
 
-/**
- * Build a spawnFn stub that dispatches on the git subcommand and records
- * every invocation (args + options) for spawn-contract assertions.
- */
 function makeSpawnStub(responses) {
   const calls = [];
   const spawnFn = (cmd, args, opts) => {
@@ -57,7 +51,6 @@ describe('verifyRemote', () => {
     assert.equal(result.remoteUrl, 'https://github.com/o/r.git');
     assert.match(result.detail, /origin verified/);
     assert.match(result.detail, /abc123/);
-    // Both probes ran, in order, bounded and shell-free.
     assert.deepEqual(
       calls.map((c) => c.args),
       [

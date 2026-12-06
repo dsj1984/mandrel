@@ -1,11 +1,3 @@
-// tests/config/refactor-stage.test.js
-//
-// Contract-tier coverage for the opt-in `delivery.refactorStage` config key
-// (Story #3430, Epic #3418). Asserts the key is recognized by the runtime
-// AJV schema and the generated JSON-Schema mirror, that the two agree on
-// shape, and that an unset key resolves to `false` via the framework defaults
-// in `.agents/docs/agentrc-reference.json`.
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

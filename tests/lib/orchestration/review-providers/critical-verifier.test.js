@@ -271,8 +271,6 @@ test('the prompt tells the verifier to read code at the head ref', async () => {
   assert.match(out.calls[0].options.input, /git show HEAD1:<path>/);
 });
 
-// --- Re-checking earlier CRITICALs (Story #5974) ---------------------------
-
 function recheck(findings, spawnFn, extra = {}) {
   return recheckCriticals({
     findings,

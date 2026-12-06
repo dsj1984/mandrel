@@ -1,4 +1,4 @@
-// tests/cli/dispatch.test.js — `mandrel dispatch` is the script's entry
+// `mandrel dispatch` is the script's entry
 // function behind the CLI's flag allowlist: same envelope, same exit code.
 
 import assert from 'node:assert/strict';

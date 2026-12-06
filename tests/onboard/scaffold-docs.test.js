@@ -5,7 +5,6 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { scaffoldDocs } from '../../.agents/scripts/lib/onboard/scaffold-docs.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-/** Create an isolated temp project root with an optional .agentrc.json. */
 function makeProject(agentrc) {
   const root = makeTempDir('scaffold-docs-');
   if (agentrc !== undefined) {

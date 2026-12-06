@@ -1,4 +1,3 @@
-// tests/scripts/plan-context-parse.test.js
 /**
  * Unit tests for `/mandrel-plan`'s `--tickets` parser. `parseTicketIds`
  * accepts the same `#`-prefixed spelling `parseAmendsId` does, dedupes in

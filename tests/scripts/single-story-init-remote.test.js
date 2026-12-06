@@ -156,9 +156,7 @@ describe('single-story-init remote verification', () => {
         }),
       /remote verification failed/,
     );
-    // Story #4539 — this flip goes through the canonical
-    // `transitionTicketState` mutator rather than a direct label write, so
-    // the Projects v2 column follows the Story off `agent::ready`. Assert
+    // Assert
     // the transition's meaning (blocked, every other state cleared) rather
     // than the mutator's exact payload shape, which is its own contract.
     assert.equal(updates.length, 1);
@@ -214,7 +212,6 @@ describe('single-story-init — executing-label refusal (Story #4620)', () => {
       /already labelled agent::executing.*--steal/s,
     );
 
-    // The refusal backs the lease out so the ticket is left as found.
     assert.equal(writes.length, 1);
     assert.deepEqual(writes[0].assignees, []);
   });
@@ -331,13 +328,10 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
       /worktree boom/,
     );
 
-    // The claim was published before provisioning (executing first), then
-    // rolled back to ready after the failure.
     assert.deepEqual(provider.transitions, [
       'agent::executing',
       'agent::ready',
     ]);
-    // The lease was released on rollback (assignees cleared).
     assert.deepEqual(provider.assigneeWrites.at(-1), []);
   });
 
@@ -406,7 +400,6 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
     const { success } = await runSingleStoryInit(
       baseArgs(provider, {
         injectedProvisionWorktree: async () => {
-          // At provisioning time the executing flip has already happened.
           provisionOrder.push([...provider.transitions]);
           return {
             workCwd: '/tmp/wt',
@@ -418,13 +411,12 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
     );
 
     assert.equal(success, true);
-    // executing was flipped before provisioning ran, and no ready-rollback.
     assert.deepEqual(provisionOrder[0], ['agent::executing']);
     assert.deepEqual(provider.transitions, ['agent::executing']);
   });
 
   /**
-   * Story #5784 — the executing flip is no longer best-effort: a Story left
+   * A Story left
    * at `agent::ready` with an assignee reads as a stalled dispatch to the
    * wave tick and as a foreign claim to the next init.
    */

@@ -5,14 +5,6 @@ import {
   resolveMaintainabilityEnvOverrides,
 } from '../.agents/scripts/lib/baselines/env-overrides.js';
 
-/**
- * Tests for the env-var override helpers. Originally added for the
- * (since-removed) baseline-refresh CI guardrail; retained because the
- * env-var overrides themselves still ship for local re-runs and pin down
- * the precedence, fallbacks, and malformed-value behavior so a typo
- * never silently relaxes the gate.
- */
-
 const CONFIG = Object.freeze({
   newMethodCeiling: 30,
   tolerance: 0.001,
@@ -130,8 +122,6 @@ test('resolveCrapEnvOverrides — negative numeric env var is rejected', () => {
 test('resolveCrapEnvOverrides — missing config fields fall back to documented defaults', () => {
   const result = resolveCrapEnvOverrides({}, {});
   assert.strictEqual(result.newMethodCeiling, 30);
-  // Default tolerance bumped 0.001 → 0.05 in 5.36.1; see check-crap.js
-  // for the cross-environment-rounding rationale.
   assert.strictEqual(result.tolerance, 0.05);
   assert.strictEqual(result.refreshTag, 'baseline-refresh:');
 });

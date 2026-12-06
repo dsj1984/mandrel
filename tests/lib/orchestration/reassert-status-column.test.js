@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { reassertStatusColumn } from '../../../.agents/scripts/lib/orchestration/reassert-status-column.js';
 
-// Story #4252 — ColumnSync (used internally by reassertStatusColumn) now
+// ColumnSync (used internally by reassertStatusColumn)
 // persists resolved board metadata to an on-disk cache under the resolved
 // `tempRoot`. Sandbox every call in this suite to a fresh per-test tempRoot
 // so cached metadata never bleeds across cases (which reuse the same
@@ -23,11 +23,6 @@ afterEach(() => {
   if (_testTempDir) fs.rmSync(_testTempDir, { recursive: true, force: true });
 });
 
-/**
- * Invoke reassertStatusColumn with the per-test isolated tempRoot config
- * injected, so the ColumnSync disk cache is sandboxed. Tests pass the same
- * args they always have; `config` is injected unless overridden explicitly.
- */
 function callReassert(args) {
   return reassertStatusColumn({ config: _testConfig, ...args });
 }
@@ -39,7 +34,6 @@ function callReassert(args) {
  *   2. repository.issue.projectItems → item id
  *   3. updateProjectV2ItemFieldValue → mutation
  *   4. node(itemId).fieldValueByName("Status") → live column read
- *     (Story #2876 — drift-check path).
  * Plus our own getTicket(id) for label-readback.
  *
  * The fake also exposes a `simulateBotOverwrite()` hook so tests can
@@ -53,7 +47,7 @@ function makeProvider({
   statusFieldId = 'STAT_field',
   statusOptions = { 'In Progress': 'OPT_inprog', Done: 'OPT_done' },
   itemIdByTicket = {},
-  // Story #2876 — `onMutation(itemId, optionId, callIndex)` lets a test
+  // `onMutation(itemId, optionId, callIndex)` lets a test
   // simulate a bot overwriting the value AFTER the orchestrator's
   // mutation lands. Called with the post-mutation state.
   onMutation,
@@ -134,7 +128,6 @@ function makeProvider({
   };
 }
 
-// Test-only fast sleep so the poll loop runs instantly.
 const fastSleep = () => Promise.resolve();
 
 describe('reassertStatusColumn — basics', () => {
@@ -219,9 +212,7 @@ describe('reassertStatusColumn — poll-and-retry loop (Story #2876)', () => {
       // BEFORE the next drift check.
       onMutation: (itemId, _opt, callIndex) => {
         if (callIndex === 1) {
-          // Bot stomps right after our initial write.
           firstMutationDone = true;
-          // Mutate the recorded "current state" out-of-band.
           provider.calls.statusByItem[itemId] = 'OPT_inprog';
         }
       },
@@ -243,7 +234,6 @@ describe('reassertStatusColumn — poll-and-retry loop (Story #2876)', () => {
       ticketLabels: { 7: ['agent::done'] },
       itemIdByTicket: { 7: 'PVTI_seven' },
       onMutation: (itemId) => {
-        // Bot wins every race — flips back immediately after each of our writes.
         provider.calls.statusByItem[itemId] = 'OPT_inprog';
       },
     });
@@ -340,7 +330,6 @@ describe('reassertStatusColumn — extracted tick outcomes', () => {
     const provider = makeProvider({
       ticketLabels: { 7: ['agent::done'] },
       itemIdByTicket: { 7: 'PVTI_seven' },
-      // The bot stomps only the initial write.
       onMutation: (itemId, _opt, callIndex) => {
         if (callIndex === 1) provider.calls.statusByItem[itemId] = 'OPT_inprog';
       },

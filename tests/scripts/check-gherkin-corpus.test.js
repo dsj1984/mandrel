@@ -39,7 +39,6 @@ const SCRIPT = path.join(
   'check-gherkin-corpus.js',
 );
 
-/** Drive the CLI body in-process against one fixture project. */
 async function run(fixture, argv = []) {
   const out = [];
   const err = [];

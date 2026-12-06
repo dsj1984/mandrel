@@ -1,24 +1,6 @@
 /**
- * tests/lib/orchestration/single-story-close/close-result-note.test.js
- *
- * Story #5266 — close's result `note` may never assert a state the same
+ * Close's result `note` may never assert a state the same
  * object denies.
- *
- * The defect: `closeResult` branched its note on `waitedForMerge` — whether
- * close WAITED — not on `merged`. A bounded wait that expired with the PR
- * still open therefore wrote "Close-and-land: PR merge confirmed … the issue
- * closed" into `story-close-result-<id>.log` beside `merged: false`, while
- * the schema-validated terminal envelope reported `status: pending,
- * phase: confirm-merge`. That log is what close's summary line points the
- * operator at, so the false claim is the first thing read.
- *
- * Story #5279 — the same invariant, from the other side. `merged` itself was
- * not derived from what the run observed: it denied two merges the run had
- * seen. Fixing that made `merged: true` reachable without the flip, the issue
- * close or the post-land tail, which the #5266 wording asserts unconditionally
- * — so the note is now scored against the OBSERVED inputs (did the run see a
- * merge? did it finish the land?) rather than against its own `merged` flag,
- * which is what let the old wording agree with a wrong flag.
  */
 
 import assert from 'node:assert/strict';
@@ -34,7 +16,6 @@ const CLAIMS_LAND =
 
 describe('deriveCloseNote — the note never contradicts merged (Story #5266)', () => {
   it('a wait that expired unmerged says the PR is still open, not "merge confirmed"', () => {
-    // The exact regression: close waited, the wait expired, merged is false.
     const note = deriveCloseNote({ merged: false, autoMergeEnabled: true });
     assert.doesNotMatch(note, CLAIMS_MERGE);
     assert.match(note, /NOT merged/);
@@ -79,7 +60,7 @@ describe('deriveCloseNote — scored against the observed inputs (Story #5279)',
   /**
    * The full input space the note ships beside, with the two facts the note
    * may assert derived from the INPUTS rather than read back off the note.
-   * `landCompleted` is omitted from half the cases so the pre-#5279 default
+   * `landCompleted` is omitted from half the cases so the default
    * (`landCompleted = merged`) stays covered.
    */
   const cases = [];

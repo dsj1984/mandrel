@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { capBddScenarios } from '../.agents/scripts/lib/bdd-scenario-budget.js';
 
 /**
- * Story #4977 — `bddScenarios` grew to 118 KB on a consumer with a mature
+ * `bddScenarios` grew to 118 KB on a consumer with a mature
  * Gherkin corpus, consuming nearly the entire `/mandrel-plan` context-envelope
  * ceiling on its own and blocking `/audit-to-stories`' single-plan path
  * entirely. `capBddScenarios` truncates the scan to a fixed byte budget,
@@ -32,7 +32,7 @@ describe('capBddScenarios — envelope byte budget', () => {
   });
 
   it('truncates a large corpus, preserving scan order, and reports what was dropped', () => {
-    // Story #4977 evidence: ~337 bytes/scenario on a mature Gherkin corpus.
+    // ~337 bytes/scenario on a mature Gherkin corpus.
     // 500 synthetic scenarios comfortably exceeds the default byte budget.
     const scenarios = Array.from({ length: 500 }, (_, i) => makeScenario(i));
     const result = capBddScenarios(scenarios);
@@ -42,7 +42,7 @@ describe('capBddScenarios — envelope byte budget', () => {
       result.includedScenarios < 500,
       'expected the oversized corpus to be truncated',
     );
-    // Story #5312: the note names what was cut, never a bare boolean.
+    // the note names what was cut, never a bare boolean.
     assert.equal(
       result.truncated.droppedScenarios,
       500 - result.includedScenarios,
@@ -75,7 +75,7 @@ describe('capBddScenarios — envelope byte budget', () => {
   });
 
   it('keeps the capped output a small fraction of the /mandrel-plan envelope ceiling', async () => {
-    // Story #4977: the cap must leave the envelope's other fixed-floor
+    // the cap must leave the envelope's other fixed-floor
     // fields (docsContext, systemPrompts) their historical headroom rather
     // than merely resetting the countdown at a new, still-dominant size.
     // Measured against the actual capped output (not the internal budget

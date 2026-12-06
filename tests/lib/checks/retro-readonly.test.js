@@ -1,8 +1,6 @@
 /**
  * Unit test: retro scope is read-only at the runner level.
  *
- * Story #1290 (Epic #1143) — defense-in-depth for s-retro-runner-hook.
- *
  * Invariant (`runChecks` in `lib/checks/index.js`): `scope === 'retro'`
  * MUST throw when `autoFix === true`. The retro-runner relies on this
  * to keep the retro stateless even if a future call site flips the flag.

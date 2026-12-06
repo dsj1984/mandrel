@@ -1,27 +1,3 @@
-// tests/scripts/check-baselines-pipeline.test.js
-//
-// Story #2466 / Task #2493 — byte-identical CLI surface for the thinned
-// check-baselines pipeline.
-//
-// After Story #2466 extracted the per-phase modules under
-// `lib/orchestration/check-baselines/phases/`, this fixture-diff test
-// pins the public CLI output across the three classes of run the
-// operator-facing surface must preserve:
-//
-//   1. clean PASS  — every gate green, exit code 0.
-//   2. FAIL (floor breach) — non-zero exit code, breach surfaced in
-//      output, and the structured `report.gates[].breaches` row carries
-//      the offending {axis, value, floor, direction} tuple.
-//   3. --help — canned `--help` text + exit 0, regardless of config.
-//
-// The assertions are structural / textual rather than full snapshot
-// files: the post-refactor implementation MUST produce the same shape
-// the legacy in-line dispatcher produced. Anything sensitive to the
-// thinning shuffle (re-exports, phase boundaries, log-line ordering)
-// is asserted explicitly.
-//
-// Run: node --test tests/scripts/check-baselines-pipeline.test.js
-
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -128,7 +104,6 @@ describe('check-baselines-pipeline — byte-identical surface (Story #2466)', ()
     assert.equal(res.report.totalBreaches, 3);
     const gate = res.report.gates[0];
     assert.equal(gate.breachCount, 3);
-    // Per-axis breach shape: { axis, value, floor, direction, component }.
     const axes = gate.breaches.map((b) => b.axis).sort();
     assert.deepEqual(axes, ['branches', 'functions', 'lines']);
     for (const b of gate.breaches) {
@@ -213,9 +188,6 @@ describe('check-baselines-pipeline — public exports (Story #2466)', () => {
     assert.deepEqual(parsed.gates, ['coverage', 'crap']);
     assert.equal(parsed.format, 'text');
     assert.equal(parsed.friction, false);
-    // Story #2989: migration to `parseStandardCliArgs` coerces ticket
-    // ids to numbers (the shape signals-writer documents). The legacy
-    // string-typed assertion is updated to match the new contract.
     assert.equal(parsed.storyId, 42);
     assert.equal(parsed.epicId, 99);
   });

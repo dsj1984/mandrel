@@ -1,7 +1,7 @@
 /**
  * Integration: after a `getTickets(epicId)` sweep followed by
  * `primeTicketCache`, subsequent `getTicket(childId)` calls must issue 0
- * additional HTTP requests. Protects the perf invariant behind story #561.
+ * additional HTTP requests.
  */
 
 import assert from 'node:assert/strict';
@@ -33,7 +33,7 @@ function ghForSweep(issues, calls) {
   const exec = async ({ args, input }) => {
     calls.push({ args, input });
     const endpoint = args[3] ?? '';
-    // Search-first sweep (Story #3988) — search responses are
+    // Search-first sweep — search responses are
     // `{ total_count, items }` envelopes, page=1 carries the issues.
     if (endpoint.startsWith('/search/issues?')) {
       const pageMatch = /\bpage=(\d+)\b/.exec(endpoint);
@@ -87,9 +87,4 @@ describe('integration: primeTicketCache after getTickets sweep', () => {
       `expected 0 extra HTTP calls after sweep+prime, got ${calls.length - afterSweep}`,
     );
   });
-
-  // TODO(#3209): deleted — exercised `fetchTasks` (task-fetcher.js), removed
-  // with the Task-tier dispatch runtime in Epic #3163 / Story #3205. The
-  // GitHubProvider sweep+prime invariant above already covers the perf
-  // contract this case duplicated through the Task-fetch path.
 });

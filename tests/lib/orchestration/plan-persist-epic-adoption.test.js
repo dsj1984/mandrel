@@ -1,7 +1,4 @@
 /**
- * Unit tests for the plan-persist Epic **adoption** path (Story #5155),
- * covering the read-then-PATCH window Story #5280 narrows.
- *
  * The checklist write is a whole-body PATCH, so a stale base is not a merge
  * conflict — it is a silent revert of everything another writer added in
  * between. These tests pin that the base is re-read `fresh` immediately before

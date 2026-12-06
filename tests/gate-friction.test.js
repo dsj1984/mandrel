@@ -5,12 +5,6 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { emitFrictionSignal } from '../.agents/scripts/lib/gates/friction.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
-/**
- * Story #1476 — friction-signal helper shared by the baseline gates.
- * Covers the early-return guard, envelope shape, and the swallowing
- * contract that keeps observability outages from blocking a gate run.
- */
-
 let tmpRoot;
 
 beforeEach(() => {
@@ -51,7 +45,6 @@ describe('emitFrictionSignal', () => {
       details: 'd',
       payload: {},
     });
-    // No throw, no side-effects. The temp tree stays empty.
     const exists = fs.readdirSync(tmpRoot);
     assert.deepEqual(exists, []);
   });
@@ -83,7 +76,7 @@ describe('emitFrictionSignal', () => {
     assert.equal(parsed.category, 'unit-test');
     assert.deepEqual(parsed.emitter, { tool: 'gate-friction.test.js' });
     // Bare-string `details` is normalised to an object per the canonical
-    // envelope (Epic #4406); the classifier injects a string `source` tag.
+    // envelope; the classifier injects a string `source` tag.
     assert.deepEqual(parsed.details, { message: 'one regression detected' });
     assert.ok(parsed.source === 'framework' || parsed.source === 'consumer');
     assert.deepEqual(parsed.violations, [{ file: 'a.js', drop: 0.5 }]);
@@ -93,18 +86,12 @@ describe('emitFrictionSignal', () => {
   it('swallows underlying append failures after a logger.warn', async () => {
     let warnings = 0;
     let warnedMessage = '';
-    // Force a failure by passing a config whose tempRoot is unwritable —
-    // observability paths reject `null` epicId via temp-paths.js, which
-    // surfaces as an `Error` we want the helper to swallow.
     await emitFrictionSignal({
       storyId: 42,
       epicId: 7,
       category: 'x',
       tool: 't.js',
       details: 'd',
-      // Inject a config that makes appendSignal throw by mocking — easier
-      // to do via a bad tempRoot path containing a NUL byte on POSIX-style
-      // resolution; on both Windows + POSIX, fs.mkdir rejects \0 sequences.
       config: {
         agentSettings: {
           orchestration: { tempRoot: 'X:\\0\\not-a-real-path' },
@@ -118,11 +105,6 @@ describe('emitFrictionSignal', () => {
       },
       logLabel: 'TestLabel',
     });
-    // signals-writer's appendSignal itself never throws (best-effort), so
-    // the warn path inside emitFrictionSignal won't fire under normal
-    // operation — instead we assert that the call completed without
-    // throwing and didn't crash the test. The `warnings` counter may
-    // remain 0; what matters is the absence of a thrown rejection.
     assert.ok(warnings === 0 || warnedMessage.includes('TestLabel'));
   });
 });

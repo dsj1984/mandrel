@@ -1,23 +1,3 @@
-/**
- * tests/single-story-confirm-merge.test.js — coverage for the post-merge
- * confirmation path of the standalone close (Story #3385).
- *
- * `single-story-close.js` now rests a standalone Story at `agent::closing`
- * with its GitHub issue OPEN while the PR is open with auto-merge armed.
- * The `agent::done` flip (which closes the issue) is deferred to
- * `confirmStoryMerged` / `single-story-confirm-merge.js`, driven by the
- * CI-watch loop once the PR merge is confirmed.
- *
- * This file exercises the state-machine contract directly against the
- * pure `confirmStoryMerged` helper (no subprocess, no real `gh`):
- *
- *   - PR merged  → `executing|closing → done`, issue closes, story-merged
- *     notify fires once.
- *   - PR open    → stays `agent::closing`, issue stays OPEN, no done flip.
- *   - PR closed-without-merge → stays `agent::closing`, issue stays OPEN.
- *   - already-done / already-closed → idempotent noop.
- */
-
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -47,10 +27,6 @@ import {
 /** The done-flip back-off `flipDone` sleeps between attempts. */
 const DONE_FLIP_RETRY_DELAYS_MS = [500, 2000];
 
-/**
- * Fake ticketing provider. Records every `updateTicket` patch and applies
- * it to the in-memory story so subsequent reads reflect the flip.
- */
 function makeFakeProvider({
   initialStory = {
     id: 3385,
@@ -59,7 +35,7 @@ function makeFakeProvider({
     labels: ['agent::closing'],
   },
   updateThrows = false,
-  // Story #5520 — fail only the first N writes (a transient label API fault).
+  // Fail only the first N writes (a transient label API fault).
   updateFailures = 0,
 } = {}) {
   let story = { ...initialStory };
@@ -93,7 +69,6 @@ function makeFakeProvider({
   };
 }
 
-/** A `readPrMergeStateFn` stub that returns a fixed PR state. */
 function fakeMergeState(state, mergedAt = null) {
   return async () => ({ state, mergedAt });
 }
@@ -116,16 +91,12 @@ describe('confirmStoryMerged', () => {
     assert.equal(result.action, 'done');
     assert.equal(result.merged, true);
 
-    // The flip routes through transitionTicketState — the patch closes the
-    // issue (`state: 'closed'`, `state_reason: 'completed'`) on the
-    // agent::done transition.
     const [{ patch }] = provider._updates();
     assert.deepEqual(patch.labels.add, ['agent::done']);
     assert.ok(patch.labels.remove.includes('agent::closing'));
     assert.equal(patch.state, 'closed');
     assert.equal(patch.state_reason, 'completed');
 
-    // story-merged notify fires exactly once.
     assert.equal(notifyCalls.length, 1);
     assert.equal(notifyCalls[0].payload.event, 'story-merged');
     assert.equal(notifyCalls[0].payload.level, 'story');
@@ -161,7 +132,6 @@ describe('confirmStoryMerged', () => {
     assert.equal(result.action, 'pending');
     assert.equal(result.reason, 'pr-open');
     assert.equal(result.merged, false);
-    // No flip — issue stays OPEN at agent::closing.
     assert.equal(provider._updates().length, 0);
     assert.equal(provider._story().state, 'open');
     assert.deepEqual(provider._story().labels, ['agent::closing']);
@@ -238,7 +208,7 @@ describe('confirmStoryMerged', () => {
   });
 
   it('still flips to agent::done when the Closes-footer already closed the issue but the label is agent::closing (Story #3415)', async () => {
-    // Reproduces Story #3413 / PR #3414: GitHub auto-merge closes the issue
+    // GitHub auto-merge closes the issue
     // via the `Closes #<id>` footer *before* confirm-merge runs, so the
     // story arrives here with `state: 'closed'` while the label is still
     // `agent::closing`. A closed issue alone must NOT short-circuit — the
@@ -263,16 +233,13 @@ describe('confirmStoryMerged', () => {
       readPrMergeStateFn: fakeMergeState('MERGED', 'x'),
     });
 
-    // The flip fires (NOT a noop) even though the issue was already closed.
     assert.equal(result.action, 'done');
     assert.equal(result.merged, true);
 
-    // transitionTicketState was invoked and applied the agent::done flip.
     const [{ patch }] = provider._updates();
     assert.deepEqual(patch.labels.add, ['agent::done']);
     assert.ok(patch.labels.remove.includes('agent::closing'));
 
-    // story-merged notify fires exactly once.
     assert.equal(notifyCalls.length, 1);
     assert.equal(notifyCalls[0].payload.event, 'story-merged');
   });
@@ -292,7 +259,7 @@ describe('confirmStoryMerged', () => {
     });
 
     assert.equal(result.action, 'flip-failed');
-    // Story #5520 AC-6 — bounded: one attempt plus one per backoff step.
+    // Bounded: one attempt plus one per backoff step.
     assert.deepEqual(slept, [...DONE_FLIP_RETRY_DELAYS_MS]);
     assert.equal(
       provider._updates().length,
@@ -306,7 +273,6 @@ describe('confirmStoryMerged', () => {
     );
   });
 
-  // Story #5520 AC-6 — a transient label fault that clears on retry lands done.
   it('retries a failed done flip and reports done when a retry succeeds', async () => {
     const provider = makeFakeProvider({ updateFailures: 1 });
     const notifyCalls = [];
@@ -541,7 +507,6 @@ describe('merge wait — a merge-queue ejection', () => {
   const next = (list, fallback) =>
     list.length > 1 ? list.shift() : (list[0] ?? fallback);
 
-  /** Phase args over scripted probes and ejection reads. */
   function ejectionArgs({ probes, ejections = [], vetoHeld = false, ...rest }) {
     const h = { rearms: [], reads: [], comments: [], emitted: [] };
     let clock = 0;

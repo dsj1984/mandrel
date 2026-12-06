@@ -1,10 +1,8 @@
 /**
- * tests/lib/orchestration/merge-poll.test.js
- *
  * Unit coverage for the close path's check-rollup derivation.
  *
  * `failingChecksBlockMerge` is the required-vs-optional discriminator the
- * rollup itself cannot provide. The bug it exists to prevent: the #4543
+ * rollup itself cannot provide. The bug it exists to prevent: the
  * merge fail-fast treated ANY red check as terminal, so a red optional check
  * (or a CANCELLED superseded workflow run) flipped the Story to
  * `agent::blocked` while GitHub native auto-merge — which gates only on
@@ -368,7 +366,6 @@ describe('requiredCheckFailedBlocksMerge (Story #4695)', () => {
       }),
       false,
     );
-    // Any other review decision leaves the verdict intact.
     assert.equal(
       requiredCheckFailedBlocksMerge({
         ...genuinelyRed,
@@ -436,7 +433,7 @@ describe('decideMergeWaitFailFast (Story #4710)', () => {
     });
     assert.equal(second.failFast, true);
     assert.equal(second.evidencePath, 'consecutive-probe');
-    // Story #5383 — the decided verdict is carried forward; the probe is the
+    // The decided verdict is carried forward; the probe is the
     // observed one, never stamped with invented evidence to steer the
     // classifier into agreeing.
     assert.equal(second.blockClass, 'checks-failed');
@@ -472,7 +469,6 @@ describe('decideMergeWaitFailFast (Story #4710)', () => {
   });
 
   it('never fail-fasts while a required review is missing — either path', () => {
-    // Per-run path.
     const perRun = decideMergeWaitFailFast({
       probe: {
         ...redBlockedProbe,
@@ -495,15 +491,13 @@ describe('decideMergeWaitFailFast (Story #4710)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5096 — the ADVISORY counterpart of `requiredCheckFailedBlocksMerge`.
+// The ADVISORY counterpart of `requiredCheckFailedBlocksMerge`.
 //
 // GitHub native auto-merge waits on REQUIRED contexts only, so a red
 // NON-required gate is merged straight past. `mergeStateStatus` is the
 // discriminator: BLOCKED means the red run gates the merge (already covered
 // above); UNSTABLE means "mergeable with non-passing commit status" — the red
 // run is advisory and only mandrel can stop the landing.
-// ---------------------------------------------------------------------------
 
 describe('deriveRedHeadRuns', () => {
   it('names each genuinely red run, from CheckRun name or StatusContext context', () => {
@@ -549,8 +543,8 @@ describe('deriveRedHeadRuns', () => {
 });
 
 /**
- * `selectBlockingRedRuns` and `advisoryCheckFailedBlocksArm` are module-private
- * since Story #5383: `decideAdvisoryGateBlock` is the ONE advisory evaluator
+ * `selectBlockingRedRuns` and `advisoryCheckFailedBlocksArm` are module-private:
+ * `decideAdvisoryGateBlock` is the ONE advisory evaluator
  * both the pre-arm gate and the mid-wait gate call. These shims score the two
  * predicates through that door — which is also how production reaches them.
  */
@@ -695,11 +689,9 @@ describe('the advisory-gate reason text', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5266 — a job that TIMED OUT having reported no violation is not a job
+// A job that TIMED OUT having reported no violation is not a job
 // that found one, and the two authorise different acts. The gate keeps
 // blocking in both cases; only the class, the reason and the remedies change.
-// ---------------------------------------------------------------------------
 
 const NAV_TIMEOUT = 'Navigation timeout of 30000 ms exceeded';
 
@@ -742,8 +734,8 @@ describe('deriveRedHeadRuns — the widened projection (Story #5266)', () => {
   });
 
   it('omits every widened field a thin rollup entry cannot supply', () => {
-    // The pre-#5266 shape survives byte for byte, which is what keeps a
-    // text-less run on its old `advisory-gate-red` verdict.
+    // The shape survives byte for byte, which is what keeps a
+    // text-less run on its `advisory-gate-red` verdict.
     assert.deepEqual(
       deriveRedHeadRuns([{ name: 'lint', conclusion: 'FAILURE' }]),
       [{ name: 'lint', conclusion: 'FAILURE' }],

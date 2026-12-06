@@ -1,6 +1,4 @@
 /**
- * tests/single-story-confirm-merge-resume.test.js
- *
  * `NEXT_COMMANDS.resumeLand` is what a `pending` terminal tells the caller to
  * run. It used to be a bare `--story <id>` confirm: a SINGLE probe that
  * answered `pending` and exited. So the cumulative `maxBudgetSeconds` give-up
@@ -234,11 +232,6 @@ describe('single-story-confirm-merge --wait', () => {
 });
 
 /**
- * `emitTerminalFriction` used to hard-code `emitter.tool: 'single-story-close'`,
- * so every record this CLI emitted named a CLI that never ran. The roll-up
- * (`retro-proposals.js`) reads that field to name the surface a candidate came
- * from, so the misattribution misdirected the follow-up.
- *
  * Asserted through the real CLI entry point rather than the emitter's own
  * signature: what regressed is the CALLER forgetting to name itself, which a
  * unit test on the emitter cannot see.
@@ -294,7 +287,7 @@ describe('confirm-merge friction attribution', () => {
 });
 
 /**
- * Story #5533 — the `--wait` resume enters the same wait close does, so it
+ * The `--wait` resume enters the same wait close does, so it
  * gets the same recovery: the Story worktree (recreated when missing) for a
  * DIRTY sync, and the re-arm of a PR a new head disarmed.
  */

@@ -2,13 +2,6 @@
  * Unit tests for `review-providers/mi-exemptions.js` — the maintainability
  * gate's exemption list as the native review provider reads it.
  *
- * Live defect this module exists for (Story #5007 / PR #5022): the review lens
- * scored files `delivery.quality.gates.maintainability.ignoreGlobs` exempts, so
- * the `check-baselines.js` ratchet PASSED while the lens raised a **critical
- * blocker** on the same three `config-settings-schema*.js` modules in the same
- * close run. A critical finding halts close before auto-merge, so the only way
- * to land legitimate work was to merge the PR by hand.
- *
  * The bar here: the resolver reads the same gate key the ratchet reads, and it
  * fails OPEN — never closed — when the config cannot be resolved.
  */
@@ -20,7 +13,6 @@ import {
   scopeMaintainabilityFiles,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/mi-exemptions.js';
 
-/** The three real paths from PR #5022, and the glob that exempts all of them. */
 const EXEMPT_FILES = [
   '.agents/scripts/lib/config-settings-schema-delivery.js',
   '.agents/scripts/lib/config-settings-schema-quality.js',

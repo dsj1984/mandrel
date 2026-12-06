@@ -93,12 +93,10 @@ test('concurrentMap: drains in-flight work before rejecting', async () => {
     { concurrency: 2 },
   );
 
-  // Let B reject first.
   bRejected.resolve();
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(aSettled, false, 'A should still be in flight');
 
-  // Now let A settle. concurrentMap should only then reject.
   aDone.resolve();
   await assert.rejects(runP, /B failed/);
   assert.equal(aSettled, true);
@@ -119,7 +117,6 @@ test('concurrentMap: later rejections do not override the first error', async ()
     { concurrency: 2 },
   );
 
-  // Let the in-flight worker drain with its own rejection.
   laterGate.resolve();
   await assert.rejects(runP, (e) => e === firstErr);
 });

@@ -1,16 +1,3 @@
-// tests/scripts/git-cleanup-pipeline.test.js
-//
-// Story #2466 / Task #2496 — byte-identical CLI surface for the thinned
-// git-cleanup pipeline.
-//
-// After Story #2466 extracted the per-phase modules under
-// `lib/orchestration/git-cleanup/phases/`, this fixture-diff test pins
-// the public exports + behaviour across three flag combinations
-// (default, --remote, --json) using injected accessors so no shell
-// calls are made.
-//
-// Run: node --test tests/scripts/git-cleanup-pipeline.test.js
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

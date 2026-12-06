@@ -67,7 +67,7 @@ describe('runBootSweep', () => {
     // POSIX, 'D:\\tmp\\repo' on Windows). Resolve the expected value the same
     // way so the assertion holds cross-platform (Windows Smoke).
     assert.equal(seen.protectionCtx.repoRoot, path.resolve('/tmp/repo'));
-    // Story #5112 — the shared merged-branch sweep lock, not a boot-sweep
+    // the shared merged-branch sweep lock, not a boot-sweep
     // private one: `single-story-init.js` reaps the same branches through the
     // same engine and must contend with this run, not run alongside it.
     assert.equal(

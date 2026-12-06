@@ -1,6 +1,5 @@
 /**
- * tests/lib/orchestration/auto-merge-cwd.test.js — unit tests for the
- * worktree-collision-safe arm-cwd resolver (Story #4282).
+ * Unit tests for the worktree-collision-safe arm-cwd resolver.
  *
  * The resolver re-points auto-merge arming at the primary worktree root
  * (which holds the base branch) so `gh pr merge --delete-branch`'s local

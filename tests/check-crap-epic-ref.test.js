@@ -4,15 +4,6 @@ import { clearBaselineCache } from '../.agents/scripts/lib/baseline-loader.js';
 import { loadCrapBaseline } from '../.agents/scripts/lib/baselines/kinds/crap.js';
 import { aheadCrapBaselineText } from './fixtures/baselines/crap-ahead.js';
 
-/**
- * Story #1120 — assert check-crap reads its baseline envelope at the
- * Epic-branch HEAD via baseline-loader when `--epic-ref` is supplied,
- * including the same shape-check / `tsTranspilerVersion` back-fill the
- * working-tree read applies. Story #5002 moved that read behind
- * `baselines/reader.js`; these cases inject their own `readFromTree`, so they
- * pin the epic-ref fallback chain rather than either reader.
- */
-
 const VALID_BASELINE = {
   kernelVersion: '1.1.0',
   escomplexVersion: '1.2.3',
@@ -127,9 +118,4 @@ describe('check-crap — --epic-ref (Story #1120)', () => {
     assert.equal(warnings, 1);
     assert.deepEqual(out, VALID_BASELINE);
   });
-
-  // Epic #1943 / Story #1981: the CLI args contract this test pinned no
-  // longer applies — `buildDefaultGates` migrated to in-process per-kind
-  // gates that import `compare(head, base)` directly. The epic-ref reads
-  // are still validated by the loadCrapBaseline tests above.
 });

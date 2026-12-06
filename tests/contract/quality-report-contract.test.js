@@ -1,6 +1,4 @@
-// tests/contract/quality-report-contract.test.js
-//
-// Contract tier (Epic #3597, Story #3614): the `audit-quality` report
+// Contract tier: the `audit-quality` report
 // contract is the boundary between the lens and its downstream consumer.
 // These tests assert that:
 //   1. The contract definition matches the lens markdown's Step 3 template
@@ -41,13 +39,11 @@ const CORE = readFileSync(
   'utf8',
 );
 // The shared finding-block skeleton, severity scale, and the two normalized
-// axes now live in the core helper (Story #4665); the lens composes its own
+// axes live in the core helper; the lens composes its own
 // title + lens-specific sections/fields onto it. The contract is satisfied by
 // the composed source.
 const SOURCE = `${LENS}
 ${CORE}`;
-
-// --- the lens markdown declares the contract the auditor emits -----
 
 test('lens markdown writes the canonical artifact basename', () => {
   assert.ok(
@@ -90,8 +86,6 @@ test('lens markdown references the impact taxonomy', () => {
   }
 });
 
-// --- the Test Strategy Assessment table carries the property-based row -----
-
 test('lens Test Strategy Assessment table pins a Property-Based Testing row with N/A', () => {
   const row = LENS.split('\n').find((line) =>
     /^\|\s*Property-Based Testing\s*\|/.test(line),
@@ -112,8 +106,6 @@ test('lens property-based dimension files findings under Coverage and seeds unde
   assert.ok(FINDING_CATEGORIES.includes('Coverage'));
   assert.ok(FINDING_CATEGORIES.includes('Flakiness'));
 });
-
-// --- assertReportContract distinguishes conformant from broken reports -----
 
 test('assertReportContract: a fully-formed report is conformant', () => {
   const report = [
@@ -146,8 +138,6 @@ test('assertReportContract: a report missing the title is non-conformant', () =>
   assert.equal(result.hasTitle, false);
 });
 
-// --- downstream consumer parity --------------------------------------------
-
 test('contract headings match what audit-to-stories parses', () => {
   const parser = readFileSync(
     path.join(
@@ -160,8 +150,6 @@ test('contract headings match what audit-to-stories parses', () => {
     ),
     'utf8',
   );
-  // The consumer keys off "## Detailed Findings" plus per-finding
-  // "Impact" / "Category" / "Acceptance signal" fields.
   assert.ok(parser.includes('Detailed Findings'));
   assert.ok(REQUIRED_SECTIONS.includes('Detailed Findings'));
   assert.ok(FINDING_FIELDS.includes('Impact'));

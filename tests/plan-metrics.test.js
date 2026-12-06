@@ -1,15 +1,3 @@
-/**
- * plan-metrics.test.js — unit coverage for the #4474 PR1 plan-invocation
- * ledger: path routing, append + rotation, malformed-line tolerance on
- * read, the roll-up summary, and a snapshot of the rendered summary line.
- *
- * Story #4712: the append tail (path resolution, rotation, the append
- * itself) lives in the shared `lib/observability/metrics-ledger.js`
- * module; the plan-domain appenders here route through it. The rotation
- * behavior is tested once and exercised via every entry point, and a
- * structural assertion pins the tail to exactly one implementation.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -137,7 +125,6 @@ describe('appendPlanMetric', () => {
     const { entries } = await readPlanMetrics(null, config);
     assert.equal(entries.length, 1);
     assert.equal(entries[0].epicId, null);
-    // Invalid entries degrade to false, never a throw.
     assert.equal(await appendCriticSkip(null, config), false);
     assert.equal(
       await appendCriticSkip({ critic: '', cli: 'x' }, config),
@@ -179,10 +166,8 @@ describe('single ledger-append implementation (Story #4712)', () => {
     const planMetrics = moduleSource(
       '../.agents/scripts/lib/orchestration/plan-metrics.js',
     );
-    // Exactly one append and one rotation rename, both in the shared module.
     assert.equal(ledger.split('fs.appendFile(').length - 1, 1);
     assert.equal(ledger.split('fs.rename(').length - 1, 1);
-    // The plan-domain module owns no append tail of its own.
     assert.equal(planMetrics.includes('fs.appendFile('), false);
     assert.equal(planMetrics.includes('fs.rename('), false);
     assert.equal(planMetrics.includes('fs.mkdir('), false);
@@ -191,7 +176,6 @@ describe('single ledger-append implementation (Story #4712)', () => {
   it('rotation fires identically through every appender entry point', async () => {
     const seedAndAssertRotation = async (append) => {
       const filePath = planMetricsPath(4712, config);
-      // Seed the active generation past the tiny cap, then append.
       assert.equal(
         await appendPlanMetric(
           {

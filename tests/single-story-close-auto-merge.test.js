@@ -1,20 +1,3 @@
-/**
- * tests/single-story-close-auto-merge.test.js — unit tests for the
- * auto-merge helpers added to `single-story-close.js` (Story #1815).
- *
- * Covers:
- *   - `parsePrNumber` parses well-formed PR URLs and rejects junk.
- *   - `enableAutoMergeWith` returns `{ enabled: true }` on `gh` exit 0 and
- *     `{ enabled: false, reason }` on non-zero / spawn errors.
- *   - Spawn args wire `--auto --squash --delete-branch` so GitHub merges
- *     the PR when required checks pass and deletes the source branch.
- *   - Story #4282: the arm runs from the primary (base-branch) worktree
- *     root so `gh`'s `--delete-branch` local checkout cannot collide with
- *     the base branch occupied by the primary worktree.
- *   - Story #5395: a merge-queue base arms with a bare `--auto`, never falls
- *     back to a direct merge, and an enqueued PR is disarmed by dequeueing.
- */
-
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
@@ -192,8 +175,6 @@ describe('enableAutoMergeWith — worktree-occupied-base-branch robustness (Stor
 
   it('end-to-end with the real resolver (gitSpawn injected) avoids the worktree collision', async () => {
     const capture = {};
-    // Real resolveAutoMergeArmCwd is the default; feed it a fake gitSpawn
-    // by importing the module-level helper through resolveArmCwd binding.
     const { resolveAutoMergeArmCwd } = await import(
       '../.agents/scripts/lib/orchestration/auto-merge-cwd.js'
     );
@@ -231,19 +212,14 @@ describe('enableAutoMergeWith — worktree-occupied-base-branch robustness (Stor
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5096 — the pre-arm advisory-gate refusal.
-//
 // This gate covers the narrow shape: the advisory gate is ALREADY red when
 // close runs (a re-close, or a gate carried over from an earlier push). The
 // common shape — the gate reddening AFTER the arm — belongs to the merge
 // wait, and is covered in tests/single-story-close-confirm-merge.test.js.
-// ---------------------------------------------------------------------------
 
 describe('runAutoMergePhase — advisory gate (Story #5096)', () => {
   const prNumber = 1850;
 
-  /** A runner that fails the test if the arm is ever attempted. */
   function armMustNotRun() {
     return () => {
       assert.fail('auto-merge was armed over a red advisory gate');
@@ -440,13 +416,8 @@ describe('runAutoMergePhase — advisory gate (Story #5096)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// `disarmAutoMerge` — the reversal the advisory gate depends on (Story #5266
-// gave it its first direct coverage). It lives here, beside the arm, because
-// lifecycle-lint confines every merge invocation to that one module. Story
-// #5383 folded the recovery watch's raw-spawn twin into it, so it is also the
-// disarm `pr-watch-with-update.js` runs on the first red.
-// ---------------------------------------------------------------------------
+// `disarmAutoMerge` — the reversal the advisory gate depends on. It lives here, beside the arm, because
+// lifecycle-lint confines every merge invocation to that one module.
 
 describe('disarmAutoMerge', () => {
   it('reports the disarm and says the PR stays hand-mergeable', async () => {
@@ -576,7 +547,6 @@ describe('disarmAutoMerge', () => {
   });
 });
 
-/** A `gh` facade answering the merge-queue GraphQL read with `node`. */
 function ghWithQueueNode(node, { mutations = [], mergeCalls = [] } = {}) {
   return {
     pr: {
@@ -878,10 +848,6 @@ describe('disarmAutoMerge — enqueued PR (Story #5395)', () => {
   });
 });
 
-/**
- * Story #5793 — the arm over the REST transport: the CCR route arms, its
- * refusal hands the merge to the wait; a queue base arms through it too.
- */
 describe('auto-merge over the REST transport (Story #5793)', () => {
   afterEach(() => setGraphqlAvailability(null));
 
@@ -946,7 +912,6 @@ describe('auto-merge over the REST transport (Story #5793)', () => {
     assert.ok(lines.some((l) => /merge wait squash-merges it/.test(l)));
   });
 
-  /** The queue-base close over REST, with every `gh.pr.merge` flag list recorded. */
   async function closeOnQueueBase(ccr) {
     const { gh, argvs } = restGh({ ccr });
     const mergeFlags = [];
@@ -1050,7 +1015,6 @@ describe('mergeOnGreen (Story #5793)', () => {
 describe('auto-merge arm — transport-class failures', () => {
   const BAD_GATEWAY = 'HTTP 502: Bad Gateway (https://api.github.com/graphql)';
 
-  /** A `gh` whose merge fails with `stderr` on every call. */
   function ghFailingMerge(stderr, mergeCalls) {
     return {
       pr: {

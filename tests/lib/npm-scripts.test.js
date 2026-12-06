@@ -1,6 +1,4 @@
 /**
- * tests/lib/npm-scripts.test.js — Story #4473.
- *
  * The shared `package.json` scripts probe used to decide whether a consumer
  * ships a given npm script before spawning `npm run <name>`.
  */

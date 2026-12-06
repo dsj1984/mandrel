@@ -1,6 +1,4 @@
-// tests/lib/orchestration/diff-magnitude.test.js
-//
-// Unit tier (Story #4856): the changed-line magnitude of a diff, split into
+// The changed-line magnitude of a diff, split into
 // implementation and mandated-companion halves. This is the measurement the
 // light path's diff backstop replaced a `maxFiles: 4` cardinality ceiling with,
 // so the suite pins the three contracts that make the replacement sound:
@@ -113,7 +111,6 @@ describe('readNumstatRows — per-file rows, or null when untrustworthy', () => 
 });
 
 describe('summarizeDiffMagnitude — the companion boundary', () => {
-  /** Summarize a single file, reporting whether it counted as implementation. */
   const countsAsImplementation = (file) => {
     const s = summarizeDiffMagnitude({
       changedFiles: [file],
@@ -278,8 +275,6 @@ describe('summarizeDiffMagnitude — implementation vs companion halves', () => 
   });
 
   test('a throwing classifier counts everything as implementation, never less', () => {
-    // The conservative direction: a classification failure must never shrink
-    // the measured magnitude.
     const summary = summarizeDiffMagnitude({
       changedFiles: ['tests/a.test.js'],
       rows: rowsOf([50, 0, 'tests/a.test.js']),

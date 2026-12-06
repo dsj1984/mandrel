@@ -1,7 +1,5 @@
-// tests/lib/orchestration/git-cleanup-prune-report.integration.test.js
-//
-// Real-git round-trip tests for the prune-remotes reporting contract
-// (Story #4772). `pruneRemoteTracking` reads the short ref names it reports
+// Real-git round-trip tests for the prune-remotes reporting contract.
+// `pruneRemoteTracking` reads the short ref names it reports
 // out of `git fetch --prune`'s own progress output, so the *argv* and the
 // parser are one contract: a `--quiet` fetch still prunes, but prints
 // nothing, and the phase reports `pruned: []` for work it actually did.
@@ -81,7 +79,6 @@ describe('git-cleanup prune reporting (real git, Story #4772)', () => {
     fs.writeFileSync(path.join(origin, 'README.md'), 'root\n');
     run(origin, 'add', '.');
     run(origin, 'commit', '-m', 'init');
-    // Two side branches the clone will pick up as remote-tracking refs.
     run(origin, 'branch', 'fix/old');
     run(origin, 'branch', 'story-319');
 
@@ -115,7 +112,6 @@ describe('git-cleanup prune reporting (real git, Story #4772)', () => {
       'pruneRemoteTracking must report the refs it dropped — a silent fetch ' +
         'prunes the refs but leaves `pruned` empty',
     );
-    // The refs really are gone: reporting and effect agree.
     assert.deepEqual(remoteRefs(clone).sort(), ['origin', 'origin/main']);
   });
 

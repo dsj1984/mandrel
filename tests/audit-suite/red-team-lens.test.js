@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/red-team-lens.test.js — Story #5838.
- *
  * Contract tests for the `audit-red-team` lens: the one goal-directed
  * adversary in the suite, chaining crossings the per-dimension lenses grade
  * one at a time, and the only lens that audits how hostile repository or
@@ -40,10 +38,6 @@ const lens = read('.agents/workflows/audit-red-team.md');
 const security = read('.agents/workflows/audit-security.md');
 const rules = JSON.parse(read('.agents/schemas/audit-rules.json'));
 
-// ---------------------------------------------------------------------------
-// Registration
-// ---------------------------------------------------------------------------
-
 test('audit-rules.json registers audit-red-team as a global gate3-only lens', () => {
   const entry = rules.audits['audit-red-team'];
   assert.ok(entry, 'audit-red-team is not registered');
@@ -68,10 +62,6 @@ test('the report basename labels findings audit::red-team', () => {
     'red-team',
   );
 });
-
-// ---------------------------------------------------------------------------
-// Body contract
-// ---------------------------------------------------------------------------
 
 test('lens: names its five dimensions as bold-lead bullets', () => {
   for (const dimension of [

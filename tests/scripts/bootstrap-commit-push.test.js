@@ -1,19 +1,3 @@
-/**
- * bootstrap-commit-push.test — Story #3899, Finding A.6.
- *
- * Covers the end-of-bootstrap "commit + push the wiring" offer:
- *
- *   - the pure path/instruction helpers in `lib/bootstrap/commit-push.js`
- *     (allowlist resolution, secret exclusion, manual-command rendering),
- *   - the `offerCommitPush` phase in `bootstrap.js` via an injected `runGit`
- *     seam (no real git spawned):
- *       · accept  → git add + commit + push invoked,
- *       · decline → instructions printed, NO git mutation,
- *       · non-interactive (--assume-yes) → instructions printed, NO mutation,
- *       · --dry-run → no-op,
- *       · secrets (.env / .mcp.json / .agentrc.local.json) are never staged.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,7 +31,6 @@ function makeTmpDir() {
   return dir;
 }
 
-/** Seed a subset of the allowlist as real files in `dir`. */
 function seed(dir, rels) {
   for (const rel of rels) {
     const target = path.join(dir, rel);
@@ -56,7 +39,6 @@ function seed(dir, rels) {
   }
 }
 
-/** A spying `runGit` seam that records calls and returns a scripted result. */
 function makeRunGit(results = {}) {
   const calls = [];
   const runGit = (args, cwd) => {

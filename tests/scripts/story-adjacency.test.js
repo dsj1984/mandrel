@@ -1,19 +1,3 @@
-/**
- * tests/scripts/story-adjacency.test.js — shared story-level adjacency builder.
- *
- * Locks in the Story #4020 contract:
- *   - `lib/story-adjacency.js#buildStoryAdjacency` is the single home for
- *     turning Story records into the `Map<storyId, deps[]>` shape the
- *     `lib/Graph.js` kernel consumes.
- *   - The standalone `stories-wave-tick.js` adapter (Story #4156 routed it
- *     through `lib/wave-runner/ready-set.js#planReadySet`, which re-derives
- *     adjacency from the **same** `buildStoryAdjacency` builder) agrees with
- *     that wave numbering: its continuous, beat-by-beat ready-set reveals
- *     exactly those strata in order. The standalone path no longer computes a
- *     static wave plan, so it is exercised through its public
- *     `runStoriesWaveTick` entry rather than the retired static planner.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -39,7 +23,7 @@ function ticketStories() {
       id: 102,
       labels: ['type::story'],
       state: 'open',
-      // Footer-scoped edge (Story #5046): prose mentioning a blocker
+      // Footer-scoped edge: prose mentioning a blocker
       // declares nothing — only a `blocked by #N` line in the `---` footer.
       body: 'Story 102.\n\n---\nblocked by #101',
     },

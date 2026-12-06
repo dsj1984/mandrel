@@ -1,18 +1,3 @@
-/**
- * Integration tests for `runCodeReview()` + provider chain — Story #2871.
- *
- * Verifies:
- *   - When the factory returns a `ChainProvider`, the orchestrator
- *     feature-detects `getPromptMessages()` and renders a trailing
- *     "Manual Review Suggestions" section in the structured comment.
- *   - Manual-prompt messages do NOT affect severity counts or
- *     `halted` on the result envelope.
- *   - The orchestrator passes `labels` (default []) on ReviewInput so
- *     chain gates can evaluate against the ticket's label set.
- *   - Critical findings emitted by ANY inline provider in the chain
- *     trigger the halt gate.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -74,7 +59,6 @@ test('runCodeReview: chain provider with prompt → comment body contains sugges
   });
   assert.equal(out.status, 'ok');
   assert.equal(out.halted, false);
-  // Manual-prompt content does NOT change the severity totals.
   assert.deepEqual(out.severity, {
     critical: 0,
     high: 0,
@@ -193,7 +177,7 @@ test('runCodeReview: provider name in comment reflects chain shape when configur
     ticketId: 42,
     headRef: 'story-42',
     provider: {},
-    reviewProvider: adapter, // legacy injection seam
+    reviewProvider: adapter,
     resolveConfigFn: () => ({
       project: { baseBranch: 'main' },
       delivery: {

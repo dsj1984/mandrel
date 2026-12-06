@@ -58,7 +58,6 @@ function usesMockModule(source) {
 }
 
 /**
- * @param {string[]} users
  * @param {readonly string[]} allowlist
  */
 function diffAgainstAllowlist(users, allowlist) {

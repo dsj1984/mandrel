@@ -1,5 +1,5 @@
 /**
- * Story #5435 — per-Story close telemetry: one `retry` signal per non-landed
+ * Per-Story close telemetry: one `retry` signal per non-landed
  * close (with its cause), code-review halts and overrides attributed to the
  * review provider that raised the critical findings, the host-reported
  * worker token total, and the `telemetry` summary close's result carries.
@@ -74,7 +74,6 @@ function envelope(overrides) {
   };
 }
 
-/** A provider whose every mutation is a recorded no-op. */
 function inertProvider() {
   return {
     getTicket: async (id) => ({ id, labels: [], title: 't', body: '' }),
@@ -372,7 +371,7 @@ describe('AC-4: the telemetry summary', () => {
       details: { criticalByProvider: { 'code-review': 2 } },
       config,
     });
-    // Story #5970: one refused and one ready handoff, apart from close's retries.
+    // One refused and one ready handoff, apart from close's retries.
     for (const envelope of HANDOFFS) {
       await emitHandoffRecord({ storyId, envelope, config });
     }
@@ -398,7 +397,7 @@ describe('AC-4: the telemetry summary', () => {
         // native's halt was never overridden and the Story landed.
         confirmedHaltsByProvider: { native: 1 },
       },
-      // Story #5970 AC-8: handoff records leave `retries` untouched.
+      // Handoff records leave `retries` untouched.
       handoff: HANDOFF_TALLY,
       workerTokens: 5000,
       workerModel: 'sonnet',
@@ -435,7 +434,6 @@ describe('AC-4: the telemetry summary', () => {
       native: 2,
     });
     assert.deepEqual(run.review.overridesByProvider, { 'code-review': 2 });
-    // Story #5970 AC-9: the run roll-up sums each Story's handoff block.
     assert.deepEqual(run.handoff, {
       attempts: 4,
       ready: 2,

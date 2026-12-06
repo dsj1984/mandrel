@@ -1,5 +1,5 @@
 /**
- * The process-group probe (Story #5638): a killed-but-unreaped worker reads
+ * The process-group probe: a killed-but-unreaped worker reads
  * as gone, a running one as alive, and a timeout names what it saw — so an
  * orphan waiting on init under suite load is not a false red.
  */
@@ -13,7 +13,6 @@ import {
   waitForExit,
 } from '../fixtures/process-group/probe.js';
 
-/** First line of `child`'s stdout, trimmed. */
 function firstLine(child) {
   return new Promise((resolve, reject) => {
     let buf = '';

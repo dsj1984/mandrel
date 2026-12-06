@@ -1,4 +1,4 @@
-// tests/cli/ui-board-filter.test.js — the board's People, Status and Epic
+// the board's People, Status and Epic
 // filters: choices from the board, the match rule, the summary and saved
 // selection.
 
@@ -24,7 +24,6 @@ const saveAssigneeFilter = (storage, selected) =>
 
 const s = (...assignees) => ({ assignees });
 
-/** The Unassigned choice's value, as the filter offers it. */
 const UNASSIGNED = assigneeOptions([])[0].value;
 
 function memoryStorage(initial = {}) {

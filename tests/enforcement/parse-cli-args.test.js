@@ -1,6 +1,4 @@
 /**
- * tests/enforcement/parse-cli-args.test.js
- *
  * Enforces the CLI-args migration: top-level scripts under `.agents/scripts/`
  * must NOT export a function named `parseCliArgs`. The canonical surface for
  * declarative CLI parsing is `defineFlags` in `lib/cli-args.js` (built on
@@ -10,9 +8,7 @@
  *
  * Scope:
  *   - `.agents/scripts/**\/*.js` — every file under the orchestrator script
- *     tree, including subdirectories. The lone allowed exception is
- *     `lib/cli-args.js` itself, which mentions `parseCliArgs` only in its
- *     docstring.
+ *     tree, including subdirectories.
  *
  * What is forbidden:
  *   - `export function parseCliArgs(...)` (named function export)
@@ -38,11 +34,8 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, '.agents', 'scripts');
 
 const PATTERNS = [
-  // export function parseCliArgs(...)
   /\bexport\s+(?:async\s+)?function\s+parseCliArgs\b/,
-  // export const|let|var parseCliArgs = ...
   /\bexport\s+(?:const|let|var)\s+parseCliArgs\b/,
-  // export { ..., parseCliArgs, ... }  /  export { foo as parseCliArgs }
   /\bexport\s*\{[^}]*\bparseCliArgs\b[^}]*\}/,
 ];
 

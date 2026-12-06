@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import check from '../../../.agents/scripts/lib/checks/core-bare-clean.js';
 
-/**
- * Unit tests for the core-bare-clean check. Drives detect(state)
- * directly with fixture state objects.
- */
-
 function makeState(coreBare) {
   return {
     scope: 'story-close',

@@ -5,11 +5,6 @@ import { runPlanRunEpilogue } from '../.agents/scripts/lib/orchestration/run-epi
 import { main } from '../.agents/scripts/plan-run-epilogue.js';
 
 /**
- * `main` scored CRAP 39.6: the per-run closeout's id parsing,
- * its synthesized `adhoc-<ids>` run id, and both loud operator warnings (the
- * unresolvable landed diff and the suspiciously-empty friction roll-up) were
- * unreached.
- *
  * Config, provider, epilogue engine and log sink are injected through the
  * optional final `deps` parameter (`docs/patterns.md` seam rules 1 and
  * 5) — no GitHub call, no module mocking.
@@ -77,7 +72,7 @@ describe('plan-run-epilogue main', () => {
     assert.equal(h.calls[0].planRunId, 'adhoc-12-30-31-32');
   });
 
-  // Story #5343 — the audit roster is the one epilogue step that spends the
+  // The audit roster is the one epilogue step that spends the
   // host's sub-agent budget and asks the operator to act. A default run must
   // therefore not enumerate it, and the flag is the only thing that does.
   it('leaves the audit roster off unless --audit-roster is passed', async () => {
@@ -171,7 +166,7 @@ describe('plan-run-epilogue main', () => {
 });
 
 /**
- * Story #4949 — the roster comment names the lenses; before this it said
+ * The roster comment names the lenses; before this it said
  * nothing about how to dispatch them, so a serial walk (or a coordinator
  * sub-agent that re-dispatched them as grandchildren) was fully compliant
  * with it. Lenses are read-only and share no write paths — the textbook
@@ -208,7 +203,7 @@ describe('audit-roster — the emitted dispatch instruction (Story #4949 AC-4)',
     await runPlanRunEpilogue({
       planRunId: 'run-4949',
       stories: [1, 2],
-      // Story #5343 — the roster is opt-in; this suite is about what the
+      // The roster is opt-in; this suite is about what the
       // comment SAYS once the operator has asked for it.
       auditRoster: true,
       provider: {

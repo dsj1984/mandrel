@@ -1,19 +1,9 @@
 /**
- * refresh-service.default-crap-scorer.test.js — Story #3694.
- *
  * Regression contract: a config-less `refreshBaseline({ kind: 'crap',
  * scopeFiles, writePath, cwd })` call (no explicit `opts.scorer`) MUST
  * produce the **same** row set as a direct `scanAndScore` run over the same
  * scope, honouring the resolved project `crap.targetDirs` / `crap.ignoreGlobs`
  * / `crap.requireCoverage`.
- *
- * The bug (discovered during Story #3685 / PR #3692): the default CRAP scorer
- * was built once at module-load via a frozen `KIND_SCORERS` table with no
- * `config`, so it ran with empty `targetDirs` / `ignoreGlobs` and `scanAndScore`
- * silently dropped every valid method row. The fix builds the default scorer
- * **lazily** with the project config resolved against the call's `cwd`
- * (`resolveDefaultScorer`), so the default and the explicit
- * `update-crap-baseline.js` scorer agree.
  *
  * Hermetic by construction: the test materializes a tiny standalone project
  * (its own schema-valid `.agentrc.json`, source tree, and Istanbul
@@ -95,7 +85,6 @@ describe('refreshBaseline — default CRAP scorer honours config (Story #3694)',
       }),
     );
 
-    // Schema-valid .agentrc.json scoping crap to `src` and ignoring one file.
     writeFileSync(
       path.join(projectDir, '.agentrc.json'),
       JSON.stringify({
@@ -123,7 +112,7 @@ describe('refreshBaseline — default CRAP scorer honours config (Story #3694)',
   it('AC: config-less default scorer matches a direct scanAndScore over the same scope', async () => {
     // Act — drive the service with NO explicit scorer. The default scorer must
     // resolve the project config from `cwd` and score the same rows the CLI
-    // would. Pre-fix this returned an empty row set (the footgun).
+    // would.
     const result = await refreshBaseline({
       kind: 'crap',
       scopeFiles,
@@ -144,8 +133,6 @@ describe('refreshBaseline — default CRAP scorer honours config (Story #3694)',
       scopeFiles,
     });
 
-    // The default scorer must produce a non-empty row set (the regression
-    // signal: an empty set means the config-less default dropped the rows).
     assert.ok(
       result.envelope.rows.length > 0,
       'default crap scorer produced zero rows — config (targetDirs) was not honoured',
@@ -155,13 +142,10 @@ describe('refreshBaseline — default CRAP scorer honours config (Story #3694)',
       'fixture sanity: scanAndScore must produce at least one row',
     );
 
-    // Row sets must match by (file, method) — no silently dropped
-    // methods, no extra rows.
     const actualKeys = result.envelope.rows.map(rowKey).sort();
     const expectedKeys = expectedRows.map(rowKey).sort();
     assert.deepEqual(actualKeys, expectedKeys);
 
-    // ignoreGlobs honoured: the excluded file never appears.
     assert.equal(
       result.envelope.rows.some((r) => (r.file ?? r.path) === 'src/ignored.js'),
       false,

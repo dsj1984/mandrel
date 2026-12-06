@@ -1,6 +1,5 @@
-// tests/lib/close-validation/runner-projections.test.js
 /**
- * Story #4776 — the projection layer's wiring, asserted at the seam that
+ * The projection layer's wiring, asserted at the seam that
  * was missing.
  *
  * `projections/maintainability.js` was fully written, fully unit-tested and
@@ -302,11 +301,6 @@ describe('runProjectionAdvisories — gate enablement and no-baseline (AC-5)', (
 });
 
 describe('no orphaned projection modules (AC-8)', () => {
-  /**
-   * Collect every `.js` file under `.agents/scripts/**` that is NOT itself
-   * inside `projections/`, so a projection importing a sibling projection
-   * cannot count as its own non-test importer.
-   */
   function productionSources(dir, acc = []) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, entry.name);
@@ -324,7 +318,6 @@ describe('no orphaned projection modules (AC-8)', () => {
     return acc;
   }
 
-  /** Resolve every relative `import ... from '<spec>'` in a source file. */
   function importsOf(abs) {
     const src = readFileSync(abs, 'utf8');
     const out = [];

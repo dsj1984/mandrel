@@ -1,5 +1,3 @@
-// tests/session-title.test.js
-//
 // session-title.js builds every host session title: the event table, the
 // ticket-title summary and its fallback, id rendering, the 60-character cap,
 // the disabled answer and the usage-error exits.

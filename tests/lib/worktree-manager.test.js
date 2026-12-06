@@ -1,5 +1,3 @@
-// tests/lib/worktree-manager.test.js
-//
 // Unit / mock-based tests for WorktreeManager. Real-git round-trip tests live
 // in worktree-manager.integration.test.js and run only under
 // `test:integration` / `npm test` (excluded from the `test:quick` TDD loop).
@@ -244,7 +242,7 @@ test('isSafeToRemove: refuses when branch has unmerged commits vs epic', async (
     });
     const r = await wm.isSafeToRemove(wtPath, { epicBranch: 'epic/229' });
     assert.equal(r.safe, false);
-    // Reason carries head + epicBranch context for triage (Story #1121).
+    // Reason carries head + epicBranch context for triage.
     assert.match(r.reason, /^unmerged-commits: head=\S+ epic=epic\/229$/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -524,10 +522,7 @@ test('gc: reaps only worktrees for stories NOT in openStoryIds', async () => {
 });
 
 test('reap: reaps a clean managed story worktree without any epicBranch (Story #4539)', async () => {
-  // Regression for the gate that made the v2 close path unable to reap at
-  // all: a `story-<id>` worktree used to be refused with
-  // `epic-branch-required` unless an Epic integration branch was supplied,
-  // and v2 has no Epic branch to supply. Nothing is lost by reaping here —
+  // Nothing is lost by reaping here —
   // close pushes `story-<id>` to origin before this runs, and a dirty tree
   // is still refused by the `uncommitted-changes` check below.
   const tmp = makeTempDir('wt-');
@@ -615,10 +610,6 @@ test('prune: runs git worktree prune through WorktreeManager', () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Windows long-path pre-flight warning
-// ---------------------------------------------------------------------------
-
 test('ensure: returns windowsPathWarning when estimated path exceeds threshold on win32', async () => {
   // Use a deep repoRoot so wtPath + 80-char allowance crosses the threshold.
   const deepRoot = `C:\\${'x'.repeat(180)}`;
@@ -673,10 +664,6 @@ test('ensure: no windowsPathWarning when path is short', async () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// nodeModulesStrategy — per-worktree / symlink / pnpm-store
-// ---------------------------------------------------------------------------
-
 function defaultStrategyGit() {
   return mockGit({
     'worktree list': () => ({ status: 0, stdout: '', stderr: '' }),
@@ -696,7 +683,7 @@ test('nodeModulesStrategy: per-worktree is a no-op (default)', async () => {
   try {
     const wm = new WorktreeManager({
       repoRoot: tmp,
-      config: {}, // default strategy
+      config: {},
       logger: SILENT_LOGGER,
       git: defaultStrategyGit(),
       platform: 'linux',
@@ -728,7 +715,6 @@ test('nodeModulesStrategy: pnpm-store is a no-op (agent runs pnpm install)', asy
 test('nodeModulesStrategy: symlink creates link from primed donor', async () => {
   const tmp = makeTempDir('wt-strat-');
   try {
-    // Prime a donor worktree-like directory with node_modules.
     const prime = path.join(tmp, 'prime');
     fs.mkdirSync(path.join(prime, 'node_modules', 'pkg'), { recursive: true });
     fs.writeFileSync(path.join(prime, 'node_modules', 'pkg', 'index.js'), '//');
@@ -747,7 +733,6 @@ test('nodeModulesStrategy: symlink creates link from primed donor', async () => 
     const res = await wm.ensure(102, 'story-102');
     const nm = path.join(res.path, 'node_modules');
     assert.ok(fs.existsSync(nm), 'symlink should exist');
-    // Symlink target resolves to the primed node_modules.
     assert.ok(fs.existsSync(path.join(nm, 'pkg', 'index.js')));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -776,7 +761,6 @@ test('nodeModulesStrategy: symlink without primeFromPath throws', async () => {
 test('nodeModulesStrategy: symlink with missing primed node_modules throws', async () => {
   const tmp = makeTempDir('wt-strat-');
   try {
-    // primeFromPath exists but has no node_modules dir.
     fs.mkdirSync(path.join(tmp, 'empty-prime'), { recursive: true });
     const wm = new WorktreeManager({
       repoRoot: tmp,
@@ -1012,12 +996,10 @@ test('ensure: never warns on non-win32 even with very long paths', async () => {
   }
 });
 
-// ── worktree.bootstrap: git-hooks provisioning (Story #4943) ──────────────
-//
 // The ctx binding is what carries hook materialization into every worktree
 // the manager creates, and its two reporting branches are the operator's only
 // evidence of which happened. A silently-skipped provisioning reads exactly
-// like a successful one, which is the failure mode this Story exists to end —
+// like a successful one —
 // so both branches are pinned.
 
 test('provisionGitHooks reports the materialized hooks it placed', () => {

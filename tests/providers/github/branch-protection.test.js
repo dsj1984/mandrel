@@ -4,9 +4,6 @@
  * Covers the GET (`enabled` boolean + raw merge) path, the 404 → disabled
  * short-circuit, and the additive PUT (context merge, override-precedence
  * logic) behaviour.
- *
- * Story #2462 / Task #2478 — BranchProtectionGateway is the fifth slice
- * of the seven-gateway split.
  */
 
 import assert from 'node:assert/strict';
@@ -156,7 +153,6 @@ describe('providers/github/branch-protection.js — BranchProtectionGateway', ()
     assert.equal(out.created, false);
     assert.deepEqual(out.added, ['test']);
     assert.deepEqual(out.existing, ['lint']);
-    // PUT was issued; the body merged both lint + test.
     const putCall = gh.__exec.calls.find((c) => c.args[2] === 'PUT');
     const body = JSON.parse(putCall.input);
     assert.deepEqual(body.required_status_checks.contexts.sort(), [

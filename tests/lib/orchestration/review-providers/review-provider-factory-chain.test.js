@@ -1,19 +1,3 @@
-/**
- * Chain-shape tests for `review-provider-factory.js` — Story #2871.
- *
- * Verifies AC-1, AC-4, AC-5 of the story contract:
- *   - `codeReview.providers` array shape produces a `ChainProvider`
- *     that fans out `runReview` and `getPromptMessages`.
- *   - Inline entries merge `Finding[]` in declaration order.
- *   - `optional: true` skips a construction-throw entry; non-optional
- *     surfaces the error verbatim.
- *   - `manualPrompt: true` routes the entry to the prompt registry;
- *     suggestions never affect severity counts.
- *   - `when.label` and `when.labelAny` gate invocation against the
- *     ticket label set carried on the ReviewInput.
- *   - `scopes` filters by current invocation scope.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEFAULT_REVIEW_PROVIDERS } from '../../../../.agents/scripts/lib/config/review-chain-default.js';
@@ -266,7 +250,6 @@ test('chain: optional construction throw → skip + warn; non-optional → throw
     throw new Error('plugin missing');
   };
   const warnings = [];
-  // Optional path — chain proceeds, builds with one entry.
   const provider = createReviewProvider(
     {
       providers: [{ name: 'broken', optional: true }, { name: 'ok' }],
@@ -284,7 +267,6 @@ test('chain: optional construction throw → skip + warn; non-optional → throw
   assert.equal(provider.chain.inline[0].name, 'ok');
   assert.ok(warnings.some((m) => /broken.*skipping/i.test(m)));
 
-  // Non-optional path — bubbles up.
   assert.throws(
     () =>
       createReviewProvider(
@@ -478,8 +460,6 @@ test('listRegisteredProviders: unions inline + prompt names', () => {
   assert.ok(all.includes('ultrareview'));
   assert.ok(all.includes('security-review'));
 });
-
-// Story #5982 — a skipped optional reviewer cannot read as having reviewed.
 
 test('#5982 AC-2: with neither CLI the default chain records one verdict-missing naming llm-review', async () => {
   const provider = createReviewProvider(undefined, {

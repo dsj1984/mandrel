@@ -1,6 +1,6 @@
 /**
- * `llm-review` — the default chain's first-available LLM review (Story
- * #5741). Every CLI is behind an injected probe or spawn seam; no test spawns
+ * `llm-review` — the default chain's first-available LLM review. Every CLI is
+ * behind an injected probe or spawn seam; no test spawns
  * `claude` or `codex`, so the assertions hold on every platform.
  */
 

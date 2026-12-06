@@ -64,10 +64,6 @@ const WORKFLOWS_SRC = path.join(REPO_ROOT, '.agents', 'workflows');
  * List every projected file under `dir`, as destination-relative POSIX paths
  * (`qa-run.md`, `loops/<name>.md`) — matching the `rel` keys the projection
  * itself projects and reaps on.
- *
- * @param {string} dir
- * @param {string} [prefix]
- * @returns {string[]}
  */
 function listProjected(dir, prefix = '') {
   const out = [];
@@ -118,7 +114,6 @@ export function projectCommands({ seedOrphans = [] } = {}) {
   return { dest, files, has: (rel) => files.includes(rel) };
 }
 
-/** Memoized default projection — one sync per test process. */
 let _cached = null;
 
 /**

@@ -11,7 +11,7 @@ import { calculateAll } from '../.agents/scripts/lib/maintainability-utils.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
- * Acceptance criterion (Story #829, 5.29.0): existing JS-only consumer
+ * Acceptance criterion: existing JS-only consumer
  * baselines are byte-identical before vs. after the kernel bump. The
  * scoring data section (the file→score map for MI; the rows array for
  * CRAP) does not drift when only the kernel version label changes —
@@ -74,9 +74,6 @@ test('maintainability — JS scoring is byte-identical to pinned snapshot (no ke
     const aScore = calculateForFile(path.join(dir, 'a.js'));
     const bScore = calculateForFile(path.join(dir, 'b.mjs'));
 
-    // These constants pin the existing escomplex output. If they shift
-    // without a deliberate kernel bump, the JS-only-byte-identical
-    // contract is broken.
     assert.strictEqual(
       aScore,
       129.178,

@@ -1,11 +1,3 @@
-/**
- * prompt.test — Story #2074
- *
- * Exercises the flag parser and remote-URL parser. The interactive
- * prompt loop is verified separately in unified-bootstrap.test.js with
- * a mocked stdin/stdout pair.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { describe, it } from 'node:test';
@@ -58,7 +50,6 @@ function helpFlags() {
   return out;
 }
 
-/** The `KNOWN_FLAGS` literal in prompt.js, read as source. */
 function knownFlags() {
   const literal = /const KNOWN_FLAGS = Object\.freeze\(\{([\s\S]*?)\}\);/.exec(
     scriptText('lib/bootstrap/prompt.js'),
@@ -173,7 +164,6 @@ describe('collectAnswers silentAccept', () => {
   });
 
   it('prompts only for keys not in silentAccept', async () => {
-    // Drive a single readline answer for projectNumber.
     let answeredOnce = false;
     const input = new (await import('node:stream')).PassThrough();
     const output = new (await import('node:stream')).PassThrough();
@@ -236,7 +226,6 @@ describe('collectAnswers silentAccept', () => {
   });
 });
 
-// Story #5584 — explicit Projects V2 skip signals ahead of the default.
 describe('projectNumber explicit skip signals', () => {
   const PROJECT_Q = {
     key: 'projectNumber',

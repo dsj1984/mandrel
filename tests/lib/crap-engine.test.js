@@ -76,7 +76,6 @@ test('crapFormula — clamps coverage inputs into [0, 1]', () => {
 });
 
 test('crapFormula — newMethodCeiling=30 matches canonical c=5, cov=0 threshold', () => {
-  // The PRD canonical ceiling of 30 corresponds to c=5 at zero coverage.
   assert.strictEqual(crapFormula(5, 0), 30);
   assert.ok(crapFormula(6, 0) > 30);
   assert.ok(crapFormula(4, 0) < 30);
@@ -171,7 +170,7 @@ export function b() { return 2; }
 
 test('calculateCrapForSource — method without coverage record gets null, others scored', () => {
   // `unscored` sits far below the covered function's `loc` range so neither
-  // containment nor the ±1 decl window can claim it (Story #4775) — it is
+  // containment nor the ±1 decl window can claim it — it is
   // genuinely uninstrumented, not merely mis-keyed.
   const source = `
 export function scored(x) { return x + 1; }
@@ -191,7 +190,7 @@ export function unscored(x) { return x * 2; }
 });
 
 test('calculateCrapForSource — invalid syntax returns UNSCORABLE, not []', () => {
-  // Story #5311: `[]` here is what made every caller's unscorable-drop path
+  // `[]` here is what made every caller's unscorable-drop path
   // unreachable — a parse failure arrived looking exactly like a method-free
   // file and landed in the baseline as a clean zero.
   const rows = calculateCrapForSource('function foo( {', null);
@@ -213,10 +212,7 @@ test('calculateCrapForSource — unscorable and method-free are distinguishable'
 });
 
 test('calculateCrapForSource — the AST shim is installed by importing the kernel', () => {
-  // The shim used to reach the CRAP scorers only as a side effect of
-  // `maintainability-engine.js` being in the serial path's import graph; the
-  // worker's graph never included it, so this source scored zero rows there
-  // and 1 row serially (Story #5311). `for (… of … /regex/ …)` is one of the
+  // `for (… of … /regex/ …)` is one of the
   // nine traits that re-serialise a sub-AST through the defective generator.
   const source =
     'export function f(s) {\n  for (const t of s.split(/[^a-z]+/)) void t;\n}\n';
@@ -242,27 +238,15 @@ export function second() { return 2; }
 });
 
 test('calculateCrapForSource — fixGuidance round-trip (single-axis fixes pass ceiling)', () => {
-  // Simulate a regression: c=10, cov=0 → CRAP=110. Target ceiling 30.
   const c = 10;
   const target = 30;
 
-  // minComplexityAt100Cov = floor(sqrt(target)) = 5 → CRAP at cov=1 is 5.
   const minComplexityAt100Cov = Math.floor(Math.sqrt(target));
   assert.ok(crapFormula(minComplexityAt100Cov, 1) <= target);
 
-  // minCoverageAtCurrentComplexity = 1 − ((target − c)/c²)^(1/3)
-  // For target=30, c=10 → 1 − (20/100)^(1/3) ≈ 0.415
   const minCov = 1 - ((target - c) / (c * c)) ** (1 / 3);
   assert.ok(crapFormula(c, minCov) <= target + 1e-9);
 });
-
-// ---------------------------------------------------------------------------
-// Story #4866 — coordinate provenance. Before this Story, a method whose
-// sourcemap lookup returned null silently kept its TRANSPILED line while its
-// siblings carried remapped ORIGINAL ones: one scan, two coordinate systems,
-// indistinguishable on disk. That mix is what mis-keys rows against the
-// baseline and manufactures a regression no change can satisfy.
-// ---------------------------------------------------------------------------
 
 /** A source whose methods sit at known lines, for provenance assertions. */
 const TWO_METHODS = `
@@ -287,7 +271,6 @@ describe('methodRowsFromReport — coordinate provenance (AC-1, AC-2)', () => {
     for (const row of rows) {
       assert.equal(row.coordinateSystem, COORDINATE_ORIGINAL);
     }
-    // And the row reports the remapped line, not the generated one.
     assert.ok(rows.every((r) => r.startLine > 10));
   });
 
@@ -301,7 +284,6 @@ describe('methodRowsFromReport — coordinate provenance (AC-1, AC-2)', () => {
 
   it('emits exactly one coordinate system per row in a MIXED scan (AC-3)', () => {
     // The defect's exact shape: one method resolves, its sibling does not.
-    // Both rows used to be emitted as if they shared a coordinate system.
     const rows = calculateCrapForSource(TWO_METHODS, null, (line) =>
       line < 3 ? line + 100 : null,
     );
@@ -373,11 +355,6 @@ describe('finalizeMethodRows — provenance gates the fill (#4866, #4901)', () =
   });
 
   it('drops the un-remapped row under requireCoverage: false too (#4901)', () => {
-    // Story #4901. This row used to be KEPT here and scored 0% — the flag
-    // rode along, but the scoring branch never read it, so `crapFormula(3, 0)`
-    // put a maximal 12 into the baseline for a method whose coverage was
-    // merely unjoinable. Against a baseline row at the other coordinate that
-    // reads as a drifted-regression no edit to the file can satisfy.
     const out = finalizeMethodRows(raw, { requireCoverage: false });
     assert.deepEqual(
       out.rows.map((r) => r.method),
@@ -575,11 +552,9 @@ test('deriveFixGuidance — regression path (target=baseline, c=10 → both axes
   // Formula: 1 - ((30-10)/100)^(1/3) ≈ 0.4152; expect a finite [0,1] value.
   assert.ok(guidance.minCoverageAtCurrentComplexity > 0);
   assert.ok(guidance.minCoverageAtCurrentComplexity < 1);
-  // Round-trip — applying the coverage fix at the current complexity passes.
   assert.ok(
     crapFormula(10, guidance.minCoverageAtCurrentComplexity) <= 30 + 1e-9,
   );
-  // Round-trip — applying the complexity fix at full coverage passes.
   assert.ok(crapFormula(guidance.minComplexityAt100Cov, 1) <= 30);
 });
 
@@ -634,7 +609,7 @@ test('deriveFixGuidance — deterministic across repeated calls', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Story #4969 — order-independent identity for anonymous methods.
+// order-independent identity for anonymous methods.
 //
 // escomplex names an unnamed function `<anon method-N>` from a per-module
 // counter, so inserting one anonymous function renumbers every later one and
@@ -648,7 +623,6 @@ function identitiesFor(source) {
   return deriveMethodIdentities(methods, methods.map(methodSiteOf));
 }
 
-/** Just the derived anonymous identities, as a Set for order-free compare. */
 function anonIdentities(source) {
   return new Set(
     identitiesFor(source)

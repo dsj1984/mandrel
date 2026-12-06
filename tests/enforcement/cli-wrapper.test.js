@@ -1,6 +1,4 @@
 /**
- * tests/enforcement/cli-wrapper.test.js
- *
  * Enforces the CLI-bootstrap convention: every top-level script under
  * `.agents/scripts/` must either invoke `runAsCli()` (the canonical
  * main-guard helper in `lib/cli-utils.js`) **or** carry a documented
@@ -25,7 +23,6 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, '.agents', 'scripts');
 
 const RUN_AS_CLI_RE = /\brunAsCli\s*\(/;
-// Opt-out marker must be a non-empty reason.
 const OPT_OUT_RE = /\/\/\s*cli-opt-out\s*:\s*\S+/;
 
 function listTopLevelJs(dir) {

@@ -1,24 +1,3 @@
-// tests/lib/story-body/story-body.test.js
-/**
- * Unit tests for the canonical Story-body parser/serializer.
- *
- * Covers:
- *   - parse(): markdown → structured object (canonical sections)
- *   - parse(): structured object passthrough
- *   - parse(): unstructured body fallback
- *   - parse(): `blocked by` footer → depends_on extraction
- *   - parse(): plain string changes rejected (object-form PathEntry only)
- *   - parse(): object-form PathEntry (canonical)
- *   - parse(): malformed PathEntry throws StoryBodyParseError
- *   - parse(): null/undefined input throws
- *   - serialize(): structured object → markdown
- *   - serialize(): includes footer when opts.includeFooter = true
- *   - serialize(): omits empty sections
- *   - parse()/serialize(): optional `## Spec` folded Tech Spec text block
- *   - extractChangePaths(): flags glob entries
- *   - round-trip: parse(serialize(body)) reproduces body
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -27,10 +6,6 @@ import {
   StoryBodyParseError,
   serialize,
 } from '../../../.agents/scripts/lib/story-body/story-body.js';
-
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
 
 const CANONICAL_MARKDOWN = `## Goal
 Create the shared canonical Story-body parser/serializer.
@@ -46,7 +21,7 @@ Create the shared canonical Story-body parser/serializer.
 ## Verify
 - npm test -- tests/lib/story-body/story-body.test.js (unit)`;
 
-// Pre-cutover (Story #4600) body shape: `## Changes` / `## References` as raw
+// Pre-cutover body shape: `## Changes` / `## References` as raw
 // inline-JSON object bullets and unnumbered acceptance checkboxes. Live issue
 // bodies in this shape are never rewritten, so parse() must accept it
 // indefinitely.
@@ -87,10 +62,6 @@ const CANONICAL_BODY = {
   references: [],
   depends_on: [],
 };
-
-// ---------------------------------------------------------------------------
-// parse() — markdown input
-// ---------------------------------------------------------------------------
 
 describe('parse() — markdown', () => {
   it('returns all canonical sections from well-formed markdown', () => {
@@ -138,18 +109,13 @@ describe('parse() — markdown', () => {
   it('does not bleed a trailing unrecognized heading into the prior section', () => {
     // A canonical body followed by a free-form, single-word `## Notes`
     // section (a heading that matches the canonical `## Word` shape but is
-    // not a recognized field). Before the fix, the unknown heading + its
-    // bullets bled into the previously-open `verify` section, corrupting
-    // `verify[]`. The fix resets currentSection to null on the unrecognized
-    // heading so the trailing section is dropped, not appended.
+    // not a recognized field).
     const md = `${CANONICAL_MARKDOWN}
 
 ## Notes
 - not touching b.js
 - some other negative bound`;
     const { body } = parse(md);
-    // The recognized sections stay clean — the unknown heading and its
-    // bullets are dropped, not appended to verify[] / acceptance[].
     assert.deepEqual(body.verify, [
       'npm test -- tests/lib/story-body/story-body.test.js (unit)',
     ]);
@@ -177,10 +143,6 @@ Do the thing.
   });
 });
 
-// ---------------------------------------------------------------------------
-// parse() — legacy string-form changes
-// ---------------------------------------------------------------------------
-
 describe('parse() — path entry shapes (Story #5342)', () => {
   it('throws StoryBodyParseError for a prose bullet in markdown', () => {
     const md = `## Goal\nWire X to Y.\n\n## Changes\n- src/foo.js: extract handler\n\n## Acceptance\n- [ ] it works\n\n## Verify\n- npm test (unit)`;
@@ -197,8 +159,7 @@ describe('parse() — path entry shapes (Story #5342)', () => {
   it('AC-1: parses the path shapes git tracks but the old token class refused', () => {
     // Route-segment paths and extensionless top-level files were rejected as
     // prose by the `[\w@*-]*[/.][\w@./*-]+` class the bare bullet used to
-    // carry — the object form accepted every one of them without complaint
-    // (Story #5361).
+    // carry — the object form accepted every one of them without complaint.
     for (const path of [
       'app/[slug]/page.tsx',
       'app/(marketing)/page.tsx',
@@ -291,10 +252,6 @@ describe('parse() — path entry shapes (Story #5342)', () => {
     assert.deepEqual(body.changes, [{ path: 'src/foo.js', assumption: null }]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// parse() — unstructured body
-// ---------------------------------------------------------------------------
 
 describe('parse() — machine comment markers in path sections', () => {
   // Plan-persist appends audit provenance and plan-story markers after the
@@ -431,10 +388,6 @@ describe('parse() — unstructured body (no sections)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// parse() — structured object input
-// ---------------------------------------------------------------------------
-
 describe('parse() — structured object input', () => {
   it('normalises a decomposer-emitted structured object', () => {
     const obj = {
@@ -485,10 +438,6 @@ describe('parse() — structured object input', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// parse() — error cases
-// ---------------------------------------------------------------------------
-
 describe('parse() — error cases', () => {
   it('throws StoryBodyParseError for null input', () => {
     assert.throws(() => parse(null), StoryBodyParseError);
@@ -517,10 +466,6 @@ describe('parse() — error cases', () => {
     assert.throws(() => parse(md), StoryBodyParseError);
   });
 });
-
-// ---------------------------------------------------------------------------
-// serialize()
-// ---------------------------------------------------------------------------
 
 describe('serialize()', () => {
   it('emits ## Goal, ## Changes, ## Acceptance, ## Verify sections', () => {
@@ -561,7 +506,7 @@ describe('serialize()', () => {
     assert.ok(out.includes('parent: #3225'));
   });
 
-  // Story #4545 — serializeFooter has no `Epic: #N` branch. `pr-base-guard.js`
+  // serializeFooter has no `Epic: #N` branch. `pr-base-guard.js`
   // hard-refuses a Story body carrying that footer, so emitting one here would
   // let the framework generate work it would then reject at delivery. A caller
   // still passing the retired `footer.epic` field must get no Epic line rather
@@ -595,10 +540,6 @@ describe('serialize()', () => {
     assert.throws(() => serialize(null), StoryBodyParseError);
   });
 });
-
-// ---------------------------------------------------------------------------
-// extractChangePaths()
-// ---------------------------------------------------------------------------
 
 describe('extractChangePaths()', () => {
   it('returns path strings from PathEntry objects', () => {
@@ -635,10 +576,6 @@ describe('extractChangePaths()', () => {
     assert.deepEqual(extractChangePaths(undefined), []);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Round-trip
-// ---------------------------------------------------------------------------
 
 describe('round-trip: serialize → parse', () => {
   it('round-trips a full canonical body through serialize/parse', () => {
@@ -687,7 +624,6 @@ describe('non_goals (advisory negative-scope section)', () => {
       depends_on: [],
     };
     const md = serialize(body);
-    // The hyphenated canonical heading is emitted.
     assert.match(md, /^## Non-Goals$/m);
     const { body: reparsed, info } = parse(md);
     assert.deepEqual(reparsed.non_goals, body.non_goals);
@@ -771,7 +707,7 @@ g
   });
 
   it('stops a structured section at an unrecognized heading (extended content does not bleed in)', () => {
-    // Story #4270: producers (audit-to-stories) append non-canonical
+    // producers (audit-to-stories) append non-canonical
     // `## Agent Prompts` / `## Context` blocks after the canonical sections.
     // Those headings — single- or multi-word — must terminate the prior
     // section so their lines are not absorbed into verify[] / acceptance[].
@@ -857,10 +793,6 @@ blocked by #42`;
   });
 });
 
-// ---------------------------------------------------------------------------
-// v2 — optional `## Slicing` section (intra-Story delivery slice plan)
-// ---------------------------------------------------------------------------
-
 describe('parse()/serialize() — v2 `## Slicing` section', () => {
   const SLICING_MARKDOWN = `## Goal
 Deliver the widget end to end.
@@ -933,10 +865,6 @@ Deliver the widget end to end.
     assert.equal(body.slicing, '- slice 1: x');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Stage 3 — optional `## Spec` section (folded Tech Spec)
-// ---------------------------------------------------------------------------
 
 describe('parse()/serialize() — `## Spec` section', () => {
   const SPEC_MARKDOWN = `## Goal
@@ -1051,11 +979,6 @@ Use the existing repository.
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4600 — human-readable rendering (numbered ACs, humanized bullets,
-// retired meta block is skipped, not absorbed)
-// ---------------------------------------------------------------------------
-
 describe('Story #4600 — numbered AC-<n> acceptance handles', () => {
   it('serialize() renders stable 1-based AC-<n> prefixes and parse() strips them (round-trip)', () => {
     const acceptance = [
@@ -1109,8 +1032,6 @@ describe('Story #4600 — humanized Changes / References bullets', () => {
 
   it('parse() still accepts the legacy JSON-object bullet shape (never rewritten)', () => {
     const { body: legacy } = parse(LEGACY_JSON_BULLET_MARKDOWN);
-    // The legacy fixture parses to the same changes[]/references[] as its
-    // humanized re-serialization.
     const { body: rehumanized } = parse(serialize(legacy));
     assert.deepEqual(rehumanized.changes, legacy.changes);
     assert.deepEqual(rehumanized.references, legacy.references);
@@ -1181,10 +1102,6 @@ describe('Story #5312 — the retired meta block and wide line are skipped, neve
     assert.doesNotMatch(md, /\*\*Wide:\*\*/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5516 — optional `## Context` handoff section
-// ---------------------------------------------------------------------------
 
 describe('parse()/serialize() — `## Context` section (Story #5516)', () => {
   const CONTEXT_MARKDOWN = `## Goal

@@ -117,7 +117,6 @@ describe('sweepMergedBranches (scope-agnostic engine)', () => {
         throw new Error('checkout blocked');
       },
     });
-    // Reap succeeded even though the fast-forward threw.
     assert.equal(result.ok, true);
     assert.equal(result.localDeleted, 1);
     assert.equal(result.fastForward.ok, false);

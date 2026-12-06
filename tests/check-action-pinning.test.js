@@ -13,14 +13,6 @@ import {
   scanWorkflowText,
 } from '../scripts/check-action-pinning.js';
 
-/**
- * Unit coverage for the third-party action-pinning gate (Story #4079).
- *
- * Modeled on the sibling `check-dead-exports.test.js`: exercise the pure
- * helpers directly, then drive `runCli` end-to-end against a fixture
- * workflows directory.
- */
-
 test('parseArgv: returns defaults when no flags supplied', () => {
   const out = parseArgv([]);
   assert.equal(out.dir, null);

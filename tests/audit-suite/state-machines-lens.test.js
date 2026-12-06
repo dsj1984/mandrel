@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/state-machines-lens.test.js
- *
  * Contract tests for the `audit-state-machines` lens: registration and
  * routing, the two-part qualifying bar, the five dimensions, the mandatory
  * State Inventory and Refactor Sketch sections, the sibling boundaries, and a

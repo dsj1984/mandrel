@@ -1,6 +1,6 @@
 /**
  * update-dead-exports-baseline.test.js — unit coverage for the dead-export
- * baseline producer (Story #5011).
+ * baseline producer.
  *
  * Every case drives the CLI through its injected hooks — the `--knip-output`
  * seam, an injected knip runner and an injected writer — so
@@ -32,7 +32,6 @@ import {
 
 const KNIP_VERSION = '6.17.1';
 
-/** A knip report naming one dead export and one whole-file death. */
 const KNIP_REPORT = {
   issues: [
     {
@@ -74,13 +73,9 @@ function makeRepo({ report = KNIP_REPORT } = {}) {
   return { cwd, defaultBaseline, productionBaseline, reportPath };
 }
 
-/** Discard writes the assertions do not read. */
 const sink = { write: () => {} };
 
 /**
- * Drive `runCli` with silenced streams.
- *
- * @param {object} opts forwarded to `runCli`
  * @returns {Promise<{ code: number, err: string }>}
  */
 async function run(opts) {

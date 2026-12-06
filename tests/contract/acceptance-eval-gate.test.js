@@ -1,13 +1,3 @@
-// tests/contract/acceptance-eval-gate.test.js
-//
-// Contract-tier coverage for the acceptance-eval.js gate boundary (Story
-// #3819). Asserts:
-//   - the verdict JSON Schema accepts a well-formed verdict and rejects
-//     malformed ones (the gate refuses to act on a bad verdict);
-//   - the emitted per-criterion signal conforms to signal-event.schema.json;
-//   - runAcceptanceEval maps each decision to the correct exit code and
-//     emits exactly one signal through the injected writer.
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -183,7 +173,7 @@ describe('runAcceptanceEval — decision → exit-code mapping + signal emission
       ],
     });
     // Round 2 is derived from the signals ledger (one prior round on
-    // disk), not from the verdict's self-reported value (Story #4019).
+    // disk), not from the verdict's self-reported value.
     const { envelope, exitCode } = await runAcceptanceEval(
       {
         storyId: 3819,
@@ -223,7 +213,7 @@ describe('runAcceptanceEval — decision → exit-code mapping + signal emission
 });
 
 /**
- * Story #4951 — the gate boundary for the "one round = N parallel cluster
+ * The gate boundary for the "one round = N parallel cluster
  * critics → ONE merged verdict → ONE gate call" contract.
  *
  * These drive the real `runAcceptanceEval` (only the signal writer and the

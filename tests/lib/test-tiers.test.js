@@ -35,13 +35,11 @@ test('parseTierArgv rejects unknown tier', () => {
   assert.throws(() => parseTierArgv(['--tier', 'nope']), /e2e/);
 });
 
-// ---------------------------------------------------------------------------
-// Story #5111 — unknown flags fail loudly.
+// unknown flags fail loudly.
 //
 // `node --test` reads an unrecognized `--flag` as another *file pattern*, so
 // forwarding one produced a run that matched nothing, printed a plausible
 // summary and exited 0. The rejection is what makes a typo visible.
-// ---------------------------------------------------------------------------
 
 test('parseTierArgv rejects an unrecognized flag, naming the accepted set', () => {
   assert.throws(
@@ -114,7 +112,7 @@ test('listTestFilesForTier full enumerates every walked test file', () => {
   );
   fs.writeFileSync(path.join(root, 'lib', 'cli', '__tests__', 'x.test.js'), '');
 
-  // Story #5111: the full tier used to return FULL_TIER_GLOBS verbatim. It
+  // the full tier used to return FULL_TIER_GLOBS verbatim. It
   // enumerates files now, because `node --test` has no negative pattern and
   // "everything except tests/e2e/**" is only sayable as a file set.
   assert.deepEqual(listTestFilesForTier('full', root, fs), [
@@ -125,11 +123,9 @@ test('listTestFilesForTier full enumerates every walked test file', () => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5111 — the e2e tier. `tests/e2e/**` packs the repo and drives real
+// the e2e tier. `tests/e2e/**` packs the repo and drives real
 // `npm install` spawns, so it leaves every tier `npm test`, `test:quick` and
 // `test:integration` run and gets its own.
-// ---------------------------------------------------------------------------
 
 test('tests/e2e belongs to the e2e tier and to no other tier', () => {
   const root = makeTempDir('tier-e2e-');
@@ -178,8 +174,6 @@ test('quick / integration walk lib/**/__tests__ as a second root', () => {
   const quick = listTestFilesForTier('quick', root, fs);
   const integration = listTestFilesForTier('integration', root, fs);
 
-  // The colocated CLI test is dark today; it must land in the runner's
-  // walk-derived target list (quick tier — it is not in INTEGRATION_INCLUDE).
   assert.ok(quick.includes('lib/cli/__tests__/update.test.js'));
   assert.ok(!integration.includes('lib/cli/__tests__/update.test.js'));
 
@@ -203,9 +197,6 @@ test('quick / integration walk .agents/scripts/**/__tests__ as a third root', ()
   const quick = listTestFilesForTier('quick', root, fs);
   const integration = listTestFilesForTier('integration', root, fs);
 
-  // Colocated orchestration-engine tests under .agents/scripts must be
-  // discovered (Story #4195) — quick tier, since they are not in
-  // INTEGRATION_INCLUDE.
   const rel =
     '.agents/scripts/lib/audit-to-stories/__tests__/audit-lenses.test.js';
   assert.ok(quick.includes(rel));
@@ -222,15 +213,11 @@ test('INTEGRATION_INCLUDE matches documented slow suites', () => {
   );
 });
 
-// Story #4545 — every curated (non-glob) entry must resolve to a real file.
-// Three entries named files deleted in the v2.0.0 cutover
-// (epic-execute-record-wave, push-epic-retry, concurrency-wiring). They failed
-// SILENTLY rather than loudly: `listTestFilesForTier` filters a real directory
+// every curated (non-glob) entry must resolve to a real file.
+// `listTestFilesForTier` filters a real directory
 // walk through `matchesIntegration`, so a curated path with no file on disk
 // simply never matches and is dropped from the tier. The suite it was meant to
-// pin then stops running with no signal. This guard is what the old
-// membership assertion should have been — it pinned one of the dead paths by
-// name, which is precisely why the drift survived.
+// pin then stops running with no signal.
 test('every curated INTEGRATION_INCLUDE entry resolves to a file on disk', () => {
   const repoRoot = path.resolve(import.meta.dirname, '..', '..');
   const missing = INTEGRATION_INCLUDE.filter(
@@ -244,13 +231,9 @@ test('every curated INTEGRATION_INCLUDE entry resolves to a file on disk', () =>
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #4922 — FULL_TIER_GLOBS is the single source of truth for the full
+// FULL_TIER_GLOBS is the single source of truth for the full
 // tier's file set, and it has two consumers: run-tests.js (via
-// listTestFilesForTier) and run-coverage.js. The coverage runner used to
-// restate `tests/**/*.test.js` on its own, so the colocated __tests__ suites
-// ran under `npm test` but were invisible to every coverage / CRAP reading.
-// ---------------------------------------------------------------------------
+// listTestFilesForTier) and run-coverage.js.
 
 test('FULL_TIER_GLOBS names one glob per test walk root', () => {
   assert.ok(Array.isArray(FULL_TIER_GLOBS));
@@ -262,7 +245,7 @@ test('FULL_TIER_GLOBS names one glob per test walk root', () => {
 });
 
 test('FULL_TIER_GLOBS is the measured surface: a superset of the full tier', () => {
-  // Story #5111. The coverage runner keeps measuring tests/e2e/** even though
+  // The coverage runner keeps measuring tests/e2e/** even though
   // `npm test` no longer runs it: c8's NODE_V8_COVERAGE is inherited by the
   // real `mandrel` child processes those suites spawn, so dropping them from
   // the measured run would deflate bin/mandrel.js and lib/cli/update.js and

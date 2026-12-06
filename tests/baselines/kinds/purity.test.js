@@ -11,21 +11,6 @@ import * as duplication from '../../../.agents/scripts/lib/baselines/kinds/dupli
 import * as maintainability from '../../../.agents/scripts/lib/baselines/kinds/maintainability.js';
 import * as mutation from '../../../.agents/scripts/lib/baselines/kinds/mutation.js';
 
-// ---------------------------------------------------------------------------
-// purity.test.js — Story #1961 / Task #1967.
-//
-// Locks in the no-I/O contract for the compare(head, base) primitive across
-// all seven per-kind modules. The test patches every callable on `fs`,
-// `fs/promises`, `child_process`, and `process.exit` to throw on access,
-// then invokes each kind's compare with synthetic envelopes. If any kind's
-// compare triggers I/O, a child process, or attempts to terminate the
-// process, the corresponding patched method throws and the test fails.
-//
-// We patch the live module-level exports rather than mocking the import
-// graph because `node --test` does not yet support `mock.module()` in the
-// version this repo pins. The patches are restored in afterEach.
-// ---------------------------------------------------------------------------
-
 const KINDS = [
   { name: 'bundle-size', mod: bundleSize, sample: bundleSizeSample() },
   { name: 'coverage', mod: coverage, sample: coverageSample() },
@@ -103,9 +88,6 @@ function mutationSample() {
   };
 }
 
-// Patch all callable members of the given namespace object to throw on
-// access. Returns a restore function. Non-callable properties are left
-// alone — only the function exports matter for the I/O contract.
 function patchNamespace(ns, label) {
   const original = new Map();
   for (const key of Object.keys(ns)) {

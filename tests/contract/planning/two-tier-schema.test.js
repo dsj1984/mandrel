@@ -1,27 +1,3 @@
-/**
- * tests/contract/planning/two-tier-schema.test.js
- *
- * Contract: `.agents/schemas/epic-spec.schema.json` accepts the 2-tier
- * collapse shape (Epic #3078): a Story object that carries inline
- * `acceptance[]` and `verify[]` arrays with no `tasks[]`, plus the
- * coexistence case where a Story carries both shapes simultaneously.
- *
- * Asserts (this file owns the contract surface under tests/contract/):
- *   - A Story object containing inline acceptance[] + verify[] (no
- *     tasks[]) validates against epic-spec.schema.json.
- *   - A Story object containing both inline acceptance[] + verify[]
- *     AND a tasks[] decomposition validates (coexistence).
- *   - The legacy 4-tier shape (Story with only tasks[]) continues to
- *     validate, so the additive change is non-breaking.
- *   - A Story object whose inline acceptance[] entry is the empty string
- *     fails validation (minLength: 1 is load-bearing).
- *
- * Story #3136 (Epic #3078, Feature #3093). Mirrors / complements the
- * fixture-based test under tests/scripts/epic-spec-schema.test.js with a
- * minimal, in-line spec object so the contract surface is exercised
- * without an external fixture file.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -30,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { createAjv2020 } from '../../../.agents/scripts/lib/util/ajv.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// v2 Stage 3: production schema dropped; fixture retained until Stage 5.
 const SCHEMA_PATH = path.resolve(
   __dirname,
   '..',
@@ -52,7 +27,6 @@ function formatErrors(errors) {
 
 describe('epic-spec.schema.json — 2-tier Story shape (Story #3136)', () => {
   it('accepts a Story with inline acceptance[] + verify[] and no tasks[]', () => {
-    // Arrange
     const validate = compileSchema();
     const spec = {
       version: '4.0.0',
@@ -73,10 +47,8 @@ describe('epic-spec.schema.json — 2-tier Story shape (Story #3136)', () => {
       ],
     };
 
-    // Act
     const ok = validate(spec);
 
-    // Assert
     assert.equal(ok, true, formatErrors(validate.errors));
   });
 
@@ -106,10 +78,8 @@ describe('epic-spec.schema.json — 2-tier Story shape (Story #3136)', () => {
       ],
     };
 
-    // Act
     const ok = validate(spec);
 
-    // Assert
     assert.equal(ok, false);
     const errors = validate.errors ?? [];
     const additional = errors.find(
@@ -142,10 +112,8 @@ describe('epic-spec.schema.json — 2-tier Story shape (Story #3136)', () => {
       ],
     };
 
-    // Act
     const ok = validate(spec);
 
-    // Assert
     assert.equal(ok, false);
     const errors = validate.errors ?? [];
     const minLen = errors.find(

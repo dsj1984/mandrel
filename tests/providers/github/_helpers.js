@@ -1,10 +1,7 @@
 /**
  * Shared test helpers for the GitHubProvider facade contract tests.
  *
- * These helpers were extracted from the former root monolith
- * `tests/providers-github.test.js` (Story #4084) when its 54 facade-level
- * cases were split by API surface into `provider-*.test.js` siblings in this
- * directory. They drive `GitHubProvider` end-to-end through a faked gh-exec
+ * They drive `GitHubProvider` end-to-end through a faked gh-exec
  * facade (`makeGh`) and a faked global `fetch` (`createRouteMock`) — no live
  * network calls.
  */
@@ -31,12 +28,11 @@ const { createGh } = await import(
 // ---------------------------------------------------------------------------
 // gh-exec mock
 //
-// Story #1357 rebuilt the issue + comment surface on top of gh-exec, so tests
-// inject a fake exec via `opts.gh = createGh(fakeExec)`. The fake routes on the
+// The fake routes on the
 // argv shape `['api', '-X', <METHOD>, <ENDPOINT>, ...]` produced by
 // `gh.api({ method, endpoint, body })`. Routes are keyed `"<METHOD> <ENDPOINT>
 // fragment>"` matching the same `createRouteMock` ergonomic. Pagination
-// (`paginateRest` in providers/github.js) appends `page=N&per_page=100`
+// appends `page=N&per_page=100`
 // directly to the endpoint, so the route's `endpoint fragment` field is enough
 // to match every page of a single list call.
 // ---------------------------------------------------------------------------
@@ -66,7 +62,6 @@ export function createGhExec(routes) {
       const second = parts[1] ?? '';
       const rest = parts.length > 2 ? parts.slice(2).join(' ') : null;
 
-      // HTTP-method route (api path).
       const isHttpRoute = /^(GET|POST|PUT|PATCH|DELETE)$/.test(head);
       if (isHttpRoute) {
         if (!isApi) continue;
@@ -81,7 +76,6 @@ export function createGhExec(routes) {
         continue;
       }
 
-      // Nounful route — `pr create`, `pr view`, `label list`, etc.
       if (noun === head && args[1] === second) {
         matched = response;
         break;
@@ -117,10 +111,6 @@ export function makeGh(routes) {
 }
 
 export { createGh };
-
-// ---------------------------------------------------------------------------
-// Helpers — mock fetch
-// ---------------------------------------------------------------------------
 
 export function createRouteMock(routes) {
   const calls = [];

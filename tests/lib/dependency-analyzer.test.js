@@ -2,15 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { computeStoryWaves } from '../../.agents/scripts/lib/orchestration/dependency-analyzer.js';
 
-// ---------------------------------------------------------------------------
 // computeStoryWaves — story-level wave assignment from explicit `blocked by`
 // declarations and cross-story task dependencies.
-//
-// Story #3906 removed the focus-overlap engine: a Story's `focusAreas` /
-// `scope` no longer influence wave assignment (the engine added zero edges
-// on every 2-tier plan because Stories carry no child tasks). Wave order is
-// driven solely by explicit story-to-story deps and cross-story task deps.
-// ---------------------------------------------------------------------------
 
 function storyGroup(storyId, tasks = []) {
   return { storyId, storyTitle: `Story ${storyId}`, type: 'story', tasks };
@@ -28,8 +21,6 @@ test('computeStoryWaves: independent stories share wave 0', () => {
 });
 
 test('computeStoryWaves: focus areas no longer serialize stories (engine removed)', () => {
-  // Two stories touching the same focus area used to be serialized; after
-  // Story #3906 they stay parallel because focus-overlap no longer adds edges.
   const groups = new Map([
     [
       100,
@@ -51,7 +42,6 @@ test('computeStoryWaves: focus areas no longer serialize stories (engine removed
 });
 
 test('computeStoryWaves: explicit blocked-by serializes the blocked story', () => {
-  // Story 200 is `blocked by` Story 100 → 100 in wave 0, 200 in wave 1.
   const groups = new Map([
     [100, storyGroup(100)],
     [200, storyGroup(200)],
@@ -64,7 +54,6 @@ test('computeStoryWaves: explicit blocked-by serializes the blocked story', () =
 });
 
 test('computeStoryWaves: ignores explicit deps on stories outside the group', () => {
-  // A `blocked by #999` reference to a story not in this Epic is dropped.
   const groups = new Map([[100, storyGroup(100)]]);
   const explicitDeps = new Map([[100, [999]]]);
 
@@ -73,7 +62,6 @@ test('computeStoryWaves: ignores explicit deps on stories outside the group', ()
 });
 
 test('computeStoryWaves: cross-story task dependency serializes stories', () => {
-  // Task 2001 in story 200 depends on task 1001 in story 100.
   const groups = new Map([
     [100, storyGroup(100, [{ id: 1001, dependsOn: [] }])],
     [200, storyGroup(200, [{ id: 2001, dependsOn: [1001] }])],

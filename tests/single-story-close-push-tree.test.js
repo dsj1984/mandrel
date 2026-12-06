@@ -1,5 +1,3 @@
-// tests/single-story-close-push-tree.test.js — Issue #4990.
-//
 // Close ran `git push` in the caller's `--cwd` (the main checkout) while every
 // other tree-sensitive phase ran in the Story worktree. Because `core.hooksPath`
 // is the relative `.husky/_`, the invocation directory is what decides which
@@ -79,7 +77,7 @@ function mockCollaborators(t, calls) {
   t.mock.module(GIT_UTILS_URL, gitUtilsMock(calls));
   t.mock.module(CLOSE_VALIDATION_GATES_URL, {
     namedExports: {
-      // Story #5172 — `single-story-close/runner.js` statically imports the
+      // `single-story-close/runner.js` statically imports the
       // split baselines gate names alongside the builder, so a mock that
       // omits them fails to link the module under test.
       BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
@@ -211,7 +209,6 @@ function tempCheckout() {
   return makeTempDir('push-tree-checkout-');
 }
 
-/** A bare worktree root for the configured-`root` cases. */
 function tempWorktreeRoot() {
   return makeTempDir('push-tree-root-');
 }
@@ -268,7 +265,7 @@ describe('single-story-close — which tree the close-time push runs in', () => 
     );
   });
 
-  // Story #5533: only single-tree mode pushes from the main checkout; with
+  // Only single-tree mode pushes from the main checkout; with
   // isolation on, close recreates a missing worktree instead.
   it('pushes from the main checkout in single-tree mode (isolation off, no worktree)', async (t) => {
     const worktreeRoot = tempWorktreeRoot();

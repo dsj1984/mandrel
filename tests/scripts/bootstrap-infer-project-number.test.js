@@ -1,12 +1,10 @@
 /**
- * bootstrap-infer-project-number.test — Story #3896.
- *
  * Covers `inferStoredProjectNumber`, the helper that surfaces an
  * already-provisioned project number from a project's `.agentrc.json` as the
  * `projectNumber` question default. Reading the stored number (rather than the
  * repo name) is prong (a) of the duplicate-board fix: an `--assume-yes` re-run
  * then resolves a *numeric* answer, which `detectCreation` classifies as an
- * existing project — so no second board is created (review Finding B.3).
+ * existing project — so no second board is created.
  *
  * All I/O happens in a throw-away temp dir (unit tier; the function's own
  * filesystem boundary is the system under test).

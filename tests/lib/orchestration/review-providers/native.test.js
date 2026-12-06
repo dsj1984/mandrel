@@ -1,16 +1,7 @@
 /**
  * Unit tests for the native ReviewProvider adapter.
  *
- * Story #2833 (Epic #2815) — verifies:
- *   - runReview returns Finding[] (never throws, never posts).
- *   - Severity ∈ {critical, high, medium, suggestion} only.
- *   - Empty diff → empty findings.
- *   - Maintainability critical/warning tiers map to critical/medium
- *     findings, healthy tier is filtered out.
- *   - No GitHub provider methods are called from the adapter.
- *   - Invalid input shapes throw a TypeError.
- *
- * Story #5517 — the provider runs no lint: lint is a close-validation gate
+ * The provider runs no lint: lint is a close-validation gate
  * the worker's preflight also runs, so a scoped pass only re-reported it. The
  * scoped-lint suites left with the module; the renderer's degraded-gate
  * contract below stays, since any provider may report a degradation.
@@ -93,7 +84,7 @@ test('analyzeChangedFiles: only JS files contribute to maintainability counts', 
     [10, 'critical'],
   ]);
   // Map each path to its head source string; the injected reportFn keys off
-  // the source it receives (Story #3696: scoring is head-source-based).
+  // the source it receives.
   const reportBySource = new Map([
     ['src:a.js', { moduleScore: 80, worstMethod: 50 }],
     ['src:b.mjs', { moduleScore: 60, worstMethod: 40 }],
@@ -164,7 +155,7 @@ test('analyzeChangedFiles: serial and pooled paths produce identical rows and fi
     if (report.moduleScore < 65) return 'warning';
     return 'healthy';
   };
-  // Story #3696: both paths score the head source string. The injected
+  // Both paths score the head source string. The injected
   // readHeadSourceFn maps each path to a `src:<name>` sentinel; the lookup
   // keys off that sentinel so serial and pooled use identical reports.
   const readHeadSourceFn = (relPath) => `src:${relPath}`;
@@ -190,8 +181,7 @@ test('analyzeChangedFiles: serial and pooled paths produce identical rows and fi
 
   // Pooled path: omit reportFn (production scorer) and stub runOnPool to
   // return the same fixture reports in input order. The worker boundary is
-  // the only difference, so any divergence is a parity bug. The pool now
-  // receives pre-sourced `{ source, label }` items (Story #3696).
+  // the only difference, so any divergence is a parity bug.
   const jsFiles = changed.filter((f) => /\.(js|mjs|cjs)$/.test(f));
   const pooled = await analyzeChangedFiles(changed, {
     headRef: 'story-1',
@@ -386,11 +376,9 @@ test('runReview: rejects invalid input shapes with TypeError', async () => {
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #3696 — the native review scores the HEAD version of each changed
+// The native review scores the HEAD version of each changed
 // file, not the on-disk (base) copy. An MI-improving change must NOT emit a
 // false-positive size/volume warning citing the debt it removes.
-// ---------------------------------------------------------------------------
 
 test('readHeadSource: sources `git show <headRef>:<path>` content', () => {
   const calls = [];
@@ -413,7 +401,6 @@ test('readHeadSource: returns null when the file does not exist at head', () => 
 });
 
 test('scoreSourceReport: scores a healthy source string as healthy-tier', () => {
-  // A short, well-structured module scores well above the warning floor.
   const report = scoreSourceReport(
     'export function add(a, b) {\n  return a + b;\n}\n',
     'add.js',
@@ -438,9 +425,7 @@ test('analyzeChangedFiles: scores head content, not the on-disk base copy', asyn
     headRef: 'story-3696',
     gitSpawnFn,
   });
-  // It sourced from the head ref, not from PROJECT_ROOT on disk.
   assert.equal(showRef, 'story-3696:big.js');
-  // Head is healthy → no critical, no medium warning.
   assert.equal(out.jsFiles, 1);
   assert.equal(out.criticalFindings.length, 0);
   assert.equal(out.mediumFindings.length, 0);
@@ -464,7 +449,7 @@ test('analyzeChangedFiles: drops a file deleted at head (null head source)', asy
 });
 
 test('runReview: MI-improving change emits no size/volume warning (head MI healthy)', async () => {
-  // Regression for Story #3696 / PR #3692: a refactor that improves MI from a
+  // A refactor that improves MI from a
   // below-threshold monolith to a healthy head must produce NO medium
   // size/volume finding. The base copy would warn; the head copy is healthy.
   const healthyHead = 'export const noop = () => undefined;\n';
@@ -562,19 +547,11 @@ test('renderFindings: a healthy review body is byte-identical with an absent or 
  * The maintainability dimension honours
  * `delivery.quality.gates.maintainability.ignoreGlobs`.
  *
- * Live defect (Story #5007 / PR #5022): the ratchet (`check-baselines.js`)
- * PASSED because the exempted `config-settings-schema*.js` files are absent
- * from the MI baseline, while this lens raised a critical blocker on the very
- * same files in the very same close run. A critical finding halts
- * `single-story-close.js` before auto-merge, so the two surfaces disagreeing
- * meant a hand-run merge was the only way to land legitimate work.
- *
  * The bar these tests hold: an exempted file produces NO finding at ANY
  * severity — not a downgraded one. The matching rules themselves are unit-tested
  * in `mi-exemptions.test.js`; these pin the provider's wiring and its output.
  */
 
-/** The three real paths from PR #5022, and the glob that exempts all of them. */
 const EXEMPT_FILES = [
   '.agents/scripts/lib/config-settings-schema-delivery.js',
   '.agents/scripts/lib/config-settings-schema-quality.js',

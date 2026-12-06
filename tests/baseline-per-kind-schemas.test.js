@@ -8,13 +8,10 @@ import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { createAjv } from '../.agents/scripts/lib/util/ajv.js';
 
 // ---------------------------------------------------------------------------
-// Fixture tests for the seven per-kind baseline schemas (Story #1888).
-//
-// Every per-kind schema (lint, coverage, crap, maintainability, mutation,
-// lighthouse, bundle-size) MUST:
+// Every per-kind schema MUST:
 //   1. extend baseline-envelope.schema.json via allOf,
 //   2. accept its canonical envelope shape, and
-//   3. reject the retired `generatedAt` and `rollup` keys (Story #5400): both
+//   3. reject the retired `generatedAt` and `rollup` keys: both
 //      were rewritten on every refresh, so disjoint refreshes always
 //      conflicted textually; readers derive the rollup from rows[].
 // ---------------------------------------------------------------------------
@@ -88,7 +85,6 @@ const CANONICAL_FIXTURES = {
   },
 };
 
-// Retired top-level keys every per-kind schema must now reject.
 const RETIRED_KEYS = {
   generatedAt: '2026-05-15T00:00:00Z',
   rollup: { '*': {} },
@@ -102,7 +98,6 @@ describe('per-kind baseline schemas (Story #1888)', () => {
     for (const f of [...KIND_FILES, 'baseline-envelope.schema.json']) {
       assert.ok(files.includes(f), `missing schema file: ${f}`);
     }
-    // Story #5382 removed the lint and lighthouse gates end to end.
     for (const gone of ['lint.schema.json', 'lighthouse.schema.json']) {
       assert.equal(files.includes(gone), false, `${gone} should be deleted`);
     }

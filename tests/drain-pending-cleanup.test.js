@@ -5,11 +5,6 @@ import { describe, it } from 'node:test';
 import { runDrainPendingCleanup } from '../.agents/scripts/drain-pending-cleanup.js';
 
 /**
- * the force-drain CLI scored CRAP 110, the worst untested
- * entrypoint in the repo: every reporting branch (dry-run, escalation,
- * kernel-held locks, persistent locks, still-pending) was unreached, on a
- * tool whose escalation path terminates processes.
- *
  * Everything it touches — config, the manifest reader, the holder probe, the
  * drain engine, git, and the progress sink — is injected through the optional
  * final `deps` parameter (`docs/patterns.md` seam rules 1 and 5).
@@ -112,7 +107,7 @@ describe('runDrainPendingCleanup', () => {
   });
 
   it('honours both documented passive-drain spellings', async () => {
-    // Story #5101. Both halves of the opt-out used to be inert:
+    // Both halves of the opt-out used to be inert:
     // `node:util.parseArgs` honours `--no-<flag>` only under `allowNegative`,
     // so `--no-escalate` left `values.escalate` at its `true` default; and
     // under `strict: false` the `--escalate=false` spelling arrives as the

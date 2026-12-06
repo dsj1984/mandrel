@@ -1,12 +1,3 @@
-/**
- * Unit tests for `lib/observability/source-classifier.js`
- * (Epic #2547 / Story #2553 / Task #2556).
- *
- * Pure-function tests: no I/O, no temp dirs. Each case asserts the
- * classifier returns the documented `"framework"` / `"consumer"` tag for
- * a representative input shape.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -143,13 +134,6 @@ describe('source-classifier — framework-wins on mixed inputs', () => {
 });
 
 /**
- * Story #4824 — the record-level entry point.
- *
- * The defect: every runtime-emitted friction record populates neither
- * `failingPath` nor `command`, so `classifyPathSource`'s "positive evidence
- * of a framework prefix" requirement could never be met and the `consumer`
- * default always won. The framework limb of the feedback loop was dead code.
- *
  * The repair is NOT "runtime-emitted means framework" — that is measurably
  * wrong, and the `close-failed` cases below are why: those records carry
  * consumer-owned failures through a framework gate, and tagging them
@@ -357,7 +341,7 @@ describe('classifySignalSource — defaults & coercion', () => {
 });
 
 /**
- * Story #4916 — recognition must not depend on how the caller spelled the
+ * Recognition must not depend on how the caller spelled the
  * reference.
  *
  * `node .agents/scripts/acceptance-eval.js --story 4901` classified
@@ -378,7 +362,6 @@ const CLASSIFIER_PATH = path.join(
 
 describe('classifySignalSource — a bare framework-script basename is framework (Story #4916)', () => {
   it('classifies the two live shapes measured on main as framework', () => {
-    // Both were measured returning `consumer` before this Story.
     assert.equal(
       classifySignalSource({
         category: 'Execution Error',

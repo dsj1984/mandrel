@@ -1,10 +1,3 @@
-/**
- * Extra coverage for `lib/maintainability-utils.js` — branches that the
- * existing scanDirectory test and the cpu-pool parity tests don't reach:
- * baseline read/write, transpile fallback, calculateAll's serial path
- * for tiny batches.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,7 +76,6 @@ describe('transpileIfNeeded', () => {
     const src = 'export function f(x: number): number { return x + 1; }';
     const out = transpileIfNeeded('a.ts', src);
     assert.notEqual(out, null);
-    // Type annotation must be gone after transpile.
     assert.equal(out.includes(': number'), false);
     assert.match(out, /function f/);
   });
@@ -153,9 +145,6 @@ describe('calculateAll — small-batch serial path', () => {
     const good = path.join(tmp, 'good.js');
     const bad = path.join(tmp, 'BAD.js');
     fs.writeFileSync(good, 'export const x = 1;\n');
-    // typescript-flagged extension on a syntactically-broken source forces
-    // the transpile path through, where calculateForFile may surface a 0
-    // rather than a throw — either way calculateAll must not abort.
     fs.writeFileSync(bad, '@@@@ not js @@@@\n');
     const scores = await calculateAll([good, bad]);
     assert.equal(

@@ -11,18 +11,6 @@ import {
 } from '../../.agents/scripts/lib/baselines/writer.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-// ---------------------------------------------------------------------------
-// writer.test.js — round-trip and idempotency fixtures for the shared
-// baseline writer (Story #1891). Acceptance:
-//
-//   1. write() emits an envelope that passes assertEnvelope for every kind.
-//   2. Re-running write() on identical input is byte-identical.
-//   3. Absolute paths in rows[] abort the write with a clear error.
-//   4. The envelope carries no run timestamp and no rollup (Story #5400):
-//      both rewrote on every refresh and conflicted wherever the merge driver
-//      does not run.
-// ---------------------------------------------------------------------------
-
 const FIXTURES = {
   coverage: {
     kind: 'coverage',
@@ -360,10 +348,6 @@ describe('write() — structural-equality short-circuit (Story #2135 / Task #214
   });
 
   it('accepts the prior as a full envelope passed via `prior`', () => {
-    // Backwards-compat path: some callers do not (yet) thread a separate
-    // `priorEnvelope` and instead pass the whole prior envelope object
-    // through the existing `prior` argument. The writer recognises an
-    // envelope shape there and uses it for the short-circuit only.
     const prior = write(FIXTURES.maintainability);
     const result = write({ ...FIXTURES.maintainability, prior });
     assert.equal(result, prior);
@@ -386,16 +370,10 @@ describe('write() — structural-equality short-circuit (Story #2135 / Task #214
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4969 — every envelope stamp must survive the disk boundary.
-//
 // `writeFile` projects the envelope through an explicit canonical key list, so
 // a stamp added to `envelopeExtras()` and NOT to that list is present in
-// memory, passes `assertEnvelope`, and is absent from the file. Story #4901
-// added `provenanceStamped` and hit exactly that: the `provenance-unstamped`
-// axis then read an absence its own writer had manufactured. Asserted against
+// memory, passes `assertEnvelope`, and is absent from the file. Asserted against
 // the writer's own output so a future stamp cannot regress silently.
-// ---------------------------------------------------------------------------
 describe('writer.writeFile — envelope stamps survive serialization (#4969)', () => {
   it('writes every stamp `write()` produced, none dropped by the projection', () => {
     const dir = makeTempDir('mandrel-writer-stamps-');

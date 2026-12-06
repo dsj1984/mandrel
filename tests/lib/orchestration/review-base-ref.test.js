@@ -1,7 +1,4 @@
 /**
- * tests/lib/orchestration/review-base-ref.test.js — the base ref a
- * Story-scope review is allowed to measure against (Story #5325).
- *
  * The behaviour under test is a refusal: there is no local-ref fallback, so
  * every path that cannot verify `origin/<base>` must report "unresolved" and
  * let the caller degrade, rather than quietly handing back a ref whose drift

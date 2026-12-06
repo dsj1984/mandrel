@@ -1,7 +1,4 @@
-// tests/lib/close-validation/projections/crap.test.js
 /**
- * Story #4776 — unit tests for the pre-merge CRAP projection.
- *
  * The sibling maintainability projection shipped fully tested and never
  * called; these tests pin the CRAP analogue's contract at the module
  * boundary AND the properties that make it safe to wire into

@@ -1,14 +1,3 @@
-// tests/contract/delivery/schema-ci-preflight.test.js
-/**
- * Contract test — Story #2899 Task #2926 (Epic #2880, F13) + Story #4356.
- *
- * The AJV `.agentrc.json` schema MUST accept the surviving `delivery.ci`
- * knobs (`watch`, `autoMerge`). Retired: `skipForStoryPushes`, `earlyPr`,
- * `requireChecks`, and the entire `delivery.preflight` block.
- *
- * The starter delta-seed (`.agents/starter-agentrc.json`) no longer carries
- * a delivery.ci block — CI defaults come from getCiDelivery.
- */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -123,7 +112,7 @@ describe('contract/delivery/schema-ci-preflight', () => {
       assert.equal('skipForStoryPushes' in merged, false);
       assert.equal('earlyPr' in merged, false);
       assert.equal('requireChecks' in merged, false);
-      // Story #5096 — the advisory-gate knobs default ON with an empty
+      // the advisory-gate knobs default ON with an empty
       // allowlist, so an unconfigured consumer is protected by default.
       assert.equal(
         merged.blockOnAdvisoryFailure,

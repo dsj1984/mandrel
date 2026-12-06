@@ -1,6 +1,5 @@
-// tests/lib/test-env.test.js
 /**
- * Unit tests for the shared test-env bootstrap (Story #2975 / #4696 / #4711).
+ * Unit tests for the shared test-env bootstrap.
  *
  * `run-tests.js` and `run-test-profile.js` use `buildWebhookSafeTestEnv` to
  * scrub `NOTIFICATION_WEBHOOK_URL` from the test child env so a real `.env`

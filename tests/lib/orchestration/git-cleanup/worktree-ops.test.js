@@ -1,4 +1,3 @@
-// tests/lib/orchestration/git-cleanup/worktree-ops.test.js
 /**
  * Unit tests for the destructive git-cleanup wrappers built by
  * `makeWorktreeOps`: `removeWorktree`'s plain → force → lock-class decision

@@ -1,5 +1,4 @@
 /**
- * Unit tests for `review-providers/claim-grounding.js` — Story #5904.
  * The git seam is faked except in the one real-repository case.
  */
 

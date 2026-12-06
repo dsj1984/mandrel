@@ -1,18 +1,3 @@
-/**
- * plan-reachability.test.js — orphan-surface detection fixtures for the
- * #4474 PR6 deterministic persist-side reachability check (the demoted
- * 8.4 critic):
- *
- *   - unconfigured `planning.navigation` → silent skip (status 'skipped');
- *   - configured navRegistry × clean route set → ok;
- *   - configured navRegistry × orphaned route set → named orphan list;
- *   - plan-level coverage: appending one nav-owner Story that cites the
- *     orphaned routes + the registry converges the re-run to ok (the
- *     one-targeted-amend recovery contract);
- *   - fallback registry tokens when navRegistry is empty;
- *   - the rendered soft-failure message.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -30,7 +15,6 @@ const NAV_CONFIG = {
   },
 };
 
-/** Draft story with a serialized-shape body (`{"path":...}` descriptors). */
 function story(slug, { paths = [], extraBody = '' } = {}) {
   const changes = paths
     .map((p) => `- {"path":"${p}","assumption":"creates"}`)

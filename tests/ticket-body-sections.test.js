@@ -1,12 +1,10 @@
 /**
  * tests/ticket-body-sections.test.js — marker-delimited managed sections of
- * the Epic body (Story #4324).
+ * the Epic body.
  *
  * The section-scoped-writes guardrail lives here at the unit tier: every
  * helper must preserve, byte for byte, everything outside the managed
- * region it touches. The end-to-end sentinel oracles (spec persist +
- * acceptance reconciler leave an unrelated edit untouched) live in
- * `tests/epic-planner.test.js` and `tests/acceptance-spec-reconciler.test.js`.
+ * region it touches.
  */
 
 import assert from 'node:assert/strict';
@@ -156,7 +154,6 @@ describe('ticket-body-sections', () => {
       assert.equal(hasTicketSection(stripped, 'acceptanceTable'), false);
       assert.equal(extractTicketSection(stripped, 'techSpec'), TECH_SPEC);
       assert.ok(stripped.includes('- [ ] bullet two'));
-      // No-op when absent.
       assert.equal(
         stripTicketSection(IDEATION_BODY, 'techSpec'),
         IDEATION_BODY,
@@ -270,7 +267,6 @@ describe('ticket-body-sections', () => {
 
     it('keeps title/Goal/Non-Goals/User Stories and drops Context/Scope/Acceptance Criteria', () => {
       const out = sliceTicketBodyForDelivery(FULL_BODY);
-      // KEEP
       assert.ok(out.includes('Epic #1 — Deliver the widget'));
       assert.ok(out.includes('## Goal'));
       assert.ok(out.includes('Ship the widget.'));
@@ -278,7 +274,6 @@ describe('ticket-body-sections', () => {
       assert.ok(out.includes('Not the gadget.'));
       assert.ok(out.includes('## User Stories'));
       assert.ok(out.includes('As a user I want a widget.'));
-      // DROP
       assert.ok(!out.includes('## Context'));
       assert.ok(!out.includes('Ideation context'));
       assert.ok(!out.includes('## Scope'));
@@ -291,7 +286,6 @@ describe('ticket-body-sections', () => {
       const out = sliceTicketBodyForDelivery(FULL_BODY);
       assert.ok(out.includes('## Delivery Slicing'));
       assert.ok(out.includes('| S1 | the widget | yes |'));
-      // acceptanceTable region and its AC-ID rows are gone.
       assert.ok(!out.includes('## Acceptance Table'));
       assert.ok(!/\|\s*AC-\d+\s*\|/.test(out));
     });

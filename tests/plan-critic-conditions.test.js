@@ -1,14 +1,3 @@
-/**
- * tests/plan-critic-conditions.test.js — the pre-mortem dispatch decision
- * (Epic #4474 PR6; narrowed to the external-dependency arm by Story #5312).
- *
- * Story #5312 deleted the consolidation critic and the two pre-mortem triggers
- * that read deleted constants (`maxTickets` and `planning.riskHeuristics`).
- * What survives is the external-dependency probe (Story #4700): a
- * conservative, marker-only scan for artifacts outside the repo the plan
- * depends on — the one deterministic reason to spend a critic spawn.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

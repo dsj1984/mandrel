@@ -1,8 +1,4 @@
-// tests/lib/close-validation/projections/head-sha.test.js
 /**
- * Story #1850 / Task #1873 — unit tests for the extracted `defaultGetHeadSha`
- * helper.
- *
  * The helper resolves `git rev-parse HEAD` for the supplied cwd, returning
  * `null` on any failure path so the evidence-skip layer in
  * `runCloseValidation` falls back to "run the gate" rather than throwing.

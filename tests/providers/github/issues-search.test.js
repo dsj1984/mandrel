@@ -1,6 +1,5 @@
 /**
- * Unit tests for IssuesGateway.searchIssues + the GitHubProvider delegation
- * (Story #4195).
+ * Unit tests for IssuesGateway.searchIssues + the GitHubProvider delegation.
  *
  * searchIssues backs the `/audit-to-stories` dedup port. It deliberately uses
  * the REST search API (`GET /search/issues`), NOT GraphQL — transient GraphQL
@@ -148,7 +147,6 @@ describe('GitHubProvider.searchIssues delegation', () => {
       { owner: 'octo', repo: 'demo' },
       { token: 'ghp_test', gh: { api: async () => ({ stdout: '{}' }) } },
     );
-    // Replace the gateway with a sentinel-returning stub to prove delegation.
     let received;
     provider.issues = {
       searchIssues: async (args) => {

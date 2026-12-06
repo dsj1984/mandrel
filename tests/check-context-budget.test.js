@@ -19,23 +19,13 @@ import {
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
- * Unit coverage for the context-budget command (Story #4438).
+ * Unit coverage for the context-budget command.
  *
  * Exercises the pure helpers, then drives `runCli` end-to-end against tmpdir
  * fixtures: a seeded budget passes; an artificial byte increase beyond
  * tolerance to an always-loaded file fails naming the tier; a missing budget
  * and an empty resolved tier are clean no-ops.
- *
- * Story #5340 narrowed the failing set to the `alwaysLoaded` tier. Every other
- * measured tier — and the role-scoped `agentBoot` tier, whose per-file 8 KB
- * ceiling and row-vs-tree drift gate were deleted outright — is measured,
- * recorded and printed, and never fails the command. The tests below assert
- * both halves: the always-loaded gate still bites, and workflow drift does not.
  */
-
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
 
 function makeSink() {
   const chunks = [];
@@ -76,10 +66,6 @@ function makeRepo({
   return { root, config, write };
 }
 
-// ---------------------------------------------------------------------------
-// parseArgv
-// ---------------------------------------------------------------------------
-
 test('parseArgv reads baseline, root, update, json', () => {
   assert.deepEqual(
     parseArgv(['--baseline', 'b.json', '--root', 'r', '--update', '--json']),
@@ -92,10 +78,6 @@ test('parseArgv reads baseline, root, update, json', () => {
     json: false,
   });
 });
-
-// ---------------------------------------------------------------------------
-// diffBudget / buildBaseline / renderDiff pure helpers
-// ---------------------------------------------------------------------------
 
 test('diffBudget flags growth beyond tolerance and names the tier', () => {
   const tierMap = {
@@ -140,7 +122,7 @@ test('diffBudget treats within-tolerance growth as clean and reports shrink with
   assert.equal(shrunk.shrunk[0].tier, 'alwaysLoaded');
   assert.equal(shrunk.shrunk[0].delta, 1000);
   // AC-8: a tier below its recorded total passes — the close writes the
-  // lower total back instead of the gate going red (reverses Story #4872).
+  // lower total back instead of the gate going red.
   assert.equal(budgetFailureCount(shrunk), 0);
 });
 
@@ -204,7 +186,6 @@ test('diffBudget reports a recorded row naming a path the tier no longer contain
   assert.equal(diff.absent.length, 1);
   assert.equal(diff.absent[0].path, 'deleted.md');
   assert.equal(diff.absent[0].tier, 'workflow');
-  // Story #5340: reported, but the workflow tier no longer fails the command.
   assert.equal(budgetFailureCount(diff), 0);
 });
 
@@ -320,10 +301,6 @@ test('renderDiff marks report-only drift `~` and says so on the line (Story #534
   assert.doesNotMatch(out, /^\+ /m);
 });
 
-// ---------------------------------------------------------------------------
-// runCli end-to-end
-// ---------------------------------------------------------------------------
-
 test('runCli --update then a clean run exits 0', async () => {
   const { root, config } = makeRepo();
   const stdout = makeSink();
@@ -357,7 +334,6 @@ test('runCli exits 1 naming the tier that grew beyond tolerance (always-loaded f
     stderr: makeSink(),
   });
 
-  // Artificially bloat an always-loaded file by more than the tolerance.
   const baseline = loadBaseline(
     path.join(root, 'baselines', 'context-budget.json'),
   );
@@ -371,10 +347,6 @@ test('runCli exits 1 naming the tier that grew beyond tolerance (always-loaded f
   assert.match(stdout.text(), /\+ alwaysLoaded:/);
   assert.match(stderr.text(), /grew beyond tolerance/);
 });
-
-// ---------------------------------------------------------------------------
-// Workflow mandatory-closure ratchet (Story #4752)
-// ---------------------------------------------------------------------------
 
 test('the workflow mandatory closure is measured but never enforced', () => {
   assert.ok(MEASURED_TIERS.includes('workflow'));
@@ -564,7 +536,6 @@ test('a recorded always-loaded row whose file was deleted still fails the gate',
 
 test('AC-3: the CLI enforces no per-file ceiling on a role-scoped boot context', async () => {
   const { root, config } = makeRepo();
-  // Far past the 8192-byte ceiling Story #5340 deleted.
   fs.mkdirSync(path.join(root, '.agents', 'agents'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.agents', 'agents', 'huge.md'),
@@ -584,7 +555,6 @@ test('AC-3: the CLI enforces no per-file ceiling on a role-scoped boot context',
   assert.match(stdout.text(), /agentBoot: 40000 bytes across 1 role defs/);
   assert.match(stdout.text(), /never gated/);
   assert.equal(stderr.text(), '');
-  // The recorded rows carry no ceiling and no headroom to drift against.
   const baseline = loadBaseline(
     path.join(root, 'baselines', 'context-budget.json'),
   );
@@ -620,7 +590,7 @@ test('AC-3: a recorded agentBoot row that disagrees with the tree is not a failu
 });
 
 test('the committed context-budget baseline carries no tier drift against this repo tree', () => {
-  // A stale row fails and the close writes shrinkage back (Story #5313), so
+  // A stale row fails and the close writes shrinkage back, so
   // the committed baseline must agree with the tree exactly — a later Story
   // that trims a tracked file lands with its rows refreshed.
   const repoRoot = path.resolve(

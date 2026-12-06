@@ -1,20 +1,8 @@
-// tests/cli/sync-agents.test.js
 /**
- * Unit tests for lib/cli/sync-agents.js (Story #4528 / #4530).
+ * Unit tests for lib/cli/sync-agents.js.
  *
  * Exact sibling of tests/cli/sync-commands.test.js — same coverage shape,
  * targeting the role-agent tree instead of the command tree.
- *
- * AC coverage:
- *   1. The wrapper delegates to .agents/scripts/sync-claude-agents.js — it
- *      does not reimplement the sync logic.
- *   2. When the sync script exits 0, `run()` returns without calling
- *      process.exit.
- *   3. When the sync script exits non-zero, `run()` calls process.exit with
- *      that code.
- *   4. `mandrel sync-agents` (bin dispatch integration) exits 0 against the
- *      real sync script and real filesystem.
- *   5. The marker-gated refusal check (identical shape to sync-commands.js).
  */
 
 import assert from 'node:assert/strict';
@@ -36,20 +24,12 @@ const SYNC_SCRIPT = path.join(
   'sync-claude-agents.js',
 );
 
-// ---------------------------------------------------------------------------
-// Import the module under test
-// ---------------------------------------------------------------------------
-
 let run;
 
 before(async () => {
   const mod = await import('../../lib/cli/sync-agents.js');
   run = mod.default;
 });
-
-// ---------------------------------------------------------------------------
-// Unit — delegation contract
-// ---------------------------------------------------------------------------
 
 describe('sync-agents — delegates to sync-claude-agents.js', () => {
   it('passes the sync script path as the first argument to the runner', () => {
@@ -81,10 +61,6 @@ describe('sync-agents — delegates to sync-claude-agents.js', () => {
     assert.equal(capturedOpts.stdio, 'inherit');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Unit — exit-code forwarding
-// ---------------------------------------------------------------------------
 
 describe('sync-agents — exit-code forwarding', () => {
   let originalExit;
@@ -151,13 +127,8 @@ describe('sync-agents — exit-code forwarding', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Unit — marker-gated refusal (Story #4526 / #4530)
-// ---------------------------------------------------------------------------
-
 const CONSUMER_ROOT = path.join(path.sep, 'consumer');
 
-/** Minimal readFileSync-only fs fake keyed by absolute path. */
 function makeFsFake(seed = {}) {
   const files = new Map(Object.entries(seed));
   return {
@@ -284,10 +255,6 @@ describe('sync-agents — falls back to agents-drift when the marker is absent',
   });
 });
 
-// ---------------------------------------------------------------------------
-// Integration — bin dispatch: mandrel sync-agents exits 0
-// ---------------------------------------------------------------------------
-
 describe('mandrel sync-agents — bin dispatch integration', () => {
   it('exits 0 when dispatched via bin/mandrel.js', () => {
     const result = spawnSync(process.execPath, [BIN, 'sync-agents'], {
@@ -302,10 +269,6 @@ describe('mandrel sync-agents — bin dispatch integration', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5519 — delivery.routing.agentModels overrides a role's model at sync
-// ---------------------------------------------------------------------------
 
 describe('sync-claude-agents — per-role model override (#5519)', () => {
   const PAYLOAD = path.join(REPO_ROOT, '.agents', 'agents');

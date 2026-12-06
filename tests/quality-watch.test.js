@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
-// Note: timer mocking is driven per-test via the injected `t.mock.timers`
-// handle, so no top-level `mock` import is required.
 import {
   buildPreviewSpawn,
   createDebouncer,
@@ -131,7 +129,6 @@ test('createDebouncer — flush triggers the pending call deterministically', ()
   d.schedule(() => {
     calls += 1;
   });
-  // Pending but not fired yet (the timer is captured but not invoked).
   assert.equal(calls, 0);
   d.flush();
   assert.equal(calls, 1);
@@ -156,13 +153,10 @@ test('createWatcher — re-emits a delta table when a target file is touched', a
     debounceMs: 0,
     stdout,
   });
-  // Verify chokidar.watch was called with the right paths and ignored set.
   assert.deepEqual(chokidar._watcher.watchPaths, ['.agents/scripts']);
   assert.equal(chokidar._watcher.watchOpts.ignoreInitial, true);
   assert.ok(Array.isArray(chokidar._watcher.watchOpts.ignored));
-  // Fire a change event → debouncer schedules the spawn at ms=0.
   chokidar._watcher.fire('change', '.agents/scripts/quality-preview.js');
-  // Advance past the 0ms debounce window so the timer fires deterministically.
   t.mock.timers.tick(0);
   assert.equal(onSpawnCalls.length, 1);
   const { cmd, args } = onSpawnCalls[0];
@@ -198,9 +192,7 @@ test('createWatcher — coalesces a burst of saves into a single spawn', async (
   for (let i = 0; i < 5; i += 1) {
     chokidar._watcher.fire('change', `lib/file${i}.js`);
   }
-  // Before the window elapses the burst is still pending — no spawn yet.
   assert.equal(spawnCalls.length, 0);
-  // Advance past the debounce window so the single trailing call lands.
   t.mock.timers.tick(25);
   assert.equal(spawnCalls.length, 1);
   await handle.close();

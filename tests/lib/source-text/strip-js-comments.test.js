@@ -1,4 +1,3 @@
-// tests/lib/source-text/strip-js-comments.test.js
 /**
  * Unit tests for the one JavaScript comment stripper. Four guards now share
  * this implementation, and each of them previously carried its own copy with

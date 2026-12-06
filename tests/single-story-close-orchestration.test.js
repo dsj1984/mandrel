@@ -1,32 +1,3 @@
-/**
- * tests/single-story-close-orchestration.test.js — coverage for the
- * orchestration body of `single-story-close.js` (Story #1827).
- *
- * The companion file `single-story-close-auto-merge.test.js` covers the
- * `parsePrNumber` + `enableAutoMergeWith` helpers in isolation. This file
- * exercises the two larger surfaces the standalone-close path depends on:
- *
- *   - `ensurePullRequestWith` — the gh-probe / gh-create branch pair, plus
- *     the fall-through path when `gh pr list` errors and the recovery
- *     path through a successful `gh pr create`.
- *   - `runSingleStoryClose` — the orchestration sequence from
- *     `agent::executing` → push → PR open/reuse → auto-merge toggle →
- *     `agent::done`. Validation, push, gh, and worktree-reap collaborators
- *     are stubbed via per-test `t.mock.module` so each scenario owns its
- *     own collaborator behaviour.
- *
- * Notes on mocking strategy:
- *   - We mock `node:child_process` (for `execFileSync` calls inside
- *     `ensurePullRequestWith`) and the SUT's internal dependencies
- *     (`./lib/git-utils.js`, `./lib/close-validation/` modules,
- *     `./lib/worktree-manager.js`). Each test re-imports the SUT with a
- *     cache-busting query string so it picks up its own mocks. The
- *     `childProcessMock` helper spreads the real builtin's exports so
- *     sibling modules that import `spawn`/`spawnSync` keep working.
- *   - The story-state collaborator is the canonical `injectedProvider`
- *     seam already exposed by the SUT.
- */
-
 import assert from 'node:assert/strict';
 import {
   existsSync,
@@ -72,16 +43,16 @@ const CLOSE_VALIDATION_RUNNER_URL = pathToFileURL(
 ).href;
 
 /**
- * Apply a close-validation mock across the split modules (Story #3994):
- * `buildDefaultGates` now lives in `close-validation/gates.js` and
+ * Apply a close-validation mock across the split modules:
+ * `buildDefaultGates` lives in `close-validation/gates.js` and
  * `runCloseValidation` in `close-validation/runner.js`, so a single
- * legacy-shaped `{ namedExports }` bag is fanned out to both URLs.
+ * `{ namedExports }` bag is fanned out to both URLs.
  */
 function mockCloseValidation(t, { namedExports }) {
   const { buildDefaultGates, runCloseValidation } = namedExports;
   t.mock.module(CLOSE_VALIDATION_GATES_URL, {
     namedExports: {
-      // Story #5172 — `single-story-close/runner.js` statically imports the
+      // `single-story-close/runner.js` statically imports the
       // split baselines gate names alongside the builder, so a mock that
       // omits them fails to link the module under test.
       BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
@@ -95,7 +66,7 @@ function mockCloseValidation(t, { namedExports }) {
 const WORKTREE_MANAGER_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/worktree-manager.js'),
 ).href;
-// Story #4860 — the merge wait is not an injection seam on the runner, so the
+// The merge wait is not an injection seam on the runner, so the
 // lease-retention tests below stub the phase at its module URL to drive a
 // chosen terminal (landed / blocked) without a live PR.
 const CONFIRM_MERGE_PHASE_URL = pathToFileURL(
@@ -110,10 +81,6 @@ const POST_LAND_URL = pathToFileURL(
     '.agents/scripts/lib/orchestration/single-story-close/phases/post-land.js',
   ),
 ).href;
-// Story #2990: the close-tail phases reach `gh` through the
-// `lib/gh-exec.js` facade rather than direct `execFileSync('gh', …)`
-// calls. Tests inject a fake `gh` facade via `injectedGh` (or pass it
-// directly to `ensurePullRequestWith`) instead of mocking the module URL.
 /**
  * Build a fake `lib/gh-exec.js` `gh` facade for direct injection into
  * `runSingleStoryClose({ injectedGh })`, `ensurePullRequestWith({ gh })`,
@@ -124,13 +91,9 @@ const POST_LAND_URL = pathToFileURL(
  * `--json`) the handler returns the array shape `gh --json` would emit
  * (e.g. `[{ url: 'https://…' }]`, or `[]` for "no PR"). For
  * `pr create` / `pr merge` calls (no `--json`) the handler returns the
- * URL string the legacy `execFileSync` shim used to return; the wrapper
+ * URL string; the wrapper
  * normalizes it into the `{ stdout, stderr, code }` envelope the
  * `lib/gh-exec.js` facade actually produces.
- *
- * Story #2990 replaced the previous `node:child_process` /
- * `execFileSync` mock once the phase code stopped spawning `gh`
- * directly and started routing through the facade.
  */
 function makeFakeGh(handler) {
   const dispatch = async (args) => {
@@ -190,7 +153,7 @@ function makeFakeProvider({
   };
 }
 
-// Isolate the on-disk project-meta cache (issue #4555). The close flip routes
+// Isolate the on-disk project-meta cache. The close flip routes
 // through `transitionTicketState` → ColumnSync, which reads and WRITES
 // `<tempRoot>/cache/project-meta.json`; a relative tempRoot anchors to the MAIN
 // checkout, so with no config the board-sync case below wrote its `owner/1`
@@ -207,7 +170,7 @@ afterEach(() => {
 
 /**
  * Isolation is OFF by default: with it on, close recreates a missing Story
- * worktree before any git operation (Story #5533), which these scenarios —
+ * worktree before any git operation, which these scenarios —
  * all about later phases — never provision. Tests of that recreation opt in.
  */
 function fakeConfig({
@@ -236,7 +199,7 @@ function defaultGitUtilsMock({ pushImpl } = {}) {
       getStoryBranch: (storyId) => `story-${Number(storyId)}`,
       gitSync:
         pushImpl ?? ((..._args) => ({ status: 0, stdout: '', stderr: '' })),
-      // Story #2580 sync-from-base imports these at module load. Even
+      // sync-from-base imports these at module load. Even
       // with `skipSync: true` the static import resolves, so the mock
       // must surface no-op variants or the loader throws.
       gitFetchWithRetry: async (..._args) => ({
@@ -249,23 +212,22 @@ function defaultGitUtilsMock({ pushImpl } = {}) {
         stdout: '',
         stderr: '',
       }),
-      // Story #4543 — the shared land tail (`phases/post-land.js`) reaps the
+      // The shared land tail (`phases/post-land.js`) reaps the
       // local story ref and fast-forwards the base in-process, so `gitSpawn`
-      // is now in the close import graph via `post-land.js` and the
-      // `git-cleanup/phases/git-probes-ff.js` fast-forward probes. Same rule
+      // is in the close import graph. Same rule
       // as the sync imports above: the static import resolves regardless of
       // whether the tail runs, so the mock must surface a no-op variant or
       // the loader throws "does not provide an export named 'gitSpawn'".
       // status:1 = "ref absent", which is the tail's idempotent no-op path.
       //
-      // Story #5325 — the review phase resolves `origin/<base>` through this
+      // The review phase resolves `origin/<base>` through this
       // same export and scores nothing until it succeeds, so that one
       // `rev-parse` answers; every other probe keeps the "ref absent" reply.
       gitSpawn: (_cwd, ...args) =>
         args[0] === 'rev-parse' && `${args.at(-1)}`.startsWith('origin/')
           ? { status: 0, stdout: 'deadbeefdeadbeef\n', stderr: '' }
           : { status: 1, stdout: '', stderr: '' },
-      // refs #3685 — single-story-close now reaches its phase chain (via the
+      // single-story-close reaches its phase chain (via the
       // lazily-imported runner) only after this mock is installed, so the
       // `changed-files.js` → `createGitInterface` import resolves against the
       // mock. Surface the same drop-in interface shape the real module
@@ -311,9 +273,9 @@ function defaultWorktreeManagerMock() {
           /* no-op stub */
         }
       },
-      // Story #4543 — the land tail's fast-forward probes
-      // (`git-cleanup/phases/git-probes.js`) statically import this, so it is
-      // now in the close import graph and the mock must surface it or the
+      // The land tail's fast-forward probes
+      // statically import this, so it is
+      // in the close import graph and the mock must surface it or the
       // loader throws. Returns no worktrees: the tail's probes then take
       // their no-op paths.
       parseWorktreePorcelain: (..._args) => [],
@@ -322,7 +284,7 @@ function defaultWorktreeManagerMock() {
 }
 
 /**
- * Story #2839 — stub the Story-scope review runner so the orchestration
+ * Stub the Story-scope review runner so the orchestration
  * tests never reach the real `runCodeReview` (which would shell out to
  * the native review adapter and try to `git diff main...story-<id>` in
  * the test cwd). The default returns a clean envelope with no findings;
@@ -396,7 +358,7 @@ describe('ensurePullRequestWith', () => {
     assert.ok(createArgs.includes('--head'));
     assert.ok(createArgs.includes('story-1234'));
     const titleIdx = createArgs.indexOf('--title');
-    // Story #3969: a non-conventional storyTitle is normalized to
+    // A non-conventional storyTitle is normalized to
     // Conventional-Commit form so the squash subject parses for
     // release-please. `Test story` is not conventional and `/repo` has no
     // real branch to derive a type from, so it defaults to `chore` with a
@@ -451,16 +413,6 @@ describe('ensurePullRequestWith', () => {
   });
 });
 
-/**
- * Story #4873 — an already-merged PR is not an absent PR, and an empty diff
- * is not a pull request.
- *
- * Both halves guard the same measured incident: a resumed close pushed the
- * branch, the push turned the checks green, armed auto-merge landed the
- * ORIGINAL PR server-side, and the resumed close — probing `--state open`
- * only — saw no PR, opened a second one against a branch now identical to
- * base, and squash-merged a zero-file commit onto `main`.
- */
 describe('ensurePullRequestWith — a reused PR carries the deferral marker', () => {
   const URL = 'https://github.com/owner/repo/pull/7';
   const BODY = 'Closes #1234\n\n_Auto-opened by `/mandrel-deliver`._';
@@ -725,7 +677,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(result.autoMergeEnabled, true);
     assert.equal(result.autoMergeReason, null);
     assert.equal(result.worktreeReaped, false);
-    // Story #5266 — the note reports the arm, and never a merge that the
+    // The note reports the arm, and never a merge that the
     // same object's `merged: false` denies.
     assert.match(result.note, /auto-merge is armed/i);
     assert.match(result.note, /NOT merged/);
@@ -736,13 +688,13 @@ describe('runSingleStoryClose orchestration', () => {
     // gate chain did not run and `pre-push` is the only backstop left.
     assert.deepEqual(pushCall.slice(1), ['push', '-u', 'origin', 'story-1234']);
 
-    // Story #5096 — the arm now READS the PR's check conclusions before
+    // The arm READS the PR's check conclusions before
     // arming (a `pr view` for `mergeStateStatus` + `statusCheckRollup`), so a
-    // red ADVISORY gate is refused instead of merged straight past. That
-    // probe is the 3rd gh call. Story #5395 adds the merge-queue probe (a
+    // red ADVISORY gate is refused instead of merged straight past.
+    // The merge-queue probe (a
     // `pr view --json id` ahead of its GraphQL read); this fake refuses both
     // reads, so they fail open and the arm keeps the non-queue spelling, last.
-    // Story #5877 — the landed-PR probe is the 1st gh call.
+    // The landed-PR probe is the 1st gh call.
     assert.equal(ghCalls.length, 6);
     assert.deepEqual(ghCalls[0].slice(1, 6), [
       'list',
@@ -758,9 +710,9 @@ describe('runSingleStoryClose orchestration', () => {
     assert.ok(ghCalls[5].includes('--squash'));
     assert.ok(ghCalls[5].includes('--delete-branch'));
 
-    // Story #3385 — the close path now rests the Story at `agent::closing`,
-    // NOT `agent::done`. The flip still routes through
-    // `transitionTicketState` (Story #2717) so the patch carries the
+    // The close path rests the Story at `agent::closing`,
+    // NOT `agent::done`. The flip routes through
+    // `transitionTicketState` so the patch carries the
     // add/remove form, but the issue stays OPEN (`state: 'open'`,
     // `state_reason: null`) because the canonical mutator only closes the
     // issue on a transition to `agent::done`. The `agent::done` flip +
@@ -1060,7 +1012,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.ok(provider._updates().length > 0, 'the write was attempted');
   });
 
-  // `duplicate` is what /mandrel-plan's supersede writes (Story #5565); a
+  // `duplicate` is what /mandrel-plan's supersede writes; a
   // superseded Story can itself be a source ticket.
   for (const stateReason of ['not_planned', 'duplicate']) {
     it(`fails loudly for a Story closed as ${stateReason} rather than claiming it landed`, async (t) => {
@@ -1267,7 +1219,7 @@ describe('runSingleStoryClose orchestration', () => {
   it('Story #5533 — arms auto-merge with the Story worktree still live, and never reaps it in close', async (t) => {
     // Worktree lifetime is Story lifetime: the post-land tail is the one
     // reaper. Arming with a live worktree is safe because gh's LOCAL branch
-    // delete failure is classified `localCleanupDeferred` (Story #4681).
+    // delete failure is classified `localCleanupDeferred`.
     const order = [];
     const worktreeRoot = '.worktrees';
     const wtPath = path.join(tempRoot, worktreeRoot, 'story-4681');
@@ -1474,7 +1426,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(buildCall.baseBranch, 'main');
     const runCall = validationCalls.find((c) => c.phase === 'run');
     assert.ok(runCall, 'runCloseValidation must be invoked');
-    // Story #4250 — the standalone phase routes evidence through the
+    // The standalone phase routes evidence through the
     // storyId-anchored keyspace via `standalone: true` instead of feeding a
     // null `epicId` into the Epic-keyed path.
     assert.equal(runCall.opts.standalone, true);
@@ -1592,7 +1544,7 @@ describe('runSingleStoryClose orchestration', () => {
   });
 
   it('tags a crashing phase on the error so the CLI can name it in a failed terminal', async (t) => {
-    // Story #4543 — the runner keeps THROWING (a red gate must not look like a
+    // The runner keeps THROWING (a red gate must not look like a
     // return value), so the only way the `failed` envelope can name the phase
     // that died is for the error to carry it. Without this tag, a failing
     // close-validation gate — the most common non-happy ending — emits no
@@ -1637,11 +1589,11 @@ describe('runSingleStoryClose orchestration', () => {
   });
 
   /**
-   * Story #5377 — a close that queues behind another full suite on this host.
+   * A close that queues behind another full suite on this host.
    * The mocked chain emits the same lock lines a real gate (or a capture
    * child) would through the `log` sink, and the same structured events on
    * the `lockEvents` channel: the console shows the lines, the terminal
-   * carries only the events (Story #5642).
+   * carries only the events.
    */
   function lockWaitingValidation({ expired }) {
     return async (opts) => {
@@ -1923,13 +1875,13 @@ describe('runSingleStoryClose orchestration', () => {
   });
 
   it('routes the label flip through transitionTicketState so ColumnSync attempts a Projects v2 mutation', async (t) => {
-    // Story #2717 — regression guard. The pre-fix path called
+    // Regression guard. The pre-fix path called
     // `provider.updateTicket({ labels })` directly, which skipped
     // `syncProjectStatusColumn` and left the GitHub Projects board on
     // the Story's prior status column for the entire run. This test
-    // pins the new contract by asserting that ColumnSync's GraphQL
-    // surface is touched on the close flip. Story #3385 — the close flip
-    // now targets `agent::closing` (→ `In Progress` column), not
+    // pins the contract by asserting that ColumnSync's GraphQL
+    // surface is touched on the close flip. The close flip
+    // targets `agent::closing` (→ `In Progress` column), not
     // `agent::done`; the `Done` column flip happens at confirm-merge.
     const gh = makeFakeGh((args) => {
       if (args[1] === 'list') return [];
@@ -2139,7 +2091,7 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
     assert.equal(calls.length, 1);
     const [{ ticketId, payload }] = calls;
     assert.equal(ticketId, 999);
-    // Story #3385 — close-entry fires `story-closing` (the issue stays
+    // Close-entry fires `story-closing` (the issue stays
     // OPEN at `agent::closing`); the `story-merged` event moves to
     // confirm-merge once the PR merge is confirmed.
     assert.equal(payload.event, 'story-closing');
@@ -2206,7 +2158,7 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
 
 describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, was #4257)', () => {
   /**
-   * Story #5784 reverses #4257: a close that throws keeps the operator
+   * A close that throws keeps the operator
    * assigned, because the label still says the Story is owned and the
    * assignee is the record of who owns it. The same operator re-acquires
    * (`already-held`) on the next close; a different one is refused by init's
@@ -2271,7 +2223,7 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
   });
 
   /**
-   * Story #5435 AC-2 — the halt is attributed to the review provider(s) that
+   * The halt is attributed to the review provider(s) that
    * raised the critical findings, on the Story's own signal stream.
    */
   it('emits review-blocked friction naming each contributing provider on a halt', async (t) => {
@@ -2444,8 +2396,7 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
 });
 
 /**
- * Story #4860 — the close no longer drops the operator's claim the moment the
- * PR opens. Since Story #5784 the post-land tail's own step, which runs on a
+ * The post-land tail's own step, which runs on a
  * CONFIRMED merge only, is the one release left in this runner; every failed
  * exit keeps the claim (pinned by the suite above).
  *
@@ -2465,7 +2416,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
     });
   }
 
-  /** Stub the merge-wait phase to return a chosen outcome verbatim. */
   function mockConfirmMergePhase(t, outcome) {
     t.mock.module(CONFIRM_MERGE_PHASE_URL, {
       namedExports: {
@@ -2841,7 +2791,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
   });
 
   // An OPEN PR on the head (a re-delivery) wins over an old merged one, and
-  // a surviving tip the merged PR never held is unlanded work (Story #5877).
+  // a surviving tip the merged PR never held is unlanded work.
   for (const [variant, localRef, remoteBranch] of [
     ['an OPEN PR beside an old merged one', false, false],
     ['a surviving local story ref past the merged head', true, false],
@@ -3167,7 +3117,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       [],
       'the runner itself never releases on the clean path — the tail owns it',
     );
-    // Story #5417: per-phase durations ride the landed envelope and validate.
     for (const p of [
       'wrong-tree-guard',
       'push',
@@ -3186,19 +3135,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 /**
  * `merged` on close's result is derived from what the run OBSERVED, in both
  * finishers.
- *
- * Two merges the close had itself watched happen were reported as
- * `merged: false`, and the note derived from that flag then read "NOT merged":
- *
- *   - a repository with no native auto-merge is direct squash-merged
- *     synchronously by the arm phase, and under `--no-wait-merge` the no-wait
- *     finisher never looked at `directMerged` at all — it also hard-coded
- *     `pr.state: 'OPEN'` for a PR it had just merged;
- *   - a merge whose `agent::done` flip failed (a `pending` outcome carrying
- *     `mergedFlipFailed`), and the wait finisher read `waitOutcome.confirmed`
- *     alone — so the result
- *     said NOT merged while the terminal envelope for the SAME run reported
- *     `pr.state: MERGED` off the probe.
  *
  * These assert against the observed inputs (what gh did, what the wait
  * outcome carried), never against the result's own flag.
@@ -3506,7 +3442,7 @@ describe('runSingleStoryClose — pipeline endings past the PR phase', () => {
     });
 
     assert.equal(reviewRan, false, 'an already-merged PR is never reviewed');
-    // Story #5877 — the landed probe cannot read the branch tip here, so it
+    // The landed probe cannot read the branch tip here, so it
     // declines; the PR phase's own probe then reports the merge.
     assert.equal(
       ghCalls.length,
@@ -3752,7 +3688,7 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
 });
 
 /**
- * Story #5793 AC-1 — a cloud session whose GitHub proxy 403s GraphQL closes a
+ * A cloud session whose GitHub proxy 403s GraphQL closes a
  * Story end to end: the preflight selects REST, the PR opens with
  * `POST …/pulls`, the CCR arm is refused so the REAL merge wait squash-merges
  * on green pinned to the head SHA, and the Story lands at `agent::done` —

@@ -6,7 +6,7 @@ import { scanDirectory } from '../.agents/scripts/lib/maintainability-utils.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
- * Acceptance criterion (Story #829, 5.29.0): `coverage/` and `.next/`
+ * Acceptance criterion: `coverage/` and `.next/`
  * are now in IGNORED_DIRS. This test asserts that source files dropped
  * inside a `coverage/` directory under the scan root are NOT walked, so
  * vitest's istanbul HTML scaffolding (which writes .js files) doesn't

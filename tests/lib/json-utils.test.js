@@ -8,15 +8,6 @@ import {
 } from '../../.agents/scripts/lib/json-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-// ---------------------------------------------------------------------------
-// json-utils.test.js — pin the shared JSON-shape helpers that replaced
-// byte-equivalent private copies in:
-//
-//   - lib/observability/baseline-refresh-rate.js       (isObject)
-//   - lib/observability/perf-aggregator.js             (isObject)
-//   - lib/signals/schema.js                            (isObject)
-// ---------------------------------------------------------------------------
-
 describe('isObject()', () => {
   it('returns true for plain objects', () => {
     assert.equal(isObject({}), true);

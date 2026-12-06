@@ -1,6 +1,4 @@
 /**
- * tests/change-set.test.js — Story #4593.
- *
  * `change-set.js` is the one Story change-set enumerator every delivery
  * consumer injects from. Its whole value is that two consumers handed the same
  * envelope compare identical lists, so these tests pin the normalization
@@ -16,7 +14,6 @@ import test, { describe } from 'node:test';
 
 import { computeChangeSet } from '../.agents/scripts/lib/orchestration/change-set.js';
 
-/** A `gitSpawn` stub returning `stdout` for a successful diff. */
 function gitOk(stdout) {
   return () => ({ status: 0, stdout, stderr: '' });
 }

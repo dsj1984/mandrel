@@ -1,5 +1,5 @@
 /**
- * Property tests for the `agent::*` transition table (Story #5805).
+ * Property tests for the `agent::*` transition table.
  *
  * Over every ordered pair of `AGENT_LABELS` values: a self-transition is
  * never valid, `agent::done` is terminal, and a `null` / `undefined`
