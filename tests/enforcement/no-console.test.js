@@ -29,6 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsCommentsAndStrings } from '../helpers/strip-js-comments-and-strings.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -57,54 +58,9 @@ function listJsFiles(dir, out = []) {
   return out;
 }
 
-function stripCommentsAndStrings(source) {
-  let out = '';
-  let i = 0;
-  while (i < source.length) {
-    const ch = source[i];
-    const next = source[i + 1];
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (
-        i < source.length &&
-        !(source[i] === '*' && source[i + 1] === '/')
-      ) {
-        out += source[i] === '\n' ? '\n' : ' ';
-        i += 1;
-      }
-      i += 2;
-      continue;
-    }
-    if (ch === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i += 1;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      const quote = ch;
-      out += ' ';
-      i += 1;
-      while (i < source.length && source[i] !== quote) {
-        if (source[i] === '\\') {
-          i += 2;
-          continue;
-        }
-        if (source[i] === '\n' && quote !== '`') break;
-        out += source[i] === '\n' ? '\n' : ' ';
-        i += 1;
-      }
-      out += ' ';
-      i += 1;
-      continue;
-    }
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
-
 function scanFileForBareConsole(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  const cleaned = stripCommentsAndStrings(content);
+  const cleaned = stripJsCommentsAndStrings(content);
   const cleanedLines = cleaned.split(/\r?\n/);
   const rawLines = content.split(/\r?\n/);
   const offenses = [];
@@ -126,23 +82,23 @@ test('ALLOWLIST entries exist on disk', () => {
   }
 });
 
-test('stripCommentsAndStrings: ignores console.log mentions in line comments', () => {
+test('CONSOLE_RE: ignores console.log mentions in line comments', () => {
   const sample = '  // console.log(x) — for reference only';
-  assert.strictEqual(CONSOLE_RE.test(stripCommentsAndStrings(sample)), false);
+  assert.strictEqual(CONSOLE_RE.test(stripJsCommentsAndStrings(sample)), false);
 });
 
-test('stripCommentsAndStrings: ignores console.warn inside JSDoc blocks', () => {
+test('CONSOLE_RE: ignores console.warn inside JSDoc blocks', () => {
   const sample =
     '/**\n * Falls back to console.warn when Logger is unavailable.\n */\nexport function foo() {}';
-  assert.strictEqual(CONSOLE_RE.test(stripCommentsAndStrings(sample)), false);
+  assert.strictEqual(CONSOLE_RE.test(stripJsCommentsAndStrings(sample)), false);
 });
 
-test('stripCommentsAndStrings: ignores console.error inside string literals', () => {
+test('CONSOLE_RE: ignores console.error inside string literals', () => {
   const sample = "  throw new Error('do not call console.error here');";
-  assert.strictEqual(CONSOLE_RE.test(stripCommentsAndStrings(sample)), false);
+  assert.strictEqual(CONSOLE_RE.test(stripJsCommentsAndStrings(sample)), false);
 });
 
-test('stripCommentsAndStrings: still flags real console.log / console.warn / console.error calls', () => {
+test('CONSOLE_RE: still flags real console.log / console.warn / console.error calls', () => {
   for (const sample of [
     '  console.log("x");',
     '  console.warn(`y`);',
@@ -150,7 +106,7 @@ test('stripCommentsAndStrings: still flags real console.log / console.warn / con
     '  const log = console.log;',
   ]) {
     assert.strictEqual(
-      CONSOLE_RE.test(stripCommentsAndStrings(sample)),
+      CONSOLE_RE.test(stripJsCommentsAndStrings(sample)),
       true,
       `expected to flag: ${sample}`,
     );
@@ -180,9 +136,4 @@ test('scripts under .agents/scripts/ do not call console.{log,warn,error} outsid
   );
 });
 
-export {
-  ALLOWLIST,
-  CONSOLE_RE,
-  scanFileForBareConsole,
-  stripCommentsAndStrings,
-};
+export { ALLOWLIST, CONSOLE_RE, scanFileForBareConsole };

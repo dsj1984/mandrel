@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { stripJsCommentsAndStrings } from '../helpers/strip-js-comments-and-strings.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -34,64 +35,9 @@ function listJsFiles(dir) {
   return out;
 }
 
-/**
- * Scrubs comments and string literals from JS source while preserving line
- * count, so a line-by-line scanner can match real code without tripping on
- * jsdoc references or string literals like `'do not process.exit'`.
- *
- * Quick-and-dirty by design — this is a grep test, not a parser. We accept
- * false-negatives (process.exit hidden inside a template-literal expression)
- * over false-positives (jsdoc references).
- */
-function stripCommentsAndStrings(source) {
-  let out = '';
-  let i = 0;
-  while (i < source.length) {
-    const ch = source[i];
-    const next = source[i + 1];
-    // Block comment — replace body with spaces so line numbers stay aligned.
-    if (ch === '/' && next === '*') {
-      i += 2;
-      while (
-        i < source.length &&
-        !(source[i] === '*' && source[i + 1] === '/')
-      ) {
-        out += source[i] === '\n' ? '\n' : ' ';
-        i += 1;
-      }
-      i += 2;
-      continue;
-    }
-    if (ch === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i += 1;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') {
-      const quote = ch;
-      out += ' ';
-      i += 1;
-      while (i < source.length && source[i] !== quote) {
-        if (source[i] === '\\') {
-          i += 2;
-          continue;
-        }
-        if (source[i] === '\n' && quote !== '`') break;
-        out += source[i] === '\n' ? '\n' : ' ';
-        i += 1;
-      }
-      out += ' ';
-      i += 1;
-      continue;
-    }
-    out += ch;
-    i += 1;
-  }
-  return out;
-}
-
 function scanFileForProcessExit(filePath) {
   const content = fs.readFileSync(filePath, 'utf8');
-  const cleaned = stripCommentsAndStrings(content);
+  const cleaned = stripJsCommentsAndStrings(content);
   const cleanedLines = cleaned.split(/\r?\n/);
   const rawLines = content.split(/\r?\n/);
   const offenses = [];
@@ -113,35 +59,35 @@ test('SANCTIONED_WRAPPERS files exist', () => {
   }
 });
 
-test('stripCommentsAndStrings: ignores process.exit in line comments', () => {
+test('PROCESS_EXIT_RE: ignores process.exit in line comments', () => {
   const sample = '  // process.exit(1) — for reference only';
   assert.strictEqual(
-    PROCESS_EXIT_RE.test(stripCommentsAndStrings(sample)),
+    PROCESS_EXIT_RE.test(stripJsCommentsAndStrings(sample)),
     false,
   );
 });
 
-test('stripCommentsAndStrings: ignores process.exit inside JSDoc blocks', () => {
+test('PROCESS_EXIT_RE: ignores process.exit inside JSDoc blocks', () => {
   const sample =
     '/**\n * file I/O decisions, or process.exit(). All delegated.\n */\nexport function foo() {}';
   assert.strictEqual(
-    PROCESS_EXIT_RE.test(stripCommentsAndStrings(sample)),
+    PROCESS_EXIT_RE.test(stripJsCommentsAndStrings(sample)),
     false,
   );
 });
 
-test('stripCommentsAndStrings: ignores process.exit inside string literals', () => {
+test('PROCESS_EXIT_RE: ignores process.exit inside string literals', () => {
   const sample = "  throw new Error('do not call process.exit(1) here');";
   assert.strictEqual(
-    PROCESS_EXIT_RE.test(stripCommentsAndStrings(sample)),
+    PROCESS_EXIT_RE.test(stripJsCommentsAndStrings(sample)),
     false,
   );
 });
 
-test('stripCommentsAndStrings: still flags real process.exit calls', () => {
+test('PROCESS_EXIT_RE: still flags real process.exit calls', () => {
   const sample = '  process.exit(1);';
   assert.strictEqual(
-    PROCESS_EXIT_RE.test(stripCommentsAndStrings(sample)),
+    PROCESS_EXIT_RE.test(stripJsCommentsAndStrings(sample)),
     true,
   );
 });
@@ -169,9 +115,4 @@ test('library code under .agents/scripts/lib/ does not call process.exit() outsi
   );
 });
 
-export {
-  PROCESS_EXIT_RE,
-  SANCTIONED_WRAPPERS,
-  scanFileForProcessExit,
-  stripCommentsAndStrings,
-};
+export { PROCESS_EXIT_RE, SANCTIONED_WRAPPERS, scanFileForProcessExit };
