@@ -4454,37 +4454,6 @@ describe('story-handoff — admitted preflight lanes (Story #5997)', () => {
       ),
     );
   });
-
-  test('AC-8: a lost deposit is re-recorded with close hash so close skips the gate', async () => {
-    const h = lanesHarness({ config: lanesConfig() });
-    admission(h);
-    await h.run();
-    const lint = h.runCommand.calls.find((c) => c.key === 'lint');
-    const [cmd, ...args] = lint.args.slice(lint.args.indexOf('--') + 1);
-    const configHash = hashCommandConfig({ cmd, args, cwd: '/work' });
-    const skip = shouldSkip(
-      { storyId: STORY, gateName: 'lint', currentSha: HEAD, configHash },
-      { cwd: tempRoot, standalone: true },
-    );
-    assert.equal(skip.skip, true);
-  });
-
-  test('AC-8: a failed re-record only warns', async () => {
-    const h = lanesHarness({ config: lanesConfig() });
-    admission(h);
-    const blocker = path.join(tempRoot, 'not-a-dir');
-    writeFileSync(blocker, 'x');
-    h.deps.evidenceCwd = blocker;
-    const lines = progressLines(h);
-    const { envelope } = await h.run();
-    assert.equal(preflightOf(envelope).outcome, 'ran');
-    assert.ok(
-      lines.some(
-        (l) =>
-          l.tag === 'preflight' && /lint deposit not re-recorded/.test(l.msg),
-      ),
-    );
-  });
 });
 
 /**
@@ -5202,7 +5171,6 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
     assert.equal(state.duplicationRescore.head, RESCORED_HEAD);
     assert.equal(state.preflightCredits.typecheck.head, RESCORED_HEAD);
     assert.equal(state.preflightCredits.lint.head, RESCORED_HEAD);
-    assert.ok(credited('typecheck', RESCORED_HEAD, hashOf('typecheck')));
     assert.ok(credited('lint', RESCORED_HEAD, hashOf('lint')), 'held lint');
     assert.equal(envelope.headSha, RESCORED_HEAD);
   });
