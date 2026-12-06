@@ -134,18 +134,52 @@ describe('resolveJsdoc', () => {
     );
   });
 
-  it('keeps a block whole when a stray brace makes its types unreadable', () => {
-    for (const original of [
-      block(
-        'Opens a { in prose.',
-        '@typedef {object} Row',
-        '@property {Shape} s',
+  it('finds tags whatever braces the prose around them holds', () => {
+    assert.equal(
+      resolveJsdoc(
+        block('Closes the "{" opened earlier.', '@typedef {object} Foo'),
+        'delete',
       ),
-      block('Noise.', '@param {Shape} a see the { note'),
+      block('@typedef {object} Foo'),
+    );
+    assert.equal(
+      resolveJsdoc(
+        block(
+          'Finds the matching } for the { at open.',
+          '@returns {[number, number] | null}',
+        ),
+        'delete',
+      ),
+      block('@returns {[number, number] | null}'),
+    );
+    assert.equal(
+      resolveJsdoc(
+        block(
+          'Opens a { in prose.',
+          '@typedef {object} Row',
+          '@property {Shape} s',
+        ),
+        'delete',
+      ),
+      block('@typedef {object} Row', '@property {Shape} s'),
+    );
+    assert.equal(
+      resolveJsdoc(
+        block('Noise.', '@param {string} a see the { note', '@param {Shape} b'),
+        'delete',
+      ),
+      block('@param {Shape} b'),
+    );
+    assert.equal(resolveJsdoc(block('A { with no tags.'), 'delete'), undefined);
+  });
+
+  it('keeps a block whole when a tag cannot be read with certainty', () => {
+    for (const original of [
+      block('Noise.', '@param {Shape a', '@returns {void}'),
+      block('Noise.', '@returns the { thing'),
     ]) {
       assert.equal(resolveJsdoc(original, 'delete'), original, original);
     }
-    assert.equal(resolveJsdoc(block('A { with no tags.'), 'delete'), undefined);
   });
 
   it('keeps a block whole when its layout cannot be split safely', () => {

@@ -164,40 +164,24 @@ function mergeTrim(original, trimmedText) {
   return assemble(trimmed, gap);
 }
 
-/** Offsets of every `@tag` that opens a tag: outside a `{type}`, after a gap. */
-function tagStarts(text) {
-  const starts = [];
-  let depth = 0;
-  for (let i = 0; i < text.length; i += 1) {
-    if (text[i] === '{') depth += 1;
-    else if (text[i] === '}') depth = Math.max(0, depth - 1);
-    else if (
-      text[i] === '@' &&
-      depth === 0 &&
-      /[\s*]/.test(text[i - 1] ?? '')
-    ) {
-      starts.push(i);
-    }
-  }
-  return starts;
-}
-
-const braceDepth = (text) =>
-  (text.match(/{/g)?.length ?? 0) - (text.match(/}/g)?.length ?? 0);
-
-/** Any tag the rule could preserve, read without trusting the braces. */
-const hasTypedTag = (text) =>
-  [...text.matchAll(/@(\w+)/g)].some(
+/**
+ * How many tags the rule must preserve, read tag by tag so a stray brace
+ * elsewhere in the block cannot hide one. A type whose braces do not close
+ * counts: what cannot be read is kept.
+ */
+function forcedTagCount(text) {
+  const tags = [...text.matchAll(/(?<=^|[\s*])@(\w+)/g)].filter(
     ([, tag]) => ALWAYS_KEPT.has(tag) || TYPED.has(tag),
   );
-
-/** Does any tag, in any layout, carry a type the rule preserves? */
-function hasForcedTag(text) {
-  const starts = tagStarts(text);
-  return starts.some((at, n) => {
-    const segment = text.slice(at, starts[n + 1] ?? text.length);
-    return mustKeep(/^@(\w*)/.exec(segment)[1], segment);
-  });
+  return tags.filter(([, tag], n) => {
+    if (ALWAYS_KEPT.has(tag)) return true;
+    const segment = text.slice(
+      tags[n].index,
+      tags[n + 1]?.index ?? text.length,
+    );
+    const type = typeOf(segment);
+    return type === null ? segment.includes('{') : !isTrivialType(type);
+  }).length;
 }
 
 /**
@@ -211,14 +195,11 @@ function hasForcedTag(text) {
  */
 export function resolveJsdoc(original, action, trimmedText) {
   if (!original.startsWith('/**')) return undefined;
-  // Unbalanced braces make every type span a guess: keep the block whole.
-  if (braceDepth(original) !== 0) {
-    return hasTypedTag(original) ? original : undefined;
-  }
-  if (!hasForcedTag(original)) return undefined;
+  const expected = forcedTagCount(original);
+  if (expected === 0) return undefined;
   const parsed = parseBlock(original);
-  // A layout this parser cannot split is kept whole, never guessed at.
-  if (!parsed?.blocks.some(forced)) return original;
+  // Kept whole unless the block parser accounts for every tag the count found.
+  if (parsed?.blocks.filter(forced).length !== expected) return original;
   if (action === 'trim' && trimmedText) return mergeTrim(parsed, trimmedText);
   return assemble({ ...parsed, pre: [], blocks: parsed.blocks.filter(forced) });
 }
