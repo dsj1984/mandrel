@@ -214,25 +214,12 @@ describe('sameCode', () => {
   it('holds when only comments differ', () => {
     assert.ok(sameCode('js', 'a(); // x\n', 'a();\n', 'a.js'));
     assert.ok(sameCode('yaml', '# x\na: 1\n', 'a: 1\n', 'a.yml'));
-    assert.ok(
-      sameCode(
-        'shell',
-        '#!/bin/sh\n# x\necho hi\n',
-        '#!/bin/sh\necho hi\n',
-        'a.sh',
-      ),
-    );
   });
 
   it('fails when a token, a value or a line changes, or the file breaks', () => {
     assert.ok(!sameCode('js', 'a(1);\n', 'a(2);\n', 'a.js'));
     assert.ok(!sameCode('js', 'a();\n', 'a(;\n', 'a.js'));
     assert.ok(!sameCode('yaml', 'a: 1\n', 'a: 2\n', 'a.yml'));
-    assert.ok(!sameCode('shell', 'echo hi\n', 'echo ho\n', 'a.sh'));
-    assert.ok(
-      !sameCode('shell', "m='a\n# text\nb'\n", "m='a\nb'\n", 'a.sh'),
-      'a # line inside a string is code',
-    );
   });
 });
 

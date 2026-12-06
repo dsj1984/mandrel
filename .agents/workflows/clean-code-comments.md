@@ -112,10 +112,11 @@ node .agents/scripts/comment-audit.js inventory [<path-or-glob> ...] \
 
 The inventory comes from the parser, never a text scan (a scanner undercounts
 by about half): the JS/TS family through the syntax tree, and whole-line `#`
-comments in YAML and shell files. Consecutive line comments form one block.
+comments in YAML files. Consecutive line comments form one block.
 Directives, licence headers and shebangs are kept without being classified. A
 file that does not parse is listed under `unparseable` and never edited. Other
-file types are counted under `unsupported` and left alone.
+file types, shell scripts included, are counted under `unsupported` and left
+alone: with no parser there is no proof that an edit touched only comments.
 
 It writes `inventory.json` and `batches/batch-NNNN.json` (at most 45 comments
 and 14 KB each, with the code around every comment) and prints the preview:

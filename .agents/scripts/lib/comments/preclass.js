@@ -27,7 +27,6 @@ const DIRECTIVE_RE = new RegExp(
     '[#@]? ?source(?:Mapping)?URL=',
     '<(?:reference|amd-)',
     '#?(?:end)?region\\b',
-    'shellcheck ',
     'yamllint ',
     'markdownlint-',
     'knip-ignore',

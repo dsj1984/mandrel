@@ -163,7 +163,7 @@ function verifyFile(file, { cwd, base, git, fs }) {
   const before = gitOut(git, cwd, ['show', `${base}:${file}`]);
   if (before === null || !fs.existsSync(abs)) return 'added-or-removed';
   const after = fs.readFileSync(abs, 'utf8');
-  const lang = languageOf(file, after);
+  const lang = languageOf(file);
   if (!lang) return 'unsupported';
   return sameCode(lang, before, after, file) ? null : 'code-changed';
 }

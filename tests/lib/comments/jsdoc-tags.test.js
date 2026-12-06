@@ -114,6 +114,26 @@ describe('resolveJsdoc', () => {
     assert.equal(resolveJsdoc('/** @returns {void} */', 'delete'), undefined);
   });
 
+  it('reads a type that contains @, such as a scoped-package import', () => {
+    const scoped = "@param {import('@scope/pkg').Thing} thing";
+    assert.equal(
+      resolveJsdoc(block('Noise.', scoped, '@returns {void}'), 'delete'),
+      block(scoped),
+    );
+    const inline = "/** @param {import('@scope/pkg').Thing} thing */";
+    assert.equal(resolveJsdoc(inline, 'delete'), inline);
+    const multi = block(
+      'Noise.',
+      '@param {{',
+      "  a: import('@scope/pkg').Thing,",
+      '}} shape',
+    );
+    assert.equal(
+      resolveJsdoc(multi, 'delete'),
+      block('@param {{', "  a: import('@scope/pkg').Thing,", '}} shape'),
+    );
+  });
+
   it('keeps a block whole when its layout cannot be split safely', () => {
     for (const original of [
       '/** Noise.\n * @typedef {object} Row */',

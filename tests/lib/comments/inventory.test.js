@@ -133,48 +133,13 @@ describe('comment extraction — hash-comment files', () => {
     assert.deepEqual(texts('ci.yaml', source), ['# one\n# two']);
   });
 
-  it('skips the shebang and heredoc bodies in shell', () => {
-    const source = [
-      '#!/bin/sh',
-      '# comment',
-      'cat <<EOF',
-      '# heredoc text',
-      'EOF',
-      '# after',
-      '',
-    ].join('\n');
-    assert.equal(languageOf('.husky/pre-commit', source), 'shell');
-    assert.deepEqual(texts('hook.sh', source), ['# comment', '# after']);
-  });
-
-  it('treats # lines inside a quoted shell string as code', () => {
-    const source = [
-      "msg='first",
-      '# inside a single-quoted string',
-      "last'",
-      'usage="',
-      '# inside a double-quoted string',
-      '"',
-      "echo hi # don't open a quote here",
-      '# real',
-      "cat <<'END_TEXT'",
-      '# heredoc with a quoted delimiter',
-      'END_TEXT',
-      '',
-    ].join('\n');
-    assert.deepEqual(texts('a.sh', source), ['# real']);
-  });
-
-  it('skips a shell file whose quoting it cannot follow', () => {
-    const scope = project({ 'a.sh': "echo 'never closed\n# x\n" });
+  it('leaves shell scripts alone: no parser, no proof', () => {
+    assert.equal(languageOf('hook.sh'), null);
+    assert.equal(languageOf('.husky/pre-commit'), null);
+    const scope = project({ 'hook.sh': '#!/bin/sh\n# x\n' });
     const inv = buildInventory(scope);
     assert.deepEqual(inv.comments, []);
-    assert.deepEqual(inv.skipped.unparseable, ['a.sh']);
-  });
-
-  it('detects an extensionless shell script by its shebang', () => {
-    assert.equal(languageOf('bin/run', '#!/usr/bin/env bash\n'), 'shell');
-    assert.equal(languageOf('LICENSE', 'MIT\n'), null);
+    assert.deepEqual(inv.unsupported, { '.sh': 1 });
   });
 });
 
@@ -192,8 +157,7 @@ describe('pre-classification', () => {
       '/* #__PURE__ */': 'directive',
       '/*#__NO_SIDE_EFFECTS__*/': 'directive',
       '// why this is off\n// eslint-disable-next-line no-console': 'directive',
-      '# reason\n# shellcheck disable=SC2086': 'directive',
-      '# shellcheck disable=SC2086': 'directive',
+      '# reason\n# yamllint disable-line rule:line-length': 'directive',
       '/*! keep me */': 'license',
       '// Copyright (c) 2026 Someone': 'license',
       '/** @license MIT */': 'license',

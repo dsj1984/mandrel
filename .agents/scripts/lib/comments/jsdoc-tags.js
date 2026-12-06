@@ -103,6 +103,12 @@ function dropTrailingBlank(lines) {
   while (lines.length > 1 && isBlank(lines.at(-1))) lines.pop();
 }
 
+/** False while a tag's `{type}` is still open across lines. */
+function typeClosed(b) {
+  const text = b.lines.join('\n');
+  return !text.includes('{') || typeSpan(text) !== null;
+}
+
 /** A multi-line block split into its opener, prose, tag blocks and closer. */
 function parseBlock(text) {
   const lines = text.split('\n');
@@ -112,7 +118,8 @@ function parseBlock(text) {
   const pre = [];
   const blocks = [];
   for (const line of lines.slice(1, -1)) {
-    const tag = /^\s*\*?\s*@(\w+)/.exec(line)?.[1];
+    const open = blocks.length > 0 && !typeClosed(blocks.at(-1));
+    const tag = open ? null : /^\s*\*?\s*@(\w+)/.exec(line)?.[1];
     if (tag) blocks.push({ tag, lines: [line] });
     else if (blocks.length > 0) blocks.at(-1).lines.push(line);
     else pre.push(line);
@@ -157,9 +164,31 @@ function mergeTrim(original, trimmedText) {
   return assemble(trimmed, gap);
 }
 
+/** Offsets of every `@tag` that opens a tag: outside a `{type}`, after a gap. */
+function tagStarts(text) {
+  const starts = [];
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    else if (text[i] === '}') depth = Math.max(0, depth - 1);
+    else if (
+      text[i] === '@' &&
+      depth === 0 &&
+      /[\s*]/.test(text[i - 1] ?? '')
+    ) {
+      starts.push(i);
+    }
+  }
+  return starts;
+}
+
 /** Does any tag, in any layout, carry a type the rule preserves? */
 function hasForcedTag(text) {
-  return [...text.matchAll(/@(\w+)[^@]*/g)].some((m) => mustKeep(m[1], m[0]));
+  const starts = tagStarts(text);
+  return starts.some((at, n) => {
+    const segment = text.slice(at, starts[n + 1] ?? text.length);
+    return mustKeep(/^@(\w*)/.exec(segment)[1], segment);
+  });
 }
 
 /**
