@@ -1,38 +1,40 @@
 /**
  * runtime-deps/dep-resolution — is a declared runtime dependency present and
- * the right major. Deps resolve from the consumer's `node_modules`, so a
+ * on a compatible line. Deps resolve from the consumer's `node_modules`, so a
  * declared range is only enforced by comparing it to what resolved.
- * Major-only and semver-free on purpose: every range is `^` or a `||` union
+ * Line-only and semver-free on purpose: every range is `^` or a `||` union
  * of them, and a semver dependency would grow the very closure this guards.
  *
  * @module lib/runtime-deps/dep-resolution
  */
 
 /**
- * Anything not `<major>.`-shaped yields `null` (not range-checked): a
- * conservative miss is a no-op, a false positive blocks a working install.
+ * The compatibility line: the major, or `0.<minor>` under a 0 major, where
+ * the minor is the breaking boundary. Anything else yields `null` (not
+ * range-checked): a conservative miss is a no-op, a false positive blocks a
+ * working install.
  */
-function majorOf(spec) {
+function lineOf(spec) {
   if (typeof spec !== 'string') return null;
-  const match = /^[\^~]?(\d+)\./.exec(spec.trim());
-  return match ? Number(match[1]) : null;
+  const match = /^[\^~]?(0\.\d+\b|[1-9]\d*(?=\.))/.exec(spec.trim());
+  return match ? match[1] : null;
 }
 
 /**
- * The majors a range admits, one per `||` alternative — or none (not
+ * The lines a range admits, one per `||` alternative — or none (not
  * range-checked) when any alternative is unreadable, the same conservative
  * miss as a single unreadable range.
  */
-function wantedMajors(range) {
+function wantedLines(range) {
   if (typeof range !== 'string') return [];
-  const majors = range.split('||').map(majorOf);
-  return majors.includes(null) ? [] : majors;
+  const lines = range.split('||').map(lineOf);
+  return lines.includes(null) ? [] : lines;
 }
 
-function majorMismatch(range, resolved) {
-  const wanted = wantedMajors(range);
+function lineMismatch(range, resolved) {
+  const wanted = wantedLines(range);
   if (wanted.length === 0) return false;
-  const got = majorOf(resolved);
+  const got = lineOf(resolved);
   if (got === null) return false;
   return !wanted.includes(got);
 }
@@ -60,7 +62,7 @@ export function isResolvable(dep, resolve) {
 
 /**
  * Distinct from the missing-deps message: reinstalling changes nothing, only
- * the consumer can pin a compatible major.
+ * the consumer can pin a compatible version.
  *
  * @param {{name: string, required: string, resolved: string}[]} mismatched
  * @param {{ root: string }} ctx
@@ -76,7 +78,7 @@ export function formatMismatchedDepsMessage(mismatched, { root }) {
     `Resolved from: ${root}`,
     'These packages are resolved from your repository, not from mandrel, so',
     'the version your tree installs is the version the framework gets. Pin a',
-    'compatible major in your package.json and reinstall.',
+    'compatible version in your package.json and reinstall.',
   ].join('\n');
 }
 
@@ -100,7 +102,7 @@ export function checkRuntimeDeps({
     if (!ranges || !readVersion) continue;
     const range = ranges[dep];
     const resolved = readVersion(dep);
-    if (majorMismatch(range, resolved)) {
+    if (lineMismatch(range, resolved)) {
       mismatched.push({ name: dep, required: range, resolved });
     }
   }

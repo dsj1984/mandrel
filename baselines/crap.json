@@ -8696,9 +8696,9 @@
       "checkRuntimeDeps": 6,
       "formatMismatchedDepsMessage": 1,
       "isResolvable": 1,
-      "majorMismatch": 3,
-      "majorOf": 3,
-      "wantedMajors": 3
+      "lineMismatch": 3,
+      "lineOf": 3,
+      "wantedLines": 3
     },
     ".agents/scripts/lib/runtime-deps/ensure-installed.js": {
       "<anon ensureRuntimeDepsInstalled/(s)#0>": 1,
