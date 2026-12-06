@@ -6,7 +6,7 @@ description: >-
   and token-equality checks. Excuses become issues grouped by root cause,
   architecture-significant decisions become ADRs, and the result lands as one
   comment-only PR per area.
-claude-description: Audit and clean up code comments.
+claude-description: Clean up code comments.
 ---
 
 # /clean-code-comments

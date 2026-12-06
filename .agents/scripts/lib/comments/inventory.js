@@ -121,28 +121,37 @@ function jsBlocks(source, file) {
 }
 
 /** Whole-line `#` comments, one block per unbroken run; heredoc bodies skipped. */
-function hashRuns(source, { shell }) {
-  const blocks = [];
-  let offset = 0;
+/** The heredoc delimiter in force after `line`, or null. */
+function nextHeredoc(heredoc, line) {
+  if (heredoc) return line.trim() === heredoc ? null : heredoc;
+  return HEREDOC_RE.exec(line)?.[2] ?? null;
+}
+
+function commentLines(source, shell) {
+  const flags = [];
   let heredoc = null;
-  let run = null;
   for (const [index, line] of source.split('\n').entries()) {
     const trimmed = line.trim();
-    const isComment =
-      !heredoc &&
-      trimmed.startsWith('#') &&
-      !(index === 0 && trimmed.startsWith('#!'));
-    if (isComment) {
-      const start = offset + line.indexOf('#');
-      run ??= { start, end: 0 };
-      run.end = offset + line.replace(/\s+$/, '').length;
-    } else {
-      if (run) blocks.push(block(source, run.start, run.end, 'hash'));
+    const isShebang = index === 0 && trimmed.startsWith('#!');
+    const isComment = !heredoc && trimmed.startsWith('#') && !isShebang;
+    flags.push(isComment);
+    if (shell && !isComment) heredoc = nextHeredoc(heredoc, line);
+  }
+  return flags;
+}
+
+function hashRuns(source, { shell }) {
+  const blocks = [];
+  const flags = commentLines(source, shell);
+  let offset = 0;
+  let run = null;
+  for (const [index, line] of source.split('\n').entries()) {
+    if (flags[index]) {
+      run ??= { start: offset + line.indexOf('#') };
+      run.end = offset + line.trimEnd().length;
+    } else if (run) {
+      blocks.push(block(source, run.start, run.end, 'hash'));
       run = null;
-    }
-    if (shell && heredoc && trimmed === heredoc) heredoc = null;
-    else if (shell && !heredoc && !isComment) {
-      heredoc = HEREDOC_RE.exec(line)?.[2] ?? null;
     }
     offset += line.length + 1;
   }

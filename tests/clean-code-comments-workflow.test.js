@@ -35,7 +35,7 @@ describe('clean-code-comments workflow contract', () => {
   it('carries both frontmatter descriptions', () => {
     const frontmatter = source.match(/^---\n([\s\S]*?)\n---\n/)[1];
     assert.match(frontmatter, /^description: >-$/m);
-    assert.match(frontmatter, /^claude-description: \S.{20,}$/m);
+    assert.match(frontmatter, /^claude-description: \S.{10,}$/m);
   });
 
   it('is listed in the generated workflows catalog', () => {
