@@ -182,6 +182,15 @@ function tagStarts(text) {
   return starts;
 }
 
+const braceDepth = (text) =>
+  (text.match(/{/g)?.length ?? 0) - (text.match(/}/g)?.length ?? 0);
+
+/** Any tag the rule could preserve, read without trusting the braces. */
+const hasTypedTag = (text) =>
+  [...text.matchAll(/@(\w+)/g)].some(
+    ([, tag]) => ALWAYS_KEPT.has(tag) || TYPED.has(tag),
+  );
+
 /** Does any tag, in any layout, carry a type the rule preserves? */
 function hasForcedTag(text) {
   const starts = tagStarts(text);
@@ -201,7 +210,12 @@ function hasForcedTag(text) {
  *   block must stay whole), or undefined when the rule has nothing to preserve
  */
 export function resolveJsdoc(original, action, trimmedText) {
-  if (!original.startsWith('/**') || !hasForcedTag(original)) return undefined;
+  if (!original.startsWith('/**')) return undefined;
+  // Unbalanced braces make every type span a guess: keep the block whole.
+  if (braceDepth(original) !== 0) {
+    return hasTypedTag(original) ? original : undefined;
+  }
+  if (!hasForcedTag(original)) return undefined;
   const parsed = parseBlock(original);
   // A layout this parser cannot split is kept whole, never guessed at.
   if (!parsed?.blocks.some(forced)) return original;

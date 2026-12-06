@@ -190,7 +190,26 @@ describe('edits', () => {
     assert.deepEqual(result.report.drifted, [result.records[0].id]);
   });
 
-  it('edits one block once when two records now match it', () => {
+  it('never takes a kept comment for a drifted one with the same text', () => {
+    const inventoried = '// same\na();\n// same\nb();\n';
+    const now = 'a();\n\n\n\n// same\nb();\n';
+    let first = true;
+    const result = apply(
+      inventoried,
+      () => {
+        const verdict = first
+          ? del()
+          : { category: 'valuable', action: 'keep' };
+        first = false;
+        return verdict;
+      },
+      { now },
+    );
+    assert.equal(result.source, now);
+    assert.deepEqual(result.report.counts, { drifted: 1, kept: 1 });
+  });
+
+  it('never relocates a comment whose text another comment shares', () => {
     const { source, report } = apply(
       '// dup\na();\n// dup\nb();\n',
       () => del(),
@@ -198,8 +217,8 @@ describe('edits', () => {
         now: 'a();\n// dup\nb();\n',
       },
     );
-    assert.equal(source, 'a();\nb();\n');
-    assert.deepEqual(report.counts, { deleted: 1, drifted: 1 });
+    assert.equal(source, 'a();\n// dup\nb();\n', 'shared text never relocates');
+    assert.deepEqual(report.counts, { drifted: 2 });
   });
 
   it('removes a YAML comment run', () => {

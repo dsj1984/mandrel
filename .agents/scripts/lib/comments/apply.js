@@ -55,14 +55,14 @@ function decide(record, verdict, state) {
 
 /**
  * Where the comment is now: the block with exactly its text at the recorded
- * offset, else the only such block. Matching whole blocks, never substrings,
- * keeps a re-run from editing inside a different comment.
+ * offset, else the only such block, and only when no other inventoried comment
+ * of the file has the same text: a lone survivor may be the one to keep.
+ * Matching whole blocks, never substrings, keeps a re-run out of other comments.
  */
-function locate(record, blocks, taken) {
+function locate(record, blocks, taken, shared) {
   const same = blocks.filter((b) => b.text === record.text);
-  const hit =
-    same.find((b) => b.start === record.start) ??
-    (same.length === 1 ? same[0] : null);
+  const moved = same.length === 1 && !shared.has(record.text) ? same[0] : null;
+  const hit = same.find((b) => b.start === record.start) ?? moved;
   if (!hit || taken.has(hit.start)) return -1;
   taken.add(hit.start);
   return hit.start;
@@ -113,12 +113,14 @@ function applyEdit(source, at, record, decision) {
  */
 function editSource(source, items, blocks) {
   const taken = new Set();
+  const texts = items.map((item) => item.record.text);
+  const shared = new Set(texts.filter((t, i) => texts.indexOf(t) !== i));
   const placed = items.map((item) => ({
     ...item,
     at:
       item.decision.action === 'keep'
         ? null
-        : locate(item.record, blocks, taken),
+        : locate(item.record, blocks, taken, shared),
   }));
   const notes = placed.map(({ record, decision, at }) => ({
     id: record.id,

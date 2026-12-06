@@ -134,6 +134,20 @@ describe('resolveJsdoc', () => {
     );
   });
 
+  it('keeps a block whole when a stray brace makes its types unreadable', () => {
+    for (const original of [
+      block(
+        'Opens a { in prose.',
+        '@typedef {object} Row',
+        '@property {Shape} s',
+      ),
+      block('Noise.', '@param {Shape} a see the { note'),
+    ]) {
+      assert.equal(resolveJsdoc(original, 'delete'), original, original);
+    }
+    assert.equal(resolveJsdoc(block('A { with no tags.'), 'delete'), undefined);
+  });
+
   it('keeps a block whole when its layout cannot be split safely', () => {
     for (const original of [
       '/** Noise.\n * @typedef {object} Row */',

@@ -292,10 +292,20 @@ describe('batching', () => {
     const [comment] = extractComments('a.js', source);
     const [batch] = buildBatches([comment], () => source);
     assert.deepEqual(batch.comments[0].context, {
-      before: 'l2\nl3\nl4',
-      after: 'l6\nl7\n',
+      before: 'l2\nl3\nl4\n',
+      after: '\nl6\nl7\n',
     });
     assert.equal(batch.comments[0].fileSha, undefined);
+  });
+
+  it("keeps the code on a trailing comment's own line in its context", () => {
+    const source = 'a();\nconst n = retry(3); // why three\nb();\n';
+    const [comment] = extractComments('a.js', source);
+    const [batch] = buildBatches([comment], () => source);
+    assert.deepEqual(batch.comments[0].context, {
+      before: 'a();\nconst n = retry(3); ',
+      after: '\nb();\n',
+    });
   });
 
   it('estimates agents and tokens from the batch count', () => {

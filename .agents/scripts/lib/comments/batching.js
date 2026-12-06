@@ -10,16 +10,17 @@ const TOKENS_PER_BATCH = 138_000;
 const SKEPTIC_SHARE = 0.04;
 
 /**
- * The code lines around a comment, for a judge that has not opened the file.
+ * The code around a comment, the rest of its own line included, for a judge
+ * that has not opened the file.
  * @param {string} source
  * @param {{ start: number, end: number }} comment
  */
 function contextOf(source, comment) {
-  const before = source.slice(0, comment.start).split('\n').slice(0, -1);
-  const after = source.slice(comment.end).split('\n').slice(1);
+  const before = source.slice(0, comment.start).split('\n');
+  const after = source.slice(comment.end).split('\n');
   return {
-    before: before.slice(-CONTEXT_BEFORE).join('\n'),
-    after: after.slice(0, CONTEXT_AFTER).join('\n'),
+    before: before.slice(-(CONTEXT_BEFORE + 1)).join('\n'),
+    after: after.slice(0, CONTEXT_AFTER + 1).join('\n'),
   };
 }
 
