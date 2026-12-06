@@ -188,7 +188,6 @@ function buildFrictionSignal({
     ts: new Date().toISOString(),
     epicId: epicId ?? null,
     storyId: storyId ?? null,
-    taskId: null,
     category,
     // `classifySignalSource` scans `emitter.command` first to attribute source.
     emitter: {
