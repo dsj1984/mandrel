@@ -1,9 +1,0 @@
-{
-  "stories": [
-    {
-      "slug": "orphan",
-      "title": "Story without an Epic parent \u2014 negative fixture",
-      "wave": 0
-    }
-  ]
-}
