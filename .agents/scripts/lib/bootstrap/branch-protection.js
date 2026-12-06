@@ -76,14 +76,9 @@ export async function applyBranchProtection({
   log = () => {},
 }) {
   const baseBranch = settings?.baseBranch ?? 'main';
-  const branchProtection =
-    settings?.github?.branchProtection ?? settings?.quality?.prGate ?? null;
-  const enforce =
-    branchProtection?.enforce ??
-    branchProtection?.enforceBranchProtection ??
-    true;
-  const requiredChecks =
-    branchProtection?.requiredChecks ?? branchProtection?.checks ?? [];
+  const branchProtection = settings?.github?.branchProtection;
+  const enforce = branchProtection?.enforce ?? true;
+  const requiredChecks = branchProtection?.requiredChecks ?? [];
 
   if (enforce === false) {
     log(
