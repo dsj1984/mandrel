@@ -9669,6 +9669,7 @@
       "prune": 5.5026296018031555
     },
     ".agents/scripts/lib/worktree/lifecycle/shared.js": {
+      "isWorktreeLockFailure": 1,
       "validateBranch": 2,
       "validateStoryId": 4
     },
