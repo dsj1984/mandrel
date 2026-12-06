@@ -1,6 +1,6 @@
 ---
 description: Audit agent-facing prose — entry docs, rules, skills, workflow helpers and agent-read docs — for claims that restate code, duplicate a check, or are never read; classify every claim against grep evidence and emit delete, convert, trim or relocate findings.
-claude-description: Audit agent-facing prose that should be a check, a pointer, or gone.
+claude-description: Audit agent-facing prose for bloat.
 ---
 
 # Agent Text Audit
