@@ -1,6 +1,4 @@
 /**
- * tests/cli/mandrel.test.js — unit tests for bin/mandrel.js dispatch routing
- *
  * Tests are process-spawn based so we can assert on exit codes and stdout/stderr
  * without importing the entry point directly. `bin/mandrel.js` dispatches at
  * module scope and ends every top-level branch in `process.exit()`, so it is
@@ -8,14 +6,10 @@
  * in-process call would take this test process down with it. Converting the
  * file is therefore a change to the shipped entry point, not to this test.
  *
- * What IS avoidable is spawning the same argv twice. Story #5111: the suite
- * deliberately keeps one `it` per assertion (DAMP), so `--help`, `--version`,
- * `unknown-sub` and friends were each dispatched by two or three separate
- * `node` cold starts that could only produce identical output. `runMandrel`
- * memoizes on argv + env overrides, so the assertions stay one-per-`it` while
- * the process count follows the number of *distinct invocations* — 25 spawns
- * become 17. Every invocation here either prints, rejects before dispatch, or
- * is a `--dry-run`, so the result is a pure function of its arguments.
+ * `runMandrel` memoizes on argv + env overrides, so the assertions stay
+ * one-per-`it` while the process count follows the number of *distinct
+ * invocations*. Every invocation here either prints, rejects before dispatch,
+ * or is a `--dry-run`, so the result is a pure function of its arguments.
  */
 
 import assert from 'node:assert/strict';
@@ -28,13 +22,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const BIN = path.join(REPO_ROOT, 'bin', 'mandrel.js');
 
-/** Memo of every distinct invocation this file has already paid for. */
 const runs = new Map();
 
-/**
- * Run the mandrel bin synchronously and return { status, stdout, stderr },
- * reusing the result when this exact argv + env has already been run.
- */
 function runMandrel(args = [], env = {}) {
   const key = JSON.stringify([args, env]);
   const memo = runs.get(key);
@@ -52,10 +41,6 @@ function runMandrel(args = [], env = {}) {
   runs.set(key, out);
   return out;
 }
-
-// ---------------------------------------------------------------------------
-// Help / version output (B6)
-// ---------------------------------------------------------------------------
 
 describe('mandrel CLI — bare invocation prints help', () => {
   it('exits 0 when called with no arguments', () => {
@@ -112,10 +97,6 @@ describe('mandrel CLI — --version', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Unknown-subcommand rejection (B6)
-// ---------------------------------------------------------------------------
-
 describe('mandrel CLI — unknown subcommand', () => {
   it('exits 1 for an unrecognised subcommand', () => {
     const { status } = runMandrel(['unknown-sub']);
@@ -150,10 +131,6 @@ describe('mandrel CLI — unknown subcommand', () => {
     assert.match(stderr, /Did you mean/i);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Unknown-flag rejection per subcommand (B6)
-// ---------------------------------------------------------------------------
 
 describe('mandrel CLI — unknown-flag rejection', () => {
   it('rejects unknown flags for "update" and exits 1', () => {
@@ -213,10 +190,6 @@ describe('mandrel CLI — unknown-flag rejection', () => {
     assert.doesNotMatch(stderr, /unknown flag/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Allowlist — non-command modules are NOT dispatchable (B6)
-// ---------------------------------------------------------------------------
 
 describe('mandrel CLI — allowlist dispatch only', () => {
   it('does not dispatch any non-registered path even if the file exists', () => {

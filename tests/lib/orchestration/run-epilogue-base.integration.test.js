@@ -66,13 +66,11 @@ function stubProvider(comments) {
 }
 
 describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
-  /** The per-test working copy. */
   let repo;
   /**
-   * The fixture, built with real git exactly once (Story #5121).
+   * The fixture, built with real git exactly once.
    *
-   * This history costs 13 `git` spawns and every test used to pay it again in
-   * `beforeEach` — 92 spawns from this file alone. It is built once here and
+   * This history costs 13 `git` spawns. It is built once here and
    * `fs`-copied per test below, which keeps each test's repo just as isolated
    * (a fresh directory it may freely mutate) for no subprocess at all.
    */
@@ -93,7 +91,6 @@ describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
       'chore: pre-run commit',
     );
 
-    // This is the commit `main` pointed at before the run's Stories landed.
     preRunBase = run(pristine, 'rev-parse', 'HEAD').trim();
 
     // The run's two Stories land as squash-merges. `normalizePrTitle` in the
@@ -147,7 +144,6 @@ describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
   });
 
   it('pins the structural bug: `origin/main...HEAD` is empty where the real diff is not', () => {
-    // The old implementation's exact range, at the real post-land state.
     const oldRange = execFileSync(
       'git',
       ['diff', '--name-only', 'origin/main...HEAD'],
@@ -159,7 +155,6 @@ describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
       'the old origin/main...HEAD range must be empty — that IS the defect',
     );
 
-    // The run demonstrably changed files, so an empty set is not the truth.
     const realDiff = execFileSync(
       'git',
       ['diff', '--name-only', `${preRunBase}...origin/main`],
@@ -192,7 +187,7 @@ describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
     const comments = [];
     const result = await runPlanRunEpilogue({
       planRunId: 'fixture-run',
-      // Story #5343 — the roster is opt-in; this suite is about how it
+      // the roster is opt-in; this suite is about how it
       // resolves the run's base once the operator has asked for it.
       auditRoster: true,
       stories: [101, 102],
@@ -230,13 +225,13 @@ describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
 
   it('does not depend on the Story branches still existing', async () => {
     // Materialize and then reap the Story branches — the epilogue must be
-    // indifferent (candidate strategy 3 in the Spec would break here).
+    // indifferent.
     run(repo, 'branch', 'story-101', preRunBase);
     run(repo, 'branch', '-D', 'story-101');
 
     const result = await runPlanRunEpilogue({
       planRunId: 'fixture-run',
-      // Story #5343 — the roster is opt-in; this suite is about how it
+      // the roster is opt-in; this suite is about how it
       // resolves the run's base once the operator has asked for it.
       auditRoster: true,
       stories: [101, 102],
@@ -253,7 +248,7 @@ describe('run-epilogue combined landed diff (real git, Story #4550)', () => {
     const comments = [];
     const result = await runPlanRunEpilogue({
       planRunId: 'fixture-run',
-      // Story #5343 — the roster is opt-in; this suite is about how it
+      // the roster is opt-in; this suite is about how it
       // resolves the run's base once the operator has asked for it.
       auditRoster: true,
       // Story ids that never landed on this base ref.

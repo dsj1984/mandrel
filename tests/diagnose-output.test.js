@@ -10,15 +10,6 @@ import {
 /**
  * Output-contract tests for the `/diagnose` CLI runner.
  *
- * These pin three Story-1288 acceptance criteria:
- *
- *   1. Table render lists the columns `id`, `severity`, `scope`,
- *      `summary`, `fix command` (header line assertion).
- *   2. `--fail-on-blocker` exits 0 when findings are empty, 2 when a
- *      blocker finding is present, and 0 when only warnings/info exist.
- *   3. `--json` output is exactly one line and parses to an object with
- *      a `findings` array (shape contract for downstream consumers).
- *
  * The CLI is exercised via its exported entry point `runDiagnose()` —
  * tests pass a captured-stdout sink and a fixture registry so they
  * stay hermetic. The disk-discovery + state-assembly paths are

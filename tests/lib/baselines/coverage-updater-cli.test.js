@@ -1,12 +1,6 @@
 /**
- * coverage-updater-cli.test.js — the `update-coverage-baseline` CLI's scope
- * reconciliation and scorer (Story #5316).
- *
- * Both lived inside `main`, unreachable from a test: `main` scored CRAP 30 and
- * the inlined scorer another 30.
- *
  * The `[Coverage] ❌` read-failure log is asserted deliberately, alongside the
- * throw that follows it on every scope (Story #5683): an empty row set from an
+ * throw that follows it on every scope: an empty row set from an
  * unreadable artifact would let the scope merge delete the in-scope rows at
  * exit 0, so the scorer refuses instead.
  */

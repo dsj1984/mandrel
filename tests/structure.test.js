@@ -8,16 +8,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const AGENTS = path.join(ROOT, '.agents');
 
-// ---------------------------------------------------------------------------
-// Helper
-// ---------------------------------------------------------------------------
 function agentsPath(...parts) {
   return path.join(AGENTS, ...parts);
 }
 
-// ---------------------------------------------------------------------------
-// Core file existence
-// ---------------------------------------------------------------------------
 describe('Core .agents/ files', () => {
   const coreRequired = ['starter-agentrc.json', 'instructions.md', 'README.md'];
 
@@ -30,7 +24,7 @@ describe('Core .agents/ files', () => {
     });
   }
 
-  // Consumer-facing reference docs ship under .agents/docs/ (Story #3697).
+  // Consumer-facing reference docs ship under .agents/docs/.
   const docsRequired = ['docs/configuration.md', 'docs/agentrc-reference.json'];
 
   for (const file of docsRequired) {
@@ -43,7 +37,7 @@ describe('Core .agents/ files', () => {
   }
 
   // Human-only reference docs live in the repo's docs/, outside the shipped
-  // payload (Story #5385) — no agent read path reaches them.
+  // payload — no agent read path reaches them.
   for (const file of ['SDLC.md', 'quality-gates.md']) {
     it(`${file} lives in repo docs/, not in the .agents/docs payload`, () => {
       assert.ok(
@@ -57,7 +51,6 @@ describe('Core .agents/ files', () => {
     });
   }
 
-  // The pre-#3697 locations must be gone (hard cutover, no shim).
   const removedPaths = ['full-agentrc.json', 'SDLC.md'];
 
   for (const file of removedPaths) {
@@ -85,9 +78,6 @@ describe('Core .agents/ files', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Skills — every skill directory must contain a SKILL.md
-// ---------------------------------------------------------------------------
 describe('Skills — each directory must contain SKILL.md', () => {
   const skillsDir = agentsPath('skills');
 
@@ -96,7 +86,6 @@ describe('Skills — each directory must contain SKILL.md', () => {
       assert.fail('Missing .agents/skills/ directory');
     });
   } else {
-    // Collect all skills by looking for SKILL.md files recursively (2 levels deep)
     const skillsFound = [];
 
     const items = fs.readdirSync(skillsDir, { withFileTypes: true });
@@ -105,11 +94,9 @@ describe('Skills — each directory must contain SKILL.md', () => {
 
       const itemPath = path.join(skillsDir, item.name);
 
-      // Check if this item IS a skill (contains SKILL.md)
       if (fs.existsSync(path.join(itemPath, 'SKILL.md'))) {
         skillsFound.push({ name: item.name, path: itemPath });
       } else {
-        // Check if this is a category containing skills
         const subItems = fs.readdirSync(itemPath, { withFileTypes: true });
         for (const subItem of subItems) {
           if (!subItem.isDirectory()) continue;
@@ -144,9 +131,6 @@ describe('Skills — each directory must contain SKILL.md', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Workflows — every workflow file must contain the ## Constraint heading
-// ---------------------------------------------------------------------------
 describe('Workflows — each file must contain ## Constraint', () => {
   const workflowsDir = agentsPath('workflows');
 
@@ -176,7 +160,7 @@ describe('Workflows — each file must contain ## Constraint', () => {
           'utf8',
         );
         // An audit lens single-sources the shared read-only constraint into
-        // helpers/audit-lens-core.md (Story #4665); referencing the core
+        // helpers/audit-lens-core.md; referencing the core
         // satisfies the requirement without restating the block. A lens that
         // adds a stricter carve-out still keeps its own ## Constraint section.
         assert.ok(
@@ -189,9 +173,6 @@ describe('Workflows — each file must contain ## Constraint', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// v5 Infrastructure — ticketing provider and config
-// ---------------------------------------------------------------------------
 describe('v5 Infrastructure files', () => {
   const v5Files = [
     'scripts/lib/ITicketingProvider.js',

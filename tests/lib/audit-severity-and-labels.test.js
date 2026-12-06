@@ -1,19 +1,6 @@
 /**
- * Story #4877 — one severity vocabulary and only real labels, end to end
+ * one severity vocabulary and only real labels, end to end
  * through the audit finding pipeline.
- *
- * Two defects are covered here, both of which were invisible in normal use:
- *
- *  1. **A finding dropped by every severity-filtered run.** Four modules each
- *     carried a partial copy of the severity vocabulary and none of them knew
- *     `info` — the canonical floor. A lens grading a finding `Info` /
- *     `Informational` produced a finding that parsed to no severity, tallied as
- *     `unknown`, and failed every threshold including the most permissive. It
- *     did not error; it silently did not exist.
- *  2. **A generated label the repository does not have.** The audit filer
- *     emitted `risk::high` as a bare string literal, defined by no taxonomy at
- *     all — the shape that made every `gh issue create` in the feedback loop
- *     fail in Story #4828.
  *
  * These are pipeline tests: they drive the real parser, the real severity
  * filter, and the real label generator rather than asserting on the constants.
@@ -76,9 +63,6 @@ function parseOne(impact) {
 
 describe('one severity vocabulary (Story #4877, AC-1 / AC-2)', () => {
   it('every canonical level is rankable by the severity filter', () => {
-    // The local rank table this replaces omitted `info`, so the canonical floor
-    // ranked below even `--severity low`. A level that exists in the vocabulary
-    // but is invisible to the filter is the bug.
     for (const level of SEVERITIES) {
       assert.equal(
         typeof SEVERITY_RANK[level],
@@ -105,7 +89,6 @@ describe('one severity vocabulary (Story #4877, AC-1 / AC-2)', () => {
   });
 
   it('an Info finding is still correctly excluded by a higher floor', () => {
-    // Rescuing `info` from oblivion must not promote it above its rank.
     const finding = parseOne('Informational');
     for (const threshold of ['low', 'medium', 'high', 'critical']) {
       assert.equal(
@@ -200,8 +183,6 @@ describe('generated labels name only defined categories (Story #4877, AC-3)', ()
   });
 
   it('risk::high is generated for a Critical finding AND defined by the taxonomy', () => {
-    // It was generated but defined nowhere — neither LABEL_TAXONOMY nor the
-    // audit bootstrap created it — so the filer emitted a label the repo lacked.
     const { labels } = buildStoryBody({
       group: group({ severity: 'critical' }),
     });

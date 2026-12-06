@@ -1,6 +1,4 @@
 /**
- * Unit tests for `review-providers/callers-context.js` — Story #5764.
- *
  * Every test injects the git seam: none spawns a real `git grep`. The
  * symbols a diff yields are observed through the grep argv they produce.
  */

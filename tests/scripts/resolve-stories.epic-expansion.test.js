@@ -1,7 +1,6 @@
 /**
  * The resolve-stories.js CLI join: an Epic id typed by the operator actually
- * reaches `expandEpicIds` and the Stories that come back are what get resolved
- * (Story #5139).
+ * reaches `expandEpicIds` and the Stories that come back are what get resolved.
  *
  * The unit tests around `expandEpicIds` prove the expansion; these prove the
  * CLI *wires it up*. Without this, `fetchStories` could stop calling it and

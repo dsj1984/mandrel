@@ -1,9 +1,3 @@
-// tests/npm-pack-clean.test.js
-//
-// Asserts that `npm pack --dry-run` meets the packaging contract (Story #4049, C1):
-//   1. No lib/**/__tests__ files are included in the tarball.
-//   2. The package.json does not declare a "main" field (dangling index.js was removed).
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

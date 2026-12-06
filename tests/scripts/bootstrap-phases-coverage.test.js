@@ -1,40 +1,3 @@
-/**
- * bootstrap-phases-coverage.test — Story #3699.
- *
- * Story #3687 shipped the streamlined bootstrap orchestrator (then
- * `bootstrap-new.js`) WITHOUT unit tests, and Story #3690 promoted it to the
- * sole `bootstrap.js`. The phase-level coverage was partially backfilled by
- * the repointed `bootstrap-main-phases` / `bootstrap-preflight` /
- * `bootstrap-provisioning` suites, but several exported pipeline phases and
- * helpers still had only an export-shape assertion (or none at all):
- *
- *   - `persistProjectNumber`  — numeric-only persistence, merge-into-existing,
- *                               no-op on blank/non-numeric, read-failure path.
- *   - `executeBootstrap`      — runs every project-side phase; threads
- *                               `--with-quality`.
- *   - `executeGithubBootstrap`— the `GhExecError` stderr/stdout/args surfacing
- *                               path (catch branch).
- *   - `recordLedger` /        — applied-group filtering and the
- *     `resolveAppliedGroups`    github-admin drop branches.
- *   - `collectAndConfirm`     — the `operatorHandle ⇐ owner` fallback and the
- *                               creation-approval branch.
- *   - `dryRunPlan`            — the plan is actually rendered (not just the
- *                               halt code).
- *   - `provisionResources`    — the `--skip-github` new-resource note and the
- *                               gh-backed repo/project creation paths
- *                               (the phase the Story body calls
- *                               `maybeCreateResources`; on post-#3690 `main`
- *                               it is the real provisioning phase, no longer
- *                               the hard-fail stub).
- *   - `resolveRepoVisibility` /
- *     `REPO_VISIBILITIES`     — flag resolution + the unrecognized-value
- *                               rejection.
- *
- * Every test drives the injected fs / spawnSync / gh seams — no real GitHub
- * call and no real filesystem mutation outside an isolated `os.tmpdir()`
- * scratch directory.
- */
-
 import assert from 'node:assert/strict';
 import * as realChildProcess from 'node:child_process';
 import fs from 'node:fs';
@@ -86,7 +49,6 @@ const CONFIG_RESOLVER_PATH = path.resolve(
 );
 const CONFIG_RESOLVER_URL = pathToFileURL(CONFIG_RESOLVER_PATH).href;
 
-/** Track scratch dirs so afterEach can reap them. */
 const scratchDirs = [];
 
 function makeScratchDir() {
@@ -102,7 +64,6 @@ afterEach(() => {
   }
 });
 
-/** Capture Logger.info output through a test-context method spy. */
 function captureInfo(t) {
   const lines = [];
   t.mock.method(Logger, 'info', (msg) => {
@@ -111,7 +72,6 @@ function captureInfo(t) {
   return lines;
 }
 
-/** Capture Logger.error output through a test-context method spy. */
 function captureError(t) {
   const lines = [];
   t.mock.method(Logger, 'error', (msg) => {
@@ -163,9 +123,6 @@ function fakeGitSpawnViaModule(t, handler) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// resolveRepoVisibility + REPO_VISIBILITIES
-// ---------------------------------------------------------------------------
 describe('resolveRepoVisibility', () => {
   it('defaults to private when --visibility is absent', () => {
     assert.equal(resolveRepoVisibility({}), 'private');
@@ -188,9 +145,6 @@ describe('resolveRepoVisibility', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// persistProjectNumber — fs seam, no network
-// ---------------------------------------------------------------------------
 describe('persistProjectNumber', () => {
   it('writes a numeric github.projectNumber into an existing .agentrc.json', () => {
     const dir = makeScratchDir();
@@ -207,9 +161,7 @@ describe('persistProjectNumber', () => {
       fs.readFileSync(path.join(dir, '.agentrc.json'), 'utf8'),
     );
     assert.equal(written.github.projectNumber, 42);
-    // Persisted as an integer, not the string answer.
     assert.equal(typeof written.github.projectNumber, 'number');
-    // Pre-existing keys are preserved (merge, not overwrite).
     assert.ok(written.project);
   });
 
@@ -265,7 +217,6 @@ describe('persistProjectNumber', () => {
       answers: { projectNumber: '9' },
     });
     assert.equal(res.ok, true);
-    // Value unchanged; the branch that writes is skipped.
     const written = JSON.parse(fs.readFileSync(target, 'utf8'));
     assert.equal(written.github.projectNumber, 9);
     assert.ok(fs.statSync(target).mtimeMs >= before);
@@ -284,9 +235,6 @@ describe('persistProjectNumber', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// recordLedger + resolveAppliedGroups (exercised through recordLedger)
-// ---------------------------------------------------------------------------
 describe('recordLedger / resolveAppliedGroups', () => {
   function ledgerState(dir, overrides = {}) {
     return {
@@ -326,7 +274,6 @@ describe('recordLedger / resolveAppliedGroups', () => {
       !state.report.ledger.approvedGroups.includes(PHASE_GROUPS.GITHUB_ADMIN),
       'a failed github sub-mutation must drop the github-admin group',
     );
-    // Local groups (repo-config, ide-wiring) still applied.
     assert.ok(
       state.report.ledger.approvedGroups.includes(PHASE_GROUPS.REPO_CONFIG),
     );
@@ -345,7 +292,7 @@ describe('recordLedger / resolveAppliedGroups', () => {
   });
 
   it('applies every local phase group with no approval gate to thread', (t) => {
-    // Story #5007: the manifest's unconditional ide-wiring / repo-config
+    // The manifest's unconditional ide-wiring / repo-config
     // entries always survive the filter, so a ledger is always written.
     const dir = makeScratchDir();
     captureInfo(t);
@@ -360,9 +307,6 @@ describe('recordLedger / resolveAppliedGroups', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// dryRunPlan — renders the plan, mutates nothing, halts with exit 0
-// ---------------------------------------------------------------------------
 describe('dryRunPlan — plan rendering', () => {
   it('renders the resolved values + creation plan and halts with exit 0', (t) => {
     const lines = captureInfo(t);
@@ -385,16 +329,11 @@ describe('dryRunPlan — plan rendering', () => {
     assert.match(out, /acme/);
     assert.match(out, /widget/);
     assert.match(out, /trunk/);
-    // git init is rendered "yes" when not yet initialized.
     assert.match(out, /git init\s+yes/);
-    // new repo rendered "yes (<visibility>)".
     assert.match(out, /new repo\s+yes \(private\)/);
   });
 });
 
-// ---------------------------------------------------------------------------
-// collectAndConfirm — operatorHandle fallback + creation-approval branch
-// ---------------------------------------------------------------------------
 describe('collectAndConfirm — creation approval (gh seams mocked)', () => {
   /** Stub gh-list so the owner repo/project pickers never hit the network. */
   function mockGhList(t) {
@@ -431,7 +370,6 @@ describe('collectAndConfirm — creation approval (gh seams mocked)', () => {
     });
     assert.equal(res.ok, true);
     assert.equal(res.payload.creation.newRepo, true);
-    // Non-interactive confirmYesNo auto-accepts the creation prompt.
   });
 
   it('defaults operatorHandle to the owner when the handle answer is blank', async (t) => {
@@ -460,9 +398,6 @@ describe('collectAndConfirm — creation approval (gh seams mocked)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// executeBootstrap — approves every phase group; threads withQuality
-// ---------------------------------------------------------------------------
 describe('executeBootstrap — project-side bootstrap (lib seam mocked)', () => {
   it('approves every phase group and returns the report from applyProjectBootstrap', async (t) => {
     const realPb = await import(PROJECT_BOOTSTRAP_URL);
@@ -487,8 +422,6 @@ describe('executeBootstrap — project-side bootstrap (lib seam mocked)', () => 
     const res = await mod.executeBootstrap(state);
     assert.equal(res.ok, true);
     assert.deepEqual(res.payload.report, { applied: true });
-    // Story #5007: no approvedGroups set is threaded any more — the payload
-    // carries the report alone and every project-side phase ran.
     assert.equal(res.payload.approvedGroups, undefined);
     assert.equal(received.approvedGroups, undefined);
     assert.equal(received.withQuality, false);
@@ -520,9 +453,6 @@ describe('executeBootstrap — project-side bootstrap (lib seam mocked)', () => 
   });
 });
 
-// ---------------------------------------------------------------------------
-// executeGithubBootstrap — GhExecError stderr/stdout/args surfacing
-// ---------------------------------------------------------------------------
 describe('executeGithubBootstrap — GhExecError surfacing', () => {
   it('catches a GhExecError and surfaces its stderr/stdout/args; records report.github.error', async (t) => {
     const realGhBootstrap = await import(GH_BOOTSTRAP_URL);
@@ -575,12 +505,9 @@ describe('executeGithubBootstrap — GhExecError surfacing', () => {
     assert.equal(report.github, undefined);
   });
 
-  // -------------------------------------------------------------------------
-  // Story #3897 — the consent signal (no longer a hardcoded `true`) is threaded
-  // verbatim into the boundary gate. Mock every seam runGithubBootstrap pulls
+  // Mock every seam runGithubBootstrap pulls
   // in so we capture the exact `githubAdminApproved` opt the orchestrator
   // forwards to `runBootstrap` — no real gh call, no real config read.
-  // -------------------------------------------------------------------------
   async function loadSutWithCapturedRunBootstrap(t, tag) {
     const realGhBootstrap = await import(GH_BOOTSTRAP_URL);
     const realResolver = await import(CONFIG_RESOLVER_URL);
@@ -642,18 +569,11 @@ describe('executeGithubBootstrap — GhExecError surfacing', () => {
       githubAdminApproved: false,
     });
     assert.equal(res.ok, true);
-    // The boundary received a strict `false`, never a hardcoded `true`.
     assert.equal(captured.opts.githubAdminApproved, false);
     assert.equal(report.github.skipped, true);
   });
 });
 
-// ---------------------------------------------------------------------------
-// provisionResources — the phase the Story body names "maybeCreateResources".
-// On post-#3690 `main` it is the real cold-start provisioning phase (no longer
-// the hard-fail stub the Story body described pre-cutover). gh + git seams are
-// mocked; no real network or repo mutation.
-// ---------------------------------------------------------------------------
 describe('provisionResources — gh-backed creation (seams mocked)', () => {
   it('emits the skip note and does not call gh when --skip-github + new resources', async (t) => {
     const realGhExec = await import(GH_EXEC_URL);

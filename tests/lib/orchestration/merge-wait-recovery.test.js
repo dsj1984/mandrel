@@ -1,10 +1,8 @@
 /**
- * tests/lib/orchestration/merge-wait-recovery.test.js
- *
  * `maybeRearmPr` re-arms a close-armed PR disarmed by an advisory red once
  * the probe reads that check green on the same head (`advisory-cleared`),
  * once per head and verdict, never under `autoMerge: 'strict'` and never over
- * a required red (Story #5876).
+ * a required red.
  */
 
 import { strict as assert } from 'node:assert';

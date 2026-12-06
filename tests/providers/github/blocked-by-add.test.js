@@ -1,7 +1,7 @@
 /**
  * Unit tests for `.agents/scripts/providers/github/blocked-by-add.js`.
  *
- * Story #4067 — after Phase 8 decomposition, `depends_on` slug edges are
+ * `depends_on` slug edges are
  * translated into native GitHub "blocked by" dependency edges. Contract:
  *
  *   - Reads existing blocked-by edges for each dependent story (idempotency).
@@ -150,7 +150,6 @@ describe('providers/github/blocked-by-add.js — applyBlockedByDependencies', ()
       edgesFailed: 0,
       storiesProcessed: 1,
     });
-    // GET happened but no POST.
     const postCalls = gh.calls.filter((c) => c.method === 'POST');
     assert.equal(postCalls.length, 0);
   });
@@ -390,15 +389,13 @@ describe('providers/github/blocked-by-add.js — applyBlockedByDependencies', ()
       gh,
     });
 
-    // The shared blocker (story-a / #10) is resolved through the cache exactly
-    // once despite three dependent stories referencing it.
     assert.deepEqual(rawFetches, [10]);
   });
 
   it('AC-1: the read-back paginates to exhaustion, so an edge past the first page is not re-POSTed', async () => {
     // This GET is the idempotency check. Reading only the first page made the
     // writer non-idempotent past the page boundary: every edge beyond it
-    // looked missing on every run and was POSTed again (Story #5046). The
+    // looked missing on every run and was POSTed again. The
     // fake honours `page`/`per_page` and falls back to GitHub's real default
     // of 30 when the caller does not ask — the boundary that truncated.
     const existing = Array.from({ length: 145 }, (_, i) => ({ id: i + 1 }));
@@ -473,7 +470,6 @@ describe('providers/github/blocked-by-add.js — applyBlockedByDependencies', ()
       repo,
       gh,
     });
-    // GET failed → treats as empty → falls through to POST.
     assert.strictEqual(getCallCount, 1);
     assert.deepEqual(result, {
       edgesAdded: 1,

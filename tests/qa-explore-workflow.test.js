@@ -1,5 +1,5 @@
 /**
- * /qa-explore workflow contract (Epic #3798 / Story #3812, f3-qa-explore-agent-led).
+ * /qa-explore workflow contract.
  *
  * `/qa-explore` is the **agent-led** front-end of exploratory QA: the agent
  * Plans a surface with an explicit static-vs-drive method choice, DRIVES it
@@ -11,27 +11,7 @@
  *
  * This spec is a structural assertion over the authored workflow source — it
  * does not execute the workflow (that is the host LLM's job), it pins the
- * load-bearing contract:
- *
- *   1. `.agents/workflows/qa-explore.md` exists and is projected by
- *      sync-commands (top-level `.md`, with a `description` frontmatter block).
- *   2. It defines Plan, Capture, and Triage sections.
- *   3. It adopts the `qa-engineer` persona.
- *   4. It is agent-led: the agent drives the surface, with an explicit
- *      static-vs-drive method choice made at Plan time, and runs as a bounded
- *      per-surface session.
- *   5. Capture is declared read-only and every phase transition is
- *      operator-gated (HITL).
- *   6. No human-driven flow remains — it points to `/qa-assist` for that.
- *   7. It references the merged qa-harness driving skill plus the
- *      route-finding, classify-finding, redact-evidence, qa-session, and
- *      resolve-qa-contract helpers, the ledger schema, and the
- *      testing-standards tier rules by path.
- *   8. It writes its ledger under temp/qa/.
- *   9. Plan resolves the target environment via resolveQaEnvironment
- *      (prompting when ambiguous) and records the environment name on the
- *      ledger; static is re-scoped to the no-seam case and authenticated
- *      driving follows the per-environment signInSeam (Epic #4326 / #4329).
+ * load-bearing contract.
  */
 
 import assert from 'node:assert/strict';
@@ -52,7 +32,7 @@ const WORKFLOW_PATH = path.join(
   'qa-explore.md',
 );
 // The shared contract/session/redaction/QaLedgerItem/triage/HITL machinery is
-// single-homed in helpers/qa-core.md (Story #4666); the workflow references it
+// single-homed in helpers/qa-core.md; the workflow references it
 // by pointer. Assert wired-helper paths against the union of the two so the
 // guard stays meaningful without forcing the workflow to restate the core.
 const QA_CORE_PATH = path.join(
@@ -126,7 +106,6 @@ describe('qa-explore workflow contract', () => {
       /agent drives/i,
       'workflow must state that the agent drives the surface (not the human)',
     );
-    // The Capture phase header must signal that the agent drives there.
     assertDocMentions(
       source,
       /##\s+Phase 2 — Capture \(agent drives, READ-ONLY\)/,
@@ -135,7 +114,6 @@ describe('qa-explore workflow contract', () => {
   });
 
   it('makes an explicit static-vs-drive method choice at Plan time', () => {
-    // The Plan phase must offer both driving methods as an explicit choice.
     const planSection =
       source.match(/##\s+Phase 1 — Plan([\s\S]*?)(?:\r?\n---\r?\n)/)?.[1] ?? '';
     assertDocMentions(
@@ -253,7 +231,6 @@ describe('qa-explore workflow contract', () => {
       /does not deliver/i,
       'the forced authenticated-driving fallback wording must be retired',
     );
-    // Authenticated driving is now seam-based, including deployed hosts.
     assertDocMentions(
       source,
       /signInSeam/,
@@ -264,7 +241,6 @@ describe('qa-explore workflow contract', () => {
       /credentialRef/,
       'the skill seam must reference credentialRef-indirected sign-in',
     );
-    // Static is now scoped to the no-seam case, not the authenticated case.
     assertDocMentions(
       source,
       /no seam resolves/i,

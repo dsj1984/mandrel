@@ -1,6 +1,5 @@
-// tests/lib/orchestration/cancelled-run-discount.test.js
 /**
- * Unit tests for the cancelled-run discount (Story #5534): a red required
+ * Unit tests for the cancelled-run discount: a red required
  * check from a concurrency-cancelled run is re-read from the newest live run
  * of the same workflow on the same head SHA, and every read fails closed.
  * The `gh api` port is injected — no test touches the network.
@@ -18,7 +17,6 @@ function redEntry(link = RUN_LINK) {
   return { name: 'ci-required', state: 'FAILURE', bucket: 'fail', link };
 }
 
-/** Fake `gh api` answering by endpoint; records every call. */
 function fakeApi(routes) {
   const calls = [];
   const fn = async (endpoint) => {

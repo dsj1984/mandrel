@@ -1,13 +1,6 @@
-// tests/contract/coverage-gate-enabled.test.js
+// The coverage gate must be able to FAIL.
 //
-// Story #4922 — the coverage gate must be able to FAIL.
-//
-// Before this Story `delivery.quality.gates.coverage` was absent from
-// `.agentrc.json`, and `selectEnabledGates` treats a missing gate block as
-// disabled. `check-baselines.js --gate coverage` therefore selected zero
-// gates and exited 0 unconditionally: `npm run coverage:check` was green in
-// every possible state of the repository, including a baseline of pure
-// zeroes. A gate that cannot fail is worse than no gate, because it is
+// A gate that cannot fail is worse than no gate, because it is
 // trusted.
 //
 // These tests drive the REAL `.agentrc.json` floors against the REAL
@@ -45,7 +38,7 @@ const REAL_BASELINE = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, 'baselines', 'coverage.json'), 'utf8'),
 );
 
-// Baselines carry no persisted rollup (Story #5400): the gate derives it from
+// Baselines carry no persisted rollup: the gate derives it from
 // the rows, so the "measured" number is the kind's own aggregate over them.
 const MEASURED = rollup(REAL_BASELINE.rows)['*'];
 
@@ -53,7 +46,7 @@ const EXIT_PASS = 0;
 const EXIT_FLOOR = 1;
 
 // Drop every GIT_* var so a fixture `git init` under a husky hook cannot
-// inherit the parent checkout's GIT_DIR (#4580).
+// inherit the parent checkout's GIT_DIR.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -123,9 +116,6 @@ describe('coverage gate — selection', () => {
   });
 
   it('a config WITHOUT the coverage block selects zero gates (the old bug)', () => {
-    // The contrast case. This is precisely the state `.agentrc.json` was in
-    // before Story #4922, and it is why `npm run coverage:check` could never
-    // report anything.
     const stripped = structuredClone(REAL_AGENTRC);
     delete stripped.delivery.quality.gates.coverage;
     const gates = selectEnabledGates(getQuality(stripped));
@@ -236,7 +226,6 @@ describe('coverage gate — it can actually fail', () => {
         [axis],
       );
 
-      // Restore for the next case.
       writeJson(path.join(root, 'baselines', 'coverage.json'), REAL_BASELINE);
     });
   }

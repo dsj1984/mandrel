@@ -1,6 +1,5 @@
-// tests/lib/baselines/drift-detector.test.js
 /**
- * Story #4776 — full-scope baseline drift detection.
+ * Full-scope baseline drift detection.
  *
  * The point of this module is the case the diff-scoped gates structurally
  * cannot see: a file nobody has touched since its baseline row was written.
@@ -9,8 +8,8 @@
  *
  * Everything is driven through the module's public surface — the three
  * symbols the CLI uses. The internals are deliberately not exported (a
- * test-only export is an orphan by another name, which is the defect this
- * Story is about), so they are reached the way production reaches them:
+ * test-only export is an orphan by another name), so they are reached the
+ * way production reaches them:
  * through `detectBaselineDrift`'s injectable loader/scorer seams.
  */
 
@@ -477,7 +476,7 @@ describe('check-baseline-drift CLI (AC-7)', () => {
   });
 
   /**
-   * Story #5023 — the skip-is-green contract is a fail-open trap for the
+   * The skip-is-green contract is a fail-open trap for the
    * scheduled use this CLI exists for. Measured on the real repo: `--gate
    * crap` with no coverage artifact prints "✅ No baseline drift detected"
    * and exits 0. These pin the opt-in that closes it.

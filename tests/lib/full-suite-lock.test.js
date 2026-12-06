@@ -23,8 +23,6 @@ import { FULL_SUITE_STALE_MS } from '../../.agents/scripts/lib/suite-admission.j
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
- * Story #5173 — the host-level full-suite lock.
- *
  * These drive the real lockfile on a real temp directory rather than a mocked
  * `fs`: the contract under test is cross-process mutual exclusion, and the
  * only honest way to assert "the second runner did not overlap the first" is
@@ -382,8 +380,6 @@ describe('full-suite lock (Story #5173)', () => {
     });
 
     it("Story #5668: a live holder quiet for longer than the waiter's budget is not reclaimed", async () => {
-      // Staleness no longer derives from the waiter's wait budget, so a
-      // waiter with a short budget cannot steal a long-timeout holder.
       const holder = acquireSweepLock({
         lockPath,
         timeoutMs: 600_000,
@@ -655,7 +651,7 @@ describe('full-suite lock (Story #5173)', () => {
     });
   });
 
-  // Story #5478 — the wait is bounded by the holder's own kill bound (the
+  // the wait is bounded by the holder's own kill bound (the
   // coverage gate's `timeoutMs`), not a fixed 300s a real suite outruns.
   describe('lock wait budget (Story #5478)', () => {
     const node = process.execPath;
@@ -765,7 +761,6 @@ describe('full-suite lock (Story #5173)', () => {
     });
 
     it('AC-3: a live heartbeating holder is never read stale across a 600s wait', async () => {
-      // The holder's own heartbeat interval is a third of its stale threshold.
       const { staleMs } = resolveFullSuiteLockBudget(600_000);
       const beatMs = staleMs / 3;
       const holder = acquireSweepLock({
@@ -1013,7 +1008,7 @@ describe('full-suite lock (Story #5173)', () => {
     });
   });
 
-  // Story #5662 — `onLockProgress` mirrors every wait line as a structured
+  // `onLockProgress` mirrors every wait line as a structured
   // event, so a handoff can stream lock state without parsing output.
   describe('live lock progress (Story #5662)', () => {
     const throwingHook = () => {
@@ -1252,7 +1247,7 @@ describe('full-suite lock (Story #5173)', () => {
 });
 
 /**
- * Story #5929 — an admitted spawn is marked, and a descendant asking for
+ * an admitted spawn is marked, and a descendant asking for
  * admission under a live marker runs inside its parent's reservation.
  */
 describe('suite reservation marker (Story #5929)', () => {

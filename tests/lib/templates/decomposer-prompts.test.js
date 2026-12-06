@@ -1,20 +1,4 @@
-// tests/lib/templates/decomposer-prompts.test.js
-//
 // Unit tier: prompt-conformance for the story-author system prompt.
-//
-// Story #5312 (AC-2) renders the prompt from the draft's Story count: the N=1
-// core carries the body schema, the contract-level Spec rule and acceptance
-// defined as outcomes a PR reviewer can confirm; the schedule rules render
-// only for a multi-Story draft. Story #5332 deleted the three-to-six
-// acceptance band, the reviewer-sized-PR size anchor, the parallelizable-work
-// split bullet and the risk-isolation split criterion, and replaced the
-// acceptance partition with the dispatcher's own collision refusal. The retired directives — the
-// delivery-schedule simulation, hot-file rule, justification letters, the
-// BDD scaffold Story, the scope-overlap note, the reviewability budget, the
-// `Current state (verified <date>)` preamble, the intent-then-proxy rule and
-// the verify tier suffix — must be absent from the core. Also pins the
-// one-shot authoring surface (Story #4707 AC-5): the prompt names the
-// structured-object body shape and the emitted stories template.
 
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
@@ -31,7 +15,6 @@ import {
   ticketsModePromptField,
 } from '../../../.agents/scripts/lib/templates/decomposer-prompts.js';
 
-/** AC-2: the strings the N=1 core must not carry. */
 const RETIRED_CORE_STRINGS = [
   'parallelism yield',
   'Hot-file rule',
@@ -72,8 +55,6 @@ describe('story-author prompt — the N=1 core (Story #5312 AC-2)', () => {
       /outcome a PR reviewer can confirm from the diff and the verify output/,
     );
     assert.match(prompt, /\*\*verify\*\*.*mechanical checks/);
-    // No target, floor or ceiling on the acceptance list, and a long list is
-    // never offered as a reason to split.
     assert.doesNotMatch(prompt, /three to six/);
     assert.match(prompt, /no target, floor or ceiling/);
     assert.match(prompt, /never a reason to split the Story/);
@@ -283,7 +264,7 @@ describe('renderStoriesTemplate — ready-to-fill authoring skeleton (AC-5)', ()
     const { body } = parseStoryBody(story.body);
     assert.ok(body.goal.length > 0);
     assert.ok(Array.isArray(body.changes) && body.changes.length === 1);
-    // Story #5342: the skeleton's bullet is a bare path — persist derives the
+    // The skeleton's bullet is a bare path — persist derives the
     // assumption, so the parser records none.
     assert.equal(body.changes[0].path, 'path/to/file.ext');
     assert.equal(body.changes[0].assumption, null);
@@ -353,12 +334,9 @@ describe('tickets-mode addendum (Story #5323)', () => {
     const rules = ticketsModePromptField('tickets').storyTicketsRules;
     assert.match(rules, /TICKETS-MODE DRAFT/);
     assert.match(rules, /evidence, not a template/i);
-    // Re-derive, never carry the handles.
     assert.match(rules, /Re-derive .*acceptance/i);
     assert.match(rules, /AC-<n>/);
-    // Mechanical checks belong in verify[].
     assert.match(rules, /mechanical check is a .*verify\[\]. command/i);
-    // The tier suffix is named as something to drop, not to reproduce.
     assert.match(rules, /drop any trailing tier suffix/i);
   });
 
@@ -442,7 +420,7 @@ describe('story-author prompt — the grounded handoff (Story #5516)', () => {
   });
 
   test('AC-6: the rendered story-author prompt stays at or under 15,891 characters', () => {
-    // The pre-#5516 length. The prompt is re-read on every plan, so growth is
+    // The prompt is re-read on every plan, so growth is
     // paid on every run: replace a rule rather than add one beside it.
     const STORY_AUTHOR_PROMPT_MAX_CHARS = 15891;
     assert.ok(

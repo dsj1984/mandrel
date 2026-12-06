@@ -5,14 +5,9 @@ import {
   canonicalise,
 } from '../../.agents/scripts/lib/baselines/path-canon.js';
 
-// ---------------------------------------------------------------------------
-// path-canon.test.js — pin every rule in the canonicalisation pipeline plus
-// idempotency. Story #1891, Epic #1786.
-//
 // The canonicaliser is the single authority for baseline row keys. Every
 // rule it enforces is covered here; downstream writer / reader tests assume
 // these properties hold and do not re-prove them.
-// ---------------------------------------------------------------------------
 
 describe('canonicalise()', () => {
   describe('worktree-prefix stripping', () => {
@@ -64,7 +59,6 @@ describe('canonicalise()', () => {
     });
 
     it("strips './' that emerges after the worktree prefix is removed", () => {
-      // A `.\src` after worktree-stripping normalises to `./src` then to `src`.
       assert.equal(
         canonicalise('.worktrees/story-1/./src/foo.ts'),
         'src/foo.ts',

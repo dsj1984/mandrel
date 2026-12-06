@@ -1,5 +1,5 @@
 /**
- * Tests for the per-lens authoring-checklist generator (Story #4408).
+ * Tests for the per-lens authoring-checklist generator.
  *
  * Covers the binding acceptance contract:
  *   - each checklist is distilled from its own `audit-<lens>.md` (named source),
@@ -50,9 +50,7 @@ describe('lens checklist generation (committed artifacts)', () => {
   });
 
   it('reports lenses that have no audit-<lens>.md (no silent skip)', () => {
-    // In-repo every canonical lens ships a workflow, so nothing is missing…
     assert.deepEqual(missing, []);
-    // …and no stray checklist files linger under the directory.
     assert.deepEqual(strays, []);
   });
 

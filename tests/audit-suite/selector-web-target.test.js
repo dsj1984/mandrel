@@ -1,8 +1,4 @@
 /**
- * tests/audit-suite/selector-web-target.test.js
- *
- * Contract tests for #4579's target-applicability half.
- *
  * The keyword-boundary fix (see `selector-keyword-boundary.test.js`) killed the
  * accidental *fragment* matches, but it does not help a web lens whose keyword
  * legitimately whole-word-matches ordinary prose. `audit-seo` triggers on
@@ -68,7 +64,6 @@ function select({ body, changedFiles, gate = 'gate3', hasWebSurfaceFn }) {
   }).then((r) => r.selectedAudits);
 }
 
-/** Build an isolated fixture project root; each test gets its own. */
 function fixtureRoot(files = {}) {
   const root = makeTempDir('mandrel-websurface-');
   for (const [rel, contents] of Object.entries(files)) {
@@ -79,11 +74,6 @@ function fixtureRoot(files = {}) {
   _resetWebSurfaceCache();
   return root;
 }
-
-// ---------------------------------------------------------------------------
-// (a) The live bug: a whole-word keyword hit must NOT select a web lens on a
-//     repo with no web surface.
-// ---------------------------------------------------------------------------
 
 test('selector: audit-seo is not selected on a no-web-surface repo despite a whole-word "meta" hit', async () => {
   // Sanity-check the premise first: the keyword really does match. If this
@@ -124,8 +114,6 @@ test('selector: no web lens survives the gate on a no-web-surface repo', async (
 });
 
 test('selector: end-to-end with the real probe on a web-free checkout drops audit-seo (no seam)', async () => {
-  // The #4579 report reproduced: a real Story body, and the real filesystem
-  // probe (no stubbed verdict) over a checkout with no web surface.
   const root = fixtureRoot({ 'package.json': JSON.stringify({ name: 'cli' }) });
   const selected = await select({
     body: STORY_BODY_WITH_META_COMMENT,
@@ -150,11 +138,6 @@ test('selector: THIS repo has a web surface — the real probe finds the board p
   // the web lenses apply to this repo's own changes.
   assert.equal(hasWebSurface({ config: null }), true);
 });
-
-// ---------------------------------------------------------------------------
-// (b) A web lens IS selected when the probe finds a web surface — each signal
-//     driven independently.
-// ---------------------------------------------------------------------------
 
 test('probe signal 1: configured planning.navigation routeGlobs mark the project web-capable', () => {
   const root = fixtureRoot({ 'package.json': JSON.stringify({ name: 'cli' }) });
@@ -235,10 +218,6 @@ test('selector: a web lens IS selected when the probe finds a web surface', asyn
   );
 });
 
-// ---------------------------------------------------------------------------
-// (c) A lens with no `target` key is unaffected by the gate.
-// ---------------------------------------------------------------------------
-
 test('selector: a target-less lens still selects on a no-web-surface repo', async () => {
   const selected = await select({
     body: 'Harden the auth flow: rate-limit the login endpoint.',
@@ -291,10 +270,8 @@ test('selector: the probe is resolved at most once per call', async () => {
   assert.equal(probeCalls, 1);
 });
 
-// ---------------------------------------------------------------------------
 // (d) Fail-open: an indeterminate probe treats the project as web-capable.
 //     A wasted lens run is recoverable; silently dropped coverage is not.
-// ---------------------------------------------------------------------------
 
 test('probe: an unparseable package.json is indeterminate and fails open', () => {
   const root = fixtureRoot({ 'package.json': '{ this is not json' });
@@ -315,10 +292,6 @@ test('probe: an absent package.json alone does not fail open — the scan decide
   // The file scan then finds no web asset, and the project is Node-only.
   assert.equal(hasWebSurface({ config: null, projectRoot: root }), false);
 });
-
-// ---------------------------------------------------------------------------
-// Manifest + schema contract for the `target` key.
-// ---------------------------------------------------------------------------
 
 test('audit-rules.json declares target: "web" on exactly the web lenses', () => {
   const webLenses = Object.entries(rules.audits)

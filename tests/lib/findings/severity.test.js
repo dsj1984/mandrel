@@ -1,8 +1,3 @@
-/**
- * Unit tests for lib/findings/severity.js — the canonical severity vocabulary
- * shared by `classify-finding.js` and `promote-finding.js` (Story #3816).
- */
-
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -41,7 +36,6 @@ test('SEVERITY_RANK ranks critical highest and info lowest, derived from order',
   assert.equal(SEVERITY_RANK.medium, 2);
   assert.equal(SEVERITY_RANK.low, 1);
   assert.equal(SEVERITY_RANK.info, 0);
-  // Strictly monotonic across the canonical order.
   for (let i = 1; i < SEVERITIES.length; i += 1) {
     assert.ok(SEVERITY_RANK[SEVERITIES[i - 1]] > SEVERITY_RANK[SEVERITIES[i]]);
   }
@@ -69,7 +63,6 @@ test('normalizeSeverity falls back to the canonical floor for unusable input', (
 test('normalizeSeverity honours an explicit fallback', () => {
   assert.equal(normalizeSeverity(undefined, 'critical'), 'critical');
   assert.equal(normalizeSeverity('bogus', 'low'), 'low');
-  // A recognised value still wins over the fallback.
   assert.equal(normalizeSeverity('medium', 'low'), 'medium');
 });
 
@@ -82,10 +75,6 @@ test('highestSeverity normalises members and defaults an empty list', () => {
   assert.equal(highestSeverity([]), 'info');
   assert.equal(highestSeverity(['  High ', 'bogus', undefined]), 'high');
 });
-
-// ---------------------------------------------------------------------------
-// Story #4877 — the alias table and the fingerprint projection.
-// ---------------------------------------------------------------------------
 
 test('SEVERITY_ALIASES never shadows a canonical level', () => {
   for (const alias of Object.keys(SEVERITY_ALIASES)) {

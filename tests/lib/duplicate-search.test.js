@@ -1,17 +1,3 @@
-/**
- * tests/lib/duplicate-search.test.js — unit tests for the cross-Story
- * duplicate detector used by `/mandrel-plan`.
- *
- * Covers:
- *  - overlap scoring (Jaccard) returns expected ordering and respects
- *    stopword filtering
- *  - empty/no-match short-circuit returns []
- *  - search-narrowed path prefers provider.searchIssues
- *  - listIssuesByLabel fallback when search errors
- *  - provider errors propagate verbatim on the list path
- *  - input validation rejects missing seed / provider ports
- */
-
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 import {
@@ -124,7 +110,6 @@ describe('duplicate-search', () => {
       );
       assert.equal(tokens.length, 3);
       assert.ok(tokens.every((t) => typeof t === 'string' && t.length >= 3));
-      // Longer tokens sort first
       assert.ok(tokens[0].length >= tokens[1].length);
     });
 
@@ -306,7 +291,7 @@ describe('duplicate-search', () => {
       let listCalled = false;
       const provider = {
         async searchIssues() {
-          return []; // The AND-narrowed query matched nothing.
+          return [];
         },
         async listIssuesByLabel() {
           listCalled = true;

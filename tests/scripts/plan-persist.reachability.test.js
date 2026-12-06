@@ -1,6 +1,4 @@
 /**
- * tests/scripts/plan-persist.reachability.test.js — v2 Stage 3.
- *
  * Persist-side coverage for deterministic draft reachability on the flat
  * Story persist path:
  *
@@ -62,7 +60,7 @@ function buildStubProvider() {
       return { id, url: `https://stub/issues/${id}` };
     },
     // Persist's terminal step flips every created Story to `agent::ready`
-    // once its checkpoints are written (Story #4541), so a provider driving
+    // once its checkpoints are written, so a provider driving
     // a full run must accept the label mutation.
     async updateTicket(id, mutations) {
       const issue = issues.get(id);

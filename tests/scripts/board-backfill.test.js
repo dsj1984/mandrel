@@ -1,11 +1,3 @@
-/**
- * Unit tests for `.agents/scripts/board-backfill.js` (Story #5727): open
- * `type::story` / `type::epic` issues missing from the Projects v2 board are
- * listed by `--dry-run`, added (with Story Status synced from the `agent::*`
- * label) otherwise, and a re-run is a no-op. A scope refusal surfaces as a
- * `ProjectAccessError` carrying the remedy.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, it } from 'node:test';

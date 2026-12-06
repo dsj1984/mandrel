@@ -1,11 +1,10 @@
 /**
- * merge-envelopes.test.js — pure 3-way baseline merge (Story #5215).
+ * merge-envelopes.test.js — pure 3-way baseline merge.
  *
  * The bug this closes: git's line-based merge conflicts on disjoint row
  * moves that sit adjacent in sort order and can splice both sides' rows into
  * a set neither side scored. These tests pin the row-identity semantics that
- * replace it. Since Story #5400 the envelope carries no `generatedAt` and no
- * `rollup`, so the merge output carries neither.
+ * replace it.
  */
 
 import assert from 'node:assert/strict';
@@ -47,8 +46,6 @@ describe('kindFromEnvelope', () => {
   });
 
   it('answers null for a baseline that is not a known kind', () => {
-    // `baselines/*.json` also matches arch-cycles, cyclomatic, dead-exports…
-    // The driver reads this null as "hand it back to git's text merge".
     assert.equal(
       kindFromEnvelope({
         $schema: 'https://mandrel.dev/baselines/cyclomatic.schema.json',
@@ -232,8 +229,7 @@ describe('mergeEnvelopes — the swarm-os reproduction (AC-4)', () => {
 
   it('the fixture reproduces the bug: the three blobs differ only in disjoint rows', () => {
     // main refreshed site-analytics/ + site-metrics/; the branch refreshed
-    // news/. Zero row overlap — before Story #5400 the text merge still
-    // conflicted, purely because of the `generatedAt` stamp.
+    // news/. Zero row overlap.
     const movedBy = (side) =>
       Object.entries(byPath(side))
         .filter(([p, mi]) => byPath(base)[p] !== mi)

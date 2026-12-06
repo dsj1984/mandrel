@@ -1,21 +1,4 @@
 /**
- * tests/lib/memory-pool-advisory.test.js — Story #4919
- *
- * Covers the `/mandrel-plan` Phase 0 memory-hygiene advisory that replaced the retired
- * memory-freshness scanner: pool resolution (override + cwd-slug), the
- * fail-soft absent path, and each recommend branch.
- *
- * Story #5182 replaced the absolute entry ceiling with growth since the last
- * pass, so the arms asserted here are age and growth — and the case that
- * earns its own test is the pre-#5182 stamp, whose missing `entryCount` must
- * read as *unmeasured* growth rather than as a never-consolidated pool.
- *
- * Story #5285 added a third, independent arm — the index's byte size against
- * the harness cap — plus the future-dated-stamp guard. Both are asserted on a
- * pool that is otherwise perfectly quiet (fresh stamp, zero growth), because
- * independence is the whole point: an arm that only fires alongside another
- * adds nothing.
- *
  * Everything is reached through `buildMemoryPoolAdvisory`, the module's only
  * export — the slug rule and the thresholds are asserted by their observable
  * effect rather than by importing the helpers, because exporting one solely
@@ -83,8 +66,7 @@ function makeFs({ dirs = {}, files = {} } = {}) {
  * A pool at `dir` holding `count` entries plus the index, optionally stamped.
  *
  * `indexBytes` plants a `MEMORY.md` of exactly that byte length. Omitting it
- * leaves the index listed in the directory but absent as a file, which is the
- * fixture every pre-#5285 case used and which reads as an unstat-able index —
+ * leaves the index listed in the directory but absent as a file, which reads as an unstat-able index —
  * so the byte arm stays silent unless a case opts in.
  */
 function poolWith({ count, stamp, indexBytes, dir = POOL }) {
@@ -97,10 +79,6 @@ function poolWith({ count, stamp, indexBytes, dir = POOL }) {
   return makeFs({ dirs: { [dir]: ['MEMORY.md', ...names] }, files });
 }
 
-/**
- * A stamp `days` old. `entryCount` is the growth baseline the pass left
- * behind; omitting it reproduces a pre-#5182 stamp exactly.
- */
 const stampedAgo = (days, entryCount) =>
   JSON.stringify({
     lastConsolidatedAt: new Date(Date.parse(NOW) - days * DAY_MS).toISOString(),

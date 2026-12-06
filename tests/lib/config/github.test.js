@@ -8,13 +8,6 @@ import {
   NOTIFICATIONS_DEFAULTS,
 } from '../../../.agents/scripts/lib/config/github.js';
 
-/**
- * Contract tests for the `github.*` resolver introduced by Epic #1720
- * Story #1739. Coverage was missing from the original Story; Story #1737
- * adds it to keep the absolute CRAP ceiling clear on
- * `config/github.js::getGitHub`.
- */
-
 describe('getGitHub — defaults', () => {
   it('returns null identity fields and default sub-blocks for empty input', () => {
     const out = getGitHub({});

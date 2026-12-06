@@ -1,6 +1,6 @@
 /**
  * One-for-one `/mandrel-plan --tickets` plans rewrite their source ticket in
- * place instead of filing a new Story and closing the source (Story #5604).
+ * place instead of filing a new Story and closing the source.
  */
 
 import assert from 'node:assert/strict';

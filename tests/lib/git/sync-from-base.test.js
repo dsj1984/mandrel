@@ -1,13 +1,3 @@
-/**
- * tests/lib/git/sync-from-base.test.js — unit coverage for the pure
- * sync helper (Story #2580).
- *
- * The helper shells out to git via injected `gitFetchWithRetry` and
- * `gitSpawn` runners. All tests inject fakes so no real git process
- * runs — the suite is safe to execute in parallel and outside a git
- * worktree.
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -61,7 +51,7 @@ function makeFakeRunners({
     }
     if (args[0] === 'diff' && args[1] === '--name-only') {
       // Two distinct probes share this verb: the conflict list
-      // (`--diff-filter=U`) and the Story #5267 "what did the sync bring in"
+      // (`--diff-filter=U`) and the "what did the sync bring in"
       // range diff (`<preMergeHead> HEAD`).
       return args.includes('--diff-filter=U')
         ? { status: 0, stdout: unmergedStdout, stderr: '' }
@@ -95,7 +85,6 @@ test('syncBranchFromBase: no-op when origin already merged into HEAD', async () 
   });
   assert.equal(out.synced, true);
   assert.equal(out.kind, 'noop-already-current');
-  // Never invokes `git merge` when the no-op probe returns true.
   assert.equal(
     runners.calls.find((c) => c.args[0] === 'merge'),
     undefined,
@@ -148,7 +137,6 @@ test('syncBranchFromBase: fetch failure surfaces as fetch-failed', async () => {
   assert.match(out.stderr, /unable to access/);
   // A transport-class failure is retried before it settles.
   assert.equal(runners.calls.filter((c) => c.tool === 'fetch').length, 3);
-  // No merge probes or merge attempts when the fetch failed.
   assert.equal(
     runners.calls.find((c) => c.args[0] === 'merge-base'),
     undefined,
@@ -211,7 +199,6 @@ test('syncBranchFromBase: conflict produces conflict envelope and aborts merge',
   assert.equal(out.synced, false);
   assert.equal(out.kind, 'conflict');
   assert.deepEqual(out.conflictFiles, ['src/foo.js', 'src/bar.js']);
-  // Abort was issued.
   const abort = runners.calls.find(
     (c) => c.args[0] === 'merge' && c.args[1] === '--abort',
   );
@@ -284,7 +271,7 @@ test('syncBranchFromBase: a merge-commit reports the tracked paths it brought in
   );
   assert.ok(rangeDiff, 'diffs against the pre-merge HEAD');
   assert.deepEqual(rangeDiff.args, ['diff', '--name-only', 'pre1234', 'HEAD']);
-  // Story #5880 — the pre-merge HEAD is the credited commit close's delta keys on.
+  // The pre-merge HEAD is the credited commit close's delta keys on.
   assert.equal(out.preSyncHead, 'pre1234');
 });
 
@@ -374,7 +361,7 @@ test('syncBranchFromBase: a failing range diff degrades to [] rather than guessi
 });
 
 // ---------------------------------------------------------------------------
-// Baseline merge driver preflight (Story #5277)
+// Baseline merge driver preflight
 //
 // `.gitattributes` is tracked, so `baselines/*.json merge=mandrel-baseline`
 // reaches every clone; `merge.mandrel-baseline.driver` is per-clone config and
@@ -442,7 +429,6 @@ test('syncBranchFromBase: refuses with merge-driver-missing when the registratio
   assert.match(out.remedy, /git config merge\.mandrel-baseline\.driver/);
   assert.match(out.stderr, /git config merge\.mandrel-baseline\.driver/);
   assert.match(logged.join('\n'), /git config merge\.mandrel-baseline\.driver/);
-  // Nothing was mutated: no fetch, no merge.
   assert.equal(
     runners.calls.find((c) => c.tool === 'fetch' || c.args?.[0] === 'merge'),
     undefined,

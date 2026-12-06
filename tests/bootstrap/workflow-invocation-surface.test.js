@@ -1,7 +1,4 @@
 /**
- * tests/bootstrap/workflow-invocation-surface.test.js — the operator-facing
- * invocation surface of `/mandrel-plan` and `/mandrel-deliver` (Story #4760).
- *
  * ## What this pins
  *
  * Two commands an operator can type from memory. The routing decisions that
@@ -80,7 +77,7 @@ describe('one delivery door (Story #4760)', () => {
       /bare/i,
       'a bare invocation must have a documented behaviour, not be undefined',
     );
-    // Story #5341 — a mixed invocation is ambiguous, not fatal. The rule it
+    // A mixed invocation is ambiguous, not fatal. The rule it
     // replaced made the router refuse work a one-line question resolves, and
     // the guard that matters is unchanged: the shape is never silently
     // guessed.

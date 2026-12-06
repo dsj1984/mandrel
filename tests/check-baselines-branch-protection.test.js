@@ -1,15 +1,3 @@
-// tests/check-baselines-branch-protection.test.js
-//
-// Story #1912 / Task #1914 — branch-protection wiring contract.
-// Story #1981 / Task #2005 (Epic #1943) — collapsed the list to drop
-// the per-kind regression checks once the unified `baselines` gate
-// became authoritative; the per-kind names MUST NOT reappear.
-//
-// This test pins the invariant against the repo's root `.agentrc.json`
-// and the framework's `full-agentrc.json` so a future edit that
-// resurrects the per-kind names (or drops the unified gate) fails
-// loudly at CI time.
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

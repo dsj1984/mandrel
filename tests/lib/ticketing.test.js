@@ -55,7 +55,6 @@ class MockProvider extends ITicketingProvider {
   async updateTicket(id, mutations) {
     this.updates.push({ id, mutations });
 
-    // Minimal mock update applying changes to local ticket
     if (mutations.labels) {
       const rm = mutations.labels.remove || [];
       const add = mutations.labels.add || [];
@@ -94,15 +93,12 @@ test('ticketing.js', async (t) => {
     await transitionTicketState(mock, 2, 'agent::ready');
     assert.deepEqual(mock.updates[0].mutations.labels.add, ['agent::ready']);
     // Order tracks STATE_LABELS enum order (READY excluded as the target).
-    // Story #2004 added BLOCKED at the tail of the enum.
-    // Story #2144 inserted CLOSING between EXECUTING and DONE.
     assert.deepEqual(mock.updates[0].mutations.labels.remove, [
       'agent::executing',
       'agent::closing',
       'agent::done',
       'agent::blocked',
     ]);
-    // Non-done states should reopen the issue
     assert.strictEqual(mock.updates[0].mutations.state, 'open');
     assert.strictEqual(mock.updates[0].mutations.state_reason, null);
     assert.ok(mock.tickets[2].labels.includes('agent::ready'));
@@ -159,7 +155,6 @@ test('ticketing.js', async (t) => {
       await Promise.resolve();
 
       assert.equal(calls.length, 1);
-      // Story → done rates `medium` per eventSeverity.
       assert.equal(calls[0].payload.severity, 'medium');
       // Posts to the parent epic id parsed from the body.
       assert.equal(calls[0].ticketId, 1);
@@ -173,9 +168,7 @@ test('ticketing.js', async (t) => {
     'transitionTicketState suppresses notify for low-severity transitions',
     async () => {
       // Task transitions and intermediate Story/Epic flips compute as `low`
-      // severity and must not reach the notify channel — preserves the
-      // silent-init behavior previously enforced by `commentMinLevel:
-      // medium` filtering.
+      // severity and must not reach the notify channel
       mock.tickets[2] = {
         ...mock.tickets[2],
         labels: ['agent::executing', 'type::story'],
@@ -223,7 +216,6 @@ test('ticketing.js', async (t) => {
       });
       await Promise.resolve();
 
-      // Story reaching `agent::done` rates `medium`.
       assert.ok(
         calls.some((c) => c.payload.severity === 'medium'),
         'expected at least one medium-severity notify call',
@@ -234,8 +226,6 @@ test('ticketing.js', async (t) => {
   await t.test(
     'transitionTicketState without a notify fn does not throw',
     async () => {
-      // Guard against a regression where an unconditional call on an undefined
-      // notify would throw.
       await transitionTicketState(mock, 2, 'agent::ready');
       assert.ok(mock.tickets[2].labels.includes('agent::ready'));
     },
@@ -244,26 +234,16 @@ test('ticketing.js', async (t) => {
   await t.test(
     'transitionTicketState skips upward cascade when cascade:false is passed',
     async () => {
-      // The mid-Story per-Task close path (`story-task-progress.js`) closes
-      // a Task with `cascade: false` so the Story doesn't auto-close before
-      // the Story branch is merged. Without this opt, closing the *last*
-      // child of a Story would cascade Story → done while the branch is
-      // still unmerged. We assert no parent gets transitioned by issuing
-      // the close on the leaf child #3 (whose only parent is #2) and then
-      // checking #2's labels are untouched.
       const leafOnlyMock = new MockProvider();
       leafOnlyMock.tickets[3] = {
         ...leafOnlyMock.tickets[3],
         labels: ['agent::executing'],
         body: 'Story #3 body',
       };
-      // Before: #2 is `agent::executing`. Close #3 with cascade:false.
       await transitionTicketState(leafOnlyMock, 3, 'agent::done', {
         cascade: false,
       });
-      // #3 itself should be done.
       assert.ok(leafOnlyMock.tickets[3].labels.includes('agent::done'));
-      // #2 must remain `agent::executing` — the cascade was suppressed.
       assert.ok(
         leafOnlyMock.tickets[2].labels.includes('agent::executing'),
         `expected #2 to stay agent::executing; got ${leafOnlyMock.tickets[2].labels.join(',')}`,
@@ -278,9 +258,6 @@ test('ticketing.js', async (t) => {
   await t.test(
     'transitionTicketState still cascades by default (cascade defaults to true)',
     async () => {
-      // Mirror of the above: omitting `cascade` keeps the legacy fan-up
-      // behavior so existing callers (story-close batched closer, etc.) are
-      // unaffected.
       const cascadingMock = new MockProvider();
       cascadingMock.tickets[2] = {
         ...cascadingMock.tickets[2],
@@ -292,7 +269,6 @@ test('ticketing.js', async (t) => {
       };
       await transitionTicketState(cascadingMock, 3, 'agent::done');
       assert.ok(cascadingMock.tickets[3].labels.includes('agent::done'));
-      // Cascade should have moved #2 to done as its only child #3 is done.
       assert.ok(
         cascadingMock.tickets[2].labels.includes('agent::done'),
         `expected #2 to be cascade-closed; got ${cascadingMock.tickets[2].labels.join(',')}`,
@@ -312,8 +288,6 @@ test('ticketing.js', async (t) => {
         labels: ['agent::executing', 'type::story'],
         body: 'Feature body\n\nEpic: #1',
       };
-      // Notify rejects asynchronously — the rejection is what the prior
-      // .catch(() => {}) silently dropped.
       const failingNotify = () => Promise.reject(new Error('webhook 503'));
 
       const warnings = [];
@@ -348,10 +322,7 @@ test('ticketing.js', async (t) => {
       // `medium` severity and reach the notify channel. Under the curated
       // allowlist model `transitionTicketState` suppresses low-severity
       // (untyped or task) dispatches at the emit point, so the cascade
-      // would otherwise silently drop every fire. Both intermediate
-      // tickets are tagged `type::story` rather than the retired Epic type because
-      // `cascadeCompletion` deliberately *skips* auto-close on Epics
-      // (their close path is `/mandrel-deliver`, not the cascade).
+      // would otherwise silently drop every fire.
       mock.tickets[1].labels = ['agent::executing', 'type::story'];
       mock.tickets[2].labels = ['agent::executing', 'type::story'];
       mock.tickets[3].labels = ['agent::done'];
@@ -364,8 +335,6 @@ test('ticketing.js', async (t) => {
       await cascadeParentState(mock, 3, { notify: fakeNotify });
       await Promise.resolve();
 
-      // #2 and #1 should both have been transitioned to agent::done via
-      // cascade, each producing one notify call.
       assert.ok(
         calls.length >= 2,
         `expected ≥2 notify calls, got ${calls.length}`,
@@ -396,8 +365,7 @@ test('ticketing.js', async (t) => {
           `expected ${type} to be valid`,
         );
       }
-      // Nine types added by Story #449 (Tech Spec #443 §1.3) plus
-      // epic-plan-state used by the plan-runner. Guard against accidental
+      // Guard against accidental
       // removal of canonical types.
       for (const required of [
         'verification-results',
@@ -406,9 +374,6 @@ test('ticketing.js', async (t) => {
         'epic-run-state',
         'epic-run-progress',
         'epic-plan-state',
-        // `parked-follow-ons` retired in Story #5114 with the module that
-        // was its only writer; it is deliberately absent from this guard.
-        // Story #566 — phase-timings summary posted by story-close.
         'phase-timings',
       ]) {
         assert.ok(
@@ -518,7 +483,6 @@ test('ticketing.js', async (t) => {
   await t.test(
     'cascadeCompletion isolates per-parent failures and returns them',
     async () => {
-      // Child 3 is done; feature 2 has two parents where one fails.
       mock.tickets[3].labels = ['agent::done'];
       // `blocks` in this mock = upward parent list (ticket 3's parents).
       mock.deps[3] = { blocks: [2, 99], blockedBy: [] };
@@ -556,13 +520,10 @@ test('ticketing.js', async (t) => {
   await t.test(
     'cascadeCompletion recursively transitions parents up the tree',
     async () => {
-      // Manually ensure child 3 is done
       mock.tickets[3].labels = ['agent::done'];
 
-      // Should transition 2 to agent::done and then 1 to agent::done
       await cascadeParentState(mock, 3);
 
-      // Checks on cascade effects:
       assert.ok(
         mock.tickets[2].labels.includes('agent::done'),
         'Feature (parent) should be marked done',
@@ -588,9 +549,6 @@ test('ticketing.js', async (t) => {
   await t.test(
     'cascadeCompletion leaves a parent with mixed open/closed children open (premature-close regression guard)',
     async () => {
-      // Build a Feature with two child Stories: one done, one still
-      // executing. Closing the done child must NOT cascade-close the
-      // Feature because at least one sibling remains open.
       mock.tickets[20] = {
         id: 20,
         labels: ['agent::executing', 'type::story'],
@@ -746,8 +704,6 @@ test('ticketing.js', async (t) => {
     'cascadeCompletion auto-closes the full story-only parent chain',
     async () => {
       // Build a typed hierarchy: parent P > Feature F > Story S > Task T.
-      // Stage 5 removed the Epic-type exclusion, so the story-only cascade
-      // now walks and closes every all-done parent in the chain.
       mock.tickets[10] = {
         id: 10,
         labels: ['agent::executing', 'type::story'],
@@ -801,7 +757,6 @@ test('ticketing.js', async (t) => {
         'Parent must auto-close once every child is done',
       );
 
-      // Parent-checkbox toggling should still happen up the chain.
       assert.ok(
         mock.tickets[10].body.includes('- [x] #11'),
         'Parent checkbox for Feature must be ticked',
@@ -945,8 +900,6 @@ test('ticketing.js', async (t) => {
         async getSubTickets(id, opts = {}) {
           if (id === 100) {
             if (opts.fresh) {
-              // Simulate the per-child fresh reads that the real provider
-              // fans out internally with a concurrency cap of EXPECTED_CAP.
               const result = [];
               for (let i = 0; i < siblings.length; i += EXPECTED_CAP) {
                 const batch = siblings.slice(i, i + EXPECTED_CAP);

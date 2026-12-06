@@ -25,7 +25,6 @@ import {
 } from '../../../.agents/scripts/lib/findings/route-finding.js';
 import { SEVERITIES } from '../../../.agents/scripts/lib/findings/severity.js';
 
-/** A captured-but-untriaged ledger item (rolling backlog). */
 function untriagedItem(overrides = {}) {
   return {
     id: 'L1',
@@ -64,7 +63,6 @@ function makeIssueStore(issues = []) {
   };
 }
 
-/** A create port that hands back a monotonically-numbered issue record. */
 function makeCreatePort(startAt, kindLabel) {
   let next = startAt;
   const calls = [];
@@ -199,7 +197,6 @@ test('promoteFindings: new tight cluster opens a Story via /mandrel-plan port', 
   assert.equal(promotion.decision, 'new');
   assert.equal(promotion.created, true);
   assert.equal(promotion.issue, 101);
-  // Story port was used; epic port untouched.
   assert.equal(story.calls.length, 1);
   assert.equal(epic.calls.length, 0);
 });
@@ -271,7 +268,6 @@ test('promoteFindings: dedups against an existing open Issue — no new ticket (
   assert.equal(promotion.created, false);
   assert.equal(promotion.issue, 42);
   assert.equal(promotion.routedTo.kind, 'issue');
-  // No new ticket created on either port.
   assert.equal(story.calls.length, 0);
   assert.equal(epic.calls.length, 0);
   // Item still gets the link back to the matched issue.
@@ -338,7 +334,6 @@ test('promoteFindings: runs offline through injected ports (AC #3)', async () =>
   let networkTouched = false;
   const result = await promoteFindings(items, {
     searchIssues: async (sha) => {
-      // a real impl would hit GitHub here; the stub does not.
       return searchIssues(sha);
     },
     createStory: async (cluster) => {
@@ -364,7 +359,6 @@ test('AC #3: classify and promote agree on the severity fed to fingerprintFindin
     const label = String(severity);
     const item = untriagedItem({ id: 'L1', class: 'product-bug', severity });
 
-    // classify path
     const classifySeverity = classifyFinding({
       class: item.class,
       severity,
@@ -420,7 +414,6 @@ test('AC #4: a matched issue with a blank url throws rather than stamping it', a
   const { full: sha } = __testing.fingerprintFinding(
     __testing.clusterToFinding(cluster),
   );
-  // An open match whose url is blank must be rejected, not persisted empty.
   const { searchIssues } = makeIssueStore([
     { number: 42, state: 'open', fingerprint: sha, url: '   ' },
   ]);

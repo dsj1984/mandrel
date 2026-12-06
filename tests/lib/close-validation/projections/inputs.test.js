@@ -1,6 +1,5 @@
-// tests/lib/close-validation/projections/inputs.test.js
 /**
- * Story #1850 / Task #1872 — unit tests for the shared projection input
+ * Unit tests for the shared projection input
  * predicate.
  *
  * The predicate is the engine behind the guard cascade in

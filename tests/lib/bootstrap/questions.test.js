@@ -1,5 +1,3 @@
-/** questions: answer validators and the live-fetch picker fallback. */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildQuestionList } from '../../../.agents/scripts/lib/bootstrap/questions.js';

@@ -1,42 +1,8 @@
-// tests/lib/orchestration/light-suitability.test.js
-//
-// Unit tier (Story #4740): the light path — a validated single-session
+// Unit tier: the light path — a validated single-session
 // delivery route for genuinely small work that keeps every quality gate and the
 // landing guarantee. This suite pins the four invariants that keep the light
 // path proportional rather than a planning bypass, plus the thin-entry-point
 // contract that it reuses the shared engine scripts.
-//
-// Story #4760 folded it into `/mandrel-deliver` as a routed prompt path (and a second
-// caller, `/mandrel-plan` Gate #1); the gate logic below is untouched by that move.
-//
-//   - AC-1: the light path lands through the unchanged single-story-close
-//           engine (buildNextCommands references it, no parallel close impl);
-//   - AC-2: the suitability gate judges the predicted footprint via the shared
-//           shape machinery plus a ledgered model verdict with a recorded
-//           reason (deriveLightSuitability / resolveLedgeredVerdict);
-//   - AC-3: over-scope STOPS and asks; under --yes it fails closed to /mandrel-plan
-//           (resolveLightGateOutcome);
-//   - AC-4: a diff-derived backstop blocks over-ceiling actual diffs
-//           (checkLightDiffBackstop / runDiffBackstop);
-//   - AC-5: a minimal receipt type::story is authored inline carrying the
-//           prompt and footprint (buildReceiptStoryTicket / createLightReceipt);
-//   - AC-6: --amends is shape-checked identically (small → light, heavy → plan);
-//   - AC-7: (amended by Story #4760) the light path does NOT project a command
-//           — it moved under helpers/ so `/mandrel-deliver` is the one delivery door;
-//   - AC-8: the light entry contains no parallel init/close implementation.
-//
-// Story #4764 re-anchored the suitability gate off artifact cardinality, and
-// Story #5344 finished the job: the declared effort axes (change kinds,
-// magnitude, uncertainty, deployable span) and the `warnings[]` Story #5313 had
-// demoted them to are gone. What the gate reads now is evidence rather than a
-// self-declaration — the predicted PATHS, for the two absolute risk rules — and
-// a ledgered reason. Size is bounded by the diff backstop alone.
-//
-// Story #4746 makes the escalate-plan OUTCOME terminal rather than advisory.
-// The gate's decision is untouched (the describes above still pass verbatim);
-// what is new is that over-scope under --yes emits a schema-validated
-// `escalated` terminal envelope, starts nothing, and ends the session — see
-// the final three describes.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -105,12 +71,7 @@ const RULES = {
   },
 };
 
-/** A ledgered light verdict — the auditable claim the gate demands. */
 const LITE_VERDICT = { reason: 'one-file additive helper' };
-
-// ---------------------------------------------------------------------------
-// resolveLedgeredVerdict (AC-2) — a lite claim counts only when ledgered
-// ---------------------------------------------------------------------------
 
 describe('resolveLedgeredVerdict — light only with a recorded reason (AC-2)', () => {
   test('a verdict with a recorded reason is honored', () => {
@@ -150,10 +111,6 @@ describe('resolveLedgeredVerdict — light only with a recorded reason (AC-2)', 
   });
 });
 
-// ---------------------------------------------------------------------------
-// deriveLightSuitability (AC-2) — shape machinery AND ledgered verdict
-// ---------------------------------------------------------------------------
-
 describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Story #5344)', () => {
   test('a clearly-small prompt with a ledgered verdict is suitable', () => {
     const s = deriveLightSuitability({
@@ -164,7 +121,7 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
     assert.equal(s.suitable, true);
     assert.equal(s.shape.route, 'lite');
     assert.equal(s.ledger.recorded, true);
-    // Story #5366 — `suitable` is the whole verdict; nothing restates it.
+    // `suitable` is the whole verdict; nothing restates it.
     assert.equal('route' in s, false);
   });
 
@@ -309,10 +266,6 @@ describe('deriveLightSuitability — only risk and the ledger decide (AC-2, Stor
   });
 });
 
-// ---------------------------------------------------------------------------
-// resolveLightGateOutcome (AC-3) — over-scope stops, never lands silently
-// ---------------------------------------------------------------------------
-
 describe('resolveLightGateOutcome — proceed, or escalate (Story #5344)', () => {
   test('a suitable decision proceeds light and carries no warnings channel', () => {
     const o = resolveLightGateOutcome({ suitability: { suitable: true } });
@@ -338,10 +291,6 @@ describe('resolveLightGateOutcome — proceed, or escalate (Story #5344)', () =>
   });
 });
 
-// ---------------------------------------------------------------------------
-// checkLightDiffBackstop (AC-4) — the actual diff is the real scope signal
-// ---------------------------------------------------------------------------
-
 /** A measured magnitude summary, the shape summarizeDiffMagnitude returns. */
 const magnitudeOf = (implFiles, implLines) => ({ implFiles, implLines });
 
@@ -358,7 +307,6 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
   });
 
   test('Story #4856: a wide-but-shallow diff lands; a narrow-but-deep one does not', () => {
-    // The inversion the retired maxFiles ceiling produced, both directions.
     // Twelve implementation files at 900 lines is real work a single session
     // absorbs; six files at 3712 lines is not, however few files it touches.
     const wide = checkLightDiffBackstop({
@@ -378,8 +326,6 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
   });
 
   test('Story #4856: companion churn cannot push a small change over — 40 test files, 8000 lines', () => {
-    // The 190-file merge that measured 47x over the old ceiling: 186 of those
-    // files were tests. Its implementation is one file.
     const r = checkLightDiffBackstop({
       changedFiles: [
         'src/one.js',
@@ -496,8 +442,6 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
   });
 
   test('Story #6151: a deletion-heavy diff lands — maxImplLines bounds ADDED lines', () => {
-    // The #6148 shape: register.tsx went 1443 → 351, measured 1587 changed
-    // lines and was refused. Its added lines are what a reviewer reads.
     const r = checkLightDiffBackstop({
       changedFiles: ['src/register.tsx', 'tests/register.test.js'],
       magnitude: { implFiles: 1, implLines: 1587, implAdded: 248 },
@@ -578,10 +522,6 @@ describe('checkLightDiffBackstop — blocks over-magnitude actual diffs (AC-4)',
   });
 });
 
-// ---------------------------------------------------------------------------
-// buildReceiptStoryTicket (AC-5) — the minimal receipt carries prompt + footprint
-// ---------------------------------------------------------------------------
-
 describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
   test('carries the prompt (goal + spec) and the diff-derived footprint', () => {
     const ticket = buildReceiptStoryTicket({
@@ -614,10 +554,6 @@ describe('buildReceiptStoryTicket — minimal receipt Story (AC-5)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// deliver-light.js entry helpers — CSV / predicted-shape parsing
-// ---------------------------------------------------------------------------
-
 describe('deliver-light entry helpers', () => {
   test('parseCsvPaths splits, trims, and drops empties', () => {
     assert.deepEqual(parseCsvPaths(' a.js , b.js ,,'), ['a.js', 'b.js']);
@@ -636,10 +572,6 @@ describe('deliver-light entry helpers', () => {
     ]);
   });
 });
-
-// ---------------------------------------------------------------------------
-// runLightGate + --amends (AC-3, AC-6) — shape-checked identically
-// ---------------------------------------------------------------------------
 
 describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', () => {
   test('a small prompt with a ledgered lite verdict proceeds light', () => {
@@ -700,10 +632,6 @@ describe('runLightGate — end-to-end gate over the entry inputs (AC-3, AC-6)', 
   });
 });
 
-// ---------------------------------------------------------------------------
-// buildNextCommands + createLightReceipt (AC-1, AC-5, AC-8) — same engine
-// ---------------------------------------------------------------------------
-
 describe('buildNextCommands — hands off to the shared engine (AC-1, AC-8)', () => {
   test('references single-story-init.js and single-story-close.js by name', () => {
     const cmds = buildNextCommands(4741);
@@ -732,11 +660,6 @@ describe('createLightReceipt — authors the receipt via the plan-persist surfac
   });
 });
 
-// ---------------------------------------------------------------------------
-// runDiffBackstop (AC-4) — joins computeChangeSet with the numstat magnitude
-// ---------------------------------------------------------------------------
-
-/** Numstat rows for a list of `[additions, deletions, path]` triples. */
 const rowsOf = (...triples) =>
   triples.map(([additions, deletions, path]) => ({
     additions,
@@ -861,10 +784,6 @@ describe('the backstop pass re-checks the ACTUAL branch diff (AC-4)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-8 — the light entry contains NO parallel init/close implementation
-// ---------------------------------------------------------------------------
-
 describe('deliver-light.js is a thin entry point, not a second engine (AC-8)', () => {
   const src = readFileSync(DELIVER_LIGHT_SRC, 'utf8');
 
@@ -891,12 +810,8 @@ describe('deliver-light.js is a thin entry point, not a second engine (AC-8)', (
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4746 — escalation is TERMINAL, not advisory
-// ---------------------------------------------------------------------------
-
 /**
- * Over-scope gate inputs. Since Story #5344 the only prediction-time refusal
+ * Over-scope gate inputs. The only prediction-time refusal
  * is an un-waivable risk rule, so the fixture is a sensitive footprint rather
  * than a large one.
  */
@@ -911,7 +826,6 @@ const OVER_SCOPE = {
  * test can assert not merely that the envelope SAYS nothing was created but
  * that the code never reached the call sites that would create anything.
  *
- * @param {object} values
  * @param {object} [config] what the resolved config reads as
  * @returns {Promise<{ code: number, terminals: object[], gateEnvelopes: object[], created: number, providers: number, receiptArgs: object[] }>}
  */
@@ -1208,14 +1122,6 @@ describe('the workflow gates on risk, not on a declared size (Story #5344)', () 
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-7 (as amended by Story #4760) — the light path must NOT project a command
-// ---------------------------------------------------------------------------
-// This assertion was inverted, not deleted. #4740 shipped `/deliver-light` as
-// its own command and pinned that it projected; #4760 folded the prompt path
-// into `/mandrel-deliver` precisely so an operator never has to pre-judge which door
-// to use, and a surviving `/deliver-light` command would restore that choice.
-//
 // Projection is also the whole retirement mechanism: `helpers/` is skipped by
 // the projector and the orphan-reap removes any command with no source
 // workflow, so a consumer's stale `/deliver-light` disappears on their next
@@ -1246,15 +1152,10 @@ describe('the light path does not project a command (AC-7, Story #4760)', () => 
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5344 — the predicted-shape gate is gone entirely; so is its warning
-// ---------------------------------------------------------------------------
-
 /**
  * The consumer shape that motivated the retired override: one mechanical
  * constant bump at sites that straddle two apps, with the ledgered verdict in
- * place. It used to stop at `ask-operator`, then warned (Story #5313); since
- * Story #5344 it is simply lite.
+ * place.
  */
 const SPANNING_SCOPE = Object.freeze({
   predictedChanges: [
@@ -1341,7 +1242,6 @@ describe('deliver-light.js CLI — the retired flags are gone (Story #5344 AC-1)
     assert.doesNotMatch(result.stdout, /ask-operator/);
     assert.doesNotMatch(result.stdout, /--kinds|--magnitude|--uncertainty/);
     assert.doesNotMatch(result.stdout, /--route\b/);
-    // Story #5366 — the acceptance-count flag and the unattended marker.
     assert.doesNotMatch(result.stdout, /--acceptance\b/);
     assert.doesNotMatch(result.stdout, /--yes\b/);
   });
@@ -1411,11 +1311,6 @@ describe('the workflow describes one gate, not a size declaration (Story #5344)'
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4856 — a blocked backstop RECYCLES its receipt instead of orphaning it,
-// and both light-path rejections are telemetered
-// ---------------------------------------------------------------------------
 
 describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
   test('the recycle command hands the receipt to /mandrel-plan tickets mode', async () => {
@@ -1492,7 +1387,6 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
       true,
       'the spawned CLI must write its friction signal into the injected root',
     );
-    // …and the live ledger is untouched by it.
     assert.equal(
       existsSync(liveStream) ? statSync(liveStream).size : null,
       liveSizeBefore,
@@ -1501,7 +1395,6 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
   });
 
   test('a clean backstop carries no recycle command', async () => {
-    // Nothing to recycle when nothing was refused.
     const r = await backstop({
       storyId: 4741,
       injectedRules: RULES,
@@ -1693,17 +1586,8 @@ describe('light-path rejections are telemetered (Story #4856)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4875 — the un-waivable verdict is surfaced at PREDICTION time, and a
-// refused run leaves its finished work recoverable
-// ---------------------------------------------------------------------------
-
 /**
  * A footprint whose recorded objection is the absolute `sensitive-path` rule.
- * Story #5344 removed the ceiling rules that used to be reported ahead of it,
- * but `deriveUnwaivableRisk` still reads the risk facts off the shape rather
- * than trusting the recorded code — an unknown-footprint rejection can still
- * be recorded ahead of a risk rule.
  */
 const DOUBLE_OBJECTION_SCOPE = Object.freeze({
   predictedChanges: [
@@ -1882,11 +1766,6 @@ describe('a refused light run leaves its work recoverable (AC-3)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5238 — a refusal carries a machine-readable CLASS, and an empty diff
-// over uncommitted work names the commit door (issue #5237)
-// ---------------------------------------------------------------------------
-
 describe('checkLightDiffBackstop — refusalClass is the machine-readable half', () => {
   test('a clean verdict carries no class', () => {
     const r = checkLightDiffBackstop({
@@ -1925,7 +1804,6 @@ describe('checkLightDiffBackstop — refusalClass is the machine-readable half',
       }),
     };
 
-    // Every cause resolves to a non-empty class...
     for (const [cause, value] of Object.entries(seen)) {
       assert.equal(typeof value, 'string', `${cause} carries a class`);
       assert.ok(value.length > 0, `${cause} class is non-empty`);
@@ -2188,7 +2066,6 @@ describe('resolveBackstopOutcome — the commit-first refusal end to end', () =>
     const status = calls.find((c) => c.args[0] === 'status');
     assert.equal(status.cwd, '/repo/.worktrees/story-4741');
 
-    // A NON-empty diff spends no git calls on the probe at all.
     calls.length = 0;
     await resolveBackstopOutcome({
       storyId: 4741,
@@ -2216,7 +2093,6 @@ describe('resolveBackstopOutcome — the commit-first refusal end to end', () =>
         args[0] === 'worktree'
           ? { status: 0, stdout: porcelain('story-4741', '/wt') }
           : { status: 128, stdout: '' },
-      // git threw outright.
       () => {
         throw new Error('git exploded');
       },
@@ -2289,10 +2165,6 @@ describe('the backstop verdict stays pure (Story #5238)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5284 — a refusal class must stay nameable as a GitHub label
-// ---------------------------------------------------------------------------
-
 /**
  * GitHub's hard cap on a label NAME. Declared here rather than imported: the
  * graduator's `FRICTION_LABEL_PREFIX` is module-private, and exporting a
@@ -2307,7 +2179,7 @@ describe('every refusal class survives the label mint', () => {
     // A refusal that cannot be labelled is a refusal that never gets filed:
     // `ensureIssueLabels` mints `friction::<category>` from live telemetry at
     // file time, so an over-long name fails the `gh issue create` and the
-    // whole feedback loop records nothing for that class (Story #4828). The
+    // whole feedback loop records nothing for that class. The
     // longest name today is exactly at the cap, which is why this is a test
     // and not a comment.
     const overLong = [];

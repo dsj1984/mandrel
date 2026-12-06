@@ -1,6 +1,5 @@
-// tests/scripts/lint-issue-body.test.js
 /**
- * Unit tests for the issue-body conformance lint evaluator (Story #4227).
+ * Unit tests for the issue-body conformance lint evaluator.
  *
  * Covers the pure `evaluateIssueBody` core and `renderConformanceComment`.
  * `runLintIssueBody` is driven through a fake `ghFn`, so no live `gh` runs.

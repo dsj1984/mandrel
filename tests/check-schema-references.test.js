@@ -1,18 +1,9 @@
 /**
- * tests/check-schema-references.test.js — the orphan-schema gate (Story #4938).
- *
  * A JSON Schema that exists and parses is read as an enforced contract. That
  * inference is normally right, which is exactly what makes it dangerous when
- * it is wrong: `friction-event.schema.json` sat in `.agents/schemas/` with no
- * compiler from the Epic #4406 envelope cutover until Story #4938, and in
- * between an `/audit-documentation` lens graded a High finding against it as
- * the live contract. The finding became an acceptance criterion on another
- * Story, and the delivering worker had to overrule that criterion to avoid
- * writing a payload the real validator drops. Two verification layers waved it
- * through on existence plus valid syntax alone.
+ * it is wrong.
  *
- * The gate is the code read that would have caught it. Three properties have
- * to hold, and none is self-enforcing:
+ * Three properties have to hold, and none is self-enforcing:
  *
  *   1. It FAILS when an uncompiled schema is added — a gate that only reports
  *      is one nobody notices.
@@ -63,7 +54,6 @@ function makeFixture({ schemas = {}, sources = {} } = {}) {
   return root;
 }
 
-/** A minimal well-formed draft-07 document. */
 const SCHEMA_BODY = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   type: 'object',
@@ -206,7 +196,6 @@ describe('in-file exemption', () => {
 });
 
 describe('the CLI surface', () => {
-  /** Run `main` with stdout captured. */
   async function run(argv) {
     const original = process.stdout.write;
     let out = '';

@@ -1,15 +1,4 @@
 /**
- * mandrel-update-preflight.test.js — Unit tests for the first-run preflight
- * wired ahead of the `/mandrel-update` workflow under Story #4170.
- *
- * The Story's acceptance criteria are:
- *   1. Consumer-shape check: package.json lists `mandrel` AND `.agents/`
- *      exists; otherwise hard-stop (blocker).
- *   2. Dirty-index warning when the git index already has staged changes.
- *   3. Offline warning when the npm registry is unreachable.
- *   4. Severity: consumer-shape is a hard stop; dirty-index and offline
- *      are warn-only.
- *
  * The tests drive the exported pure `runMandrelUpdatePreflight` helper with
  * an inline fixture probe set so no real FS / git / network is touched, and
  * cover the `reportPreflight` rendering + severity routing.
@@ -22,7 +11,6 @@ import {
   runMandrelUpdatePreflight,
 } from '../.agents/scripts/mandrel-update-preflight.js';
 
-/** A healthy consumer project: all checks pass. */
 const healthyProbes = {
   readPackageJson: () => ({ devDependencies: { mandrel: '^1.68.0' } }),
   agentsDirExists: () => true,
@@ -30,12 +18,10 @@ const healthyProbes = {
   registryReachable: () => true,
 };
 
-/** Build a probe set by overriding the healthy defaults. */
 function probes(overrides = {}) {
   return { ...healthyProbes, ...overrides };
 }
 
-/** Capture spy logger — records every level. */
 function makeLogger() {
   const lines = { info: [], warn: [], error: [] };
   return {

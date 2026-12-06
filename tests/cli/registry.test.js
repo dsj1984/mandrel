@@ -1,17 +1,9 @@
-// tests/cli/registry.test.js
 /**
  * Unit tests for lib/cli/registry.js — the mandrel doctor check registry.
  *
  * Each test drives a specific check in isolation via injectable seams so no
  * real child processes are spawned; the Claude projection-parity checks run
  * over a throwaway temp project, since they compare real bytes.
- *
- * Coverage contract (per AC):
- *   1. registry exports an ordered array of 7 check objects shaped { name, run() }
- *   2. Every required check name is present
- *   3. Each run() resolves to { ok, detail, remedy? }
- *   4. github-token check never echoes the token value
- *   5. All checks return the correct shape on both ok=true and ok=false paths
  */
 
 import assert from 'node:assert/strict';
@@ -24,15 +16,6 @@ import { syncClaudeCommands } from '../../.agents/scripts/lib/claude/commands-pr
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { registry } from '../../lib/cli/registry.js';
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Locate a check by name, or throw to fail the test fast.
- *
- * @param {string} name
- */
 function findCheck(name) {
   const check = registry.find((c) => c.name === name);
   assert.ok(check, `Expected a check named "${name}" in registry`);
@@ -40,9 +23,6 @@ function findCheck(name) {
 }
 
 /**
- * Assert that a result conforms to { ok: boolean, detail: string, remedy?: string }.
- * When ok is false, remedy must be a non-empty string.
- *
  * @param {{ ok: unknown, detail: unknown, remedy?: unknown }} result
  * @param {{ expectOk?: boolean }} [opts]
  */
@@ -65,10 +45,6 @@ function assertResultShape(result, { expectOk } = {}) {
     assert.equal(result.ok, expectOk, `Expected result.ok to be ${expectOk}`);
   }
 }
-
-// ---------------------------------------------------------------------------
-// Registry shape
-// ---------------------------------------------------------------------------
 
 describe('registry', () => {
   it('is an array', () => {
@@ -124,10 +100,6 @@ describe('registry', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// node-version
-// ---------------------------------------------------------------------------
-
 describe('node-version check', () => {
   it('returns ok=true for a valid node version', () => {
     const check = findCheck('node-version');
@@ -156,10 +128,6 @@ describe('node-version check', () => {
     assertResultShape(result, { expectOk: false });
   });
 });
-
-// ---------------------------------------------------------------------------
-// git-available
-// ---------------------------------------------------------------------------
 
 describe('git-available check', () => {
   it('returns ok=true when git --version succeeds', async () => {
@@ -194,10 +162,6 @@ describe('git-available check', () => {
     assert.match(result.remedy, /Install git/i);
   });
 });
-
-// ---------------------------------------------------------------------------
-// gh-available
-// ---------------------------------------------------------------------------
 
 describe('gh-available check', () => {
   it('returns ok=true when gh --version succeeds', async () => {
@@ -238,10 +202,6 @@ describe('gh-available check', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// github-token
-// ---------------------------------------------------------------------------
-
 describe('github-token check', () => {
   // A runner stub that mimics `gh auth token` returning nothing (not
   // authenticated). Lets env-only branches assert without spawning a real gh.
@@ -259,7 +219,6 @@ describe('github-token check', () => {
       runner: noGhToken,
     });
     assertResultShape(result, { expectOk: true });
-    // Token value must never appear in detail or remedy.
     assert.doesNotMatch(result.detail, /ghp_supersecret/);
     if (result.remedy) {
       assert.doesNotMatch(result.remedy, /ghp_supersecret/);
@@ -293,7 +252,6 @@ describe('github-token check', () => {
     });
     assertResultShape(result, { expectOk: true });
     assert.match(result.detail, /gh auth token/);
-    // The resolved token value must never leak into detail.
     assert.doesNotMatch(result.detail, /ghp_resolvedviaghcli/);
   });
 
@@ -302,7 +260,7 @@ describe('github-token check', () => {
     const result = await check.run({ env: {}, runner: noGhToken });
     assertResultShape(result, { expectOk: false });
     // Remedy must point at the path the runtime actually uses (gh auth login)
-    // and must not promise a `.env` path the CLI cannot read (Finding A.4).
+    // and must not promise a `.env` path the CLI cannot read.
     assert.match(result.remedy, /gh auth login/);
     assert.doesNotMatch(result.remedy, /\.env/);
   });
@@ -349,10 +307,6 @@ describe('github-token check', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// gh-auth
-// ---------------------------------------------------------------------------
 
 describe('gh-auth check', () => {
   it('returns ok=true when gh auth status succeeds and parses the username', async () => {
@@ -425,17 +379,12 @@ describe('gh-auth check', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// commands-in-sync / agents-in-sync — byte parity over a real temp project
-// ---------------------------------------------------------------------------
-
 /**
  * A throwaway project root seeded with `files` (project-relative path →
  * content). The Claude parity checks compare real bytes, so they run over a
  * real tree rather than a readDir fake.
  *
  * @param {Record<string, string>} files
- * @returns {string}
  */
 function seedProject(files) {
   const root = makeTempDir('registry-sync-parity-');
@@ -455,7 +404,6 @@ describe('commands-in-sync check', () => {
   const run = (root) =>
     findCheck('commands-in-sync').run({ projectRoot: root });
 
-  /** Seed sources, project them for real, return the root. */
   function synced(files) {
     const root = seedProject(files);
     syncClaudeCommands({ projectRoot: root });
@@ -496,8 +444,6 @@ describe('commands-in-sync check', () => {
     assert.match(result.detail, /1 stale/);
   });
 
-  // Story #5742 AC-4 — a same-name command with stale bytes fails, not only a
-  // missing or extra file.
   it('returns ok=false when a same-name command holds stale content', () => {
     const root = synced({ '.agents/workflows/epic-deliver.md': WORKFLOW });
     fs.writeFileSync(
@@ -510,7 +456,7 @@ describe('commands-in-sync check', () => {
     assert.match(result.remedy, /sync:commands/);
   });
 
-  // Story #3588 — without an explicit projectRoot the check MUST anchor on
+  // Without an explicit projectRoot the check MUST anchor on
   // the consumer dir (cwd()), not the package-relative resolveProjectRoot()
   // climb that lands in node_modules in a real install.
   it('defaults the root to cwd() (the consumer dir), not the package-relative climb', () => {
@@ -520,7 +466,6 @@ describe('commands-in-sync check', () => {
     assert.match(result.detail, /1 commands up to date/);
   });
 
-  // #4482 — a `command: false` workflow is not expected.
   it('excludes frontmatter `command: false` workflows from the expected set', () => {
     const root = synced({
       '.agents/workflows/audit-security.md': EXCLUDED,
@@ -531,7 +476,6 @@ describe('commands-in-sync check', () => {
     assert.match(result.detail, /1 commands up to date/);
   });
 
-  // #4721 — a dest command backed only by a local workflow is in sync.
   it('counts a dest command backed only by a local workflow as in sync (#4721)', () => {
     const root = synced({
       '.agents/workflows/epic-deliver.md': WORKFLOW,
@@ -581,7 +525,6 @@ describe('agents-in-sync check', () => {
   const run = (root, opts = {}) =>
     findCheck('agents-in-sync').run({ projectRoot: root, ...opts });
 
-  /** Seed sources, project them for real, return the root. */
   function synced(files) {
     const root = seedProject(files);
     syncClaudeAgents({ projectRoot: root });
@@ -605,8 +548,6 @@ describe('agents-in-sync check', () => {
     assert.match(result.detail, /0 agents up to date/);
   });
 
-  // Story #4530 (M7-B): under the default roleScopedAgents:true an
-  // unmaterialized tree is a readiness failure.
   it('is fatal (ok:false) when sources exist, the dest tree is empty, and roleScopedAgents is true (default)', () => {
     const root = seedProject({
       '.agents/agents/story-worker.md': ROLE,
@@ -620,7 +561,6 @@ describe('agents-in-sync check', () => {
     assert.match(result.remedy, /mandrel sync-agents/);
   });
 
-  // roleScopedAgents:false is the documented kill-switch.
   it('stays advisory (ok:true) when sources exist, the dest tree is empty, and roleScopedAgents is false', () => {
     const root = seedProject({
       '.agents/agents/story-worker.md': ROLE,
@@ -653,7 +593,6 @@ describe('agents-in-sync check', () => {
     assert.match(result.detail, /1 stale/);
   });
 
-  // Story #5742 AC-4 — a same-name agent with stale bytes fails.
   it('returns ok=false when a same-name agent holds stale content', () => {
     const root = synced({ '.agents/agents/story-worker.md': ROLE });
     fs.writeFileSync(
@@ -686,10 +625,6 @@ describe('agents-in-sync check', () => {
     assert.match(result.detail, /1 agents up to date/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// runtime-deps
-// ---------------------------------------------------------------------------
 
 describe('runtime-deps check', () => {
   it('returns ok=true when all required deps resolve', () => {
@@ -756,10 +691,6 @@ describe('runtime-deps check', () => {
     assert.match(result.detail, /all dependencies found/);
   });
 });
-
-// ---------------------------------------------------------------------------
-// agents-materialized
-// ---------------------------------------------------------------------------
 
 describe('agents-materialized check', () => {
   it('returns ok=true when ./.agents/instructions.md exists', () => {

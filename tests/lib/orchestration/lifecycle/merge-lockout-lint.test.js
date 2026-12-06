@@ -1,17 +1,3 @@
-// tests/lib/orchestration/lifecycle/merge-lockout-lint.test.js
-/**
- * Unit tests for the merge-lockout rule in `check-lifecycle-lint.js`
- * (Story #2253 / Task #2255).
- *
- * Acceptance contract:
- *   - A synthetic file under `.agents/scripts/**` containing the
- *     literal `gh pr merge --auto` as a string literal IS flagged.
- *   - The same literal inside `.../listeners/automerge-armer.js` is
- *     NOT flagged (allow-list).
- *   - The literal inside a comment is NOT flagged (comments are
- *     stripped before the literal scan).
- */
-
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -54,7 +40,6 @@ describe('stripJsComments', () => {
     const input = 'line1\n/*\nblock\n*/\nline5';
     const out = stripJsComments(input);
     const lines = out.split('\n');
-    // 5 lines preserved (line1, "", "", "", line5)
     assert.equal(lines.length, 5);
     assert.equal(lines[0].trim(), 'line1');
     assert.equal(lines[4].trim(), 'line5');

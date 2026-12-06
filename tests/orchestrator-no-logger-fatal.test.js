@@ -30,12 +30,8 @@ const ORCHESTRATORS_DIR = path.join(ROOT, '.agents', 'scripts');
  * Strip JavaScript line + block comments so a `Logger.fatal` mention inside a
  * JSDoc comment is not flagged as a real callsite. We only care about code
  * that would execute at runtime.
- *
- * @param {string} src
- * @returns {string}
  */
 function stripComments(src) {
-  // Remove block comments first (greedy across newlines), then line comments.
   const noBlock = src.replace(/\/\*[\s\S]*?\*\//g, '');
   return noBlock.replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }

@@ -1,4 +1,3 @@
-// tests/integration/remove-worktree-dirty.integration.test.js
 /**
  * Real-git round trip for git-cleanup's destructive wrappers. A linked
  * worktree holding an untracked file refuses a plain `git worktree remove`,

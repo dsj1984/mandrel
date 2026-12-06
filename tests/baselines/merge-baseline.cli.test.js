@@ -1,5 +1,5 @@
 /**
- * merge-baseline.cli.test.js — the git merge-driver contract (Story #5215).
+ * merge-baseline.cli.test.js — the git merge-driver contract.
  *
  * Exercises `.agents/scripts/merge-baseline.js` as git invokes it
  * (`%O %A %B %P`, result written into `%A`), including a real `git rebase`
@@ -33,7 +33,6 @@ const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
 
-/** Run the driver the way git does. */
 function runDriver(
   basePath,
   oursPath,
@@ -50,7 +49,6 @@ function runDriver(
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const byPath = (env) => Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
 
-/** Materialise the three sides of a merge into a scratch dir. */
 function stage(dir, { base, ours, theirs }) {
   const paths = {
     base: path.join(dir, 'base.json'),
@@ -119,7 +117,7 @@ describe('merge-baseline — disjoint refreshes merge clean (AC-1)', () => {
 
     const merged = readJson(paths.ours);
     assert.deepEqual(byPath(merged), { 'a.js': 61, 'b.js': 70, 'c.js': 83 });
-    // Story #5400: the committed shape carries neither key, so the merge
+    // The committed shape carries neither key, so the merge
     // must not reintroduce one.
     assert.deepEqual(Object.keys(merged), ['$schema', 'kernelVersion', 'rows']);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -156,7 +154,6 @@ describe('merge-baseline — a genuine double move conflicts, alone (AC-2)', () 
     assert.match(marked, /"mi": 62/);
     assert.ok(!marked.includes('c.js'), 'only the double-moved row is wrapped');
 
-    // The disjoint move survives, merged, outside the conflict region.
     const outside = text.replace(/<<<<<<<[\s\S]*?>>>>>>> theirs\n?/, '');
     assert.match(outside, /"mi": 88/);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -220,7 +217,6 @@ describe('merge-baseline — grouped CRAP layout (AC-3, AC-7)', () => {
       text,
       /\n<<<<<<< ours\n {6}"target": 9\n=======\n {6}"target": 7\n>>>>>>> theirs\n/,
     );
-    // Every line outside the marker block is the clean grouped layout.
     const outside = text.replace(/<<<<<<< ours[\s\S]*?>>>>>>> theirs\n/, '');
     assert.ok(outside.includes('      "sibling": 12,\n'));
     assert.ok(outside.includes('    "a/c.js": {\n      "target": 5\n'));
@@ -255,7 +251,6 @@ describe('merge-baseline — grouped CRAP layout (AC-3, AC-7)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  /** Keep one side of every hunk. */
   const resolveTo = (text, side) =>
     text.replace(
       /<<<<<<< ours\n([\s\S]*?)=======\n([\s\S]*?)>>>>>>> theirs\n/g,
@@ -318,9 +313,7 @@ describe('merge-baseline — the swarm-os reproduction (AC-4)', () => {
     const branchCopy = path.join(dir, 'ours.json');
 
     // 1. The text merge — what GitHub's mergeability check, update-branch and
-    //    the merge queue do, since none of them runs a custom driver. Before
-    //    Story #5400 these blobs conflicted on the `generatedAt` stamp; with
-    //    no stamp and no rollup, disjoint non-adjacent rows merge textually.
+    //    the merge queue do, since none of them runs a custom driver.
     fs.copyFileSync(
       path.join(FIXTURES, 'maintainability.branch.json'),
       branchCopy,
@@ -332,7 +325,6 @@ describe('merge-baseline — the swarm-os reproduction (AC-4)', () => {
     assert.equal(textMerge.status, 0, textMerge.stderr);
     const textMerged = readJson(branchCopy);
 
-    // 2. The driver, on the same three blobs.
     fs.copyFileSync(
       path.join(FIXTURES, 'maintainability.branch.json'),
       branchCopy,
@@ -356,7 +348,6 @@ describe('merge-baseline — the swarm-os reproduction (AC-4)', () => {
 
     // Compared by row key, not row count.
     assert.deepEqual(byPath(merged), expected);
-    // The driverless text merge lands on the same envelope.
     assert.deepEqual(textMerged, merged);
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -365,8 +356,7 @@ describe('merge-baseline — the swarm-os reproduction (AC-4)', () => {
 describe('merge-baseline — unrecognised baselines keep git text merge (AC-10)', () => {
   // `baselines/*.json` also matches arch-cycles and
   // context-budget — files with their own shapes and no row identity. Registering the driver must not change their behaviour
-  // at all. (`cyclomatic` and `dead-exports*` LEFT this set in Story #5277;
-  // they are row sets with a real identity and now merge as such.)
+  // at all.
   const archCycles = (rows, generatedAt) => ({
     $schema: 'https://mandrel.dev/baselines/arch-cycles.schema.json',
     generatedAt,
@@ -471,7 +461,6 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
         mi,
       }));
 
-    // Seed main with the ancestor baseline.
     await refreshBaseline({
       kind: 'maintainability',
       writePath,
@@ -482,7 +471,6 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
     git('add', '-A');
     git('commit', '-q', '-m', 'seed baselines');
 
-    // Branch one: a diff-scoped refresh of site-analytics/report.ts.
     git('checkout', '-q', '-b', 'story-one');
     await refreshBaseline({
       kind: 'maintainability',
@@ -493,7 +481,6 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
     });
     git('commit', '-q', '-am', 'refresh site-analytics row');
 
-    // Branch two, from the same ancestor: a DISJOINT row.
     git('checkout', '-q', 'main');
     git('checkout', '-q', '-b', 'story-two');
     await refreshBaseline({
@@ -505,7 +492,6 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
     });
     git('commit', '-q', '-am', 'refresh news row');
 
-    // The rebase that used to conflict on the `generatedAt` stamp.
     const rebase = spawnSync('git', ['rebase', 'story-one'], {
       cwd: dir,
       encoding: 'utf8',
@@ -517,7 +503,6 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
       `rebase must complete with no conflict:\n${rebase.stdout}\n${rebase.stderr}`,
     );
 
-    // Both sides moved values survive.
     const merged = readJson(writePath);
     const rows = byPath(merged);
     assert.equal(rows['site-analytics/report.ts'], 72.8);
@@ -531,7 +516,7 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
     // config — neither of which a synthetic repo has, so spawning it here
     // would exercise remote plumbing rather than the driver. The CLI itself
     // runs against the real repository as a `verify[]` line.
-    assertEnvelope(merged); // schema errors: 0
+    assertEnvelope(merged);
     const mod = getKindModule('maintainability');
     const base = JSON.parse(
       execFileSync('git', ['show', 'main:baselines/maintainability.json'], {
@@ -554,10 +539,7 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
 describe('merge-baseline — an envelope-level conflict is visible in the file (AC-8)', () => {
   it('wraps a kernelVersion double-bump in conflict markers and exits 1', () => {
     // A `kernelVersion` disagreement means the two sides were scored by
-    // different scorers. Before Story #5277 the driver reported that on stderr
-    // and left the ours-side value in the file with no marker in it — so git
-    // marked the path unmerged and the operator opened a file that looked
-    // cleanly merged, with nothing in it saying which stamp disagreed.
+    // different scorers.
     const dir = makeTempDir('mandrel-merge-stamp-');
     const withKernel = (env, kernelVersion) => ({ ...env, kernelVersion });
     const paths = stage(dir, {
@@ -660,8 +642,7 @@ describe('merge-baseline — plain row baselines merge by identity (AC-9)', () =
       merged.rows.map((r) => [r.file, r.methodsAboveCeiling]),
     );
     assert.deepEqual(byFile, { 'a.js': 4, 'b.js': 2, 'c.js': 6 });
-    // Byte-identical to what the generator writes for these rows — which
-    // since Story #5400 is no stamp and no rollup.
+    // Byte-identical to what the generator writes for these rows.
     assert.equal(
       fs.readFileSync(paths.ours, 'utf8'),
       `${JSON.stringify(

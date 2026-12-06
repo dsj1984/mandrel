@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compare } from '../../../.agents/scripts/lib/baselines/kinds/mutation.js';
 
-// ---------------------------------------------------------------------------
-// mutation.compare.test.js — pure compare(head, base) for the mutation kind
-// (Story #1961 / Task #1966). Higher score is better.
-// ---------------------------------------------------------------------------
-
 function row(path, score, killed = 0, survived = 0) {
   return { path, score, killed, survived };
 }

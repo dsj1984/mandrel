@@ -49,9 +49,6 @@ import { readFileSync } from 'node:fs';
  * Collapse every whitespace run (including newlines) to a single space and
  * trim the ends, so a pattern written as one sentence matches prose however
  * the markdown happens to be wrapped.
- *
- * @param {string} source Raw document text.
- * @returns {string}
  */
 export function normalizeProse(source) {
   return String(source ?? '')
@@ -66,10 +63,6 @@ export function readDoc(filePath) {
 
 /**
  * Short, quotable context for a failure message — never the whole document.
- *
- * @param {string} normalized
- * @param {RegExp} pattern
- * @returns {string}
  */
 function contextFor(normalized, pattern) {
   // For a negative assertion the match is what the caller needs to see; for a

@@ -6,17 +6,6 @@ import {
   validateDetectorArgs,
 } from '../../../../.agents/scripts/lib/signals/detectors/common.js';
 
-// ---------------------------------------------------------------------------
-// detectors/common.test.js — pin the shared signals helpers extracted in
-// Story #2464. Five callers previously shipped byte-equivalent copies:
-//
-//   - lib/signals/detectors/hotspot.js   (isPositiveInt + extractTool)
-//   - lib/signals/detectors/retry.js     (isPositiveInt + extractTool)
-//   - lib/signals/detectors/rework.js    (isPositiveInt + extractTool)
-//   - lib/signals/read.js                (isPositiveInt)
-//   - lib/signals/schema.js              (isPositiveInt)
-// ---------------------------------------------------------------------------
-
 describe('isPositiveInt()', () => {
   it('returns true for a positive integer', () => {
     assert.equal(isPositiveInt(1), true);
@@ -90,13 +79,6 @@ describe('extractTool()', () => {
     assert.equal(extractTool(undefined), null);
   });
 });
-
-// ---------------------------------------------------------------------------
-// validateDetectorArgs() — the shared argument-validation preamble hoisted
-// out of detectRework / detectRetry / detectHotspot in Story #4077. The three
-// detectors previously shipped a near-identical guard block; this helper owns
-// the error-message contract so they stay consistent.
-// ---------------------------------------------------------------------------
 
 describe('validateDetectorArgs() — full preamble (rework/retry shape)', () => {
   const baseArgs = () => ({

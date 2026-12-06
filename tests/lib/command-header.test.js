@@ -27,6 +27,5 @@ test('applyHeader: prepends the header when there is no frontmatter', () => {
 
 test('applyHeader: a stray `---` later in the body is not treated as frontmatter', () => {
   const source = '# Title\n\nsome text\n\n---\n\nmore\n';
-  // No leading frontmatter → header prepended, body untouched.
   assert.equal(applyHeader(source, HEADER), HEADER + source);
 });

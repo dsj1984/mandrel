@@ -1,6 +1,4 @@
 /**
- * clean-temp.test.js — the `/clean-temp` operator command (Story #5459).
- *
  * Every case builds a fixture project under an absolute scratch dir with a
  * relative `temp` tempRoot, and drives `runCleanTemp` with an injected
  * config, provider and confirm — so nothing reaches GitHub or a real tree.
@@ -36,14 +34,12 @@ after(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-/** A fresh fixture project root. */
 function makeProject() {
   const root = makeTempDir('clean-temp-');
   dirs.push(root);
   return root;
 }
 
-/** Write a file (creating parents), optionally aged by `ageMs`. */
 function writeAged(target, body = 'x', ageMs = 0) {
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, body);
@@ -51,7 +47,6 @@ function writeAged(target, body = 'x', ageMs = 0) {
   return target;
 }
 
-/** Backdate `target`'s mtime by `ageMs`. */
 function age(target, ageMs) {
   const when = new Date(Date.now() - ageMs);
   utimesSync(target, when, when);
@@ -75,8 +70,6 @@ function fakeProvider(states) {
 
 /**
  * The shared fixture tree: one entry per bucket shape. Returns the paths.
- *
- * @param {string} temp
  */
 function seedTree(temp) {
   return {
@@ -107,7 +100,6 @@ function seedTree(temp) {
 
 const STATES = { 100: 'closed', 200: 'open', 300: 'error' };
 
-/** Drive the CLI engine against `project`. */
 async function run(project, argv, overrides = {}) {
   const out = [];
   const err = [];
@@ -136,7 +128,6 @@ async function run(project, argv, overrides = {}) {
   };
 }
 
-/** entry → bucket, from a JSON envelope. */
 function bucketsOf(envelope) {
   return Object.fromEntries(envelope.entries.map((e) => [e.entry, e.bucket]));
 }

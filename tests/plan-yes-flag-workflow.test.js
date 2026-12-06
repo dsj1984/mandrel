@@ -1,17 +1,6 @@
 /**
- * `/mandrel-plan --yes` headless / non-interactive flag contract after the v2 Stage 3
- * planning-fork cutover.
- *
  * `/mandrel-plan` is workflow prose interpreted by the host LLM, so this spec is a
- * structural assertion over the single authored workflow source. It pins the
- * useful `--yes` semantics that survived the fork removal:
- *
- *   - `/mandrel-plan` is one 3-step path, not an Epic/Story router.
- *   - `--yes` auto-proceeds gate #1 (interrogate confirmation).
- *   - `--yes` auto-proceeds gate #2 (the --force-review pre-persist review).
- *   - `--yes` does not relax deterministic validation gates.
- *   - the retired `deliveryShape` and split-routing fields do not
- *     reappear in the workflow contract.
+ * structural assertion over the single authored workflow source.
  */
 
 import assert from 'node:assert/strict';
@@ -40,13 +29,11 @@ function section(headingPattern) {
 }
 
 describe('/mandrel-plan --yes headless flag — single plan.md path', () => {
-  // Story #4760 removed plan.md's flag table: the operator-facing surface is
-  // now derived from what they typed, and the flags belong to the self-
-  // describing CLIs. `--yes` survives that removal deliberately — it is not an
-  // operator convenience but the *unattended* switch, and the behaviours it
+  // `--yes` is not
+  // an operator convenience but the *unattended* switch, and the behaviours it
   // gates (auto-proceeding both HITL waits; failing an over-scope light prompt
   // closed to an `escalated` terminal) still have to be stated somewhere an
-  // agent reads. So the claim is unchanged; only its home moved out of a table.
+  // agent reads.
   it('documents --yes as runner-set, naming both HITL gates it auto-proceeds', () => {
     assertDocMentions(
       planSource,
@@ -58,7 +45,6 @@ describe('/mandrel-plan --yes headless flag — single plan.md path', () => {
       /cron, `\/loop`, and headless dispatch set it/,
       '--yes must name who sets it, now that no operator does',
     );
-    // Both gates still auto-proceed; each says so at its own gate.
     assert.equal(
       (planSource.match(/Under `--yes`, auto-proceed/g) ?? []).length,
       2,
@@ -106,8 +92,6 @@ describe('/mandrel-plan --yes headless flag — gate #1', () => {
       /confirm the sharpened plan intent/i,
       'gate #1 must confirm the sharpened plan intent',
     );
-    // Story #5312: duplicates are named on the one advisory line under the
-    // gate.
     assert.match(
       interrogate,
       /`duplicates\[\]`[\s\S]*one advisory line/i,
@@ -115,8 +99,6 @@ describe('/mandrel-plan --yes headless flag — gate #1', () => {
     );
   });
 
-  // Story #5427: the gate is conditional — it stops only for a HITL unknown
-  // or a duplicate open Story, and otherwise announces and continues.
   it('stops only for a HITL unknown or a non-empty duplicates[]', () => {
     assertDocMentions(
       interrogate,
@@ -137,9 +119,7 @@ describe('/mandrel-plan --yes headless flag — gate #1', () => {
 
   // Prose claims, so they go through doc-assert rather than assert.match:
   // these sentences are hard-wrapped at ~80 columns, and a plain literal space
-  // in the pattern silently pins where the wrap falls. Story #4760's trim of
-  // this section moved "free-form" onto the next line and turned a correct
-  // edit red without changing what the document says.
+  // in the pattern silently pins where the wrap falls.
   it('auto-proceeds under --yes without free-form operator questions', () => {
     assertDocMentions(
       interrogate,
@@ -158,9 +138,6 @@ describe('/mandrel-plan --yes headless flag — gate #1', () => {
     );
   });
 
-  // Story #4845: unknowns are triaged by resolver, not pooled — AFK unknowns
-  // get researched even under --yes; only HITL unknowns degrade to Key
-  // Assumptions, and those carry the decision-made-by-default marker.
   it('triages unknowns by resolver — AFK researched, HITL-only Key Assumptions', () => {
     assertDocMentions(
       interrogate,
@@ -194,8 +171,6 @@ describe('/mandrel-plan --yes headless flag — gate #2', () => {
   const persist = section('### 3\\. Persist');
 
   it('anchors gate #2 at the --force-review pre-persist review', () => {
-    // Story #4542: gate #2 is raised solely by --force-review — the
-    // risk-derived routing that used to raise it is gone.
     assert.ok(persist, 'plan.md must carry the persist step');
     assertDocMentions(
       persist,
@@ -254,8 +229,6 @@ describe('/mandrel-plan --yes headless flag — v2 Stage 3 cutover guards', () =
   });
 
   it('authors no risk verdict at all (Story #4542)', () => {
-    // The authored risk verdict — and the deliveryShape field it once carried
-    // — are retired. The author step must name neither artifact.
     const author = section('### 2\\. Author');
     assertDocOmits(author, /risk-verdict/i);
     assertDocOmits(author, /deliveryShape/i);
@@ -272,8 +245,6 @@ describe('/mandrel-plan --yes headless flag — v2 Stage 3 cutover guards', () =
     }
   });
 
-  // Story #5332 deleted the `core/scope-triage` skill: it duplicated the
-  // split policy the prompt now states, and no workflow invoked it.
   it('carries no link to the deleted scope-triage skill', () => {
     assertDocOmits(planSource, /scope-triage/i);
   });

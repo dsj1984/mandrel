@@ -1,6 +1,5 @@
 /**
- * agents-bootstrap-github — GitHub-admin mutations are explicit opt-in
- * (Story #3526, Feature #3515 "consent-first install", Epic #3438).
+ * agents-bootstrap-github — GitHub-admin mutations are explicit opt-in.
  *
  * The consent-first install model flips GitHub-admin mutations from opt-out
  * to explicit opt-in: an install must NEVER silently reconfigure branch
@@ -113,7 +112,6 @@ function makeCountingProvider({
   };
 }
 
-/** Total count of every provider method the counting mock tracks. */
 function totalProviderCalls(calls) {
   return (
     calls.getTicket +
@@ -147,7 +145,6 @@ describe('agents-bootstrap-github — project board decoration opt-in (#4234)', 
     );
     assert.equal(provider.calls.ensureStatusField, 0, 'no status field');
     assert.equal(provider.calls.ensureProjectFields, 0, 'no custom fields');
-    // result envelope skips board fields when decoration not opted in.
     assert.equal(result.project?.skipped, true);
     assert.equal(result.statusField?.status, 'skipped');
   });
@@ -192,12 +189,9 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
       quiet: true,
     });
 
-    // The run completes (no throw) and returns the no-op envelope.
     assert.equal(result.skipped, true);
     assert.equal(result.reason, 'github-admin-not-approved');
 
-    // ZERO provider interactions — no reads, no writes, no labels, no
-    // branch-protection or merge-method changes.
     assert.equal(totalProviderCalls(provider.calls), 0);
     assert.equal(provider.calls.setBranchProtection.length, 0);
     assert.equal(provider.calls.setMergeMethods.length, 0);
@@ -238,9 +232,7 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
     // A live repo whose protection already matches the framework stance on
     // the behavior-shifting fields (enforce_admins=true, 0 approvals) but is
     // MISSING the `test` required check, and whose merge methods drift only
-    // additively (merge commits still allowed). Pre-#3526 these additive
-    // changes applied without any prompt; now they are part of the
-    // `github-admin` group and only land when that group is approved.
+    // additively (merge commits still allowed).
     const seed = {
       protection: {
         required_status_checks: { strict: true, contexts: ['lint'] },

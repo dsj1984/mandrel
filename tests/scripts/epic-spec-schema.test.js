@@ -1,21 +1,3 @@
-/**
- * Fixture tests for `.agents/schemas/epic-spec.schema.json`
- * (Epic #1182 / Story #1490 / Task #1506).
- *
- * Contract:
- *   - Positive fixtures (minimal + full Epic) validate without errors.
- *   - Negative fixtures produce errors at expected JSON-Schema paths:
- *       missing-stories       → required at `/stories`
- *       missing-parent (epic) → required at `/epic`
- *       unknown-property      → additionalProperties under `/epic`
- *       bad-slug              → pattern violation under
- *                               `/stories/0/slug`
- *
- * The schema is draft 2020-12, so the test uses Ajv2020 (the project's
- * existing ajv setup at version ^8.18.0). No new validator dependency
- * is introduced (Task #1506 AC).
- */
-
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,7 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { createAjv2020 } from '../../.agents/scripts/lib/util/ajv.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// v2 Stage 3: production schema dropped; fixture retained until Stage 5.
 const SCHEMA_PATH = path.resolve(
   __dirname,
   '..',
@@ -154,8 +135,6 @@ describe('epic-spec.schema.json — Story inline acceptance/verify (Epic #3078)'
   it('exposes the schema-shape `version` identifier (identification-only)', () => {
     assert.equal(typeof schema.version, 'string');
     assert.match(schema.version, /^\d+\.\d+\.\d+$/);
-    // Spec instances may optionally declare their own `version`; the schema
-    // accepts strings matching semver triplet.
     const validate = compileSchema();
     const ok = validate({
       version: '4.0.0',

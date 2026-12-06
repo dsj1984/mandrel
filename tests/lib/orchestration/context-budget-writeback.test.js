@@ -1,6 +1,4 @@
-// tests/lib/orchestration/context-budget-writeback.test.js
-//
-// Story #5313 — the close writes a lower context-budget total back on the
+// The close writes a lower context-budget total back on the
 // Story branch through the pre-gate write-back seam. Every collaborator is
 // injected so no test spawns git or reads the real tree.
 
@@ -17,7 +15,6 @@ const BASELINE = {
   tiers: { workflow: { totalBytes: 1000, files: [] } },
 };
 
-/** A git stub that answers the branch/status/commit questions in order. */
 function gitStub({
   branch = 'story-7',
   dirty = '',
@@ -74,7 +71,6 @@ function harness({
 const REL = 'baselines/context-budget.json';
 const SHRUNK = [{ tier: 'workflow', current: 900, baseline: 1000, delta: 100 }];
 
-/** A seeded baseline plus a git stub whose `restore` puts its bytes back. */
 function restoringFixture(gitOpts = {}) {
   const root = makeTempDir('ctx-writeback-restore-');
   fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });

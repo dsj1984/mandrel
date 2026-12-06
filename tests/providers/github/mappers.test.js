@@ -103,7 +103,7 @@ describe('providers/github/mappers.js — REST payload shapes', () => {
   });
 
   it('baseIssueFields returns the raw body without linked-issue parsing (legacy Planning Artifacts lines are inert)', () => {
-    // Story #4324 retired the context-ticket classes: the Epic body is the
+    // The Epic body is the
     // single planning document, so a historical `## Planning Artifacts`
     // list (PRD / Tech Spec issue refs) is carried verbatim in `body` and
     // no `linkedIssues` slot is derived from it.

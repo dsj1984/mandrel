@@ -1,13 +1,3 @@
-/**
- * Unit tests for the skill smoke-test harness (Epic #1181 / Story #1441 /
- * Task #1453). The harness itself is the foundation every per-Skill smoke
- * spec depends on, so we exercise its three core surfaces here:
- *
- *   1. parseSkillMarkdown() — front-matter parser shape + failure modes
- *   2. runSkillSmoke() — happy path against a real migrated Skill
- *   3. runSkillSmoke() — negative controls (missing skill, missing tools)
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

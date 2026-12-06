@@ -1,6 +1,6 @@
 /**
- * coverage-timeout.test.js — `delivery.quality.gates.coverage.timeoutMs`
- * re-admitted as a configurable kill bound (Story #5485).
+ * `delivery.quality.gates.coverage.timeoutMs`
+ * as a configurable kill bound.
  *
  * Covers: the AJV bounds (positive integer in [60000, 7200000]), the resolved
  * value through `getQuality`, the 600000 default, and that setting it no

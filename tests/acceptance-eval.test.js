@@ -38,10 +38,6 @@ import {
 } from './helpers/coordination-channel.js';
 
 /**
- * `main` scored CRAP 69.1: the gate's whole error table
- * (missing flags, unreadable verdict, non-JSON verdict, storyId mismatch,
- * block) was unreached, on the CLI that decides whether a Story may close.
- *
  * The verdict reader, config resolver, decision core, and log sink are
  * injected through the optional final `deps` parameter
  * (`docs/patterns.md` seam rules 1 and 5) — no file is written, no
@@ -76,7 +72,7 @@ function harness({ verdict = verdictFixture(), envelope, exitCode = 0 } = {}) {
       resolveConfigImpl: () => ({
         delivery: { acceptanceEval: { maxRounds: 2 } },
       }),
-      // Story #5313: the gate reads the acceptance[] count off the Story
+      // the gate reads the acceptance[] count off the Story
       // body; the harness stands in a host with no readable ticket unless a
       // test overrides it.
       readAcceptanceCountImpl: async () => null,
@@ -346,8 +342,6 @@ describe('runAcceptanceEvalCli', () => {
 });
 
 /**
- * Story #4951, narrowed by #5343 — one round = ONE verdict → ONE gate call.
- *
  * The round counter is Story-scoped, so a second call inside one round spends
  * a whole round for nothing. The coverage assertion is the guard: a verdict
  * that does not cover every `acceptance[]` item is refused before the scoring
@@ -393,7 +387,6 @@ describe('--expected-criteria — the coverage contract (Story #4951)', () => {
         `--expected-criteria ${raw} should be refused, not coerced`,
       );
     }
-    // Surrounding whitespace on an otherwise clean integer stays acceptable.
     assert.equal(resolveExpectedCriteria(' 12 '), 12);
   });
 
@@ -474,7 +467,7 @@ describe('--expected-criteria — the coverage contract (Story #4951)', () => {
 });
 
 /**
- * Story #5313 — the gate reads the Story's `acceptance[]` count itself. The
+ * the gate reads the Story's `acceptance[]` count itself. The
  * flag becomes redundant: a shorter verdict is refused before scoring with
  * NO `--expected-criteria` passed, and an inline-owned verdict is one file
  * scored in one call.
@@ -606,8 +599,6 @@ describe('the derived acceptance[] count (Story #5313)', () => {
 });
 
 /**
- * Story #4874 — reading a verdict is not a round.
- *
  * The round is counted off the Story's signal ledger, and every invocation
  * used to append one, so simply *re-reading* an existing verdict consumed
  * the cap and could turn a `redraft` into a `block` with no work in
@@ -744,7 +735,7 @@ describe('runAcceptanceEval — replay guard (Story #4874)', () => {
 });
 
 /**
- * Story #5174 — the delivery already runs the full suite once. What it did not
+ * the delivery already runs the full suite once. What it did not
  * do was tell anyone, so a `verify[]` entry that names the same suite spawned
  * it again and the close gate chain spawned it a third time. These cover the
  * read side of the credit and the shape warning that keeps `verify[]` honest.
@@ -799,7 +790,7 @@ describe('verify[] credit — the suite is paid for once (#5174)', () => {
     }
   });
 
-  // AC-10 (Story #5278) — a positional path is not the only way to narrow a
+  // a positional path is not the only way to narrow a
   // run. Node's filter flags select a fraction of the suite while the argv
   // still reads as a bare `node --test`, so crediting one against the
   // full-suite stamp reports a filtered run as the whole thing.

@@ -2,9 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ITicketingProvider } from '../.agents/scripts/lib/ITicketingProvider.js';
 
-// ---------------------------------------------------------------------------
-// Interface contract — default methods throw
-// ---------------------------------------------------------------------------
 describe('ITicketingProvider — interface contract', () => {
   const provider = new ITicketingProvider();
 
@@ -61,10 +58,6 @@ describe('ITicketingProvider — interface contract', () => {
     });
   }
 
-  // Story #4545 dropped `createTicket` — the Epic-hierarchy write surface —
-  // taking the declared surface from 15 methods to 14. Story #5008 dropped
-  // four more Epic-era members (`getRecentComments`, `addSubIssue`,
-  // `removeSubIssue`, `createPullRequest`), leaving 10.
   it('has exactly 10 interface methods', () => {
     const expectedMethods = [
       'getEpic',
@@ -90,9 +83,6 @@ describe('ITicketingProvider — interface contract', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Subclass override behavior
-// ---------------------------------------------------------------------------
 describe('ITicketingProvider — subclass behavior', () => {
   class TestProvider extends ITicketingProvider {
     async getEpic(epicId) {

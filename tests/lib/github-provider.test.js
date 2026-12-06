@@ -3,9 +3,6 @@ import test from 'node:test';
 import { createGh } from '../../.agents/scripts/lib/gh-exec.js';
 import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
 
-// Mock global fetch — still needed for the unrelated tests in this file that
-// exercise non-rewritten provider methods. Story #1357 swung issue + comment
-// surfaces onto gh-exec, so those tests inject a fake exec instead.
 const originalFetch = global.fetch;
 process.env.GITHUB_TOKEN = 'mock-token';
 
@@ -32,7 +29,7 @@ function makeFakeGh(routes) {
     }
     const final = matched ?? { status: 200, json: {} };
     if (final.status >= 200 && final.status < 300) {
-      // Search-first `getTickets` (Story #3988) hits `/search/issues?q=...`,
+      // Search-first `getTickets` hits `/search/issues?q=...`,
       // which returns a `{ total_count, items }` envelope rather than a bare
       // array. Wrap an array-shaped route payload into that envelope so a
       // route keyed on `GET /issues` (matched here by substring) serves the
@@ -92,9 +89,6 @@ test('GitHubProvider: getTicket handles simple ticket', async () => {
 });
 
 test('GitHubProvider: getEpic returns the raw body without linked-issue parsing (Story #4324)', async () => {
-  // Story #4324 folded the planning artifacts into the Epic body itself:
-  // a historical `## Planning Artifacts` list (PRD / Tech Spec refs) is
-  // carried verbatim in `body` and no `linkedIssues` slot is derived.
   const legacyBody =
     '## Planning Artifacts\n- [ ] PRD: #2\n- [ ] Tech Spec: #3\n';
   const gh = makeFakeGh({
@@ -222,7 +216,6 @@ test('GitHubProvider._updateLabels: combined patch path skips fast endpoint', as
 
   assert.equal(result.skipPatch, false);
   assert.ok(result.mergedLabels.includes('x'));
-  // Did NOT call the /labels fast-path endpoint
   assert.ok(
     !gh.__exec.calls.some((c) =>
       (c.args[3] ?? '').endsWith('/issues/42/labels'),
@@ -247,7 +240,6 @@ test('GitHubProvider: getTicket memoizes within an instance', async () => {
       },
     },
   });
-  // Wrap exec.calls observer.
   const origExec = gh.__exec;
   gh.api = async (opts) => {
     execCount += 1;
@@ -324,7 +316,6 @@ test('GitHubProvider: getSubTickets paginates the GraphQL subIssues query', asyn
     const method = args[2] ?? 'GET';
     const endpoint = args[3] ?? '';
 
-    // Parent issue REST fetch
     if (method === 'GET' && /\/issues\/1(\?|$)/.test(endpoint)) {
       return {
         stdout: JSON.stringify({
@@ -341,11 +332,9 @@ test('GitHubProvider: getSubTickets paginates the GraphQL subIssues query', asyn
         code: 0,
       };
     }
-    // Reverse-lookup list call
     if (method === 'GET' && /\/issues\?/.test(endpoint)) {
       return { stdout: JSON.stringify([]), stderr: '', code: 0 };
     }
-    // GraphQL — emulate two-page pagination
     if (method === 'POST' && endpoint === 'graphql') {
       const body = input ? JSON.parse(input) : {};
       const cursor = body.variables?.cursor;
@@ -410,18 +399,15 @@ test('GitHubProvider: getSubTickets paginates the GraphQL subIssues query', asyn
   const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
   const subs = await provider.getSubTickets(1);
 
-  // Both pages returned
   const ids = subs.map((t) => t.id).sort((a, b) => a - b);
   assert.deepEqual(ids, [10, 11]);
 
-  // State normalised to lowercase
   const child11 = subs.find((t) => t.id === 11);
   assert.equal(child11.state, 'closed');
   assert.deepEqual(child11.assignees, ['alice']);
   assert.ok(child11.labelSet instanceof Set);
   assert.ok(child11.labelSet.has('type::task'));
 
-  // No REST fan-out per child — cache seeded by the GraphQL call.
   const restChildCalls = calls.filter(
     (c) => /\/issues\/1[01]$/.test(c.args[3] ?? '') && c.args[3] !== 'graphql',
   );
@@ -431,7 +417,6 @@ test('GitHubProvider: getSubTickets paginates the GraphQL subIssues query', asyn
     'Per-child REST fan-out should be eliminated',
   );
 
-  // GraphQL was called twice (two pages).
   const gqlCalls = calls.filter(
     (c) => (c.args[3] ?? '') === 'graphql' && c.args[2] === 'POST',
   );
@@ -462,7 +447,6 @@ test('GitHubProvider: getTicket returns labelSet in sync with labels', async () 
   for (const l of t.labels) assert.ok(t.labelSet.has(l));
 });
 
-// Restore fetch
 test('GitHubProvider: cleanup', () => {
   global.fetch = originalFetch;
 });

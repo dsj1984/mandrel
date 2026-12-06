@@ -1,7 +1,7 @@
 /**
- * crap-coverage-source.test.js — `delivery.quality.gates.crap.coveragePath`
- * and `delivery.quality.gates.crap.captureScript` (Story #5717), and the
- * coverage gate's own `captureScript` (Story #5737).
+ * `delivery.quality.gates.crap.coveragePath`
+ * and `delivery.quality.gates.crap.captureScript`, and the
+ * coverage gate's own `captureScript`.
  *
  * Covers: a populated block passes the runtime validator, malformed values
  * are rejected naming the key, a CRAP captureScript needs its own

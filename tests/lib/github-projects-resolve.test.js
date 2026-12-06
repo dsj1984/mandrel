@@ -1,17 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-/**
- * Unit tests for the Projects V2 GraphQL shim
- * (`providers/github/projects-v2-graphql.js`). After Story #1358 collapsed
- * the projects.js / graphql.js / graphql-builder.js trio into a single shim,
- * the previously-public `resolveExistingProject` / `lookupOwnerNodeId` /
- * `createProjectForOwner` helpers became inline branches of
- * `resolveOrCreateProject`. This file now pins the public surface (the
- * exported `resolveOrCreateProject` plus the pure `isScopesMissingEnvelope`
- * detector that gates every soft-degrade branch).
- */
-
 import {
   addItemToProject,
   isScopesMissingEnvelope,

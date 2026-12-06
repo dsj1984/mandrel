@@ -1,7 +1,5 @@
-// tests/c8rc-scope.test.js
-//
-// Story #4922 — the coverage scope is a contract between three files that
-// must agree, and it used to be declared twice inside one of them.
+// The coverage scope is a contract between three files that
+// must agree.
 //
 //   1. `.c8rc.cjs`      — what `c8 report` instruments and prints.
 //   2. `.agentrc.json`  — `delivery.quality.gates.<crap|maintainability|
@@ -77,7 +75,7 @@ function enumerateInScopeSources() {
 describe('.c8rc.cjs — declared scope matches the configured target dirs', () => {
   test('the coverage gate is configured at all', () => {
     // A missing `coverage` block makes `check-baselines.js --gate coverage`
-    // select zero gates and exit 0 unconditionally (Story #4922).
+    // select zero gates and exit 0 unconditionally.
     assert.ok(
       gates.coverage && typeof gates.coverage === 'object',
       'delivery.quality.gates.coverage must be configured',
@@ -179,7 +177,7 @@ describe('baselines/coverage.json covers exactly the declared scope', () => {
   });
 
   test('the floors police the arithmetic mean of the rows, never a stored rollup', () => {
-    // Story #5400 — a persisted rollup could drift from its rows, and then the
+    // A persisted rollup could drift from its rows, and then the
     // gate policed a number nothing produced. The baseline no longer carries
     // one; the floors read the kind's rollup derived from the rows.
     assert.equal(
@@ -205,9 +203,7 @@ describe('.c8rc.cjs — the scope is declared exactly once', () => {
   const source = fs.readFileSync(C8RC_PATH, 'utf8');
 
   test('no exclude path is restated anywhere else in the file', () => {
-    // The header used to carry a prose inventory of the exclude list, so the
-    // scope was declared twice in one file and the copies drifted (27 files
-    // apart by the time Story #4922 measured it). Rationale now lives inline
+    // Rationale now lives inline
     // next to the path it justifies, where it cannot drift.
     const restated = c8rc.exclude.filter(
       (entry) => source.split(entry).length - 1 !== 1,

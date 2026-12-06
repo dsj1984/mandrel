@@ -1,11 +1,3 @@
-/**
- * Story #1642 — unit-test the extracted helpers behind `defaultGateRunner`.
- *
- * `gateExitCode` came out of the cc-reduction refactor; Story #5377 replaced
- * the abort helper beside it with the process-group supervision every gate
- * child now runs under, pinned here with fakes and with real process trees.
- */
-
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -231,9 +223,9 @@ describe('the close `test` gate is bounded (Story #5377)', () => {
     });
     const test = seen.find((o) => o.gateName === 'test');
     const lint = seen.find((o) => o.gateName === 'lint');
-    // The coverage wall clock, resolved from config (Story #5485).
+    // The coverage wall clock, resolved from config.
     assert.equal(test.timeoutMs, COVERAGE_GATE_DEFAULTS.timeoutMs);
-    // Story #5478 — the gate's lock wait derives from that same kill bound.
+    // The gate's lock wait derives from that same kill bound.
     assert.equal(
       resolveFullSuiteLockBudget(test.timeoutMs).waitMs,
       Math.max(300_000, COVERAGE_GATE_DEFAULTS.timeoutMs),
@@ -243,7 +235,7 @@ describe('the close `test` gate is bounded (Story #5377)', () => {
       undefined,
       'only the full-suite gate is bounded here',
     );
-    // Story #5485 — the lock-expiry line names the gate's own command.
+    // The lock-expiry line names the gate's own command.
     assert.equal(test.lockOptions.rerunCommand, 'npm test');
     assert.equal(lint.lockOptions, undefined);
     for (const opts of [test, lint]) {
@@ -302,7 +294,6 @@ describe('the close `test` gate is bounded (Story #5377)', () => {
       assert.equal(fs.existsSync(marker), false, 'nothing was spawned');
       const expiry = lines.find((l) => l.includes('⌛'));
       assert.ok(expiry, lines.join('\n'));
-      // AC-5: the holder and the command to re-run are named.
       assert.match(
         expiry,
         new RegExp(
@@ -318,7 +309,7 @@ describe('the close `test` gate is bounded (Story #5377)', () => {
 });
 
 /**
- * Story #5377 — real process trees. POSIX-only: win32 has no process groups
+ * Real process trees. POSIX-only: win32 has no process groups
  * and its degraded kill is pinned above.
  */
 describe('gate children are process groups (Story #5377)', {
@@ -337,7 +328,6 @@ describe('gate children are process groups (Story #5377)', {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  /** Run the forced-window fixture; resolve once it has exited. */
   async function signalDuringSpawn(mode, pidFile) {
     const holder = spawn(
       process.execPath,
@@ -407,14 +397,6 @@ describe('gate children are process groups (Story #5377)', {
     await assertGone(worker, 'the gate’s worker is gone');
   });
 });
-
-// Story #2210 — the `describe('buildDefaultGates per-kind in-process gates')`
-// block was deleted with the retirement of the in-process per-kind regression
-// gate. The unified `check-baselines` gate is the only path; coverage for
-// that gate lives in `tests/check-baselines-pre-merge-wiring.test.js` and
-// the attribution-wiring tests under
-// `tests/lib/orchestration/story-close/baseline-attribution-wiring.test.js`.
-// The pure helpers above (`gateExitCode`, the process-group kill) remain.
 
 // ─────────────────────────────────────────────────────────────────────────
 // The `lint` gate resolves `project.commands.lint`.

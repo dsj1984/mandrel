@@ -1,6 +1,4 @@
-// tests/scripts/story-handoff.test.js
-//
-// Story #5518 — the story-worker's tail is one deterministic command. The
+// the story-worker's tail is one deterministic command. The
 // engine runs base merge → preflight → credited run → seat → post-capture →
 // push → held review, prints one envelope, hands fixable failures back as
 // `fix-required` (exit 2) and blocks (exit 1) only on what the worker cannot
@@ -502,7 +500,6 @@ describe('story-handoff — the preflight runs the standalone ratchets (#5528)',
     'check-cyclomatic.js': 'cyclomatic.json',
   };
 
-  /** A worktree seeded with the named ratchets' committed baselines. */
   function seededWorktree(keys = Object.keys(RATCHET_BASELINES)) {
     const cwd = path.join(tempRoot, 'wt');
     mkdirSync(path.join(cwd, 'baselines'), { recursive: true });
@@ -644,7 +641,6 @@ describe('story-handoff — ratchets covered by a whole-tree lint (Story #5964)'
     return ratchetsHarness({ coveredByLint }, opts);
   }
 
-  /** A harness whose config sets the whole `ratchets` block. */
   function ratchetsHarness(ratchets, opts = {}) {
     const h = harness({
       cwd: allBaselines(),
@@ -863,8 +859,6 @@ describe('story-handoff — one depositor predicate (AC-2)', () => {
   });
 });
 
-// Story #5548 — #5544's handoff credited coverage-capture's incremental
-// no-change skip (no suite ran) while close ran the plain `test` gate red.
 describe('story-handoff — a predicted incremental skip is never the depositor', () => {
   // Default `crap.targetDirs` is `['src']`; none of these sit under it.
   const OUTSIDE_TARGETS = [
@@ -942,7 +936,6 @@ describe('story-handoff — a predicted incremental skip is never the depositor'
   });
 });
 
-// Story #5961 — the skip branch deposits `testChanged` since the merge-base.
 describe('story-handoff — the skip-branch scoped `test` deposit (Story #5961)', () => {
   const MERGE_BASE = '7'.repeat(40);
   const TEST_CHANGED = 'pnpm vitest run --changed $MANDREL_CHANGED_SINCE';
@@ -1394,8 +1387,6 @@ describe('story-handoff — fix-required hands the failure back (AC-4)', () => {
     assert.deepEqual(spawned(h.runCommand), []);
   });
 
-  // Story #5520 AC-2 — the shared sync resolved a baseline-only conflict, so
-  // the handoff proceeds and names what it took from the base.
   test('a baseline-only conflict the sync resolved proceeds and is named', async () => {
     const h = harness({
       sync: {
@@ -1848,7 +1839,7 @@ describe('story-handoff — the story-progress record (Story #5553)', () => {
     };
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'ready');
-    // Story #5905: the review computes during the credited run; the record
+    // the review computes during the credited run; the record
     // still names the review phase while the handoff awaits it.
     assert.deepEqual(observed, stepNames(envelope).slice(0, -1));
     peek();
@@ -1874,7 +1865,7 @@ describe('story-handoff — the story-progress record (Story #5553)', () => {
 });
 
 /**
- * Story #5662 — the credited run's lock state streams live. The child writes
+ * the credited run's lock state streams live. The child writes
  * structured `lock-progress` events to the channel the handoff opened; the
  * handoff tails it while the child runs and forwards each event once as a
  * `LOCK` progress line. Child output is never read for lock state.
@@ -2158,7 +2149,6 @@ describe('story-handoff — the credited-run evidence log streams live (Story #5
     sigint: process.listenerCount('SIGINT'),
     sigterm: process.listenerCount('SIGTERM'),
   });
-  /** The child is gone and nothing the run armed is left behind. */
   const assertReleased = async (h, before) => {
     assert.equal(isAlive(h.results[0].pid), false, 'the child is gone');
     for (const signal of ['SIGINT', 'SIGTERM']) {
@@ -2445,7 +2435,7 @@ describe('story-handoff — the credited-run evidence log streams live (Story #5
 });
 
 /**
- * Story #5905 — the held review starts with the credited run, and a CRITICAL
+ * the held review starts with the credited run, and a CRITICAL
  * that lands mid-run aborts the run instead of waiting it out.
  */
 describe('story-handoff — the review runs beside the credited run (Story #5905)', () => {
@@ -3366,7 +3356,7 @@ describe('story-handoff — CI is the suite of record (Story #5955)', () => {
     assert.ok(spawned(local.runCommand).includes('coverage-capture.js'));
   });
 
-  // Story #6087 — the posture defers the `test` depositor too.
+  // the posture defers the `test` depositor too.
   for (const [label, shape, reason] of [
     [
       'a diff with no file under crap.targetDirs',
@@ -3704,7 +3694,7 @@ describe('story-handoff — a suite that lost workers to host memory (exit 77, S
   });
 });
 
-// Story #5954 — under delivery.close.baseSync "on-conflict" a handoff re-run
+// under delivery.close.baseSync "on-conflict" a handoff re-run
 // probes before merging; the first invocation always merges.
 describe('story-handoff — on-conflict base-merge re-runs (Story #5954)', () => {
   const MERGE_BASE = 'f'.repeat(40);
@@ -4150,7 +4140,6 @@ describe('story-handoff — seat order, step env and post-seat checks (Story #59
   });
 });
 
-// Story #5982 — a no-verdict halt is blocked, not fix-required.
 describe('story-handoff — a held review with no verdict (Story #5982 AC-6)', () => {
   const BLOCKER =
     'code-review produced no verdict for part or all of the diff: run `claude auth login`';
@@ -4383,7 +4372,7 @@ describe('story-handoff — admitted preflight lanes (Story #5997)', () => {
     );
     assert.match(step.detail, /^typecheck finding[^\n]*\nlint finding/);
     assert.match(envelope.evidencePath, /preflight-typecheck\.log$/);
-    // #5970's closed set: the first finding in check order names the cause.
+    // the first finding in check order names the cause.
     assert.equal(envelope.cause, 'other');
     assert.equal(typeof step.durationMs, 'number');
     assert.ok(spawned(h.runCommand).includes('quality-preview.js'));
@@ -4499,7 +4488,7 @@ describe('story-handoff — admitted preflight lanes (Story #5997)', () => {
 });
 
 /**
- * Story #5970 — every handoff run leaves one signal naming its stopping step,
+ * Every handoff run leaves one signal naming its stopping step,
  * cause and per-step time; the envelope carries the same cause and attempt.
  */
 describe('story-handoff — per-run telemetry (Story #5970)', () => {

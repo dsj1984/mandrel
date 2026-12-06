@@ -1,4 +1,3 @@
-// tests/lib/close-validation/no-perkind-gate.test.js
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -6,27 +5,12 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 // ---------------------------------------------------------------------------
-// Story #2210 — Regression test: in-process per-kind regression gate retired.
-//
-// Story #2205 migrated close-validation onto the unified `check-baselines`
-// gate (with attribution wiring) as the single source of truth for per-kind
-// regression enforcement. Story #2210 then retired the legacy in-process
-// per-kind regression-compare arm — the `buildInProcessBaselineGate` helper
-// under `.agents/scripts/lib/close-validation/in-process-baseline-gate.js`
-// and its three `Gate.run` wirings in the close-validation gate modules
-// (Story #3994 split the old `lib/close-validation.js` monolith into
-// `lib/close-validation/{commands,gates,process,runner,telemetry}.js`).
-//
 // This test prevents accidental reintroduction. It scans the production
 // source under `.agents/scripts/lib/close-validation/` and asserts that:
 //
 //   1. No source file exports or imports `buildInProcessBaselineGate`.
 //   2. No source file defines or references the deleted module path
 //      `close-validation/in-process-baseline-gate`.
-//   3. No source file imports the per-kind compare modules
-//      (`baselines/kinds/{maintainability,crap,mutation}.js`) for the
-//      purpose of running a `compare(head, base)` regression gate
-//      in-process.
 //
 // The unified `check-baselines` gate is the only path; the in-process
 // per-kind regression arm is forbidden.
@@ -42,10 +26,6 @@ const CLOSE_VALIDATION_DIR = path.join(
   'lib',
   'close-validation',
 );
-/**
- * Recursively enumerate every `.js` file under `dir`. Returns absolute
- * paths so the per-file scan can build a stable error message.
- */
 function walkJsFiles(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {
@@ -60,11 +40,6 @@ function walkJsFiles(dir) {
   return out;
 }
 
-/**
- * Forbidden patterns that would indicate a reintroduction of the
- * in-process per-kind regression gate. Each pattern is paired with a
- * human-readable description used in the failure message.
- */
 const FORBIDDEN_PATTERNS = [
   {
     pattern: /buildInProcessBaselineGate/,
@@ -86,9 +61,7 @@ const FORBIDDEN_PATTERNS = [
  * deterministic source files under `lib/close-validation/`.
  */
 function stripJsComments(source) {
-  // Block comments first — `/* ... */` (non-greedy, dotall via [\s\S]).
   const noBlockComments = source.replace(/\/\*[\s\S]*?\*\//g, '');
-  // Then line comments — `// ... <EOL>`. Drop the comment, keep the newline.
   return noBlockComments.replace(/\/\/[^\n]*/g, '');
 }
 

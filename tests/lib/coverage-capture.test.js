@@ -216,7 +216,7 @@ describe('isCoverageFresh', () => {
   });
 
   it('sees TypeScript sources, so a TS consumer is not permanently fresh (Story #5076)', () => {
-    // The regression that filed #5075: a `js|mjs`-only selector matched
+    // a `js|mjs`-only selector matched
     // nothing in a TS tree, so this returned fresh and no capture ever ran.
     const fs = makeFsStub({
       files: {
@@ -331,12 +331,11 @@ describe('isCoverageFresh', () => {
     });
   });
 
-  // 2026-09-26, delivering #5486: a red `test:coverage` left the artifact
+  // a red `test:coverage` left the artifact
   // with no stamp, and the next probe credited it through artifact mtime.
   describe('a red capture never leaves a fresh-reading artifact', () => {
     let dir;
     const artifactAbs = () => path.join(dir, coveragePath);
-    // A suite that writes the artifact, then fails.
     const redSuite = () => (_cmd, _args, opts) => {
       const child = new EventEmitter();
       const out = path.join(opts.cwd, coveragePath);
@@ -551,7 +550,7 @@ describe('computeContentDigest', () => {
   });
 });
 
-// Story #5728 — a >1 MiB `git ls-files -s` listing overflowed Node's default
+// a >1 MiB `git ls-files -s` listing overflowed Node's default
 // spawnSync buffer (ENOBUFS), both digests came back null, and every stamp
 // read `stale` forever.
 describe('digests survive a git listing larger than 1 MiB (Story #5728)', () => {
@@ -782,7 +781,6 @@ describe('anyChangedUnderTargets', () => {
   });
 
   it('does not match a different dir that shares a prefix', () => {
-    // `srcs/` must not match `src` even though the prefix lines up.
     assert.equal(anyChangedUnderTargets(['srcs/foo.js'], ['src']), false);
   });
 });
@@ -894,31 +892,29 @@ describe('runCapture', () => {
     );
   });
 
-  // Story #5173 — `runCapture` deliberately stays a pure spawn helper: the
+  // `runCapture` deliberately stays a pure spawn helper: the
   // host lock is composed OVER it by `lockedCapture` (full-suite-lock.js) at
   // the CLI's one production call site, so the pre-push and unit-test callers
   // reaching it directly spawn unserialized with no flag to pass. What that
   // buys is pinned in tests/lib/full-suite-lock.test.js.
 
-  // Story #5478 — the capture's kill bound and the lock wait resolve from the
+  // the capture's kill bound and the lock wait resolve from the
   // same `coverage.timeoutMs`, so a waiter always outlasts a live holder.
   it('waits at least as long as the capture it queues behind can run', () => {
     const killBoundMs = getQuality({}).coverage.timeoutMs;
     const { waitMs, staleMs } = resolveFullSuiteLockBudget(killBoundMs);
     assert.equal(waitMs, Math.max(300_000, killBoundMs));
     assert.ok(waitMs >= killBoundMs);
-    // Story #5668: staleness is fixed, never derived from the wait budget.
+    // staleness is fixed, never derived from the wait budget.
     assert.equal(staleMs, FULL_SUITE_STALE_MS);
   });
 
-  // Story #5065 — the spawn takes NO positional file arguments. Story #4981
-  // appended `-- <files...>` believing a test runner would read them as
-  // filters over the suite; Node's runner executes each path as a test file,
+  // the spawn takes NO positional file arguments.
+  // Node's runner executes each path as a test file,
   // so a forwarded source file runs as a trivially-passing test and the real
-  // suite never runs. `run-coverage.js` discarded the list, which is the only
-  // reason it never bit. The argv is pinned here so the plumbing cannot come
+  // suite never runs. The argv is pinned here so the plumbing cannot come
   // back by way of an `opts.files` that looks harmless.
-  // Story #5472 — the affected scope names its script and hands the base ref
+  // the affected scope names its script and hands the base ref
   // through env, never as positional arguments.
   it('spawns a named script with extra env merged over process.env', async () => {
     const calls = [];
@@ -1012,7 +1008,7 @@ describe('reportCaptureFailure (Story #5377)', () => {
 });
 
 /**
- * Story #5377 — the real process tree. A fake spawn cannot show that a
+ * the real process tree. A fake spawn cannot show that a
  * worker two levels below `npm` died, and that is the whole contract: the
  * suite is killed as a process group, and a lock holder that takes a signal
  * lets go of the lock while its suite is still running. POSIX-only — win32
@@ -1225,7 +1221,7 @@ describe('isCoverageFresh — scope asymmetry (Story #4981, AC-4)', () => {
     assert.deepEqual(r, { fresh: true, reason: 'fresh' });
   });
 
-  // Story #5472 AC-4 — an affected stamp mirrors the incremental asymmetry.
+  // an affected stamp mirrors the incremental asymmetry.
   for (const [stampScope, requireScope, expected] of [
     ['affected', 'full', { fresh: false, reason: 'scope-mismatch' }],
     ['affected', 'incremental', { fresh: false, reason: 'scope-mismatch' }],
@@ -1289,7 +1285,7 @@ describe('isCoverageFresh — scope asymmetry (Story #4981, AC-4)', () => {
   });
 });
 
-// Story #5548 — #5544's handoff credited a stamp whose source digest still
+// handoff credited a stamp whose source digest still
 // matched while the suite's other inputs (a new .tsx, docs, tests) had moved.
 describe('the capture stamp vouches only for the tree the suite ran on', () => {
   const coveragePath = 'coverage/coverage-final.json';

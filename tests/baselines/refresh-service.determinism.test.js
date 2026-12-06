@@ -1,15 +1,4 @@
 /**
- * refresh-service.determinism.test.js — byte-identity contract for the
- * Unified Baseline Refresh Service (Story #2197, Task #2206).
- *
- * Acceptance:
- *   - Two sequential invocations against the same fixture produce
- *     byte-identical output.
- *   - The on-disk envelope contains no ISO-8601 timestamp at all (no
- *     clock-derived stamp smuggled in by the writer — Story #5400).
- *   - Iteration order of the rows in the resulting envelope is stable
- *     across runs, regardless of the scorer's insertion order.
- *
  * The fixture is deliberately cross-platform-shaped: the scorer emits a
  * mix of Windows-style backslash separators, dotrel paths, and absolute
  * paths. The service must collapse all three to the same canonical key
@@ -41,7 +30,6 @@ function makeStaticScorer(rows) {
   return (_files, _opts) => rows;
 }
 
-// Any ISO-8601-ish timestamp (year + T marker).
 const ISO_TIMESTAMP_RE = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/g;
 
 describe('refreshBaseline — determinism (Task #2206)', () => {
@@ -148,7 +136,7 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
     });
     const firstBytes = readFileSync(writePath);
-    const firstMtimeMs = firstBytes.byteLength; // proxy: use byte length to assert no rewrite path-difference
+    const firstMtimeMs = firstBytes.byteLength;
 
     // A second refresh with the same scorer output must produce
     // byte-identical output: the writer's short-circuit returns the prior

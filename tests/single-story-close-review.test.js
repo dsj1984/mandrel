@@ -1,20 +1,12 @@
 /**
- * tests/single-story-close-review.test.js — contract tests for the
- * Story-scope review step injected into `single-story-close.js` by
- * Story #2839 (Epic #2815, Pluggable Code Review).
- *
  * The review step runs after `gh pr create` and:
  *   - invokes `runCodeReview` with `{ scope: 'story', baseRef: 'origin/main',
  *     headRef: 'story-<id>', commentTargetId: <prNumber> }` — the remote-tracking
- *     ref base-sync merged from, never the bare local branch (Story #5325),
+ *     ref base-sync merged from, never the bare local branch,
  *   - posts the structured findings comment to the PR (not the Story),
  *   - posts a one-line cross-reference comment back on the Story issue,
  *   - fails the close non-zero when any `critical` Finding is present
  *     (and skips auto-merge enablement in that case).
- *
- * These behaviours are covered by the contract suite below. The
- * `runStoryScopeReview` helper is exercised directly (pure-ish surface)
- * and through `runSingleStoryClose` orchestration (the halt path).
  */
 
 import assert from 'node:assert/strict';
@@ -42,8 +34,8 @@ const CLOSE_VALIDATION_RUNNER_URL = pathToFileURL(
 ).href;
 
 /**
- * Apply a close-validation mock across the split modules (Story #3994):
- * `buildDefaultGates` now lives in `close-validation/gates.js` and
+ * Apply a close-validation mock across the split modules:
+ * `buildDefaultGates` lives in `close-validation/gates.js` and
  * `runCloseValidation` in `close-validation/runner.js`, so a single
  * legacy-shaped `{ namedExports }` bag is fanned out to both URLs.
  */
@@ -51,7 +43,7 @@ function mockCloseValidation(t, { namedExports }) {
   const { buildDefaultGates, runCloseValidation } = namedExports;
   t.mock.module(CLOSE_VALIDATION_GATES_URL, {
     namedExports: {
-      // Story #5172 — `single-story-close/runner.js` statically imports the
+      // `single-story-close/runner.js` statically imports the
       // split baselines gate names alongside the builder, so a mock that
       // omits them fails to link the module under test.
       BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
@@ -73,7 +65,7 @@ const WORKTREE_MANAGER_URL = pathToFileURL(
 ).href;
 
 /**
- * Story #2990: see
+ * see
  * `tests/single-story-close-orchestration.test.js#makeFakeGh` for the
  * full contract.
  */
@@ -104,7 +96,7 @@ function makeFakeGh(handler) {
 }
 
 /**
- * A `gitSpawn` stub for the review phase's base-ref resolution (Story #5325).
+ * A `gitSpawn` stub for the review phase's base-ref resolution.
  *
  * `resolveBase: false` models the fail-safe state — a `--skip-sync` close or a
  * remote-less checkout where `origin/<base>` was never fetched. `diff` maps a
@@ -177,19 +169,19 @@ function gitUtilsMock() {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
-      // refs #3685 — single-story-close reaches base-sync / changed-files
+      // single-story-close reaches base-sync / changed-files
       // through the lazily-imported runner, i.e. only after this mock is
       // installed. Surface every git-utils export the chain imports at load
       // time (sync retries + the createGitInterface seam) or the loader throws.
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
-      // Story #4543 — the shared land tail (`phases/post-land.js`) reaps the
+      // The shared land tail (`phases/post-land.js`) reaps the
       // local story ref and fast-forwards the base in-process, putting
       // `gitSpawn` in the close import graph. Same rule as the retries above:
       // the static import resolves whether or not the tail runs, so the mock
       // must surface it. status:1 = "ref absent" (the tail's no-op path).
       //
-      // Story #5325 — the review phase now resolves `origin/<base>` through
+      // The review phase resolves `origin/<base>` through
       // this same export before it will score anything, so the one probe that
       // must succeed is that `rev-parse`; everything else keeps the
       // "ref absent" answer the tail expects.
@@ -222,9 +214,9 @@ function worktreeManagerMock() {
       WorktreeManager: class {
         async reap() {}
       },
-      // Story #4543 — the land tail's fast-forward probes
+      // The land tail's fast-forward probes
       // (`git-cleanup/phases/git-probes.js`) statically import this, so it is
-      // now in the close import graph and the mock must surface it.
+      // in the close import graph and the mock must surface it.
       parseWorktreePorcelain: () => [],
     },
   };
@@ -243,10 +235,9 @@ describe('runStoryScopeReview (direct)', () => {
         headRef: opts.headRef,
         commentTargetId: opts.commentTargetId,
       };
-      // Story #4542 — depth is derived inside runCodeReview from the diff, so
+      // depth is derived inside runCodeReview from the diff, so
       // the review input MUST NOT carry a planner-authored risk envelope.
       seen.hasPlanningRisk = 'planningRisk' in opts;
-      // Simulate that runCodeReview already posted to the PR.
       return {
         status: 'ok',
         severity: { critical: 0, high: 1, medium: 2, suggestion: 0 },
@@ -284,7 +275,6 @@ describe('runStoryScopeReview (direct)', () => {
     );
     assert.equal(out.halted, false);
     assert.equal(out.crossRefPosted, true);
-    // Cross-ref must land on the Story issue, not the PR.
     assert.equal(recorder.postedComments.length, 1);
     const [{ ticketId, payload }] = recorder.postedComments;
     assert.equal(ticketId, 2839);
@@ -323,11 +313,9 @@ describe('runStoryScopeReview (direct)', () => {
   });
 
   it('never reads the story-plan-state checkpoint to resolve depth', async () => {
-    // Story #4542: the close path used to load `planningRisk` off the Story's
-    // checkpoint and thread it into the review depth. Depth is now derived from
-    // the diff, so the review must not round-trip the ticket for it at all —
-    // and must not resurrect the envelope even when a legacy checkpoint with
-    // risk fields is still sitting on the issue.
+    // Depth is derived from the diff, so the review must not round-trip the
+    // ticket for it at all — and must not resurrect the envelope even when a
+    // legacy checkpoint with risk fields is still sitting on the issue.
     const { runStoryScopeReview } = await import(SUT_URL);
     const recorder = fakeProviderRecorder();
     let commentsRead = false;
@@ -455,7 +443,6 @@ describe('shared base ref (Story #5325)', () => {
   const STORY_FILE = '.agents/scripts/lib/orchestration/code-review.js';
   const FOREIGN_FILE = 'docs/someone-elses-landed-change.md';
 
-  /** Records what the review was handed, plus a clean envelope. */
   function recordingReview(seen) {
     return async (opts) => {
       seen.baseRef = opts.baseRef;
@@ -493,7 +480,6 @@ describe('shared base ref (Story #5325)', () => {
     });
 
     assert.equal(seen.baseRef, 'origin/main');
-    // AC-3: the progress line names the ref the diff actually used.
     assert.ok(
       lines.some((m) => m.includes('origin/main...story-2839')),
       'the REVIEW progress line names the resolved base ref',
@@ -626,7 +612,6 @@ describe('Story-scope lens pass retired (Story #5416)', () => {
 });
 
 describe('runSingleStoryClose review-halt orchestration', () => {
-  /** A CRITICAL review outcome and a close run around it. */
   function criticalCloseArgs(t, ghCalls, extra = {}) {
     const gh = makeFakeGh((args) => {
       ghCalls.push(args.slice());
@@ -652,7 +637,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
       injectedGh: gh,
       injectedReadReviewHistory: () => ({ runs: [], overridden: [] }),
       injectedRunCodeReview: async (opts) => {
-        // Sanity: the closer must invoke with the canonical envelope.
         assert.equal(opts.scope, 'story');
         assert.equal(opts.baseRef, 'origin/main');
         assert.equal(opts.headRef, 'story-2839');
@@ -777,11 +761,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
   /**
    * The sanctioned override.
    *
-   * The forced choice this replaces: on Story #5007 / PR #5022 a FALSE critical
-   * blocker (an exempt-by-config schema module the ratchet correctly ignored)
-   * halted close, and `--help` offered no flag that overrides a review verdict.
-   * The only way to land was a hand-run `gh pr merge`, which bypasses the gate
-   * with no record of what was overridden or why. The bar here: the override
+   * The bar here: the override
    * arms auto-merge, never parks the Story at `agent::blocked`, and leaves a
    * trail on both the Story and the PR.
    */
@@ -831,12 +811,10 @@ describe('runSingleStoryClose review-halt orchestration', () => {
       }),
     });
 
-    // The PR was armed — the whole point of the flag.
     assert.ok(
       ghCalls.find((c) => c[1] === 'merge'),
       'auto-merge must be armed when the blocker is overridden',
     );
-    // The Story is proceeding, so it must NOT be parked at agent::blocked.
     for (const u of recorder.updates) {
       assert.equal(
         (u.payload?.labels?.add ?? []).includes('agent::blocked'),
@@ -844,7 +822,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         'an overridden run must never transition the Story to agent::blocked',
       );
     }
-    // The trail: the reason is recorded verbatim, on the Story AND on the PR.
     const overrideRecords = recorder.postedComments.filter((c) =>
       /Code-review blocker overridden by operator/.test(c.payload.body),
     );
@@ -866,7 +843,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
   });
 
   /**
-   * Story #5663 / #5982: a review that produced no verdict must not read as
+   * a review that produced no verdict must not read as
    * `passed`. Precedence is `overridden` > `unreviewed` > `partial` >
    * `degraded` > `passed`, derived from the degradation kinds, and under the
    * default `onNoVerdict: report` none blocks — the PR still arms.
@@ -1041,7 +1018,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
   });
 });
 
-// Story #5982 — a no-verdict halt under `onNoVerdict: block` at close.
 describe('runSingleStoryClose no-verdict halt (Story #5982)', () => {
   const BLOCKER =
     'code-review produced no verdict for part or all of the diff ' +

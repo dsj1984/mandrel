@@ -1,7 +1,3 @@
-// tests/check-baselines-refresh-ack.test.js
-//
-// Story #4731 — maintainability refresh-acknowledgment seam.
-//
 // The check-baselines diff-scope compare demotes maintainability head-vs-base
 // regressions to "acknowledged" (loud report, exit 0) for a single run when
 // EITHER trigger fires:
@@ -75,14 +71,10 @@ function setupTmpRepo() {
 }
 
 /**
- * Install a git spawn stub that answers both reads the pipeline makes:
- *   - `git show main:baselines/maintainability.json` → the base baseline.
- *   - `git log main..HEAD --format=%s -- <baseline>` → the range subjects.
- *
  * @param {{ baseRows: object[], subjects?: string[] }} opts
  */
 /**
- * Story #5179 — `git show` is now also asked for the baseline blob at a REFRESH
+ * `git show` is now also asked for the baseline blob at a REFRESH
  * COMMIT's own SHA, so the stub resolves per-SHA blobs from `commits[].rows`.
  * A tagged commit models a real refresh by recording the head values; a commit
  * with no `rows` models a blob that cannot be read at all.
@@ -131,7 +123,6 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     root = undefined;
   });
 
-  // AC-1 — a tagged range commit touching the baseline acknowledges.
   it('acknowledges a downward change when a tagged range commit touches the baseline (exit 0)', async () => {
     root = setupTmpRepo();
     // Head: floor-clean derived rollup (min 80 ≥ 70), row regressed vs base.
@@ -159,7 +150,6 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     assert.equal(gate.regressionCount, 0, 'regressions demoted');
   });
 
-  // AC-1 — the identical downward change WITHOUT a tagged commit still fails.
   it('does NOT acknowledge the identical downward change without a tagged commit (exit 4)', async () => {
     root = setupTmpRepo();
     writeJson(
@@ -184,7 +174,6 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     assert.ok(gate.regressionCount >= 1, 'regression preserved');
   });
 
-  // AC-2 — MAINTAINABILITY_REFRESH=1 acknowledges, mirroring bundle-size.
   it('acknowledges via MAINTAINABILITY_REFRESH=1 even with no tagged commit (exit 0)', async () => {
     root = setupTmpRepo();
     writeJson(
@@ -208,7 +197,6 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     assert.equal(gate.regressionCount, 0);
   });
 
-  // AC-2 — a floor breach still fails under either acknowledgment path.
   it('floor breach still fails under the commit-tag acknowledgment (exit 1)', async () => {
     root = setupTmpRepo();
     // Head: derived rollup below the min-70 floor AND a regression vs base.

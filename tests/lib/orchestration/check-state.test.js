@@ -1,6 +1,4 @@
 /**
- * tests/lib/orchestration/check-state.test.js — Story #5383.
- *
  * The ONE check-state classifier both merge-wait readers share: the merge
  * wait's `statusCheckRollup` reader (`merge-poll.js#deriveChecksStatus`) and
  * the recovery watch's `gh pr checks --required` reader

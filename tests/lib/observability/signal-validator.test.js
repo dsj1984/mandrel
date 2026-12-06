@@ -1,5 +1,5 @@
 /**
- * signal-validator.js — the schema compiles lazily (Story #5445).
+ * signal-validator.js — the schema compiles lazily.
  *
  * Every CLI that imports the signals writer used to pay the AJV compile at
  * module load, even for `--help`. These tests pin that importing the module

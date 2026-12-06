@@ -1,7 +1,3 @@
-/**
- * seat-missing.test.js — the insert-only `--seat-missing` baseline mode.
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -51,7 +47,6 @@ function tempDir() {
   return fs.realpathSync(makeTempDir('seat-missing-'));
 }
 
-/** Write a real envelope for `kind` and return its path and bytes. */
 function seedBaseline(kind, rows) {
   const writePath = path.join(tempDir(), `${kind}.json`);
   writeEnvelopeFile(writePath, writeEnvelope({ kind, rows }));
@@ -611,7 +606,7 @@ describe('capture stamp vs a baseline-refresh commit (AC-6)', () => {
     assert.equal(isCoverageFresh({ ...probe, targetDirs }).fresh, false);
   });
 
-  // Story #5548: the suite reads more than the sources, so a test-only
+  // The suite reads more than the sources, so a test-only
   // commit after the capture must void the stamp a baseline commit keeps.
   it('a test-only commit voids the stamp', () => {
     const cwd = tempDir();
@@ -643,11 +638,6 @@ describe('capture stamp vs a baseline-refresh commit (AC-6)', () => {
   });
 });
 
-/**
- * Story #5738 — the refresh scope predicate accepted `.jsx` while the CRAP/MI
- * walk skipped it, so a changed `.jsx` was in scope, produced no row, and
- * tripped the "scoped file(s) produced no baseline rows" refusal.
- */
 describe('a changed .jsx file seats a CRAP row (Story #5738 AC-2)', () => {
   const JSX = [
     'export function App({ count }) {',
@@ -781,7 +771,6 @@ describe('CRAP seat over a V8-folded module-scope arrow (Story #5755 AC-1)', () 
 
 const COVERAGE_PATH = 'coverage/coverage-final.json';
 
-/** Istanbul-shaped entry: two statements, both covered. */
 const coveredEntry = () => ({ s: { 0: 1, 1: 1 }, b: {}, f: { 0: 1 } });
 
 /**
@@ -842,7 +831,6 @@ const COVERAGE_PRIOR = [
   { path: 'src/zz.js', lines: 10, branches: 20, functions: 30 },
 ];
 
-/** Seed the prior coverage baseline in `cwd` and seat against `ref`. */
 async function seatCoverage(cwd, ref = 'main') {
   const writePath = path.join(cwd, 'baselines', 'coverage.json');
   fs.mkdirSync(path.dirname(writePath), { recursive: true });

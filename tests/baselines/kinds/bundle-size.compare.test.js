@@ -2,11 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { compare } from '../../../.agents/scripts/lib/baselines/kinds/bundle-size.js';
 
-// ---------------------------------------------------------------------------
-// bundle-size.compare.test.js — pure compare(head, base) for the
-// bundle-size kind (Story #1961 / Task #1963). Higher size is worse.
-// ---------------------------------------------------------------------------
-
 function row(bundle, rawKb, gzippedKb) {
   return { bundle, rawKb, gzippedKb };
 }

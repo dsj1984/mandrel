@@ -1,9 +1,5 @@
 /**
- * tests/providers/github-timeout-defaults.test.js
- *
- * Covers the `gh` subprocess ceiling wired in Story #2860. Story #5382
- * folded the never-set `github.defaultTimeoutMs` knob into the fixed
- * `GH_DEFAULT_TIMEOUT_MS`.
+ * Covers the `gh` subprocess ceiling.
  *
  * The provider must:
  *   1. Apply the 60_000 ms ceiling to every `gh` subprocess.
@@ -61,10 +57,6 @@ describe('GitHubProvider — gh timeout ceiling (Stories #2860, #5382)', () => {
 
 describe('GhExecTimeoutError → withTransientRetry path (Story #2860)', () => {
   it('a hung gh exec rejected with GhExecTimeoutError classifies transient', async () => {
-    // Arrange: stub the exec layer with one that rejects on a tight timeout
-    // and inject the facade via `opts.gh` so the provider's own creation
-    // path isn't exercised here — we want a focused signal on the timeout
-    // round-trip from exec → GhExecTimeoutError → classifyGithubError.
     const stubGh = {
       api: () =>
         Promise.reject(
@@ -75,7 +67,6 @@ describe('GhExecTimeoutError → withTransientRetry path (Story #2860)', () => {
         ),
     };
 
-    // Act
     let captured;
     try {
       await stubGh.api({ endpoint: '/repos/octo/demo/issues' });
@@ -83,15 +74,11 @@ describe('GhExecTimeoutError → withTransientRetry path (Story #2860)', () => {
       captured = err;
     }
 
-    // Assert
     assert.ok(captured instanceof GhExecTimeoutError);
     assert.equal(classifyGithubError(captured), 'transient');
   });
 
   it('real exec is the unaltered module export (no double-wrapping)', () => {
-    // Sanity check that the gh-exec module's default `exec` is still the
-    // function the provider's default-construction path resolves to (via
-    // createGh(undefined, ...)). Asserts the import surface didn't drift.
     assert.equal(typeof defaultExec, 'function');
   });
 });

@@ -9,11 +9,6 @@ import {
 } from '../.agents/scripts/generate-lens-checklists.js';
 
 /**
- * the generator's CLI shell scored CRAP 90: neither the
- * `--check` drift gate (wired into `npm run docs:check`) nor the write/prune
- * pass had a single test, so a drift gate that stopped detecting drift would
- * have looked green.
- *
  * The filesystem, the lens taxonomy, and both directories are injected
  * through the optional final `deps` parameter (`docs/patterns.md` seam
  * rules 1 and 5) — a plain stub object, never a module mock, so the real
@@ -133,7 +128,6 @@ describe('runGenerateLensChecklists --check', () => {
       [path.join(WORKFLOWS, 'audit-alpha.md')]: workflowBody('alpha'),
     };
     const d = deps(files, ['alpha']);
-    // Seed the on-disk file with exactly what the generator would write.
     const generated = buildExpected(d).expected.get('alpha.md');
     files[path.join(CHECKLISTS, 'alpha.md')] = generated;
 

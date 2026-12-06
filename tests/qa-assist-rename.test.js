@@ -1,5 +1,5 @@
 /**
- * qa-assist rename / cutover guard (Epic #3798 / Story #3813).
+ * qa-assist rename / cutover guard.
  *
  * The f2-qa-assist hard cutover split exploratory QA into two siblings that
  * differ on *who drives*:
@@ -64,7 +64,6 @@ const EXCLUDED_DIRS = new Set(['node_modules', '.worktrees', 'archive']);
 // from its own scan.
 const SELF = path.join(REPO_ROOT, 'tests', 'qa-assist-rename.test.js');
 
-// Descriptors that, when applied to qa-explore as an assertion, are stale.
 const HUMAN_DRIVEN_DESCRIPTORS = /human-driven|human-led|human-in-the-loop/i;
 // A disclaimer like "No human-driven flow lives in `/qa-explore`" is correct
 // and must not be flagged.
@@ -152,14 +151,7 @@ describe('qa-assist rename / cutover guard', () => {
           const line = lines[i];
           if (!line.includes('qa-explore')) continue;
           if (!HUMAN_DRIVEN_DESCRIPTORS.test(line)) continue;
-          // Permit disclaimers ("no human-driven flow lives in /qa-explore").
           if (DISCLAIMER.test(line)) continue;
-          // Permit the sibling framing, where the human-led descriptor
-          // qualifies /qa-assist (the human-led sibling), not qa-explore:
-          //   - same line names qa-assist, OR
-          //   - the construction "human-led sibling of `/qa-explore`" (the
-          //     descriptor binds to the sibling, with qa-explore as the object
-          //     of "sibling of").
           if (line.includes('qa-assist')) continue;
           if (SIBLING_FRAMING.test(line)) continue;
           offenders.push(`${path.relative(REPO_ROOT, file)}:${i + 1}`);

@@ -1,12 +1,3 @@
-/**
- * branch-name-guard — canonical branch-name safety assertion.
- *
- * Covers the union of checks previously inlined in `git-branch-lifecycle.js`
- * and `git-branch-cleanup.js` (default behavior), plus the opt-in
- * protected-ref deny list (`main`, `master`, `HEAD`, `refs/*`) used by
- * destructive callers.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {

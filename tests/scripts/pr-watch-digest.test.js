@@ -1,18 +1,3 @@
-/**
- * pr-watch-digest.test.js — Story #4539, extended by Story #4865.
- *
- * The red-path CI digest was Epic-scoped by filename and bailed out
- * (`return null`) whenever no story id was supplied. The v2 Story delivery
- * path has no Epic and invoked the watch with `--pr` alone, so a red check
- * wrote no digest at all — while the module header advertised one. These
- * tests pin the Story-scoped keying and the no-scope bail-out.
- *
- * Story #4865 moved the digest into `lib/orchestration/ci-rerun-guard.js`
- * (the module that also owns the head-SHA discriminator) and gave it the
- * two fields the no-rerun guard adjudicates on: the PR head SHA and the
- * failing check-run identity (run id + run link).
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -81,7 +66,7 @@ describe('writeCiDigest', () => {
       assert.equal(digest.epicId, undefined, 'no Epic key on a Story digest');
       assert.equal(digest.failingCheck, 'test');
       assert.equal(digest.runId, '987654');
-      // An unflagged failure is recorded as required (Story #5876).
+      // An unflagged failure is recorded as required.
       assert.deepEqual(
         digest.allFailures,
         FAILURES.map((f) => ({ ...f, required: true })),
@@ -197,12 +182,10 @@ describe('writeCiDigest', () => {
 });
 
 /**
- * Story #5009 — the two default `gh` probes are the digest's own spawn sites,
- * migrated onto the shared `child-exec` surface. Every test above replaces
- * them wholesale with `checkRunFn` / `logTailFn`, so their real bodies had
- * never been executed: they entered the CRAP baseline at 0% coverage the
- * moment the file was rescored. These drive them through an injected child
- * runner instead — no `gh`, no network, and the argv is asserted.
+ * The two default `gh` probes are the digest's own spawn sites. Every test
+ * above replaces them wholesale with `checkRunFn` / `logTailFn`. These drive
+ * them through an injected child runner instead — no `gh`, no network, and
+ * the argv is asserted.
  */
 describe('the default gh probes (Story #5009)', () => {
   /** A `spawnSync`-shaped runner returning canned stdout per subcommand. */

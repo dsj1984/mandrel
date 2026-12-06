@@ -1,6 +1,4 @@
 /**
- * Regression test for Story #2573.
- *
  * `.agents/docs/agentrc-reference.json` is the exhaustive editor reference that
  * consumers copy-paste from. If any `delivery.quality.gates.<kind>.floors`
  * block declares an axis that does not exist in the kind's v2 rollup

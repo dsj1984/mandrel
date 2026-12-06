@@ -1,12 +1,8 @@
 /**
- * Story #4994 — contract tests over the `webServer`-tier prose.
+ * Contract tests over the `webServer`-tier prose.
  *
  * Both surfaces under test are executable in the only sense that matters: they
- * are the instructions an agent runs on when a browser tier fails. The defect
- * this Story fixed was entirely in the instructions — a delivery agent had no
- * documented way to exercise a Playwright `webServer` suite, and the CI-triage
- * rule offered no landing for a tier that genuinely cannot be run, so `flaky`
- * dead-ended into a fix-at-source route that requires reproduction.
+ * are the instructions an agent runs on when a browser tier fails.
  *
  * No code test can catch a regression in prose, so these pin the claims that
  * carry the behavior:
@@ -165,7 +161,7 @@ describe('ci-remediation defines the unreproducible-tier verdict (Story #4994, A
   });
 
   it('admits at most one rerun, and only for a filed environmental verdict', () => {
-    // Story #5343 — `unreproducible-tier` and `capacity` earn ONE rerun once
+    // `unreproducible-tier` and `capacity` earn ONE rerun once
     // `file-ci-gap.js` has recorded the verdict for the current head SHA.
     // What must not drift: the allowance being read as an open exemption.
     const text = read(CI_REMEDIATION);

@@ -5,21 +5,13 @@ import {
   getRunners,
 } from '../../.agents/scripts/lib/config/runners.js';
 
-// Post-reshape (Epic #1720 Story #1739) only `delivery.deliverRunner` and
-// `delivery.codeReview` are configurable via getRunners; `delivery.epicAudit`
-// was removed on v2 (Story-only delivery). Legacy `planRunner`,
-// `concurrency` and `decomposer` sub-blocks moved to framework-internal
-// constants. `storyMergeRetry` went with `push-epic-retry.js`: the v2
-// cutover deleted its only consumer (the bounded retry on the epic-branch
-// push), leaving a policy nothing could apply.
-
 describe('getRunners', () => {
   it('returns defaulted shape for null/undefined/empty config', () => {
     for (const input of [null, undefined, {}, { delivery: {} }]) {
       const r = getRunners(input);
       assert.equal(r.deliverRunner.concurrencyCap, 3);
       // The footprint guard defaults to enforce and stays there: it encodes
-      // delivery-time-only knowledge no depends_on edge carries (Story #5044).
+      // delivery-time-only knowledge no depends_on edge carries.
       assert.equal(r.deliverRunner.footprintGuard, 'enforce');
       assert.equal(r.decomposer, DEFAULT_DECOMPOSER);
       assert.equal(r.storyMergeRetry, undefined);

@@ -1,15 +1,13 @@
 /**
- * tests/scripts/plan-persist.chain-on-clean.test.js — the fast path
- * (Story #4741 AC-1/AC-2/AC-3; any plan since Story #5312): `runPersistChain`
+ * The fast path: `runPersistChain`
  * collapses the dry-run + persist operator round-trips into ONE invocation.
  *
  * The chain runs a write-free dry-run first; a plan that validates clean earns
  * the second, write pass — from the identical artifacts, so the persisted
  * output is byte-identical to what the dry-run gated. A validation failure
- * stops before any createIssue. The lite-route condition that used to gate
- * the chain went with the plan-side lite claim.
+ * stops before any createIssue.
  *
- * Story #5361 closes the two holes the collapse left: the caller reads the
+ * The caller reads the
  * second pass's envelope, so the first pass's `repairs[]` / `warnings[]` have
  * to survive onto it; and `--chain-on-clean`, the no-op alias the default
  * made redundant, is refused outright rather than accepted and ignored.
@@ -167,7 +165,6 @@ describe('runPersistChain — fast path (Story #4741, any plan since #5312)', ()
         }),
       });
 
-      // The write pass ran without a second operator round-trip.
       assert.deepEqual(result.chain, {
         attempted: true,
         persisted: true,
@@ -178,7 +175,7 @@ describe('runPersistChain — fast path (Story #4741, any plan since #5312)', ()
 
       // AC-2: every semantic step still ran on the dry-run pass and persist
       // wrote its bookkeeping (agent::ready + the story-plan-state comment).
-      // No route label rides the Story (Story #5312).
+      // No route label rides the Story.
       const issue = provider.issues.get(result.primaryStoryId);
       assert.ok(issue.labels.includes(TYPE_LABELS.STORY));
       assert.ok(issue.labels.includes(AGENT_LABELS.READY));
@@ -196,7 +193,6 @@ describe('runPersistChain — fast path (Story #4741, any plan since #5312)', ()
     const { config: cfgA, tempRoot: rootA } = isolatedConfig();
     const { config: cfgB, tempRoot: rootB } = isolatedConfig();
     try {
-      // Chained lite persist.
       const chained = fakeProvider();
       const chainedResult = await runPersistChain({
         config: cfgA,
@@ -206,7 +202,6 @@ describe('runPersistChain — fast path (Story #4741, any plan since #5312)', ()
         }),
       });
 
-      // Plain persist of the SAME artifacts (the operator's two-step baseline).
       const plain = fakeProvider();
       const plainResult = await runPersistChain({
         config: cfgB,
@@ -244,7 +239,6 @@ describe('runPersistChain — fast path (Story #4741, any plan since #5312)', ()
           }),
         /lack an inline acceptance contract/,
       );
-      // The real persist pass never ran — nothing was created.
       assert.equal(provider.issues.size, 0);
     } finally {
       rmSync(tempRoot, { recursive: true, force: true });
@@ -322,7 +316,6 @@ describe('AC-5: the chain does not swallow its own evidence (Story #5361)', () =
         result.warnings.some((w) => /repaired to/.test(w)),
         'the rendered repair line rides the envelope warnings[]',
       );
-      // And it is reported once, not twice.
       assert.equal(
         result.warnings.filter((w) => /repaired to/.test(w)).length,
         1,
@@ -368,10 +361,8 @@ describe('AC-4: one primary Story, whatever the authoring order (Story #5361)', 
       const consumerId = result.stories.find((s) => s.slug === 'consumer').id;
       assert.notEqual(blockerId, consumerId);
 
-      // The envelope: the dependency-order first Story.
       assert.equal(result.primaryStoryId, blockerId);
-      // Each Story's plan comment heading names that Story, not a sibling
-      // (Story #5517).
+      // Each Story's plan comment heading names that Story, not a sibling.
       for (const id of [blockerId, consumerId]) {
         const planComment = provider.comments.find(
           (c) => c.issueNumber === id && c.body.includes('story-plan-state'),
@@ -383,7 +374,6 @@ describe('AC-4: one primary Story, whatever the authoring order (Story #5361)', 
         );
       }
 
-      // The supersede comment on the unclaimed source id must name it too.
       const supersedeComment = provider.comments.find(
         (c) => c.issueNumber === sourceTicketId,
       );

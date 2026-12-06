@@ -1,15 +1,3 @@
-/**
- * bootstrap/branch-protection — Epic #1235 Story 5
- *
- * Covers:
- *   - Fresh-rule path: writes enforce_admins:true + zero-approval count
- *     without prompting.
- *   - In-target-state path: additive append of missing contexts, no HITL.
- *   - Divergent existing rule: HITL gate intercepts the proposed payload
- *     and aborts on decline (no write); applies on approval.
- *   - Opt-out + no-checks paths remain skipped.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { applyBranchProtection } from '../../.agents/scripts/lib/bootstrap/branch-protection.js';
@@ -197,8 +185,7 @@ describe('bootstrap/applyBranchProtection', () => {
     assert.match(result.reason, /403 Forbidden/);
   });
 
-  // -------------------------------------------------------------------------
-  // Story #2018 (Bug 3) — Empty-repo / missing-base-branch handling.
+  // Empty-repo / missing-base-branch handling.
   //
   // On a fresh repo with no commits, the base branch (`main`) hasn't been
   // pushed yet, so the protection PUT would 404 with a confusing transport
@@ -206,7 +193,6 @@ describe('bootstrap/applyBranchProtection', () => {
   // first and returns a clean `skipped (no-base-branch)` rather than
   // making operators discover the `enforce: false` opt-out by reading the
   // failure message.
-  // -------------------------------------------------------------------------
   it('Story #2018: missing base branch short-circuits with no-base-branch skip', async () => {
     const provider = makeProvider({ existing: null });
     provider.branchExists = async () => false;
@@ -257,7 +243,6 @@ describe('bootstrap/applyBranchProtection', () => {
     // adapters, older test fakes) must continue to work without the
     // existence probe.
     const provider = makeProvider({ existing: null });
-    // Do NOT attach branchExists.
     const result = await applyBranchProtection({
       provider,
       settings: { quality: { prGate: PR_GATE } },

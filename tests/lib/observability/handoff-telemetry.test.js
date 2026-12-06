@@ -1,5 +1,5 @@
 /**
- * Story #5970 — the story-handoff record: closed cause set, retry vs trace by
+ * the story-handoff record: closed cause set, retry vs trace by
  * status, no file path in details, an attempt counter read from the stream,
  * and a best-effort emitter.
  */

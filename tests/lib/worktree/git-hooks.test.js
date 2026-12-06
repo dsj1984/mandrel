@@ -1,5 +1,3 @@
-// tests/lib/worktree/git-hooks.test.js
-//
 // The `core.hooksPath` resolution matrix, driven through injected seams so no
 // case touches a real repository. The two halves matter equally: the skip
 // branches must stay silent no-ops (a consumer project without husky must not

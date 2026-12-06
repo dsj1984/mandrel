@@ -507,7 +507,6 @@ function graphqlPr(number, over = {}) {
   };
 }
 
-/** A `gh` facade that answers from fixtures and logs every request. */
 function fakeGh({
   prs = [],
   transport = 'graphql',

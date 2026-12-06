@@ -58,9 +58,6 @@ const REPO_ROOT = path.resolve(
   '..',
 );
 
-/**
- * Minimal in-memory provider. The guard only calls `postComment`.
- */
 function makeProvider() {
   const comments = [];
   let nextId = 1;
@@ -121,10 +118,6 @@ function fakeGit({
 
 function noop() {}
 
-// ---------------------------------------------------------------------------
-// parsePorcelainStatus — pure unit
-// ---------------------------------------------------------------------------
-
 describe('parsePorcelainStatus — pure unit', () => {
   it('returns empty array for empty input', () => {
     assert.deepEqual(parsePorcelainStatus(''), []);
@@ -156,7 +149,7 @@ describe('parsePorcelainStatus — pure unit', () => {
   it('keeps BOTH sides of a rename (origin first, then destination)', () => {
     // A stray main-checkout rename whose ORIGIN is in the Story's diff
     // set must intersect — collapsing to the destination only let that
-    // stray downgrade to proceed (Epic #4406 review finding).
+    // stray downgrade to proceed.
     const entries = parsePorcelainStatus('R  old.js -> new.js');
     assert.deepEqual(
       entries.map((e) => e.path),
@@ -180,10 +173,6 @@ describe('parsePorcelainStatus — pure unit', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// collectStrayTrackedPaths — pure unit
-// ---------------------------------------------------------------------------
-
 describe('collectStrayTrackedPaths — pure unit', () => {
   it('returns tracked-path changes only, sorted', () => {
     const entries = parsePorcelainStatus(' M src/z.js\nM  src/a.js');
@@ -204,10 +193,6 @@ describe('collectStrayTrackedPaths — pure unit', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// parseDiffNameOnly — pure unit
-// ---------------------------------------------------------------------------
-
 describe('parseDiffNameOnly — pure unit', () => {
   it('returns empty array for empty input', () => {
     assert.deepEqual(parseDiffNameOnly(''), []);
@@ -223,10 +208,6 @@ describe('parseDiffNameOnly — pure unit', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// intersectPaths — pure unit
-// ---------------------------------------------------------------------------
-
 describe('intersectPaths — pure unit', () => {
   it('returns the sorted shared paths', () => {
     assert.deepEqual(
@@ -240,18 +221,12 @@ describe('intersectPaths — pure unit', () => {
   });
 
   it('uses repo-relative path equality regardless of probe tree', () => {
-    // The same file edited in both trees must intersect even though the probes
-    // ran in different working directories.
     assert.deepEqual(
       intersectPaths(['.agents/scripts/foo.js'], ['.agents/scripts/foo.js']),
       ['.agents/scripts/foo.js'],
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// collectStoryDiffPaths — pure unit
-// ---------------------------------------------------------------------------
 
 describe('collectStoryDiffPaths — pure unit', () => {
   it('unions committed diff and uncommitted tracked changes, sorted', () => {
@@ -313,10 +288,6 @@ describe('collectStoryDiffPaths — pure unit', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// guardApplies — pure unit
-// ---------------------------------------------------------------------------
-
 describe('guardApplies — pure unit', () => {
   it('is false when no worktree exists', () => {
     assert.equal(guardApplies({ cwd: '/repo', worktreePath: null }), false);
@@ -336,10 +307,6 @@ describe('guardApplies — pure unit', () => {
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// formatWrongTreeFinding / formatWrongTreeDowngradeFinding — pure unit
-// ---------------------------------------------------------------------------
 
 describe('formatWrongTreeFinding — pure unit', () => {
   it('names each stray file and the story id', () => {
@@ -377,10 +344,6 @@ describe('formatWrongTreeDowngradeFinding — pure unit', () => {
     assert.doesNotMatch(body, /aborted/i);
   });
 });
-
-// ---------------------------------------------------------------------------
-// runWrongTreeGuardPhase — orchestration contract tests
-// ---------------------------------------------------------------------------
 
 describe('runWrongTreeGuardPhase — AC-1: aborts on overlap with the Story diff', () => {
   it('throws and posts a friction comment naming the stray files when a stray path is in the Story diff', async () => {
@@ -645,10 +608,6 @@ describe('runWrongTreeGuardPhase — fail-open on main-checkout probe error', ()
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-2: helper workflow doc states the path-based edit-tool scope requirement.
-// ---------------------------------------------------------------------------
-
 describe('AC-2: deliver-story doc clarifies path-based edit scope', () => {
   it('Step 0.5 instructs prefixing Edit/Write paths with the worktree root', () => {
     const docPath = path.join(
@@ -659,9 +618,7 @@ describe('AC-2: deliver-story doc clarifies path-based edit scope', () => {
       'deliver-story.md',
     );
     const doc = nodeFs.readFileSync(docPath, 'utf8');
-    // The doc must mention the path-based Edit/Write tools (not only Bash cwd).
     assert.match(doc, /Edit\/Write/);
-    // And it must say those paths are prefixed/scoped with the worktree root.
     assert.match(
       doc,
       /absolute worktree root|prefix[^\n]*workCwd|worktree root/i,

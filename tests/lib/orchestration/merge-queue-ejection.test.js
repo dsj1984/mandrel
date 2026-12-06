@@ -1,6 +1,4 @@
 /**
- * tests/lib/orchestration/merge-queue-ejection.test.js
- *
  * `readQueueEjection` reads the PR's last queue event and the `merge_group`
  * runs of its queue entries, then classifies the ejection as inherited (the
  * entry it was built on failed, or the run was cancelled with no job failing

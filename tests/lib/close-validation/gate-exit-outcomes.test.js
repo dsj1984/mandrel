@@ -1,5 +1,5 @@
 /**
- * Story #5471 — a close gate's exit code maps to what happened, not always to
+ * a close gate's exit code maps to what happened, not always to
  * "failed". `75` is an expired full-suite lock wait (nothing ran), `124` a
  * suite killed on timeout (no verdict), and anything else a real failure.
  * Each outcome logs its own line; only a real failure prints the gate's own
@@ -22,7 +22,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 const FAILING_TESTS_HINT =
   'Coverage capture failed — `npm run test:coverage` exited non-zero. Fix failing tests or coverage-threshold breaches, then re-run close.';
 
-/** A serial gate (coverage-capture) and a parallel one (lint). */
 const GATES = {
   serial: {
     name: 'coverage-capture',
@@ -91,7 +90,7 @@ for (const [partition, gate] of Object.entries(GATES)) {
   });
 }
 
-// Story #5959 — 77 is a suite gate's lost-workers signal; a non-suite gate's 77 stays generic.
+// 77 is a suite gate's lost-workers signal; a non-suite gate's 77 stays generic.
 describe('gate exit outcomes — exit 77 (host resources)', () => {
   const testGate = {
     name: 'test',
@@ -165,7 +164,6 @@ describe('gate exit outcomes — the close phase settles them', () => {
   });
 });
 
-// Story #5968 — a baselines gate's failure hint quotes the rows it printed.
 describe('gate exit outcomes — a baselines failure quotes its rows', () => {
   const ROWS = [
     '- crap: FAIL (breaches=0, regressions=1)',
@@ -377,7 +375,6 @@ process.stdout.write(JSON.stringify({ source: c.source, baseBranch: c.project.ba
     );
   }
 
-  /** A git work tree whose `.agentrc.json` names `baseBranch`. */
   function treeWith(baseBranch) {
     const dir = realpathSync.native(makeTempDir('mandrel-anchor-'));
     execFileSync('git', ['init', '-q'], { cwd: dir });

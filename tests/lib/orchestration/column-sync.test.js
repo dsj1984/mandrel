@@ -11,7 +11,7 @@ import {
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import { addIssueToBoard } from '../../../.agents/scripts/providers/github/board-add.js';
 
-// Story #4252 — ColumnSync now persists resolved board metadata to an
+// ColumnSync persists resolved board metadata to an
 // on-disk cache under the resolved `tempRoot`. Give every ColumnSync in this
 // suite an isolated, per-test tempRoot so that cache (a) never bleeds across
 // cases or test runs and (b) never writes into the repo's real `temp/`. The
@@ -27,11 +27,6 @@ afterEach(() => {
   if (_testTempDir) fs.rmSync(_testTempDir, { recursive: true, force: true });
 });
 
-/**
- * Construct a ColumnSync with the per-test isolated tempRoot config merged
- * in, so the disk cache is sandboxed. Tests pass the same `opts` they always
- * have; `config` is injected unless a test overrides it explicitly.
- */
 function makeSync(opts) {
   return new ColumnSync({ config: _testConfig, ...opts });
 }
@@ -50,12 +45,10 @@ describe('columnForLabels', () => {
   });
 
   it('done beats every other state; in-flight beats parking', () => {
-    // executing + blocked → In Progress (in-flight outranks On Hold)
     assert.equal(
       columnForLabels(['agent::executing', 'agent::blocked']),
       'In Progress',
     );
-    // executing + done → Done (terminal wins)
     assert.equal(columnForLabels(['agent::executing', 'agent::done']), 'Done');
     // ready + executing → In Progress (in-flight outranks parking at the
     // board level even though the label set retains both signals)
@@ -63,7 +56,6 @@ describe('columnForLabels', () => {
       columnForLabels(['agent::ready', 'agent::executing']),
       'In Progress',
     );
-    // done beats every parking-phase label
     assert.equal(columnForLabels(['agent::ready', 'agent::done']), 'Done');
   });
 
@@ -164,7 +156,7 @@ describe('ColumnSync.sync', () => {
   });
 
   it('pushes a directly-named column, skipping the label derivation', async () => {
-    // Story #5205 — a container Epic carries no `agent::*` label, so its
+    // A container Epic carries no `agent::*` label, so its
     // column cannot come from `columnForLabels`; the rollup derives it from
     // the Epic's children and names it here.
     const provider = providerWithProject();
@@ -302,7 +294,6 @@ describe('ColumnSync.sync', () => {
           };
         }
         if (query.includes('projectItems(first')) {
-          // The issue is on a different project, not 'PROJ'.
           return {
             repository: {
               issue: {
@@ -405,7 +396,6 @@ describe('ColumnSync.sync', () => {
     assert.equal(res.status, 'synced');
     assert.equal(res.column, 'Done');
 
-    // Confirm the cross-owner query was issued (not the viewer query)
     const metaCall = graphqlCalls.find((c) =>
       c.query.includes('user(login: $owner)'),
     );
@@ -442,7 +432,6 @@ describe('ColumnSync.sync', () => {
       repo: 'widgets',
       async graphql(query, vars) {
         graphqlCalls.push({ query, vars });
-        // org and user rungs miss for a viewer-owned board
         if (query.includes('organization(login: $owner)')) {
           return { organization: null };
         }
@@ -501,9 +490,6 @@ describe('ColumnSync.sync', () => {
   });
 
   it('resolves an organization-owned board via organization(login: $owner) (Story #4237)', async () => {
-    // The core bug: org-owned boards (github.owner is an org) previously
-    // failed with NOT_FOUND because there was no organization() resolution
-    // path. The resolver now tries organization(login:$owner) first.
     const graphqlCalls = [];
     const provider = {
       graphqlCalls,
@@ -564,7 +550,6 @@ describe('ColumnSync.sync', () => {
     assert.equal(orgCall.vars.owner, 'Beestera');
     assert.equal(orgCall.vars.number, 1);
 
-    // Org rung resolved → user/viewer rungs must NOT be probed.
     const userCall = graphqlCalls.find((c) =>
       c.query.includes('user(login: $owner)'),
     );
@@ -582,9 +567,6 @@ describe('ColumnSync.sync', () => {
   });
 
   it('falls from organization (NOT_FOUND) to user(login: $owner) for a user board (Story #4237)', async () => {
-    // A user-owned board where the owner login is not an org: the
-    // organization rung throws NOT_FOUND, and the resolver advances to the
-    // user rung rather than aborting.
     const graphqlCalls = [];
     const provider = {
       graphqlCalls,
@@ -740,15 +722,9 @@ describe('ColumnSync.readCurrentColumn (Story #2876)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5727 — a token without the `project` scope reports, never throws,
-// and warns once per process.
-// ---------------------------------------------------------------------------
-
 const SCOPE_ERROR =
   '[GitHubProvider] GraphQL errors: [{"type":"INSUFFICIENT_SCOPES","message":"Your token has not been granted the required scopes to execute this query."}]';
 
-/** Every board call fails on scope. */
 function scopeFailingProvider() {
   const calls = [];
   return {
@@ -874,11 +850,6 @@ describe('ColumnSync — insufficient project scope (Story #5727)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5794 — a cloud session whose proxy refuses GraphQL skips the board
-// as `graphql-blocked` and warns once per process.
-// ---------------------------------------------------------------------------
-
 function graphqlBlockedError() {
   return Object.assign(new Error('gh-exec: gh exited with code 1'), {
     stderr:
@@ -933,7 +904,7 @@ describe('ColumnSync — GraphQL refused by the cloud proxy (Story #5794)', () =
   });
 });
 
-// Story #5735 — the live path runs `gh api graphql`, so the refusal arrives
+// The live path runs `gh api graphql`, so the refusal arrives
 // as a gh-exec classified error: generic message, scope text in stderr.
 describe('ColumnSync — gh-exec scope refusal (Story #5735)', () => {
   const ghScopeError = () =>

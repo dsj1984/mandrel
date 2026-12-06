@@ -3,12 +3,6 @@ import { afterEach, describe, it } from 'node:test';
 import { clearBaselineCache } from '../.agents/scripts/lib/baseline-loader.js';
 import { loadMaintainabilityBaseline } from '../.agents/scripts/lib/baselines/kinds/maintainability.js';
 
-/**
- * Story #1120 — assert that check-maintainability reads its baseline at
- * `epic/<id>` HEAD via baseline-loader, not via a fs read of whatever
- * `baselines/maintainability.json` happens to be on the working tree.
- */
-
 describe('check-maintainability — --epic-ref (Story #1120)', () => {
   afterEach(() => {
     clearBaselineCache();
@@ -79,13 +73,4 @@ describe('check-maintainability — --epic-ref (Story #1120)', () => {
     assert.equal(warnings, 1, 'a warning must be logged on fallback');
     assert.deepEqual(out, { 'foo.js': 80 });
   });
-
-  // Story #2210 — the `buildDefaultGates` threading tests for the retired
-  // per-kind `check-maintainability` gate (and its `--epic-ref` argv) were
-  // removed alongside the in-process gate's deletion. The unified
-  // `check-baselines` gate is the only path; coverage for `check-baselines`
-  // gate registration lives in `tests/check-baselines-pre-merge-wiring.test.js`.
-  // The `loadMaintainabilityBaseline` contract above (epic-ref reads, fs
-  // fallback) is preserved because the per-kind module is still imported
-  // by the unified gate's projection helpers.
 });

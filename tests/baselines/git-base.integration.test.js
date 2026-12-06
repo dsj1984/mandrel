@@ -1,14 +1,8 @@
-// tests/baselines/git-base.integration.test.js
-//
 // Real-git acceptance leg for `readBaseFromGit`.
 //
 // This file is tagged `test:integration` (via the `*.integration.test.js`
 // glob in INTEGRATION_INCLUDE) so the fixture-setup cost does not tax the
 // quick-feedback loop. The unit-level mock tests live in git-base.test.js.
-//
-// The fixture is provided by tests/fixtures/git-fixture.js — one shared
-// helper optimizable in one place (`git init -q -b main`, inline `-c`
-// config flags, `commit.gpgsign=false`).
 
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
@@ -43,7 +37,6 @@ describe('readBaseFromGit — real git repo (integration)', () => {
         'second read must not grow cache',
       );
 
-      // Missing file at HEAD → null.
       const missing = readBaseFromGit('HEAD', 'no-such-file.json', {
         cwd: dir,
       });
@@ -53,7 +46,7 @@ describe('readBaseFromGit — real git repo (integration)', () => {
     }
   });
 
-  // Story #4914 / AC-9 — the leg that would have caught the defect
+  // The leg that would have caught the defect
   // originally. Every mock in the unit suite reports whatever shape it is
   // told to; only a real `git show` through a real pipe exercises the
   // spawnSync stdout ceiling. Pre-fix this read died with

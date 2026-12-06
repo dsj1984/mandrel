@@ -17,11 +17,7 @@
  *
  * Both parity suites drive the pool **explicitly**, via the
  * `serialThreshold` seam, rather than by materialising a fixture set larger
- * than the cutover. Story #5109 raised `POOL_SERIAL_THRESHOLD` from 8 to 256
- * against measured crossover data; a fixture count chosen to clear the old
- * cutover silently stopped exercising the pool the moment the number moved,
- * and the tests would have kept passing on the serial path while claiming to
- * cover the pooled one.
+ * than the cutover.
  *
  *   (c) concurrency resolution: `runOnPool` honours an explicit option, then
  *       `MANDREL_POOL_CONCURRENCY`, then the `node:test` clamp — asserted
@@ -102,10 +98,6 @@ function buildCoverageMap(files) {
   return coverage;
 }
 
-// ---------------------------------------------------------------------------
-// (a) byte-for-byte parity across fixture set
-// ---------------------------------------------------------------------------
-
 describe('cpu-pool — byte-for-byte parity with serial baseline', () => {
   let workDir;
   let originalCwd;
@@ -149,7 +141,6 @@ describe('cpu-pool — byte-for-byte parity with serial baseline', () => {
       serialThreshold: FORCE_POOL,
     });
 
-    // Same keys in the same order, same numeric values.
     assert.deepStrictEqual(
       Object.keys(fromPool),
       Object.keys(sortedReference),
@@ -192,7 +183,6 @@ describe('cpu-pool — byte-for-byte parity with serial baseline', () => {
       'rows must be sorted by file path post-pool',
     );
 
-    // Every row's shape matches what the pre-pool serial loop produced.
     for (const row of result.rows) {
       assert.match(row.file, /^g\d+\.js$/);
       assert.match(row.method, /^g\d+$/);
@@ -203,10 +193,6 @@ describe('cpu-pool — byte-for-byte parity with serial baseline', () => {
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// (b) parse-error isolation — one bad file does not fail the whole run
-// ---------------------------------------------------------------------------
 
 describe('cpu-pool — parse-error isolation', () => {
   let workDir;
@@ -286,10 +272,6 @@ describe('cpu-pool — parse-error isolation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// (c) cpu-pool primitive — small smoke around runOnPool itself
-// ---------------------------------------------------------------------------
-
 describe('runOnPool — primitive contract', () => {
   it('preserves input order in the returned results array', async () => {
     // Inline worker — squares its input. Use data: URL so the test
@@ -339,11 +321,6 @@ describe('runOnPool — primitive contract', () => {
     assert.strictEqual(results[2], 'C');
   });
 });
-
-// ---------------------------------------------------------------------------
-// (d) injected workerFactory — drive scheduling / ordering / exit-race
-//     branches in-process with a synchronous fake handle, no real thread.
-// ---------------------------------------------------------------------------
 
 /**
  * EventEmitter-shaped fake worker handle. It satisfies the subset of the
@@ -416,12 +393,10 @@ describe('runOnPool — injected workerFactory', () => {
       workerFactory: factory,
     });
 
-    // Results land at their source index regardless of dispatch race.
     assert.deepStrictEqual(
       results,
       items.map((n) => n * n),
     );
-    // concurrency=3 → exactly three handles were built and each was reaped.
     assert.strictEqual(built.length, 3);
     for (const w of built) {
       assert.ok(w.terminated, 'every worker handle must be terminated');
@@ -564,7 +539,7 @@ describe('runOnPool — injected workerFactory', () => {
 
 // ---------------------------------------------------------------------------
 // (e) concurrency resolution — explicit option, then MANDREL_POOL_CONCURRENCY,
-//     then the node:test clamp, then availableParallelism (Story #5109).
+//     then the node:test clamp, then availableParallelism.
 //
 // The resolver is module-private, so the contract is asserted where it is
 // observable: how many worker handles the pool actually builds. The fake
@@ -573,7 +548,6 @@ describe('runOnPool — injected workerFactory', () => {
 // ---------------------------------------------------------------------------
 
 describe('runOnPool — concurrency resolution', () => {
-  /** Run `items` through the pool, returning how many handles were built. */
   async function countWorkers(items, opts = {}) {
     let built = 0;
     const factory = () => {

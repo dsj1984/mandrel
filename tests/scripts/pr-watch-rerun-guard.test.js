@@ -1,10 +1,6 @@
 /**
- * pr-watch-rerun-guard.test.js — Story #4865.
- *
  * `rules/ci-remediation.md` § Verifier forbids re-running a failed job to
- * reach green, and until this Story nothing enforced it: a red check wrote
- * a digest nobody read, and native auto-merge stayed armed, so a rerun-green
- * merged silently.
+ * reach green.
  *
  * The enforcement point is `pr-watch-with-update.js`, and it acts on the
  * FIRST RED — GitHub's auto-merge fires server-side and races any post-green
@@ -93,7 +89,6 @@ function seedDigest(tempRoot, storyId, digest) {
   return file;
 }
 
-/** Read a seeded digest back off disk. */
 function readDigest(tempRoot, storyId) {
   return JSON.parse(
     readFileSync(
@@ -103,7 +98,6 @@ function readDigest(tempRoot, storyId) {
   );
 }
 
-/** Baseline watch options: red or green checks, everything else stubbed. */
 function watchOpts({ checks, tempRoot, storyId, rec, ...rest }) {
   return {
     prNumber: 4865,
@@ -270,7 +264,7 @@ describe('no-rerun guard — green path (AC-3, AC-4, AC-5)', () => {
       assert.equal(code, 1, 'a rerun-green must NOT exit 0');
       assert.equal(reArmed, 0, 'a rerun-green never re-arms auto-merge');
       assert.equal(blocks.length, 1);
-      // Story #5300 — the block names the filing MECHANISM, not a label to
+      // The block names the filing MECHANISM, not a label to
       // hand-type into `gh issue create`.
       assert.match(blocks[0].body, /file-ci-gap\.js/);
       assert.match(blocks[0].body, /runs\/5150/, 'the run link is carried');
@@ -509,10 +503,9 @@ describe('ci-rerun-guard units', () => {
 });
 
 /**
- * Story #5343 — the one rerun a recorded verdict buys. `capacity` and
+ * The one rerun a recorded verdict buys. `capacity` and
  * `unreproducible-tier` name proven *environmental* failures, so no commit on
- * the branch can move the head SHA to clear them; the no-rerun rule stranded
- * those deliveries until a human intervened. The allowance is earned by the
+ * the branch can move the head SHA to clear them. The allowance is earned by the
  * FILING, not by the claim, and it is spent the moment it is honoured.
  */
 describe('one rerun after a recorded verdict (Story #5343)', () => {
@@ -816,7 +809,7 @@ describe('blockStoryDelivery — the escalation the red path takes', () => {
 });
 
 /**
- * Story #5793 — with GraphQL blocked the guard's `gh` reads go over REST:
+ * With GraphQL blocked the guard's `gh` reads go over REST:
  * `gh pr view` / `gh pr checks` need GraphQL, so neither is spawned.
  */
 describe('ci-rerun-guard over the REST transport (Story #5793)', () => {

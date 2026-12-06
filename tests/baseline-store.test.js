@@ -11,15 +11,6 @@ import {
 } from '../.agents/scripts/lib/gates/baseline-store.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
-/**
- * Story #1476 — pure-I/O baseline store. Covers the four behaviours each
- * gate previously re-implemented:
- *   1. Epic-ref read takes precedence; fallback to working-tree on failure.
- *   2. No-epicRef path delegates straight to the working-tree reader.
- *   3. Atomic write via temp file + rename.
- *   4. Malformed JSON / missing-file errors are explicit, not swallowed.
- */
-
 let tmpRoot;
 
 beforeEach(() => {

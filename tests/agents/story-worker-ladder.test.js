@@ -1,7 +1,4 @@
 /**
- * tests/agents/story-worker-ladder.test.js — the worker's
- * smallest-complete-change ladder (Story #5762).
- *
  * The quality ratchets bite after code exists; this section is the brake
  * before it is written. Pins stay loose — heading placement, rung order by
  * keyword, the `shortcut:` comment form, the never-cut terms — so a rewrite

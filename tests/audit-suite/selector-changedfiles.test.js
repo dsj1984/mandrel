@@ -1,11 +1,4 @@
 /**
- * tests/audit-suite/selector-changedfiles.test.js
- *
- * Contract test for Story #2597 / Task #2602: `selectAudits` must surface
- * the raw `changedFiles` array (not just the count) on its returned
- * `context` so downstream Epic-mode callers (e.g. `epic-audit`) can pass
- * the list through as the `{{changedFiles}}` substitution value.
- *
  * Invariant: `context.changedFilesCount === context.changedFiles.length`
  * — the existing count field is the cardinality of the new array, not an
  * independent computation.
@@ -113,7 +106,6 @@ test('selector: headRef pins the diff to the requested ref (Story #3362)', async
     injectedGitSpawn: fakeGitSpawn,
   });
 
-  // The diff range must terminate at the requested ref, not HEAD.
   const diffCall = seen.find((a) => a[0] === 'diff');
   assert.equal(diffCall[2], `main...${epicRef}`);
   assert.equal(result.context.resolvedRef, epicRef);
@@ -160,7 +152,6 @@ test('selector: default headRef (HEAD) skips the rev-parse probe and diffs HEAD'
     injectedGitSpawn: fakeGitSpawn,
   });
 
-  // No rev-parse probe for the default path; the diff terminates at HEAD.
   assert.ok(!seen.some((a) => a[0] === 'rev-parse'));
   const diffCall = seen.find((a) => a[0] === 'diff');
   assert.equal(diffCall[2], 'main...HEAD');
@@ -168,7 +159,7 @@ test('selector: default headRef (HEAD) skips the rev-parse probe and diffs HEAD'
 });
 
 /**
- * Story #4571 — the injected-`changedFiles` seam.
+ * The injected-`changedFiles` seam.
  *
  * `selectAudits` derived its own change set from `git diff baseBranch...headRef`
  * in `process.cwd()`. The plan-run epilogue calls it from the main checkout

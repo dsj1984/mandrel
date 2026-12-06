@@ -1,6 +1,4 @@
 /**
- * tests/plan-run-label-reap.test.js — Story #5189.
- *
  * The cohort label's end of life: one decision engine
  * (`lib/orchestration/plan-run-labels/reap.js`), two surfaces (the per-Story
  * close tail and `prune-plan-run-labels.js`), and the two provider ports both
@@ -97,9 +95,6 @@ function makeProvider({
   };
 }
 
-// ---------------------------------------------------------------------------
-// AC-1 — the decision, on all three cohort shapes
-// ---------------------------------------------------------------------------
 describe('cohort-label decision (AC-1)', () => {
   const provider = makeProvider({
     issuesByLabel: {
@@ -174,9 +169,6 @@ describe('cohort-label decision (AC-1)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-2 — a zero-issue label survives a default sweep
-// ---------------------------------------------------------------------------
 describe('unreferenced cohort labels (AC-2)', () => {
   it('does not delete a zero-issue label on a default run', async () => {
     const provider = makeProvider({
@@ -241,9 +233,6 @@ describe('unreferenced cohort labels (AC-2)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-3 — the close-path reap
-// ---------------------------------------------------------------------------
 describe('per-Story reap on close (AC-3)', () => {
   it('deletes the cohort label when the closing Story was its last open member', async () => {
     const provider = makeProvider({
@@ -288,9 +277,6 @@ describe('per-Story reap on close (AC-3)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-4 — the close-path reap is best-effort
-// ---------------------------------------------------------------------------
 describe('close-path reap never fails the close (AC-4)', () => {
   /**
    * Run the real `runPostLandTail` with every step other than the reap stubbed
@@ -384,9 +370,6 @@ describe('close-path reap never fails the close (AC-4)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-5 / AC-6 — the manual sweep CLI
-// ---------------------------------------------------------------------------
 describe('prune-plan-run-labels CLI (AC-5, AC-6)', () => {
   /** Drive the CLI's real argv parsing / rendering / exit code over a stub. */
   async function invoke(argv, provider) {
@@ -520,9 +503,6 @@ describe('prune-plan-run-labels CLI (AC-5, AC-6)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-7 — the usage block
-// ---------------------------------------------------------------------------
 describe('prune-plan-run-labels --help (AC-7)', () => {
   it('prints the invocation and every flag, and performs no work', () => {
     const stdout = execFileSync(process.execPath, [CLI, '--help'], {
@@ -545,9 +525,6 @@ describe('prune-plan-run-labels --help (AC-7)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// AC-8 — the provider ports
-// ---------------------------------------------------------------------------
 describe('label listing and delete ports (AC-8)', () => {
   /**
    * A `gh` facade stub that serves `per_page`-sized pages, so a fixture larger
@@ -571,8 +548,8 @@ describe('label listing and delete ports (AC-8)', () => {
   }
 
   it('lists every cohort label across more labels than one page holds', async () => {
-    // 313 labels, 235 of them cohort labels — the measured pile that motivated
-    // this Story, and more than the 100-per-page REST default.
+    // 313 labels, 235 of them cohort labels — more than the 100-per-page REST
+    // default.
     const cohort = Array.from(
       { length: 235 },
       (_, i) => `${PLAN_RUN_LABEL_PREFIX}${String(i).padStart(8, '0')}`,

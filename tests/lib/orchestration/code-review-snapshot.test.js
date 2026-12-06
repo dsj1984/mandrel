@@ -1,7 +1,7 @@
 /**
  * Contract test for `runCodeReview` rendering of a seeded `Finding[]`.
  *
- * Story #2831 (Epic #2815) — pins the structured-comment body emitted
+ * Pins the structured-comment body emitted
  * for a known set of findings to a committed fixture so the renderer
  * cannot drift under refactor.
  */

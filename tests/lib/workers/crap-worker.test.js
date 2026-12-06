@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 
 import { handleCrapWorkerMessage } from '../../../.agents/scripts/lib/workers/crap-worker.js';
 
-// Coverage is now pre-resolved on the host and attached as item.coverageEntry.
 const STUB_ENTRY = { fnMap: {}, statementMap: {}, s: {} };
 
 const okItem = {
@@ -154,7 +153,7 @@ describe('handleCrapWorkerMessage — failure isolation', () => {
   });
 
   it('calculateCrap returns UNSCORABLE (null) → rows=null, not an empty scored file', () => {
-    // Story #5311: the kernel signals an unparseable source with `null`. This
+    // The kernel signals an unparseable source with `null`. This
     // branch is the whole reason the drop path exists — collapsing it into
     // `rows: []` reported the file as scored-with-no-methods and took its
     // baseline rows with it, silently.
@@ -210,7 +209,7 @@ describe('handleCrapWorkerMessage — success rows', () => {
   });
 
   it('scores unresolved methods at 0% when requireCoverage is false', () => {
-    // Story #4775 (AC-5): the flag means "score it anyway". Dropping the
+    // The flag means "score it anyway". Dropping the
     // method individually made it a no-op for baseline population.
     const out = handleCrapWorkerMessage(
       { item: { ...okItem, requireCoverage: false } },

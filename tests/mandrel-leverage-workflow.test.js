@@ -1,5 +1,5 @@
 /**
- * /mandrel-leverage workflow contract (Story #5839).
+ * /mandrel-leverage workflow contract.
  *
  * A structural assertion over the authored workflow source and the generated
  * workflows catalog — it does not execute the workflow (that is the host

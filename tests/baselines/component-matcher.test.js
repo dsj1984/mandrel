@@ -2,17 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { componentMatches } from '../../.agents/scripts/lib/baselines/component-matcher.js';
 
-// ---------------------------------------------------------------------------
-// component-matcher.test.js — pin the shared componentMatches predicate
-// extracted in Story #2464. Six baseline-kind modules previously shipped
-// byte-equivalent copies of this function. The contract is:
+// The contract is:
 //
 //   (a) nullish or shape-invalid components never match
 //   (b) exact-equal paths/routes match
 //   (c) directory-prefix-with-slash matches
 //   (d) bare prefix without a trailing slash does NOT match (avoids
 //       `lib` matching `library/foo.js`)
-// ---------------------------------------------------------------------------
 
 describe('componentMatches()', () => {
   describe('null and invalid components', () => {

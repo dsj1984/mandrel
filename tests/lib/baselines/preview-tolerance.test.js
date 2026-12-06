@@ -9,17 +9,13 @@ import {
 
 // The preview gate must use the SAME maintainability tolerance the
 // authoritative `check-baselines` gate uses (the resolved
-// `quality.maintainability.tolerance` scalar). Previously the preview ignored
-// it and hardcoded the default, so a project that raised its tolerance still
-// saw the local pre-commit/pre-push gate flag sub-tolerance drops that CI
-// accepted.
+// `quality.maintainability.tolerance` scalar).
 
 test('resolvePreviewTolerance: prefers an explicit override', () => {
   assert.equal(resolvePreviewTolerance({ explicit: 3, configured: 12 }), 3);
 });
 
 test('resolvePreviewTolerance: falls back to the configured tolerance', () => {
-  // The case this fix exists for: configured 12 must win over the default.
   assert.equal(resolvePreviewTolerance({ explicit: null, configured: 12 }), 12);
   assert.equal(resolvePreviewTolerance({ configured: 12 }), 12);
 });
@@ -41,7 +37,7 @@ test('resolvePreviewTolerance: ignores non-finite or negative-sentinel inputs', 
   assert.equal(resolvePreviewTolerance({ configured: 0 }), 0);
 });
 
-// Story #4731 (AC-3) — the quality-preview CRAP regression compare
+// The quality-preview CRAP regression compare
 // (`compareCrap`, fed the configured crap tolerance by `runCrapPreview`)
 // must honor that tolerance rather than failing on any positive delta: a
 // positive delta at or under tolerance yields no violation, an over-tolerance
@@ -77,7 +73,6 @@ test('compareCrap: a positive delta at or under the configured tolerance is not 
   );
   assert.equal(atTolerance.violations.length, 0);
 
-  // Delta = +0.3, under tolerance → also demoted.
   const underTolerance = compareCrap({
     currentRows: [crapRow({ crap: 10.3 })],
     baselineRows: [
@@ -95,7 +90,6 @@ test('compareCrap: a positive delta at or under the configured tolerance is not 
 
 test('compareCrap: a positive delta over the configured tolerance still fails', () => {
   const tolerance = 0.5;
-  // Delta = +0.6, over tolerance → regression preserved.
   const overTolerance = compareCrap({
     currentRows: [crapRow({ crap: 10.6 })],
     baselineRows: [

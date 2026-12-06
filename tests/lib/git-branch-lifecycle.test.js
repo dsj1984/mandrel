@@ -139,7 +139,6 @@ describe('branchExistsViaTrackingRef', () => {
   it('returns true when refs/remotes/origin/<branch> exists (status 0)', () => {
     const r = installScriptedRunner([OK()]);
     assert.equal(branchExistsViaTrackingRef('feat-x', '/cwd'), true);
-    // Verify the correct ref path is passed — no ls-remote, no network call
     assert.deepEqual(r.calls[0], [
       'rev-parse',
       '--verify',
@@ -163,7 +162,6 @@ describe('branchExistsViaTrackingRef', () => {
     const r = installScriptedRunner([OK()]);
     branchExistsViaTrackingRef('epic/42', '/cwd');
     assert.equal(r.calls[0][0], 'rev-parse');
-    // ls-remote would have 'ls-remote' as the first arg — assert it does not
     assert.notEqual(r.calls[0][0], 'ls-remote');
   });
 });
@@ -222,16 +220,6 @@ describe('checkoutStoryBranch', () => {
   });
 });
 
-/**
- * `seedStoryBranchRef` scored CRAP 123.8, the worst method in
- * the repo: the single-homed story-branch seed switch that every `/mandrel-deliver`
- * run goes through had no test at all.
- *
- * Its git seams are supplied through the function's own parameters — plain
- * stubs, never a module mock (`docs/patterns.md` seam rules 3 and 5) —
- * and the defaults-bind-to-cwd contract (rule 1) is proven against a real
- * throwaway repository rather than by mocking.
- */
 describe('classifyBranchSeed', () => {
   it('maps the (local, remote) presence matrix onto the three actions', () => {
     assert.equal(

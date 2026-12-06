@@ -106,7 +106,6 @@ export function deriveWorkflowInvokedScripts() {
 
 const ADOPTION_SET = deriveWorkflowInvokedScripts();
 
-/** `git status --porcelain`, as a set of path entries. */
 function worktreeStatus() {
   const status = spawnSync('git', ['status', '--porcelain'], {
     cwd: REPO_ROOT,
@@ -141,9 +140,6 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /**
  * Entries dirty now that were not dirty at module load, re-read until they
  * clear or the settle budget expires.
- *
- * @param {string[]} before Reading taken before the help runs.
- * @returns {Promise<string[]>}
  */
 async function settledNewlyDirty(before) {
   const baseline = new Set(before);
@@ -274,7 +270,6 @@ const MUTATING_UPDATERS = [
   'update-maintainability-baseline.js',
 ];
 
-/** `{ relPath: sha-ish content }` for every committed baseline file. */
 function snapshotBaselines() {
   const dir = path.join(REPO_ROOT, 'baselines');
   const snapshot = {};
@@ -363,7 +358,6 @@ describe('baseline updaters answer --help without writing a baseline', () => {
  * #4750 removed.
  */
 
-/** Every top-level CLI that declares a usage descriptor. */
 function scriptsWithUsageDescriptor() {
   return fs
     .readdirSync(SCRIPTS_DIR, { withFileTypes: true })
@@ -414,7 +408,6 @@ function localModuleGraph(entry) {
   return [...seen];
 }
 
-/** The `--no-*` rows a script's own `--help` advertises. */
 function advertisedNegationFlags(script) {
   const result = spawnSync(
     process.execPath,
@@ -459,7 +452,7 @@ describe('advertised --no-* flags are honoured by their parser', () => {
         .join('\n');
       const allowsNegative = /\ballowNegative\b/.test(source);
       for (const flag of flags) {
-        const key = flag.slice(2); // `--no-escalate` -> `no-escalate`
+        const key = flag.slice(2);
         const declaresKey = new RegExp(`['"\`]${key}['"\`]`).test(source);
         assert.ok(
           declaresKey || allowsNegative,

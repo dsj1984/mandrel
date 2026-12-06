@@ -1,11 +1,3 @@
-/**
- * Story #1848 — Sibling test for the extracted `ticketing/reads`
- * sub-module. Exercises the read-side surface (validators, marker,
- * `findStructuredComment`) directly against the new path so the
- * verb-family split is contractually pinned independent of the
- * facade re-export.
- */
-
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import {
@@ -46,14 +38,9 @@ describe('ticketing/reads — constants and validators', () => {
     assert.equal(STATE_LABELS.READY, 'agent::ready');
     assert.equal(STATE_LABELS.EXECUTING, 'agent::executing');
     assert.equal(STATE_LABELS.DONE, 'agent::done');
-    // Story #2004 — BLOCKED joined the canonical enum so the HITL pause
-    // contract (.agents/instructions.md §1.J) is reachable via the state
-    // mutator. ALL_STATES.sort() is asserted alphabetically so the
+    // ALL_STATES.sort() is asserted alphabetically so the
     // expected array order is insensitive to the source enum order.
     assert.equal(STATE_LABELS.BLOCKED, 'agent::blocked');
-    // Story #2144 — CLOSING joined the enum so the intermediate
-    // story-close state (between executing and done) is reachable via
-    // the canonical state mutator.
     assert.equal(STATE_LABELS.CLOSING, 'agent::closing');
     assert.deepEqual(ALL_STATES.slice().sort(), [
       'agent::blocked',
@@ -77,11 +64,6 @@ describe('ticketing/reads — constants and validators', () => {
     }
   });
 
-  // Story #5367 — `story-init` and `model-attribution` joined the retired
-  // set: neither has had a writer for releases (the init receipt is read off
-  // disk, and the attribution writer went with the per-Task progress writer),
-  // and the modules that read attribution back are deleted. Pin the removal on
-  // the same rule as #4545 below.
   it('STRUCTURED_COMMENT_TYPES excludes the reader-less types (Story #5367)', () => {
     for (const t of ['story-init', 'model-attribution']) {
       assert.equal(
@@ -97,9 +79,7 @@ describe('ticketing/reads — constants and validators', () => {
     }
   });
 
-  // Story #4545 — `story-run-progress`, `story-perf-summary` and
-  // `epic-perf-report` were retired along with story-run-progress-writer.js,
-  // their only producer. Pin the removal: a stale reader that still posts one
+  // Pin the removal: a stale reader that still posts one
   // of these must fail validation rather than write an unreadable marker.
   it('STRUCTURED_COMMENT_TYPES excludes the retired writer-less types (Story #4545)', () => {
     for (const t of [
@@ -138,11 +118,6 @@ describe('ticketing/reads — constants and validators', () => {
     assert.doesNotThrow(() => assertValidStructuredCommentType('friction'));
   });
 
-  // Story #4412 — the `audit-results` structured-comment marker is retired.
-  // The standalone Phase 4 lens walk folded into the Phase 5 code-review
-  // pass, whose single `verification-results` comment carries the Epic-close
-  // lens findings. The former producer (`helpers/epic-audit.md` Step 4) is
-  // gone, so the marker is no longer a valid structured-comment type.
   it('isValidStructuredCommentType rejects the retired audit-results marker', () => {
     assert.equal(isValidStructuredCommentType('audit-results'), false);
     assert.throws(
@@ -297,7 +272,6 @@ describe('ticketing/reads — per-ticketId raw-comments cache (Story #2465)', ()
     _resetStructuredCommentCache(provider);
     _resetRawCommentsCache(provider);
 
-    // Seed the raw cache.
     await findStructuredComment(provider, 7, 'friction');
     const cache = getProviderRawCommentsCache(provider);
     assert.ok(cache.has(7), 'raw cache should be seeded after first lookup');
@@ -315,7 +289,6 @@ describe('ticketing/reads — per-ticketId raw-comments cache (Story #2465)', ()
     _resetStructuredCommentCache(provider);
     _resetRawCommentsCache(provider);
 
-    // Seed the raw cache via a finder that returns null.
     await findStructuredComment(provider, 9, 'progress');
     const cache = getProviderRawCommentsCache(provider);
     assert.ok(cache.has(9), 'raw cache seeded with empty array');
@@ -329,14 +302,13 @@ describe('ticketing/reads — per-ticketId raw-comments cache (Story #2465)', ()
   });
 
   it('invalidateRawCommentsCache is a no-op for unknown providers and missing entries', () => {
-    // Should not throw or mutate when called with non-provider input.
     invalidateRawCommentsCache(null, 1);
     invalidateRawCommentsCache({}, 1);
     invalidateRawCommentsCache('not-an-object', 1);
   });
 });
 
-// Story #3097 (Wave-0 additive, Epic #3078 Strategy B) — Storyless
+// Storyless
 // snapshot helper. The 2-tier hierarchy is Epic → Story (no Feature or
 // Task children), so reading a Story snapshot must surface a
 // well-formed object with `subTickets: []` instead of throwing.
@@ -356,7 +328,6 @@ describe('ticketing/reads — buildStorylessTicketSnapshot (Story #3097)', () =>
     const snapshot = buildStorylessTicketSnapshot(ticket);
     assert.equal(snapshot.id, 7);
     assert.deepEqual(snapshot.subTickets, []);
-    // Source fields preserved.
     assert.equal(snapshot.body, 'Story body');
     assert.equal(snapshot.state, 'open');
     assert.deepEqual(snapshot.labels, ['type::story', 'agent::ready']);

@@ -16,7 +16,6 @@ describe('loadEnv', () => {
 
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
-    // Clean up any env vars we set
     for (const key of testKeys) {
       delete process.env[key];
     }
@@ -119,7 +118,6 @@ describe('loadEnv', () => {
   });
 
   it('does nothing when .env is missing', () => {
-    // No .env file in tmpDir
     assert.doesNotThrow(() => loadEnv(tmpDir));
   });
 

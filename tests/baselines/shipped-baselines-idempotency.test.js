@@ -44,11 +44,6 @@ import { execFileCapture } from '../../.agents/scripts/lib/child-exec.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-// Story #4923 — `baselines/lint.json` left this list because it left the
-// repository: it was a zero-row, all-zero-rollup placeholder with no producer
-// here, and a round-trip contract over an empty envelope pins nothing.
-// `duplication` takes its slot — a real committed baseline that was not
-// covered before.
 const SHIPPED = [
   { kind: 'coverage', file: 'baselines/coverage.json' },
   { kind: 'crap', file: 'baselines/crap.json' },

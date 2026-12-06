@@ -1,35 +1,17 @@
 /**
- * diagnose-friction.test.js — v5 / Epic #1030 Story #1042 Tests
- *
  * Tests the diagnose-friction.js script, which wraps commands and on
  * failure appends a structured `friction` signal to the per-Story
  * `temp/run-<eid>/stories/story-<sid>/signals.ndjson` stream via
  * `signals-writer.appendSignal`.
  *
- * Story #1042 cut the GitHub-comment side: there is no longer a
- * `postStructuredComment` call on the failure path. These tests verify:
- *   - The CLI contract (usage, exit-code passthrough, diagnostic banner).
- *   - On failure with `--story` + `--epic`, a `friction` signal is
- *     appended to the NDJSON stream with the expected `kind`/`category`/
- *     `source`/`details` payload shape.
- *   - The script never creates a local friction log file (v5 SSOT).
- *   - When story/epic context is unresolved, the script logs and skips the
- *     write (best-effort observability — never halt the runner).
+ * ## Why these spawns stay
  *
- * ## Why these spawns stay (Story #5111)
- *
- * Story #5111 converted the CLI suites that were paying a `node` cold start
- * to observe something their exported entry point already returns. This one is
- * not that. `diagnose-friction.js` is an *interceptor*: its subject is a child
+ * `diagnose-friction.js` is an *interceptor*: its subject is a child
  * process, and what these cases assert is what only a real process can produce
  * — an exit code passed through unchanged, the SIGTERM a `spawnSync` timeout
  * sends, an ENOENT from a binary that is not there, a >10 MiB stdout that must
  * complete, a >64 MiB stdout that overruns the wrapper ceiling, and stdout
  * drained through a pipe.
- *
- * Converting these would mean deleting the assertions the file exists for,
- * which is exactly what the Story's non-goals forbid. They are the sanctioned
- * exception, not an oversight.
  */
 
 import assert from 'node:assert/strict';
@@ -70,7 +52,7 @@ function runScript(extraArgs, extraEnv = {}, spawnOverrides = {}) {
       ...process.env,
       GITHUB_TOKEN: 'fake-token-for-test',
       NO_NETWORK: '1',
-      // Story #4696: pin the writer's scratch tempRoot at this test's own
+      // pin the writer's scratch tempRoot at this test's own
       // tmpRoot so the spawned CLI lands its signal at
       // `<tmpRoot>/temp/run-<eid>/…` (where the assertions read), instead of
       // the shared per-process scratch dir the test bootstrap otherwise
@@ -81,10 +63,6 @@ function runScript(extraArgs, extraEnv = {}, spawnOverrides = {}) {
   });
 }
 
-/**
- * Read the single friction record the CLI appended for the story/epic pair the
- * tests below use, asserting the stream holds exactly one line.
- */
 function readSignal(epicId = 1030, storyId = 1042) {
   const ndjsonPath = path.join(
     tmpRoot,
@@ -171,7 +149,6 @@ describe('diagnose-friction.js — piped output past 64 KiB (Story #5686)', () =
 });
 
 describe('diagnose-friction.js — quoted-command usage error (Story #4915)', () => {
-  /** Where a signal for the story/epic pair used below would land. */
   function ledgerPath(epicId = 1030, storyId = 1042) {
     return path.join(
       tmpRoot,
@@ -184,7 +161,7 @@ describe('diagnose-friction.js — quoted-command usage error (Story #4915)', ()
   }
 
   it('refuses a whole command passed as one quoted argument, naming the mistake', () => {
-    // AC-2: `cmdArgs.length === 1` with whitespace inside can only be a caller
+    // `cmdArgs.length === 1` with whitespace inside can only be a caller
     // that quoted the command; the interceptor spawns argv words with no shell,
     // so the string could never be an executable name.
     const result = runScript([
@@ -216,7 +193,7 @@ describe('diagnose-friction.js — quoted-command usage error (Story #4915)', ()
   });
 
   it('appends no ledger row for the quoting mistake', () => {
-    // AC-2: recording it would discard the friction the caller meant to log and
+    // recording it would discard the friction the caller meant to log and
     // eventually auto-file a framework-gap ticket about the interceptor itself.
     runScript(['--story', '1042', '--epic', '1030', '--cmd', 'npm run lint']);
     assert.equal(
@@ -227,7 +204,7 @@ describe('diagnose-friction.js — quoted-command usage error (Story #4915)', ()
   });
 
   it('still records a genuinely missing executable as spawn-failure friction', () => {
-    // AC-3: the missing binary and the quoted misuse are indistinguishable from
+    // the missing binary and the quoted misuse are indistinguishable from
     // the spawnSync result (both `status: null` + ENOENT). This pins that the
     // discrimination happens on `cmdArgs`, so real missing-tool friction lives.
     const result = runScript([
@@ -354,7 +331,6 @@ describe('diagnose-friction.js — appends friction signal to NDJSON', () => {
         stderr.includes('story/epic context unresolved'),
       'Should log a skip message when context is unresolved',
     );
-    // No NDJSON file should be created at all
     assert.throws(
       () =>
         readFileSync(
@@ -373,8 +349,8 @@ describe('diagnose-friction.js — appends friction signal to NDJSON', () => {
   });
 
   it('records an ordinary non-zero exit exactly as before signal handling (Story #4851 regression pin)', () => {
-    // AC-6: a child that exits normally with a non-zero status must keep its
-    // pre-#4851 category, preview, remediation text and exit code — the signal
+    // a child that exits normally with a non-zero status must keep its
+    // category, preview, remediation text and exit code — the signal
     // branch may not leak into the ordinary failure path.
     const result = runScript([
       '--story',
@@ -414,11 +390,6 @@ describe('diagnose-friction.js — appends friction signal to NDJSON', () => {
   });
 
   it('does not call postStructuredComment / write GitHub friction comments', () => {
-    // Smoke check: with NO_NETWORK=1, the v5/Epic#1030 detector path must
-    // not attempt any GitHub round-trip. The presence of the NDJSON write
-    // (asserted in the first test) is the positive signal; here we just
-    // confirm the script does not regress to printing the old
-    // "Friction posted to Task #" line.
     const result = runScript([
       '--story',
       '1042',
@@ -451,7 +422,6 @@ const POSIX_ONLY = { skip: process.platform === 'win32' };
 /** The interceptor's own `executionTimeoutMs` bound under this repo's config. */
 const EXECUTION_TIMEOUT_MS = 600000;
 
-/** Run the CLI over a child that kills itself with `signalName`. */
 function runSelfKill(signalName) {
   return runScript([
     '--story',
@@ -470,7 +440,7 @@ describe(
   POSIX_ONLY,
   () => {
     it('records an externally-originated SIGKILL by name, not as Execution Error', () => {
-      // AC-1 + AC-3: the signal is the whole diagnostic payload, and SIGKILL is
+      // the signal is the whole diagnostic payload, and SIGKILL is
       // not the signal `spawnSync`'s own timeout would have sent.
       const result = runSelfKill('SIGKILL');
       assert.equal(
@@ -507,7 +477,7 @@ describe(
     });
 
     it('attributes a SIGTERM kill to the interceptor own timeout bound', () => {
-      // AC-3: `spawnSync`'s `timeout` option kills with SIGTERM, so SIGTERM is
+      // `spawnSync`'s `timeout` option kills with SIGTERM, so SIGTERM is
       // the interceptor cutting the command off rather than a host-level kill.
       runSelfKill('SIGTERM');
       const signal = readSignal();
@@ -526,8 +496,6 @@ describe(
     });
 
     it('never emits the "Unknown exit code null" preview', () => {
-      // AC-2: both streams are empty on a hard kill, which is precisely how the
-      // pre-#4851 fallback reached a literal that named nothing.
       const result = runSelfKill('SIGKILL');
       const combined = (result.stdout ?? '') + (result.stderr ?? '');
       assert.ok(
@@ -548,7 +516,7 @@ describe(
     });
 
     it('exits non-zero so the caller cannot read the run as successful', () => {
-      // AC-4: the branch used to end in `process.exit(result.status)`, and
+      // the branch used to end in `process.exit(result.status)`, and
       // `process.exit(null)` exits 0 — the interceptor reported success for a
       // command it had just watched get killed.
       const result = runSelfKill('SIGKILL');
@@ -565,9 +533,6 @@ describe(
     });
 
     it('a >10 MiB command completes and is recorded with its real exit status (Story #5739)', () => {
-      // The interceptor used to pass a 10 MiB `maxBuffer`, so a command this
-      // chatty was killed and recorded as a buffer overflow. Routed through
-      // the wrapper, it runs to its own exit and the row carries that status.
       const result = runScript(
         [
           '--story',
@@ -595,7 +560,7 @@ describe(
     });
 
     it('separates a maxBuffer overflow from a timeout, though both are SIGTERM (Story #4915)', () => {
-      // AC-7 + AC-8: Node kills a `maxBuffer` overflow with SIGTERM too, so the
+      // Node kills a `maxBuffer` overflow with SIGTERM too, so the
       // two shapes are distinguishable only by `error.code: 'ENOBUFS'`. Drive
       // both through the CLI seam and pin that they cannot silently re-merge.
       // The child's output must exceed the wrapper's 64 MiB ceiling (the
@@ -677,7 +642,7 @@ describe(
     });
 
     it('leaves source classification to the existing command scan', () => {
-      // AC-5: naming the signal must not force `source: framework`. The scan in
+      // naming the signal must not force `source: framework`. The scan in
       // source-classifier.js stays authoritative, so a consumer command killed
       // by its own host stays consumer-actionable.
       runSelfKill('SIGKILL');

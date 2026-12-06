@@ -1,5 +1,3 @@
-// The streamed runner against real `node -e` children.
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

@@ -1,5 +1,5 @@
 /**
- * Story #5955 — `coverage-ratchet.js` adopts a CI-produced coverage artifact
+ * `coverage-ratchet.js` adopts a CI-produced coverage artifact
  * at the checked-out HEAD and runs the coverage and CRAP value ratchet over
  * it. It refuses a foreign head, a dirty tracked tree and an unreadable
  * artifact; once adopted the artifact seats CRAP rows like a local capture.
@@ -225,7 +225,7 @@ describe('coverage-ratchet — the value ratchet (AC-8)', () => {
   });
 });
 
-// Story #6087 — under `suiteOfRecord: "ci"` a Story with no file under the
+// Under `suiteOfRecord: "ci"` a Story with no file under the
 // CRAP target dirs still carries the deferral marker, so CI's ratchet runs on
 // a diff with no scorable file and must hold.
 describe('coverage-ratchet — a diff with no scorable file holds', () => {

@@ -1,15 +1,3 @@
-// tests/check-baselines-generic-refresh-ack.test.js
-//
-// Story #4802 — the one-shot baseline refresh/acknowledge is now kind-generic.
-//
-// Stories #151 (bundle-size, env only) and #4731 (maintainability, env OR a
-// `baseline-refresh:`-tagged range commit) each shipped their own
-// `if (kind !== '<literal>') return ...` function. Every other ratcheted kind
-// had no escape at all, which made a deliberate full-scope baseline rewrite
-// unlandable: a diff-scope baseline is an accretion of many partial runs, so
-// replacing it with a single full-scope measurement produces row deltas in
-// both directions that are arithmetic, not behavioural.
-//
 // These tests pin the generalized contract on `coverage` (the kind the gap was
 // reported against) and assert the mechanism reaches every kind, that floors
 // are never suppressed, that nothing persists, and that an unusable baseline
@@ -73,7 +61,7 @@ function setupTmpRepo({ floors } = {}) {
 /**
  * Git stub serving both reads the acknowledgment path makes.
  *
- * Story #5179 — `git show` is now asked for the baseline blob at a REFRESH
+ * `git show` is asked for the baseline blob at a REFRESH
  * COMMIT's own SHA, not only at the base ref, so the stub resolves per-SHA
  * blobs from `commits[].rows`. A commit with no `rows` models one whose blob
  * cannot be read at all (the fail-closed case).
@@ -85,7 +73,7 @@ function installGitStub({ baseRows, commits = [], baselineRel }) {
   for (const c of commits) {
     if (c.rows)
       blobBySha.set(c.sha, JSON.stringify(covEnvelope({ rows: c.rows })));
-    // Story #5277 — the acknowledgment diffs `sha^ -> sha` to learn what the
+    // The acknowledgment diffs `sha^ -> sha` to learn what the
     // tagged commit itself rewrote. A fixture that omits `parentRows` models a
     // commit whose parent has no blob (the baseline was created by it), which
     // reads as "every row in it is new".
@@ -149,7 +137,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     root = undefined;
   });
 
-  // The reported gap: coverage had no acknowledgment path at all.
   it('COVERAGE_REFRESH=1 demotes coverage head-vs-base regressions (no EXIT_REGRESSION)', async () => {
     root = setupTmpRepo();
     writeRegressedHead(root);
@@ -165,7 +152,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     assert.equal(gate.regressionCount, 0, 'regressions demoted');
   });
 
-  // Floors are never suppressed by an acknowledgment.
   it('a floor breach still fails under COVERAGE_REFRESH=1', async () => {
     root = setupTmpRepo({ floors: { '*': { lines: 95 } } });
     writeRegressedHead(root); // derived rollup lines 70 < floor 95
@@ -180,7 +166,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     assert.ok(gate.breachCount >= 1, 'floor breach reported');
   });
 
-  // The commit-tag trigger generalizes too — previously maintainability-only.
   it('a baseline-refresh:-tagged range commit touching baselines/coverage.json acknowledges with no env var', async () => {
     root = setupTmpRepo();
     writeRegressedHead(root);
@@ -202,7 +187,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     assert.equal(gate.regressionCount, 0);
   });
 
-  // No trigger → the generic path is a no-op, exactly as before #4802.
   it('an unacknowledged run reports the regression exactly as before (exit 4)', async () => {
     root = setupTmpRepo();
     writeRegressedHead(root);
@@ -217,7 +201,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     assert.ok(gate.regressionCount >= 1, 'regression preserved');
   });
 
-  // One kind's flag must not acknowledge another's.
   it('MAINTAINABILITY_REFRESH does not acknowledge the coverage gate', async () => {
     root = setupTmpRepo();
     writeRegressedHead(root);
@@ -232,7 +215,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     assert.equal(gate.acknowledged, false);
   });
 
-  // Nothing is persisted: the acknowledgment is re-derived every run.
   it('acknowledgment does not persist — the next run without the flag reports again', async () => {
     root = setupTmpRepo();
     writeRegressedHead(root);
@@ -304,18 +286,6 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5179 — the commit-tag acknowledgment is scoped to the rows the tagged
-// commit actually refreshed.
-//
-// It used to replace `regressions` with `[]` outright whenever a tagged commit
-// sat anywhere in the range, which leaked in two directions at once: rows the
-// commit never touched were cleared, and drift landing after the refresh was
-// cleared along with it. The branch then merged carrying a stale row and the
-// ratchet ran loose on that file — six recurrences before the mechanism was
-// located.
-// ---------------------------------------------------------------------------
-
 const REFRESH_SUBJECT =
   'chore(baselines): baseline-refresh: regenerate coverage full-scope';
 
@@ -350,7 +320,7 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
   // AC-1 — the larger half of the leak: one tagged commit cleared regressions
   // on rows it never touched, including rows in unrelated directories.
   //
-  // Story #5277 sharpened this fixture. `src/b.js` now sits in the refresh
+  // `src/b.js` sits in the refresh
   // commit's blob AT ITS LOWERED VALUE, which is what an earlier untagged
   // commit on the same branch actually produces: a blob is a whole-file
   // snapshot, so it carries every row the branch has already moved. Row
@@ -384,7 +354,7 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
     );
   });
 
-  // Story #5277 AC-4 — the same leak stated as the sequence that produces it,
+  // The same leak stated as the sequence that produces it,
   // with the untagged commit present in the range the way git reports it.
   it('an untagged commit that lowered a row is not laundered by a later tagged one', async () => {
     root = setupTmpRepo();
@@ -424,7 +394,6 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
     );
   });
 
-  // AC-2 — the reported half: drift from commits landing AFTER the refresh.
   it('a row degraded beyond what the refresh commit recorded still fails the gate', async () => {
     root = setupTmpRepo();
     writeHead(root, [covRow('src/a.js', 60)]);
@@ -446,7 +415,6 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
     );
   });
 
-  // AC-3 — the legitimate case the mechanism exists for still works.
   it('a row matching what the refresh commit recorded is acknowledged', async () => {
     root = setupTmpRepo();
     writeHead(root, [covRow('src/a.js', 70)]);
@@ -464,7 +432,6 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
     assert.equal(gate.regressionCount, 0);
   });
 
-  // AC-4 — several tagged commits in one range union their refreshed rows.
   it('two refresh commits acknowledge their own rows and nothing else', async () => {
     root = setupTmpRepo();
     writeHead(root, [
@@ -540,8 +507,6 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
     ]);
   });
 
-  // AC-6 — fail closed. A blob we cannot read at the refresh SHA acknowledges
-  // nothing rather than acknowledging on a guess.
   it('a tagged commit whose baseline blob cannot be read acknowledges nothing', async () => {
     root = setupTmpRepo();
     writeHead(root, [covRow('src/a.js', 70)]);
@@ -579,8 +544,7 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
   });
 
   // Fail-closed depth: a blob that IS present at the refresh SHA but is not
-  // parseable JSON is not a refreshed row set. `readRowsAtCommit` returns null
-  // for an unparseable payload exactly as it does for an absent one.
+  // parseable JSON is not a refreshed row set.
   it('a tagged commit whose baseline blob is unparseable acknowledges nothing', async () => {
     root = setupTmpRepo();
     writeHead(root, [covRow('src/a.js', 70)]);
@@ -597,7 +561,6 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
           const ref = spec.slice(0, spec.length - COV_BASELINE_REL.length - 1);
           if (ref === 'main')
             return { status: 0, stdout: baseJson, stderr: '' };
-          // Present, readable, and not JSON.
           return { status: 0, stdout: 'not json at all {{{', stderr: '' };
         }
         if (args?.[0] === 'log') {
@@ -617,7 +580,6 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
     assert.deepEqual(gate.acknowledgedKeys, []);
   });
 
-  // AC-7 — floors are never suppressed, on the tag arm as on the env arm.
   it('a floor breach still fails under a commit-tag acknowledgment', async () => {
     root = setupTmpRepo({ floors: { '*': { lines: 95 } } });
     writeHead(root, [covRow('src/a.js', 70)]); // derived rollup lines 70 < floor 95
@@ -635,7 +597,7 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
 });
 
 // ---------------------------------------------------------------------------
-// Story #5179, AC-9 — direction comes from the kind's own `compare()`.
+// Direction comes from the kind's own `compare()`.
 //
 // The drift check asks "is head worse than what the refresh recorded?", and
 // "worse" is per-kind: coverage is better-when-higher, duplication is
@@ -797,18 +759,11 @@ describe('check-baselines — ack direction follows the kind, not a guess (#5179
 });
 
 // ---------------------------------------------------------------------------
-// Story #5179 — row identity comes out of the kind's own `compare()`.
+// Row identity comes out of the kind's own `compare()`.
 //
 // A kind's `keyField` names the row property the kind is ABOUT, which is not
 // always the key `compare()` diffs on. CRAP declares `keyField: 'path'` but
 // keys rows as `path::method`, because one file holds many methods.
-// A first cut of this acknowledgment read `row[keyField]` to decide row
-// membership, which for CRAP produced a key matching no regression: the gate
-// then silently acknowledged NOTHING on the one kind whose stale rows are the
-// most common reason a refresh is needed at all.
-//
-// It failed silently in exactly the direction that hides — no error, no
-// warning, just an acknowledgment that never fired — so it is pinned here.
 // ---------------------------------------------------------------------------
 
 const CRAP_BASELINE_REL = 'baselines/crap.json';

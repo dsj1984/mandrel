@@ -1,6 +1,4 @@
 /**
- * bootstrap-system-prompt-wiring.test — Story #3376
- *
  * Covers two bootstrap concerns that remove the silent manual activation
  * step for cold-start onboarding:
  *

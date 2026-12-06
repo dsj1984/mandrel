@@ -1,26 +1,12 @@
 /**
- * tests/sentinel/ajv-presence.test.js
- *
- * Fail-loud watchdog for the recurring `node_modules/ajv` prune regression
- * surfaced during Epic #2453 and remediated by Epic #2501 / Story #2505.
+ * Fail-loud watchdog for the recurring `node_modules/ajv` prune regression.
  *
  * Background:
  *   The dispatcher hard-depends on `ajv` (used by the JSON-Schema
- *   validators, the bootstrap sentinel check, and several lint rules). On
- *   three separate occasions during Epic #2453, `node_modules/ajv`
- *   disappeared between dispatcher runs and bricked every
- *   `.agents/scripts/*.js` CLI with `ERR_MODULE_NOT_FOUND: ajv`. The
+ *   validators, the bootstrap sentinel check, and several lint rules). The
  *   upstream cause was the `nodeModulesStrategy: symlink` worktree mode,
  *   which lets a per-worktree install prune optional peer deps from the
  *   shared donor `node_modules/` tree.
- *
- *   Story #2505 (Epic #2501) flips the strategy to `pnpm-store` so the
- *   host tree stops being a shared mutation target, and this sentinel
- *   test asserts the invariant from the test side: after `npm test`, the
- *   `ajv` package MUST be resolvable both as a filesystem artefact and as
- *   an ESM import. If either check fails, the dispatcher is one step away
- *   from the failure mode that Epic #2453 hit three times, and the
- *   operator needs to know *before* the next CLI invocation breaks.
  */
 
 import assert from 'node:assert/strict';

@@ -1,7 +1,3 @@
-/**
- * Unit tests for the v2 run-epilogue planner + executor.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
@@ -24,9 +20,7 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 const US = String.fromCharCode(31);
 
 /**
- * Read the roll-up from wherever Story #5341 put it.
- *
- * The `follow-ups` comment is now posted only when the run actually filed an
+ * The `follow-ups` comment is posted only when the run actually filed an
  * issue; a roll-up that filed nothing is written to the run artifacts under
  * the temp root instead. Every assertion below is about the roll-up's
  * CONTENT — which survives either way — so none of them should care which
@@ -34,9 +28,6 @@ const US = String.fromCharCode(31);
  * silently deleting the evidence.
  *
  * @param {Array<{body: string}>} comments
- * @param {number} anchorId
- * @param {object} config
- * @returns {string}
  */
 function readRollup(comments, anchorId, config) {
   const posted = comments.find((c) => /### follow-ups/.test(c.body))?.body;
@@ -409,10 +400,6 @@ describe('runPlanRunEpilogue — executor', () => {
     assert.deepEqual(result.results, []);
   });
 
-  // Story #5341 — the sibling-coherence step is gone, and the guard that
-  // replaces its test is that it cannot come back by accident: the epilogue's
-  // step set is a closed list, and the comment it used to post is no longer
-  // written to any Story.
   it('runs exactly the three surviving steps and posts no coherence comment', async () => {
     const comments = [];
     const provider = {
@@ -457,17 +444,6 @@ describe('runPlanRunEpilogue — executor', () => {
   });
 });
 
-/**
- * Story #4571 — the audit roster's LENS SELECTION must run over the run's
- * landed diff.
- *
- * Story #4550 anchored the *reported* diff to the pre-run base, but the
- * `selectAudits` call beside it still asked for `main...HEAD` — the very range
- * that is empty by construction once the run's Stories have merged and the
- * epilogue runs from the main checkout. The comment printed the right files
- * while the lenses next to it were chosen from nothing: file-pattern triggers
- * never fired, and keyword-less lenses were unreachable.
- */
 describe('audit-roster — lens selection is grounded in the landed diff', () => {
   function rosterProvider(comments) {
     return {
@@ -591,7 +567,7 @@ describe('audit-roster — lens selection is grounded in the landed diff', () =>
 });
 
 /**
- * Story #4578 — an empty follow-up roll-up over a multi-Story run must
+ * An empty follow-up roll-up over a multi-Story run must
  * report as a CLAIM, not as success.
  *
  * The bug this pins: a 7-Story run containing a mid-run git outage, a parked
@@ -657,7 +633,7 @@ describe('follow-up-rollup — an empty roll-up over N>1 asserts (Story #4578)',
   });
 
   /**
-   * Story #4824 — an ALL-DISCARDED roll-up is the other invisible shape.
+   * An ALL-DISCARDED roll-up is the other invisible shape.
    *
    * Every candidate fell under the ≥2 threshold, so nothing was filed; the
    * row rendered as a bare `` `category` ×1 `` and the operator had no way to
@@ -730,8 +706,7 @@ describe('follow-up-rollup — an empty roll-up over N>1 asserts (Story #4578)',
 
   /**
    * The recurrence window is what turns the row above into a filing: the same
-   * defect firing once in each of two Stories reaches the threshold, where
-   * the pre-#4824 run-scoped gather scored it 1 on each and discarded both.
+   * defect firing once in each of two Stories reaches the threshold.
    */
   it('files a defect recurring once per Story across the surviving window', async () => {
     const comments = [];
@@ -779,7 +754,7 @@ describe('follow-up-rollup — an empty roll-up over N>1 asserts (Story #4578)',
 });
 
 /**
- * Story #4850 — the roll-up's own numbers must say which corpus produced them.
+ * The roll-up's own numbers must say which corpus produced them.
  *
  * The gather reduces over the whole surviving recurrence window on purpose, so
  * the epilogue can no longer claim the occurrences happened in the run it
@@ -843,13 +818,6 @@ describe('follow-up-rollup — the window is reported and the run is an input (S
     }
   });
 
-  /**
-   * AC-6 — the epilogue used to compose with the primary Story's numeric id
-   * standing in for the run, then rewrite the rendered title and body by regex
-   * over a `plan-run \d+` substring. The token is an input now: the rendered
-   * text carries the real (non-numeric) run token, which no `\d+` patch could
-   * ever have produced, and the primary Story id never appears as a run id.
-   */
   it('AC-6: the rendered proposal carries the run token with no regex patch', async () => {
     const comments = [];
     const tempRoot = makeTempDir('rollup-run-token-');
@@ -890,11 +858,6 @@ describe('follow-up-rollup — the window is reported and the run is an input (S
     }
   });
 
-  /**
-   * The cross-run case is where the pre-#4850 title lied: the corpus spans
-   * Stories the run never delivered, and the body's own evidence block said so
-   * while the title asserted the run as the scope.
-   */
   it('AC-1: a corpus spanning Stories outside the run is titled by its window', async () => {
     const comments = [];
     const tempRoot = makeTempDir('rollup-foreign-');
@@ -1104,15 +1067,8 @@ describe('follow-up-rollup — zero proposals from N signals (Story #4828)', () 
   });
 });
 
-/**
- * Story #5139 — the container Epic closes once every child lands.
- *
- * This is the ONE completion cascade v2 reintroduces, so its boundaries
- * matter more than its happy path: it must not close an Epic with an
- * outstanding child, and it must not touch an Epic this run never advanced.
- */
 describe('epic-close — the epilogue reports containers, it does not derive them', () => {
-  // Read-only since Story #5280. Every child state change is now a rollup
+  // Read-only. Every child state change is now a rollup
   // edge, so by the time the last Story of a run has landed its container was
   // already derived from a complete child set by that Story's own land tail.
   // Re-deriving here asked the same question twice and put a second writer on
@@ -1319,7 +1275,6 @@ describe('follow-up-rollup — run-level close telemetry (Story #5435)', () => {
         haltsByProvider: { 'code-review': 2 },
         overridesByProvider: { 'code-review': 1 },
       });
-      // Story #5970: the roll-up sums the handoff block across the run.
       assert.deepEqual(rollup.telemetry.handoff, {
         attempts: 2,
         ready: 0,

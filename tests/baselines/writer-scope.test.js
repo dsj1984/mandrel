@@ -1,28 +1,3 @@
-/**
- * writer-scope.test.js — wires per-kind mergeRows into writer.write
- * (Story #1974 / Task #1988, Epic #1943).
- *
- * Acceptance:
- *   - writer.write({prior, scope:{mode:'diff', files:Set(['a.js'])}, ...})
- *     preserves rows whose `path !== 'a.js'` verbatim.
- *   - Two simulated concurrent Story scopes touching disjoint files
- *     produce non-overlapping baseline diffs (the moral equivalent of
- *     "git merge --no-ff with zero conflicts" — each Story's writer
- *     output keeps the other Story's rows untouched).
- *   - Omitting scope preserves current behaviour (regression-fail-safe).
- *   - Scope is composed BEFORE epsilon: out-of-scope rows are preserved
- *     verbatim regardless of epsilon, while in-scope rows still go through
- *     the stabilizer.
- *
- * Story #4944 removed this file's `readPriorBaselineRows` /
- * `buildWriterScopeArgs` suites (added by Story #4937) along with the
- * functions themselves: `update-duplication-baseline.js` was their only
- * caller, and migrating it onto `refreshBaseline()` made the whole
- * pre-service path unreachable. What #4937 was protecting — a diff-scoped
- * duplication refresh that preserves out-of-scope rows — is now covered
- * against the service in `refresh-service.duplication.test.js`.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -37,8 +12,8 @@ const PRIOR_MI_ROWS = [
 describe('writer.write — scope parameter (Story #1974)', () => {
   it('AC: preserves rows whose path !== scope.files entry verbatim', () => {
     const regen = [
-      { path: 'src/a.js', mi: 90 }, // in-scope: regen wins
-      { path: 'src/b.js', mi: 10 }, // out-of-scope: prior preserved
+      { path: 'src/a.js', mi: 90 },
+      { path: 'src/b.js', mi: 10 },
       { path: 'src/c.js', mi: 10 }, // out-of-scope: prior preserved
     ];
     const env = write({
@@ -73,7 +48,6 @@ describe('writer.write — scope parameter (Story #1974)', () => {
       prior: PRIOR_MI_ROWS,
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
-    // Without scope, prior is irrelevant for merge — regen wins everywhere.
     assert.equal(byPath['src/a.js'], 90);
     assert.equal(byPath['src/b.js'], 10);
     assert.equal(byPath['src/c.js'], 10);
@@ -130,12 +104,10 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const aByPath = Object.fromEntries(envA.rows.map((r) => [r.path, r.mi]));
     const bByPath = Object.fromEntries(envB.rows.map((r) => [r.path, r.mi]));
 
-    // Story A: only src/a.js drifts; src/b.js + src/c.js identical to PRIOR.
     assert.equal(aByPath['src/a.js'], 90);
     assert.equal(aByPath['src/b.js'], 80);
     assert.equal(aByPath['src/c.js'], 65);
 
-    // Story B: only src/b.js drifts; src/a.js + src/c.js identical to PRIOR.
     assert.equal(bByPath['src/a.js'], 70);
     assert.equal(bByPath['src/b.js'], 95);
     assert.equal(bByPath['src/c.js'], 65);
@@ -180,9 +152,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
       epsilon: 0.5,
     });
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
-    // src/a.js: in-scope, sub-epsilon → prior bytes (mi=70).
     assert.equal(byPath['src/a.js'], 70);
-    // src/b.js: out-of-scope → prior bytes (mi=80), never reaches epsilon.
     assert.equal(byPath['src/b.js'], 80);
     // src/c.js: prior preserved (regen omitted it; the merge backfills).
     assert.equal(byPath['src/c.js'], 65);
@@ -199,7 +169,7 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
     assert.equal(byPath['src/a.js'], 90);
     // Without scope, the merger does not run — out-of-scope prior rows are
-    // NOT backfilled. (Same contract as pre-#1974.)
+    // NOT backfilled.
     assert.equal(byPath['src/b.js'], undefined);
   });
 });

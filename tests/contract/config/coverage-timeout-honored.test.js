@@ -1,12 +1,5 @@
-// tests/contract/config/coverage-timeout-honored.test.js
 /**
- * Contract test — Story #2959, removed by Story #5382, restored by #5485.
- *
- * Story #2959 made an operator-set `delivery.quality.gates.coverage.timeoutMs`
- * reach the resolver: the schema used to strip the key silently, so a config
- * asking for 30 minutes still SIGKILL'd at the 600_000 ms default. Story
- * #5382 folded the key into a constant; Story #5485 re-admitted it for a
- * consumer on a shared runner host. The contract: a timeout the operator
+ * Contract test: a timeout the operator
  * writes reaches `getQuality(...).coverage.timeoutMs` through the real
  * resolver, and one outside the schema bounds is refused loudly at load.
  */

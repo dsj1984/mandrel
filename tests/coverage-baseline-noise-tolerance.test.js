@@ -43,8 +43,7 @@ test('axisToleranceFor — zero or invalid denominator returns base tolerance', 
 
 test('compareScores — single-event branch flap on a small-denominator file is absorbed', () => {
   // File with 49 branches: one branch flipping covered→uncovered = 2.04%
-  // drop. Pre-fix this tripped the gate (tolerance 0.01); post-fix it sits
-  // inside the 100/49 ≈ 2.04% per-axis tolerance and passes.
+  // drop.
   const current = {
     'lib/x.js': {
       lines: 95.26,
@@ -275,7 +274,7 @@ test('writeBaseline — strips denominators and produces an envelope with sorted
   };
   writeBaseline('/cwd', baseline, fakeFs);
   const parsed = JSON.parse(written);
-  // Story #1891: envelope-shape baseline. The reader projects it back to
+  // envelope-shape baseline. The reader projects it back to
   // the flat `{ file: { ... } }` shape for legacy consumers.
   assert.ok(Array.isArray(parsed.rows));
   assert.deepStrictEqual(
@@ -329,7 +328,7 @@ test('compareScores — null axes are no-ops (skipped, not regressions)', () => 
   assert.strictEqual(result.regressions.length, 0);
 });
 
-// Story #5472 — an `affected` artifact measures only what the scoped run
+// an `affected` artifact measures only what the scoped run
 // instrumented, so an absent baseline row is unmeasured, not removed.
 const FULL = { lines: 100, branches: 100, functions: 100 };
 

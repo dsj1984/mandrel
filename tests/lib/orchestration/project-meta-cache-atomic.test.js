@@ -1,5 +1,5 @@
 /**
- * Story #5684 — the project-meta cache is shared by every cold CLI process on
+ * The project-meta cache is shared by every cold CLI process on
  * the host, so a write must never be observable half-done. The interleaving
  * is made deterministic by stalling `writeFileSync` mid-write: it lands the
  * first half of its bytes, a reader runs, then the rest lands. A write that

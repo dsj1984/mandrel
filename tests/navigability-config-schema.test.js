@@ -1,15 +1,6 @@
-// tests/navigability-config-schema.test.js
-//
-// Contract test for the Epic #4131 navigability config keys against the
+// Contract test for the navigability config keys against the
 // RUNTIME AJV validator (the gate `config-resolver` applies on load), not just
-// the published JSON-Schema mirror. The Epic #4131 audit found that the
-// configured path was dead-on-arrival: the published mirror carried
-// `planning.navigation` but the runtime `PLANNING_SCHEMA` /
-// `QUALITY_SCHEMA` (both `additionalProperties: false`) did not, so a consumer
-// who actually set the documented keys had their entire `.agentrc.json`
-// rejected. These tests exercise the configured (populated) path so that
-// regression is visible to CI — the original Story tests only ever stubbed the
-// resolver and never round-tripped a populated block through the real gate.
+// the published JSON-Schema mirror.
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';

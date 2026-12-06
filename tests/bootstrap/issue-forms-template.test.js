@@ -1,16 +1,3 @@
-// tests/bootstrap/issue-forms-template.test.js
-/**
- * Unit tests for the generated GitHub Issue Forms (Story #4227).
- *
- * Covers the acceptance criteria:
- *   - forms are generated from the body SSOT (field set ⊆ schema, headings
- *     match the parser's section names)
- *   - a form-filled body round-trips through story-body.parse()
- *   - forms auto-apply the correct type:: + entry-state labels
- *   - machine-managed sections are absent from the human form
- *   - ensureIssueForms is idempotent and preserves operator edits
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +23,6 @@ describe('renderIssueForm — field set and labels', () => {
       'verify',
       'references',
     ]);
-    // Machine-managed body fields must NOT be form fields.
     for (const forbidden of ['wide', 'reason_to_exist']) {
       assert.ok(!ids.includes(forbidden), `${forbidden} must be absent`);
     }

@@ -1,8 +1,3 @@
-/**
- * review-dispositions-report.js: counts and rates per provider and severity,
- * `--json`, `--since`, and a clean exit on an empty ledger.
- */
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

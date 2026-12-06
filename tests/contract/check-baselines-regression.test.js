@@ -1,7 +1,3 @@
-// tests/contract/check-baselines-regression.test.js
-//
-// Story #1972 / Task #1982 — dispatcher contract test (regression).
-//
 // Spawns the real `check-baselines.js` binary against a synthetic git
 // repository whose initial commit holds a "perfect" baseline and whose
 // working-tree baseline regresses against that base. Asserts:
@@ -59,7 +55,7 @@ const HEALTHY_ROWS = ['b', 'c', 'd', 'e'].map((n) =>
 // Env with every `GIT_*` variable dropped. Under a husky pre-push from a
 // linked worktree, git exports GIT_DIR pointing at the shared main gitdir —
 // a fixture `git init` under that env writes `core.bare=true` into the MAIN
-// checkout's `.git/config` (#4580).
+// checkout's `.git/config`.
 const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
@@ -106,7 +102,6 @@ function setupRepo({ baseRows } = {}) {
   };
   writeJson(path.join(root, '.agentrc.json'), agentrc);
 
-  // Initialize git repo and commit the base baseline on `main`.
   runGit(['init', '--initial-branch=main'], root);
   seedGitIdentity(root, { email: 'contract@example.com', name: 'contract' });
 

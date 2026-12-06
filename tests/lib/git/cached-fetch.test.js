@@ -1,12 +1,3 @@
-/**
- * Tests for the (cwd, ref, windowMs) git-fetch cache helper.
- *
- * These exercise the pure cache primitive (`FetchCache`) and the two
- * wrappers (`cachedGitFetch` / `cachedGitFetchSync`) without touching real
- * git. Module-cache parity with the wave runtime is covered by injecting
- * a shared FetchCache instance across the async and sync wrappers.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -79,15 +70,6 @@ test('cachedGitFetch: second call within window is served from cache', async () 
 test('cachedGitFetch: three concurrent inits issue one underlying fetch', async () => {
   const cache = new FetchCache({ now: () => 0 });
   let calls = 0;
-  // Simulate a slow fetch so the second and third arrivals race against
-  // the first to populate the cache. We model "concurrent before record":
-  // shouldFetch is true for all three when they enter, but only the first
-  // result populates the cache. The async wrapper is single-threaded JS so
-  // they serialize within the event loop — once the first awaits, the
-  // others see `shouldFetch === false` and skip.
-  //
-  // To prove "exactly one underlying call", we wait for the first to
-  // resolve before kicking off the next two.
   const fetchFn = async () => {
     calls += 1;
     return { status: 0, stdout: '', stderr: '', attempts: 1 };

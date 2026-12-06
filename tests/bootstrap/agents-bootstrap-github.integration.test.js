@@ -38,8 +38,6 @@ const PR_GATE = {
   ],
   enforceBranchProtection: true,
 };
-// Epic #2880 / F14B: runBootstrap reads `opts.project` (canonical) instead
-// of the legacy `opts.agentSettings` shape; new test calls use PROJECT_BLOCK.
 const PROJECT_BLOCK = {
   baseBranch: 'main',
   quality: { prGate: PR_GATE },
@@ -192,7 +190,7 @@ describe('agents-bootstrap-github — end-to-end integration', () => {
   });
 
   it('(e) drifted, non-TTY, no assume flags → merge methods default-apply; branch protection declines loudly', async () => {
-    // Story #4045 A4: with no operator present (non-TTY) and no explicit
+    // with no operator present (non-TTY) and no explicit
     // assume override, the merge-method step must reach applyMergeMethods'
     // default-apply branch — not be silently declined by the non-TTY HITL
     // gate. Branch protection keeps the abort-on-non-TTY stance.
@@ -221,7 +219,6 @@ describe('agents-bootstrap-github — end-to-end integration', () => {
 
     assert.equal(result.mergeMethods.status, 'patched');
     assert.equal(provider.calls.setMergeMethods.length, 1);
-    // Branch protection still declines loudly under non-TTY.
     assert.equal(result.branchProtection.status, 'skipped');
     assert.equal(result.branchProtection.reason, 'hitl-declined');
     assert.equal(provider.calls.setBranchProtection.length, 0);

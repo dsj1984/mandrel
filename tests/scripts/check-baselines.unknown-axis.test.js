@@ -1,16 +1,3 @@
-// tests/scripts/check-baselines.unknown-axis.test.js
-//
-// Story #2193 / Task #2201 — AC-6: the unified `check-baselines.js`
-// dispatcher MUST fail closed when a configured floor names an axis the
-// rollup does not expose.
-//
-// Pre-#2193 `compareToFloor` silently skipped unknown axes — a typo like
-// `{ '*': { maintainability: 70 } }` against the maintainability rollup
-// (which exposes `min` / `p50` / `p95`) passed as "no breach" without
-// any operator-visible signal. Task #2201's `assertFloorAxesExist`
-// guard wraps `applyFloors` and raises an actionable error before the
-// silent-skip comparator runs.
-
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -53,7 +40,7 @@ function setupRepoWithBadFloor() {
             enabled: true,
             baselinePath: 'baselines/maintainability.json',
             tolerance: { kind: 'absolute', value: 0.5 },
-            // The pre-#2193 typo: configure the legacy `maintainability`
+            // The typo: configure the legacy `maintainability`
             // axis against a rollup that exposes `min` / `p50` / `p95`.
             floors: { '*': { maintainability: 70 } },
           },

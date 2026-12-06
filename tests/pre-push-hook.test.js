@@ -1,11 +1,5 @@
 /**
  * tests/pre-push-hook.test.js — the `.husky/pre-push` contract.
- *
- * Story #2745 set the hook's shape (diff-scoped preview, no full lint).
- * Story #5356 pinned the one ordering the shape did not fix: coverage is
- * captured BEFORE the CRAP/MI preview scores it. Both halves live here —
- * the static reading of the hook, and the behavioural pair that shows what
- * the ordering buys and that the capture *skip* path stays sound.
  */
 
 import assert from 'node:assert/strict';
@@ -37,9 +31,6 @@ function readPrePush() {
 /**
  * The hook's executable lines — every line that is neither blank nor a
  * comment, in source order. Comments and the shebang both start with `#`.
- *
- * @param {string} hook
- * @returns {string[]}
  */
 function steps(hook) {
   return hook
@@ -77,10 +68,6 @@ test('pre-push — optional audit remains opt-in via PREPUSH_AUDIT', () => {
   assert.match(hook, /node scripts\/check-npm-audit\.js/);
 });
 
-// Story #4545 — the coverage + CRAP gate is unconditional. The Epic-era
-// STORY_CLOSE_RECOVERY escape hatch required an `epic/<id>` ref to open, so
-// it could never fire under the Story-only model; it and the per-push helper
-// spawn that evaluated it are gone.
 test('pre-push — coverage + CRAP gate runs unconditionally', () => {
   const hook = readPrePush();
   const captureIdx = hook.indexOf(
@@ -97,10 +84,6 @@ test('pre-push — coverage + CRAP gate runs unconditionally', () => {
     'the retired Epic-scoped recovery escape hatch must not return',
   );
 });
-
-// ---------------------------------------------------------------------------
-// Story #5356 — capture before preview.
-// ---------------------------------------------------------------------------
 
 test('pre-push — coverage is captured BEFORE the quality preview scores it', () => {
   const hook = readPrePush();
@@ -155,8 +138,6 @@ const RIVAL_REF = 'refs/remotes/origin/some-other-base';
  * The hook's own capture invocation, tokenized into a `process.argv`-shaped
  * array. Read from `.husky/pre-push` rather than retyped, so editing the hook
  * moves this test with it.
- *
- * @returns {string[]}
  */
 function captureArgvFromHook() {
   const line = readPrePush()
@@ -168,7 +149,6 @@ function captureArgvFromHook() {
   return line.trim().split(/\s+/);
 }
 
-/** The ref the hook hands `quality-preview.js`. */
 function previewRefFromHook() {
   const ref = readPrePush().match(
     /quality-preview\.js[^\n]*--changed-since\s+(\S+)/,
@@ -183,8 +163,6 @@ function previewRefFromHook() {
  * Coverage reports fresh, so no suite is ever spawned.
  *
  * @param {{ skipWhenUnchanged: boolean }} opts
- * @param {string[]} argv
- * @returns {Promise<string[]>}
  */
 async function refsCaptureAsksFor({ skipWhenUnchanged }, argv) {
   const refs = [];
@@ -249,9 +227,7 @@ test('pre-push — a configured baseRef cannot desynchronize capture from the pr
 test("pre-push — the preview's CRAP baseline join scores the hook's ref too", () => {
   // The preview resolves a ref of its own whenever `baselineJoin` is on: the
   // touched-file set that decides which methods may be answered from the
-  // committed baseline. It read `baseRef` first, the same inversion capture
-  // had, so the same configuration desynchronized it from the scope the hook
-  // handed the preview one line earlier.
+  // committed baseline.
   const asked = [];
   const result = resolveCrapPreviewIncremental({
     crap: {
@@ -319,7 +295,7 @@ test('pre-push — only the capture step moved: same checks, same order, same ex
 });
 
 // ---------------------------------------------------------------------------
-// Story #5356 AC-3 — the capture skip must not become a stale read.
+// The capture skip must not become a stale read.
 //
 // `computeCrapPreviewScan` is the CRAP half of `quality-preview.js`: it loads
 // `coverage/coverage-final.json` off disk and scores the files in the diff
@@ -350,12 +326,6 @@ const FIXTURE_FNS = [
   { name: 'classify', start: 5, end: 12 },
 ];
 
-/**
- * Plant the fixture source under `<root>/src` and return its absolute path.
- *
- * @param {string} root
- * @returns {string}
- */
 function plantFixture(root) {
   fs.mkdirSync(path.join(root, 'src'), { recursive: true });
   const abs = path.join(root, 'src', 'scored.js');
@@ -371,8 +341,6 @@ function plantFixture(root) {
  * exempted from the new-method ceiling by the Story #5002 relief, so an
  * all-zero fixture could never reproduce a phantom violation.
  *
- * @param {string} root
- * @param {string} abs absolute path of the scored source
  * @param {{ classifyHit: number }} opts
  */
 function writeCoverageArtifact(root, abs, { classifyHit }) {
@@ -421,12 +389,6 @@ const FIXTURE_CRAP = {
   coveragePath: 'coverage/coverage-final.json',
 };
 
-/**
- * Run the preview's CRAP scan over the fixture at a given diff scope.
- *
- * @param {string} root
- * @param {string[]} changedFiles repo-relative paths in the diff scope
- */
 function previewScan(root, changedFiles) {
   return computeCrapPreviewScan({
     crap: FIXTURE_CRAP,

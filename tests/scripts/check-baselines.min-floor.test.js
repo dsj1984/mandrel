@@ -1,16 +1,3 @@
-// tests/scripts/check-baselines.min-floor.test.js
-//
-// Story #2193 / Task #2200 — AC-5: the unified `check-baselines.js`
-// dispatcher MUST fail closed when the rows-derived `rollup['*'].min` drops
-// below the configured maintainability floor.
-//
-// Pre-#2193 the framework default was `{ '*': { maintainability: 70 } }`,
-// which silently no-oped because the maintainability rollup exposes
-// `min` / `p50` / `p95` axes, not `maintainability`. Task #2198 corrected
-// the default to `{ '*': { min: 70 } }`; this test pins the integration
-// contract end-to-end: a derived `min` of 65 trips the gate, 75 passes,
-// and the breach payload names the `min` axis and the observed value.
-
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -43,8 +30,8 @@ function setupRepo({ floors } = {}) {
     tolerance: { kind: 'absolute', value: 0.5 },
   };
   // When `floors` is omitted, the consumer is opting into framework
-  // defaults — the resolver injects `{ '*': { min: 70 } }` (Story #2125 +
-  // #2193) so the gate enforces the 70-MI floor with no consumer override.
+  // defaults — the resolver injects `{ '*': { min: 70 } }`
+  // so the gate enforces the 70-MI floor with no consumer override.
   if (floors !== undefined) gate.floors = floors;
   const agentrc = {
     project: {
@@ -128,7 +115,6 @@ describe('check-baselines — maintainability min floor (Story #2193 AC-5)', () 
   });
 
   it('honours an explicit consumer-supplied min floor', async () => {
-    // Set a stricter custom floor and prove the gate enforces it.
     root = setupRepo({ floors: { '*': { min: 80 } } });
     writeJson(
       path.join(root, 'baselines', 'maintainability.json'),
@@ -144,13 +130,11 @@ describe('check-baselines — maintainability min floor (Story #2193 AC-5)', () 
   });
 });
 
-// ---------------------------------------------------------------------------
-// Epic #4326 incident — floor-path defence against an ignoreGlobs-poisoned
+// Floor-path defence against an ignoreGlobs-poisoned
 // baseline. Even if a baseline (from stale tooling, a hand-edit, or a future
 // generation bug) records an `ignoreGlobs`-matched file in its rows, which
 // drags the rows-derived `rollup["*"].min` below the floor, the floor check
 // must recompute the `*` aggregate over non-ignored rows and NOT trip.
-// ---------------------------------------------------------------------------
 
 function setupRepoWithIgnoreGlobs({ floors, ignoreGlobs } = {}) {
   const root = makeTempDir('check-baselines-mi-ignore-');

@@ -1,6 +1,4 @@
 /**
- * tests/lib/close-validation/baselines-gate-registration.test.js — Story #4495.
- *
  * The unified `check-baselines` gate reads a committed `baselines/<kind>.json`
  * for every enabled baseline kind. Registering it for a consumer that enables
  * baseline gates (crap/maintainability/…) but ships no committed `baselines/`
@@ -18,14 +16,12 @@
  * touches disk, mirroring the `packageScripts` injection in the sibling
  * coverage-gate-registration suite.
  *
- * Story #5172 split the registered gate in two. When the enabled-kind set
+ * When the enabled-kind set
  * resolves, the kinds that read no coverage artifact register as
  * `check-baselines-independent` (routed into the parallel partition) and the
  * coverage-consuming kinds as `check-baselines-coverage` (serial, behind
  * `coverage-capture`). The unsplit `check-baselines` name survives as the
- * fail-closed fallback for an unresolvable or empty kind set. Both halves of
- * the #4495 probe decision and the #3890 `BASELINE_REF` overlay bind every
- * entry identically.
+ * fail-closed fallback for an unresolvable or empty kind set.
  */
 
 import assert from 'node:assert/strict';
@@ -46,7 +42,6 @@ const crapEnabledConfig = {
 const baselinesEntries = (gates) =>
   gates.filter((g) => Object.values(BASELINES_GATE_NAMES).includes(g.name));
 
-/** A config enabling exactly `kinds`. */
 const configForKinds = (kinds, extra = {}) => ({
   delivery: {
     quality: {
@@ -167,7 +162,6 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
   const allKinds = ['maintainability', 'duplication', 'coverage', 'crap'];
   const present = ['maintainability', 'duplication', 'coverage', 'crap'];
 
-  // AC-1 — the coverage-independent kinds fail in the parallel phase.
   it('routes the coverage-independent entry to independent and the coverage-consuming entry to serial', () => {
     const gates = buildDefaultGates({
       config: configForKinds(allKinds),
@@ -215,7 +209,6 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
     ]);
   });
 
-  // AC-4 — neither bucket registers an entry with an empty kind set.
   it('registers no coverage-consuming entry when neither coverage nor crap is enabled', () => {
     const gates = buildDefaultGates({
       config: configForKinds(['maintainability', 'duplication']),
@@ -236,7 +229,6 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
     ]);
   });
 
-  // AC-5 — enforcement never silently relaxes.
   it('falls back to the single serial check-baselines entry when the enabled-kind set cannot be resolved', () => {
     // A gate block whose read throws models the enabled-kinds view failing to
     // resolve: `enabledBaselineKinds` walks every known kind, so a config
@@ -282,7 +274,6 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
     );
   });
 
-  // AC-6 — both entries keep the #3890 env overlay and the #4495 decision.
   it('applies the BASELINE_REF overlay identically to both entries', () => {
     const gates = buildDefaultGates({
       config: configForKinds(allKinds),
@@ -300,7 +291,7 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
     }
   });
 
-  // Story #5954 AC-11 — a skipped base sync compares against the merge-base,
+  // a skipped base sync compares against the merge-base,
   // so a row main improved after it is no phantom regression.
   it('pins BASELINE_REF to the merge-base when the sync was skipped', () => {
     const mergeBase = 'm'.repeat(40);

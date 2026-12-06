@@ -1,6 +1,4 @@
 /**
- * tests/workflows/deliver-digest.test.js — Story #4736, AC-5.
- *
  * The deliver path used to re-read the same helper/schema set every session —
  * nine separate reads on one measured delivery, each one growing the resident
  * context every later turn re-pays. `helpers/deliver-digest.md` is the single
@@ -40,14 +38,6 @@ const DIGEST = path.join(WORKFLOWS, 'helpers', 'deliver-digest.md');
 /**
  * Ceiling for the bundle. Comfortably above what the always-needed material
  * costs today and far below the ~5× that re-reading the individual files did.
- *
- * Raised from 8 KiB to 9 KiB by Story #5174, which folded the crediting
- * full-suite invocation (§ 5) into the bundle. That is not the accretion this
- * ceiling exists to catch: the invocation is material **every** delivery
- * needs, and leaving it only in `deliver-story-reference.md` meant a
- * dispatched worker never read it and close paid for the suite twice. The
- * anti-accretion rule is unchanged — situational material still belongs in
- * the reference files, not here.
  */
 const DIGEST_BUDGET_BYTES = 9 * 1024;
 
@@ -147,15 +137,8 @@ describe('helpers/deliver-story.md — the orphaned-envelope fallback (#4816)', 
 });
 
 describe('deliver-digest § 3 — the ceremony derivation is scripted (#5313)', () => {
-  // § 3 used to hand the worker a three-module import block, and the
-  // object-for-string `derivedLevel` slip routed low-risk Stories to the null
-  // fail-safe with no error to attribute the cost to. The block is gone: the
-  // digest cites `ceremony-derive.js`, which computes the composition itself.
   const digest = () => read(DIGEST);
 
-  // Story #5518 — the worker's derivation now rides the verdict skeleton
-  // (`acceptance-eval.js --init`, same function); the digest keeps the
-  // ceremony-derive.js citation for close and the critic hand-off.
   it('AC-3: cites the scripted derivation and carries no --input-type=module block', () => {
     for (const [label, file, derivation] of [
       ['the digest', DIGEST, /ceremony-derive\.js --story <storyId>/],
@@ -219,9 +202,6 @@ describe('deliver-digest § 3 — the ceremony derivation is scripted (#5313)', 
   });
 
   it('documents the profile as the only input to the verdict owner (#5343)', () => {
-    // The object-for-string transcription slip #5313 fixed cannot recur in a
-    // new disguise: since Story #5366 the resolver does not accept a level at
-    // all, so there is no shape of it left to get wrong.
     const derived = deriveChangeLevel({
       changedFiles: ['docs/onboarding.md'],
       selectSensitivePathClassesFn: () => [],
@@ -245,15 +225,6 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
   const worker = () =>
     read(path.join(REPO_ROOT, '.agents', 'agents', 'story-worker.md'));
 
-  // Story #5324 supersedes #5313's claim here rather than sitting beside it:
-  // the credited run is no longer a bare `npm test` but the wrapper that runs
-  // whatever `npm test` resolves to and stamps what it just ran — the only
-  // shape a vitest or jest consumer can earn the credit with. Both surfaces
-  // assert one contract; a doc that still told a worker the bare run earns it
-  // would be the defect this Story exists to remove. Story #5477 moved the
-  // bare-run runner-shape caveat to deliver-reference.md § Credited run (see
-  // the #5477 block below) and brought the capture back as the capture-active
-  // depositor, so neither is asserted absent here any more.
   it('AC-5: names the runner-agnostic deposit, not a bare npm test', () => {
     const doc = digest();
     assertDocMentions(doc, /npm test/, 'the digest must name the runner');
@@ -274,9 +245,6 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
     );
   });
 
-  // Story #5341 — the invocation used to be restated on the worker boot
-  // context too, and #5324 had to patch the same sentence twice. § 5 is now
-  // the rule's one home; the worker routes at it.
   it('AC-1: the worker points at § 5 rather than carrying a second copy', () => {
     const doc = worker();
     assertDocMentions(
@@ -317,11 +285,10 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
     );
   });
 
-  // Story #5378 — close's base-sync merges `origin/<baseBranch>` before its
+  // close's base-sync merges `origin/<baseBranch>` before its
   // gates; when that merge moves the tree, both the worker's test credit and
   // the push's coverage stamp go stale and close re-runs the whole suite.
   // Merging first makes that sync a no-op.
-  // Since the base merge runs ahead of the preflight too.
   it('merges the base into the Story branch ahead of every check', () => {
     const doc = digest();
     assertDocMentions(
@@ -334,8 +301,6 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
       /post-capture checks: close's `quality-preview-crap` and `check-baselines`/,
       'the digest must name the post-capture checks after the seat',
     );
-    // Story #5960 — MI seats before preflight, CRAP and coverage after the
-    // capture; the step env and the post-seat checks are named.
     assertDocMentions(doc, /MI before step 2/, 'the static MI seat');
     assertDocMentions(doc, /MANDREL_HANDOFF_STEP/, 'the step env contract');
     assertDocMentions(
@@ -359,11 +324,6 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
   });
 });
 
-// Story #5477 — on a project where close registers `coverage-capture`, an
-// evidence-gate `test` deposit bought nothing: close still re-ran the whole
-// suite to capture coverage. § 5 now picks the depositor by the same predicate
-// close registers the capture on, and the situational prose moved out to keep
-// the bundle inside its budget.
 describe('deliver-digest § 5 — the credited run follows close registration (#5477)', () => {
   const REFERENCE = path.join(WORKFLOWS, 'helpers', 'deliver-reference.md');
   const section = () => {
@@ -438,7 +398,7 @@ describe('deliver-digest § 5 — the credited run follows close registration (#
   });
 });
 
-// Story #5518 — the worker's post-implementation tail is the skeleton-scored
+// the worker's post-implementation tail is the skeleton-scored
 // self-eval followed by ONE deterministic command. Every surface that
 // describes the tail must say so, or a worker reading any one of them falls
 // back to hand-running the steps the command now owns.
@@ -493,7 +453,7 @@ describe('docs/SDLC.md describes the handoff (#5518, AC-9)', () => {
   });
 });
 
-// Story #5520 — a source conflict at close's base-sync no longer blocks: close
+// a source conflict at close's base-sync no longer blocks: close
 // hands it back as `failed` at `phase: base-sync` with the close re-run as
 // `nextCommand`. Both the digest and the spine must route that envelope to a
 // fix in the worktree, with the blocked path only as the fallback.

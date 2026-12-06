@@ -1,5 +1,5 @@
 /**
- * Pins the verification-discipline wording (Story #5863) in the on-demand
+ * Pins the verification-discipline wording in the on-demand
  * testing, API and audit docs so a later edit cannot silently drop it.
  */
 

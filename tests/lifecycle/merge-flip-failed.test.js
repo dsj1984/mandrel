@@ -1,6 +1,4 @@
 /**
- * tests/lifecycle/merge-flip-failed.test.js — Story #5685.
- *
  * Contract for the `merge.flip-failed` lifecycle emitter. Its production
  * caller (`single-story-close/phases/confirm-merge.js`) swallows emit
  * errors, so a regression here would never surface at close — this suite

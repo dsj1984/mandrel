@@ -80,7 +80,6 @@ test('removeWorktreeWithRecovery: Stage 1 fs-rm-retry recovers from Windows lock
   assert.equal(fsRmCalls[0].p, '/repo/.worktrees/story-1');
   assert.equal(fsRmCalls[0].opts.recursive, true);
   assert.equal(fsRmCalls[0].opts.force, true);
-  // fsRm must be followed by `worktree prune` and `branch -D story-1`.
   assert.ok(
     gitCalls.some((a) => a[0] === 'worktree' && a[1] === 'prune'),
     'Stage 1 must run `git worktree prune`',
@@ -91,7 +90,6 @@ test('removeWorktreeWithRecovery: Stage 1 fs-rm-retry recovers from Windows lock
     ),
     'Stage 1 must run `git branch -D story-1`',
   );
-  // push=false means no `git push --delete` call.
   assert.ok(
     !gitCalls.some((a) => a[0] === 'push'),
     'push=false should not trigger remote branch delete',
@@ -166,7 +164,6 @@ test('removeWorktreeWithRecovery: Stage 1 retries fs.rm and succeeds on attempt 
         err.code = 'EBUSY';
         throw err;
       }
-      // EBUSY clears on attempt 2/5 — resolves cleanly.
     },
     git: {
       gitSpawn: (_cwd, ...args) => {
@@ -250,7 +247,6 @@ test('removeWorktreeWithRecovery: Stage 1 defers to sweep and writes pending-cle
     // don't have to follow up with manual `git branch -D`.
     assert.equal(res.branchDeleted, true);
 
-    // Manifest must be on disk with the failed entry.
     const manifest = JSON.parse(
       fs.readFileSync(path.join(worktreeRoot, '.pending-cleanup.json'), 'utf8'),
     );
@@ -344,8 +340,6 @@ test('removeWorktreeWithRecovery: success path prunes residual admin entries', a
     { storyId: 7, branch: 'story-7', push: false },
   );
   assert.equal(res.removed, true);
-  // Every success of `git worktree remove` must be followed by a
-  // `git worktree prune` to clear residual admin-dir registrations.
   const removeIdx = gitCalls.findIndex(
     (a) => a[0] === 'worktree' && a[1] === 'remove',
   );

@@ -1,5 +1,5 @@
 /**
- * The merge wait's pure decision (Story #5446): given the explicit state, one
+ * The merge wait's pure decision: given the explicit state, one
  * probe and the clock, the next state and a verdict. Every case here runs
  * with no timer, no `gh` and no injected effect — the decision takes plain
  * values and returns plain values.
@@ -262,7 +262,7 @@ describe('decideMergeWaitPoll — state and clock', () => {
 });
 
 /**
- * Story #5479 — the async posture probes once: a probe that is neither
+ * The async posture probes once: a probe that is neither
  * definitive nor green settles `single-probe` (a resumable pending) instead of
  * sleeping through a window that cannot observe a merge whose checks have not
  * started.

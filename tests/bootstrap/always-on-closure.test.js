@@ -31,13 +31,6 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 /**
  * AC-1: the whole always-loaded closure must fit under this ceiling.
- *
- * Story #4821 widened what this charges. The previous regex matched only
- * `@.agents/**.md`, so `AGENTS.md` and `.agentrc.json` — then both re-paid on
- * every spawn — were invisible to the ratchet and could grow for free. The
- * ceiling rose to cover them; it is NOT slack for the files that were already
- * charged. Story #5437 then dropped the `.agentrc.json` import: gate config
- * is read on demand, never resent every turn.
  */
 const CLOSURE_BUDGET_BYTES = 21 * 1024;
 

@@ -1,6 +1,6 @@
 /**
  * body-format-lints — the deterministic body-format lint registry, the
- * mechanical auto-fix helpers, and their two contracts (Story #4684):
+ * mechanical auto-fix helpers, and their two contracts:
  *   AC-1: every enumerated rejecting lint has an example-carrying instruction
  *         in the story-author (decomposer) system prompt.
  *   AC-2: the mechanical rewrites (Changes bullet shape, inferable verify tier)
@@ -98,7 +98,6 @@ describe('AC-2: suggestPathEntryFix', () => {
       fix,
       '{"path":"src/app.js","assumption":"refactors-existing"}',
     );
-    // Round-trip: the suggestion parses cleanly back through the story body.
     const body = [
       '## Goal',
       'G',
@@ -267,7 +266,6 @@ describe('stripAcceptanceHandle — the AC-<n> handle grammar (Story #5323)', ()
       'the lettered outcome',
     ]);
 
-    // And the re-serialized body carries exactly one renderer handle each.
     const lines = serialize(parsed)
       .split('\n')
       .filter((line) => line.startsWith('- [ ]'));

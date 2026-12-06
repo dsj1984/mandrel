@@ -1,12 +1,8 @@
-// tests/scripts/single-story-init-worktree-sweep.test.js — Story #5461.
-//
 // `single-story-init.js` never reaches `runBootSweep`, so its boot runs the
 // closed-Story worktree sweep through the same seam (`runWorktreeSweep`):
 // same lock, same invariants, plus the Story being initialized is always
 // kept. Every case runs against a throwaway fixture repo — never the real
 // checkout, whose `.worktrees/` belongs to other sessions.
-//
-// Run: node --test tests/scripts/single-story-init-worktree-sweep.test.js
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

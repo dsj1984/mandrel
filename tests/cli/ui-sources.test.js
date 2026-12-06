@@ -1,4 +1,4 @@
-// tests/cli/ui-sources.test.js — the board sources' read side: per-Story
+// the board sources' read side: per-Story
 // liveness and stage time on `readState`, and the `readStory` detail.
 // Every dependency is injected; the only file I/O is a per-test temp root.
 
