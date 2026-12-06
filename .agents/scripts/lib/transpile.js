@@ -332,7 +332,6 @@ export function prepareSourceForScoring(abs, deps = {}) {
   }
   if (prepared === null || prepared === undefined)
     return { error: 'transpile' };
-  if (typeof prepared === 'string') return { code: prepared, mapLine: null };
   if (typeof prepared.code !== 'string') return { error: 'transpile' };
   return { code: prepared.code, mapLine: prepared.mapLine ?? null };
 }

@@ -98,7 +98,6 @@ const DELEGATIONS = [
   ['updateTicket', 'tickets.updateTicket'],
   ['_applyLabelMutations', 'tickets._applyLabelMutations'],
   ['getNativeSubIssues', 'subIssues.getNativeSubIssues'],
-  ['_getNativeSubIssues', 'subIssues.getNativeSubIssues'],
   ['getTicketComments', 'comments.getTicketComments'],
   ['getRepoCommentsSince', 'comments.getRepoCommentsSince'],
   ['deleteComment', 'comments.deleteComment'],

@@ -22,18 +22,17 @@ const ORCHESTRATION = {
   github: { owner: 'acme', repo: 'widgets' },
 };
 
-const PR_GATE = {
-  checks: [
-    { name: 'lint', cmd: ['npm', 'run', 'lint'] },
-    { name: 'test', cmd: ['npm', 'test'] },
-  ],
-  enforceBranchProtection: true,
+const GITHUB_BLOCK = {
+  branchProtection: {
+    enforce: true,
+    requiredChecks: [
+      { name: 'lint', cmd: ['npm', 'run', 'lint'] },
+      { name: 'test', cmd: ['npm', 'test'] },
+    ],
+  },
 };
 
-const PROJECT_BLOCK = {
-  baseBranch: 'main',
-  quality: { prGate: PR_GATE },
-};
+const PROJECT_BLOCK = { baseBranch: 'main' };
 
 /**
  * Mock provider that records every method invocation. The counters are the
@@ -132,6 +131,7 @@ describe('agents-bootstrap-github — project board decoration opt-in (#4234)', 
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
       githubAdminApproved: true,
       assumeYes: true,
@@ -154,6 +154,7 @@ describe('agents-bootstrap-github — project board decoration opt-in (#4234)', 
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
       githubAdminApproved: true,
       assumeYes: true,
@@ -186,6 +187,7 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
     });
 
@@ -203,6 +205,7 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
       githubAdminApproved: false,
     });
@@ -217,6 +220,7 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
     const result = await runBootstrap(ORCHESTRATION, {
       providerOverride: provider,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
       // Strict identity: only the boolean `true` opts in. A stray truthy
       // value must not silently unlock irreversible remote mutations.
@@ -248,6 +252,7 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
     const skippedResult = await runBootstrap(ORCHESTRATION, {
       providerOverride: unapproved,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
     });
     assert.equal(skippedResult.skipped, true);
@@ -265,6 +270,7 @@ describe('agents-bootstrap-github — explicit github-admin opt-in (#3526)', () 
     const appliedResult = await runBootstrap(ORCHESTRATION, {
       providerOverride: approved,
       project: PROJECT_BLOCK,
+      github: GITHUB_BLOCK,
       quiet: true,
       githubAdminApproved: true,
       assumeYes: true,

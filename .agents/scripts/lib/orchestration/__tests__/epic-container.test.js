@@ -88,18 +88,6 @@ describe('node-id resolution, through the reader that consumes it', () => {
   it('yields [] on a provider exposing no sub-issue read at all', async () => {
     assert.deepEqual(await nativeChildReader({})({ nodeId: 'I_x', id: 1 }), []);
   });
-
-  it('accepts the legacy private alias so older doubles keep working', async () => {
-    const calls = [];
-    const ids = await nativeChildReader({
-      _getNativeSubIssues: async (nodeId, id) => {
-        calls.push({ nodeId, id });
-        return [11, 12];
-      },
-    })({ nodeId: 'I_x', id: 1 });
-    assert.deepEqual(ids, [11, 12]);
-    assert.deepEqual(calls, [{ nodeId: 'I_x', id: 1 }]);
-  });
 });
 
 describe('isEpicTicket', () => {
