@@ -9,27 +9,26 @@ import fs from 'node:fs';
 const CLOSE_REASONS = ['completed', 'not_planned', 'duplicate'];
 
 /**
- * The one normaliser for every corpus source; any closed-ish `state` or
- * `state_reason` spelling becomes `'closed'`.
+ * The one normaliser for every corpus source. An explicit `state` governs;
+ * without one, a close reason (either spelling) reads as `'closed'`.
  *
  * @returns {{ number: number, state: 'open'|'closed', stateReason: 'completed'|'not_planned'|'duplicate'|null, title: string, body: string }}
  */
 export function normaliseIssueHit(hit) {
+  const reason = String(hit.state_reason ?? hit.stateReason).toLowerCase();
+  const stateReason = CLOSE_REASONS.find((r) => r === reason) ?? null;
+  const spelling = hit.state ?? (stateReason ? 'closed' : reason);
   return {
     number: hit.number,
-    state: (hit.state ?? hit.state_reason ?? 'open')
-      .toString()
-      .toLowerCase()
-      .includes('closed')
-      ? 'closed'
-      : 'open',
-    stateReason:
-      CLOSE_REASONS.find(
-        (r) => r === String(hit.state_reason ?? hit.stateReason).toLowerCase(),
-      ) ?? null,
+    state: isClosedSpelling(spelling) ? 'closed' : 'open',
+    stateReason,
     title: hit.title ?? '',
     body: hit.body ?? '',
   };
+}
+
+function isClosedSpelling(spelling) {
+  return String(spelling).toLowerCase().includes('closed');
 }
 
 /**
