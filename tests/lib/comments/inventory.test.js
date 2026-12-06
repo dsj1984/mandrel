@@ -147,6 +147,31 @@ describe('comment extraction — hash-comment files', () => {
     assert.deepEqual(texts('hook.sh', source), ['# comment', '# after']);
   });
 
+  it('treats # lines inside a quoted shell string as code', () => {
+    const source = [
+      "msg='first",
+      '# inside a single-quoted string',
+      "last'",
+      'usage="',
+      '# inside a double-quoted string',
+      '"',
+      "echo hi # don't open a quote here",
+      '# real',
+      "cat <<'END_TEXT'",
+      '# heredoc with a quoted delimiter',
+      'END_TEXT',
+      '',
+    ].join('\n');
+    assert.deepEqual(texts('a.sh', source), ['# real']);
+  });
+
+  it('skips a shell file whose quoting it cannot follow', () => {
+    const scope = project({ 'a.sh': "echo 'never closed\n# x\n" });
+    const inv = buildInventory(scope);
+    assert.deepEqual(inv.comments, []);
+    assert.deepEqual(inv.skipped.unparseable, ['a.sh']);
+  });
+
   it('detects an extensionless shell script by its shebang', () => {
     assert.equal(languageOf('bin/run', '#!/usr/bin/env bash\n'), 'shell');
     assert.equal(languageOf('LICENSE', 'MIT\n'), null);
@@ -164,6 +189,10 @@ describe('pre-classification', () => {
       '//# sourceMappingURL=a.js.map': 'directive',
       '/// <reference types="node" />': 'directive',
       '/* @__PURE__ */': 'directive',
+      '/* #__PURE__ */': 'directive',
+      '/*#__NO_SIDE_EFFECTS__*/': 'directive',
+      '// why this is off\n// eslint-disable-next-line no-console': 'directive',
+      '# reason\n# shellcheck disable=SC2086': 'directive',
       '# shellcheck disable=SC2086': 'directive',
       '/*! keep me */': 'license',
       '// Copyright (c) 2026 Someone': 'license',
@@ -226,6 +255,20 @@ describe('buildInventory', () => {
       inv.comments.map((c) => c.file),
       ['b.js'],
     );
+  });
+
+  it('skips a tracked path it cannot read as a file', () => {
+    const scope = project({ 'a.js': '// a\n' });
+    const git = (_cwd, command) =>
+      command === 'ls-files'
+        ? { status: 0, stdout: 'a.js\0submodule\0gone.js' }
+        : { status: 1 };
+    const inv = buildInventory({ ...scope, git });
+    assert.deepEqual(
+      inv.comments.map((c) => c.file),
+      ['a.js'],
+    );
+    assert.deepEqual(inv.skipped.unreadable, ['submodule', 'gone.js']);
   });
 
   it('keeps test files in scope', () => {

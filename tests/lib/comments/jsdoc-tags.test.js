@@ -114,6 +114,22 @@ describe('resolveJsdoc', () => {
     assert.equal(resolveJsdoc('/** @returns {void} */', 'delete'), undefined);
   });
 
+  it('keeps a block whole when its layout cannot be split safely', () => {
+    for (const original of [
+      '/** Noise.\n * @typedef {object} Row */',
+      '/** Noise. @param {Shape} a */',
+      '/** @param {string} a @returns {Shape} */',
+      '/**\n * Prose mentioning an inline @type {Config} tag.\n */',
+    ]) {
+      assert.equal(resolveJsdoc(original, 'delete'), original, original);
+      assert.equal(
+        resolveJsdoc(original, 'trim', '/** Noise. */'),
+        original,
+        original,
+      );
+    }
+  });
+
   it('on trim restores forced tags the trimmed text dropped', () => {
     const original = block(
       'History nobody needs. The live reason.',

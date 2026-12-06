@@ -36,7 +36,7 @@ const EXCLUDED_SEGMENTS = new Set([
 const LOCKFILE_RE =
   /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?)$/;
 const MINIFIED_RE = /\.min\.[^./]+$/;
-const HEREDOC_RE = /<<-?\s*(['"]?)([A-Za-z_]\w*)\1/;
+const HEREDOC_RE = /<<-?\s*\\?(['"]?)([A-Za-z_]\w*)\1/;
 
 /**
  * @param {string} file repo-relative POSIX path
@@ -121,28 +121,62 @@ function jsBlocks(source, file) {
 }
 
 /** Whole-line `#` comments, one block per unbroken run; heredoc bodies skipped. */
-/** The heredoc delimiter in force after `line`, or null. */
-function nextHeredoc(heredoc, line) {
-  if (heredoc) return line.trim() === heredoc ? null : heredoc;
-  return HEREDOC_RE.exec(line)?.[2] ?? null;
+/** The quote left open after `line`, scanning from an open `quote` or none. */
+function scanQuotes(line, quote) {
+  let open = quote;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (open === "'") {
+      if (c === "'") open = null;
+    } else if (c === '\\') {
+      i += 1;
+    } else if (open === '"') {
+      if (c === '"') open = null;
+    } else if (c === "'" || c === '"') {
+      open = c;
+    } else if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
+      break;
+    }
+  }
+  return open;
 }
 
-function commentLines(source, shell) {
-  const flags = [];
-  let heredoc = null;
-  for (const [index, line] of source.split('\n').entries()) {
-    const trimmed = line.trim();
-    const isShebang = index === 0 && trimmed.startsWith('#!');
-    const isComment = !heredoc && trimmed.startsWith('#') && !isShebang;
-    flags.push(isComment);
-    if (shell && !isComment) heredoc = nextHeredoc(heredoc, line);
+function shellStep(state, line) {
+  const trimmed = line.trim();
+  if (state.heredoc) {
+    if (trimmed === state.heredoc) state.heredoc = null;
+    return false;
   }
+  if (!state.quote && trimmed.startsWith('#')) return true;
+  if (!state.quote) state.heredoc = HEREDOC_RE.exec(line)?.[2] ?? null;
+  state.quote = scanQuotes(line, state.quote);
+  return false;
+}
+
+/**
+ * Per line: is it a whole-line shell comment? Lines inside a quoted string or
+ * a heredoc are code. Throws on a quote or heredoc left open at end of file.
+ *
+ * @param {string} source
+ * @returns {boolean[]}
+ */
+export function shellCommentLines(source) {
+  const state = { quote: null, heredoc: null };
+  const flags = source
+    .split('\n')
+    .map((line, index) =>
+      index === 0 && line.startsWith('#!') ? false : shellStep(state, line),
+    );
+  if (state.quote || state.heredoc) throw new Error('unterminated shell text');
   return flags;
 }
 
+const yamlCommentLines = (source) =>
+  source.split('\n').map((line) => line.trim().startsWith('#'));
+
 function hashRuns(source, { shell }) {
   const blocks = [];
-  const flags = commentLines(source, shell);
+  const flags = shell ? shellCommentLines(source) : yamlCommentLines(source);
   let offset = 0;
   let run = null;
   for (const [index, line] of source.split('\n').entries()) {
@@ -189,7 +223,7 @@ const EXTRACTORS = {
  * @param {string} source
  * @param {'js' | 'yaml' | 'shell'} lang
  */
-function extractComments(file, source, lang) {
+export function extractComments(file, source, lang) {
   const fileSha = createHash('sha1').update(source).digest('hex');
   return EXTRACTORS[lang](source, file).map((b) => ({
     id: `c${createHash('sha1')
@@ -251,7 +285,12 @@ function listScopedFiles({ cwd, paths = [], changedSince, git }) {
 }
 
 function inventoryFile(file, cwd, fs, tally) {
-  const source = fs.readFileSync(path.join(cwd, file), 'utf8');
+  let source;
+  try {
+    source = fs.readFileSync(path.join(cwd, file), 'utf8');
+  } catch {
+    return skip(tally, 'unreadable', file);
+  }
   const lang = languageOf(file, source);
   if (!lang) {
     const ext = path.posix.extname(file) || '(none)';

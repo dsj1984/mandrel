@@ -2,7 +2,7 @@
 
 import { loadAll } from 'js-yaml';
 
-import { parseJs } from './inventory.js';
+import { parseJs, shellCommentLines } from './inventory.js';
 
 const isComment = (token) =>
   token.type === 'CommentLine' || token.type === 'CommentBlock';
@@ -13,11 +13,14 @@ function jsTokens(source, file) {
     .map((token) => `${token.type.label}:${JSON.stringify(token.value)}`);
 }
 
-const codeLines = (source) =>
-  source
+/** Every line the shell scanner does not call a comment, blank lines aside. */
+function codeLines(source) {
+  const comment = shellCommentLines(source);
+  return source
     .split('\n')
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim() !== '' && !/^\s*#(?!!)/.test(line));
+    .filter((line, index) => !comment[index] && line.trim() !== '')
+    .map((line) => line.trimEnd());
+}
 
 const FINGERPRINTS = {
   js: (source, file) => jsTokens(source, file).join('\n'),

@@ -5,6 +5,7 @@
 import nodeFs from 'node:fs';
 import path from 'node:path';
 
+import { extractComments } from './inventory.js';
 import { resolveJsdoc } from './jsdoc-tags.js';
 import { sameCode } from './token-equality.js';
 import { isWordSubset } from './verdicts.js';
@@ -52,13 +53,19 @@ function decide(record, verdict, state) {
   return editFor(record, verdict);
 }
 
-/** The comment's offset now: where recorded, else its one exact occurrence. */
-function locate(source, record) {
-  if (source.slice(record.start, record.end) === record.text) {
-    return record.start;
-  }
-  const first = source.indexOf(record.text);
-  return first !== -1 && first === source.lastIndexOf(record.text) ? first : -1;
+/**
+ * Where the comment is now: the block with exactly its text at the recorded
+ * offset, else the only such block. Matching whole blocks, never substrings,
+ * keeps a re-run from editing inside a different comment.
+ */
+function locate(record, blocks, taken) {
+  const same = blocks.filter((b) => b.text === record.text);
+  const hit =
+    same.find((b) => b.start === record.start) ??
+    (same.length === 1 ? same[0] : null);
+  if (!hit || taken.has(hit.start)) return -1;
+  taken.add(hit.start);
+  return hit.start;
 }
 
 function deletionSpan(source, start, end) {
@@ -80,34 +87,47 @@ function removeSpan(source, from, to) {
   return before + after;
 }
 
+function currentBlocks(file, source, lang) {
+  try {
+    return extractComments(file, source, lang);
+  } catch {
+    return [];
+  }
+}
+
+function applyEdit(source, at, record, decision) {
+  const end = at + record.text.length;
+  return decision.action === 'replace'
+    ? source.slice(0, at) + decision.text + source.slice(end)
+    : removeSpan(source, ...deletionSpan(source, at, end));
+}
+
 /**
- * Apply one file's decisions. Edits run bottom-up so offsets stay valid.
+ * Apply one file's decisions. Comments are located in the unedited source,
+ * then edited bottom-up so those offsets stay valid.
  *
  * @param {string} source
  * @param {Array<{ record: object, decision: object }>} items
+ * @param {object[]} blocks the comment blocks `source` holds now
  * @returns {{ source: string, notes: Array<{ id: string, note: string }> }}
  */
-function editSource(source, items) {
-  const notes = [];
-  let out = source;
-  const ordered = [...items].sort((a, b) => b.record.start - a.record.start);
-  for (const { record, decision } of ordered) {
-    if (decision.action === 'keep') {
-      notes.push({ id: record.id, note: decision.note });
-      continue;
-    }
-    const at = locate(out, record);
-    if (at === -1) {
-      notes.push({ id: record.id, note: 'drifted' });
-      continue;
-    }
-    const end = at + record.text.length;
-    out =
-      decision.action === 'replace'
-        ? out.slice(0, at) + decision.text + out.slice(end)
-        : removeSpan(out, ...deletionSpan(out, at, end));
-    notes.push({ id: record.id, note: decision.note });
-  }
+function editSource(source, items, blocks) {
+  const taken = new Set();
+  const placed = items.map((item) => ({
+    ...item,
+    at:
+      item.decision.action === 'keep'
+        ? null
+        : locate(item.record, blocks, taken),
+  }));
+  const notes = placed.map(({ record, decision, at }) => ({
+    id: record.id,
+    note: at === -1 ? 'drifted' : decision.note,
+  }));
+  const out = placed
+    .filter((p) => p.at !== null && p.at !== -1)
+    .sort((a, b) => b.at - a.at)
+    .reduce((text, p) => applyEdit(text, p.at, p.record, p.decision), source);
   return { source: out, notes };
 }
 
@@ -169,7 +189,8 @@ function applyFile(file, records, ctx) {
     return { notes: items.map((i) => ({ id: i.record.id, note: 'drifted' })) };
   }
   const before = ctx.fs.readFileSync(abs, 'utf8');
-  const { source, notes } = editSource(before, items);
+  const blocks = currentBlocks(file, before, records[0].lang);
+  const { source, notes } = editSource(before, items, blocks);
   if (source === before) return { notes };
   if (!sameCode(records[0].lang, before, source, file)) {
     return {

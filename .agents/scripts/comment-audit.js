@@ -85,7 +85,7 @@ async function main() {
     );
   }
   const result = commands[command]();
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify(result)}\n`);
   const failed =
     (command === 'verify' && !result.ok) ||
     (command === 'apply' && result.failedFiles.length > 0);

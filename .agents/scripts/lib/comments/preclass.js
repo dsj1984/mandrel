@@ -23,8 +23,8 @@ const DIRECTIVE_RE = new RegExp(
     '@vite-ignore',
     '@refresh ',
     'webpack[A-Z]',
-    '[#@]__(?:PURE|NO_SIDE_EFFECTS)__',
-    '[#@] ?source(?:Mapping)?URL',
+    '[#@]?__(?:PURE|NO_SIDE_EFFECTS)__',
+    '[#@]? ?source(?:Mapping)?URL=',
     '<(?:reference|amd-)',
     '#?(?:end)?region\\b',
     'shellcheck ',
@@ -51,6 +51,13 @@ export function commentBody(text) {
     .trim();
 }
 
+/** A merged `//` or `#` run is a directive when any of its lines is one. */
+function directiveLines(text) {
+  return /^(?:\/\/|#)/.test(text)
+    ? text.split('\n').map(commentBody)
+    : [commentBody(text)];
+}
+
 /**
  * @param {string} text the comment block as it appears in source
  * @returns {'directive' | 'license' | 'empty' | null}
@@ -59,6 +66,7 @@ export function preclassify(text) {
   const body = commentBody(text);
   if (body === '') return 'empty';
   if (text.startsWith('/*!') || LICENSE_RE.test(body)) return 'license';
-  if (DIRECTIVE_RE.test(body)) return 'directive';
-  return null;
+  return directiveLines(text).some((line) => DIRECTIVE_RE.test(line))
+    ? 'directive'
+    : null;
 }

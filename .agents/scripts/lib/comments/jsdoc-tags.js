@@ -157,11 +157,9 @@ function mergeTrim(original, trimmedText) {
   return assemble(trimmed, gap);
 }
 
-function resolveInline(original, action, trimmedText) {
-  const tag = /@(\w+)/.exec(original)?.[1];
-  if (!tag || !mustKeep(tag, original)) return undefined;
-  const keepsTag = action === 'trim' && trimmedText?.includes(`@${tag}`);
-  return keepsTag ? trimmedText : original;
+/** Does any tag, in any layout, carry a type the rule preserves? */
+function hasForcedTag(text) {
+  return [...text.matchAll(/@(\w+)[^@]*/g)].some((m) => mustKeep(m[1], m[0]));
 }
 
 /**
@@ -170,16 +168,14 @@ function resolveInline(original, action, trimmedText) {
  * @param {string} original the comment as it stands in source
  * @param {'delete' | 'trim'} action
  * @param {string} [trimmedText] the classifier's text, for a trim
- * @returns {string | undefined} the replacement, or undefined when the rule
- *   has nothing to preserve and the verdict applies as given
+ * @returns {string | undefined} the replacement (the original itself when the
+ *   block must stay whole), or undefined when the rule has nothing to preserve
  */
 export function resolveJsdoc(original, action, trimmedText) {
-  if (!original.startsWith('/**')) return undefined;
-  if (!original.includes('\n')) {
-    return resolveInline(original, action, trimmedText);
-  }
+  if (!original.startsWith('/**') || !hasForcedTag(original)) return undefined;
   const parsed = parseBlock(original);
-  if (!parsed?.blocks.some(forced)) return undefined;
+  // A layout this parser cannot split is kept whole, never guessed at.
+  if (!parsed?.blocks.some(forced)) return original;
   if (action === 'trim' && trimmedText) return mergeTrim(parsed, trimmedText);
   return assemble({ ...parsed, pre: [], blocks: parsed.blocks.filter(forced) });
 }

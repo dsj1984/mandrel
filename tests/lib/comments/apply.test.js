@@ -183,6 +183,25 @@ describe('edits', () => {
     }
   });
 
+  it('never edits inside a different comment that contains the text', () => {
+    const now = 'a();\n// x and more text that was kept\n';
+    const result = apply('a();\n// x\n', () => del(), { now });
+    assert.equal(result.source, now);
+    assert.deepEqual(result.report.drifted, [result.records[0].id]);
+  });
+
+  it('edits one block once when two records now match it', () => {
+    const { source, report } = apply(
+      '// dup\na();\n// dup\nb();\n',
+      () => del(),
+      {
+        now: 'a();\n// dup\nb();\n',
+      },
+    );
+    assert.equal(source, 'a();\nb();\n');
+    assert.deepEqual(report.counts, { deleted: 1, drifted: 1 });
+  });
+
   it('removes a YAML comment run', () => {
     assert.equal(
       deleted('a: 1\n# gone\n# too\nb: 2\n', 'ci.yml'),
@@ -210,6 +229,10 @@ describe('sameCode', () => {
     assert.ok(!sameCode('js', 'a();\n', 'a(;\n', 'a.js'));
     assert.ok(!sameCode('yaml', 'a: 1\n', 'a: 2\n', 'a.yml'));
     assert.ok(!sameCode('shell', 'echo hi\n', 'echo ho\n', 'a.sh'));
+    assert.ok(
+      !sameCode('shell', "m='a\n# text\nb'\n", "m='a\nb'\n", 'a.sh'),
+      'a # line inside a string is code',
+    );
   });
 });
 
