@@ -1900,7 +1900,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/preflight-lanes.js",
-      "mi": 108.766
+      "mi": 110.925
     },
     {
       "path": ".agents/scripts/lib/orchestration/project-meta-cache.js",
@@ -2657,6 +2657,10 @@
     {
       "path": ".agents/scripts/lib/util/concurrent-map.js",
       "mi": 98.282
+    },
+    {
+      "path": ".agents/scripts/lib/util/file-lock.js",
+      "mi": 99.082
     },
     {
       "path": ".agents/scripts/lib/util/glob-match.js",

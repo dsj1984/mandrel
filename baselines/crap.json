@@ -6608,7 +6608,6 @@
       "<anon runPreflightLanes/admittedLane()#0>": 3,
       "<anon runPreflightLanes/any()#0>": 1,
       "<anon runPreflightLanes/baseLane()#0>": 2,
-      "<anon runPreflightLanes/checks.forEach(check,i)#0>": 4,
       "<anon runPreflightLanes/checks.map(check,index)#0>": 1,
       "<anon runPreflightLanes/map(i)#0>": 1,
       "<anon runPreflightLanes/take(eligible)#0/queue.findIndex(check)#0>": 1,
@@ -6620,7 +6619,6 @@
       "exitMiss": 1,
       "guardedRun": 1,
       "isLaneEligible": 2,
-      "reconcileDeposit": 2,
       "requestedLanes": 3,
       "runPreflightLanes": 2,
       "serialReason": 3,
@@ -9262,6 +9260,15 @@
       "concurrentMap": 6.04548595344797,
       "concurrentMap/worker": 4
     },
+    ".agents/scripts/lib/util/file-lock.js": {
+      "acquire": 5,
+      "contentsOf": 1,
+      "createLock": 2,
+      "isAbandoned": 3.0987654320987654,
+      "release": 2,
+      "takeOver": 2.0078125,
+      "withFileLock": 1
+    },
     ".agents/scripts/lib/util/glob-match.js": {
       "<anon compile/(file)#0>": 1,
       "<anon compile/(file)#1>": 2,
@@ -9321,7 +9328,8 @@
     ".agents/scripts/lib/validation-evidence.js": {
       "<anon assertValidEvidence/map(e)#0>": 2,
       "<anon dirtyTreeReason/map(line)#0>": 1,
-      "<anon recordPass/doc.records.filter(r)#0>": 1,
+      "<anon recordPass/withFileLock()#0/doc.records.filter(r)#0>": 1,
+      "<anon recordPass/withFileLock()#0>": 1,
       "<anon resolveOpts/()#0>": 1,
       "<anon shouldSkip/doc.records.find(r)#0>": 1,
       "assertCleanTree": 2,
