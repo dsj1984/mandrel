@@ -19,6 +19,7 @@ export async function emitFrictionSignal({
   config,
   logger = console,
   logLabel = 'gate',
+  appendSignalFn = appendSignal,
 }) {
   if (!storyId || !epicId) return;
   const detailsObj =
@@ -28,7 +29,7 @@ export async function emitFrictionSignal({
         ? details
         : {};
   try {
-    await appendSignal({
+    await appendSignalFn({
       epicId,
       storyId,
       signal: {

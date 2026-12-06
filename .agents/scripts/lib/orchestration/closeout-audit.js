@@ -6,6 +6,7 @@
 
 import path from 'node:path';
 import { spawnChild } from '../child-exec.js';
+import { tempRootFrom } from '../config/temp-paths.js';
 import { readDeferralMarker } from '../coverage-deferral.js';
 import { gh as defaultGh } from '../gh-exec.js';
 import { deleteBranchRemote } from '../git-branch-cleanup.js';
@@ -493,7 +494,7 @@ export function buildWithLock({ cwd, config, acquireFn = acquireSweepLock }) {
     const lock = acquireFn({
       lockPath: resolveSweepLockPath({
         cwd,
-        tempRoot: config?.project?.paths?.tempRoot ?? 'temp',
+        tempRoot: tempRootFrom(config),
       }),
       timeoutMs: config?.delivery?.worktreeIsolation?.sweepLockMs ?? 60_000,
     });

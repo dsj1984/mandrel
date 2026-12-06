@@ -11,6 +11,7 @@
 import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
+import { tempRootFrom } from './lib/config/temp-paths.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import {
   createFollowUpIssue,
@@ -206,7 +207,7 @@ export async function runFileCiGap({
     throw new Error('--story <id> is required (a positive issue number).');
   }
   const resolved = config ?? resolveConfig();
-  const digestRoot = tempRoot ?? resolved?.project?.paths?.tempRoot ?? 'temp';
+  const digestRoot = tempRoot ?? tempRootFrom(resolved);
   const ciDigest = loadCiDigest({ sid, digest, digestRoot, cwd });
 
   if (verdict === GOVERNANCE_LABEL_VERDICT) {

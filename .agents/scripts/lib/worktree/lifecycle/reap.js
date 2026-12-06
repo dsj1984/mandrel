@@ -18,10 +18,8 @@ import {
   invalidateWorktreeCache,
   pathFor,
 } from './registry-sync.js';
-import { validateStoryId } from './shared.js';
+import { isWorktreeLockFailure, validateStoryId } from './shared.js';
 
-const WINDOWS_LOCK_RE =
-  /(permission denied|access is denied|directory not empty|resource busy|device or resource busy|sharing violation|EACCES|EBUSY|ENOTEMPTY)/i;
 const WINDOWS_CWD_RE =
   /(current working directory|inside the worktree|cannot remove.*current working directory|used by another process because it is the current working directory)/i;
 
@@ -117,7 +115,7 @@ async function fsRmWithRetry(
 
 function classifyRemoveStderr(stderr) {
   return {
-    isLockLike: WINDOWS_LOCK_RE.test(stderr),
+    isLockLike: isWorktreeLockFailure(stderr),
     isCwdLike: WINDOWS_CWD_RE.test(stderr),
   };
 }
@@ -181,7 +179,7 @@ function tryForceRemoveFallback(
   maxAttempts,
   sleepFn = sleepSync,
 ) {
-  if (!(WINDOWS_LOCK_RE.test(lastReason) || WINDOWS_CWD_RE.test(lastReason))) {
+  if (!(isWorktreeLockFailure(lastReason) || WINDOWS_CWD_RE.test(lastReason))) {
     return { handled: false, lastReason };
   }
   ctx.logger.warn(

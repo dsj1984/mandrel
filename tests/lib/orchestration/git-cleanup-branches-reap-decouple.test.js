@@ -8,11 +8,11 @@ import { describe, it } from 'node:test';
 
 import { executeCleanup } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/branches.js';
 import { reapWorktree } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/branches-reap.js';
-import { isWorktreeLockFailure } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/git-probes-ff.js';
 import {
   renderDeferredLine,
   renderExecutionSummary,
 } from '../../../.agents/scripts/lib/orchestration/git-cleanup/phases/render.js';
+import { isWorktreeLockFailure } from '../../../.agents/scripts/lib/worktree/lifecycle/shared.js';
 
 const SILENT_LOGGER = { info() {}, warn() {}, error() {} };
 
@@ -37,6 +37,7 @@ describe('git-cleanup branches reap — lock classification (Story #3598)', () =
       'remove failed: directory not empty',
       'EBUSY: resource busy or locked',
       'The process cannot access the file: sharing violation',
+      'The process cannot access the file because it is being used by another process.',
     ]) {
       assert.equal(isWorktreeLockFailure(s), true, s);
     }

@@ -57,6 +57,7 @@ function gitUtilsMock(calls) {
   return {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
+      isStoryBranch: (name) => /^story-\d+$/.test(name),
       gitSync: (cwd, ...args) => {
         calls.push({ cwd, args });
         return { status: 0, stdout: '', stderr: '' };

@@ -125,6 +125,22 @@ function relPosix(abs) {
   return path.relative(REPO_ROOT, abs).replace(/\\/g, '/');
 }
 
+/**
+ * @param {Array<{rel: string, source: string}>} entries `rel` is POSIX-relative to REPO_ROOT.
+ * @returns {Array<{file: string, hits: Array<{line: number, text: string, pattern: string}>}>}
+ */
+function collectOffenders(entries) {
+  const offenders = [];
+  for (const { rel, source } of entries) {
+    if (rel === SERVICE_MODULE) continue;
+    const hits = scanForForbidden(source);
+    if (hits.length === 0) continue;
+    if (MIGRATION_ALLOWLIST.has(rel)) continue;
+    offenders.push({ file: rel, hits });
+  }
+  return offenders;
+}
+
 describe('refresh-service invariant (Task #2208)', () => {
   it('AC: scanForForbidden detects a synthetic direct call', () => {
     const synthetic = [
@@ -170,7 +186,7 @@ describe('refresh-service invariant (Task #2208)', () => {
 
 describe('refresh-service invariant — repository scan', () => {
   it('AC: only allowlisted (pre-migration) files carry forbidden calls', () => {
-    const offenders = [];
+    const entries = [];
 
     for (const root of SCAN_ROOTS) {
       const rootAbs = path.join(REPO_ROOT, root);
@@ -180,15 +196,11 @@ describe('refresh-service invariant — repository scan', () => {
         continue;
       }
       for (const abs of listJsFiles(rootAbs)) {
-        const rel = relPosix(abs);
-        if (rel === SERVICE_MODULE) continue;
-        const source = readFileSync(abs, 'utf8');
-        const hits = scanForForbidden(source);
-        if (hits.length === 0) continue;
-        if (MIGRATION_ALLOWLIST.has(rel)) continue;
-        offenders.push({ file: rel, hits });
+        entries.push({ rel: relPosix(abs), source: readFileSync(abs, 'utf8') });
       }
     }
+    assert.ok(entries.length > 0, 'the scan must read at least one file');
+    const offenders = collectOffenders(entries);
 
     if (offenders.length > 0) {
       const summary = offenders
@@ -208,10 +220,14 @@ describe('refresh-service invariant — repository scan', () => {
   });
 
   it('refresh-service module is exempt from the scan', () => {
-    const serviceAbs = path.join(REPO_ROOT, SERVICE_MODULE);
-    const source = readFileSync(serviceAbs, 'utf8');
-    assert.equal(typeof source, 'string');
-    assert.ok(source.length > 0);
+    const source = '  writeBaseline(workDir, baseline);';
+    const elsewhere = '.agents/scripts/lib/not-allowlisted.js';
+    assert.deepEqual(collectOffenders([{ rel: SERVICE_MODULE, source }]), []);
+    const offenders = collectOffenders([{ rel: elsewhere, source }]);
+    assert.deepEqual(
+      offenders.map((o) => o.file),
+      [elsewhere],
+    );
   });
 
   it('migration allowlist is non-empty and references the expected pre-migration sites', () => {
