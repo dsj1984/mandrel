@@ -759,8 +759,16 @@
       "mi": 102.497
     },
     {
+      "path": ".agents/scripts/lib/claude/command-description.js",
+      "mi": 107.924
+    },
+    {
       "path": ".agents/scripts/lib/claude/commands-projection.js",
       "mi": 101.381
+    },
+    {
+      "path": ".agents/scripts/lib/claude/description-budget.js",
+      "mi": 110.511
     },
     {
       "path": ".agents/scripts/lib/clean-temp.js",
