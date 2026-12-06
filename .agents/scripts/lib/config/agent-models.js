@@ -16,6 +16,7 @@ export const ROLE_AGENT_NAMES = Object.freeze([
   'acceptance-critic',
   'plan-critic',
   'auditor',
+  'comment-classifier',
 ]);
 
 /** A model alias, a full model id, or `inherit` — shell-safe by construction. */

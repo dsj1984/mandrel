@@ -141,6 +141,12 @@
       "functions": 40
     },
     {
+      "path": ".agents/scripts/comment-audit.js",
+      "lines": 91.97,
+      "branches": 56.25,
+      "functions": 55.56
+    },
+    {
       "path": ".agents/scripts/coordination.js",
       "lines": 95.93,
       "branches": 89.13,
@@ -1272,6 +1278,66 @@
       "path": ".agents/scripts/lib/comment-scan.js",
       "lines": 98.8,
       "branches": 89.53,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/apply.js",
+      "lines": 99.16,
+      "branches": 98.18,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/batching.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/inventory.js",
+      "lines": 98.62,
+      "branches": 93.26,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/js-tokens.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/jsdoc-tags.js",
+      "lines": 100,
+      "branches": 96.77,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/preclass.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/report.js",
+      "lines": 100,
+      "branches": 94.74,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/run.js",
+      "lines": 100,
+      "branches": 92.96,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/token-equality.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/comments/verdicts.js",
+      "lines": 100,
+      "branches": 98.51,
       "functions": 100
     },
     {

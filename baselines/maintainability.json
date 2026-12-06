@@ -107,6 +107,10 @@
       "mi": 97.499
     },
     {
+      "path": ".agents/scripts/comment-audit.js",
+      "mi": 99.383
+    },
+    {
       "path": ".agents/scripts/coordination.js",
       "mi": 97.67
     },
@@ -865,6 +869,46 @@
     {
       "path": ".agents/scripts/lib/comment-scan.js",
       "mi": 98.086
+    },
+    {
+      "path": ".agents/scripts/lib/comments/apply.js",
+      "mi": 103.123
+    },
+    {
+      "path": ".agents/scripts/lib/comments/batching.js",
+      "mi": 105.408
+    },
+    {
+      "path": ".agents/scripts/lib/comments/inventory.js",
+      "mi": 101.403
+    },
+    {
+      "path": ".agents/scripts/lib/comments/js-tokens.js",
+      "mi": 124.815
+    },
+    {
+      "path": ".agents/scripts/lib/comments/jsdoc-tags.js",
+      "mi": 98.309
+    },
+    {
+      "path": ".agents/scripts/lib/comments/preclass.js",
+      "mi": 115.943
+    },
+    {
+      "path": ".agents/scripts/lib/comments/report.js",
+      "mi": 102.448
+    },
+    {
+      "path": ".agents/scripts/lib/comments/run.js",
+      "mi": 103.712
+    },
+    {
+      "path": ".agents/scripts/lib/comments/token-equality.js",
+      "mi": 123.073
+    },
+    {
+      "path": ".agents/scripts/lib/comments/verdicts.js",
+      "mi": 103.195
     },
     {
       "path": ".agents/scripts/lib/config-resolver.js",

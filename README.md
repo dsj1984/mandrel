@@ -113,7 +113,7 @@ Other workflows cover in-flight delivery oversight (`/mandrel-orchestrate`),
 leverage reviews (`/mandrel-leverage`), QA (`/qa-explore`, `/qa-assist`,
 `/qa-run`), UI prototyping (`/prototype`), ad-hoc commits (`/git-deliver`),
 agent-memory consolidation (`/memory-consolidate`), and housekeeping
-(`/clean-git`, `/clean-worktrees`, `/clean-temp`). See the
+(`/clean-git`, `/clean-worktrees`, `/clean-temp`, `/clean-code-comments`). See the
 [workflow index](.agents/docs/workflows.md) for the full list.
 
 ## Getting started

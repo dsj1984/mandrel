@@ -317,6 +317,7 @@ describe('sync-claude-agents — per-role model override (#5519)', () => {
     assert.equal(modelOf('acceptance-critic'), 'inherit');
     assert.equal(modelOf('plan-critic'), 'inherit');
     assert.equal(modelOf('auditor'), 'sonnet');
+    assert.equal(modelOf('comment-classifier'), 'sonnet');
   });
 
   it('the projected frontmatter keeps one model line and the header after it', () => {

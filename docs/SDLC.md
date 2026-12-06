@@ -716,6 +716,7 @@ ticket and still refused.
 | `/qa-explore` · `/qa-assist` · `/qa-run` | Agent-led / human-led exploratory QA and the automated Gherkin harness. |
 | `/memory-consolidate` | Attended consolidation of the agent memory pool. |
 | `/clean-git` · `/clean-temp` · `/clean-worktrees` | Recovery tools for the checkout, the temp tree, and dead worktrees. |
+| `/clean-code-comments [<path> ...] [--changed]` | Audit every code comment in scope: agents classify, scripts delete or trim behind token-equality checks, Excuses become issues, architecture decisions become ADRs, and the result lands as one PR per area. |
 | *helper* `helpers/deliver-story` | Per-Story engine invoked by `/mandrel-deliver`; not an operator slash command. |
 
 The full generated command index is
