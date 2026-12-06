@@ -1648,7 +1648,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes-ff.js",
-      "mi": 103.526
+      "mi": 102.568
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
@@ -1936,7 +1936,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-base-ref.js",
-      "mi": 105.212
+      "mi": 102.622
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-deposit.js",
@@ -2140,7 +2140,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js",
-      "mi": 98.581
+      "mi": 98.003
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-render.js",
