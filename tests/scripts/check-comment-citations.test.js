@@ -1,7 +1,3 @@
-// The shipped comment-citation checker: block-aware matching, the shortcut
-// exemption, the test-file scope, external ids, staged mode and install
-// detection from delivery.handoff.firstChecks.
-
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 

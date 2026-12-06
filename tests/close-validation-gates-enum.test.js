@@ -1,14 +1,9 @@
 /**
- * close-validation-gates-enum.test.js — pin the gate-list ⊆ enum invariant.
- *
- * Story #4697. The close pipeline records per-gate validation evidence keyed
+ * The close pipeline records per-gate validation evidence keyed
  * by `gateName`, validated against `.agents/schemas/validation-evidence.schema.json`.
  * That schema's `gateName` enum MUST be a superset of every gate name the
  * close-validation phase actually runs, or recording evidence for a gate
- * outside the enum fails schema validation — which is exactly how evidence for
- * `coverage-capture` (a full `npm run test:coverage`) and `check-baselines`
- * was silently dropped on every close, disabling the #4250 evidence-share
- * short-circuit for the two most expensive gates.
+ * outside the enum fails schema validation.
  *
  * These tests derive the gate names from the SAME source the close-validation
  * phase uses (`buildDefaultGates` in lib/close-validation/gates.js — imported
@@ -45,7 +40,6 @@ const PHASE_MODULE_PATH = fileURLToPath(
 
 const schema = JSON.parse(readFileSync(SCHEMA_PATH, 'utf8'));
 
-/** The `gateName` enum from the evidence schema. */
 function gateNameEnum() {
   return schema.properties.records.items.properties.gateName.enum;
 }
@@ -55,19 +49,16 @@ function gateNameEnum() {
  * `buildDefaultGates` — the gate SSOT the close-validation phase imports and
  * invokes. Some gates are emitted conditionally: `coverage-capture` replaces
  * the plain `test` gate only when the CRAP gate is enabled AND a
- * `test:coverage` script exists (Story #1798/#4473), while `check-baselines`
+ * `test:coverage` script exists, while `check-baselines`
  * registers by default. Union the names across both coverage configurations so
  * every branch of the gate list is surfaced (injecting `packageScripts` keeps
  * the derivation independent of this checkout's own package.json).
  *
- * Story #5172 added a third axis: with a resolvable enabled-kind set the
+ * With a resolvable enabled-kind set the
  * baselines gate registers as the split pair rather than the single name, so
  * a config enabling both a coverage-independent and a coverage-consuming kind
  * is unioned in too. Without it the two split names would never reach the
- * schema check and their evidence would be silently dropped on every close —
- * the exact regression #4697 exists to prevent.
- *
- * @returns {string[]}
+ * schema check and their evidence would be silently dropped on every close.
  */
 function deriveCloseValidationGateNames() {
   const names = new Set();
@@ -95,13 +86,11 @@ function deriveCloseValidationGateNames() {
   return [...names];
 }
 
-/** A fresh AJV-2020 validator compiled against the evidence schema. */
 function makeValidator() {
   const ajv = createAjv2020({ allErrors: true, strict: false });
   return ajv.compile(schema);
 }
 
-/** A minimal well-formed evidence record for `gateName`. */
 function evidenceRecord(gateName) {
   return {
     gateName,
@@ -112,7 +101,6 @@ function evidenceRecord(gateName) {
   };
 }
 
-/** Wrap records in a well-formed evidence document. */
 function evidenceDoc(records) {
   return { storyId: 4697, schemaVersion: 1, records };
 }
@@ -210,7 +198,7 @@ test('AC-3 anchor: the failed terminal reports every baselines entry buildDefaul
   // gate builder can emit must be a key the failed terminal reports when the
   // run observed it, or a failing close would swallow a gate outcome it held.
   //
-  // Story #5279 — the terminal REPORTS observed outcomes rather than
+  // The terminal REPORTS observed outcomes rather than
   // reconstructing them, so the pin feeds each name in as observed. Handing it
   // nothing must report nothing: that is the phantom-key regression, asserted
   // in tests/single-story-close-failed-gates.test.js.

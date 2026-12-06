@@ -1,6 +1,4 @@
 /**
- * tests/check-npm-audit.test.js — Story #5559.
- *
  * The SCA gate may suppress an advisory only on mechanical evidence: a
  * committed exception, absence from the production (`--omit=dev`) audit, and
  * an unexpired review date. Every way an exception can stop being true must

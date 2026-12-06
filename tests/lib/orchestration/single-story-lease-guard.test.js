@@ -7,15 +7,10 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/single-story-lease-guard.js';
 import { decideStoryBranchSeed } from '../../../.agents/scripts/single-story-init.js';
 
-// ---------------------------------------------------------------------------
 // Fake ticketing provider — records assignee writes so unit tests can assert
 // the side effect without a real GitHub round-trip (testing-standards § Unit:
 // mock all I/O).
-// ---------------------------------------------------------------------------
 
-/**
- * @param {string[]} initialAssignees
- */
 function makeProvider(initialAssignees = []) {
   const state = { assignees: [...initialAssignees] };
   const updateCalls = [];
@@ -27,7 +22,7 @@ function makeProvider(initialAssignees = []) {
     },
     async updateTicket(id, mutations) {
       updateCalls.push({ id, mutations });
-      // Story #5112 — the lease's first claim is additive, so the fake must
+      // the lease's first claim is additive, so the fake must
       // model both assignee endpoints or it silently drops the write.
       if (Array.isArray(mutations?.addAssignees)) {
         for (const login of mutations.addAssignees) {
@@ -41,7 +36,7 @@ function makeProvider(initialAssignees = []) {
   };
 }
 
-const NOW = 1_000_000_000_000; // fixed clock
+const NOW = 1_000_000_000_000;
 const CONFIG = { github: { operatorHandle: '@alice' } };
 
 describe('single-story-lease-guard — resolveOperator', () => {
@@ -78,10 +73,8 @@ describe('single-story-lease-guard — resolveOperator', () => {
 
 describe('single-story-lease-guard — acquireStoryLease', () => {
   it('claims an unassigned Story for the resolved operator', async () => {
-    // Arrange
     const provider = makeProvider([]);
 
-    // Act
     const result = await acquireStoryLease({
       provider,
       storyId: 3483,
@@ -89,7 +82,6 @@ describe('single-story-lease-guard — acquireStoryLease', () => {
       now: NOW,
     });
 
-    // Assert
     assert.equal(result.acquired, true);
     assert.equal(result.owner, 'alice');
     assert.equal(result.reason, 'unclaimed');
@@ -111,7 +103,6 @@ describe('single-story-lease-guard — acquireStoryLease', () => {
     assert.equal(provider.updateCalls.length, 0);
   });
 
-  // AC1: a live foreign claim exits non-zero and names the current owner.
   it('throws and names the owner when a foreign claim blocks the take', async () => {
     const provider = makeProvider(['bob']);
 
@@ -127,14 +118,13 @@ describe('single-story-lease-guard — acquireStoryLease', () => {
         return true;
       },
     );
-    // The foreign claim must survive — no assignee write happened.
     assert.equal(provider.updateCalls.length, 0);
     assert.deepEqual(provider.state.assignees, ['bob']);
   });
 
-  // Audit #3513 — fail-closed: the standalone path has no Epic heartbeat
+  // fail-closed: the standalone path has no Epic heartbeat
   // ledger, so a foreign assignee is treated as a live claim and BLOCKS by
-  // default (it is no longer silently reclaimed). The operator must use
+  // default. The operator must use
   // --steal once they have confirmed the other run is dead.
   it('blocks a foreign claim by default (no heartbeat source → fail closed)', async () => {
     const provider = makeProvider(['bob']);
@@ -144,7 +134,6 @@ describe('single-story-lease-guard — acquireStoryLease', () => {
         provider,
         storyId: 3483,
         config: CONFIG,
-        // no heartbeatAt source on the standalone path → fail closed
         now: NOW,
       }),
       (err) => {
@@ -153,7 +142,6 @@ describe('single-story-lease-guard — acquireStoryLease', () => {
         return true;
       },
     );
-    // The foreign claim survives — no assignee write happened.
     assert.equal(provider.updateCalls.length, 0);
     assert.deepEqual(provider.state.assignees, ['bob']);
   });
@@ -216,7 +204,6 @@ describe('single-story-lease-guard — acquireStoryLease', () => {
 });
 
 describe('single-story-lease-guard — releaseStoryLease', () => {
-  // AC2: clears the Story assignment on successful completion.
   it('clears the assignment when the operator still holds the lease', async () => {
     const provider = makeProvider(['alice']);
 
@@ -245,13 +232,11 @@ describe('single-story-lease-guard — releaseStoryLease', () => {
     assert.equal(result.released, false);
     assert.equal(result.reason, 'not-held');
     assert.equal(provider.updateCalls.length, 0);
-    // bob's claim survives the stale release
     assert.deepEqual(provider.state.assignees, ['bob']);
   });
 });
 
 describe('single-story-init — decideStoryBranchSeed', () => {
-  // AC3: an existing story- branch is reused, never re-created.
   it('reuses an existing local branch (never re-creates it)', () => {
     assert.equal(
       decideStoryBranchSeed({ localHas: true, remoteHas: false }),

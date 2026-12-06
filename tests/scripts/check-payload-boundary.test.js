@@ -1,6 +1,4 @@
-// tests/scripts/check-payload-boundary.test.js
-//
-// Story #5381 — the payload-boundary ratchet. Every rule is driven against a
+// Every rule is driven against a
 // planted tree in a registered temp dir, so no case touches the shared checkout;
 // one case runs the real CLI against this repository.
 
@@ -22,10 +20,7 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const CLI = path.join(REPO_ROOT, 'scripts', 'check-payload-boundary.js');
 
 /**
- * Plant a repository tree from a `{ relPath: content }` map.
- *
  * @param {Record<string, string>} files
- * @returns {string} absolute root
  */
 function plant(files) {
   const root = makeTempDir('payload-boundary-');

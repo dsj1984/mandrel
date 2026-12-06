@@ -50,7 +50,6 @@ test('formatBranchProtectionSummary covers every state branch', () => {
     formatBranchProtectionSummary({ status: 'failed', reason: 'api 500' }),
     'failed (api 500)',
   );
-  // Unknown status falls through to the raw status string.
   assert.equal(formatBranchProtectionSummary({ status: 'pending' }), 'pending');
 });
 
@@ -75,7 +74,6 @@ test('formatWorkflowAuditSummary covers every state branch', () => {
     formatWorkflowAuditSummary({ action: 'reaped', reaped: ['a.yml'] }),
     'reaped 1 workflow(s)',
   );
-  // Unknown action falls through to the action string, then 'unknown'.
   assert.equal(formatWorkflowAuditSummary({ action: 'weird' }), 'weird');
   assert.equal(formatWorkflowAuditSummary({}), 'unknown');
 });
@@ -93,7 +91,6 @@ test('formatMergeMethodsSummary covers every state branch', () => {
     }),
     'patched (squash, merge)',
   );
-  // patched with an empty/missing list renders the em-dash placeholder.
   assert.equal(
     formatMergeMethodsSummary({ status: 'patched', patched: [] }),
     'patched (—)',
@@ -135,11 +132,11 @@ test('printSummary emits one info line per section via the injected Logger', (t)
   assert.match(joined, /Workflow audit: no conflicting workflows/);
   assert.match(joined, /Branch protection: merged \(no changes\)/);
   assert.match(joined, /Merge methods: unchanged \(already at target stance\)/);
-  // Views are no longer in the summary (hard-cutover deleted in Story #4234).
+  // Views are no longer in the summary.
   assert.doesNotMatch(joined, /Views/);
 });
 
-// Story #5584 — a skipped board reads as skipped, never as created/adopted.
+// a skipped board reads as skipped, never as created/adopted.
 test('printSummary reports a skipped board when the project was skipped', (t) => {
   const lines = [];
   t.mock.method(Logger, 'info', (msg) => lines.push(String(msg)));

@@ -18,7 +18,6 @@ const MODULE_URL = pathToFileURL(
   ),
 ).href;
 
-/** A real fs whose write and rename calls are recorded. */
 function recordingFs(overrides = {}) {
   const ops = [];
   return {

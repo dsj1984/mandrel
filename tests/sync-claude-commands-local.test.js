@@ -1,5 +1,5 @@
 /**
- * sync-claude-commands — local/workflows/ source (Story #4243)
+ * sync-claude-commands — local/workflows/ source
  *
  * Verifies the prune-exempt second source directory:
  *   AC1. A file at .agents/local/workflows/foo.md projects to
@@ -48,16 +48,12 @@ function runSyncIsolated({
 } = {}) {
   const tmp = makeTempDir('sync-local-test-');
 
-  // Payload source (passed as the `payloadSrc` argument)
   const payloadSrc = path.join(tmp, 'workflows');
   fs.mkdirSync(payloadSrc, { recursive: true });
   for (const [name, content] of Object.entries(payloadFiles)) {
     fs.writeFileSync(path.join(payloadSrc, name), content, 'utf8');
   }
 
-  // Local source — lives at <cwd>/.agents/local/workflows/ relative to the
-  // project root that sync-claude-commands derives from process.cwd().
-  // We set cwd to `tmp` and create the local/ tree there.
   const localSrc = path.join(tmp, '.agents', 'local', 'workflows');
   if (Object.keys(localFiles).length > 0) {
     fs.mkdirSync(localSrc, { recursive: true });
@@ -66,7 +62,6 @@ function runSyncIsolated({
     }
   }
 
-  // Destination
   const dest = path.join(tmp, '.claude', 'commands');
   fs.mkdirSync(dest, { recursive: true });
   for (const [name, content] of Object.entries(existingDest)) {
@@ -94,10 +89,6 @@ function runSyncIsolated({
   };
 }
 
-// ---------------------------------------------------------------------------
-// AC1: local file projects to commands/
-// ---------------------------------------------------------------------------
-
 test('AC1: .agents/local/workflows/foo.md projects to .claude/commands/foo.md', () => {
   const run = runSyncIsolated({
     localFiles: {
@@ -110,7 +101,6 @@ test('AC1: .agents/local/workflows/foo.md projects to .claude/commands/foo.md', 
       run.commands['benchmark.md'],
       'benchmark.md should appear in .claude/commands/',
     );
-    // Must carry the local header, not the payload header
     assert.ok(
       run.commands['benchmark.md'].includes(
         'AUTO-GENERATED from .agents/local/',
@@ -125,10 +115,6 @@ test('AC1: .agents/local/workflows/foo.md projects to .claude/commands/foo.md', 
     run.cleanup();
   }
 });
-
-// ---------------------------------------------------------------------------
-// AC2: projected command survives a re-run (prune-exempt)
-// ---------------------------------------------------------------------------
 
 test('AC2: local command survives a second sync run (prune-exempt)', () => {
   const tmp = makeTempDir('sync-local-survive-');
@@ -149,7 +135,6 @@ test('AC2: local command survives a second sync run (prune-exempt)', () => {
 
     const opts = { payloadSrc: payloadSrc, destDir: dest };
 
-    // First run — projects the command
     const first = runProjection(syncClaudeCommands, {
       projectRoot: tmp,
       ...opts,
@@ -160,7 +145,6 @@ test('AC2: local command survives a second sync run (prune-exempt)', () => {
       'command must exist after first run',
     );
 
-    // Second run — must not reap the command
     const second = runProjection(syncClaudeCommands, {
       projectRoot: tmp,
       ...opts,
@@ -180,10 +164,6 @@ test('AC2: local command survives a second sync run (prune-exempt)', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC3: payload wins on collision; shadowed warning emitted
-// ---------------------------------------------------------------------------
-
 test('AC3: payload command wins when local has same basename; shadowed warning emitted', () => {
   const payloadContent =
     '# /mandrel-deliver\n\nThis is the PAYLOAD deliver command.\n';
@@ -198,7 +178,6 @@ test('AC3: payload command wins when local has same basename; shadowed warning e
     assert.equal(run.result.status, 0, run.result.stderr);
     assert.ok(run.commands['deliver.md'], 'deliver.md must be projected');
 
-    // Payload body must win
     assert.ok(
       run.commands['deliver.md'].includes('PAYLOAD deliver command'),
       'projected command must contain payload content, not local content',
@@ -221,10 +200,6 @@ test('AC3: payload command wins when local has same basename; shadowed warning e
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC4: removing local file removes its projected command on next sync
-// ---------------------------------------------------------------------------
-
 test('AC4: removing .agents/local/workflows/foo.md reaps .claude/commands/foo.md on next sync', () => {
   const tmp = makeTempDir('sync-local-reap-');
   try {
@@ -244,7 +219,6 @@ test('AC4: removing .agents/local/workflows/foo.md reaps .claude/commands/foo.md
 
     const opts = { payloadSrc: payloadSrc, destDir: dest };
 
-    // First run — projects the command
     const first = runProjection(syncClaudeCommands, {
       projectRoot: tmp,
       ...opts,
@@ -255,10 +229,8 @@ test('AC4: removing .agents/local/workflows/foo.md reaps .claude/commands/foo.md
       'command must exist after first run',
     );
 
-    // Delete the local source file
     fs.unlinkSync(path.join(localSrc, 'to-remove.md'));
 
-    // Second run — must reap the now-orphaned command
     const second = runProjection(syncClaudeCommands, {
       projectRoot: tmp,
       ...opts,
@@ -274,13 +246,7 @@ test('AC4: removing .agents/local/workflows/foo.md reaps .claude/commands/foo.md
   }
 });
 
-// ---------------------------------------------------------------------------
-// AC5: a payloadSrc argument with no local zone projects the payload alone
-// ---------------------------------------------------------------------------
-
 test('AC5: a payloadSrc argument projects alone; no local/ = no extra commands', () => {
-  // When the cwd has no .agents/local/workflows/, LOCAL_SRC is silently skipped
-  // and the behaviour is identical to the pre-#4243 single-source mode.
   const run = runSyncIsolated({
     payloadFiles: {
       'plan.md': '# /mandrel-plan\n\nPayload-only command.\n',
@@ -295,7 +261,6 @@ test('AC5: a payloadSrc argument projects alone; no local/ = no extra commands',
       ['plan.md'],
       'only the payload command should exist',
     );
-    // Payload header must be applied (not local header)
     assert.ok(
       run.commands['plan.md'].includes(
         'AUTO-GENERATED — do not edit. Source of truth: .agents/workflows/',
@@ -310,10 +275,6 @@ test('AC5: a payloadSrc argument projects alone; no local/ = no extra commands',
     run.cleanup();
   }
 });
-
-// ---------------------------------------------------------------------------
-// Extra: local and payload commands coexist without interfering
-// ---------------------------------------------------------------------------
 
 test('local and payload commands coexist without interfering', () => {
   const run = runSyncIsolated({
@@ -333,7 +294,6 @@ test('local and payload commands coexist without interfering', () => {
       ['benchmark.md', 'deliver.md', 'plan.md'],
       'all three commands must be projected',
     );
-    // benchmark uses local header; deliver + plan use payload header
     assert.ok(
       run.commands['benchmark.md'].includes(
         'AUTO-GENERATED from .agents/local/',
@@ -348,10 +308,6 @@ test('local and payload commands coexist without interfering', () => {
     run.cleanup();
   }
 });
-
-// ---------------------------------------------------------------------------
-// Story #5284 — the developer's local zone must not reach the guard projection
-// ---------------------------------------------------------------------------
 
 test("the guard projection ignores the checkout's own .agents/local/workflows/", async () => {
   // `payloadSrc` overrides the payload source only; the local zone is

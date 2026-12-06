@@ -383,7 +383,6 @@ test('sweepStaleStoryWorktrees: provider reads fan out at concurrency=8', async 
     logger,
   });
 
-  // All open → all skipped, none reaped.
   assert.equal(result.reaped.length, 0);
   assert.equal(result.skipped.length, N);
 
@@ -440,7 +439,6 @@ test('sweepStaleStoryWorktrees: keeps stuck manifest entry and logs persistent-l
       push: false,
     });
     fs.mkdirSync(path.join(wtRoot, 'story-909'), { recursive: true });
-    // Simulate two prior sweep failures already on disk.
     const manifest = readManifest(wtRoot);
     manifest[0].attempts = 2;
     fs.writeFileSync(

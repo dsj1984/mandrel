@@ -31,13 +31,6 @@ import {
 } from './fixtures/baselines/crap-ahead.js';
 import { seedGitIdentity } from './fixtures/git-fixture.js';
 
-/**
- * quality-preview.js unit coverage: argv parsing, the pure envelope merge,
- * exit-code mapping, table rendering, and the runCli wiring (with an injected
- * spawn stub that simulates the gate scripts writing JSON envelopes to the
- * paths the CLI requested via --json).
- */
-
 function makeMiEnvelope(violations = [], regressions = violations.length) {
   return {
     kernelVersion: '1.1.0',
@@ -100,19 +93,15 @@ test('parseChangedSinceArg — returns null when absent', () => {
 });
 
 test('quality:preview npm script keeps quality-preview.js LAST (passthrough reachability)', () => {
-  // Story #4603 — load-bearing ordering, proven by experiment: for a compound
+  // Load-bearing ordering: for a compound
   // `A && B` npm script, `npm run <script> -- <args>` appends the passthrough
-  // args to the LAST command ONLY. When quality-preview.js ran first, an
-  // operator's `-- --changed-since <base>` landed on check-dead-exports.js
-  // (which ignores unknown flags) and the MI gate silently scored against its
-  // own default instead — printing a false green for a branch it never
-  // compared. That is how #4593's -5.86 ratchet violation cleared review.
+  // args to the LAST command ONLY.
   //
   // Any command appended AFTER quality-preview.js re-breaks this. Keep the
   // flag-consuming gate last.
   // fileURLToPath (not `new URL(...).pathname`) so the drive letter resolves
   // correctly on Windows — the raw pathname is `/D:/…`, and path.join would
-  // yield a doubled-drive `D:\D:\…` that ENOENTs. See Windows Smoke CI.
+  // yield a doubled-drive `D:\D:\…` that ENOENTs.
   const pkgPath = fileURLToPath(new URL('../package.json', import.meta.url));
   const script = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).scripts[
     'quality:preview'
@@ -126,10 +115,8 @@ test('quality:preview npm script keeps quality-preview.js LAST (passthrough reac
 });
 
 test('parseChangedSinceArg — last occurrence wins (npm-alias passthrough)', () => {
-  // Story #4603. `npm run quality:preview -- --changed-since <base>` appends the
-  // operator's flag AFTER any flag baked into the npm script. A first-wins scan
-  // silently dropped the operator's base and scored against the script's
-  // hardcoded `HEAD`, printing a false green for a branch it never compared.
+  // `npm run quality:preview -- --changed-since <base>` appends the
+  // operator's flag AFTER any flag baked into the npm script.
   assert.equal(
     parseChangedSinceArg([
       '--changed-since',
@@ -149,7 +136,6 @@ test('parseChangedSinceArg — last occurrence wins (npm-alias passthrough)', ()
     ]),
     'cf90bea7',
   );
-  // A bare trailing flag still resolves to the documented HEAD default.
   assert.equal(
     parseChangedSinceArg(['--changed-since', 'main', '--changed-since']),
     'HEAD',
@@ -301,13 +287,6 @@ test('renderTable — header columns match the AC verbatim', () => {
   assert.match(out, /no per-file regressions/);
 });
 
-// --- Story #4923 (AC-4): the flag ceiling is the resolved config value ------
-//
-// `codingGuardrails.cyclomaticFlag` was schema-validated, bootstrap-defaulted
-// and resolver-resolved, then shadowed here by a literal `8` — so a consumer
-// that tuned it saw the knob accepted and ignored. These two cases pin the
-// tuned reading; a hardcoded literal cannot satisfy both.
-
 test('mergeEnvelopes — the over-ceiling count uses the supplied cyclomaticFlag', () => {
   const crap = makeCrapEnvelope({
     newViolations: [
@@ -321,12 +300,10 @@ test('mergeEnvelopes — the over-ceiling count uses the supplied cyclomaticFlag
       },
     ],
   });
-  // c=6 is under the framework default of 8 …
   assert.equal(
     mergeEnvelopes(makeMiEnvelope([], 0), crap).rows[0].newOverCeilingMethods,
     0,
   );
-  // … and over a tuned flag of 5.
   const tuned = mergeEnvelopes(makeMiEnvelope([], 0), crap, {
     cyclomaticFlag: 5,
   });
@@ -365,7 +342,6 @@ test('mergeEnvelopes — a non-numeric flag falls back to the framework default'
     cyclomaticFlag: 'not-a-number',
   });
   assert.equal(merged.cyclomaticFlag, 8);
-  // c=9 is over the fallback ceiling of 8, so the count still lands.
   assert.equal(merged.rows[0].newOverCeilingMethods, 1);
 });
 
@@ -424,8 +400,7 @@ function makeCrapStub(envelope, exitCode = 0) {
 
 test('runCli — an unreadable config does not stop the report', async () => {
   // `quality:preview` is a developer-facing report: a tree whose `.agentrc.json`
-  // cannot be parsed still renders its table at the framework flag. Since
-  // Story #5382 the flag is a constant, so the config is never read for it.
+  // cannot be parsed still renders its table at the framework flag.
   const root = makeTempDir('quality-preview-badcfg-');
   fs.writeFileSync(path.join(root, '.agentrc.json'), '{ not json');
   const out = makeStreamCapture();
@@ -618,16 +593,14 @@ test('runCli — --changed-since without --staged keeps ref-based diff mode', as
   assert.match(out.lines.join(''), /scope=diff ref=main/);
 });
 
-// ---------------------------------------------------------------------------
 // The CRAP preview against a real fixture tree. The pre-commit preview is not
 // the authoritative gate (`check-baselines` gates the merge), so a baseline it
 // cannot compare fails it OPEN with one named diagnostic.
-// ---------------------------------------------------------------------------
 
 /**
  * Build a minimal but real consumer tree the CRAP preview can run against.
  *
- * `withCoverage: false` (Story #4871) omits the coverage artifact entirely —
+ * `withCoverage: false` omits the coverage artifact entirely —
  * the shape of a freshly initialized story worktree, whose first commit must
  * not be failed on files it never touched.
  */
@@ -744,7 +717,6 @@ function rmFixture(dir) {
   }
 }
 
-/** Baseline rows for `methodCount` methods. */
 function baselineRowsFor(methodCount, crap = 1) {
   const rows = [];
   for (let i = 0; i < methodCount; i += 1) {
@@ -917,8 +889,6 @@ describe('runCrapPreview — a previous-layout baseline is refused (AC-8)', () =
     }
   });
 
-  // Story #4986: a current writer's stamp and a TS row must be compared,
-  // not refused.
   it('accepts a current TS baseline and actually compares it (#4986)', async () => {
     const methodCount = 25;
     const baselineRows = [
@@ -992,10 +962,8 @@ test('runCli — prints the diagnostic even though the gate exits 0', async () =
   assert.match(printed, /re-seed the baseline/);
 });
 
-// ---------------------------------------------------------------------------
-// Story #5313 — a method at cyclomatic 12 or above is an ADVISORY: reported,
+// A method at cyclomatic 12 or above is an ADVISORY: reported,
 // never a verdict. The ratchet in check-cyclomatic.js owns enforcement.
-// ---------------------------------------------------------------------------
 
 test('AC-9: mergeEnvelopes carries the scan advisories and computeExitCode ignores them', () => {
   const crap = {

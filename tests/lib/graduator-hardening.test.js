@@ -1,16 +1,10 @@
 /**
- * tests/lib/graduator-hardening.test.js — Story #4415 / Epic #4406.
- *
  * Pins the graduator-hardening contract: content-hash idempotency
  * fingerprints (with legacy-marker recognition), a bounded `runChild`
  * spawn timeout, a per-run filing cap, the pre-parsed / path-less
  * `graduate()` seam the retro auto-filer consumes, the probe-error vs
  * confirmed-missing distinction, and durable persistence of
  * cross-repo-deferred findings as a structured comment.
- *
- * Story #5003 re-pointed the suite at the shared `graduate()` walk directly:
- * the `audit-results-graduator.js` shell it used to drive was Epic-era and is
- * deleted, and the walk is the contract these ACs are actually about.
  *
  * All gh/git child processes are stubbed via the `spawnImpl` seam and the
  * provider is a stub — no real network, git, or filesystem access.
@@ -70,7 +64,6 @@ function makeSpawnStub(routes) {
   return fn;
 }
 
-/** A minimal generic spec for the parametrized `graduate()` walk. */
 function makeSpec(overrides = {}) {
   return {
     fnName: 'testGraduate',
@@ -95,7 +88,6 @@ function makeSpec(overrides = {}) {
   };
 }
 
-/** A provider stub that records upserted comments. */
 function makeRecordingProvider(initialComments = []) {
   const posted = [];
   const provider = {
@@ -271,7 +263,6 @@ describe('AC4 — pre-parsed findings + path-less seam', () => {
       0,
       'a path-less finding must not be misclassified file-removed',
     );
-    // git cat-file must never have been invoked for a path-less finding.
     assert.equal(spawnImpl.calls.filter((c) => c.cmd === 'git').length, 0);
   });
 });
@@ -287,8 +278,8 @@ describe('AC5 — legacy (epicId, parse-index) marker recognition', () => {
     const spawnImpl = makeSpawnStub({
       git: () => ({ code: 0 }),
       ghSearch: (args) => {
-        // The probe now queries the delimiter-stripped marker text
-        // (Story #4657), so the query ends with `-finding-<idx>` and carries
+        // The probe queries the delimiter-stripped marker text,
+        // so the query ends with `-finding-<idx>` and carries
         // no trailing `-->`. Content marker not found; the legacy
         // `-finding-<idx>` marker is.
         const query = args[2];
@@ -311,7 +302,6 @@ describe('AC5 — legacy (epicId, parse-index) marker recognition', () => {
     assert.equal(env.filed.length, 0);
     assert.equal(env.skipped.length, 1);
     assert.equal(env.skipped[0].reason, 'already-filed');
-    // Sanity: the legacy marker the walk probed carries the parse index.
     assert.equal(
       makeSpec().buildLegacyMarker(4406, 3),
       '<!-- legacy-4406-finding-3 -->',
@@ -369,7 +359,6 @@ describe('AC6 — probe-error distinction + durable cross-repo deferral', () => 
     );
     assert.ok(crossRepo, 'expected a cross-repo-deferred skip');
     assert.equal(crossRepo.path, '.agents/scripts/foo.js');
-    // The deferral must be persisted as a durable structured comment.
     const persisted = provider.posted.find(
       (p) => p.type === 'cross-repo-deferred',
     );
@@ -381,7 +370,6 @@ describe('AC6 — probe-error distinction + durable cross-repo deferral', () => 
   });
 
   it('is a no-op (no error) when the provider cannot post comments', async () => {
-    // Provider without postComment — the persist step must silently skip.
     const provider = { getTicketComments: async () => [] };
     const spawnImpl = makeSpawnStub({ git: () => ({ code: 0 }) });
     const env = await graduate({

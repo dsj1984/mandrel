@@ -1,7 +1,5 @@
-// tests/e2e/helpers/local-registry.js
 /**
- * Minimal loopback npm registry for the `mandrel update` real-chain e2e
- * (Story #4126, under Epic #4118 — test-health remediation).
+ * Minimal loopback npm registry for the `mandrel update` real-chain e2e.
  *
  * `mandrel update` resolves its target version by shelling
  * `npm view mandrel version` (`lib/cli/update.js#defaultVersionRunner`). That
@@ -45,7 +43,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 
-/** The only package this loopback registry knows about. */
 const PACKAGE_NAME = 'mandrel';
 
 /**

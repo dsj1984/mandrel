@@ -1,4 +1,3 @@
-// tests/contract/release-please-publish-gate.test.js
 /**
  * Contract guard for the release-please npm-publish gate (Story #4126, under
  * Epic #4118 — test-health remediation).
@@ -60,7 +59,6 @@ import { fileURLToPath } from 'node:url';
 
 import { load } from 'js-yaml';
 
-/** Repo root, resolved from this file (`tests/contract/` → two levels up). */
 const REPO_ROOT = path.resolve(
   fileURLToPath(import.meta.url),
   '..',
@@ -76,21 +74,18 @@ const WORKFLOW_PATH = path.join(
 );
 const CONFIG_PATH = path.join(REPO_ROOT, 'release-please-config.json');
 
-/** The correct, drift-proof gate output key for the root package. */
 const CORRECT_OUTPUT_KEY = 'release_created';
 /** The #3891 bug string: the non-root prefixed form that never resolves. */
 const REGRESSION_OUTPUT_KEY = '.--release_created';
 /** The plural "any package released" boolean — intentionally NOT the gate. */
 const PLURAL_OUTPUT_KEY = 'releases_created';
 
-/** Read + YAML-parse the workflow once for the structural assertions. */
 function loadWorkflow() {
   const raw = fs.readFileSync(WORKFLOW_PATH, 'utf8');
   const doc = load(raw);
   return { raw, doc };
 }
 
-/** Read + JSON-parse the release-please config. */
 function loadConfig() {
   return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
 }
@@ -145,7 +140,6 @@ describe('release-please publish gate — workflow wiring', () => {
       '`release-please` job must declare outputs that re-export the gate',
     );
 
-    // Find the job output whose expression carries the release-created signal.
     const outputEntries = Object.entries(releaseJob.outputs);
     const gateEntry = outputEntries.find(([, expr]) =>
       String(expr).includes(CORRECT_OUTPUT_KEY),
@@ -159,27 +153,23 @@ describe('release-please publish gate — workflow wiring', () => {
     const [gateOutputName, gateExpr] = gateEntry;
     const exprStr = String(gateExpr);
 
-    // It must reference the un-prefixed steps.<id>.outputs.release_created…
     assert.match(
       exprStr,
       /steps\.release\.outputs\.release_created/,
       `the gate output (${gateOutputName}) must read ` +
         'steps.release.outputs.release_created',
     );
-    // …and must NOT use the #3891 prefixed form…
     assert.ok(
       !exprStr.includes(REGRESSION_OUTPUT_KEY),
       `the gate output must not read the #3891 \`${REGRESSION_OUTPUT_KEY}\` ` +
         'form (it never resolves → silent no-publish)',
     );
-    // …and must NOT use the plural "any package released" boolean.
     assert.ok(
       !new RegExp(`outputs\\.${PLURAL_OUTPUT_KEY}\\b`).test(exprStr),
       `the gate output must not read the plural \`${PLURAL_OUTPUT_KEY}\` ` +
         '("any package released") — the singular release_created is the gate',
     );
 
-    // Expose the resolved job-output name for the npm-publish assertion below.
     assert.equal(typeof gateOutputName, 'string');
   });
 
@@ -190,13 +180,11 @@ describe('release-please publish gate — workflow wiring', () => {
     const publishJob = doc.jobs?.['npm-publish'];
     assert.ok(publishJob, 'workflow must define an `npm-publish` job');
 
-    // Resolve the gate job-output name from the release-please job.
     const gateOutputName = Object.entries(releaseJob.outputs).find(([, expr]) =>
       String(expr).includes(CORRECT_OUTPUT_KEY),
     )?.[0];
     assert.ok(gateOutputName, 'gate job output must exist on release-please');
 
-    // The publish job must depend on release-please…
     const needs = Array.isArray(publishJob.needs)
       ? publishJob.needs
       : [publishJob.needs];
@@ -205,7 +193,6 @@ describe('release-please publish gate — workflow wiring', () => {
       '`npm-publish` must `needs: release-please` to consume its output',
     );
 
-    // …and gate its `if:` on the resolved gate output == 'true'.
     const ifExpr = String(publishJob.if ?? '');
     assert.ok(
       ifExpr.length > 0,
@@ -222,7 +209,6 @@ describe('release-please publish gate — workflow wiring', () => {
       "`npm-publish` if: must compare the gate output to 'true'",
     );
 
-    // The if: must never reference the #3891 prefixed form directly.
     assert.ok(
       !ifExpr.includes(REGRESSION_OUTPUT_KEY),
       `\`npm-publish\` if: must not reference the #3891 \`${REGRESSION_OUTPUT_KEY}\` form`,

@@ -1,4 +1,3 @@
-// tests/contract/baseline-drift-workflow.test.js
 /**
  * The nightly full-scope baseline re-score.
  *

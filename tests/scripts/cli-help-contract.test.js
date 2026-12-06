@@ -30,14 +30,12 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(REPO_ROOT, '.agents', 'scripts');
-/** Contributor-only CLIs moved out of the payload (Story #5381). */
 const CONTRIB_SCRIPTS_DIR = path.join(REPO_ROOT, 'scripts');
 
 /**
  * Entry points that route through `runAsCli` but pass no `usage` block, so
  * `--help` executes their work path. Every entry is a known gap, not an
- * approval: shrink this list, never grow it. `check-test-temp-hygiene.js` was
- * removed from it by the change that added this file.
+ * approval: shrink this list, never grow it.
  */
 const KNOWN_HELP_GAPS = new Set([
   'check-action-pinning.js',

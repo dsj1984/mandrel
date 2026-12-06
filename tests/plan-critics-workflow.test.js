@@ -6,7 +6,7 @@
  * removed that fork. These assertions keep the old helper surface from
  * reappearing through stale prose.
  *
- * Live half (Story #4592): the critic step is real again, and it sits between
+ * Live half: the critic step is real again, and it sits between
  * Author and Persist — the last point where a finding can be folded into a
  * re-author round instead of into live issues. The `plan-critics.js` CLI is
  * the single evaluation point; persist no longer evaluates critics at all.
@@ -50,7 +50,6 @@ function section(headingPattern) {
   );
 }
 
-/** A draft Story with no `depends_on`. */
 function story(slug) {
   return { slug, depends_on: [], body: `## Goal\n${slug}.` };
 }
@@ -163,7 +162,7 @@ describe('plan-critics.js CLI — verdict contract', () => {
     fixtureDir = makeTempDir('plan-critics-');
     // An absolute tempRoot inside the fixture dir keeps every ledger write
     // this suite makes out of the real checkout's temp/ (the shared-cache
-    // poisoning class that blocked Story #4555).
+    // poisoning class).
     fs.writeFileSync(
       path.join(fixtureDir, '.agentrc.json'),
       JSON.stringify({
@@ -201,7 +200,7 @@ describe('plan-critics.js CLI — verdict contract', () => {
     assert.equal(typeof verdict.premortem.dispatch, 'boolean');
     assert.ok(Array.isArray(verdict.premortem.reasons));
     assert.ok(verdict.premortem.reasons.length > 0);
-    // Story #5312: the pre-mortem is the only arm — no consolidation verdict,
+    // The pre-mortem is the only arm — no consolidation verdict,
     // no text-hygiene entry (open questions are a persist dry-run warning).
     assert.equal('consolidation' in verdict, false);
     assert.equal('textHygiene' in verdict, false);
@@ -213,11 +212,11 @@ describe('plan-critics.js CLI — verdict contract', () => {
     assert.match(res.stderr, /--stories/);
   });
 
-  // AC-3 (Story #4700): the external-dependency trigger surfaces end-to-end.
+  // The external-dependency trigger surfaces end-to-end.
   // The CLI reads the repo's own manifests (mandrel's, at cwd=REPO_ROOT) to
   // tell a local scoped package from an external one, so a single-story draft
   // that names @beestera/assets — a scope no mandrel manifest declares — fires
-  // the pre-mortem even though the size and heuristic conditions do not.
+  // the pre-mortem.
   it('fires the pre-mortem on an external scoped-package reference', () => {
     const storiesPath = writeFixture('stories-extdep.json', [
       {
@@ -398,8 +397,8 @@ describe('plan-critics.js — artifact loading + skip ledger', () => {
 
     const verdict = await evaluateCriticArtifacts({
       storiesPath,
-      // The external-dependency probe is the pre-mortem's one trigger
-      // (Story #5312): an undeclared scoped package fires it.
+      // The external-dependency probe is the pre-mortem's one trigger:
+      // an undeclared scoped package fires it.
       config: {},
       append: async (entry) => {
         appended.push(entry);

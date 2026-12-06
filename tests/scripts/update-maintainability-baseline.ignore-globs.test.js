@@ -1,32 +1,6 @@
 /**
- * update-maintainability-baseline.ignore-globs.test.js — Story #4293.
- *
  * Regression contract for the **CLI** maintainability-baseline path honouring
  * `ignoreGlobs` on the diff-scope branch.
- *
- * The bug: `update-maintainability-baseline.js` injected its own
- * `buildMaintainabilityScorer`, a stale copy of the canonical
- * `buildDefaultMaintainabilityScorer`. The injected copy's diff-scope branch
- * filtered changed files by `underTarget` only and never applied
- * `ignoreGlobs`, so an ignored-but-changed file under a target dir (e.g. a
- * consumer's `seed.mjs`, matched by an ignore glob) leaked into `rows` and
- * dragged `rollup["*"].min` below the maintainability floor — forcing a manual
- * baseline edit on every Epic that touched the file. The canonical default
- * scorer applies the ignore filter on both the full-scope walk and the
- * diff-scope branch.
- *
- * The fix (preferred): delete `buildMaintainabilityScorer` and let the CLI
- * route through `refreshBaseline`'s canonical default scorer, as
- * `update-crap-baseline.js` / `update-coverage-baseline.js` already do.
- *
- * This test guards that fix two ways:
- *   1. Statically — the CLI source no longer injects a bespoke scorer (no
- *      `buildMaintainabilityScorer`, no `scorer` key on the refresh opts), so
- *      the divergence cannot silently return.
- *   2. Behaviourally — driving `refreshBaseline` exactly the way the CLI now
- *      does (kind: 'maintainability', NO injected scorer, diff scope) excludes
- *      an `ignoreGlobs`-listed changed file from `envelope.rows` and from
- *      the `rollup["*"].min` derived from them.
  */
 
 import assert from 'node:assert/strict';
@@ -118,7 +92,7 @@ describe('refreshBaseline (CLI invocation shape) — diff-scope honours ignoreGl
   let writePath;
 
   // Both files are under the `src` targetDir; the second is excluded by the
-  // `seed*.mjs` ignore glob (the recurring consumer breach from #4293).
+  // `seed*.mjs` ignore glob.
   const KEPT_REL = 'src/kept.js';
   const IGNORED_REL = 'src/seed.mjs';
 
@@ -133,8 +107,6 @@ describe('refreshBaseline (CLI invocation shape) — diff-scope honours ignoreGl
     writeFileSync(path.join(projectDir, KEPT_REL), KEPT_SOURCE);
     writeFileSync(path.join(projectDir, IGNORED_REL), IGNORED_SOURCE);
 
-    // Schema-valid .agentrc.json scoping maintainability to `src` and ignoring
-    // the seed file (mirrors the consumer config that produced the breach).
     writeFileSync(
       path.join(projectDir, '.agentrc.json'),
       JSON.stringify({
@@ -171,7 +143,6 @@ describe('refreshBaseline (CLI invocation shape) — diff-scope honours ignoreGl
     // scorer's ignoreGlobs application.
     const gitDiff = async () => [KEPT_REL, IGNORED_REL];
 
-    // Act
     const result = await refreshBaseline({
       kind: 'maintainability',
       scopeFiles: null,
@@ -194,7 +165,6 @@ describe('refreshBaseline (CLI invocation shape) — diff-scope honours ignoreGl
       'fixture sanity: the non-ignored kept file must be scored',
     );
 
-    // Contract 1 — the ignored file must NOT appear in the rows.
     assert.equal(
       basenames.includes('seed.mjs'),
       false,
@@ -203,8 +173,8 @@ describe('refreshBaseline (CLI invocation shape) — diff-scope honours ignoreGl
 
     // Contract 2 — the ignored file must NOT drive the rollup min. Its MI is
     // well below the kept file's; if it leaked, min would drop and breach the
-    // floor (the seed.mjs min:70 breach). The envelope carries no rollup
-    // (Story #5400); the floor is checked against the one derived from rows.
+    // floor. The envelope carries no rollup; the floor is checked against the
+    // one derived from rows.
     const { min } = rollupOfRows('maintainability', result.envelope.rows);
     assert.ok(
       min > 100,

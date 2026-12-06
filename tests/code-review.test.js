@@ -1,19 +1,4 @@
-// tests/code-review.test.js
-//
-// Unit tier (Story #3876, extended by #3938, re-based on the derived level by
-// #4542): the review-depth lever in `code-review.js` is pure control flow.
-// These tests pin:
-//   1. The depth is resolved via the shared `resolveDepth` resolver from BOTH
-//      signals `code-review.js` reads off the diff it already enumerates — the
-//      changed files' sensitive-path intersection and their count — and
-//      threaded into the review provider's `runReview` input (unremarkable+small
-//      → light, sensitive → deep, unremarkable+wide → deep, unenumerable →
-//      standard). No caller passes a risk envelope in: there is none.
-//   2. The `{ status, severity, posted, report, halted, blockerReason }`
-//      output envelope is byte-compatible with the pre-change shape regardless
-//      of depth (depth is an input-only signal).
-//   3. `severity.critical > 0` halts the run at every depth.
-//
+// Unit tier: the review-depth lever in `code-review.js` is pure control flow.
 // `runReview`, the GitHub provider, and the git diff enumerator are mocked —
 // this is pure logic, no I/O.
 
@@ -28,19 +13,14 @@ import {
 import { readReviewHistory } from '../.agents/scripts/lib/orchestration/review-history.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
-// --- Test seams -----------------------------------------------------------
-
-/** Minimal config resolver: native provider, default base branch. */
 function fakeResolveConfig() {
   return { project: { baseBranch: 'main' }, delivery: { codeReview: null } };
 }
 
-/** A no-op structured-comment upserter returning a stable comment id. */
 async function fakeUpsertComment() {
   return { commentId: 4242 };
 }
 
-/** A renderer that ignores findings and returns a fixed body. */
 function fakeRenderFindings() {
   return '## Code Review\n\n(stub body)\n';
 }
@@ -86,8 +66,6 @@ function buildOpts({
     renderFindingsFn: fakeRenderFindings,
   };
 }
-
-// --- Depth threaded into runReview input ----------------------------------
 
 test('runCodeReview: threads a deep depth for a narrow diff on a sensitive path', async () => {
   // The case the derivation exists for: one file, but it is an auth file.
@@ -135,7 +113,7 @@ test('runCodeReview: an unenumerable diff threads standard, never light', async 
 });
 
 test('runCodeReview: enumerates the diff via the injected gitSpawn', async () => {
-  // A 40-file diff (> hardFiles 30) of unremarkable paths, read through the git
+  // A 40-file diff of unremarkable paths, read through the git
   // enumerator, escalates to deep — proving both signals come from the diff.
   const captured = {};
   const opts = buildOpts({ captured, gitSpawnFn: fakeGitSpawn(40) });
@@ -144,7 +122,7 @@ test('runCodeReview: enumerates the diff via the injected gitSpawn', async () =>
 });
 
 test('runCodeReview: an explicit null changedFiles threads standard without re-enumerating', async () => {
-  // Story #4593 — `null` is the spine reporting "I already tried; the diff is
+  // `null` is the spine reporting "I already tried; the diff is
   // unenumerable". Re-running git here would only fail again, so the fail-safe
   // tier must be reached without a second enumeration.
   const captured = {};
@@ -163,7 +141,6 @@ test('runCodeReview: an explicit null changedFiles threads standard without re-e
 });
 
 test('runCodeReview: derives the sensitive-path level from the enumerated diff', async () => {
-  // No changedFiles injected: the level must come from what git reports.
   const captured = {};
   const opts = buildOpts({
     captured,
@@ -177,16 +154,7 @@ test('runCodeReview: derives the sensitive-path level from the enumerated diff',
   assert.equal(captured.input.depth, 'deep');
 });
 
-// --- Byte-compatible output envelope --------------------------------------
-
 test('runCodeReview: output envelope keys are byte-compatible across depths', async () => {
-  // `degraded` / `degradations` were added deliberately by Story #4839 so the
-  // close pipeline can tell "a gate ran and found nothing" from "a gate never
-  // ran". The invariant this test guards is unchanged: the key set must be
-  // identical across every depth, and `depth` must never leak into it.
-  // `findings` / `providerName` were added by Story #5480 so a worker can
-  // deposit the held review close adopts. `verification` (Story #5919) is the
-  // critical-verifier tally.
   const EXPECTED_KEYS = [
     'status',
     'severity',
@@ -217,7 +185,6 @@ test('runCodeReview: output envelope keys are byte-compatible across depths', as
       EXPECTED_KEYS,
       `envelope keys drifted at level=${String(overallLevel)}`,
     );
-    // The depth must not leak into the result envelope.
     assert.equal(
       Object.hasOwn(result, 'depth'),
       false,
@@ -246,8 +213,6 @@ test('runCodeReview: identical findings yield an identical envelope regardless o
   );
   assert.deepEqual(deep, light);
 });
-
-// --- Critical halting at every depth --------------------------------------
 
 test('runCodeReview: severity.critical > 0 halts at every depth', async () => {
   const findings = [
@@ -293,8 +258,6 @@ test('runCodeReview: no critical findings does not halt at any depth', async () 
   }
 });
 
-// --- Deferred posting (Story #5473) ----------------------------------------
-
 test('runCodeReview: deferPost computes and renders but never posts', async () => {
   const upserts = [];
   const findings = [
@@ -336,9 +299,6 @@ test('postReviewComment: posts a held report to the given target', async () => {
   assert.deepEqual(out, { posted: true, postedCommentId: 77 });
 });
 
-// --- Reviewed-repository cwd (Story #5909) ---------------------------------
-
-/** A git seam recording each call's cwd and verb; every probe succeeds. */
 function recordingGit() {
   const calls = [];
   const fn = (cwd, verb) => {
@@ -392,8 +352,6 @@ test('runCodeReview: no claim-bearing critical spawns no head probe and records 
   );
   assert.equal(out.degraded, false);
 });
-
-// --- Critical verification summary (Story #5919) ---------------------------
 
 test('runCodeReview: the verifier runs at the review depth and its tally rides the result', async () => {
   const spawned = [];
@@ -457,9 +415,6 @@ test('review deposit: carries the verification tally, and an older deposit witho
   assert.equal(adopted.status, 'ok');
 });
 
-// --- First pass: deep and exhaustive ----------------------------------------
-
-/** A history seam over a fresh tempRoot, removed after the test. */
 function historySeam(t) {
   const tempRoot = makeTempDir('code-review-first-pass-');
   t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));

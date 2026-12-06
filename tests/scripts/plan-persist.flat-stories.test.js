@@ -1,7 +1,3 @@
-/**
- * v2 Stage 3 — flat Story persist (no Epic, no deliveryShape).
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -51,8 +47,7 @@ import { TicketGateway } from '../../.agents/scripts/providers/github/tickets.js
  * fan-out behaves — abandonment, phase ordering — has to run above the bound,
  * because at or below it `concurrentMap` dispatches the whole set up front and
  * the behaviour under test cannot occur. Derived from the bound rather than
- * hard-coded, so a re-tune cannot silently make these guards inert again
- * (Story #4961).
+ * hard-coded, so a re-tune cannot silently make these guards inert again.
  */
 const ABOVE_FANOUT_BOUND = FANOUT_CONCURRENCY + 1;
 
@@ -84,9 +79,6 @@ const declaredPaths = new Map();
  * The path a fixture Story declares: distinct per slug, so a multi-Story
  * draft never collides with itself, and stable across repeated `ticket()`
  * calls for the same slug (the resume fingerprint is sensitive to the body).
- *
- * @param {string} slug
- * @returns {string}
  */
 function declaredPathFor(slug) {
   const existing = declaredPaths.get(slug);
@@ -211,7 +203,7 @@ function fakeProvider({ sources = [], createHook = null } = {}) {
 /**
  * The supersede close is the only thing these assertions are about, but
  * `provider.updates` also records the terminal `agent::ready` flip persist
- * now performs on every created Story (Story #4541). Narrow to the state
+ * now performs on every created Story. Narrow to the state
  * mutations so a close assertion stays a close assertion.
  */
 function closeUpdates(provider) {
@@ -219,11 +211,6 @@ function closeUpdates(provider) {
 }
 
 describe('base-branch resolution (Story #4541)', () => {
-  // The gates read `config.baseBranch` — a key the canonical resolver never
-  // emits (it lives at `project.baseBranch`) — so every freshness /
-  // file-assumption / fan-out probe silently targeted the literal `main`
-  // regardless of configuration. Benign in a repo whose base branch IS
-  // main; wrong for any consumer that configured something else.
   it('resolves the canonical project.baseBranch', () => {
     assert.equal(
       resolveBaseBranchRef({ project: { baseBranch: 'develop' } }),
@@ -249,9 +236,7 @@ describe('base-branch resolution (Story #4541)', () => {
 
   it('probes origin/<base> when the checkout carries no local base branch', () => {
     // A CI pull-request checkout is detached with only `origin/main`
-    // fetched. Probing the bare name there reads every path as absent —
-    // which turned each bare-path repair into a `creates` and every
-    // declared path into a stale reference on the first #5312 CI run.
+    // fetched. Probing the bare name there reads every path as absent.
     const git = (cwd, ...args) =>
       execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
     const upstream = makeTempDir('probe-ref-upstream-');
@@ -314,8 +299,7 @@ describe('base-branch resolution (Story #4541)', () => {
   });
 
   it('threads the configured branch into the probes, not the literal main', () => {
-    // Observable end-to-end: the freshness warning names the ref it probed
-    // (Story #5312 demoted the gate from a throw to a listed warning).
+    // Observable end-to-end: the freshness warning names the ref it probed.
     const undeclared = ticket('probe');
     undeclared.acceptance = [
       'The change is consistent with `.agents/scripts/does-not-exist.js`.',
@@ -324,7 +308,7 @@ describe('base-branch resolution (Story #4541)', () => {
       project: { baseBranch: 'a-branch-that-does-not-exist' },
     });
     assert.deepEqual(validated.errors, []);
-    // Story #5312: a branch that resolves nowhere skips the probes and names
+    // A branch that resolves nowhere skips the probes and names
     // the configured branch in the one warning it leaves.
     assert.equal(validated.probeRef, null);
     assert.ok(
@@ -351,7 +335,7 @@ describe('runPlanPersist — flat Story ops', () => {
 
     assert.equal(result.stories.length, 1);
     assert.equal(result.primaryStoryId, result.stories[0].id);
-    // Story #4692: the cohort grouping label is applied for N=1 too, and the
+    // The cohort grouping label is applied for N=1 too, and the
     // envelope carries it.
     assert.match(result.planRunLabel, /^plan-run::[0-9a-f]{8}$/);
 
@@ -361,8 +345,7 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.ok(issue.labels.includes(result.planRunLabel));
     assert.match(issue.body, /## Spec/);
 
-    // Story #5343 — ONE comment per Story, carrying the machine checkpoint
-    // and the operator's plan summary together. A second `plan-summary`
+    // ONE comment per Story. A second `plan-summary`
     // marker is a regression, not a belt-and-braces.
     assert.equal(provider.comments.length, 1);
     const [comment] = provider.comments;
@@ -370,11 +353,11 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.match(comment.body, /Plan Summary/);
     assert.match(comment.body, /\/mandrel-deliver/);
     assert.doesNotMatch(comment.body, /type="plan-summary"/);
-    // Story #5367 — the comment carries the operator's summary and nothing
+    // The comment carries the operator's summary and nothing
     // machine-readable. The fenced checkpoint it used to lead with had no
     // production reader; a fence reappearing here is that payload growing back.
     assert.doesNotMatch(comment.body, /```json/);
-    // Story #4542: persist writes no risk artifact at all — neither the
+    // Persist writes no risk artifact at all — neither the
     // per-Story `risk-verdict` comment nor a risk line on the summary.
     assert.doesNotMatch(comment.body, /risk-verdict/);
   });
@@ -400,12 +383,6 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('omits the cohort-filter epilogue line when the label ensure was refused', async () => {
-    // Story #5201: both descriptions persist shipped exceeded GitHub's
-    // 100-character cap, so `gh label create` 422'd on every run — and the
-    // epilogue advertised `filter with label:plan-run::…` for a label that
-    // does not exist. Two facts, one of which was being dropped: the derived
-    // id (still reported) and whether it actually landed (now gating the
-    // line).
     const refusal = new GhExecError('gh-exec: gh exited with code 1', {
       args: ['label', 'create'],
       stderr:
@@ -496,21 +473,15 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('creates Stories WITHOUT agent::ready and flips them only after the checkpoints land', async () => {
-    // Story #4541: issues used to be born agent::ready in the creating POST
-    // while story-plan-state was upserted afterwards, so a /mandrel-deliver that picked
-    // a Story up inside that window read a null checkpoint.
     // Ready must mean fully persisted.
     //
-    // Story #4961 — run ABOVE the fan-out bound. This used to run at N=1 and
-    // assert `order.at(-1) === 'ready'`, which is true of a single Story
-    // however the two phases interleave; only a run wider than the bound can
+    // Run ABOVE the fan-out bound; only a run wider than the bound can
     // expose a ready flip that overlaps a still-pending checkpoint.
     const labelsAtCreate = [];
     const provider = fakeProvider({
       createHook: ({ labels }) => labelsAtCreate.push([...labels]),
     });
 
-    // Record the ordering of every write against the created Story.
     const order = [];
     const { postComment } = provider;
     provider.postComment = async (issueNumber, payload) => {
@@ -561,7 +532,6 @@ describe('runPlanPersist — flat Story ops', () => {
       order.lastIndexOf('checkpoint') < order.indexOf('ready'),
       `every checkpoint must land before the first ready flip (${order.join(',')})`,
     );
-    // And the end state is still a ready Story.
     assert.ok(
       provider.issues
         .get(result.primaryStoryId)
@@ -570,13 +540,10 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('resumes a cohort after a mid-creation failure instead of duplicating', async () => {
-    // Story #4541: createIssue is a sequential loop with no dedup lookup, so
-    // a 502 at story k of N left 1..k-1 live and a retry recreated every
-    // story. Retry alone cannot fix this (a POST whose response is lost
+    // Retry alone cannot fix this (a POST whose response is lost
     // double-creates), so idempotency is the load-bearing half.
     const stories = [ticket('alpha'), ticket('beta'), ticket('gamma')];
 
-    // First run: blow up on the third createIssue.
     let creates = 0;
     const provider = fakeProvider({
       createHook: () => {
@@ -595,7 +562,6 @@ describe('runPlanPersist — flat Story ops', () => {
       /502 Bad Gateway/,
     );
     assert.equal(provider.issues.size, 2, 'two Stories are live and stranded');
-    // Crucially they are NOT deliverable — no agent::ready reached them.
     for (const issue of provider.issues.values()) {
       assert.ok(
         !issue.labels.includes(AGENT_LABELS.READY),
@@ -603,7 +569,6 @@ describe('runPlanPersist — flat Story ops', () => {
       );
     }
 
-    // Second run: same authored artifacts, no transient failure.
     const strandedIds = [...provider.issues.keys()];
     const result = await runPlanPersist({
       provider,
@@ -618,10 +583,8 @@ describe('runPlanPersist — flat Story ops', () => {
       'the resume must complete the cohort, not create a second copy',
     );
     assert.equal(result.stories.length, 3);
-    // The two survivors were adopted by id, not recreated.
     const adopted = result.stories.filter((s) => s.adopted).map((s) => s.id);
     assert.deepEqual(adopted.sort(), strandedIds.sort());
-    // Every Story — adopted and new — ends up ready with its checkpoint.
     for (const story of result.stories) {
       assert.ok(
         provider.issues.get(story.id).labels.includes(AGENT_LABELS.READY),
@@ -671,10 +634,6 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('does not adopt a same-named Story whose authored content drifted', async () => {
-    // The resume fingerprint used to be sha256(slug + NUL + title), matched
-    // against every open type::story. So an operator who edited stories.json
-    // and re-ran got the *stale* Story adopted: body and Spec never rewritten,
-    // and this run's checkpoints/ready-flip landing on the pre-edit content.
     const provider = fakeProvider();
     const first = await runPlanPersist({
       provider,
@@ -684,7 +643,6 @@ describe('runPlanPersist — flat Story ops', () => {
     });
     const staleId = first.primaryStoryId;
 
-    // Same slug, same title — only the authored content differs.
     const second = await runPlanPersist({
       provider,
       artifacts: { stories: [ticketWithGoal('alpha', 'REVISED goal.')] },
@@ -734,9 +692,6 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('applies sanitized authored labels and drops runtime-owned axes', async () => {
-    // Story #4541: labels[] was described as required by the descriptor and
-    // the prompt schema but never read. Apply it, or stop asking — this is
-    // the "apply it" half.
     const provider = fakeProvider();
     const authored = ticket('labelled');
     authored.labels = [
@@ -763,11 +718,6 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('renders the plan-metrics line in the summary, scoped to this run', async () => {
-    // Story #4541: readPlanMetrics is declared (epicId, config) but was
-    // called with config first, so the ledger path resolver got the config
-    // object as an epicId and threw its guard on every run — a throw the
-    // call site swallowed into a silently absent summary line.
-    //
     // An ABSOLUTE per-test tempRoot keeps this off the real checkout's
     // shared standalone ledger (which would both poison it and make the
     // assertion depend on the host's plan history).
@@ -807,10 +757,7 @@ describe('runPlanPersist — flat Story ops', () => {
       );
       // This run's own critic skips ARE counted — the line describes work
       // that just happened, which is the point. Reachability is the only
-      // skip persist still records: Story #4592 moved the consolidation +
-      // pre-mortem evaluation out to the `plan-critics.js` CLI, which runs
-      // between Author and Persist where a dispatch verdict still has a
-      // re-author loop to route to.
+      // skip persist still records.
       assert.match(line, /1 critic skip/);
       assert.match(line, /reachability ×1/);
       // The run being summarized counts itself. `recordPlanInvocation`
@@ -831,7 +778,7 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('lists both text-hygiene lints and the handle repair on one warning list', async () => {
-    // Story #5323: the warning list renders each finding kind by its own
+    // The warning list renders each finding kind by its own
     // label, and the acceptance-handle strip is reported beside the
     // `changes[]` repairs rather than applied silently.
     const carried = ticket('carried');
@@ -882,9 +829,7 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('reports a footprint probe the base branch disagreed with as stale, not clean (Story #5312)', async () => {
-    // The posted summary used to hard-code `freshness: { stale: 0, ambiguous: 0 }`,
-    // so it read "Spec freshness: clean" even when the gate had something to
-    // say. Since Story #5312 a `creates` on a path that exists at base is a
+    // A `creates` on a path that exists at base is a
     // warning the persist proceeds past — and the summary counts it as stale
     // rather than asserting a clean result it has the least evidence for.
     const mismatched = ticket('drifted');
@@ -929,7 +874,7 @@ describe('runPlanPersist — flat Story ops', () => {
   });
 
   it('reports references as ambiguous, not stale, when no base ref resolves', async () => {
-    // Story #5312: a checkout with no readable base skips the probes, so the
+    // A checkout with no readable base skips the probes, so the
     // summary must not claim the references were checked and found stale.
     const provider = fakeProvider();
     const result = await runPlanPersist({
@@ -1102,8 +1047,6 @@ describe('runPlanPersist — superseded source tickets (Story #4535)', () => {
       sourceComments(provider, 911),
       new RegExp(`Superseded by #${byslug.get('two')}`),
     );
-    // Story #4540: the supersede comment used to list the batch label for
-    // N>1. The label is retired, so it must not appear for any N.
     assert.doesNotMatch(sourceComments(provider, 910), /plan-run/);
   });
 
@@ -1265,7 +1208,7 @@ describe('runPlanPersist — superseded source tickets (Story #4535)', () => {
     assert.deepEqual(closeUpdates(provider), []);
   });
 
-  // Story #4554 — the flagless path. `--source-tickets` is never passed; the
+  // The flagless path. `--source-tickets` is never passed; the
   // ids come off the plan-context envelope the run already emitted.
   it('closes the source ticket when the ids were derived from the envelope, with no --source-tickets flag', async () => {
     const provider = fakeProvider({ sources: [{ id: 4525, title: 'Old' }] });
@@ -1296,9 +1239,7 @@ describe('runPlanPersist — superseded source tickets (Story #4535)', () => {
 
   // The vacuous-pass hole itself: an envelope-derived source set turns a
   // forgotten `supersedes[]` into an audible outcome instead of an empty-set
-  // pass that reported success. Story #5342 made that outcome a default
-  // assignment with a warning rather than a refusal — either way the source
-  // ticket can no longer be left quietly open.
+  // pass that reported success.
   it('assigns the envelope source to the primary Story when no Story claims it', async () => {
     const provider = fakeProvider({ sources: [{ id: 4525 }] });
     const { ids } = resolveSourceTicketIds({
@@ -1451,11 +1392,6 @@ describe('reapStalePlanDirs (Story #4541)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4952 — the independent per-Story write loops run under bounded
-// concurrency; the loop that is NOT independent stays serial.
-// ---------------------------------------------------------------------------
-
 /**
  * Wrap a provider method so the test can observe how many calls are in flight
  * at once, and hold each call open long enough for overlap to be visible.
@@ -1517,7 +1453,7 @@ describe('markStoriesReady — bounded concurrency (Story #4952)', () => {
     // attempted even after an earlier PATCH rejects. concurrentMap's
     // first-rejection-wins policy would abandon the rest.
     //
-    // Story #4961 — sized ABOVE the bound on purpose. At n <= concurrency every
+    // Sized ABOVE the bound on purpose. At n <= concurrency every
     // unit is dispatched before the first rejection can be observed, so an
     // implementation that DID abandon the remainder would still attempt all of
     // them and this assertion could never fail. The failures are seeded in the
@@ -1674,9 +1610,9 @@ describe('createStoryIssues — deliberately serial (Story #4952 AC-3)', () => {
 
 describe('persist write loops — concurrent, ordering preserved (Story #4952)', () => {
   it('fans the checkpoints out but lands every one before the first ready flip', async () => {
-    // Story #4541's invariant survives the fan-out: agent::ready still means
+    // agent::ready still means
     // "fully persisted", so no phase may overlap the next. Sized above the
-    // bound (Story #4961) so the checkpoint phase cannot be dispatched in a
+    // bound so the checkpoint phase cannot be dispatched in a
     // single window — a leaked ready flip has somewhere to interleave.
     const provider = fakeProvider();
     const order = [];
@@ -1748,7 +1684,6 @@ describe('supersede close — bounded concurrency (Story #4952)', () => {
       sources: sourceIds.map((id) => ({ id, title: `Source ${id}` })),
     });
 
-    /** Per-ticket call log, plus the cross-ticket overlap peak. */
     const log = new Map(sourceIds.map((id) => [id, []]));
     let inFlight = 0;
     let peak = 0;
@@ -1808,7 +1743,7 @@ describe('supersede close — bounded concurrency (Story #4952)', () => {
   });
 
   it('keeps per-unit failures per-unit — one bad ticket never abandons the rest', async () => {
-    // Story #4961 — sized above the fan-out bound. At n <= concurrency every
+    // Sized above the fan-out bound. At n <= concurrency every
     // unit is already dispatched when the first one refuses, so a unit that
     // let its rejection escape would still leave the rest closed and this
     // assertion could not fail. The refusal is seeded in the first dispatched

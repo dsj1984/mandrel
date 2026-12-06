@@ -1,5 +1,5 @@
 /**
- * Story #5693 — project-local `gh` config dir, operator identity preflight,
+ * Project-local `gh` config dir, operator identity preflight,
  * and transport-vs-auth classification. Every token here is a synthetic
  * sentinel; exec and transport are mocked, so no real `gh` ever runs.
  */

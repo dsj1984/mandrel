@@ -1,23 +1,3 @@
-/**
- * quality-bootstrap — Story #1401 (Epic #1386)
- *
- * Drives `applyQualityBootstrap` against a tmp project tree to assert the
- * four artefacts the stabilized-gates Epic ships:
- *
- *   1. The `code-quality-guardrails.md` helper lands under
- *      `.agents/workflows/helpers/`.
- *   2. `.husky/pre-commit` carries the `quality:preview` invocation, and a
- *      pre-existing custom hook is preserved with a `custom-hook-skip`
- *      outcome.
- *   3. `quality:preview` and `quality:watch` npm scripts are registered
- *      idempotently in `package.json`.
- *   4. `agentSettings.quality.codingGuardrails` and `autoRefresh` defaults
- *      are seeded into `.agentrc.json` without clobbering existing values.
- *
- * Each scenario exercises the re-run path so the workflow's idempotence
- * guarantee is enforced by the test suite, not just prose.
- */
-
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -72,7 +52,6 @@ afterEach(() => {
 // repo the suite happens to execute inside.
 const noGit = () => ({ status: 1, stdout: '', stderr: '' });
 
-/** Drive the public entry point; each step reports under its own key. */
 function bootstrap(projectRoot, extra = {}) {
   return applyQualityBootstrap({
     projectRoot,
@@ -130,7 +109,6 @@ describe('quality-bootstrap — fresh tmp project', () => {
       false,
     );
 
-    // Helper landed where the bootstrap step says it should.
     assert.ok(
       fs.existsSync(
         path.join(
@@ -143,7 +121,6 @@ describe('quality-bootstrap — fresh tmp project', () => {
       ),
     );
 
-    // Hook carries the quality-preview invocation verbatim.
     const hookBody = fs.readFileSync(
       path.join(projectRoot, '.husky', 'pre-commit'),
       'utf8',
@@ -151,16 +128,12 @@ describe('quality-bootstrap — fresh tmp project', () => {
     assert.ok(hookBody.includes(PRE_COMMIT_MARKER));
     assert.equal(hookBody, DOWNSTREAM_PRE_COMMIT);
 
-    // Both npm scripts present with their framework-default values.
     const pkg = readJson(path.join(projectRoot, 'package.json'));
     for (const [name, cmd] of Object.entries(QUALITY_NPM_SCRIPTS)) {
       assert.equal(pkg.scripts[name], cmd);
     }
-    // Pre-existing scripts preserved.
     assert.equal(pkg.scripts.test, 'echo ok');
 
-    // The on-disk config is left at the minimum that validates — no
-    // empty `delivery.quality.*` scaffolding has been written.
     const cfg = readJson(path.join(projectRoot, '.agentrc.json'));
     assert.ok(
       cfg.delivery === undefined ||
@@ -169,7 +142,6 @@ describe('quality-bootstrap — fresh tmp project', () => {
       'default-equal seeds must not materialise as on-disk keys',
     );
 
-    // Second run: every step short-circuits.
     const second = applyQualityBootstrap({ projectRoot, frameworkRoot });
     assert.equal(second.helper.action, 'already-present');
     assert.equal(second.hook.action, 'already-present');
@@ -189,9 +161,7 @@ describe('quality-bootstrap — preserves operator overrides', () => {
     const result = bootstrap(projectRoot).hook;
     assert.equal(result.action, 'custom-hook-skip');
     assert.match(result.notice, /Custom \.husky\/pre-commit detected/);
-    // The custom hook is left exactly as the operator wrote it.
     assert.equal(fs.readFileSync(hookPath, 'utf8'), customBody);
-    // The notice carries the snippet the operator should merge in by hand.
     assert.ok(result.snippet.includes(PRE_COMMIT_MARKER));
   });
 
@@ -224,7 +194,6 @@ describe('quality-bootstrap — preserves operator overrides', () => {
   it('preserves operator overrides and does NOT seed default-equal siblings (Story #2281)', () => {
     const projectRoot = makeProject({
       agentrc: {
-        // Post-reshape: quality lives under `delivery.quality.*`.
         project: { baseBranch: 'main' },
         delivery: {
           quality: {
@@ -236,10 +205,8 @@ describe('quality-bootstrap — preserves operator overrides', () => {
 
     const result = bootstrap(projectRoot).config;
     assert.equal(result.action, 'no-change');
-    // Custom override survives.
     const cfg = readJson(path.join(projectRoot, '.agentrc.json'));
     assert.equal(cfg.delivery.quality.autoRefresh.enabled, false);
-    // Story #5382 folded codingGuardrails into a constant: never seeded.
     assert.equal(cfg.delivery.quality.codingGuardrails, undefined);
     assert.ok(
       !result.skippedKeys.some((k) => k.endsWith('autoRefresh.enabled')),
@@ -332,7 +299,7 @@ describe('quality-bootstrap — baselines merge driver (AC-6)', () => {
   it('does not glue its line onto a file with no trailing newline', () => {
     const projectRoot = makeProject();
     const target = path.join(projectRoot, '.gitattributes');
-    fs.writeFileSync(target, '*.png binary'); // no trailing \n
+    fs.writeFileSync(target, '*.png binary');
     ensureBaselineMergeDriver({ projectRoot, spawnImpl: noGit });
     const lines = fs.readFileSync(target, 'utf8').split('\n').filter(Boolean);
     assert.deepEqual(lines, ['*.png binary', BASELINE_MERGE_ATTRIBUTE]);
@@ -401,7 +368,6 @@ describe('baselines merge driver — installed wherever base-sync runs (Story #5
     return spawnImpl;
   }
 
-  /** The value written to `merge.mandrel-baseline.driver`, or undefined. */
   function driverValue(spawnImpl) {
     return spawnImpl.writes.find(
       (args) => args[2] === 'merge.mandrel-baseline.driver',

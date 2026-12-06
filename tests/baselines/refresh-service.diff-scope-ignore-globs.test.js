@@ -1,27 +1,6 @@
 /**
  * refresh-service.diff-scope-ignore-globs.test.js — regression contract for
  * the diff-scoped maintainability refresh honouring `ignoreGlobs`.
- *
- * The bug: `buildDefaultMaintainabilityScorer`'s **full-scope** branch walks
- * target dirs via `scanDirectory`, which drops `ignoreGlobs`-listed files. Its
- * **diff-scope** branch, however, built the source list from the changed
- * `files` filtered ONLY by `underTarget` (targetDirs membership) and never
- * applied `ignoreGlobs`. So a changed file that is under a targetDir AND
- * matches an ignore glob (e.g. `src/config-settings-schema.js`, ignored via
- * `config-settings-schema*.js`) got scored, its row merged into `rows`, and —
- * because the floors phase derives the `rollup["*"]` min/p50/p95 from those
- * rows — it dragged `rollup["*"].min` below the configured maintainability
- * floor. A `--full-scope` refresh correctly excluded it.
- *
- * This test drives the REAL default maintainability scorer (no injected
- * `scorer`) through a genuinely diff-scoped `refreshBaseline` call (an injected
- * `gitDiff` seam returns the changed file list, so `scope.mode === 'diff'`),
- * over a hermetic tmp project whose quality config ignores one of two changed,
- * under-target files. It asserts the ignored file appears in NEITHER
- * `envelope.rows` NOR the rollup `min` derived from them. It FAILS against the pre-fix code
- * (the ignored, lower-MI file leaks into the rows and becomes the min) and
- * PASSES once the diff-scope path applies the same ignore matcher the
- * full-scope walk uses.
  */
 
 import assert from 'node:assert/strict';
@@ -73,8 +52,6 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
   let projectDir;
   let writePath;
 
-  // Both files are under the `src` targetDir; `config-settings-schema.js` is
-  // excluded by the `config-settings-schema*.js` ignore glob.
   const KEPT_REL = 'src/kept.js';
   const IGNORED_REL = 'src/config-settings-schema.js';
 
@@ -87,8 +64,6 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
     writeFileSync(path.join(projectDir, KEPT_REL), KEPT_SOURCE);
     writeFileSync(path.join(projectDir, IGNORED_REL), IGNORED_SOURCE);
 
-    // Schema-valid .agentrc.json scoping maintainability to `src` and ignoring
-    // the config-settings-schema file (mirrors the real repo's ignoreGlobs).
     writeFileSync(
       path.join(projectDir, '.agentrc.json'),
       JSON.stringify({
@@ -145,13 +120,11 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
       path.posix.basename(r.path),
     );
 
-    // Sanity: the kept file WAS scored (otherwise the test proves nothing).
     assert.ok(
       basenames.includes('kept.js'),
       'fixture sanity: the non-ignored kept file must be scored',
     );
 
-    // Contract 1 — the ignored file must NOT appear in the rows.
     assert.equal(
       basenames.includes('config-settings-schema.js'),
       false,
@@ -160,8 +133,7 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
 
     // Contract 2 — the ignored file must NOT drive the rollup min. Its MI
     // (~93) is well below the kept file's (~160); if it leaked, min would drop
-    // to ~93. With the fix, min reflects only the kept file (~160). The
-    // envelope carries no rollup (Story #5400), so derive it the way the
+    // to ~93. The envelope carries no rollup, so derive it the way the
     // floors phase does.
     const { min } = getKindModule('maintainability').rollup(
       result.envelope.rows,

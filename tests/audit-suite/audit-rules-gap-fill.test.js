@@ -1,11 +1,8 @@
-// tests/audit-suite/audit-rules-gap-fill.test.js
-//
 // Completeness invariant: every audit-*.md lens workflow under
 // `.agents/workflows/` must have a matching entry in
 // `.agents/schemas/audit-rules.json`, so selector.js can route every lens.
 //
 // Exclusions:
-//   - audit-fan-out.md  — meta workflow being deprecated by Epic #2586.
 //   - audit-to-stories.md — tooling workflow (audit-MD → GitHub Stories
 //                           converter), not a routable lens.
 

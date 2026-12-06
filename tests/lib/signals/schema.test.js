@@ -1,6 +1,5 @@
 /**
- * Unit tests for `lib/signals/schema.js` (Epic #1181 / Story #1438;
- * canonical-envelope cutover Epic #4406 / Story #4413).
+ * Unit tests for `lib/signals/schema.js`.
  *
  * Covers:
  *   - The enumeration covers the exact set of kinds emitted by the
@@ -61,7 +60,6 @@ describe('signals/schema — EVENT_KINDS enumeration', () => {
     assert.equal(FIELDS.EMITTER, 'emitter');
     assert.equal(FIELDS.SOURCE, 'source');
     assert.equal(FIELDS.CATEGORY, 'category');
-    // The legacy `timestamp` / `epic` / `story` / `task` aliases are gone.
     assert.equal(Object.hasOwn(FIELDS, 'TIMESTAMP'), false);
     assert.equal(Object.hasOwn(FIELDS, 'EPIC'), false);
     assert.equal(Object.hasOwn(FIELDS, 'STORY'), false);

@@ -1,5 +1,5 @@
 /**
- * role-scope-guard.js (Story #5978): the reviewer roles' PreToolUse hook.
+ * role-scope-guard.js: the reviewer roles' PreToolUse hook.
  * Exit 0 allows, exit 2 denies with a stderr reason naming role, tool, rule.
  */
 

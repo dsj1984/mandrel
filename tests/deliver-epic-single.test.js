@@ -1,13 +1,5 @@
 /**
  * Router contract guards for the unified `/mandrel-deliver` workflow prose.
- *
- * Story #4540 retired the `plan-run::<id>` label and the `--run` branch, so
- * the sequencing test and the envelope block here were re-pointed at
- * `resolve-stories.js`. The other guards in this file predate that change
- * and are deliberately retained: they fence v2-cutover regressions (no Epic
- * helper, no `epic/` wave merge, no Epic-era CLIs) that have nothing to do
- * with plan-run — and the `hard-errors on Epic-attached or non-Story
- * tickets` guard is the prose contract #4540's own resolver enforces.
  */
 
 import assert from 'node:assert/strict';
@@ -47,11 +39,6 @@ describe('unified /mandrel-deliver router', () => {
 
   it('hard-errors on wrong-typed tickets', () => {
     const md = readFileSync(DELIVER_MD, 'utf8');
-    // Story #5139 widened the accepted type set to {story, epic} — an Epic id
-    // expands to its children. Story #5341 then dropped the `Epic: #N` footer
-    // sentence from the router prose: the refusal itself is unchanged and
-    // still enforced by `resolve-stories.js`, which is where it is now stated
-    // once instead of in seven documents that had already begun to disagree.
     assertDocMentions(
       md,
       /neither `type::story` nor `type::epic`/,
@@ -95,16 +82,9 @@ describe('unified /mandrel-deliver router', () => {
     assert.match(md, /single-story-close\.js/);
     assert.match(md, /ceremony-routing\.js/);
     // Reject the Epic-era CLIs; allow `single-story-init.js` /
-    // `single-story-close.js` (the live v2 path until Stage 5 merges pairs).
+    // `single-story-close.js`.
     assert.doesNotMatch(md, /(?<!single-)story-init\.js/);
     assert.doesNotMatch(md, /(?<!single-)story-close\.js/);
-    // The guard is structural, not a phrase count: the Epic-era helper and
-    // the wave merge must not reappear. It used to be paired with a positive
-    // assertion that the doc *said* "no `epic/<id>` branch, no `--no-ff` wave
-    // merge" — but that sentence taught the reader an absence, spending
-    // resident context describing a model no v2 reader can reach. The
-    // omission guard below is what actually fences the regression; the
-    // positive branch model is asserted in the sibling test above.
     assertDocOmits(
       md,
       /helpers\/deliver-epic|git merge --no-ff|epic\/<id> (branch|integration branch)/,
@@ -113,10 +93,9 @@ describe('unified /mandrel-deliver router', () => {
   });
 
   it('sequences N>1 via resolve-stories + deliver-run + the epilogue', () => {
-    // Story #5345 moved the beat behind `deliver-run.js`: the doc names the
-    // resolver, the beat and the epilogue, and no longer names the tick the
-    // beat wraps — driving a run from the tick directly reopens the init
-    // window the run ledger closes.
+    // The doc names the resolver, the beat and the epilogue, and no longer names
+    // the tick the beat wraps — driving a run from the tick directly reopens
+    // the init window the run ledger closes.
     const md = readFileSync(DELIVER_MD, 'utf8');
     assert.match(md, /resolve-stories\.js/);
     assert.match(md, /deliver-run\.js/);
@@ -150,8 +129,6 @@ describe('unified /mandrel-deliver router', () => {
       /--concurrency/,
       'the default sequencing command must not hardcode --concurrency',
     );
-    // The opt-in contract must be spelled out so the flag is threaded through
-    // only when the operator explicitly passed one.
     assertDocMentions(
       md,
       /Do not add `--concurrency` unless the operator explicitly asked/,
@@ -196,20 +173,6 @@ describe('/mandrel-deliver takes only Story ids (Story #4540)', () => {
   });
 
   it('drives the beat from live state rather than hand-maintained flags (Story #4594)', () => {
-    // Was: "mandates seeding the first beat --done from the resolver
-    // envelope". That prose existed because planReadySet satisfies a
-    // foreign gate only via the done set, so a host that seeded it empty
-    // silently discarded the cross-run resolution and wedged the run.
-    //
-    // Probe mode retires the instruction rather than restating it: the tick
-    // resolves the graph and derives done / in-flight itself, every beat, so
-    // there is no seed to get wrong. The invariant is now enforced by
-    // `lib/wave-runner/live-probe.js` (and pinned in
-    // tests/wave-runner/live-probe.test.js) instead of by operator prose.
-    //
-    // Story #5345 took the last hand-maintained flag out too: `--dispatched`
-    // is now the run ledger `deliver-run.js` keeps for itself, so the beat
-    // command carries only the id set and the hand-offs.
     const md = readFileSync(DELIVER_MD, 'utf8');
     assert.match(md, /deliver-run\.js \\\n\s*--stories <id,id,\.\.\.>/);
     assertDocOmits(

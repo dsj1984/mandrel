@@ -1,9 +1,7 @@
 /**
- * tests/single-story-close-flag-contract.test.js
+ * `--help` is the flag contract, so the descriptor must be TRUE.
  *
- * Story #5100 — `--help` is the flag contract, so the descriptor must be TRUE.
- *
- * `tests/enforcement/workflow-script-help.test.js` (Story #4750) asserts that
+ * `tests/enforcement/workflow-script-help.test.js` asserts that
  * every workflow-invoked script *answers* `--help`. It cannot assert that what
  * the script says is honoured, and that gap minted two phantom flags on this
  * CLI: `--dry-run` and `--no-evidence` were advertised, parsed into a field
@@ -61,7 +59,6 @@ function advertisedFlags() {
     .map((m) => m[1]);
 }
 
-/** Run `fn` with `process.argv` stubbed to a close argv, always restoring it. */
 function withArgv(tail, fn) {
   const saved = process.argv;
   process.argv = [process.execPath, CLI, ...tail];
@@ -162,7 +159,7 @@ describe('parseCloseOptions rejects retired flags on its argv door', () => {
     // Built from `path.sep`, and compared against `path.resolve` of the same
     // input, because `parseCloseOptions` normalises `cwd` through
     // `path.resolve`. A POSIX literal is a no-op there on POSIX but becomes
-    // `C:\tmp\...` on Windows, which reds the advisory Windows Smoke job for a
+    // `C:\tmp\...` on Windows, which reds the Windows Smoke job for a
     // platform artefact rather than a regression.
     const cwdArg = `${path.sep}tmp${path.sep}repo--dry-run${path.sep}checkout`;
     assert.ok(

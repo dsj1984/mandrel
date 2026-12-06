@@ -1,8 +1,5 @@
 /**
- * mergeRows.test.js — per-kind scope-aware merge primitive
- * (Story #1974 / Task #1980, Epic #1943).
- *
- * Each of the seven shipped kinds exports `mergeRows(prior, regenerated,
+ * Each of the shipped kinds exports `mergeRows(prior, regenerated,
  * scope)`. The merge is pure:
  *
  *   - **Full mode** (`scope.mode === 'full'`, or `scope` omitted/null) —
@@ -46,8 +43,6 @@ describe('mergeRows export — every kind', () => {
     });
   }
 });
-
-// -- Path-keyed kinds (coverage / maintainability / mutation) ---------------
 
 const PATH_KINDS = [
   [
@@ -110,8 +105,6 @@ describe('mergeRows — path-keyed kinds', () => {
       });
 
       it('diff mode: prior wins outside scope', () => {
-        // Only src/a.js is in scope. Regen for src/a.js wins; prior for
-        // src/b.js is preserved verbatim.
         const out = mod.mergeRows(prior, regen, {
           mode: 'diff',
           files: new Set(['src/a.js']),
@@ -127,7 +120,6 @@ describe('mergeRows — path-keyed kinds', () => {
           mode: 'diff',
           files: new Set(['src/a.js']),
         });
-        // With no prior to preserve, the result is the regen rows verbatim.
         assert.deepEqual(out, regen);
       });
 
@@ -141,8 +133,6 @@ describe('mergeRows — path-keyed kinds', () => {
     });
   }
 });
-
-// -- CRAP (composite identity but path-scoped) -------------------------------
 
 describe('mergeRows — crap (composite identity, path-scoped)', () => {
   const prior = [
@@ -169,7 +159,6 @@ describe('mergeRows — crap (composite identity, path-scoped)', () => {
       mode: 'diff',
       files: new Set(['src/a.js']),
     });
-    // src/a.js methods come from regen; src/b.js method is preserved.
     assert.equal(out.length, 3);
     const aFoo = out.find((r) => r.path === 'src/a.js' && r.method === 'foo');
     const aBar = out.find((r) => r.path === 'src/a.js' && r.method === 'bar');
@@ -187,8 +176,6 @@ describe('mergeRows — crap (composite identity, path-scoped)', () => {
     assert.deepEqual(out, regen);
   });
 });
-
-// -- Bundle-size (bundle-name-keyed) -----------------------------------------
 
 describe('mergeRows — bundle-size (bundle-keyed)', () => {
   const prior = [
@@ -224,8 +211,6 @@ describe('mergeRows — bundle-size (bundle-keyed)', () => {
     assert.deepEqual(out, regen);
   });
 });
-
-// -- Stable row ordering (downstream sortRows is the canonical sort) ---------
 
 describe('mergeRows — stable row ordering', () => {
   it('returns a new array (no mutation of inputs)', () => {

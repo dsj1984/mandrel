@@ -1,23 +1,10 @@
 /**
- * dist-bundle-import-isolation.test.js — Story #2572.
- *
- * Acceptance:
- *   - Only `.agents/` is distributed to consumers via the `dist` branch.
- *     Any `.agents/scripts/**` file that imports a relative path which
- *     resolves outside `.agents/` will fail at module-load time on a
- *     consumer's checkout (the import target is not part of the bundle).
- *
  * This test walks every `.js` file under `.agents/scripts/`, parses its
  * static ESM imports, resolves every relative specifier against the
  * importer's directory, and fails if any resolution escapes the
  * `.agents/` boundary. Package imports (`node:*`, bare specifiers) are
  * ignored — only relative `./` and `../` specifiers can violate the
  * bundle boundary.
- *
- * Regression seed: prior to Story #2572 the refresh-service module lived
- * at `lib/baselines/refresh-service.js` (repo root, outside `.agents/`)
- * and was imported by three `.agents/scripts/**` files. Consumers
- * tracking `branch=dist` could not resolve those imports.
  */
 
 import assert from 'node:assert/strict';

@@ -1,25 +1,14 @@
-// tests/code-review-audit-routing.test.js
-//
-// Contract tier (Story #4542): review depth is derived from the diff and the
-// derived level reaches BOTH ceremony decisions and the reviewer prompt.
-//
-// This file replaces the risk-envelope → audit-lens routing contract it used to
-// pin (Stories #3876 / #3889 / #3939). That routing module had zero callers
-// while three shipped documents claimed it ran inside close, so #4542 deleted
-// it. What survives — and what these tests pin — is the chain that is actually
-// wired:
+// Contract tier: review depth is derived from the diff and the
+// derived level reaches the reviewer prompt.
 //
 //   changed files → selectSensitivePathClasses (the audit-suite's own glob
 //     machinery, driven by audit-rules.json)
 //   → deriveChangeLevel  → resolveDepth              → renderDepthDirective
-//                        → resolveCeremonyForRisk
 //
 // The load-bearing guarantees asserted here:
 //   - a NARROW diff touching a sensitive path still resolves `deep`, and the
 //     deep directive reaches the reviewer prompt;
 //   - a small diff touching nothing sensitive resolves `light`;
-//   - depth and the acceptance-critic mode read ONE derived source, so they can
-//     never disagree about how risky a change is;
 //   - the sensitive-path classes are configuration: the shipped manifest is the
 //     registry, and an operator-added class routes with no code change;
 //   - an underivable signal fails safe to MORE ceremony, never less.
@@ -36,7 +25,6 @@ import {
 } from '../.agents/scripts/lib/orchestration/review-depth.js';
 import { renderDepthDirective } from '../.agents/scripts/lib/orchestration/review-providers/review-depth.js';
 
-/** Read the shipped manifest — the registry the derivation actually consumes. */
 function readShippedRules() {
   const rulesPath = fileURLToPath(
     new URL('../.agents/schemas/audit-rules.json', import.meta.url),
@@ -44,7 +32,6 @@ function readShippedRules() {
   return JSON.parse(readFileSync(rulesPath, 'utf8'));
 }
 
-/** The full close-time chain, end to end, for one change set. */
 function resolveDepthForChange(changedFiles, injectedRules) {
   const { level, classes } = deriveChangeLevel({ changedFiles, injectedRules });
   return {
@@ -57,13 +44,9 @@ function resolveDepthForChange(changedFiles, injectedRules) {
   };
 }
 
-// --- the seeded sensitive-path classes -------------------------------------
-
 describe('audit-rules.json — the shipped sensitive-path registry', () => {
   test('seeds the classes carried over from the retired axis vocabulary', () => {
     const { sensitivePaths } = readShippedRules();
-    // These five are the axes the retired verdict schema made REQUIRED; they
-    // are the classes whose diffs must still earn a deep pass.
     for (const cls of [
       'security',
       'data-migration',
@@ -98,8 +81,6 @@ describe('audit-rules.json — the shipped sensitive-path registry', () => {
     }
   });
 });
-
-// --- the narrow-but-sensitive case: the reason derivation beats deletion ----
 
 describe('a narrow change on a sensitive path still earns a deep review', () => {
   const rules = readShippedRules();
@@ -140,8 +121,6 @@ describe('a narrow change on a sensitive path still earns a deep review', () => 
   });
 });
 
-// --- the tiers the derivation preserves ------------------------------------
-
 describe('the existing depth tiers are preserved', () => {
   const rules = readShippedRules();
 
@@ -174,8 +153,6 @@ describe('the existing depth tiers are preserved', () => {
   });
 });
 
-// --- one derived source, two decisions -------------------------------------
-
 describe('depth and the acceptance critic read the same derived level', () => {
   const rules = readShippedRules();
 
@@ -188,7 +165,7 @@ describe('depth and the acceptance critic read the same derived level', () => {
       resolveDepth({ derivedLevel: level, changedFileCount: 1 }),
       'deep',
     );
-    // Story #5343 — the level feeds review depth alone. It cannot buy (or
+    // The level feeds review depth alone. It cannot buy (or
     // avoid) a fresh acceptance critic any more.
     assert.equal(resolveCeremonyForRisk({}).verdictOwner, 'inline-self-eval');
     assert.equal(
@@ -216,8 +193,6 @@ describe('depth and the acceptance critic read the same derived level', () => {
     assert.equal(resolveCeremonyForRisk({}).verdictOwner, 'inline-self-eval');
   });
 });
-
-// --- extensibility: config, not code ---------------------------------------
 
 test('an operator-added class routes with no code change', () => {
   const rules = readShippedRules();

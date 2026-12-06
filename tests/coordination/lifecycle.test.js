@@ -66,7 +66,6 @@ function world({ tickets = STORIES } = {}) {
   };
 }
 
-/** The decoded coordination events posted on the provider, oldest first. */
 const eventsOn = (provider) =>
   provider.comments
     .filter((comment) => isEventComment(comment.body))
@@ -214,7 +213,6 @@ describe('surfaceInbox', () => {
   });
 });
 
-/** A `gh` double answering the PR files read with `filenames`. */
 function ghWithFiles(filenames) {
   const endpoints = [];
   return {
@@ -470,7 +468,6 @@ describe('publishPlanChanges', () => {
 });
 
 describe('single-story-init surfaces the inbox', () => {
-  /** `runSingleStoryInit` arguments over the world's provider and config. */
   function initArgs(w) {
     w.provider.updateTicket = async () => {};
     return {

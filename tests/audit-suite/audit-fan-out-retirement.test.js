@@ -1,5 +1,3 @@
-// tests/audit-suite/audit-fan-out-retirement.test.js
-//
 // The /audit-fan-out workflow is retired. This guard asserts both halves of
 // that retirement: the source workflow is gone, and the generated command is
 // reaped from the `.claude/commands/` projection.

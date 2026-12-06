@@ -1,5 +1,3 @@
-/** stories-wave-tick CLI wiring: flag dispatch, the failure line, exit codes. */
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

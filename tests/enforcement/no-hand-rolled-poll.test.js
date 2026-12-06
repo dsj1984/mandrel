@@ -31,7 +31,6 @@ const HELPERS = new Set([
 const HAND_ROLLED_SLEEP_RE =
   /new\s+Promise\s*\(\s*(?:async\s*)?\(?\s*(\w+)[^)]*?\)?\s*=>[\s\S]{0,200}?setTimeout\s*\(\s*(?:\1\s*[,)]|\(\s*\)\s*=>\s*\{?\s*\1\s*\(\s*\))/;
 
-/** @returns {string[]} repo-relative POSIX paths of shipped non-test `.js`. */
 function listShippedSource() {
   const found = [];
   const walk = (dir) => {

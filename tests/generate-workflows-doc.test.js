@@ -142,10 +142,8 @@ describe('generate-workflows-doc --check drift gate', () => {
     assert.notEqual(mutated, original, 'expected a real mutation');
     fs.writeFileSync(sampleWorkflow, mutated, 'utf8');
 
-    // --check must now exit non-zero (stale doc vs mutated source).
     assert.throws(() => run('--check'));
 
-    // Regenerate against the mutated source — check is clean again.
     run();
     assert.doesNotThrow(() => run('--check'));
     assert.match(fs.readFileSync(docPath, 'utf8'), /deliberately mutated/);

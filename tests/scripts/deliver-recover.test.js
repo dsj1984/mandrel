@@ -1,22 +1,7 @@
 /**
- * tests/scripts/deliver-recover.test.js — the recovery decision table
- * (Story #4543).
- *
  * `deliver-recover` is probes + a decision table + ONE next command. The
  * table is where the value is, and it is pure, so it is tested directly
  * against already-observed probe shapes rather than through git and GitHub.
- *
- * The rows that matter (from the Story's Spec) each get a case:
- *   - executing, branch unpushed, no PR → resume implement
- *   - executing, branch pushed, no PR → run close (Story #5267)
- *   - closing with a pending PR → resume the land
- *   - closing with a red PR → the fix loop
- *   - closing with a merged PR → confirm (the strand a /mandrel-deliver re-run
- *     refuses outright, because init hard-errors on an already-closed Story)
- *   - done with a drifted board → resync
- *   - blocked → the class-specific remediation the friction comment names
- *   - blocked on a red required check → the ci-remediation watcher, never
- *     this probe again (Story #5405)
  *
  * Two invariants are pinned beyond the rows themselves: every shape yields
  * exactly one command (never a menu), and that command comes from the SAME
@@ -216,7 +201,6 @@ describe('deliver-recover — the decision table', () => {
       }
       byShape.set(decision.shape, decision.nextCommand);
     }
-    // Every row is a distinct documented strand shape.
     assert.equal(byShape.size, rows.length);
   });
 
@@ -338,8 +322,6 @@ describe('deliver-recover — probes are read-only', () => {
       },
     });
     assert.equal(probe.ok, true);
-    // The agent:: label is the state, picked out of a label set that also
-    // carries type:: and other axes.
     assert.equal(probe.stateLabel, 'agent::closing');
     assert.equal(probe.lease, 'dsj1984');
     assert.equal(probe.issueState, 'open');
@@ -427,8 +409,7 @@ describe('deliver-recover — probes are read-only', () => {
 
 describe('deliver-recover — recoverStory', () => {
   // `show-ref` on the remote tracking ref answers "absent", so the threaded
-  // probes read an UNPUSHED branch — the shape these cases are about (Story
-  // #5267 split the pushed reading onto its own row).
+  // probes read an UNPUSHED branch — the shape these cases are about.
   const gitStub = (_cwd, ...args) => {
     if (args[0] === 'worktree') {
       return { status: 0, stdout: 'worktree /repo/.worktrees/story-4543\n' };
@@ -512,8 +493,7 @@ describe('deliver-recover — recoverStory', () => {
 
 describe('deliver-recover — stability re-probe (mid-flight strands)', () => {
   // `show-ref` on the remote tracking ref answers "absent", so the threaded
-  // probes read an UNPUSHED branch — the shape these cases are about (Story
-  // #5267 split the pushed reading onto its own row).
+  // probes read an UNPUSHED branch — the shape these cases are about.
   const gitStub = (_cwd, ...args) => {
     if (args[0] === 'worktree') {
       return { status: 0, stdout: 'worktree /repo/.worktrees/story-4543\n' };

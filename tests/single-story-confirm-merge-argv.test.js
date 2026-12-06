@@ -18,7 +18,6 @@ const STORY_ID = 424243;
 
 const argv = (...flags) => ['node', 'single-story-confirm-merge.js', ...flags];
 
-/** The envelope the CLI persisted under the scratch temp root. */
 function persistedEnvelope(root) {
   const name = `story-deliver-terminal-${STORY_ID}.json`;
   const entry = readdirSync(root, { recursive: true })

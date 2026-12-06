@@ -1,24 +1,3 @@
-/**
- * tests/scripts/story-close-biome-autoformat.test.js — Story #2533,
- * Task #2536 (Epic #2527).
- *
- * Integration test for the scoped biome-format auto-apply step that
- * `gates.js` runs before `biome ci`. Asserts the three observable
- * outcomes from the Tech Spec:
- *
- *   (a) When the changed-file set carries a format-only diff, the diff
- *       is gone from the close commit (porcelain status clean after the
- *       step).
- *   (b) The close commit on the Story branch includes the auto-fixed
- *       content (commit was created with the expected subject).
- *   (c) `Logger.warn` fires naming the auto-fixed files.
- *
- * The fixture uses dependency-injected `gitSync` + `spawnSync` stubs so the
- * test runs deterministically without spawning real git or biome processes.
- * Since Story #5383 deleted the whole-tree `runFormatAutofix` (no production
- * caller), this suite is the only coverage of the module's shared plumbing.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -45,7 +24,7 @@ function makeGitStub({
   statusBefore = '',
   statusAfter = ' M src/foo.js\n',
   headSha = 'cafebabe',
-  // The branch the worktree reports as checked out (Story #3907 guard).
+  // The branch the worktree reports as checked out.
   // Defaults to `story-2533` so the happy-path tests commit; override to
   // exercise the wrong-branch refusal.
   onBranch = 'story-2533',
@@ -66,7 +45,7 @@ function makeGitStub({
       if (args[0] === 'status') {
         return state.biomeRan ? statusAfter : statusBefore;
       }
-      // Story #3907 — `rev-parse --abbrev-ref HEAD` resolves the checked-out
+      // `rev-parse --abbrev-ref HEAD` resolves the checked-out
       // branch for the commit-target guard; `rev-parse --short HEAD` returns
       // the new commit SHA after commitDirtyPaths.
       if (args[0] === 'rev-parse' && args[1] === '--abbrev-ref') {
@@ -156,7 +135,6 @@ describe('runScopedFormatAutofix — Story #2533 (Task #2536)', () => {
     assert.equal(result.committed, false);
     assert.equal(result.reason, 'no-changed-files');
     assert.equal(logger.logs.warn.length, 0);
-    // No formatter spawn, no commit.
     assert.equal(gitStub.state.biomeRan, false);
     assert.equal(
       gitStub.calls.some((args) => args[0] === 'commit'),
@@ -240,13 +218,11 @@ describe('runScopedFormatAutofix — Story #2533 (Task #2536)', () => {
     });
 
     assert.equal(result.committed, true);
-    // Every git invocation must target the worktree, never the main checkout.
     assert.ok(gitStub.cwds.length > 0, 'git was invoked with a cwd');
     assert.ok(
       gitStub.cwds.every((c) => c === '/tmp/.worktrees/story-2533'),
       `all git cwds must be the worktree; got ${JSON.stringify(gitStub.cwds)}`,
     );
-    // The formatter spawn must also run in the worktree.
     assert.ok(
       spawn.spawnCwds.every((c) => c === '/tmp/.worktrees/story-2533'),
       `all formatter cwds must be the worktree; got ${JSON.stringify(spawn.spawnCwds)}`,
@@ -259,7 +235,6 @@ describe('runScopedFormatAutofix — Story #2533 (Task #2536)', () => {
       changedFiles: ['src/foo.js'],
       statusBefore: '',
       statusAfter: ' M src/foo.js\n',
-      // The worktree is somehow checked out on `main`, not the story branch.
       onBranch: 'main',
     });
     const spawn = makeBiomeSpawn(gitStub.state);
@@ -278,7 +253,6 @@ describe('runScopedFormatAutofix — Story #2533 (Task #2536)', () => {
     assert.equal(result.ran, true);
     assert.equal(result.committed, false);
     assert.equal(result.reason, 'wrong-branch');
-    // Critically: no commit was created on the wrong branch.
     assert.equal(
       gitStub.calls.some((args) => args[0] === 'commit'),
       false,

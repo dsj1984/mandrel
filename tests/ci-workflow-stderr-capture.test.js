@@ -49,10 +49,6 @@ test('CI workflow Run Tests with Coverage step preserves stderr-capture regressi
   );
 });
 
-// ---------------------------------------------------------------------------
-// Story #4922 — the coverage instrument's CI wiring.
-// ---------------------------------------------------------------------------
-
 test('the coverage step leaves the preflight to the runner, not to a named script', () => {
   // Story #4922 had CI name `pretest:coverage` explicitly, because .npmrc's
   // `ignore-scripts=true` (CWE-1357 defence, which stays) suppresses every
@@ -102,7 +98,7 @@ test('the Windows leg is where the win32-gated guard runs', () => {
   );
 });
 
-// Story #5866 — the required `Windows Smoke` check is an ubuntu fan-in over
+// the required `Windows Smoke` check is an ubuntu fan-in over
 // the four Windows shard jobs.
 test('the Windows Smoke fan-in fails unless every shard succeeded', () => {
   const { jobs } = load(readFileSync(CI_WORKFLOW, 'utf8'));

@@ -1,5 +1,5 @@
 /**
- * Codex custom-agent projection of the role set (Story #5655).
+ * Codex custom-agent projection of the role set.
  *
  * The existing agent projection (`sync-claude-agents.js`, reached by
  * `mandrel sync-agents` and the bootstrap-seeded `npm run sync:agents`) also

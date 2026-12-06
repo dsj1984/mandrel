@@ -1,5 +1,5 @@
 /**
- * Story #5112 — the sweep lock's liveness and steal contract.
+ * The sweep lock's liveness and steal contract.
  *
  * The class of defect under test is an interleaving, not a value: a live
  * holder whose critical section outruns `timeoutMs` used to be indistinguish-
@@ -129,11 +129,9 @@ function makeFakeTimers() {
     clearIntervalFn(id) {
       timers.delete(id);
     },
-    /** Run every live interval callback once. */
     tick() {
       for (const timer of [...timers.values()]) timer.fn();
     },
-    /** The interval the one live heartbeat was scheduled at. */
     intervalMs() {
       return [...timers.values()][0]?.ms ?? null;
     },
@@ -201,7 +199,6 @@ describe('sweep-lock — heartbeat keeps a live holder alive (Story #5112)', () 
     assert.equal(second.acquired, false);
     assert.equal(second.reason, 'contended');
 
-    // Still holder-a's lock: only its release frees it.
     holder.release();
     assert.equal(isHeld(fsImpl, now), false, 'the live holder released it');
   });
@@ -256,7 +253,6 @@ describe('sweep-lock — heartbeat keeps a live holder alive (Story #5112)', () 
 
     timers.tick();
     assert.equal(timers.timers.size, 0, 'heartbeat stopped on owner mismatch');
-    // And release must not drop the new owner's lock.
     holder.release();
     assert.equal(isHeld(fsImpl, now), true, 'holder-c still holds it');
   });
@@ -292,7 +288,6 @@ describe('sweep-lock — two stale-breakers yield exactly one acquisition', () =
     let now = 1_000_000;
     const fsImpl = makeFakeFs(() => now);
 
-    // A crashed holder leaves a lockfile behind.
     fsImpl.openSync(LOCK);
     fsImpl.writeSync(LOCK, 'crashed-owner\n');
     const crashedIno = fsImpl.statSync(LOCK).ino;
@@ -362,19 +357,17 @@ describe('sweep-lock — two stale-breakers yield exactly one acquisition', () =
     });
     assert.equal(result.acquired, false);
     assert.equal(result.reason, 'contended');
-    // The observed-but-changed file was left alone, not unlinked.
     assert.equal(realStat(LOCK).ino, originalIno);
   });
 });
 
 /**
- * Story #5684 — the check-then-act windows the identity re-stat left open.
+ * The check-then-act windows the identity re-stat left open.
  * Each test pauses one process at its first mutating syscall and runs the
  * peer to completion inside that pause — the exact interleaving two real
  * processes can produce, made deterministic.
  */
 describe('sweep-lock — interleaved breakers and releases (Story #5684)', () => {
-  /** A view of `fsImpl` that runs `onPause` once, before its first mutation. */
   function pausingAtFirstMutation(fsImpl, onPause) {
     let paused = false;
     const pauseOnce = () => {
@@ -400,7 +393,6 @@ describe('sweep-lock — interleaved breakers and releases (Story #5684)', () =>
     };
   }
 
-  /** Who holds LOCK, read off its owner line. */
   function ownerOf(fsImpl) {
     return fsImpl.files.has(LOCK)
       ? String(fsImpl.readFileSync(LOCK)).split('\n', 1)[0]
@@ -693,7 +685,6 @@ describe('sweep-lock — release is owner-checked', () => {
     const second = acquireSweepLock({ lockPath, ownerId: 'second' });
     assert.equal(second.acquired, true);
 
-    // The zombie's release must be a no-op — the file is not its lock.
     first.release();
     assert.equal(fs.existsSync(lockPath), true);
     const contended = acquireSweepLock({ lockPath, ownerId: 'third' });
@@ -720,12 +711,10 @@ describe('sweep-lock — one lock for the merged-branch reap (Story #5112)', () 
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5173 — `readLockHolderPid`, the projection a *waiting* caller uses to
+// `readLockHolderPid`, the projection a *waiting* caller uses to
 // name the holder. It is advisory by construction: every unreadable shape
 // resolves to `null` so a wait line can degrade to "unknown" rather than throw
 // on the way to a lock the caller was going to proceed without anyway.
-// ---------------------------------------------------------------------------
 describe('readLockHolderPid (Story #5173)', () => {
   let dir;
   let lockPath;
@@ -768,7 +757,7 @@ describe('readLockHolderPid (Story #5173)', () => {
 });
 
 /**
- * Story #5278 — the two liveness signals the mtime heuristic could not give.
+ * The two liveness signals the mtime heuristic could not give.
  *
  * `timeoutMs` answers "how long since the holder last got a turn on the event
  * loop", which is only a proxy for "is the holder still working". These pin
@@ -778,7 +767,6 @@ describe('readLockHolderPid (Story #5173)', () => {
  * sibling to wait out in turn.
  */
 describe('sweep-lock — a dead holder is reclaimed at once (Story #5278)', () => {
-  /** Plant a held lockfile whose pid line names `pid`, at `mtimeMs`. */
   function plantHolder(fsImpl, { pid, nowFn }) {
     const holder = acquireSweepLock({
       lockPath: LOCK,
@@ -796,7 +784,6 @@ describe('sweep-lock — a dead holder is reclaimed at once (Story #5278)', () =
     return holder;
   }
 
-  // AC-3 — no waiting for `staleMs` on a lock nobody is behind.
   it('AC-3: an ESRCH pid is stale immediately, well inside timeoutMs', () => {
     let now = 1_000;
     const fsImpl = makeFakeFs(() => now);
@@ -823,14 +810,12 @@ describe('sweep-lock — a dead holder is reclaimed at once (Story #5278)', () =
     const fsImpl = makeFakeFs(() => now);
     plantHolder(fsImpl, { pid: 4711, nowFn: () => now });
 
-    // Alive and fresh: contended, exactly as before.
     assert.equal(
       isHeldWithKill(fsImpl, now + 1_000, () => {}),
       true,
     );
     // Alive but long past the window: the mtime rule still reclaims it. A
-    // live pid must never make a hung holder immortal — that would break the
-    // reclaim contract `withFullSuiteLockSync` depends on.
+    // live pid must never make a hung holder immortal.
     now += 10 * 60_000;
     const taken = acquireSweepLock({
       lockPath: LOCK,
@@ -870,7 +855,6 @@ describe('sweep-lock — a dead holder is reclaimed at once (Story #5278)', () =
     );
   });
 
-  /** {@link isHeld}, with the liveness probe under the test's control. */
   function isHeldWithKill(fsImpl, nowMs, killFn) {
     const probe = acquireSweepLock({
       lockPath: LOCK,
@@ -921,7 +905,6 @@ describe('sweep-lock — a signalled holder releases before it dies (#5278)', ()
     };
   }
 
-  // AC-4 — the lockfile must be gone by the time the process exits 130.
   for (const signal of ['SIGINT', 'SIGTERM']) {
     it(`AC-4: ${signal} releases the lock, then re-raises the same signal`, () => {
       const now = 1_000;

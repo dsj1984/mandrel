@@ -10,7 +10,7 @@ import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { transpileIfNeeded } from '../.agents/scripts/lib/transpile.js';
 
 /**
- * Acceptance criterion (Story #829, 5.29.0): the maintainability score
+ * Acceptance criterion: the maintainability score
  * for a TS source must equal the score for the same logic written in JS.
  * The strip-then-analyze pipeline removes type annotations before feeding
  * source to escomplex; type annotations carry no control flow, so the

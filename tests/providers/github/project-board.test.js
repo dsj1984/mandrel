@@ -7,9 +7,6 @@
  * suite asserts the gateway threads the shared `_ctx` into every shim
  * call so the `ensureProjectFields` ordering invariant the parent
  * provider relied on continues to hold via the new delegation path.
- *
- * Story #2462 / Task #2479 — ProjectBoardGateway is the project-board
- * slice of the seven-gateway split.
  */
 
 import assert from 'node:assert/strict';
@@ -41,7 +38,6 @@ describe('providers/github/project-board.js — ProjectBoardGateway', () => {
     assert.equal(typeof gw.resolveOrCreateProject, 'function');
     assert.equal(typeof gw.ensureStatusField, 'function');
     assert.equal(typeof gw.ensureProjectFields, 'function');
-    // ensureProjectViews was hard-cutover deleted in Story #4234.
     assert.equal(typeof gw.ensureProjectViews, 'undefined');
   });
 

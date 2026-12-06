@@ -42,7 +42,6 @@ function commitLines(cwd, file, count) {
  * moved by 200 lines after the branch was cut, while the clone's local base
  * branch still trails at the cut point.
  *
- * @param {string} base
  * @returns {string} the clone's path
  */
 function storyBranchAfterBaseMoved(base) {

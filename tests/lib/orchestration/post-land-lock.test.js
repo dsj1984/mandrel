@@ -1,13 +1,11 @@
 /**
- * Story #4622 — the post-land tail serializes its local-checkout git
+ * The post-land tail serializes its local-checkout git
  * mutations (`stepRefCleanup` + `stepBaseFastForward`) behind a best-effort
  * cross-process lock keyed on the main checkout.
  *
  * Under concurrent delivery (multiple story-workers closing against one
  * shared checkout with per-Story worktrees), an unserialized tail races on
- * the `main` ref and the worktree registry — the swarm-os friction #579
- * signature (`refCleanup:false` "used by worktree" / `baseFastForward:false`
- * "not-fast-forward"). These tests pin three properties:
+ * the `main` ref and the worktree registry. These tests pin three properties:
  *
  *   1. The lock wraps ONLY the two git mutations; the GitHub-touching
  *      follow-up-capture and status-resync steps run outside it.
@@ -27,7 +25,6 @@ import { runPostLandTail } from '../../../.agents/scripts/lib/orchestration/sing
 import { reapWorktreePhase } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/worktree-reap.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
-/** A gitSpawn stub: story-branch exists, deletes cleanly. */
 function fakeGitSpawn(trace) {
   return (_cwd, ...args) => {
     if (args[0] === 'show-ref') return { status: 0 };
@@ -64,29 +61,29 @@ function baseSeams(trace) {
       trace?.push('baseFastForward');
       return { applied: true, behind: 1 };
     },
-    // Stubbed for the same isolation reason as the friction emit above
-    // (Story #4794): the real purge resolves its tempRoot from `config`,
+    // Stubbed for the same isolation reason as the friction emit above:
+    // the real purge resolves its tempRoot from `config`,
     // which these tests do not pass, so an unstubbed call would scan a temp
     // tree this suite does not own. The engine has its own suite.
     purgeStoryTempArtifactsFn: async () => {
       trace?.push('tempPurge');
       return { skipped: null, purged: [], errors: [], bytesReclaimed: 0 };
     },
-    // Stubbed for the same isolation reason (Story #4860): the real release
+    // Stubbed for the same isolation reason: the real release
     // resolves an operator handle from `config` and PATCHes a live ticket's
     // assignees, so an unstubbed call would reach GitHub for a real Story id.
     releaseStoryLeaseFn: async () => {
       trace?.push('leaseRelease');
       return { released: true, owner: 'tester', reason: 'released' };
     },
-    // Stubbed for the same isolation reason (Story #5205): the real rollup
+    // Stubbed for the same isolation reason: the real rollup
     // lists open Epics and PATCHes a container, so an unstubbed call would
     // reach GitHub. Its own engine suite is `epic-rollup.test.js`.
     rollUpEpicForStoryFn: async () => {
       trace?.push('epicRollup');
       return { epics: [], closed: [], pending: [], reason: null };
     },
-    // Stubbed so no test reaches a real `git worktree remove` (Story #5533).
+    // Stubbed so no test reaches a real `git worktree remove`.
     reapWorktreePhaseFn: async () => {
       trace?.push('worktreeReap');
       return { removed: true, skipped: false, reason: null };
@@ -155,15 +152,15 @@ describe('runPostLandTail — lock scope (Story #4622)', () => {
       },
     });
     assert.ok(released, 'the lock is released');
-    // The close-recovery marker is emitted FIRST (Story #4649): follow-up
+    // The close-recovery marker is emitted FIRST: follow-up
     // capture reads the signal stream, so a marker written after it would
     // arrive too late to net the failure it cancels out of this very run.
-    // Story #5417: the GitHub steps and the locked mutations then run
+    // The GitHub steps and the locked mutations then run
     // concurrently (this order is their start order); both mutations stay
-    // inside the lock. The temp purge (Story #4794) is outside the lock: it touches only the
+    // inside the lock. The temp purge is outside the lock: it touches only the
     // temp tree, so it contends with nothing, and running it after every
     // other step means no step can still be reading what it deletes. The
-    // lease release (Story #4860) is last and also outside — it is a pure
+    // lease release is last and also outside — it is a pure
     // GitHub write, and running it after every step means the claim outlives
     // everything that could still fail.
     assert.deepEqual(events, [
@@ -282,7 +279,7 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
         inside -= 1;
         return { applied: true, behind: 1 };
       },
-      // Same isolation contract (Story #4860): the real release would PATCH a
+      // Same isolation contract: the real release would PATCH a
       // live ticket's assignees for these fixture ids.
       releaseStoryLeaseFn: async () => ({
         released: true,
@@ -373,7 +370,7 @@ describe('runPostLandTail — real cross-process serialization (Story #4622)', (
 });
 
 /**
- * Story #5533 — worktree lifetime is Story lifetime. The close pipeline no
+ * Worktree lifetime is Story lifetime. The close pipeline no
  * longer reaps; the tail does, under the lock and BEFORE the local ref reap,
  * because `git branch -D` refuses a branch a live worktree still holds.
  */
@@ -492,7 +489,7 @@ describe('runPostLandTail — the worktree reap (Story #5533)', () => {
 });
 
 /**
- * Story #5620 — the ref reap also drops `origin/story-<id>`. GitHub's branch
+ * The ref reap also drops `origin/story-<id>`. GitHub's branch
  * auto-delete never touches a clone's tracking ref, so without this every
  * delivered Story left one behind until a `fetch --prune`.
  */

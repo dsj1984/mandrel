@@ -17,11 +17,6 @@ import exec, {
 } from '../../.agents/scripts/lib/gh-exec.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-/**
- * Build a fake `spawn` that drives the EventEmitter-shaped child the
- * production code listens on. The fake captures the args/opts it was called
- * with so assertions can verify "no shell, args as array".
- */
 function makeFakeSpawn({
   stdout = '',
   stderr = '',
@@ -57,7 +52,6 @@ describe('gh-exec — JSON parse-through', () => {
       spawnImpl: fake,
     });
     assert.deepEqual(result, payload);
-    // Args passed as an array, no shell.
     assert.equal(calls.length, 1);
     assert.equal(calls[0].cmd, 'gh');
     assert.ok(Array.isArray(calls[0].args));
@@ -198,7 +192,6 @@ describe('runGh captures through child-exec (Story #5756)', () => {
   const MIB = 1024 * 1024;
   const BIG = 'x'.repeat(2 * MIB);
 
-  /** A `spawnSync`-shaped fake that fails ENOBUFS past its `maxBuffer`. */
   function bufferHonouringRunner(stdout) {
     const calls = [];
     const runner = (file, args, opts) => {
@@ -259,14 +252,9 @@ describe('runGh captures through child-exec (Story #5756)', () => {
   });
 });
 
-/**
- * Story #5793 — the GraphQL-availability latch and the `pr` transport it
- * selects. Every case clears the process-wide latch it set.
- */
 describe('gh-exec — PR transport latch (Story #5793)', () => {
   afterEach(() => setGraphqlAvailability(null));
 
-  /** A recording exec answering every `gh api` with `answer(args)`. */
   function recordingExec(answer = () => ({ stdout: '{}' })) {
     const argvs = [];
     const execImpl = async ({ args }) => {
@@ -280,7 +268,6 @@ describe('gh-exec — PR transport latch (Story #5793)', () => {
     return { argvs, execImpl };
   }
 
-  /** Every `pr` call the close path makes, with the argv `gh` gets today. */
   const CLOSE_PATH_CALLS = [
     [
       (gh) =>
@@ -343,7 +330,6 @@ describe('gh-exec — PR transport latch (Story #5793)', () => {
     ],
   ];
 
-  // AC-4 — a GraphQL-reachable session issues byte-identical argv.
   for (const verdict of [null, 'available', 'auth-failed']) {
     it(`keeps every close-path gh pr argv unchanged (latch=${verdict})`, async () => {
       if (verdict) setGraphqlAvailability({ verdict });

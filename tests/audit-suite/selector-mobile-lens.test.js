@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/selector-mobile-lens.test.js — Story #5233.
- *
  * Contract tests for the `audit-mobile` lens: mobile and tablet UX is the one
  * concern the suite used to carry as a single unowned line inside
  * `audit-ux-ui` ("Check layouts at mobile, tablet, and desktop breakpoints"),
@@ -33,8 +31,8 @@ import {
 } from '../../.agents/scripts/lib/audit-suite/selector.js';
 import { MockProvider } from '../fixtures/mock-provider.js';
 
-// The close-time `selectLocalLenses` retired with the Story-scope lens pass
-// (Story #5416); the write-time matcher reads the same manifest routing.
+// The close-time `selectLocalLenses` retired with the Story-scope lens pass;
+// the write-time matcher reads the same manifest routing.
 const selectLocalLenses = ({ changedFiles }) =>
   matchLocalLenses({ footprint: changedFiles }).map((l) => `audit-${l}`);
 
@@ -49,7 +47,7 @@ const LENS_PATH = path.resolve(
 );
 const lens = fs.readFileSync(LENS_PATH, 'utf8');
 // The runtime-pass scaffold — target resolution, route sampling, median-of-3 —
-// is written once in the shared lens core and cited by the lens (Story #5281),
+// is written once in the shared lens core and cited by the lens,
 // so the config-not-hardcoded-URL contract is asserted where it now lives.
 const LENS_CORE_PATH = path.resolve(
   HERE,
@@ -84,10 +82,6 @@ function select({ body, changedFiles, gate = 'gate3', hasWebSurfaceFn }) {
     hasWebSurfaceFn,
   }).then((r) => r.selectedAudits);
 }
-
-// ---------------------------------------------------------------------------
-// Routing
-// ---------------------------------------------------------------------------
 
 test('selectLocalLenses: audit-mobile selects on a responsive-surface change set', () => {
   for (const file of [
@@ -141,10 +135,6 @@ test('selector: the web-target gate drops audit-mobile on a no-web-surface repo'
     `audit-mobile declares target: "web" and must not select on a no-web repo: ${JSON.stringify(selected)}`,
   );
 });
-
-// ---------------------------------------------------------------------------
-// Body contract
-// ---------------------------------------------------------------------------
 
 test('lens: names all four of its dimensions', () => {
   for (const dimension of [

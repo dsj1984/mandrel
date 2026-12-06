@@ -1,13 +1,3 @@
-// tests/config/quality.floors.test.js
-//
-// Story #2193 / Task #2198 — DEFAULT_MI_FLOORS contract test.
-//
-// The pre-#2193 default `{ '*': { maintainability: 70 } }` silently no-oped
-// inside `check-baselines.js#compareToFloor` because the maintainability
-// rollup exposes `min` / `p50` / `p95` axes, not `maintainability`. The
-// corrected default keys on `min` so the configured 70-MI floor enforces
-// against `rollup['*'].min`.
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -44,10 +34,6 @@ describe('DEFAULT_MI_FLOORS (Story #2193)', () => {
   });
 
   it('resolveQuality injects the corrected default when the consumer declares maintainability with empty floors', () => {
-    // Story #2125's defaults-injection path merges the framework default
-    // into the consumer block when the consumer omits the `*` component
-    // key. Pre-#2193 that injected `{ maintainability: 70 }`; post-#2193
-    // it must inject `{ min: 70 }`.
     const resolved = resolveQuality({
       gates: {
         maintainability: {
@@ -64,8 +50,7 @@ describe('DEFAULT_MI_FLOORS (Story #2193)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5173 — `gates.crap.incrementalCoverage` is two independent switches.
+// `gates.crap.incrementalCoverage` is two independent switches.
 //
 // They are defaulted differently on purpose: `skipWhenUnchanged` is a pure
 // saving (the gates score exactly what they scored before, because nothing
@@ -73,7 +58,6 @@ describe('DEFAULT_MI_FLOORS (Story #2193)', () => {
 // Bundling them under one `enabled` switch is what forced the earlier default
 // flip to be reverted, so what these pin is the *independence*, not just the
 // values.
-// ---------------------------------------------------------------------------
 describe('floors / components share the component axis (Story #5743)', () => {
   const { floors, components } = gateBase();
 
@@ -110,8 +94,6 @@ describe('gates.crap.incrementalCoverage (Story #5173)', () => {
     });
   });
 
-  // Story #5382 removed the deprecated `enabled` alias: the schema rejects it,
-  // and a value that reaches the resolver anyway moves neither switch.
   it('AC-2: the removed `enabled: true` alias sets neither switch', () => {
     assert.deepEqual(resolveCrap({ incrementalCoverage: { enabled: true } }), {
       skipWhenUnchanged: true,
@@ -187,11 +169,7 @@ describe('gates.crap.incrementalCoverage (Story #5173)', () => {
       assert.equal(ctx.baselineRows.length, 1);
     });
 
-    // Story #5365 inverted this. It used to prefer its own `baseRef` over the
-    // caller's `diffRef`, which meant `.husky/pre-push` — which captures at
-    // `--ref origin/main` and previews at `--changed-since origin/main` — could
-    // resolve two different change sets one line apart in any consumer that
-    // configured `baseRef`. The ref the caller named now wins, through the one
+    // The ref the caller named now wins, through the one
     // shared `resolveChangedFilesRef` rule; `baseRef` still answers a caller
     // that named none, which is the case the key was added for.
     it('prefers the caller diffRef over its own baseRef', () => {

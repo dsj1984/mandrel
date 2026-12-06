@@ -305,7 +305,6 @@ describe('defineFlags — env fallback for non-ticket types', () => {
 
   it('envKey is ignored when flag matches absent-shape but env entry is non-string', () => {
     const spec = { gate: { type: 'string', envKey: 'GATE' } };
-    // Simulate a runtime where the env bag has a non-string for this key.
     const { values } = defineFlags(spec, [], {
       env: { GATE: undefined },
     });

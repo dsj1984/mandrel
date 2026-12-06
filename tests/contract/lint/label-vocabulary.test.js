@@ -1,13 +1,10 @@
 /**
- * tests/contract/lint/label-vocabulary.test.js — Story #2892 / Task #2910
- *
  * Contract: `scripts/lint-label-vocabulary.js` MUST
  *   1. Detect axis-shaped tokens inside inline backtick code spans that
  *      use a non-`::` separator (the F9 typo class).
  *   2. Ignore prose mentions of the same axis names (e.g.
  *      "planning/audit metadata") that are not inside backticks.
- *   3. Exit 0 against the post-fix repo state (no real-world drift
- *      remains after Story #2892 lands).
+ *   3. Exit 0 against the post-fix repo state.
  *   4. Surface file + line in the violation report for operator triage.
  */
 

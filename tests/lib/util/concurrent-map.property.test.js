@@ -1,5 +1,5 @@
 /**
- * Property tests for `concurrentMap` (Story #5806).
+ * Property tests for `concurrentMap`.
  *
  * `fc.scheduler()` owns every completion order, so the in-flight ceiling and
  * stop-on-first-error are proven over arbitrary interleavings rather than
@@ -17,7 +17,6 @@ import { fcParams } from '../../helpers/fast-check-config.js';
 
 const double = (item) => item * 2;
 
-/** Items, each paired with whether its mapper call rejects. */
 const itemsArb = fc.array(
   fc.record({ value: fc.integer(), fails: fc.boolean() }),
   { maxLength: 20 },

@@ -1,27 +1,12 @@
 /**
- * tests/lib/checks/registry-reads-produced-state.test.js — Story #5004.
- *
  * A self-healing check is only a gate if `assembleState()` can actually feed
- * it. Five shipped modules could not fire under any scope, because each read
- * a state key the assembler has never produced:
- *
- *   push-hook-parity            → state.gates.{biome,miGate}
- *   windows-coverage-noise-floor→ state.coverage
- *   baseline-drift-main-checkout→ state.fs.worktreePaths
- *   worktree-residue-biome      → state.fs.worktreeBiomeOrphans
- *   worktree-bootstrap-env      → state.fs.worktreeBootstrapStatus
- *
- * Every one of their `detect()` bodies returns `null` on the first read, so
- * `/diagnose`'s default scope was guaranteed empty and three `story-close`
- * blockers could never block. They were deleted; this test is what stops the
- * shape coming back. A check that needs a new probe adds it to `SCOPE_KEYS` in
+ * it. A check that needs a new probe adds it to `SCOPE_KEYS` in
  * `state.js` at the same time — which is the whole point of the deliberate
  * per-scope probe surface documented there.
  *
  * Scope note: this reads module SOURCE rather than executing `detect()`,
  * because the failure mode is a read that silently yields `undefined` — there
- * is no runtime signal to observe. `state.js` is likewise parsed for its
- * `SCOPE_KEYS` literal so the two cannot drift.
+ * is no runtime signal to observe.
  */
 
 import assert from 'node:assert/strict';
@@ -71,7 +56,6 @@ function checkModules() {
  * Collect `state.a` / `state?.a` and `state.a.b` / `state?.a?.b` reads from a
  * module's source.
  *
- * @param {string} source
  * @returns {{ top: Set<string>, nested: Set<string> }}
  */
 function collectStateReads(source) {

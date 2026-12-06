@@ -1,5 +1,5 @@
 /**
- * Unit coverage for `.agents/scripts/lib/cli-usage.js` (Story #4750) and for
+ * Unit coverage for `.agents/scripts/lib/cli-usage.js` and for
  * the `usage` short-circuit it gives `runAsCli`.
  *
  * The load-bearing claim is the **ordering**: help is answered before `main`
@@ -21,7 +21,6 @@ import {
 } from '../../.agents/scripts/lib/cli-usage.js';
 import { runAsCli } from '../../.agents/scripts/lib/cli-utils.js';
 
-/** Collecting stdout stand-in. */
 function sink() {
   const chunks = [];
   return { chunks, write: (s) => chunks.push(s), text: () => chunks.join('') };

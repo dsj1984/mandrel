@@ -1,12 +1,6 @@
 /**
- * review-outcome.test.js — direct coverage for the operator-facing rendering of
- * the Story-scope review outcome (Story #5193).
- *
- * The module shipped with no tests of its own: its two exports were reachable
- * only through the close phase that calls them, so the degraded-review wording
- * could assert whatever it liked without a single assertion disagreeing. That
- * is how the false `npm run lint` coverage claim survived — the fix is only
- * durable with the wording under test.
+ * Direct coverage for the operator-facing rendering of
+ * the Story-scope review outcome.
  */
 
 import assert from 'node:assert/strict';
@@ -124,8 +118,6 @@ test('formatReviewOutcomeLines: the posted flag is reported honestly on both bra
 
   assert.match(notPosted[0], /Posted to PR #9: false\./);
 });
-
-// Story #5982 — the gate value and the warning line follow the degradation kinds.
 
 const ofKind = (kind) => ({ surface: 'model-bug-review', reason: 'r', kind });
 

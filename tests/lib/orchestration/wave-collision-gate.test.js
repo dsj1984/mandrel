@@ -1,11 +1,5 @@
 /**
- * tests/lib/orchestration/wave-collision-gate.test.js — the split gate
- * (Story #5332).
- *
- * ADR `20260912-5312` deleted every numeric plan-time ceiling and left the
- * default-single policy enforced by prose plus an acceptance-partition check
- * that only refused byte-identical acceptance text across siblings. The gate
- * is now the dispatcher's own predicate: a draft of more than one Story with
+ * A draft of more than one Story with
  * any same-wave colliding pair is refused **before the first `createIssue`**,
  * naming each pair, its colliding paths and the remedy.
  *
@@ -33,7 +27,6 @@ const OTHER_PATH = 'tests/scripts/plan-persist.summary.test.js';
 /**
  * A Story declaring exactly one `refactors-existing` path.
  *
- * @param {string} slug
  * @param {{ path?: string, depends_on?: string[] }} [args]
  */
 function ticket(slug, { path = SHARED_PATH, depends_on = [] } = {}) {
@@ -55,7 +48,6 @@ function ticket(slug, { path = SHARED_PATH, depends_on = [] } = {}) {
   };
 }
 
-/** A provider that counts every issue it was asked to create. */
 function countingProvider() {
   const created = [];
   let nextId = 7100;
@@ -90,8 +82,6 @@ function isolatedConfig() {
 /**
  * Run persist over a draft, returning the thrown error (or `null`) plus the
  * provider so the caller can assert on what reached creation.
- *
- * @param {object[]} stories
  */
 async function persist(stories) {
   const provider = countingProvider();
@@ -207,7 +197,6 @@ describe('assertNoWaveCollisions — the refusal (Story #5332 AC-4)', () => {
       ]),
       [],
     );
-    // A non-array `stories` degrades to an empty draft rather than throwing.
     assert.deepEqual(assertNoWaveCollisions([], 'not-an-array'), []);
   });
 
@@ -243,7 +232,6 @@ describe('assertNoWaveCollisions — the refusal (Story #5332 AC-4)', () => {
 });
 
 describe('assertNoWaveCollisions — globs and declarers (Story #5596)', () => {
-  /** @param {string} slug @param {...string} files */
   const declares = (slug, ...files) => ({ slug, changes: files });
   const refusal = (a, b) => {
     try {

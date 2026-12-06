@@ -1,12 +1,3 @@
-/**
- * Unit tests for `.agents/scripts/providers/github/errors.js`.
- *
- * Covers all four classification branches that `classifyGithubError`
- * routes through (feature-disabled, permission, transient, permanent),
- * plus a public-surface check that the parent module still re-exports
- * the four named symbols.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -102,7 +93,7 @@ describe('providers/github/errors.js — classifyGithubError', () => {
   it('transient branch: GhExecTimeoutError is reclassified by err.name (Story #2860)', () => {
     // GhExecTimeoutError's message is "gh-exec: gh ... exceeded Nms" — no
     // transient keyword and no `.status` / `.code`. Without the name-based
-    // branch added in #2860, classifyGithubError would fall through to
+    // branch, classifyGithubError would fall through to
     // 'permanent' and withTransientRetry would never fire on a real
     // gh subprocess timeout.
     const err = new GhExecTimeoutError(
@@ -113,10 +104,6 @@ describe('providers/github/errors.js — classifyGithubError', () => {
   });
 
   it('regression guard: a plain Error with a non-matching name is not reclassified', () => {
-    // Negative guard for #2860 — only `name === 'GhExecTimeoutError'`
-    // routes to 'transient' via the name-match branch. A plain Error with
-    // a non-transient message and no transient status/code stays
-    // 'permanent'.
     const err = new Error('something unrelated went wrong');
     err.name = 'CustomBenignError';
     assert.strictEqual(classifyGithubError(err), 'permanent');
@@ -240,8 +227,6 @@ describe('providers/github/errors.js — GraphQL constants', () => {
     assert.match(SUB_ISSUES_QUERY, /pageInfo \{ hasNextPage endCursor \}/);
   });
 
-  // Story #5008 removed the sub-issue add/remove mutations with the write
-  // surface. Assert the module no longer re-grows them.
   it('exports no sub-issue write mutations', () => {
     assert.equal(errorsMod.ADD_SUB_ISSUE_MUTATION, undefined);
     assert.equal(errorsMod.REMOVE_SUB_ISSUE_MUTATION, undefined);
@@ -453,19 +438,10 @@ describe('providers/github/errors.js — withTransientRetry (Story #2852)', () =
   });
 });
 
-/**
- * Story #4298 — the two divergent `withTransientRetry` implementations
- * (network-only in the deleted `transient-retry.js`, status/code-only here)
- * were unified into this single canonical primitive. These tests pin the
- * binding constraint: the default classifier retries the **union** of both
- * prior predicates, and every call site's retry class is preserved.
- */
 describe('providers/github/errors.js — unified transient predicate (Story #4298)', () => {
   it('classifies a fetch-path network failure (err.cause.code) as transient', () => {
     // The `fetch` path surfaces `TypeError: fetch failed` with the real
-    // reason nested on `err.cause`. Folded in from the former
-    // `transient-retry.js` predicate; no `.status` and the message keyword
-    // alone (`fetch failed`) is what rescues it.
+    // reason nested on `err.cause`.
     const err = new Error('fetch failed');
     err.cause = { code: 'ENOTFOUND' };
     assert.equal(classifyGithubError(err), 'transient');
@@ -479,11 +455,6 @@ describe('providers/github/errors.js — unified transient predicate (Story #429
   });
 
   it('classifies a transient network error (dropped socket) as transient', () => {
-    // Former `transient-retry.js` consumers (branch-protection, labels,
-    // projects-v2-graphql) relied on this class retrying. The error carries
-    // no `.status` and a code (`ECONNREFUSED`) the status/code-message checks
-    // above already cover — but the bare-message socket case below is one the
-    // network predicate uniquely rescues.
     const err = new Error('socket hang up');
     assert.equal(classifyGithubError(err), 'transient');
   });
@@ -491,15 +462,13 @@ describe('providers/github/errors.js — unified transient predicate (Story #429
   it('classifies a gh-CLI dial timeout (err.stderr only) as transient', () => {
     // `dial tcp ...: i/o timeout` lives on `err.stderr` with no `.status` /
     // `.code` and no transient keyword in `.message` — only the network
-    // predicate catches it. This is the union's load-bearing addition.
+    // predicate catches it.
     const err = new Error('gh exited with code 1');
     err.stderr = 'dial tcp 140.82.121.3:443: i/o timeout';
     assert.equal(classifyGithubError(err), 'transient');
   });
 
   it('classifies a transient HTTP 503 status as transient', () => {
-    // Former `errors.js` consumers (tickets, issues, comments, request-helpers)
-    // relied on this class retrying — preserved unchanged.
     assert.equal(
       classifyGithubError({ message: 'service unavailable', status: 503 }),
       'transient',

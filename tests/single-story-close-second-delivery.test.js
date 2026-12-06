@@ -1,13 +1,7 @@
 /**
- * tests/single-story-close-second-delivery.test.js — regression coverage for
- * Story #4682: a change-request delivery into a repo that already contains a
+ * A change-request delivery into a repo that already contains a
  * previously merged Story must land its PR as reliably as the first delivery.
  *
- * ## Root cause (the specific failing step)
- *
- * The v2.0.0 Story-only cutover's `enableAutoMergeWith`
- * (`single-story-close/phases/auto-merge.js`) dropped the direct-merge
- * fallback the retired `AutomergeArmer` carried (PR #4480 / Story #4472).
  * GitHub native auto-merge (`gh pr merge --auto`) can only be QUEUED on a repo
  * with "Allow auto-merge" enabled — which in practice needs branch protection.
  * A repo with no required checks and no branch protection (every mandrel-bench
@@ -23,7 +17,7 @@
  *     instantly-clean PR, so the arm is refused and — without the fallback —
  *     the PR is left open, unmerged, `origin/main` unchanged.
  *
- * These tests pin the restored fallback at the unit/contract level (no live
+ * These tests pin the fallback at the unit/contract level (no live
  * sandbox): the arm classifier, the direct-merge retry, the phase report, and
  * the fact that a directly-merged PR reaches the `landed` terminal — while a
  * genuine (non-fallback) arm failure still blocks, never silently succeeds.
@@ -91,7 +85,6 @@ describe('enableAutoMergeWith — direct-merge fallback (Story #4682)', () => {
     assert.equal(result.enabled, true);
     assert.equal(result.directMerged, true);
     assert.equal(runner.calls.length, 2, 'the direct merge was attempted');
-    // Second call is a direct merge: squash + delete-branch, but NOT --auto.
     const directArgs = runner.calls[1].args;
     assert.ok(directArgs.includes('--squash'));
     assert.ok(directArgs.includes('--delete-branch'));
@@ -207,7 +200,6 @@ describe('enableAutoMergeWith — direct-merge fallback (Story #4682)', () => {
 
 describe('runAutoMergePhase — checks-less repo reporting (AC-3)', () => {
   it('reports autoMergeEnabled + directMerged when the fallback lands the PR', async () => {
-    // Inject the runner via a gh facade shim so the phase uses the fallback.
     const responses = [
       { status: 1, stderr: 'Auto-merge is not allowed for this repository' },
       { status: 0, stdout: 'Merged', stderr: '' },

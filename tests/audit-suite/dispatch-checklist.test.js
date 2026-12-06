@@ -1,7 +1,4 @@
 /**
- * tests/audit-suite/dispatch-checklist.test.js — unit test for the
- * deliver-dispatch checklist builder (Story #4627, AC-2).
- *
  * Pins the write-time checklist threading call site: the deliver dispatch
  * derives a footprint from the Story's `changes[]` / `references[]` entries,
  * assembles the footprint-matched local-lens checklist payload, writes it to
@@ -9,7 +6,7 @@
  * receives. An empty match writes nothing and threads a null path.
  *
  * Imported from its module: the delivery paths reach it through the
- * barrel's `buildStoryChecklist` (Story #5518), which delegates here.
+ * barrel's `buildStoryChecklist`, which delegates here.
  */
 
 import assert from 'node:assert/strict';
@@ -18,7 +15,6 @@ import test from 'node:test';
 
 import { buildDispatchChecklist } from '../../.agents/scripts/lib/audit-suite/dispatch-checklist.js';
 
-/** A payload-builder spy that records the footprint it received. */
 function payloadSpy(returnValue) {
   const calls = [];
   const fn = (args) => {

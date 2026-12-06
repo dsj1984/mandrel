@@ -209,9 +209,6 @@ describe('resolveProjectIdByNumber', () => {
   });
 
   it('resolves an organization-owned board via organization(login:) (Story #4237)', async () => {
-    // The bootstrap project check previously only saw viewer-owned boards.
-    // For an org-owned board it now walks the owner ladder using the repo
-    // owner and resolves the id from the organization rung.
     const calls = [];
     const provider = {
       owner: 'Beestera',

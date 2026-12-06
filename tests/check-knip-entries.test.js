@@ -38,15 +38,12 @@ const {
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 
 /**
- * Build a minimal fixture repository.
- *
  * @param {{
  *   clis: string[],
  *   entry?: string[],
  *   packageJson?: object,
  *   extraFiles?: Record<string, string>,
  * }} spec
- * @returns {string} absolute repo root
  */
 function makeFixtureRepo({ clis, entry, packageJson, extraFiles = {} }) {
   const root = makeTempDir('knip-entry-');
@@ -72,8 +69,6 @@ function makeFixtureRepo({ clis, entry, packageJson, extraFiles = {} }) {
   }
   return root;
 }
-
-// --- pure helpers -----------------------------------------------------------
 
 test('stripJsComments: blanks line and block comments, preserving line count', () => {
   const src = [
@@ -162,7 +157,7 @@ test('resolveEntrySync: an unsuffixed entry is a divergence, not a satisfied one
   assert.deepEqual(report.unsuffixed, ['a.js']);
   // The gate must fail: reading it as declared points the operator away from
   // the cause, and accepting the dead-exports diff would then record a live
-  // CLI as expected-dead (Story #5012).
+  // CLI as expected-dead.
   assert.ok(countDivergences(report) > 0);
   assert.match(renderEntrySyncReport(report), /without a "!" suffix/);
 });
@@ -185,10 +180,8 @@ test('readKnipEntries: an unusable repository and an entry-less config are error
   assert.match(entryless.error, /declares no "entry" array/);
 });
 
-// --- the regression the gate exists for -------------------------------------
-
 test('REGRESSION: a newly-added, invoked CLI absent from knip entry is reported missing', async () => {
-  // Exactly the Story #5012 shape: the CLI is real, wired into package.json and
+  // The CLI is real, wired into package.json and
   // CI, and simply not yet listed in knip.json. Without this gate knip calls it
   // unreachable and check-dead-exports offers a whole-file dead row for it.
   const root = makeFixtureRepo({
@@ -242,7 +235,7 @@ test('REGRESSION: a newly-added, invoked CLI absent from knip entry is reported 
 });
 
 test('a CLI declared in entry that nothing invokes is reported stale', async () => {
-  // The blind spot #5001 closed: a declared entry point is immortal, so its
+  // A declared entry point is immortal, so its
   // death can never surface. An entry outliving its last caller restores it.
   const root = makeFixtureRepo({
     clis: ['live.js', 'orphaned.js'],
@@ -264,11 +257,7 @@ test('an entry whose file is gone is reported phantom', async () => {
   assert.deepEqual(report.phantom, ['renamed-away.js']);
 });
 
-// --- what does and does not confer liveness ---------------------------------
-
 test('documentation prose does not make an uninvoked CLI live', async () => {
-  // Four CLIs are named only in docs today; #5001 recorded all four as
-  // whole-file dead on purpose. Counting prose would silently resurrect them.
   const root = makeFixtureRepo({
     clis: ['operator-tool.js'],
     entry: [],
@@ -338,8 +327,6 @@ test('collectInvocationSurfaces: excludes test files from the invoked set', asyn
   assert.deepEqual((await resolveEntrySync({ repoRoot: root })).missing, []);
 });
 
-// --- CLI exit codes ---------------------------------------------------------
-
 test('runCli: exits 0 clean, 1 on divergence, 2 when it cannot run', async () => {
   const sink = () => ({
     out: '',
@@ -406,8 +393,6 @@ test('runCli: --json emits the machine-readable report', async () => {
     ['a.js'],
   );
 });
-
-// --- config resolution (Story #5039) ----------------------------------------
 
 /**
  * Rewrite a fixture's configuration into one of knip's other supported
@@ -484,7 +469,7 @@ for (const [name, body] of [
 test('a knip.config.ts that spreads an imported base resolves to the COMPUTED entry array', async () => {
   // The `Beestera/swarm-os` shape verbatim: knip 6 has no root-level `extends`,
   // so a consumer inheriting the shared `knip.base.json` must spread it inside a
-  // TS module. #5026 read the file as JSON and saw an ENOENT; a hand-written TS
+  // TS module. A hand-written TS
   // parser would see a spread it cannot evaluate. Only knip's own loader gets
   // the final array — which is why this gate goes through `createOptions`.
   const root = makeFixtureRepo({
@@ -522,9 +507,7 @@ test('a knip.config.ts that spreads an imported base resolves to the COMPUTED en
 });
 
 test('entries declared under a workspace count alongside the top-level entry array', async () => {
-  // A pnpm-workspace config puts entries under `workspaces`, so #5026 read an
-  // empty declared set even when the config was plain JSON — every CLI would
-  // have been reported missing.
+  // A pnpm-workspace config puts entries under `workspaces`.
   const root = makeFixtureRepo({
     clis: ['top.js', 'root-ws.js'],
     packageJson: {
@@ -574,9 +557,6 @@ test('collectEntryPatterns: joins named-workspace patterns, leaves the root work
 });
 
 test('no knip configuration at all is a clean skip, not a failure', async () => {
-  // The whole point of Story #5039's opt-in posture: until this, wiring the
-  // gate into a consumer that does not run knip red the build, and leaving it
-  // unwired left #5001's guard unbuilt. Neither was the intended outcome.
   const root = makeFixtureRepo({
     clis: ['a.js'],
     packageJson: { scripts: { a: 'node .agents/scripts/a.js' } },
@@ -656,8 +636,6 @@ test('a configuration that exists but throws on load exits 2, never 0', async ()
   );
 });
 
-// --- live-repository invariants ---------------------------------------------
-
 test('INVARIANT: this repository\u2019s knip entry list matches its invoked CLI set', async () => {
   const report = await resolveEntrySync({ repoRoot: REPO_ROOT });
   assert.equal(report.error, null);
@@ -683,7 +661,7 @@ test('INVARIANT: this repository\u2019s knip entry list matches its invoked CLI 
 
 test('INVARIANT: no entry-declared CLI is also recorded as a whole-file dead row', async () => {
   // The two artifacts must stay disjoint by construction. A CLI appearing in
-  // both is precisely the poisoning #5012 nearly committed: declared live to
+  // both is declared live to
   // knip, yet recorded as expected-dead in the ratchet's own baseline.
   const { entries } = await readKnipEntries({ repoRoot: REPO_ROOT });
   const declared = new Set(entries);

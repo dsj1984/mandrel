@@ -19,9 +19,8 @@ import {
 } from '../../.agents/scripts/lib/wave-runner/ready-set.js';
 
 /**
- * The dispatch set alone. `planReadySet` is the only scheduling entry point
- * (Story #4960 deleted the `selectReadySet` wrapper that had lost its last
- * production caller); cases that assert only on admission read better against
+ * The dispatch set alone. `planReadySet` is the only scheduling entry point;
+ * cases that assert only on admission read better against
  * this local projection than against `.selected` at every call site.
  */
 const dispatchSet = (args) => planReadySet(args).selected;
@@ -140,12 +139,9 @@ describe('lib/wave-runner/ready-set — storyFootprint & storiesOverlap', () => 
 });
 
 describe('lib/wave-runner/ready-set — planReadySet dependency gating', () => {
-  // Acceptance: Given a graph where Story C depends only on Story A,
-  // planReadySet includes C as soon as A is in the done set, even when an
-  // unrelated Story B is not in it. (No false barrier.)
   it('selects C (deps only on A) once A is done, while unrelated B is still pending', () => {
     const A = story(1, { labels: [AGENT_LABELS.DONE] });
-    const B = story(2); // unrelated, not done, not a dependency of C
+    const B = story(2);
     const C = story(3, { dependsOn: [1] });
 
     const selected = dispatchSet({
@@ -154,17 +150,15 @@ describe('lib/wave-runner/ready-set — planReadySet dependency gating', () => {
       globalCap: 5,
     });
 
-    // C must be present; A is done (not re-selected); B is independently ready.
     assert.ok(ids(selected).includes(3), 'C should be ready once A is done');
     assert.ok(!ids(selected).includes(1), 'done A is never re-selected');
-    // The pending unrelated B must not act as a barrier for C.
     assert.deepEqual(ids(selected), [2, 3]);
   });
 
   it('withholds a Story until every dependency is in the done set', () => {
     const A = story(1, { labels: [AGENT_LABELS.DONE] });
-    const B = story(2); // not done
-    const C = story(3, { dependsOn: [1, 2] }); // needs BOTH A and B
+    const B = story(2);
+    const C = story(3, { dependsOn: [1, 2] });
 
     const selected = dispatchSet({
       stories: [A, B, C],
@@ -172,12 +166,10 @@ describe('lib/wave-runner/ready-set — planReadySet dependency gating', () => {
       globalCap: 5,
     });
 
-    // C still blocked on B; only the independently-ready B is selected.
     assert.deepEqual(ids(selected), [2]);
   });
 
   it('honours caller-supplied doneIds in addition to live-done records', () => {
-    // A is not in the record set at all; the caller asserts it is done.
     const C = story(3, { dependsOn: [1] });
     const selected = dispatchSet({
       stories: [C],
@@ -189,7 +181,6 @@ describe('lib/wave-runner/ready-set — planReadySet dependency gating', () => {
   });
 
   it('treats an absent (foreign, not-done) dependency as a barrier', () => {
-    // C depends on 99, which is neither in the set nor in doneIds.
     const C = story(3, { dependsOn: [99] });
     const selected = dispatchSet({
       stories: [C],
@@ -222,7 +213,7 @@ describe('lib/wave-runner/ready-set — planReadySet dropForeign policy', () => 
   // foreign id or a typo) is pruned rather than treated as a permanent
   // unsatisfiable gate that would silently strand the dependent.
   it('dropForeign:true prunes a foreign dependency so the dependent becomes schedulable', () => {
-    const C = story(3, { dependsOn: [99] }); // 99 is not in scope
+    const C = story(3, { dependsOn: [99] });
     const selected = dispatchSet({
       stories: [C],
       inFlight: 0,
@@ -233,9 +224,7 @@ describe('lib/wave-runner/ready-set — planReadySet dropForeign policy', () => 
   });
 
   it('dropForeign:true still gates on an IN-scope, not-done dependency', () => {
-    // Pruning is limited to foreign edges — a sibling dependency that is in
-    // scope and not yet done must still withhold the dependent.
-    const A = story(1); // in scope, not done
+    const A = story(1);
     const C = story(3, { dependsOn: [1] });
     const selected = dispatchSet({
       stories: [A, C],
@@ -243,7 +232,6 @@ describe('lib/wave-runner/ready-set — planReadySet dropForeign policy', () => 
       globalCap: 5,
       dropForeign: true,
     });
-    // Only the independently-ready A is selected; C waits on in-scope A.
     assert.deepEqual(ids(selected), [1]);
   });
 
@@ -255,7 +243,6 @@ describe('lib/wave-runner/ready-set — planReadySet dropForeign policy', () => 
 });
 
 describe('lib/wave-runner/ready-set — planReadySet capacity', () => {
-  // Acceptance: planReadySet never returns more than (globalCap - inFlight).
   it('never returns more than globalCap - inFlight stories', () => {
     const stories = [story(1), story(2), story(3), story(4), story(5)];
     const selected = dispatchSet({
@@ -263,7 +250,6 @@ describe('lib/wave-runner/ready-set — planReadySet capacity', () => {
       inFlight: 2,
       globalCap: 4,
     });
-    // 4 - 2 = 2 slots; five are ready but only two may go.
     assert.equal(selected.length, 2);
     // Deterministic: lowest ids first.
     assert.deepEqual(ids(selected), [1, 2]);
@@ -283,12 +269,10 @@ describe('lib/wave-runner/ready-set — planReadySet capacity', () => {
 });
 
 describe('lib/wave-runner/ready-set — planReadySet file-overlap guard', () => {
-  // Acceptance: Two ready stories whose file footprints overlap are never
-  // both returned in one dispatch set; one is withheld until the other clears.
   it('never returns two overlapping-footprint stories in one set', () => {
     const A = story(1, { files: ['lib/shared.js', 'lib/a.js'] });
-    const B = story(2, { files: ['lib/shared.js', 'lib/b.js'] }); // overlaps A
-    const C = story(3, { files: ['lib/c.js'] }); // disjoint
+    const B = story(2, { files: ['lib/shared.js', 'lib/b.js'] });
+    const C = story(3, { files: ['lib/c.js'] });
 
     const selected = dispatchSet({
       stories: [A, B, C],
@@ -299,7 +283,6 @@ describe('lib/wave-runner/ready-set — planReadySet file-overlap guard', () => 
     const picked = ids(selected);
     // A (lowest id) is admitted; B is withheld for the overlap; C is disjoint.
     assert.deepEqual(picked, [1, 3]);
-    // Assert the invariant directly: no two selected stories overlap.
     for (let i = 0; i < selected.length; i++) {
       for (let j = i + 1; j < selected.length; j++) {
         assert.equal(
@@ -315,7 +298,6 @@ describe('lib/wave-runner/ready-set — planReadySet file-overlap guard', () => 
     const A = story(1, { files: ['lib/shared.js'] });
     const B = story(2, { files: ['lib/shared.js'] });
 
-    // Beat 1: A and B both ready & overlapping → only A goes.
     const beat1 = dispatchSet({
       stories: [A, B],
       inFlight: 0,
@@ -323,7 +305,6 @@ describe('lib/wave-runner/ready-set — planReadySet file-overlap guard', () => 
     });
     assert.deepEqual(ids(beat1), [1]);
 
-    // Beat 2: A has closed (done); B is now free of its overlapping peer.
     const Adone = story(1, {
       labels: [AGENT_LABELS.DONE],
       files: ['lib/shared.js'],
@@ -337,7 +318,6 @@ describe('lib/wave-runner/ready-set — planReadySet file-overlap guard', () => 
   });
 
   it('does not withhold stories that declare no footprint', () => {
-    // Two footprint-less stories never collide → both selected.
     const A = story(1);
     const B = story(2);
     const selected = dispatchSet({
@@ -367,9 +347,6 @@ describe('storiesOverlap — a glob collides with what it covers (Stories #4540,
   const unrelated = { id: 3, dependsOn: [], files: ['docs/README.md'] };
 
   it('a glob overlaps a path it would match — exact-string comparison missed this', () => {
-    // storiesOverlap compares strings, so `lib/**` never equalled
-    // `lib/story-adjacency.js` and the guard silently passed two Stories
-    // that genuinely race the same file.
     assert.equal(storiesOverlap(glob, exact), true);
   });
 
@@ -413,10 +390,6 @@ describe('storiesOverlap — a glob collides with what it covers (Stories #4540,
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4875 — the overlap guard de-conflicts on evidence, not declaration
-// ---------------------------------------------------------------------------
 
 describe('the footprint is the declaration (Story #5313)', () => {
   /** A Story whose only signal is the path its text names. */
@@ -492,10 +465,6 @@ describe('the footprint is the declaration (Story #5313)', () => {
     assert.equal(storiesOverlap(story(3, { files: ['lib/**'] }), a), true);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4950 — the overlap guard RESERVES in-flight footprints
-// ---------------------------------------------------------------------------
 
 describe('planReadySet — in-flight footprints are reserved, not just counted', () => {
   /** A Story already dispatched on an earlier beat and still implementing. */
@@ -584,11 +553,10 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
     const held = inFlight(7, { files: ['lib/b.js'] });
     const stories = [
       story(5, { files: ['lib/e.js'] }),
-      story(2, { files: ['lib/b.js'] }), // reserved by #7
+      story(2, { files: ['lib/b.js'] }),
       story(4, { files: ['lib/d.js'] }),
       held,
     ];
-    // Input order is shuffled; the result is not.
     const first = planReadySet({
       stories,
       inFlight: 1,
@@ -616,7 +584,6 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
   it('re-admits a withheld Story once its blocker leaves the in-flight set (AC-3)', () => {
     const A = story(1, { files: ['lib/shared.js'] });
 
-    // Beat 1: #9 holds lib/shared.js → #1 is withheld and named.
     const held = inFlight(9, { files: ['lib/shared.js'] });
     const beat1 = planReadySet({
       stories: [A, held],
@@ -656,7 +623,6 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
     assert.deepEqual(ids(bareCandidate.selected), [1]);
     assert.deepEqual(bareCandidate.withheldByInFlight, []);
 
-    // A footprint-bearing candidate against a footprint-less in-flight Story.
     const declaredHeld = inFlight(9, { files: ['lib/a.js'] });
     const noFootprint = planReadySet({
       stories: [story(1), declaredHeld],
@@ -666,7 +632,6 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
     });
     assert.deepEqual(ids(noFootprint.selected), [1]);
 
-    // And the mirror: a declared candidate against a bare in-flight Story.
     const bareBlocker = planReadySet({
       stories: [story(1, { files: ['lib/a.js'] }), bareHeld],
       inFlight: 1,
@@ -677,8 +642,7 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
   });
 
   it('does NOT let an in-flight glob footprint reserve anything (Story #4960)', () => {
-    // #4950 shipped this as "unknown width fails safe across beats too", and
-    // it inverted the throughput goal: an in-flight window spans a whole
+    // An in-flight window spans a whole
     // implementation, so one glob withheld every other Story for minutes to
     // hours. The beat-local fail-safe is unchanged (see the case below); only
     // the cross-beat RESERVATION is exempt.
@@ -756,8 +720,7 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
   });
 
   it('reserves nothing when the caller supplies no records (flag-mode parity)', () => {
-    // Flag mode holds ids and a count, never records. Behaviour there is the
-    // pre-#4950 same-beat-only guard, unchanged.
+    // Flag mode holds ids and a count, never records.
     const { selected, withheldByInFlight } = planReadySet({
       stories: [story(1, { files: ['lib/shared.js'] })],
       inFlight: 1,
@@ -803,15 +766,10 @@ describe('planReadySet — in-flight footprints are reserved, not just counted',
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4960 — glob/UNKNOWN serializes a BEAT, never a run
-// ---------------------------------------------------------------------------
-
 describe('planReadySet — unknown width is beat-local, concrete width reserves', () => {
   const inFlight = (id, opts) =>
     story(id, { ...opts, labels: [AGENT_LABELS.EXECUTING] });
 
-  /** Three eligible Stories with pairwise-disjoint concrete footprints. */
   const eligible = () => [
     story(11, { files: ['lib/a.js'] }),
     story(12, { files: ['lib/b.js'] }),
@@ -911,10 +869,6 @@ describe('planReadySet — unknown width is beat-local, concrete width reserves'
     assert.deepEqual(withheldByInFlight, []);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5313 — nothing in the Story text can manufacture a collision
-// ---------------------------------------------------------------------------
 
 describe('Story text never manufactures a collision', () => {
   it('audit provenance footers, temp-root citations and links are all inert', () => {
@@ -1085,10 +1039,6 @@ describe('a declared glob still fails safe within a beat', () => {
     assert.equal(footprintWithholds[0].source, 'declared-overlap');
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #5596 — a glob collides only with paths it can cover
-// ---------------------------------------------------------------------------
 
 describe('detectCollision — coverage matching and declarer attribution (Story #5596)', () => {
   const fp = (...files) => ({ files });

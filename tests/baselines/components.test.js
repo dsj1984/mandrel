@@ -1,8 +1,3 @@
-// tests/baselines/components.test.js
-//
-// Story #1892 / Task #1902 — covers the shared component resolver and
-// row grouper.
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

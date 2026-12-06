@@ -1,5 +1,5 @@
 /**
- * Codex skill projection of the workflow set (Story #5655).
+ * Codex skill projection of the workflow set.
  *
  * The existing command projection (`sync-claude-commands.js`, reached by
  * `mandrel sync-commands` and the bootstrap-seeded `npm run sync:commands`)
@@ -39,7 +39,6 @@ const CODEX_SYNC = path.join(
   'sync-codex-skills.js',
 );
 
-/** Codex's skill-description limit. */
 const CODEX_SKILL_DESCRIPTION_MAX = 1024;
 const LONG = 'x'.repeat(CODEX_SKILL_DESCRIPTION_MAX + 200);
 

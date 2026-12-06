@@ -1,7 +1,4 @@
-// tests/scripts/ceremony-derive.test.js
-//
-// Story #5313 — `ceremony-derive.js` replaces the three-module import block
-// the deliver digest used to hand the worker. The contract is one JSON object
+// The contract is one JSON object
 // carrying `files`, `level`, `classes`, `mode`, `reason` and `verdictOwner`,
 // computed from the branch rather than recalled — and the `--help` contract
 // every `.agents/scripts` CLI owes.
@@ -82,7 +79,7 @@ describe('deriveCeremony — one change set, one decision', () => {
   });
 
   test('hands the resolver the PROFILE, and no diff-derived signal', () => {
-    // Story #5343 — the level is still derived and still printed (review
+    // The level is still derived and still printed (review
     // depth reads it), but it no longer reaches the ceremony resolver, so the
     // object-for-string transcription slip this CLI retired cannot recur in a
     // new disguise.
@@ -147,7 +144,7 @@ describe('deriveCeremony — one change set, one decision', () => {
     );
     assert.equal(standard.level, 'high');
     assert.ok(standard.classes.length > 0);
-    // AC-6 lives in review depth now; the acceptance owner follows the profile.
+    // The acceptance owner follows the profile.
     assert.equal(standard.verdictOwner, 'inline-self-eval');
 
     const strict = deriveCeremony(

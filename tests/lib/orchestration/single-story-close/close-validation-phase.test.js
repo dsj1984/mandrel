@@ -9,7 +9,7 @@ import { runCloseValidationPhase } from '../../../../.agents/scripts/lib/orchest
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
 /**
- * Story #4250 — standalone close-validation phase.
+ * Standalone close-validation phase.
  *
  * Two contracts:
  *   1. The phase passes `standalone: true` (not `epicId: null`) into
@@ -18,7 +18,7 @@ import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
  *   2. The phase runs `runScopedFormatAutofix` (with `baseBranch` as the diff
  *      anchor and the worktree as the commit target) BEFORE the gate chain.
  *
- * Story #5224 adds a third: the upward baseline write-back runs alongside the
+ * The upward baseline write-back runs alongside the
  * format self-heal, ahead of the gates, on the same branch pair and worktree —
  * and, like the self-heal, can never fail the close.
  */
@@ -52,7 +52,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
     });
     assert.equal(observed.standalone, true);
     assert.equal(observed.storyId, 4250);
-    // The phase must NOT thread a positive/zero epicId into the Epic path.
     assert.ok(
       observed.epicId == null,
       'standalone phase must not feed an epicId into runCloseValidation',
@@ -247,11 +246,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
   });
 });
 
-/**
- * Story #5377 — a full-suite lock wait inside the gate chain. Only a gate that
- * reported the defer exit AND a wait that announced its expiry is a pending
- * close; either half alone is an ordinary gate failure.
- */
 describe('runCloseValidationPhase — revalidateAfterBaseSync (Story #6050)', () => {
   const GATES = [
     { name: 'typecheck', cmd: 'node', args: ['typecheck'] },
@@ -460,12 +454,6 @@ describe('runCloseValidationPhase — full-suite lock waits (Story #5377)', () =
   });
 });
 
-/**
- * Story #5642 — close #5636 reported a 1242s expired wait on a 73.9s close:
- * the coverage-capture child's stdout carries its suite's output, and a test
- * printing lock-shaped fixture lines was parsed as a real wait. Gate output is
- * display only now; the figures come from the lock-event channel alone.
- */
 describe('runCloseValidationPhase — a baselines red names its kinds (Story #5956)', () => {
   const failWith = (gateName, lines) =>
     runCloseValidationPhase({
@@ -671,7 +659,7 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
 });
 
 /**
- * Story #4736 — the success path's stdout bound.
+ * The success path's stdout bound.
  *
  * A passing `npm test` alone used to put ~50KB of gate output on the invoking
  * agent's stdout, past the host's inline tool-result ceiling: the caller got a
@@ -711,7 +699,7 @@ describe('runCloseValidationPhase — bounded gate output (Story #4736)', () => 
       const args = {
         cwd: tmpDir,
         worktreePath: null,
-        // Story #4794 — an absolute, non-default tempRoot. The gate sink used
+        // An absolute, non-default tempRoot. The gate sink used
         // to join a hardcoded `temp` onto `cwd`; it now resolves the configured
         // root, so pinning a relocated one here proves the artifact follows the
         // config rather than the working directory.

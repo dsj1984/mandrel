@@ -241,8 +241,7 @@ test('scanAndScore — a parse failure is counted as unscorable via the worker p
   const cwd = mkTmpCwd();
   try {
     // serialThreshold=1 forces the pool, which is the path a repo above
-    // POOL_SERIAL_THRESHOLD always takes. Before #5311 the worker returned
-    // `rows: []` here and this counter stayed at 0.
+    // POOL_SERIAL_THRESHOLD always takes.
     const result = await scanFixtureWithUnparseableFile(cwd, 1);
     assert.strictEqual(result.scannedFiles, 2);
     assert.strictEqual(result.unscorableFiles, 1);
@@ -312,12 +311,10 @@ test('scanAndScore — incremental join resolves an untouched file from its base
       },
     });
     assert.strictEqual(result.scannedFiles, 2);
-    // AC-2: no unresolved-method skip attributed to the untouched file.
     assert.strictEqual(result.skippedFilesNoCoverage, 0);
     assert.strictEqual(result.skippedMethodsNoCoverage, 0);
     const byFile = Object.fromEntries(result.rows.map((r) => [r.file, r]));
     assert.strictEqual(byFile['src/touched.js'].coverage, 1);
-    // AC-2: the untouched-file verdict equals its committed baseline row.
     assert.strictEqual(byFile['src/untouched.js'].crap, 9.5);
     assert.strictEqual(byFile['src/untouched.js'].resolvedFromBaseline, true);
   } finally {
@@ -336,11 +333,11 @@ test('scanAndScore — incremental join fails closed when an untouched file has 
     );
     const result = await scanAndScore({
       targetDirs: ['src'],
-      coverage: {}, // no coverage entry anywhere
+      coverage: {},
       requireCoverage: true,
       cwd,
       incremental: {
-        touchedFiles: new Set(), // nothing touched
+        touchedFiles: new Set(),
         baselineRows: [], // and no baseline row for this method
       },
     });
@@ -371,11 +368,9 @@ test('scanAndScore — scores uncovered files when requireCoverage=false', async
       requireCoverage: false,
       cwd,
     });
-    // Story #4775 (AC-5): `requireCoverage: false` means "score it anyway".
+    // `requireCoverage: false` means "score it anyway".
     // A method with no coverage entry is untested code, so it scores at 0%
-    // coverage — crap = c² + c — and lands in the baseline. Previously the
-    // flag only stopped whole FILES being skipped while each method was
-    // still dropped individually, making it a no-op for baseline population.
+    // coverage — crap = c² + c — and lands in the baseline.
     assert.strictEqual(result.scannedFiles, 1);
     assert.strictEqual(result.skippedFilesNoCoverage, 0);
     assert.strictEqual(result.skippedMethodsNoCoverage, 0);
@@ -528,7 +523,6 @@ test('scanAndScore — preScannedFiles skips the directory walk and produces ide
       [path.join(srcDir, 'covered.js')]: coverageEntryFor(1, 1.0),
     };
 
-    // Reference result via the normal directory walk.
     const resultFromWalk = await scanAndScore({
       targetDirs: ['src'],
       coverage,
@@ -536,8 +530,6 @@ test('scanAndScore — preScannedFiles skips the directory walk and produces ide
       cwd,
     });
 
-    // Equivalent result via pre-scanned file list (simulating what
-    // regenerateMainFromTree passes after the MI scan).
     const preScannedFiles = [path.join(srcDir, 'covered.js')];
     const resultFromPreScanned = await scanAndScore({
       targetDirs: ['src'],
@@ -547,7 +539,6 @@ test('scanAndScore — preScannedFiles skips the directory walk and produces ide
       preScannedFiles,
     });
 
-    // Both paths must produce byte-identical row output.
     assert.deepStrictEqual(
       resultFromPreScanned.rows,
       resultFromWalk.rows,

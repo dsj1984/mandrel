@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
- * Story #5668 — admission across real processes. Each contender is a child
+ * admission across real processes. Each contender is a child
  * running tests/fixtures/suite-admission-worker.js against one shared lock
  * home; mocked lock calls could not establish real exclusion or recovery.
  * The "long suite" holds until the test drops a release file, so nothing

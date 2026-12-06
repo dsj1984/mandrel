@@ -1,17 +1,10 @@
-// tests/lib/orchestration/pr-watch.test.js
 /**
- * Unit tests for the PR CI-watch loop and its pure helpers
- * (Story #2256; re-pointed by Story #5006, re-homed by Story #5024).
+ * Unit tests for the PR CI-watch loop and its pure helpers.
  *
  * Acceptance contract:
  *   - Required-check names come from `gh pr checks --required` at
  *     runtime — NOT from `.agentrc.json.branchProtection.requiredChecks`.
  *   - The loop polls until every check is terminal and returns the verdict.
- *     (Story #5006 deleted the `Watcher` bus listener that wrapped it — the
- *     `epic.watch.start` / `.end` emits and their schemas were already gone,
- *     so nothing drove it. Story #5024 retired the bus itself and re-homed
- *     the primitive at `lib/orchestration/pr-watch.js`; the returned verdict
- *     is the whole surface.)
  */
 
 import assert from 'node:assert/strict';
@@ -205,7 +198,6 @@ describe('watchPrToTerminal (bus-free)', () => {
       sleepFn: async () => {},
       ghPrChecksFn: () => {
         ghCalls += 1;
-        // Both ticks return all-terminal — single iteration.
         return {
           status: 0,
           stdout: JSON.stringify([
@@ -319,7 +311,7 @@ describe('watchPrToTerminal — the default sleeper', () => {
   });
 });
 
-// Story #5534 — a red required check from a concurrency-cancelled run is
+// A red required check from a concurrency-cancelled run is
 // read from the live sibling run on every probe, including the first.
 describe('watchPrToTerminal — cancelled-run discount', () => {
   const cancelledRed = {

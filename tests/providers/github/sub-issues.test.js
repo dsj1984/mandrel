@@ -3,10 +3,6 @@
  *
  * Covers the native GitHub Sub-Issues read walk. Uses a fake `ghGraphql`
  * hook that routes on query identity so no subprocess fires.
- *
- * Story #2462 / Task #2480 — SubIssueGateway is the third slice of the
- * seven-gateway split. Story #5008 removed the add / remove / reconcile
- * write surface, leaving the paginated read.
  */
 
 import assert from 'node:assert/strict';
@@ -61,7 +57,6 @@ const { Logger } = loggerMod;
  * raising the level keeps the assertion independent of `AGENT_LOG_LEVEL`.
  *
  * @param {() => Promise<unknown>} fn
- * @returns {Promise<string[]>}
  */
 async function captureErrors(fn) {
   const lines = [];
@@ -76,8 +71,6 @@ async function captureErrors(fn) {
 }
 
 /**
- * Run `fn` with `Logger.warn` and `Logger.error` captured.
- *
  * @param {() => Promise<unknown>} fn
  * @returns {Promise<{ warn: string[], error: string[] }>}
  */

@@ -1,14 +1,3 @@
-// tests/lib/close-validation/projections/maintainability.test.js
-/**
- * Story #1850 / Task #1874 — sibling unit tests for the extracted
- * `projectMaintainabilityRegressions` helper. The parent
- * `tests/close-validation-mi-projection.test.js` still asserts the full
- * public contract via the close-validation re-export; this file pins the
- * helper's behaviour at the sub-module boundary so a refactor that
- * accidentally bypasses the shared `validateProjectionInputs` predicate
- * surfaces here directly.
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
@@ -165,11 +154,6 @@ describe('formatMaintainabilityProjection — submodule', () => {
   });
 });
 
-/**
- * Story #5738 — the projection used to filter to `.js`/`.mjs`, so a TypeScript
- * file never entered it. A `.tsx` now projects through the default scorer the
- * same transpile-then-score path its baseline row was written by.
- */
 describe('projectMaintainabilityRegressions — TypeScript (Story #5738 AC-3)', () => {
   const TSX = [
     'interface Props { name: string; count: number }',

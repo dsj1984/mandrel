@@ -4,8 +4,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 /**
- * .husky/pre-commit invariants — Story #1395 / Epic #1386.
- *
  * Husky v9 owns the hook **file** (it ensures the file exists and is wired
  * up via core.hooksPath). The contents are owned by the project. These
  * assertions pin the contract so a future `npm run prepare` (which runs
@@ -51,7 +49,6 @@ test('.husky/pre-commit is idempotent under repeated `npm run prepare`', () => {
 
 test('.husky/pre-commit preserves the existing version-sync + lint-staged gates', () => {
   const body = readHook();
-  // The original two gates must stay in place — the new line is additive.
   assert.match(body, /node scripts\/check-version-sync\.js/);
   assert.match(body, /npx lint-staged/);
 });
@@ -68,7 +65,7 @@ test('quality-preview invocation appears AFTER lint-staged so format fixes land 
 });
 
 /**
- * Hook-body invariants for the other two hooks (Story #4943).
+ * Hook-body invariants for the other two hooks.
  *
  * These hooks spent a long time configured but unreachable — `core.hooksPath`
  * is relative, so it resolved to a directory absent from every linked

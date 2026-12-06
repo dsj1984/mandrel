@@ -1,28 +1,8 @@
 /**
- * update-maintainability-baseline.test.js — Story #2202 / Task #2215.
- *
- * Acceptance (parent Story):
- *   - The manual CLI delegates to `refreshBaseline({ kind:
- *     'maintainability' })`. Verified statically by parsing the CLI's
- *     source for the import + call site, and dynamically by running the
- *     CLI end-to-end against a tmpdir fixture and asserting the on-disk
- *     envelope (kind, schema, rollup shape) matches what `refreshBaseline`
- *     produces.
- *   - The legacy `--diff-scope <ref>` flag is still parsed and surfaces in
- *     the service invocation (`baseRef`).
- *   - The new `--full-scope` flag is parsed and surfaces as
- *     `fullScope: true`. Task #2214 flips the *default* to diff-scope; this
- *     test only proves the wiring is in place.
- *   - The CLI body contains no direct calls to kind-specific scoring
- *     helpers (`scanDirectory` / `calculateAll` are invoked inside the
- *     injected scorer, never re-implemented inline).
- *
  * The CLI source is a thin wrapper, so the contract is verified at the
  * **CLI source level** rather than by running the executable: the
  * end-to-end behavioural test for the CLI lives in
- * `tests/baselines/refresh-entry-points-migration.test.js` (smoke) and
- * `tests/baselines/maintainability-cli-byte-identity.test.js`
- * (byte-identity vs story-close, Task #2212).
+ * `tests/baselines/refresh-entry-points-migration.test.js` (smoke).
  */
 
 import assert from 'node:assert/strict';

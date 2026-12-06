@@ -1,14 +1,3 @@
-/**
- * Unit tests for `.agents/scripts/providers/github/auth.js`.
- *
- * Covers:
- *   - env-precedence branch (GITHUB_TOKEN / GH_TOKEN short-circuits the CLI)
- *   - gh-cli-fallback branch (no env → `gh auth token` succeeds)
- *   - missing-token branch (no env, no CLI → throws instructive error)
- *   - public surface still resolves through `providers/github.js` so callers
- *     observe no path change.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
@@ -50,8 +39,6 @@ describe('providers/github/auth.js — token resolution', () => {
   });
 
   it('env-precedence: GITHUB_TOKEN short-circuits the gh-cli fallback', () => {
-    // Arrange: set env token; ensure exec stub would throw to prove it
-    // is never reached.
     process.env.GITHUB_TOKEN = 'env-token';
     let execCalled = false;
     __setExecSyncForTests(() => {
@@ -59,10 +46,8 @@ describe('providers/github/auth.js — token resolution', () => {
       throw new Error('exec should not be invoked when env token is set');
     });
 
-    // Act
     const got = resolveToken();
 
-    // Assert
     assert.strictEqual(got, 'env-token');
     assert.strictEqual(execCalled, false);
   });

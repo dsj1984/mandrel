@@ -1,5 +1,5 @@
 /**
- * AC-3 (Story #4684): a Story body hand-authored following only the
+ * A Story body hand-authored following only the
  * story-author system prompt — the deterministic body-format lints stated
  * example-first — passes `plan-persist --dry-run` on the FIRST attempt, with no
  * fail-retry round-trip. The dry-run exercises the same validator / parser /
@@ -75,7 +75,6 @@ describe('AC-3: a prompt-authored Story passes dry-run on the first attempt', ()
     });
 
     assert.equal(result.stories.length, 1);
-    // Dry-run never writes: the fake provider's createIssue is untouched.
     assert.equal(provider.created.length, 0);
   });
 

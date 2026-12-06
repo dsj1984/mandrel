@@ -1,19 +1,4 @@
-// tests/check-baselines-pre-merge-wiring.test.js
-//
-// Story #1912 / Task #1917 — `check-baselines` is wired into the pre-merge
-// gate chain as the unified baselines gate.
-//
-// Story #2210 retired the in-process per-kind regression gates
-// (`check-maintainability`, `check-crap`, `check-mutation`). The
-// `check-baselines` gate is now the single source of truth for per-kind
-// regression enforcement — the chain no longer carries the per-kind
-// arms alongside it, and the order-sensitivity that previously pinned
-// `check-baselines` AFTER the per-kind gates is moot.
-//
-// Story #5172 split the gate: with an enabled-kind set that resolves, it
-// registers as `check-baselines-independent` (coverage-independent kinds,
-// parallel partition) and/or `check-baselines-coverage` (coverage-consuming
-// kinds, serial behind `coverage-capture`). The unsplit `check-baselines`
+// The unsplit `check-baselines`
 // name survives for the empty / unresolvable kind set. The chain-membership
 // and `BASELINE_REF` contracts below bind whichever names the config
 // registers, so they are asserted against `BASELINES_GATE_NAMES` rather than
@@ -86,7 +71,6 @@ describe('check-baselines epic baseRef threading — Story #3890', () => {
   });
 
   it('pins BASELINE_REF to origin/<baseBranch> for the standalone path', () => {
-    // single-story-close forwards `baseBranch` (e.g. `main`) as `baseBranch`.
     const gates = buildDefaultGates({ baseBranch: 'main' });
     const gate = gates.find((g) => g.name === BASELINES_GATE_NAMES.single);
     assert.ok(gate);
@@ -130,7 +114,6 @@ describe('check-baselines epic baseRef threading — Story #3890', () => {
     );
     assert.ok(baselinesCall, 'check-baselines gate must have been dispatched');
     assert.deepEqual(baselinesCall.env, { BASELINE_REF: 'origin/epic/4242' });
-    // The control gate carries no env overlay.
     const lintCall = seen.find((c) => c.name === 'lint');
     assert.ok(lintCall, 'control gate must have been dispatched');
     assert.equal(
@@ -168,7 +151,6 @@ describe('baselines fail-fast ordering — Story #5172', () => {
       packageScripts: { 'test:coverage': 'c8 node --test' },
     });
 
-  // AC-2 — a breach in the coverage-independent entry costs no capture run.
   it('never starts coverage-capture when the coverage-independent baselines entry fails', async () => {
     const invoked = [];
     const runner = (_cmd, _args, opts) => {

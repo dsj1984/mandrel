@@ -204,8 +204,6 @@ test('routeFinding exposes the fingerprint it routed on', async () => {
   assert.equal(result.fingerprint, sha);
 });
 
-// --- Routing: gather from every wired port, then confirm by footer ---
-
 test('routeFinding runs BOTH ports and unions their pools (Story #5079)', async () => {
   const calls = [];
   const { full: sha } = fingerprintFinding(baseFinding);
@@ -229,7 +227,7 @@ test('routeFinding runs BOTH ports and unions their pools (Story #5079)', async 
 });
 
 test('routeFinding confirms an Issue only the fingerprint port returns (Story #5079)', async () => {
-  // The measured shape behind #5079: the filed Story carries the finding's
+  // The measured shape: the filed Story carries the finding's
   // fingerprint footer, but the semantic bag-of-words query does not retrieve
   // it (GitHub returned total_count: 0 for the real query). Before the union
   // the whole pool was that empty semantic result, so the finding routed
@@ -342,10 +340,6 @@ test('routeFinding throws when neither a searchCandidates nor a searchIssues por
   await assert.rejects(() => routeFinding(baseFinding, {}));
   await assert.rejects(() => routeFinding(baseFinding));
 });
-
-// ---------------------------------------------------------------------------
-// Story #4877 — multi-footer parsing and the mechanical provenance carry.
-// ---------------------------------------------------------------------------
 
 const SHA_A = 'a'.repeat(40);
 const SHA_B = 'b'.repeat(40);
@@ -504,9 +498,6 @@ test('extractProvenanceFooters is empty for a non-string or footer-less seed', (
 });
 
 test('a Story carrying carried-through provenance dedupes on the next sweep (AC-6)', async () => {
-  // End to end: the sweep plans a finding, the Story is persisted with the
-  // provenance the carry copied in, and the NEXT sweep over the unchanged
-  // finding recognises that Story instead of filing a duplicate.
   const finding = {
     title: 'Optional field nothing populates',
     area: 'architecture',
@@ -537,7 +528,7 @@ test('a Story carrying carried-through provenance dedupes on the next sweep (AC-
 });
 
 // ---------------------------------------------------------------------------
-// Dedup attribution (Story #5045, AC-2)
+// Dedup attribution
 //
 // Confirmation admits two strengths of claim: an issue carrying the finding's
 // exact FINGERPRINT owns it, while one carrying only the location-based
@@ -546,7 +537,6 @@ test('a Story carrying carried-through provenance dedupes on the next sweep (AC-
 // closed owner masked by any open neighbour.
 // ---------------------------------------------------------------------------
 
-/** A finding and the two identities an Issue body can confirm it by. */
 const attributedFinding = {
   title: 'Unread field nothing populates',
   area: 'architecture',
@@ -557,7 +547,6 @@ const attributedFinding = {
 const ATTRIBUTED_SHA = fingerprintFinding(attributedFinding).full;
 const ATTRIBUTED_KEY = semanticKeyFor(attributedFinding);
 
-/** An Issue body stamped with exactly the identities that Story owns. */
 function stampedBody({ shas = [], keys = [] } = {}) {
   const parts = ['## Goal', '', 'Remediate.', ''];
   if (shas.length > 0) parts.push(fingerprintFooter(shas));
@@ -565,7 +554,6 @@ function stampedBody({ shas = [], keys = [] } = {}) {
   return parts.join('\n');
 }
 
-/** Route through the semantic-first port with semantic-key confirmation on. */
 function routeAgainst(issues) {
   return routeFinding(
     attributedFinding,
@@ -738,10 +726,6 @@ test('attributedPool keeps owners and drops location-only matches beside them', 
   );
 });
 
-// ---------------------------------------------------------------------------
-// The per-Story `provenance` field (Story #5045, AC-1 support)
-// ---------------------------------------------------------------------------
-
 test('normalizeOwnedProvenance returns null for an absent field', () => {
   // `null` is what selects the recall-safe union fallback downstream — an
   // empty object would mean "this Story owns nothing" and strip its footers.
@@ -817,10 +801,6 @@ test('ownedProvenanceSource renders nothing for an empty or absent set', () => {
     );
   }
 });
-
-// ---------------------------------------------------------------------------
-// Story #5597 — the per-finding `audit-finding` seed record
-// ---------------------------------------------------------------------------
 
 test('auditFindingRecord round-trips sha, key, label and ordered files', () => {
   const record = {

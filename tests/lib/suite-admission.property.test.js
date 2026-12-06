@@ -1,5 +1,5 @@
 /**
- * Property / model-based tests for suite admission (Story #5684).
+ * Property / model-based tests for suite admission.
  *
  * The example tests in `suite-admission.test.js` pin hand-picked shapes; these
  * drive the public `createAttempt` over generated workloads and generated
@@ -15,7 +15,7 @@
  *   - every schema-valid `{ weight, resources }` survives the reservation
  *     filename encoding: a peer reading the file back sees that exact weight
  *     and exactly those resources;
- *   - (Story #5963) with sized, backfill-gated, declared and exclusive
+ *   - with sized, backfill-gated, declared and exclusive
  *     contenders mixed, live weights still never exceed capacity, a live
  *     exclusive run never overlaps a reservation, and a gate only vetoes.
  *

@@ -103,8 +103,6 @@ test('the returned labels array is a copy and cannot mutate the routing table', 
   ]);
 });
 
-// --- Severity signal ---
-
 test('classifyFinding carries a severity value for every severity in the enum', () => {
   for (const severity of SEVERITIES) {
     const result = classifyFinding({ class: 'product-bug', severity });
@@ -118,9 +116,7 @@ test('classifyFinding resolves severity case- and whitespace-insensitively', () 
 });
 
 test('classifyFinding defaults an absent/unrecognised severity to the canonical floor (info)', () => {
-  // Story #3816: the canonical vocabulary is `critical|high|medium|low|info`
-  // (matching the qa-ledger schema); the non-canonical `unknown`
-  // sentinel is gone. An absent or unrecognised severity resolves to `info`,
+  // An absent or unrecognised severity resolves to `info`,
   // the canonical floor, identically on the classify and promote paths.
   assert.equal(classifyFinding({ class: 'product-bug' }).severity, 'info');
   assert.equal(
@@ -145,8 +141,6 @@ test('carrying a severity does not drop the existing class-to-label mapping', ()
   ]);
   assert.equal(result.severity, 'critical');
 });
-
-// --- Security signal ---
 
 test('classifyFinding flags security when the explicit security flag is set', () => {
   const result = classifyFinding({ class: 'product-bug', security: true });
@@ -181,7 +175,6 @@ test('the security signal is orthogonal to the class route (no label change)', (
     area: 'security',
     severity: 'high',
   });
-  // Same class route as always — the security signal rides alongside.
   assert.deepEqual(result.labels, [
     FOCUS_LABELS.SCRIPTS,
     META_LABELS.FRAMEWORK_GAP,

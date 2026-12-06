@@ -1,6 +1,4 @@
-// tests/lib/baselines/crap-preview-advisories.test.js
-//
-// Story #5313 — the CRAP preview scan lists every scanned method at or over
+// the CRAP preview scan lists every scanned method at or over
 // the fixed cyclomatic ceiling as an ADVISORY. Pure over the scan rows, so a
 // verdict on complexity alone can never come out of the preview.
 

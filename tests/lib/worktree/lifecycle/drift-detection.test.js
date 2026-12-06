@@ -42,7 +42,7 @@ describe('sweepStaleLocks', () => {
   });
 
   it('removes locks older than maxAgeMs and reports them', async () => {
-    const lockPath = writeLock('.git/index.lock', 600_000); // 10 min old
+    const lockPath = writeLock('.git/index.lock', 600_000);
     const result = await sweepStaleLocks(ctx(), { maxAgeMs: 300_000 });
     assert.equal(result.removed.length, 1);
     assert.equal(result.removed[0].path, lockPath);
@@ -52,7 +52,7 @@ describe('sweepStaleLocks', () => {
   });
 
   it('skips locks fresher than maxAgeMs and keeps them on disk', async () => {
-    const lockPath = writeLock('.git/index.lock', 0); // fresh
+    const lockPath = writeLock('.git/index.lock', 0);
     const result = await sweepStaleLocks(ctx(), { maxAgeMs: 300_000 });
     assert.equal(result.skipped.length, 1);
     assert.equal(result.skipped[0].path, lockPath);
@@ -85,7 +85,6 @@ describe('sweepStaleLocks', () => {
   });
 
   it('absent .git/worktrees directory does not throw', async () => {
-    // Only top-level .git/index.lock; no worktrees subdir.
     writeLock('.git/index.lock', 999_999);
     const result = await sweepStaleLocks(ctx(), { maxAgeMs: 1 });
     assert.equal(result.removed.length, 1);

@@ -4,10 +4,6 @@ import { describe, it } from 'node:test';
 import { parseArgv, runCli } from '../.agents/scripts/resolve-doc-tiers.js';
 
 /**
- * `parseArgv` scored CRAP 36 with no test file: the `--root`
- * lookahead rules (the flag that decides which tree the context-budget
- * ratchet and the documentation lens read) were unverified.
- *
  * `runCli`'s collaborators are injected through its optional final `deps`
  * parameter (`docs/patterns.md` seam rules 1 and 5) — plain functions,
  * no module mocking.

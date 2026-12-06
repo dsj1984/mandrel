@@ -10,8 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
 // All shipped configs — the project's `.agentrc.json`, the bootstrap
-// starter template, and the exhaustive reference — must validate cleanly
-// under the post-reshape schema (Epic #1720 Story #1739).
+// starter template, and the exhaustive reference — must validate cleanly.
 const SHIPPED_CONFIGS = [
   '.agentrc.json',
   '.agents/starter-agentrc.json',
@@ -70,7 +69,7 @@ describe('shipped configs validate cleanly under the post-reshape schema', () =>
         );
       }
 
-      // Story #1737: coveragePath ownership moved from crap to coverage. When
+      // When
       // the CRAP gate is enabled with requireCoverage, the coverage gate must
       // declare a coveragePath that crap reads from.
       const crap = delivery.quality?.gates?.crap;

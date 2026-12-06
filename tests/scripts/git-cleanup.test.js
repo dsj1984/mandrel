@@ -421,9 +421,6 @@ describe('git-cleanup.planCleanup', () => {
   });
 
   it('remote-only pass records — never drops — a branch without a merged PR', () => {
-    // Story #5188: a `no-pr` verdict used to `continue` with no record at
-    // all. It now falls through the ancestry / content-equivalence cascade
-    // and lands in `skipped[]` when neither signal fires.
     const plan = planCleanup(
       baseCtx({
         includeRemoteOnly: true,
@@ -721,7 +718,6 @@ describe('git-cleanup.executeCleanup', () => {
     assert.equal(localDeleted, true, 'local ref reaped despite worktree fail');
     assert.equal(result.local.length, 1);
     assert.equal(result.local[0].ok, true);
-    // Non-lock-class worktree failure is still a hard failure.
     assert.equal(result.ok, false);
     assert.equal(result.failures.length, 1);
     assert.equal(result.failures[0].scope, 'worktree');
@@ -827,9 +823,6 @@ describe('git-cleanup.executeCleanup', () => {
   });
 
   it('skips prune when remote=true but no candidates produced remote attempts', () => {
-    // A candidate with no worktree and a remote-only `localExists: false`
-    // skips the remote delete, so no remote attempts are produced and
-    // prune does not run.
     let pruneCalls = 0;
     const result = executeCleanup({
       candidates: [],
@@ -2441,7 +2434,7 @@ describe('git-cleanup.probeAllPrs (Story #3333 bulk fetch)', () => {
     for (const stdout of ['', '   ', '{not json', '{"not":"array"}']) {
       const { index, complete } = probeAllPrs('/repo', () => stdout);
       assert.equal(index.size, 0, `index empty for ${JSON.stringify(stdout)}`);
-      // Story #5283: an unusable page proves nothing about which head refs
+      // An unusable page proves nothing about which head refs
       // have PRs, so the per-branch fallback must stay armed.
       assert.equal(
         complete,
@@ -2537,8 +2530,6 @@ describe('git-cleanup.planCleanup bulk-index integration (Story #3333)', () => {
         },
       }),
     );
-    // The in-page branch is served from the Map; only the absent branch
-    // hits the per-branch fallback.
     assert.deepEqual(fallbackCalls, ['fix/absent']);
     const candidates = plan.candidates.map((c) => c.branch).sort();
     assert.deepEqual(candidates, ['fix/absent', 'fix/in-page']);
@@ -2831,11 +2822,6 @@ describe('git-cleanup.renderDryRun content-merged distinctness (Story #4395)', (
 });
 
 describe('git-cleanup.renderCandidateList — header states the run mode', () => {
-  // Regression: the branches phase used to render this block through a
-  // helper hardcoded to the dry-run header, so `--execute` printed
-  // "DRY RUN (nothing deleted)" and then reaped every candidate. The
-  // wording now comes from the phase's own opts bag, which is also what
-  // the reap path reads.
   const plan = {
     candidates: [{ branch: 'fix/a', prNumber: 1, detectedBy: 'gh' }],
     skipped: [],
@@ -2932,9 +2918,8 @@ describe('git-cleanup.renderDryRun behind-merge annotation', () => {
 });
 
 describe('git-cleanup remote-only no-PR cascade (Story #5188)', () => {
-  // The remote-only walk used to `continue` on a `no-pr` verdict, recording
-  // neither a candidate nor a skip. Every case below pins one arm of the
-  // cascade that replaced it: ancestry, content-equivalence, unmerged.
+  // Every case below pins one arm of the
+  // cascade: ancestry, content-equivalence, unmerged.
   const remoteCtx = (overrides) => ({
     cwd: '/repo',
     baseBranch: 'main',
@@ -3228,11 +3213,6 @@ describe('git-cleanup remote-only --remote gate (Story #5188 AC-5)', () => {
     });
   }
 });
-
-// =====================================================================
-// Story #5283 — the weak-signal remote guard, the bulk-index
-// short-circuit, and the forwarded remote name.
-// =====================================================================
 
 describe('git-cleanup weak-signal remote guard (Story #5283)', () => {
   /**
@@ -3555,7 +3535,7 @@ describe('git-cleanup remote-name forwarding (Story #5283 AC-4)', () => {
       remoteName: 'upstream',
       // The seam receives the exact triple `git push <remote> --delete
       // <branch>` is built from, so a call that silently defaulted back to
-      // `origin` — the pre-#5283 behaviour — is visible here.
+      // `origin` is visible here.
       deleteRemoteFn: (branch, cwd, remote) => {
         calls.push({ branch, cwd, remote });
         return { deleted: true, reason: 'deleted' };

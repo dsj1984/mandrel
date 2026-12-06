@@ -1,5 +1,5 @@
 /**
- * Unit tests for `.agents/scripts/lib/test-temp.js` (Story #4808).
+ * Unit tests for `.agents/scripts/lib/test-temp.js`.
  *
  * The module's whole point is that a temp directory cannot exist without
  * its teardown armed, so the tests that matter here are the ones about
@@ -55,7 +55,6 @@ afterEach(() => {
   rmSync(fakeTmp, { recursive: true, force: true });
 });
 
-/** Deps bag pointing the module at the fake temp root, never the real one. */
 const deps = () => ({ tmpdir: () => fakeTmp, onExit: () => {} });
 
 /**
@@ -466,7 +465,6 @@ describe('test-temp — guard helpers', () => {
 });
 
 describe('test-temp — raw-tmpdir lint', () => {
-  /** Build a throwaway repo tree with the given files. */
   const repoWith = (files) => {
     const root = makeTempDir('lint-repo-', deps());
     for (const [rel, body] of Object.entries(files)) {

@@ -29,7 +29,6 @@ const REPO_ROOT = path.resolve(
 );
 const FIXTURES = 'tests/fixtures/run-tests';
 
-/** Stub every runTestSuite seam; `runTests` defaults to a green run. */
 function suiteDeps(overrides = {}) {
   return {
     cwd: '/repo',
@@ -42,10 +41,6 @@ function suiteDeps(overrides = {}) {
     ...overrides,
   };
 }
-
-// ---------------------------------------------------------------------------
-// resolveTestConcurrency — host-aware clamping
-// ---------------------------------------------------------------------------
 
 test('resolveTestConcurrency clamps to TEST_CONCURRENCY_MIN when parallelism is 0', () => {
   assert.equal(resolveTestConcurrency(0), TEST_CONCURRENCY_MIN);
@@ -84,10 +79,6 @@ test('TEST_RUNNER_FLAGS contains --test-concurrency in the [1,16] range', () => 
   );
 });
 
-// ---------------------------------------------------------------------------
-// buildNodeTestArgs — flag presence
-// ---------------------------------------------------------------------------
-
 test('buildNodeTestArgs carries the runner flags, the tier targets and extra args', () => {
   const args = buildNodeTestArgs({
     extraArgs: ['tests/foo.test.js'],
@@ -96,7 +87,7 @@ test('buildNodeTestArgs carries the runner flags, the tier targets and extra arg
   assert.ok(args.includes('--experimental-test-module-mocks'));
   assert.ok(args.includes('--test'));
   assert.ok(args.some((f) => f.startsWith('--test-concurrency=')));
-  // Story #5111: the full tier enumerates files rather than returning the
+  // The full tier enumerates files rather than returning the
   // `tests/**/*.test.js` glob — `node --test` has no negative pattern, so
   // excluding tests/e2e/** is only sayable as a file set.
   assert.ok(args.some((a) => a.startsWith('tests/') && a.endsWith('.test.js')));
@@ -338,10 +329,6 @@ test('a malformed --shard fails before the preflight or any file runs', async ()
   assert.equal(ran, false);
 });
 
-// ---------------------------------------------------------------------------
-// toRunOptions / shardTestFiles — pure argv and partition helpers.
-// ---------------------------------------------------------------------------
-
 test('toRunOptions keeps a bare positional as an extra file target', () => {
   assert.deepEqual(toRunOptions(['tests/x.test.js']), {
     only: false,
@@ -415,8 +402,7 @@ test('the live quick tier splits into two disjoint, complete shards', () => {
 });
 
 // ---------------------------------------------------------------------------
-// runNodeTests — the real in-process run() over fixture files. Exit status
-// and filtering must match what `node --test` produced before the rewrite.
+// runNodeTests — the real in-process run() over fixture files.
 // ---------------------------------------------------------------------------
 
 /** The parent env minus NODE_TEST_CONTEXT, whose presence makes run() refuse to recurse. */
@@ -493,7 +479,7 @@ test('runNodeTests restores the parent env and cwd after the run', async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Story #4936 — the tier preflight must actually execute. `.npmrc` sets
+// The tier preflight must actually execute. `.npmrc` sets
 // `ignore-scripts=true` (CWE-1357 defence, which stays), and that suppresses
 // npm's `pre*` hooks for `npm run` too, so `pretest`, `pretest:quick` and
 // `pretest:integration` fired for no tier at all. The runner owns the
@@ -602,7 +588,7 @@ test('run-tests.js hands its usage spec to runAsCli, so main never runs for --he
   assert.match(src, /usage: USAGE/);
   assert.match(USAGE, /^Usage: node \.agents\/scripts\/run-tests\.js/);
   assert.match(USAGE, /--tier <full\|quick\|integration\|e2e>/);
-  // Story #5111 — the usage block must describe the argv contract
+  // The usage block must describe the argv contract
   // `parseTierArgv` actually enforces. It previously promised that "every
   // unrecognized argument is forwarded verbatim", which is now the opposite
   // of what happens, and a --help that contradicts the CLI is worse than no

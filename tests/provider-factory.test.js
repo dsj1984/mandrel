@@ -1,10 +1,3 @@
-/**
- * Provider Factory Tests
- *
- * Tests the factory function that resolves the configured provider to a
- * concrete ITicketingProvider class from the canonical resolved config.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -25,9 +18,6 @@ const { createGh } = await import(
   pathToFileURL(path.join(LIB, 'gh-exec.js')).href
 );
 
-// ---------------------------------------------------------------------------
-// Factory resolution
-// ---------------------------------------------------------------------------
 describe('createProvider — factory resolution', () => {
   it('returns a GitHubProvider for provider: "github"', () => {
     const config = {
@@ -83,7 +73,7 @@ describe('createProvider — factory resolution', () => {
 });
 
 // ---------------------------------------------------------------------------
-// gh-exec routing (Task #1377)
+// gh-exec routing
 //
 // The factory is the only resolution path — there is no migration flag, no
 // parallel export. Verify that the instance it returns is actually backed by
@@ -188,7 +178,6 @@ describe('createProvider — gh-exec routing', () => {
       calls[0].args[3],
       '/repos/test-owner/test-repo/issues/42/comments',
     );
-    // Body should carry the visible progress badge.
     const body = JSON.parse(calls[0].input);
     assert.match(body.body, /Progress/);
     assert.match(body.body, /hello/);
@@ -204,11 +193,9 @@ describe('createProvider — gh-exec routing', () => {
         operatorHandle: '@test',
       },
     });
-    // Methods must exist (sourced from projects-v2-graphql shim).
     assert.equal(typeof provider.resolveOrCreateProject, 'function');
     assert.equal(typeof provider.ensureStatusField, 'function');
     assert.equal(typeof provider.ensureProjectFields, 'function');
-    // ensureProjectViews hard-cutover deleted in Story #4234.
     assert.equal(typeof provider.ensureProjectViews, 'undefined');
   });
 });

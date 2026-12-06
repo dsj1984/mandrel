@@ -44,7 +44,7 @@ describe('story follow-ups', () => {
   });
 
   it('defaults the framework bucket but never invents a platform one', () => {
-    // Story #5300 — `framework` is the one bucket with a knowable default;
+    // `framework` is the one bucket with a knowable default;
     // `platform` unset must stay null so a caller reports it as unroutable
     // instead of filing platform-owned work in the nearest tracker.
     const repos = resolveFollowUpRepos({
@@ -71,8 +71,6 @@ describe('story follow-ups', () => {
   });
 
   it('ignores the retired github.frameworkRepo key', () => {
-    // It was read here but rejected by the closed schema, so it never
-    // validated — a phantom key, retired by Story #5300 rather than migrated.
     const repos = resolveFollowUpRepos({
       github: { owner: 'acme', repo: 'app', frameworkRepo: 'acme/legacy' },
     });
@@ -80,10 +78,6 @@ describe('story follow-ups', () => {
   });
 
   it('records — but does not file — single-occurrence Story friction', () => {
-    // Story #4649: a per-Story window has population 1, so the old
-    // story-scope threshold of 1 auto-filed every transient event on a
-    // cleanly-shipped Story. It lands in `discarded` now, which the
-    // follow-ups comment still renders.
     const proposals = composeRoutedProposals({
       anchorId: 42,
       anchorKind: 'story',
@@ -93,8 +87,6 @@ describe('story follow-ups', () => {
     });
     assert.equal(proposals.framework.length, 0);
     assert.equal(proposals.consumer.length, 0);
-    // Story #4824 widened DiscardedItem with the descriptive fields a
-    // below-threshold roll-up needs to name what it discarded.
     assert.deepEqual(proposals.discarded, [
       {
         category: 'lint-loop',
@@ -344,7 +336,7 @@ describe('cross-Story recurrence window (Story #4824)', () => {
   it('tags a runtime tool-degradation framework end to end (Story #4824)', async () => {
     // The classification limb and the window limb meet here: the record is
     // written by the real writer, so its `source` is whatever
-    // `tagSignalSource` decided — which, pre-#4824, was always `consumer`.
+    // `tagSignalSource` decided.
     await degrade(8501);
     const { signals } = await gatherRunFrictionSignals([8501], config);
     assert.equal(signals[0].source, 'framework');
@@ -353,11 +345,6 @@ describe('cross-Story recurrence window (Story #4824)', () => {
 });
 
 /**
- * Story #4850 — widening the window to the whole surviving temp tree
- * (Story #4824) also made it unbounded in TIME. A defect fixed weeks ago kept
- * its occurrences on disk and kept re-routing forever, burying a genuine new
- * regression under a historical ledger.
- *
  * The floor fails toward UNDER-counting: an out-of-window row and an undateable
  * row are both excluded, because under-counting fails toward not filing, which
  * is the safe direction. Both exclusions are counted, never silent.
@@ -624,8 +611,6 @@ describe('unresolved-block derivation (Story #4649)', () => {
   });
 
   it('forces a parked Story actionable at a single occurrence', () => {
-    // The whole point of the derivation: this is what the retired
-    // story-scope threshold carve-out was standing in for.
     const signals = [blk(7)];
     const proposals = composeRoutedProposals({
       anchorId: 7,
@@ -699,11 +684,9 @@ describe('empty roll-up assertion (Story #4578)', () => {
       ...empty,
       storyCount: 7,
     });
-    // The count is named — "0 across 7" is the claim worth flagging.
     assert.match(body, /0 friction signals across 7 Stories/);
     assert.match(body, /not a clean bill of health/);
     assert.match(body, /telemetry never fired/);
-    // and it must NOT still read as the reassuring line.
     assert.doesNotMatch(body, /nothing to follow up/);
   });
 
@@ -737,17 +720,6 @@ describe('empty roll-up assertion (Story #4578)', () => {
 });
 
 /**
- * Story #4828 — the roll-up over Stories 4824 + 4825 composed a routed
- * proposal at threshold and still filed zero.
- *
- * The composer was fine. `gh issue create` resolves every `--label` against
- * the repo before it creates anything and rejects the whole call when one is
- * absent, and the two axes the feedback loop stamps —
- * `meta::consumer-improvement` and `friction::<category>` — were absent:
- * neither is in `LABEL_TAXONOMY`, and a `friction::` name is minted from live
- * telemetry, so no bootstrap could have pre-created it. Every filing failed
- * into the graduator's `errors[]`, which nothing rendered.
- *
  * The fake below is the repo as it actually was: no labels, and a create that
  * rejects a label the repo does not carry.
  */
@@ -827,7 +799,7 @@ describe('a routed bucket at threshold reaches the filer (Story #4828)', () => {
   };
 
   /**
-   * Story #5341 — `retroProposals` is opt-in now, and these two cases are
+   * `retroProposals` is opt-in now, and these two cases are
    * about what the filer does once a consumer has asked for filing, so they
    * ask for it explicitly.
    */
@@ -943,11 +915,6 @@ describe('a routed bucket at threshold reaches the filer (Story #4828)', () => {
   });
 });
 
-/**
- * Story #4828 — the third instance of a silence this codebase has now fixed
- * three times: zero signals (#4578), all-discarded (#4824), and here, signals
- * gathered that produced no proposal at all.
- */
 describe('zero proposals from a non-empty corpus (Story #4828)', () => {
   it('summarizes the categories it saw, in a stable order', () => {
     assert.deepEqual(
@@ -1037,18 +1004,6 @@ describe('zero proposals from a non-empty corpus (Story #4828)', () => {
   });
 });
 
-/**
- * Story #5341 — the roll-up comment is gated on a filing.
- *
- * The defect it closes is not a crash: the comment was posted unconditionally,
- * so a run that filed nothing still left a `follow-ups` comment on the Story.
- * Measured across the corpus that motivated the flip, that is the usual case
- * — #5324's roll-up carried 116 signals and filed none — and a ticket
- * annotation that almost always says "nothing happened" is read as noise, then
- * skipped on the run where something did. The roll-up is still written, so the
- * two tests that matter are: the comment appears exactly when a filing backs
- * it, and the content is never lost when it does not.
- */
 describe('publishFollowUpsRollup — the comment is gated on a filing (#5341)', () => {
   function provider(posted) {
     return {
@@ -1123,12 +1078,10 @@ describe('publishFollowUpsRollup — the comment is gated on a filing (#5341)', 
 });
 
 /**
- * Story #5341 — the capture's own guards and its progress line.
- *
  * `captureStoryFollowUps` runs inside the post-land tail, so its contract is
  * that it degrades rather than throws: an invalid id, or a temp root it cannot
  * write the parked roll-up into, must come back as a result the tail can log
- * and continue past. These arms were previously reached only incidentally.
+ * and continue past.
  */
 describe('captureStoryFollowUps degrades instead of throwing (#5341)', () => {
   const provider = {

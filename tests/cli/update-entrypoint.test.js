@@ -1,42 +1,17 @@
-// tests/cli/update-entrypoint.test.js
 /**
  * Contract-tier test for the REAL `mandrel update` entrypoint — the default
- * export `run(argv)` consumed by `bin/mandrel.js` (Story #3503, Epic #3437 —
- * Auto-Update & Version Lifecycle).
+ * export `run(argv)` consumed by `bin/mandrel.js`.
  *
  * The sibling unit tests (`lib/cli/__tests__/update*.test.js`) drive the
  * `runUpdate` engine through hand-built seams; the golden-path test
  * (`update-golden-path.test.js`) drives the ordered cycle against a stateful
  * fixture. NONE of them exercise the production wiring inside the default
- * export — which is exactly where the Phase 5 blocker lived: `run(argv)` used
- * to call `runUpdate({ argv })` WITHOUT the required `resolveTargetVersion` /
- * `npmUpdate` seams, so a real `mandrel update` threw "seam is required" and
- * the headline feature was dead in production.
+ * export.
  *
- * This file proves the boundary contract between the entrypoint and the
- * process/filesystem seams its production defaults shell across:
- *   (a) `run(argv)` does NOT throw "seam is required" — the production
- *       defaults satisfy every required `runUpdate` seam.
- *   (b) the ordered cycle (npm-install → sync → sync-commands → migrate →
- *       doctor → changelog) runs through the spawn boundary.
- *   (c) `--dry-run` writes NOTHING to disk and runs no effectful seam.
- *   (d) the freshness-cache write path is exercised — resolving the target
- *       version through `version-check.js#isStale` populates
- *       `temp/version-check.json`, fixing the second blocker (the
- *       `version-current` doctor advisory was always empty because nothing
- *       wrote that cache).
- *
- * Tier: contract (testing-standards § Contract). The boundary under test is
- * the entrypoint's contract with its npm/network/filesystem seams. The npm
+ * The npm
  * boundary (`npm view`, `npm install`) is stubbed via injected runners and the
  * filesystem is an in-memory fake, so NO real network call, npm process, or
- * disk write occurs. The injected `deps` mirror the production boundaries
- * exactly — `bin/mandrel.js` calls `run(argv)` with no `deps` and gets the
- * real `spawnSync`-backed wiring.
- *
- * Security (security-baseline § 5 — Data Leakage & Logging): the fixtures
- * carry only version strings and paths; no tokens, credentials, or env values
- * are constructed or logged.
+ * disk write occurs.
  */
 
 import assert from 'node:assert/strict';
@@ -100,7 +75,6 @@ function makeFs(seed = {}) {
   };
 }
 
-/** Capture stdout/stderr writes and the exit code. */
 function makeCapture() {
   const out = [];
   const err = [];
@@ -145,12 +119,12 @@ function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
         if (onNpmInstall) onNpmInstall(installCmd, cwd);
         return { status: 0, stderr: '' };
       },
-      // Story #4613 — the re-exec resolves the bin *script* from the consumer
+      // The re-exec resolves the bin *script* from the consumer
       // root; stub it so this test needs no real `mandrel` resolution (absent
       // in this dev repo).
       resolveBinScript: () =>
         '/fake/consumer/node_modules/mandrel/bin/mandrel.js',
-      // Story #5339 — the staging report's read-only git probe. Stubbed to a
+      // The staging report's read-only git probe. Stubbed to a
       // fixed "nothing staged" index so the entrypoint's success line is
       // deterministic rather than a reading of whatever this dev checkout
       // happens to have staged. The lockfile name still resolves through the
@@ -163,13 +137,10 @@ function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
         stagedPayload: false,
         tracksAgents: false,
       }),
-      // Downstream materialize/migrate/verify phases run through the spawn
-      // boundary (the sole post-install path since Story #4182 retired the
-      // in-process runSync/runMigrations/runDoctor seam set). The boundary under
+      // The boundary under
       // test is the entrypoint ↔ npm/network/fs wiring, not sync.js's real
       // mandrel resolution (absent in this dev repo), so spawnFn is stubbed:
-      // each phase records its name and exits 0 (doctor passes). Story #4613
-      // spawns `node <binScript> <phase> …`, so the phase is argv[1] (argv[0]
+      // each phase records its name and exits 0 (doctor passes). The phase is argv[1] (argv[0]
       // is the resolved bin script), and the stub's first arg is
       // `process.execPath`.
       spawnFn: (_nodeExec, argv) => {
@@ -190,17 +161,12 @@ function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
   };
 }
 
-// ---------------------------------------------------------------------------
-// (a) + (b) — real run(argv) does not throw "seam is required"; cycle runs
-// ---------------------------------------------------------------------------
-
 describe('mandrel update entrypoint — production wiring', () => {
   it('does not throw "seam is required" when driven through the real default export', async () => {
     const fsFake = makeFs({ [CHANGELOG_PATH]: CHANGELOG_CONTENT });
     const cap = makeCapture();
     const { deps } = makeDeps(fsFake, cap);
 
-    // The Phase 5 blocker: run(argv) used to throw here. It must not.
     await assert.doesNotReject(() => run([], deps));
   });
 
@@ -211,11 +177,6 @@ describe('mandrel update entrypoint — production wiring', () => {
 
     await run([], deps);
 
-    // The newest version was probed, then the full ordered cycle ran:
-    // install → sync → sync-commands → sync-agents → migrate → doctor
-    // (changelog is surfaced via the fs; sync-commands sits between sync and
-    // sync-agents — Story #4046 A1c; sync-agents sits between sync-commands
-    // and migrate — Story #4528/#4530).
     assert.deepEqual(calls, [
       'npm-view',
       `npm install mandrel@${TARGET_VERSION}`,
@@ -225,10 +186,9 @@ describe('mandrel update entrypoint — production wiring', () => {
       `migrate:${CURRENT_VERSION}->${TARGET_VERSION}`,
       'spawn:doctor',
     ]);
-    // Success surface + the staging report from runUpdate. The stubbed probe
+    // The stubbed probe
     // reports an unstaged index, so the entrypoint must print the honest
-    // "NOT staged" line with the exact `git add` remedy (Story #5339) — never
-    // the old unconditional "staged for review" claim.
+    // "NOT staged" line with the exact `git add` remedy.
     const joined = cap.out.join('');
     assert.match(joined, /Updated to v1\.44\.0/);
     assert.match(
@@ -236,18 +196,12 @@ describe('mandrel update entrypoint — production wiring', () => {
       /The dependency bump is NOT staged\. Review and stage it: git add package\.json package-lock\.json/,
     );
     assert.doesNotMatch(joined, /staged for review/);
-    // The changelog section for the applied version was surfaced.
     assert.match(joined, /Changelog for v1\.44\.0/);
     assert.match(joined, /headline auto-update feature/);
-    // …and only the in-range section — not the older 1.43.0 entry.
     assert.doesNotMatch(joined, /an older fix/);
     assert.equal(cap.exitCode, null);
   });
 });
-
-// ---------------------------------------------------------------------------
-// (d) — the freshness-cache write path is exercised (fixes empty advisory)
-// ---------------------------------------------------------------------------
 
 describe('mandrel update entrypoint — freshness-cache population', () => {
   it('writes temp/version-check.json when resolving the target through a stale/absent cache', async () => {
@@ -260,7 +214,6 @@ describe('mandrel update entrypoint — freshness-cache population', () => {
 
     await run([], deps);
 
-    // The probe ran exactly once and the cache was written to the temp path.
     assert.ok(calls.includes('npm-view'), 'expected one npm view probe');
     const cacheWrite = fsFake.writes.find((w) => w.path === CACHE_PATH);
     assert.ok(cacheWrite, 'expected the freshness cache to be written');
@@ -270,7 +223,7 @@ describe('mandrel update entrypoint — freshness-cache population', () => {
   });
 
   it('always probes the registry on explicit update even when cache is fresh (A1b)', async () => {
-    // Story #4046 A1b: an explicit `mandrel update` bypasses the 24h cache so
+    // An explicit `mandrel update` bypasses the 24h cache so
     // the resolved target is always fresh from the registry. A fresh cache must
     // NOT suppress the probe on an explicit update call.
     const freshCache = `${JSON.stringify(
@@ -287,12 +240,10 @@ describe('mandrel update entrypoint — freshness-cache population', () => {
 
     await run([], deps);
 
-    // Fresh cache present, but the bypass must still issue one registry probe.
     assert.ok(
       calls.includes('npm-view'),
       'explicit update must probe registry even with a fresh cache (A1b)',
     );
-    // The install still ran at the probed target.
     assert.ok(
       calls.includes(`npm install mandrel@${TARGET_VERSION}`),
       'expected install at the probed target',
@@ -300,19 +251,10 @@ describe('mandrel update entrypoint — freshness-cache population', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// (c) — --dry-run does not install or run effectful phases
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Story #4525/#4530 — production `current` resolution reads the consumer pin
-// ---------------------------------------------------------------------------
-
 describe('mandrel update entrypoint — resolves current from the consumer pin', () => {
   it('resolves an updated action from a lagging package.json pin, with no currentVersion override (the #4525 repro)', async () => {
     // No `deps.currentVersion` — this is the production default-resolution
-    // path. package.json pins ^1.87.0 (analogous to the reported skew); the
-    // registry probe resolves the newer TARGET_VERSION. The pin, not any
+    // path. The pin, not any
     // node_modules resolution, must drive `current`.
     const consumerRoot = '/virtual/consumer';
     const fsFake = makeFs({
@@ -378,7 +320,7 @@ describe('mandrel update entrypoint — resolves current from the consumer pin',
 
 describe('mandrel update entrypoint — --dry-run', () => {
   it('never installs and prints the step plan (A1b, A1c)', async () => {
-    // Story #4046 A1b: the cache is bypassed even on dry-run — the version is
+    // The cache is bypassed even on dry-run — the version is
     // resolved fresh from the registry to show the real available version in
     // the plan. However, no npm install, no sync, no migrate, and no doctor
     // run — those effectful seams never fire.
@@ -396,13 +338,10 @@ describe('mandrel update entrypoint — --dry-run', () => {
 
     await run(['--dry-run'], deps);
 
-    // No install — the dry-run never bumps the dependency.
     assert.ok(
       !calls.some((c) => c.startsWith('npm install')),
       'dry-run must not install',
     );
-    // No post-install phase is spawned (no sync / sync-commands / migrate /
-    // doctor).
     assert.ok(
       !calls.some((c) => c.startsWith('spawn:')),
       'dry-run must not spawn any post-install phase',
@@ -412,11 +351,9 @@ describe('mandrel update entrypoint — --dry-run', () => {
       'dry-run must not run migrations',
     );
 
-    // The plan was printed with the A1c step list.
     const joined = cap.out.join('');
     assert.match(joined, /planned upgrade v1\.43\.0 → v1\.44\.0/);
     assert.match(joined, /Dry run: no files written/);
-    // sync-commands appears in the plan (A1c).
     assert.match(joined, /sync-commands/);
     assert.equal(cap.exitCode, null);
   });

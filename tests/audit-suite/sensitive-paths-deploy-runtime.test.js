@@ -1,13 +1,3 @@
-// tests/audit-suite/sensitive-paths-deploy-runtime.test.js
-//
-// Regression pin for the gap filed as #5069.
-//
-// `sensitivePaths` shipped five classes — security, data-migration, billing,
-// destructive-mutation, public-api — and no deployment class, so every
-// deploy-critical surface derived `level: 'low'` in `deriveChangeLevel`, which
-// routes `resolveCeremonyForRisk` to an inline self-eval and `resolveDepth` to
-// `light`. The files most able to break production got the lightest tier.
-//
 // The trap that hid it: `audits['audit-devops'].triggers.filePatterns` DOES
 // register `.github/workflows/**`, `**/Dockerfile`, `infra/**` and `**/*.tf` —
 // but that block selects WHICH LENS RUNS. `deriveChangeLevel` reads a
@@ -94,7 +84,6 @@ describe('sensitivePaths ships a deployment class (#5069)', () => {
   }
 
   test('a deploy change earns high however narrow the diff is', () => {
-    // The load-bearing case: one file, no application logic, still deep.
     const { level } = levelOf(['apps/web/wrangler.jsonc']);
     assert.equal(level, 'high');
   });

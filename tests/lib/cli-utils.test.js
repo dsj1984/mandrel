@@ -23,7 +23,7 @@ describe('cli-utils', () => {
     process.exitCode = undefined;
     exitCalls = [];
     errorLines = [];
-    // Story #4783: the helper must never call `process.exit` — exiting eagerly
+    // The helper must never call `process.exit` — exiting eagerly
     // discards stdio still queued behind a full pipe buffer. This stub is a
     // tripwire, not a shim: every assertion below expects it to stay empty.
     process.exit = (code) => {

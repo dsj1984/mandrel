@@ -1,8 +1,6 @@
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-// tests/e2e/update-chain.integration.test.js
 /**
- * End-to-end (real-binary) coverage of the `mandrel update` upgrade chain
- * (Story #4126, under Epic #4118 — test-health remediation).
+ * End-to-end (real-binary) coverage of the `mandrel update` upgrade chain.
  *
  * Unlike the seam-driven unit tests in `lib/cli/__tests__/update*.test.js`
  * (which inject fakes into `runUpdate`), this suite drives the **real** binary —
@@ -11,7 +9,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
  *
  *   resolve newest (`npm view`) → install the new version (real `npm install`) →
  *   re-exec `mandrel sync` / `sync-commands` / `migrate` / `doctor` from the
- *   **newly-installed** binary (the Story #4034 re-exec boundary) →
+ *   **newly-installed** binary →
  *   surface the changelog.
  *
  * It is the only test that proves the `mandrel update` cycle end-to-end over a
@@ -74,7 +72,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
  * PATH (the `gh-available` check) — the same precondition the Install Matrix
  * gate already relies on.
  *
- * ## Tier and install budget (Story #5111)
+ * ## Tier and install budget
  *
  * This file lives in the dedicated **`e2e` tier** (`tests/e2e/**`, see
  * `listTestFilesForTier` in `.agents/scripts/lib/test-tiers.js`): `npm test`,
@@ -86,7 +84,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
  * Within the tier it issues **one** `npm install` per run. The consumer is
  * seeded once at module load (that install doubles as the warm-cache probe)
  * and each `it` receives a recursive copy — see `setup()` and `seedConsumer()`.
- * Every temp dir and the loopback server are torn down in `afterEach`/`after`.
+ * Every temp dir and the loopback server are torn down in `after`.
  *
  * Security (security-baseline § Secrets Management / Transport): the only token
  * placed in any env is a non-secret literal dummy used solely to exercise the
@@ -104,7 +102,6 @@ import { after, before, describe, it } from 'node:test';
 import { REPO_ROOT } from './helpers/cli-harness.js';
 import { startLocalRegistry } from './helpers/local-registry.js';
 
-/** Package name the registry + install advertise (matches `package.json`). */
 const PACKAGE_NAME = 'mandrel';
 
 /**
@@ -129,27 +126,6 @@ const DUMMY_TOKEN = 'mandrel-e2e-dummy-token';
 
 /**
  * Cold-cache skip guard.
- *
- * This suite installs the consumer's dependency tree `--offline` (see
- * `seedConsumer` and the per-test `--install-cmd`). An `--offline` install with
- * no lockfile must resolve every dep from the **local npm cache**, which needs
- * not just the dep *tarballs* but the package-*metadata* documents (e.g.
- * `registry.npmjs.org/ajv`) to resolve a range like `ajv@^8.20.0`. On a dev
- * machine the cache is warm from the repo's own install, so this is hermetic
- * and fast; on a **fresh CI runner** `npm ci --ignore-scripts` caches the
- * lockfile-pinned tarballs but NOT those metadata documents, so the first
- * lockfile-less `--offline` resolve fails with `ENOTCACHED`
- * (`cache mode is 'only-if-cached' but no cached response is available`).
- *
- * Rather than add a network-dependent online install (per-PR cost + flakiness —
- * the test-health audit already flagged this e2e's cost), the suite's single
- * seed install **is** the probe (Story #5111): if it fails, the whole suite
- * skips cleanly with a clear reason. The update chain stays covered elsewhere
- * on a cold runner: the
- * activated `lib/cli/__tests__/update*.test.js` unit suites drive `runUpdate`
- * with injected fakes (no cache), and the Install Matrix workflow exercises a
- * real published-package install end to end. The probe + skip mirrors the
- * `node-pty`-availability guard in `init-interactive.integration.test.js`.
  *
  * Set at **module load** (in the top-level `setup()` below), NOT in a `before`
  * hook — `it(..., { skip })` snapshots its options when `describe` runs its
@@ -176,7 +152,6 @@ function previousVersion(version) {
   return `${Math.max(0, maj - 1)}.0.0`;
 }
 
-/** Temp dirs created across the suite; removed in afterEach. */
 const createdDirs = [];
 
 /** Make a tracked temp dir (realpath'd for macOS /var symlink parity). */
@@ -326,13 +301,10 @@ function setup() {
     `failed to derive the current (${currentVersion}) tarball`,
   );
 
-  // Seed the ONE consumer this suite installs (Story #5111), and let that
+  // Seed the ONE consumer this suite installs, and let that
   // install double as the cold-cache probe.
   //
-  // This used to be a throwaway `npm install --dry-run` whose only product was
-  // the yes/no answer, after which each `it` paid for its own real install of
-  // the same tarball into its own temp dir — three `npm install` spawns to
-  // produce two identical consumers plus a discarded resolve. The install IS
+  // The install IS
   // the probe: if it exits non-zero, the local npm cache lacks the consumer's
   // dep metadata (ENOTCACHED on a fresh CI runner), so COLD_CACHE_SKIP is set
   // and every `it` skips with a clear reason; if it succeeds, the resulting
@@ -376,9 +348,7 @@ function setup() {
   // Pre-state invariants, asserted once on the artifact every test copies —
   // `--ignore-scripts` means `.agents/` is NOT materialized yet, and the
   // installed binary really is the "current" version (no manifest-rewrite
-  // hack: npm installed it for real). Both used to be re-asserted per test
-  // against a per-test install; asserting them here loses no coverage,
-  // because every consumer handed to an `it` is a byte copy of this tree.
+  // hack: npm installed it for real).
   assert.ok(
     !fs.existsSync(path.join(seedDir, '.agents')),
     'seeded consumer must start with no materialized .agents/',
@@ -417,7 +387,6 @@ const { newestTarball, newestVersion, manifest, seedDir } = setup();
 const INSTALL_CMD = `npm install --offline --ignore-scripts --no-audit --no-fund ${newestTarball}`;
 
 describe('mandrel update — real-binary upgrade chain (e2e)', () => {
-  /** @type {string[]} per-test consumer dirs, reaped in afterEach. */
   let consumerDirs = [];
   /** @type {Awaited<ReturnType<typeof startLocalRegistry>> | null} */
   let registry = null;
@@ -427,9 +396,7 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
    *
    * Both cases need a consumer that has been through the chain once — the
    * first to assert on that run, the second to have something already-current
-   * to re-run against. Performing it twice meant a second real
-   * `npm install --offline` of the same tarball to reach a state the first
-   * case had already produced. It happens once now, here.
+   * to re-run against.
    *
    * @type {{ dir: string, binPath: string, run: Awaited<ReturnType<typeof runBinary>> } | null}
    */
@@ -477,10 +444,7 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
    * installed once at module load, whose `mandrel` is genuinely at
    * `currentVersion` with NO `.agents/` materialized — the pre-upgrade state.
    *
-   * Copying rather than re-installing is the whole point of Story #5111: an
-   * `npm install --offline` of the same tarball into a second temp dir
-   * reproduces a tree we already have, at the cost of a full resolve + write
-   * pass, and this suite did it once per test. `verbatimSymlinks` keeps
+   * `verbatimSymlinks` keeps
    * `node_modules/.bin/*` as the relative links npm wrote — the default would
    * rewrite them to absolute paths pointing back into the master seed, which
    * is exactly the cross-test coupling a per-test consumer exists to avoid.
@@ -522,10 +486,8 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
 
     const detail = `\n--- stdout ---\n${run.stdout}\n--- stderr ---\n${run.stderr}`;
 
-    // 0. The chain ran to completion (did not hit the bounded timeout).
     assert.ok(!run.timedOut, `mandrel update timed out${detail}`);
 
-    // 1. The chain exited cleanly with the "updated" headline.
     assert.equal(run.status, 0, `mandrel update exited non-zero${detail}`);
     assert.match(
       run.stdout,
@@ -541,13 +503,12 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
     );
 
     // 3. `.agents/` re-materialized from the newly-installed payload (the
-    //    headline contract). Both a top-level and the known payload file land.
+    //    headline contract).
     assert.ok(
       fs.statSync(path.join(dir, KNOWN_PAYLOAD_FILE)).isFile(),
       `expected ${KNOWN_PAYLOAD_FILE} to be re-materialized after update${detail}`,
     );
 
-    // 4. The installed version advanced to newest (the real install ran).
     const verAfter = spawnSync(process.execPath, [binPath, '--version'], {
       cwd: dir,
       encoding: 'utf8',
@@ -610,7 +571,6 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
       /Already up to date/,
       `second update should short-circuit as up-to-date${detail}`,
     );
-    // The payload is still materialized after the no-op run.
     assert.ok(
       fs.existsSync(path.join(dir, KNOWN_PAYLOAD_FILE)),
       `${KNOWN_PAYLOAD_FILE} must remain materialized after a no-op update${detail}`,

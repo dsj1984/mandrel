@@ -1,13 +1,3 @@
-/**
- * tests/scripts/single-story-init-seed-provision.test.js — Story #5685
- *
- * `single-story-init.js` left the coverage exclusion list, so its exported
- * guards and git-mutating seams are driven here directly: the Story
- * deliverability guard, the missing-dependency refusal, the idempotent
- * `story-<id>` seed, and provisioning in both single-tree and worktree mode —
- * against a throwaway real repository.
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';

@@ -1,6 +1,3 @@
-// tests/review-depth.test.js
-//
-// Unit tier (Story #3938, re-based on a derived signal by Story #4542):
 // `review-depth.js` owns two pieces of pure control flow —
 //
 //   - `deriveChangeLevel` turns an observable changed-file set into a level by
@@ -33,7 +30,6 @@ import {
 
 const { softFiles, hardFiles } = DEFAULT_DIFF_WIDTH;
 
-/** A stand-in manifest: one sensitive class, one glob. */
 const RULES = {
   sensitivePaths: {
     security: { filePatterns: ['**/auth/**'] },
@@ -244,7 +240,6 @@ describe('resolveDepth — custom diffWidth override', () => {
       resolveDepth({ derivedLevel: 'low', changedFileCount: 20 }),
       'standard',
     );
-    // Caller retunes hardFiles down to 5 → the same diff is now wide → deep.
     assert.equal(
       resolveDepth({
         derivedLevel: 'low',
@@ -261,7 +256,6 @@ describe('resolveDepth — custom diffWidth override', () => {
       resolveDepth({ derivedLevel: 'low', changedFileCount: 18 }),
       'standard',
     );
-    // Caller retunes softFiles up to 25 → 18 now counts as small → light.
     assert.equal(
       resolveDepth({
         derivedLevel: 'low',
@@ -341,8 +335,6 @@ describe('.agentrc.json validation of delivery.codeReview.effortByDepth', () => 
     assert.equal(validate(agentrc({ deep: 'extreme' })), false);
   });
 });
-
-// --- Exhaustive first-pass directive ---------------------------------------
 
 const EXHAUSTIVE_DIRECTIVE = renderExhaustiveDirective(true);
 

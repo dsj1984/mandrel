@@ -1,20 +1,13 @@
 /**
- * tests/providers/github-surface-parity.test.js
+ * Surface-parity test for the thin-composer GitHubProvider.
  *
- * Surface-parity test for the thin-composer GitHubProvider (Story #2462 /
- * Task #2481).
- *
- * The split moves every cross-cutting concern into a sibling gateway under
- * `.agents/scripts/providers/github/`. This test asserts:
+ * This test asserts:
  *
  *   1. Every async/sync method declared on `ITicketingProvider` is present
- *      on `GitHubProvider` (no method got accidentally renamed or dropped
- *      during the split).
+ *      on `GitHubProvider`.
  *   2. The thin composer delegates each one to a concrete gateway — i.e.
  *      a fixture-stubbed gateway return value is returned verbatim by the
- *      provider's method. This is the parity invariant: external callers
- *      see the same call shape whether the body lived in `github.js` (pre-
- *      split) or on a gateway (post-split).
+ *      provider's method.
  */
 
 import { strict as assert } from 'node:assert';
@@ -22,10 +15,6 @@ import { describe, it } from 'node:test';
 import { ITicketingProvider } from '../../.agents/scripts/lib/ITicketingProvider.js';
 import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
 
-/**
- * Build a provider with every gateway stubbed so we can assert the
- * delegation surface without spinning up a real `gh-exec` facade.
- */
 function buildProvider() {
   const provider = new GitHubProvider(
     { owner: 'octo', repo: 'demo', projectNumber: 1, projectOwner: 'octo' },
@@ -85,10 +74,6 @@ function buildProvider() {
   return provider;
 }
 
-/**
- * Methods declared on ITicketingProvider that the parity contract requires
- * GitHubProvider to expose. Sourced from the interface's prototype.
- */
 const REQUIRED_INTERFACE_METHODS = Object.getOwnPropertyNames(
   ITicketingProvider.prototype,
 ).filter((name) => name !== 'constructor');
@@ -116,7 +101,6 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
     // stubbed gateway. Together these cover the ITicketingProvider surface
     // plus the underscore-prefixed accessors external tests reach for.
     const cases = [
-      // tickets
       ['getTicket', [1], 'tickets.getTicket'],
       ['getTickets', [1], 'tickets.getTickets'],
       ['getTicketDependencies', [1], 'tickets.getTicketDependencies'],
@@ -127,10 +111,8 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       // while the older name is being retired.
       ['getNativeSubIssues', ['NODE', 1], 'subIssues.getNativeSubIssues'],
       ['_getNativeSubIssues', ['NODE', 1], 'subIssues.getNativeSubIssues'],
-      // declared reads (Story #5280)
       ['listTicketsByLabel', [{}], 'issues.listTicketsByLabel'],
       ['getParentIssue', [1], 'issues.getParentIssue'],
-      // comments
       ['getTicketComments', [1], 'comments.getTicketComments'],
       [
         'getRepoCommentsSince',
@@ -139,24 +121,19 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
       ],
       ['deleteComment', [1], 'comments.deleteComment'],
       ['postComment', [1, {}], 'comments.postComment'],
-      // labels
       ['ensureLabels', [[]], 'labels.ensureLabels'],
       ['_reconcileLabelsPresence', [[]], 'labels._reconcileLabelsPresence'],
-      // branch-protection
       ['getBranchProtection', ['main'], 'branchProtection.getBranchProtection'],
       [
         'setBranchProtection',
         ['main', {}],
         'branchProtection.setBranchProtection',
       ],
-      // merge-methods
       ['getMergeMethods', [], 'mergeMethods.getMergeMethods'],
       ['setMergeMethods', [{}], 'mergeMethods.setMergeMethods'],
-      // project-board
       ['resolveOrCreateProject', [{}], 'projectBoard.resolveOrCreateProject'],
       ['ensureStatusField', [[]], 'projectBoard.ensureStatusField'],
       ['ensureProjectFields', [[]], 'projectBoard.ensureProjectFields'],
-      // issues
       ['graphql', ['query {}'], 'issues.ghGraphql'],
       ['listIssuesByLabel', [{}], 'issues.listIssuesByLabel'],
       ['getEpic', [1], 'issues.getEpic'],

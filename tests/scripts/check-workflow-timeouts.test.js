@@ -1,7 +1,3 @@
-// tests/scripts/check-workflow-timeouts.test.js
-//
-// Story #4936 — the check that would have caught an unbounded CI job.
-//
 // Every job in this repository inherited GitHub's 360-minute default because
 // no workflow file set `timeout-minutes`. The cost was measured, not
 // hypothetical: a deadlocked `Windows Smoke` job burned 44 minutes of a
@@ -28,7 +24,6 @@ import {
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 
-/** Collect stdout writes so a CLI run can be asserted without a real tty. */
 function captureStream() {
   const chunks = [];
   return { write: (s) => chunks.push(s), text: () => chunks.join('') };

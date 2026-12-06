@@ -5,24 +5,6 @@ import { test } from 'node:test';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { resolveWorkflowClosures } from '../../.agents/scripts/lib/workflow-closure.js';
 
-/**
- * Unit coverage for the workflow read-tier closure resolver (Story #4752).
- *
- * Drives `resolveWorkflowClosures` against tmpdir fixtures: entry-point
- * selection, the optional source-side `mandatoryReads:` marker in both YAML
- * shapes, the mandatory/on-demand partition, the two loud failure modes
- * (unresolvable mandatory entry, mandatory cycle), and the cycle-tolerant
- * reachable walk.
- */
-
-// ---------------------------------------------------------------------------
-// Fixture helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Materialize a fixture repo under a fresh tmpdir. `files` maps repo-relative
- * paths to string contents. Returns the absolute root.
- */
 function makeRepo(files) {
   const root = makeTempDir('wf-closure-');
   for (const [rel, body] of Object.entries(files)) {
@@ -33,17 +15,12 @@ function makeRepo(files) {
   return root;
 }
 
-/** Frontmatter block carrying an optional `mandatoryReads` line. */
 function frontmatter(mandatoryReads) {
   const line = mandatoryReads ? `${mandatoryReads}\n` : '';
   return `---\ndescription: fixture\n${line}---\n\n`;
 }
 
 const paths = (entries) => entries.map((e) => e.path);
-
-// ---------------------------------------------------------------------------
-// Entry-point selection
-// ---------------------------------------------------------------------------
 
 test('every top-level workflow is an entry point; plain helpers are not', () => {
   const root = makeRepo({
@@ -72,10 +49,6 @@ test('a helper whose H1 declares its own slash command is an entry point, an app
     '.agents/workflows/mandrel-deliver.md',
   ]);
 });
-
-// ---------------------------------------------------------------------------
-// mandatoryReads marker
-// ---------------------------------------------------------------------------
 
 test('an absent mandatoryReads key is not an error — the closure is the entry point alone', () => {
   const root = makeRepo({
@@ -141,10 +114,6 @@ test('every reachable link not named in mandatoryReads is classified on-demand',
   );
 });
 
-// ---------------------------------------------------------------------------
-// Loud failure modes
-// ---------------------------------------------------------------------------
-
 test('a mandatoryReads entry naming a missing file throws, naming the workflow and the path', () => {
   const root = makeRepo({
     '.agents/workflows/mandrel-deliver.md': `${frontmatter('mandatoryReads: [helpers/gone.md]')}# /mandrel-deliver\n`,
@@ -183,10 +152,6 @@ test('a cycle among mandatoryReads edges throws, naming the cycle', () => {
     },
   );
 });
-
-// ---------------------------------------------------------------------------
-// Reachable walk
-// ---------------------------------------------------------------------------
 
 test('a cycle in the prose link graph terminates and counts each file exactly once', () => {
   const root = makeRepo({

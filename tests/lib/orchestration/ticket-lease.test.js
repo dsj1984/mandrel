@@ -7,15 +7,6 @@ import {
   releaseLease,
 } from '../../../.agents/scripts/lib/orchestration/ticket-lease.js';
 
-// ---------------------------------------------------------------------------
-// Fake ticketing provider — records the assignees writes so unit tests can
-// assert the side effect without a real GitHub round-trip (testing-standards
-// § Unit: mock all I/O).
-// ---------------------------------------------------------------------------
-
-/**
- * @param {string[]} initialAssignees
- */
 function makeProvider(initialAssignees = []) {
   const state = { assignees: [...initialAssignees] };
   const updateCalls = [];
@@ -28,7 +19,6 @@ function makeProvider(initialAssignees = []) {
     async updateTicket(id, mutations) {
       updateCalls.push({ id, mutations });
       if (Array.isArray(mutations?.addAssignees)) {
-        // Additive: append logins not already present (Story #5112).
         for (const login of mutations.addAssignees) {
           if (!state.assignees.includes(login)) state.assignees.push(login);
         }
@@ -72,7 +62,6 @@ describe('ticket-lease — currentOwner', () => {
 });
 
 describe('ticket-lease — acquireLease', () => {
-  // AC1: assigns an unassigned ticket to the operator and returns acquired:true
   it('claims an unassigned ticket and writes the operator to assignees', async () => {
     const provider = makeProvider([]);
 
@@ -87,7 +76,7 @@ describe('ticket-lease — acquireLease', () => {
     assert.equal(result.previousOwner, null);
     assert.equal(result.reason, 'unclaimed');
     // assert the assignees write happened — additively, so a simultaneous
-    // claimer is joined rather than evicted (Story #5112).
+    // claimer is joined rather than evicted.
     assert.equal(provider.updateCalls.length, 1);
     assert.deepEqual(provider.updateCalls[0].mutations, {
       addAssignees: ['alice'],
@@ -109,7 +98,6 @@ describe('ticket-lease — acquireLease', () => {
     assert.equal(provider.updateCalls.length, 0);
   });
 
-  // AC2: returns acquired:false with the foreign owner for any foreign claim
   it('refuses a foreign claim and reports the foreign owner', async () => {
     const provider = makeProvider(['bob']);
 
@@ -126,10 +114,10 @@ describe('ticket-lease — acquireLease', () => {
     assert.deepEqual(provider.state.assignees, ['bob']);
   });
 
-  // Story #5006 — there is no longer a staleness escape hatch. A foreign
-  // claim refuses on its own, with no clock, heartbeat or TTL consulted: the
-  // ONLY way past it is `--steal`. A caller that still passes the retired
-  // options must not get the old reclaim behaviour back by accident.
+  // A foreign claim refuses on its own, with no clock, heartbeat or TTL
+  // consulted: the ONLY way past it is `--steal`. A caller that still passes
+  // the retired options must not get the old reclaim behaviour back by
+  // accident.
   it('refuses a foreign claim even when retired TTL/heartbeat options are supplied', async () => {
     const provider = makeProvider(['bob']);
 
@@ -149,7 +137,6 @@ describe('ticket-lease — acquireLease', () => {
     assert.deepEqual(provider.state.assignees, ['bob']);
   });
 
-  // AC4: steal:true transfers ownership from a foreign claim
   it('steals a foreign claim when steal:true is set', async () => {
     const provider = makeProvider(['bob']);
 
@@ -171,7 +158,7 @@ describe('ticket-lease — acquireLease', () => {
     assert.deepEqual(provider.state.assignees, ['alice']);
   });
 
-  // Story #3513 — `steal:true` only changes the outcome for a foreign claim
+  // `steal:true` only changes the outcome for a foreign claim
   // (it forces the transfer that would otherwise be refused). For every
   // non-foreign starting state it is inert: the same path runs as without
   // the flag, and `reason` is NOT `stolen`.
@@ -204,7 +191,6 @@ describe('ticket-lease — acquireLease', () => {
 
     assert.equal(result.acquired, true);
     assert.equal(result.reason, 'already-held');
-    // steal must not force a redundant assignee write on a self-held claim
     assert.equal(provider.updateCalls.length, 0);
     assert.deepEqual(provider.state.assignees, ['alice']);
   });
@@ -335,8 +321,6 @@ describe('ticket-lease — operator silently dropped by GitHub (not-assignable)'
    * GitHub's add-assignees endpoint ignores a login it cannot assign (an
    * Organization, a team, no repo access) and still answers 2xx — so the
    * write "succeeds" and the verify re-read comes back without the operator.
-   *
-   * @param {string[]} initialAssignees
    */
   function droppingProvider(initialAssignees = []) {
     const state = { assignees: [...initialAssignees] };
@@ -499,7 +483,6 @@ describe('ticket-lease — login comparison is case-insensitive', () => {
 });
 
 describe('ticket-lease — releaseLease', () => {
-  // AC5: clears the assignment when the operator still holds it
   it('clears the assignment when the operator still holds the lease', async () => {
     const provider = makeProvider(['alice']);
 
@@ -516,7 +499,6 @@ describe('ticket-lease — releaseLease', () => {
     assert.deepEqual(provider.state.assignees, []);
   });
 
-  // AC5: no-op when the ticket was reassigned away from the operator
   it('is a no-op when the ticket was reassigned to someone else', async () => {
     const provider = makeProvider(['bob']);
 
@@ -530,7 +512,6 @@ describe('ticket-lease — releaseLease', () => {
     assert.equal(result.owner, 'bob');
     assert.equal(result.reason, 'not-held');
     assert.equal(provider.updateCalls.length, 0);
-    // bob's claim survives the stale release
     assert.deepEqual(provider.state.assignees, ['bob']);
   });
 

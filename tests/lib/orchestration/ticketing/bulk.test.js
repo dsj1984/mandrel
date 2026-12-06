@@ -1,10 +1,3 @@
-/**
- * Story #1848 — Sibling test for the extracted `ticketing/bulk`
- * sub-module. Exercises the cascade surface directly so the
- * verb-family split is contractually pinned independent of the
- * facade re-export.
- */
-
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import { parseBlocks } from '../../../../.agents/scripts/lib/dependency-parser.js';
@@ -104,13 +97,11 @@ describe('ticketing/bulk — cascadeParentState DONE delegation happy path', () 
     const result = await cascadeParentState(mock, 2);
     assert.deepEqual(result.cascadedTo, [1]);
     assert.deepEqual(result.failed, []);
-    // Parent label flipped.
     assert.equal(
       mock.tickets[1].labels.includes(STATE_LABELS.DONE),
       true,
       'parent should be agent::done',
     );
-    // A progress comment was posted on the parent.
     const progress = mock.comments.find(
       (c) => c.id === 1 && c.payload.type === 'progress',
     );
@@ -248,7 +239,7 @@ describe('ticketing/bulk — deriveParentState (Story #2676)', () => {
     assert.equal(deriveParentState(siblings), null);
   });
 
-  // Story #5255 — a closed child's `agent::*` label records the state it
+  // a closed child's `agent::*` label records the state it
   // stopped in, not outstanding work, and nothing clears it on the way out.
   it("ignores a closed child's stale agent::blocked (Story #5255)", () => {
     const siblings = [
@@ -431,8 +422,6 @@ describe('ticketing/bulk — cascadeParentState (Story #2676)', () => {
     mock.tickets[1].labels = ['agent::executing', 'type::task'];
     const prevUpdates = mock.updates.length;
     const result = await cascadeParentState(mock, 1);
-    // No label mutations on either parent — the idempotency guard skipped
-    // both transitions.
     const labelUpdates = mock.updates
       .slice(prevUpdates)
       .filter(
@@ -456,7 +445,7 @@ describe('ticketing/bulk — cascadeParentState (Story #2676)', () => {
 });
 
 /**
- * Story #3097 (Wave-0 additive, Epic #3078 Strategy B) — Storyless
+ * Storyless
  * cascade fixtures. In 2-tier mode (run parent → Story, no Task
  * children) a Story that flips to `agent::done` must still cascade
  * upward without throwing when `getSubTickets(storyId)` returns the
@@ -501,7 +490,6 @@ class StorylessHierarchyMock extends ITicketingProvider {
       30: { blocks: [300], blockedBy: [3] },
       300: { blocks: [], blockedBy: [30] },
     };
-    // The load-bearing Storyless invariant: Story #3 has zero children.
     this.subTickets = {
       3: [],
       30: [this.tickets[3]],
@@ -548,7 +536,6 @@ describe('ticketing/bulk — Storyless cascades (Story #3097)', () => {
 
   it('cascadeParentState on a Storyless Story propagates done up to the Feature', async () => {
     const mock = new StorylessHierarchyMock();
-    // Story #3 is already agent::done with no Task children — propagate.
     const result = await cascadeParentState(mock, 3);
     assert.equal(
       mock.tickets[30].labels.includes(STATE_LABELS.DONE),
@@ -560,9 +547,6 @@ describe('ticketing/bulk — Storyless cascades (Story #3097)', () => {
   });
 
   it('deriveParentState on an empty children array is a no-op (Storyless leaf)', async () => {
-    // Direct check: a Storyless Story has no Task children, so deriving
-    // the Story's own derived-state from `getSubTickets(storyId)` (= [])
-    // must return null and NOT throw.
     assert.equal(deriveParentState([]), null);
   });
 });

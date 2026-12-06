@@ -1,15 +1,3 @@
-/**
- * Unit tests for `ultrareview.js` — Story #2871.
- *
- * Verifies the manual-prompt provider contract:
- *   - `renderPrompt()` returns `{ message }` with the canonical
- *     suggestion text rendered against the live scope/baseRef/headRef.
- *   - The adapter NEVER throws under any host (manual-prompt
- *     providers MUST be host-agnostic by AC-5).
- *   - The exported template is a stable string so doc tooling can
- *     lift it without spawning a fake review.
- */
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

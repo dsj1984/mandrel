@@ -1,5 +1,5 @@
 /**
- * Story #5784 — a label transition reports its Projects v2 Status outcome.
+ * a label transition reports its Projects v2 Status outcome.
  *
  * `transitionTicketState` resolves to `{ boardSync }` and emits one warn line
  * for every sync that did not happen, naming the ticket, the target label,
@@ -13,7 +13,6 @@ import { describe, it } from 'node:test';
 import { Logger } from '../../../.agents/scripts/lib/Logger.js';
 import { transitionTicketState } from '../../../.agents/scripts/lib/orchestration/ticketing/transition.js';
 
-/** Records label writes; reads return a bare open ticket. */
 function makeProvider() {
   const updates = [];
   return {
@@ -27,7 +26,6 @@ function makeProvider() {
   };
 }
 
-/** A ColumnSync stand-in that returns, or throws, a fixed outcome. */
 function columnSyncReturning(outcome) {
   return () => ({
     sync: async () => {

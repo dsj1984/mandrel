@@ -1,4 +1,3 @@
-// tests/lifecycle/schema-registry.test.js
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -23,18 +22,9 @@ const SCHEMA_DIR = path.resolve(
  * `.agents/schemas/lifecycle/`.
  *
  * **A schema earns its place only while code emits it** — the rule
- * `docs/LIFECYCLE.md` states and Story #4545 applied when it pruned the
- * `epic.*` / `acceptance.reconcile.*` families. Story #5024 applied it to the
- * rest: retiring the lifecycle bus left `appendLedgerEvent` (a bare
- * `appendFileSync` from the `single-story-close` flow) as the only producer of
- * any lifecycle record, and it writes exactly these two events. Fifteen
- * schemas whose emitters had gone with the Epic-orchestration stratum went
- * with the bus.
+ * `docs/LIFECYCLE.md` states.
  *
- * This list is checked in BOTH directions below. The one-way version pinned
- * the dead schemas in place: it asserted every listed event had a file while
- * its own comment claimed "every event here has a live emitter" — a claim
- * nothing verified, and false for 15 of 17 by the time #5024 measured it. An
+ * This list is checked in BOTH directions below. An
  * orphan schema file now fails too, so a deleted emitter cannot leave its
  * schema behind.
  *
@@ -63,8 +53,7 @@ describe('lifecycle/schema-registry', () => {
   });
 
   it('ships no schema file for an event nobody emits', () => {
-    // The direction the one-way assertion missed: a schema whose emitter was
-    // deleted used to sit here reading green forever. `ledger-record` is the
+    // `ledger-record` is the
     // envelope, not an event, so it is the one permitted extra.
     const allowed = new Set([...REQUIRED_EVENTS, 'ledger-record']);
     const orphans = readdirSync(SCHEMA_DIR)

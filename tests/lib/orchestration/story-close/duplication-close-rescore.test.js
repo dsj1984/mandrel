@@ -1,6 +1,4 @@
-// tests/lib/orchestration/story-close/duplication-close-rescore.test.js
-//
-// Story #5626 — close re-scores the duplication rows of the files a Story
+// close re-scores the duplication rows of the files a Story
 // changed and commits them UNTAGGED, so the head-vs-base duplication compare
 // fails on a real rise instead of reading the same stale row on both sides.
 // The AC-1 test drives a real git repo end to end through the ack phase;
@@ -228,7 +226,6 @@ describe('runDuplicationCloseRescore — commitlint body bound (Story #5859)', (
   });
 });
 
-/** A git stub answering the questions the step asks. */
 function gitStub({
   branch = 'story-7',
   dirty = '',

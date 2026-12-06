@@ -1,14 +1,5 @@
-// tests/check-baselines-base-read-failure.test.js
-//
-// Story #4914 — check-baselines must not silently disable its compare arm
+// check-baselines must not silently disable its compare arm
 // when the base baseline cannot be read.
-//
-// The pre-fix behaviour: `readBaseBaselinePayload` wrapped the git read in a
-// bare `catch { return null }`, so ANY hard read failure (the observed one
-// being an ENOBUFS kill on a baseline larger than spawnSync's 1 MB default)
-// collapsed to "no base baseline". The whole head-vs-base arm — regressions
-// AND additions — then reported empty while the floors arm kept the run at
-// exit 0. The gate looked green because it had stopped looking.
 //
 // Invariants pinned here:
 //   - A hard base-read failure fails CLOSED as EXIT_CONFIG (3), never as a
@@ -44,7 +35,6 @@ function miEnvelope(rows) {
   };
 }
 
-/** Temp project root with one diff-scoped maintainability gate. */
 function setupTmpRepo() {
   const root = makeTempDir('check-baselines-base-read-');
   mkdirSync(path.join(root, 'baselines'), { recursive: true });
@@ -193,9 +183,6 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
     assert.match(res.stdout, /could not read the base baseline/);
   });
 
-  // AC-6 — the pre-fix scenario stated as its own assertion: the exact shape
-  // that used to come back (a clean report, empty compare, exit 0) must now
-  // be unreachable for this input.
   it('never reports an empty compare at exit 0 when the base read failed', async () => {
     installEnobufsStub();
     let resolved = null;
@@ -277,7 +264,6 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
     assert.equal(thrown.baseRef, 'main');
   });
 
-  // AC-7 — a normal run that DID read its base says so on the gate report.
   it('reports baseRead: true on a gate whose base baseline was read', async () => {
     installHealthyStub([{ path: 'src/a.js', mi: 80 }]);
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });

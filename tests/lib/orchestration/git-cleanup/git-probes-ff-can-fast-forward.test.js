@@ -1,4 +1,3 @@
-// tests/lib/orchestration/git-cleanup/git-probes-ff-can-fast-forward.test.js
 /**
  * Unit tests for the fast-forward probe bundle's `canFastForward`.
  *
@@ -7,10 +6,6 @@
  * would fast-forward over local commits, so each of its four outcomes is
  * pinned here against an injected spawn (testing-standards § Unit) — no real
  * git process is started.
- *
- * It previously had no test of its own and was covered only incidentally by
- * the suite of an unrelated module that Story #5114 deleted; this file makes
- * that coverage explicit rather than borrowed.
  */
 
 import assert from 'node:assert/strict';

@@ -1,8 +1,6 @@
-// tests/contract/config-migration-compat.test.js
 /**
- * Story #3504 — cross-version config-compatibility contract test for the
- * version-keyed migration runner (`lib/migrations/index.js`, landed via
- * #3501). Proves roadmap Finding 18 (remainder): an older-version
+ * Cross-version config-compatibility contract test for the
+ * version-keyed migration runner (`lib/migrations/index.js`): an older-version
  * `.agentrc.json` migrates cleanly to the *current* agentrc JSON Schema.
  *
  * This is a contract-tier test: it asserts the *shape* of a config crossing
@@ -11,9 +9,7 @@
  * conformance is a contract-tier concern, so the assertions live here rather
  * than in the unit suite alongside the runner.
  *
- * The runner's `migrations` registry currently ships **empty** (v2.0.0 did
- * not register a config migration step; consumers re-sync `.agents/` and
- * re-seed `.agentrc.json`). To exercise the cross-version machinery
+ * To exercise the cross-version machinery
  * end-to-end against a real schema target, the test injects *fixture*
  * migration steps via the runner's documented `registry` seam. The fixture
  * steps transform the older config into a shape the current schema accepts:
@@ -22,13 +18,6 @@
  *      now requires (older configs predate it).
  *   2. `1.40.0` — drop the legacy top-level `legacyTooling` block the current
  *      root schema rejects (`additionalProperties: false`).
- *
- * Coverage (Story #3504 AC):
- *   - Loads an older-version config fixture, runs runMigrations across the
- *     version range, and asserts the result validates against the current
- *     agentrc schema.
- *   - Asserts a second runMigrations pass is a no-op (idempotency) over the
- *     migrated config.
  */
 
 import assert from 'node:assert/strict';
@@ -60,7 +49,6 @@ const AGENTRC_SCHEMA = path.join(
 const FROM_VERSION = '1.20.0';
 const TO_VERSION = '1.43.0';
 
-/** Read + parse a JSON file fresh (no shared mutable reference between tests). */
 function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
@@ -93,7 +81,6 @@ function fixtureMigrations() {
   ];
 }
 
-/** Compile a validator for the full agentrc root schema (draft 2020-12). */
 function compileAgentRcValidator() {
   const schema = readJson(AGENTRC_SCHEMA);
   const ajv = createAjv2020({ allErrors: true, strict: false });
@@ -139,7 +126,6 @@ describe('config migration cross-version compatibility (Story #3504)', () => {
       )}`,
     );
 
-    // Spot-check the transformations actually happened.
     assert.equal(ctx.project.paths.tempRoot, 'temp');
     assert.equal(ctx.legacyTooling, undefined);
   });
@@ -171,7 +157,6 @@ describe('config migration cross-version compatibility (Story #3504)', () => {
     );
     assert.equal(secondLog.length, 0, 'no migrated log line on a no-op pass');
 
-    // The migrated config still validates after the idempotent second pass.
     const validate = compileAgentRcValidator();
     assert.ok(
       validate(ctx),

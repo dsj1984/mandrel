@@ -1,7 +1,3 @@
-/**
- * Story #3388 — `.agentrc.local.json` override layer in config-resolver.
- */
-
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { beforeEach, describe, it } from 'node:test';

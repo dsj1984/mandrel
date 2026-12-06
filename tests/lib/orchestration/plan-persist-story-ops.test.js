@@ -1,7 +1,3 @@
-/**
- * Unit tests for v2 Stage 3 flat Story ops (plan-persist/story-ops.js).
- */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseBlockedBy } from '../../../.agents/scripts/lib/dependency-parser.js';
@@ -51,13 +47,6 @@ function storyTicket(slug, overrides = {}) {
     ...overrides,
   };
 }
-
-// Story #4692 reintroduced planRunLabel / PLAN_RUN_LABEL_PREFIX /
-// normalizePlanRunId (retired by Story #4540) as a metadata-only grouping
-// axis, with the id now DETERMINISTIC over the authored artifacts
-// (derivePlanRunId hashes the sorted per-Story plan fingerprints) instead of
-// random, so a resumed persist reuses the identical label. The
-// createStoryIssues tests below assert the label's presence and stability.
 
 describe('normalizeStoryTicket — supersedes (Story #4535)', () => {
   it('normalizes a top-level supersedes[] onto the Story', () => {
@@ -174,11 +163,6 @@ describe('assemblePlanStories', () => {
     assert.match(stories[0].body, /## Goal/);
   });
 
-  // Story #5332: assembly no longer refuses a shared acceptance criterion.
-  // The check only ever caught byte-identical text across siblings — a shape
-  // model output does not produce — and the split gate is now the
-  // dispatcher's own collision predicate, armed in `run-plan-persist.js`
-  // ahead of the first `createIssue`.
   it('does not refuse a duplicated acceptance criterion across siblings', () => {
     const { stories } = assemblePlanStories([
       storyTicket('a', { bodyFields: { acceptance: ['shared criterion'] } }),
@@ -208,12 +192,12 @@ describe('assemblePlanStories', () => {
 
 describe('createStoryIssues', () => {
   it('creates issues with type::story plus exactly one plan-run cohort label and NO agent::ready, even when N>1', async () => {
-    // Story #4692: every Story a persist run creates carries the cohort's
+    // every Story a persist run creates carries the cohort's
     // `plan-run::<id>` grouping label — metadata only, never a delivery
     // input. Ordering still lives in the blocked-by footers asserted in the
     // next test.
     //
-    // Story #4541: agent::ready is no longer part of the creating POST.
+    // agent::ready is no longer part of the creating POST.
     // `markStoriesReady` applies it as the terminal step of persist, once
     // every checkpoint is on the ticket — so a Story labelled ready always
     // has its risk envelope.
@@ -353,12 +337,9 @@ describe('createStoryIssues', () => {
   });
 
   it("sends the cohort label description within GitHub's length cap", async () => {
-    // Story #5201: the cohort description was 108 characters, so `gh label
-    // create` answered HTTP 422 `description is too long` and the cohort
-    // label was never once created. Asserted through the defs the gateway
+    // Asserted through the defs the gateway
     // actually receives, so a future edit to the literal is caught here
-    // rather than at persist time. The `route::lite` label that used to be
-    // ensured alongside went with Story #5312.
+    // rather than at persist time.
     const defs = [];
     const provider = {
       ensureLabels: async (given) => {
@@ -477,9 +458,6 @@ describe('createStoryIssues', () => {
   });
 
   it('rejects unknown dependencies in assembly, before a provider exists at all', () => {
-    // Story #5361 moved the dependency sort into assembly so the run derives
-    // one primary Story. The refusal moved with it — earlier than the first
-    // create, which is where the write-free pass can see it.
     assert.throws(
       () =>
         assemblePlanStories([
@@ -492,7 +470,7 @@ describe('createStoryIssues', () => {
 
 /**
  * Build a provider fake that speaks the `getDependencyWriteContext` interface
- * (Story #4544) and records both the created-issue payloads and the raw
+ * and records both the created-issue payloads and the raw
  * dependencies-API traffic.
  *
  * `createIssue` hands back ids from 201 upward in call order, and `getTicket`
@@ -539,7 +517,6 @@ function makeMirrorProvider({
   };
 }
 
-/** A two-Story plan carrying exactly one edge: consumer depends on migration. */
 function orderedPair() {
   return assemblePlanStories([
     storyTicket('consumer', { depends_on: ['migration'] }),
@@ -721,9 +698,7 @@ describe('audit dedup provenance carry (Story #4877, AC-5)', () => {
 
   it('assembly carries the seed footers into the persisted body', () => {
     // This is the wiring assertion, not a unit test of the helper: it proves the
-    // carry is REACHED on the real assembly path. `carryProvenanceFooters` was
-    // exactly the shape of seam this Story teaches the lenses to hunt — built,
-    // unit-tested, and dead if nothing called it.
+    // carry is REACHED on the real assembly path.
     const { stories } = assemblePlanStories([ticket], {
       provenanceSource: auditSeed,
     });
@@ -966,10 +941,7 @@ describe('per-Story provenance attribution (Story #5045, AC-1)', () => {
 describe('conflict analysis sees the persisted artifact (Story #5045, AC-3)', () => {
   // `validateTickets` runs over the raw `stories.json` payload; the passes are
   // re-run over the assembled, footer-stamped bodies — the artifact persist
-  // actually posts — so what validation judged is what landed. Story #5332
-  // retired the two substring-match advisories whose inertness on the raw
-  // payload originally motivated the re-run, leaving `shared-editor` as the
-  // one conflict kind the invariant is pinned on.
+  // actually posts — so what validation judged is what landed.
   const producer = {
     slug: 'produce-the-fixture',
     type: 'story',
@@ -1069,8 +1041,7 @@ describe('conflict analysis sees the persisted artifact (Story #5045, AC-3)', ()
 });
 
 /**
- * The persist-side guard for the provenance carry (Story #4935, restored by
- * Story #5056).
+ * The persist-side guard for the provenance carry.
  *
  * Every assertion here reads `provider.createPayloads[N].body` — the body
  * `createIssue` is actually called with — and never `stories[N].body`. That
@@ -1079,8 +1050,7 @@ describe('conflict analysis sees the persisted artifact (Story #5045, AC-3)', ()
  * Story with a non-empty `depends_on`, whose posted body
  * `renderStoryBodyForCreate` re-serializes from that object, can lose the
  * provenance while every assembly-level assertion in the two suites above
- * stays green. That is exactly how the #4939 fix was reverted by #4956 hours
- * later and stayed reverted for three weeks: the persist path had no witness.
+ * stays green.
  */
 describe('the dependent path re-carries the provenance (Story #4935/#5056)', () => {
   const SHA_ROOT = '1'.repeat(40);
@@ -1152,8 +1122,6 @@ describe('the dependent path re-carries the provenance (Story #4935/#5056)', () 
   }
 
   it('AC-1: the body POSTed for a dependent Story carries both footers', async () => {
-    // Fails against the pre-#5056 implementation: the dependency branch
-    // rebuilds the body from `story.bodyObject`, which never held the footers.
     const { posted } = await persist([dependentTicket, rootTicket]);
     const body = posted.get('Build on the foundation');
 
@@ -1283,11 +1251,8 @@ describe('the dependent path re-carries the provenance (Story #4935/#5056)', () 
 describe('createStoryIssues — the createIssue retry probe (Story #5112)', () => {
   // The probe handed to `provider.createIssue` as `findExisting` is the
   // content-keyed lookup that lets a retry after a lost response adopt the
-  // issue attempt 1 already filed, instead of creating a twin. It was shipped
-  // with no coverage at all, which is what put it at the top of the CRAP
-  // rollup; these cases exercise every arm the caller can reach.
+  // issue attempt 1 already filed, instead of creating a twin.
 
-  /** Run one create and hand back the probe plus the body that was POSTed. */
   async function captureProbe(provider) {
     let probe = null;
     let postedBody = null;

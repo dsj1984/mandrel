@@ -14,10 +14,6 @@ import {
  *      never the real env-var value.
  */
 
-/**
- * Build a spy probe set so tests can assert call counts and the per-key
- * routing.
- */
 function makeSpyProbes(overrides = {}) {
   const calls = { git: [], fs: [], env: [] };
   return {
@@ -80,24 +76,17 @@ describe('assembleState', () => {
     // git probe was called for: headRef (1), localBranches (1),
     // coreBare (1) = 3 total.
     assert.equal(calls.git.length, 3);
-    // fs probe was called for .worktrees only (1)
     assert.equal(calls.fs.length, 1);
-    // env probe was called for GITHUB_TOKEN only (1)
     assert.deepEqual(calls.env, ['GITHUB_TOKEN']);
   });
 
   it('returns the same memoized object for the same scope+cwd (default probes)', () => {
-    // Default-probe path memoizes. Two calls return the same frozen object.
     const a = assembleState({ scope: 'retro', cwd: '/repo-mem' });
     const b = assembleState({ scope: 'retro', cwd: '/repo-mem' });
     assert.strictEqual(a, b);
   });
 
   it('does not re-run probes on a cached scope+cwd (probe spy proves it)', () => {
-    // First call with spies — never cached (spy path is the test-injection
-    // contract). Second call with the SAME cwd+scope and default probes
-    // populates the cache; a third call with default probes must hit the
-    // cache and not invoke anything.
     const seen = { calls: 0 };
     const probes = {
       git: () => {
@@ -113,7 +102,6 @@ describe('assembleState', () => {
         return 'missing';
       },
     };
-    // Spy probes are not memoized — each call probes afresh.
     assembleState({ scope: 'retro', cwd: '/repo-spy', probes });
     const firstCount = seen.calls;
     assembleState({ scope: 'retro', cwd: '/repo-spy', probes });
@@ -124,9 +112,6 @@ describe('assembleState', () => {
   });
 
   it('memoizes the default-probe path so repeated default calls reuse state', () => {
-    // The contract: when no probes are injected, the result is cached. We
-    // assert identity equality on the returned object, which is the
-    // proof-of-cache.
     const first = assembleState({
       scope: 'diagnose',
       cwd: '/repo-default',
@@ -139,13 +124,9 @@ describe('assembleState', () => {
   });
 
   it('never returns or logs the value of process.env.GITHUB_TOKEN', () => {
-    // Inject a known sentinel value through the env probe contract; the
-    // probe defaults to converting to 'set' / 'missing'. The state must
-    // contain only that reduced string — never the sentinel.
     const SECRET = 'ghp_TEST_SECRET_TOKEN_DO_NOT_EXPOSE_xxxxxxxxxx';
     const { probes } = makeSpyProbes({
       env: (name) => {
-        // Simulate the default probe's reduction: presence only.
         return name === 'GITHUB_TOKEN' ? 'set' : 'missing';
       },
     });

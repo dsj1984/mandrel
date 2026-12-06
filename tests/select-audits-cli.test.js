@@ -41,7 +41,7 @@ test('selectAudits: keyword matching against ticket title/body still selects the
     () => ({ status: 0, stdout: '', stderr: '' }),
   );
 
-  // `audit-accessibility` declares `target: "web"` (#4634), so it only clears
+  // `audit-accessibility` declares `target: "web"`, so it only clears
   // selection on a project that has a web surface. This test pins the KEYWORD
   // mechanism, so it states the web-target premise explicitly rather than
   // depending on the host repo's own (non-web) shape.
@@ -72,8 +72,7 @@ test('selectAudits: keyword matching against ticket title/body still selects the
 });
 
 test('selectAudits: glob filePattern from audit-rules.json selects an audit on a matching changed file', async () => {
-  // Regression guard for the behaviour formerly asserted via the deleted
-  // MCP-routed tests: selectAudits must apply the `triggers.filePatterns`
+  // selectAudits must apply the `triggers.filePatterns`
   // globs declared in audit-rules.json against the working tree's
   // changed files. We pick `audit-security` (manifest declares
   // `**/auth/*.js` under filePatterns) and a ticket whose title/body share
@@ -109,9 +108,7 @@ test('selectAudits: glob filePattern from audit-rules.json selects an audit on a
 });
 
 test('selectAudits: ETIMEDOUT returns the degraded envelope (default mode)', async () => {
-  // Tech Spec #819 / Story #826 — historical behaviour was a silent
-  // keyword-only fallback that hid the diff timeout from callers. The new
-  // contract returns `{ ok: false, degraded: true, reason: 'GIT_DIFF_TIMEOUT', detail }`
+  // The contract returns `{ ok: false, degraded: true, reason: 'GIT_DIFF_TIMEOUT', detail }`
   // so the caller can decide whether to abort or downgrade.
   const provider = new MockProvider({
     tickets: {

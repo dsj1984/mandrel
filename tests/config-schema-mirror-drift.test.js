@@ -17,14 +17,10 @@ import { AGENTRC_SCHEMA } from '../.agents/scripts/lib/config-settings-schema.js
 import { createAjv, createAjv2020 } from '../.agents/scripts/lib/util/ajv.js';
 
 // ---------------------------------------------------------------------------
-// Generator-fidelity test (Story #5007), replacing the hand-parity drift test.
+// Generator-fidelity test.
 //
-// Until #5007 `.agents/schemas/agentrc.schema.json` was a hand-maintained
-// 60KB copy of the runtime AJV schema, and ~900 lines here sampled config
-// documents through both validators to prove the copy had not drifted. The
-// mirror is now a serialization of `AGENTRC_SCHEMA` emitted by
-// `generate-config-docs.js`, so the drift class is structurally gone and what
-// is left to prove is narrower and stronger:
+// The mirror is a serialization of `AGENTRC_SCHEMA` emitted by
+// `generate-config-docs.js`, so what is left to prove is:
 //
 //   1. The on-disk artifacts match what the generator emits right now.
 //   2. Generation is deterministic (two runs, identical bytes).
@@ -101,7 +97,7 @@ describe('generated config artifacts — freshness', () => {
   });
 
   it('--check reports drift when the runtime schema gains a key', () => {
-    // Reproduce the Epic #4131 failure class in reverse: a runtime key the
+    // A runtime key the
     // published mirror does not carry. The generator must call it stale
     // rather than reporting clean.
     const drifted = structuredClone(AGENTRC_SCHEMA);
@@ -301,7 +297,6 @@ describe('generated mirror — cross-dialect agreement with the runtime AJV sche
       },
       'webhook-only event on the comment channel',
     );
-    // The qa map forms.
     assertAgree(
       { ...REQ, qa: { personas: ['admin'] } },
       'qa personas array form',
@@ -319,7 +314,7 @@ describe('generated mirror — cross-dialect agreement with the runtime AJV sche
 });
 
 // ---------------------------------------------------------------------------
-// Baseline schema registry drift test (Story #1888).
+// Baseline schema registry drift test.
 //
 // The shared registry in config-schema-shared.js lists every baseline schema
 // that AJV consumers should be able to compile. The on-disk directory under

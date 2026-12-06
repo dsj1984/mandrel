@@ -65,7 +65,6 @@ function stubPorts(overrides = {}) {
   };
 }
 
-/** A ticketing provider stub recording comments and label writes. */
 function stubProvider() {
   const posted = [];
   const labelWrites = [];
@@ -299,7 +298,7 @@ describe('file-ci-gap — friction comment body', () => {
 });
 
 /**
- * Story #5343 — the filing is what records the one-rerun allowance, so the
+ * the filing is what records the one-rerun allowance, so the
  * claim is auditable on the digest rather than asserted in prose.
  */
 describe('file-ci-gap — the one-rerun allowance (Story #5343)', () => {
@@ -387,7 +386,7 @@ describe('file-ci-gap — the one-rerun allowance (Story #5343)', () => {
 });
 
 /**
- * Story #5945 — `governance-label`: an operator-approved label started a
+ * `governance-label`: an operator-approved label started a
  * fresh green run on the red head. Proven transition → allowance + audit
  * comment, no intake filing; unproven → refusal, nothing written.
  */

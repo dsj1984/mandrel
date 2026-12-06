@@ -1,20 +1,3 @@
-// tests/lib/orchestration/complexity-gate.test.js
-//
-// Unit tier (Story #4722): shape-derived complexity routing. Pins that
-// complexity routes on the objective shape of the authored work — never on
-// seed word count (AC-1) — via four staged surfaces:
-//
-//   - `buildComplexitySignals`      — advisory plan-time signals with no
-//                                     routing authority (AC-2);
-//   - (retired by Story #5312) the planner's authored verdict, lite
-//                                     only with a recorded reason (AC-2);
-//   - `deriveStoryShape`            — the deterministic shape backstop over
-//                                     the authored Story (AC-3, AC-6);
-//   - `resolveStoryDispatchMode`    — `/mandrel-deliver`'s body-derived dispatch
-//                                     decision; the `route::lite` label is a
-//                                     hint, never the control signal
-//                                     (AC-4, AC-5).
-
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { selectSensitivePathClasses } from '../../../.agents/scripts/lib/audit-suite/selector.js';
@@ -42,7 +25,6 @@ const RULES = {
   },
 };
 
-/** A genuinely trivial shape: one created artifact, one criterion. */
 const TRIVIAL = {
   changes: [{ path: 'bin/hello.js', assumption: 'creates' }],
   injectedRules: RULES,
@@ -157,7 +139,6 @@ describe('deriveStoryShape — the deterministic backstop (AC-1, AC-3)', () => {
   });
 
   test('AC-1: a terse Story naming a sensitive path derives full — words never route', () => {
-    // Described in one word, and still `full`: the route reads the paths.
     const derived = deriveStoryShape({
       changes: [
         { path: 'src/auth/handler.js', assumption: 'refactors-existing' },
@@ -169,8 +150,6 @@ describe('deriveStoryShape — the deterministic backstop (AC-1, AC-3)', () => {
   });
 
   test('AC-1: a verbose-but-trivial Story derives lite — prose length is not shape', () => {
-    // A long spec around a one-create footprint: word count would call this
-    // complex; the shape says lite because prose is not one of its inputs.
     const derived = deriveStoryShape({
       changes: [{ path: 'bin/hello.js', assumption: 'creates' }],
       injectedRules: RULES,
@@ -179,11 +158,6 @@ describe('deriveStoryShape — the deterministic backstop (AC-1, AC-3)', () => {
   });
 
   test('Story #5366: the acceptance list is not an input at all any more', () => {
-    // Story #4764 stopped the criterion COUNT routing; #5366 removed the
-    // parameter, because the only rule left reading it — a zero-length list —
-    // could not fire from the one caller, whose flag clamped to a floor of 1.
-    // A zero-length list would once have routed `full`; it is now ignored,
-    // and the count it fed is no longer reported as evidence either.
     const derived = deriveStoryShape({ ...TRIVIAL, acceptance: [] });
     assert.equal(derived.route, 'lite');
     assert.equal('acceptanceCount' in derived.shape, false);
@@ -224,26 +198,13 @@ describe('deriveStoryShape — the deterministic backstop (AC-1, AC-3)', () => {
   test('Story #5344/#5366: no decision carries ceilings or a preserves payload', () => {
     for (const derived of [deriveStoryShape(TRIVIAL), deriveStoryShape({})]) {
       assert.equal('ceilings' in derived, false);
-      // The frozen invariant list had no reader. The invariants themselves
-      // are enforced by `single-story-close.js` running the gates, not by a
-      // decision object asserting that it did.
       assert.equal('preserves' in derived, false);
     }
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4764 — effort and risk, never artifact cardinality
-// ---------------------------------------------------------------------------
-// The old ceilings counted the DECLARED footprint (maxChanges / maxAcceptance /
-// maxNonCreateChanges). Cardinality gets triviality backwards in both
-// directions, and the count is read off a guess the model makes before doing
-// the work. These describes pin the replacement axes and — as load-bearing as
-// the new rejections — pin that marginal small work is no longer rejected.
-
 describe('neither artifact count nor a declared effort bucket routes (Story #5344)', () => {
   test('three instances of ONE mechanical edit across three files is light', () => {
-    // The case counting got backwards: high file count, trivial work.
     const derived = deriveStoryShape({
       changes: [
         { path: 'src/a.js', assumption: 'refactors-existing' },
@@ -286,9 +247,6 @@ describe('neither artifact count nor a declared effort bucket routes (Story #534
 
 describe('the prediction gate rejects only absolute risk (Story #5344)', () => {
   test('marginal small work is no longer rejected on counts alone', () => {
-    // Five files, four acceptance criteria, all refactors: over EVERY retired
-    // ceiling (maxChanges 2, maxAcceptance 3, maxNonCreateChanges 1) and yet
-    // plainly not epic.
     const derived = deriveStoryShape({
       changes: ['a', 'b', 'c', 'd', 'e'].map((p) => ({
         path: `src/widgets/${p}.js`,
@@ -381,8 +339,8 @@ describe('deriveStoryShape — sensitivity wins (AC-6)', () => {
     // The same taxonomy at both read points: the predicted footprint derives
     // `high` exactly as the landed diff would, and review depth turns a high
     // level into a deep review — sensitivity overrides the lite default end to
-    // end. Story #5343: the acceptance verdict owner is NOT part of that
-    // escalation any more; it follows the ceremony profile alone.
+    // end. The acceptance verdict owner is NOT part of that
+    // escalation; it follows the ceremony profile alone.
     const { level } = deriveChangeLevel({
       changedFiles: ['src/auth/banner.js'],
       injectedRules: RULES,
@@ -518,13 +476,10 @@ describe('resolveStoryDispatchMode — a one-Story resume dispatches a worker (S
 });
 
 /**
- * Story #4736 — run topology decides ahead of shape.
- *
  * The premise under test: sub-agent isolation is load-bearing only against a
  * CONCURRENTLY-dispatched sibling (two workers sharing a checkout race on
  * worktrees and branch refs). A one-Story run has no sibling, so the spawn
- * premium buys nothing — and that is a fact about the run, not the work, which
- * is why it sits ahead of every shape read including the gate kill-switch.
+ * premium buys nothing — and that is a fact about the run, not the work.
  */
 describe('resolveStoryDispatchMode — run topology (Story #4736)', () => {
   const sensitiveBody = storyBody({
@@ -554,9 +509,6 @@ describe('resolveStoryDispatchMode — run topology (Story #4736)', () => {
   });
 
   test('AC-2: inline changes WHERE the engine runs, never the shape of the work', () => {
-    // The shape SSOT is unaffected by the dispatch verdict: a sensitive
-    // footprint still derives `full`, and a run that dispatches it inline does
-    // not launder it to lite.
     const parsed = parseStoryBody(sensitiveBody).body;
     const derived = deriveStoryShape({
       changes: parsed.changes,
@@ -579,24 +531,7 @@ describe('resolveStoryDispatchMode — run topology (Story #4736)', () => {
   });
 });
 
-/**
- * Story #4829 — an `inline` verdict must mean the engine can actually run
- * inline.
- *
- * `inline` names the router's OWN session (deliver-digest § 1). The shape path
- * used to return it for any lite-shaped body in a multi-Story run, inheriting
- * none of the topology guard the one-Story rule states for itself. Measured
- * twice on 2026-07-29 — `/mandrel-deliver 4824 4825` and `/mandrel-deliver 4828 4829 4830` —
- * every Story came back `inline` while `stories-wave-tick.js` reported the
- * whole set ready under a concurrency cap of five. A router following both
- * literally runs two or three engines over one session and one checkout. Both
- * runs were rescued by an operator serialising by hand, which is the invariant
- * being held by judgment rather than by code.
- *
- * These tests pin the two measured cases and the general law behind them.
- */
 describe('resolveStoryDispatchMode — inline is one session, so one Story (#4829)', () => {
-  /** The shape that used to buy `inline` unconditionally. */
   const liteBody = storyBody({
     changes: [{ path: 'bin/hello.js', assumption: 'creates' }],
   });
@@ -609,8 +544,6 @@ describe('resolveStoryDispatchMode — inline is one session, so one Story (#482
 
   test('AC-1: the measured two-Story and three-Story runs no longer claim the session', () => {
     for (const storyCount of [2, 3]) {
-      // The body that used to buy `inline` unconditionally is still lite by
-      // shape — it just no longer reaches the dispatch decision at all.
       const parsed = parseStoryBody(liteBody).body;
       assert.equal(
         deriveStoryShape({
@@ -687,10 +620,6 @@ describe('resolveStoryDispatchMode — inline is one session, so one Story (#482
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4815 — every decision carries a stable machine-readable `code`
-// ---------------------------------------------------------------------------
 
 describe('deriveStoryShape — a stable code names WHICH rule objected', () => {
   /** Minimal args that clear every rule, so a fixture varies one thing. */

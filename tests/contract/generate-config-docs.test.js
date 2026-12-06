@@ -1,20 +1,3 @@
-// tests/contract/generate-config-docs.test.js
-//
-// Story #3049 — contract test for `generate-config-docs.js`. The CLI is
-// driven by `npm run docs:check` in CI; this contract test exercises the
-// exported helpers against synthetic fixtures so a regression in the
-// schema-walker or splice helpers fails locally instead of waiting for CI.
-//
-// Coverage:
-//   - `renderRegion` produces a deterministic table for a known schema.
-//   - `spliceRegion` rewrites an existing BEGIN/END block in place.
-//   - `spliceRegion` inserts the block after `## Top-level shape` when the
-//     markers are absent.
-//   - `spliceRegion` throws when only one marker is present.
-//   - Spawning the binary in `--check` mode against up-to-date artifacts
-//     exits 0; against a doctored doc it exits non-zero naming the stale
-//     artifact and the regenerate command.
-
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -162,8 +145,6 @@ describe('generate-config-docs CLI --check', () => {
     assert.ok(beginIdx !== -1, 'expected REGION_BEGIN marker in the live doc');
     const sandboxDir = makeTempDir('gen-config-docs-');
     try {
-      // Doctor in place via a temp swap so the test does not leave the
-      // working tree mutated even if the assertion fails.
       const doctored = original.replace(
         REGION_BEGIN,
         `${REGION_BEGIN}\n\n_doctored line_\n`,

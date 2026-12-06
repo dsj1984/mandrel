@@ -45,8 +45,6 @@ describe('pollUntil', () => {
         intervalMs: 50,
         timeoutMs: 100,
       });
-      // Advance past the deadline. Predicate never matches, so pollUntil
-      // should throw on the next deadline check.
       for (let i = 0; i < 10; i++) {
         await Promise.resolve();
         mock.timers.tick(50);

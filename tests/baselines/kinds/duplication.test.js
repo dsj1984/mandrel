@@ -8,12 +8,6 @@ import {
   sortRows,
 } from '../../../.agents/scripts/lib/baselines/kinds/duplication.js';
 
-// ---------------------------------------------------------------------------
-// duplication.test.js — pure-function coverage for the code-duplication
-// (DRY) kind module (Story #3664). Higher duplication % is worse; the gate
-// floor direction is `lte`.
-// ---------------------------------------------------------------------------
-
 function row(path, duplicatedLines, totalLines, percentage) {
   return { path, duplicatedLines, totalLines, percentage };
 }
@@ -108,7 +102,7 @@ describe('kinds/duplication.compare()', () => {
   });
 
   it('unchanged duplicated lines over a shrunk file are not a regression (Story #5755)', () => {
-    // Epic #5744: 10 / 184 → 10 / 124 read as 5.43% → 8.06% on the ratio.
+    // 10 / 184 → 10 / 124 read as 5.43% → 8.06% on the ratio.
     const head = { rows: [row('src/a.js', 10, 124, 8.06)] };
     const base = { rows: [row('src/a.js', 10, 184, 5.43)] };
     const out = compare(head, base);

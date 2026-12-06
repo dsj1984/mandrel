@@ -1,5 +1,5 @@
 /**
- * Model-based tests for the ready-set scheduler (Story #5424).
+ * Model-based tests for the ready-set scheduler.
  *
  * `planReadySet` is synchronous and stateless, so there is nothing for
  * `fc.scheduler()` to interleave; the state lives in the caller across beats.
@@ -53,10 +53,6 @@ const concretePaths = (rec) =>
   new Set([...storyFootprint(rec)].filter((p) => !isGlob(p)));
 const idsOf = (records) => records.map(storyIdOf);
 
-// ---------------------------------------------------------------------------
-// Arbitraries
-// ---------------------------------------------------------------------------
-
 const rare = (n) => fc.integer({ min: 0, max: n }).map((v) => v === 0);
 
 const storySpecArb = fc.record({
@@ -87,10 +83,6 @@ const planArb = fc.record({
   mode: fc.constantFrom(GUARD_MODES.ENFORCE, GUARD_MODES.ADVISORY),
   dropForeign: fc.boolean(),
 });
-
-// ---------------------------------------------------------------------------
-// The caller model: per-Story lifecycle state across beats.
-// ---------------------------------------------------------------------------
 
 class Run {
   constructor({ stories, cap, mode, dropForeign }) {
@@ -165,7 +157,6 @@ function rotateReverse(shift) {
   };
 }
 
-/** The per-beat safety contract for one `planReadySet` result. */
 function assertBeatSafety(run, result) {
   const inFlight = run.idsIn('executing').map((s) => run.record(s));
   const selected = result.selected;
@@ -219,10 +210,6 @@ function assertBeatSafety(run, result) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Commands
-// ---------------------------------------------------------------------------
-
 const pick = (run, idx) => run.stories[idx % run.stories.length].id;
 
 class TickCommand {
@@ -251,7 +238,6 @@ class TickCommand {
   }
 }
 
-/** Moves one Story `from` a state `to` another; a no-op otherwise. */
 class TransitionCommand {
   constructor(name, idx, from, to) {
     Object.assign(this, { name, idx, from, to });
@@ -283,10 +269,6 @@ const commandsArb = fc.commands(
   ],
   { maxCommands: 20 },
 );
-
-// ---------------------------------------------------------------------------
-// Properties
-// ---------------------------------------------------------------------------
 
 describe('planReadySet — multi-beat model (fast-check)', () => {
   it('keeps every beat safe, order-independent and progressing over any Tick/Land/Block/Unblock sequence', () => {

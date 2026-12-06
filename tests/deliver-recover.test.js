@@ -13,11 +13,6 @@ import {
 import { NEXT_COMMANDS } from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 
 /**
- * `runDeliverRecover` scored CRAP 85.4: the read-only probe an
- * operator reaches for when a Story is stranded had no test file, so its
- * argument contract (the one that decides whether it prints a command or
- * refuses) was unverified.
- *
  * Config resolution, provider construction, the probe, the renderer, and the
  * log sink are all injected through the optional final `deps` parameter
  * (`docs/patterns.md` seam rules 1 and 5): no GitHub call, no git
@@ -210,7 +205,7 @@ describe('runDeliverRecover', () => {
 });
 
 /**
- * Story #5533 AC-6 — under `agent::closing`, a conflicted PR and a PR a new
+ * under `agent::closing`, a conflicted PR and a PR a new
  * head disarmed each get their own settled shape, checked before the red one.
  */
 describe('deliver-recover — conflicted and un-armed closing PRs (Story #5533)', () => {

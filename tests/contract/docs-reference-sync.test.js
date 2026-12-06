@@ -1,14 +1,3 @@
-// tests/contract/docs-reference-sync.test.js
-//
-// Story #4785 — keeps the reference documentation honest about the contracts
-// the code actually implements.
-//
-// The docs in scope are read by every agent that works in this repo, and two
-// of them (`architecture.md`, `data-dictionary.md`) are mandatory reads. A doc
-// that instructs a `.agentrc.json` key the AJV schema rejects, or points at a
-// module that no longer exists, does not merely mislead — it costs a full
-// failed round-trip. These are the three machine-checkable axes:
-//
 //   1. Every `.agentrc.json` key quoted in a doc in scope is REACHABLE in the
 //      live AGENTRC_SCHEMA. Reachability (not a full instance round-trip) is
 //      the right assertion because every block in that schema is
@@ -45,7 +34,6 @@ const repoRoot = path.resolve(
   '..',
 );
 
-/** The documentation partition this Story owns. */
 const DOCS_IN_SCOPE = Object.freeze([
   'docs/architecture.md',
   'docs/data-dictionary.md',
@@ -82,10 +70,6 @@ function backtickedTokens() {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// 1. `.agentrc.json` keys quoted in the docs must be reachable in the schema
-// ---------------------------------------------------------------------------
-
 const AGENTRC_ROOTS = new Set([
   'project',
   'github',
@@ -113,9 +97,6 @@ const DOCUMENTED_AS_RETIRED = Object.freeze([
  * `additionalProperties` that is `true` or an object schema means the level
  * accepts arbitrary keys, so traversal continues; `false` (the repo-wide
  * default) means an unlisted key is a hard rejection.
- *
- * @param {string} dotted
- * @returns {string|null} the unreachable segment, or null
  */
 function unreachableSegment(dotted) {
   let node = AGENTRC_SCHEMA;
@@ -179,8 +160,7 @@ describe('docs in scope — every quoted .agentrc.json key validates (Story #478
   });
 
   it('pins delivery.ci to its live keys (the skipForStoryPushes guard)', () => {
-    // Story #5096 added `blockOnAdvisoryFailure` + `advisoryAllowlist`;
-    // Story #5266 added `rerunAdvisory`; Story #5382 folded `watch`. The pin is deliberately exact so a
+    // The pin is deliberately exact so a
     // RETIRED key (earlyPr, requireChecks, skipForStoryPushes) cannot creep
     // back unnoticed — extend it when a key genuinely goes live, never loosen
     // it to a subset check.
@@ -195,14 +175,9 @@ describe('docs in scope — every quoted .agentrc.json key validates (Story #478
   });
 });
 
-// ---------------------------------------------------------------------------
-// 2. Every backticked path in the docs in scope resolves on disk
-// ---------------------------------------------------------------------------
-
 /** Path-ish suffixes worth resolving. Bare extensions (`.js`) are excluded. */
 const PATH_SUFFIX = /[^./]\.(js|mjs|cjs|ts|tsx|json|md|yml|yaml|ndjson)$/;
 
-/** Roots a bare path may be relative to. */
 const PATH_PREFIXES = Object.freeze([
   '',
   '.agents/scripts/',
@@ -220,7 +195,6 @@ const PATH_PREFIXES = Object.freeze([
  * is absent, so a resurrected module cannot hide behind this list.
  */
 const UNRESOLVED_BY_DESIGN = Object.freeze({
-  // --- Named as deleted history (the doc says so in the same breath) -------
   'dispatch-engine.js': 'pre-v2 entry script, deleted in the v2 cutover',
   'dispatcher.js': 'pre-v2 DAG/wave CLI, deleted in the v2 cutover',
   'epic-execute-record-wave.js':
@@ -253,14 +227,12 @@ const UNRESOLVED_BY_DESIGN = Object.freeze({
     'operator CLI removed; the scripts README no longer lists it',
   'validate-docs-freshness.js':
     'Epic-keyed docs-freshness gate with zero invokers, deleted (Story #5010)',
-  // --- Gitignored local overrides / runtime artifacts ----------------------
   '.agentrc.local.json': 'gitignored local config override',
   '.mcp.json': 'gitignored local MCP config',
   'traces.ndjson': 'runtime artifact written under temp/',
   'temp/test-profile.tap': 'runtime artifact written under temp/ (gitignored)',
   'CLAUDE.md':
     'host entry doc a consumer may keep; this repo carries only AGENTS.md (Story #5409)',
-  // --- Not this repository's files ----------------------------------------
   'src/index.ts': 'file in release-please-action v5.0.0, an external repo',
   'pnpm-lock.yaml': "a consumer project's lockfile, not this repo's",
   'libnpmpublish/lib/provenance.js':
@@ -317,10 +289,6 @@ describe('docs in scope — every backticked path resolves (Story #4785)', () =>
     }
   });
 });
-
-// ---------------------------------------------------------------------------
-// 3. data-dictionary.md mirrors the live schemas
-// ---------------------------------------------------------------------------
 
 const dataDictionary = () => read('docs/data-dictionary.md');
 
@@ -456,7 +424,7 @@ describe('data-dictionary.md — SignalEvent row mirrors the live schema (Story 
 describe('data-dictionary.md — crap.json row mirrors the live schema (Story #4785)', () => {
   it('names the stamp the floors gate compares against, and no committed rollup', () => {
     assert.ok(Object.hasOwn(crapSchema().properties, 'scoringSemantics'));
-    // Story #5400: the committed envelope carries no rollup — readers derive
+    // the committed envelope carries no rollup — readers derive
     // it from `rows` — so neither schema may declare one.
     assert.ok(!Object.hasOwn(crapSchema().properties, 'rollup'));
     assert.ok(!Object.hasOwn(baselineEnvelopeSchema().properties, 'rollup'));
@@ -532,9 +500,6 @@ describe('data-dictionary.md — crap.json row mirrors the live schema (Story #4
   });
 
   it('documents the coverage gate artifact and the CRAP gate own-source override', () => {
-    // The live gate schemas are the authority: both are additionalProperties:
-    // false, and the CRAP gate's coveragePath is an optional own source that
-    // falls back to the coverage gate's.
     assert.equal(CRAP_GATE.additionalProperties, false);
     assert.ok(Object.hasOwn(CRAP_GATE.properties, 'coveragePath'));
     assert.equal(CRAP_GATE.properties.coveragePath.default, null);
@@ -558,10 +523,6 @@ describe('data-dictionary.md — crap.json row mirrors the live schema (Story #4
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// 4. ci-contract.md names the LIVE required-check contexts
-// ---------------------------------------------------------------------------
 
 describe('ci-contract.md — required-check contexts match the ruleset (Story #4785)', () => {
   const liveContexts = () => {
@@ -596,10 +557,6 @@ describe('ci-contract.md — required-check contexts match the ruleset (Story #4
     );
   });
 });
-
-// ---------------------------------------------------------------------------
-// 5. The distribution surface is stated identically in all three doors
-// ---------------------------------------------------------------------------
 
 describe('distribution surface — one claim, three docs (Story #4785)', () => {
   /** Directory entries of package.json `files`, minus the negated patterns. */

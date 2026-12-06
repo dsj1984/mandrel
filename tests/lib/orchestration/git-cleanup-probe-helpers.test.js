@@ -1,6 +1,6 @@
 /**
  * Unit tests for the pure helpers extracted from `git-probes.js` and
- * `prompts.js` during the CRAP-40 ratchet (Story #3417). These cover the
+ * `prompts.js`. These cover the
  * SHA-normalisation, ls-remote parsing, and stash-decision logic without
  * any git, prompt, or filesystem I/O — the impure wrappers (`branchTipSha`,
  * `promptStashDecision`) stay exercised by the integration suites.

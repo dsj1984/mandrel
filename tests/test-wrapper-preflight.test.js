@@ -1,13 +1,4 @@
 /**
- * test-wrapper-preflight.test.js — Unit tests for the npm-test wrapper
- * preflight (Story #1289 / Task #1311).
- *
- * Acceptance criteria:
- *   1. `npm test` against a fixture-blocker state exits with code 2 and
- *      does not execute the underlying test runner.
- *   2. `npm test` against a clean state exits with code 0 and proceeds.
- *   3. The wrapper does not require any new top-level npm dependency.
- *
  * The test drives `runTestWrapperPreflight` directly with an inline
  * fixture registry — no subprocess, no npm lifecycle. The exit-code path
  * (the line that calls `process.exit(2)` in the runAsCli wrapper) is
@@ -16,12 +7,6 @@
  * and the imported `PREFLIGHT_REFUSED_EXIT_CODE` constant from
  * `preflight-runner.js` is asserted to be 2 (the project-wide
  * reservation) so a future renumbering of the constant breaks loudly.
- *
- * The "no new top-level dep" criterion is verified by reading
- * package.json and asserting that no dependency was added in this
- * Story's commit window (the test-wrapper.js source imports only from
- * `./lib/*`, which is the same in-tree module path the other entry
- * points already use).
  */
 
 import assert from 'node:assert/strict';
@@ -43,7 +28,6 @@ const TEST_WRAPPER = path.join(
   'test-wrapper.js',
 );
 
-/** Capture spy logger. */
 function makeLogger() {
   const lines = { info: [], warn: [], error: [] };
   return {
@@ -108,7 +92,7 @@ describe('runTestWrapperPreflight', () => {
   });
 
   it('preserves the project-wide PREFLIGHT_REFUSED_EXIT_CODE = 2 reservation', () => {
-    // Acceptance #1 — "exits with code 2". The wrapper calls
+    // The wrapper calls
     // `process.exit(PREFLIGHT_REFUSED_EXIT_CODE)` when status=blocked.
     // Pin the constant value here so renaming/renumbering it elsewhere
     // breaks this assertion loudly rather than silently re-routing
@@ -120,7 +104,6 @@ describe('runTestWrapperPreflight', () => {
 describe('test-wrapper.js wiring (no new dependencies; runner-owned preflight)', () => {
   it('test-wrapper.js imports only from ./lib/* (no new npm dep)', () => {
     const src = readFileSync(TEST_WRAPPER, 'utf8');
-    // Collect every `from '<spec>'` import specifier in the file.
     const re = /from\s+'([^']+)'/g;
     const specs = [];
     for (let m = re.exec(src); m !== null; m = re.exec(src)) {
@@ -131,9 +114,6 @@ describe('test-wrapper.js wiring (no new dependencies; runner-owned preflight)',
       'expected at least one import in test-wrapper.js',
     );
     for (const s of specs) {
-      // Only project-local imports (./lib/*, ./*) allowed. Anything else
-      // (a node-built-in or bare package import) would either be fine
-      // (node builtins are always free) or a violation.
       // Bare specifiers that aren't `node:*` would represent a new dep —
       // forbid them outright.
       if (s.startsWith('./') || s.startsWith('../') || s.startsWith('node:')) {
@@ -146,7 +126,7 @@ describe('test-wrapper.js wiring (no new dependencies; runner-owned preflight)',
   });
 
   it('package.json declares no pretest* script that could never fire', () => {
-    // Story #4936. `.npmrc` sets `ignore-scripts=true` as supply-chain
+    // `.npmrc` sets `ignore-scripts=true` as supply-chain
     // defence (CWE-1357) and that stays — but it also suppresses npm's
     // `pre*` lifecycle hooks for `npm run`, so `pretest`, `pretest:quick`
     // and `pretest:integration` executed for no tier at all while looking

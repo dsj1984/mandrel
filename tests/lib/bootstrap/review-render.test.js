@@ -1,5 +1,3 @@
-/** review-render: the review summary and the dry-run plan on sparse state. */
-
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {

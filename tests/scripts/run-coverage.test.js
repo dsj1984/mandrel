@@ -17,16 +17,9 @@ import {
   runCoveragePipeline,
 } from '../../scripts/run-coverage.js';
 
-// ---------------------------------------------------------------------------
-// buildCoverageTestArgs — host-aware --test-concurrency (Story #4254): the
-// coverage suite spawn must reuse the shared, clamped concurrency value from
-// run-tests.js rather than the historical literal `--test-concurrency=8`.
-// ---------------------------------------------------------------------------
-
 test('buildCoverageTestArgs carries the shared runner flags, not a literal 8', () => {
   const args = buildCoverageTestArgs();
 
-  // Single source of truth: every shared runner flag is present, in order.
   for (const flag of TEST_RUNNER_FLAGS) {
     assert.ok(
       args.includes(flag),
@@ -34,7 +27,6 @@ test('buildCoverageTestArgs carries the shared runner flags, not a literal 8', (
     );
   }
 
-  // The concurrency flag is derived from the host, not pinned to 8.
   const flag = args.find((a) => a.startsWith('--test-concurrency='));
   assert.ok(flag, 'coverage argv must carry --test-concurrency=N');
   assert.notEqual(
@@ -44,16 +36,9 @@ test('buildCoverageTestArgs carries the shared runner flags, not a literal 8', (
   );
 });
 
-// Story #5065 — the coverage spawn runs the FULL tier, always. Story #4981
-// forwarded the changed-file set as `npm run test:coverage -- <files>` on the
-// premise that trailing positionals filter the suite; this script has always
-// discarded them, which is the only reason that never caused damage. Honouring
-// them would be actively harmful, so the behaviour is pinned here rather than
-// left looking like an oversight for someone to "fix".
 test('buildCoverageTestArgs runs the full tier and ignores positional file arguments', () => {
   const baseline = buildCoverageTestArgs();
 
-  // The globs it runs are the full-tier SSOT, not a caller-supplied subset.
   for (const glob of FULL_TIER_GLOBS) {
     assert.ok(
       baseline.includes(glob),
@@ -89,12 +74,8 @@ test('buildCoverageTestArgs concurrency equals the shared resolver output and is
   const flag = args.find((a) => a.startsWith('--test-concurrency='));
   const value = Number(flag.split('=')[1]);
 
-  // Derived value matches resolveTestConcurrency() — the SSOT used by
-  // run-tests.js — proving the coverage path shares the same resolver.
   assert.equal(value, resolveTestConcurrency());
 
-  // Clamp is preserved: never below MIN, never above MAX (no raw
-  // availableParallelism() that could over-subscribe constrained CI).
   assert.ok(
     value >= TEST_CONCURRENCY_MIN && value <= TEST_CONCURRENCY_MAX,
     `--test-concurrency=${value} is outside [${TEST_CONCURRENCY_MIN},${TEST_CONCURRENCY_MAX}]`,
@@ -114,21 +95,12 @@ test('buildCoverageTestArgs honours an injected clamped runner-flag set', () => 
   assert.ok(!args.includes('--test-concurrency=8'));
 });
 
-// ---------------------------------------------------------------------------
-// Story #4922 — the coverage runner must target the SAME file set the full
-// tier runs. It previously restated `tests/**/*.test.js` as its own literal,
-// so the colocated `__tests__` suites under lib/ and .agents/scripts/ ran
-// under `npm test` but were absent from every coverage and CRAP reading.
-// ---------------------------------------------------------------------------
-
 test('buildCoverageTestArgs targets every full-tier glob after the runner flags', () => {
   const args = buildCoverageTestArgs();
   assert.ok(args.includes('--test'));
 
-  // The trailing positionals are exactly FULL_TIER_GLOBS, in order.
   assert.deepEqual(args.slice(-FULL_TIER_GLOBS.length), [...FULL_TIER_GLOBS]);
 
-  // Every runner flag still precedes the first positional.
   const firstGlobIdx = args.indexOf(FULL_TIER_GLOBS[0]);
   assert.equal(firstGlobIdx, args.length - FULL_TIER_GLOBS.length);
 });
@@ -159,7 +131,7 @@ test('buildCoverageTestArgs covers the colocated __tests__ roots', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Story #4936 — the two full-tier runners must not diverge on a `node --test`
+// The two full-tier runners must not diverge on a `node --test`
 // flag. `--experimental-test-module-mocks` decides whether a `t.mock.module`
 // suite can execute at all, and `npm run test:coverage` is the *required* CI
 // job: a flag present in one runner and absent from the other turns a healthy
@@ -168,7 +140,6 @@ test('buildCoverageTestArgs covers the colocated __tests__ roots', () => {
 // runner alone.
 // ---------------------------------------------------------------------------
 
-/** The flag portion of an argv: everything before the first positional. */
 function flagsOf(args) {
   return args.filter((a) => a.startsWith('-'));
 }
@@ -224,13 +195,6 @@ test('neither runner restates a flag literal of its own', () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Story #4936 — the coverage tier's preflight must execute, and execute
-// first. It used to be a `pretest:coverage` npm script that only fired
-// because CI named it by hand; `.npmrc`'s `ignore-scripts=true` (which stays)
-// meant nothing else ever ran it.
-// ---------------------------------------------------------------------------
-
 test('the coverage pipeline runs the full-tier preflight before anything else', () => {
   const repoRoot = makeTempDir('coverage-pipeline-');
   const order = [];
@@ -250,7 +214,6 @@ test('the coverage pipeline runs the full-tier preflight before anything else', 
   assert.equal(status, 0);
   assert.equal(order[0], 'preflight:full', 'the preflight must run first');
   assert.ok(order.includes('cleanup'));
-  // The coverage temp directory is created only after the preflight passes.
   assert.ok(fs.existsSync(path.join(repoRoot, 'coverage', 'tmp')));
   fs.rmSync(repoRoot, { recursive: true, force: true });
 });
@@ -297,7 +260,6 @@ test('the coverage suite spawn carries NODE_V8_COVERAGE and the shared argv', ()
     suiteRun.opts.env.NODE_V8_COVERAGE,
     path.join(repoRoot, 'coverage', 'tmp'),
   );
-  // The report and the baseline gate follow, in that order.
   assert.ok(spawns[1].args.includes('report'));
   assert.ok(spawns[2].args.some((a) => a.endsWith('check-baselines.js')));
   assert.deepEqual(spawns[2].args.slice(-2), ['--gate', 'coverage']);

@@ -1,7 +1,4 @@
 /**
- * tests/script-output-contract.test.js — orchestration script-output contract
- * (Story #4708, AC-5).
- *
  * A script's default success-path stdout rides resident in the invoking
  * agent's transcript, so fat payloads are a per-turn tax. The contract
  * (documented in `docs/contributing/orchestration-error-handling.md`) is:

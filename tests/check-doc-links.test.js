@@ -22,16 +22,6 @@ import {
 } from '../.agents/scripts/lib/doc-anchors.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
-/**
- * Unit coverage for the doc-links / slash-command resolver.
- *
- * Strategy: build a minimal fake repo in tmpdir with a `docs/` tree, a
- * `.agents/` tree, and a `.agents/workflows/` directory, then drive
- * `runCheck` with that repo root. Three required scenarios live below
- * (passing fixture, broken relative link, retired token); a handful of
- * additional helper-level tests pin the masking and tokenizer behaviour.
- */
-
 function makeFakeRepo() {
   const root = makeTempDir('check-doc-links-');
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
@@ -257,7 +247,6 @@ test('runCheck: links inside inline code spans are ignored', () => {
 test('maskCodeRegions: zeroes fenced regions and inline spans while preserving line count', () => {
   const src = 'a\n```\nbad /token\n```\nb `inline /token` c\n';
   const masked = maskCodeRegions(src);
-  // Same number of newlines preserved
   assert.equal(masked.split('\n').length, src.split('\n').length);
   assert.equal(masked.includes('bad /token'), false);
   assert.equal(masked.includes('inline /token'), false);
@@ -306,8 +295,6 @@ test('static constants: retired blocklist seeded with agents-bootstrap-github; a
 test('static constants: retired blocklist includes /mandrel (retired for generated workflows.md)', () => {
   assert.ok(RETIRED_COMMANDS.has('mandrel'));
 });
-
-// --- Payload boundary (Story #4801) ----------------------------------------
 
 test('payload-boundary: an .agents/** link to a framework-only path is a violation even though the target exists', () => {
   const root = makeFakeRepo();
@@ -419,8 +406,6 @@ test('runCheck: a consumer-shaped tree (only .agents/) scans clean', () => {
   assert.equal(result.exitCode, 0);
 });
 
-// --- CLI scoping flags (Story #4801) ---------------------------------------
-
 test('discoverMarkdown: --exclude globs drop matching files from the scan', () => {
   const root = makeFakeRepo();
   write(root, 'docs/keep.md', '# keep\n');
@@ -461,8 +446,6 @@ test('parseArgs: --scan-root and --exclude are repeatable and --scan-root replac
   assert.deepEqual(parsed.scanRoots, ['.agents', 'handbook']);
   assert.deepEqual(parsed.exclude, ['**/archive/**', '**/tmp/**']);
 });
-
-// --- Percent-encoded link targets (Story #5090) -----------------------------
 
 test('percent-decode: a bracketed dynamic-route target that resolves to a file is clean', () => {
   const root = makeFakeRepo();
@@ -551,8 +534,6 @@ test('percent-decode: a percent-encoded escape from .agents/** is payload-bounda
   assert.match(v[0].message, /tests\/api\/\[token\]\/submit\.test\.js/);
   assert.doesNotMatch(v[0].message, /→ [^\n]*%5B/);
 });
-
-// --- Anchor validation (opt-in) ---------------------------------------------
 
 test('collectAnchors: slugs headings by the GitHub algorithm', () => {
   const source = [

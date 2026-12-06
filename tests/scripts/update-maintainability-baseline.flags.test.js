@@ -1,6 +1,4 @@
 /**
- * update-maintainability-baseline.flags.test.js — Story #2202 / Task #2214.
- *
  * Acceptance:
  *   - No flag → CLI invokes `refreshBaseline` with `fullScope=false`
  *     (and `scopeFiles` left unset → service derives diff via
@@ -12,7 +10,7 @@
  *     exclusion guard).
  *
  * The CLI is a thin wrapper, so the contract is verified at the CLI
- * source level (the same approach used by Task #2215's test). The
+ * source level. The
  * service-side derivation is covered by `refresh-service.diff-scope`
  * and the end-to-end smoke test under
  * `tests/baselines/refresh-entry-points-migration.test.js`.
@@ -66,10 +64,7 @@ describe('update-maintainability-baseline — scope-flag defaults (Task #2214)',
   });
 
   it('AC: no flag → no unconditional fullScope assignment (default flipped to diff-scope)', () => {
-    // Pre-Task-#2214 default: an unconditional `refreshOpts.fullScope =
-    // true` assignment lived in the no-flag branch. Removing that
-    // assignment is the load-bearing diff; if it returns, the default
-    // regresses to "rewrite everything". The only fullScope assignment
+    // The only fullScope assignment
     // permitted is inside the `if (fullScope)` block.
     const fullScopeAssignments = [
       ...source.matchAll(/refreshOpts\.fullScope\s*=\s*true/g),

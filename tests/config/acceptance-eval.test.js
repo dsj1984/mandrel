@@ -1,8 +1,5 @@
-// tests/config/acceptance-eval.test.js
-//
-// Unit-tier coverage for the `delivery.acceptanceEval` config accessor
-// (Story #3819; Story #5313 dropped the hard ceiling and the floor-of-one
-// clamp). Asserts the documented default, that `maxRounds: 0` is honoured
+// Unit-tier coverage for the `delivery.acceptanceEval` config accessor.
+// Asserts the documented default, that `maxRounds: 0` is honoured
 // as "score once, no redraft round", and that malformed values fall back to
 // the default rather than to a clamp.
 

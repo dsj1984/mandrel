@@ -1,12 +1,12 @@
 /**
  * gh-spawn-boundary.test.js — every `gh` child Mandrel spawns goes through
- * `.agents/scripts/lib/gh-exec.js` (Story #5740).
+ * `.agents/scripts/lib/gh-exec.js`.
  *
  * The gh boundary owns the gh environment: `exec()` and `runGh()` call
  * `ensureGhEnv()`, which points `GH_CONFIG_DIR` at `github.cliConfigDir`
  * before the first spawn. A module that spawns `gh` itself skips that and
- * silently talks to the default credential store — the doctor/bootstrap gap
- * #5693 left. This ratchet has no allowlist: a `'gh'` spawn target anywhere
+ * silently talks to the default credential store. This ratchet has no
+ * allowlist: a `'gh'` spawn target anywhere
  * in the shipped tree outside `gh-exec.js` fails it. Route the call through
  * `runGh(args, opts, runner)` (any `(file, args, opts)` runner fits) or
  * `exec()`.
@@ -48,10 +48,6 @@ const GH_SPAWN_PATTERNS = [
   /\b(?:exec|spawn)\w*\(\s*['"`]gh\s/,
 ];
 
-/**
- * @param {string} source
- * @returns {boolean}
- */
 function spawnsGhDirectly(source) {
   const code = stripJsComments(source);
   return GH_SPAWN_PATTERNS.some((re) => re.test(code));

@@ -1,10 +1,7 @@
 /**
- * run-isolate.test.js — the `test-isolate` orchestration and its progress sink
- * (Story #5316).
+ * run-isolate.test.js — the `test-isolate` orchestration and its progress sink.
  *
- * Both were unreachable inside the CLI shell: `runTestIsolate` scored CRAP 56,
- * and its inlined `onProgress` arrow scored 72 under the name
- * `<anon runTestIsolate/(stage,payload)#0>`. The named seams (`resolveFiles`,
+ * The named seams (`resolveFiles`,
  * `diagnose`) let these run without spawning a single child process.
  */
 
@@ -13,7 +10,6 @@ import { describe, it } from 'node:test';
 import { createProgressLogger } from '../../../scripts/lib/test-isolate/progress-log.js';
 import { runTestIsolate } from '../../../scripts/lib/test-isolate/run-isolate.js';
 
-/** A report with nothing wrong in it. */
 function okReport(over = {}) {
   return {
     files: ['tests/a.test.js'],
@@ -25,7 +21,6 @@ function okReport(over = {}) {
   };
 }
 
-/** Collect the lines a run logs, and the args it handed the diagnoser. */
 function harness({ files = ['tests/a.test.js'], report = okReport() } = {}) {
   const lines = [];
   const seen = {};
@@ -172,7 +167,6 @@ describe('runTestIsolate — wiring', () => {
 });
 
 describe('createProgressLogger', () => {
-  /** Drive one stage and return what it logged. */
   function logFor(stage, payload) {
     const lines = [];
     createProgressLogger((s) => lines.push(s))(stage, payload);

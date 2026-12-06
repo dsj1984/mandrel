@@ -177,7 +177,7 @@ test('coverageForMethodInEntry — statements outside function loc are ignored',
 });
 
 test('coverageForMethodInEntry — a line inside the function body resolves by containment', () => {
-  // Story #4775: exact `decl`/`loc` start-line equality is not sufficient —
+  // exact `decl`/`loc` start-line equality is not sufficient —
   // after remapping a transpiled method start to original coordinates it can
   // land a line or two into the function. Containment picks the function
   // whose `loc` range holds the line instead of dropping the method.

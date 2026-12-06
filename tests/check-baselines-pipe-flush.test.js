@@ -1,19 +1,4 @@
-// tests/check-baselines-pipe-flush.test.js
-//
 // check-baselines must not truncate its own report when stdout is a pipe.
-//
-// Story #4783 removed the eager `process.exit()` from `runAsCli`'s shared
-// settle path precisely because it terminates before a queued async pipe
-// write drains — "any CLI emitting more than 64 KiB into a pipe truncated
-// silently". `check-baselines.js` adopted `runAsCli` but kept calling
-// `process.exit()` from inside its own `main()`, on both the success arm and
-// the EXIT_CONFIG catch arm, which reinstated the defect for the one gate
-// whose report is routinely a quarter of a megabyte.
-//
-// Observed: CI's coverage step is `npm run test:coverage 2>&1 | tee
-// test-output.txt`, so the verdict was cut off mid-object in both the Actions
-// log and the uploaded artifact, ending on a dangling `"functions": 1` with
-// no npm error block — which reads as a crash and misdirects triage.
 //
 // As in `tests/cli-utils-exit-flush.test.js`, these spawn a real child
 // process: `process.stdout` is synchronous on a TTY and on a file and only
@@ -69,7 +54,6 @@ const CLEAN_ENV = Object.fromEntries(
 // compares resolved paths — the fixture root must be the resolved one.
 const TMP = fs.realpathSync(makeTempDir('check-baselines-pipe-flush-'));
 
-/** @type {string} */
 let root;
 
 after(() => {
@@ -83,8 +67,6 @@ after(() => {
  * only thing under test is that a large report survives the pipe: every row
  * lands in the compare arm's `unchanged` list, which is what makes the
  * rendered JSON exceed one pipe buffer.
- *
- * @returns {string} Absolute path to the fixture root.
  */
 function setupBulkRepo() {
   const dir = path.join(TMP, 'bulk-repo');
@@ -277,17 +259,6 @@ describe('check-baselines: stdout on a pipe', () => {
   // The defect is a property of the source — `main()` bypassing the shared
   // non-eager settle path — so pin the source, not only the behaviour.
   // Mirrors the structural guard `cli-utils.js` carries for the same bug.
-  //
-  // `check-baseline-drift.js` is included because it is the same `main()`
-  // verbatim (write `result.output`, `process.exit(result.exitCode)`, plus a
-  // catch arm) over an equally unbounded payload — it prints one row per
-  // drifted baseline entry full-scope.
-  //
-  // Story #5012 adds the two honesty-surface CLIs on the same grounds: both
-  // print one line per divergent or pruned row across every baseline kind, so
-  // a full-repo report on a neglected tree is unbounded in exactly the same
-  // way. They adopt `runAsCli`'s settle path from birth; pinning them here is
-  // what stops a later edit from "simplifying" it back to `process.exit()`.
   for (const rel of [
     '.agents/scripts/check-baselines.js',
     'scripts/check-baseline-drift.js',

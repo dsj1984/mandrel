@@ -11,16 +11,6 @@ import {
 } from '../../.agents/scripts/lib/mandrel-catalog.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
-/**
- * Tests for `lib/mandrel-catalog.js` — the catalog backend behind the
- * generated `.agents/docs/workflows.md` (formerly the `/mandrel` command).
- *
- * Covers: inline and folded-block YAML description parsing,
- * vague-description heuristic, top-level-only directory walk (helpers/
- * subdirectory must be excluded), README.md skip, and markdown render
- * shape.
- */
-
 describe('extractDescription', () => {
   it('parses inline form', () => {
     const src =
@@ -39,7 +29,6 @@ describe('extractDescription', () => {
     const desc = extractDescription(src);
     assert.match(desc, /^Render the signals span-tree/);
     assert.match(desc, /Read-only viewer/);
-    // No leading/trailing whitespace, no double-spaces.
     assert.equal(desc, desc.trim());
     assert.ok(!/ {2}/.test(desc), 'expected collapsed whitespace');
   });

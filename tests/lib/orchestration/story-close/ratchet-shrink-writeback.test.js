@@ -1,6 +1,4 @@
-// tests/lib/orchestration/story-close/ratchet-shrink-writeback.test.js
-//
-// Story #5626 — at close, dead-export pairs (both modes) and cyclomatic rows
+// at close, dead-export pairs (both modes) and cyclomatic rows
 // the Story's tree no longer produces are deleted (or lowered) in ONE
 // `baseline-refresh:` commit. The write-back never adds a row or raises a
 // value. knip, the cyclomatic scan and git are injected; the baselines live in
@@ -132,7 +130,6 @@ function restoringGitStub(root, { failOn = null } = {}) {
   return { git, calls: base.calls, snapshot };
 }
 
-/** `fs.writeFileSync`, except the `n`th call throws. */
 function failingNthWrite(n) {
   let count = 0;
   return (file, data) => {

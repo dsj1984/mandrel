@@ -40,8 +40,6 @@ function fakePsSpawn({ stdout = '', status = 0, stderr = '' } = {}) {
   return () => ({ stdout, status, stderr });
 }
 
-// ---- findHoldersInPath ----
-
 test('findHoldersInPath: non-Windows returns []', () => {
   const got = findHoldersInPath('/some/wt', { platform: 'linux' });
   assert.deepEqual(got, []);
@@ -113,8 +111,6 @@ test('findHoldersInPath: drops entries without numeric ProcessId', () => {
   assert.equal(got[0].pid, 42);
 });
 
-// ---- terminateHolders ----
-
 test('terminateHolders: non-Windows returns []', () => {
   const got = terminateHolders([{ pid: 1, name: 'x' }], { platform: 'linux' });
   assert.deepEqual(got, []);
@@ -128,7 +124,7 @@ test('terminateHolders: empty list returns []', () => {
 test('terminateHolders: collects pids whose taskkill exits 0', () => {
   const calls = [];
   const spawn = (cmd, args) => {
-    // ancestry table fetch (Story #4018) — no rows means only self is protected
+    // ancestry table fetch — no rows means only self is protected
     if (cmd === 'powershell.exe') return { status: 0, stdout: '', stderr: '' };
     calls.push({ cmd, args });
     const pid = Number.parseInt(args[args.indexOf('/PID') + 1], 10);
@@ -148,8 +144,6 @@ test('terminateHolders: collects pids whose taskkill exits 0', () => {
   assert.ok(sink.warn.some((m) => m.includes('terminated pid=11')));
   assert.ok(sink.warn.some((m) => m.includes('taskkill pid=99 failed')));
 });
-
-// ---- forceDrainPendingCleanup ----
 
 test('forceDrainPendingCleanup: empty manifest returns standard shape + empty escalation fields', async () => {
   const { tmp, wtRoot } = tmpWorktreeRoot();
@@ -379,8 +373,6 @@ test('forceDrainPendingCleanup: escalation that fails to kill leaves entry in ma
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
-
-// ---- self/ancestor kill-set protection (Story #4018) ----
 
 test('computeProtectedPids: includes self and full ancestor chain', () => {
   // synthetic table: 500 (shell) -> 400 (orchestrator) -> 300 (self); 999 unrelated

@@ -1,6 +1,5 @@
-// tests/lib/source-extensions.test.js
 /**
- * Story #5076 — the scorable-source extension set is a single source of truth.
+ * the scorable-source extension set is a single source of truth.
  *
  * Three surfaces select "the files the CRAP scanner scores" and used to carry
  * three different literals: the coverage-freshness check (`js|mjs` only), the
@@ -36,7 +35,6 @@ const MODULE_PATH = path.resolve(
 /** Extensions the CRAP and maintainability engines can score. */
 const EXPECTED = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts'];
 
-/** Extensions no consumer may treat as scorable. */
 const NOT_SCORABLE = ['.astro', '.vue', '.svelte', '.md', '.json', '.txt'];
 
 describe('the scorable-source extension set', () => {
@@ -112,7 +110,7 @@ describe('source-extensions module graph (pre-push safety)', () => {
 });
 
 /**
- * Story #5738 — the scoring, refresh, projection and review filters used to
+ * the scoring, refresh, projection and review filters used to
  * carry private literals (`/\.(?:m?[jt]sx?)$/`, `Set(['.js', ...])`,
  * `endsWith('.mjs')`) that disagreed about `.jsx`, `.cjs` and TypeScript.
  * The audit-suite selectors classify rather than score and keep their own.

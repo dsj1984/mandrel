@@ -1,4 +1,4 @@
-// tests/cli/ui-accounts.test.js — the board's account probes: the GitHub
+// the board's account probes: the GitHub
 // login, the whitelisted Claude account, the 60 s reuse and no logging.
 
 import assert from 'node:assert/strict';
@@ -22,7 +22,6 @@ const STATUS = {
 
 const ok = (stdout) => ({ status: 0, stdout, stderr: '' });
 
-/** A runner answering `gh api user` and `claude auth status`, recording calls. */
 function fakeRunner({
   gh = ok('octocat\n'),
   claude = ok(JSON.stringify(STATUS)),

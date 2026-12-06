@@ -71,7 +71,6 @@ describe('acquireSweepLock', () => {
     const result = acquireSweepLock({ lockPath });
     assert.equal(result.acquired, true);
     result.release();
-    // Second release must not throw.
     result.release();
     assert.equal(fs.existsSync(lockPath), false);
   });
@@ -89,7 +88,6 @@ describe('acquireSweepLock', () => {
   it('treats a stale lockfile as expired and acquires', () => {
     const lockPath = path.join(tmpDir, 'sweep.lock');
     fs.writeFileSync(lockPath, 'stale-owner');
-    // Mark the file as old enough to be stale.
     const oldTime = Date.now() / 1000 - 120;
     fs.utimesSync(lockPath, oldTime, oldTime);
     const result = acquireSweepLock({ lockPath, timeoutMs: 60_000 });
@@ -160,7 +158,6 @@ describe('acquireLockWithWait (Story #4622)', () => {
 
     let now = 0;
     const nowFn = () => now;
-    // Release the holder on the second poll so the wrapper's retry succeeds.
     let sleeps = 0;
     const sleepFn = async (ms) => {
       now += ms;
@@ -190,7 +187,6 @@ describe('acquireLockWithWait (Story #4622)', () => {
       lockPath,
       waitMs: 300,
       pollMs: 100,
-      // A fresh mtime every check so the lock never reads stale.
       timeoutMs: 60_000,
       nowFn: () => now,
       sleepFn: async (ms) => {
@@ -215,8 +211,6 @@ describe('acquireLockWithWait (Story #4622)', () => {
   });
 });
 
-// Story #5377 — the defensive paths the full-suite lock leans on now that its
-// holders are asynchronous: every one of them must degrade, never throw.
 describe('acquireSweepLock — degraded environments (Story #5377)', () => {
   it('reports an unwritable lock home as an error, not a throw', () => {
     const res = acquireSweepLock({

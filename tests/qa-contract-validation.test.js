@@ -21,7 +21,7 @@ const REPO_ROOT = path.resolve(
 
 /**
  * A minimal well-formed `qa` block carrying every harness-required field,
- * with a single `local` environment (Epic #4326 environment-keyed contract).
+ * with a single `local` environment.
  */
 const WELL_FORMED = Object.freeze({
   featureRoot: 'tests/features',
@@ -44,7 +44,7 @@ const MULTI_ENV = Object.freeze({
       baseUrl: 'http://localhost:3000',
       signInSeam: { urlTemplate: '/dev/sign-in-as/{persona}' },
     },
-    // No `signInSeam`: an honestly seamless deployed target (Story #5135).
+    // No `signInSeam`: an honestly seamless deployed target.
     // The field is optional, and a dangling skill id here would now throw.
     staging: {
       baseUrl: 'https://staging.example.test',
@@ -225,7 +225,6 @@ describe('resolveQaContract — legacy top-level signInSeam is rejected', () => 
 });
 
 describe('resolveQaContract — personas normalization (Story #3306)', () => {
-  /** Base block carrying a single url-template dev-impersonation environment. */
   const URL_SEAM_BASE = Object.freeze({
     featureRoot: 'tests/features',
     fixturesManifest: 'tests/fixtures/personas.json',
@@ -419,7 +418,6 @@ describe('resolveQaEnvironment — allowWrites defaulting', () => {
   });
 });
 
-/** MULTI_ENV with a `database` block applied to the named environments. */
 function withDatabase(databases) {
   const environments = { ...MULTI_ENV.environments };
   for (const [name, database] of Object.entries(databases)) {
@@ -549,7 +547,6 @@ describe('resolveQaEnvironment — signInSeam resolution (Story #5135)', () => {
     return root;
   }
 
-  /** A contract whose single `staging` environment carries `seam`. */
   function contractWithSeam(seam) {
     const environments = {
       staging: {
@@ -562,7 +559,7 @@ describe('resolveQaEnvironment — signInSeam resolution (Story #5135)', () => {
 
   it('accepts an environment that declares no seam, reporting it as null', () => {
     // The state the QA workflows already branch on (drive the unauthenticated
-    // surface, record the gap) and that the schema used to forbid outright.
+    // surface, record the gap).
     const env = resolveQaEnvironment(contractWithSeam(undefined), 'staging');
     assert.equal(env.signInSeam, null);
     assert.equal(env.baseUrl, 'https://staging.example.test');
@@ -601,8 +598,6 @@ describe('resolveQaEnvironment — signInSeam resolution (Story #5135)', () => {
   });
 
   it('throws at resolution time for an unresolvable { skill } seam, naming both roots', () => {
-    // The #5134 defect: an unresolvable seam used to be returned unread and
-    // only surfaced when a sweep reached its sign-in step.
     const repoRoot = makeTempDir('qa-seam-empty-');
     assert.throws(
       () =>
@@ -621,7 +616,7 @@ describe('resolveQaEnvironment — signInSeam resolution (Story #5135)', () => {
   });
 
   it('rejects a path-traversal skill id rather than resolving outside the roots', () => {
-    // Since Story #5285 the schema's `pattern` catches this first, so a
+    // The schema's `pattern` catches this first, so a
     // traversal never reaches `resolveQaEnvironment` from a validated config
     // at all. Asserted at the door it is actually stopped at.
     assert.throws(
@@ -685,7 +680,6 @@ describe('resolveQaEnvironment — signInSeam resolution (Story #5135)', () => {
 });
 
 describe('shipped schema defaults name no unresolvable skill (Story #5135)', () => {
-  /** Every `skill` / `signInSkill` string reachable in a default value. */
   function skillIdsIn(value, out = []) {
     if (value === null || typeof value !== 'object') return out;
     for (const [key, v] of Object.entries(value)) {
@@ -699,9 +693,7 @@ describe('shipped schema defaults name no unresolvable skill (Story #5135)', () 
   }
 
   it('bakes no skill id into any qa default', () => {
-    // #5134: the shipped `environments` and `personas` defaults named
-    // `stack/qa/sign-in` and `stack/qa/sign-in-member`, neither of which ships
-    // in any release. A default is copied verbatim by consumers, so the only
+    // A default is copied verbatim by consumers, so the only
     // safe number of unresolvable ids in one is zero — and since the framework
     // ships no sign-in skill, that means no skill id at all.
     const ids = skillIdsIn(QA_SCHEMA);

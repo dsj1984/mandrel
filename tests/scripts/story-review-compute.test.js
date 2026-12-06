@@ -1,6 +1,4 @@
-// tests/scripts/story-review-compute.test.js
-//
-// Story #5480 — the worker computes the Story-scope review at push time and
+// The worker computes the Story-scope review at push time and
 // deposits it, keyed on the diff digest, for close to adopt. The CLI posts
 // nothing, takes no full-suite lock, and exits 0 whatever the findings; it
 // fails only on a provider throw.
@@ -26,7 +24,6 @@ import {
   runStoryReviewComputeCli,
 } from '../../.agents/scripts/story-review-compute.js';
 
-/** The deposit as close reads it off disk, or `null` when absent. */
 function readReviewDeposit(storyId, { config }) {
   try {
     return JSON.parse(
@@ -331,8 +328,6 @@ describe('CLI surface (AC-7)', () => {
   });
 });
 
-/** Story #5905 AC-4 — the digest is keyed on the diff minus generated files. */
-/** A throwaway repo on `main`, plus helpers to commit and to digest. */
 function digestRepo() {
   const repo = path.join(tempRoot, 'repo');
   mkdirSync(path.join(repo, 'baselines'), { recursive: true });
@@ -390,7 +385,6 @@ describe('computeReviewDiffDigest — offsets and index lines are not identity',
     ctx.commit('a.js', file(story));
     return { ...ctx, base, story };
   }
-  /** Commit `rows` on main, then merge main into story. */
   function mergeMainChange(ctx, rows) {
     ctx.git('checkout', '-q', 'main');
     ctx.commit('a.js', file(rows));

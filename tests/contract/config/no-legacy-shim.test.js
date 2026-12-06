@@ -1,22 +1,13 @@
-// tests/contract/config/no-legacy-shim.test.js
 /**
- * Contract test — Story #2947 Task #2954 (Epic #2880, F14B finalization).
- *
  * Asserts the post-cutover config contract:
  *
  *   1. `resolveConfig()` returns a wrapper that carries **no** legacy
  *      `agentSettings` / `orchestration` keys at any depth — neither on the
  *      `.agentrc.json`-backed path nor on the zero-config defaults path.
- *      The previously synthesized output-side shim has been deleted; every
- *      consumer reads the canonical `project` / `github` / `planning` /
- *      `delivery` blocks directly.
  *
  *   2. The AJV `.agentrc.json` schema **rejects** input documents that
  *      declare a top-level `agentSettings` or `orchestration` block
  *      (rejected via `additionalProperties: false` at the document root).
- *
- * Hard cutover precedent lives in
- * `.agents/rules/git-conventions.md#contract-cutovers-—-no-shim-layer`.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,7 +34,6 @@ describe('contract/config/no-legacy-shim', () => {
     });
 
     it('omits agentSettings and orchestration keys for a canonical .agentrc.json', () => {
-      // Arrange: write a minimal canonical .agentrc.json.
       const doc = {
         project: {
           paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
@@ -60,15 +50,12 @@ describe('contract/config/no-legacy-shim', () => {
         'utf8',
       );
 
-      // Act
       const resolved = resolveConfig({ cwd: tmpRoot, bustCache: true });
 
-      // Assert: canonical blocks present.
       assert.ok(resolved.project, 'project block present');
       assert.ok(resolved.github, 'github block present');
       assert.ok(resolved.delivery, 'delivery block present');
 
-      // Assert: legacy output pointers absent.
       for (const key of LEGACY_KEYS) {
         assert.equal(
           Object.hasOwn(resolved, key),
@@ -79,11 +66,8 @@ describe('contract/config/no-legacy-shim', () => {
     });
 
     it('omits agentSettings and orchestration keys on the zero-config defaults path', () => {
-      // Arrange: empty directory — no .agentrc.json, no AP_AGENTRC_CWD.
-      // Act
       const resolved = resolveConfig({ cwd: tmpRoot, bustCache: true });
 
-      // Assert
       assert.equal(resolved.source, 'built-in defaults');
       for (const key of LEGACY_KEYS) {
         assert.equal(

@@ -1,5 +1,5 @@
 /**
- * Story #1795 — `opts.ticketSnapshot` seam contract tests.
+ * `opts.ticketSnapshot` seam contract tests.
  *
  * `transitionTicketState` historically issued two `getTicket` calls per
  * invocation when `opts.notify` was set: once for the notify
@@ -81,8 +81,8 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
   });
 
   it('loads the snapshot once for a non-recovery target with neither notify nor ticketSnapshot set', async () => {
-    // The invalid-transition observer needs the prior state on every flip
-    // (Story #5805). The provider's label merge would otherwise issue its
+    // The invalid-transition observer needs the prior state on every flip.
+    // The provider's label merge would otherwise issue its
     // own read, so threading the snapshot keeps production at one read.
     for (const target of ['agent::closing', 'agent::done']) {
       const ticket = { id: 5, labels: ['agent::executing'], body: '' };
@@ -139,7 +139,6 @@ describe('transitionTicketState — opts.ticketSnapshot seam', () => {
       cascade: false,
       ticketSnapshot: ticket,
     });
-    // notify is dispatched at medium severity for Story → done
     assert.ok(
       notifyArgs.length === 1,
       'notify should fire once for story-done',

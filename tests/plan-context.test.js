@@ -1,26 +1,3 @@
-/**
- * tests/plan-context.test.js — unit tests for the folded planner-context
- * envelope (Epic #4474, M3 PR2 — `/mandrel-plan` collapse step 1).
- *
- * Covers the design's named PR2 test surface:
- *  - stdout purity: everything the emit path writes to stdout is exactly
- *    one `JSON.parse`-able payload (Logger output routed to stderr).
- *  - envelope schema snapshot: the sorted key set per mode.
- *  - mode-specific field presence: `duplicates`/`seed` in seed-file mode
- *    (`seed.content`); seed mode carries `seed.text`.
- *  - dup-search fold parity: envelope `duplicates[]` deep-equals a direct
- *    `findSimilarOpenStories` call over the same provider + seed.
- *  - envelope byte ceiling: serialized envelopes stay under
- *    `PLAN_CONTEXT_ENVELOPE_BYTE_CEILING`, including with a body at the
- *    planning-context budget cap.
- *  - systemPrompts fold: spec/acceptance render verbatim from
- *    the shared prompt carriers; story includes the v2
- *    default-single policy; decompose matches the existing
- *    `buildDecomposerSystemPrompt` carrier.
- *  - legacy advisory helpers: deliveryShape/scopeTriage helpers remain
- *    exported for now, but are not embedded in any v2 Stage 3 envelope.
- */
-
 import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -107,7 +84,6 @@ const OPEN_STORIES = [
   },
 ];
 
-/** Minimal provider double covering every read the envelope build makes. */
 function buildProvider({
   body = CLEAR_EPIC_BODY,
   openStories = OPEN_STORIES,
@@ -203,7 +179,6 @@ describe('plan-context envelope schema (design §1 step 1)', () => {
     assert.ok(advisory, 'memoryPoolAdvisory must be present');
     assert.deepEqual(Object.keys(advisory).sort(), [
       'entryCount',
-      // Story #5285's index byte arm — the one arm left after Story #5312.
       // The envelope shape is pinned in two places on purpose — here at the
       // planning envelope's edge and in the builder's own suite — so a field
       // reaching one and not the other is caught rather than absorbed.
@@ -352,16 +327,14 @@ describe('plan-context systemPrompts fold', () => {
       config: {},
       settings: {},
     });
-    // Story #5332: the retired spec / acceptance authoring prompts are gone
-    // with the module that rendered them — nothing read either.
     assert.equal('spec' in env.systemPrompts, false);
     assert.equal('acceptance' in env.systemPrompts, false);
-    // Story #5312: the story prompt is the N=1 core; the schedule rules and
+    // the story prompt is the N=1 core; the schedule rules and
     // the collision refusal ride separately for a draft that splits.
     assert.equal(env.systemPrompts.story, renderStoryAuthorCore());
     assert.equal(env.systemPrompts.storySplitRules, renderStorySplitRules());
     assert.equal('decompose' in env.systemPrompts, false);
-    // Story #5323: the tickets addendum is mode-conditional — a seed-file
+    // the tickets addendum is mode-conditional — a seed-file
     // envelope has no source ticket, so it must not carry the field.
     assert.equal('storyTicketsRules' in env.systemPrompts, false);
     assert.equal('riskHeuristics' in env, false);
@@ -369,8 +342,6 @@ describe('plan-context systemPrompts fold', () => {
     assert.match(env.systemPrompts.story, /Emit exactly one Story by default/);
     assert.doesNotMatch(env.systemPrompts.story, /THE COLLISION REFUSAL/);
     assert.match(env.systemPrompts.storySplitRules, /THE COLLISION REFUSAL/);
-    // The envelope's systemPrompts are exactly what the exported helper
-    // renders, and the ticketSchema is the shared frozen descriptor.
     assert.deepEqual(env.systemPrompts, buildSystemPrompts());
     assert.equal(env.ticketSchema, TICKET_SCHEMA_DESCRIPTOR);
     assert.equal(env.ticketSchema.itemFields.type.includes('story'), true);
@@ -384,10 +355,8 @@ describe('plan-context systemPrompts fold', () => {
     assert.doesNotMatch(prompt, /BRAND \/ COPY/);
     assert.doesNotMatch(prompt, /data-testid invariance:/);
     assert.doesNotMatch(prompt, /Silence on style sourcing is a smell/);
-    // One sentence each, pointing at where the contract is written down.
     assert.match(prompt, /\.agents\/skills\/stack\/qa\/playwright\/SKILL\.md/);
     assert.match(prompt, /docs\/style-guide\.md/);
-    // The skill it points at actually carries the contract.
     const skill = await readFile(
       new URL(
         '../.agents/skills/stack/qa/playwright/SKILL.md',
@@ -445,7 +414,7 @@ describe('plan-context stdout purity (Story #2278 discipline)', () => {
     );
     const lines = captured.split('\n').filter((l) => l.length > 0);
     assert.equal(lines.length, 1, 'exactly one stdout line');
-    // Story #5342: the envelope is always captured to disk, so the one stdout
+    // the envelope is always captured to disk, so the one stdout
     // line is the compact digest naming the artifacts — never the payload.
     const parsed = JSON.parse(lines[0]);
     assert.equal(parsed.digest, 'plan-context');
@@ -558,11 +527,9 @@ describe('plan-context stdout purity (Story #2278 discipline)', () => {
 });
 
 describe('plan-context envelope byte ceiling — truncates, never refuses (Story #5312 AC-6)', () => {
-  // The ceiling used to refuse the envelope outright and exit non-zero naming
-  // what to trim. The sizes that matter come from a consumer's seed or
+  // The sizes that matter come from a consumer's seed or
   // --tickets source bodies — real operator input — so the envelope is now
   // written truncated, with a `truncated` note naming what was cut.
-  /** A seed large enough to carry the envelope past the real ceiling. */
   const OVER_CEILING_SEED = 'lorem ipsum dolor sit amet consectetur. '.repeat(
     9000,
   );
@@ -582,7 +549,6 @@ describe('plan-context envelope byte ceiling — truncates, never refuses (Story
     );
     assert.ok(Array.isArray(env.truncated) && env.truncated.length > 0);
     const [cut] = env.truncated;
-    // The seed dominates, so the seed is what was cut — and the note says so.
     assert.equal(cut.field, 'seed');
     assert.ok(cut.keptBytes < cut.originalBytes);
     assert.match(cut.note, /cut to a prefix/);
@@ -668,12 +634,6 @@ describe('plan-context envelope byte ceiling (PR2 named risk)', () => {
   });
 
   it('holds even for a seed far larger than the retired planning-context cap', async () => {
-    // Story #4541: this used to claim an over-cap body "downgrades to the
-    // applyBudget summary representation". It never did — both envelope
-    // builders discard the budgeted body and ship the raw seed, which is
-    // exactly what the final assertion below has always proved. The budget
-    // pass and its --full-context flag are gone; the envelope byte ceiling
-    // is the only live bound, and it must hold for a large seed.
     const hugeBody = `${CLEAR_EPIC_BODY}\n## Appendix\n\n${'lorem ipsum dolor sit amet consectetur. '.repeat(4000)}`;
     const env = await buildPlanContext({
       mode: 'seed-file',
@@ -687,8 +647,7 @@ describe('plan-context envelope byte ceiling (PR2 named risk)', () => {
       bytes < PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
       `budget-capped envelope is ${bytes} bytes — ceiling is ${PLAN_CONTEXT_ENVELOPE_BYTE_CEILING}`,
     );
-    // Seed-file mode carries the raw content verbatim — deliberate, and the
-    // reason the budget pass was dead rather than merely redundant.
+    // Seed-file mode carries the raw content verbatim — deliberate
     assert.equal(env.seed.content, hugeBody);
   });
 
@@ -700,8 +659,6 @@ describe('plan-context envelope byte ceiling (PR2 named risk)', () => {
       config: {},
       settings: {},
     });
-    // `bodySummary` was the budget pass's downgrade output. Nothing read it,
-    // and no builder ever put it on an envelope.
     assert.ok(!('bodySummary' in env));
     assert.ok(!('epic' in env));
   });
@@ -910,7 +867,7 @@ describe('plan-context --out envelope capture (Story #4554)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  // Story #4707 AC-5: one-shot authoring — a captured envelope is always
+  // one-shot authoring — a captured envelope is always
   // accompanied by the ready-to-fill stories template, so the authoring
   // middle starts from a fillable skeleton instead of discovering the
   // serializer contract by reading story-body.js source.
@@ -938,7 +895,7 @@ describe('plan-context --out envelope capture (Story #4554)', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  // Story #4708 AC-5: with --out the envelope is on disk, so stdout carries
+  // with --out the envelope is on disk, so stdout carries
   // a compact digest naming the artifact instead of the ~40KB payload.
   it('emits a compact digest on stdout when --out captures the envelope', async () => {
     const dir = await makeTempDir('plan-ctx-digest-');
@@ -993,11 +950,6 @@ describe('plan-context --out envelope capture (Story #4554)', () => {
   });
 });
 
-// Story #4723 AC-2 — the authoring skeleton is correct-by-construction:
-// verify[] placeholders carry a valid (tier) tag, changes[] paths arrive
-// pre-resolved to creates-vs-refactors against the repo snapshot, and a
-// faithfully-filled skeleton passes the persist ticket validators with no
-// round-trip.
 describe('renderStoriesTemplate — correct-by-construction skeleton (Story #4723)', () => {
   const sink = { write: () => true };
 
@@ -1043,8 +995,6 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
       renderStoriesTemplate({ complexitySignals: fixtureSignals() }),
     );
     const story = template[0];
-    // A faithful fill replaces every "Fill:" placeholder and keeps the bare
-    // changes[] paths the skeleton emitted.
     story.slug = 'harden-widget-pipeline';
     story.title = 'Harden the widget pipeline';
     story.body.goal = 'Harden the widget pipeline against stale snapshots.';
@@ -1060,7 +1010,7 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
 
     // The persist gate chain itself — repair against the base branch, then
     // the cross-link, freshness and body-shape validators — with a git probe
-    // that mirrors the fixture repo state. Story #5342: the skeleton's bare
+    // that mirrors the fixture repo state. the skeleton's bare
     // paths are resolved by that repair, so "no round-trip" now means the
     // author never types an assumption at all.
     const gitRunner = ({ path: p }) => FIXTURE_FILES.has(p);
@@ -1075,7 +1025,7 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
         ['lib/existing/module.js', 'refactors-existing'],
         ['lib/new/feature.js', 'creates'],
         ['tests/new/feature.test.js', 'creates'],
-        // Story #5516: the filled bare reference is derived as a read.
+        // the filled bare reference is derived as a read.
         ['lib/existing/module.js', 'exists'],
       ],
     );
@@ -1117,10 +1067,6 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #4741 — plan-phase turn diet.
-// ---------------------------------------------------------------------------
-
 /** A shipped Story body the amendment envelope composes its delta from. */
 const PRIOR_STORY_BODY = serialize({
   goal: 'Ship the widget exporter.',
@@ -1135,7 +1081,7 @@ const PRIOR_STORY_BODY = serialize({
   verify: ['npm test (unit)'],
 });
 
-// Story #4765 — the advisory UI-surface offer. Two observables ANDed: the
+// the advisory UI-surface offer. Two observables ANDed: the
 // project is web-capable at all, and a predicted path matches one of the
 // `target: "web"` lens filePatterns in audit-rules.json.
 //
@@ -1146,12 +1092,10 @@ const PRIOR_STORY_BODY = serialize({
 // signal and returns before it touches the filesystem, so the fixture needs no
 // temp tree and cannot be perturbed by the process-lifetime fs memo.
 describe('plan-context uiSurface offer (Story #4765)', () => {
-  /** Synthetic web-capable consumer config. */
   const WEB_CONFIG = {
     planning: { navigation: { routeGlobs: ['app/**/page.tsx'] } },
   };
 
-  /** A seed naming paths that match the web lens filePatterns. */
   const UI_SEED = [
     '# Runs dashboard',
     '',
@@ -1162,7 +1106,6 @@ describe('plan-context uiSurface offer (Story #4765)', () => {
     '',
   ].join('\n');
 
-  /** A seed whose predicted footprint is pure orchestration. */
   const NON_UI_SEED = [
     '# Resolve stories faster',
     '',
@@ -1182,7 +1125,6 @@ describe('plan-context uiSurface offer (Story #4765)', () => {
       cwd,
     });
 
-  /** A frontend-less checkout: a package.json and no web asset or framework. */
   const webFreeRoot = async () => {
     const dir = await makeTempDir('plan-ctx-no-web-');
     await writeFile(path.join(dir, 'package.json'), '{"name":"cli"}');
@@ -1263,7 +1205,7 @@ describe('plan-context uiSurface offer (Story #4765)', () => {
       Object.keys(fired.complexitySignals).sort(),
       Object.keys(unfired.complexitySignals).sort(),
     );
-    // Story #5312: no gate echo rides the signals either.
+    // no gate echo rides the signals either.
     assert.equal('gate' in fired.complexitySignals, false);
     assert.equal('gate' in unfired.complexitySignals, false);
   });
@@ -1435,7 +1377,6 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
     const env = await buildPlanContext({
       mode: 'amends',
       amendsId: 4700,
-      // An unstructured body has no ## Acceptance / ## Changes sections.
       provider: amendsProvider('just some freeform prose, no sections'),
       config: {},
       settings: {},
@@ -1444,10 +1385,6 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
     assert.deepEqual(env.amends.deliveredFiles, []);
   });
 });
-
-// ---------------------------------------------------------------------------
-// Story #4952 — the per-mode envelope gathers run under bounded concurrency.
-// ---------------------------------------------------------------------------
 
 describe('plan-context concurrent envelope gathers (Story #4952)', () => {
   /**
@@ -1615,8 +1552,6 @@ describe('plan-context systemPrompts — tickets addendum (Story #5323)', () => 
         `mode ${String(mode)} must not carry the tickets addendum`,
       );
     }
-    // The two surviving fields are unconditional; Story #5332 deleted the
-    // `spec` / `acceptance` pair with the module that rendered them.
     for (const mode of ['tickets', 'seed', undefined]) {
       const prompts = buildSystemPrompts({ mode });
       for (const field of ['story', 'storySplitRules']) {

@@ -1,6 +1,4 @@
 /**
- * tests/audit-suite/selector-ops-security-routing.test.js — Story #4629.
- *
  * Pins the routing broadenings for the ops/security lenses so a silent
  * narrowing is a test failure, not a quiet coverage gap. All cases drive the
  * REAL `audit-rules.json` through `selectAudits` on the injected-`changedFiles`
@@ -40,10 +38,6 @@ function makeProvider() {
 /**
  * Run `selectAudits` over an injected change set with the web-surface probe
  * pinned off (deterministic; no filesystem scan) and no git spawn.
- *
- * @param {string} gate
- * @param {string[]} changedFiles
- * @returns {Promise<string[]>} the selected audit lens ids.
  */
 async function select(gate, changedFiles) {
   const result = await selectAudits({

@@ -117,7 +117,6 @@ test('coverageForMethodInEntry — indexed path is ≥5× faster than legacy on 
     coverageForMethodInEntry(entry, startLine);
   }
 
-  // Sanity: indexed and legacy paths agree on every method's ratio.
   for (const startLine of methodStarts) {
     assert.strictEqual(
       coverageForMethodInEntry(entry, startLine),

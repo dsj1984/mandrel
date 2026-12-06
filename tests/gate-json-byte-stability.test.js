@@ -7,10 +7,10 @@ import {
 import { buildMaintainabilityReport } from '../.agents/scripts/lib/baselines/kinds/maintainability.js';
 
 /**
- * Story #1476 — snapshot guard that the `--json` envelopes from the
- * baseline gates are byte-stable across the lib/gates/* refactor. The
- * inline snapshots below were captured against the pre-refactor scorers
- * and are pinned so any future change to the envelope shape (or the
+ * snapshot guard that the `--json` envelopes from the
+ * baseline gates are byte-stable. The
+ * inline snapshots below
+ * are pinned so any future change to the envelope shape (or the
  * ordering of its keys) trips this test rather than silently breaking
  * downstream tooling (`quality-preview`, the auto-refresh evaluator).
  */

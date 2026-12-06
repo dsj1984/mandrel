@@ -1,11 +1,3 @@
-/**
- * gitFetchWithRetry — bounded retry only on known packed-refs lock contention.
- *
- * Two concurrent worktrees can collide on `.git/packed-refs` during `git
- * fetch`. We retry that specific failure mode up to 3 times (250 / 500 /
- * 1000 ms backoff) and surface every other failure immediately.
- */
-
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { after, describe, it } from 'node:test';
@@ -15,14 +7,11 @@ import {
   gitFetchWithRetry,
 } from '../../.agents/scripts/lib/git-utils.js';
 
-// Install a no-op sleep so tests run synchronously. Track requested delays
-// so assertions can verify the backoff schedule.
 const sleepCalls = [];
 __setSleep(async (ms) => {
   sleepCalls.push(ms);
 });
 
-// Restore real runners + real sleep after this suite so later tests are clean.
 after(() => {
   __setGitRunners(execFileSync, spawnSync);
   __setSleep((ms) => new Promise((resolve) => setTimeout(resolve, ms)), {
@@ -30,11 +19,6 @@ after(() => {
   });
 });
 
-/**
- * Install a scripted spawn mock that returns `results[callIndex]` on each
- * call and records the invocation. Fails the test if more calls happen than
- * results are scripted.
- */
 function installScriptedSpawn(results) {
   const calls = [];
   __setGitRunners(

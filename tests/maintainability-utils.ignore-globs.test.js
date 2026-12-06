@@ -5,14 +5,6 @@ import { test } from 'node:test';
 import { scanDirectory } from '../.agents/scripts/lib/maintainability-utils.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
-/**
- * Story #3217 — configurable `ignoreGlobs` for CRAP/MI baseline file
- * discovery. `scanDirectory` accepts an optional `opts` bag with
- * `ignoreGlobs` (glob patterns) and `cwd` (root for relative-path
- * computation). Files whose canonicalised relative path matches any glob
- * are excluded before scoring.
- */
-
 function mkTmp() {
   return makeTempDir('mi_ignore_globs_');
 }
@@ -28,8 +20,6 @@ function rmTmp(dir) {
 function rels(found, base) {
   return found.map((p) => path.relative(base, p).replace(/\\/g, '/')).sort();
 }
-
-// ── empty / missing ignoreGlobs is a no-op ────────────────────────────────
 
 test('scanDirectory — absent opts produces same result as no opts', () => {
   const dir = mkTmp();
@@ -63,8 +53,6 @@ test('scanDirectory — empty ignoreGlobs is a no-op', () => {
     rmTmp(dir);
   }
 });
-
-// ── single glob excludes matching files ───────────────────────────────────
 
 test('scanDirectory — single glob excludes matching files', () => {
   const dir = mkTmp();
@@ -112,8 +100,6 @@ test('scanDirectory — single glob with ** prefix excludes deeply nested files'
   }
 });
 
-// ── multiple globs ────────────────────────────────────────────────────────
-
 test('scanDirectory — multiple globs each exclude their matching files', () => {
   const dir = mkTmp();
   try {
@@ -151,8 +137,6 @@ test('scanDirectory — glob matching *.generated.ts excludes generated files', 
   }
 });
 
-// ── interaction with targetDirs (scoped exclusion) ────────────────────────
-
 test('scanDirectory — exclusion is scoped within the targetDir root', () => {
   const root = mkTmp();
   try {
@@ -177,7 +161,6 @@ test('scanDirectory — exclusion is scoped within the targetDir root', () => {
       '// fix2',
     );
 
-    // Both targetDirs share the same cwd (repo root) and ignoreGlobs.
     const globs = ['app/fixtures/**'];
     const files = [];
     for (const dir of ['app', 'packages']) {
@@ -185,7 +168,6 @@ test('scanDirectory — exclusion is scoped within the targetDir root', () => {
       scanDirectory(abs, files, { cwd: root, ignoreGlobs: globs });
     }
     const found = rels(files, root);
-    // app/fixtures/fix.js is excluded; packages/**  is kept.
     assert.ok(
       !found.includes('app/fixtures/fix.js'),
       'app fixture should be excluded',
@@ -206,8 +188,6 @@ test('scanDirectory — exclusion is scoped within the targetDir root', () => {
     rmTmp(root);
   }
 });
-
-// ── interaction with components (excluded row never in any bucket) ────────
 
 test('scanDirectory — excluded file is absent from calculateAll result', async () => {
   const { calculateAll } = await import(
@@ -235,13 +215,11 @@ test('scanDirectory — excluded file is absent from calculateAll result', async
     });
     const scores = await calculateAll(files);
 
-    // 'fixtures/stub.js' must not appear in scores at all.
     assert.ok(
       !Object.keys(scores).some((k) => k.includes('fixtures')),
       'fixtures/stub.js should not appear in scores',
     );
 
-    // Also verify components grouper sees nothing for fixtures.
     const rows = Object.entries(scores).map(([p, mi]) => ({ path: p, mi }));
     const components = { all: ['**'] };
     const grouped = groupRows(rows, components, 'path');
@@ -255,8 +233,6 @@ test('scanDirectory — excluded file is absent from calculateAll result', async
   }
 });
 
-// ── canonical path matching (Windows separators, worktree prefix) ─────────
-
 test('scanDirectory — worktree-prefix paths canonicalise correctly', () => {
   const dir = mkTmp();
   try {
@@ -269,7 +245,6 @@ test('scanDirectory — worktree-prefix paths canonicalise correctly', () => {
     // be walked at all. This test verifies the no-op case where IGNORED_DIRS
     // handles that — ignoreGlobs is orthogonal.
     const found = scanDirectory(dir, [], { cwd: dir, ignoreGlobs: ['src/**'] });
-    // src/** should exclude src/a.js.
     assert.deepStrictEqual(rels(found, dir), []);
   } finally {
     rmTmp(dir);

@@ -1,5 +1,5 @@
 /**
- * Unit tests for the container-Epic rollup (Story #5205).
+ * Unit tests for the container-Epic rollup.
  *
  * The rollup is the only writer to a container Epic, so these tests police
  * both what it writes and — just as load-bearing — what it must never write:
@@ -20,7 +20,6 @@ const SCRIPTS = path.resolve(
 );
 const readScript = (rel) => readFileSync(path.join(SCRIPTS, rel), 'utf8');
 
-/** A column sync that records every push instead of touching a board. */
 function fakeColumnSync(status = 'synced') {
   const calls = [];
   return {
@@ -37,18 +36,8 @@ function fakeColumnSync(status = 'synced') {
 /**
  * A container Epic whose children live in the body checklist.
  *
- * The **mapped** ticket shape (Story #5280): the rollup now reaches every Epic
- * through `listTicketsByLabel` or `getParentIssue`, both of which map their
- * payload, so `id` is the issue number and the node id is `nodeId`. The raw
- * REST shape this fixture used to mimic — `number` plus `node_id` — is exactly
- * what the declared read exists to keep out of consumer modules; a fixture
- * still producing it would be testing a shape production can no longer hand
- * them (Story #5251 arrived at from the other side).
- *
  * Pass `{ nodeId: null }` for an Epic with no resolvable id.
  *
- * @param {number} id
- * @param {number[]} childIds
  * @param {{ state?: string, assignees?: unknown[], nodeId?: string|null }} [extra]
  */
 function container(id, childIds, extra = {}) {
@@ -64,14 +53,6 @@ function container(id, childIds, extra = {}) {
   };
 }
 
-/**
- * A child Story at a given lifecycle label.
- *
- * @param {number} id
- * @param {string|null} agentLabel
- * @param {string} [state]
- * @param {string[]} [extraLabels]
- */
 function child(id, agentLabel, state = 'open', extraLabels = []) {
   return {
     id,
@@ -165,10 +146,7 @@ function fakeProvider({
       return typeof parent === 'function' ? parent(storyId) : parent;
     };
   }
-  // The double reads its arguments. An earlier version answered
-  // `async () => nativeChildren`, which is precisely why a reader passing
-  // `undefined` as the node id for every Epic went unnoticed until a consumer
-  // hit it in production (Story #5251). Reject a missing id the way the live
+  // The double reads its arguments. Reject a missing id the way the live
   // GraphQL surface does — `$id: ID!` will not take one.
   const recordCall = (parentNodeId, parentId) => {
     nativeCalls.push({ parentNodeId, parentId });
@@ -437,7 +415,7 @@ describe('rollUpEpicForStory — the container invariants', () => {
 describe('rollUpEpicForStory — child discovery', () => {
   it('rolls up an Epic whose children are only native sub-issues', async () => {
     // The body checklist is empty — the children exist solely as GitHub
-    // sub-issue edges, the shape that used to be expandable but unclosable.
+    // sub-issue edges.
     const provider = fakeProvider({
       epics: [container(90, [])],
       children: [child(1, 'agent::done'), child(2, 'agent::done')],
@@ -841,10 +819,6 @@ describe('rollUpEpicForStory — owner resolution', () => {
 
 describe('rollUpEpicForStory — the parent resolves in one call (Story #5280)', () => {
   it('spends one getParentIssue and never lists Epics at all', async () => {
-    // The lookup used to be a search: list every open `type::epic`, read each
-    // one's children, keep the one that mentions this Story. That is
-    // O(containers) round-trips to answer a question the sub-issue edge
-    // answers directly, and all but one of the reads was discarded.
     const provider = fakeProvider({
       parent: container(90, [1, 2]),
       children: [child(1, 'agent::executing'), child(2, 'agent::ready')],

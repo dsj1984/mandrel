@@ -1,7 +1,6 @@
 /**
  * tests/single-story-close-confirm-merge.test.js — the close-and-land merge
- * wait (Story #4428; reworked into a resumable, checks-aware wait by Story
- * #4543).
+ * wait.
  *
  * Exercises `runConfirmMergePhase`
  * (`.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js`)
@@ -138,7 +137,6 @@ function makeClock(stepMs, startMs = 0) {
   };
 }
 
-/** Probe factory — an open PR whose checks are still pending. */
 function openProbe(overrides = {}) {
   return {
     state: 'OPEN',
@@ -248,13 +246,11 @@ describe('merge wait — the confirmed path', () => {
     assert.equal(outcome.confirmed, true);
     assert.equal(outcome.terminal, 'landed');
     assert.equal(confirmCalls, 1, 'confirmStoryMerged runs exactly once');
-    // The land tail is reached on the DEFAULT path — before #4543 it ran only
-    // on the standalone CLI, which this path is told to skip, so follow-ups
-    // were captured never.
+    // The land tail is reached on the DEFAULT path.
     assert.equal(outcome.tail.followUps, true);
     assert.equal(tailArgs.storyBranch, 'story-4428');
     assert.equal(tailArgs.baseBranch, 'main');
-    // Story #5975: the tail needs the PR to supply its review record.
+    // The tail needs the PR to supply its review record.
     assert.equal(tailArgs.prNumber, 99);
   });
 
@@ -367,7 +363,7 @@ describe('merge wait — the confirmed path', () => {
   });
 
   it('defaults confirmStoryMergedFn to the SAME export the standalone CLI calls', () => {
-    // Story #4428 AC4: exactly one merged/agent::done implementation. Pin the
+    // Exactly one merged/agent::done implementation. Pin the
     // identity rather than re-testing the flip here.
     assert.equal(typeof confirmStoryMerged, 'function');
   });
@@ -534,12 +530,10 @@ describe('merge wait — blocked terminals', () => {
       }),
     );
     assert.equal(outcome.terminal, 'blocked');
-    // Not branch-protection-human-required — the pre-#4543 verdict, which
-    // sent the operator to diagnose rules that were working fine.
+    // Not branch-protection-human-required.
     assert.equal(outcome.blockClass, 'checks-failed');
     assert.equal(polls, 1, 'failed fast on the first evidence-bearing probe');
     assert.equal(emitted[0].blockClass, 'checks-failed');
-    // AC-4: the emitted merge.unlanded record names the evidence path.
     assert.equal(emitted[0].evidencePath, 'per-run');
     assert.equal(
       provider._updates().length,
@@ -547,7 +541,7 @@ describe('merge wait — blocked terminals', () => {
       'an agent-recovery block stays agent::closing',
     );
     // The friction comment names the red check, not branch protection.
-    // Story #5279's negative control too: the advisory paragraph must not
+    // The advisory paragraph must not
     // reach a class where the PR is genuinely NOT mergeable.
     assert.match(
       provider._comments()[0].payload.body,
@@ -561,8 +555,7 @@ describe('merge wait — blocked terminals', () => {
 
   it('does NOT fail-fast the false-positive shape: a red rollup while a required run is still in flight (Story #4695 AC-1)', async () => {
     // The measured false positive: rollup `failure` (a cancelled superseded
-    // run) + `BLOCKED` while a required run is queued. The pre-#4695 fail-fast
-    // hard-blocked this; now it keeps polling and the PR lands untouched.
+    // run) + `BLOCKED` while a required run is queued.
     const provider = makeFakeProvider();
     const emitted = [];
     let polls = 0;
@@ -631,7 +624,6 @@ describe('merge wait — blocked terminals', () => {
     assert.equal(outcome.blockClass, 'checks-failed');
     assert.equal(polls, 2, 'the second consecutive failing probe fail-fasts');
     assert.equal(sleeps, 1, 'slept once between the two failing probes');
-    // AC-4: the fallback path is named on the emitted record.
     assert.equal(emitted[0].evidencePath, 'consecutive-probe');
     assert.equal(
       provider._updates().length,
@@ -768,8 +760,7 @@ describe('merge wait — blocked terminals', () => {
 
   it('an enqueued PR at budget exhaustion is reported as queued, not human-required (Story #5395)', async () => {
     // GitHub clears the auto-merge request on enqueue and the PR can read
-    // BLOCKED with every check green — the pre-#5395 classifier said a human
-    // had to act, though the queue would land it unattended.
+    // BLOCKED with every check green.
     const provider = makeFakeProvider();
     const outcome = await runConfirmMergePhase(
       phaseArgs({
@@ -924,7 +915,7 @@ describe('merge wait — blocked terminals', () => {
   });
 
   it('a merged PR whose agent::done flip failed ends pending, labels untouched, not unlanded', async () => {
-    // Story #4539 — the merge landed, so reporting merge.unlanded would be
+    // The merge landed, so reporting merge.unlanded would be
     // false and its friction would send the operator to branch protection
     // instead of the one-line idempotent remedy.
     const provider = makeFakeProvider();
@@ -958,7 +949,7 @@ describe('merge wait — blocked terminals', () => {
     );
   });
 
-  // Story #5520 AC-6 — the shared confirmation retries the done flip on the
+  // The shared confirmation retries the done flip on the
   // wait's own injected clock, so a transient label fault lands, not blocks.
   it('a merged PR whose agent::done write fails once lands done on retry, no block', async () => {
     const provider = makeFakeProvider();
@@ -1061,7 +1052,7 @@ describe('merge wait — async mode (Story #4698)', () => {
           return openProbe({
             checksStatus: 'failure',
             mergeStateStatus: 'BLOCKED',
-            // Head-anchored evidence (Story #4695): a required run concluded
+            // Head-anchored evidence: a required run concluded
             // failure and none is in flight — the imported
             // requiredCheckFailedBlocksMerge predicate the async window reuses.
             requiredRunEvidence: {
@@ -1274,18 +1265,16 @@ describe('merge wait — async mode (Story #4698)', () => {
 
   it('an explicit --max-wait-seconds override wins over the async cap (headless single-block)', () => {
     const config = { delivery: { mergeWatch: { mode: 'async' } } };
-    // No override → clamped to the async probe window.
     assert.equal(
       resolveMergeWaitConfig(config).maxWaitSeconds,
       ASYNC_PROBE_WINDOW_SECONDS,
     );
-    // Explicit override → single-block waiting, async cap does not apply.
     assert.equal(resolveMergeWaitConfig(config, 3600).maxWaitSeconds, 3600);
   });
 });
 
 /**
- * Story #4949 — `--merge-watch-mode` exists because run topology is invisible
+ * `--merge-watch-mode` exists because run topology is invisible
  * from inside close. Close sees one Story; only the orchestrator knows whether
  * a sibling's close is queued behind this one, and therefore whether the
  * foreground merge wait is the cheapest ending or the run's dominant
@@ -1293,7 +1282,6 @@ describe('merge wait — async mode (Story #4698)', () => {
  */
 describe('merge wait — --merge-watch-mode override (Story #4949)', () => {
   it('AC-1: the explicit mode wins over delivery.mergeWatch.mode in both directions', () => {
-    // Config sync (and config-absent) → the override selects async.
     assert.equal(resolveMergeWaitConfig({}).mode, 'sync');
     assert.equal(resolveMergeWaitConfig({}, undefined, 'async').mode, 'async');
     assert.equal(
@@ -1337,7 +1325,6 @@ describe('merge wait — --merge-watch-mode override (Story #4949)', () => {
     const composed = resolveMergeWaitConfig({}, 3600, 'async');
     assert.equal(composed.mode, 'async');
     assert.equal(composed.maxWaitSeconds, 3600);
-    // A sync override leaves the configured bound untouched.
     assert.equal(
       resolveMergeWaitConfig(
         { delivery: { mergeWatch: { mode: 'async', maxWaitSeconds: 300 } } },
@@ -1469,8 +1456,6 @@ describe('resolveMergeWaitConfig / resolveBudgetAnchorMs', () => {
   });
 
   it('defaults mode to sync and leaves the per-invocation bound unclamped (Story #4698 AC-3)', () => {
-    // Byte-compatible: with mode absent or "sync", the resolved config is the
-    // pre-#4698 shape and the 300s per-invocation bound is untouched.
     assert.equal(resolveMergeWaitConfig({}).mode, 'sync');
     assert.equal(
       resolveMergeWaitConfig({}).maxWaitSeconds,
@@ -1482,7 +1467,6 @@ describe('resolveMergeWaitConfig / resolveBudgetAnchorMs', () => {
       resolveMergeWaitConfig(syncConfig).maxWaitSeconds,
       DEFAULT_MAX_WAIT_SECONDS,
     );
-    // An unknown mode value degrades to sync rather than clamping.
     assert.equal(
       resolveMergeWaitConfig({ delivery: { mergeWatch: { mode: 'weird' } } })
         .mode,
@@ -1502,8 +1486,7 @@ describe('resolveMergeWaitConfig / resolveBudgetAnchorMs', () => {
       },
     };
     assert.equal(resolveMergeWaitConfig(config).maxWaitSeconds, 100);
-    // Story #5382 fixed the cadence and the update cap: a leftover key
-    // (which the schema now rejects) tunes nothing.
+    // A leftover key (which the schema now rejects) tunes nothing.
     assert.equal(
       resolveMergeWaitConfig(config).updateAttempts,
       DEFAULT_UPDATE_ATTEMPTS,
@@ -1573,8 +1556,7 @@ describe('resolveMergeWaitConfig / resolveBudgetAnchorMs', () => {
       Date.parse(created),
     );
     // No timestamp / an unparseable one falls back to this invocation's
-    // start: the worst case is a fresh cumulative budget (the pre-#4543
-    // behaviour), never a premature block.
+    // start: the worst case is a fresh cumulative budget, never a premature block.
     assert.equal(
       resolveBudgetAnchorMs({ createdAt: null, fallbackMs: 999 }),
       999,
@@ -1707,7 +1689,6 @@ describe('readPrWaitProbe — one probe carries every field the loop needs', () 
     assert.equal(probe.createdAt, '2026-07-16T00:00:00Z');
     assert.ok(fields.includes('autoMergeRequest'), 'probe omits arm time');
     assert.equal(probe.autoMergeEnabledAt, null, 'unarmed → no arm anchor');
-    // The probe carries head-anchored per-run evidence (Story #4695).
     assert.deepEqual(probe.requiredRunEvidence, {
       requiredRunFailed: false,
       requiredRunInFlight: true,
@@ -2089,7 +2070,7 @@ describe('parseCloseOptions / resolveWaitForMerge — flag compatibility', () =>
 });
 
 /**
- * Story #4681 — a merged PR must never be stranded at `agent::blocked`
+ * A merged PR must never be stranded at `agent::blocked`
  * because `gh`'s LOCAL head-branch delete lost a race with the per-Story
  * worktree that still holds `story-<id>`.
  *
@@ -2104,7 +2085,6 @@ describe('Story #4681 — local branch-delete failure never blocks a landed merg
     "error: Cannot delete branch 'story-4681' used by worktree at " +
     "'/repo/.worktrees/story-4681'";
 
-  /** A `gh` facade whose `pr.merge` fails with `stderr` at exit code 1. */
   function ghFailingMergeWith(stderr) {
     return {
       pr: {
@@ -2252,7 +2232,7 @@ describe('Story #4681 — local branch-delete failure never blocks a landed merg
     }
 
     for (const stderr of [
-      // Story #4282: `gh` aborted BEFORE the branch delete, so there is no
+      // `gh` aborted BEFORE the branch delete, so there is no
       // evidence the merge stands — this must keep failing the arm.
       "failed to run git: fatal: 'main' is already used by worktree at '/repo'",
       'Pull request is not mergeable',
@@ -2266,7 +2246,7 @@ describe('Story #4681 — local branch-delete failure never blocks a landed merg
 });
 
 /**
- * Story #4873 — one poll primitive, one progress signal.
+ * One poll primitive, one progress signal.
  *
  * The wait's cadence moved onto the shared `pollUntil` primitive, and each
  * poll now writes a heartbeat through `progress`. Both are observable
@@ -2412,7 +2392,6 @@ describe('argv path — --merge-watch-mode (Story #4959)', () => {
   const scriptPath = (basename) =>
     fileURLToPath(new URL(`../.agents/scripts/${basename}`, import.meta.url));
 
-  /** Pull the one envelope out from between the terminal markers. */
   function readTerminalEnvelope(stdout) {
     const begin = stdout.indexOf(TERMINAL_BEGIN_MARKER);
     const end = stdout.indexOf(TERMINAL_END_MARKER);
@@ -2468,7 +2447,6 @@ describe('argv path — --merge-watch-mode (Story #4959)', () => {
     assert.equal(args.storyId, 42);
     assert.equal(args.skipValidation, true);
     assert.equal(args.mergeWatchMode, undefined);
-    // A clean argv reports no error and parses exactly as parseSprintArgs does.
     const clean = parseSprintArgsTolerant(
       argv('--story', '42', '--merge-watch-mode', 'async'),
     );
@@ -2518,9 +2496,7 @@ describe('argv path — --merge-watch-mode (Story #4959)', () => {
         /--merge-watch-mode must be one of/,
       );
 
-      // Story #4578's contract: a close that dies before the runner can report
-      // its own terminal is exactly the friction the retro must see. Located
-      // by search rather than by a hand-built path — the scratch root is a
+      // Located by search rather than by a hand-built path — the scratch root is a
       // base the configured `project.paths.tempRoot` nests under, so spelling
       // the layout out here would couple the assertion to that config value.
       const ledger = readdirSync(scratch, { recursive: true })
@@ -2547,9 +2523,7 @@ describe('argv path — --merge-watch-mode (Story #4959)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Story #5096 — the IN-POLL advisory disarm.
-//
-// This is the half that catches the real shape. Close arms immediately after
+// Close arms immediately after
 // opening the PR, while the advisory gate is still QUEUED, so the pre-arm
 // refusal sees a healthy PR; the gate reddens mid-wait and native auto-merge
 // lands it the moment the REQUIRED contexts go green. The wait must disarm
@@ -2685,7 +2659,7 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
         }),
     });
     await runConfirmMergePhase(ctx.args);
-    // Story #5405: the required-check path owns this case and disarms through
+    // The required-check path owns this case and disarms through
     // the shared first-red handling, not the advisory branch.
     assert.deepEqual(ctx.disarms, [1850]);
     assert.equal(ctx.emitted[0].blockClass, 'checks-failed');
@@ -2715,14 +2689,11 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
     assert.equal(ctx.emitted[0].blockClass, 'advisory-gate-red');
   });
 
-  // -------------------------------------------------------------------------
-  // Story #5266 — a scan that never FINISHED is not a scan that found
+  // A scan that never FINISHED is not a scan that found
   // something. Same block, different class, different remedies.
-  // -------------------------------------------------------------------------
 
   const NAV_TIMEOUT = 'Navigation timeout of 30000 ms exceeded';
 
-  /** A `gh` double whose `api` records every endpoint it is asked for. */
   function makeGh({ checkRuns = [], rerunThrows = false } = {}) {
     const calls = [];
     return {
@@ -2742,7 +2713,6 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
     };
   }
 
-  /** The observed shape: a red advisory run that timed out reporting nothing. */
   const timedOutProbe = (overrides = {}) =>
     advisoryProbe({
       headSha: 'deadbeef',
@@ -2926,18 +2896,13 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
     assert.match(ctx.emitted[0].reason, /Bundle-size ratchet/);
   });
 
-  // -------------------------------------------------------------------------
-  // Story #5279 — the friction comment for an advisory block.
-  //
   // Both advisory classes used to fall through to the generic remedy, whose
   // opening line sends the operator to "branch protection, required checks,
   // or a manual merge". An advisory gate blocks precisely BECAUSE none of
   // those is broken: GitHub reports the PR mergeable over a NON-required red
   // check, and close refused to let auto-merge land it. Asserted against the
   // block class the run produced, not against the comment's own wording.
-  // -------------------------------------------------------------------------
 
-  /** The friction body posted for a run driven to the given probe. */
   async function frictionBodyFor(overrides) {
     const provider = makeFakeProvider();
     const ctx = runWith({ provider, ...overrides });
@@ -2959,9 +2924,7 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
     assert.match(body, /--rerun-advisory/);
     assert.match(body, /mergeable regardless/i);
     assert.match(body, /advisory/i);
-    // The remedy the class exists to avoid recommending first.
     assert.match(body, /failed without finishing/i);
-    // …and never the generic branch-protection diagnosis.
     assert.doesNotMatch(
       body,
       /Resolve the underlying condition \(branch protection/,
@@ -2988,10 +2951,6 @@ describe('runConfirmMergePhase — in-poll advisory disarm (Story #5096)', () =>
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5383 — each close-path merge decision is made once.
-// ---------------------------------------------------------------------------
-
 describe('merge wait — decisions made once (Story #5383)', () => {
   const TAIL_OK = async () => ({
     followUps: true,
@@ -3005,7 +2964,6 @@ describe('merge wait — decisions made once (Story #5383)', () => {
     details: {},
   });
 
-  /** Envelope for a wait outcome, validated against the shipped schema. */
   function envelopeFor(outcome) {
     const terminal = terminalFromWaitOutcome({
       waitOutcome: outcome,
@@ -3028,9 +2986,7 @@ describe('merge wait — decisions made once (Story #5383)', () => {
 
   it('AC-4: a successful land reads PR merged-state with ONE gh call', async () => {
     // Only the `gh` facade is faked: the real probe reader, the real
-    // `confirmStoryMerged`, and its real PR-state reader all run. Before the
-    // poll's observation was threaded down, confirmation re-read the PR — two
-    // `gh pr view` calls per land; now the one poll read is the only one.
+    // `confirmStoryMerged`, and its real PR-state reader all run.
     const viewCalls = [];
     const gh = {
       pr: {
@@ -3170,8 +3126,7 @@ describe('merge wait — decisions made once (Story #5383)', () => {
       outcome.reason,
       'PR probe error: PR closed without merging (state=CLOSED)',
     );
-    // The terminal reports the PR as observed — before, it reported the
-    // invented `checksStatus: 'closed'`, which is not in the schema enum.
+    // The terminal reports the PR as observed.
     const envelope = envelopeFor(outcome);
     assert.equal(envelope.pr.state, 'CLOSED');
     assert.equal(envelope.pr.checksStatus, 'success');
@@ -3279,14 +3234,10 @@ describe('merge wait — decisions made once (Story #5383)', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Story #5405 — the close-and-land red path reaches `file-ci-gap.js`.
-//
 // Since close-and-land became the default, nothing in a normal delivery runs
 // `pr-watch-with-update.js`, so a `checks-failed` block used to leave no CI
 // digest and `file-ci-gap.js` refused to file. The fail-fast now runs the
 // same first-red handling as the watcher: disarm, then write the digest.
-// ---------------------------------------------------------------------------
 
 describe('runConfirmMergePhase — checks-failed writes the CI digest (Story #5405)', () => {
   const STORY = 5405;
@@ -3547,7 +3498,7 @@ describe('runConfirmMergePhase — checks-failed writes the CI digest (Story #54
 });
 
 /**
- * Story #5533 — when `main` moves under a queued Story PR, the wait recovers
+ * When `main` moves under a queued Story PR, the wait recovers
  * on its own instead of polling to the budget: a DIRTY PR is synced in the
  * Story worktree (or handed back as a `failed` / `base-sync` envelope), and
  * a PR a new head disarmed is re-armed once per head SHA.
@@ -4105,7 +4056,7 @@ describe('merge wait — a disarmed PR is re-armed once per head (Story #5533)',
 });
 
 /**
- * Story #5793 AC-2 — merge-on-green: when the CCR auto-merge route refused,
+ * Merge-on-green: when the CCR auto-merge route refused,
  * the wait squash-merges a CLEAN, green PR pinned to the head SHA it saw. A
  * `--wait` resume (no arm outcome in hand) does the same once the transport
  * reads REST and GitHub holds no auto-merge request.
@@ -4277,7 +4228,6 @@ describe('merge wait — merge-on-green over REST (Story #5793)', () => {
     assert.equal(queueReads, 1, 'the queue read happens once per invocation');
   });
 
-  // AC-5 — a merge-queue base under REST blocks with its own class and remedy.
   it('blocks a merge-queue refusal with its named class and remedy', async () => {
     const emitted = [];
     const outcome = await runConfirmMergePhase(

@@ -1,7 +1,7 @@
 /**
  * Unit tests for `findings-renderer.js`.
  *
- * Story #2825 (Epic #2815) — the renderer is the single source of
+ * The renderer is the single source of
  * truth for the `code-review` structured-comment body. The snapshot
  * test pins the deterministic output for a fixed `Finding[]` input so
  * future renderer changes are reviewed explicitly rather than slipping
@@ -364,8 +364,6 @@ test('renderFindings: states how many findings skipPaths dropped', () => {
   });
   assert.doesNotMatch(none, /skipPaths/);
 });
-
-// --- Earlier CRITICALs (Story #5974) ---------------------------------------
 
 const earlier = (id, status, reason) => ({
   id,
