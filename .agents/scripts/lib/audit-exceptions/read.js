@@ -11,11 +11,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { load } from 'js-yaml';
 
-/**
- * @param {string} root
- * @param {string} rel
- * @returns {string|null}
- */
 export function readText(root, rel) {
   try {
     return fs.readFileSync(path.join(root, rel), 'utf8');
@@ -27,9 +22,6 @@ export function readText(root, rel) {
 /**
  * Strip `//` and `/* *\/` comments plus trailing commas, outside strings, so a
  * JSONC config (`biome.jsonc`, `tsconfig.json`) parses with `JSON.parse`.
- *
- * @param {string} text
- * @returns {string}
  */
 function stripJsonc(text) {
   let out = '';
@@ -70,11 +62,6 @@ function blockEnd(text, start) {
   return close === -1 ? text.length : close + 2;
 }
 
-/**
- * @param {string} root
- * @param {string} rel
- * @returns {any}
- */
 export function readJsonc(root, rel) {
   const text = readText(root, rel);
   if (text === null) return null;
@@ -85,11 +72,6 @@ export function readJsonc(root, rel) {
   }
 }
 
-/**
- * @param {string} root
- * @param {string} rel
- * @returns {any}
- */
 export function readYaml(root, rel) {
   const text = readText(root, rel);
   if (text === null) return null;

@@ -16,7 +16,6 @@ import { extractPlanFingerprint } from './story-identity.js';
  * `idsByTitle` only warns (a title is not an identity). Best-effort: a
  * missing or failing listing degrades resume, not a first run, so it warns.
  *
- * @param {object} provider
  * @returns {Promise<{
  *   byFingerprint: Map<string, { id: number, title: string, url?: string }>,
  *   idsByTitle: Map<string, number[]>,
@@ -70,7 +69,6 @@ export async function indexExistingStories(provider) {
  * server state. Best-effort — `null` lets the retry proceed.
  *
  * @param {{ provider: object, fingerprint: string }} args
- * @returns {Promise<object|null>}
  */
 export async function findOpenStoryByPlanFingerprint({
   provider,
@@ -120,8 +118,6 @@ export function warnOnDivergentSameTitleStory(story, idsByTitle) {
  * and reads `dependsOn`, so the Map must be flattened to an object and the key
  * renamed — either miss silently skips every edge and reports success.
  *
- * @param {object} args
- * @param {object} args.provider
  * @param {Array<{ slug: string, depends_on: string[] }>} args.stories
  * @param {Map<string, number>} args.idBySlug
  * @returns {Promise<{ edgesAdded: number, edgesSkipped: number, edgesFailed: number, storiesProcessed: number }|null>}
@@ -194,12 +190,6 @@ export async function mirrorNativeDependencyEdges({
  * auto-create). Non-fatal: on failure the Stories are created without it,
  * since an unensured label could fail the create itself.
  *
- * @param {object} args
- * @param {object} args.provider
- * @param {string} args.label
- * @param {string} args.color
- * @param {string} args.description
- * @param {string} args.role
  * @returns {Promise<boolean>} Whether to apply the label.
  */
 export async function ensurePersistLabel({

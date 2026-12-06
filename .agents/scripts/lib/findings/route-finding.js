@@ -15,19 +15,11 @@ export const SHA1_RE = /^[0-9a-f]{40}$/;
 // No `,` or `>`: keys round-trip through a comma-joined HTML-comment footer.
 export const SEMANTIC_KEY_RE = /^[^,>]+$/;
 
-/**
- * @param {unknown} value
- * @returns {string}
- */
 function normaliseField(value) {
   if (value === null || value === undefined) return '';
   return String(value).toLowerCase().trim();
 }
 
-/**
- * @param {unknown} labels
- * @returns {string}
- */
 function normaliseLabels(labels) {
   if (!Array.isArray(labels)) return '';
   return labels
@@ -41,7 +33,6 @@ function normaliseLabels(labels) {
  * Any change to this folding moves existing shas and breaks dedup against
  * filed Issues.
  *
- * @param {object} finding
  * @returns {{ title: string, area: string, primaryFile: string, severity: string, labels: string }}
  */
 function fingerprintComponents(finding) {
@@ -55,7 +46,6 @@ function fingerprintComponents(finding) {
 }
 
 /**
- * @param {object} finding
  * @returns {{ short: string, full: string, components: object }}
  */
 export function fingerprintFinding(finding) {
@@ -74,9 +64,6 @@ export function fingerprintFinding(finding) {
 /**
  * Location key (`area` + `primaryFile`), stable across rewording. Empty when
  * the location is unknown; an empty key never confirms a match.
- *
- * @param {object} finding
- * @returns {string}
  */
 export function semanticKeyFor(finding) {
   const area = normaliseField(finding?.area);
@@ -86,10 +73,6 @@ export function semanticKeyFor(finding) {
   return SEMANTIC_KEY_RE.test(key) ? key : key.replace(/[,>]/g, ' ').trim();
 }
 
-/**
- * @param {string | string[]} keys
- * @returns {string}
- */
 export function semanticKeyFooter(keys) {
   const list = (Array.isArray(keys) ? keys : [keys])
     .filter((k) => typeof k === 'string' && k.length > 0)
@@ -98,10 +81,6 @@ export function semanticKeyFooter(keys) {
   return `<!-- ${SEMANTIC_MARKER} ${list.join(',')} -->`;
 }
 
-/**
- * @param {string} body
- * @returns {string[]}
- */
 export function parseSemanticKeyFooter(body) {
   return parseAllFooterValues(
     body,
@@ -113,9 +92,6 @@ export function parseSemanticKeyFooter(body) {
 /**
  * The dedup corpus is listed by `audit::*` label; this footer lets planning
  * stamp them so the Story stays visible to indexed dedup.
- *
- * @param {string | string[]} labels
- * @returns {string}
  */
 export function auditLabelFooter(labels) {
   const list = (Array.isArray(labels) ? labels : [labels])
@@ -126,10 +102,6 @@ export function auditLabelFooter(labels) {
   return `<!-- ${LABEL_MARKER} ${[...new Set(list)].sort().join(',')} -->`;
 }
 
-/**
- * @param {string} body
- * @returns {string[]}
- */
 export function parseAuditLabelFooter(body) {
   return parseAllFooterValues(
     body,
@@ -138,10 +110,6 @@ export function parseAuditLabelFooter(body) {
   );
 }
 
-/**
- * @param {string | string[]} shas
- * @returns {string}
- */
 export function fingerprintFooter(shas) {
   const list = Array.isArray(shas) ? shas : [shas];
   for (const sha of list) {
@@ -154,10 +122,6 @@ export function fingerprintFooter(shas) {
   return `<!-- ${MARKER} ${list.join(',')} -->`;
 }
 
-/**
- * @param {string} body
- * @returns {string[]}
- */
 export function parseFingerprintFooter(body) {
   return parseAllFooterValues(
     body,
@@ -249,8 +213,6 @@ export function carryProvenanceFooters({ from = '', into = '' } = {}) {
  * trusted.
  *
  * @param {{ body?: string }} issue
- * @param {string} sha
- * @returns {boolean}
  */
 function issueCarriesFingerprint(issue, sha) {
   if (typeof issue?.body !== 'string') return true;
@@ -261,8 +223,6 @@ function issueCarriesFingerprint(issue, sha) {
  * Strict on a missing body: a location match needs a footer to compare.
  *
  * @param {{ body?: string }} issue
- * @param {string} key
- * @returns {boolean}
  */
 function issueCarriesSemanticKey(issue, key) {
   if (!key || typeof issue?.body !== 'string') return false;
@@ -283,7 +243,6 @@ function decisionForIssue(issue) {
  * tie resolves to the earliest-filed issue, not search order.
  *
  * @param {Array<{ number: number, state: string, body?: string }>} confirmed
- * @param {string} sha
  * @returns {Array<{ number: number, state: string }>}
  */
 function attributedPool(confirmed, sha) {
@@ -299,7 +258,6 @@ const CONTEXT_CLOSE_REASONS = new Set(['completed', 'duplicate']);
 
 /**
  * @param {{ stateReason?: string|null }} issue
- * @returns {boolean}
  */
 function isContextOnly(issue) {
   return CONTEXT_CLOSE_REASONS.has(normaliseField(issue?.stateReason));
@@ -307,7 +265,6 @@ function isContextOnly(issue) {
 
 /**
  * @param {Array<{ number: number, state: string, stateReason?: string|null }>} closed
- * @param {string} sha
  * @returns {{ decision: 'new'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, priorIssues?: object[] }}
  */
 function decideFromLocationClosed(closed, sha) {
@@ -336,7 +293,6 @@ function decideFromLocationClosed(closed, sha) {
  * regression of the closed owner.
  *
  * @param {Array<{ number: number, state: string, stateReason?: string|null }>} confirmed
- * @param {string} sha
  * @returns {{ decision: 'new'|'update-existing'|'duplicate'|'regression-of-closed', matchedIssue: object|null, fingerprint: string, priorIssues?: object[] }}
  */
 function decideFromConfirmed(confirmed, sha) {
@@ -418,8 +374,6 @@ function unionCandidatePools(pools) {
 /**
  * A single port's result is returned verbatim; a rejection propagates.
  *
- * @param {object} finding
- * @param {string} sha
  * @param {{ searchIssues?: Function, searchCandidates?: Function }} ports
  * @returns {Promise<Array<object>|unknown>}
  */

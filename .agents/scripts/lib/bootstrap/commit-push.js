@@ -43,13 +43,9 @@ export const NEVER_STAGE_PATHS = Object.freeze(
   ]),
 );
 
-/**
- * @type {string}
- */
 export const COMMIT_SUBJECT = 'chore: wire up Mandrel agent framework';
 
 /**
- * @param {string} projectRoot
  * @param {typeof fs} [fsImpl]
  * @returns {string[]} existing, secret-free paths safe to stage
  */
@@ -63,11 +59,6 @@ export function resolveStagePaths(projectRoot, fsImpl = fs) {
 /**
  * Manual commands for a declined or non-interactive offer; the `git add` line
  * names the allowlist so copy-pasting it cannot stage a secret.
- *
- * @param {object} args
- * @param {string[]} args.stagePaths
- * @param {string} args.baseBranch
- * @returns {string}
  */
 export function buildManualInstructions({ stagePaths, baseBranch }) {
   const addArgs = stagePaths.length > 0 ? stagePaths.join(' ') : '.';

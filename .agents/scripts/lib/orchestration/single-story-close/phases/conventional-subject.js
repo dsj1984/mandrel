@@ -6,10 +6,6 @@
  * survives the squash as a `!`.
  */
 
-/**
- * Mirrors commitlint `type-enum` and release-please `changelog-sections`;
- * kept in sync by hand.
- */
 const CONVENTIONAL_TYPES = Object.freeze([
   'feat',
   'fix',
@@ -36,11 +32,11 @@ const TYPE_RANK = Object.freeze({
   perf: 2, // "Performance"
   revert: 3, // "Reverted"
   refactor: 4, // "Changed"
-  docs: 5, // hidden
-  style: 5, // hidden
-  chore: 5, // hidden
-  test: 5, // hidden
-  build: 5, // hidden
+  docs: 5,
+  style: 5,
+  chore: 5,
+  test: 5,
+  build: 5,
   ci: 5, // hidden
 });
 
@@ -65,19 +61,11 @@ const BREAKING_FOOTER_RE = /^BREAKING[ -]CHANGE:[ \t]*(.*)$/;
 const TRAILER_RE = /^[A-Za-z][A-Za-z-]*:[ \t]/;
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
 
-/**
- * @param {string} subject
- * @returns {boolean}
- */
 export function isConventionalSubject(subject) {
   if (typeof subject !== 'string') return false;
   return CONVENTIONAL_HEADER_RE.test(subject.trim());
 }
 
-/**
- * @param {string} subject
- * @returns {string|null}
- */
 function parseConventionalType(subject) {
   if (typeof subject !== 'string') return null;
   const match = subject.trim().match(LEADING_TYPE_RE);
@@ -90,7 +78,6 @@ function parseConventionalType(subject) {
  *
  * @param {{rank: number, count: number, firstIndex: number}} a
  * @param {{rank: number, count: number, firstIndex: number}} b
- * @returns {number}
  */
 function compareTypeCandidates(a, b) {
   if (a.rank !== b.rank) return a.rank - b.rank;
@@ -101,9 +88,6 @@ function compareTypeCandidates(a, b) {
 /**
  * `subjects` MUST be oldest-first: the last tie-break treats index 0 as the
  * Story's primary commit.
- *
- * @param {string[]} subjects Commit subjects, oldest first.
- * @returns {string|null}
  */
 export function pickDominantType(subjects) {
   /** @type {Map<string, {type: string, rank: number, count: number, firstIndex: number}>} */
@@ -131,9 +115,6 @@ export function pickDominantType(subjects) {
 /**
  * Leading all-caps word of 2+ letters (non-letters ignored), so `CI/CD` is an
  * acronym but a lone "A" or `A11y` is not.
- *
- * @param {string} text
- * @returns {boolean}
  */
 function leadsWithAcronym(text) {
   const [word = ''] = text.split(/\s+/, 1);
@@ -143,9 +124,6 @@ function leadsWithAcronym(text) {
 
 /**
  * Lowercase the first character unless the leading word is an acronym.
- *
- * @param {string} text
- * @returns {string}
  */
 export function shapeDescription(text) {
   const trimmed = typeof text === 'string' ? text.trim() : '';
@@ -156,9 +134,6 @@ export function shapeDescription(text) {
 
 /**
  * Insert `!` before the colon (after any scope); otherwise unchanged.
- *
- * @param {string} subject
- * @returns {string}
  */
 export function markBreaking(subject) {
   const parts = String(subject ?? '').match(HEADER_PARTS_RE);
@@ -171,9 +146,6 @@ export function markBreaking(subject) {
 /**
  * A footer note runs until a blank line, another trailer, or the end.
  *
- * @param {string[]} lines
- * @param {number} start Index of the matched footer line.
- * @param {string} head The footer line's own text (may be empty).
  * @returns {{ note: string, next: number }}
  */
 function readFooterNote(lines, start, head) {
@@ -192,9 +164,6 @@ function readFooterNote(lines, start, head) {
 /**
  * Blank lines inside code fences, so a quoted footer is not a declaration;
  * blanking (not dropping) keeps indices and closes an open note.
- *
- * @param {string[]} lines
- * @returns {string[]}
  */
 function blankFencedLines(lines) {
   let fence = null;
@@ -208,7 +177,6 @@ function blankFencedLines(lines) {
 }
 
 /**
- * @param {string} text
  * @param {boolean} readHeaderBang False for the Story body, which has no header.
  * @returns {{ breaking: boolean, notes: string[], subject: string|null }}
  */

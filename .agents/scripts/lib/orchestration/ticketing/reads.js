@@ -82,10 +82,6 @@ const CLAIM_TYPE_PATTERN = /^claim-([0-9]{1,9})$/;
 /** Generic `lifecycle-*` prefix so listeners can mint markers freely. */
 const LIFECYCLE_TYPE_PATTERN = /^lifecycle-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/**
- * @param {string} type
- * @returns {boolean}
- */
 export function isValidStructuredCommentType(type) {
   if (typeof type !== 'string' || type.length === 0) return false;
   return (
@@ -96,9 +92,6 @@ export function isValidStructuredCommentType(type) {
   );
 }
 
-/**
- * @param {string} type
- */
 export function assertValidStructuredCommentType(type) {
   if (isValidStructuredCommentType(type)) return;
   throw new Error(
@@ -112,9 +105,7 @@ export function assertValidStructuredCommentType(type) {
  * several snapshots of one type (e.g. one per wave) so an upsert doesn't
  * overwrite a sibling.
  *
- * @param {string} type
  * @param {Record<string, string|number>} [attrs]
- * @returns {string}
  */
 export function structuredCommentMarker(type, attrs = null) {
   let attrStr = '';
@@ -137,10 +128,7 @@ const _structuredCommentCache = new WeakMap();
 /**
  * Snapshot of a ticket with `subTickets` pinned (default `[]`); pure.
  *
- * @param {object|null|undefined} ticket
  * @param {{ subTickets?: Array<object> }} [opts]
- * @returns {object|null} The augmented snapshot, or `null` when `ticket`
- *   is falsy.
  */
 export function buildStorylessTicketSnapshot(ticket, opts = {}) {
   if (ticket == null) return null;
@@ -149,7 +137,6 @@ export function buildStorylessTicketSnapshot(ticket, opts = {}) {
 }
 
 /**
- * @param {object} provider
  * @returns {Map<string, object|null>}
  */
 export function getProviderCommentCache(provider) {
@@ -165,10 +152,7 @@ export function getProviderCommentCache(provider) {
 /**
  * Attrs are key-sorted so equivalent bags collide.
  *
- * @param {number} ticketId
- * @param {string} type
  * @param {Record<string, string|number>|null} attrs
- * @returns {string}
  */
 export function structuredCommentCacheKey(ticketId, type, attrs) {
   if (!attrs || typeof attrs !== 'object') {
@@ -188,7 +172,6 @@ export function structuredCommentCacheKey(ticketId, type, attrs) {
 const _rawCommentsCache = new WeakMap();
 
 /**
- * @param {object} provider
  * @returns {Map<number, object[]>}
  */
 export function getProviderRawCommentsCache(provider) {
@@ -201,10 +184,6 @@ export function getProviderRawCommentsCache(provider) {
   return map;
 }
 
-/**
- * @param {object} provider
- * @param {number} ticketId
- */
 export function invalidateRawCommentsCache(provider, ticketId) {
   if (!provider || typeof provider !== 'object') return;
   const map = _rawCommentsCache.get(provider);
@@ -212,18 +191,12 @@ export function invalidateRawCommentsCache(provider, ticketId) {
   map.delete(ticketId);
 }
 
-/**
- * @param {object} [provider]
- */
 export function _resetRawCommentsCache(provider) {
   if (provider && typeof provider === 'object') {
     _rawCommentsCache.delete(provider);
   }
 }
 
-/**
- * @param {object} [provider] Clears that provider's cache; otherwise no-op.
- */
 export function _resetStructuredCommentCache(provider) {
   if (provider && typeof provider === 'object') {
     _structuredCommentCache.delete(provider);
@@ -232,8 +205,6 @@ export function _resetStructuredCommentCache(provider) {
 
 /**
  * Read-only view of a provider's cache (do not mutate).
- *
- * @param {object} [provider]
  */
 export function _peekStructuredCommentCache(provider) {
   if (provider && typeof provider === 'object') {
@@ -247,10 +218,7 @@ export function _peekStructuredCommentCache(provider) {
  * per `(ticketId, type, attrs)`, including misses.
  *
  * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {number} ticketId
- * @param {string} type
  * @param {Record<string, string|number>} [attrs]
- * @returns {Promise<object|null>} Raw comment object, or null if none found.
  */
 export async function findStructuredComment(
   provider,

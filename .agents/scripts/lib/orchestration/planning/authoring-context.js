@@ -1,8 +1,3 @@
-/**
- * phases/authoring-context.js — builds the JSON-serialisable authoring
- * context the `/mandrel-plan` author step needs.
- */
-
 import path from 'node:path';
 import {
   resolveFeatureRoots,
@@ -79,7 +74,6 @@ export async function buildAuthoringContext(
   settings = {},
   opts = {},
 ) {
-  // A prefetched `opts.epic` saves a second provider fetch.
   const epic = opts.epic ?? (await provider.getEpic(seedIssueId));
   if (!epic) {
     throw new Error(`Epic #${seedIssueId} not found.`);

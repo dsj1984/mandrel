@@ -244,8 +244,6 @@ const flagArgsOf = (values) => ({
 });
 
 /**
- * Run the beat the parsed flags select.
- *
  * @param {Record<string, string|boolean|undefined>} values
  * @returns {Promise<{ envelope: object, exitCode: number }>}
  */

@@ -14,7 +14,6 @@
  */
 const NON_IDENTIFIER_MARKERS = /[/.:\-\s[\]]/;
 
-/** A bare source identifier, with an optional call suffix stripped. */
 const BARE_IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 
 /**
@@ -31,10 +30,6 @@ const MESSAGE_TAIL =
   '; `changes[]` is an advisory sketch the deliverer may reshape, so assert ' +
   'the observable behaviour instead of the symbol that implements it.';
 
-/**
- * @param {string} item
- * @returns {string[]}
- */
 function codeSpans(item) {
   return [...String(item ?? '').matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
 }
@@ -42,9 +37,6 @@ function codeSpans(item) {
 /**
  * Conservative: a false positive costs a dismissable warning, while flagging
  * paths or commands would train authors to ignore the lint.
- *
- * @param {string} span
- * @returns {boolean}
  */
 function isPinnedIdentifier(span) {
   const token = span.trim().replace(/\(\s*\)$/, '');
@@ -62,7 +54,6 @@ function isPinnedIdentifier(span) {
  *
  * @param {object} story The raw draft ticket.
  * @param {object} body Its parsed body.
- * @returns {string[]}
  */
 function resolveAcceptance(story, body) {
   if (Array.isArray(story?.acceptance)) return story.acceptance;

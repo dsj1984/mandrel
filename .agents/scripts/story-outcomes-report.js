@@ -34,7 +34,6 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_WINDOW_DAYS = 7;
 const DAY_MS = 86_400_000;
 
-/** @param {number|null} r */
 const pct = (r) => (r === null ? '-' : `${(r * 100).toFixed(1)}%`);
 const ratio = (num, den) => (den > 0 ? num / den : null);
 const mean = (values) =>
@@ -45,7 +44,6 @@ function storyIdOf(comment) {
   return match ? Number(match[1]) : null;
 }
 
-/** Latest outcome comment per Story, by `updated_at`. */
 function latestPerStory(comments) {
   const marker = structuredCommentMarker(OUTCOME_COMMENT_TYPE);
   const byStory = new Map();
@@ -95,7 +93,6 @@ function landingRates(rows) {
 
 /**
  * @param {Array<object>} comments  raw repo issue comments.
- * @returns {object} the report.
  */
 export function summarizeOutcomes(comments) {
   const rows = [];
@@ -179,11 +176,9 @@ function renderReport(report) {
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{ resolveConfigImpl?: typeof resolveConfig,
  *   providerFactory?: typeof createProvider,
  *   stdout?: { write: (s: string) => void }, cwd?: string, nowMs?: number }} [deps]
- * @returns {Promise<object>} the report.
  */
 export async function runStoryOutcomesReport(
   argv = process.argv.slice(2),

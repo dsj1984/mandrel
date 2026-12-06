@@ -13,7 +13,6 @@ import { globMatcher } from '../util/glob-match.js';
 const GLOB_MATCHER_CACHE = new Map();
 
 /**
- * @param {string} glob
  * @returns {(path: string) => boolean}
  */
 function matcherFor(glob) {

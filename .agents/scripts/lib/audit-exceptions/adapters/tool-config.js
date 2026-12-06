@@ -19,7 +19,6 @@ const JS_CONFIG_RE =
 const strings = (list) =>
   Array.isArray(list) ? list.filter((g) => typeof g === 'string') : [];
 
-/** Does an override object switch anything off? */
 const disablesSomething = (override) =>
   /"off"|"enabled":\s*false/.test(JSON.stringify(override));
 

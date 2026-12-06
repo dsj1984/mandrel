@@ -31,6 +31,10 @@ import { runPreGateSteps as defaultRunPreGateSteps } from './pre-gate-steps.js';
  * steps commit in the worktree before scoring, so the gates see their output.
  * `onPreGateStepsDone` (must not throw) runs once the tree is final.
  *
+ * Returns `pending` (with `gates: null`) when a lock wait expired; any other
+ * failure throws with `err.closeGate` naming the gate. `revalidation` is
+ * non-null only under `revalidateAfterBaseSync: "ci"`.
+ *
  * @param {{
  *   cwd: string,
  *   worktreePath: string|null,
@@ -151,7 +155,6 @@ export async function runCloseValidationPhase({
   };
 }
 
-/** Built gates, then the `test` delta, then the post-merge CI deferral. */
 function buildGateList(build, opts) {
   const gates = build.applyTestDelta(build.buildDefaultGates(opts), opts);
   return build.applyBaseSyncCiDeferral(gates, opts);
@@ -162,7 +165,6 @@ function coverageDeferralReason(validation) {
   return suiteGateDeferral(validation.deferred)?.reason ?? null;
 }
 
-/** A labelled gate (the `test` delta re-credit) names itself on the progress line. */
 function reportGateLabels(gateList, progress) {
   for (const gate of gateList) {
     if (gate.label) progress('VALIDATE', gate.label);
@@ -205,8 +207,6 @@ async function runGateChain({
 }
 
 /**
- * Deferred on an expired lock wait → `pending`; otherwise throws.
- *
  * @param {{
  *   validation: { failed: Array<{ gate: { name: string, hint?: string }, status: number, cwd?: string }> },
  *   lockWait: { waitedSeconds: number, expired: boolean }|null,
@@ -215,7 +215,6 @@ async function runGateChain({
  * }} args
  * @returns {{ gates: null, lockWait: object, suiteTimings: null, pending: true }}
  */
-/** A failed check-baselines entry names the kinds its output reported FAIL. */
 function tagBaselinesKinds(err, gateName, gateLog) {
   if (!Object.values(BASELINES_GATE_NAMES).includes(gateName)) return;
   const kinds = gateLog.baselinesKinds();
@@ -260,7 +259,6 @@ function teeLockLines({ sink, progress }) {
  *
  * @param {{ status: number }|undefined} failure
  * @param {{ expired: boolean }|null} lockWait
- * @returns {boolean}
  */
 function isDeferredLockWait(failure, lockWait) {
   return (

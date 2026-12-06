@@ -9,10 +9,6 @@
  * consumer's install.
  */
 
-/**
- * @param {string} text
- * @returns {string}
- */
 function blank(text) {
   return text.replace(/[^\n]/g, ' ');
 }
@@ -37,10 +33,6 @@ function endOfLiteral(text, start) {
   return text.length;
 }
 
-/**
- * @param {string} source - JavaScript source text. Nullish is treated as empty.
- * @returns {string} the source with every comment body blanked to whitespace
- */
 export function stripJsComments(source) {
   const text = String(source ?? '');
   let out = '';

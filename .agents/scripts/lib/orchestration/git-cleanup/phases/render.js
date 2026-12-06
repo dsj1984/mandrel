@@ -1,17 +1,6 @@
-/**
- * Pure text / JSON renderers and exit-code derivation for git-cleanup.
- *
- * @module lib/orchestration/git-cleanup/phases/render
- */
-
 const TAG = '[git-cleanup]';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * @param {string|null|undefined} iso
- * @param {number} now
- * @returns {string}
- */
 function formatCommitAge(iso, now) {
   if (!iso) return 'unknown';
   const then = Date.parse(iso);
@@ -23,12 +12,8 @@ function formatCommitAge(iso, now) {
 }
 
 /**
- * A remote-only skip is marked `(remote-only)` because its short name has
- * no local ref behind it.
- *
  * @param {{ branch: string, reason: string, lastCommitAt?: string|null, localExists?: boolean }} skip
  * @param {{ now?: number }} [opts]
- * @returns {string | null}
  */
 export function renderNotMergedSkipLine(skip, opts = {}) {
   if (!skip || skip.reason !== 'not-merged') return null;
@@ -130,10 +115,7 @@ function shortShaPair(skip) {
 }
 
 /**
- * `null` for any reason outside the latest-PR / merged-tip family.
- *
  * @param {{ branch: string, reason: string, prNumber?: number, tipSha?: string, mergedSha?: string, detail?: string }} skip
- * @returns {string | null}
  */
 export function renderLatestPrSkipLine(skip) {
   if (!skip) return null;
@@ -306,8 +288,6 @@ function multiPhaseExitCode(ctx) {
 }
 
 /**
- * Accepts `(plan, result)` or a multi-phase context object.
- *
  * @param {{ candidates?: Array, branchesPlan?: object, branchesResult?: object, fastForward?: object, prune?: object, stashes?: object } | { candidates: Array }} ctx
  * @param {{ ok: boolean } | null | undefined} [legacyResult]
  * @returns {0 | 1 | 2}

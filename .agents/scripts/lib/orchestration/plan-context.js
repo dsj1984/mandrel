@@ -43,19 +43,10 @@ const MAX_TRUNCATION_ROUNDS = 8;
  */
 const UNCUTTABLE_KEYS = new Set(['provenance']);
 
-/**
- * @param {unknown} value
- * @returns {number}
- */
 function jsonBytes(value) {
   return Buffer.byteLength(JSON.stringify(value) ?? '', 'utf-8');
 }
 
-/**
- * @param {string} text
- * @param {number} excess
- * @returns {string}
- */
 function truncateString(text, excess) {
   // A second cut of the same field must not stack a second marker.
   const bare = text.endsWith(TRUNCATION_MARKER)
@@ -72,8 +63,6 @@ function truncateString(text, excess) {
  * Cut one field by ~`excess` bytes: a string to a prefix, an array by tail
  * entries, an object by its largest string property. `null` if uncuttable.
  *
- * @param {unknown} value
- * @param {number} excess
  * @returns {{ value: unknown, note: string }|null}
  */
 function truncateField(value, excess) {
@@ -115,7 +104,6 @@ function truncateField(value, excess) {
  * Truncate the largest fields to fit, rather than refuse: an oversize seed is
  * the operator's real input, and a partial plan that says so beats none.
  *
- * @param {object} envelope
  * @param {{ ceiling?: number }} [opts]
  * @returns {object} unchanged when it fits, else a copy with `truncated[]`.
  */
@@ -192,7 +180,6 @@ export const STORIES_TEMPLATE_FILENAME = 'stories.template.json';
  * derives each assumption against the base branch), or one placeholder.
  *
  * @param {{ predictedPaths?: string[] }|null|undefined} complexitySignals
- * @returns {string[]}
  */
 function buildTemplateChanges(complexitySignals) {
   const predicted = Array.isArray(complexitySignals?.predictedPaths)
@@ -208,7 +195,6 @@ function buildTemplateChanges(complexitySignals) {
  * persist serializes itself, so authors never reverse-engineer the markdown.
  *
  * @param {{ complexitySignals?: object|null }} [opts]
- * @returns {string} Pretty-printed JSON template content.
  */
 export function renderStoriesTemplate({ complexitySignals = null } = {}) {
   const template = [
@@ -254,12 +240,6 @@ export function renderStoriesTemplate({ complexitySignals = null } = {}) {
   return `${JSON.stringify(template, null, 2)}\n`;
 }
 
-/**
- * Count enumerated lines (`- `, `* `, `1. `) anywhere — no heading required.
- *
- * @param {string} text
- * @returns {number}
- */
 function countEnumeratedItems(text) {
   if (typeof text !== 'string' || text.length === 0) return 0;
   return text
@@ -365,7 +345,6 @@ function resolveWebFilePatterns(rules) {
  * Predicted paths on a UI surface. An unreadable manifest is indeterminate and
  * fails OPEN: a spurious offer costs nothing, a missed one defeats it.
  *
- * @param {string[]} predictedPaths
  * @returns {{ matchedPaths: string[], indeterminate: boolean }}
  */
 function resolveWebFootprintMatch(predictedPaths) {
@@ -391,7 +370,6 @@ function resolveWebFootprintMatch(predictedPaths) {
  *   sample: string[],
  *   count: number,
  * }} facts
- * @returns {string}
  */
 function uiSurfaceReason({
   detected,
@@ -475,9 +453,7 @@ function buildUiSurfaceSignal({ complexitySignals, config, cwd } = {}) {
  * Nest the advisory signals inside `complexitySignals` so the per-mode
  * top-level envelope key sets stay stable.
  *
- * @param {object} complexitySignals
  * @param {{ config?: object, cwd?: string }} [context]
- * @returns {object} the same signals plus `uiSurface`.
  */
 function withAdvisorySignals(complexitySignals, { config, cwd } = {}) {
   return {
@@ -689,7 +665,6 @@ async function buildSeedFileModeEnvelope({
   };
 }
 
-/** Seed-mode (chat text) envelope. */
 async function buildSeedModeEnvelope({
   seedText,
   provider,
@@ -720,8 +695,6 @@ async function buildSeedModeEnvelope({
 }
 
 /**
- * @param {number[]} ticketIds
- * @param {object} provider
  * @returns {Promise<Array<{ id:number, title:string, body:string, labels:string[], url?:string }>>}
  */
 async function fetchSourceTickets(ticketIds, provider) {
@@ -824,7 +797,6 @@ async function buildTicketsModeEnvelope({
  * Prior Story's acceptance and delivered files; an unparseable body degrades
  * to empty lists, never a throw.
  *
- * @param {string} priorBody
  * @returns {{ priorAcceptance: string[], deliveredFiles: string[] }}
  */
 function extractPriorArtifacts(priorBody) {
@@ -856,7 +828,6 @@ function extractPriorArtifacts(priorBody) {
  *   settings: object,
  *   cwd?: string,
  * }} args
- * @returns {Promise<object>}
  */
 async function buildAmendmentModeEnvelope({
   amendsId,
@@ -932,7 +903,6 @@ async function buildAmendmentModeEnvelope({
  *   settings: object,
  *   cwd?: string,
  * }} args
- * @returns {Promise<object>} the JSON-serialisable envelope.
  */
 export async function buildPlanContext({
   mode,

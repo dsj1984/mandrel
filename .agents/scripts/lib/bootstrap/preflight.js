@@ -15,7 +15,6 @@ const NODE_REMEDY = (result) =>
   `Node ${result.version} is below required ${result.required}. Upgrade Node (https://nodejs.org/) and re-run this command.`;
 
 /**
- * @param {string[]} args
  * @returns {{ status: number|null, stdout: string, stderr: string,
  *             error?: NodeJS.ErrnoException }}
  */
@@ -94,10 +93,8 @@ async function checkGh(gh) {
 
 /**
  * @param {object} [opts]
- * @param {boolean} [opts.skipGithub=false]
  * @param {boolean} [opts.requireWorkTree=true] — false makes the work-tree
  *   probe informational (reported via `gitInitialized`); git is initialised later.
- * @param {boolean} [opts.checkProjectScope=false]
  * @param {() => { ok: boolean, version: string, required: string }}
  *   [opts.nodeCheck]
  * @param {(args: string[]) => object} [opts.gitRunner]

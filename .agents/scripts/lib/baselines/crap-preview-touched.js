@@ -46,7 +46,6 @@ function notRunResult({ reason, scope, diffRef, newMethodCeiling }) {
   return { exitCode: 0, envelope: suppressVerdicts(envelope, diagnostic) };
 }
 
-/** The not-run result when no artifact matches the tree, else `null`. */
 export function previewNotRun({ crap, targetDirs, cwd, scope, diffRef }) {
   const reason = coverageAbsence(crap, targetDirs, cwd);
   if (!reason) return null;
@@ -58,7 +57,6 @@ export function previewNotRun({ crap, targetDirs, cwd, scope, diffRef }) {
  * New-side line ranges per file of a `-U0` diff. Hunk bodies are skipped by
  * count, so an added line reading `+++ b/x` opens no file.
  *
- * @param {string} text
  * @returns {Map<string, Array<[number, number]>>}
  */
 function parseDiffHunks(text) {

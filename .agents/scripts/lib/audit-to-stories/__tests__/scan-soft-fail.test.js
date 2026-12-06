@@ -1,5 +1,5 @@
 /**
- * AC-8 (Story #4678): `audit-to-stories.js --scan` exits 0 on a fixture set
+ * `audit-to-stories.js --scan` exits 0 on a fixture set
  * whose search port fails for a subset of groups.
  *
  * Driven as a real subprocess so the "soft-fail, never fatal" contract is
@@ -90,7 +90,6 @@ test('AC-8: --scan exits 0 and soft-fails the degraded subset', () => {
     },
   );
 
-  // stdout is parseable JSON (the warning went to stderr).
   const plan = JSON.parse(stdout);
   assert.ok(plan.summary, 'plan carries a summary');
   assert.ok(

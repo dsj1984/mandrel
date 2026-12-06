@@ -60,12 +60,7 @@ export {
  * first positional and reads a later flag as a file pattern. Hence
  * `reporter` is an option here, not something a caller appends.
  *
- * @param {object} [opts]
- * @param {string[]} [opts.extraArgs]
  * @param {'full' | 'quick' | 'integration'} [opts.tier]
- * @param {string} [opts.repoRoot]
- * @param {string} [opts.reporter]
- * @returns {string[]}
  */
 export function buildNodeTestArgs({
   extraArgs = [],
@@ -84,7 +79,6 @@ export function buildNodeTestArgs({
 
 const SHARD_RE = /^(\d+)\/(\d+)$/;
 
-/** `i/n` with 1 ≤ i ≤ n, else null. */
 function parseShardValue(raw) {
   const match = SHARD_RE.exec(raw ?? '');
   const index = Number(match?.[1]);
@@ -117,9 +111,8 @@ export function shardTestFiles(files, shard) {
 
 /**
  * Map the pass-through argv onto `run()` options. A bare positional is an
- * extra file, as it was on the old `node --test` command line.
+ * extra file.
  *
- * @param {string[]} rest
  * @returns {{ testNamePatterns?: string[], only: boolean, files: string[] }}
  */
 export function toRunOptions(rest) {

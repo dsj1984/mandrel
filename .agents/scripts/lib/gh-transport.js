@@ -13,7 +13,6 @@ const TRANSPORT_ERROR_NAMES = new Set([
 
 const SANDBOX_SPAWN_CODES = new Set(['EPERM', 'EACCES']);
 
-/** @returns {string|null} */
 export function sandboxDenialCode(spawnError) {
   const code = /** @type {any} */ (spawnError)?.code;
   return SANDBOX_SPAWN_CODES.has(code) ? code : null;

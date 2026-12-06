@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * coverage-ratchet.js — CI's hand-back for a Story whose coverage capture was
+ * CI's hand-back for a Story whose coverage capture was
  * deferred to CI (`Coverage-deferred:` in the PR body). Adopts the artifact
  * CI produced at `--head`, then runs the per-file coverage and CRAP value
  * ratchet over it against `--base`. Exit 0: the ratchet holds; 1: refused
@@ -50,7 +50,6 @@ const USAGE = {
   ],
 };
 
-/** Spawn one ratchet step in `cwd`, output passed through. */
 function runStep(cwd) {
   return (args, env) =>
     spawnChild(process.execPath, args, {

@@ -1,6 +1,4 @@
 /**
- * worktree/lifecycle/shared.js
- *
  * Argument validators reused by every lifecycle submodule. Pure: no fs, no
  * git, no ctx.
  */

@@ -25,7 +25,6 @@ import {
 /**
  * @param {{ rows: object[] }} baseline
  * @param {Set<string>|null|undefined} scopeSet
- * @returns {object[]}
  */
 function resolveBaselineRows(baseline, scopeSet) {
   return scopeSet
@@ -35,7 +34,6 @@ function resolveBaselineRows(baseline, scopeSet) {
 
 /**
  * @param {{ regressions: number, newViolations: number }} result
- * @returns {boolean}
  */
 function hasCrapRegressions(result) {
   return result.regressions > 0 || result.newViolations > 0;
@@ -81,13 +79,11 @@ async function scanAtFullCoverage(opts) {
   return { ...scan, rows };
 }
 
-/** The floor scan, or the measured one with its coverage and incremental join. */
 function scanPreviewRows({ floor, scanOpts, measured }) {
   if (floor) return scanAtFullCoverage(scanOpts);
   return scanAndScore({ ...scanOpts, ...measured() });
 }
 
-/** Outside-diff regressions, then (floor-scored) one entry per violation. */
 function attachDiagnostics(envelope, informational, floor) {
   const diagnostics = outsideDiffDiagnostics(informational);
   if (floor) {
@@ -97,7 +93,6 @@ function attachDiagnostics(envelope, informational, floor) {
   if (diagnostics.length > 0) envelope.diagnostics = diagnostics;
 }
 
-/** A floor violation: the method, what it is judged against, its complexity. */
 function floorDiagnostic(v) {
   const against =
     v.kind === 'new'

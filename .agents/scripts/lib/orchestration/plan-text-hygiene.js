@@ -35,9 +35,6 @@ const CODE_SLOT = '\uE000';
 
 /**
  * Remove code so shell snippets or patterns never trip a prose heuristic.
- *
- * @param {string} text
- * @returns {string}
  */
 function stripCodeSpans(text) {
   return text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, CODE_SLOT);
@@ -45,9 +42,6 @@ function stripCodeSpans(text) {
 
 /**
  * Newlines are boundaries too: one unit per bullet.
- *
- * @param {string} text
- * @returns {string[]}
  */
 function splitSentences(text) {
   return stripCodeSpans(text)
@@ -56,10 +50,6 @@ function splitSentences(text) {
     .filter((unit) => unit.length > 0);
 }
 
-/**
- * @param {string} text
- * @returns {string}
- */
 function excerpt(text) {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > EVIDENCE_MAX_CHARS
@@ -68,8 +58,6 @@ function excerpt(text) {
 }
 
 /**
- * @param {string} prose - Raw Goal/Spec prose.
- * @param {string} slug
  * @returns {TextHygieneFinding[]}
  */
 function findOpenQuestions(prose, slug) {

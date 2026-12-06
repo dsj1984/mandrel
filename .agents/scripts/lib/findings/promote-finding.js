@@ -20,7 +20,6 @@ const EPIC_COVERAGE_THRESHOLD = 2;
 
 /**
  * @param {{ disposition?: unknown, routedTo?: unknown }} item
- * @returns {boolean}
  */
 export function isPromotable(item) {
   if (item === null || typeof item !== 'object') return false;
@@ -35,7 +34,6 @@ export function isPromotable(item) {
  * Coverage sizes a cluster; it never splits one.
  *
  * @param {{ class?: string }} item
- * @returns {string}
  */
 function clusterKeyFor(item) {
   return String(item?.class ?? 'unknown')
@@ -45,7 +43,6 @@ function clusterKeyFor(item) {
 
 /**
  * @param {Array<{ severity?: string }>} items
- * @returns {string}
  */
 function highestSeverity(items) {
   return highestSeverityOf(items.map((item) => item?.severity));
@@ -61,7 +58,6 @@ function highestSeverity(items) {
  *   title: string,
  *   items: object[],
  * }>}
- * @throws {TypeError} when `items` is not an array.
  */
 export function clusterLedgerItems(items) {
   if (!Array.isArray(items)) {
@@ -139,7 +135,6 @@ function clusterToFinding(cluster) {
  * @param {{ number: number, url?: string }} issue
  * @param {'story'|'epic'|'issue'} kind
  * @returns {{ issue: number, url: string, kind: string }}
- * @throws {Error} when the routed issue has no non-empty `url`.
  */
 function routedToLink(issue, kind) {
   const url = typeof issue?.url === 'string' ? issue.url.trim() : '';

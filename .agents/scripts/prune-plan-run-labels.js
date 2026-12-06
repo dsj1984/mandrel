@@ -47,7 +47,6 @@ const HELP = {
 /**
  * An unknown flag throws: a typo'd `--dry-run` must not read as "delete".
  *
- * @param {string[]} argv
  * @returns {{ check: boolean, json: boolean, includeUnreferenced: boolean, cwd: string }}
  */
 export function parseArgs(argv = []) {
@@ -79,10 +78,6 @@ export function parseArgs(argv = []) {
 
 /**
  * Every label gets a reason line, kept ones included, so an audit can see why.
- *
- * @param {object} decision
- * @param {boolean} check
- * @returns {string}
  */
 function renderDecision(decision, check) {
   if (!decision.reapable) {
@@ -96,10 +91,6 @@ function renderDecision(decision, check) {
   return `  · ${verb} ${decision.label} — ${decision.reason} (${decision.issueCount} closed issue(s))`;
 }
 
-/**
- * @param {object} report
- * @returns {string}
- */
 export function formatReport(report) {
   const verb = report.check ? 'would reap' : 'reaped';
   const count = report.check ? report.reapable.length : report.deleted.length;
@@ -170,8 +161,6 @@ export async function runSweep(
 /**
  * Returns the exit code instead of `process.exit()` so a long report is not
  * truncated at a pipe boundary.
- *
- * @returns {Promise<number>}
  */
 async function main() {
   return runSweep(process.argv.slice(2));

@@ -16,7 +16,7 @@ import { readProjectStatuses } from './project-status.js';
 import { decide } from './verdict.js';
 
 const COLUMNS = ['backlog', 'planning', 'ready', 'delivering', 'blocked'];
-/** The Done Stories `--done-limit` may ask for; the first default is 20. */
+/** The Done Stories `--done-limit` may ask for. */
 export const DONE_LIMITS = Object.freeze([10, 20, 50, 100]);
 export const DEFAULT_DONE_LIMIT = 20;
 
@@ -70,7 +70,6 @@ function checkSummary(rollup) {
  * The action a drop of `story` onto environment `envName` would take: a
  * blocked Story resumes there, anything else is dispatched there.
  *
- * @param {object} story
  * @returns {'resume'|'dispatch'}
  */
 function environmentDropAction(story) {
@@ -281,7 +280,6 @@ async function epicWithChildren(provider, epic) {
   return { id: epic.id, title: epic.title, children: [...children] };
 }
 
-/** The open tickets and, for each open Epic among them, its children. */
 async function openTicketsWithEpics(provider) {
   const openTickets = await provider.listTicketsByLabel({ state: 'open' });
   const epics = await Promise.all(
@@ -337,7 +335,6 @@ const offlineNote = (env) =>
  * A short human table of the same data `--status --json` returns.
  *
  * @param {{ environments: object[], stories: object[] }} status
- * @returns {string}
  */
 export function renderStatus(status) {
   const lines = ['Environments:'];

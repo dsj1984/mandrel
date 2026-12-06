@@ -1,6 +1,5 @@
 /** DAG utilities: cycle detection, layering, reduction, topological sort. */
 
-/** Returns { adjacency: Map<id, id[]>, taskMap: Map<id, task> }. */
 export function buildGraph(tasks) {
   const adjacency = new Map();
   const taskMap = new Map();
@@ -36,7 +35,7 @@ export function detectCycle(adjacency) {
 }
 
 function dfsVisit(u, adjacency, color, parent) {
-  color.set(u, 1); // GRAY
+  color.set(u, 1);
 
   for (const v of adjacency.get(u) || []) {
     if (color.get(v) === 1) {
@@ -56,7 +55,7 @@ function dfsVisit(u, adjacency, color, parent) {
     }
   }
 
-  color.set(u, 2); // BLACK
+  color.set(u, 2);
   return null;
 }
 
@@ -123,7 +122,6 @@ export function transitiveReduction(adjacency, reachable) {
   return result;
 }
 
-/** Returns a transitively reduced Map<chatNumber, chatNumber[]>. */
 export function computeChatDependencies(chatSessions, _adjacency) {
   const taskToChat = new Map();
   for (const session of chatSessions) {
@@ -182,7 +180,6 @@ export function computeReachability(adjacency) {
  *
  * @param {Map<number, number[]>} adjacency id → blockedBy[].
  * @param {Map<number, object>} taskMap
- * @returns {object[]}
  * @throws {Error} On a cycle (run `detectCycle` first).
  */
 export function topologicalSort(adjacency, taskMap) {
@@ -247,11 +244,10 @@ export function topologicalSort(adjacency, taskMap) {
  *
  * @param {Map<number, number[]>} adjacency id → blockedBy[].
  * @param {Map<number, object>} taskMap
- * @returns {object[][]}
  */
 export function computeWaves(adjacency, taskMap) {
   const layers = assignLayers(adjacency);
-  const waveMap = new Map(); // layer → task[]
+  const waveMap = new Map();
 
   for (const [id, layer] of layers.entries()) {
     if (!waveMap.has(layer)) waveMap.set(layer, []);

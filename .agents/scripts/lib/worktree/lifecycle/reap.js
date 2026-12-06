@@ -421,11 +421,6 @@ async function deleteBranchAfterReap(ctx, { branch, push }) {
   return { branchDeleted, remoteBranchDeleted };
 }
 
-/**
- * Paths of the running entry script and this module.
- *
- * @returns {string[]}
- */
 function runningCodePaths() {
   const paths = [];
   const entry = process.argv[1];
@@ -464,14 +459,6 @@ export function findRunningCodeInside(ctx, wtPath, extraPaths = []) {
   );
 }
 
-/**
- * First pre-git refusal envelope, or `null`.
- *
- * @param {object} ctx
- * @param {object} opts
- * @param {string} wtPath
- * @returns {object|null}
- */
 function firstReapRefusal(ctx, opts, wtPath) {
   const known = opts.worktrees
     ? opts.worktrees.some((r) => samePath(r.path, wtPath, ctx.platform))

@@ -14,7 +14,6 @@ const MI_DEFAULT_TOLERANCE = 0.5;
  * when the value is malformed. An unset or empty var keeps `current` silently.
  *
  * @param {{ env: NodeJS.ProcessEnv, varName: string, key: string, current: number, overrides: string[] }} opts
- * @returns {number}
  */
 function readNonNegativeEnv({ env, varName, key, current, overrides }) {
   const raw = env?.[varName];
@@ -69,12 +68,6 @@ export function resolveCrapEnvOverrides(crapConfig, env) {
   return { newMethodCeiling, tolerance, refreshTag, overrides };
 }
 
-/**
- * `bundle-size` → `BUNDLE_SIZE_REFRESH`.
- *
- * @param {string} kind
- * @returns {string|null} null when `kind` is not a usable kind name
- */
 function kindRefreshEnvVar(kind) {
   if (typeof kind !== 'string' || kind.length === 0) return null;
   return `${kind.toUpperCase().replace(/-/g, '_')}_REFRESH`;
@@ -85,7 +78,6 @@ function kindRefreshEnvVar(kind) {
  * (floors still apply), so a full-scope re-measure is not blocked. Never
  * persisted.
  *
- * @param {string} kind
  * @param {NodeJS.ProcessEnv} env
  * @returns {{ acknowledged: boolean, overrides: string[] }}
  */

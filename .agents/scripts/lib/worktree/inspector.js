@@ -1,6 +1,4 @@
 /**
- * worktree/inspector.js
- *
  * Read-only parsing and path helpers for the worktree subsystem. Pure-ish:
  * callers inject `platform` and pass absolute paths explicitly. No fs
  * mutation; no git invocation (parsing only). One log side-effect in
@@ -16,7 +14,6 @@ import { parseStoryBranch } from '../git-utils.js';
  * Porcelain format: blank-line-separated blocks where each line is
  * `key value` or a bare key (e.g. `bare`, `detached`).
  *
- * @param {string} raw
  * @returns {Array<{ path: string, head: string|null, branch: string|null, bare: boolean, detached: boolean }>}
  */
 export function parseWorktreePorcelain(raw) {
@@ -63,10 +60,7 @@ export function parseWorktreePorcelain(raw) {
  * Path equality that handles Windows case-insensitivity and path
  * normalization differences.
  *
- * @param {string} a
- * @param {string} b
  * @param {NodeJS.Platform} platform
- * @returns {boolean}
  */
 export function samePath(a, b, platform) {
   const na = path.resolve(a);
@@ -80,10 +74,6 @@ export function samePath(a, b, platform) {
 /**
  * Extract `<id>` from a `<worktreeRoot>/story-<id>` path, or `null` if the
  * path is not a managed story worktree.
- *
- * @param {string} wtPath
- * @param {string} worktreeRoot
- * @returns {number|null}
  */
 export function storyIdFromPath(wtPath, worktreeRoot) {
   const resolved = path.resolve(wtPath);
@@ -95,10 +85,7 @@ export function storyIdFromPath(wtPath, worktreeRoot) {
 /**
  * True if `candidate` is the same path as `wtPath` or nested beneath it.
  *
- * @param {string} candidate
- * @param {string} wtPath
  * @param {NodeJS.Platform} platform
- * @returns {boolean}
  */
 export function isInsideWorktree(candidate, wtPath, platform) {
   const resolvedCandidate = path.resolve(candidate);
@@ -115,7 +102,6 @@ export function isInsideWorktree(candidate, wtPath, platform) {
  * was emitted, or `null` otherwise.
  *
  * @param {{ platform: NodeJS.Platform, threshold?: number, logger: { warn: (m: string) => void } }} ctx
- * @param {string} wtPath
  * @returns {{ path: string, length: number, threshold: number } | null}
  */
 export function maybeWarnWindowsPath(ctx, wtPath) {

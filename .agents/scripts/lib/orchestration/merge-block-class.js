@@ -33,11 +33,6 @@ export const MERGE_UNLANDED_BLOCK_CLASSES = Object.freeze([
 
 const BLOCK_CLASS_SET = new Set(MERGE_UNLANDED_BLOCK_CLASSES);
 
-/**
- * @param {string} value
- * @returns {boolean} `true` iff `value` is a valid `merge.unlanded`
- *   block-class attribution.
- */
 export function isValidBlockClass(value) {
   return BLOCK_CLASS_SET.has(value);
 }
@@ -91,9 +86,6 @@ function describeApiRaceFallback(prProbe, budget) {
  * Positive evidence a check is still running. Attributed evidence scopes
  * `requiredRunInFlight` to re-runs; `runInFlight` still says "something is
  * running".
- *
- * @param {object} [prProbe]
- * @returns {boolean}
  */
 function hasChecksPendingEvidence(prProbe) {
   const status = prProbe?.checksStatus;

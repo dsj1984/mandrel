@@ -53,16 +53,13 @@ const RESERVATION_RE = /^w(\d+)~([a-z0-9+-]*)~[^~]+\.lock$/;
  *   | { kind: 'refused', command: string, weight: number, capacity: number }} SuiteWorkload
  */
 
-/** @param {string|string[]} argv */
 function normalizeCommand(argv) {
   const text = Array.isArray(argv) ? argv.join(' ') : String(argv ?? '');
   return text.split(/\s+/).filter(Boolean).join(' ');
 }
 
 /**
- * @param {object} [config]
  * @param {{ availableParallelism?: () => number }} [osImpl]
- * @returns {number}
  */
 export function resolveSuiteCapacity(config, osImpl = os) {
   const configured = config?.delivery?.execution?.capacity;
@@ -100,8 +97,6 @@ function classifySuiteWorkload({ config, argv, capacity }) {
 }
 
 /**
- * @param {object} [config]
- * @param {string[]} [argv]
  * @returns {{ capacity: number, workload: SuiteWorkload }}
  */
 export function resolveAdmission(config, argv) {
@@ -119,7 +114,6 @@ export function createAttempt(opts) {
     : createExclusiveAttempt(opts);
 }
 
-/** The `completed` progress event: wait and execution kept apart. */
 export function completedProgress(waitMs, budgetMs, executionMs) {
   return {
     phase: 'completed',
@@ -213,7 +207,6 @@ function unlinkQuietly(file, fsImpl) {
   }
 }
 
-/** @returns {object|null} the live legacy holder, if any. */
 function liveLegacyHolder({ lockPath, ...probe }) {
   const state = holderState(lockPath, probe);
   return state.live ? holderOf(lockPath, state) : null;
@@ -373,7 +366,6 @@ function createExclusiveAttempt(opts) {
   };
 }
 
-/** The child environment naming `heldPath`; empty when nothing is held. */
 export function reservationEnv(heldPath) {
   return heldPath
     ? { [SUITE_RESERVATION_ENV]: heldPath, ...weightEnv(heldPath) }

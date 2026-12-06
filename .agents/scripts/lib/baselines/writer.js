@@ -121,7 +121,6 @@ function assertScopedSemantics(kind, scope, priorEnv, extras) {
   );
 }
 
-/** `priorEnvelope`, else `prior` when it is a whole envelope, else null. */
 function resolvePriorEnvelope(priorEnvelope, prior) {
   if (isEnvelopeObject(priorEnvelope)) return priorEnvelope;
   if (isEnvelopeObject(prior)) return prior;
@@ -136,10 +135,7 @@ function isEnvelopeObject(value) {
  * Serialise through the layout codec deterministically (fixed top-level key
  * order, two-space indent, trailing newline) and atomically (tmp + rename).
  *
- * @param {string} absPath
- * @param {object} envelope
  * @param {{ fsImpl?: { mkdirSync: typeof fs.mkdirSync, writeFileSync: typeof fs.writeFileSync, renameSync: typeof fs.renameSync } }} [opts]
- * @returns {string}  The absolute path written.
  */
 export function writeFile(absPath, envelope, opts = {}) {
   if (typeof absPath !== 'string' || !path.isAbsolute(absPath)) {

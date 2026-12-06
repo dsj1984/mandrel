@@ -11,19 +11,13 @@ import path from 'node:path';
 
 import { writeFileAtomic } from '../util/atomic-write.js';
 
-/**
- * The `.gitignore` step keys off this exact POSIX path.
- *
- * @type {string}
- */
+/** The `.gitignore` step keys off this exact POSIX path. */
 export const LEDGER_RELATIVE_PATH = '.agents/.install-manifest.json';
 
 /**
  * Uninstall refuses a version it cannot interpret. Entries carry
  * `executedAction` so an operator-authored file the install left in place
  * (`already-present`) is never deleted.
- *
- * @type {number}
  */
 export const LEDGER_SCHEMA_VERSION = 2;
 
@@ -43,7 +37,6 @@ const TARGET_TO_PHASE = Object.freeze({
  *
  * @param {{ target: string }} entry
  * @param {Record<string, { action?: string }>} [report]
- * @returns {string|undefined}
  */
 function resolveExecutedAction(entry, report) {
   if (!report) return undefined;
@@ -53,10 +46,6 @@ function resolveExecutedAction(entry, report) {
   return typeof action === 'string' ? action : undefined;
 }
 
-/**
- * @param {string} projectRoot
- * @returns {string}
- */
 export function ledgerPath(projectRoot) {
   return path.join(projectRoot, '.agents', '.install-manifest.json');
 }
@@ -100,7 +89,6 @@ export function buildLedgerRecord(args) {
 /**
  * Overwrites: the ledger always reflects the most recent install.
  *
- * @param {string} projectRoot
  * @param {ReturnType<typeof buildLedgerRecord>} record
  * @returns {{ path: string, written: boolean, entryCount: number }}
  */

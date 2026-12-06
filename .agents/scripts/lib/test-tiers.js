@@ -33,7 +33,6 @@ const TIERS = ['full', 'quick', 'integration', 'e2e'];
  */
 export const PASSTHROUGH_FLAGS = ['--test-name-pattern', '--test-only'];
 
-/** Roots scanned for `*.test.js`, including colocated `__tests__` trees. */
 const TEST_WALK_ROOTS = ['tests', 'lib', '.agents/scripts'];
 
 /**
@@ -48,10 +47,7 @@ export const FULL_TIER_GLOBS = [
 ];
 
 /**
- * @param {string} dir
- * @param {string} prefix
  * @param {typeof fs} fsLike
- * @returns {string[]}
  */
 function walkTestFiles(dir, prefix, fsLike) {
   const out = [];
@@ -69,7 +65,6 @@ function walkTestFiles(dir, prefix, fsLike) {
 }
 
 /**
- * @param {string[]} all
  * @returns {{ e2e: string[], rest: string[] }}
  */
 function partitionE2E(all) {
@@ -79,9 +74,7 @@ function partitionE2E(all) {
 }
 
 /**
- * @param {string[]} rest
  * @param {'quick' | 'integration'} tier
- * @returns {string[]}
  */
 function splitBySpeed(rest, tier) {
   const integration = rest.filter((file) => matchesIntegration(file));
@@ -97,9 +90,7 @@ function splitBySpeed(rest, tier) {
  * has no negative pattern to exclude `tests/e2e/**`.
  *
  * @param {'full' | 'quick' | 'integration' | 'e2e'} tier
- * @param {string} repoRoot
  * @param {typeof fs} [fsLike]
- * @returns {string[]}
  */
 export function listTestFilesForTier(tier, repoRoot, fsLike = fs) {
   const all = TEST_WALK_ROOTS.flatMap((root) =>
@@ -125,10 +116,6 @@ export function unrecognizedArgument(args) {
   );
 }
 
-/**
- * @param {string[]} rest
- * @throws {Error} naming both the accepted tiers and the accepted flags.
- */
 function assertKnownFlags(rest) {
   const unknown = rest.filter(
     (arg) =>
@@ -140,9 +127,6 @@ function assertKnownFlags(rest) {
 }
 
 /**
- * Parse `--tier <name>` from argv. Unknown tiers and unknown flags throw.
- *
- * @param {string[]} argv
  * @returns {{ tier: 'full' | 'quick' | 'integration' | 'e2e', rest: string[] }}
  */
 export function parseTierArgv(argv) {

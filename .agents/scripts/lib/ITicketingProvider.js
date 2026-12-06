@@ -5,8 +5,6 @@
  */
 
 export class ITicketingProvider {
-  // Reads
-
   /**
    * @param {number} epicId
    * @returns {Promise<{
@@ -66,7 +64,6 @@ export class ITicketingProvider {
    * no-op by default, so callers need no capability check.
    *
    * @param {Array<{ id: number }>} _tickets
-   * @returns {void}
    */
   primeTicketCache(_tickets) {}
 
@@ -106,9 +103,6 @@ export class ITicketingProvider {
 
   /**
    * `null` means "no parent"; throws when the lookup cannot answer.
-   *
-   * @param {number} _number
-   * @returns {Promise<object|null>}
    */
   async getParentIssue(_number) {
     throw new Error('Not implemented: getParentIssue');
@@ -125,15 +119,9 @@ export class ITicketingProvider {
     throw new Error('Not implemented: getTicketDependencies');
   }
 
-  /**
-   * @param {number} ticketId
-   * @returns {Promise<object[]>}
-   */
   async getTicketComments(_ticketId) {
     throw new Error('Not implemented: getTicketComments');
   }
-
-  // Writes
 
   /**
    * @param {number} ticketId
@@ -162,15 +150,10 @@ export class ITicketingProvider {
 
   /**
    * SHOULD treat "not found" as a no-op.
-   *
-   * @param {number} _commentId
-   * @returns {Promise<void>}
    */
   async deleteComment(_commentId) {
     throw new Error('Not implemented: deleteComment');
   }
-
-  // Setup (bootstrap)
 
   /**
    * @param {Array<{ name: string, color: string, description: string }>} labelDefs
@@ -215,12 +198,6 @@ export class ITicketingProvider {
     throw new Error('Not implemented: ensureProjectFields');
   }
 
-  /**
-   * @param {string} _query
-   * @param {object} [_variables={}]
-   * @param {object} [_opts={}]
-   * @returns {Promise<object>} The response's `data`.
-   */
   async graphql(_query, _variables = {}, _opts = {}) {
     throw new Error('Not implemented: graphql');
   }

@@ -1,12 +1,3 @@
-// .agents/scripts/lib/__tests__/config-settings-schema-delivery-ci.test.js
-/**
- * Unit tests for the `delivery.ci.*` config namespace — Story #4356
- * (Epic #4355). `earlyPr` / `requireChecks` were retired on v2 (no
- * production readers); Story #5382 folded the never-set `watch.*` poll-loop
- * keys into `WATCH_DEFAULTS`. The surviving knobs are `autoMerge` and the
- * advisory-check policy.
- */
-
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,7 +15,7 @@ function makeValidator() {
 /**
  * Compile the shipped `.agentrc` mirror schema. `delivery.ci` is
  * `additionalProperties: false` on BOTH sides, so a key present in only one of
- * them is inert. Story #5382 pins the `watch` removal in both directions.
+ * them is inert.
  */
 function makeMirrorValidator() {
   const mirrorPath = path.resolve(

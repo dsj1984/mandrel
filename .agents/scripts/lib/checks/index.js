@@ -60,8 +60,6 @@ export function clearRegistryCache() {
 /**
  * Import every check module in `dir`; each must default-export a {@link Check}.
  *
- * @param {object} [opts]
- * @param {string} [opts.dir]
  * @returns {Promise<Check[]>}
  */
 export async function loadRegistry({ dir = __dirname } = {}) {
@@ -73,7 +71,6 @@ export async function loadRegistry({ dir = __dirname } = {}) {
   try {
     entries = readdirSync(absDir);
   } catch {
-    // No directory → empty registry, not an error.
     registryCache.set(absDir, []);
     return [];
   }
@@ -102,9 +99,6 @@ export async function loadRegistry({ dir = __dirname } = {}) {
 }
 
 /**
- * @param {string} id
- * @param {object} [opts]
- * @param {string} [opts.dir]
  * @returns {Promise<Check | undefined>}
  */
 export async function getCheck(id, opts) {
@@ -152,7 +146,6 @@ export async function runChecks({
     const check = filtered[i];
     const finding = detected[i];
     if (!finding) continue;
-    // refuse-and-print never runs fix(), even if one is defined.
     if (
       autoFix &&
       check.autoCorrect === 'auto' &&

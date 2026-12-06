@@ -1,19 +1,9 @@
-/**
- * Stash-triage phase of git-cleanup.
- *
- * @module lib/orchestration/git-cleanup/phases/stashes
- */
-
 import { gitSpawn } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
 import { dropStash } from './git-probes.js';
 
 const TAG = '[git-cleanup]';
 
-/**
- * Pure: parse `git stash list --format='%gd|%ci|%s'` output into
- * structured stash entries.
- */
 export function parseStashList(stdout) {
   const out = [];
   for (const raw of (stdout ?? '').split('\n')) {
@@ -40,25 +30,16 @@ function listStashes(cwd) {
   return parseStashList(res.stdout);
 }
 
-/** Plan the stash phase: enumerate stashes, no mutation. */
 export function planStashes(ctx) {
   const { cwd, stashListerFn = listStashes } = ctx;
   return { stashes: stashListerFn(cwd) };
 }
 
-/**
- * Pure: extract the numeric index from a stash ref like `stash@{3}`.
- */
 export function stashRefIndex(ref) {
   const m = /^stash@\{(\d+)\}$/.exec(ref ?? '');
   return m ? Number(m[1]) : -1;
 }
 
-/**
- * Build a non-interactive `decideFn` that drops stashes whose refs
- * appear in `allowlist`, and keeps every other stash. Used in JSON /
- * --yes mode.
- */
 export function buildAllowlistDecider(allowlist) {
   const set = new Set(allowlist ?? []);
   return (entry) => (set.has(entry.ref) ? 'drop' : 'keep');

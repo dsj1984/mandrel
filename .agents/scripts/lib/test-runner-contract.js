@@ -16,12 +16,6 @@ import process from 'node:process';
 export const TEST_CONCURRENCY_MIN = 1;
 export const TEST_CONCURRENCY_MAX = 16;
 
-/**
- * Host parallelism clamped to the concurrency bounds.
- *
- * @param {number} [parallelism]
- * @returns {number}
- */
 export function resolveTestConcurrency(
   parallelism = os.availableParallelism(),
 ) {
@@ -60,13 +54,8 @@ const TIER_PREFLIGHT_SCRIPTS = Object.freeze({
  * Run a tier's preflight in order, stopping at (and returning) the first
  * failure's exit code, like npm `pre<script>`.
  *
- * @param {object} [opts]
  * @param {'full' | 'quick' | 'integration' | 'e2e'} [opts.tier]
- * @param {string} [opts.repoRoot]
  * @param {typeof spawnSync} [opts.spawn]
- * @param {string} [opts.execPath]
- * @returns {number} 0 when every preflight script passed, else the first
- *   non-zero exit code.
  */
 export function runTierPreflight({
   tier = 'full',

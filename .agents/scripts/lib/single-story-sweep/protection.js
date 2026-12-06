@@ -1,6 +1,4 @@
 /**
- * single-story-sweep/protection.js
- *
  * Per-candidate guards run before a merged-branch candidate is reaped: a
  * merged PR is necessary but not sufficient, since the branch may still hold
  * post-merge commits, uncommitted edits, or belong to a live Story. Any check
@@ -13,10 +11,7 @@ import { parseStoryBranch } from '../git-utils.js';
 const DONE_LABEL = 'agent::done';
 
 /**
- * Closed, or carrying `agent::done`.
- *
  * @param {{state?: string|null, labels?: Array<string>}} ticket
- * @returns {boolean}
  */
 export function isTicketDone(ticket) {
   if (!ticket) return false;
@@ -27,7 +22,6 @@ export function isTicketDone(ticket) {
 
 /**
  * @param {{ gitSpawn: Function, repoRoot: string }} ctx
- * @param {string} ref
  */
 function gitRevParse(ctx, ref) {
   const res = ctx.gitSpawn(ctx.repoRoot, 'rev-parse', ref);
@@ -44,7 +38,6 @@ function gitRevParse(ctx, ref) {
 
 /**
  * @param {{ gitSpawn: Function }} ctx
- * @param {string} worktreePath
  */
 function gitStatusDirty(ctx, worktreePath) {
   const res = ctx.gitSpawn(worktreePath, 'status', '--porcelain');
@@ -62,8 +55,6 @@ function gitStatusDirty(ctx, worktreePath) {
  * The PR's `headRefOid` — the commit GitHub actually merged.
  *
  * @param {{ ghRunner: Function }} ctx
- * @param {number} prNumber
- * @param {string} repoRoot
  */
 function probePrHeadRefOid(ctx, prNumber, repoRoot) {
   try {

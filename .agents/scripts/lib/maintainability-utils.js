@@ -45,7 +45,6 @@ const IGNORE_MATCHER_CACHE = new Map();
 /**
  * Non-string patterns are dropped rather than compiled.
  *
- * @param {string[]} ignoreGlobs
  * @returns {{matchers: ((path: string) => boolean)[], verdicts: Map<string, boolean>}}
  */
 function ignoreMatcherEntry(ignoreGlobs) {
@@ -73,11 +72,6 @@ function ignoreMatcherEntry(ignoreGlobs) {
  * @param {string} [cwd] root for repo-relative resolution; defaults to cwd
  * @returns {boolean} true when the file matches at least one ignore glob
  */
-/**
- * @param {string} filePath
- * @param {string} matchCwd
- * @returns {string}
- */
 function canonicalRelPath(filePath, matchCwd) {
   const absFilePath = path.isAbsolute(filePath)
     ? filePath
@@ -87,11 +81,7 @@ function canonicalRelPath(filePath, matchCwd) {
 }
 
 /**
- * Split out to keep `isIgnoredByGlobs` under the per-method CRAP contract.
- *
  * @param {{matchers: ((path: string) => boolean)[], verdicts: Map<string, boolean>}} entry
- * @param {string} relPath Canonicalised, POSIX, repo-relative path.
- * @returns {boolean}
  */
 function memoisedIgnoreVerdict(entry, relPath) {
   const memoised = entry.verdicts.get(relPath);
@@ -118,10 +108,7 @@ function skipVanishedDir(err) {
  * Recursively collect scorable source files, using the shared extension set
  * so the walk, coverage freshness and CRAP projection cannot drift apart.
  *
- * @param {string} dir
- * @param {string[]} fileList
  * @param {{ ignoreGlobs?: string[], cwd?: string }} [opts]
- * @returns {string[]}
  */
 export function scanDirectory(dir, fileList = [], opts = {}) {
   const { ignoreGlobs = [], cwd: optsCwd } = opts;

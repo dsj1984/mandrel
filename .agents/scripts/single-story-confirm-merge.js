@@ -6,13 +6,6 @@
  * flips `agent::closing → agent::done`. An unmerged PR leaves the Story at
  * `agent::closing` (re-run later). Idempotent.
  *
- * Usage:
- *   node single-story-confirm-merge.js --story <STORY_ID> [--pr <n>] [--wait]
- *                                      [--max-wait-seconds <n>]
- *                                      [--cwd <main-repo>]
- *
- * Exit codes: 0 ok (merged, pending, or noop), 1 error.
- *
  * @see .agents/workflows/helpers/deliver-story.md
  */
 
@@ -78,13 +71,11 @@ const USAGE =
 
 const CONFIRM_MERGE_FLAGS = Object.freeze({
   pr: { type: 'string' },
-  // Resume the bounded wait; without it the CLI probes once.
   wait: { type: 'boolean' },
   'max-wait-seconds': { type: 'string' },
   cwd: { type: 'string' },
 });
 
-/** @returns {number|undefined} */
 function positiveIntOrUndefined(value) {
   const parsed = Number.parseInt(String(value), 10);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
@@ -93,9 +84,6 @@ function positiveIntOrUndefined(value) {
 /**
  * The close's vocabulary is validated first, so a malformed close flag fails
  * `init` with the close's own message.
- *
- * @param {string[]} fullArgv
- * @returns {object}
  */
 function parseConfirmMergeArgv(fullArgv) {
   const argv = fullArgv.slice(2);
@@ -118,7 +106,6 @@ function parseConfirmMergeArgv(fullArgv) {
  * `--state all` because a merged PR is no longer open.
  *
  * @param {{ storyBranch: string, gh: object }} args
- * @returns {Promise<number|null>}
  */
 export async function resolvePrNumber({ storyBranch, gh }) {
   try {
@@ -138,10 +125,6 @@ export async function resolvePrNumber({ storyBranch, gh }) {
   }
 }
 
-/**
- * The friction emit is awaited because `runAsCli` exits via `process.exit`
- * as soon as `main` resolves.
- */
 async function logConfirmResult(result, terminal, { config, provider }) {
   emitTerseResult({
     label: 'CONFIRM MERGE RESULT',
@@ -197,11 +180,6 @@ function ratchetBlocked(storyId, { detail }) {
   );
 }
 
-/**
- * done/noop → landed; flip-failed → pending (re-run this command, labels
- * untouched); pr-not-merged → blocked; a red CI ratchet → blocked
- * (`ci-ratchet-red`, operator); otherwise pending.
- */
 function confirmOutcomeFields({ storyId, confirmation, tail }) {
   if (confirmation.action === 'done' || confirmation.action === 'noop') {
     return {
@@ -416,7 +394,6 @@ async function probeMergeOnce(ctx) {
   );
 }
 
-/** Reads no argv: `main()` parses it and passes the values in. */
 export async function runConfirmMerge({
   storyId,
   cwd,
@@ -477,9 +454,6 @@ export async function runConfirmMerge({
 /**
  * The crash path's config, read only for the session-title opt-out; an
  * unreadable config titles by the defaults.
- *
- * @param {string} [cwd]
- * @returns {object | null}
  */
 function crashConfig(cwd) {
   try {
@@ -492,8 +466,6 @@ function crashConfig(cwd) {
 /**
  * A throw still emits a `failed` envelope: it is the landing surface's
  * contract.
- *
- * @returns {Promise<number>}
  */
 async function failWithEnvelope(err, phase, fullArgv) {
   // Tolerant parse: a strict one would re-throw an argv rejection here.
@@ -524,12 +496,7 @@ async function failWithEnvelope(err, phase, fullArgv) {
   return exitCodeForTerminal(terminal);
 }
 
-/**
- * Exit code comes from the envelope's status; `runAsCli` answers `--help`.
- *
- * @param {string[]} fullArgv
- * @returns {Promise<number>}
- */
+/** Exit code comes from the envelope's status; `runAsCli` answers `--help`. */
 export async function runConfirmMergeCli(fullArgv) {
   let options;
   try {

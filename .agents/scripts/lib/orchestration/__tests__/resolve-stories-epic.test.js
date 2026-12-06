@@ -1,6 +1,5 @@
 /**
- * resolve-stories-epic.test.js — Epic expansion at the delivery seam
- * (Story #5139).
+ * resolve-stories-epic.test.js — Epic expansion at the delivery seam.
  *
  * The most important test in this file is the last one: the `Epic: #N` footer
  * refusal must still fire. Container Epics were added *without* reviving that
@@ -15,7 +14,6 @@ import { nativeChildReader } from '../../../resolve-stories.js';
 import { expandEpicIds } from '../epic-expansion.js';
 import { toStoryRecord } from '../resolve-stories.js';
 
-/** Build a fake ticket. */
 const story = (number, extra = {}) => ({
   number,
   labels: ['type::story', 'agent::ready'],
@@ -31,7 +29,6 @@ const epic = (number, childIds, extra = {}) => ({
   ...extra,
 });
 
-/** A `getTicket` over a fixed issue table. */
 const tableGet = (issues) => async (id) => issues.get(id) ?? null;
 
 describe('expandEpicIds', () => {
@@ -194,7 +191,6 @@ describe('the Epic: #N refusal survives container Epics', () => {
 });
 
 describe("nativeChildReader — the expansion path's native reader", () => {
-  /** A provider double that records the node id it was called with. */
   const recordingProvider = (childIds = [11, 12]) => {
     const calls = [];
     return {

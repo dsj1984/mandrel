@@ -28,12 +28,10 @@ import {
 
 /** @typedef {{ sha: string, baseRef: string|null, diffDigest: string|null, adopted: boolean, startedAtMs: number, settled: Promise<object> }} HeldReview */
 
-/** @returns {string|null} the commit `storyBranch` points at. */
 function resolveBranchSha({ cwd, storyBranch, gitSpawnFn }) {
   return resolveRefSha({ cwd, ref: storyBranch, gitSpawnFn });
 }
 
-/** A held result already in hand: the deposit. */
 function adoptedSettlement(deposit, atMs) {
   const value = depositAsComputedReview(deposit);
   return Promise.resolve({ ok: true, value, endedAtMs: atMs });
@@ -77,7 +75,6 @@ function computeHeldReview(args, held) {
   );
 }
 
-/** Adopt the matching deposit for `sha`, else compute (and deposit) it. */
 function holdReview(args, sha) {
   const { progress, nowMs = Date.now } = args;
   const { baseRef, diffDigest, deposit } = probeHeldReviewDiff({
@@ -114,7 +111,6 @@ export function startHeldReview(args) {
   return holdReview(args, sha);
 }
 
-/** Drop a held review unposted. */
 export function discardHeldReview(held, reason, progress) {
   if (!held) return;
   progress('REVIEW', `🗑  Held Story-scope review discarded (${reason}).`);
@@ -162,8 +158,6 @@ function reviewSerially(args, sha) {
  * Post a held review whose diff digest matches the pushed diff, else review
  * the pushed SHA serially (deposited before it posts). Either phase is
  * untimed: the review records its own wall time.
- *
- * @returns {Promise<object>} the review outcome.
  */
 export async function reviewAfterPrOpen(args) {
   const { held, setPhase, progress } = args;

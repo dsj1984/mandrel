@@ -23,7 +23,6 @@ const EXPIRY_RE =
   /\b(?:expires?|expiry|review[- ]by|until|revisit(?:\s+by)?)\s*[:=]?\s*(\d{4}-\d{2}-\d{2})\b/i;
 
 /**
- * @param {string|null|undefined} text
  * @returns {string[]} unique tracking refs, `#N` for this repo, `owner/repo#N` otherwise.
  */
 function ticketRefsIn(text) {
@@ -39,10 +38,6 @@ function ticketRefsIn(text) {
   return [...refs];
 }
 
-/**
- * @param {string|null|undefined} text
- * @returns {string|null} ISO date
- */
 function expiryIn(text) {
   if (typeof text !== 'string') return null;
   return EXPIRY_RE.exec(text)?.[1] ?? null;
@@ -51,9 +46,6 @@ function expiryIn(text) {
 /**
  * Normalize a justification fragment: trim punctuation-only or empty text to
  * `null`, so "no reason given" has exactly one representation.
- *
- * @param {unknown} text
- * @returns {string|null}
  */
 function cleanJustification(text) {
   if (typeof text !== 'string') return null;
@@ -66,17 +58,9 @@ function cleanJustification(text) {
 
 /**
  * @param {object} fields
- * @param {string} fields.adapter
- * @param {string} fields.category
- * @param {string} fields.surface
- * @param {string} fields.file
- * @param {number} fields.line
  * @param {string} fields.target - what the exception exempts (rule, package, glob, …).
  * @param {string} [fields.rule] - cluster key within the adapter.
- * @param {string|null} [fields.justification]
  * @param {{ verdict: string, basis: string }|null} [fields.probe] - mechanical probe outcome.
- * @param {string|null} [fields.permanentHint]
- * @returns {object}
  */
 export function makeRecord(fields) {
   const justification = cleanJustification(fields.justification);

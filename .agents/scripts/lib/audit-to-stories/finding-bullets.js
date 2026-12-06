@@ -3,7 +3,6 @@
  * `/mandrel-plan` seed, so both render a finding's fields identically. Pure.
  */
 
-/** `[label, finding key]` pairs, in the order each surface lists them. */
 export const STORY_FINDING_FIELDS = Object.freeze([
   ['Severity', 'severity'],
   ['Location', 'location'],
@@ -21,10 +20,7 @@ export const SEED_FINDING_FIELDS = Object.freeze([
  * Parsed fields are already trimmed; an empty or absent one is omitted rather
  * than rendered as a placeholder.
  *
- * @param {object} finding
  * @param {ReadonlyArray<readonly [string, string]>} fields
- * @param {string} [indent='']
- * @returns {string[]} one `- **Label:** value` line per present field.
  */
 export function findingBullets(finding, fields, indent = '') {
   return fields

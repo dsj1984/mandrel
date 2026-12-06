@@ -95,7 +95,6 @@ export async function runBaseSyncPhase({
   return phaseResult(syncResult, resolved);
 }
 
-/** What the gate chain reads from a completed sync. */
 function phaseResult(syncResult, resolvedBaselineFiles) {
   return {
     changedPaths: Array.isArray(syncResult.changedPaths)
@@ -109,7 +108,6 @@ function phaseResult(syncResult, resolvedBaselineFiles) {
   };
 }
 
-/** What the delivering agent does with a handed-back sync failure. */
 const handedBackRemedy = (kind, syncCwd) =>
   kind === 'fetch-failed'
     ? 're-run close once origin is reachable'
@@ -142,8 +140,6 @@ function syncFailureDetail({ conflictFiles, stderr }) {
  * human.
  *
  * @param {{ kind: string }} result
- * @param {boolean} baseConfirmed
- * @returns {boolean}
  */
 function isHandedBack({ kind }, baseConfirmed) {
   return (
@@ -157,11 +153,7 @@ function resolveHandedBack({ result, baseConfirmed, handBack }) {
 }
 
 /**
- * The coverage artifact path, or `null` when unresolvable.
- *
  * @param {typeof resolveConfig} resolveConfigImpl
- * @param {string} cwd
- * @returns {string|null}
  */
 function resolveCoveragePath(resolveConfigImpl, cwd) {
   try {
@@ -181,7 +173,6 @@ const WARNED_PATH_LIMIT = 12;
  * A content-changing fast-forward warns just as a merge does.
  *
  * @param {{ baseBranch: string, result: { kind?: string, changedPaths?: string[] }, coveragePath?: string|null }} args
- * @returns {string[]} Progress lines, in order. Empty when nothing changed.
  */
 function buildStampInvalidatedWarning({ baseBranch, result, coveragePath }) {
   const changed = Array.isArray(result?.changedPaths)
@@ -209,7 +200,8 @@ function buildStampInvalidatedWarning({ baseBranch, result, coveragePath }) {
 
 /**
  * Post a `friction` comment, then block the Story unless the failure is
- * handed back to the delivering agent; both best-effort.
+ * handed back to the delivering agent; both best-effort. `handBack` leaves
+ * the labels alone for every failure kind.
  *
  * @param {{
  *   provider: object,
@@ -261,7 +253,6 @@ export async function handleSyncFailure({
   return { handedBack };
 }
 
-/** A handed-back failure leaves the labels alone; anything else blocks. */
 async function settleSyncFailureLabels({
   provider,
   storyId,
@@ -295,7 +286,6 @@ async function settleSyncFailureLabels({
 const CLOSE_RERUN = (storyId) =>
   `node .agents/scripts/single-story-close.js --story ${storyId}`;
 
-/** A fetch failure handed back: nothing to resolve, only a re-run. */
 const fetchFailedLede = (baseBranch) => [
   `**For the delivering agent:** fetching \`origin/${baseBranch}\` failed.`,
   'Labels are unchanged — this is not a block. Re-run close once origin is',
@@ -380,7 +370,6 @@ function failureEvidence(kind, result) {
  * branch and PR diff, so an unconfirmed base gets "establish it first".
  *
  * @param {{ storyId: number, storyBranch: string, baseBranch: string, baseConfirmed?: boolean, syncCwd: string, result: { kind: string, conflictFiles?: string[], stderr?: string }, handBack?: boolean }} args
- * @returns {string}
  */
 export function buildSyncFailureCommentBody({
   storyId,

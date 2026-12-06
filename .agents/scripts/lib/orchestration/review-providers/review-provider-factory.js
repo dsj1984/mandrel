@@ -69,10 +69,6 @@ function buildGate(when) {
 
 /**
  * No declared `scopes` fires on every scope.
- *
- * @param {string[]|undefined} declaredScopes
- * @param {string} currentScope
- * @returns {boolean}
  */
 function isScopeApplicable(declaredScopes, currentScope) {
   if (!Array.isArray(declaredScopes) || declaredScopes.length === 0) {
@@ -141,7 +137,6 @@ export function buildProviderChain(entries, ctx) {
   const inline = [];
   /** @type {PromptChainEntry[]} */
   const prompts = [];
-  /** Optional entries skipped at construction, with their gates. */
   const skipped = [];
 
   for (const raw of entries) {
@@ -234,7 +229,6 @@ const gateContextOf = (input) => ({
 
 /**
  * @param {Finding[]} findings
- * @param {string} name
  * @returns {Finding[]}
  */
 function stampProvider(findings, name) {
@@ -298,7 +292,6 @@ export function createChainProvider(chain, opts = {}) {
     },
     /**
      * @param {ReviewInput} input
-     * @returns {Promise<string[]>}
      */
     async getPromptMessages(input) {
       const messages = [];
@@ -329,9 +322,6 @@ export function createChainProvider(chain, opts = {}) {
   };
 }
 
-/**
- * @returns {string[]}
- */
 export function listRegisteredProviders() {
   const all = new Set([
     ...Object.keys(INLINE_PROVIDERS),
@@ -340,16 +330,10 @@ export function listRegisteredProviders() {
   return [...all].sort();
 }
 
-/**
- * @returns {string[]}
- */
 export function listInlineProviders() {
   return Object.keys(INLINE_PROVIDERS).sort();
 }
 
-/**
- * @returns {string[]}
- */
 export function listPromptProviders() {
   return Object.keys(PROMPT_PROVIDERS).sort();
 }

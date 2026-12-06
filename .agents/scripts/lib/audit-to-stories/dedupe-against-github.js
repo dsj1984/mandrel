@@ -21,9 +21,6 @@ import { lookupLocally } from './issue-index.js';
 
 /**
  * One vocabulary for both degrade paths (index pre-fetch and per-group lookup).
- *
- * @param {unknown} err
- * @returns {string}
  */
 function describeDegradeReason(err) {
   const status = err?.status;
@@ -37,10 +34,6 @@ function describeDegradeReason(err) {
   return `dedup lookup failed: ${message}`;
 }
 
-/**
- * @param {object} group
- * @returns {string}
- */
 function groupLabel(group) {
   return group?.groupKey ?? group?.title ?? '(unlabelled group)';
 }
@@ -48,8 +41,6 @@ function groupLabel(group) {
 /**
  * Throws on lookup failure; caught per group by the caller.
  *
- * @param {object} group
- * @param {object} routing — `{ searchIssues, semanticPort, routeOptions }`.
  * @returns {Promise<{ action: string, matchedIssues: Array, matchedFingerprints: string[], priorIssues: Array }>}
  */
 async function classifyOneGroup(
@@ -103,10 +94,6 @@ async function classifyOneGroup(
   return { action, matchedIssues, matchedFingerprints, priorIssues };
 }
 
-/**
- * @param {object[]} into
- * @param {object[]|undefined} issues
- */
 function addPriorIssues(into, issues) {
   for (const issue of issues ?? []) {
     if (!into.some((i) => i.number === issue.number)) into.push(issue);
@@ -117,8 +104,6 @@ function addPriorIssues(into, issues) {
  * With an index, the exact lookup is answered from memory and the semantic
  * search (the only network call left) runs only when there is no exact hit.
  *
- * @param {object} canonical — the canonical finding projection.
- * @param {string} sha — its full fingerprint.
  * @param {{ searchIssues: Function, semanticPort?: Function, index?: object }} routing
  * @returns {{ searchIssues: Function, searchCandidates?: Function }}
  */

@@ -1,5 +1,5 @@
 /**
- * `IssuesGateway#searchIssues` budget + rate-limit wiring (Story #4678).
+ * `IssuesGateway#searchIssues` budget + rate-limit wiring.
  *
  * AC-1: `searchIssues` awaits the shared search budget before every
  *       `/search/issues` call.
@@ -16,7 +16,6 @@ import { GhRateLimitError } from '../../../lib/gh-exec.js';
 import { classifyGithubError } from '../errors.js';
 import { IssuesGateway } from '../issues.js';
 
-/** A budget stub that records the order of `take()` vs the wrapped call. */
 function recordingBudget(events) {
   return {
     take: async () => {

@@ -20,9 +20,6 @@ export const DEFAULT_WORKSPACE_FILES = [
 /**
  * `workspaceFiles` → legacy `worktreeIsolation.bootstrapFiles` (still
  * schema-accepted) → defaults.
- *
- * @param {object} [orchestrationConfig]
- * @returns {string[]}
  */
 export function resolveWorkspaceFiles(orchestrationConfig) {
   const cfg = orchestrationConfig ?? {};
@@ -33,7 +30,6 @@ export function resolveWorkspaceFiles(orchestrationConfig) {
 }
 
 /**
- * @param {string} name
  * @returns {string|null}  null on success, reason string on failure.
  */
 function invalidNameReason(name) {
@@ -48,11 +44,6 @@ function invalidNameReason(name) {
 /**
  * Never overwrites a target file; missing sources are reported, not fatal.
  *
- * @param {object} opts
- * @param {string} opts.sourceRoot
- * @param {string} opts.targetWorktree
- * @param {string[]} [opts.files]
- * @param {object} [opts.logger]
  * @returns {{ copied: string[], skipped: string[], missing: string[] }}
  */
 export function provision({
@@ -110,11 +101,6 @@ export function provision({
 /**
  * Throw if a required file is missing; with `sourceRoot`, the error carries a
  * paste-ready copy command.
- *
- * @param {object} opts
- * @param {string} opts.worktree
- * @param {string[]} [opts.files]
- * @param {string} [opts.sourceRoot]
  */
 export function verify({
   worktree,

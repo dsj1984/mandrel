@@ -19,20 +19,17 @@ const READ_MODES = Object.freeze({
 
 const FILES_PAGE = 100;
 
-/** Why the channel could not be reached at all, as one redacted line. */
 function unavailable(err) {
   const [line] = String(err?.message ?? err).split('\n');
   return `unavailable: ${redactErrorMessage(line).slice(0, 300)}`;
 }
 
-/** A surface hands over its provider, or the factory that builds it. */
 function resolveProvider(provider) {
   const resolved = typeof provider === 'function' ? provider() : provider;
   if (!resolved) throw new Error('no ticketing provider');
   return resolved;
 }
 
-/** A URL under the configured repository, or null when none is set. */
 function repoUrl(config, suffix) {
   const { owner, repo } = config?.github ?? {};
   return owner && repo ? `https://github.com/${owner}/${repo}/${suffix}` : null;
@@ -112,7 +109,6 @@ export async function publishLanded({
         kind: 'landed',
         summary: `Story #${storyId} landed in PR #${prNumber}`,
         paths,
-        // shortcut: one page of files; a fuller PR broadcasts, page it if that gets noisy.
         broadcast: paths.length >= FILES_PAGE,
         link: prUrl ?? repoUrl(lib.config, `pull/${prNumber}`),
         storyId,

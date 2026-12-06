@@ -41,12 +41,6 @@ const COORDINATION_ISSUE = Object.freeze({
   },
 });
 
-/**
- * Why a call degraded, as one redacted line.
- *
- * @param {unknown} err
- * @returns {string}
- */
 export function degradedReason(err) {
   const [line] = String(err?.message ?? err).split('\n');
   return `provider-error: ${redactErrorMessage(line).slice(0, 300)}`;
@@ -73,7 +67,6 @@ export function createChannel({
   const github = config?.github ?? {};
   const { trustedAuthors } = getCoordination(config);
 
-  /** The lowest-numbered open coordination issue, created on first need. */
   async function coordinationIssueId() {
     const { title, body, label } = COORDINATION_ISSUE;
     const open = await provider.listTicketsByLabel({

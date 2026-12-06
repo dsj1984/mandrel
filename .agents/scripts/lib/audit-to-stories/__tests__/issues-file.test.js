@@ -1,5 +1,5 @@
 /**
- * The host-supplied issue corpus and its one normaliser (Story #5301).
+ * The host-supplied issue corpus and its one normaliser.
  *
  * `--issues-file` is what lets dedup run on a host with no `gh` CLI: the host
  * fetches the `audit::*` issues by whatever access path it has and hands over
@@ -25,7 +25,6 @@ import { makeTempDir } from '../../test-temp.js';
 import { loadIssuesFile, normaliseIssueHit } from '../issues-file.js';
 import { loadProvider } from '../provider-adapter.js';
 
-/** Read a literal payload through the loader without touching disk. */
 function loadLiteral(payload, filePath = 'issues.json') {
   return loadIssuesFile(filePath, { readFileSyncImpl: () => payload });
 }
@@ -44,10 +43,6 @@ describe('normaliseIssueHit collapses every state spelling', () => {
       normaliseIssueHit({ number: 2, state_reason: 'CLOSED' }).state,
       'closed',
     );
-    // Pre-existing, deliberately unchanged here: the fallback matches on the
-    // word "closed", so a bare `state_reason: "not_planned"` with no `state`
-    // reads as open. Every real source pairs the two, and this normaliser is
-    // shared with the provider search path — widening it is a separate change.
     assert.equal(
       normaliseIssueHit({ number: 2, state_reason: 'not_planned' }).state,
       'open',

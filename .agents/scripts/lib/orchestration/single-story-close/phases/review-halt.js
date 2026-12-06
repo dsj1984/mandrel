@@ -10,11 +10,7 @@ const OVERRIDE_HINT =
   '`--override-review-block "<reason>"` rather than merging by hand.';
 
 /**
- * The thrown message for a halt: the no-verdict blocker, the review cap, or a
- * CRITICAL the delivering agent fixes.
- *
  * @param {{ prUrl: string, criticalCount: number, noVerdictReason: string|null, capReason: string|null }} args
- * @returns {string}
  */
 function haltMessage({ prUrl, criticalCount, noVerdictReason, capReason }) {
   if (noVerdictReason) {
@@ -35,7 +31,6 @@ function noVerdictReasonOf({ haltCause, blockerReason }) {
   return blockerReason ?? 'no verdict';
 }
 
-/** The review-cap headline once the shared history reaches the cap, else null. */
 function capReasonOf(ctx, deps) {
   const read = deps.readReviewHistory ?? readReviewHistory;
   const history = read(ctx.storyId, { config: deps.config });
@@ -50,7 +45,6 @@ function operatorBlockOf({ noVerdictReason, capReason }) {
   return capReason ? { blockClass: 'review-cap', reason: capReason } : null;
 }
 
-/** The halt as a thrown error, tagged for the close's terminal envelope. */
 function haltError(storyId, halt, block) {
   const err = new Error(haltMessage(halt));
   err.closePhase = 'code-review';
@@ -59,7 +53,6 @@ function haltError(storyId, halt, block) {
   return err;
 }
 
-/** The operator's override: the Story proceeds with the halt recorded. */
 function overrideHalt(ctx, deps, { prUrl, prNumber, reviewOutcome }, halt) {
   return handleOverriddenReviewBlock({
     provider: deps.provider,
@@ -80,10 +73,7 @@ function overrideHalt(ctx, deps, { prUrl, prNumber, reviewOutcome }, halt) {
  * `failed` at `code-review` with labels unchanged; no verdict, or a CRITICAL
  * at the cap, flips `agent::blocked` and throws tagged `closeBlock`.
  *
- * @param {object} ctx
- * @param {object} deps
  * @param {{ prUrl: string, prNumber: number|null, reviewOutcome: object }} pr
- * @returns {Promise<object>}
  */
 export async function resolveReviewHalt(ctx, deps, pr) {
   const { storyId } = ctx;

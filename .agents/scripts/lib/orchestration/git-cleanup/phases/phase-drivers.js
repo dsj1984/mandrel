@@ -54,17 +54,6 @@ function emitExecutionHuman(result) {
   else Logger.error(summary);
 }
 
-// =====================================================================
-// Fast-forward phase
-// =====================================================================
-
-/**
- * @param {object} state
- * @param {object} state.plan
- * @param {object} state.opts
- * @param {string} state.baseBranch
- * @param {string} state.cwd
- */
 function decideFastForwardPhase(state) {
   const { plan, opts, baseBranch, cwd } = state;
   if (!plan.runnable) {
@@ -111,7 +100,6 @@ function decideFastForwardPhase(state) {
   return { kind: 'execute', executeArgs };
 }
 
-/** `execute` runs the fast-forward; `skip` / `dry-run` log and return. */
 function executeFastForwardPhase(action, seams) {
   if (action.kind === 'execute') {
     return executeFastForward({ ...action.executeArgs, ...seams });
@@ -132,10 +120,6 @@ export async function runFastForwardPhase(opts, cwd, baseBranch, deps = {}) {
   }
   return executeFastForwardPhase(action, seams);
 }
-
-// =====================================================================
-// Prune phase
-// =====================================================================
 
 const PRUNE_SKIPPED = Object.freeze({
   ok: true,
@@ -160,10 +144,6 @@ export async function runPrunePhase(opts, cwd, deps = {}) {
   return executePrune({ cwd, ...seams });
 }
 
-// =====================================================================
-// Branch phase
-// =====================================================================
-
 /**
  * Remote-only candidates are listed but only deleted under `--remote`, so
  * count just what will actually be reaped.
@@ -174,12 +154,6 @@ function countActionableCandidates(candidates, remote) {
     : candidates.filter((c) => c.localExists !== false).length;
 }
 
-/**
- * @param {object} state
- * @param {object} state.plan
- * @param {object} state.opts
- * @param {string} state.cwd
- */
 function decideBranchPhase(state) {
   const { plan, opts, cwd } = state;
   if (opts.dryRun) {
@@ -225,7 +199,6 @@ function decideBranchPhase(state) {
   };
 }
 
-/** Reap the decided candidates and print the per-ref outcome lines. */
 function executeBranchPhase(action, seams) {
   const result = executeCleanup({ ...action.executeArgs, ...seams });
   emitExecutionHuman(result);
@@ -258,16 +231,6 @@ export async function runBranchPhase(opts, cwd, baseBranch, deps = {}) {
   return executeBranchPhase(action, seams);
 }
 
-// =====================================================================
-// Stash phase
-// =====================================================================
-
-/**
- * @param {object} state
- * @param {Array}  state.stashes  non-empty — `runStashPhase` returns early on none
- * @param {object} state.opts
- * @param {string} state.cwd
- */
 function decideStashPhase(state) {
   const { stashes, opts, cwd } = state;
   if (opts.dryRun) {
@@ -293,7 +256,6 @@ function decideStashPhase(state) {
   };
 }
 
-/** `execute-allowlist` drops the `--drop-stash` refs; interactive prompts. */
 function executeStashPhase(action, promptStash, seams) {
   if (action.kind === 'dry-run') return action.result;
   const { cwd, stashes, allowlist } = action.executeArgs;

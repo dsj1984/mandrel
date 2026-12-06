@@ -1,5 +1,5 @@
 /**
- * file-assumptions.js — Phase 8 path-assumption validator: every Story's
+ * Phase 8 path-assumption validator: every Story's
  * `{ path, assumption }` entry in `body.changes` / `body.references` is
  * checked against `baseBranchRef`, overlaid with the create/delete delta of
  * the Story's transitive `depends_on` predecessors (the simulated
@@ -18,10 +18,6 @@ import { bareReferencePath, isObjectPathEntry } from './task-body-validator.js';
  * Find `path`'s rename target in a commit's `--name-status -M` output. The
  * diff must be the whole commit, not pathspec-limited: limiting to the
  * source path filters out the add half, so git reports a plain `D`.
- *
- * @param {string} stdout
- * @param {string} path
- * @returns {string|null} The rename target, or `null`.
  */
 function parseRenameTarget(stdout, path) {
   for (const line of String(stdout ?? '').split('\n')) {
@@ -110,7 +106,6 @@ export function collectStoryAssumptionEntries(story) {
 }
 
 /**
- * @param {unknown} entry
  * @returns {{ path: string, assumption: string, source: 'references', derived?: true }|null}
  */
 function referenceAssumptionEntry(entry) {
@@ -126,10 +121,6 @@ function referenceAssumptionEntry(entry) {
   return { path, assumption: 'exists', source: 'references', derived: true };
 }
 
-/**
- * @param {object} story
- * @returns {boolean}
- */
 export function hasLegacyChangeBullets(story) {
   const body = story?.body;
   if (body === null || typeof body !== 'object') return false;
@@ -184,7 +175,6 @@ function renderMismatch({
  * deliberately removed file. The removing commit points at its replacement.
  *
  * @param {{ slug: string, source: string, path: string, assumption: string, removedInCommit?: string, renamedTo?: string|null }} mismatch
- * @returns {string}
  */
 function renderRemovedPathMismatch({
   slug,
@@ -202,7 +192,6 @@ function renderRemovedPathMismatch({
 
 /**
  * @param {{ slug: string, source: string, path: string, assumption: string }} normalization
- * @returns {string}
  */
 function renderNormalization({ slug, source, path, assumption }) {
   return `"${slug}" → body.${source} declares assumption="${assumption}" for ${path} but the path is untracked at the base branch — auto-normalized to "creates" (a refactor of a base-untracked path is deterministically a create). Declare assumption="creates" in the plan to silence this warning.`;
@@ -212,7 +201,6 @@ function renderNormalization({ slug, source, path, assumption }) {
  * Index which Stories `creates` / `deletes` each path. Only `changes`
  * entries count; `references` are reads and never mutate the tree.
  *
- * @param {object[]} stories
  * @returns {{ creators: Map<string, string[]>, deleters: Map<string, string[]> }}
  */
 function indexPathMutations(stories) {
@@ -244,9 +232,7 @@ function indexPathMutations(stories) {
 
 /**
  * @param {Map<string, string[]>} index
- * @param {string} path
  * @param {Set<string>} predecessors  Transitive `depends_on` slug set.
- * @returns {string|null}
  */
 function predecessorMutator(index, path, predecessors) {
   const slugs = index.get(path);
@@ -263,12 +249,8 @@ function predecessorMutator(index, path, predecessors) {
  * path, legacy string bullets); `warnings` every other mismatch plus
  * normalization notices. Never throws on a probe failure.
  *
- * @param {object}   opts
- * @param {object[]} opts.tickets
- * @param {string}   opts.baseBranchRef
  * @param {Function} [opts.gitRunner]      Existence probe at `baseBranchRef`.
  * @param {Function} [opts.historyRunner]  Returns `{ hadHistory, commit, renamedTo }`.
- * @param {string}   [opts.cwd]
  * @returns {{ errors: string[], warnings: string[], mismatches: Array, normalizations: Array }}
  */
 export function validateStoryFileAssumptions(opts) {
@@ -337,7 +319,6 @@ function legacyBulletError(story, slug, hasEntries) {
     : `"${slug}" → body.changes uses legacy string bullets without { path, assumption }. Migrate every bullet to object form so Phase 8 can verify file-state assumptions. See Story #2636.`;
 }
 
-/** Check one entry against the simulated tree and file what it finds. */
 function assessEntry(
   run,
   { slug, predecessors, path, assumption, source, derived },
@@ -414,21 +395,13 @@ function fileConcurrentCreate(run, { slug, source, path, assumption }) {
 }
 
 /**
- * Only a `deletes` on an absent path is an error; the rest are warnings.
- *
- * @param {object} finding
  * @param {{ errors: string[], warnings: string[] }} channels
- * @returns {void}
  */
 function routeMismatch(finding, { errors, warnings }) {
   const channel = finding.assumption === 'deletes' ? errors : warnings;
   channel.push(renderFinding(finding));
 }
 
-/**
- * @param {object} finding
- * @returns {string}
- */
 function renderFinding(finding) {
   return finding.derived ? renderAbsentRead(finding) : renderMismatch(finding);
 }
@@ -437,7 +410,6 @@ function renderFinding(finding) {
  * A bare reference is derived as `exists`, so its only mismatch is absence.
  *
  * @param {{ slug: string, source: string, path: string }} finding
- * @returns {string}
  */
 function renderAbsentRead({ slug, source, path }) {
   return `"${slug}" → body.${source} names ${path} as a read-first file but the path is absent at the base branch — fix the path or drop the entry.`;
@@ -447,7 +419,6 @@ function renderAbsentRead({ slug, source, path }) {
  * Decide whether a `normalizedTo: 'creates'` mismatch keeps its rescue: no
  * history keeps it; history ending in a removal becomes a refusal.
  *
- * @param {object} mismatch
  * @param {(path: string) => ({ commit: string|null, renamedTo: string|null }|null)} probeHistory
  * @returns {{ kind: 'error'|'normalization', finding: object }}
  */
@@ -502,7 +473,6 @@ function probeRemoval({ historyRunner, baseBranchRef, path, cwd, cache }) {
  * way; ordered co-creators fall to the predecessor-create rule.
  *
  * @param {{ creators: Map<string, string[]>, path: string, slug: string, reach: Map<string, Set<string>> }} args
- * @returns {string|null}
  */
 function concurrentCoCreator({ creators, path, slug, reach }) {
   const slugs = creators.get(path);
@@ -520,7 +490,6 @@ function concurrentCoCreator({ creators, path, slug, reach }) {
 
 /**
  * @param {{ slug: string, source: string, path: string, assumption: string, baseExists: boolean, simulatedExists: boolean, predecessorCreator: string|null }} args
- * @returns {object|null}
  */
 function checkAssumption({
   slug,

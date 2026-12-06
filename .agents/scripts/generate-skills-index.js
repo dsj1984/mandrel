@@ -114,7 +114,6 @@ function writeManifest(manifest, outPath, root) {
   );
 }
 
-/** An emptied local zone removes its index rather than leave a stale one. */
 function writeLocalManifest(localFresh, localOutPath, root) {
   const rel = toPosix(path.relative(root, localOutPath));
   if (localFresh === null) {
@@ -149,8 +148,7 @@ function checkLocalManifest(localFresh, localOutPath) {
 
 /**
  * A null `localFresh` signals reaping a stale artifact.
- * @param {string} root
- * @param {Date} now
+ *
  * @returns {{ localFresh: object | null, localOutPath: string }}
  */
 function buildLocalPlan(root, now) {
@@ -165,11 +163,6 @@ function buildLocalPlan(root, now) {
   return { localFresh, localOutPath };
 }
 
-/**
- * @param {object} fresh
- * @param {object | null} localFresh
- * @returns {string}
- */
 function describeCounts(fresh, localFresh) {
   const base = `${fresh.skills.length} entries`;
   return localFresh === null
@@ -179,6 +172,7 @@ function describeCounts(fresh, localFresh) {
 
 /**
  * Reports the first drift found, payload first.
+ *
  * @param {{ outPath: string, fresh: object, localOutPath: string, localFresh: object | null }} plan
  * @returns {{ status: number, output: string }}
  */

@@ -146,7 +146,6 @@ function applyDefaults(raw) {
  * `raw: null` when neither file exists (zero-config).
  *
  * @param {import('node:fs')} fsImpl
- * @param {string} root
  * @returns {{ raw: object|null, source: string }}
  */
 function readRawConfig(fsImpl, root) {
@@ -178,7 +177,6 @@ function readRawConfig(fsImpl, root) {
   };
 }
 
-/** @param {object} raw */
 function assertSchemaValid(raw) {
   const validateAgentrc = getAgentrcValidator();
   if (!validateAgentrc(raw)) {
@@ -191,7 +189,6 @@ function assertSchemaValid(raw) {
  * Defaults applied over `raw`; a zero-config read is never validated.
  *
  * @param {{ raw: object|null, source: string }} read
- * @param {boolean} validate
  */
 function finalizeConfig({ raw, source }, validate) {
   const checked = validate && raw !== null;

@@ -1,5 +1,5 @@
 /**
- * single-story-close/gate-log.js — captures close gate output to an artifact;
+ * Captures close gate output to an artifact;
  * success emits a digest line, failure replays the tail inline. Never throws.
  *
  * Writes are async, never `fs.writeSync`: this runs in the gate child's
@@ -64,21 +64,15 @@ class GateLogSink {
 
   /**
    * Wait for every buffered line to reach disk. Idempotent, never throws.
-   *
-   * @returns {Promise<void>}
    */
   flush() {
     return this._flush();
   }
 
-  /** @returns {string[]} the check-baselines kinds any line reported FAIL. */
   baselinesKinds() {
     return [...this._failedKinds];
   }
 
-  /**
-   * @returns {string}
-   */
   digest() {
     const where = this.logPath
       ? `full gate output → ${this.logPath}`
@@ -109,8 +103,6 @@ class GateLogSink {
  * nothing here can abort a close.
  *
  * @param {typeof nodeFs} fs
- * @param {string} logPath
- * @param {number} handle
  * @returns {{ write: (line: string) => void, flush: () => Promise<void> }}
  */
 function createArtifactWriter(fs, logPath, handle) {

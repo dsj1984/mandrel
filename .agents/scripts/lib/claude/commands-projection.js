@@ -22,11 +22,6 @@ const LOCAL_HEADER =
 
 const LOOPS_NS = 'loops';
 
-/**
- * @param {string} dir
- * @param {boolean} skipReadme
- * @returns {string[]}
- */
 function mdFilesIn(dir, skipReadme) {
   if (!dirExists(dir)) return [];
   return fs
@@ -42,9 +37,6 @@ function mdFilesIn(dir, skipReadme) {
 
 /**
  * Flat commands, then `loops/<name>.md`.
- *
- * @param {string} dir
- * @returns {string[]}
  */
 function commandRelsIn(dir) {
   return [
@@ -92,10 +84,6 @@ export function expectedClaudeCommands({
   return projectClaudeDescriptions(expected, { warn });
 }
 
-/**
- * @param {string} destDir
- * @returns {string[]}
- */
 export function listGeneratedClaudeCommands(destDir) {
   return commandRelsIn(destDir)
     .filter((rel) => !path.basename(rel).startsWith('.'))
@@ -105,9 +93,7 @@ export function listGeneratedClaudeCommands(destDir) {
 /**
  * Remove a plugin projection, which would shadow the flat commands.
  *
- * @param {string} projectRoot
  * @param {(line: string) => void} warn
- * @returns {void}
  */
 function reapPluginTree(projectRoot, warn) {
   const claudeDir = path.join(projectRoot, '.claude');

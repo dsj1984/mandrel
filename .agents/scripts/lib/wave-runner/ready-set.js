@@ -253,7 +253,6 @@ function admitStories({
   }
   return {
     selected,
-    // Shape `{ id, blockedBy }` is `stories-wave-tick.js`'s reservation input.
     withheldByInFlight: footprintWithholds
       .filter((w) => w.enforced && w.scope === WITHHOLD_SCOPES.IN_FLIGHT)
       .map(({ id, blockedBy }) => ({ id, blockedBy })),
@@ -286,7 +285,6 @@ function blockingCollision({ rec, id, selected, reserved, evidence }) {
  * A withhold row keeps `paths` and `source` only — the ledger shape predates
  * the collision's `declaredBy` attribution.
  *
- * @param {number|null} blockedBy
  * @param {{ paths: string[], source: string }} collision
  */
 function blockerRow(blockedBy, { paths, source }) {

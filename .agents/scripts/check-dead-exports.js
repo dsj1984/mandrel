@@ -26,7 +26,6 @@ export { readJsonBaseline as loadBaseline };
 /**
  * `--knip-output` is a test seam: a pre-captured knip JSON instead of a spawn.
  *
- * @param {string[]} argv
  * @returns {{ baselinePath: string | null, json: boolean, knipOutputPath: string | null, production: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -43,8 +42,6 @@ export function parseArgv(argv = []) {
 }
 
 /**
- * Diff two row sets by `(file, symbol)`, sorted for stable output.
- *
  * @param {Array<{ file: string, symbol: string }>} baselineRows
  * @param {Array<{ file: string, symbol: string }>} currentRows
  * @returns {{
@@ -73,8 +70,6 @@ const EXIT = Object.freeze({ CLEAN: 0, ADDED: 1, KNIP_FAILED: 2 });
  * apart in CI logs.
  *
  * @param {{ added: Array, removed: Array }} diff
- * @param {string} [label='dead-exports']
- * @returns {string}
  */
 export function renderDiff(diff, label = 'dead-exports') {
   const lines = [];

@@ -27,10 +27,6 @@ const KEYED_VALUE_TYPES = new Set([
 
 /**
  * A static property name, or null for a computed non-literal one.
- *
- * @param {object} key
- * @param {boolean} computed
- * @returns {string|null}
  */
 function staticKey(key, computed) {
   if (key?.type === 'StringLiteral') return key.value;
@@ -44,9 +40,6 @@ function staticKey(key, computed) {
 /**
  * `a.b.c` for a static member chain; a non-static link truncates the chain
  * to the static properties after it.
- *
- * @param {object} expr
- * @returns {string|null}
  */
 function memberChain(expr) {
   if (expr?.type === 'Identifier') return expr.name;
@@ -64,10 +57,6 @@ function memberChain(expr) {
   return head === null ? prop : `${head}.${prop}`;
 }
 
-/**
- * @param {object} call
- * @returns {string|null}
- */
 function calleeAnchor(call) {
   const callee = memberChain(call.callee);
   if (callee === null) return null;
@@ -75,7 +64,6 @@ function calleeAnchor(call) {
   return first?.type === 'StringLiteral' ? `${callee}:${first.value}` : callee;
 }
 
-/** @param {object} attr @returns {string|null} */
 function jsxAttributeName(attr) {
   if (attr?.type !== 'JSXAttribute') return null;
   const n = attr.name;
@@ -116,11 +104,6 @@ for (const type of KEYED_VALUE_TYPES) {
 /**
  * The call site of `node`, read from its parent chain; `ancestors[at]` is
  * its parent.
- *
- * @param {object} node
- * @param {object[]} ancestors
- * @param {number} at
- * @returns {string|null}
  */
 export function anchorOf(node, ancestors, at) {
   let child = node;

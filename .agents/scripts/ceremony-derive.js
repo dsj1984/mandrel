@@ -45,7 +45,6 @@ const USAGE = {
  * so a stale local base cannot score others' commits as the Story's.
  *
  * @param {{ config: object, cwd: string }} args
- * @returns {string}
  */
 export function resolveDefaultBaseRef({ config, cwd }) {
   const baseBranch = config?.project?.baseBranch ?? 'main';
@@ -53,7 +52,6 @@ export function resolveDefaultBaseRef({ config, cwd }) {
 }
 
 /**
- * @param {string[]} argv
  * @returns {{ storyId: number|null, base: string|null, cwd: string|null }}
  */
 export function parseArgv(argv) {
@@ -121,13 +119,11 @@ export function deriveCeremony(
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{
  *   resolveConfigImpl?: typeof resolveConfig,
  *   stdout?: { write: (s: string) => void },
  *   cwd?: string,
  * } & Parameters<typeof deriveCeremony>[1]} [deps]
- * @returns {Promise<object>} the printed envelope
  */
 export async function runCeremonyDeriveCli(
   argv = process.argv.slice(2),

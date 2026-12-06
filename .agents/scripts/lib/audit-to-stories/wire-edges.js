@@ -42,13 +42,7 @@ function wireEdgesPreconditionError(reason, detail) {
  * issueNumber` map, re-render each Story with `blocked by #N` footers, mirror
  * them as native `blocked_by`. Writes nothing to disk.
  *
- * @param {object} params
- * @param {object} params.plan   A `--scan` plan envelope.
  * @param {Record<string, number>} params.issueByGroupKey
- * @param {object} [deps]
- * @param {Function} [deps.loadProviderImpl]
- * @param {Function} [deps.wireImpl]
- * @returns {Promise<object>} the wiring summary.
  */
 export async function wireEdges({ plan, issueByGroupKey }, deps = {}) {
   const { loadProviderImpl = loadProvider, wireImpl = wireAuditStoryEdges } =

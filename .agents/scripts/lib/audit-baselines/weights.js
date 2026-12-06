@@ -17,9 +17,7 @@ const NEUTRAL_WEIGHT = 1.0;
  * Saturating count → `[1, 2)`; zero equals the degraded weight, so neither
  * moves the ranking.
  *
- * @param {number} count
  * @param {number} half count at which the multiplier reaches 1.5
- * @returns {number}
  */
 function saturate(count, half) {
   if (!Number.isFinite(count) || count <= 0) return NEUTRAL_WEIGHT;
@@ -75,10 +73,6 @@ export function readCentrality({ cwd, graph }) {
 
 const PATH_TOKEN_RE = /[\w@][\w./@-]*\.(?:js|mjs|cjs|ts|tsx|json|md)\b/g;
 
-/**
- * @param {string} tempRootAbs
- * @returns {string[]} absolute paths
- */
 function findSignalStreams(tempRootAbs) {
   const out = [];
   const walk = (dir, depth) => {

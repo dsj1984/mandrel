@@ -1,5 +1,5 @@
 /**
- * epic-container.test.js — the container-Epic shape (Story #5139).
+ * epic-container.test.js — the container-Epic shape.
  *
  * The load-bearing assertions here are the *negative* ones: an Epic body must
  * carry no `## Spec` / `## Acceptance` / `## Verify`, because the Epic is a
@@ -46,7 +46,7 @@ describe('node-id resolution, through the reader that consumes it', () => {
 
   it('reads the snake_case id a raw REST issue carries', async () => {
     // A raw REST payload names it `node_id`, and the expansion path can still
-    // hold one (Story #5251).
+    // hold one.
     const provider = recordingProvider();
     await nativeChildReader(provider)({ node_id: 'I_raw', number: 1 });
     assert.deepEqual(provider.calls, [{ nodeId: 'I_raw', id: 1 }]);
@@ -193,9 +193,6 @@ describe('readEpicChildIds', () => {
 });
 
 describe('the checklist grammar accepts a real hand-maintained tracker (Story #5210)', () => {
-  // Verbatim shapes from container Epic #1891, whose 70 annotated rows the
-  // old whole-line grammar matched none of. It presented 3 of 58 children to
-  // the rollup, which closed it with 23 still open.
   const ANNOTATED = [
     '- [ ] Design & content sign-off (#1897): _pending_',
     '- [ ] 1.4 #1909 (Part A DONE; Part B blocked on the Infisical ceiling)',

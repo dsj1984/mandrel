@@ -35,7 +35,6 @@ export function resolveLevel() {
  * silently pinning `info`.
  *
  * @param {('silent'|'info'|'verbose')|null} level
- * @returns {void}
  */
 export function setLevel(level) {
   if (level === null) {

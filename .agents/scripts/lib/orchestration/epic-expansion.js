@@ -1,8 +1,6 @@
 /**
  * epic-expansion.js — turn a container-Epic id into the open Story ids under
  * it; runs strictly before Story resolution.
- *
- * @module lib/orchestration/epic-expansion
  */
 
 import { TYPE_LABELS } from '../label-constants.js';
@@ -11,7 +9,6 @@ import { isSatisfiedBlocker } from './resolve-stories.js';
 
 /**
  * @param {{ labels?: unknown }} issue
- * @returns {boolean}
  */
 function isStoryTicket(issue) {
   const raw = issue?.labels;
@@ -24,10 +21,6 @@ function isStoryTicket(issue) {
 /**
  * A degraded read and a truly empty Epic need different remedies, so they
  * get different messages.
- *
- * @param {number} id
- * @param {boolean} nativeReadFailed
- * @returns {Error}
  */
 function noChildrenError(id, nativeReadFailed) {
   if (nativeReadFailed) {

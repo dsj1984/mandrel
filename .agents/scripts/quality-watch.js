@@ -2,22 +2,10 @@
 /* node:coverage ignore file -- MI 0 long-lived chokidar watcher; one-shot dev tool that respawns quality-preview, no test seam without mocking the watcher event loop */
 
 /**
- * .agents/scripts/quality-watch.js — chokidar wrapper around quality-preview.
- *
  * Long-lived watcher that re-runs `quality-preview` (debounced) whenever a
  * source file under the configured MI/CRAP target dirs changes. Designed for
  * `npm run quality:watch` — operators leave it running in a side terminal and
  * see live MI/CRAP deltas as they edit.
- *
- * Wiring:
- *   - chokidar.watch(targetDirs, { ignored: ['node_modules', '.git', ...] })
- *   - on 'add' | 'change' | 'unlink' → debounce, then spawn the preview.
- *   - SIGINT → close the watcher, exit 0.
- *
- * The preview spawn payload is exported as `buildPreviewSpawn` for unit tests
- * that stub `chokidar.watch` and assert what would be invoked. The watcher
- * factory (`createWatcher`) accepts injected `chokidar` and `spawn` so the
- * tests never load the real chokidar (devDependency) or actually fork node.
  */
 
 import { spawn as defaultSpawn } from 'node:child_process';
@@ -31,12 +19,6 @@ const DEFAULT_DEBOUNCE_MS = 250;
  * Resolve the union of MI + CRAP target dirs from the project's agent config.
  * Falls back to `['.agents/scripts', 'tests']` when neither block is
  * configured so the watcher always has something to watch in a fresh repo.
- *
- * Pure-ish — exported so tests can pass a synthetic config shape without
- * reaching into the real config resolver.
- *
- * @param {object} resolved Canonical resolved config (`resolveConfig()` output).
- * @returns {string[]}
  */
 export function resolveWatchTargets(resolved) {
   const quality = getQuality(resolved);
@@ -48,10 +30,6 @@ export function resolveWatchTargets(resolved) {
 }
 
 /**
- * Build the spawn payload for the per-save preview run. Pure: returns the
- * exact `(command, args, options)` tuple that the watcher hands to `spawn`,
- * so unit tests can assert wire-level intent without forking node.
- *
  * @param {{ cwd?: string, ref?: string }} [opts]
  * @returns {{ command: string, args: string[], options: { cwd: string, stdio: 'inherit' } }}
  */
@@ -68,11 +46,6 @@ export function buildPreviewSpawn({ cwd = process.cwd(), ref = 'HEAD' } = {}) {
 }
 
 /**
- * Pure debouncer factory. Keeps the watcher's "I just saw N saves in 50ms"
- * behaviour testable without sleeping. Exported so the per-save coalescing
- * contract can be pinned in unit tests.
- *
- * @param {number} ms
  * @param {{ setTimeout?: typeof setTimeout, clearTimeout?: typeof clearTimeout }} [io]
  * @returns {{ schedule: (fn: () => void) => void, flush: () => void }}
  */
@@ -108,9 +81,6 @@ export function createDebouncer(
 }
 
 /**
- * Wire chokidar + spawn + the debouncer into a long-lived watcher. Returns a
- * `{ close }` handle so the caller (or tests) can shut it down deterministically.
- *
  * @param {{
  *   chokidar: { watch: (paths: string[], opts: object) => { on: Function, close: () => Promise<void> } },
  *   spawn?: typeof defaultSpawn,
@@ -203,7 +173,6 @@ export async function runCli({
 }
 
 // cli-opt-out: Windows-aware main-guard with leading-slash drive-letter normalisation; mirrors check-maintainability.js / check-crap.js so the diagnostic surface stays consistent across the gate suite.
-// Only run main when invoked directly — keep the module importable from tests.
 const isDirect = (() => {
   try {
     const invoked = process.argv[1] ? path.resolve(process.argv[1]) : '';

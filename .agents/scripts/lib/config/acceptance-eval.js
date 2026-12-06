@@ -3,19 +3,10 @@
  * scores once with no redraft; the scoring pass itself cannot be disabled.
  */
 
-/**
- * Keep in lockstep with `agentrc.schema.json` and
- * `config-settings-schema-delivery.js#ACCEPTANCE_EVAL_SCHEMA`.
- */
 export const ACCEPTANCE_EVAL_DEFAULTS = Object.freeze({
   maxRounds: 2,
 });
 
-/**
- * @param {unknown} value
- * @param {number} fallback
- * @returns {number}
- */
 function normalizeRounds(value, fallback) {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
     ? value
@@ -23,7 +14,6 @@ function normalizeRounds(value, fallback) {
 }
 
 /**
- * @param {object | null | undefined} config
  * @returns {{ maxRounds: number }}
  */
 export function getAcceptanceEval(config) {

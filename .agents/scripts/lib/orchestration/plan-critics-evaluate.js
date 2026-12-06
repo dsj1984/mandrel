@@ -10,7 +10,6 @@
 import { evaluatePremortemDispatch } from './plan-critic-conditions.js';
 
 /**
- * @param {object} config
  * @returns {{ owner: string|null, repo: string|null }}
  */
 function resolveOwnerRepo(config = {}) {

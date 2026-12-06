@@ -78,7 +78,6 @@ Options:
 `;
 
 /**
- * @param {object} [deps]
  * @returns {{ provider: object, config: object }}
  */
 export function resolveStoriesProvider({
@@ -93,10 +92,7 @@ export function resolveStoriesProvider({
  * Container Epics expand to their open child Stories first; fails on the
  * first id that is not a deliverable Story.
  *
- * @param {object} provider
- * @param {number[]} ids
  * @param {{ allowUnlabelled?: boolean }} [options]
- * @returns {Promise<object[]>}
  */
 export async function fetchStories(provider, ids, { allowUnlabelled } = {}) {
   const { ids: resolvedIds, expansions } = await expandEpicIds({
@@ -160,8 +156,6 @@ export async function readNativeEdges({
 /**
  * A landed foreign blocker must enter `done[]` or its dependent waits forever;
  * an unreadable one stays out (unknown means still gating).
- *
- * @returns {Promise<number[]>}
  */
 export async function resolveForeignDone({ provider, dag, inSetIds }) {
   const foreign = [
@@ -192,8 +186,6 @@ export async function resolveForeignDone({ provider, dag, inSetIds }) {
 /**
  * Foreign blockers already landed, read off a provisional graph that warns
  * once about what the final envelope will drop silently.
- *
- * @returns {Promise<number[]>}
  */
 async function foreignDoneFor({ provider, stories, nativeEdges }) {
   const provisional = buildStoriesEnvelope({
@@ -213,7 +205,6 @@ async function foreignDoneFor({ provider, stories, nativeEdges }) {
  *   allowUnlabelled?: boolean }} args
  * @param {{ provider: object, config: object, stdout?: { write(s: string): void },
  *   countPriorBlocksFn?: Function }} deps
- * @returns {Promise<number>}
  */
 export async function runResolveStories(
   { ids: rawIds, native = true, pretty = false, allowUnlabelled = false },

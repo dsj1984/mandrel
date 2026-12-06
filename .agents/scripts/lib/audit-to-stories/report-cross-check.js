@@ -55,7 +55,6 @@ function formatTally(tally) {
  * label is visible before anything is filed.
  *
  * @param {Array<{ sourceReport: string }>} reports
- * @returns {string[]}
  */
 export function customLensWarnings(reports) {
   return reports
@@ -178,7 +177,6 @@ export function crossCheckReports({ reports, findings, allowMissingTally }) {
 }
 
 /**
- * @param {string} sourceReport
  * @param {{ markdown: string }} report
  * @param {{ reported: object|null, parsed: object }} tallies
  * @returns {Array<object>} zero or one `finding-outside-section` failure.
@@ -200,7 +198,6 @@ function outsideSectionFailures(sourceReport, report, { reported, parsed }) {
 
 /**
  * @param {{ sourceReport: string, parsed: object }} failure
- * @returns {string}
  */
 function missingTallyWarning(failure) {
   return `audit report cross-check: ${failure.sourceReport} declares no "Severity tally:" line — downgraded to a warning by --allow-missing-tally (parsed ${formatTally(failure.parsed)}). --auto ignores that flag and refuses the report.`;
@@ -231,11 +228,6 @@ export function reportFailureWarning(failures) {
   ].join('\n');
 }
 
-/**
- * @param {string} title
- * @param {string} [section]
- * @returns {string}
- */
 function quoteTitle(title, section) {
   return section ? `"${title}" (under "${section}")` : `"${title}"`;
 }

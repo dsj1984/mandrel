@@ -112,11 +112,6 @@ export const CONSUMER_OWNED_PATHS = new Set([
 
 export const CONSUMER_OWNED_PREFIXES = Object.freeze(['baselines/']);
 
-/**
- * Only links whose source is under `.agents/**` are subject to the rule.
- * @param {string} relFile
- * @param {string} relTarget
- */
 export function escapesPayload(relFile, relTarget) {
   if (!relFile.startsWith(`${MATERIALIZED_ROOT}/`)) return false;
   if (
@@ -156,8 +151,6 @@ function walkMarkdown(dirAbs, repoRoot, out) {
 }
 
 /**
- * @param {string}   rootAbs
- * @param {string[]} scanRoots
  * @param {string[]} [exclude] globs over repo-relative POSIX paths
  */
 export function discoverMarkdown(rootAbs, scanRoots, exclude = []) {
@@ -235,8 +228,8 @@ export function extractLinks(masked) {
 
 function isExternalOrInternalAnchor(target) {
   if (target.startsWith('#')) return true;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return true; // http:, https:, mailto:, etc.
-  if (target.startsWith('//')) return true; // protocol-relative
+  if (/^[a-z][a-z0-9+.-]*:/i.test(target)) return true;
+  if (target.startsWith('//')) return true;
   return false;
 }
 
@@ -281,7 +274,6 @@ export function extractSlashTokens(masked) {
 }
 
 /**
- * @param {string} relFile
  * @returns {Set<string>}
  */
 function slashAllowlistFor(relFile) {
@@ -298,7 +290,6 @@ function hasAnchor(resolved, fragment, anchorCache) {
   return anchorCache.get(resolved).has(fragment);
 }
 
-/** One violation for a relative link, or `null` when it resolves. */
 function linkViolation(target, ctx) {
   const { relFile, fileDir, repoRoot, anchors, anchorCache } = ctx;
   if (isExternalOrInternalAnchor(target)) return null;
@@ -350,8 +341,6 @@ function unknownCommandMessage(token, workflowsDir) {
 }
 
 /**
- * @param {string} absPath
- * @param {string} repoRoot
  * @param {{ anchors?: boolean, anchorCache?: Map<string, Set<string>> }} [options]
  */
 export function checkFile(absPath, repoRoot, options = {}) {
@@ -403,13 +392,6 @@ export function checkFile(absPath, repoRoot, options = {}) {
 
 export const DEFAULT_SCAN_ROOTS = Object.freeze(['docs', '.agents']);
 
-/**
- * @param {object} [options]
- * @param {string} [options.repoRoot]
- * @param {string[]} [options.scanRoots]
- * @param {string[]} [options.exclude]
- * @param {boolean} [options.anchors]
- */
 export function runCheck(options = {}) {
   const repoRoot = options.repoRoot ?? REPO_ROOT;
   const scanRoots = options.scanRoots ?? [...DEFAULT_SCAN_ROOTS];

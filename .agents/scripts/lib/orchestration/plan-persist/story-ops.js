@@ -73,10 +73,6 @@ const MAX_LABEL_LENGTH = 50;
 
 /**
  * Drop runtime-owned and malformed labels, dedupe, and guarantee `type::story`.
- *
- * @param {unknown} rawLabels
- * @param {string} slug
- * @returns {string[]}
  */
 export function sanitizeAuthoredLabels(rawLabels, slug) {
   const kept = new Set([TYPE_LABELS.STORY]);
@@ -141,8 +137,6 @@ function arraysEqual(a, b) {
  * Sync a top-level contract field into the body; fail closed when both are
  * set and disagree.
  *
- * @param {object} ticket
- * @param {object} bodyObject
  * @param {'acceptance'|'verify'} field
  */
 function syncContractFieldFromTopLevel(ticket, bodyObject, field) {
@@ -163,7 +157,6 @@ function syncContractFieldFromTopLevel(ticket, bodyObject, field) {
  * `supersedes[]` and `provenance` are top-level-only: planning bookkeeping and
  * footer input respectively, never serialized as body sections.
  *
- * @param {object} ticket
  * @returns {{ slug: string, title: string, bodyObject: object, depends_on: string[], labels: string[], supersedes: Array<{ id: number, note: string|null }>, provenance: { fingerprints: string[], semanticKeys: string[] }|null }}
  */
 export function normalizeStoryTicket(ticket) {
@@ -210,10 +203,6 @@ export function normalizeStoryTicket(ticket) {
 /**
  * Per-Story `body.spec` wins; otherwise `sharedSpec` (N===1 only).
  *
- * @param {object} bodyObject
- * @param {string} slug
- * @param {object} [opts]
- * @param {string|null} [opts.sharedSpec]
  * @returns {{ bodyObject: object }}
  */
 export function foldSpecIntoStoryBody(bodyObject, slug, opts = {}) {
@@ -249,8 +238,6 @@ export function foldSpecIntoStoryBody(bodyObject, slug, opts = {}) {
  * provenance and the next audit sweep re-files planned work.
  *
  * @param {{ fingerprints: string[], semanticKeys: string[] }|null} provenance
- * @param {string} resolved
- * @returns {string}
  */
 function resolveProvenanceSource(provenance, resolved) {
   if (provenance !== null) return ownedProvenanceSource(provenance);
@@ -293,10 +280,6 @@ function assembleOnePlanStory(normalized, attributed, opts) {
   };
 }
 
-/**
- * @param {object[]} tickets
- * @param {string|null|undefined} sharedSpec
- */
 function assertSharedSpecAllowed(tickets, sharedSpec) {
   if (tickets.length <= 1) return;
   if (typeof sharedSpec !== 'string' || sharedSpec.trim() === '') return;
@@ -393,8 +376,6 @@ function orderStoriesByDependencies(stories) {
  * `agent::*` plus any earlier run's cohort label off — the source now belongs
  * to this run and is not deliverable until the terminal ready flip.
  *
- * @param {string[]} currentLabels
- * @param {string[]} add
  * @returns {{ add: string[], remove: string[] }}
  */
 function rewriteLabelMutations(currentLabels, add) {
@@ -408,13 +389,8 @@ function rewriteLabelMutations(currentLabels, add) {
 }
 
 /**
- * @param {object} args
- * @param {object} args.provider
- * @param {object} args.story
  * @param {{ id: number, ticket: object, trailingMarker?: string|null }} args.rewriting
- * @param {string[]} args.labels
  * @param {Map<string, number>} args.idBySlug
- * @returns {Promise<object>} The `created[]` entry.
  */
 async function rewriteInPlace({
   provider,
@@ -448,13 +424,8 @@ async function rewriteInPlace({
 /**
  * POST one Story, adopting a lost-response first attempt by fingerprint.
  *
- * @param {object} args
- * @param {object} args.provider
- * @param {object} args.story
- * @param {string[]} args.labels
  * @param {Map<string, number>} args.idBySlug
  * @param {Map<string, number[]>} args.idsByTitle
- * @returns {Promise<object>} The `created[]` entry.
  */
 async function createOneStory({
   provider,
@@ -603,8 +574,6 @@ export async function createStoryIssues({ provider, stories, opts = {} }) {
  * mapper absorbs its own rejection so the error names the complete set of ids
  * still needing the label.
  *
- * @param {object} args
- * @param {object} args.provider
  * @param {Array<{ id: number, slug: string }>} args.created
  * @returns {Promise<{ readied: number[] }>}
  */

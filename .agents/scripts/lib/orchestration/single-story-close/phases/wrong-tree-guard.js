@@ -15,7 +15,6 @@ import path from 'node:path';
 import { postStructuredComment } from '../../ticketing/state.js';
 
 /**
- * @param {string} raw - Raw `git status --porcelain` stdout (may be empty).
  * @returns {Array<{ status: string, path: string, untracked: boolean }>}
  */
 export function parsePorcelainStatus(raw) {
@@ -48,7 +47,6 @@ export function parsePorcelainStatus(raw) {
  * Untracked (`??`) entries are scratch, not relocated Story work.
  *
  * @param {Array<{ status: string, path: string, untracked: boolean }>} entries
- * @returns {string[]} sorted list of stray tracked-file paths.
  */
 export function collectStrayTrackedPaths(entries) {
   return entries
@@ -58,10 +56,6 @@ export function collectStrayTrackedPaths(entries) {
     .sort();
 }
 
-/**
- * @param {string} raw - Raw `git diff --name-only` stdout (may be empty).
- * @returns {string[]}
- */
 export function parseDiffNameOnly(raw) {
   if (typeof raw !== 'string' || raw.trim() === '') return [];
   return raw
@@ -71,10 +65,7 @@ export function parseDiffNameOnly(raw) {
 }
 
 /**
- * Applies only when a worktree exists and is distinct from the main checkout.
- *
  * @param {{ cwd: string, worktreePath: string|null }} opts
- * @returns {boolean}
  */
 export function guardApplies({ cwd, worktreePath }) {
   if (!worktreePath) return false;
@@ -133,10 +124,6 @@ export function collectStoryDiffPaths({
 /**
  * Both sides are git-emitted forward-slash repo-relative paths, so string
  * equality is correct on every platform.
- *
- * @param {string[]} mainStray
- * @param {string[]} storyPaths
- * @returns {string[]} sorted intersection.
  */
 export function intersectPaths(mainStray, storyPaths) {
   const set = new Set(storyPaths);
@@ -145,7 +132,6 @@ export function intersectPaths(mainStray, storyPaths) {
 
 /**
  * @param {{ storyId: number, strayFiles: string[], worktreePath: string }} opts
- * @returns {string}
  */
 export function formatWrongTreeFinding({ storyId, strayFiles, worktreePath }) {
   const list = strayFiles.map((f) => `- \`${f}\``).join('\n');
@@ -170,7 +156,6 @@ export function formatWrongTreeFinding({ storyId, strayFiles, worktreePath }) {
 
 /**
  * @param {{ storyId: number, strayFiles: string[], worktreePath: string }} opts
- * @returns {string}
  */
 export function formatWrongTreeDowngradeFinding({
   storyId,
@@ -201,7 +186,6 @@ export function formatWrongTreeDowngradeFinding({
  *   progress: (tag: string, msg: string) => void,
  *   reasonTag: string,
  * }} opts
- * @throws {Error} always.
  */
 async function abortWrongTree({
   storyId,
@@ -245,7 +229,6 @@ async function abortWrongTree({
  *   provider: object,
  *   progress: (tag: string, msg: string) => void,
  * }} opts
- * @returns {Promise<void>}
  */
 async function reportDisjointDirt({
   storyId,
@@ -316,7 +299,6 @@ function probeMainCheckoutStray({ cwd, gitSpawnFn, progress }) {
  *   gitSpawn?: Function,
  * }} args
  * @returns {Promise<{ applied: boolean, strayFiles: string[], overlap?: string[] }>}
- * @throws {Error} when overlapping stray edits are detected in the main checkout.
  */
 export async function runWrongTreeGuardPhase({
   cwd,
@@ -398,7 +380,6 @@ export async function runWrongTreeGuardPhase({
     });
   }
 
-  // Disjoint: another session's dirt.
   await reportDisjointDirt({
     storyId,
     strayFiles,

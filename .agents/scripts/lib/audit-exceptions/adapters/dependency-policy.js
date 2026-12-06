@@ -46,8 +46,6 @@ function invocationText(ctx) {
 }
 
 /**
- * @param {object} ctx
- * @param {string} name
  * @returns {{ verdict: string, basis: string }}
  */
 export function nameProbe(ctx, name) {
@@ -65,7 +63,6 @@ export function nameProbe(ctx, name) {
 }
 
 /**
- * @param {object} ctx
  * @param {object} opts - `anchors` are the section keys a name is searched
  *   after (see `lineOf`).
  */

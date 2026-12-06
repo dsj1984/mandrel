@@ -1,9 +1,3 @@
-/**
- * Soft-finding reporting for plan-persist.
- *
- * @module lib/orchestration/plan-persist/soft-findings
- */
-
 import { Logger } from '../../Logger.js';
 import {
   CONFLICT_KINDS,
@@ -13,9 +7,6 @@ import {
 /**
  * Only {@link CONFLICT_KINDS} are reported as conflicts; other soft kinds are
  * single-Story advisories, so the channel is not overstated.
- *
- * @param {object[]} findings
- * @param {string} [tag]
  */
 export function surfaceSoftConflictFindings(findings, tag = 'plan-persist') {
   const soft = (findings ?? []).filter((f) => f?.severity === 'soft');

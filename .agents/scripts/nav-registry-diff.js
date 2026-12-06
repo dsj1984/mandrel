@@ -46,9 +46,6 @@ const EXEMPTION_REASONS = Object.freeze({
 
 /**
  * `''` for a non-string or empty input so the caller can reject it.
- *
- * @param {unknown} p
- * @returns {string}
  */
 export function normalizePath(p) {
   if (typeof p !== 'string') return '';
@@ -59,19 +56,12 @@ export function normalizePath(p) {
   return collapsed.length > 1 ? collapsed.replace(/\/+$/, '') : collapsed;
 }
 
-/**
- * @param {string} normalized
- * @returns {string[]}
- */
 function segmentsOf(normalized) {
   return normalized.split('/').filter(Boolean);
 }
 
 /**
  * `:param`, `[param]` / `[...catchAll]`, `*`, or `{param}`.
- *
- * @param {string} segment
- * @returns {boolean}
  */
 export function isDynamicSegment(segment) {
   return (
@@ -86,18 +76,10 @@ function isCatchAllSegment(segment) {
   return segment === '*' || segment.startsWith('[...');
 }
 
-/**
- * @param {string} normalized
- * @returns {boolean}
- */
 export function isDynamicPath(normalized) {
   return segmentsOf(normalized).some(isDynamicSegment);
 }
 
-/**
- * @param {string} normalized
- * @returns {boolean}
- */
 export function isSystemRoute(normalized) {
   const segs = segmentsOf(normalized);
   if (segs.length === 0) return false;
@@ -105,10 +87,6 @@ export function isSystemRoute(normalized) {
   return SYSTEM_ROUTE_TOKENS.includes(last);
 }
 
-/**
- * @param {string} normalized
- * @returns {string}
- */
 export function parentPath(normalized) {
   const segs = segmentsOf(normalized);
   if (segs.length <= 1) return '/';
@@ -117,10 +95,6 @@ export function parentPath(normalized) {
 
 /**
  * A dynamic segment matches one href segment; a catch-all matches one or more.
- *
- * @param {string} routeNorm
- * @param {string} hrefNorm
- * @returns {boolean}
  */
 export function routeTemplateMatchesHref(routeNorm, hrefNorm) {
   const routeSegs = segmentsOf(routeNorm);
@@ -140,7 +114,6 @@ export function routeTemplateMatchesHref(routeNorm, hrefNorm) {
 /**
  * Throws on a pathless entry rather than silently dropping a route.
  *
- * @param {unknown} entry
  * @returns {{ path: string, personas: string[], exempt: boolean }}
  */
 export function toRoute(entry) {
@@ -158,7 +131,6 @@ export function toRoute(entry) {
 }
 
 /**
- * @param {unknown} entry
  * @returns {{ href: string, persona: string|null }}
  */
 export function toDoor(entry) {
@@ -182,7 +154,6 @@ export function toDoor(entry) {
  *
  * @param {{ path: string, personas: string[] }} route
  * @param {{ href: string, persona: string|null }} door
- * @returns {boolean}
  */
 function doorSurfacesRoute(route, door) {
   const resolves =
@@ -264,10 +235,7 @@ export function computeNavDiff({ routes = [], nav = [], refs = [] } = {}) {
 }
 
 /**
- * @param {string} label
- * @param {string} file
  * @param {typeof fs} [fsImpl]
- * @returns {unknown[]}
  */
 function readJsonArray(label, file, fsImpl = fs) {
   let raw;
@@ -300,7 +268,6 @@ function readJsonArray(label, file, fsImpl = fs) {
 
 /**
  * @param {ReturnType<typeof computeNavDiff>} diff
- * @returns {string}
  */
 export function formatDiffText(diff) {
   const lines = [
@@ -325,9 +292,7 @@ export function formatDiffText(diff) {
 }
 
 /**
- * @param {string[]} [argv]
  * @param {{ fsImpl?: typeof fs, stdout?: { write: (s: string) => void } }} [deps]
- * @returns {Promise<number>} process exit code
  */
 export async function runNavRegistryDiff(
   argv = process.argv.slice(2),
@@ -369,10 +334,6 @@ export async function runNavRegistryDiff(
   return values.strict && hasFindings ? 1 : 0;
 }
 
-/**
- * @param {string[]} [argv]
- * @returns {Promise<number>} process exit code
- */
 async function main(argv = process.argv.slice(2)) {
   return runNavRegistryDiff(argv);
 }

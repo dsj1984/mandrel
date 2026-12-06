@@ -29,7 +29,6 @@ const NODE_TEST_CONCURRENCY_CLAMP = 4;
 
 /**
  * @param {NodeJS.ProcessEnv} env
- * @returns {boolean}
  */
 function inNodeTestContext(env) {
   return (
@@ -41,9 +40,7 @@ function inNodeTestContext(env) {
  * Explicit option, then `MANDREL_POOL_CONCURRENCY`, then the `node:test`
  * clamp, then available parallelism. Non-positive values fall through.
  *
- * @param {number|undefined} explicit
  * @param {NodeJS.ProcessEnv} [env]
- * @returns {number}
  */
 function resolvePoolConcurrency(explicit, env = process.env) {
   const positive = (value) => {

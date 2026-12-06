@@ -36,7 +36,6 @@ const RECORD_SEP = '\u0000';
  *   gitSpawn?: typeof defaultGitSpawn,
  *   logger?: { warn?: Function },
  * }} args
- * @returns {string[]} Whole commit messages, oldest first.
  */
 function readBranchCommits({
   storyBranch,
@@ -126,7 +125,6 @@ function normalizePrTitle({
 
 /**
  * @param {{ description: string, storyId: number|string, commitMessages: string[] }} args
- * @returns {string}
  */
 function synthesizeSubject({ description, storyId, commitMessages }) {
   const subjects = commitMessages.map((message) => message.split('\n')[0]);
@@ -135,7 +133,6 @@ function synthesizeSubject({ description, storyId, commitMessages }) {
   return `${type}: ${shapeDescription(raw)}`;
 }
 
-/** @param {string|null} coverageDeferred @returns {string[]} */
 function deferralLines(coverageDeferred) {
   return markerLines(coverageDeferred);
 }
@@ -147,7 +144,6 @@ function deferralLines(coverageDeferred) {
  *
  * @param {{ storyId: number|string, breakingNotes?: string[],
  *   trailerBlock?: string[] }} args
- * @returns {string}
  */
 function buildPrBody({
   storyId,
@@ -169,7 +165,6 @@ function buildPrBody({
 }
 
 /**
- * @param {string[]} breakingNotes
  * @param {(tag: string, msg: string) => void} progress
  */
 function announceBreaking(breakingNotes, progress) {

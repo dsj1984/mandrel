@@ -3,7 +3,7 @@
  * CRITICAL its installed checker cannot verify: a checker-backed family with
  * every location in a file the checker reads is the worker's to fix and
  * never spends the operator's cap. With no checker installed every class
- * counts, as before.
+ * counts.
  */
 
 import { getAcceptanceEval } from '../../config/acceptance-eval.js';
@@ -38,7 +38,6 @@ const checkerRan = (record) => {
   return status === 'pass' || status === 'fail';
 };
 
-/** The families a run's checker could verify: none unless it ran there. */
 const verifiedBy = (record, families) =>
   checkerRan(record) ? families : new Set();
 
@@ -103,8 +102,6 @@ const openList = (history) => {
  * measurement the handoff and close both stop on. `headline` names the limit
  * that fired, and is `undefined` below the cap.
  *
- * @param {object} history The Story's review history.
- * @param {object} config
  * @returns {{ rr: object, headline: string|undefined }}
  */
 export function measureReviewCap(history, config) {
@@ -132,8 +129,6 @@ function onlyCheckerBacked(deposit, families) {
  * rounds reach `2 × cap` — unless every surviving CRITICAL is
  * checker-backed, which never blocks.
  *
- * @param {object} ctx
- * @param {object} deposit
  * @param {{ evidencePath: string|null }} evidence
  */
 export function criticalStop(ctx, deposit, evidence) {

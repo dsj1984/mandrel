@@ -1,5 +1,5 @@
 /**
- * dependency-candidates.test.js — cross-plan footprint overlap (Story #5155).
+ * dependency-candidates.test.js — cross-plan footprint overlap.
  *
  * The load-bearing behaviours: overlap is computed on **declared footprints**
  * (so the planner sees the collision the wave runner would later enforce), and
@@ -13,7 +13,6 @@ import { describe, it } from 'node:test';
 
 import { findDependencyCandidates } from '../dependency-candidates.js';
 
-/** A Story issue whose body declares a `## Changes` footprint. */
 function storyIssue({ number, title = 'A Story', paths = [], state = 'open' }) {
   const changes = paths
     .map((p) => `- \`${p}\` — refactors-existing`)

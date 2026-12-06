@@ -42,7 +42,6 @@ const PROFILE_DECISIONS = Object.freeze({
 });
 
 /**
- * @param {unknown} value
  * @returns {CeremonyProfile}
  */
 function normalizeCeremonyProfile(value) {

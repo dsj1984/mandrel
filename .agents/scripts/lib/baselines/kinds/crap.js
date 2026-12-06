@@ -46,8 +46,6 @@ const __filename = fileURLToPath(import.meta.url);
  * sentinel (unknown environment) makes the writer refuse to persist. The
  * walk-up can escape a worktree into the parent checkout, so a local pass
  * does not prove CI's.
- *
- * @returns {string}
  */
 export function kernelVersion() {
   return resolveEscomplexVersion(path.dirname(__filename));
@@ -70,7 +68,6 @@ export function envelopeExtras(ctx = {}) {
   };
 }
 
-/** Project a scan row onto the persisted row shape. */
 export function projectRow(row) {
   return {
     path: canonicalise(row.path ?? row.file),
@@ -123,7 +120,6 @@ export function compare(head, base) {
   return out;
 }
 
-/** Only `crap` counts toward tolerance, and higher is worse. */
 export function worsening(head, base) {
   if (!head || !base) return [];
   const delta = (head.crap ?? 0) - (base.crap ?? 0);
@@ -134,7 +130,6 @@ function rowsOf(snapshot) {
   return Array.isArray(snapshot?.rows) ? snapshot.rows : [];
 }
 
-/** Head rows grouped with base rows by `[path, method stem]`. */
 function stemBuckets(headRows, baseRows) {
   const buckets = new Map();
   const bucketOf = (r) => {
@@ -174,7 +169,6 @@ function deltaBin(delta) {
   return delta < 0 ? 'improvements' : 'unchanged';
 }
 
-/** A removed base row is an improvement only when it carried CRAP. */
 function binRemovedRow(out, b) {
   const bin = (b.crap ?? 0) > 0 ? 'improvements' : 'unchanged';
   out[bin].push({ key: rowIdentity(b), head: null, base: b });
@@ -186,7 +180,6 @@ function binRemovedRow(out, b) {
  * would collapse them.
  *
  * @param {{path: string, method: string}} row
- * @returns {string}
  */
 export function rowIdentity(row) {
   return `${row.path}::${row.method}`;
@@ -197,7 +190,6 @@ export function rowIdentity(row) {
  *
  * @param {Array<{path: string, method: string, crap: number}>} prior
  * @param {Array<{path: string, method: string, crap: number}>} regenerated
- * @param {number} epsilon non-negative absolute tolerance on CRAP
  * @returns {Array<object>}
  */
 export const applyEpsilon = makeEpsilon({
@@ -224,8 +216,6 @@ export function mergeRows(prior, regenerated, scope) {
   });
 }
 
-// CLI-facing pure helpers for `check-crap.js`.
-
 /**
  * Narrow rows to those whose `file` is in `scopeSet`. Apply to both scan and
  * baseline rows, or untouched files surface as "removed" on a scoped run.
@@ -248,9 +238,7 @@ export function filterRowsByFileScope(rows, scopeSet) {
  *
  * @param {{cyclomatic: number, crap: number}} row
  * @param {{crap: number, method: string}} baseline
- * @param {number} tolerance
  * @param {'regression'|'drifted-regression'} kind
- * @returns {object | null}
  */
 export function checkCrapRegression(row, baseline, tolerance, kind) {
   if (row?.cyclomatic === 1) return null;
@@ -333,7 +321,6 @@ export function compareCrap({
   };
 }
 
-/** Score one (current, baseline) pair into the verdict slot `idx`. */
 function scorePair(state, idx, row, baseline, kind) {
   const v = checkCrapRegression(row, baseline, state.tolerance, kind);
   if (!v) return;
@@ -345,7 +332,6 @@ function scorePair(state, idx, row, baseline, kind) {
   state.verdicts[idx] = v;
 }
 
-/** A current row with no baseline row: the new-method ceiling. */
 function scoreNewMethod(state, idx, row) {
   const gateScore = newMethodGateScore(
     row,
@@ -368,7 +354,6 @@ function scoreNewMethod(state, idx, row) {
  *
  * @param {{method: string}} a
  * @param {{method: string}} b
- * @returns {number}
  */
 function byKeyOrder(a, b) {
   const ords = (m) =>
@@ -398,7 +383,6 @@ function alignBucket(state, cur, base) {
   for (const e of curSorted) scoreAligned(state, e, pairs.get(e));
 }
 
-/** Score one current entry against the baseline row it paired with, if any. */
 function scoreAligned(state, e, b) {
   if (!b) {
     scoreNewMethod(state, e.idx, e.row);
@@ -414,12 +398,8 @@ function scoreAligned(state, e, b) {
 }
 
 /**
- * The pairing core of {@link alignBucket}: maps each entry of `curSorted`
- * (source order) to its baseline row; an unpaired entry has no mapping.
- *
  * @param {Array<{row: {method: string, crap: number}}>} curSorted
  * @param {Array<{method: string, crap: number}>} base
- * @param {number} tol
  * @returns {Map<object, object>}
  */
 function pairBucket(curSorted, base, tol) {
@@ -480,7 +460,6 @@ function reclaimOwnRows(pairs, free, tol, curSorted) {
  * `coverage` stays scorable.
  *
  * @param {{crap?: number|null, coverage?: number|null, unscorable?: boolean}} row
- * @returns {boolean}
  */
 function isUnscorableRow(row) {
   return (
@@ -493,12 +472,7 @@ export const INCOMPATIBLE_BASELINE_DIAGNOSTIC = 'crap-baseline-incompatible';
 export const AHEAD_BASELINE_DIAGNOSTIC = 'crap-baseline-ahead';
 
 /**
- * The CRAP capture script an operator hint names — the resolved
- * `gates.crap.captureScript` when the caller passes it, else the coverage
- * gate's default.
- *
  * @param {{ captureScript?: string } | undefined} ctx
- * @returns {string}
  */
 function captureScriptOf(ctx) {
   return typeof ctx?.captureScript === 'string' && ctx.captureScript.length > 0
@@ -569,9 +543,6 @@ const TRANSPILED_SOURCE_RE = /\.(?:ts|tsx|mts|cts)$/i;
 
 /**
  * `'0.0.0'` is the "unknown environment" sentinel, not a comparable version.
- *
- * @param {unknown} version
- * @returns {boolean}
  */
 function isKnownVersion(version) {
   return typeof version === 'string' && version !== '' && version !== '0.0.0';
@@ -579,7 +550,6 @@ function isKnownVersion(version) {
 
 /**
  * @param {{rows?: Array<{path?: string, file?: string}>}|null} baseline
- * @returns {boolean}
  */
 function hasTranspiledRows(baseline) {
   return (baseline?.rows ?? []).some((row) =>
@@ -601,7 +571,6 @@ const LOADED_ENVELOPE_AXES = ['scoring-semantics-drift', 'ts-transpiler-drift'];
  * Kind-module hook: `check-baselines` calls it after `reader.load` and fails
  * closed on a message, so an incompatible baseline is never silently compared.
  *
- * @param {object|null} baseline A loaded v2 baseline envelope.
  * @param {{runningTsTranspilerVersion?: string, cwd?: string,
  *   targetDirs?: string[], captureScript?: string}} [ctx]
  * @returns {string|null} Operator-facing message, or null when compatible.
@@ -685,9 +654,7 @@ export function buildCrapReport({
  * Replace per-method verdicts with one diagnostic, keeping the counts as
  * evidence. Used when the baseline is incompatible or stamped ahead.
  *
- * @param {object} envelope
  * @param {{name: string, message: string}} diagnostic
- * @returns {object}
  */
 export function suppressVerdicts(envelope, diagnostic) {
   return {

@@ -65,8 +65,6 @@ function buildChangedFileScope(baseRef) {
  * base sync passes the merge-base as `baselineRef`: the branch lacks main's
  * later baseline moves. `null` keeps the gate's default ref.
  *
- * @param {string|undefined|null} baseBranch
- * @param {string} [baselineRef]
  * @returns {{ BASELINE_REF: string } | null}
  */
 function buildBaselinesGateEnv(baseBranch, baselineRef) {
@@ -78,9 +76,6 @@ function buildBaselinesGateEnv(baseBranch, baselineRef) {
 /**
  * Defaults to `true` (matches `CRAP_GATE_DEFAULTS.enabled`). Not routed
  * through `getQuality()`, which expects the unresolved `gates.crap.*` shape.
- *
- * @param {object|undefined|null} config - Canonical resolved config.
- * @returns {boolean}
  */
 export function isCrapGateEnabled(config) {
   if (!config || typeof config !== 'object') return true;
@@ -91,8 +86,6 @@ export function isCrapGateEnabled(config) {
 /**
  * Resolves only the two gates capture reads, so a broken sibling gate block
  * is left to the baselines partition's own fail-closed path.
- *
- * @param {object|undefined|null} config - Canonical resolved config.
  */
 function captureQuality(config) {
   const gates = config?.delivery?.quality?.gates ?? {};
@@ -103,14 +96,12 @@ function captureQuality(config) {
 /**
  * What a suite's over-budget exit (76) — the capture's or `test`'s — means here and in the handoff.
  *
- * @param {object|undefined|null} config - Canonical resolved config.
  * @returns {'block'|'defer-to-ci'}
  */
 export function overBudgetPolicy(config) {
   return captureQuality(config).coverage.onOverBudget;
 }
 
-/** @param {object|undefined|null} config @returns {{ deferOnOverBudget?: true }} */
 function overBudgetFlag(config) {
   return overBudgetPolicy(config) === 'defer-to-ci'
     ? { deferOnOverBudget: true }
@@ -121,7 +112,6 @@ function overBudgetFlag(config) {
  * Is CI the suite of record here? Under it the capture is deferred before
  * anything spawns, and `ciRatchetCheck` names the CI check that ratchets.
  *
- * @param {object|undefined|null} config - Canonical resolved config.
  * @returns {{ ci: boolean, ciRatchetCheck: string|null }}
  */
 export function suiteOfRecord(config) {
@@ -130,7 +120,6 @@ export function suiteOfRecord(config) {
   return { ci: posture === 'ci', ciRatchetCheck };
 }
 
-/** @param {object|undefined|null} config @returns {{ suiteOfRecordCi?: { ciRatchetCheck: string|null } }} */
 function suiteOfRecordFlag(config) {
   const { ci, ciRatchetCheck } = suiteOfRecord(config);
   return ci ? { suiteOfRecordCi: { ciRatchetCheck } } : {};
@@ -157,9 +146,7 @@ export const OVER_BUDGET_BLOCK_HINT =
  * primary capture script exists (the coverage gate's `captureScript`, or an
  * own CRAP source's); {@link resolveCreditedDepositor} builds on it.
  *
- * @param {object|undefined|null} config - Canonical resolved config.
  * @param {Record<string, string>|null|undefined} scripts - `package.json` scripts.
- * @returns {boolean}
  */
 function isCoverageCaptureActive(config, scripts) {
   const { crap, coverage } = captureQuality(config);
@@ -180,8 +167,6 @@ function isCoverageCaptureActive(config, scripts) {
  * `suiteOfRecord: "ci"` it carries the posture, so the runner defers it to
  * CI before spawning, as it does the capture.
  *
- * @param {boolean} coverageCaptureRunsSuite
- * @param {object|undefined|null} config - Canonical resolved config.
  * @returns {Gate[]}
  */
 function buildTestGateEntry(coverageCaptureRunsSuite, config, scope) {
@@ -205,7 +190,6 @@ const CHECK_BASELINES_HINT =
  * (its fixed hint) when none was retained.
  *
  * @param {Gate} gate
- * @param {string[]} [rows]
  * @returns {Gate}
  */
 export function withFailureRows(gate, rows) {
@@ -232,9 +216,6 @@ const COVERAGE_CONSUMING_KINDS = new Set(['coverage', 'crap']);
 /**
  * Enabled baseline kinds, mirroring `selectEnabledGates` in check-baselines.
  * `null` means unresolvable; callers MUST fall back to the single unsplit gate.
- *
- * @param {object|undefined|null} config canonical resolved config
- * @returns {string[]|null}
  */
 function enabledBaselineKinds(config) {
   try {
@@ -248,12 +229,6 @@ function enabledBaselineKinds(config) {
   }
 }
 
-/**
- * `delivery.quality.requireBaselines: true` opts into fail-closed enforcement.
- *
- * @param {object|undefined|null} config
- * @returns {boolean}
- */
 function baselinesRequiredByConfig(config) {
   return config?.delivery?.quality?.requireBaselines === true;
 }
@@ -321,7 +296,6 @@ function probeBaselinesGate({
 /**
  * The unsplit gate (`null` kinds) scores every kind, coverage ones included.
  *
- * @param {string[]|null} gateKinds
  * @returns {{ readsCoverageArtifact?: true }}
  */
 function coverageReaderFlag(gateKinds) {
@@ -369,7 +343,6 @@ function buildBaselinesGateEntries({ decision, kinds, env }) {
  * The pre-decided skip an explicit `project.commands.<key>: null` registers.
  *
  * @param {{ disabled: boolean }} command
- * @param {string} gateName
  * @returns {{ skip?: { reason: string } }}
  */
 function disabledSkip(command, gateName) {
@@ -390,7 +363,6 @@ function disabledSkip(command, gateName) {
  *   getChangedFilesImpl?: typeof getChangedFiles,
  *   resolveBaseRefImpl?: typeof resolveCaptureBaseRef,
  * }} opts
- * @returns {boolean}
  */
 function predictsIncrementalCaptureSkip({
   config,
@@ -415,7 +387,6 @@ function predictsIncrementalCaptureSkip({
   }
 }
 
-/** Capture-active and not skipping → the capture deposits; else `test`. */
 function depositorShape(active, skipBranch) {
   const depositor = active && !skipBranch ? 'coverage-capture' : 'test';
   return { depositor, skipBranch };
@@ -458,20 +429,14 @@ export function resolveCreditedDepositor({
 }
 
 /**
- * Is the `test` gate already credited? Only consulted when coverage-capture is active.
- *
  * @param {{ coverageCaptureActive: boolean } & Parameters<typeof predictsTestEvidenceCredit>[0]} opts
- * @returns {boolean}
  */
 function resolveTestCredited({ coverageCaptureActive, ...probe }) {
   return coverageCaptureActive && predictsTestEvidenceCredit(probe);
 }
 
 /**
- * Does coverage-capture run the suite (so the plain `test` gate is dropped)?
- *
  * @param {{ coverageCaptureActive: boolean, captureSkipPredicted: boolean, testCredited: boolean }} opts
- * @returns {boolean}
  */
 function coverageCaptureRunsSuite({
   coverageCaptureActive,
@@ -485,9 +450,6 @@ function coverageCaptureRunsSuite({
  * Names every suite the capture can run: under `captureScope: "affected"` a
  * red may come from a delta refresh the base-sync triggered, not the Story;
  * an own CRAP source's script is named beside the coverage gate's.
- *
- * @param {object|undefined|null} config - Canonical resolved config.
- * @returns {string}
  */
 function coverageCaptureHint(config) {
   const { crap, coverage } = captureQuality(config);
@@ -514,7 +476,6 @@ export const QUALITY_PREVIEW_GATE_NAMES = Object.freeze({
   crap: 'quality-preview-crap',
 });
 
-/** The CRAP half reads the coverage artifact; the MI half does not. */
 const PREVIEW_ARTIFACT_FLAGS = Object.freeze({
   maintainability: {},
   crap: { readsCoverageArtifact: true },
@@ -726,12 +687,6 @@ const INDEPENDENT_GATE_NAMES = new Set([
   QUALITY_PREVIEW_GATE_NAMES.maintainability,
 ]);
 
-/**
- * Does close run this gate in its concurrent bucket?
- *
- * @param {string} name
- * @returns {boolean}
- */
 export function isIndependentGate(name) {
   return INDEPENDENT_GATE_NAMES.has(name);
 }

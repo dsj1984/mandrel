@@ -1,5 +1,5 @@
 /**
- * epic-adoption.test.js — joining an Epic that already exists (Story #5155).
+ * epic-adoption.test.js — joining an Epic that already exists.
  *
  * The asymmetry these tests pin is the whole design, and it is the opposite
  * of creation's:
@@ -25,7 +25,6 @@ const OPEN_EPIC = {
   state: 'open',
 };
 
-/** A provider double over a fixed ticket table. */
 function providerDouble({
   tickets = {},
   updateThrows = false,

@@ -81,7 +81,6 @@ export async function sweepMergedBranches({
     return zeroResult({ error: 'baseBranch is required' });
   }
 
-  // No lockPath → no lock. Contention returns a skipped result.
   let releaseLock = () => {};
   if (lockPath) {
     const lockResult = acquireLockFn({ lockPath, timeoutMs: lockTimeoutMs });
