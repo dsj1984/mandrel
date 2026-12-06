@@ -274,6 +274,11 @@ describe('comment-audit toolchain', () => {
       failures: [],
       ok: true,
     });
+    const cli = (...args) =>
+      spawnSync(process.execPath, [CLI, ...args, '--cwd', cwd], {
+        encoding: 'utf8',
+      });
+    assert.equal(cli('verify', '--base', 'HEAD').status, 0);
     writeFileSync(path.join(cwd, 'src/b.js'), 'export function load() {}\n');
     writeFileSync(path.join(cwd, 'new.js'), '// new\n');
     git(cwd, 'add', '-N', 'new.js');
@@ -283,6 +288,18 @@ describe('comment-audit toolchain', () => {
       { file: 'new.js', reason: 'added-or-removed' },
       { file: 'src/b.js', reason: 'code-changed' },
     ]);
+    const refused = cli('verify', '--base', 'HEAD');
+    assert.equal(refused.status, 1);
+    assert.equal(JSON.parse(refused.stdout).ok, false);
+  });
+
+  it('limits the inventory to the requested paths', () => {
+    const { cwd, runDir } = makeRepo();
+    const preview = runInventory({ cwd, runDir, paths: ['src/b.js'] });
+    assert.equal(preview.files, 1);
+    assert.equal(preview.comments, 1);
+    const { scope } = readJson(path.join(runDir, 'inventory.json'));
+    assert.deepEqual(scope.paths, ['src/b.js']);
   });
 
   it('writes an Excuse report audit-to-stories parses without a refusal', () => {
