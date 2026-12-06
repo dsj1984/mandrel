@@ -1,8 +1,0 @@
-{
-  "epic": {
-    "id": 1,
-    "title": "Carries unknown top-level key \u2014 negative fixture",
-    "owner": "should-be-rejected"
-  },
-  "stories": []
-}

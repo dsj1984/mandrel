@@ -125,22 +125,24 @@ describe('assembleState', () => {
 
   it('never returns or logs the value of process.env.GITHUB_TOKEN', () => {
     const SECRET = 'ghp_TEST_SECRET_TOKEN_DO_NOT_EXPOSE_xxxxxxxxxx';
-    const { probes } = makeSpyProbes({
-      env: (name) => {
-        return name === 'GITHUB_TOKEN' ? 'set' : 'missing';
-      },
-    });
-    const state = assembleState({
-      scope: 'story-close',
-      cwd: '/repo',
-      probes,
-    });
-    const serialized = JSON.stringify(state);
-    assert.equal(state.env.GITHUB_TOKEN, 'set');
-    assert.ok(
-      !serialized.includes(SECRET),
-      'serialized state must not contain the secret value',
-    );
+    const { git, fs } = makeSpyProbes().probes;
+    const prior = process.env.GITHUB_TOKEN;
+    try {
+      process.env.GITHUB_TOKEN = SECRET;
+      const state = assembleState({
+        scope: 'story-close',
+        cwd: '/repo',
+        probes: { git, fs },
+      });
+      assert.equal(state.env.GITHUB_TOKEN, 'set');
+      assert.ok(
+        !JSON.stringify(state).includes(SECRET),
+        'serialized state must not contain the secret value',
+      );
+    } finally {
+      if (prior === undefined) delete process.env.GITHUB_TOKEN;
+      else process.env.GITHUB_TOKEN = prior;
+    }
   });
 
   it('produces independent state objects per scope', () => {
