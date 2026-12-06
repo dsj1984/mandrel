@@ -5,11 +5,9 @@ import { after, describe, it } from 'node:test';
 
 import {
   applyVerdicts,
-  decide,
-  editSource,
   loadState,
 } from '../../../.agents/scripts/lib/comments/apply.js';
-import { extractComments } from '../../../.agents/scripts/lib/comments/inventory.js';
+import { buildInventory } from '../../../.agents/scripts/lib/comments/inventory.js';
 import { sameCode } from '../../../.agents/scripts/lib/comments/token-equality.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
@@ -25,160 +23,171 @@ const trim = (text, category = 'valuable') => ({
   action: 'trim',
   text,
 });
-const record = (text, extra = {}) => ({
-  id: 'a',
-  text,
-  preclass: null,
-  ...extra,
-});
 
-/** Apply `verdictOf(comment)` to every comment of `source`. */
-function edit(source, verdictOf, file = 'a.js') {
-  const lang = file.endsWith('.yml') ? 'yaml' : 'js';
-  const items = extractComments(file, source, lang).map((r) => ({
-    record: r,
-    decision: decide(r, verdictOf(r), NO_STATE),
-  }));
-  return editSource(source, items);
+/** The inventory records of one in-memory file. */
+function recordsOf(file, source) {
+  return buildInventory({
+    cwd: '/',
+    git: (_cwd, command) =>
+      command === 'ls-files' ? { status: 0, stdout: file } : { status: 1 },
+    fs: { readFileSync: () => source },
+  }).comments;
 }
 
-describe('decide — precedence', () => {
+/**
+ * Apply `verdictOf(record)` to `now` for the comments inventoried from
+ * `inventoried` (the same text unless the file has moved on since).
+ */
+function apply(
+  inventoried,
+  verdictOf,
+  { now = inventoried, file = 'a.js', state = NO_STATE } = {},
+) {
+  const records = recordsOf(file, inventoried);
+  let written = now;
+  const report = applyVerdicts({
+    cwd: '/',
+    records,
+    verdicts: new Map(records.map((r) => [r.id, verdictOf(r)])),
+    state: {
+      overrides: new Set(
+        state.overrides.has('*') ? records.map((r) => r.id) : [],
+      ),
+      excuses: new Map(records.map((r) => [r.id, state.excuses.get('*')])),
+      adrs: new Map(records.map((r) => [r.id, state.adrs.get('*')])),
+    },
+    fs: {
+      existsSync: () => true,
+      readFileSync: () => now,
+      writeFileSync: (_file, text) => {
+        written = text;
+      },
+    },
+  });
+  return { source: written, report, records };
+}
+
+const outcome = (source, verdict, state) =>
+  Object.keys(apply(source, () => verdict, { state }).report.counts);
+
+describe('apply precedence', () => {
   it('keeps directives and licences whatever the verdict', () => {
-    for (const preclass of ['directive', 'license']) {
-      assert.deepEqual(decide(record('// x', { preclass }), del(), NO_STATE), {
-        action: 'keep',
-        note: 'auto-kept',
-      });
+    for (const source of [
+      '// eslint-disable-next-line no-console\nlog();\n',
+      '/*! licence */\nrun();\n',
+    ]) {
+      const result = apply(source, () => del());
+      assert.equal(result.source, source);
+      assert.deepEqual(result.report.counts, { 'auto-kept': 1 });
     }
   });
 
   it('deletes an empty comment with no verdict', () => {
-    assert.equal(
-      decide(record('//', { preclass: 'empty' }), undefined, NO_STATE).action,
-      'delete',
-    );
+    const { source } = apply('//\nrun();\n', () => undefined);
+    assert.equal(source, 'run();\n');
   });
 
   it('keeps a comment with no verdict or a keep override', () => {
-    assert.equal(
-      decide(record('// x'), undefined, NO_STATE).note,
-      'no-verdict',
-    );
-    const state = { ...NO_STATE, overrides: new Set(['a']) };
-    assert.equal(decide(record('// x'), del(), state).note, 'override');
+    assert.deepEqual(outcome('// x\n', undefined), ['no-verdict']);
+    const overridden = { ...NO_STATE, overrides: new Set(['*']) };
+    assert.deepEqual(outcome('// x\n', del(), overridden), ['override']);
   });
 
   it('holds an Excuse until its group is filed', () => {
     const excuse = del('excuse');
-    assert.equal(
-      decide(record('// hack'), excuse, NO_STATE).note,
+    assert.deepEqual(outcome('// hack\n', excuse), ['pending-decision']);
+    const declined = { ...NO_STATE, excuses: new Map([['*', 'declined']]) };
+    assert.deepEqual(outcome('// hack\n', excuse, declined), [
       'pending-decision',
-    );
-    const declined = { ...NO_STATE, excuses: new Map([['a', 'declined']]) };
-    assert.equal(decide(record('// hack'), excuse, declined).action, 'keep');
-    const filed = { ...NO_STATE, excuses: new Map([['a', 'filed']]) };
-    assert.equal(decide(record('// hack'), excuse, filed).action, 'delete');
+    ]);
+    const filed = { ...NO_STATE, excuses: new Map([['*', 'filed']]) };
+    assert.deepEqual(outcome('// hack\n', excuse, filed), ['deleted']);
   });
 
   it('holds a significant Decision Record until its ADR is accepted', () => {
     const adr = del('decision-record');
-    assert.equal(
-      decide(record('// why'), adr, NO_STATE).note,
-      'pending-decision',
-    );
-    const accepted = { ...NO_STATE, adrs: new Map([['a', 'accepted']]) };
-    assert.equal(decide(record('// why'), adr, accepted).action, 'delete');
+    assert.deepEqual(outcome('// why\n', adr), ['pending-decision']);
+    const accepted = { ...NO_STATE, adrs: new Map([['*', 'accepted']]) };
+    assert.deepEqual(outcome('// why\n', adr, accepted), ['deleted']);
   });
 
   it('downgrades a trim that adds a word', () => {
-    const d = decide(
-      record('// retries the call'),
-      trim('// retries the request'),
-      NO_STATE,
-    );
-    assert.deepEqual(d, { action: 'keep', note: 'downgraded' });
+    const source = 'a(); // retries the call\n';
+    const result = apply(source, () => trim('// retries the request'));
+    assert.equal(result.source, source);
+    assert.deepEqual(result.report.downgraded, [result.records[0].id]);
   });
 
   it('routes a JSDoc delete through the tag rule', () => {
-    const text =
-      '/**\n * Noise.\n * @param {string} a\n * @param {Shape} b\n */';
-    const d = decide(record(text), del(), NO_STATE);
-    assert.equal(d.action, 'replace');
-    assert.equal(d.note, 'tags-kept');
-    assert.equal(d.text, '/**\n * @param {Shape} b\n */');
+    const { source, report } = apply(
+      '/**\n * Noise.\n * @param {string} a\n * @param {Shape} b\n */\nfunction f(a, b) {}\n',
+      () => del(),
+    );
+    assert.equal(
+      source,
+      '/**\n * @param {Shape} b\n */\nfunction f(a, b) {}\n',
+    );
+    assert.deepEqual(report.counts, { 'tags-kept': 1 });
     const typedef =
-      '/**\n * @typedef {object} Row\n * @property {string} id\n */';
-    assert.equal(decide(record(typedef), del(), NO_STATE).note, 'unchanged');
+      '/**\n * @typedef {object} Row\n * @property {string} id\n */\nrun();\n';
+    assert.deepEqual(outcome(typedef, del()), ['unchanged']);
   });
 });
 
-describe('editSource', () => {
+describe('edits', () => {
+  const deleted = (source, file) => apply(source, () => del(), { file }).source;
+
   it('removes an own-line comment with its line', () => {
-    const { source } = edit('a();\n  // gone\n  // too\nb();\n', () => del());
-    assert.equal(source, 'a();\nb();\n');
+    assert.equal(deleted('a();\n  // gone\n  // too\nb();\n'), 'a();\nb();\n');
   });
 
   it('removes a trailing comment and the space before it', () => {
-    const { source } = edit('a(); // gone\nb();\n', () => del());
-    assert.equal(source, 'a();\nb();\n');
+    assert.equal(deleted('a(); // gone\nb();\n'), 'a();\nb();\n');
   });
 
   it('removes a comment that shares its line with code on both sides', () => {
-    const { source } = edit('f(/* gone */ x);\n/* lead */ g();\n', () => del());
-    assert.equal(source, 'f(x);\ng();\n');
+    assert.equal(
+      deleted('f(/* gone */ x);\n/* lead */ g();\n'),
+      'f(x);\ng();\n',
+    );
   });
 
   it('does not leave two blank lines where a comment stood', () => {
-    const { source } = edit('a();\n\n// gone\n\nb();\n', () => del());
-    assert.equal(source, 'a();\n\nb();\n');
+    assert.equal(deleted('a();\n\n// gone\n\nb();\n'), 'a();\n\nb();\n');
   });
 
   it('replaces a trimmed comment in place', () => {
-    const { source, notes } = edit(
+    const { source, report } = apply(
       'x(); // Story 12 added this. Keeps order stable.\n',
       () => trim('// Keeps order stable.', 'stale'),
     );
     assert.equal(source, 'x(); // Keeps order stable.\n');
-    assert.deepEqual(
-      notes.map((n) => n.note),
-      ['trimmed'],
-    );
+    assert.deepEqual(report.counts, { trimmed: 1 });
   });
 
   it('finds a moved comment by its one exact occurrence', () => {
-    const [moved] = extractComments(
-      'a.js',
-      'a();\n// unique text\nb();\n',
-      'js',
-    );
-    const shifted = 'import z from "z";\n\na();\n// unique text\nb();\n';
-    const { source } = editSource(shifted, [
-      { record: moved, decision: { action: 'delete', note: 'deleted' } },
-    ]);
+    const { source } = apply('a();\n// unique text\nb();\n', () => del(), {
+      now: 'import z from "z";\n\na();\n// unique text\nb();\n',
+    });
     assert.equal(source, 'import z from "z";\n\na();\nb();\n');
   });
 
   it('reports drift instead of editing when the text is gone or ambiguous', () => {
-    const [stale] = extractComments('a.js', 'a();\n// dup\nb();\n', 'js');
     for (const now of [
       'a();\n// changed\nb();\n',
       '// dup\nq();\n\n\n// dup\n',
     ]) {
-      const { source, notes } = editSource(now, [
-        { record: stale, decision: { action: 'delete', note: 'deleted' } },
-      ]);
-      assert.equal(source, now);
-      assert.deepEqual(notes, [{ id: stale.id, note: 'drifted' }]);
+      const result = apply('a();\n// dup\nb();\n', () => del(), { now });
+      assert.equal(result.source, now);
+      assert.deepEqual(result.report.drifted, [result.records[0].id]);
     }
   });
 
   it('removes a YAML comment run', () => {
-    const { source } = edit(
-      'a: 1\n# gone\n# too\nb: 2\n',
-      () => del(),
-      'ci.yml',
+    assert.equal(
+      deleted('a: 1\n# gone\n# too\nb: 2\n', 'ci.yml'),
+      'a: 1\nb: 2\n',
     );
-    assert.equal(source, 'a: 1\nb: 2\n');
   });
 });
 
@@ -204,7 +213,7 @@ describe('sameCode', () => {
   });
 });
 
-describe('applyVerdicts', () => {
+describe('applyVerdicts on disk', () => {
   function setup(files) {
     const cwd = makeTempDir('comment-apply-');
     dirs.push(cwd);
@@ -212,7 +221,7 @@ describe('applyVerdicts', () => {
     for (const [rel, source] of Object.entries(files)) {
       mkdirSync(path.dirname(path.join(cwd, rel)), { recursive: true });
       writeFileSync(path.join(cwd, rel), source);
-      records.push(...extractComments(rel, source, 'js'));
+      records.push(...recordsOf(rel, source));
     }
     return { cwd, records };
   }
@@ -263,7 +272,8 @@ describe('applyVerdicts', () => {
 describe('loadState', () => {
   it('maps each comment to its group outcome', () => {
     const runDir = makeTempDir('comment-state-');
-    dirs.push(runDir);
+    const emptyDir = makeTempDir('comment-state-empty-');
+    dirs.push(runDir, emptyDir);
     const write = (name, value) =>
       writeFileSync(path.join(runDir, name), JSON.stringify(value));
     write('keep-overrides.json', ['k']);
@@ -289,7 +299,7 @@ describe('loadState', () => {
       ],
     );
     assert.deepEqual([...state.adrs], [['d', 'accepted']]);
-    const empty = loadState(makeTempDir('comment-state-empty-'));
+    const empty = loadState(emptyDir);
     assert.equal(
       empty.overrides.size + empty.excuses.size + empty.adrs.size,
       0,

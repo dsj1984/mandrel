@@ -21,7 +21,7 @@ import {
   loadPass,
 } from './verdicts.js';
 
-export const EXCUSE_REPORT = 'audit-code-comments-results.md';
+const EXCUSE_REPORT = 'audit-code-comments-results.md';
 
 const writeJson = (fs, file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });

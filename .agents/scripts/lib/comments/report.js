@@ -1,7 +1,7 @@
 // What the run found: the summary, the Excuse report in the audit
 // finding-block shape, the ADR candidates, and the per-area delivery plan.
 
-export const MAX_AREA_FILES = 200;
+const MAX_AREA_FILES = 200;
 const SAMPLES_PER_CATEGORY = 5;
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low'];
 

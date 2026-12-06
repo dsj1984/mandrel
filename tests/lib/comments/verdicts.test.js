@@ -8,7 +8,6 @@ import {
   effectiveVerdicts,
   isWordSubset,
   loadPass,
-  validateVerdictFile,
 } from '../../../.agents/scripts/lib/comments/verdicts.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
@@ -54,7 +53,19 @@ const comment = (id, text = '// c') => ({
   context: { before: '', after: '' },
 });
 
-describe('validateVerdictFile', () => {
+/** The errors `loadPass` reports for one verdict file over a batch of `ids`. */
+function validateVerdictFile(doc, ids) {
+  const root = runDir({
+    'batches/batch-0001.json': {
+      batch: 'batch-0001',
+      comments: [...ids].map((id) => comment(id)),
+    },
+    'verdicts/batch-0001.json': doc,
+  });
+  return loadPass(root, 'classify').invalid[0]?.errors ?? [];
+}
+
+describe('verdict validation', () => {
   const ids = new Set(['a', 'b']);
 
   it('accepts one valid verdict per batch id', () => {

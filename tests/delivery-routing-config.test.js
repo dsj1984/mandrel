@@ -129,10 +129,11 @@ describe('delivery.routing.agentModels (Story #5519)', () => {
     assert.deepEqual(getAgentModels(null), {});
   });
 
-  test('the known roles are the four shipped role files', () => {
+  test('the known roles are the five shipped role files', () => {
     assert.deepEqual([...ROLE_AGENT_NAMES].sort(), [
       'acceptance-critic',
       'auditor',
+      'comment-classifier',
       'plan-critic',
       'story-worker',
     ]);

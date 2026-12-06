@@ -44,7 +44,7 @@ const NAMED = new Set([
  * union of those.
  * @param {string} type
  */
-export function isTrivialType(type) {
+function isTrivialType(type) {
   let t = type
     .trim()
     .replace(/^\.\.\./, '')

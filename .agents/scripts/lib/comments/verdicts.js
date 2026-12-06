@@ -22,7 +22,7 @@ const ACTIONS = Object.freeze({
   excuse: ['delete'],
   'decision-record': ['keep', 'delete'],
 });
-export const SKEPTIC_CATEGORIES = Object.freeze([
+const SKEPTIC_CATEGORIES = Object.freeze([
   'excuse',
   'decision-record',
   'stale',
@@ -85,7 +85,7 @@ function idErrors(verdicts, batchIds) {
  * @param {Set<string>} batchIds the ids the batch holds
  * @returns {string[]} empty when the file is valid
  */
-export function validateVerdictFile(doc, batchIds) {
+function validateVerdictFile(doc, batchIds) {
   const shape = shapeErrors(doc);
   if (shape.length > 0) return shape;
   return [

@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-06T11:28:54.626Z",
+  "generatedAt": "2026-12-06T18:28:09.088Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
@@ -46,7 +46,7 @@
       ]
     },
     "workflow": {
-      "totalBytes": 417507,
+      "totalBytes": 432919,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -149,6 +149,10 @@
           "bytes": 5281
         },
         {
+          "path": ".agents/workflows/clean-code-comments.md",
+          "bytes": 15412
+        },
+        {
           "path": ".agents/workflows/clean-git.md",
           "bytes": 5380
         },
@@ -226,6 +230,10 @@
         "bytes": 9025
       },
       {
+        "path": ".agents/agents/comment-classifier.md",
+        "bytes": 6620
+      },
+      {
         "path": ".agents/agents/plan-critic.md",
         "bytes": 5326
       },
@@ -236,7 +244,7 @@
     ]
   },
   "workflowClosure": {
-    "reachableTotalBytes": 613455,
+    "reachableTotalBytes": 628867,
     "entryPoints": [
       {
         "path": ".agents/workflows/audit-accessibility.md",
@@ -362,6 +370,11 @@
         "path": ".agents/workflows/audit-ux-ui.md",
         "mandatoryBytes": 5281,
         "reachableBytes": 388653
+      },
+      {
+        "path": ".agents/workflows/clean-code-comments.md",
+        "mandatoryBytes": 15412,
+        "reachableBytes": 517606
       },
       {
         "path": ".agents/workflows/clean-git.md",

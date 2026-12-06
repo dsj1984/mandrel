@@ -27,6 +27,7 @@
     ".agents/scripts/check-windows-git-perf.js!",
     ".agents/scripts/ceremony-derive.js!",
     ".agents/scripts/clean-temp.js!",
+    ".agents/scripts/comment-audit.js!",
     ".agents/scripts/clean-worktrees.js!",
     ".agents/scripts/closeout-audit.js!",
     ".agents/scripts/coordination.js!",

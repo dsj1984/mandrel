@@ -41,6 +41,7 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'check-windows-git-perf.js',
   'ceremony-derive.js',
   'clean-temp.js',
+  'comment-audit.js',
   'clean-worktrees.js',
   'closeout-audit.js',
   'orchestrate-inventory.js',

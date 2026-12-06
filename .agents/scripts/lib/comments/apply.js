@@ -39,7 +39,7 @@ function editFor(record, verdict) {
  * @param {{ overrides: Set<string>, excuses: Map<string, string>, adrs: Map<string, string> }} state
  * @returns {{ action: 'keep' | 'delete' | 'replace', note: string, text?: string }}
  */
-export function decide(record, verdict, state) {
+function decide(record, verdict, state) {
   if (record.preclass === 'empty') return { action: 'delete', note: 'deleted' };
   if (record.preclass) return keep('auto-kept');
   if (state.overrides.has(record.id)) return keep('override');
@@ -87,7 +87,7 @@ function removeSpan(source, from, to) {
  * @param {Array<{ record: object, decision: object }>} items
  * @returns {{ source: string, notes: Array<{ id: string, note: string }> }}
  */
-export function editSource(source, items) {
+function editSource(source, items) {
   const notes = [];
   let out = source;
   const ordered = [...items].sort((a, b) => b.record.start - a.record.start);

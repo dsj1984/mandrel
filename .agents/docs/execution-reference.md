@@ -189,11 +189,13 @@ everything that follows.
   trusting the client default (recent Claude Code builds have been reported to
   default to a small model). `story-worker`, `acceptance-critic` and
   `plan-critic` declare `model: inherit`, so they run on whatever the session
-  runs on; `auditor` pins `sonnet`. Move one role off the session model with
+  runs on; `auditor` and `comment-classifier` pin `sonnet`. Move one role off
+  the session model with
   `delivery.routing.agentModels`.
 - **Role agents.** `story-worker` declares no effort and inherits the
   session's (Story #5426) — except on a resume, below. The evaluator roles
-  (`acceptance-critic`, `plan-critic`, `auditor`) pin `medium`.
+  (`acceptance-critic`, `plan-critic`, `auditor`) pin `medium`;
+  `comment-classifier`, a high-volume judging pass, pins `low`.
 - **Where pins live.** Effort and model pins belong only on role agents under
   `.agents/agents/`, never in workflow or command frontmatter: a command that
   pinned its own effort would change effort mid-session and break the prompt

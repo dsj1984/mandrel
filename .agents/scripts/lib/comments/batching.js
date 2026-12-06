@@ -1,7 +1,7 @@
 // Batches for the classifier and skeptic passes, and the cost preview.
 
-export const MAX_BATCH_COMMENTS = 45;
-export const MAX_BATCH_BYTES = 14 * 1024;
+const MAX_BATCH_COMMENTS = 45;
+const MAX_BATCH_BYTES = 14 * 1024;
 const CONTEXT_BEFORE = 3;
 const CONTEXT_AFTER = 8;
 // Measured on the first whole-repo run: 64M subagent tokens over 462 batches.
@@ -14,7 +14,7 @@ const SKEPTIC_SHARE = 0.04;
  * @param {string} source
  * @param {{ start: number, end: number }} comment
  */
-export function contextOf(source, comment) {
+function contextOf(source, comment) {
   const before = source.slice(0, comment.start).split('\n').slice(0, -1);
   const after = source.slice(comment.end).split('\n').slice(1);
   return {

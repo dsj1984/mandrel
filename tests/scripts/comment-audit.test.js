@@ -20,12 +20,8 @@ import { fileURLToPath } from 'node:url';
 
 import { parseAuditReport } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
 import { crossCheckReports } from '../../.agents/scripts/lib/audit-to-stories/report-cross-check.js';
+import { planAreas } from '../../.agents/scripts/lib/comments/report.js';
 import {
-  MAX_AREA_FILES,
-  planAreas,
-} from '../../.agents/scripts/lib/comments/report.js';
-import {
-  EXCUSE_REPORT,
   runApply,
   runInventory,
   runReport,
@@ -40,6 +36,8 @@ const REPO_ROOT = path.resolve(
   '..',
 );
 const CLI = path.join(REPO_ROOT, '.agents', 'scripts', 'comment-audit.js');
+const MAX_AREA_FILES = 200;
+const EXCUSE_REPORT = 'audit-code-comments-results.md';
 const dirs = [];
 
 after(() => {

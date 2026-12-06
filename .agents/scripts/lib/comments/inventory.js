@@ -180,7 +180,7 @@ const EXTRACTORS = {
  * @param {string} source
  * @param {'js' | 'yaml' | 'shell'} lang
  */
-export function extractComments(file, source, lang) {
+function extractComments(file, source, lang) {
   const fileSha = createHash('sha1').update(source).digest('hex');
   return EXTRACTORS[lang](source, file).map((b) => ({
     id: `c${createHash('sha1')
@@ -225,7 +225,7 @@ function gitList(cwd, git, args) {
  * @param {string | null} [scope.changedSince] a ref: only files changed against it
  * @param {typeof gitSpawn} [scope.git]
  */
-export function listScopedFiles({ cwd, paths = [], changedSince, git }) {
+function listScopedFiles({ cwd, paths = [], changedSince, git }) {
   const spawn = git ?? gitSpawn;
   const tracked = gitList(cwd, spawn, ['ls-files', '-z', '--', ...paths]);
   if (!changedSince) return tracked;

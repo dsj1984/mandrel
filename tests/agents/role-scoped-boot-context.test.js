@@ -465,6 +465,7 @@ describe('every projected role file carries its model default (#5519)', () => {
     'acceptance-critic.md': 'inherit',
     'plan-critic.md': 'inherit',
     'auditor.md': 'sonnet',
+    'comment-classifier.md': 'sonnet',
   };
   for (const [file, model] of Object.entries(DEFAULTS)) {
     test(`${file} declares model: ${model} in its frontmatter`, () => {
@@ -492,7 +493,7 @@ describe('reviewer roles declare their tool scope in frontmatter (#5978)', () =>
     assert.doesNotMatch(fm, /^(disallowedTools|hooks):/m);
   });
 
-  for (const role of ['acceptance-critic', 'auditor']) {
+  for (const role of ['acceptance-critic', 'auditor', 'comment-classifier']) {
     test(`${role} denies NotebookEdit and runs the guard on writes and Bash`, () => {
       const fm = frontmatterOf(`${role}.md`);
       assert.match(fm, /^disallowedTools: NotebookEdit$/m);

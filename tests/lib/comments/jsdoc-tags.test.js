@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import {
-  isTrivialType,
-  resolveJsdoc,
-} from '../../../.agents/scripts/lib/comments/jsdoc-tags.js';
+import { resolveJsdoc } from '../../../.agents/scripts/lib/comments/jsdoc-tags.js';
 
 const block = (...lines) =>
   ['/**', ...lines.map((l) => (l ? ` * ${l}` : ' *')), ' */'].join('\n');
 
-describe('isTrivialType', () => {
+/** A tag is let go on delete exactly when its type is trivial. */
+const isTrivialType = (type) =>
+  resolveJsdoc(block('Prose.', `@param {${type}} value`), 'delete') ===
+  undefined;
+
+describe('trivial types', () => {
   it('treats primitives, void and built-ins as trivial', () => {
     for (const type of [
       'string',

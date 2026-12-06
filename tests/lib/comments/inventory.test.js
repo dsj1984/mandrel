@@ -6,13 +6,10 @@ import { after, describe, it } from 'node:test';
 import {
   buildBatches,
   estimateCost,
-  MAX_BATCH_BYTES,
-  MAX_BATCH_COMMENTS,
   packBatches,
 } from '../../../.agents/scripts/lib/comments/batching.js';
 import {
   buildInventory,
-  extractComments,
   languageOf,
 } from '../../../.agents/scripts/lib/comments/inventory.js';
 import { preclassify } from '../../../.agents/scripts/lib/comments/preclass.js';
@@ -46,8 +43,21 @@ function project(files, { changed, generated = [] } = {}) {
   return { cwd: root, git };
 }
 
+const MAX_BATCH_COMMENTS = 45;
+const MAX_BATCH_BYTES = 14 * 1024;
+
+/** The comments of one in-memory file, through the public inventory. */
+function extractComments(file, source) {
+  return buildInventory({
+    cwd: '/',
+    git: (_cwd, command) =>
+      command === 'ls-files' ? { status: 0, stdout: file } : { status: 1 },
+    fs: { readFileSync: () => source },
+  }).comments;
+}
+
 const texts = (file, source) =>
-  extractComments(file, source, languageOf(file, source)).map((c) => c.text);
+  extractComments(file, source).map((c) => c.text);
 
 describe('comment extraction — JS/TS', () => {
   it('reads comments from the parser, never from comment-shaped code', () => {
@@ -63,7 +73,7 @@ describe('comment extraction — JS/TS', () => {
 
   it('merges consecutive own-line // comments into one block', () => {
     const source = '// one\n// two\nconst a = 1;\n\n// three\n\n// four\n';
-    const [first, second, third] = extractComments('a.js', source, 'js');
+    const [first, second, third] = extractComments('a.js', source);
     assert.equal(first.text, '// one\n// two');
     assert.equal(first.line, 1);
     assert.equal(second.text, '// three');
@@ -72,7 +82,7 @@ describe('comment extraction — JS/TS', () => {
 
   it('never merges a trailing comment with the line comment below it', () => {
     const source = 'a(); // tail\n// own\n';
-    const comments = extractComments('a.js', source, 'js');
+    const comments = extractComments('a.js', source);
     assert.deepEqual(
       comments.map((c) => [c.position, c.text]),
       [
@@ -84,11 +94,11 @@ describe('comment extraction — JS/TS', () => {
 
   it('records kind, offsets and a stable id', () => {
     const source = '/** doc */\nfunction f() {}\n/* block */\n';
-    const [doc, block] = extractComments('a.js', source, 'js');
+    const [doc, block] = extractComments('a.js', source);
     assert.equal(doc.kind, 'jsdoc');
     assert.equal(block.kind, 'block');
     assert.equal(source.slice(block.start, block.end), '/* block */');
-    assert.equal(doc.id, extractComments('a.js', source, 'js')[0].id);
+    assert.equal(doc.id, extractComments('a.js', source)[0].id);
     assert.match(doc.id, /^c[0-9a-f]{12}$/);
   });
 
@@ -272,7 +282,7 @@ describe('batching', () => {
 
   it('attaches the surrounding code as context', () => {
     const source = 'l1\nl2\nl3\nl4\n// c\nl6\nl7\n';
-    const [comment] = extractComments('a.js', source, 'js');
+    const [comment] = extractComments('a.js', source);
     const [batch] = buildBatches([comment], () => source);
     assert.deepEqual(batch.comments[0].context, {
       before: 'l2\nl3\nl4',
