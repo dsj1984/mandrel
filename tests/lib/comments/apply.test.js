@@ -221,6 +221,25 @@ describe('edits', () => {
     assert.deepEqual(report.counts, { drifted: 2 });
   });
 
+  it('keeps a comment that is the only content between braces', () => {
+    for (const [file, source] of [
+      ['a.jsx', 'const el = <div>{/* gone */}</div>;\n'],
+      ['a.js', 'try { run(); } catch { /* ignore */ }\n'],
+      ['a.js', 'function noop() {\n  // nothing to do\n}\n'],
+    ]) {
+      const result = apply(source, () => del(), { file });
+      assert.equal(result.source, source);
+      assert.deepEqual(result.report.counts, { 'sole-content': 1 });
+    }
+  });
+
+  it('refuses an edit that would join two lines of code', () => {
+    const source = 'const a = b /* gone\n*/ (c);\n';
+    const result = apply(source, () => del());
+    assert.equal(result.source, source);
+    assert.deepEqual(result.report.failedFiles, ['a.js']);
+  });
+
   it('removes a YAML comment run', () => {
     assert.equal(
       deleted('a: 1\n# gone\n# too\nb: 2\n', 'ci.yml'),
@@ -237,6 +256,8 @@ describe('sameCode', () => {
 
   it('fails when a token, a value or a line changes, or the file breaks', () => {
     assert.ok(!sameCode('js', 'a(1);\n', 'a(2);\n', 'a.js'));
+    assert.ok(!sameCode('js', 'return\nx;\n', 'return x;\n', 'a.js'));
+    assert.ok(sameCode('js', 'a();\n\n\n// c\nb();\n', 'a();\nb();\n', 'a.js'));
     assert.ok(!sameCode('js', 'a();\n', 'a(;\n', 'a.js'));
     assert.ok(!sameCode('yaml', 'a: 1\n', 'a: 2\n', 'a.yml'));
   });

@@ -95,6 +95,11 @@ function currentBlocks(file, source, lang) {
   }
 }
 
+/** A comment alone between braces: deleting it leaves `{}` behind. */
+function fillsBraces(source, at, end) {
+  return /\{\s*$/.test(source.slice(0, at)) && /^\s*\}/.test(source.slice(end));
+}
+
 function applyEdit(source, at, record, decision) {
   const end = at + record.text.length;
   return decision.action === 'replace'
@@ -122,12 +127,18 @@ function editSource(source, items, blocks) {
         ? null
         : locate(item.record, blocks, taken, shared),
   }));
-  const notes = placed.map(({ record, decision, at }) => ({
-    id: record.id,
-    note: at === -1 ? 'drifted' : decision.note,
-  }));
+  for (const p of placed) {
+    if (p.at === -1) p.note = 'drifted';
+    else if (
+      p.decision.action === 'delete' &&
+      fillsBraces(source, p.at, p.at + p.record.text.length)
+    ) {
+      p.note = 'sole-content';
+    } else p.note = p.decision.note;
+  }
+  const notes = placed.map((p) => ({ id: p.record.id, note: p.note }));
   const out = placed
-    .filter((p) => p.at !== null && p.at !== -1)
+    .filter((p) => p.note === p.decision.note && p.decision.action !== 'keep')
     .sort((a, b) => b.at - a.at)
     .reduce((text, p) => applyEdit(text, p.at, p.record, p.decision), source);
   return { source: out, notes };

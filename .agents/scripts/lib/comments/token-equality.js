@@ -2,19 +2,10 @@
 
 import { loadAll } from 'js-yaml';
 
-import { parseJs } from './inventory.js';
-
-const isComment = (token) =>
-  token.type === 'CommentLine' || token.type === 'CommentBlock';
-
-function jsTokens(source, file) {
-  return parseJs(source, file)
-    .tokens.filter((token) => !isComment(token))
-    .map((token) => `${token.type.label}:${JSON.stringify(token.value)}`);
-}
+import { jsTokens } from './js-tokens.js';
 
 const FINGERPRINTS = {
-  js: (source, file) => jsTokens(source, file).join('\n'),
+  js: (source, file) => jsTokens(source, file).join(''),
   yaml: (source) => JSON.stringify(loadAll(source)),
 };
 
