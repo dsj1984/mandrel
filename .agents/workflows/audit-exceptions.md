@@ -1,5 +1,6 @@
 ---
 description: Audit every exception and escape valve — inline suppressions, tool-config exemptions, dependency overrides, patches and allowlists, CI gate exemptions, test skips and code allowlists — and flag the ones that are dead, expired, orphaned, unjustified, or papering over a real fix.
+claude-description: Audit suppressions, exemptions, overrides and test skips for dead or unjustified ones.
 ---
 
 # Exception & Override Audit

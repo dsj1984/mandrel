@@ -4,6 +4,7 @@ description: >-
   scattered transitions, state split across systems — and report only the
   impossible or unhandled combinations the code can reach, each with a traced
   write path and a sketch of the explicit form.
+claude-description: Audit implicit state machines for impossible or unhandled state combinations.
 ---
 
 # State Machine Audit

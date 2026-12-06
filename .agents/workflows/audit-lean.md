@@ -1,5 +1,6 @@
 ---
 description: Audit whether code should exist at all — reinvented helpers, stdlib and platform re-implementations, single-implementation abstractions, dependencies carried for a few lines, and semantic near-copies — every finding grounded in a grep before it is judged.
+claude-description: Audit for code that should not exist, such as reinvented helpers and thin abstractions.
 ---
 
 # Lean Code Audit

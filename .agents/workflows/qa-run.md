@@ -1,5 +1,6 @@
 ---
 description: Drive Gherkin scenarios through a real browser as an agent-driven QA sweep
+claude-description: Drive Gherkin scenarios through a real browser as a QA sweep.
 ---
 
 # /qa-run

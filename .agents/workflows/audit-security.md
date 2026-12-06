@@ -1,5 +1,6 @@
 ---
 description: Audit dependency CVEs, input-validation gaps, secrets handling, auth boundaries, and the trust-boundary attack classes the baseline is silent on (business logic, SSRF/traversal, deserialization, crypto misuse, feature abuse, LLM tool-binding); emit a structured findings report on the canonical severity scale.
+claude-description: Audit security, covering CVEs, input validation, secrets, auth and trust boundaries.
 ---
 
 # Security & Vulnerability Audit

@@ -44,6 +44,20 @@ describe('extractDescription', () => {
     assert.ok(!/ {2}/.test(desc), 'expected collapsed whitespace');
   });
 
+  it('reads the long description when a claude-description follows it', () => {
+    const src =
+      '---\n' +
+      'description: >-\n' +
+      '  The long description, folded over\n' +
+      '  two lines.\n' +
+      'claude-description: Short for Claude.\n' +
+      '---\n';
+    assert.equal(
+      extractDescription(src),
+      'The long description, folded over two lines.',
+    );
+  });
+
   it('returns null when frontmatter is missing', () => {
     assert.equal(extractDescription('# just a body\n'), null);
   });

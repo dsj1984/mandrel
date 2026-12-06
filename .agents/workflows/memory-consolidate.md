@@ -4,6 +4,7 @@ description: >-
   duplicates, verify claims against the current tree, prune with operator
   confirmation, rewrite the index, and stamp the pool with the date and entry
   count the /mandrel-plan advisory measures its next nudge against.
+claude-description: Consolidate the agent memory pool by merging duplicates and pruning stale entries.
 ---
 
 # /memory-consolidate [--dry-run]

@@ -4,6 +4,7 @@ description: >-
   whether failure is bounded, whether the system degrades on purpose, what the
   user sees, and whether a human is told and how fast. A deliberately-global
   lens that builds a dependency inventory and follows each failure to a human.
+claude-description: Audit how the system fails when an external dependency or service seam goes down.
 ---
 
 # Resilience Audit

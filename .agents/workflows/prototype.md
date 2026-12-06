@@ -4,6 +4,7 @@ description: >-
   SSOT first, then — only after the operator confirms — writes exactly one
   self-contained HTML file under the gitignored workspace-root temp tree, so a
   layout can be reviewed before its UI acceptance criteria are authored.
+claude-description: Prototype a UI layout as one self-contained HTML file for review before building.
 ---
 
 # /prototype [what to prototype]

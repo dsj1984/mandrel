@@ -1,5 +1,6 @@
 ---
 description: Audit `package.json` for unused, outdated, and major-version-stale dependencies; surface Node-engine drift and propose upgrade batches.
+claude-description: Audit dependencies for unused, outdated and major-version-stale packages.
 ---
 
 # Dependency Update Audit

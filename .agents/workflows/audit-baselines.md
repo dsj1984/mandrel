@@ -1,5 +1,6 @@
 ---
 description: Audit the committed baseline surface — dead instruments, stale baselines, cross-gate hotspot clusters, trend drift, and floor-tightening headroom — and emit findings whose remediation burns the measured debt down and tightens the ratchet behind it.
+claude-description: Audit committed quality baselines for dead instruments, staleness and headroom.
 ---
 
 # Baseline & Ratchet Audit

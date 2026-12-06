@@ -1,11 +1,12 @@
 /**
- * The Claude command projection module and its thin CLI (Story #5742).
+ * The Claude command projection module and its thin CLI.
  *
  *   - The module is injectable: `expectedClaudeCommands` / `syncClaudeCommands`
  *     take the project root, sources, destination and log sinks as arguments.
  *   - AC-1 snapshot: over the repository's own payload, the CLI writes exactly
- *     the bytes the pre-module script did — every projectable workflow,
- *     `applyHeader`-ed with the payload header — and the Codex half beside it.
+ *     the bytes the projection rule names — every projectable workflow, its
+ *     `claude-description` as the description, `applyHeader`-ed with the
+ *     payload header — and the Codex half beside it.
  */
 
 import assert from 'node:assert/strict';
@@ -42,8 +43,23 @@ const PAYLOAD_HEADER =
   '<!-- AUTO-GENERATED — do not edit. Source of truth: .agents/workflows/ -->\n<!-- Re-run: npm run sync:commands -->\n\n';
 
 /**
- * The pre-module projection rule, restated independently: top-level `*.md`
- * plus `loops/*.md` (minus README), skipping `command: false`.
+ * The short-description rule, restated independently: an authored
+ * `claude-description` replaces the `description` block and its own line goes.
+ *
+ * @param {string} content
+ * @returns {string}
+ */
+function shortened(content) {
+  const short = /^claude-description: (.+)$/m.exec(content);
+  if (!short) return content;
+  return content
+    .replace(/^claude-description: .+\n/m, '')
+    .replace(/^description:.*\n(?:[ \t]+.*\n)*/m, `description: ${short[1]}\n`);
+}
+
+/**
+ * The projection rule, restated independently: top-level `*.md` plus
+ * `loops/*.md` (minus README), skipping `command: false`.
  *
  * @param {string} src
  * @returns {Map<string, string>}
@@ -59,7 +75,10 @@ function oracle(src) {
       if (/^---\n[\s\S]*?^command:\s*false\s*$[\s\S]*?\n---\n/m.test(content)) {
         continue;
       }
-      out.set(`${prefix}${e.name}`, applyHeader(content, PAYLOAD_HEADER));
+      out.set(
+        `${prefix}${e.name}`,
+        applyHeader(shortened(content), PAYLOAD_HEADER),
+      );
     }
   };
   add(src, '');

@@ -1,5 +1,6 @@
 ---
 description: Audit logs, telemetry, and persistence paths for PII leakage and retention violations; surface secrets exposure and consent gaps.
+claude-description: Audit logs, telemetry and persistence for PII leakage, retention and consent gaps.
 ---
 
 # Privacy and PII Data Audit

@@ -3,6 +3,7 @@ description:
   Unified delivery entry point. Takes Story ids or a plain-language prompt,
   derives which path the work belongs on, and lands it via the single
   deliver-story engine — story-<id> → PR → main.
+claude-description: Deliver Story ids or a plain prompt, landing each through a PR to main.
 ---
 
 # /mandrel-deliver

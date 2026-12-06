@@ -1,5 +1,6 @@
 ---
 description: Audit architectural boundaries, module coupling, layering violations, and shipped-but-uncalled seams; emit a structured findings report keyed to the canonical severity scale.
+claude-description: Audit module boundaries, coupling, layering violations and uncalled seams.
 ---
 
 # Architecture & Clean Code Audit

@@ -1,5 +1,6 @@
 ---
 description: Audit test coverage gaps, flaky tests, missing assertions, and test-pyramid balance; recommend a remediation batch.
+claude-description: Audit test coverage gaps, flaky tests, weak assertions and test-pyramid balance.
 ---
 
 # Testing & Quality Assurance Audit

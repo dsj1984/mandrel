@@ -8,6 +8,7 @@ description: >-
   quality-gate surface, refresh the harness permission allowlist, reconcile
   the consumer's `AGENTS.md` / runbooks against the surfaced changelog, and
   stage + commit the dependency bump the CLI's closing report describes.
+claude-description: Upgrade Mandrel in this project and reconcile config, gates and docs.
 ---
 
 # /mandrel-update

@@ -1,5 +1,6 @@
 ---
 description: Audit mobile and tablet UX — layout and viewport correctness, touch ergonomics, responsive assets, and whether anything actually verifies them at a small viewport (static-first, with an optional runtime viewport pass)
+claude-description: Audit mobile and tablet UX, covering layout, viewport, touch and responsive assets.
 ---
 
 # Mobile & Tablet UX Audit

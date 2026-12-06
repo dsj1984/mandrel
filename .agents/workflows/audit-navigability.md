@@ -4,6 +4,7 @@ description: >-
   every route has a persona nav door and no nav href is dead. A
   deliberately-global lens exempt from the cross-epic-leak guard and
   routed onto route-adding change sets.
+claude-description: Audit that every route has a nav door and no nav link is dead.
 ---
 
 # Navigability Audit

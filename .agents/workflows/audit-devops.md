@@ -1,5 +1,6 @@
 ---
 description: Audit CI/CD workflows, container images, infrastructure-as-code, and deployment pipelines; surface failure modes and hardening gaps.
+claude-description: Audit CI/CD workflows, container images, infrastructure-as-code and deployments.
 ---
 
 # DevOps Infrastructure Audit

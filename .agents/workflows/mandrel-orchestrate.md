@@ -1,5 +1,6 @@
 ---
 description: One session that keeps every in-flight delivery moving — sweep the open PRs into exactly one state each, act only within the authority the operator recorded, message each owner once, close out every landed Story, and print the hand-back summary on stop. Reactive only; the host loop paces the sweeps.
+claude-description: Keep in-flight deliveries moving by sweeping open PRs and closing out landed Stories.
 ---
 
 # /mandrel-orchestrate

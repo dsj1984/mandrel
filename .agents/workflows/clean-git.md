@@ -3,6 +3,7 @@ description: >-
   Tidy the local checkout in four phases: fast-forward `main`, prune stale
   remote-tracking refs, sweep merged branches (squash-aware), and triage
   `git stash` entries — each step gated by operator confirmation.
+claude-description: Tidy the local checkout by updating main and pruning merged branches, refs and stashes.
 ---
 
 # /clean-git [--fast-forward-main] [--prune-remotes] [--branches] [--stashes] [--execute] [--remote] [--yes] [--include-content-merged] [--drop-stashes <ref>] [--exclude <pattern>] [--json]

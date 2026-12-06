@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { applyHeader, isCommandExcluded } from '../command-header.js';
 import { dirExists } from '../util/paths.js';
+import { projectClaudeDescriptions } from './description-budget.js';
 
 export const CLAUDE_COMMANDS_DIR = '.claude/commands';
 
@@ -88,7 +89,7 @@ export function expectedClaudeCommands({
       expected.set(rel, applyHeader(content, header));
     }
   }
-  return expected;
+  return projectClaudeDescriptions(expected, { warn });
 }
 
 /**

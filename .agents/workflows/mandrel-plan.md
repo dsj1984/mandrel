@@ -2,6 +2,7 @@
 description:
   Unified planning entry point. Interrogate → author → persist. Emits one
   Story by default; splits into N>1 only under the default-single split policy.
+claude-description: Plan work into agent-ready Stories from a prompt, a notes file or existing tickets.
 ---
 
 # /mandrel-plan

@@ -1,5 +1,6 @@
 ---
 description: Evidence-cited leverage review — draft five to twelve bets on how the project could be ~10x more useful, reliable or valuable, refute most of them with two maker-blind skeptics each, write the survivors, downgrades and refutations to temp/leverage/<run-id>/bets.md, and hand each survivor to /mandrel-plan behind a HITL gate.
+claude-description: Review how the project could be 10x more valuable and write up the surviving bets.
 ---
 
 # /mandrel-leverage

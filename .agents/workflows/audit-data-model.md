@@ -1,5 +1,6 @@
 ---
 description: Audit the persistence layer as a first-class artifact — model↔migration↔seed drift, constraint completeness, migration hygiene, type fidelity, access-pattern fit, and dead schema — with an opt-in read-only live-schema pass; gated by a persistence-layer applicability probe so DB-less repos skip cleanly.
+claude-description: Audit the database schema, migrations, seeds and constraints for drift.
 ---
 
 # Data Model & Persistence Audit
