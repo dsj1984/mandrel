@@ -202,3 +202,84 @@ request for 5000 runs never quietly runs 100.
 
 `tests/lib/orchestration/epic-rollup.property.test.js`,
 `tests/wave-runner/ready-set.property.test.js`.
+
+---
+
+## `strip-js-comments-and-strings.js`
+
+`stripJsCommentsAndStrings(source)` blanks every comment and every quoted,
+double-quoted or template literal to spaces, so a regex guard matches code and
+never prose or a quoted mention of the pattern.
+
+### Contract
+
+- Output length equals input length, and each newline keeps its index: a
+  `match.index` or a line number taken from the result addresses the same
+  place in the raw source. A backslash-newline continuation inside a string
+  keeps its newline.
+- A quoted literal ends at an unescaped newline, so a stray quote (inside a
+  regex literal, say) costs one line. An unterminated block comment or
+  template runs to end of input. Nullish input is the empty string; nothing
+  throws.
+- Accepted false negatives: template interpolations are blanked with their
+  template, and regex literals are not recognised.
+
+### Which stripper
+
+Use this one when a quoted mention of the pattern must not count as a hit
+(`no-console`, `process-exit`, `logger-fatal`). Use the shipped
+`stripJsComments` (`.agents/scripts/lib/source-text/strip-js-comments.js`) when
+string contents are what the guard matches, such as import specifiers.
+`tests/enforcement/strip-comments-meta.test.js` requires every enforcement test
+that scans JS source to import and call one of the two.
+
+---
+
+## `fake-gh.js`
+
+`makeFakeGh(handler, { api = false, view = false } = {})` fakes the
+`lib/gh-exec.js` `gh` facade injected into the single-story-close suites.
+
+### API
+
+```js
+import { makeFakeGh } from './helpers/fake-gh.js';
+
+const gh = makeFakeGh((args) => {
+  if (args[1] === 'list') return [{ url: 'https://github.com/o/r/pull/7' }];
+  if (args[1] === 'create') return 'https://github.com/o/r/pull/7';
+  throw new Error(`unexpected gh: ${args.join(' ')}`);
+});
+```
+
+`handler(args)` receives the argv the real `gh` would have received and returns
+a value or throws (the facade call then rejects). A call whose argv carries
+`--json` resolves to the handler result, or `[]` when it is nullish. Any other
+call resolves to `{ stdout, stderr: '', code: 0 }`, `stdout` being the
+handler's string result, else its `stdout` member, else empty.
+
+`pr.list`, `pr.create` and `pr.merge` are always present. `pr.list` adds
+`--json` only when it is passed a non-empty field list.
+
+### Optional members
+
+Production code branches on whether a member exists (`head-commit-time.js`
+returns early without `gh.api`), so a member a test does not opt into must stay
+absent: adding it moves the test onto a different code path.
+
+- `{ api: true }` adds `gh.api`, dispatching `['api', '-X', 'POST', 'graphql']`
+  to the handler. Opt in when the code under test must see a GraphQL answer,
+  such as the close preflight probe.
+- `{ view: true }` adds `gh.pr.view(id, fields)`. Opt in when the code under
+  test reads a PR back after creating or merging it.
+
+Bind a file's member set once beside its imports instead of repeating the
+options at each call site:
+
+```js
+import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
+
+const makeFakeGh = (handler) => makeSharedFakeGh(handler, { api: true });
+```
+
+The route-table fakes under `tests/providers/github/` share the name only.
