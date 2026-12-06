@@ -7,7 +7,6 @@
 
 import { getCoordination } from '../config/github.js';
 import { redactErrorMessage } from '../error-redactor.js';
-import { parseApiJson } from '../gh-pr-rest.js';
 import { AGENT_LABELS } from '../label-constants.js';
 import { renderEvents } from './event.js';
 
@@ -17,7 +16,11 @@ const READ_MODES = Object.freeze({
   'since-start': { sinceStart: true },
 });
 
-const FILES_PAGE = 100;
+/** GitHub lists at most this many files of one PR. */
+const FILES_CAP = 3000;
+
+/** Serialized path-list characters one event comment (65536 max) can carry. */
+const PATHS_BUDGET = 60000;
 
 function unavailable(err) {
   const [line] = String(err?.message ?? err).split('\n');
@@ -77,7 +80,8 @@ export async function surfaceInbox({
 
 /**
  * Publish the one `landed` event of a confirmed merge on its Story, scoped to
- * the files the merged PR changed. Once-only, so a re-run posts nothing.
+ * the files the merged PR changed. Once-only, so a re-run posts nothing. A
+ * list too large to carry whole is sent as a broadcast with no paths.
  *
  * @param {{ storyId: number, prNumber: number, prUrl?: string, config: object,
  *   provider: object, gh: { api: Function } }} opts The rest reaches
@@ -96,20 +100,27 @@ export async function publishLanded({
   if (!getCoordination(lib.config, env).enabled) return { disabled: true };
   if (!owner || !repo) return { skipped: 'no-repository' };
   try {
-    const files = parseApiJson(
-      await gh.api({
-        method: 'GET',
-        endpoint: `repos/${owner}/${repo}/pulls/${prNumber}/files?per_page=${FILES_PAGE}`,
-      }),
+    const { paginateRest } = await import(
+      '../../providers/github/request-helpers.js'
+    );
+    const files = await paginateRest(
+      gh,
+      `repos/${owner}/${repo}/pulls/${prNumber}/files`,
+      {
+        retry: { maxAttempts: 1 },
+        stopWhen: (_batch, items) => items.length >= FILES_CAP,
+      },
     );
     const paths = files.map((file) => file.filename);
+    const broadcast =
+      paths.length >= FILES_CAP || JSON.stringify(paths).length > PATHS_BUDGET;
     const { publishEvent } = await import('./channel.js');
     return await publishEvent(
       {
         kind: 'landed',
         summary: `Story #${storyId} landed in PR #${prNumber}`,
-        paths,
-        broadcast: paths.length >= FILES_PAGE,
+        paths: broadcast ? [] : paths,
+        broadcast,
         link: prUrl ?? repoUrl(lib.config, `pull/${prNumber}`),
         storyId,
       },

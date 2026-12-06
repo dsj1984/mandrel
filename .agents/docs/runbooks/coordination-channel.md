@@ -118,7 +118,7 @@ exit code, a status, a label or a gate outcome.
 | `acceptance-eval.js` | A `--throttle` read, on `--init` and on scoring. |
 | `story-handoff.js` | A `--since-start` read, so the hand-off lists every pertinent event of the delivery. |
 | `single-story-close.js` | A `--since-start` read, carried in the terminal envelope. |
-| Merge confirmation | Publishes one `landed` event on the Story (`--once`), with the merged PR's files as `--paths` and the PR as `--link`. A PR of 100 files or more is sent to everyone. |
+| Merge confirmation | Publishes one `landed` event on the Story (`--once`), with all of the merged PR's files as `--paths` and the PR as `--link`. Only a list too large to carry in one event — GitHub's 3000-file listing cap reached, or a path list over the comment budget — is sent to everyone instead, with no paths. |
 | `plan-persist.js` | Publishes one `plan-change` event per created or rewritten Story whose declared footprint shares a concrete path with another open `agent::executing` Story, naming those Stories and paths. `--dry-run` publishes nothing. |
 
 A failed `landed` publish is logged and swallowed; a failed `plan-change`

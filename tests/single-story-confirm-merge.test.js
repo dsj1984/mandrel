@@ -678,8 +678,10 @@ describe('confirmStoryMerged — the landed coordination event', () => {
       endpoints: [],
       async api({ endpoint }) {
         gh.endpoints.push(endpoint);
+        const page = Number(/[?&]page=(\d+)/.exec(endpoint)[1]);
+        const rows = files.slice((page - 1) * 100, page * 100);
         return {
-          stdout: JSON.stringify(files.map((filename) => ({ filename }))),
+          stdout: JSON.stringify(rows.map((filename) => ({ filename }))),
         };
       },
     };
@@ -710,7 +712,7 @@ describe('confirmStoryMerged — the landed coordination event', () => {
     const result = await confirmStoryMerged(l.args);
     assert.equal(result.action, 'done');
     assert.deepEqual(l.gh.endpoints, [
-      'repos/octo/demo/pulls/42/files?per_page=100',
+      'repos/octo/demo/pulls/42/files?page=1&per_page=100',
     ]);
     const [event, ...rest] = l.events();
     assert.deepEqual(rest, []);
