@@ -34,7 +34,6 @@ being reserved names with no shipped detector.
 | `emitter`  | `object`            | No       | Provenance — `{ tool?, command? }`, where the old `source.tool` went. `tool` is the originating surface (`Bash`, `Edit`, a script name); `command` is the line blamed. |
 | `epicId`   | `integer ≥ 1` \| `null` | No   | Run / parent id the event belongs to (field name retained for schema compat). Pins the on-disk path to `temp/run-<epicId>/` (standalone Stories: `temp/standalone/`). |
 | `storyId`  | `integer ≥ 1` \| `null` | No   | Story the event was sampled inside. Pins the on-disk path to `story-<storyId>/`.                                            |
-| `taskId`   | `integer ≥ 1` \| `null` | No   | Legacy field name; GitHub issue number when the event is scoped below Epic level. `null` for Story-wide events.              |
 | `phase`    | `string` \| `null`  | No       | Execution phase the event was sampled inside (`bootstrap`, `implement`, `test`, `close`, …). `null` for raw traces outside a phase boundary. |
 | `details`  | `object`            | No       | Kind-specific payload — always an object, never a bare string. Free-form; common keys `errorPreview`, `command`, `commandHash`, `targetHash`, `exitCode`, `elapsedMs`. |
 

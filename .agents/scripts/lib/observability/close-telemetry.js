@@ -72,7 +72,6 @@ async function emitCloseRetrySignal({ envelope, config }) {
     ts: new Date().toISOString(),
     epicId: null,
     storyId,
-    taskId: null,
     phase: 'close',
     emitter: { tool: 'single-story-close' },
     details: {

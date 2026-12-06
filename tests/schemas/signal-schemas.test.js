@@ -111,10 +111,10 @@ describe('signal-event.schema.json', () => {
     );
   });
 
-  // `taskId` (nullable) is a first-class
-  // field — every trace / detector writer emits `taskId: null`, so
-  // the schema that "validates every writer's real output" MUST accept it.
-  it('accepts a 2-tier signal event with taskId: null', () => {
+  // The schema no longer declares `taskId`, but older signals.ndjson lines
+  // carry `taskId: null` and must keep validating as an additional property.
+  it('still accepts a legacy signal event carrying taskId: null', () => {
+    assert.equal(Object.hasOwn(schema.properties, 'taskId'), false);
     const validate = compile(schema);
     const ok = validate({
       ts: '2026-05-27T16:00:00.000Z',

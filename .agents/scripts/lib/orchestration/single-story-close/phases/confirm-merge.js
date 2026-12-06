@@ -117,7 +117,6 @@ async function onMergeObserved(args) {
     storyId: args.storyId,
     prNumber: args.prNumber,
     prUrl: args.prUrl,
-    cwd: args.cwd,
     config: args.config,
     progress: args.progress,
     injectedGh: args.injectedGh,

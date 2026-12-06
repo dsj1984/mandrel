@@ -74,6 +74,7 @@ describe('handoff-telemetry', async () => {
     });
     assert.equal(validateSignal(record).valid, true);
     assert.equal(record.kind, 'retry');
+    assert.equal(Object.hasOwn(record, 'taskId'), false);
     assert.equal(isHandoffRecord(record), true);
     assert.deepEqual(record.details, {
       status: 'fix-required',

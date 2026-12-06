@@ -55,7 +55,7 @@ describe('signals/schema — EVENT_KINDS enumeration', () => {
     assert.equal(FIELDS.TS, 'ts');
     assert.equal(FIELDS.EPIC_ID, 'epicId');
     assert.equal(FIELDS.STORY_ID, 'storyId');
-    assert.equal(FIELDS.TASK_ID, 'taskId');
+    assert.equal(Object.hasOwn(FIELDS, 'TASK_ID'), false);
     assert.equal(FIELDS.KIND, 'kind');
     assert.equal(FIELDS.EMITTER, 'emitter');
     assert.equal(FIELDS.SOURCE, 'source');

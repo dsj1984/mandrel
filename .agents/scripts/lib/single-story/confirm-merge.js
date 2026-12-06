@@ -28,11 +28,10 @@ import { holdForCiRatchet } from './ci-ratchet-gate.js';
 const DONE_FLIP_RETRY_DELAYS_MS = Object.freeze([500, 2000]);
 
 /**
- * @param {{ cwd: string, prNumber: number, gh?: object }} args
+ * @param {{ prNumber: number, gh?: object }} args
  * @returns {Promise<{ state: string|null, mergedAt: string|null }>}
  */
-export async function readPrMergeState({ cwd, prNumber, gh = defaultGh }) {
-  void cwd;
+export async function readPrMergeState({ prNumber, gh = defaultGh }) {
   const view = await gh.pr.view(prNumber, ['state', 'mergedAt']);
   return {
     state: typeof view?.state === 'string' ? view.state : null,
@@ -59,7 +58,6 @@ export async function confirmStoryMerged({
   storyId,
   prNumber,
   prUrl,
-  cwd,
   config,
   progress,
   injectedGh,
@@ -86,12 +84,7 @@ export async function confirmStoryMerged({
   }
 
   const { state, mergedAt } =
-    prState ??
-    (await readPrMergeStateFn({
-      cwd,
-      prNumber,
-      gh: injectedGh,
-    }));
+    prState ?? (await readPrMergeStateFn({ prNumber, gh: injectedGh }));
 
   const held = await unconfirmedResult({
     pr: { state, mergedAt },
