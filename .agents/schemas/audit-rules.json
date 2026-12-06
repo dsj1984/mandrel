@@ -316,6 +316,34 @@
       "scope": "cumulative",
       "substitutionKeys": []
     },
+    "audit-agent-text": {
+      "triggers": {
+        "gates": ["gate1", "gate3"],
+        "keywords": [
+          "agent instructions",
+          "system prompt",
+          "context window",
+          "agents.md",
+          "claude.md",
+          "cursor rules",
+          "skill file",
+          "prompt bloat"
+        ],
+        "filePatterns": [
+          "AGENTS.md",
+          "CLAUDE.md",
+          "GEMINI.md",
+          ".agents/**/*.md",
+          ".claude/**/*.md",
+          ".cursor/rules/**",
+          ".cursorrules",
+          ".github/copilot-instructions.md",
+          "**/SKILL.md"
+        ]
+      },
+      "scope": "cumulative",
+      "substitutionKeys": []
+    },
     "audit-documentation": {
       "triggers": {
         "gates": ["gate1", "gate3"],
