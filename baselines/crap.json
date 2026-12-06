@@ -1429,6 +1429,7 @@
     ".agents/scripts/lib/audit-to-stories/issues-file.js": {
       "<anon normaliseIssueHit/CLOSE_REASONS.find(r)#0>": 1,
       "describeShape": 3,
+      "isClosedSpelling": 1,
       "isIssueLike": 3,
       "loadIssuesFile": 2,
       "normaliseIssueHit": 2
