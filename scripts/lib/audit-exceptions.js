@@ -32,10 +32,8 @@ import {
   runAuditReport,
 } from './audit-advisories.js';
 
-/** The committed exceptions file, at the repository root. */
 export const EXCEPTIONS_FILE = 'audit-exceptions.json';
 
-/** The four states an exception can be in after evaluation. */
 export const HONORED = 'honored';
 export const STALE = 'stale';
 const REACHABLE_IN_PRODUCTION = 'reachable in production';

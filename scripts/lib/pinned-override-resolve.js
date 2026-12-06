@@ -22,11 +22,7 @@
 const OVERRIDE_REFERENCE = /^\$(.*)$/;
 
 /**
- * A semver **range**, not only a caret/tilde one. The old pattern required a
- * `^` or `~` prefix, so a note describing an exact pin (`"1.2.3"`) quoted a
- * version the matcher could not see: `quoted` came back empty, the staleness
- * check short-circuits on an empty list, and the note was silently exempt from
- * the guarantee it exists to provide.
+ * A semver **range**, not only a caret/tilde one.
  */
 const SEMVER_RANGE = /(?:[\^~]|>=?|<=?|=)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g;
 
@@ -40,9 +36,6 @@ const SEMVER_RANGE = /(?:[\^~]|>=?|<=?|=)?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/g;
  * Not exported: it is an implementation detail of the audit below, and its
  * behaviour is observable through that — a note quoting only bare versions
  * yields no `stale-note`, a note quoting a mismatched range yields one.
- *
- * @param {string} text
- * @returns {string[]}
  */
 function quotedRanges(text) {
   if (typeof text !== 'string') return [];
@@ -58,8 +51,6 @@ function quotedRanges(text) {
  * because package names legitimately contain dots (`lodash.merge`), and only
  * then is the key split.
  *
- * @param {unknown} node
- * @param {string} dottedName
  * @returns {{ found: boolean, value?: unknown }}
  */
 function lookupOverride(node, dottedName) {
@@ -106,8 +97,6 @@ export function resolvePin({ overrides, dependencies, name }) {
 }
 
 /**
- * Resolve npm's `"$name"` reference to the direct range it points at.
- *
  * @param {{ raw: string, target: string, dependencies: object }} params
  * @returns {{ kind: 'reference'|'unsupported', range?: string, raw?: string,
  *   referenced: string, detail?: string }}
@@ -126,9 +115,6 @@ function resolveReference({ raw, target, dependencies }) {
 }
 
 /**
- * Score one documented override against its note. Split out of the loop above
- * so each finding's rationale sits next to the condition that raises it.
- *
  * @param {{ key: string, name: string, text: unknown, resolved: object,
  *   direct: string|undefined }} params
  * @returns {Array<{ kind: string, name: string, detail: string }>}

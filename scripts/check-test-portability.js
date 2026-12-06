@@ -1,14 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Test-portability guard (Story #5284).
- *
- * Windows-only breaks reached `main` three times in one week through two
- * source shapes a static reader can see, because the `windows-smoke` job is
- * advisory: it is not a required check, so auto-merge lands a PR whose only
- * red is that leg. Making the leg required is an operator ruleset decision;
- * catching the shapes at authoring time is not, and that is what this guard
- * does.
+ * Test-portability guard.
  *
  * Three shapes, all invisible on POSIX and all fatal on Windows:
  *
@@ -16,7 +9,7 @@
  *      ${src}`)` is accidentally literal on POSIX — a temp path carries no
  *      regex metacharacters. On Windows every separator is a backslash, so
  *      `C:\Users\…` compiles to a pattern matching `C:Users…` and the
- *      assertion can never match (PR #5276 fixed three of these).
+ *      assertion can never match.
  *
  *   2. **A dynamic `import()` of a plain filesystem path.** An absolute
  *      Windows path is not a valid ESM specifier: the drive letter reads as
@@ -27,8 +20,7 @@
  *      URL(import.meta.url).pathname` yields `/D:/a/repo` on Windows, and the
  *      leading slash survives `path.resolve` as a second drive letter, so the
  *      test dies on `D:\D:\a\repo\package.json`. `fileURLToPath` is the one
- *      spelling that round-trips on both platforms. This shape reached `main`
- *      the same day this guard did, through a test the guard did not yet read.
+ *      spelling that round-trips on both platforms.
  *
  * ## What is deliberately NOT flagged
  *
@@ -52,8 +44,7 @@
  *
  * Scope is `tests/**` plus `.agents/scripts/ ** /__tests__/**` by default.
  * Unlike `check-test-temp-hygiene.js`'s raw-tmpdir lint this is not scoped to
- * caller-passed globs: it runs over this repository's own tree in CI and
- * ships in the payload for a consumer to wire up the same way.
+ * caller-passed globs: it runs over this repository's own tree in CI.
  *
  * Exit codes: 1 when any finding is reported, 0 otherwise.
  */
@@ -66,7 +57,6 @@ import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-/** Directories that are never test source, skipped wholesale during the walk. */
 const SKIP_DIRS = new Set([
   'node_modules',
   '.worktrees',
@@ -75,10 +65,8 @@ const SKIP_DIRS = new Set([
   'coverage',
 ]);
 
-/** Repo-relative directory prefixes scanned for test sources. */
 const SCAN_ROOTS = ['tests', '.agents/scripts'];
 
-/** Opt-out marker, honoured on the finding's line or the line above it. */
 const LINT_ESCAPE = 'portability-allow';
 
 /**
@@ -96,10 +84,6 @@ const LINT_ESCAPE = 'portability-allow';
 const PATH_EXPRESSION =
   /(?:\b(?:path\.(?:join|resolve|dirname|relative|normalize)|os\.tmpdir|process\.cwd|fileURLToPath|makeTempDir|mkdtemp(?:Sync)?)\s*\(|\b__(?:dirname|filename)\b|(?:^|[^\w$.])(?:src|dst|dest|dir|cwd|tmpdir|workCwd|repoRoot)\b|[\w$]+(?:Dir|Root|Cwd|Tmpdir)\b)/;
 
-/**
- * An argument already laundered into a URL, in any of the three shapes the
- * suite uses.
- */
 const URL_LAUNDERED =
   /\bpathToFileURL\s*\(|\bnew\s+URL\s*\(|\bimport\.meta\.url\b/;
 
@@ -177,10 +161,6 @@ function blankComments(src) {
 
 /**
  * Index just past the string literal opening at `start`.
- *
- * @param {string} src
- * @param {number} start index of the opening quote
- * @returns {number}
  */
 function skipStringLiteral(src, start) {
   const quote = src[start];
@@ -206,9 +186,6 @@ function skipStringLiteral(src, start) {
  * `import('../lib/auto-merge-cwd.js')` matches the `cwd` name signal on a
  * filename. Template literals are left intact because their `${…}` bodies are
  * exactly what both rules need to read.
- *
- * @param {string} text
- * @returns {string}
  */
 function blankStrings(text) {
   const out = text.split('');
@@ -265,9 +242,6 @@ function captureArgs(src, open) {
 
 /**
  * Every `${…}` substitution body in `text`, at one level of nesting.
- *
- * @param {string} text
- * @returns {string[]}
  */
 function substitutions(text) {
   const found = [];
@@ -289,13 +263,6 @@ function substitutions(text) {
   return found;
 }
 
-/**
- * Line number (1-based) of `index` within `src`.
- *
- * @param {string} src
- * @param {number} index
- * @returns {number}
- */
 function lineOf(src, index) {
   let line = 1;
   for (let i = 0; i < index && i < src.length; i += 1) {
@@ -304,14 +271,6 @@ function lineOf(src, index) {
   return line;
 }
 
-/**
- * Whether the finding at `line` (1-based) is opted out by a marker on that
- * line or the one above it.
- *
- * @param {string[]} lines original source lines
- * @param {number} line
- * @returns {boolean}
- */
 function isSuppressed(lines, line) {
   const here = lines[line - 1] ?? '';
   const above = line >= 2 ? (lines[line - 2] ?? '') : '';
@@ -319,8 +278,6 @@ function isSuppressed(lines, line) {
 }
 
 /**
- * Scan one file's source for both shapes.
- *
  * @param {string} rel repo-relative POSIX path, used in the report
  * @param {string} source raw file contents
  * @returns {{ file: string, line: number, shape: string, text: string }[]}
@@ -364,12 +321,6 @@ function scanSource(rel, source) {
   return findings;
 }
 
-/**
- * Is `rel` a test source this guard scans?
- *
- * @param {string} rel repo-relative POSIX path
- * @returns {boolean}
- */
 function isTestSource(rel) {
   if (!/\.(?:js|mjs|cjs)$/.test(rel)) return false;
   if (rel.startsWith('tests/')) return true;
@@ -379,9 +330,7 @@ function isTestSource(rel) {
 /**
  * Walk `root` for scannable test sources, POSIX-relative and sorted.
  *
- * @param {string} root
  * @param {typeof fs} fsImpl
- * @returns {string[]}
  */
 function listTestSources(root, fsImpl) {
   const out = [];
@@ -401,9 +350,6 @@ function listTestSources(root, fsImpl) {
 }
 
 /**
- * Collect every finding under `root`.
- *
- * @param {string} root repository root to scan
  * @param {{ fsImpl?: typeof fs }} [deps]
  * @returns {{ file: string, line: number, shape: string, text: string }[]}
  */
@@ -416,7 +362,6 @@ function findPortabilityIssues(root, { fsImpl = fs } = {}) {
   return findings;
 }
 
-/** Remedy line printed under each shape, keyed by the shape's id. */
 const REMEDIES = Object.freeze({
   'regexp-from-path':
     'a path interpolated into a RegExp is literal on POSIX and escaped on Windows — assert with `includes()`, or escape the interpolation.',
@@ -427,9 +372,6 @@ const REMEDIES = Object.freeze({
 });
 
 /**
- * Parse argv into normalised options.
- *
- * @param {string[]} argv
  * @returns {{ root: string, json: boolean }}
  */
 function parseArgv(argv) {
@@ -446,12 +388,9 @@ function parseArgv(argv) {
 }
 
 /**
- * Execute the guard and return the process exit code.
- *
  * @param {{ root: string, json: boolean }} opts
  * @param {(line: string) => void} [log]
  * @param {{ fsImpl?: typeof fs }} [deps]
- * @returns {number}
  */
 function runPortability(
   opts,

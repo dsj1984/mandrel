@@ -27,10 +27,8 @@ import {
  */
 export const COMMENT_RATIO_CEILING = 0.3;
 
-/** Directories whose comments the provenance lint reads. */
 export const PROVENANCE_ROOTS = ['.agents/scripts', 'bin', 'lib'];
 
-/** The directory whose comment ratio the ceiling bounds. */
 export const RATIO_ROOT = '.agents/scripts';
 
 /** JSDoc tags that form the type surface and must survive a trim. */
@@ -85,9 +83,6 @@ export function normalizedCode(source) {
 /**
  * True for a comment a tool reads: a lint or coverage directive, a type
  * directive, or a license header.
- *
- * @param {string} comment
- * @returns {boolean}
  */
 function isDirectiveComment(comment) {
   return /^\/[/*]\s*(?:biome-ignore|eslint-|@ts-|node:coverage|c8 |istanbul |cli-opt-out|test-temp-allow|@license|@preserve)/.test(
@@ -99,9 +94,6 @@ function isDirectiveComment(comment) {
  * Collapse whitespace in a code run: drop it except between two word
  * characters, and drop trailing commas, so a formatter's reflow after a
  * comment deletion leaves the result unchanged.
- *
- * @param {string} code
- * @returns {string}
  */
 function squeeze(code) {
   return code
@@ -112,9 +104,6 @@ function squeeze(code) {
 }
 
 /**
- * Comment and total byte counts for one source.
- *
- * @param {string} source
  * @returns {{ total: number, comment: number }}
  */
 export function commentBytes(source) {
@@ -126,9 +115,6 @@ export function commentBytes(source) {
 }
 
 /**
- * Provenance citations in `source`'s comments, by the shipped rule.
- *
- * @param {string} source
  * @returns {Array<{ line: number, match: string }>}
  */
 export function findProvenance(source) {
@@ -138,9 +124,6 @@ export function findProvenance(source) {
 /**
  * The JSDoc type-surface tags in `source`, as a sorted multiset of
  * `@tag name` keys (the name only for `@param` and `@typedef`).
- *
- * @param {string} source
- * @returns {string[]}
  */
 export function typeTags(source) {
   const keys = [];

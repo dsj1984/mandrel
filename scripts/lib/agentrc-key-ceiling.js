@@ -1,13 +1,10 @@
 /**
- * agentrc-key-ceiling.js — the ratchet on the size of the `.agentrc` surface
- * (Story #5382).
+ * agentrc-key-ceiling.js — the ratchet on the size of the `.agentrc` surface.
  *
  * Every leaf key in `AGENTRC_SCHEMA` is paid for several times over: in the
  * runtime schema, the generated JSON mirror, the precompiled validator, the
  * generated `configuration.md` table, and once more as a branch in whatever
- * code reads it. Story #5382 surveyed mandrel plus every consumer config it
- * could find and cut the schema from 183 leaf keys to 128 by removing keys no
- * config set. This ceiling keeps it there: a new key must displace an old one,
+ * code reads it. A new key must displace an old one,
  * or the change must raise {@link AGENTRC_LEAF_KEY_CEILING} deliberately and
  * say why.
  *
@@ -43,21 +40,12 @@ const CEILING_RAISE_RULE =
   'derived, not declared.';
 
 /**
- * The gate's failure line for a schema over the ceiling.
- *
  * @param {{ count: number, ceiling: number }} result
- * @returns {string}
  */
 export function formatCeilingBreach({ count, ceiling }) {
   return `[agentrc-key-ceiling] ${count} leaf key(s) exceeds the ceiling of ${ceiling}. ${CEILING_RAISE_RULE}\n`;
 }
 
-/**
- * Composition branches a JSON-Schema node may carry.
- *
- * @param {object} node
- * @returns {object[]}
- */
 function branchesOf(node) {
   return [...(node.oneOf ?? []), ...(node.anyOf ?? []), ...(node.allOf ?? [])];
 }
@@ -65,9 +53,6 @@ function branchesOf(node) {
 /**
  * True when `node` (or one of its composition branches) declares properties —
  * i.e. it is a namespace, not a leaf.
- *
- * @param {unknown} node
- * @returns {boolean}
  */
 function declaresProperties(node) {
   if (!node || typeof node !== 'object') return false;
@@ -97,10 +82,6 @@ function collectLeafKeys(schema) {
 }
 
 /**
- * Compare the schema's leaf count against the ceiling.
- *
- * @param {object} schema
- * @param {number} [ceiling]
  * @returns {{ leaves: string[], count: number, ceiling: number, ok: boolean }}
  */
 export function checkLeafKeyCeiling(

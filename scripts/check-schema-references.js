@@ -8,15 +8,7 @@
  * contract to every human reader and every audit lens — existence plus valid
  * syntax is taken for authority. When nothing actually compiles it, that
  * reading is wrong in the most expensive direction: the reader believes a
- * shape the runtime rejects. `friction-event.schema.json` sat unreferenced
- * from the Epic #4406 envelope cutover until Story #4938; in between, an
- * `/audit-documentation` lens graded a High finding against it as the live
- * contract, the finding became an acceptance criterion, and the delivering
- * worker had to overrule that criterion to avoid writing a payload the
- * enforced validator drops. Two verification layers accepted the file
- * because it existed and parsed. Only reading the code caught it.
- *
- * This gate is that code read, run every time instead of once by accident.
+ * shape the runtime rejects.
  *
  * ## What counts as a compiling reference
  *
@@ -69,14 +61,6 @@
  * that same reader, in that same document. An allowlist elsewhere in the repo
  * would leave the file itself still lying.
  *
- * Story #4938 left the tree with two: `friction-event.schema.json` was deleted
- * outright (its shape preserved field-for-field in
- * `docs/archive/data-dictionary-2026-08.md`), and
- * `model-attribution.schema.json` — a documented SSOT with a hand-rolled
- * validator behind it — declared the marker. Story #5367 deleted that one too,
- * with the module whose validator was the gate, so the marker is now a
- * facility with no current user rather than a practice with a live example.
- *
  * The gate answers "is anything compiling this?", not "is what compiles it
  * faithful to it?". A schema whose hand-rolled mirror has silently drifted
  * still passes here.
@@ -93,10 +77,8 @@ import { runAsCli } from '../.agents/scripts/lib/cli-utils.js';
 import { stripJsComments } from '../.agents/scripts/lib/source-text/strip-js-comments.js';
 import { walkFiles } from '../.agents/scripts/lib/util/paths.js';
 
-/** Schema root, relative to the repository root. */
 const SCHEMA_ROOT = path.join('.agents', 'schemas');
 
-/** Directories never worth walking for JS sources. */
 const SKIP_DIRS = new Set([
   '.git',
   '.worktrees',
@@ -105,10 +87,8 @@ const SKIP_DIRS = new Set([
   'temp',
 ]);
 
-/** Source extensions that can compile a schema. */
 const JS_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
 
-/** Root keyword a schema uses to declare a deliberate exemption. */
 const EXEMPTION_KEY = 'x-mandrel-uncompiled';
 
 /**
@@ -119,9 +99,6 @@ const EXEMPTION_KEY = 'x-mandrel-uncompiled';
 const COMPUTED_PATH_RE = /\$\{[^}]*\}\.schema\.json/;
 
 /**
- * Parse argv. Exported so a unit test can pin the parser without spawning.
- *
- * @param {string[]} argv
  * @returns {{ root: string, json: boolean }}
  */
 export function parseArgv(argv = []) {
@@ -137,12 +114,7 @@ export function parseArgv(argv = []) {
 }
 
 /**
- * Files under `dir` whose extension is in `extensions`; an unreadable
- * directory is skipped.
- *
- * @param {string} dir absolute directory to walk
  * @param {Set<string>} extensions lowercase extensions including the dot
- * @returns {string[]} absolute file paths
  */
 function walk(dir, extensions) {
   return walkFiles(dir, {
@@ -153,9 +125,6 @@ function walk(dir, extensions) {
 }
 
 /**
- * Read every JS source in the repository once.
- *
- * @param {string} root absolute repository root
  * @returns {Array<{ rel: string, text: string }>}
  */
 function readSources(root) {
@@ -166,9 +135,6 @@ function readSources(root) {
 }
 
 /**
- * Describe every `*.schema.json` under the schema root.
- *
- * @param {string} root absolute repository root
  * @returns {Array<{ rel: string, basename: string, stem: string, dir: string, doc: object|null }>}
  */
 function readSchemas(root) {
@@ -195,11 +161,7 @@ function readSchemas(root) {
 }
 
 /**
- * Find the first source whose text contains `needle`.
- *
  * @param {Array<{ rel: string, text: string }>} sources
- * @param {string} needle
- * @returns {string | null} the relative path of the witness, or null
  */
 function witness(sources, needle) {
   const hit = sources.find((source) => source.text.includes(needle));
@@ -214,8 +176,6 @@ function witness(sources, needle) {
  * fragment.
  *
  * @param {Array<{ rel: string, text: string }>} sources
- * @param {string} dir directory name relative to the schema root
- * @returns {string | null}
  */
 function dynamicLoaderFor(sources, dir) {
   if (!dir) return null;
@@ -239,7 +199,6 @@ function dynamicLoaderFor(sources, dir) {
  * a different animal from one kept purely for provenance, and the report
  * should not flatten the two.
  *
- * @param {object|null} doc parsed schema document
  * @returns {{ reason: string, runtimeGate: string | null } | null}
  */
 function exemption(doc) {
@@ -252,9 +211,6 @@ function exemption(doc) {
 }
 
 /**
- * Resolve one schema to a reference kind plus the evidence for it.
- *
- * @param {object} schema a `readSchemas` record
  * @param {Array<{ rel: string, text: string }>} sources
  * @param {Array<{ rel: string, text: string }>} schemaTexts raw schema bodies
  * @returns {{ kind: string, evidence: string | object | null }}
@@ -284,8 +240,6 @@ function resolveSchema(schema, sources, schemaTexts) {
 }
 
 /**
- * Run the audit and return a structured envelope.
- *
  * @param {{ root?: string }} [opts]
  * @returns {{ schemaCount: number, referenced: number, exempt: Array<object>, findings: Array<object> }}
  */
@@ -314,10 +268,7 @@ export function auditSchemaReferences(opts = {}) {
 }
 
 /**
- * Render the human-readable report.
- *
  * @param {ReturnType<typeof auditSchemaReferences>} report
- * @returns {string}
  */
 function formatReport(report) {
   const digest =
@@ -338,12 +289,6 @@ function formatReport(report) {
   ].join('\n');
 }
 
-/**
- * CLI entry point.
- *
- * @param {string[]} [argv]
- * @returns {Promise<number>} process exit code
- */
 export async function main(argv = process.argv.slice(2)) {
   const { root, json } = parseArgv(argv);
   const report = auditSchemaReferences({ root });

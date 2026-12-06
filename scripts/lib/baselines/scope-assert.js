@@ -1,9 +1,3 @@
-// scripts/lib/baselines/scope-assert.js
-//
-// Story #5012 — the pure both-directions row-set assertion, plus the
-// merge-base attribution that decides which half of a divergence is this
-// change set's fault.
-//
 // `check-baselines.js` answers "did a measured value regress?". Nothing
 // answered "does this baseline still describe the tree?" — so a row could
 // point at a file deleted six months ago, or an in-scope file could carry no
@@ -34,9 +28,7 @@
 // handed in already resolved, which is what lets the whole attribution matrix
 // be unit-tested without a fixture repository.
 
-/** A row whose keyed file no longer exists on disk. */
 const REASON_ABSENT = 'absent';
-/** A row whose file exists but is no longer inside the gate's scope. */
 const REASON_OUT_OF_SCOPE = 'out-of-scope';
 
 export const EXTRA_REASONS = Object.freeze({
@@ -44,10 +36,6 @@ export const EXTRA_REASONS = Object.freeze({
   OUT_OF_SCOPE: REASON_OUT_OF_SCOPE,
 });
 
-/**
- * Strictness reasons, in resolution order. Exported so the CLI can render the
- * cause without restating the strings.
- */
 export const STRICT_REASONS = Object.freeze({
   NO_BASE: 'no-resolvable-base',
   NOT_AHEAD: 'head-not-ahead-of-base',
@@ -57,10 +45,7 @@ export const STRICT_REASONS = Object.freeze({
 });
 
 /**
- * Collect the distinct key values a row set carries, skipping malformed rows.
- *
  * @param {Array<Record<string, unknown>>} rows
- * @param {string} keyField
  * @returns {Set<string>}
  */
 function rowKeys(rows, keyField) {

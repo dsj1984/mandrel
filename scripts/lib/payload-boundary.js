@@ -1,43 +1,10 @@
-/**
- * payload-boundary.js — the ratchet that keeps contributor tooling out of the
- * `.agents/` payload.
- *
- * `mandrel sync` materializes `.agents/` into every consumer checkout, so a
- * CLI that only mandrel's own package.json, CI or hooks ever run costs every
- * consumer bytes and command surface for nothing. Such CLIs live in the
- * repository's root `scripts/`, outside the npm `files` array. This module holds the two rules that stop them drifting back:
- *
- *  1. **Every top-level `.agents/scripts/*.js` CLI is named by a consumer
- *     surface.** A consumer surface is anything that runs, or is read, in a
- *     consumer checkout: the workflows, skills, rules, agent files, templates,
- *     docs and `instructions.md` under `.agents/`; the package's `bin/` and
- *     `lib/`; and the payload's own code under `.agents/scripts/` (comment-
- *     stripped, so a CLI spawned or imported by shipped code counts, while a
- *     code comment that merely mentions it does not). `lib/bootstrap/` is part
- *     of that code — it writes script names into a consumer's package.json and
- *     hooks. The CLI's own file never vouches for itself, and
- *     `source-classifier.js`'s basename inventory is a catalogue of every CLI,
- *     not evidence that any one is used.
- *  2. **No shipped file imports a module that does not ship.** The shipped
- *     trees are `.agents/`, `bin/` and `lib/`. A file under `bin/` or `lib/`
- *     may import any of the three, which travel together in the package; a
- *     file under `.agents/` may import only `.agents/`, because that tree is
- *     materialized alone into a consumer checkout. Moved code may import the
- *     payload; the payload must never import moved code.
- *
- * Pure over an injected `fsImpl` (`docs/patterns.md` seam rule 1),
- * so the suite drives both rules against a planted tree.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { stripJsComments } from '../../.agents/scripts/lib/source-text/strip-js-comments.js';
 import { toPosix, walkFiles } from '../../.agents/scripts/lib/util/paths.js';
 
-/** The payload root, repo-relative. */
 const PAYLOAD_DIR = '.agents';
 
-/** Top-level CLI directory, repo-relative (POSIX separators). */
 const SCRIPTS_DIR = '.agents/scripts';
 
 /**
@@ -49,8 +16,6 @@ const CATALOGUE_FILES = new Set([
 ]);
 
 /**
- * Consumer surfaces, repo-relative. Every entry is walked recursively.
- *
  * @type {ReadonlyArray<string>}
  */
 const CONSUMER_SURFACE_ROOTS = Object.freeze([
@@ -66,7 +31,6 @@ const CONSUMER_SURFACE_ROOTS = Object.freeze([
   'lib',
 ]);
 
-/** Trees that ship: the first segment of every consumer surface root. */
 const SHIPPED_DIRS = Object.freeze([
   ...new Set(CONSUMER_SURFACE_ROOTS.map((root) => root.split('/')[0])),
 ]);
@@ -83,9 +47,6 @@ const IMPORT_RE =
 
 /**
  * True for a path segment that marks test code, which never ships.
- *
- * @param {string} rel repo-relative POSIX path
- * @returns {boolean}
  */
 function isTestPath(rel) {
   return rel.includes('/__tests__/') || /\.test\.[cm]?js$/.test(rel);
@@ -95,10 +56,7 @@ function isTestPath(rel) {
  * Recursively list files under `root` (a file or a directory), skipping
  * `node_modules`. Returns repo-relative POSIX paths.
  *
- * @param {string} repoRoot absolute
- * @param {string} root repo-relative
  * @param {typeof fs} fsImpl
- * @returns {string[]}
  */
 function listFiles(repoRoot, root, fsImpl) {
   return listTree(path.join(repoRoot, root), fsImpl)
@@ -119,10 +77,7 @@ function listTree(abs, fsImpl) {
 }
 
 /**
- * The top-level CLI basenames shipped in `.agents/scripts/`.
- *
  * @param {{ repoRoot: string, fsImpl?: typeof fs }} opts
- * @returns {string[]}
  */
 function listTopLevelClis({ repoRoot, fsImpl = fs }) {
   let names;
@@ -171,7 +126,6 @@ function collectConsumerSurfaces({ repoRoot, fsImpl = fs }) {
  * excluded, so a CLI cannot vouch for itself.
  *
  * @param {{ clis: string[], surfaces: Array<{ path: string, text: string }> }} input
- * @returns {string[]} sorted basenames
  */
 function findUnnamedClis({ clis, surfaces }) {
   return clis.filter((cli) => {
@@ -182,7 +136,6 @@ function findUnnamedClis({ clis, surfaces }) {
   });
 }
 
-/** True when repo-relative `target` is `dir` or lies under it. */
 function isUnder(target, dir) {
   return target === dir || target.startsWith(`${dir}/`);
 }
@@ -214,8 +167,6 @@ function findEscapingImports({ files }) {
 }
 
 /**
- * Run both rules against a repository checkout.
- *
  * @param {{ repoRoot: string, fsImpl?: typeof fs }} opts
  * @returns {{ clis: number, unnamed: string[], escapes: Array<{ file: string, specifier: string }> }}
  */
@@ -240,10 +191,7 @@ export function checkPayloadBoundary({ repoRoot, fsImpl = fs }) {
 }
 
 /**
- * Render a report as text lines.
- *
  * @param {{ clis: number, unnamed: string[], escapes: Array<{ file: string, specifier: string }> }} report
- * @returns {string}
  */
 export function renderPayloadBoundaryReport({ clis, unnamed, escapes }) {
   const lines = [];

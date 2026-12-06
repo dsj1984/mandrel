@@ -1,7 +1,5 @@
 #!/usr/bin/env node
 
-// scripts/check-baseline-scope.js — Story #5012.
-//
 // Assert that every committed baseline's ROW SET still describes the tree.
 //
 // `check-baselines.js` answers "did a measured value regress?" and answers it
@@ -26,7 +24,7 @@
 
 // Fail-fast if the framework's runtime deps are not installed — must be the
 // first import so the check runs before any third-party-importing sibling
-// module is evaluated (Story #3432).
+// module is evaluated.
 import '../.agents/scripts/lib/runtime-deps/ensure-installed.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,7 +82,6 @@ const HELP = {
  * Parse argv into an options bag. Unknown flags are a config error rather than
  * a silent no-op — a typo'd `--kinds` must not read as "check everything".
  *
- * @param {string[]} argv
  * @returns {{ kinds: string[], base: string | null, strict: boolean, json: boolean, cwd: string }}
  */
 export function parseArgs(argv = []) {
@@ -211,7 +208,6 @@ function readRows({ cwd, kind }) {
 /**
  * Assess one kind: inventory → both-directions assertion → attribution.
  *
- * @param {object} params
  * @returns {object} One entry of the report's `kinds` array.
  */
 function assessKind({ kind, cwd, quality, strict, changeSet }) {
@@ -245,8 +241,6 @@ function assessKind({ kind, cwd, quality, strict, changeSet }) {
 }
 
 /**
- * Run the whole assessment and return a report plus its exit code.
- *
  * @param {{ argv?: string[] }} [params]
  * @returns {{ report: object, exitCode: number }}
  */
@@ -283,12 +277,6 @@ export function runScopeCheck({ argv = [] } = {}) {
   return { report, exitCode: fatalCount > 0 ? EXIT_DIVERGED : EXIT_PASS };
 }
 
-/**
- * Render one kind's findings as indented text lines.
- *
- * @param {object} entry
- * @returns {string[]}
- */
 function renderKind(entry) {
   if (entry.skipped) return [`  - ${entry.kind}: skipped (${entry.reason})`];
   const head =
@@ -304,12 +292,6 @@ function renderKind(entry) {
   return lines;
 }
 
-/**
- * Render the whole report as text.
- *
- * @param {object} report
- * @returns {string}
- */
 export function formatReport(report) {
   const mode = report.strict ? 'strict' : 'attributed';
   const lines = [
@@ -332,7 +314,7 @@ export function formatReport(report) {
 /**
  * CLI entry point. Returns its exit code rather than calling `process.exit()`,
  * so `runAsCli`'s `propagateExitCode` path settles it through `flushStdio` and
- * an unbounded report is not truncated at a pipe boundary (Story #4783).
+ * an unbounded report is not truncated at a pipe boundary.
  *
  * @returns {Promise<number>}
  */

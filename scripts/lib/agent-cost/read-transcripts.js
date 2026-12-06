@@ -1,6 +1,6 @@
 /**
  * Read Claude Code session transcripts into one cost row per session and per
- * spawned subagent (Story #5607).
+ * spawned subagent.
  *
  * Claude Code writes `<projectDir>/<sessionId>.jsonl` for each top-level
  * session and `<projectDir>/<sessionId>/subagents/agent-<id>.jsonl` (plus a
@@ -52,7 +52,6 @@ const SYNTHETIC_MODEL = '<synthetic>';
  * Most frequent value; ties go to the first-seen value.
  *
  * @param {Array<string|null|undefined>} values
- * @returns {string|null}
  */
 function mostFrequent(values) {
   const counts = new Map();
@@ -73,16 +72,12 @@ function mostFrequent(values) {
 
 /**
  * @param {Array<string|null|undefined>} values
- * @returns {string[]} distinct non-null values in first-seen order
  */
 function distinct(values) {
   return [...new Set(values.filter((v) => v != null))];
 }
 
 /**
- * Parse a JSONL file into records, counting lines that are not JSON.
- *
- * @param {string} text
  * @returns {{ records: object[], skippedLines: number }}
  */
 function parseJsonl(text) {
@@ -101,13 +96,6 @@ function parseJsonl(text) {
   return { records, skippedLines };
 }
 
-/**
- * Collapse usage-bearing assistant records to one entry per API message,
- * keeping the highest-`apiBlockIndex` record, ordered by first appearance.
- *
- * @param {object[]} records
- * @returns {object[]} the kept records
- */
 function dedupeMessages(records) {
   const byId = new Map();
   records.forEach((record, index) => {
@@ -129,7 +117,6 @@ function dedupeMessages(records) {
 }
 
 /**
- * @param {object} usage
  * @returns {{ input: number, cacheCreation: number, cacheRead: number,
  *   output: number, thinking: number }}
  */
@@ -147,7 +134,6 @@ function usageTokens(usage) {
  * Count adjacent-message effort changes and the cache-creation tokens spent
  * from the first change onward (the cache rebuild a mid-session raise costs).
  *
- * @param {object[]} messages deduped records in order
  * @returns {{ effortChanges: number, cacheCreationAfterFirstEffortChange: number }}
  */
 function effortChurn(messages) {
@@ -170,7 +156,6 @@ function effortChurn(messages) {
 }
 
 /**
- * @param {object[]} records
  * @returns {{ startedAt: string|null, endedAt: string|null, wallMs: number|null }}
  */
 function timeSpan(records) {
@@ -190,10 +175,6 @@ function timeSpan(records) {
   };
 }
 
-/**
- * @param {string|null} description
- * @returns {number|null}
- */
 function storyIdFrom(description) {
   if (typeof description !== 'string') return null;
   const match = STORY_ID.exec(description);
@@ -201,9 +182,6 @@ function storyIdFrom(description) {
 }
 
 /**
- * Build one cost row from a transcript's parsed records.
- *
- * @param {object[]} records
  * @param {{ sessionId: string, agentId: string|null, agentType: string,
  *   description: string|null }} identity
  * @returns {CostRow}
@@ -249,7 +227,6 @@ function buildRow(records, identity) {
 
 /**
  * @param {typeof fs} fsLike
- * @param {string} metaPath
  * @returns {{ agentType?: string, description?: string }}
  */
 function readMeta(fsLike, metaPath) {
@@ -265,8 +242,6 @@ function readMeta(fsLike, metaPath) {
  * A file last modified before `sinceMs` cannot hold a record after it.
  *
  * @param {typeof fs} fsLike
- * @param {string} file
- * @param {number|null} sinceMs
  */
 function staleBefore(fsLike, file, sinceMs) {
   if (sinceMs == null) return false;
@@ -275,8 +250,6 @@ function staleBefore(fsLike, file, sinceMs) {
 
 /**
  * @param {typeof fs} fsLike
- * @param {string} file
- * @param {object} identity
  * @param {{ rows: CostRow[], skippedLines: number }} acc
  */
 function readOne(fsLike, file, identity, acc) {
@@ -289,9 +262,6 @@ function readOne(fsLike, file, identity, acc) {
 
 /**
  * @param {typeof fs} fsLike
- * @param {string} projectDir
- * @param {string} sessionId
- * @param {number|null} sinceMs
  * @param {{ rows: CostRow[], skippedLines: number }} acc
  */
 function readSubagents(fsLike, projectDir, sessionId, sinceMs, acc) {
@@ -323,9 +293,6 @@ function readSubagents(fsLike, projectDir, sessionId, sinceMs, acc) {
 }
 
 /**
- * Read every session and subagent transcript under one projects directory.
- *
- * @param {string} projectDir
  * @param {{ fs?: typeof fs, sinceMs?: number|null }} [opts]
  * @returns {{ rows: CostRow[], skippedLines: number }}
  */
