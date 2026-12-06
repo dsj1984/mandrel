@@ -367,14 +367,14 @@ function renderRegion(schema) {
  * Absent markers are inserted after the "## Top-level shape" block's `---`,
  * else above the first `## ` heading, else appended.
  */
-function spliceRegion(original, body) {
+function spliceRegion(original, body, file = DOC_PATH) {
   const beginIdx = original.indexOf(REGION_BEGIN);
   const endIdx = original.indexOf(REGION_END);
 
   if (beginIdx !== -1 && endIdx !== -1) {
     if (endIdx < beginIdx) {
       throw new Error(
-        `Region markers out of order in ${DOC_PATH}: END appears before BEGIN.`,
+        `Region markers out of order in ${file}: END appears before BEGIN.`,
       );
     }
     const before = original.slice(0, beginIdx + REGION_BEGIN.length);
@@ -384,7 +384,7 @@ function spliceRegion(original, body) {
 
   if (beginIdx !== -1 || endIdx !== -1) {
     throw new Error(
-      `Only one region marker present in ${DOC_PATH}. Both must exist or neither.`,
+      `Only one region marker present in ${file}. Both must exist or neither.`,
     );
   }
 
@@ -450,7 +450,7 @@ function buildArtifacts(opts = {}) {
     {
       name: 'configuration.md key table',
       file: docPath,
-      generated: spliceRegion(docOriginal, renderRegion(schema)),
+      generated: spliceRegion(docOriginal, renderRegion(schema), docPath),
       current: docOriginal,
     },
   ];
@@ -463,11 +463,12 @@ async function main(argv = process.argv.slice(2)) {
     args: argv,
     options: {
       check: { type: 'boolean', default: false },
+      doc: { type: 'string', default: DOC_PATH },
     },
     allowPositionals: false,
   });
 
-  const artifacts = buildArtifacts();
+  const artifacts = buildArtifacts({ docPath: path.resolve(values.doc) });
   const stale = artifacts.filter((a) => a.stale);
   const rel = (f) => path.relative(PROJECT_ROOT, f);
 
@@ -516,13 +517,18 @@ export {
 runAsCli(import.meta.url, main, {
   source: 'generate-config-docs',
   usage: {
-    invocation: 'node .agents/scripts/generate-config-docs.js [--check]',
+    invocation:
+      'node .agents/scripts/generate-config-docs.js [--check] [--doc <path>]',
     summary:
       'Regenerate the three .agentrc config artifacts (JSON-Schema mirror, defaults inventory, configuration.md key table) from the runtime AJV schema. Writes only what drifted.',
     flags: [
       [
         '--check',
         'Verify every artifact is current and fail naming the stale ones; write nothing.',
+      ],
+      [
+        '--doc <path>',
+        'Markdown file to check or rewrite in place of .agents/docs/configuration.md; the two JSON artifacts keep their locations.',
       ],
     ],
   },
