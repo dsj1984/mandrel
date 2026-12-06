@@ -11,13 +11,6 @@ import {
   isFullSuiteLockEnabled,
   SUITE_RESERVATION_ENV,
 } from '../full-suite-lock.js';
-import {
-  assertCleanTree,
-  hashCommandConfig,
-  recordPass,
-  shouldSkip,
-  treeFingerprint,
-} from '../validation-evidence.js';
 
 const MISS_REASONS = Object.freeze({
   [ADMISSION_REFUSED_EXIT_CODE]: 'admission refused',
@@ -100,11 +93,6 @@ export async function runPreflightLanes(ctx, checks, requested, runCheck) {
   await settleAll(lanes);
   // A check handed back after the base lane drained still runs, in order.
   await baseLane();
-  checks.forEach((check, i) => {
-    if (findings[i] === null && check.deposit && !check.held) {
-      reconcileDeposit(ctx, check);
-    }
-  });
   return {
     findings: findings.filter(Boolean),
     admitted: admitted.sort((a, b) => a - b).map((i) => checks[i].key),
@@ -171,27 +159,4 @@ function exitMiss(out) {
   return {
     miss: `${MISS_REASONS[out] ?? 'not admitted without a wait'} (exit ${out})`,
   };
-}
-
-function reconcileDeposit(ctx, check) {
-  const configHash = hashCommandConfig({ ...check.deposit, cwd: ctx.cwd });
-  const opts = { cwd: ctx.evidenceCwd, standalone: true };
-  const key = { storyId: ctx.storyId, gateName: check.key, configHash };
-  try {
-    assertCleanTree(ctx.cwd, ctx.git);
-    if (shouldSkip({ ...key, currentSha: ctx.head }, opts).skip) return;
-    recordPass(
-      {
-        ...key,
-        sha: ctx.head,
-        inputFingerprint: treeFingerprint(ctx.cwd, ctx.git),
-      },
-      opts,
-    );
-  } catch (err) {
-    ctx.progress(
-      'preflight',
-      `⚠️ ${check.key} deposit not re-recorded: ${err?.message ?? err}`,
-    );
-  }
 }
