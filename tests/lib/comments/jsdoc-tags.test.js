@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import {
+  isTrivialType,
+  resolveJsdoc,
+} from '../../../.agents/scripts/lib/comments/jsdoc-tags.js';
+
+const block = (...lines) =>
+  ['/**', ...lines.map((l) => (l ? ` * ${l}` : ' *')), ' */'].join('\n');
+
+describe('isTrivialType', () => {
+  it('treats primitives, void and built-ins as trivial', () => {
+    for (const type of [
+      'string',
+      'void',
+      'any',
+      '*',
+      'number[]',
+      'Promise<void>',
+      'string|null',
+      '?boolean',
+      '...string',
+      'string=',
+      '(string|number)',
+    ]) {
+      assert.equal(isTrivialType(type), true, type);
+    }
+  });
+
+  it('treats shapes, generics, typedef references and functions as informative', () => {
+    for (const type of [
+      '{ id: number }',
+      'Map<string, number>',
+      'UserRecord',
+      "'a' | 'b'",
+      'string|UserRecord',
+      'Promise<UserRecord>',
+      '(err: Error) => void',
+      "import('./x.js').Thing",
+    ]) {
+      assert.equal(isTrivialType(type), false, type);
+    }
+  });
+});
+
+describe('resolveJsdoc', () => {
+  it('ignores non-JSDoc comments and blocks with nothing to preserve', () => {
+    assert.equal(resolveJsdoc('// plain', 'delete'), undefined);
+    assert.equal(resolveJsdoc('/* block */', 'delete'), undefined);
+    assert.equal(
+      resolveJsdoc(
+        block('Adds.', '@param {string} name', '@returns {void}'),
+        'delete',
+      ),
+      undefined,
+    );
+  });
+
+  it('on delete keeps only the tags whose type carries information', () => {
+    const original = block(
+      'Restates the function name.',
+      '',
+      '@param {string} name',
+      '@param {{ id: number, tags: string[] }} opts',
+      '@param {UserRecord} user the user',
+      '@template T',
+      '@returns {Promise<Map<string, T>>}',
+      '@throws {Error} when missing',
+    );
+    assert.equal(
+      resolveJsdoc(original, 'delete'),
+      block(
+        '@param {{ id: number, tags: string[] }} opts',
+        '@param {UserRecord} user the user',
+        '@template T',
+        '@returns {Promise<Map<string, T>>}',
+      ),
+    );
+  });
+
+  it('always keeps typedef, property and every @type', () => {
+    const typedef = block(
+      '@typedef {object} Row',
+      '@property {string} id',
+      '@property {number} n',
+    );
+    assert.equal(resolveJsdoc(typedef, 'delete'), typedef);
+    assert.equal(
+      resolveJsdoc(block('Obvious.', '@type {string}'), 'delete'),
+      block('@type {string}'),
+    );
+  });
+
+  it('keeps a multi-line object-shape tag whole', () => {
+    const original = block(
+      'Noise.',
+      '@param {{',
+      '  a: number,',
+      '  b: string,',
+      '}} shape',
+    );
+    assert.equal(
+      resolveJsdoc(original, 'delete'),
+      block('@param {{', '  a: number,', '  b: string,', '}} shape'),
+    );
+  });
+
+  it('keeps an inline @type cast, and lets a trivial inline tag go', () => {
+    const cast = '/** @type {HTMLElement} */';
+    assert.equal(resolveJsdoc(cast, 'delete'), cast);
+    assert.equal(resolveJsdoc('/** @returns {void} */', 'delete'), undefined);
+  });
+
+  it('on trim restores forced tags the trimmed text dropped', () => {
+    const original = block(
+      'History nobody needs. The live reason.',
+      '',
+      '@param {string} name',
+      '@param {UserRecord} user',
+      '@returns {void}',
+    );
+    const trimmed = block('The live reason.', '', '@param {string} name');
+    assert.equal(
+      resolveJsdoc(original, 'trim', trimmed),
+      block(
+        'The live reason.',
+        '',
+        '@param {string} name',
+        '@param {UserRecord} user',
+      ),
+    );
+  });
+
+  it('on trim puts the informative type back on a tag stripped of it', () => {
+    const original = block('Why.', '@param {UserRecord} user the owner');
+    const trimmed = block('Why.', '@param user the owner');
+    assert.equal(resolveJsdoc(original, 'trim', trimmed), original);
+  });
+
+  it('on trim to a single line rebuilds the block around the forced tags', () => {
+    const original = block('Old story. Live reason.', '@type {Config}');
+    assert.equal(
+      resolveJsdoc(original, 'trim', '/** Live reason. */'),
+      block('Live reason.', '', '@type {Config}'),
+    );
+  });
+});

@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "comment-verdict.schema.json",
+  "title": "Comment verdict file",
+  "description": "One classifier or skeptic pass over one /clean-code-comments batch: exactly one verdict per comment id in the batch.",
+  "type": "object",
+  "required": ["batch", "pass", "verdicts"],
+  "additionalProperties": false,
+  "properties": {
+    "batch": { "type": "string", "pattern": "^batch-\\d{4,}$" },
+    "pass": { "enum": ["classify", "skeptic"] },
+    "verdicts": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/verdict" }
+    }
+  },
+  "definitions": {
+    "verdict": {
+      "type": "object",
+      "required": ["id", "category", "action", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "category": {
+          "enum": [
+            "valuable",
+            "tautology",
+            "excuse",
+            "stale",
+            "decision-record",
+            "frivolous"
+          ]
+        },
+        "action": { "enum": ["keep", "trim", "delete"] },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The trimmed comment. Required with trim, forbidden otherwise; it may only remove words from the original."
+        },
+        "reason": { "type": "string", "minLength": 1 },
+        "excuse": {
+          "type": "object",
+          "required": ["rootCause", "location"],
+          "additionalProperties": false,
+          "properties": {
+            "rootCause": { "type": "string", "minLength": 1 },
+            "location": { "type": "string", "minLength": 1 }
+          }
+        },
+        "decision": {
+          "type": "object",
+          "required": ["title", "significant"],
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "string", "minLength": 1 },
+            "significant": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}
