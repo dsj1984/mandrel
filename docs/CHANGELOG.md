@@ -15,6 +15,32 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.137.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.136.0...mandrel-v2.137.0) (2026-12-06)
+
+
+### Added
+
+* /audit-agent-text lens: find agent-facing prose that should be a check, a pointer, or gone ([#6304](https://github.com/dsj1984/mandrel/issues/6304)) ([#6310](https://github.com/dsj1984/mandrel/issues/6310)) ([b92044a](https://github.com/dsj1984/mandrel/commit/b92044ab5651351cff38266d6df525d70ba3479d))
+* add /clean-code-comments: a scoped, mechanically verified comment audit that deletes, trims, files issues and records ADRs ([#6303](https://github.com/dsj1984/mandrel/issues/6303)) ([#6323](https://github.com/dsj1984/mandrel/issues/6323)) ([4c50573](https://github.com/dsj1984/mandrel/commit/4c505739959330794228d0a919c783da7696b635))
+* claude Code commands carry a short description so the payload fits the skill-listing budget ([#6288](https://github.com/dsj1984/mandrel/issues/6288)) ([#6289](https://github.com/dsj1984/mandrel/issues/6289)) ([c0ec815](https://github.com/dsj1984/mandrel/commit/c0ec8150a10a85358c8d034f3a48eef3355be344))
+
+
+### Fixed
+
+* audit-to-stories: read an issue carrying only a close reason as closed ([#6299](https://github.com/dsj1984/mandrel/issues/6299)) ([#6318](https://github.com/dsj1984/mandrel/issues/6318)) ([9d7b090](https://github.com/dsj1984/mandrel/commit/9d7b0908d0ee4be2c71b6fb55650f8f503b5b757))
+* page the PR-files and merged-PR reads that silently truncate at 100 rows ([#6295](https://github.com/dsj1984/mandrel/issues/6295)) ([#6321](https://github.com/dsj1984/mandrel/issues/6321)) ([e7b83f8](https://github.com/dsj1984/mandrel/commit/e7b83f839d3be732d0245097e226d9ce8cc525bb))
+* runtime-dep preflight separates 0.x minors so a ^0.x range no longer admits any 0.y version ([#6301](https://github.com/dsj1984/mandrel/issues/6301)) ([#6320](https://github.com/dsj1984/mandrel/issues/6320)) ([f603f11](https://github.com/dsj1984/mandrel/commit/f603f11abb41e39107423f1fd335cdf163659add))
+* surface config and comment read failures instead of reading them as "no config" / "no comments" ([#6296](https://github.com/dsj1984/mandrel/issues/6296)) ([#6311](https://github.com/dsj1984/mandrel/issues/6311)) ([c21a940](https://github.com/dsj1984/mandrel/commit/c21a940acf1deb1e576a85232d966655900bfcaf))
+* validation-evidence deposits survive concurrent writers, so the preflight no longer re-records lost ones ([#6300](https://github.com/dsj1984/mandrel/issues/6300)) ([#6319](https://github.com/dsj1984/mandrel/issues/6319)) ([a940f61](https://github.com/dsj1984/mandrel/commit/a940f6118b7957f5430a251118108b99380a9387))
+
+
+### Changed
+
+* classifyGithubError recognises a gh subprocess timeout by class identity, not by its name string ([#6302](https://github.com/dsj1984/mandrel/issues/6302)) ([#6322](https://github.com/dsj1984/mandrel/issues/6322)) ([eda5c99](https://github.com/dsj1984/mandrel/commit/eda5c99f9b03ab4fd6627d5c95c476d37dfb45ba))
+* collapse hand-copied constants and helpers in shipped scripts to one definition ([#6293](https://github.com/dsj1984/mandrel/issues/6293)) ([#6314](https://github.com/dsj1984/mandrel/issues/6314)) ([b946dc9](https://github.com/dsj1984/mandrel/commit/b946dc9da703ecbdca428cbbcaa8e640804de162))
+* remove legacy fallbacks that only test doubles and old fixtures still exercise ([#6292](https://github.com/dsj1984/mandrel/issues/6292)) ([#6313](https://github.com/dsj1984/mandrel/issues/6313)) ([cf87a00](https://github.com/dsj1984/mandrel/commit/cf87a00c9dabef336c27e7d63c3138ced11f7044))
+* remove vestigial fields and dead parameters kept for shape compatibility ([#6291](https://github.com/dsj1984/mandrel/issues/6291)) ([#6315](https://github.com/dsj1984/mandrel/issues/6315)) ([88180bb](https://github.com/dsj1984/mandrel/commit/88180bb2a1ea7c86321738e35b24ee4b33f11515))
+
 ## [2.136.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.135.0...mandrel-v2.136.0) (2026-12-04)
 
 
