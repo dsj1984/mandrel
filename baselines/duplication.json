@@ -101,8 +101,8 @@
     {
       "path": ".agents/scripts/lib/baselines/reader.js",
       "duplicatedLines": 32,
-      "totalLines": 285,
-      "percentage": 11.23
+      "totalLines": 257,
+      "percentage": 12.45
     },
     {
       "path": ".agents/scripts/lib/bootstrap/gh-list.js",
@@ -155,8 +155,8 @@
     {
       "path": ".agents/scripts/lib/onboard/init-tail.js",
       "duplicatedLines": 11,
-      "totalLines": 145,
-      "percentage": 7.59
+      "totalLines": 133,
+      "percentage": 8.27
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-container.js",
@@ -167,8 +167,8 @@
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
       "duplicatedLines": 32,
-      "totalLines": 487,
-      "percentage": 6.57
+      "totalLines": 451,
+      "percentage": 7.1
     },
     {
       "path": ".agents/scripts/lib/orchestration/merge-queue.js",
@@ -263,8 +263,8 @@
     {
       "path": ".agents/scripts/providers/github/search-query.js",
       "duplicatedLines": 10,
-      "totalLines": 50,
-      "percentage": 20
+      "totalLines": 39,
+      "percentage": 25.64
     },
     {
       "path": ".agents/scripts/providers/github/sub-issue-add.js",
@@ -329,8 +329,8 @@
     {
       "path": "scripts/check-action-pinning.js",
       "duplicatedLines": 9,
-      "totalLines": 256,
-      "percentage": 3.52
+      "totalLines": 200,
+      "percentage": 4.5
     },
     {
       "path": "scripts/check-baseline-scope.js",
@@ -359,8 +359,8 @@
     {
       "path": "scripts/lib/test-isolate/runner.js",
       "duplicatedLines": 40,
-      "totalLines": 483,
-      "percentage": 8.28
+      "totalLines": 450,
+      "percentage": 8.89
     },
     {
       "path": "scripts/post-structured-comment.js",
@@ -371,8 +371,8 @@
     {
       "path": "scripts/prune-baseline-orphans.js",
       "duplicatedLines": 25,
-      "totalLines": 177,
-      "percentage": 14.12
+      "totalLines": 159,
+      "percentage": 15.72
     }
   ]
 }
