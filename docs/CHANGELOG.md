@@ -15,6 +15,14 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.138.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.137.0...mandrel-v2.138.0) (2026-12-08)
+
+
+### Added
+
+* /audit-agent-text classifies obsolete scaffolds as a seventh Dimension (refs [#6326](https://github.com/dsj1984/mandrel/issues/6326)) ([#6327](https://github.com/dsj1984/mandrel/issues/6327)) ([f5c4bf9](https://github.com/dsj1984/mandrel/commit/f5c4bf9ce86b715e9cd3f0b8e764311c32619922))
+* role prompts state outcomes instead of rituals: no scripted reasoning, the worker guard blocks a commit off the Story branch, and the friction recorder is named ([#6325](https://github.com/dsj1984/mandrel/issues/6325)) ([#6329](https://github.com/dsj1984/mandrel/issues/6329)) ([bb9b30b](https://github.com/dsj1984/mandrel/commit/bb9b30b6415ae0cf396796f7baa0821c1a7fe1dd))
+
 ## [2.137.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.136.0...mandrel-v2.137.0) (2026-12-06)
 
 
