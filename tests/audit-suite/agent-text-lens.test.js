@@ -35,9 +35,10 @@ const DIMENSIONS = [
   'Enforceable',
   'Duplicate',
   'Unreachable',
+  'Obsolete Scaffold',
   'Verbose',
 ];
-const CLASSES = [...DIMENSIONS.slice(0, 5), 'Judgment'];
+const CLASSES = [...DIMENSIONS.slice(0, 6), 'Judgment'];
 
 test('audit-rules.json registers the lens as a cumulative gate1/gate3 lens with no target', () => {
   const entry = rules.audits[LENS];
@@ -115,8 +116,10 @@ test('lens: the Text Inventory comes before any finding and names its columns an
   assert.ok(template.indexOf('\n## Detailed Findings\n') > inventory);
 });
 
-test('lens: names six classes with their evidence and six Dimension values', () => {
+test('lens: names seven classes with their evidence and seven Dimension values', () => {
+  assert.equal(DIMENSIONS.length, 7);
   assert.ok(lens.includes(`\`${DIMENSIONS.join(' | ')}\``));
+  assert.ok(lens.includes(`- **Dimension:** [${DIMENSIONS.join(' | ')}]`));
   const step = lens.slice(
     lens.indexOf('## Step 1: Classify every claim'),
     lens.indexOf('## Step 2'),
@@ -125,7 +128,7 @@ test('lens: names six classes with their evidence and six Dimension values', () 
     assert.ok(step.includes(`\n- **${name}:** `), `no class ${name}`);
   }
   const evidenced = step.match(/Evidence:\s/g) ?? [];
-  assert.equal(evidenced.length, 4);
+  assert.equal(evidenced.length, 5);
   assertDocMentions(
     step,
     /zero opens over a stated window of at least 200 sessions/,
@@ -134,6 +137,45 @@ test('lens: names six classes with their evidence and six Dimension values', () 
   assertDocMentions(
     lens,
     /cannot be produced is classed `Judgment`, never guessed/,
+  );
+});
+
+test('lens: the Obsolete Scaffold class names five shapes with verdicts and its exemptions', () => {
+  const step = lens.slice(
+    lens.indexOf('\n- **Obsolete Scaffold:** '),
+    lens.indexOf('\n- **Judgment:** '),
+  );
+  assert.equal((step.match(/Evidence:\s/g) ?? []).length, 1);
+  for (const [shape, verdict] of [
+    ['Verification ritual', /`Delete`\.$/],
+    ['Emphasis booster', /`Trim`: the token goes, the rule stays\.$/],
+    ['Scripted reasoning', /`Delete`, or `Trim` to the outcome\.$/],
+    ['Needless order', /`Trim` to the goal and completion criterion\.$/],
+    ['Unexplained delegation', /`Trim` to when it is worthwhile\.$/],
+  ]) {
+    const start = step.indexOf(`\n  - *${shape}* — `);
+    assert.ok(start >= 0, `no shape ${shape}`);
+    const end = step.indexOf('\n  - *', start + 1);
+    const body = step
+      .slice(start, end > 0 ? end : step.indexOf('\n\n', start))
+      .replace(/\s+/g, ' ')
+      .trim();
+    assert.match(body, verdict, `${shape} has no verdict`);
+  }
+  const exempt = step.slice(step.indexOf('\n  Exempt: '));
+  for (const exemption of [
+    /an approval or HITL stop/,
+    /a security MUST or a rules-file normative keyword/,
+    /a required report field/,
+    /order a script consumes or whose skipping is destructive/,
+    /a stated context-cost, isolation or parallelism reason, or a guard hook on its role file/,
+  ]) {
+    assertDocMentions(exempt, exemption);
+  }
+  assertDocMentions(lens, /A `Trim` only removes words/);
+  assertDocMentions(
+    lens,
+    /`always` or `invoked` `Obsolete Scaffold` text, never `High` alone/,
   );
 });
 
@@ -195,8 +237,8 @@ test('lens: defers to its five sibling lenses in code spans, with no relative li
   assert.ok(!boundaries.includes(']('));
 });
 
-test('lens: the body stays within its own 9,000-byte bar', () => {
-  assert.ok(Buffer.byteLength(lens) <= 9000);
+test('lens: the body stays within its own 10,000-byte bar', () => {
+  assert.ok(Buffer.byteLength(lens) <= 10000);
 });
 
 test('a report in the lens template parses with its findings attributed to the lens', () => {
