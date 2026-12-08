@@ -90,12 +90,22 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     assert.match(imported, /secret/i);
   });
 
-  test('creates AND verifies its branch before committing', () => {
+  test('creates its branch and states the commit rule once, guard-enforced', () => {
     const { body } = bootContext('story-worker.md');
     assert.match(body, /story-init\.js/);
-    assert.match(body, /branch --show-current/);
-    assert.match(body, /story-<storyId>/);
-    assert.match(body, /before .*commit/i);
+    assert.match(
+      body,
+      /Commit only on `story-<storyId>` in `workCwd`\. The guard denies a commit\s+on any other branch of this repository/,
+    );
+    assert.doesNotMatch(body, /branch --show-current/);
+    assert.doesNotMatch(body, /Verify branch before every commit/);
+    assert.equal(body.match(/commit only on/gi).length, 1);
+  });
+
+  test('names the friction recorder for a workable environment failure', () => {
+    const { body } = bootContext('story-worker.md');
+    assert.match(body, /diagnose-friction\.js --story <storyId> --cmd/);
+    assert.match(body, /not a blocked path/);
   });
 
   test('carries the full close gate list', () => {

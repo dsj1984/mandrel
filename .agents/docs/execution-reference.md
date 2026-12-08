@@ -58,14 +58,13 @@ names that belief and removes it before anything else is tried.
    [`deliver-story-reference.md`](../workflows/helpers/deliver-story-reference.md)
    are unchanged — they bound total iterations; this step defines what the
    Re-Plan inside them does.
-2. **State the premise** in one sentence — the belief both fixes assumed to
-   be true.
+2. **Identify the premise** — the belief both fixes assumed to be true.
 3. **Enumerate what holds it** — each file, config, ref, process, or actor
    whose state the premise depends on — and verify each with a read or a
    command, never from recall. Name the one that actually owns the
    imbalance.
 4. **Remove or falsify before the next fix.** Change the owner, or prove the
-   premise false and write the replacement premise. No further fix attempt
+   premise false and adopt the replacement premise. No further fix attempt
    until this is done.
 5. **Unverifiable premise = blocker.** If the premise cannot be checked,
    yield per [§ 1.J](../instructions.md) (`agent::blocked`) rather than

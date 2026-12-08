@@ -6,8 +6,8 @@
  * reason. Reviewer roles (`acceptance-critic`, `auditor`, any unlisted role)
  * may only write under the project's tempRoot (or a `.worktrees/<name>/`
  * checkout's) and run no Bash mutation class; `story-worker` writes freely
- * but may not bypass hooks, rewrite history, or run the close tail. A
- * deny-list, not a sandbox.
+ * but may not bypass hooks, rewrite history, run the close tail, or commit
+ * to this project off a `story-<id>` branch. A deny-list, not a sandbox.
  */
 
 import fs from 'node:fs';
@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
+import { gitSpawn } from './lib/git-utils.js';
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
@@ -224,6 +225,69 @@ function workerGitRule(args) {
   return null;
 }
 
+/**
+ * Directory a git call runs in: each `-C` applied in turn to the running
+ * directory, as git does. Null when unknown.
+ */
+function gitDir(args, dir) {
+  let at = dir;
+  for (
+    let i = 0;
+    args[i]?.startsWith('-');
+    i += GIT_VALUE_OPTIONS.has(args[i]) ? 2 : 1
+  ) {
+    if (args[i] !== '-C') continue;
+    const to = args[i + 1] ?? '';
+    at = path.isAbsolute(to) ? to : at && path.resolve(at, to);
+  }
+  return at;
+}
+
+/** @returns {string[] | null} rev-parse output lines; null when git fails */
+function revParse(dir, ...args) {
+  try {
+    const res = gitSpawn(
+      dir,
+      'rev-parse',
+      '--path-format=absolute',
+      '--git-common-dir',
+      ...args,
+    );
+    return res.status === 0 ? res.stdout.split(/\r?\n/) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Git prints a path as typed, so a Windows 8.3 short name must resolve. */
+function sameDir(a, b) {
+  try {
+    return fs.realpathSync.native(a) === fs.realpathSync.native(b);
+  } catch {
+    return false;
+  }
+}
+
+/** Branch checked out at `at` when that is this project's repository. */
+function projectBranch(at, projectDir) {
+  const here = at && projectDir && revParse(at, '--abbrev-ref', 'HEAD');
+  const home = here && revParse(projectDir);
+  return home && sameDir(here[0], home[0]) ? here[1] : null;
+}
+
+/**
+ * Denies a commit in this project's repository off a `story-<id>` branch.
+ * Any directory the probe cannot place in this project is allowed.
+ *
+ * @param {{ dir: string | null, projectDir?: string }} ctx
+ */
+function commitBranchRule(args, { dir, projectDir }) {
+  if (gitCommand(args)[0] !== 'commit') return null;
+  const branch = projectBranch(gitDir(args, dir), projectDir);
+  if (!branch || /^story-\d+$/.test(branch)) return null;
+  return `git commit on '${branch}', not a story-<id> branch`;
+}
+
 /** @param {string[]} words the script name, or `node [flags] <script>` */
 function scriptName(words) {
   if (words[0] !== 'node') return words[0];
@@ -231,9 +295,9 @@ function scriptName(words) {
   return script && path.posix.basename(script.replace(/\\/g, '/'));
 }
 
-function workerRule(words) {
+function workerRule(words, ctx) {
   const [cmd, ...args] = words;
-  if (cmd === 'git') return workerGitRule(args);
+  if (cmd === 'git') return workerGitRule(args) ?? commitBranchRule(args, ctx);
   if (
     cmd === 'gh' &&
     args[0] === 'pr' &&
@@ -278,14 +342,27 @@ const REVIEWER_POLICY = {
 };
 
 /**
- * @param {typeof REVIEWER_POLICY} policy
+ * Running directory after a segment: a `cd` moves it, and one whose target
+ * is not a plain path leaves it unknown (null).
  */
-function checkBash(command, policy) {
+function afterCd(dir, [cmd, target, ...more]) {
+  if (cmd !== 'cd') return dir;
+  if (!dir || !target || more.length || /^[-~]|[$*?]/.test(target)) return null;
+  return path.resolve(dir, target);
+}
+
+/**
+ * @param {typeof REVIEWER_POLICY} policy
+ * @param {{ dir: string | null, projectDir?: string }} ctx `dir` follows `cd`
+ */
+function checkBash(command, policy, ctx) {
   if (typeof command !== 'string') deny('Bash command missing');
   const flat = flattenGroups(command);
   for (const segment of flat.split(/\|\||&&|(?<![&>])&(?![&>])|[;|\n]/)) {
-    const rule = policy.bashRule(tokens(segment));
+    const words = tokens(segment);
+    const rule = policy.bashRule(words, ctx);
     if (rule) deny(`${policy.label} class '${rule}'`);
+    ctx.dir = afterCd(ctx.dir, words);
   }
 }
 
@@ -293,9 +370,11 @@ function evaluate(payload, role) {
   const policy = ROLE_POLICIES.get(role) ?? REVIEWER_POLICY;
   const tool = payload?.tool_name;
   const input = payload?.tool_input ?? {};
-  if (tool === 'Bash') return checkBash(input.command, policy);
+  const projectDir = process.env.CLAUDE_PROJECT_DIR || payload?.cwd;
+  if (tool === 'Bash') {
+    return checkBash(input.command, policy, { dir: payload.cwd, projectDir });
+  }
   if (!policy.scopeWrites || !WRITE_TOOLS.has(tool)) return;
-  const projectDir = process.env.CLAUDE_PROJECT_DIR || payload.cwd;
   if (!projectDir) deny('no project directory to scope writes to');
   const { tempRoot } = getPaths(
     resolveConfig({ cwd: projectDir, validate: false }),
