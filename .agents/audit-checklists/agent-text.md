@@ -15,6 +15,7 @@ Self-check your change against this lens's concerns before you ship:
 - [ ] Enforceable
 - [ ] Duplicate
 - [ ] Unreachable
+- [ ] Obsolete Scaffold
 - [ ] Judgment
 - [ ] Security MUSTs.
 - [ ] No new prose.
