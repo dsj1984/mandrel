@@ -15,6 +15,10 @@ const REPO_ROOT = path.resolve(
   '..',
 );
 
+/** An instruction to write the premise out as a step. */
+const SCRIPTED =
+  /in one sentence|\*\*State the premise|\b(?:write|stating)\b[^.]*\bpremise/i;
+
 function read(relPath) {
   return readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
 }
@@ -34,11 +38,12 @@ describe('instructions.md § 1.I', () => {
     /^### /m,
   );
 
-  it('opens Re-Plan by naming and attacking the shared premise', () => {
+  it('opens Re-Plan by identifying and testing the shared premise', () => {
     assert.match(
       spine,
-      /stating in one sentence the premise the failed\s+attempts share, and attack\s+it/,
+      /identifying the premise the failed\s+attempts share and testing\s+it/,
     );
+    assert.doesNotMatch(spine, SCRIPTED);
     assert.ok(
       spine.includes(
         'docs/execution-reference.md#anti-thrashing-attack-the-premise',
@@ -75,6 +80,12 @@ describe('execution-reference premise procedure', () => {
     assert.match(proc, /held, falsified, or\s+unverifiable/);
     assert.match(proc, /\*\*Worked example\.\*\*/);
   });
+
+  it('identifies and adopts a premise, never writing one out', () => {
+    assert.match(proc, /2\. \*\*Identify the premise\*\* —/);
+    assert.match(proc, /adopt the replacement premise/);
+    assert.doesNotMatch(proc, SCRIPTED);
+  });
 });
 
 describe('role-agent shared prefix', () => {
@@ -89,9 +100,10 @@ describe('role-agent shared prefix', () => {
       const prefix = read(`${dir}/${role}`).split('<!-- role-delta:')[0];
       assert.match(
         prefix,
-        /write in one sentence the premise the failed\s+fixes share, then verify it with a read or command or remove it\./,
+        /identify the premise the failed\s+fixes\s+share\s+and verify it with a read or command, or remove it\./,
         role,
       );
+      assert.doesNotMatch(prefix, SCRIPTED, role);
     }
   });
 });

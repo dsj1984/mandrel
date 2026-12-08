@@ -11,6 +11,7 @@ import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+import { makeGitRepo, runGit } from '../fixtures/git-fixture.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GUARD = path.resolve(
@@ -235,6 +236,146 @@ describe('story-worker policy', { concurrency: true }, () => {
     for (const target of [path.join(project, 'src', 'index.js'), '/w/a.js']) {
       const result = worker(write(target, 'Edit'));
       assert.equal(result.status, 0, result.stderr);
+    }
+  });
+});
+
+describe('story-worker commits stay on the Story branch', {
+  concurrency: true,
+}, () => {
+  const CENSUS = path.resolve(__dirname, '..', 'fixtures', 'spawn-census.cjs');
+  const COMMIT = 'git commit -m "feat: x (refs #12)"';
+  let repo;
+  let storyTree;
+  let detachedTree;
+  let storyRepo;
+  let other;
+  let plain;
+
+  before(() => {
+    repo = makeGitRepo({ prefix: 'guard-repo-' });
+    plain = makeTempDir('guard-plain-');
+    storyTree = path.join(plain, 'story-tree');
+    detachedTree = path.join(plain, 'detached-tree');
+    runGit(repo, 'worktree', 'add', '-q', '-b', 'story-12', storyTree);
+    runGit(repo, 'worktree', 'add', '-q', '--detach', detachedTree);
+    storyRepo = makeGitRepo({ prefix: 'guard-story-' });
+    runGit(storyRepo, 'checkout', '-q', '-b', 'story-12');
+    other = makeGitRepo({ prefix: 'guard-other-' });
+  });
+
+  /** Runs the guard as a worker of `projectDir`; `git` counts its git spawns. */
+  function commitGuard(command, cwd, projectDir = repo) {
+    const out = path.join(makeTempDir('guard-census-'), 'census.json');
+    const { SPAWN_CENSUS_ROOT: _root, ...env } = process.env;
+    const result = spawnSync(
+      process.execPath,
+      ['--require', CENSUS, GUARD, '--role', 'story-worker'],
+      {
+        input: JSON.stringify({
+          tool_name: 'Bash',
+          cwd,
+          tool_input: { command },
+        }),
+        encoding: 'utf8',
+        env: { ...env, CLAUDE_PROJECT_DIR: projectDir, SPAWN_CENSUS_OUT: out },
+      },
+    );
+    const git = fs.existsSync(out)
+      ? JSON.parse(fs.readFileSync(out, 'utf8')).totals.git
+      : 0;
+    return { ...result, git };
+  }
+
+  function assertOffBranch(result, branch) {
+    assertDenied(
+      result,
+      new RegExp(
+        `forbidden class 'git commit on '${branch}', not a story-<id> branch'`,
+      ),
+      'story-worker',
+    );
+  }
+
+  it('denies a commit on main, naming the branch', () => {
+    assertOffBranch(commitGuard(COMMIT, repo), 'main');
+    assertOffBranch(commitGuard(`git add -A && ${COMMIT}`, repo), 'main');
+  });
+
+  it('denies a commit on a detached HEAD', () => {
+    assertOffBranch(commitGuard(COMMIT, detachedTree), 'HEAD');
+  });
+
+  it('reads the directory from git -C, each applied in turn', () => {
+    assertOffBranch(
+      commitGuard(`git -C ${repo} commit -m x`, storyTree),
+      'main',
+    );
+    assertOffBranch(
+      commitGuard(`git -C ${storyTree} -C ../detached-tree commit -m x`, repo),
+      'HEAD',
+    );
+    assertOffBranch(
+      commitGuard(`cd $ELSEWHERE && git -C ${repo} commit -m x`, storyTree),
+      'main',
+    );
+    const allowed = commitGuard(`git -C ${storyTree} commit -m x`, repo);
+    assert.equal(allowed.status, 0, allowed.stderr);
+  });
+
+  it('follows an earlier cd segment', () => {
+    assertOffBranch(commitGuard(`cd ${repo} && ${COMMIT}`, storyTree), 'main');
+    assertOffBranch(
+      commitGuard(`cd ${plain}; cd detached-tree && ${COMMIT}`, storyTree),
+      'HEAD',
+    );
+    const allowed = commitGuard(`cd ${storyTree} && ${COMMIT}`, repo);
+    assert.equal(allowed.status, 0, allowed.stderr);
+  });
+
+  it('allows a commit on story-<n> in a linked worktree and a main checkout', () => {
+    for (const [cwd, projectDir] of [
+      [storyTree, repo],
+      [storyRepo, storyRepo],
+    ]) {
+      const result = commitGuard(COMMIT, cwd, projectDir);
+      assert.equal(result.status, 0, result.stderr);
+      assert.ok(result.git > 0, 'the commit segment is probed');
+    }
+  });
+
+  it('allows a commit it cannot place in this project', () => {
+    for (const [command, cwd] of [
+      [COMMIT, other],
+      [COMMIT, plain],
+      [COMMIT, path.join(plain, 'missing')],
+      [`cd "$WORK" && ${COMMIT}`, repo],
+      [`cd $(mktemp -d) && ${COMMIT}`, repo],
+      [`cd ~/elsewhere && ${COMMIT}`, repo],
+      [`cd && ${COMMIT}`, repo],
+      [`git -C $WORK commit -m x`, repo],
+      [COMMIT, undefined],
+    ]) {
+      const result = commitGuard(command, cwd);
+      assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+    }
+  });
+
+  it('allows the commit when the git probe fails', () => {
+    const result = commitGuard(COMMIT, repo, path.join(plain, 'missing'));
+    assert.equal(result.status, 0, result.stderr);
+  });
+
+  it('runs no git probe without a commit segment', () => {
+    for (const command of [
+      'git add -A',
+      'git status && git push origin main',
+      `cd ${repo} && git log -1`,
+      'echo commit',
+    ]) {
+      const result = commitGuard(command, repo);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.git, 0, command);
     }
   });
 });

@@ -1,14 +1,14 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-06T19:51:36.429Z",
+  "generatedAt": "2026-12-08T19:56:02.343Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
-      "totalBytes": 16548,
+      "totalBytes": 16536,
       "files": [
         {
           "path": ".agents/instructions.md",
-          "bytes": 7964
+          "bytes": 7952
         },
         {
           "path": ".agents/rules/git-conventions.md",
@@ -46,7 +46,7 @@
       ]
     },
     "workflow": {
-      "totalBytes": 441488,
+      "totalBytes": 441647,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -154,7 +154,7 @@
         },
         {
           "path": ".agents/workflows/clean-code-comments.md",
-          "bytes": 15486
+          "bytes": 15645
         },
         {
           "path": ".agents/workflows/clean-git.md",
@@ -227,28 +227,28 @@
     "files": [
       {
         "path": ".agents/agents/acceptance-critic.md",
-        "bytes": 7862
+        "bytes": 7848
       },
       {
         "path": ".agents/agents/auditor.md",
-        "bytes": 9025
+        "bytes": 9011
       },
       {
         "path": ".agents/agents/comment-classifier.md",
-        "bytes": 6620
+        "bytes": 6606
       },
       {
         "path": ".agents/agents/plan-critic.md",
-        "bytes": 5326
+        "bytes": 5312
       },
       {
         "path": ".agents/agents/story-worker.md",
-        "bytes": 10953
+        "bytes": 11265
       }
     ]
   },
   "workflowClosure": {
-    "reachableTotalBytes": 637436,
+    "reachableTotalBytes": 637660,
     "entryPoints": [
       {
         "path": ".agents/workflows/audit-accessibility.md",
@@ -382,8 +382,8 @@
       },
       {
         "path": ".agents/workflows/clean-code-comments.md",
-        "mandatoryBytes": 15486,
-        "reachableBytes": 517670
+        "mandatoryBytes": 15645,
+        "reachableBytes": 517894
       },
       {
         "path": ".agents/workflows/clean-git.md",
@@ -403,7 +403,7 @@
       {
         "path": ".agents/workflows/git-deliver.md",
         "mandatoryBytes": 7858,
-        "reachableBytes": 411898
+        "reachableBytes": 411963
       },
       {
         "path": ".agents/workflows/helpers/deliver-story.md",
