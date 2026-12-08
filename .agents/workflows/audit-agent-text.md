@@ -16,7 +16,7 @@ evidence can sit anywhere in the tree, so the lens is cumulative.
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
 `{{auditResultsDir}}/audit-agent-text-results.md`. Dimension values:
-`Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Verbose`.
+`Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Obsolete Scaffold | Verbose`.
 Extra finding fields: **Verdict:** (`Delete | Convert | Trim | Relocate`),
 **Conversion:** (the concrete check and where it lives, the surviving pointer,
 or the new home; `none` for a plain delete) and **Bytes:** (`-N B`, suffixed
@@ -120,6 +120,26 @@ quoted in Current State:
 - **Unreachable:** an `orphan` file, or an on-demand file with zero opens over
   a stated window of at least 200 sessions. Verdict `Delete`, or `Relocate`
   when exactly one workflow step needs it.
+- **Obsolete Scaffold:** text scripting how the agent works, patching a gap
+  current models lack; mechanical classes above win. Evidence: the quote,
+  its shape and the grep grounding it.
+  - *Verification ritual* — re-check or re-read own work or a tool result,
+    no failing condition named. Grep: the completion check covering
+    it; with none, `Enforceable`. `Delete`.
+  - *Emphasis booster* — `IMPORTANT`, `CRITICAL`, a `(MUST)` heading suffix,
+    "be extra careful". `Trim`: the token goes, the rule stays.
+  - *Scripted reasoning* — think step by step, or state reasoning before
+    acting. `Delete`, or `Trim` to the outcome.
+  - *Needless order* — numbered steps, none consuming another's output,
+    enforced or an approval. Grep: no consuming step or enforcing script.
+    `Trim` to the goal and completion criterion.
+  - *Unexplained delegation* — a required sub-agent or role; no cost or
+    boundary reason in its section. `Trim` to when it is worthwhile.
+
+  Exempt: an approval or HITL stop; a security MUST or a rules-file
+  normative keyword; a required report field (output, not reasoning); order a script consumes or whose skipping is destructive;
+  delegation with a stated context-cost, isolation or parallelism reason, or
+  a guard hook on its role file.
 - **Judgment:** an irreducible judgment call no check can decide. It produces
   **no finding** unless it is `Verbose` — an always-loaded judgment claim that
   says in a paragraph what a sentence carries, or one that belongs in the
@@ -136,7 +156,8 @@ concisely. Everything else gets a verdict. Two guards:
   on usage or duplication evidence — only `Convert`, and only when the
   proposed check is at least as strong.
 - **No new prose.** A recommendation never proposes new prose: a recurring
-  failure mode becomes a check or nothing.
+  failure mode becomes a check or nothing. A `Trim` only removes words; a
+  kept rule with no stated reason is no finding.
 
 Grade on the core scale by cost and risk:
 
@@ -144,7 +165,8 @@ Grade on the core scale by cost and risk:
   restates (the agent is told something false), or an `Enforceable` claim
   guarding a destructive or security-relevant action.
 - `Medium` — always-loaded `Restates Code`, `Already Enforced` or `Duplicate`
-  text, and any other `Enforceable` claim.
+  text, any other `Enforceable` claim, and `always` or `invoked`
+  `Obsolete Scaffold` text, never `High` alone.
 - `Low` — on-demand and orphan text.
 
 File one finding per (file, class) pair, listing its claims by line — never
@@ -179,7 +201,7 @@ Open-count window: [N sessions over D days | n/a].
 
 ### `path/to/text-file.md` — [Short title of the issue]
 
-- **Dimension:** [Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Verbose]
+- **Dimension:** [Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Obsolete Scaffold | Verbose]
 - **Severity:** [Critical | High | Medium | Low | Info]
 - **Verdict:** [Delete | Convert | Trim | Relocate]
 - **Conversion:** [the check and its path, the surviving pointer, the new home, or none]
