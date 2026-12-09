@@ -92,3 +92,21 @@ function summarizeBoardSync(boardSync) {
   if (!boardSync.reason) return boardSync.status;
   return `${boardSync.status} (${boardSync.reason})`;
 }
+
+/**
+ * Who owns `workCwd` and how it was found, beside it in both halves; `null`
+ * without worktree isolation.
+ *
+ * @param {{ result: object, summary: object }} composed
+ * @param {{ worktreeOwner?: string|null, worktreeSource?: string|null }} provisioned
+ */
+export function withWorktreeIdentity(
+  composed,
+  { worktreeOwner = null, worktreeSource = null },
+) {
+  const identity = { worktreeOwner, worktreeSource };
+  return {
+    result: { ...composed.result, ...identity },
+    summary: { ...composed.summary, ...identity },
+  };
+}

@@ -1,7 +1,7 @@
 /**
- * plan-runner/worktree-sweep.js — boot sweep that removes
- * `.worktrees/story-<id>/` entries whose Story is closed or `agent::done`,
- * after draining the pending-cleanup manifest. Called by `runBootSweep`
+ * plan-runner/worktree-sweep.js — boot sweep that removes the Mandrel-owned
+ * worktree of every Story that is closed or `agent::done`, wherever it is
+ * registered, after draining the pending-cleanup manifest. Called by `runBootSweep`
  * (`boot-sweep.js`) under the shared merged-branch sweep lock.
  *
  * Removal goes through `removeWorktreeWithRecovery` — the same seam close
@@ -10,22 +10,30 @@
  * hand-off when that exhausts. Branches are never deleted here; the
  * merged-branch sweep owns them.
  *
- * Two trees are never touched: an open Story's, and the one the running
- * process was loaded from or is working in (`findRunningCodeInside`).
+ * Three trees are never touched: an open Story's, the one the running
+ * process was loaded from or is working in (`findRunningCodeInside`), and
+ * a host-owned one (`removalRefusal`).
  */
 
 import path from 'node:path';
+import {
+  managedProjectDir,
+  resolveWorktreeRoot,
+} from '../../config/worktree-root.js';
 import * as defaultGit from '../../git-utils.js';
 import { NOOP_LOGGER } from '../../Logger.js';
 import { AGENT_LABELS } from '../../label-constants.js';
 import { concurrentMap } from '../../util/concurrent-map.js';
-import { canonicalPath } from '../../worktree/canonical-path.js';
 import { forceDrainPendingCleanup } from '../../worktree/lifecycle/force-drain.js';
 import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
 } from '../../worktree/lifecycle/reap.js';
-import { parseWorktreePorcelain, samePath } from '../../worktree-manager.js';
+import {
+  parseWorktreePorcelain,
+  readOwnership,
+  removalRefusal,
+} from '../../worktree-manager.js';
 
 const TICKET_READ_CONCURRENCY = 8;
 
@@ -38,15 +46,24 @@ function isStoryDone(ticket) {
   return labels.includes(DONE_LABEL);
 }
 
-/**
- * The Story id of a `<worktreeRoot>/story-<id>` entry, else `null` — a
- * `story-<id>` directory anywhere else (e.g. `.claude/worktrees/`) is not
- * this sweep's to judge.
- */
-function storyIdFromPath(wtPath, worktreeRoot, platform) {
-  const parent = path.dirname(canonicalPath(wtPath));
-  if (!samePath(parent, canonicalPath(worktreeRoot), platform)) return null;
-  return defaultGit.parseStoryBranch(path.basename(path.resolve(wtPath)));
+/** The Story a worktree serves: its `story-<id>` branch, else its marker. */
+function storyIdOf(entry) {
+  return (
+    defaultGit.parseStoryBranch(entry.branch) ??
+    readOwnership(entry.path)?.storyId ??
+    null
+  );
+}
+
+function resolveManaged(opts, repoRoot) {
+  if (opts.worktreeRoot) {
+    return { root: path.resolve(opts.worktreeRoot), external: false };
+  }
+  return resolveWorktreeRoot({
+    mainRoot: repoRoot,
+    config: opts.config ?? opts.ctx?.config,
+    env: opts.env ?? process.env,
+  });
 }
 
 function resolveSweepOptions(opts) {
@@ -62,6 +79,7 @@ function resolveSweepOptions(opts) {
     throw new Error('sweepStaleStoryWorktrees: repoRoot is required');
   }
   const platform = opts.platform ?? process.platform;
+  const managed = resolveManaged(opts, repoRoot);
   return {
     provider,
     repoRoot,
@@ -70,9 +88,8 @@ function resolveSweepOptions(opts) {
     logger: opts.logger ?? ctx?.logger ?? NOOP_LOGGER,
     fsRm: opts.fsRm,
     sleepFn: opts.sleepFn,
-    worktreeRoot: path.resolve(
-      opts.worktreeRoot ?? path.join(repoRoot, '.worktrees'),
-    ),
+    managed,
+    worktreeRoot: managedProjectDir({ mainRoot: repoRoot, managed }),
     guardPaths: [process.cwd(), ...(opts.runningPaths ?? [])],
   };
 }
@@ -87,13 +104,11 @@ function readStoryTickets(entries, o) {
     entries,
     async (entry) => {
       const wtPath = entry.path;
-      const storyId = wtPath
-        ? storyIdFromPath(wtPath, o.worktreeRoot, o.platform)
-        : null;
+      const storyId = wtPath ? storyIdOf(entry) : null;
       if (storyId === null) return { kind: 'non-story' };
       try {
         const ticket = await o.provider.getTicket(storyId);
-        return { kind: 'ok', wtPath, storyId, ticket };
+        return { kind: 'ok', wtPath, storyId, ticket, entry };
       } catch (err) {
         return { kind: 'provider-error', wtPath, storyId, error: err };
       }
@@ -117,7 +132,11 @@ function keepReason(r, o) {
     );
     return 'running-from-target-tree';
   }
-  return null;
+  return removalRefusal(r.entry, {
+    mainRoot: o.repoRoot,
+    managed: o.managed,
+    platform: o.platform,
+  });
 }
 
 async function removeOne(r, o) {
@@ -127,6 +146,7 @@ async function removeOne(r, o) {
     logger: o.logger,
     platform: o.platform,
     worktreeRoot: o.worktreeRoot,
+    managed: o.managed,
     listCache: { list: null, ts: 0 },
     fsRm: o.fsRm,
   };

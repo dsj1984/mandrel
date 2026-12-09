@@ -1,13 +1,13 @@
 /**
  * Security checks JSON Schema cannot express: shell metacharacters in
- * `github.{owner, repo, operatorHandle}` and path containment of
- * `delivery.worktreeIsolation.root`.
+ * `github.{owner, repo, operatorHandle}` and the unsafe-location rules for
+ * `delivery.worktreeIsolation.root` (an external root is allowed).
  */
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SHELL_INJECTION_RE_STRICT } from '../config-schema.js';
-import { assertPathContainment } from '../path-security.js';
+import { worktreeRootProblem } from './worktree-root.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // scripts/lib/config/ → scripts/lib/ → scripts/ → .agents/ → project root
@@ -39,23 +39,11 @@ export function validateOrchestrationConfig(config) {
 
   const wtRoot = worktreeIsolation?.root;
   if (typeof wtRoot === 'string') {
-    if (SHELL_INJECTION_RE_STRICT.test(wtRoot)) {
+    const problem = worktreeRootProblem(wtRoot, { baseDir: PROJECT_ROOT });
+    if (problem) {
       errors.push(
-        '- [Security] Shell meta-characters detected in delivery.worktreeIsolation.root.',
+        `- [Security] delivery.worktreeIsolation.root ${problem}: ${wtRoot}`,
       );
-    } else {
-      try {
-        assertPathContainment(
-          PROJECT_ROOT,
-          path.resolve(PROJECT_ROOT, wtRoot),
-          'delivery.worktreeIsolation.root',
-          { allowEmpty: false },
-        );
-      } catch {
-        errors.push(
-          `- [Security] delivery.worktreeIsolation.root resolves outside the repo root: ${wtRoot}`,
-        );
-      }
     }
   }
 

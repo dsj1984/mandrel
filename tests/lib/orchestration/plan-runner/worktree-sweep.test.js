@@ -151,7 +151,7 @@ test('sweepStaleStoryWorktrees: never removes the tree the running process uses'
   assert.ok(sink.warn.some((m) => m.includes('running process')));
 });
 
-test('sweepStaleStoryWorktrees: judges only entries directly under the worktree root', async () => {
+test('sweepStaleStoryWorktrees: leaves a host-owned Story checkout in place, reporting it', async () => {
   const provider = new MockProvider({
     tickets: {
       7: { id: 7, title: 'S7', labels: ['agent::done'], state: 'closed' },
@@ -170,7 +170,17 @@ test('sweepStaleStoryWorktrees: judges only entries directly under the worktree 
   });
 
   assert.deepEqual(result.reaped, []);
-  assert.deepEqual(result.skipped, []);
+  assert.deepEqual(result.skipped, [
+    {
+      storyId: 7,
+      path: '/repo/.claude/worktrees/story-7',
+      reason: 'host-owned',
+    },
+  ]);
+  assert.equal(
+    git.calls.some((a) => a[0] === 'worktree' && a[1] === 'remove'),
+    false,
+  );
 });
 
 test('sweepStaleStoryWorktrees: reaps closed (state=closed, no agent::done label) stories', async () => {

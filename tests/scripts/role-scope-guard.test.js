@@ -24,17 +24,30 @@ const GUARD = path.resolve(
 );
 
 let project;
+let externalRoot;
+let externalTree;
+let adoptedTree;
 
 before(() => {
-  project = makeTempDir('role-scope-guard-');
+  project = fs.realpathSync.native(
+    makeGitRepo({ prefix: 'role-scope-guard-' }),
+  );
   fs.writeFileSync(
     path.join(project, '.agentrc.json'),
     JSON.stringify({ project: { paths: { tempRoot: 'scratch-root' } } }),
   );
+  externalRoot = fs.realpathSync.native(makeTempDir('role-scope-ext-'));
+  externalTree = path.join(externalRoot, 'proj', 'story-9');
+  adoptedTree = path.join(project, '.claude', 'worktrees', 'host');
+  runGit(project, 'worktree', 'add', '-q', '-b', 'story-9', externalTree);
+  runGit(project, 'worktree', 'add', '-q', '--detach', adoptedTree);
+  // A Story branch, so the worker policy's commit cases are not off-branch.
+  runGit(project, 'checkout', '-q', '-b', 'story-1');
 });
 
 after(() => {
   fs.rmSync(project, { recursive: true, force: true });
+  fs.rmSync(externalRoot, { recursive: true, force: true });
 });
 
 function guard(stdin, role = 'auditor') {
@@ -68,11 +81,12 @@ function assertDenied(result, pattern, role = 'auditor') {
 describe('write tools are scoped to the configured tempRoot', {
   concurrency: true,
 }, () => {
-  it('allows targets under the project or a worktree tempRoot', () => {
+  it('allows targets under the project or a registered worktree tempRoot', () => {
     for (const target of [
       path.join(project, 'scratch-root', 'audits', 'r.md'),
       'scratch-root/scratch/story-1/verdict.json',
-      path.join(project, '.worktrees', 'story-9', 'scratch-root', 'v.json'),
+      path.join(externalTree, 'scratch-root', 'v.json'),
+      path.join(adoptedTree, 'scratch-root', 'v.json'),
     ]) {
       for (const tool of ['Write', 'Edit', 'MultiEdit']) {
         const result = guard(write(target, tool));
@@ -92,7 +106,9 @@ describe('write tools are scoped to the configured tempRoot', {
       path.join(project, 'src', 'index.js'),
       'scratch-root/../src/index.js',
       'scratch-root\\..\\src\\index.js',
-      path.join(project, '.worktrees', 'story-9', 'src', 'a.js'),
+      path.join(externalTree, 'src', 'a.js'),
+      path.join(adoptedTree, 'src', 'a.js'),
+      path.join(project, '.worktrees', 'story-9', 'scratch-root', 'v.json'),
       path.join(project, '.worktrees', 'scratch-root', 'a.js'),
       '/etc/passwd',
       'C:\\Windows\\evil.txt',

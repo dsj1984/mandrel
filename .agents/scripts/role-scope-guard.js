@@ -4,8 +4,9 @@
  * PreToolUse hook for the role-scoped agents. Reads the hook payload on
  * stdin; exit 0 allows the call, exit 2 denies it with a one-line stderr
  * reason. Reviewer roles (`acceptance-critic`, `auditor`, any unlisted role)
- * may only write under the project's tempRoot (or a `.worktrees/<name>/`
- * checkout's) and run no Bash mutation class; `story-worker` writes freely
+ * may only write under the project's tempRoot (or that of any worktree
+ * registered to the project, wherever it lives) and run no Bash mutation
+ * class; `story-worker` writes freely
  * but may not bypass hooks, rewrite history, run the close tail, or commit
  * to this project off a `story-<id>` branch. A deny-list, not a sandbox.
  */
@@ -17,6 +18,8 @@ import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
 import { gitSpawn } from './lib/git-utils.js';
+import { canonicalPath } from './lib/worktree/canonical-path.js';
+import { listRegistered } from './lib/worktree-manager.js';
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
@@ -69,6 +72,14 @@ function isInside(root, abs) {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
+/** True when `abs` sits under `<checkout>/<tempRoot>/` of a registered worktree. */
+function inWorktreeTemp(abs, projectDir, tempRoot) {
+  const real = canonicalPath(abs);
+  return listRegistered(projectDir, { gitSpawn }).some((wt) =>
+    isInside(canonicalPath(path.resolve(wt.path, tempRoot)), real),
+  );
+}
+
 /**
  * @param {{ projectDir: string, cwd: string, tempRoot: string }} ctx
  */
@@ -82,11 +93,7 @@ function checkWriteTarget(target, { projectDir, cwd, tempRoot }) {
   }
   const abs = path.resolve(cwd, posix);
   if (isInside(path.resolve(projectDir, tempRoot), abs)) return;
-  const worktrees = path.resolve(projectDir, '.worktrees');
-  if (isInside(worktrees, abs)) {
-    const name = path.relative(worktrees, abs).split(path.sep)[0];
-    if (isInside(path.resolve(worktrees, name, tempRoot), abs)) return;
-  }
+  if (inWorktreeTemp(abs, projectDir, tempRoot)) return;
   deny(`write target ${target} is outside ${tempRoot}/`);
 }
 

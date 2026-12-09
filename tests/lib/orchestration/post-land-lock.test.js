@@ -396,6 +396,14 @@ describe('runPostLandTail — the worktree reap (Story #5533)', () => {
     }
     const gitSpawnFn = (_cwd, ...args) => {
       if (args[0] === 'show-ref') return { status: 0 };
+      if (args[0] === 'worktree' && args[1] === 'list') {
+        return {
+          status: 0,
+          stdout: fs.existsSync(wtPath)
+            ? `worktree ${wtPath}\nHEAD abc\nbranch refs/heads/story-5533\n`
+            : '',
+        };
+      }
       if (args[0] === 'branch' && args[1] === '-D') {
         return fs.existsSync(wtPath)
           ? {

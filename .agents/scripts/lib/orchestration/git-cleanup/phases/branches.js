@@ -16,6 +16,7 @@ import {
   reapLocalRef,
   reapRemoteRef,
   reapWorktree,
+  skipHostOwned,
 } from './branches-reap.js';
 import { computeProtectedReason } from './filters.js';
 import {
@@ -291,6 +292,7 @@ export function executeCleanup(ctx) {
   const failures = [];
   const deferred = [];
   for (const cand of candidates) {
+    if (skipHostOwned(cand, ctx, worktrees)) continue;
     reapWorktree({
       cand,
       removeWorktreeFn,

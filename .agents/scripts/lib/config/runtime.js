@@ -1,8 +1,7 @@
-/** Env-derived runtime state: worktree isolation, session id, working path. */
+/** Env-derived runtime state: worktree isolation and session id. */
 
 import crypto from 'node:crypto';
 import os from 'node:os';
-import path from 'node:path';
 
 const SESSION_ID_LENGTH = 12;
 const SESSION_ID_ALLOWED_CHAR_RE = /[^a-z0-9]/g;
@@ -18,28 +17,6 @@ export function resolveWorktreeEnabled(opts = {}, env = process.env) {
   if (env.AP_WORKTREE_ENABLED === 'false') return false;
   if (env.CLAUDE_CODE_REMOTE === 'true') return false;
   return Boolean(opts.config?.delivery?.worktreeIsolation?.enabled);
-}
-
-/**
- * Pure. `worktreeRoot` containment is enforced by `validateOrchestrationConfig`.
- */
-export function resolveWorkingPath({
-  worktreeEnabled,
-  repoRoot,
-  storyId,
-  worktreeRoot = '.worktrees',
-} = {}) {
-  if (typeof repoRoot !== 'string' || repoRoot.length === 0) {
-    throw new Error('resolveWorkingPath: repoRoot is required');
-  }
-  // Not re-resolved, so sentinel paths like `/repo` survive on Windows.
-  if (!worktreeEnabled) return repoRoot;
-  if (storyId == null) {
-    throw new Error(
-      'resolveWorkingPath: storyId is required when worktreeEnabled is true',
-    );
-  }
-  return path.join(repoRoot, worktreeRoot, `story-${storyId}`);
 }
 
 /**

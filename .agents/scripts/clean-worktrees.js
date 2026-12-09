@@ -2,15 +2,16 @@
 
 /**
  * clean-worktrees.js — enumerate every git worktree of this project (plus
- * unregistered directories under `.worktrees/`), classify each as a removal
- * candidate or as kept-with-a-reason, and — only under `--execute` — remove
- * the candidates through the worktree removal seam (flags: see HELP).
+ * unregistered directories under the managed root), classify each as a
+ * removal candidate or as kept-with-a-reason, and — only under `--execute`
+ * — remove the candidates through the worktree removal seam (flags: see
+ * HELP).
  *
  * Candidate classes: `closed-story`, `merged-branch`, `orphan-dir`,
- * `detached`. Safety: dry-run by default; nothing outside the project root,
- * no dirty tree, no HEAD unreachable from a remote-tracking ref, no tree a
- * live process uses, and a `detached` tree only on a per-entry interactive
- * yes (never under `--yes`).
+ * `detached`. Safety: dry-run by default; no host-owned tree, no dirty
+ * tree, no HEAD unreachable from a remote-tracking ref, no tree a live
+ * process uses, and a `detached` tree only on a per-entry interactive yes
+ * (never under `--yes`).
  */
 
 import fs from 'node:fs';
@@ -20,6 +21,11 @@ import { parseArgs } from 'node:util';
 
 import { spawnCapture } from './lib/child-exec.js';
 import { runAsCli } from './lib/cli-utils.js';
+import {
+  LEGACY_WORKTREE_DIR,
+  managedProjectDir,
+  resolveWorktreeRoot,
+} from './lib/config/worktree-root.js';
 import { PROJECT_ROOT, resolveConfig } from './lib/config-resolver.js';
 import * as defaultGit from './lib/git-utils.js';
 import { STDERR_LOGGER } from './lib/Logger.js';
@@ -35,6 +41,7 @@ import {
 import {
   isInsideWorktree,
   parseWorktreePorcelain,
+  removalRefusal,
   samePath,
 } from './lib/worktree-manager.js';
 
@@ -45,28 +52,26 @@ export const CLASSES = Object.freeze({
   DETACHED: 'detached',
 });
 
-const WORKTREE_DIR = '.worktrees';
-
 /** Removal-seam diagnostics go to stderr: stdout carries the table / JSON. */
 const writeStdout = (text) => process.stdout.write(`${text}\n`);
 
 const HELP = `Usage: node .agents/scripts/clean-worktrees.js [options]
 
 Lists every worktree of this project — each registered one plus any
-unregistered directory under .worktrees/ — as a removal candidate or as
-kept with a reason, and prints its size. Dry-run by default: nothing is
+unregistered directory under the managed root — as a removal candidate or
+as kept with a reason, and prints its size. Dry-run by default: nothing is
 removed without --execute.
 
 Candidate classes:
-  closed-story    .worktrees/story-<id> whose Story is closed or agent::done
+  closed-story    a story-<id> worktree whose Story is closed or agent::done
   merged-branch   a branch whose PR is MERGED and whose HEAD is the merged head
-  orphan-dir      a directory under .worktrees/ git does not register
-  detached        a registered worktree with a detached HEAD
-                  (e.g. .claude/worktrees/*) — removed only on a per-entry
-                  interactive yes, never under --yes
+  orphan-dir      a directory under the managed root git does not register
+  detached        a Mandrel-owned worktree with a detached HEAD — removed
+                  only on a per-entry interactive yes, never under --yes
 
-Always kept: the main checkout, anything outside the project root, a dirty
-tree, a HEAD no remote-tracking ref contains, a tree the running process or
+Always kept: the main checkout, a host-owned worktree (one the host, not
+Mandrel, created or adopted — e.g. .claude/worktrees/*), a dirty tree, a
+HEAD no remote-tracking ref contains, a tree the running process or
 (macOS/Linux) any live process uses, an open Story, an unmerged branch.
 
 Options:
@@ -162,14 +167,31 @@ function walkSize(target, fsImpl) {
   return total;
 }
 
+function subdirs(dir, fsImpl) {
+  try {
+    return fsImpl
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => path.join(dir, d.name));
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Registered worktrees (main first, as git lists it) plus directories under
- * `<projectRoot>/.worktrees/` that git does not register.
+ * the managed and legacy roots that git does not register.
  *
- * @param {{ cwd: string, git: object, platform: string, fsImpl?: typeof fs }} args
+ * @param {{ cwd: string, git: object, platform: string, fsImpl?: typeof fs, managedDirFor?: (projectRoot: string) => string }} args
  * @returns {{ projectRoot: string, registered: object[], orphans: string[] }}
  */
-export function enumerateWorktrees({ cwd, git, platform, fsImpl = fs }) {
+export function enumerateWorktrees({
+  cwd,
+  git,
+  platform,
+  fsImpl = fs,
+  managedDirFor = (root) => path.join(root, LEGACY_WORKTREE_DIR),
+}) {
   const res = git.gitSpawn(cwd, 'worktree', 'list', '--porcelain');
   if (res.status !== 0) {
     throw new Error(
@@ -180,18 +202,17 @@ export function enumerateWorktrees({ cwd, git, platform, fsImpl = fs }) {
   if (registered.length === 0) throw new Error('git listed no worktrees');
   const projectRoot = canonicalPath(registered[0].path);
   const known = registered.map((r) => canonicalPath(r.path));
-  const wtDir = path.join(projectRoot, WORKTREE_DIR);
-  let names = [];
-  try {
-    names = fsImpl
-      .readdirSync(wtDir, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name);
-  } catch {
-    // No .worktrees/ directory: nothing orphaned.
-  }
-  const orphans = names
-    .map((name) => path.join(wtDir, name))
+  const roots = [
+    managedDirFor(projectRoot),
+    path.join(projectRoot, LEGACY_WORKTREE_DIR),
+  ].filter(
+    (dir, i, all) =>
+      all.findIndex((d) =>
+        samePath(canonicalPath(d), canonicalPath(dir), platform),
+      ) === i,
+  );
+  const orphans = roots
+    .flatMap((dir) => subdirs(dir, fsImpl))
     .filter((p) => !known.some((k) => samePath(k, canonicalPath(p), platform)));
   return { projectRoot, registered, orphans };
 }
@@ -256,27 +277,20 @@ function classifyBranch(rec, env) {
     : { reason: 'unmerged-branch' };
 }
 
-/** A Story id only for `<projectRoot>/.worktrees/story-<id>` on `story-<id>`. */
-function storyIdOf(rec, env) {
-  const parent = path.dirname(path.resolve(rec.path));
-  const wtDir = path.join(env.projectRoot, WORKTREE_DIR);
-  if (!samePath(canonicalPath(parent), canonicalPath(wtDir), env.platform)) {
-    return null;
-  }
-  const fromDir = defaultGit.parseStoryBranch(path.basename(rec.path));
-  return fromDir !== null && fromDir === defaultGit.parseStoryBranch(rec.branch)
-    ? fromDir
-    : null;
+/** A Mandrel-owned tree on `story-<id>` serves that Story. */
+function storyIdOf(rec) {
+  return defaultGit.parseStoryBranch(rec.branch);
 }
 
 /** First kept-reason that needs no network, or `null`. */
 function localKeepReason(rec, env) {
   if (rec.bare) return 'bare';
-  if (!isWithin(rec.path, env.projectRoot, env.platform)) {
-    return 'outside-project';
-  }
   if (!fs.existsSync(rec.path)) return 'path-missing';
-  return liveUseReason(rec.path, env) ?? uniqueWorkReason(rec, env);
+  return (
+    liveUseReason(rec.path, env) ??
+    uniqueWorkReason(rec, env) ??
+    removalRefusal(rec, env.ownership)
+  );
 }
 
 /**
@@ -286,7 +300,7 @@ async function classifyRegistered(rec, env) {
   const kept = localKeepReason(rec, env);
   if (kept) return { reason: kept };
   if (rec.detached) return { class: CLASSES.DETACHED };
-  const storyId = storyIdOf(rec, env);
+  const storyId = storyIdOf(rec);
   if (storyId !== null) return classifyStory(storyId, env);
   return classifyBranch(rec, env);
 }
@@ -369,13 +383,14 @@ export async function executeRemovals(entries, opts) {
   return bytes;
 }
 
-function makeRemoveFn({ projectRoot, git, platform, logger }) {
+function makeRemoveFn({ projectRoot, git, platform, logger, managed }) {
   const ctx = {
     repoRoot: projectRoot,
     git,
     platform,
     logger,
-    worktreeRoot: path.join(projectRoot, WORKTREE_DIR),
+    managed,
+    worktreeRoot: managedProjectDir({ mainRoot: projectRoot, managed }),
     listCache: { list: null, ts: 0 },
   };
   return (wtPath) => removeWorktreeWithRecovery(ctx, wtPath, {});
@@ -408,16 +423,34 @@ function makePrLookup(projectRoot) {
     );
 }
 
+function managedFor(projectRoot, args) {
+  return resolveWorktreeRoot({
+    mainRoot: projectRoot,
+    config: args.config ?? resolveConfig({ cwd: projectRoot, validate: false }),
+    env: args.env ?? process.env,
+  });
+}
+
 function buildEnv(args) {
   const platform = args.platform ?? process.platform;
   const git = args.git ?? defaultGit;
   const cwd = path.resolve(args.cwd ?? PROJECT_ROOT);
-  const listing = enumerateWorktrees({ cwd, git, platform });
+  let managed = null;
+  const listing = enumerateWorktrees({
+    cwd,
+    git,
+    platform,
+    managedDirFor: (projectRoot) => {
+      managed = managedFor(projectRoot, args);
+      return managedProjectDir({ mainRoot: projectRoot, managed });
+    },
+  });
   const { projectRoot } = listing;
   return {
     ...listing,
     platform,
     git,
+    ownership: { mainRoot: projectRoot, managed, platform },
     guardPaths: [cwd, process.cwd(), ...(args.runningPaths ?? [])],
     processCwds:
       args.processCwds !== undefined
@@ -432,6 +465,7 @@ function buildEnv(args) {
         projectRoot,
         git,
         platform,
+        managed,
         logger: args.logger ?? STDERR_LOGGER,
       }),
   };

@@ -3,7 +3,7 @@
 /**
  * .agents/scripts/drain-pending-cleanup.js
  *
- * Force-drain helper: reads `.worktrees/.pending-cleanup.json`, retries
+ * Force-drain helper: reads the managed root's `.pending-cleanup.json`, retries
  * Stage 1 cleanup for every entry, and (on Windows, by default) escalates
  * any still-stuck entries by enumerating the processes holding handles
  * inside the worktree path and terminating them.
@@ -27,6 +27,10 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
+import {
+  managedProjectDir,
+  resolveWorktreeRoot,
+} from './lib/config/worktree-root.js';
 import { PROJECT_ROOT, resolveConfig } from './lib/config-resolver.js';
 import * as gitUtils from './lib/git-utils.js';
 import { Logger } from './lib/Logger.js';
@@ -74,6 +78,13 @@ const escalateFrom = (value) => value !== false && value !== 'false';
  * }} [deps]
  * @returns {Promise<{ drained: number[], remaining: number } | { remaining: number }>}
  */
+/** `--worktree-root`, else the managed root the manifest lives under. */
+function drainRoot(projectRoot, override, config) {
+  if (override) return path.resolve(projectRoot, override);
+  const managed = resolveWorktreeRoot({ mainRoot: projectRoot, config });
+  return managedProjectDir({ mainRoot: projectRoot, managed });
+}
+
 export async function runDrainPendingCleanup(
   argv = process.argv.slice(2),
   deps = {},
@@ -104,11 +115,7 @@ export async function runDrainPendingCleanup(
   });
 
   const config = resolveConfigImpl();
-  const wtConfig = config.delivery?.worktreeIsolation;
-  const worktreeRoot = path.resolve(
-    projectRoot,
-    values['worktree-root'] ?? wtConfig?.root ?? '.worktrees',
-  );
+  const worktreeRoot = drainRoot(projectRoot, values['worktree-root'], config);
 
   const before = readManifestImpl(worktreeRoot);
   if (before.length === 0) {
@@ -221,7 +228,7 @@ runAsCli(import.meta.url, main, {
       ],
       [
         '--worktree-root <path>',
-        'Worktree root (default: delivery.worktreeIsolation.root).',
+        'Worktree root (default: the managed root — MANDREL_WORKTREE_ROOT, else delivery.worktreeIsolation.root).',
       ],
     ],
     notes: [

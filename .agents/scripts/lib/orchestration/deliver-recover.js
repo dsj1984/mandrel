@@ -12,9 +12,14 @@ import {
   storyTerminalEnvelopePath,
 } from '../config/temp-paths.js';
 import { gh as defaultGh } from '../gh-exec.js';
-import { gitSpawn as defaultGitSpawn, getStoryBranch } from '../git-utils.js';
+import {
+  gitSpawn as defaultGitSpawn,
+  getStoryBranch,
+  parseStoryBranch,
+} from '../git-utils.js';
 import { isObject } from '../json-utils.js';
 import { defaultSleep } from '../util/sleep.js';
+import { findStoryRecord, listRegistered } from '../worktree-manager.js';
 import {
   CHECKS_FAILED_CLASS,
   deriveChecksStatus,
@@ -55,9 +60,10 @@ export async function probeTicket({ provider, storyId }) {
 }
 
 /**
- * Local branch, remote tracking ref and worktree path. No network.
+ * Local branch, remote tracking ref and the checkout registered on the
+ * branch, wherever it lives. No network.
  */
-export function probeBranch({ cwd, storyBranch, config, gitSpawnFn }) {
+export function probeBranch({ cwd, storyBranch, gitSpawnFn }) {
   const spawn = gitSpawnFn ?? defaultGitSpawn;
   const localRef = spawn(
     cwd,
@@ -73,15 +79,11 @@ export function probeBranch({ cwd, storyBranch, config, gitSpawnFn }) {
     '--quiet',
     `refs/remotes/origin/${storyBranch}`,
   );
-  const worktreeRoot =
-    config?.delivery?.worktreeIsolation?.root ?? '.worktrees';
-  const worktrees = spawn(cwd, 'worktree', 'list', '--porcelain');
-  const worktreePath =
-    worktrees.status === 0 &&
-    typeof worktrees.stdout === 'string' &&
-    worktrees.stdout.includes(`${worktreeRoot}/${storyBranch}`)
-      ? `${worktreeRoot}/${storyBranch}`
-      : null;
+  const record = findStoryRecord(
+    listRegistered(cwd, { gitSpawn: spawn }),
+    parseStoryBranch(storyBranch),
+  );
+  const worktreePath = record?.path ?? null;
   return {
     local: localRef.status === 0,
     remote: remoteRef.status === 0,
@@ -524,14 +526,16 @@ export function decideRecovery({
  * in the Story worktree (recreating it when missing).
  */
 function conflictedVerdict({ storyId, branch, pr, evidence }) {
-  const worktree = branch?.worktreePath ?? `.worktrees/story-${storyId}`;
+  const worktree = branch?.worktreePath
+    ? `\`${branch.worktreePath}\``
+    : 'recreated under the managed root';
   return {
     shape: 'closing-pr-conflicted',
     nextCommand: NEXT_COMMANDS.close(storyId),
     detail:
       `PR #${pr.number} is DIRTY: its base moved and it no longer merges cleanly, so ` +
       `waiting cannot land it. Re-run close: it merges origin/<base> into \`story-${storyId}\` ` +
-      `in the Story worktree (\`${worktree}\`), recreating that worktree when it is missing, ` +
+      `in the Story worktree (${worktree}), recreating that worktree when it is missing, ` +
       `and pushes a clean merge. If close reports conflicted files, resolve exactly those in ` +
       `the worktree, commit, and re-run close.`,
     evidence,
@@ -675,7 +679,7 @@ async function probeAndDecide({
       `deliver-recover: could not read Story #${storyId}: ${ticket.error}`,
     );
   }
-  const branch = probeBranch({ cwd, storyBranch, config, gitSpawnFn });
+  const branch = probeBranch({ cwd, storyBranch, gitSpawnFn });
   const pr = await probePr({ storyBranch, gh });
   const closeArtifacts = probeCloseArtifacts({
     storyId,

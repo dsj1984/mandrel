@@ -1,14 +1,19 @@
 /**
- * Sweep abandoned worktrees: enumerate every story-<id> worktree git knows
- * about, drop the ones not in `openStoryIds`, and forward each candidate to
- * `reap`. Reuses pure helpers from sibling submodules; never touches state
- * outside `ctx`.
+ * Sweep abandoned worktrees: enumerate every worktree git knows about on a
+ * `story-<id>` branch (or marked with a Story id), drop the ones in
+ * `openStoryIds`, and forward each candidate to `reap`, which applies the
+ * ownership invariant. Never touches state outside `ctx`.
  */
 
-import { storyIdFromPath } from '../inspector.js';
+import { parseStoryBranch } from '../../git-utils.js';
+import { readOwnership } from '../ownership.js';
 import { reap } from './reap.js';
 import { list } from './registry-sync.js';
 import { validateStoryId } from './shared.js';
+
+function storyIdOf(wt) {
+  return parseStoryBranch(wt.branch) ?? readOwnership(wt.path)?.storyId ?? null;
+}
 
 export async function gc(ctx, openStoryIds, opts = {}) {
   const open = new Set((openStoryIds ?? []).map((x) => validateStoryId(x)));
@@ -17,7 +22,7 @@ export async function gc(ctx, openStoryIds, opts = {}) {
   const skipped = [];
 
   for (const wt of worktrees) {
-    const id = storyIdFromPath(wt.path, ctx.worktreeRoot);
+    const id = storyIdOf(wt);
     if (id === null) continue;
     if (open.has(id)) continue;
 

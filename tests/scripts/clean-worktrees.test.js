@@ -16,6 +16,7 @@ import {
 import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { canonicalPath } from '../../.agents/scripts/lib/worktree/canonical-path.js';
+import { writeOwnership } from '../../.agents/scripts/lib/worktree-manager.js';
 import { copyGitRepo, makeGitTemplate } from '../fixtures/git-fixture.js';
 
 const SCRIPT = path.resolve(
@@ -88,7 +89,8 @@ function buildProject({ track = true } = {}) {
     unpushed: p('.worktrees', 'story-24'),
     merged: p('.worktrees', 'feat-merged'),
     unmerged: p('.worktrees', 'feat-open'),
-    detached: p('.claude', 'worktrees', 'wt-1'),
+    detached: p('.worktrees', 'wt-1'),
+    host: p('.claude', 'worktrees', 'wt-2'),
     orphan: p('.worktrees', 'orphan-9'),
     external: path.join(outside, 'ext'),
   };
@@ -99,7 +101,12 @@ function buildProject({ track = true } = {}) {
   add(paths.merged, '-b', 'feat-merged');
   add(paths.unmerged, '-b', 'feat-open');
   add(paths.detached, '--detach');
+  add(paths.host, '--detach');
   add(paths.external, '-b', 'ext');
+  // Off a story-<id> branch only the marker makes a tree Mandrel's.
+  for (const own of [paths.merged, paths.unmerged, paths.detached]) {
+    writeOwnership(own, { owner: 'mandrel', storyId: 1 });
+  }
   fs.writeFileSync(path.join(paths.dirty, 'wip.txt'), 'unsaved');
   fs.writeFileSync(path.join(paths.unpushed, 'new.txt'), 'local only');
   git(paths.unpushed, 'add', 'new.txt');
@@ -167,8 +174,9 @@ describe('clean-worktrees — dry run (AC-2)', () => {
     assert.equal(verdict(paths.unmerged), 'unmerged-branch');
     assert.equal(verdict(paths.detached), CLASSES.DETACHED);
     assert.equal(verdict(paths.orphan), CLASSES.ORPHAN_DIR);
-    assert.equal(verdict(paths.external), 'outside-project');
-    assert.equal(result.entries.length, 10, 'registered + orphan, no more');
+    assert.equal(verdict(paths.host), 'host-owned');
+    assert.equal(verdict(paths.external), 'host-owned');
+    assert.equal(result.entries.length, 11, 'registered + orphan, no more');
     for (const p of Object.values(paths)) {
       assert.equal(fs.existsSync(p), true, `dry run kept ${p}`);
     }
@@ -196,14 +204,17 @@ describe('clean-worktrees — --execute --yes (AC-3, AC-4)', () => {
       paths.unpushed,
       paths.open,
       paths.unmerged,
+      paths.host,
       paths.external,
     ]) {
       assert.equal(fs.existsSync(kept), true, `${kept} survives`);
     }
     assert.equal(got[paths.detached].action, 'skipped');
     assert.equal(got[paths.detached].reason, 'detached-never-under-yes');
-    assert.equal(got[paths.external].action, 'kept');
-    assert.equal(got[paths.external].reason, 'outside-project');
+    for (const host of [paths.host, paths.external]) {
+      assert.equal(got[host].action, 'kept');
+      assert.equal(got[host].reason, 'host-owned');
+    }
     assert.equal(result.bytesReclaimed, 300);
     assert.match(renderTable(result), /Reclaimed 300B/);
   });

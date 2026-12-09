@@ -4,8 +4,11 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { resolveWorktreeRoot } from '../../.agents/scripts/lib/config/worktree-root.js';
+import { resolveConfig } from '../../.agents/scripts/lib/config-resolver.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { provision as provisionWorkspace } from '../../.agents/scripts/lib/workspace-provisioner.js';
 import {
@@ -62,17 +65,90 @@ test('parseWorktreePorcelain: parses multi-block porcelain output', () => {
   assert.equal(recs[2].bare, true);
 });
 
-test('constructor: rejects root that escapes repoRoot', () => {
+function managerWith(
+  root,
+  { repoRoot = path.resolve('/repo'), env = {} } = {},
+) {
+  return new WorktreeManager({
+    repoRoot,
+    config: root === undefined ? {} : { root },
+    logger: SILENT_LOGGER,
+    git: mockGit({}),
+    env,
+  });
+}
+
+test('constructor: refuses an unsafe root, naming the key', () => {
+  const cases = [
+    [
+      'wt;rm -rf x',
+      /delivery\.worktreeIsolation\.root contains shell meta-characters/,
+    ],
+    [
+      '.git/worktrees-here',
+      /delivery\.worktreeIsolation\.root resolves inside a \.git directory/,
+    ],
+    [
+      path.parse(process.cwd()).root,
+      /delivery\.worktreeIsolation\.root resolves to the filesystem root/,
+    ],
+    ['~', /delivery\.worktreeIsolation\.root resolves to the home directory/],
+    [
+      os.homedir(),
+      /delivery\.worktreeIsolation\.root resolves to the home directory/,
+    ],
+  ];
+  for (const [root, message] of cases) {
+    assert.throws(() => managerWith(root), message, root);
+  }
   assert.throws(
-    () =>
-      new WorktreeManager({
-        repoRoot: '/repo',
-        config: { root: '../../evil' },
-        logger: SILENT_LOGGER,
-        git: mockGit({}),
-      }),
-    /escapes repoRoot/,
+    () => managerWith(undefined, { env: { MANDREL_WORKTREE_ROOT: '/' } }),
+    /MANDREL_WORKTREE_ROOT resolves to the filesystem root/,
   );
+});
+
+test('constructor: accepts a root outside the repository', () => {
+  const repoRoot = path.resolve('/work/app');
+  const outside = managerWith('../../shared-wt', { repoRoot });
+  assert.equal(
+    outside.worktreeRoot,
+    path.join(path.resolve(repoRoot, '../../shared-wt'), 'app'),
+  );
+  const home = managerWith('~/wt', { repoRoot });
+  assert.equal(home.worktreeRoot, path.join(os.homedir(), 'wt', 'app'));
+  const inRepo = managerWith('.worktrees', { repoRoot });
+  assert.equal(inRepo.worktreeRoot, path.join(repoRoot, '.worktrees'));
+});
+
+test('managed root precedence: env over local over project over default', () => {
+  const tmp = makeTempDir('wt-root-precedence-');
+  try {
+    const project = {
+      delivery: { worktreeIsolation: { root: 'from-project' } },
+    };
+    const local = { delivery: { worktreeIsolation: { root: 'from-local' } } };
+    const rootOf = (env = {}) =>
+      resolveWorktreeRoot({
+        mainRoot: tmp,
+        config: resolveConfig({ cwd: tmp, validate: false, bustCache: true }),
+        env,
+      }).root;
+
+    assert.equal(rootOf(), path.join(tmp, '.worktrees'));
+    fs.writeFileSync(path.join(tmp, '.agentrc.json'), JSON.stringify(project));
+    assert.equal(rootOf(), path.join(tmp, 'from-project'));
+    fs.writeFileSync(
+      path.join(tmp, '.agentrc.local.json'),
+      JSON.stringify(local),
+    );
+    assert.equal(rootOf(), path.join(tmp, 'from-local'));
+    assert.equal(
+      rootOf({ MANDREL_WORKTREE_ROOT: 'from-env' }),
+      path.join(tmp, 'from-env'),
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('pathFor: resolves .worktrees/story-<id>/ and validates id', () => {

@@ -20,14 +20,12 @@ const STORY_CLOSE_KEYS = Object.freeze([
   'git.headRef',
   'git.localBranches',
   'git.coreBare',
-  'fs.worktrees',
   'env.GITHUB_TOKEN',
 ]);
 
 const DIAGNOSE_KEYS = Object.freeze([
   'git.headRef',
   'git.coreBare',
-  'fs.worktrees',
   'fs.dotEnv',
   'fs.dotMcp',
   'env.GITHUB_TOKEN',
@@ -38,13 +36,12 @@ const SCOPE_KEYS = Object.freeze({
   'npm-test': Object.freeze([
     'git.headRef',
     'git.coreBare',
-    'fs.worktrees',
     'fs.dotEnv',
     'fs.dotMcp',
   ]),
   // core-bare-clean runs in retro; without git.coreBare its detect() is a
   // silent no-op.
-  retro: Object.freeze(['git.headRef', 'git.coreBare', 'fs.worktrees']),
+  retro: Object.freeze(['git.headRef', 'git.coreBare']),
   diagnose: DIAGNOSE_KEYS,
 });
 
@@ -156,9 +153,7 @@ function probeFs(keys, cwd, fs) {
   for (const key of keys) {
     if (!key.startsWith('fs.')) continue;
     const field = key.slice(3);
-    if (field === 'worktrees') {
-      out.worktrees = fs(path.join(cwd, '.worktrees'));
-    } else if (field === 'dotEnv') {
+    if (field === 'dotEnv') {
       out.dotEnv = fs(path.join(cwd, '.env'));
     } else if (field === 'dotMcp') {
       out.dotMcp = fs(path.join(cwd, '.mcp.json'));

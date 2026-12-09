@@ -7,19 +7,27 @@
 
 import path from 'node:path';
 import { parseWorktreePorcelain, samePath } from '../inspector.js';
+import { findStoryRecord } from '../resolve-checkout.js';
 import { validateStoryId } from './shared.js';
 
+/** Where Mandrel creates the Story's worktree under the managed root. */
+export function managedPathFor(ctx, storyId) {
+  return path.join(ctx.worktreeRoot, `story-${validateStoryId(storyId)}`);
+}
+
 /**
- * Resolve the absolute worktree path for a given `storyId`. Accepts an
- * optional `{ git }` opts bag for API symmetry with `getWorktreeList`; the
- * path computation is pure and does not touch git, so the override is
- * accepted and ignored.
+ * The Story's checkout: the worktree registered on `story-<id>` wherever it
+ * lives, else the managed path it would be created at.
  *
- * @param {{ git?: object }} [_opts]
+ * @param {{ git?: object }} [opts]
  */
-export function pathFor(ctx, storyId, _opts = {}) {
+export function pathFor(ctx, storyId, opts = {}) {
   const n = validateStoryId(storyId);
-  return path.join(ctx.worktreeRoot, `story-${n}`);
+  return registeredPath(ctx, n, opts) ?? managedPathFor(ctx, n);
+}
+
+function registeredPath(ctx, storyId, opts) {
+  return findStoryRecord(getWorktreeList(ctx, opts), storyId)?.path ?? null;
 }
 
 /**

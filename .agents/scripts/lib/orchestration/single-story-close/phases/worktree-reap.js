@@ -4,6 +4,7 @@
  * `{ removed: false }`, so report what happened, not that nothing threw.
  */
 
+import { gitSpawn as defaultGitSpawn } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
 import { WorktreeManager as DefaultWorktreeManager } from '../../../worktree-manager.js';
 
@@ -27,11 +28,22 @@ function failedOutcome(err) {
   return { removed: false, skipped: false, reason };
 }
 
-function reportReap(outcome, { storyId, worktreePath, progress }) {
+function reportHostOwned(_outcome, { worktreePath, progress }) {
+  progress(
+    'WORKTREE',
+    `↩️  ${worktreePath} is host-owned — left in place, detached at the base tip.`,
+  );
+}
+
+function reportReap(outcome, args) {
   if (outcome.removed) {
-    progress('WORKTREE', `🧹 Reaped worktree for story-${storyId}.`);
+    args.progress('WORKTREE', `🧹 Reaped worktree for story-${args.storyId}.`);
     return;
   }
+  (outcome.skipped ? reportHostOwned : reportRefused)(outcome, args);
+}
+
+function reportRefused(outcome, { storyId, worktreePath, progress }) {
   progress(
     'WORKTREE',
     `⚠️ Worktree for story-${storyId} not reaped (${outcome.reason ?? 'unknown reason'}) — ` +
@@ -51,11 +63,31 @@ function createManager({ WorktreeManager, cwd, wtIsolation, progress }) {
   });
 }
 
+/**
+ * A clean host-owned checkout stays where the host put it, detached at the
+ * base tip so the merged `story-<id>` branch can still be deleted.
+ */
+function detachHostCheckout({ worktreePath, baseBranch = 'main', gitSpawn }) {
+  const spawn = gitSpawn ?? defaultGitSpawn;
+  const detached = [`origin/${baseBranch}`, baseBranch].some(
+    (ref) => spawn(worktreePath, 'checkout', '--detach', ref).status === 0,
+  );
+  return {
+    removed: false,
+    skipped: detached,
+    reason: detached ? 'host-owned' : 'host-owned: detach failed',
+  };
+}
+
+function settle(reaped, args) {
+  return reaped.reason === 'host-owned' ? detachHostCheckout(args) : reaped;
+}
+
 async function reapNow(args) {
   const wm = createManager(args);
   // NO base ref: a squash merge never makes the branch reachable from the
   // base. Safe because the work is merged; a dirty tree is still refused.
-  const outcome = reapOutcome(await wm.reap(args.storyId));
+  const outcome = settle(reapOutcome(await wm.reap(args.storyId)), args);
   reportReap(outcome, args);
   return outcome;
 }

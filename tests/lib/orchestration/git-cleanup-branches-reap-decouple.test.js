@@ -210,6 +210,8 @@ describe('git-cleanup executeCleanup — decoupled ref reap (Story #3598)', () =
         }),
       ],
       cwd: '/repo',
+      // A Mandrel-marked tree off a story branch.
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({
         ok: false,

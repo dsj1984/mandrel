@@ -3,10 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-import {
-  pathFor,
-  removeWorktreeWithRecovery,
-} from '../../../.agents/scripts/lib/worktree/lifecycle-manager.js';
+import { managedPathFor } from '../../../.agents/scripts/lib/worktree/lifecycle/registry-sync.js';
+import { removeWorktreeWithRecovery } from '../../../.agents/scripts/lib/worktree/lifecycle-manager.js';
 
 function quietLogger() {
   const sink = { info: [], warn: [], error: [] };
@@ -20,15 +18,15 @@ function quietLogger() {
   };
 }
 
-test('pathFor: rejects invalid storyId', () => {
+test('managedPathFor: rejects invalid storyId', () => {
   assert.throws(
-    () => pathFor({ worktreeRoot: '/repo/.worktrees' }, 'nope'),
+    () => managedPathFor({ worktreeRoot: '/repo/.worktrees' }, 'nope'),
     /invalid storyId/,
   );
 });
 
-test('pathFor: builds worktreeRoot + story-<id>', () => {
-  const p = pathFor({ worktreeRoot: '/repo/.worktrees' }, 42);
+test('managedPathFor: builds worktreeRoot + story-<id>', () => {
+  const p = managedPathFor({ worktreeRoot: '/repo/.worktrees' }, 42);
   assert.ok(p.endsWith('story-42'));
 });
 
