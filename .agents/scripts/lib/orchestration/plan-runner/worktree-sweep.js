@@ -29,11 +29,8 @@ import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
 } from '../../worktree/lifecycle/reap.js';
-import {
-  parseWorktreePorcelain,
-  readOwnership,
-  removalRefusal,
-} from '../../worktree-manager.js';
+import { readOwnership, removalRefusal } from '../../worktree/ownership.js';
+import { parseWorktreePorcelain } from '../../worktree-manager.js';
 
 const TICKET_READ_CONCURRENCY = 8;
 

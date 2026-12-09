@@ -10,10 +10,10 @@ import { resolveWorktreeEnabled } from '../../../config/runtime.js';
 import { gitSpawn as defaultGitSpawn } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
 import {
-  WorktreeManager as DefaultWorktreeManager,
   findStoryRecord,
   listRegistered,
-} from '../../../worktree-manager.js';
+} from '../../../worktree/resolve-checkout.js';
+import { WorktreeManager as DefaultWorktreeManager } from '../../../worktree-manager.js';
 import { catchUpWithOrigin } from './story-branch-catch-up.js';
 
 /**

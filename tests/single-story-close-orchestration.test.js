@@ -147,7 +147,14 @@ function fakeConfig({
   };
 }
 
-function defaultGitUtilsMock({ pushImpl } = {}) {
+/** `git worktree list --porcelain` naming each path on its `story-<id>` branch. */
+function porcelainOf(worktrees) {
+  return worktrees
+    .map((wt) => `worktree ${wt.path}\nbranch refs/heads/${wt.branch}\n`)
+    .join('\n');
+}
+
+function defaultGitUtilsMock({ pushImpl, worktrees = [] } = {}) {
   return {
     namedExports: {
       getStoryBranch: (storyId) => `story-${Number(storyId)}`,
@@ -178,10 +185,14 @@ function defaultGitUtilsMock({ pushImpl } = {}) {
       // The review phase resolves `origin/<base>` through this
       // same export and scores nothing until it succeeds, so that one
       // `rev-parse` answers; every other probe keeps the "ref absent" reply.
-      gitSpawn: (_cwd, ...args) =>
-        args[0] === 'rev-parse' && `${args.at(-1)}`.startsWith('origin/')
+      gitSpawn: (_cwd, ...args) => {
+        if (args[0] === 'worktree' && args[1] === 'list') {
+          return { status: 0, stdout: porcelainOf(worktrees), stderr: '' };
+        }
+        return args[0] === 'rev-parse' && `${args.at(-1)}`.startsWith('origin/')
           ? { status: 0, stdout: 'deadbeefdeadbeef\n', stderr: '' }
-          : { status: 1, stdout: '', stderr: '' },
+          : { status: 1, stdout: '', stderr: '' };
+      },
       // single-story-close reaches its phase chain (via the
       // lazily-imported runner) only after this mock is installed, so the
       // `changed-files.js` → `createGitInterface` import resolves against the
@@ -1190,7 +1201,12 @@ describe('runSingleStoryClose orchestration', () => {
       }
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
-    t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
+    t.mock.module(
+      GIT_UTILS_URL,
+      defaultGitUtilsMock({
+        worktrees: [{ path: wtPath, branch: 'story-4681' }],
+      }),
+    );
     mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, {
       namedExports: {

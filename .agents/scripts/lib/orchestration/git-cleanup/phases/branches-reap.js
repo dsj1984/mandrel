@@ -7,7 +7,7 @@ import { resolveWorktreeRoot } from '../../../config/worktree-root.js';
 import { resolveConfig } from '../../../config-resolver.js';
 import { parseStoryBranch } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
-import { removalRefusal } from '../../../worktree-manager.js';
+import { removalRefusal } from '../../../worktree/ownership.js';
 
 const TAG = '[git-cleanup]';
 

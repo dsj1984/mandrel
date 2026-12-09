@@ -38,10 +38,10 @@ import {
   findRunningCodeInside,
   removeWorktreeWithRecovery,
 } from './lib/worktree/lifecycle/reap.js';
+import { removalRefusal } from './lib/worktree/ownership.js';
 import {
   isInsideWorktree,
   parseWorktreePorcelain,
-  removalRefusal,
   samePath,
 } from './lib/worktree-manager.js';
 

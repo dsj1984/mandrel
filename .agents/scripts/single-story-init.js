@@ -72,8 +72,8 @@ import { resolveSweepLockPath } from './lib/single-story-sweep/sweep-lock.js';
 import {
   findStoryRecord,
   listRegistered,
-  WorktreeManager,
-} from './lib/worktree-manager.js';
+} from './lib/worktree/resolve-checkout.js';
+import { WorktreeManager } from './lib/worktree-manager.js';
 
 export { handleRemoteVerificationFailure } from './lib/orchestration/story-init-remote.js';
 export { makeGhRunner } from './lib/single-story-sweep/protection-ctx.js';

@@ -32,11 +32,6 @@ import {
   sweepStaleLocks,
 } from './worktree/lifecycle-manager.js';
 
-export { readOwnership, removalRefusal } from './worktree/ownership.js';
-export {
-  findStoryRecord,
-  listRegistered,
-} from './worktree/resolve-checkout.js';
 export { isInsideWorktree, parseWorktreePorcelain, samePath };
 
 export class WorktreeManager {

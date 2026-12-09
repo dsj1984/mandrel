@@ -12,7 +12,7 @@ import {
   legacyStoryPath,
   managedStoryPath,
 } from '../config/worktree-root.js';
-import { parseStoryBranch } from '../git-utils.js';
+import { isStoryBranch } from '../git-utils.js';
 import { canonicalPath } from './canonical-path.js';
 import { isInsideWorktree, samePath } from './inspector.js';
 
@@ -88,8 +88,8 @@ function atManagedLocation(wtPath, storyId, { mainRoot, managed, platform }) {
 export function worktreeOwner(record, opts) {
   const marker = readOwnership(record.path, opts.fsImpl);
   if (marker) return marker.owner;
-  const storyId = parseStoryBranch(record.branch);
-  if (storyId === null) return 'host';
+  if (!isStoryBranch(record.branch)) return 'host';
+  const storyId = record.branch.slice('story-'.length);
   const platform = opts.platform ?? process.platform;
   return atManagedLocation(record.path, storyId, { ...opts, platform })
     ? 'mandrel'

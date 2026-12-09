@@ -19,7 +19,7 @@ import { runAsCli } from './lib/cli-utils.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
 import { gitSpawn } from './lib/git-utils.js';
 import { canonicalPath } from './lib/worktree/canonical-path.js';
-import { listRegistered } from './lib/worktree-manager.js';
+import { listRegistered } from './lib/worktree/resolve-checkout.js';
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 

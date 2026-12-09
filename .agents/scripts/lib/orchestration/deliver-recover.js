@@ -19,7 +19,10 @@ import {
 } from '../git-utils.js';
 import { isObject } from '../json-utils.js';
 import { defaultSleep } from '../util/sleep.js';
-import { findStoryRecord, listRegistered } from '../worktree-manager.js';
+import {
+  findStoryRecord,
+  listRegistered,
+} from '../worktree/resolve-checkout.js';
 import {
   CHECKS_FAILED_CLASS,
   deriveChecksStatus,

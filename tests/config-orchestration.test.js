@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   resolveConfig,
@@ -101,18 +102,40 @@ describe('validateOrchestrationConfig — security checks only', () => {
           github: { owner: 'o', repo: 'r' },
           delivery: { worktreeIsolation: { root: '.worktrees; ls' } },
         }),
-      /Shell meta-characters/,
+      /delivery\.worktreeIsolation\.root contains shell meta-characters/,
     );
   });
 
-  it('rejects worktree root resolving outside the repo', () => {
-    assert.throws(
-      () =>
+  it('accepts a worktree root outside the repo', () => {
+    for (const root of [
+      '../shared-wt',
+      '~/worktrees',
+      path.resolve('/srv/wt'),
+    ]) {
+      assert.doesNotThrow(() =>
         validateOrchestrationConfig({
           github: { owner: 'o', repo: 'r' },
-          delivery: { worktreeIsolation: { root: '../escape' } },
+          delivery: { worktreeIsolation: { root } },
         }),
-      /resolves outside the repo root/,
-    );
+      );
+    }
+  });
+
+  it('rejects a worktree root inside .git, at the filesystem root or at home', () => {
+    const cases = [
+      ['.git/wt', /root resolves inside a \.git directory/],
+      [path.parse(process.cwd()).root, /root resolves to the filesystem root/],
+      ['~', /root resolves to the home directory/],
+    ];
+    for (const [root, message] of cases) {
+      assert.throws(
+        () =>
+          validateOrchestrationConfig({
+            github: { owner: 'o', repo: 'r' },
+            delivery: { worktreeIsolation: { root } },
+          }),
+        message,
+      );
+    }
   });
 });
