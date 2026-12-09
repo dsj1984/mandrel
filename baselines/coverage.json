@@ -1413,6 +1413,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/config/delivery-host.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/config/delivery-routing.js",
       "lines": 100,
       "branches": 92.86,
@@ -3097,6 +3103,12 @@
       "lines": 100,
       "branches": 92.31,
       "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/llm-review-selection.js",
+      "lines": 99.12,
+      "branches": 88.37,
+      "functions": 96.55
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",

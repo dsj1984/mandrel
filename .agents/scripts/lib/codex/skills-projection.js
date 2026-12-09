@@ -110,6 +110,11 @@ function renderCodexSkill({ name, description, workflowPath }) {
     `request. Treat the text that follows \`$${name}\` in the request as the`,
     "workflow's ARGUMENTS.",
     '',
+    'Run every script this workflow invokes with `MANDREL_HOST=codex` in its',
+    'environment (for example `MANDREL_HOST=codex node .agents/scripts/…`), so',
+    'delivery reviews through the `codex` CLI. Setting it once under',
+    "`shell_environment_policy.set` in Codex's `config.toml` does the same.",
+    '',
   ].join('\n');
 }
 

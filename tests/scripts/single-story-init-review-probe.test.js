@@ -57,6 +57,9 @@ function harness({ codeReview, registry, labels = ['type::story'] }) {
     });
   const args = {
     storyId: 6227,
+    reviewerInput: {
+      probes: { probeClaudeFn: () => false, probeCodexFn: () => false },
+    },
     injectedConfig: {
       project: { baseBranch: 'main' },
       github: { operatorHandle: '@op' },

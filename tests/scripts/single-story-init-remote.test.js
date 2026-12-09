@@ -286,6 +286,9 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
   function baseArgs(provider, overrides = {}) {
     return {
       storyId: 4620,
+      reviewerInput: {
+        probes: { probeClaudeFn: () => false, probeCodexFn: () => false },
+      },
       injectedProvider: provider,
       injectedConfig: CONFIG,
       injectedVerifyRemote: () => ({

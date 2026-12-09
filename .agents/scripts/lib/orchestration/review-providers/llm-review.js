@@ -1,15 +1,17 @@
 /**
  * review-providers/llm-review.js — the default chain's host-portable LLM
- * review: the first available of `code-review` (`claude --print`) then
- * `codex` (`codex exec`), chosen once at construction. First-available, not
- * both-optional, so a host with both CLIs pays for one LLM review per Story.
- * Neither CLI throws, so an `optional: true` entry skips with one warning.
+ * review: the first available of `code-review` (`claude --print`) and
+ * `codex` (`codex exec`), the delivery host's CLI probed first, chosen once
+ * at construction. First-available, not both-optional, so a host with both
+ * CLIs pays for one LLM review per Story. Neither CLI throws, so an
+ * `optional: true` entry skips with one warning. The chain builds it through
+ * `llm-review-selection.js`, which pins each Story to one delegate.
  *
  * @typedef {import('./types.js').ReviewProvider} ReviewProvider
  * @typedef {import('./degraded-gates.js').GateDegradation} GateDegradation
  */
 
-import { REVIEW_PROVIDER_CLIS } from '../../config/review-provider-clis.js';
+import { probeOrderFor } from '../../config/review-provider-clis.js';
 import { createCodeReviewProviderForRegistry } from './code-review.js';
 import {
   CODEX_REMEDIATIONS,
@@ -41,7 +43,7 @@ export function resolveLlmReviewDelegate(deps = {}) {
     claude: deps.probeClaudeFn ?? probeClaudeCli,
     codex: deps.probeCodexFn ?? defaultProbeCodexCommand,
   };
-  const cli = REVIEW_PROVIDER_CLIS['llm-review'].find((c) => probes[c]());
+  const cli = probeOrderFor('llm-review', deps.host).find((c) => probes[c]());
   return DELEGATE_BY_CLI[cli] ?? null;
 }
 
@@ -93,8 +95,11 @@ export function createLlmReviewProvider(deps = {}) {
 }
 
 /**
- * @returns {ReviewProvider}
+ * The CLI a delegate runs on.
+ *
+ * @param {string} name
+ * @returns {'claude'|'codex'|undefined}
  */
-export function createLlmReviewProviderForRegistry() {
-  return createLlmReviewProvider();
+export function delegateCli(name) {
+  return Object.values(DELEGATE_BY_CLI).find((d) => d.name === name)?.cli;
 }

@@ -54,6 +54,9 @@ function initArgs(config, body, overrides = {}) {
   };
   return {
     storyId: 5518,
+    reviewerInput: {
+      probes: { probeClaudeFn: () => false, probeCodexFn: () => false },
+    },
     injectedProvider: provider,
     injectedConfig: config,
     injectedVerifyRemote: () => ({

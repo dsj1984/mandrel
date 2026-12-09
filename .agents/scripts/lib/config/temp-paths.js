@@ -158,6 +158,17 @@ export function storyReviewDepositPath(sid, config) {
 }
 
 /**
+ * The Story's `llm-review` selection (`{ host, hostSource, delegate }`),
+ * beside the review deposit so every review round reads the one init wrote.
+ */
+export function storyReviewSelectionPath(sid, config) {
+  return path.join(
+    orchestrationLogDir(config),
+    `story-review-selection-${storyId(sid)}.json`,
+  );
+}
+
+/**
  * Live phase record for a Story's handoff or close. The trailing
  * `-<id>` keys it to the Story for the retention purge.
  */

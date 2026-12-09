@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
 import { resolveNoVerdictHalt } from '../../../../.agents/scripts/lib/orchestration/review-providers/degraded-gates.js';
 import { createLlmReviewProvider } from '../../../../.agents/scripts/lib/orchestration/review-providers/llm-review.js';
+import { createLlmReviewProviderForStory } from '../../../../.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js';
 import {
   buildConfiguredChain,
   createReviewProvider,
@@ -259,5 +260,66 @@ describe('probeReviewReadiness — login preflight', () => {
     });
     assert.equal(provider.delegate, 'codex');
     assert.equal('preflight' in provider, false);
+  });
+});
+
+describe('probeReviewReadiness — the Story’s recorded llm-review selection', () => {
+  /** The real llm-review constructor over stubbed probes and delegates. */
+  const llmChain =
+    ({ claude, codex, probed }) =>
+    (codeReview, opts) =>
+      buildConfiguredChain(codeReview, {
+        ...opts,
+        promptRegistry: {},
+        inlineRegistry: {
+          native: () => ({ runReview: async () => [] }),
+          'llm-review': (o) =>
+            createLlmReviewProviderForStory({
+              ...o,
+              env: { CLAUDECODE: '1' },
+              probeClaudeFn: () => probed.push('claude') > 0 && claude,
+              probeCodexFn: () => probed.push('codex') > 0 && codex,
+              createCodeReviewFn: () => withPreflight({ ok: true }),
+              createCodexFn: () => withPreflight({ ok: true }),
+            }),
+        },
+      });
+  const codexSelection = {
+    host: 'codex',
+    hostSource: 'MANDREL_HOST',
+    delegate: 'codex',
+  };
+
+  it('checks the recorded delegate even when the environment says the other host', async () => {
+    const probed = [];
+    const result = await probeReviewReadiness(
+      { onNoVerdict: BLOCK },
+      {
+        llmReview: { storyId: 90, selection: codexSelection },
+        buildChain: llmChain({ claude: true, codex: true, probed }),
+      },
+    );
+    assert.equal(result.outcome, 'ready');
+    assert.match(result.message, /llm-review \(codex\)/);
+    assert.deepEqual(probed, ['codex']);
+  });
+
+  it('is not-ready when the recorded CLI is missing, naming it and the record', async () => {
+    const probed = [];
+    const result = await probeReviewReadiness(
+      { onNoVerdict: BLOCK },
+      {
+        llmReview: { storyId: 91, selection: codexSelection },
+        buildChain: llmChain({ claude: true, codex: false, probed }),
+      },
+    );
+    assert.equal(result.outcome, 'not-ready');
+    assert.match(result.message, /recorded reviewer `codex`/);
+    assert.match(
+      result.message,
+      /story-review-selection-91\.json to re-select/,
+    );
+    assert.match(result.message, /fix the recorded reviewer’s CLI/);
+    assert.deepEqual(probed, ['codex']);
   });
 });

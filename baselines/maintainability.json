@@ -955,6 +955,10 @@
       "mi": 96.363
     },
     {
+      "path": ".agents/scripts/lib/config/delivery-host.js",
+      "mi": 106.273
+    },
+    {
       "path": ".agents/scripts/lib/config/delivery-routing.js",
       "mi": 115.408
     },
@@ -1012,7 +1016,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/review-provider-clis.js",
-      "mi": 110.503
+      "mi": 114.442
     },
     {
       "path": ".agents/scripts/lib/config/runners.js",
@@ -2051,8 +2055,12 @@
       "mi": 108.325
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/llm-review-selection.js",
+      "mi": 106.363
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
-      "mi": 113.274
+      "mi": 113.809
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js",
@@ -2084,7 +2092,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-readiness.js",
-      "mi": 101.285
+      "mi": 102.597
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/security-review.js",

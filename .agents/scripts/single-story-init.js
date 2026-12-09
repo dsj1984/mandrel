@@ -15,6 +15,7 @@ import path from 'node:path';
 import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { parseSprintArgs } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
+import { resolveDeliveryHost } from './lib/config/delivery-host.js';
 import { mainCheckoutRoot } from './lib/config/git-roots.js';
 import { tempRootFrom } from './lib/config/temp-paths.js';
 import {
@@ -46,6 +47,11 @@ import {
 } from './lib/orchestration/git-cleanup/phases/fast-forward.js';
 import { verifyRemote } from './lib/orchestration/remote-verifier.js';
 import { resolveSharedBaseRef } from './lib/orchestration/review-base-ref.js';
+import {
+  llmReviewProbeOpts,
+  selectStoryReviewer,
+  withReviewer,
+} from './lib/orchestration/review-providers/llm-review-selection.js';
 import { probeReviewReadiness } from './lib/orchestration/review-providers/review-readiness.js';
 import {
   acquireStoryLease,
@@ -97,26 +103,52 @@ function assertDepsInstalled(projectRoot) {
 const progress = Logger.createProgress('single-story-init', { stderr: true });
 
 /**
- * Under `delivery.codeReview.onNoVerdict: "block"`, stop before the lease when
- * the handoff's review could not produce a verdict. Read-only, so it runs
- * under --dry-run too; under `report` the probe returns without spawning.
+ * Choose the Story's `llm-review` reviewer, then, under
+ * `delivery.codeReview.onNoVerdict: "block"`, stop before the lease when the
+ * handoff's review could not produce a verdict through it. Read-only, so it
+ * runs under --dry-run too; under `report` the probe returns without spawning.
  *
  * @param {{
  *   config: object,
  *   story: { labels: string[] },
  *   storyId: number,
  *   probe: typeof probeReviewReadiness,
+ *   hostResolution: ReturnType<typeof resolveDeliveryHost>,
+ *   probes?: object,
  * }} args
+ * @returns {Promise<ReturnType<typeof selectStoryReviewer>>}
  */
-async function assertReviewReady({ config, story, storyId, probe }) {
+async function prepareReview({ config, story, storyId, probe, ...select }) {
+  const reviewer = selectStoryReviewer({
+    config,
+    storyId,
+    progress,
+    ...select,
+  });
   const readiness = await probe(config?.delivery?.codeReview, {
     labels: story.labels,
+    llmReview: llmReviewProbeOpts({ reviewer, storyId, config }),
   });
-  if (readiness.outcome === 'off') return;
   if (readiness.outcome === 'not-ready') {
     throw new Error(`Story #${storyId}: ${readiness.message}`);
   }
-  progress('REVIEW', readiness.message);
+  if (readiness.outcome !== 'off') progress('REVIEW', readiness.message);
+  return reviewer;
+}
+
+/**
+ * The CLI (no programmatic `storyId`) reads `--host` from argv; a
+ * programmatic caller passes `reviewerInput.host` / `.env`.
+ *
+ * @param {number|undefined} storyIdParam
+ * @param {{ host?: string, env?: NodeJS.ProcessEnv }} reviewerInput
+ */
+function resolveInitHost(storyIdParam, { host, env = process.env }) {
+  const flag = host ? ['--host', host] : [];
+  return resolveDeliveryHost({
+    argv: storyIdParam === undefined ? process.argv.slice(2) : flag,
+    env,
+  });
 }
 
 /**
@@ -680,6 +712,7 @@ export async function runSingleStoryInit({
   injectedBuildChecklist = buildStoryChecklist,
   injectedCoordination = {},
   injectedReviewProbe = probeReviewReadiness,
+  reviewerInput = {},
 } = {}) {
   const parsed =
     storyIdParam !== undefined
@@ -698,7 +731,7 @@ export async function runSingleStoryInit({
 
   if (!storyId) {
     throw new Error(
-      'Usage: node single-story-init.js --story <STORY_ID> [--dry-run]',
+      'Usage: node single-story-init.js --story <STORY_ID> [--dry-run] [--host <claude|codex>]',
     );
   }
 
@@ -736,11 +769,13 @@ export async function runSingleStoryInit({
     remote,
     dryRun,
   });
-  await assertReviewReady({
+  const reviewer = await prepareReview({
     config,
     story,
     storyId,
     probe: injectedReviewProbe,
+    hostResolution: resolveInitHost(storyIdParam, reviewerInput),
+    probes: reviewerInput.probes,
   });
 
   progress(
@@ -759,17 +794,14 @@ export async function runSingleStoryInit({
   let coordination = null;
 
   if (!dryRun) {
-    const acquire = injectedAcquireLease ?? acquireStoryLease;
-    const lease = await acquire({
+    const lease = await takeLease({
+      acquire: injectedAcquireLease,
       provider,
       storyId,
       config,
       steal: stealRequested,
+      reviewer,
     });
-    progress(
-      'LEASE',
-      `🔒 Story #${storyId} lease ${lease.reason} (owner=@${lease.owner}).`,
-    );
 
     await assertNotForeignExecuting({
       story,
@@ -827,25 +859,65 @@ export async function runSingleStoryInit({
     ? null
     : injectedBuildChecklist({ storyId, body: story.body, config, progress })
         .checklistPath;
-  const composed = composeStoryInitResult({
+  const result = emitInitResult({
+    composed: composeStoryInitResult({
+      storyId,
+      storyBranch,
+      baseBranch,
+      config,
+      story,
+      runtime,
+      ...provisioned,
+      worktreeSweep,
+      dryRun,
+      remote,
+      checklistPath,
+      boardSync,
+      coordination,
+    }),
+    provisioned,
+    reviewer,
     storyId,
     storyBranch,
-    baseBranch,
     config,
-    story,
-    runtime,
-    ...provisioned,
-    worktreeSweep,
     dryRun,
-    remote,
-    checklistPath,
-    boardSync,
-    coordination,
   });
-  const { result, summary } = withWorktreeIdentity(composed, provisioned);
+  return { success: true, result };
+}
 
-  // The envelope (stdout + disk) is the only record; no ticket comment. Full
-  // result goes to a temp log, stdout gets the fields the caller acts on.
+/**
+ * Lease before any git mutation, so two runs cannot drive one Story; the
+ * reviewer choice is recorded only once the lease is held.
+ */
+async function takeLease({ acquire = acquireStoryLease, reviewer, ...args }) {
+  const lease = await acquire(args);
+  progress(
+    'LEASE',
+    `🔒 Story #${args.storyId} lease ${lease.reason} (owner=@${lease.owner}).`,
+  );
+  reviewer.record();
+  return lease;
+}
+
+/**
+ * The envelope (stdout + disk) is the only record; no ticket comment. Full
+ * result goes to a temp log, stdout gets the fields the caller acts on.
+ *
+ * @returns {object} the full result.
+ */
+function emitInitResult({
+  composed,
+  provisioned,
+  reviewer,
+  storyId,
+  storyBranch,
+  config,
+  dryRun,
+}) {
+  const { result, summary } = withReviewer(
+    withWorktreeIdentity(composed, provisioned),
+    reviewer,
+  );
   emitTerseResult({
     label: 'STORY INIT RESULT',
     result,
@@ -859,15 +931,14 @@ export async function runSingleStoryInit({
       ? '✅ Dry-run complete. No git or ticket changes made.'
       : `✅ Standalone Story #${storyId} initialized on ${storyBranch}.`,
   );
-
-  return { success: true, result };
+  return result;
 }
 
 runAsCli(import.meta.url, runSingleStoryInit, {
   source: 'single-story-init',
   usage: {
     invocation:
-      'node .agents/scripts/single-story-init.js --story <id> [--dry-run] [--steal] [--cwd <main-repo>]',
+      'node .agents/scripts/single-story-init.js --story <id> [--dry-run] [--steal] [--cwd <main-repo>] [--host <claude|codex>]',
     summary:
       'Initialize a Story for delivery: acquire the lease, seed story-<id> from the base branch, materialize the worktree, and flip the Story to agent::executing.',
     flags: [
@@ -881,9 +952,14 @@ runAsCli(import.meta.url, runSingleStoryInit, {
         '--cwd <main-repo>',
         'Main-repo checkout to run from (default: project root).',
       ],
+      [
+        '--host <claude|codex>',
+        'The coding-agent host running this delivery; beats MANDREL_HOST and CLAUDECODE=1.',
+      ],
     ],
     notes: [
       'Lease: the single assignee is the lease owner (github.operatorHandle), taken before any git mutation. Fail-closed: with no lifecycle ledger to prove a foreign claim stale, any foreign assignee exits non-zero naming the owner; an unclaimed or self-held Story proceeds (a self-held claim is re-affirmed without rewriting assignees). The claim lasts the whole delivery: close releases it only after the merge is confirmed, and init rolls it back itself when provisioning fails or the agent::executing flip (not best-effort) does not land. A blocked or failed close keeps it.',
+      'Reviewer: the llm-review delegate is chosen once, host-first (--host, then MANDREL_HOST, then CLAUDECODE=1 → claude; no signal → claude then codex), and recorded after the lease in <tempRoot>/orchestration/story-review-selection-<id>.json. Every later review of the Story builds that delegate; an existing record wins on re-init. The envelope carries reviewer: { host, hostSource, delegate }.',
       'Envelope: boardSync reports the Projects v2 outcome of the agent::executing flip; a Status that did not move logs one warning naming the fix.',
       'Branch seed: reuse, fetch or create story-<id>, keyed off local and remote ref presence, so re-running init on a partly initialized Story is idempotent.',
       'Merged-sibling sweep: between the fetch and the seed, the clean-git.js primitive runs scoped to story-* (--execute --remote), excluding this Story, reaping merged siblings’ local, origin/ and stale tracking refs. A candidate with unpushed-work (HEAD differs from the PR headRefOid), dirty-tree or ticket-not-done is skipped and listed under protected[] and in the CLEANUP log line. It takes <tempRoot>/single-story-sweep.lock first: on contention the sweep is skipped with a warning, and a lock older than 60 seconds counts as expired. A failed or skipped sweep never blocks init.',

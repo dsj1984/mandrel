@@ -151,3 +151,44 @@ test('listRegisteredProviders returns the registered names sorted', () => {
   assert.deepEqual(names, [...names].sort());
   assert.ok(names.includes('native'));
 });
+
+test('createReviewProvider: providerOpts[name] reaches only that entry’s constructor', () => {
+  const seen = {};
+  const registry = Object.freeze({
+    native: (opts) => {
+      seen.native = opts;
+      return { runReview: async () => [] };
+    },
+    'llm-review': (opts) => {
+      seen['llm-review'] = opts;
+      return { runReview: async () => [] };
+    },
+  });
+  createReviewProvider(undefined, {
+    registry,
+    providerOpts: { 'llm-review': { storyId: 7 } },
+  });
+  assert.deepEqual(seen, { native: undefined, 'llm-review': { storyId: 7 } });
+});
+
+test('createReviewProvider: an optional entry’s skip carries the constructor’s skipReason', async () => {
+  const registry = Object.freeze({
+    native: () => ({ runReview: async () => [] }),
+    'llm-review': () => {
+      const err = new Error('recorded reviewer `codex` is not on PATH');
+      err.skipReason = 'recorded reviewer `codex` (selected for host codex)';
+      throw err;
+    },
+  });
+  const provider = createReviewProvider(undefined, {
+    registry,
+    logger: { warn: () => {} },
+  });
+  await provider.runReview({ scope: 'story', labels: [] });
+  const [row] = await provider.getDegradations();
+  assert.equal(row.kind, 'verdict-missing');
+  assert.match(
+    row.reason,
+    /skipped: recorded reviewer `codex` \(selected for host codex\)/,
+  );
+});

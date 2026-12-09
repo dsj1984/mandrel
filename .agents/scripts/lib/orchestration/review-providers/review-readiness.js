@@ -36,6 +36,10 @@ const labelOf = ({ name, provider }) =>
     ? `${name} (${provider.delegate})`
     : name;
 
+const chainOpts = ({ llmReview }) => ({
+  providerOpts: llmReview ? { 'llm-review': llmReview } : {},
+});
+
 /** A preflight that throws is one that cannot run: it never blocks. */
 async function runPreflight(entry) {
   try {
@@ -49,14 +53,23 @@ async function runPreflight(entry) {
  * @param {object|null|undefined} codeReview - `delivery.codeReview`.
  * @param {{
  *   labels?: string[],
- *   buildChain?: (codeReview: object|null|undefined) => ProviderChain,
- * }} [opts] - `buildChain` replaces the factory's chain build.
+ *   llmReview?: object,
+ *   buildChain?: (
+ *     codeReview: object|null|undefined,
+ *     opts: { providerOpts: Record<string, object> },
+ *   ) => ProviderChain,
+ * }} [opts] - `llmReview` reaches the `llm-review` constructor (the Story's
+ *   selection, so the probe checks the reviewer the review will use);
+ *   `buildChain` replaces the factory's chain build.
  * @returns {Promise<Readiness>}
  * @throws {Error} the factory's own error when a non-optional entry fails.
  */
 export async function probeReviewReadiness(codeReview, opts = {}) {
   if (codeReview?.onNoVerdict !== 'block') return { outcome: 'off' };
-  const chain = (opts.buildChain ?? buildConfiguredChain)(codeReview);
+  const chain = (opts.buildChain ?? buildConfiguredChain)(
+    codeReview,
+    chainOpts(opts),
+  );
   const ctx = { scope: 'story', labels: opts.labels ?? [] };
 
   const [missing] = skippedDegradations(chain.skipped ?? [], ctx);
