@@ -1016,7 +1016,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/review-provider-clis.js",
-      "mi": 110.503
+      "mi": 114.442
     },
     {
       "path": ".agents/scripts/lib/config/runners.js",
@@ -2060,7 +2060,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
-      "mi": 113.274
+      "mi": 113.809
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js",
@@ -2092,7 +2092,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-readiness.js",
-      "mi": 101.285
+      "mi": 102.597
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
