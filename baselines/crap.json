@@ -3367,6 +3367,12 @@
       "iterDefaultLeaves": 7.3919999999999995,
       "lookupPath": 7.06721536351166
     },
+    ".agents/scripts/lib/config/delivery-host.js": {
+      "<anon hostFlag/argv.forEach(arg,i)#0>": 3,
+      "assertHost": 2,
+      "hostFlag": 1,
+      "resolveDeliveryHost": 5
+    },
     ".agents/scripts/lib/config/delivery-routing.js": {
       "<anon getDeliveryRouting/flag(key)#0>": 2,
       "getDeliveryRouting": 3,
@@ -3463,6 +3469,10 @@
       "toleranceScalar": 5,
       "warnUnknownKeys": 2
     },
+    ".agents/scripts/lib/config/review-provider-clis.js": {
+      "<anon probeOrderFor/order.filter(cli)#0>": 1,
+      "probeOrderFor": 4
+    },
     ".agents/scripts/lib/config/runners.js": {
       "getRunners": 1,
       "withDefaults": 2
@@ -3513,6 +3523,7 @@
       "storyArtifactPath": 1,
       "storyProgressPath": 1,
       "storyReviewDepositPath": 1,
+      "storyReviewSelectionPath": 1,
       "storyTempDir": 2,
       "storyTerminalEnvelopeName": 1,
       "storyTerminalEnvelopePath": 1,
@@ -5676,7 +5687,8 @@
       "runCodeReview": 1,
       "scoreFindings": 1,
       "settleInRun": 4,
-      "storedCritical": 1
+      "storedCritical": 1,
+      "storyChainOpts": 1
     },
     ".agents/scripts/lib/orchestration/column-sync.js": {
       "<anon getProjectItemId/nodes.find(n)#0>": 1,
@@ -7367,12 +7379,46 @@
       "stubbedPaths": 3,
       "stubContext": 1
     },
+    ".agents/scripts/lib/orchestration/review-providers/llm-review-selection.js": {
+      "<anon guided/getDegradations()#0/map(row)#0>": 2,
+      "<anon guided/getDegradations()#0>": 1,
+      "<anon isSelection(record)#0>": 3,
+      "<anon reviewerFields(host,hostSource,delegate)#0>": 1,
+      "<anon selectedProvider/probeClaudeFn()#0>": 1,
+      "<anon selectedProvider/probeCodexFn()#0>": 1,
+      "<anon selectStoryReviewer/()#0>": 1,
+      "<anon selectStoryReviewer/()#1>": 1,
+      "<anon selectStoryReviewer/report(msg)#0>": 1,
+      "<anon selectStoryReviewer/warn(msg)#0>": 1,
+      "<anon usesLlmReview(codeReview)#0/entries.some(entry)#0>": 1,
+      "<anon usesLlmReview(codeReview)#0>": 3,
+      "<anon withGuidance(reason,guidance)#0>": 1,
+      "buildRecordedUnavailableError": 1,
+      "createLlmReviewProviderForStory": 5.390625,
+      "describeLlmReviewSelection": 2,
+      "guided": 1,
+      "guidedPreflight": 4,
+      "llmReviewProbeOpts": 2,
+      "readLlmReviewSelection": 2,
+      "recordDisplayPath": 1,
+      "selectedProvider": 3,
+      "selectionGuidance": 2,
+      "selectLlmReviewDelegate": 2,
+      "selectStoryReviewer": 5,
+      "storySelection": 3,
+      "warnOnFallback": 3,
+      "withReviewer": 1,
+      "writeLlmReviewSelection": 1
+    },
     ".agents/scripts/lib/orchestration/review-providers/llm-review.js": {
       "<anon createLlmReviewProvider/probeFn()#0>": 1,
+      "<anon delegateCli/find(d)#0>": 1,
       "<anon preflightOf(delegate)#0/preflight()#0>": 1,
       "<anon preflightOf(delegate)#0>": 2,
+      "<anon resolveLlmReviewDelegate/find(c)#0>": 1,
       "buildLlmReviewUnavailableError": 1,
       "createLlmReviewProvider": 4,
+      "delegateCli": 1,
       "resolveLlmReviewDelegate": 1
     },
     ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js": {
@@ -7443,6 +7489,7 @@
       "stampProvider": 1
     },
     ".agents/scripts/lib/orchestration/review-providers/review-readiness.js": {
+      "<anon chainOpts(llmReview)#0>": 2,
       "<anon labelOf(name,provider)#0>": 2,
       "<anon notReady(name,cause)#0>": 1,
       "<anon probeReviewReadiness/chain.inline.filter(entry)#0>": 1,
@@ -10538,20 +10585,24 @@
       "assertNotForeignExecuting": 6.094468817909713,
       "decideStoryBranchSeed": 2,
       "deepenShallowClone": 4,
+      "emitInitResult": 2,
       "fastForwardBase": 4.373177842565598,
       "flipStoryToExecuting": 1,
       "materializeBaseBranch": 8.105993671406264,
+      "prepareReview": 3,
       "provisionWorktree": 3.947723765432099,
       "reapClosedStoryWorktrees": 4.017262597144254,
       "reapMergedBranches": 11.103271484375,
       "reapMergedStoryBranches": 1,
       "reconcileLocalBase": 2,
       "releaseLeaseAfterInitFailure": 1.0877914951989025,
+      "resolveInitHost": 3,
       "rollbackClaimOnInitFailure": 1.048084147257701,
       "rollUpContainerEpic": 5.31930879038317,
       "runSingleStoryInit": 12.00158024691358,
       "seedStoryBranch": 1,
-      "storyCheckoutPaths": 2
+      "storyCheckoutPaths": 2,
+      "takeLease": 1
     },
     ".agents/scripts/stories-wave-tick.js": {
       "<anon flagArgsOf(values)#0>": 1,
@@ -10740,9 +10791,11 @@
       "readEffectiveAgentrc": 1.010973936899863
     },
     "lib/cli/doctor-checks/llm-review.js": {
+      "<anon hostPhrase(host,source)#0>": 2,
       "<anon runLlmReviewProvider/()#0>": 1,
       "<anon runLlmReviewProvider/onPath(cli)#0>": 2,
       "firstOnPath": 2,
+      "invokingHost": 1,
       "readReviewChain": 3.0262390670553936,
       "runLlmReviewProvider": 9
     },
