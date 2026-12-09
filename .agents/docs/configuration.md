@@ -165,7 +165,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `deliverRunner.footprintGuard` | No | `"enforce"` \| `"advisory"` | `"enforce"` | How a file-footprint collision affects dispatch. 'enforce' (default, and the behaviour to keep unless you have a reason) withholds a Story whose footprint races a peer admitted this beat or one still in flight — the guard encodes delivery-time-only knowledge (open implementation windows, foreign leases, ground that moved since planning) that no depends_on edge can carry. 'advisory' still DETECTS every collision and reports each would-be withhold in the tick envelope, but lets dispatch follow the declared depends_on edges alone — a deliberate throughput trade for a run whose ordering is fully declared. See stories-wave-tick.js and helpers/deliver-reference.md. |
 | `worktreeIsolation` | No | `object` | — | Per-Story git worktree provisioning. Each Story is implemented in its own checkout so concurrent siblings never share a working tree. |
 | `worktreeIsolation.enabled` | No | `boolean` | `true` | When true, `single-story-init.js` materializes a worktree per Story. False implements every Story in the main checkout, which is only safe for strictly serial delivery. |
-| `worktreeIsolation.root` | No | `string` | `".worktrees"` | Repo-relative directory the per-Story worktrees are created under. Required whenever `enabled` is explicitly true. |
+| `worktreeIsolation.root` | No | `string` | `".worktrees"` | Directory the per-Story worktrees are created under: repo-relative (resolved against the main checkout), absolute, or `~`-prefixed. Outside the repository they go under `<root>/<main checkout dir name>/`. Precedence: `MANDREL_WORKTREE_ROOT` env > `.agentrc.local.json` > `.agentrc.json` > `.worktrees`. Refused when it holds shell meta-characters, resolves inside a `.git` directory, or is the filesystem root or home directory. Required whenever `enabled` is explicitly true. |
 | `worktreeIsolation.nodeModulesStrategy` | No | `"per-worktree"` \| `"clone"` \| `"symlink"` \| `"pnpm-store"` | `"clone"` | How each worktree gets its dependencies. `clone` copy-on-writes the main checkout tree (fast, cross-platform); `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store. |
 | `worktreeIsolation.primeFromPath` | No | `string` \| `null` | `null` | Absolute path to an existing `node_modules` tree to prime new worktrees from, instead of the main checkout. `null` uses the main checkout. |
 | `worktreeIsolation.allowSymlinkOnWindows` | No | `boolean` | `false` | Permit the `symlink` strategy on win32, where it needs Developer Mode or elevation. Off by default so a Windows consumer fails over to a strategy that works. |
@@ -881,10 +881,30 @@ the job exists, is required, or runs the ratchet, so a wrong declaration moves
 the finding from the handoff to CI. Close runs none of the standalone ratchets
 either way.
 
+#### `delivery.worktreeIsolation.root` — where Story worktrees live
+
+The managed root resolves, highest first: the `MANDREL_WORKTREE_ROOT`
+environment variable (one run, or a personal default in your shell profile) >
+`delivery.worktreeIsolation.root` in `.agentrc.local.json` (personal, per
+project) > the same key in `.agentrc.json` > `.worktrees`. A value may be
+repo-relative (resolved against the main checkout, never a linked worktree),
+absolute, or `~`-prefixed. Mandrel creates `<root>/story-<id>` for an in-repo
+root and `<root>/<main checkout dir name>/story-<id>` for an external one, so
+one shared root serves several projects.
+
+A Story's checkout is found by its `story-<id>` branch wherever it lives.
+Init run from a clean linked worktree of the repository (detached or on a
+non-`story-*` branch, HEAD reachable from the base branch) adopts it in place
+instead of creating one; `MANDREL_WORKTREE_PATH` names such a checkout
+explicitly and fails closed when it does not qualify. Mandrel removes only a
+worktree it owns under the managed or legacy root; a host-owned one is
+reported `host-owned` and left in place (after a land, detached at the base
+tip).
+
 #### `delivery.worktreeIsolation` — node_modules strategies
 
-When `enabled: true`, each Story runs in its own worktree under
-`.worktrees/story-<id>/`, and `nodeModulesStrategy` picks how `node_modules` is
+When `enabled: true`, each Story runs in its own worktree under the managed
+root, and `nodeModulesStrategy` picks how `node_modules` is
 populated. This is the single home for the strategy trade-offs (README's
 worktree section points here):
 

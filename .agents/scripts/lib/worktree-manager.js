@@ -72,7 +72,6 @@ export class WorktreeManager {
     }
     this.repoRoot = path.resolve(repoRoot);
     this.config = {
-      root: '.worktrees',
       nodeModulesStrategy: 'per-worktree',
       bootstrapFiles: DEFAULT_WORKSPACE_FILES.slice(),
       ...config,

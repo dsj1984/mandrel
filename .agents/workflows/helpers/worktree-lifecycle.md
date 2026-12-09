@@ -9,9 +9,11 @@ description: >-
 
 Parallel Story delivery can race when multiple agents share one working
 tree: rapid `git checkout` swaps cause `git add` to sweep another agent's WIP
-into the wrong commit. Each Story runs in its own `git worktree` at
-`.worktrees/story-<id>/` so branch swaps, staging, and reflog activity are
-isolated per-Story. The main checkout stays quiet.
+into the wrong commit. Each Story runs in its own `git worktree` — the one
+checked out on `story-<id>` wherever it lives, else one Mandrel creates
+under the managed root (`.worktrees/story-<id>/` by default) — so branch
+swaps, staging, and reflog activity are isolated per-Story. The main
+checkout stays quiet.
 
 This document is the operator and reviewer reference. See
 [`/mandrel-deliver`](../mandrel-deliver.md) and [`helpers/deliver-story`](deliver-story.md)
@@ -32,25 +34,47 @@ covers the judgement instead, each in its own section below:
 - `enabled` — the master switch; see [Fallback: single-tree mode](#fallback-single-tree-mode).
 - `nodeModulesStrategy`, `primeFromPath`, `allowSymlinkOnWindows` — see
   [node_modules strategies](#node_modules-strategies).
-- `root` — where worktrees materialize; see [Windows notes](#windows-notes)
-  for the long-path constraint on it.
+- `root` — where Mandrel creates worktrees; see
+  [Location, adoption and ownership](#location-adoption-and-ownership) and
+  [Windows notes](#windows-notes) for the long-path constraint on it.
 - `reapOnSuccess` — drives the **Reap** phase in the lifecycle table below.
 - `bootstrapFiles` — untracked, per-developer files (local env, MCP, and
   `.agentrc.local.json` / `instructions.local.md` overrides) copied into each
   new worktree, because a worktree checkout carries only tracked content and
   would otherwise boot without the operator's local configuration.
 
-Config-load rejects unknown strategies, `root` values that escape the repo
-root, and shell-metacharacter injection in `root`.
+Config-load rejects unknown strategies and a `root` holding shell
+meta-characters, resolving inside a `.git` directory, or naming the
+filesystem root or home directory. A root outside the repository is allowed.
+
+## Location, adoption and ownership
+
+- **Root.** `MANDREL_WORKTREE_ROOT` > `.agentrc.local.json` > `.agentrc.json`
+  > `.worktrees`; a relative value resolves against the main checkout. An
+  external root holds `<root>/<main checkout dir name>/story-<id>`.
+- **Discovery.** The worktree checked out on `story-<id>` is the Story's,
+  whatever its path; init, close, `deliver-recover`, reap and the sweeps all
+  find it that way.
+- **Adoption.** Init run inside a clean linked worktree of the repository
+  (detached or on a non-`story-*` branch, HEAD reachable from the base) checks
+  `story-<id>` out there and bootstraps it (files, hooks, dependencies)
+  instead of creating one. `MANDREL_WORKTREE_PATH` names that checkout
+  explicitly and fails closed when it does not qualify.
+- **Ownership.** `mandrel-worktree.json` in the worktree's private git dir
+  records `mandrel` (created) or `host` (adopted). An unmarked tree on
+  `story-<id>` at its managed or legacy path is Mandrel's; any other is the
+  host's. Mandrel removes only its own worktrees under the managed or legacy
+  root: every removal path reports a host-owned one `host-owned`, and after a
+  land a clean one is detached at the base tip so the branch can be deleted.
 
 ## Lifecycle
 
 | Phase           | When                                                                          | What happens                                                                                                                                                |
 | --------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Sweep**       | Operator-driven (`WorktreeManager.sweepStaleLocks`)                           | Stale `*.lock` files under `.git/` (older than 5 min) are removed before GC.                                                                                |
-| **GC**          | Operator-driven (`WorktreeManager.gc`)                                        | Orphan `.worktrees/story-*` whose Stories are closed are reaped if clean.                                                                                   |
-| **Force-drain** | Operator-driven (`drain-pending-cleanup.js`)                                  | Retries `.worktrees/.pending-cleanup.json` (`git worktree remove` then `fs.rm`); Windows-only escalation enumerates user-mode handle holders and `taskkill`s them before re-trying. |
-| **Ensure**      | `single-story-init.js` (entry for `/mandrel-deliver`); close and the `--wait` resume when it is missing | `git worktree add .worktrees/story-<id>/` on the `story-<id>` branch (fetched from origin when no local ref remains). |
+| **GC**          | Operator-driven (`WorktreeManager.gc`)                                        | Mandrel-owned `story-*` worktrees whose Stories are closed are reaped if clean; host-owned ones are skipped `host-owned`.                                    |
+| **Force-drain** | Operator-driven (`drain-pending-cleanup.js`)                                  | Retries the managed root's `.pending-cleanup.json` (`git worktree remove` then `fs.rm`); Windows-only escalation enumerates user-mode handle holders and `taskkill`s them before re-trying. |
+| **Ensure**      | `single-story-init.js` (entry for `/mandrel-deliver`); close and the `--wait` resume when it is missing | Reuse the worktree on `story-<id>`, adopt the session checkout (init only), or `git worktree add <root>/story-<id>/` (fetched from origin when no local ref remains). |
 | **Run**         | During Story execution                                                        | Agent runs inside the worktree; HEAD/reflog activity is isolated.                                                                                           |
 | **Reap**        | After a confirmed merge, in the post-land tail (`tail.worktreeReap`)          | `git worktree remove`, before the local ref reap — refuses a dirty tree. A `pending`, `blocked` or `failed` close keeps the worktree.                       |
 
@@ -114,7 +138,7 @@ PowerShell `Get-CimInstance Win32_Process`, terminating them with
 ### When to run it manually
 
 - The close output reports `pending-cleanup persistent-lock: story-N, ...`.
-- `git worktree list` shows `.worktrees/story-N/` for a closed Story.
+- `git worktree list` shows a Mandrel-owned `story-N` worktree for a closed Story.
 - `npm run lint` fails because of a nested `biome.json` in a half-reaped
   worktree.
 
