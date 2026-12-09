@@ -12,7 +12,7 @@ import { WORKTREE_ISOLATION_DEFAULTS } from './worktree-isolation.js';
 
 /** The default managed root, and the legacy one, relative to the main checkout. */
 export const LEGACY_WORKTREE_DIR = WORKTREE_ISOLATION_DEFAULTS.root;
-export const WORKTREE_ROOT_ENV = 'MANDREL_WORKTREE_ROOT';
+const WORKTREE_ROOT_ENV = 'MANDREL_WORKTREE_ROOT';
 const ROOT_KEY = 'delivery.worktreeIsolation.root';
 
 function expandHome(value, home) {

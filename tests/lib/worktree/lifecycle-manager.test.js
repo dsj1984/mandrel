@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-import { managedPathFor } from '../../../.agents/scripts/lib/worktree/lifecycle/registry-sync.js';
-import { removeWorktreeWithRecovery } from '../../../.agents/scripts/lib/worktree/lifecycle-manager.js';
+import {
+  pathFor,
+  removeWorktreeWithRecovery,
+} from '../../../.agents/scripts/lib/worktree/lifecycle-manager.js';
 
 function quietLogger() {
   const sink = { info: [], warn: [], error: [] };
@@ -18,15 +20,19 @@ function quietLogger() {
   };
 }
 
-test('managedPathFor: rejects invalid storyId', () => {
-  assert.throws(
-    () => managedPathFor({ worktreeRoot: '/repo/.worktrees' }, 'nope'),
-    /invalid storyId/,
-  );
+const NO_WORKTREES = {
+  worktreeRoot: '/repo/.worktrees',
+  repoRoot: '/repo',
+  listCache: { list: null, ts: 0 },
+  git: { gitSpawn: () => ({ status: 0, stdout: '', stderr: '' }) },
+};
+
+test('pathFor: rejects invalid storyId', () => {
+  assert.throws(() => pathFor(NO_WORKTREES, 'nope'), /invalid storyId/);
 });
 
-test('managedPathFor: builds worktreeRoot + story-<id>', () => {
-  const p = managedPathFor({ worktreeRoot: '/repo/.worktrees' }, 42);
+test('pathFor: builds worktreeRoot + story-<id> when no checkout holds the branch', () => {
+  const p = pathFor(NO_WORKTREES, 42);
   assert.ok(p.endsWith('story-42'));
 });
 

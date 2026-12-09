@@ -20,7 +20,7 @@ import { worktreeOwner } from './ownership.js';
 
 export { findStoryRecord };
 
-export const WORKTREE_PATH_ENV = 'MANDREL_WORKTREE_PATH';
+const WORKTREE_PATH_ENV = 'MANDREL_WORKTREE_PATH';
 
 /** `git worktree list --porcelain` of the main checkout; `[]` on failure. */
 export function listRegistered(mainRoot, git) {
@@ -43,10 +43,7 @@ function reachableFromBase(dir, baseBranch, git) {
  * @param {{ records: object[], baseBranch: string, git: { gitSpawn: Function }, platform: NodeJS.Platform }} opts
  * @returns {{ record: object } | { problem: string }}
  */
-export function checkAdoptable(
-  checkout,
-  { records, baseBranch, git, platform },
-) {
+function checkAdoptable(checkout, { records, baseBranch, git, platform }) {
   const actual = canonicalPath(checkout);
   const index = records.findIndex((r) =>
     samePath(canonicalPath(r.path), actual, platform),

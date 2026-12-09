@@ -16,7 +16,7 @@ import { parseStoryBranch } from '../git-utils.js';
 import { canonicalPath } from './canonical-path.js';
 import { isInsideWorktree, samePath } from './inspector.js';
 
-export const OWNERSHIP_FILE = 'mandrel-worktree.json';
+const OWNERSHIP_FILE = 'mandrel-worktree.json';
 
 /**
  * The private git dir a linked worktree's `.git` file names (what
@@ -25,7 +25,7 @@ export const OWNERSHIP_FILE = 'mandrel-worktree.json';
  *
  * @param {typeof fs} [fsImpl]
  */
-export function privateGitDir(wtPath, fsImpl = fs) {
+function privateGitDir(wtPath, fsImpl = fs) {
   let text;
   try {
     text = fsImpl.readFileSync(path.join(wtPath, '.git'), 'utf8');

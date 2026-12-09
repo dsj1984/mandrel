@@ -16,10 +16,10 @@ import { existingWorktreePath } from '../../.agents/scripts/lib/orchestration/si
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
   readOwnership,
-  WorktreeManager,
   worktreeOwner,
   writeOwnership,
-} from '../../.agents/scripts/lib/worktree-manager.js';
+} from '../../.agents/scripts/lib/worktree/ownership.js';
+import { WorktreeManager } from '../../.agents/scripts/lib/worktree-manager.js';
 import { provisionWorktree } from '../../.agents/scripts/single-story-init.js';
 import { seedGitIdentity } from '../fixtures/git-fixture.js';
 

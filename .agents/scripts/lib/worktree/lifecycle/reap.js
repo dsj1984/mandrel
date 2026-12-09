@@ -459,7 +459,7 @@ export function findRunningCodeInside(ctx, wtPath, extraPaths = []) {
 }
 
 /** The ownership inputs a lifecycle `ctx` carries. */
-export function ownerOpts(ctx) {
+function ownerOpts(ctx) {
   return {
     mainRoot: ctx.repoRoot,
     managed: ctx.managed ?? { root: ctx.worktreeRoot, external: false },

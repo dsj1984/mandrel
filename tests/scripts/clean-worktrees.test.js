@@ -16,7 +16,7 @@ import {
 import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { canonicalPath } from '../../.agents/scripts/lib/worktree/canonical-path.js';
-import { writeOwnership } from '../../.agents/scripts/lib/worktree-manager.js';
+import { writeOwnership } from '../../.agents/scripts/lib/worktree/ownership.js';
 import { copyGitRepo, makeGitTemplate } from '../fixtures/git-fixture.js';
 
 const SCRIPT = path.resolve(

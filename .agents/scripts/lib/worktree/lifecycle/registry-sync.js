@@ -11,7 +11,7 @@ import { findStoryRecord } from '../resolve-checkout.js';
 import { validateStoryId } from './shared.js';
 
 /** Where Mandrel creates the Story's worktree under the managed root. */
-export function managedPathFor(ctx, storyId) {
+function managedPathFor(ctx, storyId) {
   return path.join(ctx.worktreeRoot, `story-${validateStoryId(storyId)}`);
 }
 

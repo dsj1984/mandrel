@@ -24,7 +24,7 @@ function configOf(cwd) {
  *
  * @returns {(record: { path: string, branch: string|null }) => 'host-owned'|null}
  */
-export function makeRemovalRefusal(cwd) {
+function makeRemovalRefusal(cwd) {
   let opts = null;
   return (record) => {
     opts ??= {
