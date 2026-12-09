@@ -9,8 +9,16 @@ import {
 } from '../../.agents/scripts/lib/bootstrap/gh-preflight.js';
 import { runPreflight } from '../../.agents/scripts/lib/bootstrap/preflight.js';
 
-const okNode = () => ({ ok: true, version: '22.22.1', required: '22.22.1' });
-const oldNode = () => ({ ok: false, version: '18.0.0', required: '22.22.1' });
+const okNode = () => ({
+  ok: true,
+  version: '22.22.1',
+  required: '>=22.22.1 <27',
+});
+const oldNode = () => ({
+  ok: false,
+  version: '18.0.0',
+  required: '>=22.22.1 <27',
+});
 
 function gitRunnerStub({
   availableStatus = 0,
@@ -97,7 +105,7 @@ describe('runPreflight', () => {
     const node = res.checks.find((c) => c.name === 'Node version');
     assert.equal(node.ok, false);
     assert.match(node.remedy, /18\.0\.0/);
-    assert.match(node.remedy, /below required 22\.22\.1/);
+    assert.match(node.remedy, /outside the supported range/);
   });
 
   it('fails with a git-install remedy when git is not on PATH (ENOENT)', async () => {

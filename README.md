@@ -120,7 +120,7 @@ agent-memory consolidation (`/memory-consolidate`), and housekeeping
 
 ### Prerequisites
 
-- **Node.js** `>=22.22.1 <25`
+- **Node.js** `>=22.22.1 <27`
 - **`git`** on your `PATH`
 - **GitHub CLI `gh`** `>= 2.40`, authenticated with `gh auth login`. To let
   bootstrap create a Projects V2 board, also grant the `project` scope with

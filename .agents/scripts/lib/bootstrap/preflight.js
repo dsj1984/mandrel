@@ -12,7 +12,7 @@ const GIT_INSTALL_HINT =
 const GIT_WORKTREE_HINT =
   'Run this command from inside a git repository (run `git init` or `cd` into your project clone), then re-run.';
 const NODE_REMEDY = (result) =>
-  `Node ${result.version} is below required ${result.required}. Upgrade Node (https://nodejs.org/) and re-run this command.`;
+  `Node ${result.version} is outside the supported range ${result.required}. Switch to a supported Node release (https://nodejs.org/) and re-run this command.`;
 
 /**
  * @returns {{ status: number|null, stdout: string, stderr: string,

@@ -97,7 +97,7 @@ mandrel/
 | Linter       | `biome` + `markdownlint` + the repo's own ratchets — `npm run lint` |
 | Formatter    | `biome format` — **JavaScript and JSON only**; markdown is not formatted by `npm run format` (see below) |
 | Git Hooks    | Husky — `pre-commit` runs version-sync, lint-staged, and the blocking `quality-preview.js --staged` MI/CRAP gate; `pre-push` runs the diff-scoped quality preview, the coverage/CRAP ratchet, the context-budget and workflow-citations reports, and the blocking `check-comment-policy.js` gate |
-| Node Version | >=22.22.1 <25                                                  |
+| Node Version | >=22.22.1 <27                                                  |
 | Package Mgr  | npm                                                            |
 | Shell        | PowerShell (Windows) — use `;` not `&&` as statement separator |
 | CI/CD        | GitHub Actions (`ci.yml`, `install-matrix.yml`) — the required-check set is listed in [`ci-contract.md`](ci-contract.md); `Windows Smoke` is required |
