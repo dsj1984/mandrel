@@ -44,8 +44,10 @@ covers the judgement instead, each in its own section below:
   would otherwise boot without the operator's local configuration.
 
 Config-load rejects unknown strategies and a `root` holding shell
-meta-characters, resolving inside a `.git` directory, or naming the
-filesystem root or home directory. A root outside the repository is allowed.
+meta-characters, resolving inside a `.git` directory, naming the filesystem
+root or home directory, or resolving to or above the main checkout. A root
+outside the repository is allowed; a directory there holding a `.git` entry
+(another clone sharing the root) is never swept as an orphan.
 
 ## Location, adoption and ownership
 

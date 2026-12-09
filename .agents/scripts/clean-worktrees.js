@@ -167,12 +167,17 @@ function walkSize(target, fsImpl) {
   return total;
 }
 
+/**
+ * Unregistered directories under `dir`. One holding a `.git` entry is some
+ * checkout — another clone sharing an external root, say — never an orphan.
+ */
 function subdirs(dir, fsImpl) {
   try {
     return fsImpl
       .readdirSync(dir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
-      .map((d) => path.join(dir, d.name));
+      .map((d) => path.join(dir, d.name))
+      .filter((p) => !fsImpl.existsSync(path.join(p, '.git')));
   } catch {
     return [];
   }

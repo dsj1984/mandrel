@@ -51,7 +51,14 @@ export function worktreeRootProblem(
   if (abs.split(path.sep).includes('.git')) {
     return 'resolves inside a .git directory';
   }
-  return null;
+  return containsCheckout(abs, fold(canonicalPath(baseDir), platform));
+}
+
+/** A root at or above the checkout would make the checkout itself managed. */
+function containsCheckout(abs, checkout) {
+  const rel = path.relative(abs, checkout);
+  const above = rel === '' || !(rel.startsWith('..') || path.isAbsolute(rel));
+  return above ? 'resolves to or above the main checkout' : null;
 }
 
 function rootValue(config, env) {

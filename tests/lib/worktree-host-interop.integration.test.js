@@ -367,6 +367,29 @@ describe('every removal path leaves a host-owned worktree', () => {
     assertHostKept(f);
   });
 
+  it('clean-worktrees never sweeps another clone sharing the external root', async () => {
+    const f = await fleet();
+    const other = path.join(f.root, 'app', 'story-77');
+    fs.mkdirSync(other, { recursive: true });
+    fs.writeFileSync(
+      path.join(other, '.git'),
+      'gitdir: /elsewhere/.git/worktrees/x\n',
+    );
+    const out = await runCleanWorktrees({
+      cwd: f.main,
+      config: f.config,
+      env: {},
+      getTicket: async (id) => ({ id, state: 'open', labels: [] }),
+      prLookup: () => [],
+      processCwds: [],
+      sizeOf: () => 1,
+    });
+    assert.equal(
+      out.entries.some((e) => e.path === canonical(other)),
+      false,
+    );
+  });
+
   it('the clean-git merged-branch reap', async () => {
     const f = await fleet();
     const out = executeCleanup({

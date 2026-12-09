@@ -126,6 +126,8 @@ describe('validateOrchestrationConfig — security checks only', () => {
       ['.git/wt', /root resolves inside a \.git directory/],
       [path.parse(process.cwd()).root, /root resolves to the filesystem root/],
       ['~', /root resolves to the home directory/],
+      ['.', /root resolves to or above the main checkout/],
+      ['..', /root resolves to or above the main checkout/],
     ];
     for (const [root, message] of cases) {
       assert.throws(

@@ -94,6 +94,14 @@ test('constructor: refuses an unsafe root, naming the key', () => {
     ],
     ['~', /delivery\.worktreeIsolation\.root resolves to the home directory/],
     [
+      '.',
+      /delivery\.worktreeIsolation\.root resolves to or above the main checkout/,
+    ],
+    [
+      '../repo',
+      /delivery\.worktreeIsolation\.root resolves to or above the main checkout/,
+    ],
+    [
       os.homedir(),
       /delivery\.worktreeIsolation\.root resolves to the home directory/,
     ],
