@@ -853,13 +853,49 @@ describe('llm-review-provider check', () => {
 
   it('names claude as the default chain CLI when both are present', async () => {
     const { runner, probed } = pathWith('claude', 'codex');
-    const result = await check().run({ projectRoot: project, runner });
+    const result = await check().run({ projectRoot: project, runner, env: {} });
     assert.equal(result.ok, true);
-    assert.match(
+    assert.equal(
       result.detail,
-      /default chain reviews with llm-review via claude/,
+      'default chain reviews with llm-review via claude (no host signal)',
     );
     assert.deepEqual(probed, ['claude --version']);
+  });
+
+  for (const [env, cli, why] of [
+    [{ MANDREL_HOST: 'codex' }, 'codex', 'host codex via MANDREL_HOST'],
+    [{ CLAUDECODE: '1' }, 'claude', 'host claude via CLAUDECODE'],
+    [
+      { MANDREL_HOST: 'codex', CLAUDECODE: '1' },
+      'codex',
+      'host codex via MANDREL_HOST',
+    ],
+  ]) {
+    it(`names ${cli} for ${why} when both CLIs are present`, async () => {
+      const { runner, probed } = pathWith('claude', 'codex');
+      const result = await check().run({ projectRoot: project, runner, env });
+      assert.equal(result.ok, true);
+      assert.equal(
+        result.detail,
+        `default chain reviews with llm-review via ${cli} (${why})`,
+      );
+      assert.deepEqual(probed, [`${cli} --version`]);
+    });
+  }
+
+  it('falls past the host CLI to the other when it is missing', async () => {
+    const { runner } = pathWith('claude');
+    const env = { MANDREL_HOST: 'codex' };
+    const result = await check().run({ projectRoot: project, runner, env });
+    assert.match(result.detail, /llm-review via claude \(host codex/);
+  });
+
+  it('fails on an unrecognised MANDREL_HOST, naming the accepted values', async () => {
+    const { runner } = pathWith('claude');
+    const env = { MANDREL_HOST: 'cursor' };
+    const result = await check().run({ projectRoot: project, runner, env });
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /MANDREL_HOST must be one of claude, codex/);
   });
 
   it('names codex when it is the only CLI', async () => {

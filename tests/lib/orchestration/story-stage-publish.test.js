@@ -270,6 +270,9 @@ describe('AC-1: each entry point publishes its stage', () => {
     const provider = fakeProvider();
     await runSingleStoryInit({
       storyId: STORY,
+      reviewerInput: {
+        probes: { probeClaudeFn: () => false, probeCodexFn: () => false },
+      },
       injectedProvider: provider,
       injectedConfig: configFor(),
       injectedVerifyRemote: () => ({ remoteVerified: true, detail: 'ok' }),

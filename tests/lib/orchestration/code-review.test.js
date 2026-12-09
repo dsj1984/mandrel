@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { storyReviewSelectionPath } from '../../../.agents/scripts/lib/config/temp-paths.js';
 import { getAgentrcValidator } from '../../../.agents/scripts/lib/config-settings-schema.js';
 import { runCodeReview } from '../../../.agents/scripts/lib/orchestration/code-review.js';
 import {
@@ -9,6 +10,8 @@ import {
   recordOverriddenIds,
 } from '../../../.agents/scripts/lib/orchestration/review-history.js';
 import { findingId } from '../../../.agents/scripts/lib/orchestration/review-providers/finding-identity.js';
+import { createLlmReviewProviderForStory } from '../../../.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js';
+import { createReviewProvider } from '../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
 import { handleOverriddenReviewBlock } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/review-override.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
@@ -192,6 +195,63 @@ test('runCodeReview: routes provider name from delivery.codeReview to the factor
   });
   assert.equal(factoryCalls.length, 1);
   assert.deepEqual(factoryCalls[0], { providers: [{ name: 'native' }] });
+});
+
+test('runCodeReview: the Story’s recorded llm-review delegate reviews, whatever the invoking host', async (t) => {
+  const tempRoot = makeTempDir('code-review-selection-');
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const config = {
+    project: { baseBranch: 'main', paths: { tempRoot } },
+    delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
+  };
+  const record = storyReviewSelectionPath(6332, config);
+  fs.mkdirSync(path.dirname(record), { recursive: true });
+  fs.writeFileSync(
+    record,
+    JSON.stringify({
+      host: 'codex',
+      hostSource: 'MANDREL_HOST',
+      delegate: 'codex',
+    }),
+  );
+  const reviewed = [];
+  const factoryOpts = [];
+  const delegate = (cli) => () => ({
+    runReview: async () => {
+      reviewed.push(cli);
+      return [];
+    },
+  });
+  const out = await runCodeReview({
+    ticketId: 6332,
+    headRef: 'story-6332',
+    provider: {},
+    changedFiles: ['a.js'],
+    resolveConfigFn: () => config,
+    createReviewProviderFn: (cfg, opts) => {
+      factoryOpts.push(opts);
+      return createReviewProvider(cfg, {
+        ...opts,
+        promptRegistry: {},
+        inlineRegistry: {
+          'llm-review': (o) =>
+            createLlmReviewProviderForStory({
+              ...o,
+              env: { CLAUDECODE: '1' },
+              probeClaudeFn: () => true,
+              probeCodexFn: () => true,
+              createCodeReviewFn: delegate('claude'),
+              createCodexFn: delegate('codex'),
+            }),
+        },
+      });
+    },
+    upsertCommentFn: noopUpsert(),
+    deferPost: true,
+  });
+  assert.equal(out.status, 'ok');
+  assert.equal(factoryOpts[0].providerOpts['llm-review'].storyId, 6332);
+  assert.deepEqual(reviewed, ['codex']);
 });
 
 function groundingRun({ findings, degradations = [], catFile = 0 }) {

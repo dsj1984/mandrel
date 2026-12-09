@@ -940,6 +940,40 @@ non-Claude consumers can pin the same `.agents/` version unmodified. The fix
 budget (`maxFixAttempts` / `maxFixScopeFiles`) uses the same values for every
 Story in a run — there is no per-Story override.
 
+**Which CLI `llm-review` uses.** `llm-review` reviews through the CLI of the
+host that started the delivery. `single-story-init.js` resolves the host, in
+this order of precedence:
+
+1. `--host <claude|codex>` on `single-story-init.js`;
+2. the `MANDREL_HOST` environment variable (`claude` or `codex`);
+3. `CLAUDECODE=1`, which Claude Code sets in every shell it spawns → `claude`;
+4. otherwise no host.
+
+Any other `--host` / `MANDREL_HOST` value exits non-zero naming the accepted
+values. An explicit value beats `CLAUDECODE`, so Codex launched from a Claude
+Code terminal still resolves to `codex`. Codex sets no marker of its own, so
+every generated Codex skill tells the agent to export `MANDREL_HOST=codex` for
+the scripts it runs; setting it once under `shell_environment_policy.set` in
+Codex's `config.toml` does the same. The host's own CLI is probed first, then
+the other; with no host (cron, headless dispatch, a bare terminal) the order is
+`claude`, then `codex`. When the host's CLI is missing and the other is on
+PATH, the review runs through the other with one warning.
+
+Init records the choice in
+`<tempRoot>/orchestration/story-review-selection-<id>.json`
+(`{ host, hostSource, delegate }`), names it in its `REVIEWER` progress line and
+its envelope's `reviewer` field, and every later review of the Story (the
+handoff's held review, close, a retry) builds exactly that delegate, whatever
+the invoking shell's environment says. A Story with no record resolves from the
+current environment at its first review and records it then. When the recorded
+CLI is unavailable the review does not switch to the other one: it reports
+through the usual channels (`not-ready` at init under `onNoVerdict: block`, a
+`verdict-missing` degradation, or a factory error for a non-optional entry),
+naming the CLI and the record to delete to re-select. For unattended runs that
+must use one reviewer regardless of host, pin `code-review` or `codex` in
+`providers[]`; the record only steers `llm-review`. `mandrel doctor`'s
+`llm-review-provider` check reports which CLI serves the invoking host.
+
 #### `delivery.feedbackLoop` — retro auto-graduation and the outcome record
 
 `retroProposals` auto-graduates the retro's actionable routed proposals into

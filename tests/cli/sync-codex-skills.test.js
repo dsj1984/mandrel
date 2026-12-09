@@ -119,6 +119,15 @@ describe('codex skill projection — the command entry point writes both hosts',
     assert.equal(text.includes('WORKFLOW BODY TEXT'), false, 'never a copy');
   });
 
+  it('tells every projected skill to run its scripts as the codex host', () => {
+    run();
+    for (const name of ['alpha', 'gamma', 'long', 'loops-tick']) {
+      const text = readSkill(name);
+      assert.ok(text.includes('`MANDREL_HOST=codex`'), name);
+      assert.ok(text.includes('shell_environment_policy.set'), name);
+    }
+  });
+
   it('points local and loop skills at their own source paths', () => {
     run();
     assert.ok(

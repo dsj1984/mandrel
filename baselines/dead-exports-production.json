@@ -1016,18 +1016,6 @@
       "symbol": "renderFinding"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
-      "symbol": "buildLlmReviewUnavailableError"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
-      "symbol": "createLlmReviewProvider"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
-      "symbol": "resolveLlmReviewDelegate"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/review-providers/native.js",
       "symbol": "analyzeChangedFiles"
     },

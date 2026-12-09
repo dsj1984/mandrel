@@ -532,6 +532,9 @@ describe('single-story-init surfaces the inbox', () => {
     w.provider.updateTicket = async () => {};
     return {
       storyId: 7,
+      reviewerInput: {
+        probes: { probeClaudeFn: () => false, probeCodexFn: () => false },
+      },
       injectedProvider: w.provider,
       injectedConfig: {
         ...w.config,

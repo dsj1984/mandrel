@@ -94,6 +94,10 @@ const NO_VERDICT_FIXES = [
   ],
   [/not logged in|auth status/, 'run `claude auth login`'],
   [/out of quota|usage limit/, 'wait for the usage-limit reset'],
+  [
+    /recorded reviewer/,
+    'fix the recorded reviewer’s CLI, or delete the Story’s review selection record to re-select',
+  ],
   [/skipped/, 'install the `claude` or `codex` CLI'],
   [/remote-base-ref-unresolved/, 'fetch the base ref'],
 ];

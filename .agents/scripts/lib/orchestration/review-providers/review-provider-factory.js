@@ -18,16 +18,20 @@ import { DEFAULT_REVIEW_PROVIDERS } from '../../config/review-chain-default.js';
 import { createCodeReviewProviderForRegistry } from './code-review.js';
 import { createCodexProviderForRegistry } from './codex.js';
 import { mergeChainDegradations } from './degraded-gates.js';
-import { createLlmReviewProviderForRegistry } from './llm-review.js';
+import { createLlmReviewProviderForStory } from './llm-review-selection.js';
 import { createNativeProviderForRegistry } from './native.js';
 import { createSecurityReviewProviderForRegistry } from './security-review.js';
 import { createUltrareviewProviderForRegistry } from './ultrareview.js';
 
-/** @type {Readonly<Record<string, () => ReviewProvider>>} */
+/**
+ * Each constructor takes the entry's `providerOpts[name]`, or nothing.
+ *
+ * @type {Readonly<Record<string, (opts?: object) => ReviewProvider>>}
+ */
 const INLINE_PROVIDERS = Object.freeze({
   'code-review': createCodeReviewProviderForRegistry,
   codex: createCodexProviderForRegistry,
-  'llm-review': createLlmReviewProviderForRegistry,
+  'llm-review': createLlmReviewProviderForStory,
   native: createNativeProviderForRegistry,
   'security-review': createSecurityReviewProviderForRegistry,
 });
@@ -89,8 +93,9 @@ function isScopeApplicable(declaredScopes, currentScope) {
  *   inlineRegistry?: Readonly<Record<string, () => ReviewProvider>>,
  *   promptRegistry?: Readonly<Record<string, () => ManualPromptProvider>>,
  *   registry?: Readonly<Record<string, () => ReviewProvider>>,
+ *   providerOpts?: Readonly<Record<string, object>>,
  *   logger?: { info?: Function, warn?: Function },
- * }} [opts]
+ * }} [opts] - `providerOpts[name]` is handed to that entry's constructor.
  * @returns {ReviewProvider}
  * @throws {Error} when the configured provider name is not registered.
  */
@@ -119,6 +124,7 @@ export function buildConfiguredChain(codeReviewConfig, opts = {}) {
   return buildProviderChain(entries, {
     inlineRegistry: opts.inlineRegistry ?? opts.registry ?? INLINE_PROVIDERS,
     promptRegistry: opts.promptRegistry ?? PROMPT_PROVIDERS,
+    providerOpts: opts.providerOpts,
     logger: opts.logger,
   });
 }
@@ -128,6 +134,7 @@ export function buildConfiguredChain(codeReviewConfig, opts = {}) {
  * @param {{
  *   inlineRegistry: Readonly<Record<string, () => ReviewProvider>>,
  *   promptRegistry: Readonly<Record<string, () => ManualPromptProvider>>,
+ *   providerOpts?: Readonly<Record<string, object>>,
  *   logger?: { info?: Function, warn?: Function },
  * }} ctx
  * @returns {ProviderChain}
@@ -162,7 +169,10 @@ function entryGate(raw) {
  * Construct one chain entry, or describe why an `optional` one is skipped.
  * Throws on a malformed entry, or an unknown / failing non-optional one.
  */
-function resolveChainEntry(raw, { inlineRegistry, promptRegistry, logger }) {
+function resolveChainEntry(
+  raw,
+  { inlineRegistry, promptRegistry, providerOpts, logger },
+) {
   if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string') {
     throw new Error(
       '[ReviewProviderFactory] Chain entry missing required `name` string field.',
@@ -192,7 +202,7 @@ function resolveChainEntry(raw, { inlineRegistry, promptRegistry, logger }) {
   }
 
   try {
-    return { name, gate, manualPrompt, provider: ctor() };
+    return { name, gate, manualPrompt, provider: ctor(providerOpts?.[name]) };
   } catch (err) {
     if (!optional) throw err;
     logger?.warn?.(
@@ -200,7 +210,7 @@ function resolveChainEntry(raw, { inlineRegistry, promptRegistry, logger }) {
         err?.message ?? err
       }`,
     );
-    return skip('unavailable on this host');
+    return skip(err?.skipReason ?? 'unavailable on this host');
   }
 }
 

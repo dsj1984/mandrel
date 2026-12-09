@@ -520,6 +520,14 @@ function recordRun({
   }
 }
 
+/**
+ * The Story's recorded llm-review selection steers every round, so a retry
+ * from another host's shell still reviews through the same CLI.
+ */
+function storyChainOpts(storyId, config, logger) {
+  return { providerOpts: { 'llm-review': { storyId, config, logger } } };
+}
+
 async function executeReviewPipeline({ opts, config, envelope }) {
   const {
     provider,
@@ -533,7 +541,11 @@ async function executeReviewPipeline({ opts, config, envelope }) {
 
   const codeReviewConfig = config?.delivery?.codeReview ?? null;
   const reviewProvider =
-    injectedReviewProvider ?? createReviewProviderFn(codeReviewConfig);
+    injectedReviewProvider ??
+    createReviewProviderFn(
+      codeReviewConfig,
+      storyChainOpts(ticketId, config, logger),
+    );
   const providerName = resolveProviderName(codeReviewConfig, reviewProvider);
 
   logger?.info?.(
