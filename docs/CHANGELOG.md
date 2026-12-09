@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.140.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.139.0...mandrel-v2.140.0) (2026-12-09)
+
+
+### Added
+
+* support Node 26: widen engines.node to &lt;27 so doctor and bootstrap accept it ([#6336](https://github.com/dsj1984/mandrel/issues/6336)) ([#6337](https://github.com/dsj1984/mandrel/issues/6337)) ([d613a92](https://github.com/dsj1984/mandrel/commit/d613a92b51cfabacfb36cf4b5d2983ada42f37c5))
+
 ## [2.139.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.138.0...mandrel-v2.139.0) (2026-12-09)
 
 
