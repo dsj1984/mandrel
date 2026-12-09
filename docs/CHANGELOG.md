@@ -15,6 +15,14 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.139.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.138.0...mandrel-v2.139.0) (2026-12-09)
+
+
+### Added
+
+* llm-review reviews through the CLI of the host that started delivery, and keeps that choice across retries ([#6332](https://github.com/dsj1984/mandrel/issues/6332)) ([#6335](https://github.com/dsj1984/mandrel/issues/6335)) ([b37834b](https://github.com/dsj1984/mandrel/commit/b37834bd7a520951f7f50ab6908e01e60e1ea549))
+* story worktrees work wherever the host puts them: external roots, discovery by branch, in-place adoption, and ownership-gated cleanup ([#6331](https://github.com/dsj1984/mandrel/issues/6331)) ([#6333](https://github.com/dsj1984/mandrel/issues/6333)) ([8366fbf](https://github.com/dsj1984/mandrel/commit/8366fbf4532cf1dba6787acf0300ec316902ca1c))
+
 ## [2.138.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.137.0...mandrel-v2.138.0) (2026-12-08)
 
 
