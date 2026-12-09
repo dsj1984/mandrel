@@ -139,11 +139,11 @@ describe('suite-ready handshake (Story #5485)', {
   });
 
   it('AC-4: host wait plus test run may exceed timeoutMs when each phase fits', async () => {
-    // Its own bound: each phase keeps a 1200 ms margin for child startup and
-    // the ready-file poll (600 ms phases under the shared 1000 ms bound left
-    // 400 ms, which a loaded host overran into a 124 kill).
-    const boundMs = 3000;
-    const phaseMs = 1800;
+    // Its own bound: each phase keeps a 1800 ms margin for child startup and
+    // the ready-file poll. A loaded host overran 400 ms and then 1200 ms into
+    // a 124 kill; Node 26 starts a child about three times slower than 24.
+    const boundMs = 4000;
+    const phaseMs = 2200;
     let timings = null;
     const code = await runCapture({
       cwd: dir,
@@ -169,9 +169,11 @@ describe('suite-ready handshake (Story #5485)', {
   });
 
   it('AC-3: a lock wait longer than timeoutMs does not consume the test budget', async () => {
+    // Its own bound, so a loaded host has 1900 ms to start the 100 ms stub.
+    const boundMs = 2000;
     const lockPath = path.join(dir, 'full-suite.lock');
     const holder = acquireSweepLock({ lockPath, timeoutMs: 600_000 });
-    setTimeout(() => holder.release(), TIMEOUT_MS * 2);
+    setTimeout(() => holder.release(), boundMs + 100);
     let timings = null;
     const capture = lockedCapture(
       runCapture,
@@ -181,7 +183,7 @@ describe('suite-ready handshake (Story #5485)', {
     );
     const code = await capture({
       cwd: dir,
-      timeoutMs: TIMEOUT_MS,
+      timeoutMs: boundMs,
       readyPollMs: POLL_MS,
       spawnImpl: stubSuite({ runMs: 100 }),
       onTimings: (t) => {
@@ -190,8 +192,8 @@ describe('suite-ready handshake (Story #5485)', {
     });
     holder.release();
     assert.equal(code, 0);
-    assert.ok(timings.lockWaitMs >= TIMEOUT_MS, JSON.stringify(timings));
-    assert.ok(timings.testRunMs < TIMEOUT_MS, JSON.stringify(timings));
+    assert.ok(timings.lockWaitMs >= boundMs, JSON.stringify(timings));
+    assert.ok(timings.testRunMs < boundMs, JSON.stringify(timings));
   });
 
   it('removes the ready file on release', async () => {
