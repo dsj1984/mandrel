@@ -1043,6 +1043,10 @@
       "mi": 105.64
     },
     {
+      "path": ".agents/scripts/lib/config/worktree-root.js",
+      "mi": 101.065
+    },
+    {
       "path": ".agents/scripts/lib/coordination/channel.js",
       "mi": 94.383
     },
@@ -2865,6 +2869,14 @@
     {
       "path": ".agents/scripts/lib/worktree/node-modules-strategy.js",
       "mi": 87.807
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/ownership.js",
+      "mi": 102.527
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/resolve-checkout.js",
+      "mi": 97.222
     },
     {
       "path": ".agents/scripts/lint-issue-body.js",

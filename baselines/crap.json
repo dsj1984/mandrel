@@ -385,11 +385,8 @@
       "<anon classifyBranch/some(pr)#0>": 1,
       "<anon darwinProcessCwds/filter(line)#0>": 1,
       "<anon darwinProcessCwds/map(line)#0>": 1,
-      "<anon enumerateWorktrees/filter(d)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/filter(p)#0/known.some(k)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/filter(p)#0>": 1.0122894856622666,
-      "<anon enumerateWorktrees/map(d)#0>": 1.0122894856622666,
-      "<anon enumerateWorktrees/names.map(name)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/registered.map(r)#0>": 1.0122894856622666,
       "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
       "<anon liveUseReason/cwds.some(c)#0>": 1,
@@ -3464,7 +3461,6 @@
       "generateLocalSessionId": 2,
       "resolveRuntime": 6,
       "resolveSessionId": 4,
-      "resolveWorkingPath": 5,
       "resolveWorktreeEnabled": 4
     },
     ".agents/scripts/lib/config/shared.js": {
@@ -6748,7 +6744,6 @@
       "readStoryTickets": 1,
       "removeOne": 3,
       "resolveSweepOptions": 5,
-      "storyIdFromPath": 2,
       "sweepStaleStoryWorktrees": 7
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
@@ -9787,12 +9782,9 @@
       "isInsideWorktree": 5,
       "maybeWarnWindowsPath": 5,
       "parseWorktreePorcelain": 10,
-      "samePath": 2,
-      "storyIdFromPath": 3
+      "samePath": 2
     },
     ".agents/scripts/lib/worktree/lifecycle/creation.js": {
-      "<anon ensure/phase(name)#0>": 2,
-      "<anon ensure/reuseInstallStatus()#0>": 2,
       "ensure": 13.683075784342195
     },
     ".agents/scripts/lib/worktree/lifecycle/drift-detection.js": {
@@ -9861,7 +9853,6 @@
       "<anon collectDirtyPaths/map(line)#0>": 1,
       "<anon collectDirtyPaths/map(line)#1>": 1,
       "<anon findRunningCodeInside/guarded.find(p)#0>": 3,
-      "<anon firstReapRefusal/opts.worktrees.some(r)#0>": 1,
       "<anon isBranchMergedIntoBase/lines.every(line)#0>": 1.00393643388249,
       "<anon isBranchMergedIntoBase/map(l)#0>": 1.00393643388249,
       "buildReapSuccess": 5,
