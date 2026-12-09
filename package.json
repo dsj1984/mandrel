@@ -98,7 +98,7 @@
   },
   "homepage": "https://github.com/dsj1984/mandrel#readme",
   "engines": {
-    "node": ">=22.22.1 <25"
+    "node": ">=22.22.1 <27"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",

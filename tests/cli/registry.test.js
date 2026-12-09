@@ -118,14 +118,23 @@ describe('node-version check', () => {
     const check = findCheck('node-version');
     const result = check.run({ nodeVersion: '18.0.0' });
     assertResultShape(result, { expectOk: false });
-    assert.match(result.remedy, /Upgrade Node/);
+    assert.match(result.remedy, /Switch to a supported Node release/);
     assert.doesNotMatch(result.detail, /undefined/);
   });
 
-  it('returns ok=false for a version at or above the ceiling', () => {
+  it('returns ok=true for Node 26', () => {
     const check = findCheck('node-version');
-    const result = check.run({ nodeVersion: '25.0.0' });
+    const result = check.run({ nodeVersion: '26.0.0' });
+    assertResultShape(result, { expectOk: true });
+    assert.match(result.detail, /required >=22\.22\.1 <27/);
+  });
+
+  it('returns ok=false without an upgrade remedy at or above the ceiling', () => {
+    const check = findCheck('node-version');
+    const result = check.run({ nodeVersion: '27.0.0' });
     assertResultShape(result, { expectOk: false });
+    assert.doesNotMatch(result.remedy, /Upgrade/);
+    assert.match(result.remedy, /Switch to a supported Node release/);
   });
 });
 

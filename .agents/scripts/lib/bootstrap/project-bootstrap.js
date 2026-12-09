@@ -96,10 +96,10 @@ function agentRootOf(ctx) {
 
 /**
  * Node floor SSOT; import it, never
- * duplicate. Matches `package.json` `engines.node` (`>=22.22.1 <25`).
+ * duplicate. Matches `package.json` `engines.node` (`>=22.22.1 <27`).
  */
 export const REQUIRED_NODE_FLOOR = '22.22.1';
-export const REQUIRED_NODE_CEILING_MAJOR = 25;
+export const REQUIRED_NODE_CEILING_MAJOR = 27;
 
 export function satisfiesNodeEngine(version) {
   const [majorRaw, minorRaw, patchRaw] = version.split('.');
@@ -118,7 +118,7 @@ export function checkNodeVersion(version = process.versions.node) {
   return {
     ok: satisfiesNodeEngine(version),
     version,
-    required: REQUIRED_NODE_FLOOR,
+    required: `>=${REQUIRED_NODE_FLOOR} <${REQUIRED_NODE_CEILING_MAJOR}`,
   };
 }
 
@@ -463,7 +463,7 @@ function checkWindowsGitPerf(ctx) {
 const fatalNodeCheck = (result) =>
   result.ok
     ? null
-    : `[Bootstrap] Node ${result.version} is below required ${result.required}. Upgrade Node and re-run.`;
+    : `[Bootstrap] Node ${result.version} is outside the supported range ${result.required}. Switch to a supported Node release and re-run.`;
 
 const fatalValidation = (result) =>
   result.ok

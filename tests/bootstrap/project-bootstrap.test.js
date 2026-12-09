@@ -20,6 +20,7 @@ import {
   GITIGNORE_BLOCKS,
   LEGACY_PREPARE_COMMAND,
   PREPARE_COMMAND,
+  REQUIRED_NODE_CEILING_MAJOR,
   REQUIRED_NODE_FLOOR,
   SYNC_COMMAND,
   satisfiesNodeEngine,
@@ -59,15 +60,29 @@ afterEach(() => {
 });
 
 describe('satisfiesNodeEngine', () => {
-  it('accepts the engines floor and supported majors below 25', () => {
+  it('accepts the engines floor and supported majors below 27', () => {
     assert.equal(satisfiesNodeEngine('22.22.1'), true);
     assert.equal(satisfiesNodeEngine('24.0.0'), true);
+    assert.equal(satisfiesNodeEngine('26.0.0'), true);
+    assert.equal(satisfiesNodeEngine('26.3.1'), true);
   });
 
-  it('rejects versions below the floor and at/above major 25', () => {
+  it('rejects versions below the floor and at/above major 27', () => {
     assert.equal(satisfiesNodeEngine('22.22.0'), false);
     assert.equal(satisfiesNodeEngine('21.0.0'), false);
-    assert.equal(satisfiesNodeEngine('25.0.0'), false);
+    assert.equal(satisfiesNodeEngine('27.0.0'), false);
+  });
+
+  it('keeps the ceiling equal to the package.json engines.node upper bound', () => {
+    const pkg = readJson(
+      path.resolve(import.meta.dirname, '../../package.json'),
+    );
+    const bound = /<\s*(\d+)/.exec(pkg.engines.node);
+    assert.ok(
+      bound,
+      `engines.node has no exclusive upper bound: ${pkg.engines.node}`,
+    );
+    assert.equal(REQUIRED_NODE_CEILING_MAJOR, Number(bound[1]));
   });
 
   it('decides on the minor within major 22', () => {
@@ -79,7 +94,10 @@ describe('satisfiesNodeEngine', () => {
 describe('checkNodeVersion', () => {
   it('reports the running Node version against the engines floor', () => {
     const result = checkNodeVersion();
-    assert.equal(result.required, REQUIRED_NODE_FLOOR);
+    assert.equal(
+      result.required,
+      `>=${REQUIRED_NODE_FLOOR} <${REQUIRED_NODE_CEILING_MAJOR}`,
+    );
     assert.ok(typeof result.version === 'string');
     assert.equal(typeof result.ok, 'boolean');
   });

@@ -245,7 +245,7 @@ describe('applyProjectBootstrap — pipeline contract', () => {
         nodeVersion: '18.0.0',
         onlyPhases: ['nodeCheck', 'pkg'],
       }),
-      /Node 18\.0\.0 is below required 22\.22\.1/,
+      /Node 18\.0\.0 is outside the supported range >=22\.22\.1 <27/,
     );
     assert.equal(fs.existsSync(path.join(projectRoot, 'package.json')), false);
   });
