@@ -1587,6 +1587,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/config/worktree-root.js",
+      "lines": 100,
+      "branches": 95.35,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/coordination/channel.js",
       "lines": 100,
       "branches": 90,
@@ -4314,6 +4320,18 @@
       "path": ".agents/scripts/lib/worktree/lifecycle/shared.js",
       "lines": 100,
       "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/ownership.js",
+      "lines": 100,
+      "branches": 91.89,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/resolve-checkout.js",
+      "lines": 98.57,
+      "branches": 78.05,
       "functions": 100
     },
     {
