@@ -488,7 +488,7 @@ test('a recorded delegate names the way out on a non-retryable preflight failure
   );
   assert.match(
     auth.reason,
-    /delete temp\/orchestration\/story-review-selection-79\.json to re-select/,
+    /delete temp[\\/]orchestration[\\/]story-review-selection-79\.json to re-select/,
   );
   const [missing, reduced] = provider.getDegradations();
   assert.match(missing.reason, /recorded reviewer `claude`/);
