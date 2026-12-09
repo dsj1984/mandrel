@@ -96,7 +96,7 @@ const KEY_MEANINGS = Object.freeze({
   'delivery.worktreeIsolation.enabled':
     'Whether each Story runs in its own git worktree.',
   'delivery.worktreeIsolation.root':
-    'Directory under which per-Story worktrees are created.',
+    'Directory per-Story worktrees are created under; MANDREL_WORKTREE_ROOT overrides it, and it may lie outside the repo.',
   'delivery.worktreeIsolation.nodeModulesStrategy':
     'How node_modules is provisioned per worktree (default clone on darwin/linux; per-worktree on win32).',
   'delivery.worktreeIsolation.primeFromPath':

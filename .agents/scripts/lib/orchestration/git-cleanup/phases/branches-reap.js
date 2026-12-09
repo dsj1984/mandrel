@@ -3,9 +3,59 @@
  * its outcome on the supplied accumulators and hard failures on `failures`.
  */
 
+import { resolveWorktreeRoot } from '../../../config/worktree-root.js';
+import { resolveConfig } from '../../../config-resolver.js';
 import { parseStoryBranch } from '../../../git-utils.js';
+import { Logger } from '../../../Logger.js';
+import { removalRefusal } from '../../../worktree/ownership.js';
 
 const TAG = '[git-cleanup]';
+
+function configOf(cwd) {
+  try {
+    return resolveConfig({ cwd, validate: false });
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The removal invariant for `cwd`'s worktrees, resolved on first use.
+ *
+ * @returns {(record: { path: string, branch: string|null }) => 'host-owned'|null}
+ */
+function makeRemovalRefusal(cwd) {
+  let opts = null;
+  return (record) => {
+    opts ??= {
+      mainRoot: cwd,
+      managed: resolveWorktreeRoot({ mainRoot: cwd, config: configOf(cwd) }),
+    };
+    return removalRefusal(record, opts);
+  };
+}
+
+/**
+ * A host-owned worktree is left registered with its branch checked out, so
+ * the candidate is skipped whole: deleting the ref would only fail.
+ *
+ * @param {{ cwd: string, removalRefusalFn?: Function, logger?: object }} ctx
+ * @returns {boolean} true when the candidate was skipped.
+ */
+export function skipHostOwned(cand, ctx, worktrees) {
+  if (!cand.hasWorktree || !cand.worktreePath) return false;
+  const refuse = ctx.removalRefusalFn ?? makeRemovalRefusal(ctx.cwd);
+  const reason = refuse({
+    path: cand.worktreePath,
+    branch: cand.branch,
+  });
+  if (!reason) return false;
+  worktrees.push({ path: cand.worktreePath, ok: false, skipped: true, reason });
+  (ctx.logger ?? Logger).info?.(
+    `${TAG} ${cand.worktreePath} is ${reason} — left in place with ${cand.branch}`,
+  );
+  return true;
+}
 
 /**
  * Remove a candidate's worktree. A lock-class failure is deferred to the

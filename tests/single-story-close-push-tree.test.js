@@ -53,7 +53,7 @@ const STORY_ID = 4242;
  * a non-zero status probe, which keeps this suite focused on the push cwd
  * rather than on the guard's own behaviour.
  */
-function gitUtilsMock(calls) {
+function gitUtilsMock(calls, worktrees) {
   return {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
@@ -64,7 +64,18 @@ function gitUtilsMock(calls) {
       },
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
-      gitSpawn: () => ({ status: 1, stdout: '', stderr: '' }),
+      gitSpawn: (_cwd, ...args) =>
+        args[0] === 'worktree' && args[1] === 'list'
+          ? {
+              status: 0,
+              stdout: worktrees
+                .map(
+                  (p) => `worktree ${p}\nbranch refs/heads/story-${STORY_ID}\n`,
+                )
+                .join('\n'),
+              stderr: '',
+            }
+          : { status: 1, stdout: '', stderr: '' },
       createGitInterface: () => ({
         gitSync: () => '',
         gitSpawn: () => ({ status: 0, stdout: '', stderr: '' }),
@@ -75,8 +86,9 @@ function gitUtilsMock(calls) {
   };
 }
 
-function mockCollaborators(t, calls) {
-  t.mock.module(GIT_UTILS_URL, gitUtilsMock(calls));
+/** `worktrees` are the Story checkouts git reports, wherever they live. */
+function mockCollaborators(t, calls, worktrees = []) {
+  t.mock.module(GIT_UTILS_URL, gitUtilsMock(calls, worktrees));
   t.mock.module(CLOSE_VALIDATION_GATES_URL, {
     namedExports: {
       // `single-story-close/runner.js` statically imports the
@@ -202,7 +214,7 @@ describe('single-story-close — which tree the close-time push runs in', () => 
     nodeFs.mkdirSync(worktreePath, { recursive: true });
 
     const calls = [];
-    mockCollaborators(t, calls);
+    mockCollaborators(t, calls, [worktreePath]);
 
     const { runSingleStoryClose } = await import(
       `${SUT_URL}?t=push-default-root`
@@ -227,7 +239,7 @@ describe('single-story-close — which tree the close-time push runs in', () => 
     nodeFs.mkdirSync(worktreePath, { recursive: true });
 
     const calls = [];
-    mockCollaborators(t, calls);
+    mockCollaborators(t, calls, [worktreePath]);
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=push-worktree`);
     await runSingleStoryClose(
@@ -273,12 +285,11 @@ describe('single-story-close — which tree the close-time push runs in', () => 
 
   it('pushes without a hook-bypass flag from the worktree', async (t) => {
     const worktreeRoot = tempWorktreeRoot();
-    nodeFs.mkdirSync(path.join(worktreeRoot, `story-${STORY_ID}`), {
-      recursive: true,
-    });
+    const worktreePath = path.join(worktreeRoot, `story-${STORY_ID}`);
+    nodeFs.mkdirSync(worktreePath, { recursive: true });
 
     const calls = [];
-    mockCollaborators(t, calls);
+    mockCollaborators(t, calls, [worktreePath]);
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=push-no-bypass`);
     await runSingleStoryClose(

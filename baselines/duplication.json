@@ -184,9 +184,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js",
-      "duplicatedLines": 13,
-      "totalLines": 207,
-      "percentage": 6.28
+      "duplicatedLines": 9,
+      "totalLines": 224,
+      "percentage": 4.02
     },
     {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
@@ -215,8 +215,8 @@
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/worktree-reap.js",
       "duplicatedLines": 10,
-      "totalLines": 76,
-      "percentage": 13.16
+      "totalLines": 108,
+      "percentage": 9.26
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/worktree-restore.js",

@@ -125,16 +125,24 @@ async function stepStatusResync({
 async function stepWorktreeReap({
   cwd,
   storyId,
+  baseBranch,
   config,
   progress,
+  gitSpawnFn,
   reapWorktreePhaseFn,
 }) {
   const wtIsolation = config?.delivery?.worktreeIsolation;
   const outcome = await reapWorktreePhaseFn({
     cwd,
     storyId,
-    worktreePath: existingWorktreePath({ cwd, wtIsolation, storyId }),
+    baseBranch,
+    worktreePath: existingWorktreePath({
+      cwd,
+      storyId,
+      gitSpawn: gitSpawnFn,
+    }),
     wtIsolation,
+    gitSpawn: gitSpawnFn,
     progress: (tag, msg) => progress?.(tag, msg),
   });
   return {
@@ -358,8 +366,10 @@ async function runLockedLocalSteps({
         stepWorktreeReap({
           cwd,
           storyId,
+          baseBranch,
           config,
           progress,
+          gitSpawnFn,
           reapWorktreePhaseFn,
         }),
       { name: 'worktree reap', progress },

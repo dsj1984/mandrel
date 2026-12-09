@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import test from 'node:test';
 import {
   isInsideWorktree,
   maybeWarnWindowsPath,
   parseWorktreePorcelain,
   samePath,
-  storyIdFromPath,
 } from '../../../.agents/scripts/lib/worktree/inspector.js';
 
 test('parseWorktreePorcelain: empty input yields empty array', () => {
@@ -45,21 +43,6 @@ test('samePath: posix case-sensitive', () => {
 
 test('samePath: windows case-insensitive', () => {
   assert.equal(samePath('C:\\Users\\Foo', 'C:\\users\\foo', 'win32'), true);
-});
-
-test('storyIdFromPath: valid story path returns numeric id', () => {
-  const root = path.resolve('/repo/.worktrees');
-  assert.equal(storyIdFromPath('/repo/.worktrees/story-42', root), 42);
-});
-
-test('storyIdFromPath: non-story path returns null', () => {
-  const root = path.resolve('/repo/.worktrees');
-  assert.equal(storyIdFromPath('/repo/.worktrees/other', root), null);
-});
-
-test('storyIdFromPath: path escaping worktreeRoot returns null', () => {
-  const root = path.resolve('/repo/.worktrees');
-  assert.equal(storyIdFromPath('/other/story-1', root), null);
 });
 
 test('isInsideWorktree: equal paths return true', () => {

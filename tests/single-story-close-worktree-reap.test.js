@@ -72,12 +72,12 @@ function makeGit({ dirty = false, wtPath, removeStatus = 0 }) {
   };
 }
 
-function withWorktree(fn) {
+async function withWorktree(fn) {
   const tmp = makeTempDir('reap-phase-');
   const wtPath = path.join(tmp, '.worktrees', 'story-4539');
   fs.mkdirSync(wtPath, { recursive: true });
   try {
-    return fn({ tmp, wtPath });
+    return await fn({ tmp, wtPath });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -298,7 +298,17 @@ describe('resolveStoryWorktree — the working copy close runs in (Story #5533)'
       calls,
       created: new Set(),
       ghost: false,
+      registered: false,
       gitSpawn: (_cwd, ...args) => {
+        if (args[0] === 'worktree' && args[1] === 'list') {
+          const wt = path.resolve('/repo', '.worktrees', 'story-5533');
+          return {
+            status: 0,
+            stdout: h.registered
+              ? `worktree ${wt}\nHEAD abc\nbranch refs/heads/story-5533\n`
+              : '',
+          };
+        }
         calls.push(args.join(' '));
         if (args[0] === 'show-ref') return { status: localRef ? 0 : 1 };
         if (args[0] === 'fetch') {
@@ -328,6 +338,7 @@ describe('resolveStoryWorktree — the working copy close runs in (Story #5533)'
   }
 
   function resolve(h, { config = ENABLED, exists = false } = {}) {
+    h.registered = exists;
     return resolveStoryWorktree({
       cwd: '/repo',
       config,

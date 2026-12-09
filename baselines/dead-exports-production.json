@@ -1644,10 +1644,6 @@
       "symbol": "readWorkingBranch"
     },
     {
-      "file": ".agents/scripts/lib/worktree/lifecycle/registry-sync.js",
-      "symbol": "getWorktreeList"
-    },
-    {
       "file": ".agents/scripts/lib/worktree/node-modules-strategy.js",
       "symbol": "cloneNodeModules"
     },

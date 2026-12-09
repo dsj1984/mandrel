@@ -44,7 +44,6 @@ export { getRunners } from './config/runners.js';
 export {
   resolveRuntime,
   resolveSessionId,
-  resolveWorkingPath,
   resolveWorktreeEnabled,
 } from './config/runtime.js';
 export { resolveListValue } from './config/shared.js';

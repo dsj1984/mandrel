@@ -133,15 +133,27 @@ describe('lifecycle-manager invalidateWorktreeCache', () => {
 });
 
 describe('lifecycle-manager pathFor', () => {
-  it('resolves the worktree path for a story id without using git', () => {
+  it('locates the checkout registered on story-<id> through the injected git', () => {
     const ctx = makeCtx({ git: null });
     const fakeGit = {
-      gitSpawn: () => {
-        throw new Error('must not be called');
-      },
+      gitSpawn: () => ({
+        status: 0,
+        stdout: FIXTURE_PORCELAIN.replace(
+          '/repo/.worktrees/story-42',
+          '/elsewhere/host-tree',
+        ),
+        stderr: '',
+      }),
     };
-    const p = pathFor(ctx, 42, { git: fakeGit });
-    assert.ok(p.endsWith('story-42'));
+    assert.equal(pathFor(ctx, 42, { git: fakeGit }), '/elsewhere/host-tree');
+  });
+
+  it('falls back to the managed path when no checkout holds story-<id>', () => {
+    const ctx = makeCtx({ git: null });
+    const fakeGit = {
+      gitSpawn: () => ({ status: 0, stdout: '', stderr: '' }),
+    };
+    assert.ok(pathFor(ctx, 7, { git: fakeGit }).endsWith('story-7'));
   });
 
   it('rejects invalid story ids before touching git', () => {

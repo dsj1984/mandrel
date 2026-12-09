@@ -52,7 +52,7 @@ describe('assembleState', () => {
         if (args[0] === 'config') return { ok: true, stdout: 'false' };
         return { ok: false, stdout: '' };
       },
-      fs: (p) => p.endsWith('.worktrees'),
+      fs: () => true,
       env: (name) => (name === 'GITHUB_TOKEN' ? 'set' : 'missing'),
     });
     const state = assembleState({
@@ -68,7 +68,7 @@ describe('assembleState', () => {
       'story-1310',
     ]);
     assert.equal(state.git.coreBare, 'false');
-    assert.equal(state.fs.worktrees, true);
+    assert.equal(state.fs.worktrees, undefined);
     assert.equal(state.env.GITHUB_TOKEN, 'set');
     // story-close scope does not include fs.dotEnv / fs.dotMcp
     assert.equal(state.fs.dotEnv, undefined);
@@ -76,7 +76,7 @@ describe('assembleState', () => {
     // git probe was called for: headRef (1), localBranches (1),
     // coreBare (1) = 3 total.
     assert.equal(calls.git.length, 3);
-    assert.equal(calls.fs.length, 1);
+    assert.equal(calls.fs.length, 0);
     assert.deepEqual(calls.env, ['GITHUB_TOKEN']);
   });
 

@@ -187,6 +187,8 @@ describe('seedStoryBranch / provisionWorktree — real repository', () => {
       workCwd: repo,
       worktreeCreated: false,
       installStatus: { status: 'skipped', reason: 'single-tree-mode' },
+      worktreeOwner: null,
+      worktreeSource: null,
     });
     assert.equal(git(repo, 'branch', '--show-current'), 'story-9');
   });
@@ -202,6 +204,8 @@ describe('seedStoryBranch / provisionWorktree — real repository', () => {
         path: wtPath,
         created,
         installStatus,
+        owner: 'mandrel',
+        source: created ? 'created' : 'registered',
       }));
       const progress = recorder();
       const res = await provisionWorktree({
@@ -211,6 +215,7 @@ describe('seedStoryBranch / provisionWorktree — real repository', () => {
         storyBranch: 'story-11',
         config: {},
         progress,
+        sessionCwd: repo,
       });
       return { wtPath, ensure, progress, res };
     }
@@ -218,11 +223,17 @@ describe('seedStoryBranch / provisionWorktree — real repository', () => {
     it('works in the created worktree, not the checkout', async () => {
       const { wtPath, ensure, progress, res } = await provisionWith(true);
 
-      assert.deepEqual(ensure.mock.calls[0].arguments, [11, 'story-11']);
+      assert.deepEqual(ensure.mock.calls[0].arguments, [
+        11,
+        'story-11',
+        { adopt: true, sessionCwd: repo, baseBranch: 'main' },
+      ]);
       assert.deepEqual(res, {
         workCwd: wtPath,
         worktreeCreated: true,
         installStatus,
+        worktreeOwner: 'mandrel',
+        worktreeSource: 'created',
       });
       assert.deepEqual(progress.calls, [
         ['WORKTREE', `✨ Created worktree: ${wtPath}`],
@@ -237,6 +248,8 @@ describe('seedStoryBranch / provisionWorktree — real repository', () => {
         workCwd: wtPath,
         worktreeCreated: false,
         installStatus,
+        worktreeOwner: 'mandrel',
+        worktreeSource: 'registered',
       });
       assert.deepEqual(progress.calls, [
         ['WORKTREE', `♻️  Reusing worktree: ${wtPath}`],

@@ -20,15 +20,19 @@ function quietLogger() {
   };
 }
 
+const NO_WORKTREES = {
+  worktreeRoot: '/repo/.worktrees',
+  repoRoot: '/repo',
+  listCache: { list: null, ts: 0 },
+  git: { gitSpawn: () => ({ status: 0, stdout: '', stderr: '' }) },
+};
+
 test('pathFor: rejects invalid storyId', () => {
-  assert.throws(
-    () => pathFor({ worktreeRoot: '/repo/.worktrees' }, 'nope'),
-    /invalid storyId/,
-  );
+  assert.throws(() => pathFor(NO_WORKTREES, 'nope'), /invalid storyId/);
 });
 
-test('pathFor: builds worktreeRoot + story-<id>', () => {
-  const p = pathFor({ worktreeRoot: '/repo/.worktrees' }, 42);
+test('pathFor: builds worktreeRoot + story-<id> when no checkout holds the branch', () => {
+  const p = pathFor(NO_WORKTREES, 42);
   assert.ok(p.endsWith('story-42'));
 });
 

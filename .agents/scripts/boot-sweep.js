@@ -8,9 +8,9 @@
  * parent Story. Best-effort: failures land in the envelope, exit is always 0.
  *
  * After the branch sweep it runs the closed-Story worktree sweep
- * (`sweepStaleStoryWorktrees`) under the same lock: `.worktrees/story-<id>`
- * trees whose Story is closed or `agent::done` are removed; an open Story's
- * tree and the tree this process runs from are never touched.
+ * (`sweepStaleStoryWorktrees`) under the same lock: the Mandrel-owned tree
+ * of a Story that is closed or `agent::done` is removed; an open Story's
+ * tree, a host-owned tree and the tree this process runs from never are.
  *
  * Then it flips closed Stories stranded at `agent::closing` to
  * `agent::done` (`closingReconcile`), and reports — never touches — open
@@ -60,9 +60,9 @@ Runs the protected merged-branch boot sweep non-interactively: reaps every
 local branch whose PR is MERGED and whose HEAD matches the merged headRefOid,
 skipping any candidate the protection partition flags (unpushed work, dirty
 worktree, still-open parent Story), then fast-forwards the base branch.
-Then removes every .worktrees/story-<id> tree whose Story is closed or
-agent::done (never an open Story's, never the tree this process runs from);
-the outcome lands under "worktreeSweep".
+Then removes the Mandrel-owned worktree of every Story that is closed or
+agent::done (never an open Story's, never a host-owned checkout, never the
+tree this process runs from); the outcome lands under "worktreeSweep".
 Then flips closed Stories still labelled agent::closing whose story-<id> PR
 is MERGED to agent::done (at most 10 per run); the outcome lands under
 "closingReconcile".
@@ -104,6 +104,7 @@ Options:
  *   logger: object,
  *   logTag?: string,
  *   keepPaths?: string[],
+ *   config?: object,
  * }} args
  * @returns {Promise<object>} `{ ok, reaped, skipped, reason?, error? }`.
  */
@@ -117,6 +118,7 @@ export async function runWorktreeSweep({
   logger,
   logTag = '[boot-sweep]',
   keepPaths = [],
+  config,
 }) {
   const lock = acquireLockFn({ lockPath, timeoutMs: lockTimeoutMs });
   if (!lock.acquired) {
@@ -126,6 +128,7 @@ export async function runWorktreeSweep({
     const result = await sweepFn({
       provider,
       repoRoot: root,
+      config,
       runningPaths: keepPaths,
       logger: {
         info: (m) => logger.info?.(`${logTag} ${m}`),
@@ -231,6 +234,7 @@ export async function runBootSweep({
       sweepFn: worktreeSweepFn,
       acquireLockFn,
       logger,
+      config,
     });
 
     const closingReconcile = await closingReconcileFn({

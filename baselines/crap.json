@@ -382,15 +382,16 @@
     },
     ".agents/scripts/clean-worktrees.js": {
       "<anon buildEnv/(p)#0>": 1,
+      "<anon buildEnv/managedDirFor(projectRoot)#0>": 1,
       "<anon classifyBranch/some(pr)#0>": 1,
       "<anon darwinProcessCwds/filter(line)#0>": 1,
       "<anon darwinProcessCwds/map(line)#0>": 1,
-      "<anon enumerateWorktrees/filter(d)#0>": 1.0122894856622666,
+      "<anon enumerateWorktrees/filter(dir,i,all)#0/all.findIndex(d)#0>": 1.0021482998220939,
+      "<anon enumerateWorktrees/filter(dir,i,all)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(p)#0/known.some(k)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/filter(p)#0>": 1.0122894856622666,
-      "<anon enumerateWorktrees/map(d)#0>": 1.0122894856622666,
-      "<anon enumerateWorktrees/names.map(name)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/registered.map(r)#0>": 1.0122894856622666,
+      "<anon enumerateWorktrees/roots.flatMap(dir)#0>": 1.0021482998220939,
       "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
       "<anon liveUseReason/cwds.some(c)#0>": 1,
       "<anon makePrLookup/(branch)#0>": 6,
@@ -402,6 +403,9 @@
       "<anon renderTable/line(cells)#0>": 1,
       "<anon renderTable/result.entries.map(e)#0>": 4,
       "<anon runAsCli()#0>": 1,
+      "<anon subdirs/filter(d)#0>": 1,
+      "<anon subdirs/filter(p)#0>": 1,
+      "<anon subdirs/map(d)#0>": 1,
       "<anon writeStdout(text)#0>": 1,
       "buildEnv": 2,
       "classifyBranch": 2,
@@ -423,11 +427,13 @@
       "makePrLookup": 2,
       "makeRemoveFn": 1,
       "makeTicketReader": 2,
+      "managedFor": 1,
       "promptConfirm": 2,
       "renderTable": 2,
       "runCleanWorktrees": 3,
       "runCleanWorktreesCli": 5.020599365234375,
       "storyIdOf": 4.096168294515402,
+      "subdirs": 1,
       "uniqueWorkReason": 6,
       "walkSize": 2
     },
@@ -614,6 +620,7 @@
       "<anon runDrainPendingCleanup/result.persistent.map(id)#0>": 1,
       "<anon runDrainPendingCleanup/result.stillPending.map(id)#0>": 1,
       "<anon runDrainPendingCleanup/warn(m)#0>": 1,
+      "drainRoot": 2,
       "main": 2,
       "runDrainPendingCleanup": 10
     },
@@ -3464,7 +3471,6 @@
       "generateLocalSessionId": 2,
       "resolveRuntime": 6,
       "resolveSessionId": 4,
-      "resolveWorkingPath": 5,
       "resolveWorktreeEnabled": 4
     },
     ".agents/scripts/lib/config/shared.js": {
@@ -3519,6 +3525,17 @@
     ".agents/scripts/lib/config/worktree-isolation.js": {
       "defaultNodeModulesStrategy": 2,
       "getWorktreeIsolation": 6
+    },
+    ".agents/scripts/lib/config/worktree-root.js": {
+      "containsCheckout": 4,
+      "expandHome": 3,
+      "fold": 2,
+      "legacyStoryPath": 1,
+      "managedProjectDir": 2,
+      "managedStoryPath": 1,
+      "resolveWorktreeRoot": 4,
+      "rootValue": 3,
+      "worktreeRootProblem": 7
     },
     ".agents/scripts/lib/coordination/channel.js": {
       "<anon createChannel/coordinationIssueId/open.map(ticket)#0>": 1,
@@ -5885,11 +5902,15 @@
       "skipEntryFromVerdict": 2
     },
     ".agents/scripts/lib/orchestration/git-cleanup/phases/branches-reap.js": {
+      "<anon makeRemovalRefusal/(record)#0>": 1,
       "buildPruneSummary": 2,
+      "configOf": 1.0233236151603498,
+      "makeRemovalRefusal": 1,
       "reapLocalRef": 3,
       "reapRemoteRef": 2,
       "reapWorktree": 7,
-      "recordDeferredWorktree": 4.021947873799726
+      "recordDeferredWorktree": 4.021947873799726,
+      "skipHostOwned": 4
     },
     ".agents/scripts/lib/orchestration/git-cleanup/phases/branches.js": {
       "<anon buildGuardedPrProbe/(branch,c)#0>": 3,
@@ -6747,8 +6768,9 @@
       "keepReason": 4,
       "readStoryTickets": 1,
       "removeOne": 3,
+      "resolveManaged": 2,
       "resolveSweepOptions": 5,
-      "storyIdFromPath": 2,
+      "storyIdOf": 1,
       "sweepStaleStoryWorktrees": 7
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
@@ -7961,12 +7983,17 @@
       "<anon createManager/error(m)#0>": 1,
       "<anon createManager/info(m)#0>": 1,
       "<anon createManager/warn(m)#0>": 1,
+      "<anon detachHostCheckout/some(ref)#0>": 1,
       "createManager": 1,
+      "detachHostCheckout": 2,
       "failedOutcome": 2,
       "reapNow": 1,
       "reapOutcome": 1,
       "reapWorktreePhase": 3,
+      "reportHostOwned": 1,
       "reportReap": 2,
+      "reportRefused": 1,
+      "settle": 2,
       "skippedOutcome": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/worktree-restore.js": {
@@ -8556,7 +8583,8 @@
     ".agents/scripts/lib/orchestration/story-init-result.js": {
       "composeStoryInitResult": 1,
       "storyStartTitle": 2,
-      "summarizeBoardSync": 3
+      "summarizeBoardSync": 3,
+      "withWorktreeIdentity": 1
     },
     ".agents/scripts/lib/orchestration/story-progress.js": {
       "<anon createStoryProgress/write()#0>": 3,
@@ -9784,16 +9812,25 @@
       "verifyHooks": 3
     },
     ".agents/scripts/lib/worktree/inspector.js": {
+      "<anon findStoryRecord/records.find(r)#0>": 1,
+      "findStoryRecord": 1,
       "isInsideWorktree": 5,
       "maybeWarnWindowsPath": 5,
       "parseWorktreePorcelain": 10,
-      "samePath": 2,
-      "storyIdFromPath": 3
+      "samePath": 2
     },
     ".agents/scripts/lib/worktree/lifecycle/creation.js": {
-      "<anon ensure/phase(name)#0>": 2,
-      "<anon ensure/reuseInstallStatus()#0>": 2,
-      "ensure": 13.683075784342195
+      "<anon phaseFn/(name)#0>": 2,
+      "addWorktree": 12.106452269489111,
+      "adopt": 5.131503246486398,
+      "bootstrap": 4,
+      "branchExists": 1,
+      "create": 9.100874999999998,
+      "ensure": 13.683075784342195,
+      "markOwner": 1,
+      "phaseFn": 1,
+      "reuse": 1,
+      "reuseInstallStatus": 2
     },
     ".agents/scripts/lib/worktree/lifecycle/drift-detection.js": {
       "sweepStaleLocks": 3
@@ -9817,7 +9854,8 @@
     },
     ".agents/scripts/lib/worktree/lifecycle/gc.js": {
       "<anon gc/map(x)#0>": 1,
-      "gc": 5
+      "gc": 5,
+      "storyIdOf": 1
     },
     ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js": {
       "<anon hasRebasedEquivalents/lines.every(line)#0>": 1,
@@ -9861,9 +9899,9 @@
       "<anon collectDirtyPaths/map(line)#0>": 1,
       "<anon collectDirtyPaths/map(line)#1>": 1,
       "<anon findRunningCodeInside/guarded.find(p)#0>": 3,
-      "<anon firstReapRefusal/opts.worktrees.some(r)#0>": 1,
       "<anon isBranchMergedIntoBase/lines.every(line)#0>": 1.00393643388249,
       "<anon isBranchMergedIntoBase/map(l)#0>": 1.00393643388249,
+      "<anon registeredRecord/opts.worktrees.find(r)#0>": 1,
       "buildReapSuccess": 5,
       "checkReapPreconditions": 3,
       "classifyRemoveStderr": 1,
@@ -9878,13 +9916,16 @@
       "fsRmWithRetry": 4.018661612479954,
       "handleFsRmFailure": 5,
       "handleRemoveFailure": 5,
+      "hostOwnedRefusal": 3,
       "isBranchMergedIntoBase": 5.0984108470622544,
       "isSafeToRemove": 4,
+      "ownerOpts": 1,
       "postRemoveBeltSweep": 3.2099125364431487,
       "reap": 8.442284850448116,
       "reapDeleteLocal": 6.036,
       "reapDeleteRemote": 6.141711619769646,
       "recordPendingCleanupSafe": 3.274658203125,
+      "registeredRecord": 2,
       "removeWorktreeWithRecovery": 8,
       "runGitWorktreeRemoveLoop": 8,
       "runningCodePaths": 3.0540946656649135,
@@ -9897,13 +9938,35 @@
       "getWorktreeList": 4,
       "invalidateWorktreeCache": 1,
       "list": 2.0932944606413995,
+      "managedPathFor": 1,
       "pathFor": 1,
-      "prune": 5.5026296018031555
+      "prune": 5.5026296018031555,
+      "registeredPath": 1
     },
     ".agents/scripts/lib/worktree/lifecycle/shared.js": {
       "isWorktreeLockFailure": 1,
       "validateBranch": 2,
       "validateStoryId": 4
+    },
+    ".agents/scripts/lib/worktree/ownership.js": {
+      "<anon atManagedLocation/some(p)#0>": 1,
+      "<anon removalRefusal/some(root)#0>": 1,
+      "atManagedLocation": 1,
+      "privateGitDir": 2,
+      "readOwnership": 4,
+      "removalRefusal": 3,
+      "worktreeOwner": 4,
+      "writeOwnership": 2
+    },
+    ".agents/scripts/lib/worktree/resolve-checkout.js": {
+      "<anon checkAdoptable/records.findIndex(r)#0>": 1.0007513148009015,
+      "<anon reachableFromBase/some(ref)#0>": 1,
+      "adoptCandidate": 5,
+      "checkAdoptable": 7.036814425244177,
+      "listRegistered": 2,
+      "reachableFromBase": 1,
+      "resolveStoryCheckout": 5,
+      "sessionToplevel": 3
     },
     ".agents/scripts/lint-issue-body.js": {
       "<anon findMarkerCommentId/comments.map(line)#0>": 1,
@@ -10359,6 +10422,7 @@
       "<anon gitRule/some(a)#0>": 1,
       "<anon hasFlag/args.some(a)#0/some(c)#0>": 1,
       "<anon hasFlag/args.some(a)#0>": 3,
+      "<anon inWorktreeTemp/some(wt)#0>": 1,
       "<anon rawWords/map(w)#0>": 1,
       "<anon scriptName/find(w)#0>": 1,
       "afterCd": 6,
@@ -10377,6 +10441,7 @@
       "gitDir": 5,
       "gitRule": 8,
       "hasFlag": 1,
+      "inWorktreeTemp": 1,
       "isInPlaceFlag": 3,
       "isInside": 3,
       "main": 2,
@@ -10488,7 +10553,8 @@
       "rollbackClaimOnInitFailure": 1.048084147257701,
       "rollUpContainerEpic": 5.31930879038317,
       "runSingleStoryInit": 12.00158024691358,
-      "seedStoryBranch": 1
+      "seedStoryBranch": 1,
+      "storyCheckoutPaths": 2
     },
     ".agents/scripts/stories-wave-tick.js": {
       "<anon flagArgsOf(values)#0>": 1,

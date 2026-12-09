@@ -14,8 +14,9 @@ on-demand
 
 Every Story lands on a dedicated **Story branch** named
 `story-<storyId>`, seeded from `project.baseBranch` (`main` by default),
-isolated in its own worktree at `.worktrees/story-<id>/`. The runtime
-owns both via `single-story-init.js`; agents commit there only. Close
+isolated in the worktree checked out on it, wherever the host put it
+(by default `.worktrees/story-<id>/`). The runtime owns both via
+`single-story-init.js`; agents commit there only. Close
 opens a PR against `main` (squash + required checks). Commits land on
 `story-<storyId>` directly, the
 subject referencing the Story via `(refs #<storyId>)` — see

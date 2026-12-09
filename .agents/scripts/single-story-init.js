@@ -15,6 +15,7 @@ import path from 'node:path';
 import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { parseSprintArgs } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
+import { mainCheckoutRoot } from './lib/config/git-roots.js';
 import { tempRootFrom } from './lib/config/temp-paths.js';
 import {
   PROJECT_ROOT,
@@ -51,7 +52,10 @@ import {
   releaseStoryLease,
 } from './lib/orchestration/single-story-lease-guard.js';
 import { handleRemoteVerificationFailure } from './lib/orchestration/story-init-remote.js';
-import { composeStoryInitResult } from './lib/orchestration/story-init-result.js';
+import {
+  composeStoryInitResult,
+  withWorktreeIdentity,
+} from './lib/orchestration/story-init-result.js';
 import {
   clearDeliveryStage,
   publishDeliveryStage,
@@ -65,6 +69,10 @@ import { buildProtectionCtx } from './lib/single-story-sweep/protection-ctx.js';
 import { resolveSweepLockPath } from './lib/single-story-sweep/sweep-lock.js';
 // `sweepMergedStoryBranches` is imported dynamically: its graph reaches
 // `minimatch`, which would crash before `assertDepsInstalled()` can report.
+import {
+  findStoryRecord,
+  listRegistered,
+} from './lib/worktree/resolve-checkout.js';
 import { WorktreeManager } from './lib/worktree-manager.js';
 
 export { handleRemoteVerificationFailure } from './lib/orchestration/story-init-remote.js';
@@ -256,9 +264,18 @@ export function decideStoryBranchSeed({ localHas, remoteHas }) {
   return action === 'local' ? 'reuse' : action;
 }
 
+/** The checkout registered on `storyBranch`, as a keep-path list. */
+function storyCheckoutPaths(cwd, storyBranch) {
+  const record = findStoryRecord(
+    listRegistered(cwd, { gitSpawn }),
+    parseStoryBranch(storyBranch),
+  );
+  return record ? [record.path] : [];
+}
+
 /**
- * Remove closed-Story `.worktrees/story-<id>` trees through the boot sweep's
- * own seam (`runWorktreeSweep`: same lock, same invariants). The Story being
+ * Remove closed-Story worktrees through the boot sweep's own seam
+ * (`runWorktreeSweep`: same lock, same invariants). The Story being
  * initialized is always kept, whatever its ticket state. Never throws: a
  * failure lands in the returned outcome, which rides the init envelope.
  *
@@ -267,6 +284,7 @@ export function decideStoryBranchSeed({ localHas, remoteHas }) {
 export async function reapClosedStoryWorktrees({
   cwd,
   storyBranch,
+  config,
   provider,
   lockPath,
   lockTimeoutMs,
@@ -288,7 +306,8 @@ export async function reapClosedStoryWorktrees({
       ...(acquireLockFn ? { acquireLockFn } : {}),
       logger,
       logTag: '[worktree-sweep]',
-      keepPaths: [path.join(cwd, '.worktrees', storyBranch)],
+      keepPaths: storyCheckoutPaths(cwd, storyBranch),
+      config,
     });
     if (outcome.reaped?.length > 0) {
       progress(
@@ -345,6 +364,7 @@ export async function reapMergedStoryBranches({
   const worktreeSweep = await reapClosedStoryWorktrees({
     cwd,
     storyBranch,
+    config,
     provider,
     lockPath,
     lockTimeoutMs,
@@ -581,9 +601,13 @@ export function seedStoryBranch({ cwd, storyBranch, baseBranch, progress }) {
 }
 
 /**
- * Provision a worktree, or check out the branch in single-tree mode.
+ * Provision the Story's checkout, or check out the branch in single-tree
+ * mode. The worktree is resolved from the MAIN checkout, so a run started
+ * inside a linked worktree never nests one, and the clean session checkout
+ * (or `MANDREL_WORKTREE_PATH`) may be adopted in place.
  *
- * @returns {Promise<{ workCwd: string, worktreeCreated: boolean, installStatus: object }>}
+ * @returns {Promise<{ workCwd: string, worktreeCreated: boolean, installStatus: object,
+ *   worktreeOwner: 'mandrel'|'host'|null, worktreeSource: 'registered'|'adopted'|'created'|null }>}
  */
 export async function provisionWorktree({
   runtime,
@@ -592,34 +616,51 @@ export async function provisionWorktree({
   storyBranch,
   config,
   progress,
+  sessionCwd = process.cwd(),
+  env = process.env,
 }) {
-  let workCwd = cwd;
-  let worktreeCreated = false;
-  let installStatus = { status: 'skipped', reason: 'single-tree-mode' };
-
-  if (runtime.worktreeEnabled) {
-    const wm = new WorktreeManager({
-      repoRoot: cwd,
-      config: config.delivery?.worktreeIsolation,
-      logger: {
-        info: (m) => progress('WORKTREE', m),
-        warn: (m) => progress('WORKTREE', `⚠️ ${m}`),
-        error: (m) => Logger.error(`[single-story-init] ${m}`),
-      },
-    });
-    const ensured = await wm.ensure(storyId, storyBranch);
-    workCwd = ensured.path;
-    worktreeCreated = ensured.created;
-    installStatus = ensured.installStatus ?? installStatus;
-    progress(
-      'WORKTREE',
-      `${ensured.created ? '✨ Created' : '♻️  Reusing'} worktree: ${ensured.path}`,
-    );
-  } else {
+  if (!runtime.worktreeEnabled) {
     gitSync(cwd, 'checkout', storyBranch);
+    return {
+      workCwd: cwd,
+      worktreeCreated: false,
+      installStatus: { status: 'skipped', reason: 'single-tree-mode' },
+      worktreeOwner: null,
+      worktreeSource: null,
+    };
   }
-
-  return { workCwd, worktreeCreated, installStatus };
+  const wm = new WorktreeManager({
+    repoRoot: mainCheckoutRoot(cwd) ?? cwd,
+    config: config.delivery?.worktreeIsolation,
+    env,
+    logger: {
+      info: (m) => progress('WORKTREE', m),
+      warn: (m) => progress('WORKTREE', `⚠️ ${m}`),
+      error: (m) => Logger.error(`[single-story-init] ${m}`),
+    },
+  });
+  const ensured = await wm.ensure(storyId, storyBranch, {
+    adopt: true,
+    sessionCwd,
+    baseBranch: config.project?.baseBranch ?? 'main',
+  });
+  const verb =
+    ensured.source === 'adopted'
+      ? '🏠 Adopted'
+      : ensured.created
+        ? '✨ Created'
+        : '♻️  Reusing';
+  progress('WORKTREE', `${verb} worktree: ${ensured.path}`);
+  return {
+    workCwd: ensured.path,
+    worktreeCreated: ensured.created,
+    installStatus: ensured.installStatus ?? {
+      status: 'skipped',
+      reason: 'single-tree-mode',
+    },
+    worktreeOwner: ensured.owner ?? null,
+    worktreeSource: ensured.source ?? null,
+  };
 }
 
 export async function runSingleStoryInit({
@@ -708,9 +749,11 @@ export async function runSingleStoryInit({
   );
 
   // Lease before any git mutation so two runs cannot drive one Story.
-  let workCwd = cwd;
-  let worktreeCreated = false;
-  let installStatus = { status: 'skipped', reason: 'dry-run' };
+  let provisioned = {
+    workCwd: cwd,
+    worktreeCreated: false,
+    installStatus: { status: 'skipped', reason: 'dry-run' },
+  };
   let worktreeSweep = null;
   let boardSync = null;
   let coordination = null;
@@ -756,15 +799,14 @@ export async function runSingleStoryInit({
           progress,
         })) ?? {});
       injectedSeedBranch({ cwd, storyBranch, baseBranch, progress });
-      ({ workCwd, worktreeCreated, installStatus } =
-        await injectedProvisionWorktree({
-          runtime,
-          cwd,
-          storyId,
-          storyBranch,
-          config,
-          progress,
-        }));
+      provisioned = await injectedProvisionWorktree({
+        runtime,
+        cwd,
+        storyId,
+        storyBranch,
+        config,
+        progress,
+      });
     } catch (err) {
       await rollbackClaimOnInitFailure(provider, storyId, config);
       throw err;
@@ -775,7 +817,7 @@ export async function runSingleStoryInit({
       storyId,
       config,
       provider,
-      cwd: workCwd,
+      cwd: provisioned.workCwd,
       ...injectedCoordination,
     });
   }
@@ -785,16 +827,14 @@ export async function runSingleStoryInit({
     ? null
     : injectedBuildChecklist({ storyId, body: story.body, config, progress })
         .checklistPath;
-  const { result, summary } = composeStoryInitResult({
+  const composed = composeStoryInitResult({
     storyId,
     storyBranch,
     baseBranch,
     config,
     story,
     runtime,
-    workCwd,
-    worktreeCreated,
-    installStatus,
+    ...provisioned,
     worktreeSweep,
     dryRun,
     remote,
@@ -802,6 +842,7 @@ export async function runSingleStoryInit({
     boardSync,
     coordination,
   });
+  const { result, summary } = withWorktreeIdentity(composed, provisioned);
 
   // The envelope (stdout + disk) is the only record; no ticket comment. Full
   // result goes to a temp log, stdout gets the fields the caller acts on.

@@ -1,14 +1,17 @@
 /**
  * WorktreeManager — the single authority over per-story git worktrees, a
  * facade over `lib/worktree/*`. No other script may call `git worktree`.
- * Paths are asserted inside `repoRoot` and callers cannot request force
- * removal.
+ * The managed root is validated, never required to sit inside `repoRoot`,
+ * and callers cannot request force removal.
  */
 
 import path from 'node:path';
+import {
+  managedProjectDir,
+  resolveWorktreeRoot,
+} from './config/worktree-root.js';
 import * as defaultGit from './git-utils.js';
 import { Logger } from './Logger.js';
-import { assertPathContainment } from './path-security.js';
 import { DEFAULT_WORKSPACE_FILES } from './workspace-provisioner.js';
 import { copyBootstrapFiles } from './worktree/bootstrapper.js';
 import { materializeGitHooks } from './worktree/git-hooks.js';
@@ -39,6 +42,7 @@ export class WorktreeManager {
    * @param {NodeJS.Platform} [opts.platform]
    * @param {(phase: 'worktree-create'|'bootstrap'|'install') => void} [opts.onPhase]
    *   Fired before each `ensure()` phase, for wall-clock attribution.
+   * @param {NodeJS.ProcessEnv} [opts.env] Source of `MANDREL_WORKTREE_ROOT`.
    */
   constructor({
     repoRoot,
@@ -48,13 +52,13 @@ export class WorktreeManager {
     platform = process.platform,
     fsRm,
     onPhase,
+    env = process.env,
   }) {
     if (!repoRoot || typeof repoRoot !== 'string') {
       throw new Error('WorktreeManager: repoRoot is required');
     }
     this.repoRoot = path.resolve(repoRoot);
     this.config = {
-      root: '.worktrees',
       nodeModulesStrategy: 'per-worktree',
       bootstrapFiles: DEFAULT_WORKSPACE_FILES.slice(),
       ...config,
@@ -69,15 +73,10 @@ export class WorktreeManager {
     this.fsRm = fsRm;
     this.onPhase = typeof onPhase === 'function' ? onPhase : null;
 
-    const resolvedRoot = path.resolve(this.repoRoot, this.config.root);
-    try {
-      assertPathContainment(this.repoRoot, resolvedRoot, 'worktreeRoot');
-    } catch {
-      throw new Error(
-        `WorktreeManager: worktreeRoot escapes repoRoot (root=${this.config.root})`,
-      );
-    }
-    this.worktreeRoot = resolvedRoot;
+    this.env = env;
+    const mainRoot = this.repoRoot;
+    this.managed = resolveWorktreeRoot({ mainRoot, config: this.config, env });
+    this.worktreeRoot = managedProjectDir({ mainRoot, managed: this.managed });
 
     /** @type {{ list: Array|null, ts: number }} */
     this._worktreeListCache = { list: null, ts: 0 };
@@ -94,6 +93,8 @@ export class WorktreeManager {
       git: this.git,
       platform: this.platform,
       worktreeRoot: this.worktreeRoot,
+      managed: this.managed,
+      env: this.env,
       listCache: this._worktreeListCache,
       fsRm: this.fsRm,
       onPhase: this.onPhase,
@@ -128,6 +129,7 @@ export class WorktreeManager {
     };
   }
 
+  /** The Story's registered checkout wherever it lives, else its managed path. */
   pathFor(storyId) {
     return pathFor(this._ctx(), storyId);
   }
@@ -141,9 +143,12 @@ export class WorktreeManager {
   }
 
   /**
-   * Idempotent.
+   * Idempotent. `opts.adopt` (init only) lets the run adopt an explicit
+   * `MANDREL_WORKTREE_PATH` or the clean session checkout in place.
+   *
+   * @param {{ adopt?: boolean, sessionCwd?: string, baseBranch?: string }} [opts]
    */
-  ensure(storyId, branch) {
+  ensure(storyId, branch, opts) {
     if (this._isDisabled()) {
       return {
         path: null,
@@ -152,7 +157,7 @@ export class WorktreeManager {
         reason: 'isolation-disabled',
       };
     }
-    return ensure(this._ctx(), storyId, branch);
+    return ensure(this._ctx(), storyId, branch, opts);
   }
 
   list() {

@@ -5,23 +5,29 @@
  */
 
 import nodeFs from 'node:fs';
-import path from 'node:path';
 
 import { resolveWorktreeEnabled } from '../../../config/runtime.js';
 import { gitSpawn as defaultGitSpawn } from '../../../git-utils.js';
 import { Logger } from '../../../Logger.js';
+import {
+  findStoryRecord,
+  listRegistered,
+} from '../../../worktree/resolve-checkout.js';
 import { WorktreeManager as DefaultWorktreeManager } from '../../../worktree-manager.js';
 import { catchUpWithOrigin } from './story-branch-catch-up.js';
 
+/**
+ * The checkout registered on `story-<id>` wherever it lives, when it is on
+ * disk; `null` otherwise. `cwd` is the MAIN checkout.
+ */
 export function existingWorktreePath({
   cwd,
-  wtIsolation,
   storyId,
+  gitSpawn = defaultGitSpawn,
   existsSync = nodeFs.existsSync,
 }) {
-  const root = wtIsolation?.root ?? '.worktrees';
-  const candidate = path.resolve(cwd, root, `story-${storyId}`);
-  return existsSync(candidate) ? candidate : null;
+  const record = findStoryRecord(listRegistered(cwd, { gitSpawn }), storyId);
+  return record && existsSync(record.path) ? record.path : null;
 }
 
 /** Fetch `story-<id>` from origin when no local ref exists; throws on failure. */
@@ -111,8 +117,8 @@ export async function resolveStoryWorktree({
   const wtIsolation = args.config?.delivery?.worktreeIsolation;
   const existing = existingWorktreePath({
     cwd: args.cwd,
-    wtIsolation,
     storyId: args.storyId,
+    gitSpawn,
     ...(existsSync ? { existsSync } : {}),
   });
   if (!existing && !resolveWorktreeEnabled({ config: args.config }, env)) {

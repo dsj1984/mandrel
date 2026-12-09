@@ -412,7 +412,11 @@ describe('deliver-recover — recoverStory', () => {
   // probes read an UNPUSHED branch — the shape these cases are about.
   const gitStub = (_cwd, ...args) => {
     if (args[0] === 'worktree') {
-      return { status: 0, stdout: 'worktree /repo/.worktrees/story-4543\n' };
+      return {
+        status: 0,
+        stdout:
+          'worktree /repo/.worktrees/story-4543\nbranch refs/heads/story-4543\n',
+      };
     }
     if (args[0] === 'show-ref' && args.at(-1).startsWith('refs/remotes/')) {
       return { status: 1, stdout: '' };
@@ -496,7 +500,11 @@ describe('deliver-recover — stability re-probe (mid-flight strands)', () => {
   // probes read an UNPUSHED branch — the shape these cases are about.
   const gitStub = (_cwd, ...args) => {
     if (args[0] === 'worktree') {
-      return { status: 0, stdout: 'worktree /repo/.worktrees/story-4543\n' };
+      return {
+        status: 0,
+        stdout:
+          'worktree /repo/.worktrees/story-4543\nbranch refs/heads/story-4543\n',
+      };
     }
     if (args[0] === 'show-ref' && args.at(-1).startsWith('refs/remotes/')) {
       return { status: 1, stdout: '' };

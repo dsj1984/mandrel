@@ -662,6 +662,34 @@ describe('git-cleanup.executeCleanup', () => {
     ...overrides,
   });
 
+  it('leaves a host-owned worktree and its branch in place', () => {
+    const touched = [];
+    const result = executeCleanup({
+      candidates: [
+        baseCand({
+          branch: 'worktree-feat',
+          hasWorktree: true,
+          worktreePath: '/repo/.claude/worktrees/feat',
+        }),
+      ],
+      cwd: '/repo',
+      remote: false,
+      removalRefusalFn: () => 'host-owned',
+      removeWorktreeFn: (p) => touched.push(p),
+      deleteLocalFn: (b) => touched.push(b),
+      logger: { info() {}, warn() {}, error() {} },
+    });
+    assert.deepEqual(touched, []);
+    assert.deepEqual(result.worktrees, [
+      {
+        path: '/repo/.claude/worktrees/feat',
+        ok: false,
+        skipped: true,
+        reason: 'host-owned',
+      },
+    ]);
+  });
+
   it('reaps worktree before local branch when attached', () => {
     const order = [];
     const result = executeCleanup({
@@ -673,6 +701,7 @@ describe('git-cleanup.executeCleanup', () => {
         }),
       ],
       cwd: '/repo',
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: (p) => {
         order.push(`wt:${p}`);
@@ -702,6 +731,7 @@ describe('git-cleanup.executeCleanup', () => {
         }),
       ],
       cwd: '/repo',
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({
         ok: false,
@@ -735,6 +765,7 @@ describe('git-cleanup.executeCleanup', () => {
         }),
       ],
       cwd: '/repo',
+      removalRefusalFn: () => null,
       remote: false,
       removeWorktreeFn: () => ({ ok: true, dirty: true }),
       deleteLocalFn: () => ({ deleted: true, reason: 'deleted' }),

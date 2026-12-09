@@ -29,13 +29,14 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (83).** Each governs the surface named beside it; a
+**In force (84).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261208-6331`](#adr-20261208-6331-story-worktrees-live-wherever-the-host-puts-them-and-mandrel-removes-only-its-own) | Story checkouts are found by branch, adopted in place, and removed only when Mandrel owns them | `.agents/scripts/lib/worktree/resolve-checkout.js` | Accepted |
 | [`20261206-ci-gates-only-protection`](#adr-20261206-ci-gates-only-protection-bootstrapped-repositories-are-governed-by-ci-gates-only) | Bootstrap applies CI-gates-only branch protection and squash-only merges | `.agents/scripts/lib/bootstrap/branch-protection.js` | Accepted |
 | [`20261206-baseline-envelope-shape`](#adr-20261206-baseline-envelope-shape-committed-baseline-envelopes-carry-no-run-timestamp-and-no-rollup) | Committed baseline envelopes carry no run timestamp and no rollup | `.agents/scripts/lib/baselines/envelope.js` | Accepted |
 | [`20261206-single-child-exec`](#adr-20261206-single-child-exec-all-child-process-execution-goes-through-libchild-execjs) | All child-process execution goes through one module | `.agents/scripts/lib/child-exec.js` | Accepted |
@@ -157,6 +158,31 @@ at the release tag named in the entry.
 - [Earlier ADRs (001 / 002 / 003)](#earlier-adrs-001--002--003)
 
 <!-- ADR-INDEX:END -->
+
+## ADR 20261208-6331: Story worktrees live wherever the host puts them and Mandrel removes only its own
+
+**Status:** Accepted
+**Date:** 2026-12-08
+**Surface:** `.agents/scripts/lib/worktree/resolve-checkout.js`
+
+### Context
+
+Codex creates worktrees under a shared root outside the repository on a detached HEAD and deletes them on its own schedule; Claude Code creates `.claude/worktrees/<name>` on its own branch. Mandrel asserted its root inside the repository, guessed a Story's checkout by joining that root with `story-<id>`, and its sweeps removed any matching tree, so it fought both hosts and could delete a worktree it never created.
+
+### Decision
+
+- **Root precedence.** `MANDREL_WORKTREE_ROOT` > `delivery.worktreeIsolation.root` in `.agentrc.local.json` > the same key in `.agentrc.json` > `.worktrees`. A relative value resolves against the main checkout; an absolute or `~` root outside the repository is allowed and namespaced by the main checkout's directory name. A root is refused only for shell meta-characters, a location inside `.git`, the filesystem root or home directory, or a location at or above the main checkout; `/clean-worktrees` never treats a directory holding a `.git` entry as an orphan, so clones sharing an external root cannot sweep each other.
+- **Discovery by branch.** The worktree checked out on `story-<id>` is the Story's checkout wherever it lives; no stage joins a root with `story-<id>` to find one.
+- **In-place adoption.** Init adopts the clean session checkout (a linked worktree of this repository, detached or on a non-`story-*` branch, HEAD reachable from the base) instead of creating `<main>/.worktrees/story-<id>`, and bootstraps it like a created one. `MANDREL_WORKTREE_PATH` names such a checkout and fails closed when it does not qualify. This is the one behaviour change for an existing setup.
+- **Removal invariant.** Mandrel removes a worktree only when it is registered to this repository, owned by Mandrel (a `mandrel-worktree.json` marker in its private git dir, or an unmarked `story-<id>` tree at its managed or legacy path) and under the managed or legacy root. Every removal path reports any other tree `host-owned`; after a land a clean host-owned checkout is detached at the base tip so its branch can be deleted.
+
+Rejected: a user-global config file (the shell profile carries `MANDREL_WORKTREE_ROOT`) and a new `.agentrc` key.
+
+### Consequences
+
+A Story can be delivered in a host's own checkout without a second worktree, and no cleanup path can delete a checkout the host is still using. A host-owned worktree outlives its Story until the host or the operator removes it, and an unmarked Mandrel tree moved off its managed path reads as host-owned and is kept.
+
+---
 
 ## ADR 20261206-ci-gates-only-protection: Bootstrapped repositories are governed by CI gates only
 

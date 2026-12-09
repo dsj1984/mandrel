@@ -166,7 +166,7 @@ const WORKTREE_ISOLATION_SCHEMA = {
       type: 'string',
       minLength: 1,
       description:
-        'Repo-relative directory the per-Story worktrees are created under. Required whenever `enabled` is explicitly true.',
+        'Directory the per-Story worktrees are created under: repo-relative (resolved against the main checkout), absolute, or `~`-prefixed. Outside the repository they go under `<root>/<main checkout dir name>/`. Precedence: `MANDREL_WORKTREE_ROOT` env > `.agentrc.local.json` > `.agentrc.json` > `.worktrees`. Refused when it holds shell meta-characters, resolves inside a `.git` directory, is the filesystem root or home directory, or resolves to or above the main checkout. Required whenever `enabled` is explicitly true.',
       default: WORKTREE_ISOLATION_DEFAULTS.root,
     },
     nodeModulesStrategy: {

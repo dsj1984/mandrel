@@ -6,7 +6,6 @@
  */
 
 import path from 'node:path';
-import { parseStoryBranch } from '../git-utils.js';
 
 /**
  * Parse `git worktree list --porcelain` output into records.
@@ -72,14 +71,12 @@ export function samePath(a, b, platform) {
 }
 
 /**
- * Extract `<id>` from a `<worktreeRoot>/story-<id>` path, or `null` if the
- * path is not a managed story worktree.
+ * The record checked out on `story-<storyId>`. Git allows a branch in one
+ * worktree only, so the answer is unique wherever that worktree lives.
  */
-export function storyIdFromPath(wtPath, worktreeRoot) {
-  const resolved = path.resolve(wtPath);
-  const rel = path.relative(worktreeRoot, resolved);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
-  return parseStoryBranch(rel);
+export function findStoryRecord(records, storyId) {
+  const branch = `story-${storyId}`;
+  return records.find((r) => r.branch === branch) ?? null;
 }
 
 /**

@@ -96,7 +96,7 @@
     },
     {
       "path": ".agents/scripts/clean-worktrees.js",
-      "mi": 100.125
+      "mi": 101.424
     },
     {
       "path": ".agents/scripts/cleanup-repo-test-temp.js",
@@ -736,7 +736,7 @@
     },
     {
       "path": ".agents/scripts/lib/checks/state.js",
-      "mi": 104.464
+      "mi": 105.21
     },
     {
       "path": ".agents/scripts/lib/checks/story-init-not-backgrounded.js",
@@ -1036,11 +1036,15 @@
     },
     {
       "path": ".agents/scripts/lib/config/validate-orchestration.js",
-      "mi": 90.371
+      "mi": 93.804
     },
     {
       "path": ".agents/scripts/lib/config/worktree-isolation.js",
       "mi": 105.64
+    },
+    {
+      "path": ".agents/scripts/lib/config/worktree-root.js",
+      "mi": 101.065
     },
     {
       "path": ".agents/scripts/lib/coordination/channel.js",
@@ -1672,7 +1676,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/branches-reap.js",
-      "mi": 89.771
+      "mi": 93.426
     },
     {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/branches.js",
@@ -2252,7 +2256,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/worktree-reap.js",
-      "mi": 115.586
+      "mi": 116.55
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/worktree-restore.js",
@@ -2404,7 +2408,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-init-result.js",
-      "mi": 96.752
+      "mi": 98.429
     },
     {
       "path": ".agents/scripts/lib/orchestration/story-progress.js",
@@ -2816,7 +2820,7 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/inspector.js",
-      "mi": 92.16
+      "mi": 96.478
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle-manager.js",
@@ -2824,7 +2828,7 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/creation.js",
-      "mi": 88.408
+      "mi": 94.28
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/drift-detection.js",
@@ -2836,7 +2840,7 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/gc.js",
-      "mi": 100.159
+      "mi": 103.815
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js",
@@ -2852,11 +2856,11 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/reap.js",
-      "mi": 89.932
+      "mi": 90.7
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/registry-sync.js",
-      "mi": 112.385
+      "mi": 113.279
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/shared.js",
@@ -2865,6 +2869,14 @@
     {
       "path": ".agents/scripts/lib/worktree/node-modules-strategy.js",
       "mi": 87.807
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/ownership.js",
+      "mi": 102.527
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/resolve-checkout.js",
+      "mi": 97.222
     },
     {
       "path": ".agents/scripts/lint-issue-body.js",
@@ -3040,7 +3052,7 @@
     },
     {
       "path": ".agents/scripts/role-scope-guard.js",
-      "mi": 98.515
+      "mi": 99.028
     },
     {
       "path": ".agents/scripts/run-tests.js",

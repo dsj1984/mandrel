@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { defaultSleep, sleepSync } from '../../util/sleep.js';
 import { canonicalPath } from '../canonical-path.js';
 import { isInsideWorktree, samePath } from '../inspector.js';
+import { removalRefusal } from '../ownership.js';
 import { checkMergeReachability } from './merge-reachability.js';
 import { recordPendingCleanup } from './pending-cleanup.js';
 import { checkLocalSafety } from './precheck.js';
@@ -457,11 +458,25 @@ export function findRunningCodeInside(ctx, wtPath, extraPaths = []) {
   );
 }
 
-function firstReapRefusal(ctx, opts, wtPath) {
-  const known = opts.worktrees
-    ? opts.worktrees.some((r) => samePath(r.path, wtPath, ctx.platform))
-    : findByPath(ctx, wtPath) !== null;
-  if (!known) return { removed: false, reason: 'not-a-worktree', path: wtPath };
+/** The ownership inputs a lifecycle `ctx` carries. */
+function ownerOpts(ctx) {
+  return {
+    mainRoot: ctx.repoRoot,
+    managed: ctx.managed ?? { root: ctx.worktreeRoot, external: false },
+    platform: ctx.platform,
+  };
+}
+
+function registeredRecord(ctx, opts, wtPath) {
+  return opts.worktrees
+    ? (opts.worktrees.find((r) => samePath(r.path, wtPath, ctx.platform)) ??
+        null)
+    : findByPath(ctx, wtPath);
+}
+
+function firstReapRefusal(ctx, record, wtPath) {
+  if (!record)
+    return { removed: false, reason: 'not-a-worktree', path: wtPath };
 
   const selfPath = findRunningCodeInside(ctx, wtPath);
   if (!selfPath) return null;
@@ -479,13 +494,28 @@ function firstReapRefusal(ctx, opts, wtPath) {
   };
 }
 
-function checkReapPreconditions(ctx, _storyId, opts, wtPath) {
+/**
+ * A host-owned tree is never removed, and never discarded: the safety
+ * refusals keep their precedence, then `host-owned`.
+ */
+async function hostOwnedRefusal(ctx, record, wtPath) {
+  if (removalRefusal(record, ownerOpts(ctx)) === null) return null;
+  const safety = await isSafeToRemove(ctx, wtPath);
+  const reason = safety.safe ? 'host-owned' : safety.reason;
+  ctx.logger.warn(`reap-skipped reason=${reason} path=${wtPath}`);
+  return { removed: false, reason, path: wtPath };
+}
+
+async function checkReapPreconditions(ctx, _storyId, opts, wtPath) {
   if (opts.force) {
     throw new Error(
       'WorktreeManager.reap: --force is not permitted by the framework',
     );
   }
-  const refusal = firstReapRefusal(ctx, opts, wtPath);
+  const record = registeredRecord(ctx, opts, wtPath);
+  const refusal =
+    firstReapRefusal(ctx, record, wtPath) ??
+    (await hostOwnedRefusal(ctx, record, wtPath));
   if (refusal) return { ok: false, result: refusal };
   // No base-branch requirement: close reaps after pushing the branch, and
   // `isSafeToRemove` still refuses a dirty tree.
@@ -577,7 +607,7 @@ function buildReapSuccess(wtPath, removeResult, discardedPaths) {
 
 export async function reap(ctx, storyId, opts = {}) {
   const wtPath = pathFor(ctx, storyId);
-  const pre = checkReapPreconditions(ctx, storyId, opts, wtPath);
+  const pre = await checkReapPreconditions(ctx, storyId, opts, wtPath);
   if (!pre.ok) return pre.result;
   const safetyCheck = await ensureSafeOrForceDiscard(
     ctx,

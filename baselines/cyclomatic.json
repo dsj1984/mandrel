@@ -26,11 +26,6 @@
       "file": ".agents/scripts/lib/orchestration/review-depth.js",
       "methodsAboveCeiling": 1,
       "maxCyclomatic": 13
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/lifecycle/creation.js",
-      "methodsAboveCeiling": 1,
-      "maxCyclomatic": 13
     }
   ]
 }
