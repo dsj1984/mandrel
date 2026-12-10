@@ -136,7 +136,7 @@ Inputs to `/mandrel-plan`: the opt-in navigability reachability gate.
 | Key | Required | Type | Default | Description |
 | --- | --- | --- | --- | --- |
 | `navigation` | No | `object` | — | Opt-in navigability reachability gate. Absent or empty routeGlobs is a silent no-op. |
-| `navigation.routeGlobs` | No | `array<string>` | `[]` | Glob patterns (e.g. pages/**, app/**/route.ts) marking paths that add a user-facing route. |
+| `navigation.routeGlobs` | No | `array<string>` | `[]` | Glob patterns (e.g. pages/**, app/**/route.ts) marking paths that add a user-facing route. Same glob semantics as every other Mandrel glob, matching dot-prefixed segments; a literal bracket in a pattern is escaped with a backslash. |
 | `navigation.navRegistry` | No | `array<string>` | `[]` | Tokens identifying the nav-registry SSOT a route-adding Story is expected to reference. |
 
 ### `delivery` (optional)
