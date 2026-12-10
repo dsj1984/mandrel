@@ -143,3 +143,41 @@ describe('renderReachabilityOrphans', () => {
     assert.match(message, /at most one reachability Story per plan/);
   });
 });
+
+describe('evaluateDraftReachability — route glob semantics', () => {
+  const isRoute = (glob, path) =>
+    evaluateDraftReachability({
+      tickets: [story('a', { paths: [path] })],
+      config: {
+        planning: {
+          navigation: { routeGlobs: [glob], navRegistry: ['nav-registry.ts'] },
+        },
+      },
+    }).status === 'orphans';
+
+  it('matches a single segment with `*` but not across separators', () => {
+    assert.ok(isRoute('pages/*.tsx', 'pages/dashboard.tsx'));
+    assert.ok(!isRoute('pages/*.tsx', 'pages/admin/users.tsx'));
+  });
+
+  it('matches literal parentheses in a route-group segment', () => {
+    assert.ok(isRoute('pages/(group)/*.tsx', 'pages/(group)/a.tsx'));
+    assert.ok(!isRoute('pages/(group)/*.tsx', 'pages/group/a.tsx'));
+  });
+
+  it('matches bracket and dot-prefixed segments under `**`', () => {
+    assert.ok(isRoute('app/**/page.tsx', 'app/blog/[slug]/page.tsx'));
+    assert.ok(isRoute('app/**/page.tsx', 'app/.well-known/page.tsx'));
+    assert.ok(!isRoute('app/**/page.tsx', 'app/blog/page.ts'));
+  });
+
+  it('expands a brace pattern', () => {
+    assert.ok(isRoute('pages/*.{ts,tsx}', 'pages/a.ts'));
+    assert.ok(isRoute('pages/*.{ts,tsx}', 'pages/a.tsx'));
+    assert.ok(!isRoute('pages/*.{ts,tsx}', 'pages/a.js'));
+  });
+
+  it('lets `dir/**` match the directory itself', () => {
+    assert.ok(isRoute('pages/**', 'pages'));
+  });
+});

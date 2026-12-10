@@ -16,35 +16,6 @@ export function resolveNavConfig(config) {
 }
 
 /**
- * `**` any depth, `*` any non-separator run, `?` one non-separator char;
- * everything else literal.
- */
-export function globToRegExp(glob) {
-  // Collapse `**/**` and `***` to `**`: adjacent `.*` runs backtrack
-  // catastrophically on long non-matching paths (ReDoS).
-  const normalized = glob
-    .replace(/\*\*(?:\/\*\*)+/g, '**')
-    .replace(/\*{3,}/g, '**');
-  let re = '';
-  for (let i = 0; i < normalized.length; i++) {
-    const ch = normalized[i];
-    if (ch === '*') {
-      if (normalized[i + 1] === '*') {
-        re += '.*';
-        i++;
-      } else {
-        re += '[^/]*';
-      }
-    } else if (ch === '?') {
-      re += '[^/]';
-    } else {
-      re += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    }
-  }
-  return new RegExp(`^${re}$`);
-}
-
-/**
  * Paths a Story declares: `"path": "…"` change descriptors plus path-like
  * inline code spans.
  */

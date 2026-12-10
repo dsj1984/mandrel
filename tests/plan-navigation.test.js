@@ -2,30 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   extractStoryPaths,
-  globToRegExp,
   resolveNavConfig,
 } from '../.agents/scripts/lib/orchestration/plan-navigation.js';
-
-describe('globToRegExp', () => {
-  it('matches a single-segment wildcard but not across separators', () => {
-    const rx = globToRegExp('pages/*.tsx');
-    assert.ok(rx.test('pages/dashboard.tsx'));
-    assert.ok(!rx.test('pages/admin/users.tsx'));
-  });
-
-  it('matches any depth with a double-star', () => {
-    const rx = globToRegExp('app/**/route.ts');
-    assert.ok(rx.test('app/admin/route.ts'));
-    assert.ok(rx.test('app/a/b/c/route.ts'));
-    assert.ok(!rx.test('app/route.js'));
-  });
-
-  it('escapes regex metacharacters in literal segments', () => {
-    const rx = globToRegExp('pages/(group)/*.tsx');
-    assert.ok(rx.test('pages/(group)/x.tsx'));
-    assert.ok(!rx.test('pages/group/x.tsx'));
-  });
-});
 
 describe('extractStoryPaths', () => {
   it('pulls paths from `## Changes` JSON path descriptors', () => {

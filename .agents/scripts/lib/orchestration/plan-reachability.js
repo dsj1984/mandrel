@@ -9,11 +9,8 @@
  * Pure, no I/O.
  */
 
-import {
-  extractStoryPaths,
-  globToRegExp,
-  resolveNavConfig,
-} from './plan-navigation.js';
+import { globMatcher } from '../util/glob-match.js';
+import { extractStoryPaths, resolveNavConfig } from './plan-navigation.js';
 
 /** Used when `navRegistry` is unconfigured but `routeGlobs` is. */
 const FALLBACK_REGISTRY_TOKENS = ['nav registry', 'navigation'];
@@ -50,7 +47,8 @@ export function evaluateDraftReachability({ tickets, config }) {
   }
 
   const stories = Array.isArray(tickets) ? tickets : [];
-  const matchers = routeGlobs.map(globToRegExp);
+  // `dot: true`: route trees carry dot-prefixed segments that `*` must cross.
+  const isRoutePath = globMatcher(routeGlobs, { dot: true });
   const registryTokens =
     navRegistry.length > 0
       ? navRegistry.map((t) => t.toLowerCase())
@@ -59,7 +57,7 @@ export function evaluateDraftReachability({ tickets, config }) {
   const scannedStories = stories.map((story) => {
     const body = typeof story?.body === 'string' ? story.body : '';
     const paths = extractStoryPaths(body);
-    const routePaths = paths.filter((p) => matchers.some((rx) => rx.test(p)));
+    const routePaths = paths.filter(isRoutePath);
     const text = [body, story?.title ?? ''].join('\n').toLowerCase();
     const referencesRegistry = registryTokens.some((tok) => text.includes(tok));
     return { story, paths, routePaths, referencesRegistry };

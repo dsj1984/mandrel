@@ -433,7 +433,7 @@ const PLANNING_SCHEMA = {
           type: 'array',
           items: { type: 'string' },
           description:
-            'Glob patterns (e.g. pages/**, app/**/route.ts) marking paths that add a user-facing route.',
+            'Glob patterns (e.g. pages/**, app/**/route.ts) marking paths that add a user-facing route. Same glob semantics as every other Mandrel glob, matching dot-prefixed segments; a literal bracket in a pattern is escaped with a backslash.',
           default: [],
         },
         navRegistry: {
