@@ -143,6 +143,31 @@ test('runCheck: the decisions log may name a superseded command spelling (#5126)
   );
 });
 
+test('runCheck: an ADR file under docs/decisions/ may name a superseded command spelling', () => {
+  const root = makeFakeRepo();
+  write(
+    root,
+    'docs/decisions/20260726-v2-story-collapse.md',
+    '# ADR 20260726-v2-story-collapse: one /plan, one /deliver\n',
+  );
+  const result = runCheck({ repoRoot: root, scanRoots: ['docs', '.agents'] });
+  assert.equal(
+    result.exitCode,
+    0,
+    `unexpected violations: ${JSON.stringify(result.violations)}`,
+  );
+});
+
+test('runCheck: the directory carve-out does not reach a sibling path sharing its prefix', () => {
+  const root = makeFakeRepo();
+  write(root, 'docs/decisions-notes.md', '# Notes\n\nRun /plan to start.\n');
+  const result = runCheck({ repoRoot: root, scanRoots: ['docs', '.agents'] });
+  assert.equal(result.exitCode, 1);
+  const v = result.violations.find((x) => x.kind === 'unknown-command');
+  assert.ok(v);
+  assert.equal(v.file, 'docs/decisions-notes.md');
+});
+
 test('runCheck: the carve-out is scoped — the same spelling elsewhere still fails', () => {
   const root = makeFakeRepo();
   write(root, 'docs/intro.md', '# Intro\n\nRun /plan to start.\n');
@@ -165,12 +190,12 @@ test('runCheck: the carve-out does not excuse a typo in the decisions log', () =
 test('static constants: the superseded-spelling carve-out is scoped to the decisions log', () => {
   assert.deepEqual(
     [...SUPERSEDED_COMMAND_SPELLINGS.keys()],
-    ['docs/decisions.md'],
+    ['docs/decisions.md', 'docs/decisions/'],
   );
-  assert.ok(SUPERSEDED_COMMAND_SPELLINGS.get('docs/decisions.md').has('plan'));
-  assert.ok(
-    SUPERSEDED_COMMAND_SPELLINGS.get('docs/decisions.md').has('deliver'),
-  );
+  for (const scope of SUPERSEDED_COMMAND_SPELLINGS.keys()) {
+    assert.ok(SUPERSEDED_COMMAND_SPELLINGS.get(scope).has('plan'));
+    assert.ok(SUPERSEDED_COMMAND_SPELLINGS.get(scope).has('deliver'));
+  }
 });
 
 test('runCheck: namespaced /loops:<name> resolves to workflows/loops/<name>.md', () => {

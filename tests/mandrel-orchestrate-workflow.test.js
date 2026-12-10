@@ -194,10 +194,8 @@ describe('mandrel-orchestrate workflow contract (AC-11)', () => {
   });
 
   it('is backed by an Accepted ADR (AC-12)', () => {
-    const decisions = read('docs', 'decisions.md');
-    const at = decisions.indexOf('## ADR 20261110-6040:');
-    assert.ok(at !== -1, 'docs/decisions.md must carry ADR 20261110-6040');
-    const entry = decisions.slice(at, at + 4000);
+    const entry = read('docs', 'decisions', '20261110-6040.md');
+    assert.match(entry, /^# ADR 20261110-6040:/);
     assert.match(entry, /\*\*Status:\*\* Accepted/);
     for (const topic of [/authority/i, /script/i, /reactive/i]) {
       assert.match(entry, topic);

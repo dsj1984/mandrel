@@ -4,7 +4,7 @@ This document records **where** Mandrel is coupled to Claude (the model) or
 Claude Code (the host runtime). It is **evidence for**, not a revision of, the
 coupling stance in [ADR `20260512-coupling-stance`](decisions.md), whose
 workflow-surface clause is superseded by
-[ADR `20261013-5655`](decisions.md#adr-20261013-5655-claude-code-and-codex-are-the-supported-workflow-surface-hosts): Claude Code and Codex are now
+[ADR `20261013-5655`](decisions/20261013-5655.md): Claude Code and Codex are now
 the supported hosts, each fed a generated projection of `.agents/`. Read this file before widening the supported-host set, before touching the
 projection pipeline, or when scoping a provider-agnosticism effort.
 
@@ -126,7 +126,7 @@ These already do the host-agnostic thing and are the template for extending it:
 ## Widening further: suggested order
 
 Ordered by leverage per unit of risk. The stance has changed once:
-[ADR `20261013-5655`](decisions.md#adr-20261013-5655-claude-code-and-codex-are-the-supported-workflow-surface-hosts) acted on the projection-layer step for Codex. The rest
+[ADR `20261013-5655`](decisions/20261013-5655.md) acted on the projection-layer step for Codex. The rest
 remains a sketch, not a plan of record.
 
 Two former steps are closed: the projection layer was abstracted for Codex

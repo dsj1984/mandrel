@@ -3,7 +3,7 @@
 > **Beta, optional, read-only.** Mandrel works the same with or without a
 > mod. Nothing in Mandrel loads, references or depends on one, and no
 > `.agentrc.json` key turns one on. The decision record is
-> [ADR `20261002-5544`](https://github.com/dsj1984/mandrel/blob/main/docs/decisions.md#adr-20261002-5544-claude-code-mods-are-a-beta-optional-read-only-add-on).
+> [ADR `20261002-5544`](https://github.com/dsj1984/mandrel/blob/main/docs/decisions/20261002-5544.md).
 
 A Claude Code mod is a plugin of function hooks: a module that draws on
 Claude Code's own surfaces (a band above the prompt, a pane, a toast) and

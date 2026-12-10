@@ -1,7 +1,40 @@
-# ADR: Loop units — mandrel owns content + oracle + contract; the host owns cadence + iteration
+# ADR 20260624-loop-units-division-of-labor: mandrel owns content + oracle + contract; the host owns cadence + iteration
 
-**Status:** Accepted
 **Date:** 2026-06-24
+**Surface:** `.agents/scripts/sync-claude-commands.js`
+**Status:** Accepted
+**Epic:** [#4284](https://github.com/dsj1984/mandrel/issues/4284)
+**Builds on:**
+[ADR 20260512-coupling-stance](20260512-coupling-stance.md)
+and
+[ADR 20260512-loop-adoption](20260512-loop-adoption.md).
+
+A loop unit ships the **content and contract** of recurring work — the action,
+the goal, the runnable `verify` oracle (required for `self-paced`, optional for
+`interval` / `cron`), and the observability/escalation contract (`maxRounds` /
+`onExhaust` + explicit stop-and-escalate conditions). The **host owns cadence
+and iteration**: the
+built-in `/loop` drives self-paced and interval loops, `/schedule` drives cron
+loops. Mandrel ships **no `/goal` command and no `/loop` runner** — building one
+would duplicate a Claude Code built-in and create a homegrown surface to
+reconcile, which the coupling stance forbids. Read the full ADR before adding a
+runner, scheduler, or definition-of-done command to the framework — the decision
+to **not** build one is deliberate.
+
+> **Retirement addendum (mirrored here by Story #5077, 2026-08-28 — the
+> companion carried it and this summary did not).** The **division of labor
+> stands**, and so does the prohibition: mandrel still ships no `/goal` and no
+> `/loop` runner, and `sync-claude-commands.js` still projects
+> consumer-authored units from `.agents/local/workflows/loops/`. What the
+> framework no longer ships is the *supporting surface*: Story #4482 (commit
+> `cd3ccf73`) deleted the starter units under `.agents/workflows/loops/`,
+> `.agents/schemas/loop-unit.schema.json`, `check-loop-units.js` and the
+> `run-lint` gate that called it. `.agents/docs/workflows.md` reads "Loops
+> namespace (0)". Read the frontmatter contract above as the shape a consumer
+> authors to, not as files this repository carries.
+
+## Full text
+
 **Epic:** [#4284](https://github.com/dsj1984/mandrel/issues/4284) — loop-unit
 schema, namespaced `/loops:` projection, and operator-facing starter loops.
 **Stories:** [#4288](https://github.com/dsj1984/mandrel/issues/4288) (schema +
@@ -10,10 +43,10 @@ validator + lint gate), [#4289](https://github.com/dsj1984/mandrel/issues/4289)
 [#4290](https://github.com/dsj1984/mandrel/issues/4290) (starter units + this
 ADR).
 **Builds on:**
-[ADR 20260512-coupling-stance](../decisions.md#adr-20260512-coupling-stance-two-surface-coupling-stance)
+[ADR 20260512-coupling-stance](20260512-coupling-stance.md)
 (Claude Code-first workflow surface; prefer built-ins over homegrown
 re-implementations) and
-[ADR 20260512-loop-adoption](../decisions.md) (adopt the built-in `/loop`; no
+[ADR 20260512-loop-adoption](20260512-loop-adoption.md) (adopt the built-in `/loop`; no
 homegrown loop surface to reconcile).
 
 ## Context

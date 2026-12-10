@@ -72,7 +72,7 @@
     },
     {
       "path": ".agents/scripts/check-doc-links.js",
-      "mi": 90.686
+      "mi": 91.523
     },
     {
       "path": ".agents/scripts/check-gherkin-corpus.js",
