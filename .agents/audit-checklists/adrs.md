@@ -14,3 +14,18 @@ Self-check your change against this lens's concerns before you ship:
 - [ ] `decisions.md` only
 - [ ] `decisions.md` + a `decisions/` directory
 - [ ] `decisions/` only, with no entry file
+- [ ] Canonical sections.
+- [ ] Status vocabulary.
+- [ ] Unique, stable ids.
+- [ ] Parseable dates.
+- [ ] Link integrity.
+- [ ] Collapsed entries.
+- [ ] Every supersede reference resolves
+- [ ] No cycles
+- [ ] Index ↔ entry agreement
+- [ ] Partial supersessions name what survives.
+- [ ] No two Accepted entries contradict each other
+- [ ] Roll-up cluster.
+- [ ] Uncollapsed retired entries.
+- [ ] Oversized body.
+- [ ] Outgrown log.

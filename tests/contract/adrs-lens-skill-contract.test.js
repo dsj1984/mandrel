@@ -19,8 +19,10 @@
  *     lens would have graded a conforming entry as a free-invented status.
  *  3. The lens keeps the shared-machinery contract every lens carries — one
  *     substitution fence, the core reference, its own report path (AC-1).
- *  4. The lens's five dimensions are its finding vocabulary, and the
+ *  4. The lens's dimensions are its finding vocabulary, and the
  *     Accepted-only scoping of the drift claim-check survives (AC-3).
+ *  5. The collapsed-retired-entry convention is defined by the skill and is
+ *     what the lens's Consolidation remediations point at.
  */
 
 import assert from 'node:assert/strict';
@@ -39,6 +41,17 @@ const read = (rel) => readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 
 const LENS_PATH = '.agents/workflows/audit-adrs.md';
 const SKILL_PATH = '.agents/skills/core/documentation-and-adrs/SKILL.md';
+const REFERENCE_PATH =
+  '.agents/skills/core/documentation-and-adrs/reference.md';
+const CHECKLIST_PATH = '.agents/audit-checklists/adrs.md';
+const COLLAPSE_ANCHOR = 'reference.md#collapsing-a-retired-entry';
+
+const CONSOLIDATION_CHECKS = [
+  'Roll-up cluster',
+  'Uncollapsed retired entries',
+  'Oversized body',
+  'Outgrown log',
+];
 
 /**
  * The canonical ADR sections, as the documentation-and-adrs Policy Capsule
@@ -82,6 +95,7 @@ const DIMENSIONS = [
   'Structure & Status Hygiene',
   'Missing Decision',
   'Layout Conformance',
+  'Consolidation',
 ];
 
 describe('audit-adrs is pinned to the documentation-and-adrs contract', () => {
@@ -292,7 +306,90 @@ describe('audit-adrs scopes its claim-check to Accepted entries', () => {
   });
 });
 
+describe('audit-adrs consolidation rests on the skill collapse convention', () => {
+  it('the skill reference defines the collapsed retired entry', () => {
+    const reference = read(REFERENCE_PATH);
+    assert.ok(
+      reference.includes('#### Collapsing a retired entry'),
+      `${REFERENCE_PATH} must define the collapse convention under its own heading`,
+    );
+    assert.ok(
+      reference.includes('**Full text:**') &&
+        /immutable git ref/.test(reference),
+      `${REFERENCE_PATH} must require a Full text line naming an immutable git ref`,
+    );
+    assert.ok(
+      /`Accepted` ADR is never\s+collapsed/.test(reference),
+      `${REFERENCE_PATH} must restrict collapse to retired entries`,
+    );
+    assert.ok(
+      /not archiving and not deleting/.test(reference),
+      `${REFERENCE_PATH} must keep collapse distinct from archiving and deleting`,
+    );
+  });
+
+  it('the skill capsule points at the convention', () => {
+    assert.ok(
+      read(SKILL_PATH).includes(COLLAPSE_ANCHOR),
+      `${SKILL_PATH} must link the collapse convention from its capsule`,
+    );
+  });
+
+  it('the lens names every consolidation check and the convention', () => {
+    const lens = read(LENS_PATH);
+    for (const check of CONSOLIDATION_CHECKS) {
+      assert.ok(
+        lens.includes(`**${check}.**`),
+        `${LENS_PATH} does not define the "${check}" consolidation check`,
+      );
+    }
+    assert.ok(
+      lens.includes(COLLAPSE_ANCHOR) && lens.includes('Full text'),
+      `${LENS_PATH} must send collapse remediations to the skill convention`,
+    );
+  });
+
+  it('caps consolidation severity at Medium', () => {
+    assert.ok(
+      /Consolidation\s+finding is never High/.test(read(LENS_PATH)),
+      `${LENS_PATH} must state that a Consolidation finding is never High`,
+    );
+  });
+
+  it('keeps fenced lines above the report templates off a column-0 #', () => {
+    const [audited] = read(LENS_PATH).split('## Not-applicable report');
+    const fenced = audited
+      .split(/^```.*$/m)
+      .filter((_, index) => index % 2 === 1);
+    for (const block of fenced) {
+      assert.ok(
+        !/^#/m.test(block),
+        `${LENS_PATH} has a fenced line starting with "#": the checklist ` +
+          'generator reads it as an H1 and truncates the checklist there.',
+      );
+    }
+  });
+
+  it('the generated checklist reaches the evaluation dimensions', () => {
+    const checklist = read(CHECKLIST_PATH);
+    for (const check of CONSOLIDATION_CHECKS) {
+      assert.ok(
+        checklist.includes(`- [ ] ${check}`),
+        `${CHECKLIST_PATH} does not list "${check}"`,
+      );
+    }
+  });
+});
+
 describe('audit-documentation hands decision semantics to audit-adrs', () => {
+  it('assigns decisions-log consolidation to audit-adrs', () => {
+    const doc = read('.agents/workflows/audit-documentation.md');
+    assert.ok(
+      /Consolidating the decisions log belongs to `audit-adrs`/.test(doc),
+      'audit-documentation.md must hand decisions-log consolidation to audit-adrs',
+    );
+  });
+
   it('carries the boundary demarcation', () => {
     const doc = read('.agents/workflows/audit-documentation.md');
     assert.ok(

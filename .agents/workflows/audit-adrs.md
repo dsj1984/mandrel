@@ -21,8 +21,8 @@ The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
 `{{auditResultsDir}}/audit-adrs-results.md`. Dimension values:
 `Decision Drift | Supersede-Chain Integrity | Structure & Status Hygiene |
-Missing Decision | Layout Conformance`; the report adds a **Decision Coverage**
-table.
+Missing Decision | Layout Conformance | Consolidation`; the report adds a
+**Decision Coverage** table.
 
 ## Applicability & layout detection
 
@@ -99,23 +99,26 @@ parallel-tooling Rule 3 — merge under the shared self-cross-check.
 
 Run the cheap exact checks before reading any ADR for meaning — they
 de-duplicate the easy findings and give Step 2 its inventory. Adjust the paths
-below to the detected layout (or the `--dir` / `--paths` override):
+below to the detected layout (or the `--dir` / `--paths` override). The
+commands, in order: list the entry file and any ADR bodies (the single-file
+layout yields just the entry file); list every status line and its spelling;
+list the entry headings for the id, date and uniqueness checks; measure each
+entry's size in the entry file, largest first, and the file's total — the
+numbers Step 2.6 reports (ignore rows for non-entry headings such as an index
+or a preamble); and check link integrity across the docs surface, including
+every ADR cross-reference.
 
 ```bash
-# Entry file + any ADR bodies (single-file layout yields just the entry file).
 ls docs/decisions.md docs/decisions/*.md 2>/dev/null
-
-# Status lines and their spelling — the vocabulary is Accepted / Superseded
-# by … / Deprecated / Reverted (…); anything else is a Structure & Status
-# Hygiene finding.
 grep -rn '^\*\*Status:\*\*\|^- \*\*Status:\*\*' docs/decisions.md docs/decisions/ 2>/dev/null
-
-# Entry headings, for the id/date/uniqueness checks in Step 1's list below.
 grep -n '^## ' docs/decisions.md 2>/dev/null
-
-# Link integrity across the docs surface, including every ADR cross-reference.
+awk '/^## /{if(n)print c"\t"n; n=$0; c=0} {c+=length($0)+1} END{if(n)print c"\t"n}' docs/decisions.md 2>/dev/null | sort -rn
+wc -c docs/decisions.md 2>/dev/null
 node .agents/scripts/check-doc-links.js
 ```
+
+No fenced line above the report templates may start with `#`: the checklist
+generator reads one as a heading and truncates the lens's checklist there.
 
 From that output, resolve deterministically — each of these is a
 **Structure & Status Hygiene** finding except where noted:
@@ -138,6 +141,14 @@ From that output, resolve deterministically — each of these is a
    future.
 5. **Link integrity.** Report what `check-doc-links.js` finds inside the
    decisions surface; leave findings outside it to `audit-documentation`.
+6. **Collapsed entries.** A retired entry collapsed per the skill's
+   [Collapsing a retired entry](../skills/core/documentation-and-adrs/reference.md#collapsing-a-retired-entry)
+   convention is exempt from item 1's `Context`, `Decision` and `Consequences`:
+   it carries `Status`, `Date`, a one-line outcome and a `Full text` line
+   instead. A collapsed entry with no `Full text` line, one naming a branch,
+   or one whose ref does not resolve (`git cat-file -e <ref>:<path>`) is a
+   finding — its body is no longer recoverable from the log. An `Accepted`
+   entry is never collapsed; one that is has lost its decision.
 
 This lens orchestrates the existing checker only — it adds no new deterministic
 checker script, and the sweep above is inline shell by design.
@@ -158,11 +169,11 @@ that resolves to nothing, a constraint the tree now routinely violates.
 or `Deprecated` entry is *supposed* to describe a world that no longer exists —
 claim-checking it manufactures findings out of correctly-retired history, and
 on a long log it is also where the cost would go. Superseded and Deprecated
-entries get the chain checks in 2.2 and the structure checks in Step 1, and
-nothing else.
+entries get the chain checks in 2.2, the structure checks in Step 1 and the
+uncollapsed-body check in 2.6, and nothing else.
 
 **Remediation is always supersede-or-amend, never silent edit or deletion** —
-the skill's lifecycle rule is that an ADR is superseded in place, never pruned
+the skill's lifecycle rule is that an ADR is superseded in place, never deleted
 or archived. Say which in the finding: amend when the decision still holds and
 only its details moved; supersede when the decision itself no longer describes
 what the project does.
@@ -219,6 +230,53 @@ unreferenced ADR body under `decisions/`, a `decisions/` directory with no
 entry file, or an index whose rows and directory contents disagree about which
 ADRs exist.
 
+### 2.6 Consolidation
+
+Every other dimension asks whether the log is *right*; this one asks whether
+it is *lean*. The entry file is the mandatory-read surface both layouts
+guarantee, so every byte in it is paid by every task that loads the docs
+context — and a log only grows. Report where the same decisions could be
+carried in fewer bytes without losing one. Each finding names the entries
+involved and their sizes from the Step 1 sweep in its Current State.
+
+- **Roll-up cluster.** Three or more `Accepted` entries that record successive
+  settings of one parameter, or successive amendments to one decision, such
+  that a single current-state statement would replace them all — a ceiling
+  raised one entry at a time is the canonical shape. Entries that decide
+  distinct mechanisms and merely share a file or subsystem are **not** a
+  cluster. One finding per cluster. Remediation: one new ADR stating the
+  standing decision and its current value, plus the rule that the next change
+  of the same kind **amends** that ADR instead of adding an entry; each member
+  is marked `Superseded by <roll-up>` and collapsed per the skill's
+  [Collapsing a retired entry](../skills/core/documentation-and-adrs/reference.md#collapsing-a-retired-entry)
+  convention.
+- **Uncollapsed retired entries.** `Superseded`, `Deprecated` or `Reverted`
+  entries whose full body still sits in the entry file. One aggregated finding
+  listing them. Remediation: collapse each per the same convention. Never
+  reported for ADR files under `decisions/` — those bodies are already
+  lazy-loaded.
+- **Oversized body.** An `Accepted` entry whose body in the entry file exceeds
+  **8 KB**. Remediation: move the body verbatim to `decisions/<id>.md`, leaving
+  the heading, the status lines, the decision in one paragraph and a pointer —
+  the hybrid shape **Applicability & layout detection** treats as conformant
+  while every moved body stays reachable from the entry file.
+- **Outgrown log.** An entry file carrying more than **30** in-force bodies,
+  or larger than **100 KB**. One finding recommending the index + `decisions/`
+  directory layout, citing the skill's index-only loading model: the index is
+  the only mandatory context and each body is link-followed. When it fires it
+  **replaces** the per-entry Oversized-body findings — list the largest
+  entries inside it as evidence — while roll-up and uncollapsed findings are
+  still reported alongside.
+
+The three thresholds are defaults; an operator may state different ones when
+invoking the lens. Like every remediation here these are recommendations: the
+roll-up, the collapse and the move are separate, human-owned passes.
+
+Severity guidance: **Medium** — an outgrown log, or a roll-up cluster of five
+or more entries; **Low** — every other Consolidation finding. A Consolidation
+finding is never High: a bloated log costs context, it does not teach a wrong
+contract.
+
 ## Not-applicable report
 
 When the project keeps **no decisions log** (neither the entry file nor the
@@ -245,8 +303,8 @@ _None — lens not applicable._
 ## Constraint (lens-specific carve-out)
 
 Read-only over the decisions log and the tree it makes claims about. The single
-write is the report artifact: never edit, supersede, renumber, reformat, or
-delete an ADR — recording that a decision needs superseding is the deliverable,
+write is the report artifact: never edit, supersede, collapse, move, renumber,
+reformat, or delete an ADR — recording that a decision needs superseding is the deliverable,
 and performing the supersession is a separate, human-owned pass. Run
 `check-doc-links.js` in its default read-only mode only. Generic documentation
 staleness outside the decisions surface belongs to
