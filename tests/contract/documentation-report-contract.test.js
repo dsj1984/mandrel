@@ -80,6 +80,14 @@ test('lens markdown references the finding categories', () => {
   }
 });
 
+test('the contract pins every category the lens declares', () => {
+  const declared = /Category:\*\* \(`([^)]+)`\)/s.exec(LENS)[1];
+  const lensCategories = declared
+    .split('|')
+    .map((c) => c.trim().replace(/\s+/g, ' '));
+  assert.deepEqual([...FINDING_CATEGORIES], lensCategories);
+});
+
 test('lens markdown references the impact taxonomy', () => {
   for (const level of IMPACT_LEVELS) {
     assert.ok(SOURCE.includes(level), `lens missing impact level: ${level}`);

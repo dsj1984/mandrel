@@ -16,7 +16,8 @@ verification is this lens's job. The shared lens machinery lives in
 `{{auditResultsDir}}/audit-documentation-results.md`. Each finding carries a
 **Category:** (`Broken Instruction | Stale Description | Missing Coverage |
 Generator Drift | Link Integrity | History Bloat | Contradiction | Authority
-Drift`); the report adds a **Target Set Coverage** table.
+Drift | Redundancy | Verbosity`); the report adds a **Target Set Coverage**
+table.
 
 ## Target set (config-driven union)
 
@@ -141,8 +142,9 @@ Steps 1–2 verify the docs are **accurate**. This step verifies they are
 **economical** — that a doc still earns the context every reader (human or
 agent) pays to load it. A doc can be entirely accurate and still cost far
 more than it returns: it accretes finished-work history, states the same fact
-two incompatible ways, or claims an authority the code has outgrown. Flag
-these under the three Context Economy categories below. Each carries a
+two incompatible ways, claims an authority the code has outgrown, repeats what
+another doc already owns, or spends more words than its guidance needs. Flag
+these under the five Context Economy categories below. Each carries a
 recognition heuristic — a shape you can spot from the prose itself.
 
 - **History Bloat:** the doc carries verbatim finished-work history that
@@ -171,6 +173,31 @@ recognition heuristic — a shape you can spot from the prose itself.
   the doc no longer matches it. **Remediation:** either re-sync the doc to the
   code and keep the SSOT claim, or demote the claim and point at the code as
   the authority.
+- **Redundancy:** the same fact — a command, path, count, contract, or
+  procedure — is stated in substance in two or more target-set docs, or
+  hand-copied from a generated doc, so every reader pays for it twice and the
+  copies drift apart. Recognition: a paragraph, list, or table restated across
+  docs. A one-line summary that links to the owner is **not** redundancy, and
+  copies that already disagree are a Contradiction, not this. Report one
+  finding per duplicated fact, anchored on the non-owning doc in the highest
+  read tier. **Remediation:** name the owning doc — the generated doc, the
+  declared SSOT, or the doc whose scope the fact belongs to — keep the fact
+  there, and replace every other copy with a link.
+- **Verbosity:** live, accurate prose that costs more than it returns.
+  Recognition — report **only** a span matching one of these shapes: rationale
+  restating what a named test, gate, or schema already enforces; examples or
+  tables duplicating generated-doc output; a step-by-step code walkthrough
+  where a pointer to the entry point suffices; preamble that restates the
+  heading; generic material a frontier model already knows. A bare "could be
+  shorter" judgment is not a finding. Report one aggregated finding per doc,
+  citing each span's line range and estimated recoverable bytes, and only when
+  the doc's total reaches 1 KB or 10% of its bytes. **Remediation:** cut each
+  span to the instruction or pointer it carries, keeping any constraint only
+  that prose records.
+
+Redundancy and Verbosity start at **Low** and take the read-tier weighting
+below like every Context Economy finding. Neither is reported against a
+generated doc or an entry of the decisions log (see the boundary below).
 
 ### Read-tier severity weighting
 
@@ -227,6 +254,13 @@ a finding turns on an ADR's **status, chain, or decided contract**, leave it to
 double-report the same defect. The History Bloat remediation is unchanged and
 still applies: never prune an ADR by archiving — supersede it in place.
 
+**Consolidating the decisions log belongs to `audit-adrs` too** — rolling up
+serial entries, collapsing retired ones, moving an oversized body out, and
+outgrowing the single-file layout are its Consolidation dimension, so
+Redundancy and Verbosity are never reported against a decisions-log entry. A
+living doc that restates an ADR is still this lens's Redundancy finding,
+anchored on the living doc: the remediation links to the ADR, never edits it.
+
 ## Report additions
 
 Beyond the shared skeleton (Executive Summary + Detailed Findings from the
@@ -240,7 +274,7 @@ and a Target Set Coverage table:
 
 ### `path/to/doc.md` — [Short title of the issue]
 
-- **Category:** [Broken Instruction | Stale Description | Missing Coverage | Generator Drift | Link Integrity | History Bloat | Contradiction | Authority Drift]
+- **Category:** [Broken Instruction | Stale Description | Missing Coverage | Generator Drift | Link Integrity | History Bloat | Contradiction | Authority Drift | Redundancy | Verbosity]
 - **Severity:** [Critical | High | Medium | Low | Info]
 - [Location, Current State, Recommendation & Rationale, Acceptance signal —
   per the core skeleton]

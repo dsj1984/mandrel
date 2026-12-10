@@ -46,6 +46,11 @@ export const FINDING_CATEGORIES = Object.freeze([
   'Missing Coverage',
   'Generator Drift',
   'Link Integrity',
+  'History Bloat',
+  'Contradiction',
+  'Authority Drift',
+  'Redundancy',
+  'Verbosity',
 ]);
 
 export const IMPACT_LEVELS = Object.freeze(['High', 'Medium', 'Low']);

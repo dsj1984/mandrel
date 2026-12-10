@@ -47,7 +47,40 @@ PROPOSED → ACCEPTED → (SUPERSEDED or DEPRECATED)
 Don't delete old ADRs — they capture historical context. When a decision
 changes, write a new ADR that references and supersedes the old one. An ADR that
 no longer holds is **superseded in place**, keeping the numbered chain intact;
-it is not pruned by archiving (see below).
+it is never moved to `docs/archive/` (see below), though once retired it may be
+collapsed where it stands.
+
+#### Collapsing a retired entry
+
+A retired ADR's body is cold history that every reader of the entry file still
+pays for. A **retired** entry — `Superseded by <ref>`, `Deprecated`, or
+`Reverted (<date>)` — MAY be collapsed in place; an `Accepted` ADR is never
+collapsed. A collapsed entry keeps its heading (identifier and title), its
+`Status` and `Date`, a one-line outcome, and a `**Full text:**` line:
+
+```markdown
+## 2025-03-02 — Session tokens in Redis (superseded)
+
+**Status:** Superseded by 2025-09-14 — Stateless sessions
+**Date:** 2025-03-02
+**Full text:** `git show v1.4.0:docs/decisions.md`
+
+Kept session tokens in Redis; replaced by stateless tokens when the Redis tier was retired.
+```
+
+- **Lift live gotchas first.** A trap the body still warns about moves into the
+  superseding ADR or a living doc before the body goes.
+- **The outcome line says what was decided and what replaced or undid it** — a
+  reader must not need the full text to know why the entry is retired.
+- **`Full text` names an immutable git ref** — a tag or a full commit SHA at
+  which the verbatim body is recoverable (`git show <ref>:<path>`). Never a
+  branch name: it moves.
+- **Entry-file bodies only.** In the index + `decisions/` layout a retired
+  ADR's file stays intact — those bodies are already lazy-loaded — and only its
+  status and index row change.
+
+Collapsing is not archiving and not deleting: the entry stays in the log, in
+its place, with its identifier, so every supersede reference still resolves.
 
 ## Pruning & Archiving
 
@@ -79,7 +112,7 @@ buried git revision is not.
    content — untouched, word-for-word — to `docs/archive/<name>-<YYYY-MM>.md`,
    where `<name>` is the source doc's base name and `<YYYY-MM>` is the archive
    date (e.g. `docs/archive/changelog-2025-01.md`,
-   `docs/archive/decisions-2024-11.md`). The archive is an exact copy of what
+   `docs/archive/runbook-2024-11.md`). The archive is an exact copy of what
    was live; do not summarize or rewrite it in the move.
 3. **Collapse completed checklists to a one-line summary.** A finished checklist
    (a rollout runbook, a migration plan, a release gate) does not need to keep
@@ -103,5 +136,6 @@ buried git revision is not.
 
 Do **not** prune ADRs by archiving — an ADR that no longer holds is
 **superseded** in place (see [ADR lifecycle](#adr-lifecycle-why-archiving-is-not-for-adrs)),
-keeping the numbered chain intact. Archiving is for the accreted history of
-living docs, not for the immutable decision record.
+keeping the numbered chain intact, and may then be
+[collapsed where it stands](#collapsing-a-retired-entry). Archiving is for the
+accreted history of living docs, not for the decision record.
