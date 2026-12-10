@@ -29,13 +29,15 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (84).** Each governs the surface named beside it; a
+**In force (77).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from) | Each leaf-key ceiling raise names the source the new key could not be derived from; one line per key | `scripts/lib/agentrc-key-ceiling.js` | Accepted |
+| [`20261209-6332`](#adr-20261209-6332-llm-review-runs-through-the-cli-of-the-host-that-started-delivery-pinned-per-story) | llm-review runs through the delivery host's CLI, pinned per Story, with no fallback | `.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js` | Accepted |
 | [`20261208-6331`](#adr-20261208-6331-story-worktrees-live-wherever-the-host-puts-them-and-mandrel-removes-only-its-own) | Story checkouts are found by branch, adopted in place, and removed only when Mandrel owns them | `.agents/scripts/lib/worktree/resolve-checkout.js` | Accepted |
 | [`20261206-ci-gates-only-protection`](#adr-20261206-ci-gates-only-protection-bootstrapped-repositories-are-governed-by-ci-gates-only) | Bootstrap applies CI-gates-only branch protection and squash-only merges | `.agents/scripts/lib/bootstrap/branch-protection.js` | Accepted |
 | [`20261206-baseline-envelope-shape`](#adr-20261206-baseline-envelope-shape-committed-baseline-envelopes-carry-no-run-timestamp-and-no-rollup) | Committed baseline envelopes carry no run timestamp and no rollup | `.agents/scripts/lib/baselines/envelope.js` | Accepted |
@@ -43,20 +45,11 @@ superseded — open it before citing it.
 | [`20261206-single-glob-matcher`](#adr-20261206-single-glob-matcher-shipped-scripts-match-globs-through-one-minimatch-based-posix-matcher) | Shipped scripts match globs through one POSIX-semantics matcher built on minimatch | `.agents/scripts/lib/util/glob-match.js` | Accepted |
 | [`20261206-action-pinning`](#adr-20261206-action-pinning-third-party-github-actions-are-pinned-to-commit-shas-first-party-actions-stay-on-major-tags) | Third-party GitHub Actions are pinned to full commit SHAs; first-party `actions/*` stay on major tags | `scripts/check-action-pinning.js` | Accepted |
 | [`20261206-payload-boundary`](#adr-20261206-payload-boundary-contributor-only-tooling-lives-outside-the-agents-payload-and-shipped-code-never-imports-unshipped-code) | Contributor-only tooling lives outside the `.agents/` payload; shipped code never imports unshipped code | `scripts/lib/payload-boundary.js` | Accepted |
-| [`20261201-6229`](#adr-20261201-6229-the-ratchets-ci-runs-raise-the-agentrc-leaf-key-ceiling-to-178) | The ratchets CI runs raise the agentrc leaf-key ceiling to 178 | `.agents/scripts/lib/orchestration/story-handoff/preflight.js` | Accepted |
+| [`20261204-6263`](#adr-20261204-6263-the-held-review-has-one-rubric-source-the-reviewer-prompt) | The held review has one rubric source, the reviewer prompt | `.agents/scripts/lib/orchestration/review-providers/code-review.js` | Accepted |
 | [`20261128-6183b`](#adr-20261128-6183b-the-coordination-channel-is-advisory-typed-events-on-github-issue-comments) | The coordination channel is advisory typed events on issue comments | `.agents/scripts/lib/coordination/pertinence.js` | Accepted |
 | [`20261128-6183a`](#adr-20261128-6183a-the-dispatch-board-lives-inside-the-package-as-mandrel-ui-a-face-over-mandrel-dispatch) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` | `lib/cli/ui/server.js` | Accepted |
-| [`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177) | The coordination channel raises the agentrc leaf-key ceiling to 177 | `.agents/scripts/lib/coordination/channel.js` | Accepted |
-| [`20261123-6156`](#adr-20261123-6156-review-timeout-and-chunk-size-raise-the-agentrc-leaf-key-ceiling-to-175) | Review timeout and chunk size raise the agentrc leaf-key ceiling to 175 | `.agents/scripts/lib/orchestration/review-providers/code-review.js` | Accepted |
-| [`20261119-6137`](#adr-20261119-6137-dispatch-model-overrides-raise-the-agentrc-leaf-key-ceiling-to-173) | Dispatch model overrides raise the agentrc leaf-key ceiling to 173 | `.agents/scripts/lib/dispatch/launch-options.js` | Accepted |
-| [`20261118-6119`](#adr-20261118-6119-session-titles-raise-the-agentrc-leaf-key-ceiling-to-172) | Session titles raise the agentrc leaf-key ceiling to 172 | `.agents/scripts/session-title.js` | Accepted |
-| [`20261118-6108`](#adr-20261118-6108-named-delivery-environments-raise-the-agentrc-leaf-key-ceiling-to-171) | Named delivery environments raise the agentrc leaf-key ceiling to 171 | `.agents/scripts/lib/dispatch/environments.js` | Accepted |
-| [`20261117-6099`](#adr-20261117-6099-the-handoff-fast-lane-raises-the-agentrc-leaf-key-ceiling-to-170) | The handoff fast lane raises the agentrc leaf-key ceiling to 170 | `.agents/scripts/lib/config/handoff.js` | Accepted |
-| [`20261112-6068`](#adr-20261112-6068-untested-cli-wiring-raises-the-agentrc-leaf-key-ceiling-to-169) | Untested CLI wiring raises the agentrc leaf-key ceiling to 169 | `.agents/scripts/lib/baselines/kinds/_crap-new-method-gate.js` | Accepted |
 | [`20261111-6054`](#adr-20261111-6054-over-rest-a-merge-queue-base-is-armed-through-the-ccr-route) | Over REST, a merge-queue base is armed through the CCR route | `.agents/scripts/lib/orchestration/merge-queue.js` | Accepted |
-| [`20261111-6050`](#adr-20261111-6050-closes-ci-revalidation-after-a-base-merge-raises-the-agentrc-leaf-key-ceiling-to-168) | Close's CI revalidation after a base merge raises the agentrc leaf-key ceiling to 168 | `.agents/scripts/lib/close-validation/base-sync-revalidation.js` | Accepted |
 | [`20261110-6040`](#adr-20261110-6040-mandrel-orchestrate-is-reactive-acts-only-on-recorded-authority-and-splits-scripts-from-the-host) | `/mandrel-orchestrate` is reactive, acts only on recorded authority, and splits scripts from the host | `.agents/scripts/lib/orchestrate/ledger.js` | Accepted |
-| [`20261108-6031`](#adr-20261108-6031-the-crap-preview-scope-raises-the-agentrc-leaf-key-ceiling-to-160) | The CRAP preview scope raises the agentrc leaf-key ceiling to 160 | `.agents/scripts/lib/config/gates/crap.schema.js` | Accepted |
 | [`20261021-5844`](#adr-20261021-5844-this-repositorys-claude-code-settings-grant-bash-and-write-broadly-the-deny-list-is-a-guardrail) | This repository's Claude Code settings grant Bash and Write broadly; the deny list is a guardrail | `.claude/settings.json` | Accepted |
 | [`20261020-5793`](#adr-20261020-5793-close-merge-and-confirm-over-repo-scoped-rest-when-graphql-is-blocked) | Close, merge and confirm over repo-scoped REST when GraphQL is blocked | `.agents/scripts/lib/gh-pr-rest.js` | Accepted |
 | [`20261017-5767`](#adr-20261017-5767-hook-injected-session-context-and-a-codebase-map--rejected) | No hook-injected session context and no shipped codebase map | — | Rejected |
@@ -121,11 +114,21 @@ superseded — open it before citing it.
 | [`20260512-loop-adoption`](#adr-20260512-loop-adoption-adopt-built-in-loop-no-homegrown-surface-to-reconcile) | Adopt built-in `/loop`; no homegrown surface to reconcile | `.agents/scripts/lib/util/poll-loop.js` | Accepted |
 | [`20260513-command-naming-discipline`](#adr-20260513-command-naming-discipline-domain-vocabulary-command-names-single-mandrel-prefixed-discoverability-entry) | Domain-vocabulary command names; single Mandrel-prefixed discover… | `.agents/scripts/sync-claude-commands.js` | Accepted in part |
 
-**Closed (26).** Body collapsed to a one-line outcome; full text
+**Closed (36).** Body collapsed to a one-line outcome; full text
 at the release tag named in the entry.
 
 | Decision | Recorded | Status |
 | --- | --- | --- |
+| [`20261201-6229`](#adr-20261201-6229-the-ratchets-ci-runs-raise-the-agentrc-leaf-key-ceiling-to-178-superseded) | The ratchets CI runs raise the agentrc leaf-key ceiling to 178 (superseded) | Superseded |
+| [`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177-superseded) | The coordination channel raises the agentrc leaf-key ceiling to 177 (superseded) | Superseded |
+| [`20261123-6156`](#adr-20261123-6156-review-timeout-and-chunk-size-raise-the-agentrc-leaf-key-ceiling-to-175-superseded) | Review timeout and chunk size raise the agentrc leaf-key ceiling to 175 (superseded) | Superseded |
+| [`20261119-6137`](#adr-20261119-6137-dispatch-model-overrides-raise-the-agentrc-leaf-key-ceiling-to-173-superseded) | Dispatch model overrides raise the agentrc leaf-key ceiling to 173 (superseded) | Superseded |
+| [`20261118-6119`](#adr-20261118-6119-session-titles-raise-the-agentrc-leaf-key-ceiling-to-172-superseded) | Session titles raise the agentrc leaf-key ceiling to 172 (superseded) | Superseded |
+| [`20261118-6108`](#adr-20261118-6108-named-delivery-environments-raise-the-agentrc-leaf-key-ceiling-to-171-superseded) | Named delivery environments raise the agentrc leaf-key ceiling to 171 (superseded) | Superseded |
+| [`20261117-6099`](#adr-20261117-6099-the-handoff-fast-lane-raises-the-agentrc-leaf-key-ceiling-to-170-superseded) | The handoff fast lane raises the agentrc leaf-key ceiling to 170 (superseded) | Superseded |
+| [`20261112-6068`](#adr-20261112-6068-untested-cli-wiring-raises-the-agentrc-leaf-key-ceiling-to-169-superseded) | Untested CLI wiring raises the agentrc leaf-key ceiling to 169 (superseded) | Superseded |
+| [`20261111-6050`](#adr-20261111-6050-closes-ci-revalidation-after-a-base-merge-raises-the-agentrc-leaf-key-ceiling-to-168-superseded) | Close's CI revalidation after a base merge raises the agentrc leaf-key ceiling to 168 (superseded) | Superseded |
+| [`20261108-6031`](#adr-20261108-6031-the-crap-preview-scope-raises-the-agentrc-leaf-key-ceiling-to-160-superseded) | The CRAP preview scope raises the agentrc leaf-key ceiling to 160 (superseded) | Superseded |
 | [`20260519-adapter-layer-removed`](#adr-20260519-adapter-layer-removed-delete-the-iexecutionadapter-abstraction-superseded) | Delete the `IExecutionAdapter` abstraction (superseded) | Superseded |
 | [`20260514-drop-churn-idle`](#adr-20260514-drop-churn-idle-drop-churn--idle-from-active-perf-signal-taxonomy-superseded) | Drop `churn` + `idle` from active perf-signal taxonomy (superseded) | Superseded |
 | [`20260507-1030a`](#adr-20260507-1030a-performance-signal-telemetry--events-local-summaries-on-tickets-superseded) | Performance-signal telemetry — events local, summaries on tickets (superseded) | Superseded |
@@ -158,6 +161,126 @@ at the release tag named in the entry.
 - [Earlier ADRs (001 / 002 / 003)](#earlier-adrs-001--002--003)
 
 <!-- ADR-INDEX:END -->
+
+## ADR 20261210-agentrc-leaf-key-ceiling: The agentrc leaf-key ceiling is a brake, and each raise names what the key could not be derived from
+
+**Status:** Accepted
+**Date:** 2026-12-10
+**Surface:** `scripts/lib/agentrc-key-ceiling.js`
+**Story:** #6342
+**Supersedes:** the ten per-raise entries from `20261108-6031` to `20261201-6229`.
+
+### Context
+
+From 160 onward every raise of the `.agentrc` leaf-key ceiling became its own
+ADR. Each restated the rule and named the new ceiling in its heading, so a
+figure went stale as soon as the next raise or removal landed
+(`20261201-6229` still said 178 after the ceiling fell to 177), and the index
+filled with rows that differed only by key.
+
+### Decision
+
+- **The rule.** The ceiling is a brake, not a ledger. A change that adds a leaf
+  key removes a key it displaces or raises the ceiling, and the raise names the
+  existing source of truth the new key could not be derived from: a tool's own
+  config, the scorable-extension list, the package manifest, an existing gate
+  key. A value that derives from one of those is derived, never declared
+  ([`20260918-5382`](#adr-20260918-5382-the-agentrc-surface-carries-only-keys-someone-sets-tuning-constants-live-at-their-read-site)).
+- **The live value** is `AGENTRC_LEAF_KEY_CEILING` in
+  `scripts/lib/agentrc-key-ceiling.js`. This entry states no ceiling in its
+  heading or index row; the figure after each line below is the ceiling that
+  change set.
+- **One ledger.** The next raise or removal adds a line below instead of a new
+  entry. Raises up to 159 stay as notes in `20260918-5382`.
+
+### Keys from 160 onward
+
+- `delivery.quality.gates.crap.previewScope` (Story #6031, 160): who answers
+  for row drift outside the diff; the diff, the baseline, `tolerance` and
+  `newMethodCeiling` cannot say.
+- `delivery.orchestrate.requeueCommand`, `releaseVeto` (Story #6040, 165,
+  recorded in [`20261110-6040`](#adr-20261110-6040-mandrel-orchestrate-is-reactive-acts-only-on-recorded-authority-and-splits-scripts-from-the-host)): how this repository re-queues a PR and which label
+  and command veto a release.
+- `delivery.close.revalidateAfterBaseSync`, `revalidateCiChecks`,
+  `revalidateAlwaysPaths` (Story #6050, 168):
+  `github.branchProtection.requiredChecks` always resolves to a non-empty
+  default and carries local argv, so it cannot say which checks the consumer
+  named; the always-revalidate set is a consumer judgement about whole-repo
+  invariants.
+- `delivery.quality.gates.crap.untestableWiringGlobs` (Story #6068, 169): which
+  files no test can load is a consumer judgement; `ignoreGlobs` drops a file
+  from scoring altogether.
+- `delivery.handoff.firstChecks` (Story #6099, 170): which checks are cheap and
+  deterministic is the consumer's judgement; `postSeatChecks` runs after the
+  seat by design.
+- `delivery.environments` (Story #6108, 171; an open map counts once): which
+  machines an operator delivers on, their capacity and their launch argv are
+  operator facts.
+- `delivery.routing.sessionTitles` (Story #6119, 172): whether an operator
+  wants their session renamed is a per-operator preference no repository,
+  manifest or host setting records.
+- `delivery.dispatchModels` (Story #6137, 173): a model alias no environment
+  uses as its default is in no environment entry, the manifest or Claude Code,
+  which publishes no alias list.
+- `delivery.codeReview.invokeTimeoutMs`, `maxChunkChars` (Story #6156, 175):
+  how long a review call takes depends on the consumer's model, account tier
+  and diff shape, which no CLI config, manifest or gate key holds. Defaults are
+  600000 ms and 80000 characters (down from 200,000), and a timed-out slice of
+  two or more files is re-reviewed once as two halves whose no-verdict reason
+  names both keys.
+- `github.coordination.enabled`, `trustedAuthors` (Story #6157, 177):
+  `github.notifications.webhookEvents` governs only the webhook mirror and
+  `MANDREL_COORDINATION_DISABLED` is per-process; `author_association` is not
+  always the right trust set, and `github.operatorHandle` holds one handle. The
+  channel is recorded by [`20261128-6183b`](#adr-20261128-6183b-the-coordination-channel-is-advisory-typed-events-on-github-issue-comments).
+- `delivery.quality.ratchets.coveredByCi` (Story #6229, 178): whether a
+  required CI job runs a ratchet lives behind workflow and task-runner
+  indirection, and the preflight cannot observe CI the way `coveredByLint`
+  observes lint.
+- Removed `delivery.codeReview.autoFixSeverity` (Story #6263, 177): it had no
+  reader but its own default ([`20261204-6263`](#adr-20261204-6263-the-held-review-has-one-rubric-source-the-reviewer-prompt)).
+
+### Consequences
+
+A raise costs one line here, and a reviewer reads every earlier reason in one
+place. The ten superseded entries keep their identifiers, collapsed, with
+their full text at `mandrel-v2.140.0`.
+
+---
+
+## ADR 20261209-6332: llm-review runs through the CLI of the host that started delivery, pinned per Story
+
+**Status:** Accepted
+**Date:** 2026-12-09
+**Surface:** `.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js`
+**Story:** #6332
+
+### Context
+
+`llm-review` picked a CLI from the environment of whichever shell ran the
+review. A Story started from Codex could be reviewed by Claude at handoff and
+by Codex at close, and a retry from a different shell could switch reviewers
+mid-Story.
+
+### Decision
+
+`single-story-init.js` resolves the delivery host (`--host`, then
+`MANDREL_HOST`, then `CLAUDECODE=1`), probes that host's CLI first, and
+records the chosen delegate per Story in
+`<tempRoot>/orchestration/story-review-selection-<id>.json`. Every later
+review of the Story, retries included, builds exactly that delegate whatever
+the invoking shell says. When the recorded CLI is unavailable the review
+reports it through the usual channels, naming the record to delete to
+re-select; it never falls back to the other CLI. Pinning `code-review` or
+`codex` in `providers[]` still overrides the host for unattended runs.
+
+### Consequences
+
+One Story is reviewed by one model family from first review to last. An
+operator whose host CLI disappears sees a missing-reviewer report instead of
+a silent switch, and re-selects by deleting the record.
+
+---
 
 ## ADR 20261208-6331: Story worktrees live wherever the host puts them and Mandrel removes only its own
 
@@ -335,6 +458,40 @@ Rejected: leaving contributor tooling in the payload, and accepting a mention in
 Moved code may import the payload, never the reverse. A new `.agents/scripts` CLI fails the ratchet until a consumer surface names it.
 
 Recorded from a code comment during the 2026-12-06 comment audit; the decision predates this entry.
+
+---
+
+## ADR 20261204-6263: The held review has one rubric source, the reviewer prompt
+
+**Status:** Accepted
+**Date:** 2026-12-04
+**Surface:** `.agents/scripts/lib/orchestration/review-providers/code-review.js`
+**Story:** #6263
+
+### Context
+
+Three surfaces described the held code review. `helpers/code-review.md` claimed
+close ran it, but no code read it and its pillars contradicted the live
+prompt. The `security-and-hardening` skill duplicated `security-baseline.md`.
+`delivery.codeReview.autoFixSeverity` had no reader but its own default. An
+agent reading any of them learned a rubric the reviewer did not apply.
+
+### Decision
+
+The held review's rubric is `PROMPT_HEAD` in
+`review-providers/code-review.js`, and nothing else restates it. The helper
+and its trim test are deleted; the anti-gaming taxonomy it carried moves into
+`rules/testing-standards.md`. The security skill is deleted and
+`security-baseline.md` stops linking it. `code-review-and-quality` keeps only
+the post-green refactor pass that `delivery.refactorStage` invokes.
+`autoFixSeverity` leaves the schema, defaults and validator, and the leaf-key
+ceiling falls by one ([`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)).
+
+### Consequences
+
+A config that sets `autoFixSeverity` fails validation; the 2.136.0 migration
+strips it on `mandrel update`. Changing what the reviewer checks means editing
+the prompt, and no document can drift from it because none restates it.
 
 ---
 
@@ -792,7 +949,7 @@ from 183 leaf keys to 128.
 | `delivery.worktreeIsolation.*` | Host and package-manager facts (`nodeModulesStrategy`, `primeFromPath`, `bootstrapFiles`), a Windows hazard opt-in, and `reapOnSuccess`, a deletion opt-out. |
 | `delivery.execution.fullSuiteLock` | The config half of an opt-out whose env half is `MANDREL_FULL_SUITE_LOCK=0`. |
 | `delivery.mergeWatch.mode` | Slow-CI posture switch (`sync` / `async`). |
-| `delivery.codeReview.providers`, `autoFixSeverity` | Which reviewers run and which severities are fixed on-branch — project choices, not tuning. |
+| `delivery.codeReview.providers` | Which reviewers run — a project choice, not tuning. *(Amended 2026-12-10: `autoFixSeverity` left this row when Story #6263 retired it; it had no reader but its own default.)* |
 | `delivery.feedbackLoop.retroProposals`, `delivery.refactorStage.enabled`, `delivery.quality.requireBaselines`, `delivery.quality.autoRefresh.enabled` | Opt-ins or opt-outs of whole behaviours, not tuning of one. |
 | `incrementalCoverage` `skipWhenUnchanged`, `baselineJoin`, `baseRef` (crap gate) | Independent economies split on purpose by Story #5173; `baseRef` keeps one scope across `.husky/pre-push` (Story #5365). |
 | `delivery.acceptanceEval.maxRounds` | The ceremony bound the deliver digest names as the operator's dial. |
@@ -1133,10 +1290,11 @@ memory it needs scales with the consumer's scanned tree, which no shipped
 constant can know, so the child's limit is config. It defaults to 4096 MB, a
 ceiling rather than an allocation.
 
-Raises from 160 onward are recorded as standalone ADRs (the "raises the
-agentrc leaf-key ceiling" rows of the index), not as notes here, and the live
-ceiling is read from `AGENTRC_LEAF_KEY_CEILING` in
-`scripts/lib/agentrc-key-ceiling.js`.
+Raises from 160 onward are lines in
+[`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from),
+not notes here, and the live ceiling is read from `AGENTRC_LEAF_KEY_CEILING`
+in `scripts/lib/agentrc-key-ceiling.js`. *(Amended 2026-12-10, Story #6342:
+they were standalone ADRs until that roll-up superseded them.)*
 
 ### Consequences
 
@@ -2594,119 +2752,10 @@ Deleted the Feature tier end to end and published Epic → Story as the only sha
 ## ADR 20260610-lifecycle-bus-retained: Keep the lifecycle bus; collapse-by-deletion is already done (superseded)
 
 **Status:** Superseded by [`20260806-lifecycle-bus-retired`](#adr-20260806-lifecycle-bus-retired-delete-the-lifecycle-bus-the-close-path-owns-its-side-effects-directly)
-**Outcome:** The decision was sound on its own premises and every premise
-expired. It kept the bus *for the close-tail*, where the schema/ordering/resume
-guarantees earned their cost; the v2 Story-only cutover then moved every
-close-tail side effect into the close path and deleted the listeners one by one,
-leaving the bus with no publisher. Its mechanical safety net — the #3901
-event-connectivity contract test — did not survive either, and without it
-fifteen emitter-less schemas accumulated unnoticed.
 **Date:** 2026-06-10
-**Surface:** `.agents/scripts/lib/orchestration/lifecycle/bus.js`
-**Scope:** Story #3911 (audit findings — see git history at `409e0529`).
-**Depends on:** #3908 (dead-stratum deletion), #3909 (state-surface collapse) —
-both merged before this decision was recorded.
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
-
-The §4 audit posed a **directional** question (deliberately sequenced last, after
-the repairs #3900–#3907 and the deletions #3908/#3909 landed): should the
-`/epic-deliver` close-tail lifecycle **bus** be replaced with direct named
-function calls plus an `appendLedger()` helper, and should the steady-state wave
-loop be collapsed to a minimal hop set? The audit's stated motive for the
-bus-replacement was that *"the static call graph would mechanically prevent the
-Story #3367 'wrong emit deletes branches' bug class currently fenced with
-prose,"* and that direct calls *"would reproduce it in ~1/4 the code."* The
-acceptance criteria make the replacement **conditional** ("if yes …").
-
-This ADR records the decision; the post-#3908/#3909 codebase was the input to it.
-
-### Decision
-
-**1. KEEP the lifecycle bus. Do NOT replace it with direct calls.** The audit's
-"~1/4 the code" estimate weighed the bus as ceremony, but its surviving
-production value is **load-bearing safety**, not boilerplate:
-
-- **Schema validation before any side effect** — `bus.emit()` validates the
-  payload against `.agents/schemas/lifecycle/<event>.schema.json` and throws
-  *before* a single listener runs, so a malformed close-tail payload never
-  triggers a partial finalize.
-- **`emitted`-before-`completed` NDJSON ordering** — the privileged
-  `onEmitted` / `onCompleted` / `onFailed` hooks that `LedgerWriter` installs
-  are the substrate of the **resume contract**: a crash mid-chain leaves a
-  recoverable trail with monotonic `seqId`, and listeners are idempotent on
-  `(event, seqId)` across replay. Direct calls + a bare `appendLedger()` would
-  have to re-derive this ordering guarantee by hand at every call site.
-- **Secret-strip and one-place observability** — `LedgerWriter` strips the
-  secret denylist from every payload; the ledger is the single forensics
-  system-of-record that the idle watchdog and resume both read.
-
-Crucially, the **hot path that did not need those guarantees already bypasses
-the bus**: Story #3900 routes `story.dispatch.start` / `story.dispatch.end` /
-`story.heartbeat` through thin direct ledger-append helpers
-(`lifecycle-emit-story-dispatch.js`, `emit-story-dispatch-end.js`,
-`emit-story-heartbeat.js`) precisely because the full listener chain is the wrong
-altitude for a per-Story tick. What remains on the bus is exactly the
-**close-tail** (acceptance-reconcile → finalize → automerge-arm → merge-watch →
-cleanup), where the schema/ordering/resume guarantees matter most. The
-architecture has therefore *already* converged on "direct calls where they're
-cheap and safe; bus where the resume contract is load-bearing" — the audit's
-target end-state, reached by subtraction rather than by a rewrite.
-
-**The audit's one concrete safety motive is already satisfied without the
-rewrite.** Story #3901 shipped an event-connectivity contract test asserting
-**every schema'd event has ≥1 production emitter and
-≥1 production subscriber (or an explicitly classified terminal/external
-rationale)**. That is the mechanical "no dead wire / no wrong emit" guard the
-audit said a direct call graph would provide — now enforced in CI against the
-bus topology itself. The prose fence is replaced by a test; the bus stays.
-
-A full replacement would also be a multi-thousand-LOC rewrite spanning four
-production callers (`lifecycle-emit.js`, `story-close.js`, `retro-run.js`,
-`epic-deliver-note-intervention.js`), the eight close-tail listeners (~4,600
-LOC), 40 event schemas, and 39 test files — directly contradicting the audit's
-own "~100 LOC new code" framing and churning the surfaces #3901/#3904 stabilized
-days earlier. That is the opposite of a clean hard cutover.
-
-**2. The steady-state wave-loop collapse is ALREADY DONE by the merged
-dependencies.** The loop is a single stateless tick planner →
-fan-out → `epic-execute-record-wave.js` (the only advancer of `currentWave`) →
-loop. Story #3909 already retired the write-only wave **bus** events with no
-reader (`wave-tick`, `epic-complete`), consolidating durable wave progress to
-**checkpoint + ledger + one `epic-run-progress` comment** — the exact "keep
-three" target of §2.2. The working crash-recovery paths are preserved:
-Story #3907's mode-B empty-returns reconcile (`--returns '[]'` re-derives
-`plan[N]` from GitHub so `currentWave` advances after a
-post-children/pre-record crash) and the §2e idle watchdog with branch-commit
-liveness (#3900). No further hop-set collapse is available without
-reintroducing a write-only surface or removing a crash-recovery branch.
-
-**3. Residual structural cleanup carried by this Story.** The #3908 deletion
-left three stale references to deleted modules in surviving code/prose, which
-this Story corrects: the wave-loop dispatch prose in
-`epic-deliver.md` (the matching `story.dispatch.end` is written by
-`epic-execute-record-wave.js`, not "`wave-session`'s bus"), and the
-`epic-runner/factory.js` references in `lifecycle/listeners/index.js` and
-`lifecycle-emit.js` (the factory was deleted by #3908; `buildDefaultListenerChain`
-is now the sole production wiring path).
-
-### Consequences
-
-- The lifecycle bus, its schema-validation seam, the `LedgerWriter` hook
-  ordering, and the close-tail listener roster were **retained as the canonical
-  architecture** — until Story #5024 deleted all four. `docs/LIFECYCLE.md` is
-  still authoritative and now documents a ledger, not a bus.
-- The "wrong-emit / dead-wire" bug class was to be mechanically fenced by the
-  #3901 connectivity contract test rather than by prose. **That test no longer
-  exists**, and nothing replaced it; Story #5024 re-established the guard in the
-  narrower form the surviving surface can support (`schema-registry.test.js`
-  asserts the schema roster in both directions, so an emitter-less schema fails
-  CI).
-- The wave loop needs no further collapse; §2.2/§6-step-3 closed it via #3909.
-- The §4 directional question is **resolved as "no rewrite"** with the rationale
-  recorded here, so a future reader does not re-litigate it. Should the resume
-  contract or the close-tail roster ever be redesigned wholesale, this ADR is
-  the entry point to revisit the keep decision.
+Kept the lifecycle bus for the close-tail, where schema validation before any side effect and emitted-before-completed ordering earned their cost, and declined a rewrite to direct calls. The v2 cutover moved every close-tail side effect into the close path, leaving the bus with no publisher, and Story #5024 deleted it.
 
 ---
 
@@ -4636,11 +4685,13 @@ When one or more probes fail the validator throws
 `ValidationError` with the offending Task slug and missing path for
 **every** miss in a single batched message — operators see the full
 remediation list in one pass rather than fixing one slug at a time. The
-gate is wired into the canonical decompose chain via
-`epic-plan-decompose.js → runDecomposePhase → validateTickets →
-validateAndNormalizeTickets`, threading `config.baseBranch` (default
-`main`) through the call so each project's configured base branch is
-honoured.
+gate is wired at persist time: `validateTickets` in
+`.agents/scripts/lib/orchestration/plan-persist/persist-helpers.js` calls
+`validateAndNormalizeTickets`, which runs `validateAcFreshness` in
+`.agents/scripts/lib/orchestration/ticket-validator.js`, threading
+`config.baseBranch` (default `main`) through the call so each project's
+configured base branch is honoured. *(Amended 2026-12-10, Story #6342: this
+sentence named the retired `epic-plan-decompose.js` chain.)*
 
 ### Consequences
 
@@ -4733,8 +4784,8 @@ reverted that cutover without restoring the catalog command; no `mandrel.md`
 workflow exists. Defer to `20260604` on the projection axis.
 **What survives (scoped by Story #5077, 2026-08-28 — "the rest holds" was too
 broad):** the abstract rule in Decision item 1 (domain-vocabulary names, no
-brand prefix), which visibly governs 26 of the 28 flat commands — the two
-exceptions are the carve-out named below; and two matrix rows
+brand prefix), which governs every flat command outside the `mandrel-`
+prefixed set (amended 2026-12-10, below); and two matrix rows
 whose subject is still live — `agents-update → mandrel-update`
 (`.agents/workflows/mandrel-update.md`) and `worktree-lifecycle → helper`
 (`.agents/workflows/helpers/worktree-lifecycle.md`). **Four rows are overturned
@@ -4757,7 +4808,7 @@ Brand-prefixing every command is reverse-coupling: it makes the consumer's `/` m
 
 Adopt a two-part naming-discipline rule for the slash-command surface:
 
-1. **Per-command names describe what the command does** in the harness's domain vocabulary. The framework's domain has a small, stable noun-verb taxonomy: ~~`epic-*`, `story-*`,~~ `audit-*`, ~~`worktree-*`,~~ `git-*`, ~~`agents-*`~~ (the last reserved for operations scoped to the `.agents/` directory itself). A new command picks the noun that describes its surface and a verb that describes its action. No brand prefix. *(Amended, Story #5077: of the six prefixes only `audit-*` and `git-*` still have commands — see the "Commands (28)" inventory in `.agents/docs/workflows.md`. The rule itself is unaffected; the taxonomy it drew from was a snapshot, not a closed set.)*
+1. **Per-command names describe what the command does** in the harness's domain vocabulary. The framework's domain has a small, stable noun-verb taxonomy: ~~`epic-*`, `story-*`,~~ `audit-*`, ~~`worktree-*`,~~ `git-*`, ~~`agents-*`~~ (the last reserved for operations scoped to the `.agents/` directory itself). A new command picks the noun that describes its surface and a verb that describes its action. No brand prefix. *(Amended, Story #5077: of the six prefixes only `audit-*` and `git-*` still have commands — see the commands inventory in `.agents/docs/workflows.md`. The rule itself is unaffected; the taxonomy it drew from was a snapshot, not a closed set.)*
 2. **One Mandrel-prefixed discoverability entry, `/mandrel`,** prints the auto-generated catalog of Mandrel-owned commands. The brand prefix exists exactly once in the runnable surface — at the entry point a consumer types to learn the surface. Day-to-day commands stay descriptive.
 
 The seven-row recategorization matrix from the Epic body (#1184) codifies the specific decisions that flow from the rule. Each row is reproduced below with its rationale so future contributors can resolve the same ambiguities without reopening them:
@@ -4776,7 +4827,7 @@ The seven-row recategorization matrix from the Epic body (#1184) codifies the sp
 
 **A descriptive base name that collides with a host built-in takes the
 `mandrel-` prefix.** `/plan` and `/deliver` become `/mandrel-plan` and
-`/mandrel-deliver`; the other 26 flat commands are untouched.
+`/mandrel-deliver`; every other flat command is untouched.
 
 The rule above was authored in May 2026, when no Claude Code built-in shared a
 name with a Mandrel command. Once `/plan` existed on both sides, the operator
@@ -4812,6 +4863,18 @@ does not reap** — it materializes `.agents/` and never touches
 `.claude/commands/` — so a consumer who only runs `sync` keeps a stale
 `/plan.md` pointing at a workflow that no longer exists. The rename is
 consumer-breaking and ships with a `BREAKING CHANGE:` footer.
+
+### Amendment 2026-12-10 (Story #6342): the prefixed set is a rule, not a count
+
+**The `mandrel-` prefix marks Mandrel's own lifecycle entry points:**
+`mandrel-plan`, `mandrel-deliver`, `mandrel-update`, `mandrel-leverage` and
+`mandrel-orchestrate`. Every other command keeps its descriptive flat name,
+and prefix-everything stays rejected. `mandrel-leverage` and
+`mandrel-orchestrate` shipped with the prefix without a recorded host
+collision, so the collision carve-out above does not explain them; this
+amendment records the rule the tree already follows rather than deciding a
+new one. The fixed command counts this entry carried are removed: the
+inventory in `.agents/docs/workflows.md` is the count.
 
 ### Consequences
 
@@ -5391,30 +5454,13 @@ permission prompt in a headless spawn stalls delivery.
   refused. Reopen this entry if the repository starts running agents on
   untrusted forks or untrusted issue content without operator attendance.
 
-## ADR 20261108-6031: The CRAP preview scope raises the agentrc leaf-key ceiling to 160
+## ADR 20261108-6031: The CRAP preview scope raises the agentrc leaf-key ceiling to 160 (superseded)
 
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-08
-**Surface:** `.agents/scripts/lib/config/gates/crap.schema.js`
-**Story:** #6031
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
-
-Rows on main are rewritten only when a diff touches the file, so a drifted row
-is charged to whoever next edits a neighbouring method. A consumer needs a way
-to judge only the methods a Story edited.
-
-### Decision
-
-Add `delivery.quality.gates.crap.previewScope` (`file` by default, or
-`touched-methods`) and raise the ceiling by one. No existing source of truth
-holds this: it is a choice about who answers for row drift, which neither the
-diff, the baseline, `tolerance` nor `newMethodCeiling` can derive.
-
-### Consequences
-
-The default keeps every consumer's ratchet unchanged. A consumer opting in lets
-drift outside the diff pass as informational rows.
+Added `delivery.quality.gates.crap.previewScope` and raised the ceiling to 160. The key and its non-derivability reason are a line in the roll-up.
 
 ## ADR 20261110-6040: `/mandrel-orchestrate` is reactive, acts only on recorded authority, and splits scripts from the host
 
@@ -5468,38 +5514,13 @@ it must not become a second scheduler.
   instead of being acted on. Reopen this entry if a sweep needs to start
   delivery itself.
 
-## ADR 20261111-6050: Close's CI revalidation after a base merge raises the agentrc leaf-key ceiling to 168
+## ADR 20261111-6050: Close's CI revalidation after a base merge raises the agentrc leaf-key ceiling to 168 (superseded)
 
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-11
-**Surface:** `.agents/scripts/lib/close-validation/base-sync-revalidation.js`
-**Story:** #6050
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
-
-When close's base-sync merges the base into a Story branch, every handoff
-credit is spent and close re-runs typecheck, lint and the coverage capture on
-a tree that PR CI and the merge queue check again anyway.
-
-### Decision
-
-Add three `delivery.close` keys and raise the ceiling by three:
-`revalidateAfterBaseSync` (`full` by default, or `ci`),
-`revalidateCiChecks` and `revalidateAlwaysPaths`. Under `ci`, a conflict-free
-merge commit whose pre-sync head carries typecheck and lint pass evidence
-defers those two gates and the capture to CI; any other close re-runs
-everything and the envelope's `revalidation` names why. None of the three
-derives from an existing source: `github.branchProtection.requiredChecks`
-always resolves to a non-empty default list, so it cannot express "the
-consumer named the checks", and it carries local argv the deferral never
-runs; the always-revalidate set is a consumer judgement about whole-repo
-invariants no gate config holds.
-
-### Consequences
-
-The default changes nothing. A consumer opting in records typecheck, lint and
-the capture as `deferred`, never passed, and the existing `ciRatchetCheck`
-hold covers the deferred capture at confirm-merge.
+Added the three `delivery.close` base-sync revalidation keys and raised the ceiling to 168. The keys and their reasons are a line in the roll-up.
 
 ## ADR 20261111-6054: Over REST, a merge-queue base is armed through the CCR route
 
@@ -5530,220 +5551,61 @@ auto-merge request on enqueue and queue membership is unreadable over REST.
 A cloud session can land a Story on a merge-queue base when the CCR route
 accepts. A refusal still needs a GraphQL session or the GitHub UI.
 
-## ADR 20261112-6068: Untested CLI wiring raises the agentrc leaf-key ceiling to 169
+## ADR 20261112-6068: Untested CLI wiring raises the agentrc leaf-key ceiling to 169 (superseded)
 
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-12
-**Surface:** `.agents/scripts/lib/baselines/kinds/_crap-new-method-gate.js`
-**Story:** #6068
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
+Added `delivery.quality.gates.crap.untestableWiringGlobs` and raised the ceiling to 169. The key and its reason are a line in the roll-up.
 
-Since #5002 a new method in a wholly uncovered file met `newMethodCeiling` on
-its complexity alone, so a file could lose every test and still pass the CRAP
-gate.
+## ADR 20261117-6099: The handoff fast lane raises the agentrc leaf-key ceiling to 170 (superseded)
 
-### Decision
-
-Add `delivery.quality.gates.crap.untestableWiringGlobs` (default `[]`) and
-raise the ceiling by one. Only a file it matches keeps the complexity-only
-score; every other uncovered file is judged on its measured CRAP. No existing
-source holds it: `ignoreGlobs` drops a file from scoring altogether, and which
-files no test can load is a consumer judgement, not a property of the code.
-
-### Consequences
-
-Every consumer's new uncovered files now face the full CRAP check. A consumer
-with untestable CLI entry points lists their globs.
-
-## ADR 20261117-6099: The handoff fast lane raises the agentrc leaf-key ceiling to 170
-
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-17
-**Surface:** `.agents/scripts/lib/config/handoff.js`
-**Story:** #6099
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
+Added `delivery.handoff.firstChecks` and raised the ceiling to 170. The key and its reason are a line in the roll-up.
 
-A handoff paid for typecheck and a whole lint pass before it learned of a
-deterministic failure a consumer's seconds-long pre-screen would have found.
+## ADR 20261118-6108: Named delivery environments raise the agentrc leaf-key ceiling to 171 (superseded)
 
-### Decision
-
-Add `delivery.handoff.firstChecks` (default `[]`) and raise the ceiling by one.
-Preflight runs it first, beside close's independent baseline compare, and a
-finding there stops preflight before any other check or the held review
-starts. No existing source holds it: `postSeatChecks` runs after the seat by
-design, and which of a consumer's checks are cheap and deterministic is the
-consumer's judgement, not a property of its gate list.
-
-### Consequences
-
-A consumer with a fast pre-screen lists it and fails fast; one without pays
-only the baseline compare before lint.
-
-## ADR 20261118-6108: Named delivery environments raise the agentrc leaf-key ceiling to 171
-
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-18
-**Surface:** `.agents/scripts/lib/dispatch/environments.js`
-**Story:** #6108
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
+Added the open `delivery.environments` map and raised the ceiling to 171. The key and its reason are a line in the roll-up.
 
-`mandrel dispatch` starts a Story's delivery in a named environment and
-records the holder as an `env::<name>` label, so load and placement can be
-read from GitHub. It needs to know which environments exist, how many Stories
-each may hold, and what argv starts a delivery there.
+## ADR 20261118-6119: Session titles raise the agentrc leaf-key ceiling to 172 (superseded)
 
-### Decision
-
-Add `delivery.environments`, an open map keyed by environment name, and raise
-the ceiling by one (an open map counts once). No existing source holds it:
-which machines an operator delivers on, their capacity and the command each
-runs are operator facts, not properties of the repository, the package
-manifest or any gate key. Unset, one implicit `local` environment with
-capacity 1 is used, so a project that never dispatches pays nothing.
-
-### Consequences
-
-`.agentrc.local.json` adds or overrides an environment through the existing
-deep merge. Later targets extend the `target` enum rather than adding keys.
-
-## ADR 20261118-6119: Session titles raise the agentrc leaf-key ceiling to 172
-
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-18
-**Surface:** `.agents/scripts/session-title.js`
-**Story:** #6119
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
+Added `delivery.routing.sessionTitles` and raised the ceiling to 172. The key and its reason are a line in the roll-up.
 
-An operator running several sessions could not tell from the sidebar what each
-one was doing or whether it was planning, delivering, done or blocked. The
-workflows now retitle the top-level session with a state glyph through
-`session-title.js`, on hosts that expose a session-title tool.
+## ADR 20261119-6137: Dispatch model overrides raise the agentrc leaf-key ceiling to 173 (superseded)
 
-### Decision
-
-Add `delivery.routing.sessionTitles` (default `true`) and raise the ceiling by
-one. No existing source holds it: whether an operator wants their session
-renamed is a per-operator preference, not a property of the repository, the
-package manifest, the host or any gate key, and the desktop app's own approval
-prompt only covers titles the operator set by hand. One boolean is the only
-knob; there is no per-event or per-glyph surface.
-
-### Consequences
-
-`.agentrc.local.json` turns titling off per operator through the existing deep
-merge. With it off, `session-title.js` answers `apply: false` and exits 0, so
-no workflow step fails or pauses because titling is disabled.
-
-## ADR 20261119-6137: Dispatch model overrides raise the agentrc leaf-key ceiling to 173
-
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-19
-**Surface:** `.agents/scripts/lib/dispatch/launch-options.js`
-**Story:** #6137
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
+Added `delivery.dispatchModels` and raised the ceiling to 173. The key and its reason are a line in the roll-up.
 
-`mandrel dispatch` always launched a delivery on Claude Code's own model and
-effort. Operators want a per-environment default (`model` / `effort` on a
-`local` entry) and a per-Story override set from the board as a
-`model::<m>` / `effort::<e>` label. Labels can be written by anyone with
-triage access, so the launch path must check an override against an
-allowlist before it reaches the argv.
+## ADR 20261123-6156: Review timeout and chunk size raise the agentrc leaf-key ceiling to 175 (superseded)
 
-### Decision
-
-Add `delivery.dispatchModels` (default `[]`) and raise the ceiling by one.
-The environment `model` / `effort` keys sit inside the open
-`delivery.environments` map, which the counter scores once, so they add
-nothing. The allowlist is `opus`, `sonnet`, `haiku`, then
-`delivery.dispatchModels`, then every environment's configured `model`.
-No existing source holds the extra entries: an alias an operator may pick
-that no environment uses as its default (for example `fable` or a pinned
-full model id) is not in any environment entry, the package manifest or
-Claude Code, which publishes no machine-readable alias list. Effort levels
-are a fixed enum and need no key.
-
-### Consequences
-
-An override outside the allowlist, an unknown effort, or two labels of one
-kind refuses the launch with `invalid-launch-option` before any label write.
-A `claude-cloud` routine runs its own model; its overrides are reported as
-ignored.
-
-## ADR 20261123-6156: Review timeout and chunk size raise the agentrc leaf-key ceiling to 175
-
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-23
-**Surface:** `.agents/scripts/lib/orchestration/review-providers/code-review.js`
-**Story:** #6156
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
+Added `delivery.codeReview.invokeTimeoutMs` (600000) and `maxChunkChars` (80000, down from 200,000) and raised the ceiling to 175; a timed-out multi-file slice is re-reviewed once as two halves. The roll-up line keeps the decision.
 
-The `code-review` provider sent any diff up to 200,000 characters to one
-`claude --print` call with a fixed 10-minute timeout. A 154 KB, 44-file
-consumer diff timed out three times in a row on a quiet host, and under
-`onNoVerdict: "block"` the only way through was landing with no model review.
-Both values were module constants.
+## ADR 20261123-6157: The coordination channel raises the agentrc leaf-key ceiling to 177 (superseded)
 
-### Decision
-
-Add `delivery.codeReview.invokeTimeoutMs` (default 600000) and
-`delivery.codeReview.maxChunkChars` (default 80000, down from 200,000), and
-raise the ceiling by two. How long a model call takes on a given diff depends
-on the consumer's model, account tier and diff shape. No existing source
-holds it: not the `claude` CLI's config, the package manifest, or another
-gate key. A timed-out slice of two or more files is re-reviewed once as two
-halves instead of re-sent unchanged, and its no-verdict reason names both
-keys.
-
-### Consequences
-
-The default review of a mid-sized diff costs two or three smaller calls
-instead of one that may not finish. A consumer whose calls still time out
-changes a key instead of using `--override-review-block`.
-
-## ADR 20261123-6157: The coordination channel raises the agentrc leaf-key ceiling to 177
-
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-11-23
-**Surface:** `.agents/scripts/lib/coordination/channel.js`
-**Story:** #6157
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
-
-The coordination channel posts typed events as issue comments and reads
-them back into a per-Story inbox. A reader must decide whose comments count
-as events, and a repository must be able to switch the channel off.
-
-### Decision
-
-Add `github.coordination.enabled` (default `true`) and
-`github.coordination.trustedAuthors` (default `[]`), and raise the ceiling
-by two.
-
-Neither derives from an existing source. `enabled` is a per-repository
-choice: `github.notifications.webhookEvents` governs only the webhook
-mirror, and `MANDREL_COORDINATION_DISABLED` is per-process, so neither can
-record that a repository wants no channel. `trustedAuthors` exists because
-the default trust source, GitHub's `author_association`, is not always
-right: a bot account that publishes events may not be a collaborator, and
-an organisation may want a narrower set than every member.
-`github.operatorHandle` holds one handle, not a list.
-
-Everything else about the channel is a constant at its read site: the
-24-hour lookback, the 120-second throttle, the five-second poll limit and
-the 200-character summary cap.
-
-### Consequences
-
-A non-empty `trustedAuthors` replaces the association rule; it does not
-add to it. With `enabled: false`, publish and inbox answer
-`disabled: true` and make no provider call.
+Added `github.coordination.enabled` and `trustedAuthors` and raised the ceiling to 177. The channel itself is recorded by `20261128-6183b`.
 
 ## ADR 20261128-6183a: The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch`
 
@@ -5800,12 +5662,9 @@ entry records what shipped; it does not redesign it.
   (the host owns cadence and iteration) stand unchanged. The delivery it
   starts is an ordinary `/mandrel-deliver` session.
 
-The keys these surfaces added are recorded by their own ceiling-raise
-entries:
-[`20261118-6108`](#adr-20261118-6108-named-delivery-environments-raise-the-agentrc-leaf-key-ceiling-to-171)
-(named environments) and
-[`20261119-6137`](#adr-20261119-6137-dispatch-model-overrides-raise-the-agentrc-leaf-key-ceiling-to-173)
-(model overrides).
+The keys these surfaces added are lines in the leaf-key ceiling roll-up
+[`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from):
+named environments (Story #6108) and model overrides (Story #6137).
 
 ### Consequences
 
@@ -5830,7 +5689,7 @@ entries:
 
 Story #6157 shipped a channel through which concurrent deliveries tell each
 other about decisions, plan changes, freezes and base-branch health.
-[`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177)
+[`20261123-6157`](#adr-20261123-6157-the-coordination-channel-raises-the-agentrc-leaf-key-ceiling-to-177-superseded)
 records only why its two config keys earned a ceiling raise; the channel
 itself, its trust rule and its contract were not recorded. This entry
 records what shipped; it does not redesign it.
@@ -5873,33 +5732,10 @@ records what shipped; it does not redesign it.
   correctness. Making any gate depend on the channel is a new decision.
 - The two config keys stay recorded by `20261123-6157`.
 
-## ADR 20261201-6229: The ratchets CI runs raise the agentrc leaf-key ceiling to 178
+## ADR 20261201-6229: The ratchets CI runs raise the agentrc leaf-key ceiling to 178 (superseded)
 
-**Status:** Accepted
+**Status:** Superseded by [`20261210-agentrc-leaf-key-ceiling`](#adr-20261210-agentrc-leaf-key-ceiling-the-agentrc-leaf-key-ceiling-is-a-brake-and-each-raise-names-what-the-key-could-not-be-derived-from)
 **Date:** 2026-12-01
-**Surface:** `.agents/scripts/lib/orchestration/story-handoff/preflight.js`
-**Story:** #6229
+**Full text:** `git show mandrel-v2.140.0:docs/decisions.md`
 
-### Context
-
-The handoff preflight runs every standalone ratchet whose baseline is
-committed, and its only skip, `coveredByLint`, depends on this pass's lint.
-A consumer whose required CI job already runs a ratchet had no honest way to
-say so.
-
-### Decision
-
-Add `delivery.quality.ratchets.coveredByCi` (default `[]`, enum
-`STANDALONE_RATCHET_KEYS`) and raise the ceiling by one.
-
-The value cannot be derived. Whether a required CI job runs a ratchet lives
-in workflow steps behind package-manager and task-runner indirection, and
-branch protection names a check, not what it executes. `coveredByLint`
-cannot carry it: its skip is conditioned on a lint the preflight observes,
-and CI is not observable from the preflight.
-
-### Consequences
-
-A listed ratchet never spawns in the preflight and is reported as covered by
-CI, never as clean. A wrong declaration moves the finding from the handoff
-to CI; mandrel does not verify the job.
+Added `delivery.quality.ratchets.coveredByCi` and raised the ceiling to 178; retiring `autoFixSeverity` later lowered it to 177. The key and its reason are a line in the roll-up.
