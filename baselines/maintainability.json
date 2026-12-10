@@ -1824,7 +1824,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-navigation.js",
-      "mi": 106.793
+      "mi": 114.648
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-persist/acceptance-handle-repair.js",
@@ -1920,7 +1920,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-reachability.js",
-      "mi": 104.129
+      "mi": 100.753
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-run-labels/reap.js",

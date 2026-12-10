@@ -6405,7 +6405,6 @@
       "<anon resolveNavConfig/toList(v)#0/map(s)#0>": 1,
       "<anon resolveNavConfig/toList(v)#0>": 3,
       "extractStoryPaths": 5,
-      "globToRegExp": 5.001808449074074,
       "resolveNavConfig": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/acceptance-handle-repair.js": {
@@ -6752,8 +6751,6 @@
     ".agents/scripts/lib/orchestration/plan-reachability.js": {
       "<anon evaluateDraftReachability/navRegistry.map(t)#0>": 1,
       "<anon evaluateDraftReachability/s.routePaths.filter(p)#0>": 1,
-      "<anon evaluateDraftReachability/stories.map(story)#0/paths.filter(p)#0/matchers.some(rx)#0>": 1,
-      "<anon evaluateDraftReachability/stories.map(story)#0/paths.filter(p)#0>": 1,
       "<anon evaluateDraftReachability/stories.map(story)#0/registryTokens.some(tok)#0>": 1,
       "<anon evaluateDraftReachability/stories.map(story)#0>": 2,
       "<anon renderReachabilityOrphans/result.orphans.map(o)#0>": 1,
