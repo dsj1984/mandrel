@@ -30,9 +30,11 @@ export const RETIRED_COMMANDS = new Set([
 ]);
 
 // Old command names a historical record (an ADR) may still quote, scoped
-// per-file and per-token so a typo elsewhere still fails.
+// per-token so a typo elsewhere still fails. A key ending in `/` scopes every
+// file under that directory; any other key names exactly one file.
 export const SUPERSEDED_COMMAND_SPELLINGS = new Map([
   ['docs/decisions.md', new Set(['plan', 'deliver'])],
+  ['docs/decisions/', new Set(['plan', 'deliver'])],
 ]);
 
 // `/foo` tokens in prose that are path roots or URL fragments, not commands.
@@ -277,7 +279,9 @@ export function extractSlashTokens(masked) {
  * @returns {Set<string>}
  */
 function slashAllowlistFor(relFile) {
-  const superseded = SUPERSEDED_COMMAND_SPELLINGS.get(relFile);
+  const superseded = [...SUPERSEDED_COMMAND_SPELLINGS].find(([scope]) =>
+    scope.endsWith('/') ? relFile.startsWith(scope) : relFile === scope,
+  )?.[1];
   if (!superseded) return SLASH_ALLOWLIST;
   return new Set([...SLASH_ALLOWLIST, ...superseded]);
 }

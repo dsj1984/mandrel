@@ -143,13 +143,13 @@ describe('the raise-and-record rule (Story #5743)', () => {
     assert.match(line, /docs\/decisions\.md/);
   });
 
-  it('the module header and decisions.md carry the same clause', () => {
+  it('the module header and the ceiling ADR carry the same clause', () => {
     const header = readFileSync(
       path.join(REPO_ROOT, 'scripts', 'lib', 'agentrc-key-ceiling.js'),
       'utf8',
     );
     const decisions = readFileSync(
-      path.join(REPO_ROOT, 'docs', 'decisions.md'),
+      path.join(REPO_ROOT, 'docs', 'decisions', '20260918-5382.md'),
       'utf8',
     ).replace(/\s+/g, ' ');
     assert.match(header.replace(/\s*\*\s*/g, ' '), DERIVATION_CLAUSE);
