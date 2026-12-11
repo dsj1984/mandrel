@@ -39,6 +39,9 @@ function gitWorld() {
   const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
   world.git = (_cwd, verb, ...rest) => {
     if (verb === 'branch') return ok(`story-${STORY}\n`);
+    // Each commit has a tree of its own, so no re-run is a same-tree carry.
+    const tree = rest.find((a) => a.endsWith('^{tree}'));
+    if (tree) return ok(`tree-${tree}\n`);
     if (verb === 'rev-parse') return ok(`${world.head}\n`);
     if (verb === 'status' || verb === 'diff' || verb === 'rev-list')
       return ok();
