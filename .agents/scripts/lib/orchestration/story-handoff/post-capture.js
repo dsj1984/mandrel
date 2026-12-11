@@ -52,7 +52,9 @@ function postSeatSkipReason(ctx) {
 
 /**
  * Run every `delivery.handoff.postSeatChecks` entry through `run`; each
- * non-zero exit is a finding, and a clean set releases the held lint.
+ * non-zero exit is a finding, and a clean set releases the held lint. A
+ * coverage deferral skips the checks but still releases it: no seat ran, so
+ * there is nothing new for them to judge.
  *
  * @returns {Promise<{ checks: object[], skipped?: string, failures: object[] }>}
  */
@@ -60,7 +62,10 @@ async function runPostSeatChecks(ctx, run) {
   const checks = getPostSeatChecks(ctx.config);
   if (checks.length === 0) return { checks, failures: [] };
   const skipReason = postSeatSkipReason(ctx);
-  if (skipReason) return { checks, skipped: skipReason, failures: [] };
+  if (skipReason) {
+    if (!ctx.reportAll) releaseHeldLint(ctx);
+    return { checks, skipped: skipReason, failures: [] };
+  }
   const failures = [];
   for (const [i, check] of checks.entries()) {
     const res = await run(`post-seat-${i + 1}`, check.cmd, check.args);

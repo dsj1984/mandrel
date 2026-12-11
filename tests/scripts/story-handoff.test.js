@@ -4126,7 +4126,7 @@ describe('story-handoff — seat order, step env and post-seat checks (Story #59
     assert.equal(lintSkip(HEAD).skip, false);
   });
 
-  test('AC-9: under a coverage deferral the post-seat checks are skipped and no lint credit is written', async () => {
+  test('AC-9: under an over-budget deferral the post-seat checks are skipped and the held lint is recorded at HEAD', async () => {
     const h = harness({
       config: checksConfig(true),
       outputs: { 'coverage-capture.js': { status: 76, stdout: '' } },
@@ -4135,8 +4135,59 @@ describe('story-handoff — seat order, step env and post-seat checks (Story #59
     assert.equal(envelope.status, 'ready');
     assert.ok(!spawned(h.runCommand).includes('consumer-check'));
     const post = envelope.steps.find((s) => s.name === 'post-capture');
-    assert.match(post.detail, /post-seat checks skipped/);
-    assert.equal(lintSkip(HEAD).skip, false);
+    assert.match(post.detail, /post-seat checks skipped \(coverage deferred\)/);
+    assert.equal(lintSkip(envelope.headSha).skip, true);
+  });
+
+  test('AC-9: with CI as the suite of record the post-seat checks are skipped and the held lint is recorded at HEAD', async () => {
+    const h = harness({
+      config: gatesConfig(
+        {
+          coverage: {
+            suiteOfRecord: 'ci',
+            ciRatchetCheck: 'coverage-ratchet',
+          },
+        },
+        { postSeatChecks: [{ cmd: 'consumer-check', args: ['--rows'] }] },
+      ),
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(envelope.coverage.reason, 'suite-of-record-ci');
+    assert.ok(!spawned(h.runCommand).includes('consumer-check'));
+    assert.equal(lintSkip(envelope.headSha).skip, true);
+  });
+
+  test('AC-9: --report-all releases no held lint, with or without a prior deferral at HEAD', async () => {
+    const held = { head: HEAD, configHash: lintHash };
+    for (const deferral of [{}, { coverageDeferredHead: HEAD }]) {
+      const prior = { preflightHead: HEAD, heldLint: held, ...deferral };
+      rmSync(path.join(tempRoot, 'orchestration'), {
+        recursive: true,
+        force: true,
+      });
+      const statePath = path.join(
+        tempRoot,
+        'orchestration',
+        `story-handoff-${STORY}.json`,
+      );
+      mkdirSync(path.dirname(statePath), { recursive: true });
+      writeFileSync(statePath, JSON.stringify({ state: prior }));
+      const h = harness({ config: checksConfig() });
+      h.deps.isCaptureFreshFn = () => true;
+      const { envelope } = await runStoryHandoff(
+        {
+          storyId: STORY,
+          cwd: '/work',
+          config: checksConfig(),
+          reportAll: true,
+        },
+        h.deps,
+      );
+      assert.equal(envelope.reportAll, true);
+      assert.ok(!spawned(h.runCommand).includes('consumer-check'));
+      assert.equal(lintSkip(HEAD).skip, false);
+    }
   });
 });
 
