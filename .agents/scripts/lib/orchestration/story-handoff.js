@@ -48,6 +48,7 @@ import {
   scanDuplicationRescore,
 } from './story-close/duplication-close-rescore.js';
 import { stepBaseMerge } from './story-handoff/base-merge.js';
+import { sameTreeSkip, settleSameTree } from './story-handoff/carry.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
 import { stepDuplicationRescore } from './story-handoff/duplication-rescore.js';
 import { hostResourcesEnvelope } from './story-handoff/host-resources.js';
@@ -165,13 +166,15 @@ async function runSteps(ctx, steps, seams) {
     ctx.stepName = handoffStepName(step);
     ctx.storyProgress.phase(ctx.stepName);
     const view = stageView(ctx, seams[ctx.stepName] ?? {});
-    const results = await timed(ctx, async () => [await step(view)].flat());
+    const settled = await timed(ctx, async () => [await step(view)].flat());
+    const results = settled.map((r) => sameTreeSkip(ctx, r));
     for (const result of results) {
       steps.push(result);
       ctx.progress(result.name, `${result.outcome} — ${result.detail}`);
     }
     const stop = results.find((r) => r.stop);
     if (stop && !ctx.reportAll) return stop;
+    if (step === stepBaseMerge) settleSameTree(ctx);
     first ??= stop ?? null;
   }
   if (!ctx.reportAll || first) return first;
@@ -345,6 +348,7 @@ async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
     ...coverageEnvelope(ctx),
     ...hostResourcesEnvelope(ctx),
     ...ctx.baseMergeEnvelope,
+    ...(ctx.carry ? { carry: ctx.carry } : {}),
     ...stopEnvelope(stop),
     coordination,
     attempt: await nextHandoffAttempt({

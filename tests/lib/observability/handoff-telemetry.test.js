@@ -61,6 +61,31 @@ const refused = {
 };
 
 describe('handoff-telemetry', async () => {
+  it('repeats a carry rule and its carried keys, never its commit or a path', async () => {
+    const record = await buildHandoffRecord({
+      storyId: STORY,
+      envelope: {
+        ...refused,
+        carry: {
+          reason: 'baselines-only',
+          from: 'b'.repeat(40),
+          carried: ['typecheck', 'lint'],
+        },
+      },
+    });
+    assert.equal(validateSignal(record).valid, true);
+    assert.deepEqual(record.details.carry, {
+      reason: 'baselines-only',
+      carried: ['typecheck', 'lint'],
+    });
+    assert.doesNotMatch(JSON.stringify(record.details), /b{40}|\/tmp/);
+    const plain = await buildHandoffRecord({
+      storyId: STORY,
+      envelope: refused,
+    });
+    assert.equal(Object.hasOwn(plain.details, 'carry'), false);
+  });
+
   it('normalizes an unknown or missing cause to other', () => {
     assert.equal(handoffCause('push-hook'), 'push-hook');
     assert.equal(handoffCause('host-resources'), 'other');
