@@ -15,6 +15,19 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.142.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.141.0...mandrel-v2.142.0) (2026-12-11)
+
+
+### Added
+
+* a handoff re-run carries the results a same-tree or baselines-only fix could not change ([#6350](https://github.com/dsj1984/mandrel/issues/6350)) ([#6354](https://github.com/dsj1984/mandrel/issues/6354)) ([1d603f0](https://github.com/dsj1984/mandrel/commit/1d603f00740f06837bcc709ea455e8e115c93f51))
+* an opt-in early held review returns a preflight finding and a CRITICAL in one handoff envelope ([#6351](https://github.com/dsj1984/mandrel/issues/6351)) ([#6355](https://github.com/dsj1984/mandrel/issues/6355)) ([8a42c66](https://github.com/dsj1984/mandrel/commit/8a42c66b465045a2cc44d273ab70143f83eefac6))
+
+
+### Fixed
+
+* **handoff:** record the held lint when a coverage deferral skips post-seat checks (refs [#6349](https://github.com/dsj1984/mandrel/issues/6349)) ([#6352](https://github.com/dsj1984/mandrel/issues/6352)) ([b4c6705](https://github.com/dsj1984/mandrel/commit/b4c670523134bfc2fcc71bf7820200c15f26f400))
+
 ## [2.141.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.140.0...mandrel-v2.141.0) (2026-12-10)
 
 
