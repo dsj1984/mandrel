@@ -291,7 +291,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `pullRequest.bodyTrailers` | No | `array<string>` | `[]` | Story #5875. Git-trailer keys close lifts from the Story branch commits into the PR body, for a consumer whose required check reads a body line (e.g. `Policy-impact`). For each key the last branch commit carrying `<Key>: <value>` as a trailer wins, and the line is appended after the auto-opened marker and before any `BREAKING CHANGE:` footer. A key no commit carries appends nothing and logs one info line. Workers record the value with `git commit --trailer`. Default [] leaves the body unchanged. |
 | `handoff` | No | `object` | — | Story #5960. What `story-handoff.js` runs beyond close's own gates. |
 | `handoff.firstChecks[]` | No | `array<object>` | `[]` | Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here installs the comment-citation checker, which then owns that rule in the held review and the review cap (the reviewer prompt in `.agents/scripts/lib/orchestration/review-providers/code-review.js`). Default [] runs only the compare first. Each item has: cmd, args. |
-| `handoff.postSeatChecks[]` | No | `array<object>` | `[]` | Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared the preflight `lint` credit is withheld until they pass at HEAD. Skipped under a coverage deferral. Default [] runs nothing extra. Each item has: cmd, args. |
+| `handoff.postSeatChecks[]` | No | `array<object>` | `[]` | Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared the preflight `lint` credit is withheld until they pass at HEAD. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra. Each item has: cmd, args. |
 | `orchestrate` | No | `object` | — | Story #6040. Project facts `/mandrel-orchestrate` cannot derive: how this repository re-queues an ejected PR, and the release veto. Thresholds and authority defaults are constants, not config. |
 | `orchestrate.requeueCommand` | No | `object` | — | Story #6040. `{ cmd, args? }` the inventory offers for an eligible ejected PR; `{pr}` in an arg is replaced by the PR number. Run without a shell, and only when the operator granted `requeue`. Unset, the inventory reports `command: null`. |
 | `orchestrate.requeueCommand.cmd` | Yes | `string` | — | — |
@@ -827,8 +827,12 @@ That downgrade is sound only with `postSeatChecks` declared: list the check
 re-runs it in `post-capture`, after the seat, and a row the seat did not
 write still settles `fix-required`. While any check is declared, preflight
 runs `lint` without depositing close's credit and records the one `lint` pass
-only after every post-seat check passed at that HEAD; under a coverage
-deferral the checks are skipped and close runs lint itself.
+only after every post-seat check passed at that HEAD. Under a coverage
+deferral the checks are skipped and the held `lint` pass is recorded at that
+point instead: no CRAP or coverage seat ran, so there are no new rows to
+judge. A check that downgrades itself at preflight is therefore not
+re-asserted on a deferred host, even though the `lint` credit is recorded;
+CI must run that check.
 
 When preflight's `lint` fails and the change set
 (`origin/<baseBranch>...HEAD`) adds at least one file, the finding appends a
