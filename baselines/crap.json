@@ -5009,6 +5009,7 @@
       "tallyStoryTelemetry": 3
     },
     ".agents/scripts/lib/observability/handoff-telemetry.js": {
+      "<anon carryField(carry)#0>": 2,
       "<anon nextHandoffAttempt/readFn(record)#0>": 2,
       "<anon pick(obj,keys)#0/keys.map(k)#0>": 1,
       "<anon pick(obj,keys)#0>": 2,
@@ -8379,6 +8380,7 @@
       "<anon reportAllFindings/steps.filter(s)#0>": 1,
       "<anon runHandoff/timed()#0>": 1,
       "<anon runSteps/results.find(r)#0>": 1,
+      "<anon runSteps/settled.map(r)#0>": 1,
       "<anon runSteps/timed()#0>": 1,
       "<anon surfaceCoordination/provider()#0>": 1,
       "<anon surfaceCoordination/write(block)#0>": 1,
@@ -8405,6 +8407,25 @@
     ".agents/scripts/lib/orchestration/story-handoff/base-merge.js": {
       "mergedDetail": 2,
       "stepBaseMerge": 7
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/carry.js": {
+      "<anon carryBaselinesOnly/filter(key)#0>": 1,
+      "<anon isBaselinesOnly/paths.every(p)#0>": 1,
+      "<anon rekeySameTree/rekey(holder,key,name)#0>": 2,
+      "<anon sameTreeAsHead/(sha)#0>": 4,
+      "<anon sameTreeAsHead/tree(sha)#0>": 3,
+      "baselinesOnlySince": 2,
+      "carriesTo": 5,
+      "carryBaselinesOnly": 4,
+      "isBaselinesOnly": 2,
+      "lintReadsBaselines": 2,
+      "mayCarry": 4,
+      "rekeyCredits": 2,
+      "rekeySameTree": 2,
+      "sameTreeAsHead": 1,
+      "sameTreeSkip": 4,
+      "settleSameTree": 2,
+      "treeOf": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/credited-run.js": {
       "<anon creditedRun/run(cmd)#0>": 1,
@@ -8458,6 +8479,7 @@
       "stepPostCapture": 6
     },
     ".agents/scripts/lib/orchestration/story-handoff/preflight.js": {
+      "<anon carriedField(carried)#0>": 2,
       "<anon crapFloorFinding/map(m)#0>": 1,
       "<anon crapFloorFinding/map(m)#1>": 1,
       "<anon fastLaneChecks/map(cmd,args,i)#0>": 1,
@@ -8474,6 +8496,8 @@
       "<anon settlePreflight/all.filter(f)#0>": 1,
       "<anon settlePreflight/findings.map(f)#0>": 1,
       "<anon STANDALONE_RATCHETS.map(r)#0>": 1,
+      "<anon stepPreflight/rest.filter(c)#0>": 1,
+      "carriedNote": 2,
       "carryBaselineCredits": 2,
       "coveredNote": 2,
       "crapFloorAccepted": 3,
