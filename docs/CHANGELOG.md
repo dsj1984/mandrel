@@ -15,6 +15,18 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.141.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.140.0...mandrel-v2.141.0) (2026-12-10)
+
+
+### Added
+
+* **audit:** flag documentation that can be consolidated or condensed (refs [#6339](https://github.com/dsj1984/mandrel/issues/6339)) ([#6340](https://github.com/dsj1984/mandrel/issues/6340)) ([86c7da7](https://github.com/dsj1984/mandrel/commit/86c7da7fed145fa459eb714af84fca26162d7e45))
+
+
+### Changed
+
+* route globs match through the shared glob matcher, and a test keeps it the only one ([#6343](https://github.com/dsj1984/mandrel/issues/6343)) ([#6346](https://github.com/dsj1984/mandrel/issues/6346)) ([7642932](https://github.com/dsj1984/mandrel/commit/76429326a7f127ccc20a7be8f4584662e59387e2))
+
 ## [2.140.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.139.0...mandrel-v2.140.0) (2026-12-09)
 
 
