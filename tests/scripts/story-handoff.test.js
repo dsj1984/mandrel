@@ -91,8 +91,20 @@ function gitWorld({
   ancestor = true,
   mergeBase = null,
   added = [],
+  // Commit → tree; an absent commit has a tree of its own, `null` resolves none.
+  trees = {},
+  // `<from>..<to>` → the paths `git diff --name-only` lists between them.
+  diffs = {},
 } = {}) {
-  const world = { head, remote, dirty: [], calls: [], lsRemoteReads: 0 };
+  const world = {
+    head,
+    remote,
+    dirty: [],
+    calls: [],
+    lsRemoteReads: 0,
+    trees,
+    diffs,
+  };
   const readFails =
     typeof lsRemoteFails === 'function' ? lsRemoteFails : () => lsRemoteFails;
   const ok = (stdout = '') => ({ status: 0, stdout, stderr: '' });
@@ -100,6 +112,12 @@ function gitWorld({
     world.calls.push(args);
     const [verb] = args;
     if (verb === 'branch') return ok(`${branch}\n`);
+    const treeArg = args.find((a) => a.endsWith('^{tree}'));
+    if (treeArg) {
+      const sha = treeArg.slice(0, -'^{tree}'.length);
+      const tree = sha in world.trees ? world.trees[sha] : `tree-${sha}`;
+      return tree === null ? { status: 128, stdout: '' } : ok(`${tree}\n`);
+    }
     if (verb === 'rev-parse') return ok(`${world.head}\n`);
     if (verb === 'status') {
       // gitSpawn trims stdout, so the first ` M` line loses its space.
@@ -119,6 +137,10 @@ function gitWorld({
     if (verb === 'add') return ok();
     if (verb === 'diff' && args.includes('--diff-filter=A')) {
       return ok(added.join('\n'));
+    }
+    if (verb === 'diff' && args[1] === '--name-only') {
+      const paths = world.diffs[`${args[2]}..${args[3]}`];
+      return paths ? ok(paths.join('\n')) : { status: 128, stdout: '' };
     }
     if (verb === 'rev-list') return ok(firstParent.join('\n'));
     if (verb === 'merge-base' && !args.includes('--is-ancestor')) {
@@ -5968,5 +5990,225 @@ describe('story-handoff — coordination events', () => {
       disabled: true,
     });
     assert.ok(!disabled.provider.calls.includes('getRepoCommentsSince'));
+  });
+});
+
+describe('story-handoff — a re-run carries what a same-tree or baselines-only change cannot void', () => {
+  const NEXT = 'c'.repeat(40);
+  const statePath = () =>
+    path.join(tempRoot, 'orchestration', `story-handoff-${STORY}.json`);
+  const readState = () => JSON.parse(readFileSync(statePath(), 'utf8')).state;
+  const patchState = (patch) => {
+    const saved = JSON.parse(readFileSync(statePath(), 'utf8'));
+    Object.assign(saved.state, patch);
+    writeFileSync(statePath(), JSON.stringify(saved));
+  };
+  const hashOf = (script) =>
+    hashCommandConfig({ cmd: 'npm', args: ['run', script], cwd: '/work' });
+  const credited = (gateName, sha) =>
+    shouldSkip(
+      {
+        storyId: STORY,
+        gateName,
+        currentSha: sha,
+        configHash: hashOf(gateName),
+      },
+      { cwd: tempRoot, standalone: true },
+    ).skip;
+
+  /** A ready first run at HEAD, then HEAD moves to NEXT. */
+  async function rerunAt({ sameTree, diff, config, outputs, scopeGate } = {}) {
+    rmSync(statePath(), { force: true });
+    const world = gitWorld({
+      trees: sameTree ? { [NEXT]: `tree-${HEAD}` } : {},
+      diffs: diff ? { [`${HEAD}..${NEXT}`]: diff } : {},
+    });
+    const h = harness({
+      world,
+      config,
+      outputs,
+      sync: { synced: true, kind: 'noop-already-current' },
+    });
+    if (scopeGate) h.deps.scopeGate = scopeGate;
+    const first = await h.run();
+    world.head = NEXT;
+    h.runCommand.calls.length = 0;
+    h.rescores.length = 0;
+    h.deps.probeReview = () => ({
+      deposit: { halted: false, severity: { critical: 0 } },
+    });
+    return { h, first: first.envelope };
+  }
+
+  const withFormat = ({ gate }) => ({
+    gate,
+    cmd: gate.cmd,
+    args: gate.args,
+    skip: Boolean(gate.skip),
+  });
+
+  test('AC-1/AC-2: a reworded commit spawns nothing the previous run settled and re-keys its credits', async () => {
+    const { h } = await rerunAt({ sameTree: true });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.ok(spawned(h.runCommand).every((k) => k === 'git'));
+    assert.equal(h.rescores.length, 0);
+    for (const name of [
+      'duplication-rescore',
+      'seat-static',
+      'preflight',
+      'credited-run',
+      'seat',
+      'post-capture',
+    ]) {
+      const step = envelope.steps.find((s) => s.name === name);
+      assert.equal(step.outcome, 'skipped', name);
+      assert.equal(step.skippedByCredit, true, name);
+      assert.match(step.detail, /same tree as aaaaaaaaaaaa/, name);
+    }
+    assert.equal(envelope.carry.reason, 'same-tree');
+    assert.equal(envelope.carry.from, HEAD);
+    assert.equal(credited('lint', NEXT), true);
+    assert.equal(credited('typecheck', NEXT), true);
+    assert.equal(readState().preflightCredits.lint.head, NEXT);
+  });
+
+  test('AC-2: a held lint is still held at the same-tree commit', async () => {
+    const config = configFor({
+      delivery: {
+        handoff: { postSeatChecks: [{ cmd: 'consumer-check', args: [] }] },
+      },
+    });
+    const { h, first } = await rerunAt({
+      sameTree: true,
+      config,
+      outputs: { 'consumer-check': { status: 1, stdout: 'row missing' } },
+    });
+    assert.equal(first.failedStep, 'post-capture');
+    assert.equal(readState().heldLint.head, HEAD);
+    await h.run();
+    const state = readState();
+    assert.equal(state.heldLint.head, NEXT);
+    assert.ok(!('lint' in state.preflightCredits));
+    assert.ok(!spawned(h.runCommand).includes('lint'));
+  });
+
+  test('AC-3: a CRAP-floor acceptance and a timeout marker are not re-keyed', async () => {
+    const { h } = await rerunAt({ sameTree: true });
+    patchState({ crapFloorHead: HEAD, timeoutHead: HEAD });
+    await h.run();
+    const state = readState();
+    assert.equal(state.crapFloorHead, HEAD);
+    assert.equal(state.timeoutHead, HEAD);
+  });
+
+  test('a marker whose commit no longer resolves is left alone and its step runs', async () => {
+    const { h } = await rerunAt({ sameTree: true });
+    h.world.trees[HEAD] = null;
+    const { envelope } = await h.run();
+    assert.equal(envelope.carry, undefined);
+    assert.ok(spawned(h.runCommand).includes('lint'));
+  });
+
+  test('AC-4: a baselines-only change carries typecheck and lint; every baseline reader runs', async () => {
+    const { h } = await rerunAt({
+      diff: ['baselines/crap.json'],
+      scopeGate: withFormat,
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    const keys = spawned(h.runCommand);
+    assert.ok(!keys.includes('typecheck'));
+    assert.ok(!keys.includes('lint'));
+    for (const key of ['quality-preview.js', 'format']) {
+      assert.ok(keys.includes(key), key);
+    }
+    assert.equal(h.rescores.length, 1);
+    const preflight = envelope.steps.find((s) => s.name === 'preflight');
+    assert.deepEqual(preflight.carried, ['typecheck', 'lint']);
+    assert.match(preflight.detail, /carried: typecheck, lint$/);
+    assert.doesNotMatch(preflight.detail, /typecheck.* clean/);
+    assert.deepEqual(envelope.carry, {
+      reason: 'baselines-only',
+      from: HEAD,
+      carried: ['typecheck', 'lint'],
+    });
+    assert.equal(credited('typecheck', NEXT), true);
+  });
+
+  test('AC-5: a lint that may read baselines is spawned', async () => {
+    const configs = [
+      configFor({
+        delivery: { quality: { ratchets: { coveredByLint: ['cyclomatic'] } } },
+      }),
+      configFor({
+        delivery: {
+          handoff: { postSeatChecks: [{ cmd: 'consumer-check', args: [] }] },
+        },
+      }),
+    ];
+    for (const config of configs) {
+      const { h } = await rerunAt({ diff: ['baselines/crap.json'], config });
+      const { envelope } = await h.run();
+      // A held lint runs bare, so it spawns as `npm`, not through evidence-gate.
+      const keys = spawned(h.runCommand);
+      assert.ok(keys.includes('lint') || keys.includes('npm'));
+      assert.ok(!keys.includes('typecheck'));
+      const preflight = envelope.steps.find((s) => s.name === 'preflight');
+      assert.deepEqual(preflight.carried, ['typecheck']);
+      assert.match(preflight.detail, /^lint, quality-preview clean/);
+    }
+  });
+
+  test('AC-6: a source change, a failed check or a changed command hash spawns the check', async () => {
+    const source = await rerunAt({ diff: ['baselines/crap.json', 'src/a.js'] });
+    await source.h.run();
+    assert.ok(spawned(source.h.runCommand).includes('typecheck'));
+    assert.ok(spawned(source.h.runCommand).includes('lint'));
+
+    const failed = await rerunAt({
+      diff: ['baselines/crap.json'],
+      outputs: { lint: [{ status: 1, stdout: 'x' }] },
+    });
+    await failed.h.run();
+    assert.ok(spawned(failed.h.runCommand).includes('lint'));
+    assert.ok(!spawned(failed.h.runCommand).includes('typecheck'));
+
+    const rehashed = await rerunAt({ diff: ['baselines/crap.json'] });
+    patchState({
+      preflightCredits: {
+        ...readState().preflightCredits,
+        typecheck: { head: HEAD, configHash: 'other' },
+      },
+    });
+    await rehashed.h.run();
+    assert.ok(spawned(rehashed.h.runCommand).includes('typecheck'));
+  });
+
+  test('AC-7: --report-all re-keys nothing and writes no evidence', async () => {
+    const { h } = await rerunAt({ sameTree: true });
+    const before = readFileSync(statePath(), 'utf8');
+    const { envelope } = await runStoryHandoff(
+      { storyId: STORY, cwd: '/work', config: configFor(), reportAll: true },
+      h.deps,
+    );
+    assert.equal(envelope.carry, undefined);
+    assert.equal(readFileSync(statePath(), 'utf8'), before);
+    assert.equal(credited('lint', NEXT), false);
+  });
+
+  test('AC-9: --help states both rules, the lint guard and the markers never re-keyed', () => {
+    const res = spawnSync(process.execPath, [CLI, '--help'], {
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0);
+    for (const phrase of [
+      /same tree/i,
+      /baselines-only/,
+      /coveredByLint is empty/,
+      /crapFloorHead and timeoutHead/,
+    ]) {
+      assert.match(res.stdout, phrase);
+    }
   });
 });

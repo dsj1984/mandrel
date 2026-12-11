@@ -2347,6 +2347,10 @@
       "mi": 96.016
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/carry.js",
+      "mi": 104.516
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-handoff/credited-run.js",
       "mi": 98.509
     },

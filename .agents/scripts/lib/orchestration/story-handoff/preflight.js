@@ -23,6 +23,7 @@ import {
 } from '../handoff-rescore.js';
 import { acknowledgeCrapFloor } from '../handoff-state.js';
 import { runPreflightLanes } from '../preflight-lanes.js';
+import { carryBaselinesOnly } from './carry.js';
 import { ensureReview } from './review.js';
 import {
   creditSkip,
@@ -129,6 +130,7 @@ export async function stepPreflight(ctx) {
       `preflight already passed at ${ctx.head.slice(0, 12)}`,
     );
   }
+  const prior = ctx.state.preflightCredits ?? {};
   ctx.state.preflightCredits = {};
   delete ctx.state.heldLint;
   let fast;
@@ -148,13 +150,15 @@ export async function stepPreflight(ctx) {
     lint: null,
     covered: [],
     ciCovered: [],
+    carried: carryBaselinesOnly(ctx, prior, rest),
   };
   const lane = await runFastLane(ctx, fast, pass);
   const rescore = lane.rescore ? [lane.rescore] : [];
   if (lane.findings.length > 0 && !ctx.reportAll) {
     return [...rescore, settlePreflight(ctx, { ...lane, pass, extra: {} })];
   }
-  const run = await runChecks(ctx, rest, pass);
+  const spawn = rest.filter((c) => !pass.carried.includes(c.key));
+  const run = await runChecks(ctx, spawn, pass);
   run.findings.unshift(...lane.findings);
   const settled = settlePreflight(ctx, run);
   if (!settled.stop) ensureReview(ctx);
@@ -211,12 +215,15 @@ function settlePreflight(ctx, { findings: all, pass, extra }) {
       findings,
       check,
       cause: cause ?? preflightCause(check),
+      ...carriedField(pass),
       ...extra,
     });
   }
   ctx.state.preflightHead = ctx.head;
-  return ran(name, preflightSummary(pass), extra);
+  return ran(name, preflightSummary(pass), { ...carriedField(pass), ...extra });
 }
+
+const carriedField = ({ carried }) => (carried.length > 0 ? { carried } : {});
 
 /**
  * Join the overlapped scan; a re-score commit touches only the duplication
@@ -376,10 +383,14 @@ function lintCovers(check, { checks, lint }) {
   return lint === 'passed' ? 'covered' : 'lint-failed';
 }
 
-function preflightSummary({ checks, covered, ciCovered }) {
-  const skipped = new Set([...covered, ...ciCovered]);
+function preflightSummary({ checks, covered, ciCovered, carried }) {
+  const skipped = new Set([...covered, ...ciCovered, ...carried]);
   const clean = checks.map((c) => c.key).filter((k) => !skipped.has(k));
-  return `${clean.join(', ')} clean${coveredNote('lint', covered)}${coveredNote('CI', ciCovered)}`;
+  return `${clean.join(', ')} clean${coveredNote('lint', covered)}${coveredNote('CI', ciCovered)}${carriedNote(carried)}`;
+}
+
+function carriedNote(keys) {
+  return keys.length > 0 ? `; carried: ${keys.join(', ')}` : '';
 }
 
 function coveredNote(label, keys) {

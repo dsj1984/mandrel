@@ -73,8 +73,15 @@ const pick = (obj, keys) =>
 const reviewRoundField = ({ reviewRound }) =>
   reviewRound ? { reviewRound } : {};
 
+/** The carry rule and the keys it spared, without its commit. */
+const carryField = ({ carry }) =>
+  carry
+    ? { carry: { reason: carry.reason, carried: carry.carried ?? [] } }
+    : {};
+
 function recordDetails(envelope) {
   const common = {
+    ...carryField(envelope),
     attempt: envelope.attempt,
     stepDurationsMs: stepDurations(envelope.steps),
     depositor: envelope.depositor ?? null,
