@@ -64,7 +64,7 @@ function rekeyCredits(ctx, sameTree, moved) {
  *
  * @returns {{ reason: 'same-tree', from: string, carried: string[] }|null}
  */
-export function rekeySameTree(ctx) {
+function rekeySameTree(ctx) {
   const { state } = ctx;
   const sameTree = sameTreeAsHead(ctx);
   const moved = { from: null, carried: new Set() };
