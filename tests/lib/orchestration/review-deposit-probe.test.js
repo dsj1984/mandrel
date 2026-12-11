@@ -59,6 +59,31 @@ describe('probeHeldReviewDiff — which matching deposits are adopted', () => {
   });
 });
 
+describe('probeHeldReviewDiff — diff size and a stale deposit', () => {
+  const probeWith = (deposit) =>
+    probeHeldReviewDiff({
+      cwd: '/nowhere',
+      storyId: 7,
+      sha: SHA,
+      baseBranch: 'main',
+      gitSpawnFn,
+      readDepositFn: () => deposit,
+    });
+
+  it('reports the raw diff length, and no deposit as not stale', () => {
+    const held = probeWith(null);
+    assert.equal(held.diffChars, 'diff --git a/x b/x\n+line\n'.length);
+    assert.equal(held.stale, false);
+  });
+
+  it('a deposit for another diff is stale and not adopted', () => {
+    const held = probeWith({ diffDigest: 'other' });
+    assert.equal(held.stale, true);
+    assert.equal(held.deposit, null);
+    assert.equal(probeWith({ diffDigest: digest }).stale, false);
+  });
+});
+
 describe('computeReviewDiffDigest — stub-class content is not identity', () => {
   const digestOf = (stdout) =>
     computeReviewDiffDigest({

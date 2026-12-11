@@ -24,7 +24,7 @@ import {
 import { acknowledgeCrapFloor } from '../handoff-state.js';
 import { runPreflightLanes } from '../preflight-lanes.js';
 import { carryBaselinesOnly } from './carry.js';
-import { ensureReview } from './review.js';
+import { ensureReview, startEarlyReview } from './review.js';
 import {
   creditSkip,
   fixRequired,
@@ -117,7 +117,8 @@ function preflightFinding(check, run) {
  * The fast lane runs first; a finding there settles before any other check
  * (`--report-all` runs on). The rest run serially or over admitted lanes
  * (preflight-lanes.js); one `fix-required` lists every finding in check
- * order. The held review starts only once the whole preflight is clean. With the re-score overlapped, the scan runs beside
+ * order. The held review starts once the whole preflight is clean, or under
+ * `delivery.handoff.earlyReview` once the fast lane is. With the re-score overlapped, the scan runs beside
  * the first checks and the compare waits for its join, so it scores the
  * committed rows.
  */
@@ -157,6 +158,7 @@ export async function stepPreflight(ctx) {
   if (lane.findings.length > 0 && !ctx.reportAll) {
     return [...rescore, settlePreflight(ctx, { ...lane, pass, extra: {} })];
   }
+  if (lane.findings.length === 0) startEarlyReview(ctx);
   const spawn = rest.filter((c) => !pass.carried.includes(c.key));
   const run = await runChecks(ctx, spawn, pass);
   run.findings.unshift(...lane.findings);

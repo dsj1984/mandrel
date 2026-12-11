@@ -988,7 +988,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/handoff.js",
-      "mi": 124.807
+      "mi": 125.689
     },
     {
       "path": ".agents/scripts/lib/config/limits.js",
@@ -1452,7 +1452,7 @@
     },
     {
       "path": ".agents/scripts/lib/observability/handoff-telemetry.js",
-      "mi": 107.248
+      "mi": 108.775
     },
     {
       "path": ".agents/scripts/lib/observability/metrics-ledger.js",

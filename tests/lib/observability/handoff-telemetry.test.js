@@ -154,6 +154,23 @@ describe('handoff-telemetry', async () => {
     assert.equal(record.details.reviewMs, 40);
   });
 
+  it('marks a run whose review started beside preflight', async () => {
+    const early = await buildHandoffRecord({
+      storyId: STORY,
+      envelope: {
+        ...refused,
+        steps: [...refused.steps, { name: 'review', early: true }],
+      },
+    });
+    assert.equal(validateSignal(early).valid, true);
+    assert.equal(early.details.reviewEarly, true);
+    const plain = await buildHandoffRecord({
+      storyId: STORY,
+      envelope: { ...refused, steps: [...refused.steps, { name: 'review' }] },
+    });
+    assert.equal(Object.hasOwn(plain.details, 'reviewEarly'), false);
+  });
+
   it('counts only story-handoff records toward the next attempt', async () => {
     assert.equal(await nextHandoffAttempt({ storyId: STORY, config }), 1);
     await emitHandoffRecord({ storyId: STORY, envelope: refused, config });

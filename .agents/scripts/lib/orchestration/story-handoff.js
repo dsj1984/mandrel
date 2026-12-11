@@ -2,7 +2,8 @@
  * story-handoff.js — the story-worker's whole post-implementation tail as one
  * deterministic sequence: base merge → duplication re-score → blocking
  * preflight (a fast lane; lint and format deposited as close's credit,
- * quality-preview, baselined ratchets; then the held review starts) → the one credited run, which a halted
+ * quality-preview, baselined ratchets; then the held review starts, or beside
+ * them once the fast lane is clean under `earlyReview`) → the one credited run, which a halted
  * review skips or aborts → baseline seating → close's post-capture CRAP and
  * baselines scoring → push + remote-ref check → review awaited. It runs exactly what deliver-digest § 5 and deliver-reference
  * define, with close's own gate identities, and settles one envelope:
@@ -56,10 +57,8 @@ import { stepPostCapture } from './story-handoff/post-capture.js';
 import { stepPreflight } from './story-handoff/preflight.js';
 import { stepPush } from './story-handoff/push.js';
 import {
-  appendReview,
-  leadingStop,
-  outrankingStop,
   reviewRoundEnvelope,
+  settleWithReview,
   stepReview,
 } from './story-handoff/review.js';
 import { stepReviewFirst } from './story-handoff/review-first.js';
@@ -144,11 +143,17 @@ async function timed(ctx, run) {
 
 /**
  * The review ran concurrently with the credited run: its own wall time is
- * `ctx.reviewMs`, not the time spent awaiting it.
+ * `ctx.reviewMs`, not the time spent awaiting it. `early` marks one started
+ * beside preflight.
  */
 function envelopeStep(ctx, { stop: _stop, ...rest }) {
-  return rest.name === 'review' ? { ...rest, durationMs: ctx.reviewMs } : rest;
+  return rest.name === 'review' ? { ...rest, ...reviewTiming(ctx) } : rest;
 }
+
+const reviewTiming = ({ reviewMs, reviewEarly }) => ({
+  durationMs: reviewMs,
+  ...(reviewEarly ? { early: true } : {}),
+});
 
 /**
  * Run the steps in order into `steps`; a step may settle several results.
@@ -302,8 +307,7 @@ async function runHandoff(ctx, seams) {
     ctx.progress(stop.name, `${stop.outcome} — ${stop.detail}`);
   }
   const review = await ctx.reviewPending;
-  appendReview(steps, review);
-  return { steps, stop: leadingStop(outrankingStop(stop, review), review) };
+  return { steps, stop: settleWithReview(steps, stop, review) };
 }
 
 async function blockOnStop(ctx, stop, block) {

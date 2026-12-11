@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  getEarlyReview,
   getFirstChecks,
   getPostSeatChecks,
 } from '../../../.agents/scripts/lib/config/handoff.js';
@@ -99,6 +100,29 @@ describe('delivery.handoff.firstChecks (Story #6099 AC-9)', () => {
         },
       }),
       [{ cmd: 'a', args: [] }],
+    );
+  });
+});
+
+describe('delivery.handoff.earlyReview', () => {
+  it('validates only a boolean', () => {
+    for (const ok of [true, false]) {
+      assert.equal(validate(docWith({ earlyReview: ok })), true);
+    }
+    for (const bad of ['true', 1, null, {}]) {
+      assert.equal(validate(docWith({ earlyReview: bad })), false);
+    }
+  });
+
+  it('the getter is true only for a literal true', () => {
+    assert.equal(getEarlyReview({}), false);
+    assert.equal(
+      getEarlyReview({ delivery: { handoff: { earlyReview: 'yes' } } }),
+      false,
+    );
+    assert.equal(
+      getEarlyReview({ delivery: { handoff: { earlyReview: true } } }),
+      true,
     );
   });
 });

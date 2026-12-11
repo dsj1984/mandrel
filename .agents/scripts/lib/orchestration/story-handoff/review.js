@@ -1,5 +1,7 @@
 /** The review stage: the held review, started early and awaited last. */
 
+import { getEarlyReview } from '../../config/handoff.js';
+import { DEFAULT_MAX_CHUNK_CHARS } from '../review-providers/code-review.js';
 import { criticalStop } from './review-cap.js';
 import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
 
@@ -29,9 +31,8 @@ function haltedReview(ctx, deposit, depositPath) {
   return criticalStop(ctx, deposit, evidence);
 }
 
-async function computeHeldReview(ctx) {
-  const name = 'review';
-  const held = ctx.probeReview({
+function probe(ctx) {
+  return ctx.probeReview({
     cwd: ctx.cwd,
     storyId: ctx.storyId,
     sha: ctx.head,
@@ -39,6 +40,10 @@ async function computeHeldReview(ctx) {
     gitSpawnFn: ctx.git,
     config: ctx.config,
   });
+}
+
+async function computeHeldReview(ctx, held = probe(ctx)) {
+  const name = 'review';
   if (held?.deposit) {
     ctx.review = held.deposit.severity ?? null;
     return reviewVerdict(
@@ -81,9 +86,9 @@ async function computeHeldReview(ctx) {
 }
 
 /** Pinned to the head it resolves now; never rejects. */
-function startReview(ctx) {
+function startReview(ctx, held) {
   const startedAt = ctx.now();
-  ctx.reviewPending = computeHeldReview(ctx.reviewer)
+  ctx.reviewPending = computeHeldReview(ctx.reviewer, held)
     .catch((err) => ({
       name: 'review',
       outcome: 'error',
@@ -105,6 +110,30 @@ export function ensureReview(ctx) {
   if (!ctx.reviewPending && !ctx.reportAll) startReview(ctx);
 }
 
+function singleChunk(config, held) {
+  const limit =
+    config?.delivery?.codeReview?.maxChunkChars ?? DEFAULT_MAX_CHUNK_CHARS;
+  return typeof held?.diffChars === 'number' && held.diffChars <= limit;
+}
+
+/** The probe when no earlier review went stale on this single-chunk diff. */
+function earlyProbe(ctx) {
+  const held = probe(ctx.reviewer);
+  return singleChunk(ctx.config, held) && !held.stale ? held : null;
+}
+
+/**
+ * Under `delivery.handoff.earlyReview`, once the fast lane is clean, an
+ * eligible review starts beside the rest of preflight.
+ */
+export function startEarlyReview(ctx) {
+  if (ctx.reviewPending || ctx.reportAll || !getEarlyReview(ctx.config)) return;
+  const held = earlyProbe(ctx);
+  if (!held) return;
+  ctx.reviewEarly = true;
+  startReview(ctx, held);
+}
+
 /** A review-first retry starts the held review at the base merge. */
 export function reviewAtMerge(ctx) {
   if (ctx.reviewFirst) ensureReview(ctx);
@@ -116,7 +145,7 @@ export function reviewRoundEnvelope(ctx) {
 }
 
 /** A worker cannot fix a blocked review, so it outranks a fixable stop. */
-export function outrankingStop(stop, review) {
+function outrankingStop(stop, review) {
   const outranks =
     review?.stop === HANDOFF_STATUS.BLOCKED && stop?.stop !== review.stop;
   return outranks ? review : stop;
@@ -126,7 +155,7 @@ export function outrankingStop(stop, review) {
  * A review CRITICAL beside another fixable stop leads it: the round it spent
  * is one the worker sees, and one fix commit can cover both.
  */
-export function leadingStop(stop, review) {
+function leadingStop(stop, review) {
   const leads =
     review?.cause === 'review-critical' &&
     stop?.stop === HANDOFF_STATUS.FIX_REQUIRED &&
@@ -136,6 +165,16 @@ export function leadingStop(stop, review) {
   return { ...review, detail };
 }
 
-export function appendReview(steps, review) {
+/**
+ * The run's stop once the awaited review settled; the review joins `steps`
+ * once, as the led stop when it leads.
+ */
+export function settleWithReview(steps, stop, review) {
+  const settled = leadingStop(outrankingStop(stop, review), review);
+  appendReview(steps, settled?.name === 'review' ? settled : review);
+  return settled;
+}
+
+function appendReview(steps, review) {
   if (review && !steps.some((s) => s.name === 'review')) steps.push(review);
 }
