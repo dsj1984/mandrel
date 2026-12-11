@@ -29,3 +29,8 @@ export function getPostSeatChecks(config) {
 export function getFirstChecks(config) {
   return checksAt(config, 'firstChecks');
 }
+
+/** Whether the held review may start beside preflight once the fast lane is clean. */
+export function getEarlyReview(config) {
+  return config?.delivery?.handoff?.earlyReview === true;
+}

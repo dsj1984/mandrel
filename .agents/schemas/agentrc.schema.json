@@ -1795,6 +1795,11 @@
               },
               "description": "Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared the preflight `lint` credit is withheld until they pass at HEAD. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra.",
               "default": []
+            },
+            "earlyReview": {
+              "type": "boolean",
+              "default": false,
+              "description": "Start the held review once the preflight fast lane (`firstChecks`, the overlapped re-score join and the baseline compare) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the three-dot diff is at most `delivery.codeReview.maxChunkChars` characters; otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false."
             }
           },
           "additionalProperties": false

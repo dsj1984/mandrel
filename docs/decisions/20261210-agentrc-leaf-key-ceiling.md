@@ -75,6 +75,9 @@ filled with rows that differed only by key.
   observes lint.
 - Removed `delivery.codeReview.autoFixSeverity` (Story #6263, 177): it had no
   reader but its own default ([`20261204-6263`](20261204-6263.md)).
+- `delivery.handoff.earlyReview` (Story #6351, 178): whether fewer handoff
+  runs are worth extra review computations is a consumer cost preference that
+  no gate, review or routing key records.
 
 ### Consequences
 

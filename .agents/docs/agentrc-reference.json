@@ -275,7 +275,8 @@
     },
     "handoff": {
       "firstChecks": [],
-      "postSeatChecks": []
+      "postSeatChecks": [],
+      "earlyReview": false
     },
     "routing": {
       "roleScopedAgents": true,

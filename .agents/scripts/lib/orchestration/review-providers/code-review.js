@@ -73,7 +73,7 @@ const AUTH_ARGS = Object.freeze(['auth', 'status', '--json']);
 const DEFAULT_INVOKE_TIMEOUT_MS = 10 * 60 * 1000;
 const AUTH_TIMEOUT_MS = 15 * 1000;
 /** Larger diffs are reviewed in file-aligned chunks of at most this size. */
-const DEFAULT_MAX_CHUNK_CHARS = 80_000;
+export const DEFAULT_MAX_CHUNK_CHARS = 80_000;
 /** Files packed past this many chunks are not reviewed; each is degraded by name. */
 const MAX_REVIEW_CHUNKS = 6;
 const DEGRADATION_BASE = Object.freeze({

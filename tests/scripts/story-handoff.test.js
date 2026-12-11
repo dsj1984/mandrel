@@ -5780,6 +5780,150 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
   });
 });
 
+describe('story-handoff — the opt-in early review', () => {
+  const HALTED = { halted: true, severity: { critical: 1 } };
+  const LINT_FINDING = { lint: { status: 1, stdout: 'lint finding' } };
+  const earlyConfig = (handoff = {}, codeReview) =>
+    configFor({
+      delivery: {
+        handoff: { earlyReview: true, ...handoff },
+        ...(codeReview ? { codeReview } : {}),
+      },
+    });
+  /** An eligible probe unless `probe` overrides a field; counts its calls. */
+  function earlyHarness({ probe = {}, ...opts } = {}) {
+    const h = harness({ config: earlyConfig(), ...opts });
+    const probes = [];
+    h.deps.probeReview = (input) => {
+      probes.push(input.sha);
+      return { deposit: null, diffChars: 1000, stale: false, ...probe };
+    };
+    const order = [];
+    const { runCommand, computeReview } = h.deps;
+    h.deps.runCommand = async (cmd, args, opts2) => {
+      order.push(commandKey(cmd, args));
+      return runCommand(cmd, args, opts2);
+    };
+    h.deps.computeReview = async (input) => {
+      order.push('review');
+      return computeReview(input);
+    };
+    const reviewedBefore = (key) =>
+      order.includes('review') && order.indexOf('review') < order.indexOf(key);
+    return { ...h, probes, order, reviewedBefore };
+  }
+
+  test('AC-1: with the key off an eligible run still reviews only after a clean preflight', async () => {
+    const h = earlyHarness({ config: configFor(), outputs: LINT_FINDING });
+    const { envelope } = await h.run();
+    assert.equal(envelope.failedStep, 'preflight');
+    assert.equal(h.reviews.length, 0);
+    assert.equal(h.probes.length, 0);
+  });
+
+  test('AC-2: a lint finding and a CRITICAL settle one envelope naming both, after every preflight check ran', async () => {
+    const h = earlyHarness({ deposit: HALTED, outputs: LINT_FINDING });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.status, 'fix-required');
+    assert.equal(envelope.failedStep, 'review');
+    assert.equal(envelope.cause, 'review-critical');
+    const review = reviewStep(envelope);
+    assert.match(review.detail, /\nalso: preflight: lint finding/);
+    assert.equal(review.early, true);
+    const preflight = envelope.steps.find((s) => s.name === 'preflight');
+    assert.deepEqual(
+      preflight.findings.map((f) => f.check),
+      ['lint'],
+    );
+    assert.ok(h.order.includes('quality-preview.js'), 'preflight ran on');
+    assert.ok(h.reviewedBefore('lint'), 'started beside preflight');
+    assert.equal(h.reviews.length, 1);
+  });
+
+  test('AC-2: a clean early review leaves the preflight stop as it is, appended once', async () => {
+    const h = earlyHarness({ outputs: LINT_FINDING });
+    const { envelope } = await h.run();
+    assert.equal(envelope.failedStep, 'preflight');
+    assert.equal(envelope.cause, 'lint');
+    assert.equal(envelope.steps.filter((s) => s.name === 'review').length, 1);
+    assert.equal(reviewStep(envelope).early, true);
+  });
+
+  test('AC-3: a fast-lane finding starts no review', async () => {
+    const h = earlyHarness({
+      config: earlyConfig({ firstChecks: [{ cmd: 'pre-screen' }] }),
+      outputs: { 'pre-screen': { status: 1, stdout: 'stale' } },
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.cause, 'first-check');
+    assert.equal(h.probes.length, 0);
+    assert.equal(h.reviews.length, 0);
+  });
+
+  test('AC-4: a clean preflight settles as today with exactly one review, probed once', async () => {
+    const h = earlyHarness();
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(h.reviews.length, 1);
+    assert.equal(h.probes.length, 1);
+    assert.ok(h.reviewedBefore('lint'));
+    assert.equal(reviewStep(envelope).early, true);
+  });
+
+  test('AC-5: a matching deposit is adopted with no computation', async () => {
+    const h = earlyHarness({
+      probe: { deposit: { severity: { critical: 0 } } },
+      outputs: LINT_FINDING,
+    });
+    const { envelope } = await h.run();
+    assert.equal(h.reviews.length, 0);
+    assert.equal(reviewStep(envelope).outcome, 'skipped');
+    assert.equal(envelope.failedStep, 'preflight');
+  });
+
+  test('AC-5: a stale deposit waits for a clean preflight', async () => {
+    const failing = earlyHarness({
+      probe: { stale: true },
+      outputs: LINT_FINDING,
+    });
+    await failing.run();
+    assert.equal(failing.reviews.length, 0, 'a finding starts none');
+    const clean = earlyHarness({ probe: { stale: true } });
+    const { envelope } = await clean.run();
+    assert.equal(clean.reviews.length, 1);
+    assert.ok(!clean.reviewedBefore('quality-preview.js'));
+    assert.equal(Object.hasOwn(reviewStep(envelope), 'early'), false);
+  });
+
+  test("AC-6: a diff over maxChunkChars, or one the probe cannot size, keeps today's order", async () => {
+    const cases = [
+      { probe: { diffChars: 80_001 } },
+      { probe: { diffChars: 30_000 }, maxChunkChars: 20_000 },
+      { probe: { diffChars: null } },
+    ];
+    for (const { probe, maxChunkChars } of cases) {
+      const h = earlyHarness({
+        probe,
+        outputs: LINT_FINDING,
+        config: earlyConfig({}, maxChunkChars ? { maxChunkChars } : undefined),
+      });
+      await h.run();
+      assert.equal(h.reviews.length, 0, JSON.stringify(probe));
+    }
+  });
+
+  test('AC-7: --report-all starts no review whatever the key says', async () => {
+    const h = earlyHarness();
+    await runStoryHandoff(
+      { storyId: STORY, cwd: '/work', config: earlyConfig(), reportAll: true },
+      h.deps,
+    );
+    assert.equal(h.probes.length, 0);
+    assert.equal(h.reviews.length, 0);
+  });
+});
+
 describe('story-handoff — the preflight fast lane (Story #6099)', () => {
   const firstConfig = (firstChecks) =>
     configFor({ delivery: { handoff: { firstChecks } } });

@@ -79,6 +79,11 @@ const carryField = ({ carry }) =>
     ? { carry: { reason: carry.reason, carried: carry.carried ?? [] } }
     : {};
 
+const reviewEarlyField = ({ steps }) =>
+  steps?.some((s) => s.name === 'review' && s.early)
+    ? { reviewEarly: true }
+    : {};
+
 function recordDetails(envelope) {
   const common = {
     ...carryField(envelope),
@@ -86,6 +91,7 @@ function recordDetails(envelope) {
     stepDurationsMs: stepDurations(envelope.steps),
     depositor: envelope.depositor ?? null,
     headSha: envelope.headSha ?? null,
+    ...reviewEarlyField(envelope),
   };
   if (envelope.status === 'ready') {
     return {

@@ -69,13 +69,15 @@ function reviewedText(diff, deps) {
 
 /**
  * sha256 of the three-dot diff's identity, spawned exactly as the review
- * provider spawns it (the provider still receives the raw diff). `null` when the diff cannot be read — an unknown identity that
- * never matches anything.
+ * provider spawns it (the provider still receives the raw diff), beside the
+ * raw diff's length. `null` when the diff cannot be read — an unknown
+ * identity that never matches anything.
  *
  * @param {{ cwd: string, baseRef: string|null, headRef: string|null,
  *   gitSpawnFn: Function }} args
+ * @returns {{ digest: string, chars: number }|null}
  */
-export function computeReviewDiffDigest({ cwd, baseRef, headRef, gitSpawnFn }) {
+function reviewDiff({ cwd, baseRef, headRef, gitSpawnFn }) {
   if (!baseRef || !headRef) return null;
   try {
     const diff = gitSpawnFn(
@@ -85,15 +87,17 @@ export function computeReviewDiffDigest({ cwd, baseRef, headRef, gitSpawnFn }) {
       `${baseRef}...${headRef}`,
     );
     if (diff?.status !== 0) return null;
-    const text = reviewedText(String(diff.stdout ?? ''), {
-      cwd,
-      gitSpawnFn,
-      headRef,
-    });
-    return createHash('sha256').update(text, 'utf8').digest('hex');
+    const raw = String(diff.stdout ?? '');
+    const text = reviewedText(raw, { cwd, gitSpawnFn, headRef });
+    const digest = createHash('sha256').update(text, 'utf8').digest('hex');
+    return { digest, chars: raw.length };
   } catch {
     return null;
   }
+}
+
+export function computeReviewDiffDigest(args) {
+  return reviewDiff(args)?.digest ?? null;
 }
 
 /** A halt recorded before `haltCause` existed was a critical one. */
@@ -213,7 +217,8 @@ export function readReviewDeposit(storyId, { config, fsImpl = nodeFs } = {}) {
  *   baseBranch: string, gitSpawnFn: Function, config?: object,
  *   readDepositFn?: typeof readReviewDeposit }} args
  * @returns {{ baseRef: string|null, diffDigest: string|null,
- *   deposit: object|null }}
+ *   deposit: object|null, diffChars: number|null, stale: boolean }}
+ *   `stale`: a deposit exists for an earlier diff.
  */
 export function probeHeldReviewDiff({
   cwd,
@@ -226,17 +231,19 @@ export function probeHeldReviewDiff({
 }) {
   const base = resolveSharedBaseRef({ baseBranch, cwd, gitSpawnFn });
   const baseRef = base.resolved ? base.ref : null;
-  const diffDigest = computeReviewDiffDigest({
-    cwd,
-    baseRef,
-    headRef: sha,
-    gitSpawnFn,
-  });
+  const diff = reviewDiff({ cwd, baseRef, headRef: sha, gitSpawnFn });
+  const diffDigest = diff?.digest ?? null;
   const deposit = diffDigest
     ? readDepositFn(Number(storyId), { config })
     : null;
   const held = adoptable(deposit, diffDigest) ? deposit : null;
-  return { baseRef, diffDigest, deposit: held };
+  return {
+    baseRef,
+    diffDigest,
+    deposit: held,
+    diffChars: diff?.chars ?? null,
+    stale: Boolean(deposit) && deposit.diffDigest !== diffDigest,
+  };
 }
 
 /** A missing verdict reflects the provider's state, not the diff. */
