@@ -281,6 +281,7 @@
       "<anon discoverMarkdown/out.filter(abs)#0>": 1,
       "<anon escapesPayload/CONSUMER_OWNED_PREFIXES.some(p)#0>": 1,
       "<anon maskCodeRegions/line.replace(m)#0>": 1,
+      "<anon slashAllowlistFor/find(scope)#0>": 2,
       "checkFile": 13.000224265530388,
       "decodeLinkPath": 2,
       "discoverMarkdown": 3,

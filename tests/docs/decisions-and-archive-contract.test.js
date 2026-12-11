@@ -7,17 +7,20 @@ import { fileURLToPath } from 'node:url';
 /**
  * contract tests for the decision log and the pattern archive.
  *
- * These pin the four invariants the ADR pruning depends on:
+ * `docs/decisions.md` is an index; every ADR is its own file under
+ * `docs/decisions/`. These pin the invariants the ADR pruning depends on:
  *
- *   1. Every entry below the ADR index carries a `**Status:**` line and a
- *      `<date>-<ticket>` identifier.
+ *   1. Every ADR file carries a `**Status:**` line and an H1 identifier equal
+ *      to its file name, so a cross-reference by identifier resolves to
+ *      exactly one file.
  *   2. An `Accepted` ADR names a `**Surface:**` path that exists on disk. An
  *      ADR is a claim about the current system; a decision cannot be in force
  *      while the file it decided is gone. Body paths are deliberately NOT
  *      checked — an ADR legitimately records what was true when written.
- *   3. Every ADR identifier in `docs/decisions.md` is unique, so a
- *      cross-reference by identifier resolves to exactly one entry.
- *   4. Every section archived out of `docs/patterns.md` leaves a pointer line
+ *   3. Every link between the entry file and the ADR files resolves, and the
+ *      index lists every ADR file exactly once, Accepted ones above Closed.
+ *   4. The entry file carries no ADR body and stays a small mandatory read.
+ *   5. Every section archived out of `docs/patterns.md` leaves a pointer line
  *      behind in the live doc, so relocated history is never orphaned.
  */
 
@@ -27,48 +30,10 @@ const REPO_ROOT = path.resolve(
   '..',
 );
 const DECISIONS = path.join(REPO_ROOT, 'docs', 'decisions.md');
+const DECISIONS_DIR = path.join(REPO_ROOT, 'docs', 'decisions');
 const PATTERNS = path.join(REPO_ROOT, 'docs', 'patterns.md');
 const ARCHIVE = path.join(REPO_ROOT, 'docs', 'archive', 'patterns-2026-07.md');
-
-/**
- * Headings below the index block that are deliberately not ADR entries. The
- * index declares the same set under its "Not ADR entries" heading; keep the
- * two in step. Everything else below `<!-- ADR-INDEX:END -->` is an ADR and is
- * held to the full contract.
- */
-const NON_ADR_HEADINGS = new Set(['Earlier ADRs (001 / 002 / 003)']);
-
-export function parseAdrs(source) {
-  const lines = source.split('\n');
-  const indexEnd = lines.findIndex((l) => l.includes('<!-- ADR-INDEX:END -->'));
-  const starts = [];
-  lines.forEach((line, i) => {
-    if (line.startsWith('## ')) starts.push(i);
-  });
-  return starts.map((start, k) => {
-    const end = k + 1 < starts.length ? starts[k + 1] : lines.length;
-    const title = lines[start].slice(3).trim();
-    const body = lines.slice(start, end);
-    const statusLine = body.find((l) => l.includes('**Status:**')) ?? '';
-    const status = statusLine.split('**Status:**')[1]?.trim() ?? '';
-    const surfaceLine = body.find((l) => l.includes('**Surface:**')) ?? '';
-    return {
-      title,
-      line: start + 1,
-      status,
-      surface: surfaceLine.match(/`([^`]+)`/)?.[1] ?? null,
-      isAccepted: /^Accepted/i.test(status),
-      hasStatus: statusLine !== '',
-      // Structural, NOT `statusLine !== ''`. Keying the ADR predicate on a
-      // field these tests validate makes an entry that omits it disappear
-      // from the contract instead of failing it. A log with no
-      // index block yields no ADRs at all, which the populated-log assertion
-      // below turns into a failure rather than a silent pass.
-      isAdr:
-        indexEnd !== -1 && start > indexEnd && !NON_ADR_HEADINGS.has(title),
-    };
-  });
-}
+const ENTRY_FILE_CEILING_BYTES = 100_000;
 
 /** GitHub-flavoured heading slug. */
 export function slugify(heading) {
@@ -85,97 +50,119 @@ export function adrIdentifier(title) {
   return match ? match[1] : null;
 }
 
-test('every decision-log entry declares a Status line', () => {
-  const adrs = parseAdrs(fs.readFileSync(DECISIONS, 'utf8')).filter(
-    (a) => a.isAdr,
-  );
+/** One ADR file: its H1 title, identifier and block lines. */
+export function parseAdrFile(file, source) {
+  const lines = source.split('\n');
+  const h1 = lines.find((l) => l.startsWith('# '));
+  const title = h1 ? h1.slice(2).trim() : '';
+  const statusLine = lines.find((l) => l.includes('**Status:**')) ?? '';
+  const status = statusLine.split('**Status:**')[1]?.trim() ?? '';
+  const surfaceLine = lines.find((l) => l.includes('**Surface:**')) ?? '';
+  return {
+    file,
+    title,
+    id: adrIdentifier(title),
+    status,
+    surface: surfaceLine.match(/`([^`]+)`/)?.[1] ?? null,
+    isAccepted: /^Accepted/i.test(status),
+    hasStatus: statusLine !== '',
+  };
+}
+
+function readAdrs() {
+  return fs
+    .readdirSync(DECISIONS_DIR)
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .map((f) =>
+      parseAdrFile(f, fs.readFileSync(path.join(DECISIONS_DIR, f), 'utf8')),
+    );
+}
+
+/** Relative `.md` link targets in `source`, anchors and URLs excluded. */
+function relativeMdLinks(source) {
+  return [...source.matchAll(/\]\(([^)\s]+)\)/g)]
+    .map((m) => m[1])
+    .filter((t) => !/^[a-z][a-z0-9+.-]*:/i.test(t) && !t.startsWith('#'))
+    .map((t) => t.split('#')[0])
+    .filter((t) => t.endsWith('.md'));
+}
+
+test('every ADR file declares a Status line', () => {
+  const adrs = readAdrs();
   assert.ok(
     adrs.length > 20,
-    `expected a populated decision log, saw ${adrs.length} entries`,
+    `expected a populated decisions directory, saw ${adrs.length} files`,
   );
-
-  const statusless = adrs.filter((a) => !a.hasStatus);
   assert.deepEqual(
-    statusless.map((a) => `${DECISIONS}:${a.line} ${a.title}`),
+    adrs.filter((a) => !a.hasStatus).map((a) => a.file),
     [],
-    'every entry below the ADR index must declare **Status:** — the log reads an unmarked entry as in force, so the absent field is the case that must fail loudly',
+    'every ADR file must declare **Status:** — the log reads an unmarked entry as in force, so the absent field is the case that must fail loudly',
   );
 });
 
 test('every Accepted ADR names a Surface path that exists on disk', () => {
-  const adrs = parseAdrs(fs.readFileSync(DECISIONS, 'utf8')).filter(
-    (a) => a.isAdr,
-  );
-  assert.ok(
-    adrs.length > 20,
-    `expected a populated decision log, saw ${adrs.length} entries`,
-  );
-
-  const missingSurface = adrs.filter((a) => a.isAccepted && !a.surface);
+  const adrs = readAdrs();
   assert.deepEqual(
-    missingSurface.map((a) => `${DECISIONS}:${a.line} ${a.title}`),
+    adrs.filter((a) => a.isAccepted && !a.surface).map((a) => a.file),
     [],
     'an Accepted ADR must declare **Surface:** `<path>` naming the surface it governs',
   );
-
   const absent = adrs
     .filter((a) => a.isAccepted)
     .filter((a) => !fs.existsSync(path.join(REPO_ROOT, a.surface)));
   assert.deepEqual(
-    absent.map((a) => `${DECISIONS}:${a.line} ${a.title} -> ${a.surface}`),
+    absent.map((a) => `${a.file} -> ${a.surface}`),
     [],
     'an ADR cannot stay Accepted once its surface is gone — mark it Superseded by <ref> or Reverted (<date>) in place',
   );
 });
 
-test('every ADR identifier in docs/decisions.md is unique', () => {
-  const adrs = parseAdrs(fs.readFileSync(DECISIONS, 'utf8')).filter(
-    (a) => a.isAdr,
-  );
-  const seen = new Map();
-  const duplicates = [];
-  const unidentified = [];
-  for (const adr of adrs) {
-    const id = adrIdentifier(adr.title);
-    if (!id) {
-      unidentified.push(`${DECISIONS}:${adr.line} ${adr.title}`);
-      continue;
-    }
-    if (seen.has(id))
-      duplicates.push(`${id}: L${seen.get(id)} and L${adr.line}`);
-    else seen.set(id, adr.line);
-  }
+test('every ADR identifier equals its file name, so identifiers are unique', () => {
+  const mismatched = readAdrs()
+    .filter((a) => a.id === null || `${a.id}.md` !== a.file)
+    .map((a) => `${a.file}: ${a.title}`);
   assert.deepEqual(
-    unidentified,
+    mismatched,
     [],
-    'every entry must carry a `<date>-<ticket>` identifier so another entry can supersede it by reference',
-  );
-  assert.deepEqual(
-    duplicates,
-    [],
-    'a cross-reference by identifier must resolve to exactly one entry',
+    'each ADR file carries one `# ADR <identifier>: <title>` H1 whose identifier is its file name',
   );
 });
 
-test('every ADR heading anchor linked from within docs/decisions.md resolves', () => {
+test('every relative link between the entry file and the ADR files resolves', () => {
+  const sources = [
+    [DECISIONS, fs.readFileSync(DECISIONS, 'utf8')],
+    ...fs
+      .readdirSync(DECISIONS_DIR)
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => {
+        const abs = path.join(DECISIONS_DIR, f);
+        return [abs, fs.readFileSync(abs, 'utf8')];
+      }),
+  ];
+  const broken = sources.flatMap(([abs, source]) =>
+    relativeMdLinks(source)
+      .filter((t) => !fs.existsSync(path.resolve(path.dirname(abs), t)))
+      .map((t) => `${path.relative(REPO_ROOT, abs)} -> ${t}`),
+  );
+  assert.deepEqual(broken, [], 'decision-log links must resolve to a file');
+});
+
+test('the entry file carries no ADR body and stays under its byte ceiling', () => {
   const source = fs.readFileSync(DECISIONS, 'utf8');
-  const anchors = new Set(
-    source
-      .split('\n')
-      .filter((l) => /^#{1,6} /.test(l))
-      .map((l) => slugify(l.replace(/^#+\s*/, '').trim())),
+  assert.equal(
+    /^## ADR/m.test(source),
+    false,
+    'docs/decisions.md is the index — an ADR body belongs in docs/decisions/<identifier>.md',
   );
-  const broken = [...source.matchAll(/\]\(#([^)]+)\)/g)]
-    .map((m) => m[1])
-    .filter((a) => !anchors.has(a));
-  assert.deepEqual(
-    [...new Set(broken)],
-    [],
-    'in-document anchor links must resolve to a heading',
+  const bytes = Buffer.byteLength(source);
+  assert.ok(
+    bytes < ENTRY_FILE_CEILING_BYTES,
+    `docs/decisions.md is ${bytes} bytes; the mandatory-read index must stay under ${ENTRY_FILE_CEILING_BYTES}`,
   );
 });
 
-test('the index lists every ADR with its current status', () => {
+test('the index lists every ADR file exactly once with its current status', () => {
   const source = fs.readFileSync(DECISIONS, 'utf8');
   const start = source.indexOf('<!-- ADR-INDEX:START -->');
   const end = source.indexOf('<!-- ADR-INDEX:END -->');
@@ -184,13 +171,22 @@ test('the index lists every ADR with its current status', () => {
     'docs/decisions.md must carry a delimited index block',
   );
   const index = source.slice(start, end);
+  const rows = [...index.matchAll(/^\| \[[^\]]*\]\(decisions\/([^)]+)\)/gm)];
+  const listed = rows.map((m) => m[1]);
 
-  const adrs = parseAdrs(source).filter((a) => a.isAdr);
-  const missing = adrs.filter((a) => !index.includes(`#${slugify(a.title)}`));
+  const adrs = readAdrs();
+  const files = new Set(adrs.map((a) => a.file));
+  const counts = new Map();
+  for (const f of listed) counts.set(f, (counts.get(f) ?? 0) + 1);
   assert.deepEqual(
-    missing.map((a) => a.title),
+    adrs.filter((a) => counts.get(a.file) !== 1).map((a) => a.file),
     [],
-    'the status-annotated index must link every entry in the log',
+    'the index must list every ADR file exactly once',
+  );
+  assert.deepEqual(
+    listed.filter((f) => !files.has(f)),
+    [],
+    'the index must not name an ADR file that is absent',
   );
 
   const closedHeading = index.indexOf('**Closed (');
@@ -199,10 +195,10 @@ test('the index lists every ADR with its current status', () => {
     'the index must separate in-force entries from closed ones',
   );
   for (const adr of adrs.filter((a) => a.isAccepted)) {
-    const at = index.indexOf(`#${slugify(adr.title)}`);
+    const at = index.indexOf(`](decisions/${adr.file})`);
     assert.ok(
       at < closedHeading,
-      `Accepted ADR listed under Closed: ${adr.title}`,
+      `Accepted ADR listed under Closed: ${adr.file}`,
     );
   }
 });
