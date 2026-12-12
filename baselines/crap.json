@@ -8984,7 +8984,6 @@
     },
     ".agents/scripts/lib/outside-review/options.js": {
       "<anon flagName(option)#0>": 1,
-      "<anon providerNames(providers)#0>": 1,
       "<anon usageFlags/OPTIONS.map(option)#0>": 1,
       "checkChoice": 4,
       "choicesOf": 2,
