@@ -132,6 +132,20 @@ describe('scope', () => {
     assert.throws(() => select(root, 'full', '--output=x'), /not a git ref/);
     assert.throws(() => select(root, 'full', 'no-such-ref'), /git diff failed/);
   });
+
+  it('selects changed files when run below the repository top level', () => {
+    const root = copyGitRepo(template);
+    writeFiles(root, {
+      'src/b.js': 'export const b = 2;\n',
+      'package-lock.json': '{"v":2}\n',
+    });
+    runGit(root, 'add', '-A');
+    runGit(root, 'commit', '-q', '--no-verify', '-m', 'change b');
+    assert.deepEqual(select(`${root}/src`, 'full', 'HEAD~1'), [
+      '__tests__/covers-b.js',
+      'b.js',
+    ]);
+  });
 });
 
 describe('secret scan', () => {

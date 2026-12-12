@@ -73,14 +73,18 @@ function readCandidate(root, file) {
   return { text: buffer.toString('utf8'), bytes: buffer.length };
 }
 
+/** @returns {(file: string) => boolean} whether `--exclude` covers a path */
+export function excludeMatcher(exclude = []) {
+  return exclude.length > 0 ? globMatcher(exclude, { dot: true }) : () => false;
+}
+
 /**
  * @param {{ root: string, tracked: string[], exclude?: string[] }} args
  * @returns {{ files: Array<{ path: string, text: string, bytes: number }>,
  *   excluded: Array<{ path: string, reason: string }> }}
  */
 export function selectPayload({ root, tracked, exclude = [] }) {
-  const isExcluded =
-    exclude.length > 0 ? globMatcher(exclude, { dot: true }) : () => false;
+  const isExcluded = excludeMatcher(exclude);
   const files = [];
   const excluded = [];
   for (const file of tracked) {
@@ -112,9 +116,15 @@ function isPairedTest(candidate, target) {
   );
 }
 
+// `--relative` keeps these paths relative to `root`, as `ls-files` prints
+// them; without it a run below the repository top level would match nothing.
 function changedSince(root, ref, spawn) {
   if (ref.startsWith('-')) throw new Error(`--since is not a git ref: ${ref}`);
-  return git(root, ['diff', '--name-only', '-z', ref, '--'], spawn)
+  return git(
+    root,
+    ['diff', '--name-only', '--relative', '-z', ref, '--'],
+    spawn,
+  )
     .split('\0')
     .filter(Boolean);
 }

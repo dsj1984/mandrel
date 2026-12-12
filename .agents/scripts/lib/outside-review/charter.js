@@ -5,7 +5,7 @@
 
 import { loadGuidanceFile } from '../guidance-file.js';
 
-const GUIDANCE_FILE = 'OUTSIDE-REVIEW.md';
+export const GUIDANCE_FILE = 'OUTSIDE-REVIEW.md';
 
 const DIMENSIONS = Object.freeze({
   decisions:

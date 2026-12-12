@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import { redactErrorMessage } from '../error-redactor.js';
 import { createAjv } from '../util/ajv.js';
+import { defaultSleep } from '../util/sleep.js';
 import { openaiChatWire } from './wire-openai-chat.js';
 
 /** A native adapter is one more entry here. */
@@ -234,8 +235,6 @@ async function fetchText(fetchImpl, { url, init }) {
   }
 }
 
-const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /**
  * One model call. A 429 or 5xx is retried up to three times with exponential
  * backoff (`Retry-After` wins when present); a 400 that rejects the structured
@@ -259,29 +258,35 @@ export async function callProvider({
 }) {
   const wire = WIRES[provider.wire];
   const request = { ...provider, apiKey, messages, effort, schema };
-  let retries = 0;
   try {
-    for (;;) {
-      const reply = await fetchText(fetchImpl, wire.buildRequest(request));
-      if (reply.status >= 200 && reply.status < 300) {
-        return {
-          ...wire.parseReply(reply.body),
-          raw: scrubSecret(reply.body, apiKey),
-        };
-      }
-      if (request.schema && wire.rejectsStructured(reply.status, reply.body)) {
-        request.schema = null;
-      } else if (isRetryable(reply.status) && retries < MAX_RETRIES) {
-        const backoff = BACKOFF_BASE_MS * 2 ** retries;
-        retries += 1;
-        await sleep(retryAfterMs(reply.retryAfter, now) ?? backoff);
-      } else {
-        throw new Error(
-          `${provider.host} answered ${reply.status}: ${reply.body.slice(0, ERROR_BODY_CHARS)}`,
-        );
-      }
-    }
+    const body = await sendWithRetries(wire, request, {
+      fetchImpl,
+      sleep,
+      now,
+    });
+    return { ...wire.parseReply(body), raw: scrubSecret(body, apiKey) };
   } catch (err) {
     throw new Error(scrubSecret(err?.message ?? err, apiKey));
+  }
+}
+
+const isOk = (status) => status >= 200 && status < 300;
+
+/** @returns {Promise<string>} the 2xx body; `request.schema` is cleared on a structured-format rejection */
+async function sendWithRetries(wire, request, { fetchImpl, sleep, now }) {
+  for (let retries = 0; ; ) {
+    const reply = await fetchText(fetchImpl, wire.buildRequest(request));
+    if (isOk(reply.status)) return reply.body;
+    if (request.schema && wire.rejectsStructured(reply.status, reply.body)) {
+      request.schema = null;
+    } else if (isRetryable(reply.status) && retries < MAX_RETRIES) {
+      const backoff = BACKOFF_BASE_MS * 2 ** retries;
+      retries += 1;
+      await sleep(retryAfterMs(reply.retryAfter, now) ?? backoff);
+    } else {
+      throw new Error(
+        `${request.host} answered ${reply.status}: ${reply.body.slice(0, ERROR_BODY_CHARS)}`,
+      );
+    }
   }
 }

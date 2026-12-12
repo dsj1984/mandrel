@@ -14,6 +14,7 @@ import {
   buildReviewMessages,
   CHALLENGE_SCHEMA,
   FINDINGS_SCHEMA,
+  GUIDANCE_FILE,
   loadGuidance,
 } from './charter.js';
 import { applyChallenge, groundFindings } from './ground.js';
@@ -22,6 +23,7 @@ import {
   assertNoSecrets,
   assertWithinContext,
   estimateTokens,
+  excludeMatcher,
   listTrackedFiles,
   selectPayload,
   selectSource,
@@ -74,14 +76,25 @@ function preparePayload({ values, root, presets }) {
     scope: values.scope,
     since: values.since,
   });
+  const guidance = excludeMatcher(values.exclude)(GUIDANCE_FILE)
+    ? null
+    : loadGuidance(root);
+  // Every piece of repository text in the prompt. The file list is one
+  // segment, so a secret-shaped path is named by its position, not printed.
   assertNoSecrets([
+    {
+      path: 'file-list',
+      line: 1,
+      text: files.map((file) => file.path).join('\n'),
+    },
     ...skeleton.segments,
     ...sources.map((file) => ({ path: file.path, line: 1, text: file.text })),
+    { path: GUIDANCE_FILE, line: 1, text: guidance ?? '' },
   ]);
   const messages = buildReviewMessages({
     skeleton: skeleton.markdown,
     sources,
-    guidance: loadGuidance(root),
+    guidance,
   });
   const prompt = messages.map((message) => message.content).join('\n');
   const tokenEstimate = estimateTokens(prompt);

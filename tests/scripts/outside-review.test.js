@@ -433,6 +433,38 @@ describe('outside-review refusals', () => {
       /--provider must be one of/,
     );
   });
+
+  it('scans the guidance file and file paths like any other outbound text', async () => {
+    const token = ['ghp', 'r7'.repeat(18)].join('_');
+    const result = await refused(
+      repoWith({ 'OUTSIDE-REVIEW.md': `Focus on src.\ntoken: ${token}\n` }),
+      ['--provider', 'openai'],
+      /secret pattern matched at OUTSIDE-REVIEW\.md:2/,
+    );
+    assert.ok(!result.stderr.includes(token));
+
+    const named = await refused(
+      repoWith({ [`keys/${token}.txt`]: 'x\n' }),
+      ['--provider', 'openai'],
+      /secret pattern matched at file-list:2\./,
+    );
+    assert.ok(!named.stderr.includes(token));
+  });
+
+  it('leaves an excluded guidance file out of the prompt', async () => {
+    const token = ['ghp', 'r7'.repeat(18)].join('_');
+    const root = repoWith({ 'OUTSIDE-REVIEW.md': `token: ${token}\n` });
+    const result = await run(
+      root,
+      ['--provider', 'openai', '--exclude', 'OUTSIDE-REVIEW.md', '--send'],
+      { queue: [chatReply({ findings: [] })] },
+    );
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(
+      !JSON.stringify(result.calls[0].body).includes('project-guidance'),
+    );
+    assert.ok(!JSON.stringify(result.calls[0].body).includes(token));
+  });
 });
 
 describe('outside-review scope and guidance', () => {
