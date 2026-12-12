@@ -164,7 +164,7 @@ const PLANNING_PRECEDENCE_SENTENCE =
   'schema or a security rule.';
 
 /** The guidance block, or '' so a prompt without guidance is unchanged. */
-export function renderPlanningGuidanceBlock(guidance) {
+function renderPlanningGuidanceBlock(guidance) {
   if (typeof guidance !== 'string' || guidance.length === 0) return '';
   return (
     `${PLANNING_PRECEDENCE_SENTENCE}\n\n<project-planning-guidance>\n` +

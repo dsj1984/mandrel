@@ -10,7 +10,6 @@ import {
   buildScopeTriageSignal,
   buildSystemPrompts,
   PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
-  renderPlanningGuidanceBlock,
   renderStoriesTemplate,
   TICKET_SCHEMA_DESCRIPTOR,
 } from '../.agents/scripts/lib/orchestration/plan-context.js';
@@ -1621,15 +1620,24 @@ describe('plan-context planning guidance (PLANNING.md)', () => {
   });
 
   it('precedes the block with the one fixed precedence sentence', async () => {
-    const block = renderPlanningGuidanceBlock(GUIDANCE);
-    const [sentence] = block.split('\n\n');
+    const cwd = await guidedDir();
+    const env = await buildPlanContext({
+      mode: 'seed',
+      seedText: ONE_PAGER,
+      provider: buildProvider(),
+      config: {},
+      settings: {},
+      cwd,
+    });
+    const tail = env.systemPrompts.story.slice(renderStoryAuthorCore().length);
+    const [, sentence, element] = tail.split('\n\n');
     assert.match(sentence, /cannot relax any framework rule/);
     assert.match(
       sentence,
       /body-format lint, the story schema or a security rule/,
     );
-    assert.equal(renderPlanningGuidanceBlock(''), '');
-    assert.equal(renderPlanningGuidanceBlock(null), '');
+    assert.ok(element.startsWith('<project-planning-guidance>'));
+    await rm(cwd, { recursive: true, force: true });
   });
 
   it('planning.guidanceFile replaces PLANNING.md; missing or empty is a no-op', async () => {
@@ -1738,9 +1746,10 @@ describe('plan-context planning guidance (PLANNING.md)', () => {
     );
     assert.ok(
       env.systemPrompts.story.endsWith(
-        `${renderPlanningGuidanceBlock(guidance)}`,
+        `<project-planning-guidance>\n${guidance}${CLOSE}`,
       ),
     );
+    assert.match(env.systemPrompts.story, /cannot relax any framework rule/);
     await rm(cwd, { recursive: true, force: true });
   });
 });
