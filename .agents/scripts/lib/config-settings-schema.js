@@ -422,8 +422,14 @@ const GITHUB_SCHEMA = {
 const PLANNING_SCHEMA = {
   type: 'object',
   description:
-    'Inputs to `/mandrel-plan`: the opt-in navigability reachability gate.',
+    'Inputs to `/mandrel-plan`: the opt-in navigability reachability gate and the project planning guidance.',
   properties: {
+    guidanceFile: {
+      type: 'string',
+      minLength: 1,
+      description:
+        "Project planning guidance, a path relative to the project root. Unset, a root `PLANNING.md` is used when present; a missing, unreadable or empty file is a no-op and a path outside the project root is not read. Its text is appended to the story-author prompt (`systemPrompts.story`) in every plan-context mode, after the framework's story rules, and over 8,000 characters is truncated with a warning and an envelope record. Guidance may add rules a Story's Spec must state and project facts the planner should know, but cannot relax a framework rule, a body-format lint, the story schema or a security rule.",
+    },
     navigation: {
       type: 'object',
       description:

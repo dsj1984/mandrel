@@ -78,6 +78,9 @@ filled with rows that differed only by key.
 - `delivery.handoff.earlyReview` (Story #6351, 178): whether fewer handoff
   runs are worth extra review computations is a consumer cost preference that
   no gate, review or routing key records.
+- `planning.guidanceFile` (Story #6358, 179): which file holds a project's
+  planning rules is consumer layout, and `project.docsContextFiles` is docs
+  context read digest-first, which never reaches the story-author prompt.
 
 ### Consequences
 

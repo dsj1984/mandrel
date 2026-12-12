@@ -66,7 +66,9 @@ plus `systemPrompts.storySplitRules` for an N>1 draft and
 `dependencyCandidates[]` (Gate #3; path collisions), `priorFeedback` and
 advisory `complexitySignals` (**no routing authority**). An envelope over the
 planner-context ceiling is written truncated with a `truncated` note, never
-refused.
+refused. `systemPrompts.story` ends with the project's planning guidance
+(`planning.guidanceFile`, default a root `PLANNING.md`; at most 8,000
+characters, a cut recorded in `planningGuidance`): rules your Spec must state.
 
 **Triage each unknown by resolver** ([ref](helpers/plan-reference.md)): an
 **AFK** unknown (research settles it) is resolved before authoring, never

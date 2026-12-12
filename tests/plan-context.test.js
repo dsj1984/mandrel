@@ -1563,3 +1563,193 @@ describe('plan-context systemPrompts — tickets addendum (Story #5323)', () => 
     }
   });
 });
+
+describe('plan-context planning guidance (PLANNING.md)', () => {
+  const GUIDANCE =
+    '# Rules\nState what holds when an irreversible call retries.';
+  const CLOSE = '\n</project-planning-guidance>';
+
+  async function guidedDir(files = { 'PLANNING.md': GUIDANCE }) {
+    const dir = await makeTempDir('plan-ctx-guidance-');
+    for (const [name, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
+      await writeFile(path.join(dir, name), text);
+    }
+    return dir;
+  }
+
+  function guidedProvider() {
+    const provider = buildProvider();
+    provider.getTicket = async (id) => ({
+      id,
+      number: id,
+      title: 'Widget exporter',
+      body: ONE_PAGER,
+      labels: ['type::story'],
+    });
+    return provider;
+  }
+
+  const MODES = [
+    { mode: 'seed', seedText: ONE_PAGER },
+    { mode: 'seed-file', seedFileContent: ONE_PAGER },
+    { mode: 'tickets', ticketIds: [1] },
+    { mode: 'amends', amendsId: 4700 },
+  ];
+
+  it('appends a root PLANNING.md after the story rules in every mode', async () => {
+    const cwd = await guidedDir();
+    for (const args of MODES) {
+      const env = await buildPlanContext({
+        ...args,
+        provider: guidedProvider(),
+        config: {},
+        settings: {},
+        cwd,
+      });
+      const { story } = env.systemPrompts;
+      assert.ok(story.startsWith(renderStoryAuthorCore()), args.mode);
+      assert.ok(
+        story.endsWith(`<project-planning-guidance>\n${GUIDANCE}${CLOSE}`),
+        args.mode,
+      );
+      assert.equal(env.systemPrompts.storySplitRules, renderStorySplitRules());
+      assert.equal('planningGuidance' in env, false);
+    }
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  it('precedes the block with the one fixed precedence sentence', async () => {
+    const cwd = await guidedDir();
+    const env = await buildPlanContext({
+      mode: 'seed',
+      seedText: ONE_PAGER,
+      provider: buildProvider(),
+      config: {},
+      settings: {},
+      cwd,
+    });
+    const tail = env.systemPrompts.story.slice(renderStoryAuthorCore().length);
+    const [, sentence, element] = tail.split('\n\n');
+    assert.match(sentence, /cannot relax any framework rule/);
+    assert.match(
+      sentence,
+      /body-format lint, the story schema or a security rule/,
+    );
+    assert.ok(element.startsWith('<project-planning-guidance>'));
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  it('planning.guidanceFile replaces PLANNING.md; missing or empty is a no-op', async () => {
+    const cwd = await guidedDir({
+      'PLANNING.md': 'root rules',
+      'docs/plan.md': 'custom rules',
+      'docs/empty.md': '  \n',
+    });
+    const run = (planning) =>
+      buildPlanContext({
+        mode: 'seed',
+        seedText: ONE_PAGER,
+        provider: buildProvider(),
+        config: {},
+        settings: { planning },
+        cwd,
+      });
+    const custom = await run({ guidanceFile: 'docs/plan.md' });
+    assert.match(custom.systemPrompts.story, /custom rules\n<\/project/);
+    assert.doesNotMatch(custom.systemPrompts.story, /root rules/);
+    for (const guidanceFile of ['docs/missing.md', 'docs/empty.md']) {
+      const env = await run({ guidanceFile });
+      assert.deepEqual(env.systemPrompts, buildSystemPrompts(), guidanceFile);
+    }
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  it('a guidance path outside the project root is not read', async () => {
+    const outer = await guidedDir({ 'secret.md': 'outside rules' });
+    const cwd = path.join(outer, 'project');
+    await mkdir(cwd);
+    const env = await buildPlanContext({
+      mode: 'seed',
+      seedText: ONE_PAGER,
+      provider: buildProvider(),
+      config: { planning: { guidanceFile: '../secret.md' } },
+      settings: {},
+      cwd,
+    });
+    assert.deepEqual(env.systemPrompts, buildSystemPrompts());
+    await rm(outer, { recursive: true, force: true });
+  });
+
+  it('cuts guidance over 8,000 characters, records it, warns on stderr only', async () => {
+    const cwd = await guidedDir({ 'PLANNING.md': 'y'.repeat(8_500) });
+    const { routeAllOutputToStderr, setLevel } = await import(
+      '../.agents/scripts/lib/Logger.js'
+    );
+    routeAllOutputToStderr();
+    setLevel('info');
+    let stdout = '';
+    const stderr = [];
+    const originalError = console.error;
+    console.error = (...args) => stderr.push(args.join(' '));
+    let env;
+    try {
+      env = await emitPlanContext({
+        mode: 'seed',
+        seedText: ONE_PAGER,
+        provider: buildProvider(),
+        config: {},
+        settings: {},
+        cwd,
+        outPath: path.join(cwd, PLAN_CONTEXT_FILENAME),
+        stdout: {
+          write(chunk) {
+            stdout += chunk;
+            return true;
+          },
+        },
+      });
+    } finally {
+      console.error = originalError;
+      setLevel(null);
+    }
+    assert.ok(
+      env.systemPrompts.story.endsWith(`\n${'y'.repeat(8_000)}${CLOSE}`),
+    );
+    assert.doesNotMatch(env.systemPrompts.story, /y{8001}/);
+    assert.deepEqual(env.planningGuidance, {
+      file: 'PLANNING.md',
+      charsNotRendered: 500,
+    });
+    assert.ok(stderr.some((l) => /PLANNING\.md truncated at 8000/.test(l)));
+    const lines = stdout.split('\n').filter((l) => l.length > 0);
+    assert.equal(lines.length, 1);
+    assert.equal(JSON.parse(lines[0]).digest, 'plan-context');
+    await rm(cwd, { recursive: true, force: true });
+  });
+
+  it('an envelope cut to the ceiling keeps the guidance block whole', async () => {
+    const guidance = 'z'.repeat(8_000);
+    const cwd = await guidedDir({ 'PLANNING.md': guidance });
+    const env = await buildPlanContext({
+      mode: 'seed',
+      seedText: 'lorem ipsum dolor sit amet consectetur. '.repeat(9000),
+      provider: buildProvider(),
+      config: {},
+      settings: {},
+      cwd,
+    });
+    assert.ok(env.truncated.length > 0);
+    assert.ok(
+      Buffer.byteLength(JSON.stringify(env), 'utf-8') <=
+        PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
+    );
+    assert.ok(
+      env.systemPrompts.story.endsWith(
+        `<project-planning-guidance>\n${guidance}${CLOSE}`,
+      ),
+    );
+    assert.match(env.systemPrompts.story, /cannot relax any framework rule/);
+    await rm(cwd, { recursive: true, force: true });
+  });
+});
