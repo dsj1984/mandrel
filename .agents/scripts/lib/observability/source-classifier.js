@@ -69,6 +69,7 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'merge-baseline.js',
   'nav-registry-diff.js',
   'notify.js',
+  'outside-review.js',
   'plan-context.js',
   'plan-critics.js',
   'plan-persist.js',
