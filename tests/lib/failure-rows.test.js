@@ -213,6 +213,13 @@ describe('rows the cap cut', () => {
     assert.deepEqual(extracted('✖ a'), { rows: ['✖ a'], dropped: 0 });
   });
 
+  it('counts each distinct cut line once', () => {
+    const twice = [...many, ...many].join('\n');
+    assert.match(quoteFailureRows(twice), /; \(3 more not shown\)$/);
+    const block = [BEGIN, 'a', 'b', 'c', 'c', 'c'].join('\n');
+    assert.equal(extractFailureRows(block, { max: 2 }).dropped, 1);
+  });
+
   it('gives the tap and the extractor the same rows and dropped count', () => {
     const outputs = [
       many,

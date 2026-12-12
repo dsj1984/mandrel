@@ -68,19 +68,22 @@ const FINDINGS_END = '::mandrel-findings::end';
 const BIOME_SEVERITY = /^([✖×⚠!ℹi]) /;
 const BIOME_NOTE = new Set(['ℹ', 'i']);
 
-/** Capped, de-duplicated rows; a new line past the cap is counted, not kept. */
+/** Distinct lines remembered for de-duplication; bounds the sink's memory. */
+const MAX_SEEN = 1000;
+
+/**
+ * Capped, de-duplicated rows; a new line past the cap is counted, not quoted.
+ * Past `MAX_SEEN` distinct lines a repeat is counted again.
+ */
 function createRowSink(max) {
   const rows = [];
   const seen = new Set();
   let dropped = 0;
   const add = (text) => {
     if (seen.has(text)) return;
-    if (rows.length >= max) {
-      dropped += 1;
-      return;
-    }
-    seen.add(text);
-    rows.push(text);
+    if (seen.size < MAX_SEEN) seen.add(text);
+    if (rows.length >= max) dropped += 1;
+    else rows.push(text);
   };
   return { add, result: () => ({ rows: [...rows], dropped }) };
 }
@@ -195,11 +198,11 @@ export function tapFailureRows(retain, emit) {
     rows.push(line);
     emit(line);
   };
-  const rowsResult = () => {
-    const { rows: failureRows, dropped } = rows.result();
-    return dropped > 0
-      ? { failureRows, failureRowsDropped: dropped }
-      : { failureRows };
-  };
-  return { tap, rowsResult };
+  return { tap, rowsResult: () => tappedResult(rows.result()) };
+}
+
+function tappedResult({ rows, dropped }) {
+  return dropped > 0
+    ? { failureRows: rows, failureRowsDropped: dropped }
+    : { failureRows: rows };
 }
