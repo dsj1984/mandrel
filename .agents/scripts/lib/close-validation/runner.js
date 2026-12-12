@@ -49,10 +49,17 @@ import { defaultGetHeadSha } from './projections/head-sha.js';
  * `gate.hint` is the one that fits the outcome (none when deferred), so a
  * caller replaying it never prints the failing-tests hint for a non-failure.
  *
- * @param {{ gate: Gate, status: number, cwd: string, log: (m: string) => void, failureRows?: string[] }} args
+ * @param {{ gate: Gate, status: number, cwd: string, log: (m: string) => void, failureRows?: string[], failureRowsDropped?: number }} args
  * @returns {{ gate: Gate, status: number, cwd: string, outcome: 'deferred'|'timeout'|'over-budget'|'host-resources'|'failed' }}
  */
-function reportGateExit({ gate, status, cwd, log, failureRows }) {
+function reportGateExit({
+  gate,
+  status,
+  cwd,
+  log,
+  failureRows,
+  failureRowsDropped,
+}) {
   if (status === LOCK_WAIT_EXPIRED_EXIT_CODE) {
     log(
       `[close-validation] ⏸ ${gate.name} deferred (exit ${status}) — the full-suite lock wait expired, so nothing ran in ${cwd}`,
@@ -63,7 +70,7 @@ function reportGateExit({ gate, status, cwd, log, failureRows }) {
   const hinted = hintedExit(gate, status);
   if (hinted) return reportHintedExit({ gate, status, cwd, log, ...hinted });
   log(`[close-validation] ✖ ${gate.name} failed (exit ${status}) in ${cwd}`);
-  const failedGate = withFailureRows(gate, failureRows);
+  const failedGate = withFailureRows(gate, failureRows, failureRowsDropped);
   if (failedGate.hint) log(`[close-validation]   hint: ${failedGate.hint}`);
   return { gate: failedGate, status, cwd, outcome: 'failed' };
 }
@@ -267,7 +274,11 @@ export async function runCloseValidation({
         : {}),
       retainFailureRows: gate.retainFailureRows,
     });
-    return { status: result?.status ?? 1, failureRows: result?.failureRows };
+    return {
+      status: result?.status ?? 1,
+      failureRows: result?.failureRows,
+      failureRowsDropped: result?.failureRowsDropped,
+    };
   };
 
   const { independent, serial } = partitionGates(gates);
@@ -442,9 +453,16 @@ async function runSerialGates(
     dispatchGate,
   },
 ) {
-  const failGate = (gate, status, failureRows) => {
+  const failGate = (gate, status, failureRows, failureRowsDropped) => {
     failed.push(
-      reportGateExit({ gate, status, cwd: spawnCwd, log, failureRows }),
+      reportGateExit({
+        gate,
+        status,
+        cwd: spawnCwd,
+        log,
+        failureRows,
+        failureRowsDropped,
+      }),
     );
   };
   for (const gate of serial) {
@@ -572,7 +590,12 @@ function settleSerialResult(gate, result, ctx) {
     return false;
   }
   if (result.status !== 0) {
-    failGate(gate, result.status, result.failureRows);
+    failGate(
+      gate,
+      result.status,
+      result.failureRows,
+      result.failureRowsDropped,
+    );
     return true;
   }
   log(`[close-validation] ✓ ${gate.name}`);
