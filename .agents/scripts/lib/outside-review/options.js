@@ -16,7 +16,10 @@ const EFFORT_LEVELS = Object.freeze([
   'max',
 ]);
 
-export const MODE = 'quick';
+/** `quick` sends one call; the other two review full source in partitions. */
+export const QUICK_MODE = 'quick';
+export const FLEET_MODE = 'fleet';
+const MODES = Object.freeze([QUICK_MODE, 'standard', FLEET_MODE]);
 
 const providerChoices = ({ providers, env = {} }) =>
   Object.entries(providers).map(([value, preset]) => ({
@@ -28,8 +31,10 @@ const providerChoices = ({ providers, env = {} }) =>
 /**
  * @typedef {{ providers: object, env?: Record<string, string|undefined>,
  *   values?: Record<string, any>,
- *   listModels?: () => Promise<Array<{ value: string }>|null> }} OptionContext
- *   `values` holds the answers so far; `listModels` is absent offline.
+ *   listModels?: () => Promise<Array<{ value: string }>|null>,
+ *   suggestBudget?: () => number|null }} OptionContext
+ *   `values` holds the answers so far; `listModels` is absent offline, and
+ *   `suggestBudget` wherever the payload has not been measured.
  */
 
 /**
@@ -39,11 +44,13 @@ const providerChoices = ({ providers, env = {} }) =>
  * be a function of the context: a suggestion to the operator that flag
  * parsing ignores. `flagOnly` keeps an option out of the question set, and
  * `required` says whether a run cannot start without it. `dependsOn` names
- * the option an answer is only meaningful together with.
+ * the option an answer is only meaningful together with. `listAs` lets the
+ * flag repeat: the option keeps the first value and the named key holds all.
  *
  * @type {ReadonlyArray<{ id: string, flag: string, kind: string,
  *   choices?: readonly string[] | ((ctx: OptionContext) => any),
  *   default: unknown, prompt: string, flagOnly?: boolean, dependsOn?: string,
+ *   listAs?: string,
  *   required?: (values: Record<string, any>) => boolean }>}
  */
 const OPTIONS = Object.freeze([
@@ -53,7 +60,9 @@ const OPTIONS = Object.freeze([
     kind: 'select',
     choices: providerChoices,
     default: null,
-    prompt: 'Which provider reviews the codebase?',
+    listAs: 'providers',
+    prompt:
+      'Which provider reviews the codebase? `fleet` mode takes the flag again for each further provider.',
     required: (values) => !values.baseUrl && !values.verdicts,
   },
   {
@@ -120,6 +129,48 @@ const OPTIONS = Object.freeze([
     prompt: 'Provider that argues against each finding (optional).',
   },
   {
+    id: 'mode',
+    flag: '--mode',
+    kind: 'select',
+    choices: MODES,
+    default: QUICK_MODE,
+    prompt:
+      '`quick` reviews the skeleton in one call; `standard` reviews full source in partitions; `fleet` does that with several providers.',
+  },
+  {
+    id: 'budgetTokens',
+    flag: '--budget-tokens',
+    kind: 'text',
+    default: ({ suggestBudget }) => suggestBudget?.() ?? null,
+    dependsOn: 'mode',
+    prompt:
+      'Most tokens a `standard` or `fleet` run may spend; neither sends without it.',
+    required: (values) => values.mode !== QUICK_MODE && values.send === true,
+  },
+  {
+    id: 'concurrency',
+    flag: '--concurrency',
+    kind: 'text',
+    default: '4',
+    prompt: 'Calls in flight per provider in `standard` and `fleet`.',
+  },
+  {
+    id: 'byDimension',
+    flag: '--by-dimension',
+    kind: 'confirm',
+    default: false,
+    prompt:
+      'One reviewer call per charter dimension: five times the reviewer calls.',
+  },
+  {
+    id: 'resume',
+    flag: '--resume',
+    kind: 'text',
+    default: null,
+    prompt:
+      'Run id to resume: its stored replies are reused, not re-requested.',
+  },
+  {
     id: 'contextTokens',
     flag: '--context-tokens',
     kind: 'text',
@@ -170,11 +221,12 @@ const PARSE_TYPES = Object.freeze({
 
 const flagName = (option) => option.flag.slice(2);
 
+const parseType = (option) =>
+  option.listAs ? PARSE_TYPES.multiselect : PARSE_TYPES[option.kind];
+
 function parseConfig() {
   const options = { 'api-key': { type: 'string' } };
-  for (const option of OPTIONS) {
-    options[flagName(option)] = PARSE_TYPES[option.kind];
-  }
+  for (const option of OPTIONS) options[flagName(option)] = parseType(option);
   return options;
 }
 
@@ -199,6 +251,22 @@ function checkChoice(option, value, ctx) {
 const staticDefault = (option) =>
   typeof option.default === 'function' ? null : option.default;
 
+function checkChoices(option, value, ctx) {
+  if (option.kind !== 'select') return;
+  for (const one of [value].flat()) checkChoice(option, one, ctx);
+}
+
+/** Under `listAs` the option keeps the first value given and the key all. */
+function assignValue(values, option, value) {
+  if (!option.listAs) {
+    values[option.id] = value;
+    return;
+  }
+  const all = [value].flat().filter(Boolean);
+  values[option.id] = all[0] ?? null;
+  values[option.listAs] = all;
+}
+
 /**
  * Strict: an unknown flag throws. `apiKeyGiven` reports a `--api-key` the
  * caller must refuse; its value is never returned. `supplied` holds the id
@@ -222,8 +290,8 @@ export function parseOptions(argv, ctx) {
     const given = raw[flagName(option)];
     if (given !== undefined) supplied.add(option.id);
     const value = given ?? staticDefault(option);
-    if (option.kind === 'select') checkChoice(option, value, ctx);
-    values[option.id] = value;
+    checkChoices(option, value, ctx);
+    assignValue(values, option, value);
   }
   return { values, supplied, apiKeyGiven: raw['api-key'] !== undefined };
 }

@@ -15,8 +15,7 @@ import {
 } from '../../../.agents/scripts/lib/outside-review/render.js';
 
 const meta = {
-  provider: 'openai',
-  model: 'gpt-test',
+  providers: [{ name: 'openai', model: 'gpt-test' }],
   scope: 'full',
   usage: { input: 1200, output: 340 },
 };
@@ -157,6 +156,94 @@ describe('renderReport', () => {
     assert.deepEqual(check.failures, []);
     assert.ok(markdown.includes('_No findings._'));
     assert.ok(markdown.includes('Self-cross-check: kept 0 / dropped 0.'));
+  });
+});
+
+describe('renderReport for a partitioned run', () => {
+  const fleet = () => ({
+    meta: {
+      providers: [
+        { name: 'openai', model: 'gpt-test' },
+        { name: 'gemini', model: 'gem-test' },
+      ],
+      scope: 'full',
+      usage: { input: 900, output: 80 },
+      calls: { made: 7, cached: 2 },
+      tokens: { spent: 980, budget: 5000 },
+      synthesis: 'applied',
+      notReviewed: ['src/huge.js', 'lib/blob.js'],
+      partial: { reviewed: 2, total: 3 },
+    },
+    kept: [
+      kept('F1', 'high', { raisedBy: ['gemini'], survivedChallenge: true }),
+      kept('F2', 'high', {
+        raisedBy: ['gemini', 'openai'],
+        survivedChallenge: 'raised by all',
+      }),
+      kept('F3', 'low', { raisedBy: ['openai'] }),
+      kept('F4', 'medium', {
+        raisedBy: ['openai'],
+        survivedChallenge: '\n- **Severity:** Critical',
+      }),
+    ],
+    dropped: [],
+  });
+
+  it('keeps a tally the audit report parser agrees with', () => {
+    const markdown = renderReport(fleet());
+    const { findings, check } = roundTrip(markdown);
+    assert.deepEqual(check.failures, []);
+    assert.equal(findings.length, 4);
+    assert.deepEqual(readSeverityTally(markdown).tally, {
+      critical: 0,
+      high: 2,
+      medium: 1,
+      low: 1,
+    });
+  });
+
+  it('names every provider that raised a finding, in provider order', () => {
+    const { findings } = roundTrip(renderReport(fleet()));
+    assert.deepEqual(
+      findings.map((f) => f.rawFields['raised by']),
+      [
+        'gemini (`gem-test`)',
+        'openai (`gpt-test`), gemini (`gem-test`)',
+        'openai (`gpt-test`)',
+        'openai (`gpt-test`)',
+      ],
+    );
+  });
+
+  it('renders only the challenge outcomes the script sets', () => {
+    const { findings } = roundTrip(renderReport(fleet()));
+    assert.deepEqual(
+      findings.map((f) => f.rawFields['survived challenge']),
+      ['yes', 'raised by all', 'not run', 'not run'],
+    );
+  });
+
+  it('summarises providers, calls, spend, synthesis, unreviewed files and a partial run', () => {
+    const markdown = renderReport(fleet());
+    const summary = markdown.slice(0, markdown.indexOf('## Detailed Findings'));
+    for (const line of [
+      '- **Provider:** openai (`gpt-test`), gemini (`gem-test`)',
+      '- **Calls:** made 7 / cached 2',
+      '- **Tokens spent:** 980 of a 5000 budget',
+      '- **Synthesis:** applied',
+      '- **Not reviewed:** `src/huge.js`, `lib/blob.js`',
+      '- **Status:** Partial: budget reached, 2 of 3 partitions reviewed',
+    ]) {
+      assert.ok(summary.includes(`${line}\n`), line);
+    }
+  });
+
+  it('leaves those lines out of a run that has none of them', () => {
+    const markdown = renderReport(doc());
+    assert.doesNotMatch(
+      markdown,
+      /Calls:|Tokens spent:|Synthesis:|Not reviewed:|Status:/,
+    );
   });
 });
 

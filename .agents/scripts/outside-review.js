@@ -17,12 +17,20 @@ import {
   saveKeyToEnv,
 } from './lib/outside-review/credentials.js';
 import {
+  selectChallenger,
+  selectReviewers,
+} from './lib/outside-review/fleet.js';
+import {
   missingRequired,
   parseOptions,
   questions,
   usageFlags,
 } from './lib/outside-review/options.js';
-import { runOutsideReview } from './lib/outside-review/pipeline.js';
+import {
+  manifestLines,
+  runOutsideReview,
+  suggestBudget,
+} from './lib/outside-review/pipeline.js';
 import {
   listModels,
   loadPresets,
@@ -54,15 +62,12 @@ function refuseMissing(missing, { apiKeyStdin }) {
   throw new Error(`missing required input ${missing.join(', ')}: ${why}`);
 }
 
-/** The reviewing provider and the challenger, when one is selected. */
+/** Every provider a run would call: the reviewers, then any challenger. */
 function selectedProviders(values, presets) {
-  const targets = [resolveProvider(values, presets)];
-  if (values.challengeProvider) {
-    targets.push(
-      resolveProvider({ provider: values.challengeProvider }, presets),
-    );
-  }
-  return targets;
+  return [
+    ...selectReviewers(values, presets),
+    selectChallenger(values, presets),
+  ].filter(Boolean);
 }
 
 /**
@@ -98,17 +103,7 @@ function scrub(text, secrets) {
 }
 
 function confirmLines(manifest, promptPrice) {
-  const hosts = [manifest.provider, manifest.challenger]
-    .filter(Boolean)
-    .map((target) => target.host);
-  const lines = [
-    '',
-    'Ready to send:',
-    `  files: ${manifest.fileCount}`,
-    `  calls: ${manifest.calls}`,
-    `  token estimate: ${manifest.tokenEstimate}`,
-    `  destination: ${hosts.join(', ')}`,
-  ];
+  const lines = ['', 'Ready to send:', ...manifestLines(manifest)];
   if (promptPrice !== null) {
     const dollars = (manifest.tokenEstimate * promptPrice).toFixed(4);
     lines.push(`  estimated input cost: $${dollars} (output is billed on top)`);
@@ -120,9 +115,11 @@ function confirmLines(manifest, promptPrice) {
  * Ask what the flags left out, then return the consent hook the pipeline
  * calls once the payload is measured: `undefined` when `--send` was a flag.
  */
-async function runWizard({ io, ctx, supplied, keyring, fetchImpl, file }) {
+async function runWizard({ io, ctx, cwd, supplied, keyring, fetchImpl, file }) {
   const { values, providers } = ctx;
   let models = [];
+  ctx.suggestBudget = () =>
+    suggestBudget({ values, root: cwd, presets: providers });
   ctx.listModels = async () => {
     const provider = resolveProvider(values, providers);
     const apiKey = await keyring.ensure(provider);
@@ -227,6 +224,7 @@ async function main(opts, secrets) {
     run.confirmSend = await runWizard({
       io,
       ctx,
+      cwd,
       supplied,
       keyring,
       fetchImpl,
@@ -254,7 +252,8 @@ async function main(opts, secrets) {
  *   stderr?: { write: (s: string) => void } }} [opts]
  *   `env` defaults to `process.env` after the project's `.env` is loaded;
  *   `isTTY` defaults to whether stdin and stdout are both terminals.
- * @returns {Promise<number>} 0 = done, dry run, or declined; 1 = refused or failed
+ * @returns {Promise<number>} 0 = done, dry run, or declined; 1 = refused or
+ *   failed; 3 = a partial report, the token budget reached
  */
 export async function runCli({
   argv = process.argv.slice(2),
@@ -286,13 +285,13 @@ runAsCli(import.meta.url, runCli, {
   propagateExitCode: true,
   usage: {
     invocation:
-      'node .agents/scripts/outside-review.js [--provider <name>] [--scope <glob>] [--send]',
+      'node .agents/scripts/outside-review.js [--provider <name>] [--mode <name>] [--scope <glob>] [--send]',
     summary:
-      'Send the codebase skeleton to a model from another family and write its grounded findings to the audit results directory. Without --send it is a dry run: no network call. In a terminal, a run with no --provider asks its questions instead.',
+      'Send the codebase to a model from another family and write its grounded findings to the audit results directory: the skeleton in one call (quick), or full source in partitions under a token budget, with one provider (standard) or several (fleet). Without --send it is a dry run: no network call. In a terminal, a run with no --provider asks its questions instead.',
     flags: usageFlags(),
     notes: [
       'The API key is read from the environment variable the provider preset names (or --api-key-env), else from --api-key-stdin, else typed at a hidden prompt in the wizard; a key on the command line is refused.',
-      'Exit codes:\n  0  report written, dry run, or send declined\n  1  refused or failed',
+      'Exit codes:\n  0  report written, dry run, or send declined\n  1  refused or failed\n  3  partial report: the token budget was reached',
     ],
   },
 });

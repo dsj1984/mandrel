@@ -3,6 +3,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import {
+  missingRequired,
   parseOptions,
   usageFlags,
 } from '../../../.agents/scripts/lib/outside-review/options.js';
@@ -63,6 +64,11 @@ describe('option registry', () => {
         '--exclude',
         '--effort',
         '--challenge-provider',
+        '--mode',
+        '--budget-tokens',
+        '--concurrency',
+        '--by-dimension',
+        '--resume',
         '--context-tokens',
         '--send',
         '--verdicts',
@@ -84,6 +90,46 @@ describe('option registry', () => {
     assert.equal(values.scope, 'full');
     assert.equal(values.effort, null);
     assert.equal(apiKeyGiven, false);
+    assert.deepEqual(values.providers, ['gemini']);
+    assert.equal(values.mode, 'quick');
+    assert.equal(values.budgetTokens, null);
+    assert.equal(values.concurrency, '4');
+    assert.equal(values.byDimension, false);
+    assert.equal(values.resume, null);
+  });
+
+  it('lets --provider repeat: the first is the provider, all are the providers', () => {
+    const { values, supplied } = parseOptions(
+      ['--provider', 'gemini', '--provider', 'openai', '--mode', 'fleet'],
+      ctx,
+    );
+    assert.equal(values.provider, 'gemini');
+    assert.deepEqual(values.providers, ['gemini', 'openai']);
+    assert.ok(supplied.has('provider'));
+    assert.deepEqual(parseOptions([], ctx).values.providers, []);
+    assert.equal(parseOptions([], ctx).values.provider, null);
+    assert.throws(
+      () => parseOptions(['--provider', 'gemini', '--provider', 'nope'], ctx),
+      /--provider must be one of/,
+    );
+    assert.throws(
+      () => parseOptions(['--mode', 'huge'], ctx),
+      /--mode must be one of quick, standard, fleet/,
+    );
+  });
+
+  it('requires a token budget only to send in a partitioned mode', () => {
+    const missing = (argv) => missingRequired(parseOptions(argv, ctx).values);
+    const base = ['--provider', 'openai'];
+    assert.deepEqual(missing([...base, '--mode', 'standard']), []);
+    assert.deepEqual(missing([...base, '--send']), []);
+    assert.deepEqual(missing([...base, '--mode', 'fleet', '--send']), [
+      '--budget-tokens',
+    ]);
+    assert.deepEqual(
+      missing([...base, '--mode', 'fleet', '--send', '--budget-tokens', '9']),
+      [],
+    );
   });
 
   it('rejects a select value outside its choices and an unknown flag', () => {

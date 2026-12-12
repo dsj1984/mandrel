@@ -151,6 +151,82 @@ describe('outside-review dry run', () => {
   });
 });
 
+describe('outside-review dry run of a partitioned mode', () => {
+  it('prints the plan for standard and makes no request', async () => {
+    const root = repoWith();
+    const result = await run(root, [
+      '--provider',
+      'openai',
+      '--mode',
+      'standard',
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.calls, []);
+    assert.match(result.stdout, /dry run: nothing was sent/);
+    assert.match(
+      result.stdout,
+      / {2}partitions: 1 \(5 files, \d+ source tokens\)\n/,
+    );
+    assert.match(
+      result.stdout,
+      / {2}not reviewed: 0 files too large for a partition\n/,
+    );
+    assert.match(result.stdout, / {2}ledger calls: openai 1\n/);
+    assert.match(result.stdout, / {2}reviewer calls: openai 1\n/);
+    assert.match(result.stdout, / {2}challenge calls: none\n/);
+    assert.match(result.stdout, / {2}synthesis calls: none\n/);
+    assert.match(result.stdout, / {2}calls: 2\n/);
+    assert.match(result.stdout, / {2}token estimate: \d+\n/);
+    assert.doesNotMatch(result.stdout, /bytes:/);
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.equal(manifest.mode, 'standard');
+    assert.match(
+      result.stdout,
+      new RegExp(
+        `  budget: not set; --budget-tokens ${Math.ceil(manifest.tokenEstimate * 1.25)} is the estimate plus a quarter\n`,
+      ),
+    );
+    assert.ok(!fs.existsSync(path.join(root, REPORT)));
+  });
+
+  it('prints calls per role per provider and the budget for fleet, needing no key', async () => {
+    const root = repoWith();
+    const result = await run(
+      root,
+      [
+        '--provider',
+        'openai',
+        '--provider',
+        'gemini',
+        '--mode',
+        'fleet',
+        '--by-dimension',
+        '--budget-tokens',
+        '90000',
+      ],
+      { env: {} },
+    );
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.calls, []);
+    assert.match(result.stdout, / {2}ledger calls: openai 1\n/);
+    assert.match(result.stdout, / {2}reviewer calls: openai 5, gemini 5\n/);
+    assert.match(result.stdout, / {2}challenge calls: openai 1, gemini 1\n/);
+    assert.match(result.stdout, / {2}synthesis calls: openai 1\n/);
+    assert.match(result.stdout, / {2}calls: 14\n/);
+    assert.match(result.stdout, / {2}budget: 90000 tokens\n/);
+    assert.match(
+      result.stdout,
+      /destination: api\.openai\.com, generativelanguage\.googleapis\.com\n/,
+    );
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.deepEqual(
+      manifest.providers.map((provider) => provider.name),
+      ['openai', 'gemini'],
+    );
+    assert.equal(manifest.challenger, null);
+  });
+});
+
 describe('outside-review --send', () => {
   const findings = [
     finding({
@@ -621,7 +697,7 @@ const KEPT = {
   ],
 };
 /** Enter at every question between the model and the confirm screen. */
-const DEFAULTS = ['', '', '', '', ''];
+const DEFAULTS = ['', '', '', '', '', '', '', '', ''];
 
 /**
  * Run the script on a terminal double. `models` answers the model-list GET;
@@ -739,6 +815,10 @@ describe('outside-review wizard', () => {
       '--exclude',
       '--effort',
       '--challenge-provider',
+      '--mode',
+      '--budget-tokens',
+      '--concurrency',
+      '--resume',
     ]);
     assert.deepEqual(result.gets, []);
     assert.equal(result.calls[0].body.model, 'm-1');
@@ -813,7 +893,7 @@ describe('outside-review wizard', () => {
 
   it('shows files, calls, tokens and each host, and no dollar figure without prices', async () => {
     const result = await runWizard(repoWith(), {
-      answers: ['1', '', '', '', '', '', '2', 'n'],
+      answers: ['1', '', '', '', '', '', '2', '', '', '', '', 'n'],
       env: { OPENAI_API_KEY: TEST_KEY, GEMINI_API_KEY: TEST_KEY },
     });
     assert.equal(result.code, 0, result.stderr);
@@ -864,7 +944,17 @@ describe('outside-review wizard', () => {
   it("offers the last run's answers as defaults, in a file that holds no key", async () => {
     const root = repoWith();
     const first = await runWizard(root, {
-      answers: ['1', TEST_KEY, '2', 'src/a.js', '', 'docs/**', 'low', '', 'y'],
+      answers: [
+        '1',
+        TEST_KEY,
+        '2',
+        'src/a.js',
+        '',
+        'docs/**',
+        'low',
+        ...['', '', '', '', ''],
+        'y',
+      ],
       env: {},
       queue: [chatReply(KEPT)],
     });
@@ -878,12 +968,16 @@ describe('outside-review wizard', () => {
         exclude: ['docs/**'],
         effort: 'low',
         challengeProvider: null,
+        mode: 'quick',
+        budgetTokens: null,
+        concurrency: '4',
+        resume: null,
       },
     });
     assertKeyAbsent(root, first);
 
     const second = await runWizard(root, {
-      answers: ['', '', '', '', '', '', '', 'n'],
+      answers: ['', '', '', '', '', '', '', '', '', '', '', 'n'],
     });
     assert.equal(second.code, 0, second.stderr);
     assert.match(second.stdout, /\n--provider \[openai\]: /);
@@ -934,7 +1028,7 @@ describe('outside-review wizard', () => {
   it('asks for the challenger key only after the yes, and fails when a key is skipped', async () => {
     const root = repoWith();
     const result = await runWizard(root, {
-      answers: ['1', '', '', '', '', '', '2', 'y', ''],
+      answers: ['1', '', '', '', '', '', '2', '', '', '', '', 'y', ''],
       queue: [],
     });
     assert.equal(result.code, 1);
@@ -1152,6 +1246,11 @@ describe('outside-review --questions', () => {
         'exclude',
         'effort',
         'challengeProvider',
+        'mode',
+        'budgetTokens',
+        'concurrency',
+        'byDimension',
+        'resume',
         'send',
       ],
     );
@@ -1164,11 +1263,24 @@ describe('outside-review --questions', () => {
         'choices',
         'default',
       ]);
+      // The token budget counts model tokens; no question asks for a secret.
       assert.doesNotMatch(
         `${question.id} ${question.flag} ${question.prompt}`,
-        /key|secret|token|credential/i,
+        question.id === 'budgetTokens'
+          ? /key|secret|credential/i
+          : /key|secret|token|credential/i,
       );
     }
+    const byId = (id) => set.find((question) => question.id === id);
+    assert.deepEqual(
+      byId('mode').choices.map((choice) => choice.value),
+      ['quick', 'standard', 'fleet'],
+    );
+    assert.equal(byId('mode').default, 'quick');
+    assert.equal(byId('budgetTokens').flag, '--budget-tokens');
+    assert.equal(byId('budgetTokens').default, null);
+    assert.equal(byId('concurrency').default, '4');
+    assert.equal(byId('byDimension').kind, 'confirm');
     assert.deepEqual(
       set[0].choices.map((choice) => [
         choice.value,
@@ -1193,7 +1305,7 @@ describe('outside-review --questions', () => {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    assert.equal(JSON.parse(stdout).length, 8);
+    assert.equal(JSON.parse(stdout).length, 13);
   });
 });
 
