@@ -2015,6 +2015,10 @@
       "mi": 105.687
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/class-sweep.js",
+      "mi": 101.29
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js",
       "mi": 100.178
     },

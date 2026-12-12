@@ -7055,8 +7055,6 @@
       "<anon instancesOverlap/now.some(a)#0>": 1,
       "<anon list(v)#0>": 2,
       "<anon markOverridden/entries.map(e)#0>": 2,
-      "<anon markRepeats/findings.map(f)#0/earlier.some(e)#0>": 1,
-      "<anon markRepeats/findings.map(f)#0>": 4,
       "<anon markRepeats/history.runs.flatMap(r)#0>": 2,
       "<anon present(fields)#0/filter(v)#0>": 2,
       "<anon present(fields)#0>": 1,
@@ -7519,14 +7517,10 @@
       "directives": 1
     },
     ".agents/scripts/lib/orchestration/review-survival.js": {
-      "<anon chainOf/list.find(c)#0>": 1,
       "<anon evidenced(f)#0>": 2,
       "<anon topChain(all)#0/all.reduce(top,c)#0>": 2,
       "<anon topChain(all)#0>": 1,
-      "chainOf": 2,
-      "longestSurvivor": 3,
-      "resetSettled": 3,
-      "survive": 2
+      "resetSettled": 3
     },
     ".agents/scripts/lib/orchestration/run-epilogue.js": {
       "<anon buildRollupStepResult/proposals.discarded.map(item)#0>": 1,
@@ -8551,7 +8545,6 @@
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
       "<anon backedBy(families)#0/(f)#0>": 1,
       "<anon backedBy(families)#0>": 1,
-      "<anon capTrigger(persistent,round,cap,ceiling)#0>": 4,
       "<anon ceiling(rr)#0>": 1,
       "<anon checkerRan(record)#0>": 2,
       "<anon countedIn(families,cleared)#0/(run)#0/counts(f)#0>": 3,
@@ -8597,7 +8590,6 @@
       "reviewRoundEnvelope": 2,
       "reviewVerdict": 2,
       "settleWithReview": 2,
-      "singleChunk": 2,
       "startEarlyReview": 5,
       "startReview": 1.008,
       "stepReview": 1
