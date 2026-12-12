@@ -2491,6 +2491,42 @@
       "mi": 113.18
     },
     {
+      "path": ".agents/scripts/lib/outside-review/charter.js",
+      "mi": 97.194
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/ground.js",
+      "mi": 104.442
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/options.js",
+      "mi": 94.372
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/payload.js",
+      "mi": 105.26
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/pipeline.js",
+      "mi": 94.329
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/providers.js",
+      "mi": 94.835
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/render.js",
+      "mi": 107.243
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/skeleton.js",
+      "mi": 104.64
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/wire-openai-chat.js",
+      "mi": 102.79
+    },
+    {
       "path": ".agents/scripts/lib/path-security.js",
       "mi": 117.206
     },
@@ -2925,6 +2961,10 @@
     {
       "path": ".agents/scripts/orchestrate-ledger.js",
       "mi": 90.428
+    },
+    {
+      "path": ".agents/scripts/outside-review.js",
+      "mi": 92.355
     },
     {
       "path": ".agents/scripts/plan-context.js",

@@ -33,13 +33,14 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (77).** Each governs the surface named beside it; a
+**In force (78).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261212-outside-model-review`](decisions/20261212-outside-model-review.md) | The outside-model review calls a model API directly, opt-in, dry by default, outside the delivery review chain, with no Critical level | `.agents/scripts/outside-review.js` | Accepted |
 | [`20261210-agentrc-leaf-key-ceiling`](decisions/20261210-agentrc-leaf-key-ceiling.md) | Each leaf-key ceiling raise names the source the new key could not be derived from; one line per key | `scripts/lib/agentrc-key-ceiling.js` | Accepted |
 | [`20261209-6332`](decisions/20261209-6332.md) | llm-review runs through the delivery host's CLI, pinned per Story, with no fallback | `.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js` | Accepted |
 | [`20261208-6331`](decisions/20261208-6331.md) | Story checkouts are found by branch, adopted in place, and removed only when Mandrel owns them | `.agents/scripts/lib/worktree/resolve-checkout.js` | Accepted |
