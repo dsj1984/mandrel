@@ -2088,7 +2088,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-guidance.js",
-      "mi": 99.125
+      "mi": 105.864
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
