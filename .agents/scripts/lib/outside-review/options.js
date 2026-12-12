@@ -18,30 +18,50 @@ const EFFORT_LEVELS = Object.freeze([
 
 export const MODE = 'quick';
 
-const providerNames = ({ providers }) => Object.keys(providers);
+const providerChoices = ({ providers, env = {} }) =>
+  Object.entries(providers).map(([value, preset]) => ({
+    value,
+    apiKeyEnv: preset.apiKeyEnv,
+    keyPresent: Boolean(env[preset.apiKeyEnv]),
+  }));
 
 /**
- * `kind` is `select | multiselect | text | confirm`. `choices` is a list, a
- * function of `{ providers }`, or absent for free text.
+ * @typedef {{ providers: object, env?: Record<string, string|undefined>,
+ *   values?: Record<string, any>,
+ *   listModels?: () => Promise<Array<{ value: string }>|null> }} OptionContext
+ *   `values` holds the answers so far; `listModels` is absent offline.
+ */
+
+/**
+ * `kind` is `select | multiselect | text | confirm`. `choices` is a list or
+ * a function of the context (it may be async), absent for free text; a
+ * `text` option with choices also takes a value outside them. `default` may
+ * be a function of the context: a suggestion to the operator that flag
+ * parsing ignores. `flagOnly` keeps an option out of the question set, and
+ * `required` says whether a run cannot start without it.
  *
  * @type {ReadonlyArray<{ id: string, flag: string, kind: string,
- *   choices?: readonly string[] | ((ctx: { providers: object }) => string[]),
- *   default: unknown, prompt: string }>}
+ *   choices?: readonly string[] | ((ctx: OptionContext) => any),
+ *   default: unknown, prompt: string, flagOnly?: boolean,
+ *   required?: (values: Record<string, any>) => boolean }>}
  */
 const OPTIONS = Object.freeze([
   {
     id: 'provider',
     flag: '--provider',
     kind: 'select',
-    choices: providerNames,
+    choices: providerChoices,
     default: null,
     prompt: 'Which provider reviews the codebase?',
+    required: (values) => !values.baseUrl && !values.verdicts,
   },
   {
     id: 'model',
     flag: '--model',
     kind: 'text',
-    default: null,
+    choices: ({ listModels }) => listModels?.() ?? null,
+    default: ({ providers, values }) =>
+      providers[values?.provider]?.defaultModel ?? null,
     prompt: "Which model? Leave empty for the provider's default.",
   },
   {
@@ -49,6 +69,7 @@ const OPTIONS = Object.freeze([
     flag: '--base-url',
     kind: 'text',
     default: null,
+    flagOnly: true,
     prompt: 'Base URL of an OpenAI-compatible endpoint with no preset.',
   },
   {
@@ -56,6 +77,7 @@ const OPTIONS = Object.freeze([
     flag: '--api-key-env',
     kind: 'text',
     default: null,
+    flagOnly: true,
     prompt: 'Name of the environment variable that holds the API key.',
   },
   {
@@ -91,7 +113,7 @@ const OPTIONS = Object.freeze([
     id: 'challengeProvider',
     flag: '--challenge-provider',
     kind: 'select',
-    choices: providerNames,
+    choices: providerChoices,
     default: null,
     prompt: 'Provider that argues against each finding (optional).',
   },
@@ -100,6 +122,7 @@ const OPTIONS = Object.freeze([
     flag: '--context-tokens',
     kind: 'text',
     default: null,
+    flagOnly: true,
     prompt: "Context window in tokens; overrides the preset's.",
   },
   {
@@ -114,7 +137,25 @@ const OPTIONS = Object.freeze([
     flag: '--verdicts',
     kind: 'text',
     default: null,
+    flagOnly: true,
     prompt: 'Host verdicts file; re-renders the report with no network call.',
+  },
+  {
+    id: 'apiKeyStdin',
+    flag: '--api-key-stdin',
+    kind: 'confirm',
+    default: false,
+    flagOnly: true,
+    prompt:
+      'Read the API key as one line from stdin; every other input must be a flag.',
+  },
+  {
+    id: 'questions',
+    flag: '--questions',
+    kind: 'confirm',
+    default: false,
+    flagOnly: true,
+    prompt: 'Print the question set as JSON and exit; asks and sends nothing.',
   },
 ]);
 
@@ -135,27 +176,36 @@ function parseConfig() {
   return options;
 }
 
+const asChoice = (choice) =>
+  typeof choice === 'string' ? { value: choice } : choice;
+
+/** @returns {Array<{ value: string }>|null|Promise<Array<{ value: string }>|null>} */
 function choicesOf(option, ctx) {
-  return typeof option.choices === 'function'
-    ? option.choices(ctx)
-    : option.choices;
+  const choices =
+    typeof option.choices === 'function' ? option.choices(ctx) : option.choices;
+  return Array.isArray(choices) ? choices.map(asChoice) : (choices ?? null);
 }
 
 function checkChoice(option, value, ctx) {
-  const choices = choicesOf(option, ctx);
-  if (value === null || !choices || choices.includes(value)) return;
+  const names = choicesOf(option, ctx).map((choice) => choice.value);
+  if (value === null || names.includes(value)) return;
   throw new Error(
-    `${option.flag} must be one of ${choices.join(', ')} (got "${value}")`,
+    `${option.flag} must be one of ${names.join(', ')} (got "${value}")`,
   );
 }
 
+const staticDefault = (option) =>
+  typeof option.default === 'function' ? null : option.default;
+
 /**
  * Strict: an unknown flag throws. `apiKeyGiven` reports a `--api-key` the
- * caller must refuse; its value is never returned.
+ * caller must refuse; its value is never returned. `supplied` holds the id
+ * of every option the command line set.
  *
  * @param {string[]} argv
- * @param {{ providers: object }} ctx
- * @returns {{ values: Record<string, any>, apiKeyGiven: boolean }}
+ * @param {OptionContext} ctx
+ * @returns {{ values: Record<string, any>, supplied: Set<string>,
+ *   apiKeyGiven: boolean }}
  */
 export function parseOptions(argv, ctx) {
   const { values: raw } = parseArgs({
@@ -165,12 +215,51 @@ export function parseOptions(argv, ctx) {
     allowPositionals: false,
   });
   const values = {};
+  const supplied = new Set();
   for (const option of OPTIONS) {
-    const value = raw[flagName(option)] ?? option.default;
+    const given = raw[flagName(option)];
+    if (given !== undefined) supplied.add(option.id);
+    const value = given ?? staticDefault(option);
     if (option.kind === 'select') checkChoice(option, value, ctx);
     values[option.id] = value;
   }
-  return { values, apiKeyGiven: raw['api-key'] !== undefined };
+  return { values, supplied, apiKeyGiven: raw['api-key'] !== undefined };
+}
+
+/** @returns {string[]} the flag of each required option `values` lacks */
+export function missingRequired(values) {
+  return OPTIONS.filter(
+    (option) => option.required?.(values) && values[option.id] === null,
+  ).map((option) => option.flag);
+}
+
+/**
+ * The question set, one option at a time, so a question resolved later sees
+ * the answers `ctx.values` gained meanwhile. Options in `skip` are never
+ * resolved.
+ *
+ * @param {OptionContext} ctx
+ * @param {{ skip?: Set<string> }} [opts]
+ * @returns {AsyncGenerator<{ id: string, flag: string, kind: string,
+ *   prompt: string, choices: Array<{ value: string }>|null, default: unknown,
+ *   required: boolean }>}
+ */
+export async function* questions(ctx, { skip = new Set() } = {}) {
+  for (const option of OPTIONS) {
+    if (option.flagOnly || skip.has(option.id)) continue;
+    yield {
+      id: option.id,
+      flag: option.flag,
+      kind: option.kind,
+      prompt: option.prompt,
+      choices: await choicesOf(option, ctx),
+      default:
+        typeof option.default === 'function'
+          ? option.default(ctx)
+          : option.default,
+      required: Boolean(option.required?.(ctx.values ?? {})),
+    };
+  }
 }
 
 const VALUE_HINT = Object.freeze({

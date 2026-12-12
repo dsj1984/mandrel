@@ -66,6 +66,8 @@ describe('option registry', () => {
         '--context-tokens',
         '--send',
         '--verdicts',
+        '--api-key-stdin',
+        '--questions',
       ],
     );
     for (const [, prompt] of rows) assert.ok(prompt.length > 0);

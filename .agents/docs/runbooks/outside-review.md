@@ -9,9 +9,45 @@ concern solved several ways, and tests that assert the implementation.
 It is opt-in. Nothing in delivery runs it, and it never gates a close.
 
 ```bash
+node .agents/scripts/outside-review.js                            # asks
 node .agents/scripts/outside-review.js --provider openai          # dry run
 node .agents/scripts/outside-review.js --provider openai --send   # sends
 ```
+
+## The wizard
+
+Run the script in a terminal with no `--provider` and it asks for what the
+flags left out, so you can pass some inputs and be asked for the rest. A run
+with `--provider` (or the three flags of an unlisted endpoint) never asks.
+Without a terminal a missing `--provider` exits 1 and names the flag.
+
+The questions come in this order:
+
+1. **Provider.** Every preset is listed with whether its key variable is set.
+2. **Model.** The ids the provider's `/models` endpoint returns; pick one by
+   number or type any id. When the list cannot be fetched you type the id, with
+   the preset's default offered.
+3. **Scope**, then the optional inputs: a `--since` ref, `--exclude` globs
+   (separated by spaces), `--effort` and a challenge provider.
+4. **Confirm.** The file count, call count, token estimate and each destination
+   host. Answering `y` is your consent to send, in place of `--send`. Any other
+   answer exits 0 with nothing sent. A dollar estimate of the input is shown
+   only when the provider's model list carries prices, which `openrouter`'s
+   does.
+
+Press Enter to take the default shown in brackets; type `-` to clear one. Your
+answers are saved to `temp/audits/outside/last-answers.json` and offered as the
+defaults next time. That file never holds a key.
+
+### `--questions`
+
+`--questions` prints the same question set as one JSON array and exits, asking
+and sending nothing. It needs no terminal. Each entry is
+`{ id, flag, kind, prompt, choices, default }`, where `kind` is `select`,
+`multiselect`, `text` or `confirm`, and each provider choice carries
+`apiKeyEnv` and `keyPresent`. A host workflow uses it to ask through its own
+question UI and then passes the answers back as flags. It has no question that
+asks for a key.
 
 ## The dry run
 
@@ -55,9 +91,36 @@ host is `localhost`, `127.0.0.1` or `[::1]`.
 
 ## Credentials
 
-The key is read only from the environment variable the preset names, after the
-project's `.env` is loaded. There is no key flag: `--api-key` is refused. The
-key is never written to a log line, an error, a stored artifact or the report.
+Each provider's key is looked for in this order:
+
+1. The environment variable the preset names, after the project's `.env` is
+   loaded.
+2. One line on stdin, with `--api-key-stdin`.
+3. In the wizard only, a prompt that does not echo what you type.
+
+A typed or piped key is used for that one run and held in memory only. No key
+is ever written to a log line, an error, a stored artifact, the answers file or
+the report. `--api-key <value>` is refused: a key on the command line lands in
+shell history and the process list.
+
+```bash
+pass show openai/key | node .agents/scripts/outside-review.js \
+  --provider openai --send --api-key-stdin
+```
+
+`--api-key-stdin` reads the first line of a piped stdin. Because it uses up
+stdin, nothing can be asked: every other input must be a flag. It is refused
+unless exactly one selected provider (the reviewer or the challenger) lacks
+its environment variable, and refused when stdin is a terminal.
+
+### Saving a typed key
+
+After a call succeeds with a key you typed, the wizard offers to append it to
+`.env`. The offer is made only when `git check-ignore -q .env` succeeds, so a
+key cannot be saved into a file git would commit. Saying yes appends one
+`NAME=value` line, and creates `.env` with mode 0600 when it does not exist. A
+name already defined in `.env` is left as it is. Saying no leaves disk
+untouched.
 
 ## What is sent
 

@@ -50,6 +50,9 @@ const MAX_RETRIES = 3;
 const BACKOFF_BASE_MS = 1000;
 const MAX_RETRY_AFTER_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 600_000;
+const MODELS_TIMEOUT_MS = 15_000;
+/** Printable ASCII only: a model id is echoed to the operator's terminal. */
+const MODEL_ID = /^[\x21-\x7e]{1,200}$/;
 const ERROR_BODY_CHARS = 300;
 
 const PRESETS_SCHEMA = {
@@ -217,9 +220,13 @@ const isRetryable = (status) => status === 429 || status >= 500;
 
 // A ref'd timer, cleared in `finally`: `AbortSignal.timeout` is unref'd and
 // would let the process exit under a hanging request.
-async function fetchText(fetchImpl, { url, init }) {
+async function fetchText(
+  fetchImpl,
+  { url, init },
+  timeoutMs = REQUEST_TIMEOUT_MS,
+) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchImpl(url, {
       ...init,
@@ -271,6 +278,46 @@ export async function callProvider({
 }
 
 const isOk = (status) => status >= 200 && status < 300;
+
+/** USD per prompt token, or `null` when the entry carries no usable price. */
+function promptPrice(pricing) {
+  const price = Number.parseFloat(pricing?.prompt);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+}
+
+/**
+ * The provider's model list (`GET {baseUrl}/models`). Any failure throws a
+ * scrubbed message; the caller falls back to asking for the id.
+ *
+ * @param {{ provider: ReturnType<typeof resolveProvider>, apiKey: string,
+ *   fetchImpl: typeof fetch }} args
+ * @returns {Promise<Array<{ id: string, promptPrice: number|null }>>}
+ */
+export async function listModels({ provider, apiKey, fetchImpl }) {
+  try {
+    const reply = await fetchText(
+      fetchImpl,
+      {
+        url: `${provider.baseUrl.replace(/\/+$/, '')}/models`,
+        init: { method: 'GET', headers: { Authorization: `Bearer ${apiKey}` } },
+      },
+      MODELS_TIMEOUT_MS,
+    );
+    if (!isOk(reply.status)) {
+      throw new Error(`${provider.host} answered ${reply.status}`);
+    }
+    const { data } = JSON.parse(reply.body);
+    if (!Array.isArray(data)) throw new Error('the reply lists no models');
+    return data
+      .filter((m) => typeof m?.id === 'string' && MODEL_ID.test(m.id))
+      .map((model) => ({
+        id: model.id,
+        promptPrice: promptPrice(model.pricing),
+      }));
+  } catch (err) {
+    throw new Error(scrubSecret(err?.message ?? err, apiKey));
+  }
+}
 
 /** @returns {Promise<string>} the 2xx body; `request.schema` is cleared on a structured-format rejection */
 async function sendWithRetries(wire, request, { fetchImpl, sleep, now }) {

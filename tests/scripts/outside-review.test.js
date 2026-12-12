@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,7 @@ import {
 import {
   chatReply,
   fakeFetch,
+  fakeTerminal,
   finding,
   forbiddenFetch,
   response,
@@ -82,7 +84,10 @@ async function run(
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const runDirs = (root) =>
   fs.existsSync(path.join(root, OUTSIDE))
-    ? fs.readdirSync(path.join(root, OUTSIDE)).sort()
+    ? fs
+        .readdirSync(path.join(root, OUTSIDE))
+        .filter((name) => name !== 'last-answers.json')
+        .sort()
     : [];
 const artifact = (root, name) =>
   read(root, path.join(OUTSIDE, runDirs(root).at(-1), name));
@@ -607,6 +612,591 @@ describe('outside-review --verdicts', () => {
   });
 });
 
+const ANSWERS = path.join(OUTSIDE, 'last-answers.json');
+const IGNORING_ENV = { '.gitignore': 'temp/\n.env\n' };
+const MODELS = { data: [{ id: 'gpt-a' }, { id: 'gpt-b' }] };
+const KEPT = {
+  findings: [
+    finding({ evidence: [{ path: 'src/a.js', symbol: 'return a + b' }] }),
+  ],
+};
+/** Enter at every question between the model and the confirm screen. */
+const DEFAULTS = ['', '', '', '', ''];
+
+/**
+ * Run the script on a terminal double. `models` answers the model-list GET;
+ * `queue` answers the chat calls, and with no queue any chat call throws.
+ */
+async function runWizard(
+  root,
+  { argv = [], answers = [], env = { OPENAI_API_KEY: TEST_KEY }, ...net } = {},
+) {
+  const { models = response(200, MODELS), queue } = net;
+  const chat = queue ? fakeFetch(queue) : forbiddenFetch();
+  const gets = [];
+  const term = fakeTerminal(answers);
+  let stderr = '';
+  const code = await runCli({
+    argv,
+    cwd: root,
+    env,
+    fetchImpl: async (url, init) => {
+      if (init.method !== 'GET') return chat.fetchImpl(url, init);
+      gets.push({ url, init });
+      return models;
+    },
+    sleep: async () => {},
+    stdin: term.input,
+    stdout: term.output,
+    stderr: { write: (s) => (stderr += s) },
+  });
+  return {
+    code,
+    stdout: term.text(),
+    stderr,
+    calls: chat.calls,
+    gets,
+    term,
+  };
+}
+
+const position = (text, needle) => {
+  const at = text.indexOf(needle);
+  assert.notEqual(at, -1, `"${needle}" was never printed`);
+  return at;
+};
+
+describe('outside-review wizard', () => {
+  it('asks provider, model, scope and confirmation in order, and sends only after a yes', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: ['1', '', ...DEFAULTS, 'y'],
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    const order = [
+      '\n--provider',
+      '\n--model',
+      '\n--scope',
+      '\n--since',
+      'Ready to send:',
+      '\n--send [y/N]: ',
+    ].map((needle) => position(result.stdout, needle));
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+    );
+    assert.equal(result.calls.length, 1);
+    assert.equal(result.calls[0].body.model, 'gpt-6.3-astra');
+    assert.match(result.stdout, /kept 1 \/ dropped 0/);
+    assert.ok(fs.existsSync(path.join(root, REPORT)));
+    assertKeyAbsent(root, result);
+  });
+
+  it('a no at the confirm screen exits 0 with nothing sent', async () => {
+    for (const answer of ['n', '', 'maybe']) {
+      const root = repoWith();
+      const result = await runWizard(root, {
+        answers: ['1', '', ...DEFAULTS, answer],
+      });
+      assert.equal(result.code, 0, result.stderr);
+      assert.deepEqual(result.calls, []);
+      assert.match(result.stdout, /nothing was sent/);
+      assert.ok(!fs.existsSync(path.join(root, REPORT)));
+    }
+  });
+
+  it('asks nothing when the flags supply every required input', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, { argv: ['--provider', 'openai'] });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, /dry run: nothing was sent/);
+    assert.ok(!result.stdout.includes('--model'));
+    assert.deepEqual(result.gets, []);
+    assert.ok(!fs.existsSync(path.join(root, ANSWERS)));
+
+    const sent = await runWizard(repoWith(), {
+      argv: ['--provider', 'openai', '--send'],
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(sent.code, 0, sent.stderr);
+    assert.ok(!sent.stdout.includes(': '), 'no prompt was written');
+  });
+
+  it('asks only for what the flags left out', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      argv: ['--model', 'm-1', '--scope', 'src/a.js', '--send'],
+      answers: ['1', ...DEFAULTS.slice(1)],
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.deepEqual(result.stdout.match(/^--[a-z-]+/gm), [
+      '--provider',
+      '--since',
+      '--exclude',
+      '--effort',
+      '--challenge-provider',
+    ]);
+    assert.deepEqual(result.gets, []);
+    assert.equal(result.calls[0].body.model, 'm-1');
+  });
+
+  it('without a terminal a missing required input exits non-zero naming the flag', async () => {
+    const root = repoWith();
+    const result = await run(root, []);
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /missing required input --provider/);
+    assert.deepEqual(runDirs(root), []);
+
+    const halfTty = fakeTerminal(['1']);
+    let stderr = '';
+    const code = await runCli({
+      argv: [],
+      cwd: root,
+      env: {},
+      fetchImpl: forbiddenFetch().fetchImpl,
+      stdin: halfTty.input,
+      stdout: { write: () => true },
+      stderr: { write: (s) => (stderr += s) },
+    });
+    assert.equal(code, 1);
+    assert.match(stderr, /missing required input --provider/);
+    assert.deepEqual(halfTty.unused(), ['1']);
+  });
+
+  it('lists the model ids the provider returns and sends the one picked', async () => {
+    const result = await runWizard(repoWith(), {
+      answers: ['1', '2', ...DEFAULTS, 'y'],
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(result.stdout, / {2}1\) gpt-a\n {2}2\) gpt-b\n--model/);
+    assert.equal(result.gets.length, 1);
+    assert.equal(result.gets[0].url, 'https://api.openai.com/v1/models');
+    assert.equal(result.calls[0].body.model, 'gpt-b');
+  });
+
+  it('falls back to free text with the preset default when the model list fails', async () => {
+    for (const models of [
+      response(500, 'boom'),
+      response(200, { data: [] }),
+      response(200, '<html>'),
+    ]) {
+      const result = await runWizard(repoWith(), {
+        answers: ['2', '', ...DEFAULTS, 'y'],
+        env: { GEMINI_API_KEY: TEST_KEY },
+        models,
+        queue: [chatReply(KEPT)],
+      });
+      assert.equal(result.code, 0, result.stderr);
+      assert.ok(!result.stdout.includes('1) gpt-a'));
+      assert.match(
+        result.stdout,
+        /\n--model \[gemini-4-carbon, - for none\]: /,
+      );
+      assert.equal(result.calls[0].body.model, 'gemini-4-carbon');
+    }
+    const typed = await runWizard(repoWith(), {
+      answers: ['1', 'my-model', ...DEFAULTS, 'y'],
+      models: response(500, 'boom'),
+      queue: [chatReply(KEPT)],
+    });
+    assert.match(
+      typed.stdout,
+      /could not list models \(api\.openai\.com answered 500\)/,
+    );
+    assert.equal(typed.calls[0].body.model, 'my-model');
+  });
+
+  it('shows files, calls, tokens and each host, and no dollar figure without prices', async () => {
+    const result = await runWizard(repoWith(), {
+      answers: ['1', '', '', '', '', '', '2', 'n'],
+      env: { OPENAI_API_KEY: TEST_KEY, GEMINI_API_KEY: TEST_KEY },
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(
+      result.stdout,
+      /Ready to send:\n {2}files: 5\n {2}calls: 2\n {2}token estimate: \d+\n {2}destination: api\.openai\.com, generativelanguage\.googleapis\.com\n\n/,
+    );
+    assert.ok(!result.stdout.includes('$'));
+  });
+
+  it('shows a dollar estimate when the model list carries prices', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: ['3', '1', ...DEFAULTS, 'n'],
+      env: { OPENROUTER_API_KEY: TEST_KEY },
+      models: response(200, {
+        data: [
+          {
+            id: 'vendor/priced',
+            pricing: { prompt: '0.001', completion: '0.002' },
+          },
+          { id: 'vendor/unpriced' },
+        ],
+      }),
+    });
+    assert.equal(result.code, 0, result.stderr);
+    const { tokenEstimate } = JSON.parse(artifact(root, 'manifest.json'));
+    assert.ok(
+      result.stdout.includes(
+        `  estimated input cost: $${(tokenEstimate * 0.001).toFixed(4)} (output is billed on top)\n`,
+      ),
+      result.stdout,
+    );
+
+    const unpriced = await runWizard(repoWith(), {
+      answers: ['3', '2', ...DEFAULTS, 'n'],
+      env: { OPENROUTER_API_KEY: TEST_KEY },
+      models: response(200, {
+        data: [
+          { id: 'vendor/priced', pricing: { prompt: '0.001' } },
+          { id: 'vendor/unpriced' },
+        ],
+      }),
+    });
+    assert.ok(!unpriced.stdout.includes('$'));
+  });
+
+  it("offers the last run's answers as defaults, in a file that holds no key", async () => {
+    const root = repoWith();
+    const first = await runWizard(root, {
+      answers: ['1', TEST_KEY, '2', 'src/a.js', '', 'docs/**', 'low', '', 'y'],
+      env: {},
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(first.code, 0, first.stderr);
+    assert.deepEqual(JSON.parse(read(root, ANSWERS)), {
+      answers: {
+        provider: 'openai',
+        model: 'gpt-b',
+        scope: 'src/a.js',
+        since: null,
+        exclude: ['docs/**'],
+        effort: 'low',
+        challengeProvider: null,
+      },
+    });
+    assertKeyAbsent(root, first);
+
+    const second = await runWizard(root, {
+      answers: ['', '', '', '', '', '', '', 'n'],
+    });
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stdout, /\n--provider \[openai\]: /);
+    assert.match(second.stdout, /\n--model \[gpt-b, - for none\]: /);
+    assert.match(second.stdout, /\n--scope \[src\/a\.js, - for none\]: /);
+    assert.match(second.stdout, /\n--exclude \[docs\/\*\*, - for none\]: /);
+    assert.match(second.stdout, /\n--effort \[low, - for none\]: /);
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.equal(manifest.scope, 'src/a.js');
+    assert.equal(manifest.provider.model, 'gpt-b');
+  });
+
+  it('reads a missing key without echoing it and keeps it out of everything written', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: ['1', TEST_KEY, '', ...DEFAULTS, 'y'],
+      env: {},
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.rawModes, [true, false]);
+    assert.match(result.stdout, /OPENAI_API_KEY is not set\. Paste the key/);
+    for (const request of [result.gets[0], result.calls[0]]) {
+      assert.equal(request.init.headers.Authorization, `Bearer ${TEST_KEY}`);
+    }
+    assert.match(
+      result.stdout,
+      /OPENAI_API_KEY was not saved: git does not ignore \.env/,
+    );
+    assert.ok(!fs.existsSync(path.join(root, '.env')));
+    assertKeyAbsent(root, result);
+    assert.ok(!Object.values(process.env).includes(TEST_KEY));
+  });
+
+  it('keeps a typed key out of the error when the call fails', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: ['1', TEST_KEY, '', ...DEFAULTS, 'y'],
+      env: {},
+      queue: [response(401, `invalid key ${TEST_KEY}`)],
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /api\.openai\.com answered 401/);
+    assert.ok(!result.stdout.includes('.env'), 'no save offer after a failure');
+    assertKeyAbsent(root, result);
+  });
+
+  it('asks for the challenger key only after the yes, and fails when a key is skipped', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: ['1', '', '', '', '', '', '2', 'y', ''],
+      queue: [],
+    });
+    assert.equal(result.code, 1);
+    assert.ok(
+      position(result.stdout, '--send [y/N]: ') <
+        position(result.stdout, 'GEMINI_API_KEY is not set'),
+    );
+    assert.match(result.stderr, /set GEMINI_API_KEY/);
+    assert.deepEqual(result.calls, []);
+  });
+
+  it('refuses the key prompt when echo cannot be turned off', async () => {
+    const term = fakeTerminal(['1', TEST_KEY]);
+    term.input.setRawMode = undefined;
+    let stderr = '';
+    const code = await runCli({
+      argv: [],
+      cwd: repoWith(),
+      env: {},
+      fetchImpl: forbiddenFetch().fetchImpl,
+      stdin: term.input,
+      stdout: term.output,
+      stderr: { write: (s) => (stderr += s) },
+    });
+    assert.equal(code, 1);
+    assert.match(stderr, /terminal echo cannot be turned off/);
+    assert.deepEqual(term.unused(), [TEST_KEY]);
+  });
+});
+
+describe('outside-review .env save', () => {
+  const typedRun = (root, save, extra = {}) =>
+    runWizard(root, {
+      answers: ['1', TEST_KEY, '', ...DEFAULTS, 'y', ...save],
+      env: {},
+      queue: [chatReply(KEPT)],
+      ...extra,
+    });
+
+  it('accepting appends exactly one line', async () => {
+    const root = repoWith(IGNORING_ENV);
+    fs.writeFileSync(path.join(root, '.env'), 'OTHER=1\n');
+    const result = await typedRun(root, ['y']);
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(result.stdout, /Append OPENAI_API_KEY to \.env/);
+    assert.equal(read(root, '.env'), `OTHER=1\nOPENAI_API_KEY=${TEST_KEY}\n`);
+    assert.ok(!result.stdout.includes(TEST_KEY));
+    assert.ok(!result.stderr.includes(TEST_KEY));
+  });
+
+  it('declining writes nothing', async () => {
+    for (const answer of ['n', '']) {
+      const root = repoWith(IGNORING_ENV);
+      const result = await typedRun(root, [answer]);
+      assert.equal(result.code, 0, result.stderr);
+      assert.match(result.stdout, /Append OPENAI_API_KEY to \.env/);
+      assert.ok(!fs.existsSync(path.join(root, '.env')));
+    }
+  });
+
+  it('does not overwrite a name already defined there', async () => {
+    const root = repoWith(IGNORING_ENV);
+    fs.writeFileSync(path.join(root, '.env'), 'OPENAI_API_KEY=\n');
+    const result = await typedRun(root, ['y']);
+    assert.equal(result.code, 0, result.stderr);
+    assert.match(
+      result.stdout,
+      /not saved: OPENAI_API_KEY is already defined there/,
+    );
+    assert.equal(read(root, '.env'), 'OPENAI_API_KEY=\n');
+  });
+
+  it('is not offered when git does not ignore .env', async () => {
+    const root = repoWith();
+    const result = await typedRun(root, []);
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(!result.stdout.includes('Append OPENAI_API_KEY'));
+    assert.ok(!fs.existsSync(path.join(root, '.env')));
+  });
+
+  it('is not offered for a key that came from the environment', async () => {
+    const root = repoWith(IGNORING_ENV);
+    const result = await runWizard(root, {
+      answers: ['1', '', ...DEFAULTS, 'y'],
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(!result.stdout.includes('.env'));
+    assert.ok(!fs.existsSync(path.join(root, '.env')));
+  });
+});
+
+describe('outside-review --api-key-stdin', () => {
+  const pipedRun = (root, argv, { env = {}, queue, line = TEST_KEY } = {}) => {
+    const stdin = new PassThrough();
+    stdin.end(`${line}\n`);
+    const net = queue ? fakeFetch(queue) : forbiddenFetch();
+    const captured = { stdout: '', stderr: '', calls: net.calls };
+    return runCli({
+      argv: [...argv, '--api-key-stdin'],
+      cwd: root,
+      env,
+      fetchImpl: net.fetchImpl,
+      sleep: async () => {},
+      stdin,
+      stdout: { write: (s) => (captured.stdout += s) },
+      stderr: { write: (s) => (captured.stderr += s) },
+    }).then((code) => ({ code, ...captured }));
+  };
+
+  it('supplies the key for the single provider that lacks one', async () => {
+    const root = repoWith(IGNORING_ENV);
+    const result = await pipedRun(
+      root,
+      ['--provider', 'openai', '--challenge-provider', 'gemini', '--send'],
+      {
+        env: { OPENAI_API_KEY: 'from-env' },
+        queue: [chatReply(KEPT), chatReply({ verdicts: [] })],
+      },
+    );
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(
+      result.calls.map((call) => call.init.headers.Authorization),
+      ['Bearer from-env', `Bearer ${TEST_KEY}`],
+    );
+    assert.ok(!fs.existsSync(path.join(root, '.env')));
+    assert.ok(!fs.existsSync(path.join(root, ANSWERS)));
+    assertKeyAbsent(root, result);
+  });
+
+  it('is refused when no selected provider lacks a key, or several do', async () => {
+    const root = repoWith();
+    const none = await pipedRun(root, ['--provider', 'openai', '--send'], {
+      env: { OPENAI_API_KEY: 'from-env' },
+    });
+    assert.equal(none.code, 1);
+    assert.match(
+      none.stderr,
+      /--api-key-stdin refused: every selected provider already has its key/,
+    );
+
+    const several = await pipedRun(root, [
+      '--provider',
+      'openai',
+      '--challenge-provider',
+      'gemini',
+      '--send',
+    ]);
+    assert.equal(several.code, 1);
+    assert.match(
+      several.stderr,
+      /cannot supply 2 keys \(OPENAI_API_KEY, GEMINI_API_KEY\)/,
+    );
+    for (const result of [none, several]) {
+      assert.deepEqual(result.calls, []);
+      assert.deepEqual(runDirs(root), []);
+      assertKeyAbsent(root, result);
+    }
+  });
+
+  it('requires every other input as a flag, even on a terminal', async () => {
+    const term = fakeTerminal(['1']);
+    let stderr = '';
+    const code = await runCli({
+      argv: ['--api-key-stdin'],
+      cwd: repoWith(),
+      env: {},
+      fetchImpl: forbiddenFetch().fetchImpl,
+      stdin: term.input,
+      stdout: term.output,
+      stderr: { write: (s) => (stderr += s) },
+    });
+    assert.equal(code, 1);
+    assert.match(
+      stderr,
+      /missing required input --provider: --api-key-stdin consumes stdin/,
+    );
+    assert.equal(term.text(), '');
+  });
+
+  it('keeps a piped key out of the error when the call fails', async () => {
+    const root = repoWith();
+    const result = await pipedRun(root, ['--provider', 'openai', '--send'], {
+      queue: [
+        () => {
+          throw new Error(`socket closed sending ${TEST_KEY}`);
+        },
+      ],
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.stderr, /socket closed/);
+    assertKeyAbsent(root, result);
+  });
+});
+
+describe('outside-review --questions', () => {
+  it('prints every question as JSON without a terminal, and sends and writes nothing', async () => {
+    const root = repoWith();
+    const result = await run(root, ['--questions'], {
+      env: { GEMINI_API_KEY: TEST_KEY },
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.calls, []);
+    assert.ok(!fs.existsSync(path.join(root, 'temp')));
+    assert.ok(!result.stdout.includes(TEST_KEY));
+    const set = JSON.parse(result.stdout);
+    assert.deepEqual(
+      set.map((question) => question.id),
+      [
+        'provider',
+        'model',
+        'scope',
+        'since',
+        'exclude',
+        'effort',
+        'challengeProvider',
+        'send',
+      ],
+    );
+    for (const question of set) {
+      assert.deepEqual(Object.keys(question), [
+        'id',
+        'flag',
+        'kind',
+        'prompt',
+        'choices',
+        'default',
+      ]);
+      assert.doesNotMatch(
+        `${question.id} ${question.flag} ${question.prompt}`,
+        /key|secret|token|credential/i,
+      );
+    }
+    assert.deepEqual(
+      set[0].choices.map((choice) => [
+        choice.value,
+        choice.apiKeyEnv,
+        choice.keyPresent,
+      ]),
+      [
+        ['openai', 'OPENAI_API_KEY', false],
+        ['gemini', 'GEMINI_API_KEY', true],
+        ['openrouter', 'OPENROUTER_API_KEY', false],
+      ],
+    );
+    assert.equal(
+      set.find((question) => question.id === 'scope').default,
+      'full',
+    );
+  });
+
+  it('runs as a child process with stdin closed', () => {
+    const stdout = execFileSync(process.execPath, [SCRIPT, '--questions'], {
+      cwd: repoWith(),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    assert.equal(JSON.parse(stdout).length, 8);
+  });
+});
+
 describe('outside-review --help', () => {
   it('prints a usage block and does no other work', () => {
     const root = repoWith();
@@ -615,7 +1205,14 @@ describe('outside-review --help', () => {
       encoding: 'utf8',
     });
     assert.match(stdout, /^Usage: node \.agents\/scripts\/outside-review\.js/);
-    for (const flag of ['--provider', '--scope', '--send', '--verdicts']) {
+    for (const flag of [
+      '--provider',
+      '--scope',
+      '--send',
+      '--verdicts',
+      '--api-key-stdin',
+      '--questions',
+    ]) {
       assert.ok(stdout.includes(flag), flag);
     }
     assert.ok(!fs.existsSync(path.join(root, 'temp')));
