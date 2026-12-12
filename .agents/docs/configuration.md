@@ -131,10 +131,11 @@ GitHub provider identity plus the remote stance the bootstrap enforces. `owner`,
 
 ### `planning` (optional)
 
-Inputs to `/mandrel-plan`: the opt-in navigability reachability gate.
+Inputs to `/mandrel-plan`: the opt-in navigability reachability gate and the project planning guidance.
 
 | Key | Required | Type | Default | Description |
 | --- | --- | --- | --- | --- |
+| `guidanceFile` | No | `string` | — | Project planning guidance, a path relative to the project root. Unset, a root `PLANNING.md` is used when present; a missing, unreadable or empty file is a no-op and a path outside the project root is not read. Its text is appended to the story-author prompt (`systemPrompts.story`) in every plan-context mode, after the framework's story rules, and over 8,000 characters is truncated with a warning and an envelope record. Guidance may add rules a Story's Spec must state and project facts the planner should know, but cannot relax a framework rule, a body-format lint, the story schema or a security rule. |
 | `navigation` | No | `object` | — | Opt-in navigability reachability gate. Absent or empty routeGlobs is a silent no-op. |
 | `navigation.routeGlobs` | No | `array<string>` | `[]` | Glob patterns (e.g. pages/**, app/**/route.ts) marking paths that add a user-facing route. Same glob semantics as every other Mandrel glob, matching dot-prefixed segments; a literal bracket in a pattern is escaped with a backslash. |
 | `navigation.navRegistry` | No | `array<string>` | `[]` | Tokens identifying the nav-registry SSOT a route-adding Story is expected to reference. |

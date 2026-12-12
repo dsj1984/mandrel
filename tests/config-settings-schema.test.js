@@ -237,6 +237,20 @@ describe('planning.* shape', () => {
     assert.equal(validate({ ...REQ, planning: {} }), true);
   });
 
+  it('accepts a string planning.guidanceFile and rejects any other value', () => {
+    assert.equal(
+      validate({ ...REQ, planning: { guidanceFile: 'docs/PLANNING.md' } }),
+      true,
+    );
+    for (const guidanceFile of [42, true, ['PLANNING.md'], '']) {
+      assert.equal(
+        validate({ ...REQ, planning: { guidanceFile } }),
+        false,
+        JSON.stringify(guidanceFile),
+      );
+    }
+  });
+
   it('rejects planning.memoryPool, folded into INDEX_BYTE_CEILING (Story #5382)', () => {
     // The precompiled validator is what every runtime path calls, so this
     // is the assertion that the removal survived the mirror + `validator:gen`
