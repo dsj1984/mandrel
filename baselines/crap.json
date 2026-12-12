@@ -4877,6 +4877,9 @@
       "topologicalSort": 7,
       "transitiveReduction": 5
     },
+    ".agents/scripts/lib/guidance-file.js": {
+      "loadGuidanceFile": 5
+    },
     ".agents/scripts/lib/import-graph.js": {
       "<anon buildGraph/(p)#0>": 1.001728,
       "<anon buildGraph/files.map(file)#0>": 1.001728,
@@ -6355,6 +6358,7 @@
       "<anon truncateField/filter(v)#0>": 1.0054956238550783,
       "<anon truncateField/map(k,v)#0>": 1.0054956238550783,
       "<anon truncateField/sort(a,b)#0>": 1.0054956238550783,
+      "appendPlanningGuidance": 3,
       "buildAmendmentModeEnvelope": 5.008200418221329,
       "buildPlanContext": 1,
       "buildPlanContextEnvelope": 7.015269331333778,
@@ -6371,6 +6375,7 @@
       "fetchSourceTickets": 3.0236172044774285,
       "gatherEnvelopeInputs": 2,
       "jsonBytes": 1,
+      "renderPlanningGuidanceBlock": 3,
       "renderStoriesTemplate": 1,
       "resolveWebFilePatterns": 4,
       "resolveWebFootprintMatch": 1.0029154518950438,

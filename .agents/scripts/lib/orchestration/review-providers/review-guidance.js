@@ -6,10 +6,8 @@
  * that keeps it from lowering a severity rule or reshaping the output.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
+import { loadGuidanceFile, MAX_GUIDANCE_CHARS } from '../../guidance-file.js';
 
-const MAX_GUIDANCE_CHARS = 8000;
 const DEFAULT_GUIDANCE_FILE = 'REVIEW.md';
 
 const PRECEDENCE_SENTENCE =
@@ -23,33 +21,26 @@ const PRECEDENCE_SENTENCE =
  *   readFileFn?: (file: string) => string }} args
  * @returns {{ guidance: string|null, degradation: object|null }}
  */
-export function loadReviewGuidance({
-  codeReviewConfig,
-  root,
-  readFileFn = (file) => fs.readFileSync(file, 'utf8'),
-}) {
-  const file = codeReviewConfig?.guidanceFile ?? DEFAULT_GUIDANCE_FILE;
-  let text;
-  try {
-    text = readFileFn(path.resolve(root, file));
-  } catch {
-    return { guidance: null, degradation: null };
-  }
-  const trimmed = String(text).trim();
-  if (trimmed.length === 0) return { guidance: null, degradation: null };
-  if (trimmed.length <= MAX_GUIDANCE_CHARS) {
-    return { guidance: trimmed, degradation: null };
+export function loadReviewGuidance({ codeReviewConfig, root, readFileFn }) {
+  const loaded = loadGuidanceFile({
+    root,
+    file: codeReviewConfig?.guidanceFile ?? DEFAULT_GUIDANCE_FILE,
+    readFileFn,
+  });
+  if (loaded === null) return { guidance: null, degradation: null };
+  if (loaded.omittedChars === 0) {
+    return { guidance: loaded.text, degradation: null };
   }
   return {
-    guidance: trimmed.slice(0, MAX_GUIDANCE_CHARS),
+    guidance: loaded.text,
     degradation: {
       tool: 'review-guidance',
       gate: 'codeReview',
       surface: 'review-guidance',
       kind: 'context-reduced',
       reason:
-        `${file} truncated at ${MAX_GUIDANCE_CHARS} characters: ` +
-        `${trimmed.length - MAX_GUIDANCE_CHARS} characters not rendered`,
+        `${loaded.file} truncated at ${MAX_GUIDANCE_CHARS} characters: ` +
+        `${loaded.omittedChars} characters not rendered`,
     },
   };
 }

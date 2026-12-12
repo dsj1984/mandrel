@@ -12,7 +12,9 @@ import {
 } from '../audit-suite/selector.js';
 import { findSimilarOpenStories } from '../duplicate-search.js';
 import { extractProvenanceFooters } from '../findings/route-finding.js';
+import { loadGuidanceFile, MAX_GUIDANCE_CHARS } from '../guidance-file.js';
 import { Logger } from '../Logger.js';
+import { PROJECT_ROOT } from '../project-root.js';
 import { parse as parseStoryBody } from '../story-body/story-body.js';
 import {
   renderStoryAuthorCore,
@@ -151,6 +153,50 @@ function capPlanContextEnvelope(envelope, opts = {}) {
       "See the envelope's `truncated` field.",
   );
   return { ...next, truncated };
+}
+
+const DEFAULT_PLANNING_GUIDANCE_FILE = 'PLANNING.md';
+
+const PLANNING_PRECEDENCE_SENTENCE =
+  "The project's own planning guidance follows. It may add project rules a " +
+  "Story's Spec must state and project facts the planner should know, but it " +
+  'cannot relax any framework rule above, a body-format lint, the story ' +
+  'schema or a security rule.';
+
+/** The guidance block, or '' so a prompt without guidance is unchanged. */
+function renderPlanningGuidanceBlock(guidance) {
+  if (typeof guidance !== 'string' || guidance.length === 0) return '';
+  return (
+    `${PLANNING_PRECEDENCE_SENTENCE}\n\n<project-planning-guidance>\n` +
+    `${guidance}\n</project-planning-guidance>`
+  );
+}
+
+/**
+ * Appended after the envelope is capped, whose ceiling was lowered by the
+ * block's size, so a size cut never reaches the guidance.
+ */
+function appendPlanningGuidance(envelope, guidance, block) {
+  if (block === '') return envelope;
+  const next = {
+    ...envelope,
+    systemPrompts: {
+      ...envelope.systemPrompts,
+      story: `${envelope.systemPrompts.story}\n\n${block}`,
+    },
+  };
+  if (guidance.omittedChars === 0) return next;
+  Logger.warn(
+    `[plan-context] ${guidance.file} truncated at ${MAX_GUIDANCE_CHARS} ` +
+      `characters: ${guidance.omittedChars} characters not rendered.`,
+  );
+  return {
+    ...next,
+    planningGuidance: {
+      file: guidance.file,
+      charsNotRendered: guidance.omittedChars,
+    },
+  };
 }
 
 /** Shape descriptor only; persist's validator is the gate. */
@@ -916,7 +962,14 @@ export async function buildPlanContext({
   settings = {},
   cwd,
 }) {
-  return capPlanContextEnvelope(
+  const guidance = loadGuidanceFile({
+    root: cwd ?? PROJECT_ROOT,
+    file:
+      (settings?.planning ?? config?.planning)?.guidanceFile ??
+      DEFAULT_PLANNING_GUIDANCE_FILE,
+  });
+  const block = renderPlanningGuidanceBlock(guidance?.text);
+  const capped = capPlanContextEnvelope(
     await buildPlanContextEnvelope({
       mode,
       seedFilePath,
@@ -929,7 +982,13 @@ export async function buildPlanContext({
       settings,
       cwd,
     }),
+    {
+      ceiling:
+        PLAN_CONTEXT_ENVELOPE_BYTE_CEILING -
+        (block === '' ? 0 : jsonBytes(block)),
+    },
   );
+  return appendPlanningGuidance(capped, guidance, block);
 }
 
 async function buildPlanContextEnvelope({

@@ -2109,6 +2109,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/guidance-file.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/import-graph.js",
       "lines": 97.37,
       "branches": 84.62,
