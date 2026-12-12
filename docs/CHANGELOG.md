@@ -15,6 +15,15 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.143.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.142.0...mandrel-v2.143.0) (2026-12-12)
+
+
+### Added
+
+* failure rows: a command can mark its findings block, Biome notes are not quoted, and a cut quote says how many rows it dropped ([#6357](https://github.com/dsj1984/mandrel/issues/6357)) ([#6359](https://github.com/dsj1984/mandrel/issues/6359)) ([a837175](https://github.com/dsj1984/mandrel/commit/a8371753e185d4ef920830f3ac3196af87a79f0c))
+* held review: sweep a CRITICAL's class in the same round, count a re-raise only when a verifier confirms it, count stalled rounds toward the ceiling, and start chunked diffs early ([#6356](https://github.com/dsj1984/mandrel/issues/6356)) ([#6361](https://github.com/dsj1984/mandrel/issues/6361)) ([ad99be2](https://github.com/dsj1984/mandrel/commit/ad99be2fdb1cfd4a0c2f88c21b856c871a504e97))
+* planning: a consumer guidance file (PLANNING.md) is rendered into the story-author prompt, as REVIEW.md is for review ([#6358](https://github.com/dsj1984/mandrel/issues/6358)) ([#6362](https://github.com/dsj1984/mandrel/issues/6362)) ([cfc74b7](https://github.com/dsj1984/mandrel/commit/cfc74b700a11507f4472c89684677c9065031447))
+
 ## [2.142.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.141.0...mandrel-v2.142.0) (2026-12-11)
 
 
