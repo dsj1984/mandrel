@@ -626,9 +626,9 @@ describe('runSingleStoryClose review-halt orchestration', () => {
     };
   }
 
-  /** `ceiling` CRITICAL rounds: 2 × the default maxRounds of 2. */
+  /** `hardStop` CRITICAL rounds: 4 × the default maxRounds of 2. */
   const CAPPED_HISTORY = Object.freeze({
-    runs: [1, 2, 3, 4].map((n) => ({
+    runs: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
       headSha: `sha${n}`,
       findings: [
         {
@@ -726,7 +726,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
     assert.equal(terminal.phase, 'code-review');
     assert.equal(terminal.blocked.blockClass, 'review-cap');
     assert.equal(terminal.blocked.recovery, 'operator');
-    assert.match(terminal.blocked.reason, /ceiling 4/);
+    assert.match(terminal.blocked.reason, /hard stop 8/);
   });
 
   /**

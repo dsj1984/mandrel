@@ -217,6 +217,19 @@ const joinText = (sections) => sections.map((s) => s.text).join('');
 /** @param {{ file: string }[]} sections */
 const filesOf = (sections) => sections.map((s) => s.file).join(', ');
 
+/**
+ * The diff packed as the review packs it: at most `MAX_REVIEW_CHUNKS` texts,
+ * each clipped to `maxChars`.
+ *
+ * @returns {string[]}
+ */
+export function diffChunks(text, maxChars = DEFAULT_MAX_CHUNK_CHARS) {
+  if (text.length <= maxChars) return [text];
+  return packChunks(sectionsOf(text), maxChars)
+    .slice(0, MAX_REVIEW_CHUNKS)
+    .map((c) => joinText(c.sections).slice(0, maxChars));
+}
+
 /** Every changed file, so a slice never reads another slice's file as unchanged. */
 function manifestOf(sections) {
   const files = sections

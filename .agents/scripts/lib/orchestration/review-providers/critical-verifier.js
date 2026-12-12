@@ -62,7 +62,7 @@ const VERIFIER_ARGS = Object.freeze([
 
 const VERIFY_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_VERIFIED_CRITICALS = 10;
-const MAX_IN_FLIGHT = 3;
+export const MAX_IN_FLIGHT = 3;
 const DEGRADATION_BASE = Object.freeze({
   tool: 'critical-verifier',
   gate: 'codeReview',
@@ -212,7 +212,7 @@ async function runRecheckVoter(finding, ctx) {
 }
 
 /** Run `tasks` (thunks) with at most `limit` in flight; results keep order. */
-async function runPooled(tasks, limit) {
+export async function runPooled(tasks, limit) {
   const results = new Array(tasks.length);
   let next = 0;
   async function worker() {
@@ -228,10 +228,16 @@ async function runPooled(tasks, limit) {
   return results;
 }
 
-/** Downgrade on a strict majority of refutations; otherwise unchanged. */
+/**
+ * Downgrade on a strict majority of refutations; otherwise keep it blocking,
+ * `verified` saying whether any vote confirmed it at this head.
+ */
 function settleFinding(finding, votes) {
   const refutations = votes.filter((v) => v.outcome === 'refuted');
-  if (refutations.length * 2 <= votes.length) return finding;
+  if (refutations.length * 2 <= votes.length) {
+    const confirmed = votes.some((v) => v.outcome === 'confirmed');
+    return { ...finding, verified: confirmed ? 'confirmed' : 'unconfirmed' };
+  }
   return {
     ...finding,
     severity: 'suggestion',
@@ -322,7 +328,8 @@ async function verifyCriticals(args) {
 }
 
 /** Whether the review gets a verifier: built-in, or injected seams. */
-const hasVerifier = (opts) => Boolean(opts.verifier || !opts.reviewProvider);
+export const hasVerifier = (opts) =>
+  Boolean(opts.verifier || !opts.reviewProvider);
 
 /**
  * Re-check earlier CRITICALs at the current head: one call each whatever the

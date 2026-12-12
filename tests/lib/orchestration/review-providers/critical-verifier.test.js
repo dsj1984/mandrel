@@ -93,6 +93,7 @@ test('AC-2: a confirmation with evidence at head keeps the critical', async () =
   const out = await run([critical('Bug')], [envelope(CONFIRMED)]);
   assert.equal(out.findings[0].severity, 'critical');
   assert.equal(out.findings[0].unverified, undefined);
+  assert.equal(out.findings[0].verified, 'confirmed');
   assert.equal(out.verification.confirmed, 1);
   assert.deepEqual(out.degradations, []);
 });
@@ -348,4 +349,23 @@ test('an errored re-check voter runs a second time before its outcome is recorde
   const settled = spawnStub([envelope(REFUTED)]);
   await recheck([critical('Bug')], settled.fn);
   assert.equal(settled.calls.length, 1, 'a settled vote is not retried');
+});
+
+test('a CRITICAL kept blocking records whether any vote confirmed it at this head', async () => {
+  const uncertain = { verdict: 'uncertain', evidence: null, reason: 'unsure' };
+  for (const [answers, verified] of [
+    [[envelope(uncertain)], 'unconfirmed'],
+    [[{ status: 1, stdout: '', stderr: 'boom' }], 'unconfirmed'],
+    [
+      [envelope(uncertain), envelope(CONFIRMED), envelope(REFUTED)],
+      'confirmed',
+    ],
+  ]) {
+    const depth = answers.length > 1 ? 'deep' : undefined;
+    const out = await run([critical('Bug')], answers, { depth });
+    assert.equal(out.findings[0].severity, 'critical');
+    assert.equal(out.findings[0].verified, verified);
+  }
+  const refuted = await run([critical('Bug')], [envelope(REFUTED)]);
+  assert.equal(refuted.findings[0].verified, undefined);
 });

@@ -7,12 +7,14 @@ import { getAgentrcValidator } from '../../../.agents/scripts/lib/config-setting
 import { runCodeReview } from '../../../.agents/scripts/lib/orchestration/code-review.js';
 import {
   appendReviewRun,
+  readReviewHistory,
   recordOverriddenIds,
 } from '../../../.agents/scripts/lib/orchestration/review-history.js';
 import { findingId } from '../../../.agents/scripts/lib/orchestration/review-providers/finding-identity.js';
 import { createLlmReviewProviderForStory } from '../../../.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js';
 import { createReviewProvider } from '../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
 import { handleOverriddenReviewBlock } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/review-override.js';
+import { criticalStop } from '../../../.agents/scripts/lib/orchestration/story-handoff/review-cap.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 function noopUpsert() {
@@ -366,7 +368,12 @@ function verifiedRun(findings, verifier, extra = {}) {
     provider: {},
     changedFiles: [],
     reviewProvider: { runReview: async () => findings },
-    gitSpawnFn: () => ({ status: 1, stdout: '', stderr: '' }),
+    // An empty diff leaves the class sweep nothing to read.
+    gitSpawnFn: (_cwd, verb) => ({
+      status: verb === 'diff' ? 0 : 1,
+      stdout: '',
+      stderr: '',
+    }),
     resolveConfigFn: baseResolveConfig,
     upsertCommentFn: noopUpsert(),
     verifier: verifier.seams,
@@ -1051,4 +1058,126 @@ test('an earlier citation CRITICAL is resolved fixed without a re-check once the
   assert.equal(prompts.length, calls, 'no verifier call');
   assert.equal(second.halted, false);
   assert.match(second.report, /\*\*fixed\*\*/);
+});
+
+const SWEPT_DIFF =
+  'diff --git a/src/a.js b/src/a.js\n--- a/src/a.js\n+++ b/src/a.js\n@@ -1 +1 @@\n-a\n+b\n';
+
+/**
+ * History plus verifier seams whose claude spawn answers a class sweep with
+ * `sweep` and every verifier call from `votes` in turn (the last repeats).
+ */
+function sweepOpts(t, sweep, votes) {
+  const calls = { sweep: 0, vote: 0 };
+  const opts = {
+    ...historyOpts(t),
+    verifier: {
+      probeFn: () => true,
+      spawnFn: async (_f, args) => {
+        if (args.join(' ').includes('"sweeps"')) {
+          calls.sweep += 1;
+          return verdictEnvelope({ sweeps: sweep });
+        }
+        calls.vote += 1;
+        return votes[Math.min(calls.vote - 1, votes.length - 1)];
+      },
+      gitSpawnFn: () => ({ status: 0, stdout: 'a\nb\n', stderr: '' }),
+    },
+    gitSpawnFn: (_cwd, verb) => ({
+      status: 0,
+      stdout: verb === 'diff' ? SWEPT_DIFF : '',
+      stderr: '',
+    }),
+  };
+  return { opts, calls };
+}
+
+/** The cap measurement over the review history `opts` recorded. */
+function capOf(opts) {
+  const ctx = {
+    storyId: 42,
+    config: {},
+    readReviewHistory: () => readReviewHistory(42, opts.historyDeps),
+  };
+  const result = criticalStop(ctx, { findings: [] }, { evidencePath: null });
+  return { result, round: ctx.reviewRound };
+}
+
+test('AC-1: a verified CRITICAL returns the swept locations of its class, and the history records them', async (t) => {
+  const { opts, calls } = sweepOpts(
+    t,
+    [{ finding: 0, locations: [{ file: 'src/b.js', line: 40 }] }],
+    [CONFIRMED_AT_HEAD],
+  );
+  const out = await review(fakeAdapter([retryAt(10)]), opts);
+  assert.equal(out.halted, true);
+  assert.equal(calls.sweep, 1);
+  const expected = [
+    { file: 'src/a.js', line: 10 },
+    { file: 'src/b.js', line: 40, swept: true },
+  ];
+  assert.deepEqual(out.findings[0].instances, expected);
+  const [stored] = readReviewHistory(42, opts.historyDeps).runs[0].findings;
+  assert.deepEqual(stored.instances, expected);
+  assert.equal(stored.verified, 'confirmed');
+
+  const again = await review(
+    fakeAdapter([{ ...retryAt(44), file: 'src/b.js' }]),
+    opts,
+  );
+  assert.equal(
+    again.findings[0].repeat,
+    true,
+    'a swept location is the same finding',
+  );
+  assert.equal(findingId(again.findings[0]), stored.id);
+  assert.equal(capOf(opts).round.persistent, 2);
+});
+
+test('AC-4: a re-raise the verifier left uncertain still halts but adds no survival round', async (t) => {
+  const uncertain = verdictOf('uncertain');
+  const { opts } = sweepOpts(
+    t,
+    [],
+    [...FIRST_PASS, uncertain, uncertain, uncertain],
+  );
+  await review(fakeAdapter([retryAt(10)]), opts);
+  const second = await review(fakeAdapter([retryAt(12)]), opts);
+  assert.equal(second.halted, true);
+  assert.equal(second.findings[0].verified, 'unconfirmed');
+  const { result, round } = capOf(opts);
+  assert.equal(result.stop, 'fix-required');
+  assert.equal(result.cause, 'review-critical');
+  assert.equal(round.persistent, 1);
+});
+
+test('AC-4: a re-raise the verifier confirmed at its head raises the survival count', async (t) => {
+  const { opts } = sweepOpts(t, [], [CONFIRMED_AT_HEAD]);
+  await review(fakeAdapter([retryAt(10)]), opts);
+  await review(fakeAdapter([retryAt(12)]), opts);
+  const { result, round } = capOf(opts);
+  assert.equal(result.cause, 'review-cap');
+  assert.equal(round.persistent, 2);
+});
+
+test('AC-5: a re-raise the verifier refuted leaves the open list and restarts its count', async (t) => {
+  const { opts } = sweepOpts(
+    t,
+    [],
+    [...FIRST_PASS, verdictOf('refuted', 'guarded now'), CONFIRMED_AT_HEAD],
+  );
+  await review(fakeAdapter([retryAt(10)]), opts);
+  const second = await review(fakeAdapter([retryAt(12)]), opts);
+  assert.equal(second.halted, false);
+  assert.match(second.report, /\*\*refuted\*\*/);
+  await review(fakeAdapter([retryAt(11)]), opts);
+  assert.equal(capOf(opts).round.persistent, 1);
+});
+
+test('AC-6: with no verifier a re-raise at an overlapping location counts as before', async (t) => {
+  const opts = historyOpts(t);
+  await review(fakeAdapter([retryAt(10)]), opts);
+  const second = await review(fakeAdapter([retryAt(12)]), opts);
+  assert.equal(second.findings[0].verified, undefined);
+  assert.equal(capOf(opts).round.persistent, 2);
 });

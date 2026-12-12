@@ -1,7 +1,6 @@
 /** The review stage: the held review, started early and awaited last. */
 
 import { getEarlyReview } from '../../config/handoff.js';
-import { DEFAULT_MAX_CHUNK_CHARS } from '../review-providers/code-review.js';
 import { criticalStop } from './review-cap.js';
 import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
 
@@ -110,16 +109,13 @@ export function ensureReview(ctx) {
   if (!ctx.reviewPending && !ctx.reportAll) startReview(ctx);
 }
 
-function singleChunk(config, held) {
-  const limit =
-    config?.delivery?.codeReview?.maxChunkChars ?? DEFAULT_MAX_CHUNK_CHARS;
-  return typeof held?.diffChars === 'number' && held.diffChars <= limit;
-}
-
-/** The probe when no earlier review went stale on this single-chunk diff. */
+/**
+ * The probe when it sized the diff (any size, chunked or not) and no earlier
+ * review went stale on it.
+ */
 function earlyProbe(ctx) {
   const held = probe(ctx.reviewer);
-  return singleChunk(ctx.config, held) && !held.stale ? held : null;
+  return typeof held?.diffChars === 'number' && !held.stale ? held : null;
 }
 
 /**
