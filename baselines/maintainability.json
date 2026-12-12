@@ -1391,6 +1391,10 @@
       "mi": 94.333
     },
     {
+      "path": ".agents/scripts/lib/guidance-file.js",
+      "mi": 96.006
+    },
+    {
       "path": ".agents/scripts/lib/import-graph.js",
       "mi": 110.518
     },
