@@ -9043,8 +9043,6 @@
       "<anon sum(numbers)#0/numbers.reduce(total,n)#0>": 1,
       "<anon sum(numbers)#0>": 1,
       "<anon synthesisProblem/findings.map(f)#0>": 1,
-      "<anon synthesisProblem/map(row)#0>": 1,
-      "<anon synthesisProblem/ranking.filter(row)#0>": 1,
       "<anon synthesisProblem/ranking.map(row)#0>": 1,
       "<anon synthesisProblem/ranking.some(row)#0>": 1,
       "<anon synthesisProblem/ranking.some(row)#1>": 1,
