@@ -88,7 +88,7 @@ export function isBiomeNoFilesProcessed(output) {
  * abort or parent signal kills its workers too.
  *
  * @param {{ cwd: string, signal?: AbortSignal, gateName?: string, log?: (m: string) => void, env?: Record<string, string>, tolerateNoFilesProcessed?: boolean, retainFailureRows?: boolean, fullSuiteLock?: boolean, timeoutMs?: number, lockOptions?: object, onLockEvent?: (event: object) => void, skipIfSatisfied?: () => {status: number}|undefined, spawnImpl?: typeof spawn }} opts
- * @returns {Promise<{ status: number, failureRows?: string[] }>}
+ * @returns {Promise<{ status: number, failureRows?: string[], failureRowsDropped?: number }>}
  */
 export function defaultGateRunner(cmd, args, opts = {}) {
   if (!opts.fullSuiteLock) return spawnGate(cmd, args, opts);

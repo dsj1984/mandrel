@@ -6,7 +6,7 @@ import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
 import { isBiomeNoFilesProcessed } from '../../close-validation/process.js';
 import { getFirstChecks } from '../../config/handoff.js';
 import { getQuality } from '../../config/quality.js';
-import { extractFailureRows } from '../../failure-rows.js';
+import { extractFailureRows, joinFailureRows } from '../../failure-rows.js';
 import { STANDALONE_RATCHETS } from '../../standalone-ratchets.js';
 import { hashCommandConfig } from '../../validation-evidence.js';
 import {
@@ -109,7 +109,10 @@ function preflightFinding(check, run) {
         .filter((line) => SIGNALS.offending.test(line))
         .slice(0, MAX_OFFENDING_LINES)
     : extractFailureRows(run.output, { max: MAX_OFFENDING_LINES });
-  const rows = offending.length > 0 ? `: ${offending.join('; ')}` : '';
+  const rows =
+    offending.length > 0
+      ? `: ${joinFailureRows(offending, offending.dropped)}`
+      : '';
   return `${check.label ?? check.key}${check.gated ? ' ratchet' : ''} finding${rows} — fix and commit, then re-run`;
 }
 
