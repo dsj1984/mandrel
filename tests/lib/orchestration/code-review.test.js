@@ -1074,7 +1074,7 @@ function sweepOpts(t, sweep, votes) {
     verifier: {
       probeFn: () => true,
       spawnFn: async (_f, args) => {
-        if (args.join(' ').includes('"sweeps"')) {
+        if (args.join(' ').includes('sweeps')) {
           calls.sweep += 1;
           return verdictEnvelope({ sweeps: sweep });
         }
