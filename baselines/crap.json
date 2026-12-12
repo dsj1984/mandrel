@@ -9048,13 +9048,10 @@
       "<anon latestRun/filter(id)#0>": 1,
       "<anon preparePayload/files.map(file)#0>": 1,
       "<anon preparePayload/files.map(file)#1>": 1,
-      "<anon preparePayload/messages.map(message)#0>": 1,
       "<anon preparePayload/sources.map(file)#0>": 1,
       "<anon preparePayload/sources.map(file)#1>": 1,
-      "<anon printDryRun/map(target)#0>": 1,
       "<anon rerender/doc.kept.map(finding)#0>": 1,
       "<anon rerender/filter(id)#0>": 1,
-      "<anon review/prepared.files.map(file)#0>": 1,
       "<anon runIdAt(ms)#0>": 1,
       "askValidated": 3,
       "latestRun": 3,
@@ -9063,7 +9060,6 @@
       "printDryRun": 1,
       "refuseApiKeyFlag": 1,
       "rerender": 2,
-      "review": 4,
       "runOutsideReview": 5,
       "sentAs": 3,
       "writeReport": 1
@@ -10388,7 +10384,6 @@
       "runLedgerCommand": 5
     },
     ".agents/scripts/outside-review.js": {
-      "<anon confirmLines/map(target)#0>": 1,
       "<anon recordingFetch/(url,init)#0>": 3,
       "<anon runWizard/(manifest)#0/models.find(id)#0>": 1,
       "<anon runWizard/(manifest)#0>": 2,
