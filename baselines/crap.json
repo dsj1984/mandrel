@@ -2954,7 +2954,6 @@
       "<anon runCloseValidation/evidenceVerdict(gate,configHash)#0>": 5,
       "<anon runCloseValidation/independent.map(gate)#0>": 8.008452725702384,
       "<anon runCloseValidation/recordIfActive(gate,configHash,durationMs)#0>": 3,
-      "<anon runSerialGates/failGate(gate,status,failureRows)#0>": 1,
       "<anon runSerialGates/recordPass()#0>": 2,
       "applyChangedFileScope": 5.990502911344854,
       "deferOverBudget": 2,
@@ -4286,8 +4285,6 @@
     },
     ".agents/scripts/lib/failure-rows.js": {
       "<anon classify/SIGNATURES.some(re)#0>": 1,
-      "<anon createFailureRowCollector/add(text)#0>": 3,
-      "<anon createFailureRowCollector/rows()#0>": 1,
       "<anon tapFailureRows/rowsResult()#0>": 1,
       "<anon tapFailureRows/rowsResult()#1>": 1,
       "<anon tapFailureRows/tap(line)#0>": 1,
