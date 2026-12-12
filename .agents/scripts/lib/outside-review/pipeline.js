@@ -382,6 +382,55 @@ function resumedRun({ mode, resume }, outsideDir) {
   return resume;
 }
 
+/** The run's id and directory, with what would be sent written into it. */
+function openRun(ctx, prepared, outsideDir) {
+  const { values, now = Date.now } = ctx;
+  const runId = values.resume ? resumedRun(values, outsideDir) : runIdAt(now());
+  const dir = path.join(outsideDir, runId);
+  writeFileAtomic(path.join(dir, 'skeleton.md'), prepared.skeleton.markdown);
+  writeFileAtomic(
+    path.join(dir, 'manifest.json'),
+    json({ runId, ...prepared.manifest }),
+  );
+  return { runId, dir };
+}
+
+const scopeLabel = ({ scope, since }) =>
+  since ? `${scope} since ${since}` : scope;
+
+/** Reads every key first, so a missing one fails before any request. */
+async function sendAndReport(ctx, prepared, { runId, dir }) {
+  const { values, root } = ctx;
+  for (const target of [...prepared.reviewers, prepared.challenger]) {
+    if (target) readApiKey(target, ctx.env);
+  }
+  const run = { root, dir, env: ctx.env, usage: { input: 0, output: 0 } };
+  const review = values.mode === QUICK_MODE ? reviewQuick : reviewFleet;
+  const { kept, dropped, meta } = await review(ctx, run, prepared);
+  const doc = {
+    runId,
+    meta: {
+      providers: prepared.reviewers.map(({ name, model }) => ({ name, model })),
+      scope: scopeLabel(values),
+      usage: run.usage,
+      ...meta,
+    },
+    kept,
+    dropped,
+  };
+  writeFileAtomic(path.join(dir, FINDINGS_FILE), json(doc));
+  writeReport(ctx, doc);
+  return partialExit(ctx.out, runId, meta?.partial);
+}
+
+function partialExit(out, runId, partial) {
+  if (!partial) return 0;
+  out.write(
+    `[outside-review] partial: budget reached with ${partial.reviewed} of ${partial.total} partitions reviewed. --resume ${runId} with a larger --budget-tokens continues it.\n`,
+  );
+  return PARTIAL_EXIT;
+}
+
 /**
  * @param {{ values: Record<string, any>, apiKeyGiven?: boolean, root: string,
  *   env: Record<string, string|undefined>, presets: Record<string, object>,
@@ -394,49 +443,15 @@ function resumedRun({ mode, resume }, outsideDir) {
  *   partial report; every refusal and failure throws
  */
 export async function runOutsideReview(ctx) {
-  const { values, root, presets, paths, out, now = Date.now } = ctx;
+  const { values, root, presets, paths } = ctx;
   const outsideDir = path.resolve(root, paths.auditOutputDir, 'outside');
   if (ctx.apiKeyGiven) refuseApiKeyFlag(values, presets);
   if (values.verdicts) return rerender(ctx, outsideDir);
 
   const prepared = preparePayload({ values, root, presets });
-  const runId = values.resume ? resumedRun(values, outsideDir) : runIdAt(now());
-  const dir = path.join(outsideDir, runId);
-  writeFileAtomic(path.join(dir, 'skeleton.md'), prepared.skeleton.markdown);
-  writeFileAtomic(
-    path.join(dir, 'manifest.json'),
-    json({ runId, ...prepared.manifest }),
-  );
+  const opened = openRun(ctx, prepared, outsideDir);
   const send = values.send || (await ctx.confirmSend?.(prepared.manifest));
-  if (!send) {
-    printDryRun(out, prepared.manifest, path.relative(root, dir));
-    return 0;
-  }
-
-  for (const target of [...prepared.reviewers, prepared.challenger]) {
-    if (target) readApiKey(target, ctx.env);
-  }
-  const run = { root, dir, env: ctx.env, usage: { input: 0, output: 0 } };
-  const review = values.mode === QUICK_MODE ? reviewQuick : reviewFleet;
-  const { kept, dropped, meta } = await review(ctx, run, prepared);
-  const doc = {
-    runId,
-    meta: {
-      providers: prepared.reviewers.map(({ name, model }) => ({ name, model })),
-      scope: values.since
-        ? `${values.scope} since ${values.since}`
-        : values.scope,
-      usage: run.usage,
-      ...meta,
-    },
-    kept,
-    dropped,
-  };
-  writeFileAtomic(path.join(dir, FINDINGS_FILE), json(doc));
-  writeReport(ctx, doc);
-  if (!meta?.partial) return 0;
-  out.write(
-    `[outside-review] partial: budget reached with ${meta.partial.reviewed} of ${meta.partial.total} partitions reviewed. --resume ${runId} with a larger --budget-tokens continues it.\n`,
-  );
-  return PARTIAL_EXIT;
+  if (send) return sendAndReport(ctx, prepared, opened);
+  printDryRun(ctx.out, prepared.manifest, path.relative(root, opened.dir));
+  return 0;
 }

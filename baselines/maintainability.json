@@ -2492,7 +2492,7 @@
     },
     {
       "path": ".agents/scripts/lib/outside-review/charter.js",
-      "mi": 97.194
+      "mi": 99.18
     },
     {
       "path": ".agents/scripts/lib/outside-review/credentials.js",
@@ -2516,11 +2516,11 @@
     },
     {
       "path": ".agents/scripts/lib/outside-review/payload.js",
-      "mi": 105.26
+      "mi": 105.826
     },
     {
       "path": ".agents/scripts/lib/outside-review/pipeline.js",
-      "mi": 94.329
+      "mi": 96.579
     },
     {
       "path": ".agents/scripts/lib/outside-review/providers.js",
@@ -2528,7 +2528,7 @@
     },
     {
       "path": ".agents/scripts/lib/outside-review/render.js",
-      "mi": 107.243
+      "mi": 108.63
     },
     {
       "path": ".agents/scripts/lib/outside-review/run-cache.js",
