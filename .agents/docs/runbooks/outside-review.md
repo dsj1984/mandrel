@@ -52,11 +52,13 @@ same in any agent host, in CI and in a bare shell.
    own is not challenged. `standard` challenges only when you pass
    `--challenge-provider`; `fleet` ignores that flag.
 4. **Synthesis.** In `fleet`, the script first merges findings that share a
-   file, a dimension and nearby lines, and records every provider that raised
-   each. The first provider is then asked to rank them and mark near-duplicates.
+   file, a dimension and nearby lines, records every provider that raised
+   each, and keeps the highest severity any of them gave. The first provider is then asked to rank them and mark near-duplicates.
    Its reply can only reorder and merge: a reply that adds a finding, changes a
-   severity, loses a finding or carries other text is discarded, and the
-   script's own order stands. The report says which happened.
+   severity, loses a finding, merges findings of different severity or carries
+   other text is discarded, and the script's own order stands. The report says
+   which happened, and lists each finding merged as a duplicate among the
+   dropped.
 
 ### Partitions
 

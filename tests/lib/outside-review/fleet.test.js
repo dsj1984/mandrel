@@ -439,7 +439,8 @@ describe('fleet mode', () => {
     });
     const { findings, markdown } = report(folded.root);
     assert.deepEqual(titles(findings), ['Shared', 'Solo']);
-    assert.match(markdown, /Self-cross-check: kept 2 \/ dropped 0\./);
+    assert.match(markdown, /Self-cross-check: kept 2 \/ dropped 1\./);
+    assert.match(markdown, /Dropped "Solo two": synthesis: a duplicate of F2/);
   });
 
   it('discards a synthesis reply that adds an id, changes a severity or loses a finding', async () => {
@@ -1099,5 +1100,80 @@ describe('runFleet without a network', () => {
       kept.map((f) => f.raisedBy),
       [['openai', 'gemini']],
     );
+  });
+  it('gives a folded finding the gravest severity any reviewer gave it', async () => {
+    const { kept } = await raise({
+      openai: [finding({ evidence: [atLine(10)], severity: 'low' })],
+      gemini: [finding({ evidence: [atLine(12)], severity: 'high' })],
+      openrouter: [finding({ evidence: [atLine(11)], severity: 'info' })],
+    });
+    assert.deepEqual(
+      kept.map((f) => [f.severity, f.raisedBy.length]),
+      [['high', 3]],
+    );
+  });
+
+  it('discards a synthesis reply that folds a finding into one of another severity', async () => {
+    const { ask } = scripted({
+      ledger,
+      review: (spec) => ({
+        findings:
+          spec.provider.name === 'openai'
+            ? [
+                at('src/a.js', 'a', { severity: 'high' }),
+                at('src/b.js', 'b', { severity: 'low' }),
+              ]
+            : [],
+      }),
+      challenge: { verdicts: [] },
+      synthesis: {
+        ranking: [
+          { id: 'F2', severity: 'low' },
+          { id: 'F1', severity: 'high', duplicateOf: 'F2' },
+        ],
+      },
+    });
+    const result = await runFleet(planOf(), ask);
+    assert.equal(
+      result.synthesis,
+      'discarded: the reply marks a duplicate of a finding of another severity',
+    );
+    assert.deepEqual(
+      result.kept.map((f) => [f.id, f.severity]),
+      [
+        ['F1', 'high'],
+        ['F2', 'low'],
+      ],
+    );
+    assert.deepEqual(result.dropped, []);
+  });
+
+  it('records a folded duplicate as dropped and passes on only who raised it', async () => {
+    const { ask } = scripted({
+      ledger,
+      review: (spec) => ({
+        findings:
+          {
+            openai: [at('src/a.js', 'a')],
+            gemini: [at('src/b.js', 'b', { title: 'Twin' })],
+          }[spec.provider.name] ?? [],
+      }),
+      challenge: { verdicts: [] },
+      synthesis: {
+        ranking: [
+          { id: 'F1', severity: 'medium' },
+          { id: 'F2', severity: 'medium', duplicateOf: 'F1' },
+        ],
+      },
+    });
+    const result = await runFleet(planOf(), ask);
+    assert.equal(result.synthesis, 'applied');
+    assert.deepEqual(
+      result.kept.map((f) => [f.id, f.raisedBy, f.evidence[0].path]),
+      [['F1', ['openai', 'gemini'], 'src/a.js']],
+    );
+    assert.deepEqual(result.dropped, [
+      { id: 'F2', title: 'Twin', reason: 'synthesis: a duplicate of F1' },
+    ]);
   });
 });

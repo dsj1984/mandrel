@@ -238,6 +238,21 @@ describe('renderReport for a partitioned run', () => {
     }
   });
 
+  it('re-renders a run stored with one provider and model and no provider list', () => {
+    const stored = doc();
+    stored.meta = {
+      provider: 'openai',
+      model: 'gpt-old',
+      scope: 'full',
+      usage: { input: 1, output: 1 },
+    };
+    const markdown = renderReport(stored);
+    assert.ok(markdown.includes('- **Provider:** openai (`gpt-old`)\n'));
+    const { findings, check } = roundTrip(markdown);
+    assert.deepEqual(check.failures, []);
+    assert.equal(findings[0].rawFields['raised by'], 'openai (`gpt-old`)');
+  });
+
   it('leaves those lines out of a run that has none of them', () => {
     const markdown = renderReport(doc());
     assert.doesNotMatch(

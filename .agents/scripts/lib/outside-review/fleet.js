@@ -5,6 +5,7 @@
  * so it behaves the same under any host.
  */
 
+import { SEVERITY_RANK } from '../findings/severity.js';
 import {
   buildChallengeMessages,
   buildLedgerMessages,
@@ -40,8 +41,6 @@ const BUDGET_MARGIN = 1.25;
  * cite the same line: spans this close on one path count as overlapping.
  */
 const MERGE_LINE_SLACK = 5;
-
-const SOURCE_VERIFIED = 'source';
 
 const promptTokens = (messages) =>
   estimateTokens(messages.map((message) => message.content).join('\n'));
@@ -314,14 +313,17 @@ function sameSpot(a, b) {
   return x[0] - MERGE_LINE_SLACK <= y[1] && y[0] - MERGE_LINE_SLACK <= x[1];
 }
 
+/** Only who raised it crosses over: the text and its grounding stay the target's. */
 function absorb(target, other) {
   target.raisedBy = [...new Set([...target.raisedBy, ...other.raisedBy])];
-  if (other.verified === SOURCE_VERIFIED) target.verified = SOURCE_VERIFIED;
 }
+
+const graver = (a, b) => (SEVERITY_RANK[b] > SEVERITY_RANK[a] ? b : a);
 
 /**
  * Folds findings that share a primary path, a dimension and overlapping
- * lines into the first of them, which then names everyone who raised it.
+ * lines into the first of them, which then names everyone who raised it and
+ * carries the gravest severity any of them gave.
  *
  * @param {object[]} findings grounded, each with `raisedBy`
  * @returns {object[]}
@@ -330,8 +332,12 @@ function mergeFindings(findings) {
   const merged = [];
   for (const finding of findings) {
     const twin = merged.find((kept) => sameSpot(kept, finding));
-    if (twin) absorb(twin, finding);
-    else merged.push({ ...finding });
+    if (!twin) {
+      merged.push({ ...finding });
+      continue;
+    }
+    absorb(twin, finding);
+    twin.severity = graver(twin.severity, finding.severity);
   }
   return merged;
 }
@@ -409,25 +415,39 @@ function synthesisProblem(findings, ranking) {
   if (ranking.some((row) => row.severity !== severity.get(row.id))) {
     return 'changes a severity';
   }
-  const duplicates = new Set(
-    ranking.filter((row) => row.duplicateOf).map((row) => row.id),
-  );
-  const dangling = ranking.some(
-    (row) =>
-      row.duplicateOf &&
-      (!severity.has(row.duplicateOf) || duplicates.has(row.duplicateOf)),
-  );
-  return dangling ? 'marks a duplicate of no surviving finding' : null;
+  return foldProblem(severity, ranking);
 }
 
+/** A duplicate must point at a kept finding of its own severity. */
+function foldProblem(severity, ranking) {
+  const folds = ranking.filter((row) => row.duplicateOf);
+  const duplicates = new Set(folds.map((row) => row.id));
+  const dangling = folds.some(
+    (row) => !severity.has(row.duplicateOf) || duplicates.has(row.duplicateOf),
+  );
+  if (dangling) return 'marks a duplicate of no surviving finding';
+  // Folding across severities would take the graver finding out of the report.
+  const regraded = folds.some(
+    (row) => severity.get(row.duplicateOf) !== row.severity,
+  );
+  return regraded ? 'marks a duplicate of a finding of another severity' : null;
+}
+
+/** A folded duplicate is listed as dropped, so no finding leaves unrecorded. */
 function applyRanking(findings, ranking) {
   const byId = new Map(findings.map((f) => [f.id, { ...f }]));
-  for (const row of ranking) {
-    if (row.duplicateOf) absorb(byId.get(row.duplicateOf), byId.get(row.id));
-  }
-  return ranking
-    .filter((row) => !row.duplicateOf)
-    .map((row) => byId.get(row.id));
+  const folds = ranking.filter((row) => row.duplicateOf);
+  for (const row of folds) absorb(byId.get(row.duplicateOf), byId.get(row.id));
+  return {
+    kept: ranking
+      .filter((row) => !row.duplicateOf)
+      .map((row) => byId.get(row.id)),
+    dropped: folds.map((row) => ({
+      id: row.id,
+      title: byId.get(row.id).title,
+      reason: `synthesis: a duplicate of ${row.duplicateOf}`,
+    })),
+  };
 }
 
 /**
@@ -436,8 +456,8 @@ function applyRanking(findings, ranking) {
  * says which happened.
  */
 async function synthesise(plan, findings, ask) {
-  const own = byRaisers(findings);
-  if (!plan.fleet || findings.length < 2) return { kept: own, note: null };
+  const own = (note) => ({ kept: byRaisers(findings), dropped: [], note });
+  if (!plan.fleet || findings.length < 2) return own(null);
   let reply;
   try {
     reply = await ask({
@@ -447,15 +467,13 @@ async function synthesise(plan, findings, ask) {
       schema: SYNTHESIS_SCHEMA,
     });
   } catch (err) {
-    return { kept: own, note: `discarded: ${err.message}` };
+    return own(`discarded: ${err.message}`);
   }
-  if (reply === null) return { kept: own, note: 'not run: budget reached' };
+  if (reply === null) return own('not run: budget reached');
   const problem = synthesisProblem(findings, reply.ranking);
-  if (problem) return { kept: own, note: `discarded: the reply ${problem}` };
-  return {
-    kept: byRaisers(applyRanking(findings, reply.ranking)),
-    note: 'applied',
-  };
+  if (problem) return own(`discarded: the reply ${problem}`);
+  const { kept, dropped } = applyRanking(findings, reply.ranking);
+  return { kept: byRaisers(kept), dropped, note: 'applied' };
 }
 
 /** A partition counts once every call made for it came back. */
@@ -487,7 +505,7 @@ export async function runFleet(plan, ask) {
   const synthesis = await synthesise(plan, challenged.kept, ask);
   return {
     kept: synthesis.kept,
-    dropped: [...grounded.dropped, ...challenged.dropped],
+    dropped: [...grounded.dropped, ...challenged.dropped, ...synthesis.dropped],
     synthesis: synthesis.note,
     partitionsReviewed: countReviewed(plan, reviews),
   };

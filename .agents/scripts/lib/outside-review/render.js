@@ -72,6 +72,10 @@ const CHALLENGE_OUTCOMES = new Map([
   [RAISED_BY_ALL, RAISED_BY_ALL],
 ]);
 
+/** A run stored before providers were listed names one provider and model. */
+const providersOf = (meta) =>
+  meta.providers ?? [{ name: meta.provider, model: meta.model }];
+
 const providerLabel = ({ name, model }) => `${name} (\`${model}\`)`;
 
 /** The providers that raised it; a finding that names none was raised by all. */
@@ -134,12 +138,13 @@ function runLines({ calls, tokens, synthesis, notReviewed = [], partial }) {
  */
 export function renderReport({ meta, kept, dropped }) {
   const findings = sortBySeverity(kept);
+  const providers = providersOf(meta);
   return [
     '# Outside-model review',
     '',
     '## Executive Summary',
     '',
-    `- **Provider:** ${meta.providers.map(providerLabel).join(', ')}`,
+    `- **Provider:** ${providers.map(providerLabel).join(', ')}`,
     `- **Scope:** \`${flat(meta.scope)}\``,
     `- **Token usage:** input ${meta.usage.input} / output ${meta.usage.output}`,
     ...runLines(meta),
@@ -153,7 +158,7 @@ export function renderReport({ meta, kept, dropped }) {
     '',
     findings.length > 0
       ? findings
-          .map((f) => findingBlock(f, raisedByLabel(f, meta.providers)))
+          .map((f) => findingBlock(f, raisedByLabel(f, providers)))
           .join('\n\n')
       : '_No findings._',
     '',
