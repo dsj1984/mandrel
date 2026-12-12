@@ -269,7 +269,9 @@ const runIdAt = (ms) => new Date(ms).toISOString().replace(/[-:.]/g, '');
  *   env: Record<string, string|undefined>, presets: Record<string, object>,
  *   paths: { auditOutputDir: string, auditResultsDir: string },
  *   fetchImpl: typeof fetch, out: { write: (s: string) => void },
- *   sleep?: (ms: number) => Promise<void>, now?: () => number }} ctx
+ *   sleep?: (ms: number) => Promise<void>, now?: () => number,
+ *   confirmSend?: (manifest: object) => Promise<boolean> }} ctx
+ *   `confirmSend` is asked for consent when `--send` was not given.
  * @returns {Promise<number>} 0; every refusal and failure throws
  */
 export async function runOutsideReview(ctx) {
@@ -286,7 +288,8 @@ export async function runOutsideReview(ctx) {
     path.join(dir, 'manifest.json'),
     json({ runId, ...prepared.manifest }),
   );
-  if (!values.send) {
+  const send = values.send || (await ctx.confirmSend?.(prepared.manifest));
+  if (!send) {
     printDryRun(out, prepared.manifest, path.relative(root, dir));
     return 0;
   }

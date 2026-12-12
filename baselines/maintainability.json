@@ -2495,12 +2495,16 @@
       "mi": 97.194
     },
     {
+      "path": ".agents/scripts/lib/outside-review/credentials.js",
+      "mi": 108.195
+    },
+    {
       "path": ".agents/scripts/lib/outside-review/ground.js",
       "mi": 104.442
     },
     {
       "path": ".agents/scripts/lib/outside-review/options.js",
-      "mi": 94.372
+      "mi": 99.802
     },
     {
       "path": ".agents/scripts/lib/outside-review/payload.js",
@@ -2525,6 +2529,10 @@
     {
       "path": ".agents/scripts/lib/outside-review/wire-openai-chat.js",
       "mi": 102.79
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/wizard.js",
+      "mi": 106.296
     },
     {
       "path": ".agents/scripts/lib/path-security.js",
@@ -2964,7 +2972,7 @@
     },
     {
       "path": ".agents/scripts/outside-review.js",
-      "mi": 92.355
+      "mi": 94.508
     },
     {
       "path": ".agents/scripts/plan-context.js",

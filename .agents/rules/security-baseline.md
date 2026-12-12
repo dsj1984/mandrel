@@ -74,6 +74,10 @@ per [`.agents/instructions.md` § 1.K](../instructions.md).
   Fallback or placeholder secrets MUST NOT be committed in code.
 - `.env` files containing real secrets MUST be gitignored. Only `.env.example`
   (placeholder values) is committed.
+- Exception: a credential the operator types at an interactive, echo-off prompt
+  or pipes on stdin MAY be used for that one process. It MUST stay in memory
+  only — never a command-line argument, never logged, cached, or written to
+  disk except to a gitignored `.env` at the operator's explicit request.
 
 ## Dependency Hygiene
 

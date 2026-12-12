@@ -142,6 +142,23 @@ describe('security-baseline MUST retention (Story #4708, AC-2)', () => {
     );
   });
 
+  it('Secrets Management keeps its two MUSTs and carries the typed-credential exception third', () => {
+    const section = baseline
+      .split('## Secrets Management\n')[1]
+      .split('\n## ')[0];
+    const bullets = section.trim().split(/\n(?=- )/);
+    assert.deepEqual(bullets.slice(0, 2), [
+      '- Keys, passwords, and tokens MUST be pulled from environment variables.\n  Fallback or placeholder secrets MUST NOT be committed in code.',
+      '- `.env` files containing real secrets MUST be gitignored. Only `.env.example`\n  (placeholder values) is committed.',
+    ]);
+    assert.deepEqual(
+      bullets.slice(2).map((bullet) => bullet.replace(/\s+/g, ' ')),
+      [
+        "- Exception: a credential the operator types at an interactive, echo-off prompt or pipes on stdin MAY be used for that one process. It MUST stay in memory only — never a command-line argument, never logged, cached, or written to disk except to a gitignored `.env` at the operator's explicit request.",
+      ],
+    );
+  });
+
   it('sentinel MUSTs survive verbatim', () => {
     for (const sentinel of [
       'Passwords MUST be hashed',
