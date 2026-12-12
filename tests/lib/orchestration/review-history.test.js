@@ -314,3 +314,69 @@ test('appendReviewRun: a carried CRITICAL keeps its recheck outcome', (t) => {
   assert.equal(stored.carried, 'timed out');
   assert.equal(stored.recheck, 'errored');
 });
+
+test('appendReviewRun: a verified CRITICAL keeps the verifier confirmation and its swept instances', (t) => {
+  const { config } = deps(t);
+  const instances = [
+    { file: 'src/a.js', line: 10 },
+    { file: 'src/b.js', line: 4, swept: true },
+  ];
+  appendReviewRun(
+    9,
+    {
+      headSha: 'abc',
+      findings: [
+        finding({
+          verified: 'unconfirmed',
+          class: 'unbounded-retry',
+          instances,
+        }),
+      ],
+    },
+    { config },
+  );
+  const [stored] = readReviewHistory(9, { config }).runs[0].findings;
+  assert.equal(stored.verified, 'unconfirmed');
+  assert.deepEqual(stored.instances, instances);
+});
+
+test('markRepeats: a raise at a location swept into an earlier finding of its class takes that finding id', () => {
+  const earlier = finding({ class: 'unbounded-retry' });
+  const history = {
+    runs: [
+      {
+        headSha: 'a',
+        findings: [
+          {
+            id: findingId(earlier),
+            class: 'unbounded-retry',
+            instances: [
+              { file: 'src/a.js', line: 10 },
+              { file: 'src/b.js', line: 40, swept: true },
+            ],
+          },
+        ],
+      },
+    ],
+    overridden: [],
+  };
+  const atSwept = finding({
+    class: 'unbounded-retry',
+    file: 'src/b.js',
+    line: 44,
+  });
+  const [swept, otherClass, unswept] = markRepeats(
+    [
+      atSwept,
+      finding({ class: 'null-deref', file: 'src/b.js', line: 44 }),
+      finding({ class: 'unbounded-retry', file: 'src/c.js', line: 44 }),
+    ],
+    history,
+  );
+  assert.notEqual(findingId(atSwept), findingId(earlier));
+  assert.equal(findingId(swept), findingId(earlier));
+  assert.equal(swept.repeat, true);
+  assert.ok(!otherClass.repeat);
+  assert.ok(!unswept.repeat);
+  assert.notEqual(findingId(unswept), findingId(earlier));
+});

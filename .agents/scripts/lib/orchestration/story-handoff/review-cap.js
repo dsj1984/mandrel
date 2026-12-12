@@ -3,7 +3,9 @@
  * CRITICAL its installed checker cannot verify: a checker-backed family with
  * every location in a file the checker reads is the worker's to fix and
  * never spends the operator's cap. With no checker installed every class
- * counts.
+ * counts. Three triggers block, from `cap = effectiveCap(maxRounds)`: one
+ * CRITICAL surviving `cap` runs, `2 × cap` stalled rounds (an earlier open
+ * CRITICAL still evidenced), or `4 × cap` CRITICAL rounds of any kind.
  */
 
 import { getAcceptanceEval } from '../../config/acceptance-eval.js';
@@ -16,7 +18,7 @@ import {
   checkerBackedFamilies,
   isRegisteredFamily,
 } from '../review-providers/finding-families.js';
-import { longestSurvivor } from '../review-survival.js';
+import { measureSurvival } from '../review-survival.js';
 import { blocked, fixRequired } from './shared.js';
 
 const CHECKER_COMMAND = 'node .agents/scripts/check-comment-citations.js';
@@ -54,27 +56,35 @@ function criticalRounds(history, families) {
   return history.runs.filter((run) => counted(run).length > 0).length;
 }
 
-/** The open CRITICAL that has survived the most counted runs. */
+/** The open CRITICAL that has survived the most counted runs, and the stalled runs. */
 function persistence(history, families) {
   const open = earlierCriticals(history).filter((e) => e.status === 'open');
-  const top = longestSurvivor(
+  const top = measureSurvival(
     history,
     countedIn(families, new Set(history.overridden)),
     new Set(open.map((e) => e.id)),
   );
   const finding = open.find((e) => e.id === top.id)?.finding;
-  return { count: Math.max(1, top.count), title: finding?.title };
+  return {
+    count: Math.max(1, top.count),
+    title: finding?.title,
+    stalled: top.stalled,
+  };
 }
 
-/** Which cap fired: one CRITICAL surviving `cap` runs, or `ceiling` rounds. */
-const capTrigger = ({ persistent, round, cap, ceiling }) =>
-  (persistent >= cap && 'persistent') || (round >= ceiling && 'ceiling');
+/** Which cap fired, the first that reached its bound. */
+const capTrigger = (rr) =>
+  (rr.persistent >= rr.cap && 'persistent') ||
+  (rr.stalled >= rr.ceiling && 'ceiling') ||
+  (rr.round >= rr.hardStop && 'hardStop');
 
 const CAP_HEADLINES = {
   persistent: (rr, title) =>
     `held review CRITICAL "${title ?? 'untitled'}" survived ${rr.persistent} rounds (cap ${rr.cap}, delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
   ceiling: (rr) =>
-    `held review still CRITICAL after ${rr.round} rounds (ceiling ${rr.ceiling} = 2 × delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+    `held review made no progress in ${rr.stalled} rounds: an earlier CRITICAL was still there each time (ceiling ${rr.ceiling} = 2 × delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+  hardStop: (rr) =>
+    `held review still CRITICAL after ${rr.round} rounds (hard stop ${rr.hardStop} = 4 × delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
 };
 
 /** One line per open CRITICAL, a registered family listed once. */
@@ -109,7 +119,14 @@ export function measureReviewCap(history, config) {
   const round = Math.max(1, criticalRounds(history, families));
   const cap = effectiveCap(getAcceptanceEval(config).maxRounds);
   const top = persistence(history, families);
-  const rr = { round, cap, persistent: top.count, ceiling: 2 * cap };
+  const rr = {
+    round,
+    cap,
+    persistent: top.count,
+    ceiling: 2 * cap,
+    stalled: top.stalled,
+    hardStop: 4 * cap,
+  };
   return { rr, headline: CAP_HEADLINES[capTrigger(rr)]?.(rr, top.title) };
 }
 
@@ -125,9 +142,8 @@ function onlyCheckerBacked(deposit, families) {
 
 /**
  * The CRITICAL halt: `fix-required` listing the open CRITICALs, `blocked`
- * (`review-cap`) once one CRITICAL survives `cap` runs or the CRITICAL
- * rounds reach `2 × cap` — unless every surviving CRITICAL is
- * checker-backed, which never blocks.
+ * (`review-cap`) once a cap trigger fires — unless every surviving CRITICAL
+ * is checker-backed, which never blocks.
  *
  * @param {{ evidencePath: string|null }} evidence
  */

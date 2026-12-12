@@ -73,7 +73,7 @@ const AUTH_ARGS = Object.freeze(['auth', 'status', '--json']);
 const DEFAULT_INVOKE_TIMEOUT_MS = 10 * 60 * 1000;
 const AUTH_TIMEOUT_MS = 15 * 1000;
 /** Larger diffs are reviewed in file-aligned chunks of at most this size. */
-export const DEFAULT_MAX_CHUNK_CHARS = 80_000;
+const DEFAULT_MAX_CHUNK_CHARS = 80_000;
 /** Files packed past this many chunks are not reviewed; each is degraded by name. */
 const MAX_REVIEW_CHUNKS = 6;
 const DEGRADATION_BASE = Object.freeze({
@@ -216,6 +216,19 @@ const joinText = (sections) => sections.map((s) => s.text).join('');
 
 /** @param {{ file: string }[]} sections */
 const filesOf = (sections) => sections.map((s) => s.file).join(', ');
+
+/**
+ * The diff packed as the review packs it: at most `MAX_REVIEW_CHUNKS` texts,
+ * each clipped to `maxChars`.
+ *
+ * @returns {string[]}
+ */
+export function diffChunks(text, maxChars = DEFAULT_MAX_CHUNK_CHARS) {
+  if (text.length <= maxChars) return [text];
+  return packChunks(sectionsOf(text), maxChars)
+    .slice(0, MAX_REVIEW_CHUNKS)
+    .map((c) => joinText(c.sections).slice(0, maxChars));
+}
 
 /** Every changed file, so a slice never reads another slice's file as unchanged. */
 function manifestOf(sections) {

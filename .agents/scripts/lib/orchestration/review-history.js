@@ -8,7 +8,7 @@
  * @typedef {{ id: string, severity: string, provider: string|null,
  *   class: string|null, instances: { file: string, line?: number }[],
  *   ungrounded?: string, unverified?: string, carried?: string,
- *   recheck?: string,
+ *   recheck?: string, verified?: 'confirmed'|'unconfirmed',
  *   title?: string, body?: string, file?: string, line?: number,
  *   claim?: object }} HistoryFinding
  * @typedef {{ id: string, status: 'still-open'|'fixed'|'refuted',
@@ -98,6 +98,7 @@ const flags = (f) =>
     unverified: f.unverified,
     carried: f.carried,
     recheck: f.recheck,
+    verified: f.verified,
   });
 
 /** What the verifier needs to re-check a CRITICAL without its original run. */
@@ -259,6 +260,30 @@ export function raisedAgain(finding, earlier) {
 }
 
 /**
+ * A finding raised at a location the class sweep added to an earlier finding
+ * of the same class is that finding: it takes the earlier id, so it joins the
+ * same survival chain even when its first file differs.
+ *
+ * @param {Finding} f
+ * @param {HistoryFinding[]} earlier
+ */
+function adoptSweptId(f, earlier) {
+  if (!f.class || f.carriedId) return f;
+  const own = findingId(f);
+  const now = findingInstances(f);
+  const origin = earlier.find(
+    (e) =>
+      e.class === f.class &&
+      e.id !== own &&
+      instancesOverlap(
+        now,
+        (e.instances ?? []).filter((i) => i.swept),
+      ),
+  );
+  return origin ? { ...f, carriedId: origin.id } : f;
+}
+
+/**
  * Mark each finding an earlier run raised (same id, overlapping location) as
  * a `repeat`. A repeat of an overridden CRITICAL is downgraded so it does not
  * halt again; any other repeat keeps its severity.
@@ -272,7 +297,8 @@ export function markRepeats(findings, history) {
     Array.isArray(r?.findings) ? r.findings : [],
   );
   const overridden = new Set(history.overridden);
-  return findings.map((f) => {
+  return findings.map((raised) => {
+    const f = adoptSweptId(raised, earlier);
     if (!earlier.some((e) => raisedAgain(f, e))) return f;
     if (f.severity === 'critical' && overridden.has(findingId(f))) {
       return {

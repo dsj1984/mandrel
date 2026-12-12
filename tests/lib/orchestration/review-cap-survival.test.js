@@ -1,12 +1,13 @@
 /**
  * What counts as a surviving CRITICAL for the held-review cap: a re-raise at
- * an overlapping location or a confirmed recheck, counted per location and
- * restarted after the entry settled.
+ * an overlapping location the verifier confirmed (or no verifier checked) or
+ * a confirmed recheck, counted per location and restarted after the entry
+ * settled; and which rounds stalled.
  */
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { longestSurvivor } from '../../../.agents/scripts/lib/orchestration/review-survival.js';
+import { measureSurvival } from '../../../.agents/scripts/lib/orchestration/review-survival.js';
 import { criticalStop } from '../../../.agents/scripts/lib/orchestration/story-handoff/review-cap.js';
 
 const at = (line, flags = {}) => ({
@@ -85,25 +86,135 @@ for (const status of ['fixed', 'refuted']) {
   });
 }
 
-test('AC-6: a CRITICAL carried unresolved for 2 × maxRounds rounds ends in review-cap at the ceiling', () => {
+test('a CRITICAL carried unresolved stays fix-required until the 4 × maxRounds hard stop', () => {
   const carried = at(10, { carried: 'no answer', recheck: 'errored' });
-  const below = stop([runOf([at(10)]), runOf([carried]), runOf([carried])]);
-  assert.equal(below.result.cause, 'review-critical');
-  const { result, round } = stop([
+  const runs = (n) => [
     runOf([at(10)]),
-    runOf([carried]),
-    runOf([carried]),
-    runOf([carried]),
+    ...Array.from({ length: n - 1 }, () => runOf([carried])),
+  ];
+  const below = stop(runs(7));
+  assert.equal(below.result.cause, 'review-critical');
+  assert.equal(below.round.stalled, 0, 'an unconfirmed carry is no stall');
+  const { result, round } = stop(runs(8));
+  assert.equal(result.cause, 'review-cap');
+  assert.equal(round.round, 8);
+  assert.equal(round.hardStop, 8);
+  assert.equal(round.persistent, 1);
+  assert.match(result.detail, /hard stop 8 = 4 × /);
+});
+
+for (const verified of ['unconfirmed', undefined]) {
+  const label = verified
+    ? 'the verifier left unconfirmed'
+    : 'no verifier checked';
+  test(`a first raise ${label} counts one`, () => {
+    const { round } = stop([runOf([at(10, { verified })])]);
+    assert.equal(round.persistent, 1);
+  });
+}
+
+test('AC-4: a re-raise whose votes were uncertain or errored stays fix-required without counting', () => {
+  const { result, round } = stop([
+    runOf([at(10, { verified: 'confirmed' })]),
+    runOf([at(12, { verified: 'unconfirmed' })]),
+  ]);
+  assert.equal(result.stop, 'fix-required');
+  assert.equal(result.cause, 'review-critical');
+  assert.equal(round.persistent, 1);
+  assert.equal(round.stalled, 0);
+});
+
+test('AC-4: a re-raise a verifier confirmed at its head counts', () => {
+  const { result, round } = stop([
+    runOf([at(10, { verified: 'unconfirmed' })]),
+    runOf([at(12, { verified: 'confirmed' })]),
   ]);
   assert.equal(result.cause, 'review-cap');
+  assert.equal(round.persistent, 2);
+  assert.equal(round.stalled, 1);
+});
+
+test('AC-5: a re-raise the verifier refuted restarts the count and leaves the open list', () => {
+  const refuted = {
+    ...at(12, { severity: 'suggestion', unverified: 'guarded' }),
+  };
+  const { result, round } = stop([
+    runOf([at(10), { ...at(10), id: 'c2', title: 'other' }]),
+    runOf(
+      [
+        refuted,
+        { ...at(10), id: 'c2', title: 'other', verified: 'unconfirmed' },
+      ],
+      [{ id: 'c1', status: 'refuted', reason: 'guarded' }],
+    ),
+    runOf([at(11)]),
+  ]);
+  assert.equal(result.cause, 'review-critical');
+  assert.equal(round.persistent, 1, 'c1 counts again from its re-opening');
+  const open = stop([
+    runOf([at(10), { ...at(10), id: 'c2', title: 'other' }]),
+    runOf(
+      [
+        refuted,
+        { ...at(10), id: 'c2', title: 'other', verified: 'unconfirmed' },
+      ],
+      [{ id: 'c1', status: 'refuted', reason: 'guarded' }],
+    ),
+  ]);
+  assert.doesNotMatch(open.result.detail, /null deref/);
+  assert.match(open.result.detail, /- other/);
+});
+
+test('AC-6: with no verifier a re-raise at an overlapping location counts as before', () => {
+  const { result, round } = stop([runOf([at(10)]), runOf([at(14)])]);
+  assert.equal(result.cause, 'review-cap');
+  assert.equal(round.persistent, 2);
+});
+
+/** One distinct CRITICAL per run, each earlier one settled fixed. */
+const distinct = (n) =>
+  Array.from({ length: n }, (_, i) =>
+    runOf(
+      [{ ...at(10), id: `d${i}`, title: `bug ${i}` }],
+      i > 0 ? [{ id: `d${i - 1}`, status: 'fixed' }] : undefined,
+    ),
+  );
+
+test('AC-7: four rounds of all-different CRITICALs, each earlier one fixed, stay fix-required', () => {
+  const { result, round } = stop(distinct(4));
+  assert.equal(result.stop, 'fix-required');
   assert.equal(round.round, 4);
+  assert.equal(round.stalled, 0);
+});
+
+test('AC-7: four stalled rounds block at the ceiling, naming it', () => {
+  const runs = [10, 100, 200, 300, 400].map((line) => runOf([at(line)]));
+  const below = stop(runs.slice(0, 4));
+  assert.equal(below.result.cause, 'review-critical');
+  assert.equal(below.round.stalled, 3);
+  const { result, round } = stop(runs);
+  assert.equal(result.stop, 'blocked');
+  assert.equal(result.cause, 'review-cap');
+  assert.equal(round.stalled, 4);
   assert.equal(round.ceiling, 4);
   assert.equal(round.persistent, 1);
-  assert.match(result.detail, /ceiling 4 = 2 ×/);
+  assert.match(result.detail, /no progress in 4 rounds/);
+  assert.match(result.detail, /ceiling 4 = 2 × /);
+});
+
+test('AC-7: eight CRITICAL rounds of any kind block at the hard stop', () => {
+  const { result, round } = stop(distinct(8));
+  assert.equal(result.cause, 'review-cap');
+  assert.equal(round.hardStop, 8);
+  assert.match(
+    result.detail,
+    /after 8 rounds \(hard stop 8 = 4 × delivery\.acceptanceEval\.maxRounds\)/,
+  );
+  assert.equal(stop(distinct(7)).result.cause, 'review-critical');
 });
 
 test('one run counts a location once, however many overlapping instances it raises', () => {
   const history = { runs: [runOf([at(10), at(12)]), runOf([at(11)])] };
-  const top = longestSurvivor(history, (run) => run.findings, new Set(['c1']));
-  assert.deepEqual(top, { count: 2, id: 'c1' });
+  const top = measureSurvival(history, (run) => run.findings, new Set(['c1']));
+  assert.deepEqual(top, { count: 2, id: 'c1', stalled: 1 });
 });

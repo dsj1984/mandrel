@@ -30,6 +30,7 @@ import {
   resolveOwnedRules,
   settleOwned,
 } from './review-owned-rules.js';
+import { sweepClasses } from './review-providers/class-sweep.js';
 import {
   recheckCriticals,
   vetFindings,
@@ -605,15 +606,25 @@ async function executeReviewPipeline({ opts, config, envelope }) {
   });
   const skip = applySkipPaths(vetted.findings, codeReviewConfig?.skipPaths);
   const checked = applyOwnedRules(skip.findings, owned);
-  const carry = await applyHistory({
+  const swept = await sweepClasses({
     findings: checked.findings,
+    reviewInput,
+    opts,
+    config,
+  });
+  const carry = await applyHistory({
+    findings: swept.findings,
     history,
     reviewInput,
     opts,
     owned,
   });
   const { findings } = carry;
-  const degradations = [...vetted.degradations, ...carry.degradations];
+  const degradations = [
+    ...vetted.degradations,
+    ...swept.degradations,
+    ...carry.degradations,
+  ];
   const verification = addVerification(vetted.verification, carry.verification);
   const scored = scoreFindings(findings, providerName, {
     degradations,

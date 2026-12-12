@@ -246,8 +246,9 @@ describe('close label ↔ envelope agreement', () => {
     halted: true,
     haltCause: 'critical',
   };
+  // The hard stop: 4 × the default maxRounds of 2 CRITICAL rounds.
   const capped = {
-    runs: [1, 2, 3, 4].map((n) => ({
+    runs: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
       headSha: `s${n}`,
       findings: [{ id: `c${n}`, severity: 'critical', instances: [] }],
     })),

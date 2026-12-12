@@ -3051,6 +3051,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/class-sweep.js",
+      "lines": 100,
+      "branches": 92.86,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js",
       "lines": 99.61,
       "branches": 87.8,

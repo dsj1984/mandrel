@@ -1681,7 +1681,7 @@
             "maxRounds": {
               "type": "integer",
               "minimum": 0,
-              "description": "Maximum number of redraft rounds before escalation. Default 2; 0 means the verdict is scored once with no redraft round (Story #5313 dropped the hard ceiling and the floor-of-one clamp). It also sets the held-review cap (below 1 counts as 1): story-handoff blocks with `review-cap` when one CRITICAL survives this many review rounds, or after twice this many CRITICAL rounds.",
+              "description": "Maximum number of redraft rounds before escalation. Default 2; 0 means the verdict is scored once with no redraft round (Story #5313 dropped the hard ceiling and the floor-of-one clamp). It also sets the held-review cap (below 1 counts as 1): story-handoff blocks with `review-cap` when one CRITICAL survives this many review rounds (a re-raise counts only when a verifier confirmed it, or none ran), after twice this many stalled rounds (an earlier open CRITICAL still there), or after four times this many CRITICAL rounds of any kind.",
               "default": 2
             }
           },
@@ -1804,7 +1804,7 @@
             "earlyReview": {
               "type": "boolean",
               "default": false,
-              "description": "Start the held review once the preflight fast lane (`firstChecks`, the overlapped re-score join and the baseline compare) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the three-dot diff is at most `delivery.codeReview.maxChunkChars` characters; otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false."
+              "description": "Start the held review once the preflight fast lane (`firstChecks`, the overlapped re-score join and the baseline compare) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the probe could size the three-dot diff (a diff over `delivery.codeReview.maxChunkChars` starts early too, reviewed in chunks); otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false."
             }
           },
           "additionalProperties": false

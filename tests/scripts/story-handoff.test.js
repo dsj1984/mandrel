@@ -5340,6 +5340,8 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       cap: 2,
       persistent: 2,
       ceiling: 4,
+      stalled: 1,
+      hardStop: 8,
     });
     assert.equal(h.blocks.length, 1, 'one friction comment');
     assert.equal(h.blocks[0].reason, 'review-cap');
@@ -5360,6 +5362,8 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       cap: 2,
       persistent: 1,
       ceiling: 4,
+      stalled: 0,
+      hardStop: 8,
     });
     assert.equal(h.blocks.length, 0);
   });
@@ -5382,6 +5386,8 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
         cap: 1,
         persistent: 1,
         ceiling: 2,
+        stalled: 0,
+        hardStop: 4,
       });
     }
   });
@@ -5407,31 +5413,56 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       cap: 2,
       persistent: 1,
       ceiling: 4,
+      stalled: 0,
+      hardStop: 8,
     });
   });
 
-  test('rounds that each find a different CRITICAL stay fix-required until the 2 × maxRounds ceiling', async () => {
+  test('AC-7/AC-8: all-different CRITICAL rounds stay fix-required until the 4 × maxRounds hard stop', async () => {
     const distinct = (n) =>
       Array.from({ length: n }, (_, i) => runOf(critical(`n${i}`)));
     const below = harness({
       deposit: HALTED,
-      history: { runs: distinct(3), overridden: [] },
+      history: { runs: distinct(4), overridden: [] },
     });
-    const three = await below.run();
-    assert.equal(three.envelope.cause, 'review-critical');
-    assert.deepEqual(three.envelope.reviewRound, {
-      round: 3,
+    const four = await below.run();
+    assert.equal(four.envelope.cause, 'review-critical');
+    assert.deepEqual(four.envelope.reviewRound, {
+      round: 4,
       cap: 2,
       persistent: 1,
       ceiling: 4,
+      stalled: 0,
+      hardStop: 8,
     });
     const at = harness({
       deposit: HALTED,
-      history: { runs: distinct(4), overridden: [] },
+      history: { runs: distinct(8), overridden: [] },
     });
-    const four = await at.run();
-    assert.equal(four.envelope.cause, 'review-cap');
-    assert.match(at.blocks[0].detail, /after 4 rounds \(ceiling 4 = 2 × /);
+    const eight = await at.run();
+    assert.equal(eight.envelope.cause, 'review-cap');
+    assert.match(
+      at.blocks[0].detail,
+      /after 8 rounds \(hard stop 8 = 4 × delivery\.acceptanceEval\.maxRounds\)/,
+    );
+  });
+
+  test('AC-7: four stalled rounds settle blocked naming the ceiling', async () => {
+    const located = (line) =>
+      critical('c1', { instances: [{ file: 'src/a.js', line }] });
+    const h = harness({
+      deposit: HALTED,
+      history: {
+        runs: [10, 100, 200, 300, 400].map((line) => runOf(located(line))),
+        overridden: [],
+      },
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'blocked');
+    assert.equal(envelope.cause, 'review-cap');
+    assert.equal(envelope.reviewRound.stalled, 4);
+    assert.match(h.blocks[0].detail, /no progress in 4 rounds/);
+    assert.match(h.blocks[0].detail, /ceiling 4 = 2 × /);
   });
 
   test('a CRITICAL carried forward with a confirmed recheck counts toward its persistence', async () => {
@@ -5527,6 +5558,8 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       cap: 2,
       persistent: 1,
       ceiling: 4,
+      stalled: 0,
+      hardStop: 8,
     });
   });
 
@@ -5896,11 +5929,10 @@ describe('story-handoff — the opt-in early review', () => {
     assert.equal(Object.hasOwn(reviewStep(envelope), 'early'), false);
   });
 
-  test("AC-6: a diff over maxChunkChars, or one the probe cannot size, keeps today's order", async () => {
+  test('AC-9: a diff over maxChunkChars starts its review early too', async () => {
     const cases = [
       { probe: { diffChars: 80_001 } },
       { probe: { diffChars: 30_000 }, maxChunkChars: 20_000 },
-      { probe: { diffChars: null } },
     ];
     for (const { probe, maxChunkChars } of cases) {
       const h = earlyHarness({
@@ -5908,9 +5940,20 @@ describe('story-handoff — the opt-in early review', () => {
         outputs: LINT_FINDING,
         config: earlyConfig({}, maxChunkChars ? { maxChunkChars } : undefined),
       });
-      await h.run();
-      assert.equal(h.reviews.length, 0, JSON.stringify(probe));
+      const { envelope } = await h.run();
+      assert.equal(h.reviews.length, 1, JSON.stringify(probe));
+      assert.ok(h.reviewedBefore('lint'), 'started beside preflight');
+      assert.equal(reviewStep(envelope).early, true);
     }
+  });
+
+  test("a diff the probe cannot size keeps today's order", async () => {
+    const h = earlyHarness({
+      probe: { diffChars: null },
+      outputs: LINT_FINDING,
+    });
+    await h.run();
+    assert.equal(h.reviews.length, 0);
   });
 
   test('AC-7: --report-all starts no review whatever the key says', async () => {

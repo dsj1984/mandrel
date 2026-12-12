@@ -502,11 +502,18 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
 - **A CRITICAL is the worker's to fix.** The handoff settles `fix-required`
   naming the deposit, with every other finding in the same envelope. Fix,
   commit, and re-run the handoff; the retry awaits the held review first, so
-  a CRITICAL that is still there costs no other step.
+  a CRITICAL that is still there costs no other step. A CRITICAL still
+  blocking after verification gets one class sweep: every other location of
+  the same defect joins its `instances`, so one fix commit covers the class
+  (at most three classes a run, never a checker-backed family).
 - **A review `error` never blocks** — close computes the review itself.
-- **`blocked` with cause `review-cap`** means the fixes are not removing a
-  CRITICAL (one survived `cap` runs) or the rounds reached the ceiling. The
-  friction comment names the trigger and each open CRITICAL. Once an
+- **`blocked` with cause `review-cap`** fires on one of three triggers,
+  `cap` being `delivery.acceptanceEval.maxRounds`: one CRITICAL survived
+  `cap` runs (a re-raise counts only when a verifier confirmed it, or no
+  verifier ran); `2 × cap` stalled rounds, each with an earlier open
+  CRITICAL still there; or `4 × cap` CRITICAL rounds of any kind. Rounds
+  that each find something new, the earlier ones fixed, do not block before
+  the last. The friction comment names the trigger and each open CRITICAL. Once an
   operator clears the block, a fix that reviews clean hands off: the cap is
   checked only on a CRITICAL. A run whose CRITICALs are all backed by an
   installed checker settles `fix-required` naming the checker instead — fix
