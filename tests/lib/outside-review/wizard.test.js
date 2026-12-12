@@ -50,6 +50,11 @@ describe('question model', () => {
         'exclude',
         'effort',
         'challengeProvider',
+        'mode',
+        'budgetTokens',
+        'concurrency',
+        'byDimension',
+        'resume',
         'send',
       ],
     );
@@ -234,7 +239,7 @@ describe('askQuestions', () => {
       '--effort',
       'low',
     ]);
-    const term = fakeTerminal(['2', '', '', '', '']);
+    const term = fakeTerminal(['2', '', '', '', '', '', '', '', '']);
     const confirms = await askQuestions(
       term,
       { providers: PRESETS, env: ENV, values },
@@ -247,7 +252,7 @@ describe('askQuestions', () => {
     assert.equal(values.send, false);
     assert.deepEqual(
       confirms.map((question) => question.id),
-      ['send'],
+      ['byDimension', 'send'],
     );
     const prompts = term.text().match(/^--[a-z-]+/gm);
     assert.deepEqual(prompts, [
@@ -256,12 +261,16 @@ describe('askQuestions', () => {
       '--since',
       '--exclude',
       '--challenge-provider',
+      '--mode',
+      '--budget-tokens',
+      '--concurrency',
+      '--resume',
     ]);
   });
 
   it('offers a remembered answer as the default unless it is no longer valid', async () => {
     const { values } = parsed();
-    const term = fakeTerminal(['', '', '', '', '', '', '']);
+    const term = fakeTerminal(['', '', '', '', '', '', '', '', '', '', '']);
     await askQuestions(
       term,
       { providers: PRESETS, env: ENV, values },
@@ -301,29 +310,42 @@ describe('a remembered answer that depends on another', () => {
   const stale = { provider: 'openai', model: 'openai-only-model' };
 
   it('is not offered once the answer it depends on has changed', async () => {
-    const { values, text } = await run(['2', '', '', '', '', '', ''], stale);
+    const { values, text } = await run(
+      ['2', '', '', '', '', '', '', '', '', '', ''],
+      stale,
+    );
     assert.equal(values.provider, 'gemini');
     assert.equal(values.model, PRESETS.gemini.defaultModel);
     assert.ok(!text.includes('openai-only-model'));
   });
 
   it('is not offered when the cache never recorded what it depends on', async () => {
-    const { values } = await run(['1', '', '', '', '', '', ''], {
-      model: 'openai-only-model',
-    });
+    const { values } = await run(
+      ['1', '', '', '', '', '', '', '', '', '', ''],
+      {
+        model: 'openai-only-model',
+      },
+    );
     assert.equal(values.model, PRESETS.openai.defaultModel);
   });
 
   it('is offered when the answer it depends on is the same', async () => {
-    const { values } = await run(['', '', '', '', '', '', ''], stale);
+    const { values } = await run(
+      ['', '', '', '', '', '', '', '', '', '', ''],
+      stale,
+    );
     assert.equal(values.provider, 'openai');
     assert.equal(values.model, 'openai-only-model');
   });
 
   it('is dropped when the fetched list no longer has it', async () => {
-    const { values } = await run(['', '', '', '', '', '', ''], stale, {
-      listModels: async () => [{ value: PRESETS.openai.defaultModel }],
-    });
+    const { values } = await run(
+      ['', '', '', '', '', '', '', '', '', '', ''],
+      stale,
+      {
+        listModels: async () => [{ value: PRESETS.openai.defaultModel }],
+      },
+    );
     assert.equal(values.model, PRESETS.openai.defaultModel);
   });
 });
@@ -342,6 +364,10 @@ describe('answers cache', () => {
       exclude: [],
       effort: null,
       challengeProvider: null,
+      mode: 'quick',
+      budgetTokens: null,
+      concurrency: '4',
+      resume: null,
     });
   });
 

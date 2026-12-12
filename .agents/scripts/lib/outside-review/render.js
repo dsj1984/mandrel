@@ -64,6 +64,29 @@ function location(evidence) {
     .join(', ');
 }
 
+/** The challenge outcome of a finding every provider raised on its own. */
+export const RAISED_BY_ALL = 'raised by all';
+
+const CHALLENGE_OUTCOMES = new Map([
+  [true, 'yes'],
+  [RAISED_BY_ALL, RAISED_BY_ALL],
+]);
+
+/** A run stored before providers were listed names one provider and model. */
+const providersOf = (meta) =>
+  meta.providers ?? [{ name: meta.provider, model: meta.model }];
+
+const providerLabel = ({ name, model }) => `${name} (\`${model}\`)`;
+
+/** The providers that raised it; a finding that names none was raised by all. */
+function raisedByLabel(finding, providers) {
+  const names = finding.raisedBy ?? providers.map(({ name }) => name);
+  return providers
+    .filter(({ name }) => names.includes(name))
+    .map(providerLabel)
+    .join(', ');
+}
+
 function findingBlock(finding, raisedBy) {
   return [
     `### \`${finding.evidence[0].path}\` — ${flat(finding.title).replace(/`/g, "'")}`,
@@ -75,7 +98,7 @@ function findingBlock(finding, raisedBy) {
     `- **Recommendation & Rationale:** ${flat(finding.recommendation)}`,
     `- **Acceptance signal:** ${flat(finding.acceptanceSignal)}`,
     `- **Raised by:** ${raisedBy}`,
-    `- **Survived challenge:** ${finding.survivedChallenge ? 'yes' : 'not run'}`,
+    `- **Survived challenge:** ${CHALLENGE_OUTCOMES.get(finding.survivedChallenge) ?? 'not run'}`,
     `- **Verified:** ${finding.verified}`,
   ].join('\n');
 }
@@ -88,23 +111,43 @@ function tallyLine(kept) {
   return `Severity tally: Critical 0 / ${counts.join(' / ')}`;
 }
 
+/** Summary lines only a partitioned run has; each is absent when unset. */
+function runLines({ calls, tokens, synthesis, notReviewed = [], partial }) {
+  return [
+    calls && `- **Calls:** made ${calls.made} / cached ${calls.cached}`,
+    tokens &&
+      `- **Tokens spent:** ${tokens.spent} of a ${tokens.budget} budget`,
+    synthesis && `- **Synthesis:** ${flat(synthesis)}`,
+    notReviewed.length > 0 &&
+      `- **Not reviewed:** ${notReviewed.map((file) => `\`${flat(file)}\``).join(', ')}`,
+    partial &&
+      `- **Status:** Partial: budget reached, ${partial.reviewed} of ${partial.total} partitions reviewed`,
+  ].filter(Boolean);
+}
+
 /**
- * @param {{ meta: { provider: string, model: string, scope: string,
- *   usage: { input: number, output: number } }, kept: object[],
+ * @param {{ meta: { providers: Array<{ name: string, model: string }>,
+ *   scope: string, usage: { input: number, output: number },
+ *   calls?: { made: number, cached: number },
+ *   tokens?: { spent: number, budget: number }, synthesis?: string|null,
+ *   notReviewed?: string[],
+ *   partial?: { reviewed: number, total: number }|null }, kept: object[],
  *   dropped: Array<{ title: string, reason: string }> }} doc
+ *   A kept finding's `raisedBy` names the providers that raised it.
  * @returns {string}
  */
 export function renderReport({ meta, kept, dropped }) {
-  const raisedBy = `${meta.provider} (\`${meta.model}\`)`;
   const findings = sortBySeverity(kept);
+  const providers = providersOf(meta);
   return [
     '# Outside-model review',
     '',
     '## Executive Summary',
     '',
-    `- **Provider:** ${raisedBy}`,
+    `- **Provider:** ${providers.map(providerLabel).join(', ')}`,
     `- **Scope:** \`${flat(meta.scope)}\``,
     `- **Token usage:** input ${meta.usage.input} / output ${meta.usage.output}`,
+    ...runLines(meta),
     '',
     `Self-cross-check: kept ${kept.length} / dropped ${dropped.length}.`,
     ...dropped.map((d) => `- Dropped "${flat(d.title)}": ${flat(d.reason)}`),
@@ -114,7 +157,9 @@ export function renderReport({ meta, kept, dropped }) {
     '## Detailed Findings',
     '',
     findings.length > 0
-      ? findings.map((f) => findingBlock(f, raisedBy)).join('\n\n')
+      ? findings
+          .map((f) => findingBlock(f, raisedByLabel(f, providers)))
+          .join('\n\n')
       : '_No findings._',
     '',
   ].join('\n');

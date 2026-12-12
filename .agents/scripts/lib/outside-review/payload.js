@@ -98,8 +98,8 @@ export function selectPayload({ root, tracked, exclude = [] }) {
   return { files, excluded };
 }
 
-const stem = (file) => path.posix.basename(file).split('.')[0];
-const isTestName = (file) => /\.(?:test|spec)\.[^./]+$/.test(file);
+export const stem = (file) => path.posix.basename(file).split('.')[0];
+export const isTestName = (file) => /\.(?:test|spec)\.[^./]+$/.test(file);
 
 function importsFile(test, target) {
   const dir = path.posix.dirname(test.path);
@@ -192,9 +192,14 @@ export function assertNoSecrets(segments) {
   );
 }
 
+/** The most tokens one request may carry into a `contextTokens` window. */
+export function contextLimit(contextTokens) {
+  return Math.floor(contextTokens * CONTEXT_SHARE);
+}
+
 /** Throws, stating both numbers, when the payload passes its share. */
 export function assertWithinContext(tokenEstimate, contextTokens) {
-  const limit = Math.floor(contextTokens * CONTEXT_SHARE);
+  const limit = contextLimit(contextTokens);
   if (tokenEstimate <= limit) return;
   throw new Error(
     `refusing to send: the payload is about ${tokenEstimate} tokens, over the ${limit}-token limit (60% of a ${contextTokens}-token context). Narrow --scope or add --exclude.`,

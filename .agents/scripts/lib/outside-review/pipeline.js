@@ -1,7 +1,8 @@
 /**
- * The quick pipeline: select, skeleton, refuse or send, ground, challenge,
- * render. Every refusal throws before a request is built; without `--send`
- * nothing touches the network.
+ * The run: select, skeleton, refuse or send, ground, challenge, render.
+ * `quick` makes one reviewer call; `standard` and `fleet` hand the measured
+ * payload to the partitioned review. Every refusal throws before a request
+ * is built; without `--send` nothing touches the network.
  */
 
 import fs from 'node:fs';
@@ -17,8 +18,15 @@ import {
   GUIDANCE_FILE,
   loadGuidance,
 } from './charter.js';
+import {
+  planFleet,
+  planLines,
+  runFleet,
+  selectChallenger,
+  selectReviewers,
+} from './fleet.js';
 import { applyChallenge, groundFindings } from './ground.js';
-import { MODE } from './options.js';
+import { QUICK_MODE } from './options.js';
 import {
   assertNoSecrets,
   assertWithinContext,
@@ -28,7 +36,7 @@ import {
   selectPayload,
   selectSource,
 } from './payload.js';
-import { callProvider, readApiKey, resolveProvider } from './providers.js';
+import { callProvider, readApiKey } from './providers.js';
 import {
   applyVerdicts,
   parseVerdicts,
@@ -36,10 +44,15 @@ import {
   renderReport,
   schemaErrors,
 } from './render.js';
+import { createSender } from './run-cache.js';
 import { buildSkeleton } from './skeleton.js';
 
 const FINDINGS_FILE = 'findings.json';
 const MAX_ASKS = 2;
+const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const WHOLE_TREE = 'full';
+/** A report was written, but the budget ended the run before it was whole. */
+const PARTIAL_EXIT = 3;
 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -58,24 +71,49 @@ function sentAs(file, sourcePaths, skeleton) {
   return skeleton.whole.includes(file.path) ? 'verbatim' : 'skeleton';
 }
 
-/** Everything decided before a key is read or a byte is sent. */
+const brief = ({ name, host, model }) => ({ name, host, model });
+
+/** The single reviewer call of `quick`, measured against its context. */
+function prepareQuick({ values, presets, tree, sources }) {
+  const reviewers = selectReviewers(values, presets);
+  const challenger = selectChallenger(values, presets);
+  const messages = buildReviewMessages({
+    skeleton: tree.skeleton.markdown,
+    sources,
+    guidance: tree.guidance,
+  });
+  const prompt = messages.map((message) => message.content).join('\n');
+  const tokenEstimate = estimateTokens(prompt);
+  assertWithinContext(tokenEstimate, reviewers[0].contextTokens);
+  return {
+    reviewers,
+    challenger,
+    messages,
+    sentPaths: sources.map((file) => file.path),
+    manifest: {
+      bytes: Buffer.byteLength(prompt),
+      tokenEstimate,
+      calls: challenger ? 2 : 1,
+    },
+  };
+}
+
+/**
+ * Everything decided before a key is read or a byte is sent. Outside
+ * `quick`, `--scope full` with no `--since` sends the whole tree in full.
+ */
 function preparePayload({ values, root, presets }) {
-  const provider = resolveProvider(values, presets);
-  const challenger = values.challengeProvider
-    ? resolveProvider({ provider: values.challengeProvider }, presets)
-    : null;
+  const quick = values.mode === QUICK_MODE;
   const { files, excluded } = selectPayload({
     root,
     tracked: listTrackedFiles(root),
     exclude: values.exclude,
   });
   const skeleton = buildSkeleton(files);
-  const sources = selectSource({
-    root,
-    files,
-    scope: values.scope,
-    since: values.since,
-  });
+  const sources =
+    quick || values.since || values.scope !== WHOLE_TREE
+      ? selectSource({ root, files, scope: values.scope, since: values.since })
+      : files;
   const guidance = excludeMatcher(values.exclude)(GUIDANCE_FILE)
     ? null
     : loadGuidance(root);
@@ -91,40 +129,28 @@ function preparePayload({ values, root, presets }) {
     ...sources.map((file) => ({ path: file.path, line: 1, text: file.text })),
     { path: GUIDANCE_FILE, line: 1, text: guidance ?? '' },
   ]);
-  const messages = buildReviewMessages({
-    skeleton: skeleton.markdown,
+  const prepare = quick ? prepareQuick : planFleet;
+  const prepared = prepare({
+    values,
+    presets,
+    tree: { files, skeleton, guidance },
     sources,
-    guidance,
   });
-  const prompt = messages.map((message) => message.content).join('\n');
-  const tokenEstimate = estimateTokens(prompt);
-  assertWithinContext(tokenEstimate, provider.contextTokens);
-  const sourcePaths = new Set(sources.map((file) => file.path));
+  const sourcePaths = new Set(prepared.sentPaths);
   return {
-    provider,
-    challenger,
+    ...prepared,
     files,
     skeleton,
-    messages,
     sentInFull: new Set([...sourcePaths, ...skeleton.whole]),
     manifest: {
-      mode: MODE,
-      provider: {
-        name: provider.name,
-        host: provider.host,
-        model: provider.model,
-      },
-      challenger: challenger && {
-        name: challenger.name,
-        host: challenger.host,
-        model: challenger.model,
-      },
+      mode: values.mode,
+      provider: brief(prepared.reviewers[0]),
+      providers: prepared.reviewers.map(brief),
+      challenger: prepared.challenger && brief(prepared.challenger),
       scope: values.scope,
       since: values.since,
       fileCount: files.length,
-      bytes: Buffer.byteLength(prompt),
-      tokenEstimate,
-      calls: challenger ? 2 : 1,
+      ...prepared.manifest,
       files: files.map((file) => ({
         path: file.path,
         bytes: file.bytes,
@@ -133,6 +159,21 @@ function preparePayload({ values, root, presets }) {
       excluded,
     },
   };
+}
+
+/**
+ * The budget a wizard offers: the plan's estimate plus its margin, `null` in
+ * `quick`. Throws what the run itself would refuse with, so the operator
+ * learns it at this question and not after the rest.
+ *
+ * @param {{ values: Record<string, any>, root: string,
+ *   presets: Record<string, object> }} args
+ * @returns {number|null}
+ */
+export function suggestBudget(args) {
+  return args.values.mode === QUICK_MODE
+    ? null
+    : preparePayload(args).manifest.plan.suggestedBudget;
 }
 
 function parseReply(text, schema) {
@@ -145,28 +186,42 @@ function parseReply(text, schema) {
   return { value, errors: schemaErrors(schema, value) };
 }
 
+/** The `send` of a one-call run: the call itself, its raw reply kept. */
+function directSend(ctx, dir) {
+  return async ({ label, ...request }) => {
+    const reply = await callProvider({
+      ...request,
+      effort: ctx.values.effort,
+      fetchImpl: ctx.fetchImpl,
+      sleep: ctx.sleep,
+    });
+    const file = path.join(dir, `${label}.json`);
+    writeFileAtomic(file, reply.raw);
+    return { ...reply, file };
+  };
+}
+
 /**
  * One call plus, on an invalid reply, one re-ask stating the errors. Every raw
- * reply is kept on disk; a second invalid reply fails the run.
+ * reply is kept on disk; a second invalid reply fails the run. `null` when
+ * `run.send` declined to make the call.
  */
 async function askValidated(run, { label, provider, messages, schema }) {
   const apiKey = readApiKey(provider, run.env);
   let conversation = messages;
   let rawFile = null;
   for (let ask = 1; ask <= MAX_ASKS; ask += 1) {
-    const reply = await callProvider({
+    const reply = await run.send({
+      label: `${label}-${ask}`,
       provider,
       apiKey,
       messages: conversation,
       schema,
-      effort: run.effort,
-      fetchImpl: run.fetchImpl,
-      sleep: run.sleep,
     });
+    if (reply === null) return null;
     run.usage.input += reply.usage.input;
     run.usage.output += reply.usage.output;
-    rawFile = path.join(run.dir, `${label}-${ask}.json`);
-    writeFileAtomic(rawFile, reply.raw);
+    rawFile = reply.file;
     const { value, errors } = parseReply(reply.text, schema.schema);
     if (errors.length === 0) return value;
     conversation = buildReaskMessages(messages, reply.text, errors);
@@ -176,11 +231,10 @@ async function askValidated(run, { label, provider, messages, schema }) {
   );
 }
 
-async function review(run, prepared) {
-  const { provider, challenger } = prepared;
-  for (const target of [provider, challenger]) {
-    if (target) readApiKey(target, run.env);
-  }
+async function reviewQuick(ctx, run, prepared) {
+  const { challenger } = prepared;
+  const [provider] = prepared.reviewers;
+  run.send = directSend(ctx, run.dir);
   const reply = await askValidated(run, {
     label: 'reply',
     provider,
@@ -200,6 +254,42 @@ async function review(run, prepared) {
     schema: CHALLENGE_SCHEMA,
   });
   return applyChallenge(grounded, challenge.verdicts);
+}
+
+/**
+ * The partitioned review under its budget. `meta.partial` is set when the
+ * budget ended the run early; what was reviewed is still reported.
+ */
+async function reviewFleet(ctx, run, plan) {
+  if (plan.budgetTokens === null) {
+    throw new Error(
+      `refusing to send: --mode ${ctx.values.mode} needs --budget-tokens (the estimate plus a quarter is ${plan.manifest.plan.suggestedBudget})`,
+    );
+  }
+  const sender = createSender({
+    dir: run.dir,
+    budgetTokens: plan.budgetTokens,
+    concurrency: plan.concurrency,
+    effort: ctx.values.effort,
+    fetchImpl: ctx.fetchImpl,
+    sleep: ctx.sleep,
+  });
+  run.send = sender.send;
+  const result = await runFleet(plan, (spec) => askValidated(run, spec));
+  const partial = sender.budget.exhausted
+    ? { reviewed: result.partitionsReviewed, total: plan.partitions.length }
+    : null;
+  return {
+    kept: result.kept,
+    dropped: result.dropped,
+    meta: {
+      calls: sender.calls,
+      tokens: { spent: sender.budget.spent, budget: plan.budgetTokens },
+      notReviewed: plan.notReviewed,
+      synthesis: result.synthesis,
+      partial,
+    },
+  };
 }
 
 function writeReport({ root, paths, out }, doc) {
@@ -243,18 +333,35 @@ function rerender(ctx, outsideDir) {
   return 0;
 }
 
-function printDryRun(out, manifest, dir) {
-  const hosts = [manifest.provider, manifest.challenger]
+/**
+ * What a run would send and where, one line each: the body of the dry-run
+ * output and of the consent screen.
+ *
+ * @param {object} manifest
+ * @returns {string[]}
+ */
+export function manifestLines(manifest) {
+  const hosts = [...manifest.providers, manifest.challenger]
     .filter(Boolean)
     .map((target) => target.host);
+  return [
+    `  files: ${manifest.fileCount}`,
+    `  calls: ${manifest.calls}`,
+    `  token estimate: ${manifest.tokenEstimate}`,
+    `  destination: ${hosts.join(', ')}`,
+    ...planLines(manifest),
+  ];
+}
+
+function printDryRun(out, manifest, dir) {
+  const [files, ...rest] = manifestLines(manifest);
+  const bytes = manifest.bytes ? [`  bytes: ${manifest.bytes}`] : [];
   out.write(
     [
       '[outside-review] dry run: nothing was sent.',
-      `  files: ${manifest.fileCount}`,
-      `  bytes: ${manifest.bytes}`,
-      `  token estimate: ${manifest.tokenEstimate}`,
-      `  calls: ${manifest.calls}`,
-      `  destination: ${hosts.join(', ')}`,
+      files,
+      ...bytes,
+      ...rest,
       `  artifacts: ${dir}`,
       '  Re-run with --send to send it.',
       '',
@@ -264,6 +371,66 @@ function printDryRun(out, manifest, dir) {
 
 const runIdAt = (ms) => new Date(ms).toISOString().replace(/[-:.]/g, '');
 
+/** `--resume`: the id of a stored run of a partitioned mode, checked. */
+function resumedRun({ mode, resume }, outsideDir) {
+  if (mode === QUICK_MODE) {
+    throw new Error('--resume applies to --mode standard and fleet only');
+  }
+  if (!RUN_ID.test(resume) || !fs.existsSync(path.join(outsideDir, resume))) {
+    throw new Error('--resume does not name a stored run');
+  }
+  return resume;
+}
+
+/** The run's id and directory, with what would be sent written into it. */
+function openRun(ctx, prepared, outsideDir) {
+  const { values, now = Date.now } = ctx;
+  const runId = values.resume ? resumedRun(values, outsideDir) : runIdAt(now());
+  const dir = path.join(outsideDir, runId);
+  writeFileAtomic(path.join(dir, 'skeleton.md'), prepared.skeleton.markdown);
+  writeFileAtomic(
+    path.join(dir, 'manifest.json'),
+    json({ runId, ...prepared.manifest }),
+  );
+  return { runId, dir };
+}
+
+const scopeLabel = ({ scope, since }) =>
+  since ? `${scope} since ${since}` : scope;
+
+/** Reads every key first, so a missing one fails before any request. */
+async function sendAndReport(ctx, prepared, { runId, dir }) {
+  const { values, root } = ctx;
+  for (const target of [...prepared.reviewers, prepared.challenger]) {
+    if (target) readApiKey(target, ctx.env);
+  }
+  const run = { root, dir, env: ctx.env, usage: { input: 0, output: 0 } };
+  const review = values.mode === QUICK_MODE ? reviewQuick : reviewFleet;
+  const { kept, dropped, meta } = await review(ctx, run, prepared);
+  const doc = {
+    runId,
+    meta: {
+      providers: prepared.reviewers.map(({ name, model }) => ({ name, model })),
+      scope: scopeLabel(values),
+      usage: run.usage,
+      ...meta,
+    },
+    kept,
+    dropped,
+  };
+  writeFileAtomic(path.join(dir, FINDINGS_FILE), json(doc));
+  writeReport(ctx, doc);
+  return partialExit(ctx.out, runId, meta?.partial);
+}
+
+function partialExit(out, runId, partial) {
+  if (!partial) return 0;
+  out.write(
+    `[outside-review] partial: budget reached with ${partial.reviewed} of ${partial.total} partitions reviewed. --resume ${runId} with a larger --budget-tokens continues it.\n`,
+  );
+  return PARTIAL_EXIT;
+}
+
 /**
  * @param {{ values: Record<string, any>, apiKeyGiven?: boolean, root: string,
  *   env: Record<string, string|undefined>, presets: Record<string, object>,
@@ -272,52 +439,19 @@ const runIdAt = (ms) => new Date(ms).toISOString().replace(/[-:.]/g, '');
  *   sleep?: (ms: number) => Promise<void>, now?: () => number,
  *   confirmSend?: (manifest: object) => Promise<boolean> }} ctx
  *   `confirmSend` is asked for consent when `--send` was not given.
- * @returns {Promise<number>} 0; every refusal and failure throws
+ * @returns {Promise<number>} 0, or 3 when the budget ended the run with a
+ *   partial report; every refusal and failure throws
  */
 export async function runOutsideReview(ctx) {
-  const { values, root, presets, paths, out, now = Date.now } = ctx;
+  const { values, root, presets, paths } = ctx;
   const outsideDir = path.resolve(root, paths.auditOutputDir, 'outside');
   if (ctx.apiKeyGiven) refuseApiKeyFlag(values, presets);
   if (values.verdicts) return rerender(ctx, outsideDir);
 
   const prepared = preparePayload({ values, root, presets });
-  const runId = runIdAt(now());
-  const dir = path.join(outsideDir, runId);
-  writeFileAtomic(path.join(dir, 'skeleton.md'), prepared.skeleton.markdown);
-  writeFileAtomic(
-    path.join(dir, 'manifest.json'),
-    json({ runId, ...prepared.manifest }),
-  );
+  const opened = openRun(ctx, prepared, outsideDir);
   const send = values.send || (await ctx.confirmSend?.(prepared.manifest));
-  if (!send) {
-    printDryRun(out, prepared.manifest, path.relative(root, dir));
-    return 0;
-  }
-
-  const run = {
-    root,
-    dir,
-    env: ctx.env,
-    effort: values.effort,
-    fetchImpl: ctx.fetchImpl,
-    sleep: ctx.sleep,
-    usage: { input: 0, output: 0 },
-  };
-  const { kept, dropped } = await review(run, prepared);
-  const doc = {
-    runId,
-    meta: {
-      provider: prepared.provider.name,
-      model: prepared.provider.model,
-      scope: values.since
-        ? `${values.scope} since ${values.since}`
-        : values.scope,
-      usage: run.usage,
-    },
-    kept,
-    dropped,
-  };
-  writeFileAtomic(path.join(dir, FINDINGS_FILE), json(doc));
-  writeReport(ctx, doc);
+  if (send) return sendAndReport(ctx, prepared, opened);
+  printDryRun(ctx.out, prepared.manifest, path.relative(root, opened.dir));
   return 0;
 }

@@ -1,8 +1,7 @@
 # Outside-model review
 
-`outside-review.js` sends a skeleton of your codebase to a model from a
-different family than the one that wrote it, and writes what comes back as an
-audit report. It looks for what an author cannot check in its own work:
+`outside-review.js` sends your codebase to a model from a different family
+than the one that wrote it, and writes what comes back as an audit report. It looks for what an author cannot check in its own work:
 unrecorded decisions, unchallenged first designs, shortcuts past a gate, one
 concern solved several ways, and tests that assert the implementation.
 
@@ -13,6 +12,105 @@ node .agents/scripts/outside-review.js                            # asks
 node .agents/scripts/outside-review.js --provider openai          # dry run
 node .agents/scripts/outside-review.js --provider openai --send   # sends
 ```
+
+## Modes
+
+`--mode` picks how much is sent and to whom.
+
+| Mode | Sends | Calls |
+| --- | --- | --- |
+| `quick` (default) | The skeleton, plus any source `--scope` or `--since` adds, in one request. | One reviewer call, plus one if you name a challenge provider. |
+| `standard` | The skeleton and the full source of every file in scope, split into partitions. | One ledger call, then one reviewer call per partition. |
+| `fleet` | The same as `standard`, to two or more providers. | One ledger call, one reviewer call per partition per provider, up to one challenge call per provider, and one synthesis call. |
+
+`quick` is cheap and reads signatures. `standard` and `fleet` read bodies and
+tests, so their findings rest on the code itself. In `fleet`, agreement between
+providers ranks a finding higher.
+
+```bash
+node .agents/scripts/outside-review.js --provider openai --mode standard
+node .agents/scripts/outside-review.js --provider openai --provider gemini \
+  --mode fleet --budget-tokens 400000 --send
+```
+
+`fleet` takes `--provider` once for each provider. The first one named makes
+the ledger and synthesis calls, and `--model`, `--base-url`, `--api-key-env`
+and `--context-tokens` apply to it alone; the others use their presets. The
+script makes every call itself as a plain API request, so a run behaves the
+same in any agent host, in CI and in a bare shell.
+
+### What a partitioned run does
+
+1. **Ledger.** The first provider reads the skeleton and lists the design
+   decisions the code appears to rest on. Every later call receives that list.
+2. **Review.** The files in scope are split into partitions and each is
+   reviewed in its own call. Every reviewer request starts with the same
+   charter, skeleton and ledger, so a provider that caches a matching prefix
+   bills it once.
+3. **Challenge.** In `fleet`, each finding is argued against by a provider that
+   did not raise it, taken in rotation. A finding every provider raised on its
+   own is not challenged. `standard` challenges only when you pass
+   `--challenge-provider`; `fleet` ignores that flag.
+4. **Synthesis.** In `fleet`, the script first merges findings that share a
+   file, a dimension and nearby lines, records every provider that raised
+   each, and keeps the highest severity any of them gave. The first provider is then asked to rank them and mark near-duplicates.
+   Its reply can only reorder and merge: a reply that adds a finding, changes a
+   severity, loses a finding, merges findings of different severity or carries
+   other text is discarded, and the script's own order stands. The report says
+   which happened, and lists each finding merged as a duplicate among the
+   dropped.
+
+### Partitions
+
+Files are grouped by top-level directory, then by which files import each
+other, and packed so that a request stays under 60 percent of the smallest
+context window among the providers. The same tree and limit always produce the
+same partitions. A test travels with the file it tests. A file too large for
+any partition is not sent in full and is listed in the report under
+**Not reviewed**.
+
+`--scope full` (the default) reviews every sendable file. A `--scope` glob or
+a `--since` ref narrows the review to the matching files and their paired
+tests.
+
+### The token budget
+
+`standard` and `fleet` do not send without `--budget-tokens <n>`. Run the mode
+without `--send` first: the dry run prints the partition count, the calls each
+role makes per provider, the token estimate, and the budget that covers the
+estimate with a 25 percent margin. The wizard offers that figure as the
+default.
+
+Before each call the script adds the call's estimated input to the tokens
+already spent, counted from each reply's reported usage (or the estimate when
+a provider reports none). A call that would cross the budget is not made. Calls
+already in flight finish, and the report is written from what came back: its
+summary reads `Partial: budget reached` with the partitions reviewed out of the
+total, and the script exits 3.
+
+### Resuming
+
+Every reply is stored under `temp/audits/outside/<runId>/calls/`, keyed by a
+hash of the provider, model and request. `--resume <runId>` reuses them: a
+stored call makes no request and spends no budget, so resuming a partial run
+with a larger budget pays only for what is missing. The partial-run message
+prints the exact flag. A stored call holds the request and the reply, never a
+key or an authorization header.
+
+### Concurrency and rate limits
+
+`--concurrency <n>` sets how many calls run at once per provider (default 4).
+A 429 from a provider halves that provider's concurrency for the rest of the
+run, down to 1, and the call is retried with backoff. Other providers are not
+slowed.
+
+### `--by-dimension`
+
+`--by-dimension` splits each reviewer call into one call per charter
+dimension. There are five dimensions, so it makes five times the reviewer
+calls and sends each partition five times. Leave it off unless a single call
+per partition is returning shallow findings; check the cost with a dry run
+first.
 
 ## The wizard
 
@@ -29,8 +127,14 @@ The questions come in this order:
    the preset's default offered.
 3. **Scope**, then the optional inputs: a `--since` ref, `--exclude` globs
    (separated by spaces), `--effort` and a challenge provider.
-4. **Confirm.** The file count, call count, token estimate and each destination
-   host. Answering `y` is your consent to send, in place of `--send`. Any other
+4. **Mode**, then the token budget (the estimate plus a quarter is offered once
+   the mode is `standard` or `fleet`), the concurrency and a run id to resume.
+   The wizard asks for one provider, so start a `fleet` run with its
+   `--provider` flags and let the wizard ask the rest. `--by-dimension` is a
+   flag only.
+5. **Confirm.** The file count, call count, token estimate and each destination
+   host, and for a partitioned mode the partitions, the calls per role per
+   provider and the budget. Answering `y` is your consent to send, in place of `--send`. Any other
    answer exits 0 with nothing sent. A dollar estimate of the input is shown
    only when the provider's model list carries prices, which `openrouter`'s
    does.
@@ -53,7 +157,9 @@ asks for a key.
 
 Without `--send` the script makes no network call. It writes the skeleton and
 a manifest, then prints the file count, bytes, token estimate (characters
-divided by four), call count and destination host. Read
+divided by four), call count and destination host. In `standard` and `fleet`
+it prints the plan as well: partitions, calls per role per provider and the
+budget. Read
 `temp/audits/outside/<runId>/skeleton.md` to see exactly what would leave the
 machine before you send anything.
 
@@ -140,6 +246,8 @@ and common provider token prefixes. One hit refuses the run and names the
 
 ## Scope
 
+In `quick` mode:
+
 | Flag | Sends |
 | --- | --- |
 | `--scope full` (default) | The skeleton only. |
@@ -172,13 +280,27 @@ finding cannot be Critical.
 
 Each finding carries three extra fields:
 
-- **Raised by:** the provider and model.
-- **Survived challenge:** `yes`, or `not run`.
-- **Verified:** `source` when every cited file was sent in full, otherwise
-  `skeleton-only`.
+- **Raised by:** each provider and model that raised it.
+- **Survived challenge:** `yes`, `raised by all` (a `fleet` finding every
+  provider raised, which is not challenged), or `not run`.
+- **Verified:** `source` when every cited file was sent in full to the call
+  that raised it, otherwise `skeleton-only`.
 
-The skeleton, manifest, raw replies and `findings.json` for each run are kept
+Within a severity, findings more providers raised come first. For a `standard`
+or `fleet` run the summary also lists the calls made and reused, the tokens
+spent against the budget, the files not reviewed, and whether the run was
+partial.
+
+The skeleton, manifest, replies and `findings.json` for each run are kept
 under `temp/audits/outside/<runId>/`.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Report written, dry run, or send declined. |
+| 1 | Refused or failed. |
+| 3 | Partial report: the token budget was reached. |
 
 ## Recording your own verdicts
 

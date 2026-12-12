@@ -3771,6 +3771,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/outside-review/fleet.js",
+      "lines": 100,
+      "branches": 99.43,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/outside-review/ground.js",
       "lines": 100,
       "branches": 95.45,
@@ -3780,6 +3786,12 @@
       "path": ".agents/scripts/lib/outside-review/options.js",
       "lines": 100,
       "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/partition.js",
+      "lines": 100,
+      "branches": 96.34,
       "functions": 100
     },
     {
@@ -3804,6 +3816,12 @@
       "path": ".agents/scripts/lib/outside-review/render.js",
       "lines": 100,
       "branches": 94.44,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/outside-review/run-cache.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
