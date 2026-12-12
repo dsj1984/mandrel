@@ -108,13 +108,19 @@ function isAnswerShape(kind, value) {
   return typeof value === 'string' && value.length > 0;
 }
 
-/** The remembered answer when it is still a valid one for `question`. */
-function withRemembered(question, remembered) {
-  const offered = question.choices?.map((choice) => choice.value);
-  const usable =
-    isAnswerShape(question.kind, remembered) &&
-    (!offered || offered.includes(remembered));
-  return usable ? { ...question, default: remembered } : question;
+/**
+ * The remembered answer as the default, when it is still a valid one: the
+ * right shape, among the choices when there are any, and given alongside the
+ * same answer to the question it depends on as this run has.
+ */
+function withRemembered(question, remembered, values) {
+  const { id, kind, choices, dependsOn } = question;
+  const value = remembered[id];
+  const stale = dependsOn && remembered[dependsOn] !== values[dependsOn];
+  const listed = !choices || choices.some((choice) => choice.value === value);
+  return isAnswerShape(kind, value) && listed && !stale
+    ? { ...question, default: value }
+    : question;
 }
 
 /**
@@ -136,7 +142,7 @@ export async function askQuestions(io, ctx, { skip, remembered = {} } = {}) {
     }
     ctx.values[question.id] = await askQuestion(
       io,
-      withRemembered(question, remembered[question.id]),
+      withRemembered(question, remembered, ctx.values),
     );
   }
   return confirms;

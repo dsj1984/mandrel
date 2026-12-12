@@ -39,8 +39,9 @@ const ANSWERS_FILE = 'last-answers.json';
 
 async function printQuestions(ctx, out) {
   const set = [];
-  for await (const { required: _required, ...question } of questions(ctx)) {
-    set.push(question);
+  for await (const question of questions(ctx)) {
+    const { id, flag, kind, prompt, choices, default: fallback } = question;
+    set.push({ id, flag, kind, prompt, choices, default: fallback });
   }
   out.write(`${JSON.stringify(set, null, 2)}\n`);
   return 0;

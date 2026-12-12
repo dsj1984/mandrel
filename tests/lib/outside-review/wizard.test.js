@@ -287,6 +287,47 @@ describe('askQuestions', () => {
   });
 });
 
+describe('a remembered answer that depends on another', () => {
+  const run = async (answers, remembered, ctx = {}) => {
+    const { values } = parsed();
+    const term = fakeTerminal(answers);
+    await askQuestions(
+      term,
+      { providers: PRESETS, env: {}, values, ...ctx },
+      { remembered },
+    );
+    return { values, text: term.text() };
+  };
+  const stale = { provider: 'openai', model: 'openai-only-model' };
+
+  it('is not offered once the answer it depends on has changed', async () => {
+    const { values, text } = await run(['2', '', '', '', '', '', ''], stale);
+    assert.equal(values.provider, 'gemini');
+    assert.equal(values.model, PRESETS.gemini.defaultModel);
+    assert.ok(!text.includes('openai-only-model'));
+  });
+
+  it('is not offered when the cache never recorded what it depends on', async () => {
+    const { values } = await run(['1', '', '', '', '', '', ''], {
+      model: 'openai-only-model',
+    });
+    assert.equal(values.model, PRESETS.openai.defaultModel);
+  });
+
+  it('is offered when the answer it depends on is the same', async () => {
+    const { values } = await run(['', '', '', '', '', '', ''], stale);
+    assert.equal(values.provider, 'openai');
+    assert.equal(values.model, 'openai-only-model');
+  });
+
+  it('is dropped when the fetched list no longer has it', async () => {
+    const { values } = await run(['', '', '', '', '', '', ''], stale, {
+      listModels: async () => [{ value: PRESETS.openai.defaultModel }],
+    });
+    assert.equal(values.model, PRESETS.openai.defaultModel);
+  });
+});
+
 describe('answers cache', () => {
   it('round-trips the question answers and nothing else', async () => {
     const file = path.join(makeTempDir('outside-answers-'), 'o', 'a.json');

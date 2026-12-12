@@ -38,11 +38,12 @@ const providerChoices = ({ providers, env = {} }) =>
  * `text` option with choices also takes a value outside them. `default` may
  * be a function of the context: a suggestion to the operator that flag
  * parsing ignores. `flagOnly` keeps an option out of the question set, and
- * `required` says whether a run cannot start without it.
+ * `required` says whether a run cannot start without it. `dependsOn` names
+ * the option an answer is only meaningful together with.
  *
  * @type {ReadonlyArray<{ id: string, flag: string, kind: string,
  *   choices?: readonly string[] | ((ctx: OptionContext) => any),
- *   default: unknown, prompt: string, flagOnly?: boolean,
+ *   default: unknown, prompt: string, flagOnly?: boolean, dependsOn?: string,
  *   required?: (values: Record<string, any>) => boolean }>}
  */
 const OPTIONS = Object.freeze([
@@ -62,6 +63,7 @@ const OPTIONS = Object.freeze([
     choices: ({ listModels }) => listModels?.() ?? null,
     default: ({ providers, values }) =>
       providers[values?.provider]?.defaultModel ?? null,
+    dependsOn: 'provider',
     prompt: "Which model? Leave empty for the provider's default.",
   },
   {
@@ -242,7 +244,7 @@ export function missingRequired(values) {
  * @param {{ skip?: Set<string> }} [opts]
  * @returns {AsyncGenerator<{ id: string, flag: string, kind: string,
  *   prompt: string, choices: Array<{ value: string }>|null, default: unknown,
- *   required: boolean }>}
+ *   required: boolean, dependsOn: string|null }>}
  */
 export async function* questions(ctx, { skip = new Set() } = {}) {
   for (const option of OPTIONS) {
@@ -258,6 +260,7 @@ export async function* questions(ctx, { skip = new Set() } = {}) {
           ? option.default(ctx)
           : option.default,
       required: Boolean(option.required?.(ctx.values ?? {})),
+      dependsOn: option.dependsOn ?? null,
     };
   }
 }
