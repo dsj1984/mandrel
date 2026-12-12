@@ -153,14 +153,8 @@ function createFailureRowCollector({ max = DEFAULT_MAX_ROWS } = {}) {
   return { push, result };
 }
 
-/**
- * The quoted rows of a whole output and how many quotable lines the cap
- * left out.
- *
- * @param {{ max?: number }} [opts]
- * @returns {{ rows: string[], dropped: number }}
- */
-export function collectFailureRows(output, opts) {
+/** @returns {{ rows: string[], dropped: number }} */
+function collectFailureRows(output, opts) {
   const collector = createFailureRowCollector(opts);
   for (const line of String(output ?? '').split(/\r?\n/)) collector.push(line);
   return collector.result();
@@ -173,12 +167,15 @@ export function joinFailureRows(rows, dropped = 0) {
 }
 
 /**
- * The quoted rows of a whole output; empty means nothing parsed.
+ * The quoted rows of a whole output; empty means nothing parsed. The array's
+ * non-enumerable `dropped` counts the quotable lines the cap left out.
  *
  * @param {{ max?: number }} [opts]
+ * @returns {string[] & { dropped: number }}
  */
 export function extractFailureRows(output, opts) {
-  return collectFailureRows(output, opts).rows;
+  const found = collectFailureRows(output, opts);
+  return Object.defineProperty(found.rows, 'dropped', { value: found.dropped });
 }
 
 /** A finding's `: <row>; <row>` quote, `''` when nothing parsed. */

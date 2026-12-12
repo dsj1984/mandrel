@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  collectFailureRows,
   extractFailureRows,
   quoteFailureRows,
   tapFailureRows,
@@ -116,6 +115,11 @@ describe('extractFailureRows', () => {
 const BEGIN = '::mandrel-findings::begin';
 const END = '::mandrel-findings::end';
 
+function extracted(output, opts) {
+  const rows = extractFailureRows(output, opts);
+  return { rows: [...rows], dropped: rows.dropped };
+}
+
 function tapped(lines) {
   const { tap, rowsResult } = tapFailureRows(true, () => {});
   for (const l of lines) tap(l);
@@ -155,7 +159,7 @@ describe('findings blocks', () => {
       'a',
       ...Array.from({ length: 5 }, (_, i) => `r${i}`),
     ];
-    assert.deepEqual(collectFailureRows(lines.join('\n'), { max: 3 }), {
+    assert.deepEqual(extracted(lines.join('\n'), { max: 3 }), {
       rows: ['a', 'r0', 'r1'],
       dropped: 3,
     });
@@ -206,7 +210,7 @@ describe('rows the cap cut', () => {
       `: ${many.slice(0, 10).join('; ')}; (3 more not shown)`,
     );
     assert.equal(quoteFailureRows('✖ a'), ': ✖ a');
-    assert.deepEqual(collectFailureRows('✖ a'), { rows: ['✖ a'], dropped: 0 });
+    assert.deepEqual(extracted('✖ a'), { rows: ['✖ a'], dropped: 0 });
   });
 
   it('gives the tap and the extractor the same rows and dropped count', () => {
@@ -222,7 +226,7 @@ describe('rows the cap cut', () => {
       ],
     ];
     for (const lines of outputs) {
-      assert.deepEqual(tapped(lines), collectFailureRows(lines.join('\n')));
+      assert.deepEqual(tapped(lines), extracted(lines.join('\n')));
     }
   });
 });
