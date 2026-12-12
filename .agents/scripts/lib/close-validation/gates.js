@@ -18,6 +18,7 @@ import {
   isCaptureActive,
   primaryCaptureSource,
 } from '../coverage-capture-passes.js';
+import { joinFailureRows } from '../failure-rows.js';
 import { hasNpmScript, readPackageScripts } from '../npm-scripts.js';
 import { KNOWN_KINDS } from '../orchestration/check-baselines/phases/parse-args.js';
 import { predictsTestEvidenceCredit } from '../test-run-credit.js';
@@ -190,11 +191,13 @@ const CHECK_BASELINES_HINT =
  * (its fixed hint) when none was retained.
  *
  * @param {Gate} gate
+ * @param {string[]} [rows]
+ * @param {number} [dropped] rows the cap left out
  * @returns {Gate}
  */
-export function withFailureRows(gate, rows) {
+export function withFailureRows(gate, rows, dropped = 0) {
   if (!rows?.length) return gate;
-  const hint = `Baselines gate failed: ${rows.join('; ')} — full report: node .agents/scripts/check-baselines.js --format json`;
+  const hint = `Baselines gate failed: ${joinFailureRows(rows, dropped)} — full report: node .agents/scripts/check-baselines.js --format json`;
   return { ...gate, hint };
 }
 

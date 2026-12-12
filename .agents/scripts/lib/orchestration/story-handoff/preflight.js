@@ -6,7 +6,7 @@ import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
 import { isBiomeNoFilesProcessed } from '../../close-validation/process.js';
 import { getFirstChecks } from '../../config/handoff.js';
 import { getQuality } from '../../config/quality.js';
-import { extractFailureRows } from '../../failure-rows.js';
+import { collectFailureRows, joinFailureRows } from '../../failure-rows.js';
 import { STANDALONE_RATCHETS } from '../../standalone-ratchets.js';
 import { hashCommandConfig } from '../../validation-evidence.js';
 import {
@@ -103,13 +103,17 @@ function preflightFinding(check, run) {
   if (check.tolerateNoFilesProcessed && isBiomeNoFilesProcessed(run.output)) {
     return null;
   }
-  const offending = check.gated
-    ? run.output
-        .split(/\r?\n/)
-        .filter((line) => SIGNALS.offending.test(line))
-        .slice(0, MAX_OFFENDING_LINES)
-    : extractFailureRows(run.output, { max: MAX_OFFENDING_LINES });
-  const rows = offending.length > 0 ? `: ${offending.join('; ')}` : '';
+  const { rows: offending, dropped } = check.gated
+    ? {
+        rows: run.output
+          .split(/\r?\n/)
+          .filter((line) => SIGNALS.offending.test(line))
+          .slice(0, MAX_OFFENDING_LINES),
+        dropped: 0,
+      }
+    : collectFailureRows(run.output, { max: MAX_OFFENDING_LINES });
+  const rows =
+    offending.length > 0 ? `: ${joinFailureRows(offending, dropped)}` : '';
   return `${check.label ?? check.key}${check.gated ? ' ratchet' : ''} finding${rows} — fix and commit, then re-run`;
 }
 
