@@ -3759,96 +3759,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/outside-review/charter.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/credentials.js",
-      "lines": 98.71,
-      "branches": 97.92,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/fleet.js",
-      "lines": 100,
-      "branches": 99.43,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/ground.js",
-      "lines": 100,
-      "branches": 95.45,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/options.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/partition.js",
-      "lines": 100,
-      "branches": 96.34,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/payload.js",
-      "lines": 100,
-      "branches": 98.51,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/picks.js",
-      "lines": 100,
-      "branches": 95.58,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/pipeline.js",
-      "lines": 100,
-      "branches": 96.97,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/providers.js",
-      "lines": 99.32,
-      "branches": 89.02,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/render.js",
-      "lines": 100,
-      "branches": 94.44,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/run-cache.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/skeleton.js",
-      "lines": 99.49,
-      "branches": 98.61,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/wire-openai-chat.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/wizard.js",
-      "lines": 100,
-      "branches": 98.92,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/path-security.js",
       "lines": 100,
       "branches": 100,
@@ -4488,12 +4398,6 @@
       "path": ".agents/scripts/orchestrate-ledger.js",
       "lines": 97.16,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/outside-review.js",
-      "lines": 100,
-      "branches": 50,
       "functions": 100
     },
     {

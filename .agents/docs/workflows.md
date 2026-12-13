@@ -53,7 +53,7 @@ by `node .agents/scripts/generate-workflows-doc.js`; `npm run docs:check`
 fails when it drifts from the on-disk workflow set. To change a command’s
 description, edit the workflow file’s front-matter and regenerate.
 
-## Commands (42)
+## Commands (41)
 
 | Command | Description |
 | --- | --- |
@@ -98,7 +98,6 @@ description, edit the workflow file’s front-matter and regenerate.
 | `/qa-assist` | Human-led QA assist loop — set up, then ride a rolling multi-observation intake session. The operator reports observations in any order; the agent enriches each (repro + root-cause file:line + coverage verdict for bugs; analysis + options + recommendation for enhancements), asks clarifying questions only when ambiguous, and appends a redacted ledger item — recording, never planning — to a persistent, resumable session under temp/qa/. Only when the operator says they are done does it review the full ledger and hand off to /mandrel-plan. |
 | `/qa-explore` | Agent-led exploratory-QA loop — the agent Plans a surface with an explicit static-vs-drive method choice, drives it (browser MCP or static), and captures ledger items read-only, then Triages — a bounded per-surface session, HITL-gated at every phase transition, routed through the shared dedup/coverage/classification/missing-test/redaction/session core under temp/qa/ |
 | `/qa-run` | Drive Gherkin scenarios through a real browser as an agent-driven QA sweep |
-| `/review-outside` | Run the outside-model review from a host session: ask the script's own questions through the host's question UI, preview what would leave the machine, stop for the operator's consent before anything is sent, then check each skeleton-only finding against the real code and re-render the report from a verdicts file. Read-only; filing the survivors is left to /audit-to-stories. |
 
 ## Loops namespace (0)
 

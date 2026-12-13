@@ -456,7 +456,6 @@ what keeps that footer refused. The execution-model contract is owned by
 | Coordinate two operators on the same repo (lease model) | [§ Multi-developer coordination](#multi-developer-coordination) |
 | Tell other sessions the base is red, a sibling landed or a design changed | [`docs/runbooks/coordination-channel.md`](docs/runbooks/coordination-channel.md) |
 | Opt into the beta `mandrel-status` band above the prompt | [`docs/runbooks/mods.md`](docs/runbooks/mods.md) |
-| Get a second read of the codebase from a model of another family | [`docs/runbooks/outside-review.md`](docs/runbooks/outside-review.md) |
 | Operator runbooks (listed at the end of every `mandrel sync` / `init` / `update`) | [`docs/runbooks/`](docs/runbooks/) |
 
 ---
