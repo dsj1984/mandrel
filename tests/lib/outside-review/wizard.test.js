@@ -101,6 +101,18 @@ describe('question model', () => {
     assert.equal(model.default, PRESETS.gemini.defaultModel);
   });
 
+  it('treats a model list that came back empty as no list', async () => {
+    const set = await collect({
+      providers: PRESETS,
+      values: { provider: 'openai' },
+      listModels: async () => [],
+    });
+    const model = set.find((question) => question.id === 'model');
+    assert.equal(model.choices, null);
+    assert.equal(model.required, false);
+    assert.equal(model.default, PRESETS.openai.defaultModel);
+  });
+
   it('offline, the model question is free text with no default', async () => {
     const set = await collect({ providers: PRESETS });
     const model = set.find((question) => question.id === 'model');

@@ -6,6 +6,9 @@
 
 import { parseArgs } from 'node:util';
 
+/** The scope that selects every file; any other scope is a glob. */
+export const WHOLE_TREE = 'full';
+
 const EFFORT_LEVELS = Object.freeze([
   'none',
   'minimal',
@@ -46,13 +49,20 @@ const unmatched = (globs, { countMatches }) =>
   countMatches ? globs.filter((glob) => countMatches(glob) === 0) : [];
 
 function scopeError(scope, _values, ctx) {
-  if (scope === 'full' || unmatched([scope], ctx).length === 0) return null;
-  return `"${scope}" matches no tracked file; \`full\` reviews the whole tree`;
+  if (scope === WHOLE_TREE || unmatched([scope], ctx).length === 0) return null;
+  return `"${scope}" matches no file that can be sent; \`full\` reviews the whole tree`;
 }
 
-function excludeError(globs, _values, ctx) {
+/** Each glob must match a file, and together they must leave the scope one. */
+function excludeError(globs, { scope }, ctx) {
   const none = unmatched(globs, ctx);
-  return none.length > 0 ? `matches no tracked file: ${none.join(', ')}` : null;
+  if (none.length > 0)
+    return `matches no file that can be sent: ${none.join(', ')}`;
+  const emptied =
+    ctx.countMatches &&
+    scope !== WHOLE_TREE &&
+    ctx.countMatches(scope, globs) === 0;
+  return emptied ? `would exclude every file --scope "${scope}" selects` : null;
 }
 
 const sinceError = (ref, _values, { refExists }) =>
@@ -71,7 +81,7 @@ const providerChoices = ({ providers, env = {} }) =>
 /**
  * @typedef {{ providers: object, env?: Record<string, string|undefined>,
  *   values?: Record<string, any>,
- *   countMatches?: (glob: string) => number,
+ *   countMatches?: (glob: string, exclude?: string[]) => number,
  *   refExists?: (ref: string) => boolean, listRuns?: () => string[],
  *   listModels?: () => Promise<Array<{ value: string }>|null>,
  *   suggestBudget?: () => number|null }} OptionContext
@@ -159,7 +169,8 @@ const OPTIONS = Object.freeze([
     id: 'scope',
     flag: '--scope',
     kind: 'text',
-    default: 'full',
+    default: WHOLE_TREE,
+    required: () => true,
     validate: scopeError,
     prompt:
       '`full`, or a glob of the files to send in full (it must match a tracked file).',
@@ -405,8 +416,10 @@ const validatorOf = (option, ctx) =>
     : null;
 
 async function toQuestion(option, ctx) {
-  const choices = await choicesOf(option, ctx);
-  const listed = Boolean(option.requiredWhenListed && choices?.length);
+  // A list that came back empty is no list: the question is free text again.
+  const resolved = await choicesOf(option, ctx);
+  const choices = resolved?.length ? resolved : null;
+  const listed = Boolean(option.requiredWhenListed && choices);
   return {
     id: option.id,
     flag: option.flag,

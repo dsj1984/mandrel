@@ -128,7 +128,7 @@ with the reason:
   else.
 - The model must be one the provider lists, whenever the list could be
   fetched. A preset default the provider no longer lists is not offered.
-- A `--scope` or `--exclude` glob must match a tracked file, and `--since`
+- A `--scope` or `--exclude` glob must match a file that can be sent, and `--since`
   must be a git ref in this checkout.
 - The budget and the concurrency are whole numbers of 1 or more.
 - `--resume` is picked from the stored runs, and is not asked when there are

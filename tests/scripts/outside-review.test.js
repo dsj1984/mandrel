@@ -919,14 +919,58 @@ describe('outside-review wizard', () => {
     });
     assert.equal(result.code, 0, result.stderr);
     assert.deepEqual(result.term.unused(), []);
-    assert.match(result.stdout, /"fyll" matches no tracked file/);
+    assert.match(result.stdout, /"fyll" matches no file that can be sent/);
     assert.match(result.stdout, /"no-such-ref" is not a git ref here/);
-    assert.match(result.stdout, /matches no tracked file: nope\/\*\*/);
+    assert.match(result.stdout, /matches no file that can be sent: nope\/\*\*/);
     const manifest = JSON.parse(artifact(root, 'manifest.json'));
     assert.equal(manifest.scope, 'src/a.js');
     assert.deepEqual(
       manifest.excluded.map((entry) => entry.path),
       ['src/b.js'],
+    );
+  });
+
+  it('does not let the scope be cleared or the excludes empty it', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: [
+        '',
+        '1',
+        '',
+        '-',
+        'src/b.js',
+        '',
+        'src/b.js',
+        'src/a.js',
+        '',
+        '',
+        'n',
+      ],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(result.stdout, /an answer is required/);
+    assert.match(
+      result.stdout,
+      /would exclude every file --scope "src\/b\.js" selects/,
+    );
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.equal(manifest.scope, 'src/b.js');
+  });
+
+  it('names the excludes when a flag-driven scope has nothing left to send', async () => {
+    const result = await run(repoWith(), [
+      '--provider',
+      'openai',
+      '--scope',
+      'src/b.js',
+      '--exclude',
+      'src/**',
+    ]);
+    assert.equal(result.code, 1);
+    assert.match(
+      result.stderr,
+      /--scope "src\/b\.js" matches no file that can be sent once --exclude is applied/,
     );
   });
 
@@ -980,7 +1024,10 @@ describe('outside-review wizard', () => {
         ...send,
       ]);
       assert.equal(result.code, 1);
-      assert.match(result.stderr, /--scope "fyll" matches no tracked file/);
+      assert.match(
+        result.stderr,
+        /--scope "fyll" matches no file that can be sent/,
+      );
       assert.deepEqual(result.calls, []);
     }
   });
@@ -1198,7 +1245,7 @@ describe('outside-review wizard', () => {
     assert.equal(second.code, 0, second.stderr);
     assert.match(second.stdout, /\n--provider \[openai\]: /);
     assert.match(second.stdout, /\n--model \[gpt-b\]: /);
-    assert.match(second.stdout, /\n--scope \[src\/a\.js, - for none\]: /);
+    assert.match(second.stdout, /\n--scope \[src\/a\.js\]: /);
     assert.match(second.stdout, /\n--exclude \[src\/b\.js, - for none\]: /);
     assert.match(second.stdout, /\n--effort \[low, - for none\]: /);
     const manifest = JSON.parse(artifact(root, 'manifest.json'));

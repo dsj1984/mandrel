@@ -27,7 +27,7 @@ import {
   selectReviewers,
 } from './fleet.js';
 import { applyChallenge, groundFindings } from './ground.js';
-import { QUICK_MODE } from './options.js';
+import { QUICK_MODE, WHOLE_TREE } from './options.js';
 import {
   assertNoSecrets,
   assertWithinContext,
@@ -52,7 +52,6 @@ import { buildSkeleton } from './skeleton.js';
 const FINDINGS_FILE = 'findings.json';
 const MAX_ASKS = 2;
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const WHOLE_TREE = 'full';
 /** A report was written, but the budget ended the run before it was whole. */
 const PARTIAL_EXIT = 3;
 
@@ -104,13 +103,20 @@ function prepareQuick({ values, presets, tree, sources }) {
  * Everything decided before a key is read or a byte is sent. Outside
  * `quick`, `--scope full` with no `--since` sends the whole tree in full.
  */
-/** A scope that names no file would send a review of nothing. */
-function assertScopeMatches(files, scope) {
+/**
+ * A scope that names no file would send a review of nothing. `files` is what
+ * can be sent once `--exclude` is applied, so the message says which it was.
+ */
+function assertScopeMatches(files, scope, exclude) {
   if (scope === WHOLE_TREE) return;
   const inScope = globMatcher(scope, { dot: true });
   if (files.some((file) => inScope(file.path))) return;
+  const why =
+    exclude.length > 0
+      ? 'matches no file that can be sent once --exclude is applied'
+      : 'matches no file that can be sent';
   throw new Error(
-    `--scope "${scope}" matches no tracked file; use \`full\` or a glob that matches one`,
+    `--scope "${scope}" ${why}; use \`full\` or a glob that matches one`,
   );
 }
 
@@ -135,16 +141,17 @@ export function storedRunIds(outsideDir) {
 
 function readTree({ values, root }) {
   const quick = values.mode === QUICK_MODE;
+  const scope = values.scope ?? WHOLE_TREE;
   const { files, excluded } = selectPayload({
     root,
     tracked: listTrackedFiles(root),
     exclude: values.exclude,
   });
-  assertScopeMatches(files, values.scope);
+  assertScopeMatches(files, scope, values.exclude ?? []);
   const skeleton = buildSkeleton(files);
   const sources =
-    quick || values.since || values.scope !== WHOLE_TREE
-      ? selectSource({ root, files, scope: values.scope, since: values.since })
+    quick || values.since || scope !== WHOLE_TREE
+      ? selectSource({ root, files, scope, since: values.since })
       : files;
   const guidance = excludeMatcher(values.exclude)(GUIDANCE_FILE)
     ? null

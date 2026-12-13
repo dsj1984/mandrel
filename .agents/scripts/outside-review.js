@@ -28,8 +28,10 @@ import {
   usageFlags,
 } from './lib/outside-review/options.js';
 import {
+  excludeMatcher,
   listTrackedFiles,
   secretRefusal,
+  selectPayload,
 } from './lib/outside-review/payload.js';
 import {
   manifestLines,
@@ -129,15 +131,21 @@ function confirmLines(manifest, promptPrice) {
 
 /**
  * What the wizard asks the checkout so an answer is checked when it is
- * given: how many tracked files a glob matches, whether a ref resolves to a
+ * given: how many sendable files a glob matches, whether a ref resolves to a
  * commit, and which runs are stored.
  */
 function repositoryProbes(cwd, outsideDir) {
-  let tracked;
+  let sendable;
   return {
-    countMatches(glob) {
-      tracked ??= listTrackedFiles(cwd);
-      return tracked.filter(globMatcher(glob, { dot: true })).length;
+    // Counted over what the run itself could send, so an answer the wizard
+    // takes is one the run does not later refuse.
+    countMatches(glob, exclude = []) {
+      sendable ??= selectPayload({
+        root: cwd,
+        tracked: listTrackedFiles(cwd),
+      }).files.map((file) => file.path);
+      const kept = sendable.filter((file) => !excludeMatcher(exclude)(file));
+      return kept.filter(globMatcher(glob, { dot: true })).length;
     },
     refExists: (ref) =>
       !ref.startsWith('-') &&
