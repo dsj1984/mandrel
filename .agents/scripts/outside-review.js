@@ -44,6 +44,7 @@ import {
   readAnswers,
   writeAnswers,
 } from './lib/outside-review/wizard.js';
+import { escapeGlob } from './lib/util/glob-match.js';
 
 const ANSWERS_FILE = 'last-answers.json';
 
@@ -122,7 +123,7 @@ function confirmLines(manifest, promptPrice) {
 }
 
 /** The answers that decide the payload, in the order they are asked. */
-const PAYLOAD_QUESTIONS = Object.freeze(['scope', 'since', 'exclude']);
+const PAYLOAD_QUESTIONS = Object.freeze(['mode', 'scope', 'since', 'exclude']);
 
 const fileOf = (hit) => hit.slice(0, hit.lastIndexOf(':'));
 
@@ -150,7 +151,7 @@ async function excludeFlagged({ io, values, cwd }) {
         'Exclude these files from the review and continue? A no ends the run.',
     });
     if (!yes) throw secretRefusal(hits);
-    values.exclude = [...values.exclude, ...files];
+    values.exclude = [...values.exclude, ...files.map(escapeGlob)];
   }
 }
 

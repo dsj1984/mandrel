@@ -30,6 +30,14 @@ export function isGlobMatch(file, patterns, opts = {}) {
   return globMatcher(patterns, opts)(file);
 }
 
+/**
+ * The pattern that matches exactly `file` and nothing else: every character
+ * a glob gives meaning to is escaped, braces and a leading `!` included.
+ */
+export function escapeGlob(file) {
+  return file.replace(/[\\*?[\]{}()!+@|,]/g, '\\$&');
+}
+
 const hasMagic = (segment) => new Minimatch(segment, BASE_OPTIONS).hasMagic();
 
 /**

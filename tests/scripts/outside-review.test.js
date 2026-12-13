@@ -846,17 +846,54 @@ describe('outside-review wizard', () => {
     }
   });
 
-  it('scans before any question when the flags already fix the payload', async () => {
-    const root = repoWith({
+  it('scans before any question only when the flags fix the mode and the payload', async () => {
+    const files = {
       'package.json': `{\n  "name": "fixture",\n  "token": "${FAKE_TOKEN}"\n}\n`,
-    });
-    const result = await runWizard(root, {
-      argv: ['--scope', 'full', '--since', 'HEAD', '--exclude', 'docs/**'],
+    };
+    const PAYLOAD = [
+      '--scope',
+      'full',
+      '--since',
+      'HEAD',
+      '--exclude',
+      'docs/**',
+    ];
+    const fixed = await runWizard(repoWith(files), {
+      argv: ['--mode', 'quick', ...PAYLOAD],
       answers: ['n'],
     });
-    assert.equal(result.code, 1);
-    assert.ok(!result.stdout.includes('\n--mode'));
-    assert.match(result.stderr, /refusing to send/);
+    assert.equal(fixed.code, 1);
+    assert.ok(!fixed.stdout.includes('\n--provider'));
+    assert.match(fixed.stderr, /refusing to send/);
+
+    const modeAsked = await runWizard(repoWith(files), {
+      argv: PAYLOAD,
+      answers: ['', 'n'],
+    });
+    assert.equal(modeAsked.code, 1);
+    assert.ok(
+      position(modeAsked.stdout, '\n--mode') <
+        position(modeAsked.stdout, 'A secret pattern matched'),
+    );
+    assert.ok(!modeAsked.stdout.includes('\n--provider'));
+  });
+
+  it('excludes a flagged file whose name holds glob characters', async () => {
+    const root = repoWith({
+      'docs/decisions.md': '# Decisions\n',
+      'schema[1].graphql': `# ${FAKE_TOKEN}\ntype A { id: ID }\n`,
+    });
+    const result = await runWizard(root, {
+      answers: ['', '1', '', '', '', '', 'y', '', '', 'n'],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(result.stdout, /\n {2}schema\[1\]\.graphql:1\n/);
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.deepEqual(
+      manifest.excluded.map((entry) => entry.path),
+      ['schema[1].graphql'],
+    );
   });
 
   it('a no at the confirm screen exits 0 with nothing sent', async () => {
