@@ -54,15 +54,18 @@ function scopeError(scope, _values, ctx) {
 }
 
 /** Each glob must match a file, and together they must leave the scope one. */
+const emptiesScope = (globs, scope, { countMatches }) =>
+  Boolean(countMatches) &&
+  scope !== WHOLE_TREE &&
+  countMatches(scope, globs) === 0;
+
 function excludeError(globs, { scope }, ctx) {
   const none = unmatched(globs, ctx);
   if (none.length > 0)
     return `matches no file that can be sent: ${none.join(', ')}`;
-  const emptied =
-    ctx.countMatches &&
-    scope !== WHOLE_TREE &&
-    ctx.countMatches(scope, globs) === 0;
-  return emptied ? `would exclude every file --scope "${scope}" selects` : null;
+  return emptiesScope(globs, scope, ctx)
+    ? `would exclude every file --scope "${scope}" selects`
+    : null;
 }
 
 const sinceError = (ref, _values, { refExists }) =>
@@ -415,11 +418,18 @@ const validatorOf = (option, ctx) =>
     ? (value) => option.validate(value, ctx.values ?? {}, ctx)
     : null;
 
-async function toQuestion(option, ctx) {
-  // A list that came back empty is no list: the question is free text again.
+/** A list that came back empty is no list: the question is free text. */
+async function listOf(option, ctx) {
   const resolved = await choicesOf(option, ctx);
-  const choices = resolved?.length ? resolved : null;
-  const listed = Boolean(option.requiredWhenListed && choices);
+  return resolved?.length ? resolved : null;
+}
+
+const isRequired = (option, choices, ctx) =>
+  Boolean(option.requiredWhenListed && choices) ||
+  Boolean(option.required?.(ctx.values ?? {}));
+
+async function toQuestion(option, ctx) {
+  const choices = await listOf(option, ctx);
   return {
     id: option.id,
     flag: option.flag,
@@ -430,7 +440,7 @@ async function toQuestion(option, ctx) {
     choices,
     strict: Boolean(option.strict),
     default: defaultOf(option, ctx),
-    required: listed || Boolean(option.required?.(ctx.values ?? {})),
+    required: isRequired(option, choices, ctx),
     dependsOn: option.dependsOn ?? null,
   };
 }
