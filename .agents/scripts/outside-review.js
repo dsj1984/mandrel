@@ -26,8 +26,10 @@ import {
   questions,
   usageFlags,
 } from './lib/outside-review/options.js';
+import { secretRefusal } from './lib/outside-review/payload.js';
 import {
   manifestLines,
+  payloadSecretHits,
   runOutsideReview,
   suggestBudget,
 } from './lib/outside-review/pipeline.js';
@@ -119,6 +121,39 @@ function confirmLines(manifest, promptPrice) {
   return `${lines.join('\n')}\n`;
 }
 
+/** The answers that decide the payload, in the order they are asked. */
+const PAYLOAD_QUESTIONS = Object.freeze(['scope', 'since', 'exclude']);
+
+const fileOf = (hit) => hit.slice(0, hit.lastIndexOf(':'));
+
+/**
+ * Scan the payload the answers select. On a hit, name each place and offer
+ * to exclude those files and go on; a no, or a hit excluding cannot clear,
+ * refuses as the run itself would. Nothing flagged is ever sent.
+ */
+async function excludeFlagged({ io, values, cwd }) {
+  let previous = '';
+  for (;;) {
+    const hits = payloadSecretHits({ values, root: cwd });
+    if (hits.length === 0) return;
+    if (hits.join() === previous) throw secretRefusal(hits);
+    previous = hits.join();
+    const files = [...new Set(hits.map(fileOf))];
+    io.output.write(
+      `\nA secret pattern matched in ${files.length} file(s), which cannot be sent:\n${hits.map((hit) => `  ${hit}`).join('\n')}\n`,
+    );
+    const yes = await askQuestion(io, {
+      flag: 'exclude them',
+      kind: 'confirm',
+      default: false,
+      prompt:
+        'Exclude these files from the review and continue? A no ends the run.',
+    });
+    if (!yes) throw secretRefusal(hits);
+    values.exclude = [...values.exclude, ...files];
+  }
+}
+
 /**
  * Ask what the flags left out, then return the consent hook the pipeline
  * calls once the payload is measured: `undefined` when `--send` was a flag.
@@ -141,9 +176,15 @@ async function runWizard({ io, ctx, cwd, supplied, keyring, fetchImpl, file }) {
     }
     return models.length > 0 ? models.map(({ id }) => ({ value: id })) : null;
   };
+  // Scan once the payload is known: after the last of its questions the
+  // flags left to be asked, or before any question when they left none.
+  const lastAsked = PAYLOAD_QUESTIONS.findLast((id) => !supplied.has(id));
+  if (!lastAsked) await excludeFlagged({ io, values, cwd });
   const confirms = await askQuestions(io, ctx, {
     skip: supplied,
     remembered: readAnswers(file),
+    afterAnswer: (id) =>
+      id === lastAsked ? excludeFlagged({ io, values, cwd }) : undefined,
   });
   await writeAnswers(file, ctx);
   const ensureKeys = async () => {

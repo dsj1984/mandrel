@@ -712,6 +712,8 @@ describe('outside-review --verdicts', () => {
 });
 
 const ANSWERS = path.join(OUTSIDE, 'last-answers.json');
+/** Token-shaped, assembled so this file itself holds no match. */
+const FAKE_TOKEN = ['ghp', 'A1b2'.repeat(9)].join('_');
 const IGNORING_ENV = { '.gitignore': 'temp/\n.env\n' };
 const MODELS = { data: [{ id: 'gpt-a' }, { id: 'gpt-b' }] };
 const KEPT = {
@@ -792,6 +794,69 @@ describe('outside-review wizard', () => {
     assert.match(result.stdout, /kept 1 \/ dropped 0/);
     assert.ok(fs.existsSync(path.join(root, REPORT)));
     assertKeyAbsent(root, result);
+  });
+
+  it('scans right after the exclude answer and offers to exclude the flagged files', async () => {
+    const root = repoWith({
+      'package.json': `{\n  "name": "fixture",\n  "token": "${FAKE_TOKEN}"\n}\n`,
+      'AGENTS.md': `# Agents\ntoken ${FAKE_TOKEN}\n`,
+    });
+    const result = await runWizard(root, {
+      answers: ['', '1', '', '', '', '', 'y', '', '', 'y'],
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(
+      result.stdout,
+      /A secret pattern matched in 2 file\(s\), which cannot be sent:\n {2}AGENTS\.md:2\n {2}package\.json:3\n/,
+    );
+    assert.ok(
+      position(result.stdout, 'A secret pattern matched') <
+        position(result.stdout, '\n--effort'),
+    );
+    assert.ok(!result.stdout.includes(FAKE_TOKEN));
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.deepEqual(manifest.excluded.map((entry) => entry.path).sort(), [
+      'AGENTS.md',
+      'package.json',
+    ]);
+    assert.ok(!result.calls[0].init.body.includes(FAKE_TOKEN));
+    assert.deepEqual(JSON.parse(read(root, ANSWERS)).answers.exclude, [
+      'AGENTS.md',
+      'package.json',
+    ]);
+  });
+
+  it('a no to excluding flagged files refuses, with nothing asked after and nothing sent', async () => {
+    const root = repoWith({
+      'package.json': `{\n  "name": "fixture",\n  "token": "${FAKE_TOKEN}"\n}\n`,
+    });
+    for (const answer of ['n', '']) {
+      const result = await runWizard(root, {
+        answers: ['', '1', '', '', '', '', answer],
+      });
+      assert.equal(result.code, 1);
+      assert.match(
+        result.stderr,
+        /refusing to send: a secret pattern matched at package\.json:3/,
+      );
+      assert.ok(!result.stdout.includes('\n--effort'));
+      assert.deepEqual(result.calls, []);
+    }
+  });
+
+  it('scans before any question when the flags already fix the payload', async () => {
+    const root = repoWith({
+      'package.json': `{\n  "name": "fixture",\n  "token": "${FAKE_TOKEN}"\n}\n`,
+    });
+    const result = await runWizard(root, {
+      argv: ['--scope', 'full', '--since', 'HEAD', '--exclude', 'docs/**'],
+      answers: ['n'],
+    });
+    assert.equal(result.code, 1);
+    assert.ok(!result.stdout.includes('\n--mode'));
+    assert.match(result.stderr, /refusing to send/);
   });
 
   it('a no at the confirm screen exits 0 with nothing sent', async () => {

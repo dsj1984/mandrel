@@ -32,6 +32,7 @@ import {
   assertWithinContext,
   estimateTokens,
   excludeMatcher,
+  findSecrets,
   listTrackedFiles,
   selectPayload,
   selectSource,
@@ -102,7 +103,7 @@ function prepareQuick({ values, presets, tree, sources }) {
  * Everything decided before a key is read or a byte is sent. Outside
  * `quick`, `--scope full` with no `--since` sends the whole tree in full.
  */
-function preparePayload({ values, root, presets }) {
+function readTree({ values, root }) {
   const quick = values.mode === QUICK_MODE;
   const { files, excluded } = selectPayload({
     root,
@@ -119,7 +120,7 @@ function preparePayload({ values, root, presets }) {
     : loadGuidance(root);
   // Every piece of repository text in the prompt. The file list is one
   // segment, so a secret-shaped path is named by its position, not printed.
-  assertNoSecrets([
+  const segments = [
     {
       path: 'file-list',
       line: 1,
@@ -128,7 +129,28 @@ function preparePayload({ values, root, presets }) {
     ...skeleton.segments,
     ...sources.map((file) => ({ path: file.path, line: 1, text: file.text })),
     { path: GUIDANCE_FILE, line: 1, text: guidance ?? '' },
-  ]);
+  ];
+  return { files, excluded, skeleton, sources, guidance, segments };
+}
+
+/**
+ * Where the payload these answers select matches a secret pattern, as
+ * `path:line`; empty when it is clean. Sends and writes nothing.
+ *
+ * @param {{ values: Record<string, any>, root: string }} args
+ * @returns {string[]}
+ */
+export function payloadSecretHits(args) {
+  return findSecrets(readTree(args).segments);
+}
+
+function preparePayload({ values, root, presets }) {
+  const quick = values.mode === QUICK_MODE;
+  const { files, excluded, skeleton, sources, guidance, segments } = readTree({
+    values,
+    root,
+  });
+  assertNoSecrets(segments);
   const prepare = quick ? prepareQuick : planFleet;
   const prepared = prepare({
     values,

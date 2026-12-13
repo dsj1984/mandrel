@@ -171,7 +171,7 @@ export function selectSource({
  *   `line` is the source line the segment's first line came from.
  * @returns {string[]} `path:line` of each hit
  */
-function scanSecrets(segments) {
+export function findSecrets(segments) {
   const hits = new Set();
   for (const segment of segments) {
     for (const [offset, line] of segment.text.split('\n').entries()) {
@@ -183,13 +183,17 @@ function scanSecrets(segments) {
   return [...hits];
 }
 
-/** Throws when the scan finds anything; there is no override. */
-export function assertNoSecrets(segments) {
-  const hits = scanSecrets(segments);
-  if (hits.length === 0) return;
-  throw new Error(
+/** The refusal for `hits`: where each matched, never what matched. */
+export function secretRefusal(hits) {
+  return new Error(
     `refusing to send: a secret pattern matched at ${hits.join(', ')}. Remove the secret or --exclude the file.`,
   );
+}
+
+/** Throws when the scan finds anything; there is no override. */
+export function assertNoSecrets(segments) {
+  const hits = findSecrets(segments);
+  if (hits.length > 0) throw secretRefusal(hits);
 }
 
 /** The most tokens one request may carry into a `contextTokens` window. */

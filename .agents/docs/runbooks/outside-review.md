@@ -134,6 +134,11 @@ The questions come in this order:
 4. **Scope**, then the optional inputs: a `--since` ref, `--exclude` globs
    (separated by spaces), `--effort` and, outside `fleet`, a challenge
    provider.
+   Once the scope, since and exclude answers are in, the wizard scans what
+   they select for secret patterns. On a match it lists each `path:line` and
+   offers to exclude those files and continue; a no ends the run. Nothing that
+   matches is ever sent, and the excluded files are remembered as the next
+   run's default.
 5. **Partitioned-mode questions**, asked only for `standard` and `fleet`:
    whether to split reviewer calls by dimension, the token budget (the
    estimate plus a quarter is offered, and it counts the by-dimension answer),

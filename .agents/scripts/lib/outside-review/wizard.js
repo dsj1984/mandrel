@@ -152,10 +152,16 @@ function withRemembered(question, remembered, values) {
  *
  * @param {{ input: NodeJS.ReadableStream, output: { write: (s: string) => void } }} io
  * @param {import('./options.js').OptionContext} ctx
- * @param {{ skip?: Set<string>, remembered?: Record<string, unknown> }} [opts]
+ * @param {{ skip?: Set<string>, remembered?: Record<string, unknown>,
+ *   afterAnswer?: (id: string) => Promise<void> }} [opts] `afterAnswer` runs
+ *   once an answer is stored, before the next question is resolved.
  * @returns {Promise<object[]>} the unasked consent questions
  */
-export async function askQuestions(io, ctx, { skip, remembered = {} } = {}) {
+export async function askQuestions(
+  io,
+  ctx,
+  { skip, remembered = {}, afterAnswer } = {},
+) {
   const held = [];
   for await (const question of questions(ctx, { skip })) {
     if (question.consent) {
@@ -167,6 +173,7 @@ export async function askQuestions(io, ctx, { skip, remembered = {} } = {}) {
         ? question
         : withRemembered(question, remembered, ctx.values);
     assignAnswer(ctx.values, question.id, await askQuestion(io, asked));
+    await afterAnswer?.(question.id);
   }
   return held;
 }
