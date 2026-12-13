@@ -81,6 +81,11 @@ Turn the answers into flags by `kind`:
 | `multiselect` | `<flag> <value>` once per value |
 | `confirm` | the bare `<flag>` on yes, nothing on no |
 
+A `multiselect` question that carries `choices` is a multi-pick: let the
+operator choose several and pass the flag once for each. A question with a
+`dependsOn` only matters alongside the answer it names, and its `prompt` says
+when; skip it when that answer rules it out.
+
 ## Step 2 — Preview
 
 Run the script with the answers and **without** `--send`:

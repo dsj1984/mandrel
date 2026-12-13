@@ -43,6 +43,7 @@ describe('question model', () => {
     assert.deepEqual(
       set.map((question) => question.id),
       [
+        'mode',
         'provider',
         'model',
         'scope',
@@ -50,10 +51,9 @@ describe('question model', () => {
         'exclude',
         'effort',
         'challengeProvider',
-        'mode',
+        'byDimension',
         'budgetTokens',
         'concurrency',
-        'byDimension',
         'resume',
         'send',
       ],
@@ -69,7 +69,9 @@ describe('question model', () => {
   });
 
   it('marks on each provider choice whether its key variable is set', async () => {
-    const [provider] = await collect({ providers: PRESETS, env: ENV });
+    const set = await collect({ providers: PRESETS, env: ENV });
+    const provider = set.find((question) => question.id === 'provider');
+    assert.equal(provider.kind, 'multiselect');
     assert.deepEqual(provider.choices, [
       { value: 'openai', apiKeyEnv: 'OPENAI_API_KEY', keyPresent: true },
       { value: 'gemini', apiKeyEnv: 'GEMINI_API_KEY', keyPresent: false },
@@ -239,7 +241,7 @@ describe('askQuestions', () => {
       '--effort',
       'low',
     ]);
-    const term = fakeTerminal(['2', '', '', '', '', '', '', '', '']);
+    const term = fakeTerminal(['', '2', '', '', '', '']);
     const confirms = await askQuestions(
       term,
       { providers: PRESETS, env: ENV, values },
@@ -247,36 +249,106 @@ describe('askQuestions', () => {
     );
     assert.deepEqual(term.unused(), []);
     assert.equal(values.provider, 'gemini');
+    assert.deepEqual(values.providers, ['gemini']);
     assert.equal(values.model, PRESETS.gemini.defaultModel);
     assert.equal(values.scope, 'src/**');
     assert.equal(values.send, false);
     assert.deepEqual(
       confirms.map((question) => question.id),
-      ['byDimension', 'send'],
+      ['send'],
     );
     const prompts = term.text().match(/^--[a-z-]+/gm);
     assert.deepEqual(prompts, [
+      '--mode',
       '--provider',
       '--model',
       '--since',
       '--exclude',
       '--challenge-provider',
+    ]);
+  });
+
+  it('takes several providers for a fleet and asks its questions, by-dimension included', async () => {
+    const { values } = parsed();
+    const term = fakeTerminal([
+      'fleet',
+      '1',
+      '1 gemini',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'y',
+      '9000',
+      '',
+      '',
+    ]);
+    const held = await askQuestions(term, {
+      providers: PRESETS,
+      env: ENV,
+      values,
+    });
+    assert.deepEqual(term.unused(), []);
+    assert.match(term.text(), /`fleet` needs two or more providers \(got 1\)/);
+    assert.equal(values.provider, 'openai');
+    assert.deepEqual(values.providers, ['openai', 'gemini']);
+    assert.equal(values.budgetTokens, '9000');
+    assert.equal(values.byDimension, true);
+    assert.deepEqual(
+      held.map((question) => question.id),
+      ['send'],
+    );
+    assert.deepEqual(term.text().match(/^--[a-z-]+/gm), [
       '--mode',
+      '--provider',
+      '--provider',
+      '--model',
+      '--scope',
+      '--since',
+      '--exclude',
+      '--effort',
+      '--by-dimension',
       '--budget-tokens',
       '--concurrency',
       '--resume',
     ]);
   });
 
+  it('re-asks when a mode that takes one provider is given several', async () => {
+    const { values } = parsed();
+    const term = fakeTerminal([
+      'standard',
+      '1 2',
+      '2',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ]);
+    await askQuestions(term, { providers: PRESETS, env: ENV, values });
+    assert.deepEqual(term.unused(), []);
+    assert.match(term.text(), /`standard` takes one provider \(got 2\)/);
+    assert.deepEqual(values.providers, ['gemini']);
+    assert.equal(values.byDimension, false);
+  });
+
   it('offers a remembered answer as the default unless it is no longer valid', async () => {
     const { values } = parsed();
-    const term = fakeTerminal(['', '', '', '', '', '', '', '', '', '', '']);
+    const term = fakeTerminal(['', '', '', '', '', '', '', '']);
     await askQuestions(
       term,
       { providers: PRESETS, env: ENV, values },
       {
         remembered: {
-          provider: 'openrouter',
+          mode: 'quick',
+          provider: ['openrouter'],
           scope: 'lib/**',
           exclude: ['docs/**'],
           effort: 'enormous',
@@ -307,11 +379,15 @@ describe('a remembered answer that depends on another', () => {
     );
     return { values, text: term.text() };
   };
-  const stale = { provider: 'openai', model: 'openai-only-model' };
+  const stale = {
+    mode: 'quick',
+    provider: ['openai'],
+    model: 'openai-only-model',
+  };
 
   it('is not offered once the answer it depends on has changed', async () => {
     const { values, text } = await run(
-      ['2', '', '', '', '', '', '', '', '', '', ''],
+      ['', '2', '', '', '', '', '', ''],
       stale,
     );
     assert.equal(values.provider, 'gemini');
@@ -320,33 +396,36 @@ describe('a remembered answer that depends on another', () => {
   });
 
   it('is not offered when the cache never recorded what it depends on', async () => {
-    const { values } = await run(
-      ['1', '', '', '', '', '', '', '', '', '', ''],
-      {
-        model: 'openai-only-model',
-      },
-    );
+    const { values } = await run(['', '1', '', '', '', '', '', ''], {
+      model: 'openai-only-model',
+    });
     assert.equal(values.model, PRESETS.openai.defaultModel);
   });
 
   it('is offered when the answer it depends on is the same', async () => {
-    const { values } = await run(
-      ['', '', '', '', '', '', '', '', '', '', ''],
-      stale,
-    );
+    const { values } = await run(['', '', '', '', '', '', '', ''], stale);
     assert.equal(values.provider, 'openai');
     assert.equal(values.model, 'openai-only-model');
   });
 
   it('is dropped when the fetched list no longer has it', async () => {
-    const { values } = await run(
-      ['', '', '', '', '', '', '', '', '', '', ''],
-      stale,
+    const { values } = await run(['', '', '', '', '', '', '', ''], stale, {
+      listModels: async () => [{ value: PRESETS.openai.defaultModel }],
+    });
+    assert.equal(values.model, PRESETS.openai.defaultModel);
+  });
+
+  it('a provider list remembered under another mode is not offered', async () => {
+    const { values, text } = await run(
+      ['quick', '', '3', '', '', '', '', '', ''],
       {
-        listModels: async () => [{ value: PRESETS.openai.defaultModel }],
+        mode: 'fleet',
+        provider: ['openai', 'gemini'],
       },
     );
-    assert.equal(values.model, PRESETS.openai.defaultModel);
+    assert.match(text, /an answer is required/);
+    assert.ok(!text.includes('[openai gemini]'));
+    assert.deepEqual(values.providers, ['openrouter']);
   });
 });
 
@@ -357,7 +436,7 @@ describe('answers cache', () => {
     Object.assign(values, { apiKeyEnv: 'SOME_KEY', baseUrl: 'https://x/v1' });
     await writeAnswers(file, { providers: PRESETS, values });
     assert.deepEqual(readAnswers(file), {
-      provider: 'openai',
+      provider: ['openai'],
       model: null,
       scope: 'full',
       since: null,

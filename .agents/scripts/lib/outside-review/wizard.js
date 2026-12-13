@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { createInterface } from 'node:readline';
 
 import { writeFileAtomic } from '../util/atomic-write.js';
-import { questions } from './options.js';
+import { answerOf, assignAnswer, questions } from './options.js';
 
 /** Typed at a prompt to drop a remembered default. */
 const CLEAR = '-';
@@ -66,6 +66,15 @@ function pickChoice(raw, { kind, choices }) {
   return { error: `pick 1-${choices.length} or type a listed name` };
 }
 
+/** Several picks on one line, each a number or a listed name. */
+function pickSeveral(raw, question) {
+  const words = raw.split(/\s+/);
+  if (!question.choices) return { value: words };
+  const picks = words.map((word) => pickChoice(word, question));
+  const failed = picks.find((pick) => 'error' in pick);
+  return failed ?? { value: [...new Set(picks.map((pick) => pick.value))] };
+}
+
 const emptyValue = (kind) => (kind === 'multiselect' ? [] : null);
 
 function parseAnswer(raw, question) {
@@ -78,8 +87,16 @@ function parseAnswer(raw, question) {
     return required ? { error: 'an answer is required' } : { value };
   }
   if (value !== raw) return { value };
-  if (kind === 'multiselect') return { value: raw.split(/\s+/) };
+  if (kind === 'multiselect') return pickSeveral(raw, question);
   return choices ? pickChoice(raw, question) : { value: raw };
+}
+
+/** The parsed answer, or the error the question's own rule gives it. */
+function checkedAnswer(raw, question) {
+  const answer = parseAnswer(raw, question);
+  if ('error' in answer) return answer;
+  const error = question.validate?.(answer.value) ?? null;
+  return error ? { error } : answer;
 }
 
 /**
@@ -88,12 +105,13 @@ function parseAnswer(raw, question) {
  *
  * @param {{ input: NodeJS.ReadableStream, output: { write: (s: string) => void } }} io
  * @param {{ flag: string, kind: string, prompt: string, default: unknown,
- *   choices?: Array<{ value: string }>|null, required?: boolean }} question
+ *   choices?: Array<{ value: string }>|null, required?: boolean,
+ *   validate?: ((value: any) => string|null)|null }} question
  */
 export async function askQuestion(io, question) {
   for (;;) {
     const raw = (await askLine(io, renderPrompt(question))).trim();
-    const answer = parseAnswer(raw, question);
+    const answer = checkedAnswer(raw, question);
     if (!('error' in answer)) return answer.value;
     io.output.write(`  ${answer.error}\n`);
   }
@@ -116,8 +134,12 @@ function isAnswerShape(kind, value) {
 function withRemembered(question, remembered, values) {
   const { id, kind, choices, dependsOn } = question;
   const value = remembered[id];
-  const stale = dependsOn && remembered[dependsOn] !== values[dependsOn];
-  const listed = !choices || choices.some((choice) => choice.value === value);
+  const stale =
+    dependsOn &&
+    JSON.stringify(remembered[dependsOn]) !==
+      JSON.stringify(answerOf(values, dependsOn));
+  const names = new Set((choices ?? []).map((choice) => choice.value));
+  const listed = !choices || [value].flat().every((one) => names.has(one));
   return isAnswerShape(kind, value) && listed && !stale
     ? { ...question, default: value }
     : question;
@@ -125,27 +147,28 @@ function withRemembered(question, remembered, values) {
 
 /**
  * Ask every question outside `skip`, writing each answer into `ctx.values`.
- * `confirm` questions are returned unasked: consent is asked last, by the
- * caller, once it can show what the answer commits to.
+ * A consent question is returned unasked: it is asked last, by the caller,
+ * once it can show what the answer commits to.
  *
  * @param {{ input: NodeJS.ReadableStream, output: { write: (s: string) => void } }} io
  * @param {import('./options.js').OptionContext} ctx
  * @param {{ skip?: Set<string>, remembered?: Record<string, unknown> }} [opts]
- * @returns {Promise<object[]>} the unasked `confirm` questions
+ * @returns {Promise<object[]>} the unasked consent questions
  */
 export async function askQuestions(io, ctx, { skip, remembered = {} } = {}) {
-  const confirms = [];
+  const held = [];
   for await (const question of questions(ctx, { skip })) {
-    if (question.kind === 'confirm') {
-      confirms.push(question);
+    if (question.consent) {
+      held.push(question);
       continue;
     }
-    ctx.values[question.id] = await askQuestion(
-      io,
-      withRemembered(question, remembered, ctx.values),
-    );
+    const asked =
+      question.kind === 'confirm'
+        ? question
+        : withRemembered(question, remembered, ctx.values);
+    assignAnswer(ctx.values, question.id, await askQuestion(io, asked));
   }
-  return confirms;
+  return held;
 }
 
 /** @returns {Record<string, unknown>} `{}` when the file is absent or unreadable */
@@ -168,7 +191,7 @@ export function readAnswers(file) {
 export async function writeAnswers(file, ctx) {
   const answers = {};
   for await (const { id, kind } of questions({ providers: ctx.providers })) {
-    if (kind !== 'confirm') answers[id] = ctx.values[id];
+    if (kind !== 'confirm') answers[id] = answerOf(ctx.values, id);
   }
   writeFileAtomic(file, `${JSON.stringify({ answers }, null, 2)}\n`);
 }

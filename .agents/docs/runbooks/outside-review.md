@@ -121,18 +121,24 @@ Without a terminal a missing `--provider` exits 1 and names the flag.
 
 The questions come in this order:
 
-1. **Provider.** Every preset is listed with whether its key variable is set.
-2. **Model.** The ids the provider's `/models` endpoint returns; pick one by
+1. **Mode.** `quick`, `standard` or `fleet`. It comes first because later
+   questions depend on it.
+2. **Provider.** Every preset is listed with whether its key variable is set.
+   `fleet` takes two or more: type them on one line, by number or name,
+   separated by spaces (`1 2`). The other modes take one. The wizard asks
+   again until the count fits the mode.
+3. **Model.** The ids the provider's `/models` endpoint returns; pick one by
    number or type any id. When the list cannot be fetched you type the id, with
-   the preset's default offered.
-3. **Scope**, then the optional inputs: a `--since` ref, `--exclude` globs
-   (separated by spaces), `--effort` and a challenge provider.
-4. **Mode**, then the token budget (the estimate plus a quarter is offered once
-   the mode is `standard` or `fleet`), the concurrency and a run id to resume.
-   The wizard asks for one provider, so start a `fleet` run with its
-   `--provider` flags and let the wizard ask the rest. `--by-dimension` is a
-   flag only.
-5. **Confirm.** The file count, call count, token estimate and each destination
+   the preset's default offered. In `fleet` the model applies to the first
+   provider; the others use their preset's default.
+4. **Scope**, then the optional inputs: a `--since` ref, `--exclude` globs
+   (separated by spaces), `--effort` and, outside `fleet`, a challenge
+   provider.
+5. **Partitioned-mode questions**, asked only for `standard` and `fleet`:
+   whether to split reviewer calls by dimension, the token budget (the
+   estimate plus a quarter is offered, and it counts the by-dimension answer),
+   the concurrency and a run id to resume.
+6. **Confirm.** The file count, call count, token estimate and each destination
    host, and for a partitioned mode the partitions, the calls per role per
    provider and the budget. Answering `y` is your consent to send, in place of `--send`. Any other
    answer exits 0 with nothing sent. A dollar estimate of the input is shown

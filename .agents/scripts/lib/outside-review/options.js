@@ -21,6 +21,19 @@ export const QUICK_MODE = 'quick';
 export const FLEET_MODE = 'fleet';
 const MODES = Object.freeze([QUICK_MODE, 'standard', FLEET_MODE]);
 
+const partitioned = (values) => values.mode !== QUICK_MODE;
+
+/** `fleet` reviews with two or more providers; the other modes with one. */
+function providerCount(names, { mode }) {
+  const count = new Set(names).size;
+  if (mode === FLEET_MODE) {
+    return count < 2
+      ? `\`fleet\` needs two or more providers (got ${count})`
+      : null;
+  }
+  return count > 1 ? `\`${mode}\` takes one provider (got ${count})` : null;
+}
+
 const providerChoices = ({ providers, env = {} }) =>
   Object.entries(providers).map(([value, preset]) => ({
     value,
@@ -45,15 +58,30 @@ const providerChoices = ({ providers, env = {} }) =>
  * parsing ignores. `flagOnly` keeps an option out of the question set, and
  * `required` says whether a run cannot start without it. `dependsOn` names
  * the option an answer is only meaningful together with. `listAs` lets the
- * flag repeat: the option keeps the first value and the named key holds all.
+ * flag repeat: the option keeps the first value and the named key holds all,
+ * and it is asked as a multi-pick. `appliesWhen` says, from the answers so
+ * far, whether the option is asked at all. `validate` returns why an answer
+ * cannot stand, or `null`. `consent` marks the one answer asked last, once
+ * the caller can show what it commits to.
  *
  * @type {ReadonlyArray<{ id: string, flag: string, kind: string,
  *   choices?: readonly string[] | ((ctx: OptionContext) => any),
  *   default: unknown, prompt: string, flagOnly?: boolean, dependsOn?: string,
- *   listAs?: string,
+ *   listAs?: string, consent?: boolean,
+ *   appliesWhen?: (values: Record<string, any>) => boolean,
+ *   validate?: (value: any, values: Record<string, any>) => string|null,
  *   required?: (values: Record<string, any>) => boolean }>}
  */
 const OPTIONS = Object.freeze([
+  {
+    id: 'mode',
+    flag: '--mode',
+    kind: 'select',
+    choices: MODES,
+    default: QUICK_MODE,
+    prompt:
+      '`quick` reviews the skeleton in one call; `standard` reviews full source in partitions; `fleet` does that with several providers.',
+  },
   {
     id: 'provider',
     flag: '--provider',
@@ -61,8 +89,10 @@ const OPTIONS = Object.freeze([
     choices: providerChoices,
     default: null,
     listAs: 'providers',
+    dependsOn: 'mode',
+    validate: providerCount,
     prompt:
-      'Which provider reviews the codebase? `fleet` mode takes the flag again for each further provider.',
+      'Which provider reviews the codebase? `fleet` takes two or more (the flag repeats); the other modes take one.',
     required: (values) => !values.baseUrl && !values.verdicts,
   },
   {
@@ -126,16 +156,20 @@ const OPTIONS = Object.freeze([
     kind: 'select',
     choices: providerChoices,
     default: null,
-    prompt: 'Provider that argues against each finding (optional).',
+    dependsOn: 'mode',
+    appliesWhen: (values) => values.mode !== FLEET_MODE,
+    prompt:
+      'Provider that argues against each finding (optional; `fleet` providers challenge each other).',
   },
   {
-    id: 'mode',
-    flag: '--mode',
-    kind: 'select',
-    choices: MODES,
-    default: QUICK_MODE,
+    id: 'byDimension',
+    flag: '--by-dimension',
+    kind: 'confirm',
+    default: false,
+    dependsOn: 'mode',
+    appliesWhen: partitioned,
     prompt:
-      '`quick` reviews the skeleton in one call; `standard` reviews full source in partitions; `fleet` does that with several providers.',
+      'One reviewer call per charter dimension: five times the reviewer calls.',
   },
   {
     id: 'budgetTokens',
@@ -143,6 +177,7 @@ const OPTIONS = Object.freeze([
     kind: 'text',
     default: ({ suggestBudget }) => suggestBudget?.() ?? null,
     dependsOn: 'mode',
+    appliesWhen: partitioned,
     prompt:
       'Most tokens a `standard` or `fleet` run may spend; neither sends without it.',
     required: (values) => values.mode !== QUICK_MODE && values.send === true,
@@ -152,21 +187,17 @@ const OPTIONS = Object.freeze([
     flag: '--concurrency',
     kind: 'text',
     default: '4',
+    dependsOn: 'mode',
+    appliesWhen: partitioned,
     prompt: 'Calls in flight per provider in `standard` and `fleet`.',
-  },
-  {
-    id: 'byDimension',
-    flag: '--by-dimension',
-    kind: 'confirm',
-    default: false,
-    prompt:
-      'One reviewer call per charter dimension: five times the reviewer calls.',
   },
   {
     id: 'resume',
     flag: '--resume',
     kind: 'text',
     default: null,
+    dependsOn: 'mode',
+    appliesWhen: partitioned,
     prompt:
       'Run id to resume: its stored replies are reused, not re-requested.',
   },
@@ -183,6 +214,7 @@ const OPTIONS = Object.freeze([
     flag: '--send',
     kind: 'confirm',
     default: false,
+    consent: true,
     prompt: 'Send the payload to the provider? Without it the run is dry.',
   },
   {
@@ -256,6 +288,18 @@ function checkChoices(option, value, ctx) {
   for (const one of [value].flat()) checkChoice(option, one, ctx);
 }
 
+const byId = (id) => OPTIONS.find((option) => option.id === id);
+
+/** Write one answer into `values`, as flag parsing would have. */
+export function assignAnswer(values, id, value) {
+  assignValue(values, byId(id), value);
+}
+
+/** The whole answer to `id`: every value of a repeatable option. */
+export function answerOf(values, id) {
+  return values[byId(id)?.listAs ?? id];
+}
+
 /** Under `listAs` the option keeps the first value given and the key all. */
 function assignValue(values, option, value) {
   if (!option.listAs) {
@@ -306,21 +350,28 @@ export function missingRequired(values) {
 /**
  * The question set, one option at a time, so a question resolved later sees
  * the answers `ctx.values` gained meanwhile. Options in `skip` are never
- * resolved.
+ * resolved, nor is one that does not apply to those answers; with no
+ * answers at all every question is listed.
  *
  * @param {OptionContext} ctx
  * @param {{ skip?: Set<string> }} [opts]
  * @returns {AsyncGenerator<{ id: string, flag: string, kind: string,
  *   prompt: string, choices: Array<{ value: string }>|null, default: unknown,
- *   required: boolean, dependsOn: string|null }>}
+ *   required: boolean, dependsOn: string|null, consent: boolean,
+ *   validate: ((value: any) => string|null)|null }>}
  */
 export async function* questions(ctx, { skip = new Set() } = {}) {
   for (const option of OPTIONS) {
     if (option.flagOnly || skip.has(option.id)) continue;
+    if (ctx.values && option.appliesWhen?.(ctx.values) === false) continue;
     yield {
       id: option.id,
       flag: option.flag,
-      kind: option.kind,
+      kind: option.listAs ? 'multiselect' : option.kind,
+      consent: Boolean(option.consent),
+      validate: option.validate
+        ? (value) => option.validate(value, ctx.values ?? {})
+        : null,
       prompt: option.prompt,
       choices: await choicesOf(option, ctx),
       default:

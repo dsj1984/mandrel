@@ -281,12 +281,8 @@ function groundReviews(plan, reviews) {
   for (const { partition, provider, findings } of reviews) {
     if (findings === null) continue;
     const grounded = groundFindings({
-      // Set here, after the model's own fields, so a reply cannot claim them.
-      findings: findings.map((finding) => ({
-        ...finding,
-        raisedBy: [provider.name],
-        survivedChallenge: undefined,
-      })),
+      findings,
+      stamp: { raisedBy: [provider.name] },
       files: plan.texts,
       sentInFull: new Set([...partition.files, ...plan.whole]),
     });
