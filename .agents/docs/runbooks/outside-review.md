@@ -112,6 +112,19 @@ calls and sends each partition five times. Leave it off unless a single call
 per partition is returning shallow findings; check the cost with a dry run
 first.
 
+## Progress
+
+A sending run prints one line as each call settles:
+
+```text
+[outside-review] call 7 of 62: review-p3-openrouter-shortcut-1 (openrouter) 412,345 in / 9,120 out; 2,904,551 of 46,254,440 budget tokens
+```
+
+It names the call, its provider and its tokens, and under a budget the
+running total. A reply taken from a resumed run says so and spends nothing; a
+call the budget refuses says it was not sent. A reply that fails validation
+is asked once more, so the count can pass the planned number.
+
 ## The wizard
 
 Run the script in a terminal with no `--provider` and it asks for what the

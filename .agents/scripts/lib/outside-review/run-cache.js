@@ -116,8 +116,8 @@ function tokensSpent(reply, estimate) {
 }
 
 /**
- * The `send` of a multi-call run. A stored reply is returned with no request
- * and no budget spent; otherwise the call waits for its provider's lane, is
+ * The `send` of a multi-call run. A stored reply is returned marked `cached`,
+ * with no request and no budget spent; otherwise the call waits for its provider's lane, is
  * refused (`null`) when it would cross the budget, and is stored on success.
  * A 429 halves that provider's lane; the retry itself is `call`'s.
  *
@@ -166,6 +166,7 @@ export function createSender({
       return {
         ...stored,
         usage: { input: 0, output: 0 },
+        cached: true,
         file: cache.fileOf(request),
       };
     }

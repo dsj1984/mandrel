@@ -798,6 +798,19 @@ describe('token budget', () => {
       result.stdout,
       /partial: budget reached with 1 of 3 partitions reviewed/,
     );
+    const lines = result.stdout.match(/^\[outside-review\] call .*$/gm);
+    assert.match(
+      lines[0],
+      /^\[outside-review\] call 1 of 4: ledger-1 \(openai\) 100 in \/ 20 out; 120 of 12,500 budget tokens$/,
+    );
+    assert.match(
+      lines[1],
+      /^\[outside-review\] call 2 of 4: review-\S+-1 \(openai\) 11,000 in \/ 20 out; 11,140 of 12,500 budget tokens$/,
+    );
+    assert.match(
+      lines[2],
+      /^\[outside-review\] call 3 of 4: review-\S+-1 \(openai\) not sent: the token budget is reached; 11,140 of 12,500 budget tokens$/,
+    );
     assert.match(
       result.stdout,
       new RegExp(`--resume ${runIds(result.root)[0]} `),
@@ -850,6 +863,14 @@ describe('token budget', () => {
     );
     assert.equal(third.code, 0, third.stderr);
     assert.deepEqual(third.net.calls, []);
+    const reused = third.stdout.match(/^\[outside-review\] call .*$/gm);
+    assert.equal(reused.length, 4);
+    for (const line of reused) {
+      assert.match(
+        line,
+        /reused from the stored run, no tokens spent; 0 of 1 budget tokens$/,
+      );
+    }
     assert.match(read(first.root, REPORT), /made 0 \/ cached 4\n/);
     assert.match(read(first.root, REPORT), /Tokens spent:\*\* 0 of a 1 budget/);
   });
