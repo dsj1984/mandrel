@@ -2491,66 +2491,6 @@
       "mi": 113.18
     },
     {
-      "path": ".agents/scripts/lib/outside-review/charter.js",
-      "mi": 99.18
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/credentials.js",
-      "mi": 108.195
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/fleet.js",
-      "mi": 105.865
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/ground.js",
-      "mi": 105.578
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/options.js",
-      "mi": 104.589
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/partition.js",
-      "mi": 106.171
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/payload.js",
-      "mi": 106.454
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/picks.js",
-      "mi": 105.588
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/pipeline.js",
-      "mi": 98.097
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/providers.js",
-      "mi": 94.835
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/render.js",
-      "mi": 108.63
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/run-cache.js",
-      "mi": 99.491
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/skeleton.js",
-      "mi": 104.64
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/wire-openai-chat.js",
-      "mi": 102.79
-    },
-    {
-      "path": ".agents/scripts/lib/outside-review/wizard.js",
-      "mi": 106.296
-    },
-    {
       "path": ".agents/scripts/lib/path-security.js",
       "mi": 117.206
     },
@@ -2792,7 +2732,7 @@
     },
     {
       "path": ".agents/scripts/lib/util/glob-match.js",
-      "mi": 117.02
+      "mi": 116.305
     },
     {
       "path": ".agents/scripts/lib/util/parse-id-list.js",
@@ -2985,10 +2925,6 @@
     {
       "path": ".agents/scripts/orchestrate-ledger.js",
       "mi": 90.428
-    },
-    {
-      "path": ".agents/scripts/outside-review.js",
-      "mi": 96.307
     },
     {
       "path": ".agents/scripts/plan-context.js",
