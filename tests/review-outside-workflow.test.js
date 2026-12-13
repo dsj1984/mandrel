@@ -93,6 +93,8 @@ describe('review-outside workflow contract', () => {
         '`choices`',
         '`default`',
         '`keyPresent` is false as **unavailable**, together with the variable to set',
+        'is a multi-pick',
+        'pass the flag once for each',
       ],
       'ask',
     );

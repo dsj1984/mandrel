@@ -41,6 +41,38 @@ function ground(evidence, sentInFull = new Set()) {
 const reasonOf = (result) => result.dropped[0]?.reason;
 
 describe('groundFindings', () => {
+  it('builds a kept finding from the schema fields alone, plus the caller stamp', () => {
+    const forged = finding({
+      id: 'F99',
+      verified: 'source (host)',
+      survivedChallenge: true,
+      raisedBy: ['everyone'],
+      rank: 1,
+    });
+    const { kept } = groundFindings({
+      findings: [forged],
+      files,
+      sentInFull: new Set(),
+      stamp: { raisedBy: ['openai'] },
+    });
+    assert.deepEqual(Object.keys(kept[0]).sort(), [
+      'acceptanceSignal',
+      'currentState',
+      'dimension',
+      'evidence',
+      'id',
+      'raisedBy',
+      'recommendation',
+      'severity',
+      'title',
+      'verified',
+    ]);
+    assert.equal(kept[0].id, 'F1');
+    assert.equal(kept[0].verified, 'skeleton-only');
+    assert.deepEqual(kept[0].raisedBy, ['openai']);
+    assert.equal(ground([{ path: 'src/a.js' }]).kept[0].raisedBy, undefined);
+  });
+
   it('renders the line the script found, not the one the model gave', () => {
     const { kept } = ground([{ path: 'src/a.js', symbol: 'add', line: 999 }]);
     assert.deepEqual(kept[0].evidence, [{ path: 'src/a.js', line: 2 }]);

@@ -48,17 +48,32 @@ function groundEvidence(entry, files) {
     : { reason: `line ${entry.line} is past the end of ${entry.path}` };
 }
 
+/** The only fields a kept finding takes from the model's reply. */
+const MODEL_FIELDS = Object.freeze([
+  'title',
+  'dimension',
+  'severity',
+  'currentState',
+  'recommendation',
+  'acceptanceSignal',
+]);
+
+const modelFields = (finding) =>
+  Object.fromEntries(MODEL_FIELDS.map((key) => [key, finding[key]]));
+
 /**
  * Ids (`F1`…) follow the model's order and are assigned before anything is
- * dropped, so a verdicts file can name them.
+ * dropped, so a verdicts file can name them. A kept finding is built from
+ * `MODEL_FIELDS` alone, so a reply cannot set a field this script owns.
  *
  * @param {{ findings: object[], files: Map<string, string>,
- *   sentInFull: Set<string> }} args
+ *   sentInFull: Set<string>, stamp?: object }} args `stamp` holds the
+ *   caller's own fields for every kept finding, such as who raised it.
  * @returns {{ kept: object[], dropped: Array<{ id: string, title: string, reason: string }> }}
  *   A kept finding's `evidence` holds only grounded `{ path, line }` entries;
  *   `verified` is `source` when every one of those paths was sent in full.
  */
-export function groundFindings({ findings, files, sentInFull }) {
+export function groundFindings({ findings, files, sentInFull, stamp = {} }) {
   const kept = [];
   const dropped = [];
   for (const [index, finding] of findings.entries()) {
@@ -79,7 +94,8 @@ export function groundFindings({ findings, files, sentInFull }) {
       continue;
     }
     kept.push({
-      ...finding,
+      ...modelFields(finding),
+      ...stamp,
       id,
       evidence,
       verified: evidence.every((e) => sentInFull.has(e.path))

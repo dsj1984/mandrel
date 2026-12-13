@@ -34,6 +34,18 @@ The second and third sources are an exception to the rule that secrets come from
 
 `--questions` prints the question set for a host to ask through its own UI. It contains no key question: an agent-run session has no echo-off channel, so there the key comes from the environment or not at all.
 
+### Partitioned modes and the fleet
+
+`quick` reads signatures in one call. `standard` and `fleet` read full source, which does not fit one context window, so the script partitions the tracked files and sends one reviewer call per partition; `fleet` does so for two or more providers. The script orchestrates plain API calls itself and uses no host subagent, so a run behaves the same under Claude Code, Codex, CI and a bare shell.
+
+- **A stated budget.** Neither mode sends without `--budget-tokens`. A call that would cross it is not scheduled, calls in flight reserve their estimate, and the run writes a partial report and exits 3. A fan-out whose cost the operator never saw is the failure this prevents.
+- **A reply cache.** Each reply is stored under the run's directory, keyed by a hash of provider, model, wire and the logical request, and `--resume` reuses it at no budget cost. It holds request bodies and replies and never a key or an authorization header.
+- **Cross-provider challenge.** In `fleet` a finding is argued against by a provider that did not raise it; one that every provider raised independently is not challenged. A model challenging its own finding shares the blind spot that produced it.
+- **Synthesis may only reorder and fold.** The synthesis reply can rank findings and fold a duplicate into another of the same severity. A reply that introduces a finding, text or a severity is discarded and the script's own order stands.
+- **Grounding copies named fields only.** A kept finding is built from the six fields the findings schema requires of the model, plus the script's own id, grounded evidence, verification state and raiser. Anything else a reply carries is left behind, so a reply cannot mark its own finding as having survived a challenge. The schema itself stays open: rejecting a whole paid reply over one harmless extra field costs more than ignoring the field.
+
+Rejected: dispatching host subagents per partition, which would give each host a different review; and provider batch APIs, which are cheaper but asynchronous and specific to each provider.
+
 ### Consequences
 
 A consumer can get a second-family read of its codebase with one command and one API key. Mandrel now owns a wire adapter and provider presets whose model names and context windows go stale; the presets carry them as data, and `--model` and `--context-tokens` override them. Sending source to a provider is a decision each run makes explicitly, and the manifest records what was sent.

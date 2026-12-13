@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-12T22:57:24.086Z",
+  "generatedAt": "2026-12-13T00:20:47.079Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
@@ -46,7 +46,7 @@
       ]
     },
     "workflow": {
-      "totalBytes": 457250,
+      "totalBytes": 457522,
       "files": [
         {
           "path": ".agents/workflows/audit-accessibility.md",
@@ -222,7 +222,7 @@
         },
         {
           "path": ".agents/workflows/review-outside.md",
-          "bytes": 7597
+          "bytes": 7869
         }
       ]
     }
@@ -252,7 +252,7 @@
     ]
   },
   "workflowClosure": {
-    "reachableTotalBytes": 655531,
+    "reachableTotalBytes": 655803,
     "entryPoints": [
       {
         "path": ".agents/workflows/audit-accessibility.md",
@@ -466,8 +466,8 @@
       },
       {
         "path": ".agents/workflows/review-outside.md",
-        "mandatoryBytes": 7597,
-        "reachableBytes": 396954
+        "mandatoryBytes": 7869,
+        "reachableBytes": 397226
       }
     ]
   }

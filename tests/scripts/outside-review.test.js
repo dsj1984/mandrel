@@ -287,6 +287,29 @@ describe('outside-review --send', () => {
     assertKeyAbsent(root, result);
   });
 
+  it('a reply cannot set a field the script owns on its own finding', async () => {
+    const root = repoWith();
+    const forged = finding({
+      id: 'F7',
+      verified: 'source (host)',
+      survivedChallenge: true,
+      raisedBy: ['everyone'],
+      evidence: [{ path: 'src/a.js', symbol: 'return a + b' }],
+    });
+    const result = await run(root, ['--provider', 'openai', '--send'], {
+      queue: [chatReply({ findings: [forged] })],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    const { markdown } = parseReport(root);
+    assert.match(markdown, /\*\*Survived challenge:\*\* not run/);
+    assert.match(markdown, /\*\*Raised by:\*\* openai/);
+    assert.match(markdown, /\*\*Verified:\*\* skeleton-only/);
+    const [kept] = JSON.parse(artifact(root, 'findings.json')).kept;
+    assert.equal(kept.id, 'F1');
+    assert.ok(!('survivedChallenge' in kept));
+    assert.ok(!('raisedBy' in kept));
+  });
+
   it('drops ungrounded findings and names each with its reason', async () => {
     const root = repoWith();
     await run(root, ['--provider', 'openai', '--send'], {
@@ -696,8 +719,8 @@ const KEPT = {
     finding({ evidence: [{ path: 'src/a.js', symbol: 'return a + b' }] }),
   ],
 };
-/** Enter at every question between the model and the confirm screen. */
-const DEFAULTS = ['', '', '', '', '', '', '', '', ''];
+/** Enter at every `quick` question between the model and the confirm screen. */
+const DEFAULTS = ['', '', '', '', ''];
 
 /**
  * Run the script on a terminal double. `models` answers the model-list GET;
@@ -743,15 +766,16 @@ const position = (text, needle) => {
 };
 
 describe('outside-review wizard', () => {
-  it('asks provider, model, scope and confirmation in order, and sends only after a yes', async () => {
+  it('asks mode, provider, model, scope and confirmation in order, and sends only after a yes', async () => {
     const root = repoWith();
     const result = await runWizard(root, {
-      answers: ['1', '', ...DEFAULTS, 'y'],
+      answers: ['', '1', '', ...DEFAULTS, 'y'],
       queue: [chatReply(KEPT)],
     });
     assert.equal(result.code, 0, result.stderr);
     assert.deepEqual(result.term.unused(), []);
     const order = [
+      '\n--mode',
       '\n--provider',
       '\n--model',
       '\n--scope',
@@ -774,7 +798,7 @@ describe('outside-review wizard', () => {
     for (const answer of ['n', '', 'maybe']) {
       const root = repoWith();
       const result = await runWizard(root, {
-        answers: ['1', '', ...DEFAULTS, answer],
+        answers: ['', '1', '', ...DEFAULTS, answer],
       });
       assert.equal(result.code, 0, result.stderr);
       assert.deepEqual(result.calls, []);
@@ -804,21 +828,18 @@ describe('outside-review wizard', () => {
     const root = repoWith();
     const result = await runWizard(root, {
       argv: ['--model', 'm-1', '--scope', 'src/a.js', '--send'],
-      answers: ['1', ...DEFAULTS.slice(1)],
+      answers: ['', '1', ...DEFAULTS.slice(1)],
       queue: [chatReply(KEPT)],
     });
     assert.equal(result.code, 0, result.stderr);
     assert.deepEqual(result.term.unused(), []);
     assert.deepEqual(result.stdout.match(/^--[a-z-]+/gm), [
+      '--mode',
       '--provider',
       '--since',
       '--exclude',
       '--effort',
       '--challenge-provider',
-      '--mode',
-      '--budget-tokens',
-      '--concurrency',
-      '--resume',
     ]);
     assert.deepEqual(result.gets, []);
     assert.equal(result.calls[0].body.model, 'm-1');
@@ -849,7 +870,7 @@ describe('outside-review wizard', () => {
 
   it('lists the model ids the provider returns and sends the one picked', async () => {
     const result = await runWizard(repoWith(), {
-      answers: ['1', '2', ...DEFAULTS, 'y'],
+      answers: ['', '1', '2', ...DEFAULTS, 'y'],
       queue: [chatReply(KEPT)],
     });
     assert.equal(result.code, 0, result.stderr);
@@ -866,7 +887,7 @@ describe('outside-review wizard', () => {
       response(200, '<html>'),
     ]) {
       const result = await runWizard(repoWith(), {
-        answers: ['2', '', ...DEFAULTS, 'y'],
+        answers: ['', '2', '', ...DEFAULTS, 'y'],
         env: { GEMINI_API_KEY: TEST_KEY },
         models,
         queue: [chatReply(KEPT)],
@@ -880,7 +901,7 @@ describe('outside-review wizard', () => {
       assert.equal(result.calls[0].body.model, 'gemini-4-carbon');
     }
     const typed = await runWizard(repoWith(), {
-      answers: ['1', 'my-model', ...DEFAULTS, 'y'],
+      answers: ['', '1', 'my-model', ...DEFAULTS, 'y'],
       models: response(500, 'boom'),
       queue: [chatReply(KEPT)],
     });
@@ -893,7 +914,7 @@ describe('outside-review wizard', () => {
 
   it('shows files, calls, tokens and each host, and no dollar figure without prices', async () => {
     const result = await runWizard(repoWith(), {
-      answers: ['1', '', '', '', '', '', '2', '', '', '', '', 'n'],
+      answers: ['', '1', '', '', '', '', '', '2', 'n'],
       env: { OPENAI_API_KEY: TEST_KEY, GEMINI_API_KEY: TEST_KEY },
     });
     assert.equal(result.code, 0, result.stderr);
@@ -907,7 +928,7 @@ describe('outside-review wizard', () => {
   it('shows a dollar estimate when the model list carries prices', async () => {
     const root = repoWith();
     const result = await runWizard(root, {
-      answers: ['3', '1', ...DEFAULTS, 'n'],
+      answers: ['', '3', '1', ...DEFAULTS, 'n'],
       env: { OPENROUTER_API_KEY: TEST_KEY },
       models: response(200, {
         data: [
@@ -929,7 +950,7 @@ describe('outside-review wizard', () => {
     );
 
     const unpriced = await runWizard(repoWith(), {
-      answers: ['3', '2', ...DEFAULTS, 'n'],
+      answers: ['', '3', '2', ...DEFAULTS, 'n'],
       env: { OPENROUTER_API_KEY: TEST_KEY },
       models: response(200, {
         data: [
@@ -945,6 +966,7 @@ describe('outside-review wizard', () => {
     const root = repoWith();
     const first = await runWizard(root, {
       answers: [
+        '',
         '1',
         TEST_KEY,
         '2',
@@ -952,7 +974,7 @@ describe('outside-review wizard', () => {
         '',
         'docs/**',
         'low',
-        ...['', '', '', '', ''],
+        '',
         'y',
       ],
       env: {},
@@ -961,7 +983,7 @@ describe('outside-review wizard', () => {
     assert.equal(first.code, 0, first.stderr);
     assert.deepEqual(JSON.parse(read(root, ANSWERS)), {
       answers: {
-        provider: 'openai',
+        provider: ['openai'],
         model: 'gpt-b',
         scope: 'src/a.js',
         since: null,
@@ -977,7 +999,7 @@ describe('outside-review wizard', () => {
     assertKeyAbsent(root, first);
 
     const second = await runWizard(root, {
-      answers: ['', '', '', '', '', '', '', '', '', '', '', 'n'],
+      answers: ['', '', '', '', '', '', '', '', 'n'],
     });
     assert.equal(second.code, 0, second.stderr);
     assert.match(second.stdout, /\n--provider \[openai\]: /);
@@ -993,7 +1015,7 @@ describe('outside-review wizard', () => {
   it('reads a missing key without echoing it and keeps it out of everything written', async () => {
     const root = repoWith();
     const result = await runWizard(root, {
-      answers: ['1', TEST_KEY, '', ...DEFAULTS, 'y'],
+      answers: ['', '1', TEST_KEY, '', ...DEFAULTS, 'y'],
       env: {},
       queue: [chatReply(KEPT)],
     });
@@ -1015,7 +1037,7 @@ describe('outside-review wizard', () => {
   it('keeps a typed key out of the error when the call fails', async () => {
     const root = repoWith();
     const result = await runWizard(root, {
-      answers: ['1', TEST_KEY, '', ...DEFAULTS, 'y'],
+      answers: ['', '1', TEST_KEY, '', ...DEFAULTS, 'y'],
       env: {},
       queue: [response(401, `invalid key ${TEST_KEY}`)],
     });
@@ -1028,7 +1050,7 @@ describe('outside-review wizard', () => {
   it('asks for the challenger key only after the yes, and fails when a key is skipped', async () => {
     const root = repoWith();
     const result = await runWizard(root, {
-      answers: ['1', '', '', '', '', '', '2', '', '', '', '', 'y', ''],
+      answers: ['', '1', '', '', '', '', '', '2', 'y', ''],
       queue: [],
     });
     assert.equal(result.code, 1);
@@ -1041,7 +1063,7 @@ describe('outside-review wizard', () => {
   });
 
   it('refuses the key prompt when echo cannot be turned off', async () => {
-    const term = fakeTerminal(['1', TEST_KEY]);
+    const term = fakeTerminal(['', '1', TEST_KEY]);
     term.input.setRawMode = undefined;
     let stderr = '';
     const code = await runCli({
@@ -1062,7 +1084,7 @@ describe('outside-review wizard', () => {
 describe('outside-review .env save', () => {
   const typedRun = (root, save, extra = {}) =>
     runWizard(root, {
-      answers: ['1', TEST_KEY, '', ...DEFAULTS, 'y', ...save],
+      answers: ['', '1', TEST_KEY, '', ...DEFAULTS, 'y', ...save],
       env: {},
       queue: [chatReply(KEPT)],
       ...extra,
@@ -1113,7 +1135,7 @@ describe('outside-review .env save', () => {
   it('is not offered for a key that came from the environment', async () => {
     const root = repoWith(IGNORING_ENV);
     const result = await runWizard(root, {
-      answers: ['1', '', ...DEFAULTS, 'y'],
+      answers: ['', '1', '', ...DEFAULTS, 'y'],
       queue: [chatReply(KEPT)],
     });
     assert.equal(result.code, 0, result.stderr);
@@ -1239,6 +1261,7 @@ describe('outside-review --questions', () => {
     assert.deepEqual(
       set.map((question) => question.id),
       [
+        'mode',
         'provider',
         'model',
         'scope',
@@ -1246,10 +1269,9 @@ describe('outside-review --questions', () => {
         'exclude',
         'effort',
         'challengeProvider',
-        'mode',
+        'byDimension',
         'budgetTokens',
         'concurrency',
-        'byDimension',
         'resume',
         'send',
       ],
@@ -1262,6 +1284,7 @@ describe('outside-review --questions', () => {
         'prompt',
         'choices',
         'default',
+        'dependsOn',
       ]);
       // The token budget counts model tokens; no question asks for a secret.
       assert.doesNotMatch(
@@ -1281,8 +1304,13 @@ describe('outside-review --questions', () => {
     assert.equal(byId('budgetTokens').default, null);
     assert.equal(byId('concurrency').default, '4');
     assert.equal(byId('byDimension').kind, 'confirm');
+    assert.equal(byId('provider').kind, 'multiselect');
+    assert.equal(byId('provider').dependsOn, 'mode');
+    for (const id of ['budgetTokens', 'concurrency', 'byDimension', 'resume']) {
+      assert.equal(byId(id).dependsOn, 'mode');
+    }
     assert.deepEqual(
-      set[0].choices.map((choice) => [
+      byId('provider').choices.map((choice) => [
         choice.value,
         choice.apiKeyEnv,
         choice.keyPresent,

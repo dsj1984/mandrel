@@ -55,6 +55,7 @@ describe('option registry', () => {
     assert.deepEqual(
       rows.map(([flag]) => flag.split(' ')[0]),
       [
+        '--mode',
         '--provider',
         '--model',
         '--base-url',
@@ -64,10 +65,9 @@ describe('option registry', () => {
         '--exclude',
         '--effort',
         '--challenge-provider',
-        '--mode',
+        '--by-dimension',
         '--budget-tokens',
         '--concurrency',
-        '--by-dimension',
         '--resume',
         '--context-tokens',
         '--send',

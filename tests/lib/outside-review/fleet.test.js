@@ -545,6 +545,7 @@ describe('fleet mode', () => {
     ]);
     assert.equal(lone.code, 1);
     assert.match(lone.stderr, /--mode fleet needs two or more providers/);
+    assert.deepEqual(lone.net.calls, []);
     for (const mode of ['quick', 'standard']) {
       const many = await run([...FLEET.slice(0, 4), '--mode', mode, ...SEND]);
       assert.equal(many.code, 1);
@@ -585,17 +586,11 @@ describe('token budget', () => {
   it('refuses at the consent screen when the wizard left the budget unset', async () => {
     const root = copyGitRepo(template);
     const term = fakeTerminal([
-      '1',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
       '2',
+      '1',
+      ...['', '', '', '', '', '', ''],
       '-',
-      '',
-      '',
+      ...['', ''],
       'y',
     ]);
     const net = routedFetch({});
@@ -631,17 +626,10 @@ describe('token budget', () => {
   it('offers the estimate plus a quarter as the wizard default and sends within it', async () => {
     const root = copyGitRepo(template);
     const term = fakeTerminal([
-      '1',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
       'standard',
-      '',
-      '',
-      '',
+      '1',
+      ...['', '', '', '', '', ''],
+      ...['', '', '', ''],
       'y',
     ]);
     const net = routedFetch({});
@@ -668,6 +656,43 @@ describe('token budget', () => {
     );
     assert.match(term.text(), /reviewer calls: openai 1\n/);
     assert.equal(net.of('reviewer').length, 1);
+  });
+
+  it('a fleet picked in the wizard sends reviewer calls to every provider chosen', async () => {
+    const root = copyGitRepo(template);
+    const term = fakeTerminal([
+      'fleet',
+      '1 2',
+      ...['', '', '', '', ''],
+      ...['y', '', '', ''],
+      'y',
+    ]);
+    const net = routedFetch({});
+    let stderr = '';
+    const code = await runCli({
+      argv: [],
+      cwd: root,
+      env: KEYS,
+      fetchImpl: async (url, init) =>
+        init.method === 'GET'
+          ? response(200, { data: [] })
+          : net.fetchImpl(url, init),
+      sleep: async () => {},
+      stdin: term.input,
+      stdout: term.output,
+      stderr: { write: (s) => (stderr += s) },
+    });
+    assert.equal(code, 0, stderr);
+    assert.deepEqual(term.unused(), []);
+    assert.ok(!term.text().includes('--challenge-provider'));
+    assert.match(term.text(), /reviewer calls: openai 5, gemini 5\n/);
+    assert.equal(net.of('reviewer', 'openai').length, 5);
+    assert.equal(net.of('reviewer', 'gemini').length, 5);
+    assert.ok(
+      term.text().lastIndexOf('--send [y/N]: ') >
+        term.text().indexOf('Ready to send:'),
+    );
+    assert.deepEqual(artifact(root, 'manifest.json').providers.length, 2);
   });
 
   it('stops before the call that would cross the budget, reports partial and exits 3', async () => {
