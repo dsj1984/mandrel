@@ -347,6 +347,32 @@ export function missingRequired(values) {
   ).map((option) => option.flag);
 }
 
+const isAsked = (option, ctx, skip) =>
+  !option.flagOnly &&
+  !skip.has(option.id) &&
+  !(ctx.values && option.appliesWhen?.(ctx.values) === false);
+
+const defaultOf = (option, ctx) =>
+  typeof option.default === 'function' ? option.default(ctx) : option.default;
+
+const validatorOf = (option, ctx) =>
+  option.validate ? (value) => option.validate(value, ctx.values ?? {}) : null;
+
+async function toQuestion(option, ctx) {
+  return {
+    id: option.id,
+    flag: option.flag,
+    kind: option.listAs ? 'multiselect' : option.kind,
+    consent: Boolean(option.consent),
+    validate: validatorOf(option, ctx),
+    prompt: option.prompt,
+    choices: await choicesOf(option, ctx),
+    default: defaultOf(option, ctx),
+    required: Boolean(option.required?.(ctx.values ?? {})),
+    dependsOn: option.dependsOn ?? null,
+  };
+}
+
 /**
  * The question set, one option at a time, so a question resolved later sees
  * the answers `ctx.values` gained meanwhile. Options in `skip` are never
@@ -362,25 +388,7 @@ export function missingRequired(values) {
  */
 export async function* questions(ctx, { skip = new Set() } = {}) {
   for (const option of OPTIONS) {
-    if (option.flagOnly || skip.has(option.id)) continue;
-    if (ctx.values && option.appliesWhen?.(ctx.values) === false) continue;
-    yield {
-      id: option.id,
-      flag: option.flag,
-      kind: option.listAs ? 'multiselect' : option.kind,
-      consent: Boolean(option.consent),
-      validate: option.validate
-        ? (value) => option.validate(value, ctx.values ?? {})
-        : null,
-      prompt: option.prompt,
-      choices: await choicesOf(option, ctx),
-      default:
-        typeof option.default === 'function'
-          ? option.default(ctx)
-          : option.default,
-      required: Boolean(option.required?.(ctx.values ?? {})),
-      dependsOn: option.dependsOn ?? null,
-    };
+    if (isAsked(option, ctx, skip)) yield await toQuestion(option, ctx);
   }
 }
 
