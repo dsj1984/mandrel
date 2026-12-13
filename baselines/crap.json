@@ -10060,6 +10060,7 @@
       "<anon globMatcher/map(p)#0>": 1,
       "<anon hasMagic(segment)#0>": 1,
       "compile": 3,
+      "escapeGlob": 1,
       "globMatcher": 1,
       "isGlobMatch": 1,
       "scanGlob": 4
