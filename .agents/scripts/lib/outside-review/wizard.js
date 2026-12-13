@@ -9,9 +9,7 @@ import { createInterface } from 'node:readline';
 
 import { writeFileAtomic } from '../util/atomic-write.js';
 import { answerOf, assignAnswer, questions } from './options.js';
-
-/** Typed at a prompt to drop a remembered default. */
-const CLEAR = '-';
+import { isListed, readTyped, renderPrompt } from './picks.js';
 
 /**
  * One line from `io.input`. A closed input rejects rather than hanging.
@@ -36,72 +34,9 @@ export function askLine({ input, output }, text) {
   });
 }
 
-function choiceNote(choice) {
-  if (!choice.apiKeyEnv) return '';
-  return `  (${choice.apiKeyEnv} ${choice.keyPresent ? 'set' : 'not set'})`;
-}
-
-function defaultHint({ kind, default: fallback, required }) {
-  if (kind === 'confirm') return fallback ? '[Y/n]' : '[y/N]';
-  const empty = Array.isArray(fallback) ? fallback.length === 0 : !fallback;
-  if (empty) return required ? '' : '[none]';
-  const shown = Array.isArray(fallback) ? fallback.join(' ') : fallback;
-  return required ? `[${shown}]` : `[${shown}, ${CLEAR} for none]`;
-}
-
-function renderPrompt(question) {
-  const lines = ['', question.prompt];
-  (question.choices ?? []).forEach((choice, index) => {
-    lines.push(`  ${index + 1}) ${choice.value}${choiceNote(choice)}`);
-  });
-  const hint = defaultHint(question);
-  return `${lines.join('\n')}\n${question.flag}${hint && ` ${hint}`}: `;
-}
-
-function pickChoice(raw, { kind, choices }) {
-  const byNumber = /^\d+$/.test(raw) ? choices[Number(raw) - 1] : undefined;
-  const picked = byNumber ?? choices.find((choice) => choice.value === raw);
-  if (picked) return { value: picked.value };
-  if (kind === 'text') return { value: raw };
-  return { error: `pick 1-${choices.length} or type a listed name` };
-}
-
-/** Several picks on one line, each a number or a listed name. */
-function pickSeveral(raw, question) {
-  const words = raw.split(/\s+/);
-  if (!question.choices) return { value: words };
-  const picks = words.map((word) => pickChoice(word, question));
-  const failed = picks.find((pick) => 'error' in pick);
-  return failed ?? { value: [...new Set(picks.map((pick) => pick.value))] };
-}
-
-const emptyValue = (kind) => (kind === 'multiselect' ? [] : null);
-
-function parseAnswer(raw, question) {
-  const { kind, choices, default: fallback, required } = question;
-  if (kind === 'confirm') {
-    return { value: raw === '' ? Boolean(fallback) : /^y(es)?$/i.test(raw) };
-  }
-  const value = raw === '' ? fallback : raw === CLEAR ? emptyValue(kind) : raw;
-  if (value === null || value.length === 0) {
-    return required ? { error: 'an answer is required' } : { value };
-  }
-  if (value !== raw) return { value };
-  if (kind === 'multiselect') return pickSeveral(raw, question);
-  return choices ? pickChoice(raw, question) : { value: raw };
-}
-
-/** The parsed answer, or the error the question's own rule gives it. */
-function checkedAnswer(raw, question) {
-  const answer = parseAnswer(raw, question);
-  if ('error' in answer) return answer;
-  const error = question.validate?.(answer.value) ?? null;
-  return error ? { error } : answer;
-}
-
 /**
- * Ask one question until its answer parses. `confirm` is true only on an
- * explicit yes.
+ * Ask one question until its answer parses and passes its own rule. A
+ * `confirm` takes y or n and nothing else; a long list is narrowed by typing.
  *
  * @param {{ input: NodeJS.ReadableStream, output: { write: (s: string) => void } }} io
  * @param {{ flag: string, kind: string, prompt: string, default: unknown,
@@ -109,11 +44,13 @@ function checkedAnswer(raw, question) {
  *   validate?: ((value: any) => string|null)|null }} question
  */
 export async function askQuestion(io, question) {
+  let asked = question;
   for (;;) {
-    const raw = (await askLine(io, renderPrompt(question))).trim();
-    const answer = checkedAnswer(raw, question);
-    if (!('error' in answer)) return answer.value;
-    io.output.write(`  ${answer.error}\n`);
+    const raw = (await askLine(io, renderPrompt(asked))).trim();
+    const answer = readTyped(raw, asked);
+    if (answer.choices) asked = { ...asked, choices: answer.choices };
+    else if ('error' in answer) io.output.write(`  ${answer.error}\n`);
+    else return answer.value;
   }
 }
 
@@ -128,8 +65,9 @@ function isAnswerShape(kind, value) {
 
 /**
  * The remembered answer as the default, when it is still a valid one: the
- * right shape, among the choices when there are any, and given alongside the
- * same answer to the question it depends on as this run has.
+ * right shape, among the choices when there are any, passing the question's
+ * own rule, and given alongside the same answer to the question it depends
+ * on as this run has.
  */
 function withRemembered(question, remembered, values) {
   const { id, kind, choices, dependsOn } = question;
@@ -138,11 +76,20 @@ function withRemembered(question, remembered, values) {
     dependsOn &&
     JSON.stringify(remembered[dependsOn]) !==
       JSON.stringify(answerOf(values, dependsOn));
-  const names = new Set((choices ?? []).map((choice) => choice.value));
-  const listed = !choices || [value].flat().every((one) => names.has(one));
-  return isAnswerShape(kind, value) && listed && !stale
-    ? { ...question, default: value }
-    : question;
+  const usable =
+    isAnswerShape(kind, value) &&
+    isListed(choices, value) &&
+    !stale &&
+    !question.validate?.(value);
+  return usable ? { ...question, default: value } : question;
+}
+
+/** A built-in default a strict list does not hold is not offered. */
+function withListedDefault(question) {
+  const { strict, choices, default: fallback } = question;
+  const unlisted =
+    strict && choices && fallback !== null && !isListed(choices, fallback);
+  return unlisted ? { ...question, default: null } : question;
 }
 
 /**
@@ -171,7 +118,7 @@ export async function askQuestions(
     const asked =
       question.kind === 'confirm'
         ? question
-        : withRemembered(question, remembered, ctx.values);
+        : withRemembered(withListedDefault(question), remembered, ctx.values);
     assignAnswer(ctx.values, question.id, await askQuestion(io, asked));
     await afterAnswer?.(question.id);
   }

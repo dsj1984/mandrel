@@ -715,7 +715,10 @@ const ANSWERS = path.join(OUTSIDE, 'last-answers.json');
 /** Token-shaped, assembled so this file itself holds no match. */
 const FAKE_TOKEN = ['ghp', 'A1b2'.repeat(9)].join('_');
 const IGNORING_ENV = { '.gitignore': 'temp/\n.env\n' };
-const MODELS = { data: [{ id: 'gpt-a' }, { id: 'gpt-b' }] };
+/** The preset's default is listed, so Enter at the model question takes it. */
+const MODELS = {
+  data: [{ id: 'gpt-a' }, { id: 'gpt-b' }, { id: 'gpt-6.3-astra' }],
+};
 const KEPT = {
   findings: [
     finding({ evidence: [{ path: 'src/a.js', symbol: 'return a + b' }] }),
@@ -896,11 +899,144 @@ describe('outside-review wizard', () => {
     );
   });
 
+  it('re-asks a scope, an exclude or a since that names nothing in the checkout', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: [
+        '',
+        '1',
+        '',
+        'fyll',
+        'src/a.js',
+        'no-such-ref',
+        '',
+        'nope/** src/b.js',
+        'src/b.js',
+        '',
+        '',
+        'n',
+      ],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(result.stdout, /"fyll" matches no file that can be sent/);
+    assert.match(result.stdout, /"no-such-ref" is not a git ref here/);
+    assert.match(result.stdout, /matches no file that can be sent: nope\/\*\*/);
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.equal(manifest.scope, 'src/a.js');
+    assert.deepEqual(
+      manifest.excluded.map((entry) => entry.path),
+      ['src/b.js'],
+    );
+  });
+
+  it('does not let the scope be cleared or the excludes empty it', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: [
+        '',
+        '1',
+        '',
+        '-',
+        'src/b.js',
+        '',
+        'src/b.js',
+        'src/a.js',
+        '',
+        '',
+        'n',
+      ],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(result.stdout, /an answer is required/);
+    assert.match(
+      result.stdout,
+      /would exclude every file --scope "src\/b\.js" selects/,
+    );
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.equal(manifest.scope, 'src/b.js');
+  });
+
+  it('names the excludes when a flag-driven scope has nothing left to send', async () => {
+    const result = await run(repoWith(), [
+      '--provider',
+      'openai',
+      '--scope',
+      'src/b.js',
+      '--exclude',
+      'src/**',
+    ]);
+    assert.equal(result.code, 1);
+    assert.match(
+      result.stderr,
+      /--scope "src\/b\.js" matches no file that can be sent once --exclude is applied/,
+    );
+  });
+
+  it('narrows a long model list by typing and takes only a listed id', async () => {
+    const ids = Array.from({ length: 30 }, (_, n) => `vendor/model-${n}`);
+    const models = response(200, {
+      data: [...ids, 'other/alpha', 'other/beta'].map((id) => ({ id })),
+    });
+    const result = await runWizard(repoWith(), {
+      answers: ['', '1', 'zzz', 'other', '2', ...DEFAULTS, 'y'],
+      models,
+      queue: [chatReply(KEPT)],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(
+      result.stdout,
+      / {2}32 choices: type part of a name to narrow them\n/,
+    );
+    assert.ok(!result.stdout.includes('vendor/model-7'));
+    assert.match(result.stdout, /nothing listed contains "zzz"/);
+    assert.match(
+      result.stdout,
+      / {2}1\) other\/alpha\n {2}2\) other\/beta\n--model/,
+    );
+    assert.equal(result.calls[0].body.model, 'other/beta');
+    // The preset default is not in this list, so it is not offered.
+    assert.match(result.stdout, /\n--model: /);
+  });
+
+  it('refuses a model the provider does not list when the list is available', async () => {
+    const root = repoWith();
+    const result = await runWizard(root, {
+      answers: ['', '1', 'made-up-model', '1', ...DEFAULTS, 'n'],
+    });
+    assert.equal(result.code, 0, result.stderr);
+    assert.deepEqual(result.term.unused(), []);
+    assert.match(result.stdout, /pick 1-3 or type a listed name/);
+    const manifest = JSON.parse(artifact(root, 'manifest.json'));
+    assert.equal(manifest.provider.model, 'gpt-a');
+  });
+
+  it('refuses a flag-driven scope that matches no tracked file, before any request', async () => {
+    const root = repoWith();
+    for (const send of [[], ['--send']]) {
+      const result = await run(root, [
+        '--provider',
+        'openai',
+        '--scope',
+        'fyll',
+        ...send,
+      ]);
+      assert.equal(result.code, 1);
+      assert.match(
+        result.stderr,
+        /--scope "fyll" matches no file that can be sent/,
+      );
+      assert.deepEqual(result.calls, []);
+    }
+  });
+
   it('a no at the confirm screen exits 0 with nothing sent', async () => {
-    for (const answer of ['n', '', 'maybe']) {
+    for (const answer of [['n'], [''], ['maybe', 'n']]) {
       const root = repoWith();
       const result = await runWizard(root, {
-        answers: ['', '1', '', ...DEFAULTS, answer],
+        answers: ['', '1', '', ...DEFAULTS, ...answer],
       });
       assert.equal(result.code, 0, result.stderr);
       assert.deepEqual(result.calls, []);
@@ -976,7 +1112,10 @@ describe('outside-review wizard', () => {
       queue: [chatReply(KEPT)],
     });
     assert.equal(result.code, 0, result.stderr);
-    assert.match(result.stdout, / {2}1\) gpt-a\n {2}2\) gpt-b\n--model/);
+    assert.match(
+      result.stdout,
+      / {2}1\) gpt-a\n {2}2\) gpt-b\n {2}3\) gpt-6\.3-astra\n--model/,
+    );
     assert.equal(result.gets.length, 1);
     assert.equal(result.gets[0].url, 'https://api.openai.com/v1/models');
     assert.equal(result.calls[0].body.model, 'gpt-b');
@@ -1074,7 +1213,7 @@ describe('outside-review wizard', () => {
         '2',
         'src/a.js',
         '',
-        'docs/**',
+        'src/b.js',
         'low',
         '',
         'y',
@@ -1089,7 +1228,7 @@ describe('outside-review wizard', () => {
         model: 'gpt-b',
         scope: 'src/a.js',
         since: null,
-        exclude: ['docs/**'],
+        exclude: ['src/b.js'],
         effort: 'low',
         challengeProvider: null,
         mode: 'quick',
@@ -1105,9 +1244,9 @@ describe('outside-review wizard', () => {
     });
     assert.equal(second.code, 0, second.stderr);
     assert.match(second.stdout, /\n--provider \[openai\]: /);
-    assert.match(second.stdout, /\n--model \[gpt-b, - for none\]: /);
-    assert.match(second.stdout, /\n--scope \[src\/a\.js, - for none\]: /);
-    assert.match(second.stdout, /\n--exclude \[docs\/\*\*, - for none\]: /);
+    assert.match(second.stdout, /\n--model \[gpt-b\]: /);
+    assert.match(second.stdout, /\n--scope \[src\/a\.js\]: /);
+    assert.match(second.stdout, /\n--exclude \[src\/b\.js, - for none\]: /);
     assert.match(second.stdout, /\n--effort \[low, - for none\]: /);
     const manifest = JSON.parse(artifact(root, 'manifest.json'));
     assert.equal(manifest.scope, 'src/a.js');

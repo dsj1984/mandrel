@@ -6,6 +6,7 @@
 
 import path from 'node:path';
 import process from 'node:process';
+import { spawnChild } from './lib/child-exec.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
 import { loadEnv } from './lib/env-loader.js';
@@ -26,11 +27,17 @@ import {
   questions,
   usageFlags,
 } from './lib/outside-review/options.js';
-import { secretRefusal } from './lib/outside-review/payload.js';
+import {
+  excludeMatcher,
+  listTrackedFiles,
+  secretRefusal,
+  selectPayload,
+} from './lib/outside-review/payload.js';
 import {
   manifestLines,
   payloadSecretHits,
   runOutsideReview,
+  storedRunIds,
   suggestBudget,
 } from './lib/outside-review/pipeline.js';
 import {
@@ -44,7 +51,7 @@ import {
   readAnswers,
   writeAnswers,
 } from './lib/outside-review/wizard.js';
-import { escapeGlob } from './lib/util/glob-match.js';
+import { escapeGlob, globMatcher } from './lib/util/glob-match.js';
 
 const ANSWERS_FILE = 'last-answers.json';
 
@@ -122,6 +129,35 @@ function confirmLines(manifest, promptPrice) {
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * What the wizard asks the checkout so an answer is checked when it is
+ * given: how many sendable files a glob matches, whether a ref resolves to a
+ * commit, and which runs are stored.
+ */
+function repositoryProbes(cwd, outsideDir) {
+  let sendable;
+  return {
+    // Counted over what the run itself could send, so an answer the wizard
+    // takes is one the run does not later refuse.
+    countMatches(glob, exclude = []) {
+      sendable ??= selectPayload({
+        root: cwd,
+        tracked: listTrackedFiles(cwd),
+      }).files.map((file) => file.path);
+      const kept = sendable.filter((file) => !excludeMatcher(exclude)(file));
+      return kept.filter(globMatcher(glob, { dot: true })).length;
+    },
+    refExists: (ref) =>
+      !ref.startsWith('-') &&
+      spawnChild(
+        'git',
+        ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+        { cwd },
+      ).status === 0,
+    listRuns: () => storedRunIds(outsideDir),
+  };
+}
+
 /** The answers that decide the payload, in the order they are asked. */
 const PAYLOAD_QUESTIONS = Object.freeze(['mode', 'scope', 'since', 'exclude']);
 
@@ -164,6 +200,7 @@ async function runWizard({ io, ctx, cwd, supplied, keyring, fetchImpl, file }) {
   let models = [];
   ctx.suggestBudget = () =>
     suggestBudget({ values, root: cwd, presets: providers });
+  Object.assign(ctx, repositoryProbes(cwd, path.dirname(file)));
   ctx.listModels = async () => {
     const provider = resolveProvider(values, providers);
     const apiKey = await keyring.ensure(provider);

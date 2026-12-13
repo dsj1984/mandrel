@@ -19,7 +19,7 @@ import {
   sourceFence,
 } from './charter.js';
 import { applyChallenge, groundFindings } from './ground.js';
-import { FLEET_MODE } from './options.js';
+import { FLEET_MODE, wholeNumberError } from './options.js';
 import { partitionFiles } from './partition.js';
 import {
   assertNoSecrets,
@@ -48,9 +48,9 @@ const promptTokens = (messages) =>
 const sum = (numbers) => numbers.reduce((total, n) => total + n, 0);
 
 function wholeNumber(value, flag) {
-  const number = Number(value);
-  if (Number.isInteger(number) && number >= 1) return number;
-  throw new Error(`${flag} takes a whole number of 1 or more (got "${value}")`);
+  const error = wholeNumberError(value);
+  if (error) throw new Error(`${flag} ${error}`);
+  return Number(value);
 }
 
 /**

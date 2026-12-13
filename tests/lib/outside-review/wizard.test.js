@@ -101,6 +101,18 @@ describe('question model', () => {
     assert.equal(model.default, PRESETS.gemini.defaultModel);
   });
 
+  it('treats a model list that came back empty as no list', async () => {
+    const set = await collect({
+      providers: PRESETS,
+      values: { provider: 'openai' },
+      listModels: async () => [],
+    });
+    const model = set.find((question) => question.id === 'model');
+    assert.equal(model.choices, null);
+    assert.equal(model.required, false);
+    assert.equal(model.default, PRESETS.openai.defaultModel);
+  });
+
   it('offline, the model question is free text with no default', async () => {
     const set = await collect({ providers: PRESETS });
     const model = set.find((question) => question.id === 'model');
@@ -219,12 +231,25 @@ describe('askQuestion', () => {
       ['YES', true],
       ['', false],
       ['n', false],
-      ['yep', false],
-      ['1', false],
+      ['No', false],
     ]) {
       const result = await ask(confirm, [answer]);
       assert.equal(result.value, expected, JSON.stringify(answer));
       assert.match(result.text, /--go \[y\/N\]: $/);
+    }
+  });
+
+  it('a confirm re-asks on anything that is not y or n', async () => {
+    const confirm = {
+      flag: '--go',
+      kind: 'confirm',
+      prompt: 'Go?',
+      default: true,
+    };
+    for (const stray of ['yep', '1', 'maybe']) {
+      const result = await ask(confirm, [stray, 'n']);
+      assert.equal(result.value, false, stray);
+      assert.match(result.text, /answer y or n/);
     }
   });
 
