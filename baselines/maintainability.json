@@ -2508,7 +2508,7 @@
     },
     {
       "path": ".agents/scripts/lib/outside-review/options.js",
-      "mi": 103.073
+      "mi": 104.589
     },
     {
       "path": ".agents/scripts/lib/outside-review/partition.js",
@@ -2524,7 +2524,7 @@
     },
     {
       "path": ".agents/scripts/lib/outside-review/pipeline.js",
-      "mi": 96.579
+      "mi": 97.459
     },
     {
       "path": ".agents/scripts/lib/outside-review/providers.js",
@@ -2988,7 +2988,7 @@
     },
     {
       "path": ".agents/scripts/outside-review.js",
-      "mi": 94.508
+      "mi": 96.307
     },
     {
       "path": ".agents/scripts/plan-context.js",
