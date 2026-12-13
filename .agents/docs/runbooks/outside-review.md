@@ -119,6 +119,26 @@ flags left out, so you can pass some inputs and be asked for the rest. A run
 with `--provider` (or the three flags of an unlisted endpoint) never asks.
 Without a terminal a missing `--provider` exits 1 and names the flag.
 
+Every answer is checked when you give it, and a wrong one is asked again
+with the reason:
+
+- A list is picked from by number or name. A list longer than 20 is not
+  printed: type part of a name to narrow it, then pick.
+- A yes/no question takes `y` or `n` (Enter takes the default) and nothing
+  else.
+- The model must be one the provider lists, whenever the list could be
+  fetched. A preset default the provider no longer lists is not offered.
+- A `--scope` or `--exclude` glob must match a tracked file, and `--since`
+  must be a git ref in this checkout.
+- The budget and the concurrency are whole numbers of 1 or more.
+- `--resume` is picked from the stored runs, and is not asked when there are
+  none.
+- A remembered answer that no longer passes its check is not offered.
+
+On any path, flags included, a `--scope` that matches no tracked file is
+refused, and a `standard` or `fleet` run with no source file to review refuses
+to send.
+
 The questions come in this order:
 
 1. **Mode.** `quick`, `standard` or `fleet`. It comes first because later

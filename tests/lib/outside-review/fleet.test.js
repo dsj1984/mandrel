@@ -590,7 +590,7 @@ describe('token budget', () => {
       '1',
       ...['', '', '', '', '', '', ''],
       '-',
-      ...['', ''],
+      '',
       'y',
     ]);
     const net = routedFetch({});
@@ -629,7 +629,7 @@ describe('token budget', () => {
       'standard',
       '1',
       ...['', '', '', '', '', ''],
-      ...['', '', '', ''],
+      ...['', '', ''],
       'y',
     ]);
     const net = routedFetch({});
@@ -664,7 +664,7 @@ describe('token budget', () => {
       'fleet',
       '1 2',
       ...['', '', '', '', ''],
-      ...['y', '', '', ''],
+      ...['y', '', ''],
       'y',
     ]);
     const net = routedFetch({});
@@ -693,6 +693,94 @@ describe('token budget', () => {
         term.text().indexOf('Ready to send:'),
     );
     assert.deepEqual(artifact(root, 'manifest.json').providers.length, 2);
+  });
+
+  it('refuses to send a partitioned run that has no source file to review', async () => {
+    const quiet = [...STANDARD, '--since', 'HEAD', '--scope', 'full'];
+    const sent = await run([...quiet, ...SEND]);
+    assert.equal(sent.code, 1);
+    assert.match(
+      sent.stderr,
+      /refusing to send: --mode standard has no source file to review/,
+    );
+    assert.deepEqual(sent.net.calls, []);
+    const dry = await run(quiet);
+    assert.equal(dry.code, 0, dry.stderr);
+    assert.match(dry.stdout, /partitions: 0 /);
+  });
+
+  it('re-asks a budget or a concurrency that is not a whole number', async () => {
+    const root = copyGitRepo(template);
+    const term = fakeTerminal([
+      'standard',
+      '1',
+      ...['', '', '', '', '', '', ''],
+      'lots',
+      '-5',
+      '',
+      '0',
+      '2',
+      'n',
+    ]);
+    const net = routedFetch({});
+    let stderr = '';
+    const code = await runCli({
+      argv: [],
+      cwd: root,
+      env: KEYS,
+      fetchImpl: async (url, init) =>
+        init.method === 'GET'
+          ? response(200, { data: [] })
+          : net.fetchImpl(url, init),
+      sleep: async () => {},
+      stdin: term.input,
+      stdout: term.output,
+      stderr: { write: (s) => (stderr += s) },
+    });
+    assert.equal(code, 0, stderr);
+    assert.deepEqual(term.unused(), []);
+    assert.match(
+      term.text(),
+      /takes a whole number of 1 or more \(got "lots"\)/,
+    );
+    assert.match(term.text(), /takes a whole number of 1 or more \(got "-5"\)/);
+    assert.match(term.text(), /takes a whole number of 1 or more \(got "0"\)/);
+    assert.ok(!term.text().includes('--resume'), 'no stored run to resume');
+    const { answers } = JSON.parse(
+      read(root, path.join(OUTSIDE, 'last-answers.json')),
+    );
+    assert.equal(answers.concurrency, '2');
+    assert.ok(Number(answers.budgetTokens) > 0);
+    assert.deepEqual(net.calls, []);
+  });
+
+  it('offers the stored runs as the resume choices and takes only one of them', async () => {
+    const root = copyGitRepo(template);
+    const first = await run([...STANDARD, ...SEND], { root });
+    assert.equal(first.code, 0, first.stderr);
+    const [stored] = runIds(root);
+    const term = fakeTerminal([
+      'standard',
+      '1',
+      ...['', '', '', '', '', '', '', '', ''],
+      'not-a-run',
+      '1',
+      'n',
+    ]);
+    const code = await runCli({
+      argv: [],
+      cwd: root,
+      env: KEYS,
+      fetchImpl: async () => response(200, { data: [] }),
+      sleep: async () => {},
+      stdin: term.input,
+      stdout: term.output,
+      stderr: { write: () => {} },
+    });
+    assert.equal(code, 0);
+    assert.deepEqual(term.unused(), []);
+    assert.ok(term.text().includes(`  1) ${stored}\n--resume`));
+    assert.match(term.text(), /pick 1-1 or type a listed name/);
   });
 
   it('stops before the call that would cross the budget, reports partial and exits 3', async () => {

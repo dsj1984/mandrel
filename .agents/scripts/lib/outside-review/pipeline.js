@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { writeFileAtomic } from '../util/atomic-write.js';
+import { globMatcher } from '../util/glob-match.js';
 import {
   buildChallengeMessages,
   buildReaskMessages,
@@ -103,6 +104,35 @@ function prepareQuick({ values, presets, tree, sources }) {
  * Everything decided before a key is read or a byte is sent. Outside
  * `quick`, `--scope full` with no `--since` sends the whole tree in full.
  */
+/** A scope that names no file would send a review of nothing. */
+function assertScopeMatches(files, scope) {
+  if (scope === WHOLE_TREE) return;
+  const inScope = globMatcher(scope, { dot: true });
+  if (files.some((file) => inScope(file.path))) return;
+  throw new Error(
+    `--scope "${scope}" matches no tracked file; use \`full\` or a glob that matches one`,
+  );
+}
+
+/** A partitioned plan with no partition has no reviewer call to make. */
+function assertSomethingToReview({ mode, plan }) {
+  if (mode === QUICK_MODE || plan.partitions.length > 0) return;
+  throw new Error(
+    `refusing to send: --mode ${mode} has no source file to review, so it would make no reviewer call; widen --scope or --since`,
+  );
+}
+
+/** The ids of the stored runs under `outsideDir`, newest first. */
+export function storedRunIds(outsideDir) {
+  if (!fs.existsSync(outsideDir)) return [];
+  return fs
+    .readdirSync(outsideDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && RUN_ID.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .reverse();
+}
+
 function readTree({ values, root }) {
   const quick = values.mode === QUICK_MODE;
   const { files, excluded } = selectPayload({
@@ -110,6 +140,7 @@ function readTree({ values, root }) {
     tracked: listTrackedFiles(root),
     exclude: values.exclude,
   });
+  assertScopeMatches(files, values.scope);
   const skeleton = buildSkeleton(files);
   const sources =
     quick || values.since || values.scope !== WHOLE_TREE
@@ -472,6 +503,8 @@ export async function runOutsideReview(ctx) {
 
   const prepared = preparePayload({ values, root, presets });
   const opened = openRun(ctx, prepared, outsideDir);
+  const wantsSend = values.send || Boolean(ctx.confirmSend);
+  if (wantsSend) assertSomethingToReview(prepared.manifest);
   const send = values.send || (await ctx.confirmSend?.(prepared.manifest));
   if (send) return sendAndReport(ctx, prepared, opened);
   printDryRun(ctx.out, prepared.manifest, path.relative(root, opened.dir));

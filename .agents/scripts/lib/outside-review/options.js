@@ -34,6 +34,33 @@ function providerCount(names, { mode }) {
   return count > 1 ? `\`${mode}\` takes one provider (got ${count})` : null;
 }
 
+/** Why `value` is not a whole number of 1 or more, or `null`. */
+export function wholeNumberError(value) {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 1
+    ? null
+    : `takes a whole number of 1 or more (got "${value}")`;
+}
+
+const unmatched = (globs, { countMatches }) =>
+  countMatches ? globs.filter((glob) => countMatches(glob) === 0) : [];
+
+function scopeError(scope, _values, ctx) {
+  if (scope === 'full' || unmatched([scope], ctx).length === 0) return null;
+  return `"${scope}" matches no tracked file; \`full\` reviews the whole tree`;
+}
+
+function excludeError(globs, _values, ctx) {
+  const none = unmatched(globs, ctx);
+  return none.length > 0 ? `matches no tracked file: ${none.join(', ')}` : null;
+}
+
+const sinceError = (ref, _values, { refExists }) =>
+  refExists && !refExists(ref) ? `"${ref}" is not a git ref here` : null;
+
+const storedRuns = ({ listRuns }) =>
+  listRuns ? listRuns().map((value) => ({ value })) : null;
+
 const providerChoices = ({ providers, env = {} }) =>
   Object.entries(providers).map(([value, preset]) => ({
     value,
@@ -44,9 +71,12 @@ const providerChoices = ({ providers, env = {} }) =>
 /**
  * @typedef {{ providers: object, env?: Record<string, string|undefined>,
  *   values?: Record<string, any>,
+ *   countMatches?: (glob: string) => number,
+ *   refExists?: (ref: string) => boolean, listRuns?: () => string[],
  *   listModels?: () => Promise<Array<{ value: string }>|null>,
  *   suggestBudget?: () => number|null }} OptionContext
- *   `values` holds the answers so far; `listModels` is absent offline, and
+ *   `values` holds the answers so far; the three repository probes are
+ *   absent where there is no checkout to ask; `listModels` is absent offline, and
  *   `suggestBudget` wherever the payload has not been measured.
  */
 
@@ -60,8 +90,10 @@ const providerChoices = ({ providers, env = {} }) =>
  * the option an answer is only meaningful together with. `listAs` lets the
  * flag repeat: the option keeps the first value and the named key holds all,
  * and it is asked as a multi-pick. `appliesWhen` says, from the answers so
- * far, whether the option is asked at all. `validate` returns why an answer
- * cannot stand, or `null`. `consent` marks the one answer asked last, once
+ * far and the context, whether the option is asked at all. `validate`
+ * returns why an answer cannot stand, or `null`. `strict` takes only a
+ * listed choice whenever there is a list, and `requiredWhenListed` then
+ * makes an answer required. `consent` marks the one answer asked last, once
  * the caller can show what it commits to.
  *
  * @type {ReadonlyArray<{ id: string, flag: string, kind: string,
@@ -99,6 +131,8 @@ const OPTIONS = Object.freeze([
     id: 'model',
     flag: '--model',
     kind: 'text',
+    strict: true,
+    requiredWhenListed: true,
     choices: ({ listModels }) => listModels?.() ?? null,
     default: ({ providers, values }) =>
       providers[values?.provider]?.defaultModel ?? null,
@@ -126,13 +160,16 @@ const OPTIONS = Object.freeze([
     flag: '--scope',
     kind: 'text',
     default: 'full',
-    prompt: '`full` sends the skeleton only; a glob adds matching source.',
+    validate: scopeError,
+    prompt:
+      '`full`, or a glob of the files to send in full (it must match a tracked file).',
   },
   {
     id: 'since',
     flag: '--since',
     kind: 'text',
     default: null,
+    validate: sinceError,
     prompt: 'Add the source of files changed since this git ref.',
   },
   {
@@ -140,7 +177,9 @@ const OPTIONS = Object.freeze([
     flag: '--exclude',
     kind: 'multiselect',
     default: [],
-    prompt: 'Globs to keep out of the payload (repeatable).',
+    validate: excludeError,
+    prompt:
+      'Globs to keep out of the payload (repeatable; each must match a tracked file).',
   },
   {
     id: 'effort',
@@ -178,6 +217,7 @@ const OPTIONS = Object.freeze([
     default: ({ suggestBudget }) => suggestBudget?.() ?? null,
     dependsOn: 'mode',
     appliesWhen: partitioned,
+    validate: wholeNumberError,
     prompt:
       'Most tokens a `standard` or `fleet` run may spend; neither sends without it.',
     required: (values) => values.mode !== QUICK_MODE && values.send === true,
@@ -189,6 +229,7 @@ const OPTIONS = Object.freeze([
     default: '4',
     dependsOn: 'mode',
     appliesWhen: partitioned,
+    validate: wholeNumberError,
     prompt: 'Calls in flight per provider in `standard` and `fleet`.',
   },
   {
@@ -197,7 +238,10 @@ const OPTIONS = Object.freeze([
     kind: 'text',
     default: null,
     dependsOn: 'mode',
-    appliesWhen: partitioned,
+    strict: true,
+    choices: storedRuns,
+    appliesWhen: (values, ctx) =>
+      partitioned(values) && storedRuns(ctx)?.length !== 0,
     prompt:
       'Run id to resume: its stored replies are reused, not re-requested.',
   },
@@ -350,15 +394,19 @@ export function missingRequired(values) {
 const isAsked = (option, ctx, skip) =>
   !option.flagOnly &&
   !skip.has(option.id) &&
-  !(ctx.values && option.appliesWhen?.(ctx.values) === false);
+  !(ctx.values && option.appliesWhen?.(ctx.values, ctx) === false);
 
 const defaultOf = (option, ctx) =>
   typeof option.default === 'function' ? option.default(ctx) : option.default;
 
 const validatorOf = (option, ctx) =>
-  option.validate ? (value) => option.validate(value, ctx.values ?? {}) : null;
+  option.validate
+    ? (value) => option.validate(value, ctx.values ?? {}, ctx)
+    : null;
 
 async function toQuestion(option, ctx) {
+  const choices = await choicesOf(option, ctx);
+  const listed = Boolean(option.requiredWhenListed && choices?.length);
   return {
     id: option.id,
     flag: option.flag,
@@ -366,9 +414,10 @@ async function toQuestion(option, ctx) {
     consent: Boolean(option.consent),
     validate: validatorOf(option, ctx),
     prompt: option.prompt,
-    choices: await choicesOf(option, ctx),
+    choices,
+    strict: Boolean(option.strict),
     default: defaultOf(option, ctx),
-    required: Boolean(option.required?.(ctx.values ?? {})),
+    required: listed || Boolean(option.required?.(ctx.values ?? {})),
     dependsOn: option.dependsOn ?? null,
   };
 }

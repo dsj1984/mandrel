@@ -219,12 +219,25 @@ describe('askQuestion', () => {
       ['YES', true],
       ['', false],
       ['n', false],
-      ['yep', false],
-      ['1', false],
+      ['No', false],
     ]) {
       const result = await ask(confirm, [answer]);
       assert.equal(result.value, expected, JSON.stringify(answer));
       assert.match(result.text, /--go \[y\/N\]: $/);
+    }
+  });
+
+  it('a confirm re-asks on anything that is not y or n', async () => {
+    const confirm = {
+      flag: '--go',
+      kind: 'confirm',
+      prompt: 'Go?',
+      default: true,
+    };
+    for (const stray of ['yep', '1', 'maybe']) {
+      const result = await ask(confirm, [stray, 'n']);
+      assert.equal(result.value, false, stray);
+      assert.match(result.text, /answer y or n/);
     }
   });
 
