@@ -1059,7 +1059,11 @@ describe('outside-review wizard', () => {
       queue: [chatReply(KEPT)],
     });
     assert.equal(sent.code, 0, sent.stderr);
-    assert.ok(!sent.stdout.includes(': '), 'no prompt was written');
+    assert.doesNotMatch(sent.stdout, /^--[a-z-]+/m, 'no prompt was written');
+    assert.match(
+      sent.stdout,
+      /^\[outside-review\] call 1 of 1: reply-1 \(openai\) 100 in \/ 20 out\n/m,
+    );
   });
 
   it('asks only for what the flags left out', async () => {

@@ -278,6 +278,7 @@ async function askValidated(run, { label, provider, messages, schema }) {
       messages: conversation,
       schema,
     });
+    run.progress({ label: `${label}-${ask}`, provider, reply });
     if (reply === null) return null;
     run.usage.input += reply.usage.input;
     run.usage.output += reply.usage.output;
@@ -335,6 +336,11 @@ async function reviewFleet(ctx, run, plan) {
     sleep: ctx.sleep,
   });
   run.send = sender.send;
+  run.progress = progressWriter(
+    ctx.out,
+    plan.manifest.calls,
+    () => sender.budget,
+  );
   const result = await runFleet(plan, (spec) => askValidated(run, spec));
   const partial = sender.budget.exhausted
     ? { reviewed: result.partitionsReviewed, total: plan.partitions.length }
@@ -459,12 +465,49 @@ const scopeLabel = ({ scope, since }) =>
   since ? `${scope} since ${since}` : scope;
 
 /** Reads every key first, so a missing one fails before any request. */
+const count = (n) => n.toLocaleString('en-US');
+
+function callOutcome(reply) {
+  if (reply === null) return 'not sent: the token budget is reached';
+  if (reply.cached) return 'reused from the stored run, no tokens spent';
+  return `${count(reply.usage.input)} in / ${count(reply.usage.output)} out`;
+}
+
+/**
+ * One line to `out` as each call settles: its place among the planned
+ * calls, what it was, what it cost and, under a budget, the running total.
+ * A reply that fails validation is asked again, so the count can pass the
+ * plan's.
+ *
+ * @param {{ write: (s: string) => void }} out
+ * @param {number} planned
+ * @param {() => { spent: number, limit: number }} [budget]
+ */
+function progressWriter(out, planned, budget) {
+  let settled = 0;
+  return ({ label, provider, reply }) => {
+    settled += 1;
+    const total = budget
+      ? `; ${count(budget().spent)} of ${count(budget().limit)} budget tokens`
+      : '';
+    out.write(
+      `[outside-review] call ${settled} of ${planned}: ${label} (${provider.name}) ${callOutcome(reply)}${total}\n`,
+    );
+  };
+}
+
 async function sendAndReport(ctx, prepared, { runId, dir }) {
   const { values, root } = ctx;
   for (const target of [...prepared.reviewers, prepared.challenger]) {
     if (target) readApiKey(target, ctx.env);
   }
-  const run = { root, dir, env: ctx.env, usage: { input: 0, output: 0 } };
+  const run = {
+    root,
+    dir,
+    env: ctx.env,
+    usage: { input: 0, output: 0 },
+    progress: progressWriter(ctx.out, prepared.manifest.calls),
+  };
   const review = values.mode === QUICK_MODE ? reviewQuick : reviewFleet;
   const { kept, dropped, meta } = await review(ctx, run, prepared);
   const doc = {
