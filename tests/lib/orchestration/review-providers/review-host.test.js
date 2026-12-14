@@ -12,7 +12,6 @@ import test from 'node:test';
 import {
   createHostRunner,
   resolveReviewHost,
-  strictSchema,
   withReviewHost,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/review-host.js';
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
@@ -271,7 +270,7 @@ test('createHostRunner: probe and missingReason are the host’s own', () => {
   assert.equal(runner.missingReason, 'codex CLI not found on PATH');
 });
 
-test('strictSchema: every property required, no extras, a lenient optional nullable', () => {
+test('codex runs a strict schema: every property required, no extras, a lenient optional nullable', async (t) => {
   const lenient = {
     type: 'object',
     properties: {
@@ -288,7 +287,14 @@ test('strictSchema: every property required, no extras, a lenient optional nulla
     },
     required: ['verdict', 'list'],
   };
-  assert.deepEqual(strictSchema(lenient), {
+  const spawn = spawnStub({ lastMessage: '{}' });
+  const runner = createHostRunner({
+    host: 'codex',
+    spawnFn: spawn.fn,
+    tempRoot: tempRootFor(t),
+  });
+  await runner.run({ prompt: 'p', schema: lenient, access: 'none' });
+  assert.deepEqual(spawn.calls[0].schema, {
     type: 'object',
     additionalProperties: false,
     required: ['verdict', 'evidence', 'list'],

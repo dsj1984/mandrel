@@ -16,7 +16,7 @@ import { defaultProbeCodexCommand, runCodexExec } from './codex-cli.js';
 import { delegateCli } from './llm-review.js';
 import { probeClaudeCli } from './security-review.js';
 
-export const REVIEW_HOSTS = Object.freeze(['claude', 'codex']);
+const REVIEW_HOSTS = Object.freeze(['claude', 'codex']);
 
 const DEFAULT_HOST = 'claude';
 
@@ -92,7 +92,7 @@ const nullable = (type) => [...new Set([type, 'null'].flat())];
  * @param {object} schema
  * @returns {object}
  */
-export function strictSchema(schema) {
+function strictSchema(schema) {
   if (!isObject(schema)) return schema;
   const out = { ...schema };
   if (isObject(schema.items)) out.items = strictSchema(schema.items);
