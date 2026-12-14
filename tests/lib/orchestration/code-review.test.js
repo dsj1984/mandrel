@@ -10,6 +10,8 @@ import {
   readReviewHistory,
   recordOverriddenIds,
 } from '../../../.agents/scripts/lib/orchestration/review-history.js';
+import { createCodexProvider } from '../../../.agents/scripts/lib/orchestration/review-providers/codex.js';
+import { invokeCodexExec } from '../../../.agents/scripts/lib/orchestration/review-providers/codex-cli.js';
 import { findingId } from '../../../.agents/scripts/lib/orchestration/review-providers/finding-identity.js';
 import { createLlmReviewProviderForStory } from '../../../.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js';
 import { createReviewProvider } from '../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
@@ -1180,4 +1182,161 @@ test('AC-6: with no verifier a re-raise at an overlapping location counts as bef
   const second = await review(fakeAdapter([retryAt(12)]), opts);
   assert.equal(second.findings[0].verified, undefined);
   assert.equal(capOf(opts).round.persistent, 2);
+});
+
+const HOST_CRITICAL = {
+  severity: 'critical',
+  title: 'Null deref',
+  body: 'b',
+  file: 'src/a.js',
+  line: 1,
+  category: 'bug',
+  class: 'null-deref',
+  instances: null,
+  claim: null,
+};
+
+/** Which pipeline step a CLI call is, read off its prompt. */
+function stepOf(prompt = '') {
+  if (prompt.includes('every OTHER location')) return 'sweep';
+  if (prompt.includes('Decide whether it is a real bug')) return 'verify';
+  return 'review';
+}
+
+const HOST_ANSWERS = {
+  verify: {
+    verdict: 'confirmed',
+    evidence: { file: 'src/a.js', line: 1, excerpt: 'a' },
+    reason: 'still there',
+  },
+  sweep: {
+    sweeps: [{ finding: 0, locations: [{ file: 'src/b.js', line: 3 }] }],
+  },
+};
+
+/**
+ * Two review rounds through a real `llm-review` chain whose host is `host`:
+ * round one raises a CRITICAL (verified and swept), round two raises nothing,
+ * so the earlier CRITICAL is re-checked. Every CLI call, primary review
+ * included, lands in `calls` as `{ file, step }`.
+ */
+async function hostRounds(t, host, { verifierPresent = true } = {}) {
+  const tempRoot = makeTempDir('review-host-rounds-');
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const config = {
+    project: { baseBranch: 'main', paths: { tempRoot } },
+    delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
+  };
+  const calls = [];
+  const probed = [];
+  const rounds = [[HOST_CRITICAL], []];
+  const spawnFn = async (file, args, options) => {
+    const step = stepOf(options.input);
+    calls.push({ file, step });
+    const payload =
+      step === 'review' ? { findings: rounds.shift() } : HOST_ANSWERS[step];
+    if (file !== 'codex') {
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          subtype: 'success',
+          structured_output: payload,
+        }),
+        stderr: '',
+      };
+    }
+    fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(payload));
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  const delegates = {
+    createCodexFn: () =>
+      createCodexProvider({
+        probeFn: () => true,
+        invokeFn: (input) =>
+          invokeCodexExec(input, { run: spawnFn, tempRoot, cwd: tempRoot }),
+      }),
+    createCodeReviewFn: () => ({
+      runReview: async () => {
+        const result = await spawnFn('claude', [], { input: 'review' });
+        return JSON.parse(result.stdout).structured_output.findings;
+      },
+    }),
+  };
+  const run = () =>
+    runCodeReview({
+      ticketId: 6382,
+      headRef: 'story-6382',
+      baseRef: 'main',
+      provider: {},
+      changedFiles: ['src/a.js'],
+      resolveConfigFn: () => config,
+      createReviewProviderFn: (cfg, opts) =>
+        createReviewProvider(cfg, {
+          ...opts,
+          promptRegistry: {},
+          inlineRegistry: {
+            'llm-review': (o) =>
+              createLlmReviewProviderForStory({
+                ...o,
+                env: { MANDREL_HOST: host },
+                probeClaudeFn: () => probed.push('claude') > 0,
+                probeCodexFn: () => probed.push('codex') > 0,
+                ...delegates,
+              }),
+          },
+        }),
+      gitSpawnFn: (_cwd, verb) => ({
+        status: 0,
+        stdout: verb === 'diff' ? SWEPT_DIFF : '',
+        stderr: '',
+      }),
+      verifier: {
+        spawnFn,
+        probeFn: () => verifierPresent,
+        gitSpawnFn: () => ({ status: 0, stdout: 'a\nb\n', stderr: '' }),
+        platform: 'linux',
+        tempRoot,
+      },
+      upsertCommentFn: noopUpsert(),
+      deferPost: true,
+    });
+  const first = await run();
+  const second = await run();
+  return { first, second, calls, probed };
+}
+
+for (const host of ['codex', 'claude']) {
+  test(`review host ${host}: the primary review, verifier, class sweep and carried recheck all call only ${host}`, async (t) => {
+    const { first, second, calls, probed } = await hostRounds(t, host);
+    assert.deepEqual(calls, [
+      { file: host, step: 'review' },
+      { file: host, step: 'verify' },
+      { file: host, step: 'verify' },
+      { file: host, step: 'verify' },
+      { file: host, step: 'sweep' },
+      { file: host, step: 'review' },
+      { file: host, step: 'verify' },
+    ]);
+    assert.deepEqual([...new Set(probed)], [host]);
+    assert.equal(first.halted, true);
+    assert.equal(first.findings[0].verified, 'confirmed');
+    assert.ok(first.findings[0].instances.some((i) => i.swept));
+    assert.equal(second.halted, true);
+    assert.equal(second.findings[0].recheck, 'confirmed');
+  });
+}
+
+test('review host codex with its CLI missing for the verifier: CRITICALs stay blocking and claude is never called', async (t) => {
+  const { first, second, calls } = await hostRounds(t, 'codex', {
+    verifierPresent: false,
+  });
+  assert.deepEqual(calls, [
+    { file: 'codex', step: 'review' },
+    { file: 'codex', step: 'review' },
+  ]);
+  assert.equal(first.halted, true);
+  assert.equal(second.halted, true);
+  assert.equal(second.findings[0].recheck, 'errored');
+  assert.match(first.report, /codex CLI not found on PATH/);
+  assert.doesNotMatch(first.report, /claude CLI/);
 });

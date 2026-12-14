@@ -1,6 +1,7 @@
 /**
- * review-providers/critical-verifier.js — a fresh-context, read-only
- * `claude --print` check of each CRITICAL left after claim grounding. It sees
+ * review-providers/critical-verifier.js — a fresh-context, read-only check
+ * of each CRITICAL left after claim grounding, on the run's review host
+ * (`review-host.js`). It sees
  * one finding and the refs, nothing else, so it stays a bug check. Only a
  * strict-majority refutation downgrades; an error, a timeout, a missing CLI or
  * unproven evidence leaves the CRITICAL blocking and records a degradation.
@@ -16,12 +17,11 @@ import { isObject } from '../../json-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
 import { groundFindings } from './claim-grounding.js';
 import { clip } from './claude-verdict.js';
-import { runClaude } from './code-review.js';
-import { probeClaudeCli } from './security-review.js';
+import { createHostRunner, resolveReviewHost } from './review-host.js';
 
 const VERDICTS = ['confirmed', 'refuted', 'uncertain'];
 
-const VERDICT_SCHEMA_JSON = JSON.stringify({
+const VERDICT_SCHEMA = Object.freeze({
   type: 'object',
   properties: {
     verdict: { enum: VERDICTS },
@@ -38,27 +38,6 @@ const VERDICT_SCHEMA_JSON = JSON.stringify({
   },
   required: ['verdict', 'reason'],
 });
-
-/** Read-only by construction: no edit tool, Bash only for three git reads. */
-const VERIFIER_ARGS = Object.freeze([
-  '--print',
-  '--output-format',
-  'json',
-  '--json-schema',
-  VERDICT_SCHEMA_JSON,
-  '--setting-sources',
-  'user',
-  '--strict-mcp-config',
-  '--tools',
-  'Read,Grep,Glob,Bash',
-  '--allowedTools',
-  'Read',
-  'Grep',
-  'Glob',
-  'Bash(git show:*)',
-  'Bash(git grep:*)',
-  'Bash(git log:*)',
-]);
 
 const VERIFY_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_VERIFIED_CRITICALS = 10;
@@ -115,38 +94,15 @@ function buildVerifierPrompt(finding, { baseRef, headRef }) {
   );
 }
 
-function tryParseJson(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
-function verdictPayload(result) {
-  const envelope = result.status === 0 ? tryParseJson(result.stdout) : null;
-  if (!isObject(envelope) || envelope.subtype !== 'success') return null;
-  if (envelope.is_error === true) return null;
-  const payload = isObject(envelope.structured_output)
-    ? envelope.structured_output
-    : tryParseJson(String(envelope.result ?? ''));
-  return isObject(payload) && VERDICTS.includes(payload.verdict)
-    ? payload
-    : null;
-}
-
 /**
- * @param {{ status: number, stdout: string, stderr: string }} result
+ * @param {{ payload: object|null } | { error: string }} settled
  * @returns {{ verdict: string, evidence: object|null, reason: string } | { error: string }}
  */
-function parseVerifierResult(result) {
-  const payload = verdictPayload(result);
-  if (!payload) {
-    return result.status === 0
-      ? { error: 'verifier output did not parse as a verdict' }
-      : {
-          error: `claude --print exited ${result.status}: ${clip(result.stderr || result.stdout) || '<no output>'}`,
-        };
+function parseVerifierResult(settled) {
+  if ('error' in settled) return settled;
+  const { payload } = settled;
+  if (!isObject(payload) || !VERDICTS.includes(payload.verdict)) {
+    return { error: 'verifier output did not parse as a verdict' };
   }
   return {
     verdict: payload.verdict,
@@ -179,21 +135,16 @@ function evidenceExists(evidence, { headRef, cwd, gitSpawnFn }) {
  */
 async function runVoter(finding, ctx) {
   if (!ctx.cliPresent)
-    return { outcome: 'errored', reason: 'claude CLI not found on PATH' };
-  let parsed;
-  try {
-    parsed = parseVerifierResult(
-      await runClaude(VERIFIER_ARGS, {
-        cwd: ctx.cwd,
-        input: buildVerifierPrompt(finding, ctx),
-        timeout: VERIFY_TIMEOUT_MS,
-        run: ctx.spawnFn,
-        platform: ctx.platform,
-      }),
-    );
-  } catch (err) {
-    parsed = { error: clip(err?.message ?? err) };
-  }
+    return { outcome: 'errored', reason: ctx.runner.missingReason };
+  const parsed = parseVerifierResult(
+    await ctx.runner.run({
+      prompt: buildVerifierPrompt(finding, ctx),
+      schema: VERDICT_SCHEMA,
+      access: 'repo-read',
+      cwd: ctx.cwd,
+      timeout: VERIFY_TIMEOUT_MS,
+    }),
+  );
   if ('error' in parsed) return { outcome: 'errored', reason: parsed.error };
   if (parsed.verdict === 'confirmed' && !evidenceExists(parsed.evidence, ctx)) {
     return {
@@ -266,15 +217,22 @@ function boundDegradation(skipped) {
   ];
 }
 
+/** Probes and invokes only `args.host`'s CLI. */
 function voterContext(args) {
+  const runner = createHostRunner({
+    host: args.host,
+    spawnFn: args.spawnFn,
+    probeFn: args.probeFn,
+    platform: args.platform,
+    tempRoot: args.tempRoot,
+  });
   return {
     baseRef: args.baseRef,
     headRef: args.headRef,
     cwd: args.cwd ?? PROJECT_ROOT,
-    spawnFn: args.spawnFn,
-    platform: args.platform ?? process.platform,
     gitSpawnFn: args.gitSpawnFn ?? gitSpawn,
-    cliPresent: (args.probeFn ?? probeClaudeCli)(),
+    runner,
+    cliPresent: runner.probe(),
   };
 }
 
@@ -284,8 +242,8 @@ function voterContext(args) {
  *
  * @param {{
  *   findings: Finding[], baseRef: string, headRef: string,
- *   depth?: 'light'|'standard'|'deep', cwd?: string,
- *   spawnFn?: Function, probeFn?: () => boolean,
+ *   depth?: 'light'|'standard'|'deep', cwd?: string, host: string,
+ *   spawnFn?: Function, probeFn?: () => boolean, tempRoot?: string,
  *   gitSpawnFn?: typeof gitSpawn, platform?: string,
  *   logger?: { info?: Function },
  * }} args
@@ -334,11 +292,12 @@ export const hasVerifier = (opts) =>
 /**
  * Re-check earlier CRITICALs at the current head: one call each whatever the
  * depth, the same pool and cap as `verifyCriticals`; an errored call is retried
- * once. Each result is the voter outcome; past the cap or with no verifier the
- * outcome is `skipped`.
+ * once on the same host. Each result is the voter outcome; past the cap or
+ * with no verifier the outcome is `skipped`.
  *
  * @param {{ findings: Finding[], reviewInput: { baseRef: string,
- *   headRef: string }, opts: object }} args
+ *   headRef: string }, opts: object }} args - runs on
+ *   {@link resolveReviewHost}`(opts)`.
  * @returns {Promise<{ results: { outcome: string, reason: string }[],
  *   degradations: GateDegradation[], verification: VerificationSummary }>}
  */
@@ -359,6 +318,7 @@ export async function recheckCriticals({ findings, reviewInput, opts }) {
     cwd: opts.cwd,
     gitSpawnFn: opts.gitSpawnFn,
     ...opts.verifier,
+    host: resolveReviewHost(opts),
   });
   const votes = await runPooled(
     checked.map((f) => () => runRecheckVoter(f, ctx)),
@@ -386,7 +346,8 @@ export async function recheckCriticals({ findings, reviewInput, opts }) {
  *
  * @param {{ findings: Finding[], reviewInput: { baseRef: string,
  *   headRef: string, depth?: string }, opts: object,
- *   degradations: GateDegradation[] }} args
+ *   degradations: GateDegradation[] }} args - runs on
+ *   {@link resolveReviewHost}`(opts)`.
  */
 export async function vetFindings({
   findings,
@@ -413,6 +374,7 @@ export async function vetFindings({
     gitSpawnFn: opts.gitSpawnFn,
     logger: opts.logger,
     ...opts.verifier,
+    host: resolveReviewHost(opts),
   });
   return {
     findings: verified.findings,

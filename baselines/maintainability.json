@@ -2020,7 +2020,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/class-sweep.js",
-      "mi": 101.29
+      "mi": 103.135
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js",
@@ -2032,7 +2032,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/codex-cli.js",
-      "mi": 87.641
+      "mi": 89.679
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/codex.js",
@@ -2040,7 +2040,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/critical-verifier.js",
-      "mi": 99.844
+      "mi": 100.352
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/degraded-gates.js",
@@ -2093,6 +2093,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-guidance.js",
       "mi": 105.864
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/review-host.js",
+      "mi": 100.678
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",

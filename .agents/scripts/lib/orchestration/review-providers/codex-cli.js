@@ -139,30 +139,31 @@ function readIfPresent(file) {
 }
 
 /**
- * Run one `codex exec` review in a per-run directory under the project
- * tempRoot (removed afterwards). The prompt rides stdin; the last-message
- * file becomes `stdout`.
+ * Run one schema-constrained `codex exec` in a per-run directory under the
+ * project tempRoot (removed afterwards): read-only sandbox, ephemeral, the
+ * prompt on stdin. The last-message file becomes `stdout`.
  *
- * @param {{ baseRef: string, headRef: string, depth?: ReviewDepth,
- *   exhaustive?: boolean, guidance?: string|null }} args
- * @param {{ run?: Function, tempRoot?: string, cwd?: string }} [deps]
+ * @param {{ prompt: string, schema: object, cwd?: string,
+ *   extraArgs?: string[], timeout?: number }} call
+ * @param {{ run?: Function, tempRoot?: string }} [deps]
  * @returns {Promise<InvokeResult>}
  */
-export async function invokeCodexExec(args, deps = {}) {
+export async function runCodexExec(call, deps = {}) {
   const tempRoot = deps.tempRoot ?? resolvedTempRoot(resolveConfig());
   fs.mkdirSync(tempRoot, { recursive: true });
-  const runDir = fs.mkdtempSync(path.join(tempRoot, 'codex-review-'));
+  const runDir = fs.mkdtempSync(path.join(tempRoot, 'codex-exec-'));
   try {
-    const schemaPath = path.join(runDir, 'findings.schema.json');
+    const schemaPath = path.join(runDir, 'output.schema.json');
     const lastMessagePath = path.join(runDir, 'last-message.json');
-    fs.writeFileSync(schemaPath, JSON.stringify(FINDINGS_SCHEMA));
+    fs.writeFileSync(schemaPath, JSON.stringify(call.schema));
     const execArgs = ['exec', '--sandbox', 'read-only', '--ephemeral'];
+    execArgs.push(...(call.extraArgs ?? []));
     execArgs.push('--output-schema', schemaPath, '-o', lastMessagePath, '-');
     const result = await spawnCaptureAsync('codex', execArgs, {
-      cwd: deps.cwd ?? resolveAgentrcRoot(),
-      input: buildReviewPrompt(args),
+      cwd: call.cwd ?? resolveAgentrcRoot(),
+      input: call.prompt,
       shell: IS_WINDOWS,
-      timeout: INVOKE_TIMEOUT_MS,
+      timeout: call.timeout ?? INVOKE_TIMEOUT_MS,
       ...(deps.run ? { run: deps.run } : {}),
     });
     if (result.status !== 0) return result;
@@ -178,4 +179,23 @@ export async function invokeCodexExec(args, deps = {}) {
   } finally {
     fs.rmSync(runDir, { recursive: true, force: true });
   }
+}
+
+/**
+ * Run one `codex exec` review.
+ *
+ * @param {{ baseRef: string, headRef: string, depth?: ReviewDepth,
+ *   exhaustive?: boolean, guidance?: string|null }} args
+ * @param {{ run?: Function, tempRoot?: string, cwd?: string }} [deps]
+ * @returns {Promise<InvokeResult>}
+ */
+export function invokeCodexExec(args, deps = {}) {
+  return runCodexExec(
+    {
+      prompt: buildReviewPrompt(args),
+      schema: FINDINGS_SCHEMA,
+      cwd: deps.cwd,
+    },
+    deps,
+  );
 }

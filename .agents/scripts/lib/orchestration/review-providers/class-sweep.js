@@ -8,24 +8,22 @@
  * `BUG_CLASS_RULE` already asks the reviewer for every instance; one pass
  * does not reliably list them, hence a second. The sweep only adds: it never
  * changes a severity or removes an instance, and a call that errors leaves
- * its findings as they were and records a degradation.
+ * its findings as they were and records a degradation. It runs on the run's
+ * review host (`review-host.js`), never the other CLI.
  *
  * @typedef {import('./types.js').Finding} Finding
  * @typedef {import('./degraded-gates.js').GateDegradation} GateDegradation
  */
 
-import os from 'node:os';
-
 import { gitSpawn } from '../../git-utils.js';
 import { isObject } from '../../json-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
-import { clip } from './claude-verdict.js';
-import { diffChunks, runClaude } from './code-review.js';
+import { diffChunks } from './code-review.js';
 import { hasVerifier, MAX_IN_FLIGHT, runPooled } from './critical-verifier.js';
 import { canonicalClass, checkerBackedFamilies } from './finding-families.js';
 import { findingId, findingInstances } from './finding-identity.js';
 import { readDiff } from './generated-diff.js';
-import { probeClaudeCli } from './security-review.js';
+import { createHostRunner, resolveReviewHost } from './review-host.js';
 
 /** Distinct classes swept per run, in finding order. */
 const MAX_SWEPT_CLASSES = 3;
@@ -42,7 +40,7 @@ const LOCATION = {
   properties: { file: { type: 'string' }, line: { type: 'integer' } },
   required: ['file'],
 };
-const SWEEP_SCHEMA_JSON = JSON.stringify({
+const SWEEP_SCHEMA = Object.freeze({
   type: 'object',
   properties: {
     sweeps: {
@@ -59,20 +57,6 @@ const SWEEP_SCHEMA_JSON = JSON.stringify({
   },
   required: ['sweeps'],
 });
-
-/** No tools: the diff in the prompt is all it reads. */
-const SWEEP_ARGS = Object.freeze([
-  '--print',
-  '--output-format',
-  'json',
-  '--json-schema',
-  SWEEP_SCHEMA_JSON,
-  '--setting-sources',
-  'user',
-  '--strict-mcp-config',
-  '--tools',
-  '',
-]);
 
 const blocking = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
@@ -123,58 +107,31 @@ const defectOf = (f, index) => ({
   instances: findingInstances(f),
 });
 
-function tryParseJson(text) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 /** @returns {{ sweeps: object[] } | { error: string }} */
-function parseSweep(result) {
-  const envelope = result.status === 0 ? tryParseJson(result.stdout) : null;
-  const ok =
-    isObject(envelope) &&
-    envelope.subtype === 'success' &&
-    envelope.is_error !== true;
-  const payload = ok
-    ? isObject(envelope.structured_output)
-      ? envelope.structured_output
-      : tryParseJson(String(envelope.result ?? ''))
-    : null;
-  if (isObject(payload) && Array.isArray(payload.sweeps)) {
-    return { sweeps: payload.sweeps };
-  }
-  return result.status === 0
-    ? { error: 'sweep output did not parse' }
-    : {
-        error: `claude --print exited ${result.status}: ${clip(result.stderr || result.stdout) || '<no output>'}`,
-      };
+function parseSweep(settled) {
+  if ('error' in settled) return settled;
+  return isObject(settled.payload) && Array.isArray(settled.payload.sweeps)
+    ? { sweeps: settled.payload.sweeps }
+    : { error: 'sweep output did not parse' };
 }
 
-/** One sweep call; never throws. */
-async function runSweep(prompt, ctx) {
-  try {
-    return parseSweep(
-      await runClaude(SWEEP_ARGS, {
-        cwd: os.tmpdir(),
-        input: prompt,
-        timeout: SWEEP_TIMEOUT_MS,
-        run: ctx.spawnFn,
-        platform: ctx.platform,
-      }),
-    );
-  } catch (err) {
-    return { error: clip(err?.message ?? err) };
-  }
+/** One sweep call: no tools, the diff in the prompt is all it reads. */
+async function runSweep(prompt, runner) {
+  return parseSweep(
+    await runner.run({
+      prompt,
+      schema: SWEEP_SCHEMA,
+      access: 'none',
+      timeout: SWEEP_TIMEOUT_MS,
+    }),
+  );
 }
 
 const isLocation = (l) =>
   isObject(l) &&
   typeof l.file === 'string' &&
   l.file.length > 0 &&
-  (l.line === undefined || Number.isInteger(l.line));
+  (l.line == null || Number.isInteger(l.line));
 
 /** @param {{ file: string, line?: number }} i */
 const locationKey = (i) => `${i.file}:${i.line ?? ''}`;
@@ -220,7 +177,7 @@ function sweepDiff(reviewInput, opts) {
  *
  * @param {{ findings: Finding[], reviewInput: { baseRef: string,
  *   headRef: string, maxChunkChars?: number }, opts: object,
- *   config?: object }} args
+ *   config?: object }} args - runs on {@link resolveReviewHost}`(opts)`.
  * @returns {Promise<{ findings: Finding[], degradations: GateDegradation[] }>}
  */
 export async function sweepClasses({ findings, reviewInput, opts, config }) {
@@ -228,13 +185,16 @@ export async function sweepClasses({ findings, reviewInput, opts, config }) {
   if (!hasVerifier(opts)) return none;
   const targets = sweepTargets(findings, checkerBackedFamilies(config));
   if (targets.length === 0) return none;
-  const seams = opts.verifier ?? {};
+  const runner = createHostRunner({
+    ...opts.verifier,
+    host: resolveReviewHost(opts),
+  });
   const named = titles(findings, targets);
-  if (!(seams.probeFn ?? probeClaudeCli)()) {
+  if (!runner.probe()) {
     return {
       findings,
       degradations: [
-        degradation(`${named} not swept: claude CLI not found on PATH`),
+        degradation(`${named} not swept: ${runner.missingReason}`),
       ],
     };
   }
@@ -247,17 +207,13 @@ export async function sweepClasses({ findings, reviewInput, opts, config }) {
   }
   const chunks = diff.chunks.filter((c) => c.trim().length > 0);
   const defects = targets.map((i) => defectOf(findings[i], i));
-  const ctx = {
-    spawnFn: seams.spawnFn,
-    platform: seams.platform ?? process.platform,
-  };
   const results = await runPooled(
     chunks.map((chunk, n) => () => {
       const slice =
         chunks.length > 1 ? `chunk ${n + 1} of ${chunks.length}` : '';
       return runSweep(
         buildSweepPrompt(defects, chunk, reviewInput, slice),
-        ctx,
+        runner,
       );
     }),
     MAX_IN_FLIGHT,
