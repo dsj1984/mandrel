@@ -15,6 +15,26 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.144.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.143.0...mandrel-v2.144.0) (2026-12-14)
+
+
+### Added
+
+* keep critical verification and class sweeps on the selected review host ([#6382](https://github.com/dsj1984/mandrel/issues/6382)) ([#6383](https://github.com/dsj1984/mandrel/issues/6383)) ([c699f15](https://github.com/dsj1984/mandrel/commit/c699f151a97c87fbf851f24d8b7cd976b921100d))
+* outside-model review: full-codebase partitions and a multi-model fleet ([#6365](https://github.com/dsj1984/mandrel/issues/6365)) ([#6372](https://github.com/dsj1984/mandrel/issues/6372)) ([3933aa7](https://github.com/dsj1984/mandrel/commit/3933aa796cdd7fdfaa31df1d87443aa1faa6d43c))
+* outside-model review: interactive wizard and typed credentials ([#6364](https://github.com/dsj1984/mandrel/issues/6364)) ([#6370](https://github.com/dsj1984/mandrel/issues/6370)) ([e1b2e18](https://github.com/dsj1984/mandrel/commit/e1b2e185969661b1a3fff62164a7565ed1a33087))
+* outside-model review: one-model pipeline that writes an audit report ([#6363](https://github.com/dsj1984/mandrel/issues/6363)) ([#6368](https://github.com/dsj1984/mandrel/issues/6368)) ([73ba24d](https://github.com/dsj1984/mandrel/commit/73ba24d15addd7ba4449b0bf5d71aa29823b89ee))
+* outside-model review: wizard starts a fleet, grounding copies only schema fields ([#6373](https://github.com/dsj1984/mandrel/issues/6373)) ([#6374](https://github.com/dsj1984/mandrel/issues/6374)) ([fe77496](https://github.com/dsj1984/mandrel/commit/fe77496e96738f072b0944a749ecf71a702bfcdd))
+* outside-review wizard: make every answer a validated pick where possibl… ([#6377](https://github.com/dsj1984/mandrel/issues/6377)) ([#6378](https://github.com/dsj1984/mandrel/issues/6378)) ([4908709](https://github.com/dsj1984/mandrel/commit/4908709493f0c6c03c906edc3c2c9bf7608b7bb6))
+* outside-review wizard: run the secret scan right after the scope and ex… ([#6375](https://github.com/dsj1984/mandrel/issues/6375)) ([#6376](https://github.com/dsj1984/mandrel/issues/6376)) ([8496ed3](https://github.com/dsj1984/mandrel/commit/8496ed36f4d480a3c70e5b52ab6c374f90fb3ca4))
+* outside-review: print one progress line as each provider call completes… ([#6379](https://github.com/dsj1984/mandrel/issues/6379)) ([#6380](https://github.com/dsj1984/mandrel/issues/6380)) ([fb763f3](https://github.com/dsj1984/mandrel/commit/fb763f3c0d2f5941e2b907506f1ab3b419275c82))
+* **workflows:** add /review-outside for host-asked outside-model review (refs [#6366](https://github.com/dsj1984/mandrel/issues/6366)) ([#6371](https://github.com/dsj1984/mandrel/issues/6371)) ([d1b0617](https://github.com/dsj1984/mandrel/commit/d1b06177a34c44724006efe6b77b0760f87d53ea))
+
+
+### Reverted
+
+* remove the outside-model review utility and /review-outside ([#6381](https://github.com/dsj1984/mandrel/issues/6381)) ([a369389](https://github.com/dsj1984/mandrel/commit/a3693891f43b2265686b18eee3d9491a0cbc203f))
+
 ## [2.143.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.142.0...mandrel-v2.143.0) (2026-12-12)
 
 
