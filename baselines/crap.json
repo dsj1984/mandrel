@@ -7184,7 +7184,6 @@
       "sweepClasses": 5,
       "sweepDiff": 2,
       "sweepTargets": 1,
-      "tryParseJson": 1,
       "withSwept": 4
     },
     ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js": {
@@ -7321,8 +7320,6 @@
       "runRecheckVoter": 2,
       "runVoter": 5,
       "settleFinding": 2,
-      "tryParseJson": 1,
-      "verdictPayload": 8,
       "verifyCriticals": 3.0001214771622933,
       "vetFindings": 2,
       "voteDegradations": 1,
