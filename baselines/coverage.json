@@ -3165,6 +3165,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/review-host.js",
+      "lines": 100,
+      "branches": 84.85,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
       "lines": 96.54,
       "branches": 92.86,

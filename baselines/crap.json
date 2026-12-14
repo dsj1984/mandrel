@@ -5688,6 +5688,7 @@
       "applyHistory": 2,
       "applySkipPaths": 3,
       "buildReviewInput": 3,
+      "buildReviewProvider": 1,
       "carryForward": 3,
       "earlierSection": 1,
       "executeReviewPipeline": 3.000671818049278,
@@ -7281,7 +7282,8 @@
       "buildReviewPrompt": 1,
       "defaultProbeCodexCommand": 2,
       "invokeCodexExec": 4,
-      "readIfPresent": 1
+      "readIfPresent": 1,
+      "runCodexExec": 4
     },
     ".agents/scripts/lib/orchestration/review-providers/codex.js": {
       "buildCodexUnavailableError": 1,
@@ -7512,6 +7514,23 @@
     ".agents/scripts/lib/orchestration/review-providers/review-guidance.js": {
       "loadReviewGuidance": 3,
       "renderGuidanceBlock": 3
+    },
+    ".agents/scripts/lib/orchestration/review-providers/review-host.js": {
+      "<anon createHostRunner/probe()#0>": 1,
+      "<anon exitError(runs,result)#0>": 3,
+      "<anon nullable(type)#0>": 1,
+      "<anon resolveReviewHost/find(h)#0>": 1,
+      "<anon strictSchema/map(key,prop)#0>": 3,
+      "<anon withReviewHost(opts,reviewProvider)#0>": 1,
+      "callClaude": 2,
+      "callCodex": 3,
+      "chainHost": 3,
+      "claudePayload": 6,
+      "codexPayload": 2,
+      "createHostRunner": 3,
+      "resolveReviewHost": 1,
+      "strictSchema": 4,
+      "tryParseJson": 1
     },
     ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js": {
       "<anon buildGate/()#0>": 1,
