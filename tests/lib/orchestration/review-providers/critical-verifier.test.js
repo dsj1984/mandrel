@@ -4,12 +4,14 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
 import {
   recheckCriticals,
   vetFindings,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/critical-verifier.js';
+import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
 const MAX_VERIFIED_CRITICALS = 10;
 
@@ -368,4 +370,129 @@ test('a CRITICAL kept blocking records whether any vote confirmed it at this hea
   }
   const refuted = await run([critical('Bug')], [envelope(REFUTED)]);
   assert.equal(refuted.findings[0].verified, undefined);
+});
+
+/** A codex spawn stub: each call writes the next payload to its `-o` file. */
+function codexStub(payloads) {
+  const calls = [];
+  const fn = async (file, args, options) => {
+    const schemaPath = args[args.indexOf('--output-schema') + 1];
+    calls.push({
+      file,
+      args,
+      options,
+      schema: JSON.parse(fs.readFileSync(schemaPath, 'utf8')),
+    });
+    const payload = payloads[Math.min(calls.length - 1, payloads.length - 1)];
+    if (payload === null) return { status: 1, stdout: '', stderr: 'quota' };
+    fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(payload));
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  return { fn, calls };
+}
+
+function codexSeams(t, stub, extra = {}) {
+  const tempRoot = makeTempDir('verifier-codex-');
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  return {
+    host: 'codex',
+    spawnFn: stub.fn,
+    probeFn: () => true,
+    tempRoot,
+    ...extra,
+  };
+}
+
+const CODEX_CONFIRMED = { ...CONFIRMED, evidence: { ...CONFIRMED.evidence } };
+
+test('codex host: the verifier runs codex exec read-only against the repo with a strict verdict schema, never claude', async (t) => {
+  const stub = codexStub([CODEX_CONFIRMED]);
+  const out = await vetFindings({
+    findings: [critical('Bug')],
+    reviewInput: { baseRef: 'origin/main', headRef: 'HEAD1' },
+    opts: { cwd: '/repo', gitSpawnFn, verifier: codexSeams(t, stub) },
+    degradations: [],
+  });
+  assert.equal(out.findings[0].verified, 'confirmed');
+  assert.deepEqual(
+    stub.calls.map((c) => c.file),
+    ['codex'],
+  );
+  const [call] = stub.calls;
+  assert.equal(call.args[call.args.indexOf('--sandbox') + 1], 'read-only');
+  assert.equal(call.options.cwd, '/repo');
+  assert.ok(!call.args.includes('--skip-git-repo-check'));
+  assert.equal(call.schema.additionalProperties, false);
+  assert.deepEqual(call.schema.required, ['verdict', 'evidence', 'reason']);
+  assert.deepEqual(call.schema.properties.evidence.required, [
+    'file',
+    'line',
+    'excerpt',
+  ]);
+  assert.match(call.options.input, /git show HEAD1:<path>/);
+});
+
+test('codex host: a confirmation with evidence absent at head stays blocking as unproven', async (t) => {
+  const stub = codexStub([
+    { ...CONFIRMED, evidence: { file: 'src/a.js', line: 99, excerpt: null } },
+  ]);
+  const out = await vetFindings({
+    findings: [critical('Bug')],
+    reviewInput: { baseRef: 'origin/main', headRef: 'HEAD1' },
+    opts: { cwd: '/repo', gitSpawnFn, verifier: codexSeams(t, stub) },
+    degradations: [],
+  });
+  assert.equal(out.findings[0].severity, 'critical');
+  assert.equal(out.verification.uncertain, 1);
+  assert.match(out.degradations[0].reason, /evidence not found at head/);
+});
+
+test('codex host: a missing codex CLI keeps every CRITICAL blocking and spawns nothing', async (t) => {
+  const stub = codexStub([REFUTED]);
+  const verifier = codexSeams(t, stub, { probeFn: () => false });
+  const reviewInput = { baseRef: 'origin/main', headRef: 'HEAD1' };
+  const vetted = await vetFindings({
+    findings: [critical('Bug')],
+    reviewInput,
+    opts: { cwd: '/repo', gitSpawnFn, verifier },
+    degradations: [],
+  });
+  assert.equal(vetted.findings[0].severity, 'critical');
+  assert.match(vetted.degradations[0].reason, /codex CLI not found on PATH/);
+  const rechecked = await recheckCriticals({
+    findings: [critical('Bug')],
+    reviewInput,
+    opts: { cwd: '/repo', gitSpawnFn, verifier },
+  });
+  assert.equal(rechecked.results[0].outcome, 'errored');
+  assert.match(rechecked.degradations[0].reason, /codex CLI not found on PATH/);
+  assert.equal(stub.calls.length, 0);
+});
+
+test('codex host: an errored recheck retries once on codex, never on claude', async (t) => {
+  const stub = codexStub([null, REFUTED]);
+  const out = await recheckCriticals({
+    findings: [critical('Bug')],
+    reviewInput: { baseRef: 'origin/main', headRef: 'HEAD1' },
+    opts: { cwd: '/repo', gitSpawnFn, verifier: codexSeams(t, stub) },
+  });
+  assert.equal(out.results[0].outcome, 'refuted');
+  assert.deepEqual(
+    stub.calls.map((c) => c.file),
+    ['codex', 'codex'],
+  );
+});
+
+test('an opts.reviewHost pinned by the pipeline picks the verifier host', async (t) => {
+  const stub = codexStub([REFUTED]);
+  const { host, ...seams } = codexSeams(t, stub);
+  await recheckCriticals({
+    findings: [critical('Bug')],
+    reviewInput: { baseRef: 'origin/main', headRef: 'HEAD1' },
+    opts: { cwd: '/repo', gitSpawnFn, reviewHost: host, verifier: seams },
+  });
+  assert.deepEqual(
+    stub.calls.map((c) => c.file),
+    ['codex'],
+  );
 });

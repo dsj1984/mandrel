@@ -505,7 +505,10 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   a CRITICAL that is still there costs no other step. A CRITICAL still
   blocking after verification gets one class sweep: every other location of
   the same defect joins its `instances`, so one fix commit covers the class
-  (at most three classes a run, never a checker-backed family).
+  (at most three classes a run, never a checker-backed family). The
+  verifier, the sweep and the re-check of an earlier CRITICAL run on the
+  primary review's CLI, never the other one: a missing CLI leaves the
+  CRITICAL blocking.
 - **A review `error` never blocks** — close computes the review itself.
 - **`blocked` with cause `review-cap`** fires on one of three triggers,
   `cap` being `delivery.acceptanceEval.maxRounds`: one CRITICAL survived

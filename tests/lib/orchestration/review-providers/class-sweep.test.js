@@ -4,9 +4,12 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import test from 'node:test';
 
 import { sweepClasses } from '../../../../.agents/scripts/lib/orchestration/review-providers/class-sweep.js';
+import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
 const DIFF =
   'diff --git a/src/a.js b/src/a.js\n--- a/src/a.js\n+++ b/src/a.js\n@@ -1 +1 @@\n-a\n+b\n';
@@ -238,4 +241,78 @@ test('AC-3: a review with an injected provider and no verifier seam gets no swee
   });
   assert.equal(out.calls.length, 0);
   assert.deepEqual(out.degradations, []);
+});
+
+/** A codex spawn stub writing `payload` to each call's `-o` file. */
+function codexStub(payload) {
+  const calls = [];
+  const fn = async (file, args, options) => {
+    const schemaPath = args[args.indexOf('--output-schema') + 1];
+    calls.push({
+      file,
+      args,
+      options,
+      schema: JSON.parse(fs.readFileSync(schemaPath, 'utf8')),
+    });
+    fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(payload));
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  return { fn, calls };
+}
+
+function codexSweep(t, stub, probeFn = () => true) {
+  const tempRoot = makeTempDir('sweep-codex-');
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  return sweepClasses({
+    findings: [critical('Null deref')],
+    reviewInput: { baseRef: 'origin/main', headRef: 'HEAD1' },
+    opts: {
+      cwd: '/repo',
+      gitSpawnFn,
+      reviewHost: 'codex',
+      verifier: { spawnFn: stub.fn, probeFn, tempRoot },
+    },
+  });
+}
+
+test('codex host: the sweep runs codex exec outside the repo with a strict schema, never claude', async (t) => {
+  const stub = codexStub({
+    sweeps: [
+      {
+        finding: 0,
+        locations: [
+          { file: 'src/b.js', line: 7 },
+          { file: 'src/c.js', line: null },
+        ],
+      },
+    ],
+  });
+  const out = await codexSweep(t, stub);
+  assert.deepEqual(
+    stub.calls.map((c) => c.file),
+    ['codex'],
+  );
+  const [call] = stub.calls;
+  assert.ok(call.args.includes('--skip-git-repo-check'));
+  assert.equal(call.args[call.args.indexOf('--sandbox') + 1], 'read-only');
+  assert.equal(call.options.cwd, os.tmpdir());
+  const location =
+    call.schema.properties.sweeps.items.properties.locations.items;
+  assert.equal(location.additionalProperties, false);
+  assert.deepEqual(location.required, ['file', 'line']);
+  assert.deepEqual(
+    out.findings[0].instances.filter((i) => i.swept),
+    [
+      { file: 'src/b.js', line: 7, swept: true },
+      { file: 'src/c.js', swept: true },
+    ],
+  );
+});
+
+test('codex host: a missing codex CLI sweeps nothing, spawns nothing, and names codex', async (t) => {
+  const stub = codexStub({ sweeps: [] });
+  const out = await codexSweep(t, stub, () => false);
+  assert.equal(stub.calls.length, 0);
+  assert.equal(out.findings[0].instances, undefined);
+  assert.match(out.degradations[0].reason, /codex CLI not found on PATH/);
 });
