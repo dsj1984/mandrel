@@ -47,6 +47,7 @@ import {
   renderFindings,
 } from './review-providers/findings-renderer.js';
 import { loadReviewGuidance } from './review-providers/review-guidance.js';
+import { withReviewHost } from './review-providers/review-host.js';
 import { createReviewProvider } from './review-providers/review-provider-factory.js';
 import { upsertStructuredComment } from './ticketing.js';
 
@@ -125,7 +126,7 @@ function resolveStoryScope(opts, config) {
  *   createReviewProviderFn?: typeof createReviewProvider,
  *   upsertCommentFn?: typeof upsertStructuredComment,
  *   renderFindingsFn?: typeof renderFindings,
- *   verifier?: { spawnFn?: Function, probeFn?: Function, gitSpawnFn?: Function },
+ *   verifier?: { host?: 'claude'|'codex', spawnFn?: Function, probeFn?: Function, gitSpawnFn?: Function, platform?: string, tempRoot?: string },
  *   historyDeps?: { config?: object, fsImpl?: object },
  *   deferPost?: boolean,
  * }} opts
@@ -529,25 +530,36 @@ function storyChainOpts(storyId, config, logger) {
   return { providerOpts: { 'llm-review': { storyId, config, logger } } };
 }
 
+/** The injected review provider, else the configured chain. */
+function buildReviewProvider(opts, { codeReviewConfig, config, ticketId }) {
+  const { createReviewProviderFn = createReviewProvider, logger } = opts;
+  return (
+    opts.reviewProvider ??
+    createReviewProviderFn(
+      codeReviewConfig,
+      storyChainOpts(ticketId, config, logger),
+    )
+  );
+}
+
 async function executeReviewPipeline({ opts, config, envelope }) {
   const {
     provider,
     logger,
-    reviewProvider: injectedReviewProvider,
-    createReviewProviderFn = createReviewProvider,
     upsertCommentFn = upsertStructuredComment,
     renderFindingsFn = renderFindings,
   } = opts;
   const { scope, ticketId, baseRef, headRef, commentTargetId } = envelope;
 
   const codeReviewConfig = config?.delivery?.codeReview ?? null;
-  const reviewProvider =
-    injectedReviewProvider ??
-    createReviewProviderFn(
-      codeReviewConfig,
-      storyChainOpts(ticketId, config, logger),
-    );
+  const reviewProvider = buildReviewProvider(opts, {
+    codeReviewConfig,
+    config,
+    ticketId,
+  });
   const providerName = resolveProviderName(codeReviewConfig, reviewProvider);
+  // One host for the verifier, the sweep and the recheck.
+  opts = withReviewHost(opts, reviewProvider);
 
   logger?.info?.(
     `[code-review] Running ${providerName} adapter for Story #${ticketId} (${baseRef}...${headRef})...`,
