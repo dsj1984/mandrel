@@ -15,6 +15,15 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.145.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.144.0...mandrel-v2.145.0) (2026-12-17)
+
+
+### Added
+
+* a baseline-refresh acknowledgment survives a squash merge ([#6386](https://github.com/dsj1984/mandrel/issues/6386)) ([#6390](https://github.com/dsj1984/mandrel/issues/6390)) ([76e9dc8](https://github.com/dsj1984/mandrel/commit/76e9dc88e26b9705ad855469a5cd2da30074b070))
+* comment-citation checker reads .sql, .feature, .astro and .css comments ([#6385](https://github.com/dsj1984/mandrel/issues/6385)) ([#6391](https://github.com/dsj1984/mandrel/issues/6391)) ([8624a74](https://github.com/dsj1984/mandrel/commit/8624a7435a17d19958ee1f9995f37cbc66669ca8))
+* run a consumer command when a Story enters agent::blocked ([#6384](https://github.com/dsj1984/mandrel/issues/6384)) ([#6388](https://github.com/dsj1984/mandrel/issues/6388)) ([13ca2ae](https://github.com/dsj1984/mandrel/commit/13ca2aeb82beaaeccbfc2df520dff28ee8b96303))
+
 ## [2.144.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.143.0...mandrel-v2.144.0) (2026-12-14)
 
 
