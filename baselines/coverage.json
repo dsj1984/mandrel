@@ -861,6 +861,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/baselines/refresh-line.js",
+      "lines": 100,
+      "branches": 90,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/baselines/refresh-service.js",
       "lines": 98.16,
       "branches": 80.28,
@@ -3373,6 +3379,12 @@
       "lines": 99.51,
       "branches": 94.53,
       "functions": 90.63
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pr-body-sync.js",
+      "lines": 100,
+      "branches": 81.82,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pr-body-trailers.js",

@@ -18,6 +18,15 @@ export const DEFAULT_BASELINE_PATHS = Object.freeze({
   duplication: 'baselines/duplication.json',
 });
 
+/** A gate's configured `baselinePath`, else the kind's default, else `null`. */
+export function resolveBaselinePath(kind, gateBlock) {
+  const configured =
+    typeof gateBlock?.baselinePath === 'string' && gateBlock.baselinePath.length
+      ? gateBlock.baselinePath
+      : null;
+  return configured ?? DEFAULT_BASELINE_PATHS[kind] ?? null;
+}
+
 export const HELP_TEXT = `Usage: check-baselines.js [--config <path>] [--gate <kind>[,<kind>]] [--format json|text] [--no-friction] [--story <id>] [--epic <id>]
 
 Unified baseline dispatcher. Per-kind pipeline (schema → floor → tolerance →
@@ -41,6 +50,14 @@ Env vars:
                          diff touches that kind's baseline file. One-shot by
                          construction — once merged the refreshed baseline is
                          the new base and the tag leaves the range.
+
+                         A commit whose message body holds a line-anchored
+                         'Baseline-refresh: <kind>[, <kind>]' line also
+                         acknowledges the kinds it names. Close writes that
+                         line into the PR body, so a squash commit built from
+                         the body (GitHub's PR_BODY squash message) keeps the
+                         acknowledgment. With COMMIT_MESSAGES or blank squash
+                         messages, put the tag in the PR title instead.
 
                          Use these when replacing a diff-scope baseline with a
                          full-scope measurement: the resulting row deltas are

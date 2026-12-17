@@ -10,6 +10,8 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { COVERAGE_DEFERRED_REASONS } from '../../../../coverage-deferral.js';
 import { makeTempDir } from '../../../../test-temp.js';
@@ -19,13 +21,15 @@ import { liftTrailers } from '../pr-body-trailers.js';
 const NUL = String.fromCharCode(0);
 
 /**
- * A `gitSpawn` stand-in replaying `messages` for the full read and
- * `ownMessages` for the `--first-parent` own-commit read.
+ * A `gitSpawn` stand-in replaying `messages` for the full read,
+ * `ownMessages` for the `--first-parent` own-commit read, and nothing for the
+ * `--name-only` baseline-refresh read.
  */
 function gitLog(messages, ownMessages = messages) {
   const calls = [];
   const fn = (cwd, ...args) => {
     calls.push({ cwd, args });
+    if (args.includes('--name-only')) return { status: 0, stdout: '' };
     const replay = args.includes('--first-parent') ? ownMessages : messages;
     return { status: 0, stdout: replay.map((m) => `${m}${NUL}\n`).join('') };
   };
@@ -286,6 +290,19 @@ test('the branch read is oldest-first over the base..head range', () => {
         '--format=%B%x00',
         'main..story-1',
       ],
+      [
+        'log',
+        '--format=%x00%s',
+        '--name-only',
+        'main..story-1',
+        '--',
+        'baselines/coverage.json',
+        'baselines/crap.json',
+        'baselines/maintainability.json',
+        'baselines/mutation.json',
+        'baselines/bundle-size.json',
+        'baselines/duplication.json',
+      ],
     ],
   );
   // Same hidden rank and same count → the oldest commit's type wins.
@@ -382,4 +399,85 @@ test('a real --no-ff merge carries its trailer into the body and leaves the type
   });
   assert.equal(title, 'style: restyle the hero (#7)');
   assert.match(body, /\nDesign-lab-branch: lab$/);
+});
+
+/** A repo whose `story-<id>` branch rewrites baseline files as `commits` say. */
+function refreshRepo(storyId, commits) {
+  const repo = makeTempDir('pr-refresh-');
+  git(repo, 'init', '-q', '-b', 'main');
+  mkdirSync(path.join(repo, 'baselines'));
+  mkdirSync(path.join(repo, 'gates'));
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'chore: root');
+  git(repo, 'checkout', '-q', '-b', `story-${storyId}`);
+  for (const { subject, files } of commits) {
+    for (const file of files) {
+      writeFileSync(path.join(repo, file), `${subject}\n`);
+    }
+    git(repo, 'add', '-A');
+    git(repo, 'commit', '-q', '-m', subject);
+  }
+  return repo;
+}
+
+function buildIn(repo, storyId, extra = {}) {
+  return buildPullRequestFields({
+    storyTitle: 'feat: ship it',
+    storyId,
+    storyBranch: `story-${storyId}`,
+    baseBranch: 'main',
+    cwd: repo,
+    ...extra,
+  });
+}
+
+test('a tagged commit adds a Baseline-refresh line naming only the kinds it changed', () => {
+  const repo = refreshRepo(8, [
+    {
+      subject: 'chore(baselines): baseline-refresh: re-anchor',
+      files: ['baselines/crap.json', 'baselines/coverage.json'],
+    },
+    { subject: 'fix: lower mi', files: ['baselines/maintainability.json'] },
+    {
+      subject: 'feat!: drop the flag',
+      files: ['src.js'],
+    },
+  ]);
+  const { title, body } = buildIn(repo, 8, {
+    storyBody: 'BREAKING CHANGE: the flag is gone',
+  });
+  assert.equal(title, 'feat!: ship it (#8)');
+  assert.match(
+    body,
+    /^Closes #8\n\nBaseline-refresh: coverage, crap\n\n_Auto-opened/,
+  );
+  assert.ok(
+    body.indexOf('Baseline-refresh:') < body.indexOf('BREAKING CHANGE:'),
+    'the key line precedes the breaking footer',
+  );
+});
+
+test("a gate's configured baselinePath decides which kind a file belongs to", () => {
+  const repo = refreshRepo(9, [
+    {
+      subject: 'chore(baselines): baseline-refresh: move coverage',
+      files: ['gates/cov.json'],
+    },
+  ]);
+  const { body } = buildIn(repo, 9, {
+    config: {
+      delivery: {
+        quality: { gates: { coverage: { baselinePath: 'gates/cov.json' } } },
+      },
+    },
+  });
+  assert.match(body, /\nBaseline-refresh: coverage\n/);
+});
+
+test('with no tagged commit the title and body are unchanged', () => {
+  const repo = refreshRepo(10, [
+    { subject: 'feat: lower coverage', files: ['baselines/coverage.json'] },
+  ]);
+  const { title, body } = buildIn(repo, 10);
+  assert.equal(title, 'feat: ship it (#10)');
+  assert.equal(body, 'Closes #10\n\n_Auto-opened by `/mandrel-deliver`._');
 });

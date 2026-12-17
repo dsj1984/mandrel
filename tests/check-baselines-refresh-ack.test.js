@@ -102,8 +102,10 @@ function installGitStub({ baseRows, commits = [] }) {
         return { status: 128, stdout: '', stderr: 'no blob at ref' };
       }
       if (verb === 'log') {
-        const lines = commits.map((c) => `${c.sha}\u0000${c.subject}`);
-        return { status: 0, stdout: `${lines.join('\n')}\n`, stderr: '' };
+        const records = commits.map(
+          (c) => `${c.sha}\n${c.subject}\n${c.body ?? ''}\u0000`,
+        );
+        return { status: 0, stdout: records.join(''), stderr: '' };
       }
       return { status: 128, stdout: '', stderr: 'unexpected' };
     },

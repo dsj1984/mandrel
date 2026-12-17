@@ -124,19 +124,22 @@ export function readBaseFromGit(ref, file, opts = {}) {
 
 /**
  * Commits in `<baseRef>..HEAD` touching `<file>`; `sha` lets the refresh
- * acknowledgment scope to what that commit rewrote. `[]` on failure keeps the
- * ratchet strict. Uncached: depends on live HEAD.
+ * acknowledgment scope to what that commit rewrote, `body` carries any
+ * `Baseline-refresh:` key line. `[]` on failure keeps the ratchet strict.
+ * Uncached: depends on live HEAD.
  *
  * @param {{ cwd?: string }} [opts]
- * @returns {{ sha: string, subject: string }[]} newest first; `[]` on any failure.
+ * @returns {{ sha: string, subject: string, body: string }[]} newest first;
+ *   `[]` on any failure.
  */
 export function readRangeCommitsTouchingFile(baseRef, file, opts = {}) {
   if (!isNonEmptyString(baseRef) || !isNonEmptyString(file)) return [];
 
   let result;
   try {
+    // NUL-separated records: a body spans lines, and NUL cannot occur in one.
     result = runGit(
-      ['log', `${baseRef}..HEAD`, '--format=%H%x00%s', '--', file],
+      ['log', '-z', `${baseRef}..HEAD`, '--format=%H%n%s%n%b', '--', file],
       opts,
     );
   } catch {
@@ -145,16 +148,19 @@ export function readRangeCommitsTouchingFile(baseRef, file, opts = {}) {
 
   if (result?.status !== 0) return [];
   return stdoutOf(result)
-    .split('\n')
-    .map((line) => {
-      const sep = line.indexOf('\u0000');
-      if (sep === -1) return null;
-      return {
-        sha: line.slice(0, sep).trim(),
-        subject: line.slice(sep + 1).trim(),
-      };
-    })
-    .filter((commit) => commit !== null && commit.sha.length > 0);
+    .split('\u0000')
+    .map(parseCommitRecord)
+    .filter((commit) => commit !== null);
+}
+
+function parseCommitRecord(record) {
+  const [sha = '', subject, ...body] = record.replace(/^\n+/, '').split('\n');
+  if (subject === undefined || sha.trim().length === 0) return null;
+  return {
+    sha: sha.trim(),
+    subject: subject.trim(),
+    body: body.join('\n').trim(),
+  };
 }
 
 /**
