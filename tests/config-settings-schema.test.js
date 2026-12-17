@@ -207,6 +207,27 @@ describe('github.* shape', () => {
     );
   });
 
+  it('accepts notifications.blockedCommand and rejects one naming no executable', () => {
+    const withCommand = (blockedCommand) => ({
+      ...REQ,
+      github: {
+        owner: 'o',
+        repo: 'r',
+        operatorHandle: '@op',
+        notifications: { blockedCommand },
+      },
+    });
+    assert.equal(
+      validate(withCommand({ cmd: 'notify', args: ['--story', '{story}'] })),
+      true,
+    );
+    expectErrors(
+      withCommand({ args: ['--story', '{story}'] }),
+      /must have required property 'cmd'/,
+    );
+    expectErrors(withCommand({ cmd: '' }), /must NOT have fewer than 1/);
+  });
+
   it('rejects operatorHandle without @ prefix', () => {
     expectErrors(
       {
