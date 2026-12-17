@@ -93,7 +93,7 @@ export function getCoordination(config, env = process.env) {
  *   cliConfigDir: string|null,
  *   branchProtection: { enforce: boolean, requiredChecks: Array<{name:string,cmd:readonly string[]}> },
  *   mergeMethods: typeof MERGE_METHODS_DEFAULTS,
- *   notifications: typeof NOTIFICATIONS_DEFAULTS,
+ *   notifications: typeof NOTIFICATIONS_DEFAULTS & { blockedCommand?: { cmd: string, args?: string[] } },
  * }}
  */
 export function getGitHub(config) {
@@ -125,6 +125,7 @@ export function getGitHub(config) {
     },
     mergeMethods: { ...MERGE_METHODS_DEFAULTS, ...userMergeMethods },
     notifications: {
+      ...userNotifications,
       mentionOperator:
         typeof userNotifications.mentionOperator === 'boolean'
           ? userNotifications.mentionOperator
