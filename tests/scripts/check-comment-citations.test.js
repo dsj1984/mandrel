@@ -108,6 +108,91 @@ describe('scanCommentCitations', () => {
     ]);
   });
 
+  it('reads comments in .feature, .sql, .css and .astro files', () => {
+    const root = branchWith({
+      'e2e/order.feature': '# flaky per Story #11\nFeature: order\n',
+      'db/0001.sql': 'SELECT 1; -- backfill for Epic #12\n',
+      'web/a.css': '.a { color: red; } /* see PR #13 */\n',
+      'web/A.astro': [
+        '---',
+        '// frontmatter for Story #14',
+        '---',
+        '<!-- layout from Story #15 -->',
+        '<p>{/* copy per Story #16 */}</p>',
+        '<script>',
+        '  // wired in Story #17',
+        '</script>',
+      ].join('\n'),
+    });
+    assert.deepEqual(pairs(scan(root)), [
+      'db/0001.sql:1 Epic #12',
+      'e2e/order.feature:1 Story #11',
+      'web/A.astro:2 Story #14',
+      'web/A.astro:4 Story #15',
+      'web/A.astro:5 Story #16',
+      'web/A.astro:7 Story #17',
+      'web/a.css:1 PR #13',
+    ]);
+  });
+
+  it('never reads a step, string or attribute as a comment in the new types', () => {
+    assert.deepEqual(
+      findCitations('Feature: x\n  Given order #123 for Story #9\n', 'feature'),
+      [],
+    );
+    assert.deepEqual(
+      findCitations(
+        "SELECT '-- Story #1', \"a--#22\", 'it''s /* #33 */' FROM t;\n",
+        'sql',
+      ),
+      [],
+    );
+    assert.deepEqual(
+      findCitations('a { content: "/* Story #1 */"; }\n', 'css'),
+      [],
+    );
+    const astro = [
+      '---',
+      'const s = "// Story #1";',
+      '---',
+      '<p title="<!-- Story #2 -->" data-x={"/* Story #3 */"}>Don\'t</p>',
+      "{items.map((i) => <li>{i} isn't {'// Story #4'}</li>)}",
+      '<style>a::after { content: "/* Story #5 */" }</style>',
+    ].join('\n');
+    assert.deepEqual(findCitations(astro, 'astro'), []);
+  });
+
+  it('keeps the shortcut: and untouched-line exemptions in the new types', () => {
+    const root = branchWith({
+      'db/1.sql': '-- shortcut: full scan; trigger: #8844 past 1M rows\n',
+      'e2e/a.feature': '# shortcut: skipped; trigger: #8844 lands\n',
+      'web/b.css': '/* shortcut: no dark mode; trigger: #8844 */\n',
+      'web/B.astro': '<!-- shortcut: static list; trigger: #8844 -->\n',
+    });
+    assert.equal(scan(root).passed, true, pairs(scan(root)).join('\n'));
+    const old = ['-- carries an old Story #100 citation', '', 'SELECT 1;'].join(
+      '\n',
+    );
+    const untouched = findCitations(`${old}\n-- new line\n`, 'sql', {
+      addedLines: new Set([4]),
+    });
+    assert.deepEqual(untouched, []);
+  });
+
+  it('fails closed on a file in scope it cannot scan', () => {
+    const root = branchWith({ 'web/C.astro': '<p>{open</p>\n' });
+    const result = scan(root);
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /cannot scan web\/C\.astro: unclosed/);
+    for (const [kind, source] of [
+      ['sql', 'SELECT 1; /* open'],
+      ['css', 'a { content: "open }'],
+      ['astro', '---\nconst a = 1;\n'],
+    ]) {
+      assert.throws(() => findCitations(source, kind), /unterminated/, kind);
+    }
+  });
+
   it('scans the index in staged mode', () => {
     const root = copyGitRepo(template);
     writeFiles(root, { 'src/s.js': '// per Story #77\nexport {};\n' });
@@ -207,6 +292,14 @@ describe('the rule module', () => {
   it('states one scope: tests included, docs unscanned', () => {
     assert.equal(scanKind('tests/x.test.ts'), 'js');
     assert.equal(scanKind('README.md'), null);
+    for (const [file, kind] of [
+      ['e2e/a.feature', 'feature'],
+      ['db/1.sql', 'sql'],
+      ['web/a.css', 'css'],
+      ['web/A.astro', 'astro'],
+    ]) {
+      assert.equal(scanKind(file), kind);
+    }
     assert.match(commentRulesSentence(false), /cites a Story, PR or issue/);
     assert.match(commentRulesSentence(false), /shortcut:/);
     assert.doesNotMatch(commentRulesSentence(true), /cites/);
@@ -270,6 +363,13 @@ describe('checkCommentCitations CLI', () => {
     assert.match(r.err, /src\/c\.js:1 {2}Story #5/);
     const clean = branchWith({ 'src/d.js': 'export {};\n' });
     assert.equal(run(['--base', 'main'], { cwd: clean }).code, 0);
+  });
+
+  it('exits 2 on a file it cannot scan rather than passing', () => {
+    const root = branchWith({ 'db/2.sql': "SELECT 'open;\n" });
+    const r = run(['--base', 'main'], { cwd: root });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /cannot scan db\/2\.sql/);
   });
 
   it('exits 2 on an uncompilable --external-id or an unknown flag', () => {
