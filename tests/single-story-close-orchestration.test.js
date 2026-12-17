@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -453,6 +454,87 @@ describe('ensurePullRequestWith — a reused PR carries the deferral marker', ()
     await assert.rejects(
       reuse({ body: BODY, coverageDeferred: 'over-budget', editThrows: true }),
       /could not write `Coverage-deferred: over-budget` onto .*pull\/7/,
+    );
+  });
+});
+
+describe('ensurePullRequestWith — a reused PR keeps the Baseline-refresh line in step', () => {
+  const URL = 'https://github.com/owner/repo/pull/8';
+
+  /** A repo whose story branch carries `subject` changing the coverage baseline. */
+  function repoWith(subject) {
+    const repo = makeTempDir('pr-refresh-sync-');
+    const git = (...args) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+        { cwd: repo, encoding: 'utf8' },
+      );
+    git('init', '-q', '-b', 'main');
+    git('commit', '-q', '--allow-empty', '-m', 'chore: root');
+    git('checkout', '-q', '-b', 'story-1234');
+    mkdirSync(path.join(repo, 'baselines'));
+    writeFileSync(path.join(repo, 'baselines', 'coverage.json'), '{}\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', subject);
+    return repo;
+  }
+
+  async function reuse({ repo, body, editThrows = false }) {
+    const edits = [];
+    const gh = {
+      pr: {
+        list: async () => [{ url: URL, state: 'OPEN', body }],
+        edit: async (_id, flags) => {
+          if (editThrows) throw new Error('HTTP 502');
+          edits.push(flags[flags.indexOf('--body') + 1]);
+        },
+      },
+    };
+    await ensurePullRequestWith({
+      cwd: repo,
+      storyId: 1234,
+      storyTitle: 'Test story',
+      storyBranch: 'story-1234',
+      baseBranch: 'main',
+      gh,
+    });
+    return edits;
+  }
+
+  const TAGGED = 'chore(baselines): baseline-refresh: re-anchor';
+  const PLAIN = 'Closes #1234\n\n_Auto-opened by `/mandrel-deliver`._';
+
+  it('adds the line when a refresh commit arrived after the PR opened', async () => {
+    const edits = await reuse({ repo: repoWith(TAGGED), body: PLAIN });
+    assert.deepEqual(edits, [
+      'Closes #1234\n\nBaseline-refresh: coverage\n\n_Auto-opened by `/mandrel-deliver`._',
+    ]);
+  });
+
+  it('rewrites a line naming other kinds', async () => {
+    const edits = await reuse({
+      repo: repoWith(TAGGED),
+      body: 'Closes #1234\n\nBaseline-refresh: crap, duplication\n\n_Auto-opened._',
+    });
+    assert.deepEqual(edits, [
+      'Closes #1234\n\nBaseline-refresh: coverage\n\n_Auto-opened._',
+    ]);
+  });
+
+  it('removes the line when no refresh commit remains, and leaves a matching one', async () => {
+    const stale =
+      'Closes #1234\n\nBaseline-refresh: coverage\n\n_Auto-opened._';
+    const removed = await reuse({ repo: repoWith('feat: plain'), body: stale });
+    assert.deepEqual(removed, ['Closes #1234\n\n_Auto-opened._']);
+    const kept = await reuse({ repo: repoWith(TAGGED), body: stale });
+    assert.deepEqual(kept, []);
+  });
+
+  it('fails close when the edit fails', async () => {
+    await assert.rejects(
+      reuse({ repo: repoWith(TAGGED), body: PLAIN, editThrows: true }),
+      /could not sync the `Baseline-refresh:` line on .*pull\/8/,
     );
   });
 });
