@@ -1799,6 +1799,7 @@
       "cacheKey": 1,
       "cleanGitEnv": 1,
       "isNonEmptyString": 2,
+      "parseCommitRecord": 3,
       "parseRenames": 2,
       "readBaseFromGit": 6,
       "readRangeCommitsTouchingFile": 4,
@@ -2078,6 +2079,12 @@
       "resolveBaselinePath": 5.0164379058107995,
       "shapeEnvelope": 2,
       "validate": 5.024
+    },
+    ".agents/scripts/lib/baselines/refresh-line.js": {
+      "isRefreshLine": 1,
+      "readRefreshKinds": 2,
+      "refreshLines": 2,
+      "rewriteRefreshLine": 1
     },
     ".agents/scripts/lib/baselines/refresh-service.js": {
       "<anon assertRequiredScopeRows/()#0>": 1,
@@ -5480,7 +5487,8 @@
       "assertKnownKinds": 2,
       "flattenGateTokens": 6,
       "helpReport": 1,
-      "parseArgs": 10.00939143501127
+      "parseArgs": 10.00939143501127,
+      "resolveBaselinePath": 3
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/pipeline.js": {
       "<anon dispatchPerKind/wanted.map(kind)#0>": 1,
@@ -5511,6 +5519,7 @@
       "logAcknowledgment": 2,
       "partitionRegressions": 2,
       "readRowsAtRef": 3.021333333333333,
+      "refreshReason": 3,
       "resolveRefreshTrigger": 6
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/report.js": {
@@ -8018,6 +8027,13 @@
       "stepWorktreeReap": 3,
       "toTailReport": 1
     },
+    ".agents/scripts/lib/orchestration/single-story-close/phases/pr-body-sync.js": {
+      "baselineKindsByPath": 2,
+      "kindsFromLog": 3,
+      "readRefreshedKinds": 4,
+      "refreshBlock": 1,
+      "syncRefreshLine": 3
+    },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pr-body-trailers.js": {
       "<anon liftTrailers/parsed.findLast(t)#0>": 1,
       "liftTrailers": 3,
@@ -8046,10 +8062,13 @@
       "validatedResult": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js": {
+      "<anon reuseOpenPullRequest/rows.find(r)#0>": 1,
       "emptyDiffError": 1,
       "ensurePullRequestWith": 4,
       "pickHeadPullRequest": 7,
-      "probeEmptyDiff": 2
+      "probeEmptyDiff": 2,
+      "reuseOpenPullRequest": 1,
+      "syncDeferralMarker": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/push.js": {
       "localTip": 3,
