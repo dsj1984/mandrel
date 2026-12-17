@@ -4980,7 +4980,6 @@
       "renderCatalog": 2
     },
     ".agents/scripts/lib/notifications/blocked-alert.js": {
-      "alertConfig": 2,
       "alertPayload": 2,
       "dispatchBlockedAlert": 1,
       "issueUrl": 3,
