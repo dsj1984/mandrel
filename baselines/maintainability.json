@@ -1443,6 +1443,10 @@
       "mi": 106.611
     },
     {
+      "path": ".agents/scripts/lib/notifications/blocked-command.js",
+      "mi": 111.4
+    },
+    {
       "path": ".agents/scripts/lib/notifications/notifier.js",
       "mi": 114.807
     },

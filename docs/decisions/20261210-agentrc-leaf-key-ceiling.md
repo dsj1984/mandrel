@@ -81,6 +81,11 @@ filled with rows that differed only by key.
 - `planning.guidanceFile` (Story #6358, 179): which file holds a project's
   planning rules is consumer layout, and `project.docsContextFiles` is docs
   context read digest-first, which never reaches the story-author prompt.
+- `github.notifications.blockedCommand.cmd`/`args` (Story #6384, 181): how a
+  consumer wants to hear that a Story is blocked is its own choice, and no
+  existing key or tool config records it; the webhook channel cannot stand in,
+  because its URL is a secret that some hosts, such as a cloud session, must
+  not hold.
 
 ### Consequences
 

@@ -234,6 +234,17 @@ const NOTIFICATIONS_SCHEMA = {
         'Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping. `coordination` mirrors each published coordination event except `landed`.',
       default: [...NOTIFICATIONS_DEFAULTS.webhookEvents],
     },
+    blockedCommand: {
+      type: 'object',
+      properties: {
+        cmd: { type: 'string', minLength: 1 },
+        args: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['cmd'],
+      additionalProperties: false,
+      description:
+        '`{ cmd, args? }` run once each time a `type::story` ticket enters `agent::blocked` from another state, after the label change succeeds; `{story}` in an arg is replaced by the ticket number. It runs beside the webhook and comment channels, needs no event allowlist entry, and suits a host that holds no webhook secret. Run without a shell, awaited and bounded at 30 seconds; a non-zero exit, a timeout or a missing binary logs one warning and never changes the transition. Unset, nothing runs.',
+    },
   },
   additionalProperties: false,
 };
