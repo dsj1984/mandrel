@@ -4985,8 +4985,16 @@
       "issueUrl": 3,
       "labelled": 2,
       "renderBlockedAlert": 2,
+      "resolveBlockConfig": 2,
       "sanitizeBlockText": 3,
       "sendAlert": 1
+    },
+    ".agents/scripts/lib/notifications/blocked-command.js": {
+      "<anon runConfigured/map(arg)#0>": 1,
+      "dispatchBlockedCommand": 1,
+      "runConfigured": 4,
+      "spawnBlockedCommand": 2,
+      "stderrTail": 1
     },
     ".agents/scripts/lib/notifications/notifier.js": {
       "eventSeverity": 7,
