@@ -15,15 +15,10 @@ const STDERR_TAIL_CAP = 300;
 
 /**
  * Spawn without a shell. Resolves `null`, spawning nothing, under the test
- * runner, whose env scrub arms the scratch tempRoot.
- *
- * @param {string} cmd
- * @param {string[]} args
- * @param {{ env?: NodeJS.ProcessEnv, timeoutMs?: number }} [opts]
- * @returns {Promise<{ status: number|null, stderr: string }|null>} `status`
- *   is `null` on a timeout, kill or missing binary.
+ * runner, whose env scrub arms the scratch tempRoot. `status` is `null` on a
+ * timeout, kill or missing binary.
  */
-export async function spawnBlockedCommand(
+async function spawnBlockedCommand(
   cmd,
   args,
   { env = process.env, timeoutMs = BLOCKED_COMMAND_TIMEOUT_MS } = {},
@@ -39,7 +34,7 @@ function stderrTail(stderr) {
   return redactErrorMessage(oneLine.slice(-STDERR_TAIL_CAP));
 }
 
-async function runConfigured(ticketId, opts) {
+async function runConfigured(ticketId, opts, spawnOpts) {
   const config = await resolveBlockConfig(opts);
   const command = config?.github?.notifications?.blockedCommand;
   if (!command?.cmd) return;
@@ -47,7 +42,7 @@ async function runConfigured(ticketId, opts) {
     arg.replaceAll('{story}', String(ticketId)),
   );
   const run = opts._runBlockedCommand ?? spawnBlockedCommand;
-  const result = await run(command.cmd, args);
+  const result = await run(command.cmd, args, spawnOpts);
   if (!result || result.status === 0) return;
   Logger.warn(
     `[Ticketing] blocked command \`${command.cmd}\` for #${ticketId} failed (status=${result.status}): ${stderrTail(result.stderr)}`,
@@ -58,12 +53,12 @@ async function runConfigured(ticketId, opts) {
  * Awaited, because CLI entry points exit as soon as `main` resolves. Never
  * throws and never retries.
  *
- * @param {{ ticketId: number, opts: { config?: object, _runBlockedCommand?: Function } }} args
- *   `_runBlockedCommand` is a test seam replacing {@link spawnBlockedCommand}.
+ * @param {{ ticketId: number, opts: { config?: object, _runBlockedCommand?: Function }, spawnOpts?: { env?: NodeJS.ProcessEnv, timeoutMs?: number } }} args
+ *   `_runBlockedCommand` is a test seam replacing the spawn.
  */
-export async function dispatchBlockedCommand({ ticketId, opts }) {
+export async function dispatchBlockedCommand({ ticketId, opts, spawnOpts }) {
   try {
-    await runConfigured(ticketId, opts);
+    await runConfigured(ticketId, opts, spawnOpts);
   } catch (err) {
     Logger.warn(
       `[Ticketing] blocked command failed for #${ticketId}: ${err?.message ?? err}`,

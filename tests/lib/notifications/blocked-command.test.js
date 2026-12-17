@@ -9,7 +9,7 @@ import path from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { Logger } from '../../../.agents/scripts/lib/Logger.js';
-import { spawnBlockedCommand } from '../../../.agents/scripts/lib/notifications/blocked-command.js';
+import { dispatchBlockedCommand } from '../../../.agents/scripts/lib/notifications/blocked-command.js';
 import {
   STATE_LABELS,
   transitionTicketState,
@@ -199,43 +199,49 @@ describe('blockedCommand — failures warn once and leave the result', () => {
   }
 });
 
-describe('spawnBlockedCommand — the real spawn', () => {
-  const live = { env: {} };
+describe('dispatchBlockedCommand — the real spawn', () => {
+  const realRun = (cmd, args, extra = {}) =>
+    dispatchBlockedCommand({
+      ticketId: 7,
+      opts: { config: configWith({ cmd, args }) },
+      spawnOpts: { env: {}, ...extra },
+    });
 
   it('passes shell characters through as written (no shell)', async () => {
     const hostile = '$(echo pwned); `id` | cat > out && $HOME * ?';
-    const res = await spawnBlockedCommand(
-      process.execPath,
-      ['-e', 'process.stderr.write(process.argv[1])', hostile],
-      live,
-    );
-    assert.equal(res.status, 0);
-    assert.equal(res.stderr, hostile);
+    const out = path.join(tempRoot, 'arg.txt');
+    await realRun(process.execPath, [
+      '-e',
+      'require("node:fs").writeFileSync(process.argv[1], process.argv[2])',
+      out,
+      `${hostile} #{story}`,
+    ]);
+    assert.equal(await fs.readFile(out, 'utf8'), `${hostile} #7`);
+    assert.deepEqual(warnings, []);
   });
 
-  it('reports a missing binary as status null', async () => {
-    const res = await spawnBlockedCommand(
-      path.join(tempRoot, 'no-such-binary'),
-      [],
-      live,
-    );
-    assert.equal(res.status, null);
-    assert.match(res.stderr, /ENOENT/);
+  it('warns once on a missing binary', async () => {
+    await realRun(path.join(tempRoot, 'no-such-binary'), []);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /status=null\).*ENOENT/);
   });
 
-  it('reports a timeout as status null', async () => {
-    const res = await spawnBlockedCommand(
-      process.execPath,
-      ['-e', 'setTimeout(() => {}, 20000)'],
-      { env: {}, timeoutMs: 300 },
-    );
-    assert.equal(res.status, null);
+  it('warns once on a timeout', async () => {
+    await realRun(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], {
+      timeoutMs: 300,
+    });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /status=null\)/);
   });
 
   it('spawns nothing under the test runner env scrub', async () => {
-    const res = await spawnBlockedCommand(process.execPath, ['-v'], {
-      env: buildWebhookSafeTestEnv({ PATH: process.env.PATH }),
-    });
-    assert.equal(res, null);
+    const out = path.join(tempRoot, 'never.txt');
+    await realRun(
+      process.execPath,
+      ['-e', 'require("node:fs").writeFileSync(process.argv[1], "x")', out],
+      { env: buildWebhookSafeTestEnv({ PATH: process.env.PATH }) },
+    );
+    await assert.rejects(fs.access(out));
+    assert.deepEqual(warnings, []);
   });
 });
