@@ -5542,6 +5542,30 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     assert.match(review.detail, /never count toward/);
   });
 
+  test('a citation CRITICAL located only in .sql, .feature, .css or .astro files is checker-backed', async () => {
+    for (const file of [
+      'db/1.sql',
+      'e2e/a.feature',
+      'web/a.css',
+      'web/A.astro',
+    ]) {
+      const c = () => cites('n1', 'comment-cites-ticket', file);
+      const h = harness({
+        deposit: haltedWith(c()),
+        history: {
+          runs: [checkedRunOf(c()), checkedRunOf(c())],
+          overridden: [],
+        },
+        config: configFor(INSTALLED),
+      });
+      const { envelope, exitCode } = await h.run();
+      assert.equal(envelope.status, 'fix-required', file);
+      assert.equal(envelope.cause, 'review-critical', file);
+      assert.equal(exitCode, 2, file);
+      assert.equal(h.blocks.length, 0, file);
+    }
+  });
+
   test('a checker-backed round is not counted, so a later judgment CRITICAL is round 1', async () => {
     const h = harness({
       deposit: haltedWith(critical('j1')),

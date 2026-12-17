@@ -992,7 +992,7 @@ test('a passing installed checker owns its rule: prompt input, dropped findings,
   const adapter = fakeAdapter([
     citation('comment-cites-ticket', 'src/a.js'),
     citation('comment-cites-ticket-number', 'tests/a.test.js'),
-    citation('comment-cites-ticket', 'styles/a.css'),
+    citation('comment-cites-ticket', 'docs/a.md'),
   ]);
   const out = await review(adapter, {
     resolveConfigFn: installedConfig(),
@@ -1002,9 +1002,9 @@ test('a passing installed checker owns its rule: prompt input, dropped findings,
   assert.deepEqual(out.checkerRuns, { 'comment-citations': 'pass' });
   assert.deepEqual(
     out.findings.map((f) => f.instances.map((i) => i.file)),
-    [['styles/a.css']],
+    [['docs/a.md']],
   );
-  assert.equal(out.findings[0].file, 'styles/a.css');
+  assert.equal(out.findings[0].file, 'docs/a.md');
   assert.match(
     out.report,
     /\*\*Owned by the deterministic comment-citation checker\*\*: 2 location/,

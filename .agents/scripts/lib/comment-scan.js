@@ -41,7 +41,7 @@ function slashOpensRegex(code) {
   return !/[)\].'"`]/.test(last);
 }
 
-function endOfString(s, start) {
+export function endOfString(s, start) {
   const quote = s[start];
   let i = start + 1;
   while (i < s.length) {
@@ -76,7 +76,7 @@ function endOfRegex(s, start) {
 /**
  * Index just past the comment opening at `i`, or -1 when none opens there.
  */
-function endOfComment(s, i) {
+export function endOfComment(s, i) {
   if (s[i] !== '/') return -1;
   if (s[i + 1] === '/') {
     const nl = s.indexOf('\n', i);

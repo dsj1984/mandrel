@@ -116,7 +116,7 @@ runAsCli(
       ],
       notes: [
         'Install: list `node .agents/scripts/check-comment-citations.js` in delivery.handoff.firstChecks.',
-        'Exit codes:\n  0  no added comment cites a ticket\n  1  at least one citation (file:line on stderr)\n  2  usage error, bad --external-id, or git failure',
+        'Exit codes:\n  0  no added comment cites a ticket\n  1  at least one citation (file:line on stderr)\n  2  usage error, bad --external-id, git failure, or a file it cannot scan',
       ],
     },
   },
