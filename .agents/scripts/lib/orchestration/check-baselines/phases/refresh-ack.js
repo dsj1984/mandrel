@@ -10,26 +10,35 @@ import {
   readRangeCommitsTouchingFile,
 } from '../../../baselines/git-base.js';
 import { getKindModule } from '../../../baselines/kernel.js';
+import {
+  REFRESH_TAG,
+  readRefreshKinds,
+} from '../../../baselines/refresh-line.js';
 import { Logger } from '../../../Logger.js';
 import { applyTolerance } from './compare.js';
-import { DEFAULT_BASELINE_PATHS } from './parse-args.js';
+import { resolveBaselinePath } from './parse-args.js';
 
-/** Commit-subject substring that acknowledges a deliberate refresh. */
-const REFRESH_TAG = 'baseline-refresh:';
-
-function resolveBaselinePath(kind, gateBlock) {
-  const configured =
-    typeof gateBlock?.baselinePath === 'string' && gateBlock.baselinePath.length
-      ? gateBlock.baselinePath
-      : null;
-  return configured ?? DEFAULT_BASELINE_PATHS[kind] ?? null;
+/**
+ * Why `commit` acknowledges `kind`, else `null`: its subject contains the tag
+ * (a substring, so commitlint still passes), or its body holds a
+ * `Baseline-refresh:` key line naming the kind — the form a squash commit
+ * built from the PR body carries.
+ */
+function refreshReason(commit, kind) {
+  if (commit.subject.includes(REFRESH_TAG)) {
+    return `subject contains ${JSON.stringify(REFRESH_TAG)}`;
+  }
+  if (readRefreshKinds(commit.body).includes(kind)) {
+    return `body line "Baseline-refresh:" names ${kind}`;
+  }
+  return null;
 }
 
 /**
  * Refresh trigger: env `<KIND>_REFRESH=1`, or a commit in `<baseRef>..HEAD`
- * whose subject contains the tag (a substring, so commitlint still passes) and
- * whose diff touches the kind's baseline. One-shot: after merge the tag leaves
- * the range. A kind with no known baseline path skips the commit arm.
+ * that `refreshReason` accepts and whose diff touches the kind's baseline.
+ * One-shot: after merge the commit leaves the range. A kind with no known
+ * baseline path skips the commit arm.
  *
  * @returns {{ triggered: boolean, reasons: string[], envAcknowledged: boolean,
  *   refreshCommits: { sha: string, subject: string }[], baselinePath: string | null }}
@@ -48,10 +57,11 @@ function resolveRefreshTrigger({ kind, gateBlock, cmp, cwd, env }) {
       cwd,
     });
     for (const commit of commits) {
-      if (!commit.subject.includes(REFRESH_TAG)) continue;
+      const why = refreshReason(commit, kind);
+      if (why === null) continue;
       refreshCommits.push(commit);
       reasons.push(
-        `refresh commit "${commit.subject}" (subject contains ${JSON.stringify(REFRESH_TAG)}, touches ${baselinePath})`,
+        `refresh commit "${commit.subject}" (${why}, touches ${baselinePath})`,
       );
     }
   }

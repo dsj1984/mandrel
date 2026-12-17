@@ -206,20 +206,22 @@ describe('readRangeCommitsTouchingFile (Story #4914, #5179)', () => {
     __setSpawnRunner({
       spawn: (_cmd, _args, opts) => {
         lastOpts = opts;
-        return { status: 0, stdout: 'abc123\u0000chore: seed\n', stderr: '' };
+        return { status: 0, stdout: 'abc123\nchore: seed\n\u0000', stderr: '' };
       },
     });
     const commits = readRangeCommitsTouchingFile(
       'main',
       'baselines/maintainability.json',
     );
-    assert.deepEqual(commits, [{ sha: 'abc123', subject: 'chore: seed' }]);
+    assert.deepEqual(commits, [
+      { sha: 'abc123', subject: 'chore: seed', body: '' },
+    ]);
     assert.equal(lastOpts.maxBuffer, 67108864);
   });
 
   // The SHA is the whole point of this read: without a commit
   // handle the acknowledgment cannot ask what the refresh actually rewrote.
-  it('asks git for SHA and subject, NUL-separated', () => {
+  it('asks git for SHA, subject and body in NUL-separated records', () => {
     let lastArgs = null;
     __setSpawnRunner({
       spawn: (_cmd, args) => {
@@ -230,20 +232,21 @@ describe('readRangeCommitsTouchingFile (Story #4914, #5179)', () => {
     readRangeCommitsTouchingFile('main', 'baselines/coverage.json');
     assert.deepEqual(lastArgs, [
       'log',
+      '-z',
       'main..HEAD',
-      '--format=%H%x00%s',
+      '--format=%H%n%s%n%b',
       '--',
       'baselines/coverage.json',
     ]);
   });
 
-  it('parses multiple commits newest-first and keeps subjects intact', () => {
+  it('parses multiple commits newest-first, keeping subjects and multi-line bodies', () => {
     __setSpawnRunner({
       spawn: () => ({
         status: 0,
         stdout:
-          'sha2\u0000chore(baselines): baseline-refresh: re-anchor\n' +
-          'sha1\u0000feat: something with -- dashes\n',
+          'sha2\nchore(baselines): baseline-refresh: re-anchor\n\u0000' +
+          'sha1\nfeat: something with -- dashes\nCloses #9\n\nBaseline-refresh: coverage\n\u0000',
         stderr: '',
       }),
     });
@@ -253,23 +256,28 @@ describe('readRangeCommitsTouchingFile (Story #4914, #5179)', () => {
         {
           sha: 'sha2',
           subject: 'chore(baselines): baseline-refresh: re-anchor',
+          body: '',
         },
-        { sha: 'sha1', subject: 'feat: something with -- dashes' },
+        {
+          sha: 'sha1',
+          subject: 'feat: something with -- dashes',
+          body: 'Closes #9\n\nBaseline-refresh: coverage',
+        },
       ],
     );
   });
 
-  it('skips malformed lines carrying no NUL separator', () => {
+  it('skips malformed records carrying no subject line', () => {
     __setSpawnRunner({
       spawn: () => ({
         status: 0,
-        stdout: 'garbage-without-separator\nsha1\u0000chore: real\n',
+        stdout: 'garbage-without-subject\u0000sha1\nchore: real\n\u0000',
         stderr: '',
       }),
     });
     assert.deepEqual(
       readRangeCommitsTouchingFile('main', 'baselines/maintainability.json'),
-      [{ sha: 'sha1', subject: 'chore: real' }],
+      [{ sha: 'sha1', subject: 'chore: real', body: '' }],
     );
   });
 

@@ -52,6 +52,14 @@ flagged a signed-off API-surface change. If the underlying change is an
 4. **Re-run the gate** — `node .agents/scripts/check-baselines.js`. If it still
    fails, a sibling kind drifted; repeat from step 1 for that kind.
 
+**Squash merges.** A squashing merge queue keeps only the PR title as the
+subject, so close writes a `Baseline-refresh: <kind>[, <kind>]` line into the
+PR body naming the kinds your tagged commits changed, and keeps it in step on
+a reused PR. The gate reads that line from commit bodies, so the squash
+commit still acknowledges the refresh — provided the repository squashes with
+GitHub's `PR_BODY` message. Under `COMMIT_MESSAGES` or blank messages the body
+never reaches the squash commit: put `baseline-refresh:` in the PR title.
+
 Why the marker is a subject token is recorded in
 [`docs/decisions.md` ADR 20260906-5160b](../../../../docs/decisions.md).
 

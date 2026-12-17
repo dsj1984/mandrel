@@ -15,6 +15,7 @@ import {
   pickDominantType,
   shapeDescription,
 } from './conventional-subject.js';
+import { refreshBlock } from './pr-body-sync.js';
 import { liftTrailers } from './pr-body-trailers.js';
 
 const DEFAULT_CONVENTIONAL_TYPE = 'chore';
@@ -138,22 +139,24 @@ function deferralLines(coverageDeferred) {
 }
 
 /**
- * `Closes #<id>` auto-closes the Story; lifted trailers follow the marker and
- * a breaking footer goes LAST, per the spec, for repos that squash with the
- * PR body.
+ * `Closes #<id>` auto-closes the Story; the key lines sit beneath it, lifted
+ * trailers follow them and a breaking footer goes LAST, per the spec, for
+ * repos that squash with the PR body.
  *
  * @param {{ storyId: number|string, breakingNotes?: string[],
- *   trailerBlock?: string[] }} args
+ *   trailerBlock?: string[], keyBlock?: string[] }} args
  */
 function buildPrBody({
   storyId,
   breakingNotes,
   trailerBlock = [],
   coverageDeferred = null,
+  keyBlock = [],
 }) {
   const lines = [
     `Closes #${storyId}`,
     ...deferralLines(coverageDeferred),
+    ...keyBlock,
     '',
     '_Auto-opened by `/mandrel-deliver`._',
     ...trailerBlock,
@@ -215,6 +218,7 @@ export function buildPullRequestFields({
       breakingNotes,
       trailerBlock: liftTrailers({ commitMessages, config }),
       coverageDeferred,
+      keyBlock: refreshBlock({ ...read, config }),
     }),
     breaking,
     breakingNotes,

@@ -15,6 +15,7 @@ import { gh as defaultGh } from '../../../gh-exec.js';
 import { Logger } from '../../../Logger.js';
 import { computeChangeSet as defaultComputeChangeSet } from '../../change-set.js';
 import { buildPullRequestFields } from './normalize-pr-title.js';
+import { syncRefreshLine } from './pr-body-sync.js';
 
 /**
  * OPEN wins, then the first MERGED; CLOSED-only resolves to null. A row with
@@ -90,6 +91,18 @@ async function syncDeferralMarker({ gh, url, body, coverageDeferred }) {
 }
 
 /**
+ * Bring a reused open PR's key lines in step with this run.
+ *
+ * @returns {Promise<{ url: string, alreadyMerged: false, created: false }>}
+ */
+async function reuseOpenPullRequest({ gh, url, rows, coverageDeferred, read }) {
+  const row = rows.find((r) => String(r?.url ?? '').trim() === url);
+  const body = await syncRefreshLine({ gh, url, body: row?.body, read });
+  await syncDeferralMarker({ gh, url, body, coverageDeferred });
+  return { url, alreadyMerged: false, created: false };
+}
+
+/**
  * @param {{
  *   cwd: string,
  *   storyId: number,
@@ -135,14 +148,13 @@ export async function ensurePullRequestWith({
   }
   if (existing?.state === 'OPEN') {
     progress('PR', `Reusing existing PR: ${existing.url}`);
-    const row = rows.find((r) => String(r?.url ?? '').trim() === existing.url);
-    await syncDeferralMarker({
+    return reuseOpenPullRequest({
       gh,
       url: existing.url,
-      body: row?.body,
+      rows,
       coverageDeferred,
+      read: { storyBranch, baseBranch, cwd: _cwd ?? process.cwd(), config },
     });
-    return { url: existing.url, alreadyMerged: false, created: false };
   }
   if (existing?.state === 'MERGED') {
     progress(
