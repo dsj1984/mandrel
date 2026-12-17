@@ -1275,6 +1275,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/comment-scan-languages.js",
+      "lines": 95.7,
+      "branches": 87.91,
+      "functions": 94.12
+    },
+    {
       "path": ".agents/scripts/lib/comment-scan.js",
       "lines": 98.8,
       "branches": 89.53,
