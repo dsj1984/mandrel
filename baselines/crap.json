@@ -1795,7 +1795,6 @@
       "__setSpawnRunner": 3.0987654320987654,
       "<anon cleanGitEnv/filter(k)#0>": 1,
       "<anon readRangeCommitsTouchingFile/filter(commit)#0>": 2,
-      "<anon readRangeCommitsTouchingFile/map(line)#0>": 2,
       "addRename": 4,
       "cacheKey": 1,
       "cleanGitEnv": 1,
@@ -5512,7 +5511,6 @@
       "logAcknowledgment": 2,
       "partitionRegressions": 2,
       "readRowsAtRef": 3.021333333333333,
-      "resolveBaselinePath": 3,
       "resolveRefreshTrigger": 6
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/report.js": {
