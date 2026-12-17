@@ -477,7 +477,8 @@ blocker resolution. PR merge is autonomous via armed auto-merge.
 > sends one webhook alert, prefixed `[Action Required]`, from the state
 > mutator itself, so no block site can forget it. It is one line: the title,
 > the reason, the phase, the resume command when one exists, the issue URL
-> and the PR URL. The Story's `friction` comment, which every block site
+> and the PR URL. A configured `github.notifications.blockedCommand` runs
+> beside it. The Story's `friction` comment, which every block site
 > posts, is the ticket-side record and names the decision needed (see
 > [§ Notification system](#notification-system)). An agent that blocks by
 > hand passes `--reason` to `update-ticket-state.js`.
@@ -619,6 +620,7 @@ Every notification routes through the unified
 | --- | --- |
 | GitHub comment | Posts to the targeted ticket; @mentions the operator for `high`, and for `medium` only when `github.notifications.mentionOperator` is true (default false). |
 | Webhook | POST to `NOTIFICATION_WEBHOOK_URL` (Make.com / Slack / Discord), HMAC-signed with `X-Signature-256` when `WEBHOOK_SECRET` is set. Each attempt times out at 5 s; a 429, 5xx, timeout or network error retries once after 500 ms (so delivery is at-least-once). Logs name the host only, never the URL's path or query. Failures never block execution. |
+| Blocked command | Runs `github.notifications.blockedCommand` (`{ cmd, args? }`, unset by default) once each time a Story enters `agent::blocked` from another state, after the label change succeeds; `{story}` in an arg becomes the ticket number. For a host that holds no webhook secret, such as a cloud session. No shell, awaited, bounded at 30 s; a non-zero exit, timeout or missing binary logs one warning and never changes the transition. Needs no event allowlist entry. |
 
 Severity vocabulary:
 

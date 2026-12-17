@@ -51,7 +51,7 @@ function renderBlockedAlert({ ticket, block = {}, github = {} }) {
 }
 
 /** Block sites rarely carry config; the issue URL needs `github.owner`/`repo`. */
-async function alertConfig(opts) {
+export async function resolveBlockConfig(opts) {
   if (opts.config) return opts.config;
   const { resolveConfig } = await import('../config-resolver.js');
   return resolveConfig();
@@ -74,7 +74,7 @@ function alertPayload(ticketId, ticketSnapshot, opts, config) {
 }
 
 async function sendAlert(notify, { ticketId, ticketSnapshot, opts, provider }) {
-  const config = await alertConfig(opts);
+  const config = await resolveBlockConfig(opts);
   const payload = alertPayload(ticketId, ticketSnapshot, opts, config);
   await notify(ticketId, payload, { skipComment: true, provider, config });
 }
