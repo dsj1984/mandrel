@@ -1394,6 +1394,15 @@ entry-by-entry.
 - Network egress to non-framework endpoints.
 - Destructive shells (`Bash(gh release delete *)`,
   `mcp__github__push_files` against `main`).
+- A narrow rule over a whole command family that can publish, delete or
+  run arbitrary code: `Bash(gh *)`, `Bash(git *)`, `Bash(git push *)`,
+  `Bash(infisical run *)`, or `mcp__github__*` without denying
+  `mcp__github__merge_pull_request`, `mcp__github__push_files` and
+  `mcp__github__delete_file`. Auto mode drops a bare `Bash` allow and
+  sends each call to its classifier, but a narrow allow resolves the call
+  first, so the classifier never reviews it. The `mandrel doctor`
+  `claude-settings` advisory reports these rules, destructive commands
+  the deny rules miss, and an inert top-level `defaultMode`.
 
 When in doubt, leave the entry off the patch — a missed allowlist
 addition costs one permission prompt on the next run; a wrongly-added
