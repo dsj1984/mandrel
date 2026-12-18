@@ -117,6 +117,12 @@
       "functions": 88.46
     },
     {
+      "path": ".agents/scripts/check-test-weakening.js",
+      "lines": 94.57,
+      "branches": 63.64,
+      "functions": 33.33
+    },
+    {
       "path": ".agents/scripts/check-windows-git-perf.js",
       "lines": 0,
       "branches": 0,
@@ -4110,6 +4116,12 @@
       "path": ".agents/scripts/lib/test-tiers.js",
       "lines": 100,
       "branches": 97.37,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/test-weakening.js",
+      "lines": 100,
+      "branches": 97.12,
       "functions": 100
     },
     {

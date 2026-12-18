@@ -374,6 +374,14 @@
       "tempDirFor": 1,
       "writeSnapshot": 1
     },
+    ".agents/scripts/check-test-weakening.js": {
+      "<anon checkTestWeakening/(s)#0>": 1,
+      "<anon checkTestWeakening/(s)#1>": 1,
+      "<anon runAsCli()#0>": 1.037037037037037,
+      "checkTestWeakening": 4,
+      "defaultBase": 2,
+      "parseArgs": 1
+    },
     ".agents/scripts/check-windows-git-perf.js": {
       "<anon gitMultiOutput/map(line)#0>": 2,
       "<anon registered.map(entry)#0>": 2,
@@ -7543,7 +7551,8 @@
     },
     ".agents/scripts/lib/orchestration/review-providers/review-guidance.js": {
       "loadReviewGuidance": 3,
-      "renderGuidanceBlock": 3
+      "renderGuidanceBlock": 3,
+      "renderReviewRules": 1
     },
     ".agents/scripts/lib/orchestration/review-providers/review-host.js": {
       "<anon createHostRunner/probe()#0>": 1,
@@ -8597,6 +8606,7 @@
       "stepPostCapture": 6
     },
     ".agents/scripts/lib/orchestration/story-handoff/preflight.js": {
+      "<anon carriedField(carried,degraded)#0>": 3,
       "<anon crapFloorFinding/map(m)#0>": 1,
       "<anon crapFloorFinding/map(m)#1>": 1,
       "<anon fastLaneChecks/map(cmd,args,i)#0>": 1,
@@ -8614,6 +8624,7 @@
       "<anon settlePreflight/findings.map(f)#0>": 1,
       "<anon STANDALONE_RATCHETS.map(r)#0>": 1,
       "<anon stepPreflight/rest.filter(c)#0>": 1,
+      "<anon testWeakeningFindings/handoffTestWeakening()#0>": 1,
       "carriedNote": 2,
       "carryBaselineCredits": 2,
       "coveredNote": 2,
@@ -8638,7 +8649,8 @@
       "settlePreflight": 2,
       "skipCiCovered": 2,
       "skipCovered": 3,
-      "stepPreflight": 5
+      "stepPreflight": 5,
+      "testWeakeningFindings": 3
     },
     ".agents/scripts/lib/orchestration/story-handoff/push.js": {
       "<anon readRemoteTip/failureOf(read)#0>": 2,
@@ -9636,6 +9648,51 @@
       "splitBySpeed": 2,
       "unrecognizedArgument": 1,
       "walkTestFiles": 5
+    },
+    ".agents/scripts/lib/test-weakening.js": {
+      "<anon deletedFindings/deleted.filter(f)#0>": 1,
+      "<anon deletedFindings/files.filter(f)#0>": 1,
+      "<anon deletedFindings/filter(p)#0>": 3,
+      "<anon deletedFindings/map(f)#0>": 1,
+      "<anon finding(path,kind,detail)#0>": 1,
+      "<anon formatFindings/findings.map(f)#0>": 1,
+      "<anon makeReader/run(args)#0>": 3,
+      "<anon makeReader/show(rev,file)#0>": 1,
+      "<anon parseNameStatus/map(row)#0>": 1,
+      "<anon rulesFor(file)#0>": 2,
+      "<anon scanTestWeakening/all.filter(f)#0>": 1,
+      "<anon scanTestWeakening/declared.map(d)#0>": 1,
+      "<anon scanTestWeakening/files.map(f)#0>": 1,
+      "<anon scanTestWeakening/filter(r)#0>": 1,
+      "<anon sides/rows.map(row)#0>": 3,
+      "<anon skippedFindings/files.filter(f)#0>": 1,
+      "<anon skippedFindings/flatMap(f)#0>": 2,
+      "<anon stillRuns(from,to)#0>": 5,
+      "<anon strippedFindings/both.flatMap(f)#0>": 3,
+      "<anon strippedFindings/files.filter(f)#0>": 2,
+      "<anon strippedFindings/files.map(f)#0>": 1,
+      "<anon testWeakeningPromptClause/declared.map(d)#0>": 1,
+      "assertionLines": 2,
+      "clearingTrailer": 1,
+      "count": 1,
+      "declarations": 1,
+      "deletedFindings": 2,
+      "formatFindings": 1,
+      "handoffTestWeakening": 2,
+      "isTestFile": 3,
+      "makeReader": 1,
+      "minus": 2,
+      "movedCalls": 4,
+      "parseDeclaration": 2,
+      "parseNameStatus": 1,
+      "readDeclaredWeakenings": 1,
+      "renamedOut": 5,
+      "scanTestWeakening": 1,
+      "sides": 1,
+      "skippedFindings": 1,
+      "strippedFindings": 1,
+      "testStem": 1,
+      "testWeakeningPromptClause": 2
     },
     ".agents/scripts/lib/ticket-body-sections.js": {
       "<anon sliceTicketBodyForDelivery/working.replace()#0>": 1,
