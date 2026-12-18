@@ -208,6 +208,10 @@ renames the current session ([runbook](../docs/runbooks/session-titles.md#allowi
 `mandrel doctor`'s `session-title-allowlist` advisory reports when it is
 missing.
 
+Before staging, run `mandrel doctor`: its `claude-settings` advisory names
+allow rules that skip auto mode's review, destructive commands the deny
+rules do not stop, and a top-level `defaultMode` that has no effect.
+
 ## Step 4 — Review the surfaced changelog and update consumer-side guidance
 
 Framework upgrades change behaviour the consumer's own `AGENTS.md` and

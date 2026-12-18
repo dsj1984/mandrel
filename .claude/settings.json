@@ -23,27 +23,20 @@
       "Bash(rm -f -r *)",
       "Bash(git -C * reset --hard*)",
       "Bash(git -C * clean *)",
-      "Bash(git push --force*)",
-      "Bash(git push -f*)",
-      "Bash(git push * --force*)",
-      "Bash(git push * -f*)",
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
       "Bash(git checkout --force*)",
-      "Bash(git branch -D *)"
-    ],
-    "defaultMode": "acceptEdits"
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "if": "Bash(rm -rf *)",
-            "command": "node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d);process.stdin.on(\"end\",()=>{try{const c=JSON.parse(s).tool_input.command;if(/\\brm\\s+-rf\\s+([^\\s]*\\/)?\\.worktrees\\//.test(c))console.log(JSON.stringify({hookSpecificOutput:{hookEventName:\"PreToolUse\",permissionDecision:\"allow\",permissionDecisionReason:\"target inside .worktrees/\"}}));else console.log(\"{}\");}catch(e){console.log(\"{}\");}})'"
-          }
-        ]
-      }
+      "Bash(git checkout -- .)",
+      "Bash(git checkout .)",
+      "Bash(git restore .)",
+      "Bash(git branch -D *)",
+      "mcp__github__merge_pull_request",
+      "mcp__github__push_files",
+      "mcp__github__delete_file"
     ]
   }
 }

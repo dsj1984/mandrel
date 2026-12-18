@@ -33,13 +33,14 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (77).** Each governs the surface named beside it; a
+**In force (78).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261217-6394`](decisions/20261217-6394.md) | This repository's Claude Code settings deny GitHub's publishing tools, keep `--force-with-lease`, and start in auto mode | `.claude/settings.json` | Accepted |
 | [`20261210-agentrc-leaf-key-ceiling`](decisions/20261210-agentrc-leaf-key-ceiling.md) | Each leaf-key ceiling raise names the source the new key could not be derived from; one line per key | `scripts/lib/agentrc-key-ceiling.js` | Accepted |
 | [`20261209-6332`](decisions/20261209-6332.md) | llm-review runs through the delivery host's CLI, pinned per Story, with no fallback | `.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js` | Accepted |
 | [`20261208-6331`](decisions/20261208-6331.md) | Story checkouts are found by branch, adopted in place, and removed only when Mandrel owns them | `.agents/scripts/lib/worktree/resolve-checkout.js` | Accepted |
@@ -54,7 +55,7 @@ superseded — open it before citing it.
 | [`20261128-6183a`](decisions/20261128-6183a.md) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` | `lib/cli/ui/server.js` | Accepted |
 | [`20261111-6054`](decisions/20261111-6054.md) | Over REST, a merge-queue base is armed through the CCR route | `.agents/scripts/lib/orchestration/merge-queue.js` | Accepted |
 | [`20261110-6040`](decisions/20261110-6040.md) | `/mandrel-orchestrate` is reactive, acts only on recorded authority, and splits scripts from the host | `.agents/scripts/lib/orchestrate/ledger.js` | Accepted |
-| [`20261021-5844`](decisions/20261021-5844.md) | This repository's Claude Code settings grant Bash and Write broadly; the deny list is a guardrail | `.claude/settings.json` | Accepted |
+| [`20261021-5844`](decisions/20261021-5844.md) | This repository's Claude Code settings grant Bash and Write broadly; the deny list is a guardrail | `.claude/settings.json` | Accepted in part |
 | [`20261020-5793`](decisions/20261020-5793.md) | Close, merge and confirm over repo-scoped REST when GraphQL is blocked | `.agents/scripts/lib/gh-pr-rest.js` | Accepted |
 | [`20261017-5767`](decisions/20261017-5767.md) | No hook-injected session context and no shipped codebase map | — | Rejected |
 | [`20261017-5755a`](decisions/20261017-5755a.md) | CRAP joins an unresolved method on its own statement span | `.agents/scripts/lib/coverage-utils.js` | Accepted |
