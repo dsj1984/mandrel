@@ -15,6 +15,20 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.146.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.145.0...mandrel-v2.146.0) (2026-12-18)
+
+
+### Added
+
+* a Story that changes a screen is checked in the running app when the project has a verify skill ([#6395](https://github.com/dsj1984/mandrel/issues/6395)) ([#6399](https://github.com/dsj1984/mandrel/issues/6399)) ([a97de11](https://github.com/dsj1984/mandrel/commit/a97de115dfe25c1c5f791089d9d1636be8f290ae))
+* handoff stops when a Story skips, deletes or strips tests without saying why, and the held review looks for loosened ones ([#6393](https://github.com/dsj1984/mandrel/issues/6393)) ([#6397](https://github.com/dsj1984/mandrel/issues/6397)) ([9cfcff1](https://github.com/dsj1984/mandrel/commit/9cfcff1b2077b1bb19278b7997fdf07d0839eb72))
+* mandrel doctor reports Claude Code settings that skip auto mode's review or miss destructive-command denials ([#6394](https://github.com/dsj1984/mandrel/issues/6394)) ([#6396](https://github.com/dsj1984/mandrel/issues/6396)) ([3e44954](https://github.com/dsj1984/mandrel/commit/3e4495444aa3327713a29f2f36bfafa9a5c1015b))
+
+
+### Fixed
+
+* **close:** leave the PR un-armed under --no-wait-merge (refs [#6400](https://github.com/dsj1984/mandrel/issues/6400)) ([#6401](https://github.com/dsj1984/mandrel/issues/6401)) ([3a645e5](https://github.com/dsj1984/mandrel/commit/3a645e5ee4b0fbf5fbc4469e001aacd9f49dd9cc))
+
 ## [2.145.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.144.0...mandrel-v2.145.0) (2026-12-17)
 
 
