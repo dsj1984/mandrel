@@ -7,6 +7,7 @@
  */
 
 import { loadGuidanceFile, MAX_GUIDANCE_CHARS } from '../../guidance-file.js';
+import { testWeakeningPromptClause } from '../../test-weakening.js';
 
 const DEFAULT_GUIDANCE_FILE = 'REVIEW.md';
 
@@ -53,5 +54,18 @@ export function renderGuidanceBlock(guidance) {
   return (
     `${PRECEDENCE_SENTENCE}\n\n<project-review-guidance>\n${guidance}\n` +
     '</project-review-guidance>\n\n'
+  );
+}
+
+/**
+ * The test-weakening clause, then the guidance block: what every LLM
+ * provider's prompt carries between its own rules and the output shape.
+ *
+ * @param {{ guidance?: string|null, declaredWeakenings?: Array<{ path: string, reason: string }> }} input
+ */
+export function renderReviewRules(input) {
+  return (
+    testWeakeningPromptClause(input.declaredWeakenings) +
+    renderGuidanceBlock(input.guidance)
   );
 }

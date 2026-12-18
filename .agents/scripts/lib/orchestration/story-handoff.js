@@ -36,6 +36,7 @@ import {
   nextHandoffAttempt,
 } from '../observability/handoff-telemetry.js';
 import { emitRuntimeFriction } from '../observability/runtime-friction.js';
+import { scanTestWeakening } from '../test-weakening.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
 import { defaultSleep } from '../util/sleep.js';
 import { coverageEnvelope } from './handoff-gates.js';
@@ -263,6 +264,7 @@ function stageSeams(deps) {
       ...gates,
       ...rescore,
       admitSuite: deps.admitSuite ?? withSuiteAdmission,
+      scanTestWeakening: deps.scanTestWeakening ?? scanTestWeakening,
     },
     'credited-run': {
       createLockChannel: deps.createLockChannel ?? createLockEventChannel,
@@ -429,6 +431,7 @@ async function recordRun(ctx, envelope, io) {
  *   writeSignal?: typeof import('../signals/write.js').appendSignal,
  *   readSignals?: typeof import('../signals/write.js').forEachLine,
  *   readReviewHistoryFn?: typeof readReviewHistory,
+ *   scanTestWeakening?: typeof scanTestWeakening,
  * }} deps `evidenceCwd` anchors close's evidence store (the main checkout);
  *   `runCommand` receives `onChunk`, `signal` and (when set)
  *   `timeoutMs` beside `cwd`/`env`; a runner that never calls `onChunk`

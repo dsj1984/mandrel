@@ -21,6 +21,7 @@ const HANDOFF_CAUSES = Object.freeze(
     'base-merge-failed',
     'preflight-unresolved',
     'first-check',
+    'test-weakening',
     'lint',
     'format',
     'quality-preview',

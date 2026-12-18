@@ -405,6 +405,10 @@ by `node .agents/scripts/story-handoff.js --help`.
   finding names its regressed rows and the kind's diff-scoped remedy command
   from the `check-baselines --format text` report — run that, not a
   whole-tree refresh.
+- **A `test-weakening` finding** names the test file, its kind (skipped,
+  deleted or stripped) and the trailer that clears it. Restore the test, or
+  add `Test-weakening: <path> — <reason>` to a branch commit when the Spec
+  sanctions it; the held review reads that reason as a claim to check.
 - **A `crap-floor` finding** names each method. Lower its complexity, or
   re-run at the same HEAD to accept the rise, which the post-capture gate and
   a `baseline-refresh:` row rewrite then judge. `--only mi` runs the

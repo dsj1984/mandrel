@@ -38,6 +38,7 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'check-doc-links.js',
   'check-gherkin-corpus.js',
   'check-test-temp-hygiene.js',
+  'check-test-weakening.js',
   'check-windows-git-perf.js',
   'ceremony-derive.js',
   'clean-temp.js',

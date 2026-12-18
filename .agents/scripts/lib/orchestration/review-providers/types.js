@@ -45,6 +45,9 @@
  *   providers render it via `renderExhaustiveDirective`.
  * @property {(string|null)=} guidance - Project review guidance; LLM-backed
  *   providers render it via `renderGuidanceBlock`.
+ * @property {Array<{ path: string, reason: string }>=} declaredWeakenings -
+ *   The branch's `Test-weakening` trailers; LLM-backed providers render them
+ *   via `testWeakeningPromptClause` as claims to check.
  * @property {number=} invokeTimeoutMs - `delivery.codeReview.invokeTimeoutMs`;
  *   absent → the `code-review` provider's default.
  * @property {number=} maxChunkChars - `delivery.codeReview.maxChunkChars`;

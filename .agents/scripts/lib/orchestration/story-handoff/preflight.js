@@ -8,6 +8,7 @@ import { getFirstChecks } from '../../config/handoff.js';
 import { getQuality } from '../../config/quality.js';
 import { extractFailureRows, joinFailureRows } from '../../failure-rows.js';
 import { STANDALONE_RATCHETS } from '../../standalone-ratchets.js';
+import { handoffTestWeakening } from '../../test-weakening.js';
 import { hashCommandConfig } from '../../validation-evidence.js';
 import {
   baselineComparePreflight,
@@ -154,6 +155,7 @@ export async function stepPreflight(ctx) {
     lint: null,
     covered: [],
     ciCovered: [],
+    degraded: [],
     carried: carryBaselinesOnly(ctx, prior, rest),
   };
   const lane = await runFastLane(ctx, fast, pass);
@@ -174,14 +176,32 @@ export async function stepPreflight(ctx) {
 async function runFastLane(ctx, checks, pass) {
   const scan = ctx.overlapRescore ? startDuplicationScan(ctx) : null;
   const isCompare = (c) => c.key === BASELINES_GATE_NAMES.independent;
-  const findings = await runSerial(
-    ctx,
-    checks.filter((c) => !isCompare(c)),
-    pass,
+  const findings = testWeakeningFindings(ctx, pass);
+  findings.push(
+    ...(await runSerial(
+      ctx,
+      checks.filter((c) => !isCompare(c)),
+      pass,
+    )),
   );
   const rescore = scan ? await joinRescore(ctx, scan) : null;
   findings.push(...(await runSerial(ctx, checks.filter(isCompare), pass)));
   return { findings, rescore };
+}
+
+/** The built-in test-weakening scan, ahead of every spawned check. */
+function testWeakeningFindings(ctx, pass) {
+  const { finding, degraded } = handoffTestWeakening(
+    () =>
+      ctx.scanTestWeakening({
+        cwd: ctx.cwd,
+        base: `origin/${ctx.baseBranch}`,
+        git: ctx.git,
+      }),
+    MAX_OFFENDING_LINES,
+  );
+  if (degraded) pass.degraded.push(degraded);
+  return finding ? [finding] : [];
 }
 
 async function runSerial(ctx, checks, pass) {
@@ -228,7 +248,10 @@ function settlePreflight(ctx, { findings: all, pass, extra }) {
   return ran(name, preflightSummary(pass), { ...carriedField(pass), ...extra });
 }
 
-const carriedField = ({ carried }) => (carried.length > 0 ? { carried } : {});
+const carriedField = ({ carried, degraded = [] }) => ({
+  ...(carried.length > 0 ? { carried } : {}),
+  ...(degraded.length > 0 ? { degraded } : {}),
+});
 
 /**
  * Join the overlapped scan; a re-score commit touches only the duplication

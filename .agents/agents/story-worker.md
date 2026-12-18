@@ -125,7 +125,9 @@ files on demand; a null digest path means no docs mandate. When the
 consumer declares `delivery.pullRequest.bodyTrailers`, record each required
 declaration as a git trailer on a branch commit
 (`git commit --trailer 'Key: value'`): close lifts the last one into the PR
-body, and you never edit a PR.
+body, and you never edit a PR. A test you skip, delete or strip carries a
+`Test-weakening: <path> — <reason>` trailer, or the handoff gate refuses it
+([`testing-standards.md`](../rules/testing-standards.md) § Anti-Gaming).
 
 ## Acceptance self-eval (MUST)
 
