@@ -500,6 +500,71 @@ export function matchesAnyFilePattern(patterns, files) {
   return files.some((file) => matchers.some((m) => m(file)));
 }
 
+/**
+ * Union of every `target: "web"` lens's `triggers.filePatterns` — read from
+ * the manifest, never re-listed, so there is one glob set to extend.
+ *
+ * @param {{ audits?: Record<string, object> }} rules
+ * @returns {string[]} Deduplicated globs, in manifest order.
+ */
+function resolveWebFilePatterns(rules) {
+  const patterns = new Set();
+  for (const entry of Object.values(rules?.audits ?? {})) {
+    if (entry?.target !== 'web') continue;
+    for (const glob of entry?.triggers?.filePatterns ?? []) {
+      if (typeof glob === 'string' && glob !== '') patterns.add(glob);
+    }
+  }
+  return [...patterns];
+}
+
+function probeWebSurface(probe) {
+  try {
+    return probe();
+  } catch {
+    return true;
+  }
+}
+
+function matchWebPaths(files) {
+  try {
+    const patterns = resolveWebFilePatterns(readAuditRulesSync());
+    return {
+      matchedPaths: files.filter((f) => matchesAnyFilePattern(patterns, [f])),
+      indeterminate: false,
+    };
+  } catch {
+    return { matchedPaths: [], indeterminate: true };
+  }
+}
+
+/**
+ * Whether a change touches a screen: a web-capable project AND a path
+ * matching a web lens glob. Planning's `/prototype` offer and delivery's app
+ * check share it. Both arms fail OPEN: an unreadable manifest is
+ * `indeterminate` and still `detected` on a web-capable project.
+ *
+ * @param {{ files?: string[], config?: object|null, projectRoot?: string, hasWebSurfaceFn?: typeof hasWebSurface }} params
+ * @returns {{ detected: boolean, webSurface: boolean, matchedPaths: string[], indeterminate: boolean }}
+ */
+export function matchWebSurface({
+  files = [],
+  config,
+  projectRoot = PROJECT_ROOT,
+  hasWebSurfaceFn = hasWebSurface,
+}) {
+  const webSurface = probeWebSurface(() =>
+    hasWebSurfaceFn({ config, projectRoot }),
+  );
+  const { matchedPaths, indeterminate } = matchWebPaths(files);
+  return {
+    detected: webSurface && (indeterminate || matchedPaths.length > 0),
+    webSurface,
+    matchedPaths,
+    indeterminate,
+  };
+}
+
 const SOURCE_CODE_EXTENSIONS = Object.freeze([
   '.js',
   '.mjs',

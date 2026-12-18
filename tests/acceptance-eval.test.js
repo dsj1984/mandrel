@@ -12,15 +12,18 @@ import {
   initVerdictSkeleton,
   readStoryAcceptanceCount,
   reconcileExpectedCriteria,
+  resolveAppCheck,
   resolveExpectedCriteria,
   runAcceptanceEval,
   runAcceptanceEvalCli,
   validateVerdict,
 } from '../.agents/scripts/acceptance-eval.js';
 import { runCoverageCapture } from '../.agents/scripts/coverage-capture.js';
+import { matchWebSurface } from '../.agents/scripts/lib/audit-suite/selector.js';
 import { publishEvent } from '../.agents/scripts/lib/coordination/channel.js';
 import {
   computeVerdictFingerprint,
+  decideAcceptanceEval,
   resolveAcceptanceEvalRound,
 } from '../.agents/scripts/lib/orchestration/acceptance-eval-decision.js';
 import {
@@ -1509,5 +1512,190 @@ describe('runAcceptanceEvalCli — coordination events', () => {
       assert.deepEqual(strip(envelope), strip(baseline));
     }
     assert.deepEqual([...degraded.lines, ...disabled.lines], []);
+  });
+});
+
+describe('appCheck — the running-app check for a screen change', () => {
+  const SKILL = '/work/.claude/skills/verify/SKILL.md';
+  const webMatch = (overrides = {}) => ({
+    detected: true,
+    webSurface: true,
+    matchedPaths: ['src/components/Nav.tsx'],
+    indeterminate: false,
+    ...overrides,
+  });
+  const resolve = ({ skill = true, match = webMatch() } = {}) => {
+    const probed = [];
+    const out = resolveAppCheck(
+      { files: ['src/components/Nav.tsx'], cwd: '/work', config: {} },
+      {
+        exists: (file) => skill && file === SKILL,
+        matchWebSurfaceFn: (args) => {
+          probed.push(args);
+          return match;
+        },
+      },
+    );
+    return { out, probed };
+  };
+
+  it('AC-1: required only with a verify skill, a web surface and a matching change', () => {
+    const { out, probed } = resolve();
+    assert.equal(out.required, true);
+    assert.equal(out.skill, '.claude/skills/verify/SKILL.md');
+    assert.deepEqual(out.paths, ['src/components/Nav.tsx']);
+    assert.equal(probed[0].projectRoot, '/work');
+  });
+
+  it('AC-1: not required, with the reason, when any arm is missing', () => {
+    const noSkill = resolve({ skill: false });
+    assert.equal(noSkill.out.required, false);
+    assert.match(noSkill.out.reason, /no \.claude\/skills\/verify\/SKILL\.md/);
+    assert.equal(noSkill.probed.length, 0, 'nothing is probed without a skill');
+
+    const noWeb = resolve({
+      match: webMatch({ webSurface: false, detected: false, matchedPaths: [] }),
+    });
+    assert.equal(noWeb.out.required, false);
+    assert.match(noWeb.out.reason, /no rendered web surface/);
+
+    const noMatch = resolve({
+      match: webMatch({ detected: false, matchedPaths: [] }),
+    });
+    assert.equal(noMatch.out.required, false);
+    assert.match(noMatch.out.reason, /no changed path matches/);
+  });
+
+  it('AC-6: the shared screen test matches a web lens glob only on a web-capable project', () => {
+    const files = ['src/components/Nav.tsx', 'lib/util.js'];
+    const web = matchWebSurface({
+      files,
+      config: {},
+      hasWebSurfaceFn: () => true,
+    });
+    assert.deepEqual(web.matchedPaths, ['src/components/Nav.tsx']);
+    assert.equal(web.detected, true);
+    const flat = matchWebSurface({
+      files,
+      config: {},
+      hasWebSurfaceFn: () => false,
+    });
+    assert.equal(flat.detected, false);
+  });
+
+  it('AC-1: --init writes the required record unfilled and returns it in the summary', async () => {
+    const writes = [];
+    const out = await initVerdictSkeleton(
+      { storyId: 6395, cwd: '/work', config: {} },
+      {
+        readAcceptanceImpl: async () => ['AC-1 holds'],
+        deriveCeremonyImpl: () => ({
+          files: ['src/components/Nav.tsx'],
+          verdictOwner: 'inline-self-eval',
+        }),
+        resolveRoundImpl: () => ({ round: 1, replay: false }),
+        readHeadImpl: () => null,
+        resolveAppCheckImpl: ({ files }) => ({
+          required: true,
+          skill: '.claude/skills/verify/SKILL.md',
+          paths: files,
+          reason: 'the change touches 1 UI path(s)',
+        }),
+        writeFileImpl: (_file, text) => writes.push(text),
+      },
+    );
+    assert.equal(out.appCheck.required, true);
+    const skeleton = JSON.parse(writes[0]);
+    assert.equal(skeleton.appCheck.status, '');
+    assert.equal(skeleton.appCheck.evidence, '');
+  });
+
+  const withCheck = (appCheck) =>
+    verdictFixture({
+      appCheck: {
+        required: true,
+        skill: '.claude/skills/verify/SKILL.md',
+        paths: ['src/components/Nav.tsx'],
+        reason: 'the change touches 1 UI path(s)',
+        ...appCheck,
+      },
+    });
+
+  it('AC-2: a required check left unfilled is refused before scoring', async () => {
+    const h = harness({ verdict: withCheck({ status: '', evidence: '' }) });
+    await assert.rejects(
+      () =>
+        runAcceptanceEvalCli(
+          ['--story', '4780', '--verdict', 'v.json'],
+          h.deps,
+        ),
+      /app check is required .* has no status.*No round was consumed/,
+    );
+    assert.equal(h.seen.length, 0, 'the scorer never ran');
+  });
+
+  it('AC-4: not-possible without a reason is refused; with one it is scored', async () => {
+    const bare = harness({
+      verdict: withCheck({ status: 'not-possible', evidence: ' ' }),
+    });
+    await assert.rejects(
+      () =>
+        runAcceptanceEvalCli(
+          ['--story', '4780', '--verdict', 'v.json'],
+          bare.deps,
+        ),
+      /not-possible app check needs its reason/,
+    );
+    assert.equal(bare.seen.length, 0);
+
+    const { envelope } = await runAcceptanceEval({
+      storyId: 4780,
+      verdict: withCheck({
+        status: 'not-possible',
+        evidence: 'no browser on the host',
+      }),
+      config: {},
+      emitSignal: false,
+      round: 1,
+    });
+    assert.equal(envelope.decision, 'proceed');
+    assert.deepEqual(envelope.appCheck, {
+      required: true,
+      status: 'not-possible',
+      evidence: 'no browser on the host',
+    });
+  });
+
+  it('AC-3: failed redrafts inside the cap and blocks at it; checked proceeds', () => {
+    const decide = (status, round) =>
+      decideAcceptanceEval({
+        verdict: withCheck({ status, evidence: 'opened /nav' }),
+        maxRounds: 2,
+        round,
+      }).decision;
+    assert.equal(decide('failed', 1), 'redraft');
+    assert.equal(decide('failed', 2), 'block');
+    assert.equal(decide('checked', 1), 'proceed');
+  });
+
+  it('AC-5: a verdict without appCheck keeps its fingerprint and envelope decision', () => {
+    const plain = verdictFixture();
+    assert.equal(
+      computeVerdictFingerprint(plain),
+      computeVerdictFingerprint({ ...plain, appCheck: { required: false } }),
+    );
+    assert.notEqual(
+      computeVerdictFingerprint(withCheck({ status: 'failed', evidence: 'x' })),
+      computeVerdictFingerprint(
+        withCheck({ status: 'checked', evidence: 'x' }),
+      ),
+    );
+    const outcome = decideAcceptanceEval({
+      verdict: plain,
+      maxRounds: 2,
+      round: 1,
+    });
+    assert.equal(outcome.decision, 'proceed');
+    assert.equal(outcome.appCheck, null);
   });
 });

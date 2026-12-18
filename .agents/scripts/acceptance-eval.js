@@ -18,11 +18,12 @@
  * @see .agents/schemas/acceptance-eval-verdict.schema.json
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deriveCeremony, resolveDefaultBaseRef } from './ceremony-derive.js';
+import { matchWebSurface } from './lib/audit-suite/selector.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { getDeliveryRouting } from './lib/config/delivery-routing.js';
 import { resolvedTempRoot } from './lib/config/temp-paths.js';
@@ -177,12 +178,71 @@ export async function readStoryAcceptanceCount(args, deps) {
   return acceptance ? acceptance.length : null;
 }
 
+/** The project's own instructions for opening its running app. */
+export const VERIFY_SKILL_PATH = '.claude/skills/verify/SKILL.md';
+
+const APP_CHECK_STATUSES = Object.freeze(['checked', 'failed', 'not-possible']);
+
+function appCheckReason(match) {
+  if (!match.webSurface) return 'project has no rendered web surface';
+  if (!match.detected) return 'no changed path matches a web lens filePattern';
+  return match.indeterminate
+    ? 'web-capable project and the UI-path manifest could not be read'
+    : `the change touches ${match.matchedPaths.length} UI path(s)`;
+}
+
+/**
+ * Whether the change must be looked at in the running app: the project ships
+ * a verify skill, has a web surface, and the change set touches it. Without
+ * the skill nothing else is probed, so such a project sees no change.
+ *
+ * @param {{ files: string[]|null, cwd: string, config: object }} args
+ * @param {{ exists?: (file: string) => boolean, matchWebSurfaceFn?: typeof matchWebSurface }} [deps]
+ * @returns {{ required: boolean, skill: string|null, paths: string[], reason: string }}
+ */
+export function resolveAppCheck(
+  { files, cwd, config },
+  { exists = existsSync, matchWebSurfaceFn = matchWebSurface } = {},
+) {
+  if (!exists(path.join(cwd, VERIFY_SKILL_PATH))) {
+    return {
+      required: false,
+      skill: null,
+      paths: [],
+      reason: `no ${VERIFY_SKILL_PATH} in the work directory`,
+    };
+  }
+  const match = matchWebSurfaceFn({
+    files: files ?? [],
+    config,
+    projectRoot: cwd,
+  });
+  return {
+    required: match.detected,
+    skill: VERIFY_SKILL_PATH,
+    paths: match.matchedPaths,
+    reason: appCheckReason(match),
+  };
+}
+
+/** A required check is left for the owner to fill. */
+function skeletonAppCheck(appCheck) {
+  if (!appCheck) return {};
+  return {
+    appCheck: appCheck.required
+      ? { ...appCheck, status: '', evidence: '' }
+      : appCheck,
+  };
+}
+
 /**
  * The `--init` skeleton: one record per `acceptance[]` item, in order, with
  * `index` and `criterion` filled and `verdict` / `evidence` left empty for
- * the verdict owner. Deliberately schema-invalid until filled.
+ * the verdict owner, plus an `appCheck` record whose `status` / `evidence`
+ * are left empty when the check is required. Deliberately schema-invalid
+ * until filled.
  *
- * @param {{ storyId: number, acceptance: string[], round: number, commitSha: string|null }} args
+ * @param {{ storyId: number, acceptance: string[], round: number, commitSha: string|null, appCheck?: ReturnType<typeof resolveAppCheck> }} args
  * @returns {object}
  */
 export function buildVerdictSkeleton({
@@ -190,6 +250,7 @@ export function buildVerdictSkeleton({
   acceptance,
   round,
   commitSha,
+  appCheck,
 }) {
   return {
     storyId,
@@ -202,17 +263,62 @@ export function buildVerdictSkeleton({
       verdict: '',
       evidence: '',
     })),
+    ...skeletonAppCheck(appCheck),
   };
 }
 
 export function findUnfilledCriteria(verdict) {
   const criteria = Array.isArray(verdict?.criteria) ? verdict.criteria : [];
-  const blank = (v) => typeof v !== 'string' || v.trim().length === 0;
   return criteria
     .map((c, i) =>
-      blank(c?.verdict) || blank(c?.evidence) ? (c?.index ?? i) : null,
+      isBlank(c?.verdict) || isBlank(c?.evidence) ? (c?.index ?? i) : null,
     )
     .filter((i) => i !== null);
+}
+
+function missingAppCheckEvidence(status) {
+  return status === 'not-possible'
+    ? 'a not-possible app check needs its reason in evidence'
+    : `a ${status} app check needs evidence of what was opened and seen`;
+}
+
+/**
+ * Why the `appCheck` record cannot be scored, or `null`. A required check
+ * needs a status; any status needs evidence — for `not-possible`, the reason.
+ */
+export function findAppCheckProblem(verdict) {
+  const check = verdict?.appCheck ?? {};
+  const status = check.status ?? '';
+  if (status === '') {
+    return check.required === true
+      ? `the app check is required (${check.reason}) but has no status`
+      : null;
+  }
+  if (!APP_CHECK_STATUSES.includes(status)) {
+    return `appCheck.status must be one of ${APP_CHECK_STATUSES.join('|')}`;
+  }
+  return isBlank(check.evidence) ? missingAppCheckEvidence(status) : null;
+}
+
+function isBlank(value) {
+  return typeof value !== 'string' || value.trim().length === 0;
+}
+
+function assertCriteriaFilled(verdict) {
+  const unfilled = findUnfilledCriteria(verdict);
+  if (unfilled.length === 0) return;
+  throw new Error(
+    `acceptance-eval: verdict record(s) at index ${unfilled.join(', ')} are unfilled — ` +
+      'every record needs a verdict (met|partial|unmet) and evidence before scoring. No round was consumed.',
+  );
+}
+
+function assertAppCheckFilled(verdict) {
+  const problem = findAppCheckProblem(verdict);
+  if (!problem) return;
+  throw new Error(
+    `acceptance-eval: ${problem} — fill appCheck (status checked|failed|not-possible, evidence) by following ${VERIFY_SKILL_PATH}. No round was consumed.`,
+  );
 }
 
 /**
@@ -220,12 +326,8 @@ export function findUnfilledCriteria(verdict) {
  * scoring, so the mistake costs no round.
  */
 export function assertVerdictFilled(verdict) {
-  const unfilled = findUnfilledCriteria(verdict);
-  if (unfilled.length === 0) return;
-  throw new Error(
-    `acceptance-eval: verdict record(s) at index ${unfilled.join(', ')} are unfilled — ` +
-      'every record needs a verdict (met|partial|unmet) and evidence before scoring. No round was consumed.',
-  );
+  assertCriteriaFilled(verdict);
+  assertAppCheckFilled(verdict);
 }
 
 function readHeadSha(cwd) {
@@ -245,9 +347,10 @@ function readHeadSha(cwd) {
  *   deriveCeremonyImpl?: typeof deriveCeremony,
  *   resolveRoundImpl?: typeof resolveAcceptanceEvalRound,
  *   readHeadImpl?: typeof readHeadSha,
+ *   resolveAppCheckImpl?: typeof resolveAppCheck,
  *   writeFileImpl?: (file: string, text: string) => void,
  * }} [deps]
- * @returns {Promise<{ verdictPath: string, files: string[]|null, verdictOwner: string, round: number, criteria: number }>}
+ * @returns {Promise<{ verdictPath: string, files: string[]|null, verdictOwner: string, round: number, criteria: number, appCheck: ReturnType<typeof resolveAppCheck> }>}
  */
 export async function initVerdictSkeleton({ storyId, cwd, config }, deps = {}) {
   const {
@@ -255,6 +358,7 @@ export async function initVerdictSkeleton({ storyId, cwd, config }, deps = {}) {
     deriveCeremonyImpl = deriveCeremony,
     resolveRoundImpl = resolveAcceptanceEvalRound,
     readHeadImpl = readHeadSha,
+    resolveAppCheckImpl = resolveAppCheck,
     writeFileImpl = (file, text) => {
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, text, 'utf8');
@@ -273,11 +377,13 @@ export async function initVerdictSkeleton({ storyId, cwd, config }, deps = {}) {
     ceremonyProfile: getDeliveryRouting(config).ceremonyProfile,
   });
   const { round } = resolveRoundImpl({ epicId: null, storyId, config });
+  const appCheck = resolveAppCheckImpl({ files: ceremony.files, cwd, config });
   const skeleton = buildVerdictSkeleton({
     storyId,
     acceptance,
     round,
     commitSha: readHeadImpl(cwd),
+    appCheck,
   });
   const verdictPath = path.join(
     resolvedTempRoot(config),
@@ -292,6 +398,7 @@ export async function initVerdictSkeleton({ storyId, cwd, config }, deps = {}) {
     verdictOwner: ceremony.verdictOwner,
     round,
     criteria: acceptance.length,
+    appCheck,
   };
 }
 
@@ -538,6 +645,7 @@ export async function runAcceptanceEval(
       evidence: c.evidence,
     })),
     verifyRuns: scoreVerifyRuns(verdict, verifyRuns).verifyRuns,
+    appCheck: outcome.appCheck,
     signalEmitted,
     replay,
     verdictFingerprint,
@@ -590,6 +698,12 @@ function formatUnmet(unmet) {
         `- #${c.index} ${c.criterion ?? 'criterion'} (${c.verdict})${c.evidence ? `: ${c.evidence}` : ''}`,
     )
     .join('\n');
+}
+
+/** What a `block` leaves unmet: criteria, then a failed app check. */
+function blockedItems({ unmetCriteria, appCheck }) {
+  const items = unmetCriteria.map((c) => `#${c.index} (${c.verdict})`);
+  return appCheck?.status === 'failed' ? [...items, 'the app check'] : items;
 }
 
 /** The throttled inbox read of both modes: the envelope's `coordination`. */
@@ -755,9 +869,7 @@ export async function runAcceptanceEvalCli(
   logger.info(JSON.stringify(envelope));
 
   if (exitCode !== 0) {
-    const names = envelope.unmetCriteria
-      .map((c) => `#${c.index} (${c.verdict})`)
-      .join(', ');
+    const names = blockedItems(envelope).join(', ');
     const summary = `round cap (${envelope.cap}) reached with criteria still unmet: ${names}.`;
     const blocked = await recordBlockFn({
       provider: () => (deps.createProviderFn ?? createProvider)(config),

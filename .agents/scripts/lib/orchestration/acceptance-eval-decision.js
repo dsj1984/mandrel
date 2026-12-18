@@ -94,9 +94,22 @@ export function scoreVerifyRuns(verdict, verifyRuns = []) {
   return { criteria: scored, verifyRuns: runs };
 }
 
+/** The filled app check, or `null` when the verdict carries none. */
+function summarizeAppCheck(check) {
+  if (!check?.status) return null;
+  return {
+    required: check.required === true,
+    status: check.status,
+    evidence: check.evidence,
+  };
+}
+
 /**
+ * A `failed` app check redrafts like an unmet criterion; `not-possible` never
+ * blocks and is only surfaced in `appCheck`.
+ *
  * @param {object} args
- * @param {{ criteria?: Array<object> }} args.verdict Its own `round` is ignored.
+ * @param {{ criteria?: Array<object>, appCheck?: object }} args.verdict Its own `round` is ignored.
  * @param {number} args.maxRounds
  * @param {number} [args.round] From `resolveAcceptanceEvalRound`.
  * @param {Array<object>} [args.verifyRuns] The gate's own scoped runs.
@@ -108,6 +121,7 @@ export function scoreVerifyRuns(verdict, verifyRuns = []) {
  *   metCount: number,
  *   notMet: Array<{ index: number, criterion: string, verdict: string, evidence: string }>,
  *   capReached: boolean,
+ *   appCheck: { required: boolean, status: string, evidence: string }|null,
  * }}
  */
 export function decideAcceptanceEval({
@@ -122,7 +136,8 @@ export function decideAcceptanceEval({
     scoreVerifyRuns(verdict, verifyRuns).criteria,
   );
   const totalCriteria = metCount + notMet.length;
-  const allMet = notMet.length === 0;
+  const appCheck = summarizeAppCheck(verdict?.appCheck);
+  const allMet = notMet.length === 0 && appCheck?.status !== 'failed';
   const capReached = round >= cap;
 
   let decision;
@@ -142,6 +157,7 @@ export function decideAcceptanceEval({
     metCount,
     notMet,
     capReached,
+    appCheck,
   };
 }
 
@@ -242,9 +258,22 @@ function readPriorAcceptanceEvalRecords({
   return records;
 }
 
-/** No gate inputs hashes the verdict alone, keeping recorded fingerprints. */
-function withGateInputs(canonical, { verifyRuns = [], headSha = null } = {}) {
+function appCheckInputs(verdict) {
+  const check = summarizeAppCheck(verdict?.appCheck);
+  return check ? [check.status, check.evidence] : null;
+}
+
+/**
+ * No gate inputs and no app check hashes the verdict alone, keeping
+ * recorded fingerprints.
+ */
+function withGateInputs(
+  canonical,
+  { verifyRuns = [], headSha = null } = {},
+  app = null,
+) {
   const runs = verifyRuns.map((r) => [r.command, r.outcome]);
+  if (app) return { canonical, runs, head: headSha, app };
   return runs.length > 0 || headSha
     ? { canonical, runs, head: headSha }
     : canonical;
@@ -255,7 +284,7 @@ function withGateInputs(canonical, { verifyRuns = [], headSha = null } = {}) {
  * verify outcomes and HEAD — so an unchanged evaluation fingerprints the same
  * and real rework does not.
  *
- * @param {{ criteria?: Array<object> }} verdict
+ * @param {{ criteria?: Array<object>, appCheck?: { status?: string, evidence?: string } }} verdict
  * @param {{ verifyRuns?: Array<{ command: string, outcome: string }>, headSha?: string|null }} [gate]
  */
 export function computeVerdictFingerprint(verdict, gate) {
@@ -267,7 +296,9 @@ export function computeVerdictFingerprint(verdict, gate) {
     typeof c?.evidence === 'string' ? c.evidence : '',
   ]);
   return createHash('sha256')
-    .update(JSON.stringify(withGateInputs(canonical, gate)))
+    .update(
+      JSON.stringify(withGateInputs(canonical, gate, appCheckInputs(verdict))),
+    )
     .digest('hex')
     .slice(0, 16);
 }

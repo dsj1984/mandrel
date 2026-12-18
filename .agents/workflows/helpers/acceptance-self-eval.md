@@ -105,6 +105,16 @@ per-criterion, mid-delivery, and evaluates the actual work product.
      every `{ index, criterion, verdict: met|partial|unmet, evidence,
      verifyEvidence[] }` record, in acceptance-array order. A fresh critic
      **returns that path to you** rather than calling the gate itself.
+
+   **App check.** When the skeleton's `appCheck.required` is true (the project
+   ships `.claude/skills/verify/SKILL.md`, has a web surface, and `files`
+   touches it), the verdict owner reads that skill as a document, follows it
+   for the changed screens, tries one thing that should fail, saves any
+   screenshot under `temp/scratch/story-<id>/`, and fills `appCheck.status` —
+   `checked`, `failed` or `not-possible` — with `evidence` of what was opened
+   and seen (for `not-possible`, the reason). Unfilled is refused before
+   scoring; `failed` redrafts; `not-possible` never blocks and shows in the
+   envelope.
 2. **Decide — exactly one gate call per round.** Run the gate against that one
    verdict file (the caller's Step 1a names the exact invocation — omit
    `--epic`). The gate **scores the verdict the round produced** — schema

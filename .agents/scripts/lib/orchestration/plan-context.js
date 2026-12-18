@@ -5,11 +5,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { readAuditRulesSync } from '../audit-suite/audit-rules-reader.js';
-import {
-  hasWebSurface,
-  matchesAnyFilePattern,
-} from '../audit-suite/selector.js';
+import { matchWebSurface } from '../audit-suite/selector.js';
 import { findSimilarOpenStories } from '../duplicate-search.js';
 import { extractProvenanceFooters } from '../findings/route-finding.js';
 import { loadGuidanceFile, MAX_GUIDANCE_CHARS } from '../guidance-file.js';
@@ -361,52 +357,11 @@ export function buildScopeTriageSignal({ seedText = '' } = {}) {
   };
 }
 
-const WEB_LENS_TARGET = 'web';
-
 /**
  * Sample size of matched UI paths: the signal rides the ~2KB `--out` stdout
  * digest; `matchedPathCount` carries the full total.
  */
 const UI_MATCHED_PATH_SAMPLE = 5;
-
-/**
- * Union of every `target: "web"` lens's `triggers.filePatterns` — read from
- * the manifest, never re-listed, so there is one glob set to extend.
- *
- * @param {{ audits?: Record<string, object> }} rules
- * @returns {string[]} Deduplicated globs, in manifest order.
- */
-function resolveWebFilePatterns(rules) {
-  const patterns = new Set();
-  for (const entry of Object.values(rules?.audits ?? {})) {
-    if (entry?.target !== WEB_LENS_TARGET) continue;
-    for (const glob of entry?.triggers?.filePatterns ?? []) {
-      if (typeof glob === 'string' && glob !== '') patterns.add(glob);
-    }
-  }
-  return [...patterns];
-}
-
-/**
- * Predicted paths on a UI surface. An unreadable manifest is indeterminate and
- * fails OPEN: a spurious offer costs nothing, a missed one defeats it.
- *
- * @returns {{ matchedPaths: string[], indeterminate: boolean }}
- */
-function resolveWebFootprintMatch(predictedPaths) {
-  let patterns;
-  try {
-    patterns = resolveWebFilePatterns(readAuditRulesSync());
-  } catch {
-    return { matchedPaths: [], indeterminate: true };
-  }
-  return {
-    matchedPaths: predictedPaths.filter((p) =>
-      matchesAnyFilePattern(patterns, [p]),
-    ),
-    indeterminate: false,
-  };
-}
 
 /**
  * @param {{
@@ -463,17 +418,9 @@ function buildUiSurfaceSignal({ complexitySignals, config, cwd } = {}) {
     : [];
   const projectRoot =
     typeof cwd === 'string' && cwd !== '' ? cwd : process.cwd();
-
-  let webSurface;
-  try {
-    webSurface = hasWebSurface({ config, projectRoot });
-  } catch {
-    webSurface = true; // indeterminate ⇒ fail open
-  }
-
-  const { matchedPaths, indeterminate } =
-    resolveWebFootprintMatch(predictedPaths);
-  const detected = webSurface && (indeterminate || matchedPaths.length > 0);
+  const { detected, webSurface, matchedPaths, indeterminate } = matchWebSurface(
+    { files: predictedPaths, config, projectRoot },
+  );
   const sample = matchedPaths.slice(0, UI_MATCHED_PATH_SAMPLE);
 
   return {
