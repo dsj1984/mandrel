@@ -1516,7 +1516,7 @@ describe('runAcceptanceEvalCli — coordination events', () => {
 });
 
 describe('appCheck — the running-app check for a screen change', () => {
-  const SKILL = '/work/.claude/skills/verify/SKILL.md';
+  const SKILL = path.join('/work', '.claude/skills/verify/SKILL.md');
   const webMatch = (overrides = {}) => ({
     detected: true,
     webSurface: true,
