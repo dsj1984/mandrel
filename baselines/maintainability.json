@@ -3199,6 +3199,10 @@
       "mi": 136.293
     },
     {
+      "path": "lib/cli/doctor-checks/claude-settings.js",
+      "mi": 109.603
+    },
+    {
       "path": "lib/cli/doctor-checks/codex.js",
       "mi": 100.975
     },
