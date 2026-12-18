@@ -10909,6 +10909,31 @@
       "<anon run/(code)#0>": 1,
       "run": 1
     },
+    "lib/cli/doctor-checks/claude-settings.js": {
+      "<anon bashRuleMatches/map(part)#0>": 1,
+      "<anon findings/DESTRUCTIVE_SAMPLES.filter(command)#0>": 1,
+      "<anon findings/filter(settings)#0>": 1,
+      "<anon findings/present.flatMap(settings)#0>": 1,
+      "<anon findings/stops(command)#0/deny.some(r)#0>": 1,
+      "<anon findings/stops(command)#0>": 1,
+      "<anon normalize(rule)#0>": 2,
+      "<anon quote(items)#0/items.map(item)#0>": 1,
+      "<anon quote(items)#0>": 1,
+      "<anon rulesOf(settings,key)#0/list.filter(rule)#0>": 1,
+      "<anon rulesOf(settings,key)#0>": 2,
+      "<anon runClaudeSettings/()#0>": 1,
+      "<anon runClaudeSettings/filter(settings)#0>": 1,
+      "<anon runClaudeSettings/map(rel)#0>": 1,
+      "<anon skipsReview/allow.filter(rule)#0>": 3,
+      "<anon skipsReview/GITHUB_MCP_RISKY.every(tool)#0/deny.some(r)#0>": 1,
+      "<anon skipsReview/GITHUB_MCP_RISKY.every(tool)#0>": 2,
+      "bashRuleMatches": 7,
+      "describeSkips": 2,
+      "findings": 5,
+      "readSettings": 2,
+      "runClaudeSettings": 4,
+      "skipsReview": 1
+    },
     "lib/cli/doctor-checks/codex.js": {
       "<anon projectionParity/filter(n,body)#0>": 2,
       "<anon projectionParity/filter(n)#0>": 1,
@@ -11089,6 +11114,7 @@
       "runMigrate": 4
     },
     "lib/cli/registry.js": {
+      "<anon advisory:claude-settings(opts)#0>": 1,
       "<anon advisory:session-title-allowlist(opts)#0>": 1,
       "<anon advisory:suite-ownership(opts)#0>": 1,
       "<anon advisory:test-credit-path(opts)#0>": 1,
