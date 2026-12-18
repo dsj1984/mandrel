@@ -1527,7 +1527,7 @@ describe('appCheck — the running-app check for a screen change', () => {
   const resolve = ({ skill = true, match = webMatch() } = {}) => {
     const probed = [];
     const out = resolveAppCheck(
-      { files: ['src/components/Nav.tsx'], cwd: '/work', config: {} },
+      { readFiles: () => ['src/components/Nav.tsx'], cwd: '/work', config: {} },
       {
         exists: (file) => skill && file === SKILL,
         matchWebSurfaceFn: (args) => {
@@ -1595,10 +1595,10 @@ describe('appCheck — the running-app check for a screen change', () => {
         }),
         resolveRoundImpl: () => ({ round: 1, replay: false }),
         readHeadImpl: () => null,
-        resolveAppCheckImpl: ({ files }) => ({
+        resolveAppCheckImpl: ({ readFiles }) => ({
           required: true,
           skill: '.claude/skills/verify/SKILL.md',
-          paths: files,
+          paths: readFiles(),
           reason: 'the change touches 1 UI path(s)',
         }),
         writeFileImpl: (_file, text) => writes.push(text),
@@ -1620,6 +1620,35 @@ describe('appCheck — the running-app check for a screen change', () => {
         ...appCheck,
       },
     });
+
+  it('AC-1: an underivable change set keeps a web-capable check required', () => {
+    const web = matchWebSurface({
+      files: null,
+      config: {},
+      hasWebSurfaceFn: () => true,
+    });
+    assert.equal(web.indeterminate, true);
+    assert.equal(web.detected, true);
+  });
+
+  it('AC-2: the gate re-derives the requirement, so deleting appCheck does not skip it', async () => {
+    const h = harness({ verdict: verdictFixture() });
+    h.deps.resolveAppCheckImpl = () => ({
+      required: true,
+      skill: '.claude/skills/verify/SKILL.md',
+      paths: ['src/components/Nav.tsx'],
+      reason: 'the change touches 1 UI path(s)',
+    });
+    await assert.rejects(
+      () =>
+        runAcceptanceEvalCli(
+          ['--story', '4780', '--verdict', 'v.json'],
+          h.deps,
+        ),
+      /app check is required .* has no status.*No round was consumed/,
+    );
+    assert.equal(h.seen.length, 0, 'the scorer never ran');
+  });
 
   it('AC-2: a required check left unfilled is refused before scoring', async () => {
     const h = harness({ verdict: withCheck({ status: '', evidence: '' }) });

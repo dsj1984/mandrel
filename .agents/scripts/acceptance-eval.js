@@ -187,7 +187,7 @@ function appCheckReason(match) {
   if (!match.webSurface) return 'project has no rendered web surface';
   if (!match.detected) return 'no changed path matches a web lens filePattern';
   return match.indeterminate
-    ? 'web-capable project and the UI-path manifest could not be read'
+    ? 'web-capable project and the change set or UI-path manifest could not be read'
     : `the change touches ${match.matchedPaths.length} UI path(s)`;
 }
 
@@ -196,12 +196,14 @@ function appCheckReason(match) {
  * a verify skill, has a web surface, and the change set touches it. Without
  * the skill nothing else is probed, so such a project sees no change.
  *
- * @param {{ files: string[]|null, cwd: string, config: object }} args
+ * @param {{ readFiles: () => string[]|null, cwd: string, config: object }} args
+ *   `readFiles` is called only when the skill exists; `null` (an underivable
+ *   change set) is indeterminate and keeps a web-capable project's check required.
  * @param {{ exists?: (file: string) => boolean, matchWebSurfaceFn?: typeof matchWebSurface }} [deps]
  * @returns {{ required: boolean, skill: string|null, paths: string[], reason: string }}
  */
 export function resolveAppCheck(
-  { files, cwd, config },
+  { readFiles, cwd, config },
   { exists = existsSync, matchWebSurfaceFn = matchWebSurface } = {},
 ) {
   if (!exists(path.join(cwd, VERIFY_SKILL_PATH))) {
@@ -213,7 +215,7 @@ export function resolveAppCheck(
     };
   }
   const match = matchWebSurfaceFn({
-    files: files ?? [],
+    files: readFiles(),
     config,
     projectRoot: cwd,
   });
@@ -330,6 +332,40 @@ export function assertVerdictFilled(verdict) {
   assertAppCheckFilled(verdict);
 }
 
+function deriveStoryCeremony(
+  { storyId, cwd, config },
+  deriveCeremonyImpl = deriveCeremony,
+) {
+  return deriveCeremonyImpl({
+    storyId,
+    baseRef: resolveDefaultBaseRef({ config, cwd }),
+    cwd,
+    ceremonyProfile: getDeliveryRouting(config).ceremonyProfile,
+  });
+}
+
+/**
+ * The gate re-derives the app-check requirement and it replaces the
+ * verdict's own, so editing or deleting `appCheck` cannot skip a required
+ * check. Refused before scoring, consuming no round.
+ */
+function withGateAppCheck({ storyId, cwd, config, verdict }, deps) {
+  const workCwd = path.resolve(cwd ?? process.cwd());
+  const gate = (deps.resolveAppCheckImpl ?? resolveAppCheck)({
+    cwd: workCwd,
+    config,
+    readFiles: () =>
+      deriveStoryCeremony(
+        { storyId, cwd: workCwd, config },
+        deps.deriveCeremonyImpl,
+      ).files,
+  });
+  if (!gate.required && !verdict.appCheck) return verdict;
+  const checked = { ...verdict, appCheck: { ...verdict.appCheck, ...gate } };
+  assertAppCheckFilled(checked);
+  return checked;
+}
+
 function readHeadSha(cwd) {
   const res = gitSpawn(cwd, 'rev-parse', 'HEAD');
   const sha = res.status === 0 ? `${res.stdout ?? ''}`.trim() : '';
@@ -370,14 +406,16 @@ export async function initVerdictSkeleton({ storyId, cwd, config }, deps = {}) {
       `acceptance-eval --init: Story #${storyId}'s acceptance[] could not be read — no skeleton written.`,
     );
   }
-  const ceremony = deriveCeremonyImpl({
-    storyId,
-    baseRef: resolveDefaultBaseRef({ config, cwd }),
-    cwd,
-    ceremonyProfile: getDeliveryRouting(config).ceremonyProfile,
-  });
+  const ceremony = deriveStoryCeremony(
+    { storyId, cwd, config },
+    deriveCeremonyImpl,
+  );
   const { round } = resolveRoundImpl({ epicId: null, storyId, config });
-  const appCheck = resolveAppCheckImpl({ files: ceremony.files, cwd, config });
+  const appCheck = resolveAppCheckImpl({
+    readFiles: () => ceremony.files,
+    cwd,
+    config,
+  });
   const skeleton = buildVerdictSkeleton({
     storyId,
     acceptance,
@@ -840,6 +878,11 @@ export async function runAcceptanceEvalCli(
     );
   }
 
+  const scoredVerdict = withGateAppCheck(
+    { storyId, cwd, config, verdict },
+    deps,
+  );
+
   // From the validated verdict, so it fires even with an injected scorer.
   warnOnFullSuiteVerify(verdict, logger);
 
@@ -855,7 +898,7 @@ export async function runAcceptanceEvalCli(
   });
   const scored = await runAcceptanceEvalImpl({
     storyId,
-    verdict,
+    verdict: scoredVerdict,
     config,
     emitSignal,
     ...gate,

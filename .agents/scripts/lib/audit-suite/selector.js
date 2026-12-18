@@ -527,6 +527,7 @@ function probeWebSurface(probe) {
 }
 
 function matchWebPaths(files) {
+  if (!Array.isArray(files)) return { matchedPaths: [], indeterminate: true };
   try {
     const patterns = resolveWebFilePatterns(readAuditRulesSync());
     return {
@@ -541,10 +542,10 @@ function matchWebPaths(files) {
 /**
  * Whether a change touches a screen: a web-capable project AND a path
  * matching a web lens glob. Planning's `/prototype` offer and delivery's app
- * check share it. Both arms fail OPEN: an unreadable manifest is
- * `indeterminate` and still `detected` on a web-capable project.
+ * check share it. Both arms fail OPEN: an unreadable manifest or a `null`
+ * file list is `indeterminate` and still `detected` on a web-capable project.
  *
- * @param {{ files?: string[], config?: object|null, projectRoot?: string, hasWebSurfaceFn?: typeof hasWebSurface }} params
+ * @param {{ files?: string[]|null, config?: object|null, projectRoot?: string, hasWebSurfaceFn?: typeof hasWebSurface }} params
  * @returns {{ detected: boolean, webSurface: boolean, matchedPaths: string[], indeterminate: boolean }}
  */
 export function matchWebSurface({
