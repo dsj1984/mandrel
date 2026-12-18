@@ -166,7 +166,7 @@ function closeArgs({ cwd, config }) {
     injectedProvider: fakeProvider(),
     injectedConfig: config,
     skipSync: true,
-    noWaitForMerge: true,
+    waitForMerge: false,
     injectedNotify: () => Promise.resolve(),
     injectedGh: makeFakeGh((args) =>
       args[1] === 'create' ? 'https://github.com/o/r/pull/7' : undefined,

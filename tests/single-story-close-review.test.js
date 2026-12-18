@@ -600,7 +600,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
     t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
     return {
       storyId: 2839,
-      noWaitForMerge: true,
+      waitForMerge: false,
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
@@ -763,7 +763,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
     const recorder = fakeProviderRecorder();
     const outcome = await runSingleStoryClose({
       storyId: 2839,
-      noWaitForMerge: true,
+      waitForMerge: false,
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
@@ -881,7 +881,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
       const recorder = fakeProviderRecorder();
       const outcome = await runSingleStoryClose({
         storyId: 2839,
-        noWaitForMerge: true,
+        waitForMerge: false,
         cwd: '/repo',
         skipValidation: true,
         skipSync: true,
@@ -958,7 +958,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
       let reviewed = false;
       const outcome = await runSingleStoryClose({
         storyId: 2839,
-        noWaitForMerge: true,
+        waitForMerge: false,
         cwd: '/repo',
         skipValidation: true,
         skipSync: true,
@@ -1033,7 +1033,7 @@ describe('runSingleStoryClose no-verdict halt (Story #5982)', () => {
     t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
     return {
       storyId: 2839,
-      noWaitForMerge: true,
+      waitForMerge: false,
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,

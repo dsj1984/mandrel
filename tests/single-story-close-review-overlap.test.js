@@ -876,7 +876,7 @@ function closeArgs({ recorder, events, runCodeReview, ...rest }) {
     cwd: '/repo',
     skipValidation: false,
     skipSync: true,
-    noWaitForMerge: true,
+    waitForMerge: false,
     injectedProvider: recorder.provider,
     injectedConfig: fakeConfig(),
     injectedGh: makeFakeGh((args) => {
