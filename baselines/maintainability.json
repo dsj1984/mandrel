@@ -84,7 +84,7 @@
     },
     {
       "path": ".agents/scripts/check-test-weakening.js",
-      "mi": 101.523
+      "mi": 102.821
     },
     {
       "path": ".agents/scripts/check-windows-git-perf.js",
@@ -2108,7 +2108,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-guidance.js",
-      "mi": 105.864
+      "mi": 109.02
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-host.js",
