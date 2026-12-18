@@ -90,6 +90,14 @@ describe('scanTestWeakening — the three kinds', () => {
     assert.deepEqual(kinds(scan(root)), ['tests/sub.test.js deleted']);
   });
 
+  it('flags a test renamed inside its test directory to a name the runner skips', () => {
+    const root = copyGitRepo(template);
+    runGit(root, 'checkout', '-q', '-b', 'work');
+    runGit(root, 'mv', 'tests/sub.test.js', 'tests/sub.test.js.bak');
+    runGit(root, 'commit', '-q', '--no-verify', '-m', 'rename out');
+    assert.deepEqual(kinds(scan(root)), ['tests/sub.test.js deleted']);
+  });
+
   it('formats each finding with its file, kind and clearing trailer', () => {
     const root = branchWith({ remove: ['tests/sub.test.js'] });
     const [line] = formatFindings(scan(root).findings);

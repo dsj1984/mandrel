@@ -82,11 +82,8 @@ function parseNameStatus(stdout) {
     .split('\n')
     .filter(Boolean)
     .map((row) => {
-      const [code, first, second] = row.split('\t');
-      const status = code[0];
-      return status === 'R'
-        ? { status, from: first, path: second }
-        : { status, from: first, path: first };
+      const [code, from, path = from] = row.split('\t');
+      return { status: code[0], from, path };
     });
 }
 
@@ -94,10 +91,18 @@ function parseNameStatus(stdout) {
  * The test rows; a test renamed to a path no runner picks up is its deletion.
  */
 function renamedOut(row) {
-  if (isTestFile(row.path)) return row;
-  if (row.status !== 'R' || !isTestFile(row.from)) return null;
-  return { status: 'D', from: row.from, path: row.from };
+  const { status, from, path } = row;
+  if (status === 'R' && isTestFile(from) && !stillRuns(from, path)) {
+    return { status: 'D', from, path: from };
+  }
+  return isTestFile(path) ? row : null;
 }
+
+/** A renamed test keeps its `.test`/`.spec` name, its code extension, and its test status. */
+const stillRuns = (from, to) =>
+  isTestFile(to) &&
+  (CODE_EXT_RE.test(to) || FEATURE_RE.test(to)) &&
+  (!TEST_FILE_RE.test(from) || TEST_FILE_RE.test(to));
 
 /**
  * A `<path> — <reason>` declaration; a missing reason declares nothing.
