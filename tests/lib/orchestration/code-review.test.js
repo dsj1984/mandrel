@@ -117,6 +117,7 @@ test('runCodeReview: passes scope/ticketId/baseRef/headRef to the adapter', asyn
     depth: 'standard',
     effort: 'low',
     guidance: null,
+    declaredWeakenings: [],
     invokeTimeoutMs: undefined,
     maxChunkChars: undefined,
   });

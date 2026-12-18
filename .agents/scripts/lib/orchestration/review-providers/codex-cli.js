@@ -24,7 +24,7 @@ import {
   renderDepthDirective,
   renderExhaustiveDirective,
 } from './review-depth.js';
-import { renderGuidanceBlock } from './review-guidance.js';
+import { renderReviewRules } from './review-guidance.js';
 
 const PROBE_TIMEOUT_MS = 5000;
 const INVOKE_TIMEOUT_MS = 15 * 60 * 1000;
@@ -112,9 +112,10 @@ export function defaultProbeCodexCommand(opts = {}) {
 
 /**
  * @param {{ baseRef: string, headRef: string, depth?: ReviewDepth,
- *   exhaustive?: boolean, guidance?: string|null }} args
+ *   exhaustive?: boolean, guidance?: string|null,
+ *   declaredWeakenings?: Array<{ path: string, reason: string }> }} args
  */
-function buildReviewPrompt({ baseRef, headRef, depth, exhaustive, guidance }) {
+function buildReviewPrompt({ baseRef, headRef, depth, exhaustive, ...rules }) {
   return (
     `Review the code changes in the git diff \`${baseRef}...${headRef}\` ` +
     `of this repository (run \`git diff ${baseRef}...${headRef}\` to read ` +
@@ -124,7 +125,7 @@ function buildReviewPrompt({ baseRef, headRef, depth, exhaustive, guidance }) {
     'version when attributable (otherwise null), a short title, a markdown ' +
     'body explaining why it is wrong and how to fix it, and a category. ' +
     `Do not modify any file.\n\n${BUG_CLASS_RULE}\n\n` +
-    renderGuidanceBlock(guidance) +
+    renderReviewRules(rules) +
     'Report findings ONLY through the required output schema; an empty ' +
     '`findings` array means no problems.\n'
   );

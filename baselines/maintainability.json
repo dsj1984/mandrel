@@ -83,6 +83,10 @@
       "mi": 95.86
     },
     {
+      "path": ".agents/scripts/check-test-weakening.js",
+      "mi": 102.821
+    },
+    {
       "path": ".agents/scripts/check-windows-git-perf.js",
       "mi": 95.062
     },
@@ -2104,7 +2108,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-guidance.js",
-      "mi": 105.864
+      "mi": 109.02
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/review-host.js",
@@ -2725,6 +2729,10 @@
     {
       "path": ".agents/scripts/lib/test-tiers.js",
       "mi": 107.774
+    },
+    {
+      "path": ".agents/scripts/lib/test-weakening.js",
+      "mi": 105.591
     },
     {
       "path": ".agents/scripts/lib/ticket-body-sections.js",

@@ -52,7 +52,7 @@ import {
   renderDepthDirective,
   renderExhaustiveDirective,
 } from './review-depth.js';
-import { renderGuidanceBlock } from './review-guidance.js';
+import { renderReviewRules } from './review-guidance.js';
 import { probeClaudeCli } from './security-review.js';
 
 const claudeArgs = (effort) => [
@@ -273,7 +273,7 @@ function buildPrompt(input, diff, callers, cap, scope = WHOLE_DIFF_NOTE) {
       renderDepthDirective(input.depth) +
         renderExhaustiveDirective(input.exhaustive),
     )
-    .replace('{guidance}', () => renderGuidanceBlock(input.guidance));
+    .replace('{guidance}', () => renderReviewRules(input));
   return `${head}<diff>\n${body}${note}\n</diff>\n${callers}`;
 }
 
@@ -571,7 +571,7 @@ export function createCodeReviewProviderForRegistry(deps = {}) {
     const budget =
       maxCharsOf(input) -
       callers.length -
-      renderGuidanceBlock(input.guidance).length -
+      renderReviewRules(input).length -
       manifest.length -
       sliceNote(MAX_REVIEW_CHUNKS, MAX_REVIEW_CHUNKS).length;
     const chunks = packChunks(sections, budget);

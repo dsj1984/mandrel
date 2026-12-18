@@ -7,6 +7,7 @@ import { getPaths, PROJECT_ROOT, resolveConfig } from '../config-resolver.js';
 import { softFailOrThrow } from '../degraded-mode.js';
 import { gitSpawn } from '../git-utils.js';
 import { resolveNavConfig } from '../orchestration/plan-navigation.js';
+import { isTestFile, testStem as stemOf } from '../test-weakening.js';
 import { globMatcher } from '../util/glob-match.js';
 import { escapeRegExp } from '../util/regex.js';
 import { withTimeout } from '../util/with-timeout.js';
@@ -507,27 +508,6 @@ const SOURCE_CODE_EXTENSIONS = Object.freeze([
   '.ts',
   '.tsx',
 ]);
-
-// biome-ignore lint/complexity/useRegexLiterals: constructor form keeps the MI walker able to score this module.
-const TEST_FILE_RE = new RegExp(String.raw`\.(test|spec)\.[cm]?[jt]sx?$`);
-// biome-ignore lint/complexity/useRegexLiterals: constructor form keeps the MI walker able to score this module.
-const TEST_DIR_RE = new RegExp(
-  '(^|/)(tests?|__tests__|spec|e2e|__mocks__)(/|$)',
-);
-// biome-ignore lint/complexity/useRegexLiterals: constructor form keeps the MI walker able to score this module.
-const CODE_EXT_RE = new RegExp(String.raw`\.[cm]?[jt]sx?$`);
-
-function isTestFile(file) {
-  return TEST_FILE_RE.test(file) || TEST_DIR_RE.test(file);
-}
-
-/**
- * Basename without `.test`/`.spec` infix and code extension.
- */
-function stemOf(file) {
-  const base = file.split('/').pop() ?? file;
-  return base.replace(TEST_FILE_RE, '').replace(CODE_EXT_RE, '');
-}
 
 /**
  * `sourceWithoutSiblingTest`: a source file changed with no same-stem test
