@@ -70,8 +70,8 @@ sensitive footprint buys a **deep review**, not a fresh acceptance critic.
 
 **One verdict owner per Story** — named by `verdictOwner`: the inline
 self-eval under `minimal` / `standard` (the default), a fresh maker-blind
-critic under `strict`. Never both. Start from the
-skeleton — it derives § 3's `files` and `verdictOwner` with the same function:
+critic under `strict`. Never both. Start from the skeleton (it derives
+§ 3's `files` and `verdictOwner`):
 
 `node <main-repo>/.agents/scripts/acceptance-eval.js --story <storyId> --init
 --cwd <workCwd>`
@@ -85,8 +85,8 @@ evidence, and scores it in **one** gate call. Bounded by `delivery.acceptanceEva
 --verdict <verdict-path> --cwd <workCwd>`
 
 Refused before scoring (no round): a `criteria[]` length off the
-`acceptance[]` count, an unfilled record, an uncited `verify[]` entry. The
-gate runs scoped entries in `--cwd`.
+`acceptance[]` count, an unfilled record or required `appCheck`, an uncited
+`verify[]` entry. The gate runs scoped entries in `--cwd`.
 
 `proceed` → § 5. `redraft` → one more round inside the cap. `block` → **do
 not close**: the gate already flipped `agent::blocked`.

@@ -215,7 +215,7 @@ function scanForWebAssets(root) {
  * @param {{ config?: object|null, projectRoot?: string }} [params]
  * @returns {boolean}
  */
-export function hasWebSurface({ config, projectRoot = PROJECT_ROOT } = {}) {
+function hasWebSurface({ config, projectRoot = PROJECT_ROOT } = {}) {
   if (resolveNavConfig(config).routeGlobs.length > 0) return true;
 
   if (_webSurfaceFsCache.has(projectRoot)) {
@@ -498,6 +498,72 @@ export function matchesAnyFilePattern(patterns, files) {
   if (!patterns?.length || !files?.length) return false;
   const matchers = patterns.map((p) => globMatcher(p, { dot: true }));
   return files.some((file) => matchers.some((m) => m(file)));
+}
+
+/**
+ * Union of every `target: "web"` lens's `triggers.filePatterns` — read from
+ * the manifest, never re-listed, so there is one glob set to extend.
+ *
+ * @param {{ audits?: Record<string, object> }} rules
+ * @returns {string[]} Deduplicated globs, in manifest order.
+ */
+function resolveWebFilePatterns(rules) {
+  const patterns = new Set();
+  for (const entry of Object.values(rules?.audits ?? {})) {
+    if (entry?.target !== 'web') continue;
+    for (const glob of entry?.triggers?.filePatterns ?? []) {
+      if (typeof glob === 'string' && glob !== '') patterns.add(glob);
+    }
+  }
+  return [...patterns];
+}
+
+function probeWebSurface(probe) {
+  try {
+    return probe();
+  } catch {
+    return true;
+  }
+}
+
+function matchWebPaths(files) {
+  if (!Array.isArray(files)) return { matchedPaths: [], indeterminate: true };
+  try {
+    const patterns = resolveWebFilePatterns(readAuditRulesSync());
+    return {
+      matchedPaths: files.filter((f) => matchesAnyFilePattern(patterns, [f])),
+      indeterminate: false,
+    };
+  } catch {
+    return { matchedPaths: [], indeterminate: true };
+  }
+}
+
+/**
+ * Whether a change touches a screen: a web-capable project AND a path
+ * matching a web lens glob. Planning's `/prototype` offer and delivery's app
+ * check share it. Both arms fail OPEN: an unreadable manifest or a `null`
+ * file list is `indeterminate` and still `detected` on a web-capable project.
+ *
+ * @param {{ files?: string[]|null, config?: object|null, projectRoot?: string, hasWebSurfaceFn?: typeof hasWebSurface }} params
+ * @returns {{ detected: boolean, webSurface: boolean, matchedPaths: string[], indeterminate: boolean }}
+ */
+export function matchWebSurface({
+  files = [],
+  config,
+  projectRoot = PROJECT_ROOT,
+  hasWebSurfaceFn = hasWebSurface,
+}) {
+  const webSurface = probeWebSurface(() =>
+    hasWebSurfaceFn({ config, projectRoot }),
+  );
+  const { matchedPaths, indeterminate } = matchWebPaths(files);
+  return {
+    detected: webSurface && (indeterminate || matchedPaths.length > 0),
+    webSurface,
+    matchedPaths,
+    indeterminate,
+  };
 }
 
 const SOURCE_CODE_EXTENSIONS = Object.freeze([

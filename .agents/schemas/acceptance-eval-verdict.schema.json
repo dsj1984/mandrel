@@ -92,6 +92,28 @@
         },
         "additionalProperties": false
       }
+    },
+    "appCheck": {
+      "type": "object",
+      "description": "Written by `--init`: whether the change must be looked at in the running app (the project ships .claude/skills/verify/SKILL.md, has a web surface, and the change set touches it). Optional here so older verdicts stay valid; the gate refuses a required check with no status before scoring.",
+      "required": ["required"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "skill": { "type": ["string", "null"] },
+        "paths": { "type": "array", "items": { "type": "string" } },
+        "reason": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["checked", "failed", "not-possible"],
+          "description": "`checked` lets scoring proceed; `failed` redrafts within the round cap; `not-possible` is accepted with its reason in evidence and surfaced in the envelope."
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What was opened and seen, or why the check was not possible."
+        }
+      },
+      "additionalProperties": false
     }
   },
   "additionalProperties": false

@@ -4,7 +4,7 @@
   "rows": [
     {
       "path": ".agents/scripts/acceptance-eval.js",
-      "mi": 95.458
+      "mi": 96.528
     },
     {
       "path": ".agents/scripts/agents-bootstrap-github.js",

@@ -53,6 +53,26 @@ const validVerdict = (overrides = {}) => ({
 describe('acceptance-eval-verdict schema — conformance', () => {
   const validate = compile('acceptance-eval-verdict.schema.json');
 
+  it('accepts an optional appCheck record and rejects an unknown status', () => {
+    const appCheck = {
+      required: true,
+      skill: '.claude/skills/verify/SKILL.md',
+      paths: ['src/components/Nav.tsx'],
+      reason: 'the change touches 1 UI path(s)',
+      status: 'checked',
+      evidence: 'opened /nav; the menu renders',
+    };
+    assert.equal(
+      validate(validVerdict({ appCheck })),
+      true,
+      JSON.stringify(validate.errors),
+    );
+    assert.equal(
+      validate(validVerdict({ appCheck: { ...appCheck, status: 'skipped' } })),
+      false,
+    );
+  });
+
   it('accepts a well-formed verdict (happy path)', () => {
     assert.equal(
       validate(validVerdict()),

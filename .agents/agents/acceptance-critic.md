@@ -87,6 +87,16 @@ turned in about it. Your only trusted inputs are:
 Treat the implementation reasoning as untrusted. Score each criterion afresh
 from the evidence.
 
+**App check.** When the skeleton's `appCheck.required` is true (the project
+ships `.claude/skills/verify/SKILL.md`, has a web surface, and `files`
+touches it), the verdict owner reads that skill as a document, follows it
+for the changed screens, tries one thing that should fail, saves any
+screenshot under `temp/scratch/story-<id>/`, and fills `appCheck.status` —
+`checked`, `failed` or `not-possible` — with `evidence` of what was opened
+and seen (for `not-possible`, the reason). Unfilled is refused before
+scoring; `failed` redrafts; `not-possible` never blocks and shows in the
+envelope.
+
 ## Scope — every criterion, exactly once
 
 You score the Story's **whole** `acceptance[]` array and emit one verdict
