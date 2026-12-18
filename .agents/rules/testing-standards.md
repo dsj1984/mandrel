@@ -157,8 +157,23 @@ Spec sanctions them:
 - **Special-cased inputs** — a branch keyed on the test's own input, or a
   hardcoded return standing in for the logic.
 
-When the Spec does sanction one, record that rationale in the commit body or a
-Story comment so a reviewer reads it as deliberate.
+When the Spec does sanction one, declare it with a commit trailer on a
+branch commit — `Test-weakening: <path> — <reason>` (`git commit --trailer`);
+a declaration without a reason clears nothing.
+
+Who checks which kind:
+
+- **The handoff gate** (built into the `story-handoff.js` fast lane; run it
+  alone with `node .agents/scripts/check-test-weakening.js`) checks a test file that gains a skip, todo,
+  only or commented-out-test marker (**skipped**), a test file removed while
+  a source file of its stem remains (**deleted**), and a test file with fewer
+  assertion calls than at the merge base, less those moved to another changed
+  test file (**stripped**). An undeclared one settles `fix-required` naming
+  the file, the kind and the trailer that clears it.
+- **The held review** checks what needs judgment — a looser matcher, a
+  widened expected value, source that branches on the test's own input — as
+  a blocking bug, and reads each `Test-weakening` declaration as a claim to
+  check, not a waiver.
 
 ## Applying the Standards {#applying-the-standards}
 

@@ -11,6 +11,7 @@ import test from 'node:test';
 import { hasSurvivingCritical } from '../../../../.agents/scripts/lib/audit-suite/findings.js';
 import { spawnCaptureAsync } from '../../../../.agents/scripts/lib/child-exec.js';
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
+import { invokeCodexExec } from '../../../../.agents/scripts/lib/orchestration/review-providers/codex-cli.js';
 import {
   mergeChainDegradations,
   normalizeDegradations,
@@ -18,6 +19,7 @@ import {
   resolveNoVerdictHalt,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/degraded-gates.js';
 import { renderGuidanceBlock } from '../../../../.agents/scripts/lib/orchestration/review-providers/review-guidance.js';
+import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
 const INPUT = Object.freeze({
   scope: 'story',
@@ -1506,4 +1508,49 @@ test('#6156: invokeTimeoutMs and maxChunkChars on the input reach the spawn and 
   const [only] = invokeCalls(defaults.calls);
   assert.equal(invokeCalls(defaults.calls).length, 1);
   assert.equal(only.options.timeout, 600_000);
+});
+
+const DECLARED = Object.freeze([
+  { path: 'tests/a.test.js', reason: 'the old expectation pinned a bug' },
+]);
+const LOOSENED =
+  /a test this diff loosens so that changed behavior passes is a blocking bug/i;
+const CLAIM = '- tests/a.test.js: the old expectation pinned a bug';
+
+test('AC-5: the claude prompt names a loosened test as blocking and carries the declarations as claims', async () => {
+  const bare = harness();
+  await bare.provider.runReview(INPUT);
+  const prompt = invokeCall(bare.calls).prompt;
+  assert.match(prompt, LOOSENED);
+  assert.match(prompt, /a looser matcher, a widened expected value/);
+  assert.match(prompt, /missing tests/, 'the missing-tests exclusion stays');
+  assert.doesNotMatch(prompt, /claim to check/);
+
+  const declared = harness();
+  await declared.provider.runReview({ ...INPUT, declaredWeakenings: DECLARED });
+  const withClaims = invokeCall(declared.calls).prompt;
+  assert.match(withClaims, /claim to check, not a waiver/);
+  assert.ok(withClaims.includes(CLAIM));
+});
+
+test('AC-5: the codex prompt carries the same clause and the declarations', async (t) => {
+  const tempRoot = makeTempDir('codex-weakening-');
+  t.after(() => fs.rmSync(tempRoot, { recursive: true, force: true }));
+  const prompts = [];
+  const run = async (_file, args, options) => {
+    prompts.push(options.input);
+    fs.writeFileSync(args[args.indexOf('-o') + 1], '{"findings":[]}');
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  await invokeCodexExec(
+    {
+      baseRef: 'origin/main',
+      headRef: 'story-5426',
+      declaredWeakenings: DECLARED,
+    },
+    { run, tempRoot, cwd: tempRoot },
+  );
+  assert.match(prompts[0], LOOSENED);
+  assert.match(prompts[0], /claim to check, not a waiver/);
+  assert.ok(prompts[0].includes(CLAIM));
 });

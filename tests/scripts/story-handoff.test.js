@@ -284,6 +284,8 @@ function harness({
     evidenceCwd: tempRoot,
     scopeGate: scopeOutFormat,
     presentBaselines: [],
+    // No test reads a real branch: the scan finds nothing unless a test says so.
+    scanTestWeakening: () => ({ findings: [], declared: [], scanned: [] }),
   };
   const run = () => runStoryHandoff({ storyId: STORY, cwd, config }, deps);
   return {
@@ -6095,6 +6097,71 @@ describe('story-handoff — the preflight fast lane (Story #6099)', () => {
     ]);
     assert.ok(checks.includes('lint'), 'the remaining checks still ran');
     assert.equal(h.reviews.length, 0);
+  });
+});
+
+describe('story-handoff — the built-in test-weakening scan', () => {
+  test('AC-1: an undeclared finding settles fix-required before any check or suite, naming the file, the kind and the trailer', async () => {
+    const h = harness({
+      config: configFor({
+        delivery: { handoff: { firstChecks: [{ cmd: 'pre-screen' }] } },
+      }),
+    });
+    const seen = [];
+    h.deps.scanTestWeakening = (input) => {
+      seen.push(input);
+      return {
+        findings: [
+          {
+            path: 'tests/a.test.js',
+            kind: 'skipped',
+            detail: 'skip/todo/only markers 0 → 1',
+          },
+        ],
+        declared: [],
+        scanned: ['tests/a.test.js'],
+      };
+    };
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.failedStep, 'preflight');
+    assert.equal(envelope.cause, 'test-weakening');
+    assert.equal(seen[0].base, 'origin/main');
+    const { detail, findings } = stopStep(envelope);
+    assert.equal(findings[0].check, 'test-weakening');
+    assert.match(detail, /tests\/a\.test\.js: skipped/);
+    assert.ok(detail.includes('Test-weakening: tests/a.test.js — <reason>'));
+    const keys = spawned(h.runCommand);
+    for (const key of ['typecheck', 'lint', 'coverage-capture.js']) {
+      assert.ok(!keys.includes(key), `${key} never spawns`);
+    }
+    assert.equal(h.reviews.length, 0, 'no review round is spent');
+  });
+
+  test('AC-4: a scan that throws adds a degraded note and the run goes on', async () => {
+    const h = harness();
+    h.deps.scanTestWeakening = () => {
+      throw new Error('git merge-base failed');
+    };
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 0);
+    const preflight = envelope.steps.find((s) => s.name === 'preflight');
+    assert.equal(preflight.outcome, 'ran');
+    assert.deepEqual(preflight.degraded, [
+      'test-weakening scan errored, not judged: git merge-base failed',
+    ]);
+  });
+
+  test('AC-6: --help describes the scan, its kinds and the clearing trailer', () => {
+    const res = spawnSync(process.execPath, [CLI, '--help'], {
+      encoding: 'utf8',
+    });
+    const help = `${res.stdout}${res.stderr}`;
+    assert.match(help, /built-in test-weakening scan/);
+    for (const kind of ['(skipped)', '(deleted)', '(stripped)']) {
+      assert.ok(help.includes(kind), kind);
+    }
+    assert.ok(help.includes('Test-weakening: <path> — <reason>'));
   });
 });
 

@@ -108,7 +108,7 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
 1. **Base merge:** merge `origin/<baseBranch>` into the Story branch
    **first**, ahead of every check: close's base-sync then no-ops. Then close's **duplication re-score**, committed
    **untagged** before any credit.
-2. **Preflight — blocking.** Fast lane first: `delivery.handoff.firstChecks`,
+2. **Preflight — blocking.** Fast lane: test-weakening, `delivery.handoff.firstChecks`,
    `check-baselines`; a finding stops there. Then `typecheck`/`lint`/`format`
    (close's credit), `quality-preview.js --crap-floor` (a floor breach
    stops before the suite; a same-HEAD re-run accepts it), each ratchet; one

@@ -11,6 +11,7 @@ import { remoteBaseRef } from '../changed-files.js';
 import { resolveConfig } from '../config-resolver.js';
 import { gitSpawn } from '../git-utils.js';
 import { PROJECT_ROOT } from '../project-root.js';
+import { readDeclaredWeakenings } from '../test-weakening.js';
 import { globMatcher } from '../util/glob-match.js';
 import { computeChangeSet } from './change-set.js';
 import {
@@ -589,6 +590,11 @@ async function executeReviewPipeline({ opts, config, envelope }) {
       codeReviewConfig?.effortByDepth,
     ),
     guidance: guidance.guidance,
+    declaredWeakenings: readDeclaredWeakenings(
+      opts.cwd ?? PROJECT_ROOT,
+      baseRef,
+      headRef,
+    ),
     invokeTimeoutMs: codeReviewConfig?.invokeTimeoutMs,
     maxChunkChars: codeReviewConfig?.maxChunkChars,
   };
