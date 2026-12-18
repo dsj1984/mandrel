@@ -21,6 +21,11 @@ function parseArgs(argv) {
   return { base: values.base ?? null, json: values.json === true };
 }
 
+function defaultBase(config, cwd) {
+  const resolved = config ?? resolveConfig({ cwd });
+  return `origin/${resolved?.project?.baseBranch ?? 'main'}`;
+}
+
 /**
  * @param {string[]} argv
  * @param {{ cwd?: string, config?: object, scanFn?: typeof scanTestWeakening,
@@ -28,16 +33,17 @@ function parseArgs(argv) {
  * @returns {number} the exit code.
  */
 export function checkTestWeakening(argv, deps = {}) {
-  const out = deps.out ?? ((s) => process.stdout.write(s));
-  const err = deps.err ?? ((s) => process.stderr.write(s));
-  const cwd = deps.cwd ?? process.cwd();
+  const {
+    cwd = process.cwd(),
+    out = (s) => process.stdout.write(s),
+    err = (s) => process.stderr.write(s),
+    scanFn = scanTestWeakening,
+  } = deps;
   let opts;
   let result;
   try {
     opts = parseArgs(argv);
-    const config = deps.config ?? resolveConfig({ cwd });
-    const base = opts.base ?? `origin/${config?.project?.baseBranch ?? 'main'}`;
-    result = (deps.scanFn ?? scanTestWeakening)({ cwd, base });
+    result = scanFn({ cwd, base: opts.base ?? defaultBase(deps.config, cwd) });
   } catch (e) {
     err(`[test-weakening] ${e?.message ?? e}\n`);
     return EXIT.usage;
