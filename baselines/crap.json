@@ -1304,7 +1304,6 @@
       "hasWebSurface": 5,
       "isIntegrationMarker": 2,
       "isPolicyTextFile": 3,
-      "isTestFile": 2,
       "lensTriggerFires": 6,
       "loadAuditRules": 1.0233236151603498,
       "makeTargetApplicabilityProbe": 1,
@@ -1322,7 +1321,6 @@
       "scanNearRoot": 9.026569355037108,
       "selectAudits": 7,
       "selectSensitivePathClasses": 4,
-      "stemOf": 1,
       "ticketSearchText": 3
     },
     ".agents/scripts/lib/audit-suite/sensitive-paths.js": {
@@ -8599,7 +8597,6 @@
       "stepPostCapture": 6
     },
     ".agents/scripts/lib/orchestration/story-handoff/preflight.js": {
-      "<anon carriedField(carried)#0>": 2,
       "<anon crapFloorFinding/map(m)#0>": 1,
       "<anon crapFloorFinding/map(m)#1>": 1,
       "<anon fastLaneChecks/map(cmd,args,i)#0>": 1,
