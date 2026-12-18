@@ -33,6 +33,18 @@
       "percentage": 11.11
     },
     {
+      "path": ".agents/scripts/check-comment-citations.js",
+      "duplicatedLines": 11,
+      "totalLines": 123,
+      "percentage": 8.94
+    },
+    {
+      "path": ".agents/scripts/check-test-weakening.js",
+      "duplicatedLines": 11,
+      "totalLines": 86,
+      "percentage": 12.79
+    },
+    {
       "path": ".agents/scripts/check-windows-git-perf.js",
       "duplicatedLines": 16,
       "totalLines": 138,
