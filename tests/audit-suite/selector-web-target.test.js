@@ -24,11 +24,14 @@ import Ajv from 'ajv';
 
 import {
   _resetWebSurfaceCache,
-  hasWebSurface,
+  matchWebSurface,
   selectAudits,
 } from '../../.agents/scripts/lib/audit-suite/selector.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { MockProvider } from '../fixtures/mock-provider.js';
+
+/** The project-level arm of the shared screen test. */
+const hasWebSurface = (args) => matchWebSurface(args).webSurface;
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMAS_ROOT = path.join(HERE, '..', '..', '.agents', 'schemas');

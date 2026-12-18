@@ -215,7 +215,7 @@ function scanForWebAssets(root) {
  * @param {{ config?: object|null, projectRoot?: string }} [params]
  * @returns {boolean}
  */
-export function hasWebSurface({ config, projectRoot = PROJECT_ROOT } = {}) {
+function hasWebSurface({ config, projectRoot = PROJECT_ROOT } = {}) {
   if (resolveNavConfig(config).routeGlobs.length > 0) return true;
 
   if (_webSurfaceFsCache.has(projectRoot)) {
