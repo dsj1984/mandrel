@@ -163,8 +163,8 @@ a declaration without a reason clears nothing.
 
 Who checks which kind:
 
-- **The handoff gate** (`check-test-weakening.js`, built into the
-  `story-handoff.js` fast lane) checks a test file that gains a skip, todo,
+- **The handoff gate** (built into the `story-handoff.js` fast lane; run it
+  alone with `node .agents/scripts/check-test-weakening.js`) checks a test file that gains a skip, todo,
   only or commented-out-test marker (**skipped**), a test file removed while
   a source file of its stem remains (**deleted**), and a test file with fewer
   assertion calls than at the merge base, less those moved to another changed

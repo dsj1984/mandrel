@@ -82,6 +82,14 @@ describe('scanTestWeakening — the three kinds', () => {
     assert.deepEqual(kinds(scan(root)), ['tests/sub.test.js deleted']);
   });
 
+  it('flags a test renamed out of the test-file pattern as deleted', () => {
+    const root = copyGitRepo(template);
+    runGit(root, 'checkout', '-q', '-b', 'work');
+    runGit(root, 'mv', 'tests/sub.test.js', 'src/sub.test.js.bak');
+    runGit(root, 'commit', '-q', '--no-verify', '-m', 'rename out');
+    assert.deepEqual(kinds(scan(root)), ['tests/sub.test.js deleted']);
+  });
+
   it('formats each finding with its file, kind and clearing trailer', () => {
     const root = branchWith({ remove: ['tests/sub.test.js'] });
     const [line] = formatFindings(scan(root).findings);
@@ -142,6 +150,19 @@ describe('scanTestWeakening — Test-weakening declarations', () => {
         reason: 'the assertion moved into a fixture check',
       },
     ]);
+  });
+
+  it('a trailer clears a path that contains whitespace', () => {
+    const root = branchWith({
+      files: { 'tests/my sub.test.js': "test('x', () => {});\n" },
+      remove: ['tests/sub.test.js'],
+      message:
+        'work\n\nTest-weakening: tests/sub.test.js — merged into my sub\nTest-weakening: tests/my sub.test.js — new file',
+    });
+    assert.deepEqual(scan(root).findings, []);
+    assert.ok(
+      scan(root).declared.some((d) => d.path === 'tests/my sub.test.js'),
+    );
   });
 
   it('a trailer with no reason, or for another path, clears nothing', () => {

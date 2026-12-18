@@ -91,12 +91,21 @@ function parseNameStatus(stdout) {
 }
 
 /**
+ * The test rows; a test renamed to a path no runner picks up is its deletion.
+ */
+function renamedOut(row) {
+  if (isTestFile(row.path)) return row;
+  if (row.status !== 'R' || !isTestFile(row.from)) return null;
+  return { status: 'D', from: row.from, path: row.from };
+}
+
+/**
  * A `<path> — <reason>` declaration; a missing reason declares nothing.
  *
  * @returns {{ path: string, reason: string }|null}
  */
 function parseDeclaration(value) {
-  const m = /^\s*(\S+)\s+(?:—|–|--|-)\s+(.*\S)\s*$/.exec(String(value));
+  const m = /^\s*(\S.*?)\s+(?:—|–|--|-)\s+(.*\S)\s*$/.exec(String(value));
   return m ? { path: m[1], reason: m[2] } : null;
 }
 
@@ -141,13 +150,17 @@ export function readDeclaredWeakenings(cwd, base, head, git = gitSpawn) {
 
 /** Per changed test file: base and head text, and its rules. */
 function sides(read, mergeBase, rows) {
-  return rows.map((row) => ({
-    ...row,
-    rules: rulesFor(row.path),
-    base: row.status === 'A' ? '' : read.show(mergeBase, row.from),
-    head: row.status === 'D' ? '' : read.show('HEAD', row.path),
-  }));
+  return rows.map((row) => {
+    const rules = rulesFor(row.path);
+    const base = row.status === 'A' ? '' : read.show(mergeBase, row.from);
+    const head = row.status === 'D' ? '' : read.show('HEAD', row.path);
+    const baseLines = assertionLines(base, rules.assert);
+    const headLines = assertionLines(head, rules.assert);
+    return { ...row, rules, base, head, baseLines, headLines };
+  });
 }
+
+const finding = ({ path }, kind, detail) => ({ path, kind, detail });
 
 function deletedFindings(read, files) {
   const deleted = files.filter((f) => f.status === 'D');
@@ -161,11 +174,9 @@ function deletedFindings(read, files) {
   );
   return deleted
     .filter((f) => sourceStems.has(testStem(f.path)))
-    .map((f) => ({
-      path: f.path,
-      kind: 'deleted',
-      detail: 'test file removed while its source file remains',
-    }));
+    .map((f) =>
+      finding(f, 'deleted', 'test file removed while its source file remains'),
+    );
 }
 
 function skippedFindings(files) {
@@ -176,11 +187,7 @@ function skippedFindings(files) {
       const head = count(f.head, f.rules.skip);
       if (head <= base) return [];
       return [
-        {
-          path: f.path,
-          kind: 'skipped',
-          detail: `skip/todo/only markers ${base} → ${head}`,
-        },
+        finding(f, 'skipped', `skip/todo/only markers ${base} → ${head}`),
       ];
     });
 }
@@ -192,34 +199,18 @@ function skippedFindings(files) {
 function strippedFindings(files) {
   const both = files.filter((f) => f.status === 'M' || f.status === 'R');
   const added = new Map(
-    files.map((f) => [
-      f.path,
-      minus(
-        assertionLines(f.head, f.rules.assert),
-        assertionLines(f.base, f.rules.assert),
-      ),
-    ]),
+    files.map((f) => [f.path, minus(f.headLines, f.baseLines)]),
   );
   return both.flatMap((f) => {
     const base = count(f.base, f.rules.assert);
     const head = count(f.head, f.rules.assert);
     let deficit = base - head;
     if (deficit <= 0) return [];
-    const removed = minus(
-      assertionLines(f.base, f.rules.assert),
-      assertionLines(f.head, f.rules.assert),
-    );
-    for (const [line, n] of removed) {
+    for (const [line, n] of minus(f.baseLines, f.headLines)) {
       deficit -= movedCalls(line, n, f.path, added, f.rules.assert);
     }
     if (deficit <= 0) return [];
-    return [
-      {
-        path: f.path,
-        kind: 'stripped',
-        detail: `assertion calls ${base} → ${head}`,
-      },
-    ];
+    return [finding(f, 'stripped', `assertion calls ${base} → ${head}`)];
   });
 }
 
@@ -268,11 +259,7 @@ export function scanTestWeakening({ cwd, base, git = gitSpawn }) {
       'HEAD',
     ),
   ).filter((r) => ['A', 'M', 'D', 'R'].includes(r.status));
-  const files = sides(
-    read,
-    mergeBase,
-    rows.filter((r) => isTestFile(r.path)),
-  );
+  const files = sides(read, mergeBase, rows.map(renamedOut).filter(Boolean));
   const declared = declarations(read, `${mergeBase}..HEAD`);
   const cleared = new Set(declared.map((d) => d.path));
   const all = [
