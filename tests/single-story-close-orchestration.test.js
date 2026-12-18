@@ -706,7 +706,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: config,
       injectedRunCodeReview: noopReview(),
@@ -807,7 +807,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider(),
       injectedConfig: fakeConfig(),
       injectedRunCodeReview: noopReview(),
@@ -854,7 +854,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider(),
       injectedConfig: fakeConfig(),
       injectedRunCodeReview: noopReview(),
@@ -888,7 +888,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
       injectedRunCodeReview: noopReview(),
@@ -925,7 +925,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
       injectedRunCodeReview: noopReview(),
@@ -966,7 +966,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
       injectedRunCodeReview: noopReview(),
@@ -1093,7 +1093,7 @@ describe('runSingleStoryClose orchestration', () => {
         cwd: '/repo',
         skipValidation: true,
         skipSync: true,
-        noWaitForMerge: true,
+        waitForMerge: false,
         injectedProvider: provider,
         injectedConfig: fakeConfig(),
         injectedRunCodeReview: noopReview(),
@@ -1129,7 +1129,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       noAutoMerge: true,
       injectedProvider: makeFakeProvider({
         initialStory: {
@@ -1153,6 +1153,46 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(ghCalls.length, 3);
   });
 
+  it('--no-wait-merge alone leaves the PR un-armed for a human land', async (t) => {
+    const ghCalls = [];
+    const gh = makeFakeGh((args) => {
+      ghCalls.push(args.slice());
+      if (args[1] === 'list') return [];
+      if (args[1] === 'create') {
+        return 'https://github.com/owner/repo/pull/79\n';
+      }
+      throw new Error(`gh ${args[1]} must not run with --no-wait-merge`);
+    });
+    t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
+    mockCloseValidation(t, defaultCloseValidationMock());
+    t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
+
+    const { runSingleStoryClose } = await import(
+      `${SUT_URL}?t=no-wait-merge-unarmed`
+    );
+    const provider = makeFakeProvider({
+      initialStory: { id: 79, state: 'open', title: 'Human land', labels: [] },
+    });
+    const { result } = await runSingleStoryClose({
+      storyId: 79,
+      cwd: '/repo',
+      skipValidation: true,
+      skipSync: true,
+      noWaitForMerge: true,
+      injectedProvider: provider,
+      injectedConfig: fakeConfig(),
+      injectedRunCodeReview: noopReview(),
+      injectedGh: gh,
+    });
+
+    assert.equal(result.autoMergeEnabled, false);
+    assert.equal(result.autoMergeReason, 'disabled-by-flag');
+    assert.ok(
+      !ghCalls.some((c) => c[1] === 'merge'),
+      'gh pr merge must not run under --no-wait-merge',
+    );
+  });
+
   it('skips auto-merge under delivery.ci.autoMerge="strict" (operator merges)', async (t) => {
     const ghCalls = [];
     const gh = makeFakeGh((args) => {
@@ -1173,7 +1213,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       // noAutoMerge NOT set — the skip is driven purely by the config policy.
       injectedProvider: makeFakeProvider({
         initialStory: {
@@ -1212,7 +1252,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: { id: 1, state: 'open', title: '', labels: [] },
       }),
@@ -1250,7 +1290,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: { id: 55, state: 'open', title: 'AM fails', labels: [] },
       }),
@@ -1314,7 +1354,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: tempRoot,
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 4681,
@@ -1397,7 +1437,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: tempRoot,
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 5534,
@@ -1459,7 +1499,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 8,
@@ -1530,7 +1570,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: { id: 9, state: 'open', title: 'At tip', labels: [] },
       }),
@@ -1579,7 +1619,7 @@ describe('runSingleStoryClose orchestration', () => {
         cwd: '/repo',
         skipValidation: false,
         skipSync: true,
-        noWaitForMerge: true,
+        waitForMerge: false,
         injectedProvider: makeFakeProvider({
           initialStory: {
             id: 11,
@@ -1626,7 +1666,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: { id: 12, state: 'open', title: 'x', labels: [] },
       }),
@@ -1795,7 +1835,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: { id: 5378, state: 'open', title: 'x', labels: [] },
       }),
@@ -1867,7 +1907,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: { id: 5879, state: 'open', title: 'x', labels: [] },
       }),
@@ -1910,7 +1950,7 @@ describe('runSingleStoryClose orchestration', () => {
         cwd: '/repo',
         skipValidation: true,
         skipSync: true,
-        noWaitForMerge: true,
+        waitForMerge: false,
         injectedProvider: makeFakeProvider({
           initialStory: {
             id: 22,
@@ -2008,7 +2048,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
       injectedRunCodeReview: noopReview(),
@@ -2047,7 +2087,7 @@ describe('runSingleStoryClose orchestration', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 33,
@@ -2103,7 +2143,7 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
       skipSync: true,
       // Opt out of close-and-land so these tests keep asserting the
       // exit-at-agent::closing / story-closing notify shape.
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: story,
         updateThrows,
@@ -2240,7 +2280,7 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
           cwd: '/repo',
           skipValidation: true,
           skipSync: true,
-          noWaitForMerge: true,
+          waitForMerge: false,
           injectedProvider: makeFakeProvider({
             initialStory: {
               id: 4257,
@@ -2300,7 +2340,7 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
           cwd: '/repo',
           skipValidation: true,
           skipSync: true,
-          noWaitForMerge: true,
+          waitForMerge: false,
           injectedProvider: makeFakeProvider({
             initialStory: {
               id: 5435,
@@ -2415,7 +2455,7 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
       storyId: 5784,
       cwd: '/repo',
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 5784,
@@ -2494,7 +2534,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 4860,
@@ -3229,7 +3269,7 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
     });
   }
 
-  it('AC-1: a direct squash-merge under --no-wait-merge reports merged and pr.state MERGED', async (t) => {
+  it('AC-1: a direct squash-merge with no merge wait reports merged and pr.state MERGED', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
@@ -3241,7 +3281,7 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 5279,
@@ -3371,7 +3411,7 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
       storyId: 5282,
       cwd: '/repo',
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 5282,
@@ -3477,7 +3517,7 @@ describe('runSingleStoryClose — pipeline endings past the PR phase', () => {
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 88,
@@ -3619,7 +3659,7 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: leaseConfig(),
       injectedGh: recordingGh(events),
@@ -3660,7 +3700,7 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
         cwd: '/repo',
         skipValidation: true,
         skipSync: true,
-        noWaitForMerge: true,
+        waitForMerge: false,
         injectedProvider: provider,
         injectedConfig: leaseConfig(),
         injectedGh: recordingGh(events),
@@ -3683,7 +3723,7 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 5708,
@@ -3719,7 +3759,7 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: makeFakeProvider({
         initialStory: {
           id: 5709,
@@ -3931,7 +3971,7 @@ describe('runSingleStoryClose — coordination events in the terminal envelope',
       cwd: '/repo',
       skipValidation: true,
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedProvider: provider,
       injectedConfig: config,
       injectedRunCodeReview: noopReview(),

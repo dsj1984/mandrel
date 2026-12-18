@@ -533,7 +533,10 @@ export async function runAutoMergePhase({
   sleepFn,
 }) {
   if (noAutoMerge) {
-    progress('PR', '⏭  Auto-merge disabled (--no-auto-merge).');
+    progress(
+      'PR',
+      '⏭  Auto-merge disabled (--no-auto-merge / --no-wait-merge) — operator merges.',
+    );
     return { autoMergeEnabled: false, autoMergeReason: 'disabled-by-flag' };
   }
   if (autoMergePolicy === 'strict') {

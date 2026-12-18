@@ -4,8 +4,9 @@
  * single-story-close.js — close a Story against the base branch: gates,
  * base-sync, push, PR, Story-scope review, arm auto-merge, flip to
  * `agent::closing`, reap the worktree, then (by default) wait for the merge.
- * The wait is skipped when the operator owns the merge (`--no-wait-merge`,
- * `--no-auto-merge`, `autoMerge: "strict"`); an arm FAILURE still waits and
+ * The arm and the wait are skipped when the operator owns the merge
+ * (`--no-wait-merge`, `--no-auto-merge`, `autoMerge: "strict"`); an arm
+ * FAILURE still waits and
  * blocks, keeping the must-land contract.
  *
  * Every invocation emits ONE terminal envelope, carrying the
@@ -116,7 +117,10 @@ runAsCli(import.meta.url, main, {
       ['--skip-sync', 'Skip the base-branch sync phase.'],
       ['--no-auto-merge', 'Open the PR without arming native auto-merge.'],
       ['--wait-merge', 'Force the in-close merge wait.'],
-      ['--no-wait-merge', 'Return as soon as the PR is open; do not wait.'],
+      [
+        '--no-wait-merge',
+        'The operator lands it: open the PR, arm no auto-merge, do not wait.',
+      ],
       ['--max-wait-seconds <n>', 'Per-invocation merge-wait bound.'],
       [
         '--rerun-advisory <n>',

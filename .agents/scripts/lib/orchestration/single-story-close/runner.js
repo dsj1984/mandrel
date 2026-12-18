@@ -426,7 +426,8 @@ async function armPhase(ctx, deps) {
     cwd: ctx.options.cwd,
     prNumber,
     prUrl,
-    noAutoMerge: ctx.options.noAutoMerge,
+    // `--no-wait-merge` means the operator lands it, so nothing is armed.
+    noAutoMerge: ctx.options.noAutoMerge || ctx.options.noWaitForMerge,
     autoMergePolicy: ciDelivery.autoMerge,
     blockOnAdvisoryFailure: ciDelivery.blockOnAdvisoryFailure,
     advisoryAllowlist: ciDelivery.advisoryAllowlist,

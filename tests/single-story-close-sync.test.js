@@ -701,7 +701,7 @@ describe('runSingleStoryClose — sync integration', () => {
       () =>
         runSingleStoryClose({
           storyId: 4242,
-          noWaitForMerge: true,
+          waitForMerge: false,
           cwd: REPO_ROOT,
           injectedProvider: provider,
           injectedConfig: fakeConfig(),
@@ -745,7 +745,7 @@ describe('runSingleStoryClose — sync integration', () => {
     const provider = fakeProvider();
     const out = await runSingleStoryClose({
       storyId: 4242,
-      noWaitForMerge: true,
+      waitForMerge: false,
       cwd: REPO_ROOT,
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
@@ -786,7 +786,7 @@ describe('runSingleStoryClose — sync integration', () => {
       injectedProvider: fakeProvider(),
       injectedConfig: fakeConfig(),
       skipSync: true,
-      noWaitForMerge: true,
+      waitForMerge: false,
       injectedSync: async () => {
         syncInvoked = true;
         return { synced: true, kind: 'fast-forward' };
@@ -874,7 +874,7 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
       () =>
         runSingleStoryClose({
           storyId: 4242,
-          noWaitForMerge: true,
+          waitForMerge: false,
           cwd: REPO_ROOT,
           injectedProvider: provider,
           injectedConfig: pinnedConfig('release-3', 'main'),
@@ -911,7 +911,7 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     await assert.rejects(() =>
       runSingleStoryClose({
         storyId: 4242,
-        noWaitForMerge: true,
+        waitForMerge: false,
         cwd: REPO_ROOT,
         injectedProvider: provider,
         injectedConfig: pinnedConfig('trunk'),
@@ -949,7 +949,7 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     try {
       await runSingleStoryClose({
         storyId: 4242,
-        noWaitForMerge: true,
+        waitForMerge: false,
         cwd: REPO_ROOT,
         injectedProvider: provider,
         injectedConfig: pinnedConfig('trunk'),
@@ -1009,7 +1009,7 @@ describe('runSingleStoryClose — run-scoped base pin (Story #4891)', () => {
     await assert.rejects(() =>
       runSingleStoryClose({
         storyId: 4242,
-        noWaitForMerge: true,
+        waitForMerge: false,
         cwd: REPO_ROOT,
         injectedProvider: provider,
         injectedConfig: unpinnedConfig('main'),
@@ -1111,7 +1111,7 @@ describe('runSingleStoryClose — pre-push phase order (Story #5172)', () => {
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=order-${tag}`);
     return runSingleStoryClose({
       storyId: 4242,
-      noWaitForMerge: true,
+      waitForMerge: false,
       cwd: REPO_ROOT,
       injectedProvider: fakeProvider(),
       injectedConfig: fakeConfig(),
@@ -1654,7 +1654,7 @@ describe('runSingleStoryClose — GraphQL preflight (Story #5355)', () => {
       );
       return runSingleStoryClose({
         storyId: 4242,
-        noWaitForMerge: true,
+        waitForMerge: false,
         cwd: REPO_ROOT,
         injectedProvider: provider,
         injectedConfig: fakeConfig(),
