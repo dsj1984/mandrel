@@ -3224,7 +3224,7 @@
     },
     {
       "path": "lib/cli/doctor-checks/coverage-ratchet.js",
-      "mi": 109.753
+      "mi": 111.784
     },
     {
       "path": "lib/cli/doctor-checks/effective-agentrc.js",
