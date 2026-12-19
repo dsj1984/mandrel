@@ -58,6 +58,20 @@ export const COVERAGE_GATE = {
       tolerance: COVERAGE_GATE_DEFAULTS.tolerance,
       floors: COVERAGE_GATE_DEFAULTS.floors,
     }),
+    newFileMinimum: {
+      type: 'object',
+      description:
+        'The minimum a file with no base row must meet, keyed like `floors`: `"*"` plus component ids declared in `components`. A new file is judged against the entry of the first declared component (in `components` order) that matches it and has one, else `newFileMinimum["*"]`, else `floors["*"]`. The chosen entry is used whole: an axis it omits is not judged. An id that is neither `"*"` nor a declared component fails `check-baselines` (exit 3) and `mandrel doctor`. The resolver is exported from `.agents/scripts/lib/baselines/new-file-minimum.js` for consumer pre-screens. Absent by default.',
+      additionalProperties: {
+        type: 'object',
+        properties: {
+          lines: { type: 'number', minimum: 0, maximum: 100 },
+          branches: { type: 'number', minimum: 0, maximum: 100 },
+          functions: { type: 'number', minimum: 0, maximum: 100 },
+        },
+        additionalProperties: false,
+      },
+    },
     coveragePath: {
       ...SAFE_STRING,
       minLength: 1,

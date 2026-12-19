@@ -71,6 +71,18 @@ function matchesAnyGlob(normalized, globs) {
 }
 
 /**
+ * Component membership for one path, by the same matcher `groupRows` uses.
+ *
+ * @param {string} path
+ * @param {string[]} globs
+ * @returns {boolean}
+ */
+export function pathMatchesGlobs(path, globs) {
+  if (typeof path !== 'string' || path.length === 0) return false;
+  return matchesAnyGlob(path.replace(/\\/g, '/'), globs);
+}
+
+/**
  * A row without a string `keyField` lands only in `*`.
  *
  * @param {Array<Record<string, unknown>>} rows

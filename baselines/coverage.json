@@ -849,6 +849,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/baselines/new-file-minimum.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/baselines/path-canon.js",
       "lines": 97.65,
       "branches": 96,
@@ -4812,6 +4818,12 @@
       "path": "lib/cli/doctor-checks/codex.js",
       "lines": 100,
       "branches": 94.74,
+      "functions": 100
+    },
+    {
+      "path": "lib/cli/doctor-checks/coverage-new-file-minimum.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {

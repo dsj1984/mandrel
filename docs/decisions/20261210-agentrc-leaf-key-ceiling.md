@@ -86,6 +86,9 @@ filled with rows that differed only by key.
   existing key or tool config records it; the webhook channel cannot stand in,
   because its URL is a secret that some hosts, such as a cloud session, must
   not hold.
+- `delivery.quality.gates.coverage.newFileMinimum` (Story #6402, 182): the bar
+  a new file must meet is a per-component policy distinct from the rollup
+  floor; `floors["*"]` is a repo-wide average and cannot express it.
 
 ### Consequences
 
