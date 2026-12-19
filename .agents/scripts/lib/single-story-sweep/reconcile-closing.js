@@ -12,7 +12,7 @@ import { reconcileDoneLabel as defaultReconcile } from '../orchestration/single-
  * Candidates per sweep, most recently closed first: an unmerged closed Story
  * stays a candidate forever and must not starve a newly stranded one.
  */
-export const DEFAULT_RECONCILE_LIMIT = 10;
+const DEFAULT_RECONCILE_LIMIT = 10;
 
 /** Lifecycle labels a closed Story can strand at; one listing each. */
 const STRANDED_LABELS = Object.freeze([

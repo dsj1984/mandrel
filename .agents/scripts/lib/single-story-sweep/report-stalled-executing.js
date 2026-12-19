@@ -13,7 +13,7 @@ import { NEXT_COMMANDS } from '../orchestration/story-deliver-terminal.js';
 export const DEFAULT_STALLED_AFTER_HOURS = 6;
 
 /** Stories probed per boot (up to three reads each); the rest are `unprobed`. */
-export const DEFAULT_STALLED_PROBE_LIMIT = 20;
+const DEFAULT_STALLED_PROBE_LIMIT = 20;
 
 const HOUR_MS = 3_600_000;
 
