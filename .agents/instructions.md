@@ -20,7 +20,8 @@ skill or workflow guidance. Role-scoped spawn contexts live under
 dispatch uses the Agent tool on Claude Code and spawns the project custom
 agent named `<role>` on Codex; `general-purpose` means the host's default
 agent. An `AskUserQuestion` ask is the host's question idiom (Codex: ask in
-plain text, wait for the reply). A `/loop` cadence is host-owned: Codex runs
+plain text, wait for the reply). A turn ending on an operator decision or a
+known next command offers it that way, never as prose. A `/loop` cadence is host-owned: Codex runs
 `$loops-<name>` once per invocation.
 
 ### B. Skill Activation

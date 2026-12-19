@@ -307,7 +307,7 @@ their own.
 
 ## Session title {#session-title}
 
-The top-level caller, never an `auditor` subagent, titles the session `node .agents/scripts/session-title.js --event audit --lens <lens>` when the lens starts and `--event audited --lens <lens>` once its report is written ([runbook](../../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
+The top-level caller, never an `auditor` subagent, titles the session `node .agents/scripts/session-title.js --event audit --lens <lens>` when the lens starts and `--event audited --lens <lens>` once its report is written ([runbook](../../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming). The run then ends on the closing question card offering `/audit-to-stories <report>` ([runbook](../../docs/runbooks/session-titles.md#ending-a-workflow)).
 
 ## Execution strategy {#execution-strategy}
 

@@ -179,4 +179,5 @@ Stop when there are no open PRs and no live delivery sessions for three
 sweeps, or when the operator says stop. On stop, print the hand-back:
 `node .agents/scripts/orchestrate-ledger.js summary --run-id <id>` — merged
 PRs, PRs still open with their state, decisions waiting on the operator, and
-follow-ups filed.
+follow-ups filed. Each decision waiting on the operator becomes an option on
+the closing question card ([runbook](../docs/runbooks/session-titles.md#ending-a-workflow)).

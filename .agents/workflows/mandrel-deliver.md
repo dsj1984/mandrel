@@ -134,6 +134,9 @@ attended run.
    Epic up from its children. With every Story landed, apply the beat's
    `sessionTitle`; an inline N=1 run titles at
    [`deliver-story.md` § Return contract](helpers/deliver-story.md#return-contract).
+   A run that stops on a block ends on the closing question card with the
+   close envelope's `nextActions[]`
+   ([runbook](../docs/runbooks/session-titles.md#ending-a-workflow)).
 
 5. **Correct what the change invalidated.** If a memory you recalled this
    session is now wrong — a trap this landed, a budget it moved — fix that entry
