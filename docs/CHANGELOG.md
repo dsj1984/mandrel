@@ -15,6 +15,13 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.147.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.146.0...mandrel-v2.147.0) (2026-12-19)
+
+
+### Added
+
+* workflows end with one question card: rename consent once per session, and the next step as a button ([#6403](https://github.com/dsj1984/mandrel/issues/6403)) ([#6404](https://github.com/dsj1984/mandrel/issues/6404)) ([203ba77](https://github.com/dsj1984/mandrel/commit/203ba772e9d88a25b872a4607ab842f4d4618d15))
+
 ## [2.146.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.145.0...mandrel-v2.146.0) (2026-12-18)
 
 
