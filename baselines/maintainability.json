@@ -583,6 +583,10 @@
       "mi": 94.762
     },
     {
+      "path": ".agents/scripts/lib/baselines/new-file-minimum.js",
+      "mi": 115.649
+    },
+    {
       "path": ".agents/scripts/lib/baselines/path-canon.js",
       "mi": 96.667
     },
@@ -3213,6 +3217,10 @@
     {
       "path": "lib/cli/doctor-checks/codex.js",
       "mi": 100.975
+    },
+    {
+      "path": "lib/cli/doctor-checks/coverage-new-file-minimum.js",
+      "mi": 122.362
     },
     {
       "path": "lib/cli/doctor-checks/coverage-ratchet.js",
