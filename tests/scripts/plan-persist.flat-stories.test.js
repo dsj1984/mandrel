@@ -382,6 +382,43 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.equal(off.sessionTitle, null);
   });
 
+  it('offers delivering the created Stories as the next action, none on a dry run, titles off or not', async () => {
+    const persist = (config, opts = {}) =>
+      runPlanPersist({
+        provider: fakeProvider(),
+        artifacts: { stories: [ticket('one'), ticket('two')] },
+        config,
+        opts: { skipCleanup: true, ...opts },
+      });
+    for (const config of [
+      {},
+      { delivery: { routing: { sessionTitles: false } } },
+    ]) {
+      const result = await persist(config);
+      const ids = result.stories.map((s) => s.id).join(' ');
+      assert.deepEqual(result.nextActions, [
+        { label: 'Deliver now', command: `/mandrel-deliver ${ids}` },
+      ]);
+    }
+    assert.deepEqual((await persist({}, { dryRun: true })).nextActions, []);
+  });
+
+  it('offers delivering the container Epic when one groups the run', async () => {
+    const result = await runPlanPersist({
+      provider: fakeProvider(),
+      artifacts: { stories: [ticket('one'), ticket('two'), ticket('three')] },
+      config: {},
+      opts: {
+        skipCleanup: true,
+        epic: { title: 'Container', goal: 'Group the three.' },
+      },
+    });
+    assert.ok(result.epic?.id, 'the run created a container Epic');
+    assert.deepEqual(result.nextActions, [
+      { label: 'Deliver now', command: `/mandrel-deliver ${result.epic.id}` },
+    ]);
+  });
+
   it('omits the cohort-filter epilogue line when the label ensure was refused', async () => {
     const refusal = new GhExecError('gh-exec: gh exited with code 1', {
       args: ['label', 'create'],

@@ -641,7 +641,22 @@ export async function runPlanPersist({
     },
     epic: containerEpic,
     sessionTitle: plannedTitle({ config, dryRun, containerEpic, created }),
+    nextActions: plannedNextActions({ dryRun, containerEpic, created }),
   };
+}
+
+/**
+ * The closing question's choices: deliver the Epic when one groups the run,
+ * else the created Stories; none on a dry run. Independent of session titles.
+ *
+ * @returns {Array<{ label: string, command: string }>}
+ */
+function plannedNextActions({ dryRun, containerEpic, created }) {
+  if (dryRun || created.length === 0) return [];
+  const ids = containerEpic ? [containerEpic.id] : created.map((s) => s.id);
+  return [
+    { label: 'Deliver now', command: `/mandrel-deliver ${ids.join(' ')}` },
+  ];
 }
 
 /**
