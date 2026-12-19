@@ -248,11 +248,14 @@ test('a write failure warns once and leaves the envelope alone (AC-6)', async (t
   });
   const before = structuredClone(terminal);
   await emitTerminal({ terminal, result: null, config: config(t), provider });
-  // emitTerminal's own session-title stamp is the only change.
+  // emitTerminal's own session-title and next-action stamps are the only change.
   assert.deepEqual(terminal, {
     ...before,
     sessionTitle:
       'node .agents/scripts/session-title.js --event blocked --ids 4242',
+    nextActions: [
+      { label: 'Resume delivery', command: '/mandrel-deliver 4242' },
+    ],
   });
   const outcomeWarnings = warn.mock.calls.filter((c) =>
     String(c.arguments[0]).includes('[story-outcome]'),

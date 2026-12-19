@@ -1,8 +1,10 @@
-# Session titles
+# Session titles and workflow endings
 
 Plan, deliver, orchestrate, audit and QA runs retitle the host session as they
 progress, so an operator with several sessions open can read from the sidebar
-alone what each one is working on and what state it is in.
+alone what each one is working on and what state it is in. Each run asks once
+before its first rename and ends on one question card that offers the next
+step (§ Ending a workflow).
 
 The glyph is the stage. A ticket's title carries no status word: the circle
 fills as the ticket moves through its lifecycle.
@@ -121,25 +123,53 @@ The envelopes above carry every stage change; no workflow retitles by hand.
    `acceptance-critic`, an auditor, a critic) never titles: a subagent cannot
    rename the session it runs in. A dispatched session titles itself only
    through the workflow it runs.
-3. **Load the host's session-title tool, then rename.** On the Claude
-   desktop app it is `mcp__ccd_session_mgmt__set_session_title`, called with
-   `session_id: "self"` and the printed `title`. The app ships it
-   **deferred**: only its name is listed until it is loaded, and calling it
-   unloaded fails. A listed-but-unloaded tool is not an absent one: load it
-   first with `ToolSearch` query
-   `select:mcp__ccd_session_mgmt__set_session_title`, once per session, then
-   rename. Skip silently only when that load finds no such tool.
-4. **Never let a rename block the workflow.** A declined or failed rename,
-   or a failed load, is ignored: never retried, never asked about, and it
-   never fails or pauses the step that set it.
+3. **Ask once per session, then rename silently.** The first title a
+   workflow would apply in a session is asked with the host's question idiom
+   ([`instructions.md` § 1.A](../../instructions.md)):
+   `Rename this session to "<title>"?` — **Rename (Recommended)** /
+   **Keep my title**. The answer holds for the rest of the conversation:
+   after a yes every later stage title applies without asking; after a no, no
+   workflow in this session renames again. A current title that already opens
+   with one of the six glyphs implies a yes. Consent lives in the
+   conversation, never on disk. When the first title falls at the end of a
+   run (`planned`), fold the ask into the closing question card
+   (§ Ending a workflow) instead of a stop of its own.
+4. **Load the host's session-title tool, then rename** (§ Which hosts
+   title). Both hosts ship it **deferred**: only its name is listed until it
+   is loaded, and calling it unloaded fails. A listed-but-unloaded tool is not
+   an absent one — load it once per session, then rename. Skip silently only
+   when that load finds no such tool.
+5. **Never let a rename block the workflow.** A declined or failed rename,
+   or a failed load, is ignored: never retried, and it never fails or pauses
+   the step that set it.
 
-When the desktop app asks before renaming:
+When the Claude desktop app asks before renaming:
 
 - A title the app generated is replaced without asking.
 - A title the operator set by hand needs their approval for the new one;
   declining is a declined rename, so the run carries on under their title.
 - Bypass-permissions mode never asks.
 - An unattended session, where nobody can approve, declines.
+
+## Ending a workflow
+
+A workflow's final turn ends with **one question card**, never with a
+prose "you can now run …" sentence when a next step exists. In order, it
+carries:
+
+1. **The pending rename consent**, when this session has not been asked yet
+   (§ Applying a title, step 3).
+2. **The next actions.** The terminal envelope's `nextActions[]` (each
+   `{ label, command }`) become options, the first marked **(Recommended)**,
+   plus a **Stop here** option. `plan-persist.js` offers `/mandrel-deliver`
+   over the Epic, else the created Stories; a blocked close offers
+   `Resume delivery`; an audit offers `/audit-to-stories <report>`. An empty
+   `nextActions[]` and no pending consent means no card.
+
+On Claude ask with `AskUserQuestion` (one question per item above). On Codex
+ask in plain text: a numbered list, one option per line, alone at the end of
+the message. Act on the answer in the same session: a chosen command runs
+here. Under runner-set `--yes` nothing asks; the run ends on its envelope.
 
 ## When a rename doesn't land
 
@@ -149,16 +179,18 @@ When the desktop app asks before renaming:
 | The block was cleared but the title still says `⊗` | No envelope has been read since the block cleared | The next close terminal, or the next `deliver-run.js` beat, carries the new stage |
 | The app asked to approve the title | The current title was set by hand | Approve it, or keep your title — a declined rename is ignored |
 | An unattended session keeps its old title | Nobody can approve replacing a hand-set title | The app declines; the run carries on |
-| The call failed with an unknown tool | The rename tool was called before it was loaded | Load it with `ToolSearch` first (above) |
+| The call failed with an unknown tool | The rename tool was called before it was loaded | Load it first (§ Which hosts title) |
+| The session was never asked and never renamed | The run ended without the closing question card | End every workflow on the card (§ Ending a workflow) |
 | A glyph or shape outside the table above | The title was composed inline | Never compose a title; run the script and apply what it prints |
 
 ## Which hosts title
 
-| Host | Titles? | Why |
+| Host | Titles? | Tool, and how to load it |
 | --- | --- | --- |
-| Claude desktop app | Yes | Loads the deferred tool, then renames |
+| Claude desktop app | Yes | `mcp__ccd_session_mgmt__set_session_title` with `session_id: "self"` and `title`; load with `ToolSearch` query `select:mcp__ccd_session_mgmt__set_session_title` |
+| Codex desktop app | Yes | `mcp__codex_app__set_thread_title` with `{ title }` (the current thread when `threadId` is omitted), called through the host's tool runner |
 | Claude Code CLI | No | No session-title tool; the step skips |
-| Codex | No | No session-title tool; the step skips |
+| Codex CLI | No | No thread-title tool; the step skips |
 | Claude Code cloud / web sessions | No | No `ccd_session_mgmt` tool is exposed, and a gitignored `.claude/settings.local.json` never reaches the cloud clone, so the session keeps the title it started with |
 | Runner-set `--yes` run | No | Nobody is at the keyboard; the step skips |
 

@@ -186,7 +186,9 @@ naming the `/mandrel-plan` invocation that owns the work.
 
 **That envelope IS this session's terminal output for the light path.** There
 is no remaining light step, no degraded fallback, and no smaller version of the
-work to attempt. Relay the envelope.
+work to attempt. Relay the envelope, then end on the closing question card
+with its `nextCommand` as the recommended option
+([runbook](../../docs/runbooks/session-titles.md#ending-a-workflow)).
 
 Nothing is left half-started: an escalated run creates **no receipt Story, no
 `story-<id>` branch, and no worktree** — the escalation path returns before

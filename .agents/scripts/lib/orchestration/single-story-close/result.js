@@ -39,6 +39,23 @@ export function closeTitle(config, terminal) {
   return stageTitle(config, event, { ids: [terminal.storyId] });
 }
 
+/**
+ * The operator choices a close ending offers as its closing question; only a
+ * block has one (resume once it clears). Independent of session titles.
+ *
+ * @param {{ status?: string, storyId?: number | null }} terminal
+ * @returns {Array<{ label: string, command: string }>}
+ */
+function closeNextActions(terminal) {
+  if (terminal?.status !== 'blocked' || !terminal.storyId) return [];
+  return [
+    {
+      label: 'Resume delivery',
+      command: `/mandrel-deliver ${terminal.storyId}`,
+    },
+  ];
+}
+
 /** No worker figures: an inline close, or an ending before they resolve. */
 const NO_WORKER = Object.freeze({
   workerTokens: null,
@@ -50,7 +67,7 @@ const NO_WORKER = Object.freeze({
  * The single terminal writer: the retry signal, the result summary (with its
  * `telemetry`), the envelope callers parse, and terminal friction — so no
  * ending can forget one. It stamps `sessionTitle` onto the terminal the caller
- * returns, so the emitted and returned envelopes agree. Must be awaited: the
+ * returns, with `nextActions`, so the emitted and returned envelopes agree. Must be awaited: the
  * CLI `process.exit`s as soon as `main` resolves.
  */
 export async function emitTerminal({
@@ -62,6 +79,7 @@ export async function emitTerminal({
   provider,
 }) {
   terminal.sessionTitle = closeTitle(config, terminal);
+  terminal.nextActions = closeNextActions(terminal);
   phaseTimer.stamp(terminal);
   await recordCloseTelemetry({ terminal, result, config, ...worker });
   if (result) {

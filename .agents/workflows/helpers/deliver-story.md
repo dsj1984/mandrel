@@ -186,7 +186,9 @@ shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
 
 An inline run also runs each close terminal's non-null `sessionTitle`
 ([runbook](../../docs/runbooks/session-titles.md#applying-a-title)); a
-`deliver-run.js` run titles from its beat instead.
+`deliver-run.js` run titles from its beat instead. A non-empty
+`nextActions[]` ends the turn on the closing question card
+([runbook](../../docs/runbooks/session-titles.md#ending-a-workflow)).
 
 ## Steps 4–6 — Recovery (**recovery-only**) {#recover}
 

@@ -114,3 +114,34 @@ describe('close terminal envelope — sessionTitle', () => {
     assert.deepEqual(validateTerminalEnvelope(envelope).errors, []);
   });
 });
+
+describe('close terminal envelope — nextActions', () => {
+  it('a blocked close emits the resume action with titles off, and validates', async (t) => {
+    const { outcome, envelope } = await emitted(t, () =>
+      preflightBlockedResult({
+        storyId: STORY,
+        preflight: { verdict: 'auth-failed', reason: 'auth' },
+        config: configWith(false),
+        startedAtMs: Date.now(),
+      }),
+    );
+    const expected = [
+      { label: 'Resume delivery', command: `/mandrel-deliver ${STORY}` },
+    ];
+    assert.deepEqual(envelope.nextActions, expected);
+    assert.deepEqual(outcome.terminal.nextActions, expected);
+    assert.deepEqual(validateTerminalEnvelope(envelope).errors, []);
+  });
+
+  it('landed and failed closes emit no next action', async (t) => {
+    const landed = await emitted(t, () =>
+      alreadyClosedResult(STORY, null, configWith(true)),
+    );
+    assert.deepEqual(landed.envelope.nextActions, []);
+    const failed = await emitted(t, () =>
+      alreadyClosedResult(STORY, 'not_planned', configWith(true)),
+    );
+    assert.equal(failed.envelope.status, 'failed');
+    assert.deepEqual(failed.envelope.nextActions, []);
+  });
+});

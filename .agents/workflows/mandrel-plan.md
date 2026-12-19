@@ -166,7 +166,10 @@ is the **terminal** flip after receipts land; stdout is pure JSON. Tickets mode
 rewrites a one-for-one source in place, else comments on and closes each
 source id ([ref](helpers/plan-reference.md)).
 
-After a clean persist, run the result's non-null `sessionTitle` ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
+After a clean persist, end on the closing question card: the first title of
+the session (the result's non-null `sessionTitle`) as a rename ask, then the
+result's `nextActions[]` — never a prose "run `/mandrel-deliver`" line
+([runbook](../docs/runbooks/session-titles.md#ending-a-workflow)).
 
 ## Constraints
 

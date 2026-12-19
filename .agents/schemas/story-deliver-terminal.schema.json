@@ -347,6 +347,19 @@
       "minLength": 1,
       "description": "The session-title.js command a close or confirm-merge ending owes the session: --event delivered for landed, landing for pending or failed, blocked for blocked, each over the Story id; null for escalated and whenever delivery.routing.sessionTitles is false. Absent on an envelope deliver-light emits. Run a non-null one and apply what it prints (runbooks/session-titles.md)."
     },
+    "nextActions": {
+      "type": "array",
+      "description": "The operator choices this ending offers as the workflow's closing question card (runbooks/session-titles.md § Ending a workflow): one Resume delivery entry on a blocked close, empty otherwise. Emitted whether or not session titles are on. Absent on an envelope deliver-light emits.",
+      "items": {
+        "type": "object",
+        "required": ["label", "command"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "command": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+      }
+    },
     "timestamp": { "type": "string", "format": "date-time" }
   },
   "allOf": [
