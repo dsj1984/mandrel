@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/dead-exports.schema.json",
-  "kernelVersion": "6.49.0",
+  "kernelVersion": "6.56.2",
   "mode": "production",
   "rows": [
     {
@@ -444,6 +444,62 @@
       "symbol": "DEFAULT_MI_TOLERANCE"
     },
     {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "BASELINES_DEFAULTS"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "CI_DELIVERY_DEFAULTS"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "CODING_GUARDRAILS"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "COMMANDS_DEFAULTS"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "defaultNodeModulesStrategy"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "getCiDelivery"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "getCommands"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "LIMITS_DEFAULTS"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "NOTIFICATIONS_DEFAULTS"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "resolveListValue"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "resolveMaintainabilityCrap"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "resolveQuality"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "resolveSessionId"
+    },
+    {
+      "file": ".agents/scripts/lib/config-resolver.js",
+      "symbol": "WORKTREE_ISOLATION_DEFAULTS"
+    },
+    {
       "file": ".agents/scripts/lib/config-schema-shared.js",
       "symbol": "BASELINE_ENVELOPE_FILE"
     },
@@ -476,6 +532,10 @@
       "symbol": "WEBHOOK_EVENT_NAMES"
     },
     {
+      "file": ".agents/scripts/lib/config/baselines.js",
+      "symbol": "BASELINES_DEFAULTS"
+    },
+    {
       "file": ".agents/scripts/lib/config/defaults.js",
       "symbol": "FULL_AGENTRC_PATH"
     },
@@ -492,12 +552,24 @@
       "symbol": "COVERAGE_TIMEOUT_BOUNDS"
     },
     {
+      "file": ".agents/scripts/lib/config/limits.js",
+      "symbol": "LIMITS_DEFAULTS"
+    },
+    {
       "file": ".agents/scripts/lib/config/qa.js",
       "symbol": "__testing"
     },
     {
+      "file": ".agents/scripts/lib/config/quality.js",
+      "symbol": "resolveMaintainabilityCrap"
+    },
+    {
       "file": ".agents/scripts/lib/config/runners.js",
       "symbol": "DEFAULT_DECOMPOSER"
+    },
+    {
+      "file": ".agents/scripts/lib/config/runtime.js",
+      "symbol": "resolveSessionId"
     },
     {
       "file": ".agents/scripts/lib/config/sync-agentrc.js",
@@ -526,6 +598,10 @@
     {
       "file": ".agents/scripts/lib/config/temp-paths.js",
       "symbol": "TEST_ALLOW_REAL_TEMP_ENV"
+    },
+    {
+      "file": ".agents/scripts/lib/config/worktree-isolation.js",
+      "symbol": "defaultNodeModulesStrategy"
     },
     {
       "file": ".agents/scripts/lib/coverage-baseline.js",
@@ -1422,6 +1498,14 @@
     {
       "file": ".agents/scripts/lib/single-story-sweep/protection.js",
       "symbol": "isTicketDone"
+    },
+    {
+      "file": ".agents/scripts/lib/single-story-sweep/report-stalled-executing.js",
+      "symbol": "DEFAULT_STALLED_AFTER_HOURS"
+    },
+    {
+      "file": ".agents/scripts/lib/single-story-sweep/report-stalled-executing.js",
+      "symbol": "resolveStalledAfterHours"
     },
     {
       "file": ".agents/scripts/lib/single-story-sweep/sweep-lock.js",
