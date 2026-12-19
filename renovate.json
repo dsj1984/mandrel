@@ -73,7 +73,7 @@
       "enabled": false
     },
     {
-      "description": "jscpd stays on 4.x: jscpd 5 is a Rust rewrite with no Node API, and the duplication scanner (.agents/scripts/lib/baselines/duplication-scanner.js) drives the 4.x Node API and asserts SUPPORTED_JSCPD_MAJOR '^4' at load. The peerDependency range ^4.0.0 is the consumer contract. Adopting 5.x means replacing the scanner, not bumping a range.",
+      "description": "jscpd majors need a scanner change, not a range bump: the duplication scanner (.agents/scripts/lib/baselines/duplication-scanner.js) drives jscpd 4 (detectClones) and 5 (runJscpd) and throws at load when an installed jscpd exposes neither, and the peerDependency range ^4.0.0 || ^5.0.0 is the consumer contract. Adopting a new major means extending the scanner and the peer range together.",
       "matchPackageNames": ["jscpd"],
       "matchUpdateTypes": ["major"],
       "enabled": false
