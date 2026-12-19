@@ -8,7 +8,6 @@ import { rmSync } from 'node:fs';
 import { after, describe, it } from 'node:test';
 import {
   alreadyClosedResult,
-  closeNextActions,
   closeTitle,
   preflightBlockedResult,
 } from '../../../../.agents/scripts/lib/orchestration/single-story-close/result.js';
@@ -117,19 +116,6 @@ describe('close terminal envelope — sessionTitle', () => {
 });
 
 describe('close terminal envelope — nextActions', () => {
-  it('offers resuming delivery only on a blocked close', () => {
-    assert.deepEqual(closeNextActions({ status: 'blocked', storyId: STORY }), [
-      { label: 'Resume delivery', command: `/mandrel-deliver ${STORY}` },
-    ]);
-    for (const status of ['landed', 'pending', 'failed']) {
-      assert.deepEqual(closeNextActions({ status, storyId: STORY }), []);
-    }
-    assert.deepEqual(
-      closeNextActions({ status: 'escalated', storyId: null }),
-      [],
-    );
-  });
-
   it('a blocked close emits the resume action with titles off, and validates', async (t) => {
     const { outcome, envelope } = await emitted(t, () =>
       preflightBlockedResult({
@@ -147,10 +133,15 @@ describe('close terminal envelope — nextActions', () => {
     assert.deepEqual(validateTerminalEnvelope(envelope).errors, []);
   });
 
-  it('a landed close emits no next action', async (t) => {
-    const { envelope } = await emitted(t, () =>
+  it('landed and failed closes emit no next action', async (t) => {
+    const landed = await emitted(t, () =>
       alreadyClosedResult(STORY, null, configWith(true)),
     );
-    assert.deepEqual(envelope.nextActions, []);
+    assert.deepEqual(landed.envelope.nextActions, []);
+    const failed = await emitted(t, () =>
+      alreadyClosedResult(STORY, 'not_planned', configWith(true)),
+    );
+    assert.equal(failed.envelope.status, 'failed');
+    assert.deepEqual(failed.envelope.nextActions, []);
   });
 });

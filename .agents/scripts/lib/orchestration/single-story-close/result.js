@@ -46,7 +46,7 @@ export function closeTitle(config, terminal) {
  * @param {{ status?: string, storyId?: number | null }} terminal
  * @returns {Array<{ label: string, command: string }>}
  */
-export function closeNextActions(terminal) {
+function closeNextActions(terminal) {
   if (terminal?.status !== 'blocked' || !terminal.storyId) return [];
   return [
     {
