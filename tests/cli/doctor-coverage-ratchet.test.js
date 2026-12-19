@@ -53,6 +53,24 @@ describe('coverage-ratchet doctor check', () => {
     });
   }
 
+  it('fails on a newFileMinimum id no component declares, naming it', async () => {
+    const result = await check({
+      components: { critical: ['src/**'] },
+      newFileMinimum: { '*': { lines: 85 }, crtical: { lines: 98 } },
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.detail, /"crtical"/);
+    assert.match(result.remedy, /newFileMinimum/);
+  });
+
+  it('passes when every newFileMinimum id is * or declared', async () => {
+    const result = await check({
+      components: { critical: ['src/**'] },
+      newFileMinimum: { '*': { lines: 85 }, critical: { lines: 98 } },
+    });
+    assert.equal(result.ok, true);
+  });
+
   it('reads the posture from .agentrc.local.json', async () => {
     const result = await check({}, { suiteOfRecord: 'ci' });
     assert.equal(result.ok, false);

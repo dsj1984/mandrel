@@ -10,6 +10,10 @@ import {
   readRenamesFromGit,
 } from '../../../baselines/git-base.js';
 import { getKindModule } from '../../../baselines/kernel.js';
+import {
+  resolveNewFileMinimum,
+  unknownNewFileMinimumIds,
+} from '../../../baselines/new-file-minimum.js';
 import { canonicalizeBaselinePath } from '../../../baselines/path-canon.js';
 import { resolveScope } from '../../../baselines/scope.js';
 import { Logger } from '../../../Logger.js';
@@ -82,18 +86,36 @@ function canonicalRenames(ref, cwd) {
 }
 
 /**
- * The compare's third argument: renames for every kind, and the coverage
- * `*` floor as the minimum a new file must meet.
+ * The compare's third argument: renames for every kind, and for coverage the
+ * per-path minimum a new file must meet.
  */
 function compareOptionsFor(kind, gateBlock, scope, cwd) {
-  const floor = gateBlock?.floors?.['*'];
   return {
     renames: canonicalRenames(scope.ref, cwd),
-    newFileMinimum: kind === 'coverage' && floor ? floor : null,
+    newFileMinimum:
+      kind === 'coverage' ? resolveNewFileMinimum(gateBlock) : null,
   };
 }
 
+/** A mistyped id would silently fall back to `*`, so it fails closed. */
+function assertNewFileMinimumIdsDeclared(kind, gateBlock) {
+  if (kind !== 'coverage') return;
+  const unknown = unknownNewFileMinimumIds(gateBlock);
+  if (unknown.length === 0) return;
+  const err = new Error(
+    `[check-baselines:${kind}] newFileMinimum names component id(s) ` +
+      `${unknown.map((id) => `'${id}'`).join(', ')} that are neither '*' ` +
+      'nor declared under components',
+  );
+  err.code = 'EXIT_CONFIG';
+  err.exitCode = EXIT_CONFIG;
+  err.kind = kind;
+  err.unknownIds = unknown;
+  throw err;
+}
+
 export async function evaluateCompare({ kind, gateBlock, scope, cwd }) {
+  assertNewFileMinimumIdsDeclared(kind, gateBlock);
   if (scope.mode !== 'diff' || !scope.ref) return emptyCompareResult(null);
   const basePayload = readBaseBaselinePayload(scope, kind, gateBlock, cwd);
   if (!basePayload) return emptyCompareResult(scope.ref);
