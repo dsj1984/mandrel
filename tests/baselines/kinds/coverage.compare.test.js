@@ -101,6 +101,24 @@ describe('kinds/coverage.compare() — new-file minimum and renames (#6068)', ()
     });
   });
 
+  it('resolves a function minimum per row key; null is a plain addition', () => {
+    const byKey = (key) => (key === 'new.ts' ? MIN : null);
+    const other = { ...zero, path: 'free.ts' };
+    const out = compare(
+      { rows: [zero, other] },
+      { rows: [] },
+      { newFileMinimum: byKey },
+    );
+    assert.deepEqual(
+      out.regressions.map((r) => r.key),
+      ['new.ts'],
+    );
+    assert.deepEqual(
+      out.additions.map((a) => a.key),
+      ['free.ts'],
+    );
+  });
+
   it('a new file at or above the minimum stays an addition', () => {
     const ok = { path: 'new.ts', lines: 97, branches: 90, functions: 100 };
     const out = compare({ rows: [ok] }, { rows: [] }, { newFileMinimum: MIN });

@@ -1649,6 +1649,7 @@
       "groupRows": 9,
       "matcherFor": 2,
       "matchesAnyGlob": 2,
+      "pathMatchesGlobs": 3,
       "resolveComponents": 8,
       "rowKey": 5
     },
@@ -2067,6 +2068,15 @@
       "plainKindFromEnvelope": 4,
       "plainSpec": 2,
       "renderStampConflict": 5
+    },
+    ".agents/scripts/lib/baselines/new-file-minimum.js": {
+      "<anon resolveNewFileMinimum/(path)#0/scoped.find(globs)#0>": 1,
+      "<anon resolveNewFileMinimum/(path)#0>": 2,
+      "<anon resolveNewFileMinimum/filter(id)#0>": 2,
+      "<anon unknownNewFileMinimumIds/filter(id)#0>": 2,
+      "isRecord": 3,
+      "resolveNewFileMinimum": 4,
+      "unknownNewFileMinimumIds": 3
     },
     ".agents/scripts/lib/baselines/path-canon.js": {
       "<anon hasTraversal/parts.some(segment)#0>": 1,
@@ -5464,9 +5474,11 @@
       "normalizeFileList": 2
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/compare.js": {
+      "<anon assertNewFileMinimumIdsDeclared/unknown.map(id)#0>": 1,
       "<anon regressionExceedsTolerance/magnitudes.some(m)#0>": 1,
       "absoluteThreshold": 4,
       "applyTolerance": 6,
+      "assertNewFileMinimumIdsDeclared": 3,
       "baseIsComparable": 1,
       "baselineRelativePath": 3,
       "buildBaseReadError": 1,
@@ -11028,8 +11040,13 @@
       "runCodexInstructions": 7,
       "runCodexSkillsInSync": 1
     },
+    "lib/cli/doctor-checks/coverage-new-file-minimum.js": {
+      "<anon unknownNewFileMinimumFailure/unknown.map(id)#0>": 1,
+      "unknownNewFileMinimumFailure": 2
+    },
     "lib/cli/doctor-checks/coverage-ratchet.js": {
       "<anon runCoverageRatchet/()#0>": 1,
+      "deferralResult": 4,
       "deferringSetting": 3,
       "runCoverageRatchet": 4
     },

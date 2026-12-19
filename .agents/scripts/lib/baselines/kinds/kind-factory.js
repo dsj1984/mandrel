@@ -2,11 +2,15 @@
 
 /**
  * `newFileMinimum`: a head row with no base row that falls below it on any
- * axis is a regression against it. `renames`: head key → base key, so a
- * renamed row is compared against its old base row.
+ * axis is a regression against it; a function resolves it per row key, and
+ * `null` from it makes the row a plain addition. `renames`: head key → base
+ * key, so a renamed row is compared against its old base row.
  *
  * @typedef {{
- *   newFileMinimum?: Record<string, number> | null,
+ *   newFileMinimum?:
+ *     | Record<string, number>
+ *     | ((key: string) => Record<string, number> | null)
+ *     | null,
  *   renames?: Map<string, string> | null,
  * }} CompareOptions
  */
@@ -140,7 +144,8 @@ export function makeBaselineKind({
       seen.add(renamedFrom);
       classify(out, key, h, baseByKey.get(renamedFrom), { renamedFrom });
     } else if (missingBasePolicy === 'addition') {
-      judgeAddition(out, key, h, opts.newFileMinimum);
+      const min = opts.newFileMinimum;
+      judgeAddition(out, key, h, typeof min === 'function' ? min(key) : min);
     } else {
       classify(out, key, h, perfectRow(key));
     }
