@@ -15,6 +15,19 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.147.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.146.0...mandrel-v2.147.0) (2026-12-19)
+
+
+### Added
+
+* coverage gate: configurable per-component new-file minimum, separate from the rollup floor ([#6402](https://github.com/dsj1984/mandrel/issues/6402)) ([#6406](https://github.com/dsj1984/mandrel/issues/6406)) ([d7be23f](https://github.com/dsj1984/mandrel/commit/d7be23fb25577133129839fdf6b8356893c81ea0))
+* workflows end with one question card: rename consent once per session, and the next step as a button ([#6403](https://github.com/dsj1984/mandrel/issues/6403)) ([#6404](https://github.com/dsj1984/mandrel/issues/6404)) ([203ba77](https://github.com/dsj1984/mandrel/commit/203ba772e9d88a25b872a4607ab842f4d4618d15))
+
+
+### Fixed
+
+* **deps:** clear the minimatch and semver advisories and land pending patch/minor bumps ([#6407](https://github.com/dsj1984/mandrel/issues/6407)) ([f1e863e](https://github.com/dsj1984/mandrel/commit/f1e863ec4c2983ad4734be948da341ab580c1e29))
+
 ## [2.146.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.145.0...mandrel-v2.146.0) (2026-12-18)
 
 
