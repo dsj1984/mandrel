@@ -2447,6 +2447,10 @@
       "mi": 108.917
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-head-pr.js",
+      "mi": 95.655
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-init-envelope.js",
       "mi": 113.331
     },

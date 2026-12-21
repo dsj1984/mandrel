@@ -8125,10 +8125,8 @@
       "validatedResult": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js": {
-      "<anon reuseOpenPullRequest/rows.find(r)#0>": 1,
       "emptyDiffError": 1,
       "ensurePullRequestWith": 4,
-      "pickHeadPullRequest": 7,
       "probeEmptyDiff": 2,
       "reuseOpenPullRequest": 1,
       "syncDeferralMarker": 3
@@ -8141,7 +8139,6 @@
       "settlePush": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/reconcile-done.js": {
-      "readMergedHead": 2,
       "reconcileDoneLabel": 3,
       "reconcileFromMergedHead": 2
     },
@@ -8266,8 +8263,6 @@
       "startHeldReview": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/runner.js": {
-      "<anon findLandedPr/every(sha)#0>": 1,
-      "<anon findLandedPr/rows.find(r)#0>": 1,
       "<anon runSingleStoryClose/setObservedGates(gates)#0>": 1,
       "<anon runSingleStoryClose/setPhase(next)#0>": 1,
       "<anon unlessLanded/(ctx,deps)#0>": 2,
@@ -8280,7 +8275,6 @@
       "envelopeSuiteTimings": 4,
       "findLandedPr": 3,
       "finishPhase": 2,
-      "firstSha": 1,
       "graphqlPreflightPhase": 2,
       "landedPr": 1,
       "landedPrePush": 1,
@@ -8292,7 +8286,6 @@
       "resolveCloseWorktree": 2,
       "runClosePipeline": 2,
       "runSingleStoryClose": 1,
-      "survivingStoryHeads": 4,
       "tagCloseError": 6,
       "unlessLanded": 1
     },
