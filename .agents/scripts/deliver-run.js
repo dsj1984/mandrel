@@ -18,7 +18,6 @@ import { resolveStoryWorkerModel } from './lib/config/agent-models.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
 import { Logger } from './lib/Logger.js';
 import { ensureDocsDigest } from './lib/orchestration/docs-digest.js';
-import { resolveResumeEffort } from './lib/orchestration/resume-effort.js';
 import { nextRunTitle } from './lib/orchestration/run-session-title.js';
 import { NEXT_COMMANDS } from './lib/orchestration/story-deliver-terminal.js';
 import { expandIdList } from './lib/util/parse-id-list.js';
@@ -57,8 +56,7 @@ const USAGE = {
     'The run ledger (<tempRoot>/run-<id>/ledger.json) records every id handed out\nas ready, so a repeat beat withholds it with no --dispatched bookkeeping from\nthe caller. It is additive: the tick still filters it against live state, so a\nledgered id that has since gone agent::done is dropped for you.',
     'A ledgered id that live state still reports as agent::ready is named in\nstalledDispatch[], with stalledDispatchReason carrying the recovery. It is a\nreport, never a release: a slow init and a dead spawn read alike here, so the\noperator edits the ledger and re-beats with --run-id.',
     '--merge-watch-mode async is added to every close command when the run holds\nmore than one Story, and omitted for a run of one. Close sees a single Story\nand cannot make that call for itself.',
-    'Every close command carries --worker-model, and --worker-effort when the\nStory resumes after a prior block: every Story a beat hands out is\nworker-dispatched, including a one-Story resume.',
-    'Each ready[] entry carries effort: "high" after one local un-recovered\nstory-blocked signal, "xhigh" after two or more, null otherwise. Pass a\nnon-null effort as the Agent call\'s effort; omit the parameter for null.',
+    'Every close command carries --worker-model: every Story a beat hands out\nis worker-dispatched.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat, before the epilogue. It is advisory:\nit never gates done.',
     "sessionTitle is the session-title.js command for a stage transition:\n--event delivered with the run's ids when done, --event blocked with the\nblocked ids when any Story is blocked, --event landing when a one-Story run\nhands back its close, --event deliver on the first beat after a block\nclears, else null; always null with delivery.routing.sessionTitles false.\nRun a non-null one and apply its title\n(runbooks/session-titles.md).",
     'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked and nothing else can move — the HITL pause; stop the loop, do not poll\n     (a blocked Story beside movable work exits 0 with blocked[] populated)',
@@ -123,18 +121,17 @@ function writeLedger(
 /**
  * `--merge-watch-mode async` is a run-topology call close cannot make: with
  * siblings, sync closes serialize every merge wait; alone, sync lands fastest.
- * The worker flags ride every close a beat renders — every Story a beat hands
- * out is worker-dispatched, a one-Story resume included.
+ * `--worker-model` rides every close a beat renders, since every Story a beat
+ * hands out is worker-dispatched.
  *
  * @param {{ storyId: number, mainRepo: string, storyCount: number,
- *   workerModel?: string|null, workerEffort?: string|null }} args
+ *   workerModel?: string|null }} args
  */
 export function renderCloseCommand({
   storyId,
   mainRepo,
   storyCount,
   workerModel,
-  workerEffort,
 }) {
   const parts = [
     'node',
@@ -143,15 +140,8 @@ export function renderCloseCommand({
     `--cwd ${mainRepo}`,
   ];
   if (storyCount > 1) parts.push('--merge-watch-mode async');
-  parts.push(...workerCloseFlags(workerModel, workerEffort));
+  if (workerModel) parts.push(`--worker-model ${workerModel}`);
   return parts.join(' ');
-}
-
-function workerCloseFlags(workerModel, workerEffort) {
-  const flags = [];
-  if (workerModel) flags.push(`--worker-model ${workerModel}`);
-  if (workerEffort) flags.push(`--worker-effort ${workerEffort}`);
-  return flags;
 }
 
 const EMBEDDED_SECTIONS = Object.freeze(['Context', 'References']);
@@ -239,18 +229,10 @@ export function renderDispatchPrompt({
 }
 
 /**
- * @returns {{ id: number, promptPath: string, effort: string|null }}
+ * @returns {{ id: number, promptPath: string }}
  */
 function buildDispatchEntry(
-  {
-    storyId,
-    body,
-    runTempDir,
-    mainRepo,
-    docsDigestPath,
-    config,
-    effort = null,
-  },
+  { storyId, body, runTempDir, mainRepo, docsDigestPath, config },
   { buildChecklistFn, writeFileFn = fs.writeFileSync } = {},
 ) {
   // The same Story-scoped path single-story-init returns in its envelope.
@@ -272,17 +254,7 @@ function buildDispatchEntry(
     }),
     'utf8',
   );
-  return { id: storyId, promptPath, effort };
-}
-
-/**
- * @param {(storyId: number) => Promise<string|null>} effortFn
- * @returns {Promise<Map<number, string|null>>}
- */
-async function resolveEfforts(ids, effortFn) {
-  const unique = [...new Set(ids)];
-  const efforts = await Promise.all(unique.map((id) => effortFn(id)));
-  return new Map(unique.map((id, i) => [id, efforts[i] ?? null]));
+  return { id: storyId, promptPath };
 }
 
 /**
@@ -395,7 +367,6 @@ export async function runDeliverRunBeat(
     tickFn = runProbedStoriesWaveTick,
     resolveConfigFn = resolveConfig,
     ensureDocsDigestFn = ensureDocsDigest,
-    resumeEffortFn = resolveResumeEffort,
     mkdirFn = fs.mkdirSync,
     ...entryDeps
   } = deps;
@@ -451,10 +422,6 @@ export async function runDeliverRunBeat(
   const bodyById = new Map(
     records.map((record) => [record.id, record.body ?? '']),
   );
-  const effortById = await resolveEfforts(
-    [...readyIds, ...handoffIds],
-    (storyId) => resumeEffortFn(storyId, { config: resolved }),
-  );
   const ready = readyIds.map((storyId) =>
     buildDispatchEntry(
       {
@@ -464,7 +431,6 @@ export async function runDeliverRunBeat(
         mainRepo,
         docsDigestPath,
         config: resolved,
-        effort: effortById.get(storyId) ?? null,
       },
       entryDeps,
     ),
@@ -497,7 +463,6 @@ export async function runDeliverRunBeat(
           mainRepo,
           storyCount: ids.length,
           workerModel,
-          workerEffort: effortById.get(storyId) ?? null,
         }),
       })),
       confirm: renderConfirmEntries(tick.confirm),

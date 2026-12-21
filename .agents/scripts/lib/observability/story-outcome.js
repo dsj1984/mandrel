@@ -119,7 +119,6 @@ function buildAttempt({
     prNumber: intOrNull(envelope.pr?.number),
     mandrelVersion,
     workerModel: clip(worker.workerModel),
-    workerEffort: clip(worker.workerEffort),
     workerTokens: intOrNull(worker.workerTokens),
     ...windowedReviewCounts(rows, nowMs - elapsedMs),
   };

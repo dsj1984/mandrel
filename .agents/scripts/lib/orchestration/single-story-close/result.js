@@ -60,7 +60,6 @@ function closeNextActions(terminal) {
 const NO_WORKER = Object.freeze({
   workerTokens: null,
   workerModel: null,
-  workerEffort: null,
 });
 
 /**

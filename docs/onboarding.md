@@ -249,21 +249,14 @@ window, then copy the report.json it wrote somewhere outside `temp/`
 (the temp purge reaps it) before merging the change. Compare after an
 equivalent post-change window on the same host.
 
-Three before/after protocols:
+Two before/after protocols:
 
-1. **Blocked-resume effort escalation** — raising effort when a blocked
-   Story worker resumes. Filter: `--agent-type story-worker`. Metrics:
-   per-group `totalTokens` median/p90 and `wallMs` median/p90 for
-   story-worker rows, plus each row's `effortChanges` and
-   `cacheCreationAfterFirstEffortChange` — the cost of the cache rebuild the
-   mid-session raise causes. Join rows to Stories by `storyId` to compare
-   resumed against first-pass deliveries.
-2. **Session/role model mix** — changing which model the main session or a
+1. **Session/role model mix** — changing which model the main session or a
    role-scoped agent (`story-worker`, `auditor`, `acceptance-critic`,
    `plan-critic`) defaults to. Filter: `--agent-type main`, then each role in
    turn. Metrics: the summary's group `count` per model (did the mix move?),
    and `totalTokens` and `wallMs` median/p90 per agentType × model.
-3. **Auditor low-effort fan-out** — running audit lenses at low effort.
+2. **Auditor low-effort fan-out** — running audit lenses at low effort.
    Filter: `--agent-type auditor`, narrowed with `--skill audit-<lens>` for
    one lens. Metrics: auditor `count` per audit run, `totalTokens` and
    `wallMs` median/p90 per effort group; judge finding quality from the audit

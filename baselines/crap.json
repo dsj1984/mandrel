@@ -7041,15 +7041,6 @@
       "toStoryRecord": 7.057151188219857,
       "withTicketCache": 1
     },
-    ".agents/scripts/lib/orchestration/resume-effort.js": {
-      "<anon countPriorBlocks/readFn(record)#0>": 2,
-      "countPriorBlocks": 2,
-      "isPriorBlockRecord": 5,
-      "parseWorkerEffort": 3,
-      "resolveResumeEffort": 1,
-      "resolveRunDispatchInputs": 2,
-      "resumeEffortFor": 3
-    },
     ".agents/scripts/lib/orchestration/retro-proposals.js": {
       "<anon deriveUnresolvedBlockedEvents/out.sort(a,b)#0>": 1,
       "<anon describeEvidence/sort(a,b)#0>": 1,

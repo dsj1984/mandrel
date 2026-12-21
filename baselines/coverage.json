@@ -3027,12 +3027,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/resume-effort.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/retro-proposals.js",
       "lines": 100,
       "branches": 96.21,

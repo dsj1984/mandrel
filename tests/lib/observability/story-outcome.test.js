@@ -315,6 +315,29 @@ test('review halts count only inside this invocation window', async (t) => {
   assert.equal(onlyRecord(provider).summary.acceptanceRounds, 2);
 });
 
+test('a posted record carrying workerEffort still parses; new attempts omit it', async (t) => {
+  const old = {
+    schemaVersion: 1,
+    storyId: STORY,
+    attempts: [{ status: 'blocked', failedGates: [], workerEffort: 'high' }],
+    summary: { attempts: 1, byStatus: { blocked: 1 } },
+  };
+  const provider = fakeProvider([
+    `${MARKER}\n\n\`\`\`json\n${JSON.stringify(old)}\n\`\`\``,
+  ]);
+  await record({
+    envelope: envelope('landed'),
+    config: config(t),
+    provider,
+    worker: { workerModel: 'opus' },
+  });
+  const rec = onlyRecord(provider);
+  assert.equal(rec.summary.attempts, 2);
+  assert.equal(rec.attempts[0].workerEffort, 'high');
+  assert.equal(rec.attempts[1].workerModel, 'opus');
+  assert.equal('workerEffort' in rec.attempts[1], false);
+});
+
 test('attempts are capped at 100 while counters carry forward', async (t) => {
   const provider = fakeProvider();
   const cfg = config(t);

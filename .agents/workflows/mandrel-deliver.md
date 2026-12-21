@@ -70,10 +70,8 @@ attended run.
    present the order in step 2, but do **not** thread them into step 3 — every
    beat re-resolves the graph. A one-id run comes back `dispatchMode: "inline"`
    and runs [`helpers/deliver-story.md`](helpers/deliver-story.md) in this
-   session; step 3 is the multi-Story path. A one-id run that comes back
-   `dispatchMode: "subagent"` is a resume of a Story that blocked before: take
-   step 3 with that one id, so its worker can carry the resume effort. An Epic id expands to its open child
-   Stories first — **announce it**. It hard-errors (exit 1) on an id that is
+   session; step 3 is the multi-Story path. An Epic id expands to
+   its open child Stories first — **announce it**. It hard-errors (exit 1) on an id that is
    neither a Story nor an Epic, on an Epic with no open children, or on edges
    it cannot read — a missing gate would co-dispatch against an unlanded
    blocker. Then apply the envelope's `sessionTitle`, a resume included
@@ -99,9 +97,7 @@ attended run.
    maintained across beats by you**. Cross-run de-confliction via the assignee
    lease is automatic. Branch on the exit code:
    - **0** — spawn one `story-worker` per `ready[]` entry, **all in one turn**,
-     each with that entry's `promptPath` file as its prompt. When the entry's
-     `effort` is non-null, pass it as that Agent call's `effort`; when it is
-     `null`, omit the parameter so the worker inherits the session. Run each
+     each with that entry's `promptPath` file as its prompt. Run each
      `close[]` entry's command foreground and serialized as hand-offs arrive.
      Run every `confirm[]` command verbatim on each beat, before the epilogue:
      a closed Story still owing its `agent::done` flip and land tail. It never

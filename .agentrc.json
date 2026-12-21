@@ -36,6 +36,9 @@
     }
   },
   "delivery": {
+    "routing": {
+      "agentModels": { "story-worker": "opus" }
+    },
     "docsFreshness": {
       "paths": ["README.md", "docs/CHANGELOG.md"]
     },
