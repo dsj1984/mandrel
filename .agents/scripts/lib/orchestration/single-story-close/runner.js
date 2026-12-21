@@ -4,7 +4,6 @@ import { runCloseValidation } from '../../close-validation/runner.js';
 import { getCiDelivery } from '../../config/ci.js';
 import { resolveConfig } from '../../config-resolver.js';
 import { surfaceInbox } from '../../coordination/lifecycle.js';
-import { gh as defaultGh } from '../../gh-exec.js';
 import { getStoryBranch, gitSpawn, gitSync } from '../../git-utils.js';
 import { Logger } from '../../Logger.js';
 import {
@@ -23,10 +22,10 @@ import {
   acquireStoryLease,
   releaseStoryLease,
 } from '../single-story-lease-guard.js';
+import { resolveLandedPr } from '../story-head-pr.js';
 import { createStoryProgress } from '../story-progress.js';
 import { publishStagePhase } from '../story-stage-publish.js';
 import { createPhaseTimer } from './phase-timer.js';
-import { parsePrNumber } from './phases/code-review.js';
 import { runConfirmMergePhase } from './phases/confirm-merge.js';
 import {
   finishDeferred,
@@ -39,7 +38,6 @@ import { runGraphqlPreflight } from './phases/graphql-preflight.js';
 import { openAndReviewPr } from './phases/open-pr.js';
 import { parseCloseOptions, resolveWaitForMerge } from './phases/options.js';
 import { runPrePushPhases } from './phases/pre-push.js';
-import { pickHeadPullRequest } from './phases/pull-request.js';
 import { reconcileDoneLabel } from './phases/reconcile-done.js';
 import { resolveStoryWorktree } from './phases/worktree-restore.js';
 import {
@@ -273,69 +271,24 @@ async function coordinationPhase(ctx, deps) {
   return null;
 }
 
-/** First SHA of a `show-ref` / `ls-remote` line; `''` on an empty read. */
-function firstSha(stdout) {
-  return String(stdout ?? '')
-    .trim()
-    .split(/\s+/)[0];
+function landedFields({ url, number, row }) {
+  return {
+    prUrl: url,
+    prNumber: number,
+    mergedAt: row.mergedAt ?? 'an unknown time',
+  };
 }
 
 /**
- * Tip SHAs of the surviving story refs (local, then origin). Only
- * `ls-remote`'s "no such ref" (exit 2) proves the remote gone; any other
- * failure yields `''`, which matches no PR head.
- */
-function survivingStoryHeads(ctx) {
-  const cwd = ctx.options.cwd;
-  const heads = [];
-  const local = gitSpawn(
-    cwd,
-    'show-ref',
-    '--verify',
-    `refs/heads/${ctx.storyBranch}`,
-  );
-  if (local.status === 0) heads.push(firstSha(local.stdout));
-  const remote = gitSpawn(
-    cwd,
-    'ls-remote',
-    '--exit-code',
-    '--heads',
-    'origin',
-    ctx.storyBranch,
-  );
-  if (remote.status !== 2)
-    heads.push(remote.status === 0 ? firstSha(remote.stdout) : '');
-  return heads;
-}
-
-/**
- * The Story's PR, when it already merged and nothing newer is in flight. A
- * surviving branch is not evidence of unlanded work (the land tail's reap may
- * be pending or failed), but a surviving tip past the merged PR's head is: it
- * takes the normal path. An OPEN PR on the head wins (a re-delivery), as
- * `ensurePullRequestWith` decides. Any read failure reads as "not merged".
+ * The Story's PR, when it already merged and nothing newer is in flight. Any
+ * read failure reads as "not merged" and takes the normal path.
  *
  * @returns {Promise<{ prUrl: string, prNumber: number|null, mergedAt: string }|null>}
  */
 async function findLandedPr(ctx, deps) {
   try {
-    const rows = await (deps.gh ?? defaultGh).pr.list(
-      ['--head', ctx.storyBranch, '--state', 'all'],
-      ['url', 'state', 'mergedAt', 'headRefOid'],
-    );
-    const head = pickHeadPullRequest(rows);
-    if (head?.state !== 'MERGED') return null;
-    const row = rows.find((r) => String(r?.url ?? '').trim() === head.url);
-    const landed = survivingStoryHeads(ctx).every(
-      (sha) => sha === row.headRefOid,
-    );
-    return landed
-      ? {
-          prUrl: head.url,
-          prNumber: parsePrNumber(head.url),
-          mergedAt: row.mergedAt ?? 'an unknown time',
-        }
-      : null;
+    const head = await resolveLandedPr(ctx, deps);
+    return head && landedFields(head);
   } catch {
     return null;
   }
@@ -347,7 +300,11 @@ async function resolveCloseWorktree(ctx, deps) {
     ctx.recordPrNumber(ctx.landedPr.prNumber);
     return null;
   }
-  return await resolveStoryWorktree({
+  return await restoreWorktree(ctx, deps);
+}
+
+function restoreWorktree(ctx, deps) {
+  return resolveStoryWorktree({
     cwd: ctx.options.cwd,
     config: deps.config,
     storyId: ctx.storyId,

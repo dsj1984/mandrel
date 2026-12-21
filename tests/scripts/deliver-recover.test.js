@@ -407,6 +407,83 @@ describe('deliver-recover — probes are read-only', () => {
   });
 });
 
+describe("deliver-recover — an earlier delivery's merged PR", () => {
+  const merged = {
+    number: 99,
+    url: 'https://github.com/o/r/pull/99',
+    state: 'MERGED',
+    mergedAt: 'x',
+    headRefOid: 'H1',
+  };
+  const probeAt = (rows, tip) =>
+    probePr({
+      storyBranch: 'story-4543',
+      cwd: '/repo',
+      gh: { pr: { list: async () => rows } },
+      gitSpawnFn: (_cwd, cmd) => {
+        if (cmd === 'show-ref') return { status: 0, stdout: `${tip} ref\n` };
+        if (cmd === 'ls-remote') return { status: 2 };
+        return { status: cmd === 'merge-base' ? 1 : 0 };
+      },
+    });
+  const decide = (stateLabel, pr, envelope = null) =>
+    decideRecovery({
+      storyId: STORY_ID,
+      ticket: ticket(stateLabel),
+      branch: BRANCH_PRESENT,
+      pr,
+      closeArtifacts: { envelope, gateLogAgeMs: null },
+    });
+
+  it('sets it aside when the branch tip moved past its head', async () => {
+    const pr = await probeAt([merged], 'H2');
+    for (const [label, shape, command] of [
+      [
+        'agent::executing',
+        'executing-pushed-no-pr',
+        NEXT_COMMANDS.close(STORY_ID),
+      ],
+      ['agent::closing', 'closing-no-pr', NEXT_COMMANDS.close(STORY_ID)],
+      ['agent::blocked', 'blocked', NEXT_COMMANDS.recover(STORY_ID)],
+    ]) {
+      const verdict = decide(label, pr);
+      assert.equal(verdict.shape, shape);
+      assert.equal(verdict.nextCommand, command);
+      assert.ok(verdict.evidence.some((e) => /supersededPr=#99/.test(e)));
+    }
+  });
+
+  it("ignores that delivery's leftover terminal envelope", async () => {
+    const pr = await probeAt([merged], 'H2');
+    const landed = {
+      status: 'landed',
+      phase: 'post-land',
+      nextCommand: null,
+      pr: { number: 99, state: 'MERGED' },
+    };
+    assert.equal(
+      decide('agent::executing', pr, landed).nextCommand,
+      NEXT_COMMANDS.close(STORY_ID),
+    );
+  });
+
+  it('still reads a closed PR of the new delivery', async () => {
+    const closed = {
+      number: 100,
+      url: 'https://github.com/o/r/pull/100',
+      state: 'CLOSED',
+    };
+    const pr = await probeAt([closed, merged], 'H2');
+    assert.equal(pr.number, 100);
+    assert.equal(pr.superseded.number, 99);
+  });
+
+  it('confirms it when the branch tip is its head', async () => {
+    const pr = await probeAt([merged], 'H1');
+    assert.equal(decide('agent::blocked', pr).shape, 'merged-label-stale');
+  });
+});
+
 describe('deliver-recover — recoverStory', () => {
   // `show-ref` on the remote tracking ref answers "absent", so the threaded
   // probes read an UNPUSHED branch — the shape these cases are about.
