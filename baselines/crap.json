@@ -7091,12 +7091,14 @@
       "<anon settle/criteria.forEach(criterion,index)#0/own.find(a)#0>": 1,
       "<anon settle/criteria.forEach(criterion,index)#0/own.some(a)#0>": 1,
       "<anon settle/criteria.forEach(criterion,index)#0>": 3,
+      "<anon tallyOf(total,unmet,unjudged)#0>": 1,
       "<anon unmetFinding(criterion,reason)#0>": 2,
       "<anon waiverNote/waivers.map(w)#0>": 1,
       "buildPrompt": 1,
       "checkAcceptance": 8.00092859941092,
       "reviewWithAcceptance": 1,
       "settle": 3,
+      "unjudgedGap": 3,
       "waiverNote": 2
     },
     ".agents/scripts/lib/orchestration/review-providers/callers-context.js": {
@@ -7354,6 +7356,7 @@
       "normalizeTitle": 1
     },
     ".agents/scripts/lib/orchestration/review-providers/findings-renderer.js": {
+      "<anon acceptanceSummary(total,met,unmet,unjudged)#0>": 1,
       "<anon formatLocation(i)#0>": 2,
       "<anon isFresh(f)#0>": 3,
       "<anon isRepeat(f)#0>": 2,
@@ -8689,6 +8692,7 @@
       "<anon appendReview/steps.some(s)#0>": 1,
       "<anon startReview/catch(err)#0>": 1.008,
       "<anon startReview/then(result)#0>": 1.008,
+      "<anon withAcceptance(settled,tally)#0>": 1,
       "appendReview": 3,
       "computeHeldReview": 3.015552,
       "earlyProbe": 3,
@@ -9597,6 +9601,18 @@
       "resolveTestConcurrency": 1,
       "runTierPreflight": 3
     },
+    ".agents/scripts/lib/test-skip-options.js": {
+      "<anon countIn/node.reduce(n,c)#0>": 1,
+      "<anon isSkipOptions(node)#0/node.properties.some(p)#0>": 2,
+      "<anon isSkipOptions(node)#0>": 2,
+      "<anon isSkippedCall(node)#0>": 3,
+      "<anon nameOf(node)#0>": 1,
+      "<anon pluginsFor(file)#0>": 3,
+      "<anon skips(value)#0>": 3,
+      "countIn": 4,
+      "countSkipOptions": 2,
+      "namesTest": 6.0087890625
+    },
     ".agents/scripts/lib/test-temp.js": {
       "_currentSuiteTempRoot": 1,
       "_resetSuiteTempRootForTests": 1,
@@ -9655,6 +9671,8 @@
       "<anon makeReader/run(args)#0>": 3,
       "<anon makeReader/show(rev,file)#0>": 1,
       "<anon parseNameStatus/map(row)#0>": 1,
+      "<anon rulesFor(file)#0/skips(text)#0>": 1,
+      "<anon rulesFor(file)#0/skips(text)#1>": 1,
       "<anon rulesFor(file)#0>": 2,
       "<anon scanTestWeakening/all.filter(f)#0>": 1,
       "<anon scanTestWeakening/declared.map(d)#0>": 1,
