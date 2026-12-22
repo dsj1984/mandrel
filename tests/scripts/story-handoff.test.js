@@ -238,6 +238,7 @@ function harness({
   apply = { ran: false, committed: false, reason: 'unchanged' },
   // The review history the round cap counts; never the shared temp tree.
   history = { runs: [], overridden: [] },
+  contract = { acceptance: ['AC-1 holds'], verify: [] },
 } = {}) {
   const runCommand = commandDouble(world, outputs);
   const blocks = [];
@@ -284,6 +285,9 @@ function harness({
     evidenceCwd: tempRoot,
     scopeGate: scopeOutFormat,
     presentBaselines: [],
+    // No test reads a real Story body or screen: neither asks for anything.
+    readContract: async () => contract,
+    resolveAppCheck: () => ({ required: false, reason: 'no verify skill' }),
     // No test reads a real branch: the scan finds nothing unless a test says so.
     scanTestWeakening: () => ({ findings: [], declared: [], scanned: [] }),
   };
@@ -5378,7 +5382,7 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       const h = harness({
         deposit: HALTED,
         history,
-        config: configFor({ delivery: { acceptanceEval: { maxRounds: 0 } } }),
+        config: configFor({ delivery: { codeReview: { maxRounds: 0 } } }),
       });
       const { envelope } = await h.run();
       assert.equal(envelope.status, 'blocked');
@@ -5445,7 +5449,7 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
     assert.equal(eight.envelope.cause, 'review-cap');
     assert.match(
       at.blocks[0].detail,
-      /after 8 rounds \(hard stop 8 = 4 × delivery\.acceptanceEval\.maxRounds\)/,
+      /after 8 rounds \(hard stop 8 = 4 × delivery\.codeReview\.maxRounds\)/,
     );
   });
 
@@ -5726,6 +5730,7 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
       'duplication-rescore',
       'seat-static',
       'preflight',
+      'verify',
       'credited-run',
       'seat',
       'post-capture',
@@ -6488,5 +6493,144 @@ describe('story-handoff — a re-run carries what a same-tree or baselines-only 
     ]) {
       assert.match(res.stdout, phrase);
     }
+  });
+});
+
+describe('story-handoff — the Story body, verify[] and the app check', () => {
+  const VERIFY = 'node check-one.js';
+  const spawnedVerify = (h) =>
+    h.runCommand.calls.filter((c) => c.args.at(-1)?.includes('check-one.js'));
+  /** Fails the verify entry, whichever shell the platform spawns it in. */
+  const failVerify = (h) => {
+    const { runCommand } = h.deps;
+    h.deps.runCommand = Object.assign(async (cmd, args, opts) => {
+      const run = await runCommand(cmd, args, opts);
+      return args.at(-1)?.includes('check-one.js')
+        ? { status: 4, stdout: '✖ it broke', stderr: '' }
+        : run;
+    }, runCommand);
+  };
+
+  test('an unreadable body is refused before anything runs', async () => {
+    const h = harness({ contract: null });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.failedStep, 'precheck');
+    assert.equal(envelope.cause, 'story-body');
+    assert.deepEqual(spawned(h.runCommand), []);
+    assert.equal(h.reviews.length + h.blocks.length, 0);
+  });
+
+  test('verify runs after preflight and before the suite, and reaches the reviewer', async () => {
+    const contract = { acceptance: ['it holds'], verify: [VERIFY] };
+    const h = harness({ contract });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    const names = stepNames(envelope);
+    assert.deepEqual(names.slice(3, 6), [
+      'preflight',
+      'verify',
+      'credited-run',
+    ]);
+    assert.equal(spawnedVerify(h).length, 1);
+    assert.deepEqual(h.reviews[0].contract, contract);
+    const again = await h.run();
+    const verify = again.envelope.steps.find((s) => s.name === 'verify');
+    assert.equal(verify.skippedByCredit, true);
+    assert.equal(spawnedVerify(h).length, 1);
+  });
+
+  test('a failing entry stops before the suite and the push', async () => {
+    const h = harness({ contract: { acceptance: [], verify: [VERIFY] } });
+    failVerify(h);
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.cause, 'verify');
+    assert.match(
+      stopStep(envelope).detail,
+      /`node check-one\.js` exited 4: ✖ it broke/,
+    );
+    assert.ok(!spawned(h.runCommand).includes('coverage-capture.js'));
+    assert.equal(h.world.remote, null);
+  });
+
+  test('a waiver lets the entry through and the envelope shows it', async () => {
+    const h = harness({ contract: { acceptance: [], verify: [VERIFY] } });
+    failVerify(h);
+    const { git } = h.deps;
+    h.deps.git = (cwd, ...args) =>
+      args[0] === 'log'
+        ? { status: 0, stdout: `Verify-waiver: ${VERIFY} — upstream is down\n` }
+        : git(cwd, ...args);
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.deepEqual(envelope.verifyWaivers, [
+      { command: VERIFY, reason: 'upstream is down' },
+    ]);
+  });
+
+  test('--report-all lists a verify failure and asks for no app check', async () => {
+    const h = harness({ contract: { acceptance: [], verify: [VERIFY] } });
+    failVerify(h);
+    h.deps.resolveAppCheck = () => ({ required: true, reason: 'x' });
+    const { envelope } = await runStoryHandoff(
+      { storyId: STORY, cwd: '/work', config: configFor(), reportAll: true },
+      h.deps,
+    );
+    assert.deepEqual(
+      envelope.findings.map((f) => f.check),
+      ['verify'],
+    );
+  });
+
+  test('a required app check is refused at precheck, then accepted with evidence', async () => {
+    const h = harness();
+    h.deps.resolveAppCheck = () => ({
+      required: true,
+      reason: 'the change touches 1 UI path(s)',
+    });
+    const refused = await h.run();
+    assert.equal(refused.exitCode, 2);
+    assert.equal(refused.envelope.failedStep, 'precheck');
+    assert.equal(refused.envelope.cause, 'app-check');
+    assert.deepEqual(spawned(h.runCommand), []);
+    const { envelope } = await runStoryHandoff(
+      {
+        storyId: STORY,
+        cwd: '/work',
+        config: configFor(),
+        appCheck: { status: 'not-possible', evidence: 'no seed data' },
+      },
+      h.deps,
+    );
+    assert.equal(envelope.status, 'ready');
+    assert.equal(envelope.appCheck.status, 'not-possible');
+    assert.equal(envelope.appCheck.evidence, 'no seed data');
+  });
+
+  test('the CLI passes both app-check flags through', async () => {
+    const seen = [];
+    await runStoryHandoffCli(
+      [
+        '--story',
+        String(STORY),
+        '--app-check',
+        'checked',
+        '--app-evidence',
+        'opened /home, saw the nav',
+      ],
+      {
+        resolveConfigImpl: () => configFor(),
+        runHandoffImpl: async (input) => {
+          seen.push(input.appCheck);
+          return { envelope: {}, exitCode: 0 };
+        },
+        stdout: { write() {} },
+        cwd: '/work',
+      },
+    );
+    assert.deepEqual(seen, [
+      { status: 'checked', evidence: 'opened /home, saw the nav' },
+    ]);
   });
 });

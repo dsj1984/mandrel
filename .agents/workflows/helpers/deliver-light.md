@@ -18,7 +18,7 @@ description:
 ## Role
 
 For a genuinely trivial change — a one-file fix, a small addition, a small
-amendment — the multi-session plan→deliver ceremony buys nothing the bare model
+amendment — the multi-session plan→deliver path buys nothing the bare model
 lacks except **gates and landing**. This path keeps exactly those: one session
 straight to execution from a prompt, landing through the unchanged close path.
 It never relaxes a close gate, never bypasses the PR to `main`, and never lands
@@ -160,12 +160,10 @@ on the planned path.
    The backstop reads the three-dot diff against `origin/<base>`, so the
    handoff's later base merge and baseline seat do not change its verdict.
 
-5. **Self-eval + handoff.** The skeleton-scored self-eval —
-   `acceptance-eval.js --story <storyId> --init --cwd <workCwd>`, fill every
-   record, score it once ([`deliver-story.md`](deliver-story.md) Step 1a) —
-   followed by the one tail command, `story-handoff.js --story <storyId>
-   --cwd <workCwd>`: its credited suite run is what close credits
-   ([`deliver-digest.md`](deliver-digest.md) § 5, unchanged here).
+5. **Handoff.** The one tail command, `story-handoff.js --story <storyId>
+   --cwd <workCwd>`: it runs `verify[]`, its credited suite run is what close
+   credits, and its review judges `acceptance[]`
+   ([`deliver-digest.md`](deliver-digest.md) §§ 4–5, unchanged here).
    `fix-required` → fix, commit, re-run it.
 
 6. **Close and land (same engine).** Exactly [`/mandrel-deliver`](../mandrel-deliver.md)'s close:

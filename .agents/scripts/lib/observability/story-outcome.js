@@ -17,7 +17,6 @@ import { createProvider } from '../provider-factory.js';
 import {
   emitCloseTerminalSignals,
   retryCauseForTerminal,
-  tallyStoryTelemetry,
 } from './close-telemetry.js';
 import {
   emitTerminalFriction,
@@ -141,7 +140,6 @@ function normalizeSummary(raw = {}) {
     attempts: nonNegInt(raw.attempts),
     byStatus,
     failedGates: countMap(raw.failedGates),
-    acceptanceRounds: nonNegInt(raw.acceptanceRounds),
     mandrelVersions: Array.isArray(raw.mandrelVersions)
       ? raw.mandrelVersions.filter((v) => typeof v === 'string')
       : [],
@@ -152,9 +150,9 @@ function normalizeSummary(raw = {}) {
 
 /**
  * Counters carry forward from `prior`, so trimming old attempts (count or
- * body-size cap) never lowers a count; `acceptanceRounds` is max-shaped.
+ * body-size cap) never lowers a count.
  *
- * @param {{ storyId: number, acceptanceRounds?: number }} ctx
+ * @param {{ storyId: number }} ctx
  */
 function tallyGates(prior, gates) {
   const tally = { ...prior };
@@ -170,7 +168,7 @@ function isFirstPass(summary) {
   );
 }
 
-function mergeOutcomeRecord(prior, attempt, { storyId, acceptanceRounds = 0 }) {
+function mergeOutcomeRecord(prior, attempt, { storyId }) {
   const base = normalizeSummary(prior?.summary);
   const attempts = base.attempts + 1;
   const landedNow = attempt.status === 'landed' && base.landedAt === null;
@@ -182,10 +180,6 @@ function mergeOutcomeRecord(prior, attempt, { storyId, acceptanceRounds = 0 }) {
       [attempt.status]: base.byStatus[attempt.status] + 1,
     },
     failedGates,
-    acceptanceRounds: Math.max(
-      base.acceptanceRounds,
-      nonNegInt(acceptanceRounds),
-    ),
     mandrelVersions: [
       ...new Set(
         [...base.mandrelVersions, attempt.mandrelVersion].filter(Boolean),
@@ -302,10 +296,7 @@ async function writeRecord({
     rows,
     mandrelVersion,
   });
-  const record = mergeOutcomeRecord(priorRecord, attempt, {
-    storyId,
-    acceptanceRounds: tallyStoryTelemetry(rows).acceptanceRounds,
-  });
+  const record = mergeOutcomeRecord(priorRecord, attempt, { storyId });
   await upsertStructuredComment(
     provider,
     storyId,

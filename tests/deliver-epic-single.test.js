@@ -80,7 +80,7 @@ describe('unified /mandrel-deliver router', () => {
     const md = readFileSync(DELIVER_STORY_MD, 'utf8');
     assert.match(md, /single-story-init\.js/);
     assert.match(md, /single-story-close\.js/);
-    assert.match(md, /ceremony-routing\.js/);
+    assert.match(md, /story-handoff\.js/);
     // Reject the Epic-era CLIs; allow `single-story-init.js` /
     // `single-story-close.js`.
     assert.doesNotMatch(md, /(?<!single-)story-init\.js/);
@@ -199,7 +199,7 @@ describe('/mandrel-deliver takes only Story ids (Story #4540)', () => {
   });
 });
 
-describe('multi-Story order and Slicing resume (Story #5427)', () => {
+describe('multi-Story order and resume after a context summary', () => {
   it('announces a multi-Story order and proceeds, while a bare invocation still asks', () => {
     const md = readFileSync(DELIVER_MD, 'utf8');
     assertDocMentions(
@@ -219,11 +219,11 @@ describe('multi-Story order and Slicing resume (Story #5427)', () => {
     );
   });
 
-  it('deliver-story Step 1 re-derives Slicing progress from git log after a context summary', () => {
+  it('deliver-story Step 1 re-derives progress from git log after a context summary', () => {
     const md = readFileSync(DELIVER_STORY_MD, 'utf8');
     assertDocMentions(
       md,
-      /After a context summary, re-derive progress from `git log` on `story-<id>` against the `## Slicing` rows/,
+      /After a context summary, re-derive progress from `git log` on `story-<id>` before continuing/,
       'Step 1 must name the post-summary re-derive',
     );
   });

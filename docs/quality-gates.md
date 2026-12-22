@@ -143,7 +143,7 @@ injects for a consumer whose declared gate omits the `'*'` component key; the
 | CRAP — `max` | ≤ 30 | — |
 | CRAP — `p95` | ≤ 20 | — |
 | CRAP — `methodsAbove20` | ≤ 50 | ≤ 0 |
-| Duplication — `percentage` | — | ≤ 4.69 % |
+| Duplication — `percentage` | — | ≤ 4.95 % |
 
 Floors are enforced against the baseline's `rollup` components — the
 `applyFloors` phase compares `rollup["*"]` (and any named component), never
@@ -247,19 +247,16 @@ friction logger flips the Story to `agent::blocked` and posts a structured
 
 ---
 
-## Per-Story acceptance self-eval gate
+## Per-Story acceptance gate
 
-After a Story's implementation commits land and **before** it proceeds to
-close, delivery runs a bounded acceptance self-eval loop: a fresh-context
-critic scores the caller-injected change set against every inline
-`acceptance[]` item (using `verify[]` output as evidence) and yields
-**proceed** / **redraft** / **block**. This gate is complementary to the
-close-validation chain above — that chain proves the code is *healthy*, this
-loop proves it satisfies *this Story's* acceptance criteria. The per-round
-mechanic is owned by
-[`helpers/acceptance-self-eval`](../.agents/workflows/helpers/acceptance-self-eval.md)
-(Step 1a of [`helpers/deliver-story`](../.agents/workflows/helpers/deliver-story.md));
-the `delivery.acceptanceEval` field reference is in
+The close-validation chain above proves the code is *healthy*; two handoff
+steps prove it satisfies *this Story*. `story-handoff.js` runs every scoped
+`verify[]` entry in the worktree and refuses a branch where one fails, unless a
+`Verify-waiver: <command> — <reason>` commit line waives it. Then the held
+review judges every `acceptance[]` item in a fresh, read-only call, and an
+unmet one is a CRITICAL. The steps are owned by
+[`helpers/deliver-digest`](../.agents/workflows/helpers/deliver-digest.md)
+§§ 4–5; the `delivery.codeReview` field reference is in
 [`configuration.md`](../.agents/docs/configuration.md).
 
 ---
@@ -731,7 +728,9 @@ authoritative gates run right after.
 
 The duplication floor (`delivery.quality.gates.duplication.floors['*'].percentage`)
 sits at the measured rollup of the committed baseline, so any net rise in
-duplicated lines across the baselined files breaches it.
+duplicated lines across the baselined files breaches it. The denominator is only the
+files that hold a clone, so deleting a large file with a small clone raises the
+ratio while duplicated lines fall; the floor is then re-anchored in that change.
 
 ### `check-baseline-drift.js` — the scheduled full-scope re-score
 

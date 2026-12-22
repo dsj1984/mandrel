@@ -120,11 +120,11 @@ describe('write tools are scoped to the configured tempRoot', {
   });
 
   it('names the role, tool and rule', () => {
-    const result = guard(write('/etc/hosts', 'Edit'), 'acceptance-critic');
+    const result = guard(write('/etc/hosts', 'Edit'), 'auditor');
     assert.equal(result.status, 2);
     assert.match(
       result.stderr,
-      /^role-scope-guard: acceptance-critic Edit denied — write target \/etc\/hosts is outside scratch-root\/\n$/,
+      /^role-scope-guard: auditor Edit denied — write target \/etc\/hosts is outside scratch-root\/\n$/,
     );
   });
 });

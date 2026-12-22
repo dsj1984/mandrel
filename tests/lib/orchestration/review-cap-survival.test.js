@@ -208,7 +208,7 @@ test('AC-7: eight CRITICAL rounds of any kind block at the hard stop', () => {
   assert.equal(round.hardStop, 8);
   assert.match(
     result.detail,
-    /after 8 rounds \(hard stop 8 = 4 × delivery\.acceptanceEval\.maxRounds\)/,
+    /after 8 rounds \(hard stop 8 = 4 × delivery\.codeReview\.maxRounds\)/,
   );
   assert.equal(stop(distinct(7)).result.cause, 'review-critical');
 });

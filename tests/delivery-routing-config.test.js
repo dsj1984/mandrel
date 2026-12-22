@@ -102,7 +102,6 @@ describe('getDeliveryRouting — freshCriticSampleRate is retired (Story #5313)'
       delivery: { routing: { freshCriticSampleRate: 0.5 } },
     });
     assert.equal('freshCriticSampleRate' in routing, false);
-    assert.equal(routing.ceremonyProfile, 'standard');
   });
 });
 
@@ -122,9 +121,8 @@ describe('delivery.routing.agentModels (Story #5519)', () => {
     assert.deepEqual(getAgentModels(null), {});
   });
 
-  test('the known roles are the five shipped role files', () => {
+  test('the known roles are the four shipped role files', () => {
     assert.deepEqual([...ROLE_AGENT_NAMES].sort(), [
-      'acceptance-critic',
       'auditor',
       'comment-classifier',
       'plan-critic',

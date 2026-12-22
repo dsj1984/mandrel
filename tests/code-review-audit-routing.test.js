@@ -11,14 +11,13 @@
 //   - a small diff touching nothing sensitive resolves `light`;
 //   - the sensitive-path classes are configuration: the shipped manifest is the
 //     registry, and an operator-added class routes with no code change;
-//   - an underivable signal fails safe to MORE ceremony, never less.
+//   - an underivable signal never buys a lighter review.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { selectSensitivePathClasses } from '../.agents/scripts/lib/audit-suite/selector.js';
-import { resolveCeremonyForRisk } from '../.agents/scripts/lib/orchestration/ceremony-routing.js';
 import {
   deriveChangeLevel,
   resolveDepth,
@@ -153,10 +152,10 @@ describe('the existing depth tiers are preserved', () => {
   });
 });
 
-describe('depth and the acceptance critic read the same derived level', () => {
+describe('review depth reads the derived level', () => {
   const rules = readShippedRules();
 
-  test('a sensitive change routes deep review; the verdict owner is the profile', () => {
+  test('a sensitive change routes deep review', () => {
     const { level } = deriveChangeLevel({
       changedFiles: ['src/auth/login.js'],
       injectedRules: rules,
@@ -165,16 +164,9 @@ describe('depth and the acceptance critic read the same derived level', () => {
       resolveDepth({ derivedLevel: level, changedFileCount: 1 }),
       'deep',
     );
-    // The level feeds review depth alone. It cannot buy (or
-    // avoid) a fresh acceptance critic any more.
-    assert.equal(resolveCeremonyForRisk({}).verdictOwner, 'inline-self-eval');
-    assert.equal(
-      resolveCeremonyForRisk({ ceremonyProfile: 'strict' }).verdictOwner,
-      'fresh-critic',
-    );
   });
 
-  test('an unremarkable change routes light review AND an inline critic', () => {
+  test('an unremarkable change routes light review', () => {
     const { level } = deriveChangeLevel({
       changedFiles: ['README.md'],
       injectedRules: rules,
@@ -183,14 +175,11 @@ describe('depth and the acceptance critic read the same derived level', () => {
       resolveDepth({ derivedLevel: level, changedFileCount: 1 }),
       'light',
     );
-    assert.equal(resolveCeremonyForRisk({}).mode, 'inline');
   });
 
-  test('an underivable level fails REVIEW DEPTH toward more ceremony', () => {
+  test('an underivable level is never reviewed light', () => {
     const { level } = deriveChangeLevel({ changedFiles: [] });
     assert.equal(resolveDepth({ derivedLevel: level }), 'standard');
-    // The acceptance owner has no fail-safe to take: it cannot read the level.
-    assert.equal(resolveCeremonyForRisk({}).verdictOwner, 'inline-self-eval');
   });
 });
 

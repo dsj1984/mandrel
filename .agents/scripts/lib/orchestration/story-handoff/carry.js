@@ -16,6 +16,7 @@ import { gitLine } from './shared.js';
  */
 const RESULT_MARKERS = Object.freeze({
   preflightHead: 'preflight',
+  verifyHead: 'verify',
   staticSeatHead: 'seat-static',
   seatHead: 'seat',
   creditHead: 'credited-run',

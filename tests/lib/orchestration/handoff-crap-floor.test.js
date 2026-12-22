@@ -88,6 +88,7 @@ function harness({ preview }) {
     return { status: 0, stdout: 'seated: 0', stderr: '' };
   };
   const deps = {
+    readContract: async () => ({ acceptance: [], verify: [] }),
     git: world.git,
     runCommand,
     emitFriction: async () => true,

@@ -916,10 +916,6 @@
       "symbol": "resetBoardAccessLatch"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/ceremony-routing.js",
-      "symbol": "verdictOwnerForMode"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/deliver-recover.js",
       "symbol": "decideRecovery"
     },

@@ -31,6 +31,7 @@ import {
   resolveOwnedRules,
   settleOwned,
 } from './review-owned-rules.js';
+import { reviewWithAcceptance } from './review-providers/acceptance-check.js';
 import { sweepClasses } from './review-providers/class-sweep.js';
 import {
   recheckCriticals,
@@ -128,6 +129,7 @@ function resolveStoryScope(opts, config) {
  *   upsertCommentFn?: typeof upsertStructuredComment,
  *   renderFindingsFn?: typeof renderFindings,
  *   verifier?: { host?: 'claude'|'codex', spawnFn?: Function, probeFn?: Function, gitSpawnFn?: Function, platform?: string, tempRoot?: string },
+ *   acceptance?: import('./review-providers/acceptance-check.js').AcceptanceInput,
  *   historyDeps?: { config?: object, fsImpl?: object },
  *   deferPost?: boolean,
  * }} opts
@@ -387,6 +389,7 @@ function storedCritical({ id, finding: f }) {
     claim: f.claim,
     class: f.class,
     provider: f.provider,
+    category: f.category,
   }).filter(([, v]) => v != null);
   return {
     severity: 'critical',
@@ -599,7 +602,11 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     maxChunkChars: codeReviewConfig?.maxChunkChars,
   };
 
-  const rawFindings = await reviewProvider.runReview(reviewInput);
+  const { rawFindings, accepted } = await reviewWithAcceptance({
+    review: () => reviewProvider.runReview(reviewInput),
+    reviewInput,
+    opts,
+  });
   if (!Array.isArray(rawFindings)) {
     throw new TypeError(
       `[code-review] Review provider "${providerName}" returned a non-array; expected Finding[].`,
@@ -614,11 +621,12 @@ async function executeReviewPipeline({ opts, config, envelope }) {
 
   // Degraded gates ride beside the findings, never inside them.
   const vetted = await vetFindings({
-    findings: mergeFamilies(rawFindings),
+    findings: [...mergeFamilies(rawFindings), ...accepted.findings],
     reviewInput,
     opts,
     degradations: [
       ...(await collectProviderDegradations(reviewProvider, logger)),
+      ...accepted.degradations,
       ...(guidance.degradation ? [guidance.degradation] : []),
     ],
   });

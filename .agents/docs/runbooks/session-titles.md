@@ -120,7 +120,7 @@ The envelopes above carry every stage change; no workflow retitles by hand.
    `{"title":null,"apply":false,"reason":"disabled"}` and exits 0: skip the
    rename.
 2. **Rename only the top-level session.** A subagent (`story-worker`,
-   `acceptance-critic`, an auditor, a critic) never titles: a subagent cannot
+   `plan-critic`, an auditor, a critic) never titles: a subagent cannot
    rename the session it runs in. A dispatched session titles itself only
    through the workflow it runs.
 3. **Ask once per session, then rename silently.** The first title a

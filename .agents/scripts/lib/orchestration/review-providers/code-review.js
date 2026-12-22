@@ -3,8 +3,8 @@
  * through `claude --print --effort <input.effort ?? low>`. It asks only for
  * merge-blocking problems, so every parsed finding is `critical` and halts
  * close before auto-merge. The reviewer is handed the diff range, the Story
- * id and the diff text — never `acceptance[]` or the self-eval verdict: this
- * is a bug review, not a second acceptance scoring.
+ * id and the diff text — never `acceptance[]`, which `acceptance-check.js`
+ * judges in a call of its own.
  *
  * Cost is bounded by stripping context, not by pinning a model: an empty
  * OS temp cwd (no CLAUDE.md discovery), user-only settings, no MCP, no tools.

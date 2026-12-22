@@ -25,7 +25,6 @@ import {
   appendSignal,
   forEachLine,
 } from '../../.agents/scripts/lib/observability/signals-writer.js';
-import { buildAcceptanceEvalSignal } from '../../.agents/scripts/lib/orchestration/acceptance-eval-decision.js';
 import { composeRoutedProposals } from '../../.agents/scripts/lib/orchestration/retro-proposals.js';
 import { hasCommonEnvelope } from '../../.agents/scripts/lib/signals/schema.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -167,7 +166,6 @@ describe('signal contract — every live writer validates against the schema', (
     ['auto-refresh refusal', autoRefreshFriction],
     ['worktree-reap', reapFriction],
     ['lifecycle-emit friction', lifecycleFriction],
-    ['acceptance-eval', null], // filled below
     ['wave tick (epic-level)', waveStart],
     ['trace hook (Bash)', traceBash],
     ['story-handoff retry', handoffRetry],
@@ -175,28 +173,24 @@ describe('signal contract — every live writer validates against the schema', (
   ];
 
   for (const [label, record] of cases) {
-    if (record === null) continue;
     it(`${label} emits a schema-valid record`, () => {
       assertValid(record, label);
       assert.equal(hasCommonEnvelope(record), true, `${label} envelope`);
     });
   }
 
-  it('acceptance-eval buildAcceptanceEvalSignal (with ts) validates', () => {
-    const built = buildAcceptanceEvalSignal({
+  it('a retired acceptance-eval record from an older stream still validates', () => {
+    const record = {
+      kind: 'acceptance-eval',
+      epicId: null,
       storyId: 4413,
-      epicId: 4406,
-      outcome: {
-        decision: 'proceed',
-        round: 1,
-        cap: 3,
-        totalCriteria: 4,
-        metCount: 4,
-        notMet: [],
-      },
-    });
-    const record = { ...built, ts: NOW };
+      phase: 'implement',
+      emitter: { tool: 'acceptance-eval.js' },
+      details: { decision: 'proceed', round: 1, cap: 2 },
+      ts: NOW,
+    };
     assertValid(record, 'acceptance-eval');
+    assert.equal(hasCommonEnvelope(record), true);
   });
 });
 

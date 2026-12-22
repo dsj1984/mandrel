@@ -10,7 +10,7 @@
  * @property {string}   body         - Markdown.
  * @property {string=}  file         - Relative path, when attributable.
  * @property {number=}  line         - 1-based, when attributable.
- * @property {string=}  category     - e.g. 'security', 'lint'.
+ * @property {string=}  category     - e.g. 'security', 'lint'; 'acceptance' for an unmet criterion.
  * @property {FindingClaim=} claim   - Structured, checkable claim.
  * @property {string=}  ungrounded   - Why a refuted critical was downgraded.
  * @property {string=}  unverified   - The verifier's reason for refuting a critical.

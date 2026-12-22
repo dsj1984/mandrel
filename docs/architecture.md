@@ -245,7 +245,7 @@ graph TB
 | Module                                   | Role                                                                                                                                                              |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lib/orchestration/code-review.js`       | Inline review orchestrator over the provider chain; persists results as a `code-review` structured comment. |
-| `lib/orchestration/change-set.js`        | The **one** Story change-set enumerator (`computeChangeSet`): computed once per delivery and injected into ceremony routing, review depth, and every acceptance critic, so no consumer re-derives a different set. Total — an unenumerable diff yields `{ files: null }`. |
+| `lib/orchestration/change-set.js`        | The **one** Story change-set enumerator (`computeChangeSet`): computed once per delivery and injected into the app check and review depth, so no consumer re-derives a different set. Total — an unenumerable diff yields `{ files: null }`. |
 | `lib/duplicate-search.js`                | `/mandrel-plan` ideation entry — title + body keyword search across open Stories; returns a ranked list or `[]`. |
 | `lib/orchestration/epic-container.js`    | The **one** description of a container Epic — the `## Goal` + child-checklist shape, rendered by `plan-persist` and read back by expansion, so the written and read shapes cannot drift. Companions: `epic-checklist.js` (surgical in-place child insertion on adoption, preserving ticked rows) and `epic-candidates.js` (ranks the open Epics a new plan could join, for Gate #3). |
 | `lib/orchestration/epic-expansion.js`    | Turns a container-Epic id into the open Story ids under it, strictly before `resolve-stories.js` runs — so `/mandrel-deliver <epicId>` hands the Story-only engine an ordinary id list. |
@@ -643,7 +643,7 @@ and the record format.
 
 ### Sub-agent topology
 
-A `/mandrel-deliver` run is a three-level agent tree; everything else on the
+A `/mandrel-deliver` run is a two-level agent tree; everything else on the
 close path (code review, audit lenses, gates) runs in-process or as
 deterministic CLIs, not as sub-agents:
 
@@ -658,11 +658,6 @@ deterministic CLIs, not as sub-agents:
   — its own system prompt with no entry-doc / `instructions.md` closure,
   re-importing only `rules/security-baseline.md`; with routing off it
   falls back to a generic sub-agent carrying the full closure.
-- **Depth 2 — `acceptance-critic`** (maker-blind, one per Story). Spawned
-  from Step 1a of `helpers/deliver-story` only when the ceremony router
-  resolves `fresh` (see below). Requires nested Agent dispatch (verified
-  depth 2); where nesting is unavailable the critic is authored inline —
-  same gate, schema, and round cap, weaker isolation.
 
 **Reviewer tool scope.** Each role file's frontmatter is the single source;
 both projections derive from it.
@@ -670,7 +665,7 @@ both projections derive from it.
 | Role | Enforced scope |
 | --- | --- |
 | `plan-critic` | `tools: Read, Grep, Glob`. The only role whose read-only promise the harness enforces. On Codex the projection emits `features.shell_tool = false`. |
-| `acceptance-critic`, `auditor` | `disallowedTools: NotebookEdit` plus a frontmatter `PreToolUse` hook (matcher `Write\|Edit\|MultiEdit\|NotebookEdit\|Bash`) running `role-scope-guard.js --role <role>`. It denies a write outside `<tempRoot>/` (project or `.worktrees/<name>/`) and a Bash segment in a named mutation class: git index/ref/worktree writes, gh write verbs and write-method `gh api`, `sed -i` / `perl -i`, package installs. Bash stays, so this is a deny-list, not a sandbox: the harness does not guarantee these roles are read-only. |
+| `auditor`, `comment-classifier` | `disallowedTools: NotebookEdit` plus a frontmatter `PreToolUse` hook (matcher `Write\|Edit\|MultiEdit\|NotebookEdit\|Bash`) running `role-scope-guard.js --role <role>`. It denies a write outside `<tempRoot>/` (project or `.worktrees/<name>/`) and a Bash segment in a named mutation class: git index/ref/worktree writes, gh write verbs and write-method `gh api`, `sed -i` / `perl -i`, package installs. Bash stays, so this is a deny-list, not a sandbox: the harness does not guarantee these roles are read-only. |
 | `story-worker` | No scope keys. |
 
 Limits: Claude Code skips a project subagent's frontmatter hooks in an
@@ -680,23 +675,8 @@ false` falls back to a generic sub-agent with no scope; and a Codex agent file
 cannot set `sandbox_mode`, so Codex reviewer read-only depends on the parent
 session's sandbox.
 
-**Ceremony routing (fresh vs. inline).** `resolveCeremonyForRisk`
-(`lib/orchestration/ceremony-routing.js`) names the Story's **single** verdict
-owner from the ceremony profile and nothing else: `minimal` / `standard` →
-inline self-eval, `strict` → fresh critic. Story #5343 removed the
-derived-level routing the `standard` profile used to do (and the
-`freshCriticSampleRate` floor with it); Story #5366 removed the level from the
-function's signature, so a sensitive footprint escalates **review depth**
-(`review-depth.js#resolveDepth` → `deep`) rather than the verdict owner, and
-nothing about the diff or the dispatch mode can move that owner.
-`ceremony-derive.js` is the one-call derivation the deliver path runs. The
-per-cluster split the router used to make was retired with #5343: the verdict
-is one file per Story, scored in one gate call.
-
-**Evidence share.** A fresh critic re-runs the Story's `verify[]`
-commands itself as required evidence; its byte-identical `lint` /
-`typecheck` runs go through `evidence-gate.js --standalone` so close can
-short-circuit those two gates at unchanged HEAD. The worker's **one credited
+**Evidence share.** The Story's scoped `verify[]` entries run inside the
+handoff, and a pass is credited at that HEAD. The worker's **one credited
 run** (`deliver-digest.md` § 5, the rule's one home) is picked by the same
 predicate close registers `coverage-capture` on — CRAP gate enabled **and** a
 `test:coverage` script, unless no changed file sits under `crap.targetDirs`
@@ -763,7 +743,7 @@ prose rather than a resident listener.
 
 ### Change-set-matched audit lenses
 
-During the review/audit ceremony, `/mandrel-deliver` resolves audit lenses inline with
+During review and audit, `/mandrel-deliver` resolves audit lenses inline with
 the Story review path. `plan-run-epilogue` / the Story close path call the
 audit-suite `selectAudits` SDK: it selects the audit lenses whose file patterns
 or keyword triggers match the change-set. Findings feed a bounded auto-fix loop.
@@ -786,26 +766,19 @@ manual interventions, zero 🔴/🟠 review findings;
 Story #3901) or via the operator's GitHub-UI merge on the fallback path.
 Either way, required status checks gate the squash onto `main`.
 
-### Per-Story acceptance self-eval
+### Per-Story acceptance check
 
-Inside each Story delivery (`helpers/deliver-story` Step 1a), a bounded
-**acceptance self-eval** loop runs after the implementation commits land and
-before the Story proceeds to close. Every `acceptance[]` item is scored in
-**one** verdict file by **one** owner — a **fresh-context critic** sub-agent
-independent of the implementing turn, or the inline self-eval, per the
-ceremony routing described under **Sub-agent topology** above; the owner
-scores the change set its
-caller computed once via `change-set.js` and injected — it must not
-re-derive one (Story #4593) — against each inline `acceptance[]` item,
-using `verify[]` as evidence, and `acceptance-eval.js` records the
-per-criterion verdict.
-On `proceed` the Story flips to `closing`; unmet criteria trigger a
-redraft round, bounded by `delivery.acceptanceEval.maxRounds`
-(default 2, clamped into `[1, hard ceiling]` — the loop cannot be
-disabled). If the round cap is reached with criteria still unmet, the
-Story escalates: `agent::blocked`, a `friction` comment naming the unmet
-criteria, and a non-zero exit. The single prose home for the mechanic is
-[`helpers/acceptance-self-eval.md`](../.agents/workflows/helpers/acceptance-self-eval.md).
+The held review judges the Story's `acceptance[]` in one call of its own
+(`review-providers/acceptance-check.js`) beside the bug review: a fresh
+context on the resolved review host, read-only on the repository, given the
+criteria, the refs and any `Verify-waiver:` claims. It is separate because a
+large diff is reviewed in chunks, and one chunk would report criteria met in
+another as unmet. Each unmet criterion is a CRITICAL that takes the normal
+path — verification, history, the `delivery.codeReview.maxRounds` cap,
+override. Handoff and close both compute through `computeStoryScopeReview`,
+so neither can skip it; a missing CLI or verdict is a degradation under
+`delivery.codeReview.onNoVerdict`. ADR
+[`20261221-6410`](decisions/20261221-6410.md) records why.
 
 ### Multi-Story delivery (no Epic wave)
 

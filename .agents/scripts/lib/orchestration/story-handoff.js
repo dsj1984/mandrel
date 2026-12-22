@@ -1,9 +1,9 @@
 /**
  * story-handoff.js — the story-worker's whole post-implementation tail as one
- * deterministic sequence: base merge → duplication re-score → blocking
+ * deterministic sequence: Story body and app check → base merge → duplication re-score → blocking
  * preflight (a fast lane; lint and format deposited as close's credit,
  * quality-preview, baselined ratchets; then the held review starts, or beside
- * them once the fast lane is clean under `earlyReview`) → the one credited run, which a halted
+ * them once the fast lane is clean under `earlyReview`) → the Story's scoped `verify[]` entries → the one credited run, which a halted
  * review skips or aborts → baseline seating → close's post-capture CRAP and
  * baselines scoring → push + remote-ref check → review awaited. It runs exactly what deliver-digest § 5 and deliver-reference
  * define, with close's own gate identities, and settles one envelope:
@@ -49,6 +49,7 @@ import {
   runDuplicationCloseRescore,
   scanDuplicationRescore,
 } from './story-close/duplication-close-rescore.js';
+import { appCheckStop } from './story-handoff/app-check.js';
 import { stepBaseMerge } from './story-handoff/base-merge.js';
 import { sameTreeSkip, settleSameTree } from './story-handoff/carry.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
@@ -74,6 +75,7 @@ import {
   HANDOFF_STATUS,
   stageView,
 } from './story-handoff/shared.js';
+import { stepVerify } from './story-handoff/verify.js';
 import { handoffStepName } from './story-progress.js';
 
 const LOCK_POLL_MS = 1_000;
@@ -112,6 +114,7 @@ function stepOrder({ depositor, overlapRescore, reviewFirst }) {
     ...serialRescore(overlapRescore),
     stepSeatStatic,
     stepPreflight,
+    beforeRun(stepVerify),
     ...middle,
     stepPostCapture,
     stepPush,
@@ -133,7 +136,11 @@ function resolveLanes(ctx) {
 }
 
 /** `--report-all`: the steps that spawn no suite and write nothing. */
-const REPORT_ALL_STEPS = Object.freeze([stepPreflight, stepPostCapture]);
+const REPORT_ALL_STEPS = Object.freeze([
+  stepPreflight,
+  stepVerify,
+  stepPostCapture,
+]);
 
 async function timed(ctx, run) {
   const startedAt = ctx.now();
@@ -212,7 +219,7 @@ const PRECHECK = Object.freeze({ cause: 'precheck' });
  *
  * @returns {StepResult|null}
  */
-function precheck(ctx) {
+function branchPrecheck(ctx) {
   const current = gitLine(ctx.git, ctx.cwd, ['branch', '--show-current']);
   if (current !== ctx.branch) {
     return fixRequired(
@@ -233,6 +240,27 @@ function precheck(ctx) {
     );
   }
   return null;
+}
+
+/**
+ * The branch, then the Story body and the app check: the refusals that must
+ * cost nothing. `--report-all` never hands off, so it asks for no app check.
+ */
+async function precheck(ctx, { io, appCheck, resolveAppCheck }) {
+  const refused = branchPrecheck(ctx);
+  if (refused) return refused;
+  ctx.contract = await io.readContract({
+    storyId: ctx.storyId,
+    provider: () => io.createProviderFn(ctx.config),
+  });
+  if (!ctx.contract) {
+    return fixRequired(
+      'precheck',
+      `Story #${ctx.storyId}'s body could not be read — nothing ran; re-run once it can`,
+      { cause: 'story-body' },
+    );
+  }
+  return ctx.reportAll ? null : appCheckStop(ctx, appCheck, resolveAppCheck);
 }
 
 function stageSeams(deps) {
@@ -289,11 +317,13 @@ function stageSeams(deps) {
  *
  * @returns {Promise<{ steps: StepResult[], stop: StepResult|null }>}
  */
-async function runHandoff(ctx, seams) {
+async function runHandoff(ctx, seams, inputs) {
   const steps = [];
   let stop;
   try {
-    [stop] = await timed(ctx, async () => [precheck(ctx)].filter(Boolean));
+    [stop] = await timed(ctx, async () =>
+      [await precheck(ctx, inputs)].filter(Boolean),
+    );
     if (stop) steps.push(stop);
     else stop = await runSteps(ctx, steps, seams);
   } catch (err) {
@@ -336,6 +366,12 @@ function stopEnvelope(stop) {
   };
 }
 
+/** What the worker asserted instead of proving: the app check, each waiver. */
+const contractEnvelope = ({ appCheck, verifyWaivers }) => ({
+  ...(appCheck ? { appCheck } : {}),
+  ...(verifyWaivers.length > 0 ? { verifyWaivers } : {}),
+});
+
 async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
   const credited = steps.find((s) => s.name === 'credited-run');
   return {
@@ -355,6 +391,7 @@ async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
     ...hostResourcesEnvelope(ctx),
     ...ctx.baseMergeEnvelope,
     ...(ctx.carry ? { carry: ctx.carry } : {}),
+    ...contractEnvelope(ctx),
     ...stopEnvelope(stop),
     coordination,
     attempt: await nextHandoffAttempt({
@@ -396,18 +433,21 @@ async function recordRun(ctx, envelope, io) {
 }
 
 /**
- * @param {{ storyId: number, cwd: string, config: object, reportAll?: boolean }} input
+ * @param {{ storyId: number, cwd: string, config: object, reportAll?: boolean,
+ *   appCheck?: { status?: string|null, evidence?: string|null } }} input
  * @param {{
  *   git?: typeof gitSpawn,
  *   runCommand?: (cmd: string, args: string[], opts: { cwd: string }) => Promise<{ status: number, stdout: string, stderr: string, timedOut?: boolean }>,
  *   syncFromBase?: typeof syncBranchFromBase,
  *   probeBaseSync?: typeof import('../git/base-sync-probe.js').probeBaseSync,
  *   probeReview?: typeof probeHeldReviewDiff,
- *   computeReview: (input: { storyId: number, cwd: string, config: object }) => Promise<{ written: boolean, path?: string, reason?: string, deposit?: object }>,
+ *   computeReview: (input: { storyId: number, cwd: string, config: object, contract: import('./story-contract.js').StoryContract }) => Promise<{ written: boolean, path?: string, reason?: string, deposit?: object }>,
  *   readPackageScriptsFn?: typeof readPackageScripts,
  *   getChangedFilesFn?: typeof import('../changed-files.js').getChangedFiles,
  *   block?: (args: { storyId: number, config: object, reason: string, detail: string }) => Promise<void>,
  *   createProviderFn?: Function,
+ *   readContract?: typeof import('./story-contract.js').readStoryContract,
+ *   resolveAppCheck?: typeof import('./story-handoff/app-check.js').resolveAppCheck,
  *   progress?: (tag: string, msg: string) => void,
  *   logDir?: string,
  *   createLockChannel?: typeof createLockEventChannel,
@@ -439,7 +479,7 @@ async function recordRun(ctx, envelope, io) {
  * @returns {Promise<{ envelope: object, exitCode: number }>}
  */
 export async function runStoryHandoff(
-  { storyId, cwd, config, reportAll = false },
+  { storyId, cwd, config, reportAll = false, appCheck = {} },
   deps,
 ) {
   const io = sharedDeps(config, deps);
@@ -450,7 +490,11 @@ export async function runStoryHandoff(
   );
   const seams = stageSeams(deps);
   ctx.reviewer = stageView(ctx, seams.review);
-  const { steps, stop } = await runHandoff(ctx, seams);
+  const { steps, stop } = await runHandoff(ctx, seams, {
+    io,
+    appCheck,
+    resolveAppCheck: deps.resolveAppCheck,
+  });
   const status = stop?.stop ?? HANDOFF_STATUS.READY;
   if (status === HANDOFF_STATUS.BLOCKED) await blockOnStop(ctx, stop, io.block);
   const coordination = await surfaceCoordination(ctx, io);

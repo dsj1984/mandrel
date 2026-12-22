@@ -3,14 +3,13 @@
  * CRITICAL its installed checker cannot verify: a checker-backed family with
  * every location in a file the checker reads is the worker's to fix and
  * never spends the operator's cap. With no checker installed every class
- * counts. Three triggers block, from `cap = effectiveCap(maxRounds)`: one
+ * counts. Three triggers block, from `cap = getReviewCap(config)`: one
  * CRITICAL surviving `cap` runs, `2 × cap` stalled rounds (an earlier open
  * CRITICAL still evidenced), or `4 × cap` CRITICAL rounds of any kind.
  */
 
-import { getAcceptanceEval } from '../../config/acceptance-eval.js';
 import { COMMENT_CITATIONS_CHECKER } from '../../config/comment-citation-install.js';
-import { effectiveCap } from '../acceptance-eval-decision.js';
+import { getReviewCap } from '../../config/review-rounds.js';
 import { earlierCriticals } from '../review-history.js';
 import { inCitationScope } from '../review-owned-rules.js';
 import {
@@ -80,11 +79,11 @@ const capTrigger = (rr) =>
 
 const CAP_HEADLINES = {
   persistent: (rr, title) =>
-    `held review CRITICAL "${title ?? 'untitled'}" survived ${rr.persistent} rounds (cap ${rr.cap}, delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+    `held review CRITICAL "${title ?? 'untitled'}" survived ${rr.persistent} rounds (cap ${rr.cap}, delivery.codeReview.maxRounds) — open CRITICALs:`,
   ceiling: (rr) =>
-    `held review made no progress in ${rr.stalled} rounds: an earlier CRITICAL was still there each time (ceiling ${rr.ceiling} = 2 × delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+    `held review made no progress in ${rr.stalled} rounds: an earlier CRITICAL was still there each time (ceiling ${rr.ceiling} = 2 × delivery.codeReview.maxRounds) — open CRITICALs:`,
   hardStop: (rr) =>
-    `held review still CRITICAL after ${rr.round} rounds (hard stop ${rr.hardStop} = 4 × delivery.acceptanceEval.maxRounds) — open CRITICALs:`,
+    `held review still CRITICAL after ${rr.round} rounds (hard stop ${rr.hardStop} = 4 × delivery.codeReview.maxRounds) — open CRITICALs:`,
 };
 
 /** One line per open CRITICAL, a registered family listed once. */
@@ -117,7 +116,7 @@ const openList = (history) => {
 export function measureReviewCap(history, config) {
   const families = checkerBackedFamilies(config);
   const round = Math.max(1, criticalRounds(history, families));
-  const cap = effectiveCap(getAcceptanceEval(config).maxRounds);
+  const cap = getReviewCap(config);
   const top = persistence(history, families);
   const rr = {
     round,
@@ -157,7 +156,7 @@ export function criticalStop(ctx, deposit, evidence) {
     return fixRequired(
       'review',
       [
-        `held review found only checker-backed CRITICALs — run \`${CHECKER_COMMAND}\`, fix, commit, re-run the handoff (they never count toward delivery.acceptanceEval.maxRounds):`,
+        `held review found only checker-backed CRITICALs — run \`${CHECKER_COMMAND}\`, fix, commit, re-run the handoff (they never count toward delivery.codeReview.maxRounds):`,
         ...openList(history),
       ].join('\n'),
       fix,

@@ -119,7 +119,7 @@ describe('generated config artifacts — freshness', () => {
 
   it('--check reports drift when a default annotation moves', () => {
     const drifted = structuredClone(AGENTRC_SCHEMA);
-    drifted.properties.delivery.properties.acceptanceEval.properties.maxRounds.default = 9;
+    drifted.properties.delivery.properties.codeReview.properties.maxRounds.default = 9;
     const stale = buildArtifacts({ schema: drifted })
       .filter((a) => a.stale)
       .map((a) => a.name);

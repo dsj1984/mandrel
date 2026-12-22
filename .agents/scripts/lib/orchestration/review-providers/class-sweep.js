@@ -21,7 +21,11 @@ import { PROJECT_ROOT } from '../../project-root.js';
 import { diffChunks } from './code-review.js';
 import { hasVerifier, MAX_IN_FLIGHT, runPooled } from './critical-verifier.js';
 import { canonicalClass, checkerBackedFamilies } from './finding-families.js';
-import { findingId, findingInstances } from './finding-identity.js';
+import {
+  ACCEPTANCE_CATEGORY,
+  findingId,
+  findingInstances,
+} from './finding-identity.js';
 import { readDiff } from './generated-diff.js';
 import { createHostRunner, resolveReviewHost } from './review-host.js';
 
@@ -61,6 +65,9 @@ const SWEEP_SCHEMA = Object.freeze({
 const blocking = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
+/** Another place an acceptance item is unmet is not a thing to list. */
+const sweepable = (f) => blocking(f) && f.category !== ACCEPTANCE_CATEGORY;
+
 /** A class-less finding is a class of its own. */
 const classOf = (f) => canonicalClass(f.class) || findingId(f);
 
@@ -76,7 +83,7 @@ function sweepTargets(findings, backed) {
   const classes = new Set();
   const targets = [];
   findings.forEach((f, i) => {
-    if (!blocking(f) || backed.has(canonicalClass(f.class))) return;
+    if (!sweepable(f) || backed.has(canonicalClass(f.class))) return;
     const cls = classOf(f);
     if (!classes.has(cls) && classes.size >= MAX_SWEPT_CLASSES) return;
     classes.add(cls);

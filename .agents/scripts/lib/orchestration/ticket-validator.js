@@ -275,8 +275,8 @@ function collectMissingVerifyWarnings(stories) {
     .map(
       (s) =>
         `Story "${s.slug ?? s.title ?? '<unknown>'}" lists no verify[] entry — ` +
-        'the deliverer and the acceptance critic have no mechanical check to ' +
-        'read as evidence. Add the exact command or test path unless the ' +
+        'the handoff has no mechanical check to ' +
+        'run. Add the exact command or test path unless the ' +
         'Story genuinely has none.',
     );
 }

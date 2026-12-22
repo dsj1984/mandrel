@@ -379,7 +379,7 @@ describe('deliver-run — stage-transition session titles', () => {
 });
 
 describe('deliver-run — the dispatch prompt (AC-3)', () => {
-  it('carries the Story id, the digest path and the change-set discipline', async () => {
+  it('carries the Story id, the digest path and one tail command', async () => {
     const cwd = makeTempDir('deliver-run-');
     const { envelope } = await beat(
       { nodes: [node(101, { files: ['.agents/scripts/lib/Logger.js'] })] },
@@ -389,9 +389,10 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
     const prompt = readFileSync(envelope.ready[0].promptPath, 'utf8');
     assert.match(prompt, /Deliver Story #101/);
     assert.match(prompt, /single-story-init\.js --story 101/);
-    assert.match(
+    assert.match(prompt, /noticed but left alone, or\n"none"/);
+    assert.doesNotMatch(
       prompt,
-      /acceptance-eval\.js --story 101 --init --cwd <workCwd>/,
+      /self-eval|acceptance-eval|verdict|ceremony|critic/i,
     );
     assert.match(prompt, /story-handoff\.js --story 101 --cwd <workCwd>/);
     assert.match(prompt, /prefix \*\*every\*\* path-based/);
@@ -491,7 +492,6 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
       reads,
       /\.agents\/workflows\/|deliver-digest|deliver-story/,
     );
-    assert.doesNotMatch(prompt, /ceremony-derive\.js/);
     assert.doesNotMatch(prompt, /Steps 0 through 2\.5/);
   });
 

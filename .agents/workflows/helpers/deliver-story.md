@@ -1,7 +1,7 @@
 ---
 description:
   Execute one Story end-to-end: story-<id> from main, implemented in a worktree
-  (optional ## Slicing checkpoints), profile-resolved ceremony, PR against main.
+  and handed off by one command, PR against main.
 mandatoryReads: [deliver-digest.md]
 ---
 
@@ -18,8 +18,8 @@ mandatoryReads: [deliver-digest.md]
 The **one** delivery engine in v2:
 
 ```text
-single-story-init.js → implement + commits → acceptance-eval.js --init
-  → score → story-handoff.js (preflight, credited run, push, review)
+single-story-init.js → implement + commits
+  → story-handoff.js (preflight, verify[], credited run, push, review)
   ──hand-off──▶ single-story-close.js (gates, PR → main, agent::closing)
   → CI watch + merge → single-story-confirm-merge.js (agent::done)
 ```
@@ -35,7 +35,7 @@ that dispatched the work**, never to a spawned worker.
   roles and walks Steps 0→7, no hand-off.
 - **Sub-agent dispatch**: the `story-worker` boots on the `promptPath`
   `deliver-run.js` wrote for it (its role file carries every worker MUST),
-  stops at Step 2.5 with `story-handoff.js` `ready` and returns a hand-off; the dispatching `/mandrel-deliver` session runs Step 3
+  stops at Step 2 with `story-handoff.js` `ready` and returns a hand-off; the dispatching `/mandrel-deliver` session runs Step 3
   **in its own turn** and **serializes the tail — one close at a time across
   the run**, even though implementation ran in parallel (reference § Step 3).
 
@@ -73,52 +73,32 @@ One branch, one PR to `main`, commits against the inline `acceptance[]` /
 `verify[]` and `## Spec`:
 
 1. Read the Story body; its acceptance criteria are the contract. Docs are
-   digest-first; read a caller-provided `checklistPath` first, and walk any
-   `## Slicing` rows as **intra-session checkpoints** (reference § Step 1).
-   After a context summary, re-derive progress from `git log` on
-   `story-<id>` against the `## Slicing` rows (each checkpoint is a commit
-   boundary) before continuing.
-2. Implement and commit on the Story branch, iterating with quick advisory
+   digest-first; read a caller-provided `checklistPath` first (reference
+   § Step 1). After a context summary, re-derive progress from `git log` on
+   `story-<id>` before continuing.
+2. Implement and commit per cohesive step on the Story branch, iterating with quick advisory
    gates (`typecheck`, `lint`, scoped tests) — the full chain runs in Step 3,
-   and the **one** full-suite run at Step 2.5.
+   and the **one** full-suite run at Step 2.
 
-**Coordination events.** Init, `acceptance-eval.js`, `story-handoff.js` and
-close each print the events pertinent to the Story on stderr and carry them
-as `coordination` in their envelope: that is the inbox, and nothing gates on
-it. Act on a pertinent event per
-[`story-worker.md`](../../agents/story-worker.md) § Coordination events
+**Coordination events.** Init, `story-handoff.js` and close print the events
+pertinent to the Story on stderr and carry them as `coordination`: information
+that gates nothing. Re-read a linked artifact when one touches your files, and
+block only on a true conflict with the Spec
 ([runbook](../../docs/runbooks/coordination-channel.md)).
 
-### Step 1a — Bounded acceptance self-eval loop (**required**)
+## Step 2 — `story-handoff.js`, then hand off
 
-Start from the skeleton — `acceptance-eval.js --story <storyId> --init --cwd
-<workCwd>` writes one empty record per `acceptance[]` item and prints the
-change set and verdict owner — fill it, and score it with `acceptance-eval.js`;
-**digest § 4** carries the invocations and the proceed / redraft / block
-contract; per-round mechanics live in
-[`acceptance-self-eval.md`](acceptance-self-eval.md). **`proceed`** →
-Step 2. **`block`** → **do not close**: the gate already flipped
-`agent::blocked` with a `friction` comment (reference § Step 1a).
-
-## Step 2 — Ceremony (the profile alone)
-
-The acceptance verdict owner comes from `delivery.routing.ceremonyProfile` and
-nothing else — not the diff, not the dispatch mode, never a planner-authored
-verdict; `--init` prints it, resolved by `ceremony-routing.js` (**digest § 3** is the rule's one home; edge cases
-are reference § Step 2). Hard gates always run in Step 3 — do **not** pre-run
-the chain here; Step 2.5's credited suite run is the sole exception.
-
-### Step 2.5 — `story-handoff.js`, then hand off
-
-After the self-eval loop's last fix commit, run the one tail command —
-**digest § 5** is its only home: preflight, base merge, the one credited
-suite run, `--seat-missing`, the push with its remote-ref check, and the held
-review, settling `ready`, `fix-required` (fix, commit, re-run it) or
-`blocked` (it flips `agent::blocked`).
+After the last implementation commit, run the one tail command — **digest
+§§ 4–5** are its only home: preflight, base merge, the Story's scoped
+`verify[]` entries, the one credited suite run, `--seat-missing`, the push with
+its remote-ref check, and the held review, where a fresh reviewer judges every
+`acceptance[]` item. It settles `ready`, `fix-required` (fix, commit, re-run
+it) or `blocked` (it flips `agent::blocked`). Do **not** pre-run Step 3's
+gates.
 
 On `ready` (sub-agent dispatch only) return the hand-off — its envelope
-(Story id, branch, pushed head SHA, review tally), `workCwd`, self-eval
-verdict, `verify[]` evidence — and stop. Do not open the PR or compose a
+(Story id, branch, pushed head SHA, review tally), `workCwd`, and the work you
+noticed but left alone, or "none" — and stop. Do not open the PR or compose a
 terminal envelope.
 
 ## Step 3 — Close and land (`single-story-close.js`)

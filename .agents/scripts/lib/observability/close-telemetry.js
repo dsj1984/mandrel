@@ -125,7 +125,6 @@ function addCounts(into, from) {
 
 function emptyTelemetryTally() {
   return {
-    acceptanceRounds: 0,
     retries: { total: 0, byCause: {} },
     review: { haltsByProvider: {}, overridesByProvider: {} },
     handoff: emptyHandoffTally(),
@@ -186,11 +185,6 @@ const RECORD_TALLIERS = Object.freeze({
   [EVENT_KINDS.TRACE]: (tally, record) => {
     if (isHandoffRecord(record)) tallyHandoff(tally, record);
   },
-  [EVENT_KINDS.ACCEPTANCE_EVAL]: (tally, record) => {
-    const round = Number(record.details?.round);
-    const seen = Number.isInteger(round) && round > 0 ? round : 1;
-    tally.acceptanceRounds = Math.max(tally.acceptanceRounds, seen);
-  },
   [EVENT_KINDS.FRICTION]: (tally, record) => {
     if (record.details?.recovered === true) return;
     if (record.category === RUNTIME_FRICTION_CATEGORIES.REVIEW_BLOCKED) {
@@ -213,7 +207,7 @@ const RECORD_TALLIERS = Object.freeze({
  * @param {Iterable<unknown>} records
  * @returns {ReturnType<typeof emptyTelemetryTally>}
  */
-export function tallyStoryTelemetry(records) {
+function tallyStoryTelemetry(records) {
   const tally = emptyTelemetryTally();
   for (const record of records ?? []) {
     if (!record || typeof record !== 'object') continue;
@@ -229,7 +223,6 @@ export function tallyStoryTelemetry(records) {
 function mergeTelemetryTallies(tallies) {
   const total = emptyTelemetryTally();
   for (const t of tallies ?? []) {
-    total.acceptanceRounds += t.acceptanceRounds;
     total.retries.total += t.retries.total;
     addCounts(total.retries.byCause, t.retries.byCause);
     addCounts(total.review.haltsByProvider, t.review.haltsByProvider);
@@ -287,7 +280,6 @@ async function buildCloseTelemetry({
 }) {
   const tally = await readStoryTally({ storyId, config, readFn });
   return {
-    acceptanceRounds: tally.acceptanceRounds,
     retries: tally.retries,
     review: {
       ...tally.review,

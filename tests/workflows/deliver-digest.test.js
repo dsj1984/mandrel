@@ -8,7 +8,7 @@
  * self-enforcing:
  *
  *   1. It **covers** what the engine always needs. A digest missing the
- *      terminal statuses or the acceptance gate sends the reader back to the
+ *      terminal statuses or the handoff sends the reader back to the
  *      files it was meant to replace — worse than no digest, because it is
  *      paid for AND bypassed.
  *   2. It stays **bounded**. The failure mode for a bundle is accretion: it
@@ -26,8 +26,6 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { resolveCeremonyForRisk } from '../../.agents/scripts/lib/orchestration/ceremony-routing.js';
-import { deriveChangeLevel } from '../../.agents/scripts/lib/orchestration/review-depth.js';
 import { assertDocMentions, assertDocOmits } from '../helpers/doc-assert.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -51,10 +49,9 @@ describe('helpers/deliver-digest.md — the one bundled deliver read (AC-5)', ()
       ['the dispatch decision', 'dispatchMode'],
       ['the single-Story inline rule', 'one-Story run'],
       ['the branch/merge invariants', 'story-<id>'],
-      ['the change-set-once discipline', 'computed once'],
-      ['the scripted ceremony derivation', 'ceremony-derive.js'],
-      ['the derivation envelope fields', 'verdictOwner'],
-      ['the acceptance gate invocation', 'acceptance-eval.js'],
+      ['how deep the review goes', 'review-depth.js'],
+      ['who judges acceptance', 'acceptance[]'],
+      ['the one tail command', 'story-handoff.js'],
       ['the one full-suite run', 'npm test'],
       ['the terminal envelope marker', '--- STORY DELIVER TERMINAL ---'],
       ['the state-transition command', 'update-ticket-state.js'],
@@ -136,86 +133,38 @@ describe('helpers/deliver-story.md — the orphaned-envelope fallback (#4816)', 
   });
 });
 
-describe('deliver-digest § 3 — the ceremony derivation is scripted (#5313)', () => {
-  const digest = () => read(DIGEST);
+describe('deliver-digest § 4 — the Story is judged by the handoff, not the worker', () => {
+  it('states who judges, the waiver and the app check', () => {
+    const digest = read(DIGEST);
+    assertDocMentions(
+      digest,
+      /held review judges every `acceptance\[\]` item in\s+one fresh, read-only call/,
+    );
+    assertDocMentions(digest, /Verify-waiver: <command> — <reason>/);
+    assertDocMentions(digest, /--app-check checked\|not-possible/);
+    assertDocMentions(digest, /delivery\.codeReview\.maxRounds/);
+  });
 
-  it('AC-3: cites the scripted derivation and carries no --input-type=module block', () => {
-    for (const [label, file, derivation] of [
-      ['the digest', DIGEST, /ceremony-derive\.js --story <storyId>/],
-      [
-        'the self-eval helper',
-        path.join(WORKFLOWS, 'helpers', 'acceptance-self-eval.md'),
-        /acceptance-eval\.js --story <storyId> --init/,
-      ],
-      [
-        'the story-worker context',
-        path.join(REPO_ROOT, '.agents', 'agents', 'story-worker.md'),
-        /acceptance-eval\.js --story <storyId> --init/,
-      ],
-    ]) {
-      const doc = read(file);
-      assertDocMentions(
-        doc,
-        derivation,
-        `${label} must cite the scripted derivation`,
-      );
+  it('AC-1: no delivery surface mentions the retired self-eval step', () => {
+    const agents = path.join(REPO_ROOT, '.agents', 'agents');
+    const files = [
+      ...['deliver-digest', 'deliver-story', 'deliver-light'].map((n) =>
+        path.join(WORKFLOWS, 'helpers', `${n}.md`),
+      ),
+      path.join(WORKFLOWS, 'helpers', 'deliver-reference.md'),
+      path.join(WORKFLOWS, 'helpers', 'deliver-story-reference.md'),
+      path.join(WORKFLOWS, 'mandrel-deliver.md'),
+      path.join(agents, 'story-worker.md'),
+      path.join(agents, 'auditor.md'),
+      path.join(agents, 'plan-critic.md'),
+    ];
+    for (const file of files) {
       assertDocOmits(
-        doc,
-        /--input-type=module/,
-        `${label} must carry no hand-carried import block`,
-      );
-      assertDocOmits(
-        doc,
-        /freshCriticSampleRate|sampling floor/,
-        `${label} must not describe the retired sampling floor`,
+        read(file),
+        /self-eval|acceptance-eval|verdict (?:owner|skeleton)|verdict file\b|verdictOwner|ceremony|acceptance-critic/i,
+        `${path.relative(REPO_ROOT, file)} still names the retired step`,
       );
     }
-  });
-
-  it('names every field the derivation prints', () => {
-    for (const field of [
-      'files',
-      'level',
-      'classes',
-      'mode',
-      'reason',
-      'verdictOwner',
-    ]) {
-      assert.ok(
-        digest().includes(`\`${field}\``),
-        `the digest must name the ${field} field of the derivation envelope`,
-      );
-    }
-  });
-
-  it('the documented composition still resolves a real mode and owner', () => {
-    const derived = deriveChangeLevel({
-      changedFiles: ['docs/onboarding.md', 'README.md'],
-    });
-    const ceremony = resolveCeremonyForRisk({ ceremonyProfile: 'standard' });
-    assert.notEqual(derived.level, null);
-    assert.ok(ceremony.mode === 'fresh' || ceremony.mode === 'inline');
-    assert.equal(
-      ceremony.verdictOwner,
-      ceremony.mode === 'fresh' ? 'fresh-critic' : 'inline-self-eval',
-    );
-  });
-
-  it('documents the profile as the only input to the verdict owner (#5343)', () => {
-    const derived = deriveChangeLevel({
-      changedFiles: ['docs/onboarding.md'],
-      selectSensitivePathClassesFn: () => [],
-    });
-    assert.equal(derived.level, 'low');
-    assert.equal(
-      resolveCeremonyForRisk({ ceremonyProfile: 'standard' }).verdictOwner,
-      'inline-self-eval',
-    );
-    assert.equal(
-      resolveCeremonyForRisk({ ceremonyProfile: 'strict' }).verdictOwner,
-      'fresh-critic',
-    );
-    assert.match(digest(), /verdictOwner/);
   });
 });
 
@@ -260,15 +209,15 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
     );
   });
 
-  it('places the run after the last fix commit', () => {
+  it('places the run after the last implementation commit', () => {
     for (const [label, doc] of [
       ['the digest', digest()],
       ['the spine', spine()],
     ]) {
       assertDocMentions(
         doc,
-        /last fix commit/,
-        `${label} must anchor the run to the loop's last fix commit`,
+        /last implementation commit/,
+        `${label} must anchor the run to the last implementation commit`,
       );
     }
   });
@@ -276,8 +225,8 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
   it('the spine points at the digest rather than restating the run', () => {
     assertDocMentions(
       spine(),
-      /digest § 5/,
-      'deliver-story.md Step 2.5 must route the run at the digest',
+      /digest\s+§§ 4–5/,
+      'deliver-story.md Step 2 must route the run at the digest',
     );
     assert.ok(
       !spine().includes('coverage-capture.js'),
@@ -359,7 +308,6 @@ describe('deliver-digest § 5 — the credited run follows close registration (#
       '.agents/workflows/helpers/deliver-story.md',
       '.agents/workflows/helpers/deliver-reference.md',
       '.agents/workflows/helpers/deliver-story-reference.md',
-      '.agents/workflows/helpers/acceptance-self-eval.md',
       '.agents/workflows/mandrel-deliver.md',
       '.agents/agents/story-worker.md',
       'docs/architecture.md',
@@ -389,8 +337,8 @@ describe('deliver-digest § 5 — the credited run follows close registration (#
       ['the runner shapes', /routes through mandrel's own runner/],
       ['background dispatch', /dispatch it in the \*\*background\*\*/],
       [
-        'the redraft rounds',
-        /Run the scoped projects for the roots you changed plus\s+`verify\[\]`/,
+        'the runs between handoffs',
+        /Run the scoped projects for the roots you changed,\s+not the whole suite/,
       ],
     ]) {
       assertDocMentions(ref, pattern, `the reference must carry ${what}`);
@@ -398,28 +346,21 @@ describe('deliver-digest § 5 — the credited run follows close registration (#
   });
 });
 
-// the worker's post-implementation tail is the skeleton-scored
-// self-eval followed by ONE deterministic command. Every surface that
-// describes the tail must say so, or a worker reading any one of them falls
-// back to hand-running the steps the command now owns.
-describe('the worker tail is the skeleton self-eval, then story-handoff.js (#5518)', () => {
+// The worker's post-implementation tail is ONE deterministic command. Every
+// surface that describes the tail must say so, or a worker reading any one of
+// them falls back to hand-running the steps the command now owns.
+describe('the worker tail is story-handoff.js', () => {
   const SURFACES = [
     '.agents/agents/story-worker.md',
     '.agents/workflows/helpers/deliver-story.md',
     '.agents/workflows/helpers/deliver-digest.md',
     '.agents/workflows/helpers/deliver-reference.md',
     '.agents/workflows/helpers/deliver-light.md',
-    '.agents/workflows/helpers/acceptance-self-eval.md',
   ];
 
-  it('AC-8: every tail surface names the skeleton init and the handoff command', () => {
+  it('AC-8: every tail surface names the handoff command', () => {
     for (const rel of SURFACES) {
       const doc = read(path.join(REPO_ROOT, rel));
-      assertDocMentions(
-        doc,
-        /--init/,
-        `${rel} must start the self-eval from the verdict skeleton`,
-      );
       assertDocMentions(
         doc,
         /story-handoff\.js/,

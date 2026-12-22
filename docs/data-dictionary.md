@@ -24,7 +24,8 @@ usage. The `kind` enum holds **thirteen** values, mirrored by `EVENT_KINDS`
 (`lib/signals/schema.js`): `friction`, `trace`, `wave-start`, `wave-end`,
 `wave-complete`, `state-transition`, `hotspot`, `rework`, `churn`, `idle`,
 `retry`, `acceptance-eval`, `notification.emitted` — `hotspot`/`churn`/`idle`
-being reserved names with no shipped detector.
+being reserved names with no shipped detector, and `acceptance-eval` no longer
+emitted but still read from older streams.
 
 | Field      | Type                | Required | Description                                                                                                                |
 | ---------- | ------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -193,7 +194,7 @@ surface here — state a reader needs belongs in the on-disk envelopes under
 | Term                                                | Kind     | Definition                                                                                                                                                                       |
 | --------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Resumable merge-wait (`terminal: 'pending'`)        | Contract | `single-story-close.js`'s confirm-merge phase (Story #4543) bounds each invocation by `maxWaitSeconds` and the cumulative wait by `maxBudgetSeconds` (anchored at the PR's `createdAt`). An expired invocation returns a resumable `pending` terminal naming the `nextCommand` — no label mutation — so an interrupted close is re-entrant instead of stranding the Story at `agent::closing`. Under `delivery.mergeWatch.mode: "async"` (Story #4698; default `sync`) the per-invocation wait is capped to a short probe window before returning `pending`, so slow-CI merges resume via `nextCommand` rather than a long foreground wait. |
-| `signals-writer.appendSignal`                       | Helper   | Append-only NDJSON writer at `lib/observability/signals-writer.js`. Writes one JSON record per line to `temp/run-<eid>/stories/story-<sid>/signals.ndjson` (standalone: `temp/standalone/stories/story-<sid>/`). Importers: `diagnose-friction.js`, `acceptance-eval.js`, `lib/signals/write.js`, `lib/orchestration/story-follow-ups.js`, `lib/observability/close-telemetry.js` and `lib/observability/runtime-friction.js`. Replaced the deleted in-process emitter class in Epic #1030 Story #1042. |
+| `signals-writer.appendSignal`                       | Helper   | Append-only NDJSON writer at `lib/observability/signals-writer.js`. Writes one JSON record per line to `temp/run-<eid>/stories/story-<sid>/signals.ndjson` (standalone: `temp/standalone/stories/story-<sid>/`). Importers: `diagnose-friction.js`, `lib/signals/write.js`, `lib/orchestration/story-follow-ups.js`, `lib/observability/close-telemetry.js` and `lib/observability/runtime-friction.js`. Replaced the deleted in-process emitter class in Epic #1030 Story #1042. |
 | Launcher-level config validation                    | Contract | `validateOrchestrationConfig(config)` (from `lib/config/validate-orchestration.js`) runs at launcher startup in `plan-context.js`, `plan-persist.js`, `bootstrap.js`, and `agents-bootstrap-github.js` — a schema-invalid `.agentrc.json` exits non-zero before any long-running flow begins. |
 
 ---

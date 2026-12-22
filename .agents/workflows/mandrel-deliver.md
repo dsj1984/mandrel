@@ -9,7 +9,7 @@ claude-description: Deliver Story ids or a plain prompt, landing each through a 
 # /mandrel-deliver
 
 > **Lean spine.** Happy path + gate list. Sequencing, dispatch mechanics, intent
-> phrases, ceremony and the epilogue live in on-demand
+> phrases, scopes and the epilogue live in on-demand
 > [`helpers/deliver-reference.md`](helpers/deliver-reference.md) ("reference"
 > below); the unplanned path in
 > [`helpers/deliver-light.md`](helpers/deliver-light.md). Every delivery reads
@@ -159,6 +159,9 @@ with a re-dispatch: only close mints one. Close the pushed branch, or probe
 read-only with `node .agents/scripts/deliver-recover.js --story <storyId>` and
 resume what it names.
 
+**Repeat what was left alone.** Each hand-off lists work the worker noticed but
+did not do. Your closing summary repeats those lists; file nothing for them.
+
 **Reading the outcome.** Each close ends the Story in one schema-validated
 envelope — `landed` | `pending` | `blocked` | `failed`; statuses, exits and
 fields are digest § 6. On a multi-Story run each close returns `pending` by
@@ -171,10 +174,8 @@ and resume a `blocked.recovery: "agent"` block yourself.
 
 **Branch model (authoritative).** `story-<id>` → PR → `main` (squash +
 required checks), per digest § 2; dependent Stories land sequentially. The
-acceptance verdict owner follows the ceremony profile alone
-(`ceremony-routing.js`); the **derived level** feeds review depth instead
-(`review-depth.js`). The rule and its one home are digest § 3; the profile
-table is reference § Ceremony.
+**derived level** of the diff sets review depth (`review-depth.js`, digest
+§ 3), and a fresh reviewer judges `acceptance[]` (digest § 4).
 
 ## Constraints
 

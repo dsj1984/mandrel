@@ -186,17 +186,21 @@ test('a prior record from another machine keeps its counts (AC-3)', async (t) =>
       config: cfg,
       provider: other,
       mandrelVersion: '2.119.0',
-      readFn: async (_e, _s, cb) =>
-        cb({ kind: 'acceptance-eval', details: { round: 3 } }),
     });
   }
-  const provider = fakeProvider([other.comments[0].body]);
+  // A summary written before the self-eval was retired still holds its count.
+  const older = other.comments[0].body.replace(
+    '"attempts":3,',
+    '"attempts":3,"acceptanceRounds":2,',
+  );
+  assert.match(older, /acceptanceRounds/);
+  const provider = fakeProvider([older]);
   await record({ envelope: envelope('landed'), config: config(t), provider });
   const rec = onlyRecord(provider);
   assert.equal(rec.summary.attempts, 4);
   assert.equal(rec.summary.byStatus.blocked, 2);
   assert.equal(rec.summary.byStatus.landed, 1);
-  assert.equal(rec.summary.acceptanceRounds, 3);
+  assert.equal('acceptanceRounds' in rec.summary, false);
   assert.deepEqual(rec.summary.mandrelVersions, ['2.119.0', '2.120.0']);
 });
 
@@ -312,7 +316,6 @@ test('review halts count only inside this invocation window', async (t) => {
   assert.equal(attempt.reviewOverrides, 1);
   assert.equal(attempt.workerModel, 'opus');
   assert.equal(attempt.workerTokens, 1200);
-  assert.equal(onlyRecord(provider).summary.acceptanceRounds, 2);
 });
 
 test('a posted record carrying workerEffort still parses; new attempts omit it', async (t) => {

@@ -3,12 +3,6 @@
   "kernelVersion": "1.0.0",
   "rows": [
     {
-      "path": ".agents/scripts/acceptance-eval.js",
-      "duplicatedLines": 8,
-      "totalLines": 817,
-      "percentage": 0.98
-    },
-    {
       "path": ".agents/scripts/audit-baselines.js",
       "duplicatedLines": 13,
       "totalLines": 115,
@@ -19,12 +13,6 @@
       "duplicatedLines": 13,
       "totalLines": 145,
       "percentage": 8.97
-    },
-    {
-      "path": ".agents/scripts/ceremony-derive.js",
-      "duplicatedLines": 8,
-      "totalLines": 173,
-      "percentage": 4.62
     },
     {
       "path": ".agents/scripts/check-baselines.js",
@@ -127,12 +115,6 @@
       "duplicatedLines": 8,
       "totalLines": 446,
       "percentage": 1.79
-    },
-    {
-      "path": ".agents/scripts/lib/cli-args.js",
-      "duplicatedLines": 8,
-      "totalLines": 524,
-      "percentage": 1.53
     },
     {
       "path": ".agents/scripts/lib/crap-baseline-join.js",

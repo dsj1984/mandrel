@@ -10,7 +10,7 @@
  *   ungrounded?: string, unverified?: string, carried?: string,
  *   recheck?: string, verified?: 'confirmed'|'unconfirmed',
  *   title?: string, body?: string, file?: string, line?: number,
- *   claim?: object }} HistoryFinding
+ *   claim?: object, category?: string }} HistoryFinding
  * @typedef {{ id: string, status: 'still-open'|'fixed'|'refuted',
  *   reason?: string }} EarlierOutcome
  * @typedef {{ runs: { headSha: string, findings: HistoryFinding[],
@@ -110,6 +110,7 @@ const criticalContent = (f) =>
         file: f.file,
         line: f.line,
         claim: f.claim,
+        category: f.category,
       })
     : {};
 

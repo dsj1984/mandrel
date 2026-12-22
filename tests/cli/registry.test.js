@@ -544,7 +544,7 @@ describe('agents-in-sync check', () => {
   it('returns ok=true when the projection matches the sources', () => {
     const root = synced({
       '.agents/agents/story-worker.md': ROLE,
-      '.agents/agents/acceptance-critic.md': ROLE,
+      '.agents/agents/plan-critic.md': ROLE,
       '.agents/agents/retro.md': ROLE,
     });
     const result = run(root);
@@ -561,7 +561,7 @@ describe('agents-in-sync check', () => {
   it('is fatal (ok:false) when sources exist, the dest tree is empty, and roleScopedAgents is true (default)', () => {
     const root = seedProject({
       '.agents/agents/story-worker.md': ROLE,
-      '.agents/agents/acceptance-critic.md': ROLE,
+      '.agents/agents/plan-critic.md': ROLE,
       '.agents/agents/retro.md': ROLE,
     });
     const result = run(root, { roleScopedAgents: true });
@@ -574,7 +574,7 @@ describe('agents-in-sync check', () => {
   it('stays advisory (ok:true) when sources exist, the dest tree is empty, and roleScopedAgents is false', () => {
     const root = seedProject({
       '.agents/agents/story-worker.md': ROLE,
-      '.agents/agents/acceptance-critic.md': ROLE,
+      '.agents/agents/plan-critic.md': ROLE,
       '.agents/agents/retro.md': ROLE,
     });
     const result = run(root, { roleScopedAgents: false });

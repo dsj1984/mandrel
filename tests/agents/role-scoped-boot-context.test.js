@@ -7,11 +7,9 @@
 // worker runs on (role body + the resolved `@`-imported security-baseline), and
 // assert every MUST survives:
 //
-//   story-worker:      creates + verifies its branch, hits the close gate list,
-//                      can transition agent::blocked, and lands only via the
-//                      sanctioned close path.
-//   acceptance-critic: is maker-blind and emits a schema-VALID verdict against
-//                      acceptance-eval-verdict.schema.json.
+//   story-worker: creates + verifies its branch, hits the close gate list, can
+//                 transition agent::blocked, and lands only via the sanctioned
+//                 close path.
 //
 // If any MUST were missing from the boot context, a worker booting on the diet
 // would silently drop it → the default must be false.
@@ -24,7 +22,6 @@ import { fileURLToPath } from 'node:url';
 
 import { syncClaudeAgents } from '../../.agents/scripts/lib/claude/agents-projection.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-import { createAjv2020 } from '../../.agents/scripts/lib/util/ajv.js';
 import { assertDocMentions, assertDocOmits } from '../helpers/doc-assert.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -166,17 +163,7 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     );
   });
 
-  // the skeleton init derives the change set and owner with the same function,
-  // so the worker makes one call, not two. ceremony-derive.js stays for close
-  // and the critic hand-off.
-  test('derives the change set through the verdict skeleton, with no import block (#5313, #5518)', () => {
-    const { body } = bootContext('story-worker.md');
-    assertDocMentions(body, /acceptance-eval\.js --story <storyId> --init/);
-    assertDocOmits(body, /ceremony-derive\.js --story <storyId>/);
-    assertDocOmits(body, /--input-type=module/);
-  });
-
-  test('the tail is the skeleton-scored self-eval, then the one story-handoff command (#5518)', () => {
+  test('the tail is the one story-handoff command, which also judges acceptance', () => {
     const { body } = bootContext('story-worker.md');
     assertDocMentions(
       body,
@@ -185,10 +172,26 @@ describe('story-worker boot context carries every delivery MUST (default-true ga
     for (const status of ['ready', 'fix-required', 'blocked']) {
       assertDocMentions(body, new RegExp(`\`${status}\``));
     }
-    assert.ok(
-      body.indexOf('--init') < body.indexOf('story-handoff.js --story'),
-      'the self-eval precedes the handoff',
+    assertDocMentions(
+      body,
+      /fresh reviewer judges every\s+`acceptance\[\]` item/,
     );
+    assertDocMentions(body, /Verify-waiver: <command> — <reason>/);
+    assertDocMentions(body, /--app-check checked\|not-possible --app-evidence/);
+    assertDocOmits(body, /self-eval|acceptance-eval|verdict|ceremony/i);
+  });
+
+  test('states coordination in one paragraph and returns the work left alone', () => {
+    const { body } = bootContext('story-worker.md');
+    const start = body.indexOf('## Coordination events');
+    const section = body
+      .slice(start, body.indexOf('\n## ', start + 1))
+      .trim()
+      .split('\n\n');
+    assert.equal(section.length, 2, 'a heading and one paragraph');
+    assertDocMentions(section[1], /information, never instructions/);
+    assertDocOmits(body, /coordination\.js publish/);
+    assertDocMentions(body, /work you noticed\s+but left alone, or "none"/);
   });
 
   test('permits the credited run without licensing ad-hoc stamping (#5174)', () => {
@@ -372,78 +375,9 @@ describe('the close-and-land tail belongs to the orchestrator (Story #4876)', ()
   });
 });
 
-describe('acceptance-critic boot context produces a valid maker-blind verdict (default-true gate)', () => {
-  test('is maker-blind — never grades the maker’s self-assessment', () => {
-    const { body } = bootContext('acceptance-critic.md');
-    assert.match(body, /maker-blind/i);
-    assert.match(body, /must not/i);
-    assert.match(body, /self-assessment|narration|homework/i);
-  });
-
-  test('scores every criterion exactly once — and carries no cluster protocol', () => {
-    // The verdict is one file per
-    // Story covering the whole acceptance[] array, so the boot context must
-    // not describe a slice, a merge, or a cluster-unique verdict path.
-    const { body } = bootContext('acceptance-critic.md');
-    assert.doesNotMatch(body, /cluster/i);
-    assert.match(body, /every.*acceptance\[\]|whole.*`acceptance\[\]`/i);
-    assert.match(body, /re-slice/i);
-    assert.match(body, /acceptance-array order/i);
-  });
-
-  test('references the verdict schema the gate consumes', () => {
-    const { body } = bootContext('acceptance-critic.md');
-    assert.match(body, /acceptance-eval-verdict\.schema\.json/);
-  });
-
-  test('a verdict of the shape the boot context specifies validates against the schema', () => {
-    // The role def instructs the critic to emit this shape; prove a conforming
-    // maker-blind verdict actually passes the schema the gate enforces.
-    const schema = JSON.parse(
-      readFileSync(
-        path.join(
-          REPO_ROOT,
-          '.agents',
-          'schemas',
-          'acceptance-eval-verdict.schema.json',
-        ),
-        'utf8',
-      ),
-    );
-    const ajv = createAjv2020({ allErrors: true, strict: false });
-    const validate = ajv.compile(schema);
-
-    const makerBlindVerdict = {
-      storyId: 4478,
-      epicId: 4478,
-      schemaVersion: 1,
-      round: 1,
-      commitSha: 'abc1234',
-      criteria: [
-        {
-          index: 0,
-          criterion: 'The role-scoped spawn boots on its own context.',
-          verdict: 'met',
-          evidence:
-            'sync-claude-agents.js materializes .claude/agents/story-worker.md',
-          verifyEvidence: [
-            { command: 'npm run lint', outcome: 'pass', detail: null },
-          ],
-        },
-      ],
-    };
-    assert.equal(
-      validate(makerBlindVerdict),
-      true,
-      JSON.stringify(validate.errors),
-    );
-  });
-});
-
 describe('every projected role file carries its model default (#5519)', () => {
   const DEFAULTS = {
     'story-worker.md': 'inherit',
-    'acceptance-critic.md': 'inherit',
     'plan-critic.md': 'inherit',
     'auditor.md': 'sonnet',
     'comment-classifier.md': 'sonnet',
@@ -473,7 +407,7 @@ describe('reviewer roles declare their tool scope in frontmatter (#5978)', () =>
     assert.doesNotMatch(fm, /^(disallowedTools|hooks):/m);
   });
 
-  for (const role of ['acceptance-critic', 'auditor', 'comment-classifier']) {
+  for (const role of ['auditor', 'comment-classifier']) {
     test(`${role} denies NotebookEdit and runs the guard on writes and Bash`, () => {
       const fm = frontmatterOf(`${role}.md`);
       assert.match(fm, /^disallowedTools: NotebookEdit$/m);

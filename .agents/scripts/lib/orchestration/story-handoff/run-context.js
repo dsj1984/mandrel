@@ -11,6 +11,7 @@ import { getStoryBranch, gitSpawn } from '../../git-utils.js';
 import { readPackageScripts } from '../../npm-scripts.js';
 import { PROJECT_ROOT } from '../../project-root.js';
 import { handoffStatePath } from '../handoff-state.js';
+import { readStoryContract } from '../story-contract.js';
 import { createStoryProgress } from '../story-progress.js';
 import { publishDeliveryStage } from '../story-stage-publish.js';
 import {
@@ -27,7 +28,7 @@ import { headSha } from './shared.js';
  * corrupt, and a corrupt file is reported.
  *
  * @param {(tag: string, msg: string) => void} progress
- * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, postCaptureHead?: string, duplicationRescore?: { head: string, partners: Record<string, string[]> } } }}
+ * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, verifyHead?: string, verifyCommands?: string[], preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, postCaptureHead?: string, duplicationRescore?: { head: string, partners: Record<string, string[]> } } }}
  */
 function readState(statePath, progress) {
   let raw;
@@ -108,6 +109,7 @@ export function sharedDeps(config, deps) {
     now: deps.now ?? Date.now,
     evidenceCwd: deps.evidenceCwd ?? PROJECT_ROOT,
     createProviderFn: deps.createProviderFn,
+    readContract: deps.readContract ?? readStoryContract,
     writeSignal: deps.writeSignal,
     readSignals: deps.readSignals,
     block:
@@ -173,6 +175,10 @@ export async function createContext(input, io, deps) {
     reviewPath: storyReviewDepositPath(storyId, config),
     scripts: (deps.readPackageScriptsFn ?? readPackageScripts)(cwd),
     storyProgress,
+    /** @type {import('../story-contract.js').StoryContract|null} */
+    contract: null,
+    appCheck: null,
+    verifyWaivers: [],
     // Undefined fields take runStreamed's defaults.
     stream: {
       heartbeatMs: deps.heartbeatMs,

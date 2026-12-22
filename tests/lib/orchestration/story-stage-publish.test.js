@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { runAcceptanceEvalCli } from '../../../.agents/scripts/acceptance-eval.js';
 import { runSingleStoryClose } from '../../../.agents/scripts/lib/orchestration/single-story-close/runner.js';
 import { runStoryHandoff } from '../../../.agents/scripts/lib/orchestration/story-handoff.js';
 import {
@@ -296,23 +295,6 @@ describe('AC-1: each entry point publishes its stage', () => {
     );
   });
 
-  it('the acceptance evaluation starting publishes check', async () => {
-    const provider = fakeProvider();
-    await runAcceptanceEvalCli(
-      ['--story', String(STORY), '--init', '--cwd', '/work'],
-      {
-        resolveConfigImpl: () => configFor(),
-        createProviderFn: () => provider,
-        initSkeletonImpl: async () => ({ verdictPath: '/v.json' }),
-        logger: { info() {} },
-      },
-    );
-    assert.equal(
-      parseDeliveryStage(stageComments(provider)[0].body).stage,
-      'check',
-    );
-  });
-
   it('handoff starting publishes handoff', async () => {
     const provider = fakeProvider();
     await assert.rejects(
@@ -386,19 +368,6 @@ describe('AC-1: each entry point publishes its stage', () => {
     const good = await confirm(fakeProvider());
     const bad = await confirm(throwingProvider());
     assert.equal(strip(bad), strip(good));
-
-    const init = await runAcceptanceEvalCli(
-      ['--story', String(STORY), '--init', '--cwd', '/work'],
-      {
-        resolveConfigImpl: () => configFor(),
-        createProviderFn: () => throwingProvider(),
-        initSkeletonImpl: async () => ({ verdictPath: '/v.json' }),
-        logger: { info() {} },
-      },
-    );
-    // The coordination inbox read is its own advisory field.
-    const { coordination: _coordination, ...summary } = init;
-    assert.deepEqual(summary, { verdictPath: '/v.json' });
   });
 });
 

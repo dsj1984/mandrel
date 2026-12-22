@@ -28,12 +28,14 @@ import {
   writeReviewDeposit,
 } from './lib/orchestration/review-deposit.js';
 import { computeStoryScopeReview } from './lib/orchestration/single-story-close/phases/code-review.js';
+import { readStoryContract } from './lib/orchestration/story-contract.js';
+import { createProvider } from './lib/provider-factory.js';
 
 const USAGE = {
   invocation:
     'node .agents/scripts/story-review-compute.js --story <id> [--cwd <workCwd>]',
   summary:
-    'Compute the Story-scope code review of origin/<base>...story-<id> without posting it, and write the held result (keyed on the diff digest) for close to adopt. Exits 0 whatever the findings.',
+    'Compute the Story-scope code review of origin/<base>...story-<id> without posting it, judge the Story’s acceptance[] in a call of its own, and write the held result (keyed on the diff digest) for close to adopt. Exits 0 whatever the findings.',
   flags: [
     ['--story <id>', 'Story issue number; the head ref is story-<id>.'],
     [
@@ -64,8 +66,11 @@ function haltLine(deposit) {
 }
 
 /**
- * @param {{ storyId: number, cwd: string, config: object }} input
+ * @param {{ storyId: number, cwd: string, config: object,
+ *   contract?: import('./lib/orchestration/story-contract.js').StoryContract }} input
+ *   `contract` is read from the Story body when absent.
  * @param {{
+ *   readContractFn?: typeof readStoryContract,
  *   gitSpawnFn?: typeof gitSpawn,
  *   runCodeReviewFn?: typeof runCodeReview,
  *   writeDepositFn?: typeof writeReviewDeposit,
@@ -76,10 +81,11 @@ function haltLine(deposit) {
  *   deposit?: object }>}
  */
 export async function computeStoryReviewDeposit(
-  { storyId, cwd, config },
+  { storyId, cwd, config, contract },
   deps = {},
 ) {
   const {
+    readContractFn = readStoryContract,
     gitSpawnFn = gitSpawn,
     runCodeReviewFn = runCodeReview,
     writeDepositFn = writeReviewDeposit,
@@ -106,6 +112,12 @@ export async function computeStoryReviewDeposit(
     };
   }
   const computed = await computeStoryScopeReview({
+    contract:
+      contract ??
+      (await readContractFn({
+        storyId,
+        provider: () => createProvider(config),
+      })),
     cwd,
     storyId,
     headRef: headSha,

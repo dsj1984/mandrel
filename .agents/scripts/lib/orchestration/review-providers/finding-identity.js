@@ -7,6 +7,9 @@
 
 import { createHash } from 'node:crypto';
 
+/** A finding naming one unmet `acceptance[]` item. */
+export const ACCEPTANCE_CATEGORY = 'acceptance';
+
 /**
  * @param {Finding} finding
  * @returns {{ file: string, line?: number }[]}
@@ -38,13 +41,17 @@ function normalizeTitle(title) {
  */
 export const findingId = (finding) => finding?.carriedId ?? contentId(finding);
 
+/** Two criteria may differ only in a number, so theirs keep it. */
+const titleKey = ({ category, title }) =>
+  category === ACCEPTANCE_CATEGORY ? title : normalizeTitle(title);
+
 /** @param {Finding} finding */
 function contentId(finding) {
   const cls = finding?.class;
   const parts = [
     cls || finding?.category || 'bug',
     findingInstances(finding)[0]?.file ?? '',
-    cls ? '' : normalizeTitle(finding?.title),
+    cls ? '' : titleKey(finding ?? {}),
   ];
   return createHash('sha256')
     .update(JSON.stringify(parts))

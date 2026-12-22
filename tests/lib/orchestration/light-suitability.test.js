@@ -10,7 +10,6 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deriveCeremony } from '../../../.agents/scripts/ceremony-derive.js';
 import {
   buildNextCommands,
   buildPredictedChanges,
@@ -41,7 +40,10 @@ import {
   resolveLedgeredVerdict,
   resolveLightGateOutcome,
 } from '../../../.agents/scripts/lib/orchestration/light-suitability.js';
-import { DEFAULT_DIFF_WIDTH } from '../../../.agents/scripts/lib/orchestration/review-depth.js';
+import {
+  DEFAULT_DIFF_WIDTH,
+  deriveChangeLevel,
+} from '../../../.agents/scripts/lib/orchestration/review-depth.js';
 import {
   TERMINAL_BEGIN_MARKER,
   TERMINAL_END_MARKER,
@@ -2245,11 +2247,7 @@ describe('only security, billing and data-migration refuse the light path', () =
       assert.equal(backstop.blocked, false, backstop.reasons.join(' '));
       assert.equal(backstop.level, 'high');
       assert.deepEqual(backstop.classes, [cls]);
-      const ceremony = deriveCeremony(
-        { storyId: 1, baseRef: 'origin/main', cwd: REPO_ROOT },
-        { computeChangeSetImpl: () => ({ files: [file], enumerated: true }) },
-      );
-      assert.equal(ceremony.level, 'high');
+      assert.equal(deriveChangeLevel({ changedFiles: [file] }).level, 'high');
     });
   }
 
@@ -2267,11 +2265,7 @@ describe('only security, billing and data-migration refuse the light path', () =
       });
       assert.equal(backstop.blocked, true);
       assert.equal(backstop.refusalClass, LIGHT_REFUSAL_CLASSES.SENSITIVE_PATH);
-      const ceremony = deriveCeremony(
-        { storyId: 1, baseRef: 'origin/main', cwd: REPO_ROOT },
-        { computeChangeSetImpl: () => ({ files: [file], enumerated: true }) },
-      );
-      assert.equal(ceremony.level, 'high');
+      assert.equal(deriveChangeLevel({ changedFiles: [file] }).level, 'high');
     });
   }
 });

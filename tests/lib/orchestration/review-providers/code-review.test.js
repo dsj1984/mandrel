@@ -284,7 +284,7 @@ test('prompt drops only the citation clause when the installed checker owns it',
   );
 });
 
-test('prompt carries no acceptance criteria or self-eval verdict', async () => {
+test('prompt carries no acceptance criteria, which another call judges', async () => {
   const { provider, calls } = harness();
   await provider.runReview({
     ...INPUT,

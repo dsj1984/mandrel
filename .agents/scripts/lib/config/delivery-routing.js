@@ -1,37 +1,22 @@
 /**
- * `delivery.routing`: spawn boot context and ceremony profile. Only `strict`
- * spawns a fresh-context critic; `minimal`/`standard` use the inline
- * self-eval. `roleScopedAgents: false` falls every converted spawn back to
+ * `delivery.routing`: spawn boot context, landing and session titles.
+ * `roleScopedAgents: false` falls every converted spawn back to
  * `general-purpose` with the full closure — a revert that drops no gate.
  */
 
 export const DELIVERY_ROUTING_DEFAULTS = Object.freeze({
   roleScopedAgents: true,
-  /** @type {'minimal'|'standard'|'strict'} */
-  ceremonyProfile: 'standard',
   /** Land through merge in one close; opt out with `--no-wait-merge`. */
   closeAndLand: true,
   /** Retitle the host session with a state glyph (`session-title.js`). */
   sessionTitles: true,
 });
 
-const CEREMONY_PROFILES = ['minimal', 'standard', 'strict'];
-
-/**
- * @returns {'minimal'|'standard'|'strict'}
- */
-function normalizeCeremonyProfile(value) {
-  return CEREMONY_PROFILES.includes(value)
-    ? value
-    : DELIVERY_ROUTING_DEFAULTS.ceremonyProfile;
-}
-
 /**
  * Accepts the full config, the `delivery` bag, or the `routing` bag.
  *
  * @returns {{
  *   roleScopedAgents: boolean,
- *   ceremonyProfile: 'minimal'|'standard'|'strict',
  *   closeAndLand: boolean,
  *   sessionTitles: boolean,
  * }}
@@ -44,7 +29,6 @@ export function getDeliveryRouting(config) {
       : DELIVERY_ROUTING_DEFAULTS[key];
   return {
     roleScopedAgents: flag('roleScopedAgents'),
-    ceremonyProfile: normalizeCeremonyProfile(routing.ceremonyProfile),
     closeAndLand: flag('closeAndLand'),
     sessionTitles: flag('sessionTitles'),
   };

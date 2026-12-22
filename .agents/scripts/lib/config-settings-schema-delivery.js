@@ -1,6 +1,5 @@
 /* node:coverage ignore file -- AJV schema declaration (data-as-code); MI < 70 is inherent to large flat schema literals, no business logic to test */
 
-import { ACCEPTANCE_EVAL_DEFAULTS } from './config/acceptance-eval.js';
 import {
   AGENT_MODEL_PATTERN,
   ROLE_AGENT_NAMES,
@@ -284,20 +283,13 @@ const MERGE_WATCH_SCHEMA = {
 const ROUTING_SCHEMA = {
   type: 'object',
   description:
-    'v2 delivery-spawn routing: role-scoped boot contexts and the ceremony profile. The v1 singleDelivery epic-route kill-switch was removed in Stage 6; the freshCriticSampleRate sampling floor was retired in Story #5313 and the derived-level ceremony routing in Story #5343.',
+    'v2 delivery-spawn routing: role-scoped boot contexts, landing, session titles and per-role models.',
   properties: {
     roleScopedAgents: {
       type: 'boolean',
       description:
-        'Epic #4478 (M7-B). Kill-switch for the role-scoped boot contexts. When true (default), a converted delivery spawn (`story-worker`, `acceptance-critic`) boots on its own `.claude/agents/<role>.md` system prompt instead of re-paying the full entry-doc (AGENTS.md or CLAUDE.md) @-import closure. When false, every converted spawn falls back to `subagent_type: general-purpose` — the instant, code-rollback-free per-consumer revert, and the universal escape for hosts that ignore `.claude/agents/`. The fallback is the full-closure agent that ran before M7-B, so flipping it off never drops a gate.',
+        'Epic #4478 (M7-B). Kill-switch for the role-scoped boot contexts. When true (default), a converted delivery spawn (`story-worker`, `auditor`) boots on its own `.claude/agents/<role>.md` system prompt instead of re-paying the full entry-doc (AGENTS.md or CLAUDE.md) @-import closure. When false, every converted spawn falls back to `subagent_type: general-purpose` — the instant, code-rollback-free per-consumer revert, and the universal escape for hosts that ignore `.claude/agents/`. The fallback is the full-closure agent that ran before M7-B, so flipping it off never drops a gate.',
       default: DELIVERY_ROUTING_DEFAULTS.roleScopedAgents,
-    },
-    ceremonyProfile: {
-      type: 'string',
-      enum: ['minimal', 'standard', 'strict'],
-      description:
-        'Acceptance-ceremony depth — who authors the Story acceptance verdict. minimal and standard (default) = the inline self-eval, whatever the diff touches; strict = a fresh-context maker-blind critic. Review depth is a separate decision and still derives `deep` for any sensitive path (review-depth.js).',
-      default: DELIVERY_ROUTING_DEFAULTS.ceremonyProfile,
     },
     closeAndLand: {
       type: 'boolean',
@@ -314,7 +306,7 @@ const ROUTING_SCHEMA = {
     agentModels: {
       type: 'object',
       description:
-        'Per-role model override for the role-scoped agents, keyed by role name (`story-worker`, `acceptance-critic`, `plan-critic`, `auditor`, `comment-classifier`; any other key is a validation error). A value is a Claude Code agent model: an alias (`sonnet`, `opus`, `haiku`), a full model id, or `inherit` (the operator\'s session model). It replaces the role file\'s `model:` frontmatter default when `sync-claude-agents` projects `.claude/agents/<role>.md`. Defaults: story-worker, acceptance-critic and plan-critic `inherit` (a checker runs at least as strong as the maker); auditor `sonnet` (a read-heavy lens sweep); comment-classifier `sonnet` (a high-volume judging pass). Nothing here selects or changes the operator\'s session model, and a one-Story run stays inline in that session. A multi-Story close records the dispatched story-worker\'s resolved model as `telemetry.workerModel` beside `workerTokens` (null for an inline close), so opting workers down, e.g. `{ "story-worker": "sonnet" }`, is decided from measured outcomes.',
+        'Per-role model override for the role-scoped agents, keyed by role name (`story-worker`, `plan-critic`, `auditor`, `comment-classifier`; any other key is a validation error). A value is a Claude Code agent model: an alias (`sonnet`, `opus`, `haiku`), a full model id, or `inherit` (the operator\'s session model). It replaces the role file\'s `model:` frontmatter default when `sync-claude-agents` projects `.claude/agents/<role>.md`. Defaults: story-worker and plan-critic `inherit` (a checker runs at least as strong as the maker); auditor `sonnet` (a read-heavy lens sweep); comment-classifier `sonnet` (a high-volume judging pass). Nothing here selects or changes the operator\'s session model, and a one-Story run stays inline in that session. A multi-Story close records the dispatched story-worker\'s resolved model as `telemetry.workerModel` beside `workerTokens` (null for an inline close), so opting workers down, e.g. `{ "story-worker": "sonnet" }`, is decided from measured outcomes.',
       propertyNames: { enum: [...ROLE_AGENT_NAMES] },
       additionalProperties: { type: 'string', pattern: AGENT_MODEL_PATTERN },
       default: {},
@@ -458,22 +450,6 @@ const REFACTOR_STAGE_SCHEMA = {
       description:
         'When true, story-deliver runs an advisory post-green refactor stage (core/code-review-and-quality skill, Post-Green Refactor Pass) after the suite is green. Default false — when unset the stage is skipped and close-validation gate semantics are unchanged.',
       default: false,
-    },
-  },
-  additionalProperties: false,
-};
-
-const ACCEPTANCE_EVAL_SCHEMA = {
-  type: 'object',
-  description:
-    'Story #3819. Bounded per-Story acceptance self-eval loop. After the implementation commits land and before the Story-implementation phase flips to `closing`, an independent (fresh-context) critic pass scores the caller-injected change set against each inline `acceptance[]` item, redrafts the unmet items, and re-evaluates — capped at `maxRounds` redraft rounds (0 = scored once, no redraft), then escalates to `agent::blocked` when criteria remain unmet. There is no `enabled` flag: the scoring pass is a hard cutover (always on).',
-  properties: {
-    maxRounds: {
-      type: 'integer',
-      minimum: 0,
-      description:
-        'Maximum number of redraft rounds before escalation. Default 2; 0 means the verdict is scored once with no redraft round (Story #5313 dropped the hard ceiling and the floor-of-one clamp). It also sets the held-review cap (below 1 counts as 1): story-handoff blocks with `review-cap` when one CRITICAL survives this many review rounds (a re-raise counts only when a verifier confirmed it, or none ran), after twice this many stalled rounds (an earlier open CRITICAL still there), or after four times this many CRITICAL rounds of any kind.',
-      default: ACCEPTANCE_EVAL_DEFAULTS.maxRounds,
     },
   },
   additionalProperties: false,
@@ -627,7 +603,7 @@ const ENVIRONMENTS_SCHEMA = {
 export const DELIVERY_SCHEMA = {
   type: 'object',
   description:
-    'Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolation, runner concurrency, docs freshness, quality gates, merge/CI watch, review ceremony, and the feedback loop.',
+    'Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolation, runner concurrency, docs freshness, quality gates, merge/CI watch, code review, and the feedback loop.',
   properties: {
     execution: EXECUTION_SCHEMA,
     docsFreshness: DOCS_FRESHNESS_SCHEMA,
@@ -640,7 +616,6 @@ export const DELIVERY_SCHEMA = {
     close: CLOSE_SCHEMA,
     codeReview: CODE_REVIEW_SCHEMA,
     refactorStage: REFACTOR_STAGE_SCHEMA,
-    acceptanceEval: ACCEPTANCE_EVAL_SCHEMA,
     feedbackLoop: FEEDBACK_LOOP_SCHEMA,
     ci: CI_DELIVERY_SCHEMA,
     pullRequest: PULL_REQUEST_DELIVERY_SCHEMA,

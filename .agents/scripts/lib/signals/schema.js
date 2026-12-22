@@ -29,6 +29,7 @@ export const EVENT_KINDS = Object.freeze({
   CHURN: 'churn',
   IDLE: 'idle',
   RETRY: 'retry',
+  /** No longer emitted; older streams still hold it. */
   ACCEPTANCE_EVAL: 'acceptance-eval',
   NOTIFICATION_EMITTED: 'notification.emitted',
 });

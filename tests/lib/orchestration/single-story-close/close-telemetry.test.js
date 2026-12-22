@@ -331,6 +331,7 @@ const HANDOFF_TALLY = {
 };
 
 describe('AC-4: the telemetry summary', () => {
+  /** The leading records are a retired kind an older stream still holds. */
   async function seedStory(storyId) {
     for (const round of [1, 2]) {
       await appendSignal({
@@ -377,7 +378,7 @@ describe('AC-4: the telemetry summary', () => {
     }
   }
 
-  it('reports acceptance rounds, retries by cause, halts/overrides by provider and worker tokens', async () => {
+  it('reports retries by cause, halts/overrides by provider and worker tokens', async () => {
     await seedStory(7105);
     const result = { storyId: 7105 };
     await recordCloseTelemetry({
@@ -388,7 +389,6 @@ describe('AC-4: the telemetry summary', () => {
       workerModel: 'sonnet',
     });
     assert.deepEqual(result.telemetry, {
-      acceptanceRounds: 2,
       retries: { total: 1, byCause: { 'review-block': 1 } },
       review: {
         haltsByProvider: { 'code-review': 1, native: 1 },
@@ -423,7 +423,6 @@ describe('AC-4: the telemetry summary', () => {
     await seedStory(7108);
     const run = await gatherRunTelemetry([7107, '7108', 'junk'], config);
     assert.equal(run.storyCount, 2);
-    assert.equal(run.acceptanceRounds, 4);
     assert.deepEqual(run.retries, { total: 2, byCause: { 'review-block': 2 } });
     assert.deepEqual(run.review.haltsByProvider, {
       'code-review': 2,
@@ -527,7 +526,6 @@ describe('AC-6: a telemetry write failure never changes the close', () => {
       },
     });
     const { telemetry } = result;
-    assert.equal(telemetry.acceptanceRounds, 0);
     assert.equal(telemetry.retries.total, 0);
     assert.equal(telemetry.workerTokens, 1);
   });

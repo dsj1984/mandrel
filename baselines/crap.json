@@ -4,68 +4,6 @@
   "scoringSemantics": "method-identity-v5",
   "tsTranspilerVersion": "6.0.3",
   "files": {
-    ".agents/scripts/acceptance-eval.js": {
-      "<anon assertVerifyEvidence/criteria.filter(c)#0/some(e)#0>": 2,
-      "<anon assertVerifyEvidence/criteria.filter(c)#0>": 2,
-      "<anon assertVerifyEvidence/criteria.flatMap(c)#0/map(e)#0>": 1,
-      "<anon assertVerifyEvidence/criteria.flatMap(c)#0>": 1,
-      "<anon assertVerifyEvidence/map(c)#0>": 1,
-      "<anon assertVerifyEvidence/required.filter(command)#0>": 1,
-      "<anon assertVerifyEvidence/uncited.map(c)#0>": 1,
-      "<anon blockedItems/unmetCriteria.map(c)#0>": 1,
-      "<anon buildVerdictSkeleton/acceptance.map(criterion,index)#0>": 1,
-      "<anon findUnfilledCriteria/criteria.map(c,i)#0>": 3,
-      "<anon findUnfilledCriteria/filter(i)#0>": 1,
-      "<anon formatUnmet/unmet.map(c)#0>": 2,
-      "<anon initVerdictSkeleton/(file,text)#0>": 1,
-      "<anon initVerdictSkeleton/readFiles()#0>": 1,
-      "<anon resolveVerifyGate/scoped.map(command)#0>": 1.0063506579281614,
-      "<anon runAcceptanceEval/outcome.notMet.map(c)#0>": 1,
-      "<anon runAcceptanceEvalCli/provider()#0>": 1,
-      "<anon runInitCli/provider()#0>": 1,
-      "<anon surfaceCoordination/provider()#0>": 1,
-      "<anon validateVerdict/map(e)#0>": 2,
-      "<anon withGateAppCheck/readFiles()#0>": 1.216,
-      "appCheckReason": 4,
-      "assertAppCheckFilled": 2,
-      "assertCriteriaCoverage": 4,
-      "assertCriteriaFilled": 2,
-      "assertScoringCwd": 3,
-      "assertVerdictFilled": 2,
-      "assertVerifyEvidence": 4,
-      "blockedItems": 2,
-      "buildVerdictSkeleton": 1,
-      "collectFullSuiteVerifyCommands": 3,
-      "deriveStoryCeremony": 1,
-      "findAppCheckProblem": 5.091033227127902,
-      "findUnfilledCriteria": 2,
-      "formatUnmet": 1,
-      "getVerdictValidator": 1,
-      "initVerdictSkeleton": 2,
-      "isBlank": 2,
-      "main": 1.2962962962962963,
-      "missingAppCheckEvidence": 2,
-      "parseCliArgs": 3,
-      "readHeadSha": 3,
-      "readStoryAcceptance": 5,
-      "readStoryAcceptanceCount": 2,
-      "readStoryBodyList": 3,
-      "readStoryVerify": 1.2962962962962963,
-      "reconcileExpectedCriteria": 4,
-      "requireStoryId": 2,
-      "resolveAppCheck": 2,
-      "resolveExpectedCriteria": 6,
-      "resolveExpectedCriteriaCount": 2,
-      "resolveVerifyGate": 4.101610526850582,
-      "runAcceptanceEval": 7,
-      "runAcceptanceEvalCli": 8,
-      "runInitCli": 1,
-      "skeletonAppCheck": 3,
-      "surfaceCoordination": 1,
-      "validateVerdict": 2,
-      "warnOnFullSuiteVerify": 2,
-      "withGateAppCheck": 3.059326171875
-    },
     ".agents/scripts/apply-quality-bootstrap.js": {
       "applyBootstrapAndMigration": 1,
       "main": 2
@@ -206,13 +144,6 @@
       "runPipeline": 2,
       "runPreflightPhase": 6,
       "safeList": 1.0233236151603498
-    },
-    ".agents/scripts/ceremony-derive.js": {
-      "deriveCeremony": 1,
-      "main": 2,
-      "parseArgv": 3,
-      "resolveDefaultBaseRef": 1,
-      "runCeremonyDeriveCli": 2
     },
     ".agents/scripts/check-arch-cycles.js": {
       "<anon detectCycles/map(dir)#0>": 1,
@@ -3364,10 +3295,6 @@
       "resolveConfig": 5,
       "warnOverlayDivergence": 3
     },
-    ".agents/scripts/lib/config/acceptance-eval.js": {
-      "getAcceptanceEval": 1,
-      "normalizeRounds": 4
-    },
     ".agents/scripts/lib/config/agent-models.js": {
       "<anon getAgentModels/filter(role,model)#0>": 3,
       "applyAgentModel": 3,
@@ -3431,8 +3358,7 @@
     },
     ".agents/scripts/lib/config/delivery-routing.js": {
       "<anon getDeliveryRouting/flag(key)#0>": 2,
-      "getDeliveryRouting": 3,
-      "normalizeCeremonyProfile": 4
+      "getDeliveryRouting": 3
     },
     ".agents/scripts/lib/config/explain.js": {
       "<anon isSecretKey/some(segment)#0/SECRET_SEGMENT_PATTERNS.some(pattern)#0>": 1,
@@ -3529,6 +3455,9 @@
     ".agents/scripts/lib/config/review-provider-clis.js": {
       "<anon probeOrderFor/order.filter(cli)#0>": 1,
       "probeOrderFor": 4
+    },
+    ".agents/scripts/lib/config/review-rounds.js": {
+      "getReviewCap": 3
     },
     ".agents/scripts/lib/config/runners.js": {
       "getRunners": 1,
@@ -5392,33 +5321,6 @@
       "summarize": 2,
       "sweepChanges": 1
     },
-    ".agents/scripts/lib/orchestration/acceptance-eval-decision.js": {
-      "<anon buildAcceptanceEvalSignal/outcome.notMet.map(c)#0>": 1,
-      "<anon computeVerdictFingerprint/criteria.map(c)#0>": 5,
-      "<anon partitionCriteria/list.forEach(c,i)#0>": 6,
-      "<anon resolveAcceptanceEvalRound/records.findIndex(r)#0>": 1,
-      "<anon scoreVerifyRuns/cites(c)#0/map(item)#0>": 2,
-      "<anon scoreVerifyRuns/cites(c)#0>": 1,
-      "<anon scoreVerifyRuns/criteria.map(c)#0/find(i)#0>": 2,
-      "<anon scoreVerifyRuns/criteria.map(c)#0>": 3,
-      "<anon scoreVerifyRuns/map(r)#0>": 1,
-      "<anon scoreVerifyRuns/runs.filter(r)#0>": 1,
-      "<anon scoreVerifyRuns/verifyRuns.map(run)#0/criteria.some(c)#0/some(i)#0>": 2,
-      "<anon scoreVerifyRuns/verifyRuns.map(run)#0/criteria.some(c)#0>": 1,
-      "<anon scoreVerifyRuns/verifyRuns.map(run)#0>": 1,
-      "<anon withGateInputs/verifyRuns.map(r)#0>": 1,
-      "appCheckInputs": 2,
-      "buildAcceptanceEvalSignal": 5,
-      "computeVerdictFingerprint": 2,
-      "decideAcceptanceEval": 5,
-      "effectiveCap": 4,
-      "partitionCriteria": 2,
-      "readPriorAcceptanceEvalRecords": 11.001327846364884,
-      "resolveAcceptanceEvalRound": 6,
-      "scoreVerifyRuns": 2,
-      "summarizeAppCheck": 2,
-      "withGateInputs": 3
-    },
     ".agents/scripts/lib/orchestration/auto-merge-cwd.js": {
       "parseWorktreeList": 6,
       "pickPrimaryWorktreePath": 6,
@@ -5459,11 +5361,6 @@
       "readJson": 3,
       "repoSegment": 2,
       "siblingOutcome": 3
-    },
-    ".agents/scripts/lib/orchestration/ceremony-routing.js": {
-      "normalizeCeremonyProfile": 2,
-      "resolveCeremonyForRisk": 1,
-      "verdictOwnerForMode": 2
     },
     ".agents/scripts/lib/orchestration/change-set.js": {
       "computeChangeSet": 8,
@@ -5743,6 +5640,7 @@
       "<anon depthFields(firstPass,depth)#0>": 2,
       "<anon earlierSection/map(e)#0>": 2,
       "<anon earlierSection/outcomes.map(o)#0>": 1,
+      "<anon executeReviewPipeline/review()#0>": 1,
       "<anon instanceFilesChanged/map(i)#0>": 1.0013717421124828,
       "<anon isFirstPass(history)#0>": 1,
       "<anon resolveCriticalByProvider/findings.some(f)#0>": 1,
@@ -7170,6 +7068,24 @@
       "resolveOwnedRules": 4.25,
       "withoutOwnedLocations": 2.0078125
     },
+    ".agents/scripts/lib/orchestration/review-providers/acceptance-check.js": {
+      "<anon answersOf(settled)#0>": 2,
+      "<anon buildPrompt/criteria.map(criterion,index)#0>": 1,
+      "<anon checkAcceptance/call()#0>": 1,
+      "<anon degradation(kind,reason)#0>": 1,
+      "<anon notChecked(kind,reason)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0/answers.filter(a)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0/own.find(a)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0/own.some(a)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0>": 3,
+      "<anon unmetFinding(criterion,reason)#0>": 2,
+      "<anon waiverNote/waivers.map(w)#0>": 1,
+      "buildPrompt": 1,
+      "checkAcceptance": 8.00092859941092,
+      "reviewWithAcceptance": 1,
+      "settle": 3,
+      "waiverNote": 2
+    },
     ".agents/scripts/lib/orchestration/review-providers/callers-context.js": {
       "<anon buildCallersContext/extracted.dropped.map(symbol)#0>": 1,
       "<anon callerGrepArgs/files.map(file)#0>": 1,
@@ -7227,6 +7143,7 @@
       "<anon merge/findings.map(f,i)#0>": 2,
       "<anon merge/results.forEach(r,n)#0>": 5,
       "<anon merge/targets.map(i)#0>": 1,
+      "<anon sweepable(f)#0>": 2,
       "<anon sweepClasses/chunks.map(chunk,n)#0/()#0>": 2,
       "<anon sweepClasses/chunks.map(chunk,n)#0>": 1,
       "<anon sweepClasses/diff.chunks.filter(c)#0>": 1,
@@ -7372,6 +7289,7 @@
       "buildVerifierPrompt": 1,
       "evidenceExists": 5.059259259259259,
       "parseVerifierResult": 7,
+      "question": 2,
       "recheckCriticals": 3,
       "runPooled": 1,
       "runPooled/worker": 2,
@@ -7417,6 +7335,7 @@
     },
     ".agents/scripts/lib/orchestration/review-providers/finding-identity.js": {
       "<anon findingId(finding)#0>": 1,
+      "<anon titleKey(category,title)#0>": 2,
       "contentId": 4,
       "findingInstances": 5,
       "normalizeTitle": 1
@@ -7808,8 +7727,9 @@
       "teeLockLines": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/code-review.js": {
-      "<anon computeStoryScopeReview/(opts)#0>": 1,
+      "<anon haltFieldsOf(halt)#0>": 1,
       "<anon onNoVerdictOf(config)#0>": 1,
+      "<anon prNumberDegradation(prUrl)#0>": 1,
       "<anon settleStoryScopeReview/info(m)#0>": 1,
       "<anon settleStoryScopeReview/warn(m)#0>": 1,
       "buildStoryReviewCrossRefBody": 1,
@@ -7817,7 +7737,8 @@
       "haltCauseOf": 2,
       "postStoryReviewCrossRef": 4,
       "runStoryScopeReview": 2,
-      "settleStoryScopeReview": 4
+      "settleStoryScopeReview": 4,
+      "unparseablePrOutcome": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js": {
       "<anon baseRequiresQueue/then(queue)#0>": 1,
@@ -8439,6 +8360,13 @@
       "shrinkCyclomaticRows": 3,
       "skip": 1
     },
+    ".agents/scripts/lib/orchestration/story-contract.js": {
+      "<anon judgingAcceptance/(opts)#0>": 3,
+      "judgingAcceptance": 1,
+      "matchWaiver": 3,
+      "readStoryContract": 3,
+      "readVerifyWaivers": 4
+    },
     ".agents/scripts/lib/orchestration/story-deliver-terminal-schema.js": {
       "<anon validateTerminalEnvelope/map(e)#0>": 2,
       "getValidator": 3,
@@ -8519,6 +8447,8 @@
       "<anon beforeRun/guarded(ctx)#0>": 2,
       "<anon buildEnvelope/steps.find(s)#0>": 1,
       "<anon buildEnvelope/steps.map(step)#0>": 1,
+      "<anon contractEnvelope(appCheck,verifyWaivers)#0>": 3,
+      "<anon precheck/provider()#0>": 1,
       "<anon recordRun/warn(m)#0>": 1,
       "<anon reportAllFindings/flatMap(s)#0>": 1,
       "<anon reportAllFindings/steps.filter(s)#0>": 1,
@@ -8532,6 +8462,7 @@
       "<anon timed/results.map(r)#0>": 1,
       "beforeRun": 1,
       "blockOnStop": 1,
+      "branchPrecheck": 5,
       "buildEnvelope": 2,
       "envelopeStep": 2,
       "precheck": 5,
@@ -8548,6 +8479,14 @@
       "stopEnvelope": 4,
       "surfaceCoordination": 1,
       "timed": 1
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/app-check.js": {
+      "<anon appCheckStop/readFiles()#0>": 1,
+      "appCheckStop": 3,
+      "parseAppCheck": 1,
+      "problemWith": 6,
+      "reasonFor": 4,
+      "resolveAppCheck": 2
     },
     ".agents/scripts/lib/orchestration/story-handoff/base-merge.js": {
       "mergedDetail": 2,
@@ -8790,6 +8729,16 @@
       "runLogged": 1,
       "stageView": 1,
       "worktreeEnv": 1
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/verify.js": {
+      "<anon runEntry/spawnImpl(line,cwd)#0>": 1,
+      "<anon stepVerify/commands.every(c)#0>": 1,
+      "<anon stepVerify/ctx.verifyWaivers.map(w)#0>": 1,
+      "<anon stepVerify/findings.map(f)#0>": 1,
+      "<anon stepVerify/scoped.filter(command)#0>": 1,
+      "findingOf": 3,
+      "runEntry": 1,
+      "stepVerify": 6
     },
     ".agents/scripts/lib/orchestration/story-head-pr.js": {
       "<anon rowState(row)#0>": 5,
@@ -9043,8 +8992,8 @@
       "resolveVerifyCredit": 5,
       "runScopedVerifyEntry": 4,
       "scrubCredentialEnv": 1,
-      "spawnVerifyCommand": 2,
       "usesModuleMocks": 2,
+      "verifyInvocation": 3,
       "withModuleMockFlag": 4
     },
     ".agents/scripts/lib/orchestration/worktree-dirty.js": {
@@ -10885,6 +10834,7 @@
     ".agents/scripts/story-review-compute.js": {
       "<anon computeStoryReviewDeposit/()#0>": 1,
       "<anon computeStoryReviewDeposit/()#1>": 1,
+      "<anon computeStoryReviewDeposit/provider()#0>": 1,
       "<anon runStoryReviewComputeCli/(tag,msg)#0>": 1.0015721886123234,
       "computeStoryReviewDeposit": 5.001202103681442,
       "formatTally": 1,
@@ -11657,6 +11607,10 @@
       "<anon selectStepsInRange/sort(a,b)#0>": 1,
       "runMigrations": 2,
       "selectStepsInRange": 1
+    },
+    "lib/migrations/steps/2.148.0-retire-acceptance-self-eval.js": {
+      "moveMaxRounds": 3,
+      "strippedLines": 4
     },
     "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js": {
       "<anon resolveFeatureFiles/CANONICAL_FEATURE_ROOTS.flatMap(root)#0>": 1,
