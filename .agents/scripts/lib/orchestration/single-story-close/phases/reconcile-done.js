@@ -3,12 +3,10 @@
  * MERGED PR, flip and run the land tail. Best-effort; failures are logged.
  */
 
-import { gh as defaultGh } from '../../../gh-exec.js';
 import { Logger } from '../../../Logger.js';
 import { confirmAndLand } from '../../../single-story/confirm-and-land.js';
+import { resolveLandedPr } from '../../story-head-pr.js';
 import { STATE_LABELS } from '../../ticketing.js';
-import { parsePrNumber } from './code-review.js';
-import { pickHeadPullRequest } from './pull-request.js';
 
 /** Close reasons meaning nothing merged — no label is owed. */
 const UNLANDED_CLOSE_REASONS = new Set(['not_planned', 'duplicate']);
@@ -17,19 +15,14 @@ const UNLANDED_CLOSE_REASONS = new Set(['not_planned', 'duplicate']);
  * @param {{ storyId: number, storyBranch: string, options: { cwd: string },
  *   story: { labels?: string[], stateReason?: string|null } }} ctx
  * @param {{ provider: object, config: object, gh?: object,
- *   notify?: Function, sleep?: Function, runPostLandTail?: Function }} deps
+ *   git?: { gitSpawn: Function }, notify?: Function, sleep?: Function, runPostLandTail?: Function }} deps
  * @param {(tag: string, msg: string) => void} progress
  * @returns {Promise<string>} `skipped` | `no-merged-pr` | `error` | the
  *   `confirmStoryMerged` action.
  */
 export async function reconcileDoneLabel(ctx, deps, progress) {
   const { storyId, story } = ctx;
-  if (
-    UNLANDED_CLOSE_REASONS.has(story.stateReason) ||
-    story.labels?.includes(STATE_LABELS.DONE)
-  ) {
-    return 'skipped';
-  }
+  if (owesNoLabel(story)) return 'skipped';
   try {
     return await reconcileFromMergedHead(ctx, deps, progress);
   } catch (err) {
@@ -40,29 +33,28 @@ export async function reconcileDoneLabel(ctx, deps, progress) {
   }
 }
 
-async function readMergedHead(storyBranch, gh) {
-  const rows = await (gh ?? defaultGh).pr.list(
-    ['--head', storyBranch, '--state', 'all'],
-    ['url', 'state', 'mergedAt'],
+function owesNoLabel({ stateReason, labels }) {
+  return (
+    UNLANDED_CLOSE_REASONS.has(stateReason) ||
+    labels?.includes(STATE_LABELS.DONE)
   );
-  const head = pickHeadPullRequest(rows);
-  return head?.state === 'MERGED' ? head : null;
 }
 
 async function reconcileFromMergedHead(ctx, deps, progress) {
-  const { storyId, storyBranch } = ctx;
-  const head = await readMergedHead(storyBranch, deps.gh);
-  if (!head) {
-    progress(
-      'NOOP',
-      `No merged PR on ${storyBranch} — leaving Story #${storyId}'s labels as they are.`,
-    );
-    return 'no-merged-pr';
-  }
+  const head = await resolveLandedPr(ctx, deps);
+  if (head) return await landMergedHead(ctx, deps, progress, head);
+  progress(
+    'NOOP',
+    `No merged PR holds the work on ${ctx.storyBranch} — leaving Story #${ctx.storyId}'s labels as they are.`,
+  );
+  return 'no-merged-pr';
+}
+
+async function landMergedHead(ctx, deps, progress, head) {
   const { confirmation } = await confirmAndLand({
     provider: deps.provider,
-    storyId,
-    prNumber: parsePrNumber(head.url),
+    storyId: ctx.storyId,
+    prNumber: head.number,
     prUrl: head.url,
     cwd: ctx.options.cwd,
     config: deps.config,
@@ -71,7 +63,7 @@ async function reconcileFromMergedHead(ctx, deps, progress) {
     injectedNotify: deps.notify,
     prState: { state: 'MERGED', mergedAt: null },
     sleepFn: deps.sleep,
-    storyBranch,
+    storyBranch: ctx.storyBranch,
     runPostLandTailFn: deps.runPostLandTail,
   });
   return confirmation.action;

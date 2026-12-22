@@ -3693,6 +3693,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-head-pr.js",
+      "lines": 100,
+      "branches": 98.55,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-init-envelope.js",
       "lines": 100,
       "branches": 84.62,

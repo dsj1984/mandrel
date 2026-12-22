@@ -201,6 +201,10 @@ describe('single-story-confirm-merge — GraphQL blocked (Story #5793)', () => {
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
       injectedGh: createGh(exec, {}, { lazyProbe: true }),
+      // The branch is gone, locally and on origin.
+      injectedGitSpawn: (_cwd, cmd) => ({
+        status: cmd === 'ls-remote' ? 2 : 1,
+      }),
       injectedNotify: async () => {},
     });
 

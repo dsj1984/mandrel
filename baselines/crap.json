@@ -5823,6 +5823,7 @@
       "closeInFlightVerdict": 1,
       "closeLooksLive": 3,
       "conflictedVerdict": 1,
+      "currentArtifacts": 3,
       "decideBlocked": 1,
       "decideBlockedChecksFailed": 3,
       "decideClosing": 7,
@@ -5840,6 +5841,8 @@
       "readAutoMergeArmed": 3,
       "recoverStory": 4,
       "renderRecovery": 2.006513331976389,
+      "rowForVerdict": 2,
+      "supersededEvidence": 2,
       "unarmedVerdict": 2
     },
     ".agents/scripts/lib/orchestration/dependency-analyzer.js": {
@@ -8033,6 +8036,7 @@
       "synthesizeSubject": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/open-pr.js": {
+      "mergedOutcome": 1,
       "openAndReviewPr": 3,
       "pullRequestArgs": 1,
       "pushPhase": 1
@@ -8125,11 +8129,12 @@
       "validatedResult": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js": {
-      "<anon reuseOpenPullRequest/rows.find(r)#0>": 1,
+      "assertUnmergedContent": 2,
+      "confirmCommand": 2,
       "emptyDiffError": 1,
       "ensurePullRequestWith": 4,
-      "pickHeadPullRequest": 7,
       "probeEmptyDiff": 2,
+      "readHeadPr": 2,
       "reuseOpenPullRequest": 1,
       "syncDeferralMarker": 3
     },
@@ -8141,7 +8146,8 @@
       "settlePush": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/reconcile-done.js": {
-      "readMergedHead": 2,
+      "landMergedHead": 1,
+      "owesNoLabel": 2,
       "reconcileDoneLabel": 3,
       "reconcileFromMergedHead": 2
     },
@@ -8266,8 +8272,6 @@
       "startHeldReview": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/runner.js": {
-      "<anon findLandedPr/every(sha)#0>": 1,
-      "<anon findLandedPr/rows.find(r)#0>": 1,
       "<anon runSingleStoryClose/setObservedGates(gates)#0>": 1,
       "<anon runSingleStoryClose/setPhase(next)#0>": 1,
       "<anon unlessLanded/(ctx,deps)#0>": 2,
@@ -8280,8 +8284,8 @@
       "envelopeSuiteTimings": 4,
       "findLandedPr": 3,
       "finishPhase": 2,
-      "firstSha": 1,
       "graphqlPreflightPhase": 2,
+      "landedFields": 1,
       "landedPr": 1,
       "landedPrePush": 1,
       "loadStoryPhase": 2,
@@ -8290,9 +8294,9 @@
       "resolveBasePhase": 1,
       "resolveCloseDeps": 3,
       "resolveCloseWorktree": 2,
+      "restoreWorktree": 1,
       "runClosePipeline": 2,
       "runSingleStoryClose": 1,
-      "survivingStoryHeads": 4,
       "tagCloseError": 6,
       "unlessLanded": 1
     },
@@ -8804,6 +8808,17 @@
       "runLogged": 1,
       "stageView": 1,
       "worktreeEnv": 1
+    },
+    ".agents/scripts/lib/orchestration/story-head-pr.js": {
+      "<anon rowState(row)#0>": 5,
+      "<anon tipAncestry/probe()#0>": 1,
+      "classifyMerged": 7,
+      "firstSha": 1,
+      "newestByState": 4,
+      "resolveLandedPr": 2,
+      "resolveStoryHeadPr": 6,
+      "survivingTips": 4,
+      "tipAncestry": 2
     },
     ".agents/scripts/lib/orchestration/story-init-envelope.js": {
       "readRunScopedPin": 3,

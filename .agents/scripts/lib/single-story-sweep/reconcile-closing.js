@@ -75,6 +75,7 @@ export async function reconcileStrandedClosing({
   config,
   cwd,
   gh,
+  git,
   notify,
   sleep,
   runPostLandTail,
@@ -98,7 +99,7 @@ export async function reconcileStrandedClosing({
     .filter(isStrandedStory)
     .sort(byClosedAtDesc)
     .slice(0, limit);
-  const deps = { provider, config, gh, notify, sleep, runPostLandTail };
+  const deps = { provider, config, gh, git, notify, sleep, runPostLandTail };
   for (const story of candidates) {
     const storyId = story.id;
     const result = await reconcileOne({
