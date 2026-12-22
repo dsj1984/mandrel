@@ -84,6 +84,8 @@ describe('scanTestWeakening — the three kinds', () => {
       'test(`it\'s "b"`, { todo: true });',
       'describe(name, { only: true }, () => {});',
       'test({ skip: true }, () => {});',
+      "test('b ' + name(1), { skip: true }, () => {});",
+      "test(['b', 'c'].join(), { skip: true }, () => {});",
     ]) {
       const root = branchWith({
         files: { 'tests/add.test.js': `${TWO_ASSERTS}${call}\n` },
@@ -133,7 +135,7 @@ describe('scanTestWeakening — what raises nothing', () => {
   it("a skip key in an object that is not a test call's options", () => {
     const root = branchWith({
       files: {
-        'tests/add.test.js': `${TWO_ASSERTS}const hit = () => ({ skip: true, reason: 'x' });\nrun('a', { only: true });\n`,
+        'tests/add.test.js': `${TWO_ASSERTS}const hit = () => ({ skip: true, reason: 'x' });\nrun('a', { only: true });\ntest('c', () => ({ skip: true }));\n`,
       },
     });
     assert.deepEqual(scan(root).findings, []);

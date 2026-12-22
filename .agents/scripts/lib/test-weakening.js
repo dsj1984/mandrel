@@ -38,8 +38,8 @@ const JS_SKIP = [
   /\b(?:it|test|describe|context|suite|specify)\.(?:skip|todo|only)\b/g,
   /\b(?:xit|xtest|xdescribe|xcontext|fit|fdescribe)\s*\(/g,
   /\bt\.(?:skip|todo)\s*\(/g,
-  // The options object of a test call, after a literal title or a name.
-  /\b(?:it|test|describe|context|suite|specify)\s*\(\s*(?:(?:(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|[\w.$]+)\s*,\s*)?\{[^{}]*?\b(?:skip|todo|only)\s*:\s*(?:true|['"`])/g,
+  // The options object of a test call, whatever its title; never past `=>`.
+  /\b(?:it|test|describe|context|suite|specify)\s*\((?:(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|(?!=>)[^{}'"`;])*\{[^{}]*?\b(?:skip|todo|only)\s*:\s*(?:true|['"`])/g,
   /^\s*\/\/+\s*(?:it|test|describe)\s*\(/gm,
 ];
 const FEATURE_SKIP = [/@skip\b/g];
