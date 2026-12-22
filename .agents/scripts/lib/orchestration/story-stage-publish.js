@@ -18,6 +18,7 @@ import {
 import { upsertStructuredComment } from './ticketing/state.js';
 
 const DELIVERY_STAGE_TYPE = 'delivery-stage';
+/** The stages read back; `check` is no longer published, older comments hold it. */
 const DELIVERY_STAGES = Object.freeze([
   'build',
   'check',

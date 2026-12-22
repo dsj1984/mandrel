@@ -314,7 +314,6 @@ describe('sync-claude-agents — per-role model override (#5519)', () => {
     });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(modelOf('story-worker'), 'sonnet');
-    assert.equal(modelOf('acceptance-critic'), 'inherit');
     assert.equal(modelOf('plan-critic'), 'inherit');
     assert.equal(modelOf('auditor'), 'sonnet');
     assert.equal(modelOf('comment-classifier'), 'sonnet');

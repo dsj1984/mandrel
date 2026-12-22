@@ -47,14 +47,14 @@ const DIGEST = '.agents/workflows/helpers/deliver-digest.md';
 const REFERENCE = '.agents/workflows/helpers/deliver-reference.md';
 
 /**
- * The worker's credited-run section: from its `## Close gates` heading to the
+ * The worker's credited-run section: from its `## The handoff` heading to the
  * next `##` heading. Scoping the assertions to this section is what makes
  * them meaningful — guidance parked in an unrelated section would not reach
  * a worker at the moment it is about to launch the suite.
  */
 function creditedRunSection(src) {
-  const start = src.indexOf('## Close gates');
-  assert.notEqual(start, -1, `${WORKER} has no "## Close gates" section`);
+  const start = src.indexOf('## The handoff');
+  assert.notEqual(start, -1, `${WORKER} has no "## The handoff" section`);
   const rest = src.slice(start + 3);
   const end = rest.indexOf('\n## ');
   return end === -1 ? rest : rest.slice(0, end);
@@ -287,12 +287,12 @@ describe('the bundled delivery read pins the same dispatch shape', () => {
     assertDocMentions(
       section,
       /deliver-reference\.md`\]\(deliver-reference\.md\) § Credited run/,
-      'digest § 5 must point at the relocated redraft-round and runner-shape prose',
+      'digest § 5 must point at the relocated between-handoffs and runner-shape prose',
     );
     assertDocMentions(
       read(REFERENCE),
-      /Run the scoped projects for the roots you changed plus\s+`verify\[\]`/i,
-      'the reference must send a redraft round through the scoped projects plus verify[], not the whole suite',
+      /Run the scoped projects for the roots you changed,\s+not the whole suite/i,
+      'the reference must send a run between handoffs through the scoped projects, not the whole suite',
     );
     assertDocOmits(
       section,

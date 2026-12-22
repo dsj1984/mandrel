@@ -252,13 +252,11 @@
       ],
       "invokeTimeoutMs": 600000,
       "maxChunkChars": 80000,
+      "maxRounds": 2,
       "onNoVerdict": "report"
     },
     "refactorStage": {
       "enabled": false
-    },
-    "acceptanceEval": {
-      "maxRounds": 2
     },
     "feedbackLoop": {
       "retroProposals": false,
@@ -280,7 +278,6 @@
     },
     "routing": {
       "roleScopedAgents": true,
-      "ceremonyProfile": "standard",
       "closeAndLand": true,
       "sessionTitles": true,
       "agentModels": {}

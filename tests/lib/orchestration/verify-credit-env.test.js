@@ -8,8 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
+import { spawnStreamAsync } from '../../../.agents/scripts/lib/child-exec.js';
 import {
   runScopedVerifyEntry,
+  verifyInvocation,
   withModuleMockFlag,
 } from '../../../.agents/scripts/lib/orchestration/verify-credit.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
@@ -27,6 +29,12 @@ const PLANTED = {
 const KEPT = 'MANDREL_TEST_PLAIN_VALUE';
 // Interpolated so the mock.module ratchet does not count this fixture as a user.
 const MOCK_CALL = 'mock.module';
+
+/** The real shell spawn, as the handoff runs it. */
+const spawnImpl = async (command, cwd) => {
+  const { cmd, args, opts } = verifyInvocation(command, process.env);
+  return (await spawnStreamAsync(cmd, args, { ...opts, cwd })).status;
+};
 
 describe('runScopedVerifyEntry — child environment', () => {
   const saved = {};
@@ -48,7 +56,7 @@ describe('runScopedVerifyEntry — child environment', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it('AC-1: hides every credential-named variable from the command', () => {
+  it('AC-1: hides every credential-named variable from the command', async () => {
     const script = path.join(dir, 'dump-env.cjs');
     const out = path.join(dir, 'env.json');
     fs.writeFileSync(
@@ -56,9 +64,11 @@ describe('runScopedVerifyEntry — child environment', () => {
       'require("fs").writeFileSync(process.argv[2], JSON.stringify(process.env));\n',
     );
 
-    const result = runScopedVerifyEntry(`node "${script}" "${out}"`, {
-      cwd: dir,
-    });
+    const result = await runScopedVerifyEntry(
+      `node "${script}" "${out}"`,
+      { cwd: dir },
+      { spawnImpl },
+    );
 
     assert.equal(result.outcome, 'pass');
     const seen = Object.keys(JSON.parse(fs.readFileSync(out, 'utf8')));
@@ -70,13 +80,17 @@ describe('runScopedVerifyEntry — child environment', () => {
 
   it('AC-2: a pipe and `!` negation still run and report their status', {
     skip: process.platform === 'win32' && 'POSIX shell syntax',
-  }, () => {
-    const pass = runScopedVerifyEntry('echo ok | grep -q ok && ! false', {
-      cwd: dir,
-    });
-    const fail = runScopedVerifyEntry('! echo ok | grep -q ok', {
-      cwd: dir,
-    });
+  }, async () => {
+    const pass = await runScopedVerifyEntry(
+      'echo ok | grep -q ok && ! false',
+      { cwd: dir },
+      { spawnImpl },
+    );
+    const fail = await runScopedVerifyEntry(
+      '! echo ok | grep -q ok',
+      { cwd: dir },
+      { spawnImpl },
+    );
 
     assert.deepEqual([pass.exitCode, pass.outcome], [0, 'pass']);
     assert.deepEqual([fail.exitCode, fail.outcome], [1, 'fail']);
@@ -99,10 +113,10 @@ describe('runScopedVerifyEntry — module-mocks flag', () => {
 
   after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  it('AC-2: spawns a mock.module file with the flag after node and passes', () => {
+  it('AC-2: spawns a mock.module file with the flag after node and passes', async () => {
     const written = 'node --test mocks.test.mjs';
     const spawned = [];
-    const seen = runScopedVerifyEntry(
+    const seen = await runScopedVerifyEntry(
       written,
       { cwd: dir },
       {
@@ -115,7 +129,11 @@ describe('runScopedVerifyEntry — module-mocks flag', () => {
     assert.deepEqual(spawned, [`node ${FLAG} --test mocks.test.mjs`]);
     assert.equal(seen.command, written, 'the evidence key stays as written');
 
-    const real = runScopedVerifyEntry(written, { cwd: dir });
+    const real = await runScopedVerifyEntry(
+      written,
+      { cwd: dir },
+      { spawnImpl },
+    );
     assert.deepEqual([real.exitCode, real.outcome], [0, 'pass']);
   });
 

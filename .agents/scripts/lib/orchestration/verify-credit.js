@@ -27,7 +27,7 @@ import {
   treeFingerprint,
 } from '../validation-evidence.js';
 
-export const FULL_SUITE_SHAPE_WARNING =
+const FULL_SUITE_SHAPE_WARNING =
   'verify[] should be scoped entries plus the single credited full-suite run ' +
   '(deliver-digest.md § 5) — a full-suite command listed in verify[] is ' +
   'reported credited against that run, never respawned.';
@@ -86,7 +86,7 @@ function probeCaptureStamp({
  */
 export function parseVerifyEntry(entry) {
   const text = String(entry ?? '').trim();
-  const tagged = /^(.*?)\s*\(([a-z-]+)\)$/i.exec(text);
+  const tagged = /^(.*?)\s*\(([a-z0-9-]+)\)$/i.exec(text);
   const command = (tagged ? tagged[1] : text).trim().replace(/^`|`$/g, '');
   return { command: command.trim(), tier: tagged ? tagged[2] : null };
 }
@@ -95,7 +95,7 @@ export function parseVerifyEntry(entry) {
  * Deliberately narrow: a false positive credits a scoped command without
  * running it. Any positional argument or narrowing flag means scoped.
  */
-export function isFullSuiteCommand(command) {
+function isFullSuiteCommand(command) {
   const tokens = String(command ?? '')
     .trim()
     .split(/\s+/)
@@ -252,7 +252,7 @@ export function planVerifyExecution(entries, context, deps = {}) {
 
 const MANUAL_ENTRY = /^manual:/i;
 
-const VERIFY_RUN_TIMEOUT_MS = 10 * 60 * 1000;
+export const VERIFY_RUN_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** Any of these makes an entry compound, so its paths are not probed. */
 const COMPOUND_SHELL = /[;|&<>()`]|\$\(/;
@@ -304,7 +304,7 @@ export function normalizeVerifyCommand(entry) {
   return parseVerifyEntry(entry).command.replace(/\s+/g, ' ');
 }
 
-/** `required` must be evidenced; `scoped` (not full-suite) is also run. */
+/** `required` leaves out `manual:` entries; `scoped` also full-suite ones. */
 export function classifyVerifyEntries(entries) {
   const required = [
     ...new Set((entries ?? []).map(normalizeVerifyCommand).filter(Boolean)),
@@ -411,32 +411,45 @@ function scrubCredentialEnv(env) {
   );
 }
 
-/** Output goes to stderr so stdout stays one envelope; null on timeout. */
-function spawnVerifyCommand(command, cwd) {
-  const res = spawnChild(command, [], {
-    cwd,
-    env: scrubCredentialEnv(process.env),
-    shell: true,
-    stdio: ['ignore', 2, 2],
-    timeout: VERIFY_RUN_TIMEOUT_MS,
-  });
-  return Number.isInteger(res.status) ? res.status : null;
+/**
+ * One verify command as a shell spawn for the shell-free streaming runner.
+ *
+ * @param {NodeJS.ProcessEnv} env Scrubbed of credentials here.
+ * @returns {{ cmd: string, args: string[], opts: object }}
+ */
+export function verifyInvocation(
+  command,
+  env,
+  { platform = process.platform } = {},
+) {
+  const opts = { env: scrubCredentialEnv(env) };
+  return platform === 'win32'
+    ? {
+        cmd: env.ComSpec || 'cmd.exe',
+        args: ['/d', '/s', '/c', `"${command}"`],
+        opts: { ...opts, windowsVerbatimArguments: true },
+      }
+    : { cmd: '/bin/sh', args: ['-c', command], opts };
 }
 
-/** Run one scoped entry in `cwd`; a dead test path fails it unspawned. */
-export function runScopedVerifyEntry(command, { cwd }, deps = {}) {
-  const {
-    spawnImpl = spawnVerifyCommand,
-    listVitestImpl = countVitestFiles,
-    globImpl = countGlobFiles,
-  } = deps;
+/**
+ * Run one scoped entry in `cwd`; a dead test path fails it unspawned.
+ *
+ * @param {{ spawnImpl: (command: string, cwd: string) => number|Promise<number>,
+ *   listVitestImpl?: typeof countVitestFiles, globImpl?: typeof countGlobFiles }} deps
+ */
+export async function runScopedVerifyEntry(
+  command,
+  { cwd },
+  { spawnImpl, listVitestImpl = countVitestFiles, globImpl = countGlobFiles },
+) {
   const selection = extractTestPaths(command);
   const count = selection?.runner === 'vitest' ? listVitestImpl : globImpl;
   const deadPaths = (selection?.paths ?? []).filter((p) => count(p, cwd) < 1);
   const exitCode =
     deadPaths.length > 0
       ? null
-      : spawnImpl(withModuleMockFlag(command, cwd), cwd);
+      : await spawnImpl(withModuleMockFlag(command, cwd), cwd);
   return {
     command,
     exitCode,

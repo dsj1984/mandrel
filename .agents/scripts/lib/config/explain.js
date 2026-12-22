@@ -111,10 +111,10 @@ const KEY_MEANINGS = Object.freeze({
     'Cumulative wall-clock budget (seconds) across resumes before the merge wait gives up and blocks.',
   'delivery.codeReview.providers':
     'Ordered provider chain the code-review phase consults.',
+  'delivery.codeReview.maxRounds':
+    'Rounds one held-review CRITICAL may survive before the handoff blocks with review-cap (default 2; below 1 counts as 1).',
   'delivery.routing.roleScopedAgents':
     'Whether delivery spawns boot on role-scoped .claude/agents/<role>.md contexts.',
-  'delivery.routing.ceremonyProfile':
-    'Who authors the Story acceptance verdict: minimal and standard = the inline self-eval, strict = a fresh maker-blind critic.',
   'delivery.routing.closeAndLand':
     'When true, single-story-close lands through merge in one close (opt out with --no-wait-merge).',
   'delivery.feedbackLoop.retroProposals':
@@ -125,8 +125,6 @@ const KEY_MEANINGS = Object.freeze({
     'When true, absent baseline artifacts fail close-validation instead of skipping cleanly.',
   'delivery.refactorStage.enabled':
     'Whether a dedicated refactor stage runs during delivery.',
-  'delivery.acceptanceEval.maxRounds':
-    'Redraft rounds the per-Story acceptance self-eval loop runs before escalating to agent::blocked (default 2; clamped to a hard ceiling that cannot be disabled).',
 
   'qa.featureRoot': 'Root directory holding the QA harness .feature files.',
   'qa.fixturesManifest': 'Path to the QA fixtures manifest.',
@@ -153,10 +151,7 @@ const PREFIX_MEANINGS = Object.freeze([
     'delivery.feedbackLoop',
     'Opt-in toggles for posting to the tracker unasked.',
   ],
-  [
-    'delivery.routing',
-    'Delivery-spawn routing and acceptance-ceremony profile.',
-  ],
+  ['delivery.routing', 'Delivery-spawn routing, landing and session titles.'],
   ['delivery.ci', 'CI-aware delivery namespace (auto-merge, advisory checks).'],
   [
     'planning.navigation',

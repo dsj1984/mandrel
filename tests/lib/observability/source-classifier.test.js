@@ -344,8 +344,8 @@ describe('classifySignalSource — defaults & coercion', () => {
  * Recognition must not depend on how the caller spelled the
  * reference.
  *
- * `node .agents/scripts/acceptance-eval.js --story 4901` classified
- * `framework` while `acceptance-eval.js --story 4901` classified `consumer`,
+ * `node .agents/scripts/story-handoff.js --story 4901` classified
+ * `framework` while `story-handoff.js --story 4901` classified `consumer`,
  * so two signals of otherwise identical shape carried different `source`
  * values and a real framework defect was routed as consumer-actionable and
  * discarded.
@@ -377,7 +377,7 @@ describe('classifySignalSource — a bare framework-script basename is framework
         category: 'Execution Error',
         emitter: {
           tool: 'diagnose-friction',
-          command: 'acceptance-eval.js --story 4901',
+          command: 'story-handoff.js --story 4901',
         },
       }),
       'framework',

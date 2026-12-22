@@ -3,7 +3,7 @@
 /**
  * PreToolUse hook for the role-scoped agents. Reads the hook payload on
  * stdin; exit 0 allows the call, exit 2 denies it with a one-line stderr
- * reason. Reviewer roles (`acceptance-critic`, `auditor`, any unlisted role)
+ * reason. Reviewer roles (`auditor`, `plan-critic`, any unlisted role)
  * may only write under the project's tempRoot (or that of any worktree
  * registered to the project, wherever it lives) and run no Bash mutation
  * class; `story-worker` writes freely

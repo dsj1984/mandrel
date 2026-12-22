@@ -17,6 +17,7 @@ import { isObject } from '../../json-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
 import { groundFindings } from './claim-grounding.js';
 import { clip } from './claude-verdict.js';
+import { ACCEPTANCE_CATEGORY } from './finding-identity.js';
 import { createHostRunner, resolveReviewHost } from './review-host.js';
 
 const VERDICTS = ['confirmed', 'refuted', 'uncertain'];
@@ -69,6 +70,22 @@ const findingName = (f) =>
     ? `"${f.title}" (${f.file}${f.line ? `:${f.line}` : ''})`
     : `"${f.title}"`;
 
+/** What `confirmed` and `refuted` mean for a bug, and for an unmet criterion. */
+function question({ category }, headRef) {
+  if (category === ACCEPTANCE_CATEGORY) {
+    return {
+      decide: `the acceptance criterion in its title is unmet at \`${headRef}\``,
+      shows: 'show the gap (or where the missing part belongs)',
+      wrong: 'the code there shows the criterion is met',
+    };
+  }
+  return {
+    decide: `it is a real bug in the code at \`${headRef}\``,
+    shows: 'show the bug',
+    wrong: 'the code there shows the finding is wrong',
+  };
+}
+
 /**
  * @param {Finding} finding
  * @param {{ baseRef: string, headRef: string }} refs
@@ -81,13 +98,14 @@ function buildVerifierPrompt(finding, { baseRef, headRef }) {
     line: finding.line ?? null,
     claim: finding.claim ?? null,
   };
+  const { decide, shows, wrong } = question(finding, headRef);
   return (
     `A code reviewer raised the finding below against the change \`${baseRef}...${headRef}\`. ` +
-    `Decide whether it is a real bug in the code at \`${headRef}\`.\n\n` +
+    `Decide whether ${decide}.\n\n` +
     `Read code only at \`${headRef}\` (\`git show ${headRef}:<path>\`, ` +
     `\`git grep <pattern> ${headRef}\`, \`git log\`): the working tree may not be at it.\n\n` +
-    'Answer `confirmed` only with the file and line at that ref that show the bug, ' +
-    '`refuted` when the code there shows the finding is wrong, `uncertain` otherwise. ' +
+    `Answer \`confirmed\` only with the file and line at that ref that ${shows}, ` +
+    `\`refuted\` when ${wrong}, \`uncertain\` otherwise. ` +
     'Give the reason in one or two sentences, as JSON: ' +
     '{"verdict":"...","evidence":{"file":"...","line":1,"excerpt":"..."},"reason":"..."}\n\n' +
     `<finding>\n${JSON.stringify(subject, null, 2)}\n</finding>\n`

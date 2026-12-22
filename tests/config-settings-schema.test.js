@@ -1436,15 +1436,21 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
     );
   });
 
-  it('accepts acceptanceEval.maxRounds: 0 (Story #5313)', () => {
+  it('accepts codeReview.maxRounds: 0 and refuses the retired keys', () => {
     assert.equal(
-      validate({ ...REQ, delivery: { acceptanceEval: { maxRounds: 0 } } }),
+      validate({ ...REQ, delivery: { codeReview: { maxRounds: 0 } } }),
       true,
     );
     expectErrors(
-      { ...REQ, delivery: { acceptanceEval: { maxRounds: -1 } } },
+      { ...REQ, delivery: { codeReview: { maxRounds: -1 } } },
       /must be >= 0/,
     );
+    for (const delivery of [
+      { acceptanceEval: { maxRounds: 2 } },
+      { routing: { ceremonyProfile: 'strict' } },
+    ]) {
+      expectErrors({ ...REQ, delivery }, /additional properties/);
+    }
   });
 });
 

@@ -642,12 +642,14 @@ describe('AC-8: the in-flight status row', () => {
     const status = statusOf(story(3, 'delivering', { stage: 'handoff' }));
     assert.deepEqual(status.steps, [
       { name: 'build', state: 'done' },
-      { name: 'check', state: 'done' },
       { name: 'handoff', state: 'current' },
       { name: 'close', state: 'todo' },
       { name: 'merge', state: 'todo' },
     ]);
     assert.equal(status.stage, 'handoff');
+    const older = statusOf(story(3, 'delivering', { stage: 'check' }));
+    assert.deepEqual(older.steps, status.steps, 'the retired check stage');
+    assert.equal(older.stage, 'check');
   });
 
   it('AC-6: renders no stepper before a stage is published', () => {

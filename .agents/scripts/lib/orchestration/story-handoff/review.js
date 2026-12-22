@@ -58,6 +58,7 @@ async function computeHeldReview(ctx, held = probe(ctx)) {
       storyId: ctx.storyId,
       cwd: ctx.cwd,
       config: ctx.config,
+      contract: ctx.contract,
     });
   } catch (err) {
     return {

@@ -25,7 +25,7 @@ const CONFIG_DOC_PATH = path.join(
 const source = readFileSync(WORKFLOW_PATH, 'utf8');
 const configDoc = readFileSync(CONFIG_DOC_PATH, 'utf8');
 
-describe('/mandrel-deliver ceremony documentation (Epic #4131 F1/F4)', () => {
+describe('/mandrel-deliver routing documentation', () => {
   it('never advertises the retired navigability journey suite (Story #5850)', () => {
     assertDocOmits(
       configDoc,
@@ -35,9 +35,6 @@ describe('/mandrel-deliver ceremony documentation (Epic #4131 F1/F4)', () => {
   });
 
   it('documents the two per-Story decisions in /mandrel-deliver', () => {
-    // the derived level feeds REVIEW DEPTH, not the acceptance
-    // verdict owner, which the ceremony profile alone names. The workflow has
-    // to name both mechanisms so a reader does not collapse them into one.
     assertDocMentions(
       source,
       /derived level.*review depth/i,
@@ -45,13 +42,8 @@ describe('/mandrel-deliver ceremony documentation (Epic #4131 F1/F4)', () => {
     );
     assertDocMentions(
       source,
-      /ceremony profile alone/i,
-      '/mandrel-deliver must name the profile as the sole ceremony input',
-    );
-    assertDocMentions(
-      source,
-      /ceremony-routing\.js/,
-      '/mandrel-deliver must name the routing mechanism for the ceremony',
+      /fresh reviewer judges `acceptance\[\]`/i,
+      '/mandrel-deliver must say who judges the acceptance criteria',
     );
   });
 
@@ -64,7 +56,7 @@ describe('/mandrel-deliver ceremony documentation (Epic #4131 F1/F4)', () => {
     assertDocOmits(
       source,
       /risk-routed/i,
-      'ceremony is routed off the derived change level, never a risk verdict',
+      'review depth is routed off the derived change level, never a risk verdict',
     );
   });
 });

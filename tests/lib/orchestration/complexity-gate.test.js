@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { selectSensitivePathClasses } from '../../../.agents/scripts/lib/audit-suite/selector.js';
-import { resolveCeremonyForRisk } from '../../../.agents/scripts/lib/orchestration/ceremony-routing.js';
 import {
   buildComplexitySignals,
   deriveStoryShape,
@@ -339,19 +338,13 @@ describe('deriveStoryShape — sensitivity wins (AC-6)', () => {
     // The same taxonomy at both read points: the predicted footprint derives
     // `high` exactly as the landed diff would, and review depth turns a high
     // level into a deep review — sensitivity overrides the lite default end to
-    // end. The acceptance verdict owner is NOT part of that
-    // escalation; it follows the ceremony profile alone.
+    // end.
     const { level } = deriveChangeLevel({
       changedFiles: ['src/auth/banner.js'],
       injectedRules: RULES,
     });
     assert.equal(level, 'high');
     assert.equal(resolveDepth({ derivedLevel: level }), 'deep');
-    assert.equal(resolveCeremonyForRisk({}).verdictOwner, 'inline-self-eval');
-    assert.equal(
-      resolveCeremonyForRisk({ ceremonyProfile: 'strict' }).verdictOwner,
-      'fresh-critic',
-    );
   });
 
   test('an unreadable sensitive-path manifest never buys lite', () => {

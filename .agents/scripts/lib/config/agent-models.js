@@ -13,7 +13,6 @@ import { getDeliveryRouting } from './delivery-routing.js';
 /** The role-scoped agents `.agents/agents/` ships — the `agentModels` keys. */
 export const ROLE_AGENT_NAMES = Object.freeze([
   'story-worker',
-  'acceptance-critic',
   'plan-critic',
   'auditor',
   'comment-classifier',

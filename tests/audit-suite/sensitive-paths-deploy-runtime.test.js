@@ -63,7 +63,7 @@ describe('sensitivePaths ships a deployment class (#5069)', () => {
     const cls = SHIPPED.sensitivePaths?.['deploy-runtime'];
     assert.ok(
       cls,
-      'sensitivePaths must register deploy-runtime — without it every CI, IaC, and entrypoint change derives low and routes to an inline self-eval',
+      'sensitivePaths must register deploy-runtime — without it every CI, IaC, and entrypoint change derives low and never buys a deep review',
     );
     assert.ok(Array.isArray(cls.filePatterns) && cls.filePatterns.length > 0);
   });

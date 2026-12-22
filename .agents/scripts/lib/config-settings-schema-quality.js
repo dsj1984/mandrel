@@ -5,6 +5,7 @@
 
 import { GATES_SCHEMA } from './config/gates/index.js';
 import { DEFAULT_REVIEW_PROVIDERS } from './config/review-chain-default.js';
+import { REVIEW_MAX_ROUNDS_DEFAULT } from './config/review-rounds.js';
 import { STANDALONE_RATCHET_KEYS } from './standalone-ratchets.js';
 
 const AUTO_REFRESH_SCHEMA = {
@@ -67,7 +68,7 @@ export const QUALITY_SCHEMA = {
 export const CODE_REVIEW_SCHEMA = {
   type: 'object',
   description:
-    'Review-provider chain and on-branch remediation threshold for the /mandrel-deliver code-review ceremony.',
+    'Review-provider chain, round cap and on-branch remediation threshold for the held Story-scope code review, which also judges `acceptance[]`.',
   properties: {
     // An adapter whose probe fails (e.g. codex without the Codex CLI)
     // hard-fails at construction — no silent fallback to native.
@@ -182,6 +183,13 @@ export const CODE_REVIEW_SCHEMA = {
       default: 80000,
       description:
         'The `code-review` provider reviews a diff larger than this many characters in file-aligned chunks of at most this size (the callers block, guidance, slice note and manifest come out of each chunk). Lower it when one call times out; at most 6 chunks are reviewed.',
+    },
+    maxRounds: {
+      type: 'integer',
+      minimum: 0,
+      default: REVIEW_MAX_ROUNDS_DEFAULT,
+      description:
+        'The held-review cap (below 1 counts as 1): story-handoff blocks with `review-cap` when one CRITICAL, an unmet acceptance criterion included, survives this many review rounds (a re-raise counts only when a verifier confirmed it, or none ran), after twice this many stalled rounds (an earlier open CRITICAL still there), or after four times this many CRITICAL rounds of any kind.',
     },
     onNoVerdict: {
       type: 'string',

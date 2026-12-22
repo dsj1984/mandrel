@@ -3,12 +3,6 @@
   "kernelVersion": "1.0.0",
   "rows": [
     {
-      "path": ".agents/scripts/acceptance-eval.js",
-      "lines": 99.7,
-      "branches": 88.28,
-      "functions": 95.65
-    },
-    {
       "path": ".agents/scripts/apply-quality-bootstrap.js",
       "lines": 85.71,
       "branches": 100,
@@ -55,12 +49,6 @@
       "lines": 96.28,
       "branches": 84.39,
       "functions": 96.3
-    },
-    {
-      "path": ".agents/scripts/ceremony-derive.js",
-      "lines": 97.5,
-      "branches": 92.86,
-      "functions": 75
     },
     {
       "path": ".agents/scripts/check-arch-cycles.js",
@@ -1389,12 +1377,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/config/acceptance-eval.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/config/agent-models.js",
       "lines": 100,
       "branches": 96.67,
@@ -2331,12 +2313,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/acceptance-eval-decision.js",
-      "lines": 99.61,
-      "branches": 79.49,
-      "functions": 88.89
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/auto-merge-cwd.js",
       "lines": 100,
       "branches": 100,
@@ -2370,12 +2346,6 @@
       "path": ".agents/scripts/lib/orchestration/cancelled-run-discount.js",
       "lines": 100,
       "branches": 96.77,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/ceremony-routing.js",
-      "lines": 100,
-      "branches": 100,
       "functions": 100
     },
     {

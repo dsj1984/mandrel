@@ -98,7 +98,7 @@ const NO_VERDICT_FIXES = [
     /recorded reviewer/,
     'fix the recorded reviewer’s CLI, or delete the Story’s review selection record to re-select',
   ],
-  [/skipped/, 'install the `claude` or `codex` CLI'],
+  [/skipped|not found on PATH/, 'install the `claude` or `codex` CLI'],
   [/remote-base-ref-unresolved/, 'fetch the base ref'],
 ];
 

@@ -1,6 +1,6 @@
 /**
  * Review-depth authority. The change level is derived from the changed files
- * (a fact, not a planner's claim), so it is safe to reduce ceremony on. Both
+ * (a fact, not a planner's claim), so it is safe to reduce review on. Both
  * functions are total; any failure degrades toward `standard`, never `light`.
  *
  * @typedef {'light'|'standard'|'deep'} ReviewDepth

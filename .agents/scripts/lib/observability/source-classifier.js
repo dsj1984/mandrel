@@ -19,7 +19,6 @@ const FRAMEWORK_PREFIXES = Object.freeze([
  * @type {readonly string[]}
  */
 const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
-  'acceptance-eval.js',
   'agents-bootstrap-github.js',
   'apply-quality-bootstrap.js',
   'audit-baselines.js',
@@ -40,7 +39,6 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'check-test-temp-hygiene.js',
   'check-test-weakening.js',
   'check-windows-git-perf.js',
-  'ceremony-derive.js',
   'clean-temp.js',
   'comment-audit.js',
   'clean-worktrees.js',

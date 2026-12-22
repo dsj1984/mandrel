@@ -18,6 +18,7 @@ import {
   resolveNoVerdictHalt,
 } from '../../review-providers/degraded-gates.js';
 import { runStoryReviewCore } from '../../story-close/phases/review-core.js';
+import { judgingAcceptance } from '../../story-contract.js';
 import { postStructuredComment } from '../../ticketing/state.js';
 import {
   buildOutcomeTally,
@@ -127,6 +128,8 @@ function unparseablePrOutcome({ prUrl, storyId, config }) {
 
 /**
  * Run the review against `headRef`; `deferPost` holds the report unposted.
+ * `contract` is the caller's read of the Story body, `null` for an unreadable
+ * one; absent, the body is read through `provider`.
  *
  * @returns {Promise<{ outcome: object }|{ result: object }>} a final
  *   `outcome` (unresolvable base), or the `result` to settle.
@@ -143,6 +146,7 @@ export async function computeStoryScopeReview({
   gitSpawnFn,
   progress,
   config,
+  contract,
 }) {
   const base = resolveSharedBaseRef({ baseBranch, cwd, gitSpawnFn });
   if (!base.resolved) {
@@ -172,9 +176,11 @@ export async function computeStoryScopeReview({
     provider,
     progress,
     progressTag: 'REVIEW',
-    runCodeReviewFn: deferPost
-      ? (opts) => runCodeReviewFn({ ...opts, deferPost: true })
-      : runCodeReviewFn,
+    runCodeReviewFn: judgingAcceptance(runCodeReviewFn, {
+      contract,
+      deferPost,
+      progress,
+    }),
     gitSpawnFn,
   });
   return { result };

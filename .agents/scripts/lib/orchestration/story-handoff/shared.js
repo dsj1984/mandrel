@@ -97,7 +97,7 @@ export function headSha(ctx) {
  * @param {Record<string, string|undefined>} [env] defaults to `ctx.env`.
  * @returns {Record<string, string|undefined>}
  */
-function worktreeEnv(ctx, env) {
+export function worktreeEnv(ctx, env) {
   return {
     ...(env ?? ctx.env),
     AP_AGENTRC_CWD: ctx.cwd,

@@ -15,6 +15,8 @@ const HANDOFF_TOOL = 'story-handoff';
 const HANDOFF_CAUSES = Object.freeze(
   new Set([
     'precheck',
+    'story-body',
+    'app-check',
     'merge-driver-unregistered',
     'base-branch-unconfirmed',
     'base-merge-conflict',
@@ -27,6 +29,7 @@ const HANDOFF_CAUSES = Object.freeze(
     'quality-preview',
     'crap-floor',
     'ratchet',
+    'verify',
     'lock-wait-expired',
     'host-admission',
     'suite-timeout',

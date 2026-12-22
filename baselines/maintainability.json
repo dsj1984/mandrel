@@ -3,10 +3,6 @@
   "kernelVersion": "0.1.0",
   "rows": [
     {
-      "path": ".agents/scripts/acceptance-eval.js",
-      "mi": 96.528
-    },
-    {
       "path": ".agents/scripts/agents-bootstrap-github.js",
       "mi": 87.216
     },
@@ -41,10 +37,6 @@
     {
       "path": ".agents/scripts/bootstrap.js",
       "mi": 91.728
-    },
-    {
-      "path": ".agents/scripts/ceremony-derive.js",
-      "mi": 92.406
     },
     {
       "path": ".agents/scripts/check-arch-cycles.js",
@@ -939,10 +931,6 @@
       "mi": 171
     },
     {
-      "path": ".agents/scripts/lib/config/acceptance-eval.js",
-      "mi": 125.295
-    },
-    {
       "path": ".agents/scripts/lib/config/agent-models.js",
       "mi": 106.136
     },
@@ -1539,10 +1527,6 @@
       "mi": 107.983
     },
     {
-      "path": ".agents/scripts/lib/orchestration/acceptance-eval-decision.js",
-      "mi": 100.945
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/auto-merge-cwd.js",
       "mi": 97.315
     },
@@ -1565,10 +1549,6 @@
     {
       "path": ".agents/scripts/lib/orchestration/cancelled-run-discount.js",
       "mi": 103.438
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/ceremony-routing.js",
-      "mi": 111.764
     },
     {
       "path": ".agents/scripts/lib/orchestration/change-set.js",
@@ -2180,7 +2160,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/code-review.js",
-      "mi": 95.428
+      "mi": 94.241
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
@@ -3132,7 +3112,7 @@
     },
     {
       "path": ".agents/scripts/story-handoff.js",
-      "mi": 99.637
+      "mi": 98.616
     },
     {
       "path": ".agents/scripts/story-outcomes-report.js",
