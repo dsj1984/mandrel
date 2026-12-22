@@ -190,6 +190,9 @@ function defaultGitUtilsMock({ pushImpl, worktrees = [] } = {}) {
         if (args[0] === 'worktree' && args[1] === 'list') {
           return { status: 0, stdout: porcelainOf(worktrees), stderr: '' };
         }
+        // The same "ref absent", in `ls-remote --exit-code`'s own exit code.
+        if (args[0] === 'ls-remote')
+          return { status: 2, stdout: '', stderr: '' };
         return args[0] === 'rev-parse' && `${args.at(-1)}`.startsWith('origin/')
           ? { status: 0, stdout: 'deadbeefdeadbeef\n', stderr: '' }
           : { status: 1, stdout: '', stderr: '' };
@@ -562,6 +565,7 @@ describe('ensurePullRequestWith — duplicate empty PR guards (Story #4873)', ()
       storyBranch: 'story-4873',
       baseBranch: 'main',
       gh,
+      gitSpawnFn: (_cwd, cmd) => ({ status: cmd === 'ls-remote' ? 2 : 1 }),
     });
     assert.deepEqual(outcome, {
       url: 'https://github.com/owner/repo/pull/77',
@@ -2897,9 +2901,17 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
         namedExports: {
           ...defaultGitUtilsMock().namedExports,
           gitSpawn: (_cwd, ...args) => {
-            if (args[0] === 'show-ref') return { status: localRef ? 0 : 1 };
+            if (args[0] === 'show-ref')
+              return localRef
+                ? { status: 0, stdout: 'new-tip refs/heads/story-4866\n' }
+                : { status: 1 };
+            if (args[0] === 'rev-parse') return { status: 0, stdout: 'ok' };
+            // The merged head never held the surviving tip.
+            if (args[0] === 'merge-base') return { status: 1 };
             if (args[0] === 'ls-remote')
-              return { status: remoteBranch ? 0 : 2 };
+              return remoteBranch
+                ? { status: 0, stdout: 'new-tip\trefs/heads/story-4866\n' }
+                : { status: 2 };
             if (args[0] === 'fetch')
               return { status: 0, stdout: '', stderr: '' };
             return defaultGitUtilsMock().namedExports.gitSpawn(_cwd, ...args);
@@ -2951,6 +2963,9 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
                 { url: 'https://github.com/owner/repo/pull/11', state: 'OPEN' },
               ];
         }
+        if (args[1] === 'create') {
+          return 'https://github.com/owner/repo/pull/11\n';
+        }
         if (args[1] === 'merge') return 'ok';
         throw new Error(`unexpected gh: ${args.join(' ')}`);
       });
@@ -2977,9 +2992,8 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
         injectedGh: gh,
         injectedRunCodeReview: noopReview(),
       });
-      if (!localRef && !remoteBranch) {
-        assert.equal(result.prNumber, 11, 'the OPEN PR is the one waited on');
-      }
+      assert.equal(result.prNumber, 11, 'the new PR is the one waited on');
+      assert.equal(terminal.pr.number, 11);
       assert.equal(terminal.status, 'pending', 'never landed off the old PR');
       assert.ok(order.includes('ensure'), 'the worktree is restored as usual');
       assert.ok(order.includes(`push @ ${wtPath}`), 'the new work is pushed');
@@ -3496,6 +3510,8 @@ describe('runSingleStoryClose — pipeline endings past the PR phase', () => {
     const gh = makeFakeGh((args) => {
       ghCalls.push(args.slice());
       if (args[1] === 'list') {
+        // It merges between close's landed probe and its PR phase.
+        if (ghCalls.length === 1) return [];
         return [
           {
             url: 'https://github.com/owner/repo/pull/88',
@@ -3535,8 +3551,6 @@ describe('runSingleStoryClose — pipeline endings past the PR phase', () => {
     });
 
     assert.equal(reviewRan, false, 'an already-merged PR is never reviewed');
-    // The landed probe cannot read the branch tip here, so it
-    // declines; the PR phase's own probe then reports the merge.
     assert.equal(
       ghCalls.length,
       2,

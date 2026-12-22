@@ -24,7 +24,6 @@ import { emitTerseResult } from './lib/observability/terse-result.js';
 import { probeCloseArtifacts } from './lib/orchestration/deliver-recover.js';
 import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
 import { closeArmedPr } from './lib/orchestration/single-story-close/phases/auto-merge.js';
-import { parsePrNumber } from './lib/orchestration/single-story-close/phases/code-review.js';
 import { runConfirmMergePhase as defaultRunConfirmMergePhase } from './lib/orchestration/single-story-close/phases/confirm-merge.js';
 import { resolveMergeWaitConfig } from './lib/orchestration/single-story-close/phases/merge-wait-decision.js';
 import { assertNoRetiredFlags } from './lib/orchestration/single-story-close/phases/options.js';
@@ -38,6 +37,7 @@ import {
   NEXT_COMMANDS,
   terminalFromWaitOutcome,
 } from './lib/orchestration/story-deliver-terminal.js';
+import { resolveStoryHeadPr } from './lib/orchestration/story-head-pr.js';
 import { publishDeliveryStage } from './lib/orchestration/story-stage-publish.js';
 import { PROJECT_ROOT } from './lib/project-root.js';
 import { createProvider } from './lib/provider-factory.js';
@@ -103,20 +103,31 @@ function parseConfirmMergeArgv(fullArgv) {
 }
 
 /**
- * `--state all` because a merged PR is no longer open.
+ * The PR a confirm should read: the open one, the one that landed the current
+ * branch tip, or a closed one. An older delivery's merged PR is never it.
  *
- * @param {{ storyBranch: string, gh: object }} args
+ * @param {{ storyBranch: string, gh: object, cwd: string, gitSpawnFn?: Function }} args
  */
-export async function resolvePrNumber({ storyBranch, gh }) {
+export async function resolvePrNumber({ storyBranch, gh, cwd, gitSpawnFn }) {
   try {
-    const rows = await gh.pr.list(
-      ['--head', storyBranch, '--state', 'all'],
-      ['number', 'url'],
+    const head = await resolveStoryHeadPr({
+      gh,
+      storyBranch,
+      cwd,
+      gitSpawnFn,
+      fields: ['number'],
+    });
+    if (head.kind !== 'superseded' && head.kind !== 'unknown') {
+      return head.number ?? null;
+    }
+    const why =
+      head.detail === undefined
+        ? `${storyBranch} has commits it does not contain`
+        : `could not read ${head.detail}`;
+    Logger.warn(
+      `[single-story-confirm-merge] ⚠️ PR #${head.number} is MERGED but not taken as this Story's landing: ${why}. Pass --pr ${head.number} to confirm it anyway.`,
     );
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const row = rows[0];
-    if (Number.isInteger(row?.number) && row.number > 0) return row.number;
-    return parsePrNumber(String(row?.url ?? ''));
+    return head.closed?.number ?? null;
   } catch (err) {
     Logger.warn(
       `[single-story-confirm-merge] ⚠️ \`gh pr list\` probe failed: ${err?.message ?? err}`,
@@ -235,10 +246,10 @@ function buildConfirmTerminal({
   });
 }
 
-async function resolveConfirmPrNumber({ pr, storyBranch, gh }) {
+async function resolveConfirmPrNumber({ pr, ...head }) {
   let prNumber = Number.parseInt(String(pr ?? ''), 10);
   if (!Number.isInteger(prNumber) || prNumber <= 0) {
-    prNumber = await resolvePrNumber({ storyBranch, gh });
+    prNumber = await resolvePrNumber(head);
   }
   return Number.isInteger(prNumber) && prNumber > 0 ? prNumber : null;
 }
@@ -250,7 +261,7 @@ function elapsedSeconds(ctx) {
 async function confirmWithoutPr(ctx) {
   progress(
     'CONFIRM',
-    `⚠️ No PR found for ${ctx.storyBranch}; cannot confirm merge. Story stays at agent::closing.`,
+    `⚠️ No PR to confirm for ${ctx.storyBranch}; cannot confirm merge. Story stays at agent::closing.`,
   );
   const noPr = {
     storyId: ctx.storyId,
@@ -405,6 +416,7 @@ export async function runConfirmMerge({
   injectedGh,
   injectedNotify,
   injectedReadPrMergeState,
+  injectedGitSpawn,
   runConfirmMergePhaseFn = defaultRunConfirmMergePhase,
   resolveWorktreeFn = resolveStoryWorktree,
   readCloseEnvelopeFn = probeCloseArtifacts,
@@ -439,6 +451,8 @@ export async function runConfirmMerge({
     pr,
     storyBranch,
     gh: ctx.gh,
+    cwd: resolvedCwd,
+    gitSpawnFn: injectedGitSpawn,
   });
   await publishDeliveryStage({
     provider: ctx.provider,

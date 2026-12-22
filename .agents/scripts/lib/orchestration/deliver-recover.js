@@ -34,6 +34,7 @@ import {
   manualArmCommand,
 } from './single-story-close/phases/auto-merge.js';
 import { NEXT_COMMANDS } from './story-deliver-terminal.js';
+import { resolveStoryHeadPr } from './story-head-pr.js';
 import { STATE_LABELS } from './ticketing.js';
 
 /**
@@ -123,30 +124,42 @@ async function probePrQueue({ pr, nodeId, gh, readMergeQueueStateFn }) {
 }
 
 /**
- * `--state all`: the merged-but-label-stale strand needs the merged PR.
+ * The row the verdict should read. An `unknown` merged PR still counts:
+ * confirm-merge re-checks it before writing.
+ */
+function rowForVerdict(head) {
+  return head.kind === 'superseded' ? head.closed?.row : head.row;
+}
+
+/**
+ * `superseded` names a merged PR from an earlier delivery, set aside because
+ * the branch tip moved past it; with no other PR it is the only key.
  */
 export async function probePr({
   storyBranch,
+  cwd = process.cwd(),
+  gitSpawnFn,
   gh = defaultGh,
   readMergeQueueStateFn = defaultReadMergeQueueState,
 }) {
   try {
-    const rows = await gh.pr.list(
-      ['--head', storyBranch, '--state', 'all'],
-      [
+    const head = await resolveStoryHeadPr({
+      gh,
+      storyBranch,
+      cwd,
+      gitSpawnFn,
+      fields: [
         'number',
-        'url',
-        'state',
-        'mergedAt',
         'statusCheckRollup',
         'mergeStateStatus',
         'autoMergeRequest',
-        'headRefOid',
         'id',
       ],
-    );
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const row = rows[0];
+    });
+    const superseded =
+      head.kind === 'superseded' ? { superseded: { number: head.number } } : {};
+    const row = rowForVerdict(head);
+    if (!row) return head.kind === 'superseded' ? superseded : null;
     const pr = {
       number: Number(row?.number) || null,
       url: row?.url ?? null,
@@ -158,6 +171,7 @@ export async function probePr({
       headSha: row?.headRefOid ?? null,
     };
     return {
+      ...superseded,
       ...pr,
       ...(await probePrQueue({
         pr,
@@ -420,6 +434,23 @@ function gateLogAgeEvidence(closeArtifacts) {
   return `${Math.round(ageMs / 1000)}s`;
 }
 
+function supersededEvidence(pr) {
+  if (!pr?.superseded) return [];
+  return [
+    `supersededPr=#${pr.superseded.number} MERGED (the branch tip moved past its head)`,
+  ];
+}
+
+/** The earlier delivery's terminal envelope says nothing about this one. */
+function currentArtifacts(closeArtifacts, pr) {
+  const stale =
+    pr?.superseded &&
+    closeArtifacts?.envelope?.pr?.number === pr.superseded.number;
+  return stale
+    ? { ...closeArtifacts, envelope: null, envelopeMtimeMs: null }
+    : closeArtifacts;
+}
+
 function buildEvidence({ ticket, branch, pr, closeArtifacts }) {
   return [
     `label=${ticket?.stateLabel ?? 'none'}`,
@@ -434,6 +465,7 @@ function buildEvidence({ ticket, branch, pr, closeArtifacts }) {
     `lease=${ticket?.lease ?? 'unclaimed'}`,
     `closeEnvelope=${closeArtifacts?.envelope ? closeArtifacts.envelope.status : 'none'}`,
     `gateLogAge=${gateLogAgeEvidence(closeArtifacts)}`,
+    ...supersededEvidence(pr),
   ];
 }
 
@@ -454,8 +486,9 @@ export function decideRecovery({
   ticket,
   branch,
   pr,
-  closeArtifacts,
+  closeArtifacts: artifactsOnDisk,
 }) {
+  const closeArtifacts = currentArtifacts(artifactsOnDisk, pr);
   const evidence = buildEvidence({ ticket, branch, pr, closeArtifacts });
 
   const label = ticket?.stateLabel;
@@ -683,7 +716,7 @@ async function probeAndDecide({
     );
   }
   const branch = probeBranch({ cwd, storyBranch, gitSpawnFn });
-  const pr = await probePr({ storyBranch, gh });
+  const pr = await probePr({ storyBranch, cwd, gitSpawnFn, gh });
   const closeArtifacts = probeCloseArtifacts({
     storyId,
     config,

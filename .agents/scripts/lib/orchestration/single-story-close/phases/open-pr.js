@@ -18,6 +18,7 @@ function pullRequestArgs(ctx, deps) {
     baseBranch,
     config: deps.config,
     gh: deps.gh,
+    gitSpawnFn: deps.git.gitSpawn,
     progress,
     coverageDeferred: prePush.coverageDeferred,
   };
@@ -37,6 +38,12 @@ function pushPhase(ctx, deps) {
   }).outcome;
 }
 
+/** Landed between invocations: skip review and arm; confirm observes it. */
+function mergedOutcome(ctx, fields) {
+  discardHeldReview(ctx.heldReview, 'PR already merged', progress);
+  return { ...fields, alreadyMerged: true, reviewSkipped: true };
+}
+
 export async function openAndReviewPr(ctx, deps) {
   const { options, storyId, storyBranch, baseBranch } = ctx;
   const { cwd } = options;
@@ -48,16 +55,8 @@ export async function openAndReviewPr(ctx, deps) {
   );
   const prNumber = parsePrNumber(prUrl);
   ctx.recordPrNumber(prNumber);
-  // Already merged (landed between invocations): skip review and arm; confirm observes it.
   if (alreadyMerged) {
-    discardHeldReview(ctx.heldReview, 'PR already merged', progress);
-    return {
-      prUrl,
-      prNumber,
-      alreadyMerged: true,
-      pushOutcome,
-      reviewSkipped: true,
-    };
+    return mergedOutcome(ctx, { prUrl, prNumber, pushOutcome });
   }
   const reviewOutcome = await reviewAfterPrOpen({
     held: ctx.heldReview,
