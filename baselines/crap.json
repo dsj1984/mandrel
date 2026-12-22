@@ -3456,6 +3456,9 @@
       "<anon probeOrderFor/order.filter(cli)#0>": 1,
       "probeOrderFor": 4
     },
+    ".agents/scripts/lib/config/review-rounds.js": {
+      "getReviewCap": 3
+    },
     ".agents/scripts/lib/config/runners.js": {
       "getRunners": 1,
       "withDefaults": 2
@@ -5637,6 +5640,7 @@
       "<anon depthFields(firstPass,depth)#0>": 2,
       "<anon earlierSection/map(e)#0>": 2,
       "<anon earlierSection/outcomes.map(o)#0>": 1,
+      "<anon executeReviewPipeline/review()#0>": 1,
       "<anon instanceFilesChanged/map(i)#0>": 1.0013717421124828,
       "<anon isFirstPass(history)#0>": 1,
       "<anon resolveCriticalByProvider/findings.some(f)#0>": 1,
@@ -7064,6 +7068,24 @@
       "resolveOwnedRules": 4.25,
       "withoutOwnedLocations": 2.0078125
     },
+    ".agents/scripts/lib/orchestration/review-providers/acceptance-check.js": {
+      "<anon answersOf(settled)#0>": 2,
+      "<anon buildPrompt/criteria.map(criterion,index)#0>": 1,
+      "<anon checkAcceptance/call()#0>": 1,
+      "<anon degradation(kind,reason)#0>": 1,
+      "<anon notChecked(kind,reason)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0/answers.filter(a)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0/own.find(a)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0/own.some(a)#0>": 1,
+      "<anon settle/criteria.forEach(criterion,index)#0>": 3,
+      "<anon unmetFinding(criterion,reason)#0>": 2,
+      "<anon waiverNote/waivers.map(w)#0>": 1,
+      "buildPrompt": 1,
+      "checkAcceptance": 8.00092859941092,
+      "reviewWithAcceptance": 1,
+      "settle": 3,
+      "waiverNote": 2
+    },
     ".agents/scripts/lib/orchestration/review-providers/callers-context.js": {
       "<anon buildCallersContext/extracted.dropped.map(symbol)#0>": 1,
       "<anon callerGrepArgs/files.map(file)#0>": 1,
@@ -7121,6 +7143,7 @@
       "<anon merge/findings.map(f,i)#0>": 2,
       "<anon merge/results.forEach(r,n)#0>": 5,
       "<anon merge/targets.map(i)#0>": 1,
+      "<anon sweepable(f)#0>": 2,
       "<anon sweepClasses/chunks.map(chunk,n)#0/()#0>": 2,
       "<anon sweepClasses/chunks.map(chunk,n)#0>": 1,
       "<anon sweepClasses/diff.chunks.filter(c)#0>": 1,
@@ -7266,6 +7289,7 @@
       "buildVerifierPrompt": 1,
       "evidenceExists": 5.059259259259259,
       "parseVerifierResult": 7,
+      "question": 2,
       "recheckCriticals": 3,
       "runPooled": 1,
       "runPooled/worker": 2,
@@ -7311,6 +7335,7 @@
     },
     ".agents/scripts/lib/orchestration/review-providers/finding-identity.js": {
       "<anon findingId(finding)#0>": 1,
+      "<anon titleKey(category,title)#0>": 2,
       "contentId": 4,
       "findingInstances": 5,
       "normalizeTitle": 1
@@ -7702,7 +7727,9 @@
       "teeLockLines": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/code-review.js": {
+      "<anon haltFieldsOf(halt)#0>": 1,
       "<anon onNoVerdictOf(config)#0>": 1,
+      "<anon prNumberDegradation(prUrl)#0>": 1,
       "<anon settleStoryScopeReview/info(m)#0>": 1,
       "<anon settleStoryScopeReview/warn(m)#0>": 1,
       "buildStoryReviewCrossRefBody": 1,
@@ -7710,7 +7737,8 @@
       "haltCauseOf": 2,
       "postStoryReviewCrossRef": 4,
       "runStoryScopeReview": 2,
-      "settleStoryScopeReview": 4
+      "settleStoryScopeReview": 4,
+      "unparseablePrOutcome": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js": {
       "<anon baseRequiresQueue/then(queue)#0>": 1,
@@ -8332,6 +8360,13 @@
       "shrinkCyclomaticRows": 3,
       "skip": 1
     },
+    ".agents/scripts/lib/orchestration/story-contract.js": {
+      "<anon judgingAcceptance/(opts)#0>": 3,
+      "judgingAcceptance": 1,
+      "matchWaiver": 3,
+      "readStoryContract": 3,
+      "readVerifyWaivers": 4
+    },
     ".agents/scripts/lib/orchestration/story-deliver-terminal-schema.js": {
       "<anon validateTerminalEnvelope/map(e)#0>": 2,
       "getValidator": 3,
@@ -8412,6 +8447,8 @@
       "<anon beforeRun/guarded(ctx)#0>": 2,
       "<anon buildEnvelope/steps.find(s)#0>": 1,
       "<anon buildEnvelope/steps.map(step)#0>": 1,
+      "<anon contractEnvelope(appCheck,verifyWaivers)#0>": 3,
+      "<anon precheck/provider()#0>": 1,
       "<anon recordRun/warn(m)#0>": 1,
       "<anon reportAllFindings/flatMap(s)#0>": 1,
       "<anon reportAllFindings/steps.filter(s)#0>": 1,
@@ -8425,6 +8462,7 @@
       "<anon timed/results.map(r)#0>": 1,
       "beforeRun": 1,
       "blockOnStop": 1,
+      "branchPrecheck": 5,
       "buildEnvelope": 2,
       "envelopeStep": 2,
       "precheck": 5,
@@ -8441,6 +8479,14 @@
       "stopEnvelope": 4,
       "surfaceCoordination": 1,
       "timed": 1
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/app-check.js": {
+      "<anon appCheckStop/readFiles()#0>": 1,
+      "appCheckStop": 3,
+      "parseAppCheck": 1,
+      "problemWith": 6,
+      "reasonFor": 4,
+      "resolveAppCheck": 2
     },
     ".agents/scripts/lib/orchestration/story-handoff/base-merge.js": {
       "mergedDetail": 2,
@@ -8683,6 +8729,16 @@
       "runLogged": 1,
       "stageView": 1,
       "worktreeEnv": 1
+    },
+    ".agents/scripts/lib/orchestration/story-handoff/verify.js": {
+      "<anon runEntry/spawnImpl(line,cwd)#0>": 1,
+      "<anon stepVerify/commands.every(c)#0>": 1,
+      "<anon stepVerify/ctx.verifyWaivers.map(w)#0>": 1,
+      "<anon stepVerify/findings.map(f)#0>": 1,
+      "<anon stepVerify/scoped.filter(command)#0>": 1,
+      "findingOf": 3,
+      "runEntry": 1,
+      "stepVerify": 6
     },
     ".agents/scripts/lib/orchestration/story-head-pr.js": {
       "<anon rowState(row)#0>": 5,
@@ -8937,6 +8993,7 @@
       "runScopedVerifyEntry": 4,
       "scrubCredentialEnv": 1,
       "usesModuleMocks": 2,
+      "verifyInvocation": 3,
       "withModuleMockFlag": 4
     },
     ".agents/scripts/lib/orchestration/worktree-dirty.js": {
@@ -10777,6 +10834,7 @@
     ".agents/scripts/story-review-compute.js": {
       "<anon computeStoryReviewDeposit/()#0>": 1,
       "<anon computeStoryReviewDeposit/()#1>": 1,
+      "<anon computeStoryReviewDeposit/provider()#0>": 1,
       "<anon runStoryReviewComputeCli/(tag,msg)#0>": 1.0015721886123234,
       "computeStoryReviewDeposit": 5.001202103681442,
       "formatTally": 1,
@@ -11549,6 +11607,10 @@
       "<anon selectStepsInRange/sort(a,b)#0>": 1,
       "runMigrations": 2,
       "selectStepsInRange": 1
+    },
+    "lib/migrations/steps/2.148.0-retire-acceptance-self-eval.js": {
+      "moveMaxRounds": 3,
+      "strippedLines": 4
     },
     "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js": {
       "<anon resolveFeatureFiles/CANONICAL_FEATURE_ROOTS.flatMap(root)#0>": 1,

@@ -1557,6 +1557,12 @@
       "functions": 0
     },
     {
+      "path": ".agents/scripts/lib/config/review-rounds.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/config/runners.js",
       "lines": 100,
       "branches": 100,
@@ -3033,6 +3039,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/acceptance-check.js",
+      "lines": 99.45,
+      "branches": 96.15,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/callers-context.js",
       "lines": 100,
       "branches": 95,
@@ -3531,6 +3543,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-contract.js",
+      "lines": 100,
+      "branches": 92.68,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-deliver-terminal-schema.js",
       "lines": 98.15,
       "branches": 85,
@@ -3552,6 +3570,12 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff.js",
       "lines": 99.4,
       "branches": 92.99,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/app-check.js",
+      "lines": 100,
+      "branches": 96.97,
       "functions": 100
     },
     {
@@ -3654,6 +3678,12 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff/shared.js",
       "lines": 100,
       "branches": 86.96,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/verify.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -5070,6 +5100,12 @@
       "path": "lib/migrations/steps/2.136.0-retire-code-review-autofix-severity.js",
       "lines": 100,
       "branches": 100,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/2.148.0-retire-acceptance-self-eval.js",
+      "lines": 100,
+      "branches": 91.67,
       "functions": 100
     },
     {
