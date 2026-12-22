@@ -136,7 +136,7 @@
     },
     {
       "path": ".agents/scripts/deliver-run.js",
-      "mi": 98.019
+      "mi": 97.227
     },
     {
       "path": ".agents/scripts/diagnose-friction.js",
@@ -1640,7 +1640,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/complexity-gate.js",
-      "mi": 105.533
+      "mi": 104.762
     },
     {
       "path": ".agents/scripts/lib/orchestration/deliver-recover.js",
@@ -2000,11 +2000,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/resolve-stories.js",
-      "mi": 103.8
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/resume-effort.js",
-      "mi": 109.253
+      "mi": 104.544
     },
     {
       "path": ".agents/scripts/lib/orchestration/retro-proposals.js",
@@ -2244,7 +2240,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/options.js",
-      "mi": 104.028
+      "mi": 102.9
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/post-land.js",

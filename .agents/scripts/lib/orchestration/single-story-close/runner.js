@@ -7,7 +7,6 @@ import { surfaceInbox } from '../../coordination/lifecycle.js';
 import { getStoryBranch, gitSpawn, gitSync } from '../../git-utils.js';
 import { Logger } from '../../Logger.js';
 import {
-  resolveWorkerEffort,
   resolveWorkerModel,
   resolveWorkerTokens,
 } from '../../observability/close-telemetry.js';
@@ -118,7 +117,7 @@ function resolveCloseDeps(options, injected) {
 function assertStoryId(options) {
   if (!options.storyId) {
     throw new Error(
-      'Usage: node single-story-close.js --story <STORY_ID> [--cwd <main-repo>] [--skip-validation] [--skip-sync] [--no-auto-merge] [--wait-merge|--no-wait-merge] [--max-wait-seconds <n>] [--merge-watch-mode <sync|async>] [--rerun-advisory <n>] [--override-review-block <reason>] [--worker-tokens <n>] [--worker-model <model>] [--worker-effort <level>]',
+      'Usage: node single-story-close.js --story <STORY_ID> [--cwd <main-repo>] [--skip-validation] [--skip-sync] [--no-auto-merge] [--wait-merge|--no-wait-merge] [--max-wait-seconds <n>] [--merge-watch-mode <sync|async>] [--rerun-advisory <n>] [--override-review-block <reason>] [--worker-tokens <n>] [--worker-model <model>]',
     );
   }
 }
@@ -144,7 +143,6 @@ export async function runSingleStoryClose({
   overrideReviewBlock: overrideReviewBlockParam,
   workerTokens: workerTokensParam,
   workerModel: workerModelParam,
-  workerEffort: workerEffortParam,
   ...injected
 } = {}) {
   const options = parseCloseOptions({
@@ -161,7 +159,6 @@ export async function runSingleStoryClose({
     overrideReviewBlockParam,
     workerTokensParam,
     workerModelParam,
-    workerEffortParam,
   });
   assertStoryId(options);
 
@@ -514,7 +511,6 @@ async function runClosePipeline(run, deps) {
     worker: {
       workerTokens: resolveWorkerTokens(run.options.workerTokens),
       workerModel: resolveWorkerModel(run.options.workerModel),
-      workerEffort: resolveWorkerEffort(run.options.workerEffort),
     },
   };
   for (const phase of CLOSE_PIPELINE) {

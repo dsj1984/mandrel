@@ -80,13 +80,7 @@ you fix and resume it before the next close.
 unblocked it:
 `node .agents/scripts/update-ticket-state.js --ticket <id> --state agent::ready`.
 Do not poll the label yourself while waiting — the HITL pause is the operator's
-turn, not a slow beat. Effort escalation on resume is automatic: pass the next beat's
-`ready[]` entry's `effort` as the Agent call's `effort` (`deliver-run.js
---help` says when it is set); a one-Story resume dispatches a worker for it. Only the inline fallback
-(`delivery.routing.roleScopedAgents: false`, or a harness that cannot nest
-spawns) keeps the operator step: raise session effort one step before resuming,
-and raise effort before switching models
-([effort escalation](../../docs/execution-reference.md#session-effort-and-model)).
+turn, not a slow beat. A resumed Story runs like any other.
 
 Each beat re-probes live state: it re-resolves the graph, classifies **done**
 (`agent::done` or a closed issue — including foreign blockers that landed in

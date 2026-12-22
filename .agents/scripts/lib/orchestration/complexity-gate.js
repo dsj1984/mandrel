@@ -316,33 +316,12 @@ export function deriveStoryShape({
  * run would put several engines on one session and checkout. Only *where*
  * changes; close gates, PR and terminal envelope are identical.
  *
- * A resumed one-Story run spawns: only a spawn carries per-call effort.
- *
- * @param {{ storyCount?: unknown, priorBlocks?: unknown,
- *   roleScopedAgents?: unknown }} [args] Anything but exactly 1 Story
+ * @param {{ storyCount?: unknown }} [args] Anything but exactly 1 Story
  *   dispatches as a sub-agent.
  * @returns {{ mode: 'inline'|'subagent', reasons: string[] }}
  */
-export function resolveStoryDispatchMode({
-  storyCount,
-  priorBlocks,
-  roleScopedAgents,
-} = {}) {
-  if (storyCount !== 1) return multiStoryDispatch();
-  return singleStoryDispatch(priorBlocks, roleScopedAgents);
-}
-
-/**
- * @returns {{ mode: 'inline'|'subagent', reasons: string[] }}
- */
-function singleStoryDispatch(priorBlocks, roleScopedAgents) {
-  return isResumeDispatch(priorBlocks, roleScopedAgents)
-    ? resumeDispatch(Number(priorBlocks))
-    : inlineDispatch();
-}
-
-function isResumeDispatch(priorBlocks, roleScopedAgents) {
-  return roleScopedAgents === true && Number(priorBlocks) >= 1;
+export function resolveStoryDispatchMode({ storyCount } = {}) {
+  return storyCount === 1 ? inlineDispatch() : multiStoryDispatch();
 }
 
 /** @returns {{ mode: 'inline', reasons: string[] }} */
@@ -361,18 +340,6 @@ function multiStoryDispatch() {
     mode: 'subagent',
     reasons: [
       "multi-Story (or unknown-size) run — a concurrent sibling would have to share the router's session, racing worktrees and branch refs; sub-agent dispatch",
-    ],
-  };
-}
-
-/**
- * @returns {{ mode: 'subagent', reasons: string[] }}
- */
-function resumeDispatch(priorBlocks) {
-  return {
-    mode: 'subagent',
-    reasons: [
-      `single-Story resume after ${priorBlocks} prior block(s) — dispatch a story-worker sub-agent so the resume effort rides the Agent call's per-call effort instead of raising session effort (close gates, PR, and terminal envelope unchanged)`,
     ],
   };
 }

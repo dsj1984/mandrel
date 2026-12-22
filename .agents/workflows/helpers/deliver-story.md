@@ -128,16 +128,15 @@ serialized against sibling Stories:
 
 ```bash
 node <main-repo>/.agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo> \
-  [--worker-tokens <n>] [--worker-model <model>] [--worker-effort <level>]
+  [--worker-tokens <n>] [--worker-model <model>]
 ```
 
 When the host reported a total-token figure for the story-worker's Agent
 dispatch, pass it as `--worker-tokens <n>` — close records it in its
 result's local `telemetry`; omit it when the host reports none. Every close
-command deliver-run renders (a multi-Story run, or a one-Story resume) already
-carries `--worker-model`, plus `--worker-effort` when the worker ran at a
-resume effort. With `delivery.feedbackLoop.outcomeRecord` on, each close also
-updates the Story's `story-outcome` comment, which
+command deliver-run renders already carries `--worker-model`. With
+`delivery.feedbackLoop.outcomeRecord` on, each close also updates the Story's
+`story-outcome` comment, which
 `node .agents/scripts/story-outcomes-report.js` rolls up.
 
 **The whole delivery tail** — gates, PR, merge wait, `agent::done` flip,

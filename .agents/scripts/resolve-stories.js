@@ -33,7 +33,6 @@ import {
   toStoryRecord,
   withTicketCache,
 } from './lib/orchestration/resolve-stories.js';
-import { resolveRunDispatchInputs } from './lib/orchestration/resume-effort.js';
 import { createProvider } from './lib/provider-factory.js';
 import { concurrentMap } from './lib/util/concurrent-map.js';
 import { paginateRest } from './providers/github/request-helpers.js';
@@ -203,12 +202,11 @@ async function foreignDoneFor({ provider, stories, nativeEdges }) {
 /**
  * @param {{ ids: string, native?: boolean, pretty?: boolean,
  *   allowUnlabelled?: boolean }} args
- * @param {{ provider: object, config: object, stdout?: { write(s: string): void },
- *   countPriorBlocksFn?: Function }} deps
+ * @param {{ provider: object, config: object, stdout?: { write(s: string): void } }} deps
  */
 export async function runResolveStories(
   { ids: rawIds, native = true, pretty = false, allowUnlabelled = false },
-  { provider, config, stdout = process.stdout, countPriorBlocksFn },
+  { provider, config, stdout = process.stdout },
 ) {
   const ids = parseIds(rawIds);
   provider = withTicketCache(provider);
@@ -225,10 +223,6 @@ export async function runResolveStories(
     nativeEdges,
     foreignDone: await foreignDoneFor({ provider, stories, nativeEdges }),
     warn: () => {},
-    ...(await resolveRunDispatchInputs(stories, {
-      config,
-      countFn: countPriorBlocksFn,
-    })),
   });
   envelope.sessionTitle = await openingTitle(ids, config, provider.ticketTitle);
 

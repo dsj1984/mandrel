@@ -142,11 +142,7 @@ runAsCli(import.meta.url, main, {
       ],
       [
         '--worker-model <model>',
-        'The dispatched story-worker’s resolved model, recorded in the close result’s `telemetry.workerModel` beside `workerTokens`. deliver-run renders it on every worker-dispatched close (a multi-Story run, or a one-Story resume); an inline close omits it and records null. Best-effort: an invalid value records null with a warning and never changes the status or exit code.',
-      ],
-      [
-        '--worker-effort <level>',
-        'The per-call effort (low|medium|high|xhigh|max) the dispatched story-worker ran at, recorded in the close result’s `telemetry.workerEffort` beside `workerModel`. deliver-run renders it when the Story resumed after a prior block; absent, it records null. Best-effort: an invalid value records null with a warning and never changes the status or exit code.',
+        'The dispatched story-worker’s resolved model, recorded in the close result’s `telemetry.workerModel` beside `workerTokens`. deliver-run renders it on every worker-dispatched close (a multi-Story run); an inline close omits it and records null. Best-effort: an invalid value records null with a warning and never changes the status or exit code.',
       ],
     ],
     notes: [

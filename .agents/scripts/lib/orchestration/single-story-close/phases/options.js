@@ -67,7 +67,7 @@ export function resolveWaitForMerge({
 }
 
 /**
- * Flags once advertised but never implemented. Parsing is `strict: false`,
+ * Flags once advertised and no longer accepted. Parsing is `strict: false`,
  * so an unknown flag would be silently ignored and the close run for real;
  * reject them before any phase instead.
  */
@@ -76,6 +76,8 @@ const RETIRED_FLAGS = Object.freeze({
     'this pipeline has never had a dry-run mode; it was advertised in error.',
   '--no-evidence':
     'per-close evidence control was never wired here; the working flag of that name belongs to the gate wrappers.',
+  '--worker-effort':
+    'it is an unknown flag now; no per-call worker effort is set or recorded.',
 });
 
 export function assertNoRetiredFlags(argv) {
@@ -104,17 +106,10 @@ function workerFlags(tokensParam, modelParam, parsed) {
 }
 
 /**
- * @param {{ workerEffort?: unknown }} parsed
- */
-function workerEffortFlag(effortParam, parsed) {
-  return resolveFlag(effortParam, parsed.workerEffort);
-}
-
-/**
  * Returns raw wait-for-merge intent; the runner resolves it after the arm.
  *
- * @param {{ storyIdParam, cwdParam, skipValidationParam, skipSyncParam, noAutoMergeParam, waitForMergeParam, noWaitForMergeParam, maxWaitSecondsParam, mergeWatchModeParam, rerunAdvisoryParam, overrideReviewBlockParam, workerTokensParam, workerModelParam, workerEffortParam }} raw
- * @returns {{ storyId, cwd, skipValidation, skipSync, noAutoMerge, waitForMergeExplicit, noWaitForMerge, maxWaitSeconds, mergeWatchMode, rerunAdvisory, overrideReviewBlock, workerTokens, workerModel, workerEffort }}
+ * @param {{ storyIdParam, cwdParam, skipValidationParam, skipSyncParam, noAutoMergeParam, waitForMergeParam, noWaitForMergeParam, maxWaitSecondsParam, mergeWatchModeParam, rerunAdvisoryParam, overrideReviewBlockParam, workerTokensParam, workerModelParam }} raw
+ * @returns {{ storyId, cwd, skipValidation, skipSync, noAutoMerge, waitForMergeExplicit, noWaitForMerge, maxWaitSeconds, mergeWatchMode, rerunAdvisory, overrideReviewBlock, workerTokens, workerModel }}
  */
 export function parseCloseOptions({
   storyIdParam,
@@ -130,7 +125,6 @@ export function parseCloseOptions({
   overrideReviewBlockParam,
   workerTokensParam,
   workerModelParam,
-  workerEffortParam,
 }) {
   // An injecting caller never reads argv (the host's flags are not its
   // business), so `parsed` stays empty and the retired-flag guard is skipped.
@@ -172,6 +166,5 @@ export function parseCloseOptions({
       resolveFlag(overrideReviewBlockParam, parsed.overrideReviewBlock),
     ),
     ...workerFlags(workerTokensParam, workerModelParam, parsed),
-    workerEffort: workerEffortFlag(workerEffortParam, parsed),
   };
 }

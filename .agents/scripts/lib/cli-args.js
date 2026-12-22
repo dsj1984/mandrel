@@ -203,13 +203,12 @@ export function parseWorkerModel(value) {
  * The story-worker figures close records, raw — validated by the runner.
  *
  * @param {Record<string, unknown>} values
- * @returns {{ workerTokens: unknown, workerModel: unknown, workerEffort: unknown }}
+ * @returns {{ workerTokens: unknown, workerModel: unknown }}
  */
 function workerFields(values) {
   return {
     workerTokens: values['worker-tokens'],
     workerModel: values['worker-model'],
-    workerEffort: values['worker-effort'],
   };
 }
 
@@ -244,7 +243,6 @@ export function parseSprintArgs(
       'override-review-block': { type: 'string' },
       'worker-tokens': { type: 'string' },
       'worker-model': { type: 'string' },
-      'worker-effort': { type: 'string' },
       executor: { type: 'string' },
       cwd: { type: 'string' },
       'recut-of': { type: 'string' },

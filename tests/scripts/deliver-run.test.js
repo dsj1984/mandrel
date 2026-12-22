@@ -575,50 +575,16 @@ describe('deliver-run — the worker model on the close command (#5519)', () => 
     assert.match(envelope.close[0].command, /--worker-model inherit$/);
   });
 
-  it('a one-Story resume carries the worker flags but not the async flag (#5608)', async () => {
-    const { envelope } = await beat(
-      { nodes: [node(101)] },
-      { stories: '101', handoff: ['101'] },
-      { resumeEffortFn: async () => 'high' },
-    );
-    const { command } = envelope.close[0];
-    assert.match(command, /--worker-model inherit --worker-effort high$/);
-    assert.doesNotMatch(command, /--merge-watch-mode/);
-  });
-
-  it('renders async only for a multi-Story close; worker flags for every close (#5608)', () => {
-    const multi = renderCloseCommand({
-      storyId: 5,
-      mainRepo: '/r',
-      storyCount: 2,
-      workerModel: 'sonnet',
-      workerEffort: 'xhigh',
-    });
-    assert.match(
-      multi,
-      /--merge-watch-mode async --worker-model sonnet --worker-effort xhigh$/,
-    );
-    const single = renderCloseCommand({
-      storyId: 5,
-      mainRepo: '/r',
-      storyCount: 1,
-      workerModel: 'sonnet',
-      workerEffort: 'high',
-    });
-    assert.match(single, /--worker-model sonnet --worker-effort high$/);
-    assert.doesNotMatch(single, /--merge-watch-mode/);
-  });
-
-  it('omits --worker-effort when the Story never blocked', () => {
-    const fresh = renderCloseCommand({
-      storyId: 5,
-      mainRepo: '/r',
-      storyCount: 2,
-      workerModel: 'sonnet',
-      workerEffort: null,
-    });
-    assert.match(fresh, /--merge-watch-mode async --worker-model sonnet$/);
-    assert.doesNotMatch(fresh, /--worker-effort/);
+  it('renders async only for a multi-Story close; the worker model for every close', () => {
+    const render = (storyCount) =>
+      renderCloseCommand({
+        storyId: 5,
+        mainRepo: '/r',
+        storyCount,
+        workerModel: 'sonnet',
+      });
+    assert.match(render(2), /--merge-watch-mode async --worker-model sonnet$/);
+    assert.match(render(1), /--cwd \/r --worker-model sonnet$/);
   });
 
   it('resolves the shipped role default, then an agentModels override', () => {
@@ -841,59 +807,27 @@ describe('deliver-run — CLI', () => {
   });
 });
 
-describe('deliver-run — the resume effort on each ready entry (#5608)', () => {
-  // The beat reads the real local signals stream: under `node --test` the
-  // temp root is a per-process scratch dir, so these Story ids are isolated.
-  const blockSignal = (storyId, details = { toState: 'agent::blocked' }) =>
-    emitRuntimeFriction({
-      storyId,
-      category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
-      tool: 'transitionTicketState',
-      details,
-      config: CONFIG,
-    });
-
-  it('null for none, high for one un-recovered block, xhigh for two', async () => {
-    await blockSignal(8802);
-    await blockSignal(8802, { recovered: true });
-    await blockSignal(8803);
-    await blockSignal(8803, { recovered: true });
-    await blockSignal(8803);
-    const { envelope } = await beat(
-      { nodes: [node(8801), node(8802), node(8803)] },
-      { stories: '8801,8802,8803' },
-    );
-    const byId = Object.fromEntries(
-      envelope.ready.map((entry) => [entry.id, entry.effort]),
-    );
-    assert.deepEqual(byId, { 8801: null, 8802: 'high', 8803: 'xhigh' });
-    for (const entry of envelope.ready) {
-      assert.deepEqual(Object.keys(entry).sort(), [
-        'effort',
-        'id',
-        'promptPath',
-      ]);
+describe('deliver-run — a Story that blocked before', () => {
+  it('gets the same ready entry and close command as any other', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await emitRuntimeFriction({
+        storyId: 8802,
+        category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
+        tool: 'transitionTicketState',
+        details: { toState: 'agent::blocked' },
+        config: CONFIG,
+      });
     }
-  });
-
-  it('a missing signals file resolves null', async () => {
     const { envelope } = await beat(
-      { nodes: [node(8804)] },
-      { stories: '8804' },
+      { nodes: [node(8801), node(8802)] },
+      { stories: '8801,8802', handoff: ['8802'] },
     );
-    assert.equal(envelope.ready[0].effort, null);
-  });
-
-  it('a multi-Story close carries all three flags for a resumed Story', async () => {
-    const { envelope } = await beat(
-      { nodes: [node(101), node(102)] },
-      { stories: '101,102', handoff: ['101'] },
-      { resumeEffortFn: async (id) => (id === 101 ? 'xhigh' : null) },
+    assert.deepEqual(
+      envelope.ready.map((entry) => Object.keys(entry).sort()),
+      envelope.ready.map(() => ['id', 'promptPath']),
     );
-    assert.match(
-      envelope.close[0].command,
-      /--merge-watch-mode async --worker-model inherit --worker-effort xhigh$/,
-    );
+    assert.ok(envelope.ready.some((entry) => entry.id === 8802));
+    assert.match(envelope.close[0].command, /--worker-model inherit$/);
   });
 });
 

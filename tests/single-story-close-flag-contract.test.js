@@ -39,7 +39,7 @@ const REPO_ROOT = path.resolve(
 );
 const CLI = path.join(REPO_ROOT, '.agents/scripts/single-story-close.js');
 
-const RETIRED = ['--dry-run', '--no-evidence'];
+const RETIRED = ['--dry-run', '--no-evidence', '--worker-effort'];
 
 /**
  * The advertised surface, read off the real `--help` output rather than the
@@ -92,7 +92,6 @@ const FLAG_TO_OPTION = Object.freeze({
   '--override-review-block': 'overrideReviewBlock',
   '--worker-tokens': 'workerTokens',
   '--worker-model': 'workerModel',
-  '--worker-effort': 'workerEffort',
 });
 
 /** Answered by `runAsCli` before `main`, so no pipeline option backs it. */
@@ -121,7 +120,7 @@ describe('single-story-close --help advertises only flags the pipeline honours',
     it(`no longer advertises ${flag}`, () => {
       assert.ok(
         !advertisedFlags().includes(flag),
-        `${flag} was never implemented in this pipeline; it must not be advertised.`,
+        `${flag} is not accepted by this pipeline; it must not be advertised.`,
       );
     });
   }
@@ -146,6 +145,16 @@ describe('parseCloseOptions rejects retired flags on its argv door', () => {
       );
     });
   }
+
+  it('names --worker-effort as an unknown flag', () => {
+    assert.throws(
+      () =>
+        withArgv(['--story', '5100', '--worker-effort', 'high'], () =>
+          parseCloseOptions({}),
+        ),
+      /unknown flag/,
+    );
+  });
 
   it('still parses a clean argv through the same door', () => {
     const options = withArgv(['--story', '5100', '--skip-sync'], () =>
