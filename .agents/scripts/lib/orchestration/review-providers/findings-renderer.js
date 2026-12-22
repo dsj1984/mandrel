@@ -204,6 +204,7 @@ const ownedByCheckerLine = (count) =>
  *   promptMessages?: ReadonlyArray<string>,
  *   degradations?: ReadonlyArray<object>,
  *   verification?: Record<string, number>,
+ *   acceptance?: import('./acceptance-check.js').AcceptanceTally|null,
  *   skipped?: number,
  *   ownedByChecker?: number,
  *   earlierCriticals?: ReadonlyArray<object>,
@@ -230,6 +231,9 @@ export function renderFindings(input) {
     `**Findings**: ${totalKnown}`,
     ...renderDegradedHeaderLines(degraded),
     ...renderVerificationLine(input.verification),
+    ...(input.acceptance
+      ? [`**Acceptance**: ${acceptanceSummary(input.acceptance)}`]
+      : []),
     ...ownedByCheckerLine(input.ownedByChecker),
     ...(input.skipped > 0
       ? [`**Skipped by \`skipPaths\`**: ${input.skipped}`]
@@ -258,6 +262,10 @@ export function renderFindings(input) {
 
   return lines.join('\n');
 }
+
+/** @param {import('./acceptance-check.js').AcceptanceTally} tally */
+export const acceptanceSummary = ({ total, met, unmet, unjudged }) =>
+  `${met} of ${total} met · ${unmet} unmet · ${unjudged} unjudged`;
 
 /**
  * The critical-verifier tally; nothing when no verifier ran.

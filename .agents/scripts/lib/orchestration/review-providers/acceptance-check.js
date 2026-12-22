@@ -13,6 +13,7 @@
  * @typedef {import('../story-contract.js').VerifyWaiver} VerifyWaiver
  * @typedef {{ criteria: string[]|null, waivers: VerifyWaiver[] }} AcceptanceInput
  *   `criteria` is `null` when the Story body could not be read.
+ * @typedef {{ total: number, met: number, unmet: number, unjudged: number }} AcceptanceTally
  */
 
 import { PROJECT_ROOT } from '../../project-root.js';
@@ -88,6 +89,14 @@ const unmetFinding = (criterion, reason) => ({
   body: reason || '(no reason given)',
 });
 
+/** @returns {AcceptanceTally} */
+const tallyOf = (total, unmet, unjudged) => ({
+  total,
+  met: total - unmet - unjudged,
+  unmet,
+  unjudged,
+});
+
 /** An unmet answer wins over a met one for the same criterion. */
 function settle(criteria, answers) {
   const findings = [];
@@ -98,13 +107,21 @@ function settle(criteria, answers) {
     if (unmet) findings.push(unmetFinding(criterion, unmet.reason));
     else if (!own.some((a) => a.verdict === 'met')) unjudged.push(index + 1);
   });
-  if (unjudged.length === 0) return { findings, degradations: [] };
+  return {
+    findings,
+    degradations: unjudgedGap(unjudged, criteria.length),
+    tally: tallyOf(criteria.length, findings.length, unjudged.length),
+  };
+}
+
+function unjudgedGap(unjudged, total) {
+  if (unjudged.length === 0) return [];
   const kind =
-    unjudged.length === criteria.length
-      ? 'verdict-missing'
-      : 'coverage-partial';
-  const reason = `no verdict for acceptance item(s) ${unjudged.join(', ')} of ${criteria.length}`;
-  return { findings, degradations: [degradation(kind, reason)] };
+    unjudged.length === total ? 'verdict-missing' : 'coverage-partial';
+  const items = unjudged.join(', ');
+  return [
+    degradation(kind, `no verdict for acceptance item(s) ${items} of ${total}`),
+  ];
 }
 
 const answersOf = (settled) =>
@@ -113,6 +130,7 @@ const answersOf = (settled) =>
 const notChecked = (kind, reason) => ({
   findings: [],
   degradations: [degradation(kind, reason)],
+  tally: null,
 });
 
 /**
@@ -122,11 +140,12 @@ const notChecked = (kind, reason) => ({
  * @param {{ acceptance?: AcceptanceInput, reviewInput: { baseRef: string,
  *   headRef: string, ticketId: number }, opts: object }} args - runs on
  *   {@link resolveReviewHost}`(opts)`.
- * @returns {Promise<{ findings: Finding[], degradations: GateDegradation[] }>}
+ * @returns {Promise<{ findings: Finding[], degradations: GateDegradation[],
+ *   tally: AcceptanceTally|null }>} `tally` is `null` when nothing was judged.
  */
 async function checkAcceptance({ acceptance, reviewInput, opts }) {
   if (!acceptance || !hasVerifier(opts)) {
-    return { findings: [], degradations: [] };
+    return { findings: [], degradations: [], tally: null };
   }
   const { criteria } = acceptance;
   if (!criteria?.length) {

@@ -195,7 +195,8 @@ This section states the contract the rest of the SDLC depends on.
 - **One Story by default.** The author writes `stories.json` in one pass: a
   body (`## Goal`, `## Spec`,
   `## Changes`, `## References`, `## Non-Goals`) plus top-level
-  `acceptance[]` / `verify[]`. The Spec decides every load-bearing mechanism. Specs are inline
+  `acceptance[]` / `verify[]`. The Spec fixes a mechanism only for a
+  contract, a security rule, a data shape or an ADR. Specs are inline
   at any length, never spilled to `docs/`. It splits into N>1 siblings
   **only** on near-zero overlap or a genuine architectural seam; coupled work
   stays one Story.

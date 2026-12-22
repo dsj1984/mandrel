@@ -1,6 +1,7 @@
 /** The review stage: the held review, started early and awaited last. */
 
 import { getEarlyReview } from '../../config/handoff.js';
+import { acceptanceSummary } from '../review-providers/findings-renderer.js';
 import { criticalStop } from './review-cap.js';
 import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
 
@@ -9,9 +10,15 @@ import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
  * @returns {StepResult}
  */
 function reviewVerdict(ctx, deposit, depositPath, settled) {
+  ctx.acceptance = deposit?.acceptance ?? null;
   if (deposit?.halted) return haltedReview(ctx, deposit, depositPath);
-  return settled;
+  return ctx.acceptance ? withAcceptance(settled, ctx.acceptance) : settled;
 }
+
+const withAcceptance = (settled, tally) => ({
+  ...settled,
+  detail: `${settled.detail}; acceptance: ${acceptanceSummary(tally)}`,
+});
 
 /**
  * No code change resolves a missing verdict, so that halt is blocked; a

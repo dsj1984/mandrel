@@ -77,6 +77,15 @@ describe('scanTestWeakening — the three kinds', () => {
     ]);
   });
 
+  it('flags a skip option on a test call', () => {
+    const root = branchWith({
+      files: {
+        'tests/add.test.js': `${TWO_ASSERTS}test('b', { skip: true }, () => {});\n`,
+      },
+    });
+    assert.deepEqual(kinds(scan(root)), ['tests/add.test.js skipped']);
+  });
+
   it('flags a test removed while its source file remains', () => {
     const root = branchWith({ remove: ['tests/sub.test.js'] });
     assert.deepEqual(kinds(scan(root)), ['tests/sub.test.js deleted']);

@@ -138,6 +138,7 @@ export function buildReviewDeposit({
     degraded: !!result.degraded,
     degradations: Array.isArray(result.degradations) ? result.degradations : [],
     verification: result.verification ?? null,
+    acceptance: result.acceptance ?? null,
     blockerReason: result.blockerReason ?? null,
     ...checkerRunsField(result),
   };
@@ -165,6 +166,7 @@ export function depositAsComputedReview(deposit) {
       degraded: deposit.degraded,
       degradations: deposit.degradations,
       verification: deposit.verification ?? null,
+      acceptance: deposit.acceptance ?? null,
       blockerReason: deposit.blockerReason,
     },
   };

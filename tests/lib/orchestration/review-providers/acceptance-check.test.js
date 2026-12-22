@@ -7,6 +7,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { runCodeReview } from '../../../../.agents/scripts/lib/orchestration/code-review.js';
+import {
+  buildReviewDeposit,
+  depositAsComputedReview,
+} from '../../../../.agents/scripts/lib/orchestration/review-deposit.js';
 import { readReviewHistory } from '../../../../.agents/scripts/lib/orchestration/review-history.js';
 import { reviewWithAcceptance } from '../../../../.agents/scripts/lib/orchestration/review-providers/acceptance-check.js';
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
@@ -74,6 +78,7 @@ describe('the acceptance check', () => {
       ],
     );
     assert.notEqual(findingId(out.findings[0]), findingId(out.findings[1]));
+    assert.deepEqual(out.tally, { total: 2, met: 0, unmet: 2, unjudged: 0 });
     assert.deepEqual(out.degradations, []);
   });
 
@@ -102,6 +107,12 @@ describe('the acceptance check', () => {
       partial.degradations.map((d) => [d.kind, d.reason]),
       [['coverage-partial', 'no verdict for acceptance item(s) 2 of 2']],
     );
+    assert.deepEqual(partial.tally, {
+      total: 2,
+      met: 1,
+      unmet: 0,
+      unjudged: 1,
+    });
     const none = await run(TWO, [verdicts()]);
     assert.equal(none.degradations[0].kind, 'verdict-missing');
   });
@@ -116,6 +127,7 @@ describe('the acceptance check', () => {
     assert.deepEqual(dead.findings, []);
     assert.equal(dead.degradations[0].kind, 'verdict-missing');
     assert.match(dead.degradations[0].reason, /boom/);
+    assert.equal(dead.tally, null);
     const garbled = await run(TWO, [{ status: 0, stdout: 'x', stderr: '' }]);
     assert.match(garbled.degradations[0].reason, /did not parse/);
   });
@@ -133,7 +145,7 @@ describe('the acceptance check', () => {
     const injected = await check({
       opts: { acceptance: TWO, reviewProvider: {} },
     });
-    assert.deepEqual(injected, { findings: [], degradations: [] });
+    assert.deepEqual(injected, { findings: [], degradations: [], tally: null });
   });
 });
 
@@ -200,6 +212,22 @@ describe('the acceptance check inside the review', () => {
     const [recorded] = readReviewHistory(7, { config }).runs[0].findings;
     assert.equal(recorded.category, 'acceptance');
     assert.equal(recorded.verified, 'confirmed');
+  });
+
+  it('a clean check is counted in the report, the result and its deposit', async () => {
+    const { out } = await review({
+      acceptance: verdicts([0, 'met'], [1, 'met']),
+    });
+    const tally = { total: 2, met: 2, unmet: 0, unjudged: 0 };
+    assert.deepEqual(out.acceptance, tally);
+    assert.match(
+      out.report,
+      /\*\*Acceptance\*\*: 2 of 2 met · 0 unmet · 0 unjudged/,
+    );
+    const deposit = buildReviewDeposit({ storyId: 7, result: out });
+    assert.deepEqual(depositAsComputedReview(deposit).result.acceptance, tally);
+    const { acceptance: _, ...older } = deposit;
+    assert.equal(depositAsComputedReview(older).result.acceptance, null);
   });
 
   it('counts toward the round cap across runs, one id throughout', async () => {

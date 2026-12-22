@@ -4113,6 +4113,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/test-skip-options.js",
+      "lines": 98.85,
+      "branches": 92.5,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/test-temp.js",
       "lines": 99.34,
       "branches": 97.14,
