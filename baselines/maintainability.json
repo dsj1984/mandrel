@@ -964,7 +964,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/delivery-routing.js",
-      "mi": 115.408
+      "mi": 117.244
     },
     {
       "path": ".agents/scripts/lib/config/explain.js",
@@ -1496,7 +1496,7 @@
     },
     {
       "path": ".agents/scripts/lib/observability/story-outcome.js",
-      "mi": 98.818
+      "mi": 99.526
     },
     {
       "path": ".agents/scripts/lib/observability/terse-result.js",
@@ -2056,7 +2056,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/finding-identity.js",
-      "mi": 112.022
+      "mi": 112.547
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/findings-renderer.js",
@@ -3140,7 +3140,7 @@
     },
     {
       "path": ".agents/scripts/story-review-compute.js",
-      "mi": 94.419
+      "mi": 95.21
     },
     {
       "path": ".agents/scripts/sync-agentrc.js",
