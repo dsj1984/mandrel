@@ -376,6 +376,15 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
     return { ran, fn };
   }
 
+  /** The merged Story's branch is gone, locally and on origin. */
+  const git = {
+    gitSpawn: (_cwd, cmd) => ({
+      status: cmd === 'ls-remote' ? 2 : 1,
+      stdout: '',
+      stderr: '',
+    }),
+  };
+
   const merged = (n) => [
     {
       url: `https://github.com/owner/repo/pull/${n}`,
@@ -393,6 +402,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       config: config(),
       cwd: '/repo',
       gh,
+      git,
       notify: async () => {},
       sleep: async () => {},
       runPostLandTail: tail.fn,
@@ -435,6 +445,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       config: config(),
       cwd: '/repo',
       gh,
+      git,
       notify: async () => {},
       sleep: async () => {},
       runPostLandTail: fakeTail().fn,
@@ -470,6 +481,30 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
     assert.equal(gh.calls.length, 1, 'a not_planned Story needs no PR read');
   });
 
+  it("never lands a Story on an earlier delivery's merged PR", async () => {
+    const provider = fakeProvider([story(12)]);
+    const tail = fakeTail();
+    const [row] = merged(13);
+    const out = await reconcileStrandedClosing({
+      provider,
+      config: config(),
+      cwd: '/repo',
+      gh: fakeGh({ 'story-12': [{ ...row, headRefOid: 'H1' }] }),
+      git: {
+        gitSpawn: (_cwd, cmd) => {
+          if (cmd === 'show-ref') return { status: 0, stdout: 'H2 ref\n' };
+          if (cmd === 'ls-remote') return { status: 2 };
+          return { status: cmd === 'merge-base' ? 1 : 0 };
+        },
+      },
+      runPostLandTail: tail.fn,
+      logger: quiet,
+    });
+    assert.deepEqual(out.skipped, [{ storyId: 12, reason: 'no-merged-pr' }]);
+    assert.equal(provider.updates.length, 0);
+    assert.equal(tail.ran.length, 0);
+  });
+
   it('ignores Epics and Stories that already carry agent::done', async () => {
     const provider = fakeProvider([
       story(20, { labels: ['type::epic', 'agent::closing'] }),
@@ -494,6 +529,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       config: config(),
       cwd: '/repo',
       gh: fakeGh({ 'story-30': merged(31) }),
+      git,
       notify: async () => {},
       sleep: async () => {},
       runPostLandTail: fakeTail().fn,
@@ -570,6 +606,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
         reconcileStrandedClosing({
           ...args,
           gh,
+          git,
           notify: async () => {},
           sleep: async () => {},
           runPostLandTail: fakeTail().fn,
@@ -592,6 +629,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       config: config(),
       cwd: '/repo',
       gh,
+      git,
       notify: async () => {},
       sleep: async () => {},
       // The real tail, with only its side-effecting step seams pinned.
@@ -639,6 +677,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       config: config(),
       cwd: '/repo',
       gh,
+      git,
       notify: async () => {},
       sleep: async () => {},
       runPostLandTail: tail.fn,

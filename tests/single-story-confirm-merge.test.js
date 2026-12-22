@@ -426,6 +426,40 @@ describe('resolvePrNumber — the gh pr list probe (Story #4842)', () => {
     );
   });
 
+  describe('when an earlier delivery already merged', () => {
+    const merged = {
+      number: 77,
+      url: 'https://github.com/o/r/pull/77',
+      state: 'MERGED',
+      mergedAt: 'x',
+      headRefOid: 'H1',
+    };
+    const resolveAt = (rows, tip) =>
+      resolvePrNumber({
+        storyBranch: 'story-1',
+        gh: ghWithRows(rows),
+        cwd: '/repo',
+        gitSpawnFn: (_cwd, cmd) => {
+          if (cmd === 'show-ref') return { status: 0, stdout: `${tip} ref\n` };
+          if (cmd === 'ls-remote') return { status: 2 };
+          return { status: cmd === 'merge-base' ? 1 : 0 };
+        },
+      });
+
+    it('resolves it only while the branch tip is its head', async () => {
+      assert.equal(await resolveAt([merged], 'H1'), 77);
+      assert.equal(await resolveAt([merged], 'H2'), null);
+      assert.equal(await resolveAt([merged], ''), null);
+    });
+
+    it('resolves the open or newer closed PR of the new delivery', async () => {
+      const next = { number: 78, url: 'https://github.com/o/r/pull/78' };
+      for (const state of ['OPEN', 'CLOSED']) {
+        assert.equal(await resolveAt([{ ...next, state }, merged], 'H2'), 78);
+      }
+    });
+  });
+
   it('degrades to null instead of throwing when the probe fails', async () => {
     const gh = {
       pr: {
