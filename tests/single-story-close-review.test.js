@@ -915,7 +915,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
     });
   }
 
-  /** `landed`: the branch is gone, so the run short-circuits before any push. */
+  /** The branch is gone locally and on origin, so a merged PR has landed. */
   function landedGitUtilsMock() {
     const mock = gitUtilsMock();
     const { gitSpawn } = mock.namedExports;
@@ -925,9 +925,10 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         : gitSpawn(cwd, ...args);
     return mock;
   }
-  for (const [label, gitMock] of [
-    ['merged before the PR phase', gitUtilsMock],
-    ['landed with its branch reaped', landedGitUtilsMock],
+  // Merged between close's landed probe and its PR phase, or before close ran.
+  for (const [label, listsBeforeMerge] of [
+    ['merged before the PR phase', 1],
+    ['landed with its branch reaped', 0],
   ]) {
     it(`gates.codeReview is "skipped" when the PR had already ${label}`, async (t) => {
       if (typeof t.mock?.module !== 'function') {
@@ -936,8 +937,11 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         );
         return;
       }
+      let lists = 0;
       const gh = makeFakeGh((args) => {
         if (args[1] === 'list') {
+          lists += 1;
+          if (lists <= listsBeforeMerge) return [];
           return [
             {
               url: 'https://github.com/owner/repo/pull/557',
@@ -949,7 +953,7 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         if (args[1] === 'merge') return '';
         throw new Error(`unexpected gh: ${args.join(' ')}`);
       });
-      t.mock.module(GIT_UTILS_URL, gitMock());
+      t.mock.module(GIT_UTILS_URL, landedGitUtilsMock());
       mockCloseValidation(t, closeValidationMock());
       t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
       const { runSingleStoryClose } = await import(
