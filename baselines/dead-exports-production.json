@@ -964,10 +964,6 @@
       "symbol": "PLAN_CONTEXT_ENVELOPE_BYTE_CEILING"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/plan-context.js",
-      "symbol": "TICKET_SCHEMA_DESCRIPTOR"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/plan-critic-conditions.js",
       "symbol": "evaluateExternalDependencyProbe"
     },

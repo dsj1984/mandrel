@@ -66,30 +66,47 @@ export function resolveWaitForMerge({
   };
 }
 
-/**
- * Flags once advertised and no longer accepted. Parsing is `strict: false`,
- * so an unknown flag would be silently ignored and the close run for real;
- * reject them before any phase instead.
- */
-const RETIRED_FLAGS = Object.freeze({
-  '--dry-run':
-    'this pipeline has never had a dry-run mode; it was advertised in error.',
-  '--no-evidence':
-    'per-close evidence control was never wired here; the working flag of that name belongs to the gate wrappers.',
-  '--worker-effort':
-    'it is an unknown flag now; no per-call worker effort is set or recorded.',
-});
+/** Close's `--help` flag rows, and so the only flags its argv may carry. */
+export const CLOSE_FLAGS = Object.freeze([
+  ['--story <id>', 'GitHub issue number of the Story (required).'],
+  [
+    '--cwd <main-repo>',
+    'Main-repo checkout to run from (default: project root).',
+  ],
+  ['--skip-validation', 'Skip the close-validation gate chain.'],
+  ['--skip-sync', 'Skip the base-branch sync phase.'],
+  ['--no-auto-merge', 'Open the PR without arming native auto-merge.'],
+  ['--wait-merge', 'Force the in-close merge wait.'],
+  [
+    '--no-wait-merge',
+    'The operator lands it: open the PR, arm no auto-merge, do not wait.',
+  ],
+  ['--max-wait-seconds <n>', 'Per-invocation merge-wait bound.'],
+  [
+    '--rerun-advisory <n>',
+    'How many times this close may re-run a failed ADVISORY (non-required) workflow run before blocking on it. Overrides `delivery.ci.rerunAdvisory` for one invocation; BOTH default to 0, so close spends no CI minutes and issues no GitHub mutation on an advisory red unless you ask. At n > 0 the failed run(s) are re-run within that allowance and the merge wait keeps polling inside its existing budget, landing or blocking on the re-run verdict.',
+  ],
+  [
+    '--merge-watch-mode <sync|async>',
+    'Override delivery.mergeWatch.mode for this invocation only. `async` caps the merge wait to a short probe window and returns the resumable `pending` terminal instead of holding the foreground slot — pass it on every close of a multi-Story run. An invalid value exits non-zero before any phase runs.',
+  ],
+  [
+    '--override-review-block <reason>',
+    // Must not spell the merge CLI invocation: `check-lifecycle-lint.js`
+    // forbids that literal outside `phases/auto-merge.js`.
+    'Land despite a Story-scope code-review CRITICAL blocker you have reviewed and judged wrong. The reason is mandatory (≥12 chars) and is recorded on the Story, on the PR, and as a `review-block-overridden` friction signal; the terminal envelope reports `gates.codeReview: "overridden"`. Use this instead of merging the PR by hand with the GitHub CLI — a hand-merge bypasses the gate with no override record, and the land then records it as unreviewed or as a merged CRITICAL.',
+  ],
+  [
+    '--worker-tokens <n>',
+    'The story-worker’s host-reported total tokens, recorded in the close result’s `telemetry.workerTokens`. Best-effort: an absent or non-integer value records null with a warning and never changes the status or exit code.',
+  ],
+  [
+    '--worker-model <model>',
+    'The dispatched story-worker’s resolved model, recorded in the close result’s `telemetry.workerModel` beside `workerTokens`. deliver-run renders it on every worker-dispatched close (a multi-Story run); an inline close omits it and records null. Best-effort: an invalid value records null with a warning and never changes the status or exit code.',
+  ],
+]);
 
-export function assertNoRetiredFlags(argv) {
-  for (const [flag, why] of Object.entries(RETIRED_FLAGS)) {
-    const present = argv.some((a) => a === flag || a.startsWith(`${flag}=`));
-    if (!present) continue;
-    throw new Error(
-      `${flag} was retired: ${why} Nothing was mutated — no branch, label, ` +
-        `comment, or PR was touched. Re-run without it to close for real.`,
-    );
-  }
-}
+const ADVERTISED = CLOSE_FLAGS.map(([row]) => row.split(' ')[0]);
 
 /**
  * The story-worker figures close records in its telemetry. Raw: validated
@@ -126,13 +143,11 @@ export function parseCloseOptions({
   workerTokensParam,
   workerModelParam,
 }) {
-  // An injecting caller never reads argv (the host's flags are not its
-  // business), so `parsed` stays empty and the retired-flag guard is skipped.
-  let parsed = {};
-  if (storyIdParam === undefined) {
-    assertNoRetiredFlags(process.argv.slice(2));
-    parsed = parseSprintArgs();
-  }
+  // An injecting caller never reads argv: the host's flags are not its business.
+  const parsed =
+    storyIdParam === undefined
+      ? parseSprintArgs(process.argv, { advertised: ADVERTISED })
+      : {};
   // Undefined when unsupplied, so the closeAndLand default applies.
   const waitForMergeExplicit = resolveFlag(
     waitForMergeParam,

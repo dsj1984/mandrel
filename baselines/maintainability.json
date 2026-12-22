@@ -784,7 +784,7 @@
     },
     {
       "path": ".agents/scripts/lib/cli-args.js",
-      "mi": 90.688
+      "mi": 91.455
     },
     {
       "path": ".agents/scripts/lib/cli-usage.js",
@@ -2228,7 +2228,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/options.js",
-      "mi": 102.9
+      "mi": 104.358
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/post-land.js",
@@ -3116,7 +3116,7 @@
     },
     {
       "path": ".agents/scripts/single-story-close.js",
-      "mi": 103.354
+      "mi": 104.557
     },
     {
       "path": ".agents/scripts/single-story-confirm-merge.js",

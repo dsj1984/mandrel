@@ -2,7 +2,7 @@
  * test-weakening.js — the test-weakening rule the handoff fast lane and
  * `check-test-weakening.js` both run: compare the branch's test files with
  * the merge base and report what the branch skipped, deleted or stripped,
- * less what a `Test-weakening: <path> — <reason>` commit trailer declares.
+ * less what a `Test-weakening: <path> — <reason>` commit-message line declares.
  *
  * Loosened matchers and widened expected values need judgment: the held
  * review owns them, never this scan.
@@ -10,7 +10,8 @@
 
 import { gitSpawn } from './git-utils.js';
 
-const TEST_WEAKENING_TRAILER = 'Test-weakening';
+const DECLARATION_KEY = 'Test-weakening';
+const DECLARATION_RE = new RegExp(`^${DECLARATION_KEY}:(.*)$`, 'gim');
 
 const TEST_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const TEST_DIR_RE = /(?:^|\/)(?:tests?|__tests__|spec|e2e|__mocks__)(?:\/|$)/;
@@ -131,12 +132,10 @@ function makeReader(cwd, git) {
 }
 
 function declarations(read, range) {
-  const out = read.run(
-    'log',
-    `--format=%(trailers:key=${TEST_WEAKENING_TRAILER},valueonly)`,
-    range,
-  );
-  return out.split('\n').map(parseDeclaration).filter(Boolean);
+  const messages = read.run('log', '--format=%B', range);
+  return [...messages.matchAll(DECLARATION_RE)]
+    .map(([, value]) => parseDeclaration(value))
+    .filter(Boolean);
 }
 
 /**
@@ -234,10 +233,10 @@ function movedCalls(line, n, self, added, patterns) {
 }
 
 /**
- * The trailer that clears one finding, as the worker would write it.
+ * The line that clears one finding, as the worker would write it.
  */
-function clearingTrailer(path) {
-  return `${TEST_WEAKENING_TRAILER}: ${path} — <reason>`;
+function clearingLine(path) {
+  return `${DECLARATION_KEY}: ${path} — <reason>`;
 }
 
 /**
@@ -279,11 +278,11 @@ export function scanTestWeakening({ cwd, base, git = gitSpawn }) {
   };
 }
 
-/** One line per finding: the file, the kind, and the trailer that clears it. */
+/** One line per finding: the file, the kind, and the line that clears it. */
 export function formatFindings(findings) {
   return findings.map(
     (f) =>
-      `${f.path}: ${f.kind} (${f.detail}) — declare with \`${clearingTrailer(f.path)}\``,
+      `${f.path}: ${f.kind} (${f.detail}) — declare with \`${clearingLine(f.path)}\``,
   );
 }
 
@@ -309,7 +308,7 @@ export function handoffTestWeakening(scan, maxRows) {
   const rows = formatFindings(result.findings).slice(0, maxRows);
   const detail =
     `test-weakening finding: ${rows.join('; ')} — restore the test, or add a ` +
-    `\`${clearingTrailer('<path>')}\` trailer to a branch commit, then re-run`;
+    `\`${clearingLine('<path>')}\` line to a branch commit message, then re-run`;
   return {
     finding: { check: 'test-weakening', cause: 'test-weakening', detail },
     degraded: null,
@@ -330,7 +329,7 @@ export function testWeakeningPromptClause(declared = []) {
   if (declared.length === 0) return `${head}\n\n`;
   const claims = declared.map((d) => `- ${d.path}: ${d.reason}`).join('\n');
   return (
-    `${head}The branch declares these test weakenings (\`${TEST_WEAKENING_TRAILER}\` trailers); ` +
+    `${head}The branch declares these test weakenings (\`${DECLARATION_KEY}\` lines); ` +
     'treat each as a claim to check, not a waiver:\n' +
     `${claims}\n\n`
   );

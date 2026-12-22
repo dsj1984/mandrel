@@ -173,9 +173,24 @@ describe('scanTestWeakening — Test-weakening declarations', () => {
     );
   });
 
+  it('a line clears its path wherever it starts one in the message', () => {
+    const line = 'Test-weakening: tests/sub.test.js — covered elsewhere';
+    for (const body of [
+      `${line}\n\nCo-Authored-By: A <a@example.com>`,
+      `${line}\n\nBREAKING CHANGE: sub is gone`,
+      `${line}\nBREAKING CHANGE: sub is gone`,
+      `BREAKING CHANGE: sub is gone\n${line}`,
+    ]) {
+      const root = branchWith({ files: weakened, message: `work\n\n${body}` });
+      assert.deepEqual(scan(root).findings, [], body);
+    }
+  });
+
   it('a trailer with no reason, or for another path, clears nothing', () => {
     for (const trailer of [
       'Test-weakening: tests/sub.test.js',
+      'Test-weakening: tests/sub.test.js\n\nCo-Authored-By: A <a@example.com>',
+      'See Test-weakening: tests/sub.test.js — not at the line start',
       'Test-weakening: tests/add.test.js — unrelated',
     ]) {
       const root = branchWith({

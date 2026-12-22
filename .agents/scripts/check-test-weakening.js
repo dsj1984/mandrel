@@ -2,8 +2,8 @@
 
 /**
  * check-test-weakening.js — fail when the branch skips, deletes or strips a
- * test without a `Test-weakening: <path> — <reason>` commit trailer. The rule
- * lives in `lib/test-weakening.js`, which the handoff fast lane runs too.
+ * test without a `Test-weakening: <path> — <reason>` commit-message line. The
+ * rule lives in `lib/test-weakening.js`, which the handoff fast lane runs too.
  */
 
 import { parseStandardCliArgs } from './lib/cli/standard-args.js';
@@ -58,7 +58,7 @@ export function checkTestWeakening(argv, deps = {}) {
     return EXIT.clean;
   }
   err(
-    `[test-weakening] ${result.findings.length} undeclared test weakening(s). Restore the test, or declare it with a commit trailer.\n`,
+    `[test-weakening] ${result.findings.length} undeclared test weakening(s). Restore the test, or declare it on a line of a branch commit message.\n`,
   );
   for (const line of formatFindings(result.findings)) err(`${line}\n`);
   return EXIT.findings;
@@ -75,7 +75,7 @@ runAsCli(
       invocation:
         'node .agents/scripts/check-test-weakening.js [--base <ref>] [--json]',
       summary:
-        'Fail when the branch adds a skip/todo/only marker to a test file, deletes a test whose source file remains, or removes assertion calls from a test, without a `Test-weakening: <path> — <reason>` trailer on a branch commit.',
+        'Fail when the branch adds a skip/todo/only marker to a test file, deletes a test whose source file remains, or removes assertion calls from a test, without a `Test-weakening: <path> — <reason>` line in a branch commit message.',
       flags: [
         [
           '--base <ref>',
@@ -85,7 +85,7 @@ runAsCli(
       ],
       notes: [
         'The handoff fast lane runs the same scan built in; no configuration installs it.',
-        'Exit codes:\n  0  no undeclared weakening\n  1  at least one (path, kind and clearing trailer on stderr)\n  2  usage error or git failure',
+        'Exit codes:\n  0  no undeclared weakening\n  1  at least one (path, kind and clearing line on stderr)\n  2  usage error or git failure',
       ],
     },
   },
