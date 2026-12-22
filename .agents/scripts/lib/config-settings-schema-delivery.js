@@ -105,7 +105,7 @@ const EXECUTION_SCHEMA = {
       minimum: 1,
       default: 1,
       description:
-        "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format (close's independent gates) may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait under close's argv for that gate; a miss hands the check back to the serial lane. When lanes are admitted (and not under `--report-all`), the handoff's duplication re-score scan also overlaps preflight instead of running before it: a moved row is committed at a join before the independent baseline compare runs, and the preflight credits re-key onto that commit. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact.",
+        "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format (close's independent gates) may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait under close's argv for that gate; a miss hands the check back to the serial lane. When lanes are admitted (and not under `--report-all`), the handoff's duplication re-score scan also overlaps preflight instead of running before it. Only the checks that read duplication rows wait for it: the duplication kind of the independent baseline compare, and lint while `quality.ratchets.coveredByLint` or `handoff.postSeatChecks` is set. A moved row is committed at that join, and the preflight credits re-key onto the commit. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact.",
     },
   },
   additionalProperties: false,
@@ -401,7 +401,7 @@ const HANDOFF_SCHEMA = {
       type: 'boolean',
       default: false,
       description:
-        'Start the held review once the preflight fast lane (`firstChecks`, the overlapped re-score join and the baseline compare) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the probe could size the three-dot diff (a diff over `delivery.codeReview.maxChunkChars` starts early too, reviewed in chunks); otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false.',
+        'Start the held review once the preflight fast lane (`firstChecks` and the baseline compare, less its duplication kind while the re-score overlaps preflight) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the probe could size the three-dot diff (a diff over `delivery.codeReview.maxChunkChars` starts early too, reviewed in chunks); otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false.',
     },
   },
   additionalProperties: false,

@@ -2,8 +2,8 @@
  * handoff-rescore.js — the handoff runs close's own duplication re-score
  * before any credit, so close's later re-score over the same tree no-ops;
  * under admitted preflight lanes it scans beside preflight and commits at a
- * join instead. Also names the duplication rows a branch raised in a
- * post-capture finding.
+ * join, which only the checks that read duplication rows wait for. Also names
+ * the duplication rows a branch raised in a post-capture finding.
  */
 
 import fs from 'node:fs';

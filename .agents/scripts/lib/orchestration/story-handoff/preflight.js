@@ -15,6 +15,8 @@ import {
   carryCredit,
   carryPreflightCredits,
   creditedPreflight,
+  DUPLICATION_COMPARE,
+  recordCompareCredit,
   recordPreflightCredit,
 } from '../handoff-gates.js';
 import {
@@ -24,7 +26,7 @@ import {
 } from '../handoff-rescore.js';
 import { acknowledgeCrapFloor } from '../handoff-state.js';
 import { runPreflightLanes } from '../preflight-lanes.js';
-import { carryBaselinesOnly } from './carry.js';
+import { carryBaselinesOnly, lintReadsBaselines } from './carry.js';
 import { ensureReview, startEarlyReview } from './review.js';
 import {
   creditSkip,
@@ -42,11 +44,14 @@ import {
  * Typecheck, lint and format (deposited), quality-preview, then each ratchet
  * whose baseline is committed.
  *
- * @returns {Array<{ key: string, cmd: string, args: string[], gated?: boolean, deposit?: object }>}
+ * @returns {Array<{ key: string, cmd: string, args: string[], gated?: boolean, deposit?: object, awaitsRescore?: boolean }>}
  */
 function preflightChecks(ctx) {
+  const lintWaits = ctx.overlapRescore && lintReadsBaselines(ctx.config);
   return [
-    ...creditedPreflight(ctx),
+    ...creditedPreflight(ctx).map((check) =>
+      check.key === 'lint' ? { ...check, awaitsRescore: lintWaits } : check,
+    ),
     {
       key: 'quality-preview',
       cmd: 'node',
@@ -122,9 +127,9 @@ function preflightFinding(check, run) {
  * (`--report-all` runs on). The rest run serially or over admitted lanes
  * (preflight-lanes.js); one `fix-required` lists every finding in check
  * order. The held review starts once the whole preflight is clean, or under
- * `delivery.handoff.earlyReview` once the fast lane is. With the re-score overlapped, the scan runs beside
- * the first checks and the compare waits for its join, so it scores the
- * committed rows.
+ * `delivery.handoff.earlyReview` once the fast lane is. With the re-score
+ * overlapped, the scan runs beside all of it, and only the checks that read
+ * duplication rows wait for its join.
  */
 export async function stepPreflight(ctx) {
   const name = 'preflight';
@@ -150,6 +155,7 @@ export async function stepPreflight(ctx) {
       { cause: 'preflight-unresolved' },
     );
   }
+  const late = fast.filter((c) => c.awaitsRescore);
   const pass = {
     checks: [...fast, ...rest],
     lint: null,
@@ -158,35 +164,55 @@ export async function stepPreflight(ctx) {
     degraded: [],
     carried: carryBaselinesOnly(ctx, prior, rest),
   };
-  const lane = await runFastLane(ctx, fast, pass);
-  const rescore = lane.rescore ? [lane.rescore] : [];
-  if (lane.findings.length > 0 && !ctx.reportAll) {
-    return [...rescore, settlePreflight(ctx, { ...lane, pass, extra: {} })];
-  }
-  if (lane.findings.length === 0) startEarlyReview(ctx);
-  const spawn = rest.filter((c) => !pass.carried.includes(c.key));
-  const run = await runChecks(ctx, spawn, pass);
-  run.findings.unshift(...lane.findings);
+  const scan = ctx.overlapRescore ? startDuplicationScan(ctx) : null;
+  const first = testWeakeningFindings(ctx, pass);
+  const atOnce = fast.filter((c) => !c.awaitsRescore);
+  first.push(...(await runSerial(ctx, atOnce, pass)));
+  if (first.length === 0) startEarlyReview(ctx);
+  const stopped = first.length > 0 && !ctx.reportAll;
+  const spawn = stopped
+    ? []
+    : rest.filter((c) => !pass.carried.includes(c.key));
+  const run = scan
+    ? await runBesideScan(ctx, scan, { late, spawn, pass })
+    : await runChecks(ctx, spawn, pass);
+  run.findings.unshift(...first);
   const settled = settlePreflight(ctx, run);
-  if (!settled.stop) ensureReview(ctx);
-  return [...rescore, settled];
+  if (!settled.stop) {
+    if (!ctx.reportAll) recordCompareCredit(ctx, pass.checks);
+    ensureReview(ctx);
+  }
+  return run.rescore ? [run.rescore, settled] : [settled];
 }
 
-/** The first checks (beside an overlapped scan), then the compare. */
-async function runFastLane(ctx, checks, pass) {
-  const scan = ctx.overlapRescore ? startDuplicationScan(ctx) : null;
-  const isCompare = (c) => c.key === BASELINES_GATE_NAMES.independent;
-  const findings = testWeakeningFindings(ctx, pass);
-  findings.push(
-    ...(await runSerial(
-      ctx,
-      checks.filter((c) => !isCompare(c)),
-      pass,
-    )),
-  );
-  const rescore = scan ? await joinRescore(ctx, scan) : null;
-  findings.push(...(await runSerial(ctx, checks.filter(isCompare), pass)));
-  return { findings, rescore };
+/**
+ * The checks after the fast lane, beside the running scan: `late` and a lint
+ * that may read baselines start after its join. A ratchet that lint covers
+ * needs lint's verdict, so it follows the lanes. `format` reads the baseline
+ * a join commit rewrote, so it runs again at the new HEAD.
+ */
+async function runBesideScan(ctx, scan, { late, spawn, pass }) {
+  const scannedHead = ctx.head;
+  const lintWaits = spawn.some((c) => c.key === 'lint' && c.awaitsRescore);
+  const afterLint = (c) => lintWaits && c.coveredByLint;
+  const beside = [...late, ...spawn.filter((c) => !afterLint(c))];
+  const join = joinRescore(ctx, scan);
+  // Awaited below; a rejection meanwhile must not end the process.
+  join.catch(() => {});
+  let run;
+  let rescore;
+  try {
+    run = await runChecks(ctx, beside, pass, join);
+  } finally {
+    rescore = await join;
+  }
+  const reformat =
+    ctx.head !== scannedHead && spawn.length > 0 && run.findings.length === 0
+      ? creditedPreflight(ctx).filter((c) => c.key === 'format')
+      : [];
+  const after = [...spawn.filter(afterLint), ...reformat];
+  run.findings.push(...(await runSerial(ctx, after, pass)));
+  return { ...run, rescore };
 }
 
 /** The built-in test-weakening scan, ahead of every spawned check. */
@@ -219,12 +245,16 @@ function preflightCredited(ctx) {
   return !ctx.overlapRescore || duplicationRescore?.head === ctx.head;
 }
 
-async function runChecks(ctx, checks, pass) {
-  if (!ctx.lanes) {
+async function runChecks(ctx, checks, pass, join) {
+  if (!ctx.lanes || checks.length === 0) {
     return { findings: await runSerial(ctx, checks, pass), pass, extra: {} };
   }
-  const run = await runPreflightLanes(ctx, checks, ctx.lanes, (check, env) =>
-    runPreflightCheck(ctx, check, pass, env),
+  const run = await runPreflightLanes(
+    ctx,
+    checks,
+    ctx.lanes,
+    (check, env) => runPreflightCheck(ctx, check, pass, env),
+    join,
   );
   const concurrency = { requested: ctx.lanes, admitted: run.admitted };
   return { findings: run.findings, pass, extra: { concurrency } };
@@ -255,13 +285,14 @@ const carriedField = ({ carried, degraded = [] }) => ({
 
 /**
  * Join the overlapped scan; a re-score commit touches only the duplication
- * baseline, so the credits minted at the prior HEAD carry onto it.
+ * baseline, so the credits minted at the prior HEAD carry onto it. A check
+ * still running carries its own when it passes.
  */
 async function joinRescore(ctx, scan) {
   const priorHead = ctx.head;
   const result = await joinDuplicationScan(ctx, scan, () => headSha(ctx));
   if (ctx.head !== priorHead) {
-    carryBaselineCredits(ctx, priorHead);
+    carryBaselineCredits(ctx, priorHead, ['duplication']);
     if (ctx.state.staticSeatHead === priorHead) {
       ctx.state.staticSeatHead = ctx.head;
     }
@@ -289,6 +320,7 @@ function preflightCause(key) {
 
 const RATCHET_KEYS = new Set([
   BASELINES_GATE_NAMES.independent,
+  DUPLICATION_COMPARE,
   ...STANDALONE_RATCHETS.map((r) => r.key),
 ]);
 
@@ -301,6 +333,7 @@ const RATCHET_KEYS = new Set([
  */
 async function runPreflightCheck(ctx, check, pass, env) {
   if (skipCovered(ctx, check, pass)) return null;
+  const { head } = ctx;
   const run = await runLogged(
     ctx,
     `preflight-${check.key}`,
@@ -311,7 +344,7 @@ async function runPreflightCheck(ctx, check, pass, env) {
   const finding = preflightFinding(check, run);
   if (check.key === 'lint') pass.lint = finding ? 'failed' : 'passed';
   if (!finding) {
-    creditCheck(ctx, check);
+    creditCheck(ctx, check, head);
     return null;
   }
   const floor = crapFloorFinding(check, run);
@@ -425,18 +458,30 @@ function coveredNote(label, keys) {
   return keys.length > 0 ? `; covered by ${label}: ${keys.join(', ')}` : '';
 }
 
-/** A held `lint` waits for the post-seat checks; any other check credits now. */
-function creditCheck(ctx, check) {
-  if (!check.held) return recordPreflightCredit(ctx, check);
+/**
+ * A held `lint` waits for the post-seat checks; any other check credits now,
+ * at the `head` it started from, carried on when the re-score moved HEAD.
+ */
+function creditCheck(ctx, check, head) {
+  if (!check.held) {
+    recordPreflightCredit(ctx, check, head);
+    if (head !== ctx.head) carryBaselineCredits(ctx, head, ['duplication']);
+    return;
+  }
   ctx.state.heldLint = {
     head: ctx.head,
     configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
   };
 }
 
-/** A baselines-only commit re-keys the preflight credits and a held `lint`. */
-export function carryBaselineCredits(ctx, priorHead) {
-  carryPreflightCredits(ctx, priorHead);
+/**
+ * A baselines-only commit re-keys the preflight credits and a held `lint`,
+ * less any credit that read a kind of row the commit moved.
+ *
+ * @param {string[]} movedKinds
+ */
+export function carryBaselineCredits(ctx, priorHead, movedKinds) {
+  carryPreflightCredits(ctx, priorHead, movedKinds);
   const held = ctx.state.heldLint;
   if (held?.head === priorHead) held.head = ctx.head;
 }

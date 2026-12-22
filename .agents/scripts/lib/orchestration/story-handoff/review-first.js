@@ -2,7 +2,7 @@
 
 import { handoffStepName } from '../story-progress.js';
 import { stepReview } from './review.js';
-import { skipped } from './shared.js';
+import { notRun } from './shared.js';
 
 /** The retry's held review, settled before any other step; clean adds nothing. */
 export async function stepReviewFirst(ctx) {
@@ -16,7 +16,7 @@ function skippedAfterReviewFirst(order) {
   return order
     .slice(order.indexOf(stepReviewFirst) + 1)
     .filter((step) => step !== stepReview)
-    .map((step) => skipped(handoffStepName(step), REVIEW_FIRST_SKIP));
+    .map((step) => notRun(handoffStepName(step), REVIEW_FIRST_SKIP));
 }
 
 export function reviewFirstFor(prior, reportAll) {

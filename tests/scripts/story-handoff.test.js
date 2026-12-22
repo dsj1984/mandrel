@@ -5156,29 +5156,82 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
   const hashOf = (script) =>
     hashCommandConfig({ cmd: 'npm', args: ['run', script], cwd: '/work' });
 
-  test('AC-1/AC-3: the scan runs beside the preflight checks, timed by its own wall time; nothing moved commits nothing', async () => {
+  const FREE_COMPARE = 'check-baselines.js maintainability';
+  /** Both compare parts, and any extra quality or handoff config. */
+  const splitHarness = ({ quality = {}, delivery = {}, project, ...opts }) => {
+    const config = overlapConfig({
+      quality: {
+        gates: {
+          maintainability: { enabled: true },
+          duplication: { enabled: true },
+        },
+        ...quality,
+      },
+      ...delivery,
+    });
+    Object.assign(config.project, project);
+    const h = overlapHarness({ config, ...opts });
+    h.deps.presentBaselines = ['maintainability', 'duplication'];
+    return { ...h, config };
+  };
+  /**
+   * Hold the scan until the check `until` has settled, and record what had
+   * spawned by then.
+   */
+  const holdScan = (h, until, moved = []) => {
+    const held = { before: null };
     let release;
-    const settled = new Promise((resolve) => {
+    const gate = new Promise((resolve) => {
       release = resolve;
     });
-    const h = overlapHarness({
-      config: overlapConfig({
-        handoff: { firstChecks: [{ cmd: 'pre-screen' }] },
-      }),
-      scan: async () => {
-        await settled;
-        return scanned([]);
-      },
+    h.deps.scanDuplicationRescore = async (input) => {
+      h.scans.push(input);
+      await gate;
+      held.before = spawned(h.runCommand);
+      return scanned(moved);
+    };
+    afterEachSpawn(h, (key) => {
+      if (key !== until) return;
+      held.onRelease?.();
+      release();
+    });
+    return held;
+  };
+  /** Close over the handed-off HEAD: every listed gate, spawning none. */
+  const closeSkips = async (h, names) => {
+    const close = await runCloseValidation({
+      cwd: tempRoot,
+      worktreePath: '/work',
+      gates: buildDefaultGates({
+        config: h.config,
+        baseBranch: 'main',
+        cwd: '/work',
+        packageScripts: CAPTURE_SCRIPTS,
+        presentBaselines: h.deps.presentBaselines,
+        getChangedFilesImpl: () => null,
+      }).filter((g) => names.includes(g.name)),
+      storyId: STORY,
+      standalone: true,
+      getHeadSha: () => h.world.head,
+      getTreeFingerprint: () => null,
+      runner: (cmd, args) =>
+        assert.fail(`close re-ran ${cmd} ${args.join(' ')}`),
+      runProjections: async () => {},
+    });
+    return close.skipped.map((x) => [x.gate.name, x.reason]);
+  };
+
+  test('AC-1: every check that reads no duplication row starts while the scan runs, which is timed by its own wall time', async () => {
+    const h = splitHarness({
+      delivery: { handoff: { firstChecks: [{ cmd: 'pre-screen' }] } },
     });
     let clock = 0;
     h.deps.now = () => clock;
-    let spawnedBeforeSettle = null;
+    const held = holdScan(h, 'quality-preview.js');
+    held.onRelease = () => {
+      clock = 40;
+    };
     afterEachSpawn(h, (key) => {
-      if (key === 'pre-screen' && spawnedBeforeSettle === null) {
-        spawnedBeforeSettle = spawned(h.runCommand);
-        clock = 40;
-        release();
-      }
       if (key === COMPARE) clock = 100;
     });
     const { envelope } = await h.run();
@@ -5189,10 +5242,11 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
       'duplication-rescore',
       'preflight',
     ]);
-    assert.ok(spawnedBeforeSettle.includes('pre-screen'));
-    for (const key of ['typecheck', 'lint', 'quality-preview.js', COMPARE]) {
-      assert.ok(!spawnedBeforeSettle.includes(key), `${key} waits`);
+    for (const key of ['pre-screen', FREE_COMPARE, 'typecheck', 'lint']) {
+      assert.ok(held.before.includes(key), `${key} does not wait`);
     }
+    assert.ok(!held.before.includes(COMPARE), 'the duplication part waits');
+    assert.deepEqual(held.before.slice(1, 3), ['pre-screen', FREE_COMPARE]);
     const rescore = stepOf(envelope, 'duplication-rescore');
     assert.deepEqual(
       {
@@ -5218,7 +5272,150 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
     assert.equal(envelope.headSha, HEAD);
   });
 
-  test('AC-4: a moved row commits at the join before the compare and the checks after it, which run at the new HEAD', async () => {
+  test('AC-2: a lint that may read baselines waits, and a ratchet it covers still never spawns', async () => {
+    const cwd = path.join(tempRoot, 'covered');
+    mkdirSync(path.join(cwd, 'baselines'), { recursive: true });
+    const [covered, free] = STANDALONE_RATCHETS;
+    for (const { baseline } of [covered, free]) {
+      writeFileSync(path.join(cwd, baseline), '{}');
+    }
+    const h = splitHarness({
+      cwd,
+      quality: { ratchets: { coveredByLint: [covered.key] } },
+    });
+    const spawnsOf = (r) =>
+      h.runCommand.calls.filter(
+        (c) =>
+          path.basename(c.args[0] ?? '') === r.script &&
+          r.args.every((a) => c.args.includes(a)) &&
+          c.args.length === r.args.length + 1,
+      ).length;
+    const held = holdScan(h, 'quality-preview.js');
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.ok(held.before.includes('typecheck'));
+    assert.ok(!held.before.includes('lint'));
+    assert.equal(spawnsOf(free), 1);
+    assert.equal(spawnsOf(covered), 0);
+    assert.match(
+      stepOf(envelope, 'preflight').detail,
+      new RegExp(`covered by lint: ${covered.key}`),
+    );
+  });
+
+  test('AC-3: a moved row commits once while checks run; the compare scores it and close re-runs nothing', async () => {
+    const h = splitHarness({
+      project: { commands: { formatCheck: 'npx prettier --check .' } },
+    });
+    h.deps.scopeGate = applyChangedFileScope;
+    // The commit lands while quality-preview is still running.
+    holdScan(h, 'quality-preview.js', MOVED);
+    let landed;
+    const committed = new Promise((resolve) => {
+      landed = resolve;
+    });
+    h.deps.applyDuplicationRescore = async (scan) => {
+      h.applies.push(scan);
+      const result = commits(h)();
+      setImmediate(landed);
+      return result;
+    };
+    const run = h.deps.runCommand;
+    const heads = {};
+    h.deps.admitSuite = async () => 75;
+    h.deps.runCommand = async (cmd, args, opts) => {
+      const key = commandKey(cmd, args);
+      heads[key] = [...(heads[key] ?? []), h.world.head];
+      const out = await run(cmd, args, opts);
+      if (key === 'quality-preview.js') await committed;
+      return out;
+    };
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(h.applies.length, 1);
+    assert.deepEqual(heads.typecheck, [HEAD]);
+    assert.deepEqual(heads[FREE_COMPARE], [HEAD]);
+    assert.deepEqual(heads[COMPARE], [RESCORED_HEAD]);
+    assert.deepEqual(heads.format, [HEAD, RESCORED_HEAD]);
+    assert.equal(envelope.headSha, RESCORED_HEAD);
+    const names = ['typecheck', 'lint', 'check-baselines-independent'];
+    assert.deepEqual(
+      await closeSkips(h, names),
+      names.map((name) => [name, 'evidence-match']),
+    );
+  });
+
+  test('AC-3: a typecheck still running when the commit lands is credited at the new HEAD', async () => {
+    const h = splitHarness({ scan: scanned(MOVED) });
+    let landed;
+    const committed = new Promise((resolve) => {
+      landed = resolve;
+    });
+    h.deps.applyDuplicationRescore = async () => {
+      setImmediate(landed);
+      return commits(h)();
+    };
+    const run = h.deps.runCommand;
+    h.deps.runCommand = async (cmd, args, opts) => {
+      if (commandKey(cmd, args) === 'typecheck') await committed;
+      return run(cmd, args, opts);
+    };
+    await h.run();
+    assert.equal(readState().preflightCredits.typecheck.head, RESCORED_HEAD);
+    assert.ok(credited('typecheck', RESCORED_HEAD, hashOf('typecheck')));
+  });
+
+  test('AC-2: a duplication finding arrives with the slow checks, and is never credited', async () => {
+    const h = splitHarness({
+      scan: scanned(MOVED),
+      outputs: {
+        [COMPARE]: { status: 1 },
+        typecheck: { status: 1, stdout: 'error TS1: bad' },
+      },
+    });
+    h.deps.applyDuplicationRescore = async () => commits(h)();
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.cause, 'ratchet');
+    assert.deepEqual(
+      stopStep(envelope).findings.map((f) => f.check),
+      ['check-baselines-independent-duplication', 'typecheck'],
+    );
+    assert.ok(!('check-baselines-independent' in readState().preflightCredits));
+  });
+
+  test('a finding in the compare kinds that do not wait settles before any slow check', async () => {
+    const h = splitHarness({
+      scan: scanned([]),
+      outputs: { [FREE_COMPARE]: { status: 1 } },
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.failedStep, 'preflight');
+    const keys = spawned(h.runCommand);
+    assert.ok(!keys.includes('typecheck') && !keys.includes('lint'));
+    assert.ok(keys.includes(COMPARE), 'the join still scores duplication');
+    assert.equal(stepOf(envelope, 'duplication-rescore').outcome, 'ran');
+  });
+
+  test('an early review starts while the scan runs, once', async () => {
+    const h = splitHarness({
+      delivery: { handoff: { earlyReview: true } },
+    });
+    h.deps.probeReview = () => ({ deposit: null, diffChars: 1, stale: false });
+    const held = holdScan(h, 'quality-preview.js', MOVED);
+    let reviewsAtRelease = null;
+    held.onRelease = () => {
+      reviewsAtRelease ??= h.reviews.length;
+    };
+    h.deps.applyDuplicationRescore = async () => commits(h)();
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(reviewsAtRelease, 1);
+    assert.equal(h.reviews.length, 1);
+    assert.equal(reviewStep(envelope).early, true);
+  });
+
+  test('AC-2/AC-3: with post-seat checks declared, a held lint runs at the re-scored HEAD and is credited there', async () => {
     const h = overlapHarness({
       config: overlapConfig({
         handoff: { postSeatChecks: [{ cmd: 'consumer-check', args: [] }] },
@@ -5230,14 +5427,16 @@ describe('story-handoff — the re-score overlaps preflight under admitted lanes
       return commits(h)();
     };
     let compareHead = null;
-    let typecheckHead = null;
-    afterEachSpawn(h, (key) => {
-      if (key === COMPARE) compareHead ??= h.world.head;
-      if (key === 'typecheck') typecheckHead ??= h.world.head;
-    });
+    let lintHead = null;
+    const run = h.deps.runCommand;
+    h.deps.runCommand = async (cmd, args, opts) => {
+      if (commandKey(cmd, args) === COMPARE) compareHead ??= h.world.head;
+      if (cmd === 'npm') lintHead ??= h.world.head;
+      return run(cmd, args, opts);
+    };
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'ready');
-    assert.equal(typecheckHead, RESCORED_HEAD, 'lint waits for the lane');
+    assert.equal(lintHead, RESCORED_HEAD, 'lint waits for the join');
     assert.equal(compareHead, RESCORED_HEAD);
     assert.match(
       stepOf(envelope, 'duplication-rescore').detail,
@@ -5744,6 +5943,29 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
       );
     }
     assert.equal(h.world.remote, null, 'nothing pushed');
+  });
+
+  test('a step the still-CRITICAL retry skipped records no time; the review records its own', async () => {
+    const { h } = await afterCritical(HALTED);
+    let clock = 0;
+    h.deps.now = () => clock;
+    const signals = [];
+    h.deps.writeSignal = async ({ signal }) => {
+      signals.push(signal);
+      return true;
+    };
+    h.deps.computeReview = async () => {
+      await new Promise(setImmediate);
+      clock += 344;
+      return { written: true, path: '/tmp/r.json', deposit: HALTED };
+    };
+    const { envelope } = await h.run();
+    const { stepDurationsMs } = signals.at(-1).details;
+    for (const step of envelope.steps) {
+      const expected = step.name === 'review' ? 344 : 0;
+      assert.equal(step.durationMs, expected, step.name);
+      assert.equal(stepDurationsMs[step.name], expected, step.name);
+    }
   });
 
   test('AC-5: the retry at the cap blocks the same way', async () => {
