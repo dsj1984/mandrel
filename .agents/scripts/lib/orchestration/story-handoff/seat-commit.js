@@ -33,13 +33,13 @@ const SEAT_SCRIPTS = Object.freeze({
  */
 
 /**
- * @param {{ total: number, evidencePath: string|null }} seated
+ * @param {{ total: number, evidencePath: string|null, kinds: string[] }} seated
  * @param {{ name: string, headKey: string }} step whose idempotency key it sets.
  * @returns {Promise<StepResult>}
  */
 async function commitSeatedRows(
   ctx,
-  { total, evidencePath },
+  { total, evidencePath, kinds },
   { name, headKey },
 ) {
   const paths = changedPaths(ctx.git, ctx.cwd);
@@ -75,7 +75,7 @@ async function commitSeatedRows(
     recordCredit(ctx, { ...ctx.state.creditTimings, head: ctx.head });
   }
   if (paths.every((p) => p.startsWith('baselines/'))) {
-    carryBaselineCredits(ctx, priorHead);
+    carryBaselineCredits(ctx, priorHead, kinds);
   }
   return ran(name, `seated ${total} row(s) and committed them`, {
     evidencePath,
@@ -91,7 +91,7 @@ export async function seatAndCommit(ctx, kinds, step) {
   if (seats.stop) return seats;
   const pruned = step.prune ? await step.prune(ctx, step.name) : { total: 0 };
   if (pruned.stop) return pruned;
-  const seated = { ...seats, total: seats.total + pruned.total };
+  const seated = { ...seats, kinds, total: seats.total + pruned.total };
   if (seated.total === 0) {
     ctx.state[step.headKey] = ctx.head;
     return skipped(step.name, 'seated: 0 — nothing to seat', {

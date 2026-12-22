@@ -127,7 +127,7 @@ function baselinesOnlySince(ctx, sha) {
 }
 
 /** Lint may read baselines once ratchets ride it or post-seat checks hold it. */
-function lintReadsBaselines(config) {
+export function lintReadsBaselines(config) {
   const { coveredByLint } = getQuality(config).ratchets;
   return coveredByLint.length > 0 || getPostSeatChecks(config).length > 0;
 }

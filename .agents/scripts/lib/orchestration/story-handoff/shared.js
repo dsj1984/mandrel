@@ -52,6 +52,10 @@ export const skipped = (name, detail, extra = {}) => ({
   ...extra,
 });
 
+/** A step an earlier stop kept from starting. */
+export const notRun = (name, detail) =>
+  skipped(name, detail, { durationMs: 0 });
+
 /** A skip that reuses a result already recorded for this HEAD. */
 export const creditSkip = (name, detail, extra = {}) =>
   skipped(name, detail, { ...extra, skippedByCredit: true });

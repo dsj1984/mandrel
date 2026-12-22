@@ -4,6 +4,8 @@ import { describe, it } from 'node:test';
 import {
   baselineComparePreflight,
   carryCredit,
+  carryPreflightCredits,
+  recordCompareCredit,
   scorePostCapture,
 } from '../../../.agents/scripts/lib/orchestration/handoff-gates.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
@@ -51,6 +53,28 @@ describe('handoff gates', () => {
       gates.map((g) => g.name),
       ['quality-preview-crap', 'check-baselines-coverage'],
     );
+  });
+
+  it('sets the duplication kind apart only when it waits for the re-score', () => {
+    const both = ctx({ presentBaselines: ['maintainability', 'duplication'] });
+    const { gates } = both.config.delivery.quality;
+    gates.duplication = { enabled: true };
+    const parts = (c) =>
+      baselineComparePreflight(c).map((p) => [
+        p.args[p.args.indexOf('--gate') + 1],
+        Boolean(p.awaitsRescore),
+        p.scoresDuplication,
+      ]);
+    assert.deepEqual(parts(both), [
+      ['maintainability,duplication', false, true],
+    ]);
+    both.overlapRescore = true;
+    assert.deepEqual(parts(both), [
+      ['maintainability', false, false],
+      ['duplication', true, true],
+    ]);
+    gates.maintainability.enabled = false;
+    assert.deepEqual(parts(both), [['duplication', true, true]]);
   });
 
   it('AC-3: runs every gate past a failure and returns each finding', async () => {
@@ -145,5 +169,44 @@ describe('carryCredit on a dirty tree', () => {
     const c = creditCtx('');
     assert.equal(carryCredit(c, 'lint', credit).head, HEAD);
     assert.equal(records(c).length, 1);
+  });
+});
+
+describe('the compare credit', () => {
+  const NAME = 'check-baselines-independent';
+  const closeGate = {
+    name: NAME,
+    cmd: 'node',
+    args: ['check-baselines.js', '--gate', 'maintainability,duplication'],
+  };
+  const deposited = () => {
+    const c = { ...creditCtx(''), state: { preflightCredits: {} } };
+    recordCompareCredit(c, [{ key: 'first-check-1' }, { closeGate }]);
+    return c;
+  };
+
+  it("is recorded under close's unsplit argv", () => {
+    const c = deposited();
+    const [record] = records(c);
+    assert.equal(record.gateName, NAME);
+    const { cmd, args } = closeGate;
+    assert.equal(
+      record.commandConfigHash,
+      hashCommandConfig({ cmd, args, cwd: c.cwd }),
+    );
+  });
+
+  it('is carried past rows it did not read, never past rows it did', () => {
+    const NEXT = 'c'.repeat(40);
+    for (const [kinds, sha] of [
+      [['crap', 'coverage'], NEXT],
+      [['maintainability'], HEAD],
+      [['duplication'], HEAD],
+    ]) {
+      const c = deposited();
+      c.head = NEXT;
+      carryPreflightCredits(c, HEAD, kinds);
+      assert.equal(records(c)[0].commitSha, sha, kinds.join());
+    }
   });
 });

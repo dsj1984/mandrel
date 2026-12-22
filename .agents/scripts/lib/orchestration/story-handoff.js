@@ -97,7 +97,7 @@ function beforeRun(step) {
  * it; the capture stamp's digests leave `baselines/` out, so the CRAP and
  * coverage seat after the capture keeps the stamp fresh.
  *
- * Under admitted preflight lanes the re-score runs inside preflight instead.
+ * Under admitted preflight lanes the re-score runs beside preflight instead.
  * A review-first retry awaits the held review right after the base merge.
  *
  * @param {{ depositor: 'coverage-capture'|'test', overlapRescore?: boolean, reviewFirst?: boolean }} ctx

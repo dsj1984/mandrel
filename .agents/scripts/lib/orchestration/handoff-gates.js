@@ -99,19 +99,69 @@ function isWholeTreeLint(gate, run) {
   );
 }
 
-/** Close's artifact-free baseline compare, as a preflight check. */
+/** The duplication part of the compare, when it waits for the re-score. */
+export const DUPLICATION_COMPARE = `${BASELINES_GATE_NAMES.independent}-duplication`;
+
+/**
+ * Close's artifact-free baseline compare, as preflight checks: one, or under
+ * an overlapped re-score its duplication kind apart, waiting for the join.
+ */
 export function baselineComparePreflight(ctx) {
   return closeGates(ctx)
     .filter((g) => g.name === BASELINES_GATE_NAMES.independent && !g.skip)
-    .map((gate) => ({
-      key: gate.name,
-      label: describeGate(gate),
-      cmd: gate.cmd,
-      args: gate.args,
-      env: gate.env,
-      scoresDuplication: scoresDuplication(gate),
-      baselineRef: gate.env?.BASELINE_REF,
-    }));
+    .flatMap((gate) =>
+      compareParts(ctx, gate).map(({ kinds, ...part }) =>
+        compareCheck(gate, withKinds(gate, kinds), part),
+      ),
+    );
+}
+
+function compareParts(ctx, gate) {
+  const kinds = gateKinds(gate).split(',');
+  if (!ctx.overlapRescore || !scoresDuplication(gate)) {
+    return [{ key: gate.name, kinds }];
+  }
+  const free = kinds.filter((kind) => kind !== 'duplication');
+  return [
+    ...(free.length > 0 ? [{ key: gate.name, kinds: free }] : []),
+    { key: DUPLICATION_COMPARE, kinds: ['duplication'], awaitsRescore: true },
+  ];
+}
+
+function withKinds(gate, kinds) {
+  const args = [...gate.args];
+  args[args.indexOf('--gate') + 1] = kinds.join(',');
+  return { ...gate, args };
+}
+
+/** `closeGate` is the unsplit gate, whose evidence close looks up. */
+function compareCheck(closeGate, run, part) {
+  return {
+    ...part,
+    label: describeGate(run),
+    cmd: run.cmd,
+    args: run.args,
+    env: run.env,
+    scoresDuplication: scoresDuplication(run),
+    baselineRef: run.env?.BASELINE_REF,
+    closeGate,
+  };
+}
+
+/**
+ * Deposit the compare as close's one gate at HEAD, once every part passed.
+ * `kinds` names the rows it read, so a commit that moves one voids it.
+ *
+ * @param {Array<{ closeGate?: object }>} checks the preflight's checks.
+ */
+export function recordCompareCredit(ctx, checks) {
+  const gate = checks.find((c) => c.closeGate)?.closeGate;
+  if (!gate) return;
+  const { name, cmd, args } = gate;
+  ctx.state.preflightCredits[name] = carryCredit(ctx, name, {
+    configHash: hashCommandConfig({ cmd, args, cwd: ctx.cwd }),
+    kinds: gateKinds(gate).split(','),
+  });
 }
 
 /**
@@ -140,11 +190,15 @@ export function creditedPreflight(ctx) {
   return checks;
 }
 
-/** Record a passed carryable check's credit, hashed as close hashes it. */
-export function recordPreflightCredit(ctx, check) {
+/**
+ * Record a passed carryable check's credit, hashed as close hashes it.
+ *
+ * @param {string} head the commit the check started at.
+ */
+export function recordPreflightCredit(ctx, check, head) {
   if (!CARRYABLE_GATES.has(check.key)) return;
   ctx.state.preflightCredits[check.key] = {
-    head: ctx.head,
+    head,
     configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
   };
 }
@@ -173,10 +227,13 @@ export function carryCredit(ctx, gateName, credit) {
   }
 }
 
-export function carryPreflightCredits(ctx, priorHead) {
+/** @param {string[]} movedKinds baseline kinds the commit since rewrote. */
+export function carryPreflightCredits(ctx, priorHead, movedKinds) {
   const credits = ctx.state.preflightCredits ?? {};
+  const readMoved = ({ kinds = [] }) =>
+    kinds.some((kind) => movedKinds.includes(kind));
   for (const [gateName, credit] of Object.entries(credits)) {
-    if (credit?.head === priorHead) {
+    if (credit?.head === priorHead && !readMoved(credit)) {
       credits[gateName] = carryCredit(ctx, gateName, credit);
     }
   }
