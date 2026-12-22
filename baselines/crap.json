@@ -8024,8 +8024,6 @@
       "pushPhase": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/options.js": {
-      "<anon assertNoRetiredFlags/argv.some(a)#0>": 2,
-      "assertNoRetiredFlags": 2,
       "booleanFlag": 1,
       "intAtLeast": 3,
       "parseCloseOptions": 3,

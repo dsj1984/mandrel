@@ -54,14 +54,14 @@ describe('runConfirmMergeCli — argv boundary', () => {
     assert.match(envelope.failure.reason, /unknown flag --bogus-flag/);
   });
 
-  it('rejects a retired flag as a failed init envelope naming it', async () => {
+  it('rejects --dry-run, which it has no mode for, as a failed init envelope naming it', async () => {
     const code = await runConfirmMergeCli(
       argv('--story', String(STORY_ID), '--dry-run'),
     );
     assert.equal(code, 1);
     const envelope = persistedEnvelope(scratch);
     assert.equal(envelope.phase, 'init');
-    assert.match(envelope.failure.reason, /--dry-run was retired/);
+    assert.match(envelope.failure.reason, /unknown flag --dry-run/);
   });
 
   it('with no --story there is no envelope to report: the usage error propagates', async () => {
