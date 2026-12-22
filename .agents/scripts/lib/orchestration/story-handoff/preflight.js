@@ -155,7 +155,6 @@ export async function stepPreflight(ctx) {
       { cause: 'preflight-unresolved' },
     );
   }
-  const late = fast.filter((c) => c.awaitsRescore);
   const pass = {
     checks: [...fast, ...rest],
     lint: null,
@@ -165,37 +164,46 @@ export async function stepPreflight(ctx) {
     carried: carryBaselinesOnly(ctx, prior, rest),
   };
   const scan = ctx.overlapRescore ? startDuplicationScan(ctx) : null;
-  const first = testWeakeningFindings(ctx, pass);
-  const atOnce = fast.filter((c) => !c.awaitsRescore);
-  first.push(...(await runSerial(ctx, atOnce, pass)));
-  if (first.length === 0) startEarlyReview(ctx);
-  const stopped = first.length > 0 && !ctx.reportAll;
-  const spawn = stopped
-    ? []
-    : rest.filter((c) => !pass.carried.includes(c.key));
-  const run = scan
-    ? await runBesideScan(ctx, scan, { late, spawn, pass })
-    : await runChecks(ctx, spawn, pass);
+  const first = await runFastLane(ctx, fast, pass);
+  const spawn = slowChecks(ctx, rest, pass, first);
+  const run = await (scan
+    ? runBesideScan(ctx, scan, { fast, spawn, pass })
+    : runChecks(ctx, spawn, pass));
   run.findings.unshift(...first);
   const settled = settlePreflight(ctx, run);
-  if (!settled.stop) {
-    if (!ctx.reportAll) recordCompareCredit(ctx, pass.checks);
-    ensureReview(ctx);
-  }
-  return run.rescore ? [run.rescore, settled] : [settled];
+  if (!settled.stop) ensureReview(ctx);
+  return [run.rescore, settled].filter(Boolean);
+}
+
+/** What waits for no scan; clean, it starts an eligible early review. */
+async function runFastLane(ctx, checks, pass) {
+  const findings = testWeakeningFindings(ctx, pass);
+  const atOnce = checks.filter((c) => !c.awaitsRescore);
+  findings.push(...(await runSerial(ctx, atOnce, pass)));
+  if (findings.length === 0) startEarlyReview(ctx);
+  return findings;
+}
+
+/** None after a fast-lane finding, unless `--report-all` runs on. */
+function slowChecks(ctx, rest, { carried }, first) {
+  if (first.length > 0 && !ctx.reportAll) return [];
+  return rest.filter((c) => !carried.includes(c.key));
 }
 
 /**
- * The checks after the fast lane, beside the running scan: `late` and a lint
- * that may read baselines start after its join. A ratchet that lint covers
+ * The checks after the fast lane, beside the running scan: the duplication
+ * compare and a lint that may read baselines start after its join. A ratchet that lint covers
  * needs lint's verdict, so it follows the lanes. `format` reads the baseline
  * a join commit rewrote, so it runs again at the new HEAD.
  */
-async function runBesideScan(ctx, scan, { late, spawn, pass }) {
+async function runBesideScan(ctx, scan, { fast, spawn, pass }) {
   const scannedHead = ctx.head;
   const lintWaits = spawn.some((c) => c.key === 'lint' && c.awaitsRescore);
   const afterLint = (c) => lintWaits && c.coveredByLint;
-  const beside = [...late, ...spawn.filter((c) => !afterLint(c))];
+  const beside = [
+    ...fast.filter((c) => c.awaitsRescore),
+    ...spawn.filter((c) => !afterLint(c)),
+  ];
   const join = joinRescore(ctx, scan);
   // Awaited below; a rejection meanwhile must not end the process.
   join.catch(() => {});
@@ -206,13 +214,17 @@ async function runBesideScan(ctx, scan, { late, spawn, pass }) {
   } finally {
     rescore = await join;
   }
-  const reformat =
-    ctx.head !== scannedHead && spawn.length > 0 && run.findings.length === 0
-      ? creditedPreflight(ctx).filter((c) => c.key === 'format')
-      : [];
-  const after = [...spawn.filter(afterLint), ...reformat];
+  const clean = spawn.length > 0 && run.findings.length === 0;
+  const after = [
+    ...spawn.filter(afterLint),
+    ...(clean && ctx.head !== scannedHead ? formatCheck(ctx) : []),
+  ];
   run.findings.push(...(await runSerial(ctx, after, pass)));
   return { ...run, rescore };
+}
+
+function formatCheck(ctx) {
+  return creditedPreflight(ctx).filter((c) => c.key === 'format');
 }
 
 /** The built-in test-weakening scan, ahead of every spawned check. */
@@ -275,6 +287,7 @@ function settlePreflight(ctx, { findings: all, pass, extra }) {
     });
   }
   ctx.state.preflightHead = ctx.head;
+  if (!ctx.reportAll) recordCompareCredit(ctx, pass.checks);
   return ran(name, preflightSummary(pass), { ...carriedField(pass), ...extra });
 }
 
