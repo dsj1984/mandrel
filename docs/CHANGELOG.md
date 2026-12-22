@@ -15,6 +15,33 @@ All notable changes to this project will be documented in this file.
 -->
 <!-- markdownlint-disable-file MD004 MD012 MD037 -->
 
+## [2.148.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.147.0...mandrel-v2.148.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* `acceptance-eval.js`, `ceremony-derive.js`, the `acceptance-critic` role and `delivery.routing.ceremonyProfile` are removed, and `delivery.acceptanceEval.maxRounds` moves to `delivery.codeReview.maxRounds`. `mandrel update` migrates the config.
+* `--worker-effort`, the `effort` field on `deliver-run.js` `ready[]` entries and `telemetry.workerEffort` are removed. A one-Story resume runs inline. Test-weakening: tests/lib/orchestration/resume-effort.test.js — its module is deleted Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+### Added
+
+* fold the acceptance self-eval into the handoff and the held review ([#6410](https://github.com/dsj1984/mandrel/issues/6410)) ([#6422](https://github.com/dsj1984/mandrel/issues/6422)) ([e2f6cee](https://github.com/dsj1984/mandrel/commit/e2f6cee0a6ef18cc703f4b1e6fe07763ed739874))
+* retire the resume-effort ladder and recommend Opus for story-worker ([#6409](https://github.com/dsj1984/mandrel/issues/6409)) ([#6418](https://github.com/dsj1984/mandrel/issues/6418)) ([a0fba10](https://github.com/dsj1984/mandrel/commit/a0fba109611cca0412ddb21676fd31eb9c212a35))
+
+
+### Fixed
+
+* fix delivery checks that misreport: lost Test-weakening lines, ignored close flags, the context-budget test and a stale ticket schema ([#6420](https://github.com/dsj1984/mandrel/issues/6420)) ([#6421](https://github.com/dsj1984/mandrel/issues/6421)) ([729ed15](https://github.com/dsj1984/mandrel/commit/729ed15e19825c1ef0083ee16c395ed9f6f29498))
+* handoff: stop the duplication scan delaying other preflight checks, and time skipped steps as zero ([#6419](https://github.com/dsj1984/mandrel/issues/6419)) ([#6423](https://github.com/dsj1984/mandrel/issues/6423)) ([2d316aa](https://github.com/dsj1984/mandrel/commit/2d316aacfee36762264a6fdfbc4640de99362340))
+* shorten the architecture, quality and ADR audit lenses ([#6412](https://github.com/dsj1984/mandrel/issues/6412)) ([#6417](https://github.com/dsj1984/mandrel/issues/6417)) ([77ebe0f](https://github.com/dsj1984/mandrel/commit/77ebe0f57cc49bfb9ead3028c46071535eb6fbfe))
+* show whether the acceptance check ran, and clear three leftovers from the self-eval removal ([#6424](https://github.com/dsj1984/mandrel/issues/6424)) ([#6425](https://github.com/dsj1984/mandrel/issues/6425)) ([f194b3c](https://github.com/dsj1984/mandrel/commit/f194b3c953d1dbd13bf90579edc86fbf03b34a2c))
+* single-story-close reports an older merged PR as the landing of a re-delivered Story ([#6408](https://github.com/dsj1984/mandrel/issues/6408)) ([#6416](https://github.com/dsj1984/mandrel/issues/6416)) ([74a5ca1](https://github.com/dsj1984/mandrel/commit/74a5ca1df26b14aaf4d286c4c68909d435c70114))
+
+
+### Changed
+
+* cut the planning prompt to outcome, checks and constraints ([#6411](https://github.com/dsj1984/mandrel/issues/6411)) ([#6414](https://github.com/dsj1984/mandrel/issues/6414)) ([25990fa](https://github.com/dsj1984/mandrel/commit/25990faac9a2399f0ea636aefcccfabda1895526))
+
 ## [2.147.0](https://github.com/dsj1984/mandrel/compare/mandrel-v2.146.0...mandrel-v2.147.0) (2026-12-19)
 
 
