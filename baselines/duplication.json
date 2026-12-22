@@ -117,12 +117,6 @@
       "percentage": 1.79
     },
     {
-      "path": ".agents/scripts/lib/cli-args.js",
-      "duplicatedLines": 8,
-      "totalLines": 524,
-      "percentage": 1.53
-    },
-    {
       "path": ".agents/scripts/lib/crap-baseline-join.js",
       "duplicatedLines": 13,
       "totalLines": 202,

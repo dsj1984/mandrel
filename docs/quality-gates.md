@@ -143,7 +143,7 @@ injects for a consumer whose declared gate omits the `'*'` component key; the
 | CRAP — `max` | ≤ 30 | — |
 | CRAP — `p95` | ≤ 20 | — |
 | CRAP — `methodsAbove20` | ≤ 50 | ≤ 0 |
-| Duplication — `percentage` | — | ≤ 4.69 % |
+| Duplication — `percentage` | — | ≤ 4.95 % |
 
 Floors are enforced against the baseline's `rollup` components — the
 `applyFloors` phase compares `rollup["*"]` (and any named component), never
@@ -728,7 +728,9 @@ authoritative gates run right after.
 
 The duplication floor (`delivery.quality.gates.duplication.floors['*'].percentage`)
 sits at the measured rollup of the committed baseline, so any net rise in
-duplicated lines across the baselined files breaches it.
+duplicated lines across the baselined files breaches it. The denominator is only the
+files that hold a clone, so deleting a large file with a small clone raises the
+ratio while duplicated lines fall; the floor is then re-anchored in that change.
 
 ### `check-baseline-drift.js` — the scheduled full-scope re-score
 
