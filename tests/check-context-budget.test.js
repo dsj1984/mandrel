@@ -589,10 +589,8 @@ test('AC-3: a recorded agentBoot row that disagrees with the tree is not a failu
   assert.equal(stderr.text(), '');
 });
 
-test('the committed context-budget baseline carries no tier drift against this repo tree', () => {
-  // A stale row fails and the close writes shrinkage back, so
-  // the committed baseline must agree with the tree exactly — a later Story
-  // that trims a tracked file lands with its rows refreshed.
+test('the committed context-budget baseline carries no growth or absent row against this repo tree', () => {
+  // A smaller total passes: close writes it back after the suite has run.
   const repoRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     '..',
@@ -602,7 +600,7 @@ test('the committed context-budget baseline carries no tier drift against this r
     [path.join(repoRoot, '.agents', 'scripts', 'check-context-budget.js')],
     { cwd: repoRoot, encoding: 'utf8', timeout: 120_000 },
   );
-  assert.match(result.stdout ?? '', /grown=0 shrunk=0 absent=0/);
+  assert.match(result.stdout ?? '', /grown=0 shrunk=\d+ absent=0/);
   assert.equal(
     result.status,
     0,

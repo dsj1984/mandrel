@@ -2746,6 +2746,7 @@
       "<anon camelCase/name.replace(_m,c)#0>": 1,
       "<anon parseGateArgv/argv.filter(arg,i)#0>": 2,
       "<anon parseGateArgv/strings.map(name)#0>": 1,
+      "<anon refuseUnadvertised/tokens.find(t)#0>": 2,
       "applyDefaults": 4,
       "applyEnvFallbacks": 6,
       "assignFlagValue": 2,
@@ -2772,6 +2773,7 @@
       "parseWorkerModel": 3,
       "parseWorkerTokens": 4,
       "readValuedFlag": 6,
+      "refuseUnadvertised": 2,
       "tolerantMergeWatchMode": 1,
       "tolerantOverrideReviewBlock": 1.0233236151603498,
       "validateSpec": 2,
@@ -8024,8 +8026,7 @@
       "pushPhase": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/options.js": {
-      "<anon assertNoRetiredFlags/argv.some(a)#0>": 2,
-      "assertNoRetiredFlags": 2,
+      "<anon CLOSE_FLAGS.map(row)#0>": 1,
       "booleanFlag": 1,
       "intAtLeast": 3,
       "parseCloseOptions": 3,
@@ -9678,6 +9679,7 @@
       "walkTestFiles": 5
     },
     ".agents/scripts/lib/test-weakening.js": {
+      "<anon declarations/map(value)#0>": 1,
       "<anon deletedFindings/deleted.filter(f)#0>": 1,
       "<anon deletedFindings/files.filter(f)#0>": 1,
       "<anon deletedFindings/filter(p)#0>": 3,
@@ -9701,7 +9703,7 @@
       "<anon strippedFindings/files.map(f)#0>": 1,
       "<anon testWeakeningPromptClause/declared.map(d)#0>": 1,
       "assertionLines": 2,
-      "clearingTrailer": 1,
+      "clearingLine": 1,
       "count": 1,
       "declarations": 1,
       "deletedFindings": 2,

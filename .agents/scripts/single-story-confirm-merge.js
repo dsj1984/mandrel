@@ -26,7 +26,6 @@ import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
 import { closeArmedPr } from './lib/orchestration/single-story-close/phases/auto-merge.js';
 import { runConfirmMergePhase as defaultRunConfirmMergePhase } from './lib/orchestration/single-story-close/phases/confirm-merge.js';
 import { resolveMergeWaitConfig } from './lib/orchestration/single-story-close/phases/merge-wait-decision.js';
-import { assertNoRetiredFlags } from './lib/orchestration/single-story-close/phases/options.js';
 import { runPostLandTail } from './lib/orchestration/single-story-close/phases/post-land.js';
 import { resolveStoryWorktree } from './lib/orchestration/single-story-close/phases/worktree-restore.js';
 import { closeTitle } from './lib/orchestration/single-story-close/result.js';
@@ -87,12 +86,15 @@ function positiveIntOrUndefined(value) {
  */
 function parseConfirmMergeArgv(fullArgv) {
   const argv = fullArgv.slice(2);
-  assertNoRetiredFlags(argv);
   parseSprintArgs(fullArgv);
   const { values } = parseStandardCliArgs({
     argv,
     extras: CONFIRM_MERGE_FLAGS,
   });
+  // The standard parser accepts it; ignoring it would confirm for real.
+  if (values.dryRun) {
+    throw new Error('unknown flag --dry-run. Nothing was changed.');
+  }
   return {
     storyId: values.storyId,
     cwd: values.cwd,

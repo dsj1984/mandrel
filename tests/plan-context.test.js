@@ -11,7 +11,6 @@ import {
   buildSystemPrompts,
   PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
   renderStoriesTemplate,
-  TICKET_SCHEMA_DESCRIPTOR,
 } from '../.agents/scripts/lib/orchestration/plan-context.js';
 import { validateTickets } from '../.agents/scripts/lib/orchestration/plan-persist/persist-helpers.js';
 import {
@@ -126,7 +125,6 @@ const SEED_MODE_KEYS = [
   'priorFeedback',
   'seed',
   'systemPrompts',
-  'ticketSchema',
 ];
 
 const SEED_FILE_MODE_KEYS = [
@@ -144,7 +142,6 @@ const SEED_FILE_MODE_KEYS = [
   'priorFeedback',
   'seed',
   'systemPrompts',
-  'ticketSchema',
 ];
 
 describe('plan-context envelope schema (design §1 step 1)', () => {
@@ -349,8 +346,6 @@ describe('plan-context systemPrompts fold', () => {
       /Persist refuses the whole plan/,
     );
     assert.deepEqual(env.systemPrompts, buildSystemPrompts());
-    assert.equal(env.ticketSchema, TICKET_SCHEMA_DESCRIPTOR);
-    assert.equal(env.ticketSchema.itemFields.type.includes('story'), true);
   });
 
   it('carries no UI/TESTID or BRAND/COPY section, only a pointer (Story #5342)', async () => {
@@ -1332,6 +1327,7 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
       'memoryPoolAdvisory',
       'priorFeedback',
       'sourceTickets',
+      'ticketSchema',
     ]) {
       assert.ok(!(heavy in env), `${heavy} must not ride the amends envelope`);
     }
@@ -1339,7 +1335,6 @@ describe('plan-context amends mode — delta envelope (Story #4741 AC-4)', () =>
     // duplicate detection and the authoring prompts.
     assert.ok(Array.isArray(env.duplicates));
     assert.equal(typeof env.systemPrompts.story, 'string');
-    assert.equal(env.ticketSchema, TICKET_SCHEMA_DESCRIPTOR);
   });
 
   it('runs duplicate detection over the prior body, excluding the amended Story itself', async () => {

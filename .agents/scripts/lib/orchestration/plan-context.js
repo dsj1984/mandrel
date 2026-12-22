@@ -195,26 +195,6 @@ function appendPlanningGuidance(envelope, guidance, block) {
   };
 }
 
-/** Shape descriptor only; persist's validator is the gate. */
-export const TICKET_SCHEMA_DESCRIPTOR = Object.freeze({
-  shape: 'array',
-  itemFields: Object.freeze({
-    slug: 'string — ^[a-z0-9][a-z0-9-]*$ (hyphen-case, unique per decompose)',
-    type: "string — literal 'story' (2-tier hierarchy: Epic → Story only)",
-    title: 'string — short descriptive title',
-    body: 'string — serialized Story-body markdown (never a JSON object); omit the ## Acceptance / ## Verify sections, persist syncs them in',
-    acceptance:
-      'string[] — top-level testable criteria; the machine contract, authored here and not in the body',
-    verify:
-      'string[] — top-level exact commands/test paths with (<tier>); the machine contract, authored here and not in the body',
-    labels:
-      "string[]? — extra labels to apply; 'type::story' is applied automatically. agent::*, type::*, and persona::* are rejected (runtime-owned or retired axes)",
-    depends_on: 'string[]? — sibling Story slugs that block execution',
-  }),
-  validatedBy:
-    'validateAndNormalizeTickets (lib/orchestration/ticket-validator.js) at persist time',
-});
-
 export const STORIES_TEMPLATE_FILENAME = 'stories.template.json';
 
 /**
@@ -635,7 +615,6 @@ async function buildSeedFileModeEnvelope({
     bddScenarios: authoring.bddScenarios,
     memoryPoolAdvisory: authoring.memoryPoolAdvisory,
     priorFeedback: authoring.priorFeedback,
-    ticketSchema: TICKET_SCHEMA_DESCRIPTOR,
     systemPrompts: buildSystemPrompts(),
     planState: null,
     planProfile: 'story-default',
@@ -757,7 +736,6 @@ async function buildTicketsModeEnvelope({
     bddScenarios: authoring.bddScenarios,
     memoryPoolAdvisory: authoring.memoryPoolAdvisory,
     priorFeedback: authoring.priorFeedback,
-    ticketSchema: TICKET_SCHEMA_DESCRIPTOR,
     systemPrompts: buildSystemPrompts({ mode: 'tickets' }),
     planState: null,
     planProfile:
@@ -858,7 +836,6 @@ async function buildAmendmentModeEnvelope({
     ),
     duplicates,
     docsContext: null,
-    ticketSchema: TICKET_SCHEMA_DESCRIPTOR,
     systemPrompts: buildSystemPrompts(),
     planState: null,
     planProfile: 'story-amendment',

@@ -12,9 +12,9 @@
  *
  *   1. every advertised flag maps to an option `parseCloseOptions` actually
  *      returns, so re-adding a phantom flag fails; and
- *   2. the retired flags are rejected rather than ignored — `parseSprintArgs`
- *      runs `parseArgs` with `strict: false`, so deletion ALONE would leave
- *      `--dry-run` silently absorbed and the close running for real.
+ *   2. every flag `--help` does not list is rejected rather than ignored —
+ *      `parseSprintArgs` runs `parseArgs` with `strict: false`, which alone
+ *      would absorb a typo and let the close run for real.
  *
  * **Everything drives `parseCloseOptions`, never the guard helper directly.**
  * The helper is module-private precisely so it cannot be tested in isolation:
@@ -39,7 +39,14 @@ const REPO_ROOT = path.resolve(
 );
 const CLI = path.join(REPO_ROOT, '.agents/scripts/single-story-close.js');
 
-const RETIRED = ['--dry-run', '--no-evidence', '--worker-effort'];
+const UNADVERTISED = [
+  '--skip-validaton',
+  '--dry-run',
+  '--no-evidence',
+  '--worker-effort',
+  '--resume',
+  '--executor',
+];
 
 /**
  * The advertised surface, read off the real `--help` output rather than the
@@ -116,44 +123,59 @@ describe('single-story-close --help advertises only flags the pipeline honours',
     );
   });
 
-  for (const flag of RETIRED) {
-    it(`no longer advertises ${flag}`, () => {
-      assert.ok(
-        !advertisedFlags().includes(flag),
-        `${flag} is not accepted by this pipeline; it must not be advertised.`,
-      );
-    });
-  }
+  it('advertises none of the refused flags', () => {
+    const advertised = advertisedFlags();
+    for (const flag of UNADVERTISED) {
+      assert.ok(!advertised.includes(flag), flag);
+    }
+  });
 });
 
-describe('parseCloseOptions rejects retired flags on its argv door', () => {
-  for (const flag of RETIRED) {
+describe('parseCloseOptions rejects unadvertised flags on its argv door', () => {
+  for (const flag of UNADVERTISED) {
     it(`throws when argv carries a bare ${flag}`, () => {
       assert.throws(
         () => withArgv(['--story', '5100', flag], () => parseCloseOptions({})),
         (err) =>
           err.message.includes(flag) &&
-          /nothing was mutated/i.test(err.message),
-        `${flag} must fail closed, naming itself and stating nothing was mutated.`,
+          /nothing was changed/i.test(err.message),
+        `${flag} must fail closed, naming itself and stating nothing was changed.`,
       );
     });
 
     it(`throws when argv carries ${flag}=value`, () => {
       assert.throws(
         () => withArgv([`${flag}=true`], () => parseCloseOptions({})),
-        new RegExp(`${flag} was retired`),
+        new RegExp(`unknown flag ${flag}\\.`),
       );
     });
   }
 
-  it('names --worker-effort as an unknown flag', () => {
+  it('refuses a short alias --help does not list', () => {
     assert.throws(
-      () =>
-        withArgv(['--story', '5100', '--worker-effort', 'high'], () =>
-          parseCloseOptions({}),
-        ),
-      /unknown flag/,
+      () => withArgv(['-s', '5100'], () => parseCloseOptions({})),
+      /unknown flag -s\./,
     );
+  });
+
+  it('accepts every advertised flag', () => {
+    const values = {
+      '--story': '5100',
+      '--cwd': REPO_ROOT,
+      '--max-wait-seconds': '60',
+      '--rerun-advisory': '1',
+      '--merge-watch-mode': 'async',
+      '--override-review-block': '--flag named in the finding is fine',
+      '--worker-tokens': '10',
+      '--worker-model': 'opus',
+    };
+    const argv = advertisedFlags()
+      .filter((flag) => !FRAMEWORK_FLAGS.has(flag))
+      .flatMap((flag) => (flag in values ? [flag, values[flag]] : [flag]));
+    const options = withArgv(argv, () => parseCloseOptions({}));
+    for (const key of Object.values(FLAG_TO_OPTION)) {
+      assert.ok(options[key], `${key} did not survive the parse`);
+    }
   });
 
   it('still parses a clean argv through the same door', () => {
@@ -173,7 +195,7 @@ describe('parseCloseOptions rejects retired flags on its argv door', () => {
     const cwdArg = `${path.sep}tmp${path.sep}repo--dry-run${path.sep}checkout`;
     assert.ok(
       cwdArg.includes('--dry-run'),
-      'the positional must still embed the retired flag, or this proves nothing.',
+      'the positional must still embed the refused flag, or this proves nothing.',
     );
     const options = withArgv(['--story', '5100', '--cwd', cwdArg], () =>
       parseCloseOptions({}),
@@ -192,7 +214,7 @@ describe('parseCloseOptions rejects retired flags on its argv door', () => {
 });
 
 describe('the shared parser cannot be left to reject these on its own', () => {
-  it('absorbs a retired flag instead of rejecting it', async () => {
+  it('absorbs an unknown flag instead of rejecting it', async () => {
     const { parseSprintArgs } = await import(
       '../.agents/scripts/lib/cli-args.js'
     );
@@ -203,9 +225,8 @@ describe('the shared parser cannot be left to reject these on its own', () => {
       '5100',
       '--dry-run',
     ]);
-    // The parse SUCCEEDS with a retired flag present: `strict: false` absorbs
-    // it and hands back a valid options bag, so the close would run for real.
-    // That is the hazard the guard exists to cover.
+    // Init and confirm-merge share this parser and take other flags, so only
+    // a caller that passes its advertised list gets the refusal.
     assert.equal(parsed.storyId, 5100);
   });
 

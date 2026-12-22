@@ -213,17 +213,33 @@ function workerFields(values) {
 }
 
 /**
+ * Parsing is `strict: false`, so an unknown flag is otherwise absorbed and the
+ * run goes ahead without what the caller asked for.
+ */
+function refuseUnadvertised(tokens, advertised) {
+  const unknown = tokens.find(
+    (t) => t.kind === 'option' && !advertised.includes(t.rawName),
+  );
+  if (!unknown) return;
+  throw new Error(
+    `unknown flag ${unknown.rawName}. Nothing was changed: no branch, label, ` +
+      'comment or PR was touched. Run with --help for the accepted flags.',
+  );
+}
+
+/**
  * Throws when a validating flag parser rejects a value; error handlers use
  * {@link parseSprintArgsTolerant} instead of re-calling this.
  *
- * @param {{ tolerant?: boolean }} [options] `tolerant` degrades a rejected
+ * @param {{ tolerant?: boolean, advertised?: string[] }} [options] `tolerant` degrades a rejected
  *   flag to its absent value instead of throwing. For reporting only.
+ *   `advertised` lists the only flags (`--name`) accepted; absent, any is.
  */
 export function parseSprintArgs(
   args = process.argv,
-  { tolerant = false } = {},
+  { tolerant = false, advertised } = {},
 ) {
-  const { values, positionals } = parseArgs({
+  const { values, positionals, tokens } = parseArgs({
     args: args.slice(2),
     options: {
       epic: { type: 'string', short: 'e' },
@@ -251,7 +267,9 @@ export function parseSprintArgs(
     },
     allowPositionals: true,
     strict: false,
+    tokens: true,
   });
+  if (advertised) refuseUnadvertised(tokens, advertised);
 
   const parsed = {
     epicId: parseTicketId(values.epic),
