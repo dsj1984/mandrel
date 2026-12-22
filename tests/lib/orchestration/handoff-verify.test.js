@@ -149,11 +149,20 @@ describe('readVerifyWaivers', () => {
   it('joins indented continuations and matches a command holding a separator', () => {
     const command = 'npm run e2e -- --grep a - b';
     assert.deepEqual(
-      read(`Verify-waiver: \`npm run e2e -- --grep\n  a - b\`\n  -- down\n`, [
+      read(`Verify-waiver: \`npm run e2e -- --grep\n  a - b\`\n  — down\n`, [
         'npm run e2e',
         command,
       ]),
       [{ command, reason: 'down' }],
+    );
+  });
+
+  it('a reasonless line for a longer entry never waives the shorter one', () => {
+    const entries = ['npm run e2e', 'npm run e2e -- smoke'];
+    assert.deepEqual(read('Verify-waiver: npm run e2e -- smoke', entries), []);
+    assert.deepEqual(
+      read('Verify-waiver: npm run e2e -- smoke — down', entries),
+      [{ command: 'npm run e2e -- smoke', reason: 'down' }],
     );
   });
 
@@ -163,6 +172,8 @@ describe('readVerifyWaivers', () => {
       'Verify-waiver: npm run e2e',
       'Verify-waiver: npm run other — why',
       'Verify-waiver: npm run e2e -- --grep x — why',
+      'Verify-waiver: npm run e2e -- smoke',
+      'Verify-waiver: npm run e2e -- smoke — why',
       'see Verify-waiver: npm run e2e — why',
     ]) {
       assert.deepEqual(read(log, entries), [], log);

@@ -34,9 +34,9 @@ export async function readStoryContract({ storyId, provider }) {
 
 /** The line and its indented continuations: commitlint caps a line at 100. */
 const WAIVER_LINE = /^Verify-waiver:[ \t]*(.*(?:\r?\n[ \t]+\S.*)*)/gim;
-const SEPARATED_REASON = /^\s+(?:—|–|--|-)\s+([^\s-].*)$/;
+/** A typeset dash only: ` -- ` and ` - ` can be part of a command. */
+const SEPARATED_REASON = /^\s+[—–]\s+(\S.*)$/;
 
-/** The command is matched, not split off: one may itself contain ` -- `. */
 function matchWaiver(text, commands) {
   const plain = text.replace(/`/g, '').replace(/\s+/g, ' ').trim();
   for (const command of commands) {
@@ -64,9 +64,7 @@ export function readVerifyWaivers({
   entries,
   git = gitSpawn,
 }) {
-  const commands = entries
-    .map(normalizeVerifyCommand)
-    .sort((a, b) => b.length - a.length);
+  const commands = entries.map(normalizeVerifyCommand);
   if (commands.length === 0) return [];
   let log;
   try {
