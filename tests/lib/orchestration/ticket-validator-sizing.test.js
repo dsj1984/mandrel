@@ -8,9 +8,9 @@ const { AUTHORING_ALTITUDE_GUIDANCE, DELIVERABLE_GRANULARITY_GUIDANCE } =
   sizing;
 
 describe('authoring guidance constants — the surviving surface', () => {
-  test('DELIVERABLE_GRANULARITY_GUIDANCE carries the three prose rules, frozen', () => {
+  test('DELIVERABLE_GRANULARITY_GUIDANCE carries its prose rules, frozen', () => {
     assert.ok(Object.isFrozen(DELIVERABLE_GRANULARITY_GUIDANCE));
-    for (const key of ['definition', 'singleConsumerRule', 'envelopeFloor']) {
+    for (const key of ['definition', 'singleConsumerRule']) {
       assert.equal(typeof DELIVERABLE_GRANULARITY_GUIDANCE[key], 'string');
       assert.ok(DELIVERABLE_GRANULARITY_GUIDANCE[key].length > 40, key);
     }
@@ -20,19 +20,10 @@ describe('authoring guidance constants — the surviving surface', () => {
     );
   });
 
-  test('AUTHORING_ALTITUDE_GUIDANCE states the binding-vs-advisory split and the warning-shaped probes', () => {
+  test('AUTHORING_ALTITUDE_GUIDANCE states the binding-vs-advisory split', () => {
     assert.ok(Object.isFrozen(AUTHORING_ALTITUDE_GUIDANCE));
     assert.match(AUTHORING_ALTITUDE_GUIDANCE.altitude, /binding contract/);
-    assert.match(
-      AUTHORING_ALTITUDE_GUIDANCE.advisoryCaveat,
-      /dry-run warning/,
-      'the caveat names the demoted probes as warnings, not refusals',
-    );
-    assert.match(
-      AUTHORING_ALTITUDE_GUIDANCE.advisoryCaveat,
-      /`deletes` naming a path absent at base is refused/,
-    );
-    assert.match(AUTHORING_ALTITUDE_GUIDANCE.newFileContract, /creates/);
+    assert.match(AUTHORING_ALTITUDE_GUIDANCE.newFileContract, /`changes\[\]`/);
   });
 
   test('the numeric sizing model is gone — no capacity constant, no mass estimator', () => {

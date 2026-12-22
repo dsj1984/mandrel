@@ -340,8 +340,14 @@ describe('plan-context systemPrompts fold', () => {
     assert.equal('riskHeuristics' in env, false);
     assert.equal('maxTickets' in env, false);
     assert.match(env.systemPrompts.story, /Emit exactly one Story by default/);
-    assert.doesNotMatch(env.systemPrompts.story, /THE COLLISION REFUSAL/);
-    assert.match(env.systemPrompts.storySplitRules, /THE COLLISION REFUSAL/);
+    assert.doesNotMatch(
+      env.systemPrompts.story,
+      /Persist refuses the whole plan/,
+    );
+    assert.match(
+      env.systemPrompts.storySplitRules,
+      /Persist refuses the whole plan/,
+    );
     assert.deepEqual(env.systemPrompts, buildSystemPrompts());
     assert.equal(env.ticketSchema, TICKET_SCHEMA_DESCRIPTOR);
     assert.equal(env.ticketSchema.itemFields.type.includes('story'), true);
@@ -1000,8 +1006,6 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
     story.body.goal = 'Harden the widget pipeline against stale snapshots.';
     story.body.spec =
       'Contract: lib/existing/module.js keeps its exported signature.';
-    story.body.context =
-      '- Entry point: `lib/existing/module.js` — the exported `run`.';
     story.body.references = ['lib/existing/module.js'];
     story.acceptance = [
       'The hardened pipeline resolves the snapshot and the pinned test passes',

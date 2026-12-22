@@ -1142,6 +1142,17 @@ Register the section after Spec.
     assert.ok(md.indexOf('## Context') < md.indexOf('## Changes'));
   });
 
+  it('a body carrying both Slicing and Context round-trips unchanged', () => {
+    const markdown = CONTEXT_MARKDOWN.replace(
+      '\n\n## Spec\n',
+      '\n\n## Slicing\n1. Parse — verify: npm test\n2. Serialize\n\n## Spec\n',
+    );
+    const { body } = parse(markdown);
+    assert.match(body.slicing, /^1\. Parse/);
+    assert.match(body.context, /^- Entry point: /);
+    assert.equal(serialize(body), markdown);
+  });
+
   it('AC-1: a body without Context parses to an empty field and serializes byte-identically', () => {
     const { body, info } = parse(CANONICAL_MARKDOWN);
     assert.equal(body.context, '');
