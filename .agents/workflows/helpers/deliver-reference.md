@@ -151,8 +151,7 @@ one-Story run is `inline`, every Story of a multi-Story run is `subagent`
 however lite its body. A Story with `dispatchMode: "inline"` executes
 [`deliver-story.md`](deliver-story.md) **inline in this session** — no
 `story-worker` boot — threading the same `docsDigestPath` / `checklistPath` /
-change-set discipline as a spawned worker. It does not touch the acceptance
-verdict owner ([`deliver-digest.md`](deliver-digest.md) § 3).
+change-set discipline as a spawned worker.
 
 **Issue a beat's spawns in one turn.** A beat hands you a ready set, not a
 queue: those Stories have no dependency edge between them and no shared write
@@ -170,9 +169,8 @@ exposes agent dispatch, spawn each ready Story as its own
 `subagent_type: story-worker` sub-agent — it boots on the role-scoped
 [`story-worker`](../../agents/story-worker.md) context (its own system prompt, no
 entry-doc @-closure) carrying every worker MUST standalone. The sub-agent
-runs init → implement → the skeleton-scored self-eval (`acceptance-eval.js
---init`, then one scoring call) → the one `story-handoff.js` command, and
-stops at its `ready` envelope with the branch pushed; **you**
+runs init → implement → the one `story-handoff.js` command, and stops at its
+`ready` envelope with the branch pushed; **you**
 own Step 3, serialized — see `/mandrel-deliver` § Closing what the workers hand back.
 
 **The beat writes the prompt; you pass the file.** Each `ready[]` entry carries
@@ -183,8 +181,7 @@ footprint-matched write-time audit checklist built from the Story's declared
 `changes[]` / `references[]`, null when nothing matched, at the same
 Story-scoped path `single-story-init.js` returns in its envelope — the Story's
 `## Context` and `## References` sections verbatim when present, and the tail
-(`acceptance-eval.js --init`, whose one `files` list goes to the verdict
-owner — never let a critic re-derive the diff — then `story-handoff.js`). It
+(`story-handoff.js`). It
 names no workflow doc as a mandatory read. An unmatched checklist costs nothing: the maker-blind close-scope pass
 still covers the Story.
 
@@ -289,22 +286,12 @@ confirm instead (`captureStoryFollowUps`).
 - Every step is best-effort and never throws: a stale container costs
   tidiness, not a landed Story's envelope.
 
-## Ceremony (profiles + two scopes)
-
-The ceremony rule is digest § 3: `delivery.routing.ceremonyProfile` alone names
-the acceptance verdict owner; the change level derived from the Story's own
-diff selects **review depth**.
-
-| Profile | Acceptance verdict owner | When to use |
-| --- | --- | --- |
-| `minimal` | Inline self-eval | Tiny trusted N=1 Stories |
-| `standard` | Inline self-eval | Default |
-| `strict` | Fresh-context critic | High-assurance / regulated surfaces |
+## What runs, by scope {#scopes}
 
 | Scope | What runs | Mechanism |
 | --- | --- | --- |
 | **Per-Story (always)** | Gates, branch discipline, close-and-land | `deliver-story` / `single-story-close` |
-| **Per-Story (profile)** | Acceptance verdict owner (the rule: digest § 3) | `ceremony-routing.js` |
+| **Per-Story (handoff)** | `verify[]` entries · `acceptance[]` judged by a fresh reviewer | `story-handoff.js` + `acceptance-check.js` |
 | **Per-Story (derived level)** | Review depth | `review-depth.js` + `code-review.js` |
 | **Per-run (N>1)** | Follow-up roll-up · container-Epic report (· audit roster on `--audit-roster`) | `plan-run-epilogue.js` once at run end |
 | **Per-Story land tail** | Follow-up capture · status resync · Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
@@ -459,8 +446,8 @@ the seat and post-capture steps follow it, and how each re-run skips are in
   re-invokes you; never spawn a task to poll or `sleep`-loop against it. On a
   host stop notice, re-run it once; a second stop is the blocked path
   ([`parallel-tooling.md`](parallel-tooling.md) Rule 2).
-- **Redraft rounds.** Run the scoped projects for the roots you changed plus
-  `verify[]`, not the whole suite; only the one run needs credit.
+- **Between handoffs.** Run the scoped projects for the roots you changed,
+  not the whole suite; only the one run needs credit.
 - **A seat refusal** names the fix: re-run the digest § 5 capture, then seat.
   It refuses when no coverage-capture stamp is fresh for the tree, or when
   the CRAP seat resolves fewer than every in-scope method — the artifact's
@@ -478,7 +465,7 @@ the seat and post-capture steps follow it, and how each re-run skips are in
   re-run.
 
 **Findings in one run.** `story-handoff.js --report-all` lists every
-preflight and post-capture finding in one `fix-required` without spawning a
+preflight, `verify[]` and post-capture finding in one `fix-required` without spawning a
 suite, crediting, seating, committing or pushing; post-seat checks wait for a
 real run, because it seats nothing.
 
@@ -507,9 +494,14 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   verifier, the sweep and the re-check of an earlier CRITICAL run on the
   primary review's CLI, never the other one: a missing CLI leaves the
   CRITICAL blocking.
+- **An unmet `acceptance[]` item is a CRITICAL** naming the criterion, raised
+  by one separate call for the whole change and exempt from the class sweep.
+  Fix the gap; a criterion that is wrong is the operator's to override. With
+  no review CLI or verdict it is a recorded degradation under
+  `delivery.codeReview.onNoVerdict`.
 - **A review `error` never blocks** — close computes the review itself.
 - **`blocked` with cause `review-cap`** fires on one of three triggers,
-  `cap` being `delivery.acceptanceEval.maxRounds`: one CRITICAL survived
+  `cap` being `delivery.codeReview.maxRounds`: one CRITICAL survived
   `cap` runs (a re-raise counts only when a verifier confirmed it, or no
   verifier ran); `2 × cap` stalled rounds, each with an earlier open
   CRITICAL still there; or `4 × cap` CRITICAL rounds of any kind. Rounds

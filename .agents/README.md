@@ -141,7 +141,7 @@ gitignored:
   `AskUserQuestion` means the host's question idiom: on Codex, ask in plain
   text and wait for the reply (`instructions.md` § 1.A).
 - **Role agents.** A workflow's `subagent_type: <role>` dispatch spawns the
-  project custom agent `<role>` (`story-worker`, `acceptance-critic`,
+  project custom agent `<role>` (`story-worker`,
   `plan-critic`, `auditor`) on Codex, per `instructions.md` § 1.A. The
   generated TOML inlines the security baseline and sets no `model`, so the
   Codex session's model applies. Your own `.codex/agents/*.toml` files are
@@ -253,7 +253,7 @@ mandrel sync-commands      # rebuild .claude/commands/ and .agents/skills/workfl
 ### `mandrel sync-agents`
 
 Regenerates the flat `.claude/agents/` projection from `.agents/agents/` —
-the role-scoped boot contexts (`story-worker`, `acceptance-critic`) that
+the role-scoped boot contexts (`story-worker`, `plan-critic`, `auditor`) that
 `delivery.routing.roleScopedAgents` (default `true`) dispatches spawns
 against — and the Codex custom agents `.codex/agents/mandrel-<role>.toml`
 (checked by `codex-agents-in-sync`). Same delegation shape, wiring, and version-match refusal as
@@ -771,8 +771,8 @@ Important schema groups:
 
 - Configuration: `agentrc.schema.json`, mirrored from the runtime config
   schemas.
-- Story / signal contracts: `signal-event.schema.json`, acceptance-eval
-  verdicts, and related runtime envelopes.
+- Story / signal contracts: `signal-event.schema.json` and related runtime
+  envelopes.
 - Runtime reports: audit results, CRAP and maintainability reports,
   performance summaries, friction and signal events, and validation
   evidence.
@@ -875,7 +875,7 @@ yanks the claim back from whoever legitimately took over.
   path requires `github.operatorHandle` to be set — without an operator identity
   the lease has no owner to record.
 - **`/mandrel-plan`** does not take a planning lease on an Epic ticket. Planning is a
-  short authoring ceremony over Stories; concurrent `/mandrel-plan` runs coordinate
+  short authoring pass over Stories; concurrent `/mandrel-plan` runs coordinate
   via ordinary GitHub issue creation, not an Epic lease guard.
 
 ---

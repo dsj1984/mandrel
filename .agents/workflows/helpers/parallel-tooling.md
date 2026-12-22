@@ -126,8 +126,7 @@ long-running shells. A sub-agent does **not** fan out again on its own
 initiative: every nesting level re-pays the always-loaded context (see
 [`instructions.md` § 4](../../instructions.md)), and the cost compounds with
 depth. The one exception is a dispatch the sub-agent's own workflow names
-explicitly — for example the maker-blind acceptance critic a `strict`-profile
-Story worker spawns — which stays legal at that depth.
+explicitly, which stays legal at that depth.
 
 ## Constraints
 

@@ -115,7 +115,6 @@ exit code, a status, a label or a gate outcome.
 | Surface | What it does |
 | --- | --- |
 | `single-story-init.js` | A default read after the Story flips to `agent::executing`. It starts the cursor. |
-| `acceptance-eval.js` | A `--throttle` read, on `--init` and on scoring. |
 | `story-handoff.js` | A `--since-start` read, so the hand-off lists every pertinent event of the delivery. |
 | `single-story-close.js` | A `--since-start` read, carried in the terminal envelope. |
 | Merge confirmation | Publishes one `landed` event on the Story (`--once`), with all of the merged PR's files as `--paths` and the PR as `--link`. Only a list too large to carry in one event — GitHub's 3000-file listing cap reached, or a path list over the comment budget — is sent to everyone instead, with no paths. |

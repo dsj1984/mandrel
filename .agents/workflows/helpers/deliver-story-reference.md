@@ -52,7 +52,7 @@ a backstop, not a substitute for prefixing paths correctly.
 
 ---
 
-## Engine invariants and ceremony
+## Engine invariants
 
 **Prerequisites before Step 0.** A `type::story` issue, a clean
 `gh auth status`, and `project.baseBranch` present both locally and on
@@ -61,14 +61,12 @@ a backstop, not a substitute for prefixing paths correctly.
 table is digest § 2.
 
 **A cheap shape never buys a cheaper landing.** A small Story collapses only
-the _advisory_ ceremony — the fresh-critic / Tech-Spec authoring a
-one-artifact scope does not earn. The close-validation gates (lint / test /
+the planning a one-artifact scope does not earn. The close-validation gates (lint / test /
 format / coverage / CRAP / maintainability), the PR to `main`, and the
 `rules/security-baseline.md` MUSTs run exactly as for any other Story. There
 is no gate bypass to opt into, and nothing in the ticket can declare one.
 
-**The ceremony rule has one home: digest § 3**, and the dispatch rule is
-digest § 1. The light path is the one caller that reads the authored body's
+The dispatch rule is digest § 1. The light path is the one caller that reads the authored body's
 shape, through `deriveStoryShape` (`lib/orchestration/complexity-gate.js`).
 
 ---
@@ -125,7 +123,7 @@ from the Story's declared `changes[]` / `references[]`; null when no lens
 matches) on every path, and a multi-Story dispatch prompt names the same
 path. Read it before you write and self-check as you author.
 
-**Full-suite discipline (spine Step 2.5).** Repo-invariant guards —
+**Full-suite discipline (spine Step 2).** Repo-invariant guards —
 drift-guard and schema tests outside the Story's scoped greps — are the
 failure class that bounces deliveries, and close-validation discovers them
 only after the whole close pipeline has run. `story-handoff.js` runs the one
@@ -135,49 +133,12 @@ credited suite before hand-off; what it runs is stated once, in
 **Conflict with `main` mid-implementation** → resolve as you would any branch
 rebase; the rebase base is `main` directly.
 
-### Step 1a — self-eval mechanics
-
-**One verdict owner per Story** — `verdictOwner: 'fresh-critic' |
-'inline-self-eval'` from `resolveCeremonyForRisk`, following the ceremony
-profile alone (digest § 3). Exactly one pass authors the verdict — never both,
-and never a preliminary self-assessment before dispatching a fresh critic.
-`acceptance-eval.js` is the deterministic **scorer** of that one verdict —
-schema validation, round cap, proceed / redraft / block — not an additional
-pass over the criteria. The invocation and the one-verdict-one-call rule are
-digest § 4; per-round mechanics are
-[`acceptance-self-eval.md`](acceptance-self-eval.md).
-
-**On `decision: "block"`** — the gate itself posts a `friction` comment
-naming the unmet criteria and transitions the Story to `agent::blocked`. A
-failed post or transition is logged and named in its error, never masking
-the non-zero exit; only then flip `agent::blocked` by hand. To also record
-the refusal's failure shape as a friction signal, wrap the scoring call:
-
-```bash
-node .agents/scripts/diagnose-friction.js --story <storyId> \
-  --cmd node .agents/scripts/acceptance-eval.js --story <storyId> --verdict <verdict-path> --cwd <workCwd>
-```
-
----
-
-## Step 2 — Ceremony detail
-
-`ceremony-derive.js` (digest § 3) is the change-set enumeration, the level
-derivation ([`deriveChangeLevel`](../../scripts/lib/orchestration/review-depth.js))
-and the ceremony resolution
-([`resolveCeremonyForRisk`](../../scripts/lib/orchestration/ceremony-routing.js))
-in one call; the worker receives the same derivation from
-`acceptance-eval.js --init`. Hand the **same** `files` list to the verdict
-owner (Step 1a) —
-an evaluator that re-ran its own `git diff` could score a different set than
-the one that routed it.
-
 ---
 
 ## Step 3 — Merge wait, async mode, and flags
 
 **Step 3 is the orchestrator's, and it is serialized.** A dispatched
-`story-worker` ends its turn at a pushed branch (spine § Step 2.5); the session
+`story-worker` ends its turn at a pushed branch (spine § Step 2); the session
 that dispatched it runs close. Two reasons:
 
 1. **A sub-agent cannot resume itself.** It gets no notification when a

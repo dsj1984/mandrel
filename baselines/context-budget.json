@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-22T00:46:31.303Z",
+  "generatedAt": "2026-12-22T00:50:01.697Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {

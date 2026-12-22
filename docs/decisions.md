@@ -40,6 +40,7 @@ superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261221-6410`](decisions/20261221-6410.md) | The handoff runs the Story's checks and a fresh reviewer judges its acceptance criteria | `.agents/scripts/lib/orchestration/review-providers/acceptance-check.js` | Accepted |
 | [`20261217-6394`](decisions/20261217-6394.md) | This repository's Claude Code settings deny GitHub's publishing tools, keep `--force-with-lease`, and start in auto mode | `.claude/settings.json` | Accepted |
 | [`20261210-agentrc-leaf-key-ceiling`](decisions/20261210-agentrc-leaf-key-ceiling.md) | Each leaf-key ceiling raise names the source the new key could not be derived from; one line per key | `scripts/lib/agentrc-key-ceiling.js` | Accepted |
 | [`20261209-6332`](decisions/20261209-6332.md) | llm-review runs through the delivery host's CLI, pinned per Story, with no fallback | `.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js` | Accepted |
@@ -69,11 +70,10 @@ superseded — open it before citing it.
 | [`20260917-5355`](decisions/20260917-5355.md) | Probe GraphQL reachability at close init; defer the `gh pr` REST migration | `.agents/scripts/lib/gh-exec.js` | Accepted in part |
 | [`20260917-5345`](decisions/20260917-5345.md) | The multi-Story run is a script beat plus spawns and closes | `.agents/scripts/deliver-run.js` | Accepted |
 | [`20260917-5344`](decisions/20260917-5344.md) | The light gate reads evidence only; an escalation may continue in-session | `.agents/scripts/lib/orchestration/light-suitability.js` | Accepted |
-| [`20260917-5343`](decisions/20260917-5343.md) | The delivering worker owns its acceptance verdict; a recorded verdict buys one rerun | `.agents/scripts/lib/orchestration/ceremony-routing.js` | Accepted |
 | [`20260917-5342`](decisions/20260917-5342.md) | The authoring contract is the outcome; persist derives and warns | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |
 | [`20260917-5341`](decisions/20260917-5341.md) | One home per delivery rule; the unattended follow-up filer is opt-in | `.agents/workflows/helpers/deliver-digest.md` | Accepted |
 | [`20260917-5340`](decisions/20260917-5340.md) | Resident-context measurements are reports; the always-loaded closure is the one gate | `.agents/scripts/check-context-budget.js` | Accepted |
-| [`20260912-5313`](decisions/20260912-5313.md) | The delivery diet: deliver-time knobs bound by risk, not by count | `.agents/scripts/ceremony-derive.js` | Accepted in part |
+| [`20260912-5313`](decisions/20260912-5313.md) | The delivery diet: deliver-time knobs bound by risk, not by count | `.agents/scripts/lib/orchestration/review-depth.js` | Accepted in part |
 | [`20260912-5312`](decisions/20260912-5312.md) | The planning diet: no plan-time limit that never fires on real work | `.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js` | Accepted |
 | [`20260911-5300`](decisions/20260911-5300.md) | Follow-up ownership is three buckets; unroutable is an outcome | `.agents/scripts/lib/github/framework-repo.js` | Accepted |
 | [`20260906-5160a`](decisions/20260906-5160a.md) | Why the CI verdict set carries `capacity` and `unreproducible-tier` | `.agents/rules/ci-remediation.md` | Accepted |
@@ -119,7 +119,7 @@ superseded — open it before citing it.
 | [`20260512-loop-adoption`](decisions/20260512-loop-adoption.md) | Adopt built-in `/loop`; no homegrown surface to reconcile | `.agents/scripts/lib/util/poll-loop.js` | Accepted |
 | [`20260513-command-naming-discipline`](decisions/20260513-command-naming-discipline.md) | Domain-vocabulary command names; single Mandrel-prefixed discover… | `.agents/scripts/sync-claude-commands.js` | Accepted in part |
 
-**Closed (36).** Body collapsed to a one-line outcome; full text
+**Closed (37).** Body collapsed to a one-line outcome; full text
 at the release tag named in the entry.
 
 | Decision | Recorded | Status |
@@ -134,6 +134,7 @@ at the release tag named in the entry.
 | [`20261112-6068`](decisions/20261112-6068.md) | Untested CLI wiring raises the agentrc leaf-key ceiling to 169 (superseded) | Superseded |
 | [`20261111-6050`](decisions/20261111-6050.md) | Close's CI revalidation after a base merge raises the agentrc leaf-key ceiling to 168 (superseded) | Superseded |
 | [`20261108-6031`](decisions/20261108-6031.md) | The CRAP preview scope raises the agentrc leaf-key ceiling to 160 (superseded) | Superseded |
+| [`20260917-5343`](decisions/20260917-5343.md) | The delivering worker owns its acceptance verdict, and a recorded verdict buys one rerun | Superseded |
 | [`20260519-adapter-layer-removed`](decisions/20260519-adapter-layer-removed.md) | Delete the `IExecutionAdapter` abstraction (superseded) | Superseded |
 | [`20260514-drop-churn-idle`](decisions/20260514-drop-churn-idle.md) | Drop `churn` + `idle` from active perf-signal taxonomy (superseded) | Superseded |
 | [`20260507-1030a`](decisions/20260507-1030a.md) | Performance-signal telemetry — events local, summaries on tickets (superseded) | Superseded |

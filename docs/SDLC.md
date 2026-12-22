@@ -45,15 +45,15 @@ From zero to shipped:
    (the [light path](#the-unplanned-light-path)). Every Story runs through the
    one delivery engine,
    [`helpers/deliver-story`](../.agents/workflows/helpers/deliver-story.md):
-   init → implement → acceptance self-eval → `story-handoff.js` (credited
-   suite run, push, held review) → close (gates, PR, review, auto-merge) →
+   init → implement → `story-handoff.js` (`verify[]`, credited suite run,
+   push, held review) → close (gates, PR, review, auto-merge) →
    merge confirm.
 
 That is the whole happy path. Everything below is **detail** you only need
 when the default flow requires adjustment. It **links** to
 [`mandrel-plan.md`](../.agents/workflows/mandrel-plan.md) and
 [`mandrel-deliver.md`](../.agents/workflows/mandrel-deliver.md) rather than
-re-documenting the ceremony they own.
+re-documenting the steps they own.
 
 ## Core Principles
 
@@ -131,7 +131,7 @@ graph LR
     subgraph Phase2 ["Phase 2: Deliver"]
         direction TB
         E["👤 /mandrel-deliver &lt;ids | epic | prompt&gt;"]:::manual
-        F["🤖 deliver-story: init worktree → implement<br/>→ self-eval → credited run → push"]:::agentic
+        F["🤖 deliver-story: init worktree → implement<br/>→ handoff: verify, credited run, push, review"]:::agentic
         G["🤖 close: gates → base-sync → PR<br/>→ review → arm auto-merge"]:::agentic
         E --> F --> G
         G -.-> G_Art["📄 PR open against main"]:::artifact
@@ -193,14 +193,12 @@ This section states the contract the rest of the SDLC depends on.
   operator — or, under `--yes`, becomes a declarative
   *decision-made-by-default* Key Assumption.
 - **One Story by default.** The author writes `stories.json` in one pass: a
-  body (`## Goal`, optional `## Slicing`, `## Spec`, `## Context`,
+  body (`## Goal`, `## Spec`,
   `## Changes`, `## References`, `## Non-Goals`) plus top-level
-  `acceptance[]` / `verify[]`. The Spec decides every load-bearing mechanism
-  and `## Context` hands the deliverer the facts verified while planning, so
-  a smaller delivery model need not rediscover them. Specs are inline
+  `acceptance[]` / `verify[]`. The Spec decides every load-bearing mechanism. Specs are inline
   at any length, never spilled to `docs/`. It splits into N>1 siblings
   **only** on near-zero overlap or a genuine architectural seam; coupled work
-  stays one Story, staged by `## Slicing` checkpoints.
+  stays one Story.
 - **Three conditional gates.**
   - **Gate #1** stops only for a HITL unknown or a non-empty `duplicates[]`;
     otherwise the run announces the sharpened intent and one advisory line.
@@ -270,27 +268,20 @@ filter metadata, never a resolution input — Stories deliver across plan runs.
    returns the footprint-matched write-time `checklistPath` (null when no
    lens matches) — the same path a multi-Story dispatch prompt names.
 2. **Implement** — against the Story's `## Spec`, `acceptance[]` and
-   `verify[]`, walking any `## Slicing` rows as intra-session commit
-   checkpoints.
-3. **Acceptance self-eval (required)** — `acceptance-eval.js --init` writes
-   the verdict skeleton (one empty record per `acceptance[]` item) and prints
-   the change set and verdict owner; the owner fills it with `verify[]`
-   output as evidence and `acceptance-eval.js` scores it once per round,
-   bounded by `delivery.acceptanceEval.maxRounds` (default 2):
-   `proceed` / `redraft` / `block`. An unfilled record is refused without
-   consuming a round.
-4. **Handoff** — one command, `story-handoff.js --story <id> --cwd
-   <workCwd>`, runs the worker's whole tail: lint, `quality-preview.js`
+   `verify[]`, one commit per cohesive step.
+3. **Handoff** — one command, `story-handoff.js --story <id> --cwd
+   <workCwd>`, runs the worker's whole tail: merge the base branch in, lint, `quality-preview.js`
    and the standalone ratchets CI's `baselines` job runs (dead exports, import
    cycles, cyclomatic — each only when its baseline is committed),
-   merge the base branch in, the **one** credited full-suite run
+   the Story's scoped `verify[]` entries, the **one** credited full-suite run
    (`coverage-capture.js` or `evidence-gate.js`, by the same predicate close
    registers `coverage-capture` on), seat baseline rows for new methods, push
    `story-<id>` and confirm the remote ref, and compute the held Story-scope
-   review. It prints one envelope with one of three statuses:
+   review, where a fresh reviewer also judges every `acceptance[]` item (an
+   unmet one is a CRITICAL). It prints one envelope with one of three statuses:
    - **`ready`** (exit 0) — hand off to close.
-   - **`fix-required`** (exit 2) — a preflight finding, a red or deferred
-     suite, a base-merge conflict, a non-fast-forward push, a push GitHub's
+   - **`fix-required`** (exit 2) — a preflight finding, a failing
+     `verify[]` entry, a missing app check, a red or deferred suite, a base-merge conflict, a non-fast-forward push, a push GitHub's
      ruleset engine refused (`fatal error in commit_refs_rules`) that the
      handoff's own first-parent stepped push could not get past either, or a
      CRITICAL review, with its evidence path; labels untouched. The worker
@@ -304,13 +295,13 @@ filter metadata, never a resolution input — Stories deliver across plan runs.
    A re-run on an unchanged tree spawns no suite, seats nothing, pushes
    nothing and recomputes no review. The handoff never runs close, opens a
    PR or writes any other label — the Story stays `agent::executing`.
-5. **Close** (`single-story-close.js`, the orchestrator's step) — close-
+4. **Close** (`single-story-close.js`, the orchestrator's step) — close-
    validation gates → base-sync → push → PR → Story-scope code review →
    arm auto-merge → `agent::closing` → merge wait (syncs a DIRTY PR,
    re-arms a disarmed one) → `agent::done` → post-land tail (which reaps the
    worktree, then the local ref). It emits one schema-validated terminal
    envelope: `landed` | `pending` | `blocked` | `failed`.
-6. **Per-run epilogue (N>1)** — `plan-run-epilogue.js` after the last Story
+5. **Per-run epilogue (N>1)** — `plan-run-epilogue.js` after the last Story
    lands: the `follow-ups` roll-up and a container-Epic report; the audit
    roster is opt-in (`--audit-roster`).
 
@@ -323,17 +314,11 @@ story-<id>  →  PR  →  main (squash + required checks)
 There is no `epic/<id>` integration branch and no `--no-ff` wave merge.
 Dependent Stories land sequentially so each builds on the previous merge.
 
-### Ceremony
+### Review depth
 
-Who authors a Story's acceptance verdict is selected by
-`delivery.routing.ceremonyProfile` (`minimal` | `standard` | `strict`, default
-`standard`) and by nothing else: `minimal` / `standard` → the implementing
-agent's inline self-eval; `strict` → a fresh maker-blind `acceptance-critic`.
-The **derived change level** (`ceremony-derive.js`: a registered sensitive
-path → `high`) is a separate decision that tunes **review depth** only. Hard
-gates (lint / test / format / coverage / CRAP / maintainability) always run at
-close. The profile table lives in
-[`deliver-reference.md` § Ceremony](../.agents/workflows/helpers/deliver-reference.md).
+The **derived change level** (a registered sensitive path → `high`) tunes
+**review depth** only (`review-depth.js`). Hard gates (lint / test / format /
+coverage / CRAP / maintainability) always run at close.
 
 ### The unplanned (light) path
 
@@ -346,7 +331,7 @@ execution while keeping every gate
    An escalation emits an `escalated` terminal envelope naming the
    `/mandrel-plan` command that owns the work, and creates nothing.
 2. Otherwise it authors a minimal **receipt Story**, and the work runs through
-   the same `single-story-init.js` engine, self-eval and `story-handoff.js`.
+   the same `single-story-init.js` engine and `story-handoff.js`.
 3. A **diff backstop** (`deliver-light.js --backstop`) re-checks the actual
    committed diff against `LIGHT_DIFF_CEILINGS`; an over-ceiling or sensitive
    diff blocks and recycles the receipt into `/mandrel-plan <storyId>`.
@@ -366,7 +351,8 @@ Agents update state on GitHub, always through `update-ticket-state.js`:
   them to `agent::ready`. When a `projectNumber` is configured, the Projects v2
   Status column is synced on each transition and re-asserted after merge.
 - **Acceptance/verify**: the agent works the Story's inline `acceptance[]` /
-  `verify[]`; `verify[]` output is the evidence the self-eval scores.
+  `verify[]`; the handoff runs `verify[]` and a fresh reviewer judges
+  `acceptance[]`.
 - **Friction and follow-ups**: a blocked Story gets a structured `friction`
   comment naming the decision needed (posted by the blocking agent or by the
   close phase that stopped — base-sync conflict, review block, wrong-tree
@@ -376,7 +362,7 @@ Agents update state on GitHub, always through `update-ticket-state.js`:
 - **Delivery stage**: each Story carries at most one `delivery-stage`
   structured comment, so a tool on another machine can show how far a
   delivery has got. It is written on stage entry only: init completing
-  writes `build`, `acceptance-eval.js --init` writes `check`, handoff
+  writes `build`, handoff
   starting writes `handoff`, close starting writes `close`, and
   `single-story-confirm-merge.js` starting writes `merge`. Phases inside a
   stage are never published, and entering the stage the comment already
@@ -496,8 +482,8 @@ blocker resolution. PR merge is autonomous via armed auto-merge.
 - A destructive action not pre-authorized by the ticket body.
 - `remoteVerified: false` at init, or an external-service failure preventing
   progress.
-- Acceptance self-eval exhausting its round cap with criteria still unmet, or
-  a CRITICAL review finding that survives the fix loop.
+- A CRITICAL review finding, an unmet acceptance criterion included, that
+  survives the fix loop.
 - A light-path diff backstop refusal.
 
 ### What is *not* gated at runtime
@@ -673,7 +659,7 @@ Each Story runs in `.worktrees/story-<id>/`, which checks out the **Story
 branch's own copy** of every tracked file — including `.agentrc.json` — and
 receives a **copy** of `.agentrc.local.json` at provisioning. Edits made in
 the main checkout afterwards do **not** reach worker-side scripts that run
-against the worktree (`acceptance-eval.js --init`, `story-handoff.js`,
+against the worktree (`story-handoff.js`,
 `coverage-capture.js`, `evidence-gate.js`). Close runs with `--cwd <main-repo>` and reads the main
 checkout's config directly. When tuning knobs mid-Story:
 

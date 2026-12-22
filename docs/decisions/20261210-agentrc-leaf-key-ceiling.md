@@ -89,6 +89,10 @@ filled with rows that differed only by key.
 - `delivery.quality.gates.coverage.newFileMinimum` (Story #6402, 182): the bar
   a new file must meet is a per-component policy distinct from the rollup
   floor; `floors["*"]` is a repo-wide average and cannot express it.
+- Removed `delivery.acceptanceEval.maxRounds` and
+  `delivery.routing.ceremonyProfile`, added `delivery.codeReview.maxRounds`
+  (Story #6410, 181): the round cap moved to the review it bounds
+  ([`20261221-6410`](20261221-6410.md)).
 
 ### Consequences
 

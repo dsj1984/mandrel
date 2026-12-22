@@ -187,14 +187,14 @@ everything that follows.
   rather than trusting the client default (recent Claude Code builds have been
   reported to default to a small model), and Opus for workers:
   `delivery.routing.agentModels: { "story-worker": "opus" }`. Without that
-  override `story-worker`, `acceptance-critic` and `plan-critic` run on
+  override `story-worker` and `plan-critic` run on
   whatever the session runs on (`model: inherit`); `auditor` and
   `comment-classifier` pin `sonnet`.
 - **Re-choose effort when the model changes.** An effort level does not mean
   the same amount of work on another model, so do not carry one over.
 - **Role agents.** `story-worker` declares no effort and inherits the
   session's (Story #5426), resumed or not. The evaluator roles
-  (`acceptance-critic`, `plan-critic`, `auditor`) pin `medium`;
+  (`plan-critic`, `auditor`) pin `medium`;
   `comment-classifier`, a high-volume judging pass, pins `low`.
 - **Where pins live.** Effort and model pins belong only on role agents under
   `.agents/agents/`, never in workflow or command frontmatter: a command that
