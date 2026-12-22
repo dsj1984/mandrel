@@ -1644,7 +1644,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/deliver-recover.js",
-      "mi": 88.043
+      "mi": 89.061
     },
     {
       "path": ".agents/scripts/lib/orchestration/dependency-analyzer.js",
@@ -2240,7 +2240,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/open-pr.js",
-      "mi": 89.69
+      "mi": 92.369
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/options.js",
@@ -2268,7 +2268,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js",
-      "mi": 88.779
+      "mi": 89.926
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/push.js",
@@ -2276,7 +2276,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/reconcile-done.js",
-      "mi": 99.839
+      "mi": 106.35
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/review-block.js",
