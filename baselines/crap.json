@@ -3358,8 +3358,7 @@
     },
     ".agents/scripts/lib/config/delivery-routing.js": {
       "<anon getDeliveryRouting/flag(key)#0>": 2,
-      "getDeliveryRouting": 3,
-      "normalizeCeremonyProfile": 4
+      "getDeliveryRouting": 3
     },
     ".agents/scripts/lib/config/explain.js": {
       "<anon isSecretKey/some(segment)#0/SECRET_SEGMENT_PATTERNS.some(pattern)#0>": 1,
@@ -7703,7 +7702,6 @@
       "teeLockLines": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/code-review.js": {
-      "<anon computeStoryScopeReview/(opts)#0>": 1,
       "<anon onNoVerdictOf(config)#0>": 1,
       "<anon settleStoryScopeReview/info(m)#0>": 1,
       "<anon settleStoryScopeReview/warn(m)#0>": 1,
@@ -8938,7 +8936,6 @@
       "resolveVerifyCredit": 5,
       "runScopedVerifyEntry": 4,
       "scrubCredentialEnv": 1,
-      "spawnVerifyCommand": 2,
       "usesModuleMocks": 2,
       "withModuleMockFlag": 4
     },
