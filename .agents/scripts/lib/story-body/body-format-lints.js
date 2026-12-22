@@ -75,7 +75,7 @@ export function suggestPathEntryFix(raw) {
  * @property {string}  summary
  * @property {string}  badExample
  * @property {string}  goodExample
- * @property {boolean} autoFixable Whether a failing dry-run emits a fix-it.
+ * @property {boolean} autoFixable Whether a refused persist emits a fix-it.
  */
 
 /**
@@ -85,44 +85,32 @@ export function suggestPathEntryFix(raw) {
  */
 export const BODY_FORMAT_LINTS = Object.freeze([
   {
-    id: 'body-is-string',
-    summary:
-      'The Story `body` MUST be the serialized markdown string produced by `serialize()`, never a JSON object.',
-    badExample: '"body": { "goal": "…" }',
-    goodExample: '"body": "## Goal\\n…"',
-    autoFixable: false,
-  },
-  {
     id: 'goal-non-empty',
-    summary: 'The body MUST open with a non-empty `## Goal` sentence.',
-    badExample: '## Goal\n\n## Spec',
+    summary: 'The body opens with a non-empty `## Goal` sentence.',
+    badExample: '"goal": ""',
     goodExample:
-      '## Goal\nExchange short-lived JWTs so sessions survive a restart.',
+      '"goal": "Exchange short-lived JWTs so sessions survive a restart."',
     autoFixable: false,
   },
   {
     id: 'changes-path-entry-shape',
     summary:
-      'Every `## Changes` / `## References` bullet MUST name a path — a bare ' +
-      'path string is the default form and persist derives its assumption by ' +
-      'probing the base branch. Use the `{ path, assumption }` object ' +
-      `(assumption ∈ ${FILE_ASSUMPTION_VALUES.join(' | ')}) only to pin one ` +
-      'yourself; `deletes` always needs it. Prose bullets are rejected.',
+      'Every `## Changes` and `## References` bullet names a path, never ' +
+      `prose. The object form takes an assumption of ${FILE_ASSUMPTION_VALUES.join(' | ')}.`,
     badExample: '- the routing module and its tests',
     goodExample: '- src/app.js',
     autoFixable: true,
   },
   {
     id: 'changes-non-empty',
-    summary: 'A Story MUST declare at least one `## Changes` bullet.',
+    summary: 'At least one `## Changes` bullet.',
     badExample: '## Changes\n\n## Acceptance',
     goodExample: '- {"path": "src/app.js", "assumption": "creates"}',
     autoFixable: false,
   },
   {
     id: 'acceptance-non-empty',
-    summary:
-      'A Story MUST list at least one observable `acceptance[]` criterion.',
+    summary: 'At least one `acceptance[]` item.',
     badExample: '"acceptance": []',
     goodExample: '"acceptance": ["`npm run build` exits 0"]',
     autoFixable: false,
