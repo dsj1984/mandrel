@@ -2060,7 +2060,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/findings-renderer.js",
-      "mi": 104.683
+      "mi": 105.441
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-providers/generated-diff.js",
@@ -2512,7 +2512,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/verify-credit.js",
-      "mi": 98.065
+      "mi": 104.04
     },
     {
       "path": ".agents/scripts/lib/orchestration/worktree-dirty.js",
