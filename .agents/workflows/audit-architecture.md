@@ -8,7 +8,9 @@ claude-description: Audit module boundaries, coupling, layering violations and u
 Read-only structural review. Recommendations never alter external APIs or
 business logic. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-architecture-results.md`.
+`{{auditResultsDir}}/audit-architecture-results.md`. Each finding adds
+**Impact:** and **Category:**; the report adds **Triage Summary** and
+**Architecture Guardrail Coverage**.
 
 ## Scope
 
@@ -171,7 +173,7 @@ Pick the highest level the evidence supports.
 
 ## Report additions
 
-Beyond the core's skeleton (Executive Summary + Detailed Findings):
+Added to the core's skeleton:
 
 ```markdown
 # Architecture & Clean Code Review

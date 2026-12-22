@@ -8,7 +8,8 @@ claude-description: Audit test coverage gaps, flaky tests, weak assertions and t
 Audit the repository's tests, and in Story-scoped mode whether they prove the
 Story. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-quality-results.md`.
+`{{auditResultsDir}}/audit-quality-results.md`. Each finding adds
+**Category:**; the report adds **Test Strategy Assessment**.
 
 ## Scope
 
@@ -194,7 +195,7 @@ that writes nothing outside the workspace `temp/` tree.
 
 ## Report additions
 
-Beyond the core's skeleton (Executive Summary + Detailed Findings):
+Added to the core's skeleton:
 
 ```markdown
 # Testing & Quality Assurance Audit

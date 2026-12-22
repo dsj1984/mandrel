@@ -17,7 +17,8 @@ The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
 `{{auditResultsDir}}/audit-adrs-results.md`. Dimension values:
 `Decision Drift | Supersede-Chain Integrity | Structure & Status Hygiene |
-Missing Decision | Layout Conformance | Consolidation`.
+Missing Decision | Layout Conformance | Consolidation`; the report adds
+**Decision Coverage**.
 
 ## Applicability & layout detection
 
@@ -225,8 +226,8 @@ decision still matches the tree, never whether it was a good one.
 
 ## Report additions
 
-Beyond the core's skeleton (Executive Summary + Detailed Findings), the report
-shows what was claim-checked versus only chain-checked:
+Added to the core's skeleton, to show what was claim-checked versus only
+chain-checked:
 
 ```markdown
 # Decisions-Log (ADR) Audit Report
