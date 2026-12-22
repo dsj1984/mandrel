@@ -9,6 +9,7 @@
  */
 
 import { gitSpawn } from './git-utils.js';
+import { countSkipOptions } from './test-skip-options.js';
 
 const DECLARATION_KEY = 'Test-weakening';
 const DECLARATION_RE = new RegExp(`^${DECLARATION_KEY}:(.*)$`, 'gim');
@@ -38,8 +39,6 @@ const JS_SKIP = [
   /\b(?:it|test|describe|context|suite|specify)\.(?:skip|todo|only)\b/g,
   /\b(?:xit|xtest|xdescribe|xcontext|fit|fdescribe)\s*\(/g,
   /\bt\.(?:skip|todo)\s*\(/g,
-  // The options object of a test call, whatever its title; never past `=>`.
-  /\b(?:it|test|describe|context|suite|specify)\s*\((?:(['"`])(?:\\[\s\S]|(?!\1)[^\\])*\1|(?!=>)[^{}'"`;])*\{[^{}]*?\b(?:skip|todo|only)\s*:\s*(?:true|['"`])/g,
   /^\s*\/\/+\s*(?:it|test|describe)\s*\(/gm,
 ];
 const FEATURE_SKIP = [/@skip\b/g];
@@ -48,8 +47,14 @@ const FEATURE_ASSERT = [/^\s*Then\b/gm];
 
 const rulesFor = (file) =>
   FEATURE_RE.test(file)
-    ? { skip: FEATURE_SKIP, assert: FEATURE_ASSERT }
-    : { skip: JS_SKIP, assert: JS_ASSERT };
+    ? {
+        skips: (text) => count(text, FEATURE_SKIP),
+        assert: FEATURE_ASSERT,
+      }
+    : {
+        skips: (text) => count(text, JS_SKIP) + countSkipOptions(text, file),
+        assert: JS_ASSERT,
+      };
 
 function count(text, patterns) {
   let n = 0;
@@ -188,8 +193,8 @@ function skippedFindings(files) {
   return files
     .filter((f) => f.status !== 'D')
     .flatMap((f) => {
-      const base = count(f.base, f.rules.skip);
-      const head = count(f.head, f.rules.skip);
+      const base = f.rules.skips(f.base);
+      const head = f.rules.skips(f.head);
       if (head <= base) return [];
       return [
         finding(f, 'skipped', `skip/todo/only markers ${base} → ${head}`),
