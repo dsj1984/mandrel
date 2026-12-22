@@ -239,8 +239,8 @@
     {
       "path": ".agents/scripts/lib/story-body/body-format-lints.js",
       "duplicatedLines": 9,
-      "totalLines": 130,
-      "percentage": 6.92
+      "totalLines": 118,
+      "percentage": 7.63
     },
     {
       "path": ".agents/scripts/lib/validation-evidence.js",

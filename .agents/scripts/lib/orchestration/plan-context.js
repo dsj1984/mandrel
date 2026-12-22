@@ -246,36 +246,20 @@ export function renderStoriesTemplate({ complexitySignals = null } = {}) {
       title: 'Fill: short descriptive title',
       body: {
         goal: 'Fill: one sentence stating why this Story exists.',
-        // A filled example: each line is a commit-boundary stage of the
-        // work, never a restated acceptance item, ending in the command that
-        // proves the stage before the next one starts.
-        slicing:
-          '1. Re-anchor the shared constant and its consumers — verify: node --test tests/constants.test.js\n' +
-          '2. Move the gate ahead of the first write and arm the refusal — verify: node --test tests/gate.test.js\n' +
-          '3. Delete the superseded module, its test and its flag — verify: npm run lint\n' +
-          '4. Regenerate the affected baselines; run the full gate chain — verify: npm test',
         spec:
-          'Optional — the decided approach: choose every load-bearing ' +
-          'mechanism and state it with its why; leave a choice open only ' +
-          'when it is genuinely not load-bearing. Contract and invariants ' +
-          'only — interfaces, status codes, security invariants — no ' +
-          'per-file behavior paragraphs. As long as the work needs. ' +
+          'Optional: the constraints. Fix a mechanism only for a contract ' +
+          'other code consumes, a security rule, a data shape or migration, ' +
+          'or an ADR-settled choice; otherwise leave the method open. Then, ' +
+          'briefly, verified facts: entry points, traps, the test to extend. ' +
           'Delete this field when acceptance[] carries the whole contract.',
-        context:
-          'Optional — the facts you verified while planning, tersely: entry ' +
-          'points (`path/to/file.ext` + symbol), the existing pattern to ' +
-          'mirror, the test file or harness to extend, known traps, the ' +
-          'scoped test command. Never a walkthrough. Delete when empty.',
         changes: buildTemplateChanges(complexitySignals),
         references: ['path/to/read-first.ext'],
         non_goals: [],
       },
       acceptance: [
-        'Fill: an outcome a PR reviewer can confirm from the diff and the verify output — as many as the capability has, no target and no ceiling',
+        'Fill: an outcome the reviewer can judge from the diff and the repository',
       ],
-      verify: [
-        'Fill: exact command or test path — the mechanical check the acceptance item rests on',
-      ],
+      verify: ['Fill: exact command or test path the handoff runs'],
       depends_on: [],
     },
   ];

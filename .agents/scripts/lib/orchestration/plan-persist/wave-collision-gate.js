@@ -62,8 +62,7 @@ export function assertNoWaveCollisions(waveTable, stories) {
       'dispatcher will refuse to co-dispatch these pairs, so the split buys ' +
       'no parallelism and costs a delivery session per Story:\n' +
       `${collisions.map(formatCollision).join('\n')}\n` +
-      'Remedy: merge each pair into the one Story it already is (its stages ' +
-      'belong in `## Slicing`), or order the pair with `depends_on` so the ' +
-      'members sit in different waves.',
+      'Remedy: merge each pair into the one Story it already is, or order ' +
+      'the pair with `depends_on` so the members sit in different waves.',
   );
 }

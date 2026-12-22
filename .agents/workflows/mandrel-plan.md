@@ -40,8 +40,7 @@ gates below (#1 and #2) and skips #3. Never offer it to an operator.
 ## Default-single split policy
 
 Author **one Story** unless the pieces have **near-zero overlap** or sit across
-an **architectural seam**. Coupled work stays one Story — `## Slicing`
-checkpoints, not sibling tickets ([ref](helpers/plan-reference.md)).
+an **architectural seam** ([ref](helpers/plan-reference.md)).
 
 ## Procedure
 
@@ -95,22 +94,19 @@ in one pass. `body` is markdown **or** a structured object;
 persist parses either, serializes canonical markdown and syncs top-level
 `acceptance[]` / `verify[]` in — never dual-author them.
 
-**Grounding = your reads + Phase 8.** Nothing inventories the repo: read each
-file you cite. A `changes[]` entry is a **bare path** by default — persist
-derives its assumption by probing the base branch and reports the derivation;
-pin `{path, assumption}` only when the probe would get it wrong, and always
-for a `deletes`, which is the one shape still refused on an absent path.
+Nothing inventories the repo: read each file you cite.
 Fields: [ref](helpers/plan-reference.md).
+
+**Reference image.** When how something looks matters, name an image in
+`## Spec` by repo path or issue attachment URL. The deliverer compares the
+running app with it.
 
 Artifacts under `temp/plan-<slug>/`: `stories.json` (**length 1 by default**;
 a Spec is as long as the work needs, inline, never under `docs/`) and optional
 `techspec.md` (**N===1 only**, folded into `## Spec`). Use the envelope
 `systemPrompts.story`; split only under the policy above, and when you do,
-read `systemPrompts.storySplitRules` too — it carries the schedule rules and
-the same-wave collision refusal the core omits. In **tickets mode** also read
-`systemPrompts.storyTicketsRules`: the source ticket is evidence, not a
-template — re-derive `acceptance[]` rather than carrying its list, handles
-and tier suffixes forward.
+read `systemPrompts.storySplitRules` too. In **tickets mode** also read
+`systemPrompts.storyTicketsRules`.
 
 **Tickets mode:** every Story authors a top-level `supersedes[]`. Persist
 refuses an id claimed twice or one that was not a source; an unclaimed source
@@ -152,12 +148,11 @@ node .agents/scripts/plan-persist.js \
   [--epic <id> | --epic-title "<name>" --epic-goal "<one paragraph>"]
 ```
 
-The run **lists its warnings** (a `creates` / `refactors-existing` the base
-branch disagrees with, a goal or acceptance path absent at base, an empty
+The run lists its **persist warnings** (a `creates` / `refactors-existing` the
+base branch disagrees with, a goal or acceptance path absent at base, an empty
 `verify[]`, a source id assigned to the primary Story by default, an open
 question in a body) and the `changes[]` repairs it applied
 ([list](helpers/plan-reference.md)). Read them; they never stop the persist.
-Add `--dry-run` to validate without creating anything.
 
 Persist creates `type::story` issue(s), a **metadata-only** `plan-run::<id>`
 label, `blocked by #<id>` footers for every `depends_on` edge, and on a Gate #3
