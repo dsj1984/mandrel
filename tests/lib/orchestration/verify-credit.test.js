@@ -6,8 +6,6 @@ import {
   classifyVerifyEntries,
   normalizeVerifyCommand,
   parseVerifyEntry,
-  planVerifyExecution,
-  resolveVerifyCredit,
   runScopedVerifyEntry,
   verifyInvocation,
 } from '../../../.agents/scripts/lib/orchestration/verify-credit.js';
@@ -20,26 +18,7 @@ const isFullSuiteCommand = (command) => {
   return required.length > scoped.length;
 };
 
-describe('verify[] credit — the suite is paid for once', () => {
-  const credited = (command, over = {}) =>
-    resolveVerifyCredit(
-      { command, storyId: 5174, worktree: '/abs/worktree', cwd: '/abs/repo' },
-      {
-        resolveConfigImpl: () => ({}),
-        getQualityImpl: () => ({
-          crap: {
-            enabled: true,
-            coveragePath: 'coverage/coverage-final.json',
-            targetDirs: ['.agents/scripts'],
-          },
-        }),
-        readPackageScriptsImpl: () => ({ 'test:coverage': 'node --test' }),
-        hasNpmScriptImpl: () => true,
-        isCoverageFreshImpl: () => ({ fresh: true, reason: 'fresh' }),
-        ...over,
-      },
-    );
-
+describe('verify[] — what the credited suite run covers', () => {
   it('classifies whole-suite runners and leaves scoped commands alone', () => {
     // A false positive here is the dangerous direction: it would report a
     // SCOPED command as already covered and never run it, which is how a gate
@@ -114,193 +93,12 @@ describe('verify[] credit — the suite is paid for once', () => {
     );
   });
 
-  it('the capture-mode probe keys on an own CRAP source captureScript and artifact', () => {
-    const probedScripts = [];
-    const probedPaths = [];
-    const verdict = credited('npm test', {
-      getQualityImpl: () => ({
-        crap: {
-          enabled: true,
-          coveragePath: 'coverage-py/coverage-final.json',
-          captureScript: 'test:coverage:py',
-          ownCoverageSource: true,
-          targetDirs: ['src'],
-        },
-      }),
-      hasNpmScriptImpl: (_scripts, name) => {
-        probedScripts.push(name);
-        return name === 'test:coverage:py';
-      },
-      isCoverageFreshImpl: ({ coveragePath }) => {
-        probedPaths.push(coveragePath);
-        return { fresh: true, reason: 'fresh' };
-      },
-    });
-    assert.deepEqual(probedScripts, ['test:coverage:py']);
-    assert.deepEqual(probedPaths, ['coverage-py/coverage-final.json']);
-    assert.equal(verdict.mode, 'capture');
-    assert.equal(verdict.reason, 'capture-stamp-fresh');
-  });
-
-  it('reports a full-suite entry as credited against a fresh capture stamp', () => {
-    const verdict = credited('npm test');
-    assert.equal(verdict.fullSuite, true);
-    assert.equal(verdict.credited, true);
-    assert.equal(verdict.spawn, false);
-    assert.equal(verdict.mode, 'capture');
-    assert.equal(verdict.reason, 'capture-stamp-fresh');
-    assert.match(verdict.warning, /scoped entries plus the single credited/);
-  });
-
-  it('a stale stamp still credits a full-suite entry when a green bare `npm test` deposited the test evidence', () => {
-    const verdict = credited('npm test', {
-      isCoverageFreshImpl: () => ({ fresh: false, reason: 'stale' }),
-      gitSpawnFn: (_cwd, ...args) => ({
-        status: 0,
-        stdout: args.includes('HEAD^{tree}') ? 'b'.repeat(40) : 'a'.repeat(40),
-      }),
-      shouldSkipImpl: (input) => {
-        assert.equal(input.gateName, 'test');
-        assert.equal(input.inputFingerprint, `tree:${'b'.repeat(40)}`);
-        return { skip: true, reason: 'fingerprint-match' };
-      },
-    });
-    assert.equal(verdict.credited, true);
-    assert.equal(verdict.spawn, false);
-    assert.equal(verdict.reason, 'fingerprint-match');
-  });
-
-  it('runs the command for real when the stamp is stale — credit never manufactures a pass', () => {
-    const verdict = credited('npm test', {
-      isCoverageFreshImpl: () => ({ fresh: false, reason: 'stale' }),
-    });
-    assert.equal(verdict.credited, false);
-    assert.equal(verdict.spawn, true);
-    assert.equal(verdict.reason, 'stale');
-  });
-
-  it('falls back to the evidence record when no capture stamp is configured', () => {
-    const seen = [];
-    const verdict = resolveVerifyCredit(
-      {
-        command: 'npm test',
-        storyId: 5174,
-        worktree: '/abs/wt',
-        cwd: '/abs/repo',
-      },
-      {
-        resolveConfigImpl: () => ({}),
-        getQualityImpl: () => ({ crap: { enabled: false } }),
-        readPackageScriptsImpl: () => ({}),
-        hasNpmScriptImpl: () => false,
-        hashCommandConfigImpl: (input) => {
-          seen.push(input);
-          return 'hash-1';
-        },
-        shouldSkipImpl: (input) => {
-          seen.push(input);
-          return { skip: true, reason: 'evidence-match' };
-        },
-        gitSpawnFn: () => ({ status: 0, stdout: 'abc1234\n' }),
-      },
-    );
-    assert.equal(verdict.mode, 'evidence');
-    assert.equal(verdict.credited, true);
-    assert.equal(verdict.spawn, false);
-    // Keyed on the WORKTREE tree, matching how the crediting invocation is
-    // documented — a main-checkout cwd would hash to a different config.
-    assert.equal(seen[0].cwd, '/abs/wt');
-    assert.equal(seen[1].currentSha, 'abc1234');
-    assert.equal(seen[1].gateName, 'test');
-  });
-
-  it('plans a whole verify[] array in one pass', () => {
-    const plan = planVerifyExecution(
-      ['npm run lint (validate)', 'npm test (unit)'],
-      { storyId: 5174, worktree: '/abs/wt', cwd: '/abs/repo' },
-      {
-        resolveConfigImpl: () => ({}),
-        getQualityImpl: () => ({
-          crap: { enabled: true, coveragePath: 'c.json', targetDirs: ['x'] },
-        }),
-        readPackageScriptsImpl: () => ({ 'test:coverage': 'x' }),
-        hasNpmScriptImpl: () => true,
-        isCoverageFreshImpl: () => ({ fresh: true, reason: 'fresh' }),
-      },
-    );
-    assert.deepEqual(
-      plan.map((p) => [p.command, p.spawn, p.tier]),
-      [
-        ['npm run lint', true, 'validate'],
-        ['npm test', false, 'unit'],
-      ],
-    );
-  });
-});
-
-describe('verify[] credit — the fail-closed edges', () => {
-  const evidenceDeps = (over = {}) => ({
-    resolveConfigImpl: () => ({}),
-    getQualityImpl: () => ({ crap: { enabled: false } }),
-    readPackageScriptsImpl: () => ({}),
-    hasNpmScriptImpl: () => false,
-    hashCommandConfigImpl: () => 'hash-1',
-    shouldSkipImpl: () => ({ skip: false, reason: 'no-record' }),
-    gitSpawnFn: () => ({ status: 0, stdout: 'abc1234\n' }),
-    ...over,
-  });
-
-  it('spawns rather than credits when HEAD cannot be read', () => {
-    // No SHA means no key to check the evidence record against. The only safe
-    // answer is to run the command — a credit here would be a guess.
-    const verdict = resolveVerifyCredit(
-      { command: 'npm test', storyId: 5174, worktree: '/abs/wt' },
-      evidenceDeps({ gitSpawnFn: () => ({ status: 128, stdout: '' }) }),
-    );
-    assert.equal(verdict.credited, false);
-    assert.equal(verdict.spawn, true);
-    assert.equal(verdict.reason, 'no-head');
-  });
-
-  it('spawns when the evidence record does not match the current HEAD', () => {
-    const verdict = resolveVerifyCredit(
-      { command: 'npm test', storyId: 5174, worktree: '/abs/wt' },
-      evidenceDeps({
-        shouldSkipImpl: () => ({ skip: false, reason: 'sha-mismatch' }),
-      }),
-    );
-    assert.equal(verdict.credited, false);
-    assert.equal(verdict.reason, 'sha-mismatch');
-  });
-
-  it('reports an unreadable freshness verdict as unknown, never as fresh', () => {
-    const verdict = resolveVerifyCredit(
-      { command: 'npm test', storyId: 5174, worktree: '/abs/wt' },
-      {
-        resolveConfigImpl: () => ({}),
-        getQualityImpl: () => ({
-          crap: { enabled: true, coveragePath: 'c.json', targetDirs: ['x'] },
-        }),
-        readPackageScriptsImpl: () => ({ 'test:coverage': 'x' }),
-        hasNpmScriptImpl: () => true,
-        isCoverageFreshImpl: () => undefined,
-      },
-    );
-    assert.equal(verdict.credited, false);
-    assert.equal(verdict.spawn, true);
-    assert.equal(verdict.reason, 'unknown');
-  });
-
   it('survives a Story body that quotes the command or omits the tier', () => {
     assert.deepEqual(parseVerifyEntry('`npm test`'), {
       command: 'npm test',
       tier: null,
     });
     assert.deepEqual(parseVerifyEntry(undefined), { command: '', tier: null });
-  });
-
-  it('treats a missing verify[] array as nothing to plan', () => {
-    assert.deepEqual(planVerifyExecution(undefined, { worktree: '/x' }), []);
   });
 });
 

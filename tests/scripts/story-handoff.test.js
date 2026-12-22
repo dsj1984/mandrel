@@ -6762,6 +6762,23 @@ describe('story-handoff — the Story body, verify[] and the app check', () => {
     assert.equal(spawnedVerify(h).length, 1);
   });
 
+  test('the envelope counts the judged acceptance items, and says null when none were', async () => {
+    const plain = await harness().run();
+    assert.equal(plain.envelope.acceptance, null);
+    const acceptance = { total: 3, met: 3, unmet: 0, unjudged: 0 };
+    const h = harness({
+      deposit: {
+        halted: false,
+        severity: { critical: 0, high: 0, medium: 0, suggestion: 0 },
+        acceptance,
+      },
+    });
+    const { envelope } = await h.run();
+    assert.deepEqual(envelope.acceptance, acceptance);
+    const review = envelope.steps.find((s) => s.name === 'review');
+    assert.match(review.detail, /acceptance: 3 of 3 met/);
+  });
+
   test('a failing entry stops before the suite and the push', async () => {
     const h = harness({ contract: { acceptance: [], verify: [VERIFY] } });
     failVerify(h);

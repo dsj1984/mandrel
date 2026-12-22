@@ -4,8 +4,8 @@
  *
  * Pins, through the public seams only: the resolver's fallback and trim; the
  * argv `buildDefaultGates` registers for the plain `test` gate; and that the
- * deposit (`depositTestRunCredit`), close's probe (`predictsTestEvidenceCredit`)
- * and `verify[]` credit (`resolveVerifyCredit`) all hash that same argv —
+ * deposit (`depositTestRunCredit`) and close's probe
+ * (`predictsTestEvidenceCredit`) both hash that same argv —
  * byte-identical to `npm test` while the key is unset, so existing credits
  * stay valid. The schema half pins that the key rejects shell composition
  * exactly as its sibling `commands.*` keys do.
@@ -23,7 +23,6 @@ import {
   resolveProjectCommand,
 } from '../../config/commands.js';
 import { getAgentrcValidator } from '../../config-settings-schema.js';
-import { resolveVerifyCredit } from '../../orchestration/verify-credit.js';
 import {
   depositTestRunCredit,
   predictsTestEvidenceCredit,
@@ -84,18 +83,6 @@ function creditHashes(config) {
       return { skip: false, reason: 'probe' };
     },
   });
-  resolveVerifyCredit(
-    { command: 'npm test', storyId: 5582, worktree: WORKTREE },
-    {
-      resolveConfigImpl: () => config,
-      readPackageScriptsImpl: () => ({}),
-      gitSpawnFn: git,
-      shouldSkipImpl: (input) => {
-        hashes.verify = input.configHash;
-        return { skip: false, reason: 'probe' };
-      },
-    },
-  );
   return hashes;
 }
 
@@ -154,7 +141,6 @@ describe('test credit identity (AC-1, AC-2)', () => {
     const hashes = creditHashes(config);
     assert.equal(hashes.deposit, closeHash);
     assert.equal(hashes.probe, closeHash);
-    assert.equal(hashes.verify, closeHash);
   });
 
   it('every credit hash is the npm test hash of today when the key is unset', () => {
@@ -167,7 +153,6 @@ describe('test credit identity (AC-1, AC-2)', () => {
     assert.deepEqual(hashes, {
       deposit: npmTestHash,
       probe: npmTestHash,
-      verify: npmTestHash,
     });
   });
 });

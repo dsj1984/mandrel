@@ -383,6 +383,7 @@ async function buildEnvelope(ctx, { steps, stop, status, coordination }, io) {
     depositor: ctx.depositor,
     steps: steps.map((step) => envelopeStep(ctx, step)),
     review: ctx.review,
+    acceptance: ctx.acceptance ?? null,
     lockWait: credited?.lockWait ?? null,
     suiteTimings: credited?.suiteTimings ?? null,
     reviewMs: ctx.reviewMs,

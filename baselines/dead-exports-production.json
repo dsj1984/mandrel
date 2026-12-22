@@ -1408,14 +1408,6 @@
       "symbol": "transitionStoryDirect"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/verify-credit.js",
-      "symbol": "planVerifyExecution"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/verify-credit.js",
-      "symbol": "resolveVerifyCredit"
-    },
-    {
       "file": ".agents/scripts/lib/qa/console-allowlist.js",
       "symbol": "*"
     },

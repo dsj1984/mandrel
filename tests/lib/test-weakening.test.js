@@ -77,6 +77,21 @@ describe('scanTestWeakening — the three kinds', () => {
     ]);
   });
 
+  it('flags a skip, todo or only option on a test call', () => {
+    for (const call of [
+      "test('b', { skip: true }, () => {});",
+      "it(\n  'it\\'s (b)',\n  { timeout: 5, skip: 'later' },\n  () => {},\n);",
+      'test(`it\'s "b"`, { todo: true });',
+      'describe(name, { only: true }, () => {});',
+      'test({ skip: true }, () => {});',
+    ]) {
+      const root = branchWith({
+        files: { 'tests/add.test.js': `${TWO_ASSERTS}${call}\n` },
+      });
+      assert.deepEqual(kinds(scan(root)), ['tests/add.test.js skipped'], call);
+    }
+  });
+
   it('flags a test removed while its source file remains', () => {
     const root = branchWith({ remove: ['tests/sub.test.js'] });
     assert.deepEqual(kinds(scan(root)), ['tests/sub.test.js deleted']);
@@ -112,6 +127,15 @@ describe('scanTestWeakening — what raises nothing', () => {
     runGit(root, 'checkout', '-q', '-b', 'work');
     runGit(root, 'mv', 'tests/add.test.js', 'tests/add-renamed.test.js');
     runGit(root, 'commit', '-q', '--no-verify', '-m', 'rename');
+    assert.deepEqual(scan(root).findings, []);
+  });
+
+  it("a skip key in an object that is not a test call's options", () => {
+    const root = branchWith({
+      files: {
+        'tests/add.test.js': `${TWO_ASSERTS}const hit = () => ({ skip: true, reason: 'x' });\nrun('a', { only: true });\n`,
+      },
+    });
     assert.deepEqual(scan(root).findings, []);
   });
 

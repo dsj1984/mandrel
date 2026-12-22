@@ -667,6 +667,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     promptMessages,
     degradations,
     verification,
+    acceptance: accepted.tally,
     skipped: skip.skipped,
     ownedByChecker: checked.owned,
     earlierCriticals: carry.earlier,
@@ -704,6 +705,7 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     criticalByProvider: scored.criticalByProvider,
     ...degradationEnvelope(degradations),
     verification,
+    acceptance: accepted.tally,
     blockerReason: scored.blockerReason,
     ...owned.record,
   };
