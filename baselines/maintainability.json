@@ -2727,6 +2727,10 @@
       "mi": 104.355
     },
     {
+      "path": ".agents/scripts/lib/test-skip-options.js",
+      "mi": 109.332
+    },
+    {
       "path": ".agents/scripts/lib/test-temp.js",
       "mi": 110.033
     },
