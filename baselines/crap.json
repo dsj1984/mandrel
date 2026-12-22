@@ -9699,7 +9699,6 @@
       "<anon strippedFindings/files.map(f)#0>": 1,
       "<anon testWeakeningPromptClause/declared.map(d)#0>": 1,
       "assertionLines": 2,
-      "clearingTrailer": 1,
       "count": 1,
       "declarations": 1,
       "deletedFindings": 2,
