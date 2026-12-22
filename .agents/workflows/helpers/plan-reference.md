@@ -46,14 +46,14 @@ The spine's two escape hatches from N=1 are narrow on purpose:
   consumer: work that cannot share one branch and one PR without one half
   sitting unverifiable behind the other.
 
-Everything else is one Story with `## Slicing` checkpoints. When N>1 does
-apply, the split has to survive the **same-wave collision refusal**: persist
-runs the dispatcher's own `detectCollision` pairwise over the draft, ahead of
-the first `createIssue`, and refuses any pair of same-wave siblings that both
-declare a path (or one of which declares a covering glob) — naming the pair,
-the paths and the two remedies (merge them, or order them with `depends_on`).
-Such a pair cannot be co-dispatched, so the split buys no parallelism and
-costs a delivery session per Story. **N=1 can never trip the refusal.**
+Everything else is one Story. When N>1 does apply, the split has to survive the
+**same-wave collision refusal**: persist runs the dispatcher's own
+`detectCollision` pairwise over the draft, ahead of the first `createIssue`,
+and refuses any pair of same-wave siblings that both declare a path (or one of
+which declares a covering glob) — naming the pair, the paths and the two
+remedies (merge them, or order them with `depends_on`). Such a pair cannot be
+co-dispatched, so the split buys no parallelism and costs a delivery session
+per Story. **N=1 can never trip the refusal.**
 
 A draft of more than one Story also stops at **Gate #2** for operator
 approval, `--force-review` or not: a split always earns eyes. `--yes`
@@ -146,9 +146,7 @@ their repo state (existing paths predict refactors; missing predict creates)
 and the `audit-rules.json` sensitive-path classes the footprint intersects —
 `routingAuthority: false`, no `route` field. They ground the authoring
 template's pre-resolved `changes[]` and the `/prototype` offer, nothing else:
-every Story lands through the same engine and the same close gates, and the
-acceptance verdict owner follows the operator's ceremony profile — never
-anything a plan authored.
+every Story lands through the same engine and the same close gates.
 
 ## Correct-by-construction authoring template
 
@@ -156,40 +154,17 @@ anything a plan authored.
 **correct-by-construction** skeleton, built from the same repo probe the
 `complexitySignals` ran:
 
-- **`verify[]` entries are commands.** There is no tier suffix and no
-  `manual:<reason>` escape: write the exact command or test
-  path the deliverer runs and the acceptance critic reads as evidence.
-- **`changes[]` names what the deliverer authors.** Generated artifacts —
-  quality baselines, generated test indexes, migration journals, lockfiles —
-  are omitted: the work regenerates them, the refresh is a close-gate concern,
-  and a declared shared artifact path reserves a footprint that needlessly
-  serializes sibling Stories at dispatch.
-- **`changes[]` entries are bare paths.** The skeleton emits each seed-predicted
-  path as a bare string and persist derives its assumption by probing the base
-  branch ref — present is a `refactors-existing`, absent a `creates` — and
-  reports each derivation on the dry-run's repair list. Pin
-  `{path, assumption}` only when the probe would get it wrong; a `creates` on
-  a path that exists at base, or a `refactors-existing` on one that does not,
-  is then a dry-run **warning**, not a rejection. `deletes` stays explicit —
-  a bare path can never express a removal — and a `deletes` naming a path
-  absent at base is the one `changes[]` shape still refused.
-- **`## Spec` decides.** Every load-bearing mechanism is chosen there with
-  its why; a choice is left to the deliverer only when it is genuinely not
-  load-bearing. It stays contract-level — no per-file behavior narration —
-  and as long as the work needs. There is no word or token budget.
-- **`## Context` is the handoff.** An optional text section after `## Spec`:
-  entry points (file + symbol), the pattern to mirror, the test file or
-  harness to extend, known traps, the scoped test command — verified facts,
-  tersely, never a walkthrough. Backticked repo paths in it are probed at
-  persist and **warn** when absent at base.
-- **`references[]` names the read-first files.** Author the files the
-  deliverer should read before editing. A bare path is the default: persist
-  derives `exists` by probing base and warns, never refuses, on an absent one.
-- **Slicing checkpoints may end `— verify: <exact command>`** — encouraged
-  past two checkpoints, so each stage is proven before the next starts.
+- **`changes[]` entries are bare paths.** Persist derives each assumption by
+  probing the base branch ref (present is a `refactors-existing`, absent a
+  `creates`) and reports it in `repairs[]`. A pinned `{path, assumption}` that
+  disagrees with base is a **persist warning**; a `deletes` naming a path
+  absent at base is refused.
+- **`references[]` entries are bare paths too.** Persist derives `exists` and
+  warns on an absent one.
+- **A reference image goes in `## Spec`** when how something looks matters:
+  name it by repo path or issue attachment URL, for the deliverer's app check.
 
-Context, References and checkpoint verify commands are advisory like
-`changes[]`; `acceptance[]` / `verify[]` stay the only binding contract.
+What each field should say is in `systemPrompts.story`.
 
 A faithfully-filled skeleton — placeholders replaced, pre-resolved entries
 kept — passes the persist ticket validators with no round-trip.
@@ -197,20 +172,19 @@ kept — passes the persist ticket validators with no round-trip.
 ### Authored entry shape
 
 Each `stories.json` entry: `slug` (`^[a-z0-9][a-z0-9-]*$`), `type: "story"`,
-`title`, `body` (`goal`, optional `slicing` / `spec` / `context`, `changes[]`
-— a **bare path string** by default, or `{path, assumption}` with
-`creates|refactors-existing|deletes` to pin one, optional `references[]` and
-`non_goals`), top-level `acceptance[]`, `verify[]` (each a **bare
-command** — there is no tier suffix), and `depends_on[]` (a sibling slug, or
-`#<id>` for an existing open Story).
+`title`, `body` (`goal`, optional `spec`, `changes[]` — a **bare path string**
+by default, or `{path, assumption}` with `creates|refactors-existing|deletes`
+to pin one, optional `references[]` and `non_goals`), top-level `acceptance[]`,
+`verify[]` (each a **bare command** — there is no tier suffix), and
+`depends_on[]` (a sibling slug, or `#<id>` for an existing open Story).
 
 Author `acceptance[]` **without** the `AC-<n>:` handle: the body renderer
 numbers each checkbox from its array position, so a carried handle renders
 doubled. Persist normalises one off rather than refusing, and names the strip
-on the dry-run's repair list.
+in `repairs[]`.
 
 Nothing in that shape inventories the repo for the author: the grounding
-contract is the author's own targeted reads plus Phase 8's
+contract is the author's own targeted reads plus
 `validateStoryFileAssumptions`, which re-probes every resolved
 `{path, assumption}` at persist.
 
@@ -280,16 +254,8 @@ promise breaks.
 
 A `--tickets` envelope carries a third author prompt beside
 `systemPrompts.story` and `systemPrompts.storySplitRules`:
-**`systemPrompts.storyTicketsRules`**. A source ticket arrives already in
-Story shape — rendered `AC-<n>:` checkboxes, a `## Verify` list, a
-`## Changes` footprint — and an author reading it as a template carries that
-shape forward instead of re-deriving it. The addendum
-binds the author to re-derive `acceptance[]` from the goal, to express
-mechanical checks (a refreshed baseline, a lint exiting 0, a regenerated
-index) as `verify[]` commands rather than acceptance items, and to take the
-source's verify entries for the commands they name rather than their shape.
-Read it whenever the mode is `tickets`; the other three modes do not carry
-the field.
+**`systemPrompts.storyTicketsRules`**. Read it whenever the mode is
+`tickets`; the other three modes do not carry the field.
 
 ## Tickets mode — authoring `supersedes[]`
 
@@ -365,19 +331,14 @@ the planner believed its own draft is sound. A critic that reads the maker's
 case grades the case, not the draft. Fold surviving findings into Gate #2 or
 a re-author round.
 
-## What `--dry-run` actually gates
+## Persist warnings and refusals
 
-A bare `plan-persist.js` runs the whole gate list write-free and then, on a
-clean list, persists in the same invocation; `--dry-run` is that first half
-alone. Which findings refuse the run, which only warn, and which repairs it
-applies on its own are printed by `node .agents/scripts/plan-persist.js
---help`. Read the dry run's `warnings[]` and `repairs[]` before persisting:
-a warning is the plan telling you something it could not prove, and a
-`verify[]` entry that can exit 0 after a failure is refused — end it
-`|| exit 1`, never `|| true`.
-
-A dry run that comes back clean has paid for every deterministic refusal, so
-the real persist has nothing left to discover except network failure.
+Persist runs every gate before it writes anything, and creates the Stories in
+the same invocation when none refuses. Which findings refuse the run, which
+only warn, and which repairs it applies on its own are printed by
+`node .agents/scripts/plan-persist.js --help`. Read `warnings[]` and
+`repairs[]` in the result: a persist warning is the plan telling you something
+it could not prove. After a refusal, fix the draft and re-run the same command.
 
 ## The container Epic (Gate #3)
 
@@ -399,10 +360,10 @@ leave the common follow-up plan with nowhere to file itself. The three-Story
 threshold governs **creation** only, where it still holds: at two Stories a
 pair of ids is as easy to carry as one container id.
 
-On a yes, pass `--epic <id>`. Persist resolves it **before the first create**
-(dry run included) — it must be **open** and carry `type::epic`, or the run
-hard-errors having written nothing — then appends a `- [ ] #N` checklist row
-and a native sub-issue edge per new Story.
+On a yes, pass `--epic <id>`. Persist resolves it **before the first create**:
+it must be **open** and carry `type::epic`, or the run hard-errors having
+written nothing — then appends a `- [ ] #N` checklist row and a native
+sub-issue edge per new Story.
 
 The refusal posture is the **opposite** of creation's, deliberately. Creation
 degrades (an unensurable label just skips the container) because the operator
@@ -458,14 +419,13 @@ still cheap to order around. A seed naming no paths short-circuits to `[]`.
 It stays advisory: two Stories can touch a shared barrel file with no real
 ordering between them, and only the operator knows.
 
-External refs are **excluded from sibling ordering and cycle detection** —
-a Story already open is not scheduled by this run, so it has no position in the
+External refs are **excluded from sibling ordering and cycle detection** — a
+Story already open is not scheduled by this run, so it has no position in the
 topological sort and cannot close a cycle back into a Story that does not exist
-yet. They are validated **before any create** (dry run included): each must
-resolve to an **open `type::story`**, and a closed issue, a container Epic, a
-missing id or a non-Story hard-errors with every bad ref named in one pass — a
-blocker that can never be satisfied would read to the delivery engine as a
-permanent wedge.
+yet. They are validated **before any create**: each must resolve to an **open
+`type::story`**, and a closed issue, a container Epic, a missing id or a
+non-Story hard-errors with every bad ref named in one pass — a blocker that can
+never be satisfied would read to the delivery engine as a permanent wedge.
 
 Persist renders the entry unchanged as a `blocked by #<id>` footer line and
 mirrors the native `blocked_by` edge, which is the same pair of surfaces a

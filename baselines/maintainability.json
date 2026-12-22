@@ -2484,7 +2484,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticket-validator-sizing.js",
-      "mi": 112.365
+      "mi": 116.749
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticket-validator.js",
@@ -2680,7 +2680,7 @@
     },
     {
       "path": ".agents/scripts/lib/story-body/body-format-lints.js",
-      "mi": 94.389
+      "mi": 96.118
     },
     {
       "path": ".agents/scripts/lib/story-body/footer-block.js",
@@ -2712,7 +2712,7 @@
     },
     {
       "path": ".agents/scripts/lib/templates/decomposer-prompts.js",
-      "mi": 124.434
+      "mi": 128.154
     },
     {
       "path": ".agents/scripts/lib/test-env.js",

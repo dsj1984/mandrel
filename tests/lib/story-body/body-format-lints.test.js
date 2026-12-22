@@ -24,7 +24,7 @@ import { renderStoryAuthorCore } from '../../../.agents/scripts/lib/templates/de
 
 describe('BODY_FORMAT_LINTS registry', () => {
   it('is non-empty and each entry is fully specified', () => {
-    assert.ok(BODY_FORMAT_LINTS.length >= 5);
+    assert.ok(BODY_FORMAT_LINTS.length >= 4);
     for (const lint of BODY_FORMAT_LINTS) {
       for (const field of ['id', 'summary', 'badExample', 'goodExample']) {
         assert.equal(
@@ -49,9 +49,9 @@ describe('BODY_FORMAT_LINTS registry', () => {
     ]) {
       assert.ok(ids.has(required), `registry is missing lint "${required}"`);
     }
-    // Story #5342 demoted `verify-non-empty` to a dry-run warning, so it is
-    // no longer a rejecting lint and must not be taught as one.
+    // Persist accepts these shapes, so the prompt must not teach a refusal.
     for (const retired of [
+      'body-is-string',
       'verify-tier-suffix',
       'verify-manual-reason',
       'verify-non-empty',
