@@ -9663,7 +9663,6 @@
       "<anon text(raw)#0>": 2,
       "extractChangePaths": 2,
       "isMachineMarkerLine": 3,
-      "isNotCommentLine": 1,
       "isSectionTerminatorHeading": 3,
       "matchFieldHeading": 5,
       "parse": 9,
