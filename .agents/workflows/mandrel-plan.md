@@ -61,7 +61,8 @@ source ids from its `sourceTickets[]`.
 The envelope carries docs context, the story-author prompt (`systemPrompts.story`,
 plus `systemPrompts.storySplitRules` for an N>1 draft and
 `systemPrompts.storyTicketsRules` in tickets mode), `sourceTickets[]`,
-`duplicates[]` (open **Stories**, never Epics), `epicCandidates[]` +
+`duplicates[]` (open **Stories**, never Epics; the digest names each with its
+title, score and link), `epicCandidates[]` +
 `dependencyCandidates[]` (Gate #3; path collisions), `priorFeedback` and
 advisory `complexitySignals` (**no routing authority**). An envelope over the
 planner-context ceiling is written truncated with a `truncated` note, never
@@ -85,6 +86,9 @@ authoring. The advisory line names what the envelope surfaced — any
 naming [`/prototype`](prototype.md) (never invoke it here) — as
 **one advisory line** under the gate; the line itself never reroutes the run
 ([ref](helpers/plan-reference.md)).
+A non-null `duplicateCheckError` in the digest means the open Stories could not
+be read: tell the operator the duplicate check did not run, never that there
+are no duplicates, then continue.
 Under `--yes`, auto-proceed.
 
 ### 2. Author
@@ -113,8 +117,8 @@ refuses an id claimed twice or one that was not a source; an unclaimed source
 id is assigned to the primary Story with a warning
 ([shape](helpers/plan-reference.md)).
 
-The maker-blind **pre-mortem** critic is not a step of this spine: run
-`plan-critics.js` only when the operator asks for it
+The maker-blind **pre-mortem** critic is not a step of this spine: only when
+the operator asks for it, spawn `plan-critic` on the draft files
 ([how](helpers/plan-reference.md)).
 
 ### 3. Persist

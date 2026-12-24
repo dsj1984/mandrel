@@ -1957,31 +1957,6 @@
       "write": 8.104213311622226,
       "writeFile": 4
     },
-    ".agents/scripts/lib/bdd-runner-detect.js": {
-      "<anon expandWorkspacePatterns/excludeMatchers.some(m)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/excludes.map(e)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/map(p)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/patterns.filter(p)#0>": 1.0060105184072126,
-      "<anon expandWorkspacePatterns/patterns.filter(p)#1>": 1.0060105184072126,
-      "<anon readWorkspacePatterns/parsed.packages.filter(p)#0>": 1.0029154518950438,
-      "<anon readWorkspacePatterns/ws.filter(p)#0>": 1.0029154518950438,
-      "<anon readWorkspacePatterns/ws.packages.filter(p)#0>": 1.0029154518950438,
-      "<anon verifyBddRunnerPendingTag/(p)#0>": 1.000013497462477,
-      "<anon walkPackages/excludeMatchers.some(m)#0>": 1.001953125,
-      "defaultListWorkspacePkgPaths": 2,
-      "existsSyncDir": 2.5,
-      "expandWorkspacePatterns": 7.294515401953419,
-      "hasGlobChar": 1,
-      "readWorkspacePatterns": 8.1865889212828,
-      "resolveFeatureRoots": 3.0987654320987654,
-      "verifyBddRunnerPendingTag": 4.0002159593996325,
-      "walkPackages": 9.158203125,
-      "withAndWithoutAt": 2
-    },
-    ".agents/scripts/lib/bdd-scenario-budget.js": {
-      "capBddScenarios": 4,
-      "describeTruncation": 2
-    },
     ".agents/scripts/lib/bdd-scenario-scanner.js": {
       "<anon extractOutcomeKeywords/filter(t)#0>": 2,
       "<anon listFeatureFiles/filter(abs,d)#0>": 1,
@@ -3644,24 +3619,19 @@
       "toRepoRel": 1
     },
     ".agents/scripts/lib/duplicate-search.js": {
-      "<anon pickSearchTokens/sort(a,b)#0>": 2,
-      "<anon rankOpenStoryDuplicates/filter(n)#0>": 1.0007513148009015,
-      "<anon rankOpenStoryDuplicates/map(id)#0>": 1.0007513148009015,
-      "<anon rankOpenStoryDuplicates/ranked.sort(a,b)#0>": 1.0007513148009015,
+      "<anon findSimilarOpenStories/candidates.map(story,words,storyWords)#0>": 1,
+      "<anon findSimilarOpenStories/filter(match)#0>": 1,
+      "<anon findSimilarOpenStories/map(story)#0>": 1,
+      "<anon findSimilarOpenStories/openStories.filter(story)#0>": 1,
+      "<anon seedAsSource/find(line)#0>": 1,
       "<anon tokenize/filter(t)#0>": 2,
-      "buildIssueUrl": 5,
-      "buildOpenStorySearchQuery": 1,
-      "fetchOpenStoriesViaList": 3.262175694128357,
-      "fetchOpenStoriesViaSearch": 2,
-      "fetchOpenStoryCandidates": 9.081,
+      "byScore": 2,
       "findSimilarOpenStories": 4,
-      "normalizeIssue": 1,
       "overlapScore": 7,
-      "pickSearchTokens": 1,
-      "rankOpenStoryDuplicates": 11.090909090909092,
-      "reportSearchFailure": 3,
+      "seedAsSource": 1,
+      "similarity": 1,
       "tokenize": 3,
-      "trySearch": 4
+      "wordsOf": 1
     },
     ".agents/scripts/lib/env-loader.js": {
       "<anon loadEnv/forEach(line)#0>": 3,
@@ -5114,7 +5084,6 @@
       "updateStatusField": 1
     },
     ".agents/scripts/lib/orchestration/complexity-gate.js": {
-      "<anon countSeedArtifacts/filter(line)#0>": 1,
       "<anon deriveStoryShape/entries.map(e)#0>": 1,
       "<anon reason()#0>": 1,
       "<anon reason(s)#0>": 1,
@@ -5124,7 +5093,6 @@
       "<anon when(s)#1>": 1,
       "buildComplexitySignals": 5.003644846187491,
       "buildRiskShape": 1,
-      "countSeedArtifacts": 3,
       "decide": 1,
       "deriveStoryShape": 5,
       "extractPredictedPaths": 5,
@@ -5204,14 +5172,13 @@
       "renderDocSection": 6
     },
     ".agents/scripts/lib/orchestration/epic-candidates.js": {
-      "<anon findOpenEpicCandidates/concurrentMap(epic)#0>": 1,
-      "<anon findOpenEpicCandidates/scored.filter(c)#0>": 1,
+      "<anon findOpenEpicCandidates/epics.map(epic)#0>": 1,
+      "<anon findOpenEpicCandidates/filter(c)#0>": 1,
+      "<anon findOpenEpicCandidates/openStories.map(s)#0>": 1,
       "<anon findOpenEpicCandidates/sort(a,b)#0>": 2,
-      "<anon readChildTitles/concurrentMap(id)#0>": 2,
-      "<anon readChildTitles/titles.filter(t)#0>": 1,
+      "<anon scoreEpic/childIds.map(childId)#0>": 1,
       "buildEpicUrl": 3,
       "findOpenEpicCandidates": 6,
-      "readChildTitles": 3,
       "scoreEpic": 5
     },
     ".agents/scripts/lib/orchestration/epic-checklist.js": {
@@ -5734,8 +5701,6 @@
       "resolveAcceptance": 3
     },
     ".agents/scripts/lib/orchestration/plan-context.js": {
-      "<anon buildAmendmentModeEnvelope/concurrentMap()#0>": 1.000328016728853,
-      "<anon buildAmendmentModeEnvelope/concurrentMap(gather)#0>": 1,
       "<anon buildTemplateChanges/complexitySignals.predictedPaths.filter(p)#0>": 2,
       "<anon buildTicketsModeEnvelope/sourceTickets.map(t)#0>": 1.000244140625,
       "<anon buildUiSurfaceSignal/complexitySignals.predictedPaths.filter(p)#0>": 1.0001579373383611,
@@ -5759,6 +5724,9 @@
       "<anon truncateField/filter(v)#0>": 1.0054956238550783,
       "<anon truncateField/map(k,v)#0>": 1.0054956238550783,
       "<anon truncateField/sort(a,b)#0>": 1.0054956238550783,
+      "<anon truncateTicketBodies/cutTo(limit)#0/tickets.map(ticket)#0>": 2,
+      "<anon truncateTicketBodies/cutTo(limit)#0>": 1,
+      "<anon truncateTicketBodies/tickets.map(t)#0>": 1,
       "appendPlanningGuidance": 3,
       "buildAmendmentModeEnvelope": 5.008200418221329,
       "buildPlanContext": 1,
@@ -5772,33 +5740,19 @@
       "buildUiSurfaceSignal": 6.0056857441809965,
       "capPlanContextEnvelope": 7.004301783264746,
       "countEnumeratedItems": 3,
+      "duplicateFields": 2,
       "extractPriorArtifacts": 3.0146549969468754,
       "fetchSourceTickets": 3.0236172044774285,
       "gatherEnvelopeInputs": 2,
       "jsonBytes": 1,
+      "readOpenStories": 1,
       "renderPlanningGuidanceBlock": 3,
       "renderStoriesTemplate": 1,
-      "searchStoryDuplicates": 1,
       "truncateField": 8.351719926725016,
       "truncateString": 2,
+      "truncateTicketBodies": 4,
       "uiSurfaceReason": 5.025,
       "withAdvisorySignals": 1
-    },
-    ".agents/scripts/lib/orchestration/plan-critic-conditions.js": {
-      "<anon matchExternalScopedPackages/knownPackages.filter(n)#0>": 1,
-      "<anon matchExternalScopedPackages/map(n)#0>": 1,
-      "<anon quoteList/values.map(v)#0>": 1,
-      "evaluateExternalDependencyProbe": 5,
-      "evaluatePremortemDispatch": 2,
-      "matchCrossRepoRefs": 7,
-      "matchExternalScopedPackages": 2,
-      "matchExternalServicePrereqs": 1,
-      "quoteList": 1,
-      "uniquePreserveOrder": 1
-    },
-    ".agents/scripts/lib/orchestration/plan-critics-evaluate.js": {
-      "evaluatePlanCritics": 3,
-      "resolveOwnerRepo": 1
     },
     ".agents/scripts/lib/orchestration/plan-metrics.js": {
       "<anon appendCriticSkip/entry.reasons.filter(r)#0>": 1,
@@ -6222,17 +6176,6 @@
       "findOpenQuestions": 3,
       "splitSentences": 1,
       "stripCodeSpans": 1
-    },
-    ".agents/scripts/lib/orchestration/planning/authoring-context.js": {
-      "<anon buildAuthoringContext/concurrentMap()#0>": 1,
-      "<anon buildAuthoringContext/concurrentMap()#1>": 1.0000410020911066,
-      "<anon buildAuthoringContext/concurrentMap()#2>": 1,
-      "<anon buildAuthoringContext/concurrentMap()#3>": 1,
-      "<anon buildAuthoringContext/concurrentMap()#4>": 1.0000410020911066,
-      "<anon buildAuthoringContext/concurrentMap(gather)#0>": 1,
-      "buildAuthoringContext": 2.0001640083644268,
-      "buildPlanningDocsContext": 4,
-      "scanBddScenariosBestEffort": 1.037037037037037
     },
     ".agents/scripts/lib/orchestration/planning/memory-pool-advisory.js": {
       "<anon buildMemoryPoolAdvisory/absent(reason)#0>": 1,
@@ -9057,17 +9000,6 @@
       "testStem": 1,
       "testWeakeningPromptClause": 2
     },
-    ".agents/scripts/lib/ticket-body-sections.js": {
-      "<anon sliceTicketBodyForDelivery/working.replace()#0>": 1,
-      "descriptor": 2,
-      "hasTechSpecContent": 3,
-      "hasTicketSection": 1,
-      "locate": 5,
-      "sliceTicketBodyForDelivery": 8,
-      "stripPlanningArtifactsSection": 6,
-      "stripTicketSection": 3,
-      "upsertTicketSection": 7
-    },
     ".agents/scripts/lib/transpile.js": {
       "<anon compilerMissingMessage/render(dir)#0>": 3,
       "<anon prepareSourceForScoring/(p)#0>": 1,
@@ -9686,16 +9618,6 @@
       "writeEnvelopeFile": 1.037037037037037,
       "writeStoriesTemplateFile": 1.008
     },
-    ".agents/scripts/plan-critics.js": {
-      "collectPackageIdentity": 4,
-      "collectRepoPackages": 3,
-      "evaluateCriticArtifacts": 1,
-      "loadCriticArtifacts": 3,
-      "main": 3,
-      "recordCriticSkips": 3,
-      "resolveWorkspaceManifestPaths": 4.010520259718912,
-      "workspacePatterns": 3
-    },
     ".agents/scripts/plan-persist.js": {
       "<anon runPersistInvocation/recordPlanInvocation()#0>": 1,
       "assertEpicFlagsExclusive": 4,
@@ -9812,7 +9734,6 @@
       "isGraphqlBlocked": 1,
       "isNotFound": 1,
       "isPermissionSignal": 3,
-      "isProxyScopeRefusal": 1,
       "isTransientByCodeOrMessage": 2,
       "isTransientNetworkError": 1,
       "isTransientStatus": 3,

@@ -1,11 +1,8 @@
 /**
  * dependency-candidates.test.js — cross-plan footprint overlap.
  *
- * The load-bearing behaviours: overlap is computed on **declared footprints**
- * (so the planner sees the collision the wave runner would later enforce), and
- * a seed naming no paths costs **no provider round-trip** at all — the common
- * one-line seed must not pay for a backlog listing that could only return
- * nothing.
+ * The load-bearing behaviour: overlap is computed on **declared footprints**,
+ * so the planner sees the collision the wave runner would later enforce.
  */
 
 import assert from 'node:assert/strict';
@@ -46,31 +43,16 @@ function storyIssue({ number, title = 'A Story', paths = [], state = 'open' }) {
   };
 }
 
-function providerDouble({ stories = [], listThrows = false } = {}) {
-  const calls = { list: 0 };
-  return {
-    calls,
-    listTicketsByLabel: async (args) => {
-      calls.list++;
-      if (listThrows) throw new Error('listing down');
-      assert.equal(args.labels, 'type::story');
-      return stories;
-    },
-  };
-}
-
 describe('findDependencyCandidates — overlap detection', () => {
-  it('surfaces only Stories whose declared paths actually intersect', async () => {
-    const provider = providerDouble({
-      stories: [
-        storyIssue({ number: 11, paths: ['src/a.js', 'src/b.js'] }),
-        storyIssue({ number: 12, paths: ['docs/unrelated.md'] }),
-      ],
-    });
+  it('surfaces only Stories whose declared paths actually intersect', () => {
+    const openStories = [
+      storyIssue({ number: 11, paths: ['src/a.js', 'src/b.js'] }),
+      storyIssue({ number: 12, paths: ['docs/unrelated.md'] }),
+    ];
 
-    const out = await findDependencyCandidates({
+    const out = findDependencyCandidates({
       predictedPaths: ['src/b.js'],
-      provider,
+      openStories,
     });
 
     assert.equal(out.length, 1);
@@ -78,18 +60,16 @@ describe('findDependencyCandidates — overlap detection', () => {
     assert.deepEqual(out[0].overlappingPaths, ['src/b.js']);
   });
 
-  it('ranks the most entangled Story first, tie-breaking on id', async () => {
-    const provider = providerDouble({
-      stories: [
-        storyIssue({ number: 30, paths: ['a.js'] }),
-        storyIssue({ number: 20, paths: ['a.js', 'b.js'] }),
-        storyIssue({ number: 10, paths: ['b.js'] }),
-      ],
-    });
+  it('ranks the most entangled Story first, tie-breaking on id', () => {
+    const openStories = [
+      storyIssue({ number: 30, paths: ['a.js'] }),
+      storyIssue({ number: 20, paths: ['a.js', 'b.js'] }),
+      storyIssue({ number: 10, paths: ['b.js'] }),
+    ];
 
-    const out = await findDependencyCandidates({
+    const out = findDependencyCandidates({
       predictedPaths: ['a.js', 'b.js'],
-      provider,
+      openStories,
     });
 
     assert.deepEqual(
@@ -98,73 +78,60 @@ describe('findDependencyCandidates — overlap detection', () => {
     );
   });
 
-  it('excludes ids the caller already knows about', async () => {
-    const provider = providerDouble({
-      stories: [storyIssue({ number: 40, paths: ['a.js'] })],
-    });
+  it('excludes ids the caller already knows about', () => {
+    const openStories = [storyIssue({ number: 40, paths: ['a.js'] })];
 
-    const out = await findDependencyCandidates({
+    const out = findDependencyCandidates({
       predictedPaths: ['a.js'],
-      provider,
+      openStories,
       excludeIds: [40],
     });
 
     assert.deepEqual(out, []);
   });
 
-  it('skips a Story with no declared footprint rather than guessing from prose', async () => {
-    const provider = providerDouble({
-      stories: [
-        {
-          number: 50,
-          title: 'Prose only',
-          state: 'open',
-          body: 'Touches a.js somewhere.',
-        },
-      ],
-    });
+  it('skips a Story with no declared footprint rather than guessing from prose', () => {
+    const openStories = [
+      {
+        id: 50,
+        title: 'Prose only',
+        state: 'open',
+        body: 'Touches a.js somewhere.',
+      },
+    ];
 
     assert.deepEqual(
-      await findDependencyCandidates({ predictedPaths: ['a.js'], provider }),
+      findDependencyCandidates({ predictedPaths: ['a.js'], openStories }),
       [],
     );
   });
 });
 
-describe('findDependencyCandidates — the no-op path', () => {
-  it('returns [] WITHOUT a provider call when the seed named no paths', async () => {
-    const provider = providerDouble({
-      stories: [storyIssue({ number: 60, paths: ['a.js'] })],
+describe('findDependencyCandidates — an unreadable Story', () => {
+  it('skips a Story whose body does not parse and keeps the others', () => {
+    const broken = {
+      ...storyIssue({ number: 70, paths: ['a.js'] }),
+      body: '## Goal\n\nX.\n\n## Changes\n\n- rework the whole thing by hand\n',
+    };
+    const out = findDependencyCandidates({
+      predictedPaths: ['a.js'],
+      openStories: [broken, storyIssue({ number: 71, paths: ['a.js'] })],
     });
-
     assert.deepEqual(
-      await findDependencyCandidates({ predictedPaths: [], provider }),
-      [],
-    );
-    assert.equal(provider.calls.list, 0, 'no round-trip to buy nothing');
-
-    assert.deepEqual(
-      await findDependencyCandidates({ predictedPaths: ['  '], provider }),
-      [],
-    );
-    assert.equal(provider.calls.list, 0);
-  });
-
-  it('degrades to [] when the listing fails', async () => {
-    const provider = providerDouble({ listThrows: true });
-    assert.deepEqual(
-      await findDependencyCandidates({ predictedPaths: ['a.js'], provider }),
-      [],
+      out.map((c) => c.id),
+      [71],
     );
   });
+});
 
-  it('degrades to [] with no listing surface at all', async () => {
-    assert.deepEqual(
-      await findDependencyCandidates({
-        predictedPaths: ['a.js'],
-        provider: {},
-      }),
-      [],
-    );
+describe('findDependencyCandidates — the no-op path', () => {
+  it('returns [] when the seed named no paths', () => {
+    const openStories = [storyIssue({ number: 60, paths: ['a.js'] })];
+    for (const predictedPaths of [[], ['  '], undefined]) {
+      assert.deepEqual(
+        findDependencyCandidates({ predictedPaths, openStories }),
+        [],
+      );
+    }
   });
 });

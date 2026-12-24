@@ -9,8 +9,6 @@
  * @typedef {'lite'|'full'} ComplexityRoute
  */
 
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import { extractChangePaths } from '../story-body/story-body.js';
 import { deriveChangeLevel } from './review-depth.js';
 
@@ -81,16 +79,6 @@ function firstRiskViolation(shape) {
   return null;
 }
 
-/**
- * Count enumerated lines (`- `, `* `, `1. `) in a seed.
- */
-function countSeedArtifacts(text) {
-  if (typeof text !== 'string' || text.length === 0) return 0;
-  return text
-    .split(/\r?\n/)
-    .filter((line) => /^\s*(?:[-*]|\d+\.)\s+\S/.test(line)).length;
-}
-
 /** Cap on predicted-path extraction, to bound pathological seeds. */
 const MAX_PREDICTED_PATHS = 50;
 
@@ -114,59 +102,13 @@ function extractPredictedPaths(text) {
 /**
  * Advisory signals for a planning seed — they ground the authoring
  * template's `changes[]` and the `/prototype` offer and route nothing.
- * Existing paths predict refactors, missing ones creates. Never throws; a
- * failed classification yields an empty class list.
  *
- * @param {{
- *   seedText?: string,
- *   cwd?: string,
- *   pathExistsFn?: (absPath: string) => boolean,
- *   injectedRules?: object,
- *   selectSensitivePathClassesFn?: Function,
- * }} [args]
- * @returns {{
- *   artifactCount: number,
- *   predictedPaths: string[],
- *   repoState: { existingPaths: string[], missingPaths: string[] },
- *   sensitivePathClasses: string[],
- *   advisory: true,
- *   routingAuthority: false,
- * }}
+ * @param {{ seedText?: string }} [args]
+ * @returns {{ predictedPaths: string[], advisory: true, routingAuthority: false }}
  */
-export function buildComplexitySignals({
-  seedText = '',
-  cwd,
-  pathExistsFn = existsSync,
-  injectedRules,
-  selectSensitivePathClassesFn,
-} = {}) {
-  const text = typeof seedText === 'string' ? seedText : '';
-
-  const predictedPaths = extractPredictedPaths(text);
-  const root = typeof cwd === 'string' && cwd !== '' ? cwd : process.cwd();
-  const existingPaths = [];
-  const missingPaths = [];
-  for (const p of predictedPaths) {
-    let exists = false;
-    try {
-      exists = pathExistsFn(path.resolve(root, p)) === true;
-    } catch {
-      exists = false;
-    }
-    (exists ? existingPaths : missingPaths).push(p);
-  }
-
-  const { classes } = deriveChangeLevel({
-    changedFiles: predictedPaths,
-    injectedRules,
-    selectSensitivePathClassesFn,
-  });
-
+export function buildComplexitySignals({ seedText } = {}) {
   return {
-    artifactCount: countSeedArtifacts(text),
-    predictedPaths,
-    repoState: { existingPaths, missingPaths },
-    sensitivePathClasses: classes,
+    predictedPaths: extractPredictedPaths(seedText),
     advisory: /** @type {const} */ (true),
     routingAuthority: /** @type {const} */ (false),
   };
