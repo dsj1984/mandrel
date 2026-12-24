@@ -24,15 +24,6 @@ import {
 } from './registry-sync.js';
 import { validateBranch, validateStoryId } from './shared.js';
 
-function phaseFn(ctx) {
-  // Invoked even on reuse so story-init's phase timer records non-null
-  // `worktree-create`/`bootstrap`/`install` entries; reuse yields near-zero
-  // rows, which is the correct observability signal.
-  return (name) => {
-    if (typeof ctx.onPhase === 'function') ctx.onPhase(name);
-  };
-}
-
 /**
  * Reuse must not blindly skip the install: a prior failed or interrupted
  * install would never be retried. Probe, and on a failed probe install.
@@ -66,15 +57,13 @@ function markOwner(ctx, wtPath, record) {
  * checkout without hooks accepts commits no gate ever sees, so hooks are
  * materialized for every created or adopted tree and a failure throws.
  */
-function bootstrap(ctx, wtPath, phase, { reuseInstall }) {
+function bootstrap(ctx, wtPath, { reuseInstall }) {
   if (ctx.platform === 'win32') {
     ctx.git.gitSpawn(wtPath, 'config', '--local', 'core.longpaths', 'true');
   }
   if (!reuseInstall) applyNodeModulesStrategy(ctx, wtPath);
-  phase('bootstrap');
   ctx.copyBootstrapFiles(wtPath);
   ctx.provisionGitHooks(wtPath);
-  phase('install');
   return reuseInstall
     ? reuseInstallStatus(ctx, wtPath)
     : installDependencies(ctx, wtPath);
@@ -101,11 +90,8 @@ function dropPendingRow(ctx, id) {
   removePendingCleanup(ctx.worktreeRoot, id);
 }
 
-function reuse(ctx, wtPath, id, owner, phase) {
+function reuse(ctx, wtPath, id, owner) {
   dropPendingRow(ctx, id);
-  phase('worktree-create');
-  phase('bootstrap');
-  phase('install');
   return {
     path: wtPath,
     created: false,
@@ -115,8 +101,7 @@ function reuse(ctx, wtPath, id, owner, phase) {
   };
 }
 
-function adopt(ctx, wtPath, id, br, phase) {
-  phase('worktree-create');
+function adopt(ctx, wtPath, id, br) {
   const args = branchExists(ctx, br) ? [br] : ['-b', br];
   const res = ctx.git.gitSpawn(wtPath, 'checkout', ...args);
   if (res.status !== 0) {
@@ -127,7 +112,7 @@ function adopt(ctx, wtPath, id, br, phase) {
   dropPendingRow(ctx, id);
   invalidateWorktreeCache(ctx);
   markOwner(ctx, wtPath, { owner: 'host', storyId: id });
-  const installStatus = bootstrap(ctx, wtPath, phase, {
+  const installStatus = bootstrap(ctx, wtPath, {
     reuseInstall: fs.existsSync(path.join(wtPath, 'node_modules')),
   });
   ctx.logger.info(`worktree.adopted storyId=${id} path=${wtPath}`);
@@ -158,7 +143,7 @@ function addWorktree(ctx, wtPath, id, br) {
   );
 }
 
-function create(ctx, wtPath, id, br, phase) {
+function create(ctx, wtPath, id, br) {
   const existing = findByPath(ctx, wtPath);
   if (existing) {
     if (existing.branch && existing.branch !== br) {
@@ -166,7 +151,7 @@ function create(ctx, wtPath, id, br, phase) {
         `WorktreeManager: worktree at ${wtPath} is on branch ${existing.branch}, expected ${br}`,
       );
     }
-    return reuse(ctx, wtPath, id, 'mandrel', phase);
+    return reuse(ctx, wtPath, id, 'mandrel');
   }
   if (fs.existsSync(wtPath)) {
     throw new Error(
@@ -175,7 +160,6 @@ function create(ctx, wtPath, id, br, phase) {
   }
   fs.mkdirSync(path.dirname(wtPath), { recursive: true });
   const windowsPathWarning = ctx.maybeWarnWindowsPath(wtPath);
-  phase('worktree-create');
   dropPendingRow(ctx, id);
   if (addWorktree(ctx, wtPath, id, br) === 'raced') {
     return {
@@ -188,7 +172,7 @@ function create(ctx, wtPath, id, br, phase) {
   }
   invalidateWorktreeCache(ctx);
   markOwner(ctx, wtPath, { owner: 'mandrel', storyId: id });
-  const installStatus = bootstrap(ctx, wtPath, phase, { reuseInstall: false });
+  const installStatus = bootstrap(ctx, wtPath, { reuseInstall: false });
   ctx.logger.info(`worktree.created storyId=${id} path=${wtPath}`);
   return {
     path: wtPath,
@@ -213,7 +197,6 @@ export async function ensure(ctx, storyId, branch, opts = {}) {
       `WorktreeManager: branch ${br} does not match storyId ${id}`,
     );
   }
-  const phase = phaseFn(ctx);
   const target = resolveStoryCheckout({
     mainRoot: ctx.repoRoot,
     storyId: id,
@@ -227,9 +210,8 @@ export async function ensure(ctx, storyId, branch, opts = {}) {
     records: getWorktreeList(ctx),
   });
   if (target.source === 'registered') {
-    return reuse(ctx, target.path, id, target.owner, phase);
+    return reuse(ctx, target.path, id, target.owner);
   }
-  if (target.source === 'adopted')
-    return adopt(ctx, target.path, id, br, phase);
-  return create(ctx, target.path, id, br, phase);
+  if (target.source === 'adopted') return adopt(ctx, target.path, id, br);
+  return create(ctx, target.path, id, br);
 }

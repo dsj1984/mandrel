@@ -58,11 +58,9 @@ test('integration: round-trips worktree add and remove on a real repo', async ()
     const again = await wm.ensure(42, 'story-42');
     assert.equal(again.created, false, 'ensure must be idempotent');
 
-    const list = await wm.list();
-    assert.ok(list.some((r) => r.branch === 'story-42'));
+    assert.match(run(tmp, 'worktree', 'list'), /\[story-42\]/);
 
-    // Main branch fully contains story-42 (no new commits on story-42 yet).
-    const reaped = await wm.reap(42, { epicBranch: 'main' });
+    const reaped = await wm.reap(42);
     assert.equal(reaped.removed, true, `reap failed: ${reaped.reason}`);
     assert.equal(fs.existsSync(ensured.path), false);
   } finally {
@@ -123,7 +121,7 @@ test('integration: reap() tolerates drive-letter-case mismatch on repoRoot (v5.1
       logger: SILENT_LOGGER,
     });
 
-    const reaped = await wm.reap(1337, { epicBranch: 'main' });
+    const reaped = await wm.reap(1337);
     assert.equal(
       reaped.removed,
       true,

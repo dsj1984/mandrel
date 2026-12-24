@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
@@ -13,6 +14,11 @@ import {
   runCloseoutAudit,
 } from '../.agents/scripts/lib/orchestration/closeout-audit.js';
 import { NEXT_COMMANDS } from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
+import {
+  readManifest,
+  recordPendingCleanup,
+} from '../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
+import { makeGitRepo, runGit } from './fixtures/git-fixture.js';
 
 const HEAD = 'abc123';
 
@@ -498,6 +504,46 @@ describe('closeout-audit live wiring (injected)', () => {
       reason: 'story-open',
     });
     assert.deepEqual(await repairs.scratch(entry), { ok: true });
+  });
+
+  it('worktree repair removes the audited tree alone, pending removals included', async () => {
+    const cwd = fs.realpathSync.native(makeGitRepo({ prefix: 'closeout-' }));
+    try {
+      const root = path.join(cwd, '.worktrees');
+      const trees = [5, 6, 7].map((id) => {
+        const wt = path.join(root, `story-${id}`);
+        runGit(cwd, 'worktree', 'add', '-q', '-b', `story-${id}`, wt);
+        return wt;
+      });
+      recordPendingCleanup(root, {
+        storyId: 7,
+        branch: 'story-7',
+        path: trees[2],
+      });
+      const repairs = buildRepairs({
+        cwd,
+        config: {},
+        provider: {
+          getTicket: async (id) => ({
+            id,
+            state: 'closed',
+            labels: ['agent::done'],
+          }),
+        },
+        logger: { info() {}, warn() {}, error() {} },
+      });
+      assert.deepEqual(await repairs.worktree(entry), { ok: true });
+      assert.deepEqual(
+        trees.map((wt) => fs.existsSync(wt)),
+        [false, true, true],
+      );
+      assert.deepEqual(
+        readManifest(root).map((e) => e.storyId),
+        [7],
+      );
+    } finally {
+      fs.rmSync(cwd, { recursive: true, force: true });
+    }
   });
 
   it('script repairs run the existing CLI and report a non-zero exit', async () => {

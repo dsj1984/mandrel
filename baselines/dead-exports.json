@@ -19,10 +19,6 @@
       "symbol": "listJsFiles"
     },
     {
-      "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",
-      "symbol": "findByPath"
-    },
-    {
       "file": ".agents/scripts/providers/github.js",
       "symbol": "classifyGithubError"
     },

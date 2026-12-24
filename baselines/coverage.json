@@ -3933,28 +3933,10 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/worktree/lifecycle/drift-detection.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/worktree/lifecycle/force-drain.js",
       "lines": 88.09,
       "branches": 82.98,
       "functions": 83.33
-    },
-    {
-      "path": ".agents/scripts/lib/worktree/lifecycle/gc.js",
-      "lines": 100,
-      "branches": 85.71,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js",

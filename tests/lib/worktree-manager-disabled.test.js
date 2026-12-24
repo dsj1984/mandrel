@@ -1,6 +1,6 @@
 /**
- * Verifies that `WorktreeManager.ensure / .reap / .gc / .sweepStaleLocks`
- * are true no-ops when constructed with `config.enabled === false`.
+ * Verifies that `WorktreeManager.ensure / .reap` are true no-ops when
+ * constructed with `config.enabled === false`.
  *
  * Each test injects a `git` adapter that fails the assertion on the first
  * call, so a regression that drops the guard surfaces as a hard error
@@ -44,32 +44,12 @@ test('ensure() returns the disabled no-op shape and does not invoke git', () => 
 
 test('reap() returns the disabled no-op shape and does not invoke git', () => {
   const wm = makeDisabledManager();
-  const result = wm.reap(123, { epicBranch: 'epic/1' });
+  const result = wm.reap(123);
   assert.deepEqual(result, {
     removed: false,
     skipped: true,
     reason: 'isolation-disabled',
     path: null,
-  });
-});
-
-test('gc() returns empty arrays + skippedReason and does not invoke git', () => {
-  const wm = makeDisabledManager();
-  const result = wm.gc([1, 2, 3], { epicBranch: 'epic/1' });
-  assert.deepEqual(result, {
-    reaped: [],
-    skipped: [],
-    skippedReason: 'isolation-disabled',
-  });
-});
-
-test('sweepStaleLocks() returns empty arrays + skippedReason and does no fs work', () => {
-  const wm = makeDisabledManager();
-  const result = wm.sweepStaleLocks({ maxAgeMs: 1 });
-  assert.deepEqual(result, {
-    removed: [],
-    skipped: [],
-    skippedReason: 'isolation-disabled',
   });
 });
 

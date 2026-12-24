@@ -124,7 +124,6 @@ function recordDeferredWorktree({
         storyId,
         branch: cand.branch,
         path: cand.worktreePath,
-        push: false,
       });
     } catch (err) {
       logger.warn?.(

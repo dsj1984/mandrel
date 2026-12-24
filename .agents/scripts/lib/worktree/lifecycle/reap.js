@@ -9,9 +9,8 @@ import { rm as fsPromisesRm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { defaultSleep, sleepSync } from '../../util/sleep.js';
 import { canonicalPath } from '../canonical-path.js';
-import { isInsideWorktree, samePath } from '../inspector.js';
+import { isInsideWorktree } from '../inspector.js';
 import { removalRefusal } from '../ownership.js';
-import { checkMergeReachability } from './merge-reachability.js';
 import { recordPendingCleanup } from './pending-cleanup.js';
 import { checkLocalSafety } from './precheck.js';
 import {
@@ -23,75 +22,6 @@ import { isWorktreeLockFailure, validateStoryId } from './shared.js';
 
 const WINDOWS_CWD_RE =
   /(current working directory|inside the worktree|cannot remove.*current working directory|used by another process because it is the current working directory)/i;
-
-/**
- * Safe to remove: clean tree and, when a base ref is given, the worktree's
- * HEAD reachable from it (see `checkMergeReachability`).
- *
- * @param {object} ctx
- * @param {string} wtPath
- * @param {{ epicBranch?: string|null }} [opts]
- * @returns {Promise<{ safe: boolean, reason?: string }>}
- */
-export async function isSafeToRemove(ctx, wtPath, opts = {}) {
-  const local = checkLocalSafety(ctx, wtPath);
-  if (!local.safe) return local;
-  if (local.reason === 'path-missing') return local;
-
-  const epicRef = opts.epicBranch ?? opts.epicRef ?? null;
-  if (!epicRef) return { safe: true };
-
-  return checkMergeReachability(ctx, wtPath, local.branch, epicRef);
-}
-
-/**
- * True iff `branch` is provably integrated into `baseRef` (ancestor, or every
- * commit patch-id-equivalent upstream via `git cherry`). It licenses
- * discarding a dirty tree, so every failure is `false`. Not a squash
- * detector: a multi-commit squash reads as unmerged (refusal is the safe
- * direction).
- *
- * @param {object} ctx
- * @param {string} branch
- * @param {string} baseRef
- * @returns {boolean}
- */
-function isBranchMergedIntoBase(ctx, branch, baseRef) {
-  if (!branch || !baseRef) return false;
-  const ancestor = ctx.git.gitSpawn(
-    ctx.repoRoot,
-    'merge-base',
-    '--is-ancestor',
-    branch,
-    baseRef,
-  );
-  if (ancestor.status === 0) return true;
-
-  const cherry = ctx.git.gitSpawn(ctx.repoRoot, 'cherry', baseRef, branch);
-  if (cherry.status !== 0) return false;
-  const lines = (cherry.stdout ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-  return lines.every((line) => line.startsWith('-'));
-}
-
-function collectDirtyPaths(ctx, wtPath) {
-  const res = ctx.git.gitSpawn(wtPath, 'status', '--porcelain');
-  if (res.status !== 0) return [];
-  return res.stdout
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => line.replace(/^[^ ]{1,2}\s+/, ''));
-}
-
-function discardWorktreeChanges(ctx, wtPath) {
-  const reset = ctx.git.gitSpawn(wtPath, 'reset', '--hard', 'HEAD');
-  if (reset.status !== 0) return false;
-  const clean = ctx.git.gitSpawn(wtPath, 'clean', '-fd');
-  return clean.status === 0;
-}
 
 /** Stage 1 recovery: retry `fs.rm` after `git worktree remove` exhausts. */
 async function fsRmWithRetry(
@@ -219,7 +149,6 @@ async function tryStage15WindowsFsRm({
   fsRm,
   forceRemoveBackoffMs,
   branch,
-  push,
   lastReason,
   priorAttempts,
   sleepFn = sleepSync,
@@ -239,7 +168,7 @@ async function tryStage15WindowsFsRm({
     return null;
   }
   finalizeGitWorktreeRemove(ctx);
-  const branchCleanup = await deleteBranchAfterReap(ctx, { branch, push });
+  const branchCleanup = deleteBranchAfterReap(ctx, branch);
   ctx.logger.warn(
     `worktree.reap recovered via stage-1.5 fs-rm-extended path=${wtPath} lockReason=${lastReason}`,
   );
@@ -252,14 +181,13 @@ async function tryStage15WindowsFsRm({
   };
 }
 
-function recordPendingCleanupSafe(ctx, { storyId, branch, wtPath, push }) {
+function recordPendingCleanupSafe(ctx, { storyId, branch, wtPath }) {
   if (storyId == null || !ctx.worktreeRoot) return null;
   try {
     return recordPendingCleanup(ctx.worktreeRoot, {
       storyId,
       branch,
       path: wtPath,
-      push,
     });
   } catch (err) {
     ctx.logger.warn(
@@ -274,7 +202,6 @@ async function handleFsRmFailure({
   wtPath,
   rmResult,
   branch,
-  push,
   storyId,
   lastReason,
   forceRemoveBackoffMs,
@@ -289,7 +216,6 @@ async function handleFsRmFailure({
       fsRm,
       forceRemoveBackoffMs,
       branch,
-      push,
       lastReason,
       priorAttempts: rmResult.attempts,
       sleepFn,
@@ -303,9 +229,8 @@ async function handleFsRmFailure({
     storyId,
     branch,
     wtPath,
-    push,
   });
-  const branchCleanup = await deleteBranchAfterReap(ctx, { branch, push });
+  const branchCleanup = deleteBranchAfterReap(ctx, branch);
   ctx.logger.error(
     `OPERATOR ACTION REQUIRED: worktree reap exhausted Stage 1 (fs-rm-retry) after ${rmResult.attempts} ` +
       `attempts path=${wtPath} — deferred to plan-time worktree-sweep. Reason: ${errMsg}`,
@@ -316,13 +241,13 @@ async function handleFsRmFailure({
     reason: errMsg,
     lockReason: lastReason,
     attempts: rmResult.attempts,
-    pendingCleanup: manifestEntry ?? { storyId, branch, path: wtPath, push },
+    pendingCleanup: manifestEntry ?? { storyId, branch, path: wtPath },
     ...branchCleanup,
   };
 }
 
 export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
-  const { storyId = null, branch = null, push = false } = opts;
+  const { storyId = null, branch = null } = opts;
   const forceRemoveBackoffMs = opts.forceRemoveBackoffMs ?? 3000;
   const retryDelay = opts.retryDelay ?? 200;
   const { retryDelaysMs, sleepFn } = opts;
@@ -356,7 +281,6 @@ export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
       wtPath,
       rmResult,
       branch,
-      push,
       storyId,
       lastReason,
       forceRemoveBackoffMs,
@@ -365,7 +289,7 @@ export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
     });
   }
   finalizeGitWorktreeRemove(ctx);
-  const branchCleanup = await deleteBranchAfterReap(ctx, { branch, push });
+  const branchCleanup = deleteBranchAfterReap(ctx, branch);
   ctx.logger.warn(
     `worktree.reap recovered via fs-rm-retry path=${wtPath} attempts=${rmResult.attempts} lockReason=${lastReason}`,
   );
@@ -379,8 +303,8 @@ export async function removeWorktreeWithRecovery(ctx, wtPath, opts = {}) {
 }
 
 /**
- * Best-effort branch deletion after a reap: failures log and return `false`,
- * never throw; "already gone" counts as deleted.
+ * Best-effort local branch deletion after a reap: failures log and return
+ * `false`, never throw; "already gone" counts as deleted.
  */
 function reapDeleteLocal(ctx, branch) {
   const localDel = ctx.git.gitSpawn(ctx.repoRoot, 'branch', '-D', branch);
@@ -393,31 +317,8 @@ function reapDeleteLocal(ctx, branch) {
   return false;
 }
 
-function reapDeleteRemote(ctx, branch) {
-  const remoteDel = ctx.git.gitSpawn(
-    ctx.repoRoot,
-    'push',
-    '--no-verify',
-    'origin',
-    '--delete',
-    branch,
-  );
-  if (remoteDel.status === 0) return true;
-  const stderr = (remoteDel.stderr || remoteDel.stdout || '').trim();
-  if (/remote ref does not exist|not found|unable to delete/i.test(stderr)) {
-    return true;
-  }
-  ctx.logger.warn(
-    `worktree.reap push --delete ${branch} failed: ${stderr || 'unknown'} (continuing)`,
-  );
-  return false;
-}
-
-async function deleteBranchAfterReap(ctx, { branch, push }) {
-  if (!branch) return { branchDeleted: false, remoteBranchDeleted: false };
-  const branchDeleted = reapDeleteLocal(ctx, branch);
-  const remoteBranchDeleted = push ? reapDeleteRemote(ctx, branch) : false;
-  return { branchDeleted, remoteBranchDeleted };
+function deleteBranchAfterReap(ctx, branch) {
+  return { branchDeleted: branch ? reapDeleteLocal(ctx, branch) : false };
 }
 
 function runningCodePaths() {
@@ -467,13 +368,6 @@ function ownerOpts(ctx) {
   };
 }
 
-function registeredRecord(ctx, opts, wtPath) {
-  return opts.worktrees
-    ? (opts.worktrees.find((r) => samePath(r.path, wtPath, ctx.platform)) ??
-        null)
-    : findByPath(ctx, wtPath);
-}
-
 function firstReapRefusal(ctx, record, wtPath) {
   if (!record)
     return { removed: false, reason: 'not-a-worktree', path: wtPath };
@@ -495,76 +389,34 @@ function firstReapRefusal(ctx, record, wtPath) {
 }
 
 /**
- * A host-owned tree is never removed, and never discarded: the safety
- * refusals keep their precedence, then `host-owned`.
+ * A host-owned tree is never removed: the safety refusals keep their
+ * precedence, then `host-owned`.
  */
-async function hostOwnedRefusal(ctx, record, wtPath) {
+function hostOwnedRefusal(ctx, record, wtPath) {
   if (removalRefusal(record, ownerOpts(ctx)) === null) return null;
-  const safety = await isSafeToRemove(ctx, wtPath);
+  const safety = checkLocalSafety(ctx, wtPath);
   const reason = safety.safe ? 'host-owned' : safety.reason;
   ctx.logger.warn(`reap-skipped reason=${reason} path=${wtPath}`);
   return { removed: false, reason, path: wtPath };
 }
 
-async function checkReapPreconditions(ctx, _storyId, opts, wtPath) {
-  if (opts.force) {
-    throw new Error(
-      'WorktreeManager.reap: --force is not permitted by the framework',
-    );
-  }
-  const record = registeredRecord(ctx, opts, wtPath);
-  const refusal =
+/** No merge check: close reaps only after a confirmed merge. */
+function reapRefusal(ctx, storyId, wtPath) {
+  const record = findByPath(ctx, wtPath);
+  return (
     firstReapRefusal(ctx, record, wtPath) ??
-    (await hostOwnedRefusal(ctx, record, wtPath));
-  if (refusal) return { ok: false, result: refusal };
-  // No base-branch requirement: close reaps after pushing the branch, and
-  // `isSafeToRemove` still refuses a dirty tree.
-  return { ok: true };
+    hostOwnedRefusal(ctx, record, wtPath) ??
+    unsafeTreeRefusal(ctx, storyId, wtPath)
+  );
 }
 
-async function ensureSafeOrForceDiscard(ctx, storyId, wtPath, opts) {
-  const baseRef = opts.baseRef ?? opts.epicBranch ?? null;
-  const safety = await isSafeToRemove(ctx, wtPath, {
-    epicBranch: baseRef,
-  });
-  if (safety.safe) return { ok: true, discardedPaths: null };
-
-  const discardAfterMerge = opts.discardAfterMerge !== false;
-  const branchName = `story-${validateStoryId(storyId)}`;
-  // Discard a dirty tree only when the work is provably integrated.
-  const canForceReap =
-    discardAfterMerge &&
-    safety.reason === 'uncommitted-changes' &&
-    baseRef &&
-    isBranchMergedIntoBase(ctx, branchName, baseRef);
-  if (!canForceReap) {
-    ctx.logger.warn(
-      `reap-skipped storyId=${storyId} reason=${safety.reason} path=${wtPath}`,
-    );
-    return {
-      ok: false,
-      result: { removed: false, reason: safety.reason, path: wtPath },
-    };
-  }
-  const discardedPaths = collectDirtyPaths(ctx, wtPath);
-  if (!discardWorktreeChanges(ctx, wtPath)) {
-    ctx.logger.warn(
-      `reap-skipped storyId=${storyId} reason=discard-failed path=${wtPath}`,
-    );
-    return {
-      ok: false,
-      result: {
-        removed: false,
-        reason: 'discard-failed',
-        path: wtPath,
-        discardedPaths,
-      },
-    };
-  }
-  ctx.logger.info(
-    `worktree.reap discard-after-merge storyId=${storyId} paths=${discardedPaths.length}`,
+function unsafeTreeRefusal(ctx, storyId, wtPath) {
+  const safety = checkLocalSafety(ctx, wtPath);
+  if (safety.safe) return null;
+  ctx.logger.warn(
+    `reap-skipped storyId=${storyId} reason=${safety.reason} path=${wtPath}`,
   );
-  return { ok: true, discardedPaths };
+  return { removed: false, reason: safety.reason, path: wtPath };
 }
 
 function escapeWorktreeCwd(ctx, wtPath) {
@@ -593,7 +445,7 @@ async function postRemoveBeltSweep(ctx, wtPath) {
   invalidateWorktreeCache(ctx);
 }
 
-function buildReapSuccess(wtPath, removeResult, discardedPaths) {
+function buildReapSuccess(wtPath, removeResult) {
   return {
     removed: true,
     path: wtPath,
@@ -601,22 +453,18 @@ function buildReapSuccess(wtPath, removeResult, discardedPaths) {
     ...(removeResult.branchDeleted !== undefined
       ? { branchDeleted: removeResult.branchDeleted }
       : {}),
-    ...(discardedPaths && discardedPaths.length > 0 ? { discardedPaths } : {}),
   };
 }
 
 export async function reap(ctx, storyId, opts = {}) {
+  if (opts.force) {
+    throw new Error(
+      'WorktreeManager.reap: --force is not permitted by the framework',
+    );
+  }
   const wtPath = pathFor(ctx, storyId);
-  const pre = await checkReapPreconditions(ctx, storyId, opts, wtPath);
-  if (!pre.ok) return pre.result;
-  const safetyCheck = await ensureSafeOrForceDiscard(
-    ctx,
-    storyId,
-    wtPath,
-    opts,
-  );
-  if (!safetyCheck.ok) return safetyCheck.result;
-  const { discardedPaths } = safetyCheck;
+  const refusal = reapRefusal(ctx, storyId, wtPath);
+  if (refusal) return refusal;
 
   escapeWorktreeCwd(ctx, wtPath);
 
@@ -625,7 +473,6 @@ export async function reap(ctx, storyId, opts = {}) {
   const removeResult = await removeWorktreeWithRecovery(ctx, wtPath, {
     storyId: storyIdN,
     branch,
-    push: opts.push === true,
     ...(opts.retryDelaysMs ? { retryDelaysMs: opts.retryDelaysMs } : {}),
     ...(opts.retryDelay !== undefined ? { retryDelay: opts.retryDelay } : {}),
     ...(opts.sleepFn ? { sleepFn: opts.sleepFn } : {}),
@@ -645,5 +492,5 @@ export async function reap(ctx, storyId, opts = {}) {
   invalidateWorktreeCache(ctx);
   await postRemoveBeltSweep(ctx, wtPath);
   ctx.logger.info(`worktree.reaped storyId=${storyId} path=${wtPath}`);
-  return buildReapSuccess(wtPath, removeResult, discardedPaths);
+  return buildReapSuccess(wtPath, removeResult);
 }

@@ -489,6 +489,7 @@ export function buildRepairs({
         repoRoot: cwd,
         config,
         logger,
+        onlyStoryId: e.storyId,
       });
       const skip = result?.skipped?.find((s) => s.storyId === e.storyId);
       return skip ? { ok: false, reason: skip.reason } : { ok: true };
@@ -510,7 +511,6 @@ export function buildWithLock({ cwd, config, acquireFn = acquireSweepLock }) {
         cwd,
         tempRoot: tempRootFrom(config),
       }),
-      timeoutMs: config?.delivery?.worktreeIsolation?.sweepLockMs ?? 60_000,
     });
     if (!lock.acquired) return { locked: false, reason: lock.reason };
     try {

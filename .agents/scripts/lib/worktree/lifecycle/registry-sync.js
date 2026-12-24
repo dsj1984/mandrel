@@ -81,22 +81,6 @@ export function findByPath(ctx, absPath) {
 }
 
 /**
- * Unconditionally run `git worktree list --porcelain` and return the parsed
- * result. Unlike `getWorktreeList`, this bypasses the `listCache` and always
- * queries git — use it when a fresh snapshot is required (e.g. immediately
- * after an add/remove). Throws on non-zero git exit.
- *
- * @returns {Promise<Array<{ path: string, head: string|null, branch: string|null, bare: boolean, detached: boolean }>>}
- */
-export async function list(ctx) {
-  const res = ctx.git.gitSpawn(ctx.repoRoot, 'worktree', 'list', '--porcelain');
-  if (res.status !== 0) {
-    throw new Error(`WorktreeManager: git worktree list failed: ${res.stderr}`);
-  }
-  return parseWorktreePorcelain(res.stdout);
-}
-
-/**
  * Run `git worktree prune` against the repo root and invalidate the list
  * cache on success. Returns a result object rather than throwing on failure
  * so callers can decide how to handle a partial prune.

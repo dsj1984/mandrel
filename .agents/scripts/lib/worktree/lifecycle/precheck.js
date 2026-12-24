@@ -1,82 +1,44 @@
 /**
- * The "is the tree itself shaped for removal?" half of `isSafeToRemove`.
- * Owns the defensive guard cascade — missing path, dirty index, detached
- * HEAD, rev-parse failure — and returns `{ safe, reason, branch? }`. The
- * companion module `merge-reachability.js` answers the "is the work
- * integrated upstream?" half once this module has produced a clean
- * working-branch name.
- *
- * Pure with respect to the supplied `ctx` bag; the only side effects are
- * the `gitSpawn` calls. No callers other than `isSafeToRemove` should
- * import this directly — the split exists purely to keep the parent's
- * cyclomatic budget under the CRAP gate while leaving each phase
- * independently testable.
+ * Whether a tree's local state permits removal: missing path, dirty tree,
+ * detached HEAD. A git probe that fails refuses.
  */
 
 import fs from 'node:fs';
+import { readTreeStatus } from '../removal-guards.js';
 
 /**
- * @typedef {object} PrecheckResult
- * @property {boolean} safe
- *   `true` when the tree's local state permits removal *so far*; the
- *   caller still has to clear the merge-reachability gate before
- *   reporting overall safety.
- * @property {string} [reason]
- *   Populated on every non-trivial outcome (including `safe: true` when
- *   the path is missing, so the caller can short-circuit the rest of the
- *   pipeline).
- * @property {string} [branch]
- *   Only set on `safe: true` from a normal (not path-missing) check.
- */
-
-/**
- * Run every local-state guard against `wtPath` and return a structured
- * verdict. `path-missing` is reported as `safe: true` because nothing on
- * disk needs cleanup; the caller will short-circuit and skip the merge
- * gate. Every other failure mode is reported as `safe: false` with a
- * machine-readable `reason`.
+ * `path-missing` is safe: nothing on disk needs cleanup.
  *
- * @returns {PrecheckResult}
+ * @returns {{ safe: boolean, reason?: string }}
  */
 export function checkLocalSafety(ctx, wtPath) {
   if (!fs.existsSync(wtPath)) {
     return { safe: true, reason: 'path-missing' };
   }
   const dirty = checkWorktreeDirty(ctx, wtPath);
-  if (!dirty.safe) return dirty;
-  const branchCheck = readWorkingBranch(ctx, wtPath);
-  if (!branchCheck.safe) return branchCheck;
-  return { safe: true, branch: branchCheck.branch };
+  return dirty.safe ? checkOnBranch(ctx, wtPath) : dirty;
 }
 
-/**
- * @returns {{safe: boolean, reason?: string}}
- */
+/** @returns {{ safe: boolean, reason?: string }} */
 export function checkWorktreeDirty(ctx, wtPath) {
-  const status = ctx.git.gitSpawn(wtPath, 'status', '--porcelain');
-  if (status.status !== 0) {
-    return { safe: false, reason: `status-failed: ${status.stderr}` };
-  }
-  if (status.stdout.length > 0) {
-    return { safe: false, reason: 'uncommitted-changes' };
-  }
-  return { safe: true };
+  const status = readTreeStatus(wtPath, ctx.git.gitSpawn);
+  if (!status.ok) return { safe: false, reason: status.reason };
+  return status.dirty
+    ? { safe: false, reason: 'uncommitted-changes' }
+    : { safe: true };
 }
 
 /**
- * The detached-HEAD case is treated as unsafe because the
- * branch identity is the lookup key the reachability gate needs.
+ * A detached HEAD refuses: no branch would keep its commits.
  *
- * @returns {{safe: boolean, reason?: string, branch?: string}}
+ * @returns {{ safe: boolean, reason?: string }}
  */
-export function readWorkingBranch(ctx, wtPath) {
+export function checkOnBranch(ctx, wtPath) {
   const headRes = ctx.git.gitSpawn(wtPath, 'rev-parse', '--abbrev-ref', 'HEAD');
   if (headRes.status !== 0) {
     return { safe: false, reason: `rev-parse-failed: ${headRes.stderr}` };
   }
-  const branch = headRes.stdout;
-  if (branch === 'HEAD') {
-    return { safe: false, reason: 'detached-head' };
-  }
-  return { safe: true, branch };
+  return headRes.stdout === 'HEAD'
+    ? { safe: false, reason: 'detached-head' }
+    : { safe: true };
 }

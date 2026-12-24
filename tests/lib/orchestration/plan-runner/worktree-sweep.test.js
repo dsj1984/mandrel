@@ -410,7 +410,6 @@ test('sweepStaleStoryWorktrees: drains the pending-cleanup manifest when Stage 1
       storyId: 808,
       branch: 'story-808',
       path: path.join(wtRoot, 'story-808'),
-      push: false,
     });
 
     const provider = new MockProvider({ tickets: {} });
@@ -446,7 +445,6 @@ test('sweepStaleStoryWorktrees: keeps stuck manifest entry and logs persistent-l
       storyId: 909,
       branch: 'story-909',
       path: path.join(wtRoot, 'story-909'),
-      push: false,
     });
     fs.mkdirSync(path.join(wtRoot, 'story-909'), { recursive: true });
     const manifest = readManifest(wtRoot);
