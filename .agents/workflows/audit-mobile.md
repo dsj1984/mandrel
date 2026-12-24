@@ -11,11 +11,8 @@ a phone and a tablet — and does anything in the suite actually verify that it
 does? Default to **static** detection over source; escalate to a **runtime**
 viewport pass only when a live target is configured. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-mobile-results.md`. Dimension values:
-`Layout & Viewport | Touch Ergonomics | Responsive Assets | Mobile Verification`.
-Extra finding field: **Evidence:** (`measured | static` + the observable;
-single-run runtime numbers are tagged `provisional`).
-The report adds a **Runtime Viewport Pass** section.
+`{{auditResultsDir}}/audit-mobile-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **An emulated viewport is not a device.** Viewport emulation resizes and
 > re-flows the page; it does not reproduce a real device's browser engine,
@@ -214,28 +211,21 @@ that opens off-screen.
 
 ## Report additions
 
-Beyond the shared skeleton, the Executive Summary states the runtime mode's
-status (ran against `<env>`, or the scaffold's skip reason) and names the
-narrowest breakpoint the project declares, so a reader can tell what "mobile"
-meant for this run. The report ends with a **Runtime Viewport Pass** section.
-Drop every claimed finding that names no concrete element, style rule, or test
-file.
+`dimension`: `Layout & Viewport | Touch Ergonomics | Responsive Assets | Mobile Verification`
 
-```markdown
-# Mobile Audit Report
+Say in `summary` whether the runtime mode ran against `<env>`, or the
+scaffold's skip reason, and name the narrowest breakpoint the project declares,
+so a reader can tell what "mobile" meant for this run. Drop every claimed
+finding that names no concrete element, style rule, or test file.
 
-## Detailed Findings
+`extra`:
 
-### `path/to/primary-file.ext` — [Short title of the issue]
+- **Evidence:** `measured`, `static` or `provisional` (a single-run runtime
+  number), then the observable.
 
-- **Dimension:** [Layout & Viewport | Touch Ergonomics | Responsive Assets | Mobile Verification]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Evidence:** [measured | static | provisional — the observable]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
+`sections`:
 
-## Runtime Viewport Pass
+### Runtime Viewport Pass
 
-[Per-route, per-form-factor observations when the runtime mode ran, or the
-scaffold's skip reason verbatim.]
-```
+Per-route, per-form-factor observations when the runtime mode ran, or the
+scaffold's skip reason verbatim.

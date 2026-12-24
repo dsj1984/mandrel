@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import url from 'node:url';
@@ -11,7 +10,10 @@ import {
   withFingerprints,
 } from '../../.agents/scripts/lib/audit-to-stories/finding-adapter.js';
 import { groupFindings } from '../../.agents/scripts/lib/audit-to-stories/group-findings.js';
-import { parseAuditReports } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
+import {
+  findingsOfReport,
+  readReport,
+} from '../../.agents/scripts/lib/audit-to-stories/read-report.js';
 import { buildPlanSeedMarkdown } from '../../.agents/scripts/lib/audit-to-stories/seed-from-findings.js';
 import { parseAuditFindingRecords } from '../../.agents/scripts/lib/findings/audit-finding-record.js';
 
@@ -20,18 +22,14 @@ const __dirname = path.dirname(__filename);
 const FIXTURES = path.join(__dirname, 'fixtures');
 
 function loadAll() {
-  return [
-    'audit-security-results.md',
-    'audit-clean-code-results.md',
-    'audit-dependencies-results.md',
-  ].map((name) => ({
-    sourceReport: path.join(FIXTURES, name),
-    markdown: fs.readFileSync(path.join(FIXTURES, name), 'utf8'),
-  }));
+  return ['security', 'clean-code', 'dependencies'].flatMap((lens) => {
+    const file = path.join(FIXTURES, `audit-${lens}-results.json`);
+    return findingsOfReport(readReport(file).report, file);
+  });
 }
 
 test('buildPlanSeedMarkdown emits all canonical one-pager sections', () => {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const md = buildPlanSeedMarkdown({
     groups,
@@ -52,7 +50,7 @@ test('buildPlanSeedMarkdown emits all canonical one-pager sections', () => {
 });
 
 test('the single-plan seed states findings flat, deciding no partition (Story #5332 AC-7)', () => {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const md = buildPlanSeedMarkdown({
     groups,
@@ -91,7 +89,7 @@ test('the single-plan seed states findings flat, deciding no partition (Story #5
 });
 
 test('buildPlanSeedMarkdown references concrete files in Key Files', () => {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const md = buildPlanSeedMarkdown({
     groups,
@@ -103,7 +101,7 @@ test('buildPlanSeedMarkdown references concrete files in Key Files', () => {
 });
 
 test('buildPlanSeedMarkdown problem statement counts findings and severities', () => {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const md = buildPlanSeedMarkdown({
     groups,
@@ -115,7 +113,7 @@ test('buildPlanSeedMarkdown problem statement counts findings and severities', (
 });
 
 test('buildPlanSeedMarkdown lists every source report in Key Assumptions', () => {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const reports = loadAll().map((r) => r.sourceReport);
   const md = buildPlanSeedMarkdown({
@@ -145,7 +143,7 @@ test('buildPlanSeedMarkdown handles zero findings gracefully', () => {
 });
 
 function seedFromFixtures() {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const md = buildPlanSeedMarkdown({
     groups,
@@ -169,7 +167,7 @@ test('MVP Scope nests each finding’s Recommendation and Acceptance signal unde
     assert.ok(
       block.includes(`  - **Acceptance signal:** ${f.acceptanceSignal}`),
     );
-    assert.ok(!block.includes('**Location:**'), 'an absent field is omitted');
+    assert.ok(block.includes(`  - **Location:** ${f.location}`));
   }
   const rank = { critical: 4, high: 3, medium: 2, low: 1, info: 0 };
   const order = findings
@@ -211,7 +209,7 @@ test('the seed carries one audit-finding record per fingerprinted finding', () =
 });
 
 test('the per-group dedup footers stay byte-identical beside the records', () => {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   const md = buildPlanSeedMarkdown({
     groups,

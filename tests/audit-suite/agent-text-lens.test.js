@@ -1,6 +1,6 @@
 /**
  * Contract tests for the `audit-agent-text` lens: its label, the Text Inventory, the claim classes, the keep bar and its guards, the
- * open-count rung, the boundaries, and a report in the lens template.
+ * open-count rung and the boundaries.
  */
 
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import {
   isCanonicalLens,
   lensFromSourceReport,
 } from '../../.agents/scripts/lib/audit-to-stories/audit-lenses.js';
-import { parseAuditReport } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
 import { assertDocMentions } from '../helpers/doc-assert.js';
 
 const REPO_ROOT = path.resolve(
@@ -39,7 +38,7 @@ const CLASSES = [...DIMENSIONS.slice(0, 6), 'Judgment'];
 test('the report basename labels findings audit::agent-text', () => {
   assert.ok(isCanonicalLens('agent-text'));
   assert.equal(
-    lensFromSourceReport('temp/audits/audit-agent-text-results.md'),
+    lensFromSourceReport('temp/audits/audit-agent-text-results.json'),
     'agent-text',
   );
 });
@@ -49,7 +48,7 @@ test('lens: declares itself static and read-only, delegates to the core and name
   assertDocMentions(lens, /runs no agent, builds no clone/);
   assertDocMentions(lens, /edits or deletes nothing/);
   assert.ok(lens.includes('(helpers/audit-lens-core.md)'));
-  assert.ok(lens.includes(`{{auditResultsDir}}/${LENS}-results.md`));
+  assert.ok(lens.includes(`{{auditResultsDir}}/${LENS}-results.json`));
 });
 
 test('lens: the Text Inventory comes before any finding and names its columns and tiers', () => {
@@ -65,16 +64,12 @@ test('lens: the Text Inventory comes before any finding and names its columns an
   for (const tier of ['always', 'on-demand', 'invoked', 'orphan']) {
     assert.ok(lens.includes(`\n- \`${tier}\` — `), `no load tier ${tier}`);
   }
-  const template = lens.slice(lens.indexOf('# Agent Text Audit Report'));
-  const inventory = template.indexOf('\n## Text Inventory\n');
-  assert.ok(inventory > 0);
-  assert.ok(template.indexOf('\n## Detailed Findings\n') > inventory);
+  assert.ok(lens.includes('\n### Text Inventory\n'));
 });
 
 test('lens: names seven classes with their evidence and seven Dimension values', () => {
   assert.equal(DIMENSIONS.length, 7);
   assert.ok(lens.includes(`\`${DIMENSIONS.join(' | ')}\``));
-  assert.ok(lens.includes(`- **Dimension:** [${DIMENSIONS.join(' | ')}]`));
   const step = lens.slice(
     lens.indexOf('## Step 1: Classify every claim'),
     lens.indexOf('## Step 2'),
@@ -194,46 +189,4 @@ test('lens: defers to its five sibling lenses in code spans, with no relative li
 
 test('lens: the body stays within its own 10,000-byte bar', () => {
   assert.ok(Buffer.byteLength(lens) <= 10000);
-});
-
-test('a report in the lens template parses with its findings attributed to the lens', () => {
-  const markdown = [
-    '# Agent Text Audit Report',
-    '',
-    '## Executive Summary',
-    '',
-    'Self-cross-check: kept 1 / dropped 0.',
-    'Severity tally: Critical 0 / High 0 / Medium 1 / Low 0',
-    'Bytes: -412 B always-loaded, -0 B on-demand possible.',
-    '',
-    '## Text Inventory',
-    '',
-    'Open-count window: n/a.',
-    '',
-    '| File | Bytes | Tier | Owner | Inbound links | Opens | Claims per class |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
-    '| `AGENTS.md` | 2210 | always | project | 3 | n/a | Already Enforced 2 |',
-    '',
-    '## Detailed Findings',
-    '',
-    '### `AGENTS.md` — Commit-subject rules restate the commitlint config',
-    '',
-    '- **Dimension:** Already Enforced',
-    '- **Severity:** Medium',
-    '- **Verdict:** Delete',
-    '- **Conversion:** none',
-    '- **Bytes:** -412 B always-loaded',
-    '- **Location:** `AGENTS.md:14`, `AGENTS.md:19`',
-    '- **Current State:** `commitlint.config.js` already rejects both shapes.',
-    '- **Recommendation & Rationale:** Delete both claims; the hook says it.',
-    '- **Acceptance signal:** The file is 412 bytes smaller and commits still lint.',
-  ].join('\n');
-  const findings = parseAuditReport({
-    markdown,
-    sourceReport: `temp/audits/${LENS}-results.md`,
-    repoRoot: REPO_ROOT,
-  });
-  assert.equal(findings.length, 1);
-  assert.equal(findings[0].severity, 'medium');
-  assert.equal(findings[0].dimension, 'already enforced');
 });

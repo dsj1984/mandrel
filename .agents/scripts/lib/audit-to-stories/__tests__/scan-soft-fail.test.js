@@ -13,6 +13,7 @@ import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { makeTempDir } from '../../test-temp.js';
+import { auditFinding, plantReport } from './fixtures/audit-report.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../../../..');
@@ -22,50 +23,15 @@ const FIXTURE_PROVIDER = path.join(
   'fixtures/failing-listing-provider.js',
 );
 
-const FIXTURE = `# Audit: Security
-
-## Executive Summary
-
-Severity tally: Critical 0 / High 4 / Medium 0 / Low 0
-
-## Detailed Findings
-
-### SQLi in login handler
-- **Severity:** High
-- **Location:** \`src/auth/login.js:42\`
-- **Dimension:** security
-- **Current State:** The login query concatenates user input.
-- **Recommendation:** Parameterise the query.
-
-### Missing authz check on report export
-- **Severity:** High
-- **Location:** \`src/report/export.js:19\`
-- **Dimension:** security
-- **Current State:** No ownership check before export.
-- **Recommendation:** Verify ownership server-side.
-
-### Unbounded fan-out in scheduler
-- **Severity:** High
-- **Location:** \`src/sched/core.js:88\`
-- **Dimension:** performance
-- **Current State:** The scheduler issues one call per item with no budget.
-- **Recommendation:** Add a budget.
-
-### Non-atomic write in ledger
-- **Severity:** High
-- **Location:** \`src/ledger/write.js:5\`
-- **Dimension:** performance
-- **Current State:** Write is not atomic.
-- **Recommendation:** Write-then-rename.
-`;
+const FINDINGS = ['login', 'export', 'scheduler', 'ledger'].map((name) =>
+  auditFinding({ title: `Gap in ${name}`, files: [`src/${name}/index.js`] }),
+);
 
 let workDir;
 
 before(() => {
   workDir = makeTempDir('audit-listing-fail-');
-  const auditsDir = path.join(workDir, 'audits');
-  fs.mkdirSync(auditsDir, { recursive: true });
-  fs.writeFileSync(path.join(auditsDir, 'audit-security-results.md'), FIXTURE);
+  plantReport(path.join(workDir, 'audits'), { findings: FINDINGS });
 });
 
 after(() => {
@@ -75,7 +41,7 @@ after(() => {
 function runCli(args, env = {}) {
   return spawnSync(
     process.execPath,
-    [CLI, ...args, '--glob', 'audits/*.md', '--out', 'out.json'],
+    [CLI, ...args, '--glob', 'audits/*.json', '--out', 'out.json'],
     {
       cwd: workDir,
       encoding: 'utf8',

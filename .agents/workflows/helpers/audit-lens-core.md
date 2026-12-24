@@ -6,8 +6,7 @@
 > short preamble, its `{{changedFiles}}` fence, and its genuinely lens-specific
 > dimensions / detection batteries / applicability gates / boundary
 > demarcations. Everything a lens shares with every other lens — the read-only
-> constraint, scope interpretation, the report envelope and finding-block
-> skeleton, the severity scale, the self-cross-check, and the execution
+> constraint, scope interpretation, the report format, the severity scale, the self-cross-check, and the execution
 > strategy — lives here.
 >
 > This file absorbs the three retired helpers `audit-severity-scale.md`,
@@ -18,7 +17,7 @@
 Every audit lens is a **read-only** analysis. Do **not** modify application
 code, styles, configuration, dependencies, branches, or labels. Surfacing the
 findings is the deliverable; fixing them is a separate pass. The **only** write
-a lens performs is its report artifact (plus, where a lens explicitly declares
+a lens performs is its report and the rendered view of it (plus, where a lens explicitly declares
 it, a single measurement/baseline artifact named in that lens's own
 Constraint). A lens that names a stricter or looser read-only carve-out in its
 own body (e.g. performance's non-mutating measurements, quality's permitted
@@ -70,23 +69,10 @@ The project has a rendered frontend when any of these holds:
 
 ### Not-applicable report {#not-applicable}
 
-Write this to the lens's report path, then stop. Never write an empty findings
-report instead: it reads as a clean audit.
-
-```text
-# <Lens> Audit Report
-
-## Executive Summary
-
-**Not applicable** — <what the lens needs and what you checked for it>.
-
-Self-cross-check: kept 0 / dropped 0.
-Severity tally: Critical 0 / High 0 / Medium 0 / Low 0
-
-## Detailed Findings
-
-_None — lens not applicable._
-```
+Write a valid report with no findings, whose `summary` starts with
+`**Not applicable** —` and says what the lens needs and what you checked for
+it. Run the check command on it, then stop. An empty report that does not say
+so reads as a clean audit.
 
 ## Ecosystem detection & the absent-vs-inapplicable rule {#ecosystem-detection}
 
@@ -105,7 +91,7 @@ from repo-observable manifests **before** running any rung:
 | CI — Azure Pipelines | `azure-pipelines.yml` |
 
 Run the rung for **every** detected ecosystem — a polyglot repo gets more than
-one — and name the detected set in the Executive Summary. Then:
+one — and name the detected set in `summary`. Then:
 
 - **Absent is a gap.** A scanner for a **detected** ecosystem that is not
   installed is a gap: record it as a Low-severity `Standardization` finding
@@ -129,10 +115,10 @@ one — and name the detected set in the Executive Summary. Then:
 | Dependency CVEs | `pip-audit` | `govulncheck` | `cargo audit` |
 | Profiling | `py-spy record`, `python -m cProfile` | `go test -cpuprofile`, `pprof` | `cargo flamegraph` |
 
-## Report envelope & finding-block skeleton {#report-envelope}
+## The report {#report-envelope}
 
-Each lens writes exactly one structured Markdown report to
-`{{auditResultsDir}}/audit-<lens>-results.md` (the lens preamble names its own
+Each lens writes exactly one report, as **data**, to
+`{{auditResultsDir}}/audit-<lens>-results.json` (the lens preamble names its own
 path). A dispatched run gets the anchor substituted; on a manual
 `/audit-<lens>` invocation it renders the literal string `{{auditResultsDir}}`.
 Treat that literal as `<project.paths.tempRoot>/audits/audit-results` —
@@ -140,63 +126,70 @@ Treat that literal as `<project.paths.tempRoot>/audits/audit-results` —
 report there, mirroring the `{{changedFiles}}` manual-run rule above. That
 folder holds lens reports only: any other artifact a lens writes (an
 introspected schema, `perf-baseline.json`, profiler output) goes under
-`{{auditOutputDir}}`, read on a manual run as `<project.paths.tempRoot>/audits`. The report MUST include every section its lens
-template mandates — write `_No findings._` rather than omitting a section — and
-always an
-`## Executive Summary` and a `## Detailed Findings` section. The Executive
-Summary carries the self-cross-check `kept <k> / dropped <d>` line
-([below](#self-cross-check)) and, beside it, the machine-readable severity
-tally ([below](#severity-tally)).
+`{{auditOutputDir}}`, read on a manual run as `<project.paths.tempRoot>/audits`.
 
-Every finding under `## Detailed Findings` uses the shared 6-field skeleton
-below, ordered by severity — Critical, High, Medium, Low, then Info — so a
-reader that stops early, or a truncated read, still sees the worst first. A lens may **add** fields (e.g. a WCAG success criterion, a CWE ID, a
-`Baseline MUST`, a `Route / Door` + `Persona(s)` pair, an `Evidence` tag) and
-may **relabel** the two normalized axes — `Severity` ↔ `Impact`, `Dimension` ↔
-`Category` ↔ `Type` — as its preamble declares; the parser
-(`lib/audit-to-stories/parse-audit-md.js`) recognizes every variant. It never
-drops or renames a shared field.
+[`audit-report.schema.json`](../../schemas/audit-report.schema.json) defines
+the format:
 
-```markdown
-## Executive Summary
-
-[The lens's headline read, the self-cross-check `kept <k> / dropped <d>` line,
-and the severity tally line below. A lens may mandate additional report
-sections between here and the findings — its own body names them.]
-
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-
-## Detailed Findings
-
-[For every finding, in descending severity order, use the following strict
-structure. Lead each title with the primary file the finding lives in:]
-
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Dimension:** [the lens-specific dimension — see the lens's own list]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Location:** `path/to/primary-file.ext:line`
-- **Current State:** [the specific file/line/module and why it is problematic]
-- **Recommendation & Rationale:** [how to remediate and why it matters]
-- **Acceptance signal:** [the command or observable that proves this finding is
-  remediated — e.g. a grep that now returns empty, an added regression test, or
-  a re-run of this lens]
+```json
+{
+  "lens": "security",
+  "summary": "The lens's headline read, in markdown.",
+  "findings": [
+    {
+      "title": "Login query concatenates user input",
+      "severity": "high",
+      "dimension": "Injection",
+      "files": ["src/auth/login.js", "src/db/query.js"],
+      "location": "src/auth/login.js:42",
+      "currentState": "What is there, and why it is a problem.",
+      "recommendation": "How to remediate it, and why it matters.",
+      "acceptance": "A test sends a quote in the email and gets a 401.",
+      "extra": { "CWE ID": "CWE-89" }
+    }
+  ],
+  "dropped": [{ "title": "Weak hash in a fixture", "reason": "test seam" }],
+  "sections": [{ "heading": "Hardening", "body": "- Add a CSP header." }]
+}
 ```
+
+- **`title`** is the issue alone, on one line. The primary file is put in front
+  of it for you, and together they are the finding's identity across runs.
+- **`severity`** is one of `critical | high | medium | low | info`.
+- **`files`** lists every file the finding is about, the primary one first, as
+  plain paths from the repository root. Line numbers go in `location`. Leave it
+  empty only when no file is involved.
+- **`acceptance`** is the command or observable that proves the finding
+  remediated: a grep that now returns empty, an added regression test, or a
+  re-run of the lens.
+- **`extra`** holds the fields the lens adds, by label. **`sections`** holds the
+  tables and lists it adds, in markdown. The lens's **Report additions** names
+  both, and its `dimension` values.
+
+**The file must be valid JSON.** A long field often quotes code, so escape every
+quote, backslash and line break in it; markdown inside a field is fine. Before
+you return, run:
+
+```bash
+node .agents/scripts/audit-report.js <report path>
+```
+
+It checks the report and names each problem by its place in the file: fix the
+file and run it again until it exits 0. It then writes the readable view,
+`audit-<lens>-results.md`, beside the report: findings worst first, with the
+counts worked out for you. Never write or edit that view yourself.
+`/audit-to-stories` reads only the JSON, and refuses to file from a report that
+is not valid.
 
 ## Severity scale {#severity-scale}
 
-Every finding grades its severity (labelled `Severity` or `Impact`) on the
-ordered scale below. **The code owns this vocabulary**: it is defined in
+Every finding grades its `severity` on the ordered scale below. **The code owns this vocabulary**: it is defined in
 [`lib/findings/severity.js`](../../scripts/lib/findings/severity.js)
-(`SEVERITIES`), and every level here — including its accepted spellings — comes
-from that module. A surviving **Critical** finding halts the delivery gate
+(`SEVERITIES`), and every level here comes from that module. A surviving **Critical** finding halts the delivery gate
 (`lib/audit-suite/findings.js#hasSurvivingCritical`).
 
-Grade on **exactly** these five levels. A level of your own invention does not
-parse: it resolves to no severity, tallies as `unknown`, and the finding is
-dropped by every severity-filtered run — including the most permissive one. A
-dropped finding is indistinguishable from a finding you never wrote.
+Grade on **exactly** these five levels, in lower case. Any other word makes the
+report invalid.
 
 - **Critical** — an active, exploitable, or data-losing defect that must be
   fixed before the change can ship (e.g. a leaked secret, an auth bypass, a
@@ -208,9 +201,7 @@ dropped finding is indistinguishable from a finding you never wrote.
 - **Low** — minor or cosmetic; fix opportunistically.
 - **Info** — the canonical floor: a real, grounded observation worth recording
   that asks for no scheduled work (a documented deviation worth noting, a
-  measurement that is fine today and worth watching). Accepts `Informational`.
-  Use it instead of inventing a below-`Low` word of your own; a finding that
-  cannot clear the evidence bar below is **dropped**, not filed as `Info`.
+  measurement that is fine today and worth watching). A finding that cannot clear the evidence bar below is **dropped**, not filed as `Info`.
 
 ## Self-cross-check (the false-positive bar) {#self-cross-check}
 
@@ -267,33 +258,9 @@ that rests on one of them:
 
 ### Recording the outcome
 
-Record what you kept (`k`) and dropped (`d`) in the report's **Executive
-Summary** as a single line:
-
-```text
-Self-cross-check: kept <k> / dropped <d>.
-```
-
-When `d > 0`, name the dropped findings (title + the bar/exclusion reason) in
-one short list under that line, so the filtering is auditable and never
-silent. A lens that keeps every finding still records `dropped 0`.
-
-## Severity tally (mandatory, machine-readable) {#severity-tally}
-
-The Executive Summary MUST also carry exactly one tally line, counting the
-findings you kept:
-
-```text
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-```
-
-Write every bucket, zeros included, and never count `Info` — the scale already
-excludes it from scheduled work. This line is the report's own checksum:
-`audit-to-stories --scan` cross-checks it against the findings its parser
-extracted and names any disagreement as a **report failure**
-(`summary.reportFailures[]`), and `--auto` refuses to file anything from a
-report whose line is missing or wrong. A parse that silently drops findings is
-otherwise indistinguishable from a clean audit.
+List every finding you dropped in `dropped[]`, with its title and the bar or
+exclusion it failed, so the filtering is auditable and never silent. Write `[]`
+when you kept them all.
 
 ## Runtime pass scaffold {#runtime-pass}
 
@@ -332,8 +299,8 @@ lens that has one, so a lens documents only its own probe.
    run does not inherit it.
 
 **Skip reasons, and how to report them.** The pass is skipped, never faked,
-for any of the reasons below that applies to the lens's probe, and the
-Executive Summary says which. A lens whose probe has further skip conditions
+for any of the reasons below that applies to the lens's probe, and `summary`
+says which. A lens whose probe has further skip conditions
 lists them in its own body:
 
 | Condition | Reported as |
@@ -357,17 +324,15 @@ The top-level caller, never an `auditor` subagent, titles the session `node .age
 
 A lens is a self-contained, read-only unit of work — exactly the shape a
 role-scoped subagent is for. Run it along the first path below that is
-available; every path emits the **identical** report contract (the finding-block
-skeleton above), so downstream consumers (`audit-to-stories`) are agnostic to
+available; every path writes the **identical** report (above), so downstream consumers (`audit-to-stories`) are agnostic to
 which path produced it.
 
 1. **One auditor per lens (the default).** Dispatch the lens as exactly one
    `subagent_type: auditor` call — the standalone boot context in
    [`../../agents/auditor.md`](../../agents/auditor.md) carries the read-only
-   MUSTs, the finding-block skeleton, the severity scale, and the
-   self-cross-check bar, so the child needs only the lens's own dimensions to
-   run. The subagent returns the **report path plus the Executive Summary**
-   (including the self-cross-check line); the parent never needs the full
+   MUSTs, the report rules, the severity scale, and the self-cross-check bar, so the child needs only the lens's own dimensions to
+   run. The subagent returns the **report path plus the `summary` and the
+   counts**; the parent never needs the full
    findings inline. One auditor reads the repo once; per-dimension agents each
    re-read it, so the single dispatch is the cheap path, not a compromise.
 

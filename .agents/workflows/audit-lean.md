@@ -11,12 +11,9 @@ whether it should exist: is the job already done by a helper elsewhere in the
 codebase, by the standard library, or by the platform — and is the
 abstraction, wrapper, or package around it earning its weight? The question
 is cross-file by nature, so the lens is cumulative. The shared lens machinery
-lives in [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the
-report to `{{auditResultsDir}}/audit-lean-results.md`. Dimension values:
-`Reuse | Stdlib & Platform | YAGNI | Dependency Weight | Near-Copy`.
-Extra finding fields: **Replacement:** (the concrete smaller form — an
-existing path and symbol, a named API, or the inlined body) and **Lean:**
-(`-N lines`, plus `-M dependencies` when a package goes).
+lives in [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
+`{{auditResultsDir}}/audit-lean-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **Measure before you judge.** A lean finding is a claim that something is
 > redundant, and redundancy is a fact about the rest of the tree. Every
@@ -62,7 +59,7 @@ Execution strategy.
 ## Step 0: Grep-grounding (mandatory — measure before you judge)
 
 Each dimension has a mechanical precondition. Run it, and quote its output in
-the finding's Current State:
+the finding's `currentState`:
 
 - **Reuse:** a `git grep -n` hit on the existing helper that already does the
   job, cited by path and symbol.
@@ -124,29 +121,13 @@ call sites but one string reference is used.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the two finding
-fields and a summed `Lean:` line closing the Executive Summary, totalled over
-the kept findings, so a reader sees the size of the prize before the detail:
+`dimension`: `Reuse | Stdlib & Platform | YAGNI | Dependency Weight | Near-Copy`
 
-```markdown
-# Lean Audit Report
+End `summary` with `Lean: -N lines, -M dependencies possible.`, totalled over
+the kept findings, so a reader sees the size of the prize first.
 
-## Executive Summary
+`extra`:
 
-[Headline read.]
-
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-Lean: -N lines, -M dependencies possible.
-
-## Detailed Findings
-
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Dimension:** [Reuse | Stdlib & Platform | YAGNI | Dependency Weight | Near-Copy]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Replacement:** [an existing path and symbol, a named API, or the inlined body]
-- **Lean:** [-N lines, plus -M dependencies when a package goes]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-```
+- **Replacement:** the concrete smaller form: an existing path and symbol, a
+  named API, or the inlined body.
+- **Lean:** `-N lines`, plus `-M dependencies` when a package goes.

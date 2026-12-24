@@ -32,57 +32,43 @@ has to be settled here instead.
 Run each `audit-*` workflow with **no** `--paths` and no change-set filter, so
 the whole target-set union is audited rather than whatever a recent branch
 happened to touch. Each lens writes its report to
-`temp/audits/audit-results/audit-<lens>-results.md`.
+`temp/audits/audit-results/audit-<lens>-results.json`, with a readable `.md`
+view beside it.
 
 A sweep scoped to a change set is not a sweep: it re-reports the same recent
 files every cycle and never reaches the code nobody has touched in a year,
 which is exactly where audit findings accumulate.
 
-## Step 2 — Cross-check the severity tally
+## Step 2 — Check that every report is valid
 
-Every lens report ends its executive summary with a machine-readable line:
+A lens checks its own report before it returns, with the command that also
+renders the readable view:
 
-```text
-Severity tally: Critical 0 / High 3 / Medium 7 / Low 2
+```bash
+node .agents/scripts/audit-report.js temp/audits/audit-results/audit-security-results.json
 ```
 
-The CLI re-counts the `### Finding` blocks it actually parsed and compares them
-to that declared tally. A mismatch — or a missing tally line — means the report
-is not trustworthy: a finding was malformed, a severity did not resolve onto the
-canonical scale, or the lens truncated its own output.
+It exits non-zero on a report that does not match
+`.agents/schemas/audit-report.schema.json`, naming each problem by its place in
+the file.
 
-The line is read **from the Executive Summary**, and a report declaring it more
-than once fails as `duplicate-tally` naming both lines rather than adopting
-whichever the scan reached first. Prose elsewhere in the report that quotes the
-tally format is a second declaration as far as the check is concerned; move it
-or reword it.
+`audit-to-stories.js` applies the same check to every report it reads. A
+`--scan` lists an invalid one in `summary.reportFailures[]`, with the kind
+`invalid-report` and its `problems`; `--auto` **fails closed**: it exits
+non-zero having opened no Issue, because an unattended run has no operator to
+read a warning. Both modes stop on an `audit-<lens>-results.md` with no JSON of
+the same name beside it: a version before the JSON format wrote that report,
+and nothing reads findings out of markdown any more.
 
-The severity bullet may be labelled `Severity`, `Impact`, or the combined
-`Impact / Severity` (either order, spaced or not). A `###` / `####` block that
-carries one but sits outside `## Detailed Findings` fails as
-`finding-outside-section`, naming each title and the section it sits under: the
-parser never reads it, so move it under `## Detailed Findings` or re-run the
-lens. A block inside a fenced code sample, or a subsection with no severity
-bullet, is not flagged.
+A `--glob` that names `audit-*-results.md` still works: each matched view stands
+for the JSON of the same name.
 
-A `###` heading with no severity axis and no field bullets is read as a
-**grouping header**, not as a finding — so a lens that emits `### Robust` with
-`_No findings._` under it contributes zero findings and still cross-checks
-against a zero tally.
-
-`--auto` **fails closed** on any such failure. It exits non-zero having opened
-no Issue, and names the offending report in
-`summary.reportFailures[]`. `--allow-missing-tally` is a `--scan` affordance
-only; `--auto` ignores it by design, because an unattended run has no operator
-to read a warning.
-
-**When the sweep goes red here, re-run the lens.** Do not reach for
-`--allow-missing-tally` and do not hand-edit the report to make the numbers
-agree — the tally is the only signal that the parse saw what the lens wrote.
+**When the sweep goes red here, re-run the lens.** Do not delete a finding to
+make its report valid.
 
 ## Step 3 — Dry-run the first cycles
 
-Start every new sweep in report-only mode, and stay there until the tallies
+Start every new sweep in report-only mode, and stay there until the totals
 stop surprising you:
 
 ```bash
@@ -182,14 +168,14 @@ to mint labels no taxonomy defines.
 
 | Symptom | Cause | Action |
 | --- | --- | --- |
-| Non-zero exit, `summary.reportFailures[]` populated | A lens report's tally is missing or disagrees with the parse | Re-run that lens; never downgrade with `--allow-missing-tally` |
-| `finding-outside-section` in `summary.reportFailures[]` | A severity-bearing block sits outside `## Detailed Findings` | Move the named block under `## Detailed Findings`, or re-run the lens |
+| Non-zero exit naming invalid reports, or `invalid-report` in `summary.reportFailures[]` | A lens returned without a valid report | Re-run that lens, or fix the file and check it with `audit-report.js` |
+| Non-zero exit naming a markdown report with no JSON beside it | An older version wrote that report | Re-run that lens, or delete the file |
 | `[resolve-stories] ... carries no "agent::*" label` | An unenriched audit Story was named for delivery | Plan it (Step 5), or pass `--allow-unlabelled` deliberately |
 | `[audit-to-stories] --severity "..." is not a severity` | A typo in the floor | Use one of the canonical levels |
-| `duplicate-tally` in `summary.reportFailures[]` | The report declares the tally twice | Reword the prose copy; the Executive Summary line is the declaration |
 | Same findings re-proposed every cycle | The filed Issues lack their `audit-fingerprints` footers, or dedup ran without the provider | File from the `--emit-stories` payloads verbatim; give dedup `gh` auth or `--issues-file` |
 | `dedup listing failed` and a non-zero exit | GitHub did not return the audit issues; nothing was planned or filed | Re-run once access is back, pass the issues with `--issues-file <path>`, or accept an unchecked run with `--no-provider` |
 | One tracked finding is proposed again | Its open Issue carries audit footers but no `audit::*` label, so the listing misses it | Add the `audit::<lens>` label to that Issue once |
 | `Unknown option` naming `--wire-edges` or `--ids` | A sweep script written for a version that ordered the Stories itself | Drop the step; `/mandrel-plan` orders the Stories |
+| `Unknown option` naming `--allow-missing-tally` | A sweep script written for the markdown reports | Drop the flag; a report carries no tally to check |
 | `Unknown option` naming a `--ledger…` flag | A sweep script written before 2.70 | Drop the flag; there is no ledger to commit |
 | `totals.create` far larger than the team can absorb | Severity floor too low for a first full-scope run | Raise `--severity` and re-dry-run |

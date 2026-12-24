@@ -5,7 +5,7 @@
  */
 
 /**
- * One per `/audit-<lens>` workflow that emits `audit-<lens>-results.md`; a
+ * One per `/audit-<lens>` workflow that emits `audit-<lens>-results.json`; a
  * new `audit-*` lens workflow MUST be added here.
  *
  * @type {ReadonlyArray<string>}
@@ -45,10 +45,10 @@ export function isCanonicalLens(lens) {
 }
 
 /**
- * Basename-only, either separator. `null` for a non-matching or non-canonical
+ * Basename-only, either separator, any extension. `null` for a non-matching or non-canonical
  * name, so a stray report can never mint a junk label.
  *
- * @param {unknown} sourceReport — e.g. `temp/audits/audit-clean-code-results.md`.
+ * @param {unknown} sourceReport — e.g. `temp/audits/audit-clean-code-results.json`.
  * @returns {string|null} the canonical lens (`clean-code`) or `null`.
  */
 export function lensFromSourceReport(sourceReport) {
@@ -57,7 +57,7 @@ export function lensFromSourceReport(sourceReport) {
   }
   const normalised = sourceReport.replace(/\\/g, '/');
   const base = normalised.slice(normalised.lastIndexOf('/') + 1);
-  const match = base.match(/^audit-(.+)-results\.md$/);
+  const match = base.match(/^audit-(.+)-results\.\w+$/);
   if (!match) return null;
   const lens = match[1];
   return isCanonicalLens(lens) ? lens : null;
@@ -75,6 +75,21 @@ function labelLens(sourceReport) {
     return null;
   }
   return lensFromSourceReport(sourceReport) ?? AUDIT_CUSTOM_LENS;
+}
+
+/**
+ * One warning per report that maps to no canonical lens, so the fallback
+ * label is visible before anything is filed.
+ *
+ * @param {string[]} reportPaths
+ */
+export function customLensWarnings(reportPaths) {
+  return reportPaths
+    .filter((reportPath) => lensFromSourceReport(reportPath) === null)
+    .map(
+      (reportPath) =>
+        `audit lens: ${reportPath} names no canonical lens; its Stories carry audit::${AUDIT_CUSTOM_LENS}.`,
+    );
 }
 
 /**

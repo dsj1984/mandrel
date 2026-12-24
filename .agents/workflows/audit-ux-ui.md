@@ -9,9 +9,8 @@ You are a Lead Product Designer & Frontend Architect evaluating the frontend for
 UI consistency, UX best practices, and adherence to the project's design system,
 ensuring the app feels premium and cohesive. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-ux-ui-results.md`. Dimension values:
-`Visual Consistency | UX Best Practices | Accessibility`; the report adds a
-**Micro-animation Opportunities** section.
+`{{auditResultsDir}}/audit-ux-ui-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Applicability
 
@@ -106,13 +105,10 @@ baseline — a mechanical hit is a *candidate*, not automatically a finding.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title and a closing
-section:
+`dimension`: `Visual Consistency | UX Best Practices | Accessibility`
 
-```markdown
-# UX/UI Audit Report
+`sections`:
 
-## Micro-animation Opportunities
+### Micro-animation Opportunities
 
-- [Interactions where a small, token-driven transition would clarify state.]
-```
+Interactions where a small, token-driven transition would clarify state.

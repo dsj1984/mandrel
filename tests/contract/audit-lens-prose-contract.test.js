@@ -3,9 +3,9 @@
  *
  * The lens markdown is executable in the only sense that matters: it is the
  * prompt an auditor runs on. When the prose documents a narrower severity
- * vocabulary than the code recognises, the lens grades findings the pipeline
- * then discards — and no code test can catch it, because the defect is in the
- * instructions rather than the parser.
+ * vocabulary than the code recognises, the lens has no sanctioned word for a
+ * finding — and no code test can catch it, because the defect is in the
+ * instructions rather than the schema.
  *
  * So these assert three things the prose must keep saying:
  *
@@ -56,27 +56,14 @@ describe('the severity vocabulary is one vocabulary (Story #4877, AC-1)', () => 
         assert.ok(
           text.includes(`**${level}**`),
           `${surface} does not define the "${level}" level. A lens cannot grade ` +
-            'on a level its instructions never mention, and the code treats ' +
-            'anything outside SEVERITIES as no severity at all.',
+            'on a level its instructions never mention, and the report check ' +
+            'refuses anything outside SEVERITIES.',
         );
       }
     });
 
-    it(`${surface} offers the full scale in its finding-block skeleton`, () => {
-      const text = read(surface);
-      assert.ok(
-        text.includes('[Critical | High | Medium | Low | Info]'),
-        `${surface}'s Severity field must offer all five levels — a truncated ` +
-          'list is what taught lenses to invent below-Low words that parse as ' +
-          'no severity and get dropped by every filtered run',
-      );
-    });
-
-    it(`${surface} does not offer the old truncated four-level list`, () => {
-      assert.ok(
-        !read(surface).includes('[Critical | High | Medium | Low]'),
-        `${surface} still carries the four-level list that omits Info`,
-      );
+    it(`${surface} offers the levels as a report spells them`, () => {
+      assert.ok(read(surface).includes(`\`${SEVERITIES.join(' | ')}\``));
     });
   }
 
@@ -89,21 +76,12 @@ describe('the severity vocabulary is one vocabulary (Story #4877, AC-1)', () => 
     );
   });
 
-  it('the architecture lens grades on the canonical scale, not a High/Medium/Low axis', () => {
+  it('the architecture lens grades on the canonical scale, with no axis of its own', () => {
     const lens = read('.agents/workflows/audit-architecture.md');
-    assert.ok(
-      lens.includes('Critical | High | Medium | Low | Info'),
-      'the architecture lens must name the canonical five levels for its ' +
-        'relabelled Impact axis',
-    );
-    assert.ok(
-      !/grade \*\*Impact\*\* on a High \/ Medium \/ Low axis/.test(lens),
-      'the architecture lens still restricts Impact to High/Medium/Low, which ' +
-        'silently has no way to express a Critical or an Info finding',
-    );
-    assert.ok(
-      !/keyed to High\/Medium\/Low severity/.test(lens),
-      'the lens frontmatter still advertises the truncated scale',
+    assert.match(lens, /Grade `severity` on the core's/);
+    assert.doesNotMatch(
+      lens,
+      /\*\*Impact(?::)?\*\*|High\/Medium\/Low severity/,
     );
   });
 });
