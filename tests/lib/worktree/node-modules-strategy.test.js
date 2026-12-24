@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,6 +14,7 @@ import {
   runInstallWithRetry,
   selectInstallCommand,
 } from '../../../.agents/scripts/lib/worktree/node-modules-strategy.js';
+import { findNestedInstall } from '../../../.agents/scripts/lib/worktree/workspace-installs.js';
 
 test('selectInstallCommand: symlink strategy returns null', () => {
   assert.equal(selectInstallCommand('symlink', '/wt'), null);
@@ -586,7 +588,7 @@ test(
       },
       fsLike: fs,
     });
-    assert.deepEqual(out, { cloned: true });
+    assert.deepEqual(out, { cloned: true, method: 'clone' });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].cmd, 'cp');
     assert.ok(
@@ -606,7 +608,7 @@ test(
 );
 
 test(
-  'cloneNodeModules: falls back (no throw) on unsupported-fs / cross-volume cp failure',
+  'cloneNodeModules: falls back (no throw) to the install when clone and copy both fail',
   POSIX_ONLY,
   () => {
     const root = makeTempDir('cl-');
@@ -617,7 +619,7 @@ test(
       spawnFn: () => ({ status: 1, stderr: 'cp: clone failed (unsupported)' }),
       fsLike: fs,
     });
-    assert.deepEqual(out, { cloned: false, reason: 'clone-command-failed' });
+    assert.deepEqual(out, { cloned: false, reason: 'copy-command-failed' });
   },
 );
 
@@ -727,4 +729,188 @@ test('installDependencies: clone does NOT skip when worktree lockfile differs fr
     fsLike: fs,
   });
   assert.deepEqual(skip, { skippable: false, reason: 'lockfile-mismatch' });
+});
+
+/**
+ * An installed donor and a fresh worktree of it, placed for real. The
+ * copy-on-write attempt is failed on purpose, as ext4 does, whatever the
+ * filesystem under the test is; every other `cp` runs.
+ */
+function placeForReal({
+  files = {},
+  wtLock = 'LOCK',
+  worktrees = '.worktrees',
+}) {
+  const root = makeTempDir('place-');
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  const wt = `${worktrees}/story-1`;
+  const all = {
+    'package.json': '{}',
+    'package-lock.json': 'LOCK',
+    'node_modules/.package-lock.json': '{}',
+    'node_modules/dep/index.js': 'dep',
+    [`${wt}/package.json`]: '{}',
+    ...(wtLock === null ? {} : { [`${wt}/package-lock.json`]: wtLock }),
+    ...files,
+  };
+  for (const [rel, text] of Object.entries(all)) write(rel, text);
+  const lines = [];
+  const attempts = [];
+  const ctx = {
+    config: { nodeModulesStrategy: 'clone' },
+    platform: process.platform,
+    logger: { info: (m) => lines.push(m), warn: (m) => lines.push(m) },
+    repoRoot: root,
+    worktreeRoot: path.join(root, worktrees),
+  };
+  const wtPath = path.join(root, wt);
+  const out = cloneNodeModules(ctx, wtPath, {
+    spawnFn: (cmd, args, opts) => {
+      const cow = args[0] === '-c' || args[0] === '--reflink=always';
+      attempts.push(cow ? 'clone' : 'copy');
+      return cow
+        ? { status: 1, stderr: 'Operation not supported' }
+        : spawnSync(cmd, args, opts);
+    },
+  });
+  return { ctx, wtPath, out, lines, attempts };
+}
+
+test(
+  'clone strategy: without copy-on-write the tree is copied and no install runs',
+  POSIX_ONLY,
+  () => {
+    const { ctx, wtPath, out, lines, attempts } = placeForReal({});
+    assert.deepEqual(out, { cloned: true, method: 'copy' });
+    assert.deepEqual(attempts, ['clone', 'copy']);
+    assert.ok(lines.some((l) => /strategy=clone method=copy target=/.test(l)));
+    assert.equal(
+      fs.readFileSync(path.join(wtPath, 'node_modules/dep/index.js'), 'utf8'),
+      'dep',
+    );
+    assert.deepEqual(installDependencies(ctx, wtPath), {
+      status: 'skipped',
+      reason: 'clone-lockfile-match',
+    });
+  },
+);
+
+test(
+  'clone strategy: a changed lockfile goes to the install with nothing copied',
+  POSIX_ONLY,
+  () => {
+    const { wtPath, out, attempts } = placeForReal({ wtLock: 'CHANGED' });
+    assert.deepEqual(out, { cloned: false, reason: 'lockfile-mismatch' });
+    assert.deepEqual(attempts, []);
+    assert.equal(fs.existsSync(path.join(wtPath, 'node_modules')), false);
+  },
+);
+
+test(
+  'clone strategy: a worktree that tracks no lockfile still gets the copy',
+  POSIX_ONLY,
+  () => {
+    assert.equal(placeForReal({ wtLock: null }).out.method, 'copy');
+  },
+);
+
+const NPM_WORKSPACES = JSON.stringify({ workspaces: ['packages/*'] });
+const YARN_WORKSPACES = JSON.stringify({
+  workspaces: { packages: ['./packages/a'] },
+});
+const PNPM_WORKSPACES = "packages:\n  - '.'\n  - '**'\n  - '!**/fixtures/**'\n";
+
+for (const [name, files] of [
+  ['npm', { 'package.json': NPM_WORKSPACES }],
+  ['yarn', { 'package.json': YARN_WORKSPACES }],
+  ['pnpm', { 'pnpm-workspace.yaml': PNPM_WORKSPACES }],
+]) {
+  test(
+    `clone strategy: a ${name} workspace package with its own packages is installed`,
+    POSIX_ONLY,
+    () => {
+      const { out, lines, attempts } = placeForReal({
+        files: {
+          ...files,
+          'packages/a/package.json': '{}',
+          'packages/a/node_modules/own/index.js': 'own',
+        },
+      });
+      assert.deepEqual(out, {
+        cloned: false,
+        reason: 'workspace-node-modules',
+      });
+      assert.deepEqual(attempts, []);
+      assert.ok(lines.some((l) => l.endsWith('package=packages/a')));
+    },
+  );
+}
+
+for (const [name, files, worktrees] of [
+  [
+    'a tool cache in a package',
+    {
+      'package.json': NPM_WORKSPACES,
+      'packages/a/package.json': '{}',
+      'packages/a/node_modules/.vite/deps.json': '{}',
+    },
+  ],
+  [
+    'a package without a node_modules',
+    { 'package.json': NPM_WORKSPACES, 'packages/a/package.json': '{}' },
+  ],
+  [
+    'a nested project no workspace glob names',
+    {
+      'package.json': NPM_WORKSPACES,
+      'docs/package.json': '{}',
+      'docs/node_modules/x/index.js': '',
+    },
+  ],
+  [
+    'a package a negated glob excludes',
+    {
+      'pnpm-workspace.yaml': PNPM_WORKSPACES,
+      'tests/fixtures/app/package.json': '{}',
+      'tests/fixtures/app/node_modules/x/index.js': '',
+    },
+  ],
+  [
+    "another Story's worktree",
+    {
+      'pnpm-workspace.yaml': PNPM_WORKSPACES,
+      '.worktrees/story-2/package.json': '{}',
+      '.worktrees/story-2/node_modules/x/index.js': '',
+    },
+  ],
+  [
+    "another Story's worktree under a configured root",
+    {
+      'pnpm-workspace.yaml': PNPM_WORKSPACES,
+      'trees/story-2/package.json': '{}',
+      'trees/story-2/node_modules/x/index.js': '',
+    },
+    'trees',
+  ],
+]) {
+  test(`clone strategy: ${name} does not force an install`, POSIX_ONLY, () => {
+    assert.deepEqual(placeForReal({ files, worktrees }).out, {
+      cloned: true,
+      method: 'copy',
+    });
+  });
+}
+
+test('findNestedInstall: a donor that is itself a worktree is still read', () => {
+  const root = makeTempDir('nested-');
+  const donor = path.join(root, '.worktrees', 'story-1');
+  const own = path.join(donor, 'packages', 'a', 'node_modules', 'own');
+  fs.mkdirSync(own, { recursive: true });
+  fs.writeFileSync(path.join(donor, 'package.json'), NPM_WORKSPACES);
+  fs.writeFileSync(path.join(donor, 'packages/a/package.json'), '{}');
+  const worktreeRoot = path.join(root, '.worktrees');
+  assert.equal(findNestedInstall(donor, { worktreeRoot }), 'packages/a');
 });

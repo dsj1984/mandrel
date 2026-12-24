@@ -30,19 +30,6 @@ function makeGit({ revParse = {}, status = {} } = {}) {
   };
 }
 
-function makeGh(viewByPr) {
-  return (args) => {
-    if (args[0] === 'pr' && args[1] === 'view') {
-      const prNumber = Number.parseInt(args[2], 10);
-      const data = viewByPr[prNumber];
-      if (!data) throw new Error(`pr-view-no-data-for #${prNumber}`);
-      if (data.error) throw new Error(data.error);
-      return JSON.stringify({ headRefOid: data.headRefOid });
-    }
-    throw new Error(`unexpected gh args: ${args.join(' ')}`);
-  };
-}
-
 describe('isTicketDone', () => {
   it('treats closed-state tickets as done', () => {
     assert.equal(isTicketDone({ state: 'closed', labels: [] }), true);
@@ -71,11 +58,10 @@ describe('isTicketDone', () => {
 describe('checkUnpushedWork', () => {
   it('does NOT protect when branch HEAD matches the PR headRefOid', () => {
     const result = checkUnpushedWork({
-      candidate: { branch: 'story-100', prNumber: 200 },
+      candidate: { branch: 'story-100', prNumber: 200, headRefOid: 'abc' },
       ctx: {
         repoRoot: '/repo',
         gitSpawn: makeGit({ revParse: { 'story-100': 'abc' } }),
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
       },
     });
     assert.deepEqual(result, { protected: false });
@@ -83,11 +69,10 @@ describe('checkUnpushedWork', () => {
 
   it('PROTECTS when branch HEAD differs from PR headRefOid (post-merge push)', () => {
     const result = checkUnpushedWork({
-      candidate: { branch: 'story-100', prNumber: 200 },
+      candidate: { branch: 'story-100', prNumber: 200, headRefOid: 'abc' },
       ctx: {
         repoRoot: '/repo',
         gitSpawn: makeGit({ revParse: { 'story-100': 'def' } }),
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
       },
     });
     assert.equal(result.protected, true);
@@ -100,7 +85,6 @@ describe('checkUnpushedWork', () => {
       ctx: {
         repoRoot: '/repo',
         gitSpawn: makeGit(),
-        ghRunner: makeGh({}),
       },
     });
     assert.equal(result.protected, true);
@@ -109,28 +93,26 @@ describe('checkUnpushedWork', () => {
 
   it('PROTECTS when git rev-parse fails for the branch', () => {
     const result = checkUnpushedWork({
-      candidate: { branch: 'story-100', prNumber: 200 },
+      candidate: { branch: 'story-100', prNumber: 200, headRefOid: 'abc' },
       ctx: {
         repoRoot: '/repo',
         gitSpawn: makeGit({ revParse: {} }), // no entries → status 1
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
       },
     });
     assert.equal(result.protected, true);
     assert.match(result.reason, /rev-parse-failed/);
   });
 
-  it('PROTECTS when gh pr view fails or returns no headRefOid', () => {
+  it('PROTECTS when the candidate carries no merged head', () => {
     const result = checkUnpushedWork({
-      candidate: { branch: 'story-100', prNumber: 200 },
+      candidate: { branch: 'story-100', prNumber: 200, headRefOid: null },
       ctx: {
         repoRoot: '/repo',
         gitSpawn: makeGit({ revParse: { 'story-100': 'abc' } }),
-        ghRunner: makeGh({ 200: { error: 'gh exit 4: rate-limited' } }),
       },
     });
     assert.equal(result.protected, true);
-    assert.match(result.reason, /gh-pr-view-failed/);
+    assert.equal(result.reason, 'pr-head-missing');
   });
 });
 
@@ -256,6 +238,7 @@ describe('reapOnSuccess: false', () => {
   const candidate = {
     branch: 'story-100',
     prNumber: 200,
+    headRefOid: 'abc',
     hasWorktree: true,
     worktreePath: '/wt/story-100',
   };
@@ -269,7 +252,6 @@ describe('reapOnSuccess: false', () => {
       revParse: { 'story-100': 'abc', 'feat/x': 'abc' },
       status: { '/wt/story-100': '', '/wt/x': '' },
     }),
-    ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
   });
   const keep = { delivery: { worktreeIsolation: { reapOnSuccess: false } } };
 
@@ -305,6 +287,7 @@ describe('evaluateProtection (integration)', () => {
       candidate: {
         branch: 'story-100',
         prNumber: 200,
+        headRefOid: 'abc',
         hasWorktree: true,
         worktreePath: '/wt/story-100',
       },
@@ -314,7 +297,6 @@ describe('evaluateProtection (integration)', () => {
           revParse: { 'story-100': 'abc' },
           status: { '/wt/story-100': '' },
         }),
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
         getTicket: async () => ({ state: 'closed', labels: [] }),
       },
     });
@@ -327,6 +309,7 @@ describe('evaluateProtection (integration)', () => {
       candidate: {
         branch: 'story-100',
         prNumber: 200,
+        headRefOid: 'abc',
         hasWorktree: true,
         worktreePath: '/wt/story-100',
       },
@@ -336,7 +319,6 @@ describe('evaluateProtection (integration)', () => {
           revParse: { 'story-100': 'abc' },
           status: { '/wt/story-100': ' M dirty.js' },
         }),
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
         getTicket: async () => {
           ticketCalls += 1;
           return { state: 'open', labels: [] };
@@ -357,6 +339,7 @@ describe('evaluateProtection (integration)', () => {
       candidate: {
         branch: 'story-100',
         prNumber: 200,
+        headRefOid: 'abc',
         hasWorktree: true,
         worktreePath: '/wt/story-100',
       },
@@ -366,7 +349,6 @@ describe('evaluateProtection (integration)', () => {
           revParse: { 'story-100': 'def' },
           status: { '/wt/story-100': '' },
         }),
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
         getTicket: async () => ({ state: 'closed', labels: [] }),
       },
     });
@@ -379,13 +361,13 @@ describe('evaluateProtection (integration)', () => {
       candidate: {
         branch: 'story-100',
         prNumber: 200,
+        headRefOid: 'abc',
         hasWorktree: false,
         worktreePath: null,
       },
       ctx: {
         repoRoot: '/repo',
         gitSpawn: makeGit({ revParse: { 'story-100': 'abc' } }),
-        ghRunner: makeGh({ 200: { headRefOid: 'abc' } }),
         getTicket: async () => ({
           state: 'open',
           labels: ['agent::executing'],

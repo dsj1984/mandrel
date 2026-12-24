@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { describe, it } from 'node:test';
 
+import { planCleanup } from '../../.agents/scripts/clean-git.js';
+import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
+import { buildProtectionCtx } from '../../.agents/scripts/lib/single-story-sweep/protection-ctx.js';
 import { sweepMergedBranches } from '../../.agents/scripts/lib/single-story-sweep.js';
+import { makeGitRepo } from '../fixtures/git-fixture.js';
 
 /**
  * Build a `planCleanup` fake that returns the supplied candidates after
@@ -273,5 +278,62 @@ describe('sweepMergedBranches (scope-agnostic engine)', () => {
       assert.equal(result.localDeleted, 1);
       assert.deepEqual(result.contentMerged, []);
     });
+  });
+
+  it('reads each PR once, reaping a merged head and protecting a local one that differs', async () => {
+    const repo = makeGitRepo({ prefix: 'sweep-once-' });
+    try {
+      const run = (...args) => {
+        const res = gitSpawn(repo, ...args);
+        assert.equal(res.status, 0, res.stderr);
+        return res.stdout;
+      };
+      run('branch', 'story-1');
+      run('branch', 'story-2');
+      // The base moves on; story-1 merged at its tip, story-2 stayed behind.
+      const tree = run('rev-parse', 'HEAD^{tree}');
+      const ident = ['-c', 'user.email=t@example.com', '-c', 'user.name=T'];
+      const next = run(
+        ...ident,
+        'commit-tree',
+        tree,
+        '-p',
+        'HEAD',
+        '-m',
+        'more',
+      );
+      run('branch', '-f', 'story-1', next);
+      const lookups = [];
+      const result = await sweepMergedBranches({
+        cwd: repo,
+        baseBranch: 'main',
+        include: ['story-*'],
+        planCleanupFn: (args) =>
+          planCleanup({
+            ...args,
+            prFallback: (branch) => {
+              lookups.push(branch);
+              return {
+                number: lookups.length,
+                state: 'MERGED',
+                headRefOid: next,
+              };
+            },
+          }),
+        executeCleanupFn: makeExecuteFake(),
+        protectionCtx: buildProtectionCtx({
+          cwd: repo,
+          provider: { getTicket: async () => ({ state: 'closed' }) },
+        }),
+      });
+      assert.deepEqual(lookups, ['story-1', 'story-2']);
+      assert.deepEqual(result.reaped, ['story-1']);
+      assert.deepEqual(
+        result.protected.map((p) => [p.branch, p.reason]),
+        [['story-2', 'unpushed-work']],
+      );
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
   });
 });
