@@ -137,10 +137,6 @@
     },
     {
       "file": ".agents/scripts/lib/bdd-scenario-scanner.js",
-      "symbol": "scanBddScenarios"
-    },
-    {
-      "file": ".agents/scripts/lib/bdd-scenario-scanner.js",
       "symbol": "scoreMatch"
     },
     {
