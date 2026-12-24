@@ -335,6 +335,7 @@
       "<anon buildEnv/(p)#0>": 1,
       "<anon buildEnv/managedDirFor(projectRoot)#0>": 1,
       "<anon classifyBranch/some(pr)#0>": 1,
+      "<anon classifyStory/processCwds()#0>": 1,
       "<anon enumerateWorktrees/filter(dir,i,all)#0/all.findIndex(d)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(dir,i,all)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(p)#0/known.some(k)#0>": 1.0122894856622666,
@@ -478,6 +479,7 @@
       "renderStalledDispatchReason": 4,
       "resolveRunIds": 5,
       "runDeliverRunBeat": 8,
+      "touchLedger": 1,
       "writeLedger": 1
     },
     ".agents/scripts/drain-pending-cleanup.js": {
@@ -3178,10 +3180,12 @@
       "closeGateLogName": 1,
       "closeGateLogPath": 1,
       "inNodeTestContext": 3,
+      "isRunDir": 3,
       "orchestrateRunDir": 1,
       "orchestrationLogDir": 1,
       "resolvedTempRoot": 1,
       "runArtifactPath": 1,
+      "runDirName": 2,
       "runTempDir": 1,
       "signalsFile": 1,
       "storyArtifactPath": 1,
@@ -6174,7 +6178,9 @@
       "<anon keepEvery/map(row)#0>": 1,
       "<anon lazyProcessCwds/()#0>": 2,
       "<anon readStoryTickets/concurrentMap(entry)#0>": 3,
+      "<anon sweepStaleStoryWorktrees/filter(entry)#0>": 1,
       "drainPending": 3,
+      "inScope": 2,
       "keepEvery": 1,
       "keepReason": 4,
       "lazyProcessCwds": 1,
@@ -6183,7 +6189,8 @@
       "resolveManaged": 2,
       "resolveSweepOptions": 5,
       "sweepConfig": 1,
-      "sweepStaleStoryWorktrees": 7
+      "sweepStaleStoryWorktrees": 7,
+      "verdict": 2
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
       "<anon findOpenQuestions/OPEN_QUESTION_MARKERS.some(m)#0>": 1,
@@ -8802,6 +8809,7 @@
       "sizeOf": 3.007774538386783
     },
     ".agents/scripts/lib/temp-retention.js": {
+      "<anon isRunFolder/isRunDir()#0>": 1,
       "<anon purgeTempArtifacts/excludePaths.map(p)#0>": 1.0000508052634254,
       "<anon scanOrchestrationLogs/ORCHESTRATION_EXTENSIONS.some(ext)#0>": 1,
       "auditEntry": 2,
@@ -8811,16 +8819,19 @@
       "isClassOwnedTopLevel": 3,
       "isPurgeable": 10,
       "isReservedTopLevel": 3,
+      "isRunFolder": 2,
       "makeEntry": 2.0078125,
       "purgeOne": 2,
       "purgeStoryTempArtifacts": 2,
       "purgeTempArtifacts": 5.001270131585632,
       "reportPurge": 2,
       "resolveTempRetention": 1,
+      "runFolderAge": 3,
       "scaledBytes": 4,
       "scanAuditResults": 3,
       "scanOrchestrationLogs": 4,
       "scanPlanDirs": 4,
+      "scanRunFolders": 4,
       "scanScratch": 4,
       "scanValidationEvidence": 5,
       "storyIdFromLogName": 2,
@@ -9341,6 +9352,7 @@
     ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js": {
       "<anon commitDrainedManifest/withManifestLock()#0/next.map(entry)#0>": 1,
       "<anon commitDrainedManifest/withManifestLock()#0>": 3,
+      "<anon drainPendingCleanup/filter(e)#0>": 2,
       "<anon recordPendingCleanup/withManifestLock()#0/entries.find(e)#0>": 1,
       "<anon recordPendingCleanup/withManifestLock()#0/entries.findIndex(e)#0>": 1,
       "<anon recordPendingCleanup/withManifestLock()#0>": 2,
@@ -9364,6 +9376,7 @@
     },
     ".agents/scripts/lib/worktree/lifecycle/precheck.js": {
       "checkLocalSafety": 4,
+      "checkOnBranch": 3,
       "checkWorktreeDirty": 3
     },
     ".agents/scripts/lib/worktree/lifecycle/reap.js": {
@@ -9383,12 +9396,14 @@
       "postRemoveBeltSweep": 3.2099125364431487,
       "reap": 8.442284850448116,
       "reapDeleteLocal": 6.036,
+      "reapRefusal": 1,
       "recordPendingCleanupSafe": 3.274658203125,
       "removeWorktreeWithRecovery": 8,
       "runGitWorktreeRemoveLoop": 8,
       "runningCodePaths": 3.0540946656649135,
       "tryForceRemoveFallback": 7.006125,
-      "tryStage15WindowsFsRm": 1.0314914710599212
+      "tryStage15WindowsFsRm": 1.0314914710599212,
+      "unsafeTreeRefusal": 2
     },
     ".agents/scripts/lib/worktree/lifecycle/registry-sync.js": {
       "<anon findByPath/find(r)#0>": 1,
@@ -9422,9 +9437,17 @@
       "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
       "<anon liveProcessReason/some(c)#0>": 1,
       "darwinProcessCwds": 4,
+      "dirtyReason": 3,
+      "landedByPr": 4,
       "linuxProcessCwds": 1.0016283329940974,
       "listProcessCwds": 3,
-      "liveProcessReason": 2
+      "liveProcessReason": 2,
+      "lossReason": 3,
+      "readTreeStatus": 5,
+      "storyStanding": 3,
+      "storyTreeKeepReason": 6,
+      "unheldHeadReason": 4,
+      "unpushedReason": 1
     },
     ".agents/scripts/lib/worktree/resolve-checkout.js": {
       "<anon checkAdoptable/records.findIndex(r)#0>": 1.0007513148009015,
