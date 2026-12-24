@@ -26,6 +26,10 @@
       "main": 12,
       "resolveOwnerRepo": 3
     },
+    ".agents/scripts/audit-report.js": {
+      "<anon main/problems.map(problem)#0>": 1,
+      "main": 3
+    },
     ".agents/scripts/audit-to-stories.js": {
       "<anon buildAndGateStories/eligible.map(group)#0>": 1,
       "<anon buildAndGateStories/offenders.map(t)#0>": 1,
@@ -1125,7 +1129,10 @@
     },
     ".agents/scripts/lib/audit-to-stories/audit-lenses.js": {
       "<anon auditLabelsForFindings/map(lens)#0>": 1,
+      "<anon customLensWarnings/map(reportPath)#0>": 1,
+      "<anon customLensWarnings/reportPaths.filter(reportPath)#0>": 1,
       "auditLabelsForFindings": 2,
+      "customLensWarnings": 1,
       "isCanonicalLens": 1,
       "labelLens": 3,
       "lensFromSourceReport": 5
@@ -1243,11 +1250,43 @@
       "loadFixtureProvider": 2,
       "loadProviderOrNull": 1
     },
+    ".agents/scripts/lib/audit-to-stories/read-report.js": {
+      "<anon findingsOfReport/report.findings.map(finding)#0>": 1,
+      "<anon oneLine/map(line)#0>": 1,
+      "<anon placeOf/map(key)#0>": 1,
+      "<anon placeOf/map(key)#1>": 2,
+      "describeProblem": 7,
+      "findingHeading": 2,
+      "findingsOfReport": 1,
+      "lensProblems": 4,
+      "normaliseTitle": 1,
+      "oneLine": 1,
+      "parseJson": 2,
+      "placeOf": 1,
+      "readReport": 3,
+      "reportValidator": 1
+    },
+    ".agents/scripts/lib/audit-to-stories/render-report.js": {
+      "<anon findingBlock/finding.files.map(f)#0>": 1,
+      "<anon findingBlock/map(k,v)#0>": 1,
+      "<anon renderReport/dropped.map(title,reason)#0>": 1,
+      "<anon renderReport/sections.flatMap(heading,body)#0>": 1,
+      "<anon tallyLine/map(level)#0>": 1,
+      "<anon tallyLine/SEVERITIES.filter(level)#0>": 1,
+      "bullet": 2,
+      "closed": 2,
+      "findingBlock": 2,
+      "renderReport": 3,
+      "tallyLine": 1
+    },
     ".agents/scripts/lib/audit-to-stories/scan.js": {
       "<anon buildPlan/allFindings.filter(f)#0>": 1,
+      "<anon collectReportPaths/matched.filter(f)#0>": 1,
       "<anon groupAnswered/findings.filter(f)#0>": 1,
       "<anon groupAnswered/findings.filter(f)#1>": 1,
       "<anon groupAnswered/tracked.groups.map(g)#0>": 1,
+      "<anon invalidReportsMessage/failures.flatMap(sourceReport,problems)#0/problems.map(problem)#0>": 1,
+      "<anon invalidReportsMessage/failures.flatMap(sourceReport,problems)#0>": 1,
       "<anon narrowPlan/findings.filter(f)#0>": 1,
       "<anon narrowPlan/findings.some(f)#0>": 1,
       "buildPlan": 3,
@@ -1259,10 +1298,16 @@
       "floorRank": 3,
       "groupAndClassify": 1,
       "groupAnswered": 1,
+      "invalidReportsMessage": 1,
+      "isViewAlone": 2,
+      "markdownOnlyError": 1,
       "meetsSeverity": 3,
       "narrowPlan": 4,
       "readReports": 1,
-      "runDedupPhase": 5
+      "reportOf": 1,
+      "reportPatterns": 2,
+      "runDedupPhase": 5,
+      "surfaceFailures": 3
     },
     ".agents/scripts/lib/audit-to-stories/seed-from-findings.js": {
       "<anon formatDedupFooters/groups.map(g)#0>": 2,
@@ -1278,6 +1323,7 @@
       "<anon formatRecommendedDirection/map(dim,list)#0>": 2,
       "<anon formatRecommendedDirection/sort(a,b)#0>": 1,
       "<anon formatTally/map(k)#0>": 1,
+      "<anon formatTally/SEVERITIES.filter(k)#0>": 1,
       "buildPlanSeedMarkdown": 6,
       "formatDedupFooters": 1,
       "formatFindingRecords": 1,
@@ -2794,6 +2840,12 @@
       "preclassify": 5
     },
     ".agents/scripts/lib/comments/report.js": {
+      "<anon buildExcuseReport/excuses.map(e)#0>": 1,
+      "<anon buildExcuseReport/ordered.map(g)#0/g.ids.map(id)#0>": 1,
+      "<anon buildExcuseReport/ordered.map(g)#0>": 1,
+      "<anon buildExcuseReport/sort(a,b)#0>": 1,
+      "<anon fileOf(location)#0>": 1,
+      "<anon findingOf/members.map(m)#0>": 1,
       "<anon findingsOf/map(r)#0>": 3,
       "<anon findingsOf/records.filter(r)#0>": 2,
       "<anon groupProblems/filter(id)#0>": 1,
@@ -2801,7 +2853,9 @@
       "<anon shapeProblems/GROUP_TEXT.filter(field)#0>": 2,
       "<anon shapeProblems/map(field)#0>": 1,
       "<anon split/flatMap(dir,group)#0>": 1,
+      "buildExcuseReport": 2,
       "chunk": 3,
+      "findingOf": 1,
       "findingsOf": 1,
       "groupProblems": 4,
       "planAreas": 2,
@@ -3728,13 +3782,15 @@
       "semanticKeyFor": 4
     },
     ".agents/scripts/lib/findings/severity.js": {
+      "<anon tallyBySeverity/SEVERITIES.map(level)#0>": 1,
       "compareSeverityDesc": 1,
       "fingerprintSeverity": 3,
       "highestSeverity": 2,
       "normalizeSeverity": 3,
       "rankEntry": 1,
       "rankOf": 1,
-      "sortBySeverity": 1
+      "sortBySeverity": 1,
+      "tallyBySeverity": 2
     },
     ".agents/scripts/lib/format-generated-json.js": {
       "fallback": 1,
