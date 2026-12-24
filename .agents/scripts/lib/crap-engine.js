@@ -52,7 +52,7 @@ function resolveEndLine(rawEndLine, mapLine) {
 }
 
 /**
- * Raw per-method CRAP rows, shared by the CRAP-only and combined MI paths.
+ * Raw per-method CRAP rows.
  * A row still in transpiled coordinates joins no coverage: a transpiled line
  * can land inside an unrelated function's `fnMap` range and mis-attribute it.
  *

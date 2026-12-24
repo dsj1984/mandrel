@@ -15,7 +15,7 @@ A refresh is **not** a regression entry — it tells the ratchet that the new
 baseline key is intentional, so the gate compares future runs against the
 refreshed snapshot rather than the prior one.
 
-**When to refresh:** a file rename/move detached an MI/CRAP key; a method
+**When to refresh:** a file rename/move detached a CRAP key; a method
 rename inside a file produced a phantom new + phantom deleted key (escomplex
 keys CRAP rows on `<file>::<methodName>`); an operator-approved complexity bump
 or perf delta needs to be enshrined as the new floor; a dead-export gate

@@ -72,26 +72,24 @@ test('buildPreviewSpawn — honours custom ref', () => {
   assert.ok(payload.args.includes('origin/main'));
 });
 
-test('resolveWatchTargets — unions MI + CRAP target dirs without duplicates', () => {
+test('resolveWatchTargets — watches the CRAP target dirs without duplicates', () => {
   const dirs = resolveWatchTargets({
     delivery: {
       quality: {
         gates: {
-          maintainability: { targetDirs: ['.agents/scripts', 'lib'] },
-          crap: { targetDirs: ['lib', 'tests'] },
+          crap: { targetDirs: ['lib', 'tests', 'lib'] },
         },
       },
     },
   });
-  assert.deepEqual(new Set(dirs), new Set(['.agents/scripts', 'lib', 'tests']));
+  assert.deepEqual(dirs, ['lib', 'tests']);
 });
 
-test('resolveWatchTargets — falls back to .agents/scripts + tests when both empty', () => {
+test('resolveWatchTargets — falls back to .agents/scripts + tests when it names none', () => {
   const dirs = resolveWatchTargets({
     delivery: {
       quality: {
         gates: {
-          maintainability: { targetDirs: [] },
           crap: { targetDirs: [] },
         },
       },
@@ -228,8 +226,7 @@ test('runCli — wires the injected chokidar loader and resolves a watcher handl
       delivery: {
         quality: {
           gates: {
-            maintainability: { targetDirs: ['lib'] },
-            crap: { targetDirs: ['tests'] },
+            crap: { targetDirs: ['lib', 'tests'] },
           },
         },
       },

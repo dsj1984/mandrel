@@ -1,0 +1,48 @@
+{
+  "$schema": ".agents/schemas/baselines/mutation.schema.json",
+  "kernelVersion": "2.0.0",
+  "rows": [
+    {
+      "path": "news/blocks/canvas-model.ts",
+      "score": 63.407,
+      "killed": 1,
+      "survived": 0
+    },
+    {
+      "path": "news/news-view.ts",
+      "score": 59.72,
+      "killed": 1,
+      "survived": 0
+    },
+    {
+      "path": "shared/format.ts",
+      "score": 77.903,
+      "killed": 1,
+      "survived": 0
+    },
+    {
+      "path": "shared/util.ts",
+      "score": 80.311,
+      "killed": 1,
+      "survived": 0
+    },
+    {
+      "path": "site-analytics/chart.ts",
+      "score": 66.02,
+      "killed": 1,
+      "survived": 0
+    },
+    {
+      "path": "site-analytics/report.ts",
+      "score": 71.244,
+      "killed": 1,
+      "survived": 0
+    },
+    {
+      "path": "site-metrics/collect.ts",
+      "score": 74.508,
+      "killed": 1,
+      "survived": 0
+    }
+  ]
+}

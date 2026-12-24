@@ -69,7 +69,9 @@ describe('readBaseFromGit — real git repo (integration)', () => {
     // real baseline envelope rather than an opaque blob.
     const rows = Array.from({ length: 26000 }, (_, i) => ({
       path: `src/generated/module-${String(i).padStart(6, '0')}.js`,
-      mi: 80,
+      score: 80,
+      killed: 1,
+      survived: 0,
     }));
     const fileContent = JSON.stringify({ kernelVersion: '0.1.0', rows });
     assert.ok(
@@ -102,7 +104,7 @@ const CLI = fileURLToPath(
   new URL('../../.agents/scripts/check-baselines.js', import.meta.url),
 );
 const COVERAGE = 'baselines/coverage.json';
-const MI = 'baselines/maintainability.json';
+const MUTATION = 'baselines/mutation.json';
 
 const baselineText = (kind, rows) =>
   JSON.stringify({
@@ -118,8 +120,10 @@ const covRow = (file, pct) => ({
 });
 const coverage = (a, b = 100) =>
   baselineText('coverage', [covRow('src/a.js', a), covRow('src/b.js', b)]);
-const mi = (score) =>
-  baselineText('maintainability', [{ path: 'src/a.js', mi: score }]);
+const mutation = (score) =>
+  baselineText('mutation', [
+    { path: 'src/a.js', score: score, killed: 1, survived: 0 },
+  ]);
 
 const AGENTRC = JSON.stringify({
   project: {
@@ -134,8 +138,8 @@ const AGENTRC = JSON.stringify({
           floors: { '*': { lines: 1, branches: 1, functions: 1 } },
           tolerance: { kind: 'absolute', value: 6 },
         },
-        maintainability: {
-          floors: { '*': { min: 1 } },
+        mutation: {
+          floors: { '*': { score: 1 } },
           tolerance: { kind: 'absolute', value: 0.5 },
         },
         duplication: { enabled: true },
@@ -159,7 +163,7 @@ describe('check-baselines — the base a checkout resolves (integration)', () =>
       files: {
         '.agentrc.json': AGENTRC,
         [COVERAGE]: coverage(98),
-        [MI]: mi(90),
+        [MUTATION]: mutation(90),
       },
     });
   });
@@ -204,11 +208,11 @@ describe('check-baselines — the base a checkout resolves (integration)', () =>
 
   it('compares every enabled gate with origin/main when only that ref exists', async () => {
     const dir = pullRequestCheckout(
-      originWithFeature({ [COVERAGE]: coverage(80), [MI]: mi(60) }),
+      originWithFeature({ [COVERAGE]: coverage(80), [MUTATION]: mutation(60) }),
     );
-    const res = await run(dir, {}, '--gate', 'coverage,maintainability');
+    const res = await run(dir, {}, '--gate', 'coverage,mutation');
     assert.equal(res.exitCode, 4);
-    for (const kind of ['coverage', 'maintainability']) {
+    for (const kind of ['coverage', 'mutation']) {
       assert.equal(gateOf(res, kind).baseRead, true, kind);
       assert.equal(gateOf(res, kind).regressionCount, 1, kind);
       assert.equal(
@@ -236,22 +240,22 @@ describe('check-baselines — the base a checkout resolves (integration)', () =>
   it('does not blame a branch that is behind for rows the base improved since', async () => {
     const from = originWithFeature({ 'src/new.js': 'export const x = 1;\n' });
     runGit(from, 'checkout', '-q', 'main');
-    writeFiles(from, { [COVERAGE]: coverage(98), [MI]: mi(99) });
+    writeFiles(from, { [COVERAGE]: coverage(98), [MUTATION]: mutation(99) });
     runGit(from, 'commit', '-q', '-am', 'improve main');
     const dir = pullRequestCheckout(from);
 
-    const res = await run(dir, {}, '--gate', 'coverage,maintainability');
+    const res = await run(dir, {}, '--gate', 'coverage,mutation');
     assert.equal(res.exitCode, 0);
-    assert.equal(gateOf(res, 'maintainability').baseRead, true);
+    assert.equal(gateOf(res, 'mutation').baseRead, true);
 
     const tip = await run(
       dir,
       { BASELINE_REF: 'origin/main' },
       '--gate',
-      'maintainability',
+      'mutation',
     );
     assert.equal(tip.exitCode, 4, 'BASELINE_REF is used as given');
-    assert.equal(gateOf(tip, 'maintainability').baseRef, 'origin/main');
+    assert.equal(gateOf(tip, 'mutation').baseRef, 'origin/main');
   });
 
   it('checks floors only under BASELINE_SCOPE=full', async () => {

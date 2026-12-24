@@ -23,13 +23,6 @@ const BASELINE_REFRESH_TAG = 'baseline-refresh:';
 const DEFAULT_CRAP_FLOORS = Object.freeze({
   '*': Object.freeze({ max: 30, p95: 20, methodsAbove20: 50 }),
 });
-/**
- * Keyed on the rollup's `min` axis; a `maintainability` key silently
- * no-ops because the rollup never exposes it.
- */
-const DEFAULT_MI_FLOORS = Object.freeze({
-  '*': Object.freeze({ min: 70 }),
-});
 
 /**
  * `skipWhenUnchanged` (on: gate-neutral) skips capture when nothing under
@@ -62,18 +55,6 @@ export const CRAP_GATE_DEFAULTS = Object.freeze({
   previewScope: 'file',
 });
 
-export const MAINTAINABILITY_GATE_DEFAULTS = Object.freeze({
-  enabled: true,
-  baselinePath: 'baselines/maintainability.json',
-  tolerance: GATE_TOLERANCE_DEFAULTS.maintainability,
-  floors: DEFAULT_MI_FLOORS,
-  targetDirs: Object.freeze([]),
-  // Same tag as CRAP so one refresh commit acknowledges both gates.
-  refreshTag: BASELINE_REFRESH_TAG,
-  ignoreGlobs: Object.freeze([]),
-  minMethodResolutionRate: 0.75,
-});
-
 const CRAP_GATE_KEYS = new Set([
   'enabled',
   'baselinePath',
@@ -95,18 +76,8 @@ const CRAP_GATE_KEYS = new Set([
 /** Read off the schema, so a key it accepts is never reported as unknown. */
 const COVERAGE_GATE_KEYS = new Set(Object.keys(COVERAGE_GATE.properties));
 
-const MI_GATE_KEYS = new Set([
-  'enabled',
-  'baselinePath',
-  'tolerance',
-  'floors',
-  'components',
-  'targetDirs',
-  'ignoreGlobs',
-]);
-
 /**
- * The flat pair the previews read: `tolerance` stays a bare number, and
+ * The flat pair the preview reads: `tolerance` stays a bare number, and
  * `toleranceKind` beside it says how that number reads.
  *
  * @param {{ kind?: string, value?: number } | null | undefined} user
@@ -265,35 +236,6 @@ function listOr(value, fallback) {
   return Array.isArray(value) ? value.slice() : [...fallback];
 }
 
-function resolveMaintainabilityQuality(userBlock) {
-  const defaults = MAINTAINABILITY_GATE_DEFAULTS;
-  const fixed = {
-    refreshTag: defaults.refreshTag,
-    defaultScope: GATE_SCOPING.scope,
-    diffRef: GATE_SCOPING.diffRef,
-  };
-  if (userBlock == null || typeof userBlock !== 'object') {
-    return {
-      targetDirs: [...defaults.targetDirs],
-      ignoreGlobs: [...defaults.ignoreGlobs],
-      ...fixed,
-    };
-  }
-  warnUnknownKeys(userBlock, MI_GATE_KEYS, 'quality.gates.maintainability');
-  const out = {
-    targetDirs: resolveListValue(defaults.targetDirs, userBlock.targetDirs),
-    ignoreGlobs: listOr(userBlock.ignoreGlobs, defaults.ignoreGlobs),
-    ...fixed,
-  };
-  if (userBlock.tolerance !== undefined) {
-    Object.assign(
-      out,
-      toleranceFields(userBlock.tolerance, defaults.tolerance),
-    );
-  }
-  return out;
-}
-
 function resolveCoverageGate(raw) {
   const defaults = COVERAGE_GATE_DEFAULTS;
   const userBlock = raw != null && typeof raw === 'object' ? raw : {};
@@ -354,11 +296,6 @@ function resolveBaselinesFromGates(gates) {
     crap: {
       path: gates?.crap?.baselinePath ?? CRAP_GATE_DEFAULTS.baselinePath,
     },
-    maintainability: {
-      path:
-        gates?.maintainability?.baselinePath ??
-        MAINTAINABILITY_GATE_DEFAULTS.baselinePath,
-    },
   };
 }
 
@@ -385,7 +322,6 @@ function mergeFloorsWithDefaults(userFloors, defaults) {
 const FLOOR_DEFAULTS_BY_KIND = Object.freeze({
   coverage: COVERAGE_GATE_DEFAULTS.floors,
   crap: DEFAULT_CRAP_FLOORS,
-  maintainability: DEFAULT_MI_FLOORS,
 });
 
 /**
@@ -430,7 +366,6 @@ export function resolveQuality(userQuality) {
   const coverage = resolveCoverageGate(gates.coverage);
   const resolvedGates = resolveGateDefaults(gates);
   return {
-    maintainability: resolveMaintainabilityQuality(gates.maintainability),
     crap: resolveMaintainabilityCrap(gates.crap, coverage),
     coverage,
     baselines: resolveBaselinesFromGates(gates),
@@ -448,7 +383,6 @@ export function resolveQuality(userQuality) {
  * bundle-size rows are KB, so 1 means "ignore sub-KB jitter".
  */
 const BASELINE_EPSILON = Object.freeze({
-  maintainability: 0.5,
   crap: 0.5,
   coverage: 0.1,
   mutation: 0.5,

@@ -40,6 +40,7 @@ superseded — open it before citing it.
 
 | Decision | Governs | Surface | Status |
 | --- | --- | --- | --- |
+| [`20261224-maintainability-gate-retired`](decisions/20261224-maintainability-gate-retired.md) | The maintainability index gates nothing; cyclomatic, CRAP, duplication and coverage each measure one clear thing | `lib/migrations/steps/retire-maintainability-gate.js` | Accepted |
 | [`20261221-6410`](decisions/20261221-6410.md) | The handoff runs the Story's checks and a fresh reviewer judges its acceptance criteria | `.agents/scripts/lib/orchestration/review-providers/acceptance-check.js` | Accepted |
 | [`20261217-6394`](decisions/20261217-6394.md) | This repository's Claude Code settings deny GitHub's publishing tools, keep `--force-with-lease`, and start in auto mode | `.claude/settings.json` | Accepted |
 | [`20261210-agentrc-leaf-key-ceiling`](decisions/20261210-agentrc-leaf-key-ceiling.md) | Each leaf-key ceiling raise names the source the new key could not be derived from; one line per key | `scripts/lib/agentrc-key-ceiling.js` | Accepted |
@@ -108,7 +109,6 @@ superseded — open it before citing it.
 | [`20260422-380a`](decisions/20260422-380a.md) | Two-stage Windows worktree reap (fs.rm retry + deferred sweep) | `.agents/scripts/lib/worktree/lifecycle-manager.js` | Accepted |
 | [`20260422-441a`](decisions/20260422-441a.md) | Force-reap worktrees whose Story branch is already merged | `.agents/scripts/boot-sweep.js` | Accepted in part |
 | [`20260423-511b`](decisions/20260423-511b.md) | `transitionTicketState.fromState` lookup keeps its swallow, now w… | `.agents/scripts/providers/github/tickets.js` | Accepted |
-| [`20260424-596a`](decisions/20260424-596a.md) | CRAP as a sibling gate, not a replacement for MI | `baselines/maintainability.json` | Accepted |
 | [`20260424-596c`](decisions/20260424-596c.md) | Kernel-version stamp on the CRAP baseline | `baselines/crap.json` | Accepted in part |
 | [`20260424-638a`](decisions/20260424-638a.md) | `story-566` reap recovery is a self-inflicted dirty-tree bug | `.agents/scripts/lib/worktree/bootstrapper.js` | Accepted |
 | [`20260426-817a`](decisions/20260426-817a.md) | Validation evidence is keyed by commit SHA, not by build ID | `.agents/scripts/evidence-gate.js` | Accepted |
@@ -119,7 +119,7 @@ superseded — open it before citing it.
 | [`20260512-loop-adoption`](decisions/20260512-loop-adoption.md) | Adopt built-in `/loop`; no homegrown surface to reconcile | `.agents/scripts/lib/util/poll-loop.js` | Accepted |
 | [`20260513-command-naming-discipline`](decisions/20260513-command-naming-discipline.md) | Domain-vocabulary command names; single Mandrel-prefixed discover… | `.agents/scripts/sync-claude-commands.js` | Accepted in part |
 
-**Closed (37).** Body collapsed to a one-line outcome; full text
+**Closed (38).** Body collapsed to a one-line outcome; full text
 at the release tag named in the entry.
 
 | Decision | Recorded | Status |
@@ -159,6 +159,7 @@ at the release tag named in the entry.
 | [`20260423-511c`](decisions/20260423-511c.md) | Dispatch-manifest writes are atomic (tmp + rename) (superseded) | Superseded |
 | [`20260424-553a`](decisions/20260424-553a.md) | Bounded-concurrency + TTL cache for epic-runner fanout (superseded) | Superseded |
 | [`20260424-553b`](decisions/20260424-553b.md) | Per-phase timing as a first-class epic-runner surface (superseded) | Superseded |
+| [`20260424-596a`](decisions/20260424-596a.md) | CRAP as a sibling gate, not a replacement for MI (superseded) | Superseded |
 | [`20260424-596b`](decisions/20260424-596b.md) | Base-branch-enforced anti-gaming guardrail (reverted) | Reverted |
 | [`20260426-817b`](decisions/20260426-817b.md) | `sprint-story-close` is the canonical local Story validation gate… | Superseded |
 

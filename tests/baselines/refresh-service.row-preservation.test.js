@@ -16,23 +16,23 @@ import {
 } from '../fixtures/baselines/crap-ahead.js';
 
 const TEN_ROW_PRIOR_ROWS = [
-  { path: 'src/a.js', mi: 50 },
-  { path: 'src/b.js', mi: 55 },
-  { path: 'src/c.js', mi: 60 },
-  { path: 'src/d.js', mi: 65 },
-  { path: 'src/e.js', mi: 70 },
-  { path: 'src/f.js', mi: 75 },
-  { path: 'src/g.js', mi: 80 },
-  { path: 'src/h.js', mi: 85 },
-  { path: 'src/i.js', mi: 90 },
-  { path: 'src/j.js', mi: 95 },
+  { path: 'src/a.js', lines: 50, branches: 100, functions: 100 },
+  { path: 'src/b.js', lines: 55, branches: 100, functions: 100 },
+  { path: 'src/c.js', lines: 60, branches: 100, functions: 100 },
+  { path: 'src/d.js', lines: 65, branches: 100, functions: 100 },
+  { path: 'src/e.js', lines: 70, branches: 100, functions: 100 },
+  { path: 'src/f.js', lines: 75, branches: 100, functions: 100 },
+  { path: 'src/g.js', lines: 80, branches: 100, functions: 100 },
+  { path: 'src/h.js', lines: 85, branches: 100, functions: 100 },
+  { path: 'src/i.js', lines: 90, branches: 100, functions: 100 },
+  { path: 'src/j.js', lines: 95, branches: 100, functions: 100 },
 ];
 
 function makeScorer(rows) {
   return (_files, _opts) => rows;
 }
 
-function seedPriorBaseline(writePath, rows, kind = 'maintainability') {
+function seedPriorBaseline(writePath, rows, kind = 'coverage') {
   mkdirSync(path.dirname(writePath), { recursive: true });
   // Round-trip through the writer so the seeded rows carry the canonical
   // projection and sort the service will produce on the next refresh.
@@ -55,19 +55,19 @@ describe('refreshBaseline — out-of-scope row preservation (Task #2209, AC-4)',
   });
 
   it('AC: 10 rows, scope of 3, the 7 out-of-scope rows are byte-identical pre/post', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     const priorEnvelope = seedPriorBaseline(writePath, TEN_ROW_PRIOR_ROWS);
     const priorByPath = new Map(priorEnvelope.rows.map((r) => [r.path, r]));
 
     const inScope = ['src/a.js', 'src/b.js', 'src/c.js'];
     const freshRows = [
-      { path: 'src/a.js', mi: 99 },
-      { path: 'src/b.js', mi: 11 },
-      { path: 'src/c.js', mi: 22 },
+      { path: 'src/a.js', lines: 99, branches: 100, functions: 100 },
+      { path: 'src/b.js', lines: 11, branches: 100, functions: 100 },
+      { path: 'src/c.js', lines: 22, branches: 100, functions: 100 },
     ];
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: inScope,
       scorer: makeScorer(freshRows),
@@ -91,22 +91,24 @@ describe('refreshBaseline — out-of-scope row preservation (Task #2209, AC-4)',
         `out-of-scope row ${p} must be byte-identical to prior`,
       );
     }
-    assert.equal(byPath.get('src/a.js').mi, 99);
-    assert.equal(byPath.get('src/b.js').mi, 11);
-    assert.equal(byPath.get('src/c.js').mi, 22);
+    assert.equal(byPath.get('src/a.js').lines, 99);
+    assert.equal(byPath.get('src/b.js').lines, 11);
+    assert.equal(byPath.get('src/c.js').lines, 22);
   });
 
   it('AC: out-of-scope rows whose paths are absent from the scorer are still preserved', async () => {
     // The scorer only knows about in-scope files — it has no responsibility
     // to enumerate out-of-scope rows. The service must surface them from
     // the prior on its own.
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     seedPriorBaseline(writePath, TEN_ROW_PRIOR_ROWS);
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: ['src/a.js'],
-      scorer: makeScorer([{ path: 'src/a.js', mi: 100 }]),
+      scorer: makeScorer([
+        { path: 'src/a.js', lines: 100, branches: 100, functions: 100 },
+      ]),
     });
     const parsed = JSON.parse(readFileSync(writePath, 'utf8'));
     assert.equal(parsed.rows.length, 10);
@@ -126,17 +128,19 @@ describe('refreshBaseline — out-of-scope row preservation (Task #2209, AC-4)',
   });
 
   it('AC: when no in-scope row changed value, the file is preserved byte-for-byte', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     const priorBytes = (() => {
       seedPriorBaseline(writePath, TEN_ROW_PRIOR_ROWS);
       return readFileSync(writePath);
     })();
 
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: ['src/a.js'],
-      scorer: makeScorer([{ path: 'src/a.js', mi: 50 }]), // same as prior
+      scorer: makeScorer([
+        { path: 'src/a.js', lines: 50, branches: 100, functions: 100 },
+      ]), // same as prior
     });
 
     const afterBytes = readFileSync(writePath);
@@ -150,13 +154,13 @@ describe('refreshBaseline — out-of-scope row preservation (Task #2209, AC-4)',
   });
 
   it('explicit empty scope: no rows are re-scored; the entire prior is preserved verbatim', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     const priorBytes = (() => {
       seedPriorBaseline(writePath, TEN_ROW_PRIOR_ROWS);
       return readFileSync(writePath);
     })();
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: [],
       scorer: makeScorer([]),
@@ -166,34 +170,43 @@ describe('refreshBaseline — out-of-scope row preservation (Task #2209, AC-4)',
   });
 
   it('full-scope: out-of-scope preservation is INTENTIONALLY bypassed (only --full-scope=true)', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     seedPriorBaseline(writePath, TEN_ROW_PRIOR_ROWS);
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
-      scorer: makeScorer([{ path: 'src/only-this-one.js', mi: 42 }]),
+      scorer: makeScorer([
+        {
+          path: 'src/only-this-one.js',
+          lines: 42,
+          branches: 100,
+          functions: 100,
+        },
+      ]),
     });
     const parsed = JSON.parse(readFileSync(writePath, 'utf8'));
     assert.equal(parsed.rows.length, 1);
     assert.equal(parsed.rows[0].path, 'src/only-this-one.js');
-    assert.equal(parsed.rows[0].mi, 42);
+    assert.equal(parsed.rows[0].lines, 42);
   });
 
   it('diff-scope path: out-of-scope rows survive the same as explicit scope', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     const priorEnvelope = seedPriorBaseline(writePath, TEN_ROW_PRIOR_ROWS);
     const priorByPath = new Map(priorEnvelope.rows.map((r) => [r.path, r]));
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: null,
       fullScope: false,
       baseRef: 'origin/main',
       headRef: 'HEAD',
       gitDiff: async () => ['src/a.js'],
-      scorer: makeScorer([{ path: 'src/a.js', mi: 99 }]),
+      scorer: makeScorer([
+        { path: 'src/a.js', lines: 99, branches: 100, functions: 100 },
+      ]),
     });
 
     const parsed = JSON.parse(readFileSync(writePath, 'utf8'));
@@ -211,7 +224,7 @@ describe('refreshBaseline — out-of-scope row preservation (Task #2209, AC-4)',
     ]) {
       assert.deepEqual(byPath.get(p), priorByPath.get(p));
     }
-    assert.equal(byPath.get('src/a.js').mi, 99);
+    assert.equal(byPath.get('src/a.js').lines, 99);
   });
 });
 
@@ -226,21 +239,21 @@ describe('refreshBaseline — scoped refresh includes new files (Story #3695)', 
     rmSync(workDir, { recursive: true, force: true });
   });
 
-  it('AC-1 (explicit scope, maintainability): a new file in scope lands in the baseline; out-of-scope rows untouched', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+  it('AC-1 (explicit scope, coverage): a new file in scope lands in the baseline; out-of-scope rows untouched', async () => {
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     const priorEnvelope = seedPriorBaseline(writePath, [
-      { path: 'src/existing.js', mi: 50 },
-      { path: 'src/untouched.js', mi: 72 },
+      { path: 'src/existing.js', lines: 50, branches: 100, functions: 100 },
+      { path: 'src/untouched.js', lines: 72, branches: 100, functions: 100 },
     ]);
     const priorByPath = new Map(priorEnvelope.rows.map((r) => [r.path, r]));
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: ['src/existing.js', 'src/brandNew.js'],
       scorer: makeScorer([
-        { path: 'src/existing.js', mi: 61 },
-        { path: 'src/brandNew.js', mi: 83 },
+        { path: 'src/existing.js', lines: 61, branches: 100, functions: 100 },
+        { path: 'src/brandNew.js', lines: 83, branches: 100, functions: 100 },
       ]),
     });
 
@@ -251,8 +264,8 @@ describe('refreshBaseline — scoped refresh includes new files (Story #3695)', 
       byPath.has('src/brandNew.js'),
       "new in-scope file 'src/brandNew.js' must get a baseline row",
     );
-    assert.equal(byPath.get('src/brandNew.js').mi, 83);
-    assert.equal(byPath.get('src/existing.js').mi, 61);
+    assert.equal(byPath.get('src/brandNew.js').lines, 83);
+    assert.equal(byPath.get('src/existing.js').lines, 61);
     assert.deepEqual(
       byPath.get('src/untouched.js'),
       priorByPath.get('src/untouched.js'),
@@ -307,15 +320,15 @@ describe('refreshBaseline — scoped refresh includes new files (Story #3695)', 
     // canonicalised row path (`src/brandNew.js`) never matched its
     // worktree-prefixed scope entry, AND the existing file kept its STALE
     // prior score because the in-scope regen row was discarded.
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     const priorEnvelope = seedPriorBaseline(writePath, [
-      { path: 'src/existing.js', mi: 50 },
-      { path: 'src/untouched.js', mi: 88 },
+      { path: 'src/existing.js', lines: 50, branches: 100, functions: 100 },
+      { path: 'src/untouched.js', lines: 88, branches: 100, functions: 100 },
     ]);
     const priorByPath = new Map(priorEnvelope.rows.map((r) => [r.path, r]));
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: null,
       fullScope: false,
@@ -326,8 +339,18 @@ describe('refreshBaseline — scoped refresh includes new files (Story #3695)', 
         '.worktrees/story-3695/src/brandNew.js',
       ],
       scorer: makeScorer([
-        { path: '.worktrees/story-3695/src/existing.js', mi: 60 },
-        { path: '.worktrees/story-3695/src/brandNew.js', mi: 80 },
+        {
+          path: '.worktrees/story-3695/src/existing.js',
+          lines: 60,
+          branches: 100,
+          functions: 100,
+        },
+        {
+          path: '.worktrees/story-3695/src/brandNew.js',
+          lines: 80,
+          branches: 100,
+          functions: 100,
+        },
       ]),
     });
 
@@ -338,8 +361,8 @@ describe('refreshBaseline — scoped refresh includes new files (Story #3695)', 
       byPath.has('src/brandNew.js'),
       'worktree-rooted new file must land under its repo-relative key',
     );
-    assert.equal(byPath.get('src/brandNew.js').mi, 80);
-    assert.equal(byPath.get('src/existing.js').mi, 60);
+    assert.equal(byPath.get('src/brandNew.js').lines, 80);
+    assert.equal(byPath.get('src/existing.js').lines, 60);
     assert.deepEqual(
       byPath.get('src/untouched.js'),
       priorByPath.get('src/untouched.js'),

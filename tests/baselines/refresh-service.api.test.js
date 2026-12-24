@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
@@ -27,7 +26,7 @@ const TRANSPILE_URL = new URL(
 
 // Only the version stamp is replaced: `transpileIfNeeded` /
 // `prepareSourceForScoring` are re-exported from the real module, so the
-// maintainability scoring the default-scorer test drives is untouched. The
+// coverage scoring the default-scorer test drives is untouched. The
 // mock is installed before `refresh-service.js` is imported — a static
 // import would be hoisted above it and would resolve the real module.
 const realTranspile = await import(TRANSPILE_URL);
@@ -43,32 +42,19 @@ const refreshServiceModule = await import(
 );
 const { refreshBaseline } = refreshServiceModule;
 
-/**
- * A two-file repository the registered default scorer can walk in full.
- *
- * The default-scorer test below runs `refreshBaseline` with **no** injected
- * scorer, which is the whole point — it proves the kind's registered default
- * is wired. But the default scorer resolves its `targetDirs` from the
- * `.agentrc.json` found at the call's `cwd`, and with `cwd` left at
- * `process.cwd()` that was *this repository*: a full-scope maintainability
- * scan of `.agents/scripts` across an 18-worker pool, and the suite's
- * single largest memory peak (~1.10 GB max RSS) — all of it incidental to
- * the assertion. Pointing `cwd` at this fixture keeps the registration
- * assertion intact and makes the scan two files wide.
- */
-const FIXTURE_ROOT = fileURLToPath(
-  new URL('../fixtures/refresh-service-fixture', import.meta.url),
-);
-
-/**
- * The rows that walk produces. Persisted paths are canonicalized against the
- * repository root, not the scan cwd, so they carry the
- * fixture's location rather than the config-relative `src/`.
- */
-const FIXTURE_ROWS = [
-  'tests/fixtures/refresh-service-fixture/src/a.js',
-  'tests/fixtures/refresh-service-fixture/src/b.js',
-];
+/** An Istanbul entry for one covered single-statement function. */
+function coverageEntry(file) {
+  const loc = { start: { line: 1, column: 0 }, end: { line: 1, column: 20 } };
+  return {
+    path: file,
+    fnMap: { 0: { name: 'fn', decl: loc, loc, line: 1 } },
+    f: { 0: 1 },
+    statementMap: { 0: loc },
+    s: { 0: 1 },
+    branchMap: {},
+    b: {},
+  };
+}
 
 function makeStaticScorer(staticRows) {
   return (_files, _opts) => staticRows;
@@ -113,7 +99,7 @@ describe('refreshBaseline — option-bag validation', () => {
     await assert.rejects(
       () =>
         refreshBaseline({
-          kind: 'maintainability',
+          kind: 'coverage',
           fullScope: true,
           scorer: makeStaticScorer([]),
         }),
@@ -125,7 +111,7 @@ describe('refreshBaseline — option-bag validation', () => {
     await assert.rejects(
       () =>
         refreshBaseline({
-          kind: 'maintainability',
+          kind: 'coverage',
           writePath: path.join(workDir, 'm.json'),
           scopeFiles: 'src/a.js',
           scorer: makeStaticScorer([]),
@@ -138,7 +124,7 @@ describe('refreshBaseline — option-bag validation', () => {
     await assert.rejects(
       () =>
         refreshBaseline({
-          kind: 'maintainability',
+          kind: 'coverage',
           writePath: path.join(workDir, 'm.json'),
           fullScope: true,
           scopeFiles: ['src/a.js'],
@@ -149,35 +135,38 @@ describe('refreshBaseline — option-bag validation', () => {
   });
 
   it('uses the registered default scorer when no scorer is injected (Story #3658)', async () => {
-    const writePath = path.join(workDir, 'm.json');
+    const files = ['a.js', 'b.js'].map((f) => path.join(workDir, 'src', f));
+    mkdirSync(path.join(workDir, 'coverage'));
+    writeFileSync(
+      path.join(workDir, 'coverage', 'coverage-final.json'),
+      JSON.stringify(
+        Object.fromEntries(files.map((f) => [f, coverageEntry(f)])),
+      ),
+    );
+    const writePath = path.join(workDir, 'c.json');
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
-      cwd: FIXTURE_ROOT,
+      cwd: workDir,
     });
-    assert.equal(result.kind, 'maintainability');
+    assert.equal(result.kind, 'coverage');
     assert.equal(result.scope.mode, 'full');
     assert.equal(result.wrote, true);
 
-    // The registered default really scored — and scored exactly the fixture's
-    // configured target dir, not whatever tree the test happened to run in.
+    // The registered default really scored the artifact at the call's cwd,
+    // not one from whatever tree the test happened to run in.
     const rows = result.envelope?.rows ?? [];
     assert.deepEqual(
-      rows.map((r) => r.path).sort(),
-      FIXTURE_ROWS,
-      "the default scorer walks the fixture config's targetDirs",
+      rows.map((r) => r.path),
+      ['src/a.js', 'src/b.js'],
     );
     for (const row of rows) {
-      assert.equal(
-        typeof row.mi,
-        'number',
-        `row ${row.path} must carry a maintainability score`,
-      );
+      assert.equal(row.lines, 100, `row ${row.path} must carry its score`);
     }
     assert.deepEqual(
       JSON.parse(readFileSync(writePath, 'utf8')).rows.map((r) => r.path),
-      FIXTURE_ROWS,
+      ['src/a.js', 'src/b.js'],
     );
   });
 });
@@ -191,31 +180,6 @@ describe('refreshBaseline — per-kind dispatch (Task #2203)', () => {
 
   afterEach(() => {
     rmSync(workDir, { recursive: true, force: true });
-  });
-
-  it('dispatches to the maintainability kind and writes an envelope-shape baseline', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
-    const result = await refreshBaseline({
-      kind: 'maintainability',
-      writePath,
-      fullScope: true,
-      scorer: makeStaticScorer([
-        { path: 'src/a.js', mi: 80 },
-        { path: 'src/b.js', mi: 90 },
-      ]),
-    });
-    assert.equal(result.kind, 'maintainability');
-    assert.equal(result.scope.mode, 'full');
-    assert.equal(result.wrote, true);
-    const parsed = JSON.parse(readFileSync(writePath, 'utf8'));
-    assert.equal(
-      parsed.$schema,
-      '.agents/schemas/baselines/maintainability.schema.json',
-    );
-    assert.deepEqual(
-      parsed.rows.map((r) => r.path),
-      ['src/a.js', 'src/b.js'],
-    );
   });
 
   it('dispatches to the crap kind and writes an envelope-shape baseline', async () => {
@@ -241,6 +205,7 @@ describe('refreshBaseline — per-kind dispatch (Task #2203)', () => {
       writePath,
       fullScope: true,
       scorer: makeStaticScorer([
+        { path: 'src/b.js', lines: 80, branches: 80, functions: 100 },
         { path: 'src/a.js', lines: 90, branches: 80, functions: 100 },
       ]),
     });
@@ -250,7 +215,12 @@ describe('refreshBaseline — per-kind dispatch (Task #2203)', () => {
       parsed.$schema,
       '.agents/schemas/baselines/coverage.schema.json',
     );
-    assert.equal(parsed.rows[0].path, 'src/a.js');
+    assert.equal(result.scope.mode, 'full');
+    assert.equal(result.wrote, true);
+    assert.deepEqual(
+      parsed.rows.map((r) => r.path),
+      ['src/a.js', 'src/b.js'],
+    );
   });
 });
 
@@ -266,18 +236,18 @@ describe('refreshBaseline — path canonicalization (AC-7)', () => {
   });
 
   it('AC: every output row path is canonicalized', async () => {
-    const writePath = path.join(workDir, 'baselines', 'maintainability.json');
+    const writePath = path.join(workDir, 'baselines', 'coverage.json');
     // Scorer emits a mix of Windows-style backslashes, leading `./`, and a
     // worktree-prefixed absolute-ish path. After the service runs every
     // row's `path` must be canonical (POSIX, repo-relative).
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       scorer: makeStaticScorer([
-        { path: 'src\\windows.js', mi: 70 },
-        { path: './src/dotrel.js', mi: 75 },
-        { path: '/abs/src/abs.js', mi: 80 },
+        { path: 'src\\windows.js', lines: 70, branches: 100, functions: 100 },
+        { path: './src/dotrel.js', lines: 75, branches: 100, functions: 100 },
+        { path: '/abs/src/abs.js', lines: 80, branches: 100, functions: 100 },
       ]),
     });
     const parsed = JSON.parse(readFileSync(writePath, 'utf8'));

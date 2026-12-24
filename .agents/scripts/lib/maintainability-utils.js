@@ -1,24 +1,12 @@
 import path from 'node:path';
 import { canonicalise as canonicalisePath } from './baselines/path-canon.js';
-import { POOL_SERIAL_THRESHOLD, runOnPool } from './cpu-pool.js';
-import { Logger } from './Logger.js';
-import { scoreFile } from './maintainability-engine.js';
-import { isScored, reportUnscorable } from './maintainability-unscorable.js';
 import { isScorableSourceFile } from './source-extensions.js';
-import { CompilerMissingError } from './transpile.js';
 import { globMatcher, isGlobMatch } from './util/glob-match.js';
 import { walkFiles } from './util/paths.js';
 
-const MAINTAINABILITY_WORKER_URL = new URL(
-  './workers/maintainability-worker.js',
-  import.meta.url,
-);
-
-const SERIAL_THRESHOLD = POOL_SERIAL_THRESHOLD;
-
 /**
  * Directory names `scanDirectory` never descends into — the CRAP and
- * maintainability walk. Exported so the baseline-audit lens judges a dead
+ * cyclomatic walk. Exported so the baseline-audit lens judges a dead
  * `ignoreGlobs` entry against this exact walk instead of a copy of it.
  */
 export const IGNORED_DIRS = new Set([
@@ -123,81 +111,4 @@ export function scanDirectory(dir, fileList = [], opts = {}) {
   });
   for (const file of found) fileList.push(file);
   return fileList;
-}
-
-function assertCompilersResolved(perFile, cwd) {
-  const missingDirs = perFile
-    .filter((entry) => entry?.compilerMissing)
-    .map((entry) => entry.packageDir);
-  if (missingDirs.length > 0) {
-    throw new CompilerMissingError(missingDirs, { cwd });
-  }
-}
-
-/**
- * Score files on a worker pool (serial below the cutover, where spawn cost
- * dominates). Output is sorted by path so it is stable across worker timing.
- * Failed and unscorable files are dropped — a phantom `mi: 0` poisons the
- * rollup — but unscorable ones are reported, never silently omitted. A
- * TypeScript file with no resolvable compiler throws `CompilerMissingError`
- * so no baseline is written from a partial scan.
- *
- * @param {string[]} paths
- * @param {{serialThreshold?: number}} [opts] Test seam for the cutover.
- * @returns {Promise<Record<string, number>>}
- */
-export async function calculateAll(paths, opts = {}) {
-  const serialThreshold = Number.isFinite(opts?.serialThreshold)
-    ? opts.serialThreshold
-    : SERIAL_THRESHOLD;
-  const cwd = process.cwd();
-  const indexed = paths.map((p) => ({
-    abs: p,
-    relPath: path.relative(cwd, p).replace(/\\/g, '/'),
-  }));
-
-  let perFile;
-  if (indexed.length < serialThreshold) {
-    perFile = indexed.map(({ abs, relPath }) => {
-      try {
-        return { relPath, ...scoreFile(abs) };
-      } catch (err) {
-        Logger.error(
-          `[Maintainability] Failed to process ${abs}: ${err.message}`,
-        );
-        return { relPath, score: null };
-      }
-    });
-  } else {
-    const results = await runOnPool(
-      MAINTAINABILITY_WORKER_URL,
-      indexed.map((e) => e.abs),
-    );
-    perFile = results.map((r, i) => {
-      const { abs, relPath } = indexed[i];
-      if (!r || r.__cpuPoolError) {
-        Logger.error(
-          `[Maintainability] Worker pool error for ${abs}: ${r?.message ?? 'unknown'}`,
-        );
-        return { relPath, score: null };
-      }
-      if (r.score === null && r.error) {
-        Logger.error(`[Maintainability] Failed to process ${abs}: ${r.error}`);
-      }
-      return { relPath, ...r };
-    });
-  }
-
-  perFile.sort((a, b) =>
-    a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0,
-  );
-
-  assertCompilersResolved(perFile, cwd);
-  reportUnscorable(perFile);
-
-  const scores = {};
-  for (const { relPath, score } of perFile.filter(isScored)) {
-    scores[relPath] = score;
-  }
-  return scores;
 }

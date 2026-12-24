@@ -2,7 +2,7 @@
 // must agree.
 //
 //   1. `.c8rc.cjs`      — what `c8 report` instruments and prints.
-//   2. `.agentrc.json`  — `delivery.quality.gates.<crap|maintainability|
+//   2. `.agentrc.json`  — `delivery.quality.gates.<crap|
 //                          duplication>.targetDirs`, the configured target
 //                          directories the quality gates police. The
 //                          coverage gate's own schema is closed and carries
@@ -39,7 +39,7 @@ const agentrc = JSON.parse(
   fs.readFileSync(path.join(REPO_ROOT, '.agentrc.json'), 'utf8'),
 );
 const gates = agentrc.delivery?.quality?.gates ?? {};
-const TARGET_DIR_GATES = ['crap', 'maintainability', 'duplication'];
+const TARGET_DIR_GATES = ['crap', 'duplication'];
 
 const SOURCE_EXT = new Set(['.js', '.mjs', '.cjs']);
 

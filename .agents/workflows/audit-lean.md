@@ -29,8 +29,8 @@ Three lenses border this one. Report a finding **here** only when the fix is
 "use what already exists" or "delete the layer"; defer the rest so the suite
 never double-reports:
 
-- `audit-clean-code` keeps dead code, complexity hotspots, the
-  maintainability index, and jscpd clone clusters. Its KISS and DRY bullets
+- `audit-clean-code` keeps dead code, complexity hotspots, and jscpd clone
+  clusters. Its KISS and DRY bullets
   are judged per file; this lens owns the cross-file question of whether the
   code is already in the codebase or the platform.
 - `audit-dependencies` keeps unused, outdated, and major-version-stale

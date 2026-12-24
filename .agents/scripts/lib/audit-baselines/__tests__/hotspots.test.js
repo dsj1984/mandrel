@@ -33,7 +33,7 @@ const flatWeights = () => ({
 
 /**
  * Write a two-gate fixture where SHARED and LONELY are equally severe CRAP
- * outliers and only SHARED is also a maintainability outlier.
+ * outliers and only SHARED is also a coverage outlier.
  *
  * @returns {string} fixture repo root
  */
@@ -54,12 +54,12 @@ function writeFixture() {
       { path: CALM, method: 'c', startLine: 1, crap: 1 },
     ],
   });
-  write('maintainability.json', {
-    $schema: '../.agents/schemas/baselines/maintainability.schema.json',
+  write('coverage.json', {
+    $schema: '../.agents/schemas/baselines/coverage.schema.json',
     kernelVersion: '1.0.0',
     rows: [
-      { path: SHARED, mi: 40 },
-      { path: CALM, mi: 100 },
+      { path: SHARED, lines: 40, branches: 40, functions: 40 },
+      { path: CALM, lines: 100, branches: 100, functions: 100 },
     ],
   });
   return root;
@@ -69,7 +69,7 @@ function writeFixture() {
  * @returns {Array<object>}
  */
 function outliersFrom(root) {
-  return ['crap', 'maintainability'].flatMap((kind) =>
+  return ['crap', 'coverage'].flatMap((kind) =>
     extractOutliers({
       kind,
       baseline: readJsonFile(path.join(root, 'baselines', `${kind}.json`))
@@ -89,7 +89,7 @@ describe('cross-gate hotspot clustering', () => {
     const shared = byPath.get(SHARED);
     assert.ok(shared, 'shared file missing from hotspots');
     assert.equal(shared.gateCount, 2);
-    assert.deepEqual(shared.gateKinds, ['crap', 'maintainability']);
+    assert.deepEqual(shared.gateKinds, ['coverage', 'crap']);
     assert.equal(hotspots.filter((h) => h.path === SHARED).length, 1);
   });
 
@@ -106,7 +106,7 @@ describe('cross-gate hotspot clustering', () => {
   });
 
   it('aggregates per-method rows to the file grain', () => {
-    // CALM is a CRAP row and a maintainability row but the best value on
+    // CALM is a CRAP row and a coverage row but the best value on
     // both axes — it clusters, it just ranks last.
     assert.ok(byPath.get(CALM).rank < byPath.get(LONELY).rank);
   });

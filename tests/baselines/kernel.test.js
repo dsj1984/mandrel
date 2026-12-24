@@ -19,7 +19,7 @@ describe('listKinds()', () => {
     for (const expected of [
       'coverage',
       'crap',
-      'maintainability',
+      'mutation',
       'mutation',
       'bundle-size',
       'duplication',
@@ -61,13 +61,6 @@ describe('currentKernelVersion()', () => {
         `${displaced} is still installed — the closure did not shrink`,
       );
     }
-  });
-
-  it("returns the same version for 'maintainability' (shared escomplex kernel)", () => {
-    assert.equal(
-      currentKernelVersion('maintainability'),
-      currentKernelVersion('crap'),
-    );
   });
 
   it("returns the static '1.0.0' for kinds with a static kernel", () => {

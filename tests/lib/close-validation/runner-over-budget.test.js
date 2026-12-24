@@ -24,7 +24,7 @@ const policyConfig = (onOverBudget) => ({
     quality: {
       gates: {
         crap: { enabled: true },
-        maintainability: { enabled: true },
+        duplication: { enabled: true },
         coverage: { enabled: true, ...(onOverBudget ? { onOverBudget } : {}) },
       },
     },
@@ -34,7 +34,7 @@ const gatesFor = (onOverBudget) =>
   buildDefaultGates({
     config: policyConfig(onOverBudget),
     packageScripts: CAPTURE_SCRIPTS,
-    presentBaselines: ['coverage', 'crap', 'maintainability'],
+    presentBaselines: ['coverage', 'crap', 'duplication'],
   });
 const byName = (gates, name) => gates.find((g) => g.name === name);
 
@@ -62,10 +62,6 @@ describe('buildDefaultGates — over-budget flags', () => {
     );
     assert.equal(
       byName(gates, 'check-baselines-independent').readsCoverageArtifact,
-      undefined,
-    );
-    assert.equal(
-      byName(gates, 'quality-preview-mi').readsCoverageArtifact,
       undefined,
     );
   });
@@ -281,14 +277,14 @@ describe('suiteOfRecord: "ci" (Story #5955)', () => {
           quality: {
             gates: {
               crap: { enabled: true },
-              maintainability: { enabled: true },
+              duplication: { enabled: true },
               coverage: { enabled: true, ...coverage },
             },
           },
         },
       },
       packageScripts: CAPTURE_SCRIPTS,
-      presentBaselines: ['coverage', 'crap', 'maintainability'],
+      presentBaselines: ['coverage', 'crap', 'duplication'],
     });
 
   it('flags the capture only under the ci posture and keeps test dropped', () => {

@@ -44,16 +44,16 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
   it('AC: scopeFiles=null + fullScope=false triggers git diff invocation', async () => {
     const gitDiff = makeRecordingGitDiff([
       'src/alpha.js',
-      'docs/README.md', // filtered out by maintainability predicate
+      'docs/README.md', // filtered out by coverage predicate
       'src/beta.ts',
     ]);
     const scorer = makeRecordingScorer([
-      { path: 'src/alpha.js', mi: 80 },
-      { path: 'src/beta.ts', mi: 85 },
+      { path: 'src/alpha.js', lines: 80, branches: 100, functions: 100 },
+      { path: 'src/beta.ts', lines: 85, branches: 100, functions: 100 },
     ]);
-    const writePath = path.join(workDir, 'maintainability.json');
+    const writePath = path.join(workDir, 'coverage.json');
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       baseRef: 'origin/main',
       headRef: 'HEAD',
@@ -79,10 +79,12 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
 
   it('AC: fullScope=true bypasses diff and regenerates every row', async () => {
     const gitDiff = makeRecordingGitDiff(['should/not/be/seen.js']);
-    const scorer = makeRecordingScorer([{ path: 'src/everything.js', mi: 95 }]);
-    const writePath = path.join(workDir, 'maintainability.json');
+    const scorer = makeRecordingScorer([
+      { path: 'src/everything.js', lines: 95, branches: 100, functions: 100 },
+    ]);
+    const writePath = path.join(workDir, 'coverage.json');
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       gitDiff,
@@ -105,13 +107,13 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
   it('AC: explicit scopeFiles array is used verbatim', async () => {
     const gitDiff = makeRecordingGitDiff(['unused.js']);
     const scorer = makeRecordingScorer([
-      { path: 'lib/x.js', mi: 70 },
-      { path: 'lib/y.js', mi: 75 },
+      { path: 'lib/x.js', lines: 70, branches: 100, functions: 100 },
+      { path: 'lib/y.js', lines: 75, branches: 100, functions: 100 },
     ]);
-    const writePath = path.join(workDir, 'maintainability.json');
+    const writePath = path.join(workDir, 'coverage.json');
     const explicit = ['lib/x.js', 'lib/y.js'];
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: explicit,
       gitDiff,
@@ -128,7 +130,7 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
   });
 
   it('diff-scope uses execFile-style argument shape (no shell concatenation)', async () => {
-    const writePath = path.join(workDir, 'maintainability.json');
+    const writePath = path.join(workDir, 'coverage.json');
     const gitDiff = async (args) => {
       assert.equal(typeof args, 'object');
       assert.equal(typeof args.baseRef, 'string');
@@ -138,7 +140,7 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
       return [];
     };
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: null,
       fullScope: false,
@@ -149,12 +151,12 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
     });
   });
 
-  it('keeps Story-owned new files in refreshed maintainability and CRAP baselines', async () => {
+  it('keeps Story-owned new files in refreshed coverage and CRAP baselines', async () => {
     const newFile = '.agents/scripts/lib/new-story-owned-file.js';
     const cases = [
       {
-        kind: 'maintainability',
-        rows: [{ path: newFile, mi: 88 }],
+        kind: 'coverage',
+        rows: [{ path: newFile, lines: 88, branches: 100, functions: 100 }],
       },
       {
         kind: 'crap',
@@ -191,8 +193,8 @@ describe('refreshBaseline — diff-scope default (Task #2207)', () => {
     await assert.rejects(
       () =>
         refreshBaseline({
-          kind: 'maintainability',
-          writePath: path.join(workDir, 'maintainability-missing.json'),
+          kind: 'coverage',
+          writePath: path.join(workDir, 'coverage-missing.json'),
           scopeFiles: null,
           fullScope: false,
           gitDiff: makeRecordingGitDiff([newFile]),
@@ -211,7 +213,7 @@ describe('deriveScopeFromDiff — direct invocation', () => {
     const files = await deriveScopeFromDiff({
       baseRef: 'origin/main',
       headRef: 'HEAD',
-      predicate: fileFilterFor('maintainability'),
+      predicate: fileFilterFor('coverage'),
       gitDiff: async () => [
         'src\\windows.js',
         './src/dotrel.ts',
@@ -238,7 +240,7 @@ describe('deriveScopeFromDiff — direct invocation', () => {
 
 describe('fileFilterFor — per-kind predicate registry', () => {
   it('accepts every scorable extension for the JS-family kinds', () => {
-    for (const kind of ['maintainability', 'crap', 'coverage', 'duplication']) {
+    for (const kind of ['coverage', 'crap', 'coverage', 'duplication']) {
       const pred = fileFilterFor(kind);
       assert.equal(pred('src/a.jsx'), true);
       assert.equal(pred('src/a.cjs'), true);

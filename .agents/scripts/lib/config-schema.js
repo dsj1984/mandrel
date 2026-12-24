@@ -1,4 +1,4 @@
-/* node:coverage ignore file -- AJV schema declaration (data-as-code); MI < 70 is inherent to large flat schema literals, no business logic to test */
+/* node:coverage ignore file -- AJV schema declaration (data-as-code); no business logic to test */
 
 // Shell-injection constants live in config-schema-shared.js so the settings
 // schema file can import them without pulling this module's AJV bundle.

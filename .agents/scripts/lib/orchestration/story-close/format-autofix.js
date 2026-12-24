@@ -1,6 +1,6 @@
 /**
  * format-autofix.js — self-healing biome-format step for story-close, plus
- * the git plumbing it shares with `baseline-upward-writeback.js`.
+ * the git plumbing it shares with the other baseline steps.
  *
  * The pre-merge format gate is check-only, and drift in files lint-staged
  * doesn't glob (JSON/YAML) would otherwise fail the next close; this step

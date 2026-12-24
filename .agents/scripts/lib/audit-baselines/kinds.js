@@ -3,8 +3,6 @@
  * and how to read rows from each.
  */
 
-import { KNOWN_KINDS } from '../baselines/envelope.js';
-import { getKindModule } from '../baselines/kernel.js';
 import { GATES_SCHEMA } from '../config/gates/index.js';
 import { rollupOfRows } from './rollup.js';
 
@@ -113,7 +111,6 @@ const TREND_UNITS = Object.freeze({
   coverage: ['filesTracked', TALLY],
   crap: ['filesTracked', TALLY],
   duplication: ['filesTracked', TALLY],
-  maintainability: ['filesTracked', TALLY],
   mutation: ['filesTracked', TALLY],
   'arch-cycles': ['cycleMemberships', TOTAL],
   'context-budget': ['bytes', TOTAL],
@@ -150,12 +147,6 @@ export const KIND_SPECS = Object.freeze({
     worse: 'higher',
     idKind: 'path',
     rows: envelopeRows('path', 'percentage'),
-  },
-  maintainability: {
-    metric: 'mi',
-    worse: 'lower',
-    idKind: 'path',
-    rows: envelopeRows('path', 'mi'),
   },
   mutation: {
     metric: 'score',

@@ -1,7 +1,7 @@
 /**
  * The unified `check-baselines` gate reads a committed `baselines/<kind>.json`
  * for every enabled baseline kind. Registering it for a consumer that enables
- * baseline gates (crap/maintainability/…) but ships no committed `baselines/`
+ * baseline gates (crap/mutation/…) but ships no committed `baselines/`
  * tree — every bench sandbox, any greenfield consumer — is a guaranteed
  * first-try close failure (read-miss → EXIT_SCHEMA). `buildDefaultGates` now
  * probes the consumer contract (`probeBaselinesGate`) and:
@@ -147,7 +147,7 @@ describe('buildDefaultGates — check-baselines registration (Story #4495)', () 
           quality: {
             gates: {
               crap: { enabled: true },
-              maintainability: { enabled: true },
+              mutation: { enabled: true },
             },
           },
         },
@@ -159,8 +159,8 @@ describe('buildDefaultGates — check-baselines registration (Story #4495)', () 
 });
 
 describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
-  const allKinds = ['maintainability', 'duplication', 'coverage', 'crap'];
-  const present = ['maintainability', 'duplication', 'coverage', 'crap'];
+  const allKinds = ['mutation', 'duplication', 'coverage', 'crap'];
+  const present = ['mutation', 'duplication', 'coverage', 'crap'];
 
   it('routes the coverage-independent entry to independent and the coverage-consuming entry to serial', () => {
     const gates = buildDefaultGates({
@@ -200,7 +200,7 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
       return gate.args[gate.args.indexOf('--gate') + 1].split(',');
     };
     assert.deepEqual(kindsOf(BASELINES_GATE_NAMES.independent), [
-      'maintainability',
+      'mutation',
       'duplication',
     ]);
     assert.deepEqual(kindsOf(BASELINES_GATE_NAMES.coverage), [
@@ -211,8 +211,8 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
 
   it('registers no coverage-consuming entry when neither coverage nor crap is enabled', () => {
     const gates = buildDefaultGates({
-      config: configForKinds(['maintainability', 'duplication']),
-      presentBaselines: ['maintainability'],
+      config: configForKinds(['mutation', 'duplication']),
+      presentBaselines: ['mutation'],
     });
     assert.deepEqual(names(baselinesEntries(gates)), [
       BASELINES_GATE_NAMES.independent,
@@ -241,7 +241,7 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
         quality: {
           gates: {
             crap: { enabled: true },
-            get maintainability() {
+            get mutation() {
               throw new Error('config resolution exploded');
             },
           },

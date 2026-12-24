@@ -71,7 +71,7 @@ function loadTypeScriptFor(filePath) {
 }
 
 /** Nearest ancestor holding a `package.json` (else the file's directory). */
-export function owningPackageDir(filePath) {
+function owningPackageDir(filePath) {
   const start = path.dirname(path.resolve(String(filePath)));
   if (_packageDirByDir.has(start)) return _packageDirByDir.get(start);
   let dir = start;
@@ -115,7 +115,7 @@ export class CompilerMissingError extends Error {
   }
 }
 
-export function isCompilerMissing(value) {
+function isCompilerMissing(value) {
   return value === COMPILER_MISSING;
 }
 
@@ -189,7 +189,7 @@ function isTypeScriptPath(filePath) {
 
 /**
  * Stripped so a `sourceMap: true` emit is byte-identical to the plain one,
- * keeping MI scores unaffected by the CRAP path's map.
+ * keeping the other scorers unaffected by the CRAP path's map.
  */
 const SOURCE_MAPPING_URL_RE = /\n?\/\/# sourceMappingURL=[^\n]*\n?$/;
 

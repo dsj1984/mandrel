@@ -2,7 +2,7 @@
  * Cyclomatic ceiling as a ratchet, not a cliff: `baselines/cyclomatic.json`
  * records existing breaches per file, and the gate fails only when a change
  * adds an over-ceiling function beyond a file's recorded count or raises its
- * worst one. Scope is borrowed from the maintainability gate.
+ * worst one. It scans what the CRAP gate scans.
  *
  * @module lib/cyclomatic-ceiling
  */
@@ -28,13 +28,30 @@ const CYCLOMATIC_BASELINE_SCHEMA =
  * @returns {{ mustFix: number, flag: number, targetDirs: string[], ignoreGlobs: string[] }}
  */
 export function resolveCyclomaticPolicy(quality) {
-  const mi = quality?.maintainability ?? {};
+  const crap = quality?.crap ?? {};
   return {
     mustFix: CYCLOMATIC_CEILING,
     flag: CODING_GUARDRAILS.cyclomaticFlag,
-    targetDirs: Array.isArray(mi.targetDirs) ? mi.targetDirs : [],
-    ignoreGlobs: Array.isArray(mi.ignoreGlobs) ? mi.ignoreGlobs : [],
+    targetDirs: Array.isArray(crap.targetDirs) ? crap.targetDirs : [],
+    ignoreGlobs: Array.isArray(crap.ignoreGlobs) ? crap.ignoreGlobs : [],
   };
+}
+
+/**
+ * A committed baseline over a scope that matches no file would pass every
+ * change, so it is a failure of the config, not a clean tree.
+ *
+ * @param {{ baseline: object | null, scannedFiles: number, targetDirs: string[] }} args
+ * @returns {string | null} the finding, or `null` when the scope is usable.
+ */
+export function emptyScopeFinding({ baseline, scannedFiles, targetDirs }) {
+  if (!baseline || scannedFiles > 0) return null;
+  const dirs = targetDirs.length > 0 ? targetDirs.join(', ') : 'none';
+  return (
+    `! no source file matched (directories: ${dirs}), so nothing was checked against the committed baseline. ` +
+    'Set delivery.quality.gates.crap.targetDirs to the directories that hold your code, ' +
+    'and check that delivery.quality.gates.crap.ignoreGlobs leaves files in them.'
+  );
 }
 
 /**

@@ -156,6 +156,8 @@ function planCyclomaticShrink({
   });
   // An unparseable file yields no row, which would read as a burnt-down one.
   if (scan.parseErrors > 0) return { relPath, reason: 'parse-errors' };
+  // Nothing scanned reads as every row burnt down.
+  if (scan.scannedFiles === 0) return { relPath, reason: 'empty-scope' };
   const diff = diffCyclomaticRows(committed.rows, scan.rows);
   if (diff.added.length + diff.worsened.length > 0) {
     return { relPath, reason: 'not-a-shrink' };

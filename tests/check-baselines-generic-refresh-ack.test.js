@@ -227,6 +227,27 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     assert.equal(gate.acknowledged, true);
   });
 
+  // A branch open while a kind is retired still carries its name on the line.
+  it('a body line that also names a retired kind acknowledges the other kinds on it', async () => {
+    root = setupTmpRepo();
+    writeRegressedHead(root);
+    installGitStub({
+      baseRows: REGRESSED_BASE,
+      commits: [
+        {
+          sha: 'squash1',
+          subject: 'feat: ship the thing (#9)',
+          body: 'Closes #9\n\nBaseline-refresh: maintainability, coverage',
+          rows: [{ path: 'src/a.js', lines: 70, branches: 70, functions: 70 }],
+        },
+      ],
+    });
+    const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
+    assert.equal(res.exitCode, 0);
+    const gate = res.report.gates.find((g) => g.kind === 'coverage');
+    assert.equal(gate.acknowledged, true);
+  });
+
   for (const [label, body] of [
     ['a line naming only another kind', 'Baseline-refresh: crap'],
     ['a mid-line mention', 'We added Baseline-refresh: coverage to the body.'],
@@ -257,14 +278,14 @@ describe('check-baselines — generic refresh acknowledgment (#4802)', () => {
     });
   }
 
-  it('MAINTAINABILITY_REFRESH does not acknowledge the coverage gate', async () => {
+  it('MUTATION_REFRESH does not acknowledge the coverage gate', async () => {
     root = setupTmpRepo();
     writeRegressedHead(root);
     installGitStub({ baseRows: REGRESSED_BASE });
     const res = await runCheckBaselines({
       argv: ['--no-friction'],
       cwd: root,
-      env: { MAINTAINABILITY_REFRESH: '1' },
+      env: { MUTATION_REFRESH: '1' },
     });
     assert.equal(res.exitCode, 4);
     const gate = res.report.gates.find((g) => g.kind === 'coverage');

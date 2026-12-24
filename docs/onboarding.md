@@ -96,7 +96,7 @@ mandrel/
 | Language     | Markdown (prose), JavaScript ESM (scripts), JSON (config)      |
 | Linter       | `biome` + `markdownlint` + the repo's own ratchets — `npm run lint` |
 | Formatter    | `biome format` — **JavaScript and JSON only**; markdown is not formatted by `npm run format` (see below) |
-| Git Hooks    | Husky — `pre-commit` runs version-sync, lint-staged, and the blocking `quality-preview.js --staged` MI/CRAP gate; `pre-push` runs the diff-scoped quality preview, the coverage/CRAP ratchet, the context-budget and workflow-citations reports, and the blocking `check-comment-policy.js` gate |
+| Git Hooks    | Husky — `pre-commit` runs version-sync, lint-staged, and the blocking `quality-preview.js --staged` CRAP gate; `pre-push` runs the diff-scoped quality preview, the coverage/CRAP ratchet, the context-budget and workflow-citations reports, and the blocking `check-comment-policy.js` gate |
 | Node Version | >=22.22.1 <27                                                  |
 | Package Mgr  | npm                                                            |
 | Shell        | PowerShell (Windows) — use `;` not `&&` as statement separator |
@@ -158,7 +158,7 @@ ratchet, the context-budget and workflow-citations reports, and
 it does not run full lint or `npm test`. CI always runs the full
 `npm test` suite.
 
-### Where the CRAP / Maintainability gates fire
+### Where the CRAP and baseline gates fire
 
 The same `delivery.quality.*` thresholds from [`.agentrc.json`](../.agentrc.json)
 are enforced at four sites, earliest first:
@@ -169,12 +169,12 @@ are enforced at four sites, earliest first:
 | [`.husky/pre-push`](../.husky/pre-push) — `quality-preview.js --changed-since origin/main` plus `crap:check` | diff against `origin/main` | **Yes** — the push is refused |
 | Story close-validation (`single-story-close.js`) | the Story's whole change set | **Yes** — close stops |
 | CI (`ci.yml`, push + PR) | diff-scoped — the `baselines` job reads the committed rows for the changed files | **Yes** — a required check fails |
-| Nightly (`baseline-drift.yml`, 05:43 UTC) | **full-scope re-score** — every file, including ones no diff touched | **Yes** — the run fails and a `meta::baseline-drift` issue is filed |
+| Nightly (`baseline-drift.yml`, 05:43 UTC) | **full-scope re-score** of duplication — every file, including ones no diff touched | **Yes** — the run fails and a `meta::baseline-drift` issue is filed |
 
 `.husky/pre-commit` is the one most easily forgotten and the one that bites
 first: it fires before any other gate, and a green `npm run lint` /
 `npm test` / `check-baselines.js` run does **not** predict it, because none of
-those measures per-file maintainability-index or CRAP deltas.
+those measures per-file CRAP deltas.
 
 #### Hooks in a linked worktree
 

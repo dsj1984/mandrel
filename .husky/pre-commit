@@ -1,8 +1,7 @@
 node scripts/check-version-sync.js
 npx lint-staged
 node .agents/scripts/check-comment-citations.js --staged
-# catch MI/CRAP drift at git-commit time so the
-# agent refactors before the diff is closed. quality:preview wraps both gates
-# with --staged so only index paths are scored (not unstaged working-tree
+# catch CRAP drift at git-commit time so the agent refactors before the diff
+# is closed. --staged scores only index paths (not unstaged working-tree
 # edits). Exits non-zero on any threshold violation.
 node .agents/scripts/quality-preview.js --staged

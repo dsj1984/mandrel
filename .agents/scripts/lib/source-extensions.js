@@ -1,5 +1,5 @@
 /**
- * SSOT for the extensions the CRAP/MI scanners score. The scanner walk, the
+ * SSOT for the extensions the CRAP and cyclomatic scanners score. The scanner walk, the
  * coverage-freshness check, the refresh scope predicates, native review
  * and the duplication scanner's jscpd formats must all agree: a narrower selector makes a gate green while
  * measuring nothing. Not configurable, for the same reason; only duplication's

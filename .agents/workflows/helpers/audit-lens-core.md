@@ -83,7 +83,7 @@ one — and name the detected set in the Executive Summary. Then:
 
 | Dimension | Python | Go | Rust |
 | --- | --- | --- | --- |
-| Complexity / MI | `radon cc -s -a`, `radon mi -s` | `gocyclo` | `cargo clippy` (cognitive_complexity) |
+| Complexity | `radon cc -s -a` | `gocyclo` | `cargo clippy` (cognitive_complexity) |
 | Dead code | `vulture` | `staticcheck` (U1000) | `cargo +nightly udeps`, rustc dead_code warnings |
 | Duplication | `pylint --disable=all --enable=duplicate-code`, or `jscpd` | `jscpd` | `jscpd` |
 | Import graph / cycles | `pydeps --show-cycles`, `import-linter` (`lint-imports`) | `go vet`, `go list -deps` | `cargo modules` |
@@ -189,7 +189,7 @@ Keep a finding only when **all** of the following hold. Drop it otherwise.
   symbol / config key) that you have actually read, not a hypothetical or a
   "somewhere in the codebase" claim.
 - **Reproducible evidence** — the problem is backed by an observable: a tool
-  reading (a baseline row, a complexity/MI/duplication number, a failing
+  reading (a baseline row, a complexity or duplication number, a failing
   command), a quoted code snippet, or a specific standard it violates. A
   finding whose entire basis is "this looks wrong" does not clear the bar.
 - **In-scope** — when a change-set scope filter was supplied (the fence

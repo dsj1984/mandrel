@@ -697,7 +697,7 @@
           "properties": {
             "gates": {
               "type": "object",
-              "description": "The six quality gates, each sharing the `{ enabled, baselinePath, tolerance, floors, components }` base.",
+              "description": "The five quality gates, each sharing the `{ enabled, baselinePath, tolerance, floors, components }` base.",
               "properties": {
                 "coverage": {
                   "type": "object",
@@ -1045,114 +1045,6 @@
                   },
                   "additionalProperties": false
                 },
-                "maintainability": {
-                  "type": "object",
-                  "description": "Maintainability-index ratchet. Scores per file as the average over its methods, so deleting a small high-MI method can legitimately lower a file’s score.",
-                  "properties": {
-                    "enabled": {
-                      "type": "boolean",
-                      "description": "When false, the checker exits 0 with a skip line and the gate is reported as `skipped`, never omitted.",
-                      "default": true
-                    },
-                    "baselinePath": {
-                      "type": "string",
-                      "not": {
-                        "pattern": "([;&|`]|\\$\\()"
-                      },
-                      "minLength": 1,
-                      "description": "Repo-root-relative path to the gate's committed baseline artifact.",
-                      "default": "baselines/maintainability.json"
-                    },
-                    "tolerance": {
-                      "type": "object",
-                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
-                      "required": ["kind", "value"],
-                      "properties": {
-                        "kind": {
-                          "type": "string",
-                          "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
-                        },
-                        "value": {
-                          "type": "number",
-                          "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
-                        }
-                      },
-                      "additionalProperties": false,
-                      "default": {
-                        "kind": "absolute",
-                        "value": 0.5
-                      }
-                    },
-                    "floors": {
-                      "type": "object",
-                      "description": "Component-keyed absolute floors: `{ \"<component>\": { \"<metric>\": number } }` — the threshold half of the component mapping whose membership half is `components`. `\"*\"` is the project-wide catch-all component; the metric keyset is open so per-rollup keys flow through without each gate enumerating them. Floors are absolute — unlike `tolerance`, they are enforced regardless of the baseline.",
-                      "additionalProperties": {
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": "number"
-                        }
-                      },
-                      "default": {
-                        "*": {
-                          "min": 70
-                        }
-                      }
-                    },
-                    "components": {
-                      "type": "object",
-                      "description": "Component-keyed membership map — the membership half of the component mapping whose threshold half is `floors`: component name to the glob list whose rows roll up under it (matched against the row key: the file path, or the bundle name for bundle-size). `check-baselines` reports one rollup per component that matches a row and holds it to `floors.<component>`, falling back to `floors[\"*\"]`. Defaults to `{ \"*\": [\"**\"] }` at the resolver layer.",
-                      "additionalProperties": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        }
-                      }
-                    },
-                    "targetDirs": {
-                      "oneOf": [
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "append": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            },
-                            "prepend": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
-                            }
-                          },
-                          "additionalProperties": false
-                        }
-                      ],
-                      "description": "Directories whose JS sources the maintainability gate scores. Mandrel ships a `src/`-centric default; projects whose executable code lives elsewhere (e.g. this repo's `.agents/scripts/` plus `tests/`) override here. The framework default is intentionally not auto-discovered, so an override is the explicit, auditable signal.",
-                      "default": []
-                    },
-                    "ignoreGlobs": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "description": "Minimatch glob patterns matched against the canonicalised repo-relative path of each discovered file. Files matching any pattern are excluded from MI discovery before scoring. Orthogonal to `components` (grouping) — a file excluded here never appears in any component bucket. Absent or empty preserves the existing IGNORED_DIRS-only behaviour (Story #3217).",
-                      "default": []
-                    }
-                  },
-                  "additionalProperties": false
-                },
                 "mutation": {
                   "type": "object",
                   "description": "Stryker mutation-score ratchet. Disabled by default: no framework path runs Stryker, so enable it only alongside a consumer-provided Stryker run that writes the mutation report the baseline is scored from.",
@@ -1419,7 +1311,7 @@
                         "type": "string",
                         "minLength": 1
                       },
-                      "description": "Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP, MI, coverage and native-review gates still score only the scorable list (Story #5849).",
+                      "description": "Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates and the native review still score only the scorable list (Story #5849).",
                       "default": []
                     },
                     "scanHeapMb": {
@@ -1494,7 +1386,7 @@
             },
             "requireBaselines": {
               "type": "boolean",
-              "description": "Story #4495. Fail-closed baseline-enforcement policy for the unified check-baselines close-validation gate. When false (default), a consumer that enables baseline gates (crap/maintainability/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try close failure. Set true to keep the gate registered so an absent baseline artifact fails close-validation with a preflight hint naming the fix (the fail-closed posture).",
+              "description": "Story #4495. Fail-closed baseline-enforcement policy for the unified check-baselines close-validation gate. When false (default), a consumer that enables baseline gates (coverage/crap/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try close failure. Set true to keep the gate registered so an absent baseline artifact fails close-validation with a preflight hint naming the fix (the fail-closed posture).",
               "default": false
             }
           },
@@ -1623,7 +1515,7 @@
                 },
                 "additionalProperties": false
               },
-              "description": "Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (maintainability scoring of the changed files) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain.",
+              "description": "Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (size and complexity notes on the changed files, medium at most) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain.",
               "default": [
                 {
                   "name": "native"

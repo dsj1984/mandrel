@@ -39,7 +39,6 @@ const buildAjv = () => {
 const KIND_FILES = [
   'coverage.schema.json',
   'crap.schema.json',
-  'maintainability.schema.json',
   'mutation.schema.json',
   'bundle-size.schema.json',
   'duplication.schema.json',
@@ -55,11 +54,6 @@ const CANONICAL_FIXTURES = {
     $schema: '.agents/schemas/baselines/crap.schema.json',
     kernelVersion: '1.1.0',
     rows: [{ path: 'src/a.js', method: 'foo', startLine: 10, crap: 4.2 }],
-  },
-  'maintainability.schema.json': {
-    $schema: '.agents/schemas/baselines/maintainability.schema.json',
-    kernelVersion: '1.0.0',
-    rows: [{ path: 'src/a.js', mi: 72 }],
   },
   'mutation.schema.json': {
     $schema: '.agents/schemas/baselines/mutation.schema.json',

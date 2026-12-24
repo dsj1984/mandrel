@@ -27,22 +27,27 @@ const FIXTURES = path.resolve(
 const readFixture = (name) =>
   JSON.parse(fs.readFileSync(path.join(FIXTURES, name), 'utf8'));
 
-const MI_SCHEMA = '.agents/schemas/baselines/maintainability.schema.json';
+const MUTATION_SCHEMA = '.agents/schemas/baselines/mutation.schema.json';
 
 function miEnvelope(rowsMap) {
-  const mod = getKindModule('maintainability');
+  const mod = getKindModule('mutation');
   const rows = mod.sortRows(
-    Object.entries(rowsMap).map(([p, mi]) => ({ path: p, mi })),
+    Object.entries(rowsMap).map(([p, score]) => ({
+      path: p,
+      score,
+      killed: 1,
+      survived: 0,
+    })),
   );
-  return { $schema: MI_SCHEMA, kernelVersion: '0.1.0', rows };
+  return { $schema: MUTATION_SCHEMA, kernelVersion: '2.0.0', rows };
 }
 
 const byPath = (envelope) =>
-  Object.fromEntries(envelope.rows.map((r) => [r.path, r.mi]));
+  Object.fromEntries(envelope.rows.map((r) => [r.path, r.score]));
 
 describe('kindFromEnvelope', () => {
   it('resolves a known per-kind envelope', () => {
-    assert.equal(kindFromEnvelope({ $schema: MI_SCHEMA }), 'maintainability');
+    assert.equal(kindFromEnvelope({ $schema: MUTATION_SCHEMA }), 'mutation');
   });
 
   it('answers null for a baseline that is not a known kind', () => {
@@ -134,8 +139,18 @@ describe('mergeEnvelopes — genuine double moves conflict (AC-2)', () => {
       { scope: conflicts[0].scope, identity: conflicts[0].identity },
       { scope: 'row', identity: 'a.js' },
     );
-    assert.deepEqual(conflicts[0].ours, { path: 'a.js', mi: 61 });
-    assert.deepEqual(conflicts[0].theirs, { path: 'a.js', mi: 62 });
+    assert.deepEqual(conflicts[0].ours, {
+      path: 'a.js',
+      score: 61,
+      killed: 1,
+      survived: 0,
+    });
+    assert.deepEqual(conflicts[0].theirs, {
+      path: 'a.js',
+      score: 62,
+      killed: 1,
+      survived: 0,
+    });
   });
 
   it('still merges every other row', () => {
@@ -223,16 +238,16 @@ describe('mergeEnvelopes — CRAP sibling rows (AC-3)', () => {
 });
 
 describe('mergeEnvelopes — the swarm-os reproduction (AC-4)', () => {
-  const base = readFixture('maintainability.base.json');
-  const main = readFixture('maintainability.main.json');
-  const branch = readFixture('maintainability.branch.json');
+  const base = readFixture('mutation.base.json');
+  const main = readFixture('mutation.main.json');
+  const branch = readFixture('mutation.branch.json');
 
   it('the fixture reproduces the bug: the three blobs differ only in disjoint rows', () => {
     // main refreshed site-analytics/ + site-metrics/; the branch refreshed
     // news/. Zero row overlap.
     const movedBy = (side) =>
       Object.entries(byPath(side))
-        .filter(([p, mi]) => byPath(base)[p] !== mi)
+        .filter(([p, score]) => byPath(base)[p] !== score)
         .map(([p]) => p)
         .sort();
     assert.deepEqual(movedBy(main), [
@@ -287,7 +302,7 @@ describe('mergeBaselineTheirsWins', () => {
       kernelVersion: '0.1.2',
     };
     const out = mergeBaselineTheirsWins({ base, ours, theirs });
-    assert.equal(out.kind, 'maintainability');
+    assert.equal(out.kind, 'mutation');
     assert.equal(out.envelopeKind, true);
     assert.equal(out.envelope.kernelVersion, '0.1.2');
     // a.js conflicts (theirs), b.js is ours-only movement, gone.js was

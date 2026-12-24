@@ -66,13 +66,13 @@ function deriveCloseValidationGateNames() {
     { packageScripts: {} },
     {
       packageScripts: { 'test:coverage': 'c8 node --test' },
-      presentBaselines: ['crap', 'maintainability'],
+      presentBaselines: ['crap', 'duplication'],
       config: {
         delivery: {
           quality: {
             gates: {
               crap: { enabled: true },
-              maintainability: { enabled: true },
+              duplication: { enabled: true },
             },
           },
         },
@@ -126,18 +126,12 @@ test('Story #5378: evidence for the quality-preview close gate validates against
   assert.equal(ok, true, JSON.stringify(validate.errors));
 });
 
-test('Story #5471: the split quality-preview gate names are distinct, stable and schema-valid', () => {
-  const names = [
-    'quality-preview',
-    'quality-preview-mi',
-    'quality-preview-crap',
-  ];
-  assert.equal(new Set(names).size, names.length);
+test('evidence recorded under a retired preview gate name still validates', () => {
+  const names = ['quality-preview', 'quality-preview-mi'];
   const gateNames = deriveCloseValidationGateNames();
-  assert.ok(
-    !gateNames.includes('quality-preview'),
-    'the unsplit name is historical only — close registers the two halves',
-  );
+  for (const name of names) {
+    assert.ok(!gateNames.includes(name), `${name} is historical only`);
+  }
   const validate = makeValidator();
   const ok = validate(evidenceDoc(names.map(evidenceRecord)));
   assert.equal(ok, true, JSON.stringify(validate.errors));
@@ -156,7 +150,6 @@ test('AC-2: every close-validation gate name is a member of the schema gateName 
   );
   for (const name of [
     ...Object.values(BASELINES_GATE_NAMES),
-    'quality-preview-mi',
     'quality-preview-crap',
   ]) {
     assert.ok(

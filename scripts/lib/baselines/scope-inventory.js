@@ -17,7 +17,7 @@
 //     `refresh-service.js#buildDefaultCoverageScorer` does.
 //   - every other file-keyed kind — `delivery.quality.gates.<kind>.targetDirs`
 //     / `.ignoreGlobs`, walked with `maintainability-utils.js#scanDirectory`,
-//     exactly as `refresh-service.js#buildDefaultMaintainabilityScorer` does.
+//     exactly as `refresh-service.js#buildDefaultCrapScorer` does.
 //
 // A second walker written here would report the two implementations
 // disagreeing as divergence — the same failure mode
@@ -57,10 +57,6 @@ import { toPosix } from '../../../.agents/scripts/lib/util/paths.js';
  */
 export const KIND_SCOPE_POLICY = Object.freeze({
   coverage: Object.freeze({
-    keyField: 'path',
-    directions: Object.freeze(['missing', 'extra']),
-  }),
-  maintainability: Object.freeze({
     keyField: 'path',
     directions: Object.freeze(['missing', 'extra']),
   }),

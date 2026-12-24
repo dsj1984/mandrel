@@ -1,53 +1,14 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
 import test from 'node:test';
 
 import { resolveCrapEnvOverrides } from '../../../.agents/scripts/lib/baselines/env-overrides.js';
-import { currentKernelVersion } from '../../../.agents/scripts/lib/baselines/kernel.js';
 import {
   compareCrap,
   compare as compareCrapKind,
   worsening,
 } from '../../../.agents/scripts/lib/baselines/kinds/crap.js';
-import {
-  MI_PREVIEW_DEFAULT_TOLERANCE,
-  resolvePreviewTolerance,
-} from '../../../.agents/scripts/lib/baselines/preview-gates.js';
 import { resolveQuality } from '../../../.agents/scripts/lib/config/quality.js';
 import { applyTolerance } from '../../../.agents/scripts/lib/orchestration/check-baselines/phases/compare.js';
-import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-
-// The preview gate must use the SAME maintainability tolerance the
-// authoritative `check-baselines` gate uses (the resolved
-// `quality.maintainability.tolerance` scalar).
-
-test('resolvePreviewTolerance: prefers an explicit override', () => {
-  assert.equal(resolvePreviewTolerance({ explicit: 3, configured: 12 }), 3);
-});
-
-test('resolvePreviewTolerance: falls back to the configured tolerance', () => {
-  assert.equal(resolvePreviewTolerance({ explicit: null, configured: 12 }), 12);
-  assert.equal(resolvePreviewTolerance({ configured: 12 }), 12);
-});
-
-test('resolvePreviewTolerance: uses the framework default when nothing is set', () => {
-  assert.equal(resolvePreviewTolerance({}), MI_PREVIEW_DEFAULT_TOLERANCE);
-  assert.equal(
-    resolvePreviewTolerance({ explicit: null, configured: undefined }),
-    MI_PREVIEW_DEFAULT_TOLERANCE,
-  );
-});
-
-test('resolvePreviewTolerance: ignores non-finite or negative-sentinel inputs', () => {
-  assert.equal(
-    resolvePreviewTolerance({ explicit: Number.NaN, configured: 12 }),
-    12,
-  );
-  // A configured 0 is a valid, intentional zero-tolerance setting.
-  assert.equal(resolvePreviewTolerance({ configured: 0 }), 0);
-});
 
 // The quality-preview CRAP regression compare
 // (`compareCrap`, fed the configured crap tolerance by `runCrapPreview`)
@@ -182,70 +143,4 @@ test('a percent tolerance never softens the new-method ceiling', () => {
     }).newViolations;
   assert.equal(run('percent'), 1);
   assert.equal(run('absolute'), 0);
-});
-
-// Scores are keyed by the process cwd, so the preview runs in a child there.
-const PREVIEW_IN_CWD = `
-  import { runMaintainabilityPreview } from ${JSON.stringify(
-    new URL(
-      '../../../.agents/scripts/lib/baselines/preview-gates.js',
-      import.meta.url,
-    ),
-  )};
-  const { envelope } = await runMaintainabilityPreview();
-  process.stdout.write(JSON.stringify(envelope.violations));
-`;
-
-test('the maintainability preview reads a percent tolerance as a share of the base', () => {
-  const cwd = fs.realpathSync(makeTempDir('mi-preview-percent-'));
-  try {
-    fs.mkdirSync(path.join(cwd, 'src'));
-    fs.mkdirSync(path.join(cwd, 'baselines'));
-    fs.writeFileSync(
-      path.join(cwd, 'src', 'a.js'),
-      'export function add(a, b) {\n  return a + b;\n}\n',
-    );
-    const regressions = (baseline, value) => {
-      fs.writeFileSync(
-        path.join(cwd, '.agentrc.json'),
-        JSON.stringify({
-          project: {
-            paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
-          },
-          github: { owner: 'x', repo: 'y', operatorHandle: '@ci' },
-          delivery: {
-            quality: {
-              gates: {
-                maintainability: {
-                  targetDirs: ['src'],
-                  tolerance: { kind: 'percent', value },
-                },
-              },
-            },
-          },
-        }),
-      );
-      fs.writeFileSync(
-        path.join(cwd, 'baselines', 'maintainability.json'),
-        JSON.stringify({
-          $schema: 'maintainability.schema.json',
-          kernelVersion: currentKernelVersion('maintainability'),
-          rows: [{ path: 'src/a.js', mi: baseline }],
-        }),
-      );
-      const run = spawnSync(
-        process.execPath,
-        ['--input-type=module', '-e', PREVIEW_IN_CWD],
-        { cwd, encoding: 'utf8' },
-      );
-      return JSON.parse(run.stdout);
-    };
-    const [{ current }] = regressions(170, 1);
-    // 4 points is under 10% of any plausible score and over 2% of it.
-    assert.ok(current > 50 && current < 175, `unexpected score ${current}`);
-    assert.equal(regressions(current + 4, 10).length, 0);
-    assert.equal(regressions(current + 4, 2).length, 1);
-  } finally {
-    fs.rmSync(cwd, { recursive: true, force: true });
-  }
 });

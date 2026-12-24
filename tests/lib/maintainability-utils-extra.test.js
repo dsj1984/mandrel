@@ -3,11 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { getBaseline } from '../../.agents/scripts/lib/baselines/maintainability-baseline-io.js';
-import {
-  calculateAll,
-  scanDirectory,
-} from '../../.agents/scripts/lib/maintainability-utils.js';
+import { scanDirectory } from '../../.agents/scripts/lib/maintainability-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
   resolveTsTranspilerVersion,
@@ -20,48 +16,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
-});
-
-describe('getBaseline', () => {
-  it('throws on empty / non-string baselinePath', () => {
-    assert.throws(() => getBaseline(''), /baselinePath is required/);
-    assert.throws(() => getBaseline(null), /baselinePath is required/);
-    assert.throws(() => getBaseline(undefined), /baselinePath is required/);
-  });
-
-  it('returns {} when the baseline file is absent', () => {
-    const missing = path.join(tmp, 'no-such.json');
-    assert.deepEqual(getBaseline(missing), {});
-  });
-
-  it('parses a valid baseline JSON file', () => {
-    const p = path.join(tmp, 'b.json');
-    const data = { 'src/a.js': 80, 'src/b.js': 92 };
-    fs.writeFileSync(p, JSON.stringify(data));
-    assert.deepEqual(getBaseline(p), data);
-  });
-
-  it('returns {} on malformed JSON, with a warning emitted (no throw)', () => {
-    const p = path.join(tmp, 'broken.json');
-    fs.writeFileSync(p, '{ this is not json');
-    assert.deepEqual(getBaseline(p), {});
-  });
-
-  it('resolves a relative path against process.cwd()', () => {
-    // Must live under cwd so the path is genuinely relative. On Windows
-    // CI runners, os.tmpdir() can be on a different drive than cwd
-    // (e.g. cwd=D:\…, tmpdir=C:\…), and path.relative() across drives
-    // returns the absolute target — which then breaks fs.writeFile and
-    // defeats the test.
-    const rel = `mi_extra_rel_${process.pid}_${Date.now()}.json`;
-    const abs = path.join(process.cwd(), rel);
-    fs.writeFileSync(abs, JSON.stringify({ x: 1 }));
-    try {
-      assert.deepEqual(getBaseline(rel), { x: 1 });
-    } finally {
-      fs.unlinkSync(abs);
-    }
-  });
 });
 
 describe('transpileIfNeeded', () => {
@@ -98,59 +52,6 @@ describe('resolveTsTranspilerVersion', () => {
     assert.notEqual(v, '');
     // Either a real version like "5.9.3" or the sentinel "0.0.0".
     assert.match(v, /^\d+\.\d+\.\d+/);
-  });
-});
-
-describe('calculateAll — small-batch serial path', () => {
-  it('returns {} for an empty file list', async () => {
-    const result = await calculateAll([]);
-    assert.deepEqual(result, {});
-  });
-
-  it('scores a 2-file batch via the in-process path (under SERIAL_THRESHOLD)', async () => {
-    const a = path.join(tmp, 'a.js');
-    const b = path.join(tmp, 'b.js');
-    fs.writeFileSync(
-      a,
-      'export function add(x) { if (x>0) return x+1; return x; }\n',
-    );
-    fs.writeFileSync(b, 'export const y = 42;\n');
-    const scores = await calculateAll([a, b]);
-    const keys = Object.keys(scores).sort();
-    assert.equal(keys.length, 2);
-    for (const key of keys) {
-      assert.equal(typeof scores[key], 'number');
-    }
-  });
-
-  it('the serialThreshold seam routes the same batch to the pool, identically', async () => {
-    // Story #5109 raised POOL_SERIAL_THRESHOLD to 256, so no realistic fixture
-    // set reaches the pool by size alone. The seam is what keeps both paths
-    // comparable — and "both paths agree" is the whole licence for having a
-    // cutover at all.
-    const a = path.join(tmp, 'pool-a.js');
-    const b = path.join(tmp, 'pool-b.js');
-    fs.writeFileSync(
-      a,
-      'export function branchy(x) { if (x>0) return 1; if (x<0) return -1; return 0; }\n',
-    );
-    fs.writeFileSync(b, 'export const z = 7;\n');
-    const serial = await calculateAll([a, b]);
-    const pooled = await calculateAll([a, b], { serialThreshold: 1 });
-    assert.deepEqual(pooled, serial);
-    assert.equal(Object.keys(pooled).length, 2);
-  });
-
-  it('drops entries whose serial scoring throws', async () => {
-    const good = path.join(tmp, 'good.js');
-    const bad = path.join(tmp, 'BAD.js');
-    fs.writeFileSync(good, 'export const x = 1;\n');
-    fs.writeFileSync(bad, '@@@@ not js @@@@\n');
-    const scores = await calculateAll([good, bad]);
-    assert.equal(
-      typeof scores[path.relative(process.cwd(), good).replace(/\\/g, '/')],
-      'number',
-    );
   });
 });
 

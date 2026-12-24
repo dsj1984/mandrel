@@ -2,7 +2,7 @@
 
 import { isCrapGateEnabled } from '../../close-validation/gates.js';
 import { seatableKinds } from '../handoff-gates.js';
-import { seatAndCommit } from './seat-commit.js';
+import { commitRowsOf, runSeats } from './seat-commit.js';
 
 /** A coverage gate block that is present and not disabled, as close reads it. */
 function isCoverageGateEnabled(config) {
@@ -31,8 +31,12 @@ function seatsCoverage(ctx) {
 }
 
 export function stepSeat(ctx) {
-  return seatAndCommit(ctx, seatableKinds(ctx, seatKinds(ctx)), {
+  const step = {
     name: 'seat',
     headKey: 'seatHead',
-  });
+    kinds: seatableKinds(ctx, seatKinds(ctx)),
+    verb: 'seated',
+    subject: 'seat rows for new methods',
+  };
+  return commitRowsOf(ctx, step, () => runSeats(ctx, step));
 }

@@ -489,7 +489,7 @@ readers, kept in sync by a drift test.
 | ------------------------ | ---------------------------------------------------------------------- |
 | `project.paths`          | Required filesystem roots (`agentRoot`, `docsRoot`, `tempRoot`).        |
 | `project.commands`       | Validate / lint / test / typecheck / build commands; `null` disables.  |
-| `delivery.quality`       | Maintainability + CRAP + lint baselines and gate configuration.         |
+| `delivery.quality`       | Coverage, CRAP and duplication baselines and gate configuration.        |
 | `delivery.execution` | Resource ceilings (per-process execution timeout). Planner-context size is bounded by the fixed `PLAN_CONTEXT_ENVELOPE_BYTE_CEILING`, not a config knob; the assignee-as-lease TTL was deleted in Story #5006. |
 | `github` + `delivery`    | GitHub provider config, worktree isolation, deliver-runner tuning.      |
 
@@ -1392,7 +1392,7 @@ CI    ▶ │ ci.yml:                               │
         ┌───────────────────▼───────────────────┐
 night ▶ │ baseline-drift.yml (05:43 UTC):       │
         │   check-baseline-drift --gate         │
-        │   maintainability|duplication         │
+        │   duplication                         │
         │   --require-scored                    │
         │   (the ONLY full-scope re-score;      │
         │    files no diff touched)             │
@@ -1533,7 +1533,7 @@ conventions to follow.
 - **In-memory filesystem for tests:** `memfs`
 - **Complexity metrics:** `typhonjs-escomplex-commons` with
   `escomplex-plugin-metrics-module` and `escomplex-plugin-syntax-babylon`
-  (maintainability baseline enforcement)
+  (the CRAP gate and the cyclomatic ratchet)
 - **Dead code & entry points:** `knip`
 - **Duplication:** `jscpd`
 - **Commit lint:** `@commitlint/cli` + `@commitlint/config-conventional`

@@ -6,11 +6,11 @@
 
 # Clean Code & Maintainability Audit — authoring checklist
 
-> Audit code smells, dead code, complexity hotspots, and maintainability-index outliers; emit a structured findings report.
+> Audit code smells, dead code, duplication and complexity hotspots; emit a structured findings report.
 
 Self-check your change against this lens's concerns before you ship:
 
-- [ ] Complexity / maintainability (scoped mode).
+- [ ] Complexity (scoped mode).
 - [ ] Committed baselines (codebase-wide mode).
 - [ ] Duplication.
 - [ ] Dead code.

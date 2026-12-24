@@ -39,6 +39,6 @@ through a workflow step.
   architecture; the "Key Scripts" section lists the standard
   orchestration entrypoints.
 - [`docs/quality-gates.md`](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md) — coverage,
-  CRAP, and maintainability baselines + floors.
+  CRAP, and duplication baselines + floors.
 - `package.json` `scripts` — the canonical list of standard CLIs
   (`test`, `verify`, `coverage:update`, …).

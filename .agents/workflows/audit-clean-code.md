@@ -1,6 +1,6 @@
 ---
-description: Audit code smells, dead code, complexity hotspots, and maintainability-index outliers; emit a structured findings report.
-claude-description: Audit code smells, dead code, complexity hotspots and maintainability outliers.
+description: Audit code smells, dead code, duplication and complexity hotspots; emit a structured findings report.
+claude-description: Audit code smells, dead code, duplication and complexity hotspots.
 ---
 
 # Clean Code & Maintainability Audit
@@ -28,28 +28,27 @@ Execution strategy.
 
 ## Step 0: Tool-first detection (mandatory — measure before you judge)
 
-Ground the maintainability, duplication, and dead-code findings in the exact
+Ground the complexity, duplication, and dead-code findings in the exact
 instruments this repo ships, then let the LLM triage in Steps 1–2 interpret and
 rank the numbers. Do **not** eyeball complexity or "spot" dead code from prose —
 run the tools first.
 
-1. **Complexity / maintainability (scoped mode).** When a change-set is in
+1. **Complexity (scoped mode).** When a change-set is in
    scope, run the quality preview against the base:
 
    ```bash
    node .agents/scripts/quality-preview.js --changed-since <base>
    ```
 
-   It reports the per-file maintainability-index and complexity deltas the
-   `check-baselines.js` gate enforces. Treat any per-file MI drop beyond
-   `delivery.quality.gates.maintainability.tolerance` (default 0.5pt) as a
-   grounded must-fix finding, and any cyclomatic reading over the
-   advisory flag (> 8) or the fixed ratchet ceiling
+   It reports the per-file CRAP deltas the `check-baselines.js` gate
+   enforces. Treat a CRAP rise beyond
+   `delivery.quality.gates.crap.tolerance` as a grounded must-fix finding,
+   and any cyclomatic reading over the advisory flag (> 8) or the fixed ratchet ceiling
    (≥ 12, reported by `quality:preview` as an advisory) as measured, not
    guessed.
 
 2. **Committed baselines (codebase-wide mode).** Read the committed metric
-   baselines under `baselines/` — `baselines/maintainability.json`,
+   baselines under `baselines/` — `baselines/cyclomatic.json`,
    `baselines/duplication.json`, `baselines/crap.json`,
    `baselines/dead-exports.json` — and cite the outlier rows as evidence
    rather than re-deriving them. These are the same artifacts the delivery
@@ -87,7 +86,7 @@ run the tools first.
    run each detected one's rung. **Python:**
 
    ```bash
-   radon cc -s -a <srcDir> && radon mi -s <srcDir>      # complexity / MI
+   radon cc -s -a <srcDir>                               # complexity
    pylint --disable=all --enable=duplicate-code <srcDir>  # duplication (or jscpd)
    vulture <srcDir>                                      # dead code
    ruff check --select E722,BLE,S110,N <srcDir>          # silent failures, naming
@@ -99,7 +98,7 @@ run the tools first.
 
 6. **Churn-by-complexity hotspot cap.** Rank candidate hotspots by
    **churn × complexity** (frequently-changed files that also score poorly on
-   MI/CRAP) and **cap the Detailed Findings at the top ~15 hotspots** so the
+   CRAP) and **cap the Detailed Findings at the top ~15 hotspots** so the
    report stays a ranked, actionable batch rather than an exhaustive dump. Note
    the cap in the Executive Summary when it bites.
 
@@ -113,15 +112,11 @@ run the tools first.
 
 Analyze the repository with a focus on:
 
-- **Logic Complexity:** Apply the cyclomatic / Maintainability-Index ceilings
-  from
+- **Logic Complexity:** Apply the cyclomatic ceilings from
   [`helpers/code-quality-guardrails.md`](helpers/code-quality-guardrails.md):
   cyclomatic complexity > 8 (the advisory flag)
   is **flag in review** (annotate or split); ≥ 12 is the fixed ratchet
   ceiling `check-cyclomatic.js` enforces on new breaches.
-  A per-file MI drop beyond the configured
-  `delivery.quality.gates.maintainability.tolerance` (default 0.5pt) requires
-  a refactor in the same Story rather than a baseline bump.
 - **Duplication:** Find "copy-paste" logic that should be abstracted into
   reusable utilities or hooks.
 - **Component Health:** In UI code, look for "component bloat" (files > 300

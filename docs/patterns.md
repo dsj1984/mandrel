@@ -205,7 +205,7 @@ Two reliability properties of the worktree primitive — both established in
 Epic #1114 after #1072 surfaced the failure modes:
 
 1. **Close-validation gates run inside the worktree.** Lint / format /
-   maintainability / CRAP / typecheck / `npm audit` all spawn with
+   baselines / CRAP / typecheck / `npm audit` all spawn with
    `cwd=.worktrees/story-<id>/` and read shared baselines at the base
    ref via `lib/baseline-loader.js`. Cross-Story drift on the main
    checkout cannot block an unrelated Story's close.
@@ -888,37 +888,31 @@ sequence against a mocked `fetchImpl`.
 - Invalidation semantics are unchanged: any write through the provider
   invalidates the affected entries.
 
-## Quality gates: maintainability vs CRAP (sibling-gate pattern)
+## Quality gates: one clear measure per gate
 
 ### Problem
 
-A single composite ratchet (e.g. maintainability index) is coverage-blind:
-a 30-branch function scores the same whether it has 0% or 100% coverage.
-One gate cannot answer both "what should I refactor?" and "what should I
-test next?" without conflating them.
+A composite score answers no single question. The maintainability index was an
+average over a file's functions, so deleting a small clean function lowered it
+and padding a file with trivial ones raised it.
 
 ### Solution
 
-Ship two sibling gates with complementary signals, reading from the same
-upstream artefacts the test runner already produces:
+Each gate measures one thing a reader can act on:
 
-| Gate kind         | Granularity | Signal                                       | Answers                     |
-| ----------------- | ----------- | -------------------------------------------- | --------------------------- |
-| `maintainability` | Per-file    | Composite MI score vs. baseline              | "What should I refactor?"   |
-| `crap`            | Per-method  | `c² · (1 − cov)³ + c` vs. baseline + ceiling | "What should I test next?"  |
+| Gate | Granularity | Signal | Answers |
+| --- | --- | --- | --- |
+| `check-cyclomatic.js` | Per-function | Complexity over a fixed ceiling | "What is too branchy?" |
+| `crap` | Per-method | `c² · (1 − cov)³ + c` vs. baseline + ceiling | "What should I test next?" |
+| `duplication` | Per-file | Duplicated lines vs. baseline | "What was copied?" |
+| `coverage` | Per-file | Lines, branches, functions vs. baseline | "What is not tested?" |
 
-Both run as kinds of the unified `check-baselines.js` gate, with
-per-kind logic under `lib/baselines/kinds/` (`maintainability.js`,
-`crap.js`).
-
-Both gates run at the same four sites (pre-commit, pre-push, close-validation, CI)
-and emit a shared envelope shape (`{ kernelVersion, summary, violations }`)
-so one parser handles both reports.
-
-A baseline-refresh guardrail prevents the obvious gaming pattern (a PR
-that relaxes the threshold *and* lands a violation). Thresholds are read
-from the base branch and re-applied via env-var overrides; baseline-only
-PRs auto-label `review::baseline-refresh` for human review.
+The last three are kinds of the unified `check-baselines.js` gate, with
+per-kind logic under `lib/baselines/kinds/`. Before adding a gate, check that
+doing the right thing (deleting code, extracting a helper) can only improve
+its number. ADR
+[`20261224-maintainability-gate-retired`](decisions/20261224-maintainability-gate-retired.md)
+has the measurements that retired the index.
 
 For the runbook (bootstrap, refresh procedure, `--json` envelope, opt-out)
 see [`docs/quality-gates.md`](quality-gates.md).
@@ -1036,7 +1030,7 @@ does not apply.
 
 ## SHA-keyed validation evidence: skip the re-run, not the gate
 
-When the same lint/test/format/maintainability/CRAP command is invoked
+When the same lint/test/format/CRAP command is invoked
 across phases against the same tree, the framework wraps each invocation
 in `evidence-gate.js`. On success the wrapper writes
 `{ gateName, commitSha, commandConfigHash, inputFingerprint, timestamp }`

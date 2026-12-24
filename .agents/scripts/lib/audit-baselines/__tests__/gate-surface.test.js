@@ -169,26 +169,24 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
     assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
   });
 
-  for (const kind of ['crap', 'maintainability']) {
-    it(`still calls ${kind} globs on trees its scanner never walks dead`, () => {
-      const root = makeFixture([
-        ...INSTALLED,
-        ['src/dist/bundle.js', 'export {};\n'],
-      ]);
-      const byKind = surfaceOf(root, {
-        gates: {
-          [kind]: {
-            targetDirs: ['src'],
-            ignoreGlobs: ['**/node_modules/**', '**/dist/**'],
-          },
+  it('still calls crap globs on trees its scanner never walks dead', () => {
+    const root = makeFixture([
+      ...INSTALLED,
+      ['src/dist/bundle.js', 'export {};\n'],
+    ]);
+    const byKind = surfaceOf(root, {
+      gates: {
+        crap: {
+          targetDirs: ['src'],
+          ignoreGlobs: ['**/node_modules/**', '**/dist/**'],
         },
-      });
-      assert.deepEqual(byKind.get(kind).deadIgnoreGlobs, [
-        '**/node_modules/**',
-        '**/dist/**',
-      ]);
+      },
     });
-  }
+    assert.deepEqual(byKind.get('crap').deadIgnoreGlobs, [
+      '**/node_modules/**',
+      '**/dist/**',
+    ]);
+  });
 
   it("follows the scanner's own skip set, not a copy of it", () => {
     // Every directory scanDirectory skips that the lens itself would walk:
@@ -219,11 +217,11 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
     const byKind = surfaceOf(root, {
       gates: {
         crap: { targetDirs: ['src'], ignoreGlobs: ['other/**', 'src/a.js'] },
-        maintainability: { targetDirs: ['other'], ignoreGlobs: ['other/**'] },
+        duplication: { targetDirs: ['other'], ignoreGlobs: ['other/**'] },
       },
     });
     assert.deepEqual(byKind.get('crap').deadIgnoreGlobs, ['other/**']);
-    assert.deepEqual(byKind.get('maintainability').deadIgnoreGlobs, []);
+    assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
   });
 });
 

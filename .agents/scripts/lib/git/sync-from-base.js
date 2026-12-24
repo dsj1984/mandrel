@@ -112,13 +112,40 @@ function diffPaths(gitSpawn, cwd, fromSha) {
 const DRIVER_OWNED_BASELINE = /^baselines\/[^/]+\.json$/;
 
 /**
- * Take `origin/<base>`'s whole file for each of `wholeFile` (the baselines
- * that could not be row-merged), stage every conflicted baseline and commit
- * the merge. False on any failed step.
+ * The baselines among `files` that the base deleted while the branch changed
+ * them: unmerged, with no stage 3. An unreadable index lists none.
  *
  * @param {typeof defaultGitSpawn} gitSpawn
+ * @returns {string[]}
  */
-function resolveBaselinesToBase(gitSpawn, cwd, baseBranch, files, wholeFile) {
+function baselinesDeletedByBase(gitSpawn, cwd, files) {
+  const baselines = files.filter((f) => DRIVER_OWNED_BASELINE.test(f));
+  if (baselines.length === 0) return [];
+  const stagesOf = new Map();
+  const listed = gitSpawn(cwd, 'ls-files', '--unmerged', '--', ...baselines);
+  for (const line of `${listed.stdout ?? ''}`.split(/\r?\n/)) {
+    const [, stage, file] = /^\S+ \S+ ([123])\t(.+)$/.exec(line) ?? [];
+    if (file) stagesOf.set(file, `${stagesOf.get(file) ?? ''}${stage}`);
+  }
+  return baselines.filter((f) => stagesOf.get(f)?.includes('3') === false);
+}
+
+/**
+ * Remove each of `deleted` (the baselines the base retired), take
+ * `origin/<base>`'s whole file for each of `wholeFile` (the ones that could
+ * not be row-merged), stage the rest and commit the merge. False on any
+ * failed step.
+ *
+ * @param {typeof defaultGitSpawn} gitSpawn
+ * @param {{ kept: string[], wholeFile: string[], deleted: string[] }} files
+ *   `kept`: every conflicted baseline that still exists on the base.
+ */
+function resolveBaselinesToBase(
+  gitSpawn,
+  cwd,
+  baseBranch,
+  { kept, wholeFile, deleted },
+) {
   const steps = [
     ...wholeFile.map((file) => [
       'checkout',
@@ -126,7 +153,8 @@ function resolveBaselinesToBase(gitSpawn, cwd, baseBranch, files, wholeFile) {
       '--',
       file,
     ]),
-    ['add', '--', ...files],
+    ...(deleted.length > 0 ? [['rm', '-q', '-f', '--', ...deleted]] : []),
+    ...(kept.length > 0 ? [['add', '--', ...kept]] : []),
     ['commit', '--no-edit'],
   ];
   return steps.every((args) => gitSpawn(cwd, ...args).status === 0);
@@ -142,8 +170,8 @@ function unmergedPaths(gitSpawn, cwd) {
 }
 
 /**
- * A baseline-only conflict resolves row by row, base winning
- * (`resolvedBaselineFiles`);
+ * A baseline-only conflict resolves row by row, base winning, and a baseline
+ * the base deleted is deleted here too (`resolvedBaselineFiles`);
  * any other conflict is aborted for the caller to surface.
  *
  * @param {object} opts
@@ -270,7 +298,10 @@ export async function syncBranchFromBase({
   return failedMergeResult(conflictFiles, merge);
 }
 
-/** The resolved merge-commit result, or null for any other conflict. */
+/**
+ * The resolved merge-commit result, or null for any other conflict. A deletion
+ * needs no merge driver, so it resolves in a repo that never declared one.
+ */
 function resolveBaselineOnlyConflict({
   gitSpawn,
   cwd,
@@ -280,20 +311,20 @@ function resolveBaselineOnlyConflict({
   preMergeHead,
   log,
 }) {
+  const deleted = baselinesDeletedByBase(gitSpawn, cwd, conflictFiles);
+  const surviving = conflictFiles.filter((f) => !deleted.includes(f));
   const baselineOnly =
-    driver.declared &&
     conflictFiles.length > 0 &&
-    conflictFiles.every((f) => DRIVER_OWNED_BASELINE.test(f));
+    surviving.every((f) => driver.declared && DRIVER_OWNED_BASELINE.test(f));
   if (!baselineOnly) return null;
-  const { kept, wholeFile } = keepStoryRowsIn(gitSpawn, cwd, conflictFiles);
-  if (
-    !resolveBaselinesToBase(gitSpawn, cwd, baseBranch, conflictFiles, wholeFile)
-  ) {
-    return null;
-  }
+  const { kept, wholeFile } = keepStoryRowsIn(gitSpawn, cwd, surviving);
+  const files = { kept: surviving, wholeFile, deleted };
+  if (!resolveBaselinesToBase(gitSpawn, cwd, baseBranch, files)) return null;
+  const removed =
+    deleted.length > 0 ? `; removed with the base: ${deleted.join(', ')}` : '';
   log(
     'SYNC',
-    `Resolved baseline-only conflict to origin/${baseBranch} (${kept} Story-only row(s) kept): ${conflictFiles.join(', ')}`,
+    `Resolved baseline-only conflict to origin/${baseBranch} (${kept} Story-only row(s) kept): ${conflictFiles.join(', ')}${removed}`,
   );
   return {
     synced: true,

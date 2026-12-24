@@ -321,7 +321,7 @@ Dependent Stories land sequentially so each builds on the previous merge.
 
 The **derived change level** (a registered sensitive path → `high`) tunes
 **review depth** only (`review-depth.js`). Hard gates (lint / test / format /
-coverage / CRAP / maintainability) always run at close.
+coverage / CRAP / duplication) always run at close.
 
 ### The unplanned (light) path
 
@@ -573,7 +573,7 @@ the maker's reasoning context:
   surviving 🔴 Critical finding (`--override-review-block <reason>` is the
   audited escape).
 
-The provider chain (default: `native` maintainability scoring, then an optional
+The provider chain (default: `native` size and complexity notes, medium at most, then an optional
 `claude --print` bug review whose effort follows review depth) is owned by
 [`README.md` § Code review providers](../.agents/README.md#code-review-providers-pluggable-chain);
 the rubric is the reviewer prompt (`PROMPT_HEAD`) in
@@ -581,7 +581,7 @@ the rubric is the reviewer prompt (`PROMPT_HEAD`) in
 
 ### Quality ratchets
 
-The maintainability, CRAP and other baseline gates run through
+The CRAP, duplication and other baseline gates run through
 `check-baselines.js` at close-validation and in `ci.yml`; `.husky/pre-push`
 runs the CRAP gate plus `quality-preview.js`. Baseline edits are committed
 with a `baseline-refresh:` commit-subject tag. The runbooks (bootstrap,

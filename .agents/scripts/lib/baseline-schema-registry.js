@@ -23,7 +23,6 @@ export const BASELINE_ENVELOPE_FILE = 'baseline-envelope.schema.json';
 export const BASELINE_KIND_SCHEMA_FILES = Object.freeze([
   'coverage.schema.json',
   'crap.schema.json',
-  'maintainability.schema.json',
   'mutation.schema.json',
   'bundle-size.schema.json',
   'duplication.schema.json',

@@ -5,10 +5,6 @@
 
 import { Logger } from '../Logger.js';
 
-// Escomplex/Node churn drifts MI by ±0.05–0.3 on unchanged files; 0.5 keeps
-// the pre-push hook from ratcheting on noise.
-const MI_DEFAULT_TOLERANCE = 0.5;
-
 /**
  * A non-negative numeric env override of `key`, or `current` (with a warning)
  * when the value is malformed. An unset or empty var keeps `current` silently.
@@ -103,41 +99,4 @@ export function resolveKindRefreshOverrides(kind, env) {
     ? [`acknowledged=true (${varName}=${raw})`]
     : [];
   return { acknowledged, overrides };
-}
-
-/**
- * `CRAP_TOLERANCE` env (CI forces base values on both gates) → configured
- * tolerance → 0.5. A malformed env value warns and keeps the config value.
- *
- * @param {NodeJS.ProcessEnv} env
- * @param {{ tolerance?: number }} [maintainabilityConfig]
- * @returns {{ tolerance: number, overrides: string[] }}
- */
-export function resolveMaintainabilityEnvOverrides(env, maintainabilityConfig) {
-  const overrides = [];
-  let tolerance = MI_DEFAULT_TOLERANCE;
-  const configured = maintainabilityConfig?.tolerance;
-  if (
-    typeof configured === 'number' &&
-    Number.isFinite(configured) &&
-    configured >= 0
-  ) {
-    tolerance = configured;
-    overrides.push(
-      `tolerance=${configured} (quality.maintainability.tolerance)`,
-    );
-  }
-  const raw = env?.CRAP_TOLERANCE;
-  if (raw !== undefined && raw !== '') {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      tolerance = parsed;
-      overrides.push(`tolerance=${parsed} (CRAP_TOLERANCE)`);
-    } else {
-      Logger.warn(
-        `[Maintainability] ⚠ ignoring malformed CRAP_TOLERANCE=${raw}; keeping ${tolerance}`,
-      );
-    }
-  }
-  return { tolerance, overrides };
 }

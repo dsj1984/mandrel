@@ -75,18 +75,6 @@
       "percentage": 2.69
     },
     {
-      "path": ".agents/scripts/lib/baselines/kinds/maintainability.js",
-      "duplicatedLines": 8,
-      "totalLines": 155,
-      "percentage": 5.16
-    },
-    {
-      "path": ".agents/scripts/lib/baselines/maintainability-baseline-io.js",
-      "duplicatedLines": 8,
-      "totalLines": 52,
-      "percentage": 15.38
-    },
-    {
       "path": ".agents/scripts/lib/baselines/reader.js",
       "duplicatedLines": 32,
       "totalLines": 257,

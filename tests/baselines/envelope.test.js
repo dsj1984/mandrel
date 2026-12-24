@@ -5,21 +5,18 @@ import {
   buildEnvelope,
 } from '../../.agents/scripts/lib/baselines/envelope.js';
 
-function canonicalMaintainability() {
+function canonicalMutation() {
   return buildEnvelope({
-    kind: 'maintainability',
+    kind: 'mutation',
     kernelVersion: '1.0.0',
-    rows: [{ path: 'src/a.js', mi: 80 }],
+    rows: [{ path: 'src/a.js', score: 80, killed: 1, survived: 0 }],
   });
 }
 
 describe('buildEnvelope()', () => {
   it('stamps $schema and kernelVersion and carries no generatedAt or rollup', () => {
-    const env = canonicalMaintainability();
-    assert.equal(
-      env.$schema,
-      '.agents/schemas/baselines/maintainability.schema.json',
-    );
+    const env = canonicalMutation();
+    assert.equal(env.$schema, '.agents/schemas/baselines/mutation.schema.json');
     assert.equal(env.kernelVersion, '1.0.0');
     assert.deepEqual(Object.keys(env), ['$schema', 'kernelVersion', 'rows']);
   });
@@ -40,7 +37,7 @@ describe('buildEnvelope()', () => {
     assert.throws(
       () =>
         buildEnvelope({
-          kind: 'maintainability',
+          kind: 'mutation',
           kernelVersion: 'v1',
           rows: [],
         }),
@@ -50,8 +47,8 @@ describe('buildEnvelope()', () => {
 });
 
 describe('assertEnvelope()', () => {
-  it('accepts a canonical maintainability envelope', () => {
-    assert.doesNotThrow(() => assertEnvelope(canonicalMaintainability()));
+  it('accepts a canonical mutation envelope', () => {
+    assert.doesNotThrow(() => assertEnvelope(canonicalMutation()));
   });
 
   it('accepts a canonical crap envelope', () => {
@@ -65,7 +62,7 @@ describe('assertEnvelope()', () => {
 
   for (const key of ['$schema', 'kernelVersion', 'rows']) {
     it(`rejects an envelope missing the top-level "${key}" key`, () => {
-      const env = canonicalMaintainability();
+      const env = canonicalMutation();
       delete env[key];
       const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       assert.throws(() => assertEnvelope(env), new RegExp(escapedKey));
@@ -74,23 +71,23 @@ describe('assertEnvelope()', () => {
 
   for (const [key, value] of [
     ['generatedAt', '2026-01-01T00:00:00Z'],
-    ['rollup', { '*': { min: 80, p50: 80, p95: 80 } }],
+    ['rollup', { '*': { score: 80, p50: 80, p95: 80 } }],
   ]) {
     it(`rejects an envelope carrying the retired "${key}" key`, () => {
-      const env = { ...canonicalMaintainability(), [key]: value };
+      const env = { ...canonicalMutation(), [key]: value };
       assert.throws(() => assertEnvelope(env), new RegExp(key));
     });
   }
 
   it('rejects an envelope whose $schema is not one of the known kinds', () => {
-    const env = canonicalMaintainability();
+    const env = canonicalMutation();
     env.$schema = '.agents/schemas/baselines/unknown.schema.json';
     assert.throws(() => assertEnvelope(env), /known kinds/);
   });
 
   it('rejects an envelope whose row shape disagrees with the schema', () => {
-    const env = canonicalMaintainability();
-    env.rows = [{ path: 'src/a.js' }]; // missing mi
+    const env = canonicalMutation();
+    env.rows = [{ path: 'src/a.js' }]; // missing score
     assert.throws(() => assertEnvelope(env), /schema validation/);
   });
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T17:07:58.295Z",
+  "generatedAt": "2026-12-24T15:41:43.495Z",
   "generator": "generate-skills-index.js@1",
   "skills": [
     {
@@ -27,7 +27,7 @@
       "tier": "core",
       "category": "core",
       "path": ".agents/skills/core/gates-and-baselines/SKILL.md",
-      "description": "Governs quality gates and the unified-baseline snapshots. Use when authoring a baseline refresh commit (coverage, CRAP, maintainability, duplication, dead-exports), when setting up or modifying CI quality gates, or when introducing a new gate that asserts on pre-existing state without turning the base branch red.",
+      "description": "Governs quality gates and the unified-baseline snapshots. Use when authoring a baseline refresh commit (coverage, CRAP, duplication, dead-exports), when setting up or modifying CI quality gates, or when introducing a new gate that asserts on pre-existing state without turning the base branch red.",
       "policyCapsuleBullets": 10,
       "allowedTools": ["Read", "Write", "Bash"],
       "vendor": null

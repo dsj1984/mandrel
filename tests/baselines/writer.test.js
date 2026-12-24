@@ -27,16 +27,12 @@ const FIXTURES = {
       { path: 'src/b.js', method: 'baz', startLine: 1, crap: 1 },
     ],
   },
-  maintainability: {
-    kind: 'maintainability',
-    rows: [
-      { path: 'src/a.js', mi: 72 },
-      { path: 'src/b.js', mi: 88 },
-    ],
-  },
   mutation: {
     kind: 'mutation',
-    rows: [{ path: 'src/a.js', score: 80, killed: 8, survived: 2 }],
+    rows: [
+      { path: 'src/a.js', score: 72, killed: 1, survived: 0 },
+      { path: 'src/b.js', score: 88, killed: 1, survived: 0 },
+    ],
   },
   'bundle-size': {
     kind: 'bundle-size',
@@ -69,10 +65,10 @@ describe('write() — idempotency', () => {
 
   it('row-order in the input does not affect the output', () => {
     const shuffled = {
-      ...FIXTURES.maintainability,
-      rows: [...FIXTURES.maintainability.rows].reverse(),
+      ...FIXTURES.mutation,
+      rows: [...FIXTURES.mutation.rows].reverse(),
     };
-    const a = JSON.stringify(write(FIXTURES.maintainability), null, 2);
+    const a = JSON.stringify(write(FIXTURES.mutation), null, 2);
     const b = JSON.stringify(write(shuffled), null, 2);
     assert.equal(a, b);
   });
@@ -90,16 +86,23 @@ describe('write() — idempotency', () => {
 describe('write() — canonicalisation at the boundary', () => {
   it('strips .worktrees/<workspace>/ prefix from row paths', () => {
     const env = write({
-      kind: 'maintainability',
-      rows: [{ path: '.worktrees/story-1/src/a.js', mi: 90 }],
+      kind: 'mutation',
+      rows: [
+        {
+          path: '.worktrees/story-1/src/a.js',
+          score: 90,
+          killed: 1,
+          survived: 0,
+        },
+      ],
     });
     assert.equal(env.rows[0].path, 'src/a.js');
   });
 
   it('normalises backslash separators', () => {
     const env = write({
-      kind: 'maintainability',
-      rows: [{ path: 'src\\nested\\a.js', mi: 85 }],
+      kind: 'mutation',
+      rows: [{ path: 'src\\nested\\a.js', score: 85, killed: 1, survived: 0 }],
     });
     assert.equal(env.rows[0].path, 'src/nested/a.js');
   });
@@ -108,8 +111,8 @@ describe('write() — canonicalisation at the boundary', () => {
     assert.throws(
       () =>
         write({
-          kind: 'maintainability',
-          rows: [{ path: '/abs/path', mi: 80 }],
+          kind: 'mutation',
+          rows: [{ path: '/abs/path', score: 80, killed: 1, survived: 0 }],
         }),
       /absolute paths/,
     );
@@ -119,10 +122,10 @@ describe('write() — canonicalisation at the boundary', () => {
     assert.throws(
       () =>
         write({
-          kind: 'maintainability',
+          kind: 'mutation',
           rows: [
-            { path: 'src/a.js', mi: 80 },
-            { path: '/bad', mi: 80 },
+            { path: 'src/a.js', score: 80, killed: 1, survived: 0 },
+            { path: '/bad', score: 80, killed: 1, survived: 0 },
           ],
         }),
       /index 1/,
@@ -183,12 +186,7 @@ describe('writeFile()', () => {
   });
 
   it('leaves every other kind in the rows[] layout, byte for byte (AC-11)', () => {
-    for (const kind of [
-      'coverage',
-      'maintainability',
-      'mutation',
-      'bundle-size',
-    ]) {
+    for (const kind of ['coverage', 'mutation', 'bundle-size']) {
       const env = write(FIXTURES[kind]);
       const filePath = path.join(workDir, `${kind}.json`);
       writeFile(filePath, env);
@@ -209,36 +207,31 @@ describe('writeFile()', () => {
   });
 
   it('terminates the file with a trailing newline', () => {
-    const env = write(FIXTURES.maintainability);
-    const filePath = path.join(workDir, 'maintainability.json');
+    const env = write(FIXTURES.mutation);
+    const filePath = path.join(workDir, 'mutation.json');
     writeFile(filePath, env);
     const onDisk = readFileSync(filePath, 'utf8');
     assert.equal(onDisk.at(-1), '\n');
   });
 
   it('rejects a relative destination path', () => {
-    const env = write(FIXTURES.maintainability);
+    const env = write(FIXTURES.mutation);
     assert.throws(
-      () => writeFile('baselines/maintainability.json', env),
+      () => writeFile('baselines/mutation.json', env),
       /absolute path/,
     );
   });
 
   it('re-validates the envelope at the disk seam', () => {
-    const env = write(FIXTURES.maintainability);
+    const env = write(FIXTURES.mutation);
     env.kernelVersion = 'not-semver';
-    const filePath = path.join(workDir, 'maintainability.json');
+    const filePath = path.join(workDir, 'mutation.json');
     assert.throws(() => writeFile(filePath, env), /schema validation/);
   });
 
   it('creates the parent directory when it does not yet exist', () => {
-    const env = write(FIXTURES.maintainability);
-    const filePath = path.join(
-      workDir,
-      'nested',
-      'deep',
-      'maintainability.json',
-    );
+    const env = write(FIXTURES.mutation);
+    const filePath = path.join(workDir, 'nested', 'deep', 'mutation.json');
     assert.doesNotThrow(() => writeFile(filePath, env));
     assert.ok(readFileSync(filePath, 'utf8').length > 0);
   });
@@ -264,11 +257,11 @@ describe('writeFile() — fsImpl seam (Story #2135 / Task #2146)', () => {
   }
 
   it('routes mkdirSync/writeFileSync/renameSync through fsImpl when provided', () => {
-    const env = write(FIXTURES.maintainability);
+    const env = write(FIXTURES.mutation);
     const target = path.join(
       tmpdir(),
       'mandrel-fsimpl-never-touched',
-      'maintainability.json',
+      'mutation.json',
     );
     const { calls, impl } = makeRecorder();
     writeFile(target, env, { fsImpl: impl });
@@ -285,7 +278,7 @@ describe('writeFile() — fsImpl seam (Story #2135 / Task #2146)', () => {
   });
 
   it('does not touch disk when fsImpl is supplied', () => {
-    const env = write(FIXTURES.maintainability);
+    const env = write(FIXTURES.mutation);
     // A path that demonstrably does not exist; writing to it via real fs
     // would fail (ENOENT on the parent). With the seam, the test passes.
     const target = path.join(
@@ -293,17 +286,17 @@ describe('writeFile() — fsImpl seam (Story #2135 / Task #2146)', () => {
       'mandrel-fsimpl-no-disk',
       'deep',
       'never',
-      'maintainability.json',
+      'mutation.json',
     );
     const { impl } = makeRecorder();
     assert.doesNotThrow(() => writeFile(target, env, { fsImpl: impl }));
   });
 
   it('treats a two-argument call as the default (real fs) path', () => {
-    const env = write(FIXTURES.maintainability);
+    const env = write(FIXTURES.mutation);
     const workDir = makeTempDir('mandrel-writer-bc-');
     try {
-      const target = path.join(workDir, 'maintainability.json');
+      const target = path.join(workDir, 'mutation.json');
       assert.doesNotThrow(() => writeFile(target, env));
       assert.ok(readFileSync(target, 'utf8').length > 0);
     } finally {
@@ -314,9 +307,9 @@ describe('writeFile() — fsImpl seam (Story #2135 / Task #2146)', () => {
 
 describe('write() — structural-equality short-circuit (Story #2135 / Task #2146)', () => {
   it('returns the prior envelope unchanged when rows are structurally equal', () => {
-    const prior = write(FIXTURES.maintainability);
+    const prior = write(FIXTURES.mutation);
     const result = write({
-      ...FIXTURES.maintainability,
+      ...FIXTURES.mutation,
       priorEnvelope: prior,
     });
     // Same envelope object: callers who serialise will produce the exact
@@ -325,33 +318,33 @@ describe('write() — structural-equality short-circuit (Story #2135 / Task #214
   });
 
   it('row order in the input does not defeat the short-circuit', () => {
-    const prior = write(FIXTURES.maintainability);
+    const prior = write(FIXTURES.mutation);
     const result = write({
-      kind: 'maintainability',
-      rows: [...FIXTURES.maintainability.rows].reverse(),
+      kind: 'mutation',
+      rows: [...FIXTURES.mutation.rows].reverse(),
       priorEnvelope: prior,
     });
     assert.equal(result, prior);
   });
 
   it('builds a fresh envelope when rows actually drift', () => {
-    const prior = write(FIXTURES.maintainability);
+    const prior = write(FIXTURES.mutation);
     const drifted = {
-      ...FIXTURES.maintainability,
-      rows: FIXTURES.maintainability.rows.map((r, i) =>
-        i === 0 ? { ...r, mi: r.mi - 5 } : r,
+      ...FIXTURES.mutation,
+      rows: FIXTURES.mutation.rows.map((r, i) =>
+        i === 0 ? { ...r, score: r.score - 5 } : r,
       ),
     };
     const result = write({ ...drifted, priorEnvelope: prior });
     assert.notEqual(result, prior);
-    assert.equal(result.rows[0].mi, FIXTURES.maintainability.rows[0].mi - 5);
+    assert.equal(result.rows[0].score, FIXTURES.mutation.rows[0].score - 5);
   });
 
   it('rejects a full envelope passed via `prior`, with or without an epsilon', () => {
-    const prior = write(FIXTURES.maintainability);
+    const prior = write(FIXTURES.mutation);
     for (const extra of [{}, { epsilon: 0.5 }]) {
       assert.throws(
-        () => write({ ...FIXTURES.maintainability, prior, ...extra }),
+        () => write({ ...FIXTURES.mutation, prior, ...extra }),
         (err) =>
           err instanceof TypeError &&
           /prior must be an array when provided/.test(err.message),
@@ -362,15 +355,15 @@ describe('write() — structural-equality short-circuit (Story #2135 / Task #214
   it('recognises a rollup-less prior envelope — rows alone qualify it', () => {
     // The committed shape has no rollup, so a prior read straight off disk
     // must still short-circuit; keying on `rollup` would re-stamp every file.
-    const prior = JSON.parse(JSON.stringify(write(FIXTURES.maintainability)));
+    const prior = JSON.parse(JSON.stringify(write(FIXTURES.mutation)));
     assert.equal(Object.hasOwn(prior, 'rollup'), false);
-    const result = write({ ...FIXTURES.maintainability, priorEnvelope: prior });
+    const result = write({ ...FIXTURES.mutation, priorEnvelope: prior });
     assert.equal(result, prior);
   });
 
   it('produces a fresh envelope when no prior is supplied (regression-safe default)', () => {
-    const first = write(FIXTURES.maintainability);
-    const second = write(FIXTURES.maintainability);
+    const first = write(FIXTURES.mutation);
+    const second = write(FIXTURES.mutation);
     assert.notEqual(first, second);
     assert.deepEqual(first, second);
   });

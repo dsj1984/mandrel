@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * quality-preview.js — per-file MI/CRAP delta preview; exits non-zero on any
+ * quality-preview.js — per-file CRAP delta preview; exits non-zero on any
  * violation. The pre-commit hook passes only `--staged`. During a merge,
  * `--staged` reads the index against `MERGE_HEAD` so a base-sync commit is
  * scored for the branch's own work, not everything the base landed.
@@ -8,10 +8,7 @@
 
 import path from 'node:path';
 import process from 'node:process';
-import {
-  runCrapPreview,
-  runMaintainabilityPreview,
-} from './lib/baselines/preview-gates.js';
+import { runCrapPreview } from './lib/baselines/preview-gates.js';
 import { resolveMergeHead } from './lib/changed-files.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { CODING_GUARDRAILS } from './lib/config/quality.js';
@@ -19,9 +16,9 @@ import { loadCoverage } from './lib/coverage-utils.js';
 
 const USAGE = {
   invocation:
-    'node .agents/scripts/quality-preview.js [--staged | --changed-since <ref>] [--only mi|crap] [--coverage-artifact <path>] [--crap-floor] [--json]',
+    'node .agents/scripts/quality-preview.js [--staged | --changed-since <ref>] [--only crap] [--coverage-artifact <path>] [--crap-floor] [--json]',
   summary:
-    'Preview the per-file maintainability and CRAP deltas for the change set, and exit non-zero on any threshold violation.',
+    'Preview the per-file CRAP deltas for the change set, and exit non-zero on any threshold violation.',
   flags: [
     [
       '--staged',
@@ -32,18 +29,18 @@ const USAGE = {
       'Score the diff against <ref> (default: HEAD). Last occurrence wins.',
     ],
     [
-      '--only mi|crap',
-      'Run one half only — maintainability (`mi`) or CRAP (`crap`); the other half is reported as not run. Default: both, serially.',
+      '--only crap',
+      'Accepted for callers that still pass it: CRAP is all the preview scores.',
     ],
     [
       '--coverage-artifact <path>',
-      'Score the CRAP half against this coverage-final.json (e.g. a CI artifact) instead of the configured one, without checking its capture stamp. Read-only; exit 2 when it cannot be loaded.',
+      'Score against this coverage-final.json (e.g. a CI artifact) instead of the configured one, without checking its capture stamp. Read-only; exit 2 when it cannot be loaded.',
     ],
     [
       '--crap-floor',
-      'With no fresh coverage artifact, score the CRAP half at full coverage (CRAP = complexity) and report only the violations no test can clear, one `[crap-floor]` diagnostic each. Inert when the artifact is fresh.',
+      'With no fresh coverage artifact, score at full coverage (CRAP = complexity) and report only the violations no test can clear, one `[crap-floor]` diagnostic each. Inert when the artifact is fresh.',
     ],
-    ['--json', 'Emit both gate envelopes plus the merged table as JSON.'],
+    ['--json', 'Emit the CRAP envelope plus the per-file table as JSON.'],
   ],
 };
 
@@ -76,17 +73,12 @@ export function parseStagedFlag(argv) {
   return argv.includes('--staged');
 }
 
-/** `--crap-floor`: judge a stale CRAP half at full coverage. */
+/** `--crap-floor`: with stale coverage, judge at full coverage. */
 function parseCrapFloorFlag(argv) {
   return argv.includes('--crap-floor');
 }
 
-const PREVIEW_HALVES = new Set(['mi', 'crap']);
-
-/**
- * `--only <half>` (last occurrence wins); `null` runs both halves. A value
- * outside {@link PREVIEW_HALVES} is returned as-is for the caller to refuse.
- */
+/** `--only <name>` (last occurrence wins); `null` when absent. */
 function parseOnlyArg(argv) {
   const at = argv.lastIndexOf('--only');
   return at === -1 ? null : (argv[at + 1] ?? '');
@@ -102,36 +94,17 @@ function parseCoverageArtifactArg(argv, cwd) {
 }
 
 function usageError({ only, artifact }) {
-  if (isUnknownHalf(only)) {
-    return `--only takes mi or crap (got "${only}").`;
+  if (only === 'mi') {
+    return 'the maintainability preview was retired; CRAP is all the preview scores. Remove `--only mi` from the caller.';
+  }
+  if (only !== null && only !== 'crap') {
+    return `--only takes crap (got "${only}").`;
   }
   if (artifact === '') return '--coverage-artifact needs a path.';
   if (artifact && !loadCoverage(artifact.path)) {
     return `--coverage-artifact ${artifact.given} is missing or not a coverage JSON object.`;
   }
   return null;
-}
-
-function isUnknownHalf(only) {
-  return only !== null && !PREVIEW_HALVES.has(only);
-}
-
-/**
- * @param {{ only: string|null, half: 'mi'|'crap', run: () => Promise<{exitCode: number, envelope: object|null}> }} opts
- * @returns {Promise<{exitCode: number, envelope: object|null}>}
- */
-function runHalf({ only, half, run }) {
-  return only === null || only === half ? run() : Promise.resolve(NOT_RUN);
-}
-
-/**
- * The `--json` field naming the selected half; empty for the default run so
- * its envelope stays byte-identical.
- *
- * @returns {{ only?: string }}
- */
-function onlyField(only) {
-  return only ? { only } : {};
 }
 
 function coverageArtifactField(artifact) {
@@ -141,10 +114,6 @@ function coverageArtifactField(artifact) {
 function withArtifactLine(scopeLine, artifact) {
   if (!artifact) return scopeLine;
   return `${scopeLine.trimEnd()}\ncoverage=${artifact.given} (named artifact; capture stamp not checked)\n\n`;
-}
-
-function halfLine(only) {
-  return only ? `half=${only} only — the other half was not run\n` : '';
 }
 
 function resolveRef(argv, staged) {
@@ -159,31 +128,6 @@ function gateArgs({ argv, cwd, staged, ref, artifact }) {
     coverageArtifact: artifact?.path ?? null,
     crapFloor: parseCrapFloorFlag(argv),
   };
-}
-
-/** A half `--only` left out: clean, with no envelope to merge. */
-const NOT_RUN = Object.freeze({ exitCode: 0, envelope: null });
-
-/**
- * Run the selected halves serially, not via Promise.all: each runner sizes its
- * own pool to availableParallelism, so overlapping them oversubscribes 2x and
- * stacks two escomplex heaps (>1 GB RSS).
- *
- * @param {{ only: string|null, args: object, runMi: Function, runCrap: Function, stderr: { write: (s: string) => void } }} opts
- * @returns {Promise<{ miResult: {exitCode: number, envelope: object|null}, crapResult: {exitCode: number, envelope: object|null} }>}
- */
-async function runHalves({ only, args, runMi, runCrap, stderr }) {
-  const miResult = await runHalf({
-    only,
-    half: 'mi',
-    run: () => runGateSafely(runMi, args, 'MI', stderr),
-  });
-  const crapResult = await runHalf({
-    only,
-    half: 'crap',
-    run: () => runGateSafely(runCrap, args, 'CRAP', stderr),
-  });
-  return { miResult, crapResult };
 }
 
 function normalizeFlag(value) {
@@ -211,11 +155,10 @@ function foldCrapViolation(row, v, flag) {
 }
 
 /**
- * Merge MI and CRAP envelopes into per-file rows: `miDrop` (higher = worse),
- * `worstCrapDelta` (vs baseline, or vs ceiling for new methods), and
- * `newOverCeilingMethods` (new methods with cyclomatic above the flag).
+ * Fold the CRAP envelope into per-file rows: `worstCrapDelta` (vs baseline, or
+ * vs ceiling for new methods) and `newOverCeilingMethods` (new methods with
+ * cyclomatic above the flag).
  *
- * @param {{ violations?: Array<{ file: string, drop?: number }> } | null} miEnvelope
  * @param {{ violations?: Array<{
  *   file: string,
  *   crap: number,
@@ -228,43 +171,26 @@ function foldCrapViolation(row, v, flag) {
  * @returns {{
  *   rows: Array<{
  *     file: string,
- *     miDrop: number,
  *     worstCrapDelta: number,
  *     newOverCeilingMethods: number,
  *   }>,
- *   totals: { miRegressions: number, crapViolations: number },
+ *   totals: { crapViolations: number },
  *   cyclomaticFlag: number,
  * }}
  */
-export function mergeEnvelopes(
-  miEnvelope,
+export function foldEnvelope(
   crapEnvelope,
   { cyclomaticFlag = DEFAULT_CYCLOMATIC_FLAG } = {},
 ) {
   const flag = normalizeFlag(cyclomaticFlag);
-  /** @type {Map<string, { miDrop: number, worstCrapDelta: number, newOverCeilingMethods: number }>} */
+  /** @type {Map<string, { worstCrapDelta: number, newOverCeilingMethods: number }>} */
   const byFile = new Map();
-  const ensure = (file) => {
-    let row = byFile.get(file);
-    if (!row) {
-      row = { miDrop: 0, worstCrapDelta: 0, newOverCeilingMethods: 0 };
-      byFile.set(file, row);
+  for (const v of crapEnvelope?.violations ?? []) {
+    if (!v?.file) continue;
+    if (!byFile.has(v.file)) {
+      byFile.set(v.file, { worstCrapDelta: 0, newOverCeilingMethods: 0 });
     }
-    return row;
-  };
-
-  const miViolations = miEnvelope?.violations ?? [];
-  for (const v of miViolations) {
-    if (!v?.file) continue;
-    const row = ensure(v.file);
-    const drop = Number(v.drop ?? 0);
-    if (Number.isFinite(drop) && drop > row.miDrop) row.miDrop = drop;
-  }
-
-  const crapViolations = crapEnvelope?.violations ?? [];
-  for (const v of crapViolations) {
-    if (!v?.file) continue;
-    foldCrapViolation(ensure(v.file), v, flag);
+    foldCrapViolation(byFile.get(v.file), v, flag);
   }
 
   const rows = Array.from(byFile.entries())
@@ -274,13 +200,12 @@ export function mergeEnvelopes(
   return {
     rows,
     totals: {
-      miRegressions: miEnvelope?.summary?.regressions ?? 0,
       crapViolations:
         (crapEnvelope?.summary?.regressions ?? 0) +
         (crapEnvelope?.summary?.newViolations ?? 0),
     },
     cyclomaticFlag: flag,
-    // Advisories ride the merge but never the exit code.
+    // Advisories ride along but never the exit code.
     advisories: advisoriesOf(crapEnvelope),
   };
 }
@@ -321,15 +246,12 @@ export function renderAdvisories(advisories) {
  * Gate diagnostics (emitted instead of verdicts when none would be
  * meaningful). Surfaced verbatim: the gate exits 0, so silence reads as clean.
  *
- * @param {Array<{ envelope: { diagnostics?: Array<{name: string, message: string}> } | null }>} results
+ * @param {{ diagnostics?: Array<{name: string, message: string}> } | null | undefined} envelope
  */
-export function renderDiagnostics(results) {
-  const lines = [];
-  for (const { envelope } of results ?? []) {
-    for (const d of envelope?.diagnostics ?? []) {
-      lines.push(`[${d.name}] ${d.message}`);
-    }
-  }
+export function renderDiagnostics(envelope) {
+  const lines = (envelope?.diagnostics ?? []).map(
+    (d) => `[${d.name}] ${d.message}`,
+  );
   return lines.length === 0 ? null : lines.join('\n');
 }
 
@@ -337,12 +259,11 @@ export function renderDiagnostics(results) {
  * 1 on any gate failure or violation (a gate failure counts even with no rows);
  * advisories never affect it.
  *
- * @param {{ rows: Array<unknown>, totals: { miRegressions: number, crapViolations: number } }} merged
+ * @param {{ rows: Array<unknown>, totals: { crapViolations: number } }} merged
  */
-export function computeExitCode(merged, miExit, crapExit) {
-  if (miExit !== 0 || crapExit !== 0) return 1;
+export function computeExitCode(merged, crapExit) {
+  if (crapExit !== 0) return 1;
   if (merged.rows.length > 0) return 1;
-  if (merged.totals.miRegressions > 0) return 1;
   if (merged.totals.crapViolations > 0) return 1;
   return 0;
 }
@@ -350,24 +271,23 @@ export function computeExitCode(merged, miExit, crapExit) {
 /**
  * Placeholder row on a clean diff keeps the "no drift" signal visible.
  *
- * @param {Array<{ file: string, miDrop: number, worstCrapDelta: number, newOverCeilingMethods: number }>} rows
+ * @param {Array<{ file: string, worstCrapDelta: number, newOverCeilingMethods: number }>} rows
  */
 function tableBodyLines(rows) {
-  if (rows.length === 0) return ['| _(no per-file regressions)_ | — | — | — |'];
+  if (rows.length === 0) return ['| _(no per-file regressions)_ | — | — |'];
   return rows.map(
     (row) =>
-      `| ${row.file} | -${row.miDrop.toFixed(2)} | +${row.worstCrapDelta.toFixed(2)} | ${row.newOverCeilingMethods} |`,
+      `| ${row.file} | +${row.worstCrapDelta.toFixed(2)} | ${row.newOverCeilingMethods} |`,
   );
 }
 
 /**
- * @param {{ rows: Array<{ file: string, miDrop: number, worstCrapDelta: number, newOverCeilingMethods: number }>, totals: { miRegressions: number, crapViolations: number }, cyclomaticFlag?: number }} merged
+ * @param {{ rows: Array<{ file: string, worstCrapDelta: number, newOverCeilingMethods: number }>, totals: { crapViolations: number }, cyclomaticFlag?: number }} merged
  */
 export function renderTable(merged) {
   const flag = normalizeFlag(merged?.cyclomaticFlag);
   const header = [
     'file',
-    'MI delta',
     'worst CRAP delta',
     `new-method count over c=${flag}`,
   ];
@@ -376,7 +296,7 @@ export function renderTable(merged) {
     `| ${header.map(() => '---').join(' | ')} |`,
     ...tableBodyLines(merged.rows),
     '',
-    `Totals: MI regressions=${merged.totals.miRegressions} · CRAP violations=${merged.totals.crapViolations}`,
+    `Totals: CRAP violations=${merged.totals.crapViolations}`,
   ].join('\n');
 }
 
@@ -385,14 +305,13 @@ export function renderTable(merged) {
  *
  * @param {(args: object) => Promise<{exitCode: number, envelope: object|null}>} runner
  * @param {{cwd: string, staged: boolean, changedSinceRef: string|null, coverageArtifact: string|null}} args
- * @param {'MI'|'CRAP'} label
  * @param {{ write: (s: string) => void }} stderr
  * @returns {Promise<{exitCode: number, envelope: object|null}>}
  */
-function runGateSafely(runner, args, label, stderr) {
+function runGateSafely(runner, args, stderr) {
   return runner(args).catch((err) => {
     stderr.write(
-      `[quality:preview] ${label} runner failed: ${err?.message ?? err}\n`,
+      `[quality:preview] CRAP runner failed: ${err?.message ?? err}\n`,
     );
     return { exitCode: 1, envelope: null };
   });
@@ -424,9 +343,8 @@ function stagedScopeLine({ staged, ref, cwd }) {
  *   staged: boolean,
  *   ref: string|null,
  *   cwd: string,
- *   miResult: {exitCode: number, envelope: object|null},
  *   crapResult: {exitCode: number, envelope: object|null},
- *   merged: ReturnType<typeof mergeEnvelopes>,
+ *   merged: ReturnType<typeof foldEnvelope>,
  *   stdout: { write: (s: string) => void },
  *   stderr: { write: (s: string) => void },
  * }} args
@@ -438,13 +356,11 @@ function emitReport({
   staged,
   ref,
   cwd,
-  miResult,
   crapResult,
   merged,
   stdout,
   stderr,
 }) {
-  const miExit = miResult.exitCode;
   const crapExit = crapResult.exitCode;
   if (json) {
     stdout.write(
@@ -452,9 +368,8 @@ function emitReport({
         {
           ref: staged ? null : ref,
           staged,
-          ...onlyField(only),
+          ...(only ? { only } : {}),
           ...coverageArtifactField(artifact),
-          mi: { exit: miExit, envelope: miResult.envelope },
           crap: { exit: crapExit, envelope: crapResult.envelope },
           merged,
         },
@@ -465,18 +380,15 @@ function emitReport({
     return;
   }
   stdout.write('\n--- quality:preview ---\n');
-  stdout.write(halfLine(only));
   stdout.write(
     withArtifactLine(stagedScopeLine({ staged, ref, cwd }), artifact),
   );
   stdout.write(`${renderTable(merged)}\n`);
   writeAdvisories(merged.advisories, stdout);
-  const diagnostics = renderDiagnostics([miResult, crapResult]);
+  const diagnostics = renderDiagnostics(crapResult.envelope);
   if (diagnostics) stdout.write(`\n${diagnostics}\n`);
-  if (miExit !== 0 || crapExit !== 0) {
-    stderr.write(
-      `\n[quality:preview] gate exits: mi=${miExit} crap=${crapExit}\n`,
-    );
+  if (crapExit !== 0) {
+    stderr.write(`\n[quality:preview] gate exit: crap=${crapExit}\n`);
   }
 }
 
@@ -486,17 +398,15 @@ function emitReport({
  *   cwd?: string,
  *   stdout?: { write: (s: string) => void },
  *   stderr?: { write: (s: string) => void },
- *   runMi?: typeof runMaintainabilityPreview,
  *   runCrap?: typeof runCrapPreview,
  * }} [opts]
- * @returns {Promise<{ exitCode: number, merged: ReturnType<typeof mergeEnvelopes> }>}
+ * @returns {Promise<{ exitCode: number, merged: ReturnType<typeof foldEnvelope> }>}
  */
 export async function runCli({
   argv = process.argv.slice(2),
   cwd = process.cwd(),
   stdout = process.stdout,
   stderr = process.stderr,
-  runMi = runMaintainabilityPreview,
   runCrap = runCrapPreview,
 } = {}) {
   const json = parseJsonFlag(argv);
@@ -507,20 +417,15 @@ export async function runCli({
   const refusal = usageError({ only, artifact });
   if (refusal) {
     stderr.write(`[quality:preview] ${refusal}\n`);
-    return { exitCode: 2, merged: mergeEnvelopes(null, null) };
+    return { exitCode: 2, merged: foldEnvelope(null) };
   }
 
-  const { miResult, crapResult } = await runHalves({
-    only,
-    args: gateArgs({ argv, cwd, staged, ref, artifact }),
-    runMi,
+  const crapResult = await runGateSafely(
     runCrap,
+    gateArgs({ argv, cwd, staged, ref, artifact }),
     stderr,
-  });
-
-  const merged = mergeEnvelopes(miResult.envelope, crapResult.envelope, {
-    cyclomaticFlag: DEFAULT_CYCLOMATIC_FLAG,
-  });
+  );
+  const merged = foldEnvelope(crapResult.envelope);
 
   emitReport({
     json,
@@ -529,7 +434,6 @@ export async function runCli({
     staged,
     ref,
     cwd,
-    miResult,
     crapResult,
     merged,
     stdout,
@@ -537,7 +441,7 @@ export async function runCli({
   });
 
   return {
-    exitCode: computeExitCode(merged, miResult.exitCode, crapResult.exitCode),
+    exitCode: computeExitCode(merged, crapResult.exitCode),
     merged,
   };
 }

@@ -37,7 +37,7 @@ const WORKFLOW_PATH = path.join(
 
 const source = readFileSync(WORKFLOW_PATH, 'utf8');
 const workflow = load(source);
-const job = workflow.jobs['maintainability-drift'];
+const job = workflow.jobs['duplication-drift'];
 /** The step that runs the CLI, found by the command rather than by name. */
 const driftStep = job.steps.find((s) =>
   String(s.run ?? '').includes('check-baseline-drift.js'),
@@ -47,7 +47,7 @@ describe('baseline-drift.yml — the only full-scope re-score', () => {
   it('runs the drift CLI', () => {
     assert.ok(
       driftStep,
-      'no step in the `maintainability-drift` job invokes check-baseline-drift.js',
+      'no step in the `duplication-drift` job invokes check-baseline-drift.js',
     );
   });
 
@@ -82,18 +82,20 @@ describe('baseline-drift.yml — the only full-scope re-score', () => {
     );
   });
 
-  it('re-scores duplication too, feeding the same tracking issue', () => {
+  it('re-scores duplication only, and its verdict drives the tracking issue', () => {
     assert.match(
       driftStep.run,
       /--gate duplication --require-scored/,
       'the duplication baseline has no other automated full-scope writer; ' +
         'without this run it drifts silently between hand refreshes',
     );
-    assert.match(driftStep.run, /--gate maintainability --require-scored/);
+    assert.deepEqual(driftStep.run.match(/--gate \S+/g), [
+      '--gate duplication',
+    ]);
     assert.match(
       driftStep.run,
       /code=\$code" >> "\$GITHUB_OUTPUT"/,
-      'both runs must fold into the one `code` output the issue steps read',
+      'the run must set the `code` output the issue steps read',
     );
     const issueStep = job.steps.find((s) =>
       /meta::baseline-drift/.test(String(s.run ?? '')),

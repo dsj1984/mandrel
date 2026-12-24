@@ -198,9 +198,9 @@ npm run test:coverage  # tests with the coverage gate
 A few things to know:
 
 - **Quality gates are blocking at four sites** — pre-commit (staged files),
-  pre-push (diff vs `origin/main`), Story close, and CI — using the CRAP and
-  maintainability thresholds in `delivery.quality.*`. A green `lint`/`test` run
-  does not predict them.
+  pre-push (diff vs `origin/main`), Story close, and CI — with
+  the thresholds in `delivery.quality.*`: CRAP at all four, the other baselines
+  at close and CI. A green `lint`/`test` run does not predict them.
 - **Install scripts are off** — the committed [`.npmrc`](.npmrc) sets
   `ignore-scripts=true` as supply-chain defense. Use
   `npm install --ignore-scripts=false` for a one-off exception.

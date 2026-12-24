@@ -202,6 +202,7 @@
     },
     ".agents/scripts/check-cyclomatic.js": {
       "parseArgv": 1,
+      "refuseEmptyScope": 2,
       "renderJsonReport": 1,
       "runCli": 5,
       "warnAboutBaseline": 4,
@@ -1720,8 +1721,7 @@
       "kindRefreshEnvVar": 3,
       "readNonNegativeEnv": 5,
       "resolveCrapEnvOverrides": 5,
-      "resolveKindRefreshOverrides": 4,
-      "resolveMaintainabilityEnvOverrides": 8
+      "resolveKindRefreshOverrides": 4
     },
     ".agents/scripts/lib/baselines/envelope.js": {
       "<anon BASELINE_KIND_SCHEMA_FILES.map(file)#0>": 1,
@@ -1944,19 +1944,6 @@
       "makeBaselineKind/worsening": 3,
       "priorStillHolds": 2
     },
-    ".agents/scripts/lib/baselines/kinds/maintainability.js": {
-      "<anon aggregate/map(r)#0>": 1,
-      "<anon aggregate/sort(a,b)#0>": 1,
-      "<anon buildMaintainabilityReport/map(r)#0>": 1,
-      "<anon filterExcludedRows/rows.filter(row)#0>": 2,
-      "<anon loadMaintainabilityBaseline/readFromTree(baselinePath,p)#0>": 1,
-      "<anon when(b)#0>": 1,
-      "aggregate": 3,
-      "buildMaintainabilityReport": 3,
-      "filterExcludedRows": 2,
-      "loadMaintainabilityBaseline": 12.2247314453125,
-      "projectRow": 1
-    },
     ".agents/scripts/lib/baselines/kinds/mutation.js": {
       "<anon when(b)#0>": 1,
       "aggregate": 1,
@@ -1966,10 +1953,6 @@
       "projectRow": 1,
       "sumOf": 1,
       "weightedScore": 2
-    },
-    ".agents/scripts/lib/baselines/maintainability-baseline-io.js": {
-      "getBaseline": 5,
-      "projectMaintainabilityEnvelopeToFlat": 9
     },
     ".agents/scripts/lib/baselines/merge-envelopes.js": {
       "<anon mergeBaselineTheirsWins/conflicts.filter(c)#0>": 1,
@@ -2017,17 +2000,10 @@
       "isAbsolute": 4
     },
     ".agents/scripts/lib/baselines/preview-gates.js": {
-      "<anon applyDiffScopeMi/files.filter(abs)#0>": 1.003641329085116,
-      "<anon applyDiffScopeMi/filter(file)#0>": 1.003641329085116,
-      "<anon compareScores/within(delta)#0>": 1,
       "aheadSkip": 2,
-      "applyDiffScopeMi": 2.116522530723714,
-      "compareScores": 4.113791533909877,
       "crapPreviewSkip": 2,
       "emptyCrapEnvelope": 1,
-      "resolvePreviewTolerance": 3,
-      "runCrapPreview": 4,
-      "runMaintainabilityPreview": 6.074217881292261
+      "runCrapPreview": 4
     },
     ".agents/scripts/lib/baselines/reader.js": {
       "<anon shapeEnvelope/decoded.rows.map(row)#0>": 1,
@@ -2062,10 +2038,6 @@
       "<anon buildDefaultCrapScorer/(files,opts)#0/filter(r)#0>": 2,
       "<anon buildDefaultCrapScorer/(files,opts)#0>": 5,
       "<anon buildDefaultDuplicationScorer/(_files,opts)#0>": 1,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0/map(p,mi)#0>": 2,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0/targetAbsDirs.some(root)#0>": 2,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0/targetDirs.map(dir)#0>": 2,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0>": 4,
       "<anon bundle-size()#0/()#0>": 1,
       "<anon bundle-size()#0>": 1,
       "<anon canonicalizeRows/rows.map(row)#0>": 1,
@@ -2074,7 +2046,6 @@
       "<anon defaultGitDiff/filter(line)#0>": 1,
       "<anon defaultGitDiff/map(line)#0>": 1,
       "<anon duplicationFileFilter/(p)#0>": 2,
-      "<anon maintainability()#0>": 1,
       "<anon partnersOf/rows.map(row)#0>": 1,
       "<anon refreshBaseline/quality()#0>": 1,
       "<anon resolveScope/scopeFiles.map(p)#0>": 1,
@@ -2088,7 +2059,6 @@
       "buildDefaultCoverageScorer": 1,
       "buildDefaultCrapScorer": 3,
       "buildDefaultDuplicationScorer": 3,
-      "buildDefaultMaintainabilityScorer": 3,
       "canonicalizeRows": 2,
       "defaultExtrasContext": 2.032,
       "defaultGitDiff": 1,
@@ -2126,15 +2096,12 @@
       "<anon buildCoverageSeatScorer/(files)#0>": 3,
       "<anon checkSeatResolution/map(w)#0>": 1,
       "<anon coverage(row)#0>": 1,
-      "<anon coverageRow(relPath,s)#0>": 1,
       "<anon crap(row)#0>": 1,
       "<anon isCaptureFresh/CAPTURE_SCOPES.some(requireScope)#0>": 1,
-      "<anon maintainability(row)#0>": 1,
       "<anon measuredRows/inScope.filter(file)#0>": 1,
       "<anon measuredRows/inScope.filter(file)#1>": 1,
       "<anon measuredRows/measured.map(file)#0>": 1,
       "<anon mergeBaseGitDiff/filter(line)#0>": 1,
-      "<anon runSeatMissing/(files)#0>": 1,
       "<anon seatScoped/map(row)#0>": 1,
       "<anon selectMissingRows/filter(row)#0>": 1,
       "assertCrapPriorCurrent": 4,
@@ -2149,7 +2116,6 @@
       "runSeatMissing": 3,
       "seatCoverageBaseline": 1,
       "seatKeyFor": 2,
-      "seatMaintainabilityBaseline": 1,
       "seatMissingBaseline": 2,
       "seatScoped": 3,
       "selectMissingRows": 1,
@@ -2767,7 +2733,6 @@
       "<anon buildBaselinesGateEntries/entry(name,gateKinds)#0>": 3,
       "<anon buildBaselinesGateEntries/kinds.filter(k)#0>": 1,
       "<anon buildBaselinesGateEntries/kinds.filter(k)#1>": 1,
-      "<anon buildQualityPreviewGateEntries/entry(half,only)#0>": 1,
       "<anon coverageReaderFlag/gateKinds.some(k)#0>": 1,
       "<anon enabledBaselineKinds/KNOWN_KINDS.filter(kind)#0>": 3,
       "<anon probeBaselinesGate/enabled.filter(kind)#0>": 2,
@@ -3230,7 +3195,6 @@
       "unknownKey": 1
     },
     ".agents/scripts/lib/config/baselines.js": {
-      "<anon getBaselines/merge(key)#0>": 1,
       "getBaselines": 1
     },
     ".agents/scripts/lib/config/ci.js": {
@@ -3364,7 +3328,6 @@
       "resolveGateDefaults": 3,
       "resolveIncrementalCoverage": 5,
       "resolveMaintainabilityCrap": 4,
-      "resolveMaintainabilityQuality": 5,
       "resolveQuality": 5,
       "resolveRatchets": 2,
       "resolveResolutionRate": 5.2,
@@ -3876,6 +3839,7 @@
       "breachRowFor": 5,
       "buildCyclomaticEnvelope": 1,
       "diffCyclomaticRows": 6,
+      "emptyScopeFinding": 4,
       "renderCyclomaticDiff": 2,
       "resolveCyclomaticPolicy": 3,
       "scanCyclomatic": 5
@@ -4811,17 +4775,21 @@
       "cachedGitFetch": 4
     },
     ".agents/scripts/lib/git/sync-from-base.js": {
+      "<anon baselinesDeletedByBase/baselines.filter(f)#0>": 1,
+      "<anon baselinesDeletedByBase/files.filter(f)#0>": 1,
       "<anon diffPaths/filter(s)#0>": 1,
       "<anon diffPaths/map(s)#0>": 1,
       "<anon probeOrRegisterDriver/probe()#0/runGit(args)#0>": 1,
       "<anon probeOrRegisterDriver/probe()#0>": 1,
-      "<anon resolveBaselineOnlyConflict/conflictFiles.every(f)#0>": 1,
+      "<anon resolveBaselineOnlyConflict/conflictFiles.filter(f)#0>": 1,
+      "<anon resolveBaselineOnlyConflict/surviving.every(f)#0>": 2,
       "<anon resolveBaselinesToBase/steps.every(args)#0>": 1,
       "<anon resolveBaselinesToBase/wholeFile.map(file)#0>": 1,
       "<anon syncBranchFromBase/failureOf(res)#0>": 2,
       "<anon syncBranchFromBase/retryTransient()#0>": 1,
       "<anon unmergedPaths/filter(s)#0>": 1,
       "<anon unmergedPaths/map(s)#0>": 1,
+      "baselinesDeletedByBase": 3,
       "defaultRegisterMergeDriver": 1,
       "diffPaths": 3,
       "failedMergeResult": 2,
@@ -4915,35 +4883,15 @@
       "<anon calculateReport/map(m)#0>": 2,
       "<anon calculateReport/methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
-      "calculateForFile": 1,
       "calculateReport": 3,
       "calculateReportForFile": 3.007774538386783,
-      "classifyReport": 10,
-      "compilerMissing": 1,
-      "scoreFile": 2.014565316340464,
-      "scorePrepared": 3,
-      "scoreSource": 2,
-      "unscorable": 1
-    },
-    ".agents/scripts/lib/maintainability-unscorable.js": {
-      "<anon reportUnscorable/filter(entry)#0>": 1,
-      "isScored": 2,
-      "reportUnscorable": 2
+      "classifyReport": 10
     },
     ".agents/scripts/lib/maintainability-utils.js": {
-      "<anon assertCompilersResolved/map(entry)#0>": 1,
-      "<anon assertCompilersResolved/perFile.filter(entry)#0>": 1,
-      "<anon calculateAll/indexed.map(abs,relPath)#0>": 1.0103861758076633,
-      "<anon calculateAll/indexed.map(e)#0>": 1.0103861758076633,
-      "<anon calculateAll/paths.map(p)#0>": 1.0103861758076633,
-      "<anon calculateAll/perFile.sort(a,b)#0>": 3.0934755822689706,
-      "<anon calculateAll/results.map(r,i)#0>": 5.2596543951915855,
       "<anon ignoreMatcherEntry/ignoreGlobs.filter(g)#0>": 1,
       "<anon ignoreMatcherEntry/map(g)#0>": 1,
       "<anon memoisedIgnoreVerdict/entry.matchers.some(isMatch)#0>": 1,
       "<anon scanDirectory/filter(abs,dirent)#0>": 3,
-      "assertCompilersResolved": 2,
-      "calculateAll": 3.0934755822689706,
       "canonicalRelPath": 2,
       "ignoreMatcherEntry": 2,
       "isIgnoredByGlobs": 3,
@@ -8173,6 +8121,7 @@
       "<anon runPreGateSteps/run()#1/describe(w)#0>": 1,
       "<anon runPreGateSteps/run()#1>": 1,
       "<anon runPreGateSteps/run()#2/describe(w)#0>": 1,
+      "<anon runPreGateSteps/run()#2/run(args)#0>": 1,
       "<anon runPreGateSteps/run()#2>": 1,
       "<anon runPreGateSteps/run()#3/describe(w)#0>": 1,
       "<anon runPreGateSteps/run()#3/run(args)#0>": 1,
@@ -8382,29 +8331,6 @@
     ".agents/scripts/lib/orchestration/story-body-gate.js": {
       "assertStoryBodiesParse": 3,
       "parseStoryBodyOrThrow": 3
-    },
-    ".agents/scripts/lib/orchestration/story-close/baseline-upward-writeback.js": {
-      "<anon buildCommitBody/map(row)#0>": 1,
-      "<anon persist/improved.map(row)#0>": 1,
-      "<anon persist/scorer()#0>": 1,
-      "<anon runBaselineUpwardWriteback/git(args,opts)#0>": 1,
-      "<anon selectImprovedRows/filter(row)#0>": 1,
-      "<anon selectImprovedRows/scoredRows.map(row)#0>": 1,
-      "buildCommitBody": 1,
-      "buildCommitSubject": 1,
-      "commitBaseline": 1,
-      "defaultLoadBaselineRows": 2,
-      "defaultResolveWritePath": 1,
-      "isDirty": 1,
-      "persist": 2,
-      "precheck": 5,
-      "projectRows": 2.0185185185185186,
-      "resolveGate": 1.0233236151603498,
-      "resolveScopeBase": 1,
-      "resolveTolerance": 3,
-      "runBaselineUpwardWriteback": 11,
-      "selectImprovedRows": 5,
-      "skip": 1
     },
     ".agents/scripts/lib/orchestration/story-close/commit-body.js": {
       "<anon boundBody/flatMap(line)#0>": 4,
@@ -8867,17 +8793,18 @@
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
-      "<anon commitSeatedRows/paths.every(p)#0>": 1,
-      "commitSeatedRows": 6,
-      "runSeats": 4,
-      "seatAndCommit": 6
+      "<anon commitWrittenRows/paths.every(p)#0>": 1,
+      "commitRowsOf": 4,
+      "commitWrittenRows": 6,
+      "runSeats": 4
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-static.js": {
+      "<anon stepSeatStatic/commitRowsOf()#0>": 1,
       "pruneCrapRows": 3,
-      "staticSeatKinds": 2,
       "stepSeatStatic": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat.js": {
+      "<anon stepSeat/commitRowsOf()#0>": 1,
       "isCoverageGateEnabled": 3,
       "seatKinds": 3,
       "seatsCoverage": 2,
@@ -10171,10 +10098,6 @@
       "okReply": 1,
       "reportFromSource": 2
     },
-    ".agents/scripts/lib/workers/maintainability-worker.js": {
-      "<anon serveWorkerMessages(msg)#0>": 1,
-      "handleMaintainabilityWorkerMessage": 7
-    },
     ".agents/scripts/lib/workers/serve-worker-messages.js": {
       "<anon serveWorkerMessages/port.on:message(msg)#0>": 2,
       "deliver": 2,
@@ -10793,27 +10716,22 @@
       "runSweep": 4
     },
     ".agents/scripts/quality-preview.js": {
-      "<anon mergeEnvelopes/ensure(file)#0>": 2,
-      "<anon mergeEnvelopes/map(file,agg)#0>": 1,
-      "<anon mergeEnvelopes/sort(a,b)#0>": 1,
+      "<anon foldEnvelope/map(file,agg)#0>": 1,
+      "<anon foldEnvelope/sort(a,b)#0>": 1,
       "<anon renderAdvisories/list.map(a)#0>": 1,
+      "<anon renderDiagnostics/map(d)#0>": 1,
       "<anon renderTable/header.map()#0>": 1,
       "<anon runAsCli()#0>": 1,
       "<anon runGateSafely/catch(err)#0>": 1.125,
-      "<anon runHalves/run()#0>": 1,
-      "<anon runHalves/run()#1>": 1,
       "<anon tableBodyLines/rows.map(row)#0>": 1,
       "advisoriesOf": 2,
       "computeExitCode": 6,
       "coverageArtifactField": 2,
       "emitReport": 6,
       "foldCrapViolation": 7,
+      "foldEnvelope": 3,
       "gateArgs": 1,
-      "halfLine": 2,
-      "isUnknownHalf": 2,
-      "mergeEnvelopes": 5,
       "normalizeFlag": 2,
-      "onlyField": 2,
       "parseChangedSinceArg": 5,
       "parseCoverageArtifactArg": 4,
       "parseCrapFloorFlag": 1,
@@ -10826,8 +10744,6 @@
       "resolveRef": 2,
       "runCli": 2,
       "runGateSafely": 1.125,
-      "runHalf": 3,
-      "runHalves": 1,
       "stagedScopeLine": 3,
       "tableBodyLines": 2,
       "usageError": 5,
@@ -11135,12 +11051,6 @@
       "resolveAbsBaselinePath": 2,
       "resolveDuplicationGate": 1,
       "resolveScopeSelection": 3.576
-    },
-    ".agents/scripts/update-maintainability-baseline.js": {
-      "<anon onError(err)#0>": 1,
-      "main": 8.77025462962963,
-      "parseFullScopeFlag": 1,
-      "seat": 2
     },
     ".agents/scripts/update-ticket-state.js": {
       "<anon runAsCli()#0>": 1,
@@ -11930,6 +11840,25 @@
     "lib/migrations/steps/2.97.0-retire-quality-navigability.js": {
       "<anon map(key)#0>": 1,
       "reportLines": 6
+    },
+    "lib/migrations/steps/retire-maintainability-gate.js": {
+      "<anon baselineFiles/blocks.map(block)#0>": 1,
+      "<anon baselineFiles/filter(p)#0>": 2,
+      "<anon baselineFiles/filter(rel)#0>": 3,
+      "<anon dirList(dirs)#0>": 2,
+      "<anon fsOf(ctx)#0>": 1,
+      "<anon gatesOf(config)#0>": 1,
+      "<anon readConfigs/AGENTRC_FILENAMES.map(name)#0>": 1,
+      "<anon retiredBlocks/configs.map(c)#0>": 1,
+      "<anon rootOf(ctx)#0>": 1,
+      "<anon scriptLines/filter(cmd)#0/REMOVED_COMMANDS.some(re)#0>": 1,
+      "<anon scriptLines/filter(cmd)#0>": 1,
+      "<anon scriptLines/map(name,cmd)#0>": 1,
+      "baselineFiles": 1,
+      "readConfigs": 1,
+      "retiredBlocks": 1,
+      "scopeLine": 4,
+      "scriptLines": 1
     },
     "lib/migrations/steps/strip-removed-agentrc-keys.js": {
       "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,

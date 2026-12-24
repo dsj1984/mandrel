@@ -111,7 +111,6 @@ function seed({ withCompilerless = false } = {}) {
         quality: {
           gates: {
             crap: { enabled: true, targetDirs },
-            maintainability: { enabled: true, targetDirs },
           },
         },
       },
@@ -177,61 +176,45 @@ describe('TypeScript installed only in a nested package (no NODE_PATH)', () => {
     assert.equal(baseline.tsTranspilerVersion, REAL_TS_VERSION);
     assert.notEqual(baseline.tsTranspilerVersion, '0.0.0');
   });
-
-  it('the maintainability refresh scores the nested sources', () => {
-    seed();
-    const res = run([
-      path.join(SCRIPTS, 'update-maintainability-baseline.js'),
-      '--full-scope',
-    ]);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
-    const row = readBaseline('maintainability').rows.find(
-      (r) => r.path === 'packages/web/src/a.ts',
-    );
-    assert.ok(row, 'a.ts has a maintainability row');
-    assert.ok(row.mi > 0, `real score, got ${row.mi}`);
-  });
 });
 
 describe('a package with no resolvable compiler fails loud', () => {
-  for (const [kind, script] of [
-    ['crap', 'update-crap-baseline.js'],
-    ['maintainability', 'update-maintainability-baseline.js'],
-  ]) {
-    it(`the ${kind} refresh exits non-zero naming the package and leaves the baseline byte-identical`, () => {
-      seed({ withCompilerless: true });
-      const committed = '{"sentinel":"committed bytes"}\n';
-      fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
-      const baselinePath = path.join(root, 'baselines', `${kind}.json`);
-      fs.writeFileSync(baselinePath, committed);
+  it('the crap refresh exits non-zero naming the package and leaves the baseline byte-identical', () => {
+    seed({ withCompilerless: true });
+    const committed = '{"sentinel":"committed bytes"}\n';
+    fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
+    const baselinePath = path.join(root, 'baselines', 'crap.json');
+    fs.writeFileSync(baselinePath, committed);
 
-      const res = run([path.join(SCRIPTS, script), '--full-scope']);
-      const output = `${res.stdout}${res.stderr}`;
-      assert.notEqual(res.status, 0, output);
-      assert.match(output, /1 package\(s\): packages\/api\./);
-      assert.match(output, /npm install --save-dev typescript/);
-      assert.doesNotMatch(output, /\n\s+at /, 'no stack trace');
-      assert.equal(fs.readFileSync(baselinePath, 'utf8'), committed);
-    });
-  }
+    const res = run([
+      path.join(SCRIPTS, 'update-crap-baseline.js'),
+      '--full-scope',
+    ]);
+    const output = `${res.stdout}${res.stderr}`;
+    assert.notEqual(res.status, 0, output);
+    assert.match(output, /1 package\(s\): packages\/api\./);
+    assert.match(output, /npm install --save-dev typescript/);
+    assert.doesNotMatch(output, /\n\s+at /, 'no stack trace');
+    assert.equal(fs.readFileSync(baselinePath, 'utf8'), committed);
+  });
 
   it('a miss in one package never stops resolution in another', () => {
     const [webFile, apiFile] = seed({ withCompilerless: true });
     const probe = path.join(root, 'probe.mjs');
     fs.writeFileSync(
       probe,
-      `import { transpileIfNeeded, isCompilerMissing } from ${JSON.stringify(
+      `import { transpileIfNeeded } from ${JSON.stringify(
         pathToFileURL(path.join(SCRIPTS, 'lib', 'transpile.js')).href,
       )};
 const src = 'const x: number = 1;';
 const out = [${JSON.stringify(apiFile)}, ${JSON.stringify(webFile)}, ${JSON.stringify(apiFile)}]
-  .map((f) => { const r = transpileIfNeeded(f, src); return isCompilerMissing(r) ? 'missing' : typeof r; });
+  .map((f) => typeof transpileIfNeeded(f, src));
 process.stdout.write(JSON.stringify(out));
 `,
     );
     const res = run([probe]);
     assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(JSON.parse(res.stdout), ['missing', 'string', 'missing']);
+    assert.deepEqual(JSON.parse(res.stdout), ['object', 'string', 'object']);
   });
 
   it('report callers fall back to a parse error with one diagnostic, never the sentinel', () => {

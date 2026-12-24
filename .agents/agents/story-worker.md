@@ -126,8 +126,8 @@ body, and you never edit a PR. A test you skip, delete or strip carries a
 ## The handoff — your whole tail is one command (MUST)
 
 `single-story-close.js` runs the canonical close-validation chain
-(**typecheck, lint, test, format, maintainability, coverage, crap**) and is
-the authoritative gate — do not pre-run it. Once the implementation is
+(**typecheck, lint, test, format, baselines, coverage, crap**) and is the
+authoritative gate — do not pre-run it. Once the implementation is
 committed, run:
 
 `node <main-repo>/.agents/scripts/story-handoff.js --story <storyId> --cwd <workCwd>`

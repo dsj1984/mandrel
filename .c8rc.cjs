@@ -47,7 +47,7 @@ module.exports = {
     // Orchestration-engine modules under .agents/scripts may
     // colocate tests in __tests__ directories too. They are caught by the
     // `.agents/scripts/**` include above, so exclude them here (and from the
-    // maintainability / crap / duplication ignoreGlobs in .agentrc.json) so
+    // crap / duplication ignoreGlobs in .agentrc.json) so
     // test code is never scored as instrumented production source.
     '.agents/scripts/**/__tests__/**',
 

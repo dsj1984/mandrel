@@ -8,18 +8,12 @@ import * as bundleSize from '../../../.agents/scripts/lib/baselines/kinds/bundle
 import * as coverage from '../../../.agents/scripts/lib/baselines/kinds/coverage.js';
 import * as crap from '../../../.agents/scripts/lib/baselines/kinds/crap.js';
 import * as duplication from '../../../.agents/scripts/lib/baselines/kinds/duplication.js';
-import * as maintainability from '../../../.agents/scripts/lib/baselines/kinds/maintainability.js';
 import * as mutation from '../../../.agents/scripts/lib/baselines/kinds/mutation.js';
 
 const KINDS = [
   { name: 'bundle-size', mod: bundleSize, sample: bundleSizeSample() },
   { name: 'coverage', mod: coverage, sample: coverageSample() },
   { name: 'crap', mod: crap, sample: crapSample() },
-  {
-    name: 'maintainability',
-    mod: maintainability,
-    sample: maintainabilitySample(),
-  },
   { name: 'mutation', mod: mutation, sample: mutationSample() },
   { name: 'duplication', mod: duplication, sample: duplicationSample() },
 ];
@@ -73,12 +67,6 @@ function crapSample() {
     base: {
       rows: [{ path: 'src/a.js', method: 'foo', startLine: 1, crap: 8 }],
     },
-  };
-}
-function maintainabilitySample() {
-  return {
-    head: { rows: [{ path: 'src/a.js', mi: 60 }] },
-    base: { rows: [{ path: 'src/a.js', mi: 80 }] },
   };
 }
 function mutationSample() {

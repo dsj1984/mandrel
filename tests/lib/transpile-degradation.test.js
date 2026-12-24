@@ -124,14 +124,10 @@ describe('transpile.js — TS-absent degradation (simulated)', () => {
   });
 
   it('a missing compiler maps to scan fields naming the owning package', async () => {
-    const { owningPackageDir, preparedFailureFields, prepareSourceForScoring } =
-      await import(pathToFileURL(TRANSPILE_PATH).href);
-    const abs = path.resolve(__dirname, '../../.agents/scripts/lib/x.ts');
-    assert.equal(
-      owningPackageDir(abs),
-      path.resolve(__dirname, '../../.agents/scripts'),
-      'nearest package.json ancestor',
+    const { preparedFailureFields, prepareSourceForScoring } = await import(
+      pathToFileURL(TRANSPILE_PATH).href
     );
+    const abs = path.resolve(__dirname, '../../.agents/scripts/lib/x.ts');
     assert.deepEqual(
       preparedFailureFields({ error: 'compiler-missing', packageDir: '/p' }),
       { compilerMissing: true, packageDir: '/p' },

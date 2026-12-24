@@ -516,7 +516,6 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
     },
   };
   const SCRIPTS = { 'test:coverage': 'c8 node --test' };
-  const MI = 'quality-preview-mi';
   const CRAP = 'quality-preview-crap';
   const find = (gates, name) => gates.find((g) => g.name === name);
   const gatesFor = (overrides = {}) =>
@@ -528,28 +527,7 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
       ...overrides,
     });
 
-  it('#5471 AC-1: the MI half sits in the parallel partition, ahead of coverage-capture', () => {
-    const gates = gatesFor();
-    const { independent, serial } = partitionGates(gates);
-    assert.ok(names(independent).includes(MI), names(independent).join(','));
-    assert.ok(!names(serial).includes(MI));
-    assert.ok(names(serial).includes('coverage-capture'));
-    const gate = find(gates, MI);
-    assert.deepEqual(
-      [gate.cmd, ...gate.args],
-      [
-        'node',
-        '.agents/scripts/quality-preview.js',
-        '--only',
-        'mi',
-        '--changed-since',
-        'origin/main',
-      ],
-    );
-    assert.match(gate.hint, /Maintainability preview failed/);
-  });
-
-  it('#5471 AC-2: the CRAP half stays serial, after coverage-capture and before the coverage-consuming baselines gate', () => {
+  it('#5471 AC-2: the CRAP preview is serial, after coverage-capture and before the coverage-consuming baselines gate', () => {
     const gates = gatesFor();
     const { serial } = partitionGates(gates);
     const order = names(serial);
@@ -559,23 +537,22 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
     const gate = find(gates, CRAP);
     assert.deepEqual(gate.args.slice(1, 3), ['--only', 'crap']);
     assert.match(gate.hint, /CRAP preview failed/);
-    assert.equal(find(gates, 'quality-preview'), undefined);
-  });
-
-  it('scopes both halves to the close run base branch', () => {
-    const gates = gatesFor({ baseBranch: 'develop' });
-    for (const name of [MI, CRAP]) {
-      assert.equal(find(gates, name).args.at(-1), 'origin/develop');
+    for (const retired of ['quality-preview', 'quality-preview-mi']) {
+      assert.equal(find(gates, retired), undefined);
     }
   });
 
-  it('both halves stay registered, unskipped, when the capture takes its incremental skip', () => {
+  it('scopes the preview to the close run base branch', () => {
+    const gates = gatesFor({ baseBranch: 'develop' });
+    assert.equal(find(gates, CRAP).args.at(-1), 'origin/develop');
+  });
+
+  it('the preview stays registered, unskipped, when the capture takes its incremental skip', () => {
     const gates = gatesFor({
       cwd: '/repo',
       getChangedFilesImpl: () => ['tests/a.test.js'],
     });
     assert.ok(find(gates, 'coverage-capture').skip);
-    assert.equal(find(gates, MI).skip, undefined);
     assert.equal(find(gates, CRAP).skip, undefined);
   });
 
@@ -604,24 +581,6 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
       ...(log ? { log } : {}),
     });
 
-  it('#5471 AC-1: an MI regression fails close in the parallel phase, before coverage-capture spawns', async () => {
-    const lines = [];
-    const calls = [];
-    const result = await runClose({
-      failing: MI,
-      calls,
-      log: (m) => lines.push(m),
-    });
-    assert.equal(result.ok, false);
-    assert.deepEqual(
-      result.failed.map((f) => [f.gate.name, f.outcome]),
-      [[MI, 'failed']],
-    );
-    assert.ok(!calls.includes('coverage-capture'), calls.join(','));
-    assert.ok(lines.some((l) => l.includes(`✖ ${MI} failed (exit 1)`)));
-    assert.ok(lines.some((l) => l.includes('hint: Maintainability preview')));
-  });
-
   it('#5471 AC-2: a CRAP regression still fails close, from the gate after coverage-capture', async () => {
     const calls = [];
     const result = await runClose({ failing: CRAP, calls });
@@ -636,16 +595,16 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
     );
   });
 
-  it('a pass records schema-valid evidence for both halves and a re-close at unchanged HEAD skips them', async () => {
+  it('a pass records schema-valid evidence and a re-close at unchanged HEAD skips the preview', async () => {
     const cwd = makeTempDir('story-5471-');
     try {
       const calls = [];
       assert.equal((await runClose({ cwd, calls })).ok, true);
-      assert.ok(calls.includes(MI) && calls.includes(CRAP));
+      assert.ok(calls.includes(CRAP));
       const again = [];
       const second = await runClose({ cwd, calls: again });
       assert.equal(second.ok, true);
-      assert.ok(!again.includes(MI) && !again.includes(CRAP), again.join(','));
+      assert.ok(!again.includes(CRAP), again.join(','));
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -668,7 +627,6 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
     });
     for (const gates of [crapOff, noScript]) {
       assert.ok(!names(gates).includes('coverage-capture'));
-      assert.equal(find(gates, MI), undefined);
       assert.equal(find(gates, CRAP), undefined);
     }
   });

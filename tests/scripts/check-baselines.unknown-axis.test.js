@@ -14,11 +14,11 @@ function writeJson(p, value) {
   writeFileSync(p, JSON.stringify(value, null, 2));
 }
 
-function maintainabilityEnvelope({ min }) {
+function coverageEnvelope() {
   return {
-    $schema: 'maintainability.schema.json',
-    kernelVersion: currentKernelVersion('maintainability'),
-    rows: [{ path: 'src/example.js', mi: min }],
+    $schema: 'coverage.schema.json',
+    kernelVersion: currentKernelVersion('coverage'),
+    rows: [{ path: 'src/example.js', lines: 85, branches: 85, functions: 85 }],
   };
 }
 
@@ -36,23 +36,19 @@ function setupRepoWithBadFloor() {
     delivery: {
       quality: {
         gates: {
-          maintainability: {
+          coverage: {
             enabled: true,
-            baselinePath: 'baselines/maintainability.json',
+            baselinePath: 'baselines/coverage.json',
             tolerance: { kind: 'absolute', value: 0.5 },
-            // The typo: configure the legacy `maintainability`
-            // axis against a rollup that exposes `min` / `p50` / `p95`.
-            floors: { '*': { maintainability: 70 } },
+            // The typo: a rollup that exposes `lines`, not `line`.
+            floors: { '*': { line: 70 } },
           },
         },
       },
     },
   };
   writeJson(path.join(root, '.agentrc.json'), agentrc);
-  writeJson(
-    path.join(root, 'baselines', 'maintainability.json'),
-    maintainabilityEnvelope({ min: 85 }),
-  );
+  writeJson(path.join(root, 'baselines', 'coverage.json'), coverageEnvelope());
   return root;
 }
 
@@ -68,18 +64,18 @@ describe('check-baselines — unknown floor axis (Story #2193 AC-6)', () => {
     await assert.rejects(
       () =>
         runCheckBaselines({
-          argv: ['--no-friction', '--gate', 'maintainability'],
+          argv: ['--no-friction', '--gate', 'coverage'],
           cwd: root,
         }),
       (err) => {
         assert.equal(err.code, 'EXIT_CONFIG');
         assert.equal(err.exitCode, 3, 'exit code is EXIT_CONFIG (3)');
-        assert.equal(err.kind, 'maintainability');
-        assert.equal(err.axis, 'maintainability');
+        assert.equal(err.kind, 'coverage');
+        assert.equal(err.axis, 'line');
         assert.equal(err.component, '*');
         assert.deepEqual(
           err.availableKeys,
-          ['min', 'p50', 'p95'],
+          ['branches', 'functions', 'lines'],
           'availableKeys lists the rollup axes the operator can choose from',
         );
         return true;
@@ -92,7 +88,7 @@ describe('check-baselines — unknown floor axis (Story #2193 AC-6)', () => {
     let captured;
     try {
       await runCheckBaselines({
-        argv: ['--no-friction', '--gate', 'maintainability'],
+        argv: ['--no-friction', '--gate', 'coverage'],
         cwd: root,
       });
     } catch (err) {
@@ -101,7 +97,7 @@ describe('check-baselines — unknown floor axis (Story #2193 AC-6)', () => {
     assert.ok(captured, 'runCheckBaselines threw');
     assert.match(
       captured.message,
-      /configured floor 'maintainability' not found/,
+      /configured floor 'line' not found/,
       'message names the offending floor axis',
     );
     assert.match(
@@ -111,22 +107,22 @@ describe('check-baselines — unknown floor axis (Story #2193 AC-6)', () => {
     );
     assert.match(
       captured.message,
-      /'min'/,
-      "message lists at least 'min' among available rollup keys",
+      /'lines'/,
+      "message lists at least 'lines' among available rollup keys",
     );
     assert.match(
       captured.message,
-      /'p50'/,
-      "message lists 'p50' among available rollup keys",
+      /'branches'/,
+      "message lists 'branches' among available rollup keys",
     );
     assert.match(
       captured.message,
-      /'p95'/,
-      "message lists 'p95' among available rollup keys",
+      /'functions'/,
+      "message lists 'functions' among available rollup keys",
     );
     assert.match(
       captured.message,
-      /did you mean 'min'\?/,
+      /did you mean 'lines'\?/,
       'message offers the closest match as a hint',
     );
   });
@@ -136,10 +132,10 @@ describe('check-baselines — assertFloorAxesExist (pure helper)', () => {
   it('returns silently when every floor axis is present in the aggregate', () => {
     assert.doesNotThrow(() =>
       assertFloorAxesExist(
-        'maintainability',
+        'coverage',
         '*',
-        { min: 85, p50: 90, p95: 95 },
-        { min: 70 },
+        { lines: 85, branches: 90, functions: 95 },
+        { lines: 70 },
       ),
     );
   });
@@ -148,18 +144,18 @@ describe('check-baselines — assertFloorAxesExist (pure helper)', () => {
     assert.throws(
       () =>
         assertFloorAxesExist(
-          'maintainability',
+          'coverage',
           '*',
-          { min: 85, p50: 90, p95: 95 },
-          { maintainability: 70 },
+          { lines: 85, branches: 90, functions: 95 },
+          { line: 70 },
         ),
       (err) => {
         assert.equal(err.code, 'EXIT_CONFIG');
         assert.equal(err.exitCode, 3);
-        assert.equal(err.kind, 'maintainability');
+        assert.equal(err.kind, 'coverage');
         assert.equal(err.component, '*');
-        assert.equal(err.axis, 'maintainability');
-        assert.deepEqual(err.availableKeys, ['min', 'p50', 'p95']);
+        assert.equal(err.axis, 'line');
+        assert.deepEqual(err.availableKeys, ['branches', 'functions', 'lines']);
         return true;
       },
     );
@@ -168,20 +164,20 @@ describe('check-baselines — assertFloorAxesExist (pure helper)', () => {
   it('skips non-numeric floor entries (they are inert in the comparator too)', () => {
     assert.doesNotThrow(() =>
       assertFloorAxesExist(
-        'maintainability',
+        'coverage',
         '*',
-        { min: 85 },
-        { stranger: 'not-a-number', min: 70 },
+        { lines: 85 },
+        { stranger: 'not-a-number', lines: 70 },
       ),
     );
   });
 
   it('is a no-op when the aggregate or floor is missing', () => {
     assert.doesNotThrow(() =>
-      assertFloorAxesExist('maintainability', '*', null, { min: 70 }),
+      assertFloorAxesExist('coverage', '*', null, { lines: 70 }),
     );
     assert.doesNotThrow(() =>
-      assertFloorAxesExist('maintainability', '*', { min: 85 }, null),
+      assertFloorAxesExist('coverage', '*', { lines: 85 }, null),
     );
   });
 });

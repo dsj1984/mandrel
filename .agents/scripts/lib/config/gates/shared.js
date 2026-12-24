@@ -31,7 +31,6 @@ const percent = (value) => Object.freeze({ kind: 'percent', value });
 export const GATE_TOLERANCE_DEFAULTS = Object.freeze({
   coverage: absolute(0),
   crap: absolute(0.05),
-  maintainability: absolute(0.5),
   mutation: percent(0),
   'bundle-size': percent(0),
   duplication: absolute(1),

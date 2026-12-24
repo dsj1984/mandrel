@@ -202,7 +202,6 @@ describe('quality-preview staged scope during a base-sync merge', () => {
       cwd: repo,
       stdout: { write: (s) => (out += s) },
       stderr: { write: () => {} },
-      runMi: async () => empty,
       runCrap: async () => empty,
     });
     assert.match(out, /merge in progress: scored against MERGE_HEAD, not HEAD/);
@@ -218,7 +217,6 @@ describe('quality-preview staged scope during a base-sync merge', () => {
       cwd: repo,
       stdout: { write: (s) => (out += s) },
       stderr: { write: () => {} },
-      runMi: async () => empty,
       runCrap: async () => empty,
     });
     assert.match(out, /scope=staged \(git diff --cached\)/);

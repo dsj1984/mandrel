@@ -726,13 +726,6 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
       newMethodCeiling: 30,
       requireCoverage: true,
     },
-    maintainability: {
-      enabled: true,
-      baselinePath: 'baselines/maintainability.json',
-      tolerance: { kind: 'absolute', value: 0.5 },
-      floors: { '*': { maintainability: 70 } },
-      targetDirs: ['src'],
-    },
     mutation: {
       enabled: true,
       baselinePath: 'baselines/mutation.json',
@@ -748,7 +741,7 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
     },
   };
 
-  it('accepts the populated gates block with all six tiers', () => {
+  it('accepts the populated gates block', () => {
     assert.equal(
       validate({
         ...REQ,
@@ -763,8 +756,8 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
     );
   });
 
-  it('rejects the removed lint and lighthouse gates by name (Story #5382)', () => {
-    for (const gate of ['lint', 'lighthouse']) {
+  it('rejects each removed gate by name (Story #5382)', () => {
+    for (const gate of ['lint', 'lighthouse', 'maintainability']) {
       const ok = validate({
         ...REQ,
         delivery: { quality: { gates: { [gate]: { enabled: true } } } },
@@ -790,7 +783,7 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
       { autoRefresh: { crapJumpCap: 5 } },
       { autoRefresh: { scope: 'diff' } },
       { gates: { crap: { refreshTag: 'baseline-refresh:' } } },
-      { gates: { maintainability: { refreshTimeoutMs: 60000 } } },
+      { gates: { crap: { refreshTimeoutMs: 60000 } } },
       { gates: { mutation: { strykerConfigPath: null } } },
     ]) {
       expectErrors({ ...REQ, delivery: { quality } }, /additional properties/);
@@ -869,17 +862,17 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
   });
 
   // `*` is not required on `floors`. Operators
-  // may omit it entirely, in which case the framework default (e.g. MI ≥ 70
-  // for the maintainability gate) is injected by the resolver.
+  // may omit it entirely, in which case the framework default (e.g. lines ≥ 90
+  // for the coverage gate) is injected by the resolver.
   it('accepts a floors block without the catch-all `*` key', () => {
     const doc = {
       ...REQ,
       delivery: {
         quality: {
           gates: {
-            maintainability: {
+            coverage: {
               floors: {
-                'team-a': { maintainability: 65 },
+                'team-a': { lines: 65 },
               },
             },
           },
@@ -1018,7 +1011,7 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
       {
         ...REQ,
         delivery: {
-          quality: { gates: { maintainability: { halsteadTolerance: 0.1 } } },
+          quality: { gates: { crap: { halsteadTolerance: 0.1 } } },
         },
       },
       /additional properties/,

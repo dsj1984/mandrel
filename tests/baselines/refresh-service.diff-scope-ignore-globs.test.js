@@ -1,6 +1,6 @@
 /**
  * refresh-service.diff-scope-ignore-globs.test.js — regression contract for
- * the diff-scoped maintainability refresh honouring `ignoreGlobs`.
+ * the diff-scoped CRAP refresh honouring `ignoreGlobs`.
  */
 
 import assert from 'node:assert/strict';
@@ -12,12 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { getKindModule } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { refreshBaseline } from '../../.agents/scripts/lib/baselines/refresh-service.js';
 
-// The default maintainability scorer's `calculateAll` keys MI scores by
-// `path.relative(process.cwd(), abs)`. For those keys to resolve to clean
-// `src/...` repo-relative paths (no forbidden `..` segments) the fixture
-// project MUST live *under* `process.cwd()`. We therefore materialise it under
-// the worktree's gitignored `temp/` dir and pass `cwd: projectDir` — keeping
-// the test hermetic without a global `process.chdir`.
+// Persisted paths are canonicalized against the repository root, so the fixture
+// project lives under the worktree's gitignored `temp/` dir.
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -25,12 +21,11 @@ const REPO_ROOT = path.resolve(
 );
 const TEMP_ROOT = path.join(REPO_ROOT, 'temp');
 
-// A small, clean function — high maintainability index (~160).
+// A small, clean function.
 const KEPT_SOURCE = 'export function add(a, b) {\n  return a + b;\n}\n';
 
-// A tangled function with many decision points — a deliberately *lower*
-// maintainability index (~93) than KEPT_SOURCE. If this (ignored) file leaks
-// into the rows it becomes the rollup min, which is the regression signal.
+// A tangled function, whose score is far above KEPT_SOURCE's. If this
+// (ignored) file leaks into the rows it becomes the rollup max.
 const IGNORED_SOURCE = `export function tangled(x) {
   let total = 0;
   for (let i = 0; i < x; i += 1) {
@@ -48,7 +43,27 @@ const IGNORED_SOURCE = `export function tangled(x) {
 }
 `;
 
-describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', () => {
+/** An Istanbul record for a file whose one function never ran. */
+function uncoveredFunction(file, name, lastLine) {
+  const loc = {
+    start: { line: 1, column: 0 },
+    end: { line: lastLine, column: 1 },
+  };
+  const body = { start: { line: 2, column: 2 }, end: { line: 2, column: 10 } };
+  return {
+    [file]: {
+      path: file,
+      fnMap: { 0: { name, decl: loc, loc, line: 1 } },
+      f: { 0: 0 },
+      statementMap: { 0: body },
+      s: { 0: 0 },
+      branchMap: {},
+      b: {},
+    },
+  };
+}
+
+describe('refreshBaseline — diff-scope CRAP honours ignoreGlobs', () => {
   let projectDir;
   let writePath;
 
@@ -57,9 +72,18 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
 
   beforeEach(() => {
     mkdirSync(TEMP_ROOT, { recursive: true });
-    projectDir = mkdtempSync(path.join(TEMP_ROOT, 'mandrel-ignoreglobs-mi-'));
+    projectDir = mkdtempSync(path.join(TEMP_ROOT, 'mandrel-ignoreglobs-crap-'));
     mkdirSync(path.join(projectDir, 'src'), { recursive: true });
     mkdirSync(path.join(projectDir, 'baselines'), { recursive: true });
+
+    mkdirSync(path.join(projectDir, 'coverage'), { recursive: true });
+    writeFileSync(
+      path.join(projectDir, 'coverage', 'coverage-final.json'),
+      JSON.stringify({
+        ...uncoveredFunction(path.join(projectDir, KEPT_REL), 'add', 3),
+        ...uncoveredFunction(path.join(projectDir, IGNORED_REL), 'tangled', 15),
+      }),
+    );
 
     writeFileSync(path.join(projectDir, KEPT_REL), KEPT_SOURCE);
     writeFileSync(path.join(projectDir, IGNORED_REL), IGNORED_SOURCE);
@@ -74,8 +98,7 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
         delivery: {
           quality: {
             gates: {
-              maintainability: {
-                floors: { '*': { min: 70 } },
+              crap: {
                 targetDirs: ['src'],
                 ignoreGlobs: ['src/config-settings-schema*.js'],
               },
@@ -85,23 +108,23 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
       }),
     );
 
-    writePath = path.join(projectDir, 'baselines', 'maintainability.json');
+    writePath = path.join(projectDir, 'baselines', 'crap.json');
   });
 
   afterEach(() => {
     rmSync(projectDir, { recursive: true, force: true });
   });
 
-  it('excludes an ignoreGlobs-listed changed file from rows AND the derived rollup min', async () => {
+  it('excludes an ignoreGlobs-listed changed file from rows AND the derived rollup max', async () => {
     // Arrange — a genuinely diff-scoped refresh: scopeFiles=null + an injected
     // gitDiff that reports BOTH changed files. The kind predicate admits both
     // (.js), so the only thing that can keep the ignored file out is the
     // ignoreGlobs application under test.
     const gitDiff = async () => [KEPT_REL, IGNORED_REL];
 
-    // Act — drive the REAL default maintainability scorer (no opts.scorer).
+    // Act — drive the REAL default CRAP scorer (no opts.scorer).
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'crap',
       scopeFiles: null,
       fullScope: false,
       writePath,
@@ -113,9 +136,6 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
     // diff-scope branch under test is the one exercised.
     assert.equal(result.scope.mode, 'diff');
 
-    // The default scorer keys MI rows by a path relative to `process.cwd()`,
-    // so assert on the basename — robust to the cwd-relative prefix while
-    // still uniquely identifying each fixture file.
     const basenames = result.envelope.rows.map((r) =>
       path.posix.basename(r.path),
     );
@@ -131,17 +151,12 @@ describe('refreshBaseline — diff-scope maintainability honours ignoreGlobs', (
       `${IGNORED_REL} leaked into envelope.rows — diff-scope ignoreGlobs not applied`,
     );
 
-    // Contract 2 — the ignored file must NOT drive the rollup min. Its MI
-    // (~93) is well below the kept file's (~160); if it leaked, min would drop
-    // to ~93. The envelope carries no rollup, so derive it the way the
-    // floors phase does.
-    const { min } = getKindModule('maintainability').rollup(
-      result.envelope.rows,
-      [],
-    )['*'];
+    // The envelope carries no rollup, so derive it the way the floors phase
+    // does.
+    const { max } = getKindModule('crap').rollup(result.envelope.rows, [])['*'];
     assert.ok(
-      min > 100,
-      `rollup["*"].min is ${min}; the ignored low-MI file poisoned the rollup min`,
+      max < 10,
+      `rollup["*"].max is ${max}; the ignored high-CRAP file poisoned the rollup max`,
     );
   });
 });

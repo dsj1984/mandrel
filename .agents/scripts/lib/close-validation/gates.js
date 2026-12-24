@@ -276,7 +276,7 @@ function probeBaselinesGate({
       register: true,
       hint:
         `Baselines are required (delivery.quality.requireBaselines) but no committed baseline artifact was found for enabled kind(s): ${enabled.join(', ')}. ` +
-        'Generate the baseline(s) with the per-kind update script (e.g. `npm run crap:update`, `npm run maintainability:update`) and commit them, or unset requireBaselines to skip the gate until baselines exist.',
+        'Generate the baseline(s) with the per-kind update script (e.g. `npm run crap:update`, `npm run coverage:update`) and commit them, or unset requireBaselines to skip the gate until baselines exist.',
     };
   }
   return {
@@ -468,58 +468,35 @@ const COVERAGE_CAPTURE_ARGS = Object.freeze([
   '.agents/scripts/coverage-capture.js',
 ]);
 
-/**
- * The `pre-push` hook's quality preview, split at close into its two halves.
- * The MI half needs no coverage artifact, so it fails in the parallel phase;
- * the CRAP half stays serial behind coverage-capture. Every name MUST be in
- * the `gateName` enum of `validation-evidence.schema.json`.
- */
-export const QUALITY_PREVIEW_GATE_NAMES = Object.freeze({
-  maintainability: 'quality-preview-mi',
-  crap: 'quality-preview-crap',
-});
+export const QUALITY_PREVIEW_CRAP_GATE = 'quality-preview-crap';
 
-const PREVIEW_ARTIFACT_FLAGS = Object.freeze({
-  maintainability: {},
-  crap: { readsCoverageArtifact: true },
-});
-
-const QUALITY_PREVIEW_HINTS = Object.freeze({
-  maintainability:
-    'Maintainability preview failed — the per-file MI check the `pre-push` hook runs, scored against the base branch. Simplify the flagged file(s), then re-run close; this gate runs before coverage-capture, so no suite was spent.',
-  crap: "CRAP preview failed — the per-file CRAP check the `pre-push` hook runs, scored against the base branch and the fresh coverage artifact. Reduce the flagged methods' complexity or cover them, then re-run close; a close that skipped this gate would have died at push instead.",
-});
+const QUALITY_PREVIEW_HINT =
+  "CRAP preview failed — the per-file CRAP check the `pre-push` hook runs, scored against the base branch and the fresh coverage artifact. Reduce the flagged methods' complexity or cover them, then re-run close; a close that skipped this gate would have died at push instead.";
 
 /**
- * Replays the `pre-push` quality preview as two single-half gates, so an MI
- * breach fails close before the suite runs and a CRAP breach fails it, not
- * the push. Registered exactly when coverage-capture is.
+ * Replays the `pre-push` quality preview behind coverage-capture, so a CRAP
+ * breach fails close, not the push. Registered exactly when coverage-capture is.
  *
  * @param {{ coverageCaptureActive: boolean, baseBranch?: string }} opts
- * @returns {{ maintainability: Gate[], crap: Gate[] }}
+ * @returns {Gate[]}
  */
 function buildQualityPreviewGateEntries({ coverageCaptureActive, baseBranch }) {
-  if (!coverageCaptureActive) return { maintainability: [], crap: [] };
-  const ref = remoteBaseRef(baseBranch || 'main');
-  const entry = (half, only) => [
+  if (!coverageCaptureActive) return [];
+  return [
     {
-      name: QUALITY_PREVIEW_GATE_NAMES[half],
+      name: QUALITY_PREVIEW_CRAP_GATE,
       cmd: 'node',
       args: [
         '.agents/scripts/quality-preview.js',
         '--only',
-        only,
+        'crap',
         '--changed-since',
-        ref,
+        remoteBaseRef(baseBranch || 'main'),
       ],
-      hint: QUALITY_PREVIEW_HINTS[half],
-      ...PREVIEW_ARTIFACT_FLAGS[half],
+      hint: QUALITY_PREVIEW_HINT,
+      readsCoverageArtifact: true,
     },
   ];
-  return {
-    maintainability: entry('maintainability', 'mi'),
-    crap: entry('crap', 'crap'),
-  };
 }
 
 /**
@@ -530,8 +507,8 @@ export const GATE_TIMEOUT_HINT = `The gate outran the suite timeout (\`delivery.
 
 /**
  * Build the close-validation gate list, cheapest fast-fail first: typecheck →
- * lint → [test] → format → [quality-preview-mi] → [coverage-capture →
- * quality-preview-crap] → check-baselines. Coverage-capture registers only when the coverage or CRAP gate is
+ * lint → [test] → format → [coverage-capture → quality-preview-crap] →
+ * check-baselines. Coverage-capture registers only when the coverage or CRAP gate is
  * enabled AND its capture script (`gates.coverage.captureScript`) exists; it then carries test-failure signalling and
  * the plain `test` gate is dropped, so there is always exactly one test gate.
  *
@@ -646,7 +623,6 @@ export function buildDefaultGates({
         ? { changedFileScope: formatChangedFileScope }
         : {}),
     },
-    ...qualityPreview.maintainability,
     ...(coverageCaptureActive
       ? [
           {
@@ -662,7 +638,7 @@ export function buildDefaultGates({
           },
         ]
       : []),
-    ...qualityPreview.crap,
+    ...qualityPreview,
     ...buildBaselinesGateEntries({
       decision: baselinesDecision,
       kinds: baselineKinds,
@@ -687,7 +663,6 @@ const INDEPENDENT_GATE_NAMES = new Set([
   'format',
   'typecheck',
   BASELINES_GATE_NAMES.independent,
-  QUALITY_PREVIEW_GATE_NAMES.maintainability,
 ]);
 
 export function isIndependentGate(name) {

@@ -819,21 +819,9 @@
       "functions": 94.74
     },
     {
-      "path": ".agents/scripts/lib/baselines/kinds/maintainability.js",
-      "lines": 94.08,
-      "branches": 84.85,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/baselines/kinds/mutation.js",
       "lines": 100,
       "branches": 77.14,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/baselines/maintainability-baseline-io.js",
-      "lines": 100,
-      "branches": 100,
       "functions": 100
     },
     {
@@ -1414,12 +1402,6 @@
     },
     {
       "path": ".agents/scripts/lib/config/gates/index.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/config/gates/maintainability.schema.js",
       "lines": 100,
       "branches": 100,
       "functions": 100
@@ -2136,12 +2118,6 @@
       "path": ".agents/scripts/lib/maintainability-engine.js",
       "lines": 97.88,
       "branches": 81.36,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/maintainability-unscorable.js",
-      "lines": 100,
-      "branches": 100,
       "functions": 100
     },
     {
@@ -3513,12 +3489,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/story-close/baseline-upward-writeback.js",
-      "lines": 97.47,
-      "branches": 85.19,
-      "functions": 94.12
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/story-close/commit-body.js",
       "lines": 100,
       "branches": 88.37,
@@ -4311,12 +4281,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/workers/maintainability-worker.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/workers/serve-worker-messages.js",
       "lines": 100,
       "branches": 100,
@@ -4803,12 +4767,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/update-maintainability-baseline.js",
-      "lines": 86.54,
-      "branches": 50,
-      "functions": 75
-    },
-    {
       "path": ".agents/scripts/update-ticket-state.js",
       "lines": 100,
       "branches": 100,
@@ -5238,6 +5196,12 @@
       "path": "lib/migrations/steps/2.97.0-retire-quality-navigability.js",
       "lines": 100,
       "branches": 90.91,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/retire-maintainability-gate.js",
+      "lines": 100,
+      "branches": 90.7,
       "functions": 100
     },
     {

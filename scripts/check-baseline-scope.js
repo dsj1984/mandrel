@@ -305,7 +305,7 @@ export function formatReport(report) {
       'A baseline no longer describes the tree. Prune provably-inert rows with:',
       '  node scripts/prune-baseline-orphans.js',
       'A missing row means a file was added without being measured — run that',
-      "kind's producer (npm run coverage:update / maintainability:update).",
+      "kind's producer (npm run coverage:update).",
     );
   }
   return lines.join('\n');

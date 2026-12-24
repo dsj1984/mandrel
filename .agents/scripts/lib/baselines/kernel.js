@@ -1,5 +1,5 @@
 /**
- * Kind-module registry and kernel-version resolution. CRAP and MI stamp the
+ * Kind-module registry and kernel-version resolution. CRAP stamps the
  * installed scorer package version; the other kinds stamp a static semver
  * bumped by hand when their scoring or rollup math changes.
  */
@@ -60,19 +60,6 @@ import {
   worsening as duplicationWorsening,
 } from './kinds/duplication.js';
 import {
-  applyEpsilon as maintainabilityApplyEpsilon,
-  compare as maintainabilityCompare,
-  kernelVersion as maintainabilityKernelVersion,
-  keyField as maintainabilityKeyField,
-  mergeRows as maintainabilityMergeRows,
-  name as maintainabilityName,
-  projectRow as maintainabilityProjectRow,
-  rollup as maintainabilityRollup,
-  rowIdentity as maintainabilityRowIdentity,
-  sortRows as maintainabilitySortRows,
-  worsening as maintainabilityWorsening,
-} from './kinds/maintainability.js';
-import {
   applyEpsilon as mutationApplyEpsilon,
   assertBaselineCompatible as mutationAssertBaselineCompatible,
   compare as mutationCompare,
@@ -129,19 +116,6 @@ const KIND_MODULES = Object.freeze({
     envelopeExtras: crapEnvelopeExtras,
     assertBaselineCompatible: crapAssertBaselineCompatible,
     aheadStampOf: crapAheadStampOf,
-  }),
-  maintainability: bindKindModule({
-    name: maintainabilityName,
-    keyField: maintainabilityKeyField,
-    rowIdentity: maintainabilityRowIdentity,
-    kernelVersion: maintainabilityKernelVersion,
-    projectRow: maintainabilityProjectRow,
-    sortRows: maintainabilitySortRows,
-    rollup: maintainabilityRollup,
-    compare: maintainabilityCompare,
-    worsening: maintainabilityWorsening,
-    applyEpsilon: maintainabilityApplyEpsilon,
-    mergeRows: maintainabilityMergeRows,
   }),
   mutation: bindKindModule({
     name: mutationName,

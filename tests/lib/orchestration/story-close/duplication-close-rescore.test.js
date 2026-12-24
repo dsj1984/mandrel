@@ -486,7 +486,6 @@ describe('runPreGateSteps — the two new close steps', () => {
     config: {},
     progress,
     runScopedFormatAutofix: () => ({ committed: false }),
-    runBaselineUpwardWriteback: async () => ({ committed: false }),
     runContextBudgetWriteback: () => ({ committed: false }),
   });
 

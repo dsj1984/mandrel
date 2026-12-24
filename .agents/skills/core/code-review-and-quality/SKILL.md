@@ -16,7 +16,7 @@ description:
 - **Tests stay unmodified.** Existing tests MUST keep passing without edits; if a test had to change, behaviour changed — revert.
 - **Target by measurement, not smell.** Pick the highest-CRAP well-covered functions and the largest verbatim duplications from `check-baselines.js`; an uncovered high-CRAP function is a missing-test problem, not a refactor target.
 - **Lower CRAP by lowering complexity, and remove duplication at the root** — extract one well-named helper rather than leaving near-copies.
-- **Do no harm.** CRAP must not rise and maintainability must not fall on any touched file, and no gate, floor or threshold may be retuned to make the pass "succeed".
+- **Do no harm.** CRAP must not rise on any touched file, and no gate, floor or threshold may be retuned to make the pass "succeed".
 - **One isolated commit per refactor**, separate from feature or fix work, with no dead code left behind.
 
 ## Long-form reference — read on demand

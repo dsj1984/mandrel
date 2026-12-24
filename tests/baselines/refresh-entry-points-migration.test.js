@@ -1,15 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { assertEnvelope } from '../../.agents/scripts/lib/baselines/envelope.js';
 import { writeBaseline } from '../../.agents/scripts/lib/coverage-baseline.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 describe('coverage-baseline.writeBaseline — envelope migration', () => {
   let workDir;
@@ -93,81 +88,5 @@ describe('coverage-baseline.writeBaseline — envelope migration', () => {
       readFileSync(path.join(workDir, 'baselines', 'coverage.json'), 'utf8'),
     );
     assert.equal(parsed.rows[0].path, 'src/a.js');
-  });
-});
-
-describe('update-maintainability-baseline.js — end-to-end smoke', () => {
-  let workDir;
-
-  beforeEach(() => {
-    workDir = makeTempDir('mandrel-mi-update-');
-    mkdirSync(path.join(workDir, '.agents'), { recursive: true });
-    mkdirSync(path.join(workDir, 'src'), { recursive: true });
-    mkdirSync(path.join(workDir, 'baselines'), { recursive: true });
-    writeFileSync(
-      path.join(workDir, 'src', 'a.js'),
-      'export function add(a, b) {\n  return a + b;\n}\n',
-    );
-    writeFileSync(
-      path.join(workDir, '.agentrc.json'),
-      JSON.stringify(
-        {
-          project: {
-            baseBranch: 'main',
-            paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
-          },
-          github: { owner: 'o', repo: 'r', operatorHandle: '@x' },
-          delivery: {
-            quality: {
-              gates: {
-                maintainability: {
-                  enabled: true,
-                  baselinePath: 'baselines/maintainability.json',
-                  targetDirs: ['src'],
-                },
-              },
-            },
-          },
-        },
-        null,
-        2,
-      ),
-    );
-  });
-
-  afterEach(() => {
-    rmSync(workDir, { recursive: true, force: true });
-  });
-
-  it('runs to completion and writes an envelope-shape baseline', () => {
-    const cliPath = path.join(
-      REPO_ROOT,
-      '.agents',
-      'scripts',
-      'update-maintainability-baseline.js',
-    );
-    // The CLI inherits cwd; its output carries no timestamp to pin.
-    // The synthetic fixture here is not a git repo,
-    // so we pass `--full-scope` to keep this smoke exercising the legacy
-    // full-rewrite path — the diff-scope path is covered hermetically by
-    // `tests/baselines/refresh-service.diff-scope.test.js`.
-    execFileSync(process.execPath, [cliPath, '--full-scope'], {
-      cwd: workDir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    const baselinePath = path.join(
-      workDir,
-      'baselines',
-      'maintainability.json',
-    );
-    const parsed = JSON.parse(readFileSync(baselinePath, 'utf8'));
-    assert.equal(
-      parsed.$schema,
-      '.agents/schemas/baselines/maintainability.schema.json',
-    );
-    assert.equal(Object.hasOwn(parsed, 'generatedAt'), false);
-    assert.equal(Object.hasOwn(parsed, 'rollup'), false);
-    assert.ok(Array.isArray(parsed.rows));
-    assert.doesNotThrow(() => assertEnvelope(parsed));
   });
 });

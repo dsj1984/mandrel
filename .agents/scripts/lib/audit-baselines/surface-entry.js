@@ -30,17 +30,13 @@ function isStubInstrument({ rowCount, rollup }) {
 }
 
 /**
- * Directory names each gate's own scanner never descends into. CRAP and
- * maintainability share the `scanDirectory` walk; duplication runs jscpd with
- * `gitignore: false` over its `targetDirs`, so it skips nothing. A kind absent
- * here declares no `ignoreGlobs` and skips nothing.
+ * Directory names each gate's own scanner never descends into. Duplication
+ * runs jscpd with `gitignore: false` over its `targetDirs`, so it skips
+ * nothing. A kind absent here declares no `ignoreGlobs` and skips nothing.
  *
  * @type {Readonly<Record<string, ReadonlySet<string>>>}
  */
-const SCANNER_SKIP_DIRS = Object.freeze({
-  crap: IGNORED_DIRS,
-  maintainability: IGNORED_DIRS,
-});
+const SCANNER_SKIP_DIRS = Object.freeze({ crap: IGNORED_DIRS });
 
 const NO_SKIP = new Set();
 

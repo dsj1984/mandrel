@@ -75,13 +75,18 @@ describe('baselines/reader — loadFile', () => {
   });
 
   it('canonicalises .worktrees/<name>/ prefixes in row paths', () => {
-    const file = path.join(tmp, 'maintainability.json');
+    const file = path.join(tmp, 'mutation.json');
     writeJson(
       file,
-      envelope('maintainability', {
+      envelope('mutation', {
         rows: [
-          { path: '.worktrees/story-1892/src/foo.js', mi: 70 },
-          { path: 'src/bar.js', mi: 80 },
+          {
+            path: '.worktrees/story-1892/src/foo.js',
+            score: 70,
+            killed: 1,
+            survived: 0,
+          },
+          { path: 'src/bar.js', score: 80, killed: 1, survived: 0 },
         ],
       }),
     );

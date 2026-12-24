@@ -155,9 +155,9 @@ const KERNEL_CASES = [
     bump: (r) => ({ ...r, lines: 97.5 }),
   },
   {
-    kind: 'maintainability',
-    rowFor: (p) => ({ path: p, mi: 110 }),
-    bump: (r) => ({ ...r, mi: 115.25 }),
+    kind: 'mutation',
+    rowFor: (p) => ({ path: p, score: 80, killed: 8, survived: 2 }),
+    bump: (r) => ({ ...r, score: 90, killed: 9, survived: 1 }),
   },
   {
     kind: 'duplication',

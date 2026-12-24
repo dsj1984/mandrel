@@ -1,87 +1,9 @@
 import fs from 'node:fs';
 import { install as installAstCompat } from './escomplex-ast-compat.js';
 import { analyzeModule } from './escomplex-kernel.js';
-import {
-  isCompilerMissing,
-  owningPackageDir,
-  transpileForReport,
-  transpileIfNeeded,
-} from './transpile.js';
+import { transpileForReport } from './transpile.js';
 
 installAstCompat();
-
-/** Branch on the `unscorable` flag, never on this value. */
-const UNSCORABLE = 0;
-
-/**
- * @param {string} sourceCode
- * @returns {{ score: number, unscorable: boolean, reason: string|null }}
- */
-export function scoreSource(sourceCode) {
-  try {
-    const score = analyzeModule(sourceCode)?.maintainability;
-    return Number.isFinite(score)
-      ? { score, unscorable: false, reason: null }
-      : unscorable(`kernel returned a non-finite index (${String(score)})`);
-  } catch (err) {
-    return unscorable(
-      `${err?.constructor?.name ?? 'Error'}: ${err?.message ?? 'unknown kernel failure'}`,
-    );
-  }
-}
-
-/**
- * @returns {{ score: number, unscorable: boolean, reason: string }}
- */
-function unscorable(reason) {
-  return { score: UNSCORABLE, unscorable: true, reason };
-}
-
-/** Not a kernel gap: the caller fails loud naming `packageDir`. */
-function compilerMissing(filePath) {
-  return {
-    score: UNSCORABLE,
-    unscorable: true,
-    compilerMissing: true,
-    packageDir: owningPackageDir(filePath),
-    reason: 'typescript compiler not resolvable',
-  };
-}
-
-/**
- * Ambiguous 0 when unscorable — prefer {@link scoreFile}.
- */
-export function calculateForFile(filePath) {
-  return scoreFile(filePath).score;
-}
-
-/**
- * TS is transpiled first. Missing-compiler, transpile and kernel failures
- * need different fixes, so they are reported separately.
- *
- * @param {string} filePath
- * @returns {{ score: number, unscorable: boolean, reason: string|null,
- *   compilerMissing?: boolean, packageDir?: string }}
- */
-export function scoreFile(filePath) {
-  let sourceCode;
-  try {
-    sourceCode = fs.readFileSync(filePath, 'utf-8');
-  } catch (err) {
-    if (err.code === 'ENOENT') {
-      throw new Error(`File not found: ${filePath}`);
-    }
-    throw err;
-  }
-
-  return scorePrepared(filePath, transpileIfNeeded(filePath, sourceCode));
-}
-
-function scorePrepared(filePath, prepared) {
-  if (isCompilerMissing(prepared)) return compilerMissing(filePath);
-  if (prepared === null) return unscorable('TypeScript transpile failed');
-  return scoreSource(prepared);
-}
 
 /**
  * The module index is Halstead-volume dominated, so tier by `worstMethod`.

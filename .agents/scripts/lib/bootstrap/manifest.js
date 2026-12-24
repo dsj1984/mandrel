@@ -101,7 +101,7 @@ function qualityGateEntries() {
     e(
       rel('.husky', 'pre-commit'),
       'configure',
-      'Install the quality:preview pre-commit hook that blocks MI/CRAP drift at commit time.',
+      'Install the quality:preview pre-commit hook that blocks CRAP drift at commit time.',
     ),
     e(
       rel('package.json'),

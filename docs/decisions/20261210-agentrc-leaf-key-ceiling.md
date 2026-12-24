@@ -93,6 +93,9 @@ filled with rows that differed only by key.
   `delivery.routing.ceremonyProfile`, added `delivery.codeReview.maxRounds`
   (Story #6410, 181): the round cap moved to the review it bounds
   ([`20261221-6410`](20261221-6410.md)).
+- Removed `delivery.quality.gates.maintainability` and its nine leaf keys
+  (Story #6451, 172): the gate is retired
+  ([`20261224-maintainability-gate-retired`](20261224-maintainability-gate-retired.md)).
 
 ### Consequences
 

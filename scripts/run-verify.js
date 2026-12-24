@@ -2,7 +2,7 @@
 
 /**
  * Local full verification — a true CI mirror for the gates that CAN be proven
- * locally, without epic-scoped MI projection or push semantics.
+ * locally, without push semantics.
  *
  * Order: audit (SCA) → lint (includes docs:check + the arch-cycles ratchet) →
  * full test suite → unified baselines → the standalone ratchets

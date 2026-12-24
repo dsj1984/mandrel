@@ -88,6 +88,7 @@ function run({
   knip,
   scanRows = CYC_ROWS,
   parseErrors = 0,
+  scannedFiles = 10,
   git = gitStub(),
   writeFile,
 } = {}) {
@@ -100,7 +101,7 @@ function run({
     gitSync: git.git,
     runKnip:
       knip ?? (({ production }) => knipOf(production ? knipProd : knipDefault)),
-    scanCyclomatic: () => ({ rows: scanRows, parseErrors }),
+    scanCyclomatic: () => ({ rows: scanRows, parseErrors, scannedFiles }),
     resolveScanScope: () => null,
     ...(writeFile ? { writeFile } : {}),
   });
@@ -238,6 +239,12 @@ describe('runRatchetShrinkWriteback — fail-safe skips', () => {
   test('a cyclomatic parse error never reads as a burnt-down row', () => {
     const { out, root } = run({ scanRows: [CYC_ROWS[0]], parseErrors: 1 });
     assert.equal(out.skipped[CYC_REL], 'parse-errors');
+    assert.deepEqual(read(root, CYC_REL).rows, CYC_ROWS);
+  });
+
+  test('a scope that matches no file never reads as every row burnt down', () => {
+    const { out, root } = run({ scanRows: [], scannedFiles: 0 });
+    assert.equal(out.skipped[CYC_REL], 'empty-scope');
     assert.deepEqual(read(root, CYC_REL).rows, CYC_ROWS);
   });
 

@@ -100,13 +100,13 @@ describe('check-baselines — selectEnabledGates', () => {
         coverage: { enabled: true, floors: {} },
         crap: { enabled: false, floors: {} },
         mutation: { enabled: true, floors: {} },
-        maintainability: { enabled: true, floors: {} },
+        duplication: { enabled: true, floors: {} },
       },
     };
     assert.deepEqual(selectEnabledGates(quality), [
       'coverage',
-      'maintainability',
       'mutation',
+      'duplication',
     ]);
   });
 
@@ -484,10 +484,6 @@ describe('check-baselines — formatReport', () => {
     assert.match(
       remedy('duplication'),
       /`node \.agents\/scripts\/update-duplication-baseline\.js`/,
-    );
-    assert.match(
-      remedy('maintainability'),
-      /update-maintainability-baseline\.js`/,
     );
     assert.match(remedy('bundle-size'), /update-bundle-size-baseline\.js`/);
     assert.doesNotMatch(remedy('duplication'), /coverage-capture/);

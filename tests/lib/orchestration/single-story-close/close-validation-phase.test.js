@@ -43,7 +43,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
       buildDefaultGates: () => [
         { name: 'lint', cmd: 'npm', args: ['run', 'lint'] },
       ],
-      runBaselineUpwardWriteback: () => ({
+      runContextBudgetWriteback: () => ({
         ran: false,
         committed: false,
         reason: 'stub',
@@ -92,7 +92,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
         progress: noopProgress,
         runCloseValidation: () => validation,
         buildDefaultGates: () => [capture],
-        runBaselineUpwardWriteback: () => ({ ran: false, committed: false }),
+        runContextBudgetWriteback: () => ({ ran: false, committed: false }),
         runScopedFormatAutofix: () => ({ ran: false, committed: false }),
       });
     const deferred = await phase({
@@ -123,7 +123,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
         return { ok: true, failed: [], skipped: [] };
       },
       buildDefaultGates: () => [],
-      runBaselineUpwardWriteback: () => ({
+      runContextBudgetWriteback: () => ({
         ran: false,
         committed: false,
         reason: 'stub',
@@ -160,7 +160,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
       progress: noopProgress,
       runCloseValidation: () => ({ ok: true, failed: [], skipped: [] }),
       buildDefaultGates: () => [],
-      runBaselineUpwardWriteback: () => ({
+      runContextBudgetWriteback: () => ({
         ran: false,
         committed: false,
         reason: 'stub',
@@ -192,7 +192,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
         return { ok: true, failed: [], skipped: [] };
       },
       buildDefaultGates: () => [],
-      runBaselineUpwardWriteback: () => ({
+      runContextBudgetWriteback: () => ({
         ran: false,
         committed: false,
         reason: 'stub',
@@ -231,7 +231,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
             skipped: [],
           }),
           buildDefaultGates: () => [],
-          runBaselineUpwardWriteback: () => ({
+          runContextBudgetWriteback: () => ({
             ran: false,
             committed: false,
             reason: 'stub',
@@ -724,7 +724,7 @@ describe('runCloseValidationPhase — bounded gate output (Story #4736)', () => 
               };
         },
         buildDefaultGates: () => [],
-        runBaselineUpwardWriteback: () => ({
+        runContextBudgetWriteback: () => ({
           ran: false,
           committed: false,
           reason: 'stub',
@@ -781,7 +781,7 @@ describe('runCloseValidationPhase — bounded gate output (Story #4736)', () => 
   });
 });
 
-describe('runCloseValidationPhase — upward baseline write-back (Story #5224)', () => {
+describe('runCloseValidationPhase — a write-back ahead of the gates', () => {
   it('runs the write-back before the gate chain, on the story worktree', async () => {
     const order = [];
     const seen = [];
@@ -802,14 +802,14 @@ describe('runCloseValidationPhase — upward baseline write-back (Story #5224)',
         order.push('autofix');
         return { ran: false, committed: false };
       },
-      runBaselineUpwardWriteback: (args) => {
+      runContextBudgetWriteback: (args) => {
         order.push('writeback');
         seen.push(args);
         return {
           ran: true,
           committed: true,
           sha: 'abc1234',
-          improvedPaths: [],
+          tiers: [],
         };
       },
     });
@@ -840,7 +840,7 @@ describe('runCloseValidationPhase — upward baseline write-back (Story #5224)',
       },
       buildDefaultGates: () => [],
       runScopedFormatAutofix: () => ({ ran: false, committed: false }),
-      runBaselineUpwardWriteback: () => {
+      runContextBudgetWriteback: () => {
         throw new Error('scorer exploded');
       },
     });
@@ -864,7 +864,7 @@ describe('runCloseValidationPhase — upward baseline write-back (Story #5224)',
       runCloseValidation: () => ({ ok: true, failed: [], skipped: [] }),
       buildDefaultGates: () => [],
       runScopedFormatAutofix: () => ({ ran: false, committed: false }),
-      runBaselineUpwardWriteback: () => {
+      runContextBudgetWriteback: () => {
         called = true;
         return { ran: false, committed: false };
       },

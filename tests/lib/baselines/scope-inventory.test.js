@@ -142,14 +142,14 @@ describe('buildScopeInventory — coverage reads .c8rc.cjs, not a second walker'
 describe('buildScopeInventory — targetDirs kinds read the gate block', () => {
   const quality = {
     gates: {
-      maintainability: {
+      crap: {
         targetDirs: ['src', 'bin'],
         ignoreGlobs: ['src/**/__tests__/**', 'src/schema/*.schema.js'],
       },
     },
   };
 
-  test('the maintainability set is targetDirs walked minus ignoreGlobs', () => {
+  test('the crap set is targetDirs walked minus ignoreGlobs', () => {
     const cwd = fixture({
       files: {
         'src/a.js': SOURCE,
@@ -162,7 +162,7 @@ describe('buildScopeInventory — targetDirs kinds read the gate block', () => {
     });
 
     const inventory = buildScopeInventory({
-      kind: 'maintainability',
+      kind: 'crap',
       cwd,
       quality,
     });
@@ -182,14 +182,14 @@ describe('buildScopeInventory — targetDirs kinds read the gate block', () => {
       'src/schema/one.schema.js': SOURCE,
     };
     const withIgnore = buildScopeInventory({
-      kind: 'maintainability',
+      kind: 'crap',
       cwd: fixture({ files }),
       quality,
     });
     const withoutIgnore = buildScopeInventory({
-      kind: 'maintainability',
+      kind: 'crap',
       cwd: fixture({ files }),
-      quality: { gates: { maintainability: { targetDirs: ['src'] } } },
+      quality: { gates: { crap: { targetDirs: ['src'] } } },
     });
 
     assert.deepEqual(withIgnore.files, ['src/a.js']);

@@ -79,7 +79,7 @@ here so Someday stays aspirational):
   ceiling at the first major whose main entry drops the JS compiler API (TS 7
   moved `transpileModule` under `unstable/*`); raising the floor is a
   consumer-visible break. **Watch:** lifting the ceiling means adopting TS 7's
-  `unstable/*` API, and the floor matters only if the maintainability
+  `unstable/*` API, and the floor matters only if the scoring
   transpiler config ever adopts a TS-6-removed flag.
 
 **Historical anchors.** Doc comments and prose across the tree cite sections

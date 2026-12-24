@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/* node:coverage ignore file -- MI 0 long-lived chokidar watcher; one-shot dev tool that respawns quality-preview, no test seam without mocking the watcher event loop */
+/* node:coverage ignore file -- long-lived chokidar watcher; one-shot dev tool that respawns quality-preview, no test seam without mocking the watcher event loop */
 
 /**
  * Long-lived watcher that re-runs `quality-preview` (debounced) whenever a
- * source file under the configured MI/CRAP target dirs changes. Designed for
+ * source file under the CRAP gate's target dirs changes. Designed for
  * `npm run quality:watch` — operators leave it running in a side terminal and
- * see live MI/CRAP deltas as they edit.
+ * see live CRAP deltas as they edit.
  */
 
 import { spawn as defaultSpawn } from 'node:child_process';
@@ -16,17 +16,13 @@ import { getQuality, resolveConfig } from './lib/config-resolver.js';
 const DEFAULT_DEBOUNCE_MS = 250;
 
 /**
- * Resolve the union of MI + CRAP target dirs from the project's agent config.
- * Falls back to `['.agents/scripts', 'tests']` when neither block is
- * configured so the watcher always has something to watch in a fresh repo.
+ * The CRAP gate's target dirs, or `['.agents/scripts', 'tests']` when it names
+ * none, so the watcher always has something to watch in a fresh repo.
  */
 export function resolveWatchTargets(resolved) {
-  const quality = getQuality(resolved);
-  const miDirs = quality?.maintainability?.targetDirs ?? [];
-  const crapDirs = quality?.crap?.targetDirs ?? [];
-  const merged = Array.from(new Set([...miDirs, ...crapDirs]));
-  if (merged.length === 0) return ['.agents/scripts', 'tests'];
-  return merged;
+  const dirs = getQuality(resolved)?.crap?.targetDirs ?? [];
+  if (dirs.length === 0) return ['.agents/scripts', 'tests'];
+  return [...new Set(dirs)];
 }
 
 /**
@@ -172,7 +168,7 @@ export async function runCli({
   return handle;
 }
 
-// cli-opt-out: Windows-aware main-guard with leading-slash drive-letter normalisation; mirrors check-maintainability.js / check-crap.js so the diagnostic surface stays consistent across the gate suite.
+// cli-opt-out: Windows-aware main-guard with leading-slash drive-letter normalisation; mirrors the other gate CLIs so the diagnostic surface stays consistent across the gate suite.
 const isDirect = (() => {
   try {
     const invoked = process.argv[1] ? path.resolve(process.argv[1]) : '';

@@ -21,15 +21,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import { install } from '../../.agents/scripts/lib/escomplex-ast-compat.js';
-import { scoreSource } from '../../.agents/scripts/lib/maintainability-engine.js';
-
-/**
- * The score an unscorable result carries. Asserted as a literal rather than
- * imported, because the *value* is deliberately not public API: `unscorable` is
- * the signal a caller branches on, and overloading a score with out-of-band
- * meaning is the bug this change exists to stop propagating.
- */
-const UNSCORABLE_SCORE = 0;
+import { calculateReport } from '../../.agents/scripts/lib/maintainability-engine.js';
 
 /**
  * Constructs that crashed the kernel before this shim. The comment on each is
@@ -173,50 +165,30 @@ describe('escomplex-ast-compat', () => {
 
   for (const [name, source] of Object.entries(RESCUED_CONSTRUCTS)) {
     it(`scores ${name}`, () => {
-      const result = scoreSource(source);
-      assert.equal(
-        result.unscorable,
-        false,
-        `still unscorable: ${result.reason}`,
-      );
+      const report = calculateReport(source);
+      assert.equal(report.parseError, false, 'still unscorable');
       assert.ok(
-        Number.isFinite(result.score) && result.score > 0,
-        `expected a finite positive index, got ${result.score}`,
+        Number.isFinite(report.moduleScore) && report.moduleScore > 0,
+        `expected a finite positive index, got ${report.moduleScore}`,
       );
     });
   }
 
   for (const [name, source] of Object.entries(ALREADY_SCORABLE)) {
     it(`still scores ${name}`, () => {
-      const result = scoreSource(source);
-      assert.equal(result.unscorable, false, `regressed: ${result.reason}`);
-      assert.ok(Number.isFinite(result.score) && result.score > 0);
+      const report = calculateReport(source);
+      assert.equal(report.parseError, false, 'regressed');
+      assert.ok(Number.isFinite(report.moduleScore) && report.moduleScore > 0);
     });
   }
 
-  it('still reports genuinely invalid syntax as unscorable', () => {
-    const result = scoreSource('function ( { ] }');
-    assert.equal(result.unscorable, true);
-    assert.equal(result.score, UNSCORABLE_SCORE);
-    assert.match(result.reason, /SyntaxError/);
-  });
+  it('still reports genuinely invalid syntax as a parse error', () => {
+    const broken = calculateReport('function ( { ] }');
+    assert.equal(broken.parseError, true);
+    assert.equal(broken.moduleScore, 0);
 
-  it('distinguishes unscorable from a genuinely low score', () => {
-    const unscorable = scoreSource('function ( { ] }');
-    const scored = scoreSource('for (const t of xs) { x(t); }');
-
-    assert.equal(unscorable.score, UNSCORABLE_SCORE);
-    assert.equal(unscorable.unscorable, true);
-    assert.notEqual(
-      scored.score,
-      UNSCORABLE_SCORE,
-      'the control must not collide with the unscorable sentinel',
-    );
-    assert.equal(scored.unscorable, false);
-    assert.equal(scored.reason, null);
-    assert.ok(
-      typeof unscorable.reason === 'string' && unscorable.reason.length > 0,
-      'an unscorable result must carry a reason a human can act on',
-    );
+    const scored = calculateReport('for (const t of xs) { x(t); }');
+    assert.equal(scored.parseError, false);
+    assert.notEqual(scored.moduleScore, 0);
   });
 });
