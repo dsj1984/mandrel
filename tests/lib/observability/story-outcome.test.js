@@ -290,6 +290,14 @@ test('review halts count only inside this invocation window', async (t) => {
       category: 'review-blocked',
       ts: new Date(nowMs - 3_600_000).toISOString(),
     },
+    // A marker an older version left on disk cancels nothing and counts for
+    // nothing.
+    {
+      kind: 'friction',
+      category: 'review-blocked',
+      details: { recovered: true },
+      ts: new Date(nowMs - 10_000).toISOString(),
+    },
     {
       kind: 'friction',
       category: 'review-block-overridden',

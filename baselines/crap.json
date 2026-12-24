@@ -522,9 +522,8 @@
       "usageError": 6
     },
     ".agents/scripts/file-ci-gap.js": {
-      "<anon liveIntakePorts/createIssue(owner,repo,title,body,labels)#0>": 6,
+      "<anon liveIntakePorts/createIssue(filing)#0>": 2.0932944606413995,
       "<anon liveIntakePorts/searchIssues(query)#0>": 2,
-      "<anon liveIntakePorts/updateIssue(owner,repo,number,body)#0>": 2,
       "<anon proveLabelTransition/history.events.filter(e)#0>": 3,
       "<anon proveLabelTransition/hits.sort(a,b)#0>": 1,
       "<anon readPrLabelHistory/labels.map(l)#0>": 2,
@@ -3175,10 +3174,8 @@
       "_clearTestContextScratchCache": 1,
       "<anon artifactName(name)#0>": 6,
       "<anon runId(id)#0>": 3,
-      "<anon runLedgerPath(eid,config)#0>": 1,
       "<anon storyEpicId(id)#0>": 4,
       "<anon storyId(id)#0>": 3,
-      "<anon storyLedgerPath(eid,sid,config)#0>": 1,
       "<anon storyManifestPath(eid,sid,config)#0>": 1,
       "anchorTempRoot": 9,
       "closeGateLogName": 1,
@@ -3591,15 +3588,10 @@
       "resolveDeadExportsMode": 2
     },
     ".agents/scripts/lib/dependency-parser.js": {
-      "<anon METADATA_FIELD_KEYS.map(k)#0>": 1,
-      "<anon parseTaskMetadata/extractList/map(s)#0>": 1,
       "extractEpicIdFromBody": 3,
       "isSafeBranchComponent": 1,
       "parseBlockedBy": 1,
-      "parseBlocks": 2,
-      "parseTaskMetadata": 6,
-      "parseTaskMetadata/extractField": 3,
-      "parseTaskMetadata/extractList": 2
+      "parseBlocks": 2
     },
     ".agents/scripts/lib/dependency-version.js": {
       "resolveDependencyVersion": 5.091033227127902,
@@ -3741,65 +3733,17 @@
       "tapFailureRows": 2,
       "tappedResult": 2
     },
-    ".agents/scripts/lib/feedback-loop/graduate-steps.js": {
-      "dedupFinding": 4,
-      "fileFinding": 5,
-      "probeFindingPath": 5,
-      "recordRecurrence": 6,
-      "routeFinding": 3,
-      "strongReadExisting": 2
-    },
-    ".agents/scripts/lib/feedback-loop/graduator-core.js": {
-      "<anon contentFingerprint/norm(v)#0>": 3,
-      "<anon graduate/(record)#0>": 1,
-      "<anon makeSkip/(reason)#0>": 1,
-      "<anon renderCrossRepoDeferredBody/deferred.map(finding,routedRepo,logLine,missingKey)#0>": 4,
-      "checkGraduatePreconditions": 7,
-      "contentFingerprint": 1,
-      "graduate": 8,
-      "makeIsAutoFileEnabled": 1,
-      "makeIsAutoFileEnabled/isAutoFileEnabled": 1,
-      "makeSkip": 1,
-      "persistCrossRepoDeferred": 2,
-      "probeMarkerExists": 1,
-      "processGraduateFinding": 5,
-      "renderCrossRepoDeferredBody": 1,
-      "resolveFilingContext": 8
-    },
-    ".agents/scripts/lib/feedback-loop/graduator-gh.js": {
-      "<anon ensureIssueLabels/filter(name)#0>": 2,
-      "<anon findExistingFollowUp/filter(m)#0>": 2.0003511659807955,
-      "<anon findExistingFollowUp/matches.find(issue)#0>": 1.0000877914951989,
-      "<anon findExistingFollowUp/parsed.filter(issue)#0/tokens.some(token)#0>": 1.0000877914951989,
-      "<anon findExistingFollowUp/parsed.filter(issue)#0>": 2.0003511659807955,
-      "<anon resultWithinLimit/readLimits()#0>": 1,
-      "<anon resultWithinLimit/send()#0>": 2,
-      "<anon runChild/send()#0>": 1,
-      "<anon spawnToEnd/Promise(resolve)#0/child.on:close(code)#0>": 1.000066629814621,
-      "<anon spawnToEnd/Promise(resolve)#0/child.on:error(err)#0>": 1.000066629814621,
-      "<anon spawnToEnd/Promise(resolve)#0/child.stderr.on:data(chunk)#0>": 1.000066629814621,
-      "<anon spawnToEnd/Promise(resolve)#0/child.stdout.on:data(chunk)#0>": 1.000066629814621,
-      "<anon spawnToEnd/Promise(resolve)#0/finish(result)#0>": 3,
-      "<anon spawnToEnd/Promise(resolve)#0/setTimeout()#0>": 1.000066629814621,
-      "<anon spawnToEnd/Promise(resolve)#0/settleCount()#0>": 1,
-      "<anon spawnToEnd/Promise(resolve)#0>": 3.0005996683315894,
-      "childFailed": 3,
-      "createFollowUpIssue": 3,
+    ".agents/scripts/lib/feedback-loop/intake-issues.js": {
+      "<anon ensureIssueLabels/output.map(row)#0>": 1,
+      "createIssue": 1,
+      "describeFailure": 2,
       "describeMintedLabel": 2,
-      "ensureIssueLabels": 10,
-      "findExistingFollowUp": 7.004301783264746,
-      "issueWriteError": 3,
-      "normalizeMarkerQuery": 2,
-      "probePathStatus": 3,
-      "readLiveLabelNames": 9.864360491579427,
-      "resultWithinLimit": 2,
-      "runChild": 1.000066629814621,
-      "runGh": 1,
-      "runWith": 1,
-      "searchFollowUpByMarker": 5.021595939963287,
-      "spawnToEnd": 1.000066629814621,
-      "toFollowUpRef": 4,
-      "updateFollowUpIssue": 3
+      "ensureIssueLabels": 3,
+      "issueNumberFromUrl": 2,
+      "mintLabel": 3,
+      "requestGh": 1,
+      "updateIssue": 1,
+      "writeIssue": 2
     },
     ".agents/scripts/lib/feedback-loop/prior-feedback-fetcher.js": {
       "<anon extractRecurringDefectClasses/out.sort(a,b)#0>": 2,
@@ -3812,32 +3756,10 @@
       "extractRecurringDefectClasses": 11,
       "fetchByLabel": 6,
       "fetchPriorFeedback": 7,
-      "formatGhError": 5.1157407407407405,
       "issueUrl": 3,
       "normalizeIssue": 7,
       "normalizeLabels": 2,
-      "restIssuesArgs": 1,
-      "runGh": 1
-    },
-    ".agents/scripts/lib/feedback-loop/retro-proposals-graduator.js": {
-      "<anon enrichRoutedProposalsWithFilings/enrich(items,source)#0/items.map(item)#0>": 2,
-      "<anon enrichRoutedProposalsWithFilings/enrich(items,source)#0>": 1,
-      "<anon fileRetroProposals/passthrough(reason)#0>": 2,
-      "<anon graduateRetroProposals/classifier()#0>": 1,
-      "<anon graduateRetroProposals/items.map(item,i)#0>": 1.0004731311865735,
-      "<anon makeSpec/buildCrossRepoLog(finding,routedRepo)#0>": 1.008,
-      "<anon makeSpec/buildFollowUp(finding,source,routedSource,idMarker)#0>": 1,
-      "<anon makeSpec/decorateRecord(record,finding)#0>": 1,
-      "buildContentMarker": 1,
-      "buildMatchTokens": 1,
-      "enrichRoutedProposalsWithFilings": 8.010107989655104,
-      "fileRetroProposals": 3.147016089080106,
-      "graduateRetroProposals": 7.023183428142106,
-      "issueNumberFromUrl": 3,
-      "makeSpec": 1.0000455539358601,
-      "metaSourceLabel": 2,
-      "proposalFingerprint": 1,
-      "toFinding": 6
+      "restIssuesArgs": 1
     },
     ".agents/scripts/lib/findings/audit-finding-record.js": {
       "<anon parseRecordPayload/filter(f)#0>": 1,
@@ -4345,7 +4267,6 @@
       "parsePrNumberFromUrl": 5
     },
     ".agents/scripts/lib/github/framework-repo.js": {
-      "formatRepoSlug": 7,
       "parseRepoSlug": 5,
       "resolveOwnershipRepos": 5,
       "routeOwnership": 7
@@ -4466,8 +4387,6 @@
       "stderrTail": 1
     },
     ".agents/scripts/lib/notifications/notifier.js": {
-      "eventSeverity": 7,
-      "renderTransitionMessage": 3,
       "resolveWebhookUrl": 2
     },
     ".agents/scripts/lib/npm-scripts.js": {
@@ -4488,9 +4407,6 @@
       "emitReviewBlockedFriction": 1,
       "emptyHandoffTally": 1,
       "emptyTelemetryTally": 1,
-      "gatherRunTelemetry": 3,
-      "mergeHandoffTally": 1,
-      "mergeTelemetryTallies": 1,
       "providerIncidents": 3,
       "readStoryTally": 2,
       "recordCloseTelemetry": 2.0227769679300294,
@@ -4629,19 +4545,12 @@
       "tally": 2
     },
     ".agents/scripts/lib/observability/runtime-friction.js": {
-      "<anon emitRecoveredFrictionMarker/forEachLine(parsed)#0>": 5.077537254050926,
       "closeFailedDetails": 2,
-      "emitBlockRecoveredFriction": 1,
-      "emitCloseRecoveredFriction": 1,
       "emitInvalidTransitionFriction": 3,
-      "emitRecoveredFrictionMarker": 8.19849537037037,
       "emitRuntimeFriction": 8.240899862825788,
       "emitTerminalFriction": 2,
       "frictionForTerminal": 9,
-      "isRecoveredSignal": 7,
       "lightScopeRejectedCategory": 3,
-      "normalizeGatheredSignal": 12,
-      "parsableTimestamp": 3,
       "positiveIntOrNull": 3,
       "preview": 1
     },
@@ -4652,27 +4561,11 @@
       "violatingFieldOf": 12.544270303277019
     },
     ".agents/scripts/lib/observability/signals-writer.js": {
-      "<anon forEachSignalStreamLine/forEachLineIn(parsed,lineNumber)#0>": 1.0182242309374545,
-      "<anon listStorySignalStreams/streams.sort(a,b)#0>": 1.0073516803840878,
       "appendOne": 3.1756372325898954,
       "appendSignal": 3,
       "forEachLine": 3,
       "forEachLineIn": 5.048828125,
-      "forEachSignalStreamLine": 2.0728969237498176,
-      "listStorySignalStreams": 7.3602323388203015,
-      "readDirEntries": 1,
-      "tagSignalSource": 7,
       "validateOrDrop": 2
-    },
-    ".agents/scripts/lib/observability/source-classifier.js": {
-      "classifyPathSource": 3,
-      "classifySignalSource": 11,
-      "containsFrameworkPrefix": 3,
-      "containsFrameworkScriptBasename": 3,
-      "detailsScanText": 4,
-      "isSupplied": 2,
-      "namesFrameworkSurface": 2,
-      "toScanString": 2
     },
     ".agents/scripts/lib/observability/story-outcome.js": {
       "<anon gateNamesWith/filter(outcome)#0>": 1,
@@ -5720,18 +5613,6 @@
       "acquireLeaseFailClosed": 2,
       "resolveOperatorFromCandidates": 3
     },
-    ".agents/scripts/lib/orchestration/lifecycle/emit-ledger-event.js": {
-      "<anon appendLedgerEvent/map(e)#0>": 2.020501045553323,
-      "appendLedgerEvent": 2.020501045553323,
-      "assertMergeTerminalFields": 10,
-      "getValidator": 2
-    },
-    ".agents/scripts/lib/orchestration/lifecycle/emit-merge-flip-failed.js": {
-      "emitMergeFlipFailed": 1
-    },
-    ".agents/scripts/lib/orchestration/lifecycle/emit-merge-unlanded.js": {
-      "emitMergeUnlanded": 2
-    },
     ".agents/scripts/lib/orchestration/light-backstop.js": {
       "describeBlockedTail": 2,
       "isUncommittedRefusal": 1,
@@ -5784,7 +5665,6 @@
       "hasChecksPendingEvidence": 4,
       "isChecksPendingTimeout": 3,
       "isHumanRequired": 4,
-      "isValidBlockClass": 1,
       "textIncludesAny": 1
     },
     ".agents/scripts/lib/orchestration/merge-poll.js": {
@@ -6540,56 +6420,6 @@
       "toStoryRecord": 7.057151188219857,
       "withTicketCache": 1
     },
-    ".agents/scripts/lib/orchestration/retro-proposals.js": {
-      "<anon deriveUnresolvedBlockedEvents/out.sort(a,b)#0>": 1,
-      "<anon describeEvidence/sort(a,b)#0>": 1,
-      "<anon isCorpusConfined/storyIds.every(id)#0>": 1,
-      "<anon netOutRecoveredIncidents/signals.filter(sig)#0>": 4,
-      "<anon reasonsLine/shown.map(r)#0>": 1,
-      "<anon renderIssueBody/filter(line)#0>": 1,
-      "<anon routeCategoryBuckets/buckets.consumer.sort(a,b)#0>": 1,
-      "<anon routeCategoryBuckets/buckets.discarded.sort(a,b)#0>": 1,
-      "<anon routeCategoryBuckets/buckets.framework.sort(a,b)#0>": 1,
-      "<anon storiesLine/map(id)#0>": 1,
-      "aggregateByCategory": 13,
-      "anchorStoryIdSet": 4,
-      "asString": 2,
-      "blockedForceMap": 6,
-      "buildRoutedItem": 3,
-      "collectReasons": 4,
-      "composeRoutedProposals": 2,
-      "corpusSentence": 3,
-      "deriveUnresolvedBlockedEvents": 11,
-      "describeBucket": 1,
-      "describeEvidence": 1,
-      "dominantSource": 3,
-      "emptyEvidence": 1,
-      "emptyResult": 1,
-      "evidenceLine": 2,
-      "fingerprintBucket": 1,
-      "formatAnchor": 3,
-      "formatTriggerLabel": 2,
-      "hasPublishableStoryEvidence": 2,
-      "incidentKey": 1,
-      "isActionableFriction": 2,
-      "isCorpusConfined": 1,
-      "isoDay": 2,
-      "netOutRecoveredIncidents": 4,
-      "normaliseInput": 9,
-      "normalizeAnchorKind": 3,
-      "pushRouted": 2,
-      "reasonsLine": 3,
-      "renderIssueBody": 2,
-      "renderIssueCommand": 1,
-      "renderIssueTitle": 3,
-      "routeCategoryBuckets": 5,
-      "storiesLine": 3,
-      "storySpan": 4,
-      "tsMillis": 3,
-      "widenWindow": 4,
-      "windowPhrase": 4,
-      "windowSpan": 4
-    },
     ".agents/scripts/lib/orchestration/review-base-ref.js": {
       "haltFields": 1,
       "resolveSharedBaseRef": 3,
@@ -7135,21 +6965,6 @@
       "openChain": 1,
       "resetSettled": 3
     },
-    ".agents/scripts/lib/orchestration/run-epilogue.js": {
-      "<anon buildRollupStepResult/proposals.discarded.map(item)#0>": 1,
-      "<anon planRunEpilogue/sort(a,b)#0>": 1,
-      "buildRollupStepResult": 3,
-      "composeRunProposals": 2,
-      "executeEpicClose": 7,
-      "executeFollowUpRollup": 1,
-      "fileRunProposals": 1,
-      "normalizeStoryId": 12,
-      "normalizeStoryIds": 4,
-      "planRunEpilogue": 6,
-      "publishRunRollup": 3,
-      "readContainerFor": 4,
-      "runPlanRunEpilogue": 7.035190498831306
-    },
     ".agents/scripts/lib/orchestration/run-scoped-config.js": {
       "<anon describeValues/map(key,spec)#0>": 1,
       "<anon formatRunScopedConflict/conflicts.map(label,pinned,current)#0>": 1,
@@ -7554,7 +7369,6 @@
       "step": 2,
       "stepBaseFastForward": 4.003561788685755,
       "stepEpicRollup": 2,
-      "stepFollowUps": 2,
       "stepLeaseRelease": 3,
       "stepPlanRunLabelReap": 3,
       "stepRefCleanup": 3,
@@ -7942,49 +7756,6 @@
       "terminalFromWaitOutcome": 4,
       "tolerantConfig": 1,
       "withRecovery": 2
-    },
-    ".agents/scripts/lib/orchestration/story-follow-ups.js": {
-      "<anon assessRollupOutcome/filter(reason)#0>": 2,
-      "<anon assessRollupOutcome/map(entry)#0>": 2,
-      "<anon buildRollupPayload/consumer.map(i)#0>": 1,
-      "<anon buildRollupPayload/discarded.map(i)#0>": 1,
-      "<anon buildRollupPayload/filed.map(i)#0>": 1,
-      "<anon buildRollupPayload/framework.map(i)#0>": 1,
-      "<anon gatherRunFrictionSignals/forEachLine(parsed,lineNumber)#0>": 1,
-      "<anon gatherRunFrictionSignals/forEachSignalStreamLine(parsed,storyId,file,lineNumber)#0>": 1,
-      "<anon gatherRunFrictionSignals/take(parsed,fallbackStoryId,identity)#0>": 6,
-      "<anon gatherStoryFrictionSignals/forEachLine(parsed)#0>": 2,
-      "<anon normalizeRollupBuckets/asArray(value)#0>": 2,
-      "<anon renderDiscardedItem/item.tools.map(t)#0>": 1,
-      "<anon renderDiscardedSection/discarded.map(item)#0>": 1,
-      "<anon renderFiledSection/filed.map(item)#0>": 3.5386927122464313,
-      "<anon renderZeroProposalLines/categories.map(c)#0>": 1,
-      "<anon summarizeSignalCategories/map(category,occurrences)#0>": 1,
-      "<anon summarizeSignalCategories/sort(a,b)#0>": 1,
-      "assessRollupOutcome": 8,
-      "buildFollowUpsCommentBody": 4,
-      "buildRollupPayload": 3,
-      "captureStoryFollowUps": 3,
-      "composeStoryProposals": 1,
-      "fileStoryProposals": 1,
-      "gatherRunFrictionSignals": 3,
-      "gatherStoryFrictionSignals": 1,
-      "normalizeRollupBuckets": 1,
-      "parkFollowUpsRollup": 1,
-      "postFollowUpsComment": 1,
-      "publishFollowUpsRollup": 2,
-      "renderActionableSection": 3,
-      "renderDiscardedItem": 8,
-      "renderDiscardedSection": 2,
-      "renderEmptyRollupLines": 2,
-      "renderEmptySection": 3,
-      "renderFiledSection": 3.5386927122464313,
-      "renderUnfiledProposalLines": 2,
-      "renderZeroProposalLines": 2,
-      "reportCaptureFailure": 1,
-      "resolveFollowUpRepos": 1,
-      "signalIdentity": 5,
-      "summarizeSignalCategories": 5
     },
     ".agents/scripts/lib/orchestration/story-handoff.js": {
       "<anon beforeRun/guarded(ctx)#0>": 2,
@@ -8486,14 +8257,11 @@
     ".agents/scripts/lib/orchestration/ticketing/transition.js": {
       "_resetColumnSyncCache": 1,
       "<anon _runUpwardCascade()#0>": 1,
-      "<anon dispatchTransitionNotification/catch(err)#0>": 1,
-      "<anon ticketTypeOf/ticketSnapshot.labels.find(l)#0>": 1,
       "<anon transitionTicketState/ALL_STATES.filter(state)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#1>": 1,
       "boardSyncMessage": 3,
       "columnSyncFor": 3,
-      "dispatchTransitionNotification": 6,
       "emitBlockedFriction": 4,
       "loadTicketSnapshot": 3,
       "notifyTransition": 6,
@@ -8501,7 +8269,6 @@
       "registerDefaultNotifier": 2,
       "reportBoardSync": 3,
       "syncProjectStatusColumn": 1,
-      "ticketTypeOf": 2,
       "toggleTasklistCheckbox": 6,
       "transitionTicketState": 5,
       "validateTransitionInputs": 2
@@ -8653,7 +8420,6 @@
       "tokenizeTagExpression": 4.466090122894856
     },
     ".agents/scripts/lib/reserved-test-ids.js": {
-      "isPublishableTicketId": 3,
       "isReservedTestId": 3
     },
     ".agents/scripts/lib/runtime-deps/dep-resolution.js": {
@@ -9877,13 +9643,6 @@
       "runPersistChain": 1,
       "runPersistInvocation": 3,
       "shouldChainPersist": 1
-    },
-    ".agents/scripts/plan-run-epilogue.js": {
-      "<anon main/result.errors.map(message)#0>": 1,
-      "<anon main/sort(a,b)#0>": 1,
-      "<anon warnOnEmptyRollup/find(r)#0>": 1,
-      "main": 6,
-      "warnOnEmptyRollup": 2
     },
     ".agents/scripts/pr-watch-with-update.js": {
       "<anon collectFailures/filter(v)#0>": 4,
@@ -11143,14 +10902,10 @@
       "stripKeywordValue": 3
     },
     "scripts/check-lifecycle-lint.js": {
-      "<anon findMergeLockoutViolations/allExempt.some(suffix)#0>": 1,
-      "<anon main/v1.map(v)#0>": 1,
-      "<anon main/v3.map(v)#0>": 1,
+      "<anon findMergeLockoutViolations/allowSuffixes.some(suffix)#0>": 1,
       "<anon walkJs(dir)#0/filter(abs,dirent)#0>": 2,
       "<anon walkJs(dir)#0>": 1,
       "findMergeLockoutViolations": 6,
-      "findPromiseAllViolations": 4,
-      "lifecycleDirFor": 1,
       "main": 2,
       "parseArgv": 3,
       "scriptsDirFor": 1

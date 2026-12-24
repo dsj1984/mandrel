@@ -14,7 +14,6 @@ import {
   STATE_LABELS,
   STRUCTURED_COMMENT_TYPES,
   structuredCommentMarker,
-  WAVE_TYPE_PATTERN,
 } from '../../../../.agents/scripts/lib/orchestration/ticketing/reads.js';
 import {
   postStructuredComment,
@@ -101,11 +100,11 @@ describe('ticketing/reads — constants and validators', () => {
     }
   });
 
-  it('isValidStructuredCommentType accepts enum + wave + claim patterns', () => {
+  it('isValidStructuredCommentType accepts the enum and no name pattern', () => {
     assert.equal(isValidStructuredCommentType('progress'), true);
-    assert.equal(isValidStructuredCommentType('wave-3-start'), true);
-    assert.equal(WAVE_TYPE_PATTERN.test('wave-3-end'), true);
-    assert.equal(isValidStructuredCommentType('claim-42'), true);
+    assert.equal(isValidStructuredCommentType('wave-3-start'), false);
+    assert.equal(isValidStructuredCommentType('claim-42'), false);
+    assert.equal(isValidStructuredCommentType('lifecycle-x'), false);
     assert.equal(isValidStructuredCommentType('not-a-type'), false);
     assert.equal(isValidStructuredCommentType(''), false);
     assert.equal(isValidStructuredCommentType(123), false);

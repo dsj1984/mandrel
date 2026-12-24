@@ -19,7 +19,6 @@ import {
 } from '../.agents/scripts/lib/orchestration/block-class-recovery.js';
 import {
   classifyMergeBlock,
-  isValidBlockClass,
   MERGE_UNLANDED_BLOCK_CLASSES,
 } from '../.agents/scripts/lib/orchestration/merge-block-class.js';
 
@@ -32,7 +31,7 @@ const BLOCK_CLASSES = Object.freeze([
   'api-race-other',
 ]);
 
-// Valid attributions emitted directly by their phases, never by the
+// Valid attributions set directly by their phases, never by the
 // classifier.
 const DIRECT_ONLY_CLASSES = Object.freeze([
   'predicate-refused',
@@ -43,26 +42,12 @@ const DIRECT_ONLY_CLASSES = Object.freeze([
 ]);
 
 describe('merge-block-class (Story #4426)', () => {
-  it('isValidBlockClass accepts every classifyMergeBlock output', () => {
-    for (const cls of BLOCK_CLASSES) {
-      assert.equal(isValidBlockClass(cls), true, cls);
-    }
-  });
-
   it('MERGE_UNLANDED_BLOCK_CLASSES is the classifier outputs, then the direct-only attributions', () => {
     assert.deepEqual(MERGE_UNLANDED_BLOCK_CLASSES, [
       ...BLOCK_CLASSES,
       ...DIRECT_ONLY_CLASSES,
     ]);
     assert.ok(Object.isFrozen(MERGE_UNLANDED_BLOCK_CLASSES));
-  });
-
-  it('isValidBlockClass recognises the full merge.unlanded attribution set', () => {
-    for (const cls of MERGE_UNLANDED_BLOCK_CLASSES) {
-      assert.equal(isValidBlockClass(cls), true);
-    }
-    assert.equal(isValidBlockClass('not-a-real-class'), false);
-    assert.equal(isValidBlockClass(undefined), false);
   });
 
   const cases = [
@@ -312,7 +297,7 @@ describe('merge-block-class (Story #4426)', () => {
     it(name, () => {
       const verdict = classifyMergeBlock(input);
       assert.equal(verdict.blockClass, expected);
-      assert.equal(isValidBlockClass(verdict.blockClass), true);
+      assert.ok(MERGE_UNLANDED_BLOCK_CLASSES.includes(verdict.blockClass));
       assert.equal(typeof verdict.reason, 'string');
       assert.ok(verdict.reason.length > 0);
     });
@@ -398,7 +383,7 @@ describe('merge-block-class (Story #4426)', () => {
       }
     }
     for (const cls of produced) {
-      assert.equal(isValidBlockClass(cls), true, cls);
+      assert.ok(MERGE_UNLANDED_BLOCK_CLASSES.includes(cls), cls);
       assert.equal(DIRECT_ONLY_CLASSES.includes(cls), false, cls);
     }
   });
@@ -459,7 +444,7 @@ describe('head-anchored required-check gating (Story #4695)', () => {
       },
     });
     assert.equal(verdict.blockClass, 'checks-failed');
-    assert.equal(isValidBlockClass(verdict.blockClass), true);
+    assert.ok(MERGE_UNLANDED_BLOCK_CLASSES.includes(verdict.blockClass));
   });
 
   it('an evidence-free failing rollup does not classify checks-failed at the classifier', () => {

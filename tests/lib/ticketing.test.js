@@ -6,7 +6,6 @@ import {
   isValidStructuredCommentType,
   STRUCTURED_COMMENT_TYPES,
   structuredCommentMarker,
-  WAVE_TYPE_PATTERN,
 } from '../../.agents/scripts/lib/orchestration/ticketing/reads.js';
 import { toggleTasklistCheckbox } from '../../.agents/scripts/lib/orchestration/ticketing/state.js';
 import {
@@ -125,101 +124,18 @@ test('ticketing.js', async (t) => {
   );
 
   await t.test(
-    'transitionTicketState invokes notify with severity and message',
+    'transitionTicketState notifies of no transition but a block',
     async () => {
-      // Seed ticket #2 with type label and Epic reference so the call posts
-      // to the epic and captures `fromState` correctly. Use a Story →
-      // `agent::done` transition because `transitionTicketState` suppresses
-      // the dispatch entirely for low-severity transitions (task-level, or
-      // non-terminal story / epic flips) under the curated event-allowlist
-      // model — the noise filter moved from the channel boundary to the
-      // emit point.
-      mock.tickets[2] = {
-        ...mock.tickets[2],
-        labels: ['agent::executing', 'type::story'],
-        body: 'Feature body\n\nEpic: #1\n- [ ] #3',
-        title: 'Wire Notifier',
-        html_url: 'https://example.test/issues/2',
-      };
-
       const calls = [];
-      const fakeNotify = (ticketId, payload) => {
-        calls.push({ ticketId, payload });
-        return Promise.resolve();
-      };
-
-      await transitionTicketState(mock, 2, 'agent::done', {
-        notify: fakeNotify,
-      });
-      // Allow the fire-and-forget promise to settle.
-      await Promise.resolve();
-
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0].payload.severity, 'medium');
-      // Posts to the parent epic id parsed from the body.
-      assert.equal(calls[0].ticketId, 1);
-      assert.match(calls[0].payload.message, /story #2/);
-      assert.match(calls[0].payload.message, /agent::executing/);
-      assert.match(calls[0].payload.message, /agent::done/);
-    },
-  );
-
-  await t.test(
-    'transitionTicketState suppresses notify for low-severity transitions',
-    async () => {
-      // Task transitions and intermediate Story/Epic flips compute as `low`
-      // severity and must not reach the notify channel
-      mock.tickets[2] = {
-        ...mock.tickets[2],
-        labels: ['agent::executing', 'type::story'],
-        body: 'Feature body\n\nEpic: #1',
-        title: 'Wire Notifier',
-      };
-
-      const calls = [];
-      const fakeNotify = (ticketId, payload) => {
-        calls.push({ ticketId, payload });
-        return Promise.resolve();
-      };
-
-      await transitionTicketState(mock, 2, 'agent::ready', {
-        notify: fakeNotify,
-      });
-      await Promise.resolve();
-
-      assert.equal(
-        calls.length,
-        0,
-        'low-severity transition must be suppressed at the emit point',
-      );
-    },
-  );
-
-  await t.test(
-    'transitionTicketState marks Story → done as medium severity',
-    async () => {
-      mock.tickets[2] = {
-        ...mock.tickets[2],
-        labels: ['agent::executing', 'type::story'],
-        body: 'Feature body\n\nEpic: #1',
-        title: 'Wire Notifier',
-      };
-
-      const calls = [];
-      const fakeNotify = (ticketId, payload) => {
-        calls.push({ ticketId, payload });
-        return Promise.resolve();
-      };
-
-      await transitionTicketState(mock, 2, 'agent::done', {
-        notify: fakeNotify,
-      });
-      await Promise.resolve();
-
-      assert.ok(
-        calls.some((c) => c.payload.severity === 'medium'),
-        'expected at least one medium-severity notify call',
-      );
+      const notify = async (...args) => calls.push(args);
+      for (const state of ['agent::ready', 'agent::executing', 'agent::done']) {
+        mock.tickets[2] = {
+          ...mock.tickets[2],
+          labels: ['agent::closing', 'type::story'],
+        };
+        await transitionTicketState(mock, 2, state, { notify });
+      }
+      assert.deepEqual(calls, []);
     },
   );
 
@@ -277,68 +193,16 @@ test('ticketing.js', async (t) => {
   );
 
   await t.test(
-    'transitionTicketState surfaces a rejected notify dispatch via console.warn instead of swallowing it',
+    'the cascade forwards notify, so a parent Story it blocks alerts through it',
     async () => {
-      // Reset state so this test runs independently of the prior cases.
-      // Use a story → done transition so the dispatch is not suppressed at
-      // the low-severity emit gate.
       const isolated = new MockProvider();
-      isolated.tickets[2] = {
-        ...isolated.tickets[2],
-        labels: ['agent::executing', 'type::story'],
-        body: 'Feature body\n\nEpic: #1',
-      };
-      const failingNotify = () => Promise.reject(new Error('webhook 503'));
-
-      const warnings = [];
-      const original = console.warn;
-      console.warn = (msg) => warnings.push(String(msg));
-
-      try {
-        await transitionTicketState(isolated, 2, 'agent::done', {
-          notify: failingNotify,
-        });
-        // The fire-and-forget chain queues the .catch on the microtask queue;
-        // a single tick is enough for the warn to fire.
-        await new Promise((resolve) => setImmediate(resolve));
-      } finally {
-        console.warn = original;
-      }
-
-      assert.ok(
-        warnings.some(
-          (w) =>
-            w.includes('notify dispatch failed') && w.includes('webhook 503'),
-        ),
-        `expected a 'notify dispatch failed' warning citing the webhook error, got: ${JSON.stringify(warnings)}`,
-      );
-    },
-  );
-
-  await t.test(
-    'cascadeCompletion forwards notify to recursive transitions',
-    async () => {
-      // Tag the cascade chain so the → `agent::done` transitions rate
-      // `medium` severity and reach the notify channel. Under the curated
-      // allowlist model `transitionTicketState` suppresses low-severity
-      // (untyped or task) dispatches at the emit point, so the cascade
-      // would otherwise silently drop every fire.
-      mock.tickets[1].labels = ['agent::executing', 'type::story'];
-      mock.tickets[2].labels = ['agent::executing', 'type::story'];
-      mock.tickets[3].labels = ['agent::done'];
+      isolated.tickets[2].labels = ['agent::executing', 'type::story'];
+      isolated.tickets[3].labels = ['agent::blocked'];
       const calls = [];
-      const fakeNotify = (ticketId, payload) => {
-        calls.push({ ticketId, payload });
-        return Promise.resolve();
-      };
-
-      await cascadeParentState(mock, 3, { notify: fakeNotify });
-      await Promise.resolve();
-
-      assert.ok(
-        calls.length >= 2,
-        `expected ≥2 notify calls, got ${calls.length}`,
-      );
+      await cascadeParentState(isolated, 3, {
+        notify: async (id, payload) => calls.push([id, payload.event]),
+      });
+      assert.deepEqual(calls, [[2, 'state-transition']]);
     },
   );
 
@@ -368,83 +232,38 @@ test('ticketing.js', async (t) => {
           `expected ${type} to be valid`,
         );
       }
-      // Guard against accidental
-      // removal of canonical types.
-      for (const required of [
-        'verification-results',
+    },
+  );
+
+  await t.test(
+    'no post of a type nothing writes any more reaches the provider',
+    async () => {
+      const guard = {
+        postComment: async () => assert.fail('must not post'),
+        getTicketComments: async () => [],
+      };
+      for (const type of [
+        'not-a-real-type',
+        'follow-ups',
+        'cross-repo-deferred',
         'retro',
-        'retro-partial',
         'epic-run-state',
-        'epic-run-progress',
-        'epic-plan-state',
         'phase-timings',
-      ]) {
-        assert.ok(
-          STRUCTURED_COMMENT_TYPES.includes(required),
-          `enum must include ${required}`,
-        );
-      }
-    },
-  );
-
-  await t.test(
-    'structured-comment type validator accepts the claim-<id> regex',
-    () => {
-      for (const type of ['claim-1', 'claim-42', 'claim-987654321']) {
-        assert.ok(
-          isValidStructuredCommentType(type),
-          `${type} should match the claim-<id> pattern`,
-        );
-      }
-      for (const type of [
-        'claim-',
-        'claim',
-        'claim-abc',
-        'claim-1.5',
-        'claim-1234567890', // 10 digits — exceeds {1,9} bound.
-      ]) {
-        assert.ok(
-          !isValidStructuredCommentType(type),
-          `${type} should not match the claim-<id> pattern`,
-        );
-      }
-    },
-  );
-
-  await t.test(
-    'structured-comment type validator accepts the wave-N-* regex',
-    () => {
-      for (const type of [
+        'plan-lease',
         'wave-0-start',
-        'wave-0-end',
-        'wave-1-start',
-        'wave-12-end',
+        'claim-42',
+        'lifecycle-merge',
       ]) {
-        assert.ok(
-          isValidStructuredCommentType(type),
-          `${type} should match ${WAVE_TYPE_PATTERN}`,
-        );
-      }
-      for (const type of [
-        'wave--start',
-        'wave-1-middle',
-        'wave-1',
-        'wave-1-',
-      ]) {
-        assert.ok(
-          !isValidStructuredCommentType(type),
-          `${type} should not match the wave pattern`,
-        );
+        for (const post of [postStructuredComment, upsertStructuredComment]) {
+          await assert.rejects(
+            () => post(guard, 1, type, 'body'),
+            /Invalid structured-comment type/,
+            type,
+          );
+        }
       }
     },
   );
-
-  await t.test('postStructuredComment rejects unknown types', async () => {
-    await assert.rejects(
-      () => postStructuredComment(mock, 1, 'not-a-real-type', 'body'),
-      /Invalid structured-comment type/,
-    );
-  });
 
   await t.test(
     'upsertStructuredComment rejects unknown types before touching the provider',
@@ -473,7 +292,7 @@ test('ticketing.js', async (t) => {
         assertValidStructuredCommentType('nope');
         assert.fail('should have thrown');
       } catch (err) {
-        for (const expected of ['retro', 'verification-results', 'wave-']) {
+        for (const expected of STRUCTURED_COMMENT_TYPES) {
           assert.ok(
             err.message.includes(expected),
             `error message should mention ${expected}: ${err.message}`,

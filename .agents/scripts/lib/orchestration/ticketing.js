@@ -8,7 +8,6 @@ export {
   __setCascadeRetryDelays,
 } from './ticketing/bulk.js';
 export {
-  _resetStructuredCommentCache,
   assertValidStructuredCommentType,
   findStructuredComment,
   STATE_LABELS,

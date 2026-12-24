@@ -32,19 +32,6 @@ export function parseRepoSlug(slug) {
 }
 
 /**
- * @param {{ owner?: string, repo?: string }|null|undefined} repo
- */
-export function formatRepoSlug(repo) {
-  if (!repo || typeof repo !== 'object') return null;
-  const { owner, repo: name } = /** @type {{owner?: string, repo?: string}} */ (
-    repo
-  );
-  if (typeof owner !== 'string' || typeof name !== 'string') return null;
-  if (!owner.trim() || !name.trim()) return null;
-  return `${owner.trim()}/${name.trim()}`;
-}
-
-/**
  * @param {object} [config]
  * @returns {{ consumer: ({owner: string, repo: string}|null), framework: ({owner: string, repo: string}|null), platform: ({owner: string, repo: string}|null) }}
  */

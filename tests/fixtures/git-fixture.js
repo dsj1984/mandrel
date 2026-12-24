@@ -184,10 +184,9 @@ export function makeGitTemplate({
 /**
  * Copy an already-built fixture repository — **with no subprocess at all**.
  *
- * This is the lever for the suite's git budget (Story #5121). The costly
- * fixture shape is a multi-commit repo rebuilt in `beforeEach`: one
- * `run-epilogue-base` fixture is 13 `git` spawns, and six tests paid it six
- * times over. Building it once per file in `before()` and handing each test a
+ * This is the lever for the suite's git budget. The costly
+ * fixture shape is a multi-commit repo rebuilt in `beforeEach`: one was 13
+ * `git` spawns, and six tests paid it six times over. Building it once per file in `before()` and handing each test a
  * filesystem copy replaces every rebuild with an `fs.cpSync` — the repo is a
  * directory of files, and duplicating it needs no git at all.
  *
@@ -201,7 +200,7 @@ export function makeGitTemplate({
  * ## Why the copy is verified and retried
  *
  * `cpSync` alone reports whatever `ENOENT` it hit — one interior path, no
- * side, no cause. Incident #5272 was a required check going red on an
+ * side, no cause. A required check once went red on an
  * unrelated PR with `ENOENT … /.git/objects` and nothing to attribute it
  * to. So the copy is checked for a usable repository before it is handed
  * back, retried once against a freshly-minted destination (which

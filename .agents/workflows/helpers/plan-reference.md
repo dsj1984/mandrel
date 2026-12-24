@@ -371,7 +371,7 @@ written. Once the Stories are live the posture flips back — a failed checklist
 write or sub-issue edge only warns.
 
 **Only open Epics are adoptable.** A closed Epic is a finished body of work;
-joining one would reopen a container the epilogue deliberately closed and
+joining one would reopen a container the last land deliberately closed and
 re-scope a completed plan. Open a new container, or reopen the old one by hand.
 
 `--epic` and `--epic-title`/`--epic-goal` are **mutually exclusive** — a run

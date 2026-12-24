@@ -27,9 +27,8 @@
  *                      that some JS source loads by computed path (a
  *                      `` `${key}.schema.json` `` template), AND the
  *                      schema's stem appears literally in a JS source as the
- *                      key that would produce it. `lifecycle/` is loaded this
- *                      way by `lifecycle/emit-ledger-event.js`, and
- *                      `baselines/` by `lib/baselines/envelope.js`.
+ *                      key that would produce it. `baselines/` is loaded this
+ *                      way by `lib/baselines/envelope.js`.
  *
  *                      BOTH halves are required. The directory evidence alone
  *                      would bless every future file dropped into a

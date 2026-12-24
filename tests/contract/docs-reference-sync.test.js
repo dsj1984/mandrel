@@ -302,37 +302,15 @@ const baselineEnvelopeSchema = () =>
   JSON.parse(read('.agents/schemas/baselines/baseline-envelope.schema.json'));
 
 describe('data-dictionary.md — SignalEvent row mirrors the live schema (Story #4785)', () => {
-  it('documents `source` as the framework|consumer string enum, not an object', () => {
-    const schema = signalEventSchema();
-    assert.equal(schema.properties.source.type, 'string');
-    assert.deepEqual(schema.properties.source.enum, ['framework', 'consumer']);
-
-    const md = dataDictionary();
-    const row = md.split('\n').find((l) => l.trim().startsWith('| `source`'));
-    assert.ok(row, 'no `source` row found in data-dictionary.md');
-    assert.match(
-      row,
-      /`string` enum/,
-      '`source` row must document a string enum',
+  it('neither the schema nor the dictionary declares the retired `source` tag', () => {
+    assert.equal(
+      Object.hasOwn(signalEventSchema().properties, 'source'),
+      false,
     );
-    assert.match(
-      row,
-      /`framework`/,
-      '`source` row must name the framework value',
-    );
-    assert.match(
-      row,
-      /`consumer`/,
-      '`source` row must name the consumer value',
-    );
-    assert.doesNotMatch(
-      row,
-      /`\{ tool: string/,
-      '`source` row still documents the deleted `{ tool }` provenance object',
-    );
+    assert.doesNotMatch(dataDictionary(), /^\s*\| `source`/m);
   });
 
-  it('documents `emitter` as the provenance object that replaced `source.tool`', () => {
+  it('documents `emitter` as the provenance object', () => {
     const schema = signalEventSchema();
     assert.equal(schema.properties.emitter.type, 'object');
     assert.ok(Object.hasOwn(schema.properties.emitter.properties, 'tool'));

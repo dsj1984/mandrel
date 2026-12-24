@@ -47,7 +47,6 @@ describe('signal-event.schema.json', () => {
       ts: '2026-05-07T18:42:11.045Z',
       kind: 'friction',
       emitter: { tool: 'diagnose-friction.js', command: 'npm test' },
-      source: 'consumer',
       category: 'Execution Error',
       epicId: 1030,
       storyId: 1042,
@@ -95,20 +94,19 @@ describe('signal-event.schema.json', () => {
     assert.equal(ok, false);
   });
 
-  it('rejects a non-canonical `source` (must be the framework/consumer classifier tag, not an object)', () => {
+  it('declares no `source`, and still accepts a record on disk that carries the retired tag', () => {
+    assert.equal(Object.hasOwn(schema.properties, 'source'), false);
     const validate = compile(schema);
-    const ok = validate({
-      ts: '2026-05-07T18:42:11.045Z',
-      kind: 'friction',
-      source: { tool: 'Bash' },
-      epicId: 1030,
-      storyId: 1042,
-    });
-    assert.equal(
-      ok,
-      false,
-      '`source` is reserved for the framework|consumer string; provenance lives in `emitter`',
-    );
+    for (const source of ['framework', 'consumer']) {
+      const ok = validate({
+        ts: '2026-05-07T18:42:11.045Z',
+        kind: 'friction',
+        source,
+        epicId: 1030,
+        storyId: 1042,
+      });
+      assert.equal(ok, true, JSON.stringify(validate.errors));
+    }
   });
 
   // The schema no longer declares `taskId`, but older signals.ndjson lines

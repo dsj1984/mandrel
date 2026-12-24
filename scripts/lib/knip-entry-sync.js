@@ -125,10 +125,8 @@ function collectInvocationSurfaces({ repoRoot, fsImpl = fs }) {
  *   `path.join(…, 'scripts', 'foo.js')` construction, which is how
  *   `lib/bootstrap/project-bootstrap.js` spawns `check-windows-git-perf.js`
  *   into a consumer checkout. Requiring the `'scripts'` sibling argument is
- *   what separates a real spawn from the several *data* inventories that list
- *   the same basenames as plain array elements (`source-classifier.js`'s
- *   `FRAMEWORK_SCRIPT_BASENAMES`, `check-lifecycle-lint.js`'s allowlist) —
- *   those are catalogues of names, not calls.
+ *   what separates a real spawn from a *data* inventory that lists the same
+ *   basenames as plain array elements — a catalogue of names, not calls.
  *
  * @param {string} cli basename, e.g. `check-dead-exports.js`
  * @returns {{ pathLiteral: RegExp, joinedSpawn: RegExp }}

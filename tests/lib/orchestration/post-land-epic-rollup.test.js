@@ -2,9 +2,8 @@
  * The post-land tail rolls the closing Story's container Epic
  * up from its children, and reports the outcome as its own per-step boolean.
  *
- * This is the seam that makes the rollup hold at N=1: the run epilogue that
- * used to own the Epic close never fires for a one-Story run, so a container
- * whose last open child was a single Story stayed open forever.
+ * This is the seam that makes the rollup hold at N=1 as at N>1: every land
+ * reaches it.
  *
  * These tests pin the step's contract — it runs with the Story id and the
  * resolved config, a closure is announced, a per-Epic failure degrades the
@@ -23,9 +22,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 /** Seams that let every OTHER tail step succeed quietly. */
 function quietSeams() {
   return {
-    emitCloseRecoveredFrictionFn: async () => true,
-    emitRecoveredFrictionMarkerFn: async () => true,
-    captureStoryFollowUpsFn: async () => ({ ok: true }),
     reassertStatusColumnFn: async () => ({ status: 'synced' }),
     reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     gitSpawnFn: () => ({ status: 0 }),
@@ -142,7 +138,7 @@ describe('runPostLandTail — the Epic rollup step (Story #5205)', () => {
 
     assert.equal(tail.epicRollup, false);
     assert.match(tail.details.epicRollup, /network down/);
-    assert.equal(tail.followUps, true, 'neighbouring steps still report');
+    assert.equal(tail.statusResync, true, 'neighbouring steps still report');
   });
 
   it('reports true for a Story under no container', async () => {

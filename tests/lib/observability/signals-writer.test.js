@@ -88,13 +88,12 @@ describe('signals-writer — appendSignal correctness', () => {
     const stat = await fs.stat(dir);
     assert.ok(stat.isDirectory());
     const raw = await fs.readFile(signalsPath(2000, 2100), 'utf8');
-    // The writer injects a `source` classifier tag — the rest of the
-    // payload survives verbatim.
     assert.ok(raw.endsWith('\n'));
-    const parsed = JSON.parse(raw.replace(/\n$/, ''));
-    assert.equal(parsed.kind, 'friction');
-    assert.equal(parsed.value, 1);
-    assert.equal(parsed.source, 'consumer');
+    // The record survives verbatim: the writer adds nothing of its own.
+    assert.deepEqual(
+      JSON.parse(raw.replace(/\n$/, '')),
+      mkSignal({ epicId: 2000, storyId: 2100, value: 1 }),
+    );
   });
 
   it('returns false (not throw) when the record cannot be serialised', async () => {
@@ -111,6 +110,19 @@ describe('signals-writer — appendSignal correctness', () => {
     });
     assert.equal(ok, false);
     await assert.rejects(() => fs.stat(signalsPath(1, 2)));
+  });
+
+  it('drops a schema-valid record that holds a cycle', async () => {
+    const details = {};
+    details.self = details;
+    const ok = await appendSignal({
+      epicId: 3,
+      storyId: 4,
+      signal: mkSignal({ epicId: 3, storyId: 4, details }),
+      config: cfg,
+    });
+    assert.equal(ok, false);
+    await assert.rejects(() => fs.stat(signalsPath(3, 4)));
   });
 
   it('returns false (not throw) on invalid epicId / storyId', async () => {
@@ -181,98 +193,20 @@ describe('signals-writer — appendSignal correctness', () => {
   });
 });
 
-describe('signals-writer — source tagging (framework/consumer classifier)', () => {
-  it('tags consumer signals with source="consumer"', async () => {
-    await appendSignal({
-      epicId: 100,
-      storyId: 101,
-      signal: mkSignal({
-        epicId: 100,
-        storyId: 101,
-        failingPath: 'src/foo.ts',
-      }),
-      config: cfg,
-    });
-    const raw = await fs.readFile(signalsPath(100, 101), 'utf8');
-    const parsed = JSON.parse(raw.trim());
-    assert.equal(parsed.source, 'consumer');
-    assert.equal(parsed.failingPath, 'src/foo.ts');
-  });
-
-  it('tags framework signals (by failingPath) with source="framework"', async () => {
-    await appendSignal({
+describe('signals-writer — best-effort on a bad record', () => {
+  it('writes no source tag, whatever the record blames', async () => {
+    const signal = mkSignal({
       epicId: 100,
       storyId: 102,
-      signal: mkSignal({
-        epicId: 100,
-        storyId: 102,
-        failingPath: '.agents/scripts/story-init.js',
-      }),
-      config: cfg,
+      failingPath: '.agents/scripts/story-init.js',
+      emitter: { tool: 'x', command: 'node .agents/scripts/story-close.js' },
     });
+    await appendSignal({ epicId: 100, storyId: 102, signal, config: cfg });
     const raw = await fs.readFile(signalsPath(100, 102), 'utf8');
-    const parsed = JSON.parse(raw.trim());
-    assert.equal(parsed.source, 'framework');
+    assert.deepEqual(JSON.parse(raw.trim()), signal);
   });
 
-  it('tags framework signals (by emitter.command) with source="framework"', async () => {
-    await appendSignal({
-      epicId: 100,
-      storyId: 103,
-      signal: mkSignal({
-        epicId: 100,
-        storyId: 103,
-        emitter: { tool: 'x', command: 'node .agents/scripts/story-close.js' },
-      }),
-      config: cfg,
-    });
-    const raw = await fs.readFile(signalsPath(100, 103), 'utf8');
-    const parsed = JSON.parse(raw.trim());
-    assert.equal(parsed.source, 'framework');
-  });
-
-  it('preserves caller-supplied source (does not overwrite)', async () => {
-    await appendSignal({
-      epicId: 100,
-      storyId: 104,
-      signal: mkSignal({
-        epicId: 100,
-        storyId: 104,
-        // failingPath says consumer, but caller has tagged framework
-        failingPath: 'src/checkout/index.ts',
-        source: 'framework',
-      }),
-      config: cfg,
-    });
-    const raw = await fs.readFile(signalsPath(100, 104), 'utf8');
-    const parsed = JSON.parse(raw.trim());
-    assert.equal(parsed.source, 'framework');
-  });
-
-  it('preserves caller-supplied source even when set to "consumer"', async () => {
-    await appendSignal({
-      epicId: 100,
-      storyId: 105,
-      signal: mkSignal({
-        epicId: 100,
-        storyId: 105,
-        failingPath: '.agents/scripts/story-init.js',
-        source: 'consumer',
-      }),
-      config: cfg,
-    });
-    const raw = await fs.readFile(signalsPath(100, 105), 'utf8');
-    const parsed = JSON.parse(raw.trim());
-    assert.equal(parsed.source, 'consumer');
-  });
-
-  it('degrades to a swallowed warn when classifier accessor throws', async () => {
-    // Build a signal whose `failingPath` is a throwing getter. The
-    // writer's tagSignalSource MUST catch that (classifier
-    // failures degrade to Logger.warn and do not throw out of the writer).
-    // The returned status may be `false` because JSON.stringify also fails
-    // on the throwing getter, but `appendSignal` MUST NOT throw — that
-    // contract is the heart of the best-effort guarantee.
+  it('does not throw when a record accessor throws', async () => {
     const exploding = { kind: 'getter-bomb' };
     Object.defineProperty(exploding, 'failingPath', {
       enumerable: true,
@@ -280,17 +214,14 @@ describe('signals-writer — source tagging (framework/consumer classifier)', ()
         throw new Error('boom from getter');
       },
     });
-    // No throw is the assertion. Resolution to true/false is allowed —
-    // both are "best-effort". We just need the await to settle without
-    // propagating an exception out of the writer.
-    await assert.doesNotReject(async () => {
-      await appendSignal({
+    await assert.doesNotReject(() =>
+      appendSignal({
         epicId: 300,
         storyId: 301,
         signal: exploding,
         config: cfg,
-      });
-    });
+      }),
+    );
   });
 
   it('drops non-object signals (string/number) as schema-invalid', async () => {
@@ -424,6 +355,12 @@ describe('signals-writer — forEachLine reader', () => {
     assert.deepEqual(seen, [0, 1, 2]);
   });
 
+  it('reads nothing, without throwing, from a stream it cannot open', async () => {
+    await fs.mkdir(signalsPath(15, 16), { recursive: true });
+    const result = await forEachLine(15, 16, () => {}, cfg);
+    assert.deepEqual(result, { linesRead: 0, linesParsed: 0, missing: false });
+  });
+
   it('returns 0/0 when called without a callback', async () => {
     const result = await forEachLine(1, 2, undefined, cfg);
     assert.equal(result.linesRead, 0);
@@ -438,10 +375,8 @@ describe('signals-writer — forEachLine reader', () => {
     assert.equal(result.missing, false);
   });
 
-  // back-compat: forEachLine MUST yield
-  // records unchanged regardless of whether the `source` key is present.
-  // This is what guarantees pre-Story fixtures and brand-new framework
-  // signals coexist in the same stream without crashing readers.
+  // Streams on disk hold records from before the `source` tag was dropped,
+  // and forEachLine MUST yield both kinds unchanged.
   it('yields records with the source field intact (Story #2553)', async () => {
     const dir = path.dirname(signalsPath(1300, 1301));
     await fs.mkdir(dir, { recursive: true });
@@ -474,7 +409,6 @@ describe('signals-writer — forEachLine reader', () => {
   });
 
   it('yields records without the source field unchanged (Story #2553)', async () => {
-    // Legacy fixture — records lack the `source` key.
     // forEachLine MUST passthrough them without injecting anything.
     const dir = path.dirname(signalsPath(1400, 1401));
     await fs.mkdir(dir, { recursive: true });
@@ -503,20 +437,17 @@ describe('signals-writer — forEachLine reader', () => {
   });
 
   it('yields a mixed stream (with and without source) unchanged (Story #2553)', async () => {
-    // Real-world transition shape: in-flight Stories may have a partial
-    // signals.ndjson that mixes legacy records with new source-tagged
-    // records depending on when the writer was deployed. forEachLine
-    // MUST walk this without complaint.
+    // A Story in flight across the upgrade has both in one stream.
     const dir = path.dirname(signalsPath(1500, 1501));
     await fs.mkdir(dir, { recursive: true });
     const target = signalsPath(1500, 1501);
     await fs.writeFile(
       target,
       `${[
-        JSON.stringify({ kind: 'friction', id: 1 }), // legacy
+        JSON.stringify({ kind: 'friction', id: 1 }),
         JSON.stringify({ kind: 'friction', source: 'framework', id: 2 }),
         JSON.stringify({ kind: 'friction', source: 'consumer', id: 3 }),
-        JSON.stringify({ kind: 'retry', id: 4 }), // legacy
+        JSON.stringify({ kind: 'retry', id: 4 }),
       ].join('\n')}\n`,
       'utf8',
     );

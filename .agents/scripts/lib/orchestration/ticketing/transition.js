@@ -7,17 +7,11 @@
  * without a cycle.
  */
 
-import { extractEpicIdFromBody } from '../../dependency-parser.js';
 import { Logger } from '../../Logger.js';
-import { AGENT_LABELS } from '../../label-constants.js';
+import { AGENT_LABELS, TYPE_LABELS } from '../../label-constants.js';
 import { dispatchBlockedAlert } from '../../notifications/blocked-alert.js';
 import { dispatchBlockedCommand } from '../../notifications/blocked-command.js';
 import {
-  eventSeverity,
-  renderTransitionMessage,
-} from '../../notifications/notifier.js';
-import {
-  emitBlockRecoveredFriction,
   emitInvalidTransitionFriction,
   emitRuntimeFriction,
   RUNTIME_FRICTION_CATEGORIES,
@@ -70,12 +64,6 @@ function validateTransitionInputs(newState) {
   }
   return newState;
 }
-
-/**
- * Active states a blocked Story can recover into; `done`/`closing` are real
- * terminal outcomes, not recoveries.
- */
-const BLOCK_RECOVERY_TARGETS = [STATE_LABELS.EXECUTING, STATE_LABELS.READY];
 
 /** The observer also reads a `review-spec` origin; a lifecycle state wins. */
 const OBSERVED_STATES = Object.values(AGENT_LABELS);
@@ -161,132 +149,51 @@ async function syncProjectStatusColumn(
 }
 
 /**
- * Fire-and-forget state-transition notification, posted to the Epic when one
- * is referenced (else the ticket itself); failures are logged, not thrown.
- *
- * @param {{
- *   notify: Function,
- *   ticketId: number,
- *   ticketSnapshot: object|null,
- *   fromState: string|null,
- *   newState: string,
- * }} args
- */
-function dispatchTransitionNotification(args) {
-  const { notify, ticketId, ticketSnapshot, fromState, newState } = args;
-  const ticketType = ticketTypeOf(ticketSnapshot);
-  const epicId = extractEpicIdFromBody(ticketSnapshot?.body) ?? null;
-  const event = {
-    kind: 'state-transition',
-    ticket: {
-      id: ticketId,
-      title: ticketSnapshot?.title,
-      type: ticketType,
-    },
-    fromState,
-    toState: newState,
-  };
-  const severity = eventSeverity(event);
-  // The channel is event-allowlist gated, so the low-severity noise filter
-  // lives at the emit point.
-  if (severity === 'low') return;
-  const message = renderTransitionMessage(event);
-  const targetId = epicId ?? ticketId;
-  const level =
-    ticketType === 'epic' || ticketType === 'wave' || ticketType === 'story'
-      ? ticketType
-      : 'task';
-  Promise.resolve(
-    notify(targetId, {
-      severity,
-      message,
-      event: 'state-transition',
-      level,
-      epicId: epicId ?? undefined,
-    }),
-  ).catch((err) => {
-    Logger.warn(
-      `[Ticketing] notify dispatch failed for #${targetId}: ${err?.message ?? err}`,
-    );
-  });
-}
-
-function ticketTypeOf(ticketSnapshot) {
-  const typeLabel =
-    ticketSnapshot?.labels?.find((l) => l.startsWith('type::')) ?? '';
-  return typeLabel.replace(/^type::/, '') || 'ticket';
-}
-
-/**
  * A Story entering `agent::blocked` always alerts, through `opts.notify` or
  * the registered default, and runs the configured blocked command when it
- * was not already blocked; every other transition notifies only when the
- * caller passed `opts.notify`.
+ * was not already blocked. No other transition notifies.
  */
 async function notifyTransition(provider, ticketId, ctx) {
   const { opts, ticketSnapshot, fromState, newState } = ctx;
-  const notify = typeof opts.notify === 'function' ? opts.notify : null;
   const blockedStory =
     newState === STATE_LABELS.BLOCKED &&
-    ticketTypeOf(ticketSnapshot) === 'story';
-  if (blockedStory && fromState !== STATE_LABELS.BLOCKED) {
+    ticketSnapshot?.labels?.includes(TYPE_LABELS.STORY);
+  if (!blockedStory) return;
+  if (fromState !== STATE_LABELS.BLOCKED) {
     await dispatchBlockedCommand({ ticketId, opts });
   }
-  const alertNotify = notify ?? _defaultNotify;
-  if (blockedStory && alertNotify) {
+  const notify =
+    typeof opts.notify === 'function' ? opts.notify : _defaultNotify;
+  if (notify) {
     await dispatchBlockedAlert({
-      notify: alertNotify,
+      notify,
       ticketId,
       ticketSnapshot,
       opts,
       provider,
-    });
-    return;
-  }
-  if (notify) {
-    dispatchTransitionNotification({
-      notify,
-      ticketId,
-      ticketSnapshot,
-      fromState,
-      newState,
     });
   }
 }
 
 /**
  * Emit a `story-blocked` friction signal on entering `agent::blocked` (the
- * single HITL pause point, so this one hook catches every block), or a
- * recovery marker on `blocked → active` so the retro can net out transient
- * blocks. The terminal-envelope hook skips `blocked` to avoid double counting.
+ * single HITL pause point, so this one hook catches every block). The
+ * terminal-envelope hook skips `blocked` to avoid double counting.
  *
  * Awaited, not fire-and-forget: CLI entry points `process.exit` as soon as
- * `main` resolves, which would drop a pending append. The emitters never throw.
+ * `main` resolves, which would drop a pending append. The emitter never throws.
  *
  * @param {{ config?: object }} opts
  */
-async function emitBlockedFriction(ticketId, fromState, newState, opts) {
-  if (newState === STATE_LABELS.BLOCKED) {
-    await emitRuntimeFriction({
-      storyId: ticketId,
-      category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
-      tool: 'transitionTicketState',
-      details: { toState: newState },
-      config: opts?.config,
-    });
-    return;
-  }
-  if (
-    fromState === STATE_LABELS.BLOCKED &&
-    BLOCK_RECOVERY_TARGETS.includes(newState)
-  ) {
-    await emitBlockRecoveredFriction({
-      storyId: ticketId,
-      fromState,
-      toState: newState,
-      config: opts?.config,
-    });
-  }
+async function emitBlockedFriction(ticketId, newState, opts) {
+  if (newState !== STATE_LABELS.BLOCKED) return;
+  await emitRuntimeFriction({
+    storyId: ticketId,
+    category: RUNTIME_FRICTION_CATEGORIES.STORY_BLOCKED,
+    tool: 'transitionTicketState',
+    details: { toState: newState },
+    config: opts?.config,
+  });
 }
 
 /**
@@ -297,11 +204,10 @@ async function emitBlockedFriction(ticketId, fromState, newState, opts) {
  * @param {number} ticketId
  * @param {string} newState - Must be one of STATE_LABELS.
  * @param {{ notify?: Function, cascade?: boolean, ticketSnapshot?: object, block?: { reason?: string, phase?: string, resume?: string, prUrl?: string }, _makeColumnSync?: Function, _runBlockedCommand?: Function }} [opts]
- *   `notify` fires a state-transition notification after success; a Story
- *   entering `agent::blocked` always alerts, through `notify` or the
+ *   A Story entering `agent::blocked` always alerts, through `notify` or the
  *   registered default, described by `block`, and runs
  *   `github.notifications.blockedCommand` (`_runBlockedCommand` is its test
- *   seam).
+ *   seam). No other transition notifies.
  *   `cascade: false` suppresses the upward parent cascade.
  *   `ticketSnapshot` is a pre-fetched ticket that saves the `fromState` read
  *   and the provider's label-merge read. `_makeColumnSync` is a test seam.
@@ -337,7 +243,7 @@ export async function transitionTicketState(
   });
 
   await emitInvalidTransitionFriction(ticketId, observedFrom, newState, opts);
-  await emitBlockedFriction(ticketId, fromState, newState, opts);
+  await emitBlockedFriction(ticketId, newState, opts);
 
   const boardSync = await syncProjectStatusColumn(
     provider,

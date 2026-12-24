@@ -213,8 +213,8 @@ export function resolveLightGateOutcome({ suitability } = {}) {
 }
 
 /**
- * One class per blocked verdict; retro buckets split only on the friction
- * category derived from it. Kept coarse so repeats of one cause coalesce.
+ * One class per blocked verdict; readers split only on the friction category
+ * derived from it. Kept coarse so repeats of one cause coalesce.
  *
  * @typedef {{ reason: string, refusalClass: string }} Objection
  */
