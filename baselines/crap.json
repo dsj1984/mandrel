@@ -9548,13 +9548,6 @@
       "stripNoResponseSentinel": 1,
       "upsertArgs": 3
     },
-    ".agents/scripts/mandrel-update-preflight.js": {
-      "<anon runMandrelUpdatePreflight/findings.some(f)#0>": 1,
-      "main": 6,
-      "makeProbes": 5.727369917114216,
-      "reportPreflight": 5,
-      "runMandrelUpdatePreflight": 10
-    },
     ".agents/scripts/merge-baseline.js": {
       "<anon markConflicts/merged.conflicts.filter(c)#0>": 1,
       "<anon markConflicts/merged.conflicts.filter(c)#1>": 1,
@@ -10471,12 +10464,6 @@
       "parseArgs": 2,
       "run": 1.2962962962962963,
       "runExplain": 2
-    },
-    "lib/cli/guarded-sync.js": {
-      "<anon refusalReason/()#0>": 1,
-      "markerRefusal": 2,
-      "refusalReason": 4,
-      "runGuardedSync": 3
     },
     "lib/cli/init.js": {
       "<anon planInit/step(cmd,args)#0>": 1,

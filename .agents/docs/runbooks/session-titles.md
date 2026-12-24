@@ -213,6 +213,6 @@ It is safe to allow: it only renames the current session. The entry removes
 only the tool-permission prompt; the approval for replacing a hand-set title
 (above) still applies.
 `mcp__ccd_session_mgmt__*` or `mcp__ccd_session_mgmt` also covers it, but
-allows the server's other tools too. `/mandrel-update` Step 3.6 proposes the
+allows the server's other tools too. `/mandrel-update` proposes the
 entry, and `mandrel doctor`'s `session-title-allowlist` advisory reports when
 titles are on and no settings file allows it.

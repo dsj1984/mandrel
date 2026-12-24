@@ -492,7 +492,6 @@ describe('reference docs point at script help that carries the moved facts', () 
       ],
     ],
     ['worktree-lifecycle.md', 'drain-pending-cleanup.js', ['taskkill']],
-    ['mandrel-sync-config.md', 'sync-agentrc.js', ['[REDUNDANT]']],
   ];
 
   for (const [doc, script, tokens] of ROWS) {

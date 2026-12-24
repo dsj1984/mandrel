@@ -4113,12 +4113,6 @@
       "functions": 75
     },
     {
-      "path": ".agents/scripts/mandrel-update-preflight.js",
-      "lines": 72.38,
-      "branches": 95.83,
-      "functions": 50
-    },
-    {
       "path": ".agents/scripts/merge-baseline.js",
       "lines": 93.73,
       "branches": 79.69,
@@ -4609,12 +4603,6 @@
       "lines": 97.62,
       "branches": 91.67,
       "functions": 42.86
-    },
-    {
-      "path": "lib/cli/guarded-sync.js",
-      "lines": 92.86,
-      "branches": 94.74,
-      "functions": 66.67
     },
     {
       "path": "lib/cli/init.js",

@@ -177,9 +177,9 @@ Inside Claude Code, run:
 /mandrel-update
 ```
 
-It upgrades to the newest published `mandrel`, re-syncs `.agents/`, applies
-migrations, checks the install, and walks you through reconciling your config
-and committing the bump.
+It upgrades to the newest published `mandrel`, syncs the project, checks the
+install, and walks you through updating your own docs and committing the
+upgrade.
 
 ## Contributing
 
