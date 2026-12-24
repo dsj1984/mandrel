@@ -521,6 +521,7 @@
       "usageError": 6
     },
     ".agents/scripts/file-ci-gap.js": {
+      "<anon liveIntakePorts/createIssue(filing)#0>": 2.0932944606413995,
       "<anon liveIntakePorts/searchIssues(query)#0>": 2,
       "<anon proveLabelTransition/history.events.filter(e)#0>": 3,
       "<anon proveLabelTransition/hits.sort(a,b)#0>": 1,
@@ -3747,6 +3748,18 @@
       "quoteFailureRows": 2,
       "tapFailureRows": 2,
       "tappedResult": 2
+    },
+    ".agents/scripts/lib/feedback-loop/intake-issues.js": {
+      "<anon ensureIssueLabels/output.map(row)#0>": 1,
+      "createIssue": 1,
+      "describeFailure": 2,
+      "describeMintedLabel": 2,
+      "ensureIssueLabels": 3,
+      "issueNumberFromUrl": 2,
+      "mintLabel": 3,
+      "requestGh": 1,
+      "updateIssue": 1,
+      "writeIssue": 2
     },
     ".agents/scripts/lib/feedback-loop/prior-feedback-fetcher.js": {
       "<anon extractRecurringDefectClasses/out.sort(a,b)#0>": 2,
@@ -10987,6 +11000,7 @@
       "stripKeywordValue": 3
     },
     "scripts/check-lifecycle-lint.js": {
+      "<anon findMergeLockoutViolations/allowSuffixes.some(suffix)#0>": 1,
       "<anon walkJs(dir)#0/filter(abs,dirent)#0>": 2,
       "<anon walkJs(dir)#0>": 1,
       "findMergeLockoutViolations": 6,
