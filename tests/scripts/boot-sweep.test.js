@@ -65,7 +65,11 @@ describe('runBootSweep', () => {
     assert.equal(seen.baseBranch, 'main');
     assert.equal(seen.fastForward, true);
     assert.equal(typeof seen.protectionCtx.getTicket, 'function');
-    assert.equal(typeof seen.protectionCtx.ghRunner, 'function');
+    assert.equal(
+      'ghRunner' in seen.protectionCtx,
+      false,
+      'a candidate carries its merged head, so no check reads a PR',
+    );
     // runBootSweep resolves cwd via path.resolve, so the repoRoot it threads
     // into the protection ctx is the platform-absolute form ('/tmp/repo' on
     // POSIX, 'D:\\tmp\\repo' on Windows). Resolve the expected value the same
@@ -204,7 +208,7 @@ describe('buildSummaryLine (Story #4396)', () => {
   });
 });
 
-describe('boot-sweep — one lock with the init sweep (Story #5112)', () => {
+describe('boot-sweep — one lock per checkout (Story #5112)', () => {
   const tmpDirs = [];
 
   afterEach(() => {
@@ -217,16 +221,16 @@ describe('boot-sweep — one lock with the init sweep (Story #5112)', () => {
     }
   });
 
-  it('reports skipped/lock-contended while an init sweep holds the lock', async () => {
+  it('reports skipped/lock-contended while another sweep holds the lock', async () => {
     const root = makeTempDir('boot-sweep-lock-');
     tmpDirs.push(root);
 
-    // Stand in for `single-story-init.js`'s in-flight merged-branch sweep: it
-    // resolves the very same path through the shared helper.
+    // Stand in for another run's in-flight sweep: it resolves the very same
+    // path through the shared helper.
     const held = acquireSweepLock({
       lockPath: resolveSweepLockPath({ cwd: root, tempRoot: 'temp' }),
       timeoutMs: 60_000,
-      ownerId: 'init-sweep',
+      ownerId: 'other-sweep',
     });
     assert.equal(held.acquired, true);
 
@@ -255,12 +259,12 @@ describe('boot-sweep — one lock with the init sweep (Story #5112)', () => {
     held.release();
   });
 
-  it('acquires and completes once the init sweep releases', async () => {
+  it('acquires and completes once the other sweep releases', async () => {
     const root = makeTempDir('boot-sweep-lock-');
     tmpDirs.push(root);
     const lockPath = resolveSweepLockPath({ cwd: root, tempRoot: 'temp' });
 
-    const held = acquireSweepLock({ lockPath, ownerId: 'init-sweep' });
+    const held = acquireSweepLock({ lockPath, ownerId: 'other-sweep' });
     assert.equal(held.acquired, true);
     held.release();
 

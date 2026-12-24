@@ -27,7 +27,6 @@ export function composeStoryInitResult({
   workCwd,
   worktreeCreated,
   installStatus,
-  worktreeSweep,
   dryRun,
   remote,
   boardSync = null,
@@ -50,9 +49,6 @@ export function composeStoryInitResult({
     installStatus,
     dependenciesInstalled,
     installFailed: installStatus.status === 'failed',
-    // Closed-Story worktree sweep outcome; a failure degrades here, never
-    // into an init failure. `null` under --dry-run.
-    worktreeSweep: worktreeSweep ?? null,
     dryRun,
     remoteVerified: remote.remoteVerified,
     remoteProbe: { remoteUrl: remote.remoteUrl, detail: remote.detail },

@@ -2,8 +2,8 @@
 
 /**
  * Strategies for populating a new worktree's `node_modules`: `per-worktree`
- * (PM install), `clone` (copy-on-write clone of the donor, falling back to
- * install), `symlink` (to a donor; opt-in on Windows) and `pnpm-store`.
+ * (PM install), `clone` (copy-on-write clone of the donor, else a plain copy,
+ * else install), `symlink` (to a donor; opt-in on Windows) and `pnpm-store`.
  */
 
 import crypto from 'node:crypto';
@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawnChild } from '../child-exec.js';
 import { detectPackageManager } from '../detect-package-manager.js';
 import { sleepSync } from '../util/sleep.js';
+import { findNestedInstall } from './workspace-installs.js';
 
 /**
  * Every spawn here goes through `spawnChild` so the wrapper's stdout ceiling
@@ -103,75 +104,113 @@ function symlinkNodeModules(ctx, wtPath) {
   );
 }
 
+/** Bounds one `cp` of the whole tree, clone or copy. */
+const PLACE_TIMEOUT_MS = 120_000;
+
 /**
- * Copy-on-write clone the donor's `node_modules` into the worktree. A fast
- * path only: every failure returns `cloned: false` (never throws) and the
- * regular install runs instead.
+ * Why the donor's `node_modules` cannot stand in for an install, or `null`.
+ * Checked before anything is written, so a refused tree goes straight to the
+ * install.
  *
- * @param {{ config: object, platform: NodeJS.Platform, logger: object, repoRoot: string }} ctx
- * @param {string} wtPath
- * @param {{ spawnFn?: Function, fsLike?: typeof fs }} [io]
- * @returns {{ cloned: boolean, reason?: string }}
+ * @returns {{ reason: string, detail?: string } | null}
  */
-export function cloneNodeModules(ctx, wtPath, io = {}) {
-  const spawnFn = io.spawnFn;
-  const fsLike = io.fsLike ?? fs;
-  // Real host OS, not `ctx.platform`: Windows has no clone `cp` here.
-  if (process.platform === 'win32') {
-    ctx.logger.info(
-      'worktree.node_modules strategy=clone fallback=per-worktree reason=windows-unsupported',
-    );
-    return { cloned: false, reason: 'windows-unsupported' };
+function placementRefusal(ctx, { donor, source, target, wtPath, fsLike }) {
+  // Real host OS, not `ctx.platform`: Windows has no `cp` here.
+  if (process.platform === 'win32') return { reason: 'windows-unsupported' };
+  if (!fsLike.existsSync(source)) {
+    return { reason: 'donor-node-modules-missing', detail: `donor=${source}` };
   }
-
-  const donor = resolveCloneDonor(ctx);
-  const donorNodeModules = path.join(donor, 'node_modules');
-  if (!fsLike.existsSync(donorNodeModules)) {
-    ctx.logger.info(
-      `worktree.node_modules strategy=clone fallback=per-worktree reason=donor-node-modules-missing donor=${donorNodeModules}`,
-    );
-    return { cloned: false, reason: 'donor-node-modules-missing' };
-  }
-
-  const target = path.join(wtPath, 'node_modules');
+  // cp would nest into an existing dir; let the install-skip probe decide.
   if (fsLike.existsSync(target)) {
-    // cp would nest into an existing dir; let the install-skip probe decide.
-    ctx.logger.info(
-      `worktree.node_modules strategy=clone skip reason=target-exists target=${target}`,
-    );
-    return { cloned: false, reason: 'target-exists' };
+    return { reason: 'target-exists', detail: `target=${target}` };
   }
+  // No lockfile in the worktree means nothing to compare or `ci` against.
+  const wanted = lockfileHash(wtPath, fsLike);
+  if (wanted !== null && wanted !== lockfileHash(donor, fsLike)) {
+    return { reason: 'lockfile-mismatch' };
+  }
+  const nested = findNestedInstall(donor, { worktreeRoot: ctx.worktreeRoot });
+  if (nested) {
+    return { reason: 'workspace-node-modules', detail: `package=${nested}` };
+  }
+  return null;
+}
 
-  // `--reflink=always` (not `auto`) so a slow full copy never masquerades as
-  // a free clone.
-  const cloneArgs =
-    process.platform === 'darwin'
-      ? ['-c', '-R', donorNodeModules, target]
-      : ['--reflink=always', '-R', donorNodeModules, target];
-  const result = runChild(spawnFn, 'cp', cloneArgs, {
+/**
+ * `cp` the donor tree to `target`; a partial result is removed so the next
+ * attempt, or the install, starts empty.
+ */
+function placeTree(ctx, { method, flags, source, target, wtPath, io }) {
+  const result = runChild(io.spawnFn, 'cp', [...flags, '-R', source, target], {
     cwd: wtPath,
     stdio: 'pipe',
     encoding: 'utf-8',
-    timeout: 120_000,
+    timeout: PLACE_TIMEOUT_MS,
   });
-  if (result.status !== 0) {
-    // Remove a partial copy so the fallback install starts empty.
-    try {
-      fsLike.rmSync(target, { recursive: true, force: true });
-    } catch {
-      // best-effort
-    }
-    ctx.logger.warn(
-      `worktree.node_modules strategy=clone fallback=per-worktree reason=clone-command-failed ` +
-        `(${describeAttemptFailure(result, 120_000)}) stderr=${(result.stderr ?? '').slice(0, 300)}`,
+  if (result.status === 0) {
+    ctx.logger.info(
+      `worktree.node_modules strategy=clone method=${method} target=${target} source=${source}`,
     );
-    return { cloned: false, reason: 'clone-command-failed' };
+    return true;
+  }
+  try {
+    io.fsLike.rmSync(target, { recursive: true, force: true });
+  } catch {
+    // best-effort
+  }
+  // A failed clone is the normal case off a copy-on-write filesystem.
+  const log = method === 'clone' ? ctx.logger.info : ctx.logger.warn;
+  log.call(
+    ctx.logger,
+    `worktree.node_modules strategy=clone method=${method} failed ` +
+      `(${describeAttemptFailure(result, PLACE_TIMEOUT_MS)}) stderr=${(result.stderr ?? '').slice(0, 300)}`,
+  );
+  return false;
+}
+
+/**
+ * Place the donor's `node_modules` in the worktree: a copy-on-write clone,
+ * else a plain copy. A fast path only: every refusal or failure returns
+ * `cloned: false` (never throws) and the regular install runs instead.
+ *
+ * @param {{ config: object, platform: NodeJS.Platform, logger: object, repoRoot: string, worktreeRoot?: string }} ctx
+ * @param {string} wtPath
+ * @param {{ spawnFn?: Function, fsLike?: typeof fs }} [io]
+ * @returns {{ cloned: boolean, method?: 'clone'|'copy', reason?: string }}
+ */
+export function cloneNodeModules(ctx, wtPath, { spawnFn, fsLike = fs } = {}) {
+  const donor = resolveCloneDonor(ctx);
+  const source = path.join(donor, 'node_modules');
+  const target = path.join(wtPath, 'node_modules');
+  const refusal = placementRefusal(ctx, {
+    donor,
+    source,
+    target,
+    wtPath,
+    fsLike,
+  });
+  if (refusal) {
+    ctx.logger.info(
+      `worktree.node_modules strategy=clone fallback=per-worktree reason=${refusal.reason}${refusal.detail ? ` ${refusal.detail}` : ''}`,
+    );
+    return { cloned: false, reason: refusal.reason };
   }
 
-  ctx.logger.info(
-    `worktree.node_modules strategy=clone target=${target} source=${donorNodeModules}`,
-  );
-  return { cloned: true };
+  // `--reflink=always` (not `auto`), so the log tells a clone from a copy.
+  const cloneFlags =
+    process.platform === 'darwin' ? ['-c'] : ['--reflink=always'];
+  const tree = { source, target, wtPath, io: { spawnFn, fsLike } };
+  for (const [method, flags] of [
+    ['clone', cloneFlags],
+    ['copy', []],
+  ]) {
+    if (placeTree(ctx, { ...tree, method, flags })) {
+      return { cloned: true, method };
+    }
+    // Leftovers that could not be removed: a second `cp` would nest in them.
+    if (fsLike.existsSync(target)) break;
+  }
+  return { cloned: false, reason: 'copy-command-failed' };
 }
 
 /**

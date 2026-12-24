@@ -84,14 +84,12 @@ function resolveRemoteOnlyBranch({ verdict, branch, rev, noPrArgs }) {
   return out.skip ? out : { detectedBy: out.detectedBy, prInfo: null };
 }
 
+/** `branches` are the remote-only names already past the planner's filters. */
 export function collectRemoteOnlyCandidates({
-  remoteLister,
+  branches,
   remoteName,
   cwd,
   baseBranch,
-  localSet,
-  classify,
-  filter,
   prProbe,
   branchTipShaFn,
   ancestryFn,
@@ -109,10 +107,7 @@ export function collectRemoteOnlyCandidates({
     remoteName,
   };
   const out = [];
-  for (const branch of remoteLister(cwd, remoteName)) {
-    if (localSet.has(branch)) continue;
-    if (classify(branch)) continue;
-    if (!filter(branch)) continue;
+  for (const branch of branches) {
     const verdict = classifyLatestPr({
       prInfo: prProbe(branch, cwd),
       branch,

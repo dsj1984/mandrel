@@ -580,18 +580,6 @@
       "symbol": "ensureLocalBranch"
     },
     {
-      "file": ".agents/scripts/lib/git/cached-fetch.js",
-      "symbol": "__DEFAULT_WINDOW_MS"
-    },
-    {
-      "file": ".agents/scripts/lib/git/cached-fetch.js",
-      "symbol": "__moduleCacheSize"
-    },
-    {
-      "file": ".agents/scripts/lib/git/cached-fetch.js",
-      "symbol": "__resetModuleCache"
-    },
-    {
       "file": ".agents/scripts/lib/github/framework-repo.js",
       "symbol": "parseRepoSlug"
     },

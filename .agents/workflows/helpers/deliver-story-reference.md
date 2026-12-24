@@ -1,7 +1,7 @@
 ---
 description: >-
-  Reference companion to `helpers/deliver-story.md` — the lease and
-  sweep detail, worktree-scope warnings, CI-recovery procedures, and
+  Reference companion to `helpers/deliver-story.md` — the lease
+  detail, worktree-scope warnings, CI-recovery procedures, and
   Status-column reconciliation lifted out of the runtime core so the
   always-ingested standalone-delivery prose stays lean. Not a slash command;
   consulted on demand when the core file points here.
@@ -16,14 +16,13 @@ caller: helpers/deliver-story.md
 
 ---
 
-## Step 0 — Lease preflight and merged-sweep
+## Step 0 — Lease preflight
 
-### Lease, branch seed and merged-sibling sweep
+### Lease and branch seed
 
 Init takes an exclusive, fail-closed **lease** on the Story (the assignee is
-the lease), reuses or seeds `story-<id>`, and sweeps merged `story-*`
-siblings before seeding. How each behaves — who may proceed, how long the
-claim lives, which sweep candidates are protected, the sweep lock — is in
+the lease), fetches, and reuses or seeds `story-<id>`. How each behaves — who
+may proceed, how long the claim lives, how the branch is seeded — is in
 `node .agents/scripts/single-story-init.js --help`. What to do when one of
 them stops you:
 
@@ -35,8 +34,9 @@ them stops you:
 - **`boardSync` reports a Status that did not move** → the warning names the
   fix; for a token without the `project` scope it is
   `gh auth refresh -h github.com -s project`.
-- **The sweep was skipped or failed** → nothing to do; it never blocks init,
-  and the next init sweeps again.
+- **`git fetch origin` failed** (init exits non-zero with git's message; the
+  Story is back at `agent::ready`, unassigned) → clear what git names, then
+  re-run init.
 
 ### Worktree scope is not just the Bash cwd
 
