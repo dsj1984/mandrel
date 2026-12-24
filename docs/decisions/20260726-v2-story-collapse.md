@@ -76,6 +76,9 @@ terminal envelope. There are no waves, no Epic runner, no dispatch manifest, no
 `epic/<id>` integration branch, and no `--no-ff` wave merge. A PR against `main`
 is the only merge surface.
 
+**Amended by Story #6460.** The `plan-run::<id>` label is gone: persist neither
+creates nor applies one. Ordering still comes only from `depends_on` edges.
+
 ### Consequences
 
 - The orchestration surface a reader must hold in context collapsed from a tier

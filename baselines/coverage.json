@@ -2439,12 +2439,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/plan-metrics.js",
-      "lines": 99.44,
-      "branches": 93.28,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/plan-navigation.js",
       "lines": 100,
       "branches": 93.75,
@@ -2523,12 +2517,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/plan-persist/soft-findings.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/plan-persist/source-rewrite.js",
       "lines": 99.1,
       "branches": 83.05,
@@ -2559,12 +2547,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/plan-persist/summary.js",
-      "lines": 100,
-      "branches": 88.46,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/plan-persist/supersede-ops.js",
       "lines": 100,
       "branches": 93.79,
@@ -2592,12 +2574,6 @@
       "path": ".agents/scripts/lib/orchestration/plan-reachability.js",
       "lines": 100,
       "branches": 86.84,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/plan-run-labels/reap.js",
-      "lines": 100,
-      "branches": 91.67,
       "functions": 100
     },
     {
@@ -3354,12 +3330,6 @@
       "path": ".agents/scripts/lib/orchestration/ticket-reads.js",
       "lines": 100,
       "branches": 86.67,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js",
-      "lines": 98.93,
-      "branches": 91.18,
       "functions": 100
     },
     {
@@ -4218,12 +4188,6 @@
       "path": ".agents/scripts/providers/github/tickets.js",
       "lines": 99.5,
       "branches": 92.13,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/prune-plan-run-labels.js",
-      "lines": 100,
-      "branches": 95.45,
       "functions": 100
     },
     {

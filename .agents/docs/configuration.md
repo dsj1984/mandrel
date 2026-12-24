@@ -55,7 +55,7 @@ top-level keys are validation errors.
 | ------------- | -------- | ---------------------------------------------------------------------------------- |
 | `project`     | **Yes**  | Project-local paths, base branch, validation commands, and context-hydration files. |
 | `github`      | No       | GitHub config: owner/repo, branch protection, merge methods, notifications. |
-| `planning`    | No       | `/mandrel-plan` tuning: conflict advisories, complexity routing, navigability gate. (Story sizing ceilings and the planner-context cap are code-absolute — not agentrc.) |
+| `planning`    | No       | `/mandrel-plan` tuning: complexity routing, navigability gate. (Story sizing ceilings and the planner-context cap are code-absolute — not agentrc.) |
 | `delivery`    | No       | `/mandrel-deliver` tuning: quality gates, worktree isolation, runners, CI watch, code-review providers. |
 | `qa`          | No       | Agent-driven QA harness contract: feature root, fixtures, environments, personas. |
 | `$schema`     | No       | JSON Schema pointer for editor tooling.                                            |
@@ -370,7 +370,7 @@ names or defaults.
 
 Defaults are **advisory, not Story-width ceilings**. There is no token
 ceiling and no `maxTokenBudget` envelope: sizing is cohesion-only, with split
-policy and conflict advisories as its signals.
+policy and the same-wave collision refusal as its signals.
 
 There is no snapshot knob to tune: Story #4811 retired the structural-snapshot
 block outright. Spec authoring is grounded by the author's own targeted repo

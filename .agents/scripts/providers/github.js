@@ -86,8 +86,6 @@ const DELEGATIONS = [
   ['getBranchProtection', 'branchProtection.getBranchProtection'],
   ['setBranchProtection', 'branchProtection.setBranchProtection'],
   ['ensureLabels', 'labels.ensureLabels'],
-  ['listLabels', 'labels.listLabels'],
-  ['deleteLabel', 'labels.deleteLabel'],
   ['getMergeMethods', 'mergeMethods.getMergeMethods'],
   ['setMergeMethods', 'mergeMethods.setMergeMethods'],
   ['resolveOrCreateProject', 'projectBoard.resolveOrCreateProject'],

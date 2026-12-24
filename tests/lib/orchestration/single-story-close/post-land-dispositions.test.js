@@ -42,7 +42,6 @@ function runTail(overrides = {}) {
     }),
     executeFastForwardFn: () => ({ applied: true, behind: 0 }),
     acquireLockWithWaitFn: async () => ({ acquired: true, release: () => {} }),
-    reapPlanRunLabelsForStoryFn: async () => ({ deleted: [], failed: [] }),
     rollUpEpicForStoryFn: async () => ({ closed: [], epics: [] }),
     reapWorktreePhaseFn: async () => ({ skipped: true, reason: 'none' }),
     releaseStoryLeaseFn: async () => ({ released: true }),
