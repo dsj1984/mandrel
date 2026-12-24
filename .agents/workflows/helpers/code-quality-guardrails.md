@@ -55,8 +55,7 @@ source under `tests/<mirrored-path>/<basename>.test.js`. Same-commit pairing
 keeps the bisect honest — a regression and the test that would have caught
 it land or revert together.
 
-No structural check enforces the pairing — it is a review-time rule
-(Story #5382 removed the never-read `requireSiblingTest` switch).
+No structural check enforces the pairing — it is a review-time rule.
 
 ## Rename = baseline-refresh
 

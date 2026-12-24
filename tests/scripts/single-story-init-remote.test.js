@@ -338,16 +338,18 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
     assert.deepEqual(provider.assigneeWrites.at(-1), []);
   });
 
-  it('deletes the published delivery stage when provisioning fails', async () => {
+  it('reads, posts and deletes no comment when provisioning fails', async () => {
     const provider = recordingProvider();
-    const deleted = [];
-    provider.getTicketComments = async () => [
-      {
-        id: 31,
-        body: '<!-- ap:structured-comment type="delivery-stage" -->\n\nstale',
-      },
-    ];
-    provider.deleteComment = async (id) => deleted.push(id);
+    const touched = [];
+    provider.getTicketComments = async () => {
+      touched.push('read');
+      return [];
+    };
+    provider.postComment = async () => {
+      touched.push('post');
+      return { id: 1 };
+    };
+    provider.deleteComment = async () => touched.push('delete');
 
     await assert.rejects(
       () =>
@@ -361,7 +363,7 @@ describe('single-story-init — early claim publication + rollback (Story #4620)
       /worktree boom/,
     );
 
-    assert.deepEqual(deleted, [31]);
+    assert.deepEqual(touched, []);
   });
 
   it('awaits the retried remote probe and blocks on its final detail', async () => {
@@ -506,7 +508,6 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       worktreeSweep: null,
       dryRun,
       remote: { remoteVerified: true },
-      checklistPath: null,
       boardSync,
     });
   }
@@ -522,6 +523,12 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       null,
     );
     assert.equal(compose(null, { dryRun: true }).summary.sessionTitle, null);
+  });
+
+  it('names no write-time checklist in either half', () => {
+    const { result, summary } = compose(null);
+    assert.equal('checklistPath' in result, false);
+    assert.equal('checklistPath' in summary, false);
   });
 
   it('names a refused board sync and its reason on the stdout line', () => {

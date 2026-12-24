@@ -543,9 +543,9 @@ records, so it reports `available: false` rather than an indistinguishable
 empty result. The two halves treat unknown width differently on purpose —
 § Scheduler safety mechanics.
 
-### 7. Coordination, Orchestrate and Board
+### 7. Coordination and Orchestrate
 
-Three newer subsystems sit beside the orchestration engine:
+Two newer subsystems sit beside the orchestration engine:
 
 - **Coordination channel** — `.agents/scripts/lib/coordination/`
   (`channel.js`, `event.js`, `inbox.js`, `pertinence.js`, `lifecycle.js`),
@@ -562,10 +562,6 @@ Three newer subsystems sit beside the orchestration engine:
   `orchestrate-ledger.js`, driven by
   [`/mandrel-orchestrate`](../.agents/workflows/mandrel-orchestrate.md). It
   sorts the open PRs into exactly one state each and records what it did.
-- **Dispatch board** — `lib/cli/ui/` (`server.js`, `sources.js`,
-  `board-model.js`, `board.html` / `board.js`), entry point `lib/cli/ui.js`
-  (`mandrel ui`), a local 127.0.0.1 board over the `mandrel dispatch` read
-  model. See the [dispatch-board runbook](../.agents/docs/runbooks/dispatch-board.md).
 
 **Dependency direction:** orchestration depends on coordination
 (`lib/orchestrate/inventory.js` reads the inbox and its pertinence filter),
@@ -615,22 +611,10 @@ The `/mandrel-deliver <storyId...>` slash command is the sole entry point for St
 delivery. It runs end-to-end inside the operator's Claude session, composing the
 orchestration primitives into a Story-sequencing coordinator (see
 [`workflows/mandrel-deliver.md`](../.agents/workflows/mandrel-deliver.md)). There is no
-remote-trigger surface and no deliver-runner CLI — delivery only ever runs
-locally, in a Claude session, with Story sub-agents launched through the
-Agent tool.
-
-**Dispatching to an environment.** `mandrel dispatch` (one implementation
-with `.agents/scripts/dispatch.js`) starts that session for an operator: it
-reads the `delivery.environments` registry, applies the Story's `env::<name>`
-label as the claim, and spawns the environment's argv (default
-`claude -p /mandrel-deliver <id>`) detached and shell-free, recording the pid
-and log under `<tempRoot>/dispatch/`. One pure verdict function
-(`lib/dispatch/verdict.js`) decides every action, so the command, its
-`--dry-run` and the `--status` read model cannot disagree about a refusal.
-The label, not a local file, is the record of placement: an environment's
-load is a count of open labelled Stories, readable by any tool. The launched
-delivery takes the assignee lease as usual. See the
-[dispatch runbook](../.agents/docs/runbooks/dispatch.md).
+remote-trigger surface and no deliver-runner CLI — a delivery runs in the
+session that started it, on the operator's machine or in a cloud session, with
+Story sub-agents launched through the Agent tool. The Story's `agent::*` label,
+its GitHub Projects column and its PR show how far it has got.
 
 **Side effects are direct calls, not events.** Epic #2172 routed phase
 transitions through a typed lifecycle bus with a fixed listener roster; the
@@ -741,18 +725,12 @@ path under `crap.targetDirs` spends the stamp, and close re-captures.
 `agent::blocked` is the sole runtime pause point, enforced by the workflow
 prose rather than a resident listener.
 
-### Change-set-matched audit lenses
+### Sensitive paths and review depth
 
-During review and audit, `/mandrel-deliver` resolves audit lenses inline with
-the Story review path. `plan-run-epilogue` / the Story close path call the
-audit-suite `selectAudits` SDK: it selects the audit lenses whose file patterns
-or keyword triggers match the change-set. Findings feed a bounded auto-fix loop.
-There is no audit-suite CLI.
-
-Lens selection is **not** risk-routed — there is no risk→lens router. What the
-sensitive-path classes in `audit-rules.json` route is review **depth** (`light`
-/ `standard` / `deep`, via `review-depth.js#deriveChangeLevel`), derived from
-the diff rather than from a planner's self-assessment. Removal notes:
+Delivery selects and runs no audit lens. What the sensitive-path classes in
+`audit-rules.json` route is review **depth** (`light` / `standard` / `deep`,
+via `review-depth.js#deriveChangeLevel`), derived from the diff rather than
+from a planner's self-assessment. Removal notes:
 [Deleted listeners, CLIs and the heartbeat emitter](archive/architecture-2026-08.md#deleted-listeners-clis-and-the-heartbeat-emitter).
 
 ### HITL touchpoints
@@ -1453,8 +1431,6 @@ validation. The surviving ceilings are **fixed framework constants**:
 - **`PLAN_CONTEXT_ENVELOPE_BYTE_CEILING`** (`lib/orchestration/plan-context.js`,
   256,000 bytes) — the `/mandrel-plan` authoring envelope bound; an envelope
   over it is written truncated with a `truncated` note (Story #5312).
-- **Checklist threading budget** (`lib/audit-suite/checklist-threading.js`)
-  — the audit-checklist payload cap, in a private ≈4-chars/token estimate.
   Plan-time Story sizing (`DEFAULT_MODEL_CAPACITY`) and the Spec token budget
   were deleted by Story #5312.
 - **Host runtime:** quota and billing hard stops are the operator's editor /

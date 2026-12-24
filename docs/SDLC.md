@@ -267,9 +267,7 @@ filter metadata, never a resolution input — Stories deliver across plan runs.
 
 1. **Init** — `single-story-init.js` validates the Story, takes the
    assignee lease, seeds `story-<id>` from the base branch, materializes the
-   worktree at `.worktrees/story-<id>/`, flips `agent::executing`, and
-   returns the footprint-matched write-time `checklistPath` (null when no
-   lens matches) — the same path a multi-Story dispatch prompt names.
+   worktree at `.worktrees/story-<id>/`, and flips `agent::executing`.
 2. **Implement** — against the Story's `## Spec`, `acceptance[]` and
    `verify[]`, one commit per cohesive step.
 3. **Handoff** — one command, `story-handoff.js --story <id> --cwd
@@ -305,8 +303,7 @@ filter metadata, never a resolution input — Stories deliver across plan runs.
    worktree, then the local ref). It emits one schema-validated terminal
    envelope: `landed` | `pending` | `blocked` | `failed`.
 5. **Per-run epilogue (N>1)** — `plan-run-epilogue.js` after the last Story
-   lands: the `follow-ups` roll-up and a container-Epic report; the audit
-   roster is opt-in (`--audit-roster`).
+   lands: the `follow-ups` roll-up and a container-Epic report.
 
 ### Branch model (authoritative)
 
@@ -362,20 +359,10 @@ Agents update state on GitHub, always through `update-ticket-state.js`:
   guard). Out-of-scope discoveries become a `follow-ups` comment, rolled up
   per run at the epilogue. `diagnose-friction.js` is separate: it wraps a
   command and records a local NDJSON signal, never a ticket comment.
-- **Delivery stage**: each Story carries at most one `delivery-stage`
-  structured comment, so a tool on another machine can show how far a
-  delivery has got. It is written on stage entry only: init completing
-  writes `build`, handoff
-  starting writes `handoff`, close starting writes `close`, and
-  `single-story-confirm-merge.js` starting writes `merge`. Phases inside a
-  stage are never published, and entering the stage the comment already
-  names writes nothing. The body is a one-line summary plus a JSON block
-  `{ "kind": "delivery-stage", "storyId", "stage", "prNumber", "updatedAt" }`
-  and nothing else; `parseDeliveryStage` in
-  [`story-stage-publish.js`](../.agents/scripts/lib/orchestration/story-stage-publish.js)
-  reads it back. Like the local story-progress record it is advisory: one
-  attempt, a failure is logged at debug and swallowed, and no exit code or
-  envelope depends on it.
+- **Where a Story stands**: the `agent::*` label, the Projects v2 Status
+  column and the PR are the record, readable from any machine; the host's own
+  session list shows the session that is delivering it. Start a delivery with
+  `/mandrel-deliver <id>`, in a local or a cloud session.
 
 ### Cross-clone coordination
 
@@ -539,22 +526,11 @@ Consumer adoption steps are in
 
 ## Static analysis & audit orchestration
 
-Audit lenses are woven into delivery as a **shift-left** model in which each
-lens concern is verified at one tier, chosen by the lens's `scope` field in
-`audit-rules.json` (resolved by `resolveLensTier`).
-
-| Tier | When | What runs | Blocking? |
-| --- | --- | --- | --- |
-| Tier 1 — write-time | During implementation of a **sub-agent-dispatched** Story (multi-Story runs) | Footprint-matched **local**-lens authoring checklists written into the worker's dispatch prompt (`checklistPath`) | advisory |
-| Tier 2 — Story-scope | Worker push (held review) and `single-story-close.js` | Review pillars over the Story diff via the provider chain, posted as `verification-results` — no lens pass (retired by Story #5416) | blocking on 🔴 |
-| Tier 3 — run closeout | `plan-run-epilogue.js --audit-roster` (N>1, **opt-in**) | Cumulative + global lenses (`selectAudits`) over the run's combined landed change, posted as a `plan-run-audit-roster` comment for the host to walk | advisory |
-
-- **`local`** lenses are decidable from one Story's diff; **`cumulative`**
-  lenses only across a run's combined diff; **`global`** lenses are
-  whole-product properties. The run-closeout roster excludes local lenses.
-- There is no risk-routed lens tier. The `sensitivePaths` classes in
-  `audit-rules.json` route review **depth**, not lenses.
-- A one-Story (inline) run receives no Tier 1 checklist.
+Delivery runs no audit lens: the Story-scope review below judges the diff, and
+the `sensitivePaths` classes in `audit-rules.json` route its **depth**. An
+operator who wants audits after a Story or a run names the `/audit-*` lenses to
+run and gives them the changed files; each lens decides for itself whether it
+applies to the project.
 
 ### Code review
 

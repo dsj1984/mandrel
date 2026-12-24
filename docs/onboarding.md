@@ -20,7 +20,6 @@ mandrel/
 ├── .agents/                  # Distributed: the materialized payload
 │   ├── instructions.md       # ★ Primary system prompt — load this first
 │   ├── agents/               # Role-scoped spawn boot contexts (optional)
-│   ├── audit-checklists/     # Generated per-lens audit checklists
 │   ├── rules/                # Domain-agnostic coding/ops rules
 │   ├── skills/               # Two-tier skill library (core/ + stack/)
 │   ├── workflows/            # SDLC & audit slash-command workflows
@@ -121,7 +120,7 @@ npm run lint              # biome ci + markdownlint + the lifecycle/workflow-cli
                           #   label-vocabulary/arch-cycles ratchets, then the
                           #   generated-doc drift gate (docs:check); if it fails
                           #   on drift, run docs:gen to regenerate
-npm run docs:gen          # Regenerate config/workflows docs and audit lens checklists
+npm run docs:gen          # Regenerate the config and workflow docs
 npm run skills:index      # Regenerate the skills index
 npm run format            # biome format --write . — JavaScript/JSON only, NOT markdown
 npm run format:check      # biome ci . — verify without modifying files

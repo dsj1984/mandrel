@@ -1,50 +1,15 @@
-/** Audit-lens selection over `audit-rules.json`. */
+/**
+ * Change-set matching over `audit-rules.json`: the sensitive-path classes that
+ * route review depth, and whether a change touches a screen.
+ */
 
 import { readdirSync, readFileSync } from 'node:fs';
-import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getPaths, PROJECT_ROOT, resolveConfig } from '../config-resolver.js';
-import { softFailOrThrow } from '../degraded-mode.js';
-import { gitSpawn } from '../git-utils.js';
+import { PROJECT_ROOT, resolveConfig } from '../config-resolver.js';
 import { resolveNavConfig } from '../orchestration/plan-navigation.js';
-import { isTestFile, testStem as stemOf } from '../test-weakening.js';
 import { globMatcher } from '../util/glob-match.js';
-import { escapeRegExp } from '../util/regex.js';
-import { withTimeout } from '../util/with-timeout.js';
 import { readAuditRulesSync } from './audit-rules-reader.js';
 import { resolveSensitivePaths } from './sensitive-paths.js';
-
-const DEFAULT_GIT_TIMEOUT_MS = 30000;
-
-/**
- * Lens `scope` vocabulary; `global` is never narrowed by change set.
- *
- * @type {readonly ['local', 'cumulative', 'global']}
- */
-const LENS_TIERS = Object.freeze(['local', 'cumulative', 'global']);
-
-/**
- * @returns {'local' | 'cumulative' | 'global'} The lens's declared tier.
- */
-export function resolveLensTier(lens) {
-  const rulesData = readAuditRulesSync();
-
-  const entry = rulesData.audits?.[lens];
-  if (!entry) {
-    throw new Error(
-      `resolveLensTier: unknown lens '${lens}' — not registered in audit-rules.json`,
-    );
-  }
-
-  const { scope } = entry;
-  if (!LENS_TIERS.includes(scope)) {
-    throw new Error(
-      `resolveLensTier: lens '${lens}' declares invalid scope '${scope}'; expected one of ${LENS_TIERS.join(', ')}`,
-    );
-  }
-
-  return scope;
-}
 
 /**
  * `sensitivePaths` classes the change set touches (review depth and plan
@@ -97,8 +62,8 @@ const WEB_ASSET_EXTENSIONS = Object.freeze(['.html', '.css', '.jsx', '.tsx']);
 
 /**
  * A dependency's or fixture's asset says nothing about the consumer's own
- * surface — nor does the synced Mandrel payload (`.agents/`), whose beta mods
- * ship `.tsx` hook modules.
+ * surface — nor does the synced Mandrel payload (`.agents/`), which is not the
+ * consumer's code.
  */
 const WEB_SCAN_SKIP_DIRS = Object.freeze([
   '.agents',
@@ -138,10 +103,8 @@ export function _resetWebSurfaceCache() {
 /**
  * Tri-state: `null` when the manifest exists but is unreadable/unparseable
  * (callers fail open); an absent manifest is a determinate `false`.
- *
- * @param {readonly string[]} packageList
  */
-function declaresDependencyIn(root, packageList) {
+function declaresWebFramework(root) {
   let raw;
   try {
     raw = readFileSync(path.join(root, 'package.json'), 'utf8');
@@ -163,12 +126,8 @@ function declaresDependencyIn(root, packageList) {
     name
       .replace(/^@/, '')
       .split('/')
-      .some((segment) => packageList.includes(segment)),
+      .some((segment) => WEB_FRAMEWORK_PACKAGES.includes(segment)),
   );
-}
-
-function declaresWebFramework(root) {
-  return declaresDependencyIn(root, WEB_FRAMEWORK_PACKAGES);
 }
 
 /**
@@ -208,9 +167,9 @@ function scanForWebAssets(root) {
 }
 
 /**
- * `target: "web"` applicability from the consumer's checkout: route globs, a
- * web framework dependency, or a web asset. Fails OPEN when indeterminate — a
- * wasted lens run is recoverable, silently dropped coverage is not.
+ * Whether the checkout has a rendered frontend at all: route globs, a web
+ * framework dependency, or a web asset. Fails OPEN when indeterminate — an
+ * extra app check is recoverable, a silently skipped one is not.
  *
  * @param {{ config?: object|null, projectRoot?: string }} [params]
  * @returns {boolean}
@@ -233,289 +192,10 @@ function hasWebSurface({ config, projectRoot = PROJECT_ROOT } = {}) {
   return result;
 }
 
-/** ORMs / query builders, matched segment-wise (`@prisma/client` → `prisma`). */
-const ORM_PACKAGES = Object.freeze([
-  'prisma',
-  'drizzle-orm',
-  'typeorm',
-  'sequelize',
-  'mongoose',
-  'knex',
-  'objection',
-  'kysely',
-  'mikro-orm',
-  'bookshelf',
-  'waterline',
-]);
-
-const PERSISTENCE_SCHEMA_EXTENSIONS = Object.freeze(['.sql', '.prisma']);
-
-const MIGRATION_DIR_NAMES = Object.freeze(['migrations', 'migrate']);
-
-/**
- * A migrations directory counts only under one of these parents, so unrelated
- * ones (e.g. Mandrel's own `lib/migrations/`) are not persistence markers.
- */
-const DB_MIGRATION_PARENTS = Object.freeze([
-  'db',
-  'database',
-  'prisma',
-  'drizzle',
-  'supabase',
-  'sql',
-]);
-
-/** @type {Map<string, boolean>} */
-const _persistenceFsCache = new Map();
-
-/** Test-only. */
-export function _resetPersistenceLayerCache() {
-  _persistenceFsCache.clear();
-}
-
-function declaresOrmDependency(root) {
-  return declaresDependencyIn(root, ORM_PACKAGES);
-}
-
-/**
- * Bounded near-root walk shared by the persistence and policy probes. Unlike
- * the web scan, an exhausted budget is `false` (these artifacts live near the
- * root); only an unreadable root is `null`.
- *
- * @param {string} root
- * @param {{
- *   isMarkerDir?: (dir: string, name: string) => boolean,
- *   isMarkerFile: (dir: string, name: string) => boolean,
- * }} matchers `dir` is the entry's parent directory.
- * @returns {boolean|null}
- */
-function scanNearRoot(root, { isMarkerDir = () => false, isMarkerFile }) {
-  let budget = WEB_SCAN_MAX_ENTRIES;
-  const queue = [{ dir: root, depth: 0 }];
-
-  while (queue.length > 0) {
-    const { dir, depth } = queue.shift();
-    let entries;
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      if (dir === root) return null;
-      continue;
-    }
-
-    for (const entry of entries) {
-      if (budget-- <= 0) return false; // bounded near-root scan exhausted
-      if (!entry.isDirectory()) {
-        if (isMarkerFile(dir, entry.name)) return true;
-        continue;
-      }
-      if (WEB_SCAN_SKIP_DIRS.includes(entry.name)) continue;
-      if (isMarkerDir(dir, entry.name)) return true;
-      if (depth + 1 <= WEB_SCAN_MAX_DEPTH) {
-        queue.push({ dir: path.join(dir, entry.name), depth: depth + 1 });
-      }
-    }
-  }
-  return false;
-}
-
-function scanForPersistenceArtifacts(root) {
-  return scanNearRoot(root, {
-    isMarkerDir: (dir, name) =>
-      MIGRATION_DIR_NAMES.includes(name) &&
-      DB_MIGRATION_PARENTS.includes(path.basename(dir)),
-    isMarkerFile: (_dir, name) =>
-      PERSISTENCE_SCHEMA_EXTENSIONS.includes(path.extname(name)),
-  });
-}
-
-/**
- * Applicability predicate for `target: "data-model"` lenses: an ORM
- * dependency or a schema artifact. Fails OPEN like {@link hasWebSurface}.
- *
- * @param {{ config?: object|null, projectRoot?: string }} [params]
- * @returns {boolean}
- */
-export function hasPersistenceLayer({ projectRoot = PROJECT_ROOT } = {}) {
-  if (_persistenceFsCache.has(projectRoot)) {
-    return _persistenceFsCache.get(projectRoot);
-  }
-
-  const declared = declaresOrmDependency(projectRoot);
-  // `null` is indeterminate, not false — fail open.
-  const result =
-    declared === null || declared === true
-      ? true
-      : scanForPersistenceArtifacts(projectRoot) !== false;
-
-  _persistenceFsCache.set(projectRoot, result);
-  return result;
-}
-
-function resolvePolicyCorpusGlobs(config) {
-  const globs = config?.project?.policies?.corpusGlobs;
-  return Array.isArray(globs) ? globs.filter((g) => typeof g === 'string') : [];
-}
-
-const POLICY_TEXT_EXTENSIONS = Object.freeze([
-  '.md',
-  '.mdx',
-  '.html',
-  '.htm',
-  '.astro',
-  '.txt',
-]);
-
-const POLICY_DIR_NAMES = Object.freeze(['policies', 'legal']);
-
-/**
- * A bare `privacy.md` is not enough: only an explicit compound names a
- * published policy rather than, say, a lens checklist about privacy.
- */
-const POLICY_BASENAME_PATTERN =
-  /(privacy[-_]policy|cookie[-_](policy|notice)|refund[-_]policy|cancellation[-_]policy|terms[-_]of[-_](service|use)|terms[-_]and[-_]conditions)/i;
-
-/** @type {Map<string, boolean>} */
-const _policyCorpusFsCache = new Map();
-
-/** Test-only. */
-export function _resetPolicyCorpusCache() {
-  _policyCorpusFsCache.clear();
-}
-
-function isPolicyTextFile(dir, name) {
-  if (!POLICY_TEXT_EXTENSIONS.includes(path.extname(name).toLowerCase())) {
-    return false;
-  }
-  const underPolicyDir = dir
-    .split(path.sep)
-    .some((segment) => POLICY_DIR_NAMES.includes(segment.toLowerCase()));
-  return underPolicyDir || POLICY_BASENAME_PATTERN.test(name);
-}
-
-function scanForPolicyFiles(root) {
-  return scanNearRoot(root, {
-    isMarkerFile: (dir, name) =>
-      isPolicyTextFile(path.relative(root, dir), name),
-  });
-}
-
-/**
- * Applicability predicate for `target: "policies"` lenses: configured corpus
- * globs, or a conventional policy file. Fails OPEN like {@link hasWebSurface}.
- *
- * @param {{ config?: object|null, projectRoot?: string }} [params]
- * @returns {boolean}
- */
-export function hasPolicyCorpus({ config, projectRoot = PROJECT_ROOT } = {}) {
-  if (resolvePolicyCorpusGlobs(config).length > 0) return true;
-
-  if (_policyCorpusFsCache.has(projectRoot)) {
-    return _policyCorpusFsCache.get(projectRoot);
-  }
-
-  // `null` is indeterminate, not false — fail open.
-  const result = scanForPolicyFiles(projectRoot) !== false;
-
-  _policyCorpusFsCache.set(projectRoot, result);
-  return result;
-}
-
-/** Integration families, matched segment-wise like {@link WEB_FRAMEWORK_PACKAGES}. */
-const INTEGRATION_PACKAGES = Object.freeze(
-  'stripe clerk auth0 resend sendgrid postmark mailgun nodemailer twilio telnyx aws-sdk google-cloud pinecone openai anthropic-ai sentry axios got node-fetch undici ky'.split(
-    ' ',
-  ),
-);
-
-const BINDING_CONFIG_FILE_PATTERN =
-  /^(wrangler\.(toml|jsonc?)|serverless\.(ya?ml|ts)|Chart\.yaml)$/;
-
-const OUTBOUND_SOURCE_PATTERN = /\.(c?js|mjs|tsx?|py|go)$/;
-
-const OUTBOUND_CALL_PATTERN =
-  /\bfetch\(|\bhttps?\.request\(|\brequests\.(get|post|put|patch|delete)\(|\bhttpx\.|\bhttp\.Get\(/;
-
-const OUTBOUND_SNIFF_BYTES = 64 * 1024;
-
-/** @type {Map<string, boolean>} */
-const _externalDepsFsCache = new Map();
-
-/** Test-only. */
-export function _resetExternalDependenciesCache() {
-  _externalDepsFsCache.clear();
-}
-
-const TEST_FILE_PATTERN = /\.(test|spec)\./;
-
-function readHead(file) {
-  try {
-    return readFileSync(file, 'utf8').slice(0, OUTBOUND_SNIFF_BYTES);
-  } catch {
-    return '';
-  }
-}
-
-function hasOutboundCall(dir, name) {
-  return (
-    OUTBOUND_SOURCE_PATTERN.test(name) &&
-    !TEST_FILE_PATTERN.test(name) &&
-    OUTBOUND_CALL_PATTERN.test(readHead(path.join(dir, name)))
-  );
-}
-
-function isIntegrationMarker(dir, name) {
-  return BINDING_CONFIG_FILE_PATTERN.test(name) || hasOutboundCall(dir, name);
-}
-
-/** `null` from either signal is indeterminate, not false — fail open. */
-function probeExternalDependencies(root) {
-  return (
-    declaresDependencyIn(root, INTEGRATION_PACKAGES) !== false ||
-    scanNearRoot(root, { isMarkerFile: isIntegrationMarker }) !== false
-  );
-}
-
-/**
- * Applicability predicate for `target: "integrations"` lenses: an integration
- * SDK or HTTP-client dependency, a platform-binding config, or an outbound call
- * in non-test source. Fails OPEN like {@link hasWebSurface}.
- *
- * @param {{ config?: object|null, projectRoot?: string }} [params]
- * @returns {boolean}
- */
-export function hasExternalDependencies({ projectRoot = PROJECT_ROOT } = {}) {
-  if (!_externalDepsFsCache.has(projectRoot)) {
-    _externalDepsFsCache.set(
-      projectRoot,
-      probeExternalDependencies(projectRoot),
-    );
-  }
-  return _externalDepsFsCache.get(projectRoot);
-}
-
 export function matchesAnyFilePattern(patterns, files) {
   if (!patterns?.length || !files?.length) return false;
   const matchers = patterns.map((p) => globMatcher(p, { dot: true }));
   return files.some((file) => matchers.some((m) => m(file)));
-}
-
-/**
- * Union of every `target: "web"` lens's `triggers.filePatterns` — read from
- * the manifest, never re-listed, so there is one glob set to extend.
- *
- * @param {{ audits?: Record<string, object> }} rules
- * @returns {string[]} Deduplicated globs, in manifest order.
- */
-function resolveWebFilePatterns(rules) {
-  const patterns = new Set();
-  for (const entry of Object.values(rules?.audits ?? {})) {
-    if (entry?.target !== 'web') continue;
-    for (const glob of entry?.triggers?.filePatterns ?? []) {
-      if (typeof glob === 'string' && glob !== '') patterns.add(glob);
-    }
-  }
-  return [...patterns];
 }
 
 function probeWebSurface(probe) {
@@ -529,9 +209,11 @@ function probeWebSurface(probe) {
 function matchWebPaths(files) {
   if (!Array.isArray(files)) return { matchedPaths: [], indeterminate: true };
   try {
-    const patterns = resolveWebFilePatterns(readAuditRulesSync());
+    const { filePatterns } = readAuditRulesSync().webSurface;
     return {
-      matchedPaths: files.filter((f) => matchesAnyFilePattern(patterns, [f])),
+      matchedPaths: files.filter((f) =>
+        matchesAnyFilePattern(filePatterns, [f]),
+      ),
       indeterminate: false,
     };
   } catch {
@@ -541,9 +223,10 @@ function matchWebPaths(files) {
 
 /**
  * Whether a change touches a screen: a web-capable project AND a path
- * matching a web lens glob. Planning's `/prototype` offer and delivery's app
- * check share it. Both arms fail OPEN: an unreadable manifest or a `null`
- * file list is `indeterminate` and still `detected` on a web-capable project.
+ * matching a `webSurface.filePatterns` glob. Planning's `/prototype` offer and
+ * delivery's app check share it. Both arms fail OPEN: an unreadable manifest
+ * or a `null` file list is `indeterminate` and still `detected` on a
+ * web-capable project.
  *
  * @param {{ files?: string[]|null, config?: object|null, projectRoot?: string, hasWebSurfaceFn?: typeof hasWebSurface }} params
  * @returns {{ detected: boolean, webSurface: boolean, matchedPaths: string[], indeterminate: boolean }}
@@ -564,315 +247,4 @@ export function matchWebSurface({
     matchedPaths,
     indeterminate,
   };
-}
-
-const SOURCE_CODE_EXTENSIONS = Object.freeze([
-  '.js',
-  '.mjs',
-  '.cjs',
-  '.jsx',
-  '.ts',
-  '.tsx',
-]);
-
-/**
- * `sourceWithoutSiblingTest`: a source file changed with no same-stem test
- * in the change set.
- */
-export function changeSetLacksSiblingTest(changedFiles) {
-  const files = (Array.isArray(changedFiles) ? changedFiles : []).filter(
-    (f) => typeof f === 'string' && f.length > 0,
-  );
-  const testStems = new Set(
-    files.filter((f) => isTestFile(f)).map((f) => stemOf(f)),
-  );
-  const sources = files.filter(
-    (f) => !isTestFile(f) && SOURCE_CODE_EXTENSIONS.includes(path.extname(f)),
-  );
-  return sources.some((src) => !testStems.has(stemOf(src)));
-}
-
-/**
- * Returns `{ selectedAudits, ticketId, gate, context }`, or a degraded
- * envelope (gate-mode throws) on git timeout or an unresolvable `headRef`.
- *
- * @param {object} params
- * @param {import('../ITicketingProvider.js').ITicketingProvider} params.provider
- * @param {string[]} [params.changedFiles] Known change set (skips `git diff`);
- *   required post-land, where `base...head` is empty.
- * @param {string} [params.headRef] Pass explicitly in a shared checkout.
- * @param {(cwd: string, ...args: string[]) => Promise<{status:number, stdout:string, stderr:string}>} [params.injectedGitSpawn]
- * @param {{ argv?: string[], env?: NodeJS.ProcessEnv }} [params.gateModeOpts]
- * @param {typeof hasWebSurface} [params.hasWebSurfaceFn]
- * @param {typeof hasPersistenceLayer} [params.hasPersistenceLayerFn]
- * @param {typeof hasPolicyCorpus} [params.hasPolicyCorpusFn]
- * @param {typeof hasExternalDependencies} [params.hasExternalDependenciesFn]
- */
-export async function selectAudits({
-  ticketId,
-  gate,
-  provider,
-  changedFiles: injectedChangedFiles,
-  baseBranch = 'main',
-  headRef = 'HEAD',
-  injectedGitSpawn,
-  gitTimeoutMsOverride,
-  gateModeOpts,
-  hasWebSurfaceFn = hasWebSurface,
-  hasPersistenceLayerFn = hasPersistenceLayer,
-  hasPolicyCorpusFn = hasPolicyCorpus,
-  hasExternalDependenciesFn = hasExternalDependencies,
-}) {
-  const config = resolveConfig();
-  const timeoutMs = gitTimeoutMsOverride ?? DEFAULT_GIT_TIMEOUT_MS;
-  const rulesData = await loadAuditRules(config);
-
-  const ticket = await provider.getTicket(ticketId);
-  const contentToSearch = ticketSearchText(ticket);
-
-  const runGit = injectedGitSpawn ?? (async (...args) => gitSpawn(...args));
-
-  const hasInjectedChangedFiles = Array.isArray(injectedChangedFiles);
-
-  if (!hasInjectedChangedFiles && headRef !== 'HEAD') {
-    const degraded = await resolveHeadRefOrDegrade({
-      runGit,
-      headRef,
-      timeoutMs,
-      gateModeOpts,
-    });
-    if (degraded) return degraded;
-  }
-
-  let changedFiles;
-  if (hasInjectedChangedFiles) {
-    changedFiles = injectedChangedFiles
-      .map((f) => String(f).trim())
-      .filter(Boolean);
-  } else {
-    const acquired = await acquireChangedFilesFromDiff({
-      runGit,
-      baseBranch,
-      headRef,
-      timeoutMs,
-      gateModeOpts,
-    });
-    if (acquired.degraded) return acquired.degraded;
-    changedFiles = acquired.files;
-  }
-
-  const selectedAudits = matchAuditRules({
-    audits: rulesData.audits ?? {},
-    gate,
-    contentToSearch,
-    changedFiles,
-    projectSupportsTarget: makeTargetApplicabilityProbe({
-      config,
-      hasWebSurfaceFn,
-      hasPersistenceLayerFn,
-      hasPolicyCorpusFn,
-      hasExternalDependenciesFn,
-    }),
-  });
-
-  return {
-    selectedAudits,
-    ticketId,
-    gate,
-    context: {
-      changedFiles,
-      changedFilesCount: changedFiles.length,
-      // Callers assert this matches the requested branch. `null` when injected:
-      // no ref was diffed, so none may pass that assertion.
-      resolvedRef: hasInjectedChangedFiles ? null : headRef,
-      ticketTitle: ticket.title,
-    },
-  };
-}
-
-async function loadAuditRules(config) {
-  const rulesPath = path.join(
-    PROJECT_ROOT,
-    getPaths(config).schemasRoot,
-    'audit-rules.json',
-  );
-  try {
-    return JSON.parse(await fs.readFile(rulesPath, 'utf8'));
-  } catch (err) {
-    throw new Error(
-      `Failed to read audit-rules from ${rulesPath}: ${err.message}`,
-    );
-  }
-}
-
-function ticketSearchText(ticket) {
-  return `${ticket.title || ''} ${ticket.body || ''}`.toLowerCase();
-}
-
-/**
- * An unresolvable `headRef` would silently diff a different change set, so it
- * degrades instead. Returns `null` when it resolves.
- *
- * @param {{ runGit: Function, headRef: string, timeoutMs: number, gateModeOpts?: object }} params
- */
-async function resolveHeadRefOrDegrade({
-  runGit,
-  headRef,
-  timeoutMs,
-  gateModeOpts,
-}) {
-  let resolved;
-  try {
-    resolved = await withTimeout(
-      runGit(process.cwd(), 'rev-parse', '--verify', '--quiet', headRef),
-      timeoutMs,
-      { label: 'select-audits rev-parse headRef' },
-    );
-  } catch (err) {
-    if (err?.code === 'ETIMEDOUT') {
-      return softFailOrThrow(
-        'GIT_DIFF_TIMEOUT',
-        `select-audits: git rev-parse ${headRef} timed out after ${timeoutMs} ms`,
-        gateModeOpts,
-      );
-    }
-    throw err;
-  }
-  if (resolved?.status !== 0 || !resolved.stdout.trim()) {
-    return softFailOrThrow(
-      'HEAD_REF_UNRESOLVED',
-      `select-audits: requested ref '${headRef}' could not be resolved in this checkout; refusing to diff against a phantom change set`,
-      gateModeOpts,
-    );
-  }
-  return null;
-}
-
-/**
- * A non-zero diff yields `{ files: [] }`; a timeout yields `{ degraded }`.
- *
- * @param {{ runGit: Function, baseBranch: string, headRef: string, timeoutMs: number, gateModeOpts?: object }} params
- * @returns {Promise<{ files?: string[], degraded?: object }>}
- */
-async function acquireChangedFilesFromDiff({
-  runGit,
-  baseBranch,
-  headRef,
-  timeoutMs,
-  gateModeOpts,
-}) {
-  let diff;
-  try {
-    diff = await withTimeout(
-      runGit(
-        process.cwd(),
-        'diff',
-        '--name-only',
-        `${baseBranch}...${headRef}`,
-      ),
-      timeoutMs,
-      { label: 'select-audits git diff' },
-    );
-  } catch (err) {
-    if (err?.code === 'ETIMEDOUT') {
-      // Degrade rather than fall through to keyword-only matching.
-      return {
-        degraded: softFailOrThrow(
-          'GIT_DIFF_TIMEOUT',
-          `select-audits: git diff against ${baseBranch} timed out after ${timeoutMs} ms`,
-          gateModeOpts,
-        ),
-      };
-    }
-    throw err;
-  }
-  if (diff?.status !== 0) return { files: [] };
-  return {
-    files: diff.stdout
-      .split('\n')
-      .map((f) => f.trim())
-      .filter(Boolean),
-  };
-}
-
-/**
- * Whole-word match: a substring test fires on fragments ("auth" in "author").
- */
-function matchesAnyKeyword(keywords, content) {
-  return keywords.some((kw) => {
-    return new RegExp(`\\b${escapeRegExp(kw.toLowerCase())}\\b`).test(content);
-  });
-}
-
-/**
- * Lazily memoized per target, so a roster without a `web` lens never pays the
- * filesystem scan.
- *
- * @param {{ config: object, hasWebSurfaceFn: Function, hasPersistenceLayerFn: Function, hasPolicyCorpusFn: Function, hasExternalDependenciesFn: Function }} params
- * @returns {(target: string) => boolean}
- */
-function makeTargetApplicabilityProbe({
-  config,
-  hasWebSurfaceFn,
-  hasPersistenceLayerFn,
-  hasPolicyCorpusFn,
-  hasExternalDependenciesFn,
-}) {
-  const probes = {
-    web: hasWebSurfaceFn,
-    'data-model': hasPersistenceLayerFn,
-    policies: hasPolicyCorpusFn,
-    integrations: hasExternalDependenciesFn,
-  };
-  const memo = new Map();
-  return (target) => {
-    if (!memo.has(target)) {
-      const probe = probes[target];
-      memo.set(target, probe ? probe({ config }) : true);
-    }
-    return memo.get(target);
-  };
-}
-
-function lensTriggerFires(triggers, contentToSearch, changedFiles) {
-  return (
-    matchesAnyKeyword(triggers.keywords || [], contentToSearch) ||
-    matchesAnyFilePattern(triggers.filePatterns || [], changedFiles) ||
-    (triggers.sourceWithoutSiblingTest === true &&
-      changeSetLacksSiblingTest(changedFiles))
-  );
-}
-
-/**
- * @param {{
- *   audits: Record<string, object>,
- *   gate: string,
- *   contentToSearch: string,
- *   changedFiles: string[],
- *   projectSupportsTarget: (target: string) => boolean,
- * }} params
- */
-function matchAuditRules({
-  audits,
-  gate,
-  contentToSearch,
-  changedFiles,
-  projectSupportsTarget,
-}) {
-  const selectedAudits = [];
-  for (const [auditName, ruleOpts] of Object.entries(audits)) {
-    const triggers = ruleOpts.triggers || {};
-
-    if (!triggers.gates?.includes(gate)) continue;
-
-    // An inapplicable lens still keyword-matches prose (`audit-seo` on
-    // `<!-- meta: -->`); listing it teaches operators to skip listed lenses.
-    const { target } = ruleOpts;
-    if (target && target !== 'any' && !projectSupportsTarget(target)) continue;
-
-    if (lensTriggerFires(triggers, contentToSearch, changedFiles)) {
-      selectedAudits.push(auditName);
-    }
-  }
-  return selectedAudits;
 }

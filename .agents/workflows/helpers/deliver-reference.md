@@ -1,9 +1,9 @@
 ---
 description:
   On-demand reference appendix for /mandrel-deliver — the sequencing edge cases,
-  role-scoped dispatch mechanics, lite-route inline execution, checklist
-  threading, and the per-run epilogue. Read it when the matching lever is in
-  play; the lean spine in deliver.md links here.
+  role-scoped dispatch mechanics, lite-route inline execution, and the per-run
+  epilogue. Read it when the matching lever is in play; the lean spine in
+  deliver.md links here.
 ---
 
 # /mandrel-deliver — reference appendix (on-demand)
@@ -153,8 +153,8 @@ which decides on the resolved set size alone). The rule is digest § 1: a
 one-Story run is `inline`, every Story of a multi-Story run is `subagent`
 however lite its body. A Story with `dispatchMode: "inline"` executes
 [`deliver-story.md`](deliver-story.md) **inline in this session** — no
-`story-worker` boot — threading the same `docsDigestPath` / `checklistPath` /
-change-set discipline as a spawned worker.
+`story-worker` boot — with the same `docsDigestPath` and change-set discipline
+as a spawned worker.
 
 **Issue a beat's spawns in one turn.** A beat hands you a ready set, not a
 queue: those Stories have no dependency edge between them and no shared write
@@ -179,14 +179,9 @@ own Step 3, serialized — see `/mandrel-deliver` § Closing what the workers ha
 **The beat writes the prompt; you pass the file.** Each `ready[]` entry carries
 a `promptPath` under `<tempRoot>/run-<id>/`, and that file is the whole spawn
 payload: the Story id, the `workCwd` conventions, the `docsDigestPath` (null
-when `project.docsContextFiles` is unset), the `checklistPath` — the
-footprint-matched write-time audit checklist built from the Story's declared
-`changes[]` / `references[]`, null when nothing matched, at the same
-Story-scoped path `single-story-init.js` returns in its envelope — the Story's
-`## Context` and `## References` sections verbatim when present, and the tail
-(`story-handoff.js`). It
-names no workflow doc as a mandatory read. An unmatched checklist costs nothing: the maker-blind close-scope pass
-still covers the Story.
+when `project.docsContextFiles` is unset), the Story's `## Context` and
+`## References` sections verbatim when present, and the tail
+(`story-handoff.js`). It names no workflow doc as a mandatory read.
 
 **Inline fallback (`roleScopedAgents: false` / no-nesting harness).** When the
 kill-switch is off, or the host cannot spawn a sub-agent at this nesting depth,
@@ -249,10 +244,9 @@ node .agents/scripts/plan-run-epilogue.js --stories 101,102
 Its steps — the follow-up roll-up and the read-only container-Epic report —
 are in its `--help`.
 
-**The audit roster is opt-in.** `--audit-roster` posts a cross-Story lens
-roster, and the host MUST then walk every listed lens against the combined
-diff, one `auditor` sub-agent per lens. That walk is expensive, so **the
-operator asks for it** — exactly as for the pre-mortem plan critic.
+**Audits after a run are the operator's call.** The epilogue picks none. An
+operator who wants them names the lenses and gives each the run's changed
+files; dispatch one `auditor` sub-agent per lens, all in one turn.
 
 A single-Story run skips the epilogue — follow-ups are captured on merge
 confirm instead (`captureStoryFollowUps`).
@@ -297,7 +291,7 @@ confirm instead (`captureStoryFollowUps`).
 | **Per-Story (always)** | Gates, branch discipline, close-and-land | `deliver-story` / `single-story-close` |
 | **Per-Story (handoff)** | `verify[]` entries · `acceptance[]` judged by a fresh reviewer | `story-handoff.js` + `acceptance-check.js` |
 | **Per-Story (derived level)** | Review depth | `review-depth.js` + `code-review.js` |
-| **Per-run (N>1)** | Follow-up roll-up · container-Epic report (· audit roster on `--audit-roster`) | `plan-run-epilogue.js` once at run end |
+| **Per-run (N>1)** | Follow-up roll-up · container-Epic report | `plan-run-epilogue.js` once at run end |
 | **Per-Story land tail** | Follow-up capture · status resync · Epic rollup · ref cleanup · base fast-forward | `single-story-close/phases/post-land.js` (in-process, per-step reported) |
 
 ## Async merge-confirm mode (`delivery.mergeWatch.mode: "async"`)

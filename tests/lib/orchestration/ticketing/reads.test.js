@@ -8,8 +8,8 @@ import {
   assertValidStructuredCommentType,
   buildStorylessTicketSnapshot,
   findStructuredComment,
+  forgetStructuredComment,
   getProviderRawCommentsCache,
-  invalidateRawCommentsCache,
   isValidStructuredCommentType,
   STATE_LABELS,
   STRUCTURED_COMMENT_TYPES,
@@ -86,6 +86,7 @@ describe('ticketing/reads — constants and validators', () => {
       'story-run-progress',
       'story-perf-summary',
       'epic-perf-report',
+      'plan-run-audit-roster',
     ]) {
       assert.equal(
         STRUCTURED_COMMENT_TYPES.includes(t),
@@ -301,10 +302,10 @@ describe('ticketing/reads — per-ticketId raw-comments cache (Story #2465)', ()
     );
   });
 
-  it('invalidateRawCommentsCache is a no-op for unknown providers and missing entries', () => {
-    invalidateRawCommentsCache(null, 1);
-    invalidateRawCommentsCache({}, 1);
-    invalidateRawCommentsCache('not-an-object', 1);
+  it('forgetStructuredComment is a no-op for unknown providers and missing entries', () => {
+    forgetStructuredComment(null, 1, 'progress');
+    forgetStructuredComment({}, 1, 'progress');
+    forgetStructuredComment('not-an-object', 1, 'progress');
   });
 });
 

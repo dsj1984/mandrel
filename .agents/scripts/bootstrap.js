@@ -106,7 +106,8 @@ Flags:
                             methods) without accepting every other default.
   --skip-github             Skip the GitHub-side bootstrap entirely
   --with-quality            Opt-in: install local quality gates (pre-commit
-                            hook + quality:preview/watch scripts).
+                            hook, quality:preview script, baseline merge
+                            driver).
                             (default: off — prompted y/N).
   --dry-run                 Collect info and print the plan; change nothing
   --with-project-board      Opt-in: provision the Projects V2 Status field

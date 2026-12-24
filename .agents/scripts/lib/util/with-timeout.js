@@ -5,14 +5,13 @@
  * @template T
  * @param {Promise<T> | T} input
  * @param {number} ms - Timeout in milliseconds. Must be a non-negative integer.
- * @param {{ label?: string }} [opts] - `label` is embedded in the timeout message.
  * @returns {Promise<T>}
  */
-export function withTimeout(input, ms, { label = 'operation' } = {}) {
+export function withTimeout(input, ms) {
   let timer;
   const timeout = new Promise((_, reject) => {
     timer = setTimeout(() => {
-      const err = new Error(`${label} timed out after ${ms} ms`);
+      const err = new Error(`operation timed out after ${ms} ms`);
       err.code = 'ETIMEDOUT';
       reject(err);
     }, ms);

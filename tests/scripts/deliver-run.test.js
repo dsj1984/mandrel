@@ -21,7 +21,6 @@ import {
   resolveRunIds,
   runDeliverRunBeat,
 } from '../../.agents/scripts/deliver-run.js';
-import { buildStoryChecklist } from '../../.agents/scripts/lib/audit-suite/index.js';
 import { resolveStoryWorkerModel } from '../../.agents/scripts/lib/config/agent-models.js';
 import { noteRefusedLimit } from '../../.agents/scripts/lib/gh-rate-limit.js';
 import {
@@ -415,51 +414,7 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
     assert.match(prompt, /story-handoff\.js --story 101 --cwd <workCwd>/);
     assert.match(prompt, /prefix \*\*every\*\* path-based/);
     assert.match(prompt, /Docs digest: none/);
-  });
-
-  it('threads the checklist path the dispatch-checklist builder produced', async () => {
-    const cwd = makeTempDir('deliver-run-');
-    const seen = [];
-    const { envelope } = await beat(
-      { nodes: [node(101, { files: ['lib/api/routes.js'] })] },
-      { stories: '101', cwd },
-      {
-        buildChecklistFn: (args) => {
-          seen.push(args);
-          return {
-            checklistPath: path.join(args.runTempDir, 'story-101-checklist.md'),
-          };
-        },
-      },
-    );
-
-    assert.strictEqual(seen.length, 1);
-    assert.deepEqual(
-      seen[0].changes.map((c) => c.path),
-      ['lib/api/routes.js'],
-      'the footprint comes from the Story body the probe already fetched',
-    );
-    const prompt = readFileSync(envelope.ready[0].promptPath, 'utf8');
-    assert.match(prompt, /story-101-checklist\.md/);
-  });
-
-  it('names the same Story-scoped checklist path single-story-init returns (Story #5518)', async () => {
-    const cwd = makeTempDir('deliver-run-');
-    const probed = node(101, {
-      files: ['.agents/scripts/lib/orchestration/code-review.js'],
-    });
-    const { envelope } = await beat(
-      { nodes: [probed] },
-      { stories: '101', cwd },
-    );
-    const { checklistPath } = buildStoryChecklist({
-      storyId: 101,
-      body: probed.body,
-      config: CONFIG,
-    });
-    assert.ok(checklistPath, 'a lens matched this footprint');
-    const prompt = readFileSync(envelope.ready[0].promptPath, 'utf8');
-    assert.ok(prompt.includes(checklistPath), 'the prompt names that path');
+    assert.doesNotMatch(prompt, /checklist/i);
   });
 
   it("embeds the Story's Context and References sections verbatim (Story #5518)", async () => {
@@ -500,7 +455,6 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
       storyId: 7,
       mainRepo: '/repo',
       docsDigestPath: null,
-      checklistPath: null,
     });
     const reads = prompt.slice(
       prompt.indexOf('## Reads'),
@@ -511,16 +465,6 @@ describe('deliver-run — the dispatch prompt (AC-3)', () => {
       /\.agents\/workflows\/|deliver-digest|deliver-story/,
     );
     assert.doesNotMatch(prompt, /Steps 0 through 2\.5/);
-  });
-
-  it('says so plainly when nothing matched the footprint', () => {
-    const prompt = renderDispatchPrompt({
-      storyId: 7,
-      mainRepo: '/repo',
-      docsDigestPath: null,
-      checklistPath: null,
-    });
-    assert.match(prompt, /Write-time checklist: none matched/);
   });
 });
 

@@ -301,7 +301,7 @@ describe('CRAP seat refusal (AC-2)', () => {
     return buildCrapSeatScorer(options, {
       cwd: '/repo',
       isFresh: ({ requireScope }) => ({
-        fresh: fresh && requireScope === 'incremental',
+        fresh: fresh && requireScope === 'affected',
       }),
       loadCoverage: () => ({}),
       scan: async () => ({

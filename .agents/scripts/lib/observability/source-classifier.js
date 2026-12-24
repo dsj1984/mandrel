@@ -20,7 +20,6 @@ const FRAMEWORK_PREFIXES = Object.freeze([
  */
 const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'agents-bootstrap-github.js',
-  'apply-quality-bootstrap.js',
   'audit-baselines.js',
   'audit-exceptions.js',
   'audit-labels-bootstrap.js',
@@ -53,12 +52,10 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'deliver-recover.js',
   'deliver-run.js',
   'diagnose-friction.js',
-  'dispatch.js',
   'drain-pending-cleanup.js',
   'evidence-gate.js',
   'file-ci-gap.js',
   'generate-config-docs.js',
-  'generate-lens-checklists.js',
   'generate-skills-index.js',
   'generate-workflows-doc.js',
   'gh-usage-report.js',
@@ -75,7 +72,6 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'pr-watch-with-update.js',
   'prune-plan-run-labels.js',
   'quality-preview.js',
-  'quality-watch.js',
   'resolve-doc-tiers.js',
   'resolve-stories.js',
   'resync-status-column.js',

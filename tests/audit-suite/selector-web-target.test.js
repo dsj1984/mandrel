@@ -1,34 +1,26 @@
 /**
- * The keyword-boundary fix (see `selector-keyword-boundary.test.js`) killed the
- * accidental *fragment* matches, but it does not help a web lens whose keyword
- * legitimately whole-word-matches ordinary prose. `audit-seo` triggers on
- * `"meta"`, and every Story body carries a `<!-- meta: {...} -->` machine
- * comment — so SEO still selected on this repo, which is a Node CLI + prompt
- * framework with no web surface at all. The roster's instruction is that the
- * host MUST walk every listed lens, so an inapplicable entry is both wasted
- * spend and a trained-in reason to ignore the MUST.
- *
- * The gate: a lens declaring `target: "web"` in `audit-rules.json` is skipped
- * when `hasWebSurface()` finds no web surface in the consumer's checkout.
- * Absent `target` means "always applicable" — no existing lens changes.
+ * `matchWebSurface` decides whether a change touches a screen, for the
+ * handoff's app check and planning's `/prototype` offer. Two arms: a probe of
+ * the project's own checkout, and the `webSurface.filePatterns` globs in
+ * `audit-rules.json`. Both fail open.
  */
 
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import fs, { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import Ajv from 'ajv';
 
 import {
   _resetWebSurfaceCache,
+  matchesAnyFilePattern,
   matchWebSurface,
-  selectAudits,
 } from '../../.agents/scripts/lib/audit-suite/selector.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-import { MockProvider } from '../fixtures/mock-provider.js';
 
 /** The project-level arm of the shared screen test. */
 const hasWebSurface = (args) => matchWebSurface(args).webSurface;
@@ -42,31 +34,6 @@ const schema = JSON.parse(
   readFileSync(path.join(SCHEMAS_ROOT, 'audit-rules.schema.json'), 'utf8'),
 );
 
-/** A Story body exactly as `/mandrel-plan` writes it — machine comment and all. */
-const STORY_BODY_WITH_META_COMMENT = [
-  '<!-- meta: {"type":"story","planRun":"run-4579"} -->',
-  '',
-  'Retire the dead epic merge-lock probe from the close pipeline.',
-].join('\n');
-
-function makeProvider(body) {
-  return new MockProvider({
-    tickets: {
-      700: { id: 700, title: 'Retire the merge-lock probe', body, labels: [] },
-    },
-  });
-}
-
-function select({ body, changedFiles, gate = 'gate3', hasWebSurfaceFn }) {
-  return selectAudits({
-    ticketId: 700,
-    gate,
-    provider: makeProvider(body),
-    changedFiles,
-    hasWebSurfaceFn,
-  }).then((r) => r.selectedAudits);
-}
-
 function fixtureRoot(files = {}) {
   const root = makeTempDir('mandrel-websurface-');
   for (const [rel, contents] of Object.entries(files)) {
@@ -78,68 +45,30 @@ function fixtureRoot(files = {}) {
   return root;
 }
 
-test('selector: audit-seo is not selected on a no-web-surface repo despite a whole-word "meta" hit', async () => {
-  // Sanity-check the premise first: the keyword really does match. If this
-  // assertion ever fails the test below would pass vacuously.
-  assert.match(STORY_BODY_WITH_META_COMMENT, /\bmeta\b/);
-
-  const selected = await select({
-    body: STORY_BODY_WITH_META_COMMENT,
-    changedFiles: ['.agents/scripts/lib/orchestration/close-pipeline.js'],
-    hasWebSurfaceFn: () => false,
+// First in the file: the manifest reader caches its first successful read.
+test('paths: an unreadable manifest is indeterminate and fails open', () => {
+  const read = fs.readFileSync;
+  mock.method(fs, 'readFileSync', (file, ...rest) => {
+    if (String(file).endsWith('audit-rules.json')) throw new Error('EACCES');
+    return read(file, ...rest);
   });
-
-  assert.ok(
-    !selected.includes('audit-seo'),
-    `audit-seo selected on a no-web repo via the Story body's meta comment: ${selected}`,
-  );
-});
-
-test('selector: no web lens survives the gate on a no-web-surface repo', async () => {
-  const selected = await select({
-    body: 'Rework the ui, seo, meta and accessibility handling of the component tree.',
-    changedFiles: ['.agents/scripts/mandrel-deliver.js'],
-    hasWebSurfaceFn: () => false,
-  });
-
-  for (const lens of [
-    'audit-seo',
-    'audit-ux-ui',
-    'audit-accessibility',
-    'audit-mobile',
-    'audit-navigability',
-  ]) {
-    assert.ok(
-      !selected.includes(lens),
-      `${lens} declares target: "web" and must not select on a no-web repo: ${selected}`,
-    );
+  syncBuiltinESMExports();
+  try {
+    const files = ['lib/a.js'];
+    const capable = matchWebSurface({ files, hasWebSurfaceFn: () => true });
+    assert.equal(capable.indeterminate, true);
+    assert.equal(capable.detected, true);
+    const flat = matchWebSurface({ files, hasWebSurfaceFn: () => false });
+    assert.equal(flat.detected, false, 'a project with no frontend stays out');
+  } finally {
+    mock.restoreAll();
+    syncBuiltinESMExports();
   }
 });
 
-test('selector: end-to-end with the real probe on a web-free checkout drops audit-seo (no seam)', async () => {
-  const root = fixtureRoot({ 'package.json': JSON.stringify({ name: 'cli' }) });
-  const selected = await select({
-    body: STORY_BODY_WITH_META_COMMENT,
-    changedFiles: ['.agents/scripts/lib/audit-suite/selector.js'],
-    hasWebSurfaceFn: ({ config }) =>
-      hasWebSurface({ config, projectRoot: root }),
-  });
-
-  assert.ok(!selected.includes('audit-seo'), `got: ${selected}`);
-  assert.ok(!selected.includes('audit-ux-ui'), `got: ${selected}`);
-  assert.ok(!selected.includes('audit-accessibility'), `got: ${selected}`);
-  assert.ok(!selected.includes('audit-navigability'), `got: ${selected}`);
-  // …while the applicable lenses still select, so this is a targeted gate and
-  // not a roster-wide silencing.
-  assert.ok(selected.includes('audit-clean-code'), `got: ${selected}`);
-  assert.ok(selected.includes('audit-architecture'), `got: ${selected}`);
-});
-
-test('selector: THIS repo has a web surface — the real probe finds the board page', () => {
+test('probe: THIS repo has no web surface', () => {
   _resetWebSurfaceCache();
-  // `mandrel ui` ships a rendered page (lib/cli/ui/board.html and .css), so
-  // the web lenses apply to this repo's own changes.
-  assert.equal(hasWebSurface({ config: null }), true);
+  assert.equal(hasWebSurface({ config: null }), false);
 });
 
 test('probe signal 1: configured planning.navigation routeGlobs mark the project web-capable', () => {
@@ -190,7 +119,7 @@ test('probe: a .css under a test directory is NOT a web surface', () => {
 test('probe: a .tsx in the synced .agents/ payload is NOT a web surface', () => {
   const root = fixtureRoot({
     'package.json': JSON.stringify({ name: 'cli' }),
-    '.agents/mods/mandrel-status/hooks/register.tsx': 'export {};',
+    '.agents/templates/page.tsx': 'export {};',
     'src/index.js': 'export default 1;',
   });
   assert.equal(hasWebSurface({ config: null, projectRoot: root }), false);
@@ -208,73 +137,8 @@ test('probe: a Node-only consumer is not web-capable', () => {
   assert.equal(hasWebSurface({ config: null, projectRoot: root }), false);
 });
 
-test('selector: a web lens IS selected when the probe finds a web surface', async () => {
-  const selected = await select({
-    body: STORY_BODY_WITH_META_COMMENT,
-    changedFiles: ['app/routes/index.tsx'],
-    hasWebSurfaceFn: () => true,
-  });
-
-  assert.ok(
-    selected.includes('audit-seo'),
-    `audit-seo must still select on a real web project: ${selected}`,
-  );
-});
-
-test('selector: a target-less lens still selects on a no-web-surface repo', async () => {
-  const selected = await select({
-    body: 'Harden the auth flow: rate-limit the login endpoint.',
-    changedFiles: ['.agents/scripts/lib/orchestration/run-epilogue.js'],
-    hasWebSurfaceFn: () => false,
-  });
-
-  // audit-clean-code (filePatterns `**/*`), audit-architecture (lib glob) and
-  // audit-security (whole-word "auth") declare no `target` — absent means
-  // always-applicable, so the gate must not touch them.
-  for (const lens of [
-    'audit-clean-code',
-    'audit-architecture',
-    'audit-security',
-  ]) {
-    assert.ok(
-      selected.includes(lens),
-      `${lens} declares no target and must be unaffected by the web gate: ${selected}`,
-    );
-  }
-});
-
-test('selector: the probe is not consulted when no web lens clears its gate', async () => {
-  let probeCalls = 0;
-  // gate1 lists no `target: "web"` lens, so a Node-only project must not pay
-  // the filesystem scan at all.
-  await select({
-    body: 'Refactor the dispatcher.',
-    changedFiles: ['.agents/scripts/mandrel-deliver.js'],
-    gate: 'gate1',
-    hasWebSurfaceFn: () => {
-      probeCalls += 1;
-      return false;
-    },
-  });
-  assert.equal(probeCalls, 0);
-});
-
-test('selector: the probe is resolved at most once per call', async () => {
-  let probeCalls = 0;
-  await select({
-    body: 'ui seo meta accessibility route tree',
-    changedFiles: ['.agents/scripts/mandrel-deliver.js'],
-    hasWebSurfaceFn: () => {
-      probeCalls += 1;
-      return false;
-    },
-  });
-  // Four `target: "web"` lenses clear gate3; the probe must be memoized.
-  assert.equal(probeCalls, 1);
-});
-
-// (d) Fail-open: an indeterminate probe treats the project as web-capable.
-//     A wasted lens run is recoverable; silently dropped coverage is not.
+// Fail-open: an indeterminate probe treats the project as web-capable.
+// An extra app check is recoverable; a silently skipped one is not.
 
 test('probe: an unparseable package.json is indeterminate and fails open', () => {
   const root = fixtureRoot({ 'package.json': '{ this is not json' });
@@ -296,22 +160,81 @@ test('probe: an absent package.json alone does not fail open — the scan decide
   assert.equal(hasWebSurface({ config: null, projectRoot: root }), false);
 });
 
-test('audit-rules.json declares target: "web" on exactly the web lenses', () => {
-  const webLenses = Object.entries(rules.audits)
-    .filter(([, entry]) => entry.target === 'web')
-    .map(([lens]) => lens)
-    .sort();
+const WEB_CAPABLE = Object.freeze({ hasWebSurfaceFn: () => true });
 
-  assert.deepEqual(webLenses, [
-    'audit-accessibility',
-    'audit-mobile',
-    'audit-navigability',
-    'audit-seo',
-    'audit-ux-ui',
+test('paths: the shipped web-surface globs are exactly these 20', () => {
+  assert.deepEqual(rules.webSurface.filePatterns, [
+    '**/*.html',
+    '**/*.astro',
+    '**/components/**/*.{js,jsx,ts,tsx,vue,svelte}',
+    '**/app/**/{page,layout,route,head,default,template,loading,error,not-found}.{js,jsx,ts,tsx}',
+    '**/pages/**/*.{js,jsx,ts,tsx,vue}',
+    '**/routes/**/*.{jsx,tsx,vue,svelte}',
+    '**/frontend/**/*.js',
+    '**/sitemap*',
+    '**/robots*',
+    '**/app/**/{page,layout,route,head,default,template,loading,error,not-found,opengraph-image,twitter-image}.{js,jsx,ts,tsx}',
+    '**/components/**/*.{tsx,jsx,vue,svelte}',
+    '**/styles/**',
+    '**/*.css',
+    '**/*.{scss,sass,less}',
+    '**/tailwind.config.{js,ts,cjs,mjs}',
+    '**/theme/**',
+    '**/tokens/**',
+    '**/design-system/**',
+    '**/playwright.config.{js,ts,cjs,mjs}',
+    '**/cypress.config.{js,ts,cjs,mjs}',
   ]);
 });
 
-test('audit-rules.json validates against its schema with the target key present', () => {
+test('paths: a file under each web surface is detected, a backend file is not', () => {
+  const screens = [
+    'app/blog/[slug]/page.tsx',
+    'app/sitemap.ts',
+    'design-system/tokens.css',
+    'pages/about.jsx',
+    'playwright.config.ts',
+    'public/index.html',
+    'src/components/ui/Button.tsx',
+    'src/routes/dashboard.tsx',
+    'tailwind.config.ts',
+  ];
+  const match = matchWebSurface({
+    files: [...screens, '.agents/scripts/deliver-run.js', 'docs/guide.md'],
+    ...WEB_CAPABLE,
+  });
+  assert.equal(match.detected, true);
+  assert.deepEqual(match.matchedPaths, screens);
+
+  const backend = matchWebSurface({ files: ['lib/a.js'], ...WEB_CAPABLE });
+  assert.equal(backend.detected, false);
+  assert.equal(backend.indeterminate, false);
+});
+
+test('paths: an unknown change set is indeterminate and fails open', () => {
+  const match = matchWebSurface({ files: null, ...WEB_CAPABLE });
+  assert.equal(match.indeterminate, true);
+  assert.equal(match.detected, true);
+});
+
+test('matchesAnyFilePattern: pinned single-glob behaviour', () => {
+  const matches = (pattern, file) => matchesAnyFilePattern([pattern], [file]);
+  assert.equal(matches('**.js', 'bundlejs'), false);
+  assert.equal(matches('**/*.lock', 'yarn.lock'), true);
+  assert.equal(matches('**/auth/*.js', 'src/auth/login.js'), true);
+  assert.equal(matches('*.md', 'README.md'), true);
+});
+
+test('matchesAnyFilePattern: returns true when any pattern matches any file', () => {
+  assert.equal(
+    matchesAnyFilePattern(['*.ts', 'src/**/*.js'], ['src/lib/foo.js']),
+    true,
+  );
+  assert.equal(matchesAnyFilePattern(['*.ts'], ['foo.js']), false);
+  assert.equal(matchesAnyFilePattern([], ['foo.js']), false);
+});
+
+test('audit-rules.json validates against its schema and holds no per-lens entries', () => {
   const ajv = new Ajv({ strict: false });
   const validate = ajv.compile(schema);
   assert.equal(
@@ -319,38 +242,10 @@ test('audit-rules.json validates against its schema with the target key present'
     true,
     `validation errors: ${JSON.stringify(validate.errors, null, 2)}`,
   );
-});
-
-test('schema: target is optional (absent means always-applicable)', () => {
-  const ajv = new Ajv({ strict: false });
-  const validate = ajv.compile(schema);
-  assert.equal(
-    validate({
-      version: 1,
-      audits: {
-        'audit-thing': { triggers: { gates: ['gate1'] }, scope: 'local' },
-      },
-    }),
-    true,
-    'a lens entry with no target must still validate',
-  );
-});
-
-test('schema: target rejects a value outside the enum', () => {
-  const ajv = new Ajv({ strict: false });
-  const validate = ajv.compile(schema);
-  assert.equal(
-    validate({
-      version: 1,
-      audits: {
-        'audit-thing': {
-          triggers: { gates: ['gate1'] },
-          scope: 'local',
-          target: 'mobile',
-        },
-      },
-    }),
-    false,
-    'an unregistered target value must fail validation',
-  );
+  assert.deepEqual(Object.keys(rules).sort(), [
+    'sensitivePaths',
+    'version',
+    'webSurface',
+  ]);
+  assert.equal(validate({ ...rules, audits: {} }), false);
 });

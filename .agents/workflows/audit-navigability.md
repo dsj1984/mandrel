@@ -2,8 +2,7 @@
 description: >-
   Audit the whole route tree against the consumer's nav-registry SSOT —
   every route has a persona nav door and no nav href is dead. A
-  deliberately-global lens exempt from the cross-epic-leak guard and
-  routed onto route-adding change sets.
+  deliberately-global lens.
 claude-description: Audit that every route has a nav door and no nav link is dead.
 ---
 
@@ -16,7 +15,7 @@ symmetric failure modes are the **orphaned route** (registered but no
 nav-registry entry surfaces it for any persona — only a hardcoded deep-link
 reaches it) and the **dead nav href** (a nav entry points at a route that does
 not exist). This is **mechanism, not content**: the lens reads the consumer's
-configured route tree and nav-registry SSOT and is a **silent no-op when neither
+configured route tree and nav-registry SSOT and does **not apply when neither
 is configured**. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
 `{{auditResultsDir}}/audit-navigability-results.md`. Dimension values:
@@ -25,38 +24,25 @@ is configured**. The shared lens machinery lives in
 
 ## Applicability
 
-**Web targets only.** Registered with `target: "web"` in
-[`audit-rules.json`](../schemas/audit-rules.json). This is consistent with the
-lens's own no-op contract below rather than an additional constraint: the
-web-surface probe's first signal _is_ configured `routeGlobs`, so a consumer
-that has configured this lens's route-tree SSOT always clears the gate. The
-gate only bites where the lens had no route data to read anyway — it converts a
-silent no-op run into no run at all.
+**Web targets with a configured route tree only.** Before anything else, read
+`planning.navigation` in `.agentrc.json`. With neither `routeGlobs` nor
+`navRegistry` set the lens has no route data to read: do what
+[Configuration](#configuration) says for that case and stop.
 
-## Whole-route-tree scope (global lens — leak-guard-exempt)
+## Whole-route-tree scope (global lens)
 
 Unlike the change-set-scoped lenses, this lens **always evaluates the whole
-route tree + the whole nav registry**, even when the change that triggered it
+route tree + the whole nav registry**, even when the change under audit
 touched only one route file. Reachability is a global property: adding one
 route can orphan it, but removing or renaming a route elsewhere can also break
 a nav href that the change set never touched.
-
-Because of this, the navigability lens declares `"scope": "global"` in
-[`audit-rules.json`](../schemas/audit-rules.json) — the single source of truth
-`resolveLensTier` in
-[`lib/audit-suite/selector.js`](../scripts/lib/audit-suite/selector.js) reads —
-and is **exempt from the cross-epic-leak guard** that narrows every other lens's
-evidence to the change set's `changedFiles`. The exemption is scoped to this
-lens only — the guard is **not** weakened for any other lens, and it never lets
-a foreign change set leak into a scoped lens.
 
 ```text
 {{changedFiles}}
 ```
 
-- For this lens, **ignore** the `{{changedFiles}}` block above even when it is
-  populated: navigability is evaluated codebase-wide regardless. The block is
-  rendered only for envelope-shape parity with the scoped lenses.
+- For this lens, **ignore** the `{{changedFiles}}` block above as a filter even
+  when it is populated. It is only a hint: check the routes it names first.
 
 ## Execution strategy
 
@@ -77,9 +63,10 @@ Read the consumer's navigability config (resolved from `.agentrc.json`):
   SSOT this lens reads.
 
 If **neither** `routeGlobs` nor `navRegistry` is present under
-`planning.navigation`, emit a one-line "navigability not configured — skipped"
-note and exit without findings. Do **not** invent a route tree or guess a nav
-registry.
+`planning.navigation`, write the core's
+[not-applicable report](helpers/audit-lens-core.md#not-applicable) with the
+reason "navigability not configured — skipped" and stop. Do **not** invent a
+route tree or guess a nav registry.
 
 ## Step 1: Enumerate the route tree
 

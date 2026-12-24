@@ -96,8 +96,8 @@ The bootstrap pipeline, in order:
 3. **Project-side mutations.** Seeds `.agentrc.json` from
    [`starter-agentrc.json`](starter-agentrc.json), merges the framework's
    runtime dependencies into `package.json`, runs the install, wires the
-   system prompt (see below), gitignores derived artefacts, and runs the
-   quality-gates installer. The flat `.claude/commands/` tree is generated
+   system prompt (see below), gitignores derived artefacts, and, only with
+   `--with-quality`, installs the local quality gates. The flat `.claude/commands/` tree is generated
    at install time (via `prepare`) and on every `mandrel sync`/`update` —
    see [`mandrel sync-commands`](#mandrel-sync-commands) below.
 4. **GitHub-side mutations.** Creates the label taxonomy, branch protection,
@@ -223,8 +223,6 @@ Run `mandrel --help` for a subcommand list. Each subcommand supports
 | `update` | Upgrade mandrel to the newest published version. | `--dry-run`, `--install-cmd` |
 | `migrate` | Apply pending migrations, or the steps of a version range. | `--from`, `--to`, `--dry-run` |
 | `explain` | Print resolved config values and their sources. | `--json` |
-| `dispatch` | Start, resume or stop a Story in a named environment. | `--env`, `--resume`, `--stop`, `--status`, `--json`, `--done-limit`, `--dry-run` |
-| `ui` | Serve the local dispatch board on 127.0.0.1. | `--port` |
 | `uninstall` | Reverse a recorded install using the install ledger. | `--include-github`, `--dry-run` |
 
 <!-- END GENERATED:cli-subcommands -->
@@ -380,8 +378,8 @@ a single vendored manifest that ships inside the bundle:
   `typhonjs-ast-walker`, and `babel-runtime`, which those packages require
   without declaring); its `optionalDependencies` block lists packages
   used behind graceful-degradation paths (`typescript` for TS-source
-  scoring in the complexity engine, `chokidar` for `quality:watch`,
-  `@commitlint/load` for commit-subject sizing).
+  scoring in the complexity engine, `@commitlint/load` for commit-subject
+  sizing).
 
 **How a consumer satisfies them:** `bootstrap` (above) merges the required
 set into your `package.json` `dependencies` and runs your package manager's
@@ -434,7 +432,6 @@ what keeps that footer refused. The execution-model contract is owned by
 | [`scripts/lib/orchestration/`](scripts/lib/orchestration/) | In-process orchestration SDK used by the CLI wrappers. |
 | [`schemas/`](schemas/) | JSON Schema contracts for config, manifests, reports, and persisted runtime artefacts. |
 | [`templates/`](templates/) | Doc stubs `mandrel init` copies for a missing `project.docsContextFiles` entry. |
-| [`mods/`](mods/) | Beta, opt-in Claude Code mods. Inert until a developer loads one; see [`docs/runbooks/mods.md`](docs/runbooks/mods.md). |
 
 ---
 
@@ -458,7 +455,7 @@ what keeps that footer refused. The execution-model contract is owned by
 | Adopt the QA workflows (`/qa-explore`, `/qa-assist`, `/qa-run`) in your project | [§ Adopting the QA harness](#adopting-the-qa-harness) |
 | Coordinate two operators on the same repo (lease model) | [§ Multi-developer coordination](#multi-developer-coordination) |
 | Tell other sessions the base is red, a sibling landed or a design changed | [`docs/runbooks/coordination-channel.md`](docs/runbooks/coordination-channel.md) |
-| Opt into the beta `mandrel-status` band above the prompt | [`docs/runbooks/mods.md`](docs/runbooks/mods.md) |
+| Start a delivery, and see where a Story stands | `/mandrel-deliver <id>` in a local or cloud session; then the Story's `agent::` label, its GitHub Projects column and its PR ([`docs/SDLC.md` § State sync](https://github.com/dsj1984/mandrel/blob/main/docs/SDLC.md#state-sync)) |
 | Operator runbooks (listed at the end of every `mandrel sync` / `init` / `update`) | [`docs/runbooks/`](docs/runbooks/) |
 
 ---
@@ -549,9 +546,7 @@ read the workflow file itself. Every workflow is a self-contained
 contract.
 
 Every workflow begins with a flat YAML-ish frontmatter block delimited by
-`---` lines. The parser in
-[`frontmatter.js`](scripts/lib/audit-suite/frontmatter.js) reads a flat
-key/value map; nested structures are not supported.
+`---` lines: a flat key/value map, with no nested structures.
 
 ```yaml
 ---
@@ -559,9 +554,7 @@ description: <one-paragraph summary surfaced in the skill index>
 ---
 ```
 
-`description` is recommended. Keep it under roughly 280 characters; the
-audit-suite summary helpers truncate after three sentences. Missing
-frontmatter falls back to the file's first prose paragraph.
+`description` is recommended. Keep it under roughly 280 characters.
 
 `claude-description` is an optional second, shorter description for Claude
 Code only:

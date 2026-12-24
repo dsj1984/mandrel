@@ -5,6 +5,7 @@
  *     its `path` (literal or glob) matches;
  *   - `check-baselines --gate bundle-size` loads and evaluates the result;
  *   - a declared bundle matching no file fails the refresh and writes nothing;
+ *   - a component's floor caps one bundle's size;
  *   - growth over 1 KB is recorded (the epsilon is KB, not bytes);
  *   - `--help` prints usage and writes nothing.
  */
@@ -32,8 +33,8 @@ const REPO_ROOT = path.resolve(
 const SCRIPTS = path.join(REPO_ROOT, '.agents', 'scripts');
 
 const BUNDLES = [
-  { name: 'app', path: 'dist/app.js', limit: '200 kB' },
-  { name: 'chunks', path: 'dist/chunks/*.js', limit: '500 kB' },
+  { name: 'app', path: 'dist/app.js' },
+  { name: 'chunks', path: 'dist/chunks/*.js' },
 ];
 
 function kb(bytes) {
@@ -55,7 +56,7 @@ describe('update-bundle-size-baseline.js', () => {
     root = undefined;
   });
 
-  function seed(bundles = BUNDLES) {
+  function seed(bundles = BUNDLES, gate = {}) {
     root = makeTempDir('bundle-size-refresh-');
     mkdirSync(path.join(root, 'dist', 'chunks'), { recursive: true });
     writeFileSync(
@@ -72,6 +73,7 @@ describe('update-bundle-size-baseline.js', () => {
                 enabled: true,
                 baselinePath: 'baselines/bundle-size.json',
                 bundles,
+                ...gate,
               },
             },
           },
@@ -130,6 +132,33 @@ describe('update-bundle-size-baseline.js', () => {
     const report = JSON.parse(check.stdout.slice(check.stdout.indexOf('{')));
     assert.deepEqual(report.schemaErrors, []);
     assert.equal(report.gates[0].kind, 'bundle-size');
+  });
+
+  it('a per-bundle ceiling fails the bundle above it and no other', () => {
+    seed(BUNDLES, {
+      components: { app: ['app'], chunks: ['chunks'] },
+      floors: { app: { totalKb: 10 }, chunks: { totalKb: 10 } },
+    });
+    const check = (appKb) => {
+      writeArtifact('dist/app.js', 'x'.repeat(appKb * 1024));
+      writeArtifact('dist/chunks/one.js', 'y'.repeat(9 * 1024));
+      assert.equal(run(root, 'update-bundle-size-baseline.js').status, 0);
+      const res = run(root, 'check-baselines.js', [
+        '--gate',
+        'bundle-size',
+        '--no-friction',
+      ]);
+      const report = JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
+      const breaches = report.gates[0].components.flatMap((c) =>
+        c.violations.map((v) => [c.component, v.axis, v.value, v.floor]),
+      );
+      return { status: res.status, breaches };
+    };
+
+    assert.deepEqual(check(10), { status: 0, breaches: [] });
+    const over = check(12);
+    assert.notEqual(over.status, 0);
+    assert.deepEqual(over.breaches, [['app', 'totalKb', 12, 10]]);
   });
 
   it('fails without writing when a declared bundle matches no file', () => {

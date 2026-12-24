@@ -12,7 +12,6 @@
 
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { parseSprintArgs } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveDeliveryHost } from './lib/config/delivery-host.js';
@@ -62,10 +61,6 @@ import {
   composeStoryInitResult,
   withWorktreeIdentity,
 } from './lib/orchestration/story-init-result.js';
-import {
-  clearDeliveryStage,
-  publishDeliveryStage,
-} from './lib/orchestration/story-stage-publish.js';
 import {
   STATE_LABELS,
   transitionTicketState,
@@ -253,9 +248,8 @@ async function rollUpContainerEpic(provider, storyId, config) {
 }
 
 /**
- * Best-effort revert of label, lease and published stage after a
- * provisioning failure, so the Story is not stranded as phantom-executing
- * (withheld by every probe).
+ * Best-effort revert of label and lease after a provisioning failure, so the
+ * Story is not stranded as phantom-executing (withheld by every probe).
  */
 async function rollbackClaimOnInitFailure(provider, storyId, config) {
   try {
@@ -272,7 +266,6 @@ async function rollbackClaimOnInitFailure(provider, storyId, config) {
     );
   }
   await releaseLeaseAfterInitFailure(provider, storyId, config);
-  await clearDeliveryStage({ provider, storyId });
 }
 
 async function releaseLeaseAfterInitFailure(provider, storyId, config) {
@@ -709,7 +702,6 @@ export async function runSingleStoryInit({
   injectedMaterialize = materializeBaseBranch,
   injectedSeedBranch = seedStoryBranch,
   injectedProvisionWorktree = provisionWorktree,
-  injectedBuildChecklist = buildStoryChecklist,
   injectedCoordination = {},
   injectedReviewProbe = probeReviewReadiness,
   reviewerInput = {},
@@ -843,7 +835,6 @@ export async function runSingleStoryInit({
       await rollbackClaimOnInitFailure(provider, storyId, config);
       throw err;
     }
-    await publishDeliveryStage({ provider, storyId, stage: 'build' });
     // The default read starts this Story's cursor, 24 hours back.
     coordination = await surfaceInbox({
       storyId,
@@ -854,11 +845,6 @@ export async function runSingleStoryInit({
     });
   }
 
-  // Every path gets the checklist; `buildStoryChecklist` never throws.
-  const checklistPath = dryRun
-    ? null
-    : injectedBuildChecklist({ storyId, body: story.body, config, progress })
-        .checklistPath;
   return {
     success: true,
     result: emitInitResult({
@@ -873,7 +859,6 @@ export async function runSingleStoryInit({
         worktreeSweep,
         dryRun,
         remote,
-        checklistPath,
         boardSync,
         coordination,
       }),

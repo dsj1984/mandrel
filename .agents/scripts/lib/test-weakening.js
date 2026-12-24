@@ -19,15 +19,15 @@ const TEST_DIR_RE = /(?:^|\/)(?:tests?|__tests__|spec|e2e|__mocks__)(?:\/|$)/;
 const FEATURE_RE = /\.feature$/;
 const CODE_EXT_RE = /\.[cm]?[jt]sx?$/;
 
-/** The one test-file predicate: a `.test`/`.spec` name, a test directory, or a Gherkin feature. */
-export function isTestFile(file) {
+/** A test file: a `.test`/`.spec` name, a test directory, or a Gherkin feature. */
+function isTestFile(file) {
   return (
     TEST_FILE_RE.test(file) || TEST_DIR_RE.test(file) || FEATURE_RE.test(file)
   );
 }
 
 /** Basename without the `.test`/`.spec` infix and the code extension. */
-export function testStem(file) {
+function testStem(file) {
   const base = file.split('/').pop() ?? file;
   return base
     .replace(TEST_FILE_RE, '')

@@ -41,7 +41,7 @@ const OPT_INS = Object.freeze([
     key: 'withQuality',
     flag: 'with-quality',
     prompt:
-      'Install local quality gates (pre-commit hook + quality:preview/watch scripts)?',
+      'Install local quality gates (pre-commit hook, quality:preview script, baseline merge driver)?',
   },
 ]);
 

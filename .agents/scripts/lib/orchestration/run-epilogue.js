@@ -1,14 +1,12 @@
 /**
- * Per-run closeout after the last Story of a multi-Story run lands: optional
- * audit roster, friction roll-up, and a read-only container-Epic report.
+ * Per-run closeout after the last Story of a multi-Story run lands: friction
+ * roll-up and a read-only container-Epic report.
  * Single-Story runs are `applicable: false`.
  *
  * @module lib/orchestration/run-epilogue
  */
 
-import { selectAudits } from '../audit-suite/index.js';
 import { graduateRetroProposals } from '../feedback-loop/retro-proposals-graduator.js';
-import { gitSpawn } from '../git-utils.js';
 import { Logger } from '../Logger.js';
 import { gatherRunTelemetry } from '../observability/close-telemetry.js';
 import { isEpicTicket } from './epic-container.js';
@@ -21,16 +19,13 @@ import {
   resolveFollowUpRepos,
   summarizeSignalCategories,
 } from './story-follow-ups.js';
-import { upsertStructuredComment } from './ticketing.js';
 
 /**
- * Step kinds in execution order. `audit-roster` is opt-in (`--audit-roster`)
- * because it costs a sub-agent per lens; the other two are reporting.
+ * Step kinds in execution order.
  *
- * @type {readonly ['audit-roster', 'follow-up-rollup', 'epic-close']}
+ * @type {readonly ['follow-up-rollup', 'epic-close']}
  */
 export const RUN_EPILOGUE_STEP_KINDS = Object.freeze([
-  'audit-roster',
   'follow-up-rollup',
   'epic-close',
 ]);
@@ -125,11 +120,7 @@ function normalizeStoryIds(stories) {
 /**
  * @param {Array<string|number|{ id?: string|number, slug?: string }>} args.stories
  */
-export function planRunEpilogue({
-  planRunId,
-  stories,
-  auditRoster = false,
-} = {}) {
+export function planRunEpilogue({ planRunId, stories } = {}) {
   const ids = normalizeStoryIds(stories);
   const runId =
     typeof planRunId === 'string' && planRunId.trim() !== ''
@@ -155,15 +146,6 @@ export function planRunEpilogue({
     `adhoc-${[...ids].sort((a, b) => Number(a) - Number(b)).join('-')}`;
 
   const steps = [
-    ...(auditRoster
-      ? [
-          {
-            kind: 'audit-roster',
-            description: `Select cross-Story audit lenses for run ${effectiveRunId}`,
-            stories: ids,
-          },
-        ]
-      : []),
     {
       kind: 'follow-up-rollup',
       description: `Friction follow-up roll-up for run ${effectiveRunId}`,
@@ -181,375 +163,6 @@ export function planRunEpilogue({
     planRunId: effectiveRunId,
     stories: ids,
     steps,
-  };
-}
-
-/**
- * The run's merges sit near the tip; this only bounds the pathological case.
- */
-const BASE_SCAN_LIMIT = 500;
-
-/** ASCII unit separator — cannot occur in a git commit subject. */
-const FIELD_SEP = '\x1f';
-
-/**
- * Newest-first.
- *
- * @param {{ gitSpawn: Function }} args.git
- * @returns {{ ok: true, commits: Array<{sha: string, parents: string[], subject: string}> }
- *          | { ok: false, reason: string }}
- */
-function readFirstParentHistory({ cwd, baseRef, scanLimit, git }) {
-  let result;
-  try {
-    result = git.gitSpawn(
-      cwd,
-      'log',
-      '--first-parent',
-      baseRef,
-      `--max-count=${scanLimit}`,
-      `--format=%H${FIELD_SEP}%P${FIELD_SEP}%s`,
-    );
-  } catch (err) {
-    return {
-      ok: false,
-      reason: `\`git log ${baseRef}\` could not be spawned: ${err?.message ?? String(err)}`,
-    };
-  }
-  if (result?.status !== 0) {
-    const detail =
-      String(result?.stderr ?? '').split('\n')[0] || 'unknown error';
-    return {
-      ok: false,
-      reason: `\`git log ${baseRef}\` failed (is \`${baseRef}\` fetched?): ${detail}`,
-    };
-  }
-  const commits = String(result.stdout ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [sha, parents, ...rest] = line.split(FIELD_SEP);
-      return {
-        sha,
-        parents: parents ? parents.split(' ').filter(Boolean) : [],
-        subject: rest.join(FIELD_SEP),
-      };
-    });
-  return { ok: true, commits };
-}
-
-const TRAILING_MARKER_RE = /\s*\((?:refs\s+)?#(\d+)\)$/;
-
-/**
- * Peel the trailing run of `(#<n>)` / `(refs #<n>)` markers off a squash
- * subject (`<title> (#<storyId>) (#<prNumber>)`). Only the trailing run
- * counts, so a revert quoting an old title can't anchor the run on an ancient commit.
- *
- * @param {string} subject
- * @returns {number[]} Marker ids, right-to-left (PR number first).
- */
-function trailingMarkerIds(subject) {
-  const ids = [];
-  let rest = typeof subject === 'string' ? subject.trimEnd() : '';
-  for (;;) {
-    const match = TRAILING_MARKER_RE.exec(rest);
-    if (!match) return ids;
-    ids.push(Number(match[1]));
-    rest = rest.slice(0, match.index).trimEnd();
-  }
-}
-
-/**
- * The commit the base pointed at before the run's first Story landed: the
- * first parent of the earliest first-parent squash-merge carrying a run
- * Story's `(#<storyId>)` marker. `origin/main...HEAD` would be empty by
- * construction, since the epilogue runs after the last land.
- *
- * @param {Array<string|number>} args.stories
- * @param {{ gitSpawn: Function }} [args.git]
- * @returns {{ resolved: true, baseSha: string, mergeSha: string, storyId: number, baseRef: string }
- *          | { resolved: false, reason: string, baseRef: string }}
- */
-export function resolveRunBaseSha({
-  stories,
-  cwd,
-  baseRef = 'origin/main',
-  scanLimit = BASE_SCAN_LIMIT,
-  git = { gitSpawn },
-} = {}) {
-  const ids = (Array.isArray(stories) ? stories : [])
-    .map(Number)
-    .filter((n) => Number.isInteger(n) && n > 0);
-  if (ids.length === 0) {
-    return {
-      resolved: false,
-      baseRef,
-      reason:
-        'the run carries no numeric Story ids to match landed merges against',
-    };
-  }
-
-  const history = readFirstParentHistory({ cwd, baseRef, scanLimit, git });
-  if (!history.ok) {
-    return { resolved: false, baseRef, reason: history.reason };
-  }
-
-  // Walk oldest-first so the first hit is the run's earliest merge.
-  const wanted = new Set(ids);
-  for (let i = history.commits.length - 1; i >= 0; i -= 1) {
-    const commit = history.commits[i];
-    const hit = trailingMarkerIds(commit.subject).find((id) => wanted.has(id));
-    if (hit === undefined) continue;
-    const baseSha = commit.parents[0];
-    if (!baseSha) {
-      return {
-        resolved: false,
-        baseRef,
-        reason: `the earliest landed merge for the run (${commit.sha}, Story #${hit}) is a root commit — it has no first parent to use as the pre-run base`,
-      };
-    }
-    return {
-      resolved: true,
-      baseRef,
-      baseSha,
-      mergeSha: commit.sha,
-      storyId: hit,
-    };
-  }
-
-  return {
-    resolved: false,
-    baseRef,
-    reason: `no landed squash-merge carrying a \`(#<storyId>)\` marker for ${ids
-      .map((id) => `#${id}`)
-      .join(
-        ', ',
-      )} was found in the last ${scanLimit} first-parent commits of \`${baseRef}\` — has the run landed?`,
-  };
-}
-
-/**
- * @returns {{ ok: true, files: string[] } | { ok: false, reason: string }}
- */
-function listChangedFiles({ cwd, baseSha, headRef, git }) {
-  const range = `${baseSha}...${headRef}`;
-  let result;
-  try {
-    result = git.gitSpawn(cwd, 'diff', '--name-only', range);
-  } catch (err) {
-    return {
-      ok: false,
-      reason: `\`git diff ${range}\` could not be spawned: ${err?.message ?? String(err)}`,
-    };
-  }
-  if (result?.status !== 0) {
-    const detail =
-      String(result?.stderr ?? '').split('\n')[0] || 'unknown error';
-    return { ok: false, reason: `\`git diff ${range}\` failed: ${detail}` };
-  }
-  return {
-    ok: true,
-    files: String(result.stdout ?? '')
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean),
-  };
-}
-
-/**
- * Never conflates "could not compute" with "zero files changed".
- *
- * @returns {{ resolved: boolean, changedFiles: string[], baseSha: string|null,
- *             mergeSha: string|null, baseRef: string, reason: string|null }}
- */
-function resolveCombinedDiff({ stories, cwd, baseRef, git }) {
-  const base = resolveRunBaseSha({ stories, cwd, baseRef, git });
-  if (!base.resolved) {
-    return {
-      resolved: false,
-      changedFiles: [],
-      baseSha: null,
-      mergeSha: null,
-      baseRef,
-      reason: base.reason,
-    };
-  }
-  const diff = listChangedFiles({
-    cwd,
-    baseSha: base.baseSha,
-    headRef: baseRef,
-    git,
-  });
-  if (!diff.ok) {
-    return {
-      resolved: false,
-      changedFiles: [],
-      baseSha: base.baseSha,
-      mergeSha: base.mergeSha,
-      baseRef,
-      reason: diff.reason,
-    };
-  }
-  return {
-    resolved: true,
-    changedFiles: diff.files,
-    baseSha: base.baseSha,
-    mergeSha: base.mergeSha,
-    baseRef,
-    reason: null,
-  };
-}
-
-/**
- * An unresolved base reads as a loud failure, never as zero files.
- *
- * @param {ReturnType<typeof resolveCombinedDiff>} diff
- */
-function renderDiffLines(diff) {
-  if (!diff.resolved) {
-    return [
-      '> ⚠️ **Combined landed diff unavailable — this is NOT "zero files changed".**',
-      `> The pre-run base sha could not be resolved: ${diff.reason}`,
-      '> Walk the lenses below against the run diff determined by hand.',
-      '> Lens selection was **keyword-only**: with no change set, no lens',
-      '> `filePatterns` trigger could fire, so the roster below reflects the',
-      "> primary Story's prose rather than what the run touched. Treat it as a",
-      '> starting point, not a roster.',
-    ];
-  }
-  return [
-    `Combined landed diff \`${diff.baseSha}...${diff.baseRef}\` — ` +
-      `**${diff.changedFiles.length}** changed file(s).`,
-  ];
-}
-
-function resolveBaseRef(config) {
-  const baseBranch = config?.project?.baseBranch;
-  const branch =
-    typeof baseBranch === 'string' && baseBranch.trim() !== ''
-      ? baseBranch.trim()
-      : 'main';
-  return `origin/${branch}`;
-}
-
-function renderAuditRosterBody({
-  planRunId,
-  stories,
-  diff,
-  lensGrounding,
-  selectedAudits,
-}) {
-  return [
-    '### plan-run-audit-roster',
-    '',
-    `Cross-Story audit roster for plan-run \`${planRunId}\`.`,
-    '',
-    ...renderDiffLines(diff),
-    '',
-    `**Selected lenses** (host MUST walk each against the combined landed diff) — ` +
-      `grounding: \`${lensGrounding}\`:`,
-    ...(selectedAudits.length > 0
-      ? selectedAudits.map((lens) => `- \`${lens}\``)
-      : ['- _(none — docs-only or no matching change-set lenses)_']),
-    '',
-    '**Dispatch shape (MUST): flat, parallel, one turn.** Spawn one ' +
-      '`auditor` sub-agent per lens listed above and issue every one of those ' +
-      'spawns in a SINGLE turn — no nested fan-out, no serial walk. A ' +
-      'coordinator sub-agent that re-dispatches the lenses is the failure ' +
-      'this line exists to prevent: a grandchild routes its findings to the ' +
-      'wrong parent or loses them outright.',
-    '',
-    '```json',
-    JSON.stringify(
-      {
-        planRunId,
-        stories: stories.map(Number),
-        baseResolution: {
-          resolved: diff.resolved,
-          baseRef: diff.baseRef,
-          baseSha: diff.baseSha,
-          mergeSha: diff.mergeSha,
-          reason: diff.reason,
-        },
-        changedFiles: diff.resolved ? diff.changedFiles : null,
-        lensGrounding,
-        selectedAudits,
-      },
-      null,
-      2,
-    ),
-    '```',
-  ].join('\n');
-}
-
-async function executeAuditRoster({
-  planRunId,
-  stories,
-  cwd,
-  provider,
-  config,
-  git,
-  selectAuditsFn,
-}) {
-  const primaryId = Number(stories[0]);
-  const diff = resolveCombinedDiff({
-    stories,
-    cwd,
-    baseRef: resolveBaseRef(config),
-    git,
-  });
-  // Pass the resolved change set, never a range: post-merge, any range
-  // `selectAudits` could derive is empty by construction.
-  const lensGrounding = diff.resolved ? 'diff' : 'keyword-only';
-  let selectedAudits = [];
-  if (Number.isInteger(primaryId) && primaryId > 0) {
-    const selected = await selectAuditsFn({
-      ticketId: primaryId,
-      gate: 'gate3',
-      provider,
-      changedFiles: diff.resolved ? diff.changedFiles : [],
-    });
-    selectedAudits = Array.isArray(selected?.selectedAudits)
-      ? selected.selectedAudits
-      : Array.isArray(selected)
-        ? selected
-        : [];
-  }
-  if (!diff.resolved) {
-    Logger.warn(
-      `[run-epilogue] plan-run ${planRunId}: combined landed diff unavailable — ${diff.reason}`,
-    );
-  }
-  const body = renderAuditRosterBody({
-    planRunId,
-    stories,
-    diff,
-    lensGrounding,
-    selectedAudits,
-  });
-  if (Number.isInteger(primaryId) && primaryId > 0) {
-    await upsertStructuredComment(
-      provider,
-      primaryId,
-      'plan-run-audit-roster',
-      body,
-    );
-  }
-  return {
-    kind: 'audit-roster',
-    selectedAudits,
-    // A keyword-only roster's silence about a lens says nothing about the code.
-    lensGrounding,
-    changedFileCount: diff.resolved ? diff.changedFiles.length : null,
-    changedFiles: diff.resolved ? diff.changedFiles : null,
-    baseResolution: {
-      resolved: diff.resolved,
-      baseRef: diff.baseRef,
-      baseSha: diff.baseSha,
-      mergeSha: diff.mergeSha,
-      reason: diff.reason,
-    },
   };
 }
 
@@ -737,8 +350,6 @@ function buildRollupStepResult({
  * Throws only on programmer misuse; step failures collect into `errors[]`.
  *
  * @param {Array<string|number>} args.stories
- * @param {{ gitSpawn: Function }} [args.git]
- * @param {typeof selectAudits} [args.selectAuditsFn]
  * @param {typeof graduateRetroProposals} [args.graduateFn]
  */
 export async function runPlanRunEpilogue({
@@ -747,12 +358,9 @@ export async function runPlanRunEpilogue({
   provider,
   config,
   cwd = process.cwd(),
-  git = { gitSpawn },
-  selectAuditsFn = selectAudits,
   graduateFn = graduateRetroProposals,
-  auditRoster = false,
 } = {}) {
-  const plan = planRunEpilogue({ planRunId, stories, auditRoster });
+  const plan = planRunEpilogue({ planRunId, stories });
   if (!plan.applicable) {
     return { ...plan, results: [], errors: [] };
   }
@@ -764,19 +372,7 @@ export async function runPlanRunEpilogue({
   const errors = [];
   for (const step of plan.steps) {
     try {
-      if (step.kind === 'audit-roster') {
-        results.push(
-          await executeAuditRoster({
-            planRunId: plan.planRunId,
-            stories: plan.stories,
-            cwd,
-            provider,
-            config,
-            git,
-            selectAuditsFn,
-          }),
-        );
-      } else if (step.kind === 'follow-up-rollup') {
+      if (step.kind === 'follow-up-rollup') {
         results.push(
           await executeFollowUpRollup({
             planRunId: plan.planRunId,

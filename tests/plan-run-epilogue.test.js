@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 
-import { runPlanRunEpilogue } from '../.agents/scripts/lib/orchestration/run-epilogue.js';
 import { main } from '../.agents/scripts/plan-run-epilogue.js';
 
 /**
@@ -72,17 +71,12 @@ describe('plan-run-epilogue main', () => {
     assert.equal(h.calls[0].planRunId, 'adhoc-12-30-31-32');
   });
 
-  // The audit roster is the one epilogue step that spends the
-  // host's sub-agent budget and asks the operator to act. A default run must
-  // therefore not enumerate it, and the flag is the only thing that does.
-  it('leaves the audit roster off unless --audit-roster is passed', async () => {
-    const off = harness();
-    await main(['--stories', '1,2'], off.deps);
-    assert.equal(off.calls[0].auditRoster, false);
-
-    const on = harness();
-    await main(['--stories', '1,2', '--audit-roster'], on.deps);
-    assert.equal(on.calls[0].auditRoster, true);
+  it('finishes the roll-up for a caller that still passes --audit-roster', async () => {
+    const h = harness({ results: [{ kind: 'follow-up-rollup' }] });
+    await main(['--stories', '1,2', '--audit-roster'], h.deps);
+    assert.deepEqual(h.calls[0].stories, [1, 2]);
+    assert.equal('auditRoster' in h.calls[0], false);
+    assert.equal(process.exitCode, originalExitCode);
   });
 
   it('defaults cwd to the process cwd and threads --cwd when given', async () => {
@@ -108,32 +102,6 @@ describe('plan-run-epilogue main', () => {
     const h = harness({ results: [], errors: ['boom'] });
     await main(['--stories', '1'], h.deps);
     assert.equal(process.exitCode, 1);
-  });
-
-  it('warns loudly when the combined landed diff could not be resolved', async () => {
-    const h = harness({
-      results: [
-        {
-          kind: 'audit-roster',
-          baseResolution: {
-            resolved: false,
-            baseRef: 'main',
-            reason: 'no merge base',
-          },
-        },
-      ],
-    });
-    await main(['--stories', '1'], h.deps);
-    assert.match(h.warn[0], /Combined landed diff unavailable/);
-    assert.match(h.warn[0], /changedFiles is null \(NOT an empty set\)/);
-  });
-
-  it('stays quiet when the base resolved', async () => {
-    const h = harness({
-      results: [{ kind: 'audit-roster', baseResolution: { resolved: true } }],
-    });
-    await main(['--stories', '1'], h.deps);
-    assert.deepEqual(h.warn, []);
   });
 
   it('warns loudly on a zero-signal roll-up over a multi-Story run', async () => {
@@ -162,95 +130,5 @@ describe('plan-run-epilogue main', () => {
     await main(['--stories', '1'], h.deps);
     assert.deepEqual(h.warn, []);
     assert.equal(h.info.length, 1);
-  });
-});
-
-/**
- * The roster comment names the lenses; before this it said
- * nothing about how to dispatch them, so a serial walk (or a coordinator
- * sub-agent that re-dispatched them as grandchildren) was fully compliant
- * with it. Lenses are read-only and share no write paths — the textbook
- * independent fan-out — and grandchild routing is measured-lossy, so the shape
- * is a MUST rather than a suggestion. This pins the wording: the instruction
- * lives in a GitHub comment body, which has no other gate over it.
- */
-describe('audit-roster — the emitted dispatch instruction (Story #4949 AC-4)', () => {
-  const US = String.fromCharCode(31);
-
-  /** A run whose two Stories landed as squash-merges on `origin/main`. */
-  const landedRunGit = {
-    gitSpawn: (_cwd, ...args) => {
-      if (args[0] === 'log') {
-        return {
-          status: 0,
-          stdout: [
-            `ccc${US}bbb${US}fix: second (#2)`,
-            `bbb${US}aaa${US}feat: first (#1)`,
-            `aaa${US}${US}chore: pre-run base`,
-          ].join('\n'),
-          stderr: '',
-        };
-      }
-      if (args[0] === 'diff') {
-        return { status: 0, stdout: 'lib/a.js\nlib/b.js\n', stderr: '' };
-      }
-      return { status: 0, stdout: '', stderr: '' };
-    },
-  };
-
-  async function rosterBody(selectedAudits) {
-    const comments = [];
-    await runPlanRunEpilogue({
-      planRunId: 'run-4949',
-      stories: [1, 2],
-      // The roster is opt-in; this suite is about what the
-      // comment SAYS once the operator has asked for it.
-      auditRoster: true,
-      provider: {
-        getTicket: async (id) => ({
-          id,
-          title: `Story ${id}`,
-          body: '',
-          labels: ['type::story'],
-        }),
-        getTicketComments: async () => [],
-        postComment: async (ticketId, payload) => {
-          comments.push({ ticketId, body: payload.body });
-          return { commentId: comments.length };
-        },
-        deleteComment: async () => {},
-      },
-      git: landedRunGit,
-      selectAuditsFn: async () => ({ selectedAudits }),
-    });
-    return comments.find((c) => c.body.includes('plan-run-audit-roster')).body;
-  }
-
-  it('mandates one auditor sub-agent per lens, dispatched flat in a single turn', async () => {
-    const body = await rosterBody(['audit-clean-code', 'audit-performance']);
-    assert.match(
-      body,
-      /\*\*Dispatch shape \(MUST\): flat, parallel, one turn\.\*\*/,
-    );
-    assert.match(body, /one `auditor` sub-agent per lens/);
-    assert.match(body, /in a SINGLE turn/);
-    assert.match(
-      body,
-      /no nested fan-out/,
-      'a coordinator that re-dispatches the lenses as grandchildren loses findings',
-    );
-    assert.match(body, /no serial walk/);
-  });
-
-  it('emits the instruction even when the roster selected no lenses', async () => {
-    // A roster is not always non-empty, and the dispatch contract must not be
-    // conditional on the count — a lens added on the next run would otherwise
-    // inherit an instruction-free comment.
-    const body = await rosterBody([]);
-    assert.match(body, /Dispatch shape \(MUST\)/);
-    assert.match(
-      body,
-      /_\(none — docs-only or no matching change-set lenses\)_/,
-    );
   });
 });

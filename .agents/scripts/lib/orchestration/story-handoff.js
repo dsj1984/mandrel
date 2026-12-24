@@ -484,11 +484,7 @@ export async function runStoryHandoff(
   deps,
 ) {
   const io = sharedDeps(config, deps);
-  const ctx = await createContext(
-    { storyId, cwd, config, reportAll },
-    io,
-    deps,
-  );
+  const ctx = createContext({ storyId, cwd, config, reportAll }, io, deps);
   const seams = stageSeams(deps);
   ctx.reviewer = stageView(ctx, seams.review);
   const { steps, stop } = await runHandoff(ctx, seams, {

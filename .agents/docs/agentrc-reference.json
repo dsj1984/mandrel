@@ -208,9 +208,6 @@
           "ignoreGlobs": []
         }
       },
-      "autoRefresh": {
-        "enabled": true
-      },
       "ratchets": {
         "coveredByLint": [],
         "coveredByCi": []
@@ -266,8 +263,7 @@
       "closeAndLand": true,
       "sessionTitles": true,
       "agentModels": {}
-    },
-    "dispatchModels": []
+    }
   },
   "qa": {
     "featureRoot": "tests/features",

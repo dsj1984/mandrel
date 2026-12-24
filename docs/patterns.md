@@ -206,9 +206,9 @@ Epic #1114 after #1072 surfaced the failure modes:
 
 1. **Close-validation gates run inside the worktree.** Lint / format /
    baselines / CRAP / typecheck / `npm audit` all spawn with
-   `cwd=.worktrees/story-<id>/` and read shared baselines at the base
-   ref via `lib/baseline-loader.js`. Cross-Story drift on the main
-   checkout cannot block an unrelated Story's close.
+   `cwd=.worktrees/story-<id>/`, and `check-baselines` compares the
+   worktree's baselines with the copies on the base ref. Cross-Story drift
+   on the main checkout cannot block an unrelated Story's close.
 2. **Auto-reap uses real reachability.** `WorktreeManager.isSafeToRemove`
    (`lib/worktree/lifecycle/reap.js` + `merge-reachability.js`) uses
    `git merge-base --is-ancestor HEAD <baseRef>` against the integration
@@ -298,11 +298,7 @@ Applied to `lib/worktree-manager.js` (live), and pre-v2 to
 tier). The same pattern drives the
 `config-resolver.js` split into accessor submodules under `lib/config/` and
 the `providers/github.js` decomposition into focused modules under
-`providers/github/*`. Epic #946 (v5.31.1) extended the pattern to the
-close and audit-suite CLI orchestrators of the day; those CLIs were later
-deleted, but the audit-suite helpers it extracted still sit behind one
-facade — `lib/audit-suite/index.js`, the barrel that is the only supported
-entry point, consumed by `single-story-init.js` and `deliver-run.js`.
+`providers/github/*`.
 
 ### Pattern
 
@@ -409,7 +405,6 @@ unless the body already opens with its own, as a coordination event does.
 | `verification-results`      | `lib/orchestration/code-review.js`                                     | Unified code-review / lens findings (often on the PR).                  |
 | `notification`              | `single-story-close` code-review phase                                 | Story-issue cross-link to PR-side verification results.                 |
 | `follow-ups`                | `story-follow-ups.js` / confirm-merge + `run-epilogue.js`              | Routed follow-up proposals after land / plan-run rollup.                |
-| `plan-run-audit-roster`                               | `lib/orchestration/run-epilogue.js`               | Opt-in (`--audit-roster`) N>1 plan-run cross-Story audit roster.        |
 
 **When to reach for this pattern:** orchestrator state that must
 survive restarts, be human-readable on the issue, and be
@@ -1082,32 +1077,6 @@ Skip when: the verification's authority depends on running independently
 (CI, pre-push), or when the gate's behaviour is non-deterministic at the
 commit-SHA granularity (e.g. integration tests against an external
 service that may have drifted).
-
-## Honest degraded modes: structured envelope, non-zero exit
-
-When a soft-failing gate cannot fully execute — diff timeout,
-JSON parse failure, missing ref — the previous behaviour was a permissive
-zero-error fallback that read identically to a clean run. The current
-contract is:
-
-- Default mode: emit `{ ok: false, degraded: true, reason, detail }` on
-  stdout and exit non-zero. Caller decides whether to absorb.
-- `--gate-mode` (or `MANDREL_GATE_MODE=1`): fail closed without
-  the permissive envelope. Use in CI / pre-push / authoritative gates.
-
-The contract lives in
-[`lib/degraded-mode.js`](../.agents/scripts/lib/degraded-mode.js)
-(`degraded`, `isDegraded`, `isGateMode`, `softFailOrThrow`); its live
-consumer is the audit selector,
-[`lib/audit-suite/selector.js`](../.agents/scripts/lib/audit-suite/selector.js),
-which returns the degraded envelope on a diff timeout or an unresolvable head
-ref.
-
-Pattern: never let a degraded execution path mimic a clean one. The
-caller's flexibility is preserved by the structured envelope; the
-operator's ability to mistake degraded for clean is removed.
-
----
 
 ## Archived history
 

@@ -130,13 +130,11 @@ The line names, in order, whichever of these the envelope carries:
 - **`complexitySignals.uiSurface`** — name [`/prototype`](../prototype.md)
   and stop there. The signal carries **no routing authority and adds no
   gate**: both halves are derived from observables already in the checkout —
-  the `hasWebSurface` applicability predicate the `target: "web"` audit
-  lenses gate on, and whether any predicted path matches a web lens
-  `filePattern` in `audit-rules.json`; a project with no rendered frontend
-  resolves falsey and the offer never fires. `/mandrel-plan` must never invoke
-  it — the value is a human looking at a layout before its UI acceptance
-  criteria are frozen. Under
-  `--yes` the offer is recorded and planning proceeds — no reroute, no
+  the `hasWebSurface` probe for a rendered frontend, and whether any predicted
+  path matches a `webSurface.filePatterns` glob in `audit-rules.json`; a
+  project with no rendered frontend resolves falsey and the offer never fires.
+  `/mandrel-plan` must never invoke it — the value is a human looking at a
+  layout before its UI acceptance criteria are frozen. Under `--yes` the offer is recorded and planning proceeds — no reroute, no
   prototype written, no gate raised.
 
 ## `complexitySignals` are advisory

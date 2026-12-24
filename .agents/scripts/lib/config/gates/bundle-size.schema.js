@@ -5,7 +5,7 @@ import { GATE_TOLERANCE_DEFAULTS, gateBase } from './shared.js';
 const BUNDLE_DECLARATION = {
   type: 'object',
   description: 'One built artifact the bundle-size gate weighs.',
-  required: ['name', 'path', 'limit'],
+  required: ['name', 'path'],
   properties: {
     name: {
       type: 'string',
@@ -16,11 +16,6 @@ const BUNDLE_DECLARATION = {
       type: 'string',
       minLength: 1,
       description: 'Glob or path of the built artifact to measure.',
-    },
-    limit: {
-      type: 'string',
-      minLength: 1,
-      description: 'Human size ceiling (e.g. `"180 kB"`).',
     },
   },
   additionalProperties: false,
@@ -41,7 +36,7 @@ export const BUNDLE_SIZE_GATE = {
       type: 'array',
       items: BUNDLE_DECLARATION,
       description:
-        'The artifacts to weigh. Empty means the gate has nothing to do.',
+        'The artifacts to weigh. Empty means the gate has nothing to do. To cap the size of one, put its name in a component (`"components": { "app": ["app"] }`) and set that component\'s floor in KB: `"floors": { "app": { "totalKb": 200, "gzippedKb": 60 } }`.',
       default: [],
     },
   },

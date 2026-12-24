@@ -30,8 +30,6 @@ directory, where your assistant reads it.
 | `scripts/` | Deterministic Node.js CLIs that do the mechanical work — GitHub state changes, worktrees, quality gates — so the model judges and the scripts execute. |
 | `schemas/`, `templates/` | JSON Schema contracts and the prompt/planning templates the workflows fill in. |
 | `docs/` | Consumer reference: [configuration](.agents/docs/configuration.md) (every `.agentrc.json` key), the [workflow index](.agents/docs/workflows.md), and operator runbooks. |
-| `audit-checklists/` | Generated per-lens authoring checklists, threaded into a Story's write-time checklist when its change set matches an audit lens. |
-| `mods/` | Beta, opt-in Claude Code mods — see the [mods runbook](.agents/docs/runbooks/mods.md). |
 | `local/` | Yours. `mandrel sync` never touches it, so project-specific skills and workflow fragments survive upgrades. |
 
 Project settings live in `.agentrc.json` at your repo root. The table above is
@@ -81,13 +79,14 @@ unplanned work: it authors a receipt Story on the fly and escalates to
 The full process — labels, state, review, troubleshooting — is in
 [`docs/SDLC.md`](docs/SDLC.md).
 
-### The dispatch board
+### Where a Story stands
 
-`npx mandrel ui` serves a local board on `http://127.0.0.1:4319/` that shows
-every Story's column and environment, and dispatches, resumes or stops a
-delivery when you drag a card (the same actions as `mandrel dispatch`). It is
-bound to your machine and guarded by a per-run token; see the
-[dispatch board runbook](.agents/docs/runbooks/dispatch-board.md).
+Start a delivery with `/mandrel-deliver <id>`, in a session on your machine or
+in a cloud session. To see how far it has got, look at the Story's `agent::`
+label (`agent::ready` → `agent::executing` → `agent::closing` → `agent::done`,
+with `agent::blocked` when it needs you), its column on the GitHub Projects
+board if you configured one, and its pull request. A session still running is
+in your host's own session list.
 
 ## Audits
 

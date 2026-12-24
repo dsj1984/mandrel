@@ -18,7 +18,6 @@ import {
   isCoverageConfigFile,
 } from '../../.agents/scripts/lib/coverage-capture-delta.js';
 import { runFullScopeCapture } from '../../.agents/scripts/lib/coverage-capture-fullscope.js';
-import { tryIncrementalCapture } from '../../.agents/scripts/lib/coverage-capture-incremental.js';
 import {
   copyGitRepo,
   makeGitTemplate,
@@ -386,15 +385,6 @@ describe('freshness diagnostics on the other capture paths (AC-5)', () => {
     assert.match(
       h.log.join('\n'),
       /is stale; running the test:coverage capture script… \(stamp scope: none, required scope: full, verdict: stale\)/,
-    );
-  });
-
-  it('incremental scope names required scope incremental', async () => {
-    const h = stubs('fresh');
-    await tryIncrementalCapture(h.opts);
-    assert.match(
-      h.log.join('\n'),
-      /required scope: incremental, verdict: fresh\)/,
     );
   });
 });

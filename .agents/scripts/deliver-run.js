@@ -12,7 +12,6 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildStoryChecklist } from './lib/audit-suite/index.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveStoryWorkerModel } from './lib/config/agent-models.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
@@ -167,7 +166,6 @@ export function renderDispatchPrompt({
   storyId,
   mainRepo,
   docsDigestPath,
-  checklistPath,
   bodySections,
 }) {
   const lines = [
@@ -181,12 +179,9 @@ export function renderDispatchPrompt({
     '',
     '## Reads',
     '',
-    `1. The Story body (\`gh issue view ${storyId}\`) — its \`## Spec\`,`,
-    '   `acceptance[]` and `verify[]` are the contract.',
-    '2. The write-time checklist below, when one matched.',
-    '',
+    `- The Story body (\`gh issue view ${storyId}\`) — its \`## Spec\`,`,
+    '  `acceptance[]` and `verify[]` are the contract.',
     `- Docs digest: ${docsDigestPath ? `\`${docsDigestPath}\`` : 'none (project.docsContextFiles is unset) — no mandatory docs read'}`,
-    `- Write-time checklist: ${checklistPath ? `\`${checklistPath}\`` : 'none matched this footprint — the maker-blind close-scope pass still covers it'}`,
     '',
     ...embeddedSectionLines(bodySections),
     '## Worktree',
@@ -226,16 +221,9 @@ export function renderDispatchPrompt({
  * @returns {{ id: number, promptPath: string }}
  */
 function buildDispatchEntry(
-  { storyId, body, runTempDir, mainRepo, docsDigestPath, config },
-  { buildChecklistFn, writeFileFn = fs.writeFileSync } = {},
+  { storyId, body, runTempDir, mainRepo, docsDigestPath },
+  { writeFileFn = fs.writeFileSync } = {},
 ) {
-  // The same Story-scoped path single-story-init returns in its envelope.
-  const { checklistPath } = buildStoryChecklist({
-    storyId,
-    body,
-    config,
-    buildChecklistFn,
-  });
   const promptPath = path.join(runTempDir, `dispatch-${storyId}.md`);
   writeFileFn(
     promptPath,
@@ -243,7 +231,6 @@ function buildDispatchEntry(
       storyId,
       mainRepo,
       docsDigestPath,
-      checklistPath,
       bodySections: extractBodySections(body),
     }),
     'utf8',
@@ -424,7 +411,6 @@ export async function runDeliverRunBeat(
         runTempDir,
         mainRepo,
         docsDigestPath,
-        config: resolved,
       },
       entryDeps,
     ),

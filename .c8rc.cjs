@@ -72,8 +72,6 @@ module.exports = {
     '.agents/scripts/notify.js',
     // Structured-comment CLI shell over the ticketing provider.
     'scripts/post-structured-comment.js',
-    // Long-lived dev watcher (one-shot, interactive).
-    '.agents/scripts/quality-watch.js',
     // Test-tier driver: spawns `node --test`; the tier logic it delegates
     // to lives in `lib/test-tiers.js` and is unit-tested there.
     '.agents/scripts/run-tests.js',
@@ -94,9 +92,5 @@ module.exports = {
     // Orchestration glue over live filesystem/npm state; unit-mocking it
     // asserts only the mock's structure.
     '.agents/scripts/lib/worktree/node-modules-strategy.js',
-    // `mandrel ui` page script: browser-only DOM glue that `node --test`
-    // cannot load (no document). Its view logic is lib/cli/ui/board-model.js,
-    // which the tests cover.
-    'lib/cli/ui/board.js',
   ],
 };

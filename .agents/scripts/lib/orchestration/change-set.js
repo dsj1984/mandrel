@@ -1,7 +1,7 @@
 /**
  * lib/orchestration/change-set.js — the one Story change-set enumerator.
- * Computed once and injected so the app check, review depth and lens roster all
- * route off the same file list.
+ * Computed once and injected so the app check and review depth route off the
+ * same file list.
  *
  * Total: an unenumerable diff yields `{ files: null, enumerated: false }`.
  * `null` (no evidence) is distinct from `[]` (nothing changed) — only the

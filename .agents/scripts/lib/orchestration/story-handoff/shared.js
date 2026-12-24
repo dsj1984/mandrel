@@ -27,8 +27,7 @@ export const EXIT_CODES = Object.freeze({
 export const SIGNALS = Object.freeze({
   captureRan: /Wrote content-digest capture stamp/,
   // A `no changed files … — skipping capture` line ran no suite: not credit.
-  captureFresh:
-    /\bis fresh(?: \((?:incremental|affected)\))? — skipping capture/,
+  captureFresh: /\bis fresh(?: \(affected\))? — skipping capture/,
   testRan: /✓ test passed/,
   testFresh: /⏭ test skipped/,
   seated: /seated:\s*(\d+)/,

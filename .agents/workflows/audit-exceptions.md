@@ -30,13 +30,12 @@ Per the core's Scope interpretation:
 {{changedFiles}}
 ```
 
-When the fence resolves to a file list (a Story or plan-run audit), this lens
-reports **only newly added escape valves**: run Step 0 with
-`--changed-since origin/<baseBranch>` (`project.baseBranch`, default `main`)
-and keep a record only when `introduced` is `true`, its `file` is in the
-fence, and it is `unjustified` or carries no `ticketRefs`. Everything older is
-a codebase-wide concern; leave it to a manual run. When the fence renders
-literally, run codebase-wide.
+When the fence resolves to a file list, this lens reports **only newly added
+escape valves**: run Step 0 with `--changed-since origin/<baseBranch>`
+(`project.baseBranch`, default `main`) and keep a record only when
+`introduced` is `true`, its `file` is in the fence, and it is `unjustified` or
+carries no `ticketRefs`. Everything older is a codebase-wide concern; leave it
+to an unfenced run. When the fence renders literally, run codebase-wide.
 
 ## Constraint (lens-specific carve-out)
 

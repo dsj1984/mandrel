@@ -4,84 +4,8 @@
   "mode": "production",
   "rows": [
     {
-      "file": ".agents/scripts/lib/audit-suite/checklist-threading.js",
-      "symbol": "DEFAULT_CHECKLIST_TOKEN_BUDGET"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/checklist-threading.js",
-      "symbol": "matchLocalLenses"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/checklist-threading.js",
-      "symbol": "readAuditRules"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/findings.js",
-      "symbol": "aggregateBaselineDelta"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/index.js",
-      "symbol": "buildChecklistPayload"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/index.js",
-      "symbol": "DEFAULT_CHECKLIST_TOKEN_BUDGET"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/index.js",
-      "symbol": "matchesAnyFilePattern"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/index.js",
-      "symbol": "matchLocalLenses"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/index.js",
-      "symbol": "readAuditRules"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/index.js",
-      "symbol": "resolveLensTier"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/lens-checklist.js",
-      "symbol": "extractLensConcerns"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/lens-checklist.js",
-      "symbol": "MAX_CHECKLIST_LINES"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/lens-checklist.js",
-      "symbol": "resolveDescription"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/selector.js",
-      "symbol": "_resetExternalDependenciesCache"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/selector.js",
-      "symbol": "_resetPersistenceLayerCache"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/selector.js",
-      "symbol": "_resetPolicyCorpusCache"
-    },
-    {
       "file": ".agents/scripts/lib/audit-suite/selector.js",
       "symbol": "_resetWebSurfaceCache"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/selector.js",
-      "symbol": "hasExternalDependencies"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/selector.js",
-      "symbol": "hasPersistenceLayer"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-suite/selector.js",
-      "symbol": "hasPolicyCorpus"
     },
     {
       "file": ".agents/scripts/lib/audit-to-stories/audit-lenses.js",
@@ -94,14 +18,6 @@
     {
       "file": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
       "symbol": "parseAuditReport"
-    },
-    {
-      "file": ".agents/scripts/lib/baseline-loader.js",
-      "symbol": "cacheKeyFor"
-    },
-    {
-      "file": ".agents/scripts/lib/baseline-loader.js",
-      "symbol": "clearBaselineCache"
     },
     {
       "file": ".agents/scripts/lib/baseline-schema-registry.js",
@@ -584,18 +500,6 @@
       "symbol": "buildBaselineEnvelope"
     },
     {
-      "file": ".agents/scripts/lib/degraded-mode.js",
-      "symbol": "degraded"
-    },
-    {
-      "file": ".agents/scripts/lib/degraded-mode.js",
-      "symbol": "isDegraded"
-    },
-    {
-      "file": ".agents/scripts/lib/degraded-mode.js",
-      "symbol": "isGateMode"
-    },
-    {
       "file": ".agents/scripts/lib/dependency-parser.js",
       "symbol": "parseTaskMetadata"
     },
@@ -686,18 +590,6 @@
     {
       "file": ".agents/scripts/lib/full-suite-queue.js",
       "symbol": "readLockHolder"
-    },
-    {
-      "file": ".agents/scripts/lib/gates/baseline-store.js",
-      "symbol": "BaselineNotFoundError"
-    },
-    {
-      "file": ".agents/scripts/lib/gates/baseline-store.js",
-      "symbol": "BaselineWriteError"
-    },
-    {
-      "file": ".agents/scripts/lib/gates/baseline-store.js",
-      "symbol": "writeBaseline"
     },
     {
       "file": ".agents/scripts/lib/gh-exec.js",
@@ -1078,10 +970,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/run-epilogue.js",
       "symbol": "planRunEpilogue"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/run-epilogue.js",
-      "symbol": "resolveRunBaseSha"
     },
     {
       "file": ".agents/scripts/lib/orchestration/run-epilogue.js",

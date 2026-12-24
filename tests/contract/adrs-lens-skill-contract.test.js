@@ -43,7 +43,6 @@ const LENS_PATH = '.agents/workflows/audit-adrs.md';
 const SKILL_PATH = '.agents/skills/core/documentation-and-adrs/SKILL.md';
 const REFERENCE_PATH =
   '.agents/skills/core/documentation-and-adrs/reference.md';
-const CHECKLIST_PATH = '.agents/audit-checklists/adrs.md';
 const COLLAPSE_ANCHOR = 'reference.md#collapsing-a-retired-entry';
 
 const CONSOLIDATION_CHECKS = [
@@ -218,7 +217,7 @@ describe('audit-adrs keeps the shared lens contract', () => {
       fences.length,
       1,
       `${LENS_PATH} must contain exactly one {{changedFiles}} fence — the ` +
-        'substitution anchor lib/audit-suite/ consumes.',
+        'anchor a caller fills with its change set.',
     );
   });
 
@@ -241,30 +240,13 @@ describe('audit-adrs keeps the shared lens contract', () => {
   it('declares its global-scope deviation from the change-set fence', () => {
     const lens = read(LENS_PATH);
     assert.ok(
-      lens.includes('"scope": "global"'),
-      `${LENS_PATH} must declare its global scope, matching audit-rules.json`,
+      /always evaluates the whole decisions log/i.test(lens),
+      `${LENS_PATH} must declare that it evaluates the whole log`,
     );
     assert.ok(
       /ignore.*\{\{changedFiles\}\}/is.test(lens),
       `${LENS_PATH} must tell the auditor to ignore the fence even when it is ` +
         'populated — otherwise a scoped run silently narrows a global lens.',
-    );
-  });
-
-  it('is registered as a global lens in audit-rules.json', () => {
-    const rules = JSON.parse(read('.agents/schemas/audit-rules.json'));
-    const entry = rules.audits['audit-adrs'];
-    assert.ok(entry, 'audit-rules.json has no audit-adrs entry');
-    assert.equal(entry.scope, 'global');
-    assert.ok(
-      (entry.triggers.keywords ?? []).length > 0,
-      'audit-adrs must carry keyword triggers',
-    );
-    assert.ok(
-      (entry.triggers.filePatterns ?? []).some((pattern) =>
-        pattern.includes('decisions'),
-      ),
-      'audit-adrs must carry a decisions-path file trigger',
     );
   });
 });
@@ -354,30 +336,6 @@ describe('audit-adrs consolidation rests on the skill collapse convention', () =
       /Consolidation\s+finding is never High/.test(read(LENS_PATH)),
       `${LENS_PATH} must state that a Consolidation finding is never High`,
     );
-  });
-
-  it('keeps fenced lines above the report templates off a column-0 #', () => {
-    const [audited] = read(LENS_PATH).split('## Not-applicable report');
-    const fenced = audited
-      .split(/^```.*$/m)
-      .filter((_, index) => index % 2 === 1);
-    for (const block of fenced) {
-      assert.ok(
-        !/^#/m.test(block),
-        `${LENS_PATH} has a fenced line starting with "#": the checklist ` +
-          'generator reads it as an H1 and truncates the checklist there.',
-      );
-    }
-  });
-
-  it('the generated checklist reaches the evaluation dimensions', () => {
-    const checklist = read(CHECKLIST_PATH);
-    for (const check of CONSOLIDATION_CHECKS) {
-      assert.ok(
-        checklist.includes(`- [ ] ${check}`),
-        `${CHECKLIST_PATH} does not list "${check}"`,
-      );
-    }
   });
 });
 

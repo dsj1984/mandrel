@@ -54,10 +54,9 @@ The target set is the **policy corpus**, built as the union of:
 3. **An explicit `--paths` override** — files the operator names on
    invocation are added to the union.
 
-A project with no corpus never reaches this lens: the `policies` target's
-`hasPolicyCorpus()` probe in
-[`lib/audit-suite/selector.js`](../scripts/lib/audit-suite/selector.js) drops
-it from the roster, failing open when the probe is indeterminate.
+Build this set before anything else. When it is empty the lens does not apply:
+write the core's [not-applicable report](helpers/audit-lens-core.md#not-applicable)
+naming the globs and file names you looked for, and stop.
 
 Three more optional `project.policies` keys shape the run:
 

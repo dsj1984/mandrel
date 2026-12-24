@@ -117,12 +117,6 @@ body/issue edit plus a fresh `resolve-stories.js` run.
 context points you at one; prefer a caller-provided `docsDigestPath` and pull
 individual files on demand. See [`.agents/instructions.md` § 3](../../instructions.md).
 
-**Write-time audit checklists.** `single-story-init.js` returns a
-`checklistPath` (footprint-matched **local**-lens authoring checklists built
-from the Story's declared `changes[]` / `references[]`; null when no lens
-matches) on every path, and a multi-Story dispatch prompt names the same
-path. Read it before you write and self-check as you author.
-
 **Full-suite discipline (spine Step 2).** Repo-invariant guards —
 drift-guard and schema tests outside the Story's scoped greps — are the
 failure class that bounces deliveries, and close-validation discovers them

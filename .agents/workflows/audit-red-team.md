@@ -30,26 +30,16 @@ mandatory **Adversary Model** section.
 An attack path spans files no change set names: the entry point an adversary
 reaches is rarely the file whose weakness completes the chain. Narrowing to the
 change set would blind this lens to its primary finding class, so it **always
-evaluates the whole project**, and it applies to any project (it declares no
-`target`).
-
-Accordingly this lens declares `"scope": "global"` in
-[`audit-rules.json`](../schemas/audit-rules.json) — the single source of truth
-`resolveLensTier` in
-[`lib/audit-suite/selector.js`](../scripts/lib/audit-suite/selector.js) reads —
-and joins only the opt-in run-closeout roster (`gate3`); it never runs at Story
-close or on a file pattern.
+evaluates the whole project**, and it applies to any project.
 
 ```text
 {{changedFiles}}
 ```
 
 - For this lens, **ignore** the `{{changedFiles}}` block above as a filter even
-  when it is populated: the project is evaluated whole. The block is rendered
-  only for envelope-shape parity with the scoped lenses. Do use it, when
-  populated, as a **prioritization hint** — a chain that runs through a changed
-  file is the first one to walk — never as a limit on what is audited or
-  reported.
+  when it is populated: the project is evaluated whole. When populated, use it
+  as a **prioritization hint** — a chain that runs through a changed file is
+  the first one to walk — never as a limit on what is audited or reported.
 
 ## Execution strategy
 

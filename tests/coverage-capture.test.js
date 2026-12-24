@@ -412,11 +412,11 @@ describe('runCoverageCapture', () => {
       },
     };
 
-    // The changed-file set decides WHETHER to capture and is
-    // recorded on the stamp; it is never forwarded to the capture spawn. The
-    // spawn takes no positional file arguments, because Node's runner would
-    // execute those source files as tests instead of running the suite.
-    it('captures on a changed target-dir file and stamps scope: incremental', async () => {
+    // The changed-file set decides WHETHER to capture; it is never forwarded
+    // to the capture spawn. The spawn takes no positional file arguments,
+    // because Node's runner would execute those source files as tests instead
+    // of running the suite. The run is whole, so its stamp names no scope.
+    it('runs the full suite once on a changed target-dir file and stamps it full-scope', async () => {
       const h = harness({
         crap: SKIP_ON,
         changed: ['.agents/scripts/a.js', 'README.md'],
@@ -424,6 +424,7 @@ describe('runCoverageCapture', () => {
       });
       assert.equal(await runCoverageCapture(argv('--cwd', '/repo'), h.deps), 0);
       assert.equal(h.calls.changed[0].ref, 'origin/main');
+      assert.equal(h.calls.capture.length, 1);
       assert.equal(
         h.calls.capture[0].files,
         undefined,
@@ -433,29 +434,30 @@ describe('runCoverageCapture', () => {
         cwd: '/repo',
         coveragePath: CRAP.coveragePath,
         digest: 'deadbeef',
-        scope: 'incremental',
-        files: ['.agents/scripts/a.js'],
-        ref: 'origin/main',
       });
     });
 
-    it('AC-5: passes requireScope: incremental to the freshness probe, so the stamp it writes cannot credit a full-scope caller', async () => {
+    it('probes freshness at full scope', async () => {
       const h = harness({ crap: SKIP_ON });
       await runCoverageCapture(argv(), h.deps);
-      assert.equal(h.calls.fresh[0].requireScope, 'incremental');
+      assert.equal(h.calls.fresh.length, 1);
+      assert.equal(h.calls.fresh[0].requireScope, undefined);
     });
 
     it('skips capture when nothing changed under targetDirs', async () => {
       const h = harness({ crap: SKIP_ON, changed: ['README.md'] });
       assert.equal(await runCoverageCapture(argv(), h.deps), 0);
       assert.equal(h.calls.capture.length, 0);
-      assert.match(h.log.info[1], /Incremental mode: no changed files/);
+      assert.match(
+        h.log.info[1],
+        /No changed files under .* — skipping capture/,
+      );
     });
 
     it('falls back to full-scope capture on a bad ref (fail-closed, not skipped)', async () => {
       const h = harness({ crap: SKIP_ON, changed: 'throw' });
       await runCoverageCapture(argv(), h.deps);
-      assert.match(h.log.warn[0], /incremental mode:.*falling back/);
+      assert.match(h.log.warn[0], /bad ref — falling back to freshness check/);
       // Full-scope path still ran (freshness probe reached with default scope).
       assert.equal(h.calls.fresh.length, 1);
       assert.equal(h.calls.fresh[0].requireScope, undefined);
@@ -664,7 +666,7 @@ describe('runCoverageCapture', () => {
     for (const [mode, crap] of [
       ['full', CRAP],
       [
-        'incremental',
+        'full, unchanged skip on',
         { ...CRAP, incrementalCoverage: { skipWhenUnchanged: true } },
       ],
     ]) {
@@ -750,7 +752,7 @@ describe('content-keyed capture stamps (Story #5278)', () => {
     assert.match(h.log.warn.join('\n'), /the tree moved while the suite ran/);
   });
 
-  it('AC-6: the incremental path is keyed the same way', async () => {
+  it('AC-6: a run with the unchanged skip on is keyed the same way', async () => {
     const moved = harness({
       crap: SKIP_ON,
       fresh: STALE,
@@ -772,7 +774,7 @@ describe('content-keyed capture stamps (Story #5278)', () => {
       0,
     );
     assert.equal(still.calls.stamp[0].digest, 'before');
-    assert.equal(still.calls.stamp[0].scope, 'incremental');
+    assert.equal(still.calls.stamp[0].scope, undefined);
   });
 
   it('an unavailable digest is "nothing to stamp", never "the tree moved"', async () => {
@@ -808,14 +810,18 @@ describe('content-keyed capture stamps (Story #5278)', () => {
     probe();
     assert.equal(full.calls.fresh[0].requireScope, undefined, 'full scope');
 
-    const incremental = harness({ crap: SKIP_ON, fresh: STALE });
+    const affected = harness({
+      coverage: { ...COVERAGE, captureScope: 'affected' },
+      fresh: STALE,
+      captureCode: 1,
+    });
     assert.equal(
-      await runCoverageCapture(argv('--cwd', '/repo'), incremental.deps),
-      0,
+      await runCoverageCapture(argv('--cwd', '/repo'), affected.deps),
+      1,
     );
-    incremental.calls.fresh.length = 0;
-    incremental.calls.capture[0].recheckFresh();
-    assert.equal(incremental.calls.fresh[0].requireScope, 'incremental');
+    affected.calls.fresh.length = 0;
+    affected.calls.capture[0].recheckFresh();
+    assert.equal(affected.calls.fresh[0].requireScope, 'affected');
   });
 });
 
@@ -1024,6 +1030,16 @@ describe('runCoverageCapture — own CRAP coverage source (Story #5717)', () => 
     assert.ok(h.calls.fresh.some((f) => f.coveragePath === CRAP_PATH));
   });
 
+  it('the unchanged skip covers the own source too', async () => {
+    const h = ownHarness({
+      crap: { ...OWN, incrementalCoverage: { skipWhenUnchanged: true } },
+    });
+    h.deps.getChangedFilesImpl = () => ['README.md'];
+    assert.equal(await runCoverageCapture(argv('--cwd', '/repo'), h.deps), 0);
+    assert.equal(h.calls.capture.length, 0);
+    assert.equal(h.calls.stamp.length, 0);
+  });
+
   it('scoped capture modes never apply to the own source', async () => {
     const h = ownHarness({
       stale: [CRAP_PATH],
@@ -1130,7 +1146,7 @@ describe('runCoverageCapture — own CRAP coverage source (Story #5717)', () => 
 // The changed-file set is measured against origin/<baseBranch>,
 // so a local `main` that trails it cannot widen a Story's slice.
 describe('coverage-capture — base ref (Story #5962)', () => {
-  const INCREMENTAL = {
+  const SKIP_ON = {
     ...CRAP,
     incrementalCoverage: { skipWhenUnchanged: true, baselineJoin: false },
   };
@@ -1159,13 +1175,14 @@ describe('coverage-capture — base ref (Story #5962)', () => {
 
   function realGitHarness(dir) {
     const h = harness({
-      crap: INCREMENTAL,
+      crap: SKIP_ON,
       fresh: { fresh: false, reason: 'missing' },
     });
     h.deps.resolveBaseRefImpl = resolveCaptureBaseRef;
     h.deps.getChangedFilesImpl = (a) => {
       h.calls.changed.push(a);
-      return getChangedFiles(a);
+      h.calls.measured = getChangedFiles(a);
+      return h.calls.measured;
     };
     return { h, run: () => runCoverageCapture(argv('--cwd', dir), h.deps) };
   }
@@ -1176,7 +1193,7 @@ describe('coverage-capture — base ref (Story #5962)', () => {
       const { h, run } = realGitHarness(dir);
       assert.equal(await run(), 0);
       assert.equal(h.calls.changed[0].ref, 'origin/main');
-      assert.deepEqual(h.calls.stamp[0].files, ['.agents/scripts/story.js']);
+      assert.deepEqual(h.calls.measured, ['.agents/scripts/story.js']);
       assert.match(
         h.log.info[0],
         /Changed files measured against origin\/main \(default: origin\/<baseBranch>\)/,
@@ -1194,7 +1211,7 @@ describe('coverage-capture — base ref (Story #5962)', () => {
       assert.equal(await run(), 0);
       assert.equal(h.calls.changed[0].ref, 'main');
       assert.equal(h.calls.capture.length, 1);
-      assert.deepEqual(h.calls.stamp[0].files, ['.agents/scripts/story.js']);
+      assert.deepEqual(h.calls.measured, ['.agents/scripts/story.js']);
       const fallback = h.log.warn.filter((m) => /does not resolve/.test(m));
       assert.equal(fallback.length, 1);
       assert.match(

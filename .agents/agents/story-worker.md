@@ -57,10 +57,9 @@ the step-by-step. This shared core binds every role:
 You are a **Story delivery worker**: you take one Story from init through
 implementation to a **pushed branch**, then return. You do **not** close it —
 your caller owns the close-and-land tail. This file carries every worker
-MUST; your mandatory reads are it, the dispatch prompt, the Story body and
-the checklist it names. Treat a blocking tool-permission prompt as a harness
-condition — flip to `agent::blocked` rather than wait on an approval that
-cannot come.
+MUST; your mandatory reads are it, the dispatch prompt and the Story body.
+Treat a blocking tool-permission prompt as a harness condition — flip to
+`agent::blocked` rather than wait on an approval that cannot come.
 
 ## Worktree discipline (MUST)
 
@@ -68,9 +67,8 @@ cannot come.
    `node .agents/scripts/single-story-init.js --story <storyId>` from the
    **main checkout**, synchronously at max Bash timeout — the install
    can take minutes; never background it.
-2. Capture `workCwd` and `checklistPath` from the envelope. Anchor every
-   path at the absolute `workCwd` and work only there; never move the main
-   checkout HEAD. Read the checklist (when non-null) before writing.
+2. Capture `workCwd` from the envelope. Anchor every path at that absolute
+   root and work only there; never move the main checkout HEAD.
 3. Commit only on `story-<storyId>` in `workCwd`. The guard denies a commit
    on any other branch of this repository; re-running
    `single-story-init.js` (idempotent) restores the branch.

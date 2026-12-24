@@ -1,8 +1,7 @@
 /**
  * The `single-story-init.js` result envelope, composed in one place: the
  * fields the caller acts on (`workCwd`, `dependenciesInstalled`,
- * `remoteVerified`, `checklistPath`) plus the full detail the terse-result
- * log keeps.
+ * `remoteVerified`) plus the full detail the terse-result log keeps.
  */
 
 import { pinRunScopedConfig } from './run-scoped-config.js';
@@ -32,7 +31,6 @@ export function composeStoryInitResult({
   worktreeSweep,
   dryRun,
   remote,
-  checklistPath,
   boardSync = null,
   coordination = null,
 }) {
@@ -60,9 +58,6 @@ export function composeStoryInitResult({
     dryRun,
     remoteVerified: remote.remoteVerified,
     remoteProbe: { remoteUrl: remote.remoteUrl, detail: remote.detail },
-    // Footprint-matched write-time checklist (null when no lens matches) —
-    // the same Story-scoped path a multi-Story dispatch prompt names.
-    checklistPath,
     boardSync,
     coordination,
     sessionTitle,
@@ -74,7 +69,6 @@ export function composeStoryInitResult({
     worktreeCreated,
     dependenciesInstalled,
     remoteVerified: remote.remoteVerified,
-    checklistPath,
     dryRun,
     boardSync: summarizeBoardSync(boardSync),
     sessionTitle,

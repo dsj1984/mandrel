@@ -472,7 +472,7 @@ describe('read path — one door, complete (#5002)', () => {
   }
 
   function loadViaProductionDoor(baselinePath) {
-    return loadCrapBaseline({ baselinePath, epicRef: null });
+    return loadCrapBaseline({ baselinePath });
   }
 
   it('carries every stamp the writer emits', () => {

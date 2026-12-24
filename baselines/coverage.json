@@ -3,12 +3,6 @@
   "kernelVersion": "1.0.0",
   "rows": [
     {
-      "path": ".agents/scripts/apply-quality-bootstrap.js",
-      "lines": 85,
-      "branches": 100,
-      "functions": 50
-    },
-    {
       "path": ".agents/scripts/audit-baselines.js",
       "lines": 94.59,
       "branches": 54.55,
@@ -177,12 +171,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/dispatch.js",
-      "lines": 100,
-      "branches": 95.5,
-      "functions": 96
-    },
-    {
       "path": ".agents/scripts/drain-pending-cleanup.js",
       "lines": 98.74,
       "branches": 97.14,
@@ -205,12 +193,6 @@
       "lines": 92.52,
       "branches": 82.86,
       "functions": 100
-    },
-    {
-      "path": ".agents/scripts/generate-lens-checklists.js",
-      "lines": 98.4,
-      "branches": 100,
-      "functions": 85.71
     },
     {
       "path": ".agents/scripts/generate-skills-index.js",
@@ -459,39 +441,9 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/audit-suite/checklist-threading.js",
-      "lines": 95.85,
-      "branches": 92.11,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/dispatch-checklist.js",
-      "lines": 100,
-      "branches": 95.24,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/audit-suite/findings.js",
       "lines": 95.42,
       "branches": 73.33,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/frontmatter.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/index.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/lens-checklist.js",
-      "lines": 98.77,
-      "branches": 79.59,
       "functions": 100
     },
     {
@@ -504,12 +456,6 @@
       "path": ".agents/scripts/lib/audit-suite/sensitive-paths.js",
       "lines": 100,
       "branches": 85.71,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-suite/story-checklist.js",
-      "lines": 96.67,
-      "branches": 54.55,
       "functions": 100
     },
     {
@@ -618,12 +564,6 @@
       "path": ".agents/scripts/lib/audit-to-stories/wire-edges.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/baseline-loader.js",
-      "lines": 100,
-      "branches": 70,
       "functions": 100
     },
     {
@@ -1062,12 +1002,6 @@
       "path": ".agents/scripts/lib/changed-files.js",
       "lines": 100,
       "branches": 93.83,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/child-detached.js",
-      "lines": 100,
-      "branches": 88.89,
       "functions": 100
     },
     {
@@ -1593,12 +1527,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/coverage-capture-incremental.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/coverage-capture-own-fix.js",
       "lines": 100,
       "branches": 92.13,
@@ -1701,12 +1629,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/degraded-mode.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/dependency-parser.js",
       "lines": 100,
       "branches": 96.3,
@@ -1722,72 +1644,6 @@
       "path": ".agents/scripts/lib/detect-package-manager.js",
       "lines": 100,
       "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/environments.js",
-      "lines": 100,
-      "branches": 89.47,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-cloud.js",
-      "lines": 96.75,
-      "branches": 82.76,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-local.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-lock.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/launch-options.js",
-      "lines": 100,
-      "branches": 97.8,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/liveness.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/project-status.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/record.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/status.js",
-      "lines": 100,
-      "branches": 80,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/targets.js",
-      "lines": 100,
-      "branches": 93.1,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/dispatch/verdict.js",
-      "lines": 100,
-      "branches": 89.02,
       "functions": 100
     },
     {
@@ -3705,12 +3561,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/story-stage-publish.js",
-      "lines": 98.95,
-      "branches": 95.08,
-      "functions": 91.67
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/task-body-validator.js",
       "lines": 95.61,
       "branches": 97.06,
@@ -4797,12 +4647,6 @@
       "functions": 80
     },
     {
-      "path": "lib/cli/dispatch.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": "lib/cli/doctor-checks/claude-settings.js",
       "lines": 100,
       "branches": 94.83,
@@ -4977,72 +4821,6 @@
       "functions": 100
     },
     {
-      "path": "lib/cli/ui.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/accounts.js",
-      "lines": 100,
-      "branches": 96.67,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/board-filter.js",
-      "lines": 100,
-      "branches": 96.36,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/board-model.js",
-      "lines": 100,
-      "branches": 97.53,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/log-tail.js",
-      "lines": 100,
-      "branches": 89.47,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/panel-model.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/preferences.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/request-guard.js",
-      "lines": 100,
-      "branches": 98.11,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/server.js",
-      "lines": 100,
-      "branches": 97.26,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/sources.js",
-      "lines": 100,
-      "branches": 95,
-      "functions": 100
-    },
-    {
-      "path": "lib/cli/ui/story-detail.js",
-      "lines": 100,
-      "branches": 96.61,
-      "functions": 100
-    },
-    {
       "path": "lib/cli/uninstall.js",
       "lines": 99.75,
       "branches": 96.97,
@@ -5202,6 +4980,12 @@
       "path": "lib/migrations/steps/retire-maintainability-gate.js",
       "lines": 100,
       "branches": 90.7,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js",
+      "lines": 100,
+      "branches": 95.45,
       "functions": 100
     },
     {

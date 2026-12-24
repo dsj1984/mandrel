@@ -39,7 +39,6 @@ import {
   terminalFromWaitOutcome,
 } from './lib/orchestration/story-deliver-terminal.js';
 import { resolveStoryHeadPr } from './lib/orchestration/story-head-pr.js';
-import { publishDeliveryStage } from './lib/orchestration/story-stage-publish.js';
 import { PROJECT_ROOT } from './lib/project-root.js';
 import { createProvider } from './lib/provider-factory.js';
 import { confirmAndLand } from './lib/single-story/confirm-and-land.js';
@@ -536,12 +535,6 @@ export async function runConfirmMerge({
   const found = await findConfirmPr(ctx, { pr, gitSpawnFn: injectedGitSpawn });
   if (found.limit) return await pendAtRateLimit(ctx, found.limit);
   const { prNumber } = found;
-  await publishDeliveryStage({
-    provider: ctx.provider,
-    storyId,
-    stage: 'merge',
-    prNumber,
-  });
   if (prNumber == null) return await confirmWithoutPr(ctx);
   const withPr = { ...ctx, prNumber };
   return wait ? await resumeMergeWait(withPr) : await probeMergeOnce(withPr);

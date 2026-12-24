@@ -1183,7 +1183,7 @@
                       "items": {
                         "type": "object",
                         "description": "One built artifact the bundle-size gate weighs.",
-                        "required": ["name", "path", "limit"],
+                        "required": ["name", "path"],
                         "properties": {
                           "name": {
                             "type": "string",
@@ -1194,16 +1194,11 @@
                             "type": "string",
                             "minLength": 1,
                             "description": "Glob or path of the built artifact to measure."
-                          },
-                          "limit": {
-                            "type": "string",
-                            "minLength": 1,
-                            "description": "Human size ceiling (e.g. `\"180 kB\"`)."
                           }
                         },
                         "additionalProperties": false
                       },
-                      "description": "The artifacts to weigh. Empty means the gate has nothing to do.",
+                      "description": "The artifacts to weigh. Empty means the gate has nothing to do. To cap the size of one, put its name in a component (`\"components\": { \"app\": [\"app\"] }`) and set that component's floor in KB: `\"floors\": { \"app\": { \"totalKb\": 200, \"gzippedKb\": 60 } }`.",
                       "default": []
                     }
                   },
@@ -1331,18 +1326,6 @@
                     }
                   },
                   "additionalProperties": false
-                }
-              },
-              "additionalProperties": false
-            },
-            "autoRefresh": {
-              "type": "object",
-              "description": "Baseline-attribution auto-refresh: when a gate can prove a regression is a legitimate consequence of the diff, it rewrites the baseline instead of blocking. The single-row CRAP jump cap (5) and the rescore scope (`diff`) are fixed.",
-              "properties": {
-                "enabled": {
-                  "type": "boolean",
-                  "description": "Master switch for the auto-refresh path. When false, every baseline refresh is a deliberate operator action.",
-                  "default": true
                 }
               },
               "additionalProperties": false
@@ -1822,80 +1805,6 @@
             }
           },
           "additionalProperties": false
-        },
-        "environments": {
-          "type": "object",
-          "description": "Named delivery environments for `mandrel dispatch`, keyed by name (lowercase letters, digits and hyphens, at most 31 characters). `target` is where the delivery runs and `capacity` how many Stories may hold the environment at once (default 1). A `local` entry may set `command`, the argv started for a Story with `{id}` replaced by the Story id and `{sessionId}` by a fresh UUID per launch (default `[\"claude\", \"-p\", \"/mandrel-deliver {id}\", \"--session-id\", \"{sessionId}\", \"--name\", \"◑ #{id}\", \"--output-format\", \"stream-json\", \"--verbose\", \"--model={model}\", \"--effort={effort}\"]`), spawned without a shell. A `local` entry may also set `model` and `effort` (`low`, `medium`, `high`, `xhigh` or `max`), the defaults its `{model}` / `{effort}` placeholders take; a Story's `model::` / `effort::` label overrides them, and an argv element whose placeholder resolves to nothing is dropped. A `claude-cloud` entry fires a Claude Code routine instead: it requires `routine` (the routine id, `trig_…`) and `tokenEnv` (the NAME of the environment variable holding the routine token, never the token) and takes no `command`. Unset, one implicit `local` environment with capacity 1 is used. `.agentrc.local.json` adds or overrides an entry through the usual merge.",
-          "propertyNames": {
-            "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
-          },
-          "additionalProperties": {
-            "oneOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "target": {
-                    "const": "local"
-                  },
-                  "capacity": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "command": {
-                    "type": "array",
-                    "minItems": 1,
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    }
-                  },
-                  "model": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-                    "maxLength": 43
-                  },
-                  "effort": {
-                    "enum": ["low", "medium", "high", "xhigh", "max"]
-                  }
-                },
-                "required": ["target"],
-                "additionalProperties": false
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "target": {
-                    "const": "claude-cloud"
-                  },
-                  "capacity": {
-                    "type": "integer",
-                    "minimum": 1
-                  },
-                  "routine": {
-                    "type": "string",
-                    "pattern": "^trig_[A-Za-z0-9_]+$"
-                  },
-                  "tokenEnv": {
-                    "type": "string",
-                    "pattern": "^[A-Z][A-Z0-9_]*$"
-                  }
-                },
-                "required": ["target", "routine", "tokenEnv"],
-                "additionalProperties": false
-              }
-            ]
-          }
-        },
-        "dispatchModels": {
-          "type": "array",
-          "description": "Extra model aliases or full model ids a `model::<m>` Story label may pick for `mandrel dispatch`, beyond `opus`, `sonnet`, `haiku` and every environment's own `model`. A label naming any other model refuses the launch.",
-          "items": {
-            "type": "string",
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-            "maxLength": 43
-          },
-          "uniqueItems": true,
-          "default": []
         }
       },
       "additionalProperties": false

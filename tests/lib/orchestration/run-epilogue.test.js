@@ -12,12 +12,9 @@ import {
 import {
   planRunEpilogue,
   RUN_EPILOGUE_STEP_KINDS,
-  resolveRunBaseSha,
   runPlanRunEpilogue,
 } from '../../../.agents/scripts/lib/orchestration/run-epilogue.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-
-const US = String.fromCharCode(31);
 
 /**
  * The `follow-ups` comment is posted only when the run actually filed an
@@ -38,30 +35,6 @@ function readRollup(comments, anchorId, config) {
   );
 }
 
-/**
- * Build a `gitSpawn` stub over a scripted `git log` first-parent history.
- *
- * @param {Array<{sha: string, parents?: string[], subject: string}>} commits
- *   Newest-first, as real `git log --first-parent` emits.
- */
-function gitStub(commits, { logStatus = 0, stderr = '' } = {}) {
-  return {
-    gitSpawn: (_cwd, ...args) => {
-      if (args[0] === 'log') {
-        if (logStatus !== 0) return { status: logStatus, stdout: '', stderr };
-        const stdout = commits
-          .map(
-            (c) =>
-              `${c.sha}${US}${(c.parents ?? []).join(' ')}${US}${c.subject}`,
-          )
-          .join('\n');
-        return { status: 0, stdout, stderr: '' };
-      }
-      return { status: 0, stdout: '', stderr: '' };
-    },
-  };
-}
-
 describe('planRunEpilogue — not applicable', () => {
   it('is inapplicable for a single-Story run (common case)', () => {
     const plan = planRunEpilogue({ planRunId: 'run-1', stories: ['s1'] });
@@ -77,54 +50,10 @@ describe('planRunEpilogue — not applicable', () => {
   });
 
   it('synthesizes an adhoc planRunId for positional multi-Story runs', () => {
-    const plan = planRunEpilogue({
-      stories: ['102', '101'],
-      auditRoster: true,
-    });
+    const plan = planRunEpilogue({ stories: ['102', '101'] });
     assert.equal(plan.applicable, true);
     assert.equal(plan.planRunId, 'adhoc-101-102');
     assert.equal(plan.steps.length, RUN_EPILOGUE_STEP_KINDS.length);
-  });
-});
-
-describe('planRunEpilogue — the audit roster is opt-in (Story #5343)', () => {
-  const STORIES = ['s1', 's2', 's3'];
-
-  it('enumerates no audit-roster step by default', () => {
-    const plan = planRunEpilogue({ planRunId: 'run-42', stories: STORIES });
-    assert.equal(plan.applicable, true);
-    assert.deepEqual(
-      plan.steps.map((step) => step.kind),
-      ['follow-up-rollup', 'epic-close'],
-    );
-  });
-
-  it('enumerates it, in first position, only under auditRoster: true', () => {
-    const plan = planRunEpilogue({
-      planRunId: 'run-42',
-      stories: STORIES,
-      auditRoster: true,
-    });
-    assert.deepEqual(
-      plan.steps.map((step) => step.kind),
-      [...RUN_EPILOGUE_STEP_KINDS],
-    );
-  });
-
-  it('a falsy opt-in is off — the reporting steps are unaffected', () => {
-    for (const auditRoster of [false, undefined, null, 0, '']) {
-      const plan = planRunEpilogue({
-        planRunId: 'run-42',
-        stories: STORIES,
-        auditRoster,
-      });
-      assert.equal(
-        plan.steps.some((step) => step.kind === 'audit-roster'),
-        false,
-        `auditRoster=${JSON.stringify(auditRoster)} must not enumerate the roster`,
-      );
-      assert.equal(plan.steps.length, 2);
-    }
   });
 });
 
@@ -133,7 +62,6 @@ describe('planRunEpilogue — applicable (N>1)', () => {
     const plan = planRunEpilogue({
       planRunId: 'run-42',
       stories: ['s1', 's2', 's3'],
-      auditRoster: true,
     });
     assert.equal(plan.applicable, true);
     assert.equal(plan.planRunId, 'run-42');
@@ -170,225 +98,6 @@ describe('planRunEpilogue — applicable (N>1)', () => {
   });
 });
 
-describe('resolveRunBaseSha — pre-run base derivation (Story #4550)', () => {
-  const HISTORY = [
-    { sha: 'ddd', parents: ['ccc'], subject: 'docs: unrelated later commit' },
-    {
-      sha: 'ccc',
-      parents: ['bbb'],
-      subject: 'feat: second story (#102) (#901)',
-    },
-    { sha: 'bbb', parents: ['aaa'], subject: 'fix: first story (#101) (#900)' },
-    { sha: 'aaa', parents: ['000'], subject: 'chore: pre-run tip' },
-  ];
-
-  it('anchors on the earliest run merge and returns its first parent', () => {
-    const base = resolveRunBaseSha({
-      stories: [101, 102],
-      cwd: '/repo',
-      git: gitStub(HISTORY),
-    });
-    assert.equal(base.resolved, true);
-    assert.equal(base.baseSha, 'aaa');
-    assert.equal(base.mergeSha, 'bbb');
-    assert.equal(base.storyId, 101);
-  });
-
-  it('matches the `(#id)` marker, not a bare `#id` prose mention', () => {
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: gitStub([
-        {
-          sha: 'ccc',
-          parents: ['bbb'],
-          subject: 'fix: real story (#101) (#900)',
-        },
-        // An *earlier* commit that merely mentions the id — must not anchor.
-        {
-          sha: 'bbb',
-          parents: ['aaa'],
-          subject: 'docs: plan for #101 refactor',
-        },
-        { sha: 'aaa', parents: ['000'], subject: 'chore: root' },
-      ]),
-    });
-    assert.equal(base.resolved, true);
-    assert.equal(
-      base.baseSha,
-      'bbb',
-      'anchored on the (#101) merge, not the prose',
-    );
-  });
-
-  it('ignores a marker quoted inside a later revert subject', () => {
-    // The canonical false positive: a revert embeds the reverted subject
-    // verbatim, so `(#101)` appears mid-string on a commit that is not the
-    // Story's merge. A substring scan anchored here and swept every commit
-    // in between into the roster diff.
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: gitStub([
-        {
-          sha: 'ddd',
-          parents: ['ccc'],
-          subject: 'fix: real story (#101) (#900)',
-        },
-        {
-          sha: 'ccc',
-          parents: ['bbb'],
-          subject: 'revert: "feat: old thing (#101) (#800)" (#850)',
-        },
-        { sha: 'bbb', parents: ['aaa'], subject: 'chore: unrelated' },
-        { sha: 'aaa', parents: ['000'], subject: 'chore: root' },
-      ]),
-    });
-    assert.equal(base.resolved, true);
-    assert.equal(base.mergeSha, 'ddd', 'anchored on the real merge');
-    assert.equal(
-      base.baseSha,
-      'ccc',
-      'base is the real merge’s first parent, not the revert’s',
-    );
-  });
-
-  it('matches the Story marker before the squash-appended PR number', () => {
-    // GitHub appends ` (#<prNumber>)` to the PR title, so the Story's own
-    // marker is second-to-last. Requiring the *last* marker to be the Story
-    // id would match no real squash merge at all.
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: gitStub([
-        { sha: 'bbb', parents: ['aaa'], subject: 'fix: s (#101) (#900)' },
-        { sha: 'aaa', parents: ['000'], subject: 'chore: root' },
-      ]),
-    });
-    assert.equal(base.resolved, true);
-    assert.equal(base.storyId, 101);
-    assert.equal(base.baseSha, 'aaa');
-  });
-
-  it('matches the `(refs #id)` PR-title form', () => {
-    const base = resolveRunBaseSha({
-      stories: [4575],
-      cwd: '/repo',
-      git: gitStub([
-        {
-          sha: 'bbb',
-          parents: ['aaa'],
-          subject:
-            'feat(dead-exports): add a production pass (refs #4575) (#4582)',
-        },
-        { sha: 'aaa', parents: ['000'], subject: 'chore: root' },
-      ]),
-    });
-    assert.equal(base.resolved, true);
-    assert.equal(base.storyId, 4575);
-    assert.equal(base.baseSha, 'aaa');
-  });
-
-  it('does not match a marker that is not part of the trailing run', () => {
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: gitStub([
-        {
-          sha: 'bbb',
-          parents: ['aaa'],
-          subject: 'docs: describe (#101) handling in the guide',
-        },
-        { sha: 'aaa', parents: ['000'], subject: 'chore: root' },
-      ]),
-    });
-    assert.equal(base.resolved, false);
-    assert.match(base.reason, /no landed squash-merge/);
-  });
-
-  it('honours a non-default baseBranch ref', () => {
-    const seen = [];
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      baseRef: 'origin/trunk',
-      git: {
-        gitSpawn: (_cwd, ...args) => {
-          seen.push(args);
-          return {
-            status: 0,
-            stdout: `bbb${US}aaa${US}fix: s (#101) (#900)`,
-            stderr: '',
-          };
-        },
-      },
-    });
-    assert.equal(base.resolved, true);
-    assert.ok(seen[0].includes('origin/trunk'));
-  });
-
-  it('reports unresolved — not an empty set — when no run merge landed', () => {
-    const base = resolveRunBaseSha({
-      stories: [777],
-      cwd: '/repo',
-      git: gitStub(HISTORY),
-    });
-    assert.equal(base.resolved, false);
-    assert.match(base.reason, /#777/);
-    assert.match(base.reason, /has the run landed/);
-  });
-
-  it('reports unresolved when the base ref is unreadable', () => {
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: gitStub([], {
-        logStatus: 128,
-        stderr: "fatal: bad revision 'origin/main'",
-      }),
-    });
-    assert.equal(base.resolved, false);
-    assert.match(base.reason, /git log origin\/main.*failed/);
-    assert.match(base.reason, /bad revision/);
-  });
-
-  it('reports unresolved when the run merge is a root commit', () => {
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: gitStub([
-        { sha: 'aaa', parents: [], subject: 'fix: s (#101) (#900)' },
-      ]),
-    });
-    assert.equal(base.resolved, false);
-    assert.match(base.reason, /root commit/);
-  });
-
-  it('reports unresolved when the run carries no numeric Story ids', () => {
-    const base = resolveRunBaseSha({
-      stories: ['slug-a', 'slug-b'],
-      cwd: '/repo',
-      git: gitStub(HISTORY),
-    });
-    assert.equal(base.resolved, false);
-    assert.match(base.reason, /no numeric Story ids/);
-  });
-
-  it('survives a throwing git without taking the epilogue down', () => {
-    const base = resolveRunBaseSha({
-      stories: [101],
-      cwd: '/repo',
-      git: {
-        gitSpawn: () => {
-          throw new Error('ENOENT: git not found');
-        },
-      },
-    });
-    assert.equal(base.resolved, false);
-    assert.match(base.reason, /could not be spawned/);
-  });
-});
-
 describe('runPlanRunEpilogue — executor', () => {
   it('skips execution when not applicable', async () => {
     const result = await runPlanRunEpilogue({
@@ -400,7 +109,7 @@ describe('runPlanRunEpilogue — executor', () => {
     assert.deepEqual(result.results, []);
   });
 
-  it('runs exactly the three surviving steps and posts no coherence comment', async () => {
+  it('runs exactly the two reporting steps and posts no roster or coherence comment', async () => {
     const comments = [];
     const provider = {
       getTicket: async (id) => ({
@@ -428,141 +137,20 @@ describe('runPlanRunEpilogue — executor', () => {
     });
     assert.equal(result.applicable, true);
     assert.deepEqual(RUN_EPILOGUE_STEP_KINDS, [
-      'audit-roster',
       'follow-up-rollup',
       'epic-close',
     ]);
-    assert.equal(
-      result.results.find((r) => r.kind === 'sibling-coherence'),
-      undefined,
-      'the removed step must not execute',
+    assert.deepEqual(
+      result.results.map((r) => r.kind),
+      ['follow-up-rollup', 'epic-close'],
     );
+    assert.deepEqual(result.errors, []);
     assert.ok(
-      !comments.some((c) => /plan-run-sibling-coherence/.test(c.body)),
-      'the coherence comment nothing read must no longer be posted',
+      !comments.some((c) =>
+        /plan-run-(audit-roster|sibling-coherence)/.test(c.body),
+      ),
+      'a removed step must post no comment',
     );
-  });
-});
-
-describe('audit-roster — lens selection is grounded in the landed diff', () => {
-  function rosterProvider(comments) {
-    return {
-      getTicket: async (id) => ({
-        id,
-        title: `Story ${id}`,
-        body: '',
-        labels: ['type::story'],
-      }),
-      getTicketComments: async () => [],
-      postComment: async (ticketId, payload) => {
-        comments.push({ ticketId, body: payload.body });
-        return { commentId: comments.length };
-      },
-      deleteComment: async () => {},
-    };
-  }
-
-  /** A run whose two Stories landed as squash-merges on `origin/main`. */
-  function landedRunGit(changedFiles) {
-    return {
-      gitSpawn: (_cwd, ...args) => {
-        if (args[0] === 'log') {
-          const stdout = [
-            `ccc${US}bbb${US}fix: second (#2)`,
-            `bbb${US}aaa${US}feat: first (#1)`,
-            `aaa${US}${US}chore: pre-run base`,
-          ].join('\n');
-          return { status: 0, stdout, stderr: '' };
-        }
-        if (args[0] === 'diff') {
-          return {
-            status: 0,
-            stdout: `${changedFiles.join('\n')}\n`,
-            stderr: '',
-          };
-        }
-        return { status: 0, stdout: '', stderr: '' };
-      },
-    };
-  }
-
-  it('passes the resolved landed diff to selectAudits and reports lensGrounding: diff', async () => {
-    const comments = [];
-    const seen = [];
-    const result = await runPlanRunEpilogue({
-      planRunId: 'run-x',
-      stories: [1, 2],
-      auditRoster: true,
-      provider: rosterProvider(comments),
-      git: landedRunGit(['src/scheduler/wave.js', 'src/scheduler/tick.js']),
-      selectAuditsFn: async (args) => {
-        seen.push(args);
-        return { selectedAudits: ['audit-clean-code'] };
-      },
-    });
-
-    const roster = result.results.find((r) => r.kind === 'audit-roster');
-    assert.deepEqual(
-      seen[0].changedFiles,
-      ['src/scheduler/wave.js', 'src/scheduler/tick.js'],
-      "the roster must select lenses over the run's landed files",
-    );
-    assert.equal(
-      seen[0].headRef,
-      undefined,
-      'the roster must not hand selectAudits a ref to diff — that range is empty by construction here',
-    );
-    assert.equal(seen[0].baseBranch, undefined);
-    assert.equal(roster.lensGrounding, 'diff');
-    assert.deepEqual(roster.selectedAudits, ['audit-clean-code']);
-  });
-
-  it('reports lensGrounding: keyword-only when the pre-run base is unresolved', async () => {
-    const comments = [];
-    const seen = [];
-    // No landed merge carries a `(#<storyId>)` marker → base unresolved.
-    const git = {
-      gitSpawn: (_cwd, ...args) => {
-        if (args[0] === 'log') {
-          return {
-            status: 0,
-            stdout: `zzz${US}yyy${US}chore: unrelated`,
-            stderr: '',
-          };
-        }
-        return { status: 0, stdout: '', stderr: '' };
-      },
-    };
-
-    const result = await runPlanRunEpilogue({
-      planRunId: 'run-y',
-      stories: [1, 2],
-      auditRoster: true,
-      provider: rosterProvider(comments),
-      git,
-      selectAuditsFn: async (args) => {
-        seen.push(args);
-        return { selectedAudits: [] };
-      },
-    });
-
-    const roster = result.results.find((r) => r.kind === 'audit-roster');
-    assert.deepEqual(
-      seen[0].changedFiles,
-      [],
-      'an unresolved base must select over an explicitly empty set, never fall back to a git range',
-    );
-    assert.equal(
-      roster.lensGrounding,
-      'keyword-only',
-      'a roster whose lenses were NOT chosen from the diff must say so — silence is what made the original bug invisible',
-    );
-    assert.equal(roster.changedFileCount, null);
-
-    const body = comments.find((c) =>
-      c.body.includes('plan-run-audit-roster'),
-    ).body;
-    assert.match(body, /keyword-only/);
   });
 });
 

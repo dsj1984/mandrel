@@ -95,7 +95,7 @@ function affectedHarness({
 }
 
 describe('tryScopedCapture — applicability', () => {
-  it('returns null unless captureScope is "affected" (incremental off)', async () => {
+  it('returns null unless captureScope is "affected" ', async () => {
     for (const captureScope of [undefined, 'full']) {
       const h = affectedHarness();
       h.opts.coverage = { captureScope };
