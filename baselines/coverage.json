@@ -645,6 +645,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/baselines/duplication-two-sided.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/baselines/env-overrides.js",
       "lines": 100,
       "branches": 100,
@@ -4719,6 +4725,12 @@
       "functions": 100
     },
     {
+      "path": "lib/migrations/helpers/retired-baseline.js",
+      "lines": 100,
+      "branches": 93.33,
+      "functions": 100
+    },
+    {
       "path": "lib/migrations/index.js",
       "lines": 100,
       "branches": 100,
@@ -4842,6 +4854,12 @@
       "path": "lib/migrations/steps/2.97.0-retire-quality-navigability.js",
       "lines": 100,
       "branches": 90.91,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/retire-duplication-baseline.js",
+      "lines": 100,
+      "branches": 87.5,
       "functions": 100
     },
     {
