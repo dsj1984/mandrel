@@ -392,6 +392,15 @@ describe('what the operator wrote survives', () => {
 });
 
 describe('refusals and failures leave the project resumable', () => {
+  it('drops the ignore rules after every other file, and the ledger last', () => {
+    const { rows } = uninstall(copyOf(installed));
+    const reverted = rows.filter((row) => row.kind === 'reverted');
+    assert.deepEqual(
+      reverted.slice(-2).map((row) => row.target),
+      ['.gitignore', '.agents/.install-manifest.json'],
+    );
+  });
+
   it('stops on an .agents/ from another version, naming both', () => {
     const root = copyOf(installed);
     put(root, '.agents/.mandrel-version', '1.2.3\n');
