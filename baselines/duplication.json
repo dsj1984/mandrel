@@ -261,6 +261,18 @@
       "percentage": 1.75
     },
     {
+      "path": "lib/migrations/steps/retire-notification-events.js",
+      "duplicatedLines": 15,
+      "totalLines": 69,
+      "percentage": 21.74
+    },
+    {
+      "path": "lib/migrations/steps/retire-review-providers.js",
+      "duplicatedLines": 14,
+      "totalLines": 82,
+      "percentage": 17.07
+    },
+    {
       "path": "scripts/check-action-pinning.js",
       "duplicatedLines": 9,
       "totalLines": 200,
