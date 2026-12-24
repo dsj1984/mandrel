@@ -1549,13 +1549,13 @@ earlier headless BDD runner (now retired): rather than a
 Node orchestrator running Cucumber headlessly, the harness is a **prose
 workflow** the host LLM executes against a **real browser** through the
 `chrome-devtools` MCP surface, with a human observing. For the harness,
-the deterministic Node helpers under `.agents/scripts/lib/qa/` do contract
-resolution (`resolve-qa-contract.js`), scenario selection
-(`resolve-selection.js`), and console filtering (`console-allowlist.js`);
-the LLM owns navigation, assertion, and triage. The same `lib/qa/`
-directory also houses the shared exploratory-QA core consumed by
-`/qa-assist` and `/qa-explore` (see below): `qa-session.js` and
-`redact-evidence.js`. The full run procedure is the SSOT in
+one command, `.agents/scripts/qa-ledger.js`, owns every deterministic step
+through the modules under `.agents/scripts/lib/qa/`: contract resolution
+(`resolve-qa-contract.js`), scenario selection (`resolve-selection.js`),
+console filtering (`console-allowlist.js`), the session and its ledger
+(`qa-session.js`, `ledger-store.js`), redaction (`redact-evidence.js`) and the
+plan seed (`triage-seed.js`). The LLM owns navigation, assertion, and judgment.
+`/qa-assist` and `/qa-explore` (see below) use the same command. The full run procedure is the SSOT in
 [`.agents/workflows/qa-run.md`](../.agents/workflows/qa-run.md);
 the instrumentation conventions live in the
 `skills/stack/qa/qa-harness` skill.
@@ -1563,21 +1563,21 @@ the instrumentation conventions live in the
 **How it is invoked.** `/qa-run <selector>`, where the selector
 scopes the sweep to a concrete, deterministic scenario set:
 
-- `feature:<id>` — the single `.feature` file whose `featureRoot`-relative
-  path stem (or basename) matches the id.
+- `feature:<id>` — the single `.feature` file whose name, folder-relative path
+  or repo-relative path matches the id; an id that matches in two places is an
+  error naming both.
 - `tag:<expression>` — the scenario set satisfying a cucumber boolean tag
   expression (`@smoke and not @wip`).
-- `domain:<name>` — every scenario under the `featureRoot`-relative
-  subdirectory `name`.
+- `domain:<name>` — every scenario under the subdirectory `name` of any
+  feature folder.
 
 **Run pipeline.** Each sweep runs the same fixed sequence:
 
-1. **Resolve** the consumer's `qa` contract via `resolveQaContract(config)`,
-   then select the target environment with `resolveQaEnvironment(contract,
-   target)` — by environment name or raw-URL origin match against each
-   environment's `baseUrl`. The resolver **fails loudly** — there is no
+1. **Resolve** the consumer's `qa` contract, session and target environment
+   with `qa-ledger.js start --mode run` — by environment name or raw-URL origin
+   match against each environment's `baseUrl`. It **fails loudly** — there is no
    auto-detection fallback — when the block is absent, malformed, missing a
-   required field, or the target names an unknown environment.
+   field the mode needs, or the target names an unknown environment.
 2. **Select** the scenario set deterministically (`(file, line)`-sorted) so
    re-running the same selector scopes the identical set and evidence stays
    diffable.
@@ -1587,7 +1587,7 @@ scopes the sweep to a concrete, deterministic scenario set:
    `{ urlTemplate }` dev seam no real credentials are entered; under a
    `{ skill }` seam against a deployed environment, real auth uses only
    `credentialRef`-indirected material — secrets are never inlined, echoed, or
-   persisted, and captured evidence passes `redact-evidence.js`. When the
+   persisted, and captured evidence is redacted before it is recorded. When the
    resolved environment sets `allowWrites: false` (the default for every
    environment except `local`), mutating scenarios are excluded unless the
    operator overrides in-session.
@@ -1598,47 +1598,44 @@ scopes the sweep to a concrete, deterministic scenario set:
    (those are contract-tier concerns).
 5. **Instrument & inspect** per surface: capture console and network, filter
    console through the `consoleAllowlist`, and spot-check against
-   `designTokens` when set. Each surviving signal becomes one structured `F#`
-   finding, recorded as a `QaLedgerItem` on the shared session ledger under
-   `temp/qa/` (`qa-session.js`).
-6. **Triage** the ledger through the shared classify/route/dedup/promote core
-   (`classify-finding.js` → `route-finding.js` fingerprint-footer dedup against
-   open **and** closed issues → `promote-finding.js`) after the preserved
-   **operator sign-off** gate — the harness never files tickets autonomously,
-   and re-run sweeps dedup previously-filed findings instead of re-drafting
-   them.
+   `designTokens` when set. Each surviving signal is recorded with
+   `qa-ledger.js add` as one `QaLedgerItem` on the session ledger under
+   `temp/qa/`.
+6. **Triage** the ledger with `qa-ledger.js triage`: each open item with what
+   GitHub already knows about it (fingerprint-footer match against open **and**
+   closed issues, or *unchecked* when the lookup fails), then the operator's
+   decisions, one plan seed for the items to file, and the Story each became.
+   The harness never files tickets autonomously, and a re-run recognises
+   previously filed findings instead of filing them again.
 
 **The `qa` contract block.** Binding the harness is opt-in: a consumer adds
 a top-level `qa` block to `.agentrc.json`. The block is *optional in the
 schema* (so config validation never breaks a non-QA consumer); presence is
-enforced at run time by `resolveQaContract`. The full reference shape lives
+enforced at run time by `qa-ledger.js start`, which asks each mode only for the
+fields it uses. The full reference shape lives
 in [`.agents/docs/agentrc-reference.json`](../.agents/docs/agentrc-reference.json). Fields:
 
 | Field              | Required | Meaning                                                                                                                                                       |
 | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `featureRoot`      | yes      | Filesystem root the selector resolves `.feature` files against.                                                                                               |
-| `fixturesManifest` | yes      | Path to the persona → seed-data manifest loaded before sign-in.                                                                                               |
+| `featureRoot`      | sweep    | Filesystem root the selector resolves `.feature` files against. When unset, the `featureRoots` of every scope under `gherkinLint.scopes` are used.            |
+| `fixturesManifest` | sweep    | Path to the persona → seed-data manifest loaded before sign-in.                                                                                               |
 | `environments`     | yes      | Map keyed by environment name (`local`, `staging`, `production`, …); each entry is `{ baseUrl, signInSeam?, allowWrites? }` — only `baseUrl` is required. `signInSeam` is the per-environment discriminated union `{ urlTemplate }` (substitute `{persona}` into a dev sign-in URL) **or** `{ skill }` (a tier-relative skill id resolved under `.agents/skills/` then the consumer-writable `.agents/local/skills/` zone, and rejected loudly when it resolves under neither); **omitted** declares a target with no sign-in seam, which the workflows drive unauthenticated. `allowWrites` defaults to `true` only for `local`, `false` otherwise. Selected per invocation via `resolveQaEnvironment` (by name or `baseUrl` origin). |
-| `personas`         | yes      | Either a name-only `string[]` (the honest shape under a `{ urlTemplate }` seam, where the persona name is the sole input) **or** a map of persona name → `{ credentialRef }` / `{ signInSkill }` (per-persona auth material, consulted only under a `{ skill }` or credential seam). Never an inline secret. The resolver normalizes both to one canonical map keyed by persona name. |
+| `personas`         | sweep    | Either a name-only `string[]` (the honest shape under a `{ urlTemplate }` seam, where the persona name is the sole input) **or** a map of persona name → `{ credentialRef }` / `{ signInSkill }` (per-persona auth material, consulted only under a `{ skill }` or credential seam). Never an inline secret. The resolver normalizes both to one canonical map keyed by persona name. |
 | `consoleAllowlist` | no       | Benign-console substring patterns to suppress (default `[]`). A noise filter, **not** a security control — never expand it to silence a genuine error.        |
 | `designTokens`     | no       | Pointer to the token/style source for visual spot-checks (default `null`). When `null`, the design-token check is skipped entirely.                            |
 
-**Findings — the shared ledger.** Every captured problem is normalized into an
-`F#` finding shape (`{ id, classification, surface, symptom, likelyRootCause,
-disposition, acceptance, evidence: { console[], network[] } }`, produced in its
-console-derived subset by `console-allowlist.js`) and recorded as a
-`QaLedgerItem` on the shared session ledger under `temp/qa/`, validated against
+**Findings — the shared ledger.** Every captured problem is one `QaLedgerItem`
+on the session ledger under `temp/qa/`, validated against
 [`.agents/schemas/qa-ledger.schema.json`](../.agents/schemas/qa-ledger.schema.json)
-— the same ledger `/qa-explore` and `/qa-assist` use (Story #4330 retired
-`/qa-run`'s separate finding schema and draft-bundle path). Captured evidence is
-scrubbed of tokens, session cookies, and PII before any finding is rendered,
-because findings are posted to GitHub at approval time.
+— the same ledger `/qa-explore` and `/qa-assist` use. An item's identity is its
+title, surface, root-cause file and class, so a regrade does not re-file it.
+Every text field is scrubbed of tokens, session cookies, and PII before it
+reaches disk.
 
 #### Exploratory QA: `/qa-assist` and `/qa-explore`
 
 Two sibling prose workflows complement the scenario-stepping harness with
-open-ended QA, both routed through the same shared core under
-`.agents/scripts/lib/qa/` and `.agents/scripts/lib/findings/`:
+open-ended QA, both routed through the same command and ledger:
 
 - **`/qa-assist`** — **human-led**, single-observation-at-a-time
   (Intake → Enrich → Record). The operator reports one observation; the
@@ -1655,14 +1652,13 @@ open-ended QA, both routed through the same shared core under
 
 Both record observations as `QaLedgerItem`s
 (`.agents/schemas/qa-ledger.schema.json`) in a **persistent, resumable
-rolling session under `temp/qa/`** (`qa-session.js` owns session/ledger
-resolution), so items from either entry point flow through the identical
-machinery: dedup/classification/routing (`lib/findings/`) and evidence
-redaction (`redact-evidence.js`). Locating code, reading per-tier coverage
-against the three path rules in `.agents/rules/testing-standards.md`, and
-naming the missing test are the model's own work — Story #5008 removed the
-helpers that wrapped the first, and Story #5159 retired the coverage-verdict
-helper as three path rules with no CLI. Procedure SSOT remains the workflow files:
+rolling session under `temp/qa/`** through `qa-ledger.js`, so items from
+either entry point flow through the identical redaction, dedup and triage.
+Locating code, reading per-tier coverage against the three path rules in
+`.agents/rules/testing-standards.md`, and naming the missing test are the
+model's own work — Story #5008 removed the helpers that wrapped the first, and
+Story #5159 retired the coverage-verdict helper as three path rules with no CLI.
+Procedure SSOT remains the workflow files:
 [`qa-assist.md`](../.agents/workflows/qa-assist.md) and
 [`qa-explore.md`](../.agents/workflows/qa-explore.md).
 

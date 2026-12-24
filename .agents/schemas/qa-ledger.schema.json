@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://mandrel.dev/schemas/qa-ledger.schema.json",
   "title": "QaLedgerItem",
-  "description": "Structured exploratory-QA ledger item (`f3-qa-explore-core`, Feature #3710, Epic #3686). One object per observation captured while exploring a consumer surface, and — since Story #4330 unified `/qa-run` onto this ledger — one object per browser-sweep `F#` finding as well: a ledger item classifies an exploratory or sweep signal (product bug, environment-setup friction, tooling/DX gap, test-coverage gap, or enhancement idea), records the evidence and coverage context, names any missing test, and carries the operator disposition so Triage can parse a whole session. A ledger item has a two-phase lifecycle: the read-only **Capture** phase appends an item with the Capture-phase fields populated (`id`, `class`, `severity`, `evidence`, `coverage`, `missingTest`) but no resolved `disposition`; the **Triage** phase later assigns the `disposition`. The schema therefore validates BOTH the captured-but-untriaged shape (`disposition` absent, `null`, or a `pending`/`untriaged` sentinel — the rolling backlog `.agents/scripts/lib/qa/qa-session.js` reads back on resume) AND the fully-triaged shape (`disposition` resolved to `file`/`defer`/`dismiss`), while still rejecting genuinely malformed items. Evidence MUST already be scrubbed of secrets, session tokens, and PII per `.agents/rules/security-baseline.md` before it is rendered here.",
+  "description": "One QA finding on a session ledger under `temp/qa/`, written by `.agents/scripts/qa-ledger.js` for `/qa-run`, `/qa-explore` and `/qa-assist`. Capture appends an item with no resolved `disposition`; triage sets one. An item stays in the backlog, and is offered again on resume, until it is dismissed or is filed and names its Story in `routedTo`. `title`, `locus`, `environment`, `method` and `notes` are optional here so an older ledger still resumes; the command requires a `title` on every item it adds. Every text field MUST already be scrubbed of secrets, session tokens, and PII per `.agents/rules/security-baseline.md` before it is rendered here.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,6 +18,11 @@
       "type": "string",
       "description": "Stable ledger-item identifier, assigned `L1`, `L2`, … in capture order across an exploratory session.",
       "pattern": "^L[0-9]+$"
+    },
+    "title": {
+      "type": "string",
+      "description": "A short name for the finding. With `coverage`, the file in `locus`, and `class` it forms the fingerprint triage matches against GitHub, so keep it about the problem, not the wording of the evidence.",
+      "pattern": "\\S"
     },
     "class": {
       "type": "string",
@@ -51,7 +56,7 @@
     },
     "disposition": {
       "type": ["string", "null"],
-      "description": "Triage output. Once an item is triaged, this resolves to what Triage should do with it: `file` to promote it to a follow-up ticket, `defer` to park it for a later session, or `dismiss` to close it as non-actionable. While the item is still in the read-only Capture phase (captured-but-untriaged), `disposition` is `null`, absent, or carries a `pending`/`untriaged` sentinel — the rolling-backlog state `.agents/scripts/lib/qa/qa-session.js` reads back on resume. Any non-sentinel string value MUST be one of the triaged enum values; an out-of-enum value (e.g. `maybe`) is still rejected.",
+      "description": "Triage output: `file` to plan a Story for it, `defer` to keep it in the backlog, or `dismiss` to close it as non-actionable. Absent, `null`, `pending` or `untriaged` while no decision is recorded.",
       "enum": ["file", "defer", "dismiss", "pending", "untriaged", null]
     },
     "relates": {
@@ -64,7 +69,7 @@
     },
     "routedTo": {
       "type": "object",
-      "description": "Optional finding-to-issue link recording where Triage routed this item. Populated only after the item is promoted to a follow-up ticket (`disposition: file`); omit while the item is still in Capture or was deferred/dismissed.",
+      "description": "The Story a filed item became, or the existing issue that already tracks it. Until this is recorded, a filed item stays in the backlog.",
       "additionalProperties": false,
       "required": ["issue", "url", "kind"],
       "properties": {
@@ -80,10 +85,30 @@
         },
         "kind": {
           "type": "string",
-          "description": "The kind of ticket the item was routed to: a `story`, an `epic`, or a bare `issue`.",
+          "description": "The kind of ticket. The command records `story`; `epic` and `issue` appear on older ledgers.",
           "enum": ["story", "epic", "issue"]
         }
       }
+    },
+    "locus": {
+      "type": "string",
+      "description": "The root cause, or where an enhancement would land, as a repo-relative `file:line`. Omit it when it is not pinned; never guess one.",
+      "pattern": "\\S"
+    },
+    "environment": {
+      "type": "string",
+      "description": "The name of the `qa.environments` entry the finding was seen on.",
+      "pattern": "\\S"
+    },
+    "method": {
+      "type": "string",
+      "description": "How the surface was exercised: `drive` through a running app, or `static` from source and markup.",
+      "enum": ["drive", "static"]
+    },
+    "notes": {
+      "type": "string",
+      "description": "Repro steps, analysis, options and recommendation: whatever a planner needs beyond the evidence line.",
+      "minLength": 1
     }
   }
 }
