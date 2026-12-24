@@ -1456,7 +1456,7 @@
     },
     {
       "path": ".agents/scripts/lib/maintainability-engine.js",
-      "mi": 102.79
+      "mi": 101.784
     },
     {
       "path": ".agents/scripts/lib/maintainability-unscorable.js",
