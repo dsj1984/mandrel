@@ -53,7 +53,13 @@ scanner absent for a detected ecosystem falls through to the next rung.
 1. **Dependency CVEs, per detected ecosystem.** Never recall CVEs from memory:
 
    ```bash
-   npm audit --omit=dev --json 2>/dev/null || echo "npm audit unavailable"  # JS
+   # JS. npm exits non-zero when it finds something; only a result has "metadata".
+   audit=$(npm audit --omit=dev --json 2>/dev/null)
+   if printf '%s' "$audit" | grep -q '"metadata"'; then
+     printf '%s\n' "$audit"
+   else
+     echo "npm audit unavailable"
+   fi
    pip-audit -r requirements.txt --format json   # Python (or bare `pip-audit` in the venv)
    govulncheck ./...                             # Go
    cargo audit --json                            # Rust
@@ -71,9 +77,13 @@ scanner absent for a detected ecosystem falls through to the next rung.
    Prefer `gitleaks` when installed:
 
    ```bash
-   command -v gitleaks >/dev/null 2>&1 && gitleaks detect --no-banner --redact -v || \
-     command -v trufflehog >/dev/null 2>&1 && trufflehog filesystem . --no-update || \
+   if command -v gitleaks >/dev/null 2>&1; then
+     gitleaks detect --no-banner --redact -v
+   elif command -v trufflehog >/dev/null 2>&1; then
+     trufflehog filesystem . --no-update
+   else
      echo "no secret scanner installed — running the grep battery below"
+   fi
    ```
 
 3. **Grep battery (deterministic fallback / augmentation).** Run these

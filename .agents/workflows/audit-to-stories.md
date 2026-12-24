@@ -59,12 +59,12 @@ with `qa-explore`; carry no separate inline fingerprint or dedup code.
 ```bash
 node .agents/scripts/audit-to-stories.js --scan \
   --glob "<resolved-glob>" \
-  --out temp/audits/audit-to-stories-plan.json
+  --out temp/audits/audit-to-stories-scan.json
 ```
 
-The emitted plan envelope carries `findings`, `groups`, `edges`,
-`classifications`, and `summary`. Subsequent phases consume the file
-rather than re-parsing the reports.
+The emitted plan envelope carries `findings` (each with its own `dedup`
+answer), `groups`, `classifications`, and `summary`. This is the only scan:
+subsequent phases consume the file rather than re-parsing the reports.
 
 **The tally cross-check is automatic.** Every report declares
 `Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>` in its
@@ -94,15 +94,19 @@ severity threshold options, annotated with per-bucket counts:
 > - `Critical + High + Medium` (≈Z findings)
 > - `All severities` (≈N findings)
 
-**STOP** until the operator picks. Re-run the scan with the chosen
-threshold so the plan envelope already reflects the filter:
+**STOP** until the operator picks. Narrow the saved plan to the chosen
+threshold; this reads no report and asks GitHub nothing:
 
 ```bash
 node .agents/scripts/audit-to-stories.js --scan \
-  --glob "<resolved-glob>" \
+  --plan temp/audits/audit-to-stories-scan.json \
   --severity <critical|high|medium|low|info|all> \
   --out temp/audits/audit-to-stories-plan.json
 ```
+
+The result is what a fresh scan at that threshold would give. Keep the scan
+file: a level below the one a plan was scanned at is an error, because those
+findings are not in it.
 
 ## Phase 3 — Grouping preview (consumes Phase 6 dedupe results)
 
@@ -113,15 +117,18 @@ showing:
   `group.severity`, file count, finding count, and `action` —
   `create` / `skip-open #N` / `skip-reoccurring #N`; a `create` whose
   classification carries `priorIssues` reads `create (prior #N)`).
+- one line per entry of a classification's `lensMatches`:
+  `"<finding>" — already tracked by #<issue>, matched by lens and file only`.
+  The wording and the dimension both differ, so the operator should check
+  that the issue really covers that finding.
 - a tally line: `"M groups → K new, J already tracked, L re-occurring"`.
-- an `Edges` table listing dependency edges (group → group via file).
 
 **STOP** for operator approval. The operator can:
 
 - Approve as-is → continue to Phase 4.
 - Edit the grouping by hand → adjust the plan envelope and re-render
   the preview.
-- Abort → no GitHub I/O has happened yet, so no cleanup is required.
+- Abort → nothing has been written to GitHub, so no cleanup is required.
 
 ## Phase 4 — HITL: grouping mode
 
@@ -192,7 +199,7 @@ footers and a hand-authored fingerprint is never dropped.
 
 **Which Story carries which finding.** Beside the group footers the seed
 emits one seed-only `audit-finding` record per finding (sha, semantic key,
-`audit::` label, files — primary first). A plan that persists **one** Story,
+lens key, `audit::` label, files — primary first). A plan that persists **one** Story,
 or a seed with no such records, stamps the union of every footer on every
 Story. A plan that splits into **N>1** Stories attributes per Story instead:
 an authored `provenance` wins outright; otherwise a Story owns each finding
@@ -255,41 +262,8 @@ Story with no `agent::` label is a legal initial state; `/mandrel-plan` stamps
 `agent::ready` as its terminal flip once the finding has become a scoped
 capability slice. Do not re-add it here or apply it by hand at create time.
 
-### Phase 5c — Wire the cohort's declared ordering (**required**)
-
-Creating the Issues is only the first pass. `groupFindings` detects `edges[]`
-between groups, but at emit time no group has an issue number, so each body
-ships with an empty `depends_on` and the cohort has **no declared ordering
-at all**. Replay the numbers you just opened:
-
-```bash
-node .agents/scripts/audit-to-stories.js --wire-edges \
-  --plan temp/audits/audit-to-stories-plan.json \
-  --ids '{"<groupKey>": <issueNumber>, ...}' \
-  --out temp/audits/audit-to-stories-wired.json
-```
-
-Each entry in the emitted `--json` payload carries its own `groupKey` and
-`dependsOn`, so the map is a lookup, not a reconstruction. The pass re-renders
-every Story that has a resolvable blocker with a canonical
-`---` / `blocked by #N` footer **and** mirrors the same edges as native
-GitHub `blocked_by` relations. An edge whose target was never opened
-(deduped) drops rather than becoming a `blocked by #undefined`. The pass writes
-no file: the fingerprint footers each Issue was opened with are what the next
-sweep recognises it by.
-
-**Do not skip this.** `/mandrel-deliver` has no other source for this cohort's order:
-its footprint guard ignores the shared provenance footers, so an unwired cohort
-is genuinely unordered and `/mandrel-deliver` will co-dispatch Stories the edges say
-must follow one another.
-
-**Preconditions.** The pass writes through the configured provider, so it needs
-`github.owner` **and** `github.repo` in `.agentrc.json` plus working `gh` auth
-(`GH_TOKEN`/`gh auth status`) — the same two things Phase 1's dedup needs. When
-either is missing the command refuses and names which one; fix that and re-run
-the exact command above. Do not transcribe the footers by hand: `/mandrel-deliver`
-reads them, but the native `blocked_by` relations only exist if this pass wrote
-them.
+**These Stories carry no ordering.** Which one goes first is decided by
+`/mandrel-plan`, when it turns them into deliverable Stories.
 
 ## Phase 6 — Idempotency (folded into Phase 1 scan)
 
@@ -308,7 +282,8 @@ the `classifications` array:
   counts such groups.
 - **`skip-open`** ← `routeFinding` returned `update-existing` (or
   `duplicate`): an open Issue already tracks at least one of the
-  group's findings. The decision surfaces the matched Issue number; the
+  group's findings, by fingerprint, by semantic key, or — named on
+  `lensMatches` — by lens key alone. The decision surfaces the matched Issue number; the
   operator decides whether to comment "Re-detected on <date>" via
   `--update` semantics (manual for now).
 - **`skip-reoccurring`** ← `routeFinding` returned
@@ -318,22 +293,32 @@ the `classifications` array:
   group is skipped by default; flag in the Phase 7 summary so the operator
   can decide whether to reopen.
 
-`routeFinding` reads open + closed issues through two ports, which **both run
-and union their pools** — the exact `searchIssues` lookup, and the meaning-first
-`searchCandidates` pass wired to
-[`lib/findings/semantic-issue-search.js`](../scripts/lib/findings/semantic-issue-search.js).
-Confirmation then filters that union by footer, dropping hits whose body
-mentions a sha in prose without the canonical marker. A finding reworded but
-unmoved still confirms, because the filers stamp a location-based
-`audit-semantic-keys` footer
-beside `audit-fingerprints`. The friction issues Mandrel once filed on its own
-carry the same footers, so a sweep never re-files those either.
+**One corpus, no search.** The scan lists the issues carrying the run's
+`audit::*` labels once, open and closed, and answers every finding from that
+list in memory. A match needs a canonical footer: a body that mentions a sha in
+prose is not one. A finding reworded but unmoved still confirms, because the
+filers stamp a location-based `audit-semantic-keys` footer beside
+`audit-fingerprints`. The friction issues Mandrel once filed on its own carry
+the same footers.
 
-Where the corpus is pre-fetched — either off the list endpoint or from
-`--issues-file` — the exact lookup is answered from that local index and the
-search API is spent only on findings with no exact hit. The workflow owns **no**
-parallel dedup or footer-parsing code: fingerprint, footer round-trip, and
-routing all live in that one shared module.
+**The lens key.** The same footer also carries `lens␟<lens>␟<file>`, so a
+finding whose dimension was reworded ("DRY", then "DRY (Don't Repeat
+Yourself)") is recognised while its Issue is open. Findings matched this way
+form groups of their own (`tracked:<key>`), so the match never skips a new
+finding that shares the file. It never matches a closed
+Issue, and a finding without a file, or from a report that is not a canonical
+lens, has none.
+
+The workflow owns **no** parallel dedup or footer-parsing code: fingerprint,
+footer round-trip, and routing all live in that one shared module.
+
+**A failed listing stops the run**, in `--scan` and in `--auto`: it exits
+non-zero having planned and filed nothing. Fix the access and re-run, hand over
+the issues with `--issues-file`, or accept an unchecked run with
+`--no-provider`.
+
+**An Issue is found by its label.** One that carries audit footers but none of
+the run's `audit::*` labels is not in the corpus: add the label once.
 
 ### When there is no `gh` CLI
 
@@ -379,8 +364,8 @@ own; the footers stamped at filing time (Phase 5a's carry, Phase 5b's
 Persist `temp/audits/audit-to-stories-$(date +%Y%m%dT%H%M%S).md`
 summarising the run:
 
-- Per-group breakdown: which findings merged, fingerprints, dependency
-  edges, created/skipped Issue link (or plan-run / Story links).
+- Per-group breakdown: which findings merged, fingerprints,
+  created/skipped Issue link (or plan-run / Story links).
 - The severity threshold and grouping mode the operator chose.
 - Final tally: `"<M> groups planned · <K> created · <J> skipped (open)
   · <L> skipped (re-occurring)"`.
@@ -442,18 +427,18 @@ The routine shape is **lenses full-scope → dry-run → live**:
 2. `--auto --dry-run` for the first cycles — zero writes, summary only. Read
    `totals.create` and raise the severity floor until it is a batch the team
    would actually take on.
-3. `--auto` once the tallies stop surprising you, filing the `create` groups
-   and wiring them (Phase 5c).
+3. `--auto` once the tallies stop surprising you, filing the `create` groups.
 
 `--auto` runs with **no interactive gates**: it resolves the severity floor
-from `--severity` (default `high`), applies the two-stage dedup, and prints a
+from `--severity` (default `high`), applies the dedup, and prints a
 run-summary JSON (create / skip-open / skip-reoccurring tallies, the
-`create`-classified group keys the `--ids` map is built from, plus the
+`create`-classified group keys, plus the
 re-detected open Issue numbers an operator may want a "re-detected" comment
-on, and `priorIssues` — each `create` group a completed or superseded Story
-already covered, with that Issue's number). It opens no Issues and writes no file itself; file the `create` groups
-with their fingerprint footers and run Phase 5c. `--dry-run` emits only the
-summary.
+on, `priorIssues` — each `create` group a completed or superseded Story
+already covered, with that Issue's number — and `lensMatches`, each finding
+skipped on its lens and file alone, by title and Issue number). It opens no
+Issues and writes no file itself; file the `create` groups with their
+fingerprint footers. `--dry-run` emits only the summary.
 
 `--auto` **fails closed on any `summary.reportFailures[]` entry** (Phase 1): an
 unattended sweep has no operator to read a warning, so a missing or mismatched
@@ -463,7 +448,7 @@ is a `--scan` affordance that `--auto` ignores. A red sweep means the report is
 untrustworthy: re-run the lens. The host scheduler owns the cadence; this
 workflow owns the routing.
 
-The full sweep procedure — tally cross-check, filing and wiring, the
+The full sweep procedure — tally cross-check, filing, the
 enrich-before-deliver step and the label convention — ships as a
 consumer-copyable template at
 [`templates/docs/audit-sweep-runbook.md`](../templates/docs/audit-sweep-runbook.md).

@@ -48,14 +48,14 @@ function coveringIndexes(candidates, files) {
  * Seed shas with no record are unattributable: carried like an unattributed
  * finding so every seed sha still reaches a Story.
  *
- * @returns {Array<{ sha: string, key: string, label: string|null, files: string[] }>}
+ * @returns {Array<{ sha: string, key: string, lensKey: string, label: string|null, files: string[] }>}
  */
 function seedIdentities(provenanceSource) {
   const records = parseAuditFindingRecords(provenanceSource);
   const known = new Set(records.map((r) => r.sha));
   const bare = parseFingerprintFooter(provenanceSource)
     .filter((sha) => !known.has(sha))
-    .map((sha) => ({ sha, key: '', label: null, files: [] }));
+    .map((sha) => ({ sha, key: '', lensKey: '', label: null, files: [] }));
   return [...records, ...bare];
 }
 
@@ -111,7 +111,8 @@ export function attributeSeedProvenance(stories, provenanceSource) {
     );
   }
 
-  const recordKeys = new Set(identities.map((r) => r.key));
+  const keysOf = (records) => records.flatMap((r) => [r.key, r.lensKey]);
+  const recordKeys = new Set(keysOf(identities));
   const bareKeys = parseSemanticKeyFooter(provenanceSource).filter(
     (k) => !recordKeys.has(k),
   );
@@ -119,9 +120,9 @@ export function attributeSeedProvenance(stories, provenanceSource) {
     if (s.provenance !== null && s.provenance !== undefined) return null;
     return ownedProvenanceSource({
       fingerprints: owned[i].map((r) => r.sha),
-      semanticKeys: [
-        ...new Set([...owned[i].map((r) => r.key), ...bareKeys]),
-      ].filter((k) => k.length > 0),
+      semanticKeys: [...new Set([...keysOf(owned[i]), ...bareKeys])].filter(
+        (k) => k.length > 0,
+      ),
     });
   });
   return { sources, warnings };

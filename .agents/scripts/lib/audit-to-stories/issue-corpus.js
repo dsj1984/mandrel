@@ -1,105 +1,54 @@
-/** Source and describe the dedup corpus. No I/O. */
+/** Resolve the one issue corpus a dedup run reads. Never searches. */
 
 import { auditLabelsForFindings } from './audit-lenses.js';
 import { buildIssueIndex } from './issue-index.js';
 
 /**
- * An injected `issues` corpus wins; else pre-fetch once off the list port.
- * An empty corpus is a real zero-row index, and a failed pre-fetch returns its
- * `error`: neither may collapse to a null index, which silently means no dedup
- * on a provider-less host.
+ * A failed listing stops the run: an unchecked plan re-files every tracked
+ * finding, so going on without the corpus is the operator's call.
  *
- * @param {{ listAuditIssues?: Function, groups?: Array<object>,
- *   issues?: Array<object> }} params
- * @returns {Promise<{ index: object|null, source: 'injected'|'prefetch'|'none',
- *   error?: unknown }>}
+ * @param {unknown} err
+ * @returns {Error}
  */
-async function resolveIssueCorpus({ listAuditIssues, groups, issues }) {
+function listingFailedError(err) {
+  // One line: for a used-up rate limit the CLI prints only the line naming it.
+  const reason = String(err?.message ?? err)
+    .replace(/\s+/g, ' ')
+    .trim();
+  return new Error(
+    `dedup listing failed: ${reason}. Nothing was ` +
+      'planned or filed. To continue, either hand over the audit issues with ' +
+      '--issues-file <path>, or accept a run that is not checked for ' +
+      'duplicates with --no-provider.',
+    { cause: err },
+  );
+}
+
+/**
+ * An injected `issues` corpus wins, and `[]` is a valid one; otherwise the
+ * findings' `audit::*` labels are listed once.
+ *
+ * @param {{ findings: Array<object>, issues?: Array<object>|null,
+ *   listAuditIssues?: (labels: string[]) => Promise<Array<object>> }} params
+ * @returns {Promise<{ index: object, source: 'injected'|'prefetch' }>}
+ * @throws {Error} when the listing fails, or there is no corpus and no port.
+ */
+export async function resolveIssueIndex({ findings, issues, listAuditIssues }) {
   if (Array.isArray(issues)) {
     return { index: buildIssueIndex(issues), source: 'injected' };
   }
-  const labels =
-    typeof listAuditIssues === 'function'
-      ? auditLabelsForFindings(
-          (groups ?? []).flatMap((group) => group?.findings ?? []),
-        )
-      : [];
-  if (labels.length === 0) return { index: null, source: 'none' };
+  if (typeof listAuditIssues !== 'function') {
+    throw new Error(
+      'resolveIssueIndex: a listAuditIssues port or an `issues` corpus is required',
+    );
+  }
+  const labels = auditLabelsForFindings(findings);
   try {
     return {
       index: buildIssueIndex(await listAuditIssues(labels)),
       source: 'prefetch',
     };
   } catch (err) {
-    return { index: null, source: 'none', error: err };
+    throw listingFailedError(err);
   }
-}
-
-/**
- * Omits `dedupIndex` when no index was expected; describes a failed prefetch.
- *
- * @param {{ source: string, index: object|null, error?: unknown }} resolution
- */
-function withIndexDescription(summary, { source, index, error }) {
-  if (source === 'none' && !error) return summary;
-  return { ...summary, dedupIndex: { source, size: index?.size ?? 0 } };
-}
-
-/**
- * Routing ports, resolved index and seeded summary. The provider port is
- * required only without a corpus: with an index, exact lookups never call it.
- *
- * @param {{ groups?: Array<object>, provider?: object,
- *   searchCandidates?: Function, listAuditIssues?: Function,
- *   issues?: Array<object> }} params
- * @returns {Promise<{ routing: object, summary: object, error?: unknown }>}
- * @throws {Error} when neither a provider read port nor a corpus is supplied.
- */
-export async function prepareDedupRouting({
-  groups,
-  provider,
-  searchCandidates,
-  listAuditIssues,
-  issues,
-}) {
-  const hasProviderPort =
-    Boolean(provider) && typeof provider.findIssuesByFingerprint === 'function';
-  if (!hasProviderPort && !Array.isArray(issues)) {
-    throw new Error(
-      'classifyGroupsAgainstGitHub: provider.findIssuesByFingerprint is required ' +
-        'when no `issues` corpus is supplied',
-    );
-  }
-  const { index, source, error } = await resolveIssueCorpus({
-    listAuditIssues,
-    groups,
-    issues,
-  });
-  const semanticPort =
-    typeof searchCandidates === 'function' ? searchCandidates : undefined;
-  return {
-    routing: {
-      searchIssues: hasProviderPort
-        ? (sha) => provider.findIssuesByFingerprint(sha)
-        : undefined,
-      semanticPort,
-      // An index carries the semantic-key map, so confirmation is free; without
-      // it a provider-less run would be fingerprint-exact only.
-      routeOptions: {
-        semanticKeyConfirm: Boolean(semanticPort) || Boolean(index),
-      },
-      index,
-    },
-    summary: withIndexDescription(
-      {
-        create: 0,
-        createWithPriorIssues: 0,
-        skipOpen: 0,
-        skipReoccurring: 0,
-        dedupDegraded: { count: 0, groups: [] },
-      },
-      { source, index, error },
-    ),
-    error,
-  };
 }

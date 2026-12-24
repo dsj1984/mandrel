@@ -6,9 +6,11 @@
 import {
   fingerprintFinding,
   fingerprintFooter,
+  lensKeyFor,
   semanticKeyFooter,
   semanticKeyFor,
 } from '../findings/route-finding.js';
+import { lensFromSourceReport } from './audit-lenses.js';
 
 /**
  * `dimension` is both `area` and the sole label, so identity stays
@@ -47,6 +49,17 @@ function semanticKeyForAuditFinding(finding) {
 }
 
 /**
+ * Lens and primary file, stable across a reworded dimension. Empty for a
+ * finding with no file or from a report that is no canonical lens.
+ */
+export function lensKeyForAuditFinding(finding) {
+  return lensKeyFor({
+    lens: lensFromSourceReport(finding?.sourceReport),
+    primaryFile: toCanonicalFinding(finding).primaryFile,
+  });
+}
+
+/**
  * @template T
  * @param {Array<T>} findings
  * @returns {Array<T & { fingerprint: { short: string, full: string } }>}
@@ -77,7 +90,8 @@ export function renderFingerprintFooter(findings) {
 }
 
 /**
- * Lets a reworded finding at the same location still confirm a dedup match.
+ * Lets a reworded finding at the same location still confirm a dedup match:
+ * each finding's location key, then its lens key.
  *
  * @param {Array<object>} findings
  */
@@ -88,7 +102,10 @@ export function renderSemanticKeyFooter(findings) {
   const keys = [
     ...new Set(
       findings
-        .map((f) => semanticKeyForAuditFinding(f))
+        .flatMap((f) => [
+          semanticKeyForAuditFinding(f),
+          lensKeyForAuditFinding(f),
+        ])
         .filter((k) => typeof k === 'string' && k.length > 0),
     ),
   ];

@@ -79,14 +79,14 @@ test('groupFindings keeps a single-finding group atomic', () => {
 });
 
 test('groupFindings returns an empty result for an empty input', () => {
-  assert.deepEqual(groupFindings([]), { groups: [], edges: [] });
+  assert.deepEqual(groupFindings([]), { groups: [] });
 });
 
 test('groupFindings throws on non-array input', () => {
   assert.throws(() => groupFindings(null));
 });
 
-test("groupFindings detects a dependency edge when Recommendation names another group's file", () => {
+test("groupFindings reports no ordering when a Recommendation names another group's file", () => {
   const findings = [
     {
       dimension: 'security',
@@ -108,10 +108,9 @@ test("groupFindings detects a dependency edge when Recommendation names another 
       recommendation: 'Add a named export.',
     },
   ];
-  const { groups, edges } = groupFindings(findings);
-  assert.equal(groups.length, 2);
-  assert.equal(edges.length, 1);
-  assert.equal(edges[0].via, 'src/lib/validate.js');
+  const result = groupFindings(findings);
+  assert.equal(result.groups.length, 2);
+  assert.deepEqual(Object.keys(result), ['groups']);
 });
 
 test('groupFindings handles findings with no concrete file paths via topic key', () => {

@@ -14,6 +14,7 @@ import {
   extractProvenanceFooters,
   fingerprintFinding,
   fingerprintFooter,
+  lensKeyFor,
   parseFingerprintFooter,
   routeFinding,
   semanticKeyFooter,
@@ -204,76 +205,10 @@ test('routeFinding exposes the fingerprint it routed on', async () => {
   assert.equal(result.fingerprint, sha);
 });
 
-test('routeFinding runs BOTH ports and unions their pools (Story #5079)', async () => {
-  const calls = [];
-  const { full: sha } = fingerprintFinding(baseFinding);
-  const result = await routeFinding(baseFinding, {
-    searchCandidates: async (finding) => {
-      calls.push('semantic');
-      assert.equal(finding.title, baseFinding.title);
-      return [{ number: 42, state: 'open', body: fingerprintFooter(sha) }];
-    },
-    searchIssues: async (queried) => {
-      calls.push('fingerprint');
-      assert.equal(queried, sha);
-      return [];
-    },
-  });
-  // The semantic pass WIDENS the exact lookup; it does not replace it. Both
-  // ports run, fingerprint first, and confirmation reads their union.
-  assert.deepEqual(calls, ['fingerprint', 'semantic']);
-  assert.equal(result.decision, 'update-existing');
-  assert.equal(result.matchedIssue.number, 42);
-});
-
-test('routeFinding confirms an Issue only the fingerprint port returns (Story #5079)', async () => {
-  // The measured shape: the filed Story carries the finding's
-  // fingerprint footer, but the semantic bag-of-words query does not retrieve
-  // it (GitHub returned total_count: 0 for the real query). Before the union
-  // the whole pool was that empty semantic result, so the finding routed
-  // `new` and the audit loop re-filed an Issue that already existed.
-  const { full: sha } = fingerprintFinding(baseFinding);
-  const result = await routeFinding(baseFinding, {
-    searchCandidates: async () => [],
-    searchIssues: async () => [
-      { number: 5077, state: 'open', body: fingerprintFooter(sha) },
-    ],
-  });
-  assert.equal(result.decision, 'update-existing');
-  assert.equal(result.matchedIssue.number, 5077);
-});
-
-test('routeFinding routes a closed fingerprint-only match to regression-of-closed (Story #5079)', async () => {
-  const { full: sha } = fingerprintFinding(baseFinding);
-  const result = await routeFinding(baseFinding, {
-    searchCandidates: async () => [],
-    searchIssues: async () => [
-      { number: 4321, state: 'closed', body: fingerprintFooter(sha) },
-    ],
-  });
-  assert.equal(result.decision, 'regression-of-closed');
-  assert.equal(result.matchedIssue.number, 4321);
-});
-
-test('routeFinding de-duplicates an Issue both ports return (Story #5079)', async () => {
-  const { full: sha } = fingerprintFinding(baseFinding);
-  const hit = { number: 77, state: 'open', body: fingerprintFooter(sha) };
-  const result = await routeFinding(baseFinding, {
-    searchCandidates: async () => [{ ...hit }],
-    searchIssues: async () => [{ ...hit }],
-  });
-  // One Issue confirming twice must not read as two open matches.
-  assert.equal(result.decision, 'update-existing');
-  assert.equal(result.matchedIssue.number, 77);
-});
-
-test('routeFinding propagates a searchIssues failure even when the semantic pass succeeds (Story #5079)', async () => {
-  // A pool gathered from only some of its sources is unknown, not smaller —
-  // the caller must degrade rather than report a confident decision.
+test('routeFinding propagates a searchIssues failure', async () => {
   await assert.rejects(
     () =>
       routeFinding(baseFinding, {
-        searchCandidates: async () => [],
         searchIssues: async () => {
           throw new Error('rate limit still exhausted after cooldown');
         },
@@ -282,63 +217,90 @@ test('routeFinding propagates a searchIssues failure even when the semantic pass
   );
 });
 
-test('routeFinding propagates a searchCandidates failure even when the fingerprint pass succeeds (Story #5079)', async () => {
-  await assert.rejects(
-    () =>
-      routeFinding(baseFinding, {
-        searchCandidates: async () => {
-          throw new Error('search query rejected (HTTP 422)');
-        },
-        searchIssues: async () => [],
-      }),
-    /422/,
+test('routeFinding refuses a call with no searchIssues port, naming it', async () => {
+  for (const ports of [undefined, {}, { searchCandidates: async () => [] }]) {
+    await assert.rejects(
+      () => routeFinding(baseFinding, ports),
+      /a searchIssues port is required/,
+    );
+  }
+});
+
+const LENS_KEY = lensKeyFor({
+  lens: 'security',
+  primaryFile: baseFinding.primaryFile,
+});
+
+function routeByLens(issues, lensKey = LENS_KEY) {
+  return routeFinding(
+    baseFinding,
+    { searchIssues: async () => issues },
+    { semanticKeyConfirm: true, lensKey },
   );
+}
+
+test('lensKeyFor needs a lens and a file, and never equals a location key', () => {
+  assert.equal(LENS_KEY, `lens␟security␟${baseFinding.primaryFile}`);
+  assert.equal(lensKeyFor({ lens: null, primaryFile: 'a.js' }), '');
+  assert.equal(lensKeyFor({ lens: 'security', primaryFile: '' }), '');
+  assert.equal(lensKeyFor(), '');
+  assert.notEqual(
+    lensKeyFor({ lens: 'security', primaryFile: 'a.js' }),
+    semanticKeyFor({ area: 'security', primaryFile: 'a.js' }),
+  );
+  // It must survive the comma-joined footer it is stored in.
+  const awkward = lensKeyFor({ lens: 'security', primaryFile: 'a,b>c.js' });
+  assert.deepEqual(parseSemanticKeyFooter(semanticKeyFooter(awkward)), [
+    awkward,
+  ]);
 });
 
-test('routeFinding fingerprint-confirms the semantic candidate pool (drops a similar-but-unrelated hit)', async () => {
-  const result = await routeFinding(baseFinding, {
-    searchCandidates: async () => [
-      // Semantically similar title, but the body carries no fingerprint footer.
-      { number: 7, state: 'open', title: 'SQL injection in login', body: '' },
-    ],
-  });
-  assert.equal(result.decision, 'new');
-  assert.equal(result.matchedIssue, null);
+test('an open issue sharing only the lens key matches, earliest first, and says how', async () => {
+  const body = semanticKeyFooter(LENS_KEY);
+  const result = await routeByLens([
+    { number: 12, state: 'OPEN', body },
+    { number: 11, state: 'open', body },
+  ]);
+  assert.equal(result.decision, 'update-existing');
+  assert.equal(result.matchedIssue.number, 11);
+  assert.equal(result.matchedBy, 'lens-key');
 });
 
-test('routeFinding routes a closed semantic candidate to regression-of-closed', async () => {
+test('a closed issue never matches by lens key, whatever its close reason', async () => {
+  for (const stateReason of ['completed', 'not_planned', 'duplicate', null]) {
+    const result = await routeByLens([
+      {
+        number: 13,
+        state: 'closed',
+        stateReason,
+        body: semanticKeyFooter(LENS_KEY),
+      },
+    ]);
+    assert.equal(result.decision, 'new', String(stateReason));
+    assert.equal(result.matchedIssue, null);
+  }
+});
+
+test('an exact match outranks a lens match and is not reported as one', async () => {
   const { full: sha } = fingerprintFinding(baseFinding);
-  const result = await routeFinding(baseFinding, {
-    searchCandidates: async () => [
-      { number: 99, state: 'closed', body: fingerprintFooter(sha) },
-    ],
-  });
+  const result = await routeByLens([
+    { number: 1, state: 'open', body: semanticKeyFooter(LENS_KEY) },
+    { number: 2, state: 'closed', body: fingerprintFooter(sha) },
+  ]);
   assert.equal(result.decision, 'regression-of-closed');
-  assert.equal(result.matchedIssue.number, 99);
+  assert.equal(result.matchedIssue.number, 2);
+  assert.equal(result.matchedBy, undefined);
 });
 
-test('routeFinding preserves the decision enum across both ports', async () => {
-  const { full: sha } = fingerprintFinding(baseFinding);
-  const footer = fingerprintFooter(sha);
-  const viaSemantic = await routeFinding(baseFinding, {
-    searchCandidates: async () => [
-      { number: 1, state: 'open', body: footer },
-      { number: 2, state: 'open', body: footer },
-    ],
-  });
-  const viaFingerprint = await routeFinding(baseFinding, {
-    searchIssues: async () => [
-      { number: 1, state: 'open', body: footer },
-      { number: 2, state: 'open', body: footer },
-    ],
-  });
-  assert.equal(viaSemantic.decision, 'duplicate');
-  assert.equal(viaFingerprint.decision, 'duplicate');
-});
-
-test('routeFinding throws when neither a searchCandidates nor a searchIssues port is supplied', async () => {
-  await assert.rejects(() => routeFinding(baseFinding, {}));
-  await assert.rejects(() => routeFinding(baseFinding));
+test('no lens key, or a malformed reply, leaves the finding new', async () => {
+  const issue = {
+    number: 1,
+    state: 'open',
+    body: semanticKeyFooter(LENS_KEY),
+  };
+  assert.equal((await routeByLens([issue], '')).decision, 'new');
+  assert.equal((await routeByLens(null)).decision, 'new');
+  assert.equal((await routeByLens([null, { state: 'open' }])).decision, 'new');
 });
 
 const SHA_A = 'a'.repeat(40);
@@ -557,7 +519,7 @@ function stampedBody({ shas = [], keys = [] } = {}) {
 function routeAgainst(issues) {
   return routeFinding(
     attributedFinding,
-    { searchCandidates: async () => issues },
+    { searchIssues: async () => issues },
     { semanticKeyConfirm: true },
   );
 }
@@ -802,17 +764,18 @@ test('ownedProvenanceSource renders nothing for an empty or absent set', () => {
   }
 });
 
-test('auditFindingRecord round-trips sha, key, label and ordered files', () => {
+test('auditFindingRecord round-trips sha, keys, label and ordered files', () => {
   const record = {
     sha: 'd'.repeat(40),
     key: 'clean-code␟lib/a b.js',
+    lensKey: 'lens␟clean-code␟lib/a b.js',
     label: 'audit::clean-code',
     files: ['lib/a b.js', 'lib/x,y>z.js'],
   };
   const footer = auditFindingRecord(record);
   assert.match(
     footer,
-    /^<!-- audit-finding: sha=d{40} key=\S+ label=\S+ files=\S+ -->$/,
+    /^<!-- audit-finding: sha=d{40} key=\S+ lens=\S+ label=\S+ files=\S+ -->$/,
   );
   assert.ok(!footer.slice(4, -3).includes('>'), 'no raw > inside the record');
   assert.deepEqual(parseAuditFindingRecords(footer), [record]);
@@ -822,7 +785,7 @@ test('auditFindingRecord omits an absent label and rejects a bad sha', () => {
   const footer = auditFindingRecord({ sha: 'e'.repeat(40), files: [] });
   assert.ok(!footer.includes('label='));
   assert.deepEqual(parseAuditFindingRecords(footer), [
-    { sha: 'e'.repeat(40), key: '', label: null, files: [] },
+    { sha: 'e'.repeat(40), key: '', lensKey: '', label: null, files: [] },
   ]);
   assert.throws(() => auditFindingRecord({ sha: 'nope' }), /40-char sha1/);
 });
@@ -836,7 +799,7 @@ test('parseAuditFindingRecords skips malformed records and repeats', () => {
     `<!-- audit-finding: sha=${sha} key=k2 files=b.js -->`,
   ].join('\n');
   assert.deepEqual(parseAuditFindingRecords(text), [
-    { sha, key: 'k', label: null, files: ['a.js'] },
+    { sha, key: 'k', lensKey: '', label: null, files: ['a.js'] },
   ]);
   assert.deepEqual(parseAuditFindingRecords(undefined), []);
 });

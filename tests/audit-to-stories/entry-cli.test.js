@@ -42,13 +42,13 @@ describe('runAuditToStories — plan loading and persistence', () => {
     assert.equal(fs.readFileSync(outPath, 'utf8'), '# seed\n');
   });
 
-  it('renders a draft with no dependsOn from a plan with no classifications', async () => {
+  it('renders a draft from a plan with no classifications', async () => {
     const { planPath } = writePlan({});
     let gated;
     let text;
     await runAuditToStories(['--emit-stories', '--plan', planPath], {
-      buildAndGateStoriesImpl: (eligible, edges) => {
-        gated = { eligible, edges };
+      buildAndGateStoriesImpl: (...args) => {
+        gated = args;
         return [{ title: 'T', labels: ['a'], body: 'BODY', groupKey: 'g' }];
       },
       persistImpl: (value) => {
@@ -56,7 +56,7 @@ describe('runAuditToStories — plan loading and persistence', () => {
       },
       stdout: { write: () => {} },
     });
-    assert.deepEqual(gated, { eligible: [], edges: [] });
+    assert.deepEqual(gated, [[]]);
     assert.match(text, /Group key: g\n\nBODY/);
     assert.doesNotMatch(text, /Depends on group/);
   });
@@ -87,6 +87,7 @@ describe('runAuto — classification tally', () => {
     });
     assert.deepEqual(summary.sourceReports, []);
     assert.deepEqual(summary.reDetected, [9]);
+    assert.deepEqual(summary.lensMatches, []);
   });
 
   it('treats a plan with no classifications as an empty sweep', async () => {

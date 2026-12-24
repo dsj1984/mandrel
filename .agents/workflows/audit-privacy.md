@@ -51,8 +51,11 @@ Enumerate the **sinks** first, then trace which ones receive PII. Report only
 2. **Secret scan.** Prefer `gitleaks`; fall back to `rg`:
 
    ```bash
-   command -v gitleaks >/dev/null 2>&1 && gitleaks detect --no-banner --redact -v || \
+   if command -v gitleaks >/dev/null 2>&1; then
+     gitleaks detect --no-banner --redact -v
+   else
      rg -n -i "(api[_-]?key|secret|password|token|salt)\s*[:=]\s*['\"][^'\"]{8,}" --glob '!**/*.test.*'
+   fi
    ```
 
 3. **Trace PII sources to the enumerated sinks.** PII source tokens to follow:
