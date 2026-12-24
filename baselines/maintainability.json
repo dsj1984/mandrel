@@ -1356,7 +1356,7 @@
     },
     {
       "path": ".agents/scripts/lib/git/cached-fetch.js",
-      "mi": 113.686
+      "mi": 118.383
     },
     {
       "path": ".agents/scripts/lib/git/sync-from-base.js",
@@ -2736,7 +2736,7 @@
     },
     {
       "path": ".agents/scripts/lib/test-runner-contract.js",
-      "mi": 104.355
+      "mi": 108.562
     },
     {
       "path": ".agents/scripts/lib/test-skip-options.js",
