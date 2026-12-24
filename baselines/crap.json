@@ -5136,8 +5136,11 @@
       "storyFilesChanged": 1.0023703703703704
     },
     ".agents/scripts/lib/orchestration/column-sync.js": {
+      "<anon columnUnchanged/prior.every(label)#0>": 2,
+      "<anon columnUnchanged/priorLabels.filter(label)#0>": 1,
       "<anon getProjectItemId/nodes.find(n)#0>": 1,
       "columnForLabels": 7,
+      "columnUnchanged": 2,
       "getProjectItemId": 3,
       "updateStatusField": 1
     },
@@ -5279,7 +5282,12 @@
       "readOpenChildren": 1
     },
     ".agents/scripts/lib/orchestration/epic-rollup.js": {
+      "<anon anyChildLanded/children.some(child)#0>": 2,
       "<anon candidateEpics/epics.filter(epic)#0>": 1,
+      "<anon deriveParentState/labelsOf(s)#0>": 2,
+      "<anon deriveParentState/siblings.every(s)#0>": 2,
+      "<anon deriveParentState/siblings.some(s)#0>": 1,
+      "<anon deriveParentState/siblings.some(s)#1>": 2,
       "<anon epicColumn(derived)#0>": 2,
       "<anon findEpicsForStory/concurrentMap(epic)#0>": 1,
       "<anon findEpicsForStory/epics.filter(epic)#0>": 2,
@@ -5292,12 +5300,15 @@
       "<anon rollUpEpicForStory/epics.filter(e)#1>": 1.0002226117928597,
       "<anon rollUpEpicForStory/map(e)#0>": 1.0002226117928597,
       "<anon rollUpEpicForStory/map(e)#1>": 1.0002226117928597,
+      "anyChildLanded": 1,
       "applyClosure": 3,
       "applyColumn": 4.128,
       "applyOwner": 3.0416666666666665,
       "candidateEpics": 2,
+      "deriveParentState": 5,
       "findEpicsForStory": 7,
       "isClosed": 1,
+      "liveChildLabels": 3,
       "matchEpic": 4,
       "normalizeAssignees": 2,
       "parentEpicFor": 4,
@@ -9663,8 +9674,13 @@
       "isNotFoundError": 7
     },
     ".agents/scripts/providers/github/cache.js": {
+      "<anon createInlineTicketCache/load/isNewest()#0>": 1,
+      "<anon createInlineTicketCache/load/then(err)#0>": 2,
+      "<anon createInlineTicketCache/load/then(ticket)#0>": 2,
       "createInlineTicketCache": 5,
-      "createInlineTicketCache/primeIfAbsent": 6
+      "createInlineTicketCache/load": 1,
+      "createInlineTicketCache/primeIfAbsent": 6,
+      "createInlineTicketCache/set": 1
     },
     ".agents/scripts/providers/github/comments.js": {
       "withBadge": 2
@@ -9825,6 +9841,9 @@
       "createSubIssueRestFallback": 3,
       "listSubIssuesViaRest": 1
     },
+    ".agents/scripts/providers/github/tickets.js": {
+      "answeredTicket": 5
+    },
     ".agents/scripts/prune-plan-run-labels.js": {
       "<anon formatReport/report.decisions.map(d)#0>": 1,
       "formatReport": 5,
@@ -9892,6 +9911,7 @@
       "toRunOptions": 2
     },
     ".agents/scripts/resync-status-column.js": {
+      "<anon runAsCli()#0>": 1,
       "main": 11.06974307580175,
       "parseArgv": 1,
       "validateRequiredArgs": 13.608557123350021,
