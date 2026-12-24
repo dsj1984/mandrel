@@ -12,6 +12,7 @@ import {
 import { defaultSleep } from '../util/sleep.js';
 import { applyBehindUpdate } from './behind-recovery.js';
 import { createCancelledRunDiscount } from './cancelled-run-discount.js';
+import { readFaultOf } from './check-read-fault.js';
 import { checkVerdict } from './check-state.js';
 import {
   allTerminal,
@@ -19,7 +20,6 @@ import {
   parseGhPrChecks,
   pollUntilTerminal,
   promotePendingToStillRunning,
-  readFaultOf,
   reduceOutcomes,
 } from './pr-watch-poll.js';
 import { createRestWatchPorts } from './pr-watch-rest.js';

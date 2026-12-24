@@ -19,7 +19,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { setGraphqlAvailability } from '../../../../.agents/scripts/lib/gh-exec.js';
-import { readFaultOf } from '../../../../.agents/scripts/lib/orchestration/pr-watch-poll.js';
+import { readFaultOf } from '../../../../.agents/scripts/lib/orchestration/check-read-fault.js';
 import { createRestWatchPorts } from '../../../../.agents/scripts/lib/orchestration/pr-watch-rest.js';
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 import { runPrWatch } from '../../../../.agents/scripts/pr-watch-with-update.js';
