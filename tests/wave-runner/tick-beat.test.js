@@ -1,9 +1,13 @@
+/**
+ * One delivery beat below `deliver-run.js`: the envelope builder, the cap and
+ * its worktree clamp, the reservation and footprint reports, and the probed
+ * beat over an injected probe.
+ */
+
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import {
   fingerprintFooter,
   semanticKeyFooter,
@@ -13,101 +17,42 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
   BLOCKED_EXIT_CODE,
   buildReadySetEnvelope,
-  detectWedge,
-  parseConcurrencyOverride,
-  parseDag,
-  parseDoneIds,
-  parseInFlight,
-  resolveCapPrecedence,
-  resolveConcurrencyCap,
-  resolveFootprintGuardSettings,
   runProbedStoriesWaveTick,
-  runStoriesWaveTick,
-  WEDGED_EXIT_CODE,
-} from '../../.agents/scripts/stories-wave-tick.js';
+} from '../../.agents/scripts/lib/wave-runner/tick-beat.js';
+import {
+  parseConcurrencyOverride,
+  parseIdCsv,
+  resolveCapPrecedence,
+  resolveFootprintGuardSettings,
+} from '../../.agents/scripts/lib/wave-runner/tick-inputs.js';
 import '../helpers/local-session-env.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, '..', '..');
-const CLI = path.join(REPO_ROOT, '.agents', 'scripts', 'stories-wave-tick.js');
-
-describe('parseDag', () => {
-  it('accepts a valid DAG array', () => {
-    const { nodes, error } = parseDag([
-      { id: 101, dependsOn: [] },
-      { id: 102, dependsOn: [101] },
-    ]);
-    assert.strictEqual(error, null);
-    assert.strictEqual(nodes.length, 2);
-    assert.strictEqual(nodes[0].id, 101);
-    assert.deepEqual(nodes[1].dependsOn, [101]);
+/**
+ * One probed beat over a fixed graph. `env` defaults to empty, not
+ * `process.env`: worktree isolation off clamps the cap to 1, so a suite run
+ * inside a cloud session would otherwise change what these cases resolve.
+ */
+const beatOver = (
+  nodes,
+  { config = {}, concurrency, inFlight = 0, env = {} } = {},
+) =>
+  runProbedStoriesWaveTick({
+    stories: nodes.map((n) => n.id).join(','),
+    concurrency,
+    config,
+    env,
+    context: () => ({ provider: {}, owner: 'o', repo: 'r', self: null }),
+    probe: async () => ({ nodes, doneIds: new Set(), inFlight }),
   });
 
-  it('accepts an empty array', () => {
-    const { nodes, error } = parseDag([]);
-    assert.strictEqual(error, null);
-    assert.deepEqual(nodes, []);
-  });
-
-  it('rejects non-array input', () => {
-    const { nodes, error } = parseDag({ id: 1, dependsOn: [] });
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry missing id', () => {
-    const { nodes, error } = parseDag([{ dependsOn: [] }]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry with non-integer id', () => {
-    const { nodes, error } = parseDag([{ id: 'abc', dependsOn: [] }]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry with negative id', () => {
-    const { nodes, error } = parseDag([{ id: -1, dependsOn: [] }]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry missing dependsOn', () => {
-    const { nodes, error } = parseDag([{ id: 101 }]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry with non-array dependsOn', () => {
-    const { nodes, error } = parseDag([{ id: 101, dependsOn: 102 }]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry with non-integer in dependsOn', () => {
-    const { nodes, error } = parseDag([
-      { id: 101, dependsOn: ['not-a-number'] },
-    ]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-
-  it('rejects entry with zero in dependsOn', () => {
-    const { nodes, error } = parseDag([{ id: 101, dependsOn: [0] }]);
-    assert.ok(error);
-    assert.strictEqual(nodes, null);
-  });
-});
-
-describe('parseDoneIds', () => {
+describe('parseIdCsv', () => {
   it('returns an empty set for absent / empty input', () => {
-    assert.deepEqual([...parseDoneIds(undefined).ids], []);
-    assert.deepEqual([...parseDoneIds('').ids], []);
+    assert.deepEqual([...parseIdCsv(undefined, '--dispatched').ids], []);
+    assert.deepEqual([...parseIdCsv('', '--dispatched').ids], []);
   });
 
   it('parses a comma-separated list, deduped', () => {
-    const { ids, error } = parseDoneIds('101, 103,101');
+    const { ids, error } = parseIdCsv('101, 103,101', '--dispatched');
     assert.strictEqual(error, null);
     assert.deepEqual(
       [...ids].sort((a, b) => a - b),
@@ -116,7 +61,7 @@ describe('parseDoneIds', () => {
   });
 
   it('skips empty tokens (trailing comma / whitespace)', () => {
-    const { ids, error } = parseDoneIds('5, ,6,');
+    const { ids, error } = parseIdCsv('5, ,6,', '--dispatched');
     assert.strictEqual(error, null);
     assert.deepEqual(
       [...ids].sort((a, b) => a - b),
@@ -125,20 +70,20 @@ describe('parseDoneIds', () => {
   });
 
   it('rejects a non-positive token', () => {
-    const { ids, error } = parseDoneIds('5,0');
+    const { ids, error } = parseIdCsv('5,0', '--dispatched');
     assert.strictEqual(ids, null);
     assert.ok(error);
-    assert.ok(error.includes('--done'));
+    assert.ok(error.includes('--dispatched'));
   });
 
   it('rejects a non-numeric token', () => {
-    const { ids, error } = parseDoneIds('5,abc');
+    const { ids, error } = parseIdCsv('5,abc', '--dispatched');
     assert.strictEqual(ids, null);
     assert.ok(error);
   });
 
   it('expands a dash range, so a ranged run reports back in the same shape', () => {
-    const { ids, error } = parseDoneIds('101,103-105');
+    const { ids, error } = parseIdCsv('101,103-105', '--dispatched');
     assert.strictEqual(error, null);
     assert.deepEqual(
       [...ids].sort((a, b) => a - b),
@@ -147,47 +92,9 @@ describe('parseDoneIds', () => {
   });
 
   it('rejects a backwards range', () => {
-    const { ids, error } = parseDoneIds('105-103');
+    const { ids, error } = parseIdCsv('105-103', '--dispatched');
     assert.strictEqual(ids, null);
-    assert.match(error, /--done/);
-  });
-});
-
-describe('parseInFlight', () => {
-  it('defaults to 0 for absent input', () => {
-    const { value, error } = parseInFlight(undefined);
-    assert.strictEqual(value, 0);
-    assert.strictEqual(error, null);
-  });
-
-  it('accepts 0 (a full run with all slots free is valid)', () => {
-    const { value, error } = parseInFlight('0');
-    assert.strictEqual(value, 0);
-    assert.strictEqual(error, null);
-  });
-
-  it('accepts a positive integer', () => {
-    const { value, error } = parseInFlight('2');
-    assert.strictEqual(value, 2);
-    assert.strictEqual(error, null);
-  });
-
-  it('rejects a negative value', () => {
-    const { value, error } = parseInFlight('-1');
-    assert.strictEqual(value, null);
-    assert.ok(error);
-  });
-
-  it('rejects a fractional value', () => {
-    const { value, error } = parseInFlight('1.5');
-    assert.strictEqual(value, null);
-    assert.ok(error);
-  });
-
-  it('rejects a non-numeric value', () => {
-    const { value, error } = parseInFlight('abc');
-    assert.strictEqual(value, null);
-    assert.ok(error);
+    assert.match(error, /--dispatched/);
   });
 });
 
@@ -313,210 +220,63 @@ describe('buildReadySetEnvelope', () => {
   });
 });
 
-describe('runStoriesWaveTick', () => {
-  it('returns exitCode 0 and a valid envelope for a simple DAG', () => {
-    const dagJson = JSON.stringify([
-      { id: 1, dependsOn: [] },
-      { id: 2, dependsOn: [1] },
-    ]);
-    const { envelope, exitCode } = runStoriesWaveTick({ dagJson, config: {} });
-    assert.strictEqual(exitCode, 0);
-    assert.strictEqual(envelope.kind, 'stories-ready-set');
-    assert.strictEqual(envelope.cycleError, null);
-    assert.deepEqual(envelope.ready, [1]);
-  });
+describe('runProbedStoriesWaveTick — the cap reaches the envelope', () => {
+  const NODES = [{ id: 1, dependsOn: [] }];
+  const CAPPED = { delivery: { deliverRunner: { concurrencyCap: 7 } } };
 
-  it('threads --done through to the selection', () => {
-    const dagJson = JSON.stringify([
-      { id: 1, dependsOn: [] },
-      { id: 2, dependsOn: [1] },
-    ]);
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config: {},
-      done: '1',
-    });
-    assert.strictEqual(exitCode, 0);
-    assert.deepEqual(envelope.ready, [2]);
-  });
-
-  it('threads --in-flight through to the capacity calculation', () => {
-    const dagJson = JSON.stringify([
-      { id: 1, dependsOn: [] },
-      { id: 2, dependsOn: [] },
-    ]);
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config: { delivery: { deliverRunner: { concurrencyCap: 2 } } },
-      inFlight: '2',
-    });
-    assert.strictEqual(exitCode, 0);
-    assert.deepEqual(envelope.ready, []);
-    assert.strictEqual(envelope.inFlight, 2);
-  });
-
-  it('returns exitCode 1 for invalid JSON input', () => {
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson: 'not-json{{{',
-      config: {},
-    });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-  });
-
-  it('returns exitCode 1 when neither dagJson nor dagFile is provided', () => {
-    const { envelope, exitCode } = runStoriesWaveTick({ config: {} });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-  });
-
-  it('returns exitCode 2 for a cyclic DAG', () => {
-    const dagJson = JSON.stringify([
-      { id: 1, dependsOn: [2] },
-      { id: 2, dependsOn: [1] },
-    ]);
-    const { envelope, exitCode } = runStoriesWaveTick({ dagJson, config: {} });
-    assert.strictEqual(exitCode, 2);
-    assert.ok(envelope.cycleError);
-  });
-
-  it('reads DAG from a file when dagFile is provided', () => {
-    const tmp = makeTempDir('stories-wave-tick-');
-    const dagPath = path.join(tmp, 'dag.json');
-    writeFileSync(
-      dagPath,
-      JSON.stringify([
-        { id: 5, dependsOn: [] },
-        { id: 6, dependsOn: [5] },
-      ]),
-      'utf8',
-    );
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagFile: dagPath,
-      config: {},
-    });
-    assert.strictEqual(exitCode, 0);
-    assert.deepEqual(envelope.ready, [5]);
-  });
-
-  it('returns exitCode 1 when dagFile does not exist', () => {
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagFile: '/nonexistent/path/dag.json',
-      config: {},
-    });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-  });
-
-  it('returns exitCode 1 for a validation error in DAG entries', () => {
-    const dagJson = JSON.stringify([{ id: 0, dependsOn: [] }]); // id=0 invalid
-    const { envelope, exitCode } = runStoriesWaveTick({ dagJson, config: {} });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-  });
-
-  it('(a) default config (no override) → concurrencyCap 3 in the envelope', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    // Inject an empty config so getRunners falls back to the default of 3 —
-    // never depends on a real .agentrc on disk.
-    const { envelope, exitCode } = runStoriesWaveTick({ dagJson, config: {} });
+  it('defaults to 3 with no config and no flag', async () => {
+    const { envelope, exitCode } = await beatOver(NODES);
     assert.strictEqual(exitCode, 0);
     assert.strictEqual(envelope.concurrencyCap, 3);
   });
 
-  it('(b) a delivery.deliverRunner.concurrencyCap config override is reflected', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    const config = { delivery: { deliverRunner: { concurrencyCap: 7 } } };
-    const { envelope, exitCode } = runStoriesWaveTick({ dagJson, config });
-    assert.strictEqual(exitCode, 0);
+  it('reflects delivery.deliverRunner.concurrencyCap', async () => {
+    const { envelope } = await beatOver(NODES, { config: CAPPED });
     assert.strictEqual(envelope.concurrencyCap, 7);
   });
 
-  it('(c) --concurrency CLI flag takes precedence over config', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    const config = { delivery: { deliverRunner: { concurrencyCap: 7 } } };
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config,
+  it('lets --concurrency win over config', async () => {
+    const { envelope } = await beatOver(NODES, {
+      config: CAPPED,
       concurrency: '2',
     });
-    assert.strictEqual(exitCode, 0);
     assert.strictEqual(envelope.concurrencyCap, 2);
   });
 
-  it('rejects a non-positive --concurrency with exitCode 1 and a clear message', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config: {},
-      concurrency: '0',
+  for (const concurrency of ['0', 'abc']) {
+    it(`rejects --concurrency ${concurrency} with exit 1`, async () => {
+      const { envelope, exitCode } = await beatOver(NODES, { concurrency });
+      assert.strictEqual(exitCode, 1);
+      assert.match(envelope.inputError, /--concurrency/);
+      assert.deepEqual(envelope.ready, []);
     });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-    assert.ok(envelope.inputError.includes('--concurrency'));
-  });
+  }
 
-  it('rejects a non-numeric --concurrency with exitCode 1', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config: {},
-      concurrency: 'abc',
-    });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-  });
-
-  it('rejects a negative --in-flight with exitCode 1', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config: {},
-      inFlight: '-1',
-    });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-    assert.ok(envelope.inputError.includes('--in-flight'));
-  });
-
-  it('rejects an invalid --done token with exitCode 1', () => {
-    const dagJson = JSON.stringify([{ id: 1, dependsOn: [] }]);
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson,
-      config: {},
-      done: '1,bogus',
-    });
-    assert.strictEqual(exitCode, 1);
-    assert.ok(envelope.inputError);
-    assert.ok(envelope.inputError.includes('--done'));
-  });
-
-  it('carries concurrencyCap through a cyclic-DAG envelope (exitCode 2)', () => {
-    const dagJson = JSON.stringify([
+  it('carries the cap through a cyclic graph (exit 2)', async () => {
+    const { envelope, exitCode } = await beatOver([
       { id: 1, dependsOn: [2] },
       { id: 2, dependsOn: [1] },
     ]);
-    const { envelope, exitCode } = runStoriesWaveTick({ dagJson, config: {} });
     assert.strictEqual(exitCode, 2);
     assert.strictEqual(envelope.concurrencyCap, 3);
     assert.ok(envelope.cycleError);
   });
 });
 
-describe('resolveConcurrencyCap', () => {
+describe('resolveCapPrecedence — the resolved cap', () => {
   it('falls back to the default of 3 for an empty config', () => {
-    assert.strictEqual(resolveConcurrencyCap({ config: {}, env: {} }), 3);
+    assert.strictEqual(resolveCapPrecedence({ config: {}, env: {} }).cap, 3);
   });
 
   it('reads delivery.deliverRunner.concurrencyCap from config', () => {
     const config = { delivery: { deliverRunner: { concurrencyCap: 9 } } };
-    assert.strictEqual(resolveConcurrencyCap({ config, env: {} }), 9);
+    assert.strictEqual(resolveCapPrecedence({ config, env: {} }).cap, 9);
   });
 
   it('an override wins over config', () => {
     const config = { delivery: { deliverRunner: { concurrencyCap: 9 } } };
     assert.strictEqual(
-      resolveConcurrencyCap({ config, override: 4, env: {} }),
+      resolveCapPrecedence({ config, override: 4, env: {} }).cap,
       4,
     );
   });
@@ -566,177 +326,27 @@ describe('parseConcurrencyOverride', () => {
   });
 });
 
-/**
- * The CLI's observable contract, in-process.
- *
- * `main` in `stories-wave-tick.js` parses argv, hands the values to the
- * exported `runStoriesWaveTick`, and prints the envelope. Only the first and
- * last of those need a real process, and the two spawns retained below prove
- * them. Every other case here asserts on the envelope and the exit code —
- * which is what the CLI's callers actually consume — without paying a `node`
- * cold start per assertion.
- *
- * @param {{ dag?: unknown, dagFile?: string, concurrency?: string,
- *   done?: string, inFlight?: string }} [opts]
- * @returns {{ status: number, envelope: object }}
- */
-// `env` defaults to an empty environment rather than `process.env`: Story
-// #5357 made worktree-isolation-off clamp the cap to 1, so a suite run inside
-// a Claude Code web session would otherwise change what these cases resolve.
-function runCli({ dag, dagFile, concurrency, done, inFlight, env = {} } = {}) {
-  const { envelope, exitCode } = runStoriesWaveTick({
-    dagJson:
-      typeof dag === 'string' || dag === undefined ? dag : JSON.stringify(dag),
-    dagFile,
-    concurrency,
-    done,
-    inFlight,
-    env,
-  });
-  return { status: exitCode, envelope };
-}
-
-describe('CLI', () => {
-  it('--help exits 0 and prints usage', () => {
-    const result = spawnSync(process.execPath, [CLI, '--help'], {
-      encoding: 'utf8',
-    });
-    assert.strictEqual(result.status, 0);
-    assert.ok(result.stdout.includes('stories-wave-tick'));
-    assert.match(
-      result.stdout,
-      /crossRunOverlaps \(probe mode only\) is ADVISORY/,
-    );
-    assert.match(result.stdout, /crossRunOverlapProbe: "unavailable"/);
-  });
-
-  // The one real-spawn smoke case: proves argv reaches runStoriesWaveTick,
-  // its envelope reaches stdout, and its exit code reaches the shell.
-  it('--dag with valid input exits 0 and emits the ready-set envelope (real spawn)', () => {
-    const dag = JSON.stringify([
-      { id: 101, dependsOn: [] },
-      { id: 102, dependsOn: [101] },
-    ]);
-    const result = spawnSync(process.execPath, [CLI, '--dag', dag], {
-      encoding: 'utf8',
-      cwd: REPO_ROOT,
-    });
-    assert.strictEqual(result.status, 0, `stderr: ${result.stderr}`);
-    const envelope = JSON.parse(result.stdout);
-    assert.strictEqual(envelope.kind, 'stories-ready-set');
-    assert.strictEqual(envelope.cycleError, null);
-    assert.deepEqual(envelope.ready, [101]);
-  });
-
-  it('--dag with --done advances the ready set', () => {
-    const { status, envelope } = runCli({
-      dag: [
-        { id: 101, dependsOn: [] },
-        { id: 102, dependsOn: [101] },
-      ],
-      done: '101',
-    });
-    assert.strictEqual(status, 0);
-    assert.deepEqual(envelope.ready, [102]);
-  });
-
-  it('--dag with a cyclic DAG exits 2', () => {
-    const { status, envelope } = runCli({
-      dag: [
-        { id: 1, dependsOn: [2] },
-        { id: 2, dependsOn: [1] },
-      ],
-    });
-    assert.strictEqual(status, 2);
-    assert.ok(envelope.cycleError);
-  });
-
-  it('missing --dag or --dag-file exits 1', () => {
-    assert.strictEqual(runCli().status, 1);
-  });
-
-  it('--dag-file with a valid JSON file exits 0', () => {
-    const tmp = makeTempDir('stories-wave-tick-cli-');
-    const dagPath = path.join(tmp, 'dag.json');
-    writeFileSync(dagPath, JSON.stringify([{ id: 50, dependsOn: [] }]), 'utf8');
-    const { status, envelope } = runCli({ dagFile: dagPath });
-    assert.strictEqual(status, 0);
-    assert.deepEqual(envelope.ready, [50]);
-  });
-
-  it('--dag emits a numeric concurrencyCap in the envelope', () => {
-    const { status, envelope } = runCli({ dag: [{ id: 101, dependsOn: [] }] });
-    assert.strictEqual(status, 0);
-    assert.strictEqual(typeof envelope.concurrencyCap, 'number');
-    assert.ok(envelope.concurrencyCap >= 1);
-  });
-
-  it('--concurrency overrides the resolved cap', () => {
-    const { status, envelope } = runCli({
-      dag: [{ id: 101, dependsOn: [] }],
-      concurrency: '8',
-    });
-    assert.strictEqual(status, 0);
-    assert.strictEqual(envelope.concurrencyCap, 8);
-  });
-
-  it('an invalid --concurrency exits 1', () => {
-    const { status, envelope } = runCli({
-      dag: [{ id: 101, dependsOn: [] }],
-      concurrency: '0',
-    });
-    assert.strictEqual(status, 1);
-    assert.ok(envelope.inputError);
-  });
-
-  it('--dag forwards a declared file footprint so the overlap guard fires end-to-end', () => {
-    const { status, envelope } = runCli({
-      dag: [
-        { id: 1, dependsOn: [], files: ['lib/shared.js'] },
-        { id: 2, dependsOn: [], files: ['lib/shared.js'] },
-      ],
-    });
-    assert.strictEqual(status, 0);
-    assert.deepEqual(envelope.ready, [1]);
-  });
-
-  it('--dag rejects a malformed files footprint with exit 1', () => {
-    const { status, envelope } = runCli({
-      dag: [{ id: 1, dependsOn: [], files: [42] }],
-    });
-    assert.strictEqual(status, 1);
-    assert.ok(envelope.inputError);
-    assert.ok(envelope.inputError.includes('files'));
-  });
-});
-
 describe('wedge detection (Story #4540)', () => {
-  const dag = (nodes) => JSON.stringify(nodes);
-
   it('an empty ready set with work IN FLIGHT is not a wedge — it is waiting', () => {
     // The distinction that makes the verdict useful: `ready: []` is the
     // normal steady state while a Story is being delivered.
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson: dag([
+    const { envelope, exitCode } = buildReadySetEnvelope(
+      [
         { id: 1, dependsOn: [] },
         { id: 2, dependsOn: [1] },
-      ]),
-      done: '',
-      inFlight: 1,
-      concurrency: 1,
-    });
+      ],
+      { concurrencyCap: 1, inFlight: 1 },
+    );
     assert.deepEqual(envelope.ready, []);
     assert.equal(envelope.wedged, null);
     assert.equal(exitCode, 0);
   });
 
   it('a completed run is not a wedge', () => {
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson: dag([{ id: 1, dependsOn: [] }]),
-      done: '1',
-      inFlight: 0,
-      concurrency: 3,
-    });
+    const { envelope, exitCode } = buildReadySetEnvelope(
+      [{ id: 1, dependsOn: [] }],
+      { concurrencyCap: 3, doneIds: new Set([1]) },
+    );
     assert.equal(envelope.wedged, null);
     assert.equal(exitCode, 0);
   });
@@ -744,13 +354,11 @@ describe('wedge detection (Story #4540)', () => {
   it('reports a wedge, its ids, and its unmet blockers when nothing can ever progress', () => {
     // A foreign blocker (#4530) that has not landed. Before this, the loop
     // returned ready:[] + exit 0 forever — indistinguishable from waiting.
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson: dag([{ id: 4534, dependsOn: [4530] }]),
-      done: '',
-      inFlight: 0,
-      concurrency: 3,
-    });
-    assert.equal(exitCode, WEDGED_EXIT_CODE);
+    const { envelope, exitCode } = buildReadySetEnvelope(
+      [{ id: 4534, dependsOn: [4530] }],
+      { concurrencyCap: 3 },
+    );
+    assert.equal(exitCode, 3);
     assert.deepEqual(envelope.ready, []);
     assert.deepEqual(envelope.wedged.stories, [
       { id: 4534, unmetBlockers: [4530] },
@@ -758,48 +366,38 @@ describe('wedge detection (Story #4540)', () => {
     assert.match(envelope.wedged.reason, /#4534 ← #4530/);
   });
 
-  it('the wedge exit code is distinct from the cycle exit code', () => {
-    const cycle = runStoriesWaveTick({
-      dagJson: dag([
+  it('a cycle exits 2, not the wedge code', () => {
+    const cycle = buildReadySetEnvelope(
+      [
         { id: 1, dependsOn: [2] },
         { id: 2, dependsOn: [1] },
-      ]),
-      done: '',
-      inFlight: 0,
-      concurrency: 3,
-    });
-    assert.equal(cycle.exitCode, 2, 'a cycle stays exit 2');
-    assert.ok(cycle.envelope.cycleError);
-    assert.notEqual(
-      WEDGED_EXIT_CODE,
-      2,
-      'a wedge must not be mistaken for a self-referential DAG',
+      ],
+      { concurrencyCap: 3 },
     );
+    assert.equal(cycle.exitCode, 2);
+    assert.ok(cycle.envelope.cycleError);
+    assert.equal(cycle.envelope.wedged, null);
   });
 
   it('clears once the blocker lands — the cross-run case', () => {
-    const { envelope, exitCode } = runStoriesWaveTick({
-      dagJson: dag([{ id: 4534, dependsOn: [4530] }]),
-      done: '4530',
-      inFlight: 0,
-      concurrency: 3,
-    });
+    const { envelope, exitCode } = buildReadySetEnvelope(
+      [{ id: 4534, dependsOn: [4530] }],
+      { concurrencyCap: 3, doneIds: new Set([4530]) },
+    );
     assert.equal(exitCode, 0);
     assert.equal(envelope.wedged, null);
     assert.deepEqual(envelope.ready, [4534]);
   });
 
-  it('detectWedge does not fire when undone work has no unmet blockers', () => {
-    // Then the cap or in-flight accounting explains the empty ready set.
-    assert.equal(
-      detectWedge({
-        nodes: [{ id: 1, dependsOn: [] }],
-        doneIds: new Set(),
-        ready: [],
-        inFlight: 0,
-      }),
-      null,
+  it('undone work with no unmet blockers is not a wedge', () => {
+    // Then the cap explains the empty ready set.
+    const { envelope, exitCode } = buildReadySetEnvelope(
+      [{ id: 1, dependsOn: [] }],
+      { concurrencyCap: 0 },
     );
+    assert.deepEqual(envelope.ready, []);
+    assert.equal(envelope.wedged, null);
+    assert.equal(exitCode, 0);
   });
 });
 
@@ -839,56 +437,31 @@ describe('resolveCapPrecedence — the flag wins, and says that it won (AC-6)', 
     assert.match(p.note, /EXCEEDS/);
     assert.match(p.note, /3/);
   });
-
-  it('resolveConcurrencyCap stays the cap-only view of the same decision', () => {
-    for (const override of [undefined, 2, 8]) {
-      assert.strictEqual(
-        resolveConcurrencyCap({ config: CONFIG, override, env: ENV }),
-        resolveCapPrecedence({ config: CONFIG, override, env: ENV }).cap,
-      );
-    }
-  });
 });
 
 describe('the beat envelope reports the cap precedence (AC-6)', () => {
-  const DAG = JSON.stringify([{ id: 101, dependsOn: [] }]);
+  const NODES = [{ id: 101, dependsOn: [] }];
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
-  const ENV = {};
 
-  it('carries a config-sourced precedence record when no flag was given', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: DAG,
+  it('carries a config-sourced precedence record when no flag was given', async () => {
+    const { envelope } = await beatOver(NODES, {
       config: CONFIG,
-      env: ENV,
     });
     assert.strictEqual(envelope.concurrencyCap, 3);
     assert.strictEqual(envelope.capPrecedence.source, 'config');
     assert.strictEqual(envelope.capPrecedence.exceedsConfigured, false);
   });
 
-  it('an override above the configured cap is visible in the envelope', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: DAG,
+  it('an override above the configured cap is visible in the envelope', async () => {
+    const { envelope } = await beatOver(NODES, {
       config: CONFIG,
       concurrency: '8',
-      env: ENV,
     });
     assert.strictEqual(envelope.concurrencyCap, 8);
     assert.strictEqual(envelope.capPrecedence.source, 'flag');
     assert.strictEqual(envelope.capPrecedence.configuredCap, 3);
     assert.strictEqual(envelope.capPrecedence.requestedCap, 8);
     assert.strictEqual(envelope.capPrecedence.exceedsConfigured, true);
-  });
-
-  it('the CLI reports the precedence record alongside the cap', () => {
-    const { status, envelope } = runCli({
-      dag: [{ id: 101, dependsOn: [] }],
-      concurrency: '8',
-    });
-    assert.strictEqual(status, 0);
-    assert.strictEqual(envelope.concurrencyCap, 8);
-    assert.strictEqual(envelope.capPrecedence.source, 'flag');
-    assert.strictEqual(typeof envelope.capPrecedence.note, 'string');
   });
 });
 
@@ -1029,27 +602,24 @@ describe('resolveCapPrecedence — the worktree-isolation safety floor', () => {
 describe('the ready set never exceeds one Story when isolation is off (AC-1)', () => {
   // Four independent Stories: with a cap of 3 the beat dispatches three, which
   // under a shared checkout is three workers in one working tree.
-  const DAG = JSON.stringify([
+  const NODES = [
     { id: 101, dependsOn: [] },
     { id: 102, dependsOn: [] },
     { id: 103, dependsOn: [] },
     { id: 104, dependsOn: [] },
-  ]);
+  ];
   const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
 
-  it('dispatches three with isolation on', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: DAG,
+  it('dispatches three with isolation on', async () => {
+    const { envelope } = await beatOver(NODES, {
       config: CONFIG,
-      env: {},
     });
     assert.strictEqual(envelope.ready.length, 3);
     assert.strictEqual(envelope.concurrencyCap, 3);
   });
 
-  it('dispatches exactly one with isolation off, whatever the cap is configured to', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: DAG,
+  it('dispatches exactly one with isolation off, whatever the cap is configured to', async () => {
+    const { envelope } = await beatOver(NODES, {
       config: CONFIG,
       env: { CLAUDE_CODE_REMOTE: 'true' },
     });
@@ -1059,9 +629,8 @@ describe('the ready set never exceeds one Story when isolation is off (AC-1)', (
     assert.strictEqual(envelope.capPrecedence.requestedCap, 3);
   });
 
-  it('dispatches exactly one with isolation off and an explicit --concurrency 4 (AC-2)', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: DAG,
+  it('dispatches exactly one with isolation off and an explicit --concurrency 4 (AC-2)', async () => {
+    const { envelope } = await beatOver(NODES, {
       config: CONFIG,
       concurrency: '4',
       env: { CLAUDE_CODE_REMOTE: 'true' },
@@ -1072,11 +641,10 @@ describe('the ready set never exceeds one Story when isolation is off (AC-1)', (
     assert.strictEqual(envelope.capPrecedence.requestedCap, 4);
   });
 
-  it('a Story already in flight leaves no slot at all when clamped', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: DAG,
+  it('a Story already in flight leaves no slot at all when clamped', async () => {
+    const { envelope } = await beatOver(NODES, {
       config: CONFIG,
-      inFlight: '1',
+      inFlight: 1,
       env: { CLAUDE_CODE_REMOTE: 'true' },
     });
     assert.deepStrictEqual(envelope.ready, []);
@@ -1142,37 +710,12 @@ describe('buildReadySetEnvelope — inFlightReservation (Story #4950)', () => {
     });
   });
 
-  it('says reservation is UNAVAILABLE in flag mode, and leaves selection unchanged (AC-2)', () => {
-    // Flag mode supplies a graph and an --in-flight count; no node carries a
-    // label, so nothing can classify in-flight and there is no footprint to
-    // reserve against. Reporting that explicitly is the point: a silently
-    // absent guard reads exactly like a guard that found nothing.
-    const nodes = [
-      { id: 1, dependsOn: [], files: ['lib/shared.js'] },
-      { id: 2, dependsOn: [], files: ['lib/other.js'] },
-    ];
-    const { envelope } = buildReadySetEnvelope(nodes, {
-      concurrencyCap: 3,
-      inFlight: 1,
-    });
-
-    assert.deepEqual(envelope.ready, [1, 2], 'selection is unchanged');
-    assert.strictEqual(envelope.inFlightReservation.available, false);
-    assert.deepEqual(envelope.inFlightReservation.withheld, []);
-    assert.match(envelope.inFlightReservation.note, /UNAVAILABLE/);
-    assert.match(envelope.inFlightReservation.note, /--probe-live/);
-  });
-
   it('reports the reservation on the empty-DAG and cycle short-circuits too', () => {
+    const quiet = { available: true, withheld: [], note: null };
     const { envelope: empty } = buildReadySetEnvelope([], {
       concurrencyCap: 3,
-      inFlightRecords: [],
     });
-    assert.deepEqual(empty.inFlightReservation, {
-      available: true,
-      withheld: [],
-      note: null,
-    });
+    assert.deepEqual(empty.inFlightReservation, quiet);
 
     const { envelope: cyclic, exitCode } = buildReadySetEnvelope(
       [
@@ -1182,7 +725,7 @@ describe('buildReadySetEnvelope — inFlightReservation (Story #4950)', () => {
       { concurrencyCap: 3 },
     );
     assert.strictEqual(exitCode, 2);
-    assert.strictEqual(cyclic.inFlightReservation.available, false);
+    assert.deepEqual(cyclic.inFlightReservation, quiet);
   });
 
   it('keeps a same-beat withholding out of the reservation report', () => {
@@ -1493,43 +1036,46 @@ describe('buildReadySetEnvelope — footprintGuard: advisory (AC-5)', () => {
 });
 
 describe('resolveFootprintGuardSettings — config seam', () => {
-  it('defaults to enforce and the default temp root', () => {
+  it('defaults to enforce', () => {
     assert.deepEqual(resolveFootprintGuardSettings({ config: {} }), {
       footprintGuard: 'enforce',
-      tempRoot: 'temp',
     });
   });
 
-  it('reads the configured mode and temp root', () => {
-    assert.deepEqual(
-      resolveFootprintGuardSettings({
-        config: {
-          project: { paths: { tempRoot: '.scratch' } },
-          delivery: { deliverRunner: { footprintGuard: 'advisory' } },
+  it('reads the mode and the cap from the project under cwd', () => {
+    const cwd = makeTempDir('tick-beat-');
+    writeFileSync(
+      path.join(cwd, '.agentrc.json'),
+      JSON.stringify({
+        project: {
+          paths: {
+            agentRoot: '.agents',
+            docsRoot: 'docs',
+            tempRoot: 'temp',
+          },
+        },
+        github: { owner: 'o', repo: 'r', operatorHandle: '@me' },
+        delivery: {
+          deliverRunner: { footprintGuard: 'advisory', concurrencyCap: 5 },
         },
       }),
-      { footprintGuard: 'advisory', tempRoot: '.scratch' },
     );
+    assert.deepEqual(resolveFootprintGuardSettings({ cwd }), {
+      footprintGuard: 'advisory',
+    });
+    assert.strictEqual(resolveCapPrecedence({ cwd, env: {} }).cap, 5);
   });
 
-  it('is threaded end to end by runStoriesWaveTick', () => {
-    const dag = JSON.stringify([
+  it('is threaded end to end by the probed beat', async () => {
+    const nodes = [
       { id: 1, dependsOn: [], files: ['lib/a.js'] },
       { id: 2, dependsOn: [], files: ['lib/a.js'] },
-    ]);
-    const enforced = runStoriesWaveTick({
-      dagJson: dag,
-      config: { delivery: { deliverRunner: { concurrencyCap: 5 } } },
-    });
+    ];
+    const enforced = await beatOver(nodes);
     assert.deepEqual(enforced.envelope.ready, [1]);
 
-    const advisory = runStoriesWaveTick({
-      dagJson: dag,
-      config: {
-        delivery: {
-          deliverRunner: { concurrencyCap: 5, footprintGuard: 'advisory' },
-        },
-      },
+    const advisory = await beatOver(nodes, {
+      config: { delivery: { deliverRunner: { footprintGuard: 'advisory' } } },
     });
     assert.deepEqual(advisory.envelope.ready, [1, 2]);
     assert.equal(advisory.envelope.footprintGuard.mode, 'advisory');
@@ -1614,7 +1160,10 @@ describe('runProbedStoriesWaveTick — crossRunOverlaps pass-through (#5488)', (
       { ...overlap, id: 2, holder: null },
     ]);
     assert.equal(warnings.length, 2);
-    assert.match(warnings[0], /#1 overlaps #9 .*held by @alice.*lib\/a\.js/);
+    assert.match(
+      warnings[0],
+      /^deliver-run: #1 overlaps #9 .*held by @alice.*lib\/a\.js/,
+    );
     assert.match(warnings[1], /#2 overlaps #9 .*holder unknown/);
     assert.deepEqual(envelope.ready, [1, 2], 'dispatch is untouched');
     assert.strictEqual(exitCode, 0);
