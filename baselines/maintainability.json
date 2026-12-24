@@ -172,7 +172,7 @@
     },
     {
       "path": ".agents/scripts/gh-usage-report.js",
-      "mi": 105.396
+      "mi": 108.329
     },
     {
       "path": ".agents/scripts/lib/audit-baselines/engine.js",
@@ -1340,7 +1340,7 @@
     },
     {
       "path": ".agents/scripts/lib/gh-conditional-read.js",
-      "mi": 104.455
+      "mi": 106.884
     },
     {
       "path": ".agents/scripts/lib/gh-env.js",
@@ -1488,7 +1488,7 @@
     },
     {
       "path": ".agents/scripts/lib/observability/gh-usage-summary.js",
-      "mi": 117.515
+      "mi": 119.639
     },
     {
       "path": ".agents/scripts/lib/observability/gh-usage.js",
@@ -3160,7 +3160,7 @@
     },
     {
       "path": ".agents/scripts/single-story-close.js",
-      "mi": 104.557
+      "mi": 106.818
     },
     {
       "path": ".agents/scripts/single-story-confirm-merge.js",
