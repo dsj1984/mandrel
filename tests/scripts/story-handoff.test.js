@@ -34,6 +34,7 @@ import { signalsFile } from '../../.agents/scripts/lib/config/temp-paths.js';
 import { AGENTRC_SCHEMA } from '../../.agents/scripts/lib/config-settings-schema.js';
 import { withFullSuiteLockAsync } from '../../.agents/scripts/lib/full-suite-lock.js';
 import { validateSignal } from '../../.agents/scripts/lib/observability/signal-validator.js';
+import { LIGHT_RECEIPT_MARKER } from '../../.agents/scripts/lib/orchestration/light-suitability.js';
 import { runStoryHandoff } from '../../.agents/scripts/lib/orchestration/story-handoff.js';
 import { STANDALONE_RATCHETS } from '../../.agents/scripts/lib/standalone-ratchets.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -6166,5 +6167,203 @@ describe('story-handoff — the Story body, verify[] and the app check', () => {
     assert.deepEqual(seen, [
       { status: 'checked', evidence: 'opened /home, saw the nav' },
     ]);
+  });
+});
+
+describe('story-handoff — a light receipt is measured before anything runs', () => {
+  const RECEIPT = `## Goal\ng\n\n## Acceptance\n- [ ] AC-1: it holds\n\n${LIGHT_RECEIPT_MARKER}`;
+  const PLAN = `/mandrel-plan ${STORY}`;
+  const RANGE = `origin/main...story-${STORY}`;
+
+  /**
+   * A handoff over a real Story read and a fake GitHub. `rows` is the branch's
+   * `[added, deleted, path]` diff, read on every git call so a test can grow
+   * it; `null` is a diff git cannot read.
+   */
+  function lightHarness({ rows, body = RECEIPT, pushFails = false, ...opts }) {
+    const h = harness(opts);
+    const github = { reads: 0, comments: [], labels: [] };
+    const diff = { rows };
+    const order = [];
+    const { git } = h.deps;
+    h.deps.git = (cwd, ...args) => {
+      if (args[0] === 'push') {
+        order.push('push');
+        return pushFails
+          ? { status: 1, stdout: '', stderr: 'the remote said no' }
+          : { status: 0, stdout: '' };
+      }
+      if (args[0] !== 'diff' || args[2] !== RANGE) return git(cwd, ...args);
+      order.push('measure');
+      if (diff.rows === null) return { status: 128, stdout: '' };
+      const lines = diff.rows.map((row) =>
+        args[1] === '--numstat' ? row.join('\t') : row[2],
+      );
+      return { status: 0, stdout: lines.join('\n') };
+    };
+    delete h.deps.readContract;
+    delete h.deps.block;
+    h.deps.syncFromBase = async () => {
+      order.push('base-merge');
+      return { synced: true, kind: 'merge-commit', changedPaths: ['x.js'] };
+    };
+    h.deps.resolveAppCheck = () => {
+      order.push('app-check');
+      return { required: false, reason: 'no verify skill' };
+    };
+    h.deps.createProviderFn = () => ({
+      async getTicket() {
+        github.reads += 1;
+        return { body };
+      },
+      async getTicketComments() {
+        return [];
+      },
+      async postComment(_id, payload) {
+        github.comments.push(payload.body);
+        return { id: 1 };
+      },
+      async deleteComment() {},
+      async updateTicket(_id, payload) {
+        github.labels.push(payload.labels);
+      },
+    });
+    return { ...h, github, diff, order };
+  }
+
+  const SMALL = [
+    [40, 3, 'src/a.js'],
+    [4000, 0, 'tests/a.test.js'],
+  ];
+  const BIG = [[1200, 0, 'src/a.js']];
+
+  /** Nothing but the measurement and the push may have happened. */
+  function assertNothingStarted(h) {
+    assert.deepEqual(spawned(h.runCommand), []);
+    assert.equal(h.reviews.length, 0);
+    assert.equal(h.order.includes('app-check'), false);
+    assert.equal(h.order.includes('base-merge'), false);
+  }
+
+  for (const [label, rows, reason] of [
+    ['over a limit', BIG, /adds 1200 implementation line\(s\)/],
+    [
+      'on a refusing path class',
+      [[1, 0, 'src/billing/a.js']],
+      /sensitive-path class\(es\) billing/,
+    ],
+    ['git cannot read', null, /could not be read/],
+  ]) {
+    test(`a diff ${label} is refused with the plan command, and nothing starts`, async () => {
+      const h = lightHarness({ rows });
+      const { envelope, exitCode } = await h.run();
+      assert.equal(exitCode, 1);
+      assert.equal(envelope.status, 'blocked');
+      assert.equal(envelope.failedStep, 'precheck');
+      assert.equal(envelope.cause, 'light-scope');
+      assert.equal(envelope.nextCommand, PLAN);
+      assert.match(stopStep(envelope).detail, reason);
+      assertNothingStarted(h);
+      assert.equal(h.order.at(-1), 'push', 'the work is preserved');
+
+      assert.equal(h.github.labels.length, 1);
+      assert.deepEqual(h.github.labels[0].add, ['agent::blocked']);
+      assert.equal(h.github.comments.length, 1);
+      const [comment] = h.github.comments;
+      assert.match(comment, reason);
+      assert.ok(comment.includes(`\`${PLAN}\``));
+      assert.doesNotMatch(comment, /then re-run|pull request|\bPR\b/);
+      assert.equal(h.frictions.length, 1);
+      assert.equal(h.frictions[0].details.surface, 'diff-backstop');
+    });
+  }
+
+  test('a failed push is reported and does not change the verdict', async () => {
+    const h = lightHarness({ rows: BIG, pushFails: true });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 1);
+    assert.equal(envelope.cause, 'light-scope');
+    assert.equal(envelope.nextCommand, PLAN);
+    assert.match(stopStep(envelope).detail, /the remote said no.*LOCAL ONLY/);
+    assert.equal(h.github.comments.length, 1);
+    assert.match(h.github.comments[0], /LOCAL ONLY/);
+    assert.equal(h.github.labels.length, 1);
+  });
+
+  test('within the limits the handoff is any other Story’s, until a fix grows it', async () => {
+    const h = lightHarness({ rows: SMALL });
+    // Its own state and signals, so each run meets the other's exact history.
+    const root = path.join(tempRoot, 'plain');
+    const plain = lightHarness({
+      rows: SMALL,
+      body: RECEIPT.replace(LIGHT_RECEIPT_MARKER, ''),
+      config: configFor({
+        project: { baseBranch: 'main', paths: { tempRoot: root } },
+      }),
+    });
+    plain.deps.logDir = path.join(root, 'orchestration');
+    const settled = ({ envelope }) =>
+      JSON.stringify(envelope).replaceAll(root, tempRoot);
+    for (const _run of ['first', 're-run']) {
+      const light = await h.run();
+      const other = await plain.run();
+      assert.equal(light.exitCode, 0);
+      assert.equal(settled(light), settled(other));
+      assert.deepEqual(spawned(h.runCommand), spawned(plain.runCommand));
+    }
+    assert.deepEqual(h.github.labels, []);
+    assert.deepEqual(h.github.comments, []);
+
+    h.diff.rows = [...SMALL, ...BIG];
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 1);
+    assert.equal(envelope.cause, 'light-scope');
+  });
+
+  test('nothing committed is fix-required: no label, comment, push or record', async () => {
+    const h = lightHarness({ rows: [] });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 2);
+    assert.equal(envelope.status, 'fix-required');
+    assert.equal(envelope.failedStep, 'precheck');
+    assert.equal('nextCommand' in envelope, false);
+    assert.match(stopStep(envelope).detail, /commit the implementation/);
+    assertNothingStarted(h);
+    assert.equal(h.order.includes('push'), false);
+    assert.deepEqual(h.github, { reads: 1, comments: [], labels: [] });
+    assert.deepEqual(h.frictions, []);
+  });
+
+  test('an unmarked Story of any size is never measured and costs no extra read', async () => {
+    const h = lightHarness({
+      rows: BIG,
+      body: RECEIPT.replace(LIGHT_RECEIPT_MARKER, ''),
+    });
+    const { exitCode } = await h.run();
+    assert.equal(exitCode, 0);
+    assert.equal(h.order.includes('measure'), false);
+    const marked = lightHarness({ rows: SMALL });
+    await marked.run();
+    assert.equal(h.github.reads, 1);
+    assert.equal(marked.github.reads, 1, 'the marker rides the same read');
+  });
+
+  test('--report-all skips the check', async () => {
+    const h = lightHarness({ rows: BIG });
+    const { envelope } = await runStoryHandoff(
+      { storyId: STORY, cwd: '/work', config: configFor(), reportAll: true },
+      h.deps,
+    );
+    assert.equal(envelope.status, 'fix-required');
+    assert.equal(h.order.includes('measure'), false);
+    assert.deepEqual(h.github.labels, []);
+  });
+
+  test('--help says the handoff runs the check and what to run after a refusal', () => {
+    const { stdout } = spawnSync(process.execPath, [CLI, '--help'], {
+      encoding: 'utf8',
+    });
+    assert.match(stdout, /<!-- light-receipt -->/);
+    assert.match(stdout, /cause light-scope\) with nextCommand/);
   });
 });

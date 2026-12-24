@@ -40,8 +40,9 @@ ceilings. Story #5313 demoted them to warnings, which meant they decided
 nothing; Story #5344 deleted them. Every one was supplied by the same agent
 asking to proceed, so the axis and the answer had a single author.
 
-**Size is enforced where ground truth is available:** the diff backstop in
-step 4, against the actual committed change set, measured as the three-dot
+**Size is enforced where ground truth is available:** the diff backstop
+`story-handoff.js` runs first on every handoff of a receipt, against the actual
+committed change set, measured as the three-dot
 diff `origin/<project.baseBranch>...story-<id>` (the local base branch only
 when the remote-tracking ref is absent). `LIGHT_DIFF_CEILINGS` —
 added implementation lines, a wider churn tripwire, and a file-sprawl
@@ -71,39 +72,37 @@ on the planned path.
 ## Four invariants (do not skip one)
 
 1. **Risk gate.** The predicted footprint is judged by the shared risk
-   machinery (`deriveStoryShape` / `deriveChangeLevel`) **and** a ledgered
-   verdict carrying a recorded reason; a missing `--reason` is a usage error
-   (exit 1) — nothing is judged, so no envelope and no refusal is recorded.
+   machinery (`deriveStoryShape` / `deriveChangeLevel`), from its paths alone.
 2. **Only risk refuses.** An un-waivable risk rule (a refusing sensitive-path
    class, a migration span) emits an **`escalated` terminal envelope**
    (§ Escalation ends this path), attended or not. Nothing else refuses at
    prediction time.
-3. **Diff-derived backstop.** After the last implementation commit, before
-   the handoff, the ACTUAL change set is re-checked — the diff is the real
-   scope signal — and an over-ceiling diff is blocked before the suite, the
-   review and the push are paid.
+3. **Diff-derived backstop.** The receipt's body carries the line
+   `<!-- light-receipt -->`. The handoff of a Story so marked measures the
+   ACTUAL change set before anything else — the diff is the real scope signal —
+   so an over-ceiling diff is blocked before the suite and the review are paid,
+   and nobody has to remember to check.
 4. **Minimal receipt Story.** A `type::story` is authored inline so `refs #`,
    history, telemetry, and the `agent::executing → agent::done` state machine
    all survive.
 
 ## Procedure
 
-1. **Predict + gate.** Form the predicted footprint (new files, edited files)
-   and record the reason you are taking this path, then run the gate — it
-   documents every flag itself, so run it with `--help` rather than guessing:
+1. **Predict + gate.** Form the predicted footprint (new files, edited files),
+   then run the gate — it documents every flag itself, so run it with `--help`
+   rather than guessing:
 
    ```bash
    node .agents/scripts/deliver-light.js --prompt "<prompt>" \
-     --creates <csv> --refactors <csv> \
-     --reason "<why this is small>" [--amends '#<id>']
+     --creates <csv> --refactors <csv> [--amends '#<id>']
    ```
 
    Branch on `action` in the JSON envelope:
    - **`proceed-light`** — the receipt Story is authored; read `storyId` and
      `nextCommands`, apply its non-null `sessionTitle`
      ([runbook](../../docs/runbooks/session-titles.md#applying-a-title)),
-     then continue to step 2. The diff backstop in step 4 is
-     what bounds the actual change.
+     then continue to step 2. The handoff's diff backstop is what bounds the
+     actual change.
    - **escalation** — no `action` to branch on: the gate emits an
      **`escalated` terminal envelope** instead (exit 2), attended or not.
      § Escalation ends this path governs.
@@ -125,48 +124,35 @@ on the planned path.
 3. **Implement.** `cd` into `workCwd`, implement the change and commit on
    `story-<id>` with `(refs #<storyId>)`.
 
-4. **Diff backstop.** After the last implementation commit and **before** the
-   handoff, re-check the ACTUAL diff, so an over-ceiling diff is refused
-   before the suite, the review and the push are paid:
+4. **Handoff.** The one tail command, `story-handoff.js --story <storyId>
+   --cwd <workCwd>`: it runs the diff backstop, then `verify[]`; its credited
+   suite run is what close credits, and its review judges `acceptance[]`
+   ([`deliver-digest.md`](deliver-digest.md) §§ 4–5).
+   `fix-required` → fix, commit, re-run it; nothing committed yet is one of
+   those.
 
-   ```bash
-   node .agents/scripts/deliver-light.js --backstop --story <storyId>
-   ```
+   The backstop is the pass that actually bounds size, which is why the
+   prediction gate above can afford to judge risk only. It measures
+   **magnitude on the change's implementation half** — added lines, a wider
+   churn cap (additions + deletions), and a file sprawl tripwire — never raw
+   artifact count. Tests, `docs/**`, `**/*.md`, `baselines/**`, and lockfiles
+   are exempt from the counts, because the framework mandates those companions
+   and obeying it must not inflate the number that then rejects the change.
+   They are **not** exempt from sensitive-path matching, which runs over the
+   full change set. It runs again on every handoff, so a fix that grows the
+   change is measured too.
 
-   This is the pass that actually bounds size, which is why the prediction gate
-   above can afford to judge risk only. It measures **magnitude on the change's
-   implementation half** — added lines, a wider churn cap (additions +
-   deletions), and a file sprawl tripwire — never raw artifact count. Tests, `docs/**`, `**/*.md`,
-   `baselines/**`, and lockfiles are exempt from the counts, because the
-   framework mandates those companions and obeying it must not inflate the
-   number that then rejects the change. They are **not** exempt from
-   sensitive-path matching, which runs over the full change set.
+   `blocked` with `cause: "light-scope"` means the diff exceeds a light ceiling,
+   touches a refusing sensitive-path class or could not be read. The handoff has
+   already pushed the branch (a failed push is named in the message), flipped the
+   Story to `agent::blocked` and posted a `friction` comment with the reasons. STOP, do not run the handoff again, and
+   **recycle the receipt**: run the envelope's `nextCommand`
+   (`/mandrel-plan <storyId>`) — tickets mode files properly planned work and
+   closes the receipt as superseded. Do not land, and do not leave the receipt
+   open with no successor: it already carries the branch, the worktree, and the
+   implementation, all of which are evidence the plan should read.
 
-   **Commit before you run it.** The backstop measures **committed** state, so
-   a run that implemented but has not committed measures an empty diff and is
-   refused for a scope it never had. That refusal names the real fix — commit
-   on `story-<id>`, then re-run the backstop — and its `nextCommand` is that
-   re-run, not an escalation.
-
-   Exit `3` (`blocked: true`) otherwise means the diff exceeds a light ceiling or
-   touches a sensitive-path class; the backstop has already flipped the Story to
-   `agent::blocked` with a `friction` comment. STOP and **recycle the
-   receipt** through the envelope's `nextCommand` (`/mandrel-plan <storyId>`) —
-   tickets mode rewrites it into properly-planned Stories and closes it as
-   superseded. Do not land, and do not leave the receipt open with no successor:
-   it already carries the branch, the worktree, and the implementation, all of
-   which are evidence the plan should read.
-
-   The backstop reads the three-dot diff against `origin/<base>`, so the
-   handoff's later base merge and baseline seat do not change its verdict.
-
-5. **Handoff.** The one tail command, `story-handoff.js --story <storyId>
-   --cwd <workCwd>`: it runs `verify[]`, its credited suite run is what close
-   credits, and its review judges `acceptance[]`
-   ([`deliver-digest.md`](deliver-digest.md) §§ 4–5, unchanged here).
-   `fix-required` → fix, commit, re-run it.
-
-6. **Close and land (same engine).** Exactly [`/mandrel-deliver`](../mandrel-deliver.md)'s close:
+5. **Close and land (same engine).** Exactly [`/mandrel-deliver`](../mandrel-deliver.md)'s close:
 
    ```bash
    node .agents/scripts/single-story-close.js --story <storyId> --cwd <main-repo>

@@ -88,6 +88,7 @@ describe('handoff-telemetry', async () => {
 
   it('normalizes an unknown or missing cause to other', () => {
     assert.equal(handoffCause('push-hook'), 'push-hook');
+    assert.equal(handoffCause('light-scope'), 'light-scope');
     assert.equal(handoffCause('host-resources'), 'other');
     assert.equal(handoffCause(undefined), 'other');
   });

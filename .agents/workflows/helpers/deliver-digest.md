@@ -73,8 +73,10 @@ After the last implementation commit the worker runs **one** command:
 deferred suite, a red `verify[]` entry, a base-merge conflict, a push to fix
 or a CRITICAL: fix, commit, re-run; labels untouched. `blocked` (exit 1) → only a remote-refused
 push, an unreachable remote, an unconfirmed base branch, an unregistered
-merge driver, `review-cap` or `host-resources` (exit 77): it flips
-`agent::blocked` and posts `friction`. A re-run skips every step still valid for HEAD. Past the sync ceiling → **background**, explicit timeout: parallel-tooling Rule 2.
+merge driver, `review-cap`, `light-scope` or `host-resources` (exit 77): it flips
+`agent::blocked` and posts `friction`. `light-scope` is a light-path receipt
+whose committed diff outgrew the light path, measured first on every run: run
+the envelope's `nextCommand` (`/mandrel-plan <id>`), not the handoff again. A re-run skips every step still valid for HEAD. Past the sync ceiling → **background**, explicit timeout: parallel-tooling Rule 2.
 
 1. **Base merge:** merge `origin/<baseBranch>` into the Story branch
    **first**, ahead of every check: close's base-sync then no-ops.

@@ -1,12 +1,8 @@
 /**
  * lib/orchestration/light-escalation.js — what the light path does when it
- * refuses a scope (verdicts live in `light-suitability`): recycle the
- * receipt through `/mandrel-plan <id>` (which supersedes it) rather than
- * orphaning it, record the refusal as friction so ceilings can be
- * recalibrated from evidence, publish the refused branch so cleanup cannot
- * delete the only copy, and block the Story. The receipt is created before
- * the backstop because its id drives the lease, branch, labels and commit
- * subjects.
+ * refuses a scope (verdicts live in `light-suitability`): record the refusal
+ * as friction so ceilings can be recalibrated from evidence, and publish the
+ * refused branch so cleanup cannot delete the only copy.
  * Telemetry failure never changes a verdict.
  */
 
@@ -16,20 +12,6 @@ import {
   lightScopeRejectedCategory,
   RUNTIME_FRICTION_CATEGORIES,
 } from '../observability/runtime-friction.js';
-import { LIGHT_REFUSAL_CLASSES } from './light-suitability.js';
-import { recordStoryBlock } from './story-block.js';
-
-function buildRecycleCommand(storyId) {
-  return `/mandrel-plan ${storyId}`;
-}
-
-/**
- * Uncommitted work is not a scope refusal: re-run the backstop after
- * committing rather than recycling a fine receipt.
- */
-function buildRerunBackstopCommand(storyId) {
-  return `node .agents/scripts/deliver-light.js --backstop --story ${storyId}`;
-}
 
 /**
  * `--amends` (with or without a leading `#`) as an issue number, else `null`. The only
@@ -73,69 +55,37 @@ export async function recordGateRefusal({
  *   storyId: number,
  *   result: object,
  *   preservation?: ReturnType<typeof preserveRefusedWork>,
- *   recordFrictionFn?: typeof recordScopeFriction,
+ *   config?: object,
+ *   emitFn?: typeof emitRuntimeFriction,
  * }} args
  */
-async function handleBlockedBackstop({
+export async function recordDiffRefusal({
   storyId,
   result,
   preservation,
+  config,
   emitFn,
-  recordFrictionFn = recordScopeFriction,
-} = {}) {
-  const refusalClass = result?.refusalClass ?? null;
-  await recordFrictionFn({
+}) {
+  const { refusalClass, magnitude } = result;
+  return recordScopeFriction({
     emitFn,
+    config,
     storyId,
     surface: 'diff-backstop',
+    tool: 'story-handoff',
     category: lightScopeRejectedCategory(refusalClass),
-    reasons: result?.reasons ?? [],
+    reasons: result.reasons,
     details: {
-      fileCount: result?.fileCount ?? null,
-      implFiles: result?.magnitude?.implFiles ?? null,
-      implLines: result?.magnitude?.implLines ?? null,
-      ceilings: result?.ceilings ?? null,
-      classes: result?.classes ?? [],
+      fileCount: result.fileCount,
+      implFiles: magnitude?.implFiles ?? null,
+      implLines: magnitude?.implLines ?? null,
+      ceilings: result.ceilings,
+      classes: result.classes,
       // Unpreserved work is a worse event; the roll-up must tell them apart.
       preserved: preservation?.preserved ?? null,
       refusalClass,
     },
   });
-  return refusalClass === LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK
-    ? buildRerunBackstopCommand(storyId)
-    : buildRecycleCommand(storyId);
-}
-
-/**
- * `handleBlockedBackstop`, then block the Story with a friction comment for
- * every refusal but uncommitted work.
- *
- * @param {Parameters<typeof handleBlockedBackstop>[0] & {
- *   provider?: object|(() => object),
- *   recordBlockFn?: typeof recordStoryBlock,
- * }} args
- */
-export async function blockAndRecycle({
-  provider,
-  recordBlockFn = recordStoryBlock,
-  ...args
-} = {}) {
-  const next = await handleBlockedBackstop(args);
-  if (args.result?.refusalClass !== LIGHT_REFUSAL_CLASSES.UNCOMMITTED_WORK) {
-    await recordBlockFn(scopeBlock({ provider, ...args, recycle: next }));
-  }
-  return next;
-}
-
-function scopeBlock({ provider, storyId, result, recycle }) {
-  return {
-    provider,
-    storyId,
-    source: 'deliver-light',
-    heading: 'Light-path diff backstop refused the scope',
-    message: `${(result?.reasons ?? []).join('; ')}\n\nRecycle the receipt with \`${recycle}\`.`,
-    block: { reason: 'light diff backstop refused', phase: 'light-backstop' },
-  };
 }
 
 /**
@@ -184,7 +134,7 @@ export function preserveRefusedWork({
     preserved: true,
     branch,
     remoteRef: `origin/${branch}`,
-    detail: `refused work preserved on origin/${branch} — the branch is no longer the only copy, and no PR was opened`,
+    detail: `refused work preserved on origin/${branch} — the branch is no longer the only copy`,
   };
 }
 
@@ -196,9 +146,11 @@ export function preserveRefusedWork({
  * @param {{
  *   storyId?: number|null,
  *   surface: string,
+ *   tool?: string,
  *   category?: string,
  *   reasons?: string[],
  *   details?: object,
+ *   config?: object,
  *   emitFn?: typeof emitRuntimeFriction,
  * }} args `category` defaults to the unclassified bucket (gate refusals
  *   precede any diff).
@@ -206,9 +158,11 @@ export function preserveRefusedWork({
 async function recordScopeFriction({
   storyId,
   surface,
+  tool = 'deliver-light',
   category = RUNTIME_FRICTION_CATEGORIES.LIGHT_SCOPE_REJECTED,
   reasons = [],
   details = {},
+  config,
   emitFn,
 } = {}) {
   const emit = emitFn ?? emitRuntimeFriction;
@@ -216,7 +170,8 @@ async function recordScopeFriction({
     return await emit({
       storyId,
       category,
-      tool: 'deliver-light',
+      tool,
+      config,
       details: { surface, reasons, ...details },
     });
   } catch {

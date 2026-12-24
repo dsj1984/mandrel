@@ -636,10 +636,6 @@
       "symbol": "LIGHT_DIFF_CEILINGS"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/light-suitability.js",
-      "symbol": "resolveLedgeredVerdict"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/merge-block-class.js",
       "symbol": "MERGE_UNLANDED_BLOCK_CLASSES"
     },
@@ -678,10 +674,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
       "symbol": "normalizeStoryTicket"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",
-      "symbol": "planStoryFingerprint"
     },
     {
       "file": ".agents/scripts/lib/orchestration/plan-persist/story-ops.js",

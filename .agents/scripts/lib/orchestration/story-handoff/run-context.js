@@ -48,26 +48,37 @@ function readState(statePath, progress) {
   }
 }
 
+/** The command that resumes a blocked Story: the stop's own, else a re-run. */
+function resumeText(storyId, nextCommand) {
+  return nextCommand
+    ? {
+        resume: nextCommand,
+        advice: `Do not re-run the handoff. Run \`${nextCommand}\`: it plans this work and closes this receipt.`,
+      }
+    : {
+        resume: `node .agents/scripts/story-handoff.js --story ${storyId}`,
+        advice:
+          'The worker cannot fix this by editing the branch; an operator must clear it, then re-run `story-handoff.js`.',
+      };
+}
+
 /**
  * Flip `agent::blocked` and post the `friction` comment naming the reason.
  * Each write is best-effort: a failed write degrades, never masks the block.
  *
  * @param {{ storyId: number, config: object, reason: string, detail: string,
- *   createProviderFn: Function, warn: Function }} args
+ *   nextCommand?: string, createProviderFn: Function, warn: Function }} args
  */
-function handoffBlock(storyId, reason) {
-  const resume = `node .agents/scripts/story-handoff.js --story ${storyId}`;
-  return { block: { reason, phase: 'handoff', resume } };
-}
-
 async function defaultBlock({
   storyId,
   config,
   reason,
   detail,
+  nextCommand,
   createProviderFn,
   warn,
 }) {
+  const { resume, advice } = resumeText(storyId, nextCommand);
   let provider;
   try {
     provider = createProviderFn(config);
@@ -80,18 +91,15 @@ async function defaultBlock({
       provider,
       storyId,
       'friction',
-      `### story-handoff blocked: ${reason}\n\n${detail}\n\nThe worker cannot fix this by editing the branch; an operator must clear it, then re-run \`story-handoff.js\`.`,
+      `### story-handoff blocked: ${reason}\n\n${detail}\n\n${advice}`,
     );
   } catch (err) {
     warn(`failed to post friction comment: ${err?.message ?? err}`);
   }
   try {
-    await transitionTicketState(
-      provider,
-      storyId,
-      STATE_LABELS.BLOCKED,
-      handoffBlock(storyId, reason),
-    );
+    await transitionTicketState(provider, storyId, STATE_LABELS.BLOCKED, {
+      block: { reason, phase: 'handoff', resume },
+    });
   } catch (err) {
     warn(`failed to flip agent::blocked: ${err?.message ?? err}`);
   }

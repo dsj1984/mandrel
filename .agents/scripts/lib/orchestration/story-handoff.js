@@ -1,6 +1,6 @@
 /**
  * story-handoff.js — the story-worker's whole post-implementation tail as one
- * deterministic sequence: Story body and app check → base merge → blocking
+ * deterministic sequence: Story body, light-scope and app checks → base merge → blocking
  * preflight (a fast lane; lint and format deposited as close's credit,
  * quality-preview, baselined ratchets; then the held review starts, or beside
  * them once the fast lane is clean under `earlyReview`) → the Story's scoped `verify[]` entries → the one credited run, which a halted
@@ -13,7 +13,7 @@
  *   labels untouched.
  * - `blocked` (exit 1) — the worker cannot: a rejected push, an unreachable
  *   remote, an unconfirmed base branch, an unregistered baseline merge
- *   driver, a CRITICAL at the review round cap or a suite that lost workers to host memory (exit 77). Flips `agent::blocked` and posts a `friction` comment.
+ *   driver, a light receipt whose diff outgrew the light path, a CRITICAL at the review round cap or a suite that lost workers to host memory (exit 77). Flips `agent::blocked` and posts a `friction` comment.
  *
  * Each stage lives in `story-handoff/`; this module is the sequencer that
  * walks the stage table, handing each stage only its own injected seams.
@@ -48,6 +48,7 @@ import { stepBaseMerge } from './story-handoff/base-merge.js';
 import { sameTreeSkip, settleSameTree } from './story-handoff/carry.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
 import { hostResourcesEnvelope } from './story-handoff/host-resources.js';
+import { lightScopeStop } from './story-handoff/light-scope.js';
 import { stepPostCapture } from './story-handoff/post-capture.js';
 import { stepPreflight } from './story-handoff/preflight.js';
 import { stepPush } from './story-handoff/push.js';
@@ -225,10 +226,11 @@ function branchPrecheck(ctx) {
 }
 
 /**
- * The branch, then the Story body and the app check: the refusals that must
- * cost nothing. `--report-all` never hands off, so it asks for no app check.
+ * The branch, then the Story body, a light receipt's size and the app check:
+ * the refusals that must cost nothing. `--report-all` never hands off, so it
+ * asks for neither of the last two.
  */
-async function precheck(ctx, { io, appCheck, resolveAppCheck }) {
+async function precheck(ctx, { io, emitFriction, appCheck, resolveAppCheck }) {
   const refused = branchPrecheck(ctx);
   if (refused) return refused;
   ctx.contract = await io.readContract({
@@ -242,7 +244,11 @@ async function precheck(ctx, { io, appCheck, resolveAppCheck }) {
       { cause: 'story-body' },
     );
   }
-  return ctx.reportAll ? null : appCheckStop(ctx, appCheck, resolveAppCheck);
+  if (ctx.reportAll) return null;
+  return (
+    (await lightScopeStop(ctx, { emitFriction })) ??
+    appCheckStop(ctx, appCheck, resolveAppCheck)
+  );
 }
 
 function stageSeams(deps) {
@@ -321,6 +327,7 @@ async function blockOnStop(ctx, stop, block) {
       config: ctx.config,
       reason: stop.reason,
       detail: stop.detail,
+      nextCommand: stop.nextCommand,
     });
   } catch (err) {
     ctx.progress('BLOCK', `block failed: ${err?.message ?? err}`);
@@ -334,6 +341,7 @@ function stopEnvelope(stop) {
     cause: handoffCause(stop.cause),
     evidencePath: stop.evidencePath ?? null,
     ...(stop.reason ? { reason: stop.reason } : {}),
+    ...(stop.nextCommand ? { nextCommand: stop.nextCommand } : {}),
     ...(stop.conflictFiles ? { conflictFiles: stop.conflictFiles } : {}),
   };
 }
@@ -403,7 +411,7 @@ async function recordRun(ctx, envelope, io) {
  *   computeReview: (input: { storyId: number, cwd: string, config: object, contract: import('./story-contract.js').StoryContract }) => Promise<{ written: boolean, path?: string, reason?: string, deposit?: object }>,
  *   readPackageScriptsFn?: typeof readPackageScripts,
  *   getChangedFilesFn?: typeof import('../changed-files.js').getChangedFiles,
- *   block?: (args: { storyId: number, config: object, reason: string, detail: string }) => Promise<void>,
+ *   block?: (args: { storyId: number, config: object, reason: string, detail: string, nextCommand?: string }) => Promise<void>,
  *   createProviderFn?: Function,
  *   readContract?: typeof import('./story-contract.js').readStoryContract,
  *   resolveAppCheck?: typeof import('./story-handoff/app-check.js').resolveAppCheck,
@@ -444,6 +452,7 @@ export async function runStoryHandoff(
   ctx.reviewer = stageView(ctx, seams.review);
   const { steps, stop } = await runHandoff(ctx, seams, {
     io,
+    emitFriction: deps.emitFriction ?? emitRuntimeFriction,
     appCheck,
     resolveAppCheck: deps.resolveAppCheck,
   });
