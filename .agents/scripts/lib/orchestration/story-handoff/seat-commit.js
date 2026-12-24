@@ -1,14 +1,16 @@
-/** The commit both seat stages make of the baseline rows they wrote, what every handoff commit carries over it, and the `--seat-missing` passes. */
+/** The commit both seat stages make of the baseline rows they wrote, and the `--seat-missing` passes. */
 
 import path from 'node:path';
-import { carryCoverageDeferral } from '../handoff-gates.js';
-import { recordCredit } from './credited-run.js';
-import { carryBaselineCredits } from './preflight.js';
+import {
+  moveOverCommit,
+  recordResult,
+  resultOf,
+  settingsCommandOf,
+} from './results.js';
 import {
   changedPaths,
   creditSkip,
   fixRequired,
-  headSha,
   ran,
   runLogged,
   SCRIPTS_DIR,
@@ -39,7 +41,7 @@ const SEAT_SCRIPTS = Object.freeze({
 async function commitWrittenRows(
   ctx,
   { total, evidencePath },
-  { name, headKey, kinds, verb, subject },
+  { name, verb, subject },
 ) {
   const paths = changedPaths(ctx.git, ctx.cwd);
   const add = ctx.git(ctx.cwd, 'add', '--', ...paths);
@@ -63,62 +65,41 @@ async function commitWrittenRows(
       },
     );
   }
-  rekeyOverCommit(ctx, { kinds, paths });
-  ctx.state[headKey] = ctx.head;
+  moveOverCommit(ctx, paths);
   return ran(name, `${verb} ${total} row(s) and committed them`, {
     evidencePath,
   });
 }
 
 /**
- * Move to the commit the handoff just made and keep every result it cannot
- * void: a baselines-only commit costs no check a second run.
+ * `kinds` the baselines the step seats, when a deferral can change them.
+ * `verb` and `subject` name what the step does to rows, in its result and in
+ * its commit.
  *
- * @param {{ kinds: string[], paths: string[] }} commit the baseline kinds
- *   `check-baselines` compares whose rows it moved, and every path in it.
- */
-export function rekeyOverCommit(ctx, { kinds, paths }) {
-  const priorHead = ctx.head;
-  const creditedPrior = ctx.state.creditHead === priorHead;
-  ctx.head = headSha(ctx) ?? ctx.head;
-  carryCoverageDeferral(ctx.state, priorHead, ctx.head);
-  // Both capture-stamp digests leave `baselines/` out, so a baseline-JSON-only
-  // commit keeps the credit it already holds.
-  if (creditedPrior && ctx.depositor === 'coverage-capture') {
-    recordCredit(ctx, { ...ctx.state.creditTimings, head: ctx.head });
-  }
-  if (paths.every((p) => p.startsWith('baselines/'))) {
-    carryBaselineCredits(ctx, priorHead, kinds);
-  }
-}
-
-/**
- * `headKey` is the state key a settled step records its HEAD under, `kinds`
- * the baselines whose rows a commit moves. `verb` and `subject` name what the
- * step does to rows, in its result and in its commit.
- *
- * @typedef {{ name: string, headKey: string, kinds: string[], verb: string, subject: string }} SeatStep
+ * @typedef {{ name: string, kinds?: string[], verb: string, subject: string }} SeatStep
  */
 
 /**
- * Run `writeRows` and commit what it wrote; done already at this HEAD, or
+ * Run `writeRows` and commit what it wrote; done already for this content, or
  * nothing written, is a skip.
  *
  * @param {SeatStep} step
  * @param {() => Promise<StepResult|{ total: number, evidencePath?: string|null }>} writeRows
  */
 export async function commitRowsOf(ctx, step, writeRows) {
-  const { name, headKey, verb } = step;
-  if (ctx.state[headKey] === ctx.head) {
-    return creditSkip(name, `no row to move at ${ctx.head.slice(0, 12)}`);
+  const { name, kinds, verb } = step;
+  const command = settingsCommandOf(ctx, { cmd: name, args: kinds });
+  if (resultOf(ctx, name, command)) {
+    return creditSkip(name, 'no row to move for this content');
   }
   const written = await writeRows();
   if (written.stop) return written;
-  if (written.total === 0) {
-    ctx.state[headKey] = ctx.head;
-    return skipped(name, `${verb}: 0`, { evidencePath: written.evidencePath });
-  }
-  return commitWrittenRows(ctx, written, step);
+  const settled =
+    written.total === 0
+      ? skipped(name, `${verb}: 0`, { evidencePath: written.evidencePath })
+      : await commitWrittenRows(ctx, written, step);
+  if (!settled.stop) recordResult(ctx, name, command);
+  return settled;
 }
 
 /**

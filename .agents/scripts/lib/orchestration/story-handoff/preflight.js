@@ -1,28 +1,33 @@
-/** The preflight stage: the fast lane, then close's credited and ratchet checks. */
+/** The preflight stage: the fast lane, then the credited gates and the ratchets. */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { isBiomeNoFilesProcessed } from '../../close-validation/commands.js';
 import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
-import { isBiomeNoFilesProcessed } from '../../close-validation/process.js';
 import { getFirstChecks } from '../../config/handoff.js';
 import { getQuality } from '../../config/quality.js';
 import { extractFailureRows, joinFailureRows } from '../../failure-rows.js';
 import { STANDALONE_RATCHETS } from '../../standalone-ratchets.js';
 import { handoffTestWeakening } from '../../test-weakening.js';
-import { hashCommandConfig } from '../../validation-evidence.js';
 import {
   baselineComparePreflight,
-  carryCredit,
-  carryPreflightCredits,
   creditedPreflight,
-  recordCompareCredit,
-  recordPreflightCredit,
 } from '../handoff-gates.js';
 import { acknowledgeCrapFloor } from '../handoff-state.js';
 import { runPreflightLanes } from '../preflight-lanes.js';
-import { carryBaselinesOnly } from './carry.js';
 import { ratchetArgs, runRatchet } from './ratchet-run.js';
-import { ensureReview, startEarlyReview } from './review.js';
+import {
+  commandOf,
+  recordResult,
+  resultOf,
+  settingsCommandOf,
+} from './results.js';
+import {
+  ensureReview,
+  haltSignal,
+  startEarlyReview,
+  startRetryReview,
+} from './review.js';
 import {
   creditSkip,
   fixRequired,
@@ -34,27 +39,30 @@ import {
   SIGNALS,
 } from './shared.js';
 
+const NAME = 'preflight';
+
 /**
  * Typecheck, lint and format (deposited), quality-preview, then each ratchet
- * whose baseline is committed.
+ * whose baseline is committed. `command` is what a pass is stored under.
  *
- * @returns {Array<{ key: string, cmd: string, args: string[], gated?: boolean, deposit?: object }>}
+ * @returns {Array<{ key: string, cmd: string, args: string[], command: string, gated?: boolean, deposit?: object }>}
  */
 function preflightChecks(ctx) {
   return [
     ...creditedPreflight(ctx),
-    {
-      key: 'quality-preview',
-      cmd: 'node',
-      args: [
-        path.join(SCRIPTS_DIR, 'quality-preview.js'),
-        '--changed-since',
-        `origin/${ctx.baseBranch}`,
-        '--crap-floor',
-      ],
-    },
+    ownCheck(ctx, 'quality-preview', [
+      path.join(SCRIPTS_DIR, 'quality-preview.js'),
+      '--changed-since',
+      `origin/${ctx.baseBranch}`,
+      '--crap-floor',
+    ]),
     ...ratchetChecks(ctx),
   ];
+}
+
+function ownCheck(ctx, key, args) {
+  const spawn = { cmd: 'node', args };
+  return { key, ...spawn, command: settingsCommandOf(ctx, spawn) };
 }
 
 function ratchetChecks(ctx) {
@@ -62,9 +70,7 @@ function ratchetChecks(ctx) {
   return STANDALONE_RATCHETS.filter((r) =>
     fs.existsSync(path.join(ctx.cwd, r.baseline)),
   ).map((r) => ({
-    key: r.key,
-    cmd: 'node',
-    args: ratchetArgs(r),
+    ...ownCheck(ctx, r.key, ratchetArgs(r)),
     gated: true,
     ratchet: r,
     coveredByLint: coveredByLint.includes(r.key),
@@ -73,7 +79,7 @@ function ratchetChecks(ctx) {
 }
 
 /**
- * The fast lane: each `delivery.handoff.firstChecks` entry, then close's
+ * The fast lane: each `delivery.handoff.firstChecks` entry, then the
  * artifact-free baseline compare.
  */
 function fastLaneChecks(ctx) {
@@ -82,6 +88,7 @@ function fastLaneChecks(ctx) {
     label: `first check \`${[cmd, ...args].join(' ')}\``,
     cmd,
     args,
+    command: commandOf(ctx, { cmd, args }),
   }));
   return [...first, ...baselineComparePreflight(ctx)];
 }
@@ -97,7 +104,6 @@ function fastLaneChecks(ctx) {
 function preflightFinding(check, run) {
   const gateFailed = check.gated === true && SIGNALS.gateFail.test(run.output);
   if (run.status === 0 && !gateFailed) return null;
-  // Close downgrades biome's all-paths-ignored exit the same way.
   if (check.tolerateNoFilesProcessed && isBiomeNoFilesProcessed(run.output)) {
     return null;
   }
@@ -115,25 +121,35 @@ function preflightFinding(check, run) {
   return `${check.label ?? check.key}${check.gated ? ' ratchet' : ''} finding${rows} — fix and commit, then re-run${hint}`;
 }
 
+/** Every check already passed over this content, whatever its command. */
+export const preflightProven = (ctx) => resultOf(ctx, NAME, NAME) !== null;
+
+const isProven = (ctx, check) =>
+  resultOf(ctx, check.key, check.command) !== null;
+
+/** Nothing would spawn: each check is proven, or a cover speaks for it. */
+function nothingToRun(ctx, checks) {
+  const lint = checks.find((c) => c.key === 'lint' && c.wholeTree);
+  const lintProven = Boolean(lint) && isProven(ctx, lint);
+  return (
+    preflightProven(ctx) &&
+    checks.every(
+      (c) =>
+        isProven(ctx, c) || c.coveredByCi || (c.coveredByLint && lintProven),
+    )
+  );
+}
+
 /**
  * The fast lane runs first; a finding there settles before any other check
  * (`--report-all` runs on). The rest run serially or over admitted lanes
  * (preflight-lanes.js); one `fix-required` lists every finding in check
- * order. The held review starts once the whole preflight is clean, or under
- * `delivery.handoff.earlyReview` once the fast lane is.
+ * order. A check that already passed over this content is not spawned. The held
+ * review starts once the whole preflight is clean, under
+ * `delivery.handoff.earlyReview` once the fast lane is, or beside all of it
+ * after a review CRITICAL, whose repeat then stops the check in progress.
  */
 export async function stepPreflight(ctx) {
-  const name = 'preflight';
-  if (ctx.state.preflightHead === ctx.head) {
-    ensureReview(ctx);
-    return creditSkip(
-      name,
-      `preflight already passed at ${ctx.head.slice(0, 12)}`,
-    );
-  }
-  const prior = ctx.state.preflightCredits ?? {};
-  ctx.state.preflightCredits = {};
-  delete ctx.state.heldLint;
   let fast;
   let rest;
   try {
@@ -141,26 +157,48 @@ export async function stepPreflight(ctx) {
     rest = preflightChecks(ctx);
   } catch (err) {
     return fixRequired(
-      name,
-      `could not resolve close's typecheck/lint/format gates: ${err?.message ?? err}`,
+      NAME,
+      `could not resolve the typecheck/lint/format gates: ${err?.message ?? err}`,
       { cause: 'preflight-unresolved' },
     );
   }
-  const pass = {
-    checks: [...fast, ...rest],
-    lint: null,
-    covered: [],
-    ciCovered: [],
-    degraded: [],
-    carried: carryBaselinesOnly(ctx, prior, rest),
-  };
+  if (nothingToRun(ctx, [...fast, ...rest])) {
+    ensureReview(ctx);
+    return creditSkip(NAME, 'preflight already passed over this content');
+  }
+  startRetryReview(ctx);
+  const pass = newPass(ctx, [...fast, ...rest]);
   const first = await runFastLane(ctx, fast, pass);
-  const run = await runChecks(ctx, slowChecks(ctx, rest, pass, first), pass);
+  const run = await runChecks(ctx, slowChecks(ctx, rest, first), pass);
   run.findings.unshift(...first);
+  if (pass.signal.aborted && run.findings.length === 0) return haltedPass(ctx);
   const settled = settlePreflight(ctx, run);
   if (!settled.stop) ensureReview(ctx);
   return settled;
 }
+
+/** `lint`: how this pass's lint ended, known at once when it is proven. */
+function newPass(ctx, checks) {
+  const lint = checks.find((c) => c.key === 'lint');
+  return {
+    checks,
+    lint: lint && isProven(ctx, lint) ? 'passed' : null,
+    covered: [],
+    ciCovered: [],
+    degraded: [],
+    proven: [],
+    signal: ctx.reviewRetry ? haltSignal(ctx) : new AbortController().signal,
+  };
+}
+
+const haltedPass = (ctx) => [
+  {
+    name: NAME,
+    outcome: 'aborted',
+    detail: 'aborted: the held review found a CRITICAL while it ran',
+  },
+  ctx.reviewSettled,
+];
 
 /** Clean, it starts an eligible early review. */
 async function runFastLane(ctx, checks, pass) {
@@ -171,9 +209,8 @@ async function runFastLane(ctx, checks, pass) {
 }
 
 /** None after a fast-lane finding, unless `--report-all` runs on. */
-function slowChecks(ctx, rest, { carried }, first) {
-  if (first.length > 0 && !ctx.reportAll) return [];
-  return rest.filter((c) => !carried.includes(c.key));
+function slowChecks(ctx, rest, first) {
+  return first.length > 0 && !ctx.reportAll ? [] : rest;
 }
 
 /** The built-in test-weakening scan, ahead of every spawned check. */
@@ -212,34 +249,34 @@ async function runChecks(ctx, checks, pass) {
 }
 
 function settlePreflight(ctx, { findings: all, pass, extra }) {
-  const name = 'preflight';
   const findings = all.filter((f) => !crapFloorAccepted(ctx, f));
   if (findings.length > 0) {
     const { check, evidencePath, cause } = findings[0];
-    return fixRequired(name, findings.map((f) => f.detail).join('\n'), {
+    return fixRequired(NAME, findings.map((f) => f.detail).join('\n'), {
       evidencePath,
       findings,
       check,
       cause: cause ?? preflightCause(check),
-      ...carriedField(pass),
+      ...degradedField(pass),
       ...extra,
     });
   }
-  ctx.state.preflightHead = ctx.head;
-  if (!ctx.reportAll) recordCompareCredit(ctx, pass.checks);
-  return ran(name, preflightSummary(pass), { ...carriedField(pass), ...extra });
+  recordResult(ctx, NAME, NAME);
+  return ran(NAME, preflightSummary(pass), {
+    ...degradedField(pass),
+    ...extra,
+  });
 }
 
-const carriedField = ({ carried, degraded = [] }) => ({
-  ...(carried.length > 0 ? { carried } : {}),
-  ...(degraded.length > 0 ? { degraded } : {}),
-});
+const degradedField = ({ degraded }) =>
+  degraded.length > 0 ? { degraded } : {};
 
 /** A `crap-floor` finding already reported at this HEAD, now accepted. */
 function crapFloorAccepted(ctx, finding) {
   if (finding.cause !== 'crap-floor') return false;
   const accepted = acknowledgeCrapFloor(ctx.state, ctx.head);
   if (accepted) {
+    recordResult(ctx, finding.check, finding.command);
     ctx.progress(
       'preflight',
       `crap-floor accepted at ${ctx.head.slice(0, 12)}: the post-capture CRAP gate judges the rise`,
@@ -259,19 +296,21 @@ const RATCHET_KEYS = new Set([
 ]);
 
 /**
- * Runs one check unless CI or this pass's lint covers it; records the lint
- * result and credits a passed check. A CI-covered check is never spawned and
- * earns no credit.
+ * Runs one check unless it already passed over this content, or CI or this
+ * pass's lint covers it; records the lint result and each pass. A CI-covered
+ * check is never spawned and records none.
  *
  * @returns {Promise<{ check: string, detail: string, evidencePath?: string }|null>}
  */
 async function runPreflightCheck(ctx, check, pass, env) {
-  if (skipCovered(ctx, check, pass)) return null;
-  const run = await spawnCheck(ctx, check, env);
+  if (needsNoSpawn(ctx, check, pass)) return null;
+  const run = await spawnCheck(ctx, check, pass, env);
+  if (pass.signal.aborted) return null;
   const finding = preflightFinding(check, run);
   if (check.key === 'lint') pass.lint = finding ? 'failed' : 'passed';
   if (!finding) {
-    creditCheck(ctx, check);
+    // A held lint waits for the post-seat checks before a push hook may read it.
+    recordResult(ctx, check.key, check.command, check.held && { held: true });
     return null;
   }
   const floor = crapFloorFinding(check, run);
@@ -280,15 +319,26 @@ async function runPreflightCheck(ctx, check, pass, env) {
   return { check: check.key, detail, evidencePath: run.evidencePath };
 }
 
-function spawnCheck(ctx, check, env) {
+function needsNoSpawn(ctx, check, pass) {
+  if (pass.signal.aborted) return true;
+  if (!isProven(ctx, check)) return skipCovered(ctx, check, pass);
+  pass.proven.push(check.key);
+  ctx.progress('preflight', `⏭ ${check.key} already passed over this content`);
+  return true;
+}
+
+function spawnCheck(ctx, check, { signal }, env) {
   const logName = `preflight-${check.key}`;
-  if (check.ratchet) return runRatchet(ctx, check.ratchet, { logName, env });
+  if (check.ratchet) {
+    return runRatchet(ctx, check.ratchet, { logName, env, signal });
+  }
   return runLogged(
     ctx,
     logName,
     check.cmd,
     check.args,
     check.env ? { ...(env ?? ctx.env), ...check.env } : env,
+    signal,
   );
 }
 
@@ -311,6 +361,7 @@ function crapFloorFinding(check, run) {
   ].join('\n');
   return {
     check: check.key,
+    command: check.command,
     cause: 'crap-floor',
     detail,
     evidencePath: run.evidencePath,
@@ -380,48 +431,16 @@ function lintCovers(check, { checks, lint }) {
   return lint === 'passed' ? 'covered' : 'lint-failed';
 }
 
-function preflightSummary({ checks, covered, ciCovered, carried }) {
-  const skipped = new Set([...covered, ...ciCovered, ...carried]);
-  const clean = checks.map((c) => c.key).filter((k) => !skipped.has(k));
-  return `${clean.join(', ')} clean${coveredNote('lint', covered)}${coveredNote('CI', ciCovered)}${carriedNote(carried)}`;
+function preflightSummary({ checks, covered, ciCovered, proven }) {
+  const unrun = new Set([...covered, ...ciCovered, ...proven]);
+  const clean = checks.map((c) => c.key).filter((k) => !unrun.has(k));
+  return [
+    `${clean.join(', ') || 'nothing left to run'} clean`,
+    note('covered by lint', covered),
+    note('covered by CI', ciCovered),
+    note('already passed over this content', proven),
+  ].join('');
 }
 
-function carriedNote(keys) {
-  return keys.length > 0 ? `; carried: ${keys.join(', ')}` : '';
-}
-
-function coveredNote(label, keys) {
-  return keys.length > 0 ? `; covered by ${label}: ${keys.join(', ')}` : '';
-}
-
-/** A held `lint` waits for the post-seat checks; any other check credits now. */
-function creditCheck(ctx, check) {
-  if (!check.held) {
-    recordPreflightCredit(ctx, check);
-    return;
-  }
-  ctx.state.heldLint = {
-    head: ctx.head,
-    configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
-  };
-}
-
-/**
- * A baselines-only commit re-keys the preflight credits and a held `lint`,
- * less any credit that read a kind of row the commit moved.
- *
- * @param {string[]} movedKinds
- */
-export function carryBaselineCredits(ctx, priorHead, movedKinds) {
-  carryPreflightCredits(ctx, priorHead, movedKinds);
-  const held = ctx.state.heldLint;
-  if (held?.head === priorHead) held.head = ctx.head;
-}
-
-/** Record a held `lint` once every post-seat check passed at HEAD. */
-export function releaseHeldLint(ctx) {
-  const held = ctx.state.heldLint;
-  if (held?.head !== ctx.head) return;
-  ctx.state.preflightCredits.lint = carryCredit(ctx, 'lint', held);
-  delete ctx.state.heldLint;
-}
+const note = (label, keys) =>
+  keys.length > 0 ? `; ${label}: ${keys.join(', ')}` : '';

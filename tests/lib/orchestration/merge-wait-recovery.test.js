@@ -10,9 +10,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
+import { gitSpawn } from '../../../.agents/scripts/lib/git-utils.js';
 import {
+  checkedIdentity,
   handoffStatePath,
   readCloseDeferral,
+  writeHandoffRecord,
 } from '../../../.agents/scripts/lib/orchestration/handoff-state.js';
 import {
   maybeRearmPr,
@@ -21,7 +24,11 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-recovery.js';
 
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-import { makeGitRepo, runGit } from '../../fixtures/git-fixture.js';
+import {
+  makeGitRepo,
+  runGit,
+  seedGitIdentity,
+} from '../../fixtures/git-fixture.js';
 
 const HEAD = 'abc1234def';
 
@@ -102,18 +109,32 @@ describe('maybeRearmPr', () => {
 
 describe('settleDirtyPr — a clean merge of the base goes to the required checks', () => {
   const STORY = 6476;
-  const READY = 'a'.repeat(40);
 
   /** A DIRTY pull request whose sync merged cleanly over a `ready` handoff. */
-  async function settle({ sync = {}, contexts = ['ci'], preSyncHead = READY }) {
+  async function settle({ sync = {}, contexts = ['ci'], ready = true }) {
     const worktreePath = makeGitRepo({ prefix: 'dirty-sync-' });
+    seedGitIdentity(worktreePath);
     const tempRoot = makeTempDir('dirty-sync-state-');
     const config = { project: { paths: { tempRoot } } };
-    const logDir = path.join(tempRoot, 'orchestration');
-    fs.mkdirSync(logDir);
-    const envelope = { status: 'ready', headSha: READY };
-    const file = handoffStatePath(logDir, STORY);
-    fs.writeFileSync(file, JSON.stringify({ envelope }));
+    const preSyncHead = runGit(worktreePath, 'rev-parse', 'HEAD');
+    const identity = {
+      cwd: worktreePath,
+      ref: 'HEAD',
+      baseBranch: 'main',
+      config,
+      git: gitSpawn,
+    };
+    if (ready) {
+      const logDir = path.join(tempRoot, 'orchestration');
+      writeHandoffRecord(handoffStatePath(logDir, STORY), {
+        checked: checkedIdentity(identity),
+        state: { results: {} },
+        envelope: { status: 'ready', gates: {} },
+      });
+    }
+    fs.writeFileSync(path.join(worktreePath, 'from-base.txt'), 'merged');
+    runGit(worktreePath, 'add', '-A');
+    runGit(worktreePath, 'commit', '-q', '-m', 'the merge');
     const pushes = [];
     const required_status_checks = contexts.map((context) => ({ context }));
     const parameters = { required_status_checks };
@@ -151,10 +172,9 @@ describe('settleDirtyPr — a clean merge of the base goes to the required check
     const probe = { state: 'OPEN', mergeStateStatus: 'DIRTY' };
     const { outcome } = await settleDirtyPr(ctx, { updatesUsed: 0 }, probe);
     assert.equal(outcome, null);
-    const head = runGit(worktreePath, 'rev-parse', 'HEAD');
     return {
       treeSettled: pushes[0].treeSettled,
-      remembered: readCloseDeferral(STORY, config, head),
+      remembered: readCloseDeferral(STORY, config, checkedIdentity(identity)),
     };
   }
 
@@ -165,9 +185,7 @@ describe('settleDirtyPr — a clean merge of the base goes to the required check
   });
 
   it('is not remembered over a head no handoff or deferral covers', async () => {
-    const { treeSettled, remembered } = await settle({
-      preSyncHead: 'f'.repeat(40),
-    });
+    const { treeSettled, remembered } = await settle({ ready: false });
     assert.equal(treeSettled, true);
     assert.equal(remembered, null);
   });

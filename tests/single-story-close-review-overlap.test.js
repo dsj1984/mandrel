@@ -1,10 +1,11 @@
 /**
- * The Story-scope review runs concurrently with the close-validation gates.
+ * The Story-scope review as close posts it: the handoff's deposit when its
+ * diff is the pushed one, else a review computed once the PR is open.
  *
  * Two layers:
  *   - `review-overlap.js` directly, through its
  *     injected seams (no module mocking, so a bare `node --test` runs them).
- *   - `runSingleStoryClose` end to end, with its git / validation / worktree
+ *   - `runSingleStoryClose` end to end, with its git and worktree
  *     collaborators module-mocked. Module mocking needs
  *     `--experimental-test-module-mocks`, which the canonical `npm test`
  *     runner supplies; a bare `node --test` skips that layer.
@@ -16,17 +17,13 @@ import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { storyReviewDepositPath } from '../.agents/scripts/lib/config/temp-paths.js';
 import { writeReviewDeposit } from '../.agents/scripts/lib/orchestration/review-deposit.js';
-import {
-  discardHeldReview,
-  reviewAfterPrOpen,
-  startHeldReview,
-} from '../.agents/scripts/lib/orchestration/single-story-close/review-overlap.js';
+import { reviewAfterPrOpen } from '../.agents/scripts/lib/orchestration/single-story-close/review-overlap.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import './helpers/local-session-env.js';
 import { makeFakeGh } from './helpers/fake-gh.js';
+import { fakeHandoff, stoppedEnvelope } from './helpers/fake-handoff.js';
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -34,10 +31,6 @@ const REPO_ROOT = path
 const moduleUrl = (rel) => pathToFileURL(path.resolve(REPO_ROOT, rel)).href;
 const SUT_URL = moduleUrl('.agents/scripts/single-story-close.js');
 const GIT_UTILS_URL = moduleUrl('.agents/scripts/lib/git-utils.js');
-const GATES_URL = moduleUrl('.agents/scripts/lib/close-validation/gates.js');
-const VALIDATION_RUNNER_URL = moduleUrl(
-  '.agents/scripts/lib/close-validation/runner.js',
-);
 const WORKTREE_MANAGER_URL = moduleUrl(
   '.agents/scripts/lib/worktree-manager.js',
 );
@@ -46,16 +39,6 @@ const PINNED_SHA = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
 const MOVED_SHA = 'ffffeeeeddddccccbbbbaaaa9999888877776666';
 const PR_URL = 'https://github.com/owner/repo/pull/123';
 const CLEAN = { critical: 0, high: 0, medium: 0, suggestion: 0 };
-
-function deferred() {
-  let resolve;
-  let reject;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 /** Every SHA diffs to the same text: a SHA move alone keeps the digest. */
 const SAME_DIFF = () => 'diff --git a/x.js b/x.js\n+const x = 1;';
@@ -148,7 +131,7 @@ function depositRecorder() {
   return fn;
 }
 
-function overlapArgs(overrides = {}) {
+function reviewArgs(overrides = {}) {
   return {
     cwd: '/repo',
     storyId: 5473,
@@ -191,345 +174,106 @@ function workerDeposit({
   };
 }
 
-describe('startHeldReview (direct)', () => {
-  it('pins the review to the Story branch HEAD SHA and posts nothing', async () => {
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn: gitSpawnStub() }),
-    );
-    assert.equal(held.sha, PINNED_SHA);
-    const settled = await held.settled;
-    assert.equal(settled.ok, true);
-    const [opts] = runCodeReviewFn.calls;
-    assert.equal(opts.headRef, PINNED_SHA, 'reviews the SHA, not the ref');
-    assert.equal(opts.baseRef, 'origin/main');
-    assert.equal(opts.deferPost, true, 'computes without posting');
-    assert.equal(opts.commentTargetId, undefined, 'no PR exists yet');
+/** Close's call once the pull request is open; `order` logs deposit writes and posts. */
+function afterPr(overrides = {}) {
+  const recorder = recordingProvider();
+  const order = [];
+  const postCalls = [];
+  const lines = [];
+  const runCodeReviewFn = overrides.runCodeReviewFn ?? reviewDouble();
+  const args = reviewArgs({
+    prUrl: PR_URL,
+    prNumber: 123,
+    provider: recorder.provider,
+    gitSpawnFn: gitSpawnStub(),
+    progress: (tag, msg) => lines.push(`${tag} ${msg}`),
+    postReportFn: async (post) => {
+      order.push(`post ${post.report}`);
+      postCalls.push(post);
+      return { posted: true, postedCommentId: 9100 };
+    },
+    writeDepositFn: (deposit) => order.push(deposit),
+    ...overrides,
+    runCodeReviewFn,
   });
+  return {
+    run: () => reviewAfterPrOpen(args),
+    recorder,
+    order,
+    postCalls,
+    lines,
+    calls: runCodeReviewFn.calls,
+  };
+}
 
-  it('returns null when the Story branch cannot be resolved', () => {
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn: gitSpawnStub({ branchShas: [null] }),
-      }),
-    );
-    assert.equal(held, null);
-    assert.equal(runCodeReviewFn.calls.length, 0);
-  });
-
-  it('carries a thrown review as a settled failure — never an unhandled rejection', async () => {
-    const unhandled = [];
-    const onUnhandled = (reason) => unhandled.push(reason);
-    process.on('unhandledRejection', onUnhandled);
-    try {
-      const held = startHeldReview(
-        overlapArgs({
-          runCodeReviewFn: async () => {
-            throw new Error('provider exploded');
-          },
-          gitSpawnFn: gitSpawnStub(),
-        }),
-      );
-      // The close abandons it (validation failed first): nobody awaits it.
-      discardHeldReview(held, 'validation failed', () => {});
-      await new Promise((r) => setTimeout(r, 20));
-      assert.deepEqual(unhandled, []);
-      const settled = await held.settled;
-      assert.equal(settled.ok, false);
-      assert.match(settled.error.message, /provider exploded/);
-    } finally {
-      process.off('unhandledRejection', onUnhandled);
-    }
-  });
-});
-
-describe('reviewAfterPrOpen (direct)', () => {
-  function afterPrArgs({ held, gitSpawnFn, runCodeReviewFn, recorder }) {
-    const phases = [];
-    const durations = [];
-    const postCalls = [];
-    return {
-      phases,
-      durations,
-      postCalls,
-      args: overlapArgs({
-        held,
-        prUrl: PR_URL,
-        prNumber: 123,
-        provider: recorder.provider,
-        runCodeReviewFn,
-        gitSpawnFn,
-        setPhase: (phase) => phases.push(phase),
-        pauseTimer: () => phases.push('pause'),
-        recordDuration: (phase, ms) => durations.push({ phase, ms }),
-        postReportFn: async (args) => {
-          postCalls.push(args);
-          return { posted: true, postedCommentId: 9100 };
-        },
-      }),
-    };
-  }
-
-  it('posts the held report to the PR and cross-references the Story', async () => {
-    const recorder = recordingProvider();
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn, provider: recorder.provider }),
-    );
-    const { args, phases, durations, postCalls } = afterPrArgs({
-      held,
-      gitSpawnFn,
-      runCodeReviewFn,
-      recorder,
-    });
-    const outcome = await reviewAfterPrOpen(args);
-
-    assert.equal(runCodeReviewFn.calls.length, 1, 'no second review');
-    assert.equal(postCalls.length, 1);
-    assert.equal(postCalls[0].commentTargetId, 123, 'posts to the PR');
-    assert.equal(postCalls[0].report, `report for ${PINNED_SHA}`);
-    assert.equal(outcome.halted, false);
-    assert.equal(outcome.posted, true);
-    assert.equal(outcome.postedCommentId, 9100);
-    assert.equal(outcome.crossRefPosted, true);
-    assert.equal(recorder.posted[0].ticketId, 5473, 'Story cross-reference');
-    assert.match(recorder.posted[0].payload.body, /issuecomment-9100/);
-    // The phase is tagged for failure attribution but left untimed: the
-    // review records its own wall time instead.
-    assert.deepEqual(phases, ['code-review', 'pause']);
-    assert.equal(durations.length, 1);
-    assert.equal(durations[0].phase, 'code-review');
-  });
-
-  it('routes the held post logger through close progress', async () => {
-    const recorder = recordingProvider();
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn, provider: recorder.provider }),
-    );
-    const { args } = afterPrArgs({
-      held,
-      gitSpawnFn,
-      runCodeReviewFn,
-      recorder,
-    });
-    const lines = [];
-    args.progress = (tag, msg) => lines.push(`${tag} ${msg}`);
-    args.postReportFn = async ({ logger }) => {
-      logger.info('posted ok');
-      logger.warn('upsert slow');
-      return { posted: false, postedCommentId: null };
-    };
-    const outcome = await reviewAfterPrOpen(args);
-    assert.equal(outcome.posted, false);
-    assert.ok(lines.includes('REVIEW posted ok'));
-    assert.ok(lines.includes('REVIEW ⚠️ upsert slow'));
-  });
-
-  it('a surviving CRITICAL in the held result still halts', async () => {
-    const recorder = recordingProvider();
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = reviewDouble({
-      severity: { ...CLEAN, critical: 2 },
-    });
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn, provider: recorder.provider }),
-    );
-    const { args } = afterPrArgs({
-      held,
-      gitSpawnFn,
-      runCodeReviewFn,
-      recorder,
-    });
-    const outcome = await reviewAfterPrOpen(args);
-    assert.equal(outcome.halted, true);
-    assert.equal(outcome.severity.critical, 2);
-  });
-
-  it('discards a held result whose SHA is no longer the pushed HEAD and reviews serially', async () => {
-    const recorder = recordingProvider();
-    const gitSpawnFn = gitSpawnStub({
-      branchShas: [PINNED_SHA, MOVED_SHA],
-      diffFor: DIFF_PER_HEAD,
-    });
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn, provider: recorder.provider }),
-    );
-    await held.settled;
-    const { args, phases, postCalls } = afterPrArgs({
-      held,
-      gitSpawnFn,
-      runCodeReviewFn,
-      recorder,
-    });
-    const lines = [];
-    args.progress = (_tag, msg) => lines.push(msg);
-    const outcome = await reviewAfterPrOpen(args);
-
-    assert.equal(runCodeReviewFn.calls.length, 2, 'the review re-ran');
-    const serial = runCodeReviewFn.calls[1];
-    assert.equal(serial.headRef, MOVED_SHA, 'against the pushed SHA');
-    assert.equal(serial.deferPost, true, 'deposited before it posts');
-    assert.equal(postCalls.length, 1, 'only the serial report posts');
-    assert.equal(postCalls[0].report, `report for ${MOVED_SHA}`);
-    assert.equal(postCalls[0].commentTargetId, 123);
-    assert.equal(outcome.postedCommentId, 9100);
-    assert.deepEqual(phases, ['code-review', 'pause']);
-    assert.ok(lines.some((m) => /discarded/.test(m)));
-  });
-
-  it('re-throws a held review failure at the code-review phase', async () => {
-    const recorder = recordingProvider();
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = async () => {
-      throw new Error('review provider down');
-    };
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn, provider: recorder.provider }),
-    );
-    const { args, phases, postCalls } = afterPrArgs({
-      held,
-      gitSpawnFn,
-      runCodeReviewFn,
-      recorder,
-    });
-    await assert.rejects(reviewAfterPrOpen(args), /review provider down/);
-    assert.equal(phases[0], 'code-review');
-    assert.equal(postCalls.length, 0);
-  });
-});
-
-describe('worker deposit adoption (Story #5480)', () => {
-  function afterPr({ held, gitSpawnFn, runCodeReviewFn }) {
-    const recorder = recordingProvider();
-    const postCalls = [];
-    const durations = [];
-    const args = overlapArgs({
-      held,
-      prUrl: PR_URL,
-      prNumber: 123,
-      provider: recorder.provider,
-      runCodeReviewFn,
-      gitSpawnFn,
-      setPhase: () => {},
-      pauseTimer: () => {},
-      recordDuration: (phase, ms) => durations.push({ phase, ms }),
-      postReportFn: async (post) => {
-        postCalls.push(post);
-        return { posted: true, postedCommentId: 9200 };
+describe('a review the handoff left', () => {
+  it('is posted to the PR and cross-referenced on the Story when its diff is the pushed one', async () => {
+    const reads = [];
+    const h = afterPr({
+      readDepositFn: (id) => {
+        reads.push(id);
+        return workerDeposit();
       },
     });
-    return { args, postCalls, durations };
-  }
-
-  it('adopts a deposit whose diff digest matches and computes nothing', async () => {
-    const runCodeReviewFn = reviewDouble();
-    const gitSpawnFn = gitSpawnStub();
-    const reads = [];
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn,
-        readDepositFn: (id) => {
-          reads.push(id);
-          return workerDeposit();
-        },
-      }),
-    );
-    assert.equal(held.adopted, true);
+    const outcome = await h.run();
     assert.deepEqual(reads, [5473]);
-    assert.equal(held.diffDigest, sha256(SAME_DIFF()));
-    const { args, postCalls, durations } = afterPr({
-      held,
-      gitSpawnFn,
-      runCodeReviewFn,
-    });
-    const outcome = await reviewAfterPrOpen(args);
-    assert.equal(runCodeReviewFn.calls.length, 0, 'no review computed');
-    assert.equal(postCalls.length, 1);
-    assert.equal(postCalls[0].report, `worker report for ${PINNED_SHA}`);
-    assert.equal(outcome.posted, true);
-    assert.equal(durations[0].phase, 'code-review');
-  });
-
-  it('a deposit for a different diff is not adopted: close computes', async () => {
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn: gitSpawnStub(),
-        readDepositFn: () => workerDeposit({ diffText: 'an older diff' }),
-      }),
-    );
-    assert.equal(held.adopted, false);
-    await held.settled;
-    assert.equal(runCodeReviewFn.calls.length, 1);
-    assert.equal(runCodeReviewFn.calls[0].deferPost, true);
-  });
-
-  it('an unreadable diff never adopts and never reads the deposit', () => {
-    const reads = [];
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn: reviewDouble(),
-        gitSpawnFn: gitSpawnStub({ diffFor: () => null }),
-        readDepositFn: () => {
-          reads.push(1);
-          return workerDeposit();
-        },
-      }),
-    );
-    assert.equal(held.adopted, false);
-    assert.equal(held.diffDigest, null);
-    assert.deepEqual(reads, []);
-  });
-
-  it('a base-sync merge that leaves the diff text unchanged keeps the held result', async () => {
-    // HEAD moves (the merge commit) but the three-dot diff text does not.
-    const gitSpawnFn = gitSpawnStub({ branchShas: [PINNED_SHA, MOVED_SHA] });
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(overlapArgs({ runCodeReviewFn, gitSpawnFn }));
-    const { args, postCalls } = afterPr({ held, gitSpawnFn, runCodeReviewFn });
-    await reviewAfterPrOpen(args);
-    assert.equal(runCodeReviewFn.calls.length, 1, 'no serial re-review');
-    assert.equal(postCalls.length, 1);
-    assert.equal(postCalls[0].report, `report for ${PINNED_SHA}`);
-  });
-
-  it('a commit that changes the diff discards the adopted deposit and reviews the pushed tree', async () => {
-    const gitSpawnFn = gitSpawnStub({
-      branchShas: [PINNED_SHA, MOVED_SHA],
-      diffFor: DIFF_PER_HEAD,
-    });
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn,
-        readDepositFn: () =>
-          workerDeposit({ diffText: DIFF_PER_HEAD(`x...${PINNED_SHA}`) }),
-      }),
-    );
-    assert.equal(held.adopted, true);
-    const { args, postCalls } = afterPr({ held, gitSpawnFn, runCodeReviewFn });
-    await reviewAfterPrOpen(args);
-    assert.equal(runCodeReviewFn.calls.length, 1, 'serial review ran');
-    assert.equal(runCodeReviewFn.calls[0].headRef, MOVED_SHA);
+    assert.equal(h.calls.length, 0, 'no review computed');
     assert.deepEqual(
-      postCalls.map((p) => p.report),
-      [`report for ${MOVED_SHA}`],
-      'the deposit never posts',
+      h.order,
+      [`post worker report for ${PINNED_SHA}`],
+      'an adopted review is not rewritten',
     );
+    assert.equal(h.postCalls[0].commentTargetId, 123, 'posts to the PR');
+    assert.equal(outcome.halted, false);
+    assert.equal(outcome.postedCommentId, 9100);
+    assert.equal(outcome.crossRefPosted, true);
+    assert.equal(h.recorder.posted[0].ticketId, 5473, 'Story cross-reference');
+    assert.match(h.recorder.posted[0].payload.body, /issuecomment-9100/);
   });
 
-  // The digest drops linguist-generated sections, so a
-  // seat commit that only writes baselines keeps the deposit adoptable.
-  it('a commit touching only generated paths keeps the deposit; a reviewed path voids it', async () => {
+  it('survives a base merge that leaves the diff text unchanged', async () => {
+    // HEAD moved (the merge commit) but the three-dot diff text did not.
+    const h = afterPr({
+      gitSpawnFn: gitSpawnStub({ branchShas: [MOVED_SHA] }),
+      readDepositFn: () => workerDeposit(),
+    });
+    await h.run();
+    assert.equal(h.calls.length, 0);
+    assert.deepEqual(h.order, [`post worker report for ${PINNED_SHA}`]);
+  });
+
+  it('of another diff never posts: close reviews the pushed tree', async () => {
+    const h = afterPr({
+      gitSpawnFn: gitSpawnStub({
+        branchShas: [MOVED_SHA],
+        diffFor: DIFF_PER_HEAD,
+      }),
+      readDepositFn: () =>
+        workerDeposit({ diffText: DIFF_PER_HEAD(`x...${PINNED_SHA}`) }),
+    });
+    await h.run();
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.calls[0].headRef, MOVED_SHA);
+    assert.equal(h.order.at(-1), `post report for ${MOVED_SHA}`);
+  });
+
+  it('is not read when the diff is unreadable', async () => {
+    const reads = [];
+    const h = afterPr({
+      gitSpawnFn: gitSpawnStub({ diffFor: () => null }),
+      readDepositFn: () => {
+        reads.push(1);
+        return workerDeposit();
+      },
+    });
+    await h.run();
+    assert.deepEqual(reads, []);
+    assert.equal(h.calls.length, 1);
+  });
+
+  // The digest drops linguist-generated sections, so a seat commit that only
+  // writes baselines keeps the deposit adoptable.
+  it('outlives a commit of generated paths; a reviewed path voids it', async () => {
     const SRC = 'diff --git a/x.js b/x.js\n+const x = 1;\n';
     const SEAT =
       'diff --git a/baselines/crap.json b/baselines/crap.json\n+{"rows":1}\n';
@@ -545,82 +289,38 @@ describe('worker deposit adoption (Story #5480)', () => {
         .join(''),
       stderr: '',
     });
-    const closeWith = async (movedDiff) => {
+    const closeWith = async (diff) => {
       const stub = gitSpawnStub({
-        branchShas: [PINNED_SHA, MOVED_SHA],
-        diffFor: (range) => (range.endsWith(MOVED_SHA) ? movedDiff : SRC),
+        branchShas: [MOVED_SHA],
+        diffFor: () => diff,
       });
-      const gitSpawnFn = (cwd, ...args) =>
-        args[0] === 'check-attr' ? attr(args) : stub(cwd, ...args);
-      const runCodeReviewFn = reviewDouble();
-      const held = startHeldReview(
-        overlapArgs({
-          runCodeReviewFn,
-          gitSpawnFn,
-          readDepositFn: () => workerDeposit({ diffText: SRC.trimEnd() }),
-        }),
-      );
-      assert.equal(held.adopted, true);
-      const { args, postCalls } = afterPr({
-        held,
-        gitSpawnFn,
-        runCodeReviewFn,
+      const h = afterPr({
+        gitSpawnFn: (cwd, ...args) =>
+          args[0] === 'check-attr' ? attr(args) : stub(cwd, ...args),
+        readDepositFn: () => workerDeposit({ diffText: SRC.trimEnd() }),
       });
-      await reviewAfterPrOpen(args);
-      return { postCalls, runCodeReviewFn };
+      await h.run();
+      return h;
     };
-    const seated = await closeWith(`${SRC}${SEAT}`);
-    assert.equal(seated.postCalls.length, 1, 'the deposit posts');
-    assert.equal(seated.runCodeReviewFn.calls.length, 0);
+    assert.equal((await closeWith(`${SRC}${SEAT}`)).calls.length, 0);
     const edited = await closeWith(`${SRC}${SEAT}${SRC2}`);
-    assert.equal(edited.runCodeReviewFn.calls.length, 1, 'the deposit is void');
+    assert.equal(edited.calls.length, 1, 'the deposit is void');
     assert.equal(edited.postCalls[0].report, `report for ${MOVED_SHA}`);
   });
 
-  it('a CRITICAL in an adopted deposit still halts', async () => {
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn,
-        readDepositFn: () =>
-          workerDeposit({ severity: { ...CLEAN, critical: 1 } }),
-      }),
-    );
-    const { args } = afterPr({ held, gitSpawnFn, runCodeReviewFn });
-    const outcome = await reviewAfterPrOpen(args);
+  it('still halts on its CRITICAL', async () => {
+    const h = afterPr({
+      readDepositFn: () =>
+        workerDeposit({ severity: { ...CLEAN, critical: 1 } }),
+    });
+    const outcome = await h.run();
     assert.equal(outcome.halted, true);
     assert.equal(outcome.severity.critical, 1);
     assert.deepEqual(outcome.criticalByProvider, { 'code-review': 1 });
   });
 });
 
-describe('close deposits the reviews it computes (Story #5973)', () => {
-  const DIGEST = sha256(SAME_DIFF());
-  /** Post-PR args; `order` logs deposit writes and posts in sequence. */
-  function afterPr({ held, gitSpawnFn, runCodeReviewFn, writeDepositFn }) {
-    const order = [];
-    const lines = [];
-    const args = overlapArgs({
-      held,
-      prUrl: PR_URL,
-      prNumber: 123,
-      provider: recordingProvider().provider,
-      runCodeReviewFn,
-      gitSpawnFn,
-      writeDepositFn,
-      progress: (tag, msg) => lines.push(`${tag} ${msg}`),
-      setPhase: () => {},
-      pauseTimer: () => {},
-      recordDuration: () => {},
-      postReportFn: async (post) => {
-        order.push(`post ${post.report}`);
-        return { posted: true, postedCommentId: 9300 };
-      },
-    });
-    return { args, order, lines };
-  }
+describe('a review close computes', () => {
   /** Fails every `origin/<base>` lookup: the review base is unresolvable. */
   const noBase =
     (stub) =>
@@ -629,151 +329,97 @@ describe('close deposits the reviews it computes (Story #5973)', () => {
         ? { status: 1, stdout: '', stderr: '' }
         : stub(cwd, ...args);
 
-  it('deposits a computed held review, and a second start on the same diff adopts it', async () => {
-    const writeDepositFn = depositRecorder();
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(
-      overlapArgs({ runCodeReviewFn, gitSpawnFn, writeDepositFn }),
-    );
-    await held.settled;
-    const [deposit] = writeDepositFn.deposits;
-    assert.equal(writeDepositFn.deposits.length, 1);
-    assert.equal(deposit.diffDigest, DIGEST);
+  it('reviews the pushed SHA, not the ref, and deposits it before posting', async () => {
+    const h = afterPr();
+    await h.run();
+    const [opts] = h.calls;
+    assert.equal(opts.headRef, PINNED_SHA);
+    assert.equal(opts.baseRef, 'origin/main');
+    assert.equal(opts.deferPost, true, 'computes without posting');
+    const [deposit, post] = h.order;
     assert.equal(deposit.headSha, PINNED_SHA);
     assert.equal(deposit.baseRef, 'origin/main');
     assert.equal(deposit.storyId, 5473);
+    assert.equal(deposit.diffDigest, sha256(SAME_DIFF()));
+    assert.equal(post, `post report for ${PINNED_SHA}`);
 
-    const retryWrites = depositRecorder();
-    const retry = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn,
-        readDepositFn: () => deposit,
-        writeDepositFn: retryWrites,
-      }),
-    );
-    assert.equal(retry.adopted, true);
-    await retry.settled;
-    assert.equal(runCodeReviewFn.calls.length, 1, 'the retry computed nothing');
-    assert.deepEqual(
-      retryWrites.deposits,
-      [],
-      'an adopted review is not rewritten',
-    );
+    const retry = afterPr({ readDepositFn: () => deposit });
+    await retry.run();
+    assert.equal(retry.calls.length, 0, 'the retry computed nothing');
   });
 
-  it('a held review that settles after close discarded it is still deposited', async () => {
-    const writeDepositFn = depositRecorder();
-    const release = deferred();
-    const runCodeReviewFn = reviewDouble({ onCall: () => release.promise });
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn,
-        gitSpawnFn: gitSpawnStub(),
-        writeDepositFn,
-      }),
-    );
-    discardHeldReview(held, 'validation failed', () => {});
-    assert.equal(writeDepositFn.deposits.length, 0);
-    release.resolve();
-    await held.settled;
-    assert.equal(writeDepositFn.deposits.length, 1);
-    assert.equal(writeDepositFn.deposits[0].diffDigest, DIGEST);
-  });
-
-  it('the serial post-PR review reviews one SHA and deposits it before posting', async () => {
-    const gitSpawnFn = gitSpawnStub({
-      branchShas: [PINNED_SHA, MOVED_SHA],
-      diffFor: DIFF_PER_HEAD,
+  it('halts on a CRITICAL, which is deposited too', async () => {
+    const h = afterPr({
+      runCodeReviewFn: reviewDouble({ severity: { ...CLEAN, critical: 2 } }),
     });
-    const runCodeReviewFn = reviewDouble();
-    const held = startHeldReview(overlapArgs({ runCodeReviewFn, gitSpawnFn }));
-    await held.settled;
-    const { args, order } = afterPr({ held, gitSpawnFn, runCodeReviewFn });
-    args.writeDepositFn = (deposit) => order.push(deposit);
-    await reviewAfterPrOpen(args);
-    const [deposit, post] = order;
-    assert.equal(order.length, 2);
-    assert.equal(deposit.headSha, MOVED_SHA);
-    assert.equal(deposit.diffDigest, sha256(DIFF_PER_HEAD(`x...${MOVED_SHA}`)));
-    assert.equal(runCodeReviewFn.calls[1].headRef, MOVED_SHA);
-    assert.equal(post, `post report for ${MOVED_SHA}`);
+    const outcome = await h.run();
+    assert.equal(outcome.halted, true);
+    assert.equal(outcome.severity.critical, 2);
+    assert.equal(h.order[0].halted, true);
   });
 
-  it('a halted (CRITICAL) review is deposited', async () => {
-    const writeDepositFn = depositRecorder();
-    const held = startHeldReview(
-      overlapArgs({
-        runCodeReviewFn: reviewDouble({ severity: { ...CLEAN, critical: 1 } }),
-        gitSpawnFn: gitSpawnStub(),
-        writeDepositFn,
-      }),
-    );
-    await held.settled;
-    assert.equal(writeDepositFn.deposits[0].halted, true);
-    assert.equal(writeDepositFn.deposits[0].severity.critical, 1);
+  it('that throws posts nothing', async () => {
+    const h = afterPr({
+      runCodeReviewFn: async () => {
+        throw new Error('review provider down');
+      },
+    });
+    await assert.rejects(h.run(), /review provider down/);
+    assert.deepEqual(h.order, []);
   });
 
-  it('deposits nothing for a degraded result, an unreadable diff or an unresolvable base', async () => {
+  it('routes the post logger through close progress', async () => {
+    const h = afterPr({
+      postReportFn: async ({ logger }) => {
+        logger.info('posted ok');
+        logger.warn('upsert slow');
+        return { posted: false, postedCommentId: null };
+      },
+    });
+    const outcome = await h.run();
+    assert.equal(outcome.posted, false);
+    assert.ok(h.lines.includes('REVIEW posted ok'));
+    assert.ok(h.lines.includes('REVIEW ⚠️ upsert slow'));
+  });
+
+  it('is not deposited when degraded, over an unreadable diff or an unresolvable base', async () => {
     const degraded = async (opts) => ({
       ...(await reviewDouble()(opts)),
       degraded: true,
       degradations: [{ tool: 'code-review', gate: 'quota' }],
     });
-    const cases = [
-      { runCodeReviewFn: degraded, gitSpawnFn: gitSpawnStub() },
-      {
-        runCodeReviewFn: reviewDouble(),
-        gitSpawnFn: gitSpawnStub({ diffFor: () => null }),
-      },
-      { runCodeReviewFn: reviewDouble(), gitSpawnFn: noBase(gitSpawnStub()) },
-    ];
-    for (const c of cases) {
+    for (const overrides of [
+      { runCodeReviewFn: degraded },
+      { gitSpawnFn: gitSpawnStub({ diffFor: () => null }) },
+      { gitSpawnFn: noBase(gitSpawnStub()) },
+    ]) {
       const writeDepositFn = depositRecorder();
-      const held = startHeldReview(overlapArgs({ ...c, writeDepositFn }));
-      await held.settled;
-      const { args } = afterPr({ held: null, ...c, writeDepositFn });
-      await reviewAfterPrOpen(args);
+      await afterPr({ ...overrides, writeDepositFn }).run();
       assert.deepEqual(writeDepositFn.deposits, []);
     }
   });
 
-  it('deposits nothing when the PR number is unparseable', async () => {
-    const writeDepositFn = depositRecorder();
-    const runCodeReviewFn = reviewDouble();
-    const { args } = afterPr({
-      held: null,
-      gitSpawnFn: gitSpawnStub(),
-      runCodeReviewFn,
-      writeDepositFn,
-    });
-    args.prNumber = null;
-    const outcome = await reviewAfterPrOpen(args);
+  it('is skipped when the PR number is unparseable', async () => {
+    const h = afterPr({ prNumber: null });
+    const outcome = await h.run();
     assert.equal(outcome.skipped, true);
-    assert.equal(runCodeReviewFn.calls.length, 0);
-    assert.deepEqual(writeDepositFn.deposits, []);
+    assert.equal(h.calls.length, 0);
+    assert.deepEqual(h.order, []);
   });
 
-  it('a deposit write that throws is one REVIEW warning and leaves the outcome unchanged', async () => {
-    const gitSpawnFn = gitSpawnStub();
-    const runCodeReviewFn = reviewDouble();
-    const writeDepositFn = () => {
-      throw new Error('disk full');
-    };
-    const { args, lines } = afterPr({
-      held: null,
-      gitSpawnFn,
-      runCodeReviewFn,
-      writeDepositFn,
+  it('whose deposit cannot be written is one REVIEW warning, never a failure', async () => {
+    const h = afterPr({
+      writeDepositFn: () => {
+        throw new Error('disk full');
+      },
     });
-    const outcome = await reviewAfterPrOpen(args);
+    const outcome = await h.run();
     assert.equal(outcome.posted, true);
     assert.equal(outcome.halted, false);
-    const warnings = lines.filter((l) => /Could not deposit/.test(l));
-    assert.deepEqual(warnings, [
-      'REVIEW ⚠️ Could not deposit the Story-scope review: disk full',
-    ]);
+    assert.deepEqual(
+      h.lines.filter((l) => /Could not deposit/.test(l)),
+      ['REVIEW ⚠️ Could not deposit the Story-scope review: disk full'],
+    );
   });
 });
 
@@ -799,7 +445,7 @@ function fakeConfig() {
   };
 }
 
-function mockCollaborators(t, { gitSpawn, runCloseValidation }) {
+function mockCollaborators(t, gitSpawn = gitSpawnStub()) {
   t.mock.module(GIT_UTILS_URL, {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
@@ -818,15 +464,6 @@ function mockCollaborators(t, { gitSpawn, runCloseValidation }) {
         gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       }),
     },
-  });
-  t.mock.module(GATES_URL, {
-    namedExports: {
-      BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
-      buildDefaultGates: () => [{ name: 'lint' }],
-    },
-  });
-  t.mock.module(VALIDATION_RUNNER_URL, {
-    namedExports: { runCloseValidation },
   });
   t.mock.module(WORKTREE_MANAGER_URL, {
     namedExports: {
@@ -861,6 +498,7 @@ function closeArgs({ recorder, events, runCodeReview, ...rest }) {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     }),
     injectedRunCodeReview: runCodeReview,
+    injectedRunHandoff: fakeHandoff(),
     ...rest,
   };
 }
@@ -868,32 +506,15 @@ function closeArgs({ recorder, events, runCodeReview, ...rest }) {
 const prComments = (recorder) =>
   recorder.posted.filter((c) => c.ticketId === 123);
 
-describe('runSingleStoryClose — review overlaps close-validation', () => {
-  it('runs the review alongside the gates, then posts to the PR once it exists', async (t) => {
+describe('runSingleStoryClose — the review follows the open pull request', () => {
+  it('is computed once, after the PR exists, and timed as its own phase', async (t) => {
     if (skipWithoutModuleMocks(t)) return;
     const events = [];
-    // Each side waits for the other to start: this only completes when the
-    // review and the gates are genuinely in flight at the same time.
-    const reviewStarted = deferred();
-    const gatesStarted = deferred();
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub(),
-      runCloseValidation: async () => {
-        events.push('gates start');
-        gatesStarted.resolve();
-        await reviewStarted.promise;
-        await new Promise((r) => setTimeout(r, 150));
-        events.push('gates end');
-        return { ok: true, failed: [] };
-      },
-    });
+    mockCollaborators(t);
     const runCodeReview = reviewDouble({
       onCall: async () => {
-        events.push('review start');
-        reviewStarted.resolve();
-        await gatesStarted.promise;
+        events.push('review');
         await new Promise((r) => setTimeout(r, 250));
-        events.push('review end');
       },
     });
     const recorder = recordingProvider();
@@ -905,93 +526,55 @@ describe('runSingleStoryClose — review overlaps close-validation', () => {
     assert.equal(success, true);
     assert.equal(runCodeReview.calls.length, 1, 'one review, not two');
     assert.equal(runCodeReview.calls[0].headRef, PINNED_SHA);
-    assert.equal(runCodeReview.calls[0].deferPost, true);
-    assert.ok(
-      events.indexOf('review start') < events.indexOf('gates end'),
-      `review overlaps the gates: ${events.join(' → ')}`,
-    );
+    assert.ok(events.indexOf('gh create') < events.indexOf('review'));
+    assert.ok(events.indexOf('review') < events.indexOf('gh merge'));
     const [reviewComment] = prComments(recorder);
-    assert.ok(reviewComment, 'the held report posts to the PR');
     assert.match(reviewComment.payload.body, new RegExp(PINNED_SHA));
-    assert.ok(events.indexOf('gh create') < events.indexOf('gh merge'));
-    // The review's own wall time, which overlaps close-validation.
     const reviewSeconds = terminal.phaseDurations['code-review'];
-    assert.equal(typeof reviewSeconds, 'number');
     assert.ok(reviewSeconds >= 0.2, `review wall time ${reviewSeconds}s`);
-    assert.ok(terminal.phaseDurations['close-validation'] >= 0.1);
     const { validateTerminalEnvelope } = await import(
       '../.agents/scripts/lib/orchestration/story-deliver-terminal.js'
     );
     assert.equal(validateTerminalEnvelope(terminal).valid, true);
   });
 
-  it('a validation failure posts nothing and leaves no unhandled rejection', async (t) => {
+  it('a close whose handoff stopped, or waited in vain for the lock, reviews and posts nothing', async (t) => {
     if (skipWithoutModuleMocks(t)) return;
-    const unhandled = [];
-    const onUnhandled = (reason) => unhandled.push(reason);
-    process.on('unhandledRejection', onUnhandled);
-    t.after(() => process.off('unhandledRejection', onUnhandled));
-    const events = [];
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub(),
-      runCloseValidation: async () => ({
-        ok: false,
-        failed: [{ gate: { name: 'lint' }, status: 1 }],
-      }),
-    });
-    const reviewOutcome = deferred();
-    const runCodeReview = () => reviewOutcome.promise;
-    const recorder = recordingProvider();
+    mockCollaborators(t);
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=overlap-fail`);
-    await assert.rejects(
-      runSingleStoryClose(closeArgs({ recorder, events, runCodeReview })),
-      (err) =>
-        err.closeGate === 'lint' && err.closePhase === 'close-validation',
-    );
-    // The review fails only after close has already rejected; two
-    // macrotask turns let Node report any rejection nobody handled.
-    reviewOutcome.reject(new Error('review blew up after validation failed'));
-    await new Promise(setImmediate);
-    await new Promise(setImmediate);
-    assert.deepEqual(unhandled, []);
-    assert.equal(prComments(recorder).length, 0);
-    assert.equal(events.includes('gh create'), false, 'nothing was pushed');
-  });
-
-  it('a pending (lock-wait-expired) validation posts nothing', async (t) => {
-    if (skipWithoutModuleMocks(t)) return;
-    const events = [];
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub(),
-      runCloseValidation: async ({ lockEvents }) => {
-        lockEvents.emit({
-          kind: 'lock-wait',
-          waitedSeconds: 900,
-          expired: true,
-        });
-        return { ok: false, failed: [{ gate: { name: 'test' }, status: 75 }] };
-      },
-    });
-    const runCodeReview = reviewDouble();
-    const recorder = recordingProvider();
-    const { runSingleStoryClose } = await import(
-      `${SUT_URL}?t=overlap-pending`
-    );
-    const { terminal } = await runSingleStoryClose(
-      closeArgs({ recorder, events, runCodeReview }),
+    const closeWith = async (envelope) => {
+      const events = [];
+      const recorder = recordingProvider();
+      const runCodeReview = reviewDouble();
+      const settled = await runSingleStoryClose(
+        closeArgs({
+          recorder,
+          events,
+          runCodeReview,
+          injectedRunHandoff: fakeHandoff(envelope),
+        }),
+      ).catch((err) => err);
+      assert.equal(runCodeReview.calls.length, 0);
+      assert.equal(prComments(recorder).length, 0);
+      assert.equal(events.includes('gh create'), false, 'no pull request');
+      return settled;
+    };
+    const stopped = await closeWith(stoppedEnvelope({ name: 'preflight' }));
+    assert.equal(stopped.closePhase, 'close-validation');
+    const lockWait = { waitedSeconds: 900, expired: true };
+    const { terminal } = await closeWith(
+      stoppedEnvelope(
+        { name: 'credited-run' },
+        { cause: 'lock-wait-expired', lockWait },
+      ),
     );
     assert.equal(terminal.status, 'pending');
-    assert.equal(prComments(recorder).length, 0);
-    assert.equal(events.includes('gh create'), false);
   });
 
-  it('a held CRITICAL blocks the arm; the override arms and records the reason on Story and PR', async (t) => {
+  it('a CRITICAL blocks the arm; the override arms and records the reason on Story and PR', async (t) => {
     if (skipWithoutModuleMocks(t)) return;
     const critical = { ...CLEAN, critical: 1 };
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub(),
-      runCloseValidation: async () => ({ ok: true, failed: [] }),
-    });
+    mockCollaborators(t);
     const { runSingleStoryClose } = await import(
       `${SUT_URL}?t=overlap-critical`
     );
@@ -1033,40 +616,9 @@ describe('runSingleStoryClose — review overlaps close-validation', () => {
     assert.equal(terminal.gates.codeReview, 'overridden');
   });
 
-  it('a HEAD that moved before PR-open discards the held result and re-reviews the pushed tree', async (t) => {
-    if (skipWithoutModuleMocks(t)) return;
-    const events = [];
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub({
-        branchShas: [PINNED_SHA, MOVED_SHA],
-        diffFor: DIFF_PER_HEAD,
-      }),
-      runCloseValidation: async () => ({ ok: true, failed: [] }),
-    });
-    const runCodeReview = reviewDouble();
-    const recorder = recordingProvider();
-    const { runSingleStoryClose } = await import(`${SUT_URL}?t=overlap-stale`);
-    const { success } = await runSingleStoryClose(
-      closeArgs({ recorder, events, runCodeReview }),
-    );
-    assert.equal(success, true);
-    assert.equal(runCodeReview.calls.length, 2);
-    assert.equal(runCodeReview.calls[1].headRef, MOVED_SHA);
-    // Only the serial report (rendered for MOVED_SHA) reaches the PR.
-    const bodies = prComments(recorder).map((c) => c.payload.body);
-    assert.ok(bodies.some((b) => b.includes(MOVED_SHA)));
-    assert.equal(
-      bodies.some((b) => b.includes(PINNED_SHA)),
-      false,
-    );
-  });
-
   it('adopts a matching worker deposit: no review computed, the deposit posts, a CRITICAL blocks and the override records its reason', async (t) => {
     if (skipWithoutModuleMocks(t)) return;
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub(),
-      runCloseValidation: async () => ({ ok: true, failed: [] }),
-    });
+    mockCollaborators(t);
     const { runSingleStoryClose } = await import(
       `${SUT_URL}?t=overlap-deposit`
     );
@@ -1120,21 +672,24 @@ describe('runSingleStoryClose — review overlaps close-validation', () => {
     );
   });
 
-  it('--skip-validation keeps the serial review', async (t) => {
+  it('--skip-validation still reviews the pushed tree', async (t) => {
     if (skipWithoutModuleMocks(t)) return;
     const events = [];
-    mockCollaborators(t, {
-      gitSpawn: gitSpawnStub(),
-      runCloseValidation: async () => {
-        throw new Error('validation must not run');
-      },
-    });
+    mockCollaborators(t);
     const runCodeReview = reviewDouble();
     const recorder = recordingProvider();
+    const runHandoff = fakeHandoff();
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=overlap-skip`);
     await runSingleStoryClose(
-      closeArgs({ recorder, events, runCodeReview, skipValidation: true }),
+      closeArgs({
+        recorder,
+        events,
+        runCodeReview,
+        injectedRunHandoff: runHandoff,
+        skipValidation: true,
+      }),
     );
+    assert.deepEqual(runHandoff.calls, [], 'nothing is checked');
     assert.equal(runCodeReview.calls.length, 1);
     assert.equal(runCodeReview.calls[0].headRef, PINNED_SHA);
     assert.equal(prComments(recorder).length, 1, 'posted to the PR');

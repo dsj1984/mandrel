@@ -48,10 +48,10 @@ success output is a per-turn tax on the whole session — not a one-time cost.
   reserved for explicit opt-in flags (`--pretty`).
 - **Streamed child output counts too (Story #4736).** A script that pipes a
   child process's stdout/stderr through to the caller is emitting that output
-  as its own. `single-story-close.js` streamed every close-validation gate —
+  as its own. `single-story-close.js` once streamed every gate —
   the whole of `npm test` included — and blew the budget by ~25× on a *passing*
-  close. Capture it to an artifact instead
-  ([`single-story-close/gate-log.js`](../../.agents/scripts/lib/orchestration/single-story-close/gate-log.js)),
+  close. Capture it to an artifact instead (`runLogged` in
+  [`story-handoff/shared.js`](../../.agents/scripts/lib/orchestration/story-handoff/shared.js)),
   emit the digest, and **replay the tail inline on failure** — the bound is a
   success-path bound, and a red gate's evidence belongs in front of the caller.
 - **Escape hatch.** `MANDREL_RESULT_DETAIL=inline` restores inline full

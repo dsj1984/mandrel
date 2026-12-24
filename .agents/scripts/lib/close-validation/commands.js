@@ -1,4 +1,4 @@
-/** Close-validation `project.commands.*` spawns and formatter file policy. */
+/** The handoff gates' `project.commands.*` spawns and formatter file policy. */
 
 import { diffNameOnly } from '../changed-files.js';
 import {
@@ -32,17 +32,6 @@ function defaultArgv(key) {
   return resolveProjectCommand(null, key).argv;
 }
 
-/**
- * The close `test` gate's command. Like every `project.commands.*` key it is a
- * single argv — the schema rejects `;`, `&&`, pipes and substitution.
- *
- * @param {{ project?: { commands?: object } } | null | undefined} config
- * @returns {string}
- */
-export function resolveTestCommand(config) {
-  return resolveProjectCommand(config, 'test').raw;
-}
-
 /** The one identity every `test` credit hashes. @param {object|null|undefined} config */
 export function resolveTestGateArgv(config) {
   const { cmd, args } = resolveGateCommand(config, 'test');
@@ -56,20 +45,6 @@ export function resolveFormatWriteCommand(config) {
 /** Only the default biome check gets a changed-file scope. */
 export function isDefaultFormatCheck(formatCheckRaw) {
   return formatCheckRaw === COMMANDS_DEFAULTS.formatCheck;
-}
-
-/**
- * Story-diff scope for the format gate: run against `.` inside
- * `.worktrees/story-*`, a consumer's `.worktrees` ignore glob excludes everything.
- * Deleted paths are excluded: biome fails `fs/cantRead` on a file that is gone.
- *
- * @param {{ cwd: string, baseRef: string }} opts
- */
-export function listChangedFilesForFormatGate({ cwd, baseRef }) {
-  if (!cwd) throw new Error('listChangedFilesForFormatGate: cwd is required');
-  if (!baseRef)
-    throw new Error('listChangedFilesForFormatGate: baseRef is required');
-  return diffNameOnly({ baseRef, cwd, diffFilter: 'd' });
 }
 
 /**
@@ -88,7 +63,7 @@ const FORMATTER_ELIGIBLE_EXTENSIONS = new Set([
   'css',
 ]);
 
-export function isFormatterEligible(filePath) {
+function isFormatterEligible(filePath) {
   if (typeof filePath !== 'string') return false;
   const lastSlash = Math.max(
     filePath.lastIndexOf('/'),
@@ -99,4 +74,49 @@ export function isFormatterEligible(filePath) {
   if (dot <= 0) return false;
   const ext = base.slice(dot + 1).toLowerCase();
   return FORMATTER_ELIGIBLE_EXTENSIONS.has(ext);
+}
+
+/**
+ * The argv a gate runs: its own, or, for the default biome format check, the
+ * branch's changed files, which biome would not see from inside
+ * `.worktrees/story-*`. `skip` means there is nothing to spawn.
+ *
+ * @param {{ gate: import('./gates.js').Gate, spawnCwd: string, log: (m: string) => void }} args
+ * @returns {{ gate: object, cmd: string, args: string[], skip: boolean, tolerateNoFilesProcessed?: boolean }}
+ */
+export function applyChangedFileScope({ gate, spawnCwd, log }) {
+  const { cmd, args } = gate;
+  if (gate.skip) {
+    log(`⏭ ${gate.name} skipped (${gate.skip.reason})`);
+    return { gate, cmd, args, skip: true };
+  }
+  if (!gate.changedFileScope) return { gate, cmd, args, skip: false };
+  const { baseRef } = gate.changedFileScope;
+  // Not the deleted ones: biome fails `fs/cantRead` on a file that is gone.
+  const changed = diffNameOnly({ baseRef, cwd: spawnCwd, diffFilter: 'd' });
+  const files = changed.filter(isFormatterEligible);
+  if (files.length === 0) {
+    log(`⏭ ${gate.name} skipped (no formatter-eligible changed files)`);
+    return { gate, cmd, args, skip: true };
+  }
+  log(
+    `↳ ${gate.name} scoped to ${files.length} formatter-eligible changed file(s) from ${baseRef}...HEAD`,
+  );
+  const own = args.at(-1) === '.' ? args.slice(0, -1) : args;
+  // The extension filter cannot see biome's config ignores.
+  return {
+    gate,
+    cmd,
+    args: [...own, ...files],
+    skip: false,
+    tolerateNoFilesProcessed: true,
+  };
+}
+
+/** Biome exits 1 with this when every path handed to it is config-ignored. */
+export function isBiomeNoFilesProcessed(output) {
+  return (
+    typeof output === 'string' &&
+    output.includes('No files were processed in the specified paths')
+  );
 }

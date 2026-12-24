@@ -4,16 +4,20 @@
  * close phases that otherwise leave nothing on disk until the terminal
  * envelope. Shape: `.agents/schemas/story-progress.schema.json`.
  *
- * Advisory only — nothing in Mandrel decides on it. Every write is best
- * effort (an fs error is swallowed and logged at debug) and atomic (a
+ * `deliver-recover.js` reads it to tell a running handoff or close from a dead
+ * one ({@link readRun}); nothing else in Mandrel decides on it. Every write is
+ * best effort (an fs error is swallowed and logged at debug) and atomic (a
  * pid-scoped tmp sibling renamed over the target), so a poller never parses
  * half a file and an unwritable temp folder changes no delivery outcome.
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 
 import { storyProgressPath } from '../config/temp-paths.js';
+import { readJsonOrNull } from '../json-utils.js';
 import { Logger } from '../Logger.js';
+import { isHolderAlive } from '../single-story-sweep/sweep-lock.js';
 import { writeFileAtomic } from '../util/atomic-write.js';
 
 const STORY_PROGRESS_KIND = 'story-progress';
@@ -105,6 +109,8 @@ export function createStoryProgress({
         stageStartedAt,
         phaseStartedAt,
         prNumber: pr,
+        pid: process.pid,
+        host: os.hostname(),
         ...extra,
         updatedAt: now().toISOString(),
       },
@@ -128,4 +134,45 @@ export function createStoryProgress({
       return write();
     },
   };
+}
+
+/** With no process to ask, how recent a run's last sign of life must be. */
+const FRESH_MS = 120_000;
+
+/** Longer than any run, so a pid the system has since reused ends reading as one. */
+const LONGEST_RUN_MS = 6 * 3_600_000;
+
+function mtimeOf(file) {
+  try {
+    return fs.statSync(file).mtimeMs;
+  } catch {
+    return Number.NEGATIVE_INFINITY;
+  }
+}
+
+/**
+ * The Story's latest handoff or close run and whether it is still going. On
+ * the host that recorded it the process itself answers. Elsewhere the last
+ * sign of life does: the record moves only between steps, so a long step's
+ * evidence log counts too.
+ *
+ * @param {{ nowMs?: number, isAlive?: typeof isHolderAlive, host?: string }} [deps]
+ * @returns {{ stage: string, phase: string, ageMs: number, live: boolean }|null}
+ *   `null` when no run left a record.
+ */
+export function readRun(
+  storyId,
+  config,
+  { nowMs = Date.now(), isAlive = isHolderAlive, host = os.hostname() } = {},
+) {
+  const file = resolveProgressPath(storyId, config);
+  const record = file && readJsonOrNull(file);
+  if (!record) return null;
+  const { stage, phase, pid, evidencePath } = record;
+  const lastSign = Math.max(mtimeOf(file), mtimeOf(evidencePath));
+  const ageMs = Math.max(0, nowMs - lastSign);
+  const alive = record.host === host ? isAlive(pid) : null;
+  const live =
+    alive === null ? ageMs <= FRESH_MS : alive && ageMs <= LONGEST_RUN_MS;
+  return { stage, phase, ageMs, live };
 }

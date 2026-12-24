@@ -1,7 +1,6 @@
 import { Logger } from '../../../Logger.js';
-import { discardHeldReview, startHeldReview } from '../review-overlap.js';
 import { runBaseSyncPhase } from './base-sync.js';
-import { runCloseValidationPhase } from './close-validation.js';
+import { runBranchCheckPhase } from './branch-check.js';
 import { runWrongTreeGuardPhase } from './wrong-tree-guard.js';
 
 const progress = Logger.createProgress('single-story-close', { stderr: true });
@@ -27,20 +26,20 @@ async function runSyncStep(ctx, deps) {
   });
 }
 
+const SKIPPED = Object.freeze({
+  gates: null,
+  lockWait: null,
+  suiteTimings: null,
+  pending: false,
+  coverageDeferred: null,
+});
+
 /**
- * wrong-tree guard → base-sync → close-validation. Validation runs last so
- * the validated tree is the pushed tree (base-sync's merge commit included),
- * and a cheap conflict is found before the expensive gates.
+ * wrong-tree guard → base-sync → branch check. The check comes last, so the
+ * tree it vouches for is the pushed tree, base-sync's merge commit included.
  *
- * @returns {Promise<{
- *   validationGates: Record<string, string>|null,
- *   lockWait: { waitedSeconds: number, expired: boolean }|null,
- *   suiteTimings: object|null,
- *   pending: boolean,
- *   coverageDeferred?: string|null,
- *   revalidation?: object,
- * }>} `validationGates` is null when skipped; `pending` means a full-suite
- *   lock wait expired and the gates deferred.
+ * @returns {Promise<import('./branch-check.js').BranchCheck>} `gates` is null
+ *   when validation was skipped or `pending` on a full-suite lock wait.
  */
 export async function runPrePushPhases(ctx, deps) {
   const { options, worktreePath, baseBranch, storyBranch, storyId, setPhase } =
@@ -56,66 +55,28 @@ export async function runPrePushPhases(ctx, deps) {
     progress,
     gitSpawn: deps.gitSpawn,
   });
-  // biome-ignore lint/suspicious/noAssignInExpressions: the runner's envelope reads ctx.baseSync
-  const baseSync = (ctx.baseSync = await runSyncStep(ctx, deps));
+  ctx.baseSync = await runSyncStep(ctx, deps);
   if (options.skipValidation) {
     progress('VALIDATE', '⏭ Skipped (--skip-validation).');
-    return {
-      validationGates: null,
-      lockWait: null,
-      suiteTimings: null,
-      pending: false,
-    };
+    return SKIPPED;
   }
   setPhase('close-validation');
-  // The tree is final once the base is merged: no gate changes the branch.
-  ctx.heldReview = startHeldReview({
-    cwd,
+  const workCwd = worktreePath ?? cwd;
+  const checked = await runBranchCheckPhase({
+    cwd: workCwd,
     storyId,
     storyBranch,
     baseBranch,
+    config: deps.resolveWorktreeConfig(workCwd),
+    baseSync: ctx.baseSync,
+    gh: deps.gh,
+    gitSpawn: deps.git.gitSpawn,
     provider: deps.provider,
-    runCodeReviewFn: deps.runCodeReview,
-    gitSpawnFn: deps.git.gitSpawn,
+    runHandoff: deps.runHandoff,
+    reviewOverridden: Boolean(options.overrideReviewBlock),
+    onRevalidation: ctx.setRevalidation,
     progress,
-    config: deps.config,
   });
-  let validation;
-  try {
-    validation = await runCloseValidationPhase({
-      cwd,
-      worktreePath,
-      config: deps.config,
-      baseBranch,
-      storyId,
-      baseSync,
-      gh: deps.gh,
-      gitSpawn: deps.git.gitSpawn,
-      onRevalidation: ctx.setRevalidation,
-      progress,
-      runCloseValidation: deps.runCloseValidation,
-      buildDefaultGates: deps.buildDefaultGates,
-    });
-  } catch (err) {
-    discardHeldReview(ctx.heldReview, 'validation failed', progress);
-    // The gate that died is all this run observed; the envelope claims no more.
-    if (typeof err?.closeGate === 'string') {
-      ctx.setObservedGates({ [err.closeGate]: 'failed' });
-    }
-    throw err;
-  }
-  ctx.setObservedGates(validation?.gates ?? null);
-  return validatedResult(validation);
-}
-
-function validatedResult(validation) {
-  return {
-    validationGates: validation?.gates ?? null,
-    lockWait: validation?.lockWait ?? null,
-    suiteTimings: validation?.suiteTimings ?? null,
-    pending: validation?.pending === true,
-    coverageDeferred: validation?.coverageDeferred ?? null,
-    // Undefined, not null, so the envelope omits it when no base was merged.
-    revalidation: validation?.revalidation ?? undefined,
-  };
+  ctx.setObservedGates(checked.gates);
+  return checked;
 }

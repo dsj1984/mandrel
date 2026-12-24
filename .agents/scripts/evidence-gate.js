@@ -2,9 +2,9 @@
 
 /**
  * Runs one gate, skipping it when evidence shows the same gate already
- * passed for the current HEAD and tree, and recording a pass for the next
- * caller. `--standalone` is required: it keys evidence by Story id, the same
- * keyspace close consults, so worker-side verify[] runs credit the close.
+ * passed over the committed content, and recording a pass for the next
+ * caller. `--standalone` is required: it keys evidence by Story id, the one
+ * keyspace the handoff and a project's push hook share.
  * `--gate test` is admitted through the full-suite lock.
  */
 
@@ -31,11 +31,12 @@ import {
   runSupervisedSuite,
 } from './lib/supervised-suite.js';
 import {
+  contentDigests,
+  digestFor,
   dirtyTreeReason,
   hashCommandConfig,
   recordPass,
   shouldSkip,
-  treeFingerprint,
 } from './lib/validation-evidence.js';
 
 const FULL_SUITE_GATE = 'test';
@@ -100,34 +101,21 @@ function plainRun(cmd, args, cwd) {
   return { cmd, cmdArgs: args, configHash, note: {} };
 }
 
-function resolveHeadShaDefault(cwd, gitSpawnFn) {
-  const res = gitSpawnFn(cwd, 'rev-parse', 'HEAD');
-  if (res.status !== 0) return null;
-  const sha = (res.stdout || '').trim();
-  return sha.length > 0 ? sha : null;
-}
-
 /**
- * Read from the spawn cwd so the keys describe the tree the gate saw. The
- * tree fingerprint keeps credit across close's base-sync fast-forward, which
- * moves HEAD between deposit and spend.
- * @param {{ spawnCwd: string, gitSpawnFn: Function, useEvidence: boolean }} args
- * @returns {{ headSha: string|null, inputFingerprint: string|null }}
+ * The digest of what `gate` reads in the spawn cwd's HEAD, or `null` when
+ * evidence is off, the tree differs from HEAD or HEAD cannot be read.
+ *
+ * @param {{ gate: string, spawnCwd: string, gitSpawnFn: Function, useEvidence: boolean, logger: object }} args
+ * @returns {string|null}
  */
-function resolveEvidenceKeys({ spawnCwd, gitSpawnFn, useEvidence }) {
-  if (!useEvidence) return { headSha: null, inputFingerprint: null };
-  return {
-    headSha: resolveHeadShaDefault(spawnCwd, gitSpawnFn),
-    inputFingerprint: treeFingerprint(spawnCwd, gitSpawnFn),
-  };
-}
-
-function evidenceUsable({ gate, headSha, spawnCwd, gitSpawnFn, logger }) {
-  if (!headSha) return false;
+function creditDigest({ gate, spawnCwd, gitSpawnFn, useEvidence, logger }) {
+  if (!useEvidence) return null;
+  const digest = digestFor(gate, contentDigests(spawnCwd, gitSpawnFn));
+  if (!digest) return null;
   const reason = dirtyTreeReason(spawnCwd, gitSpawnFn);
-  if (!reason) return true;
+  if (!reason) return digest;
   logger.info(`[evidence-gate] ⚠ ${gate} evidence bypassed (${reason})`);
-  return false;
+  return null;
 }
 
 /**
@@ -137,7 +125,7 @@ function evidenceUsable({ gate, headSha, spawnCwd, gitSpawnFn, logger }) {
  * @param {string}   params.gate
  * @param {boolean}  params.useEvidence
  * @param {string}   params.cwd          — evidence cwd (locates the temp tree)
- * @param {string|null} [params.worktreePath] — spawn cwd and HEAD source
+ * @param {string|null} [params.worktreePath] — spawn cwd and content source
  * @param {string[]} params.runnerArgs
  * @param {string|null} [params.changedSince] — skip-branch scoped `test` deposit
  * @param {object}   [deps]
@@ -184,30 +172,23 @@ export async function runEvidenceGate(params, deps = {}) {
     spawnCwd,
     loadConfigFn,
   );
-  const { headSha, inputFingerprint } = resolveEvidenceKeys({
+  const digest = creditDigest({
+    gate,
     spawnCwd,
     gitSpawnFn,
     useEvidence,
+    logger,
   });
-  const credited =
-    useEvidence &&
-    evidenceUsable({ gate, headSha, spawnCwd, gitSpawnFn, logger });
 
-  if (credited) {
+  if (digest) {
     const verdict = shouldSkipFn(
-      {
-        storyId: scopeId,
-        gateName: gate,
-        currentSha: headSha,
-        configHash,
-        inputFingerprint,
-      },
+      { storyId: scopeId, gateName: gate, digest, configHash },
       evidenceStoreOpts,
     );
     if (verdict.skip) {
       const ts = verdict.record?.timestamp ?? 'n/a';
       logger.info(
-        `[evidence-gate] ⏭ ${gate} skipped (${verdict.reason}: SHA=${headSha.slice(0, 7)}, recorded ${ts})`,
+        `[evidence-gate] ⏭ ${gate} skipped (${verdict.reason}, recorded ${ts})`,
       );
       return { status: 0, skipped: true };
     }
@@ -234,17 +215,16 @@ export async function runEvidenceGate(params, deps = {}) {
   }
 
   logger.info(`[evidence-gate] ✓ ${gate} passed`);
-  if (credited) {
+  if (digest) {
     try {
       recordPassFn(
         {
           storyId: scopeId,
           gateName: gate,
-          sha: headSha,
+          digest,
           configHash,
           exitCode: 0,
           durationMs: Date.now() - startedAt,
-          inputFingerprint,
           ...note,
         },
         evidenceStoreOpts,
@@ -381,7 +361,7 @@ runAsCli(import.meta.url, main, {
     invocation:
       'node .agents/scripts/evidence-gate.js --scope-id <id> --gate <name> [--standalone] [--no-evidence] [--cwd <path>] [--worktree <path>] [--changed-since <sha>] -- <cmd> [args...]',
     summary:
-      'Run one named gate, reusing a prior evidence stamp for the same HEAD instead of re-running it.',
+      'Run one named gate, reusing a prior pass over the same content instead of re-running it.',
     flags: [
       ['--scope-id <id>', 'Story id the evidence is scoped to (required).'],
       ['--gate <name>', 'Gate to run (e.g. lint, typecheck) (required).'],

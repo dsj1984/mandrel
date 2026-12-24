@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { runLockedSuite } from '../../.agents/scripts/evidence-gate.js';
-import { defaultGateRunner } from '../../.agents/scripts/lib/close-validation/process.js';
+import { createLockEventChannel } from '../../.agents/scripts/lib/close-lock-events.js';
 import {
   ADMISSION_REFUSED_EXIT_CODE,
   FULL_SUITE_LOCK_ENV,
@@ -11,7 +11,6 @@ import {
   isFullSuiteLockEnabled,
   LOCK_WAIT_EXPIRED_EXIT_CODE,
   lockedCapture,
-  resolveFullSuiteLockBudget,
   resolveFullSuiteLockPath,
   SUITE_RESERVATION_ENV,
   withFullSuiteLockAsync,
@@ -664,18 +663,15 @@ describe('full-suite lock (Story #5173)', () => {
     }
 
     it('resolves max(300s, kill bound), with a stale threshold no budget moves', () => {
-      assert.deepEqual(resolveFullSuiteLockBudget(600_000), {
-        waitMs: 600_000,
-        staleMs: FULL_SUITE_STALE_MS,
-      });
-      assert.deepEqual(resolveFullSuiteLockBudget(200_000), {
-        waitMs: 300_000,
-        staleMs: FULL_SUITE_STALE_MS,
-      });
-      assert.deepEqual(resolveFullSuiteLockBudget(undefined), {
-        waitMs: 300_000,
-        staleMs: FULL_SUITE_STALE_MS,
-      });
+      for (const [timeoutMs, waitMs] of [
+        [600_000, 600_000],
+        [200_000, 300_000],
+      ]) {
+        const quality = { gates: { coverage: { timeoutMs } } };
+        const policy = fullSuiteLockPolicy({ delivery: { quality } }, {});
+        assert.equal(policy.waitMs, waitMs);
+        assert.equal(policy.staleMs, FULL_SUITE_STALE_MS);
+      }
     });
 
     it('AC-1/AC-2: the capture waits 600s and spawns behind a holder released at 450s', async () => {
@@ -704,30 +700,43 @@ describe('full-suite lock (Story #5173)', () => {
       assert.deepEqual(outcomes, [{ waitedSeconds: 450, expired: false }]);
     });
 
-    it('AC-1/AC-2: the close test gate waits its 600s kill bound and spawns at 450s', async () => {
-      const holder = acquireSweepLock({ lockPath, timeoutMs: 600_000 });
+    /** The `test` gate's own suite run, over a real child and this lock. */
+    async function runTestGate(timeoutMs, seams) {
       const lines = [];
-      const events = [];
-      const result = await defaultGateRunner(node, ['-e', 'process.exit(0)'], {
-        cwd: dir,
-        gateName: 'test',
-        log: (m) => lines.push(m),
-        onLockEvent: (e) => events.push(e),
-        fullSuiteLock: true,
-        timeoutMs: 600_000,
-        lockOptions: { lockPath, ...releasingAt(450_000, holder) },
-      });
-      holder.release();
-      assert.deepEqual(result, { status: 0 });
-      assert.deepEqual(
-        events.map((e) => e.kind),
-        ['lock-wait', 'suite-timings'],
+      const channel = createLockEventChannel({ dir });
+      const status = await runLockedSuite(
+        {
+          cmd: node,
+          args: ['-e', '0'],
+          cwd: dir,
+          log: (m) => lines.push(m),
+        },
+        {
+          config: {
+            delivery: { quality: { gates: { coverage: { timeoutMs } } } },
+          },
+          env: { ...channel.env },
+          lockOptions: { lockPath, ...seams },
+        },
       );
+      const events = channel.drain().filter((e) => e.kind !== 'lock-progress');
+      return { status, lines, events };
+    }
+
+    it('AC-1/AC-2: the test gate waits its 600s kill bound and spawns at 450s', async () => {
+      const holder = acquireSweepLock({ lockPath, timeoutMs: 600_000 });
+      const { status, lines, events } = await runTestGate(
+        600_000,
+        releasingAt(450_000, holder),
+      );
+      holder.release();
+      assert.equal(status, 0);
       assert.deepEqual(events[0], {
         kind: 'lock-wait',
         waitedSeconds: 450,
         expired: false,
       });
+      assert.equal(events[1].kind, 'suite-timings');
       assert.equal(events[1].lockWaitMs, 450_000);
       assert.ok(lines.some((l) => /waiting up to 600s/.test(l)));
       assert.ok(
@@ -739,19 +748,9 @@ describe('full-suite lock (Story #5173)', () => {
 
     it('AC-1/AC-4: a kill bound below 300s keeps the 300s floor, and expiry still defers with 75', async () => {
       const holder = acquireSweepLock({ lockPath, timeoutMs: 600_000 });
-      const lines = [];
-      const events = [];
-      const result = await defaultGateRunner(node, ['-e', 'process.exit(0)'], {
-        cwd: dir,
-        gateName: 'test',
-        log: (m) => lines.push(m),
-        onLockEvent: (e) => events.push(e),
-        fullSuiteLock: true,
-        timeoutMs: 200_000,
-        lockOptions: { lockPath, ...fakeClock() },
-      });
+      const { status, lines, events } = await runTestGate(200_000, fakeClock());
       holder.release();
-      assert.deepEqual(result, { status: LOCK_WAIT_EXPIRED_EXIT_CODE });
+      assert.equal(status, LOCK_WAIT_EXPIRED_EXIT_CODE);
       assert.ok(lines.some((l) => /waiting up to 300s/.test(l)));
       assert.equal(events.length, 1, 'no suite ran, so no timings');
       const [outcome] = events;
@@ -761,7 +760,7 @@ describe('full-suite lock (Story #5173)', () => {
     });
 
     it('AC-3: a live heartbeating holder is never read stale across a 600s wait', async () => {
-      const { staleMs } = resolveFullSuiteLockBudget(600_000);
+      const staleMs = FULL_SUITE_STALE_MS;
       const beatMs = staleMs / 3;
       const holder = acquireSweepLock({
         lockPath,
@@ -887,31 +886,30 @@ describe('full-suite lock (Story #5173)', () => {
     });
   });
 
-  // The close chain's other end of this contract: the standalone `test` gate
-  // is the one gate that spawns a whole suite, and `gates.js` flags it so the
-  // runner serializes it. What matters here is that the flag routes through
-  // the lock WITHOUT changing the gate's observable result — a lock defect
-  // must never turn a green gate red.
-  describe('defaultGateRunner honours the fullSuiteLock flag', () => {
-    const node = process.execPath;
-
-    it('runs the child and reports its status with the flag set', async () => {
-      const result = await defaultGateRunner(node, ['-e', 'process.exit(0)'], {
+  // The handoff's other end of this contract: `evidence-gate.js --gate test`
+  // spawns a whole suite behind the lock, and a lock defect must never turn a
+  // green suite red.
+  describe('the locked `test` gate keeps the suite result', () => {
+    const suite = (code, lines = []) => [
+      {
+        cmd: process.execPath,
+        args: ['-e', `process.exit(${code})`],
         cwd: dir,
-        gateName: 'test',
-        log: () => {},
-        fullSuiteLock: true,
-      });
-      assert.deepEqual(result, { status: 0 });
+        log: (m) => lines.push(m),
+      },
+      { config: {}, env: {}, lockOptions: { lockPath } },
+    ];
+
+    it('runs the child and reports its status', async () => {
+      assert.equal(await runLockedSuite(...suite(0)), 0);
+      assert.equal(await runLockedSuite(...suite(3)), 3);
     });
 
     it('reports an oversized declared workload as exit 78 without spawning', async () => {
       const lines = [];
-      const result = await defaultGateRunner(node, ['-e', 'process.exit(0)'], {
-        cwd: dir,
-        gateName: 'test',
-        log: (m) => lines.push(m),
-        fullSuiteLock: true,
+      const [run, seams] = suite(0, lines);
+      const status = await runLockedSuite(run, {
+        ...seams,
         lockOptions: {
           lockPath,
           workload: {
@@ -922,31 +920,11 @@ describe('full-suite lock (Story #5173)', () => {
           },
         },
       });
-      assert.deepEqual(result, { status: ADMISSION_REFUSED_EXIT_CODE });
+      assert.equal(status, ADMISSION_REFUSED_EXIT_CODE);
       assert.match(
         lines.join('\n'),
         /weight 9, above delivery\.execution\.capacity 4/,
       );
-    });
-
-    it('propagates a non-zero child exit with the flag set', async () => {
-      const result = await defaultGateRunner(node, ['-e', 'process.exit(3)'], {
-        cwd: dir,
-        gateName: 'test',
-        log: () => {},
-        fullSuiteLock: true,
-      });
-      assert.deepEqual(result, { status: 3 });
-    });
-
-    it('takes the unwrapped path when the flag is absent', async () => {
-      const result = await defaultGateRunner(node, ['-e', 'process.exit(0)'], {
-        cwd: dir,
-        gateName: 'lint',
-        log: () => {},
-      });
-      assert.deepEqual(result, { status: 0 });
-      assert.equal(fs.existsSync(lockPath), false);
     });
   });
 
@@ -1380,26 +1358,6 @@ describe('suite reservation marker (Story #5929)', () => {
       },
     );
     assert.equal(suiteEnv[SUITE_RESERVATION_ENV], lockPath);
-
-    // The child prints the value: on Windows the gate spawns through cmd,
-    // which mangles a quoted path inlined into an `-e` script.
-    const gateLines = [];
-    const result = await defaultGateRunner(
-      process.execPath,
-      ['-e', `console.log(process.env.${SUITE_RESERVATION_ENV})`],
-      {
-        cwd: dir,
-        gateName: 'test',
-        log: (m) => gateLines.push(m),
-        fullSuiteLock: true,
-        lockOptions: { lockPath },
-      },
-    );
-    assert.deepEqual(result, { status: 0 });
-    assert.ok(
-      gateLines.includes(`[test] ${lockPath}`),
-      `the gate child printed ${JSON.stringify(gateLines)}`,
-    );
   });
 
   it('a nested call under a live marker spawns without a second reservation', async () => {

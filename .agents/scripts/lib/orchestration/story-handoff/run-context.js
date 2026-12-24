@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnStreamAsync } from '../../child-exec.js';
+import { resolveCreditedDepositor } from '../../close-validation/gates.js';
 import {
   orchestrationLogDir,
   storyReviewDepositPath,
@@ -10,7 +11,12 @@ import {
 import { getStoryBranch, gitSpawn } from '../../git-utils.js';
 import { readPackageScripts } from '../../npm-scripts.js';
 import { PROJECT_ROOT } from '../../project-root.js';
-import { handoffStatePath } from '../handoff-state.js';
+import {
+  handoffStatePath,
+  qualitySettings,
+  readHandoffRecord,
+} from '../handoff-state.js';
+import { resolveRunScopedConfig } from '../run-scoped-config.js';
 import { readStoryContract } from '../story-contract.js';
 import { createStoryProgress } from '../story-progress.js';
 import {
@@ -18,33 +24,47 @@ import {
   transitionTicketState,
   upsertStructuredComment,
 } from '../ticketing.js';
-import { selectCreditedDepositor } from './credited-run.js';
-import { reviewFirstFor } from './review-first.js';
-import { headSha } from './shared.js';
+import { moveHead } from './results.js';
 
 /**
- * The previous run's state and envelope; `{ state: {} }` when absent or
- * corrupt, and a corrupt file is reported.
+ * What an earlier run left: its `results` (see `results.js`), the HEADs it
+ * acknowledged a CRAP rise or a timeout at, and the answered app check.
  *
- * @param {(tag: string, msg: string) => void} progress
- * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, verifyHead?: string, verifyCommands?: string[], preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, bankHead?: string, postCaptureHead?: string } }}
+ * @returns {{ envelope?: object, state: { results: Record<string, { digest: string, command: string }>, baseMergeSettled?: boolean, crapFloorHead?: string, timeoutHead?: string, appCheck?: object } }}
  */
-function readState(statePath, progress) {
-  let raw;
+function readPrior(statePath, progress) {
+  const { state, envelope } = readHandoffRecord(statePath, {
+    onCorrupt: (err) =>
+      progress(
+        'STATE',
+        `⚠️ ignoring corrupt ${statePath} (${err.message}) — every step re-runs`,
+      ),
+  });
+  return { envelope, state: { results: {}, ...state } };
+}
+
+/**
+ * The base branch the Story was seeded from, as close resolves it. A config
+ * that now names another one is `baseConflict`: the run refuses before it
+ * merges or scores anything.
+ *
+ * @returns {Promise<{ baseBranch: string, baseConflict?: string }>}
+ */
+export async function resolveSeededBase(
+  { storyId, config },
+  { io, readPinFn },
+) {
   try {
-    raw = fs.readFileSync(statePath, 'utf8');
-  } catch {
-    return { state: {} };
-  }
-  try {
-    const parsed = JSON.parse(raw);
-    return { state: parsed?.state ?? {}, envelope: parsed?.envelope };
+    const { values } = await resolveRunScopedConfig({
+      storyId,
+      config,
+      readPinFn,
+      progress: io.progress,
+    });
+    return values;
   } catch (err) {
-    progress(
-      'STATE',
-      `⚠️ ignoring corrupt ${statePath} (${err.message}) — every step re-runs`,
-    );
-    return { state: {} };
+    const baseBranch = config?.project?.baseBranch ?? 'main';
+    return { baseBranch, baseConflict: err.message };
   }
 }
 
@@ -144,11 +164,15 @@ function evidenceWriters(logDir, storyId) {
 /**
  * The shared run context: the Story's identity, the shared I/O, the prior
  * run's state and the fields the stages settle as they run.
+ *
+ * @param {{ storyId: number, cwd: string, config: object, reportAll: boolean,
+ *   baseBranch: string, baseConflict?: string, baseSync?: { baselineRef?: string }|null,
+ *   reviewOverridden?: boolean }} input
  */
 export function createContext(input, io, deps) {
-  const { storyId, cwd, config, reportAll } = input;
+  const { storyId, cwd, config, reportAll, baseBranch } = input;
   fs.mkdirSync(io.logDir, { recursive: true });
-  const prior = readState(handoffStatePath(io.logDir, storyId), io.progress);
+  const prior = readPrior(handoffStatePath(io.logDir, storyId), io.progress);
   const storyProgress = createStoryProgress({
     storyId,
     stage: 'handoff',
@@ -159,7 +183,11 @@ export function createContext(input, io, deps) {
     cwd,
     config,
     branch: getStoryBranch(storyId),
-    baseBranch: config?.project?.baseBranch ?? 'main',
+    baseBranch,
+    baseConflict: input.baseConflict,
+    /** Set when close already synced the base, with the ref to score against. */
+    baseSync: input.baseSync,
+    baselineRef: input.baseSync?.baselineRef,
     git: io.git,
     runCommand: io.runCommand,
     progress: io.progress,
@@ -170,7 +198,9 @@ export function createContext(input, io, deps) {
     state: prior.state,
     /** This run's settled ratchet runs, by ratchet key. */
     ratchetRuns: {},
-    reviewFirst: reviewFirstFor(prior, reportAll),
+    settings: qualitySettings(config),
+    reviewRetry: !reportAll && prior.envelope?.cause === 'review-critical',
+    reviewOverridden: input.reviewOverridden === true,
     reviewRound: null,
     review: null,
     reviewPending: null,
@@ -193,14 +223,15 @@ export function createContext(input, io, deps) {
     },
     ...evidenceWriters(io.logDir, storyId),
   };
-  const plan = selectCreditedDepositor({
+  const plan = resolveCreditedDepositor({
     config,
+    baseBranch,
     scripts: ctx.scripts,
     cwd,
     getChangedFilesImpl: deps.getChangedFilesFn,
   });
   ctx.depositor = plan.depositor;
   ctx.skipBranch = plan.skipBranch;
-  ctx.head = headSha(ctx);
+  moveHead(ctx);
   return ctx;
 }

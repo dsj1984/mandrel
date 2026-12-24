@@ -4,22 +4,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_GATES } from '../.agents/scripts/lib/close-validation/gates.js';
+import { buildDefaultGates } from '../.agents/scripts/lib/close-validation/gates.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 
-test('Site 1 — close-validation DEFAULT_GATES routes CRAP enforcement through the unified check-baselines gate (Story #2210)', () => {
-  const baselinesGate = DEFAULT_GATES.find((g) => g.name === 'check-baselines');
+test('Site 1 — the default gate list routes CRAP enforcement through the unified check-baselines gate (Story #2210)', () => {
+  const gates = buildDefaultGates();
+  const baselinesGate = gates.find((g) => g.name === 'check-baselines');
   assert.ok(
     baselinesGate,
-    'unified `check-baselines` gate must be present in DEFAULT_GATES',
+    'unified `check-baselines` gate must be present by default',
   );
-  const crapGate = DEFAULT_GATES.find((g) => g.name === 'check-crap');
+  const crapGate = gates.find((g) => g.name === 'check-crap');
   assert.ok(
     !crapGate,
-    'retired per-kind `check-crap` gate must not be registered in DEFAULT_GATES',
+    'retired per-kind `check-crap` gate must not be registered by default',
   );
 });
 

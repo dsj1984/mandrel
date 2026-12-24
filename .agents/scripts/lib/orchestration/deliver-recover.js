@@ -1,16 +1,13 @@
 /**
  * deliver-recover.js — probe a stranded Story and name its ONE next command.
- * Read-only: probes, a decision table over label × PR × branch × worktree ×
- * close artifacts, and one command plus its evidence — never a menu. The
+ * Read-only: probes, a decision table over running handoff or close × label ×
+ * PR × branch × worktree × close envelope, and one command plus its evidence — never a menu. The
  * command vocabulary is `story-deliver-terminal.js#NEXT_COMMANDS`.
  */
 
 import nodeFs from 'node:fs';
 
-import {
-  closeGateLogPath,
-  storyTerminalEnvelopePath,
-} from '../config/temp-paths.js';
+import { storyTerminalEnvelopePath } from '../config/temp-paths.js';
 import { gh as defaultGh } from '../gh-exec.js';
 import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import {
@@ -38,13 +35,8 @@ import {
 } from './single-story-close/phases/auto-merge.js';
 import { NEXT_COMMANDS } from './story-deliver-terminal.js';
 import { resolveStoryHeadPr } from './story-head-pr.js';
+import { readRun } from './story-progress.js';
 import { STATE_LABELS } from './ticketing.js';
-
-/**
- * Gate-log freshness window for a close to count as live. Generous because
- * gate output is bursty; erring toward "live" only costs a re-probe.
- */
-const CLOSE_IN_FLIGHT_WINDOW_MS = 120_000;
 
 export async function probeTicket({ provider, storyId }) {
   try {
@@ -211,93 +203,27 @@ export async function probePr({
 }
 
 /**
- * Probe the close's persisted terminal envelope and gate log — the only
- * evidence separating a dead implementation from a close mid-gate-chain
- * (both read `executing` with no PR). Never throws; absent reads are `null`.
+ * What the Story's handoff and close left on disk: the latest run, and the
+ * last close's terminal envelope. Both are `null` when unread; never throws.
  *
- * @param {{
- *   storyId: number,
- *   config?: object,
- *   fsImpl?: typeof nodeFs,
- *   nowMs?: number,
- *   windowMs?: number,
- * }} args
- * @returns {{
- *   envelope: object|null,
- *   envelopePath: string|null,
- *   envelopeMtimeMs: number|null,
- *   gateLogPath: string|null,
- *   gateLogAgeMs: number|null,
- *   gateLogMtimeMs: number|null,
- *   gateLogFresh: boolean,
- * }}
+ * @param {{ storyId: number, config?: object, fsImpl?: typeof nodeFs,
+ *   run?: Parameters<typeof readRun>[2] }} args
+ * @returns {{ run: ReturnType<typeof readRun>, envelope: object|null, envelopePath: string|null }}
  */
 export function probeCloseArtifacts({
   storyId,
   config,
   fsImpl = nodeFs,
-  nowMs = Date.now(),
-  windowMs = CLOSE_IN_FLIGHT_WINDOW_MS,
+  run: runDeps,
 }) {
-  const empty = {
-    envelope: null,
-    envelopePath: null,
-    envelopeMtimeMs: null,
-    gateLogPath: null,
-    gateLogAgeMs: null,
-    gateLogMtimeMs: null,
-    gateLogFresh: false,
-  };
-  let envelopePath = null;
-  let gateLogPath = null;
+  const run = readRun(storyId, config, runDeps);
   try {
-    envelopePath = storyTerminalEnvelopePath(storyId, config);
-    gateLogPath = closeGateLogPath(storyId, config);
-  } catch {
-    return empty;
-  }
-
-  let envelope = null;
-  let envelopeMtimeMs = null;
-  try {
+    const envelopePath = storyTerminalEnvelopePath(storyId, config);
     const parsed = JSON.parse(fsImpl.readFileSync(envelopePath, 'utf8'));
-    if (isObject(parsed)) {
-      envelope = parsed;
-      envelopeMtimeMs = fsImpl.statSync(envelopePath).mtimeMs;
-    }
+    return { run, envelope: isObject(parsed) ? parsed : null, envelopePath };
   } catch {
-    envelope = null;
-    envelopeMtimeMs = null;
+    return { run, envelope: null, envelopePath: null };
   }
-
-  let gateLogMtimeMs = null;
-  try {
-    gateLogMtimeMs = fsImpl.statSync(gateLogPath).mtimeMs;
-  } catch {
-    gateLogMtimeMs = null;
-  }
-  const gateLogAgeMs =
-    gateLogMtimeMs === null ? null : Math.max(0, nowMs - gateLogMtimeMs);
-
-  return {
-    envelope,
-    envelopePath,
-    envelopeMtimeMs,
-    gateLogPath,
-    gateLogAgeMs,
-    gateLogMtimeMs,
-    gateLogFresh: gateLogAgeMs !== null && gateLogAgeMs <= windowMs,
-  };
-}
-
-/**
- * A fresh gate log newer than the envelope wins: a Story can be closed more
- * than once, and a prior attempt's envelope must not mask a live one.
- */
-function closeLooksLive(artifacts) {
-  if (!artifacts?.gateLogFresh) return false;
-  if (artifacts.envelopeMtimeMs === null) return true;
-  return artifacts.gateLogMtimeMs > artifacts.envelopeMtimeMs;
 }
 
 /**
@@ -321,29 +247,32 @@ function envelopeOnDiskVerdict({ storyId, artifacts, evidence }) {
   };
 }
 
+const COMMAND_OF_STAGE = Object.freeze({
+  handoff: 'story-handoff.js',
+  close: 'single-story-close.js',
+});
+
 /**
- * A close is running: the only safe command is this probe again; every
- * other one (notably re-init) would race it.
+ * A handoff or a close is running, whatever the label says: the only safe
+ * command is this probe again; every other one would race it.
  */
-function closeInFlightVerdict({ storyId, artifacts, evidence }) {
-  const seconds = Math.round((artifacts.gateLogAgeMs ?? 0) / 1000);
+function runInFlightVerdict({ storyId, run, evidence }) {
+  const seconds = Math.round(run.ageMs / 1000);
   return {
-    shape: 'close-in-flight',
+    shape: 'run-in-flight',
     nextCommand: NEXT_COMMANDS.recover(storyId),
     detail:
-      `A close is RUNNING for this Story right now: \`${artifacts.gateLogPath}\` was appended ` +
-      `${seconds}s ago. \`agent::executing\` with no PR does NOT mean the work stalled here — ` +
-      `the implementation is done and the close is mid-gate-chain, before its push. ` +
-      `**Do not run \`single-story-init.js\`**: re-initializing the worktree ` +
-      `underneath a live close risks a second close racing the first on one PR (double label ` +
-      `flip, double post-land tail). Let it finish — it emits its own terminal envelope and ` +
-      `persists a copy — then re-run the command below for a settled verdict.`,
+      `\`${COMMAND_OF_STAGE[run.stage] ?? run.stage}\` is RUNNING for this Story right now, at ` +
+      `\`${run.phase}\` (last sign of life ${seconds}s ago). Nothing has stalled, and nothing else ` +
+      `may start: a re-init, a second handoff or a second close would race it on one branch and ` +
+      `one PR. Let it finish — it prints its own envelope — then re-run the command below for a ` +
+      `settled verdict.`,
     evidence,
   };
 }
 
 /**
- * The `agent::executing` rows; order matters (artifacts before push state).
+ * The `agent::executing` rows; order matters (envelope before push state).
  *
  * @param {{ storyId: number, branch: object, pr: object|null, closeArtifacts?: object, evidence: string[] }} args
  * @returns {{ shape: string, nextCommand: string|null, detail: string, evidence: string[] }}
@@ -360,14 +289,7 @@ function decideExecuting({ storyId, branch, pr, closeArtifacts, evidence }) {
       evidence,
     };
   }
-  // `executing` + no PR is ambiguous from labels alone; artifacts decide.
-  if (closeLooksLive(closeArtifacts)) {
-    return closeInFlightVerdict({
-      storyId,
-      artifacts: closeArtifacts,
-      evidence,
-    });
-  }
+  // `executing` + no PR is ambiguous from labels alone; the envelope decides.
   if (closeArtifacts?.envelope) {
     return envelopeOnDiskVerdict({
       storyId,
@@ -382,9 +304,9 @@ function decideExecuting({ storyId, branch, pr, closeArtifacts, evidence }) {
       shape: 'executing-pushed-no-pr',
       nextCommand: NEXT_COMMANDS.close(storyId),
       detail:
-        `\`story-${storyId}\` is PUSHED to origin but no PR exists and no close left an ` +
-        `artifact behind — the worker finished and handed off, and the close never ran (or ` +
-        `died before its first gate). Nothing needs re-implementing: run close, which is ` +
+        `\`story-${storyId}\` is PUSHED to origin but no PR exists and no close left a ` +
+        `terminal envelope — the worker finished and handed off, and the close never ran (or ` +
+        `died before its first phase). Nothing needs re-implementing: run close, which is ` +
         `idempotent. Do NOT re-init — the branch already carries the finished work.`,
       evidence,
     };
@@ -394,9 +316,9 @@ function decideExecuting({ storyId, branch, pr, closeArtifacts, evidence }) {
     nextCommand: NEXT_COMMANDS.implement(storyId),
     detail:
       `Story is \`agent::executing\`, \`story-${storyId}\` is UNPUSHED, there is no PR, and ` +
-      `no close left an artifact behind (no persisted terminal envelope, no recent gate ` +
-      `log) — implementation never finished. Re-init (idempotent — it reuses the existing ` +
-      `branch and worktree) and resume in the worktree it prints.`,
+      `no close left a terminal envelope and nothing is running — implementation never ` +
+      `finished. Re-init (idempotent — it reuses the existing branch and worktree) and ` +
+      `resume in the worktree it prints.`,
     evidence,
   };
 }
@@ -453,10 +375,10 @@ function autoMergeEvidence(pr) {
   return pr.autoMergeArmed ? 'armed' : 'unarmed';
 }
 
-function gateLogAgeEvidence(closeArtifacts) {
-  const ageMs = closeArtifacts?.gateLogAgeMs;
-  if (ageMs === null || ageMs === undefined) return 'none';
-  return `${Math.round(ageMs / 1000)}s`;
+function runEvidence(run) {
+  if (!run) return 'none';
+  const state = run.live ? 'running' : 'ended';
+  return `${run.stage}/${run.phase} ${state}, ${Math.round(run.ageMs / 1000)}s ago`;
 }
 
 function supersededEvidence(pr) {
@@ -471,9 +393,7 @@ function currentArtifacts(closeArtifacts, pr) {
   const stale =
     pr?.superseded &&
     closeArtifacts?.envelope?.pr?.number === pr.superseded.number;
-  return stale
-    ? { ...closeArtifacts, envelope: null, envelopeMtimeMs: null }
-    : closeArtifacts;
+  return stale ? { ...closeArtifacts, envelope: null } : closeArtifacts;
 }
 
 function buildEvidence({ ticket, branch, pr, closeArtifacts }) {
@@ -489,7 +409,7 @@ function buildEvidence({ ticket, branch, pr, closeArtifacts }) {
     `worktree=${branch?.worktreePath ?? 'none'}`,
     `lease=${ticket?.lease ?? 'unclaimed'}`,
     `closeEnvelope=${closeArtifacts?.envelope ? closeArtifacts.envelope.status : 'none'}`,
-    `gateLogAge=${gateLogAgeEvidence(closeArtifacts)}`,
+    `run=${runEvidence(closeArtifacts?.run)}`,
     ...supersededEvidence(pr),
   ];
 }
@@ -518,6 +438,9 @@ export function decideRecovery({
 
   const label = ticket?.stateLabel;
   const merged = isPrMerged(pr);
+
+  const run = closeArtifacts?.run;
+  if (run?.live) return runInFlightVerdict({ storyId, run, evidence });
 
   // A merged PR outranks every label: only the flip + tail remain.
   if (merged && label !== STATE_LABELS.DONE) {
@@ -694,7 +617,7 @@ const TRANSIENT_SHAPES = new Set([
   'closing-no-pr',
   'closing-pr-pending',
   'closing-pr-red',
-  'close-in-flight',
+  'run-in-flight',
 ]);
 
 /** Settle window: enough for one push / PR open / label flip to land. */

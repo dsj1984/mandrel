@@ -1,6 +1,6 @@
 /**
  * A green full-tier `run-tests.js` run on a `story-<id>` branch deposits the
- * `test` evidence close reads — a bonus; `evidence-gate.js` is the contract.
+ * `test` evidence the handoff reads — a bonus; `evidence-gate.js` is the contract.
  * Other runners never load this, so absence of its line means nothing. Never
  * writes the coverage stamp (no coverage artifact exists). Never fails the run.
  *
@@ -9,24 +9,21 @@
 
 import path from 'node:path';
 
-import {
-  resolveTestCommand,
-  resolveTestGateArgv,
-} from './close-validation/commands.js';
+import { resolveTestGateArgv } from './close-validation/commands.js';
 import { resolveConfig } from './config-resolver.js';
 import { gitSpawn as defaultGitSpawn, parseStoryBranch } from './git-utils.js';
 import {
+  contentDigests,
   recordPass as defaultRecordPass,
-  shouldSkip as defaultShouldSkip,
+  digestFor,
   hashCommandConfig,
-  treeFingerprint,
 } from './validation-evidence.js';
 
 const GATE_NAME = 'test';
 
 /**
- * The `test` credit identity. It must hash identically to the argv close
- * spawns, so both derive from {@link resolveTestGateArgv}
+ * The `test` credit identity. It must hash identically to the argv the
+ * handoff credits, so both derive from {@link resolveTestGateArgv}
  * (`project.commands.test`, default `npm test`).
  */
 function testGateConfigHash(config, cwd) {
@@ -59,7 +56,7 @@ function gitLine(gitSpawnFn, cwd, args) {
 }
 
 /**
- * The main checkout (where close reads evidence), via `--git-common-dir`.
+ * The main checkout (where the evidence store lives), via `--git-common-dir`.
  */
 export function resolveEvidenceRoot(cwd, gitSpawnFn) {
   const common = gitLine(gitSpawnFn, cwd, ['rev-parse', '--git-common-dir']);
@@ -79,7 +76,7 @@ export function resolveEvidenceRoot(cwd, gitSpawnFn) {
  *   recordPassFn?: typeof defaultRecordPass,
  * }} args
  *   `config` defaults to the checkout's resolved config.
- * @returns {{ deposited: boolean, reason: string, storyId?: number, sha?: string }}
+ * @returns {{ deposited: boolean, reason: string, storyId?: number }}
  */
 export function depositTestRunCredit({
   cwd,
@@ -97,19 +94,18 @@ export function depositTestRunCredit({
   );
   if (storyId === null)
     return { deposited: false, reason: 'not-a-story-branch' };
-  const sha = gitLine(gitSpawnFn, cwd, ['rev-parse', 'HEAD']);
+  const digest = digestFor(GATE_NAME, contentDigests(cwd, gitSpawnFn));
   const evidenceRoot = resolveEvidenceRoot(cwd, gitSpawnFn);
-  if (!sha || !evidenceRoot) {
+  if (!digest || !evidenceRoot) {
     return { deposited: false, reason: 'tree-unreadable', storyId };
   }
   return writeRecord({
     storyId,
-    sha,
+    digest,
     cwd,
     config: depositConfig(config, cwd),
     evidenceRoot,
     durationMs,
-    gitSpawnFn,
     recordPassFn,
   });
 }
@@ -125,73 +121,23 @@ export function reportTestRunCredit({
   const credit = depositTestRunCredit(args);
   log(
     credit.deposited
-      ? `[run-tests] ✓ deposited the close test credit for story #${credit.storyId} at ${credit.sha.slice(0, 7)}`
-      : `[run-tests] no close test credit deposited (${credit.reason})`,
+      ? `[run-tests] ✓ deposited the test credit for story #${credit.storyId}`
+      : `[run-tests] no test credit deposited (${credit.reason})`,
   );
   return credit;
 }
 
 /**
- * Read side of {@link depositTestRunCredit}: when credited, close registers
- * the plain `test` gate so it reports as credited (never a second spend).
- * Every uncertainty resolves `false`.
- *
- * @param {{
- *   config?: object|null,
- *   storyId?: number|null,
- *   cwd?: string,
- *   evidenceCwd?: string|null,
- *   gitSpawnImpl?: typeof defaultGitSpawn,
- *   shouldSkipImpl?: typeof defaultShouldSkip,
- *   log?: (line: string) => void,
- * }} opts
- */
-export function predictsTestEvidenceCredit({
-  config,
-  storyId,
-  cwd,
-  evidenceCwd,
-  gitSpawnImpl = defaultGitSpawn,
-  shouldSkipImpl = defaultShouldSkip,
-  log,
-} = {}) {
-  if (!Number.isInteger(storyId) || storyId <= 0) return false;
-  if (typeof cwd !== 'string' || cwd.length === 0) return false;
-  try {
-    const sha = gitLine(gitSpawnImpl, cwd, ['rev-parse', 'HEAD']);
-    if (!sha) return false;
-    const verdict = shouldSkipImpl(
-      {
-        storyId,
-        gateName: GATE_NAME,
-        currentSha: sha,
-        configHash: testGateConfigHash(config, cwd),
-        inputFingerprint: treeFingerprint(cwd, gitSpawnImpl),
-      },
-      { cwd: evidenceCwd ?? cwd, standalone: true },
-    );
-    if (verdict.skip !== true) return false;
-    log?.(
-      `[close-validation] a green \`${resolveTestCommand(config)}\` already deposited the test credit for this tree — registering the plain \`test\` gate so close reports it as credited.`,
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * @param {{ storyId: number, sha: string, cwd: string, config: object|null, evidenceRoot: string, durationMs: number|null, gitSpawnFn: Function, recordPassFn: Function }} args
- * @returns {{ deposited: boolean, reason: string, storyId: number, sha: string }}
+ * @param {{ storyId: number, digest: string, cwd: string, config: object|null, evidenceRoot: string, durationMs: number|null, recordPassFn: Function }} args
+ * @returns {{ deposited: boolean, reason: string, storyId: number }}
  */
 function writeRecord({
   storyId,
-  sha,
+  digest,
   cwd,
   config,
   evidenceRoot,
   durationMs,
-  gitSpawnFn,
   recordPassFn,
 }) {
   try {
@@ -199,21 +145,19 @@ function writeRecord({
       {
         storyId,
         gateName: GATE_NAME,
-        sha,
+        digest,
         configHash: testGateConfigHash(config, cwd),
         exitCode: 0,
         durationMs,
-        inputFingerprint: treeFingerprint(cwd, gitSpawnFn),
       },
       { cwd: evidenceRoot, standalone: true },
     );
-    return { deposited: true, reason: 'recorded', storyId, sha };
+    return { deposited: true, reason: 'recorded', storyId };
   } catch (err) {
     return {
       deposited: false,
       reason: `record-failed: ${err?.message ?? err}`,
       storyId,
-      sha,
     };
   }
 }

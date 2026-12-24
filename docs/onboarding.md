@@ -169,7 +169,7 @@ are enforced at four sites, earliest first:
 | --- | --- | --- |
 | [`.husky/pre-commit`](../.husky/pre-commit) — `quality-preview.js --staged` | staged index paths only | **Yes** — a threshold violation exits non-zero and the commit is refused |
 | [`.husky/pre-push`](../.husky/pre-push) — `quality-preview.js --changed-since origin/main` plus `crap:check` | diff against `origin/main`, for a push by hand | **Yes** — the push is refused |
-| Story close-validation (`single-story-close.js`) | the Story's whole change set | **Yes** — close stops |
+| Story handoff (`story-handoff.js`; close runs it for a branch no `ready` run covers) | the Story's whole change set | **Yes** — `fix-required` |
 | CI (`ci.yml`, push + PR) | the `baselines` job compares the committed rows with the base's, and for duplication scans the checkout and the merge base | **Yes** — a required check fails |
 
 `.husky/pre-commit` is the one most easily forgotten and the one that bites

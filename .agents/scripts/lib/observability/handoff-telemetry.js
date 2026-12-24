@@ -20,6 +20,7 @@ const HANDOFF_CAUSES = Object.freeze(
     'app-check',
     'merge-driver-unregistered',
     'base-branch-unconfirmed',
+    'base-branch-changed',
     'base-merge-conflict',
     'base-merge-failed',
     'preflight-unresolved',
@@ -78,12 +79,6 @@ const pick = (obj, keys) =>
 const reviewRoundField = ({ reviewRound }) =>
   reviewRound ? { reviewRound } : {};
 
-/** The carry rule and the keys it spared, without its commit. */
-const carryField = ({ carry }) =>
-  carry
-    ? { carry: { reason: carry.reason, carried: carry.carried ?? [] } }
-    : {};
-
 const reviewEarlyField = ({ steps }) =>
   steps?.some((s) => s.name === 'review' && s.early)
     ? { reviewEarly: true }
@@ -91,7 +86,6 @@ const reviewEarlyField = ({ steps }) =>
 
 function recordDetails(envelope) {
   const common = {
-    ...carryField(envelope),
     attempt: envelope.attempt,
     stepDurationsMs: stepDurations(envelope.steps),
     depositor: envelope.depositor ?? null,

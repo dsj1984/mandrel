@@ -186,23 +186,3 @@ export function quoteFailureRows(output, opts) {
   const { rows, dropped } = collectFailureRows(output, opts);
   return rows.length > 0 ? `: ${joinFailureRows(rows, dropped)}` : '';
 }
-
-/**
- * Retains an opted-in gate's capped rows as its lines stream past `emit`;
- * `failureRowsDropped` appears only when the cap cut rows.
- */
-export function tapFailureRows(retain, emit) {
-  if (!retain) return { tap: emit, rowsResult: () => ({}) };
-  const rows = createFailureRowCollector();
-  const tap = (line) => {
-    rows.push(line);
-    emit(line);
-  };
-  return { tap, rowsResult: () => tappedResult(rows.result()) };
-}
-
-function tappedResult({ rows, dropped }) {
-  return dropped > 0
-    ? { failureRows: rows, failureRowsDropped: dropped }
-    : { failureRows: rows };
-}

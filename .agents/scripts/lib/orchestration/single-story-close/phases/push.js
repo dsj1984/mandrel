@@ -79,8 +79,7 @@ function settlePush({
  *   gitSyncWithEnv?: typeof defaultGitSyncWithEnv,
  *   gitSpawn?: typeof defaultGitSpawn,
  *   progress: (tag: string, msg: string) => void,
- * }} args `treeSettled`: close's gates passed on this tree, or it was left to
- *   the base branch's required checks.
+ * }} args `treeSettled`: a handoff checked this tree, or it was left to the base branch's required checks.
  * @returns {{ outcome: 'pushed'|'skipped-already-at-head' }}
  */
 export function pushStoryBranch({

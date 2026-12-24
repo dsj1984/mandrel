@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { runCloseValidation } from '../../.agents/scripts/lib/close-validation/runner.js';
 import {
   FULL_SUITE_LOCK_ENV,
   fullSuiteLockPolicy,
@@ -415,40 +414,16 @@ describe('suite admission (Story #5668)', () => {
       assert.equal(fs.existsSync(`${lockPath}.reservations`), false);
     });
 
-    it("close's test gate honours both off switches", async () => {
-      const seen = [];
-      const runner = async (_cmd, _args, opts) => {
-        seen.push(opts.lockOptions);
-        return { status: 0 };
-      };
-      const gates = [
-        { name: 'test', cmd: 'node', args: ['-e', '0'], fullSuiteLock: true },
-      ];
-      await runCloseValidation({
-        cwd: dir,
-        gates,
-        runner,
-        config: { delivery: { execution: { fullSuiteLock: false } } },
-      });
-      const previous = process.env[FULL_SUITE_LOCK_ENV];
-      process.env[FULL_SUITE_LOCK_ENV] = '0';
-      try {
-        await runCloseValidation({ cwd: dir, gates, runner, config: {} });
-      } finally {
-        if (previous === undefined) delete process.env[FULL_SUITE_LOCK_ENV];
-        else process.env[FULL_SUITE_LOCK_ENV] = previous;
-      }
-      await runCloseValidation({
-        cwd: dir,
-        gates,
-        runner,
-        config: workloads({ command: 'node -e 0', weight: 2 }),
-      });
-      assert.deepEqual(
-        seen.map((o) => o.enabled),
-        [false, false, true],
-      );
-      assert.equal(seen[2].workload.kind, 'declared');
+    it("the test gate's policy honours both off switches", () => {
+      const argv = ['node', '-e', '0'];
+      const policyOf = (config, env = {}) =>
+        fullSuiteLockPolicy(config, env, argv);
+      const off = { delivery: { execution: { fullSuiteLock: false } } };
+      assert.equal(policyOf(off).enabled, false);
+      assert.equal(policyOf({}, { [FULL_SUITE_LOCK_ENV]: '0' }).enabled, false);
+      const on = policyOf(workloads({ command: 'node -e 0', weight: 2 }));
+      assert.equal(on.enabled, true);
+      assert.equal(on.workload.kind, 'declared');
     });
   });
 
@@ -516,6 +491,8 @@ describe('suite admission (Story #5668)', () => {
   });
 
   describe('evidence isolation', () => {
+    const DIGEST = `sha256:${'d'.repeat(64)}`;
+
     it("a concurrent pass for another Story or worktree never satisfies a waiter's re-probe", async () => {
       const config = workloads(
         { command: LONG, weight: 8 },
@@ -529,13 +506,13 @@ describe('suite admission (Story #5668)', () => {
         cwd: path.join(dir, 'b'),
       });
       recordPass(
-        { storyId: 2, gateName: 'test', sha: 'abc1234', configHash: elsewhere },
+        { storyId: 2, gateName: 'test', digest: DIGEST, configHash: elsewhere },
         store,
       );
       const mine = hashCommandConfig({ cmd, args, cwd: path.join(dir, 'a') });
       const satisfied = (storyId, configHash) => () =>
         shouldSkip(
-          { storyId, gateName: 'test', currentSha: 'abc1234', configHash },
+          { storyId, gateName: 'test', digest: DIGEST, configHash },
           store,
         ).skip
           ? 0

@@ -9,8 +9,6 @@ import { fixRequired } from './shared.js';
 
 const STEP = Object.freeze({
   name: 'seat-static',
-  headKey: 'staticSeatHead',
-  kinds: ['crap'],
   verb: 'pruned',
   subject: 'drop rows of removed methods',
 });

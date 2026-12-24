@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import {
   extractFailureRows,
   quoteFailureRows,
-  tapFailureRows,
 } from '../../.agents/scripts/lib/failure-rows.js';
 
 const ESC = String.fromCharCode(27);
@@ -92,17 +91,6 @@ describe('extractFailureRows', () => {
     assert.deepEqual(extractFailureRows(undefined), []);
   });
 
-  it('taps an opted-in stream, passing every line through', () => {
-    const seen = [];
-    const { tap, rowsResult } = tapFailureRows(true, (l) => seen.push(l));
-    for (const l of ['noise', '✖ a', '✖ b']) tap(l);
-    assert.deepEqual(seen, ['noise', '✖ a', '✖ b']);
-    assert.deepEqual(rowsResult(), { failureRows: ['✖ a', '✖ b'] });
-    const off = tapFailureRows(false, () => {});
-    off.tap('✖ a');
-    assert.deepEqual(off.rowsResult(), {});
-  });
-
   it('quotes rows for a finding, or nothing', () => {
     assert.equal(
       quoteFailureRows('✖ a\nFound 1 error.'),
@@ -118,13 +106,6 @@ const END = '::mandrel-findings::end';
 function extracted(output, opts) {
   const rows = extractFailureRows(output, opts);
   return { rows: [...rows], dropped: rows.dropped };
-}
-
-function tapped(lines) {
-  const { tap, rowsResult } = tapFailureRows(true, () => {});
-  for (const l of lines) tap(l);
-  const { failureRows, failureRowsDropped = 0 } = rowsResult();
-  return { rows: failureRows, dropped: failureRowsDropped };
 }
 
 describe('findings blocks', () => {
@@ -218,22 +199,5 @@ describe('rows the cap cut', () => {
     assert.match(quoteFailureRows(twice), /; \(3 more not shown\)$/);
     const block = [BEGIN, 'a', 'b', 'c', 'c', 'c'].join('\n');
     assert.equal(extractFailureRows(block, { max: 2 }).dropped, 1);
-  });
-
-  it('gives the tap and the extractor the same rows and dropped count', () => {
-    const outputs = [
-      many,
-      ['noise', ...many, BEGIN, ...many.map((l) => `${l}!`), END, '✖ x'],
-      [
-        'biome.jsonc:2:14 deserialize ━━━',
-        '  i note',
-        'src/a.js:1:1 lint/x ━━━',
-        '  × bad',
-        ...many,
-      ],
-    ];
-    for (const lines of outputs) {
-      assert.deepEqual(tapped(lines), extracted(lines.join('\n')));
-    }
   });
 });

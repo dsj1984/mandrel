@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * single-story-close.js — close a Story against the base branch: gates,
- * base-sync, push, PR, Story-scope review, arm auto-merge, flip to
+ * single-story-close.js — close a Story against the base branch: base-sync,
+ * the handoff when no `ready` one covers the branch, push, PR, Story-scope review, arm auto-merge, flip to
  * `agent::closing`, reap the worktree, then (by default) wait for the merge.
  * The arm and the wait are skipped when the operator owns the merge
  * (`--no-wait-merge`, `--no-auto-merge`, `autoMerge: "strict"`); an arm
@@ -109,14 +109,14 @@ runAsCli(import.meta.url, () => main().finally(printOwnUsage), {
     invocation:
       'node .agents/scripts/single-story-close.js --story <id> [--cwd <main-repo>] [options]',
     summary:
-      'Run the whole delivery tail for one Story — close gates, base sync, push, PR to the base branch, merge wait, agent::done flip — and emit the terminal envelope.',
+      'Run the whole delivery tail for one Story — base sync, branch check, push, PR to the base branch, merge wait, agent::done flip — and emit the terminal envelope.',
     flags: CLOSE_FLAGS,
     notes: [
       'Exit codes:\n  0  landed\n  1  blocked or failed\n  3  pending (resumable — run the envelope’s nextCommand)',
       `Pipeline, in order:
   0. Early merged-PR probe: a merged PR whose head every surviving branch tip equals short-circuits to the land tail, before any sync or gate.
-  1. Base sync: git fetch origin <base>, then git merge --no-edit origin/<base> in the worktree, so the gated tree is the pushed tree. A no-op, fast-forward or clean merge proceeds. A conflict on a confirmed base aborts the merge, posts friction listing the files, and ends failed at base-sync with labels unchanged; so does a failed fetch (with its stderr). A missing merge driver, a conflict on an unconfirmed base or any other merge failure blocks as base-sync-refused (recovery: operator, agent::blocked).
-  2. Gates, cheapest first: typecheck, lint, format and check-baselines-independent in parallel; only once they are green, coverage-capture then check-baselines-coverage. None runs when step 1 merged the base without a conflict, the handoff was ready at the commit merged into (or close already left it to CI), and the base has a required check: every gate then reads deferred and the revalidation field names the checks that take over, or says why everything ran. Gate lines go to temp/orchestration/close-gates-<id>.log, with a one-line digest on success and the failed gate’s tail replayed inline; AGENT_LOG_LEVEL=verbose streams them live.
+  1. Base sync: git fetch origin <base>, then git merge --no-edit origin/<base> in the worktree, so the checked tree is the pushed tree. A no-op, fast-forward or clean merge proceeds. A conflict on a confirmed base aborts the merge, posts friction listing the files, and ends failed at base-sync with labels unchanged; so does a failed fetch (with its stderr). A missing merge driver, a conflict on an unconfirmed base or any other merge failure blocks as base-sync-refused (recovery: operator, agent::blocked).
+  2. Branch check: no gate starts here when a handoff ended ready over the content now on the branch, for the same base branch and gate settings (.agentrc.local.json included), nor when step 1 merged the base without a conflict into such content and the base has a required check: every gate then reads deferred and the revalidation field names the checks that take over, or says why the branch was checked again. Otherwise close runs story-handoff.js itself, in this process and in the Story worktree under its own .agentrc.json, and goes on when it is ready. A handoff that is not ends close the same way: an expired full-suite lock wait is pending (run close again); anything the branch must fix is failed at close-validation, naming every finding and the handoff command, the app check’s flags included (close takes none); a block is blocked (review-cap, review-no-verdict, base-sync-refused, or handoff-blocked for the rest), with the next command the handoff named. --skip-validation skips the whole step.
   3. Push story-<id>. pushOutcome reads pushed, or skipped-already-at-head when origin already held the tip (no git push, no pre-push); --skip-validation, an unreadable tip or a failed ls-remote always pushes. Unless --skip-validation, the push carries MANDREL_HANDOFF_STEP=push, on which a pre-push hook may exit early.
   4. Open (or reuse) the PR story-<id> → <base> carrying Closes #<id> and each delivery.pullRequest.bodyTrailers git trailer (the last branch commit carrying it wins), and arm native auto-merge (--auto --squash --delete-branch) unless --no-auto-merge or ci.autoMerge "strict". An arm failure is non-fatal.
   5. Flip agent::closing and leave the issue open; agent::done follows only a confirmed merge.

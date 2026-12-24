@@ -119,16 +119,16 @@ describe('helpers/deliver-story.md — the orphaned-envelope fallback (#4816)', 
     );
   });
 
-  it('warns that a live close must not be re-initialized underneath', () => {
+  it('warns that nothing may be started under a live handoff or close', () => {
     assertDocMentions(
       spine(),
-      /close-in-flight/,
-      'deliver-story.md must name the shape the probe now returns for a live close',
+      /run-in-flight/,
+      'deliver-story.md must name the shape the probe returns for a live handoff or close',
     );
     assertDocMentions(
       spine(),
-      /never re-init underneath it/i,
-      'the hazard (two closes racing one PR) must be stated where the operator reads it',
+      /never start another underneath it/i,
+      'the hazard (two runs racing one branch) must be stated where the operator reads it',
     );
   });
 });
@@ -236,7 +236,7 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
 
   // close's base-sync merges `origin/<baseBranch>` before its
   // gates; when that merge moves the tree, both the worker's test credit and
-  // the push's coverage stamp go stale and close re-runs the whole suite.
+  // the push's coverage stamp go stale and the next capture re-runs the whole suite.
   // Merging first makes that sync a no-op.
   it('merges the base into the Story branch ahead of every check', () => {
     const doc = digest();
@@ -247,7 +247,7 @@ describe('deliver-digest § 5 — the one credited run (#5174, #5313, #5324)', (
     );
     assertDocMentions(
       doc,
-      /post-capture checks: close's `quality-preview-crap` and `check-baselines`/,
+      /post-capture checks: `quality-preview-crap` and `check-baselines`/,
       'the digest must name the post-capture checks after the seat',
     );
     assertDocMentions(
@@ -454,7 +454,7 @@ describe('reference docs point at script help that carries the moved facts', () 
         'crapFloorHead',
         'seat rows for new methods',
         'reviewRound',
-        'review-first retry',
+        'After a CRITICAL',
         'signals.ndjson',
       ],
     ],
@@ -483,7 +483,7 @@ describe('reference docs point at script help that carries the moved facts', () 
     [
       'deliver-story-reference.md',
       'single-story-close.js',
-      ['base-sync-refused', 'check-baselines-coverage', 'leaseReleased'],
+      ['base-sync-refused', 'handoff-blocked', 'leaseReleased'],
     ],
     [
       'plan-reference.md',

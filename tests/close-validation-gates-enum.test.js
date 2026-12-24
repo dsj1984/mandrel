@@ -1,14 +1,12 @@
 /**
- * The close pipeline records per-gate validation evidence keyed
- * by `gateName`, validated against `.agents/schemas/validation-evidence.schema.json`.
- * That schema's `gateName` enum MUST be a superset of every gate name the
- * close-validation phase actually runs, or recording evidence for a gate
- * outside the enum fails schema validation.
+ * Per-gate validation evidence is keyed by `gateName`, validated against
+ * `.agents/schemas/validation-evidence.schema.json`. That schema's `gateName`
+ * enum MUST be a superset of every gate name the handoff can run, or recording
+ * evidence for a gate outside the enum fails schema validation.
  *
- * These tests derive the gate names from the SAME source the close-validation
- * phase uses (`buildDefaultGates` in lib/close-validation/gates.js — imported
- * and invoked by single-story-close/phases/close-validation.js), never a
- * hardcoded copy, so a future gate addition or rename fails a test instead of
+ * These tests derive the gate names from the SAME source the handoff uses
+ * (`buildDefaultGates` in lib/close-validation/gates.js — invoked by
+ * lib/orchestration/handoff-gates.js), never a hardcoded copy, so a future gate addition or rename fails a test instead of
  * silently reopening the gap.
  */
 
@@ -30,9 +28,9 @@ const SCHEMA_PATH = fileURLToPath(
   ),
 );
 
-const PHASE_MODULE_PATH = fileURLToPath(
+const HANDOFF_GATES_PATH = fileURLToPath(
   new URL(
-    '../.agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js',
+    '../.agents/scripts/lib/orchestration/handoff-gates.js',
     import.meta.url,
   ),
 );
@@ -45,7 +43,7 @@ function gateNameEnum() {
 
 /**
  * Derive the complete set of close-validation gate names from
- * `buildDefaultGates` — the gate SSOT the close-validation phase imports and
+ * `buildDefaultGates` — the gate SSOT the handoff imports and
  * invokes. Some gates are emitted conditionally: `coverage-capture` replaces
  * the plain `test` gate only when the CRAP gate is enabled AND a
  * `test:coverage` script exists, while `check-baselines`
@@ -57,7 +55,7 @@ function gateNameEnum() {
  * baselines gate registers as the split pair rather than the single name, so
  * a config enabling both a coverage-independent and a coverage-consuming kind
  * is unioned in too. Without it the two split names would never reach the
- * schema check and their evidence would be silently dropped on every close.
+ * schema check and their evidence would be silently dropped.
  */
 function deriveCloseValidationGateNames() {
   const names = new Set();
@@ -93,7 +91,7 @@ function makeValidator() {
 function evidenceRecord(gateName) {
   return {
     gateName,
-    commitSha: '0123456789abcdef',
+    contentDigest: `sha256:${'b'.repeat(64)}`,
     commandConfigHash: `sha256:${'a'.repeat(64)}`,
     exitCode: 0,
     timestamp: '2026-07-23T00:00:00.000Z',
@@ -101,7 +99,7 @@ function evidenceRecord(gateName) {
 }
 
 function evidenceDoc(records) {
-  return { storyId: 4697, schemaVersion: 1, records };
+  return { storyId: 4697, schemaVersion: 2, records };
 }
 
 test('AC-1: evidence for coverage-capture and check-baselines validates against the schema', () => {
@@ -120,7 +118,7 @@ test('AC-1: evidence for coverage-capture and check-baselines validates against 
   );
 });
 
-test('Story #5378: evidence for the quality-preview close gate validates against the schema', () => {
+test('Story #5378: evidence for the quality-preview gate validates against the schema', () => {
   const validate = makeValidator();
   const ok = validate(evidenceDoc([evidenceRecord('quality-preview')]));
   assert.equal(ok, true, JSON.stringify(validate.errors));
@@ -169,15 +167,16 @@ test('AC-2: every close-validation gate name is a member of the schema gateName 
   }
 });
 
-test('AC-2 anchor: the close-validation phase sources its gates from buildDefaultGates', () => {
-  // Ties the derivation above to the named phase module: if the phase stops
-  // building gates via buildDefaultGates, deriveCloseValidationGateNames() must
-  // be re-anchored on the new source rather than silently drifting.
-  const phaseSrc = readFileSync(PHASE_MODULE_PATH, 'utf8');
-  assert.match(
-    phaseSrc,
-    /buildDefaultGates/,
-    'close-validation phase should build its gate list via buildDefaultGates; ' +
-      're-anchor deriveCloseValidationGateNames() if this changes.',
-  );
+test('a file from the commit-keyed version is invalid, so nothing in it counts', () => {
+  const validate = makeValidator();
+  const { contentDigest: _drop, ...rest } = evidenceRecord('lint');
+  const record = { ...rest, commitSha: '0123456789abcdef' };
+  assert.equal(validate({ ...evidenceDoc([record]), schemaVersion: 1 }), false);
+  assert.equal(validate(evidenceDoc([record])), false);
+});
+
+test('AC-2 anchor: the handoff sources its gates from buildDefaultGates', () => {
+  // If the handoff stops building its list there, the derivation above must be
+  // re-anchored on the new source rather than silently drifting.
+  assert.match(readFileSync(HANDOFF_GATES_PATH, 'utf8'), /buildDefaultGates/);
 });

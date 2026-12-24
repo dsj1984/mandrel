@@ -268,10 +268,6 @@
       "symbol": "SUPPORTED_FLAGS"
     },
     {
-      "file": ".agents/scripts/lib/close-validation/process.js",
-      "symbol": "gateExitCode"
-    },
-    {
       "file": ".agents/scripts/lib/config-resolver.js",
       "symbol": "BASELINES_DEFAULTS"
     },
@@ -754,10 +750,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/review-providers/review-provider-factory.js",
       "symbol": "listRegisteredProviders"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/single-story-close/gate-log.js",
-      "symbol": "REPLAY_TAIL_LINES"
     },
     {
       "file": ".agents/scripts/lib/orchestration/single-story-close/phases/auto-merge.js",

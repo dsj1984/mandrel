@@ -1,16 +1,19 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import test from 'node:test';
 
 import {
+  contentDigests,
+  digestFor,
   evidencePath,
   forceClear,
   hashCommandConfig,
   loadEvidence,
+  recordAgain,
   recordPass,
   SCHEMA_VERSION,
   shouldSkip,
-  treeFingerprint,
 } from '../../.agents/scripts/lib/validation-evidence.js';
 
 /**
@@ -69,6 +72,10 @@ function fsError(code, p) {
   return Object.assign(new Error(`${code}: ${p}`), { code });
 }
 
+/** A well-formed content digest, one per name. */
+const digestOf = (name) =>
+  `sha256:${createHash('sha256').update(name).digest('hex')}`;
+
 const FIXED_NOW = new Date('2026-04-25T20:00:00Z');
 const fixedNow = () => FIXED_NOW;
 const FAKE_CWD = path.resolve('/fake-worktree');
@@ -116,7 +123,12 @@ test('recordPass()/shouldSkip() round-trip via the standalone keyspace (Story #4
     cwd: FAKE_CWD,
   });
   recordPass(
-    { storyId: 4250, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 4250,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   const standalonePath = evidencePath(4250, {
@@ -126,7 +138,12 @@ test('recordPass()/shouldSkip() round-trip via the standalone keyspace (Story #4
   assert.ok(fs.files.has(path.resolve(standalonePath)));
 
   const verdict = shouldSkip(
-    { storyId: 4250, gateName: 'lint', currentSha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 4250,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   assert.equal(verdict.skip, true);
@@ -138,7 +155,12 @@ test('typecheck is a recordable evidence gate (Story #4250)', () => {
   const opts = { cwd: FAKE_CWD, now: fixedNow, standalone: true, fs };
   const cfg = hashCommandConfig({ cmd: 'node', args: ['--version'] });
   const record = recordPass(
-    { storyId: 4250, gateName: 'typecheck', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 4250,
+      gateName: 'typecheck',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   assert.equal(record.gateName, 'typecheck');
@@ -155,7 +177,7 @@ test('a delta pass records its scope and since note, and the record validates (S
     {
       storyId: 5880,
       gateName: 'test',
-      sha: 'abcdef0',
+      digest: digestOf('abcdef0'),
       configHash: cfg,
       scope: 'delta',
       since: 'c'.repeat(40),
@@ -215,7 +237,7 @@ test('recordPass() persists a record and round-trips via loadEvidence()', () => 
     {
       storyId: 901,
       gateName: 'lint',
-      sha: 'abc1234',
+      digest: digestOf('abc1234'),
       configHash,
       exitCode: 0,
       durationMs: 12450,
@@ -223,7 +245,7 @@ test('recordPass() persists a record and round-trips via loadEvidence()', () => 
     opts,
   );
   assert.equal(record.gateName, 'lint');
-  assert.equal(record.commitSha, 'abc1234');
+  assert.equal(record.contentDigest, digestOf('abc1234'));
   assert.equal(record.commandConfigHash, configHash);
   assert.equal(record.exitCode, 0);
   assert.equal(record.durationMs, 12450);
@@ -238,30 +260,45 @@ test('recordPass() replaces a prior record for the same gateName', () => {
   const opts = baseOpts();
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'aaaaaaa', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('aaaaaaa'),
+      configHash: cfg,
+    },
     opts,
   );
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'bbbbbbb', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('bbbbbbb'),
+      configHash: cfg,
+    },
     opts,
   );
   const doc = loadEvidence(901, opts);
   assert.equal(doc.records.length, 1);
-  assert.equal(doc.records[0].commitSha, 'bbbbbbb');
+  assert.equal(doc.records[0].contentDigest, digestOf('bbbbbbb'));
 });
 
 test('recordPass() preserves records for sibling gates', () => {
   const opts = baseOpts();
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: '1111111', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('1111111'),
+      configHash: cfg,
+    },
     opts,
   );
   recordPass(
     {
       storyId: 901,
       gateName: 'test',
-      sha: '1111111',
+      digest: digestOf('1111111'),
       configHash: hashCommandConfig({ cmd: 'npm', args: ['test'] }),
     },
     opts,
@@ -273,7 +310,12 @@ test('recordPass() preserves records for sibling gates', () => {
 
 test('recordPass() throws when required input is missing', () => {
   assert.throws(
-    () => recordPass({ gateName: 'lint', sha: 'x', configHash: 'sha256:y' }),
+    () =>
+      recordPass({
+        gateName: 'lint',
+        digest: digestOf('x'),
+        configHash: 'sha256:y',
+      }),
     /requires/,
   );
 });
@@ -286,7 +328,7 @@ test('shouldSkip() returns no-record when nothing has been recorded', () => {
       {
         storyId: 901,
         gateName: 'lint',
-        currentSha: 'abcdef0',
+        digest: digestOf('abcdef0'),
         configHash: cfg,
       },
       opts,
@@ -295,40 +337,55 @@ test('shouldSkip() returns no-record when nothing has been recorded', () => {
   );
 });
 
-test('shouldSkip() grants skip on full triple-match (gate + SHA + config)', () => {
+test('shouldSkip() grants skip on full triple-match (gate + content + config)', () => {
   const opts = baseOpts();
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
-    opts,
-  );
-  const result = shouldSkip(
-    { storyId: 901, gateName: 'lint', currentSha: 'abcdef0', configHash: cfg },
-    opts,
-  );
-  assert.equal(result.skip, true);
-  assert.equal(result.reason, 'evidence-match');
-  assert.equal(result.record.commitSha, 'abcdef0');
-});
-
-test('shouldSkip() refuses skip on SHA mismatch (HEAD moved)', () => {
-  const opts = baseOpts();
-  const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
-  recordPass(
-    { storyId: 901, gateName: 'lint', sha: '1234abc', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   const result = shouldSkip(
     {
       storyId: 901,
       gateName: 'lint',
-      currentSha: '5678def',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
+    opts,
+  );
+  assert.equal(result.skip, true);
+  assert.equal(result.reason, 'evidence-match');
+  assert.equal(result.record.contentDigest, digestOf('abcdef0'));
+});
+
+test('shouldSkip() refuses skip when the content moved', () => {
+  const opts = baseOpts();
+  const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
+  recordPass(
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('1234abc'),
+      configHash: cfg,
+    },
+    opts,
+  );
+  const result = shouldSkip(
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('5678def'),
       configHash: cfg,
     },
     opts,
   );
   assert.equal(result.skip, false);
-  assert.equal(result.reason, 'sha-mismatch');
+  assert.equal(result.reason, 'content-mismatch');
 });
 
 test('shouldSkip() refuses skip on command-config-hash mismatch', () => {
@@ -339,14 +396,19 @@ test('shouldSkip() refuses skip on command-config-hash mismatch', () => {
     args: ['run', 'lint', '--', '--max-warnings=0'],
   });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: oldCfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: oldCfg,
+    },
     opts,
   );
   const result = shouldSkip(
     {
       storyId: 901,
       gateName: 'lint',
-      currentSha: 'abcdef0',
+      digest: digestOf('abcdef0'),
       configHash: newCfg,
     },
     opts,
@@ -362,7 +424,7 @@ test('shouldSkip() returns missing-input when any field is empty', () => {
       {
         storyId: 901,
         gateName: 'lint',
-        currentSha: '',
+        digest: null,
         configHash: 'sha256:x',
       },
       opts,
@@ -374,7 +436,7 @@ test('shouldSkip() returns missing-input when any field is empty', () => {
       {
         storyId: 901,
         gateName: '',
-        currentSha: 'abcdef0',
+        digest: digestOf('abcdef0'),
         configHash: 'sha256:x',
       },
       opts,
@@ -403,7 +465,12 @@ test('recordPass() writes a pid-scoped tmp sibling and renames it over the targe
   };
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     baseOpts({ fs: traced }),
   );
   const tmp = `validation-evidence.json.${process.pid}.tmp`;
@@ -437,7 +504,12 @@ test('a failure between the tmp write and the rename leaves the previous evidenc
   const opts = baseOpts({ fs });
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   const file = evidencePath(901, { cwd: FAKE_CWD, standalone: true });
@@ -452,7 +524,12 @@ test('a failure between the tmp write and the rename leaves the previous evidenc
   assert.throws(
     () =>
       recordPass(
-        { storyId: 901, gateName: 'test', sha: 'abcdef0', configHash: cfg },
+        {
+          storyId: 901,
+          gateName: 'test',
+          digest: digestOf('abcdef0'),
+          configHash: cfg,
+        },
         baseOpts({ fs: failingRename }),
       ),
     /EXDEV rename boom/,
@@ -477,7 +554,12 @@ test('a deposit made while another writer is mid-write is refused, and neither r
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   const depositFormat = () =>
     recordPass(
-      { storyId: 901, gateName: 'format', sha: 'abcdef0', configHash: cfg },
+      {
+        storyId: 901,
+        gateName: 'format',
+        digest: digestOf('abcdef0'),
+        configHash: cfg,
+      },
       baseOpts({ fs, lock: { waitMs: 5, retryMs: 1 } }),
     );
   let refusal = null;
@@ -496,7 +578,12 @@ test('a deposit made while another writer is mid-write is refused, and neither r
     },
   };
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     baseOpts({ fs: interleaved }),
   );
   const gates = () =>
@@ -520,7 +607,12 @@ test('a lock left by a dead holder does not block a deposit', () => {
   fs.writeFileSync(`${file}.lock`, '4242\nabandoned\n');
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   assert.deepEqual(
@@ -533,7 +625,12 @@ test('forceClear() removes the evidence file when present', () => {
   const opts = baseOpts();
   const cfg = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
   recordPass(
-    { storyId: 901, gateName: 'lint', sha: 'abcdef0', configHash: cfg },
+    {
+      storyId: 901,
+      gateName: 'lint',
+      digest: digestOf('abcdef0'),
+      configHash: cfg,
+    },
     opts,
   );
   const cleared = forceClear(901, opts);
@@ -560,7 +657,7 @@ test('loadEvidence() ignores a file whose storyId disagrees with the path', () =
   const file = evidencePath(901, { cwd: FAKE_CWD, standalone: true });
   fs.writeFileSync(
     file,
-    JSON.stringify({ storyId: 902, schemaVersion: 1, records: [] }),
+    JSON.stringify({ storyId: 902, schemaVersion: 2, records: [] }),
   );
   const doc = loadEvidence(901, { cwd: FAKE_CWD, standalone: true, fs });
   assert.deepEqual(doc.records, []);
@@ -577,121 +674,99 @@ test('loadEvidence() ignores a file whose schemaVersion does not match', () => {
   assert.deepEqual(doc.records, []);
 });
 
-test('shouldSkip() grants skip on inputFingerprint when SHA differs but inputs are byte-identical', () => {
+test('loadEvidence() reads a commit-keyed file from version 1 as nothing checked', () => {
   const fs = makeFakeFs();
-  const opts = baseOpts({ fs });
-  const configHash = hashCommandConfig({
-    cmd: 'fake-lint',
-    args: ['--no-cache'],
-    cwd: FAKE_CWD,
-  });
-
-  recordPass(
-    {
-      storyId: 901,
-      gateName: 'lint',
-      sha: 'a1b2c3d4e5f60000',
-      configHash,
-      inputFingerprint: 'sha256:beef',
-    },
-    opts,
-  );
-
-  // SHA has moved (e.g. a docs-only commit) but the gate's inputs hashed to
-  // the same fingerprint — skip should fire on the fingerprint.
-  const verdict = shouldSkip(
-    {
-      storyId: 901,
-      gateName: 'lint',
-      currentSha: '9a8b7c6d5e4f0000',
-      configHash,
-      inputFingerprint: 'sha256:beef',
-    },
-    opts,
-  );
-  assert.equal(verdict.skip, true);
-  assert.equal(verdict.reason, 'fingerprint-match');
-  assert.equal(verdict.record.commitSha, 'a1b2c3d4e5f60000');
-
-  const noSkip = shouldSkip(
-    {
-      storyId: 901,
-      gateName: 'lint',
-      currentSha: '9a8b7c6d5e4f0000',
-      configHash,
-      inputFingerprint: 'sha256:cafe',
-    },
-    opts,
-  );
-  assert.equal(noSkip.skip, false);
-  assert.equal(noSkip.reason, 'sha-mismatch');
-
-  const legacyMiss = shouldSkip(
-    {
-      storyId: 901,
-      gateName: 'lint',
-      currentSha: '9a8b7c6d5e4f0000',
-      configHash,
-    },
-    opts,
-  );
-  assert.equal(legacyMiss.skip, false);
-  assert.equal(legacyMiss.reason, 'sha-mismatch');
-
-  // configHash mismatch must always lose, regardless of fingerprint.
-  const configMiss = shouldSkip(
-    {
-      storyId: 901,
-      gateName: 'lint',
-      currentSha: 'a1b2c3d4e5f60000',
-      configHash: hashCommandConfig({
-        cmd: 'fake-lint',
-        args: ['--cache'],
-        cwd: FAKE_CWD,
-      }),
-      inputFingerprint: 'sha256:beef',
-    },
-    opts,
-  );
-  assert.equal(configMiss.skip, false);
-  assert.equal(configMiss.reason, 'config-hash-mismatch');
-});
-
-test('treeFingerprint() keys on committed content, not on the commit', () => {
-  const calls = [];
-  const git = (cwd, ...args) => {
-    calls.push({ cwd, args });
-    return { status: 0, stdout: `${'a'.repeat(40)}\n` };
+  const file = evidencePath(901, { cwd: FAKE_CWD, standalone: true });
+  const configHash = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
+  const record = {
+    gateName: 'lint',
+    commitSha: 'abcdef0',
+    commandConfigHash: configHash,
+    exitCode: 0,
+    durationMs: null,
+    inputFingerprint: `tree:${'a'.repeat(40)}`,
+    timestamp: FIXED_NOW.toISOString(),
   };
-  assert.equal(
-    treeFingerprint('/repo', git),
-    `tree:${'a'.repeat(40)}`,
-    'the tree object id is the content identity a gate can be credited on',
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ storyId: 901, schemaVersion: 1, records: [record] }),
   );
-  assert.deepEqual(calls[0].args, ['rev-parse', 'HEAD^{tree}']);
+  const opts = baseOpts({ fs });
+  const ask = { storyId: 901, gateName: 'lint', configHash };
+  const verdict = shouldSkip({ ...ask, digest: digestOf('abcdef0') }, opts);
+  assert.deepEqual(verdict, { skip: false, reason: 'no-record' });
+  // The next pass starts a file of its own version.
+  recordPass({ ...ask, digest: digestOf('abcdef0') }, opts);
+  assert.equal(loadEvidence(901, opts).records.length, 1);
 });
 
-test('treeFingerprint() resolves to null rather than a false match', () => {
-  // Every failure mode routes back to the SHA-only behaviour: a `null`
-  // fingerprint never satisfies `shouldSkip`'s fingerprint arm, so an
-  // unreadable tree costs a re-run, never a skip the gate did not earn.
-  assert.equal(treeFingerprint('/repo', undefined), null);
-  assert.equal(
-    treeFingerprint('/repo', () => ({ status: 128 })),
-    null,
+test('recordAgain() moves only the passes over the named content', () => {
+  const opts = baseOpts();
+  const configHash = hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] });
+  const pass = (gateName, name) =>
+    recordPass(
+      { storyId: 901, gateName, digest: digestOf(name), configHash },
+      opts,
+    );
+  pass('lint', 'before');
+  pass('typecheck', 'code');
+  recordAgain(
+    { storyId: 901, from: digestOf('before'), to: digestOf('after') },
+    opts,
   );
-  assert.equal(
-    treeFingerprint('/repo', () => ({ status: 0, stdout: '' })),
-    null,
+  const skips = (gateName, name) =>
+    shouldSkip(
+      { storyId: 901, gateName, digest: digestOf(name), configHash },
+      opts,
+    ).skip;
+  assert.equal(skips('lint', 'after'), true);
+  assert.equal(skips('lint', 'before'), false);
+  assert.equal(skips('typecheck', 'code'), true);
+  assert.equal(skips('typecheck', 'after'), false);
+});
+
+/** A git whose tree listing at every ref is `entries`. */
+const listing =
+  (entries) =>
+  (_cwd, ...args) => {
+    assert.deepEqual(args.slice(0, 2), ['ls-tree', '--full-tree']);
+    return { status: 0, stdout: `${entries.join('\n')}\n` };
+  };
+const SRC = `040000 tree ${'a'.repeat(40)}\tsrc`;
+const ROWS = `040000 tree ${'b'.repeat(40)}\tbaselines`;
+const NEW_ROWS = `040000 tree ${'c'.repeat(40)}\tbaselines`;
+
+test('contentDigests() keys on committed content, apart from baselines/', () => {
+  const before = contentDigests('/repo', listing([ROWS, SRC]));
+  const after = contentDigests('/repo', listing([NEW_ROWS, SRC]));
+  assert.notEqual(before.tree, after.tree);
+  assert.equal(before.code, after.code, 'the rows are not code');
+  // Only the top-level directory: a namesake elsewhere is code.
+  const nested = `040000 tree ${'d'.repeat(40)}\tmy-baselines`;
+  assert.notEqual(
+    contentDigests('/repo', listing([ROWS, SRC, nested])).code,
+    before.code,
   );
-  assert.equal(
-    treeFingerprint('/repo', () => ({ status: 0, stdout: 'not-an-oid\n' })),
-    null,
-  );
-  assert.equal(
-    treeFingerprint('/repo', () => {
+});
+
+test('digestFor() hands each check the content it reads', () => {
+  const digests = { tree: 'T', code: 'C' };
+  assert.equal(digestFor('typecheck', digests), 'C');
+  assert.equal(digestFor('coverage-capture', digests), 'C');
+  for (const check of ['lint', 'format', 'test', 'post-capture']) {
+    assert.equal(digestFor(check, digests), 'T', check);
+  }
+  assert.equal(digestFor('lint', null), null);
+});
+
+test('contentDigests() resolves to null rather than a false match', () => {
+  for (const git of [
+    () => ({ status: 128 }),
+    () => ({ status: 0, stdout: '' }),
+    () => {
       throw new Error('git missing');
-    }),
-    null,
-  );
+    },
+  ]) {
+    assert.equal(contentDigests('/repo', git), null);
+  }
 });

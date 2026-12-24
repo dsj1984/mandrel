@@ -73,7 +73,10 @@ export const CLOSE_FLAGS = Object.freeze([
     '--cwd <main-repo>',
     'Main-repo checkout to run from (default: project root).',
   ],
-  ['--skip-validation', 'Skip the close-validation gate chain.'],
+  [
+    '--skip-validation',
+    'Skip the branch check: trust the branch as it stands and run no handoff.',
+  ],
   ['--skip-sync', 'Skip the base-branch sync phase.'],
   ['--no-auto-merge', 'Open the PR without arming native auto-merge.'],
   ['--wait-merge', 'Force the in-close merge wait.'],

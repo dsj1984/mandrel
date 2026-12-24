@@ -1,15 +1,15 @@
 /**
  * Pin the config a delivery run was seeded from (in the init envelope) and
- * fail closed at close when the config changed underneath it — a concurrent
- * edit would otherwise base-sync the Story onto a base it was never seeded
- * from. A missing pin degrades to current config with a loud warning.
+ * fail closed, in the handoff and at close, when the config changed underneath
+ * it — a concurrent edit would otherwise merge into the Story a base it was
+ * never seeded from. A missing pin degrades to current config with a loud warning.
  */
 
 import { readRunScopedPin } from './story-init-envelope.js';
 
 /**
  * Keys whose value belongs to the seeding run. Only `baseBranch`: a wrong base
- * permanently contaminates the branch. Init and close both walk this registry.
+ * permanently contaminates the branch. Init, the handoff and close all walk this registry.
  *
  * @type {Record<string, { read: (config: object) => unknown, label: string }>}
  */
@@ -74,12 +74,12 @@ function formatRunScopedConflict({ storyId, conflicts }) {
       `${label}: pinned at init = \`${String(pinned)}\`, currently resolves to \`${String(current)}\``,
   );
   return (
-    `[single-story-close] Refusing to close Story #${storyId}: run-scoped config changed mid-run. ` +
+    `Refusing to continue Story #${storyId}: run-scoped config changed mid-run. ` +
     `${rows.join('; ')}. ` +
-    'The Story branch was seeded from the pinned value, so closing against the current one would ' +
-    'base-sync it onto a base it was never seeded from. No base-sync or gate run was ' +
-    'performed. A concurrent session most likely edited `.agentrc.json` / `.agentrc.local.json` during ' +
-    'the implementation window: restore the pinned value and re-run close, or re-init the Story against ' +
+    'The Story branch was seeded from the pinned value, so going on with the current one would ' +
+    'merge into it a base it was never seeded from. Nothing was merged and no gate ran. ' +
+    'A concurrent session most likely edited `.agentrc.json` / `.agentrc.local.json` during ' +
+    'the implementation window: restore the pinned value and re-run, or re-init the Story against ' +
     'the new value deliberately.'
   );
 }
@@ -117,7 +117,7 @@ export async function resolveRunScopedConfig({
     const warning =
       `Run-scoped config could not be read from the run's init envelope ` +
       `(no runScopedConfig pin for Story #${storyId}); falling back to the ` +
-      `currently-resolved config (${describeValues(current, keys)}). This close ` +
+      `currently-resolved config (${describeValues(current, keys)}). This run ` +
       'cannot confirm the Story was seeded from these values.';
     progress?.('PIN', `⚠️ ${warning}`);
     return {

@@ -286,7 +286,7 @@ friction logger flips the Story to `agent::blocked` and posts a structured
 
 ## Per-Story acceptance gate
 
-The close-validation chain above proves the code is *healthy*; two handoff
+The gate chain above proves the code is *healthy*; two handoff
 steps prove it satisfies *this Story*. `story-handoff.js` runs every scoped
 `verify[]` entry in the worktree and refuses a branch where one fails, unless a
 `Verify-waiver: <command> — <reason>` commit line waives it. Then the held

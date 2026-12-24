@@ -4,133 +4,167 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
+  checkedIdentity,
   handoffStatePath,
   readCloseDeferral,
   readCreditTimings,
+  readHandoffRecord,
   readReadyHandoff,
   recordCloseDeferral,
+  writeHandoffRecord,
 } from '../../../.agents/scripts/lib/orchestration/handoff-state.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
-/** Close reads the credited run's figures from handoff state. */
+const STORY = 7;
+let tempRoot;
+const config = (overrides = {}) => ({
+  project: { paths: { tempRoot }, commands: { lint: 'npm run lint' } },
+  delivery: {},
+  ...overrides,
+});
+const file = () =>
+  handoffStatePath(path.join(tempRoot, 'orchestration'), STORY);
+const write = (record) => {
+  fs.mkdirSync(path.dirname(file()), { recursive: true });
+  writeHandoffRecord(file(), record);
+};
+
+/** A git whose commit `ref` holds the tree of that name. */
+const git = (_cwd, _verb, _flag, ref) => ({
+  status: 0,
+  stdout: `040000 tree ${ref}\tsrc`,
+});
+const identity = (ref, overrides = {}) =>
+  checkedIdentity({
+    cwd: '/work',
+    ref,
+    baseBranch: 'main',
+    config: config(),
+    git,
+    ...overrides,
+  });
+
+beforeEach(() => {
+  tempRoot = makeTempDir('handoff-state-');
+});
+afterEach(() => {
+  fs.rmSync(tempRoot, { recursive: true, force: true });
+});
+
 describe('handoff-state — readCreditTimings', () => {
-  let tempRoot;
-  const config = () => ({ project: { paths: { tempRoot } } });
   const spawn = { lockWaitMs: 10, hostWaitMs: null, testRunMs: 20 };
-  const write = (state) => {
-    const dir = path.join(tempRoot, 'orchestration');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(handoffStatePath(dir, 7), JSON.stringify({ state }));
-  };
-
-  beforeEach(() => {
-    tempRoot = makeTempDir('handoff-state-');
+  const credited = (credit) => ({
+    state: { results: { 'coverage-capture': credit } },
+    envelope: { depositor: 'coverage-capture' },
   });
 
-  afterEach(() => {
-    fs.rmSync(tempRoot, { recursive: true, force: true });
+  it("returns the credited run's figures", () => {
+    const credit = { lockWait: null, suiteTimings: spawn, spawns: [spawn] };
+    write(credited(credit));
+    assert.deepEqual(readCreditTimings(STORY, config()), credit);
   });
 
-  it('returns the timings keyed to the current credit head', () => {
-    const creditTimings = {
-      head: 'h1',
-      lockWait: null,
-      suiteTimings: spawn,
-      spawns: [spawn],
-    };
-    write({ creditHead: 'h1', creditTimings });
-    assert.deepEqual(readCreditTimings(7, config()), creditTimings);
-  });
-
-  it('is null when absent, corrupt, keyed to a stale head or suite-less', () => {
-    assert.equal(readCreditTimings(7, config()), null, 'absent');
-    write({
-      creditHead: 'h2',
-      creditTimings: { head: 'h1', suiteTimings: spawn, spawns: [spawn] },
-    });
-    assert.equal(readCreditTimings(7, config()), null, 'stale head');
-    write({
-      creditHead: 'h1',
-      creditTimings: { head: 'h1', suiteTimings: null, spawns: [] },
-    });
-    assert.equal(readCreditTimings(7, config()), null, 'no suite ran');
-    fs.writeFileSync(
-      handoffStatePath(path.join(tempRoot, 'orchestration'), 7),
-      '{',
-    );
-    assert.equal(readCreditTimings(7, config()), null, 'corrupt');
-  });
-
-  // The lint carry-forward and post-capture keys share the file.
-  it('reads the credit beside the lint credit and post-capture head', () => {
-    const creditTimings = { head: 'h1', suiteTimings: spawn, spawns: [spawn] };
-    write({
-      creditHead: 'h1',
-      creditTimings,
-      lintCredit: { head: 'h1', configHash: 'sha256:x' },
-      postCaptureHead: 'h1',
-    });
-    assert.deepEqual(readCreditTimings(7, config()), creditTimings);
+  it('is null when absent, corrupt, another version’s or suite-less', () => {
+    assert.equal(readCreditTimings(STORY, config()), null, 'absent');
+    write(credited({ suiteTimings: null, spawns: [] }));
+    assert.equal(readCreditTimings(STORY, config()), null, 'no suite ran');
+    const record = credited({ suiteTimings: spawn, spawns: [spawn] });
+    fs.writeFileSync(file(), JSON.stringify(record));
+    assert.equal(readCreditTimings(STORY, config()), null, 'no version');
+    fs.writeFileSync(file(), '{');
+    assert.equal(readCreditTimings(STORY, config()), null, 'corrupt');
   });
 });
 
-/** Whether close may leave a base merge to CI is read from the same file. */
-describe('handoff-state — what covers a commit', () => {
-  let tempRoot;
-  const config = () => ({ project: { paths: { tempRoot } } });
-  const file = () => handoffStatePath(path.join(tempRoot, 'orchestration'), 7);
-  const write = (record) => {
+describe('handoff-state — readHandoffRecord', () => {
+  it('reports a corrupt file and only that', () => {
+    const errors = [];
+    const read = () =>
+      readHandoffRecord(file(), { onCorrupt: (err) => errors.push(err) });
+    assert.deepEqual(read(), {});
     fs.mkdirSync(path.dirname(file()), { recursive: true });
-    fs.writeFileSync(file(), JSON.stringify(record));
-  };
-
-  beforeEach(() => {
-    tempRoot = makeTempDir('handoff-cover-');
+    fs.writeFileSync(file(), 'null');
+    assert.deepEqual(read(), {});
+    assert.equal(errors.length, 0);
+    fs.writeFileSync(file(), '{"state":');
+    assert.deepEqual(read(), {});
+    assert.equal(errors.length, 1);
   });
+});
 
-  afterEach(() => {
-    fs.rmSync(tempRoot, { recursive: true, force: true });
+describe('handoff-state — what a ready handoff vouches for', () => {
+  const ready = (checked, extra = {}) => ({
+    checked,
+    state: { results: {} },
+    envelope: { status: 'ready', gates: { lint: 'passed' }, ...extra },
   });
+  const vouched = { gates: { lint: 'passed' }, coverageReason: null };
 
-  it('a ready handoff covers its own head only', () => {
-    assert.equal(readReadyHandoff(7, config(), 'h1'), null, 'no handoff ran');
-    write(null);
-    assert.equal(readReadyHandoff(7, config(), 'h1'), null, 'an empty record');
-    write({ state: {}, envelope: { status: 'ready', headSha: 'h1' } });
-    assert.deepEqual(readReadyHandoff(7, config(), 'h1'), {
-      coverageReason: null,
-    });
-    assert.equal(readReadyHandoff(7, config(), 'h2'), null);
-    assert.equal(readReadyHandoff(7, config(), null), null);
+  it('its own content, whatever the commit, and nothing else', () => {
+    const at = identity('tree-1');
+    assert.equal(readReadyHandoff(STORY, config(), at), null, 'no handoff');
+    write(ready(at));
+    assert.deepEqual(readReadyHandoff(STORY, config(), at), vouched);
+    assert.equal(readReadyHandoff(STORY, config(), identity('tree-2')), null);
+    assert.equal(readReadyHandoff(STORY, config(), null), null, 'unreadable');
     for (const status of ['fix-required', 'blocked']) {
-      write({ state: {}, envelope: { status, headSha: 'h1' } });
-      assert.equal(readReadyHandoff(7, config(), 'h1'), null, status);
+      write(ready(at, { status }));
+      assert.equal(readReadyHandoff(STORY, config(), at), null, status);
     }
+  });
+
+  it('one base branch and one set of commands and gate settings', () => {
+    write(ready(identity('tree-1')));
+    const other = (overrides) =>
+      readReadyHandoff(STORY, config(), identity('tree-1', overrides));
+    assert.equal(other({ baseBranch: 'release' }), null);
+    const paths = { tempRoot };
+    for (const changed of [
+      { project: { paths, commands: { lint: 'npm run lint:strict' } } },
+      { delivery: { quality: { gates: { crap: { enabled: false } } } } },
+      { delivery: { handoff: { postSeatChecks: [{ cmd: 'x', args: [] }] } } },
+    ]) {
+      assert.equal(other({ config: config(changed) }), null);
+    }
+    const unrelated = { delivery: { ci: { autoMerge: 'strict' } } };
+    assert.deepEqual(other({ config: config(unrelated) }), vouched);
+  });
+
+  it('nothing in a file an older version wrote', () => {
+    fs.mkdirSync(path.dirname(file()), { recursive: true });
+    const envelope = { status: 'ready', headSha: 'h1' };
+    fs.writeFileSync(
+      file(),
+      JSON.stringify({ state: { creditHead: 'h1' }, envelope }),
+    );
+    assert.equal(readReadyHandoff(STORY, config(), identity('tree-1')), null);
   });
 
   it('carries why that handoff left coverage to CI', () => {
     const coverage = { status: 'deferred', reason: 'suite-of-record-ci' };
-    write({ envelope: { status: 'ready', headSha: 'h1', coverage } });
-    assert.deepEqual(readReadyHandoff(7, config(), 'h1'), {
-      coverageReason: 'suite-of-record-ci',
-    });
+    write(ready(identity('tree-1'), { coverage }));
+    const read = readReadyHandoff(STORY, config(), identity('tree-1'));
+    assert.equal(read.coverageReason, 'suite-of-record-ci');
   });
 
   it('records a deferral beside the handoff state, the newest winning', () => {
-    const envelope = { status: 'ready', headSha: 'h1' };
-    write({ state: { creditHead: 'h1' }, envelope });
-    const deferral = (head) => ({
-      head,
+    write(ready(identity('tree-1')));
+    const deferral = {
+      gates: { lint: 'passed' },
       ciChecks: ['ci'],
       coverageReason: null,
-    });
-    recordCloseDeferral(7, config(), deferral('m1'));
-    assert.deepEqual(readCloseDeferral(7, config(), 'm1'), deferral('m1'));
-    assert.ok(readReadyHandoff(7, config(), 'h1'), 'the handoff stays read');
-    recordCloseDeferral(7, config(), deferral('m2'));
-    assert.equal(readCloseDeferral(7, config(), 'm1'), null);
-    assert.equal(readCloseDeferral(7, config(), null), null);
-    const { state } = JSON.parse(fs.readFileSync(file(), 'utf8'));
-    assert.deepEqual(state, { creditHead: 'h1' });
+    };
+    const read = (ref) => readCloseDeferral(STORY, config(), identity(ref));
+    recordCloseDeferral(STORY, config(), identity('merge-1'), deferral);
+    assert.deepEqual(read('merge-1').ciChecks, ['ci']);
+    assert.deepEqual(
+      readReadyHandoff(STORY, config(), identity('tree-1')),
+      vouched,
+      'the handoff stays read',
+    );
+    recordCloseDeferral(STORY, config(), identity('merge-2'), deferral);
+    assert.equal(read('merge-1'), null);
+    assert.ok(read('merge-2'));
+    assert.equal(readCloseDeferral(STORY, config(), null), null);
   });
 });

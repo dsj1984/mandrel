@@ -1,4 +1,4 @@
-/** The review stage: the held review, started early and awaited last. */
+/** The review stage: the held review, started beside other stages and awaited last. */
 
 import { getEarlyReview } from '../../config/handoff.js';
 import { acceptanceSummary } from '../review-providers/findings-renderer.js';
@@ -11,7 +11,9 @@ import { blocked, creditSkip, HANDOFF_STATUS, ran } from './shared.js';
  */
 function reviewVerdict(ctx, deposit, depositPath, settled) {
   ctx.acceptance = deposit?.acceptance ?? null;
-  if (deposit?.halted) return haltedReview(ctx, deposit, depositPath);
+  if (deposit?.halted && !ctx.reviewOverridden) {
+    return haltedReview(ctx, deposit, depositPath);
+  }
   return ctx.acceptance ? withAcceptance(settled, ctx.acceptance) : settled;
 }
 
@@ -138,9 +140,25 @@ export function startEarlyReview(ctx) {
   startReview(ctx, held);
 }
 
-/** A review-first retry starts the held review at the base merge. */
-export function reviewAtMerge(ctx) {
-  if (ctx.reviewFirst) ensureReview(ctx);
+/** After a run that ended on a CRITICAL the review runs beside preflight. */
+export function startRetryReview(ctx) {
+  if (!ctx.reviewRetry || ctx.reviewPending) return;
+  ctx.reviewEarly = true;
+  startReview(ctx);
+}
+
+/**
+ * Aborts once the pending review halts, to stop the child of the stage it runs
+ * beside. The halt itself is then `ctx.reviewSettled`.
+ *
+ * @returns {AbortSignal}
+ */
+export function haltSignal(ctx) {
+  const abort = new AbortController();
+  ctx.reviewPending?.then((result) => {
+    if (result.stop) abort.abort();
+  });
+  return abort.signal;
 }
 
 /** The envelope's `reviewRound`, present only once a CRITICAL settled. */

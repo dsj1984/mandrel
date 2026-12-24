@@ -7,13 +7,15 @@ import { CHECKS_FAILED_CLASS, CI_RERUN_REFUSED_CLASS } from './merge-poll.js';
 
 /**
  * Classes a close or confirm phase raises outside the merge-wait classifier
- * (review cap, review no-verdict, base sync, GraphQL auth, CI ratchet). Each
- * is raised only beside the `agent::blocked` flip, so each is `operator`.
+ * (review cap, review no-verdict, base sync, any other handoff block, GraphQL
+ * auth, CI ratchet). Each is raised only beside the `agent::blocked` flip, so
+ * each is `operator`.
  */
 const CLOSE_PHASE_BLOCK_CLASSES = Object.freeze([
   'review-cap',
   'review-no-verdict',
   'base-sync-refused',
+  'handoff-blocked',
   'graphql-auth',
   'ci-ratchet-red',
 ]);

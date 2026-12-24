@@ -182,7 +182,7 @@ Both steps resolve that set through **one** rule, stated once in
 `resolveChangedFilesRef` (`.agents/scripts/lib/changed-files.js`): the ref the
 caller named wins, and
 `delivery.quality.gates.crap.incrementalCoverage.baseRef` is the default for a
-caller that names none — the close-validation gate, which passes no `--ref`.
+caller that names none — the handoff's credited capture, which passes no `--ref`.
 Both `coverage-capture` paths and the preview's CRAP baseline join call it, so
 one hook invocation cannot resolve two refs.
 

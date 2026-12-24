@@ -1,11 +1,11 @@
 /**
- * `project.commands.test` is the close `test` gate's command and the one
- * identity every `test` credit hashes.
+ * `project.commands.test` is the `test` gate's command and the one identity
+ * every `test` credit hashes.
  *
  * Pins, through the public seams only: the resolver's fallback and trim; the
- * argv `buildDefaultGates` registers for the plain `test` gate; and that the
- * deposit (`depositTestRunCredit`) and close's probe
- * (`predictsTestEvidenceCredit`) both hash that same argv —
+ * argv `buildDefaultGates` registers for the plain `test` gate; and that a
+ * green run's deposit (`depositTestRunCredit`) and the handoff's own run
+ * (`evidence-gate.js --gate test`) both hash that same argv —
  * byte-identical to `npm test` while the key is unset, so existing credits
  * stay valid. The schema half pins that the key rejects shell composition
  * exactly as its sibling `commands.*` keys do.
@@ -17,18 +17,15 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-
+import { runEvidenceGate } from '../../../evidence-gate.js';
 import {
   COMMANDS_DEFAULTS,
   resolveProjectCommand,
 } from '../../config/commands.js';
 import { getAgentrcValidator } from '../../config-settings-schema.js';
-import {
-  depositTestRunCredit,
-  predictsTestEvidenceCredit,
-} from '../../test-run-credit.js';
+import { depositTestRunCredit } from '../../test-run-credit.js';
 import { hashCommandConfig } from '../../validation-evidence.js';
-import { resolveTestCommand, resolveTestGateArgv } from '../commands.js';
+import { resolveTestGateArgv } from '../commands.js';
 import { buildDefaultGates } from '../gates.js';
 
 const PYTHON_SUITE = 'python3 scripts/validation.py';
@@ -44,8 +41,8 @@ const configWith = (test) => ({
 const git = (_cwd, ...args) => {
   const answers = {
     'rev-parse --abbrev-ref HEAD': 'story-5582',
-    'rev-parse HEAD': 'a'.repeat(40),
-    'rev-parse HEAD^{tree}': 'b'.repeat(40),
+    'ls-tree --full-tree HEAD': `040000 tree ${'b'.repeat(40)}\tsrc`,
+    'status --porcelain --untracked-files=normal': '',
     'rev-parse --git-common-dir': path.join(REPO, '.git'),
   };
   const out = answers[args.join(' ')];
@@ -63,7 +60,7 @@ const testGate = (config) =>
   }).find((gate) => gate.name === 'test');
 
 /** The configHash each credit path computes for `config`. */
-function creditHashes(config) {
+async function creditHashes(config) {
   const hashes = {};
   depositTestRunCredit({
     cwd: WORKTREE,
@@ -73,53 +70,64 @@ function creditHashes(config) {
       hashes.deposit = record.configHash;
     },
   });
-  predictsTestEvidenceCredit({
-    config,
-    storyId: 5582,
-    cwd: WORKTREE,
-    gitSpawnImpl: git,
-    shouldSkipImpl: (input) => {
-      hashes.probe = input.configHash;
-      return { skip: false, reason: 'probe' };
+  const { cmd, args } = resolveTestGateArgv(config);
+  const quiet = () => {};
+  await runEvidenceGate(
+    {
+      scopeId: 5582,
+      standalone: true,
+      gate: 'test',
+      useEvidence: true,
+      cwd: REPO,
+      worktreePath: WORKTREE,
+      runnerArgs: [cmd, ...args],
     },
-  });
+    {
+      gitSpawnFn: git,
+      logger: { info: quiet, warn: quiet, error: quiet, fatal: quiet },
+      shouldSkipFn: (input) => {
+        hashes.handoff = input.configHash;
+        return { skip: true, reason: 'evidence-match' };
+      },
+    },
+  );
   return hashes;
 }
 
-describe('resolveTestCommand', () => {
+describe('resolveTestGateArgv', () => {
+  const argvOf = (config) => {
+    const { cmd, args } = resolveTestGateArgv(config);
+    return [cmd, ...args];
+  };
+
   it('defaults to npm test when unset or there is no config', () => {
-    assert.equal(resolveTestCommand(configWith(undefined)), 'npm test');
-    assert.equal(resolveTestCommand(null), 'npm test');
-    assert.equal(resolveTestCommand({ project: null }), 'npm test');
+    for (const config of [configWith(undefined), null, { project: null }]) {
+      assert.deepEqual(argvOf(config), ['npm', 'test']);
+    }
   });
 
   it('throws, never falls back, on a blank, null or non-string test', () => {
     for (const test of ['   ', null, 42]) {
       assert.throws(
-        () => resolveTestCommand(configWith(test)),
+        () => resolveTestGateArgv(configWith(test)),
         /project\.commands\.test/,
       );
     }
   });
 
   it('returns the configured command, trimmed', () => {
-    assert.equal(
-      resolveTestCommand(configWith(` ${PYTHON_SUITE} `)),
-      PYTHON_SUITE,
-    );
-    assert.deepEqual(resolveTestGateArgv(configWith(PYTHON_SUITE)), {
-      cmd: 'python3',
-      args: ['scripts/validation.py'],
-    });
+    assert.deepEqual(argvOf(configWith(` ${PYTHON_SUITE} `)), [
+      'python3',
+      'scripts/validation.py',
+    ]);
   });
 });
 
-describe('close test gate argv (AC-1, AC-2)', () => {
+describe('the test gate argv (AC-1, AC-2)', () => {
   it('spawns the configured command', () => {
     const gate = testGate(configWith(PYTHON_SUITE));
     assert.equal(gate.cmd, 'python3');
     assert.deepEqual(gate.args, ['scripts/validation.py']);
-    assert.equal(gate.fullSuiteLock, true);
   });
 
   it('spawns npm test, unchanged, when the key is unset', () => {
@@ -130,29 +138,29 @@ describe('close test gate argv (AC-1, AC-2)', () => {
 });
 
 describe('test credit identity (AC-1, AC-2)', () => {
-  it('every credit path hashes the argv close spawns for a configured command', () => {
+  it('every credit path hashes the gate argv for a configured command', async () => {
     const config = configWith(PYTHON_SUITE);
     const gate = testGate(config);
-    const closeHash = hashCommandConfig({
+    const gateHash = hashCommandConfig({
       cmd: gate.cmd,
       args: gate.args,
       cwd: WORKTREE,
     });
-    const hashes = creditHashes(config);
-    assert.equal(hashes.deposit, closeHash);
-    assert.equal(hashes.probe, closeHash);
+    assert.deepEqual(await creditHashes(config), {
+      deposit: gateHash,
+      handoff: gateHash,
+    });
   });
 
-  it('every credit hash is the npm test hash of today when the key is unset', () => {
+  it('every credit hash is the npm test hash of today when the key is unset', async () => {
     const npmTestHash = hashCommandConfig({
       cmd: 'npm',
       args: ['test'],
       cwd: WORKTREE,
     });
-    const hashes = creditHashes(configWith(undefined));
-    assert.deepEqual(hashes, {
+    assert.deepEqual(await creditHashes(configWith(undefined)), {
       deposit: npmTestHash,
-      probe: npmTestHash,
+      handoff: npmTestHash,
     });
   });
 });

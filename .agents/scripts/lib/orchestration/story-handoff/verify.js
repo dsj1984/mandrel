@@ -9,6 +9,7 @@ import {
   VERIFY_RUN_TIMEOUT_MS,
   verifyInvocation,
 } from '../verify-credit.js';
+import { recordResult, resultOf } from './results.js';
 import {
   creditSkip,
   fixRequired,
@@ -82,15 +83,10 @@ export async function stepVerify(ctx) {
   });
   const waived = new Set(ctx.verifyWaivers.map((w) => w.command));
   const commands = scoped.filter((command) => !waived.has(command));
-  const { verifyHead, verifyCommands = [] } = ctx.state;
-  if (
-    verifyHead === ctx.head &&
-    commands.every((c) => verifyCommands.includes(c))
-  ) {
-    return creditSkip(
-      NAME,
-      `verify[] already passed at ${ctx.head.slice(0, 12)}`,
-    );
+  // One result for the set: `commands` says which entries it covers.
+  const passed = resultOf(ctx, NAME, NAME);
+  if (passed && commands.every((c) => passed.commands.includes(c))) {
+    return creditSkip(NAME, 'verify[] already passed over this content');
   }
   const findings = [];
   for (const [index, command] of commands.entries()) {
@@ -107,6 +103,6 @@ export async function stepVerify(ctx) {
       { cause: NAME, evidencePath: findings[0].evidencePath, findings },
     );
   }
-  Object.assign(ctx.state, { verifyHead: ctx.head, verifyCommands: commands });
+  recordResult(ctx, NAME, NAME, { commands });
   return ran(NAME, `${commands.length} passed, ${waived.size} waived`);
 }

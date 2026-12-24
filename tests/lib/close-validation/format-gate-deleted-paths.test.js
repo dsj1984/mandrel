@@ -9,9 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
 
-import { listChangedFilesForFormatGate } from '../../../.agents/scripts/lib/close-validation/commands.js';
+import { applyChangedFileScope } from '../../../.agents/scripts/lib/close-validation/commands.js';
 import { buildDefaultGates } from '../../../.agents/scripts/lib/close-validation/gates.js';
-import { applyChangedFileScope } from '../../../.agents/scripts/lib/close-validation/runner.js';
 import { gitSync } from '../../../.agents/scripts/lib/git-utils.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
@@ -38,19 +37,13 @@ before(() => {
 });
 
 describe('format gate scope excludes deleted paths', () => {
-  it('listChangedFilesForFormatGate omits a deleted .js path', () => {
-    const files = listChangedFilesForFormatGate({ cwd: root, baseRef: 'main' });
-    assert.deepEqual(files.sort(), ['added.json', 'keep.js']);
-  });
-
   it('the gate never hands a deleted .js path to the formatter', () => {
     const gate = buildDefaultGates({ cwd: root, baseBranch: 'main' }).find(
       (g) => g.name === 'format',
     );
     const run = applyChangedFileScope({ gate, spawnCwd: root, log: () => {} });
     assert.equal(run.skip, false);
-    assert.ok(run.args.includes('keep.js'));
-    assert.ok(run.args.includes('added.json'));
-    assert.ok(!run.args.includes('gone.js'));
+    const files = run.args.slice(gate.args.length - 1);
+    assert.deepEqual(files.sort(), ['added.json', 'keep.js']);
   });
 });

@@ -38,9 +38,8 @@ subject referencing the Story via `(refs #<storyId>)` — see
 ## Push Validation & Reliability (MUSTs)
 
 1. Validate locally **before** `git push`. On a Story branch that is the
-   one credited suite run (`deliver-digest.md` § 5); close runs every
-   other gate, so do not pre-run them. Elsewhere, run the configured
-   validation commands.
+   handoff (`deliver-digest.md` § 5), which runs every gate, so do not
+   pre-run them. Elsewhere, run the configured validation commands.
 2. Do NOT assume a push succeeded unless the output confirms the remote
    ref was updated (`[new branch]`, `[up to date]`, `... -> ...`).
 3. If a `pre-push` hook rejects, fix the cause and create a NEW follow-up

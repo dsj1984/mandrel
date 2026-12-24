@@ -15,7 +15,11 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { storyProgressPath } from '../../config/temp-paths.js';
 import { collectTempEntries } from '../../temp-retention.js';
 import { makeTempDir } from '../../test-temp.js';
-import { createStoryProgress, handoffStepName } from '../story-progress.js';
+import {
+  createStoryProgress,
+  handoffStepName,
+  readRun,
+} from '../story-progress.js';
 
 let tempRoot;
 let config;
@@ -164,6 +168,59 @@ describe('createStoryProgress', () => {
     assert.equal(rec.file, null);
     assert.equal(rec.phase('push'), false);
     assert.equal(debugs.length, 1);
+  });
+});
+
+describe('readRun', () => {
+  const start = (phase = 'review') => {
+    const rec = createStoryProgress({ storyId: 7, stage: 'handoff', config });
+    rec.phase(phase);
+    return rec;
+  };
+  const minutes = (n) => Date.now() + n * 60_000;
+
+  it('is null for a Story no run has touched, or an unreadable id', () => {
+    assert.equal(readRun(7, config), null);
+    assert.equal(readRun(0, config), null);
+  });
+
+  it('on the same host the process answers, however quiet the run', () => {
+    start();
+    const quiet = { nowMs: minutes(40) };
+    const run = readRun(7, config, { ...quiet, isAlive: () => true });
+    assert.deepEqual(
+      [run.stage, run.phase, run.live],
+      ['handoff', 'review', true],
+    );
+    assert.ok(run.ageMs > 30 * 60_000);
+    assert.equal(readRun(7, config, { isAlive: () => false }).live, false);
+  });
+
+  it('asks about the process that wrote the record', () => {
+    start();
+    const asked = [];
+    readRun(7, config, { isAlive: (pid) => asked.push(pid) });
+    assert.deepEqual(asked, [process.pid]);
+  });
+
+  it('a pid alive longer than any run is some other process', () => {
+    start();
+    const probe = { nowMs: minutes(7 * 60), isAlive: () => true };
+    assert.equal(readRun(7, config, probe).live, false);
+  });
+
+  it('elsewhere the last sign of life answers, a long step by its log', () => {
+    const rec = start('credited-run');
+    const elsewhere = { host: 'another-host', isAlive: () => false };
+    const at = (n) => readRun(7, config, { ...elsewhere, nowMs: minutes(n) });
+    assert.equal(at(1).live, true);
+    assert.equal(at(3).live, false);
+    const log = path.join(tempRoot, 'suite.log');
+    fs.writeFileSync(log, 'still printing');
+    rec.evidence(log);
+    const later = new Date(minutes(10));
+    fs.utimesSync(log, later, later);
+    assert.equal(at(11).live, true);
   });
 });
 

@@ -55,6 +55,7 @@ const CLOSE_PHASE_BLOCK_CLASSES = Object.freeze([
   'review-cap',
   'review-no-verdict',
   'base-sync-refused',
+  'handoff-blocked',
   'graphql-auth',
   'ci-ratchet-red',
 ]);

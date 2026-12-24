@@ -1,33 +1,36 @@
 /**
- * story-handoff.js — the story-worker's whole post-implementation tail as one
- * deterministic sequence: Story body, light-scope and app checks → base merge → blocking
- * preflight (a fast lane; lint and format deposited as close's credit,
- * quality-preview, baselined ratchets; then the held review starts, or beside
- * them once the fast lane is clean under `earlyReview`) → lowered baselines
- * banked → the Story's scoped `verify[]` entries → the one credited run, which a halted
- * review skips or aborts → baseline seating → close's post-capture CRAP and
- * baselines scoring → push + remote-ref check → review awaited. It runs exactly what deliver-digest § 5 and deliver-reference
- * define, with close's own gate identities, and settles one envelope:
+ * story-handoff.js — the one place a Story branch is checked, as one
+ * deterministic sequence: Story body, light-scope and app checks → base merge
+ * → blocking preflight (a fast lane; typecheck, lint and format; the quality
+ * preview; the baselined ratchets) → lowered baselines banked → the Story's
+ * scoped `verify[]` entries → the one credited suite, which a halted review
+ * skips or aborts → baseline seating → post-capture CRAP and baselines
+ * scoring → push + remote-ref check → review awaited. The worker runs it, and
+ * close runs it in process for a branch no `ready` handoff vouches for. It
+ * settles one envelope:
  *
  * - `ready` (exit 0) — hand off.
  * - `fix-required` (exit 2) — the worker can fix it by editing the branch;
  *   labels untouched.
  * - `blocked` (exit 1) — the worker cannot: a rejected push, an unreachable
  *   remote, an unconfirmed base branch, an unregistered baseline merge
- *   driver, a light receipt whose diff outgrew the light path, a CRITICAL at the review round cap or a suite that lost workers to host memory (exit 77). Flips `agent::blocked` and posts a `friction` comment.
+ *   driver, a light receipt whose diff outgrew the light path, a CRITICAL at
+ *   the review round cap or a suite that lost workers to host memory (exit
+ *   77). Flips `agent::blocked` and posts a `friction` comment.
  *
  * Each stage lives in `story-handoff/`; this module is the sequencer that
  * walks the stage table, handing each stage only its own injected seams.
  *
- * Idempotent: a re-run skips every step whose result is still valid for the
- * current HEAD, judged by the step's output signal, never its exit code alone.
- * Never runs close, opens a PR or writes any label but `agent::blocked`.
+ * Idempotent: a re-run skips every check that already passed over the content
+ * now committed (`story-handoff/results.js`), judged by the step's output
+ * signal, never its exit code alone. Never runs close, opens a PR or writes any
+ * label but `agent::blocked`.
  */
 
 import { pruneStaleCrapRows } from '../baselines/crap-prune.js';
 import { isCaptureFresh } from '../baselines/seat-missing.js';
 import { createLockEventChannel } from '../close-lock-events.js';
-import { applyChangedFileScope } from '../close-validation/runner.js';
+import { applyChangedFileScope } from '../close-validation/commands.js';
 import { withSuiteAdmission } from '../full-suite-lock.js';
 import { syncBranchFromBase } from '../git/sync-from-base.js';
 import {
@@ -37,10 +40,13 @@ import {
 } from '../observability/handoff-telemetry.js';
 import { emitRuntimeFriction } from '../observability/runtime-friction.js';
 import { scanTestWeakening } from '../test-weakening.js';
-import { writeFileAtomic } from '../util/atomic-write.js';
 import { defaultSleep } from '../util/sleep.js';
-import { coverageEnvelope } from './handoff-gates.js';
-import { handoffStatePath } from './handoff-state.js';
+import { coverageEnvelope, gateOutcomes } from './handoff-gates.js';
+import {
+  checkedIdentity,
+  handoffStatePath,
+  writeHandoffRecord,
+} from './handoff-state.js';
 import { requestedLanes } from './preflight-lanes.js';
 import { probeHeldReviewDiff } from './review-deposit.js';
 import { readReviewHistory } from './review-history.js';
@@ -50,7 +56,6 @@ import {
   stepRestoreBanked,
 } from './story-handoff/bank-lower-baselines.js';
 import { stepBaseMerge } from './story-handoff/base-merge.js';
-import { sameTreeSkip, settleSameTree } from './story-handoff/carry.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
 import { hostResourcesEnvelope } from './story-handoff/host-resources.js';
 import { lightScopeStop } from './story-handoff/light-scope.js';
@@ -62,8 +67,11 @@ import {
   settleWithReview,
   stepReview,
 } from './story-handoff/review.js';
-import { stepReviewFirst } from './story-handoff/review-first.js';
-import { createContext, sharedDeps } from './story-handoff/run-context.js';
+import {
+  createContext,
+  resolveSeededBase,
+  sharedDeps,
+} from './story-handoff/run-context.js';
 import { stepSeat } from './story-handoff/seat.js';
 import { stepSeatStatic } from './story-handoff/seat-static.js';
 import {
@@ -93,24 +101,20 @@ function beforeRun(step) {
  * tree that is pushed. The CRAP prune runs before preflight, so no check reads
  * a row of a method the change removed; rows an earlier round banked and the
  * branch needs again go back there too. Lowered rows are banked while every
- * suite credit is still to come. On the evidence-gate path the
- * `test` credit is keyed on the tree, so the seat goes first and cannot void
- * it; the capture stamp's digests leave `baselines/` out, so the CRAP and
- * coverage seat after the capture keeps the stamp fresh.
+ * suite credit is still to come. The `test` command may read `baselines/`, so
+ * the seat goes before it; the capture's digests leave them out, and the CRAP
+ * and coverage seat needs what the capture measured.
  *
- * A review-first retry awaits the held review right after the base merge.
- *
- * @param {{ depositor: 'coverage-capture'|'test', reviewFirst?: boolean }} ctx
+ * @param {{ depositor: 'coverage-capture'|'test' }} ctx
  * @returns {Array<(ctx: object) => Promise<StepResult>>}
  */
-function stepOrder({ depositor, reviewFirst }) {
+function stepOrder({ depositor }) {
   const middle =
     depositor === 'test'
       ? [beforeRun(stepSeat), beforeRun(stepCreditedRun)]
       : [beforeRun(stepCreditedRun), stepSeat];
   return [
     stepBaseMerge,
-    ...reviewFirstStep(reviewFirst),
     stepSeatStatic,
     stepRestoreBanked,
     stepPreflight,
@@ -121,10 +125,6 @@ function stepOrder({ depositor, reviewFirst }) {
     stepPush,
     stepReview,
   ];
-}
-
-function reviewFirstStep(reviewFirst) {
-  return reviewFirst ? [stepReviewFirst] : [];
 }
 
 /** `--report-all`: the steps that spawn no suite and write nothing. */
@@ -165,21 +165,18 @@ const reviewTiming = ({ reviewMs, reviewEarly }) => ({
 async function runSteps(ctx, steps, seams) {
   ctx.lanes = requestedLanes(ctx);
   const order = ctx.reportAll ? REPORT_ALL_STEPS : stepOrder(ctx);
-  ctx.order = order;
   let first = null;
   for (const step of order) {
     ctx.stepName = handoffStepName(step);
     ctx.storyProgress.phase(ctx.stepName);
     const view = stageView(ctx, seams[ctx.stepName] ?? {});
-    const settled = await timed(ctx, async () => [await step(view)].flat());
-    const results = settled.map((r) => sameTreeSkip(ctx, r));
+    const results = await timed(ctx, async () => [await step(view)].flat());
     for (const result of results) {
       steps.push(result);
       ctx.progress(result.name, `${result.outcome} — ${result.detail}`);
     }
     const stop = results.find((r) => r.stop);
     if (stop && !ctx.reportAll) return stop;
-    if (step === stepBaseMerge) settleSameTree(ctx);
     first ??= stop ?? null;
   }
   if (!ctx.reportAll || first) return first;
@@ -207,7 +204,7 @@ const PRECHECK = Object.freeze({ cause: 'precheck' });
 
 /**
  * Refusals before any step: the handoff runs on the Story branch with the
- * implementation committed.
+ * implementation committed, against the base the Story was seeded from.
  *
  * @returns {StepResult|null}
  */
@@ -222,6 +219,11 @@ function branchPrecheck(ctx) {
   }
   if (!ctx.head) {
     return fixRequired('precheck', 'HEAD does not resolve', PRECHECK);
+  }
+  if (ctx.baseConflict) {
+    return fixRequired('precheck', ctx.baseConflict, {
+      cause: 'base-branch-changed',
+    });
   }
   const dirty = changedPaths(ctx.git, ctx.cwd);
   if (dirty.length > 0) {
@@ -311,6 +313,7 @@ function stageSeams(deps) {
 async function runHandoff(ctx, seams, inputs) {
   const steps = [];
   let stop;
+  ctx.storyProgress.phase('precheck');
   try {
     [stop] = await timed(ctx, async () =>
       [await precheck(ctx, inputs)].filter(Boolean),
@@ -365,7 +368,7 @@ const contractEnvelope = ({ appCheck, verifyWaivers }) => ({
   ...(verifyWaivers.length > 0 ? { verifyWaivers } : {}),
 });
 
-async function buildEnvelope(ctx, { steps, stop, status }, io) {
+async function buildEnvelope(ctx, { steps, stop, status, gates }, io) {
   const credited = steps.find((s) => s.name === 'credited-run');
   return {
     kind: 'story-handoff',
@@ -384,7 +387,7 @@ async function buildEnvelope(ctx, { steps, stop, status }, io) {
     ...coverageEnvelope(ctx),
     ...hostResourcesEnvelope(ctx),
     ...ctx.baseMergeEnvelope,
-    ...(ctx.carry ? { carry: ctx.carry } : {}),
+    ...gates,
     ...contractEnvelope(ctx),
     ...stopEnvelope(stop),
     attempt: await nextHandoffAttempt({
@@ -399,10 +402,11 @@ async function buildEnvelope(ctx, { steps, stop, status }, io) {
 }
 
 async function recordRun(ctx, envelope, io) {
-  writeFileAtomic(
-    handoffStatePath(io.logDir, ctx.storyId),
-    `${JSON.stringify({ state: ctx.state, envelope }, null, 2)}\n`,
-  );
+  writeHandoffRecord(handoffStatePath(io.logDir, ctx.storyId), {
+    checked: checkedIdentity(ctx),
+    state: ctx.state,
+    envelope,
+  });
   await emitHandoffRecord({
     storyId: ctx.storyId,
     envelope,
@@ -414,7 +418,10 @@ async function recordRun(ctx, envelope, io) {
 
 /**
  * @param {{ storyId: number, cwd: string, config: object, reportAll?: boolean,
- *   appCheck?: { status?: string|null, evidence?: string|null } }} input
+ *   appCheck?: { status?: string|null, evidence?: string|null },
+ *   baseSync?: { baselineRef?: string }|null, reviewOverridden?: boolean }} input
+ *   `baseSync` and `reviewOverridden` are close's: it already synced the base,
+ *   and its operator rejected the review's CRITICALs, which close then records.
  * @param {{
  *   git?: typeof gitSpawn,
  *   runCommand?: (cmd: string, args: string[], opts: { cwd: string }) => Promise<{ status: number, stdout: string, stderr: string, timedOut?: boolean }>,
@@ -422,6 +429,7 @@ async function recordRun(ctx, envelope, io) {
  *   probeBaseSync?: typeof import('../git/base-sync-probe.js').probeBaseSync,
  *   probeReview?: typeof probeHeldReviewDiff,
  *   computeReview: (input: { storyId: number, cwd: string, config: object, contract: import('./story-contract.js').StoryContract }) => Promise<{ written: boolean, path?: string, reason?: string, deposit?: object }>,
+ *   readPinFn?: typeof import('./story-init-envelope.js').readRunScopedPin,
  *   readPackageScriptsFn?: typeof readPackageScripts,
  *   getChangedFilesFn?: typeof import('../changed-files.js').getChangedFiles,
  *   block?: (args: { storyId: number, config: object, reason: string, detail: string, nextCommand?: string }) => Promise<void>,
@@ -449,18 +457,34 @@ async function recordRun(ctx, envelope, io) {
  *   readSignals?: typeof import('../signals/write.js').forEachLine,
  *   readReviewHistoryFn?: typeof readReviewHistory,
  *   scanTestWeakening?: typeof scanTestWeakening,
- * }} deps `evidenceCwd` anchors close's evidence store (the main checkout);
+ * }} deps `evidenceCwd` anchors the evidence store (the main checkout);
  *   `runCommand` receives `onChunk`, `signal` and (when set)
  *   `timeoutMs` beside `cwd`/`env`; a runner that never calls `onChunk`
  *   still gets its whole output written at settle.
  * @returns {Promise<{ envelope: object, exitCode: number }>}
  */
 export async function runStoryHandoff(
-  { storyId, cwd, config, reportAll = false, appCheck = {} },
+  {
+    storyId,
+    cwd,
+    config,
+    reportAll = false,
+    appCheck = {},
+    baseSync = null,
+    reviewOverridden = false,
+  },
   deps,
 ) {
   const io = sharedDeps(config, deps);
-  const ctx = createContext({ storyId, cwd, config, reportAll }, io, deps);
+  const base = await resolveSeededBase(
+    { storyId, config },
+    { io, readPinFn: deps.readPinFn },
+  );
+  const ctx = createContext(
+    { storyId, cwd, config, reportAll, baseSync, reviewOverridden, ...base },
+    io,
+    deps,
+  );
   const seams = stageSeams(deps);
   ctx.reviewer = stageView(ctx, seams.review);
   const { steps, stop } = await runHandoff(ctx, seams, {
@@ -471,7 +495,10 @@ export async function runStoryHandoff(
   });
   const status = stop?.stop ?? HANDOFF_STATUS.READY;
   if (status === HANDOFF_STATUS.BLOCKED) await blockOnStop(ctx, stop, io.block);
-  const envelope = await buildEnvelope(ctx, { steps, stop, status }, io);
+  const gates = stop
+    ? {}
+    : { gates: gateOutcomes(stageView(ctx, seams.preflight)) };
+  const envelope = await buildEnvelope(ctx, { steps, stop, status, gates }, io);
   if (!reportAll) await recordRun(ctx, envelope, io);
   return { envelope, exitCode: EXIT_CODES[status] };
 }

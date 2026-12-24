@@ -7,14 +7,8 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { resolveConfig } from '../../config-resolver.js';
-import { closeTestGate, closeTestScope } from '../skip-branch-test.js';
-
-/** The shared resolver, reached through close's skip-branch entry point. */
-const resolveSkipBranchScope = (opts) =>
-  closeTestScope({ skipBranch: true, ...opts });
-const buildSkipBranchTestGate = ({ config, ...scope }) =>
-  closeTestGate(config, scope);
-
+import { hashCommandConfig } from '../../validation-evidence.js';
+import { scopedEvidenceRun, skipBranchDeposit } from '../skip-branch-test.js';
 import {
   resolveTestChangedCommand,
   substituteChangedSince,
@@ -76,18 +70,23 @@ function mergeBaseGit(result) {
   return git;
 }
 
-describe('skip-branch scope resolver (Story #5961)', () => {
+describe('the skip-branch deposit (Story #5961)', () => {
   it('scopes testChanged to the origin/<baseBranch> merge-base', () => {
     const config = loadConfig({ testChanged: TEST_CHANGED });
     const git = mergeBaseGit({ status: 0, stdout: `${MERGE_BASE}\n` });
-    const scope = resolveSkipBranchScope({
+    const deposit = skipBranchDeposit({
       config,
       cwd: ROOT,
       baseBranch: 'trunk',
       gitSpawnImpl: git,
     });
-    assert.equal(scope.since, MERGE_BASE);
-    assert.equal(scope.testChanged.raw, TEST_CHANGED);
+    assert.deepEqual(deposit.argv, [
+      '--changed-since',
+      MERGE_BASE,
+      '--',
+      ...TEST_CHANGED.split(' '),
+    ]);
+    assert.match(deposit.label, /testChanged since dddddddddddd/);
     assert.deepEqual(git.calls, [
       { cwd: ROOT, args: ['merge-base', 'origin/trunk', 'HEAD'] },
     ]);
@@ -99,13 +98,14 @@ describe('skip-branch scope resolver (Story #5961)', () => {
   ]) {
     it(`falls back naming the unset command when testChanged is ${label}`, () => {
       const git = mergeBaseGit({ status: 0, stdout: MERGE_BASE });
-      const scope = resolveSkipBranchScope({
+      const deposit = skipBranchDeposit({
         config: loadConfig(commands),
         cwd: ROOT,
         baseBranch: 'main',
         gitSpawnImpl: git,
       });
-      assert.match(scope.fallback, /no `project\.commands\.testChanged`/);
+      assert.match(deposit.fallback, /no `project\.commands\.testChanged`/);
+      assert.deepEqual(deposit.argv, ['--', 'npm', 'test']);
       assert.equal(git.calls.length, 0);
     });
   }
@@ -116,13 +116,14 @@ describe('skip-branch scope resolver (Story #5961)', () => {
     ['throws', new Error('spawn failed')],
   ]) {
     it(`falls back to the full suite when merge-base ${label}`, () => {
-      const scope = resolveSkipBranchScope({
+      const deposit = skipBranchDeposit({
         config: loadConfig({ testChanged: TEST_CHANGED }),
         cwd: ROOT,
         baseBranch: 'main',
         gitSpawnImpl: mergeBaseGit(result),
       });
-      assert.deepEqual(scope, { fallback: 'merge-base unreadable' });
+      assert.equal(deposit.fallback, 'merge-base unreadable');
+      assert.deepEqual(deposit.argv, ['--', 'npm', 'test']);
     });
   }
 
@@ -147,20 +148,21 @@ describe('skip-branch scope resolver (Story #5961)', () => {
     );
   });
 
-  it('builds a scoped test gate credited under the full-suite identity', () => {
-    const config = loadConfig({ testChanged: TEST_CHANGED });
-    const scope = resolveSkipBranchScope({
-      config,
+  it('credits the scoped run under the full-suite identity', () => {
+    const [cmd, ...args] = TEST_CHANGED.split(' ');
+    const run = scopedEvidenceRun({
+      cmd,
+      args,
+      since: MERGE_BASE,
+      config: loadConfig({ testChanged: TEST_CHANGED }),
       cwd: ROOT,
-      baseBranch: 'main',
-      gitSpawnImpl: mergeBaseGit({ status: 0, stdout: MERGE_BASE }),
     });
-    const gate = buildSkipBranchTestGate({ config, ...scope });
-    assert.equal(gate.name, 'test');
-    assert.deepEqual(gate.args, ['vitest', 'run', '--changed', MERGE_BASE]);
-    assert.deepEqual(gate.env, { MANDREL_CHANGED_SINCE: MERGE_BASE });
-    assert.equal(gate.fullSuiteLock, true);
-    assert.deepEqual(gate.evidenceIdentity, { cmd: 'npm', args: ['test'] });
-    assert.deepEqual(gate.evidenceNote, { scope: 'delta', since: MERGE_BASE });
+    assert.deepEqual(run.cmdArgs, ['vitest', 'run', '--changed', MERGE_BASE]);
+    assert.deepEqual(run.env, { MANDREL_CHANGED_SINCE: MERGE_BASE });
+    assert.deepEqual(run.note, { scope: 'delta', since: MERGE_BASE });
+    assert.equal(
+      run.configHash,
+      hashCommandConfig({ cmd: 'npm', args: ['test'], cwd: ROOT }),
+    );
   });
 });

@@ -45,7 +45,7 @@ const KEY_MEANINGS = Object.freeze({
   'project.docsContextFiles':
     'Authoritative files an agent must read before starting any task.',
   'project.commands.test':
-    "Test command close's `test` gate runs and its credit identity hashes.",
+    'Test command the credited suite run spawns and its credit is hashed under.',
   'project.commands.typecheck':
     'Typecheck command (null disables the typecheck gate).',
   'project.commands.lint': 'Lint command (null disables the lint gate).',
@@ -120,7 +120,7 @@ const KEY_MEANINGS = Object.freeze({
   'delivery.feedbackLoop.outcomeRecord':
     'When true, each close attempt updates one story-outcome comment on the Story for story-outcomes-report.js.',
   'delivery.quality.requireBaselines':
-    'When true, absent baseline artifacts fail close-validation instead of skipping cleanly.',
+    'When true, absent baseline artifacts fail the handoff instead of skipping cleanly.',
   'delivery.refactorStage.enabled':
     'Whether a dedicated refactor stage runs during delivery.',
 
@@ -136,7 +136,7 @@ const KEY_MEANINGS = Object.freeze({
 const PREFIX_MEANINGS = Object.freeze([
   [
     'delivery.quality.gates',
-    'Quality-gate threshold/configuration for the delivery close gate.',
+    'Quality-gate threshold/configuration for the delivery gates.',
   ],
   ['delivery.quality', 'Delivery-time quality configuration.'],
   ['delivery.mergeWatch', 'Merge-wait posture and wall-clock budget.'],

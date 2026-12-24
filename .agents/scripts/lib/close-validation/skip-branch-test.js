@@ -1,8 +1,8 @@
 /**
  * The skip-branch `test` run: when coverage-capture takes its incremental
- * skip, handoff and close run `project.commands.testChanged` keyed on the
+ * skip, the handoff runs `project.commands.testChanged` keyed on the
  * `origin/<baseBranch>` merge-base instead of the full suite, credited under
- * close's full-suite `test` identity as `scope: delta`.
+ * the full-suite `test` identity as `scope: delta`.
  */
 
 import { gitSpawn } from '../git-utils.js';
@@ -26,8 +26,8 @@ function readMergeBase(gitSpawnImpl, cwd, baseBranch) {
 }
 
 /**
- * The scope both handoff and close read: `testChanged` and the merge-base it
- * is keyed on, or the reason the full suite runs instead.
+ * `testChanged` and the merge-base it is keyed on, or the reason the full
+ * suite runs instead.
  *
  * @returns {{ testChanged: object, since: string } | { fallback: string }}
  */
@@ -43,48 +43,9 @@ function resolveSkipBranchScope({
   return since ? { testChanged, since } : { fallback: 'merge-base unreadable' };
 }
 
-function buildSkipBranchTestGate({ config, testChanged, since }) {
-  const short = since.slice(0, 12);
-  return {
-    name: 'test',
-    label: `test (testChanged since ${short})`,
-    ...substituteChangedSince(testChanged, since),
-    fullSuiteLock: true,
-    evidenceIdentity: resolveTestGateArgv(config),
-    evidenceNote: { scope: 'delta', since },
-    hint: `\`${testChanged.raw}\` (\`project.commands.testChanged\`, the tests affected since ${short}) exited non-zero. Fix the failing tests, commit, and re-run close.`,
-  };
-}
-
-export function closeTestGate(config, scope) {
-  return scope?.since
-    ? buildSkipBranchTestGate({ config, ...scope })
-    : { name: 'test', ...resolveTestGateArgv(config), fullSuiteLock: true };
-}
-
-const SKIP_PREFIX =
-  '[close-validation] coverage-capture will take the incremental skip (no changed file under the CRAP target dirs) — registering';
-
-function describeCloseScope(scope) {
-  return scope.since
-    ? `${SKIP_PREFIX} the \`test\` gate as \`project.commands.testChanged\` since ${scope.since.slice(0, 12)}, credited as the full suite.`
-    : `${SKIP_PREFIX} the plain \`test\` gate (${scope.fallback}) so this close still runs the suite.`;
-}
-
-export function closeTestScope({ skipBranch, log, gitSpawnImpl, ...where }) {
-  if (!skipBranch) return null;
-  const scope = resolveSkipBranchScope({
-    ...where,
-    baseBranch: where.baseBranch || 'main',
-    ...(gitSpawnImpl ? { gitSpawnImpl } : {}),
-  });
-  log?.(describeCloseScope(scope));
-  return scope;
-}
-
 /**
  * The handoff's `test` deposit tail for evidence-gate and its step label: the
- * scoped run, or close's full `test` argv naming why.
+ * scoped run, or the full `test` argv naming why.
  *
  * @returns {{ argv: string[], label: string, fallback?: string }}
  */
@@ -120,7 +81,7 @@ export function changedSinceError(gate, changedSince) {
 
 /**
  * evidence-gate's scoped run: the token substituted, the sha in the env, and
- * the pass credited under close's full-suite `test` identity.
+ * the pass credited under the full-suite `test` identity.
  */
 export function scopedEvidenceRun({ cmd, args, since, config, cwd }) {
   const run = substituteChangedSince({ cmd, args }, since);
@@ -129,7 +90,6 @@ export function scopedEvidenceRun({ cmd, args, since, config, cwd }) {
     cmdArgs: run.args,
     env: run.env,
     note: { scope: 'delta', since },
-    // Hashed exactly as close's runner hashes the `test` gate it spends this on.
     configHash: hashCommandConfig({ ...resolveTestGateArgv(config), cwd }),
   };
 }

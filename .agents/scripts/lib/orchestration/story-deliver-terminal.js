@@ -53,6 +53,8 @@ function quoteForPlan(prompt) {
   return capped.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+const quotePath = (file) => (/\s/.test(file) ? `"${file}"` : file);
+
 /** Every "what now?" answer builds its command here so surfaces never drift. */
 export const NEXT_COMMANDS = Object.freeze({
   /**
@@ -67,6 +69,9 @@ export const NEXT_COMMANDS = Object.freeze({
   /** Re-run close for a Story whose PR was never opened. */
   close: (storyId) =>
     `node .agents/scripts/single-story-close.js --story ${storyId}`,
+  /** Check the branch again, once what the handoff found is fixed. */
+  handoff: (storyId, cwd) =>
+    `node .agents/scripts/story-handoff.js --story ${storyId} --cwd ${quotePath(cwd)}`,
   implement: (storyId) =>
     `node .agents/scripts/single-story-init.js --story ${storyId}`,
   resync: (storyId) =>
@@ -106,7 +111,7 @@ function withRecovery(blocked) {
  *   Close's base-sync decision; `null` when no sync ran, absent when not passed.
  * @param {'pushed'|'skipped-already-at-head'|null} [args.pushOutcome]
  * @param {{ applied: 'full'|'deferred-to-ci', reason: string, detail?: string, deferredGates: string[], ciChecks: string[] }} [args.revalidation]
- *   What close did with its gates after a base merge; absent without one.
+ *   Who checks the content a base merge made; absent without one.
  * @param {{ schema: object|null, error: string|null }} [args.schemaSource]
  *   Test seam.
  */
@@ -242,7 +247,7 @@ function tolerantConfig(resolveConfigImpl) {
 }
 
 /**
- * Disk copy of the envelope beside the Story's gate log — stdout's one reader
+ * Disk copy of the envelope beside the Story's handoff state — stdout's one reader
  * may have ended its turn. Best-effort (every failure returns `null`; stdout
  * is the contract) and atomic (pid-scoped tmp + rename, since a router may
  * poll mid-close). `config` is resolved lazily because crash-path emitters

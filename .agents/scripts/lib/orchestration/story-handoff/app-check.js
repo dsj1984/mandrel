@@ -1,5 +1,6 @@
 /** The app check: a change to a screen is looked at in the running app before the handoff. */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { matchWebSurface } from '../../audit-suite/selector.js';
@@ -34,7 +35,8 @@ function reasonFor(match) {
  *   `readFiles` is called only when the skill exists; `null` (an underivable
  *   change set) keeps a web-capable project's check required.
  * @param {{ exists?: (file: string) => boolean, matchWebSurfaceFn?: typeof matchWebSurface }} [deps]
- * @returns {{ required: boolean, reason: string }}
+ * @returns {{ required: boolean, reason: string, screens?: string|null }}
+ *   `screens` digests the changed screen files, `null` when they are unknown.
  */
 export function resolveAppCheck(
   { readFiles, cwd, config },
@@ -51,7 +53,37 @@ export function resolveAppCheck(
     config,
     projectRoot: cwd,
   });
-  return { required: match.detected, reason: reasonFor(match) };
+  return {
+    required: match.detected,
+    reason: reasonFor(match),
+    screens: match.indeterminate ? null : digestFiles(cwd, match.matchedPaths),
+  };
+}
+
+/** A deleted file counts by its absence. */
+function digestFiles(cwd, paths) {
+  const hash = createHash('sha256');
+  for (const rel of [...paths].sort()) {
+    hash.update(`${rel}\0${fileHash(path.join(cwd, rel))}\0`);
+  }
+  return hash.digest('hex');
+}
+
+function fileHash(file) {
+  try {
+    return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  } catch {
+    return 'absent';
+  }
+}
+
+/**
+ * What this run was told, else the answer an earlier run recorded while no
+ * screen file has changed since.
+ */
+function answerFor({ screens }, given, recorded) {
+  if (given.status || !screens || recorded?.screens !== screens) return given;
+  return { status: recorded.status, evidence: recorded.evidence };
 }
 
 function problemWith({ required, reason }, { status, evidence }) {
@@ -68,7 +100,8 @@ function problemWith({ required, reason }, { status, evidence }) {
 }
 
 /**
- * The precheck half: settles `ctx.appCheck` for the envelope, or refuses.
+ * The precheck half: settles `ctx.appCheck` for the envelope, or refuses. An
+ * answer is kept in the state file for the runs after it.
  *
  * @param {{ status?: string|null, evidence?: string|null }} given
  * @returns {import('./shared.js').StepResult|null}
@@ -85,7 +118,8 @@ export function appCheckStop(ctx, given, resolve = resolveAppCheck) {
         gitSpawnFn: ctx.git,
       }).files,
   });
-  const problem = problemWith(gate, given);
+  const answer = answerFor(gate, given, ctx.state.appCheck);
+  const problem = problemWith(gate, answer);
   if (problem) {
     return fixRequired(
       'precheck',
@@ -93,8 +127,9 @@ export function appCheckStop(ctx, given, resolve = resolveAppCheck) {
       { cause: 'app-check' },
     );
   }
-  if (given.status) {
-    ctx.appCheck = { ...gate, status: given.status, evidence: given.evidence };
-  }
+  if (!answer.status) return null;
+  const { required, reason, screens } = gate;
+  ctx.state.appCheck = { ...answer, screens };
+  ctx.appCheck = { required, reason, ...answer };
   return null;
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "validation-evidence",
   "title": "Validation Evidence",
-  "description": "Per-scope record of which validation gates have passed against which commit SHA. Written by lib/validation-evidence.js under the per-Epic temp tree at temp/run-<id>/validation-evidence.json (Epic-scoped) or temp/run-<id>/stories/story-<storyId>/validation-evidence.json (Story-scoped). Standalone Stories (no parent Epic) use a storyId-anchored keyspace at temp/standalone/stories/story-<storyId>/validation-evidence.json. All paths are gitignored via temp/. Consumed by close-validation, epic-code-review, and /mandrel-deliver Phase 3 (close-validation) to skip identical re-runs against an already-validated tree. The `storyId` field carries the scope id and equals the epic id for Epic-scoped records.",
+  "description": "Per-Story record of which validation gates have passed over which content. Written by lib/validation-evidence.js under the per-Epic temp tree at temp/run-<id>/validation-evidence.json (Epic-scoped) or temp/run-<id>/stories/story-<storyId>/validation-evidence.json (Story-scoped). Standalone Stories (no parent Epic) use a storyId-anchored keyspace at temp/standalone/stories/story-<storyId>/validation-evidence.json. All paths are gitignored via temp/. Read by evidence-gate.js (the handoff's gates and any project hook that replays them) to skip an identical re-run over content already checked. The `storyId` field carries the scope id and equals the epic id for Epic-scoped records.",
   "type": "object",
   "required": ["storyId", "schemaVersion", "records"],
   "properties": {
@@ -13,8 +13,8 @@
     },
     "schemaVersion": {
       "type": "integer",
-      "const": 1,
-      "description": "Evidence-record schema version. Bumped on breaking changes to the record shape."
+      "const": 2,
+      "description": "Evidence-record schema version. A file of any other version is read as empty, so version 1's commit-keyed passes count as not checked yet."
     },
     "records": {
       "type": "array",
@@ -23,7 +23,7 @@
         "type": "object",
         "required": [
           "gateName",
-          "commitSha",
+          "contentDigest",
           "commandConfigHash",
           "exitCode",
           "timestamp"
@@ -46,12 +46,12 @@
               "check-maintainability",
               "check-crap"
             ],
-            "description": "Stable gate identifier. Closed enum — additions require a schema bump. Must be a superset of every gate name buildDefaultGates() can emit (lib/close-validation/gates.js); tests/close-validation-gates-enum.test.js pins that gate-list ⊆ enum invariant. `coverage-capture` and `check-baselines` are the real close-validation gates (Story #4697); `check-baselines-independent` / `check-baselines-coverage` are the split pair the gate registers as when its enabled-kind set resolves (Story #5172), with `check-baselines` kept as both the unsplit fail-closed fallback and the historical name; `quality-preview-crap` replays the pre-push quality preview at close, serial behind `coverage-capture`; `quality-preview-mi` (the retired maintainability gate), `quality-preview`, `check-maintainability` and `check-crap` are names no gate emits any more, kept so evidence recorded by an earlier version still loads."
+            "description": "Stable gate identifier. Closed enum — additions require a schema bump. Must be a superset of every gate name buildDefaultGates() can emit (lib/close-validation/gates.js); tests/close-validation-gates-enum.test.js pins that gate-list ⊆ enum invariant. `coverage-capture` and `check-baselines` are the real close-validation gates (Story #4697); `check-baselines-independent` / `check-baselines-coverage` are the split pair the gate registers as when its enabled-kind set resolves (Story #5172), with `check-baselines` kept as both the unsplit fail-closed fallback and the historical name; `quality-preview-crap` replays the pre-push quality preview at close, serial behind `coverage-capture`; `quality-preview-mi` (the retired maintainability gate), `quality-preview`, `check-maintainability` and `check-crap` are names no gate emits any more, kept so a project hook that still replays one through evidence-gate.js can record it."
           },
-          "commitSha": {
+          "contentDigest": {
             "type": "string",
-            "pattern": "^[0-9a-f]{7,64}$",
-            "description": "Output of `git rev-parse HEAD` at the moment the gate passed."
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "What the gate read: a digest of the committed tree, without `baselines/` for a gate that never reads it (typecheck, coverage-capture)."
           },
           "commandConfigHash": {
             "type": "string",
@@ -67,10 +67,6 @@
             "type": ["integer", "null"],
             "minimum": 0,
             "description": "Wall-clock duration of the passing run, in milliseconds. Optional."
-          },
-          "inputFingerprint": {
-            "type": ["string", "null"],
-            "description": "Optional sha256 (or other stable digest) of the byte-identical inputs the gate consumed. When present, shouldSkip() will match on this even if the commit SHA has moved — letting docs-only or whitespace-only commits skip an unchanged gate."
           },
           "scope": {
             "type": "string",

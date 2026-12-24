@@ -779,9 +779,6 @@ async function holdingLastGreen(opts, run) {
   }
 }
 
-/** GNU `timeout(1)` code, so callers tell a hang (124) from failing tests. */
-export const COVERAGE_TIMEOUT_EXIT_CODE = TIMEOUT_EXIT_CODE;
-
 /**
  * A consumer capture script's declaration that the selected slice is over
  * this host's budget and no test ran; `coverage.onOverBudget` decides what
@@ -831,7 +828,7 @@ export async function runCapture(opts = {}) {
     args,
     onTimeout: () =>
       log(
-        `[coverage-capture] ⏱ ${command} exceeded ${opts.timeoutMs}ms — killed its process group. Returning exit ${COVERAGE_TIMEOUT_EXIT_CODE}.`,
+        `[coverage-capture] ⏱ ${command} exceeded ${opts.timeoutMs}ms — killed its process group. Returning exit ${TIMEOUT_EXIT_CODE}.`,
       ),
   };
   return holdingLastGreen(opts, () => runSupervisedSuite(supervised));
@@ -864,7 +861,7 @@ function failingSuiteMessage(code, script) {
  */
 const NON_FAILURE_CAPTURE_EXITS = Object.freeze({
   [LOCK_WAIT_EXPIRED_EXIT_CODE]: ['info', lockWaitExpiredMessage],
-  [COVERAGE_TIMEOUT_EXIT_CODE]: ['error', timeoutMessage],
+  [TIMEOUT_EXIT_CODE]: ['error', timeoutMessage],
   [COVERAGE_OVER_BUDGET_EXIT_CODE]: ['info', overBudgetMessage],
   [COVERAGE_HOST_RESOURCES_EXIT_CODE]: ['error', hostResourcesMessage],
 });

@@ -17,7 +17,6 @@ import {
   _clearMainCheckoutRootCache,
   _clearTestContextScratchCache,
   anchorTempRoot,
-  closeGateLogPath,
   isRunDir,
   mainCheckoutRoot,
   orchestrateRunDir,
@@ -25,6 +24,7 @@ import {
   runTempDir,
   signalsFile,
   storyManifestPath,
+  storyProgressPath,
   storyTempDir,
   storyTerminalEnvelopePath,
   TEST_ALLOW_REAL_TEMP_ENV,
@@ -694,7 +694,7 @@ describe('lib/config/temp-paths.js — direct `node --test` appends zero bytes t
 });
 
 describe('storyTerminalEnvelopePath — the persisted terminal envelope (#4816)', () => {
-  it('sits beside the gate log under the configured temp root', () => {
+  it('sits in the orchestration folder under the configured temp root', () => {
     const config = { project: { paths: { tempRoot: 'scratch' } } };
     assert.equal(
       storyTerminalEnvelopePath(4816, config),
@@ -736,22 +736,13 @@ describe('storyTerminalEnvelopePath — the persisted terminal envelope (#4816)'
     );
   });
 
-  it('pairs the envelope with the gate log the recovery probe reads', () => {
-    // Both artifacts of one close, same directory, same Story scope — the
-    // retention purge takes them as a pair and the probe reads them together.
+  it('pairs the envelope with the progress record the recovery probe reads', () => {
+    // Same directory, same Story scope: the retention purge takes them as a
+    // pair and the probe reads them together.
     const config = { project: { paths: { tempRoot: 'scratch' } } };
     assert.equal(
-      path.dirname(closeGateLogPath(4816, config)),
+      path.dirname(storyProgressPath(4816, config)),
       path.dirname(storyTerminalEnvelopePath(4816, config)),
-    );
-    assert.equal(
-      path.basename(closeGateLogPath(4816, config)),
-      'close-gates-4816.log',
-    );
-    assert.equal(
-      path.basename(closeGateLogPath(null, config)),
-      'close-gates-unknown.log',
-      'the sink\u2019s no-Story sentinel keeps its spelling',
     );
   });
 

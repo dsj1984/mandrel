@@ -18,8 +18,8 @@
  *
  * When the enabled-kind set
  * resolves, the kinds that read no coverage artifact register as
- * `check-baselines-independent` (routed into the parallel partition) and the
- * coverage-consuming kinds as `check-baselines-coverage` (serial, behind
+ * `check-baselines-independent` (compared at preflight) and the
+ * coverage-consuming kinds as `check-baselines-coverage` (behind
  * `coverage-capture`). The unsplit `check-baselines` name survives as the
  * fail-closed fallback for an unresolvable or empty kind set.
  */
@@ -30,7 +30,7 @@ import { describe, it } from 'node:test';
 import {
   BASELINES_GATE_NAMES,
   buildDefaultGates,
-  partitionGates,
+  isIndependentGate,
 } from '../../../.agents/scripts/lib/close-validation/gates.js';
 
 const names = (gates) => gates.map((g) => g.name);
@@ -112,8 +112,7 @@ describe('buildDefaultGates — check-baselines registration (Story #4495)', () 
       '--format',
       'text',
     ]);
-    // Default breach hint (not the required-but-absent preflight hint).
-    assert.match(gate.hint, /Unified baselines gate breached/);
+    assert.equal(gate.hint, undefined, 'only an absent artifact has a hint');
   });
 
   it('no baseline gates enabled → gate REGISTERED (harmless empty pass, unchanged pre-#4495 behavior)', () => {
@@ -162,31 +161,23 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
   const allKinds = ['mutation', 'duplication', 'coverage', 'crap'];
   const present = ['mutation', 'coverage', 'crap'];
 
-  it('routes the coverage-independent entry to independent and the coverage-consuming entry to serial', () => {
+  it('keeps the coverage-consuming entry behind the capture that writes its artifact', () => {
     const gates = buildDefaultGates({
       config: configForKinds(allKinds),
       presentBaselines: present,
       packageScripts: { 'test:coverage': 'c8 node --test' },
     });
-    const { independent, serial } = partitionGates(gates);
+    assert.equal(isIndependentGate(BASELINES_GATE_NAMES.independent), true);
+    assert.equal(isIndependentGate(BASELINES_GATE_NAMES.coverage), false);
+    const readers = gates.filter((g) => g.readsCoverageArtifact);
+    assert.deepEqual(names(readers), [
+      'quality-preview-crap',
+      BASELINES_GATE_NAMES.coverage,
+    ]);
+    const order = names(gates);
     assert.ok(
-      names(independent).includes(BASELINES_GATE_NAMES.independent),
-      `expected the coverage-independent entry in the parallel partition; got ${names(independent).join(', ')}`,
-    );
-    assert.ok(
-      names(serial).includes(BASELINES_GATE_NAMES.coverage),
-      `expected the coverage-consuming entry in the serial partition; got ${names(serial).join(', ')}`,
-    );
-    assert.ok(
-      !names(independent).includes(BASELINES_GATE_NAMES.coverage),
-      'the coverage-consuming entry must never run in parallel',
-    );
-    // Serial order is the fail-fast walk: the coverage artifact is written
-    // before the gate that reads it.
-    assert.ok(
-      names(serial).indexOf('coverage-capture') <
-        names(serial).indexOf(BASELINES_GATE_NAMES.coverage),
-      'the coverage-consuming entry must stay behind coverage-capture',
+      order.indexOf('coverage-capture') <
+        order.indexOf(BASELINES_GATE_NAMES.coverage),
     );
   });
 
@@ -229,7 +220,7 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
     ]);
   });
 
-  it('falls back to the single serial check-baselines entry when the enabled-kind set cannot be resolved', () => {
+  it('falls back to the single check-baselines entry when the enabled-kind set cannot be resolved', () => {
     // A gate block whose read throws models the enabled-kinds view failing to
     // resolve: `enabledBaselineKinds` walks every known kind, so a config
     // whose resolution explodes part-way through cannot report which kinds
@@ -262,16 +253,8 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
       ['.agents/scripts/check-baselines.js', '--format', 'text'],
       'the fallback runs every enabled kind, unfiltered, exactly as pre-split',
     );
-    const { independent, serial } = partitionGates(gates);
-    assert.ok(
-      !names(independent).includes(BASELINES_GATE_NAMES.single),
-      'the fallback keeps its historical serial position',
-    );
-    assert.equal(
-      names(serial).at(-1),
-      BASELINES_GATE_NAMES.single,
-      'the fallback stays last in the serial walk',
-    );
+    assert.equal(isIndependentGate(gate.name), false);
+    assert.equal(gate.readsCoverageArtifact, true, 'it scores every kind');
   });
 
   it('applies the BASELINE_REF overlay identically to both entries', () => {
@@ -379,19 +362,6 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
         /required \(delivery\.quality\.requireBaselines\)/,
         `${gate.name} must carry the preflight hint`,
       );
-    }
-  });
-
-  it('gives both entries the standard remediation hint when baselines are present', () => {
-    const entries = baselinesEntries(
-      buildDefaultGates({
-        config: configForKinds(allKinds),
-        presentBaselines: present,
-      }),
-    );
-    assert.equal(entries.length, 2);
-    for (const gate of entries) {
-      assert.match(gate.hint, /Unified baselines gate breached/);
     }
   });
 });
