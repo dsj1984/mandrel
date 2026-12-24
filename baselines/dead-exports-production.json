@@ -664,14 +664,6 @@
       "symbol": "PLAN_METRICS_BASENAME"
     },
     {
-      "file": ".agents/scripts/lib/onboard/init-tail.js",
-      "symbol": "*"
-    },
-    {
-      "file": ".agents/scripts/lib/onboard/scaffold-docs.js",
-      "symbol": "*"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/auto-merge-cwd.js",
       "symbol": "parseWorktreeList"
     },

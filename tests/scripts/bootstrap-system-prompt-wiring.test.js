@@ -18,13 +18,15 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
-  applyProjectBootstrap,
-  BOOTSTRAP_COMMAND,
-  SYSTEM_PROMPT_BLOCK,
   SYSTEM_PROMPT_IMPORT,
   SYSTEM_PROMPT_READ_DIRECTIVE,
+} from '../../.agents/scripts/lib/bootstrap/agents-md-fold.js';
+import {
+  applyProjectBootstrap,
+  SEEDED_NPM_SCRIPTS,
 } from '../../.agents/scripts/lib/bootstrap/project-bootstrap.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+import { SYSTEM_PROMPT_BLOCK } from '../helpers/system-prompt-doc.js';
 
 let tmpRoot;
 
@@ -144,7 +146,7 @@ describe('pkg phase — bootstrap npm alias', () => {
     const outcome = await ensurePackageJson({ projectRoot: tmpRoot });
     assert.equal(outcome.scriptsBootstrap, 'added');
     const pkg = readJson(path.join(tmpRoot, 'package.json'));
-    assert.equal(pkg.scripts.bootstrap, BOOTSTRAP_COMMAND);
+    assert.equal(pkg.scripts.bootstrap, SEEDED_NPM_SCRIPTS.bootstrap);
   });
 
   it('never overwrites an operator-defined bootstrap script', async () => {
