@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import {
+  __setGitRunners,
+  __setSleep,
+} from '../../.agents/scripts/lib/git-utils.js';
 import { composeStoryInitResult } from '../../.agents/scripts/lib/orchestration/story-init-result.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
@@ -52,11 +56,6 @@ describe('materializeBaseBranch — clones whose local base cannot seed', () => 
     await materializeBaseBranch({
       cwd,
       baseBranch,
-      storyBranch: 'story-1',
-      config: {},
-      provider: {},
-      injectedSweep: async () => ({}),
-      worktreeSweepFn: async () => ({ reaped: [], skipped: [] }),
       progress: (_phase, msg) => messages.push(msg),
     });
     return messages;
@@ -124,6 +123,179 @@ describe('materializeBaseBranch — clones whose local base cannot seed', () => 
       git(origin, 'rev-parse', 'main'),
     );
   });
+});
+
+/** A whole init over a real clone of a local origin; GitHub is faked. */
+describe('single-story-init — one fetch, and only its own Story', () => {
+  const POSIX_ONLY = { skip: process.platform === 'win32' };
+  const savedPath = process.env.PATH;
+  let origin;
+  let parent;
+  let clone;
+  let fetches;
+  let failFetch;
+
+  beforeEach(() => {
+    origin = makeGitRepo({ prefix: 'ssi-origin-' });
+    parent = makeTempDir('ssi-init-');
+    clone = path.join(parent, 'clone');
+    git(parent, 'clone', '-q', pathToFileURL(origin).href, clone);
+    // Init refuses a checkout without installed dependencies.
+    fs.mkdirSync(path.join(clone, 'node_modules', 'minimatch'), {
+      recursive: true,
+    });
+    fs.appendFileSync(
+      path.join(clone, '.git', 'info', 'exclude'),
+      '\nnode_modules\ntemp\n.worktrees\n',
+    );
+    git(origin, 'commit', '-q', '--allow-empty', '-m', 'landed meanwhile');
+    fetches = [];
+    failFetch = () => null;
+    __setSleep(async () => {});
+    __setGitRunners(execFileSync, (cmd, args, opts) => {
+      if (args[0] !== 'fetch') return spawnSync(cmd, args, opts);
+      fetches.push(args);
+      const stderr = failFetch(fetches.length);
+      return stderr
+        ? { status: 128, stdout: '', stderr }
+        : spawnSync(cmd, args, opts);
+    });
+  });
+
+  afterEach(() => {
+    __setGitRunners(execFileSync, spawnSync);
+    process.env.PATH = savedPath;
+    fs.rmSync(origin, { recursive: true, force: true });
+    fs.rmSync(parent, { recursive: true, force: true });
+  });
+
+  /** One open Story whose labels and assignees really change. */
+  function fakeProvider() {
+    const story = {
+      id: 700,
+      title: 'Story 700',
+      body: '## Goal\nx',
+      labels: ['type::story', 'agent::ready'],
+      assignees: [],
+      state: 'open',
+    };
+    const listings = [];
+    return {
+      story,
+      listings,
+      getTicket: async () => structuredClone(story),
+      updateTicket: async (_id, { labels, assignees }) => {
+        const dropped = new Set(labels?.remove ?? []);
+        story.labels = [
+          ...story.labels.filter((l) => !dropped.has(l)),
+          ...(labels?.add ?? []),
+        ];
+        if (assignees) story.assignees = assignees;
+      },
+      listTicketsByLabel: async (opts) => {
+        listings.push(String(opts.labels));
+        return [];
+      },
+    };
+  }
+
+  const init = (provider) =>
+    runSingleStoryInit({
+      storyId: 700,
+      cwd: clone,
+      reviewerInput: {
+        probes: { probeClaudeFn: () => false, probeCodexFn: () => false },
+      },
+      injectedProvider: provider,
+      injectedConfig: {
+        project: { baseBranch: 'main', paths: { tempRoot: 'temp' } },
+        github: { operatorHandle: '@dsj1984' },
+      },
+      injectedVerifyRemote: () => ({ remoteVerified: true, detail: 'ok' }),
+      injectedAcquireLease: async () => {
+        provider.story.assignees = ['dsj1984'];
+        return {
+          acquired: true,
+          owner: 'dsj1984',
+          previousOwner: null,
+          reason: 'unclaimed',
+        };
+      },
+      injectedProvisionWorktree: async () => ({
+        workCwd: clone,
+        worktreeCreated: false,
+        installStatus: { status: 'skipped', reason: 'test' },
+      }),
+    });
+
+  const hasStoryBranch = () =>
+    git(clone, 'branch', '--list', 'story-700') !== '';
+
+  it('fetches once, fast-forwards the base and seeds the Story at the remote tip', async () => {
+    await init(fakeProvider());
+    const tip = git(origin, 'rev-parse', 'main');
+    assert.deepEqual(fetches, [['fetch', 'origin']]);
+    assert.equal(git(clone, 'rev-parse', 'main'), tip);
+    assert.equal(git(clone, 'rev-parse', 'story-700'), tip);
+  });
+
+  it('stops on a failed fetch with its message, no branch and the claim undone', async () => {
+    failFetch = () => 'fatal: unable to access origin: Could not resolve host';
+    const provider = fakeProvider();
+    await assert.rejects(
+      init(provider),
+      /`git fetch origin` failed: fatal: unable to access origin: Could not resolve host/,
+    );
+    assert.equal(fetches.length, 1, 'only lock contention is retried');
+    assert.equal(hasStoryBranch(), false);
+    assert.deepEqual(provider.story.labels, ['type::story', 'agent::ready']);
+    assert.deepEqual(provider.story.assignees, []);
+  });
+
+  it('retries a ref-lock collision before giving up on the fetch', async () => {
+    failFetch = (attempt) =>
+      attempt === 1
+        ? "error: cannot lock ref 'refs/remotes/origin/main'"
+        : null;
+    await init(fakeProvider());
+    assert.equal(fetches.length, 2);
+    assert.equal(hasStoryBranch(), true);
+  });
+
+  it(
+    'reads no pull request or backlog listing and leaves other Stories alone',
+    POSIX_ONLY,
+    async () => {
+      const merged = path.join(clone, '.worktrees', 'story-31');
+      git(clone, 'worktree', 'add', '-q', '-b', 'story-31', merged);
+      git(clone, 'branch', 'story-32');
+      // Counts every `gh` this process starts.
+      const bin = path.join(parent, 'bin');
+      const log = path.join(parent, 'gh.log');
+      fs.mkdirSync(bin);
+      fs.writeFileSync(log, '');
+      fs.writeFileSync(
+        path.join(bin, 'gh'),
+        `#!/bin/sh\necho "$*" >> "${log}"\necho '[]'\n`,
+        { mode: 0o755 },
+      );
+      process.env.PATH = `${bin}${path.delimiter}${savedPath}`;
+
+      const provider = fakeProvider();
+      const { result } = await init(provider);
+
+      const ghCalls = fs.readFileSync(log, 'utf8');
+      assert.doesNotMatch(ghCalls, /\bpr\b|\/pulls|pullRequest/);
+      assert.deepEqual(
+        provider.listings.filter((labels) => labels.includes('agent::')),
+        [],
+      );
+      assert.equal(fs.existsSync(merged), true);
+      assert.notEqual(git(clone, 'branch', '--list', 'story-31'), '');
+      assert.notEqual(git(clone, 'branch', '--list', 'story-32'), '');
+      assert.equal('worktreeSweep' in result, false);
+    },
+  );
 });
 
 describe('single-story-init remote verification', () => {
@@ -539,7 +711,6 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       workCwd: '/tmp/wt',
       worktreeCreated: true,
       installStatus: { status: 'skipped' },
-      worktreeSweep: null,
       dryRun,
       remote: { remoteVerified: true },
       boardSync,

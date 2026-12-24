@@ -16,13 +16,11 @@ import { parseSprintArgs } from './lib/cli-args.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveDeliveryHost } from './lib/config/delivery-host.js';
 import { mainCheckoutRoot } from './lib/config/git-roots.js';
-import { tempRootFrom } from './lib/config/temp-paths.js';
 import {
   PROJECT_ROOT,
   resolveConfig,
   resolveRuntime,
 } from './lib/config-resolver.js';
-import { cachedGitFetch } from './lib/git/cached-fetch.js';
 import {
   branchExistsLocally,
   branchExistsViaTrackingRef,
@@ -31,9 +29,9 @@ import {
 } from './lib/git-branch-lifecycle.js';
 import {
   getStoryBranch,
+  gitFetchWithRetry,
   gitSpawn,
   gitSync,
-  parseStoryBranch,
 } from './lib/git-utils.js';
 import { Logger } from './lib/Logger.js';
 import { TYPE_LABELS } from './lib/label-constants.js';
@@ -65,22 +63,13 @@ import {
   transitionTicketState,
 } from './lib/orchestration/ticketing.js';
 import { createProvider } from './lib/provider-factory.js';
-import { buildProtectionCtx } from './lib/single-story-sweep/protection-ctx.js';
-import { resolveSweepLockPath } from './lib/single-story-sweep/sweep-lock.js';
-// `sweepMergedStoryBranches` is imported dynamically: its graph reaches
-// `minimatch`, which would crash before `assertDepsInstalled()` can report.
-import {
-  findStoryRecord,
-  listRegistered,
-} from './lib/worktree/resolve-checkout.js';
 import { WorktreeManager } from './lib/worktree-manager.js';
 
 export { handleRemoteVerificationFailure } from './lib/orchestration/story-init-remote.js';
-export { makeGhRunner } from './lib/single-story-sweep/protection-ctx.js';
 
 /**
  * Fail fast with an actionable message when deps are missing, instead of an
- * opaque `ERR_MODULE_NOT_FOUND` from deep in the sweep graph. Builtins only.
+ * opaque `ERR_MODULE_NOT_FOUND` from a later step. Builtins only.
  */
 function assertDepsInstalled(projectRoot) {
   const probe = path.join(projectRoot, 'node_modules', 'minimatch');
@@ -293,232 +282,28 @@ export function decideStoryBranchSeed({ localHas, remoteHas }) {
   return action === 'local' ? 'reuse' : action;
 }
 
-/** The checkout registered on `storyBranch`, as a keep-path list. */
-function storyCheckoutPaths(cwd, storyBranch) {
-  const record = findStoryRecord(
-    listRegistered(cwd, { gitSpawn }),
-    parseStoryBranch(storyBranch),
-  );
-  return record ? [record.path] : [];
-}
-
 /**
- * Remove closed-Story worktrees through the boot sweep's own seam
- * (`runWorktreeSweep`: same lock, same invariants). The Story being
- * initialized is always kept, whatever its ticket state. Never throws: a
- * failure lands in the returned outcome, which rides the init envelope.
+ * Fetch, and fast-forward the local base branch, so new Story branches seed
+ * from origin's tip. A failed fetch throws: seeding from the last-known
+ * `origin/<base>` would start the Story from an old base.
  *
- * @returns {Promise<object>} `{ ok, reaped, skipped, reason?, error? }`.
+ * @param {{ cwd: string, baseBranch: string, progress: Function }} opts
  */
-export async function reapClosedStoryWorktrees({
-  cwd,
-  storyBranch,
-  config,
-  provider,
-  lockPath,
-  lockTimeoutMs,
-  worktreeSweepFn,
-  acquireLockFn,
-}) {
-  const logger = {
-    info: (m) => progress('CLEANUP', m),
-    warn: (m) => progress('CLEANUP', `⚠️ ${m}`),
-  };
-  try {
-    const { runWorktreeSweep } = await import('./boot-sweep.js');
-    const outcome = await runWorktreeSweep({
-      root: cwd,
-      provider,
-      lockPath,
-      lockTimeoutMs,
-      ...(worktreeSweepFn ? { sweepFn: worktreeSweepFn } : {}),
-      ...(acquireLockFn ? { acquireLockFn } : {}),
-      logger,
-      logTag: '[worktree-sweep]',
-      keepPaths: storyCheckoutPaths(cwd, storyBranch),
-      config,
-    });
-    if (outcome.reaped?.length > 0) {
-      progress(
-        'CLEANUP',
-        `🧹 removed ${outcome.reaped.length} closed-Story worktree(s).`,
-      );
-    }
-    return outcome;
-  } catch (err) {
-    const msg = err?.message ?? String(err);
-    logger.warn(`worktree sweep threw (init continues): ${msg}`);
-    return { ok: false, error: msg, reaped: [], skipped: [] };
-  }
-}
-
-/**
- * Reap merged `story-*` branches (excluding the current one), then the
- * closed-Story worktrees, then stranded `agent::closing` Stories, then reports
- * stalled `agent::executing` Stories (never this one). Never
- * blocks init. Protected candidates (unpushed work, dirty worktree, open
- * Story) are skipped; the lockfile is shared with `boot-sweep.js` via
- * `resolveSweepLockPath` so concurrent reaps cannot race.
- *
- * @returns {Promise<{ worktreeSweep: object, closingReconcile: object, stalledExecuting: object }>}
- */
-export async function reapMergedStoryBranches({
-  cwd,
-  baseBranch,
-  storyBranch,
-  config,
-  provider,
-  injectedSweep,
-  worktreeSweepFn,
-  acquireLockFn,
-  closingReconcileFn,
-  stalledExecutingFn,
-}) {
-  const sweepFn =
-    injectedSweep ??
-    (await import('./lib/single-story-sweep.js')).sweepMergedStoryBranches;
-  const tempRoot = tempRootFrom(config);
-  const lockPath = resolveSweepLockPath({ cwd, tempRoot });
-  const lockTimeoutMs =
-    config?.delivery?.worktreeIsolation?.sweepLockMs ?? 60_000;
-  await reapMergedBranches({
-    cwd,
-    baseBranch,
-    storyBranch,
-    protectionCtx: buildProtectionCtx({ cwd, provider, config }),
-    sweepFn,
-    lockPath,
-    lockTimeoutMs,
-  });
-  const worktreeSweep = await reapClosedStoryWorktrees({
-    cwd,
-    storyBranch,
-    config,
-    provider,
-    lockPath,
-    lockTimeoutMs,
-    worktreeSweepFn,
-    acquireLockFn,
-  });
-  const reconcile =
-    closingReconcileFn ??
-    (await import('./lib/single-story-sweep/reconcile-closing.js'))
-      .reconcileStrandedClosing;
-  const closingReconcile = await reconcile({
-    provider,
-    config,
-    cwd,
-    logger: {
-      info: (m) => progress('CLEANUP', m),
-      warn: (m) => progress('CLEANUP', `⚠️ ${m}`),
-    },
-  });
-  const report =
-    stalledExecutingFn ??
-    (await import('./lib/single-story-sweep/report-stalled-executing.js'))
-      .reportStalledExecuting;
-  const stalledExecuting = await report({
-    provider,
-    config,
-    excludeStoryIds: [parseStoryBranch(storyBranch)],
-    logger: {
-      info: (m) => progress('CLEANUP', m),
-      warn: (m) => progress('CLEANUP', `⚠️ ${m}`),
-    },
-  });
-  return { worktreeSweep, closingReconcile, stalledExecuting };
-}
-
-async function reapMergedBranches({
-  cwd,
-  baseBranch,
-  storyBranch,
-  protectionCtx,
-  sweepFn,
-  lockPath,
-  lockTimeoutMs,
-}) {
-  try {
-    const sweep = await sweepFn({
-      cwd,
-      baseBranch,
-      currentStoryBranch: storyBranch,
-      logger: {
-        info: (m) => progress('CLEANUP', m),
-        warn: (m) => progress('CLEANUP', `⚠️ ${m}`),
-      },
-      protectionCtx,
-      lockPath,
-      lockTimeoutMs,
-    });
-    if (sweep.error) {
-      progress(
-        'CLEANUP',
-        `⚠️ sweep returned error (init continues): ${sweep.error}`,
-      );
-    } else if (sweep.skipped && sweep.reason) {
-      progress('CLEANUP', `⏭ sweep skipped (${sweep.reason}); init continues.`);
-    } else if (sweep.candidates > 0) {
-      const protectedNote =
-        sweep.protected?.length > 0
-          ? `; protected ${sweep.protected.length} (${sweep.protected
-              .map((p) => `${p.branch}:${p.reason}`)
-              .join(', ')})`
-          : '';
-      progress(
-        'CLEANUP',
-        `🧹 reaped ${sweep.localDeleted} local + ${sweep.remoteDeleted} remote story branch(es)${protectedNote}.`,
-      );
-    }
-  } catch (err) {
-    progress(
-      'CLEANUP',
-      `⚠️ sweep threw (init continues): ${err?.message ?? err}`,
+export async function materializeBaseBranch({ cwd, baseBranch, progress }) {
+  progress('GIT', 'Fetching remote refs...');
+  const fetched = await gitFetchWithRetry(cwd, 'origin');
+  if (fetched.status !== 0) {
+    throw new Error(
+      `\`git fetch origin\` failed: ${fetched.stderr || '(no stderr)'}`,
     );
   }
-}
-
-/**
- * Fetch, reap, and fast-forward the local base branch so new Story branches
- * seed from origin's tip.
- *
- * @param {import('./lib/git/cached-fetch.js').FetchCache} [opts.fetchCache]
- *   Test override; production shares the module singleton.
- * @returns {Promise<{ worktreeSweep: object }>}
- */
-export async function materializeBaseBranch({
-  cwd,
-  baseBranch,
-  storyBranch,
-  config,
-  provider,
-  injectedSweep,
-  worktreeSweepFn,
-  progress,
-  fetchCache,
-}) {
-  progress('GIT', 'Fetching remote refs...');
-  const fetchOpts = fetchCache ? { cache: fetchCache } : {};
-  const fetchResult = await cachedGitFetch(cwd, 'origin', fetchOpts);
-  if (fetchResult.cached) {
-    progress('GIT', 'Fetch served from (cwd, ref) cache — skipped network.');
-  } else if (fetchResult.attempts > 1) {
+  if (fetched.attempts > 1) {
     progress(
       'GIT',
-      `Fetch completed after ${fetchResult.attempts} attempt(s) — packed-refs contention.`,
+      `Fetch completed after ${fetched.attempts} attempt(s) — packed-refs contention.`,
     );
   }
   deepenShallowClone({ cwd, baseBranch, progress });
-
-  const { worktreeSweep } = await reapMergedStoryBranches({
-    cwd,
-    baseBranch,
-    storyBranch,
-    config,
-    provider,
-    injectedSweep,
-    worktreeSweepFn,
-  });
 
   if (!branchExistsLocally(baseBranch, cwd)) {
     const r = gitSpawn(cwd, 'fetch', 'origin', `${baseBranch}:${baseBranch}`);
@@ -527,11 +312,10 @@ export async function materializeBaseBranch({
         `Failed to fetch base branch ${baseBranch}: ${r.stderr || '(no stderr)'}`,
       );
     }
-    return { worktreeSweep };
+    return;
   }
 
   reconcileLocalBase({ cwd, baseBranch, progress });
-  return { worktreeSweep };
 }
 
 /**
@@ -570,12 +354,17 @@ function reconcileLocalBase({ cwd, baseBranch, progress }) {
 
 /**
  * `git fetch` leaves local base at the old tip until fast-forwarded.
- * Best-effort: the Story branch seeds from the remote base regardless.
+ * Best-effort: the Story branch seeds from the remote base regardless. The
+ * plan's own fetch is stubbed out: `materializeBaseBranch` has just fetched.
  *
  * @param {{ cwd: string, baseBranch: string, progress: Function }} opts
  */
 function fastForwardBase({ cwd, baseBranch, progress }) {
-  const ffPlan = planFastForward({ cwd, baseBranch });
+  const ffPlan = planFastForward({
+    cwd,
+    baseBranch,
+    fetchFn: () => ({ ok: true }),
+  });
   const ff = executeFastForward({
     cwd,
     baseBranch,
@@ -698,8 +487,6 @@ export async function runSingleStoryInit({
   cwd: cwdParam,
   injectedProvider,
   injectedConfig,
-  injectedSweep,
-  injectedWorktreeSweep,
   injectedAcquireLease,
   steal = false,
   injectedVerifyRemote,
@@ -784,7 +571,6 @@ export async function runSingleStoryInit({
     worktreeCreated: false,
     installStatus: { status: 'skipped', reason: 'dry-run' },
   };
-  let worktreeSweep = null;
   let boardSync = null;
 
   if (!dryRun) {
@@ -813,17 +599,7 @@ export async function runSingleStoryInit({
     await rollUpContainerEpic(provider, storyId, config);
 
     try {
-      ({ worktreeSweep } =
-        (await injectedMaterialize({
-          cwd,
-          baseBranch,
-          storyBranch,
-          config,
-          provider,
-          injectedSweep,
-          worktreeSweepFn: injectedWorktreeSweep,
-          progress,
-        })) ?? {});
+      await injectedMaterialize({ cwd, baseBranch, progress });
       injectedSeedBranch({ cwd, storyBranch, baseBranch, progress });
       provisioned = await injectedProvisionWorktree({
         runtime,
@@ -850,7 +626,6 @@ export async function runSingleStoryInit({
         story,
         runtime,
         ...provisioned,
-        worktreeSweep,
         dryRun,
         remote,
         boardSync,
@@ -924,10 +699,7 @@ runAsCli(import.meta.url, runSingleStoryInit, {
       'Initialize a Story for delivery: acquire the lease, seed story-<id> from the base branch, materialize the worktree, and flip the Story to agent::executing.',
     flags: [
       ['--story <id>', 'GitHub issue number of the Story (required).'],
-      [
-        '--dry-run',
-        'Report what would happen; no mutations, no lease, no sweep.',
-      ],
+      ['--dry-run', 'Report what would happen; no mutations, no lease.'],
       ['--steal', 'Forcibly transfer a lease held by another assignee.'],
       [
         '--cwd <main-repo>',
@@ -943,7 +715,8 @@ runAsCli(import.meta.url, runSingleStoryInit, {
       'Reviewer: the llm-review delegate is chosen once, host-first (--host, then MANDREL_HOST, then CLAUDECODE=1 → claude; no signal → claude then codex), and recorded after the lease in <tempRoot>/orchestration/story-review-selection-<id>.json. Every later review of the Story builds that delegate; an existing record wins on re-init. The envelope carries reviewer: { host, hostSource, delegate }.',
       'Envelope: boardSync reports the Projects v2 outcome of the agent::executing flip; a Status that did not move logs one warning naming the fix.',
       'Branch seed: reuse, fetch or create story-<id>, keyed off local and remote ref presence, so re-running init on a partly initialized Story is idempotent.',
-      'Merged-sibling sweep: between the fetch and the seed, the clean-git.js primitive runs scoped to story-* (--execute --remote), excluding this Story, reaping merged siblings’ local, origin/ and stale tracking refs. A candidate with unpushed-work (HEAD differs from the PR headRefOid), dirty-tree or ticket-not-done is skipped and listed under protected[] and in the CLEANUP log line. It takes <tempRoot>/single-story-sweep.lock first: on contention the sweep is skipped with a warning, and a lock older than 60 seconds counts as expired. A failed or skipped sweep never blocks init.',
+      'Fetch: a failed git fetch origin stops init with git’s message before any branch is created, after bounded retries on ref-lock contention only; the rollback returns the Story to agent::ready without an assignee.',
+      'Backlog: init prepares its own Story only. Merged branches, closed Stories’ worktrees, stuck labels and stalled deliveries belong to boot-sweep.js, which /mandrel-deliver starts once per run.',
     ],
   },
 });

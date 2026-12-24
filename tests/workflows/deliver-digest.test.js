@@ -469,10 +469,11 @@ describe('reference docs point at script help that carries the moved facts', () 
       ['board-status', 'sweep lock'],
     ],
     ['deliver-reference.md', 'deliver-run.js', ['stalledDispatch']],
+    ['deliver-story-reference.md', 'single-story-init.js', ['boardSync']],
     [
-      'deliver-story-reference.md',
-      'single-story-init.js',
-      ['single-story-sweep.lock', 'protected[]', 'boardSync'],
+      'worktree-lifecycle.md',
+      'boot-sweep.js',
+      ['merged-branch-sweep.lock', 'protected[]', '--no-fast-forward'],
     ],
     [
       'deliver-story-reference.md',

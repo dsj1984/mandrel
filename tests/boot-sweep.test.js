@@ -10,7 +10,7 @@ import {
   storyIdsFromBranches,
 } from '../.agents/scripts/boot-sweep.js';
 import { runPostLandTail as realRunPostLandTail } from '../.agents/scripts/lib/orchestration/single-story-close/phases/post-land.js';
-import { reconcileStrandedClosing } from '../.agents/scripts/lib/single-story-sweep/reconcile-closing.js';
+import { reconcileStrandedClosing as realReconcile } from '../.agents/scripts/lib/single-story-sweep/reconcile-closing.js';
 import { reportStalledExecuting } from '../.agents/scripts/lib/single-story-sweep/report-stalled-executing.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
@@ -319,6 +319,11 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
     rmSync(tempRoot, { recursive: true, force: true });
   });
 
+  const NOW = Date.parse('2026-10-20T00:00:00Z');
+  const daysAgo = (d) => new Date(NOW - d * 86_400_000).toISOString();
+  const reconcileStrandedClosing = (args) =>
+    realReconcile({ now: () => NOW, ...args });
+
   const config = () => ({ project: { paths: { tempRoot } } });
   const quiet = { info: () => {}, warn: () => {} };
 
@@ -327,6 +332,7 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       id,
       state: 'closed',
       stateReason: 'completed',
+      closedAt: daysAgo(1),
       title: `Story ${id}`,
       labels: ['type::story', 'agent::closing'],
       ...extra,
@@ -431,12 +437,12 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
     const unmerged = Array.from({ length: 10 }, (_, i) =>
       story(100 + i, {
         labels: ['type::story', 'agent::blocked'],
-        closedAt: `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
+        closedAt: daysAgo(12 - i),
       }),
     );
     const fresh = story(200, {
       labels: ['type::story', 'agent::blocked'],
-      closedAt: '2026-10-15T00:00:00Z',
+      closedAt: daysAgo(0.5),
     });
     const provider = fakeProvider([...unmerged, fresh]);
     const gh = fakeGh({ 'story-200': merged(201) });
@@ -736,6 +742,24 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       },
     });
     assert.deepEqual(seen, [80]);
+  });
+
+  it('looks up no Story closed more than 14 days ago, or at an unknown time', async () => {
+    const provider = fakeProvider([
+      story(90, { closedAt: daysAgo(14) }),
+      story(91, { closedAt: daysAgo(14.1) }),
+      story(92, { closedAt: null }),
+    ]);
+    const gh = fakeGh({});
+    const out = await reconcileStrandedClosing({
+      provider,
+      config: config(),
+      cwd: '/repo',
+      gh,
+      logger: quiet,
+    });
+    assert.deepEqual(out.skipped, [{ storyId: 90, reason: 'no-merged-pr' }]);
+    assert.equal(gh.calls.length, 1, 'the older closes cost no PR read');
   });
 
   it('processes at most the cap per sweep (default 10)', async () => {
