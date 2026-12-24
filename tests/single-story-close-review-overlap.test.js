@@ -25,6 +25,7 @@ import {
   startHeldReview,
 } from '../.agents/scripts/lib/orchestration/single-story-close/review-overlap.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import './helpers/local-session-env.js';
 import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path

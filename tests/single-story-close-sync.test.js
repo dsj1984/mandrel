@@ -32,6 +32,7 @@ import {
   handleSyncFailure,
   resolveRunScopedConfig,
 } from '../.agents/scripts/single-story-close.js';
+import './helpers/local-session-env.js';
 import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
 
 const makeFakeGh = (handler) => makeSharedFakeGh(handler, { api: true });
