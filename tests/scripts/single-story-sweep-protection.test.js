@@ -6,7 +6,6 @@ import {
   checkTicketNotDone,
   checkUnpushedWork,
   evaluateProtection,
-  isTicketDone,
 } from '../../.agents/scripts/lib/single-story-sweep/protection.js';
 import { buildProtectionCtx } from '../../.agents/scripts/lib/single-story-sweep/protection-ctx.js';
 
@@ -29,31 +28,6 @@ function makeGit({ revParse = {}, status = {} } = {}) {
     return { status: 1, stderr: 'unknown args', stdout: '' };
   };
 }
-
-describe('isTicketDone', () => {
-  it('treats closed-state tickets as done', () => {
-    assert.equal(isTicketDone({ state: 'closed', labels: [] }), true);
-  });
-
-  it('treats agent::done-labeled tickets as done even when open', () => {
-    assert.equal(
-      isTicketDone({ state: 'open', labels: ['agent::done', 'type::story'] }),
-      true,
-    );
-  });
-
-  it('open tickets without the done label are not done', () => {
-    assert.equal(
-      isTicketDone({ state: 'open', labels: ['agent::executing'] }),
-      false,
-    );
-  });
-
-  it('null / missing ticket counts as not done', () => {
-    assert.equal(isTicketDone(null), false);
-    assert.equal(isTicketDone(undefined), false);
-  });
-});
 
 describe('checkUnpushedWork', () => {
   it('does NOT protect when branch HEAD matches the PR headRefOid', () => {

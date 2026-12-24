@@ -102,9 +102,10 @@ function buildProject({ track = true } = {}) {
   add(paths.detached, '--detach');
   add(paths.host, '--detach');
   add(paths.external, '-b', 'ext');
-  // Off a story-<id> branch only the marker makes a tree Mandrel's.
+  // Off a story-<id> branch only the marker makes a tree Mandrel's; one that
+  // names no Story leaves its branch or HEAD to decide.
   for (const own of [paths.merged, paths.unmerged, paths.detached]) {
-    writeOwnership(own, { owner: 'mandrel', storyId: 1 });
+    writeOwnership(own, { owner: 'mandrel' });
   }
   fs.writeFileSync(path.join(paths.dirty, 'wip.txt'), 'unsaved');
   fs.writeFileSync(path.join(paths.unpushed, 'new.txt'), 'local only');
@@ -129,11 +130,12 @@ function buildProject({ track = true } = {}) {
     21: { id: 21, state: 'closed', labels: ['agent::done'] },
     22: { id: 22, state: 'open', labels: ['agent::executing'] },
     23: { id: 23, state: 'closed', labels: [] },
-    24: { id: 24, state: 'open', labels: ['agent::done'] },
+    24: { id: 24, state: 'closed', labels: [] },
   };
   const deps = {
     cwd: repo,
     getTicket: async (id) => tickets[id],
+    gh: { pr: { list: async () => [] } },
     prLookup: (branch) =>
       branch === 'feat-merged' ? [{ number: 1, headRefOid: mainHead }] : [],
     processCwds: [],
@@ -228,6 +230,45 @@ describe('clean-worktrees — --execute --yes (AC-3, AC-4)', () => {
   });
 });
 
+describe('clean-worktrees — a landed Story', () => {
+  it('removes its clean tree when its remote branch is gone, keeping the local branch', async () => {
+    const { repo, paths, deps } = buildProject();
+    const head = git(paths.unpushed, 'rev-parse', 'HEAD');
+    const result = await runCleanWorktrees({
+      ...deps,
+      getTicket: async (id) => ({
+        id,
+        state: 'closed',
+        labels: ['agent::done'],
+      }),
+      execute: true,
+      yes: true,
+    });
+    const got = byPath(result);
+    assert.equal(got[paths.unpushed].class, CLASSES.CLOSED_STORY);
+    assert.equal(got[paths.unpushed].action, 'removed');
+    assert.equal(fs.existsSync(paths.unpushed), false);
+    assert.equal(git(repo, 'rev-parse', 'story-24'), head);
+    assert.equal(got[paths.dirty].reason, 'dirty-tree');
+    assert.equal(fs.existsSync(path.join(paths.dirty, 'wip.txt')), true);
+  });
+
+  it('offers a detached tree of a landed Story only for a per-entry yes', async () => {
+    const { paths, deps } = buildProject();
+    git(paths.closed, 'checkout', '-q', '--detach');
+    writeOwnership(paths.closed, { owner: 'mandrel', storyId: 21 });
+    const result = await runCleanWorktrees({
+      ...deps,
+      execute: true,
+      yes: true,
+    });
+    const entry = byPath(result)[paths.closed];
+    assert.equal(entry.class, CLASSES.DETACHED);
+    assert.equal(entry.reason, 'detached-never-under-yes');
+    assert.equal(fs.existsSync(paths.closed), true);
+  });
+});
+
 describe('clean-worktrees — confirmation and live trees', () => {
   it('removes a detached tree only on a per-entry interactive yes', async () => {
     const { paths, deps } = buildProject();
@@ -303,6 +344,32 @@ describe('clean-worktrees — confirmation and live trees', () => {
   });
 });
 
+describe('clean-worktrees — a tree that serves no Story', () => {
+  it('keeps an unpushed commit there, and sizes trees and lists processes itself', async () => {
+    const { paths, deps } = buildProject();
+    fs.writeFileSync(path.join(paths.unmerged, 'new.txt'), 'local only');
+    git(paths.unmerged, 'add', 'new.txt');
+    git(
+      paths.unmerged,
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'user.name=t',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-q',
+      '-m',
+      'local',
+    );
+    const { sizeOf, processCwds, ...bare } = deps;
+    const got = byPath(await runCleanWorktrees(bare));
+    assert.equal(got[paths.unmerged].reason, 'unpushed-commits');
+    assert.equal(got[paths.merged].class, CLASSES.MERGED_BRANCH);
+    assert.ok(got[paths.closed].sizeBytes > 0);
+  });
+});
+
 describe('clean-worktrees — CLI shell (AC-6)', () => {
   it('--help prints usage to stdout and exits 0 without enumerating', () => {
     const res = spawnSync(process.execPath, [SCRIPT, '--help'], {
@@ -311,6 +378,16 @@ describe('clean-worktrees — CLI shell (AC-6)', () => {
     });
     assert.equal(res.status, 0);
     assert.match(res.stdout, /Usage: node \.agents\/scripts\/clean-worktrees/);
+  });
+
+  it('--help names what keeps a tree, without enumerating', async () => {
+    const out = [];
+    const res = await runCleanWorktreesCli(['--help'], {
+      runImpl: () => assert.fail('must not enumerate'),
+      write: (t) => out.push(t),
+    });
+    assert.equal(res, undefined);
+    assert.match(out[0], /Always kept: /);
   });
 
   it('renders the table by default and JSON under --json', async () => {

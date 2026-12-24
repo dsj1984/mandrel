@@ -1020,10 +1020,6 @@
       "symbol": "checkUnpushedWork"
     },
     {
-      "file": ".agents/scripts/lib/single-story-sweep/protection.js",
-      "symbol": "isTicketDone"
-    },
-    {
       "file": ".agents/scripts/lib/single-story-sweep/report-stalled-executing.js",
       "symbol": "DEFAULT_STALLED_AFTER_HOURS"
     },
@@ -1148,22 +1144,6 @@
       "symbol": "verify"
     },
     {
-      "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",
-      "symbol": "findByPath"
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",
-      "symbol": "getWorktreeList"
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",
-      "symbol": "invalidateWorktreeCache"
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/lifecycle-manager.js",
-      "symbol": "removeWorktreeWithRecovery"
-    },
-    {
       "file": ".agents/scripts/lib/worktree/lifecycle/force-drain.js",
       "symbol": "computeProtectedPids"
     },
@@ -1176,18 +1156,6 @@
       "symbol": "terminateHolders"
     },
     {
-      "file": ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js",
-      "symbol": "checkHeadAncestor"
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js",
-      "symbol": "hasRebasedEquivalents"
-    },
-    {
-      "file": ".agents/scripts/lib/worktree/lifecycle/merge-reachability.js",
-      "symbol": "resolveHeadSha"
-    },
-    {
       "file": ".agents/scripts/lib/worktree/lifecycle/pending-cleanup.js",
       "symbol": "manifestPath"
     },
@@ -1197,11 +1165,11 @@
     },
     {
       "file": ".agents/scripts/lib/worktree/lifecycle/precheck.js",
-      "symbol": "checkWorktreeDirty"
+      "symbol": "checkOnBranch"
     },
     {
       "file": ".agents/scripts/lib/worktree/lifecycle/precheck.js",
-      "symbol": "readWorkingBranch"
+      "symbol": "checkWorktreeDirty"
     },
     {
       "file": ".agents/scripts/lib/worktree/node-modules-strategy.js",
@@ -1222,6 +1190,10 @@
     {
       "file": ".agents/scripts/lib/worktree/node-modules-strategy.js",
       "symbol": "selectInstallCommand"
+    },
+    {
+      "file": ".agents/scripts/lib/worktree/ownership.js",
+      "symbol": "readOwnership"
     },
     {
       "file": ".agents/scripts/notify.js",

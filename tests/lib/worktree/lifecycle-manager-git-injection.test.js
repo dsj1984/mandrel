@@ -4,7 +4,7 @@ import {
   getWorktreeList,
   invalidateWorktreeCache,
   pathFor,
-} from '../../../.agents/scripts/lib/worktree/lifecycle-manager.js';
+} from '../../../.agents/scripts/lib/worktree/lifecycle/registry-sync.js';
 
 const FIXTURE_PORCELAIN = [
   'worktree /repo',
@@ -29,7 +29,7 @@ function makeCtx({ git }) {
   };
 }
 
-describe('lifecycle-manager getWorktreeList — injected git', () => {
+describe('registry-sync getWorktreeList — injected git', () => {
   it('uses the explicit `git` override when provided', () => {
     const ctxGitCalls = [];
     const overrideCalls = [];
@@ -108,7 +108,7 @@ describe('lifecycle-manager getWorktreeList — injected git', () => {
   });
 });
 
-describe('lifecycle-manager invalidateWorktreeCache', () => {
+describe('registry-sync invalidateWorktreeCache', () => {
   it('clears the cached list even when no git is available', () => {
     const ctx = makeCtx({ git: null });
     ctx.listCache.list = [{ path: '/repo', branch: 'main' }];
@@ -132,7 +132,7 @@ describe('lifecycle-manager invalidateWorktreeCache', () => {
   });
 });
 
-describe('lifecycle-manager pathFor', () => {
+describe('registry-sync pathFor', () => {
   it('locates the checkout registered on story-<id> through the injected git', () => {
     const ctx = makeCtx({ git: null });
     const fakeGit = {

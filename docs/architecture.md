@@ -947,8 +947,7 @@ checkout's HEAD never moves during a parallel run; branch swaps, staging
 operations, and reflog activity are isolated per-story.
 
 The `WorktreeManager` (`.agents/scripts/lib/worktree-manager.js`) is the
-single authority for worktree `ensure`/`reap`/`list`/`isSafeToRemove`/`gc`.
-No other script may call `git worktree` directly. All git calls are
+single authority for a Story worktree's `ensure`, `reap` and `prune`. All git calls are
 argv-based (no shell interpolation) and validate `storyId` / `branch` before
 shelling out. `reap` only reaches `git worktree remove --force` after its
 safety gate has already established the Story worktree is removable and the
@@ -959,7 +958,7 @@ four cohesive submodules under `.agents/scripts/lib/worktree/`:
 
 | Submodule                  | Responsibility                                                                                          |
 | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `lifecycle-manager.js`     | `ensure`, `reap`, `list`, `gc`, `prune`, `sweepStaleLocks`, Windows-lock-aware remove recovery.         |
+| `lifecycle-manager.js`     | `ensure`, `reap`, `prune`, Windows-lock-aware remove recovery.                                          |
 | `node-modules-strategy.js` | `applyNodeModulesStrategy` + `installDependencies` for `per-worktree` / `symlink` / `pnpm-store`.       |
 | `bootstrapper.js`          | Bootstrap-file copy (`.env`) into a freshly created worktree.                                           |
 | `inspector.js`             | Pure porcelain parsing, path helpers (`samePath`, `storyIdFromPath`, `isInsideWorktree`), Windows path warnings. |
@@ -974,8 +973,10 @@ Runtime integration:
   the sub-agent's execution is pinned to the right worktree (`cwd`).
 - **Reap on merge**: `single-story-close.js` calls `wm.reap` after a
   successful merge. The reap refuses dirty trees and logs a warning.
-- **GC**: `wm.gc()` sweeps orphaned worktrees whose stories have no
-  remaining live work. Refuses to delete unmerged branches.
+- **Sweep**: `boot-sweep.js`, once per `/mandrel-deliver` run, removes the
+  worktrees of landed Stories. `storyTreeKeepReason`
+  (`lib/worktree/removal-guards.js`) decides which may go, for the sweep and
+  for `/clean-worktrees`.
 
 Setting `delivery.worktreeIsolation.enabled: false` (or omitting the
 block) restores single-tree behavior.
@@ -1045,8 +1046,6 @@ They differ only in:
   mode. Web sessions install once at the workspace root.
 - **Path-length warnings.** Windows long-path warnings come from worktree
   paths — they don't fire on web (Linux) or in worktree-off mode generally.
-- **GC scope.** `WorktreeManager.gc()` runs at dispatch start in worktree-on
-  mode; in worktree-off mode it is a no-op.
 
 ---
 

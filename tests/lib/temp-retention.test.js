@@ -264,6 +264,23 @@ describe('purgeStoryTempArtifacts — the post-land path', () => {
     );
   });
 
+  it('leaves a folder inside a Story dir, and a stray file beside one, alone', async () => {
+    const nested = writeAged(
+      path.join(storyDir(root, 4794), 'shots', 'manifest.md'),
+    );
+    const stray = writeAged(
+      path.join(root, 'standalone', 'stories', 'story-4794.txt'),
+    );
+    const result = await purgeStoryTempArtifacts({
+      storyId: 4794,
+      tempRoot: root,
+      logger: quiet,
+    });
+    assert.deepEqual(result.purged, []);
+    assert.equal(existsSync(nested), true);
+    assert.equal(existsSync(stray), true);
+  });
+
   it('never touches a sibling Story that did not merge', async () => {
     const mine = writeAged(
       path.join(root, 'orchestration', 'close-gates-4794.log'),
@@ -557,6 +574,126 @@ describe('the scratch class — agent-authored temp files are reapable (#5459)',
       result.purged.map((p) => p.path),
       [path.join(root, 'scratch', 'story-5459')],
     );
+  });
+});
+
+describe('run folders — purged whole, judged by their newest file', () => {
+  const LEDGER = '{"kind":"deliver-run-ledger"}';
+  const runDir = (root, id) => path.join(root, `run-${id}`);
+
+  function seedRun(root, id, ageMs) {
+    const dir = runDir(root, id);
+    writeAged(path.join(dir, 'ledger.json'), LEDGER, ageMs);
+    writeAged(path.join(dir, 'dispatch-7.md'), 'prompt', 30 * DAY);
+    return dir;
+  }
+
+  it('purges one past the floor whatever its id, however fresh the folder itself', async () => {
+    const root = makeRoot();
+    const spent = ['529e4878', '12345678', '1030', 'nightly'].map((id) =>
+      seedRun(root, id, 8 * DAY),
+    );
+
+    const result = await sweepTempRetention({ tempRoot: root, logger: quiet });
+
+    assert.deepEqual(result.purged.map((p) => p.path).sort(), spent.sort());
+    for (const dir of spent) assert.equal(existsSync(dir), false, dir);
+  });
+
+  it('keeps one that beat inside the floor, though its folder and other files are old', async () => {
+    const root = makeRoot();
+    const live = seedRun(root, '529e4878', 6 * DAY);
+    mkdirAged(live, 30 * DAY);
+    const nested = seedRun(root, 'aaaaaaaa', 30 * DAY);
+    writeAged(path.join(nested, 'bodies', 'new.md'));
+
+    const result = await sweepTempRetention({
+      tempRoot: root,
+      mergedStoryIds: [7],
+      logger: quiet,
+    });
+
+    assert.deepEqual(result.purged, []);
+    assert.equal(existsSync(path.join(live, 'dispatch-7.md')), true);
+    assert.equal(existsSync(nested), true);
+  });
+
+  it('spares signals.ndjson, and offers nothing once only that is left', async () => {
+    const root = makeRoot();
+    const dir = seedRun(root, '1030', 30 * DAY);
+    const story = path.join(dir, 'stories', 'story-7');
+    const evidence = writeAged(
+      path.join(story, 'validation-evidence.json'),
+      'e',
+      30 * DAY,
+    );
+    const signals = writeAged(
+      path.join(story, 'signals.ndjson'),
+      's',
+      30 * DAY,
+    );
+
+    const first = await sweepTempRetention({ tempRoot: root, logger: quiet });
+    assert.equal(existsSync(evidence), false);
+    assert.equal(existsSync(path.join(dir, 'ledger.json')), false);
+    assert.equal(existsSync(signals), true);
+    assert.ok(first.kept.includes(signals));
+
+    const again = await sweepTempRetention({ tempRoot: root, logger: quiet });
+    assert.deepEqual(again.purged, []);
+    assert.equal(existsSync(signals), true);
+  });
+
+  it('never purges a run-* folder deliver-run.js did not create', async () => {
+    const root = makeRoot();
+    const mine = ['logs', '529e48789'].map((id) => runDir(root, id));
+    for (const dir of mine) {
+      writeAged(path.join(dir, 'ledger.json'), '{"accounts":[]}', 400 * DAY);
+      mkdirAged(dir, 400 * DAY);
+    }
+    const file = writeAged(runDir(root, 'deadbeef'), 'a file', 400 * DAY);
+
+    const result = await sweepTempRetention({ tempRoot: root, logger: quiet });
+
+    assert.deepEqual(result.purged, []);
+    assert.deepEqual(
+      result.unrecognized.map((u) => u.path).sort(),
+      [...mine, file].sort(),
+    );
+  });
+
+  it('keeps a folder it cannot read through', async () => {
+    const fsp = await import('node:fs/promises');
+    const root = makeRoot();
+    const dir = seedRun(root, '529e4878', 30 * DAY);
+    const sealed = path.join(dir, 'sealed');
+    mkdirAged(sealed, 30 * DAY);
+    const result = await sweepTempRetention({
+      tempRoot: root,
+      logger: quiet,
+      fsp: {
+        ...fsp,
+        readdir: (target, opts) =>
+          target === sealed
+            ? Promise.reject(new Error('EACCES'))
+            : fsp.readdir(target, opts),
+      },
+    });
+    assert.deepEqual(result.purged, []);
+    assert.equal(existsSync(dir), true);
+  });
+
+  it('follows the orchestrationLogs switch', async () => {
+    const root = makeRoot();
+    const dir = seedRun(root, '529e4878', 30 * DAY);
+    await sweepTempRetention({
+      config: {
+        delivery: { tempRetention: { classes: { orchestrationLogs: false } } },
+      },
+      tempRoot: root,
+      logger: quiet,
+    });
+    assert.equal(existsSync(dir), true);
   });
 });
 

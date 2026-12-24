@@ -103,7 +103,7 @@ function spawnOutput(result) {
  */
 export function recordPendingCleanup(
   worktreeRoot,
-  { storyId, branch, path: wtPath, push = false },
+  { storyId, branch, path: wtPath },
 ) {
   return withManifestLock(worktreeRoot, () => {
     const now = new Date().toISOString();
@@ -114,7 +114,6 @@ export function recordPendingCleanup(
         ...entries[idx],
         branch,
         path: wtPath,
-        push,
         lastFailedAt: now,
         attempts: (entries[idx].attempts ?? 0) + 1,
       };
@@ -123,7 +122,6 @@ export function recordPendingCleanup(
         storyId,
         branch,
         path: wtPath,
-        push,
         firstFailedAt: now,
         lastFailedAt: now,
         attempts: 0,
@@ -177,40 +175,16 @@ function sweepBranchLocal(branch, { git, repoRoot, logger }) {
   return false;
 }
 
-function sweepBranchRemote(branch, { git, repoRoot, logger }) {
-  const remoteDel = git.gitSpawn(
-    repoRoot,
-    'push',
-    '--no-verify',
-    'origin',
-    '--delete',
-    branch,
-  );
-  if (remoteDel.status === 0) return true;
-  const stderr = spawnOutput(remoteDel);
-  if (/remote ref does not exist|not found/i.test(stderr)) return true;
-  logger.warn(
-    `worktree-sweep: push --delete ${branch} failed: ${stderr || 'unknown'} (continuing)`,
-  );
-  return false;
-}
-
-function sweepBranchCleanup(entry, ctx) {
-  const { branch, push } = entry;
-  if (!branch) return { localBranchDeleted: null, remoteBranchDeleted: null };
-  const localBranchDeleted = sweepBranchLocal(branch, ctx);
-  const remoteBranchDeleted = push ? sweepBranchRemote(branch, ctx) : null;
-  return { localBranchDeleted, remoteBranchDeleted };
-}
-
 async function retryStage1ForEntry(entry, ctx) {
   const removal = await removeStuckWorktreePath(entry.path, ctx);
   if (!removal.ok) {
     return { success: false, error: removal.error };
   }
   ctx.git.gitSpawn(ctx.repoRoot, 'worktree', 'prune');
-  const cleanup = sweepBranchCleanup(entry, ctx);
-  return { success: true, ...cleanup };
+  const localBranchDeleted = entry.branch
+    ? sweepBranchLocal(entry.branch, ctx)
+    : null;
+  return { success: true, localBranchDeleted };
 }
 
 /**
@@ -235,16 +209,22 @@ function commitDrainedManifest(worktreeRoot, next, drainedIds) {
 
 /**
  * Retry each entry; persistent entries log OPERATOR ACTION REQUIRED but stay
- * in the manifest so the signal persists.
+ * in the manifest so the signal persists. A remote branch is never touched,
+ * whatever an older row's `push` says.
+ *
+ * @param {number|null} [args.onlyStoryId] Retry this Story's row only.
  */
 export async function drainPendingCleanup({
   repoRoot,
   worktreeRoot,
+  onlyStoryId = null,
   git,
   fsRm = fsPromisesRm,
   logger = NOOP_LOGGER,
 }) {
-  const entries = readManifest(worktreeRoot);
+  const entries = readManifest(worktreeRoot).filter(
+    (e) => onlyStoryId === null || e.storyId === onlyStoryId,
+  );
   if (entries.length === 0) {
     return {
       drained: [],
@@ -278,7 +258,6 @@ export async function drainPendingCleanup({
         path: entry.path,
         branch: entry.branch,
         localBranchDeleted: result.localBranchDeleted,
-        remoteBranchDeleted: result.remoteBranchDeleted,
       });
       logger.info(
         `worktree-sweep: drained pending-cleanup storyId=${entry.storyId} path=${entry.path}`,

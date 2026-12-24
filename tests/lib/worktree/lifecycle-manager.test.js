@@ -3,10 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
-import {
-  pathFor,
-  removeWorktreeWithRecovery,
-} from '../../../.agents/scripts/lib/worktree/lifecycle-manager.js';
+import { removeWorktreeWithRecovery } from '../../../.agents/scripts/lib/worktree/lifecycle/reap.js';
+import { pathFor } from '../../../.agents/scripts/lib/worktree/lifecycle/registry-sync.js';
 
 function quietLogger() {
   const sink = { info: [], warn: [], error: [] };
@@ -68,7 +66,6 @@ test('removeWorktreeWithRecovery: Stage 1 fs-rm-retry recovers from Windows lock
     {
       storyId: 1,
       branch: 'story-1',
-      push: false,
       forceRemoveBackoffMs: 0,
       retryDelaysMs: [0, 0, 0, 0, 0, 0],
       retryDelay: 0,
@@ -79,7 +76,6 @@ test('removeWorktreeWithRecovery: Stage 1 fs-rm-retry recovers from Windows lock
   assert.equal(res.success, true);
   assert.equal(res.method, 'fs-rm-retry');
   assert.equal(res.branchDeleted, true);
-  assert.equal(res.remoteBranchDeleted, false);
   assert.equal(fsRmCalls.length, 1);
   assert.equal(fsRmCalls[0].p, '/repo/.worktrees/story-1');
   assert.equal(fsRmCalls[0].opts.recursive, true);
@@ -96,7 +92,7 @@ test('removeWorktreeWithRecovery: Stage 1 fs-rm-retry recovers from Windows lock
   );
   assert.ok(
     !gitCalls.some((a) => a[0] === 'push'),
-    'push=false should not trigger remote branch delete',
+    'the remote branch is never deleted',
   );
 });
 
@@ -130,7 +126,6 @@ test('removeWorktreeWithRecovery: Stage 1 fs-rm-retry also recovers from cwd-lik
     {
       storyId: 566,
       branch: 'story-566',
-      push: false,
       forceRemoveBackoffMs: 0,
       retryDelaysMs: [0, 0, 0, 0, 0, 0],
       retryDelay: 0,
@@ -184,7 +179,6 @@ test('removeWorktreeWithRecovery: Stage 1 retries fs.rm and succeeds on attempt 
     {
       storyId: 7,
       branch: 'story-7',
-      push: true,
       forceRemoveBackoffMs: 0,
       retryDelaysMs: [0, 0, 0, 0, 0, 0],
       retryDelay: 0,
@@ -195,7 +189,6 @@ test('removeWorktreeWithRecovery: Stage 1 retries fs.rm and succeeds on attempt 
   assert.equal(res.method, 'fs-rm-retry');
   assert.equal(res.attempts, 2);
   assert.equal(fsRmAttempts, 2);
-  assert.equal(res.remoteBranchDeleted, true);
 });
 
 test('removeWorktreeWithRecovery: Stage 1 defers to sweep and writes pending-cleanup manifest when fs.rm never clears', async () => {
@@ -230,7 +223,6 @@ test('removeWorktreeWithRecovery: Stage 1 defers to sweep and writes pending-cle
     const res = await removeWorktreeWithRecovery(ctx, wtPath, {
       storyId: 9,
       branch: 'story-9',
-      push: false,
       forceRemoveBackoffMs: 0,
       retryDelaysMs: [0, 0, 0, 0, 0, 0],
       retryDelay: 0,
@@ -300,7 +292,7 @@ test('removeWorktreeWithRecovery: Stage 1 runs even when stderr matches neither 
   const res = await removeWorktreeWithRecovery(
     ctx,
     '/repo/.worktrees/story-2',
-    { storyId: 2, branch: 'story-2', push: false },
+    { storyId: 2, branch: 'story-2' },
   );
   assert.equal(res.removed, true);
   assert.equal(res.method, 'fs-rm-retry');
@@ -341,7 +333,7 @@ test('removeWorktreeWithRecovery: success path prunes residual admin entries', a
   const res = await removeWorktreeWithRecovery(
     ctx,
     '/repo/.worktrees/story-7',
-    { storyId: 7, branch: 'story-7', push: false },
+    { storyId: 7, branch: 'story-7' },
   );
   assert.equal(res.removed, true);
   const removeIdx = gitCalls.findIndex(
@@ -390,7 +382,6 @@ test('removeWorktreeWithRecovery: Windows lock failures retry with --force befor
     {
       storyId: 310,
       branch: 'story-310',
-      push: false,
       forceRemoveBackoffMs: 0,
       retryDelaysMs: [0, 0, 0, 0, 0, 0],
       retryDelay: 0,
@@ -417,4 +408,43 @@ test('removeWorktreeWithRecovery: Windows lock failures retry with --force befor
   assert.ok(plainRemoveIdx >= 0, 'must attempt plain remove first');
   assert.ok(forceRemoveIdx > plainRemoveIdx, 'must force-remove after retry');
   assert.ok(pruneIdx > forceRemoveIdx, 'must prune after force remove');
+});
+
+test('removeWorktreeWithRecovery: a local branch already gone counts as deleted, a refused one is reported', async () => {
+  const removeWith = async (branchDelete) => {
+    const { logger, sink } = quietLogger();
+    const res = await removeWorktreeWithRecovery(
+      {
+        repoRoot: '/repo',
+        platform: 'linux',
+        config: {},
+        listCache: { list: null, ts: 0 },
+        logger,
+        fsRm: async () => {},
+        git: {
+          gitSpawn: (_cwd, ...args) => {
+            if (args[1] === 'remove') {
+              return { status: 1, stdout: '', stderr: 'fatal: odd' };
+            }
+            return args[0] === 'branch'
+              ? branchDelete
+              : { status: 0, stdout: '', stderr: '' };
+          },
+        },
+      },
+      '/repo/.worktrees/story-3',
+      { storyId: 3, branch: 'story-3' },
+    );
+    assert.equal(res.removed, true);
+    return { deleted: res.branchDeleted, warned: sink.warn.join('\n') };
+  };
+  const gone = await removeWith({
+    status: 1,
+    stdout: '',
+    stderr: "error: branch 'story-3' not found",
+  });
+  assert.equal(gone.deleted, true);
+  const refused = await removeWith({ status: 1, stdout: '', stderr: '' });
+  assert.equal(refused.deleted, false);
+  assert.match(refused.warned, /branch -D story-3 failed: unknown/);
 });
