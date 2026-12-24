@@ -483,10 +483,10 @@ describe('check-baselines — formatReport', () => {
     );
     assert.match(
       remedy('duplication'),
-      /`node \.agents\/scripts\/update-duplication-baseline\.js`/,
+      /share the copied code; .*`Baseline-refresh: duplication` line in a commit body/,
     );
     assert.match(remedy('bundle-size'), /update-bundle-size-baseline\.js`/);
-    assert.doesNotMatch(remedy('duplication'), /coverage-capture/);
+    assert.doesNotMatch(remedy('duplication'), /\.agents\/scripts/);
     assert.match(remedy('mutation'), /mutation run/);
     assert.doesNotMatch(remedy('mutation'), /\.agents\/scripts/);
     for (const kind of ['coverage', 'crap', 'duplication', 'mutation']) {

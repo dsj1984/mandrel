@@ -1,0 +1,111 @@
+name: Ruleset Drift
+
+# Nightly comparison of `.github/ruleset.json` with the live `main` rules. The
+# file is a snapshot, not enforcement: a context added to CI and to the
+# snapshot but never to the live ruleset stops gating merges with no signal
+# anywhere, so the difference is filed as one reusable tracking issue.
+#
+# Action pinning mirrors ci.yml: first-party `actions/*` stay on major-version
+# tags so Dependabot's github-actions ecosystem can bump them in place.
+
+on:
+  schedule:
+    # 05:43 UTC nightly — ahead of install-matrix.yml's 06:17 sweep so the two
+    # nightly jobs do not contend for the same runner slot.
+    - cron: '43 5 * * *'
+  workflow_dispatch: # Allow manual triggering
+
+concurrency:
+  group: ${{ github.workflow }}
+  # Never cancel in flight: a cancelled run silently skips a night's check, and
+  # this job's whole purpose is that nobody is watching it.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  ruleset-drift:
+    name: Required-check ruleset drift
+    runs-on: ubuntu-latest
+    # One `gh api` call plus checkout and `npm ci`; 10 is the
+    # workflow-timeout gate's floor.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node & Install
+        uses: ./.github/actions/setup
+
+      - name: Compare the snapshot with the live main rules
+        id: drift
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          code=0
+          node scripts/check-ruleset-drift.js 2>&1 | tee ruleset-drift.txt || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: File or update the ruleset drift tracking issue
+        if: steps.drift.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # The label is the lookup key rather than a title search because
+        # `gh issue list --label` hits the list endpoint directly — GitHub's
+        # issue SEARCH index lags, and a lookup that misses opens a duplicate
+        # every night. `--force` makes label creation idempotent.
+        run: |
+          set -euo pipefail
+          gh label create meta::ruleset-drift --force \
+            --color 'B60205' \
+            --description 'Live required status checks differ from .github/ruleset.json'
+
+          {
+            echo "The required status checks on \`main\` no longer match \`.github/ruleset.json\`."
+            echo
+            echo "Run: $RUN_URL"
+            echo
+            echo '```'
+            cat ruleset-drift.txt
+            echo '```'
+            echo
+            echo "Re-apply the snapshot to the live ruleset, or update the snapshot to match the intended required set."
+          } > issue-body.md
+
+          existing="$(gh issue list --label meta::ruleset-drift --state open \
+            --limit 1 --json number --jq '.[0].number // empty')"
+
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file issue-body.md
+            echo "Updated existing ruleset drift issue #$existing"
+          else
+            gh issue create \
+              --title 'Ruleset drift: live required checks differ from .github/ruleset.json' \
+              --label meta::ruleset-drift \
+              --body-file issue-body.md
+          fi
+
+      - name: Close the ruleset drift tracking issue
+        if: steps.drift.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          existing="$(gh issue list --label meta::ruleset-drift --state open \
+            --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" \
+              --comment 'The live required checks match .github/ruleset.json again. Closing automatically.'
+          fi
+
+      - name: Fail on drift
+        if: steps.drift.outputs.code != '0'
+        # Last, so the tracking issue exists before the run goes red: GitHub
+        # emails the repo owner on a failed SCHEDULED run.
+        run: |
+          echo "::error::check-ruleset-drift.js exited ${{ steps.drift.outputs.code }} — see the tracking issue."
+          exit 1

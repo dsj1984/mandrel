@@ -893,7 +893,7 @@ Each gate measures one thing a reader can act on:
 | --- | --- | --- | --- |
 | `check-cyclomatic.js` | Per-function | Complexity over a fixed ceiling | "What is too branchy?" |
 | `crap` | Per-method | `c² · (1 − cov)³ + c` vs. baseline + ceiling | "What should I test next?" |
-| `duplication` | Per-file | Duplicated lines vs. baseline | "What was copied?" |
+| `duplication` | Per-file | Duplicated lines vs. the merge base, both scanned | "What was copied?" |
 | `coverage` | Per-file | Lines, branches, functions vs. baseline | "What is not tested?" |
 
 The last three are kinds of the unified `check-baselines.js` gate, with

@@ -1,7 +1,6 @@
-// Regenerating the baseline fixes the staleness, but "the baseline is fresh"
-// is not the same claim as "the gate can fail". This test makes the second
-// claim checkable: it spawns the real dispatcher against a synthetic repo
-// whose rows-derived duplication rollup breaches the configured floor, and
+// A gate that scans is not yet a gate that can fail. This test makes the
+// second claim checkable: it spawns the real dispatcher against a synthetic
+// repo whose scanned duplication ratio breaches the configured floor, and
 // asserts the non-zero exit and the named breach. It deliberately does NOT
 // assert the production floor value — that number is a tuning decision and
 // this test must not have to move every time it is tightened.
@@ -13,7 +12,6 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { currentKernelVersion } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { seedGitIdentity } from '../fixtures/git-fixture.js';
 
@@ -55,28 +53,24 @@ function runGit(args, cwd) {
   return res.stdout;
 }
 
-// The reader derives the rollup `percentage` from the rows' line counts
-// (`duplicatedLines / totalLines`), so the counts are chosen to reproduce
-// `percentage` exactly to two decimals.
-function duplicationEnvelope(percentage) {
-  return {
-    $schema: '.agents/schemas/baselines/duplication.schema.json',
-    kernelVersion: currentKernelVersion('duplication'),
-    rows: [
-      {
-        path: 'src/a.js',
-        percentage,
-        duplicatedLines: Math.round(percentage * 100),
-        totalLines: 10000,
-      },
-    ],
-  };
+const LINES = 20;
+
+/** `LINES` lines, the first `copied` of them the same in every file. */
+function source(name, copied) {
+  return Array.from({ length: LINES }, (_, i) => {
+    const id = i < copied ? `shared${i}` : `${name}${i}`;
+    return `export const ${id} = (a, b) => (a > ${i} ? a * b : b - ${i});\n`;
+  }).join('');
 }
 
-function setupRepo({ floorPercentage, measuredPercentage }) {
+/**
+ * Two files of `LINES` lines that share `copied` of them, and the start of
+ * the line after.
+ */
+function setupRepo({ floorPercentage, copied }) {
   const root = makeTempDir('cb-contract-duplication-');
   created.push(root);
-  mkdirSync(path.join(root, 'baselines'), { recursive: true });
+  mkdirSync(path.join(root, 'src'), { recursive: true });
   writeFileSync(
     path.join(root, '.agentrc.json'),
     JSON.stringify(
@@ -91,7 +85,6 @@ function setupRepo({ floorPercentage, measuredPercentage }) {
             gates: {
               duplication: {
                 enabled: true,
-                baselinePath: 'baselines/duplication.json',
                 floors: { '*': { percentage: floorPercentage } },
               },
             },
@@ -102,14 +95,13 @@ function setupRepo({ floorPercentage, measuredPercentage }) {
       2,
     ),
   );
-  writeFileSync(
-    path.join(root, 'baselines', 'duplication.json'),
-    JSON.stringify(duplicationEnvelope(measuredPercentage), null, 2),
-  );
+  for (const name of ['a', 'b']) {
+    writeFileSync(path.join(root, 'src', `${name}.js`), source(name, copied));
+  }
   runGit(['init', '--initial-branch=main'], root);
   seedGitIdentity(root, { email: 'contract@example.com', name: 'contract' });
   runGit(['add', '.'], root);
-  runGit(['commit', '-m', 'baseline: initial'], root);
+  runGit(['commit', '-m', 'chore: initial'], root);
   return root;
 }
 
@@ -136,7 +128,7 @@ function runDispatcher(cwd) {
 
 describe('check-baselines --gate duplication can actually fail', () => {
   it('exits EXIT_FLOOR and names the breach when the rollup exceeds the floor', () => {
-    const root = setupRepo({ floorPercentage: 12, measuredPercentage: 20.5 });
+    const root = setupRepo({ floorPercentage: 54, copied: 10 });
     const { status, report } = runDispatcher(root);
 
     assert.equal(
@@ -149,12 +141,12 @@ describe('check-baselines --gate duplication can actually fail', () => {
     assert.equal(gate.breachCount, 1);
     const breach = gate.breaches[0];
     assert.equal(breach.axis, 'percentage');
-    assert.equal(breach.floor, 12);
-    assert.equal(breach.value, 20.5);
+    assert.equal(breach.floor, 54);
+    assert.equal(breach.value, 55);
   });
 
-  it('exits clean when the same measurement sits under the floor', () => {
-    const root = setupRepo({ floorPercentage: 12, measuredPercentage: 8.35 });
+  it('exits clean when the same measurement sits at the floor', () => {
+    const root = setupRepo({ floorPercentage: 55, copied: 10 });
     const { status, report } = runDispatcher(root);
     assert.equal(status, EXIT_PASS, JSON.stringify(report));
     assert.equal(

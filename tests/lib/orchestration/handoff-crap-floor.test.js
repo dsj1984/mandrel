@@ -119,7 +119,6 @@ function harness({ preview }) {
     git: world.git,
     runCommand,
     emitFriction: async () => true,
-    runDuplicationRescore: async () => ({ ran: false, committed: false }),
     syncFromBase: async () => ({
       synced: true,
       kind: 'up-to-date',

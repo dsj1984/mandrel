@@ -106,13 +106,7 @@ export function commitDirtyPaths({ cwd, git, subject, paths }) {
  *
  * @param {{ cwd: string, baseBranch: string, storyBranch: string, git: Function, diffFilter?: string }} opts
  */
-export function listChangedFiles({
-  cwd,
-  baseBranch,
-  storyBranch,
-  git,
-  diffFilter,
-}) {
+function listChangedFiles({ cwd, baseBranch, storyBranch, git, diffFilter }) {
   const gitSpawn = (_cwd, ...args) => {
     try {
       const stdout = git(args, {

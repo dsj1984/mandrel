@@ -8,8 +8,7 @@
  * `buildScopePredicate` for coverage, `delivery.quality.gates.<kind>`
  * `targetDirs`/`ignoreGlobs` via `scanDirectory` for the rest. A second walker
  * written for the gate would report the two implementations disagreeing as
- * divergence, which is the failure `check-baseline-drift.js` already avoids by
- * re-scoring through the producer's own scorer.
+ * divergence.
  *
  * So the fixtures below deliberately encode scope decisions ONLY in those two
  * config surfaces, and assert the inventory follows them — including the

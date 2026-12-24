@@ -22,10 +22,11 @@ import { resolveBaselinePath } from './parse-args.js';
  * Why `commit` acknowledges `kind`, else `null`: its subject contains the tag
  * (a substring, so commitlint still passes), or its body holds a
  * `Baseline-refresh:` key line naming the kind — the form a squash commit
- * built from the PR body carries.
+ * built from the PR body carries. Duplication has no baseline file to say
+ * which kind a tagged subject means, so only a body line names it.
  */
 function refreshReason(commit, kind) {
-  if (commit.subject.includes(REFRESH_TAG)) {
+  if (kind !== 'duplication' && commit.subject.includes(REFRESH_TAG)) {
     return `subject contains ${JSON.stringify(REFRESH_TAG)}`;
   }
   if (readRefreshKinds(commit.body).includes(kind)) {
@@ -36,9 +37,8 @@ function refreshReason(commit, kind) {
 
 /**
  * Refresh trigger: env `<KIND>_REFRESH=1`, or a commit in `<baseRef>..HEAD`
- * that `refreshReason` accepts and whose diff touches the kind's baseline.
- * One-shot: after merge the commit leaves the range. A kind with no known
- * baseline path skips the commit arm.
+ * that `refreshReason` accepts and whose diff touches the kind's baseline,
+ * when the kind has one. One-shot: after merge the commit leaves the range.
  *
  * @returns {{ triggered: boolean, reasons: string[], envAcknowledged: boolean,
  *   refreshCommits: { sha: string, subject: string }[], baselinePath: string | null }}
@@ -52,7 +52,7 @@ function resolveRefreshTrigger({ kind, gateBlock, cmp, cwd, env }) {
   const baselinePath = resolveBaselinePath(kind, gateBlock);
   const refreshCommits = [];
   const baseRef = cmp?.baseRef ?? null;
-  if (baseRef && typeof baselinePath === 'string' && baselinePath.length) {
+  if (baseRef && (baselinePath || cmp.scanAt)) {
     const commits = readRangeCommitsTouchingFile(baseRef, baselinePath, {
       cwd,
     });
@@ -60,9 +60,8 @@ function resolveRefreshTrigger({ kind, gateBlock, cmp, cwd, env }) {
       const why = refreshReason(commit, kind);
       if (why === null) continue;
       refreshCommits.push(commit);
-      reasons.push(
-        `refresh commit "${commit.subject}" (${why}, touches ${baselinePath})`,
-      );
+      const touches = baselinePath ? `, touches ${baselinePath}` : '';
+      reasons.push(`refresh commit "${commit.subject}" (${why}${touches})`);
     }
   }
 
@@ -149,6 +148,22 @@ function classifyAgainstRefresh({ mod, headRows, refreshRows, tolerance }) {
   } catch {
     return null;
   }
+}
+
+/**
+ * Duplication's form of {@link acknowledgeableKeys}: the newest refresh
+ * commit accepts the rises its own tree holds, not a larger one since.
+ *
+ * @returns {Set<string>}
+ */
+function keysAcceptedByScan({ headBaseline, refreshCommits, cmp, tolerance }) {
+  const verdict = classifyAgainstRefresh({
+    mod: cmp.kindModule,
+    headRows: headBaseline.rows,
+    refreshRows: cmp.scanAt(refreshCommits[0].sha).rows,
+    tolerance,
+  });
+  return new Set(verdict?.ok);
 }
 
 /**
@@ -249,11 +264,13 @@ export function applyRefreshAcknowledgment(kind, compareOutput, ctx) {
   if (trigger.envAcknowledged) {
     isAcknowledgeable = () => true;
   } else {
-    const keys = acknowledgeableKeys({
+    const keysOf = ctx.cmp?.scanAt ? keysAcceptedByScan : acknowledgeableKeys;
+    const keys = keysOf({
       kind,
       headBaseline: ctx.headBaseline,
       refreshCommits: trigger.refreshCommits,
       baselinePath: trigger.baselinePath,
+      cmp: ctx.cmp,
       cwd: ctx.cwd,
       tolerance: ctx.gateBlock?.tolerance ?? null,
     });

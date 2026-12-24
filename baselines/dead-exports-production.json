@@ -36,18 +36,6 @@
       "symbol": "buildDuplicationRows"
     },
     {
-      "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "symbol": "collectVisitedFiles"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "symbol": "readLineCount"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "symbol": "relativisePath"
-    },
-    {
       "file": ".agents/scripts/lib/baselines/exit-codes.js",
       "symbol": "EXIT_CODES"
     },
@@ -102,6 +90,10 @@
     {
       "file": ".agents/scripts/lib/baselines/reader.js",
       "symbol": "canonicaliseRowPath"
+    },
+    {
+      "file": ".agents/scripts/lib/baselines/refresh-service.js",
+      "symbol": "resolveDefaultScorer"
     },
     {
       "file": ".agents/scripts/lib/baselines/seat-missing.js",

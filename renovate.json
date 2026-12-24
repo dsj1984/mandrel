@@ -73,7 +73,7 @@
       "enabled": false
     },
     {
-      "description": "jscpd majors need a scanner change, not a range bump: the duplication scanner (.agents/scripts/lib/baselines/duplication-scanner.js) drives jscpd 4 (detectClones) and 5 (runJscpd) and throws at load when an installed jscpd exposes neither, and the peerDependency range ^4.0.0 || ^5.0.0 is the consumer contract. Adopting a new major means extending the scanner and the peer range together.",
+      "description": "jscpd majors need a scanner change, not a range bump: the duplication scanner (.agents/scripts/lib/baselines/duplication-scanner.js) drives jscpd 5 (runJscpd) and refuses an installed jscpd that does not export it, and the peerDependency range ^5.0.0 is the consumer contract. Adopting a new major means extending the scanner and the peer range together.",
       "matchPackageNames": ["jscpd"],
       "matchUpdateTypes": ["major"],
       "enabled": false

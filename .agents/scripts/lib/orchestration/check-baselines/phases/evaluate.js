@@ -4,15 +4,22 @@
  */
 
 import { groupRows, resolveComponents } from '../../../baselines/components.js';
+import { scanCheckout } from '../../../baselines/duplication-two-sided.js';
 import {
   checkBaselineAhead,
   checkBaselineSemantics,
   checkKernelVersion,
+  currentKernelVersion,
   getKindModule,
 } from '../../../baselines/kernel.js';
 import * as reader from '../../../baselines/reader.js';
 import { isIgnoredByGlobs } from '../../../maintainability-utils.js';
-import { applyTolerance, evaluateCompare, runCompareStage } from './compare.js';
+import {
+  applyTolerance,
+  demoteAll,
+  evaluateCompare,
+  runCompareStage,
+} from './compare.js';
 import { applyFloors, flattenBreaches } from './floors.js';
 import { applyRefreshAcknowledgment } from './refresh-ack.js';
 
@@ -72,7 +79,12 @@ function aheadSkipOf(kind, cwd, configPath) {
   return ahead ? { reason: 'ahead', ...ahead } : null;
 }
 
-function loadHeadBaseline(kind, cwd, configPath) {
+function loadHeadBaseline({ kind, gateBlock, cwd, configPath }) {
+  // Duplication commits no rows: its head side is a scan of the checkout.
+  if (kind === 'duplication') {
+    const kernelVersion = currentKernelVersion(kind);
+    return { baseline: { rows: scanCheckout(gateBlock, cwd), kernelVersion } };
+  }
   // Before the schema-validated load: a newer layout must not read as a
   // schema error.
   const skipped = aheadSkipOf(kind, cwd, configPath);
@@ -133,7 +145,7 @@ export async function evaluateKind({
   configPath,
   env = process.env,
 }) {
-  const headLoad = loadHeadBaseline(kind, cwd, configPath);
+  const headLoad = loadHeadBaseline({ kind, gateBlock, cwd, configPath });
   // A schema error or a skip.
   if (!headLoad.baseline) return { kind, ...headLoad };
   const baseline = headLoad.baseline;
@@ -180,7 +192,13 @@ export async function judgeRows({
   });
   const findings = applyFloors(kind, floorRollup, gateBlock.floors ?? {});
   const breaches = flattenBreaches(findings);
-  const cmp = await evaluateCompare({ kind, gateBlock, scope, cwd });
+  const cmp = await evaluateCompare({
+    kind,
+    gateBlock,
+    scope,
+    cwd,
+    headRows: baseline.rows,
+  });
   const compared = cmp.baseRead
     ? { ...baseline, rows: selectCompared(baseline.rows) }
     : baseline;
@@ -190,7 +208,10 @@ export async function judgeRows({
     gateBlock.tolerance ?? null,
     cmp.kindModule,
   );
-  const ack = applyRefreshAcknowledgment(kind, toleratedCompare, {
+  const judged = cmp.onlyDeletes
+    ? demoteAll(toleratedCompare)
+    : toleratedCompare;
+  const ack = applyRefreshAcknowledgment(kind, judged, {
     gateBlock,
     cmp,
     cwd,

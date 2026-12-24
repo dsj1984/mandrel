@@ -2,9 +2,7 @@
  * preflight-lanes.js — the handoff preflight's opt-in concurrent path
  * (`delivery.execution.preflightConcurrency` above 1): one unadmitted base
  * lane plus up to N − 1 lanes that run close's independent deposited gates
- * under a zero-wait suite admission. A check marked `awaitsRescore` starts
- * only once the overlapped duplication scan has joined. Findings settle in
- * check order.
+ * under a zero-wait suite admission. Findings settle in check order.
  */
 
 import { isIndependentGate } from '../close-validation/gates.js';
@@ -54,40 +52,23 @@ function isLaneEligible(check) {
  * queue in check order and that lane retires.
  *
  * @param {(check: object, env?: object) => Promise<object|null>} runCheck
- * @param {Promise<unknown>|null} [join] settles once the re-score joined.
  * @returns {Promise<{ findings: object[], admitted: string[] }>}
  */
-export async function runPreflightLanes(
-  ctx,
-  checks,
-  requested,
-  runCheck,
-  join = null,
-) {
+export async function runPreflightLanes(ctx, checks, requested, runCheck) {
   const queue = checks.map((check, index) => ({ check, index }));
   const findings = new Array(checks.length).fill(null);
   const admitted = [];
-  const take = (eligible) => {
-    const at = queue.findIndex(({ check }) => eligible(check));
+  const nextEligible = () => {
+    const at = queue.findIndex(({ check }) => isLaneEligible(check));
     return at === -1 ? null : queue.splice(at, 1)[0];
   };
-  let joined = !join;
-  const next = async (eligible) => {
-    const item = take((c) => eligible(c) && (joined || !c.awaitsRescore));
-    if (item || joined || !queue.some((e) => eligible(e.check))) return item;
-    await join;
-    joined = true;
-    return take(eligible);
-  };
-  const any = () => true;
   const baseLane = async () => {
-    for (let item = await next(any); item; item = await next(any)) {
+    for (let item = queue.shift(); item; item = queue.shift()) {
       findings[item.index] = await runCheck(item.check);
     }
   };
   const admittedLane = async () => {
-    const nextEligible = () => next(isLaneEligible);
-    for (let item = await nextEligible(); item; item = await nextEligible()) {
+    for (let item = nextEligible(); item; item = nextEligible()) {
       const out = await admitAndRun(ctx, item.check, runCheck);
       if (out.miss) {
         queue.splice(

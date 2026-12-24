@@ -240,7 +240,7 @@ describe('deriveScopeFromDiff — direct invocation', () => {
 
 describe('fileFilterFor — per-kind predicate registry', () => {
   it('accepts every scorable extension for the JS-family kinds', () => {
-    for (const kind of ['coverage', 'crap', 'coverage', 'duplication']) {
+    for (const kind of ['coverage', 'crap']) {
       const pred = fileFilterFor(kind);
       assert.equal(pred('src/a.jsx'), true);
       assert.equal(pred('src/a.cjs'), true);
@@ -255,6 +255,9 @@ describe('fileFilterFor — per-kind predicate registry', () => {
   });
 
   it('throws on unknown kind', () => {
-    assert.throws(() => fileFilterFor('bogus'), /no predicate registered/);
+    // Duplication is scanned on both sides, never refreshed.
+    for (const kind of ['bogus', 'duplication']) {
+      assert.throws(() => fileFilterFor(kind), /no predicate registered/);
+    }
   });
 });

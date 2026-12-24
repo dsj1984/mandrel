@@ -1,7 +1,7 @@
 /**
- * Per-kind module for the duplication baseline (jscpd). Row shape:
- * `{ path, duplicatedLines, totalLines, percentage }`; lower is better. Bump
- * the static kernel version when the row shape or rollup math changes.
+ * Per-kind module for duplication rows (jscpd), which a run scans and never
+ * commits. Row shape: `{ path, duplicatedLines, totalLines, percentage }`,
+ * and `partners` on a scanned row; lower is better.
  * Regressions compare `duplicatedLines`; a ratio moves with the file's size.
  */
 
@@ -75,7 +75,6 @@ export const {
   keyField,
   kernelVersion: '1.0.0',
   axes: ['duplicatedLines'],
-  epsilonAxes: ['percentage'],
   betterWhen: 'lower',
   aggregate,
   removedRowPolicy: {

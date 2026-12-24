@@ -29,10 +29,17 @@ function baselineKindsByPath(config) {
   return byPath;
 }
 
+/** The kinds that commit no baseline file, so a commit body has to name them. */
+function filelessKinds(config) {
+  const withFile = new Set(baselineKindsByPath(config).values());
+  return KNOWN_KINDS.filter((kind) => !withFile.has(kind));
+}
+
 /**
  * Kinds whose baseline file a branch commit with the refresh tag in its
- * subject changed, sorted. `null` when git cannot answer, so a reused PR's
- * line is left as it is rather than stripped.
+ * subject changed, and the kinds without a file that the body line of one of
+ * the branch's own commits names, sorted. `null` when git cannot answer, so a
+ * reused PR's line is left as it is rather than stripped.
  *
  * @param {{ storyBranch: string, baseBranch: string, cwd?: string,
  *   gitSpawn?: typeof defaultGitSpawn, config?: object,
@@ -50,27 +57,32 @@ function readRefreshedKinds({
   if (!storyBranch || !baseBranch) return null;
   const byPath = baselineKindsByPath(config);
   const range = `${baseBranch}..${storyBranch}`;
-  let result;
-  try {
-    result = gitSpawn(
-      cwd,
-      'log',
-      '--format=%x00%s',
-      '--name-only',
-      range,
-      '--',
-      ...byPath.keys(),
-    );
-  } catch (err) {
-    result = { status: 'n/a', stderr: err?.message ?? err };
-  }
-  if (result?.status !== 0) {
+  const log = (...args) => {
+    let result;
+    try {
+      result = gitSpawn(cwd, 'log', ...args);
+    } catch (err) {
+      result = { status: 'n/a', stderr: err?.message ?? err };
+    }
+    if (result?.status === 0) return String(result.stdout ?? '');
     logger?.warn?.(
       `[pr-body-sync] git log ${range} for baseline refreshes failed (status=${result?.status ?? 'n/a'}); leaving the Baseline-refresh line unset.`,
     );
     return null;
-  }
-  return kindsFromLog(String(result.stdout ?? ''), byPath);
+  };
+  const refreshes = log(
+    '--format=%x00%s',
+    '--name-only',
+    range,
+    '--',
+    ...byPath.keys(),
+  );
+  // First parents only: a merged base commit may carry a line of its own.
+  const bodies = log('--first-parent', '--format=%b', range);
+  if (refreshes === null || bodies === null) return null;
+  const named = readRefreshKinds(bodies);
+  const fileless = filelessKinds(config).filter((k) => named.includes(k));
+  return [...kindsFromLog(refreshes, byPath), ...fileless].sort();
 }
 
 /** `--format=%x00%s --name-only` records: a subject line, then its files. */
@@ -84,7 +96,7 @@ function kindsFromLog(stdout, byPath) {
       if (kind) kinds.add(kind);
     }
   }
-  return [...kinds].sort();
+  return kinds;
 }
 
 /** The new PR body's `Baseline-refresh:` block; empty when none or unreadable. */

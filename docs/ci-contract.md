@@ -89,52 +89,32 @@ keyed on runner OS, architecture, `.nvmrc` and `package-lock.json`, and skips
 | OS-temp-root hygiene (same bracket) | the same `--assert` step, plus `--lint-globs` (`.github/workflows/ci.yml`) | Two further dimensions added in Story #4808, riding the bracket above. **Runtime:** the snapshot also records the `mandrel-suite-*` roots already present in `os.tmpdir()`, and `--assert` fails on any that appeared during the run and survived — i.e. a process minted a suite root and exited without reaping it. Diffing against the snapshot (rather than asserting an empty set) is what keeps a concurrent suite in another checkout from failing this one. **Static:** `--lint-globs` fails when a test file calls `mkdtemp` against `os.tmpdir()` directly instead of `makeTempDir()` from `.agents/scripts/lib/test-temp.js`, catching the next leaking file at authoring time. Both are CI-only for the same reason as the row above; the static one is additionally **off unless `--lint-globs` is passed**, because this script ships in the materialized `.agents/` payload and the rule must not fire on a consumer's tests. |
 | Baseline scope | `node scripts/check-baseline-scope.js` in the Architecture Cycle Check step of the `baselines` job (`.github/workflows/ci.yml`) | **Not mirrored by `verify`** (`scripts/run-verify.js` says so in its header). It checks whether each baseline's row set still describes the tree, and is in no local aggregate command — [`known-tooling-behavior.md`](contributing/known-tooling-behavior.md) entry 2 carries the coverage table. |
 
-### The real gap, and what now covers it
+### What `check-baselines.js` measures, and what it reads
 
-`check-baselines.js` is a reader: it never re-scores a file, and
+For coverage and CRAP it is a reader: it never re-scores a file, and
 `BASELINE_SCOPE=full` **disables its head-vs-base ratchet arm** rather than
 widening a re-score — under full scope it checks floors only over the
 committed rollup. Without it, each row is compared with the same row on
 [the base ref](quality-gates.md#the-base-ref-and-the-tolerance), and a row that
 worsened by the gate's `tolerance` or more fails the required `baselines` job.
+Those rows are re-scored only on the write path (`*:update`), so drift in a
+file nobody touches stays in them until a full-scope refresh.
 
-Full-scope **re-scoring** has only ever existed in two places: the write path
-(`*:update -- --full-scope`) and
-[`check-baseline-drift.js`](quality-gates.md#check-baseline-driftjs--the-scheduled-full-scope-re-score).
-Nothing automated ran the latter, so drift in untouched files accumulated
-invisibly.
-
-[`.github/workflows/baseline-drift.yml`](../.github/workflows/baseline-drift.yml)
-now fills it: a nightly (05:43 UTC) + `workflow_dispatch` job that re-scores
-duplication full-scope with `--require-scored`, opens or updates one
-`meta::baseline-drift` tracking issue with the report, closes that issue when
-the tree comes back clean, and fails the run. It is deliberately off the
-per-PR path.
-
-The same check remains available ad hoc, and a consumer materializing
-`.agents/` still owns its own schedule:
-
-```bash
-node scripts/check-baseline-drift.js --gate duplication
-```
-
-`crap` is the other `DRIFT_KIND` and is **not** in the nightly job yet. Its
-drift identity used to carry the start line, so any edit above a method re-keyed
-its row (measured: 82 drifted but 1438 added and 898 removed, 853 of those
-removals the same method at a new line); #5971 made it `path::method`, and
-scheduling the kind is now a separate decision. Coverage is not a `DRIFT_KIND`
-at all: its rows carry three metric axes (`lines`/`branches`/`functions`)
-rather than the single scalar `KIND_SPECS` assumes.
+For duplication it measures: the job scans the checkout and the merge base with
+jscpd 5
+([how](quality-gates.md#duplication--both-sides-scanned-nothing-committed)).
+It therefore needs what the job already has: `fetch-depth: 0` and installed
+dependencies.
 
 `check-baseline-scope.js` (in CI's `baselines` job) covers the adjacent
-question — whether the baseline's row set still describes the tree — but not
+question — whether a baseline's row set still describes the tree — but not
 whether the recorded numbers are still true.
 
 ## Scheduled sweeps that run off the per-PR path
 
-Three gates in this repository are **time-triggered rather than diff-triggered**,
+Two gates in this repository are **time-triggered rather than diff-triggered**,
 because the thing they check can go wrong without anybody's diff causing it.
-All three follow the same shape: one reusable tracking issue keyed by **label**
+Both follow the same shape: one reusable tracking issue keyed by **label**
 (never a title search — GitHub's issue search index lags, and a lookup that
 misses opens a duplicate every night), the issue closed automatically once the
 condition clears, and the run failing **last** so a failed scheduled run is the
@@ -142,8 +122,7 @@ notification while the issue is the durable surface.
 
 | Workflow | Cadence | What it catches |
 | --- | --- | --- |
-| [`baseline-drift.yml`](../.github/workflows/baseline-drift.yml) | 05:43 UTC nightly | Baseline rows that no longer describe the tree, in files no recent branch touched — invisible to every diff-scoped enforcement site. |
-| [`baseline-drift.yml`](../.github/workflows/baseline-drift.yml), `ruleset-drift` job | 05:43 UTC nightly | A required-status-check context present in only one of `.github/ruleset.json` and the live `main` rules (`node scripts/check-ruleset-drift.js`, Story #5866). The snapshot is not enforcement, so a context missing from the live ruleset stops gating merges silently. Tracking label `meta::ruleset-drift`. |
+| [`ruleset-drift.yml`](../.github/workflows/ruleset-drift.yml) | 05:43 UTC nightly | A required-status-check context present in only one of `.github/ruleset.json` and the live `main` rules (`node scripts/check-ruleset-drift.js`, Story #5866). The snapshot is not enforcement, so a context missing from the live ruleset stops gating merges silently. Tracking label `meta::ruleset-drift`. |
 | [`dependency-audit-cron.yml`](../.github/workflows/dependency-audit-cron.yml) | 04:11 UTC nightly | A high-severity npm advisory published against an already-installed package, which reds `main` between PRs. |
 
 ### Why the dependency sweep is not just the required check
@@ -234,7 +213,7 @@ than restating it:
 > (`gh api repos/{owner}/{repo}/rulesets`) whenever it matters.
 > `node scripts/check-ruleset-drift.js` compares the two sets of required
 > contexts. It exits 1 and names each context found on only one side, and
-> `baseline-drift.yml` runs it nightly.
+> `ruleset-drift.yml` runs it nightly.
 
 A second confusion is worth stating just as plainly:
 

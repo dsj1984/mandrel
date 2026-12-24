@@ -18,7 +18,6 @@ const DEFAULT_PATHS = Object.freeze({
   crap: 'baselines/crap.json',
   mutation: 'baselines/mutation.json',
   'bundle-size': 'baselines/bundle-size.json',
-  duplication: 'baselines/duplication.json',
 });
 
 const KIND_TO_SCHEMA_FILE = Object.freeze({
@@ -26,7 +25,6 @@ const KIND_TO_SCHEMA_FILE = Object.freeze({
   crap: 'crap.schema.json',
   mutation: 'mutation.schema.json',
   'bundle-size': 'bundle-size.schema.json',
-  duplication: 'duplication.schema.json',
 });
 
 // Lazy: building AJV reads schema files off disk.

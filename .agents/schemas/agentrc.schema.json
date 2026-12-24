@@ -503,7 +503,7 @@
               "type": "integer",
               "minimum": 1,
               "default": 1,
-              "description": "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format (close's independent gates) may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait under close's argv for that gate; a miss hands the check back to the serial lane. When lanes are admitted (and not under `--report-all`), the handoff's duplication re-score scan also overlaps preflight instead of running before it. Only the checks that read duplication rows wait for it: the duplication kind of the independent baseline compare, and lint while `quality.ratchets.coveredByLint` or `handoff.postSeatChecks` is set. A moved row is committed at that join, and the preflight credits re-key onto the commit. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact."
+              "description": "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format (close's independent gates) may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait under close's argv for that gate; a miss hands the check back to the serial lane. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact."
             }
           },
           "additionalProperties": false
@@ -660,7 +660,7 @@
           "properties": {
             "gates": {
               "type": "object",
-              "description": "The five quality gates, each sharing the `{ enabled, baselinePath, tolerance, floors, components }` base.",
+              "description": "The five quality gates, each sharing the `{ enabled, baselinePath, tolerance, floors, components }` base. `duplication` has no `baselinePath`: it commits no rows.",
               "properties": {
                 "coverage": {
                   "type": "object",
@@ -1169,21 +1169,12 @@
                 },
                 "duplication": {
                   "type": "object",
-                  "description": "Code-duplication (DRY) gate (Story #3664). Shares the gate base and adds the scan-scope extras: the `targetDirs` the duplication scanner walks and `ignoreGlobs` to exclude files from the scan. The jscpd formats it reads always include the scorable-extension list every other gate scores (JavaScript, JSX, TypeScript, TSX, Story #5738); `additionalFormats` can only extend that list (Story #5849).",
+                  "description": "Code-duplication (DRY) gate (Story #3664). One run scans the checkout and the merge base of `HEAD` with the base branch, both with jscpd 5, so no baseline is committed: a file that exists at the base fails when its duplicated lines rise by `tolerance` or more, a file the branch adds is held to `floors` alone, and a rise is accepted on purpose by a `Baseline-refresh: duplication` line in a commit body. Shares the gate base, without `baselinePath`, and adds the scan-scope extras: the `targetDirs` the duplication scanner walks and `ignoreGlobs` to exclude files from the scan. The jscpd formats it reads always include the scorable-extension list every other gate scores (JavaScript, JSX, TypeScript, TSX, Story #5738); `additionalFormats` can only extend that list (Story #5849).",
                   "properties": {
                     "enabled": {
                       "type": "boolean",
                       "description": "When false, the checker exits 0 with a skip line and the gate is reported as `skipped`, never omitted.",
                       "default": false
-                    },
-                    "baselinePath": {
-                      "type": "string",
-                      "not": {
-                        "pattern": "([;&|`]|\\$\\()"
-                      },
-                      "minLength": 1,
-                      "description": "Repo-root-relative path to the gate's committed baseline artifact.",
-                      "default": "baselines/duplication.json"
                     },
                     "tolerance": {
                       "type": "object",
@@ -1271,12 +1262,6 @@
                       },
                       "description": "Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates still score only the scorable list (Story #5849).",
                       "default": []
-                    },
-                    "scanHeapMb": {
-                      "type": "integer",
-                      "minimum": 256,
-                      "description": "V8 old-space limit, in MB, of the child process that runs the whole-tree duplication scan. The need grows with the scanned tree. It is a ceiling, not an allocation, and it reaches only that child.",
-                      "default": 4096
                     },
                     "ignoreGlobs": {
                       "type": "array",
@@ -1658,7 +1643,7 @@
             "earlyReview": {
               "type": "boolean",
               "default": false,
-              "description": "Start the held review once the preflight fast lane (`firstChecks` and the baseline compare, less its duplication kind while the re-score overlaps preflight) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the probe could size the three-dot diff (a diff over `delivery.codeReview.maxChunkChars` starts early too, reviewed in chunks); otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false."
+              "description": "Start the held review once the preflight fast lane (`firstChecks` and the baseline compare) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the probe could size the three-dot diff (a diff over `delivery.codeReview.maxChunkChars` starts early too, reviewed in chunks); otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false."
             }
           },
           "additionalProperties": false

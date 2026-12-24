@@ -167,8 +167,7 @@ are enforced at four sites, earliest first:
 | [`.husky/pre-commit`](../.husky/pre-commit) — `quality-preview.js --staged` | staged index paths only | **Yes** — a threshold violation exits non-zero and the commit is refused |
 | [`.husky/pre-push`](../.husky/pre-push) — `quality-preview.js --changed-since origin/main` plus `crap:check` | diff against `origin/main` | **Yes** — the push is refused |
 | Story close-validation (`single-story-close.js`) | the Story's whole change set | **Yes** — close stops |
-| CI (`ci.yml`, push + PR) | diff-scoped — the `baselines` job reads the committed rows for the changed files | **Yes** — a required check fails |
-| Nightly (`baseline-drift.yml`, 05:43 UTC) | **full-scope re-score** of duplication — every file, including ones no diff touched | **Yes** — the run fails and a `meta::baseline-drift` issue is filed |
+| CI (`ci.yml`, push + PR) | the `baselines` job compares the committed rows with the base's, and for duplication scans the checkout and the merge base | **Yes** — a required check fails |
 
 `.husky/pre-commit` is the one most easily forgotten and the one that bites
 first: it fires before any other gate, and a green `npm run lint` /

@@ -466,9 +466,12 @@ the seat and post-capture steps follow it, and how each re-run skips are in
   (a non-zero exit there is `fix-required` naming the check; nothing is
   pushed).
 - **A post-capture finding** names the gate and its kinds, with the log as
-  evidence; a duplication-scoring entry also lists each row raised over
-  `BASELINE_REF`, base → head, with the re-score's clone partners. Fix and
-  re-run.
+  evidence. Fix and re-run.
+- **A duplication finding** comes from the preflight fast lane and names each
+  file, its duplicated lines before and after, and the files it shares them
+  with. Share the code; or, for a rise you mean to keep, commit with a
+  `Baseline-refresh: duplication` line in the body. It accepts the rises
+  present at that commit only.
 
 **Findings in one run.** `story-handoff.js --report-all` lists every
 preflight, `verify[]` and post-capture finding in one `fix-required` without spawning a

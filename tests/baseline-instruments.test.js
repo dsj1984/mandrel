@@ -6,7 +6,6 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
@@ -67,38 +66,6 @@ describe('no gate ignoreGlob is dead weight', () => {
   });
 });
 
-describe('baselines/duplication.json is a live measurement', () => {
-  const baseline = JSON.parse(
-    fs.readFileSync(
-      path.join(REPO_ROOT, 'baselines', 'duplication.json'),
-      'utf8',
-    ),
-  );
-
-  test('no row names a path absent from the tree', () => {
-    const ghosts = baseline.rows
-      .map((r) => r.path)
-      .filter((p) => !fs.existsSync(path.join(REPO_ROOT, p)));
-    assert.deepEqual(
-      ghosts,
-      [],
-      `${ghosts.length} duplication rows name files that no longer exist. A ` +
-        'row compared against a deleted file is byte-identical to itself ' +
-        'forever; re-run `npm run duplication:update`.',
-    );
-  });
-
-  test('the file carries no rollup that could disagree with its rows', () => {
-    // The rollup the floor is checked against is derived from the
-    // rows on read, so a committed copy could only ever go stale.
-    assert.equal(Object.hasOwn(baseline, 'rollup'), false);
-    assert.equal(
-      rollupOfRows('duplication', baseline.rows).filesWithDuplication,
-      baseline.rows.length,
-    );
-  });
-});
-
 describe('the committed floors are tightened to the measured levels', () => {
   // The committed files carry no rollup; derive the one the
   // floors gate compares against from the rows the reader loads.
@@ -110,23 +77,6 @@ describe('the committed floors are tightened to the measured levels', () => {
       quality.gates.crap.floors['*'].methodsAbove20,
       readRollup('crap').methodsAbove20,
       'slack between the floor and the measurement is silently re-spent',
-    );
-  });
-
-  test('the duplication floor sits within two points above the measured rollup', () => {
-    // Two points, not one: the committed rows fall when a change removes
-    // copied code, and that change must not fail this suite for it.
-    const floor = quality.gates.duplication.floors['*'].percentage;
-    const measured = readRollup('duplication').percentage;
-    assert.ok(
-      measured <= floor,
-      `duplication floor ${floor} is below the measured ${measured} — the ` +
-        'committed tree already breaches it',
-    );
-    assert.ok(
-      floor - measured < 2,
-      `duplication floor ${floor} leaves ${(floor - measured).toFixed(2)}pt of ` +
-        'unclaimed slack above the measured value — tighten it',
     );
   });
 });

@@ -47,6 +47,9 @@ This lens **refines** the core's read-only constraint; it never relaxes it.
   in-run step** — the remediation Story owns every write to the surface.
 - Reading committed baseline rows is explicitly permitted and required: citing
   an already-computed metric is analysis, not measurement.
+- The `duplication` gate commits no rows, so the envelope does not list it, and
+  scanning for it would be a measurement. Its hotspots belong to
+  `/audit-clean-code`.
 
 ## Execution strategy
 
@@ -137,7 +140,6 @@ Two envelope-level reads come **before** any finding:
    | --- | --- | --- |
    | `coverage` | `npm run coverage:reanchor` | `COVERAGE_REFRESH=1` |
    | `crap` | `npm run crap:reanchor` | `CRAP_REFRESH=1` |
-   | `duplication` | `npm run duplication:reanchor` | `DUPLICATION_REFRESH=1` |
 
    **Prescribe the `:reanchor` script, never the bare `:update` one.** Every
    updater defaults to a **diff-scoped** refresh — only files changed in
@@ -168,7 +170,7 @@ Two envelope-level reads come **before** any finding:
 3. **Hotspot Clusters.** `hotspots[]` is already the cross-gate join, one entry
    per cluster key, ranked highest first. **Emit one finding per cluster —
    never one per metric row.** A file that is a CRAP outlier and a
-   duplication outlier is one debt item with two symptoms; splitting it
+   coverage outlier is one debt item with two symptoms; splitting it
    files two Stories that fight over the same refactor. The cluster key is a
    repository file path for every kind except `lighthouse` (a route) and
    `bundle-size` (a bundle name) — say which it is when it is not a file.

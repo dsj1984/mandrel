@@ -160,7 +160,7 @@ describe('buildDefaultGates — check-baselines registration (Story #4495)', () 
 
 describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
   const allKinds = ['mutation', 'duplication', 'coverage', 'crap'];
-  const present = ['mutation', 'duplication', 'coverage', 'crap'];
+  const present = ['mutation', 'coverage', 'crap'];
 
   it('routes the coverage-independent entry to independent and the coverage-consuming entry to serial', () => {
     const gates = buildDefaultGates({
@@ -324,13 +324,44 @@ describe('buildDefaultGates — baselines gate partition (Story #5172)', () => {
 
   it('applies the #4495 skip decision to both entries at once', () => {
     const gates = buildDefaultGates({
-      config: configForKinds(allKinds),
+      config: configForKinds(['mutation', 'coverage', 'crap']),
       presentBaselines: [],
     });
     assert.deepEqual(
       baselinesEntries(gates),
       [],
       'a skip decision must drop BOTH entries, never leave one registered',
+    );
+  });
+
+  it('keeps the duplication check when no other kind has a baseline file', () => {
+    const logged = [];
+    const kindsOf = (kinds, extra) =>
+      baselinesEntries(
+        buildDefaultGates({
+          config: configForKinds(kinds, extra),
+          presentBaselines: [],
+          log: (m) => logged.push(m),
+        }),
+      ).map((g) => [
+        g.args[g.args.indexOf('--gate') + 1],
+        /requireBaselines/.test(g.hint),
+      ]);
+    assert.deepEqual(kindsOf(allKinds), [['duplication', false]]);
+    assert.ok(
+      logged.some((m) =>
+        /mutation, coverage, crap|coverage, crap, mutation/.test(m),
+      ),
+    );
+    assert.ok(!logged.some((m) => m.includes('duplication')));
+    assert.deepEqual(kindsOf(['duplication']), [['duplication', false]]);
+    assert.deepEqual(
+      kindsOf(['duplication', 'coverage'], { requireBaselines: true }),
+      [
+        ['duplication', false],
+        ['coverage', true],
+      ],
+      'the hint about a missing file is not about duplication',
     );
   });
 

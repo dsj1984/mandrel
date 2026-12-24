@@ -1,14 +1,12 @@
 /**
- * jscpd is an optional peer dependency: a consumer installs it only when it
+ * jscpd is an optional peer dependency: a project installs it only when it
  * enables the duplication gate. Pins:
  *
- *   - `package.json` declares it as an optional peer (still a devDependency
- *     for this repo's own gate);
- *   - the refresh (`update-duplication-baseline.js`) fails with one
- *     actionable `npm i -D jscpd@^5` line, no stack trace, when jscpd cannot
- *     resolve;
- *   - the check (`check-baselines --gate duplication`) evaluates the
- *     committed baseline and never loads jscpd, so it passes without it.
+ *   - `package.json` and `runtime-deps.json` declare major 5 as an optional
+ *     peer (still a devDependency for this repo's own gate);
+ *   - the check exits 3 with the install command when jscpd does not resolve,
+ *     or resolves to the major that has no `runJscpd`;
+ *   - a run without the duplication gate never loads it.
  *
  * "Unresolvable" is simulated with a `--require` preload that refuses the
  * `jscpd` specifier: removing the package is not enough here, because a
@@ -22,10 +20,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  JSCPD_MISSING,
-  resolveDetectClones,
-} from '../../.agents/scripts/lib/baselines/duplication-scanner.js';
+import { scanDuplication } from '../../.agents/scripts/lib/baselines/duplication-scanner.js';
 import { currentKernelVersion } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
@@ -34,7 +29,7 @@ const REPO_ROOT = path.resolve(
   '..',
   '..',
 );
-const SCRIPTS = path.join(REPO_ROOT, '.agents', 'scripts');
+const CLI = path.join(REPO_ROOT, '.agents', 'scripts', 'check-baselines.js');
 
 const BLOCK_JSCPD = `
 const Module = require('node:module');
@@ -49,21 +44,38 @@ Module._resolveFilename = function (request, ...rest) {
 };
 `;
 
-function moduleNotFound() {
-  const err = new Error("Cannot find module 'jscpd'");
-  err.code = 'MODULE_NOT_FOUND';
-  return err;
-}
+const INSTALL = /npm i -D jscpd@\^5/;
 
-describe('resolveDetectClones — missing optional peer', () => {
-  it('names the install step when jscpd cannot resolve', () => {
+const scanWith = (requireFn) =>
+  scanDuplication({ targetDirs: ['src'], cwd: REPO_ROOT, requireFn });
+
+describe('scanDuplication — jscpd that cannot scan', () => {
+  it('names the install step when jscpd does not resolve', () => {
+    const missing = () => {
+      const err = new Error("Cannot find module 'jscpd'");
+      err.code = 'MODULE_NOT_FOUND';
+      throw err;
+    };
     assert.throws(
-      () =>
-        resolveDetectClones(() => {
-          throw moduleNotFound();
-        }),
+      () => scanWith(missing),
+      (err) => /it is not installed/.test(err.message) && INSTALL.test(err),
+    );
+  });
+
+  it('names the installed version and the install step for jscpd 4', () => {
+    const dir = makeTempDir('jscpd-v4-');
+    const manifest = path.join(dir, 'package.json');
+    writeFileSync(
+      manifest,
+      JSON.stringify({ name: 'jscpd', version: '4.0.5' }),
+    );
+    const jscpd4 = Object.assign(() => ({ detectClones: async () => [] }), {
+      resolve: () => manifest,
+    });
+    assert.throws(
+      () => scanWith(jscpd4),
       (err) =>
-        err.code === JSCPD_MISSING && err.message.includes('npm i -D jscpd@^5'),
+        /jscpd 4\.0\.5 is installed/.test(err.message) && INSTALL.test(err),
     );
   });
 
@@ -71,7 +83,7 @@ describe('resolveDetectClones — missing optional peer', () => {
     const boom = new Error('broken transitive import');
     assert.throws(
       () =>
-        resolveDetectClones(() => {
+        scanWith(() => {
           throw boom;
         }),
       (err) => err === boom,
@@ -80,23 +92,27 @@ describe('resolveDetectClones — missing optional peer', () => {
 });
 
 describe('package.json — jscpd is an optional peer', () => {
-  it('declares jscpd ^4 as an optional peer dependency', () => {
-    const pkg = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'),
-    );
-    assert.match(pkg.peerDependencies.jscpd, /^\^4/);
+  it('declares jscpd ^5 as an optional peer dependency, in both manifests', () => {
+    const read = (rel) =>
+      JSON.parse(readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
+    const pkg = read('package.json');
+    assert.equal(pkg.peerDependencies.jscpd, '^5.0.0');
     assert.deepEqual(pkg.peerDependenciesMeta.jscpd, { optional: true });
+    assert.equal(
+      read('.agents/runtime-deps.json').optionalDependencies.jscpd,
+      '^5.0.0',
+    );
   });
 });
 
-describe('duplication gate without jscpd installed (end to end)', () => {
+describe('check-baselines without jscpd installed (end to end)', () => {
   let root;
   afterEach(() => {
     if (root) rmSync(root, { recursive: true, force: true });
     root = undefined;
   });
 
-  function seed() {
+  function run(...args) {
     root = makeTempDir('jscpd-optional-peer-');
     mkdirSync(path.join(root, 'baselines'), { recursive: true });
     mkdirSync(path.join(root, 'src'), { recursive: true });
@@ -111,60 +127,47 @@ describe('duplication gate without jscpd installed (end to end)', () => {
         },
         delivery: {
           quality: {
-            gates: {
-              duplication: {
-                enabled: true,
-                baselinePath: 'baselines/duplication.json',
-                targetDirs: ['src'],
-              },
-            },
+            gates: { duplication: { targetDirs: ['src'] }, mutation: {} },
           },
         },
       }),
     );
     writeFileSync(
-      path.join(root, 'baselines', 'duplication.json'),
+      path.join(root, 'baselines', 'mutation.json'),
       JSON.stringify({
-        $schema: 'duplication.schema.json',
-        kernelVersion: currentKernelVersion('duplication'),
+        $schema: 'mutation.schema.json',
+        kernelVersion: currentKernelVersion('mutation'),
         rows: [],
       }),
     );
-  }
-
-  function run(script, args) {
-    return spawnSync(
+    const res = spawnSync(
       process.execPath,
       [
         '--require',
         path.join(root, 'block-jscpd.cjs'),
-        path.join(SCRIPTS, script),
+        CLI,
+        '--no-friction',
         ...args,
       ],
       { cwd: root, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } },
     );
+    return { status: res.status, report: JSON.parse(res.stdout) };
   }
 
-  it('the refresh exits 1 with the install step and no stack trace', () => {
-    seed();
-    const res = run('update-duplication-baseline.js', ['--full-scope']);
-    const output = `${res.stdout}${res.stderr}`;
-    assert.equal(res.status, 1, output);
-    assert.match(output, /npm i -D jscpd@\^5/);
-    assert.doesNotMatch(
-      output,
-      /\n\s+at /,
-      'no stack trace for an install step',
-    );
+  it('exits 3 with the install command when the duplication gate runs', () => {
+    for (const args of [[], ['--gate', 'duplication']]) {
+      const { status, report } = run(...args);
+      assert.equal(status, 3);
+      assert.match(report.error, INSTALL);
+    }
   });
 
-  it('the check evaluates the committed baseline without loading jscpd', () => {
-    seed();
-    const res = run('check-baselines.js', [
-      '--gate',
-      'duplication',
-      '--no-friction',
-    ]);
-    assert.equal(res.status, 0, `${res.stdout}${res.stderr}`);
+  it('runs the other gates without it', () => {
+    const { status, report } = run('--gate', 'mutation');
+    assert.equal(status, 0);
+    assert.deepEqual(
+      report.gates.map((g) => g.kind),
+      ['mutation'],
+    );
   });
 });

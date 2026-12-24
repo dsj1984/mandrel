@@ -58,7 +58,7 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
     );
   });
 
-  it('hands the pre-gate steps the skipped sync merge-base, and nothing after a merge (Story #6019 AC-3)', async () => {
+  it('builds the gates on the skipped sync merge-base, and on the branch after a merge (Story #6019 AC-3)', async () => {
     const seen = [];
     for (const baseSync of [{ changedPaths: [], baselineRef: 'mb' }, null]) {
       await runCloseValidationPhase({
@@ -70,10 +70,11 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
         baseSync,
         progress: noopProgress,
         runCloseValidation: () => ({ ok: true, failed: [], skipped: [] }),
-        buildDefaultGates: () => [],
-        runPreGateSteps: async (args) => {
+        buildDefaultGates: (args) => {
           seen.push(args.baselineRef);
+          return [];
         },
+        runPreGateSteps: async () => {},
       });
     }
     assert.deepEqual(seen, ['mb', undefined]);

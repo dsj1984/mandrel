@@ -109,6 +109,26 @@ describe('mutation.applyEpsilon', () => {
   });
 });
 
+describe('applyEpsilon — the scaffold kinds on unusual input', () => {
+  const row = (lines) => ({ path: 'src/a.js', lines, branches: 80 });
+
+  it('reads a missing side as no rows', () => {
+    assert.deepEqual(coverage.applyEpsilon(null, [row(90)], 1), [row(90)]);
+    assert.deepEqual(coverage.applyEpsilon([row(90)], undefined, 1), []);
+  });
+  it('reads a negative or missing epsilon as 0, which only an equal row passes', () => {
+    for (const epsilon of [-1, Number.NaN, undefined]) {
+      const [moved] = coverage.applyEpsilon([row(90)], [row(90.01)], epsilon);
+      assert.equal(moved.lines, 90.01);
+    }
+  });
+  it('compares an axis neither row has as unchanged', () => {
+    const prior = [row(90)];
+    // No `functions` on either side: 0 against 0.
+    assert.equal(coverage.applyEpsilon(prior, [row(90)], 0)[0], prior[0]);
+  });
+});
+
 describe('bundle-size.applyEpsilon', () => {
   const prior = [{ bundle: 'main', rawKb: 250, gzippedKb: 80 }];
   const regenUnder = [{ bundle: 'main', rawKb: 250.5, gzippedKb: 80.2 }];

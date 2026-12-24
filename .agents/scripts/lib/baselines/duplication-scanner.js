@@ -1,87 +1,45 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { resolveDependencyVersion } from '../dependency-version.js';
 import { jscpdFormatsFor } from '../source-extensions.js';
 import { toPosix } from '../util/paths.js';
+import { canonicalPath } from '../worktree/canonical-path.js';
 
-const DEFAULT_MIN_TOKENS = 50;
+const MIN_TOKENS = 50;
 
 const require = createRequire(import.meta.url);
 
 /**
- * Major 4 exposes a `detectClones` Node API; major 5 is a Rust binary run
- * through `runJscpd`, whose JSON report is mapped onto the major-4 clone shape.
- */
-const SUPPORTED_JSCPD_MAJORS = '4 or 5';
-const INSTALL_SPEC = 'jscpd@^5';
-
-/** `err.code` of the missing-install refusal, so a CLI prints it stackless. */
-export const JSCPD_MISSING = 'JSCPD_MISSING';
-
-/**
- * jscpd is an optional peer dependency: only a consumer that enables the
- * duplication gate installs it. A missing install names the fix rather than
- * surfacing `MODULE_NOT_FOUND`; any other load failure propagates as-is.
+ * jscpd is an optional peer dependency: only a project that enables the
+ * duplication gate installs it. Major 5 is the one that exports `runJscpd`;
+ * without it the error names the install command. Any other load failure
+ * propagates as it is.
  *
  * @param {NodeJS.Require} requireFn
  */
-function loadJscpd(requireFn) {
+function loadRunJscpd(requireFn) {
+  let jscpd = null;
   try {
-    return requireFn('jscpd');
+    jscpd = requireFn('jscpd');
   } catch (err) {
     if (err?.code !== 'MODULE_NOT_FOUND') throw err;
-    const missing = new Error(
-      `[Duplication] jscpd is not installed. The duplication gate scans with jscpd ${SUPPORTED_JSCPD_MAJORS}, an optional peer dependency of mandrel — install it in this project: npm i -D ${INSTALL_SPEC}`,
-    );
-    missing.code = JSCPD_MISSING;
-    throw missing;
   }
-}
-
-/**
- * Extend-only: no input can drop a scorable format.
- */
-function scanFormatsFor(additionalFormats) {
-  const extra = Array.isArray(additionalFormats) ? additionalFormats : [];
-  return [...new Set([...jscpdFormatsFor(), ...extra])];
-}
-
-/**
- * Dot-prefixed extensions from jscpd's own format table. An unknown name
- * throws rather than scanning nothing.
- *
- * @param {NodeJS.Require} [requireFn] substitutes the module resolver
- * @returns {Set<string>}
- */
-export function resolveFormatExtensions(formats, requireFn = require) {
-  if (!Array.isArray(formats) || formats.length === 0) return new Set();
-  assertKnownFormats(formats, requireFn);
-  if (typeof loadJscpd(requireFn)?.detectClones !== 'function') {
-    // shortcut: jscpd 5 publishes no format-to-extension table, so a
-    // diff-scoped refresh cannot map a changed file to an additional format
-    // under it; upgrade when jscpd ships one.
-    throw new Error(
-      `[Duplication] duplication.additionalFormats (${formats.join(', ')}) needs jscpd 4 to scope a refresh: jscpd 5 publishes no format-to-extension table`,
-    );
-  }
-  const FORMATS = tokenizerFormats(requireFn);
-  return new Set(
-    formats.flatMap((name) =>
-      FORMATS[name].exts.map((ext) => `.${ext.toLowerCase()}`),
-    ),
+  if (typeof jscpd?.runJscpd === 'function') return jscpd.runJscpd;
+  const found = jscpd
+    ? `jscpd ${resolveDependencyVersion('jscpd', requireFn) ?? '(unknown version)'} is installed`
+    : 'it is not installed';
+  throw new Error(
+    `[Duplication] the duplication gate scans with jscpd 5, an optional peer dependency of mandrel, and ${found}. Install it in this project: npm i -D jscpd@^5`,
   );
 }
 
-/** jscpd 4 skips an unknown format silently; refuse it instead. */
-function assertKnownFormats(formats, requireFn = require) {
-  if (!Array.isArray(formats) || formats.length === 0) return;
-  const jscpd = loadJscpd(requireFn);
-  const known =
-    typeof jscpd?.detectClones === 'function'
-      ? new Set(Object.keys(tokenizerFormats(requireFn)))
-      : binaryFormatNames(jscpd);
+/** jscpd skips an unknown format silently; refuse it instead. */
+function assertKnownFormats(formats, runJscpd) {
+  if (formats.length === 0) return;
+  const { stdout } = runJscpd(['--list', '--no-colors'], { encoding: 'utf8' });
+  const known = new Set(String(stdout ?? '').split(/\r?\n/));
   const unknown = formats.filter((name) => !known.has(name));
   if (unknown.length > 0) {
     throw new Error(
@@ -90,66 +48,28 @@ function assertKnownFormats(formats, requireFn = require) {
   }
 }
 
-/** Resolved through jscpd: pnpm-isolated installs do not hoist the tokenizer. */
-function tokenizerFormats(requireFn) {
-  return createRequire(requireFn.resolve('jscpd'))('@jscpd/tokenizer').FORMATS;
-}
-
-function binaryFormatNames(jscpd) {
-  if (typeof jscpd?.runJscpd !== 'function') return new Set();
-  const { stdout } = jscpd.runJscpd(['--list', '--no-colors'], {
-    encoding: 'utf8',
-  });
-  return new Set(
-    String(stdout ?? '')
-      .split(/\r?\n/)
-      .filter(Boolean),
-  );
-}
-
 /**
- * Lazy CJS load: jscpd's ESM entry has a broken transitive `colors/safe`
- * specifier under strict ESM resolution, and importers that never scan should
- * not pay the load.
- *
- * Neither `detectClones` nor `runJscpd` means an unsupported major, not a
- * missing install.
- *
- * @param {NodeJS.Require} [requireFn] substitutes the module resolver
- * @returns {(opts: object) => Promise<Array<object>>}
+ * Runs in the canonical cwd with relative paths. The config file is always
+ * ours, so a `.jscpd.json` in the scanned folder cannot make two scans
+ * differ; it also carries the globs, which `--ignore` would split on commas.
  */
-export function resolveDetectClones(requireFn = require) {
-  const detect = detectFor(loadJscpd(requireFn));
-  if (detect) return detect;
-  const version = resolveDependencyVersion('jscpd', requireFn) ?? 'unknown';
-  throw new Error(
-    `[Duplication] jscpd ${version} exposes neither detectClones nor runJscpd — ` +
-      `the duplication gate supports jscpd ${SUPPORTED_JSCPD_MAJORS}; install ${INSTALL_SPEC}`,
-  );
-}
-
-function detectFor(jscpd) {
-  if (typeof jscpd?.detectClones === 'function') return jscpd.detectClones;
-  if (typeof jscpd?.runJscpd === 'function') {
-    return (opts) => detectWithBinary(jscpd.runJscpd, opts);
-  }
-  return null;
-}
-
-/**
- * jscpd 5 over the major-4 options, returning major-4 clones. It runs in the
- * canonical cwd with relative paths and one glob per `--ignore` (it splits on
- * commas); reported paths are canonicalised before being made relative.
- */
-async function detectWithBinary(runJscpd, opts) {
-  const canonicalize = opts.canonicalize ?? canonicalPath;
-  const root = canonicalize(opts.cwd);
+function detectClones(runJscpd, { targetDirs, cwd, formats, ignore, canon }) {
+  const root = canon(cwd);
   const outDir = mkdtempSync(path.join(tmpdir(), 'mandrel-jscpd-'));
+  const config = path.join(outDir, 'config.json');
   try {
-    const result = runJscpd(binaryArgs(opts, outDir), {
-      cwd: root,
-      encoding: 'utf8',
-    });
+    writeFileSync(config, JSON.stringify({ ignore }));
+    const result = runJscpd(
+      [
+        ...['--config', config],
+        ...['--min-tokens', String(MIN_TOKENS)],
+        ...['--format', formats.join(',')],
+        ...['--reporters', 'json', '--output', outDir],
+        ...['--no-gitignore', '--absolute', '--no-colors'],
+        ...targetDirs,
+      ],
+      { cwd: root, encoding: 'utf8' },
+    );
     if (result.error) throw result.error;
     if (result.status !== 0) {
       throw new Error(
@@ -159,44 +79,13 @@ async function detectWithBinary(runJscpd, opts) {
     const report = JSON.parse(
       readFileSync(path.join(outDir, 'jscpd-report.json'), 'utf8'),
     );
-    return (report?.duplicates ?? []).map((dup) => ({
-      duplicationA: reportSide(dup?.firstFile, root, canonicalize),
-      duplicationB: reportSide(dup?.secondFile, root, canonicalize),
-    }));
+    return (report.duplicates ?? []).map(({ firstFile, secondFile }) => [
+      cloneSide(firstFile, root, canon),
+      cloneSide(secondFile, root, canon),
+    ]);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
   }
-}
-
-/** Real path with 8.3 short names expanded; the input when unresolvable. */
-function canonicalPath(target) {
-  try {
-    return realpathSync.native(target);
-  } catch {
-    return target;
-  }
-}
-
-function binaryArgs({ path: paths, cwd, format, minTokens, ignore }, outDir) {
-  const ignoreArgs = ignore.flatMap((glob) => [
-    '--ignore',
-    relativeToRoot(glob, cwd),
-  ]);
-  return [
-    '--min-tokens',
-    String(minTokens),
-    '--format',
-    format.join(','),
-    '--reporters',
-    'json',
-    '--output',
-    outDir,
-    '--no-gitignore',
-    '--absolute',
-    '--no-colors',
-    ...ignoreArgs,
-    ...paths.map((dir) => relativeToRoot(dir, cwd) || '.'),
-  ];
 }
 
 const EXTENDED_LENGTH_PREFIX = /^(?:\/\/|\\\\)\?[/\\]/;
@@ -205,132 +94,101 @@ const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[/\\]/;
 
 /** Win32 rules (case-insensitive) for a drive path, on any host. */
 function relativeToRoot(target, root) {
-  if (typeof target !== 'string') return target;
-  const bare = stripLongPathPrefix(target);
-  if (WINDOWS_DRIVE_PATH.test(bare)) {
-    return path.win32.relative(root, bare).replaceAll('\\', '/');
-  }
-  return relativisePath(bare, root);
+  return WINDOWS_DRIVE_PATH.test(target)
+    ? path.win32.relative(root, target).replaceAll('\\', '/')
+    : toPosix(path.relative(root, target));
 }
 
-function stripLongPathPrefix(target) {
-  return String(target).replace(EXTENDED_LENGTH_PREFIX, '');
+/**
+ * `paths` (or globs) with each absolute one below `cwd` made relative to it:
+ * jscpd runs under the canonical name of a folder, which one spelled through a
+ * symlink or an 8.3 short name would never match. Both sides are compared by
+ * canonical name, whatever the spelling; of a glob, that resolves the folders
+ * before its first pattern. One outside `cwd` stays.
+ *
+ * @param {string[]} paths
+ * @param {string} cwd
+ * @param {(target: string) => string} [canon]
+ */
+export function relativeToCwd(paths, cwd, canon = canonicalPath) {
+  const root = canon(cwd);
+  return paths.map((given) => {
+    const bare = given.replace(EXTENDED_LENGTH_PREFIX, '');
+    if (!path.isAbsolute(bare) && !WINDOWS_DRIVE_PATH.test(bare)) return given;
+    const relative = relativeToRoot(canonicalGlob(bare, canon), root);
+    return isBelowRoot(relative) ? relative : given;
+  });
 }
 
-function reportSide(file, root, canonicalize) {
-  if (!file) return undefined;
+/** `glob` with the folders before its first pattern under their real names. */
+function canonicalGlob(glob, canon) {
+  // Elsewhere a backslash escapes the character after it.
+  const segments = glob.split(WINDOWS_DRIVE_PATH.test(glob) ? /[/\\]/ : '/');
+  const at = segments.findIndex((segment) => /[*?[\]{}]/.test(segment));
+  if (at === -1) return canon(glob);
+  const folder = `${segments.slice(0, at).join('/')}/`;
+  return [canon(folder), ...segments.slice(at)].join('/');
+}
+
+/** Not a climb out of the root, nor the other drive win32 answers with. */
+function isBelowRoot(relative) {
+  return !/^(?:\.\.(?:\/|$)|[A-Za-z]:|\/)/.test(relative);
+}
+
+function cloneSide({ name, startLoc, endLoc }, root, canon) {
+  const bare = canon(name.replace(EXTENDED_LENGTH_PREFIX, ''));
   return {
-    sourceId: relativeToRoot(
-      canonicalize(stripLongPathPrefix(file.name)),
-      root,
-    ),
-    start: { line: file.startLoc?.line },
-    end: { line: file.endLoc?.line },
+    path: relativeToRoot(bare, root),
+    start: startLoc.line,
+    end: endLoc.line,
   };
 }
 
 /**
- * POSIX repo-relative path, defending against an absolute `sourceId`.
- */
-export function relativisePath(sourceId, cwd) {
-  if (typeof sourceId !== 'string' || sourceId.length === 0) return sourceId;
-  const rel = path.isAbsolute(sourceId)
-    ? path.relative(cwd, sourceId)
-    : sourceId;
-  return toPosix(rel);
-}
-
-/**
- * A side ending before it starts, or past its file's counted length, counts
- * nothing: its real span is unrecoverable (jscpd 4 can report the other
- * file's end line), and widening or clamping it records phantom lines.
- *
- * @param {{ start?: { line?: number }, end?: { line?: number } }} dup
- * @returns {Array<number>} the 1-based line numbers the clone covers
- */
-function cloneLineNumbers(dup, maxLine) {
-  const start = dup?.start?.line;
-  const end = dup?.end?.line;
-  if (!Number.isInteger(start) || !Number.isInteger(end) || end > maxLine) {
-    return [];
-  }
-  const lines = [];
-  for (let n = start; n <= end; n += 1) lines.push(n);
-  return lines;
-}
-
-/**
  * Pure. Both sides of each clone pair accrue lines; overlapping clones are
- * unioned per file so a line counts once. Every counted file gets a row.
- * `partners` names the other files sharing a clone with this one; the
- * refresh service widens a diff scope with it, and `projectRow` drops it.
+ * unioned per file so a line counts once. A side that ends past its file's
+ * end counts nothing: its real span is unknown. `partners` names the other
+ * files jscpd paired this one with.
  *
- * @param {Array<{duplicationA?: object, duplicationB?: object}>} clones
- * @param {Map<string, number>|Record<string, number>} fileLineCounts
+ * @param {Array<Array<{ path: string, start: number, end: number }>>} clones
+ * @param {(file: string) => number} lineCountOf
  * @returns {Array<{path: string, duplicatedLines: number, totalLines: number, percentage: number, partners: string[]}>}
+ *   one row for each file with a clone, by path
  */
-export function buildDuplicationRows(
-  clones,
-  fileLineCounts,
-  cwd = process.cwd(),
-) {
-  const counts = toLineCountMap(fileLineCounts);
-  const dupLinesByFile = new Map();
-  const partnersByFile = new Map();
-  // Seed every visited file with an empty set so clean files get a 0-row.
-  for (const file of counts.keys()) {
-    dupLinesByFile.set(file, new Set());
-  }
-  for (const clone of clones ?? []) {
-    const files = [];
-    for (const side of [clone?.duplicationA, clone?.duplicationB]) {
-      if (!side) continue;
-      const file = relativisePath(side.sourceId, cwd);
-      if (!file) continue;
-      files.push(file);
-      const set = dupLinesByFile.get(file) ?? new Set();
-      for (const n of cloneLineNumbers(side, counts.get(file))) set.add(n);
-      dupLinesByFile.set(file, set);
+export function buildDuplicationRows(clones, lineCountOf) {
+  const files = new Map();
+  const entryOf = (file) => {
+    if (!files.has(file)) {
+      files.set(file, {
+        totalLines: lineCountOf(file),
+        lines: new Set(),
+        partners: new Set(),
+      });
     }
-    addClonePartners(partnersByFile, files);
+    return files.get(file);
+  };
+  for (const sides of clones) {
+    for (const { path: file, start, end } of sides) {
+      const { totalLines, lines, partners } = entryOf(file);
+      if (end <= totalLines) {
+        for (let n = start; n <= end; n += 1) lines.add(n);
+      }
+      for (const other of sides) {
+        if (other.path !== file) partners.add(other.path);
+      }
+    }
   }
-  const rows = [];
-  for (const [file, lineSet] of dupLinesByFile) {
-    const totalLines = counts.get(file) ?? 0;
-    const duplicatedLines = lineSet.size;
-    const percentage =
-      totalLines > 0 ? (duplicatedLines / totalLines) * 100 : 0;
-    rows.push({
+  return [...files.keys()].sort().map((file) => {
+    const { totalLines, lines, partners } = files.get(file);
+    const ratio = totalLines > 0 ? (lines.size / totalLines) * 100 : 0;
+    return {
       path: file,
-      duplicatedLines,
+      duplicatedLines: lines.size,
       totalLines,
-      percentage: Number(percentage.toFixed(2)),
-      partners: [...(partnersByFile.get(file) ?? [])].sort(),
-    });
-  }
-  return rows;
-}
-
-/**
- * @param {Map<string, Set<string>>} partnersByFile
- */
-function addClonePartners(partnersByFile, files) {
-  for (const file of files) {
-    const partners = partnersByFile.get(file) ?? new Set();
-    for (const other of files) if (other !== file) partners.add(other);
-    partnersByFile.set(file, partners);
-  }
-}
-
-function toLineCountMap(fileLineCounts) {
-  if (fileLineCounts instanceof Map) return fileLineCounts;
-  const map = new Map();
-  if (fileLineCounts && typeof fileLineCounts === 'object') {
-    for (const [k, v] of Object.entries(fileLineCounts)) {
-      map.set(k, Number(v) || 0);
-    }
-  }
-  return map;
+      percentage: Number(ratio.toFixed(2)),
+      partners: [...partners].sort(),
+    };
+  });
 }
 
 export function readLineCount(absPath) {
@@ -338,90 +196,48 @@ export function readLineCount(absPath) {
   if (text.length === 0) return 0;
   const lines = text.split(/\r\n|\r|\n/);
   // Drop the empty element after a trailing newline.
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  if (lines.at(-1) === '') lines.pop();
   return lines.length;
 }
 
 /**
- * jscpd 4's finder globs with `cwd: process.cwd()` and ignores its `cwd`
- * option, so a repo-relative ignore glob only ever matches the process tree.
- * Anchor each one at `cwd`; absolute and `**\/`-prefixed globs pass through,
- * as jscpd itself treats them.
- */
-function anchorIgnoreGlobs(ignoreGlobs, cwd) {
-  if (!Array.isArray(ignoreGlobs)) return [];
-  return ignoreGlobs.map((glob) =>
-    path.isAbsolute(glob) || glob.startsWith('**/')
-      ? glob
-      : toPosix(path.resolve(cwd, glob)),
-  );
-}
-
-/**
+ * Scan the folders of one tree. `additionalFormats` only extends the scorable
+ * formats; an unknown name throws.
+ *
  * @param {{
  *   targetDirs: string[],
- *   cwd?: string,
- *   minTokens?: number,
+ *   cwd: string,
  *   ignoreGlobs?: string[],
  *   additionalFormats?: string[],
- *   detect: (opts: object) => Promise<Array<object>>,
- *   readLineCount?: (absPath: string) => number,
- * }} params
- * @returns {Promise<Array<{path: string, duplicatedLines: number, totalLines: number, percentage: number}>>}
+ *   requireFn?: NodeJS.Require,
+ *   canon?: (target: string) => string,
+ *   countLines?: typeof readLineCount,
+ * }} params `targetDirs` is relative to `cwd`, and so is each of
+ *   `ignoreGlobs` unless it is absolute; every folder must exist. The last
+ *   three are test seams.
+ * @returns {ReturnType<typeof buildDuplicationRows>}
  */
-export async function scanDuplication({
+export function scanDuplication({
   targetDirs,
-  cwd = process.cwd(),
-  minTokens = DEFAULT_MIN_TOKENS,
+  cwd,
   ignoreGlobs = [],
   additionalFormats = [],
-  detect,
-  readLineCount: readLineCountFn = readLineCount,
+  requireFn = require,
+  canon = canonicalPath,
+  countLines = readLineCount,
 }) {
-  if (typeof detect !== 'function') {
-    throw new TypeError('scanDuplication: detect must be a function');
-  }
-  const dirs = Array.isArray(targetDirs) ? targetDirs : [];
-  assertKnownFormats(additionalFormats);
-  const clones = await detect({
-    path: dirs.map((dir) => toPosix(path.resolve(cwd, dir))),
+  const runJscpd = loadRunJscpd(requireFn);
+  assertKnownFormats(additionalFormats, runJscpd);
+  // Without a path jscpd scans the whole working directory.
+  if (targetDirs.length === 0) return [];
+  const clones = detectClones(runJscpd, {
+    targetDirs,
     cwd,
-    silent: true,
-    gitignore: false,
-    reporters: [],
-    format: scanFormatsFor(additionalFormats),
-    minTokens,
-    ignore: anchorIgnoreGlobs(ignoreGlobs, cwd),
+    formats: [...new Set([...jscpdFormatsFor(), ...additionalFormats])],
+    ignore: relativeToCwd(ignoreGlobs, cwd, canon),
+    canon,
   });
-  const visited = collectVisitedFiles(clones, cwd);
-  const fileLineCounts = new Map();
-  for (const rel of visited) {
-    const abs = path.isAbsolute(rel) ? rel : path.resolve(cwd, rel);
-    try {
-      fileLineCounts.set(rel, readLineCountFn(abs));
-    } catch {
-      // Unreadable file — record 0 so it never poisons the denominator.
-      fileLineCounts.set(rel, 0);
-    }
-  }
-  return buildDuplicationRows(clones, fileLineCounts, cwd);
-}
-
-/**
- * Files on either side of any clone. jscpd reports only participating files,
- * so the baseline records exactly the files with detected duplication.
- *
- * @param {Array<object>} clones
- * @returns {string[]} canonical POSIX repo-relative paths, deduped + sorted
- */
-export function collectVisitedFiles(clones, cwd = process.cwd()) {
-  const set = new Set();
-  for (const clone of clones ?? []) {
-    for (const side of [clone?.duplicationA, clone?.duplicationB]) {
-      if (!side) continue;
-      const file = relativisePath(side.sourceId, cwd);
-      if (file) set.add(file);
-    }
-  }
-  return [...set].sort();
+  return buildDuplicationRows(clones, (file) =>
+    countLines(path.resolve(cwd, file)),
+  );
 }
