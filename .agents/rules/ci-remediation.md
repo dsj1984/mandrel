@@ -219,6 +219,10 @@ check, never a same-name green run from another workflow run on the head. On gre
   advisory check, or a digest without the `required` flag keeps the
   verdicts above; `delivery.ci.autoMerge: 'strict'` never re-arms.
 
+A PR that **merged** before the watcher settled gets the same adjudication: a
+forbidden rerun still blocks. Only the re-arm is skipped, since a merged PR
+has nothing left to arm.
+
 A delivery that never went red has no digest and is untouched.
 
 ## Escalation

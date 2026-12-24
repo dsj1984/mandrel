@@ -364,6 +364,75 @@ describe('no-rerun guard — green path (AC-3, AC-4, AC-5)', () => {
     });
   });
 
+  /** Settle a green watch on a merged PR whose red was recorded on `red-sha`. */
+  async function settleMerged(tempRoot, headSha) {
+    const rec = recorder();
+    seedDigest(tempRoot, 4865, {
+      headSha: 'red-sha',
+      failingCheck: 'baselines',
+    });
+    const blocks = [];
+    const reArms = [];
+    const code = await runPrWatch(
+      watchOpts({
+        checks: GREEN_CHECKS,
+        tempRoot,
+        storyId: 4865,
+        rec,
+        ghPrViewFn: () => ({
+          status: 0,
+          stdout: JSON.stringify({
+            state: 'MERGED',
+            mergeStateStatus: 'UNKNOWN',
+          }),
+          stderr: '',
+        }),
+        headShaFn: () => headSha,
+        reArmAutoMergeFn: async (args) => {
+          reArms.push(args);
+          return { enabled: true };
+        },
+        blockDeliveryFn: async (args) => {
+          blocks.push(args);
+          return { blocked: true, commented: true };
+        },
+      }),
+    );
+    const guard = JSON.parse(rec.lines.print[0]).rerunGuard;
+    return { code, guard, blocks, reArms, info: rec.lines.info.join('\n') };
+  }
+
+  it('retires the digest of a merged PR fixed at source, and re-arms nothing', async () => {
+    await withTempRoot(async (tempRoot) => {
+      const run = await settleMerged(tempRoot, 'new-sha');
+      assert.equal(run.code, 0);
+      assert.equal(run.guard.verdict, 'fix-at-source');
+      assert.equal(run.guard.reArmed, false);
+      assert.deepEqual(run.reArms, []);
+      assert.deepEqual(run.blocks, []);
+      assert.match(
+        run.info,
+        /NOT re-armed \(the pull request has already merged/,
+      );
+      assert.equal(
+        existsSync(path.join(tempRoot, 'story-4865-ci-digest.json')),
+        false,
+      );
+    });
+  });
+
+  it('still blocks a same-SHA re-run green on a PR that has merged', async () => {
+    await withTempRoot(async (tempRoot) => {
+      const run = await settleMerged(tempRoot, 'red-sha');
+      assert.equal(run.code, 1);
+      assert.equal(run.guard.verdict, 'rerun');
+      assert.deepEqual(run.reArms, []);
+      assert.equal(run.blocks.length, 1);
+      assert.match(run.blocks[0].body, /the PR has since merged/);
+      assert.doesNotMatch(run.blocks[0].body, /nothing merged/);
+    });
+  });
+
   it('exits 0 unchanged for a delivery that never went red (no digest)', async () => {
     await withTempRoot(async (tempRoot) => {
       const rec = recorder();

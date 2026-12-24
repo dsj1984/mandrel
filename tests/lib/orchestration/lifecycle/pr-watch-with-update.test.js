@@ -458,6 +458,54 @@ describe('runPrWatch — CLI path wiring (no injected gh ports, Story #4144)', (
     );
   }
 
+  it('reads the PR state through the real gh pr view spawn', async (t) => {
+    if (process.platform === 'win32') {
+      t.skip('POSIX shell shim only');
+      return;
+    }
+    // Answers only the fields asked for, as `gh --json` does.
+    const fakeGhWithState = (state, mergeState) =>
+      installFakeGh(
+        [
+          '#!/usr/bin/env bash',
+          'case "$*" in',
+          '  *"pr checks"*)',
+          '    echo \'[{"name":"ci","state":"SUCCESS","bucket":"pass"}]\'',
+          '    ;;',
+          '  *"pr view"*"state,mergeStateStatus"*)',
+          `    echo '{"state":"${state}","mergeStateStatus":"${mergeState}"}'`,
+          '    ;;',
+          '  *"pr view"*)',
+          `    echo '{"mergeStateStatus":"${mergeState}"}'`,
+          '    ;;',
+          'esac',
+          'exit 0',
+          '',
+        ].join('\n'),
+      );
+    for (const [state, mergeState, expected] of [
+      ['MERGED', 'UNKNOWN', 0],
+      ['OPEN', 'UNKNOWN', STILL_RUNNING_EXIT_CODE],
+      ['OPEN', 'BLOCKED', STILL_RUNNING_EXIT_CODE],
+    ]) {
+      fakeGhWithState(state, mergeState);
+      const { print, lines } = collectPrint();
+      const code = await runPrWatch({
+        prNumber: 4144,
+        maxPolls: 2,
+        pollIntervalMs: 0,
+        sleepFn: async () => {},
+        logger: quietLogger(),
+        print,
+      });
+      assert.equal(code, expected, `${state}/${mergeState}: ${lines[0]}`);
+      assert.equal(
+        JSON.parse(lines[0]).reconciliation.merged,
+        state === 'MERGED',
+      );
+    }
+  });
+
   async function watchDefaultPorts() {
     return watchPrToTerminal({
       prUrl: '7',
@@ -924,6 +972,53 @@ describe('runPrWatch — green-verdict reconciliation (Story #4873 AC-4)', () =>
     const out = JSON.parse(lines[0]);
     assert.equal(out.reconciliation.reconciled, true);
     assert.equal(out.reconciliation.mergeStateStatus, 'CLEAN');
+  });
+
+  async function settle(view) {
+    const { print, lines } = collectPrint();
+    const code = await runPrWatch({
+      prNumber: 42,
+      pollIntervalMs: 0,
+      sleepFn: async () => {},
+      ghPrChecksFn: () => greenChecks,
+      ghPrViewFn: () => ({
+        status: 0,
+        stdout: JSON.stringify(view),
+        stderr: '',
+      }),
+      logger: quietLogger(),
+      print,
+    });
+    return { code, reconciliation: JSON.parse(lines[0]).reconciliation };
+  }
+
+  it('exits 0 on a merged PR, whose merge state GitHub reports as UNKNOWN', async () => {
+    const { code, reconciliation } = await settle({
+      state: 'MERGED',
+      mergeStateStatus: 'UNKNOWN',
+    });
+    assert.equal(code, 0);
+    assert.equal(reconciliation.reconciled, true);
+    assert.equal(reconciliation.merged, true);
+    assert.match(reconciliation.reason, /has already merged/);
+    assert.doesNotMatch(reconciliation.reason, /branch protection/);
+  });
+
+  it('withholds green on a PR that has not merged and reads UNKNOWN or BLOCKED', async () => {
+    for (const [state, mergeStateStatus] of [
+      ['OPEN', 'UNKNOWN'],
+      ['OPEN', 'BLOCKED'],
+      ['CLOSED', 'UNKNOWN'],
+    ]) {
+      const { code, reconciliation } = await settle({
+        state,
+        mergeStateStatus,
+      });
+      const label = `${state}/${mergeStateStatus}`;
+      assert.equal(code, STILL_RUNNING_EXIT_CODE, label);
+      assert.equal(reconciliation.reconciled, false, label);
+      assert.equal(reconciliation.merged, false, label);
+    }
   });
 
   it('reconcileGreenVerdict: only a settled, non-blocking merge state reconciles', () => {

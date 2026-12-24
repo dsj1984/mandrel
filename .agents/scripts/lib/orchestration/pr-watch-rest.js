@@ -134,7 +134,7 @@ export function createRestWatchPorts({ api, sleepFn }) {
       if (view.state !== 'OPEN' || view.mergeStateStatus !== 'UNKNOWN') break;
       if (read < MERGE_STATE_READS) await sleepFn(MERGE_STATE_RETRY_MS);
     }
-    return answered({ mergeStateStatus: view.mergeStateStatus });
+    return answered(view);
   }
 
   async function sendUpdate({ prUrl, repo }) {

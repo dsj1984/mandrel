@@ -587,9 +587,15 @@ function failureSignature(digest) {
 /**
  * The friction comment body, also the watcher's stderr report.
  *
- * @param {{ digest: object, headSha: string|null, prNumber: number, reason: string }} opts
+ * @param {{ digest: object, headSha: string|null, prNumber: number, reason: string, merged?: boolean }} opts
  */
-export function formatRerunViolation({ digest, headSha, prNumber, reason }) {
+export function formatRerunViolation({
+  digest,
+  headSha,
+  prNumber,
+  reason,
+  merged = false,
+}) {
   return [
     '### Forbidden CI re-run detected — delivery blocked',
     '',
@@ -603,7 +609,9 @@ export function formatRerunViolation({ digest, headSha, prNumber, reason }) {
     '',
     'A green reached by re-running a failed job masks the defect and is',
     'prohibited by `.agents/rules/ci-remediation.md` § Verifier. Native',
-    'auto-merge was disarmed when the check first went red, so nothing merged.',
+    merged
+      ? 'auto-merge was disarmed when the check first went red, but the PR has since merged.'
+      : 'auto-merge was disarmed when the check first went red, so nothing merged.',
     '',
     '**To proceed**, do exactly one of:',
     '',

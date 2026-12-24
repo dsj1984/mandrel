@@ -10615,6 +10615,7 @@
       "evaluateGreenWatch": 7,
       "handleRedWatch": 4,
       "main": 2,
+      "mergeStateOf": 2,
       "mergeStateProbeFromView": 1.0029154518950438,
       "parsePositiveInt": 4,
       "pollCommand": 4,
@@ -10628,6 +10629,7 @@
       "settleGreenWatch": 3,
       "settleRedWatch": 1,
       "targetRepoOverRest": 3,
+      "upperTrimmed": 1,
       "watchWithAttachWindow": 6
     },
     ".agents/scripts/providers/github.js": {
