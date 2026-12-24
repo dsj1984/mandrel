@@ -20,16 +20,7 @@ import {
   parseWorktreePorcelain,
   samePath,
 } from './worktree/inspector.js';
-import {
-  ensure,
-  gc,
-  isSafeToRemove,
-  list,
-  pathFor,
-  prune,
-  reap,
-  sweepStaleLocks,
-} from './worktree/lifecycle-manager.js';
+import { ensure, prune, reap } from './worktree/lifecycle-manager.js';
 
 export { parseWorktreePorcelain, samePath };
 
@@ -39,8 +30,6 @@ export class WorktreeManager {
    * @param {object} [opts.config]        Resolved `orchestration.worktreeIsolation` config.
    * @param {object} [opts.git]           Injected `{ gitSync, gitSpawn }`.
    * @param {NodeJS.Platform} [opts.platform]
-   * @param {(phase: 'worktree-create'|'bootstrap'|'install') => void} [opts.onPhase]
-   *   Fired before each `ensure()` phase, for wall-clock attribution.
    * @param {NodeJS.ProcessEnv} [opts.env] Source of `MANDREL_WORKTREE_ROOT`.
    */
   constructor({
@@ -50,7 +39,6 @@ export class WorktreeManager {
     git = defaultGit,
     platform = process.platform,
     fsRm,
-    onPhase,
     env = process.env,
   }) {
     if (!repoRoot || typeof repoRoot !== 'string') {
@@ -70,7 +58,6 @@ export class WorktreeManager {
     this.git = git;
     this.platform = platform;
     this.fsRm = fsRm;
-    this.onPhase = typeof onPhase === 'function' ? onPhase : null;
 
     this.env = env;
     const mainRoot = this.repoRoot;
@@ -96,7 +83,6 @@ export class WorktreeManager {
       env: this.env,
       listCache: this._worktreeListCache,
       fsRm: this.fsRm,
-      onPhase: this.onPhase,
       maybeWarnWindowsPath: (wtPath) =>
         maybeWarnWindowsPath(
           {
@@ -128,11 +114,6 @@ export class WorktreeManager {
     };
   }
 
-  /** The Story's registered checkout wherever it lives, else its managed path. */
-  pathFor(storyId) {
-    return pathFor(this._ctx(), storyId);
-  }
-
   /**
    * When disabled, mutating methods return no-op shapes and never touch fs or
    * git, whatever the caller's gating.
@@ -159,14 +140,6 @@ export class WorktreeManager {
     return ensure(this._ctx(), storyId, branch, opts);
   }
 
-  list() {
-    return list(this._ctx());
-  }
-
-  isSafeToRemove(wtPath, opts) {
-    return isSafeToRemove(this._ctx(), wtPath, opts);
-  }
-
   prune() {
     return prune(this._ctx());
   }
@@ -182,19 +155,5 @@ export class WorktreeManager {
       };
     }
     return reap(this._ctx(), storyId, opts);
-  }
-
-  gc(openStoryIds, opts) {
-    if (this._isDisabled()) {
-      return { reaped: [], skipped: [], skippedReason: 'isolation-disabled' };
-    }
-    return gc(this._ctx(), openStoryIds, opts);
-  }
-
-  sweepStaleLocks(opts) {
-    if (this._isDisabled()) {
-      return { removed: [], skipped: [], skippedReason: 'isolation-disabled' };
-    }
-    return sweepStaleLocks(this._ctx(), opts);
   }
 }

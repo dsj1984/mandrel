@@ -1,6 +1,6 @@
 /**
  * Single source of truth for every path under `project.paths.tempRoot`:
- * `run-<eid>/…` and `run-<eid>/stories/story-<sid>/…`, with standalone
+ * `run-<id>/…` and `run-<eid>/stories/story-<sid>/…`, with standalone
  * Stories under `standalone/stories/story-<sid>/`.
  *
  * A relative tempRoot is anchored to the main checkout root (parent of
@@ -216,8 +216,46 @@ const artifactName = (name) => {
   return name;
 };
 
+/** The dispatch ledger a `deliver-run.js` beat keeps in its run folder. */
+export const RUN_LEDGER_BASENAME = 'ledger.json';
+export const RUN_LEDGER_KIND = 'deliver-run-ledger';
+
+/** Generated run ids: `deliver-run.js`'s 8 hex characters, or digits only. */
+const GENERATED_RUN_DIR = /^run-(?:[0-9a-f]{8}|\d+)$/;
+
+/**
+ * A run's folder name under tempRoot. A caller-chosen id is a path segment,
+ * so a separator in it is refused.
+ *
+ * @param {string|number} id
+ */
+export function runDirName(id) {
+  return `run-${artifactName(typeof id === 'number' ? String(id) : id)}`;
+}
+
+/**
+ * Whether tempRoot's folder `name` is a run's: it carries a generated id, or
+ * it holds a run ledger, as one named by `--run-id` does. Any other `run-*`
+ * folder may be someone's own work.
+ *
+ * @param {string} name
+ * @param {() => Promise<string>} readLedger Reads the folder's ledger file.
+ */
+export async function isRunDir(name, readLedger) {
+  if (GENERATED_RUN_DIR.test(name)) return true;
+  if (!name.startsWith('run-')) return false;
+  try {
+    return JSON.parse(await readLedger())?.kind === RUN_LEDGER_KIND;
+  } catch {
+    return false;
+  }
+}
+
 export function runTempDir(rid, config) {
-  return path.join(anchorTempRoot(tempRootFrom(config)), `run-${runId(rid)}`);
+  return path.join(
+    anchorTempRoot(tempRootFrom(config)),
+    runDirName(runId(rid)),
+  );
 }
 
 /**

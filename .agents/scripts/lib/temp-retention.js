@@ -10,7 +10,9 @@ import path from 'node:path';
 
 import {
   anchorTempRoot,
+  isRunDir,
   ORCHESTRATION_DIRNAME,
+  RUN_LEDGER_BASENAME,
   tempRootFrom,
 } from './config/temp-paths.js';
 import { Logger } from './Logger.js';
@@ -63,8 +65,6 @@ const TRAILING_ID_PATTERN = /-(\d+)$/;
 const AUDIT_STORY_PATTERN = /^audit-story-(\d+)-/;
 /** Lens reports' own folder under `audits/` (`auditResultsDir`). */
 const AUDIT_RESULTS_DIRNAME = 'audit-results';
-/** Per-run temp tree holding `stories/story-<id>/` children. */
-const RUN_DIR_PATTERN = /^run-\d+$/;
 
 /**
  * @returns {{ enabled: boolean, staleDays: number, classes: Record<string, boolean> }}
@@ -118,7 +118,66 @@ function storyIdFromLogName(name) {
   return match ? Number(match[1]) : null;
 }
 
-/** `<tempRoot>/orchestration/*.{log,json}`; an id-less name is age-floored. */
+function isRunFolder(dirent, tempRoot, fsp) {
+  if (!dirent.isDirectory()) return Promise.resolve(false);
+  const ledger = path.join(tempRoot, dirent.name, RUN_LEDGER_BASENAME);
+  return isRunDir(dirent.name, () => fsp.readFile(ledger, 'utf8'));
+}
+
+/**
+ * When a run folder was last written, judged by the newest file in it:
+ * rewriting a file leaves its folder's own date alone. A part that cannot be
+ * read counts as written now. `spent` is false when only never-purged files
+ * are left.
+ *
+ * @param {typeof fsPromises} fsp
+ * @returns {Promise<{ mtimeMs: number|null, spent: boolean }>}
+ */
+async function runFolderAge(fsp, runDir) {
+  const age = { mtimeMs: null, spent: false };
+  const dirs = [runDir];
+  while (dirs.length > 0) {
+    const dir = dirs.pop();
+    try {
+      for (const child of await fsp.readdir(dir, { withFileTypes: true })) {
+        const target = path.join(dir, child.name);
+        if (child.isDirectory()) {
+          dirs.push(target);
+          continue;
+        }
+        const { mtimeMs } = await fsp.lstat(target);
+        age.mtimeMs = Math.max(age.mtimeMs ?? 0, mtimeMs);
+        age.spent ||= !KEEP_BASENAMES.includes(child.name);
+      }
+    } catch {
+      return { mtimeMs: Number.POSITIVE_INFINITY, spent: false };
+    }
+  }
+  return age;
+}
+
+/** `<tempRoot>/run-<id>/`, whole; a run outlives any one of its Stories. */
+async function scanRunFolders(tempRoot, fsp) {
+  const entries = [];
+  for (const dirent of await safeReaddir(fsp, tempRoot)) {
+    if (!(await isRunFolder(dirent, tempRoot, fsp))) continue;
+    const dir = path.join(tempRoot, dirent.name);
+    const entry = await makeEntry(fsp, dir, 'orchestrationLogs', null);
+    if (!entry) continue;
+    const { mtimeMs, spent } = await runFolderAge(fsp, dir);
+    entries.push({
+      ...entry,
+      mtimeMs: mtimeMs ?? entry.mtimeMs,
+      keep: mtimeMs !== null && !spent,
+    });
+  }
+  return entries;
+}
+
+/**
+ * `<tempRoot>/orchestration/*.{log,json}` (an id-less name is age-floored)
+ * and every run folder.
+ */
 async function scanOrchestrationLogs(tempRoot, fsp) {
   const dir = path.join(tempRoot, ORCHESTRATION_DIRNAME);
   const entries = [];
@@ -137,42 +196,31 @@ async function scanOrchestrationLogs(tempRoot, fsp) {
     );
     if (entry) entries.push(entry);
   }
+  entries.push(...(await scanRunFolders(tempRoot, fsp)));
   return entries;
 }
 
-/** Directories holding `story-<id>/` children: standalone and per-run. */
-async function storyParentDirs(tempRoot, fsp) {
-  const parents = [path.join(tempRoot, 'standalone', 'stories')];
-  for (const dirent of await safeReaddir(fsp, tempRoot)) {
-    if (dirent.isDirectory() && RUN_DIR_PATTERN.test(dirent.name)) {
-      parents.push(path.join(tempRoot, dirent.name, 'stories'));
-    }
-  }
-  return parents;
-}
-
 /**
- * `<…>/stories/story-<id>/*`; non-allowlisted files are emitted `keep: true`
+ * `standalone/stories/story-<id>/*`; non-allowlisted files are emitted `keep: true`
  * so the envelope shows what survived.
  */
 async function scanValidationEvidence(tempRoot, fsp) {
   const entries = [];
-  for (const parent of await storyParentDirs(tempRoot, fsp)) {
-    for (const dirent of await safeReaddir(fsp, parent)) {
-      const match = STORY_DIR_PATTERN.exec(dirent.name);
-      if (!dirent.isDirectory() || !match) continue;
-      const storyDir = path.join(parent, dirent.name);
-      for (const file of await safeReaddir(fsp, storyDir)) {
-        if (!file.isFile()) continue;
-        const entry = await makeEntry(
-          fsp,
-          path.join(storyDir, file.name),
-          'validationEvidence',
-          Number(match[1]),
-          !STORY_EVIDENCE_BASENAMES.includes(file.name),
-        );
-        if (entry) entries.push(entry);
-      }
+  const parent = path.join(tempRoot, 'standalone', 'stories');
+  for (const dirent of await safeReaddir(fsp, parent)) {
+    const match = STORY_DIR_PATTERN.exec(dirent.name);
+    if (!dirent.isDirectory() || !match) continue;
+    const storyDir = path.join(parent, dirent.name);
+    for (const file of await safeReaddir(fsp, storyDir)) {
+      if (!file.isFile()) continue;
+      const entry = await makeEntry(
+        fsp,
+        path.join(storyDir, file.name),
+        'validationEvidence',
+        Number(match[1]),
+        !STORY_EVIDENCE_BASENAMES.includes(file.name),
+      );
+      if (entry) entries.push(entry);
     }
   }
   return entries;
@@ -264,11 +312,11 @@ const CLASS_OWNED_DIRNAMES = Object.freeze([
  * Keep in lockstep with the scanners: an entry no class walks must surface
  * as unrecognized.
  */
-function isClassOwnedTopLevel(name) {
+async function isClassOwnedTopLevel(dirent, tempRoot, fsp) {
   return (
-    CLASS_OWNED_DIRNAMES.includes(name) ||
-    name.startsWith('plan-') ||
-    RUN_DIR_PATTERN.test(name)
+    CLASS_OWNED_DIRNAMES.includes(dirent.name) ||
+    dirent.name.startsWith('plan-') ||
+    (await isRunFolder(dirent, tempRoot, fsp))
   );
 }
 
@@ -296,7 +344,8 @@ async function collectUnrecognized(tempRoot, fsp) {
   const found = [];
   for (const dirent of await safeReaddir(fsp, tempRoot)) {
     const { name } = dirent;
-    if (isClassOwnedTopLevel(name) || isReservedTopLevel(name)) continue;
+    if (isReservedTopLevel(name)) continue;
+    if (await isClassOwnedTopLevel(dirent, tempRoot, fsp)) continue;
     const entry = await makeEntry(fsp, path.join(tempRoot, name), null, null);
     if (entry) {
       found.push({

@@ -296,7 +296,6 @@ describe('clean-temp id attribution (AC-3)', () => {
   it('ignores hash fragments, timestamps and leading-zero runs as ids', async () => {
     const project = makeProject();
     const temp = path.join(project, 'temp');
-    writeAged(path.join(temp, 'run-55093c48'), 'h', 30 * DAY);
     writeAged(path.join(temp, 'dump-1695600000000.json'), 't', 30 * DAY);
     writeAged(path.join(temp, 'v007-notes'), 'z', 30 * DAY);
     const provider = fakeProvider({});
@@ -307,6 +306,41 @@ describe('clean-temp id attribution (AC-3)', () => {
     for (const row of envelope.entries) {
       assert.equal(row.bucket, 'aged', `${row.entry} is id-less`);
     }
+  });
+});
+
+describe('clean-temp — run folders', () => {
+  it('offers a spent one in the framework bucket whatever its id, and keeps a lookalike', async () => {
+    const project = makeProject();
+    const temp = path.join(project, 'temp');
+    const spent = ['run-55093c48', 'run-55093048', 'run-42', 'run-nightly'];
+    const ledger = '{"kind":"deliver-run-ledger"}';
+    for (const name of spent) {
+      writeAged(path.join(temp, name, 'ledger.json'), ledger, 30 * DAY);
+    }
+    writeAged(path.join(temp, 'run-0a0a0a0a', 'ledger.json'), ledger);
+    writeAged(path.join(temp, 'run-logs', 'a.log'), 'mine', 30 * DAY);
+    age(path.join(temp, 'run-logs'), 30 * DAY);
+    const provider = fakeProvider({});
+
+    const { envelope } = await run(project, ['--execute', '--yes', '--json'], {
+      provider,
+    });
+
+    assert.deepEqual(bucketsOf(envelope), {
+      'run-0a0a0a0a': 'kept',
+      'run-42': 'framework',
+      'run-55093048': 'framework',
+      'run-55093c48': 'framework',
+      'run-logs': 'aged',
+      'run-nightly': 'framework',
+    });
+    for (const name of spent) {
+      assert.equal(existsSync(path.join(temp, name)), false, name);
+    }
+    assert.equal(existsSync(path.join(temp, 'run-0a0a0a0a')), true);
+    assert.equal(existsSync(path.join(temp, 'run-logs', 'a.log')), true);
+    assert.deepEqual(provider.reads, []);
   });
 });
 

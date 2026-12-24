@@ -10,7 +10,7 @@
  * After the branch sweep it runs the closed-Story worktree sweep
  * (`sweepStaleStoryWorktrees`) under the same lock: it removes the
  * Mandrel-owned tree of an `agent::done` Story, and of a closed one unless
- * the tree holds work that has not landed. An open Story's tree, a
+ * the tree holds work that has not landed (`storyTreeKeepReason`). An open Story's tree, a
  * host-owned tree and the tree this process runs from always stay.
  *
  * Then it flips closed Stories stranded at `agent::closing` to
@@ -63,8 +63,8 @@ skipping any candidate the protection partition flags (unpushed work, dirty
 worktree, still-open parent Story), then fast-forwards the base branch.
 Then removes the Mandrel-owned worktree of every agent::done Story, and of
 every closed one unless it holds uncommitted files, a commit on no remote or
-a live process and no merged PR covers its branch (never an open Story's,
-never a host-owned checkout, never the tree this process runs from). Each
+a live process and no merged PR covers its branch (never one whose detached
+HEAD no ref holds, never an open Story's, never a host-owned checkout, never the tree this process runs from). Each
 kept tree is listed with its reason under "worktreeSweep".
 With delivery.worktreeIsolation.reapOnSuccess: false neither sweep removes a
 Story worktree or the branch checked out in one.
@@ -89,7 +89,7 @@ Up to 10 matching branches are looked up one by one, more in one bulk PR
 listing; with no matching branch no PR is read.
 The branch and worktree sweeps take <tempRoot>/merged-branch-sweep.lock
 first: on contention they are skipped, and a lock not refreshed for 60
-seconds (delivery.worktreeIsolation.sweepLockMs) counts as expired.
+seconds counts as expired.
 A failed or skipped sweep is reported and the exit code stays 0.
 /mandrel-deliver starts this once per run with --no-fast-forward, because the
 fast-forward may check out the base branch in the main checkout; /git-deliver
@@ -114,7 +114,6 @@ Options:
  *   root: string,
  *   provider: object,
  *   lockPath: string,
- *   lockTimeoutMs: number,
  *   sweepFn?: Function,
  *   acquireLockFn?: Function,
  *   logger: object,
@@ -126,13 +125,12 @@ async function runWorktreeSweep({
   root,
   provider,
   lockPath,
-  lockTimeoutMs,
   sweepFn = sweepStaleStoryWorktrees,
   acquireLockFn = acquireSweepLock,
   logger,
   config,
 }) {
-  const lock = acquireLockFn({ lockPath, timeoutMs: lockTimeoutMs });
+  const lock = acquireLockFn({ lockPath });
   if (!lock.acquired) {
     return { ok: true, reason: `lock-${lock.reason}`, reaped: [], skipped: [] };
   }
@@ -217,8 +215,6 @@ export async function runBootSweep({
     // included, or two of them race to delete each other's plans.
     const tempRoot = tempRootFrom(config);
     const lockPath = resolveSweepLockPath({ cwd: root, tempRoot });
-    const lockTimeoutMs =
-      config.delivery?.worktreeIsolation?.sweepLockMs ?? 60_000;
 
     const sweepFn = injectedSweep ?? sweepMergedBranches;
     const result = await sweepFn({
@@ -234,14 +230,12 @@ export async function runBootSweep({
       },
       protectionCtx: buildProtectionCtx({ cwd: root, provider, config }),
       lockPath,
-      lockTimeoutMs,
     });
 
     const worktreeSweep = await runWorktreeSweep({
       root,
       provider,
       lockPath,
-      lockTimeoutMs,
       sweepFn: worktreeSweepFn,
       acquireLockFn,
       logger,

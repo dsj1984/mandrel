@@ -18,8 +18,10 @@ import {
   _clearTestContextScratchCache,
   anchorTempRoot,
   closeGateLogPath,
+  isRunDir,
   mainCheckoutRoot,
   orchestrateRunDir,
+  runDirName,
   runTempDir,
   signalsFile,
   storyManifestPath,
@@ -133,6 +135,43 @@ describe('lib/config/temp-paths.js — Run / Story directory helpers', () => {
     assert.throws(() => runTempDir(1.5), /positive integer/);
     assert.throws(() => storyTempDir(1, 0), /positive integer/);
     assert.throws(() => storyTempDir(1, -2), /positive integer/);
+  });
+});
+
+describe('lib/config/temp-paths.js — naming and recognising a run folder', () => {
+  const noLedger = async () => {
+    throw new Error('ENOENT');
+  };
+
+  it('names a run by its id and refuses one that is not a path segment', () => {
+    assert.equal(runDirName('529e4878'), 'run-529e4878');
+    assert.equal(runDirName(1030), 'run-1030');
+    for (const id of ['../escape', 'a/b', 'a\\b', '', true, undefined]) {
+      assert.throws(() => runDirName(id), /\[temp-paths\] artifact name/);
+    }
+  });
+
+  it('recognises every generated id without reading a ledger', async () => {
+    const unread = () => assert.fail('the name is proof enough');
+    for (const name of ['run-529e4878', 'run-12345678', 'run-1030']) {
+      assert.equal(await isRunDir(name, unread), true, name);
+    }
+  });
+
+  it('recognises a chosen id by its ledger and nothing else', async () => {
+    const ledger = async () => '{"kind":"deliver-run-ledger"}';
+    assert.equal(await isRunDir('run-nightly', ledger), true);
+    assert.equal(await isRunDir('nightly', ledger), false);
+    for (const read of [
+      noLedger,
+      async () => 'not json',
+      async () => 'null',
+      async () => '{"entries":[]}',
+    ]) {
+      assert.equal(await isRunDir('run-logs', read), false);
+    }
+    assert.equal(await isRunDir('run-529E4878', noLedger), false);
+    assert.equal(await isRunDir('run-529e48789', noLedger), false);
   });
 });
 

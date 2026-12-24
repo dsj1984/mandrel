@@ -9,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { resolveWorktreeRoot } from '../../.agents/scripts/lib/config/worktree-root.js';
 import { resolveConfig } from '../../.agents/scripts/lib/config-resolver.js';
+import { Logger } from '../../.agents/scripts/lib/Logger.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { provision as provisionWorkspace } from '../../.agents/scripts/lib/workspace-provisioner.js';
 import {
@@ -159,21 +160,6 @@ test('managed root precedence: env over local over project over default', () => 
   }
 });
 
-test('pathFor: resolves .worktrees/story-<id>/ and validates id', () => {
-  const wm = new WorktreeManager({
-    repoRoot: '/repo',
-    logger: SILENT_LOGGER,
-    git: mockGit({}),
-    platform: 'linux',
-  });
-  assert.equal(
-    wm.pathFor(235),
-    path.resolve('/repo', '.worktrees', 'story-235'),
-  );
-  assert.throws(() => wm.pathFor('abc'), /invalid storyId/);
-  assert.throws(() => wm.pathFor(-5), /invalid storyId/);
-});
-
 test('ensure: rejects branch not matching storyId', async () => {
   const wm = new WorktreeManager({
     repoRoot: '/repo',
@@ -276,122 +262,20 @@ test('ensure: throws on branch mismatch at existing path', async () => {
   }
 });
 
-test('isSafeToRemove: refuses on dirty tree', async () => {
-  const tmp = makeTempDir('wt-');
-  const wtPath = path.join(tmp, 'dirty');
-  fs.mkdirSync(wtPath, { recursive: true });
-  try {
-    const git = mockGit({
-      'status --porcelain': () => ({
-        status: 0,
-        stdout: ' M file.js',
-        stderr: '',
-      }),
-    });
-    const wm = new WorktreeManager({
-      repoRoot: tmp,
-      logger: SILENT_LOGGER,
-      git,
-      platform: 'linux',
-    });
-    const r = await wm.isSafeToRemove(wtPath);
-    assert.equal(r.safe, false);
-    assert.equal(r.reason, 'uncommitted-changes');
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+test('constructor: without a logger, tags each line and sends it to Logger', (t) => {
+  const lines = [];
+  for (const level of ['info', 'warn', 'error']) {
+    t.mock.method(Logger, level, (m) => lines.push([level, m]));
   }
-});
-
-test('isSafeToRemove: refuses when branch has unmerged commits vs epic', async () => {
-  const tmp = makeTempDir('wt-');
-  const wtPath = path.join(tmp, 'clean');
-  fs.mkdirSync(wtPath, { recursive: true });
-  try {
-    const git = mockGit({
-      'status --porcelain': () => ({ status: 0, stdout: '', stderr: '' }),
-      'rev-parse': (_cwd, args) => {
-        if (args.includes('--abbrev-ref'))
-          return { status: 0, stdout: 'story-235', stderr: '' };
-        return { status: 0, stdout: 'TIP_SHA', stderr: '' };
-      },
-      // `merge-base --is-ancestor` exits 1 when branch is NOT an ancestor
-      // of epicBranch — i.e. the branch has unmerged commits.
-      'merge-base': () => ({ status: 1, stdout: '', stderr: '' }),
-    });
-    const wm = new WorktreeManager({
-      repoRoot: tmp,
-      logger: SILENT_LOGGER,
-      git,
-      platform: 'linux',
-    });
-    const r = await wm.isSafeToRemove(wtPath, { epicBranch: 'epic/229' });
-    assert.equal(r.safe, false);
-    // Reason carries head + epicBranch context for triage.
-    assert.match(r.reason, /^unmerged-commits: head=\S+ epic=epic\/229$/);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('isSafeToRemove: refuses when merge verification errors unexpectedly', async () => {
-  const tmp = makeTempDir('wt-');
-  const wtPath = path.join(tmp, 'clean');
-  fs.mkdirSync(wtPath, { recursive: true });
-  try {
-    const git = mockGit({
-      'status --porcelain': () => ({ status: 0, stdout: '', stderr: '' }),
-      'rev-parse': (_cwd, args) => {
-        if (args.includes('--abbrev-ref'))
-          return { status: 0, stdout: 'story-235', stderr: '' };
-        return { status: 0, stdout: 'SHA', stderr: '' };
-      },
-      'merge-base': () => ({
-        status: 128,
-        stdout: '',
-        stderr: 'fatal: Not a valid object name epic/229',
-      }),
-    });
-    const wm = new WorktreeManager({
-      repoRoot: tmp,
-      logger: SILENT_LOGGER,
-      git,
-      platform: 'linux',
-    });
-    const r = await wm.isSafeToRemove(wtPath, { epicBranch: 'epic/229' });
-    assert.equal(r.safe, false);
-    assert.match(r.reason, /merge-check-failed/);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('isSafeToRemove: safe when clean and merged', async () => {
-  const tmp = makeTempDir('wt-');
-  const wtPath = path.join(tmp, 'clean');
-  fs.mkdirSync(wtPath, { recursive: true });
-  try {
-    const git = mockGit({
-      'status --porcelain': () => ({ status: 0, stdout: '', stderr: '' }),
-      'rev-parse': (_cwd, args) => {
-        if (args.includes('--abbrev-ref'))
-          return { status: 0, stdout: 'story-235', stderr: '' };
-        return { status: 0, stdout: 'SAME_SHA', stderr: '' };
-      },
-      'show-ref': () => ({ status: 0, stdout: '', stderr: '' }),
-      'merge-base': () => ({ status: 0, stdout: 'SAME_SHA', stderr: '' }),
-    });
-    const wm = new WorktreeManager({
-      repoRoot: tmp,
-      logger: SILENT_LOGGER,
-      git,
-      platform: 'linux',
-    });
-    const r = await wm.isSafeToRemove(wtPath, { epicBranch: 'epic/229' });
-    assert.equal(r.safe, true);
-    assert.equal(r.reason, 'head-reachable-from-epic');
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
+  const { logger } = new WorktreeManager({ repoRoot: '/repo', env: {} });
+  logger.info('a');
+  logger.warn('b');
+  logger.error('c');
+  assert.deepEqual(lines, [
+    ['info', '[WorktreeManager] a'],
+    ['warn', '[WorktreeManager] ⚠️ b'],
+    ['error', '[WorktreeManager] ❌ c'],
+  ]);
 });
 
 test('reap: throws on force=true', async () => {
@@ -452,10 +336,7 @@ test('reap: skips unsafe worktree with warning', async () => {
       git,
       platform: 'linux',
     });
-    const r = await wm.reap(235, {
-      epicBranch: 'epic/229',
-      discardAfterMerge: false,
-    });
+    const r = await wm.reap(235);
     assert.equal(r.removed, false);
     assert.equal(r.reason, 'uncommitted-changes');
     assert.ok(warnings.some((w) => /reap-skipped/.test(w)));
@@ -478,7 +359,6 @@ test('reap: retries lock-like remove failures on win32', async () => {
       }),
       'status --porcelain': () => ({ status: 0, stdout: '', stderr: '' }),
       'rev-parse': () => ({ status: 0, stdout: 'story-235', stderr: '' }),
-      'merge-base': () => ({ status: 0, stdout: '', stderr: '' }),
       'ls-files --stage': () => ({ status: 0, stdout: '', stderr: '' }),
       'worktree remove': () => {
         removeCalls++;
@@ -494,7 +374,7 @@ test('reap: retries lock-like remove failures on win32', async () => {
       git,
       platform: 'win32',
     });
-    const r = await wm.reap(235, { epicBranch: 'main' });
+    const r = await wm.reap(235);
     assert.equal(r.removed, true, `reap failed: ${r.reason}`);
     assert.equal(removeCalls, 3, 'remove should retry lock-like failures');
   } finally {
@@ -519,7 +399,6 @@ test('reap: treats prune-cleared registration as removed after repeated remove f
       }),
       'status --porcelain': () => ({ status: 0, stdout: '', stderr: '' }),
       'rev-parse': () => ({ status: 0, stdout: 'story-235', stderr: '' }),
-      'merge-base': () => ({ status: 0, stdout: '', stderr: '' }),
       'ls-files --stage': () => ({ status: 0, stdout: '', stderr: '' }),
       'worktree remove': () => {
         removeCalls++;
@@ -536,7 +415,7 @@ test('reap: treats prune-cleared registration as removed after repeated remove f
       git,
       platform: 'linux',
     });
-    const r = await wm.reap(235, { epicBranch: 'main' });
+    const r = await wm.reap(235);
     assert.equal(
       r.removed,
       true,
@@ -548,64 +427,7 @@ test('reap: treats prune-cleared registration as removed after repeated remove f
   }
 });
 
-test('gc: reaps only worktrees for stories NOT in openStoryIds', async () => {
-  const tmp = makeTempDir('wt-');
-  try {
-    const wt235 = path.join(tmp, '.worktrees', 'story-235');
-    const wt236 = path.join(tmp, '.worktrees', 'story-236');
-    fs.mkdirSync(wt235, { recursive: true });
-    fs.mkdirSync(wt236, { recursive: true });
-    const removed = [];
-    const git = mockGit({
-      'worktree list': () => ({
-        status: 0,
-        stdout: [
-          `worktree ${tmp}`,
-          'HEAD x',
-          'branch refs/heads/main',
-          '',
-          `worktree ${wt235}`,
-          'HEAD y',
-          'branch refs/heads/story-235',
-          '',
-          `worktree ${wt236}`,
-          'HEAD z',
-          'branch refs/heads/story-236',
-          '',
-        ].join('\n'),
-        stderr: '',
-      }),
-      'status --porcelain': () => ({ status: 0, stdout: '', stderr: '' }),
-      'rev-parse': (cwd, args) => {
-        if (args.includes('--abbrev-ref')) {
-          const leaf = path.basename(cwd);
-          return { status: 0, stdout: leaf, stderr: '' };
-        }
-        return { status: 0, stdout: 'SHA', stderr: '' };
-      },
-      'worktree remove': (_cwd, args) => {
-        removed.push(args[2]);
-        return { status: 0, stdout: '', stderr: '' };
-      },
-    });
-    const wm = new WorktreeManager({
-      repoRoot: tmp,
-      logger: SILENT_LOGGER,
-      git,
-      platform: 'linux',
-    });
-    const r = await wm.gc([235], { epicBranch: 'epic/229' }); // only 235 is still "open"
-    assert.deepEqual(
-      r.reaped.map((x) => x.storyId),
-      [236],
-    );
-    assert.deepEqual(removed, [wt236]);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('reap: reaps a clean managed story worktree without any epicBranch (Story #4539)', async () => {
+test('reap: reaps a clean managed story worktree', async () => {
   // Nothing is lost by reaping here —
   // close pushes `story-<id>` to origin before this runs, and a dirty tree
   // is still refused by the `uncommitted-changes` check below.
@@ -634,11 +456,7 @@ test('reap: reaps a clean managed story worktree without any epicBranch (Story #
       platform: 'linux',
     });
     const r = await wm.reap(235);
-    assert.equal(
-      r.removed,
-      true,
-      'a clean story worktree reaps without an Epic ref',
-    );
+    assert.equal(r.removed, true);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

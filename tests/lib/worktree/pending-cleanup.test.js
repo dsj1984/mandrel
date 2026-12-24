@@ -39,7 +39,6 @@ test('recordPendingCleanup: writes a fresh manifest entry', () => {
       storyId: 42,
       branch: 'story-42',
       path: path.join(wtRoot, 'story-42'),
-      push: true,
     });
     assert.equal(entry.storyId, 42);
     assert.equal(entry.attempts, 0);
@@ -136,7 +135,6 @@ test('drainPendingCleanup: removes entry when Stage 1 retry now succeeds', async
       storyId: 100,
       branch: 'story-100',
       path: wtPath,
-      push: true,
     });
 
     const calls = [];
@@ -160,7 +158,6 @@ test('drainPendingCleanup: removes entry when Stage 1 retry now succeeds', async
         path: wtPath,
         branch: 'story-100',
         localBranchDeleted: true,
-        remoteBranchDeleted: true,
       },
     ]);
     assert.deepEqual(res.persistent, []);
@@ -190,14 +187,111 @@ test('drainPendingCleanup: removes entry when Stage 1 retry now succeeds', async
       ),
       'sweep must run branch -D',
     );
-    assert.ok(
-      calls.some(
-        (a) =>
-          a[0] === 'push' &&
-          a.includes('--delete') &&
-          a.some((x) => typeof x === 'string' && x.includes('story-100')),
-      ),
-      'push=true should trigger remote branch delete',
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('drainPendingCleanup: drains an older row that asks for a push, leaving the remote branch', async () => {
+  const { tmp, wtRoot } = tmpWorktreeRoot();
+  try {
+    const wtPath = path.join(wtRoot, 'story-43');
+    fs.mkdirSync(wtPath, { recursive: true });
+    fs.writeFileSync(
+      manifestPath(wtRoot),
+      JSON.stringify([
+        {
+          storyId: 43,
+          branch: 'story-43',
+          path: wtPath,
+          push: true,
+          firstFailedAt: '2026-01-01T00:00:00.000Z',
+          lastFailedAt: '2026-01-01T00:00:00.000Z',
+          attempts: 2,
+        },
+      ]),
+    );
+    const calls = [];
+    const res = await drainPendingCleanup({
+      repoRoot: tmp,
+      worktreeRoot: wtRoot,
+      git: {
+        gitSpawn: (_cwd, ...args) => {
+          calls.push(args);
+          return { status: 0, stdout: '', stderr: '' };
+        },
+      },
+      fsRm: fsPromisesRm,
+      logger: quietLogger().logger,
+    });
+    assert.deepEqual(res.drained, [43]);
+    assert.equal(fs.existsSync(wtPath), false);
+    assert.equal(fs.existsSync(manifestPath(wtRoot)), false);
+    assert.equal(
+      calls.some((a) => a[0] === 'push'),
+      false,
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('drainPendingCleanup: a row without a branch or a tree drains without a branch delete', async () => {
+  const { tmp, wtRoot } = tmpWorktreeRoot();
+  try {
+    recordPendingCleanup(wtRoot, {
+      storyId: 46,
+      branch: null,
+      path: path.join(wtRoot, 'story-46'),
+    });
+    const calls = [];
+    const res = await drainPendingCleanup({
+      repoRoot: tmp,
+      worktreeRoot: wtRoot,
+      git: {
+        gitSpawn: (_cwd, ...args) => {
+          calls.push(args);
+          return { status: 0, stdout: '', stderr: '' };
+        },
+      },
+      logger: quietLogger().logger,
+    });
+    assert.deepEqual(res.drained, [46]);
+    assert.equal(res.drainedDetails[0].localBranchDeleted, null);
+    assert.deepEqual(calls, [['worktree', 'prune']]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('drainPendingCleanup: onlyStoryId leaves every other row and its tree', async () => {
+  const { tmp, wtRoot } = tmpWorktreeRoot();
+  try {
+    const paths = [44, 45].map((id) => path.join(wtRoot, `story-${id}`));
+    for (const [i, wtPath] of paths.entries()) {
+      fs.mkdirSync(wtPath, { recursive: true });
+      recordPendingCleanup(wtRoot, {
+        storyId: 44 + i,
+        branch: `story-${44 + i}`,
+        path: wtPath,
+      });
+    }
+    const res = await drainPendingCleanup({
+      repoRoot: tmp,
+      worktreeRoot: wtRoot,
+      onlyStoryId: 44,
+      git: { gitSpawn: () => ({ status: 0, stdout: '', stderr: '' }) },
+      fsRm: fsPromisesRm,
+      logger: quietLogger().logger,
+    });
+    assert.deepEqual(res.drained, [44]);
+    assert.deepEqual(
+      paths.map((p) => fs.existsSync(p)),
+      [false, true],
+    );
+    assert.deepEqual(
+      readManifest(wtRoot).map((e) => [e.storyId, e.attempts]),
+      [[45, 0]],
     );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -264,7 +358,6 @@ test('drainPendingCleanup: falls back to git worktree remove --force when plain 
       storyId: 30,
       branch: 'story-30',
       path: wtPath,
-      push: false,
     });
     let firstRemoveSeen = false;
     const calls = [];
@@ -315,7 +408,6 @@ test('drainPendingCleanup: records error when path persists after worktree-remov
       storyId: 31,
       branch: 'story-31',
       path: wtPath,
-      push: false,
     });
     const git = {
       // Both `remove` and `remove --force` return non-zero so we attempt fs.rm.
@@ -354,7 +446,6 @@ test('drainPendingCleanup: logs and records false when branch -D returns a non-n
       storyId: 42,
       branch: 'story-42',
       path: wtPath,
-      push: false,
     });
     const { logger, sink } = quietLogger();
     const git = {
@@ -381,48 +472,6 @@ test('drainPendingCleanup: logs and records false when branch -D returns a non-n
     assert.ok(
       sink.warn.some((m) => m.includes('branch -D story-42 failed')),
       'expected sweep warn for non-idempotent branch delete failure',
-    );
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
-});
-
-test('drainPendingCleanup: logs and records false when push --delete returns a non-not-found error', async () => {
-  const { tmp, wtRoot } = tmpWorktreeRoot();
-  try {
-    const wtPath = path.join(wtRoot, 'story-43');
-    fs.mkdirSync(wtPath, { recursive: true });
-    recordPendingCleanup(wtRoot, {
-      storyId: 43,
-      branch: 'story-43',
-      path: wtPath,
-      push: true,
-    });
-    const { logger, sink } = quietLogger();
-    const git = {
-      gitSpawn: (_cwd, ...args) => {
-        if (args[0] === 'push' && args.includes('--delete')) {
-          return {
-            status: 128,
-            stdout: '',
-            stderr: 'fatal: remote rejected delete',
-          };
-        }
-        return { status: 0, stdout: '', stderr: '' };
-      },
-    };
-    const res = await drainPendingCleanup({
-      repoRoot: tmp,
-      worktreeRoot: wtRoot,
-      git,
-      fsRm: fsPromisesRm,
-      logger,
-    });
-    assert.deepEqual(res.drained, [43]);
-    assert.equal(res.drainedDetails[0].remoteBranchDeleted, false);
-    assert.ok(
-      sink.warn.some((m) => m.includes('push --delete story-43 failed')),
-      'expected sweep warn for remote delete failure',
     );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

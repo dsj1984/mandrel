@@ -255,12 +255,8 @@ async function runLockedLocalSteps({
   acquireLockWithWaitFn,
   reapWorktreePhaseFn,
 }) {
-  const lockCfg = config?.delivery?.postLandLock ?? {};
   const lock = await acquireLockWithWaitFn({
     lockPath: postLandLockPath(cwd),
-    waitMs: lockCfg.waitMs,
-    pollMs: lockCfg.pollMs,
-    timeoutMs: lockCfg.timeoutMs,
     ownerId: `post-land-${storyId}`,
   });
   if (!lock.acquired) {

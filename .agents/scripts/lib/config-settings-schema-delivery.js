@@ -477,15 +477,17 @@ const TEMP_RETENTION_SCHEMA = {
         orchestrationLogs: {
           type: 'boolean',
           description:
-            '<tempRoot>/orchestration/*.log — close gate transcripts and ' +
-            'terse-result detail dumps.',
+            '<tempRoot>/orchestration/*.{log,json} — close gate transcripts ' +
+            'and terse-result detail dumps — and each `/mandrel-deliver` run ' +
+            'folder, <tempRoot>/run-<id>/, once its newest file is past the ' +
+            'age floor.',
           default: true,
         },
         validationEvidence: {
           type: 'boolean',
           description:
             'Per-Story validation-evidence.json, lifecycle.ndjson, and ' +
-            'manifest.md under the standalone and per-run story trees.',
+            'manifest.md under <tempRoot>/standalone/stories/.',
           default: true,
         },
         auditResults: {
