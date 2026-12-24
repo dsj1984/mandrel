@@ -6,6 +6,7 @@
  * @module bootstrap/install-ledger
  */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -46,7 +47,12 @@ function resolveExecutedAction(entry, report) {
   return typeof action === 'string' ? action : undefined;
 }
 
-export function ledgerPath(projectRoot) {
+/** @param {string} file */
+export function hashFile(file) {
+  return `sha256:${createHash('sha256').update(fs.readFileSync(file)).digest('hex')}`;
+}
+
+function ledgerPath(projectRoot) {
   return path.join(projectRoot, '.agents', '.install-manifest.json');
 }
 
@@ -59,13 +65,16 @@ export function ledgerPath(projectRoot) {
  * @param {{ owner?: string, repo?: string }} [args.answers]
  * @param {string} [args.appliedAt] — ISO-8601 (default: now).
  * @param {Record<string, { action?: string }>} [args.report] — phase → outcome.
+ * @param {Record<string, string>} [args.installedHashes] — target → the hash
+ *   of a file the install wrote whole, so uninstall can tell a later edit.
  * @returns {{ schemaVersion: number, appliedAt: string,
  *   repo: string|null, approvedGroups: string[],
  *   entries: Array<import('./manifest.js').MutationManifestEntry
- *     & { executedAction?: string }> }}
+ *     & { executedAction?: string, installedHash?: string }> }}
  */
 export function buildLedgerRecord(args) {
   const { entries, approvedGroups, answers, appliedAt, report } = args;
+  const installedHashes = args.installedHashes ?? {};
   const repo =
     answers?.owner && answers?.repo ? `${answers.owner}/${answers.repo}` : null;
   return {
@@ -75,12 +84,14 @@ export function buildLedgerRecord(args) {
     approvedGroups: [...approvedGroups].sort(),
     entries: entries.map((e) => {
       const executedAction = resolveExecutedAction(e, report);
+      const installedHash = installedHashes[e.target];
       return {
         phaseGroup: e.phaseGroup,
         target: e.target,
         action: e.action,
         reversible: e.reversible,
         ...(executedAction !== undefined ? { executedAction } : {}),
+        ...(installedHash !== undefined ? { installedHash } : {}),
       };
     }),
   };

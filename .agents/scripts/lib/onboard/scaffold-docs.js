@@ -49,6 +49,31 @@ function stubContentFor(fileName, fsImpl) {
 }
 
 /**
+ * Placeholders still on disk, each `edited` once it no longer is the text
+ * this version generates.
+ *
+ * @param {string} root
+ * @returns {Array<{ path: string, edited: boolean }>} project-relative paths.
+ */
+export function listDocStubs(root) {
+  // An invalid config still says where the docs live.
+  const config = resolveConfig({
+    cwd: root,
+    validate: false,
+    ctx: { fs: fsDefault },
+  });
+  const docsRoot = path.resolve(root, getPaths(config).docsRoot);
+  return config.project.docsContextFiles.flatMap((fileName) => {
+    const file = path.join(docsRoot, fileName);
+    if (!fsDefault.existsSync(file)) return [];
+    const body = fsDefault.readFileSync(file, 'utf8');
+    if (!body.startsWith(STUB_MARKER)) return [];
+    const edited = body !== stubContentFor(fileName, fsDefault);
+    return [{ path: path.relative(root, file), edited }];
+  });
+}
+
+/**
  * @param {object} [opts]
  * @param {string} [opts.root] - Project root to resolve config + docs root
  *   against.

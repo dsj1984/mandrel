@@ -2,7 +2,10 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { scaffoldDocs } from '../../.agents/scripts/lib/onboard/scaffold-docs.js';
+import {
+  listDocStubs,
+  scaffoldDocs,
+} from '../../.agents/scripts/lib/onboard/scaffold-docs.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 function makeProject(agentrc) {
@@ -173,4 +176,26 @@ test('respects an override docsContextFiles list', () => {
 
   assert.deepStrictEqual(result.docsContextFiles, ['custom-guide.md']);
   assert.deepStrictEqual(result.missing, ['custom-guide.md']);
+});
+
+test('lists the placeholders still on disk, telling an edited one apart', () => {
+  const project = {
+    paths: { agentRoot: '.agents', docsRoot: 'guide', tempRoot: 'temp' },
+    docsContextFiles: ['architecture.md', 'custom.md'],
+  };
+  const root = track(makeProject({ project }));
+  scaffoldDocs({ root });
+  project.docsContextFiles.push('mine.md', 'missing.md');
+  // `unknown` makes the config invalid: it must still say where the docs are.
+  fs.writeFileSync(
+    path.join(root, '.agentrc.json'),
+    JSON.stringify({ unknown: true, project }),
+  );
+  fs.appendFileSync(path.join(root, 'guide', 'custom.md'), 'My text.\n');
+  fs.writeFileSync(path.join(root, 'guide', 'mine.md'), '# Mine\n');
+
+  assert.deepStrictEqual(listDocStubs(root), [
+    { path: path.join('guide', 'architecture.md'), edited: false },
+    { path: path.join('guide', 'custom.md'), edited: true },
+  ]);
 });
