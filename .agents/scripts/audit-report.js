@@ -21,12 +21,8 @@ async function main() {
   const [file] = positionals;
   const { report, problems } = readReport(file);
   if (!report) {
-    console.error(
-      [
-        `${file} is not a valid audit report:`,
-        ...problems.map((p) => `  - ${p}`),
-      ].join('\n'),
-    );
+    const lines = problems.map((problem) => `  - ${problem}\n`).join('');
+    process.stderr.write(`${file} is not a valid audit report:\n${lines}`);
     return 1;
   }
   const view = file.replace(/\.json$/, '.md');
