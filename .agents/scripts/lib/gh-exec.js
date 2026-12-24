@@ -14,7 +14,7 @@ import {
   resourceOfRefusal,
   retryAfterMsOf,
 } from './gh-rate-limit.js';
-import { rateLimiter } from './gh-rate-limiter.js';
+import { createRateLimiter } from './gh-rate-limiter.js';
 import {
   isTransportFailure,
   sandboxDenialCode,
@@ -23,6 +23,9 @@ import {
 } from './gh-transport.js';
 
 let _spawnCount = 0;
+
+/** Process-wide: every request learns from any other's refusal. */
+const rateLimiter = createRateLimiter();
 
 /** The free read of every limit's remaining count and reset. */
 const LIMITS_READ = Object.freeze({

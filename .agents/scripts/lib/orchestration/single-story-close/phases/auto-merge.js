@@ -599,19 +599,32 @@ export async function runAutoMergePhase({
     sleepFn,
   });
   if (result.enabled) return reportArmed({ result, prNumber, progress });
-  // A used-up rate limit clears by itself, so it never blocks the Story.
-  const transient =
-    result.transient || findPrimaryLimit({ message: result.reason }) !== null;
-  progress(
-    'PR',
-    transient
-      ? `⚠️ Auto-merge was not armed; the failure clears by itself (${result.reason}) — re-run close.`
-      : `⚠️ Auto-merge enablement failed (${result.reason}) — operator can merge manually.`,
-  );
-  return {
+  return reportNotArmed({ result, progress });
+}
+
+/** A used-up rate limit clears by itself, so it never blocks the Story. */
+const clearsByItself = ({ transient, reason }) =>
+  transient === true || findPrimaryLimit({ message: reason }) !== null;
+
+/**
+ * @returns {{ autoMergeEnabled: false, autoMergeReason: string, localCleanupDeferred: false, armTransient?: true }}
+ */
+function reportNotArmed({ result, progress }) {
+  const outcome = {
     autoMergeEnabled: false,
     autoMergeReason: result.reason,
     localCleanupDeferred: false,
-    ...(transient ? { armTransient: true } : {}),
   };
+  if (clearsByItself(result)) {
+    progress(
+      'PR',
+      `⚠️ Auto-merge was not armed; the failure clears by itself (${result.reason}) — re-run close.`,
+    );
+    return { ...outcome, armTransient: true };
+  }
+  progress(
+    'PR',
+    `⚠️ Auto-merge enablement failed (${result.reason}) — operator can merge manually.`,
+  );
+  return outcome;
 }

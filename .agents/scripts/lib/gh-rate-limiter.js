@@ -163,6 +163,3 @@ export function createRateLimiter({
     },
   };
 }
-
-/** The process-wide limiter every `gh` spawn goes through. */
-export const rateLimiter = createRateLimiter();
