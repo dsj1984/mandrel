@@ -28,7 +28,7 @@ export const NO_CHILDREN_PLACEHOLDER = '_No child Stories linked._';
 /**
  * Labels arrive as `{ name }` objects or bare strings.
  */
-function normalizeLabels(raw) {
+export function normalizeLabels(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
     .map((l) => (typeof l === 'string' ? l : l?.name))

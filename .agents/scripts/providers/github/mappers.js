@@ -39,6 +39,9 @@ export function issueToTicket(issue) {
     // Distinguishes a landed Story from a superseded one; both are `closed`.
     stateReason: issue.state_reason ?? null,
     closedAt: issue.closed_at ?? null,
+    // `blocked_by` beside it counts open blockers only, which would hide a
+    // landed edge. `null`: not sent, as on an older GitHub Enterprise.
+    blockedByTotal: issue.issue_dependencies_summary?.total_blocked_by ?? null,
   };
 }
 

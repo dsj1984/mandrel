@@ -252,13 +252,15 @@ once; situational detail is in
 | `/mandrel-deliver` | Lists open `agent::ready` Stories and asks which to deliver. |
 | `/mandrel-deliver <storyId>` | One Story, **inline** in this session — no `story-worker` spawn. |
 | `/mandrel-deliver <a> <b> …` / `<a> - <b>` | A Story set or inclusive range. `deliver-run.js` beats sequence it by the dependency graph discovered from live state (body edges ∪ native `blocked_by`, each blocker checked against its real issue state), dispatching up to `delivery.deliverRunner.concurrencyCap` (default **3**) `story-worker`s at once. A file-overlap guard (`delivery.deliverRunner.footprintGuard`, `enforce` by default) withholds two Stories whose footprints would race the same path. |
-| `/mandrel-deliver <epicId>` | The container Epic's **open** child Stories; mixes with Story ids. |
+| `/mandrel-deliver <epicId>` | The container Epic's **open** child Stories; mixes with Story ids. `resolve-stories.js` expands it; `deliver-run.js` takes the expanded ids and refuses the Epic's own. |
 | `/mandrel-deliver <prompt>` | Unplanned small work — the [light path](#the-unplanned-light-path). |
 
 `resolve-stories.js` hard-errors on an id that is neither `type::story` nor
 `type::epic`, an Epic with no open children, a Story still carrying an
 `Epic: #N` footer, a Story with no `agent::*` label (unless
-`--allow-unlabelled`), or edges it cannot read. `plan-run::<id>` labels are
+`--allow-unlabelled`), or edges it cannot read. A set of one Story whose
+blocker is not done exits 3, naming the blocker, unless `--ignore-blockers`;
+a larger set reports it in `unmetBlockers[]`. `plan-run::<id>` labels are
 filter metadata, never a resolution input — Stories deliver across plan runs.
 
 ### The per-Story engine

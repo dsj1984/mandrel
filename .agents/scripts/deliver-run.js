@@ -37,7 +37,7 @@ const USAGE = {
   flags: [
     [
       '--stories <ids>',
-      'Story ids in the run. Singles, commas and inclusive A-B ranges (5340,5342-5345).',
+      'Story ids in the run. Singles, commas and inclusive A-B ranges (5340,5342-5345). A container Epic id is refused (exit 1) with the --stories value to use instead.',
     ],
     [
       '--handoff <id>',

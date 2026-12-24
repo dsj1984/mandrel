@@ -55,7 +55,8 @@ export class TicketGateway {
 
   /**
    * @field-manifest /repos/{owner}/{repo}/issues/{n}: number, id, node_id,
-   *                 title, body, labels, assignees, state
+   *                 title, body, labels, assignees, state,
+   *                 issue_dependencies_summary.total_blocked_by
    */
   async getTicket(ticketId, opts = {}) {
     if (!opts.fresh) {
