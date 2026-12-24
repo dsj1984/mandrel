@@ -4417,7 +4417,6 @@
       "setLevel": 4
     },
     ".agents/scripts/lib/maintainability-engine.js": {
-      "<anon calculateReport/map(m)#0>": 2,
       "<anon calculateReport/methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
       "calculateReport": 3,
