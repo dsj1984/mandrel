@@ -4,12 +4,10 @@ import { before, describe, it } from 'node:test';
 import { checkCommentCitations } from '../../.agents/scripts/check-comment-citations.js';
 import {
   citationPatterns,
-  commentRulesSentence,
   findCitations,
   scanCommentCitations,
-  scanKind,
 } from '../../.agents/scripts/lib/comment-citations.js';
-import { commentCitationInstall } from '../../.agents/scripts/lib/config/comment-citation-install.js';
+import { installedExternalIds } from '../../.agents/scripts/lib/config/comment-citation-install.js';
 import {
   copyGitRepo,
   makeGitTemplate,
@@ -289,21 +287,19 @@ describe('scanCommentCitations', () => {
 });
 
 describe('the rule module', () => {
-  it('states one scope: tests included, docs unscanned', () => {
-    assert.equal(scanKind('tests/x.test.ts'), 'js');
-    assert.equal(scanKind('README.md'), null);
-    for (const [file, kind] of [
-      ['e2e/a.feature', 'feature'],
-      ['db/1.sql', 'sql'],
-      ['web/a.css', 'css'],
-      ['web/A.astro', 'astro'],
-    ]) {
-      assert.equal(scanKind(file), kind);
-    }
-    assert.match(commentRulesSentence(false), /cites a Story, PR or issue/);
-    assert.match(commentRulesSentence(false), /shortcut:/);
-    assert.doesNotMatch(commentRulesSentence(true), /cites/);
-    assert.match(commentRulesSentence(true), /names a file this diff deletes/);
+  it('scans every supported language, tests included, and no docs', () => {
+    const scannable = [
+      'ci/a.yml',
+      'db/1.sql',
+      'e2e/a.feature',
+      'tests/x.test.ts',
+      'web/A.astro',
+      'web/a.css',
+    ];
+    const root = branchWith(
+      Object.fromEntries([...scannable, 'GUIDE.md'].map((f) => [f, '\n'])),
+    );
+    assert.deepEqual(scan(root).scanned.toSorted(), scannable);
   });
 
   it('rejects an external id that does not compile', () => {
@@ -314,11 +310,8 @@ describe('the rule module', () => {
     assert.deepEqual(findCitations('// colour #fff, 3 retries', 'js'), []);
   });
 
-  it('detects the install from delivery.handoff.firstChecks', () => {
-    assert.deepEqual(commentCitationInstall({}), {
-      installed: false,
-      externalIds: [],
-    });
+  it('reads the external ids from the delivery.handoff.firstChecks entry', () => {
+    assert.deepEqual(installedExternalIds({}), []);
     const config = {
       delivery: {
         handoff: {
@@ -336,10 +329,10 @@ describe('the rule module', () => {
         },
       },
     };
-    assert.deepEqual(commentCitationInstall(config), {
-      installed: true,
-      externalIds: ['APP-[0-9]+', 'OPS-[0-9]+'],
-    });
+    assert.deepEqual(installedExternalIds(config), [
+      'APP-[0-9]+',
+      'OPS-[0-9]+',
+    ]);
   });
 });
 

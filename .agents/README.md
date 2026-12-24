@@ -740,9 +740,9 @@ Schema conventions:
 review pass, at the depth `review-depth.js` derives) loads its review backend
 through a pluggable registry
 configured via `delivery.codeReview.providers` — an array of entries iterated
-in declaration order. The chain-entry field semantics (`name`, `scopes`,
-`optional`, `manualPrompt`, `when`), the fix budget, and the cross-runtime
-contract are documented once in
+in declaration order. The reviewers, the entry fields (`name`, `scopes`,
+`optional`, `when`) and what a host without a reviewer records are documented
+once in
 [`docs/configuration.md` § delivery.codeReview](docs/configuration.md#deliverycodereview--provider-chain).
 
 ## Feedback loop — verification-results auto-graduation

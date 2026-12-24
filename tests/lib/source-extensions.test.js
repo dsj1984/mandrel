@@ -142,8 +142,7 @@ describe('the scorable-source selectors agree', () => {
    *
    * - the CRAP and cyclomatic directory walk (`scanDirectory`),
    * - the coverage-freshness digest filter (`computeContentDigest`),
-   * - the refresh scope predicate (`fileFilterFor`),
-   * - native review (`analyzeChangedFiles`).
+   * - the refresh scope predicate (`fileFilterFor`).
    *
    * `scanDirectory` is imported lazily so this file's cheap cases do not pay
    * for the scoring engines' module graph.
@@ -205,28 +204,6 @@ describe('the scorable-source selectors agree', () => {
       );
       assert.deepEqual(accepted, EXPECTED, kind);
     }
-  });
-
-  it('native review scores exactly the shared set (AC-3)', async () => {
-    const { analyzeChangedFiles } = await import(
-      '../../.agents/scripts/lib/orchestration/review-providers/native.js'
-    );
-    const all = [...EXPECTED, ...NOT_SCORABLE].map(sampleFor);
-    const reported = [];
-    const out = await analyzeChangedFiles(all, {
-      headRef: 'HEAD',
-      readHeadSourceFn: () => '',
-      reportFn: (_source, relPath) => {
-        reported.push(relPath);
-        return { moduleScore: 100, methods: [], worstMethod: 100 };
-      },
-      classifier: () => 'healthy',
-    });
-    assert.equal(out.jsFiles, EXPECTED.length);
-    assert.deepEqual(
-      reported.map((f) => path.extname(f)).sort(),
-      [...EXPECTED].sort(),
-    );
   });
 });
 

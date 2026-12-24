@@ -30,7 +30,7 @@ export const DUPLICATION_GATE = {
       type: 'array',
       items: { type: 'string', minLength: 1 },
       description:
-        'Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates and the native review still score only the scorable list (Story #5849).',
+        'Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates still score only the scorable list (Story #5849).',
       default: [],
     },
     ignoreGlobs: {

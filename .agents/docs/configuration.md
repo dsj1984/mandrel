@@ -239,7 +239,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `quality.gates.duplication.floors` | No | `object<map>` | `{"*":{"percentage":25}}` | Component-keyed absolute floors: `{ "<component>": { "<metric>": number } }` — the threshold half of the component mapping whose membership half is `components`. `"*"` is the project-wide catch-all component; the metric keyset is open so per-rollup keys flow through without each gate enumerating them. Floors are absolute — unlike `tolerance`, they are enforced regardless of the baseline. |
 | `quality.gates.duplication.components` | No | `object<map>` | — | Component-keyed membership map — the membership half of the component mapping whose threshold half is `floors`: component name to the glob list whose rows roll up under it (matched against the row key: the file path, or the bundle name for bundle-size). `check-baselines` reports one rollup per component that matches a row and holds it to `floors.<component>`, falling back to `floors["*"]`. Defaults to `{ "*": ["**"] }` at the resolver layer. |
 | `quality.gates.duplication.targetDirs` | No | `string[]` or `{ append?, prepend? }` | `["src"]` | Directories whose scorable sources (`.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.tsx`, `.mts`, `.cts`), plus the files of any `additionalFormats`, the duplication (DRY) gate scans for copy-paste clones. Mandrel ships a `src/`-centric default; projects whose executable code lives elsewhere (e.g. this repo's `.agents/scripts/`) override here. The framework default is intentionally not auto-discovered, so an override is the explicit, auditable signal (Story #3664). |
-| `quality.gates.duplication.additionalFormats` | No | `array<string>` | `[]` | Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates and the native review still score only the scorable list (Story #5849). |
+| `quality.gates.duplication.additionalFormats` | No | `array<string>` | `[]` | Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates still score only the scorable list (Story #5849). |
 | `quality.gates.duplication.ignoreGlobs` | No | `array<string>` | `[]` | Minimatch glob patterns matched against the canonicalised repo-relative path of each discovered file. Files matching any pattern are excluded from duplication discovery before scanning. Orthogonal to `components` (grouping). Absent or empty preserves the existing behaviour (Story #3664). This is the lever for scanning fewer files. |
 | `quality.ratchets` | No | `object` | — | CI's standalone ratchets as the handoff preflight runs them. |
 | `quality.ratchets.coveredByLint` | No | `array<enum>` | `[]` | Standalone ratchets the handoff preflight skips once the same pass's whole-tree `lint` check exited 0. Each listed ratchet MUST be run, with the same arguments and over the whole repository, by the command `project.commands.lint` resolves to; mandrel cannot inspect that command, so this is the consumer's declaration. A lint that is absent, disabled, failing or narrowed to changed files covers nothing, and CI stays the backstop. Default `[]` runs every ratchet whose baseline is committed. |
@@ -255,7 +255,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `close.revalidateCiChecks` | No | `array<string>` | — | The CI check names (check-run or status context) a `revalidateAfterBaseSync: "ci"` deferral leans on. Absent or empty, the mode falls back to a full re-run. |
 | `close.revalidateAlwaysPaths` | No | `array<string>` | — | Globs (dotfiles included) for whole-repo invariants: a base merge bringing in any matching path always re-runs every gate under `revalidateAfterBaseSync: "ci"`. |
 | `codeReview` | No | `object` | — | Review-provider chain, round cap and on-branch remediation threshold for the held Story-scope code review, which also judges `acceptance[]`. |
-| `codeReview.providers[]` | No | `array<object>` | `[{"name":"native"},{"name":"llm-review","scopes":["story"],"optional":true}]` | Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (size and complexity notes on the changed files, medium at most) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain. Each item has: name, scopes, optional, manualPrompt, when. |
+| `codeReview.providers[]` | No | `array<object>` | `[{"name":"llm-review","scopes":["story"],"optional":true}]` | Review-provider chain. Unset or empty, one optional `llm-review` entry: the first available of `code-review` (a `claude --print` bug review at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close) and `codex` (`codex exec`), the delivery host’s CLI first. A host with neither CLI gets no review, recorded as a missing verdict. Pin `code-review` or `codex` to choose the CLI, for unattended runs for example. Entries run in order and their findings merge into one comment, which names the entries that gave a verdict, or `none`. An entry whose CLI is missing fails the review unless it is `optional: true`. Each item has: name, scopes, optional, when. |
 | `codeReview.sensitivePaths` | No | `object<map>` | — | The project's own sensitive-path classes, merged additively over the shipped `audit-rules.json` `sensitivePaths`: a class named like a shipped one appends its patterns to it, a new name adds a class, and no shipped class or pattern can be removed or narrowed. A changed file matching any class derives a `high` change level, which drives both code-review depth (`deep`, never `light`) and plan-time routing. Patterns are globs matched with `dot: true`. |
 | `codeReview.effortByDepth` | No | `object<map>` | — | The `claude --effort` level the `code-review` provider runs at for each review depth. An entry overrides the shipped default for that depth only: `light: low`, `standard: low`, `deep: high`. |
 | `codeReview.guidanceFile` | No | `string` | — | Project review guidance, a path relative to the project root. Unset, a root `REVIEW.md` is used when present; an absent file is a no-op. Its text is rendered into every LLM review provider's prompt after the framework's severity and anti-gaming rules, and over 8,000 characters is truncated with a degradation. Guidance may add failure classes and paths worth skipping but cannot lower a severity rule, excuse a `shortcut:`, or change the output shape. |
@@ -277,7 +277,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `pullRequest` | No | `object` | — | Story #5875. What close writes into the pull request it opens, beyond the title and the `Closes #<id>` line. |
 | `pullRequest.bodyTrailers` | No | `array<string>` | `[]` | Story #5875. Git-trailer keys close lifts from the Story branch commits into the PR body, for a consumer whose required check reads a body line (e.g. `Policy-impact`). For each key the last branch commit carrying `<Key>: <value>` as a trailer wins, and the line is appended after the auto-opened marker and before any `BREAKING CHANGE:` footer. A key no commit carries appends nothing and logs one info line. Workers record the value with `git commit --trailer`. Default [] leaves the body unchanged. |
 | `handoff` | No | `object` | — | Story #5960. What `story-handoff.js` runs beyond close's own gates. |
-| `handoff.firstChecks[]` | No | `array<object>` | `[]` | Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here installs the comment-citation checker, which then owns that rule in the held review and the review cap (the reviewer prompt in `.agents/scripts/lib/orchestration/review-providers/code-review.js`). Default [] runs only the compare first. Each item has: cmd, args. |
+| `handoff.firstChecks[]` | No | `array<object>` | `[]` | Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here turns on the rule that an added comment must not cite a ticket; the held review does not check it. Default [] runs only the compare first. Each item has: cmd, args. |
 | `handoff.postSeatChecks[]` | No | `array<object>` | `[]` | Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared the preflight `lint` credit is withheld until they pass at HEAD. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra. Each item has: cmd, args. |
 | `handoff.earlyReview` | No | `boolean` | `false` | Start the held review once the preflight fast lane (`firstChecks` and the baseline compare) is clean, beside the remaining preflight checks, so a first run can return a preflight finding and a review CRITICAL in one envelope. Only when the run is not `--report-all`, no review deposit exists or the existing one matches the diff, and the probe could size the three-dot diff (a diff over `delivery.codeReview.maxChunkChars` starts early too, reviewed in chunks); otherwise the review starts after a clean preflight. It trades extra review computations, made stale by the preflight fix, for fewer handoff runs. Default false. |
 | `orchestrate` | No | `object` | — | Story #6040. Project facts `/mandrel-orchestrate` cannot derive: how this repository re-queues an ejected PR, and the release veto. Thresholds and authority defaults are constants, not config. |
@@ -940,22 +940,33 @@ then skips `npm ci` and junctions/symlinks the donor's `node_modules`.
 
 #### `delivery.codeReview` — provider chain
 
-`providers[]` is iterated in declaration order (unset/empty → `native` plus
-an optional story-scoped `code-review`, the `claude --print` bug review whose
-every finding is critical and halts close). `code-review` runs at the
-`--effort` that `effortByDepth` maps the review depth to; the shipped mapping
-is `light: low`, `standard: low`, `deep: high`, and an entry overrides only its
-own depth. Beyond the field list in the generated table: `scopes`
-defaults to both `story` and `epic`; `when` is a label predicate (`when.label`
-/ `when.labelAny`) that silently skips the entry when false; `manualPrompt`
-entries contribute a one-line suggestion and do **not** affect severity counts
-or the `halted` gate. **Cross-runtime contract:** manual-prompt providers emit
-Markdown only and MUST NEVER throw under any host; inline providers that shell
-out to a host-specific binary (e.g. `code-review` / `security-review` →
-`claude --print`) SHOULD be declared `optional: true` so
-non-Claude consumers can pin the same `.agents/` version unmodified. The fix
-budget (`maxFixAttempts` / `maxFixScopeFiles`) uses the same values for every
-Story in a run — there is no per-Story override.
+A review is one model reading the diff, or a record that none did. Unset or
+empty, `providers[]` is one optional `llm-review` entry: the delivery host's
+own CLI first, then the other. Set it to pin one reviewer:
+
+| `name` | Runs |
+| --- | --- |
+| `llm-review` | The first available of the two below. |
+| `code-review` | `claude --print`. Every finding is critical and halts close. |
+| `codex` | `codex exec`. |
+
+Entries run in the order listed and their findings merge into one comment.
+`scopes` limits an entry to the review scopes it lists; every review is
+Story-scope, so an entry that lists only `epic` never runs. `when` is a label
+predicate (`when.label` / `when.labelAny`): the entry is silently left out when
+the ticket's labels do not match.
+
+An entry whose CLI is missing fails the review, unless it is `optional: true`:
+then it is skipped and recorded as a missing verdict. A host with neither
+`claude` nor `codex` therefore gets no review. The Story still closes with
+`gates.codeReview: unreviewed`, or init refuses it under
+`onNoVerdict: "block"`. The comment's `**Provider**` line names the reviewers
+that gave a verdict, `chain[a,b]` for more than one and `none` when no model
+reviewed the change. `mandrel doctor` reports a host that has no reviewer.
+
+`code-review` runs at the `--effort` that `effortByDepth` maps the review depth
+to. The shipped mapping is `light: low`, `standard: low`, `deep: high`, and an
+entry overrides only its own depth.
 
 **Which CLI `llm-review` uses.** `llm-review` reviews through the CLI of the
 host that started the delivery. `single-story-init.js` resolves the host, in

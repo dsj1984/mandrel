@@ -1,7 +1,7 @@
 ## 🔬 Code Review — Story #4242
 
 **Comparison**: `main` … `story-4242`
-**Provider**: `native`
+**Provider**: `llm-review`
 **Findings**: 4
 
 ### 📦 Severity Tier Counts
