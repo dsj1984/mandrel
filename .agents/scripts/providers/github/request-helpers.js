@@ -1,6 +1,6 @@
 import { Logger } from '../../lib/Logger.js';
 import { concurrentMap } from '../../lib/util/concurrent-map.js';
-import { withTransientRetry } from './errors.js';
+import { isNotFound, withTransientRetry } from './errors.js';
 
 export const DEFAULT_PAGE_CAP = 50;
 export const DEFAULT_PER_PAGE = 100;
@@ -22,6 +22,25 @@ export function defaultRetryWarn({ attempt, maxAttempts, delay, err, label }) {
     `[gh-api retry] ${label} transient (attempt ${attempt}/${maxAttempts}); ` +
       `retrying in ${delay}ms: ${msg}`,
   );
+}
+
+/**
+ * PATCH with the transient retries.
+ *
+ * @returns {Promise<boolean>} false when GitHub answers 404; any other
+ *   failure throws.
+ */
+export async function patchIfPresent(ghFacade, endpoint, body) {
+  try {
+    await withTransientRetry(
+      () => ghFacade.api({ method: 'PATCH', endpoint, body }),
+      { label: `PATCH ${endpoint}`, onRetry: defaultRetryWarn },
+    );
+    return true;
+  } catch (err) {
+    if (isNotFound(err)) return false;
+    throw err;
+  }
 }
 
 const isLastPage = (batch, items, perPage, stopWhen) =>

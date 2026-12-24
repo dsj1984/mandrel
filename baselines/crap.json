@@ -9093,6 +9093,16 @@
       "retryTransient": 4.012021036814425,
       "withParentCascadeLock": 2
     },
+    ".agents/scripts/lib/orchestration/ticketing/comments.js": {
+      "<anon readLog/comments.filter(c)#0>": 1,
+      "<anon repeatOf/find(c)#0>": 1,
+      "<anon repeatOf/text(c)#0>": 1,
+      "postStructuredComment": 3,
+      "readLog": 1,
+      "repeatOf": 2,
+      "upsertStructuredComment": 5,
+      "withTypeMarker": 2
+    },
     ".agents/scripts/lib/orchestration/ticketing/reads.js": {
       "_peekStructuredCommentCache": 3.0416666666666665,
       "_resetRawCommentsCache": 3,
@@ -9102,6 +9112,7 @@
       "assertValidStructuredCommentType": 2,
       "buildStorylessTicketSnapshot": 3,
       "findStructuredComment": 4,
+      "forgetStructuredComment": 1,
       "getProviderCommentCache": 4,
       "getProviderRawCommentsCache": 4,
       "invalidateRawCommentsCache": 4,
@@ -9112,8 +9123,7 @@
     ".agents/scripts/lib/orchestration/ticketing/state.js": {
       "<anon registerCascadeRunner(provider,ticketId,opts)#0>": 1,
       "<anon registerDefaultNotifier(args)#0>": 1,
-      "transitionStoryDirect": 1,
-      "upsertStructuredComment": 6.019583676869332
+      "transitionStoryDirect": 1
     },
     ".agents/scripts/lib/orchestration/ticketing/transition.js": {
       "_resetColumnSyncCache": 1,
@@ -9129,7 +9139,6 @@
       "emitBlockedFriction": 4,
       "loadTicketSnapshot": 3,
       "notifyTransition": 6,
-      "postStructuredComment": 1,
       "registerCascadeRunner": 2,
       "registerDefaultNotifier": 2,
       "reportBoardSync": 3,
@@ -10611,6 +10620,9 @@
       "createInlineTicketCache": 5,
       "createInlineTicketCache/primeIfAbsent": 6
     },
+    ".agents/scripts/providers/github/comments.js": {
+      "withBadge": 2
+    },
     ".agents/scripts/providers/github/compose.js": {
       "<anon composeGateways/addItemToProject(id)#0>": 1,
       "<anon composeGateways/addItemToProject(id)#1>": 1,
@@ -10631,6 +10643,7 @@
       "failureText": 3,
       "floorDelayMs": 1,
       "isGraphqlBlocked": 1,
+      "isNotFound": 1,
       "isPermissionSignal": 3,
       "isProxyScopeRefusal": 1,
       "isTransientByCodeOrMessage": 2,
@@ -10735,10 +10748,12 @@
     ".agents/scripts/providers/github/request-helpers.js": {
       "<anon isLastPage(batch,items,perPage,stopWhen)#0>": 2,
       "<anon paginateRest/withTransientRetry()#0>": 1,
+      "<anon patchIfPresent/withTransientRetry()#0>": 1,
       "<anon postEdges/concurrentMap(edge)#0>": 1,
       "defaultRetryWarn": 4,
       "paginateRest": 10,
       "parseApiJson": 2,
+      "patchIfPresent": 2,
       "postEdges": 1
     },
     ".agents/scripts/providers/github/search-budget.js": {

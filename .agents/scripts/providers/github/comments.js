@@ -1,10 +1,14 @@
 /**
  * GitHub Provider — CommentGateway: issue-comment CRUD. The structured
- * marker is added upstream by `upsertStructuredComment`; this layer adds only
+ * marker is added upstream by the shared comment writer; this layer adds only
  * the visible type badge.
  */
 
-import { paginateRest, parseApiJson } from './request-helpers.js';
+import {
+  paginateRest,
+  parseApiJson,
+  patchIfPresent,
+} from './request-helpers.js';
 
 // 50,000 comments: a wide `story-outcomes-report --since` window stays readable.
 const REPO_COMMENTS_PAGE_CAP = 500;
@@ -15,6 +19,11 @@ const TYPE_BADGES = {
   friction: '⚠️ **Friction**',
   notification: '📢 **Notification**',
 };
+
+function withBadge({ type, body }) {
+  const badge = TYPE_BADGES[type];
+  return badge ? `${badge}\n\n${body}` : body;
+}
 
 export class CommentGateway {
   /**
@@ -67,6 +76,23 @@ export class CommentGateway {
   }
 
   /**
+   * Edit a comment in place, badged as a posted one. Answers null when GitHub
+   * reports the comment gone; any other failure throws once the transient
+   * retries are spent.
+   *
+   * @field-manifest PATCH /repos/{owner}/{repo}/issues/comments/{id}:
+   *                 none (the caller already holds the id)
+   */
+  async updateComment(commentId, payload) {
+    const found = await patchIfPresent(
+      this._gh,
+      `${this._issues()}/comments/${commentId}`,
+      { body: withBadge(payload) },
+    );
+    return found ? { commentId } : null;
+  }
+
+  /**
    * Accepts `{ body, type }` or a bare string; a known `type` gets its badge
    * prepended.
    *
@@ -76,13 +102,10 @@ export class CommentGateway {
   async postComment(ticketId, payload) {
     const normalized =
       typeof payload === 'string' ? { body: payload } : (payload ?? {});
-    const badge = TYPE_BADGES[normalized.type] ?? '';
-    const body = badge ? `${badge}\n\n${normalized.body}` : normalized.body;
-
     const result = await this._gh.api({
       method: 'POST',
       endpoint: `${this._issues()}/${ticketId}/comments`,
-      body: { body },
+      body: { body: withBadge(normalized) },
     });
     const comment = parseApiJson(result);
     if (typeof this._hooks.invalidateTicket === 'function') {

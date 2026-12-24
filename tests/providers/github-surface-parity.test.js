@@ -40,6 +40,7 @@ function buildProvider() {
     getTicketComments: async () => 'comments.getTicketComments',
     getRepoCommentsSince: async () => 'comments.getRepoCommentsSince',
     deleteComment: async () => 'comments.deleteComment',
+    updateComment: async () => 'comments.updateComment',
     postComment: async () => 'comments.postComment',
   };
   provider.labels = {
@@ -116,6 +117,7 @@ describe('providers/github.js — surface parity (Story #2462 / Task #2481)', ()
         'comments.getRepoCommentsSince',
       ],
       ['deleteComment', [1], 'comments.deleteComment'],
+      ['updateComment', [1, {}], 'comments.updateComment'],
       ['postComment', [1, {}], 'comments.postComment'],
       ['ensureLabels', [[]], 'labels.ensureLabels'],
       ['_reconcileLabelsPresence', [[]], 'labels._reconcileLabelsPresence'],

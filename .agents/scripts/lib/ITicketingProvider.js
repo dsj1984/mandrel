@@ -27,7 +27,7 @@ export class ITicketingProvider {
    *   state: string
    * }>>}
    */
-  async getTickets(_epicId, _filters = {}) {
+  async getTickets(_epicId, _filters) {
     throw new Error('Not implemented: getTickets');
   }
 
@@ -84,7 +84,7 @@ export class ITicketingProvider {
    *   url?: string|null,
    * }>>}
    */
-  async listTicketsByLabel(_opts = {}) {
+  async listTicketsByLabel(_opts) {
     throw new Error('Not implemented: listTicketsByLabel');
   }
 
@@ -149,6 +149,18 @@ export class ITicketingProvider {
   }
 
   /**
+   * Replace a comment's text in place, keeping its id.
+   *
+   * @param {number} commentId
+   * @param {{ body: string, type: string }} payload
+   * @returns {Promise<{ commentId: number }|null>} null when the comment no
+   *   longer exists; every other failure throws.
+   */
+  async updateComment(_commentId, _payload) {
+    throw new Error('Not implemented: updateComment');
+  }
+
+  /**
    * SHOULD treat "not found" as a no-op.
    */
   async deleteComment(_commentId) {
@@ -198,7 +210,7 @@ export class ITicketingProvider {
     throw new Error('Not implemented: ensureProjectFields');
   }
 
-  async graphql(_query, _variables = {}, _opts = {}) {
+  async graphql(_query, _variables, _opts) {
     throw new Error('Not implemented: graphql');
   }
 

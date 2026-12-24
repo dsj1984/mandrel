@@ -3789,6 +3789,12 @@
       "functions": 95.24
     },
     {
+      "path": ".agents/scripts/lib/orchestration/ticketing/comments.js",
+      "lines": 100,
+      "branches": 97.73,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/ticketing/reads.js",
       "lines": 99.64,
       "branches": 91.8,
