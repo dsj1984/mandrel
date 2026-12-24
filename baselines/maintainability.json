@@ -512,7 +512,7 @@
     },
     {
       "path": ".agents/scripts/lib/baselines/env-overrides.js",
-      "mi": 96.158
+      "mi": 97.271
     },
     {
       "path": ".agents/scripts/lib/baselines/envelope.js",
@@ -592,7 +592,7 @@
     },
     {
       "path": ".agents/scripts/lib/baselines/preview-gates.js",
-      "mi": 86.862
+      "mi": 87.848
     },
     {
       "path": ".agents/scripts/lib/baselines/reader.js",
@@ -988,7 +988,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/gates/shared.js",
-      "mi": 81.841
+      "mi": 88.709
     },
     {
       "path": ".agents/scripts/lib/config/gh-config-dir.js",
@@ -1024,7 +1024,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/quality.js",
-      "mi": 91.763
+      "mi": 93.088
     },
     {
       "path": ".agents/scripts/lib/config/review-chain-default.js",
