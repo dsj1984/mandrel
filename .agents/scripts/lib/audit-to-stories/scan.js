@@ -108,9 +108,22 @@ export function dedupIndexWarning({ size = 0 } = {}) {
 }
 
 /**
+ * Where the issue corpus comes from. A host-supplied one is a dedup source on
+ * its own, so the provider is not even loaded.
+ *
+ * @returns {Promise<{ issues?: Array<object>, listAuditIssues?: Function }|null>}
+ *   `null` when nothing can be checked.
+ */
+async function dedupSource({ useProvider, issues }, loadProviderImpl) {
+  if (issues) return { issues };
+  const provider = useProvider ? await loadProviderImpl() : null;
+  if (typeof provider?.listAuditIssues !== 'function') return null;
+  return { listAuditIssues: provider.listAuditIssues };
+}
+
+/**
  * Answer every finding against the issue corpus and warn on stderr whichever
- * way it went. A host-supplied corpus is a dedup source on its own, so the
- * provider is not even loaded; only with neither is every finding unchecked.
+ * way it went; with no corpus to be had, every finding is unchecked.
  *
  * @param {{ findings: Array<object>, corpusFindings: Array<object>,
  *   useProvider?: boolean, issues?: Array<object>|null }} params
@@ -122,8 +135,8 @@ async function runDedupPhase(
   { findings, corpusFindings, useProvider, issues },
   { loadProviderImpl, answerFindingsImpl, logger },
 ) {
-  const provider = useProvider && !issues ? await loadProviderImpl() : null;
-  if (!issues && typeof provider?.listAuditIssues !== 'function') {
+  const source = await dedupSource({ useProvider, issues }, loadProviderImpl);
+  if (!source) {
     logger.warn(
       dedupSkippedWarning(useProvider ? 'no-provider-port' : 'disabled'),
     );
@@ -133,18 +146,13 @@ async function runDedupPhase(
     };
   }
 
-  const answered = await answerFindingsImpl({
+  const { findings: answered, ...index } = await answerFindingsImpl({
     findings,
     corpusFindings,
-    listAuditIssues: provider?.listAuditIssues,
-    issues,
+    ...source,
   });
   if (issues) logger.warn(dedupIndexWarning({ size: issues.length }));
-  const { dedupIndex } = answered;
-  return {
-    findings: answered.findings,
-    summary: { dedupApplied: true, ...(dedupIndex && { dedupIndex }) },
-  };
+  return { findings: answered, summary: { dedupApplied: true, ...index } };
 }
 
 /**
