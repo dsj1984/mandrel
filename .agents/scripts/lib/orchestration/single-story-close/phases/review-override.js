@@ -82,8 +82,8 @@ function recordOverrides({ storyId, findings, ...deps }) {
 }
 
 /**
- * Records to the Story (upsert, so re-runs don't stack), the PR (append-only,
- * where reviewers look), the friction stream, and the review history.
+ * Records to the Story (a re-run with the same text adds nothing), the PR
+ * (append-only, where reviewers look), the friction stream, and the review history.
  *
  * @param {{
  *   provider: object,

@@ -108,6 +108,10 @@ export function extractErrorFields(err) {
   };
 }
 
+export function isNotFound(err) {
+  return extractErrorFields(err).status === 404;
+}
+
 export function isTransientStatus(status) {
   if (status === 429) return true;
   return typeof status === 'number' && status >= 500;

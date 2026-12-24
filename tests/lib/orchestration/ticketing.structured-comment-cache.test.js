@@ -1,111 +1,281 @@
 /**
- * Process-level structured-comment ID cache contract tests.
- *
- * `findStructuredComment` / `upsertStructuredComment` memoise their
- * resolved (ticketId, type, attrs) row in a process-level cache so
- * repeat upserts on the hot path skip the `getTicketComments` list
- * call. The cache invalidates on delete and refreshes on post.
+ * The shared comment writer over the real `CommentGateway` and a fake `gh`
+ * holding one repository's comments: what an update sends, what survives a
+ * refused one, and what the process-level comment cache serves afterwards.
  */
 
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
+import { GhNotFoundError } from '../../../.agents/scripts/lib/gh-exec.js';
+import { handleSyncFailure } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/base-sync.js';
+import { pendOnFlipFailed } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-block.js';
+import { handleOverriddenReviewBlock } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/review-override.js';
+import { runWrongTreeGuardPhase } from '../../../.agents/scripts/lib/orchestration/single-story-close/phases/wrong-tree-guard.js';
 import { structuredCommentMarker } from '../../../.agents/scripts/lib/orchestration/ticketing/reads.js';
 import {
-  _resetStructuredCommentCache,
   findStructuredComment,
+  postStructuredComment,
   upsertStructuredComment,
 } from '../../../.agents/scripts/lib/orchestration/ticketing.js';
+import { CommentGateway } from '../../../.agents/scripts/providers/github/comments.js';
 
-function makeProvider({ existingComments = [] } = {}) {
+const STORY = 1795;
+const FRICTION_LEAD =
+  '⚠️ **Friction**\n\n<!-- ap:structured-comment type="friction" -->\n\n';
+
+/** `gh` prints the status on stderr only; `err.status` stays unset. */
+const notFound = () =>
+  new GhNotFoundError('gh-exec: GitHub resource not found', {
+    stderr: 'gh: Not Found (HTTP 404)',
+  });
+const refused = () =>
+  Object.assign(new Error('gh-exec: gh exited with code 1'), {
+    stderr: 'gh: Validation Failed (HTTP 422)',
+  });
+
+/** `failOn[METHOD]` builds the error every request of that method throws. */
+function makeRepo() {
   let nextId = 1000;
-  const getCommentsCalls = [];
-  const deleteCalls = [];
-  const postCalls = [];
-  const comments = [...existingComments];
-  return {
-    getCommentsCalls,
-    deleteCalls,
-    postCalls,
-    async getTicketComments(id) {
-      getCommentsCalls.push(id);
-      return comments.slice();
+  const repo = { comments: [], requests: [], failOn: {} };
+  const answer = (json) => ({ stdout: JSON.stringify(json), stderr: '' });
+  const handlers = {
+    GET: (ticketId) =>
+      answer(repo.comments.filter((c) => c.ticketId === ticketId)),
+    POST: (ticketId, { body }) => {
+      const comment = { id: nextId++, ticketId, body };
+      repo.comments.push(comment);
+      return answer(comment);
     },
-    async deleteComment(id) {
-      deleteCalls.push(id);
-      const idx = comments.findIndex((c) => c.id === id);
-      if (idx >= 0) comments.splice(idx, 1);
-    },
-    async postComment(_ticketId, payload) {
-      postCalls.push(payload);
-      const id = nextId++;
-      comments.push({ id, body: payload.body });
-      return { commentId: id };
+    PATCH: (id, { body }) => {
+      const comment = repo.comments.find((c) => c.id === id);
+      if (!comment) throw notFound();
+      comment.body = body;
+      return answer(comment);
     },
   };
+  const api = async ({ method, endpoint, body }) => {
+    repo.requests.push(method);
+    if (repo.failOn[method]) throw repo.failOn[method]();
+    return handlers[method](Number(/\/(\d+)(?:\/|$)/.exec(endpoint)[1]), body);
+  };
+  /** A provider with cold caches, as a separate process has. */
+  repo.connect = () =>
+    new CommentGateway({ gh: { api }, owner: 'o', repo: 'r' });
+  repo.bodies = () => repo.comments.map((c) => c.body);
+  return repo;
 }
 
-describe('structured-comment ID cache (Story #1795)', () => {
-  beforeEach(() => {
-    _resetStructuredCommentCache();
+let repo;
+let provider;
+beforeEach(() => {
+  repo = makeRepo();
+  provider = repo.connect();
+});
+
+const upsertPlan = (body, on = provider) =>
+  upsertStructuredComment(on, STORY, 'story-plan-state', body);
+const upsertFriction = (body, on = provider) =>
+  upsertStructuredComment(on, STORY, 'friction', body);
+
+describe('upsertStructuredComment — edit in place', () => {
+  it('sends one edit, no delete and no create, and the comment keeps its id', async () => {
+    const first = await upsertPlan('v1');
+    repo.requests.length = 0;
+    const second = await upsertPlan('v2');
+    assert.deepEqual(repo.requests, ['PATCH']);
+    assert.equal(second.commentId, first.commentId);
+    assert.equal(repo.comments.length, 1);
+    assert.match(repo.comments[0].body, /v2$/);
   });
 
-  it('first upsert hits getTicketComments; second upsert skips it', async () => {
-    const provider = makeProvider();
-    await upsertStructuredComment(provider, 1795, 'story-plan-state', 'body-A');
-    assert.equal(provider.getCommentsCalls.length, 1);
-    await upsertStructuredComment(provider, 1795, 'story-plan-state', 'body-B');
-    assert.equal(
-      provider.getCommentsCalls.length,
-      1,
-      'second upsert must serve the existing-comment lookup from cache',
-    );
-    // Two posts (first creates, second deletes + reposts).
-    assert.equal(provider.postCalls.length, 2);
+  it('finds the comment an earlier process posted', async () => {
+    await upsertPlan('v1', repo.connect());
+    repo.requests.length = 0;
+    await upsertPlan('v2');
+    assert.deepEqual(repo.requests, ['GET', 'PATCH']);
   });
 
-  it('first upsert finds an existing comment via getTicketComments (legacy seed path)', async () => {
-    const marker = structuredCommentMarker('story-plan-state');
-    const provider = makeProvider({
-      existingComments: [{ id: 42, body: `${marker}\n\nold body` }],
-    });
-    await upsertStructuredComment(
+  it('serves the edited body to the next lookup without a request', async () => {
+    await upsertPlan('v1');
+    await upsertPlan('v2');
+    repo.requests.length = 0;
+    const row = await findStructuredComment(
       provider,
-      1795,
+      STORY,
       'story-plan-state',
-      'new body',
     );
-    assert.equal(provider.getCommentsCalls.length, 1);
-    assert.deepEqual(provider.deleteCalls, [42]);
-    assert.equal(provider.postCalls.length, 1);
+    assert.deepEqual(repo.requests, []);
+    assert.equal(row.id, repo.comments[0].id);
+    assert.match(row.body, /v2$/);
   });
 
-  it('delete-then-repost sequence updates the cached id to the new comment id', async () => {
-    const provider = makeProvider();
-    await upsertStructuredComment(provider, 1795, 'story-plan-state', 'v1');
-    const firstId = provider.postCalls.length;
-    await upsertStructuredComment(provider, 1795, 'story-plan-state', 'v2');
-    // After the second upsert: the cache row must point at the v2 comment.
-    // We can probe by issuing a findStructuredComment — if the cache lost
-    // sync the provider would receive another getTicketComments call.
-    const before = provider.getCommentsCalls.length;
-    const row = await findStructuredComment(provider, 1795, 'story-plan-state');
-    assert.equal(provider.getCommentsCalls.length, before);
-    assert.ok(row, 'findStructuredComment should return the cached row');
-    assert.ok(row.body.includes('v2'), 'cached row should reflect v2 body');
-    assert.notEqual(firstId, row.id);
+  it('keeps the badge a posted comment of the type gets', async () => {
+    await upsertStructuredComment(provider, STORY, 'progress', 'v1');
+    await upsertStructuredComment(provider, STORY, 'progress', 'v2');
+    assert.deepEqual(repo.bodies(), [
+      `🔄 **Progress**\n\n${structuredCommentMarker('progress')}\n\nv2`,
+    ]);
   });
 
-  it('distinct attrs do not share a cache slot (per-wave wave-N-end use case)', async () => {
-    const provider = makeProvider();
-    await upsertStructuredComment(provider, 1, 'progress', 'wave-1 body', {
-      wave: 1,
+  it('a refused edit throws, leaving the old comment and no second copy', async () => {
+    await upsertPlan('v1');
+    const before = repo.bodies();
+    repo.failOn.PATCH = refused;
+    await assert.rejects(() => upsertPlan('v2'), /exited with code 1/);
+    assert.deepEqual(repo.bodies(), before);
+    assert.equal(repo.requests.filter((m) => m === 'POST').length, 1);
+  });
+
+  it('posts once again when the comment was deleted by hand', async () => {
+    await upsertPlan('v1');
+    repo.comments.length = 0;
+    await upsertPlan('v2');
+    assert.equal(repo.comments.length, 1);
+    assert.match(repo.comments[0].body, /v2$/);
+  });
+
+  it('forgets a deleted comment even when the post that replaces it fails', async () => {
+    await upsertPlan('v1');
+    repo.comments.length = 0;
+    repo.failOn.POST = refused;
+    await assert.rejects(() => upsertPlan('v2'));
+    assert.equal(
+      await findStructuredComment(provider, STORY, 'story-plan-state'),
+      null,
+    );
+  });
+
+  it('distinct attrs do not share a comment or a cache slot', async () => {
+    for (const wave of [1, 2]) {
+      await upsertStructuredComment(
+        provider,
+        STORY,
+        'progress',
+        `wave-${wave} body`,
+        { wave },
+      );
+    }
+    assert.equal(repo.comments.length, 2);
+    assert.deepEqual(repo.requests, ['GET', 'POST', 'GET', 'POST']);
+  });
+});
+
+describe('friction comments are a log', () => {
+  it('adds each note, the later one last, whichever function writes it', async () => {
+    await upsertFriction('one');
+    await postStructuredComment(provider, STORY, 'friction', 'two');
+    await upsertFriction('three');
+    assert.deepEqual(repo.bodies(), [
+      `${FRICTION_LEAD}one`,
+      `${FRICTION_LEAD}two`,
+      `${FRICTION_LEAD}three`,
+    ]);
+    assert.ok(!repo.requests.includes('PATCH'));
+  });
+
+  it('skips the note the newest one already holds and answers its id', async () => {
+    const first = await upsertFriction('same\n');
+    const again = await upsertFriction('same\n');
+    const rerun = repo.connect();
+    const later = await upsertFriction('same\n', rerun);
+    const posted = await postStructuredComment(
+      rerun,
+      STORY,
+      'friction',
+      'same\n',
+    );
+    for (const out of [again, later, posted]) {
+      assert.equal(out.commentId, first.commentId);
+    }
+    assert.equal(repo.comments.length, 1);
+  });
+
+  it('repeats a text that is no longer the newest, also when another process added the note between', async () => {
+    await upsertFriction('one');
+    await upsertFriction('two', repo.connect());
+    await upsertFriction('one');
+    assert.deepEqual(
+      repo.bodies().map((b) => b.slice(FRICTION_LEAD.length)),
+      ['one', 'two', 'one'],
+    );
+  });
+
+  it('still posts the note when the earlier ones cannot be read', async () => {
+    repo.failOn.GET = refused;
+    await upsertFriction('one');
+    assert.deepEqual(repo.bodies(), [`${FRICTION_LEAD}one`]);
+  });
+
+  it("an operator's review override is still there after a later base-sync block", async () => {
+    await handleOverriddenReviewBlock({
+      provider,
+      storyId: STORY,
+      prUrl: 'https://github.com/o/r/pull/9',
+      criticalCount: 1,
+      reason: 'false positive',
+      emitFrictionFn: async () => {},
     });
-    await upsertStructuredComment(provider, 1, 'progress', 'wave-2 body', {
-      wave: 2,
+    const [override] = repo.bodies();
+    await handleSyncFailure({
+      provider,
+      storyId: STORY,
+      syncCwd: '/nowhere',
+      baseBranch: 'main',
+      storyBranch: `story-${STORY}`,
+      result: { kind: 'conflict', conflictFiles: ['a.js'] },
+      handBack: true,
+      progress: () => {},
     });
-    // Each distinct (wave) attr cold-starts its own cache slot, so both
-    // need their own getTicketComments seed call. The post fires twice.
-    assert.equal(provider.getCommentsCalls.length, 2);
-    assert.equal(provider.postCalls.length, 2);
+    assert.equal(repo.comments.length, 2);
+    assert.equal(repo.comments[0].body, override);
+    assert.match(override, /false positive/);
+    assert.match(repo.comments[1].body, /a\.js/);
+  });
+
+  it('the merge-wait and wrong-tree notes carry the marker under the badge', async () => {
+    const pended = await pendOnFlipFailed({
+      storyId: STORY,
+      prUrl: 'https://github.com/o/r/pull/9',
+      reason: 'label write refused',
+      elapsedSeconds: 1,
+      provider,
+    });
+    await assert.rejects(() =>
+      runWrongTreeGuardPhase({
+        cwd: '/repo',
+        worktreePath: '/repo/.worktrees/story-1795',
+        storyId: STORY,
+        provider,
+        progress: () => {},
+        gitSpawn: (_cwd, verb) =>
+          verb === 'status'
+            ? { status: 0, stdout: ' M src/a.js\n' }
+            : { status: 0, stdout: 'src/a.js\n' },
+      }),
+    );
+    assert.equal(repo.comments.length, 2);
+    for (const body of repo.bodies()) assert.ok(body.startsWith(FRICTION_LEAD));
+    assert.equal(pended.frictionCommentId, String(repo.comments[0].id));
+  });
+});
+
+describe('postStructuredComment — type marker', () => {
+  it('writes the marker and lets the next lookup find the comment', async () => {
+    assert.equal(
+      await findStructuredComment(provider, STORY, 'notification'),
+      null,
+    );
+    await postStructuredComment(provider, STORY, 'notification', 'hi');
+    assert.deepEqual(repo.bodies(), [
+      `📢 **Notification**\n\n${structuredCommentMarker('notification')}\n\nhi`,
+    ]);
+    const row = await findStructuredComment(provider, STORY, 'notification');
+    assert.equal(row.id, repo.comments[0].id);
+  });
+
+  it('leaves a body that opens with its own marker as it is', async () => {
+    const body = `${structuredCommentMarker('coordination-event', { kind: 'landed' })}\nvisible`;
+    await postStructuredComment(provider, STORY, 'coordination-event', body);
+    assert.deepEqual(repo.bodies(), [body]);
   });
 });

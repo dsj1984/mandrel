@@ -8,7 +8,7 @@ import {
 
 /**
  * In-memory provider mirroring the surface `upsertStructuredComment` uses:
- * postComment, getTicketComments, deleteComment.
+ * postComment, getTicketComments, updateComment.
  */
 function makeProvider() {
   const comments = [];
@@ -23,9 +23,11 @@ function makeProvider() {
     async getTicketComments(ticketId) {
       return comments.filter((c) => c.ticketId === ticketId);
     },
-    async deleteComment(id) {
-      const idx = comments.findIndex((c) => c.id === id);
-      if (idx >= 0) comments.splice(idx, 1);
+    async updateComment(id, { body }) {
+      const comment = comments.find((c) => c.id === id);
+      if (!comment) return null;
+      comment.body = body;
+      return { commentId: id };
     },
   };
 }
@@ -59,7 +61,7 @@ test('runPostStructuredComment: CLI delegates to the same SDK function (state pa
   assert.deepEqual(strip(cliProvider.comments), strip(sdkProvider.comments));
 });
 
-test('runPostStructuredComment: re-upsert replaces the prior comment (idempotent)', async () => {
+test('runPostStructuredComment: re-upsert edits the prior comment (idempotent)', async () => {
   const provider = makeProvider();
   await runPostStructuredComment({
     ticketId: 1,

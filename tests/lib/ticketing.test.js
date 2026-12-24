@@ -352,7 +352,10 @@ test('ticketing.js', async (t) => {
 
   await t.test('postStructuredComment logic', async () => {
     await postStructuredComment(mock, 1, 'progress', 'Did something');
-    assert.strictEqual(mock.comments[0].payload.body, 'Did something');
+    assert.strictEqual(
+      mock.comments[0].payload.body,
+      `${structuredCommentMarker('progress')}\n\nDid something`,
+    );
     assert.strictEqual(mock.comments[0].payload.type, 'progress');
   });
 

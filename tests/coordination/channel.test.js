@@ -342,6 +342,11 @@ describe('publish', () => {
       commentId: 1,
     });
     assert.equal(provider.comments.length, 1);
+    assert.equal(
+      provider.comments[0].body.split('ap:structured-comment').length - 1,
+      1,
+      'exactly one marker',
+    );
     assert.match(provider.comments[0].issue_url, /\/issues\/7$/);
     assert.equal(channel.adapter, 'github-comments');
   });

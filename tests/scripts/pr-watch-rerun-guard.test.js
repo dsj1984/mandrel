@@ -869,6 +869,9 @@ describe('blockStoryDelivery — the escalation the red path takes', () => {
         getTicketComments: async () => {
           throw 'rate limited';
         },
+        postComment: async () => {
+          throw 'rate limited';
+        },
       },
       logger,
     });

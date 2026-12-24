@@ -1,7 +1,7 @@
 /**
  * Unit tests for `.agents/scripts/providers/github/comments.js`.
  *
- * Covers comment CRUD (recent / per-ticket / delete / post) plus the
+ * Covers comment CRUD (recent / per-ticket / delete / edit / post) plus the
  * structured-comment badge prefix that `postComment` prepends when the
  * payload carries a known `type`.
  */
@@ -111,6 +111,56 @@ describe('providers/github/comments.js — CommentGateway', () => {
     await gw.deleteComment(123);
     assert.equal(gh.__exec.calls.length, 1);
     assert.equal(gh.__exec.calls[0].args[2], 'DELETE');
+  });
+
+  it('updateComment: one PATCH on the comment, badged as a posted one', async () => {
+    const gh = makeFakeGh({
+      'PATCH /repos/o/r/issues/comments/123': {
+        status: 200,
+        json: { id: 123 },
+      },
+    });
+    const gw = new CommentGateway({ gh, owner: 'o', repo: 'r' });
+    const out = await gw.updateComment(123, { body: 'v2', type: 'progress' });
+    assert.deepEqual(out, { commentId: 123 });
+    assert.equal(gh.__exec.calls.length, 1);
+    assert.deepEqual(JSON.parse(gh.__exec.calls[0].input), {
+      body: '🔄 **Progress**\n\nv2',
+    });
+  });
+
+  it('updateComment: answers null for a 404 that gh reports only on stderr', async () => {
+    const gh = {
+      api: async () => {
+        throw Object.assign(new Error('gh-exec: gh exited with code 1'), {
+          stderr: 'gh: Not Found (HTTP 404)',
+        });
+      },
+    };
+    const gw = new CommentGateway({ gh, owner: 'o', repo: 'r' });
+    assert.equal(await gw.updateComment(1, { body: 'x' }), null);
+  });
+
+  it('updateComment: retries a transient failure and throws any other', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let calls = 0;
+    const statuses = [502, 422];
+    const gh = {
+      api: async () => {
+        throw Object.assign(new Error('gh-exec: gh exited with code 1'), {
+          stderr: `gh: refused (HTTP ${statuses[calls++]})`,
+        });
+      },
+    };
+    const gw = new CommentGateway({ gh, owner: 'o', repo: 'r' });
+    const outcome = assert.rejects(
+      () => gw.updateComment(1, { body: 'x' }),
+      (err) => /422/.test(err.stderr),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(60_000);
+    await outcome;
+    assert.equal(calls, 2);
   });
 
   it('postComment: prepends the structured-comment badge when payload.type is known', async () => {

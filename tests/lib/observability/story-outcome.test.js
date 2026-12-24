@@ -42,12 +42,12 @@ function fakeProvider(seed = []) {
       comments.push(c);
       return { commentId: c.id };
     },
-    async deleteComment(cid) {
-      calls.push('delete');
-      comments.splice(
-        comments.findIndex((c) => c.id === cid),
-        1,
-      );
+    async updateComment(id, { body }) {
+      calls.push('edit');
+      const comment = comments.find((c) => c.id === id);
+      if (!comment) return null;
+      comment.body = body;
+      return { commentId: id };
     },
   };
 }
@@ -389,10 +389,10 @@ test('a near-limit record is trimmed by size so the post fits and counters hold'
   const provider = fakeProvider([
     `${MARKER}\n\n\`\`\`json\n${JSON.stringify(prior, null, 2)}\n\`\`\``,
   ]);
-  const post = provider.postComment;
-  provider.postComment = async (id, payload) => {
+  const edit = provider.updateComment;
+  provider.updateComment = async (id, payload) => {
     if (payload.body.length > 65536) throw new Error('422 body too long');
-    return post(id, payload);
+    return edit(id, payload);
   };
   const gates = Object.fromEntries(gateNames.map((g) => [g, 'failed']));
   const wrote = await record({

@@ -375,12 +375,27 @@ than in a local file or side database. The pattern relies on
 1. Derives a unique HTML marker of the form
    `<!-- ap:structured-comment type="<type>" -->` from the `type`.
 2. Searches the ticket's comments for the marker.
-3. If a match exists, deletes it first.
-4. Posts the new body with the marker prepended.
+3. If a match exists, edits that comment in place with one request, so it
+   keeps its id and its position. A refused edit throws and leaves the old
+   text as it was; nothing is posted in its place.
+4. If there is no match, or the comment was deleted by hand, posts the new
+   body with the marker prepended.
 
-The result is **idempotent by marker**: re-running the upsert replaces
-the prior comment, so checkpoints and wave-boundary reports never
+The result is **idempotent by marker**: re-running the upsert updates
+the one comment, so checkpoints and wave-boundary reports never
 accumulate as clutter.
+
+**`friction` is a log, not a slot.** Every `friction` note is added as a new
+comment and none is edited or deleted by a later one, whichever command
+writes it, so the newest friction comment says why a Story is blocked and
+the earlier ones stay as history. A write whose text the newest friction
+comment already holds adds nothing and returns that comment's id, so a
+re-run that stops on the same block does not repeat it. The rule lives in the
+shared writer (`upsertStructuredComment` and `postStructuredComment`), not in
+the callers.
+
+`postStructuredComment` always adds a comment and writes the same marker,
+unless the body already opens with its own, as a coordination event does.
 
 **Consumers in the delivery flow:**
 
@@ -401,7 +416,7 @@ state is ephemeral and recoverable (e.g. `temp/run-<id>/manifest.md` is a
 view, not an SSOT).
 
 **When NOT to use it:** high-frequency state updates (sub-second or
-sub-minute) — the delete-then-post cycle has rate-limit cost. For those
+sub-minute) — every edit is a write request against the rate limit. For those
 cases, append to the lifecycle / signals NDJSON ledger and upsert a
 summary at Story close instead.
 

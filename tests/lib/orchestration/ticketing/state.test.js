@@ -23,7 +23,7 @@ class MockProvider extends ITicketingProvider {
     super();
     this.updates = [];
     this.comments = [];
-    this.deleted = [];
+    this.edited = [];
     this.tickets = {
       10: {
         id: 10,
@@ -75,10 +75,12 @@ class MockProvider extends ITicketingProvider {
     return this.commentStore.filter((c) => c.ticketId === id);
   }
 
-  async deleteComment(commentId) {
-    this.deleted.push(commentId);
-    const idx = this.commentStore.findIndex((c) => c.id === commentId);
-    if (idx >= 0) this.commentStore.splice(idx, 1);
+  async updateComment(commentId, { body }) {
+    this.edited.push(commentId);
+    const comment = this.commentStore.find((c) => c.id === commentId);
+    if (!comment) return null;
+    comment.body = body;
+    return { commentId };
   }
 
   async getTicketDependencies() {
@@ -366,7 +368,10 @@ describe('ticketing/state — postStructuredComment', () => {
     await postStructuredComment(mock, 10, 'progress', 'hello world');
     assert.equal(mock.comments.length, 1);
     assert.equal(mock.comments[0].payload.type, 'progress');
-    assert.equal(mock.comments[0].payload.body, 'hello world');
+    assert.equal(
+      mock.comments[0].payload.body,
+      `${structuredCommentMarker('progress')}\n\nhello world`,
+    );
   });
 
   it('rejects unknown structured-comment types before touching provider', async () => {
@@ -393,15 +398,12 @@ describe('ticketing/state — upsertStructuredComment', () => {
     assert.ok(mock.comments[0].payload.body.startsWith(marker));
   });
 
-  it('replaces an existing comment of the same type', async () => {
-    await upsertStructuredComment(mock, 10, 'friction', 'first');
-    await upsertStructuredComment(mock, 10, 'friction', 'second');
-    assert.equal(mock.deleted.length, 1, 'old comment should be deleted');
-    assert.equal(mock.comments.length, 2);
-    assert.ok(
-      mock.commentStore.some((c) => c.body.includes('second')),
-      'second body should survive',
-    );
+  it('edits an existing comment of the same type', async () => {
+    await upsertStructuredComment(mock, 10, 'retro', 'first');
+    await upsertStructuredComment(mock, 10, 'retro', 'second');
+    assert.deepEqual(mock.edited, [1000]);
+    assert.equal(mock.commentStore.length, 1);
+    assert.match(mock.commentStore[0].body, /second$/);
   });
 });
 

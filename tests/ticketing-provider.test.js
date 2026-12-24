@@ -17,6 +17,7 @@ describe('ITicketingProvider — interface contract', () => {
   const writeMethods = [
     ['updateTicket', [1, {}]],
     ['postComment', [1, { body: 'test', type: 'progress' }]],
+    ['updateComment', [1, { body: 'test', type: 'progress' }]],
     ['deleteComment', [1]],
   ];
 
@@ -67,6 +68,7 @@ describe('ITicketingProvider — interface contract', () => {
       'getTicketComments',
       'updateTicket',
       'postComment',
+      'updateComment',
       'deleteComment',
       'ensureLabels',
       'ensureProjectFields',
