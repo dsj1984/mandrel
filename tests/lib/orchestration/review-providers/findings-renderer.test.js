@@ -435,3 +435,124 @@ test('#5974 AC-6: a carried CRITICAL renders only under Earlier CRITICALs, and n
   });
   assert.doesNotMatch(none, /Earlier CRITICALs/);
 });
+
+test('renderFindings: a degraded gate suppresses the unqualified "No findings" claim (Story #4839 AC-2)', () => {
+  const degradations = [
+    {
+      tool: 'native-review-lint',
+      gate: 'scoped-lint',
+      surface: 'markdownlint',
+      kind: 'verdict-missing',
+      reason: 'runner-not-installed',
+    },
+  ];
+
+  const degradedBody = renderFindings({
+    ticketId: 4839,
+    baseRef: 'main',
+    headRef: 'story-4839',
+    findings: [],
+    provider: 'native',
+    degradations,
+  });
+
+  assert.equal(
+    degradedBody.includes('### ✅ No findings'),
+    false,
+    'a review that could not run a gate must never render an unqualified clean verdict',
+  );
+  assert.match(degradedBody, /Degraded gates\*\*: 1 \(did not run\)/);
+  assert.match(degradedBody, /### ⚠️ Degraded Gates \(1\)/);
+  assert.match(degradedBody, /scoped-lint.+markdownlint.+runner-not-installed/);
+  assert.match(degradedBody, /### ⚠️ No findings — 1 gate\(s\) did not run/);
+
+  // AC-3: the severity tally is untouched — the degradation is not a finding.
+  assert.match(degradedBody, /- 🔴 Critical Blocker: 0/);
+  assert.match(degradedBody, /- 🟠 High Risk: 0/);
+  assert.match(degradedBody, /- 🟡 Medium Risk: 0/);
+  assert.match(degradedBody, /- 🟢 Suggestion: 0/);
+  assert.match(degradedBody, /\*\*Findings\*\*: 0/);
+});
+
+test('renderFindings: a healthy review body is byte-identical with an absent or empty degradation list (AC-5)', () => {
+  const base = {
+    ticketId: 4839,
+    baseRef: 'main',
+    headRef: 'story-4839',
+    findings: [],
+    provider: 'native',
+  };
+
+  const withoutField = renderFindings(base);
+  const withEmpty = renderFindings({ ...base, degradations: [] });
+
+  assert.equal(withEmpty, withoutField);
+  assert.match(withoutField, /### ✅ No findings/);
+  assert.equal(withoutField.includes('Degraded'), false);
+  assert.equal(withoutField.includes('less context'), false);
+});
+
+const gap = (kind, reason = `${kind} reason`) => ({
+  tool: 'code-review',
+  gate: 'codeReview',
+  surface: 'model-bug-review',
+  kind,
+  reason,
+});
+
+const renderGaps = (...degradations) =>
+  renderFindings({
+    ticketId: 1,
+    baseRef: 'main',
+    headRef: 'h',
+    findings: [],
+    provider: 'llm-review',
+    degradations,
+  });
+
+/** The bullets a consumer counts, in today's exact form. */
+const didNotRunBullets = (body) =>
+  body.match(
+    /^- `[^`]+` → `[^`]+` \([a-z-]+\) could not execute — .+ \(emitter: `[^`]+`\)\.$/gm,
+  ) ?? [];
+
+test('AC-4: a review whose only gaps are context-reduced says it had less context, never that a gate did not run', () => {
+  const body = renderGaps(
+    gap('context-reduced', 'callers block incomplete: 2 symbol(s)'),
+    { surface: 'class-sweep', reason: 'a record with no kind' },
+  );
+  assert.doesNotMatch(body, /\*\*Degraded gates\*\*|Degraded Gates/);
+  assert.doesNotMatch(body, /did(?: \*\*)?not run|could not execute/i);
+  assert.match(body, /### ℹ️ Reviewed with less context \(2\)/);
+  assert.match(
+    body,
+    /^- \*\*model-bug-review\*\*: callers block incomplete: 2 symbol\(s\)$/m,
+  );
+  assert.match(body, /^- \*\*class-sweep\*\*: a record with no kind$/m);
+  assert.match(body, /### ✅ No findings/);
+});
+
+test('AC-5: the header line and bullets keep their form, and the count is the bullets, not the context-reduced records', () => {
+  const body = renderGaps(
+    gap('verdict-missing', 'boom'),
+    gap('context-reduced'),
+    gap('coverage-partial', 'cut'),
+  );
+  assert.match(body, /^\*\*Degraded gates\*\*: 2 \(did not run\)$/m);
+  assert.deepEqual(didNotRunBullets(body), [
+    '- `codeReview` → `model-bug-review` (verdict-missing) could not execute — boom (emitter: `code-review`).',
+    '- `codeReview` → `model-bug-review` (coverage-partial) could not execute — cut (emitter: `code-review`).',
+  ]);
+  assert.match(body, /### ⚠️ No findings — 2 gate\(s\) did not run/);
+  assert.match(body, /### ℹ️ Reviewed with less context \(1\)/);
+});
+
+test('AC-4: no review recommends npm run lint', () => {
+  for (const kind of [
+    'verdict-missing',
+    'coverage-partial',
+    'context-reduced',
+  ]) {
+    assert.doesNotMatch(renderGaps(gap(kind)), /npm run lint/);
+  }
+});

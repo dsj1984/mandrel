@@ -12,7 +12,7 @@
  * `fixed`/`refuted` outcome restarts every count for its id.
  */
 
-import { instancesOverlap } from './review-history.js';
+import { atSamePlace } from './review-history.js';
 
 const RESETS = new Set(['fixed', 'refuted']);
 
@@ -26,11 +26,9 @@ const opens = (f) => !f.carried || f.recheck === 'confirmed';
 const evidenced = (f) =>
   f.carried ? f.recheck === 'confirmed' : f.verified !== 'unconfirmed';
 
-/** The chain of `f.id` sharing a location with `f`, or `undefined`. */
+/** The chain of `f.id` at the same place as `f`, or `undefined`. */
 const overlapping = (chains, f) =>
-  (chains.get(f.id) ?? []).find((c) =>
-    instancesOverlap(f.instances ?? [], c.instances),
-  );
+  (chains.get(f.id) ?? []).find((c) => atSamePlace(f, c.instances));
 
 function openChain(chains, f) {
   const fresh = { id: f.id, instances: f.instances ?? [], count: 0 };

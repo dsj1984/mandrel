@@ -18,13 +18,14 @@
 import { gitSpawn } from '../../git-utils.js';
 import { isObject } from '../../json-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
-import { diffChunks } from './code-review.js';
-import { hasVerifier, MAX_IN_FLIGHT, runPooled } from './critical-verifier.js';
+import { concurrentMap } from '../../util/concurrent-map.js';
+import { diffChunks, MAX_IN_FLIGHT } from './code-review.js';
+import { hasVerifier } from './critical-verifier.js';
 import { canonicalClass, checkerBackedFamilies } from './finding-families.js';
 import {
-  ACCEPTANCE_CATEGORY,
   findingId,
   findingInstances,
+  isAcceptance,
 } from './finding-identity.js';
 import { readDiff } from './generated-diff.js';
 import { createHostRunner, resolveReviewHost } from './review-host.js';
@@ -66,7 +67,7 @@ const blocking = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
 /** Another place an acceptance item is unmet is not a thing to list. */
-const sweepable = (f) => blocking(f) && f.category !== ACCEPTANCE_CATEGORY;
+const sweepable = (f) => blocking(f) && !isAcceptance(f);
 
 /** A class-less finding is a class of its own. */
 const classOf = (f) => canonicalClass(f.class) || findingId(f);
@@ -179,7 +180,7 @@ function sweepDiff(reviewInput, opts) {
 
 /**
  * Sweep each blocking CRITICAL's class across the diff: one call per review
- * chunk for every target at once, through the verifier's pool. A review with
+ * chunk for every target at once, `MAX_IN_FLIGHT` at a time. A review with
  * no verifier gets no sweep.
  *
  * @param {{ findings: Finding[], reviewInput: { baseRef: string,
@@ -214,16 +215,17 @@ export async function sweepClasses({ findings, reviewInput, opts, config }) {
   }
   const chunks = diff.chunks.filter((c) => c.trim().length > 0);
   const defects = targets.map((i) => defectOf(findings[i], i));
-  const results = await runPooled(
-    chunks.map((chunk, n) => () => {
+  const results = await concurrentMap(
+    chunks,
+    (chunk, n) => {
       const slice =
         chunks.length > 1 ? `chunk ${n + 1} of ${chunks.length}` : '';
       return runSweep(
         buildSweepPrompt(defects, chunk, reviewInput, slice),
         runner,
       );
-    }),
-    MAX_IN_FLIGHT,
+    },
+    { concurrency: MAX_IN_FLIGHT },
   );
   return merge(findings, targets, results, named);
 }

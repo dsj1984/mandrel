@@ -218,3 +218,34 @@ test('one run counts a location once, however many overlapping instances it rais
   const top = measureSurvival(history, (run) => run.findings, new Set(['c1']));
   assert.deepEqual(top, { count: 2, id: 'c1', stalled: 1 });
 });
+
+/** An unmet criterion raised at `place`, `[]` when the reviewer named none. */
+const unmet = (...place) => ({
+  id: 'ac1',
+  severity: 'critical',
+  category: 'acceptance',
+  title: 'Acceptance criterion not met: x',
+  instances: place,
+});
+const A = { file: 'src/a.js', line: 10 };
+const B = { file: 'src/b.js', line: 10 };
+
+for (const [name, first, second, count] of [
+  ['at two files', unmet(A), unmet(B), 1],
+  ['far apart in one file', unmet(A), unmet({ ...A, line: 200 }), 1],
+  ['at the same place', unmet(A), unmet({ ...A, line: 14 }), 2],
+  [
+    'in one file, one of them with no line',
+    unmet(A),
+    unmet({ file: A.file }),
+    2,
+  ],
+  ['with only the first naming a place', unmet(A), unmet(), 2],
+  ['with only the second naming a place', unmet(), unmet(A), 2],
+  ['with neither naming a place', unmet(), unmet(), 2],
+]) {
+  test(`AC-10: a criterion raised twice ${name} has a survival count of ${count}`, () => {
+    const { round } = stop([runOf([first]), runOf([second])]);
+    assert.equal(round.persistent, count);
+  });
+}

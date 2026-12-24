@@ -15,9 +15,11 @@
 import { gitSpawn } from '../../git-utils.js';
 import { isObject } from '../../json-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
+import { concurrentMap } from '../../util/concurrent-map.js';
 import { groundFindings } from './claim-grounding.js';
 import { clip } from './claude-verdict.js';
-import { ACCEPTANCE_CATEGORY } from './finding-identity.js';
+import { MAX_IN_FLIGHT } from './code-review.js';
+import { isAcceptance } from './finding-identity.js';
 import { createHostRunner, resolveReviewHost } from './review-host.js';
 
 const VERDICTS = ['confirmed', 'refuted', 'uncertain'];
@@ -42,7 +44,6 @@ const VERDICT_SCHEMA = Object.freeze({
 
 const VERIFY_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_VERIFIED_CRITICALS = 10;
-export const MAX_IN_FLIGHT = 3;
 const DEGRADATION_BASE = Object.freeze({
   tool: 'critical-verifier',
   gate: 'codeReview',
@@ -71,8 +72,8 @@ const findingName = (f) =>
     : `"${f.title}"`;
 
 /** What `confirmed` and `refuted` mean for a bug, and for an unmet criterion. */
-function question({ category }, headRef) {
-  if (category === ACCEPTANCE_CATEGORY) {
+function question(finding, headRef) {
+  if (isAcceptance(finding)) {
     return {
       decide: `the acceptance criterion in its title is unmet at \`${headRef}\``,
       shows: 'show the gap (or where the missing part belongs)',
@@ -180,23 +181,6 @@ async function runRecheckVoter(finding, ctx) {
   return first.outcome === 'errored' ? runVoter(finding, ctx) : first;
 }
 
-/** Run `tasks` (thunks) with at most `limit` in flight; results keep order. */
-export async function runPooled(tasks, limit) {
-  const results = new Array(tasks.length);
-  let next = 0;
-  async function worker() {
-    while (next < tasks.length) {
-      const index = next;
-      next += 1;
-      results[index] = await tasks[index]();
-    }
-  }
-  await Promise.all(
-    Array.from({ length: Math.min(limit, tasks.length) }, worker),
-  );
-  return results;
-}
-
 /**
  * Downgrade on a strict majority of refutations; otherwise keep it blocking,
  * `verified` saying whether any vote confirmed it at this head.
@@ -280,10 +264,10 @@ async function verifyCriticals(args) {
   args.logger?.info?.(
     `[code-review] Verifying ${checked.length} critical(s) with ${voters} verifier(s) each...`,
   );
-  const tasks = checked.flatMap((f) =>
-    Array.from({ length: voters }, () => () => runVoter(f, ctx)),
-  );
-  const outcomes = await runPooled(tasks, MAX_IN_FLIGHT);
+  const ballots = checked.flatMap((f) => Array(voters).fill(f));
+  const outcomes = await concurrentMap(ballots, (f) => runVoter(f, ctx), {
+    concurrency: MAX_IN_FLIGHT,
+  });
   const settled = new Map();
   const degradations = [];
   checked.forEach((finding, i) => {
@@ -292,7 +276,7 @@ async function verifyCriticals(args) {
     settled.set(finding, settleFinding(finding, votes));
     degradations.push(...voteDegradations(finding, votes));
   });
-  verification.attempted = tasks.length;
+  verification.attempted = ballots.length;
   degradations.push(
     ...boundDegradation(criticals.slice(MAX_VERIFIED_CRITICALS)),
   );
@@ -338,10 +322,9 @@ export async function recheckCriticals({ findings, reviewInput, opts }) {
     ...opts.verifier,
     host: resolveReviewHost(opts),
   });
-  const votes = await runPooled(
-    checked.map((f) => () => runRecheckVoter(f, ctx)),
-    MAX_IN_FLIGHT,
-  );
+  const votes = await concurrentMap(checked, (f) => runRecheckVoter(f, ctx), {
+    concurrency: MAX_IN_FLIGHT,
+  });
   for (const v of votes) verification[v.outcome] += 1;
   verification.attempted = votes.length;
   return {
