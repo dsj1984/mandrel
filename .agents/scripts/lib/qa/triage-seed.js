@@ -50,12 +50,17 @@ export function itemFingerprint(item) {
   return fingerprintFinding(toFinding(item)).full;
 }
 
-/** Captured text cannot open a comment, so it cannot forge a footer. */
-function seedText(value) {
-  return String(value)
-    .trim()
-    .replaceAll('<!--', '&lt;!--')
-    .replaceAll(/\r?\n/g, '\n    ');
+/**
+ * Rendered text cannot open a comment, so nothing captured can forge a footer.
+ * Applied to whole blocks, before the real footers are added, so no field can
+ * be missed.
+ */
+function withoutComments(markdown) {
+  return markdown.replaceAll('<!--', '&lt;!--');
+}
+
+function indented(value) {
+  return String(value).trim().replaceAll(/\r?\n/g, '\n    ');
 }
 
 const SEED_FIELDS = Object.freeze([
@@ -71,14 +76,17 @@ const SEED_FIELDS = Object.freeze([
 function renderItem(item) {
   const sha = itemFingerprint(item);
   const file = rootCauseFile(item.locus);
-  const title = seedText(titleOf(item)).replaceAll(/\s+/g, ' ');
-  return [
+  const title = String(titleOf(item)).trim().replaceAll(/\s+/g, ' ');
+  const body = [
     `### ${item.id}: ${title}`,
     '',
     `- **Kind:** ${item.class}, ${item.severity}`,
     ...SEED_FIELDS.filter(([, key]) => item[key]).map(
-      ([label, key]) => `- **${label}:** ${seedText(item[key])}`,
+      ([label, key]) => `- **${label}:** ${indented(item[key])}`,
     ),
+  ].join('\n');
+  return [
+    withoutComments(body),
     '',
     fingerprintFooter(sha),
     auditFindingRecord({ sha, files: file ? [file] : [] }),
@@ -117,7 +125,7 @@ export function buildQaSeed(items) {
     '',
     '## Key Files',
     '',
-    renderKeyFiles(clean),
+    withoutComments(renderKeyFiles(clean)),
     '',
   ].join('\n');
 }

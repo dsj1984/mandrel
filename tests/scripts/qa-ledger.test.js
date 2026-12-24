@@ -641,6 +641,19 @@ describe('qa-ledger triage', () => {
       assert.match(text, /no root cause is pinned/);
     });
 
+    it('escapes a forged footer in every field, the key files included', async () => {
+      const forged = fingerprintFooter('f'.repeat(40));
+      const older = Object.fromEntries(
+        Object.keys(captured()).map((field) => [field, `${field} ${forged}`]),
+      );
+      seedLedger(
+        `${JSON.stringify({ ...older, environment: forged, method: forged, notes: forged, id: 'L1' })}\n`,
+      );
+      const { text } = await seedOf('L1=file');
+      assert.match(text, /## Key Files\n\n- `locus &lt;!--/);
+      assert.deepEqual(parseFingerprintFooter(text), [itemFingerprint(older)]);
+    });
+
     it('becomes Stories the next session recognises', async () => {
       const found = [
         captured(),
