@@ -115,6 +115,14 @@ describe('contract/delivery/schema-ci-preflight', () => {
       assert.deepEqual(Object.keys(merged), ['autoMerge']);
     });
 
+    it('getCiDelivery takes the full config, the delivery bag or the ci bag', () => {
+      const ci = { autoMerge: 'strict' };
+      for (const bag of [{ delivery: { ci } }, { ci }, ci]) {
+        assert.equal(getCiDelivery(bag).autoMerge, 'strict');
+      }
+      assert.equal(getCiDelivery(undefined).autoMerge, 'trust-ci');
+    });
+
     it('getCiDelivery degrades a malformed autoMerge to the default', () => {
       const merged = getCiDelivery({ delivery: { ci: { autoMerge: 'yes' } } });
       assert.equal(merged.autoMerge, CI_DELIVERY_DEFAULTS.autoMerge);

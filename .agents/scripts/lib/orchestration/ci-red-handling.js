@@ -61,7 +61,7 @@ export async function recordRequiredRed({
     });
   } catch (err) {
     digestError = String(err?.message ?? err);
-    logger?.warn?.(
+    logger.warn(
       `[ci-rerun-guard] failed to write CI digest (non-fatal): ${digestError}`,
     );
   }

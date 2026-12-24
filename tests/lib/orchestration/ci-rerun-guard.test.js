@@ -175,21 +175,42 @@ describe('the digest file', () => {
   });
 
   it('reports a digest it could not write, never throwing', async () => {
-    const warnings = [];
+    for (const thrown of [new Error('EACCES'), 'EACCES']) {
+      const warnings = [];
+      const record = await recordRequiredRed({
+        storyId: 6469,
+        prNumber: 1,
+        prRef: '1',
+        failures: [],
+        headSha: 'a',
+        disarmFn: async () => ({ disarmed: true }),
+        writeDigestFn: () => {
+          throw thrown;
+        },
+        logger: { warn: (line) => warnings.push(line) },
+      });
+      assert.equal(record.digestError, 'EACCES');
+      assert.equal(warnings.length, 1);
+    }
+  });
+
+  it('is not written without a Story, though the red is still disarmed', async () => {
+    let disarms = 0;
     const record = await recordRequiredRed({
-      storyId: 6469,
       prNumber: 1,
       prRef: '1',
-      failures: [],
-      headSha: 'a',
-      disarmFn: async () => ({ disarmed: true }),
-      writeDigestFn: () => {
-        throw new Error('EACCES');
+      failures: [{ name: 'ci', outcome: 'failure' }],
+      tempRoot: 'temp',
+      cwd: '/repo',
+      headShaFn: () => assert.fail('no digest needs the head'),
+      disarmFn: async () => {
+        disarms += 1;
+        return { disarmed: true };
       },
-      logger: { warn: (line) => warnings.push(line) },
     });
-    assert.equal(record.digestError, 'EACCES');
-    assert.equal(warnings.length, 1);
+    assert.equal(disarms, 1);
+    assert.equal(record.digestPaths, null);
+    assert.equal(record.headSha, null);
   });
 
   it('is retired as a pair, and retiring an absent one is not an error', async () => {
