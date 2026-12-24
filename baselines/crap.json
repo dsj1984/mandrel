@@ -5662,6 +5662,9 @@
       "formatViolationLine": 2,
       "parseGateFailLine": 1
     },
+    ".agents/scripts/lib/orchestration/check-read-fault.js": {
+      "readFaultOf": 7
+    },
     ".agents/scripts/lib/orchestration/check-state.js": {
       "checkVerdict": 3,
       "classifyCheckState": 1,
@@ -6997,14 +7000,40 @@
       "promotePendingToStillRunning": 2,
       "reduceOutcomes": 1
     },
+    ".agents/scripts/lib/orchestration/pr-watch-rest.js": {
+      "<anon createRestWatchPorts/checks(port)#0/settle()#0>": 1,
+      "<anon createRestWatchPorts/checks(port)#0>": 1,
+      "<anon createRestWatchPorts/updateBranch(port)#0/settle()#0>": 1,
+      "<anon createRestWatchPorts/updateBranch(port)#0>": 1,
+      "<anon createRestWatchPorts/view(port)#0/settle()#0>": 1,
+      "<anon createRestWatchPorts/view(port)#0>": 1,
+      "<anon requiredRows/names.map(name)#0>": 4,
+      "<anon requiredRows/names.some(name)#0>": 1,
+      "<anon scopeApi/(request)#0>": 1,
+      "answered": 1,
+      "createRestWatchPorts": 1,
+      "createRestWatchPorts/clientOf": 2,
+      "createRestWatchPorts/readChecks": 2,
+      "createRestWatchPorts/readView": 5,
+      "createRestWatchPorts/requiredNamesOf": 3,
+      "createRestWatchPorts/sendUpdate": 1,
+      "newestByName": 3,
+      "requiredRows": 2,
+      "scopeApi": 2,
+      "settle": 1,
+      "startOrder": 2
+    },
     ".agents/scripts/lib/orchestration/pr-watch.js": {
       "<anon allGreen/values.every(v)#0>": 1,
+      "<anon createWatchPorts/routed(viaGraphql,viaRest)#0/(port)#0>": 2,
+      "<anon createWatchPorts/routed(viaGraphql,viaRest)#0>": 1,
       "<anon recoverBehind/onUpdateFailed(detail)#0>": 1,
       "<anon runPollArm/ctx.requiredChecks.map(name)#0>": 1,
       "<anon updateBranchPort/()#0>": 2,
       "<anon watchPrToTerminal/firstEntries.map(e)#0>": 1,
       "allGreen": 2,
       "canRecoverBehind": 3,
+      "createWatchPorts": 1,
       "emptyRequiredChecksResult": 4,
       "finalVerdict": 4,
       "ghPrChecks": 1,
@@ -10578,11 +10607,14 @@
       "collectFailures": 1,
       "defaultMergeStateProbe": 2.032,
       "defaultReArm": 2,
+      "describeEmptyRead": 2,
+      "describeUnresolved": 3,
       "evaluateGreenWatch": 7,
       "handleRedWatch": 4,
       "main": 2,
       "mergeStateProbeFromView": 1.0029154518950438,
       "parsePositiveInt": 4,
+      "pollCommand": 4,
       "reconcileGreenVerdict": 3,
       "reportStillRunning": 1,
       "reportUnattachedOrError": 3,
@@ -10592,6 +10624,7 @@
       "safeResolveConfig": 1.125,
       "settleGreenWatch": 3,
       "settleRedWatch": 1,
+      "targetRepoOverRest": 3,
       "watchWithAttachWindow": 6
     },
     ".agents/scripts/providers/github.js": {
