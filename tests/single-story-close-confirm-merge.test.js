@@ -2713,10 +2713,10 @@ describe('merge wait — decisions made once (Story #5383)', () => {
   });
 });
 
-// Since close-and-land became the default, nothing in a normal delivery runs
-// `pr-watch-with-update.js`, so a `checks-failed` block used to leave no CI
-// digest and `file-ci-gap.js` refused to file. The fail-fast now runs the
-// same first-red handling as the watcher: disarm, then write the digest.
+/**
+ * A red that settles in the wait disarms and writes the CI digest, which
+ * `file-ci-gap.js` then reads for its run link and failure signature.
+ */
 
 describe('runConfirmMergePhase — checks-failed writes the CI digest (Story #5405)', () => {
   const STORY = 5405;
