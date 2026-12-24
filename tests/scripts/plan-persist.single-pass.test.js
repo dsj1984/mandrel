@@ -583,6 +583,21 @@ describe('cross-Story overlap (AC-8)', () => {
     );
   });
 
+  it("corrects an ordered Story's own wrong path assumption, which is not an overlap finding", async () => {
+    // `beta` runs after `alpha` created the file, so its `creates` is wrong
+    // about its own path. The same check prints nothing for unordered Stories.
+    const { provider } = recordingProvider();
+    const result = await persist(provider, [
+      sharing('alpha'),
+      sharing('beta', { depends_on: ['alpha'] }),
+    ]);
+    assert.equal(result.warnings.length, 1);
+    assert.match(
+      result.warnings[0],
+      /^"beta" → body\.changes declares assumption="creates".*declare assumption="refactors-existing" instead/,
+    );
+  });
+
   it('prints no note for an unordered pair in different waves', async (t) => {
     const log = captureLog(t);
     const { provider } = recordingProvider();
