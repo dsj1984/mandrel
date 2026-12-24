@@ -12,6 +12,8 @@ export default {
     'bin/*.js!',
     'lib/cli/*.js!',
     'lib/migrations/index.js!',
+    // `mandrel init` imports it by a path computed inside the project.
+    '.agents/scripts/lib/onboard/init-tail.js!',
     '.agents/scripts/lib/orchestration/single-story-close/runner.js!',
     'scripts/*.js!',
     'tests/**/*.{js,mjs,cjs}',

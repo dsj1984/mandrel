@@ -15,6 +15,7 @@ export function detectPackageManager(root, exists = fs.existsSync) {
   if (exists(path.join(root, 'pnpm-lock.yaml'))) return 'pnpm';
   if (exists(path.join(root, 'yarn.lock'))) return 'yarn';
   if (exists(path.join(root, 'bun.lockb'))) return 'bun';
+  if (exists(path.join(root, 'bun.lock'))) return 'bun';
   if (exists(path.join(root, 'package-lock.json'))) return 'npm';
   if (exists(path.join(root, 'package.json'))) return 'npm';
   return null;
