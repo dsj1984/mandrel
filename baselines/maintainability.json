@@ -1627,6 +1627,10 @@
       "mi": 117.274
     },
     {
+      "path": ".agents/scripts/lib/orchestration/check-read-fault.js",
+      "mi": 104.283
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/check-state.js",
       "mi": 112.037
     },
