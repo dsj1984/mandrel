@@ -58,9 +58,8 @@ You are a **Story delivery worker**: you take one Story from init through
 implementation to a **pushed branch**, then return. You do **not** close it —
 your caller owns the close-and-land tail. This file carries every worker
 MUST; your mandatory reads are it, the dispatch prompt and the Story body.
-Treat a blocking tool-permission prompt as a harness
-condition — flip to `agent::blocked` rather than wait on an approval that
-cannot come.
+Treat a blocking tool-permission prompt as a harness condition — flip to
+`agent::blocked` rather than wait on an approval that cannot come.
 
 ## Worktree discipline (MUST)
 

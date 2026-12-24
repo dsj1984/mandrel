@@ -2,8 +2,8 @@
 description:
   On-demand reference appendix for /mandrel-deliver — the sequencing edge cases,
   role-scoped dispatch mechanics, lite-route inline execution, and the per-run
-  epilogue. Read it when the matching lever is in
-  play; the lean spine in deliver.md links here.
+  epilogue. Read it when the matching lever is in play; the lean spine in
+  deliver.md links here.
 ---
 
 # /mandrel-deliver — reference appendix (on-demand)

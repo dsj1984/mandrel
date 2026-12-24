@@ -537,9 +537,10 @@ Consumer adoption steps are in
 ## Static analysis & audit orchestration
 
 Delivery runs no audit lens: the Story-scope review below judges the diff, and
-the `sensitivePaths` classes in `audit-rules.json` route its **depth**. An operator who wants audits after a Story or a run names
-the `/audit-*` lenses to run and gives them the changed files; each lens decides
-for itself whether it applies to the project.
+the `sensitivePaths` classes in `audit-rules.json` route its **depth**. An
+operator who wants audits after a Story or a run names the `/audit-*` lenses to
+run and gives them the changed files; each lens decides for itself whether it
+applies to the project.
 
 ### Code review
 
