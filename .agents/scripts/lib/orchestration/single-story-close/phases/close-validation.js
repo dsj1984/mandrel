@@ -96,8 +96,9 @@ export async function runCloseValidationPhase({
     baselineRef: baseSync?.baselineRef,
   };
   const gateList = buildDefaultGates(gateOpts);
-  const { coverageReason, ...decision } =
-    (await decideRevalidation({
+  const merged = await settleBaseMerge(gateList, {
+    decideRevalidation,
+    where: {
       baseSync,
       storyId,
       config,
@@ -105,15 +106,14 @@ export async function runCloseValidationPhase({
       cwd: gateOpts.cwd,
       gh,
       gitSpawn,
-    })) ?? {};
-  const revalidation = revalidationRecord(decision, gateList);
-  if (revalidation) onRevalidation(revalidation);
-  if (isDeferredToCi(revalidation)) {
+    },
+    onRevalidation,
+    progress,
+  });
+  if (merged.leftToCi) {
     await gateLog.flush();
-    progress('VALIDATE', describeDeferral(revalidation));
-    return leftToCi({ gateList, revalidation, coverageReason });
+    return merged.leftToCi;
   }
-  if (revalidation) progress('VALIDATE', describeEveryGate(revalidation));
   progress(
     'VALIDATE',
     `Running close-validation gates against baseline ${baseBranch}${worktreePath ? ` in ${worktreePath}` : ''}...`,
@@ -146,7 +146,7 @@ export async function runCloseValidationPhase({
     suiteTimings: sourcedTimings(timings, 'close'),
     pending: false,
     coverageDeferred: coverageDeferralReason(validation),
-    revalidation,
+    revalidation: merged.revalidation,
   };
 }
 
@@ -173,6 +173,27 @@ function describeDeferral({ reason, deferredGates, ciChecks }) {
 
 function describeEveryGate({ reason, detail }) {
   return `The base was merged and every gate runs again (${reason}${detail ? `: ${detail}` : ''}).`;
+}
+
+/**
+ * What the base merge means for this chain, reported as soon as it is known.
+ *
+ * @returns {Promise<{ revalidation: object|null, leftToCi?: object }>}
+ *   `leftToCi` is the phase's whole result when no gate may start.
+ */
+async function settleBaseMerge(gateList, run) {
+  const { coverageReason, ...decision } =
+    (await run.decideRevalidation(run.where)) ?? {};
+  const revalidation = revalidationRecord(decision, gateList);
+  if (!revalidation) return { revalidation };
+  run.onRevalidation(revalidation);
+  if (!isDeferredToCi(revalidation)) {
+    run.progress('VALIDATE', describeEveryGate(revalidation));
+    return { revalidation };
+  }
+  run.progress('VALIDATE', describeDeferral(revalidation));
+  const result = leftToCi({ gateList, revalidation, coverageReason });
+  return { revalidation, leftToCi: result };
 }
 
 /** The result of a chain nothing of which was started. */
