@@ -256,15 +256,9 @@ async function main() {
       refactors: { type: 'string' },
       amends: { type: 'string' },
       pretty: { type: 'boolean', default: false },
-      help: { type: 'boolean', default: false },
     },
     allowPositionals: false,
   });
-
-  if (values.help) {
-    process.stdout.write(HELP);
-    return 0;
-  }
 
   // stdout is a JSON stream — keep human-readable output on stderr.
   routeAllOutputToStderr();

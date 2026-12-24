@@ -129,7 +129,7 @@
                 "pattern": "([;&|`]|\\$\\()"
               },
               "minLength": 1,
-              "description": "Mutating format command the close-time format-autofix step spawns.",
+              "description": "Format command that fixes the files a failing format check names. The finding quotes it; Mandrel never runs it.",
               "default": "npx biome format --write ."
             }
           },

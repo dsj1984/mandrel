@@ -158,6 +158,8 @@ export async function runCli({
       added: diff.added,
       removed: diff.removed,
       knipError,
+      // An envelope without `issues` reads as "nothing is dead any more".
+      knipReportUsable: Array.isArray(knipEnvelope?.issues),
       exitCode,
     };
     stdout.write(`${JSON.stringify(envelope, null, 2)}\n`);

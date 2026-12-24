@@ -1,4 +1,4 @@
-/** The commit both seat stages make of the baseline rows they wrote, and the `--seat-missing` passes. */
+/** The commit both seat stages make of the baseline rows they wrote, what every handoff commit carries over it, and the `--seat-missing` passes. */
 
 import path from 'node:path';
 import { carryCoverageDeferral } from '../handoff-gates.js';
@@ -63,11 +63,25 @@ async function commitWrittenRows(
       },
     );
   }
+  rekeyOverCommit(ctx, { kinds, paths });
+  ctx.state[headKey] = ctx.head;
+  return ran(name, `${verb} ${total} row(s) and committed them`, {
+    evidencePath,
+  });
+}
+
+/**
+ * Move to the commit the handoff just made and keep every result it cannot
+ * void: a baselines-only commit costs no check a second run.
+ *
+ * @param {{ kinds: string[], paths: string[] }} commit the baseline kinds
+ *   `check-baselines` compares whose rows it moved, and every path in it.
+ */
+export function rekeyOverCommit(ctx, { kinds, paths }) {
   const priorHead = ctx.head;
   const creditedPrior = ctx.state.creditHead === priorHead;
   ctx.head = headSha(ctx) ?? ctx.head;
   carryCoverageDeferral(ctx.state, priorHead, ctx.head);
-  ctx.state[headKey] = ctx.head;
   // Both capture-stamp digests leave `baselines/` out, so a baseline-JSON-only
   // commit keeps the credit it already holds.
   if (creditedPrior && ctx.depositor === 'coverage-capture') {
@@ -76,9 +90,6 @@ async function commitWrittenRows(
   if (paths.every((p) => p.startsWith('baselines/'))) {
     carryBaselineCredits(ctx, priorHead, kinds);
   }
-  return ran(name, `${verb} ${total} row(s) and committed them`, {
-    evidencePath,
-  });
 }
 
 /**

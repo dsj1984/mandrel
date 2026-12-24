@@ -121,7 +121,7 @@ test('diffBudget treats within-tolerance growth as clean and reports shrink with
   assert.equal(shrunk.shrunk.length, 1);
   assert.equal(shrunk.shrunk[0].tier, 'alwaysLoaded');
   assert.equal(shrunk.shrunk[0].delta, 1000);
-  // AC-8: a tier below its recorded total passes — the close writes the
+  // AC-8: a tier below its recorded total passes — the handoff writes the
   // lower total back instead of the gate going red.
   assert.equal(budgetFailureCount(shrunk), 0);
 });
@@ -264,7 +264,7 @@ test('renderDiff reports shrinkage as ok and an unbacked always-loaded row as a 
   });
   assert.match(shrink, /\(ok\)/);
   assert.match(shrink, /- workflow: 900 bytes is under the recorded 1000/);
-  assert.match(shrink, /writes the lower total back/);
+  assert.match(shrink, /the handoff writes the lower total back/);
 
   const missing = renderDiff({
     grown: [],

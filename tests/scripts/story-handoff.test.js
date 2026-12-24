@@ -19,6 +19,14 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { runCli as runBudgetCheck } from '../../.agents/scripts/check-context-budget.js';
+import { runCli as runCyclomaticCheck } from '../../.agents/scripts/check-cyclomatic.js';
+import { runCli as runDeadExportsCheck } from '../../.agents/scripts/check-dead-exports.js';
+import {
+  parseWrapperArgs,
+  runEvidenceGate,
+  splitOnDashDash,
+} from '../../.agents/scripts/evidence-gate.js';
 import { SeatRefusal } from '../../.agents/scripts/lib/baselines/seat-missing.js';
 import { spawnStreamAsync } from '../../.agents/scripts/lib/child-exec.js';
 import { createLockEventChannel } from '../../.agents/scripts/lib/close-lock-events.js';
@@ -33,8 +41,11 @@ import {
 import { signalsFile } from '../../.agents/scripts/lib/config/temp-paths.js';
 import { AGENTRC_SCHEMA } from '../../.agents/scripts/lib/config-settings-schema.js';
 import { withFullSuiteLockAsync } from '../../.agents/scripts/lib/full-suite-lock.js';
+import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
 import { validateSignal } from '../../.agents/scripts/lib/observability/signal-validator.js';
 import { LIGHT_RECEIPT_MARKER } from '../../.agents/scripts/lib/orchestration/light-suitability.js';
+import { runCloseValidationPhase } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js';
+import { pushStoryBranch } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/push.js';
 import { runStoryHandoff } from '../../.agents/scripts/lib/orchestration/story-handoff.js';
 import { STANDALONE_RATCHETS } from '../../.agents/scripts/lib/standalone-ratchets.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -43,6 +54,13 @@ import {
   shouldSkip,
 } from '../../.agents/scripts/lib/validation-evidence.js';
 import { runStoryHandoffCli } from '../../.agents/scripts/story-handoff.js';
+import {
+  copyGitRepo,
+  installStrictCommitMsgHook,
+  makeGitTemplate,
+  runGit,
+  writeFiles,
+} from '../fixtures/git-fixture.js';
 
 const CLI = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -294,6 +312,7 @@ describe('story-handoff — the happy path (AC-1)', () => {
       'base-merge',
       'seat-static',
       'preflight',
+      'bank-lower-baselines',
       'credited-run',
       'seat',
       'post-capture',
@@ -378,7 +397,7 @@ describe('story-handoff — the happy path (AC-1)', () => {
   test('on the evidence-gate path the seat runs before the suite so its commit cannot void the tree-keyed credit', async () => {
     const h = harness({ scripts: { test: 'x' } });
     const { envelope } = await h.run();
-    assert.deepEqual(stepNames(envelope).slice(3, 5), ['seat', 'credited-run']);
+    assert.deepEqual(stepNames(envelope).slice(4, 6), ['seat', 'credited-run']);
     const gate = h.runCommand.calls.find((c) => c.key === 'evidence-gate.js');
     assert.deepEqual(gate.args.slice(1), [
       '--standalone',
@@ -1856,9 +1875,13 @@ describe('story-handoff — the story-progress record (Story #5553)', () => {
     assert.equal(envelope.status, 'ready');
     // the review computes during the credited run; the record
     // still names the review phase while the handoff awaits it.
-    assert.deepEqual(observed, stepNames(envelope).slice(0, -1));
+    // The banking step has nothing to lower here, so it runs no child to peek at.
+    const phases = stepNames(envelope).filter(
+      (name) => name !== 'bank-lower-baselines',
+    );
+    assert.deepEqual(observed, phases.slice(0, -1));
     peek();
-    assert.deepEqual(observed, stepNames(envelope));
+    assert.deepEqual(observed, phases);
   });
 
   test('AC-4: an unwritable progress target leaves the envelope and exit code unchanged', async () => {
@@ -2566,13 +2589,14 @@ describe('story-handoff — the review runs beside the credited run (Story #5905
       'base-merge',
       'seat-static',
       'preflight',
+      'bank-lower-baselines',
       'credited-run',
       'seat',
       'post-capture',
       'push',
       'review',
     ]);
-    assert.equal(envelope.steps[3].outcome, 'ran');
+    assert.equal(envelope.steps[4].outcome, 'ran');
     assert.equal(
       readState().creditHead,
       HEAD,
@@ -4927,6 +4951,7 @@ describe('story-handoff — duplication is scored by the baseline compare alone'
         'base-merge',
         'seat-static',
         'preflight',
+        'bank-lower-baselines',
         'credited-run',
         'seat',
         'post-capture',
@@ -5320,7 +5345,9 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
       'base-merge',
       'review',
       'seat-static',
+      'restore-banked',
       'preflight',
+      'bank-lower-baselines',
       'verify',
       'credited-run',
       'seat',
@@ -5386,6 +5413,7 @@ describe('story-handoff — the review-first retry (Story #6099)', () => {
       'base-merge',
       'seat-static',
       'preflight',
+      'bank-lower-baselines',
       'credited-run',
       'seat',
       'post-capture',
@@ -5671,6 +5699,7 @@ describe('story-handoff — the preflight fast lane (Story #6099)', () => {
       'base-merge',
       'seat-static',
       'preflight',
+      'bank-lower-baselines',
       'credited-run',
       'seat',
       'post-capture',
@@ -5841,6 +5870,7 @@ describe('story-handoff — a re-run carries what a same-tree or baselines-only 
     for (const name of [
       'seat-static',
       'preflight',
+      'bank-lower-baselines',
       'credited-run',
       'seat',
       'post-capture',
@@ -6045,8 +6075,9 @@ describe('story-handoff — the Story body, verify[] and the app check', () => {
     const { envelope } = await h.run();
     assert.equal(envelope.status, 'ready');
     const names = stepNames(envelope);
-    assert.deepEqual(names.slice(2, 5), [
+    assert.deepEqual(names.slice(2, 6), [
       'preflight',
+      'bank-lower-baselines',
       'verify',
       'credited-run',
     ]);
@@ -6365,5 +6396,501 @@ describe('story-handoff — a light receipt is measured before anything runs', (
     });
     assert.match(stdout, /<!-- light-receipt -->/);
     assert.match(stdout, /cause light-scope\) with nextCommand/);
+  });
+});
+
+/**
+ * Real git, the real ratchet checks (knip's report alone is read from
+ * `knip.json`) and the real evidence store: what a banking commit does to the
+ * branch, and what close then finds.
+ */
+describe('story-handoff — lowered baselines are banked once, before the suite', () => {
+  const DEAD = 'baselines/dead-exports.json';
+  const PRODUCTION = 'baselines/dead-exports-production.json';
+  const CYCLOMATIC = 'baselines/cyclomatic.json';
+  const BUDGET = 'baselines/context-budget.json';
+  const SUBJECT = /^chore\(baselines\): baseline-refresh: bank /;
+
+  const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+  const branchy = (ifs) =>
+    `export function f(x) {\n${'  if (x) x += 1;\n'.repeat(ifs)}  return x;\n}\n`;
+  const deadRow = (symbol) => ({ file: 'src/a.js', symbol });
+  const BASE_DEAD = [deadRow('one'), deadRow('two')];
+  const doc = (bytes) => 'x'.repeat(bytes);
+
+  let template;
+  const baseFiles = () => ({
+    'AGENTS.md': doc(5000),
+    'knip.json': json({ dead: BASE_DEAD, production: BASE_DEAD }),
+    'src/a.js': branchy(19),
+    'src/b.js': branchy(14),
+    [DEAD]: json({ kernelVersion: '6', rows: BASE_DEAD }),
+    [PRODUCTION]: json({ mode: 'production', rows: BASE_DEAD }),
+    [CYCLOMATIC]: json({
+      ceiling: 12,
+      rows: [
+        { file: 'src/a.js', methodsAboveCeiling: 1, maxCyclomatic: 20 },
+        { file: 'src/b.js', methodsAboveCeiling: 1, maxCyclomatic: 15 },
+      ],
+    }),
+    [BUDGET]: json({
+      toleranceBytes: 100,
+      tiers: {
+        alwaysLoaded: {
+          totalBytes: 5000,
+          files: [{ path: 'AGENTS.md', bytes: 5000 }],
+        },
+      },
+    }),
+  });
+
+  /** The Story burns down one export, one breach and half the entry doc. */
+  const LOWERED = {
+    'AGENTS.md': doc(3000),
+    'knip.json': json({ dead: [deadRow('one')], production: BASE_DEAD }),
+    'src/a.js': branchy(15),
+    'src/b.js': branchy(2),
+  };
+
+  function storyRepo(files = LOWERED) {
+    template ??= makeGitTemplate({
+      prefix: 'handoff-bank-',
+      files: baseFiles(),
+    });
+    const repo = copyGitRepo(template, { prefix: 'handoff-bank-' });
+    const origin = makeTempDir('handoff-bank-origin-');
+    runGit(origin, 'init', '-q', '--bare');
+    runGit(repo, 'remote', 'add', 'origin', origin);
+    runGit(repo, 'push', '-q', 'origin', 'main');
+    runGit(repo, 'fetch', '-q', 'origin');
+    runGit(repo, 'checkout', '-q', '-b', `story-${STORY}`);
+    commitFiles(repo, files, 'feat: the change');
+    return repo;
+  }
+
+  function commitFiles(repo, files, subject) {
+    writeFiles(repo, files);
+    runGit(repo, 'add', '-A');
+    runGit(repo, 'commit', '-q', '-m', subject);
+  }
+
+  const bankConfig = (ratchets = {}, commands = {}) =>
+    configFor({
+      project: { baseBranch: 'main', paths: { tempRoot }, commands },
+      delivery: {
+        quality: {
+          ratchets,
+          gates: {
+            crap: { enabled: true, targetDirs: ['src'] },
+            mutation: { enabled: true },
+          },
+        },
+      },
+    });
+
+  const read = (repo, rel) =>
+    JSON.parse(readFileSync(path.join(repo, rel), 'utf8'));
+  const subjects = (repo) =>
+    runGit(repo, 'log', '--format=%s', 'origin/main..HEAD').split('\n');
+
+  const knipOf = (rows) => ({
+    ok: true,
+    envelope: {
+      issues: rows.map(({ file, symbol }) => ({
+        file,
+        exports: [{ name: symbol }],
+      })),
+    },
+  });
+
+  /** Run each child for real where it matters; count every spawn by its key. */
+  function realChildren(repo, config, { knip, gates = {} } = {}) {
+    const calls = [];
+    const capture = () => {
+      const out = { text: '' };
+      out.write = (s) => {
+        out.text += s;
+      };
+      return out;
+    };
+    const ratchet = async (cli, args, extra) => {
+      const stdout = capture();
+      const stderr = capture();
+      const status = await cli({
+        argv: args.slice(1),
+        cwd: repo,
+        stdout,
+        stderr,
+        ...extra,
+      });
+      return { status, stdout: stdout.text, stderr: stderr.text };
+    };
+    const readKnip = ({ production }) =>
+      knipOf(read(repo, 'knip.json')[production ? 'production' : 'dead']);
+    const evidence = async (args) => {
+      const stdout = capture();
+      const line = (m) => stdout.write(`${m}\n`);
+      const { wrapperArgs, runnerArgs } = splitOnDashDash(args.slice(1));
+      const params = { ...parseWrapperArgs(wrapperArgs), runnerArgs };
+      const status = gates[params.gate] ?? 0;
+      await runEvidenceGate(
+        { ...params, cwd: tempRoot },
+        {
+          logger: { info: line, warn: line, error: line, fatal: line },
+          spawnFn: () => ({ status }),
+          runSuiteFn: async () => status,
+          loadConfigFn: () => config,
+        },
+      );
+      process.exitCode = undefined;
+      return { status, stdout: stdout.text, stderr: '' };
+    };
+    const run = async (cmd, args) => {
+      const key = commandKey(cmd, args);
+      calls.push({ key, args, head: runGit(repo, 'rev-parse', 'HEAD') });
+      if (cmd === 'git') {
+        const res = gitSpawn(repo, ...args);
+        return { stdout: '', stderr: '', ...res };
+      }
+      if (key.startsWith('check-dead-exports.js')) {
+        return ratchet(runDeadExportsCheck, args, {
+          runKnipImpl: knip ?? readKnip,
+        });
+      }
+      if (key === 'check-cyclomatic.js') {
+        return ratchet(runCyclomaticCheck, args, {
+          resolveConfigImpl: () => config,
+        });
+      }
+      if (path.basename(args[0]) === 'evidence-gate.js') return evidence(args);
+      return { status: 0, stdout: 'seated: 0', stderr: '' };
+    };
+    run.calls = calls;
+    return run;
+  }
+
+  function bankHarness(repo, { ratchets, commands, ...children } = {}) {
+    const config = bankConfig(ratchets, commands);
+    const h = harness({
+      cwd: repo,
+      config,
+      scripts: { test: 'x' },
+      sync: { synced: true, kind: 'merge-commit', changedPaths: [] },
+    });
+    const run = realChildren(repo, config, children);
+    Object.assign(h.deps, {
+      git: gitSpawn,
+      runCommand: run,
+      scopeGate: applyChangedFileScope,
+      presentBaselines: ['mutation'],
+      pruneStaleCrap: async () => ({ pruned: 0 }),
+      getChangedFilesFn: undefined,
+    });
+    h.lines = [];
+    h.deps.progress = (tag, msg) => h.lines.push(`${tag} ${msg}`);
+    return { ...h, calls: run.calls, config };
+  }
+
+  /** A strict `commit-msg` hook the branch's own status never lists. */
+  function strictHook(repo, opts) {
+    installStrictCommitMsgHook(repo, opts);
+    writeFiles(repo, { '.git/info/exclude': '.githooks/\n' });
+  }
+
+  const countOf = (calls, key) => calls.filter((c) => c.key === key).length;
+  const RATCHETS = [
+    'check-dead-exports.js',
+    'check-dead-exports.js --production',
+    'check-cyclomatic.js',
+  ];
+  const bankStep = (envelope) =>
+    envelope.steps.find((s) => s.name === 'bank-lower-baselines');
+
+  /** Close's gate phase over the branch: the gates it had to run. */
+  async function closeGates(repo, config) {
+    const ranGates = [];
+    await runCloseValidationPhase({
+      cwd: tempRoot,
+      worktreePath: repo,
+      config,
+      baseBranch: 'main',
+      storyId: STORY,
+      progress: () => {},
+      buildDefaultGates: (opts) =>
+        buildDefaultGates({
+          ...opts,
+          packageScripts: { test: 'x' },
+          presentBaselines: ['mutation'],
+        }),
+      runCloseValidation: (args) =>
+        runCloseValidation({
+          ...args,
+          runner: async (_cmd, _args, { gateName }) => {
+            ranGates.push(gateName);
+            return { status: 0 };
+          },
+        }),
+    });
+    return ranGates;
+  }
+
+  const EVERY_GATE = [
+    'typecheck',
+    'lint',
+    'format',
+    'check-baselines-independent',
+    'test',
+  ];
+
+  test('AC-1/AC-2/AC-3: one commit lowers every baseline before the suite, and close re-runs, commits and pushes nothing', async () => {
+    const repo = storyRepo();
+    strictHook(repo);
+    const h = bankHarness(repo);
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready', JSON.stringify(envelope.steps));
+
+    assert.equal(subjects(repo).length, 2);
+    assert.match(subjects(repo)[0], SUBJECT);
+    assert.deepEqual(read(repo, DEAD), {
+      kernelVersion: '6',
+      rows: [deadRow('one')],
+    });
+    assert.deepEqual(read(repo, PRODUCTION).rows, BASE_DEAD);
+    assert.deepEqual(read(repo, CYCLOMATIC).rows, [
+      { file: 'src/a.js', methodsAboveCeiling: 1, maxCyclomatic: 16 },
+    ]);
+    assert.equal(read(repo, BUDGET).tiers.alwaysLoaded.totalBytes, 3000);
+    const body = runGit(repo, 'log', '-1', '--format=%b');
+    assert.match(body, /- src\/a\.js: two/);
+    assert.match(body, /- src\/a\.js: 1\/20 -> 1\/16/);
+    assert.match(body, /- src\/b\.js: removed/);
+    assert.match(body, /- alwaysLoaded: 5000 -> 3000 bytes/);
+
+    for (const key of RATCHETS) assert.equal(countOf(h.calls, key), 1, key);
+    const head = runGit(repo, 'rev-parse', 'HEAD');
+    const suite = h.calls.find((c) => c.key === 'evidence-gate.js');
+    assert.equal(suite.head, head, 'the suite ran on the banked tree');
+    assert.equal(envelope.headSha, head);
+
+    const reran = await closeGates(repo, h.config);
+    for (const gate of EVERY_GATE) {
+      assert.ok(!reran.includes(gate), `close re-ran ${gate}`);
+    }
+    const pushed = pushStoryBranch({
+      cwd: repo,
+      storyBranch: `story-${STORY}`,
+      progress: () => {},
+    });
+    assert.equal(pushed.outcome, 'skipped-already-at-head');
+    assert.equal(runGit(repo, 'rev-parse', 'HEAD'), head);
+    assert.equal(runGit(repo, 'status', '--porcelain'), '');
+  });
+
+  test('AC-1: a branch whose only formattable file is the banked one still leaves close no format to run', async () => {
+    const repo = storyRepo({ 'AGENTS.md': doc(3000) });
+    const h = bankHarness(repo);
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(countOf(h.calls, 'format'), 0);
+    assert.equal(subjects(repo).length, 2);
+    const reran = await closeGates(repo, h.config);
+    assert.deepEqual(
+      EVERY_GATE.filter((g) => reran.includes(g)),
+      [],
+    );
+  });
+
+  test('a re-run at the banked head spawns nothing and banks nothing', async () => {
+    const repo = storyRepo();
+    await bankHarness(repo).run();
+    const head = runGit(repo, 'rev-parse', 'HEAD');
+    const again = bankHarness(repo);
+    const { envelope } = await again.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(runGit(repo, 'rev-parse', 'HEAD'), head);
+    assert.deepEqual(
+      again.calls.map((c) => c.key),
+      [],
+    );
+    assert.equal(bankStep(envelope).skippedByCredit, true);
+  });
+
+  for (const [cover, ratchets] of [
+    ['lint', { coveredByLint: ['dead-exports', 'cyclomatic'] }],
+    ['CI', { coveredByCi: ['dead-exports', 'cyclomatic'] }],
+  ]) {
+    test(`AC-3: ratchets covered by ${cover} are computed once by the step and banked`, async () => {
+      const repo = storyRepo();
+      const h = bankHarness(repo, { ratchets });
+      const { envelope } = await h.run();
+      assert.equal(envelope.status, 'ready');
+      for (const key of RATCHETS) assert.equal(countOf(h.calls, key), 1, key);
+      assert.match(envelope.steps[2].detail, new RegExp(`covered by ${cover}`));
+      assert.deepEqual(read(repo, DEAD).rows, [deadRow('one')]);
+      assert.equal(read(repo, CYCLOMATIC).rows.length, 1);
+    });
+  }
+
+  /** The committed files, judged as a project's lint or CI job judges them. */
+  async function checksExit(repo, config) {
+    const quiet = { stdout: { write() {} }, stderr: { write() {} }, cwd: repo };
+    const { dead } = read(repo, 'knip.json');
+    return [
+      await runDeadExportsCheck({
+        ...quiet,
+        argv: [],
+        runKnipImpl: () => knipOf(dead),
+      }),
+      await runCyclomaticCheck({
+        ...quiet,
+        argv: [],
+        resolveConfigImpl: () => config,
+      }),
+      await runBudgetCheck({ ...quiet, argv: [], config }),
+    ];
+  }
+
+  test('AC-4: a later round that needs the rows again gets them back, up to the base', async () => {
+    const repo = storyRepo();
+    await bankHarness(repo).run();
+    const base = baseFiles();
+    // b.js is byte-for-byte the base's again, so no diff names it.
+    commitFiles(
+      repo,
+      {
+        'AGENTS.md': doc(5060),
+        'knip.json': base['knip.json'],
+        'src/a.js': branchy(17),
+        'src/b.js': base['src/b.js'],
+      },
+      'fix: the change needs them',
+    );
+    const h = bankHarness(repo);
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready', JSON.stringify(envelope.steps));
+    assert.deepEqual(read(repo, DEAD).rows, BASE_DEAD);
+    assert.deepEqual(read(repo, CYCLOMATIC).rows, [
+      { file: 'src/a.js', methodsAboveCeiling: 1, maxCyclomatic: 18 },
+      { file: 'src/b.js', methodsAboveCeiling: 1, maxCyclomatic: 15 },
+    ]);
+    assert.equal(read(repo, BUDGET).tiers.alwaysLoaded.totalBytes, 5000);
+    assert.deepEqual(await checksExit(repo, h.config), [0, 0, 0]);
+    for (const key of RATCHETS) assert.equal(countOf(h.calls, key), 1, key);
+    // Committed ahead of the checks: lint may run the same scripts.
+    const lint = h.calls.find((c) => c.key === 'lint');
+    assert.equal(lint.head, runGit(repo, 'rev-parse', 'HEAD'));
+    assert.match(subjects(repo)[0], /baseline-refresh: put back/);
+    const reran = await closeGates(repo, h.config);
+    assert.deepEqual(
+      EVERY_GATE.filter((g) => reran.includes(g)),
+      [],
+    );
+  });
+
+  test('AC-4: a later round that needs nothing back adds no commit but its own', async () => {
+    const repo = storyRepo();
+    await bankHarness(repo).run();
+    commitFiles(repo, { 'src/c.js': branchy(1) }, 'fix: something else');
+    const { envelope } = await bankHarness(repo).run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(subjects(repo)[0], 'fix: something else');
+    assert.ok(!stepNames(envelope).includes('restore-banked'));
+  });
+
+  test('AC-4: a row worse than the base, or one it never held, still fails', async () => {
+    const repo = storyRepo();
+    await bankHarness(repo).run();
+    commitFiles(
+      repo,
+      {
+        'knip.json': json({
+          dead: [...BASE_DEAD, deadRow('three')],
+          production: BASE_DEAD,
+        }),
+        'src/a.js': branchy(22),
+      },
+      'fix: worse',
+    );
+    const { envelope } = await bankHarness(repo).run();
+    assert.equal(envelope.status, 'fix-required');
+    assert.equal(envelope.failedStep, 'preflight');
+    const { detail } = stopStep(envelope);
+    assert.match(detail, /dead-exports ratchet finding: \+ src\/a\.js: three/);
+    assert.match(detail, /! src\/a\.js: worst function c=23 \(recorded 20\)/);
+    assert.deepEqual(read(repo, DEAD).rows, BASE_DEAD);
+  });
+
+  test('AC-5: a commit the hook refuses leaves the files, names the rule and hands off', async () => {
+    const repo = storyRepo();
+    strictHook(repo, { maxLine: 40 });
+    const head = runGit(repo, 'rev-parse', 'HEAD');
+    const h = bankHarness(repo);
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    assert.equal(bankStep(envelope).outcome, 'skipped');
+    assert.match(bankStep(envelope).detail, /hook refused it \[body-max-line/);
+    assert.ok(h.lines.some((l) => /⚠️ not committed.*body-max/.test(l)));
+    assert.equal(runGit(repo, 'rev-parse', 'HEAD'), head);
+    assert.equal(runGit(repo, 'status', '--porcelain'), '');
+    assert.deepEqual(read(repo, DEAD).rows, BASE_DEAD);
+  });
+
+  test('AC-5: a failed knip run and an unparseable file skip their own baseline by name', async () => {
+    const repo = storyRepo({ ...LOWERED, 'src/b.js': 'export function (' });
+    const h = bankHarness(repo, {
+      ratchets: { coveredByCi: ['dead-exports', 'dead-exports-production'] },
+      knip: ({ production }) =>
+        production
+          ? { ok: true, envelope: { odd: true } }
+          : { ok: false, error: 'spawn failed: no npx' },
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'ready');
+    const { detail } = bankStep(envelope);
+    assert.match(
+      detail,
+      /dead-exports\.json: knip failed: spawn failed: no npx/,
+    );
+    assert.match(detail, /dead-exports-production\.json: knip report unusable/);
+    assert.match(detail, /cyclomatic\.json: parse-errors/);
+    for (const rel of [DEAD, PRODUCTION, CYCLOMATIC]) {
+      assert.deepEqual(read(repo, rel), JSON.parse(baseFiles()[rel]), rel);
+    }
+    assert.equal(read(repo, BUDGET).tiers.alwaysLoaded.totalBytes, 3000);
+    assert.equal(runGit(repo, 'status', '--porcelain'), '');
+  });
+
+  test('AC-5: a baseline that does not parse is left alone', async () => {
+    const repo = storyRepo({ ...LOWERED, [BUDGET]: '{ torn' });
+    const { envelope } = await bankHarness(repo).run();
+    assert.equal(envelope.status, 'ready');
+    assert.match(bankStep(envelope).detail, /context-budget\.json: unreadable/);
+    assert.equal(readFileSync(path.join(repo, BUDGET), 'utf8'), '{ torn');
+  });
+
+  test('AC-6: an unformatted file is a finding naming the format command, and nobody rewrites it', async () => {
+    const repo = storyRepo();
+    const head = runGit(repo, 'rev-parse', 'HEAD');
+    const h = bankHarness(repo, {
+      commands: { formatWrite: 'npm run tidy' },
+      gates: { format: 1 },
+    });
+    const { envelope } = await h.run();
+    assert.equal(envelope.status, 'fix-required');
+    assert.match(
+      stopStep(envelope).detail,
+      /^format finding.* — fix and commit, then re-run\. Run `npm run tidy` to auto-fix/,
+    );
+    assert.equal(runGit(repo, 'rev-parse', 'HEAD'), head);
+    assert.equal(runGit(repo, 'status', '--porcelain'), '');
+  });
+
+  test('AC-7: with no handoff, close runs every gate and commits nothing', async () => {
+    const repo = storyRepo();
+    const head = runGit(repo, 'rev-parse', 'HEAD');
+    const reran = await closeGates(repo, bankConfig());
+    for (const gate of EVERY_GATE) assert.ok(reran.includes(gate), gate);
+    assert.equal(runGit(repo, 'rev-parse', 'HEAD'), head);
+    assert.equal(runGit(repo, 'status', '--porcelain'), '');
   });
 });

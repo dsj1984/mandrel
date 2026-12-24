@@ -50,11 +50,8 @@ function closeGates(ctx) {
   });
 }
 
-/**
- * Gates whose argv ignores the changed-file set, so a baselines-only seat
- * keeps their credit. Not `format`: its scoped argv names the changed files.
- */
-const CARRYABLE_GATES = new Set(['lint', 'typecheck']);
+/** Gates whose credit outlives a baselines-only commit the handoff makes. */
+const CARRYABLE_GATES = new Set(['typecheck', 'lint', 'format']);
 
 /**
  * With `postSeatChecks` declared, `lint` runs bare: its credit is held until
@@ -150,6 +147,7 @@ export function creditedPreflight(ctx) {
       deposit: { cmd: run.cmd, args: run.args },
       tolerateNoFilesProcessed: run.tolerateNoFilesProcessed,
       wholeTree: isWholeTreeLint(gate, run),
+      ...(gate.name === 'format' ? { hint: gate.hint } : {}),
     });
   }
   return checks;
@@ -160,11 +158,13 @@ export function creditedPreflight(ctx) {
  */
 export function recordPreflightCredit(ctx, check) {
   if (!CARRYABLE_GATES.has(check.key)) return;
-  ctx.state.preflightCredits[check.key] = {
-    head: ctx.head,
-    configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
-  };
+  ctx.state.preflightCredits[check.key] = creditOf(ctx, check);
 }
+
+const creditOf = (ctx, check) => ({
+  head: ctx.head,
+  configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
+});
 
 /** Re-key one credit onto the seated HEAD; best-effort, like close's rerun. */
 export function carryCredit(ctx, gateName, credit) {
@@ -190,12 +190,32 @@ export function carryCredit(ctx, gateName, credit) {
   }
 }
 
+/**
+ * `format`'s argv names the changed files, so a commit of baseline files gives
+ * close a new one to look up. A preflight that was clean with no format credit
+ * found no file to format, which is a pass too.
+ */
+function carryFormat(ctx, priorHead) {
+  const { preflightCredits: credits = {}, preflightHead } = ctx.state;
+  if ((credits.format?.head ?? preflightHead) !== priorHead) return;
+  try {
+    const check = creditedPreflight(ctx).find((c) => c.key === 'format');
+    if (!check) return;
+    const credit = { ...creditOf(ctx, check), head: priorHead };
+    credits.format = carryCredit(ctx, 'format', credit);
+  } catch (err) {
+    ctx.progress('seat', `⚠️ format credit not carried: ${err?.message ?? err}`);
+  }
+}
+
 /** @param {string[]} movedKinds baseline kinds the commit since rewrote. */
 export function carryPreflightCredits(ctx, priorHead, movedKinds) {
+  carryFormat(ctx, priorHead);
   const credits = ctx.state.preflightCredits ?? {};
   const readMoved = ({ kinds = [] }) =>
     kinds.some((kind) => movedKinds.includes(kind));
   for (const [gateName, credit] of Object.entries(credits)) {
+    if (gateName === 'format') continue;
     if (credit?.head === priorHead && !readMoved(credit)) {
       credits[gateName] = carryCredit(ctx, gateName, credit);
     }

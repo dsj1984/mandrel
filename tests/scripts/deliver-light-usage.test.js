@@ -8,7 +8,10 @@ import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { runGateMode } from '../../.agents/scripts/deliver-light.js';
+import {
+  createLightReceipt,
+  runGateMode,
+} from '../../.agents/scripts/deliver-light.js';
 import { TEST_TEMP_ROOT_ENV } from '../../.agents/scripts/lib/config/temp-paths.js';
 import { TERMINAL_BEGIN_MARKER } from '../../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -82,4 +85,50 @@ describe('deliver-light.js with a retired flag', () => {
       assert.equal(result.stdout, '');
     });
   }
+});
+
+describe('the envelope a proceeding gate prints', () => {
+  /** What `runGateMode` writes to stdout, through its own emitter. */
+  async function printed(t, values) {
+    const chunks = [];
+    t.mock.method(process.stdout, 'write', (chunk) => chunks.push(chunk));
+    try {
+      await runGateMode(
+        { prompt: 'fix a typo', refactors: 'src/x.js', ...values },
+        {
+          createProviderFn: () => ({}),
+          resolveConfigFn: () => ({}),
+          createReceiptFn: async () => ({ storyId: 7, url: 'u', title: 't' }),
+        },
+      );
+    } finally {
+      t.mock.restoreAll();
+    }
+    return chunks.find((chunk) => String(chunk).startsWith('{'));
+  }
+
+  test('is one JSON line, or indented under --pretty, with the same content', async (t) => {
+    const line = await printed(t, {});
+    const pretty = await printed(t, { pretty: true });
+    assert.equal(line.trimEnd().includes('\n'), false);
+    assert.ok(pretty.trimEnd().includes('\n'));
+    assert.deepEqual(JSON.parse(pretty), JSON.parse(line));
+    const envelope = JSON.parse(line);
+    assert.equal(envelope.action, 'proceed-light');
+    assert.equal(envelope.storyId, 7);
+    assert.match(envelope.nextCommands.init, /--story 7$/);
+  });
+
+  test('a creation that returns no id is an error, not a receipt', async () => {
+    for (const created of [[], [{ id: undefined }]]) {
+      await assert.rejects(
+        createLightReceipt({
+          provider: {},
+          prompt: 'fix a typo',
+          createFn: async () => ({ created }),
+        }),
+        /did not return a numeric id/,
+      );
+    }
+  });
 });

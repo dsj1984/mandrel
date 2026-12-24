@@ -856,10 +856,6 @@
       "symbol": "resolveOperator"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/story-close/format-autofix.js",
-      "symbol": "commitDirtyPaths"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/story-deliver-terminal.js",
       "symbol": "persistTerminalEnvelope"
     },

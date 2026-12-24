@@ -11,16 +11,10 @@ import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 /**
  * Standalone close-validation phase.
  *
- * Two contracts:
- *   1. The phase passes `standalone: true` (not `epicId: null`) into
- *      `runCloseValidation`, so the storyId-anchored evidence keyspace is
- *      consulted instead of the structurally-disabled Epic-keyed path.
- *   2. The phase runs `runScopedFormatAutofix` (with `baseBranch` as the diff
- *      anchor and the worktree as the commit target) BEFORE the gate chain.
- *
- * The upward baseline write-back runs alongside the
- * format self-heal, ahead of the gates, on the same branch pair and worktree —
- * and, like the self-heal, can never fail the close.
+ * The phase passes `standalone: true` (not `epicId: null`) into
+ * `runCloseValidation`, so the storyId-anchored evidence keyspace is consulted
+ * instead of the structurally-disabled Epic-keyed path. It runs the gates and
+ * nothing else: the branch is what the handoff left.
  */
 
 function noopProgress() {}
@@ -33,7 +27,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
       worktreePath: '/main/repo/.worktrees/story-4250',
       config: {},
       baseBranch: 'main',
-      storyBranch: 'story-4250',
       storyId: 4250,
       progress: noopProgress,
       runCloseValidation: (opts) => {
@@ -43,12 +36,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
       buildDefaultGates: () => [
         { name: 'lint', cmd: 'npm', args: ['run', 'lint'] },
       ],
-      runContextBudgetWriteback: () => ({
-        ran: false,
-        committed: false,
-        reason: 'stub',
-      }),
-      runScopedFormatAutofix: () => ({ ran: false, committed: false }),
     });
     assert.equal(observed.standalone, true);
     assert.equal(observed.storyId, 4250);
@@ -65,7 +52,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
         cwd: '/main/repo',
         config: {},
         baseBranch: 'main',
-        storyBranch: 'story-6019',
         storyId: 6019,
         baseSync,
         progress: noopProgress,
@@ -74,7 +60,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
           seen.push(args.baselineRef);
           return [];
         },
-        runPreGateSteps: async () => {},
       });
     }
     assert.deepEqual(seen, ['mb', undefined]);
@@ -88,13 +73,10 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
         worktreePath: '/main/repo/.worktrees/story-5955',
         config: {},
         baseBranch: 'main',
-        storyBranch: 'story-5955',
         storyId: 5955,
         progress: noopProgress,
         runCloseValidation: () => validation,
         buildDefaultGates: () => [capture],
-        runContextBudgetWriteback: () => ({ ran: false, committed: false }),
-        runScopedFormatAutofix: () => ({ ran: false, committed: false }),
       });
     const deferred = await phase({
       ok: true,
@@ -108,107 +90,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
     assert.equal(plain.coverageDeferred, null);
   });
 
-  it('runs scoped format-autofix before validation with baseBranch as the diff anchor', async () => {
-    const order = [];
-    const autofixArgs = [];
-    await runCloseValidationPhase({
-      cwd: '/main/repo',
-      worktreePath: '/main/repo/.worktrees/story-4250',
-      config: {},
-      baseBranch: 'main',
-      storyBranch: 'story-4250',
-      storyId: 4250,
-      progress: noopProgress,
-      runCloseValidation: () => {
-        order.push('validate');
-        return { ok: true, failed: [], skipped: [] };
-      },
-      buildDefaultGates: () => [],
-      runContextBudgetWriteback: () => ({
-        ran: false,
-        committed: false,
-        reason: 'stub',
-      }),
-      runScopedFormatAutofix: (args) => {
-        order.push('autofix');
-        autofixArgs.push(args);
-        return { ran: true, committed: false };
-      },
-    });
-    assert.deepEqual(
-      order,
-      ['autofix', 'validate'],
-      'format-autofix must run before the gate chain',
-    );
-    assert.equal(autofixArgs[0].baseBranch, 'main');
-    assert.equal(autofixArgs[0].storyBranch, 'story-4250');
-    assert.equal(
-      autofixArgs[0].worktreePath,
-      '/main/repo/.worktrees/story-4250',
-      'autofix must target the Story worktree',
-    );
-  });
-
-  it('skips scoped format-autofix when no storyBranch is supplied', async () => {
-    let autofixCalled = false;
-    await runCloseValidationPhase({
-      cwd: '/main/repo',
-      worktreePath: null,
-      config: {},
-      baseBranch: 'main',
-      storyBranch: undefined,
-      storyId: 4250,
-      progress: noopProgress,
-      runCloseValidation: () => ({ ok: true, failed: [], skipped: [] }),
-      buildDefaultGates: () => [],
-      runContextBudgetWriteback: () => ({
-        ran: false,
-        committed: false,
-        reason: 'stub',
-      }),
-      runScopedFormatAutofix: () => {
-        autofixCalled = true;
-        return { ran: false, committed: false };
-      },
-    });
-    assert.equal(
-      autofixCalled,
-      false,
-      'autofix must be skipped without a story branch',
-    );
-  });
-
-  it('swallows a format-autofix throw (best-effort self-heal) and still validates', async () => {
-    let validated = false;
-    await runCloseValidationPhase({
-      cwd: '/main/repo',
-      worktreePath: '/main/repo/.worktrees/story-4250',
-      config: {},
-      baseBranch: 'main',
-      storyBranch: 'story-4250',
-      storyId: 4250,
-      progress: noopProgress,
-      runCloseValidation: () => {
-        validated = true;
-        return { ok: true, failed: [], skipped: [] };
-      },
-      buildDefaultGates: () => [],
-      runContextBudgetWriteback: () => ({
-        ran: false,
-        committed: false,
-        reason: 'stub',
-      }),
-      runScopedFormatAutofix: () => {
-        throw new Error('git diff failed: missing ref');
-      },
-    });
-    assert.equal(
-      validated,
-      true,
-      'a format-autofix throw must not abort the close-validation phase',
-    );
-  });
-
   it('throws on a failed gate with the gate name and hint', async () => {
     await assert.rejects(
       () =>
@@ -217,7 +98,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
           worktreePath: '/main/repo/.worktrees/story-4250',
           config: {},
           baseBranch: 'main',
-          storyBranch: 'story-4250',
           storyId: 4250,
           progress: noopProgress,
           runCloseValidation: () => ({
@@ -232,12 +112,6 @@ describe('runCloseValidationPhase — standalone parity (Story #4250)', () => {
             skipped: [],
           }),
           buildDefaultGates: () => [],
-          runContextBudgetWriteback: () => ({
-            ran: false,
-            committed: false,
-            reason: 'stub',
-          }),
-          runScopedFormatAutofix: () => ({ ran: false, committed: false }),
         }),
       (err) =>
         err instanceof Error &&
@@ -280,7 +154,6 @@ describe('runCloseValidationPhase — revalidateAfterBaseSync (Story #6050)', ()
       worktreePath: '/main/repo/.worktrees/story-6050',
       config,
       baseBranch: 'main',
-      storyBranch: 'story-6050',
       storyId: 6050,
       baseSync,
       progress: noopProgress,
@@ -300,7 +173,6 @@ describe('runCloseValidationPhase — revalidateAfterBaseSync (Story #6050)', ()
             return { status: 0 };
           },
         }),
-      runPreGateSteps: async () => {},
     });
     return { out, spawned };
   }
@@ -368,7 +240,6 @@ describe('runCloseValidationPhase — revalidateAfterBaseSync (Story #6050)', ()
         skipped: [],
         deferred: [{ gate: typecheck, status: null, reason: 'base-sync-ci' }],
       }),
-      runPreGateSteps: async () => {},
     });
     assert.equal(out.gates.typecheck, 'deferred');
     assert.equal(out.coverageDeferred, null);
@@ -386,7 +257,6 @@ describe('runCloseValidationPhase — full-suite lock waits (Story #5377)', () =
       progress: noopProgress,
       runCloseValidation,
       buildDefaultGates: () => [{ name: 'coverage-capture' }],
-      runPreGateSteps: async () => {},
     });
 
   it('a defer exit with no expired wait is still a gate failure', async () => {
@@ -485,7 +355,6 @@ describe('runCloseValidationPhase — a baselines red names its kinds (Story #59
         };
       },
       buildDefaultGates: () => [{ name: gateName }],
-      runPreGateSteps: async () => {},
     });
   const FAIL_LINES = [
     '[check-baselines-independent]   - duplication: FAIL (breaches=0, regressions=1)',
@@ -532,7 +401,6 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
         return { ok: true, failed: [], skipped: [] };
       },
       buildDefaultGates: () => [{ name: 'coverage-capture' }],
-      runPreGateSteps: async () => {},
     });
     assert.equal(result.lockWait, null);
     assert.equal(result.suiteTimings, null);
@@ -561,7 +429,6 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
           };
         },
         buildDefaultGates: () => [{ name: 'coverage-capture' }],
-        runPreGateSteps: async () => {},
       }),
       (err) => err.closeGate === 'coverage-capture',
     );
@@ -603,7 +470,6 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
       buildDefaultGates: () => [
         { name: 'test', cmd: process.execPath, args: [scriptPath] },
       ],
-      runPreGateSteps: async () => {},
     });
     assert.ok(
       logged.some((l) => l.includes('gave up waiting')),
@@ -650,7 +516,6 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
           lockEventChannel: true,
         },
       ],
-      runPreGateSteps: async () => {},
     });
     assert.deepEqual(result.lockWait, { waitedSeconds: 7, expired: false });
   });
@@ -705,7 +570,6 @@ describe('runCloseValidationPhase — bounded gate output (Story #4736)', () => 
           project: { paths: { tempRoot: path.join(tmpDir, 'relocated-temp') } },
         },
         baseBranch: 'main',
-        storyBranch: 'story-4736',
         storyId: 4736,
         progress: () => {},
         runCloseValidation: ({ log }) => {
@@ -725,12 +589,6 @@ describe('runCloseValidationPhase — bounded gate output (Story #4736)', () => 
               };
         },
         buildDefaultGates: () => [],
-        runContextBudgetWriteback: () => ({
-          ran: false,
-          committed: false,
-          reason: 'stub',
-        }),
-        runScopedFormatAutofix: () => ({ ran: false, committed: false }),
       };
       if (ok) await runCloseValidationPhase(args);
       else await assert.rejects(() => runCloseValidationPhase(args));
@@ -778,102 +636,6 @@ describe('runCloseValidationPhase — bounded gate output (Story #4736)', () => 
     assert.ok(
       Buffer.byteLength(captured, 'utf8') > STDOUT_BOUND_BYTES,
       'the size bound is deliberately success-path-only — the diagnostic tail is not truncated to fit it',
-    );
-  });
-});
-
-describe('runCloseValidationPhase — a write-back ahead of the gates', () => {
-  it('runs the write-back before the gate chain, on the story worktree', async () => {
-    const order = [];
-    const seen = [];
-    await runCloseValidationPhase({
-      cwd: '/main/repo',
-      worktreePath: '/main/repo/.worktrees/story-5224',
-      config: { marker: 'resolved-config' },
-      baseBranch: 'main',
-      storyBranch: 'story-5224',
-      storyId: 5224,
-      progress: noopProgress,
-      runCloseValidation: () => {
-        order.push('validate');
-        return { ok: true, failed: [], skipped: [] };
-      },
-      buildDefaultGates: () => [],
-      runScopedFormatAutofix: () => {
-        order.push('autofix');
-        return { ran: false, committed: false };
-      },
-      runContextBudgetWriteback: (args) => {
-        order.push('writeback');
-        seen.push(args);
-        return {
-          ran: true,
-          committed: true,
-          sha: 'abc1234',
-          tiers: [],
-        };
-      },
-    });
-    assert.deepEqual(
-      order,
-      ['autofix', 'writeback', 'validate'],
-      'the write-back must land its commit before the gates score the tree',
-    );
-    assert.equal(seen[0].baseBranch, 'main');
-    assert.equal(seen[0].storyBranch, 'story-5224');
-    assert.equal(seen[0].worktreePath, '/main/repo/.worktrees/story-5224');
-    assert.equal(seen[0].config.marker, 'resolved-config');
-  });
-
-  it('swallows a write-back throw — check-baselines stays authoritative', async () => {
-    let validated = false;
-    await runCloseValidationPhase({
-      cwd: '/main/repo',
-      worktreePath: '/main/repo/.worktrees/story-5224',
-      config: {},
-      baseBranch: 'main',
-      storyBranch: 'story-5224',
-      storyId: 5224,
-      progress: noopProgress,
-      runCloseValidation: () => {
-        validated = true;
-        return { ok: true, failed: [], skipped: [] };
-      },
-      buildDefaultGates: () => [],
-      runScopedFormatAutofix: () => ({ ran: false, committed: false }),
-      runContextBudgetWriteback: () => {
-        throw new Error('scorer exploded');
-      },
-    });
-    assert.equal(
-      validated,
-      true,
-      'a write-back throw must not abort the close-validation phase',
-    );
-  });
-
-  it('skips the write-back when no storyBranch is supplied', async () => {
-    let called = false;
-    await runCloseValidationPhase({
-      cwd: '/main/repo',
-      worktreePath: null,
-      config: {},
-      baseBranch: 'main',
-      storyBranch: undefined,
-      storyId: 5224,
-      progress: noopProgress,
-      runCloseValidation: () => ({ ok: true, failed: [], skipped: [] }),
-      buildDefaultGates: () => [],
-      runScopedFormatAutofix: () => ({ ran: false, committed: false }),
-      runContextBudgetWriteback: () => {
-        called = true;
-        return { ran: false, committed: false };
-      },
-    });
-    assert.equal(
-      called,
-      false,
-      'without a story branch there is no branch to commit a refreshed row on',
     );
   });
 });

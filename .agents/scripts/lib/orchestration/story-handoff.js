@@ -3,7 +3,8 @@
  * deterministic sequence: Story body, light-scope and app checks → base merge → blocking
  * preflight (a fast lane; lint and format deposited as close's credit,
  * quality-preview, baselined ratchets; then the held review starts, or beside
- * them once the fast lane is clean under `earlyReview`) → the Story's scoped `verify[]` entries → the one credited run, which a halted
+ * them once the fast lane is clean under `earlyReview`) → lowered baselines
+ * banked → the Story's scoped `verify[]` entries → the one credited run, which a halted
  * review skips or aborts → baseline seating → close's post-capture CRAP and
  * baselines scoring → push + remote-ref check → review awaited. It runs exactly what deliver-digest § 5 and deliver-reference
  * define, with close's own gate identities, and settles one envelope:
@@ -44,6 +45,10 @@ import { requestedLanes } from './preflight-lanes.js';
 import { probeHeldReviewDiff } from './review-deposit.js';
 import { readReviewHistory } from './review-history.js';
 import { appCheckStop } from './story-handoff/app-check.js';
+import {
+  stepBankLowerBaselines,
+  stepRestoreBanked,
+} from './story-handoff/bank-lower-baselines.js';
 import { stepBaseMerge } from './story-handoff/base-merge.js';
 import { sameTreeSkip, settleSameTree } from './story-handoff/carry.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
@@ -86,7 +91,9 @@ function beforeRun(step) {
 /**
  * The run's step order. The base merges first, so every check scores the
  * tree that is pushed. The CRAP prune runs before preflight, so no check reads
- * a row of a method the change removed. On the evidence-gate path the
+ * a row of a method the change removed; rows an earlier round banked and the
+ * branch needs again go back there too. Lowered rows are banked while every
+ * suite credit is still to come. On the evidence-gate path the
  * `test` credit is keyed on the tree, so the seat goes first and cannot void
  * it; the capture stamp's digests leave `baselines/` out, so the CRAP and
  * coverage seat after the capture keeps the stamp fresh.
@@ -105,7 +112,9 @@ function stepOrder({ depositor, reviewFirst }) {
     stepBaseMerge,
     ...reviewFirstStep(reviewFirst),
     stepSeatStatic,
+    stepRestoreBanked,
     stepPreflight,
+    beforeRun(stepBankLowerBaselines),
     beforeRun(stepVerify),
     ...middle,
     stepPostCapture,
@@ -264,7 +273,11 @@ function stageSeams(deps) {
       retrySleep: deps.retrySleep ?? defaultSleep,
     },
     push: { retrySleep: deps.retrySleep ?? defaultSleep },
+    'restore-banked': gates,
+    'bank-lower-baselines': gates,
+    seat: gates,
     'seat-static': {
+      ...gates,
       pruneStaleCrap: deps.pruneStaleCrap ?? pruneStaleCrapRows,
     },
     preflight: {
