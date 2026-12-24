@@ -5919,6 +5919,7 @@
       "<anon logPersistEpilogue/adopted.map(s2)#0>": 1,
       "<anon logPersistEpilogue/created.filter(story)#0>": 1,
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
+      "<anon logPersistEpilogue/created.map(s2)#1>": 1,
       "<anon plannedNextActions/created.map(s)#0>": 1,
       "<anon plannedTitle/titled.map(ticket)#0>": 1,
       "<anon reapStalePlanDirs/result.purged.map(entry)#0>": 1,
@@ -6076,7 +6077,12 @@
       "withDeclaredFootprint": 5
     },
     ".agents/scripts/lib/orchestration/plan-persist/wave-serialisation.js": {
+      "<anon buildWaveTable/filter(dep)#0>": 1,
+      "<anon buildWaveTable/list.map(t)#0>": 1,
+      "<anon buildWaveTable/map(wave)#0>": 1,
+      "<anon buildWaveTable/sort(a,b)#0>": 1,
       "<anon predictWaveSerialisation/map(s)#0>": 1,
+      "buildWaveTable": 4,
       "predictWaveSerialisation": 7
     },
     ".agents/scripts/lib/orchestration/plan-reachability.js": {
@@ -8019,6 +8025,7 @@
       "assertNoUnknownDeps": 4,
       "assertStoryProvenanceShape": 2,
       "assertVerifyKeepsExitStatus": 2,
+      "attachReport": 1,
       "collectBacktickedPaths": 4,
       "collectChangesItem": 4,
       "collectMissingVerifyWarnings": 1,
@@ -9483,6 +9490,7 @@
       "parseTicketIds": 4,
       "planSessionTitle": 5,
       "resolveDefaultOutPath": 1,
+      "resolveEntryForm": 8,
       "seedFileSummary": 2,
       "slugifyPlanLabel": 1,
       "writeEnvelopeFile": 1.037037037037037,
