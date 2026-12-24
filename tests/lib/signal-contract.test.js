@@ -4,10 +4,8 @@
  *
  * These tests are the binding evidence for the "one envelope written by
  * every emitter, read by every consumer" contract. For each live writer we
- * assert the emitted record:
- *   1. validates against `.agents/schemas/signal-event.schema.json`, and
- *   2. round-trips through its live consumers (the retro routed extraction)
- *      producing correctly-keyed, non-empty output.
+ * assert the emitted record validates against
+ * `.agents/schemas/signal-event.schema.json`.
  *
  * The schema is compiled once with the same AJV settings the writer's
  * `signal-validator.js` uses, so the contract test and the write-time
@@ -25,7 +23,6 @@ import {
   appendSignal,
   forEachLine,
 } from '../../.agents/scripts/lib/observability/signals-writer.js';
-import { composeRoutedProposals } from '../../.agents/scripts/lib/orchestration/retro-proposals.js';
 import { hasCommonEnvelope } from '../../.agents/scripts/lib/signals/schema.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { createAjv } from '../../.agents/scripts/lib/util/ajv.js';
@@ -179,6 +176,10 @@ describe('signal contract — every live writer validates against the schema', (
     });
   }
 
+  it('a record on disk that carries the retired source tag still validates', () => {
+    assertValid({ ...diagnoseFriction, source: 'framework' }, 'tagged record');
+  });
+
   it('a retired acceptance-eval record from an older stream still validates', () => {
     const record = {
       kind: 'acceptance-eval',
@@ -194,38 +195,7 @@ describe('signal contract — every live writer validates against the schema', (
   });
 });
 
-describe('signal contract — round-trips through live consumers', () => {
-  it('friction records route through the retro extraction (top-level category + string source)', () => {
-    // gather-signals reads top-level `category` and the string `source`
-    // classifier tag; feed the extracted pairs to the composer.
-    const signals = [
-      { category: 'flaky-thing', source: 'framework' },
-      { category: 'flaky-thing', source: 'framework' },
-      { category: 'one-off', source: 'consumer' },
-    ];
-    const routed = composeRoutedProposals({
-      anchorId: 4406,
-      anchorKind: 'run',
-      frameworkRepo: 'dsj1984/mandrel',
-      consumerRepo: 'acme/app',
-      signals,
-      unresolvedBlockedEvents: [],
-    });
-    assert.equal(
-      routed.framework.length,
-      1,
-      'recurring framework friction routes',
-    );
-    assert.equal(
-      routed.discarded.length,
-      1,
-      'single-occurrence friction discarded',
-    );
-    assert.equal(Object.hasOwn(routed, 'memory'), false, 'memory pane is gone');
-  });
-});
-
-describe('signal contract — appendSignal classifier + provenance (item 3)', () => {
+describe('signal contract — appendSignal provenance (item 3)', () => {
   let workRoot;
   let cfg;
   beforeEach(() => {
@@ -234,7 +204,7 @@ describe('signal contract — appendSignal classifier + provenance (item 3)', ()
   });
   afterEach(() => rmSync(workRoot, { recursive: true, force: true }));
 
-  it('appended friction carries string source (classifier ran) and emitter provenance', async () => {
+  it('appended friction carries emitter provenance and no source tag', async () => {
     const ok = await appendSignal({
       epicId: 4406,
       storyId: 4413,
@@ -257,12 +227,7 @@ describe('signal contract — appendSignal classifier + provenance (item 3)', ()
     await forEachLine(4406, 4413, (r) => records.push(r), cfg);
     assert.equal(records.length, 1);
     const [rec] = records;
-    assert.ok(
-      rec.source === 'framework' || rec.source === 'consumer',
-      `source must be a string classifier tag, got ${JSON.stringify(rec.source)}`,
-    );
-    // The command names `.agents/scripts`, so it classifies as framework.
-    assert.equal(rec.source, 'framework');
+    assert.equal(Object.hasOwn(rec, 'source'), false);
     assert.equal(rec.emitter.tool, 'diagnose-friction.js');
   });
 });

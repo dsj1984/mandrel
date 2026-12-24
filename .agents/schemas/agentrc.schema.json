@@ -216,7 +216,7 @@
         },
         "followUpRepos": {
           "type": "object",
-          "description": "Repository slugs for the non-consumer follow-up ownership buckets, used when a CI gap, retro proposal, or audit finding belongs to someone other than the repo that surfaced it.",
+          "description": "Repository slugs for the non-consumer follow-up ownership buckets, used when a CI gap or audit finding belongs to someone other than the repo that surfaced it.",
           "properties": {
             "framework": {
               "type": "string",
@@ -325,20 +325,11 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "enum": [
-                  "state-transition",
-                  "story-merged",
-                  "story-closing",
-                  "operator-message"
-                ]
+                "enum": ["story-merged", "story-closing", "operator-message"]
               },
               "uniqueItems": true,
               "description": "Events mirrored onto the Story issue as a comment. Deliberately narrower than `webhookEvents`: only Story-scoped events whose message reads as narrative an operator wants durably on the ticket belong here.",
-              "default": [
-                "state-transition",
-                "story-merged",
-                "operator-message"
-              ]
+              "default": ["story-merged", "operator-message"]
             },
             "webhookEvents": {
               "type": "array",
@@ -348,20 +339,16 @@
                   "state-transition",
                   "story-merged",
                   "story-closing",
-                  "operator-message",
-                  "merge.unlanded",
-                  "merge.flip-failed"
+                  "operator-message"
                 ]
               },
               "uniqueItems": true,
-              "description": "Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on; `merge.unlanded` and `merge.flip-failed` are allowlistable but reach the run ledger rather than `notify()` today. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping.",
+              "description": "Events dispatched to the configured webhook. The vocabulary is the allowlist the webhook channel gates on. `state-transition` carries the alert for a Story entering `agent::blocked`. `story-closing` fires only when the operator must merge by hand; `story-merged` is the landing ping.",
               "default": [
                 "state-transition",
                 "story-merged",
                 "story-closing",
-                "operator-message",
-                "merge.unlanded",
-                "merge.flip-failed"
+                "operator-message"
               ]
             },
             "blockedCommand": {
@@ -1576,13 +1563,8 @@
         },
         "feedbackLoop": {
           "type": "object",
-          "description": "Opt-in toggles for anything posted to the tracker unasked: the retro auto-file graduator and the per-Story outcome record. Both default to OFF (Story #5341).",
+          "description": "Opt-in toggle for the per-Story outcome record, which posts to the tracker unasked and so defaults to OFF.",
           "properties": {
-            "retroProposals": {
-              "type": "boolean",
-              "description": "When true, the retro auto-files its actionable routed proposals as meta::<framework-gap|consumer-improvement> + friction::<category> issues via the graduator pre-parsed-findings seam, and the rendered retro sections list the filed issue numbers instead of paste-ready gh command stanzas. Defaults to false (Story #5341), which renders the command stanzas instead.",
-              "default": false
-            },
             "outcomeRecord": {
               "type": "boolean",
               "description": "When true, every close and confirm-merge attempt upserts one `story-outcome` structured comment on the Story issue: a JSON record of each attempt (status, cause, failed gates, mandrel version) plus a carried-forward summary, read back by story-outcomes-report.js. Defaults to false, which makes no extra GitHub call.",

@@ -1,12 +1,11 @@
 /**
  * Fetches open `meta::*` feedback issues for `/mandrel-plan` Phase 0, plus
- * the recurring `friction::<class>` counts that close the retro→planner
- * loop. Never throws; failures land in `errors[]`.
+ * the counts of recurring `friction::<class>` labels. Never throws; failures land in `errors[]`.
  */
 
 import { META_LABELS } from '../label-constants.js';
 import { CI_GAP_INTAKE_MARKER } from '../orchestration/ci-gap-intake.js';
-import { runChild } from './graduator-core.js';
+import { requestGh } from './intake-issues.js';
 
 const DEFAULT_LIMIT = 50;
 
@@ -53,29 +52,6 @@ function extractRecurringDefectClasses(issues) {
   }
   out.sort((a, b) => b.count - a.count || a.class.localeCompare(b.class));
   return out;
-}
-
-/**
- * @returns {Promise<{ code: number|null, stdout: string, stderr: string, spawnError: Error|null }>}
- */
-function runGh({ ghPath, args, spawnImpl }) {
-  return runChild({ cmd: ghPath, args, spawnImpl });
-}
-
-/**
- * @param {{ code: number|null, stderr: string, spawnError: Error|null }} result
- */
-function formatGhError(label, { code, stderr, spawnError }) {
-  if (spawnError) {
-    if (spawnError.code === 'ENOENT') {
-      return `gh CLI not found while fetching label "${label}": ${spawnError.message}`;
-    }
-    return `gh CLI spawn failed while fetching label "${label}": ${spawnError.message}`;
-  }
-  const trimmed = (stderr || '').trim();
-  return `gh exited with code ${code} while fetching label "${label}"${
-    trimmed ? `: ${trimmed}` : ''
-  }`;
 }
 
 /**
@@ -144,19 +120,18 @@ function restIssuesArgs({ owner, repo, label, limit }) {
 /**
  * @returns {Promise<{ issues: object[], error: string|null }>}
  */
-async function fetchByLabel({ owner, repo, label, ghPath, limit, spawnImpl }) {
+async function fetchByLabel({ owner, repo, label, limit, spawnImpl }) {
   const args = restIssuesArgs({ owner, repo, label, limit });
-  const result = await runGh({ ghPath, args, spawnImpl });
-
-  if (
-    result.spawnError ||
-    (typeof result.code === 'number' && result.code !== 0)
-  ) {
-    return { issues: [], error: formatGhError(label, result) };
+  const { output, error } = await requestGh(args, { spawnImpl });
+  if (error) {
+    return {
+      issues: [],
+      error: `gh failed while fetching label "${label}": ${error}`,
+    };
   }
 
   try {
-    const parsed = JSON.parse(result.stdout || '[]');
+    const parsed = JSON.parse(output.stdout || '[]');
     if (!Array.isArray(parsed)) {
       return {
         issues: [],
@@ -206,7 +181,6 @@ function dedupeInto(bucket, issues, seen) {
 export async function fetchPriorFeedback({
   owner,
   repo,
-  ghPath = 'gh',
   limit = DEFAULT_LIMIT,
   spawnImpl,
 } = {}) {
@@ -235,7 +209,6 @@ export async function fetchPriorFeedback({
       owner,
       repo,
       label: META_LABELS.FRAMEWORK_GAP,
-      ghPath,
       limit,
       spawnImpl,
     }),
@@ -243,7 +216,6 @@ export async function fetchPriorFeedback({
       owner,
       repo,
       label: META_LABELS.CONSUMER_IMPROVEMENT,
-      ghPath,
       limit,
       spawnImpl,
     }),
@@ -251,7 +223,6 @@ export async function fetchPriorFeedback({
       owner,
       repo,
       label: META_LABELS.PLATFORM_GAP,
-      ghPath,
       limit,
       spawnImpl,
     }),

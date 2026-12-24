@@ -39,18 +39,12 @@ export const MERGE_METHODS_DEFAULTS = Object.freeze({
 
 export const NOTIFICATIONS_DEFAULTS = Object.freeze({
   mentionOperator: false,
-  commentEvents: Object.freeze([
-    'state-transition',
-    'story-merged',
-    'operator-message',
-  ]),
+  commentEvents: Object.freeze(['story-merged', 'operator-message']),
   webhookEvents: Object.freeze([
     'state-transition',
     'story-merged',
     'story-closing',
     'operator-message',
-    'merge.unlanded',
-    'merge.flip-failed',
   ]),
 });
 

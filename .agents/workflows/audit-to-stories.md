@@ -326,9 +326,8 @@ Confirmation then filters that union by footer, dropping hits whose body
 mentions a sha in prose without the canonical marker. A finding reworded but
 unmoved still confirms, because the filers stamp a location-based
 `audit-semantic-keys` footer
-beside `audit-fingerprints`; so do
-[`retro-proposals-graduator`](../scripts/lib/feedback-loop/retro-proposals-graduator.js)
-filings, which a sweep therefore never re-files.
+beside `audit-fingerprints`. The friction issues Mandrel once filed on its own
+carry the same footers, so a sweep never re-files those either.
 
 Where the corpus is pre-fetched — either off the list endpoint or from
 `--issues-file` — the exact lookup is answered from that local index and the

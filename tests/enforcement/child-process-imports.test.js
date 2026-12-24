@@ -102,7 +102,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/bootstrap/project-bootstrap.js',
   '.agents/scripts/lib/bootstrap/prompt.js',
   '.agents/scripts/lib/close-validation/process.js',
-  '.agents/scripts/lib/feedback-loop/graduator-gh.js',
   '.agents/scripts/lib/format-generated-json.js',
   '.agents/scripts/lib/gh-exec.js',
   '.agents/scripts/lib/git-utils.js',
@@ -168,10 +167,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/lib/close-validation/process.js': {
     reason:
       'async gate runner: streams line-prefixed stdio as it arrives; spawn() is the injectable default seam and has no buffer to overflow',
-    sites: { 'spawn (seam)': 1 },
-  },
-  '.agents/scripts/lib/feedback-loop/graduator-gh.js': {
-    reason: 'streaming spawn() seam; no buffer to overflow',
     sites: { 'spawn (seam)': 1 },
   },
   '.agents/scripts/lib/format-generated-json.js': {
@@ -241,12 +236,12 @@ const RAW_CAPTURE_SITES = {
 };
 
 /**
- * Raw capture sites at the base of the last Story that migrated one (#5756;
- * main at ccbd466e5, before runGh moved onto child-exec), measured by the
+ * Raw capture sites at the base of the last Story that migrated one
+ * (5d7ecf589, before the feedback loop moved onto gh-exec), measured by the
  * same scanner. The pinned total must stay strictly below it, so the next
  * migrating Story lowers this to the total it starts from.
  */
-const BASE_RAW_CAPTURE_SITE_COUNT = 42;
+const BASE_RAW_CAPTURE_SITE_COUNT = 38;
 
 /**
  * A numeric `maxBuffer` option literal. `maxBuffer: someIdentifier` is fine:
@@ -582,7 +577,7 @@ describe('raw capture call sites across the shipped tree (Story #5739)', () => {
     }
   });
 
-  it('the pinned site count is strictly below the Story #5756 base', () => {
+  it('the pinned site count is strictly below the recorded base', () => {
     const pinnedTotal = Object.values(RAW_CAPTURE_SITES)
       .flatMap(({ sites }) => Object.values(sites))
       .reduce((sum, n) => sum + n, 0);

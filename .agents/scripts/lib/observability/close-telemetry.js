@@ -149,15 +149,6 @@ function tallyHandoff(tally, { details = {} }) {
   }
 }
 
-/** @param {ReturnType<typeof emptyHandoffTally>} into @param {ReturnType<typeof emptyHandoffTally>} from */
-function mergeHandoffTally(into, from) {
-  into.attempts += from.attempts;
-  into.ready += from.ready;
-  addCounts(into.byFailedStep, from.byFailedStep);
-  addCounts(into.byCause, from.byCause);
-  addCounts(into.stepMs, from.stepMs);
-}
-
 /**
  * One incident per provider that raised a critical finding, not per finding.
  *
@@ -217,22 +208,6 @@ function tallyStoryTelemetry(records) {
 }
 
 /**
- * @param {Array<ReturnType<typeof emptyTelemetryTally>>} tallies
- * @returns {ReturnType<typeof emptyTelemetryTally>}
- */
-function mergeTelemetryTallies(tallies) {
-  const total = emptyTelemetryTally();
-  for (const t of tallies ?? []) {
-    total.retries.total += t.retries.total;
-    addCounts(total.retries.byCause, t.retries.byCause);
-    addCounts(total.review.haltsByProvider, t.review.haltsByProvider);
-    addCounts(total.review.overridesByProvider, t.review.overridesByProvider);
-    mergeHandoffTally(total.handoff, t.handoff);
-  }
-  return total;
-}
-
-/**
  * A halt no override rejected, on a Story that then landed.
  *
  * @param {ReturnType<typeof emptyTelemetryTally>} tally
@@ -289,23 +264,6 @@ async function buildCloseTelemetry({
     workerTokens: Number.isInteger(workerTokens) ? workerTokens : null,
     workerModel,
   };
-}
-
-/**
- * Over the run's own Stories, not the friction recurrence window.
- *
- * @param {Array<string|number>} storyIds
- * @param {{ readFn?: typeof forEachLine }} [opts]
- * @returns {Promise<ReturnType<typeof emptyTelemetryTally> & { storyCount: number }>}
- */
-export async function gatherRunTelemetry(storyIds, config, { readFn } = {}) {
-  const tallies = [];
-  for (const raw of Array.isArray(storyIds) ? storyIds : []) {
-    const storyId = Number(raw);
-    if (!Number.isInteger(storyId) || storyId <= 0) continue;
-    tallies.push(await readStoryTally({ storyId, config, readFn }));
-  }
-  return { ...mergeTelemetryTallies(tallies), storyCount: tallies.length };
 }
 
 export function resolveWorkerTokens(raw) {

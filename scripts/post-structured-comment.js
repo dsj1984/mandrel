@@ -32,7 +32,7 @@ const HELP = `Usage: node scripts/post-structured-comment.js \\
 Flags:
   --ticket       GitHub issue number to comment on (required).
   --marker       Structured-comment type (e.g. progress, friction,
-                 retro, epic-run-state, wave-0-start) (required).
+                 notification) (required).
   --body-file    Path to a file containing the markdown body (required).
   --provider     Provider name (default: inferred from .agentrc.json github block).
   --help         Show this message.

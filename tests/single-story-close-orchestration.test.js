@@ -2576,7 +2576,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
             config: args.config,
           });
           return {
-            followUps: true,
             statusResync: true,
             worktreeReap: true,
             refCleanup: true,
@@ -2642,7 +2641,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
     assert.equal(result.leaseReleased, true);
   });
 
-  it('does not release on a merge.unlanded blocked terminal', async (t) => {
+  it('does not release on a blocked terminal of an unlanded merge', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
@@ -2786,7 +2785,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       terminal: 'landed',
       action: 'done',
       tail: {
-        followUps: true,
         statusResync: true,
         worktreeReap: true,
         refCleanup: true,
@@ -3041,7 +3039,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       terminal: 'landed',
       action: 'done',
       tail: {
-        followUps: true,
         statusResync: true,
         worktreeReap: true,
         refCleanup: true,
@@ -3162,7 +3159,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
       terminal: 'landed',
       action: 'done',
       tail: {
-        followUps: true,
         statusResync: true,
         worktreeReap: true,
         refCleanup: true,
@@ -3858,7 +3854,6 @@ describe('runSingleStoryClose — the REST transport (Story #5793)', () => {
     t.mock.module(POST_LAND_URL, {
       namedExports: {
         runPostLandTail: async () => ({
-          followUps: true,
           statusResync: true,
           worktreeReap: true,
           refCleanup: true,

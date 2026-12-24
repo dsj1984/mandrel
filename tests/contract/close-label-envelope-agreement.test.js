@@ -116,7 +116,6 @@ describe('close label ↔ envelope agreement', () => {
         budget: { elapsedSeconds: 1 },
         provider,
         progress: quiet,
-        emitMergeUnlandedFn: quiet,
         blockClassOverride: blockClass,
         reasonOverride: `${blockClass} reason`,
       });
@@ -134,7 +133,6 @@ describe('close label ↔ envelope agreement', () => {
       elapsedSeconds: 3,
       provider,
       progress: quiet,
-      emitMergeFlipFailedFn: quiet,
       prProbe: { state: 'MERGED' },
     });
     const envelope = waitTerminal(outcome);

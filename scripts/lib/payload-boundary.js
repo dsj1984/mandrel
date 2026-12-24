@@ -8,14 +8,6 @@ const PAYLOAD_DIR = '.agents';
 const SCRIPTS_DIR = '.agents/scripts';
 
 /**
- * A catalogue that lists every CLI basename by design. Naming a CLI there is
- * not a use of it, so it never counts as a consumer surface.
- */
-const CATALOGUE_FILES = new Set([
-  '.agents/scripts/lib/observability/source-classifier.js',
-]);
-
-/**
  * @type {ReadonlyArray<string>}
  */
 const CONSUMER_SURFACE_ROOTS = Object.freeze([
@@ -105,9 +97,7 @@ function collectConsumerSurfaces({ repoRoot, fsImpl = fs }) {
   const surfaces = [];
   for (const root of CONSUMER_SURFACE_ROOTS) {
     for (const rel of listFiles(repoRoot, root, fsImpl)) {
-      if (!TEXT_EXT.test(rel) || isTestPath(rel) || CATALOGUE_FILES.has(rel)) {
-        continue;
-      }
+      if (!TEXT_EXT.test(rel) || isTestPath(rel)) continue;
       const raw = fsImpl.readFileSync(path.join(repoRoot, rel), 'utf8');
       surfaces.push({
         path: rel,

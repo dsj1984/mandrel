@@ -31,9 +31,6 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
  */
 function quietSeams() {
   return {
-    emitCloseRecoveredFrictionFn: async () => true,
-    emitRecoveredFrictionMarkerFn: async () => true,
-    captureStoryFollowUpsFn: async () => ({ ok: true }),
     reassertStatusColumnFn: async () => ({ status: 'synced' }),
     gitSpawnFn: () => ({ status: 0 }),
     planFastForwardFn: () => ({
@@ -127,7 +124,6 @@ describe('runPostLandTail — lease release (Story #4860)', () => {
     assert.equal(tail.leaseRelease, false);
     assert.match(tail.details.leaseRelease, /assignees PATCH rejected/);
     // The merge already landed: every other step still ran and reported.
-    assert.equal(tail.followUps, true);
     assert.equal(tail.statusResync, true);
     assert.equal(tail.baseFastForward, true);
     assert.equal(tail.tempPurge, true);

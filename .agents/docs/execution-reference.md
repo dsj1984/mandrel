@@ -20,10 +20,9 @@ about **where** a friction record lands and **how** it is validated.
 - **Canonical record + schema validation**: `diagnose-friction.js` appends one
   `kind: friction` record, validated write-time against
   `signal-event.schema.json`, to the per-run/per-Story `signals.ndjson`
-  stream on local disk (under `temp/run-<id>/`). The retro roll-up reads that
-  stream back to aggregate
-  friction into routed proposals; nothing is posted to the GitHub ticket at
-  capture time.
+  stream on local disk (under `temp/run-<id>/`). Close telemetry, the hotspot
+  ranking in `audit-baselines.js` and `/mandrel-leverage` read that stream
+  back; nothing is posted to the GitHub ticket.
 - **Standalone context**: Outside a delivery run there is no `temp/run-<id>/`
   stream to anchor to, so the record lands on the **standalone signal stream**
   (`temp/standalone/stories/story-<sid>/signals.ndjson`) under the same

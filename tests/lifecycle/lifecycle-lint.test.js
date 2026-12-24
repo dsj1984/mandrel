@@ -5,69 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-import {
-  findMergeLockoutViolations,
-  findPromiseAllViolations,
-} from '../../scripts/check-lifecycle-lint.js';
-
-describe('lifecycle-lint/no-promise-all-lifecycle', () => {
-  let dir;
-  beforeEach(() => {
-    dir = makeTempDir('mandrel-lint-1-');
-  });
-  afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('flags Promise.all under the lifecycle dir', () => {
-    const file = path.join(dir, 'bad.js');
-    writeFileSync(
-      file,
-      `
-async function emit(event, payload) {
-  const listeners = [a, b, c];
-  await Promise.all(listeners.map((l) => l(event, payload)));
-}
-`,
-      'utf8',
-    );
-    const violations = findPromiseAllViolations(dir);
-    assert.equal(violations.length, 1);
-    assert.equal(violations[0].file, file);
-    assert.match(violations[0].hint, /append-only/);
-    assert.match(violations[0].hint, /sequential/);
-  });
-
-  it('does not flag files without Promise.all', () => {
-    writeFileSync(
-      path.join(dir, 'good.js'),
-      'async function emit() { for (const l of listeners) await l(); }\n',
-      'utf8',
-    );
-    const violations = findPromiseAllViolations(dir);
-    assert.deepEqual(violations, []);
-  });
-
-  it('respects lint-lifecycle-disable inline opt-out', () => {
-    writeFileSync(
-      path.join(dir, 'opted-out.js'),
-      'await Promise.all([]); // lint-lifecycle-disable -- justified bulk emit\n',
-      'utf8',
-    );
-    const violations = findPromiseAllViolations(dir);
-    assert.deepEqual(violations, []);
-  });
-
-  it('recurses into nested directories', () => {
-    const nested = path.join(dir, 'listeners', 'deep');
-    mkdirSync(nested, { recursive: true });
-    const file = path.join(nested, 'bad.js');
-    writeFileSync(file, 'Promise.all([])\n', 'utf8');
-    const violations = findPromiseAllViolations(dir);
-    assert.equal(violations.length, 1);
-    assert.equal(violations[0].file, file);
-  });
-});
+import { findMergeLockoutViolations } from '../../scripts/check-lifecycle-lint.js';
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -79,14 +17,13 @@ const SCRIPT_PATH = path.join(REPO_ROOT, 'scripts', 'check-lifecycle-lint.js');
 describe('lifecycle-lint/cli', () => {
   // A lint whose runner is unexercised can report clean because
   // it never assembled the rule set.
-  it('exits 0 against the live tree and names both surviving rules', () => {
+  it('exits 0 against the live tree and names the rule', () => {
     const result = spawnSync(process.execPath, [SCRIPT_PATH], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
     });
     assert.equal(result.status, 0, `stderr: ${result.stderr}`);
     assert.match(result.stdout, /\[lifecycle-lint\] clean/);
-    assert.match(result.stdout, /Promise\.all/);
     assert.match(result.stdout, /merge-lockout/);
   });
 
@@ -104,18 +41,11 @@ describe('lifecycle-lint/cli', () => {
     // in isolation; this one mutated shared state the other read.
     const root = makeTempDir('mandrel-lint-cli-');
     try {
-      const lifecycleDir = path.join(
-        root,
-        '.agents',
-        'scripts',
-        'lib',
-        'orchestration',
-        'lifecycle',
-      );
-      mkdirSync(lifecycleDir, { recursive: true });
+      const plantDir = path.join(root, '.agents', 'scripts', 'lib');
+      mkdirSync(plantDir, { recursive: true });
       writeFileSync(
-        path.join(lifecycleDir, 'zz-planted-violation.js'),
-        'export const x = Promise.all([]);\n',
+        path.join(plantDir, 'zz-planted-violation.js'),
+        "export const x = 'gh pr merge';\n",
         'utf8',
       );
 
@@ -125,7 +55,7 @@ describe('lifecycle-lint/cli', () => {
         { cwd: REPO_ROOT, encoding: 'utf8' },
       );
       assert.equal(result.status, 1, `stdout: ${result.stdout}`);
-      assert.match(result.stderr, /no-promise-all-lifecycle/);
+      assert.match(result.stderr, /\[merge-lockout\]/);
       assert.match(result.stderr, /zz-planted-violation\.js/);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -141,24 +71,15 @@ describe('lifecycle-lint/cli', () => {
       '.agents',
       'scripts',
       'lib',
-      'orchestration',
-      'lifecycle',
       'zz-planted-violation.js',
     );
     const root = makeTempDir('mandrel-lint-cli-untouched-');
     try {
-      const lifecycleDir = path.join(
-        root,
-        '.agents',
-        'scripts',
-        'lib',
-        'orchestration',
-        'lifecycle',
-      );
-      mkdirSync(lifecycleDir, { recursive: true });
+      const plantDir = path.join(root, '.agents', 'scripts', 'lib');
+      mkdirSync(plantDir, { recursive: true });
       writeFileSync(
-        path.join(lifecycleDir, 'zz-planted-violation.js'),
-        'export const x = Promise.all([]);\n',
+        path.join(plantDir, 'zz-planted-violation.js'),
+        "export const x = 'gh pr merge';\n",
         'utf8',
       );
 
@@ -250,7 +171,6 @@ describe('lifecycle-lint/edge cases', () => {
     // ENOENT is the
     // only swallowed error — any other readdir failure still propagates.
     const gone = path.join(dir, 'no-such-dir');
-    assert.deepEqual(findPromiseAllViolations(gone), []);
     assert.deepEqual(findMergeLockoutViolations(gone), []);
   });
 

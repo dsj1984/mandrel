@@ -56,10 +56,7 @@ export function _clearTestContextScratchCache() {
  *
  * @param {NodeJS.ProcessEnv} [env=process.env]
  */
-export function inNodeTestContext(
-  env = process.env,
-  execArgv = process.execArgv,
-) {
+function inNodeTestContext(env = process.env, execArgv = process.execArgv) {
   return (
     Boolean(env?.NODE_TEST_CONTEXT) ||
     (Array.isArray(execArgv) && execArgv.includes('--test'))
@@ -238,34 +235,19 @@ export function storyTempDir(eid, sid, config) {
   const checkedEid = storyEpicId(eid);
   const parent =
     checkedEid === null
-      ? path.join(anchorTempRoot(tempRootFrom(config)), STANDALONE_DIRNAME)
+      ? path.join(anchorTempRoot(tempRootFrom(config)), 'standalone')
       : runTempDir(checkedEid, config);
-  return path.join(parent, STORIES_DIRNAME, `story-${storyId(sid)}`);
+  return path.join(parent, 'stories', `story-${storyId(sid)}`);
 }
-
-/** Exported so stream discovery names the same file the writer does. */
-export const SIGNALS_BASENAME = 'signals.ndjson';
 
 export function signalsFile(eid, sid, config) {
-  return path.join(storyTempDir(eid, sid, config), SIGNALS_BASENAME);
+  return path.join(storyTempDir(eid, sid, config), 'signals.ndjson');
 }
 
-export const STANDALONE_DIRNAME = 'standalone';
-
-export const STORIES_DIRNAME = 'stories';
-
-/**
- * For the discovery walk only; everything else uses a named helper.
- */
+/** For a file with no named helper of its own. */
 export function resolvedTempRoot(config) {
   return anchorTempRoot(tempRootFrom(config));
 }
-
-/**
- * Story-scope ledger; `eid === null` routes to the standalone subtree.
- */
-export const storyLedgerPath = (eid, sid, config) =>
-  storyArtifactPath(eid, sid, 'lifecycle.ndjson', config);
 
 /**
  * Escape hatch for a non-canonical run-level artifact.
@@ -277,12 +259,6 @@ export function runArtifactPath(eid, name, config) {
 function storyArtifactPath(eid, sid, name, config) {
   return path.join(storyTempDir(eid, sid, config), artifactName(name));
 }
-
-/**
- * Append-only lifecycle ledger; one record per merge-terminal outcome.
- */
-export const runLedgerPath = (eid, config) =>
-  runArtifactPath(eid, 'lifecycle.ndjson', config);
 
 export const storyManifestPath = (eid, sid, config) =>
   storyArtifactPath(eid, sid, 'manifest.md', config);

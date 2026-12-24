@@ -24,12 +24,10 @@ code. Each is a rule, not a history note.
   `config`, …) as plain destructured parameters, and tests pass stubs directly.
   See [`rules/git-conventions.md` § Contract Cutovers](../.agents/rules/git-conventions.md)
   for why the old stratum was removed wholesale rather than shimmed.
-- **`phase-timings` has no producer.** `phase-timings` is still a registered
-  structured-comment kind in `lib/orchestration/ticketing/reads.js`, but nothing
-  writes it — and Story #5008 deleted the `lib/util/phase-timer.js` recorder
-  that never had a production importer. A registered kind is not a produced one
-  — do not build a consumer, a dashboard, or a perf argument on it without
-  shipping the writer first.
+- **No phase timing is recorded.** Story #5008 deleted the
+  `lib/util/phase-timer.js` recorder, which never had a production importer, and
+  no comment type carries timings. Ship the writer before you build a consumer,
+  a dashboard, or a perf argument on one.
 - **Compact paths need a common case.** A predicate-plus-short-body
   short-circuit is worth it only when (a) the short path genuinely produces less
   work, not less signal, and (b) the short path is the common case. If the short
@@ -403,18 +401,17 @@ the callers.
 | `friction`                  | single-story init/close phases                                         | Blockers / HITL telemetry on the Story issue.                           |
 | `verification-results`      | `lib/orchestration/code-review.js`                                     | Unified code-review / lens findings (often on the PR).                  |
 | `notification`              | `single-story-close` code-review phase                                 | Story-issue cross-link to PR-side verification results.                 |
-| `follow-ups`                | `story-follow-ups.js` / confirm-merge + `run-epilogue.js`              | Routed follow-up proposals after land / plan-run rollup.                |
 
 **When to reach for this pattern:** orchestrator state that must
 survive restarts, be human-readable on the issue, and be
 machine-parseable by downstream tooling (`stories-wave-tick` sequencing,
-close-validation, follow-up capture). Prefer a local file only when the
+close-validation). Prefer a local file only when the
 state is ephemeral and recoverable (e.g. `temp/run-<id>/manifest.md` is a
 view, not an SSOT).
 
 **When NOT to use it:** high-frequency state updates (sub-second or
 sub-minute) — every edit is a write request against the rate limit. For those
-cases, append to the lifecycle / signals NDJSON ledger and upsert a
+cases, append to the signals NDJSON stream and upsert a
 summary at Story close instead.
 
 ---
@@ -606,16 +603,15 @@ being captured.
 newline-terminated JSON record per friction event to
 `temp/run-<eid>/stories/story-<sid>/signals.ndjson`. Records are best-effort
 (any fs failure is logged via `Logger.warn` and swallowed — observability
-must not halt the runner) and are picked up out-of-band by the analyzer
-(Epic #1030).
+must not halt the runner) and are read back later by close telemetry, the
+hotspot ranking and `/mandrel-leverage`.
 
 1. **Shape.** `signal-validator.js` validates every record against
    [`signal-event.schema.json`](../.agents/schemas/signal-event.schema.json)
    before appending; a failure is **dropped** with a `Logger.warn`, never
    thrown. Only `kind` and `ts` are required (`additionalProperties: true`),
    but three keys are easy to get wrong: the timestamp key is `ts` (no
-   `timestamp` alias), provenance is `emitter: { tool, command }` (`source`
-   carries only the `framework`/`consumer` tag `tagSignalSource` injects), and
+   `timestamp` alias), provenance is `emitter: { tool, command }`, and
    `details` MUST be an object. `diagnose-friction.js` writes the canonical
    record: `{ kind: 'friction', eventId, ts, epicId, storyId,
    category, emitter: { tool, command }, details: { errorPreview, ... } }`.
@@ -634,7 +630,7 @@ must not halt the runner) and are picked up out-of-band by the analyzer
 ### When to use
 
 Any silent `catch` + `logger.warn` site whose failure is operator-
-actionable or signal-worthy. The analyzer dedupes / aggregates
+actionable or signal-worthy. The readers count
 downstream, so callers do not need their own cooldown logic.
 
 ---

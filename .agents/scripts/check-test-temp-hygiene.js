@@ -2,7 +2,7 @@
 
 /**
  * Test-temp hygiene guard: fails when the suite pollutes the repo `temp/`
- * telemetry streams (which every retro reads) or leaves a `mandrel-suite-*`
+ * telemetry streams (which the friction readers count) or leaves a `mandrel-suite-*`
  * root behind in the OS temp root. Pre-existing suite roots are recorded at
  * snapshot time so a concurrent suite in another checkout cannot fail this
  * one. `--lint-globs` is off by default because this script ships in the
@@ -286,7 +286,7 @@ export function assertNoReservedIdStreams({
   );
   for (const rel of found) log(`  + fixture ${rel}`);
   log(
-    `[test-temp-hygiene] ids ${RESERVED_TEST_ID_BAND} are reserved for fixtures, so a test wrote to the live ledger — the retro graduator reads these streams and files tickets off them. Inject an absolute per-test tempRoot on the offending spawn, then remove the stream(s) with --clean --ids <id> --yes.`,
+    `[test-temp-hygiene] ids ${RESERVED_TEST_ID_BAND} are reserved for fixtures, so a test wrote to the live ledger — close telemetry, the hotspot ranking and /mandrel-leverage read these streams as real evidence. Inject an absolute per-test tempRoot on the offending spawn, then remove the stream(s) with --clean --ids <id> --yes.`,
   );
   return 1;
 }
@@ -472,7 +472,7 @@ runAsCli(
       invocation:
         'node .agents/scripts/check-test-temp-hygiene.js [--snapshot | --assert | --clean] [--baseline <path>] [--lint-globs <globs>] [--ids <ids>] [--root <dir>]',
       summary:
-        'Regression guard for test-fixture pollution of the temp trees: the repo temp/ telemetry streams every retro reads, and the OS temp root the suite scratch dirs nest under.',
+        'Regression guard for test-fixture pollution of the temp trees: the repo temp/ telemetry streams the friction readers count, and the OS temp root the suite scratch dirs nest under.',
       flags: [
         [
           '--snapshot',

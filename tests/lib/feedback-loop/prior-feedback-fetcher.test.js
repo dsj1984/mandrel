@@ -291,7 +291,7 @@ describe('fetchPriorFeedback', () => {
     assert.equal(result.consumerImprovements.length, 0);
     assert.equal(result.errors.length, 1);
     assert.match(result.errors[0], /meta::framework-gap/);
-    assert.match(result.errors[0], /exited with code 1/);
+    assert.match(result.errors[0], /HTTP 404/);
   });
 
   it('captures missing gh binary (ENOENT) in errors[] without throwing', async () => {
@@ -312,7 +312,7 @@ describe('fetchPriorFeedback', () => {
     // One error per label invocation.
     assert.equal(result.errors.length, 3);
     for (const msg of result.errors) {
-      assert.match(msg, /gh CLI not found/);
+      assert.match(msg, /gh CLI is not installed/);
     }
   });
 

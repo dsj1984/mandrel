@@ -6,8 +6,6 @@
 
 import { AGENT_LABELS } from '../../label-constants.js';
 
-const WAVE_MARKER_RE = /^wave-([0-9]{1,3})-(start|end)$/;
-
 export const STATE_LABELS = {
   READY: AGENT_LABELS.READY,
   EXECUTING: AGENT_LABELS.EXECUTING,
@@ -22,10 +20,9 @@ export const STATE_LABELS = {
 export const ALL_STATES = Object.values(STATE_LABELS);
 
 /**
- * Structured-comment types accepted by the post/upsert paths; parametric
- * `wave-N-start|end` types match {@link WAVE_TYPE_PATTERN}. A kind nothing
- * emits any more is dead wiring and is removed. Some kinds stay registered
- * only so historical comments remain readable.
+ * Structured-comment types accepted by the post/upsert paths. The list checks
+ * writes only, so a type leaves it with its last writer and the comments of
+ * that type already on a ticket stay readable.
  */
 export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'progress',
@@ -33,26 +30,6 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'notification',
   // Single findings contract for code review and lens findings.
   'verification-results',
-  'retro',
-  'retro-partial',
-  'follow-ups',
-  'epic-run-state',
-  'epic-run-progress',
-  'epic-plan-state',
-  'phase-timings',
-  'clarity-gate-update',
-  // Advisory: path references missing at the base branch.
-  'spec-freshness',
-  'epic-handoff',
-  'delivery-preflight',
-  'recurring-failure-class',
-  'wave-stall',
-  // Records claimant + claim time; the guard fails closed, so a stranded
-  // claim is cleared with `--steal`, not by TTL.
-  'plan-lease',
-  // Discriminated by a `graduator="<name>"` attr so graduators don't clobber
-  // each other.
-  'cross-repo-deferred',
   // The only comment persist posts on each Story; the marker makes a
   // re-persist upsert in place.
   'story-plan-state',
@@ -72,39 +49,21 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
  */
 export const LOG_COMMENT_TYPE = 'friction';
 
-export const WAVE_TYPE_PATTERN = WAVE_MARKER_RE;
-
-/**
- * Pool-mode claim marker, upserted per story-id; the label set, not the
- * comment, is the race-detection signal.
- */
-const CLAIM_TYPE_PATTERN = /^claim-([0-9]{1,9})$/;
-
-/** Generic `lifecycle-*` prefix so listeners can mint markers freely. */
-const LIFECYCLE_TYPE_PATTERN = /^lifecycle-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 export function isValidStructuredCommentType(type) {
-  if (typeof type !== 'string' || type.length === 0) return false;
-  return (
-    STRUCTURED_COMMENT_TYPES.includes(type) ||
-    WAVE_TYPE_PATTERN.test(type) ||
-    CLAIM_TYPE_PATTERN.test(type) ||
-    LIFECYCLE_TYPE_PATTERN.test(type)
-  );
+  return STRUCTURED_COMMENT_TYPES.includes(type);
 }
 
 export function assertValidStructuredCommentType(type) {
   if (isValidStructuredCommentType(type)) return;
   throw new Error(
     `Invalid structured-comment type: ${JSON.stringify(type)}. ` +
-      `Accepted: ${STRUCTURED_COMMENT_TYPES.join(', ')} or patterns ${WAVE_TYPE_PATTERN}, ${CLAIM_TYPE_PATTERN}, ${LIFECYCLE_TYPE_PATTERN}.`,
+      `Accepted: ${STRUCTURED_COMMENT_TYPES.join(', ')}.`,
   );
 }
 
 /**
  * HTML marker identifying a structured comment. `attrs` discriminates
- * several snapshots of one type (e.g. one per wave) so an upsert doesn't
- * overwrite a sibling.
+ * several snapshots of one type, so an upsert doesn't overwrite a sibling.
  *
  * @param {Record<string, string|number>} [attrs]
  */

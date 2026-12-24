@@ -377,7 +377,7 @@ function readCloseArmEvidence({ storyId, config, readCloseEnvelopeFn }) {
 
 /**
  * `--wait` runs the SAME phase as close so the cumulative budget give-up
- * (the only path to `merge.unlanded` / `agent::blocked`) is reachable from a
+ * (the only path to `agent::blocked`) is reachable from a
  * resume. The budget is anchored at the latest auto-merge arm or head
  * commit, which a resume does not move, so resuming does not restart the
  * clock. This background command has no foreground slot to free, so with no

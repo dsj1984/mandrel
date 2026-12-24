@@ -137,6 +137,6 @@ never omitted, so a missing gate never reads as passing.
 
 Unclear state / a re-run refusal → `deliver-recover.js --story <id>` (boot
 runs it on stalled Stories).
-Lease, sweep, worktree scope; sequencing, epilogue → [`deliver-story-reference.md`](deliver-story-reference.md) and
+Lease, sweep, worktree scope; sequencing → [`deliver-story-reference.md`](deliver-story-reference.md) and
 [`deliver-reference.md`](deliver-reference.md). After the PR opens, loop to
 `landed`: [`deliver-story.md` § Drive to merge](deliver-story.md#drive-to-merge).

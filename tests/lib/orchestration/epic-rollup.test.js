@@ -268,8 +268,7 @@ describe('rollUpEpicForStory — a closed child carries no agent state (Story #5
     // The reported shape: a Story hit `agent::blocked`, was re-planned, and
     // `plan-persist` closed it as superseded with the label still attached.
     // Every child then landed, the body checklist ticked through — and the
-    // epilogue reported `{ closed: [], pending: [epicId] }` on every run,
-    // indistinguishable from a child still in flight.
+    // Epic stayed pending, indistinguishable from a child still in flight.
     const provider = fakeProvider({
       epics: [container(90, [1, 2, 3])],
       children: [

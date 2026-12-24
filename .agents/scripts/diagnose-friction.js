@@ -189,7 +189,6 @@ function buildFrictionSignal({
     epicId: epicId ?? null,
     storyId: storyId ?? null,
     category,
-    // `classifySignalSource` scans `emitter.command` first to attribute source.
     emitter: {
       tool: 'diagnose-friction.js',
       command: commandStr,

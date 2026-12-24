@@ -1335,9 +1335,8 @@ describe('a blocked backstop recycles the receipt Story (Story #4856)', () => {
     // resolves the real `.agentrc` and its refusal telemetry
     // (`emitRuntimeFriction` → `appendSignal`) resolves the real tempRoot:
     // without an injected root the fixture Story's friction lands in the
-    // operator's live ledger at `temp/standalone/stories/story-999999/`, the
-    // retro graduator counts it toward the recurrence threshold, and it files
-    // a ticket citing `#999999` as a contributing Story (issue #4870).
+    // operator's live ledger at `temp/standalone/stories/story-999999/`, where
+    // every friction reader counts it as real.
     // Injecting an absolute per-test root makes the isolation a property of
     // this spawn rather than of whatever the child infers about its context.
     const scratchRoot = makeTempDir('light-backstop-signals-');
@@ -2164,49 +2163,6 @@ describe('the backstop verdict stays pure (Story #5238)', () => {
       /commit on `story-<id>`, then re-run the backstop/i,
       'deliver-light.md must name the commit-first fix',
     );
-  });
-});
-
-/**
- * GitHub's hard cap on a label NAME. Declared here rather than imported: the
- * graduator's `FRICTION_LABEL_PREFIX` is module-private, and exporting a
- * constant only a test consumes is what `check-dead-exports.js --production`
- * reds on. `tests/lib/label-constants.test.js` declares the description-length
- * cap the same way.
- */
-const FRICTION_LABEL_MAX_LENGTH = 50;
-
-describe('every refusal class survives the label mint', () => {
-  test('no derived friction:: label exceeds the GitHub name cap', () => {
-    // A refusal that cannot be labelled is a refusal that never gets filed:
-    // `ensureIssueLabels` mints `friction::<category>` from live telemetry at
-    // file time, so an over-long name fails the `gh issue create` and the
-    // whole feedback loop records nothing for that class. The
-    // longest name today is exactly at the cap, which is why this is a test
-    // and not a comment.
-    const overLong = [];
-    for (const refusalClass of Object.values(LIGHT_REFUSAL_CLASSES)) {
-      const label = `friction::${lightScopeRejectedCategory(refusalClass)}`;
-      if (label.length > FRICTION_LABEL_MAX_LENGTH) {
-        overLong.push(`${label} (${label.length})`);
-      }
-    }
-
-    assert.deepEqual(
-      overLong,
-      [],
-      `a friction:: label over ${FRICTION_LABEL_MAX_LENGTH} characters cannot be minted, so the refusal is never filed — shorten the refusal class`,
-    );
-  });
-
-  test('the unclassified refusal is labellable too', () => {
-    const label = `friction::${lightScopeRejectedCategory(null)}`;
-
-    assert.equal(
-      label,
-      `friction::${RUNTIME_FRICTION_CATEGORIES.LIGHT_SCOPE_REJECTED}`,
-    );
-    assert.ok(label.length <= FRICTION_LABEL_MAX_LENGTH);
   });
 });
 

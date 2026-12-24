@@ -641,17 +641,9 @@ describe(
       );
     });
 
-    it('leaves source classification to the existing command scan', () => {
-      // naming the signal must not force `source: framework`. The scan in
-      // source-classifier.js stays authoritative, so a consumer command killed
-      // by its own host stays consumer-actionable.
+    it('writes no source tag', () => {
       runSelfKill('SIGKILL');
-      const signal = readSignal();
-      assert.equal(
-        signal.source,
-        'consumer',
-        'a consumer command killed by a signal stays classified consumer',
-      );
+      assert.equal(Object.hasOwn(readSignal(), 'source'), false);
     });
   },
 );

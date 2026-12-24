@@ -35,9 +35,6 @@ function runTail(overrides = {}) {
     cwd: tmpDir,
     provider: {},
     config,
-    emitCloseRecoveredFrictionFn: async () => true,
-    emitRecoveredFrictionMarkerFn: async () => true,
-    captureStoryFollowUpsFn: async () => ({ ok: true }),
     reassertStatusColumnFn: async () => ({ status: 'synced' }),
     gitSpawnFn: () => ({ status: 0 }),
     planFastForwardFn: () => ({
@@ -109,7 +106,6 @@ it('a ledger write failure degrades only its own step', async () => {
   assert.equal(tail.reviewDispositions, false);
   assert.match(tail.details.reviewDispositions, /EACCES/);
   for (const key of [
-    'followUps',
     'statusResync',
     'worktreeReap',
     'refCleanup',
