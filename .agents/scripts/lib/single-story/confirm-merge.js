@@ -11,6 +11,7 @@
 import { notify as defaultNotify } from '../../notify.js';
 import { publishLanded } from '../coordination/lifecycle.js';
 import { gh as defaultGh } from '../gh-exec.js';
+import { findPrimaryLimit } from '../gh-rate-limit.js';
 import { Logger } from '../Logger.js';
 import { isPrMerged } from '../orchestration/merge-poll.js';
 import {
@@ -51,7 +52,8 @@ export async function readPrMergeState({ prNumber, gh = defaultGh }) {
  *   done-flip attempts; injectable so tests do not sleep.
  * @param {object} [args.injectedCoordination] `landed` publish overrides.
  * @returns {Promise<object>} `done` | `noop` (already-done) | `pending`
- *   (pr-open / pr-not-merged) | `flip-failed`.
+ *   (pr-open / pr-not-merged) | `flip-failed`, carrying as `limit` the
+ *   used-up rate limit that refused the write, if one did.
  */
 export async function confirmStoryMerged({
   provider,
@@ -76,11 +78,7 @@ export async function confirmStoryMerged({
   // the flip must still happen (transitionTicketState is idempotent on a
   // closed issue).
   if (story.labels?.includes(STATE_LABELS.DONE)) {
-    progress?.(
-      'CONFIRM',
-      `⏭  Story #${storyId} already agent::done — nothing to confirm.`,
-    );
-    return { storyId, action: 'noop', reason: 'already-done', merged: true };
+    return alreadyDoneResult({ storyId, progress });
   }
 
   const { state, mergedAt } =
@@ -93,14 +91,14 @@ export async function confirmStoryMerged({
   if (held) return held;
 
   // Best-effort: a flaky API must not crash confirmation; re-runs are idempotent.
-  const flipped = await flipDoneWithRetry({
+  const flipError = await flipDoneWithRetry({
     provider,
     storyId,
     story,
     progress,
     sleepFn,
   });
-  if (flipped) {
+  if (!flipError) {
     await fireStoryMergedNotify({
       notifyFn: injectedNotify ?? defaultNotify,
       storyId,
@@ -121,11 +119,22 @@ export async function confirmStoryMerged({
     notifyFn: injectedNotify,
     ...injectedCoordination,
   });
-  return {
-    storyId,
-    action: flipped ? 'done' : 'flip-failed',
-    merged: true,
-  };
+  return flipResult(storyId, flipError);
+}
+
+function alreadyDoneResult({ storyId, progress }) {
+  progress?.(
+    'CONFIRM',
+    `⏭  Story #${storyId} already agent::done — nothing to confirm.`,
+  );
+  return { storyId, action: 'noop', reason: 'already-done', merged: true };
+}
+
+function flipResult(storyId, flipError) {
+  if (!flipError) return { storyId, action: 'done', merged: true };
+  const limit = findPrimaryLimit(flipError);
+  const failed = { storyId, action: 'flip-failed', merged: true };
+  return limit ? { ...failed, reason: limit.message, limit } : failed;
 }
 
 /** Best-effort, like the notify beside it: a failure is logged and swallowed. */
@@ -154,7 +163,10 @@ function pendingResult({ storyId, prNumber, state, progress }) {
   return { storyId, action: 'pending', reason, merged: false };
 }
 
-/** Only a write that fails every bounded attempt reports the flip failed. */
+/**
+ * The last error once every bounded attempt has failed, else `null`. A
+ * used-up rate limit ends the attempts at once: no backoff outlasts it.
+ */
 async function flipDoneWithRetry({
   provider,
   storyId,
@@ -162,13 +174,16 @@ async function flipDoneWithRetry({
   progress,
   sleepFn,
 }) {
+  let error = null;
   for (const delayMs of [0, ...DONE_FLIP_RETRY_DELAYS_MS]) {
     if (delayMs > 0) await sleepFn(delayMs);
-    if (await flipDone(provider, storyId, story, progress)) return true;
+    error = await flipDone(provider, storyId, story, progress);
+    if (!error || findPrimaryLimit(error)) return error;
   }
-  return false;
+  return error;
 }
 
+/** @returns {Promise<Error|null>} what failed, or `null` once flipped. */
 async function flipDone(provider, storyId, story, progress) {
   try {
     await transitionTicketState(provider, storyId, STATE_LABELS.DONE, {
@@ -178,12 +193,12 @@ async function flipDone(provider, storyId, story, progress) {
       'LABELS',
       `🏷️  Story #${storyId} → agent::done (merge confirmed)`,
     );
-    return true;
+    return null;
   } catch (err) {
     Logger.error(
       `[single-story-confirm-merge] ⚠️ Failed to flip Story #${storyId} to agent::done: ${err?.message ?? err}`,
     );
-    return false;
+    return err instanceof Error ? err : new Error(String(err));
   }
 }
 

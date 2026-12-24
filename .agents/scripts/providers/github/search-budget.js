@@ -4,6 +4,7 @@
  * it before every call so all callers share one budget.
  */
 
+import { headerResetMsOf } from '../../lib/gh-rate-limit.js';
 import { defaultSleep } from '../../lib/util/sleep.js';
 
 /** GitHub's authenticated Search cap; cooldown applies when no reset is readable. */
@@ -78,14 +79,12 @@ export function createSearchBudget({
 export const searchBudget = createSearchBudget();
 
 /**
- * The `x-ratelimit-reset` header (epoch seconds) `gh` echoes onto stderr.
+ * When a refused search may be retried: the error's own reset, or the
+ * `x-ratelimit-reset` header `gh` echoes onto stderr.
  *
  * @param {unknown} err
  * @returns {number|undefined} reset time in epoch milliseconds, or undefined.
  */
 export function parseRateLimitResetMs(err) {
-  const haystack = [err?.stderr, err?.message].filter(Boolean).join('\n');
-  const match = haystack.match(/x-ratelimit-reset:\s*(\d{10})/i);
-  if (!match) return undefined;
-  return Number.parseInt(match[1], 10) * 1000;
+  return headerResetMsOf(err) ?? undefined;
 }

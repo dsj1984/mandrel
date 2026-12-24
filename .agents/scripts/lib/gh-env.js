@@ -21,6 +21,20 @@ function readCommittedAgentrc(fsImpl, root) {
   }
 }
 
+/** The committed `.agentrc.json` at `root` with the local overlay applied. */
+export function readEffectiveAgentrc({
+  root = resolveAgentrcRoot(),
+  fsImpl = fs,
+  exec,
+} = {}) {
+  return applyLocalOverlay({
+    fsImpl,
+    projectRoot: root,
+    committed: readCommittedAgentrc(fsImpl, root),
+    exec,
+  });
+}
+
 /**
  * Export `GH_CONFIG_DIR` from `github.cliConfigDir` before any `gh` spawn. A
  * relative dir resolves against the main checkout, where the gitignored
@@ -31,12 +45,7 @@ export function ensureGhEnv(deps = {}) {
   const memoize = env === process.env && fsImpl === fs && !exec;
   const root = resolveAgentrcRoot({ cwd, env, exec });
   if (memoize && _ensuredByRoot.has(root)) return _ensuredByRoot.get(root);
-  const { effective } = applyLocalOverlay({
-    fsImpl,
-    projectRoot: root,
-    committed: readCommittedAgentrc(fsImpl, root),
-    exec,
-  });
+  const { effective } = readEffectiveAgentrc({ root, fsImpl, exec });
   const dir = applyGhConfigDir(effective?.github, storeRoot(root, exec), {
     env,
     fsImpl,

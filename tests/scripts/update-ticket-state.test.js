@@ -7,6 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
@@ -257,5 +258,67 @@ describe('update-ticket-state CLI entry', () => {
 
     assert.notEqual(run.status, 0);
     assert.match(run.stderr, /Usage: node update-ticket-state\.js/);
+  });
+
+  it('a used-up GitHub limit prints one line naming the reset, no stack, and exits 79', {
+    skip: process.platform === 'win32' && 'a POSIX fake gh',
+  }, () => {
+    const cwd = makeTempDir('ticket-state-limit-');
+    const calls = path.join(cwd, 'calls.log');
+    const resetSeconds = Math.floor(Date.now() / 1000) + 1800;
+    const limits = JSON.stringify({
+      resources: { core: { remaining: 0, reset: resetSeconds } },
+    });
+    fs.writeFileSync(
+      path.join(cwd, '.agentrc.json'),
+      JSON.stringify({
+        project: {
+          baseBranch: 'main',
+          paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+        },
+        github: { owner: 'o', repo: 'r', operatorHandle: '@o' },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(cwd, 'gh'),
+      `#!/bin/sh
+echo "$*" >> '${calls}'
+case "$*" in
+  *rate_limit*) echo '${limits}' ;;
+  *) echo 'gh: API rate limit exceeded for user ID 1. (HTTP 403)' >&2; exit 1 ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+
+    const run = spawnSync(
+      process.execPath,
+      [SCRIPT, '--ticket', '42', '--remove-label', 'x'],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          PATH: `${cwd}${path.delimiter}${process.env.PATH}`,
+          AP_AGENTRC_CWD: cwd,
+          MANDREL_TEST_TEMP_ROOT: cwd,
+          GH_TOKEN: 'fake',
+        },
+      },
+    );
+
+    assert.equal(run.status, 79, run.stderr);
+    const lines = run.stderr.trim().split('\n');
+    assert.equal(lines.length, 1, run.stderr);
+    assert.match(
+      lines[0],
+      /^\[update-ticket-state\] Fatal error: GitHub API rate limit exceeded \(core\): it resets at \d/,
+    );
+    const sent = fs.readFileSync(calls, 'utf8').trim().split('\n');
+    assert.equal(
+      sent.filter((line) => !line.includes('rate_limit')).length,
+      1,
+      sent.join('\n'),
+    );
   });
 });

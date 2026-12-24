@@ -22,6 +22,13 @@ import { resolveMergeWaitConfig } from '../.agents/scripts/lib/orchestration/sin
 import { NEXT_COMMANDS } from '../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { runConfirmMerge } from '../.agents/scripts/single-story-confirm-merge.js';
+import {
+  HOUR_MS,
+  makeClock as makeLimitClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+} from './helpers/limited-gh.js';
 
 function fakeConfig() {
   return {
@@ -666,4 +673,103 @@ describe('single-story-confirm-merge --wait — the resume bound', () => {
       assert.equal(limits.maxWaitSeconds, 90);
     });
   }
+});
+
+describe('single-story-confirm-merge — a used-up rate limit before the PR is known', () => {
+  const RESET_MS = NOW_MS + HOUR_MS / 2;
+
+  function setUp(overrides) {
+    const clock = makeLimitClock();
+    const github = makeLimitedSpawn({
+      now: clock.now,
+      usedUp: { graphql: RESET_MS },
+      answer: () =>
+        JSON.stringify([{ number: 77, url: 'https://github.com/o/r/pull/77' }]),
+    });
+    const { gh } = makeProcess({ github, clock });
+    const phases = [];
+    const run = runConfirmMerge({
+      storyId: 555,
+      cwd: '/repo',
+      injectedProvider: makeProvider(OPEN_STORY),
+      injectedConfig: fakeConfig(),
+      injectedGh: gh,
+      injectedNotify: async () => {},
+      waitClock: {
+        nowMsFn: clock.now,
+        sleepFn: clock.sleep,
+        randomFn: () => 0,
+      },
+      readCloseEnvelopeFn: () => ({
+        envelope: {
+          storyId: 555,
+          pr: { number: 77, autoMergeEnabled: true, autoMergeReason: null },
+        },
+      }),
+      runConfirmMergePhaseFn: async (args) => {
+        phases.push(args);
+        return { terminal: 'pending', reason: 'bound', prProbe: null };
+      },
+      ...overrides,
+    });
+    return { run, clock, github, phases };
+  }
+
+  it('--wait sleeps through it, then waits on the PR it finds', async () => {
+    const { run, clock, phases } = setUp({ wait: true });
+    await run;
+    assert.equal(clock.nowMs, RESET_MS);
+    assert.equal(phases[0].prNumber, 77);
+    assert.equal(phases[0].boundIsBudget, true);
+  });
+
+  it('an explicit bound past the reset is spent by the sleep', async () => {
+    const { run, phases } = setUp({ wait: true, maxWaitSeconds: 2000 });
+    await run;
+    assert.equal(phases[0].maxWaitSeconds, 200);
+    assert.equal(phases[0].boundIsBudget, false);
+  });
+
+  for (const [mode, overrides, next] of [
+    ['a bound before the reset', { wait: true, maxWaitSeconds: 60 }, /--wait$/],
+    ['a single probe', {}, /--story 555$/],
+  ]) {
+    it(`${mode} ends pending, naming the reset and keeping the arm evidence`, async () => {
+      const { run, clock, phases } = setUp(overrides);
+      const { terminal } = await run;
+      assert.equal(terminal.status, 'pending');
+      assert.match(terminal.pendingReason, /it resets at/);
+      assert.match(terminal.nextCommand, next);
+      assert.equal(terminal.pr.autoMergeEnabled, true);
+      assert.deepEqual(clock.sleeps, []);
+      assert.deepEqual(phases, []);
+    });
+  }
+
+  it('a merged PR whose done flip met the limit names the reset on its pending envelope', async () => {
+    const { terminal, result } = await runConfirmMerge({
+      storyId: 555,
+      cwd: '/repo',
+      pr: 77,
+      injectedProvider: {
+        ...makeProvider(OPEN_STORY),
+        updateTicket: async () => {
+          throw Object.assign(
+            new Error('GitHub API rate limit exceeded (core): it resets at X'),
+            { kind: 'primary' },
+          );
+        },
+      },
+      injectedConfig: fakeConfig(),
+      injectedGh: makeGh(),
+      injectedNotify: async () => {},
+      injectedReadPrMergeState: async () => ({
+        state: 'MERGED',
+        mergedAt: '2026-12-24T00:00:00Z',
+      }),
+    });
+    assert.equal(terminal.status, 'pending');
+    assert.match(terminal.pendingReason, /it resets at X/);
+    assert.equal('limit' in result, false);
+  });
 });

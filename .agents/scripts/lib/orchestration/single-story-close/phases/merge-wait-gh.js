@@ -4,6 +4,7 @@
  */
 
 import { createGh } from '../../../gh-exec.js';
+import { findPrimaryLimit } from '../../../gh-rate-limit.js';
 import { applyBehindUpdate } from '../../behind-recovery.js';
 import { checkVerdict, classifyRollupEntry } from '../../check-state.js';
 import { readHeadCommittedAt } from '../../head-commit-time.js';
@@ -90,6 +91,7 @@ async function readMergeQueueMembership({
     gh,
     timeoutMs: ghTimeoutMs,
   });
+  if (queue?.limit) throw queue.limit;
   return typeof queue?.inQueue === 'boolean'
     ? {
         inMergeQueue: queue.inQueue,
@@ -130,7 +132,8 @@ function deriveCheckStates(statusCheckRollup) {
 
 /**
  * One probe per poll iteration. A failed or timed-out read degrades to
- * `{ checksStatus: 'pending', error }` so a flaky read is never a verdict.
+ * `{ checksStatus: 'pending', error }` so a flaky read is never a verdict;
+ * `limit` is set when a used-up rate limit refused it.
  */
 export async function readPrWaitProbe({
   prNumber,
@@ -194,15 +197,20 @@ export async function readPrWaitProbe({
       autoMergeArmed: readAutoMergeArmed(view),
     };
   } catch (err) {
-    return {
-      state: null,
-      mergedAt: null,
-      createdAt: null,
-      checksStatus: 'pending',
-      redHeadRuns: [],
-      error: `PR probe failed: ${err?.message ?? err}`,
-    };
+    return failedProbe(err);
   }
+}
+
+function failedProbe(err) {
+  return {
+    state: null,
+    mergedAt: null,
+    createdAt: null,
+    checksStatus: 'pending',
+    redHeadRuns: [],
+    error: `PR probe failed: ${err?.message ?? err}`,
+    limit: findPrimaryLimit(err),
+  };
 }
 
 /**

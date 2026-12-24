@@ -5,6 +5,7 @@
  * `registerCascadeRunner`, keeping the import graph acyclic.
  */
 
+import { rateLimitKind, retryAfterMsOf } from '../../gh-rate-limit.js';
 import { Logger } from '../../Logger.js';
 import { defaultSleep } from '../../util/sleep.js';
 import { ALL_STATES, STATE_LABELS } from './reads.js';
@@ -69,22 +70,18 @@ export function __resetParentCascadeLocks() {
 }
 
 /**
- * Rate limit, 5xx, or transport failure — worth a backoff retry.
+ * Secondary rate limit, 5xx, or transport failure — worth a backoff retry. A
+ * used-up primary limit is not: it clears only at its reset.
  */
 function isTransientCascadeError(err) {
   if (!err || typeof err !== 'object') return false;
+  const limit = rateLimitKind(err);
+  if (limit) return limit === 'secondary';
   if (err.name === 'GhRateLimitError') return true;
   const status = typeof err.status === 'number' ? err.status : null;
   if (status === 429) return true;
   if (status !== null && status >= 500) return true;
   const haystack = `${err.message ?? ''}\n${err.stderr ?? ''}`.toLowerCase();
-  if (
-    /secondary rate limit|api rate limit exceeded|rate limit exceeded/.test(
-      haystack,
-    )
-  )
-    return true;
-  if (/abuse detection/.test(haystack)) return true;
   if (/econnreset|etimedout|enotfound|eai_again|abort_err/.test(haystack))
     return true;
   if (/timed out|timeout|aborted|fetch failed|network/.test(haystack))
@@ -129,7 +126,7 @@ async function retryTransient(fn, opts = {}) {
     } catch (err) {
       if (!isTransientCascadeError(err)) throw err;
       if (attempt >= delays.length) throw err;
-      const delay = delays[attempt];
+      const delay = Math.max(delays[attempt], retryAfterMsOf(err));
       if (typeof opts.onRetry === 'function') {
         try {
           opts.onRetry(err, attempt + 1, delay);

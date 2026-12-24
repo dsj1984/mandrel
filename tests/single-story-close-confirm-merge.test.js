@@ -73,6 +73,12 @@ import {
   readPrMergeState,
 } from '../.agents/scripts/lib/single-story/confirm-merge.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import {
+  makeClock as makeLimitClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+} from './helpers/limited-gh.js';
 
 /**
  * Fake ticketing provider mirroring the minimal surface the sibling suites
@@ -4254,5 +4260,258 @@ describe('merge wait — merge-on-green over REST (Story #5793)', () => {
     });
     validateTerminalEnvelope(terminal);
     assert.equal(terminal.blocked.blockClass, 'merge-queue-rest-unsupported');
+  });
+});
+
+describe('merge wait — a used-up GitHub rate limit', () => {
+  const MIN = 60_000;
+  const RESET_MS = NOW_MS + 50 * MIN;
+  const limitError = (retryAtMs = RESET_MS) =>
+    Object.assign(
+      new Error(
+        'GitHub API rate limit exceeded (graphql): it resets at 24 Dec 2026, 14:32:10 UTC',
+      ),
+      { kind: 'primary', retryAtMs, resetAtMs: retryAtMs },
+    );
+  const limited = () => ({ checksStatus: 'pending', limit: limitError() });
+  const config = { delivery: { mergeWatch: { maxBudgetSeconds: 1800 } } };
+
+  /** The phase on a clock its own sleeps advance, over scripted probes. */
+  function setUp({ probes, ...overrides }) {
+    const clock = makeLimitClock();
+    const lines = [];
+    const queue = [...probes];
+    const provider = makeFakeProvider();
+    const run = runConfirmMergePhase(
+      phaseArgs({
+        provider,
+        config,
+        nowMsFn: clock.now,
+        sleepFn: clock.sleep,
+        randomFn: () => 0.5,
+        progress: (_tag, msg) => lines.push({ atMs: clock.nowMs, msg }),
+        readPrWaitProbeFn: async () =>
+          queue.length > 1 ? queue.shift() : queue[0],
+        ...overrides,
+      }),
+    );
+    return { run, clock, lines, provider };
+  }
+
+  it('a background wait sleeps to the reset, stays audible, and spends no budget on it', async () => {
+    const createdAt = new Date(NOW_MS - 10 * MIN).toISOString();
+    const pending = openProbe({ createdAt, checksStatus: 'still-running' });
+    const { run, clock, lines } = setUp({
+      probes: [
+        limited(),
+        pending,
+        pending,
+        openProbe({ state: 'MERGED', createdAt }),
+      ],
+      maxWaitSeconds: 1800,
+      boundIsBudget: true,
+    });
+    const outcome = await run;
+
+    assert.equal(outcome.terminal, 'landed');
+    const polledAt = lines.find(
+      (l) => /cumulative/.test(l.msg) && l.atMs > NOW_MS,
+    );
+    assert.ok(polledAt.atMs >= RESET_MS, 'no poll before the reset');
+    assert.ok(polledAt.atMs <= RESET_MS + MIN, 'returns within the spread');
+    const paused = [NOW_MS, ...lines.map((l) => l.atMs), clock.nowMs];
+    for (let i = 1; i < paused.length; i += 1) {
+      assert.ok(paused[i] - paused[i - 1] <= 5 * MIN, 'silent over 5 minutes');
+    }
+    assert.ok(lines.some((l) => /Paused, .*it resets at/.test(l.msg)));
+  });
+
+  it('without the pause subtracted, the same wait would have blocked on budget', async () => {
+    const createdAt = new Date(NOW_MS - 10 * MIN).toISOString();
+    const pending = openProbe({ createdAt, checksStatus: 'still-running' });
+    const { run, provider } = setUp({
+      probes: [limited(), pending],
+      maxWaitSeconds: 1800,
+      boundIsBudget: true,
+    });
+    const outcome = await run;
+    assert.equal(outcome.terminal, 'blocked', 'the unpaused budget still ends');
+    assert.ok(outcome.elapsedSeconds <= 1800 + 60, outcome.elapsedSeconds);
+    assert.equal(provider._story().labels.includes('agent::blocked'), false);
+  });
+
+  it('a bound that ends before the reset returns pending, naming it, and changes no label', async () => {
+    const { run, clock, provider } = setUp({
+      probes: [limited()],
+      maxWaitSeconds: 300,
+    });
+    const waitOutcome = await run;
+    assert.equal(waitOutcome.terminal, 'pending');
+    assert.deepEqual(clock.sleeps, [], 'sleeping could not outlast the bound');
+    assert.deepEqual(provider._updates(), []);
+    assert.deepEqual(provider._comments(), []);
+
+    const terminal = terminalFromWaitOutcome({
+      waitOutcome,
+      storyId: 4428,
+      prNumber: 99,
+      autoMergeEnabled: true,
+    });
+    assert.equal(terminal.status, 'pending');
+    assert.match(terminal.pendingReason, /it resets at 24 Dec 2026, 14:32:10/);
+    assert.match(
+      terminal.nextCommand,
+      /confirm-merge\.js --story 4428 --wait$/,
+    );
+  });
+
+  it('a bound that ends after the reset sleeps, never past its own end', async () => {
+    const { run, clock } = setUp({
+      probes: [limited(), openProbe()],
+      maxWaitSeconds: 3010,
+    });
+    const outcome = await run;
+    assert.equal(outcome.terminal, 'pending');
+    assert.ok(clock.nowMs >= RESET_MS);
+    assert.ok(clock.nowMs <= NOW_MS + 3010_000);
+  });
+
+  it('a merge whose done flip met the limit is flipped after the reset', async () => {
+    const provider = makeFakeProvider();
+    const { updateTicket } = provider;
+    let refusals = 1;
+    provider.updateTicket = async (...args) => {
+      if (refusals > 0) {
+        refusals -= 1;
+        throw limitError();
+      }
+      return updateTicket(...args);
+    };
+    const { run, clock } = setUp({
+      provider,
+      probes: [openProbe({ state: 'MERGED' })],
+      maxWaitSeconds: 1800,
+      boundIsBudget: true,
+      injectedNotify: async () => {},
+    });
+    const outcome = await run;
+    assert.equal(outcome.terminal, 'landed');
+    assert.ok(clock.nowMs >= RESET_MS);
+    assert.ok(provider._story().labels.includes('agent::done'));
+  });
+
+  it('an unread queue rule is never taken as "no queue" by merge-on-green', async () => {
+    let queueReads = 0;
+    let merges = 0;
+    const { run } = setUp({
+      probes: [
+        openProbe({
+          checksStatus: 'success',
+          mergeStateStatus: 'CLEAN',
+          headSha: 'a'.repeat(40),
+        }),
+      ],
+      autoMergeReason: 'rest-merge-on-green',
+      closeArmed: true,
+      maxWaitSeconds: 1800,
+      boundIsBudget: true,
+      readMergeQueueStateFn: async () => {
+        queueReads += 1;
+        return queueReads === 1
+          ? { queueRequired: null, limit: limitError() }
+          : { queueRequired: true };
+      },
+      mergeOnGreenFn: async () => {
+        merges += 1;
+        return { merged: true, detail: 'merged' };
+      },
+    });
+    await run;
+    assert.equal(merges, 0);
+    assert.equal(queueReads, 2, 'read again after the reset, then kept');
+  });
+
+  it('readPrWaitProbe carries the limit from the view and from every read behind it', async () => {
+    const view = {
+      state: 'OPEN',
+      id: 'PR_limit',
+      headRefOid: 'limited-head',
+      mergeStateStatus: 'BLOCKED',
+      statusCheckRollup: [
+        { name: 'ci', status: 'COMPLETED', conclusion: 'FAILURE' },
+      ],
+    };
+    const green = [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+    const date = '2026-12-01T09:00:00Z';
+    const commit = JSON.stringify({ commit: { committer: { date } } });
+    const cases = {
+      view: { pr: { view: async () => Promise.reject(limitError()) } },
+      'head commit': {
+        pr: { view: async () => view },
+        api: async () => Promise.reject(limitError()),
+      },
+      'required checks': {
+        pr: { view: async () => ({ ...view, headRefOid: 'limited-red' }) },
+        api: async ({ endpoint }) =>
+          endpoint === 'graphql' ? Promise.reject(limitError()) : commit,
+      },
+      'merge queue': {
+        pr: {
+          view: async () => ({
+            ...view,
+            headRefOid: 'limited-green',
+            statusCheckRollup: green,
+          }),
+        },
+        api: async ({ endpoint }) =>
+          endpoint === 'graphql' ? Promise.reject(limitError()) : commit,
+      },
+    };
+    for (const [read, gh] of Object.entries(cases)) {
+      const probe = await readPrWaitProbe({ prNumber: 99, gh });
+      assert.equal(probe.limit?.kind, 'primary', read);
+      assert.equal(probe.checksStatus, 'pending', read);
+    }
+  });
+
+  it('an arm the limit refused ends pending on re-running close, never blocked', async () => {
+    const clock = makeLimitClock();
+    for (const [transport, usedUp] of [
+      ['graphql', { graphql: RESET_MS }],
+      ['rest', { core: RESET_MS }],
+    ]) {
+      for (const queueRequired of [false, true]) {
+        setGraphqlAvailability(
+          transport === 'rest' ? { verdict: 'unavailable' } : null,
+        );
+        const github = makeLimitedSpawn({ now: clock.now, usedUp });
+        const { gh } = makeProcess({ github, clock });
+        const arm = await runAutoMergePhase({
+          cwd: '/repo',
+          prNumber: 99,
+          prUrl: 'https://github.com/o/r/pull/99',
+          blockOnAdvisoryFailure: false,
+          gh,
+          progress: NOOP_PROGRESS,
+          readMergeQueueStateFn: async () => ({ queueRequired }),
+        }).finally(() => setGraphqlAvailability(null));
+        const label = `${transport}, queue=${queueRequired}`;
+        assert.equal(arm.armTransient, true, label);
+        assert.match(arm.autoMergeReason, /it resets at/, label);
+
+        const { run, provider } = setUp({ probes: [], ...arm });
+        const waitOutcome = await run;
+        const terminal = terminalFromWaitOutcome({
+          waitOutcome,
+          storyId: 4428,
+          prNumber: 99,
+          ...arm,
+        });
+        assert.equal(terminal.status, 'pending', label);
+        assert.match(terminal.pendingReason, /it resets at/, label);
+        assert.match(terminal.nextCommand, /single-story-close\.js/, label);
+        assert.deepEqual(provider._updates(), [], label);
+      }
+    }
   });
 });

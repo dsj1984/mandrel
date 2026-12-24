@@ -111,6 +111,45 @@ describe('cli-utils', () => {
       assert.ok(errorLines.some((l) => l.includes('boom')));
     });
 
+    it('a used-up GitHub limit is one line naming the reset, without a stack, exit 79', async () => {
+      process.argv[1] = fileURLToPath(fakeUrl);
+      const limit = Object.assign(
+        new Error(
+          'GitHub API rate limit exceeded (core): it resets at 24 Dec 2026, 14:32:10 UTC',
+        ),
+        { kind: 'primary' },
+      );
+      for (const err of [
+        limit,
+        new Error('[plan] could not read the Story', { cause: limit }),
+        new Error(`[plan] could not read the Story: ${limit.message}\nmore`),
+      ]) {
+        errorLines.length = 0;
+        process.exitCode = undefined;
+        runAsCli(
+          fakeUrl,
+          async () => {
+            throw err;
+          },
+          { source: 'TestCli', exitCode: 42 },
+        );
+        await settle();
+        assert.equal(process.exitCode, 79);
+        assert.deepEqual(errorLines, [
+          `[TestCli] Fatal error: ${limit.message}`,
+        ]);
+      }
+    });
+
+    it('a secondary limit keeps the ordinary exit code', async () => {
+      process.argv[1] = fileURLToPath(fakeUrl);
+      runAsCli(fakeUrl, async () => {
+        throw Object.assign(new Error('x'), { kind: 'secondary' });
+      });
+      await settle();
+      assert.equal(process.exitCode, 1);
+    });
+
     it('honours custom exitCode', async () => {
       process.argv[1] = fileURLToPath(fakeUrl);
       runAsCli(

@@ -1,10 +1,11 @@
 /**
  * Error-envelope redactor (CWE-209): repo-relative paths, elided home dir,
- * scrubbed token-shaped strings. Dependency-free.
+ * scrubbed token-shaped strings. Node builtins and leaf modules only.
  */
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { primaryLimitLine } from './gh-rate-limit.js';
 
 const REPO_ROOT_CACHE = { value: null };
 
@@ -99,7 +100,8 @@ function isTruthyEnv(value) {
   return true;
 }
 
+/** A used-up GitHub limit is one line without a stack: its cause is known. */
 export function formatCliError(err) {
-  const body = err?.stack ?? err?.message ?? err;
+  const body = primaryLimitLine(err) ?? err?.stack ?? err?.message ?? err;
   return parseQuietErrorsFlag() ? redactErrorMessage(body) : body;
 }

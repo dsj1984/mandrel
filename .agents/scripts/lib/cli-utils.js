@@ -11,12 +11,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { respondToHelp } from './cli-usage.js';
 import { formatCliError } from './error-redactor.js';
+import { findPrimaryLimit, RATE_LIMIT_EXIT_CODE } from './gh-rate-limit.js';
 import { flushStdio } from './stdio-flush.js';
 
 export function isDirectInvocation(importMetaUrl) {
   const entry = process.argv[1];
   if (!entry) return false;
   return fileURLToPath(importMetaUrl) === path.resolve(entry);
+}
+
+function exitCodeFor(err, exitCode) {
+  return findPrimaryLimit(err) ? RATE_LIMIT_EXIT_CODE : exitCode;
 }
 
 /**
@@ -39,7 +44,7 @@ async function settleCli(main, settings) {
     } else {
       const prefix = errorPrefix ?? `[${source}] Fatal error`;
       console.error(`${prefix}: ${formatCliError(err)}`);
-      process.exitCode = exitCode;
+      process.exitCode = exitCodeFor(err, exitCode);
     }
   }
   await flushStdio();
@@ -49,7 +54,8 @@ async function settleCli(main, settings) {
  * Run `main` as the CLI entry point for the caller's module. No-op when the
  * module is imported rather than invoked directly. Promise rejection from
  * `main` is funnelled through either the caller-supplied `onError` callback
- * or the default handler (prefixed stderr line + `process.exitCode`).
+ * or the default handler (prefixed stderr line + `process.exitCode`). A
+ * used-up GitHub limit exits `RATE_LIMIT_EXIT_CODE` whatever `exitCode` says.
  *
  * A `usage` option makes the script self-describing: when the argv carries
  * `--help` / `-h`, the rendered usage block goes to stdout and `main` is

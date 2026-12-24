@@ -113,7 +113,9 @@ export function resolveAdvisoryRerunAllowance(config, override) {
 /**
  * @param {{ startedAtMs: number, intervalSeconds: number }} args
  * @returns {{ startedAtMs: number, polls: number, intervalMs: number,
- *   updatesUsed: number, consecutiveRequiredFailSnapshots: number }}
+ *   updatesUsed: number, consecutiveRequiredFailSnapshots: number,
+ *   pauses: Array<{ fromMs: number, toMs: number }> }} `pauses`: the sleeps
+ *   through a used-up rate limit.
  */
 export function createMergeWaitState({ startedAtMs, intervalSeconds }) {
   return {
@@ -122,6 +124,32 @@ export function createMergeWaitState({ startedAtMs, intervalSeconds }) {
     intervalMs: intervalSeconds * 1000,
     updatesUsed: 0,
     consecutiveRequiredFailSnapshots: 0,
+    pauses: [],
+  };
+}
+
+/** Time slept for a used-up rate limit since `sinceMs`. */
+function pausedMsSince({ pauses = [] }, sinceMs) {
+  return pauses.reduce(
+    (total, { fromMs, toMs }) =>
+      total + Math.max(0, toMs - Math.max(fromMs, sinceMs)),
+    0,
+  );
+}
+
+/**
+ * `waitedMs` is this invocation's own clock: wall time under a bound, which a
+ * pause must not stretch, and unpaused time without one. `cumulativeMs`
+ * never counts a pause.
+ */
+function waitTiming({ state, anchorMs, nowMs, cumulativeNowMs, limits }) {
+  const wallMs = nowMs - state.startedAtMs;
+  const activeMs = wallMs - pausedMsSince(state, state.startedAtMs);
+  const sinceAnchorMs =
+    cumulativeNowMs - anchorMs - pausedMsSince(state, anchorMs);
+  return {
+    waitedMs: limits.boundIsBudget ? activeMs : wallMs,
+    cumulativeMs: Math.max(sinceAnchorMs, activeMs),
   };
 }
 
@@ -183,8 +211,13 @@ export function decideMergeWaitPoll({
     headCommittedAt: probe.headCommittedAt,
     fallbackMs: state.startedAtMs,
   });
-  const waitedMs = nowMs - state.startedAtMs;
-  const cumulativeMs = Math.max(cumulativeNowMs - anchorMs, waitedMs);
+  const { waitedMs, cumulativeMs } = waitTiming({
+    state,
+    anchorMs,
+    nowMs,
+    cumulativeNowMs,
+    limits,
+  });
   const polled = {
     ...state,
     polls: state.polls + 1,

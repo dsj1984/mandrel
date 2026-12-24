@@ -22,6 +22,7 @@ import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { Logger, routeAllOutputToStderr } from './lib/Logger.js';
 import { nativeChildReader } from './lib/orchestration/epic-container.js';
 import { expandEpicIds } from './lib/orchestration/epic-expansion.js';
@@ -170,6 +171,8 @@ export async function resolveForeignDone({ provider, dag, inSetIds }) {
         const issue = await provider.getTicket(id);
         return isSatisfiedBlocker(issue) ? id : null;
       } catch (err) {
+        // Read as "still gating", a used-up rate limit would wedge the run.
+        rethrowPrimaryLimit(err);
         Logger.warn(
           `[resolve-stories] Could not read foreign blocker #${id} (${err?.message ?? err}) — ` +
             `treating it as still gating.`,

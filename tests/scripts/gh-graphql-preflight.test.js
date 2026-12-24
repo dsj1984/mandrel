@@ -30,6 +30,13 @@ import {
   setGraphqlAvailability,
 } from '../../.agents/scripts/lib/gh-exec.js';
 import { runGraphqlPreflight } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/graphql-preflight.js';
+import {
+  HOUR_MS,
+  makeClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+} from '../helpers/limited-gh.js';
 
 function facadeThatAnswers(reply) {
   const calls = [];
@@ -124,6 +131,21 @@ describe('probeGraphqlAvailability', () => {
     });
     assert.equal(probe.verdict, 'available');
     assert.equal(probe.reason, 'rate-limited-inconclusive');
+  });
+
+  it("falls open to available on GraphQL's own wording, sent or held back", async () => {
+    const clock = makeClock();
+    const github = makeLimitedSpawn({
+      now: clock.now,
+      usedUp: { graphql: NOW_MS + HOUR_MS },
+    });
+    const { gh } = makeProcess({ github, clock });
+    for (const attempt of ['refused', 'held back']) {
+      const probe = await probeGraphqlAvailability({ ghFacade: gh });
+      assert.equal(probe.verdict, 'available', attempt);
+      assert.equal(probe.reason, 'rate-limited-inconclusive', attempt);
+    }
+    assert.equal(github.charged.length, 1);
   });
 
   // The typed error the shared classifier already produces

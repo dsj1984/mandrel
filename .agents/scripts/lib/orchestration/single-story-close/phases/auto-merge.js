@@ -12,6 +12,10 @@
 import { gh as defaultGh, describeGhFailure } from '../../../gh-exec.js';
 import { REST_MERGE_ON_GREEN } from '../../../gh-pr-rest.js';
 import {
+  findPrimaryLimit,
+  rethrowPrimaryLimit,
+} from '../../../gh-rate-limit.js';
+import {
   isTransientFailure,
   retryTransient,
 } from '../../../util/retry-transient.js';
@@ -284,6 +288,8 @@ function makeDefaultGhAutoMergeRunner(gh) {
     try {
       return successEnvelope(await gh.pr.merge(prIdStr, flags));
     } catch (err) {
+      // Its message names the reset, which the envelope would drop.
+      rethrowPrimaryLimit(err);
       // Any error with a numeric `.code`/`.status` maps to the envelope;
       // a codeless Error falls through to the caller's spawn-error reason.
       const numericCode =
@@ -593,16 +599,19 @@ export async function runAutoMergePhase({
     sleepFn,
   });
   if (result.enabled) return reportArmed({ result, prNumber, progress });
+  // A used-up rate limit clears by itself, so it never blocks the Story.
+  const transient =
+    result.transient || findPrimaryLimit({ message: result.reason }) !== null;
   progress(
     'PR',
-    result.transient
-      ? `⚠️ Auto-merge arm failed on every retry with a transport-class error (${result.reason}) — re-run close.`
+    transient
+      ? `⚠️ Auto-merge was not armed; the failure clears by itself (${result.reason}) — re-run close.`
       : `⚠️ Auto-merge enablement failed (${result.reason}) — operator can merge manually.`,
   );
   return {
     autoMergeEnabled: false,
     autoMergeReason: result.reason,
     localCleanupDeferred: false,
-    ...(result.transient ? { armTransient: true } : {}),
+    ...(transient ? { armTransient: true } : {}),
   };
 }

@@ -11,8 +11,10 @@
  * budget, while a `--wait` resume on the same head keeps the clock. Exhausting it is the real give-up
  * (classify, emit, block). The
  * poll is stateless and re-entrant. Async mode probes once (see
- * ASYNC_PROBE_WINDOW_SECONDS). Checks are probed every iteration so a red required
- * check fails fast instead of burning the budget.
+ * ASYNC_PROBE_WINDOW_SECONDS). A used-up GitHub rate limit pauses the wait
+ * until its reset, off the cumulative clock, or ends it `pending` when the
+ * invocation's bound comes first. Checks are probed every iteration so a red
+ * required check fails fast instead of burning the budget.
  *
  * Terminals: `landed` (confirmed, post-land tail ran); `pending` (nothing
  * mutated); `blocked` (classified, `merge.unlanded` emitted, friction posted;
@@ -24,6 +26,7 @@
 import { getCiDelivery } from '../../../config/ci.js';
 import { prTransportOf } from '../../../gh-exec.js';
 import { REST_MERGE_ON_GREEN } from '../../../gh-pr-rest.js';
+import { findPrimaryLimit } from '../../../gh-rate-limit.js';
 import { ratchetWaitOutcome } from '../../../single-story/ci-ratchet-gate.js';
 import {
   confirmStoryMerged as defaultConfirmStoryMerged,
@@ -60,6 +63,7 @@ import {
   maybeUpdateBehindPr,
   readPrWaitProbe,
 } from './merge-wait-gh.js';
+import { pendAtRateLimit, runThroughLimits } from './merge-wait-pause.js';
 import {
   maybeRearmPr,
   mergeWaitRecoverySeams,
@@ -130,6 +134,8 @@ async function onMergeObserved(args) {
 
   const held = ratchetWaitOutcome(confirmation, { prProbe, elapsedSeconds });
   if (held) return held;
+  // The merge stands; the flip is idempotent, so the wait repeats it later.
+  if (confirmation.limit) throw confirmation.limit;
   if (confirmation.merged && confirmation.action === 'flip-failed') {
     return pendOnDoneFlipFailed(args, confirmation);
   }
@@ -423,16 +429,22 @@ async function restOwnsMerge(ctx, probe) {
   );
 }
 
-/** Read once per invocation; a failed read (`null`) is not a queue. */
-function baseRequiresQueue(ctx) {
-  ctx.queueRequiredRead ??= ctx
-    .readMergeQueueStateFn({
+/**
+ * Read once per invocation; a failed read (`null`) is not a queue. A read a
+ * used-up rate limit refused throws instead and is made again: taken as "not
+ * a queue" it would merge past one.
+ */
+async function baseRequiresQueue(ctx) {
+  if (ctx.queueRequired === undefined) {
+    const queue = await ctx.readMergeQueueStateFn({
       prNumber: ctx.prNumber,
       gh: ctx.waitGh,
       timeoutMs: ctx.ghTimeoutMs,
-    })
-    .then((queue) => queue?.queueRequired === true);
-  return ctx.queueRequiredRead;
+    });
+    if (queue?.limit) throw queue.limit;
+    ctx.queueRequired = queue?.queueRequired === true;
+  }
+  return ctx.queueRequired;
 }
 
 function isCleanAndGreen(probe) {
@@ -504,6 +516,8 @@ async function runMergePoll(ctx, state) {
     gh: ctx.injectedGh,
     ghTimeoutMs: ctx.ghTimeoutMs,
   });
+  if (probe.limit) throw probe.limit;
+  ctx.lastProbe = probe;
   const decision = decideMergeWaitPoll({
     state,
     probe,
@@ -534,8 +548,9 @@ async function runMergePoll(ctx, state) {
 }
 
 /**
- * An arm that failed transport-class on every retry is not an operator
- * block: a resumable `pending`, labels untouched, re-run close to arm again.
+ * An arm that failed transport-class on every retry, or met a used-up rate
+ * limit, is not an operator block: a resumable `pending`, labels untouched,
+ * re-run close to arm again.
  */
 function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
   progress?.(
@@ -546,7 +561,7 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
     confirmed: false,
     terminal: 'pending',
     armTransient: true,
-    reason: `auto-merge arm failed with a transport-class error on every retry: ${autoMergeReason ?? 'no detail'}`,
+    reason: `auto-merge was not armed; the failure clears by itself: ${autoMergeReason ?? 'no detail'}`,
     prProbe: null,
     elapsedSeconds: 0,
   };
@@ -559,6 +574,8 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * @param {string} args.cwd            The MAIN checkout.
  * @param {string|null} [args.worktreePath] The Story worktree a DIRTY sync runs in.
  * @param {'sync'|'async'} [args.mergeWatchMode]
+ * @param {boolean} [args.boundIsBudget] `maxWaitSeconds` is only the whole
+ *   budget, not a bound someone set, so a rate-limit pause extends it.
  * @param {(tag: string, msg: string) => void} [args.progress]
  * @param {Function} [args.confirmStoryMergedFn] The one shared merged/`agent::done` implementation.
  * @param {Function} [args.recordRequiredRedFn] The shared first-red handling (disarm + CI digest).
@@ -569,11 +586,13 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * @param {object} [args.recoverySeams] DIRTY-sync / re-arm seams (`mergeWaitRecoverySeams`).
  * @param {(ms: number) => Promise<void>} [args.sleepFn]
  * @param {() => number} [args.nowMsFn]
+ * @param {() => number} [args.randomFn] Spreads the return after a pause.
  * @param {number} [args.ghTimeoutMs] Test seam only, not config.
  */
 export async function runConfirmMergePhase({
   maxWaitSeconds: maxWaitSecondsOverride,
   mergeWatchMode: mergeWatchModeOverride,
+  boundIsBudget = false,
   rerunAdvisory: rerunAdvisoryOverride,
   confirmStoryMergedFn = defaultConfirmStoryMerged,
   readPrWaitProbeFn = readPrWaitProbe,
@@ -590,6 +609,7 @@ export async function runConfirmMergePhase({
   releaseVetoFn = releaseVetoHolds,
   sleepFn = defaultSleep,
   nowMsFn = Date.now,
+  randomFn = Math.random,
   ghTimeoutMs = MERGE_WAIT_GH_TIMEOUT_MS,
   recoverySeams,
   ...args
@@ -610,6 +630,7 @@ export async function runConfirmMergePhase({
     ...waitPolicyOf(args.config, {
       maxWaitSecondsOverride,
       mergeWatchModeOverride,
+      boundIsBudget,
       rerunAdvisoryOverride,
     }),
     confirmStoryMergedFn,
@@ -628,11 +649,39 @@ export async function runConfirmMergePhase({
     releaseVetoFn,
     ejectionRuns: new Set(),
     nowMsFn,
+    randomFn,
     ghTimeoutMs,
     waitGh: args.injectedGh ?? defaultGh,
     ...mergeWaitRecoverySeams(recoverySeams),
   };
   return pollToTerminal(ctx);
+}
+
+/** `undefined` when only the cumulative budget bounds the wait. */
+function boundEndsAtMs({ limits }, { startedAtMs }) {
+  if (limits.boundIsBudget) return undefined;
+  return startedAtMs + limits.maxWaitSeconds * 1000;
+}
+
+/**
+ * One poll, repeated from its start after each rate-limit pause it runs into.
+ *
+ * @returns {Promise<{ state: object, done: boolean, outcome?: object }>}
+ */
+async function pollThroughLimits(ctx, startState) {
+  let state = startState;
+  const onPause = (pause) => {
+    state = { ...state, pauses: [...state.pauses, pause] };
+  };
+  const deadlineMs = boundEndsAtMs(ctx, state);
+  try {
+    const poll = () => runMergePoll(ctx, state);
+    return await runThroughLimits(poll, { ...ctx, deadlineMs, onPause });
+  } catch (err) {
+    const limit = findPrimaryLimit(err);
+    if (!limit) throw err;
+    return { state, done: true, outcome: pendAtRateLimit(ctx, state, limit) };
+  }
 }
 
 async function pollToTerminal(ctx) {
@@ -652,7 +701,7 @@ async function pollToTerminal(ctx) {
   const tick = await pollUntil({
     fn: async () => {
       try {
-        const step = await runMergePoll(ctx, state);
+        const step = await pollThroughLimits(ctx, state);
         state = step.state;
         return step;
       } catch (err) {
@@ -671,7 +720,12 @@ async function pollToTerminal(ctx) {
 
 function waitPolicyOf(
   config,
-  { maxWaitSecondsOverride, mergeWatchModeOverride, rerunAdvisoryOverride },
+  {
+    maxWaitSecondsOverride,
+    mergeWatchModeOverride,
+    boundIsBudget,
+    rerunAdvisoryOverride,
+  },
 ) {
   const { blockOnAdvisoryFailure, advisoryAllowlist } = getCiDelivery(config);
   // Spent across the whole wait, not per poll, so `n` bounds CI minutes.
@@ -680,11 +734,14 @@ function waitPolicyOf(
     rerunAdvisoryOverride,
   );
   return {
-    limits: resolveMergeWaitConfig(
-      config,
-      maxWaitSecondsOverride,
-      mergeWatchModeOverride,
-    ),
+    limits: {
+      ...resolveMergeWaitConfig(
+        config,
+        maxWaitSecondsOverride,
+        mergeWatchModeOverride,
+      ),
+      boundIsBudget,
+    },
     blockOnAdvisoryFailure,
     advisoryAllowlist,
     rerunState: { allowance, remaining: allowance, issued: new Set() },

@@ -8,6 +8,14 @@ import { spawnChild } from './child-exec.js';
 import { ghEnv, tryGhEnv } from './gh-env.js';
 import { createRestPr } from './gh-pr-rest.js';
 import {
+  describePrimaryLimit,
+  rateLimitKind,
+  resourceOfArgs,
+  resourceOfRefusal,
+  retryAfterMsOf,
+} from './gh-rate-limit.js';
+import { rateLimiter } from './gh-rate-limiter.js';
+import {
   isTransportFailure,
   sandboxDenialCode,
   TRANSPORT_FAILURE_PATTERN,
@@ -16,14 +24,84 @@ import {
 
 let _spawnCount = 0;
 
+/** The free read of every limit's remaining count and reset. */
+const LIMITS_READ = Object.freeze({
+  args: Object.freeze(['api', 'rate_limit']),
+  timeoutMs: 15_000,
+});
+
+function parseRateLimits(result) {
+  try {
+    return JSON.parse(String(result?.stdout ?? result));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * `gh` through `spawnChild` (an injected runner is its `run` seam), with the
  * gh env ensured. A gh-env config error never throws: it returns a failed
- * `spawnSync`-shaped result carrying it as `error`.
+ * `spawnSync`-shaped result carrying it as `error`, and so does a request
+ * held back by a used-up rate limit.
+ *
+ * @param {{ limiter?: typeof rateLimiter }} [opts] `limiter`: test seam.
  */
 export function runGh(args, opts = {}, runner) {
-  const { env, failure } = tryGhEnv(opts.env);
-  return failure ?? spawnChild('gh', args, { ...opts, env, run: runner });
+  const { limiter = rateLimiter, ...spawnOpts } = opts;
+  const { env, failure } = tryGhEnv(spawnOpts.env);
+  if (failure) return failure;
+  const send = (argv, extra) =>
+    spawnChild('gh', argv, { ...spawnOpts, ...extra, env, run: runner });
+  const resource = resourceOfArgs(args);
+  if (!resource) return send(args);
+  return runWithinLimit({ args, resource, limiter, send });
+}
+
+/** {@link sendWithinLimit} for a synchronous spawn, in its result shape. */
+function runWithinLimit({ args, resource, limiter, send }) {
+  const readLimits = () => readRateLimitsSync(send);
+  const held = limiter.admitSync(resource, readLimits);
+  if (held) return heldResult(held, args);
+  const refusalHold = ({ stderr }) => {
+    const text = String(stderr ?? '');
+    if (rateLimitKind(text) !== 'primary') return null;
+    const refused = resourceOfRefusal(args, text);
+    return limiter.refusedSync(refused, { stderr: text }, readLimits);
+  };
+  return sendNotingRefusal(() => send(args), refusalHold);
+}
+
+function readRateLimitsSync(send) {
+  const { args, timeoutMs: timeout } = LIMITS_READ;
+  try {
+    return parseRateLimits(send(args, { input: undefined, timeout }));
+  } catch {
+    return null;
+  }
+}
+
+/** A throwing runner's refusal is recorded, and its error rethrown as is. */
+function sendNotingRefusal(send, refusalHold) {
+  try {
+    const result = send();
+    return result?.status ? withReset(result, refusalHold(result)) : result;
+  } catch (err) {
+    refusalHold(err ?? {});
+    throw err;
+  }
+}
+
+/** A refused result also says when the limit resets. */
+function withReset(result, hold) {
+  if (!hold) return result;
+  const stderr = `${result.stderr}\n${describePrimaryLimit(hold)}`;
+  return { ...result, stderr };
+}
+
+/** A request never sent, in `spawnSync`'s result shape. */
+function heldResult(hold, args) {
+  const error = primaryLimitError(hold, { args });
+  return { status: 1, stdout: '', stderr: error.message, error };
 }
 
 /** `runGh` for a throwing runner (`execFileSync`): a config error throws too. */
@@ -86,12 +164,48 @@ class GhTransportError extends GhExecError {
   }
 }
 
-/** Primary or secondary rate limit — callers back off, not re-auth. */
+const UNREAD_LIMIT = Object.freeze({
+  kind: null,
+  resource: null,
+  resetAtMs: null,
+  retryAtMs: null,
+  retryAfterMs: null,
+});
+
+/**
+ * A GitHub rate limit, never an auth fault. `kind` says what helps: a
+ * `secondary` limit clears on a backoff of at least `retryAfterMs`; a
+ * `primary` one only at `resetAtMs` (`null` when unread), so ask `resource`
+ * again no sooner than `retryAtMs`. `details.limit` carries these fields.
+ */
 export class GhRateLimitError extends GhExecError {
   constructor(message, details = {}) {
     super(message, details);
     this.name = 'GhRateLimitError';
+    Object.assign(this, UNREAD_LIMIT, details.limit);
   }
+}
+
+/**
+ * @param {import('./gh-rate-limiter.js').Hold} hold
+ * @param {object} details the refusal's `args` and output.
+ */
+function primaryLimitError(hold, details) {
+  const limit = { ...hold, kind: 'primary' };
+  return new GhRateLimitError(describePrimaryLimit(hold), {
+    ...details,
+    limit,
+  });
+}
+
+function classifyRateLimit(details) {
+  if (rateLimitKind(details.stderr) === 'primary') {
+    const resource = resourceOfRefusal(details.args, details.stderr);
+    return primaryLimitError({ resource, resetAtMs: null }, details);
+  }
+  const limit = { kind: 'secondary', retryAfterMs: retryAfterMsOf(details) };
+  const message = 'gh-exec: gh hit a secondary rate limit';
+  return new GhRateLimitError(message, { ...details, limit });
 }
 
 export class GhNotFoundError extends GhExecError {
@@ -130,9 +244,6 @@ export function describeGhFailure(err) {
 }
 
 /**
- * @returns {GhExecError}
- */
-/**
  * First match wins.
  *
  * @type {Array<{
@@ -168,9 +279,8 @@ const CLASSIFY_RULES = [
       ),
   },
   {
-    pattern: /secondary rate limit|api rate limit exceeded|rate limit exceeded/,
-    build: (d) =>
-      new GhRateLimitError('gh-exec: gh API rate limit exceeded', d),
+    pattern: /secondary rate limit|rate limit (?:already )?exceeded/,
+    build: classifyRateLimit,
   },
   {
     pattern:
@@ -234,37 +344,138 @@ export function classify({
 const BROKEN_PIPE_CODES = new Set(['EPIPE', 'EOF']);
 
 /**
+ * Send one request on `resource`, unless its primary limit is known to be
+ * used up; a refusal is recorded, so the next one is not sent.
+ *
+ * @template T
+ * @param {{
+ *   resource: string,
+ *   send: () => Promise<T>,
+ *   readLimits: () => Promise<object|null>,
+ *   args?: string[],
+ *   limiter?: typeof rateLimiter,
+ * }} request
+ * @returns {Promise<T>} Rejects with a `primary` `GhRateLimitError`.
+ */
+export async function sendWithinLimit({
+  resource,
+  send,
+  readLimits,
+  args,
+  limiter = rateLimiter,
+}) {
+  const admission = limiter.admit(resource, readLimits);
+  // Awaited only when it has something to say, so a clear request spawns now.
+  const held = admission && (await admission);
+  if (held) throw primaryLimitError(held, { args });
+  try {
+    return await send();
+  } catch (err) {
+    if (rateLimitKind(err) !== 'primary') throw err;
+    throw await recordRefusal(err, { resource, readLimits, args, limiter });
+  }
+}
+
+/** @returns {Promise<GhRateLimitError>} the refusal, naming its reset. */
+async function recordRefusal(err, { resource, readLimits, args, limiter }) {
+  const { stdout, stderr, code } = err;
+  const refused = err.resource ?? resource;
+  const hold = await limiter.refused(refused, err, readLimits);
+  return primaryLimitError(hold, { args, stdout, stderr, code });
+}
+
+/** One free read at a time per spawner: a refused burst asks once. */
+const limitReads = new WeakMap();
+
+function readRateLimits(spawnImpl = defaultSpawn) {
+  const pending =
+    limitReads.get(spawnImpl) ??
+    spawnGh({ ...LIMITS_READ, spawnImpl })
+      .then(parseRateLimits, () => null)
+      .finally(() => limitReads.delete(spawnImpl));
+  limitReads.set(spawnImpl, pending);
+  return pending;
+}
+
+/**
+ * @param {{ args: string[], input?: string, timeoutMs?: number,
+ *   spawnImpl?: Function, limiter?: typeof rateLimiter }} request `spawnImpl`
+ *   and `limiter` are test seams.
  * @returns {Promise<object|{stdout:string,stderr:string,code:number}>}
  *   Parsed JSON when `args` contains `--json`, else the raw envelope.
  */
-export function exec({
-  args,
-  input,
-  timeoutMs,
-  spawnImpl = defaultSpawn,
-} = {}) {
+export function exec(request = {}) {
+  const { args, spawnImpl, limiter } = request;
   if (!Array.isArray(args)) {
     return Promise.reject(
       new GhExecError('gh-exec: `args` must be an array', { args }),
     );
   }
+  const send = () => spawnGh(request);
+  const resource = resourceOfArgs(args);
+  if (!resource) return send();
+  const readLimits = () => readRateLimits(spawnImpl);
+  return sendWithinLimit({ resource, send, readLimits, args, limiter });
+}
 
+function timeoutError(timeoutMs, details) {
+  return new GhExecTimeoutError(
+    `gh-exec: gh ${details.args.join(' ')} exceeded ${timeoutMs}ms`,
+    { ...details, timeoutMs },
+  );
+}
+
+function spawnOptions(env, timeoutMs) {
+  const options = { stdio: ['pipe', 'pipe', 'pipe'], shell: false, env };
+  const bounded = typeof timeoutMs === 'number' && timeoutMs > 0;
+  return bounded ? { ...options, timeout: timeoutMs } : options;
+}
+
+function closeStdin(stdin, input) {
+  if (typeof input === 'string') stdin?.end(input);
+  else stdin?.end();
+}
+
+/** @returns {Error|null} */
+function exitFailure(details, stdinError) {
+  if (details.code !== 0) return classify(details);
+  // A clean exit after a failed stdin write may have run on truncated input.
+  return stdinError ? stdinWriteError(stdinError, details) : null;
+}
+
+/** The parsed output of a `--json` call, else the raw envelope. */
+function parseOutput(details) {
+  const { args, stdout, stderr, code } = details;
+  if (!args.includes('--json')) return { stdout, stderr, code };
+  try {
+    return JSON.parse(stdout);
+  } catch (err) {
+    throw invalidJsonError(err, details);
+  }
+}
+
+function invalidJsonError(err, details) {
+  return new GhExecError(
+    `gh-exec: --json was requested but stdout was not valid JSON: ${err.message}`,
+    details,
+  );
+}
+
+function stdinWriteError(err, details) {
+  return new GhExecError(
+    `gh-exec: writing gh stdin failed: ${err.message}`,
+    details,
+  );
+}
+
+function spawnGh({ args, input, timeoutMs, spawnImpl = defaultSpawn }) {
   let env;
   try {
     env = ghEnv();
   } catch (err) {
     return Promise.reject(err);
   }
-  const spawnOpts = {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    shell: false,
-    env,
-  };
-  if (typeof timeoutMs === 'number' && timeoutMs > 0) {
-    spawnOpts.timeout = timeoutMs;
-  }
-
-  const wantsJson = args.includes('--json');
+  const spawnOpts = spawnOptions(env, timeoutMs);
 
   return new Promise((resolve, reject) => {
     let child;
@@ -299,51 +510,23 @@ export function exec({
       if (settled) return;
       settled = true;
 
+      const details = { args, stdout, stderr, code };
       // Node sets `signal` to `SIGTERM` when the spawn `timeout` fires.
       const timedOut =
         spawnOpts.timeout !== undefined &&
         (signal === 'SIGTERM' || code === null);
-      if (timedOut) {
-        reject(
-          new GhExecTimeoutError(
-            `gh-exec: gh ${args.join(' ')} exceeded ${spawnOpts.timeout}ms`,
-            { args, stdout, stderr, code, timeoutMs: spawnOpts.timeout },
-          ),
-        );
+      const failure = timedOut
+        ? timeoutError(spawnOpts.timeout, details)
+        : exitFailure(details, stdinError);
+      if (failure) {
+        reject(failure);
         return;
       }
-
-      if (code !== 0) {
-        reject(classify({ args, stdout, stderr, code }));
-        return;
+      try {
+        resolve(parseOutput(details));
+      } catch (err) {
+        reject(err);
       }
-
-      // A clean exit after a failed stdin write may have run on truncated input.
-      if (stdinError) {
-        reject(
-          new GhExecError(
-            `gh-exec: writing gh stdin failed: ${stdinError.message}`,
-            { args, stdout, stderr, code },
-          ),
-        );
-        return;
-      }
-
-      if (wantsJson) {
-        try {
-          resolve(JSON.parse(stdout));
-        } catch (err) {
-          reject(
-            new GhExecError(
-              `gh-exec: --json was requested but stdout was not valid JSON: ${err.message}`,
-              { args, stdout, stderr, code },
-            ),
-          );
-        }
-        return;
-      }
-
-      resolve({ stdout, stderr, code });
     });
 
     // A gh that exits before reading stdin breaks the pipe; its exit still
@@ -351,11 +534,7 @@ export function exec({
     child.stdin?.on?.('error', (err) => {
       if (!BROKEN_PIPE_CODES.has(err.code)) stdinError = err;
     });
-    if (typeof input === 'string' && child.stdin) {
-      child.stdin.end(input);
-    } else if (child.stdin) {
-      child.stdin.end();
-    }
+    closeStdin(child.stdin, input);
   });
 }
 
@@ -577,15 +756,18 @@ function classifyGraphqlProbeFailure(err) {
   return classifyReachableProbeFailure(err);
 }
 
+const AUTH_WORDING =
+  /http 401|bad credentials|requires authentication|not logged into|gh auth login/;
+
+function isAuthFailure(err, haystack) {
+  if (err instanceof GhAuthError || err instanceof GhScopeError) return true;
+  return AUTH_WORDING.test(haystack);
+}
+
 function classifyReachableProbeFailure(err) {
   const haystack = `${err?.stderr ?? ''}\n${err?.message ?? ''}`.toLowerCase();
-  const authShaped =
-    err instanceof GhAuthError ||
-    err instanceof GhScopeError ||
-    /http 401|bad credentials|requires authentication|not logged into|gh auth login/.test(
-      haystack,
-    );
-  if (authShaped) return { verdict: 'auth-failed', reason: 'auth' };
+  if (isAuthFailure(err, haystack))
+    return { verdict: 'auth-failed', reason: 'auth' };
   const rateLimited =
     err instanceof GhRateLimitError || /rate[ -]?limit/.test(haystack);
   if (rateLimited)

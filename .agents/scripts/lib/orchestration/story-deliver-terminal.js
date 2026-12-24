@@ -97,7 +97,7 @@ function withRecovery(blocked) {
  *
  * @param {number|null} args.storyId `null` only for `escalated`.
  * @param {'landed'|'pending'|'blocked'|'failed'|'escalated'} args.status
- * @param {Record<string, number>|null} [args.phaseDurations] Seconds per phase.
+ * @param {string} [args.pendingReason] Why a `pending` run stopped waiting.
  * @param {{ waitedSeconds: number, expired: boolean, holder?: object }|null} [args.lockWait]
  *   Full-suite lock wait; `waitBudget` is merge-wait only.
  * @param {{ lockWaitMs: number, hostWaitMs: number|null, testRunMs: number, source: 'close'|'credited-run', spawns: object[] }|null} [args.suiteTimings]
@@ -125,6 +125,7 @@ export function buildTerminalEnvelope({
   escalation,
   nextCommand,
   elapsedSeconds = 0,
+  pendingReason,
   waitBudget,
   lockWait,
   suiteTimings,
@@ -152,6 +153,7 @@ export function buildTerminalEnvelope({
     escalation: escalation ?? null,
     nextCommand: nextCommand ?? null,
     elapsedSeconds: Math.max(0, Number(elapsedSeconds) || 0),
+    pendingReason,
     waitBudget: waitBudget ?? null,
     lockWait: lockWait ?? null,
     suiteTimings: suiteTimings ?? null,
@@ -386,6 +388,7 @@ export function terminalFromWaitOutcome({
         state: waitOutcome.prProbe?.state ?? 'OPEN',
         checksStatus: waitOutcome.prProbe?.checksStatus ?? null,
       },
+      pendingReason: waitOutcome.reason,
       waitBudget: waitOutcome.waitBudget,
       nextCommand: pendingNextCommand(waitOutcome, storyId),
     });

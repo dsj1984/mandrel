@@ -16,6 +16,7 @@ import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { formatCliError } from './lib/error-redactor.js';
 import { createGh } from './lib/gh-exec.js';
+import { findPrimaryLimit, rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { getStoryBranch } from './lib/git-utils.js';
 import { Logger } from './lib/Logger.js';
 import { emitTerminalFriction } from './lib/observability/runtime-friction.js';
@@ -26,6 +27,7 @@ import { MERGE_WAIT_GH_TIMEOUT_MS } from './lib/orchestration/merge-poll.js';
 import { closeArmedPr } from './lib/orchestration/single-story-close/phases/auto-merge.js';
 import { runConfirmMergePhase as defaultRunConfirmMergePhase } from './lib/orchestration/single-story-close/phases/confirm-merge.js';
 import { resolveMergeWaitConfig } from './lib/orchestration/single-story-close/phases/merge-wait-decision.js';
+import { runThroughLimits } from './lib/orchestration/single-story-close/phases/merge-wait-pause.js';
 import { runPostLandTail } from './lib/orchestration/single-story-close/phases/post-land.js';
 import { resolveStoryWorktree } from './lib/orchestration/single-story-close/phases/worktree-restore.js';
 import { closeTitle } from './lib/orchestration/single-story-close/result.js';
@@ -107,6 +109,8 @@ function parseConfirmMergeArgv(fullArgv) {
 /**
  * The PR a confirm should read: the open one, the one that landed the current
  * branch tip, or a closed one. An older delivery's merged PR is never it.
+ * Throws only on a used-up rate limit: read as "no PR", it would send the
+ * caller to recovery.
  *
  * @param {{ storyBranch: string, gh: object, cwd: string, gitSpawnFn?: Function }} args
  */
@@ -131,6 +135,7 @@ export async function resolvePrNumber({ storyBranch, gh, cwd, gitSpawnFn }) {
     );
     return head.closed?.number ?? null;
   } catch (err) {
+    rethrowPrimaryLimit(err);
     Logger.warn(
       `[single-story-confirm-merge] ⚠️ \`gh pr list\` probe failed: ${err?.message ?? err}`,
     );
@@ -206,6 +211,7 @@ function confirmOutcomeFields({ storyId, confirmation, tail }) {
     return {
       status: 'pending',
       phase: 'confirm-merge',
+      pendingReason: confirmation.reason,
       nextCommand: NEXT_COMMANDS.confirmMerge(storyId),
     };
   }
@@ -248,6 +254,74 @@ function buildConfirmTerminal({
   });
 }
 
+function pendingResult(storyId, reason) {
+  return {
+    storyId,
+    standalone: true,
+    action: 'pending',
+    reason,
+    merged: false,
+  };
+}
+
+/**
+ * The PR could not be looked up before the rate limit resets: `pending`, with
+ * the last close's PR facts carried so a later resume still finds its arm
+ * evidence.
+ */
+async function pendAtRateLimit(ctx, limit) {
+  const { storyId, config, wait } = ctx;
+  const { envelope } = ctx.readCloseEnvelopeFn({ storyId, config });
+  const { resumeLand, confirmMerge } = NEXT_COMMANDS;
+  progress('CONFIRM', `⏸  ${limit.message}. Labels unchanged — resumable.`);
+  return await logConfirmResult(
+    pendingResult(storyId, 'rate-limited'),
+    buildTerminalEnvelope({
+      storyId,
+      storyBranch: ctx.storyBranch,
+      baseBranch: ctx.baseBranch,
+      status: 'pending',
+      phase: 'confirm-merge',
+      pr: envelope?.storyId === storyId ? envelope.pr : null,
+      pendingReason: limit.message,
+      nextCommand: (wait ? resumeLand : confirmMerge)(storyId),
+      elapsedSeconds: elapsedSeconds(ctx),
+    }),
+    ctx,
+  );
+}
+
+/**
+ * `read`, slept through a used-up rate limit under `--wait`. Throws the limit
+ * without `--wait`, or when the explicit bound ends before its reset.
+ */
+function readThroughLimits(ctx, read) {
+  if (!ctx.wait) return read();
+  const { maxWaitSeconds, startedAtMs } = ctx;
+  const deadlineMs = maxWaitSeconds && startedAtMs + maxWaitSeconds * 1000;
+  return runThroughLimits(read, { ...ctx.waitClock, progress, deadlineMs });
+}
+
+/** @returns {Promise<{ prNumber?: number|null, limit?: Error }>} */
+async function findConfirmPr(ctx, { pr, gitSpawnFn }) {
+  const { storyBranch, gh, cwd } = ctx;
+  const read = () =>
+    resolveConfirmPrNumber({ pr, storyBranch, gh, cwd, gitSpawnFn });
+  try {
+    return { prNumber: await readThroughLimits(ctx, read) };
+  } catch (err) {
+    const limit = findPrimaryLimit(err);
+    if (!limit) throw err;
+    return { limit };
+  }
+}
+
+/** What an explicit `--max-wait-seconds` leaves; `undefined` when unset. */
+function remainingWaitSeconds(ctx) {
+  if (ctx.maxWaitSeconds === undefined) return undefined;
+  return Math.max(1, ctx.maxWaitSeconds - elapsedSeconds(ctx));
+}
+
 async function resolveConfirmPrNumber({ pr, ...head }) {
   let prNumber = Number.parseInt(String(pr ?? ''), 10);
   if (!Number.isInteger(prNumber) || prNumber <= 0) {
@@ -257,7 +331,8 @@ async function resolveConfirmPrNumber({ pr, ...head }) {
 }
 
 function elapsedSeconds(ctx) {
-  return Math.round((Date.now() - ctx.startedAtMs) / 1000);
+  const nowMs = (ctx.waitClock.nowMsFn ?? Date.now)();
+  return Math.round((nowMs - ctx.startedAtMs) / 1000);
 }
 
 async function confirmWithoutPr(ctx) {
@@ -265,13 +340,7 @@ async function confirmWithoutPr(ctx) {
     'CONFIRM',
     `⚠️ No PR to confirm for ${ctx.storyBranch}; cannot confirm merge. Story stays at agent::closing.`,
   );
-  const noPr = {
-    storyId: ctx.storyId,
-    standalone: true,
-    action: 'pending',
-    reason: 'no-pr',
-    merged: false,
-  };
+  const noPr = pendingResult(ctx.storyId, 'no-pr');
   return await logConfirmResult(
     noPr,
     buildConfirmTerminal({
@@ -319,7 +388,9 @@ function readCloseArmEvidence({ storyId, config, readCloseEnvelopeFn }) {
 async function resumeMergeWait(ctx) {
   const { storyId, storyBranch, baseBranch, prNumber } = ctx;
   const evidence = readCloseArmEvidence(ctx);
+  const boundSeconds = remainingWaitSeconds(ctx);
   const waitOutcome = await ctx.runConfirmMergePhaseFn({
+    ...ctx.waitClock,
     cwd: ctx.cwd,
     resolveWorktree: lazyWaitWorktree(ctx),
     closeArmed: evidence.armed,
@@ -333,7 +404,8 @@ async function resumeMergeWait(ctx) {
     // Enters the wait; re-arming a disarmed PR needs `closeArmed` above.
     autoMergeEnabled: true,
     maxWaitSeconds:
-      ctx.maxWaitSeconds ?? resolveMergeWaitConfig(ctx.config).maxBudgetSeconds,
+      boundSeconds ?? resolveMergeWaitConfig(ctx.config).maxBudgetSeconds,
+    boundIsBudget: boundSeconds === undefined,
     provider: ctx.provider,
     config: ctx.config,
     progress,
@@ -400,13 +472,18 @@ async function probeMergeOnce(ctx) {
   if (confirmation.action === 'done') {
     progress('DONE', `✅ Story #${storyId} → agent::done (merged).`);
   }
+  const { limit: _limit, ...result } = confirmation;
   return await logConfirmResult(
-    { ...confirmation, standalone: true, tail },
+    { ...result, standalone: true, tail },
     terminal,
     ctx,
   );
 }
 
+/**
+ * @param {{ nowMsFn?: () => number, sleepFn?: Function, randomFn?: () => number }} [args.waitClock]
+ *   Test seam for every wait this command makes.
+ */
 export async function runConfirmMerge({
   storyId,
   cwd,
@@ -422,11 +499,12 @@ export async function runConfirmMerge({
   runConfirmMergePhaseFn = defaultRunConfirmMergePhase,
   resolveWorktreeFn = resolveStoryWorktree,
   readCloseEnvelopeFn = probeCloseArtifacts,
+  waitClock = {},
 } = {}) {
   if (!storyId) {
     throw new Error(USAGE);
   }
-  const startedAtMs = Date.now();
+  const startedAtMs = (waitClock.nowMsFn ?? Date.now)();
   const resolvedCwd = path.resolve(cwd ?? PROJECT_ROOT);
   const config = injectedConfig || resolveConfig({ cwd: resolvedCwd });
   const storyBranch = getStoryBranch(storyId);
@@ -439,7 +517,9 @@ export async function runConfirmMerge({
     gh: injectedGh ?? defaultGh,
     storyBranch,
     baseBranch: config.project?.baseBranch ?? 'main',
+    wait,
     maxWaitSeconds,
+    waitClock,
     injectedNotify,
     injectedReadPrMergeState,
     runConfirmMergePhaseFn,
@@ -449,13 +529,9 @@ export async function runConfirmMerge({
 
   progress('INIT', `Confirming merge for standalone Story #${storyId}...`);
 
-  const prNumber = await resolveConfirmPrNumber({
-    pr,
-    storyBranch,
-    gh: ctx.gh,
-    cwd: resolvedCwd,
-    gitSpawnFn: injectedGitSpawn,
-  });
+  const found = await findConfirmPr(ctx, { pr, gitSpawnFn: injectedGitSpawn });
+  if (found.limit) return await pendAtRateLimit(ctx, found.limit);
+  const { prNumber } = found;
   await publishDeliveryStage({
     provider: ctx.provider,
     storyId,

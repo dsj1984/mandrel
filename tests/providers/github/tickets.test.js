@@ -456,7 +456,10 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     cache.set(70, { id: 70, title: 'T70', labels: [], body: '' });
     const gh = makeFlakyGh({
       failures: 1,
-      error: () => new GhRateLimitError('gh-exec: gh API rate limit exceeded'),
+      error: () =>
+        new GhRateLimitError('gh-exec: gh hit a secondary rate limit', {
+          limit: { kind: 'secondary' },
+        }),
     });
     const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r', cache });
 
@@ -479,7 +482,10 @@ describe('providers/github/tickets.js — TicketGateway', () => {
     cache.set(80, { id: 80, title: 'T80', labels: [], body: '' });
     const gh = makeFlakyGh({
       failures: 1,
-      error: () => new GhRateLimitError('gh-exec: gh API rate limit exceeded'),
+      error: () =>
+        new GhRateLimitError('gh-exec: gh hit a secondary rate limit', {
+          limit: { kind: 'secondary' },
+        }),
     });
     const gateway = new TicketGateway({ gh, owner: 'o', repo: 'r', cache });
 

@@ -13,6 +13,8 @@
  * without an import cycle.
  */
 
+import { rethrowPrimaryLimit } from './gh-rate-limit.js';
+
 /** Arm outcome when the CCR auto-merge route refuses: the merge wait merges on green. */
 export const REST_MERGE_ON_GREEN = 'rest-merge-on-green';
 
@@ -231,6 +233,8 @@ export function createRestPr({ api, GhExecError }) {
       });
       return envelope('');
     } catch (err) {
+      // Not GitHub's answer about the PR; on a queue base it would block.
+      rethrowPrimaryLimit(err);
       return { ...envelope(''), mergeOnGreen: true, detail: describe(err) };
     }
   }
