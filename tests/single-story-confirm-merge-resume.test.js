@@ -212,7 +212,8 @@ describe('single-story-confirm-merge --wait', () => {
     let entered = false;
     const { terminal } = await runConfirmMerge({
       storyId: 555,
-      cwd: '/repo',
+      // The land tail takes a real lock under `cwd`/.git.
+      cwd: makeTempDir('story-555-'),
       pr: 77,
       wait: false,
       injectedProvider: makeProvider({
@@ -783,7 +784,8 @@ describe('single-story-confirm-merge — a used-up rate limit before the PR is k
   it('a merged PR whose done flip met the limit names the reset on its pending envelope', async () => {
     const { terminal, result } = await runConfirmMerge({
       storyId: 555,
-      cwd: '/repo',
+      // The land tail takes a real lock under `cwd`/.git.
+      cwd: makeTempDir('story-555-'),
       pr: 77,
       injectedProvider: {
         ...makeProvider(OPEN_STORY),

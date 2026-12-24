@@ -581,8 +581,15 @@ describe('buildDefaultGates — the pre-push quality preview runs at close as tw
 
   // The registered gate list through the real close runner, with a fake spawn
   // that fails exactly the named gate. `format` is dropped: its changed-file
-  // scope would shell out to git against the fake cwd.
-  const runClose = ({ failing, cwd = '/repo', calls = [], log } = {}) =>
+  // scope would shell out to git against the fake cwd. The runner writes gate
+  // evidence under `cwd`, so each close defaults to its own directory: a pass
+  // recorded by one would let the next skip the gate it expects to fail.
+  const runClose = ({
+    failing,
+    cwd = makeTempDir('story-5471-'),
+    calls = [],
+    log,
+  } = {}) =>
     runCloseValidation({
       cwd,
       gates: gatesFor().filter((g) => g.name !== 'format'),
