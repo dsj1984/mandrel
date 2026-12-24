@@ -185,7 +185,8 @@ one line naming the reset and exits **79**, even when only an optional step
 met the limit, so re-run it after the reset. Close and confirm name the reset
 in their terminal envelope and keep their exit codes. Init, the handoff,
 `boot-sweep.js` and `session-title.js` exit 79 only when the limit stopped
-them, not when an optional step was skipped.
+them, not when an optional step was skipped. To see what spent it, run
+`node .agents/scripts/gh-usage-report.js` (this machine's commands only).
 
 The wait probes the checks every poll: a red required check fails fast as
 `checks-failed` instead of burning the budget — as does a required check

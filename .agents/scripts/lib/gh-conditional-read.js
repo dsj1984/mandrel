@@ -19,10 +19,15 @@ export function isNotModified(result) {
 /** The header block `--include` prints before the body. */
 const HEADER_BLOCK = /^HTTP\/[\s\S]*?\r?\n\r?\n/;
 
+/** @returns {string} the headers `text` starts with, or `''`. */
+export function headerBlockOf(text) {
+  return HEADER_BLOCK.exec(text)?.[0] ?? '';
+}
+
 /** An answer printed without headers has no ETag and is all body. */
 function splitHeaders(result) {
   const text = typeof result === 'string' ? result : result?.stdout;
-  const headers = HEADER_BLOCK.exec(String(text ?? ''))?.[0];
+  const headers = headerBlockOf(String(text ?? ''));
   if (!headers) return { etag: null, answer: result };
   return {
     etag: /^etag:[ \t]*(\S+)/im.exec(headers)?.[1] ?? null,

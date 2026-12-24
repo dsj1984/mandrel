@@ -45,6 +45,40 @@ landed Story adds nothing). `story-outcomes-report.js [--since <YYYY-MM-DD>]
 
 ---
 
+## GitHub request usage
+
+Every Mandrel command that calls GitHub appends one line at exit to
+`<tempRoot>/gh-usage.ndjson` (rotated once to `.1` at 1 MiB). Recording is
+always on, local and best-effort: a failed write changes neither the output
+nor the exit code.
+
+- **What a line holds:** script name, Story id when the command was given one,
+  `local` or `cloud`, start time, duration, and one count per method and
+  endpoint shape, split into `ok`, `notModified` (a free 304), `refused` (by a
+  rate limit) and `error`. `limits` holds the last limit and remaining figures
+  an answer carried.
+- **What it never holds:** a title, body, token, login, owner, repository,
+  branch, label, search text or URL. A shape keeps only fixed route words
+  (`GET repos/{owner}/{repo}/issues/{number}`); every other segment is a
+  placeholder and the query is dropped. Other `gh` commands record only the
+  command and subcommand (`pr view`).
+- **What is counted:** each `gh` process Mandrel starts, retries included, and
+  each Projects v2 request sent without `gh`. Not counted: `git`, a request
+  held back because its limit is known to be used up (it is never sent), and
+  `gh` commands an agent types itself.
+- **Figures are a floor.** One call counts as one, but a paginated call or a
+  built-in `gh` command can send several requests; the report marks those rows
+  `+`. A command killed by a signal writes no line.
+
+`node .agents/scripts/gh-usage-report.js [--since <YYYY-MM-DD>] [--json]` adds
+the lines up by command, endpoint, UTC hour the command started, and host,
+largest first, with refused and not-modified requests in their own columns and
+an estimate per Story. It leaves out calls no limit is charged for
+(`gh api rate_limit`, `gh auth token`). Close also prints its own total on one
+stderr line, because a cloud session's temp folder is lost.
+
+---
+
 ## Anti-thrashing: attack the premise
 
 Procedure behind the Re-Plan step of

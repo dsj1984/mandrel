@@ -62,6 +62,7 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'generate-lens-checklists.js',
   'generate-skills-index.js',
   'generate-workflows-doc.js',
+  'gh-usage-report.js',
   'clean-git.js',
   'lint-issue-body.js',
   'mandrel-update-preflight.js',

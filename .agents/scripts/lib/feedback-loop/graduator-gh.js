@@ -9,6 +9,7 @@ import { ensureGhEnv } from '../gh-env.js';
 import { classify, readRateLimits, sendWithinLimit } from '../gh-exec.js';
 import { rateLimitKind, resourceOfArgs } from '../gh-rate-limit.js';
 import { LABEL_COLORS } from '../label-constants.js';
+import { countGhCall } from '../observability/gh-usage.js';
 
 export const DEFAULT_RUN_CHILD_TIMEOUT_MS = 30000;
 
@@ -64,8 +65,10 @@ function spawnToEnd({
 }) {
   return new Promise((resolve) => {
     let child;
+    let settleCount = () => {};
     try {
       ensureGhEnv();
+      if (cmd !== 'git') settleCount = countGhCall(args);
       child = spawnImpl(cmd, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
         cwd,
@@ -89,6 +92,7 @@ function spawnToEnd({
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      settleCount(result);
       resolve(result);
     };
     if (Number.isFinite(timeoutMs) && timeoutMs > 0) {

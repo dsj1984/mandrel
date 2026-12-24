@@ -24,6 +24,7 @@ import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { formatCliError } from './lib/error-redactor.js';
 import { Logger } from './lib/Logger.js';
+import { printOwnUsage } from './lib/observability/gh-usage.js';
 import { emitCloseCrashSignals } from './lib/observability/story-outcome.js';
 import { resolveRunScopedConfig } from './lib/orchestration/run-scoped-config.js';
 import {
@@ -100,7 +101,7 @@ async function main() {
   }
 }
 
-runAsCli(import.meta.url, main, {
+runAsCli(import.meta.url, () => main().finally(printOwnUsage), {
   source: 'single-story-close',
   ownsRateLimit: true,
   propagateExitCode: true,

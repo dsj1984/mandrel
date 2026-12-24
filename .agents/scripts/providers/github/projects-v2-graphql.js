@@ -4,6 +4,10 @@
  * `status:'scopes-missing'` / `unavailable:true` envelopes.
  */
 import { sendWithinLimit } from '../../lib/gh-exec.js';
+import {
+  countGhCall,
+  noteLimitHeaders,
+} from '../../lib/observability/gh-usage.js';
 import { resolveToken } from './auth.js';
 import { withTransientRetry } from './errors.js';
 import { ensureIdentityForQuery } from './identity.js';
@@ -48,22 +52,43 @@ export const isScopesMissingEnvelope = (value) =>
 
 const API = 'https://api.github.com';
 
-function callGithub(ctx, path, init = {}) {
+/**
+ * One request, counted as the `gh api` call it stands in for.
+ *
+ * @template T
+ * @param {{ method: string, path: string, body?: string }} request
+ * @param {(response: Response) => Promise<T>} read throws on a refusal.
+ * @returns {Promise<T>}
+ */
+async function callGithub(ctx, { method, path, body }, read) {
   const fetchImpl = ctx.fetchImpl ?? globalThis.fetch;
-  return fetchImpl(`${API}/${path}`, {
-    ...init,
+  const init = {
+    method,
+    body,
     headers: {
       Accept: 'application/json',
       Authorization: `Bearer ${ctx.token ?? resolveToken()}`,
       'Content-Type': 'application/json',
       'User-Agent': 'node.js',
     },
-  });
+  };
+  const settleCount = countGhCall(['api', '-X', method, path]);
+  try {
+    const response = await fetchImpl(`${API}/${path}`, init);
+    noteLimitHeaders((name) => response.headers?.get?.(name));
+    const answer = await read(response);
+    settleCount({ code: 0 });
+    return answer;
+  } catch (err) {
+    settleCount({ code: null, stderr: err?.message });
+    throw err;
+  }
 }
 
 async function readLimits(ctx) {
   try {
-    return await (await callGithub(ctx, 'rate_limit')).json();
+    const request = { method: 'GET', path: 'rate_limit' };
+    return await callGithub(ctx, request, (response) => response.json());
   } catch {
     return null;
   }
@@ -81,23 +106,23 @@ function graphqlError(message, response) {
   });
 }
 
+async function readGraphqlData(response) {
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw graphqlError(`${response.status}: ${text}`, response);
+  }
+  const json = await response.json();
+  if (json.errors?.length) {
+    throw graphqlError(`errors: ${JSON.stringify(json.errors)}`, response);
+  }
+  return json.data;
+}
+
 async function gql(ctx, query, variables, { retry = false } = {}) {
   await ensureIdentityForQuery(ctx, query);
-  const send = async () => {
-    const response = await callGithub(ctx, 'graphql', {
-      method: 'POST',
-      body: JSON.stringify({ query, variables }),
-    });
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw graphqlError(`${response.status}: ${text}`, response);
-    }
-    const json = await response.json();
-    if (json.errors?.length) {
-      throw graphqlError(`errors: ${JSON.stringify(json.errors)}`, response);
-    }
-    return json.data;
-  };
+  const body = JSON.stringify({ query, variables });
+  const request = { method: 'POST', path: 'graphql', body };
+  const send = () => callGithub(ctx, request, readGraphqlData);
   const run = () =>
     sendWithinLimit({
       resource: 'graphql',
