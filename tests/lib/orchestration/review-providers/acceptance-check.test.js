@@ -1,17 +1,25 @@
 /**
  * The acceptance check: one fresh call beside the bug review. Every host call
- * goes through the injected spawn seam; no CLI and no repository is reached.
+ * goes through the injected spawn seam, so no CLI is reached; only the cases
+ * on what changed since a raise read a repository, a temporary one.
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
+import { gitSpawn } from '../../../../.agents/scripts/lib/git-utils.js';
 import { runCodeReview } from '../../../../.agents/scripts/lib/orchestration/code-review.js';
 import {
   buildReviewDeposit,
   depositAsComputedReview,
 } from '../../../../.agents/scripts/lib/orchestration/review-deposit.js';
-import { readReviewHistory } from '../../../../.agents/scripts/lib/orchestration/review-history.js';
+import {
+  readReviewHistory,
+  recordOverriddenIds,
+} from '../../../../.agents/scripts/lib/orchestration/review-history.js';
 import { reviewWithAcceptance } from '../../../../.agents/scripts/lib/orchestration/review-providers/acceptance-check.js';
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
 import { findingId } from '../../../../.agents/scripts/lib/orchestration/review-providers/finding-identity.js';
@@ -80,6 +88,47 @@ describe('the acceptance check', () => {
     assert.notEqual(findingId(out.findings[0]), findingId(out.findings[1]));
     assert.deepEqual(out.tally, { total: 2, met: 0, unmet: 2, unjudged: 0 });
     assert.deepEqual(out.degradations, []);
+  });
+
+  it('AC-9: asks where the gap is, and the id is the criterion alone, as recorded before', async () => {
+    const answer = (place) =>
+      envelope({
+        criteria: [
+          { index: 0, verdict: 'unmet', reason: 'r', ...place },
+          { index: 1, verdict: 'met', reason: 'r', file: null, line: null },
+        ],
+      });
+    const places = [
+      [{}, {}],
+      [{ file: null, line: null }, {}],
+      [{ file: ' ', line: 3 }, {}],
+      [{ file: 'src/a.js', line: 0 }, { file: 'src/a.js' }],
+      [
+        { file: 'src/a.js', line: 4 },
+        { file: 'src/a.js', line: 4 },
+      ],
+      [
+        { file: 'src/b.js', line: 90 },
+        { file: 'src/b.js', line: 90 },
+      ],
+    ];
+    for (const [given, kept] of places) {
+      const out = await run(TWO, [answer(given)]);
+      const [{ file, line, ...finding }] = out.findings;
+      assert.deepEqual(
+        [file, line],
+        [kept.file, kept.line],
+        JSON.stringify(given),
+      );
+      assert.equal(findingId({ ...finding, file, line }), '47be8c349ae0');
+      const schema = JSON.parse(
+        out.calls[0].args[out.calls[0].args.indexOf('--json-schema') + 1],
+      );
+      const item = schema.properties.criteria.items;
+      assert.equal(item.properties.file.type, 'string');
+      assert.equal(item.properties.line.type, 'integer');
+      assert.deepEqual(item.required, ['index', 'verdict', 'reason']);
+    }
   });
 
   it('reads the repository read-only and is given criteria, refs and waivers as claims', async () => {
@@ -160,6 +209,8 @@ describe('the acceptance check inside the review', () => {
     verifier = {},
     codeReview = {},
     config = { project: { paths: { tempRoot: makeTempDir('acceptance-') } } },
+    vote = 'confirmed',
+    ...extra
   }) {
     const inputs = [];
     const spawnFn = async (_file, _args, { input }) => {
@@ -167,7 +218,7 @@ describe('the acceptance check inside the review', () => {
       return isAcceptance(input)
         ? acceptance
         : envelope({
-            verdict: 'confirmed',
+            verdict: vote,
             evidence: { file: 'src/a.js', line: 1 },
             reason: 'missing',
           });
@@ -195,8 +246,206 @@ describe('the acceptance check inside the review', () => {
       gitSpawnFn: () => ({ status: 0, stdout: 'a\n', stderr: '' }),
       historyDeps: { config: resolved },
       resolveConfigFn: () => resolved,
+      ...extra,
     }).then((out) => ({ out, inputs, config: resolved }));
   }
+
+  const unmetAt = (place) =>
+    envelope({
+      criteria: [
+        { index: 0, verdict: 'unmet', reason: 'missing', ...place },
+        { index: 1, verdict: 'met', reason: 'there' },
+      ],
+    });
+  const TITLE = 'Acceptance criterion not met: GET /a answers 400';
+  const listed = (report) => report.split(TITLE).length - 1;
+
+  for (const [name, place] of [
+    ['another file', { file: 'src/z.js', line: 80 }],
+    ['the same place', { file: 'src/a.js', line: 5 }],
+    ['no file', {}],
+  ]) {
+    it(`AC-11: a criterion raised again at ${name} is listed once and not re-checked`, async () => {
+      const first = await review({
+        acceptance: unmetAt({ file: 'src/a.js', line: 4 }),
+      });
+      assert.match(first.out.report, /`src\/a\.js:4`/);
+      const again = await review({
+        acceptance: unmetAt(place),
+        config: first.config,
+      });
+      assert.equal(again.out.severity.critical, 1);
+      assert.equal(again.out.findings.length, 1);
+      assert.equal(listed(again.out.report), 1);
+      assert.equal(again.out.findings[0].carried, undefined);
+      const { runs } = readReviewHistory(7, { config: first.config });
+      assert.deepEqual(runs[1].earlierCriticals, [
+        { id: runs[0].findings[0].id, status: 'still-open' },
+      ]);
+      assert.equal(runs[1].findings[0].id, runs[0].findings[0].id);
+    });
+  }
+
+  it('AC-11: a criterion raised again after an override is listed once, saying why it does not block', async () => {
+    const place = { file: 'src/a.js', line: 4 };
+    const first = await review({ acceptance: unmetAt(place) });
+    const { config } = first;
+    recordOverriddenIds(7, [findingId(first.out.findings[0])], { config });
+    for (const at of [place, {}]) {
+      const { out } = await review({ acceptance: unmetAt(at), config });
+      assert.equal(out.halted, false);
+      assert.equal(listed(out.report), 1);
+      assert.match(out.report, /Not blocking: .*overridden earlier/);
+    }
+  });
+
+  it('AC-11: a criterion raised again and refuted by the verifier is listed once', async () => {
+    const acceptance = unmetAt({ file: 'src/a.js', line: 4 });
+    const first = await review({ acceptance });
+    const { out } = await review({
+      acceptance: unmetAt({ file: 'src/z.js', line: 80 }),
+      config: first.config,
+      vote: 'refuted',
+    });
+    assert.equal(out.halted, false);
+    assert.equal(listed(out.report), 1);
+  });
+
+  it('AC-11: a criterion carried because nobody judged it again is listed once', async () => {
+    const first = await review({
+      acceptance: unmetAt({ file: 'src/a.js', line: 4 }),
+    });
+    const later = await review({
+      acceptance: verdicts([1, 'met']),
+      config: first.config,
+    });
+    assert.equal(later.out.halted, true);
+    assert.equal(listed(later.out.report), 1);
+    assert.match(later.out.report, /\*\*still open\*\*/);
+  });
+
+  it('AC-12: an unmet criterion blocks although skipPaths matches its file', async () => {
+    const { out } = await review({
+      acceptance: unmetAt({ file: 'gen/api.js', line: 2 }),
+      codeReview: { skipPaths: ['gen/**'] },
+    });
+    assert.equal(out.halted, true);
+    assert.equal(out.findings[0].file, 'gen/api.js');
+    assert.doesNotMatch(out.report, /Skipped by/);
+  });
+
+  describe('AC-8: what a criterion no longer unmet is recorded as', () => {
+    /** Two commits: `origin/main`, then a Story change on `story-7`. */
+    function storyRepo() {
+      const dir = makeTempDir('acceptance-repo-');
+      const git = (...args) => {
+        const identity = ['user.name=t', 'user.email=t@example.invalid'];
+        const settings = [
+          ...identity,
+          'core.hooksPath=/dev/null',
+          'commit.gpgsign=false',
+        ].flatMap((s) => ['-c', s]);
+        const out = spawnSync('git', [...settings, ...args], {
+          cwd: dir,
+          encoding: 'utf8',
+        });
+        assert.equal(out.status, 0, `git ${args.join(' ')}: ${out.stderr}`);
+        return out.stdout.trim();
+      };
+      const write = (file, text) => {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), text);
+      };
+      const commit = (files) => {
+        for (const [file, text] of Object.entries(files)) write(file, text);
+        git('add', '.');
+        git('commit', '-q', '--allow-empty', '-m', 'c');
+        return git('rev-parse', 'HEAD');
+      };
+      git('init', '-q', '-b', 'main');
+      const base = commit({
+        'src/a.js': 'base\n',
+        'src/other.js': 'base\n',
+        'baselines/crap.json': '{}\n',
+      });
+      git('update-ref', 'refs/remotes/origin/main', base);
+      git('checkout', '-q', '-b', 'story-7');
+      const raised = commit({
+        'src/a.js': 'story\n',
+        'src/b.js': 'story\n',
+        'baselines/crap.json': '{"n":1}\n',
+      });
+      /** `origin/main` moves on in `files` and is merged into the Story. */
+      const mergeBase = (files) => {
+        git('checkout', '-q', 'main');
+        git('update-ref', 'refs/remotes/origin/main', commit(files));
+        git('checkout', '-q', 'story-7');
+        git('merge', '-q', '--no-edit', 'origin/main');
+        return git('rev-parse', 'HEAD');
+      };
+      return { dir, raised, commit, mergeBase };
+    }
+
+    /** The status recorded for a criterion raised at `raised`, gone at `next`. */
+    async function statusAfter(next, { reRaised = false } = {}) {
+      const repo = storyRepo();
+      const at = { cwd: repo.dir, gitSpawnFn: gitSpawn };
+      const gap = unmetAt({ file: 'src/other.js', line: 1 });
+      const first = await review({
+        ...at,
+        acceptance: gap,
+        headRef: repo.raised,
+      });
+      assert.equal(first.out.halted, true);
+      const later = await review({
+        ...at,
+        acceptance: reRaised ? gap : verdicts([0, 'met'], [1, 'met']),
+        headRef: next(repo),
+        config: first.config,
+        vote: 'refuted',
+      });
+      assert.equal(later.out.halted, false);
+      const [, run] = readReviewHistory(7, { config: first.config }).runs;
+      const [{ status }] = run.earlierCriticals;
+      if (!reRaised) {
+        assert.match(later.out.report, new RegExp(`\\*\\*${status}\\*\\*`));
+      }
+      return status;
+    }
+
+    for (const [name, next, status] of [
+      [
+        'a file of the Story diff changed',
+        ({ commit }) => commit({ 'src/a.js': 'fixed\n' }),
+        'fixed',
+      ],
+      [
+        'the Story undid its change to a file',
+        ({ commit }) => commit({ 'src/a.js': 'base\n' }),
+        'fixed',
+      ],
+      ['nothing changed', ({ commit }) => commit({}), 'refuted'],
+      [
+        'only a baseline changed',
+        ({ commit }) => commit({ 'baselines/crap.json': '{"n":2}\n' }),
+        'refuted',
+      ],
+      [
+        'a base merge touched none of the Story files',
+        ({ mergeBase }) => mergeBase({ 'src/other.js': 'moved\n' }),
+        'refuted',
+      ],
+    ]) {
+      it(`${status} when ${name}`, async () => {
+        assert.equal(await statusAfter(next), status);
+      });
+    }
+
+    it('fixed as well when the reviewer raises it again and the verifier refutes that', async () => {
+      const next = ({ commit }) => commit({ 'src/a.js': 'fixed\n' });
+      assert.equal(await statusAfter(next, { reRaised: true }), 'fixed');
+    });
+  });
 
   it('an unmet item halts, is verified as a criterion and is never swept', async () => {
     const { out, inputs, config } = await review({

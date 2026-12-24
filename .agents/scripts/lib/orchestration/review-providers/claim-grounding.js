@@ -196,7 +196,7 @@ function reasonTokens(degradations) {
 }
 
 function annotateContext(finding, tokens) {
-  const names = [finding.file, finding.claim?.path, finding.claim?.symbol];
+  const names = [finding.file, finding.claim?.path];
   if (!names.some((name) => name && tokens.has(name))) return finding;
   return { ...finding, context: TRUNCATED_CONTEXT };
 }

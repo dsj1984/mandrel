@@ -7,7 +7,7 @@
  */
 
 import { hasSurvivingCritical } from '../audit-suite/findings.js';
-import { remoteBaseRef } from '../changed-files.js';
+import { diffNameOnly, remoteBaseRef } from '../changed-files.js';
 import { resolveConfig } from '../config-resolver.js';
 import { gitSpawn } from '../git-utils.js';
 import { PROJECT_ROOT } from '../project-root.js';
@@ -43,11 +43,16 @@ import {
   resolveNoVerdictHalt,
 } from './review-providers/degraded-gates.js';
 import { mergeFamilies } from './review-providers/finding-families.js';
-import { findingInstances } from './review-providers/finding-identity.js';
+import {
+  findingId,
+  findingInstances,
+  isAcceptance,
+} from './review-providers/finding-identity.js';
 import {
   countBySeverity,
   renderFindings,
 } from './review-providers/findings-renderer.js';
+import { stubbedPaths } from './review-providers/generated-diff.js';
 import { loadReviewGuidance } from './review-providers/review-guidance.js';
 import { withReviewHost } from './review-providers/review-host.js';
 import { createReviewProvider } from './review-providers/review-provider-factory.js';
@@ -340,7 +345,8 @@ function resolveHalt(
 
 /**
  * Drop findings whose file, or every instance file, matches a `skipPaths`
- * glob. Config only: guidance prose cannot reach this.
+ * glob. An unmet criterion is the Story's, not its file's, so it always stays.
+ * Config only: guidance prose cannot reach this.
  */
 function applySkipPaths(findings, skipPaths) {
   if (!Array.isArray(skipPaths) || skipPaths.length === 0) {
@@ -348,6 +354,7 @@ function applySkipPaths(findings, skipPaths) {
   }
   const isSkipped = globMatcher(skipPaths, { dot: true });
   const kept = findings.filter((f) => {
+    if (isAcceptance(f)) return true;
     const files = findingInstances(f).map((i) => i.file);
     return !(files.length > 0 && files.every((file) => isSkipped(file)));
   });
@@ -369,16 +376,26 @@ function readHistory(ticketId, historyDeps) {
   return historyDeps ? readReviewHistory(ticketId, historyDeps) : null;
 }
 
+/** An unmet criterion is judged whole, so a raise at any place settles it. */
+const settles = (finding, entry) =>
+  isAcceptance(entry.finding)
+    ? findingId(finding) === entry.id
+    : raisedAgain(finding, entry.finding);
+
 /** How the current run settles an earlier CRITICAL it raised again, if it did. */
-function settleInRun(entry, findings) {
-  const again = findings.filter((f) => raisedAgain(f, entry.finding));
+function settleInRun(entry, findings, reviewInput, opts) {
+  const again = findings.filter((f) => settles(f, entry));
   if (again.some((f) => f.severity === 'critical')) {
     return { status: 'still-open' };
   }
   const flagged = again.find((f) => f.unverified || f.ungrounded);
-  return flagged
-    ? { status: 'refuted', reason: flagged.unverified || flagged.ungrounded }
-    : null;
+  if (!flagged) return null;
+  return {
+    status: isAcceptance(entry.finding)
+      ? goneStatus(entry, reviewInput, opts)
+      : 'refuted',
+    reason: flagged.unverified || flagged.ungrounded,
+  };
 }
 
 /** A stored history record as a CRITICAL the verifier can re-check. */
@@ -422,6 +439,35 @@ function instanceFilesChanged({ finding, headSha }, headRef, opts) {
 }
 
 /**
+ * Did a non-generated file of the Story's own diff change since the raising
+ * head? The diff is read at both heads, so undoing a file's change counts, and
+ * a base merge counts only for a file the Story changes too.
+ */
+function storyFilesChanged({ headSha }, { baseRef, headRef }, opts) {
+  const cwd = opts.cwd ?? PROJECT_ROOT;
+  const gitSpawnFn = opts.gitSpawnFn ?? gitSpawn;
+  const names = (range) => diffNameOnly({ range, cwd, gitSpawn: gitSpawnFn });
+  try {
+    const own = new Set(
+      [headSha, headRef].flatMap((head) => names(`${baseRef}...${head}`)),
+    );
+    const changed = names(`${headSha}..${headRef}`).filter((f) => own.has(f));
+    const deps = { cwd, gitSpawnFn, headRef };
+    return stubbedPaths(changed, deps).size < changed.length;
+  } catch {
+    return false;
+  }
+}
+
+/** How an earlier CRITICAL that is gone ended: by a change, or never real. */
+function goneStatus(entry, reviewInput, opts) {
+  const changed = isAcceptance(entry.finding)
+    ? storyFilesChanged(entry, reviewInput, opts)
+    : instanceFilesChanged(entry, reviewInput.headRef, opts);
+  return changed ? 'fixed' : 'refuted';
+}
+
+/**
  * Settle every open earlier CRITICAL: re-raised, refuted in this run, or else
  * re-verified at the current head. Only a verifier refutation resolves an
  * absent one; anything else carries it into this run's findings as blocking.
@@ -431,7 +477,9 @@ async function carryForward({ findings, history, reviewInput, opts, owned }) {
   const absent = [];
   for (const entry of earlierCriticals(history)) {
     if (entry.status !== 'open') continue;
-    const inRun = settleOwned(entry, owned) ?? settleInRun(entry, findings);
+    const inRun =
+      settleOwned(entry, owned) ??
+      settleInRun(entry, findings, reviewInput, opts);
     if (inRun) outcomes.push({ id: entry.id, ...inRun });
     else absent.push(entry);
   }
@@ -445,12 +493,8 @@ async function carryForward({ findings, history, reviewInput, opts, owned }) {
   absent.forEach((entry, i) => {
     const { outcome, reason } = checked.results[i];
     if (outcome === 'refuted') {
-      const fixed = instanceFilesChanged(entry, reviewInput.headRef, opts);
-      outcomes.push({
-        id: entry.id,
-        status: fixed ? 'fixed' : 'refuted',
-        reason,
-      });
+      const status = goneStatus(entry, reviewInput, opts);
+      outcomes.push({ id: entry.id, status, reason });
       return;
     }
     carried.push({ ...stored[i], carried: reason, recheck: outcome });
@@ -459,9 +503,17 @@ async function carryForward({ findings, history, reviewInput, opts, owned }) {
   return { ...checked, findings: [...findings, ...carried], outcomes };
 }
 
-function earlierSection(history, outcomes) {
+/**
+ * A criterion this run raises, blocking or not, is listed as its finding, not
+ * here as well.
+ */
+function earlierSection(history, outcomes, findings) {
   const now = new Map(outcomes.map((o) => [o.id, o]));
-  return earlierCriticals(history).map((e) => {
+  const raised = new Set(
+    findings.filter((f) => isAcceptance(f) && !f.carried).map(findingId),
+  );
+  const earlier = earlierCriticals(history).filter((e) => !raised.has(e.id));
+  return earlier.map((e) => {
     const settled = now.get(e.id) ?? e;
     return {
       id: e.id,
@@ -489,7 +541,10 @@ async function applyHistory({ findings, history, reviewInput, opts, owned }) {
     opts,
     owned,
   });
-  return { ...carry, earlier: earlierSection(history, carry.outcomes) };
+  return {
+    ...carry,
+    earlier: earlierSection(history, carry.outcomes, carry.findings),
+  };
 }
 
 const addVerification = (a, b = {}) =>

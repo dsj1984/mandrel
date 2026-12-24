@@ -5,8 +5,8 @@ import test from 'node:test';
 
 import {
   appendReviewRun,
+  atSamePlace,
   earlierCriticals,
-  instancesOverlap,
   markRepeats,
   readReviewHistory,
   recordOverriddenIds,
@@ -291,13 +291,34 @@ test('#5974 AC-9: a history written before earlier-CRITICAL outcomes reads as op
   assert.deepEqual(earlierCriticals({ runs: [], overridden: [] }), []);
 });
 
-test('instancesOverlap: a shared file within ten lines, or two empty lists', () => {
+test('atSamePlace: a shared file within ten lines, or either raise naming no place', () => {
   const at = (file, line) => ({ file, line });
-  assert.equal(instancesOverlap([at('a.js', 10)], [at('a.js', 20)]), true);
-  assert.equal(instancesOverlap([at('a.js', 10)], [at('a.js', 21)]), false);
-  assert.equal(instancesOverlap([at('a.js', 10)], [at('b.js', 10)]), false);
-  assert.equal(instancesOverlap([], []), true);
-  assert.equal(instancesOverlap([at('a.js', 10)], []), false);
+  const same = (now, before, category = 'bug') =>
+    atSamePlace({ category, instances: now }, before);
+  assert.equal(same([at('a.js', 10)], [at('a.js', 20)]), true);
+  assert.equal(same([at('a.js', 10)], [at('a.js', 21)]), false);
+  assert.equal(same([at('a.js', 10)], [at('b.js', 10)]), false);
+  assert.equal(same([], []), true);
+  assert.equal(same([at('a.js', 10)], []), true);
+  assert.equal(same([], [at('a.js', 10)]), true);
+  assert.equal(same([at('a.js', 10)], [at('a.js')]), false);
+  assert.equal(same([at('a.js', 10)], [at('a.js')], 'acceptance'), true);
+  assert.equal(same([at('a.js')], [at('b.js')], 'acceptance'), false);
+});
+
+test('markRepeats: a classed finding with no place never takes the id of an earlier one with nothing swept', () => {
+  const placeless = finding({ class: 'unbounded-retry', file: undefined });
+  const earlier = {
+    id: 'earlier',
+    class: 'unbounded-retry',
+    instances: [{ file: 'src/a.js', line: 10 }],
+  };
+  const [out] = markRepeats([placeless], {
+    runs: [{ headSha: 'a', findings: [earlier] }],
+    overridden: [],
+  });
+  assert.notEqual(findingId(out), 'earlier');
+  assert.ok(!out.repeat);
 });
 
 test('appendReviewRun: a carried CRITICAL keeps its recheck outcome', (t) => {

@@ -753,8 +753,10 @@ criteria, the refs and any `Verify-waiver:` claims. It is separate because a
 large diff is reviewed in chunks, and one chunk would report criteria met in
 another as unmet. Each unmet criterion is a CRITICAL that takes the normal
 path — verification, history, the `delivery.codeReview.maxRounds` cap,
-override. Handoff and close both compute through `computeStoryScopeReview`,
-so neither can skip it; a missing CLI or verdict is a degradation under
+override. Its id is the criterion text alone; the file and line the reviewer
+names only tell a second raise of the same gap from one at another place.
+Handoff and close both compute through `computeStoryScopeReview`, so neither
+can skip it; a missing CLI or verdict is a degradation under
 `delivery.codeReview.onNoVerdict`. ADR
 [`20261221-6410`](decisions/20261221-6410.md) records why.
 
@@ -856,9 +858,10 @@ changing its shape (full per-field reference:
   whose every finding is critical and halts close before auto-merge) and
   `codex` (`codex exec`); a host with neither CLI skips it. Pin
   `code-review` or `codex` to choose the CLI. A diff larger than
-  `codeReview.maxChunkChars` is reviewed in file-aligned chunks, each call
-  bounded by `codeReview.invokeTimeoutMs`, and `codeReview.onNoVerdict`
-  decides whether a slice left without a verdict is reported or blocks
+  `codeReview.maxChunkChars` is reviewed in file-aligned chunks, three calls
+  at a time, each call bounded by `codeReview.invokeTimeoutMs`, and
+  `codeReview.onNoVerdict` decides whether a slice left without a verdict is
+  reported or blocks
   (the rubric is `PROMPT_HEAD` in
   [`review-providers/code-review.js`](../.agents/scripts/lib/orchestration/review-providers/code-review.js)).
 - **`delivery.mergeWatch.{mode,maxWaitSeconds,maxBudgetSeconds}`** — posture

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { reviewGateValue } from '../../../../.agents/scripts/lib/orchestration/review-providers/degraded-gates.js';
+import { buildStoryReviewCrossRefBody } from '../../../../.agents/scripts/lib/orchestration/single-story-close/phases/code-review.js';
 import {
   buildOutcomeTally,
   formatReviewOutcomeLines,
@@ -48,11 +49,35 @@ test('buildOutcomeTally: severity counts are carried through verbatim', () => {
 test('buildOutcomeTally: a degraded gate names the surface rather than a bare count', () => {
   const tally = buildOutcomeTally({
     severity: severity(),
-    degradations: DEGRADED,
+    degradations: [{ ...DEGRADED[0], kind: 'verdict-missing' }],
   });
 
   assert.match(tally, /biome/);
   assert.doesNotMatch(tally, /degraded gates: none/);
+  assert.doesNotMatch(tally, /less context/);
+});
+
+test('AC-3, AC-4: the Story notification says a review had less context, apart from the degraded gates', () => {
+  const body = buildStoryReviewCrossRefBody({
+    prUrl: 'https://example.test/pull/7',
+    prNumber: 7,
+    commentUrl: 'https://example.test/pull/7#c',
+    severity: severity(),
+    degradations: [
+      {
+        gate: 'codeReview',
+        surface: 'model-bug-review',
+        kind: 'context-reduced',
+        reason: 'callers block incomplete: 3 symbol(s) not checked in full',
+      },
+    ],
+  });
+
+  assert.match(
+    body,
+    /degraded gates: none · reviewed with less context: codeReview\/model-bug-review \(callers block incomplete: 3 symbol\(s\) not checked in full\)\.$/,
+  );
+  assert.doesNotMatch(body, /not run/);
 });
 
 test('formatReviewOutcomeLines: a healthy review is exactly one line and raises no warning', () => {
@@ -77,7 +102,8 @@ test('formatReviewOutcomeLines: a degraded review adds a second, explicitly-word
   });
 
   assert.equal(lines.length, 2);
-  assert.match(lines[1], /DEGRADED/);
+  assert.match(lines[1], /DEGRADED — reviewed with less context/);
+  assert.doesNotMatch(lines.join('\n'), /not run/);
   assert.match(
     lines[1],
     /not blocked/,
