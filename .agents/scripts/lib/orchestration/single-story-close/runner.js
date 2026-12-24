@@ -23,7 +23,6 @@ import {
 } from '../single-story-lease-guard.js';
 import { resolveLandedPr } from '../story-head-pr.js';
 import { createStoryProgress } from '../story-progress.js';
-import { publishStagePhase } from '../story-stage-publish.js';
 import { createPhaseTimer } from './phase-timer.js';
 import { runConfirmMergePhase } from './phases/confirm-merge.js';
 import {
@@ -489,7 +488,6 @@ async function finishPhase(ctx, deps) {
 
 /** Each phase extends the shared context; a non-null return ends the run. */
 const CLOSE_PIPELINE = Object.freeze([
-  publishStagePhase('close'),
   loadStoryPhase,
   graphqlPreflightPhase,
   resolveBasePhase,

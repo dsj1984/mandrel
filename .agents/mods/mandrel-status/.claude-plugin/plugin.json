@@ -1,9 +1,0 @@
-{
-  "name": "mandrel-status",
-  "version": "0.1.0",
-  "description": "Beta, read-only: one line above the prompt when a /mandrel-deliver Story needs you",
-  "author": {
-    "name": "Mandrel"
-  },
-  "types": "./types/index.d.ts"
-}

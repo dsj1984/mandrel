@@ -52,7 +52,6 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'deliver-recover.js',
   'deliver-run.js',
   'diagnose-friction.js',
-  'dispatch.js',
   'drain-pending-cleanup.js',
   'evidence-gate.js',
   'file-ci-gap.js',

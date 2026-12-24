@@ -33,7 +33,7 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (77).** Each governs the surface named beside it; a
+**In force (75).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
@@ -54,7 +54,6 @@ superseded — open it before citing it.
 | [`20261206-payload-boundary`](decisions/20261206-payload-boundary.md) | Contributor-only tooling lives outside the `.agents/` payload; shipped code never imports unshipped code | `scripts/lib/payload-boundary.js` | Accepted |
 | [`20261204-6263`](decisions/20261204-6263.md) | The held review has one rubric source, the reviewer prompt | `.agents/scripts/lib/orchestration/review-providers/code-review.js` | Accepted |
 | [`20261128-6183b`](decisions/20261128-6183b.md) | The coordination channel is advisory typed events on issue comments | `.agents/scripts/lib/coordination/pertinence.js` | Accepted |
-| [`20261128-6183a`](decisions/20261128-6183a.md) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` | `lib/cli/ui/server.js` | Accepted |
 | [`20261111-6054`](decisions/20261111-6054.md) | Over REST, a merge-queue base is armed through the CCR route | `.agents/scripts/lib/orchestration/merge-queue.js` | Accepted |
 | [`20261110-6040`](decisions/20261110-6040.md) | `/mandrel-orchestrate` is reactive, acts only on recorded authority, and splits scripts from the host | `.agents/scripts/lib/orchestrate/ledger.js` | Accepted |
 | [`20261021-5844`](decisions/20261021-5844.md) | This repository's Claude Code settings grant Bash and Write broadly; the deny list is a guardrail | `.claude/settings.json` | Accepted in part |
@@ -64,7 +63,6 @@ superseded — open it before citing it.
 | [`20261017-5755b`](decisions/20261017-5755b.md) | Per-file duplication regressions compare duplicated lines, not the ratio | `.agents/scripts/lib/baselines/kinds/duplication.js` | Accepted |
 | [`20261013-5655`](decisions/20261013-5655.md) | Claude Code and Codex are the supported workflow-surface hosts | `.agents/scripts/lib/codex/skills-projection.js` | Accepted |
 | [`20261002-5548`](decisions/20261002-5548.md) | A coverage-capture stamp vouches only for the tree the suite ran on | `.agents/scripts/lib/coverage-capture.js` | Accepted |
-| [`20261002-5544`](decisions/20261002-5544.md) | Claude Code mods are a beta, optional, read-only add-on | `.agents/docs/runbooks/mods.md` | Accepted |
 | [`20260925-5436`](decisions/20260925-5436.md) | One auditor per lens by default; the dynamic-workflow audit path is retired | `.agents/workflows/helpers/audit-lens-core.md` | Accepted |
 | [`20260918-5382`](decisions/20260918-5382.md) | The `.agentrc` surface carries only keys someone sets; tuning constants live at their read site | `scripts/lib/agentrc-key-ceiling.js` | Accepted |
 | [`20260917-5357`](decisions/20260917-5357.md) | Concurrent dispatch requires per-Story worktrees; the cap clamps to 1 when isolation is off | `.agents/scripts/lib/config/runners.js` | Accepted |
@@ -118,12 +116,13 @@ superseded — open it before citing it.
 | [`20260512-loop-adoption`](decisions/20260512-loop-adoption.md) | Adopt built-in `/loop`; no homegrown surface to reconcile | `.agents/scripts/lib/util/poll-loop.js` | Accepted |
 | [`20260513-command-naming-discipline`](decisions/20260513-command-naming-discipline.md) | Domain-vocabulary command names; single Mandrel-prefixed discover… | `.agents/scripts/sync-claude-commands.js` | Accepted in part |
 
-**Closed (39).** Body collapsed to a one-line outcome; full text
+**Closed (41).** Body collapsed to a one-line outcome; full text
 at the release tag named in the entry.
 
 | Decision | Recorded | Status |
 | --- | --- | --- |
 | [`20261201-6229`](decisions/20261201-6229.md) | The ratchets CI runs raise the agentrc leaf-key ceiling to 178 (superseded) | Superseded |
+| [`20261128-6183a`](decisions/20261128-6183a.md) | The dispatch board lives inside the package as `mandrel ui`, a face over `mandrel dispatch` (reverted) | Reverted |
 | [`20261123-6157`](decisions/20261123-6157.md) | The coordination channel raises the agentrc leaf-key ceiling to 177 (superseded) | Superseded |
 | [`20261123-6156`](decisions/20261123-6156.md) | Review timeout and chunk size raise the agentrc leaf-key ceiling to 175 (superseded) | Superseded |
 | [`20261119-6137`](decisions/20261119-6137.md) | Dispatch model overrides raise the agentrc leaf-key ceiling to 173 (superseded) | Superseded |
@@ -133,6 +132,7 @@ at the release tag named in the entry.
 | [`20261112-6068`](decisions/20261112-6068.md) | Untested CLI wiring raises the agentrc leaf-key ceiling to 169 (superseded) | Superseded |
 | [`20261111-6050`](decisions/20261111-6050.md) | Close's CI revalidation after a base merge raises the agentrc leaf-key ceiling to 168 (superseded) | Superseded |
 | [`20261108-6031`](decisions/20261108-6031.md) | The CRAP preview scope raises the agentrc leaf-key ceiling to 160 (superseded) | Superseded |
+| [`20261002-5544`](decisions/20261002-5544.md) | Claude Code mods are a beta, optional, read-only add-on (reverted) | Reverted |
 | [`20260917-5343`](decisions/20260917-5343.md) | The delivering worker owns its acceptance verdict, and a recorded verdict buys one rerun | Superseded |
 | [`20260519-adapter-layer-removed`](decisions/20260519-adapter-layer-removed.md) | Delete the `IExecutionAdapter` abstraction (superseded) | Superseded |
 | [`20260514-drop-churn-idle`](decisions/20260514-drop-churn-idle.md) | Drop `churn` + `idle` from active perf-signal taxonomy (superseded) | Superseded |

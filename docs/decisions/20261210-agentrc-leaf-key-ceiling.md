@@ -98,6 +98,9 @@ filled with rows that differed only by key.
   ([`20261224-maintainability-gate-retired`](20261224-maintainability-gate-retired.md)).
 - Removed `delivery.quality.autoRefresh.enabled` (Story #6452, 171): it had no
   reader, so it switched nothing.
+- Removed `delivery.environments` and `delivery.dispatchModels` (Story #6455,
+  169): the dispatch command and board that read them are gone
+  ([`20261128-6183a`](20261128-6183a.md)).
 
 ### Consequences
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://mandrel.dev/baselines/context-budget.schema.json",
-  "generatedAt": "2026-12-24T17:55:40.768Z",
+  "generatedAt": "2026-12-24T18:12:39.405Z",
   "toleranceBytes": 2048,
   "tiers": {
     "alwaysLoaded": {
@@ -25,11 +25,11 @@
       ]
     },
     "mandatoryRead": {
-      "totalBytes": 218663,
+      "totalBytes": 217608,
       "files": [
         {
           "path": "docs/architecture.md",
-          "bytes": 102053
+          "bytes": 101035
         },
         {
           "path": "docs/data-dictionary.md",
@@ -37,7 +37,7 @@
         },
         {
           "path": "docs/decisions.md",
-          "bytes": 23442
+          "bytes": 23405
         },
         {
           "path": "docs/patterns.md",

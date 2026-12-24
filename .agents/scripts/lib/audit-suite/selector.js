@@ -62,8 +62,8 @@ const WEB_ASSET_EXTENSIONS = Object.freeze(['.html', '.css', '.jsx', '.tsx']);
 
 /**
  * A dependency's or fixture's asset says nothing about the consumer's own
- * surface — nor does the synced Mandrel payload (`.agents/`), whose beta mods
- * ship `.tsx` hook modules.
+ * surface — nor does the synced Mandrel payload (`.agents/`), which is not the
+ * consumer's code.
  */
 const WEB_SCAN_SKIP_DIRS = Object.freeze([
   '.agents',

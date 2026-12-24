@@ -887,10 +887,7 @@ describe('story-handoff — one depositor predicate (AC-2)', () => {
 
 describe('story-handoff — a predicted incremental skip is never the depositor', () => {
   // Default `crap.targetDirs` is `['src']`; none of these sit under it.
-  const OUTSIDE_TARGETS = [
-    '.agents/mods/mandrel-status/index.tsx',
-    'docs/decisions.md',
-  ];
+  const OUTSIDE_TARGETS = ['site/index.tsx', 'docs/decisions.md'];
 
   test('a diff with no file under crap.targetDirs deposits via the evidence-gate test run', async () => {
     const h = harness({ changed: OUTSIDE_TARGETS });
@@ -1784,9 +1781,8 @@ describe('story-handoff — the default block writes the label and the friction 
     assert.equal(exitCode, 1);
     assert.equal(updates.length, 1);
     assert.deepEqual(updates[0].payload.labels.add, ['agent::blocked']);
-    // The delivery-stage comment is posted first, on handoff entry.
-    assert.match(comments[0].body, /"stage":"handoff"/);
-    assert.match(comments[1].body, /story-handoff blocked: remote-unreachable/);
+    assert.equal(comments.length, 1);
+    assert.match(comments[0].body, /story-handoff blocked: remote-unreachable/);
   });
 
   test('a provider that fails to build degrades to a warning, keeping the block', async () => {
@@ -1808,12 +1804,37 @@ describe('story-handoff — the default block writes the label and the friction 
     );
   });
 
-  test('a fix-required settle writes no label and no comment beyond the stage', async () => {
+  test('a refused comment and a refused label each warn, and the run stays blocked', async () => {
+    const h = harness({ world: gitWorld({ lsRemoteFails: true }) });
+    delete h.deps.block;
+    h.deps.createProviderFn = () => ({
+      async getTicketComments() {
+        return [];
+      },
+      async postComment() {
+        throw new Error('comments refused');
+      },
+      async updateTicket() {
+        throw new Error('labels refused');
+      },
+    });
+    const lines = [];
+    h.deps.progress = (tag, msg) => lines.push({ tag, msg });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 1);
+    assert.equal(envelope.status, 'blocked');
+    const warned = lines.filter((l) => l.tag === 'BLOCK').map((l) => l.msg);
+    assert.match(warned.join('\n'), /friction comment: .*comments refused/);
+    assert.match(warned.join('\n'), /flip agent::blocked: .*labels refused/);
+  });
+
+  test('a fix-required settle reads no comment and writes no label or comment', async () => {
     const touched = [];
     const h = harness({ outputs: { lint: { status: 1 } } });
     delete h.deps.block;
     h.deps.createProviderFn = () => ({
       async getTicketComments() {
+        touched.push('read');
         return [];
       },
       async postComment(_id, payload) {
@@ -1826,7 +1847,7 @@ describe('story-handoff — the default block writes the label and the friction 
     });
     const { exitCode } = await h.run();
     assert.equal(exitCode, 2);
-    assert.deepEqual(touched, ['delivery-stage']);
+    assert.deepEqual(touched, []);
   });
 });
 
