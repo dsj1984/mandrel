@@ -11,65 +11,44 @@ const LIB = path.join(ROOT, '.agents', 'scripts', 'lib');
 const { createProvider } = await import(
   pathToFileURL(path.join(LIB, 'provider-factory.js')).href
 );
-const { ITicketingProvider } = await import(
-  pathToFileURL(path.join(LIB, 'ITicketingProvider.js')).href
+const { GitHubProvider } = await import(
+  pathToFileURL(path.join(LIB, '..', 'providers', 'github.js')).href
 );
 const { createGh } = await import(
   pathToFileURL(path.join(LIB, 'gh-exec.js')).href
 );
 
-describe('createProvider — factory resolution', () => {
-  it('returns a GitHubProvider for provider: "github"', () => {
-    const config = {
-      provider: 'github',
+describe('createProvider', () => {
+  it('builds a GitHubProvider from the github block', () => {
+    const provider = createProvider({
       github: {
         owner: 'test-owner',
         repo: 'test-repo',
-        projectNumber: null,
+        projectNumber: 7,
         operatorHandle: '@test',
       },
-    };
-
-    const provider = createProvider(config, { token: 'test-token' });
-    assert.ok(provider instanceof ITicketingProvider);
+    });
+    assert.ok(provider instanceof GitHubProvider);
     assert.equal(provider.owner, 'test-owner');
     assert.equal(provider.repo, 'test-repo');
+    assert.equal(provider.projectNumber, 7);
+    assert.equal(provider.operatorHandle, '@test');
   });
 
-  it('throws when config is null', () => {
-    assert.throws(() => createProvider(null), /config is not configured/);
-  });
+  for (const config of [null, undefined]) {
+    it(`says the config is missing when given ${config}`, () => {
+      assert.throws(() => createProvider(config), /config is missing/);
+    });
+  }
 
-  it('throws when config is undefined', () => {
-    assert.throws(() => createProvider(undefined), /config is not configured/);
-  });
-
-  it('throws when provider cannot be inferred', () => {
-    assert.throws(() => createProvider({}), /provider is required/);
-  });
-
-  it('throws for unsupported provider', () => {
-    assert.throws(
-      () => createProvider({ provider: 'jira' }),
-      /Unsupported provider "jira"/,
-    );
-  });
-
-  it('includes supported providers in error message', () => {
-    try {
-      createProvider({ provider: 'linear' });
-      assert.fail('Should have thrown');
-    } catch (err) {
-      assert.ok(err.message.includes('github'));
-    }
-  });
-
-  it('throws when provider-specific config block is missing', () => {
-    assert.throws(
-      () => createProvider({ provider: 'github' }),
-      /github config block is required/,
-    );
-  });
+  for (const config of [{}, { github: null }, { project: {} }]) {
+    it(`says the github block is missing from ${JSON.stringify(config)}`, () => {
+      assert.throws(
+        () => createProvider(config),
+        /config has no "github" block.*\.agentrc\.json/,
+      );
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -120,7 +99,6 @@ describe('createProvider — gh-exec routing', () => {
 
     const provider = createProvider(
       {
-        provider: 'github',
         github: {
           owner: 'test-owner',
           repo: 'test-repo',
@@ -154,7 +132,6 @@ describe('createProvider — gh-exec routing', () => {
 
     const provider = createProvider(
       {
-        provider: 'github',
         github: {
           owner: 'test-owner',
           repo: 'test-repo',
@@ -185,7 +162,6 @@ describe('createProvider — gh-exec routing', () => {
 
   it('exposes the projects-v2-graphql shim via resolveOrCreateProject', () => {
     const provider = createProvider({
-      provider: 'github',
       github: {
         owner: 'test-owner',
         repo: 'test-repo',

@@ -1,21 +1,15 @@
 /**
  * GitHubProvider facade — construction + cross-cutting error handling.
  *
- * Tests GitHubProvider construction (ITicketingProvider inheritance, config
- * storage, token resolution) and the cross-cutting REST/GraphQL error surface
+ * Tests GitHubProvider construction (config storage) and the cross-cutting REST/GraphQL error surface
  * with a mocked gh-exec facade — no live API calls.
  */
 
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, it } from 'node:test';
-import { createTestProvider, ITicketingProvider, makeGh } from './_helpers.js';
+import { describe, it } from 'node:test';
+import { createTestProvider, makeGh } from './_helpers.js';
 
 describe('GitHubProvider — construction', () => {
-  it('extends ITicketingProvider', () => {
-    const provider = createTestProvider();
-    assert.ok(provider instanceof ITicketingProvider);
-  });
-
   it('stores config values', () => {
     const provider = createTestProvider({ projectNumber: 5 });
     assert.equal(provider.owner, 'test-owner');
@@ -23,23 +17,9 @@ describe('GitHubProvider — construction', () => {
     assert.equal(provider.projectNumber, 5);
     assert.equal(provider.operatorHandle, '@tester');
   });
-
-  it('uses provided token', () => {
-    const provider = createTestProvider();
-    assert.equal(provider.token, 'test-token-123');
-  });
 });
 
 describe('GitHubProvider — error handling', () => {
-  let originalFetch;
-
-  beforeEach(() => {
-    originalFetch = globalThis.fetch;
-  });
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
   it('includes status code in REST error messages', async (t) => {
     // A rate-limited 403 is transient, so getTicket walks the production
     // backoff schedule before surfacing it. Mocked timers let each backoff

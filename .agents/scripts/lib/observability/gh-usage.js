@@ -133,7 +133,7 @@ function resultOf(outcome) {
  *
  * @param {(header: string) => string|null|undefined} header reads one.
  */
-export function noteLimitHeaders(header) {
+function noteLimitHeaders(header) {
   noteLimit(header('x-ratelimit-resource'), {
     limit: header('x-ratelimit-limit') ?? Number.NaN,
     remaining: header('x-ratelimit-remaining') ?? Number.NaN,
