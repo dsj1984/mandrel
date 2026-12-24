@@ -56,7 +56,9 @@ describe('git-utils — explicit cwd is forwarded to the child process', () => {
     assert.deepEqual(marked.args, ['push']);
     assert.equal(marked.cwd, '/tmp/wt');
     assert.equal(marked.env.MARK, 'push');
-    assert.equal(marked.env.PATH, process.env.PATH);
+    // Windows names it `Path`, and a plain copy of the env is case-sensitive.
+    const pathKey = Object.keys(marked.env).find((k) => /^path$/i.test(k));
+    assert.equal(marked.env[pathKey], process.env.PATH);
     assert.equal('GIT_DIR' in marked.env, false);
     assert.equal('MARK' in plain.env, false);
   });
