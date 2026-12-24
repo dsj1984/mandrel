@@ -3551,7 +3551,8 @@
     },
     ".agents/scripts/lib/config/worktree-isolation.js": {
       "defaultNodeModulesStrategy": 2,
-      "getWorktreeIsolation": 6
+      "getWorktreeIsolation": 6,
+      "keepsStoryWorktrees": 1
     },
     ".agents/scripts/lib/config/worktree-root.js": {
       "containsCheckout": 4,
@@ -5805,6 +5806,7 @@
       "evaluateStory": 8.029130632680928,
       "exitCodeFor": 2,
       "listMergedStoryIds": 1,
+      "localRows": 7,
       "markOutcome": 1,
       "presenceRow": 2,
       "refusalFromSweep": 7,
@@ -6958,13 +6960,24 @@
       "sweepCohortLabels": 2
     },
     ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js": {
+      "<anon keepEvery/entries.map(entry)#0>": 1,
+      "<anon keepEvery/filter(row)#0>": 1,
+      "<anon keepEvery/map(row)#0>": 1,
+      "<anon lazyProcessCwds/()#0>": 2,
       "<anon readStoryTickets/concurrentMap(entry)#0>": 3,
+      "drainPending": 3,
+      "hasDoneLabel": 2,
+      "keepEvery": 1,
       "keepReason": 4,
+      "landedByPr": 4,
+      "lazyProcessCwds": 1,
       "readStoryTickets": 1,
       "removeOne": 3,
       "resolveManaged": 2,
       "resolveSweepOptions": 5,
-      "sweepStaleStoryWorktrees": 7
+      "sweepConfig": 1,
+      "sweepStaleStoryWorktrees": 7,
+      "unlandedReason": 5
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
       "<anon findOpenQuestions/OPEN_QUESTION_MARKERS.some(m)#0>": 1,
@@ -9464,11 +9477,14 @@
     },
     ".agents/scripts/lib/single-story-sweep/protection-ctx.js": {
       "<anon makeGhRunner/(args,opts)#0>": 2,
+      "<anon makeTicketReader/(id)#0>": 1,
       "buildProtectionCtx": 1,
-      "makeGhRunner": 1
+      "makeGhRunner": 1,
+      "makeTicketReader": 1
     },
     ".agents/scripts/lib/single-story-sweep/protection.js": {
       "checkDirtyTree": 5,
+      "checkReapDisabled": 3,
       "checkTicketNotDone": 4,
       "checkUnpushedWork": 5,
       "evaluateProtection": 4,
@@ -10330,6 +10346,7 @@
       "bootstrap": 4,
       "branchExists": 1,
       "create": 9.100874999999998,
+      "dropPendingRow": 1,
       "ensure": 13.683075784342195,
       "markOwner": 1,
       "phaseFn": 1,
@@ -10375,6 +10392,7 @@
       "<anon recordPendingCleanup/withManifestLock()#0/entries.find(e)#0>": 1,
       "<anon recordPendingCleanup/withManifestLock()#0/entries.findIndex(e)#0>": 1,
       "<anon recordPendingCleanup/withManifestLock()#0>": 2,
+      "<anon removePendingCleanup/some(e)#0>": 1,
       "<anon removePendingCleanup/withManifestLock()#0/filter(e)#0>": 1,
       "<anon removePendingCleanup/withManifestLock()#0>": 1,
       "commitDrainedManifest": 1,
@@ -10460,7 +10478,19 @@
       "readOwnership": 4,
       "removalRefusal": 3,
       "worktreeOwner": 4,
+      "worktreeStoryId": 1,
       "writeOwnership": 2
+    },
+    ".agents/scripts/lib/worktree/removal-guards.js": {
+      "<anon darwinProcessCwds/filter(line)#0>": 1,
+      "<anon darwinProcessCwds/map(line)#0>": 1,
+      "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
+      "<anon liveProcessReason/some(c)#0>": 1,
+      "darwinProcessCwds": 4,
+      "linuxProcessCwds": 1.0016283329940974,
+      "listProcessCwds": 3,
+      "liveProcessReason": 2,
+      "uniqueWorkReason": 6
     },
     ".agents/scripts/lib/worktree/resolve-checkout.js": {
       "<anon checkAdoptable/records.findIndex(r)#0>": 1.0007513148009015,
