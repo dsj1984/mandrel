@@ -25,6 +25,7 @@ import {
   runStoriesWaveTick,
   WEDGED_EXIT_CODE,
 } from '../../.agents/scripts/stories-wave-tick.js';
+import '../helpers/local-session-env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');

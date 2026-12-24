@@ -30,6 +30,7 @@ import {
 } from '../../.agents/scripts/lib/observability/runtime-friction.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { classifyStory } from '../../.agents/scripts/lib/wave-runner/ready-set.js';
+import '../helpers/local-session-env.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');

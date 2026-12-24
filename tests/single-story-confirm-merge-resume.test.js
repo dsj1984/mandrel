@@ -29,6 +29,7 @@ import {
   makeProcess,
   NOW_MS,
 } from './helpers/limited-gh.js';
+import './helpers/local-session-env.js';
 
 function fakeConfig() {
   return {

@@ -26,6 +26,7 @@ import { ensurePullRequestWith } from '../.agents/scripts/lib/orchestration/sing
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { makeChannelProvider } from './helpers/coordination-channel.js';
 import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
+import './helpers/local-session-env.js';
 
 const makeFakeGh = (handler) => makeSharedFakeGh(handler, { view: true });
 

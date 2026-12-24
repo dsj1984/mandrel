@@ -1311,6 +1311,19 @@ need to exercise the webhook POST inject a fake fetch via `opts.fetchImpl`
 instead, so the request is captured in-process and never reaches the real
 network even if a URL resolves.
 
+The same scrub, shared with the coverage run, also removes the variables of
+the calling shell that change what the suite resolves:
+
+| Removed variable        | Why                                                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_REMOTE*`   | A Claude Code cloud session sets them; `CLAUDE_CODE_REMOTE=true` turns worktree isolation off.                     |
+| `AP_WORKTREE_ENABLED`   | The operator override for worktree isolation.                                                                     |
+| `NODE_PATH`             | Makes packages resolvable that the repository does not install, such as a global `typescript`.                    |
+
+A test that needs one of them sets it itself, by passing an `env` object. The
+scrub covers mandrel's own suite runners only: the commands the handoff and
+close run for your project still receive these variables.
+
 Operators who keep a real webhook URL in `.env` for development do not
 need to change anything; the scrub is transparent. To deliberately fire
 webhooks from a contract test against a sandbox endpoint, set
