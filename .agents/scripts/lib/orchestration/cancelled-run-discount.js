@@ -1,30 +1,23 @@
 /**
- * cancelled-run-discount.js — a red required check from a run that concluded
- * `cancelled` takes the verdict of the newest other run of its workflow on
+ * cancelled-run-discount.js — a red check from a run that concluded
+ * `cancelled` takes the verdict of the newest later run of its workflow on
  * the same head SHA. Every read fails closed: the red stands.
  */
 
-import { gh } from '../gh-exec.js';
-import { checkVerdict } from './check-state.js';
-import { parseWorkflowRunId } from './merge-poll.js';
+import { parseApiJson } from '../gh-pr-rest.js';
+import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
+import { checkVerdict, classifyRollupEntry } from './check-state.js';
+import { parseWorkflowRunId, readRunName } from './merge-poll.js';
 
-const REPO_PLACEHOLDER = '{owner}/{repo}';
+const ACTIONS = 'repos/{owner}/{repo}/actions';
 
-async function defaultGhApi(endpoint) {
-  const { stdout } = await gh.api({ endpoint });
-  return JSON.parse(stdout);
-}
-
-function repoSegment(repo) {
-  const trimmed = String(repo ?? '').trim();
-  return trimmed.length > 0 ? trimmed : REPO_PLACEHOLDER;
-}
-
-async function readJson(ghApiFn, endpoint) {
+/** `null` on any failure but a used-up rate limit, which the wait outlasts. */
+async function readJson(get, endpoint) {
   try {
-    const body = await ghApiFn(endpoint);
+    const body = parseApiJson(await get(endpoint));
     return body && typeof body === 'object' ? body : null;
-  } catch {
+  } catch (err) {
+    rethrowPrimaryLimit(err);
     return null;
   }
 }
@@ -38,91 +31,79 @@ function parseCancelledRun(body) {
   return { headSha, workflowId };
 }
 
-/** Newest sibling by run id, never start time (the cancelled job starts later). */
-function pickLiveSibling(body, cancelledRunId) {
+/** Newest by run id, never start time (the cancelled job can start later). */
+function pickLaterRun(body, cancelledRunId) {
   const runs = Array.isArray(body?.workflow_runs) ? body.workflow_runs : [];
   let newest = null;
   for (const run of runs) {
-    const id = run?.id;
-    if (!Number.isInteger(id) || id === cancelledRunId) continue;
-    if (newest === null || id > newest.id) {
-      newest = {
-        id,
-        status: String(run.status ?? ''),
-        conclusion: String(run.conclusion ?? ''),
-      };
-    }
+    if (!Number.isInteger(run?.id) || run.id <= cancelledRunId) continue;
+    if (newest === null || run.id > newest.id) newest = run;
   }
   return newest;
 }
 
-/** @returns {'pending'|'success'|'failure'} */
-function siblingOutcome(sibling) {
-  if (sibling.status !== 'completed') return 'pending';
-  return sibling.conclusion === 'success' ? 'success' : 'failure';
+/** The rollup fields of a check that has the later run's verdict. */
+function verdictOfRun(run) {
+  if (run.status !== 'completed') {
+    return { status: 'IN_PROGRESS', conclusion: '' };
+  }
+  const conclusion = run.conclusion === 'success' ? 'SUCCESS' : 'FAILURE';
+  return { status: 'COMPLETED', conclusion };
 }
 
-function lastEntryByName(entries) {
-  const byName = new Map();
-  for (const e of entries) byName.set(e.name, e);
-  return byName;
+function isRed(check) {
+  return checkVerdict(classifyRollupEntry(check)) === 'fail';
 }
 
 /**
- * One per watcher invocation: a `cancelled` read is final, so it is cached
- * per run id; the sibling list is re-read on every call.
+ * One per wait: a `cancelled` read is final, so it is cached per run id; the
+ * later runs are read again on every call.
  *
- * @returns {(entries: object[], outcomes: object) => Promise<object>}
+ * @param {{ api: Function, timeoutMs?: number, log?: (line: string) => void }} deps
+ *   `api` is a `createGh().api`.
+ * @returns {(rollup: object[], counts: (name: string|null) => boolean) => Promise<object[]>}
+ *   The rollup, each red check that `counts` read again if its run was cancelled.
  */
-export function createCancelledRunDiscount({
-  repo = null,
-  ghApiFn = defaultGhApi,
-  logger = {},
-} = {}) {
-  const base = `repos/${repoSegment(repo)}/actions`;
+export function createCancelledRunDiscount({ api, timeoutMs, log = () => {} }) {
+  const get = (endpoint) =>
+    api({ method: 'GET', endpoint, execOpts: { timeoutMs } });
   const cancelledRuns = new Map();
 
   async function readCancelledRun(runId) {
     if (cancelledRuns.has(runId)) return cancelledRuns.get(runId);
     const run = parseCancelledRun(
-      await readJson(ghApiFn, `${base}/runs/${runId}`),
+      await readJson(get, `${ACTIONS}/runs/${runId}`),
     );
     if (run) cancelledRuns.set(runId, run);
     return run;
   }
 
-  async function discountOne(name, entry) {
-    const runId = parseWorkflowRunId(entry?.link);
-    if (runId === null) return null;
-    const run = await readCancelledRun(runId);
-    if (!run) return null;
-    const sibling = pickLiveSibling(
+  async function discountOne(check) {
+    const runId = parseWorkflowRunId(check.detailsUrl);
+    const run = runId === null ? null : await readCancelledRun(runId);
+    if (!run) return check;
+    const later = pickLaterRun(
       await readJson(
-        ghApiFn,
-        `${base}/workflows/${run.workflowId}/runs?head_sha=${run.headSha}`,
+        get,
+        `${ACTIONS}/workflows/${run.workflowId}/runs?head_sha=${run.headSha}`,
       ),
       runId,
     );
-    if (!sibling) return null;
-    const outcome = siblingOutcome(sibling);
-    logger.info?.(
-      `[Watcher] required check "${name}" failed in concurrency-cancelled run ${runId}; ` +
-        `reading live run ${sibling.id} instead (${outcome}).`,
+    if (!later) return check;
+    const verdict = verdictOfRun(later);
+    log(
+      `check "${readRunName(check)}" is red in cancelled run ${runId}; ` +
+        `reading run ${later.id} instead (${verdict.conclusion || verdict.status}).`,
     );
-    return outcome;
+    return { ...check, ...verdict, detailsUrl: later.html_url };
   }
 
-  return async function discount(entries, outcomes) {
-    const red = Object.keys(outcomes).filter(
-      (name) => checkVerdict(outcomes[name]) === 'fail',
-    );
-    if (red.length === 0) return outcomes;
-    const byName = lastEntryByName(entries);
-    const out = { ...outcomes };
-    for (const name of red) {
-      const outcome = await discountOne(name, byName.get(name));
-      if (outcome !== null) out[name] = outcome;
+  return async function discount(rollup, counts) {
+    const read = [];
+    for (const check of rollup) {
+      const again = isRed(check) && counts(readRunName(check));
+      read.push(again ? await discountOne(check) : check);
     }
-    return out;
+    return read;
   };
 }

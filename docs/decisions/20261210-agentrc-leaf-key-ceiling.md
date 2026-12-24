@@ -110,6 +110,9 @@ filled with rows that differed only by key.
 - Removed `delivery.quality.gates.duplication.scanHeapMb` and `baselinePath`
   (Story #6474, 164): jscpd 5 scans outside Node, and no rows are committed
   ([`20261224-duplication-scored-from-git`](20261224-duplication-scored-from-git.md)).
+- Removed `delivery.ci.blockOnAdvisoryFailure`, `advisoryAllowlist` and
+  `rerunAdvisory` (Story #6469, 161): required checks are the only merge gate
+  ([`20261206-ci-gates-only-protection`](20261206-ci-gates-only-protection.md)).
 
 ### Consequences
 

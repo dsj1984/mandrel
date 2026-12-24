@@ -723,7 +723,7 @@ describe('story-deliver-terminal — blocked / failed', () => {
         reason: 'a required check failed',
         frictionCommentId: '12345',
       },
-      nextCommand: NEXT_COMMANDS.watchCi(4543, 99),
+      nextCommand: NEXT_COMMANDS.resumeLand(4543),
       elapsedSeconds: 30,
     });
     assert.equal(exitCodeForTerminal(env), 1);
@@ -767,8 +767,8 @@ describe('story-deliver-terminal — blocked / failed', () => {
     );
   });
 
-  it('a blocked envelope carrying advisory-gate-inconclusive validates (Story #5266)', () => {
-    // The class is emitted DIRECTLY by the arm and merge-wait phases — the
+  it('a blocked envelope carrying ci-rerun-refused validates, for the operator', () => {
+    // The class is emitted DIRECTLY by the merge wait — the
     // classifier cannot produce it — so nothing but this schema enum stands
     // between a real block and an unvalidatable envelope.
     const env = buildTerminalEnvelope({
@@ -776,13 +776,14 @@ describe('story-deliver-terminal — blocked / failed', () => {
       status: 'blocked',
       phase: 'confirm-merge',
       blocked: {
-        blockClass: 'advisory-gate-inconclusive',
-        reason: 'the advisory scan did not finish',
+        blockClass: 'ci-rerun-refused',
+        reason: 'green on the SAME head SHA',
       },
       nextCommand: null,
       elapsedSeconds: 12,
     });
-    assert.equal(env.blocked.blockClass, 'advisory-gate-inconclusive');
+    assert.equal(env.blocked.blockClass, 'ci-rerun-refused');
+    assert.equal(env.blocked.recovery, 'operator');
     assert.equal(exitCodeForTerminal(env), 1);
   });
 

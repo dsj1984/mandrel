@@ -5,9 +5,8 @@
  */
 
 import {
-  ADVISORY_GATE_INCONCLUSIVE_CLASS,
-  ADVISORY_GATE_RED_CLASS,
   CHECKS_FAILED_CLASS,
+  CI_RERUN_REFUSED_CLASS,
   formatChecksFailedReason,
   requiredCheckFailedBlocksMerge,
 } from './merge-poll.js';
@@ -24,9 +23,7 @@ export const MERGE_UNLANDED_BLOCK_CLASSES = Object.freeze([
   'arm-failure',
   'api-race-other',
   'predicate-refused',
-  // Sourced from the gate's own constants so the vocabulary cannot drift.
-  ADVISORY_GATE_RED_CLASS,
-  ADVISORY_GATE_INCONCLUSIVE_CLASS,
+  CI_RERUN_REFUSED_CLASS,
   'merge-queue-rest-unsupported',
   'queue-ejected',
 ]);

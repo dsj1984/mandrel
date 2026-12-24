@@ -29,7 +29,7 @@ const RETRY_CAUSES = Object.freeze({
 
 const BLOCK_CLASS_CAUSES = Object.freeze({
   'checks-failed': RETRY_CAUSES.CI_RED,
-  'advisory-gate-red': RETRY_CAUSES.CI_RED,
+  'ci-rerun-refused': RETRY_CAUSES.CI_RED,
   'checks-pending-timeout': RETRY_CAUSES.MERGE_WAIT,
 });
 

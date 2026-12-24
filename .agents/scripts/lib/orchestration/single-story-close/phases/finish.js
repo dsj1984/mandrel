@@ -29,7 +29,6 @@ export async function resolveAutoMergeOutcome({ alreadyMerged, ...phaseArgs }) {
       autoMergeReason: null,
       localCleanupDeferred: false,
       directMerged: false,
-      advisoryGate: null,
     };
   }
   return await runAutoMergePhase(phaseArgs);
@@ -100,12 +99,10 @@ export async function finishWithMergeWait(prCtx, deps) {
     // Positive evidence for the re-arm rule: this close armed the PR.
     closeArmed: closeArmedPr(prCtx),
     armTransient: prCtx.armTransient,
-    advisoryGate: prCtx.advisoryGate,
     provider: deps.provider,
     config: prCtx.config,
     maxWaitSeconds: deps.maxWaitSeconds,
     mergeWatchMode: deps.mergeWatchMode,
-    rerunAdvisory: deps.rerunAdvisory,
     progress,
     injectedGh: deps.injectedGh,
     injectedNotify: deps.injectedNotify,

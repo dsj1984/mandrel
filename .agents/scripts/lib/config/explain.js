@@ -146,7 +146,7 @@ const PREFIX_MEANINGS = Object.freeze([
     'Opt-in toggles for posting to the tracker unasked.',
   ],
   ['delivery.routing', 'Delivery-spawn routing, landing and session titles.'],
-  ['delivery.ci', 'CI-aware delivery namespace (auto-merge, advisory checks).'],
+  ['delivery.ci', 'CI-aware delivery namespace (auto-merge).'],
   [
     'planning.navigation',
     'Plan-time navigability reachability gate (route globs + nav registry).',

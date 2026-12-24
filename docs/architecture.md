@@ -830,10 +830,9 @@ changing its shape (full per-field reference:
   `core/code-review-and-quality` skill's Post-Green Refactor Pass); never
   alters close-validation gate semantics.
 - **`delivery.ci`** — `autoMerge` (`"trust-ci"` default arms once every
-  *required* check is green; `"strict"` restores the clean-sprint predicate)
-  plus the advisory-check policy (`blockOnAdvisoryFailure`,
-  `advisoryAllowlist`, `rerunAdvisory`); `additionalProperties: false`, so any
-  other key fails AJV validation. The `watch.*` poll-loop tuning was folded
+  *required* check is green; `"strict"` leaves the merge to the operator);
+  `additionalProperties: false`, so any other key fails AJV validation. An
+  advisory check never gates a merge. The `watch.*` poll-loop tuning was folded
   into fixed defaults by Story #5382. Required-check contexts come off the live
   ruleset, never off `.agentrc.json` — [`ci-contract.md`](ci-contract.md).
 - **`delivery.routing.closeAndLand`** — default `true`: `single-story-close`
