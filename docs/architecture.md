@@ -305,7 +305,7 @@ Two mechanisms ground spec authoring instead, both reading the real tree:
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lib/orchestration/single-story-close/phases/confirm-merge.js` | The merge-confirmation wait — the default terminal step of every close. A Story is only reported landed when its PR is observably merged; a checks-aware, resumable poll classifies unlanded outcomes instead of assuming success. |
 | `lib/observability/signals-writer.js`               | Append-only NDJSON writer for `friction` records under `temp/run-<eid>/stories/story-<sid>/signals.ndjson` (standalone Stories: `temp/standalone/stories/story-<sid>/`). The single producer for the telemetry pipeline; the reader is `forEachSignalStreamLine` in the same module. |
-| `lib/orchestration/column-sync.js`                  | Drives the Projects v2 Status column from `agent::` labels (best-effort). Invoked from inside `transitionTicketState` (Story #2548) so every label flip mirrors onto the board.                  |
+| `lib/orchestration/column-sync.js`                  | Drives the Projects v2 Status column from `agent::` labels (best-effort). Invoked from inside `transitionTicketState` (Story #2548) so a label flip that changes the column writes the board once; one that keeps it (`agent::executing` to `agent::closing`) sends nothing.                  |
 
 The guard against a Story being reported "done" without verifiable completion
 is structural: `agent::done` follows the confirmed squash-merge of the Story's
@@ -315,9 +315,8 @@ own PR.
 
 | Module                                                     | Role                                                                                                                                                 |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/util/concurrent-map.js`                               | `concurrentMap(items, fn, { concurrency })` bounded-concurrency fanout. Adopters: `resolve-stories.js`, `providers/github/issues.js`, `providers/github/sub-issues.js`, `providers/github/blocked-by-add.js`, `lib/orchestration/ticketing/bulk.js`. |
-| `providers/github/cache.js`                                | Per-instance ticket cache; `peekFresh(ticketId, maxAgeMs)` treats entries older than the caller's max age as cache misses, and the cache is primed after bulk ticket fetches.   |
-| `providers/github/issues.js`                               | Bulk `GET /issues?labels=agent::*&state=open` path replaces per-ticket probes when the tracked-story set is large; per-ticket fallback on errors.    |
+| `lib/util/concurrent-map.js`                               | `concurrentMap(items, fn, { concurrency })` bounded-concurrency fanout. Adopters include `resolve-stories.js`, `lib/orchestration/epic-rollup.js` and `providers/github/blocked-by-add.js`. |
+| `providers/github/cache.js`                                | Per-instance ticket cache; `peekFresh(ticketId, maxAgeMs)` treats entries older than the caller's max age as cache misses. A write stores the issue GitHub answers with, and overlapping reads of one ticket share a request.   |
 
 #### Concurrency caps
 
@@ -394,10 +393,7 @@ classDiagram
     class ITicketingProvider {
         <<abstract>>
         +getEpic(epicId) Promise
-        +getTickets(epicId, filters) Promise
-        +getSubTickets(parentId) Promise
         +getTicket(ticketId) Promise
-        +getTicketDependencies(ticketId) Promise
         +getTicketComments(ticketId) Promise
         +updateTicket(ticketId, mutations) Promise
         +postComment(ticketId, payload) Promise
@@ -910,14 +906,15 @@ stateDiagram-v2
     agent_executing --> agent_ready: Hotfix rollback
 ```
 
-### Cascade Behavior
+### A label change touches one ticket
 
-v2 has no parent ticket tier above Story. Closing a Story is owned by
-`helpers/deliver-story` / `single-story-close.js` (PR to `main`, required
-checks, squash). Legacy `cascadeCompletion()` hygiene for historical
-parent issues remains in
-[`.agents/scripts/lib/orchestration/ticketing.js`](../.agents/scripts/lib/orchestration/ticketing.js)
-but is not part of the active Story-only delivery path. The
+`transitionTicketState()` changes the Story it is given and nothing above it:
+there is no upward cascade, and a `blocks #N` line in a body declares no parent.
+Closing a Story is owned by `helpers/deliver-story` / `single-story-close.js`
+(PR to `main`, required checks, squash). A container Epic follows its children
+through
+[`epic-rollup.js`](../.agents/scripts/lib/orchestration/epic-rollup.js), which
+runs at init, after landing and when a plan supersedes a Story. The
 `fromState` lookup inside `transitionTicketState()` has a deliberate
 try/catch — a network flake reading the prior state label must not block a
 legitimate transition; failures emit a `debug`-level log instead of swallowing

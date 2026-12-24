@@ -4,7 +4,6 @@
  * Covers the REST and GraphQL payload shapes for the live mappers:
  *   - issueToTicket           (REST Issue → normalized ticket)
  *   - baseIssueFields         (REST Issue → Epic; raw body, no link parsing)
- *   - issueToListItem         (REST Issue → list item)
  *   - subIssueNodeToTicket    (GraphQL node → ticket; labels.nodes shape)
  *
  * Mappers are pure — this suite must run without `gh` installed (no I/O,
@@ -25,12 +24,7 @@ const mappersMod = await import(
   ).href
 );
 
-const {
-  issueToTicket,
-  baseIssueFields,
-  issueToListItem,
-  subIssueNodeToTicket,
-} = mappersMod;
+const { issueToTicket, baseIssueFields, subIssueNodeToTicket } = mappersMod;
 
 describe('providers/github/mappers.js — REST payload shapes', () => {
   it('issueToTicket maps REST Issue with array-of-objects labels', () => {
@@ -146,21 +140,6 @@ describe('providers/github/mappers.js — REST payload shapes', () => {
     });
     assert.strictEqual(epic.body, '');
     assert.strictEqual(Object.hasOwn(epic, 'linkedIssues'), false);
-  });
-
-  it('issueToListItem mirrors issueToTicket without assignees', () => {
-    const li = issueToListItem({
-      number: 7,
-      id: 70,
-      node_id: 'NL_7',
-      title: 'list',
-      body: '',
-      labels: [{ name: 'a' }],
-      state: 'open',
-    });
-    assert.strictEqual(li.id, 7);
-    assert.strictEqual(li.state, 'open');
-    assert.strictEqual(Object.hasOwn(li, 'assignees'), false);
   });
 });
 

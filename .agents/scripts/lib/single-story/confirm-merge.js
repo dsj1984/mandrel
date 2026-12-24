@@ -14,6 +14,7 @@ import { findPrimaryLimit } from '../gh-rate-limit.js';
 import { Logger } from '../Logger.js';
 import { isPrMerged } from '../orchestration/merge-poll.js';
 import {
+  LABEL_MERGE_MAX_AGE_MS,
   STATE_LABELS,
   transitionTicketState,
 } from '../orchestration/ticketing.js';
@@ -68,7 +69,11 @@ export async function confirmStoryMerged({
 }) {
   progress?.('CONFIRM', `Confirming merge for standalone Story #${storyId}...`);
 
-  const story = await provider.getTicket(storyId);
+  // Close cached the ticket before a merge wait that can last minutes, and the
+  // flip below merges into these labels.
+  const story = await provider.getTicket(storyId, {
+    maxAgeMs: LABEL_MERGE_MAX_AGE_MS,
+  });
 
   // Only the `agent::done` label short-circuits. A closed issue alone does
   // not: the PR's `Closes #<id>` footer closes it before this step runs, and

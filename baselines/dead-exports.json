@@ -47,16 +47,8 @@
       "symbol": "paginateRest"
     },
     {
-      "file": ".agents/scripts/providers/github/issues.js",
-      "symbol": "SUBTICKET_HYDRATION_CONCURRENCY"
-    },
-    {
       "file": ".agents/scripts/providers/github/labels.js",
       "symbol": "isLabelAlreadyExistsError"
-    },
-    {
-      "file": ".agents/scripts/providers/github/mappers.js",
-      "symbol": "subIssueNodesToTickets"
     },
     {
       "file": ".agents/scripts/providers/github/merge-methods.js",

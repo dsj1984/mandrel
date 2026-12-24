@@ -62,25 +62,3 @@ export function subIssueNodeToTicket(node) {
       typeof node.state === 'string' ? node.state.toLowerCase() : node.state,
   };
 }
-
-/**
- * Skips null entries; a non-array yields `[]`.
- *
- * @param {Array<object|null|undefined>|null|undefined} nodes
- */
-export function subIssueNodesToTickets(nodes) {
-  if (!Array.isArray(nodes)) return [];
-  const out = [];
-  for (const node of nodes) {
-    const mapped = subIssueNodeToTicket(node);
-    if (mapped !== null) out.push(mapped);
-  }
-  return out;
-}
-
-export function issueToListItem(issue) {
-  return {
-    ...baseIssueFields(issue),
-    state: issue.state,
-  };
-}

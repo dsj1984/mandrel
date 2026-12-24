@@ -83,7 +83,6 @@ export async function runUpdateTicketState({
   }
 
   Logger.info(`[State-Sync] Transitioning ticket #${ticketId} to ${state}...`);
-  // No explicit cascade: `transitionTicketState` already runs it.
   await transition(
     ticketing,
     ticketId,

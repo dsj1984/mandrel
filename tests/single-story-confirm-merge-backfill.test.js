@@ -33,7 +33,6 @@ const SUT_URL = new URL(
 ).href;
 
 const TAIL = Object.freeze({
-  statusResync: true,
   worktreeReap: true,
   refCleanup: true,
   baseFastForward: true,
