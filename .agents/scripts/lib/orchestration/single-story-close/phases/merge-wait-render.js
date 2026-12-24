@@ -5,55 +5,9 @@
 
 import { recoveryOf } from '../../block-class-recovery.js';
 import { MERGED_FLIP_FAILED_BLOCK_CLASS } from '../../merge-block-class.js';
-import {
-  ADVISORY_GATE_INCONCLUSIVE_CLASS,
-  ADVISORY_GATE_RED_CLASS,
-  CHECKS_FAILED_CLASS,
-} from '../../merge-poll.js';
+import { CHECKS_FAILED_CLASS } from '../../merge-poll.js';
 import { QUEUE_EJECTED_BLOCK_CLASS } from '../../merge-queue.js';
 import { NEXT_COMMANDS } from '../../story-deliver-terminal.js';
-
-/**
- * Advisory-gate remedy: the PR is mergeable (UNSTABLE over a non-required
- * red), so branch protection is not the fault. `inconclusive` never finished
- * and implicates nothing (re-run first); `red` reported a real violation.
- *
- * @param {{ storyId: number, blockClass: string }} args
- */
-function advisoryGateRemedy({ storyId, blockClass, redRecord }) {
-  const mergeable =
-    'GitHub reports this PR **mergeable regardless** ' +
-    '(`mergeStateStatus=UNSTABLE`) — the check that blocked is **advisory** ' +
-    '(non-required), so there is nothing wrong with branch protection or the ' +
-    'required checks. Close refused to let native auto-merge land the PR ' +
-    'over the failure, and disarmed it.';
-  const act =
-    blockClass === ADVISORY_GATE_INCONCLUSIVE_CLASS
-      ? 'The job **failed without finishing** and reported no violation, so ' +
-        'nothing here says the change is bad. Re-run it — ' +
-        '`--rerun-advisory <n>` on this command, or ' +
-        '`delivery.ci.rerunAdvisory` — rather than granting the permanent ' +
-        'global exemption `delivery.ci.advisoryAllowlist` is. Merging by ' +
-        'hand also lands it.'
-      : 'The job reported a real violation, so the change **is** implicated. ' +
-        'Fix it and push a new head, merge by hand to land over it ' +
-        'deliberately, re-run the job (`--rerun-advisory <n>`, or ' +
-        '`delivery.ci.rerunAdvisory`) if you believe it flaked, or exempt ' +
-        'the job via `delivery.ci.advisoryAllowlist`.';
-  return (
-    `${mergeable}\n\n${disarmedOn(redRecord)}${act}\n\n` +
-    'Then resume the land — once every disarming check reads green on this ' +
-    'head, the resume re-arms auto-merge and lands it:\n\n' +
-    `\`\`\`bash\n${NEXT_COMMANDS.resumeLand(storyId)}\n\`\`\``
-  );
-}
-
-function disarmedOn(redRecord) {
-  const failures = redRecord?.failures ?? [];
-  if (failures.length === 0) return '';
-  const named = failures.map((f) => `\`${f.name}\`=${f.outcome}`).join(', ');
-  return `**Disarming check(s):** ${named}.\n\n`;
-}
 
 /**
  * @param {{ storyId: number, prNumber: number|null, blockClass: string }} args
@@ -72,8 +26,6 @@ function unlandedRemedy(args) {
 const REMEDY_OF_CLASS = Object.freeze({
   [CHECKS_FAILED_CLASS]: checksFailedRemedy,
   [QUEUE_EJECTED_BLOCK_CLASS]: queueEjectedRemedy,
-  [ADVISORY_GATE_INCONCLUSIVE_CLASS]: advisoryGateRemedy,
-  [ADVISORY_GATE_RED_CLASS]: advisoryGateRemedy,
 });
 
 /**
@@ -89,15 +41,15 @@ function checksFailedRemedy({ storyId, prNumber, redRecord }) {
       ? 'Auto-merge was already un-armed.'
       : 'Auto-merge was **disarmed**; only a green on a new head SHA, or the one rerun a filed `capacity` / `unreproducible-tier` verdict admits, re-arms it.'
     : `⚠️ Auto-merge could **not** be disarmed (${disarm?.detail ?? 'the red handling did not run'}) — GitHub may still land the PR when the checks read green. Disarm it by hand.`;
-  const watch = NEXT_COMMANDS.watchCi(storyId, prNumber);
+  const resume = NEXT_COMMANDS.resumeLand(storyId);
   return (
-    `A required check is **red**. ${armLine}\n\n${digestLineOf(redRecord, watch)}\n\n` +
+    `A required check is **red**. ${armLine}\n\n${digestLineOf(redRecord, resume)}\n\n` +
     `Per \`.agents/rules/ci-remediation.md\`, either fix the failure and push a new commit on ` +
     `\`story-${storyId}\` (re-running the failed job is forbidden), or — when the root cause is ` +
     `outside this delivery — file it:\n\n` +
     `\`\`\`bash\nnode .agents/scripts/file-ci-gap.js --story ${storyId} --pr ${prNumber} ` +
     `--verdict <verdict> --owner <consumer|framework|platform> --evidence "<proof reading>"\n\`\`\`\n\n` +
-    `Then watch the checks with:\n\n\`\`\`bash\n${watch}\n\`\`\``
+    `Then run the one command that waits for CI, re-arms and lands the PR:\n\n\`\`\`bash\n${resume}\n\`\`\``
   );
 }
 
@@ -109,15 +61,16 @@ function digestLineOf(redRecord, rewrite) {
 
 function queueEjectedRemedy({ storyId, prNumber, redRecord }) {
   const run = redRecord?.queueRun ?? {};
+  const resume = NEXT_COMMANDS.resumeLand(storyId);
   return (
     `The merge queue **ejected** PR #${prNumber}: queue run ${run.url ?? `#${run.id}`} ` +
     `concluded \`${run.conclusion}\` and the entry it was built on did not fail, so the ` +
     `failure is this change's own. Auto-merge was not re-armed.\n\n` +
-    `${digestLineOf(redRecord, NEXT_COMMANDS.watchCi(storyId, prNumber))}\n\n` +
+    `${digestLineOf(redRecord, resume)}\n\n` +
     `Fix it on \`story-${storyId}\` in the Story worktree, commit, and re-run the hand-off, ` +
     `which pushes the new head:\n\n` +
     `\`\`\`bash\nnode .agents/scripts/story-handoff.js --story ${storyId} --cwd <worktree>\n\`\`\`\n\n` +
-    `Then resume the land:\n\n\`\`\`bash\n${NEXT_COMMANDS.resumeLand(storyId)}\n\`\`\``
+    `Then resume the land:\n\n\`\`\`bash\n${resume}\n\`\`\``
   );
 }
 

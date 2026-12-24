@@ -732,14 +732,11 @@ describe('runSingleStoryClose orchestration', () => {
     // gate chain did not run and `pre-push` is the only backstop left.
     assert.deepEqual(pushCall.slice(1), ['push', '-u', 'origin', 'story-1234']);
 
-    // The arm READS the PR's check conclusions before
-    // arming (a `pr view` for `mergeStateStatus` + `statusCheckRollup`), so a
-    // red ADVISORY gate is refused instead of merged straight past.
-    // The merge-queue probe (a
-    // `pr view --json id` ahead of its GraphQL read); this fake refuses both
-    // reads, so they fail open and the arm keeps the non-queue spelling, last.
+    // The merge-queue probe (a `pr view --json id` ahead of its GraphQL
+    // read) fails open on this fake, so the arm keeps the non-queue spelling,
+    // last.
     // The landed-PR probe is the 1st gh call.
-    assert.equal(ghCalls.length, 6);
+    assert.equal(ghCalls.length, 5);
     assert.deepEqual(ghCalls[0].slice(1, 6), [
       'list',
       '--head',
@@ -747,12 +744,11 @@ describe('runSingleStoryClose orchestration', () => {
       '--state',
       'all',
     ]);
-    assert.equal(ghCalls[3][1], 'view');
-    assert.deepEqual(ghCalls[4].slice(1), ['view', '123', '--json', 'id']);
-    assert.equal(ghCalls[5][1], 'merge');
-    assert.ok(ghCalls[5].includes('--auto'));
-    assert.ok(ghCalls[5].includes('--squash'));
-    assert.ok(ghCalls[5].includes('--delete-branch'));
+    assert.deepEqual(ghCalls[3].slice(1), ['view', '123', '--json', 'id']);
+    assert.equal(ghCalls[4][1], 'merge');
+    assert.ok(ghCalls[4].includes('--auto'));
+    assert.ok(ghCalls[4].includes('--squash'));
+    assert.ok(ghCalls[4].includes('--delete-branch'));
 
     // The close path rests the Story at `agent::closing`,
     // NOT `agent::done`. The flip routes through

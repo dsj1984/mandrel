@@ -25,6 +25,29 @@ export function probeSettlesAsyncWait(checksStatus) {
   return checksStatus !== 'success' && checksStatus !== 'failure';
 }
 
+const STATUS_OF_CHECKS = Object.freeze({
+  success: 'success',
+  failure: 'failure',
+});
+
+/**
+ * What gates the merge: the required checks, or every check when the wait
+ * could not read a required set or did not need to.
+ *
+ * @param {{ requiredStatus?: string, checksStatus?: string }|null|undefined} probe
+ * @returns {'success'|'pending'|'failure'}
+ */
+export function gateStatusOf(probe) {
+  return (
+    probe?.requiredStatus ?? STATUS_OF_CHECKS[probe?.checksStatus] ?? 'pending'
+  );
+}
+
+/** `checksStatus`, but green as soon as nothing that gates the merge is not. */
+export function landingStatusOf(probe) {
+  return gateStatusOf(probe) === 'success' ? 'success' : probe?.checksStatus;
+}
+
 /** Every `checksStatus` a merge-wait probe carries: the rollup's four, plus `pending` on a probe error. */
 export const CHECKS_STATUSES = Object.freeze([
   'success',
@@ -79,8 +102,6 @@ export function redConclusionOf(check) {
 }
 
 /**
- * An unnamed run never matches an allowlist entry, so it always blocks.
- *
  * @param {{ name?: string, context?: string }} [check]
  */
 export function readRunName(check) {
@@ -148,6 +169,9 @@ function reviewOwnsBlockedState(prProbe) {
 
 export const CHECKS_FAILED_CLASS = 'checks-failed';
 
+/** A green reached by re-running a failed job, with no allowance recorded. */
+export const CI_RERUN_REFUSED_CLASS = 'ci-rerun-refused';
+
 /**
  * @param {{ mergeStateStatus?: string }} [prProbe]
  */
@@ -177,21 +201,6 @@ export function requiredCheckFailedBlocksMerge(prProbe) {
   );
 }
 
-/**
- * Red runs are not required: auto-merge lands over them unless mandrel stops it.
- */
-const MERGE_ADVISORY_STATE = 'UNSTABLE';
-
-export function readRunSummary(check) {
-  const parts = [];
-  for (const field of ['description', 'title', 'summary', 'text']) {
-    for (const value of [check?.[field], check?.output?.[field]]) {
-      if (typeof value === 'string' && value.trim()) parts.push(value.trim());
-    }
-  }
-  return parts.length > 0 ? parts.join(' — ') : undefined;
-}
-
 export function parseWorkflowRunId(detailsUrl) {
   if (typeof detailsUrl !== 'string') return null;
   const match = /\/actions\/runs\/(\d+)/.exec(detailsUrl);
@@ -201,11 +210,10 @@ export function parseWorkflowRunId(detailsUrl) {
 }
 
 /**
- * Red head runs. Optional fields are omitted when absent; `completedAt`
- * separates a rerun's verdict from the stale one.
+ * Red head runs; `runId` is omitted when the link names no Actions run.
  *
- * @param {Array<{name?: string, context?: string, status?: string, conclusion?: string, state?: string, detailsUrl?: string, completedAt?: string, description?: string, output?: object}>} statusCheckRollup
- * @returns {Array<{ name: string|null, conclusion: string, summary?: string, runId?: number, completedAt?: string }>}
+ * @param {Array<{name?: string, context?: string, status?: string, conclusion?: string, state?: string, detailsUrl?: string}>} statusCheckRollup
+ * @returns {Array<{ name: string|null, conclusion: string, runId?: number }>}
  */
 export function deriveRedHeadRuns(statusCheckRollup) {
   if (!Array.isArray(statusCheckRollup)) return [];
@@ -213,189 +221,14 @@ export function deriveRedHeadRuns(statusCheckRollup) {
   for (const check of statusCheckRollup) {
     const conclusion = redConclusionOf(check);
     if (!conclusion) continue;
-    const summary = readRunSummary(check);
     const runId = parseWorkflowRunId(check?.detailsUrl);
-    const completedAt = check?.completedAt;
     red.push({
       name: readRunName(check),
       conclusion,
-      ...(summary ? { summary } : {}),
       ...(runId ? { runId } : {}),
-      ...(typeof completedAt === 'string' && completedAt
-        ? { completedAt }
-        : {}),
     });
   }
   return red;
-}
-
-/**
- * @param {Array<{ name: string|null, conclusion: string }>} redHeadRuns
- * @returns {Array<{ name: string|null, conclusion: string }>}
- */
-function selectBlockingRedRuns(redHeadRuns, allowlist = []) {
-  if (!Array.isArray(redHeadRuns) || redHeadRuns.length === 0) return [];
-  const exempt = new Set(
-    (Array.isArray(allowlist) ? allowlist : [])
-      .filter((entry) => typeof entry === 'string' && entry)
-      .map((entry) => entry),
-  );
-  if (exempt.size === 0) return [...redHeadRuns];
-  return redHeadRuns.filter((run) => !(run?.name && exempt.has(run.name)));
-}
-
-/**
- * A red advisory run about to be merged past (`UNSTABLE`). Fails open on any
- * other state: a wrong block strands a PR; a miss is a revertable landing.
- *
- * @param {{ mergeStateStatus?: string, redHeadRuns?: Array<{name: string|null, conclusion: string}> }} [prProbe]
- */
-function advisoryCheckFailedBlocksArm(prProbe, allowlist = []) {
-  if (
-    String(prProbe?.mergeStateStatus ?? '').toUpperCase() !==
-    MERGE_ADVISORY_STATE
-  ) {
-    return false;
-  }
-  return selectBlockingRedRuns(prProbe?.redHeadRuns, allowlist).length > 0;
-}
-
-/**
- * Both block; `-inconclusive` (never finished, e.g. a timeout) warrants a
- * rerun rather than a permanent allowlist exemption.
- */
-export const ADVISORY_GATE_RED_CLASS = 'advisory-gate-red';
-export const ADVISORY_GATE_INCONCLUSIVE_CLASS = 'advisory-gate-inconclusive';
-
-/**
- * Deliberately narrow: misreading a violation as a timeout offers a rerun
- * that fails every time.
- */
-const INCONCLUSIVE_MARKERS = Object.freeze([
-  /navigation timeout/i,
-  /timeout of \d+\s*m?s exceeded/i,
-  /\btimed out\b/i,
-  /\betimedout\b/i,
-  /\bdid not (?:finish|complete)\b/i,
-  /\b(?:scan|crawl|audit) (?:incomplete|aborted|interrupted)\b/i,
-]);
-
-/** A counted finding — `0 violations` is explicitly NOT one. */
-const VIOLATION_COUNT =
-  /\b(\d+)\s+(?:violation|error|issue|failure|problem|finding)s?\b/i;
-const VIOLATION_WORD = /\bviolations?\b|\bfailed assertion/i;
-
-/**
- * A counted phrase wins over the bare word.
- */
-function reportsViolations(text) {
-  const counted = VIOLATION_COUNT.exec(text);
-  if (counted) return Number.parseInt(counted[1], 10) > 0;
-  return VIOLATION_WORD.test(text);
-}
-
-/**
- * No text is a `violation`: absence of evidence is not a timeout.
- *
- * @param {{ summary?: string }} [run]
- * @returns {'violation'|'inconclusive'}
- */
-function classifyAdvisoryRedRun(run) {
-  const text = typeof run?.summary === 'string' ? run.summary : '';
-  if (!text || reportsViolations(text)) return 'violation';
-  return INCONCLUSIVE_MARKERS.some((marker) => marker.test(text))
-    ? 'inconclusive'
-    : 'violation';
-}
-
-/**
- * Inconclusive only when EVERY run is. Private: the class travels with its
- * reason via {@link resolveAdvisoryGateVerdict}.
- *
- * @param {Array<{ summary?: string }>} runs
- */
-function deriveAdvisoryGateClass(runs) {
-  if (runs.length === 0) return ADVISORY_GATE_RED_CLASS;
-  return runs.every((run) => classifyAdvisoryRedRun(run) === 'inconclusive')
-    ? ADVISORY_GATE_INCONCLUSIVE_CLASS
-    : ADVISORY_GATE_RED_CLASS;
-}
-
-/**
- * @param {{ blockingRuns?: Array<object>, rerunAllowance?: number }} [args]
- * @returns {{ blockClass: string, blockingRuns: Array<object>, reason: string }}
- */
-export function resolveAdvisoryGateVerdict({
-  blockingRuns,
-  rerunAllowance = 0,
-} = {}) {
-  const runs = Array.isArray(blockingRuns) ? blockingRuns : [];
-  const blockClass = deriveAdvisoryGateClass(runs);
-  return {
-    blockClass,
-    blockingRuns: runs,
-    reason: formatAdvisoryGateReason(runs, { blockClass, rerunAllowance }),
-  };
-}
-
-/**
- * `null` means keep polling. Reflects rollup text only; the caller may enrich
- * and re-resolve.
- *
- * @returns {{ blockingRuns: Array<object>, reason: string, blockClass: string } | null}
- */
-export function decideAdvisoryGateBlock({
-  probe,
-  blockOnAdvisoryFailure,
-  advisoryAllowlist,
-  rerunAllowance = 0,
-}) {
-  if (!blockOnAdvisoryFailure) return null;
-  if (!advisoryCheckFailedBlocksArm(probe, advisoryAllowlist)) return null;
-  const blockingRuns = selectBlockingRedRuns(
-    probe?.redHeadRuns,
-    advisoryAllowlist,
-  );
-  return resolveAdvisoryGateVerdict({ blockingRuns, rerunAllowance });
-}
-
-/**
- * @param {Array<{ name: string|null, conclusion: string }>} runs
- * @param {{ blockClass: string, rerunAllowance: number }} options
- */
-function formatAdvisoryGateReason(runs, { blockClass, rerunAllowance }) {
-  const named =
-    runs
-      .map(
-        (run) =>
-          `${run?.name ?? '(unnamed run)'} → ${run?.conclusion ?? 'FAILURE'}`,
-      )
-      .join(', ') || '(none named)';
-  const spent =
-    rerunAllowance > 0
-      ? `The rerun allowance (${rerunAllowance}) is already spent on this head. `
-      : '';
-  if (blockClass === ADVISORY_GATE_INCONCLUSIVE_CLASS) {
-    return (
-      'A non-required (advisory) check FAILED WITHOUT FINISHING on the PR ' +
-      'head — it reported no violation, so nothing here says the change is ' +
-      'bad — and GitHub reports the PR mergeable anyway ' +
-      '(mergeStateStatus=UNSTABLE), so native auto-merge would land it over ' +
-      `the failure. Unfinished advisory job(s): ${named}. ` +
-      `${spent}Re-run the job (--rerun-advisory <n>, or ` +
-      'delivery.ci.rerunAdvisory), merge by hand to land over it ' +
-      'deliberately, or exempt the job via delivery.ci.advisoryAllowlist.'
-    );
-  }
-  return (
-    'A non-required (advisory) check concluded red on the PR head, and GitHub ' +
-    'reports the PR mergeable anyway (mergeStateStatus=UNSTABLE) — native ' +
-    'auto-merge would land it over the failure. Red advisory job(s): ' +
-    `${named}. ${spent}Merge by hand to land over it ` +
-    'deliberately, re-run the job (--rerun-advisory <n>, or ' +
-    'delivery.ci.rerunAdvisory), or exempt the job via ' +
-    'delivery.ci.advisoryAllowlist.'
-  );
 }
 
 /**

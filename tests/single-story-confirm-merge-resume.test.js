@@ -14,7 +14,9 @@
  */
 
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer.js';
@@ -645,22 +647,17 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
     const { runConfirmMergePhase } = await import(
       '../.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js'
     );
-    const { writeCiDigest } = await import(
-      '../.agents/scripts/lib/orchestration/ci-rerun-guard.js'
+    // As an older version left it: its writer marked an advisory red.
+    writeFileSync(
+      path.join(tempRoot, 'story-555-ci-digest.json'),
+      JSON.stringify({
+        headSha: 'feedface',
+        failingCheck: 'policy-impact',
+        allFailures: [
+          { name: 'policy-impact', outcome: 'failure', required: false },
+        ],
+      }),
     );
-    writeCiDigest({
-      storyId: 555,
-      prNumber: 77,
-      headSha: 'feedface',
-      failures: [
-        { name: 'policy-impact', outcome: 'failure', required: false },
-      ],
-      tempRoot,
-      cwd: tempRoot,
-      prRef: '77',
-      checkRunFn: () => ({}),
-      logTailFn: () => '',
-    });
     const merges = [];
     const { terminal } = await runConfirmMerge({
       storyId: 555,
@@ -701,7 +698,7 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
     return { terminal, merges };
   }
 
-  it('Story #5876: resuming an advisory-blocked Story re-arms and lands once the check is green, no hand merge', async () => {
+  it('Story #5876: resuming a Story an older version blocked on an advisory red re-arms and lands once the check is green', async () => {
     // A frozen clock keeps the 1s bound from expiring before the second poll
     // reads the merge; on the wall clock a slow runner hits it after poll 1.
     const { terminal, merges } = await resumeAdvisoryBlocked(
@@ -712,12 +709,13 @@ describe('single-story-confirm-merge --wait — the shared wait recovery (Story 
     assert.equal(terminal.status, 'landed');
   });
 
-  it('Story #5876: the resume does not re-arm while the advisory check is still running on that head', async () => {
-    const { terminal, merges } = await resumeAdvisoryBlocked({
-      status: 'IN_PROGRESS',
-    });
-    assert.deepEqual(merges, []);
-    assert.equal(terminal.status, 'pending');
+  it('Story #6469: the resume re-arms while the advisory check still runs', async () => {
+    const { terminal, merges } = await resumeAdvisoryBlocked(
+      { status: 'IN_PROGRESS' },
+      { nowMsFn: () => 0 },
+    );
+    assert.deepEqual(merges, [['77', '--auto', '--squash', '--delete-branch']]);
+    assert.equal(terminal.status, 'landed');
   });
 });
 

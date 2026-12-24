@@ -342,6 +342,64 @@ describe('deliver-recover — conflicted and un-armed closing PRs (Story #5533)'
     );
   });
 
+  it('a red advisory check is no red required check (Story #6469)', () => {
+    const base = {
+      number: 9,
+      state: 'OPEN',
+      checksStatus: 'failure',
+      requiredStatus: 'success',
+    };
+    const unarmed = decide({ ...base, autoMergeArmed: false });
+    assert.equal(unarmed.shape, 'closing-pr-unarmed');
+    const armed = decide({ ...base, autoMergeArmed: true });
+    assert.equal(armed.shape, 'closing-pr-pending');
+    const red = decide({ ...base, requiredStatus: 'failure' });
+    assert.equal(red.shape, 'closing-pr-red');
+    for (const { nextCommand } of [unarmed, armed, red]) {
+      assert.match(nextCommand, /single-story-confirm-merge\.js .*--wait$/);
+    }
+  });
+
+  it('probes a red advisory check, armed or not, as no red required check', async () => {
+    const probe = ({ required, autoMergeRequest }) => {
+      const nodes = ['ci', 'size'].map((name) => ({
+        name,
+        isRequired: name === required,
+      }));
+      const commit = { statusCheckRollup: { contexts: { nodes } } };
+      const node = { commits: { nodes: [{ commit }] } };
+      const row = {
+        number: 9,
+        state: 'OPEN',
+        id: `PR_recover_${required}`,
+        mergeStateStatus: 'UNSTABLE',
+        autoMergeRequest,
+        headRefOid: 'gate-sha',
+        statusCheckRollup: [
+          { name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' },
+          { name: 'size', status: 'COMPLETED', conclusion: 'FAILURE' },
+        ],
+      };
+      return probePr({
+        storyBranch: 'story-5533',
+        gh: {
+          pr: { list: async () => [row] },
+          api: async () => ({ stdout: JSON.stringify({ data: { node } }) }),
+        },
+        readMergeQueueStateFn: async () => ({ inQueue: false }),
+      });
+    };
+    for (const [autoMergeRequest, shape] of [
+      [null, 'closing-pr-unarmed'],
+      [{ enabledAt: 'x' }, 'closing-pr-pending'],
+    ]) {
+      const advisory = await probe({ required: 'ci', autoMergeRequest });
+      assert.equal(decide(advisory).shape, shape);
+      const gating = await probe({ required: 'size', autoMergeRequest });
+      assert.equal(decide(gating).shape, 'closing-pr-red');
+    }
+  });
+
   it('probePr reads the merge state, the auto-merge request and the head, and reads the queue only for an un-armed PR', async () => {
     const queueReads = [];
     const probe = (row) =>

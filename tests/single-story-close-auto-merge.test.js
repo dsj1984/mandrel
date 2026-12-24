@@ -7,6 +7,7 @@ import {
 } from '../.agents/scripts/lib/gh-exec.js';
 import { readMergeQueueState } from '../.agents/scripts/lib/orchestration/merge-queue.js';
 import {
+  closeArmedPr,
   disarmAutoMerge,
   enableAutoMergeWith,
   mergeOnGreen,
@@ -212,207 +213,75 @@ describe('enableAutoMergeWith — worktree-occupied-base-branch robustness (Stor
   });
 });
 
-// This gate covers the narrow shape: the advisory gate is ALREADY red when
-// close runs (a re-close, or a gate carried over from an earlier push). The
-// common shape — the gate reddening AFTER the arm — belongs to the merge
-// wait, and is covered in tests/single-story-close-confirm-merge.test.js.
+/**
+ * A re-run of close must not arm a head whose red is on record: GitHub would
+ * land the re-run before the merge wait could refuse it.
+ */
+describe('runAutoMergePhase — a red recorded against the head (Story #6469)', () => {
+  async function arm({ digest, view }) {
+    const merges = [];
+    const lines = [];
+    const outcome = await runAutoMergePhase({
+      storyId: 6469,
+      cwd: '/repo',
+      prNumber: 42,
+      prUrl: 'https://github.com/o/r/pull/42',
+      noAutoMerge: false,
+      progress: (_tag, msg) => lines.push(msg),
+      readDigestFn: () => digest,
+      readMergeQueueStateFn: async () => ({ queueRequired: false }),
+      gh: {
+        pr: {
+          view,
+          merge: async (id, flags) => {
+            merges.push([id, ...flags]);
+            return { stdout: '', stderr: '' };
+          },
+        },
+      },
+    });
+    return { outcome, merges, lines };
+  }
 
-describe('runAutoMergePhase — advisory gate (Story #5096)', () => {
-  const prNumber = 1850;
+  const headIs = (headRefOid) => async () => ({ headRefOid });
 
-  function armMustNotRun() {
-    return () => {
-      assert.fail('auto-merge was armed over a red advisory gate');
+  it('leaves that head, or an unreadable one, to the merge wait', async () => {
+    const refusals = {
+      rerun: headIs('red-sha'),
+      unreadable: async () => {
+        throw new Error('gh exploded');
+      },
     };
-  }
-
-  function probeReturning(probe) {
-    return async () => probe;
-  }
-
-  const redProbe = {
-    state: 'OPEN',
-    mergeStateStatus: 'UNSTABLE',
-    redHeadRuns: [{ name: 'Bundle-size ratchet', conclusion: 'FAILURE' }],
-  };
-
-  it('refuses to arm over a red advisory gate, with the advisory attribution', async () => {
-    const result = await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      progress: () => {},
-      readPrWaitProbeFn: probeReturning(redProbe),
-      gh: { pr: { merge: armMustNotRun() } },
-    });
-    assert.equal(result.autoMergeEnabled, false);
-    assert.equal(result.autoMergeReason, 'advisory-gate-red');
-    assert.deepEqual(result.advisoryGate.blockingRuns, redProbe.redHeadRuns);
-    assert.match(result.advisoryGate.reason, /Bundle-size ratchet/);
-  });
-
-  it('classifies the refusal, so a rollup that says the scan timed out is not reported as a violation (Story #5266)', async () => {
-    const result = await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      progress: () => {},
-      readPrWaitProbeFn: probeReturning({
-        ...redProbe,
-        redHeadRuns: [
-          {
-            name: 'a11y scan',
-            conclusion: 'FAILURE',
-            summary: 'Navigation timeout of 30000 ms exceeded',
-          },
-        ],
-      }),
-      gh: { pr: { merge: armMustNotRun() } },
-    });
-    // The arm phase still reports `advisory-gate-red` as its REASON (the
-    // reason is the arm outcome, not the block class); the class it carries
-    // on `advisoryGate` is what the merge wait records on the terminal.
-    assert.equal(result.autoMergeReason, 'advisory-gate-red');
-    assert.equal(result.advisoryGate.blockClass, 'advisory-gate-inconclusive');
-    assert.match(result.advisoryGate.reason, /FAILED WITHOUT FINISHING/);
-  });
-
-  it('keeps the red class when the rollup text reports a violation (Story #5266)', async () => {
-    const result = await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      progress: () => {},
-      readPrWaitProbeFn: probeReturning(redProbe),
-      gh: { pr: { merge: armMustNotRun() } },
-    });
-    assert.equal(result.advisoryGate.blockClass, 'advisory-gate-red');
-  });
-
-  it('does NOT fall through to the direct-merge fallback when it refuses', async () => {
-    // The #4682 fallback is the other way a PR lands from this phase. A
-    // refusal that still reached it would be a way to land red without the
-    // check — `armMustNotRun` covers both call sites, since both go through
-    // the same runner.
-    const result = await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      progress: () => {},
-      readPrWaitProbeFn: probeReturning(redProbe),
-      gh: { pr: { merge: armMustNotRun() } },
-    });
-    assert.equal(result.autoMergeEnabled, false);
-    assert.equal(result.directMerged, undefined);
-  });
-
-  it('arms normally when the red run is allowlisted', async () => {
-    let armed = false;
-    const result = await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      advisoryAllowlist: ['Bundle-size ratchet'],
-      progress: () => {},
-      readPrWaitProbeFn: probeReturning(redProbe),
-      gh: {
-        pr: {
-          merge: async () => {
-            armed = true;
-            return { stdout: '', stderr: '' };
-          },
-        },
-      },
-    });
-    assert.equal(armed, true);
-    assert.equal(result.autoMergeEnabled, true);
-  });
-
-  it('arms normally when the knob is disabled — pre-#5096 behaviour verbatim', async () => {
-    let armed = false;
-    const result = await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      blockOnAdvisoryFailure: false,
-      progress: () => {},
-      readPrWaitProbeFn: () => assert.fail('probe must not run when disabled'),
-      gh: {
-        pr: {
-          merge: async () => {
-            armed = true;
-            return { stdout: '', stderr: '' };
-          },
-        },
-      },
-    });
-    assert.equal(armed, true);
-    assert.equal(result.autoMergeEnabled, true);
-  });
-
-  it('fails OPEN on a probe error or an UNKNOWN merge state', async () => {
-    for (const probe of [
-      { error: 'PR probe failed: boom' },
-      {
-        state: 'OPEN',
-        mergeStateStatus: 'UNKNOWN',
-        redHeadRuns: redProbe.redHeadRuns,
-      },
-      {
-        state: 'OPEN',
-        mergeStateStatus: 'BLOCKED',
-        redHeadRuns: redProbe.redHeadRuns,
-      },
-    ]) {
-      let armed = false;
-      const result = await runAutoMergePhase({
-        cwd: '/tmp',
-        prNumber,
-        prUrl: `https://github.com/o/r/pull/${prNumber}`,
-        noAutoMerge: false,
-        progress: () => {},
-        readPrWaitProbeFn: probeReturning(probe),
-        gh: {
-          pr: {
-            merge: async () => {
-              armed = true;
-              return { stdout: '', stderr: '' };
-            },
-          },
-        },
-      });
-      assert.equal(armed, true, `expected an arm for ${JSON.stringify(probe)}`);
-      assert.equal(result.autoMergeEnabled, true);
+    for (const [name, view] of Object.entries(refusals)) {
+      const run = await arm({ digest: { headSha: 'red-sha' }, view });
+      assert.deepEqual(run.merges, [], name);
+      assert.equal(run.outcome.autoMergeReason, 'red-recorded-on-head');
+      assert.equal(closeArmedPr(run.outcome), true, 'the wait may re-arm it');
+      assert.match(run.lines.join('\n'), /not armed .*the merge wait decides/);
     }
   });
 
-  it('fails OPEN when the probe itself throws', async () => {
-    let armed = false;
-    await runAutoMergePhase({
-      cwd: '/tmp',
-      prNumber,
-      prUrl: `https://github.com/o/r/pull/${prNumber}`,
-      noAutoMerge: false,
-      progress: () => {},
-      readPrWaitProbeFn: async () => {
-        throw new Error('gh exploded');
-      },
-      gh: {
-        pr: {
-          merge: async () => {
-            armed = true;
-            return { stdout: '', stderr: '' };
-          },
-        },
-      },
+  it('arms a new head, and one whose re-run an allowance admits', async () => {
+    const allowed = {
+      headSha: 'red-sha',
+      rerunAllowance: { verdict: 'capacity', headSha: 'red-sha' },
+    };
+    for (const [digest, sha] of [
+      [{ headSha: 'red-sha' }, 'fixed-sha'],
+      [allowed, 'red-sha'],
+    ]) {
+      const run = await arm({ digest, view: headIs(sha) });
+      assert.equal(run.merges.length, 1);
+      assert.equal(run.outcome.autoMergeReason, null);
+    }
+  });
+
+  it('reads no head for a Story that never went red', async () => {
+    const run = await arm({
+      digest: null,
+      view: () => assert.fail('the head was read'),
     });
-    assert.equal(armed, true);
+    assert.equal(run.merges.length, 1);
   });
 });
 
@@ -722,7 +591,6 @@ describe('runAutoMergePhase — merge-queue detection (Story #5395)', () => {
     prNumber: 42,
     prUrl: 'https://github.com/o/r/pull/42',
     noAutoMerge: false,
-    blockOnAdvisoryFailure: false,
     progress: () => {},
     ...overrides,
   });
@@ -866,11 +734,6 @@ describe('auto-merge over the REST transport (Story #5793)', () => {
     return { gh: createGh(exec), argvs };
   }
 
-  const noAdvisory = async () => ({
-    mergeStateStatus: 'CLEAN',
-    redHeadRuns: [],
-  });
-
   it('arms through the CCR route and reports a plain arm', async () => {
     const { gh, argvs } = restGh({ ccr: {} });
     const result = await enableAutoMergeWith({
@@ -904,7 +767,6 @@ describe('auto-merge over the REST transport (Story #5793)', () => {
       noAutoMerge: false,
       gh,
       progress: (_tag, msg) => lines.push(msg),
-      readPrWaitProbeFn: noAdvisory,
       readMergeQueueStateFn: async () => ({ queueRequired: false }),
     });
     assert.equal(outcome.autoMergeEnabled, true);
@@ -928,7 +790,6 @@ describe('auto-merge over the REST transport (Story #5793)', () => {
       noAutoMerge: false,
       gh,
       progress: (_tag, msg) => lines.push(msg),
-      readPrWaitProbeFn: noAdvisory,
       readMergeQueueStateFn: async () => ({ queueRequired: true }),
     });
     return { outcome, argvs, mergeFlags, lines };
@@ -1034,7 +895,6 @@ describe('auto-merge arm — transport-class failures', () => {
     prNumber: 42,
     prUrl: 'https://github.com/o/r/pull/42',
     noAutoMerge: false,
-    blockOnAdvisoryFailure: false,
     readMergeQueueStateFn: async () => ({ queueRequired: false }),
     progress: () => {},
     sleepFn: async () => {},

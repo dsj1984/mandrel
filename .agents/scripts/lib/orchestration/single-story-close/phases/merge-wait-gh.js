@@ -6,16 +6,10 @@
 import { createGh } from '../../../gh-exec.js';
 import { findPrimaryLimit } from '../../../gh-rate-limit.js';
 import { applyBehindUpdate } from '../../behind-recovery.js';
-import { checkVerdict, classifyRollupEntry } from '../../check-state.js';
 import { readHeadCommittedAt } from '../../head-commit-time.js';
-import {
-  deriveChecksStatus,
-  deriveRedHeadRuns,
-  MERGE_WAIT_GH_TIMEOUT_MS,
-  readRunName,
-} from '../../merge-poll.js';
+import { gateStatusOf, MERGE_WAIT_GH_TIMEOUT_MS } from '../../merge-poll.js';
 import { readMergeQueueState } from '../../merge-queue.js';
-import { readProbeRunEvidence } from '../../required-checks.js';
+import { readCheckGate } from '../../required-checks.js';
 import { readMergeQueueMembership } from './merge-wait-queue.js';
 
 /** Spawn-level timeout kills a wedged `gh` child; injected `gh`s are bounded by withGhTimeout. */
@@ -29,7 +23,7 @@ export const defaultGh = createGh(undefined, {
  * unref'd: for a never-settling call it is the only handle keeping the event
  * loop alive until the timeout fires.
  */
-export function withGhTimeout(promise, timeoutMs, label) {
+function withGhTimeout(promise, timeoutMs, label) {
   let timer;
   const bounded = new Promise((resolve, reject) => {
     timer = setTimeout(() => {
@@ -70,36 +64,6 @@ function readAutoMergeEnabledAt(view) {
   return readString(view?.autoMergeRequest?.enabledAt, null);
 }
 
-const CHECK_STATE_OF_VERDICT = Object.freeze({
-  pass: 'success',
-  pending: 'pending',
-  fail: 'failure',
-});
-
-/**
- * `name → success|pending|failure` for the head's rollup, the red-fix guard's
- * `checks` input. A name seen twice keeps its worst state.
- *
- * @returns {Record<string, string>}
- */
-function deriveCheckStates(statusCheckRollup) {
-  const rank = ['success', 'pending', 'failure'];
-  const states = {};
-  for (const check of Array.isArray(statusCheckRollup)
-    ? statusCheckRollup
-    : []) {
-    const name = readRunName(check);
-    if (!name) continue;
-    const state =
-      CHECK_STATE_OF_VERDICT[checkVerdict(classifyRollupEntry(check))];
-    const prior = states[name];
-    if (!prior || rank.indexOf(state) > rank.indexOf(prior)) {
-      states[name] = state;
-    }
-  }
-  return states;
-}
-
 /**
  * One probe per poll iteration. A failed or timed-out read degrades to
  * `{ checksStatus: 'pending', error }` so a flaky read is never a verdict;
@@ -111,6 +75,7 @@ export async function readPrWaitProbe({
   ghTimeoutMs = MERGE_WAIT_GH_TIMEOUT_MS,
   readMergeQueueStateFn = readMergeQueueState,
   readRequiredCheckNamesFn,
+  discountFn,
 }) {
   try {
     const view = await withGhTimeout(
@@ -128,7 +93,14 @@ export async function readPrWaitProbe({
       ghTimeoutMs,
       `gh pr view ${prNumber}`,
     );
-    const checksStatus = deriveChecksStatus(view?.statusCheckRollup);
+    const checkGate = await readCheckGate({
+      view,
+      prNumber,
+      gh,
+      timeoutMs: ghTimeoutMs,
+      readFn: readRequiredCheckNamesFn,
+      discountFn,
+    });
     return {
       state: readString(view?.state, null),
       mergedAt: readString(view?.mergedAt, null),
@@ -142,26 +114,14 @@ export async function readPrWaitProbe({
       }),
       mergeStateStatus: readString(view?.mergeStateStatus),
       reviewDecision: readString(view?.reviewDecision),
-      checksStatus,
+      ...checkGate,
       ...(await readMergeQueueMembership({
         view,
-        checksStatus,
+        gateStatus: gateStatusOf(checkGate),
         gh,
         ghTimeoutMs,
         readMergeQueueStateFn,
       })),
-      // Head-anchored, so superseded/pending runs don't read as red; `null`
-      // when the rollup is empty (the consecutive-probe fallback owns that).
-      requiredRunEvidence: await readProbeRunEvidence({
-        view,
-        checksStatus,
-        prNumber,
-        gh,
-        ghTimeoutMs,
-        readFn: readRequiredCheckNamesFn,
-      }),
-      redHeadRuns: deriveRedHeadRuns(view?.statusCheckRollup),
-      checkStates: deriveCheckStates(view?.statusCheckRollup),
       headSha: readString(view?.headRefOid),
       prNodeId: readString(view?.id),
       autoMergeArmed: readAutoMergeArmed(view),

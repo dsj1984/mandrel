@@ -114,7 +114,7 @@ function resolveCloseDeps(options, injected) {
 function assertStoryId(options) {
   if (!options.storyId) {
     throw new Error(
-      'Usage: node single-story-close.js --story <STORY_ID> [--cwd <main-repo>] [--skip-validation] [--skip-sync] [--no-auto-merge] [--wait-merge|--no-wait-merge] [--max-wait-seconds <n>] [--merge-watch-mode <sync|async>] [--rerun-advisory <n>] [--override-review-block <reason>] [--worker-tokens <n>] [--worker-model <model>]',
+      'Usage: node single-story-close.js --story <STORY_ID> [--cwd <main-repo>] [--skip-validation] [--skip-sync] [--no-auto-merge] [--wait-merge|--no-wait-merge] [--max-wait-seconds <n>] [--merge-watch-mode <sync|async>] [--override-review-block <reason>] [--worker-tokens <n>] [--worker-model <model>]',
     );
   }
 }
@@ -136,7 +136,6 @@ export async function runSingleStoryClose({
   noWaitForMerge: noWaitForMergeParam,
   maxWaitSeconds: maxWaitSecondsParam,
   mergeWatchMode: mergeWatchModeParam,
-  rerunAdvisory: rerunAdvisoryParam,
   overrideReviewBlock: overrideReviewBlockParam,
   workerTokens: workerTokensParam,
   workerModel: workerModelParam,
@@ -152,7 +151,6 @@ export async function runSingleStoryClose({
     noWaitForMergeParam,
     maxWaitSecondsParam,
     mergeWatchModeParam,
-    rerunAdvisoryParam,
     overrideReviewBlockParam,
     workerTokensParam,
     workerModelParam,
@@ -359,7 +357,6 @@ async function openPrPhase(ctx, deps) {
  */
 async function armPhase(ctx, deps) {
   ctx.setPhase('auto-merge');
-  const ciDelivery = getCiDelivery(deps.config);
   const { prUrl, prNumber, alreadyMerged } = ctx.pr;
   ctx.arm = await resolveAutoMergeOutcome({
     alreadyMerged,
@@ -368,9 +365,9 @@ async function armPhase(ctx, deps) {
     prUrl,
     // `--no-wait-merge` means the operator lands it, so nothing is armed.
     noAutoMerge: ctx.options.noAutoMerge || ctx.options.noWaitForMerge,
-    autoMergePolicy: ciDelivery.autoMerge,
-    blockOnAdvisoryFailure: ciDelivery.blockOnAdvisoryFailure,
-    advisoryAllowlist: ciDelivery.advisoryAllowlist,
+    autoMergePolicy: getCiDelivery(deps.config).autoMerge,
+    storyId: ctx.storyId,
+    config: deps.config,
     gh: deps.gh,
     progress,
   });
@@ -400,7 +397,6 @@ function buildPrContext(ctx, deps) {
     autoMergeEnabled: arm.autoMergeEnabled,
     autoMergeReason: arm.autoMergeReason,
     armTransient: arm.armTransient === true,
-    advisoryGate: arm.advisoryGate,
     worktreePath: ctx.worktreePath,
     localCleanupDeferred: arm.localCleanupDeferred,
     directMerged: arm.directMerged,
@@ -464,7 +460,6 @@ async function finishPhase(ctx, deps) {
     provider: deps.provider,
     maxWaitSeconds: options.maxWaitSeconds,
     mergeWatchMode: options.mergeWatchMode,
-    rerunAdvisory: options.rerunAdvisory,
     setPhase: ctx.setPhase,
     injectedGh: deps.gh,
     injectedNotify: deps.notify,

@@ -95,7 +95,6 @@ const FLAG_TO_OPTION = Object.freeze({
   '--no-wait-merge': 'noWaitForMerge',
   '--max-wait-seconds': 'maxWaitSeconds',
   '--merge-watch-mode': 'mergeWatchMode',
-  '--rerun-advisory': 'rerunAdvisory',
   '--override-review-block': 'overrideReviewBlock',
   '--worker-tokens': 'workerTokens',
   '--worker-model': 'workerModel',
@@ -158,12 +157,21 @@ describe('parseCloseOptions rejects unadvertised flags on its argv door', () => 
     );
   });
 
+  it('refuses the removed --rerun-advisory', () => {
+    assert.throws(
+      () =>
+        withArgv(['--story', '5100', '--rerun-advisory', '1'], () =>
+          parseCloseOptions({}),
+        ),
+      /unknown flag --rerun-advisory\./,
+    );
+  });
+
   it('accepts every advertised flag', () => {
     const values = {
       '--story': '5100',
       '--cwd': REPO_ROOT,
       '--max-wait-seconds': '60',
-      '--rerun-advisory': '1',
       '--merge-watch-mode': 'async',
       '--override-review-block': '--flag named in the finding is fine',
       '--worker-tokens': '10',

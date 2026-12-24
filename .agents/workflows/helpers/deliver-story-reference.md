@@ -292,80 +292,54 @@ fire; the merge queue re-tests against the queue tip.
 
 Enter this step when Step 3 returned `blocked` with `blocked.recovery:
 "agent"` — `checks-failed` (a required check went red), `queue-ejected`,
-`checks-pending-timeout`, an advisory-gate red or `api-race-other` — or when
+`checks-pending-timeout` or `api-race-other` — or when
 a `--no-wait-merge` run left the PR for you to shepherd. Those blocks leave
 the Story at `agent::closing` (a merge whose `agent::done` flip failed ends
 `pending` instead, labels untouched: re-run its `nextCommand`, the confirm).
 The fix is this session's,
 in this turn ([`deliver-story.md` § Drive to merge](deliver-story.md#drive-to-merge)).
 An `operator` class (`branch-protection-human-required`, `arm-failure`,
-`predicate-refused`, `merge-queue-rest-unsupported`, `review-cap`,
+`predicate-refused`, `ci-rerun-refused`, `merge-queue-rest-unsupported`, `review-cap`,
 `review-no-verdict`, `base-sync-refused`, `graphql-auth`, `ci-ratchet-red`)
 carries `agent::blocked` and waits for a human. When a required check is
 red, the agent owns the green-CI outcome, not just the push: CI runs on a
 different OS and concurrency, and coverage rounding, platform-conditional
 branches, and timing-sensitive tests routinely drift from the dev host.
 
-Fix the failure and push a new commit on `story-<storyId>` — the watcher
+Fix the failure and push a new commit on `story-<storyId>` — the merge wait
 **disarmed native auto-merge on the first red** and re-arms it
 only when the checks go green on a **new head SHA**, so the fix must be a real
-commit — then resume the land with the envelope's `nextCommand`.
-
-To watch the checks on the red path, drive `pr-watch-with-update.js` — the
-**single CI-watch mechanism**. It polls the required checks to a
-terminal state and auto-recovers from `mergeStateStatus: BEHIND`, over
-repo-scoped REST where the session refuses GraphQL (Claude Code cloud); do
-**not** fall back to a bare `gh pr checks` watch invocation:
+commit — then run the envelope's `nextCommand`:
 
 ```bash
-node <agentRoot>/scripts/pr-watch-with-update.js --pr <prNumber> --story <storyId>
+node <agentRoot>/scripts/single-story-confirm-merge.js --story <storyId> --wait
 ```
 
-`--story` is what keys the red-path CI digest
-(`temp/story-<id>-ci-digest.{json,md}` — failing check name, the PR head SHA,
-run id + run link, and a `gh run view --log-failed` tail). Omit it and a red
-check writes no digest — and with no digest the no-rerun guard has nothing to
-adjudicate the next green against, so always pass it. Cadence, caps and the
-attach window (how long an **empty** required-check set is re-resolved before
-the watch stops waiting, default 20 min) are in `--help`. Add
-`--repo owner/repo` only when the cwd is not the target repository; there is no
-`<owner/repo>#<number>` ref form — `gh` parses that as a branch name.
+It is the **single CI-watch mechanism**: it polls the checks, updates a
+`BEHIND` branch, re-arms auto-merge (or merges, over REST) once every required
+check is green, confirms the merge and runs the land tail. Do **not** fall back
+to a bare `gh pr checks` watch invocation. Run it in the background with an
+explicit timeout ([`deliver-story.md` § Drive to merge](deliver-story.md#drive-to-merge)).
+On a red it writes the CI digest (`temp/story-<id>-ci-digest.{json,md}` —
+failing check name, the PR head SHA, run id + run link, and a
+`gh run view --log-failed` tail), which the no-rerun guard judges the next
+green against. Then branch on the envelope's `status`:
 
-When the watch exits, branch on the exit code:
-
-- **Exit 0 (all checks ✓)** — auto-merge will fire (or has already). The Story
-  is still at `agent::closing` with its issue OPEN. **Proceed to merge
-  confirmation (§ Step 5) within the same turn** — green CI is the _start_ of
-  the merge-confirm sequence, not a terminal state.
-- **Exit 1 (a check genuinely failed, the green was a forbidden re-run, or the
-  PR or its checks could not be read)** — a `readFault` in the envelope is the
-  last case: it names the refusal, says nothing about CI, and the fix is access,
-  not a commit. Otherwise
-  diagnose, fix at source, and push a new commit on `story-<storyId>`, then
-  re-watch: the watcher disarmed auto-merge on the red and re-arms it only for
-  a green on a **new head SHA**. The Story stays at `agent::closing`
-  throughout, so a failed/abandoned PR never strands a CLOSED issue. If the
-  same failure class recurs, hand convergence off to a self-paced host loop
-  (`/loop`) that applies the smallest fix and pushes a new commit each pass —
-  **never** a bare re-run of the failed job. A green the guard rejects as a
-  re-run of the same commit flips the Story to `agent::blocked` with a
-  `friction` comment; clear it per
+- **`landed`** — done (§ Step 7).
+- **`pending`** — slow, not red: still running, or CI has not started. Nothing
+  needs fixing and there is no digest to read. Run `nextCommand` again.
+- **`blocked`, `checks-failed`** — diagnose, fix at source, push a new commit
+  and run the same command. The Story stays at `agent::closing` throughout, so
+  a failed or abandoned PR never strands a CLOSED issue. If the same failure
+  class recurs, hand convergence off to a self-paced host loop (`/loop`) that
+  applies the smallest fix and pushes a new commit each pass — **never** a bare
+  re-run of the failed job.
+- **`blocked`, `ci-rerun-refused`** — the green came from a re-run of the
+  commit that went red. The Story is at `agent::blocked`; clear it per
   [`ci-remediation.md`](../../rules/ci-remediation.md) § Verifier.
-- **Exit 2 (slow, not red)** — one of three slow conditions, **never** a
-  failure and never a green. Hand the wait off to the host's interval loop
-  rather than ending your turn: `/loop 5m` running the poll command the watcher
-  prints (`gh pr checks`, or the watcher itself without GraphQL) until the
-  checks settle. The envelope names which:
-  - **still-running** — the poll cap fired with checks still pending and the
-    watcher exhausted its resume budget with nothing red.
-  - **not-yet-started** (`notYetStarted: true`) — the attach window was spent
-    and **no** required context ever attached, while the PR kept reading back
-    fine. CI has not started; there is no failing check and no CI digest to
-    read. Do **not** treat it as red — nothing needs fixing, and re-watching
-    (or raising `--attach-window-ms`) is the whole remediation.
-  - **unresolved** (`reconciliation.reconciled: false`) — every observed
-    required check is green but the repository still refuses the merge, so the
-    green verdict is withheld.
+
+A red or unfinished **advisory** check stops none of this: only the branch's
+required checks gate the merge.
 
 **Triage authority.** How to classify and remediate a red (or repeatedly slow)
 check — the root-cause-only decision tree, the never-rerun / never-quarantine
@@ -393,10 +367,9 @@ planning pass, so the delivery never waits on planning.
 A session that owns close must not arm auto-merge and then end its turn with
 **free-form prose** ("I'll wait for the background watch task…"), leaving the
 merge unconfirmed and the Story stranded at `agent::closing`.
-`pr-watch-with-update.js --pr <prNumber>` _blocks the current turn_ until CI
-resolves — that is the mechanism by which you wait. Keep your turn alive:
-watch → (fix + push + re-watch on red) → confirm the merge (Step 5) → and only
-then return the terminal status. **Only** a confirmed-`MERGED` PR
+`single-story-confirm-merge.js --wait` is the mechanism by which you wait. Keep
+the loop alive: wait → (fix + push + wait again on red) → and only then return
+the terminal status. **Only** a confirmed-`MERGED` PR
 (→ `status: "landed"`), an `agent::blocked` transition (→ `status: "blocked"`),
 or an unrecoverable failure (→ `status: "failed"`) ends the turn — or a
 genuine `pending` (§ Step 7). The statuses are the shipped
@@ -436,8 +409,8 @@ For coverage / CRAP regressions detected only on CI, update
 the relevant `baselines/*.json` to CI's actual numbers by hand when they are
 within the tolerance you would otherwise accept — a local `npm run … :update`
 on another OS overwrites CI's numbers and the cycle repeats. Commit it as
-`chore(baselines):` naming the CI run, push, and re-watch. For genuine test
-failures: fix the code or test, commit, push, re-watch.
+`chore(baselines):` naming the CI run, push, and wait again. For genuine test
+failures: fix the code or test, commit, push, wait again.
 
 ### When to stop iterating
 
@@ -452,7 +425,7 @@ failures: fix the code or test, commit, push, re-watch.
 
 - The PR stays open across retries; `gh pr create` is a one-shot at
   close, the loop only pushes new commits.
-- Auto-merge is disarmed by the watcher on the first red and re-armed
+- Auto-merge is disarmed by the merge wait on the first red and re-armed
   when the checks go green on a new head SHA; pushing a new commit is
   what re-opens the merge path.
 - If the operator manually merges or disables auto-merge mid-loop,

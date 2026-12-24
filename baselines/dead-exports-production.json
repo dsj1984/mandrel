@@ -768,6 +768,10 @@
       "symbol": "REPLAY_TAIL_LINES"
     },
     {
+      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/auto-merge.js",
+      "symbol": "enableAutoMergeWith"
+    },
+    {
       "file": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
       "symbol": "ASYNC_PROBE_WINDOW_SECONDS"
     },
@@ -794,10 +798,6 @@
     {
       "file": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
       "symbol": "readPrWaitProbe"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
-      "symbol": "resolveAdvisoryRerunAllowance"
     },
     {
       "file": ".agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js",
