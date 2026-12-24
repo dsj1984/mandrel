@@ -1,7 +1,8 @@
 /**
  * lib/findings/severity.js — the one severity vocabulary. Severity is a
  * fingerprint field, so every path must normalise it identically. Order MUST
- * match the `severity` enum in `qa-ledger.schema.json`.
+ * match the `severity` enum in `qa-ledger.schema.json` and
+ * `audit-report.schema.json`.
  */
 
 /** Highest → lowest. */
@@ -81,6 +82,20 @@ export function highestSeverity(values) {
     }
   }
   return best;
+}
+
+/**
+ * Count items per level, zeros included.
+ *
+ * @param {Iterable<{ severity?: string }>} items
+ * @returns {Record<string, number>}
+ */
+export function tallyBySeverity(items) {
+  const tally = Object.fromEntries(SEVERITIES.map((level) => [level, 0]));
+  for (const { severity } of items) {
+    if (Object.hasOwn(tally, severity)) tally[severity] += 1;
+  }
+  return tally;
 }
 
 /**

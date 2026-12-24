@@ -1,7 +1,7 @@
 ---
 description:
   Convert findings produced by the audit-* workflows into actionable
-  GitHub Stories. Reads temp/audits/audit-results/audit-*-results.md, groups findings
+  GitHub Stories. Reads temp/audits/audit-results/audit-*-results.json, groups findings
   cross-audit, deduplicates against existing Issues by fingerprint, and
   either chains into /mandrel-plan --seed-file or opens standalone Stories.
 claude-description: Convert audit findings into deduplicated GitHub Stories.
@@ -15,20 +15,20 @@ Engineering Lead
 
 ## Context
 
-The `audit-*` workflows each produce a structured `audit-<dimension>-results.md`
-report under `temp/audits/audit-results/` — a folder that holds lens reports
-and nothing else; this workflow's own plan, seed and stories files stay one
-level up in `temp/audits/`. Every `### Finding` block in those reports
-already carries the fields a Story body needs (Severity / Impact,
-Dimension / Category, Location, Current State, Recommendation, Acceptance
-signal).
+The `audit-*` workflows each write their findings as data, in
+`audit-<dimension>-results.json` under `temp/audits/audit-results/` — a folder
+that holds lens reports and nothing else; this workflow's own plan, seed and
+stories files stay one level up in `temp/audits/`. The `.md` file beside a
+report is a rendered view for people; nothing reads findings out of it. Every
+finding already carries the fields a Story body needs, as
+[`audit-report.schema.json`](../schemas/audit-report.schema.json) defines them.
 
 The audit producers themselves are **not modified** by this workflow.
 They remain read-only emitters of audit reports.
 
 ## Prerequisites
 
-1. At least one `audit-*-results.md` file under
+1. At least one `audit-*-results.json` file under
    `temp/audits/audit-results/` (or the path passed as the argument). Run a
    `/audit-<dimension>` first if none are present.
 2. `GITHUB_TOKEN` or `gh auth status` clean — the dedupe and create
@@ -41,18 +41,16 @@ They remain read-only emitters of audit reports.
 
 `/audit-to-stories [audit-file-or-glob]`
 
-- No argument → scans `temp/audits/audit-results/audit-*-results.md`.
-- Single file path or glob → restricts the scan to that input.
+- No argument → scans `temp/audits/audit-results/audit-*-results.{json,md}`.
+- Single file path or glob → restricts the scan to that input. A matched `.md`
+  file stands for the JSON of the same name, and a pattern ending in
+  `-results.md` also finds a report whose view was never rendered.
 
-## Phase 1 — Discover & parse
+## Phase 1 — Discover & read
 
-Run the CLI in `--scan` mode against the resolved glob. It parses every
-finding block, normalises the fields (`Severity` / `Impact` are
-both recognised, as is the combined `Impact / Severity` label in either order,
-spaced or not; `Dimension` / `Category` likewise), and extracts file
-paths mentioned in the body, and stamps each finding with a stable sha1
-fingerprint via the shared
-[`lib/findings/route-finding.js`](../scripts/lib/findings/route-finding.js)
+Run the CLI in `--scan` mode against the resolved glob. It checks every report
+against the schema and stamps each finding with a stable sha1 fingerprint via
+the shared [`lib/findings/route-finding.js`](../scripts/lib/findings/route-finding.js)
 helper (`fingerprintFinding`) — the single dedup/route implementation shared
 with `qa-explore`; carry no separate inline fingerprint or dedup code.
 
@@ -64,22 +62,16 @@ node .agents/scripts/audit-to-stories.js --scan \
 
 The emitted plan envelope carries `findings` (each with its own `dedup`
 answer), `groups`, `classifications`, and `summary`. This is the only scan:
-subsequent phases consume the file rather than re-parsing the reports.
+subsequent phases consume the file rather than re-reading the reports.
 
-**The tally cross-check is automatic.** Every report declares
-`Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>` in its
-Executive Summary; the scan compares that line with what it parsed and carries
-each disagreement on `summary.reportFailures[]` (`missing-tally`,
-`tally-mismatch`, `duplicate-tally`, `unresolved-severity`,
-`finding-outside-section`), printed to
-stderr before `--scan` returns its plan. `finding-outside-section` names each
-`###` / `####` block that carries a severity bullet but sits outside
-`## Detailed Findings` (`titles[]` with the `sections[]` they sit under); it is
-never parsed into a finding, whatever the tally says. A mis-parsed report is
-never a clean audit: re-run the lens or move the block rather than file from
-it. Over older reports predating the mandate,
-`--scan --allow-missing-tally` downgrades **only** `missing-tally` to a
-warning.
+**An invalid report is never a clean audit.** The scan lists it on
+`summary.reportFailures[]` with the kind `invalid-report` and its `problems`,
+each named by its place in the file, prints the same to stderr, and reads none
+of its findings. Re-run the lens, or fix the file and check it with
+`node .agents/scripts/audit-report.js <file>`, rather than file from the rest.
+
+**A markdown report with no JSON of the same name beside it stops the run.** A
+version before the JSON format wrote it: re-run the lens.
 
 ## Phase 2 — HITL: severity gate
 
@@ -250,7 +242,7 @@ Labels applied:
 - `type::story`
 - `audit::<dimension>` — one per dimension represented in the merge
   (cross-audit groups carry multiple). A bespoke report whose name is not a
-  canonical lens (`audit-guard-census-results.md`) gets `audit::custom`
+  canonical lens (`audit-guard-census-results.json`) gets `audit::custom`
   instead, so the Story stays in the label-listed dedup corpus; `--scan` warns
   once per such report.
 - `risk::high` — added when any finding in the group is Critical.
@@ -333,7 +325,7 @@ result as a JSON array, and pass it:
 
 ```bash
 node .agents/scripts/audit-to-stories.js --scan --no-provider \
-  --issues-file temp/audits/issues.json --glob "temp/audits/audit-results/audit-*-results.md"
+  --issues-file temp/audits/issues.json --glob "temp/audits/audit-results/audit-*-results.json"
 ```
 
 Real `skip-open` / `skip-reoccurring` classifications come back. The corpus is
@@ -397,8 +389,7 @@ that delivers the whole sweep (`/mandrel-deliver <epicId>`).
   `severity.js#fingerprintSeverity`; the contract is pinned by
   `tests/lib/findings/route-finding.contract.test.js`.
 - **Always** grade findings on the canonical five-level scale
-  (`lib/findings/severity.js`). A level outside it parses as no severity
-  and the finding is dropped by every severity-filtered run.
+  (`lib/findings/severity.js`). A level outside it makes the report invalid.
 - **Always** present the Phase 2, 3, and 4 HITL gates. Do not bypass —
   even when "obvious" — because the severity / grouping / mode picks
   are operator decisions that the workflow's UX contract relies on.
@@ -411,12 +402,12 @@ that delivers the whole sweep (`/mandrel-deliver <epicId>`).
 To run an unattended maintenance sweep, `/schedule` a nightly (or weekly)
 job that (1) runs the relevant `audit-*` lens workflows full-scope — no
 `--paths`, no change-set filter, so the whole target-set union is audited —
-writing their `temp/audits/audit-results/audit-*-results.md` reports, then (2) invokes the
+writing their `temp/audits/audit-results/audit-*-results.json` reports, then (2) invokes the
 CLI's **`--auto` mode** over those results:
 
 ```bash
 node .agents/scripts/audit-to-stories.js --auto [--dry-run] \
-  [--glob "temp/audits/audit-results/audit-*-results.md"] [--severity <floor>]
+  [--glob "temp/audits/audit-results/audit-*-results.json"] [--severity <floor>]
 ```
 
 The routine shape is **lenses full-scope → dry-run → live**:
@@ -427,7 +418,7 @@ The routine shape is **lenses full-scope → dry-run → live**:
 2. `--auto --dry-run` for the first cycles — zero writes, summary only. Read
    `totals.create` and raise the severity floor until it is a batch the team
    would actually take on.
-3. `--auto` once the tallies stop surprising you, filing the `create` groups.
+3. `--auto` once the totals stop surprising you, filing the `create` groups.
 
 `--auto` runs with **no interactive gates**: it resolves the severity floor
 from `--severity` (default `high`), applies the dedup, and prints a
@@ -441,14 +432,12 @@ Issues and writes no file itself; file the `create` groups with their
 fingerprint footers. `--dry-run` emits only the summary.
 
 `--auto` **fails closed on any `summary.reportFailures[]` entry** (Phase 1): an
-unattended sweep has no operator to read a warning, so a missing or mismatched
-`Severity tally:` line — or a finding whose severity did not resolve — exits
-non-zero having opened no Issue. `--allow-missing-tally`
-is a `--scan` affordance that `--auto` ignores. A red sweep means the report is
+unattended sweep has no operator to read a warning, so an invalid report exits
+non-zero having opened no Issue. A red sweep means the report is
 untrustworthy: re-run the lens. The host scheduler owns the cadence; this
 workflow owns the routing.
 
-The full sweep procedure — tally cross-check, filing, the
+The full sweep procedure — report check, filing, the
 enrich-before-deliver step and the label convention — ships as a
 consumer-copyable template at
 [`templates/docs/audit-sweep-runbook.md`](../templates/docs/audit-sweep-runbook.md).

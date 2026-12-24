@@ -18,25 +18,22 @@ AI-driven backstop behind a project's deterministic policy guards.
 
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-policies-results.md`. Dimension values:
-`Contradiction | Unbacked Promise | Undisclosed Practice | Stale Reference |
-Internal Inconsistency | Unverifiable`. Extra finding fields: **Policy:**,
-**Implementation:**, **Backing:** and **Direction:** (see Report additions).
-The report adds a mandatory **Claims Coverage** section.
+`{{auditResultsDir}}/audit-policies-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## The invariant: this lens never edits policy text
 
 Policy text is published and legally binding, so its fix is a **decision**, not
 an edit. The core's read-only constraint applies as usual, and on top of it:
 
-- Every finding's **Recommendation & Rationale** names the decision to be made
+- Every finding's `recommendation` names the decision to be made
   — "change the code to honor the text, or change the text to describe the
   code" — and never drafts replacement wording.
 - When [`/audit-to-stories`](audit-to-stories.md) turns a finding from this
   report into a Story, that Story's **first acceptance criterion is a recorded
   operator decision** on the finding's Direction. Say so in the finding's
-  Acceptance signal.
-- The report carries this fixed line in its Executive Summary: "This audit
+  `acceptance`.
+- The report carries this fixed line in its `summary`: "This audit
   checks consistency between published text and implementation, not legal
   adequacy, and is not legal advice."
 
@@ -119,7 +116,7 @@ stored, money rules enforced — and flag what no policy discloses.
 
 ## Step 3: Evaluation dimensions
 
-Every finding takes exactly one of these as its `Dimension`:
+Every finding takes exactly one of these as its `dimension`:
 
 - **Contradiction** — the text says X; the code does Y.
 - **Unbacked Promise** — a published commitment that no code and no
@@ -135,7 +132,7 @@ Every finding takes exactly one of these as its `Dimension`:
 
 ### Accepted findings
 
-When a finding's Policy file and quoted sentence match an `acceptedFindings`
+When a finding's `Policy` file and quoted sentence match an `acceptedFindings`
 entry whose `reviewBy` date has not passed, do not report it; count it as
 **accepted** in Claims Coverage. An entry whose `reviewBy` has passed is
 reported as a Low `Stale Reference` naming the entry, and is this lens's
@@ -175,47 +172,28 @@ day's slice. Pair it with a recurring full-scope run:
   rewrite ships. The nightly sweep-then-route recipe lives in
   [`audit-to-stories.md` § Scheduling a nightly sweep](audit-to-stories.md#scheduling-a-nightly-sweep).
 
-Route the resulting `audit-policies-results.md` through
+Route the resulting `audit-policies-results.json` through
 [`/audit-to-stories`](audit-to-stories.md); each Story it files opens on the
 recorded operator decision.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the fixed
-not-legal-advice line and a `Direction split` line in the Executive Summary,
-the mandatory Claims Coverage section before the findings, and four finding
-fields. Write `_No findings._` under a section rather than omitting it:
+`dimension`: `Contradiction | Unbacked Promise | Undisclosed Practice | Stale Reference | Internal Inconsistency | Unverifiable`
 
-```markdown
-# Policy Consistency Audit Report
+End `summary` with `Direction split: text <n> / code <n> / undecided <n>`. The
+`recommendation` names the decision, never new wording.
 
-## Executive Summary
+`extra`:
 
-[Headline read.]
+- **Policy:** the policy path and the exact quoted sentence.
+- **Implementation:** `path:line` evidence, or `none found` and the searches run.
+- **Backing:** a `backingDocs` procedure, or `none`.
+- **Direction:** [text | code | undecided — default undecided]
 
-This audit checks consistency between published text and implementation, not legal adequacy, and is not legal advice.
+`sections`, with `_None._` for one that has no rows:
 
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical 0 / High <n> / Medium <n> / Low <n>
-Direction split: text <n> / code <n> / undecided <n>
-
-## Claims Coverage
+### Claims Coverage
 
 | Policy | Claims extracted | Verified | Backed | Accepted | Findings |
 | --- | --- | --- | --- | --- | --- |
-| `path/to/policy.md` | <n> | <n> | <n> | <n> | <n> |
-
-## Detailed Findings
-
-### `path/to/policy.md` — [Short title of the issue]
-
-- **Dimension:** [Contradiction | Unbacked Promise | Undisclosed Practice | Stale Reference | Internal Inconsistency | Unverifiable]
-- **Severity:** [High | Medium | Low | Info]
-- **Policy:** `path/to/policy.md` — "[the exact quoted sentence]"
-- **Implementation:** [`path:line` evidence | none found — searches run: …]
-- **Backing:** [a `backingDocs` procedure | none]
-- **Direction:** [text | code | undecided — default undecided]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton; the recommendation names the decision, never new
-  wording]
-```
+| `path/to/policy.md` | [n] | [n] | [n] | [n] | [n] |

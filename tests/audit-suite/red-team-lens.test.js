@@ -44,7 +44,9 @@ test('lens: evaluates the whole project and reads the fence only as a hint', () 
 test('the report basename labels findings audit::red-team', () => {
   assert.ok(isCanonicalLens('red-team'));
   assert.equal(
-    lensFromSourceReport('temp/audits/audit-results/audit-red-team-results.md'),
+    lensFromSourceReport(
+      'temp/audits/audit-results/audit-red-team-results.json',
+    ),
     'red-team',
   );
 });
@@ -64,15 +66,14 @@ test('lens: names its five dimensions as bold-lead bullets', () => {
   }
 });
 
-test('lens: skeleton offers the full scale and adds the four lens fields', () => {
-  assert.ok(lens.includes('[Critical | High | Medium | Low | Info'));
+test('lens: the report adds the four lens fields and the Adversary Model', () => {
   for (const field of ['Adversary', 'Path', 'Evidence', 'Reproduction']) {
     assert.ok(
       lens.includes(`- **${field}:**`),
-      `skeleton omits the ${field} field`,
+      `report omits the ${field} field`,
     );
   }
-  assertDocMentions(lens, /## Adversary Model/);
+  assert.ok(lens.includes('\n### Adversary Model\n'));
   assertDocMentions(lens, /Evidence split: reproduced <n> \/ reasoned <n>/);
 });
 

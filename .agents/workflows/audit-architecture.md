@@ -8,9 +8,8 @@ claude-description: Audit module boundaries, coupling, layering violations and u
 Read-only structural review. Recommendations never alter external APIs or
 business logic. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-architecture-results.md`. Each finding adds
-**Impact:** and **Category:**; the report adds **Triage Summary** and
-**Architecture Guardrail Coverage**.
+`{{auditResultsDir}}/audit-architecture-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Scope
 
@@ -76,9 +75,8 @@ absent checker is the core's Low `Standardization` gap.
 
 ## Step 1: Analysis Dimensions
 
-Grade **Impact** (this lens's label for severity) on the core's
-[Severity scale](helpers/audit-lens-core.md#severity-scale):
-`Critical | High | Medium | Low | Info`, no other word. A data-losing or
+Grade `severity` on the core's
+[Severity scale](helpers/audit-lens-core.md#severity-scale). A data-losing or
 release-blocking architectural defect is **Critical**; a grounded observation
 that asks for no work is **Info**. Grade the risk itself, independent of the
 **Category** effort axis: Quick Wins typically land High and Structural Changes
@@ -156,7 +154,7 @@ Medium/High, but neither is derived from the other.
 
    A dead *guard, gate, or enforcement path* is **High** or **Critical**: the
    protection has never been in force. Dead reporting or convenience wiring is
-   **Medium**. The **Acceptance signal** must prove the path is live: a test
+   **Medium**. The `acceptance` must prove the path is live: a test
    that fails when the caller is removed, or a trace from the production entry
    point to the seam. A unit test of the seam itself is not that signal.
 
@@ -173,33 +171,20 @@ Pick the highest level the evidence supports.
 
 ## Report additions
 
-Added to the core's skeleton:
+`dimension`: the Step 1 dimension.
 
-```markdown
-# Architecture & Clean Code Review
+`extra`:
 
-## Detailed Findings
+- **Category:** `Quick Win` or `Structural Change`.
 
-### `path/to/primary-file.ext` — [Short title of the issue]
+`sections`:
 
-- **Dimension:** [the Step 1 dimension]
-- **Impact:** [Critical | High | Medium | Low | Info]
-- **Category:** [Quick Win | Structural Change]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
+### Triage Summary
 
-## Triage Summary
+- **Quick Wins (low effort, high impact):** [2–3 immediate, safe refactors.]
+- **Structural Changes (medium or high effort):** [2–3 larger refactors.]
 
-### Quick Wins (Low Effort, High Impact)
-
-- [List 2–3 immediate, safe refactors.]
-
-### Structural Changes (Medium/High Effort, Architectural Impact)
-
-- [List 2–3 larger refactors.]
-
-## Architecture Guardrail Coverage
+### Architecture Guardrail Coverage
 
 - **Current Maturity:** [Strong | Partial | Missing | Not Applicable | Not Assessed — scoped run]
 - **Documented Boundaries / Automated Checks Found / CI Enforcement / Axes Covered / Recommended Next Step:** [per the Maturity Rubric — a single lightest project-local improvement, advisory only, no Mandrel-owned harness changes]
-```

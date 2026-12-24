@@ -2,7 +2,7 @@
  * one severity vocabulary and only real labels, end to end
  * through the audit finding pipeline.
  *
- * These are pipeline tests: they drive the real parser, the real severity
+ * These are pipeline tests: they drive the real report reader, the real severity
  * filter, and the real label generator rather than asserting on the constants.
  */
 
@@ -11,54 +11,35 @@ import { describe, it } from 'node:test';
 
 import { __testing as auditToStoriesTesting } from '../../.agents/scripts/audit-to-stories.js';
 import {
+  auditFinding,
+  plantReport,
+} from '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/audit-report.js';
+import {
   AUDIT_LABEL_TAXONOMY,
   definesAuditLabel,
 } from '../../.agents/scripts/lib/audit-to-stories/audit-label-taxonomy.js';
 import { buildStoryBody } from '../../.agents/scripts/lib/audit-to-stories/build-story-body.js';
-import { parseAuditReports } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
+import {
+  findingsOfReport,
+  readReport,
+} from '../../.agents/scripts/lib/audit-to-stories/read-report.js';
 import {
   SEVERITIES,
   SEVERITY_RANK,
 } from '../../.agents/scripts/lib/findings/severity.js';
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 const { meetsSeverity } = auditToStoriesTesting;
 
-/**
- * Render an `audit-<lens>-results.md` report carrying one finding, in the shape
- * the architecture lens actually writes it: the severity axis relabelled
- * `Impact`, per that lens's preamble.
- */
-function architectureReport(impact) {
-  return {
-    sourceReport: 'temp/audits/audit-architecture-results.md',
-    markdown: [
-      '# Architecture & Clean Code Review',
-      '',
-      '## Executive Summary',
-      '',
-      'Self-cross-check: kept 1 / dropped 0.',
-      '',
-      '## Detailed Findings',
-      '',
-      '### `lib/seam.js` — Writer with no reader',
-      '',
-      '- **Dimension:** Shipped-But-Never-Wired Seams',
-      `- **Impact:** ${impact}`,
-      '- **Location:** `lib/seam.js:12`',
-      '- **Current State:** the envelope field is stamped and never read.',
-      '- **Recommendation & Rationale:** build the reader or drop the field.',
-      '- **Acceptance signal:** a test that fails when the caller is removed.',
-      '',
-    ].join('\n'),
-  };
-}
-
-function parseOne(impact) {
-  const findings = parseAuditReports([architectureReport(impact)], {
-    repoRoot: process.cwd(),
+function readOne(severity) {
+  const file = plantReport(makeTempDir('audit-severity-'), {
+    lens: 'architecture',
+    findings: [auditFinding({ severity })],
   });
-  assert.equal(findings.length, 1, 'fixture must yield exactly one finding');
-  return findings[0];
+  const { report, problems } = readReport(file);
+  if (!report) return { problems };
+  const [finding] = findingsOfReport(report, file);
+  return { finding, problems };
 }
 
 describe('one severity vocabulary (Story #4877, AC-1 / AC-2)', () => {
@@ -72,13 +53,8 @@ describe('one severity vocabulary (Story #4877, AC-1 / AC-2)', () => {
     }
   });
 
-  it('an architecture-lens finding graded Info parses as info, not unknown (AC-2)', () => {
-    assert.equal(parseOne('Info').severity, 'info');
-    assert.equal(parseOne('Informational').severity, 'info');
-  });
-
   it('an Info architecture finding survives a severity-filtered run (AC-2)', () => {
-    const finding = parseOne('Informational');
+    const { finding } = readOne('info');
     for (const threshold of [undefined, 'all', 'info']) {
       assert.equal(
         meetsSeverity(finding, threshold),
@@ -89,7 +65,7 @@ describe('one severity vocabulary (Story #4877, AC-1 / AC-2)', () => {
   });
 
   it('an Info finding is still correctly excluded by a higher floor', () => {
-    const finding = parseOne('Informational');
+    const { finding } = readOne('info');
     for (const threshold of ['low', 'medium', 'high', 'critical']) {
       assert.equal(
         meetsSeverity(finding, threshold),
@@ -117,33 +93,22 @@ describe('one severity vocabulary (Story #4877, AC-1 / AC-2)', () => {
     }
   });
 
-  it('a finding whose severity did not parse never clears a real floor', () => {
-    // An unparseable severity is not evidence that a threshold was met.
+  it('a finding with an unknown severity never clears a real floor', () => {
+    // An unknown severity in a saved plan is not evidence that a threshold was met.
     for (const severity of [null, undefined, 'spicy']) {
       assert.equal(meetsSeverity({ severity }, 'info'), false);
       assert.equal(meetsSeverity({ severity }, 'critical'), false);
     }
   });
 
-  it('the alias spellings a lens might write all reach a canonical level', () => {
-    const expected = {
-      Critical: 'critical',
-      Blocker: 'critical',
-      High: 'high',
-      Major: 'high',
-      Medium: 'medium',
-      Moderate: 'medium',
-      Low: 'low',
-      Minor: 'low',
-      Info: 'info',
-      Informational: 'info',
-    };
-    for (const [written, canonical] of Object.entries(expected)) {
-      assert.equal(
-        parseOne(written).severity,
-        canonical,
-        `a lens writing "${written}" must reach ${canonical}`,
-      );
+  it('a report carries every canonical level, and refuses any other spelling', () => {
+    for (const level of SEVERITIES) {
+      assert.equal(readOne(level).finding.severity, level);
+    }
+    for (const written of ['High', 'Informational', 'blocker', 'spicy']) {
+      assert.deepEqual(readOne(written).problems, [
+        `findings[0].severity must be one of ${SEVERITIES.join(', ')}`,
+      ]);
     }
   });
 });

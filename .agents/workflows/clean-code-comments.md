@@ -222,14 +222,15 @@ node .agents/scripts/comment-audit.js report --run-id <run-id>
    kept.
 
 3. **Re-run `report`.** With every Excuse grouped it writes
-   `audit-code-comments-results.md`, one finding per group in the audit
-   finding-block shape.
+   `audit-code-comments-results.json`, an audit report with one finding per
+   group, and a readable `.md` view beside it. `excuseReport` in its output is
+   the path of the JSON.
 
 **Gate 2.** Show the summary counts and samples. Then:
 
 - show each ADR draft and ask **accept** or **decline**, one at a time;
-- ask whether to file the Excuse issues. On yes, hand the report to
-  `/audit-to-stories <run-dir>/audit-code-comments-results.md`, which owns
+- ask whether to file the Excuse issues. On yes, hand `excuseReport` to
+  `/audit-to-stories <run-dir>/audit-code-comments-results.json`, which owns
   deduplication and creation behind its own gates and labels the Stories
   `audit::custom`.
 

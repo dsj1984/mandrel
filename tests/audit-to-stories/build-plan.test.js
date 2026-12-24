@@ -7,6 +7,10 @@ import {
   __testing,
   runAuditToStories,
 } from '../../.agents/scripts/audit-to-stories.js';
+import {
+  auditFinding,
+  plantReport,
+} from '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/audit-report.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /**
@@ -14,7 +18,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
  * optional final `deps` parameter (`docs/patterns.md` seam rules 1
  * and 5) — plain functions, no module mocking — so no GitHub lookup happens.
  * The report glob and the report reads run against a real temp directory, so
- * `collectReportPaths` and `readReports` are exercised for real.
+ * `collectReportPaths` and `readReport` are exercised for real.
  */
 
 const {
@@ -41,10 +45,8 @@ before(() => {
     fs.copyFileSync(path.join(FIXTURES, name), path.join(reports, name));
   }
   // The fan-out report is deliberately excluded by `collectReportPaths`.
-  fs.writeFileSync(
-    path.join(reports, 'audit-fan-out-results.md'),
-    '# Fan-out\n',
-  );
+  plantReport(reports, { lens: 'fan-out' });
+  plantReport(reports, { lens: 'guard-census' });
   reportGlob = path.join(reports, 'audit-*-results.md');
   emptyGlob = path.join(workspace, 'nowhere', 'audit-*-results.md');
 });
@@ -57,7 +59,10 @@ const silent = { logger: { warn: () => {} } };
 
 describe('default report glob (Story #5679)', () => {
   it('reads lens reports from the dedicated audit-results folder', () => {
-    assert.equal(DEFAULT_GLOB, 'temp/audits/audit-results/audit-*-results.md');
+    assert.equal(
+      DEFAULT_GLOB,
+      'temp/audits/audit-results/audit-*-results.{json,md}',
+    );
   });
 
   it('buildPlan falls back to the default glob when none is given', async () => {
@@ -79,12 +84,9 @@ describe('default report glob (Story #5679)', () => {
     const root = path.join(workspace, 'layout');
     const audits = path.join(root, 'temp', 'audits');
     fs.mkdirSync(path.join(audits, 'audit-results'), { recursive: true });
-    fs.writeFileSync(path.join(audits, 'audit-legacy-results.md'), '# old\n');
+    plantReport(audits, { lens: 'legacy' });
     fs.writeFileSync(path.join(audits, 'audit-to-stories-plan.json'), '{}');
-    fs.writeFileSync(
-      path.join(audits, 'audit-results', 'audit-security-results.md'),
-      '# new\n',
-    );
+    plantReport(path.join(audits, 'audit-results'));
     const found = await collectReportPaths(path.join(root, DEFAULT_GLOB));
     assert.deepEqual(
       found.map((p) => path.relative(root, p)),
@@ -93,7 +95,7 @@ describe('default report glob (Story #5679)', () => {
           'temp',
           'audits',
           'audit-results',
-          'audit-security-results.md',
+          'audit-security-results.json',
         ),
       ],
     );
@@ -122,14 +124,14 @@ describe('buildPlan', () => {
     });
   });
 
-  it('parses every report under the glob, excluding the fan-out report', async () => {
+  it('reads every report under the glob, excluding the fan-out report', async () => {
     const plan = await buildPlan(
       { glob: reportGlob, useProvider: false },
       silent,
     );
     assert.ok(plan.sourceReports.length >= 3);
     assert.equal(
-      plan.sourceReports.some((p) => p.endsWith('audit-fan-out-results.md')),
+      plan.sourceReports.some((p) => p.endsWith('audit-fan-out-results.json')),
       false,
     );
     assert.ok(plan.summary.totalFindings > 0);
@@ -146,7 +148,7 @@ describe('buildPlan', () => {
     }
     const tally = plan.summary.tally;
     assert.equal(
-      tally.critical + tally.high + tally.medium + tally.low + tally.unknown,
+      tally.critical + tally.high + tally.medium + tally.low + tally.info,
       plan.summary.filtered,
     );
   });
@@ -280,10 +282,13 @@ describe('a non-canonical report (Story #6081)', () => {
   before(() => {
     customDir = path.join(workspace, 'custom');
     fs.mkdirSync(customDir, { recursive: true });
-    fs.copyFileSync(
-      path.join(FIXTURES, 'audit-security-results.md'),
-      path.join(customDir, 'audit-guard-census-results.md'),
-    );
+    plantReport(customDir, {
+      lens: 'guard-census',
+      findings: [
+        auditFinding(),
+        auditFinding({ title: 'Open redirect', files: ['src/auth/next.js'] }),
+      ],
+    });
     customGlob = path.join(customDir, 'audit-*-results.md');
   });
 
@@ -295,7 +300,7 @@ describe('a non-canonical report (Story #6081)', () => {
     );
     const lensWarnings = warns.filter((m) => m.startsWith('audit lens:'));
     assert.equal(lensWarnings.length, 1);
-    assert.match(lensWarnings[0], /audit-guard-census-results\.md/);
+    assert.match(lensWarnings[0], /audit-guard-census-results\.json/);
     assert.match(lensWarnings[0], /audit::custom/);
   });
 
@@ -307,7 +312,7 @@ describe('a non-canonical report (Story #6081)', () => {
     );
     const lensWarnings = warns.filter((m) => m.startsWith('audit lens:'));
     assert.equal(lensWarnings.length, 1);
-    assert.match(lensWarnings[0], /audit-accessibility-nested-results\.md/);
+    assert.match(lensWarnings[0], /audit-guard-census-results\.json/);
   });
 
   it('files Stories labelled audit::custom that an audit::*-listed corpus dedups as skip-open', async () => {
@@ -496,11 +501,11 @@ describe('runAuditToStories (sub-command dispatch)', () => {
   it('--auto persists the summary and adds a trailing newline on stdout', async () => {
     const h = harness();
     await runAuditToStories(
-      ['--auto', '--dry-run', '--glob', 'g/*.md', '--severity', 'high'],
+      ['--auto', '--dry-run', '--glob', 'g/*.json', '--severity', 'high'],
       h.deps,
     );
     assert.deepEqual(h.seen.runAuto, {
-      glob: 'g/*.md',
+      glob: 'g/*.json',
       severity: 'high',
       dryRun: true,
       useProvider: true,
@@ -516,8 +521,9 @@ describe('runAuditToStories (sub-command dispatch)', () => {
     ['--ledger-commit'],
     ['--wire-edges'],
     ['--ids', '{"a": 1}'],
+    ['--allow-missing-tally'],
   ]) {
-    it(`rejects the retired ${removed[0]} flag as unknown (Story #5502)`, async () => {
+    it(`rejects the retired ${removed[0]} flag as unknown`, async () => {
       const h = harness();
       await assert.rejects(
         () => runAuditToStories(['--auto', '--dry-run', ...removed], h.deps),
@@ -643,49 +649,36 @@ describe('narrowing a saved plan (--scan --plan --severity)', () => {
   let dir;
   let narrowGlob;
 
-  const block = (title, severity, file, dimension, state) => [
-    `### ${title}`,
-    '',
-    `- **Severity**: ${severity}`,
-    `- **Dimension**: ${dimension}`,
-    ...(file ? [`- **Location**: ${file}:1`] : []),
-    `- **Current State**: ${state}`,
-    '- **Recommendation**: Fix it.',
-    '',
-  ];
-  const report = (tally, ...blocks) =>
-    [
-      '## Executive Summary',
-      '',
-      `Severity tally: ${tally}`,
-      '',
-      '## Detailed Findings',
-      '',
-      ...blocks.flat(),
-    ].join('\n');
+  const finding = (title, severity, file, dimension, currentState) =>
+    auditFinding({
+      title,
+      severity,
+      dimension,
+      files: file ? [file] : [],
+      location: file ? `${file}:1` : 'the glossary',
+      currentState,
+    });
 
   before(() => {
     dir = makeTempDir('audit-narrow-');
     const shared = 'duplicated parser branches handle quoting differently';
-    fs.writeFileSync(
-      path.join(dir, 'audit-clean-code-results.md'),
-      report(
-        'Critical 0 / High 3 / Medium 1 / Low 2',
-        block('Copied parser', 'High', 'src/lib/a.js', 'DRY', shared),
-        block('Second copy', 'Low', 'src/lib/b.js', 'DRY', shared),
-        block('Dead helper', 'High', 'src/dead.js', 'Dead code', 'Unused.'),
-        block('Vague name', 'Low', 'src/dead.js', 'Naming', 'Unclear.'),
-        block('Cross filed', 'High', 'src/cross.js', 'Smell', 'Odd.'),
-        block('No vocabulary', 'Medium', null, 'Naming', 'Mixed words.'),
-      ),
-    );
-    fs.writeFileSync(
-      path.join(dir, 'audit-security-results.md'),
-      report(
-        'Critical 0 / High 0 / Medium 0 / Low 1',
-        block('Loose check', 'Low', 'src/auth.js', 'authz', 'Loose.'),
-      ),
-    );
+    plantReport(dir, {
+      lens: 'clean-code',
+      findings: [
+        finding('Copied parser', 'high', 'src/lib/a.js', 'DRY', shared),
+        finding('Second copy', 'low', 'src/lib/b.js', 'DRY', shared),
+        finding('Dead helper', 'high', 'src/dead.js', 'Dead code', 'Unused.'),
+        finding('Vague name', 'low', 'src/dead.js', 'Naming', 'Unclear.'),
+        finding('Cross filed', 'high', 'src/cross.js', 'Smell', 'Odd.'),
+        finding('No vocabulary', 'medium', null, 'Naming', 'Mixed words.'),
+      ],
+    });
+    plantReport(dir, {
+      lens: 'security',
+      findings: [
+        finding('Loose check', 'low', 'src/auth.js', 'authz', 'Loose.'),
+      ],
+    });
     narrowGlob = path.join(dir, 'audit-*-results.md');
   });
   after(() => {
@@ -753,25 +746,21 @@ describe('narrowing a saved plan (--scan --plan --severity)', () => {
 
   it('skips a lens match alone, never the new findings grouped with it', async () => {
     const mixed = path.join(dir, 'mixed');
-    fs.mkdirSync(mixed, { recursive: true });
     const words = 'duplicated parser branches handle quoting differently';
-    const write = (lens, tally, ...blocks) =>
-      fs.writeFileSync(
-        path.join(mixed, `audit-${lens}-results.md`),
-        report(tally, ...blocks),
-      );
-    write(
-      'clean-code',
-      'Critical 0 / High 2 / Medium 0 / Low 0',
-      block('Copied parser', 'High', 'src/p.js', 'DRY (reworded)', words),
-      // No file, and enough shared words to join the group above.
-      block('Parser vocabulary', 'High', null, 'Naming', words),
-    );
-    write(
-      'quality',
-      'Critical 0 / High 1 / Medium 0 / Low 0',
-      block('Untested parser', 'High', 'src/p.js', 'Gaps', 'No test.'),
-    );
+    plantReport(mixed, {
+      lens: 'clean-code',
+      findings: [
+        finding('Copied parser', 'high', 'src/p.js', 'DRY (reworded)', words),
+        // No file, and enough shared words to join the group above.
+        finding('Parser vocabulary', 'high', null, 'Naming', words),
+      ],
+    });
+    plantReport(mixed, {
+      lens: 'quality',
+      findings: [
+        finding('Untested parser', 'high', 'src/p.js', 'Gaps', 'No test.'),
+      ],
+    });
     const corpus = [
       {
         number: 91,
@@ -800,12 +789,12 @@ describe('narrowing a saved plan (--scan --plan --severity)', () => {
         .sort();
     assert.deepEqual(titles('create'), [
       'Parser vocabulary',
-      'Untested parser',
+      '`src/p.js` — Untested parser',
     ]);
-    assert.deepEqual(titles('skip-open'), ['Copied parser']);
+    assert.deepEqual(titles('skip-open'), ['`src/p.js` — Copied parser']);
     assert.deepEqual(
       plan.classifications.flatMap((c) => c.lensMatches),
-      [{ finding: 'Copied parser', issue: 91 }],
+      [{ finding: '`src/p.js` — Copied parser', issue: 91 }],
     );
     const groupKeys = plan.groups.map((g) => g.groupKey);
     assert.equal(new Set(groupKeys).size, groupKeys.length);
@@ -865,120 +854,5 @@ describe('narrowing a saved plan (--scan --plan --severity)', () => {
     );
     assert.equal(written[0].severityThreshold, 'high');
     assert.equal(written[0].summary.filtered, 3);
-  });
-});
-
-// The two report shapes an unattended sweep meets, driven
-// through `buildPlan` so the cross-check itself (not just the parser) is what
-// is being asserted.
-describe('buildPlan cross-check — unattended report shapes', () => {
-  let dir;
-  const write = (name, body) => {
-    fs.writeFileSync(path.join(dir, name), body);
-    return path.join(dir, 'audit-*-results.md');
-  };
-
-  before(() => {
-    dir = makeTempDir('audit-cross-check-');
-  });
-  after(() => {
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('passes a report whose only extra headings are empty grouping headers', async () => {
-    const glob = write(
-      'audit-accessibility-results.md',
-      [
-        '## Executive Summary',
-        '',
-        'Severity tally: Critical 0 / High 1 / Medium 0 / Low 0',
-        '',
-        '## Detailed Findings',
-        '',
-        '### Perceivable',
-        '',
-        '#### `src/a.jsx` — Icon button has no accessible name',
-        '',
-        '- **Severity**: High',
-        '- **Location**: src/a.jsx:12',
-        '- **Recommendation**: Add an aria-label.',
-        '',
-        '### Robust',
-        '',
-        '_No findings._',
-        '',
-      ].join('\n'),
-    );
-
-    const plan = await buildPlan({ glob, useProvider: false }, silent);
-    assert.deepEqual(plan.summary.reportFailures, []);
-    assert.equal(plan.summary.totalFindings, 1);
-  });
-
-  it('fails a report declaring the tally twice, naming both lines', async () => {
-    const glob = write(
-      'audit-accessibility-results.md',
-      [
-        '## Executive Summary',
-        '',
-        'Severity tally: Critical 0 / High 1 / Medium 0 / Low 0',
-        '',
-        '## Detailed Findings',
-        '',
-        '### `src/a.jsx` — Icon button has no accessible name',
-        '',
-        '- **Severity**: High',
-        '- **Location**: src/a.jsx:12',
-        '',
-        '## Remediation notes',
-        '',
-        'Last cycle it said Severity tally: Critical 1 / High 9 / Medium 9 / Low 9.',
-        '',
-      ].join('\n'),
-    );
-
-    const warnings = [];
-    const plan = await buildPlan(
-      { glob, useProvider: false },
-      { logger: { warn: (m) => warnings.push(String(m)) } },
-    );
-    const failure = plan.summary.reportFailures.find(
-      (f) => f.kind === 'duplicate-tally',
-    );
-    assert.ok(
-      failure,
-      `expected a duplicate-tally failure: ${JSON.stringify(plan.summary.reportFailures)}`,
-    );
-    assert.equal(failure.tallyLines.length, 2);
-    // The operator-facing block names both declarations rather than comparing
-    // the parse against an arbitrary one of them.
-    const block = warnings.join('\n');
-    assert.match(block, /duplicate-tally/);
-    assert.match(block, /High 1 \/ Medium 0 \/ Low 0/);
-    assert.match(block, /High 9 \/ Medium 9 \/ Low 9/);
-  });
-
-  it('--allow-missing-tally does not downgrade a duplicate', async () => {
-    const glob = write(
-      'audit-accessibility-results.md',
-      [
-        '## Executive Summary',
-        '',
-        'Severity tally: Critical 0 / High 0 / Medium 0 / Low 0',
-        '',
-        '## Notes',
-        '',
-        'Severity tally: Critical 0 / High 0 / Medium 0 / Low 0',
-        '',
-      ].join('\n'),
-    );
-    const plan = await buildPlan(
-      { glob, useProvider: false, allowMissingTally: true },
-      silent,
-    );
-    assert.deepEqual(
-      plan.summary.reportFailures.map((f) => f.kind),
-      ['duplicate-tally'],
-    );
   });
 });

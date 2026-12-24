@@ -18,8 +18,6 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseAuditReport } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
-import { crossCheckReports } from '../../.agents/scripts/lib/audit-to-stories/report-cross-check.js';
 import { planAreas } from '../../.agents/scripts/lib/comments/report.js';
 import {
   runApply,
@@ -37,7 +35,8 @@ const REPO_ROOT = path.resolve(
 );
 const CLI = path.join(REPO_ROOT, '.agents', 'scripts', 'comment-audit.js');
 const MAX_AREA_FILES = 200;
-const EXCUSE_REPORT = 'audit-code-comments-results.md';
+const SCRIPTS = path.dirname(CLI);
+const EXCUSE_REPORT = 'audit-code-comments-results.json';
 const dirs = [];
 
 after(() => {
@@ -302,7 +301,7 @@ describe('comment-audit toolchain', () => {
     assert.deepEqual(scope.paths, ['src/b.js']);
   });
 
-  it('writes an Excuse report audit-to-stories parses without a refusal', () => {
+  it('writes an Excuse report the check command and audit-to-stories accept', () => {
     const { cwd, runDir } = makeRepo();
     runInventory({ cwd, runDir });
     writeVerdicts(runDir, 'batches', 'verdicts', 'classify', classify);
@@ -324,25 +323,52 @@ describe('comment-audit toolchain', () => {
       ],
     });
     const { excuseReport } = runReport({ runDir });
-    const markdown = readFileSync(excuseReport, 'utf8');
-    assert.match(markdown, /^Self-cross-check: kept 1 \/ dropped 0\.$/m);
+    const view = excuseReport.replace(/\.json$/, '.md');
+    const written = readFileSync(view, 'utf8');
+    assert.match(written, /^Self-cross-check: kept 1 \/ dropped 0\.$/m);
     assert.match(
-      markdown,
+      written,
       /^Severity tally: Critical 0 \/ High 1 \/ Medium 0 \/ Low 0$/m,
     );
-    const sourceReport = path.basename(excuseReport);
-    const findings = parseAuditReport({
-      markdown,
-      sourceReport,
-      repoRoot: cwd,
-    });
-    assert.equal(findings.length, 1);
-    assert.equal(findings[0].severity, 'high');
-    const { failures } = crossCheckReports({
-      reports: [{ sourceReport, markdown }],
-      findings,
-    });
-    assert.deepEqual(failures, []);
+
+    const script = (name, ...args) =>
+      spawnSync(process.execPath, [path.join(SCRIPTS, name), ...args], {
+        cwd,
+        encoding: 'utf8',
+      });
+    const check = script('audit-report.js', excuseReport);
+    assert.equal(check.status, 0, check.stderr);
+    assert.equal(readFileSync(view, 'utf8'), written, 'one renderer');
+
+    const scan = script(
+      'audit-to-stories.js',
+      '--scan',
+      '--no-provider',
+      '--glob',
+      excuseReport,
+    );
+    assert.equal(scan.status, 0, scan.stderr);
+    const plan = JSON.parse(scan.stdout);
+    assert.deepEqual(plan.summary.reportFailures, []);
+    assert.equal(plan.findings.length, 1);
+    assert.equal(plan.findings[0].severity, 'high');
+    // Recorded from the markdown report this JSON replaced.
+    assert.equal(
+      plan.findings[0].fingerprint.full,
+      'be75a957bbec3105de3e10683860489587f49474',
+    );
+    const planFile = path.join(runDir, 'plan.json');
+    writeFileSync(planFile, scan.stdout);
+    const stories = script(
+      'audit-to-stories.js',
+      '--emit-stories',
+      '--json',
+      '--plan',
+      planFile,
+    );
+    const [story, ...others] = JSON.parse(stories.stdout);
+    assert.deepEqual(others, []);
+    assert.ok(story.labels.includes('audit::custom'));
   });
 
   it('refuses a group with a bad severity or a non-Excuse id', () => {

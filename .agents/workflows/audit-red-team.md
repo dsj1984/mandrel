@@ -19,11 +19,8 @@ operate on this repository.
 
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-red-team-results.md`. Dimension values:
-`Attack Path | Abuse & Misuse | Agent Exposure | Hostile Operations |
-Operator Hazard`. Extra finding fields: **Adversary:**, **Path:**,
-**Evidence:** and **Reproduction:** (see Report additions). The report adds a
-mandatory **Adversary Model** section.
+`{{auditResultsDir}}/audit-red-team-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Whole-project scope (global lens)
 
@@ -49,7 +46,7 @@ Execution strategy.
 ## Step 0: Adversary model
 
 Before hunting, write down what you are attacking. Every finding is graded
-against this model, and the report carries it as the `## Adversary Model`
+against this model, and the report carries it as the Adversary Model
 section:
 
 1. **Promises.** Quote the promises the project makes about itself — its
@@ -67,7 +64,7 @@ section:
 
 ## Step 1: Evaluation dimensions
 
-Every finding takes exactly one of these as its `Dimension`:
+Every finding takes exactly one of these as its `dimension`:
 
 - **Attack Path** — a chain of two or more crossings, each of which another
   lens would grade alone, whose composed result is worse than any single link.
@@ -144,38 +141,23 @@ separate pass.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the mandatory
-Adversary Model section before the findings, an `Evidence split` line in the
-Executive Summary, and four finding fields. Write `_No findings._` under a
-section rather than omitting it:
+`dimension`: `Attack Path | Abuse & Misuse | Agent Exposure | Hostile Operations | Operator Hazard`
 
-```markdown
-# Red-Team Audit Report
+End `summary` with `Evidence split: reproduced <n> / reasoned <n>`.
 
-## Executive Summary
+`extra`:
 
-[Headline read.]
+- **Adversary:** who, with what access, wanting what.
+- **Path:** preconditions → step (`path:line`) → … → result → blast radius, one
+  line per step.
+- **Evidence:** `reproduced` or `reasoned`.
+- **Reproduction:** the exact command run and the output line that shows the
+  result; `none` when reasoned.
 
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-Evidence split: reproduced <n> / reasoned <n>
+`sections`, with `_None._` for one that has nothing to list:
 
-## Adversary Model
+### Adversary Model
 
 - Promises: [quoted promise — `path`]
 - Adversaries: [who, with what access, wanting what]
 - Agent-facing surfaces: [surface — `path` read]
-
-## Detailed Findings
-
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Dimension:** [Attack Path | Abuse & Misuse | Agent Exposure | Hostile Operations | Operator Hazard]
-- **Severity:** [Critical | High | Medium | Low | Info — capped at Medium when reasoned]
-- **Adversary:** [who, with what access, wanting what]
-- **Path:** [preconditions → step (`path:line`) → … → result → blast radius, one line per step]
-- **Evidence:** [reproduced | reasoned]
-- **Reproduction:** [reproduced: the exact command run and the output line that shows the result | reasoned: none]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-```

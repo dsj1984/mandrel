@@ -519,21 +519,9 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
-      "lines": 99.62,
-      "branches": 95.11,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/audit-to-stories/provider-adapter.js",
       "lines": 100,
       "branches": 90.7,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/audit-to-stories/report-cross-check.js",
-      "lines": 100,
-      "branches": 98.31,
       "functions": 100
     },
     {

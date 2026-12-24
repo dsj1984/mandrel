@@ -165,7 +165,8 @@ describe('clean-code-comments workflow contract', () => {
     mentions(
       source,
       [
-        '/audit-to-stories <run-dir>/audit-code-comments-results.md',
+        '/audit-to-stories <run-dir>/audit-code-comments-results.json',
+        'hand `excuseReport` to',
         '`audit::custom`',
         '**ADRs first.**',
         '**A\n   project with no decisions log gets no ADR**',

@@ -1,0 +1,28 @@
+{
+  "lens": "clean-code",
+  "summary": "One High-impact maintainability issue and one Low.",
+  "findings": [
+    {
+      "title": "Cyclomatic complexity hotspot in login handler",
+      "severity": "high",
+      "dimension": "Maintainability",
+      "files": ["src/routes/auth/login.js"],
+      "location": "src/routes/auth/login.js",
+      "currentState": "`src/routes/auth/login.js` exports a single 240-line function with seven nested branches; CRAP and maintainability axes both regressed in the latest baseline snapshot.",
+      "recommendation": "Extract the credential-validation, rate-limit-check, and session-issue branches into named helpers; cover each with a unit test.",
+      "acceptance": "`src/routes/auth/login.js` reports cyclomatic complexity under 10 and the three extracted helpers each have a unit test."
+    },
+    {
+      "title": "Dead import in error-handler",
+      "severity": "low",
+      "dimension": "Hygiene",
+      "files": ["src/middleware/error-handler.js"],
+      "location": "src/middleware/error-handler.js",
+      "currentState": "`src/middleware/error-handler.js` imports `serializeError` but never references it.",
+      "recommendation": "Remove the unused import; lint already warns on this in CI but the warning is being ignored.",
+      "acceptance": "`grep -n serializeError src/middleware/error-handler.js` returns nothing."
+    }
+  ],
+  "dropped": [],
+  "sections": []
+}

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import url from 'node:url';
 import { buildStoryBody } from '../../.agents/scripts/lib/audit-to-stories/build-story-body.js';
 import { withFingerprints } from '../../.agents/scripts/lib/audit-to-stories/finding-adapter.js';
 import { groupFindings } from '../../.agents/scripts/lib/audit-to-stories/group-findings.js';
-import { parseAuditReports } from '../../.agents/scripts/lib/audit-to-stories/parse-audit-md.js';
+import {
+  findingsOfReport,
+  readReport,
+} from '../../.agents/scripts/lib/audit-to-stories/read-report.js';
 import {
   parseFingerprintFooter,
   parseSemanticKeyFooter,
@@ -18,18 +20,14 @@ const __dirname = path.dirname(__filename);
 const FIXTURES = path.join(__dirname, 'fixtures');
 
 function loadAll() {
-  return [
-    'audit-security-results.md',
-    'audit-clean-code-results.md',
-    'audit-dependencies-results.md',
-  ].map((name) => ({
-    sourceReport: path.join(FIXTURES, name),
-    markdown: fs.readFileSync(path.join(FIXTURES, name), 'utf8'),
-  }));
+  return ['security', 'clean-code', 'dependencies'].flatMap((lens) => {
+    const file = path.join(FIXTURES, `audit-${lens}-results.json`);
+    return findingsOfReport(readReport(file).report, file);
+  });
 }
 
 function loginGroup() {
-  const findings = withFingerprints(parseAuditReports(loadAll()));
+  const findings = withFingerprints(loadAll());
   const { groups } = groupFindings(findings);
   return groups.find((g) => g.files.includes('src/routes/auth/login.js'));
 }
@@ -271,4 +269,16 @@ test('a finding titled like a canonical section cannot bleed into verify[] or ac
   assert.deepEqual(body.verify, ['npm run lint (validate)', 'npm test (unit)']);
   assert.equal(body.acceptance.length, 2);
   assert.ok(!body.acceptance.some((a) => a.includes('**Severity:**')));
+});
+
+test('buildStoryBody renders a hand-edited plan group that lacks optional fields', () => {
+  const { title, body, labels } = buildStoryBody({
+    group: { title: 'Tidy up', findings: [{ severity: 'low' }] },
+  });
+  assert.equal(title, 'Tidy up');
+  assert.deepEqual(labels, ['type::story']);
+  const parsed = parseStoryBody(body).body;
+  assert.deepEqual(parsed.changes, []);
+  assert.match(parsed.acceptance[0], /^finding is remediated: /);
+  assert.match(body, /_\(no source audit reports captured\)_/);
 });
