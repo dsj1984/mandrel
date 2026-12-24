@@ -27,6 +27,7 @@
       "resolveOwnerRepo": 3
     },
     ".agents/scripts/audit-to-stories.js": {
+      "<anon buildAndGateStories/eligible.map(group)#0>": 1,
       "<anon buildAndGateStories/offenders.map(t)#0>": 1,
       "<anon buildSubcommands/()#0>": 1,
       "<anon buildSubcommands/()#1>": 1,
@@ -45,6 +46,8 @@
       "<anon runAuto/byAction.create.filter(c)#0>": 1,
       "<anon runAuto/byAction.create.map(c)#0>": 1.000064,
       "<anon runAuto/byAction.skipOpen.flatMap(c)#0>": 1.000064,
+      "<anon runAuto/byAction.skipOpen.flatMap(c)#1/map(m)#0>": 1,
+      "<anon runAuto/byAction.skipOpen.flatMap(c)#1>": 1,
       "<anon runAuto/eligible.map(g)#0>": 1.000064,
       "<anon runAuto/filter(n)#0>": 1.000064,
       "<anon runAuto/map(c)#0/c.priorIssues.map(i)#0>": 1,
@@ -1150,8 +1153,26 @@
       "uniq": 1
     },
     ".agents/scripts/lib/audit-to-stories/dedupe-against-github.js": {
+      "<anon actionFor/answers.some(a)#0>": 1,
       "<anon addPriorIssues/into.some(i)#0>": 1,
-      "addPriorIssues": 2
+      "<anon answerFinding/searchIssues()#0>": 1,
+      "<anon answerFindings/findings.map(f)#0>": 1,
+      "<anon classifyGroup/findings.filter(f)#0>": 1,
+      "<anon classifyGroup/map(f)#0>": 1,
+      "<anon classifyGroup/matched.filter(f)#0>": 1,
+      "<anon classifyGroup/matched.map(f)#0>": 1,
+      "<anon classifyGroup/matched.map(f)#1>": 1,
+      "<anon classifyGroup/matched.map(f)#2>": 1,
+      "<anon classifyGroups/classifications.filter(c)#0>": 2,
+      "<anon classifyGroups/count(action)#0/classifications.filter(c)#0>": 1,
+      "<anon classifyGroups/count(action)#0>": 1,
+      "actionFor": 3,
+      "addPriorIssues": 2,
+      "answerFinding": 3,
+      "answerFindings": 3,
+      "classifyGroup": 1,
+      "classifyGroups": 2,
+      "withUncheckedAnswer": 1
     },
     ".agents/scripts/lib/audit-to-stories/epic-grouping-directive.js": {
       "formatEpicGrouping": 6.84765625
@@ -1160,8 +1181,10 @@
       "<anon renderFingerprintFooter/filter(sha)#0>": 2.0438957475994513,
       "<anon renderFingerprintFooter/findings.map(f)#0>": 1.010973936899863,
       "<anon renderSemanticKeyFooter/filter(k)#0>": 2.014565316340464,
+      "<anon renderSemanticKeyFooter/findings.flatMap(f)#0>": 1.001953125,
       "<anon withFingerprints/findings.map(f)#0>": 1,
       "fingerprintAuditFinding": 1,
+      "lensKeyForAuditFinding": 1,
       "renderFingerprintFooter": 2.0438957475994513,
       "renderSemanticKeyFooter": 2.014565316340464,
       "semanticKeyForAuditFinding": 1,
@@ -1194,8 +1217,13 @@
       "synthesizeTitle": 4.373177842565598,
       "tokenisePhrase": 2
     },
+    ".agents/scripts/lib/audit-to-stories/issue-corpus.js": {
+      "listingFailedError": 1,
+      "resolveIssueIndex": 3
+    },
     ".agents/scripts/lib/audit-to-stories/issue-index.js": {
       "<anon buildIssueIndex/filter(issue)#0>": 1,
+      "<anon lookupLocally/flatMap(key)#0>": 1,
       "buildIssueIndex": 1,
       "lookupLocally": 2,
       "push": 2
@@ -1249,6 +1277,7 @@
       "unwrapInlineCode": 5
     },
     ".agents/scripts/lib/audit-to-stories/provider-adapter.js": {
+      "<anon loadProviderOrNull/listAuditIssues(labels)#0>": 1,
       "constructProvider": 3,
       "listIssuesForLabels": 2,
       "loadFixtureProvider": 2,
@@ -1283,13 +1312,23 @@
     ".agents/scripts/lib/audit-to-stories/scan.js": {
       "<anon buildPlan/allFindings.filter(f)#0>": 1,
       "<anon buildPlan/filtered.filter(f)#0>": 1,
+      "<anon groupAnswered/findings.filter(f)#0>": 1,
+      "<anon groupAnswered/findings.filter(f)#1>": 1,
+      "<anon groupAnswered/tracked.groups.map(g)#0>": 1,
+      "<anon narrowPlan/findings.filter(f)#0>": 1,
+      "<anon narrowPlan/findings.some(f)#0>": 1,
       "<anon readReports/paths.map(p)#0>": 1,
       "buildPlan": 3,
       "collectReportPaths": 2,
       "dedupIndexWarning": 2,
       "dedupSkippedWarning": 2,
+      "dedupSource": 4,
       "emptyPlan": 1,
+      "floorRank": 3,
+      "groupAndClassify": 1,
+      "groupAnswered": 1,
       "meetsSeverity": 3,
+      "narrowPlan": 4,
       "readReports": 1,
       "runDedupPhase": 5
     },
@@ -3854,6 +3893,8 @@
       "<anon extractProvenanceFooters/map(m)#0>": 1,
       "<anon normaliseLabels/filter(l)#0>": 1,
       "<anon normaliseLabels/labels.map(l)#0>": 1,
+      "<anon openLensMatch/hits.filter(h)#0>": 3,
+      "<anon openLensMatch/sort(a,b)#0>": 1,
       "<anon parseAuditLabelFooter/parseAllFooterValues(s)#0>": 1,
       "<anon parseFingerprintFooter/parseAllFooterValues(s)#0>": 1,
       "<anon parseSemanticKeyFooter/parseAllFooterValues(s)#0>": 1,
@@ -3872,11 +3913,14 @@
       "fingerprintComponents": 1,
       "fingerprintFinding": 1,
       "fingerprintFooter": 4,
+      "footerSafeKey": 2,
       "isContextOnly": 1,
       "issueCarriesFingerprint": 2,
       "issueCarriesSemanticKey": 3,
+      "lensKeyFor": 2,
       "normaliseField": 3,
       "normaliseLabels": 2,
+      "openLensMatch": 3,
       "parseAllFooterValues": 4,
       "parseAuditLabelFooter": 1,
       "parseFingerprintFooter": 1,
@@ -5929,6 +5973,8 @@
     ".agents/scripts/lib/orchestration/plan-persist/audit-attribution.js": {
       "<anon attributeSeedProvenance/filter(k)#0>": 1,
       "<anon attributeSeedProvenance/filter(s)#0>": 2,
+      "<anon attributeSeedProvenance/keysOf(records)#0/records.flatMap(r)#0>": 1,
+      "<anon attributeSeedProvenance/keysOf(records)#0>": 1,
       "<anon attributeSeedProvenance/list.flatMap(s)#0>": 1,
       "<anon attributeSeedProvenance/list.map()#0>": 1,
       "<anon attributeSeedProvenance/list.map()#1>": 1,
