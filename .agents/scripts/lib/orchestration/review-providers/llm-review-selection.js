@@ -34,6 +34,7 @@ import {
   tempRootFrom,
 } from '../../config/temp-paths.js';
 import { writeFileAtomic } from '../../util/atomic-write.js';
+import { probeClaudeCli } from './claude-cli.js';
 import { defaultProbeCodexCommand } from './codex.js';
 import {
   buildLlmReviewUnavailableError,
@@ -41,7 +42,6 @@ import {
   delegateCli,
   resolveLlmReviewDelegate,
 } from './llm-review.js';
-import { probeClaudeCli } from './security-review.js';
 
 function warnOnFallback(host, cli, logger) {
   if (!host || cli === host) return;

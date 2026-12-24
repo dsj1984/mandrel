@@ -48,7 +48,7 @@ const critical = (title, extra = {}) => ({
   ...extra,
 });
 
-function sweep(findings, answers, { opts = {}, config, input = {} } = {}) {
+function sweep(findings, answers, { opts = {}, input = {} } = {}) {
   const spawn = spawnStub(answers);
   const out = sweepClasses({
     findings,
@@ -59,7 +59,6 @@ function sweep(findings, answers, { opts = {}, config, input = {} } = {}) {
       verifier: { spawnFn: spawn.fn, probeFn: () => true, platform: 'linux' },
       ...opts,
     },
-    config,
   });
   return out.then((result) => ({ ...result, calls: spawn.calls }));
 }
@@ -215,21 +214,10 @@ test('AC-3: only CRITICALs still blocking are swept', async () => {
   assert.deepEqual(out.degradations, []);
 });
 
-test('AC-3: a checker-backed family is not swept once its checker is installed', async () => {
-  const config = {
-    delivery: {
-      handoff: {
-        firstChecks: [
-          { cmd: 'node', args: ['.agents/scripts/check-comment-citations.js'] },
-        ],
-      },
-    },
-  };
+test('a citation class is swept like any other', async () => {
   const cites = critical('Cites', { class: 'comment-cites-ticket' });
-  const backed = await sweep([cites], [envelope({ sweeps: [] })], { config });
-  assert.equal(backed.calls.length, 0);
-  const unbacked = await sweep([cites], [envelope({ sweeps: [] })]);
-  assert.equal(unbacked.calls.length, 1);
+  const out = await sweep([cites], [envelope({ sweeps: [] })]);
+  assert.equal(out.calls.length, 1);
 });
 
 test('AC-3: a review with an injected provider and no verifier seam gets no sweep', async () => {

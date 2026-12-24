@@ -1,27 +1,23 @@
 /**
- * Installing the comment-citation checker means listing it in
+ * The comment-citation checker is installed by listing it in
  * `delivery.handoff.firstChecks`; no other key turns it on.
  */
 
 import { getFirstChecks } from './handoff.js';
 
-/** The checker id the finding-family registry binds to. */
-export const COMMENT_CITATIONS_CHECKER = 'comment-citations';
-
 const CHECKER_SCRIPT = /(?:^|[\\/])check-comment-citations\.js$/;
 
 /**
- * The checker's install state: listed in `delivery.handoff.firstChecks`,
- * with the `--external-id` values that entry carries.
+ * The `--external-id` values the checker's `firstChecks` entry carries; none
+ * when it is not listed.
  *
- * @returns {{ installed: boolean, externalIds: string[] }}
+ * @returns {string[]}
  */
-export function commentCitationInstall(config) {
+export function installedExternalIds(config) {
   const entry = getFirstChecks(config).find((c) =>
     c.args.some((a) => CHECKER_SCRIPT.test(a)),
   );
-  if (!entry) return { installed: false, externalIds: [] };
-  return { installed: true, externalIds: externalIdArgs(entry.args) };
+  return entry ? externalIdArgs(entry.args) : [];
 }
 
 function externalIdArgs(args) {

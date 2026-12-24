@@ -10,11 +10,11 @@ import os from 'node:os';
 
 import { resolveDeliveryHost } from '../../config/delivery-host.js';
 import { isObject } from '../../json-utils.js';
+import { probeClaudeCli } from './claude-cli.js';
 import { clip } from './claude-verdict.js';
 import { runClaude } from './code-review.js';
 import { defaultProbeCodexCommand, runCodexExec } from './codex-cli.js';
 import { delegateCli } from './llm-review.js';
-import { probeClaudeCli } from './security-review.js';
 
 const REVIEW_HOSTS = Object.freeze(['claude', 'codex']);
 

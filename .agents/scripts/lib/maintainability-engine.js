@@ -6,12 +6,12 @@ import { transpileForReport } from './transpile.js';
 installAstCompat();
 
 /**
- * The module index is Halstead-volume dominated, so tier by `worstMethod`.
+ * A structured report of one module; a parse failure is `parseError: true`.
  *
  * @param {string} sourceCode
  * @returns {{
  *   moduleScore: number,
- *   methods: Array<{ name: string, maintainability: number, cyclomatic: number, sloc: number|null }>,
+ *   methods: Array<{ name: string, maintainability: number, cyclomatic: number, sloc: number }>,
  *   worstMethod: number|null,
  *   meanMethod: number|null,
  *   parseError: boolean,
@@ -20,14 +20,12 @@ installAstCompat();
 export function calculateReport(sourceCode) {
   try {
     const result = analyzeModule(sourceCode);
-    const methods = (result.methods ?? []).map((m) => ({
+    // The kernel indexes maintainability per module, never per method.
+    const methods = result.methods.map((m) => ({
       name: m.name,
-      maintainability:
-        typeof m.maintainability === 'number'
-          ? m.maintainability
-          : (result.maintainability ?? 0),
-      cyclomatic: m.cyclomatic ?? 0,
-      sloc: m.sloc?.logical ?? null,
+      maintainability: result.maintainability,
+      cyclomatic: m.cyclomatic,
+      sloc: m.sloc.logical,
     }));
     const scores = methods.map((m) => m.maintainability);
     const worstMethod = scores.length > 0 ? Math.min(...scores) : null;
@@ -76,23 +74,4 @@ export function calculateReportForFile(filePath) {
     }
     throw err;
   }
-}
-
-/**
- * Size-driven module drops only reach `warning`; `critical` is a real hotspot.
- *
- * @param {ReturnType<typeof calculateReport>} report
- * @returns {'critical' | 'warning' | 'healthy' | 'parse-error'}
- */
-export function classifyReport(report) {
-  if (!report || report.parseError) return 'parse-error';
-  const { moduleScore, worstMethod, methods } = report;
-
-  if (worstMethod !== null && worstMethod < 20) return 'critical';
-  if (methods.length === 0 && moduleScore < 40) return 'critical';
-
-  if (worstMethod !== null && worstMethod < 50) return 'warning';
-  if (moduleScore < 65) return 'warning';
-
-  return 'healthy';
 }

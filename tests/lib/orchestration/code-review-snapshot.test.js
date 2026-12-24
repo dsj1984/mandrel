@@ -57,10 +57,13 @@ test('runCodeReview renders a known Finding[] to the committed snapshot body', a
     headRef: 'story-4242',
     provider: { kind: 'github' },
     baseRef: 'main',
-    reviewProvider: { runReview: async () => SEEDED_FINDINGS },
+    reviewProvider: {
+      name: 'llm-review',
+      runReview: async () => SEEDED_FINDINGS,
+    },
     resolveConfigFn: () => ({
       project: { baseBranch: 'main' },
-      delivery: { codeReview: { providers: [{ name: 'native' }] } },
+      delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
     }),
     upsertCommentFn: async (_provider, _ticketId, _type, body) => {
       postedBody = body;

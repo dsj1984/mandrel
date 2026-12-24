@@ -1,7 +1,6 @@
 /** Each review provider's CLIs, in probe order with no host. Built-ins only. */
 const clis = {
   'code-review': ['claude'],
-  'security-review': ['claude'],
   codex: ['codex'],
   'llm-review': ['claude', 'codex'],
 };

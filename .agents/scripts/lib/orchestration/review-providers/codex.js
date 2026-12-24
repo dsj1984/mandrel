@@ -1,8 +1,7 @@
 /**
  * review-providers/codex.js — ReviewProvider over the Codex CLI (`codex
  * exec`, see `codex-cli.js`), so a Codex-only host needs no `claude` binary.
- * A missing CLI hard-fails at construction; never a silent fallback to
- * native.
+ * A missing CLI hard-fails at construction.
  *
  * @typedef {import('./types.js').Finding} Finding
  * @typedef {import('./types.js').ReviewInput} ReviewInput
@@ -24,8 +23,8 @@ export const CODEX_REMEDIATIONS = Object.freeze({
     'Install the Codex CLI (`npm install -g @openai/codex`) and sign in ' +
     'with `codex login` so `codex --version` succeeds on PATH.',
   fallback:
-    'Or set `codeReview.providers` to [{ name: "native" }] in .agentrc.json to use the ' +
-    'in-process maintainability/lint provider instead.',
+    'Or mark the entry `optional: true` in .agentrc.json: without the CLI ' +
+    'the review then records a missing verdict instead of failing.',
 });
 
 export function buildCodexUnavailableError() {

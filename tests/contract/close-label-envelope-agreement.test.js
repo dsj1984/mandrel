@@ -51,7 +51,7 @@ const SCHEMA_PHASES = [
 const tempRoot = makeTempDir('close-label-agreement-');
 const config = {
   project: { baseBranch: 'main', paths: { tempRoot } },
-  delivery: { codeReview: { providers: [{ name: 'native' }] } },
+  delivery: {},
 };
 after(() => {
   setGraphqlAvailability(null);

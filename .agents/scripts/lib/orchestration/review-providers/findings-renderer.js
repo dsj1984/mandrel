@@ -173,29 +173,6 @@ function renderFindingSections(findings) {
 }
 
 /**
- * @param {ReadonlyArray<string>} messages
- */
-function renderManualPromptsSection(messages) {
-  const filtered = Array.isArray(messages)
-    ? messages.filter((m) => typeof m === 'string' && m.trim().length > 0)
-    : [];
-  if (filtered.length === 0) return [];
-  const lines = ['### 💬 Manual Review Suggestions', ''];
-  for (const message of filtered) {
-    lines.push(`- ${message}`);
-  }
-  lines.push('');
-  return lines;
-}
-
-const ownedByCheckerLine = (count) =>
-  count > 0
-    ? [
-        `**Owned by the deterministic comment-citation checker**: ${count} location(s)`,
-      ]
-    : [];
-
-/**
  * `degradations` are never findings: they render in sections of their own, and
  * a gate that did not run suppresses the unqualified "no findings" claim.
  *
@@ -205,19 +182,16 @@ const ownedByCheckerLine = (count) =>
  *   headRef: string,
  *   findings: ReadonlyArray<Finding>,
  *   provider?: string,
- *   promptMessages?: ReadonlyArray<string>,
  *   degradations?: ReadonlyArray<object>,
  *   verification?: Record<string, number>,
  *   acceptance?: import('./acceptance-check.js').AcceptanceTally|null,
  *   skipped?: number,
- *   ownedByChecker?: number,
  *   earlierCriticals?: ReadonlyArray<object>,
  * }} input
  * @returns {string}
  */
 export function renderFindings(input) {
-  const { ticketId, baseRef, headRef, findings, provider, promptMessages } =
-    input;
+  const { ticketId, baseRef, headRef, findings, provider } = input;
   const counts = countBySeverity(findings);
   const totalKnown =
     counts.critical + counts.high + counts.medium + counts.suggestion;
@@ -238,7 +212,6 @@ export function renderFindings(input) {
     ...(input.acceptance
       ? [`**Acceptance**: ${acceptanceSummary(input.acceptance)}`]
       : []),
-    ...ownedByCheckerLine(input.ownedByChecker),
     ...(input.skipped > 0
       ? [`**Skipped by \`skipPaths\`**: ${input.skipped}`]
       : []),
@@ -258,12 +231,6 @@ export function renderFindings(input) {
     ...renderEarlierSection(input.earlierCriticals),
     ...renderBody(findings, totalKnown, notRun, input.earlierCriticals),
   );
-
-  const promptLines = renderManualPromptsSection(promptMessages ?? []);
-  if (promptLines.length > 0) {
-    lines.push('');
-    lines.push(...promptLines);
-  }
 
   return lines.join('\n');
 }

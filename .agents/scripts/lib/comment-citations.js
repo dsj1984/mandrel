@@ -1,8 +1,7 @@
 /**
  * comment-citations.js — the comment-citation rule, stated once: the
- * patterns, the file scope (test files included), the `shortcut:` exemption,
- * the review-prompt clause, and the diff scan `check-comment-citations.js`
- * and the review pipeline both run.
+ * patterns, the file scope (test files included), the `shortcut:` exemption
+ * and the diff scan `check-comment-citations.js` runs.
  *
  * A block — one `/* … *\/` or `<!-- -->` span, or a run of line comments on
  * consecutive lines — is matched as one text with its markers stripped, so a citation
@@ -24,9 +23,8 @@ const JS_FILE = /\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/;
 const HASH_FILE = /\.(?:sh|bash|py|rb|ya?ml|toml)$/;
 
 /**
- * The scope the reviewer prompt and the checker share: every changed file in
- * a scanned language, test files included; generated paths are dropped by
- * the scan.
+ * Every changed file in a scanned language, test files included; generated
+ * paths are dropped by the scan.
  */
 const COMMENT_CITATION_SCOPE = Object.freeze({
   includesTests: true,
@@ -40,19 +38,6 @@ const COMMENT_CITATION_SCOPE = Object.freeze({
   }),
 });
 
-/**
- * The framework prompt's comment rules. The citation clause names no file
- * scope, matching {@link COMMENT_CITATION_SCOPE}: test files included. It is
- * left out when the installed checker owns the rule at the reviewed head.
- */
-export function commentRulesSentence(citationsOwned) {
-  return citationsOwned
-    ? 'A comment this diff adds that names a file this diff deletes is a finding.'
-    : 'A comment this diff adds that cites a Story, PR or issue number ' +
-        'outside a `shortcut:` trigger, or that names a file this diff ' +
-        'deletes, is a finding.';
-}
-
 const BUILT_IN_PATTERNS = [
   /\b(?:story|stories|epics?|issues?|prs?|pull requests?)\s*#\d+/gi,
   /\b(?:Story|Stories|Epic|Issue|PR|Pull request)\s+\d+\b/g,
@@ -65,7 +50,7 @@ const BUILT_IN_PATTERNS = [
  * @returns {'js'|'hash'|'feature'|'sql'|'css'|'astro'|null} the comment
  *   syntax the scan reads, or null.
  */
-export function scanKind(file) {
+function scanKind(file) {
   const languages = Object.entries(COMMENT_CITATION_SCOPE.languages);
   return languages.find(([, re]) => re.test(file))?.[0] ?? null;
 }

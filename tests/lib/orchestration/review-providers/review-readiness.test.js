@@ -35,7 +35,7 @@ const withPreflight = (auth, calls = []) => ({
 
 /** The factory's own chain build, over a stub inline registry. */
 const chainOver = (inlineRegistry) => (codeReview) =>
-  buildConfiguredChain(codeReview, { inlineRegistry, promptRegistry: {} });
+  buildConfiguredChain(codeReview, { inlineRegistry });
 
 /** A code-review provider whose `claude auth status` returns `result`. */
 const codeReviewAnswering = (result) => () =>
@@ -52,7 +52,7 @@ describe('probeReviewReadiness — off unless onNoVerdict is block', () => {
       const result = await probeReviewReadiness(codeReview, {
         buildChain: () => {
           built += 1;
-          return { inline: [], prompts: [], skipped: [] };
+          return { inline: [], skipped: [] };
         },
       });
       assert.deepEqual(result, { outcome: 'off' });
@@ -79,7 +79,6 @@ describe('probeReviewReadiness — availability', () => {
     // The handoff's halt over the same skipped row names the same fix.
     const review = createReviewProvider(codeReview, {
       inlineRegistry: { 'code-review': missingCli },
-      promptRegistry: {},
     });
     await review.runReview({ scope: 'story', labels: [] });
     const halt = resolveNoVerdictHalt({
@@ -97,9 +96,9 @@ describe('probeReviewReadiness — availability', () => {
       {
         onNoVerdict: BLOCK,
         providers: [
-          { name: 'native' },
+          { name: 'code-review' },
           {
-            name: 'security-review',
+            name: 'codex',
             optional: true,
             when: { label: 'risk::high' },
           },
@@ -108,13 +107,13 @@ describe('probeReviewReadiness — availability', () => {
       {
         labels: ['type::story'],
         buildChain: chainOver({
-          native: () => ({ runReview: async () => [] }),
-          'security-review': missingCli,
+          'code-review': () => ({ runReview: async () => [] }),
+          codex: missingCli,
         }),
       },
     );
     assert.equal(result.outcome, 'ready');
-    assert.match(result.message, /native will review/);
+    assert.match(result.message, /code-review will review/);
   });
 
   it('ignores a skipped entry scoped away from story', async () => {
@@ -126,7 +125,7 @@ describe('probeReviewReadiness — availability', () => {
       { buildChain: chainOver({ 'code-review': missingCli }) },
     );
     assert.equal(result.outcome, 'ready');
-    assert.match(result.message, /no inline review provider applies/);
+    assert.match(result.message, /no review provider applies/);
   });
 
   it('lets a non-optional construction failure throw the factory message', async () => {
@@ -270,9 +269,7 @@ describe('probeReviewReadiness — the Story’s recorded llm-review selection',
     (codeReview, opts) =>
       buildConfiguredChain(codeReview, {
         ...opts,
-        promptRegistry: {},
         inlineRegistry: {
-          native: () => ({ runReview: async () => [] }),
           'llm-review': (o) =>
             createLlmReviewProviderForStory({
               ...o,

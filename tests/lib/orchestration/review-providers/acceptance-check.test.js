@@ -499,7 +499,6 @@ describe('the acceptance check inside the review', () => {
         config: first.config,
         readReviewHistory,
       },
-      again.out,
       { evidencePath: null },
     );
     assert.equal(stop.stop, 'blocked');

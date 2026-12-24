@@ -51,7 +51,6 @@ function harness({ codeReview, registry, labels = ['type::story'] }) {
         built.push(c);
         return buildConfiguredChain(c, {
           inlineRegistry: registry ?? {},
-          promptRegistry: {},
         });
       },
     });
@@ -175,7 +174,7 @@ describe('single-story-init — review probe under onNoVerdict: block', () => {
         providers: [
           { name: 'reviewer' },
           {
-            name: 'security-review',
+            name: 'codex',
             optional: true,
             when: { label: 'risk::high' },
           },
@@ -183,7 +182,7 @@ describe('single-story-init — review probe under onNoVerdict: block', () => {
       },
       registry: {
         reviewer: loggedIn(preflights),
-        'security-review': missingCli,
+        codex: missingCli,
       },
     });
 
