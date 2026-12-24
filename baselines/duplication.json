@@ -189,12 +189,6 @@
       "percentage": 2.94
     },
     {
-      "path": ".agents/scripts/providers/github/search-query.js",
-      "duplicatedLines": 10,
-      "totalLines": 39,
-      "percentage": 25.64
-    },
-    {
       "path": ".agents/scripts/providers/github/sub-issue-add.js",
       "duplicatedLines": 6,
       "totalLines": 168,
