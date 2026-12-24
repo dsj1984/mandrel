@@ -25,9 +25,9 @@ import {
   formatDriftReport,
 } from '../../../scripts/lib/baselines/drift-detector.js';
 
-const MI_BASELINE = [
-  { path: 'src/touched.js', mi: 80 },
-  { path: 'src/untouched.js', mi: 75 },
+const CRAP_BASELINE = [
+  { path: 'src/touched.js', method: 'm', crap: 80 },
+  { path: 'src/untouched.js', method: 'm', crap: 75 },
 ];
 
 /**
@@ -36,9 +36,9 @@ const MI_BASELINE = [
  * @returns {Promise<object>} that kind's result record
  */
 async function detectOne({
-  kind = 'maintainability',
+  kind = 'crap',
   rows,
-  baseline = MI_BASELINE,
+  baseline = CRAP_BASELINE,
   quality = {},
   tolerance = null,
 }) {
@@ -57,8 +57,8 @@ async function detectOne({
 describe('detectBaselineDrift — tolerance resolution', () => {
   it('prefers an explicit override over the gate config', async () => {
     const rows = [
-      { path: 'src/touched.js', mi: 80 },
-      { path: 'src/untouched.js', mi: 73 },
+      { path: 'src/touched.js', method: 'm', crap: 80 },
+      { path: 'src/untouched.js', method: 'm', crap: 73 },
     ];
     const tight = await detectOne({ rows, tolerance: 0.5 });
     assert.equal(tight.ok, false);
@@ -71,9 +71,9 @@ describe('detectBaselineDrift — tolerance resolution', () => {
 
   it("falls back to the gate's configured absolute tolerance", async () => {
     const result = await detectOne({
-      rows: MI_BASELINE,
+      rows: CRAP_BASELINE,
       quality: {
-        maintainability: { tolerance: { kind: 'absolute', value: 1.25 } },
+        crap: { tolerance: { kind: 'absolute', value: 1.25 } },
       },
     });
     assert.equal(result.tolerance, 1.25);
@@ -81,10 +81,13 @@ describe('detectBaselineDrift — tolerance resolution', () => {
 
   it('reads a percent tolerance as a share of the baselined value', async () => {
     const quality = {
-      maintainability: { tolerance: { kind: 'percent', value: 5 } },
+      crap: { tolerance: { kind: 'percent', value: 5 } },
     };
     // 5% of 80 is 4 points.
-    const at = (mi) => [{ path: 'src/touched.js', mi }, MI_BASELINE[1]];
+    const at = (crap) => [
+      { path: 'src/touched.js', method: 'm', crap },
+      CRAP_BASELINE[1],
+    ];
     const held = await detectOne({ rows: at(76.1), quality });
     assert.equal(held.ok, true);
     const drifted = await detectOne({ rows: at(75.9), quality });
@@ -96,9 +99,6 @@ describe('detectBaselineDrift — tolerance resolution', () => {
   });
 
   it('falls back to the per-kind default when nothing is configured', async () => {
-    const mi = await detectOne({ rows: MI_BASELINE });
-    assert.equal(mi.tolerance, 0.5);
-
     const crap = await detectOne({
       kind: 'crap',
       baseline: [{ path: 'src/a.js', method: 'go', crap: 5 }],
@@ -126,9 +126,9 @@ describe('detectBaselineDrift — row projection', () => {
   it('drops rows the writer itself would refuse rather than throwing', async () => {
     const result = await detectOne({
       rows: [
-        { path: 'src/touched.js', mi: 80 },
-        { path: 'src/untouched.js', mi: 75 },
-        { path: '/absolute/is/not/canonical.js', mi: 70 },
+        { path: 'src/touched.js', method: 'm', crap: 80 },
+        { path: 'src/untouched.js', method: 'm', crap: 75 },
+        { path: '/absolute/is/not/canonical.js', method: 'm', crap: 70 },
       ],
     });
     assert.equal(result.ok, true);
@@ -142,13 +142,13 @@ describe('detectBaselineDrift — classification (AC-6)', () => {
       rows: [
         // The file the branch changed is unchanged in score; only the
         // never-touched one moved. A diff-scoped gate sees nothing here.
-        { path: 'src/touched.js', mi: 80 },
-        { path: 'src/untouched.js', mi: 61 },
+        { path: 'src/touched.js', method: 'm', crap: 80 },
+        { path: 'src/untouched.js', method: 'm', crap: 61 },
       ],
     });
     assert.equal(result.ok, false);
     assert.equal(result.drifted.length, 1);
-    assert.equal(result.drifted[0].label, 'src/untouched.js');
+    assert.equal(result.drifted[0].label, 'src/untouched.js::m');
     assert.equal(result.drifted[0].baseline, 75);
     assert.equal(result.drifted[0].current, 61);
     assert.equal(result.drifted[0].delta, -14);
@@ -157,8 +157,8 @@ describe('detectBaselineDrift — classification (AC-6)', () => {
   it('reports improvement as drift too — a stale baseline either way', async () => {
     const result = await detectOne({
       rows: [
-        { path: 'src/touched.js', mi: 80 },
-        { path: 'src/untouched.js', mi: 91 },
+        { path: 'src/touched.js', method: 'm', crap: 80 },
+        { path: 'src/untouched.js', method: 'm', crap: 91 },
       ],
     });
     assert.equal(result.ok, false);
@@ -168,26 +168,26 @@ describe('detectBaselineDrift — classification (AC-6)', () => {
   it('separates added and removed rows from drift', async () => {
     const result = await detectOne({
       rows: [
-        { path: 'src/touched.js', mi: 84 },
-        { path: 'src/brand-new.js', mi: 90 },
+        { path: 'src/touched.js', method: 'm', crap: 84 },
+        { path: 'src/brand-new.js', method: 'm', crap: 90 },
       ],
     });
     assert.equal(result.drifted.length, 1);
     assert.deepEqual(
       result.added.map((a) => a.label),
-      ['src/brand-new.js'],
+      ['src/brand-new.js::m'],
     );
     assert.deepEqual(
       result.removed.map((r) => r.label),
-      ['src/untouched.js'],
+      ['src/untouched.js::m'],
     );
   });
 
   it('holds rows within tolerance', async () => {
     const result = await detectOne({
       rows: [
-        { path: 'src/touched.js', mi: 80.4 },
-        { path: 'src/untouched.js', mi: 75 },
+        { path: 'src/touched.js', method: 'm', crap: 80.0004 },
+        { path: 'src/untouched.js', method: 'm', crap: 75 },
       ],
     });
     assert.equal(result.ok, true);
@@ -211,7 +211,7 @@ describe('detectBaselineDrift — classification (AC-6)', () => {
   });
 
   it('is clean when every re-scored row matches its baseline', async () => {
-    const result = await detectOne({ rows: MI_BASELINE });
+    const result = await detectOne({ rows: CRAP_BASELINE });
     assert.equal(result.ok, true);
     assert.deepEqual(result.drifted, []);
     assert.equal(result.scanned, 2);
@@ -246,12 +246,12 @@ describe('detectBaselineDrift — skips and fan-out', () => {
 
   it('is red when any single kind drifts', async () => {
     const run = await detectBaselineDrift({
-      kinds: ['maintainability', 'crap'],
-      quality: { crap: { enabled: false } },
-      loadBaselineRows: () => MI_BASELINE,
+      kinds: ['crap', 'duplication'],
+      quality: { gates: { duplication: { enabled: false } } },
+      loadBaselineRows: () => CRAP_BASELINE,
       scoreFullScope: async () => [
-        { path: 'src/touched.js', mi: 80 },
-        { path: 'src/untouched.js', mi: 40 },
+        { path: 'src/touched.js', method: 'm', crap: 80 },
+        { path: 'src/untouched.js', method: 'm', crap: 40 },
       ],
     });
     assert.equal(run.ok, false);
@@ -260,10 +260,7 @@ describe('detectBaselineDrift — skips and fan-out', () => {
   });
 
   it('defaults to every drift kind', () => {
-    assert.deepEqual(
-      [...DRIFT_KINDS],
-      ['maintainability', 'crap', 'duplication'],
-    );
+    assert.deepEqual([...DRIFT_KINDS], ['crap', 'duplication']);
   });
 });
 
@@ -366,9 +363,9 @@ describe('detectBaselineDrift — duplication (presence is drift)', () => {
     assert.equal(result.skipped, 'gate-disabled');
   });
 
-  it('keeps added/removed informational for maintainability', async () => {
+  it('keeps added/removed informational for crap', async () => {
     const result = await detectOne({
-      rows: [...MI_BASELINE, { path: 'src/new.js', mi: 70 }],
+      rows: [...CRAP_BASELINE, { path: 'src/new.js', method: 'm', crap: 70 }],
     });
     assert.equal(result.ok, true);
     assert.equal(result.added.length, 1);
@@ -378,12 +375,12 @@ describe('detectBaselineDrift — duplication (presence is drift)', () => {
 describe('drift report rendering (AC-7)', () => {
   async function driftedRun() {
     return await detectBaselineDrift({
-      kinds: ['maintainability'],
+      kinds: ['crap'],
       quality: {},
-      loadBaselineRows: () => MI_BASELINE,
+      loadBaselineRows: () => CRAP_BASELINE,
       scoreFullScope: async () => [
-        { path: 'src/touched.js', mi: 80 },
-        { path: 'src/untouched.js', mi: 61 },
+        { path: 'src/touched.js', method: 'm', crap: 80 },
+        { path: 'src/untouched.js', method: 'm', crap: 61 },
       ],
     });
   }
@@ -393,12 +390,12 @@ describe('drift report rendering (AC-7)', () => {
     assert.match(text, /BASELINE/);
     assert.match(text, /CURRENT/);
     assert.match(text, /DELTA/);
-    assert.match(text, /src\/untouched\.js\s+75\.00\s+61\.00\s+-14\.00/);
+    assert.match(text, /src\/untouched\.js::m\s+75\.00\s+61\.00\s+-14\.00/);
   });
 
   it('names the refresh remedy', async () => {
     const text = formatDriftReport(await driftedRun());
-    assert.match(text, /npm run maintainability:update -- --full-scope/);
+    assert.match(text, /npm run crap:update -- --full-scope/);
     assert.match(text, /baseline-refresh:/);
     assert.match(text, /Baseline drift detected/);
   });
@@ -417,20 +414,20 @@ describe('drift report rendering (AC-7)', () => {
 
     const clean = formatDriftReport(
       await detectBaselineDrift({
-        kinds: ['maintainability'],
+        kinds: ['crap'],
         quality: {},
-        loadBaselineRows: () => MI_BASELINE,
-        scoreFullScope: async () => MI_BASELINE,
+        loadBaselineRows: () => CRAP_BASELINE,
+        scoreFullScope: async () => CRAP_BASELINE,
       }),
     );
-    assert.match(clean, /✓ maintainability: 2 row\(s\) re-scored full-scope/);
+    assert.match(clean, /✓ crap: 2 row\(s\) re-scored full-scope/);
   });
 });
 
 describe('check-baseline-drift CLI (AC-7)', () => {
   it('parses gates, tolerance and --json', () => {
     assert.deepEqual(parseArgs([]), {
-      kinds: ['maintainability', 'crap', 'duplication'],
+      kinds: ['crap', 'duplication'],
       tolerance: null,
       json: false,
       requireScored: false,
@@ -440,7 +437,7 @@ describe('check-baseline-drift CLI (AC-7)', () => {
       { kinds: ['crap'], tolerance: 2, json: true, requireScored: false },
     );
     assert.deepEqual(parseArgs(['--require-scored']), {
-      kinds: ['maintainability', 'crap', 'duplication'],
+      kinds: ['crap', 'duplication'],
       tolerance: null,
       json: false,
       requireScored: true,
@@ -498,12 +495,12 @@ describe('check-baseline-drift CLI (AC-7)', () => {
    * and exits 0. These pin the opt-in that closes it.
    */
   describe('--require-scored', () => {
-    /** A run where `crap` skipped and `maintainability` came back clean. */
+    /** A run where `crap` skipped and `duplication` came back clean. */
     const mixedRun = {
       ok: true,
       results: [
         {
-          kind: 'maintainability',
+          kind: 'duplication',
           ok: true,
           drifted: [],
           added: [],
@@ -522,7 +519,7 @@ describe('check-baseline-drift CLI (AC-7)', () => {
       assert.match(res.output, /--require-scored/);
       assert.match(res.output, /crap \(no-scored-rows\)/);
       // The drift table for the kinds that DID score is still rendered.
-      assert.match(res.output, /maintainability/);
+      assert.match(res.output, /duplication/);
     });
 
     it('leaves the same run at exit 0 without the flag', async () => {
@@ -541,8 +538,8 @@ describe('check-baseline-drift CLI (AC-7)', () => {
           ok: false,
           results: [
             {
-              kind: 'maintainability',
-              refreshCommand: 'npm run maintainability:update -- --full-scope',
+              kind: 'duplication',
+              refreshCommand: 'npm run duplication:reanchor',
               ok: false,
               tolerance: 0.5,
               scanned: 1,

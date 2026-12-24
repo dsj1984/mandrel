@@ -345,11 +345,11 @@ describe('helper accessors against the post-reshape shape', () => {
     const q = getQuality({
       delivery: {
         quality: {
-          gates: { maintainability: { targetDirs: ['src'] } },
+          gates: { crap: { targetDirs: ['tools'] } },
         },
       },
     });
-    assert.deepEqual(q.maintainability.targetDirs, ['src']);
+    assert.deepEqual(q.crap.targetDirs, ['tools']);
   });
 
   it('getQuality defaults match exported defaults', () => {
@@ -365,12 +365,12 @@ describe('helper accessors against the post-reshape shape', () => {
     const b = getBaselines({
       delivery: {
         quality: {
-          gates: { maintainability: { baselinePath: 'custom/mi.json' } },
+          gates: { crap: { baselinePath: 'custom/crap.json' } },
         },
       },
     });
-    assert.equal(b.maintainability.path, 'custom/mi.json');
-    assert.equal(b.crap.path, BASELINES_DEFAULTS.crap.path);
+    assert.equal(b.crap.path, 'custom/crap.json');
+    assert.equal(getBaselines({}).crap.path, BASELINES_DEFAULTS.crap.path);
     assert.equal('lint' in b, false, 'the lint gate was removed (Story #5382)');
   });
 });
@@ -394,7 +394,7 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
   it('resolveQuality returns a fully populated bag for empty input', () => {
     const q = resolveQuality(undefined);
     assert.ok(q.crap);
-    assert.ok(q.maintainability);
+    assert.equal('maintainability' in q, false);
     assert.ok(q.codingGuardrails);
     assert.ok(q.autoRefresh);
     assert.ok(q.baselines);
@@ -416,10 +416,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
         !Object.hasOwn(q.gates, 'crap'),
         'crap gate should be absent when consumer omits it',
       );
-      assert.ok(
-        !Object.hasOwn(q.gates, 'maintainability'),
-        'maintainability gate should be absent when consumer omits it',
-      );
     });
 
     it('injects framework defaults when consumer supplies empty floors block', () => {
@@ -427,7 +423,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
         gates: {
           coverage: { floors: {} },
           crap: { floors: {} },
-          maintainability: { floors: {} },
         },
       });
       assert.deepEqual(q.gates.coverage.floors, {
@@ -435,12 +430,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
       });
       assert.deepEqual(q.gates.crap.floors, {
         '*': { max: 30, p95: 20, methodsAbove20: 50 },
-      });
-      // Default MI floor targets the rollup `min` axis (the
-      // legacy `maintainability` key silently no-oped because the rollup
-      // exposes `min` / `p50` / `p95`, not `maintainability`).
-      assert.deepEqual(q.gates.maintainability.floors, {
-        '*': { min: 70 },
       });
     });
 
@@ -451,7 +440,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
             floors: { '*': { lines: 80, branches: 70, functions: 75 } },
           },
           crap: { floors: { '*': { max: 25, p95: 15, methodsAbove20: 40 } } },
-          maintainability: { floors: { '*': { maintainability: 60 } } },
         },
       });
       assert.deepEqual(q.gates.coverage.floors['*'], {
@@ -463,9 +451,6 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
         max: 25,
         p95: 15,
         methodsAbove20: 40,
-      });
-      assert.deepEqual(q.gates.maintainability.floors['*'], {
-        maintainability: 60,
       });
     });
 
@@ -501,16 +486,11 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
       const q = resolveQuality({
         gates: {
           crap: { targetDirs: ['src'], floors: {} },
-          maintainability: { targetDirs: ['src', 'tests'], floors: {} },
         },
       });
       assert.deepEqual(q.gates.crap.targetDirs, ['src']);
-      assert.deepEqual(q.gates.maintainability.targetDirs, ['src', 'tests']);
       assert.deepEqual(q.gates.crap.floors, {
         '*': { max: 30, p95: 20, methodsAbove20: 50 },
-      });
-      assert.deepEqual(q.gates.maintainability.floors, {
-        '*': { min: 70 },
       });
     });
   });

@@ -17,6 +17,7 @@ import {
   __setSpawnRunner,
 } from '../../.agents/scripts/lib/baselines/git-base.js';
 import { currentKernelVersion } from '../../.agents/scripts/lib/baselines/kernel.js';
+import { SCORING_SEMANTICS } from '../../.agents/scripts/lib/baselines/kinds/_crap-read.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { answerBaseLookup } from '../fixtures/base-lookup-stub.js';
 
@@ -217,6 +218,7 @@ describe('check-baselines-pipeline — a gate with no tolerance', () => {
     const envelope = (row) => ({
       $schema: `${kind}.schema.json`,
       kernelVersion: currentKernelVersion(kind),
+      ...(kind === 'crap' ? { scoringSemantics: SCORING_SEMANTICS } : {}),
       rows: [row],
     });
     writeJson(path.join(root, '.agentrc.json'), {
@@ -261,19 +263,19 @@ describe('check-baselines-pipeline — a gate with no tolerance', () => {
   for (const [name, kind, floor, base, head, exitCode] of [
     ['coverage 0', 'coverage', { lines: 1 }, cov(90), cov(89.99), 4],
     [
-      'maintainability 0.5',
-      'maintainability',
-      { min: 1 },
-      at('src/a.js', { mi: 90 }),
-      at('src/a.js', { mi: 89.6 }),
+      'crap 0.05',
+      'crap',
+      { max: 30 },
+      at('src/a.js', { method: 'f', crap: 5 }),
+      at('src/a.js', { method: 'f', crap: 5.04 }),
       0,
     ],
     [
-      'maintainability past 0.5',
-      'maintainability',
-      { min: 1 },
-      at('src/a.js', { mi: 90 }),
-      at('src/a.js', { mi: 89.4 }),
+      'crap past 0.05',
+      'crap',
+      { max: 30 },
+      at('src/a.js', { method: 'f', crap: 5 }),
+      at('src/a.js', { method: 'f', crap: 5.06 }),
       4,
     ],
     ['duplication 1', 'duplication', { percentage: 50 }, dup(5), dup(6), 4],

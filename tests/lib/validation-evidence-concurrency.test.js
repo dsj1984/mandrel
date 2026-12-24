@@ -26,6 +26,7 @@ const GATES = [
   'test',
   'coverage-capture',
   'check-baselines',
+  // Written by an earlier version; a Story in flight keeps its credit.
   'quality-preview-mi',
   'quality-preview-crap',
 ];

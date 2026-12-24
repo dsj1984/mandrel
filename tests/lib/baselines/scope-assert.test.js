@@ -47,6 +47,14 @@ import {
 } from '../../../scripts/lib/baselines/scope-inventory.js';
 import { seedGitIdentity } from '../../fixtures/git-fixture.js';
 
+/** @returns {object} a coverage row with every axis at `pct`. */
+const covered = (file, pct) => ({
+  path: file,
+  lines: pct,
+  branches: pct,
+  functions: pct,
+});
+
 /**
  * Build an inventory record of the shape `buildScopeInventory` returns,
  * without touching a filesystem.
@@ -56,7 +64,7 @@ import { seedGitIdentity } from '../../fixtures/git-fixture.js';
  * @returns {object}
  */
 function inventoryOf({
-  kind = 'maintainability',
+  kind = 'coverage',
   files,
   directions = ['missing', 'extra'],
   keyField = 'path',
@@ -70,7 +78,7 @@ describe('assertScope — both directions (Story #5012 AC-2)', () => {
   test('an in-scope file with no row is reported as missing', () => {
     const found = assertScope({
       inventory: inventoryOf({ files: ['src/a.js', 'src/unmeasured.js'] }),
-      rows: [{ path: 'src/a.js', mi: 90 }],
+      rows: [covered('src/a.js', 90)],
     });
 
     assert.deepEqual(found.missing, ['src/unmeasured.js']);
@@ -80,10 +88,7 @@ describe('assertScope — both directions (Story #5012 AC-2)', () => {
   test('a row whose file is gone from disk is reported as extra/absent', () => {
     const found = assertScope({
       inventory: inventoryOf({ files: ['src/a.js'] }),
-      rows: [
-        { path: 'src/a.js', mi: 90 },
-        { path: 'src/deleted.js', mi: 88 },
-      ],
+      rows: [covered('src/a.js', 90), covered('src/deleted.js', 88)],
       existsOnDisk: (file) => file !== 'src/deleted.js',
     });
 
@@ -99,10 +104,7 @@ describe('assertScope — both directions (Story #5012 AC-2)', () => {
     // re-measure for one, prune for the other.
     const found = assertScope({
       inventory: inventoryOf({ files: ['src/a.js'] }),
-      rows: [
-        { path: 'src/a.js', mi: 90 },
-        { path: 'src/now-ignored.js', mi: 88 },
-      ],
+      rows: [covered('src/a.js', 90), covered('src/now-ignored.js', 88)],
       existsOnDisk: () => true,
     });
 
@@ -118,7 +120,7 @@ describe('assertScope — both directions (Story #5012 AC-2)', () => {
     });
 
     assert.deepEqual(found, {
-      kind: 'maintainability',
+      kind: 'coverage',
       skipped: false,
       reason: null,
       missing: [],
@@ -198,10 +200,8 @@ describe('assertScope — sparse producers never report phantom missing rows (AC
     });
   }
 
-  test('coverage and maintainability are the dense pair that assert both', () => {
-    for (const kind of ['coverage', 'maintainability']) {
-      assert.deepEqual([...directionsFor(kind)], ['missing', 'extra']);
-    }
+  test('coverage is the one dense kind that asserts both', () => {
+    assert.deepEqual([...directionsFor('coverage')], ['missing', 'extra']);
   });
 });
 
@@ -210,7 +210,7 @@ describe('resolveStrictness — fail towards strict (AC-5)', () => {
     base: 'abc123',
     aheadOfBase: true,
     changedFiles: ['src/a.js'],
-    baselinePaths: ['baselines/maintainability.json'],
+    baselinePaths: ['baselines/coverage.json'],
     scopeConfigPaths: ['.c8rc.cjs', '.agentrc.json'],
   };
 
@@ -238,7 +238,7 @@ describe('resolveStrictness — fail towards strict (AC-5)', () => {
   test('a change set that edits a baseline is strict', () => {
     const resolved = resolveStrictness({
       ...attributable,
-      changedFiles: ['src/a.js', 'baselines/maintainability.json'],
+      changedFiles: ['src/a.js', 'baselines/coverage.json'],
     });
     assert.equal(resolved.strict, true);
     assert.equal(resolved.reason, STRICT_REASONS.BASELINE_EDITED);
@@ -360,13 +360,13 @@ after(() => {
 let cliFixtureSeq = 0;
 
 /**
- * A throwaway repo with one in-scope source file and a maintainability
+ * A throwaway repo with one in-scope source file and a coverage
  * baseline carrying whichever rows the case needs. No git history, so the
  * merge base never resolves and the run is strict — which is the point: the
  * fail-towards-strict path is the one a CI checkout without `fetch-depth: 0`
  * would take.
  *
- * @param {Array<{ path: string, mi: number }>} rows
+ * @param {Array<{ path: string, lines: number }>} rows
  * @returns {string} Absolute fixture root.
  */
 function cliFixture(rows) {
@@ -376,18 +376,22 @@ function cliFixture(rows) {
   fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
   fs.writeFileSync(path.join(root, 'src/kept.js'), 'export const a = 1;\n');
   fs.writeFileSync(
-    path.join(root, 'baselines/maintainability.json'),
+    path.join(root, 'baselines/coverage.json'),
     `${JSON.stringify(
       {
-        $schema: '.agents/schemas/baselines/maintainability.schema.json',
-        kernelVersion: currentKernelVersion('maintainability'),
+        $schema: '.agents/schemas/baselines/coverage.schema.json',
+        kernelVersion: currentKernelVersion('coverage'),
         generatedAt: '2026-01-01T00:00:00.000Z',
-        rollup: { '*': { min: 90, p50: 90, p95: 90 } },
+        rollup: { '*': { lines: 90, branches: 90, functions: 90 } },
         rows,
       },
       null,
       2,
     )}\n`,
+  );
+  fs.writeFileSync(
+    path.join(root, '.c8rc.cjs'),
+    "module.exports = { include: ['src/**/*.js'], exclude: [] };\n",
   );
   fs.writeFileSync(
     path.join(root, '.agentrc.json'),
@@ -403,10 +407,9 @@ function cliFixture(rows) {
         delivery: {
           quality: {
             gates: {
-              maintainability: {
+              coverage: {
                 enabled: true,
-                targetDirs: ['src'],
-                floors: { '*': { min: 1 } },
+                floors: { '*': { lines: 1, branches: 1, functions: 1 } },
               },
             },
           },
@@ -484,7 +487,7 @@ describe('check-baseline-scope CLI — exit codes are the contract', () => {
   test('a baseline that matches the tree exits 0 (real spawn)', () => {
     const run = runCliSpawn([
       '--cwd',
-      cliFixture([{ path: 'src/kept.js', mi: 90 }]),
+      cliFixture([covered('src/kept.js', 90)]),
     ]);
 
     assert.equal(run.status, 0, run.stdout + run.stderr);
@@ -493,8 +496,8 @@ describe('check-baseline-scope CLI — exit codes are the contract', () => {
 
   test('a stale row exits 1 and names both the row and the remedy', () => {
     const root = cliFixture([
-      { path: 'src/kept.js', mi: 90 },
-      { path: 'src/deleted.js', mi: 90 },
+      covered('src/kept.js', 90),
+      covered('src/deleted.js', 90),
     ]);
 
     const run = runCli(['--cwd', root]);
@@ -509,26 +512,20 @@ describe('check-baseline-scope CLI — exit codes are the contract', () => {
 
     assert.equal(run.status, 1);
     const report = JSON.parse(run.stdout);
-    const mi = report.kinds.find((entry) => entry.kind === 'maintainability');
-    assert.deepEqual(mi.fatal.missing, ['src/kept.js']);
+    const coverage = report.kinds.find((entry) => entry.kind === 'coverage');
+    assert.deepEqual(coverage.fatal.missing, ['src/kept.js']);
     assert.equal(report.strict, true);
     assert.equal(report.strictReason, STRICT_REASONS.NO_BASE);
   });
 
   test('--kind narrows the run, and an unknown kind is a config error', () => {
-    const root = cliFixture([{ path: 'src/kept.js', mi: 90 }]);
+    const root = cliFixture([covered('src/kept.js', 90)]);
 
-    const narrowed = runCli([
-      '--cwd',
-      root,
-      '--kind',
-      'maintainability',
-      '--json',
-    ]);
+    const narrowed = runCli(['--cwd', root, '--kind', 'coverage', '--json']);
     assert.equal(narrowed.status, 0, narrowed.stdout + narrowed.stderr);
     assert.deepEqual(
       JSON.parse(narrowed.stdout).kinds.map((entry) => entry.kind),
-      ['maintainability'],
+      ['coverage'],
     );
 
     const bogus = runCli(['--cwd', root, '--kind', 'nonsense']);
@@ -564,12 +561,12 @@ const CLEAN_ENV = Object.fromEntries(
 
 /**
  * A fixture repo with real history: `origin/main` carries `src/kept.js`,
- * `src/old-name.js` and a maintainability baseline with a row for each, plus
+ * `src/old-name.js` and a coverage baseline with a row for each, plus
  * whichever pre-existing stale row the case wants. HEAD then applies `mutate`
  * and commits it, WITHOUT touching the baseline — so the run stays in
  * attributed mode rather than falling through to strict.
  *
- * @param {{ rows: Array<{ path: string, mi: number }>, mutate: (root: string) => void }} spec
+ * @param {{ rows: Array<{ path: string, lines: number }>, mutate: (root: string) => void }} spec
  * @returns {string} Absolute fixture root.
  */
 function gitFixture({ rows, mutate }) {
@@ -580,23 +577,23 @@ function gitFixture({ rows, mutate }) {
   fs.writeFileSync(path.join(root, 'src/kept.js'), 'export const a = 1;\n');
   fs.writeFileSync(path.join(root, 'src/old-name.js'), 'export const b = 2;\n');
   fs.writeFileSync(
-    path.join(root, 'baselines/maintainability.json'),
+    path.join(root, 'baselines/coverage.json'),
     `${JSON.stringify(
       {
-        $schema: '.agents/schemas/baselines/maintainability.schema.json',
-        kernelVersion: currentKernelVersion('maintainability'),
+        $schema: '.agents/schemas/baselines/coverage.schema.json',
+        kernelVersion: currentKernelVersion('coverage'),
         generatedAt: '2026-01-01T00:00:00.000Z',
-        rollup: { '*': { min: 90, p50: 90, p95: 90 } },
+        rollup: { '*': { lines: 90, branches: 90, functions: 90 } },
         rows,
       },
       null,
       2,
     )}\n`,
   );
-  fs.cpSync(
-    path.join(cliFixture([]), '.agentrc.json'),
-    path.join(root, '.agentrc.json'),
-  );
+  const configured = cliFixture([]);
+  for (const file of ['.agentrc.json', '.c8rc.cjs']) {
+    fs.cpSync(path.join(configured, file), path.join(root, file));
+  }
 
   const git = (...args) =>
     execFileSync('git', args, {
@@ -619,10 +616,7 @@ function gitFixture({ rows, mutate }) {
 describe('check-baseline-scope CLI — merge-base attribution end to end (AC-5)', () => {
   test('a rename this branch made is fatal at both ends', () => {
     const root = gitFixture({
-      rows: [
-        { path: 'src/kept.js', mi: 90 },
-        { path: 'src/old-name.js', mi: 90 },
-      ],
+      rows: [covered('src/kept.js', 90), covered('src/old-name.js', 90)],
       mutate: (dir) =>
         fs.renameSync(
           path.join(dir, 'src/old-name.js'),
@@ -639,13 +633,13 @@ describe('check-baseline-scope CLI — merge-base attribution end to end (AC-5)'
     assert.equal(report.strict, false, JSON.stringify(report, null, 2));
     assert.equal(report.strictReason, STRICT_REASONS.ATTRIBUTABLE);
 
-    const mi = report.kinds.find((entry) => entry.kind === 'maintainability');
-    assert.deepEqual(mi.fatal.missing, ['src/new-name.js']);
+    const coverage = report.kinds.find((entry) => entry.kind === 'coverage');
+    assert.deepEqual(coverage.fatal.missing, ['src/new-name.js']);
     assert.deepEqual(
-      mi.fatal.extra.map((row) => row.path),
+      coverage.fatal.extra.map((row) => row.path),
       ['src/old-name.js'],
     );
-    assert.equal(mi.warningCount, 0);
+    assert.equal(coverage.warningCount, 0);
   });
 
   test('divergence this branch inherited is a warning, and the run still exits 0', () => {
@@ -654,9 +648,9 @@ describe('check-baseline-scope CLI — merge-base attribution end to end (AC-5)'
     // in-scope file, which is the failure attribution exists to prevent.
     const root = gitFixture({
       rows: [
-        { path: 'src/kept.js', mi: 90 },
-        { path: 'src/old-name.js', mi: 90 },
-        { path: 'src/inherited-ghost.js', mi: 90 },
+        covered('src/kept.js', 90),
+        covered('src/old-name.js', 90),
+        covered('src/inherited-ghost.js', 90),
       ],
       mutate: (dir) =>
         fs.writeFileSync(path.join(dir, 'README.md'), '# unrelated\n'),
@@ -667,10 +661,10 @@ describe('check-baseline-scope CLI — merge-base attribution end to end (AC-5)'
     assert.equal(run.status, 0, run.stdout + run.stderr);
     const report = JSON.parse(run.stdout);
     assert.equal(report.strict, false);
-    const mi = report.kinds.find((entry) => entry.kind === 'maintainability');
-    assert.deepEqual(mi.fatal.extra, []);
+    const coverage = report.kinds.find((entry) => entry.kind === 'coverage');
+    assert.deepEqual(coverage.fatal.extra, []);
     assert.deepEqual(
-      mi.warning.extra.map((row) => row.path),
+      coverage.warning.extra.map((row) => row.path),
       ['src/inherited-ghost.js'],
     );
   });
@@ -678,9 +672,9 @@ describe('check-baseline-scope CLI — merge-base attribution end to end (AC-5)'
   test('--strict promotes that same inherited divergence to fatal', () => {
     const root = gitFixture({
       rows: [
-        { path: 'src/kept.js', mi: 90 },
-        { path: 'src/old-name.js', mi: 90 },
-        { path: 'src/inherited-ghost.js', mi: 90 },
+        covered('src/kept.js', 90),
+        covered('src/old-name.js', 90),
+        covered('src/inherited-ghost.js', 90),
       ],
       mutate: (dir) =>
         fs.writeFileSync(path.join(dir, 'README.md'), '# unrelated\n'),
@@ -696,16 +690,16 @@ describe('check-baseline-scope CLI — merge-base attribution end to end (AC-5)'
   test('editing a baseline fails the run towards strict', () => {
     const root = gitFixture({
       rows: [
-        { path: 'src/kept.js', mi: 90 },
-        { path: 'src/old-name.js', mi: 90 },
-        { path: 'src/inherited-ghost.js', mi: 90 },
+        covered('src/kept.js', 90),
+        covered('src/old-name.js', 90),
+        covered('src/inherited-ghost.js', 90),
       ],
       mutate: (dir) => {
         // Any edit to the baseline: once the branch has rewritten the row set,
         // the diff can no longer say which side introduced a divergence.
-        const file = path.join(dir, 'baselines/maintainability.json');
+        const file = path.join(dir, 'baselines/coverage.json');
         const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-        parsed.rows[0].mi = 91;
+        parsed.rows[0].lines = 91;
         fs.writeFileSync(file, `${JSON.stringify(parsed, null, 2)}\n`);
       },
     });

@@ -16,7 +16,6 @@ import {
   SeatRefusal,
   seatCoverageBaseline,
   seatKeyFor,
-  seatMaintainabilityBaseline,
   seatMissingBaseline,
   selectMissingRows,
 } from '../../../.agents/scripts/lib/baselines/seat-missing.js';
@@ -85,11 +84,7 @@ describe('seatKeyFor / selectMissingRows', () => {
     );
   });
 
-  it('keys maintainability on path', () => {
-    assert.equal(
-      seatKeyFor('maintainability')({ path: 'x.js', mi: 1 }),
-      'x.js',
-    );
+  it('keys coverage on path', () => {
     assert.equal(seatKeyFor('coverage')({ path: 'x.js', lines: 1 }), 'x.js');
     // Duplication rows are never seated, so its diff scope never reaches here.
     assert.throws(() => seatKeyFor('duplication'), /unsupported kind/);
@@ -159,13 +154,13 @@ describe('seatMissingBaseline — nothing missing (AC-4)', () => {
   });
 
   it('runSeatMissing reports `seated: 0` and exits 0', async () => {
-    const { writePath, bytes } = seedBaseline('maintainability', [
-      { path: 'src/a.js', mi: 90 },
+    const { writePath, bytes } = seedBaseline('coverage', [
+      { path: 'src/a.js', lines: 90, branches: 90, functions: 90 },
     ]);
     const logger = silentLogger();
     const code = await runSeatMissing({
-      kind: 'maintainability',
-      label: 'Maintainability',
+      kind: 'coverage',
+      label: 'Coverage',
       writePath,
       logger,
       score: async () => [],
@@ -173,7 +168,7 @@ describe('seatMissingBaseline — nothing missing (AC-4)', () => {
         seatMissingBaseline({ ...opts, gitDiff: async () => ['src/a.js'] }),
     });
     assert.equal(code, 0);
-    assert.ok(logger.lines.includes('[Maintainability] seated: 0'));
+    assert.ok(logger.lines.includes('[Coverage] seated: 0'));
     assert.equal(fs.readFileSync(writePath, 'utf8'), bytes);
   });
 });
@@ -249,30 +244,30 @@ describe('CRAP seat against a baseline stamped behind', () => {
   }
 });
 
-describe('seatMissingBaseline — maintainability (AC-3)', () => {
+describe('seatMissingBaseline — coverage (AC-3)', () => {
   it('seats only absent paths and keeps existing rows byte-identical', async () => {
     const prior = [
-      { path: 'src/a.js', mi: 90.5 },
-      { path: 'src/z.js', mi: 80.25 },
+      { path: 'src/a.js', lines: 90.5, branches: 90, functions: 90 },
+      { path: 'src/z.js', lines: 80.25, branches: 90, functions: 90 },
     ];
-    const { writePath } = seedBaseline('maintainability', prior);
+    const { writePath } = seedBaseline('coverage', prior);
     const before = JSON.parse(fs.readFileSync(writePath, 'utf8'));
     const result = await seatMissingBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       baseRef: 'origin/main',
       gitDiff: async () => ['src/a.js', 'src/new.js'],
       score: async () => [
-        { path: 'src/a.js', mi: 70.1 },
-        { path: 'src/new.js', mi: 88.8 },
+        { path: 'src/a.js', lines: 70.1, branches: 90, functions: 90 },
+        { path: 'src/new.js', lines: 88.8, branches: 90, functions: 90 },
       ],
     });
     assert.equal(result.seated, 1);
     const afterEnv = JSON.parse(fs.readFileSync(writePath, 'utf8'));
     assert.deepEqual(afterEnv.rows, [
-      { path: 'src/a.js', mi: 90.5 },
-      { path: 'src/new.js', mi: 88.8 },
-      { path: 'src/z.js', mi: 80.25 },
+      { path: 'src/a.js', lines: 90.5, branches: 90, functions: 90 },
+      { path: 'src/new.js', lines: 88.8, branches: 90, functions: 90 },
+      { path: 'src/z.js', lines: 80.25, branches: 90, functions: 90 },
     ]);
     assert.equal(afterEnv.kernelVersion, before.kernelVersion);
   });
@@ -280,8 +275,12 @@ describe('seatMissingBaseline — maintainability (AC-3)', () => {
   it('refuses --seat-missing with --full-scope', async () => {
     await assert.rejects(
       () =>
-        seatMaintainabilityBaseline(['--seat-missing', '--full-scope'], {
-          cwd: tempDir(),
+        runSeatMissing({
+          kind: 'coverage',
+          label: 'Coverage',
+          writePath: path.join(tempDir(), 'coverage.json'),
+          fullScope: true,
+          score: async () => [],
         }),
       /incompatible with --seat-missing/,
     );
