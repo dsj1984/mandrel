@@ -461,6 +461,7 @@
       "<anon runDeliverRunBeat/handoffIds.map(storyId)#0>": 1,
       "<anon runDeliverRunBeat/readyIds.map(storyId)#0>": 1,
       "<anon runDeliverRunBeat/records.map(record)#0>": 1,
+      "<anon runDeliverRunBeat/records.map(record)#1>": 1,
       "<anon writeLedger/sort(a,b)#0>": 1,
       "beatExitCode": 3,
       "buildDispatchEntry": 1,
@@ -5998,6 +5999,7 @@
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
       "<anon persistStoryArtifacts/concurrentMap(story)#0>": 1,
       "<anon plannedNextActions/created.map(s)#0>": 1,
+      "<anon plannedTitle/titled.map(ticket)#0>": 1,
       "<anon reapStalePlanDirs/result.purged.map(entry)#0>": 1,
       "<anon runPlanPersist/stories.map(s)#0>": 1,
       "<anon runPlanPersist/summaryFor(storyId)#0>": 1,
@@ -6987,10 +6989,23 @@
       "resolveRunScopedConfig": 4
     },
     ".agents/scripts/lib/orchestration/run-session-title.js": {
+      "<anon boundedLookup/catch()#0>": 1,
+      "<anon boundedLookup/Promise(resolve)#0/setTimeout()#0>": 1,
+      "<anon boundedLookup/Promise(resolve)#0>": 1,
+      "<anon formatIds/ids.map(id)#0>": 1,
+      "boundedLookup": 1,
+      "buildTitle": 3,
+      "collapseText": 1,
+      "fit": 3,
+      "formatIds": 2,
+      "idsTitle": 1,
       "nextRunTitle": 3,
+      "normaliseTicketTitle": 2,
       "pickEvent": 6,
       "readLastTitle": 2,
-      "stageTitle": 2
+      "stageTitle": 2,
+      "textTitle": 2,
+      "trimToWords": 4
     },
     ".agents/scripts/lib/orchestration/single-story-close/close-note.js": {
       "deriveCloseNote": 5
@@ -9188,6 +9203,7 @@
       "<anon probeLiveState/stories.map(s)#0>": 1,
       "<anon probeLiveState/stories.map(s)#1>": 1,
       "<anon probeLiveState/stories.map(s)#2>": 1,
+      "<anon probeLiveState/stories.map(s)#3>": 1,
       "<anon probeLiveState/warn()#0>": 1,
       "<anon refuseEpics/expansions.map(epicId)#0>": 1,
       "createProbeContext": 1,
@@ -10021,6 +10037,7 @@
       "<anon parseIds/ids.find(id)#0>": 1,
       "<anon parseIds/map(id)#0>": 1,
       "<anon runAsCli()#0>": 1,
+      "<anon runSessionTitle/boundedLookup()#0>": 1,
       "lookupTicketTitle": 2,
       "parseEvent": 10,
       "parseIds": 3,
@@ -10033,6 +10050,7 @@
       "runSingleStoryClose": 1
     },
     ".agents/scripts/single-story-confirm-merge.js": {
+      "<anon confirmTitle/boundedLookup()#0>": 1,
       "<anon findConfirmPr/read()#0>": 1,
       "<anon lazyWaitWorktree/()#0>": 1,
       "<anon readThroughLimits/onPause(pause)#0>": 1,
@@ -10041,6 +10059,7 @@
       "confirmOutcomeFields": 10.579405247813412,
       "confirmPr": 3,
       "confirmPrState": 3,
+      "confirmTitle": 2,
       "confirmWithoutPr": 1,
       "crashConfig": 2.0932944606413995,
       "elapsedSeconds": 1,
