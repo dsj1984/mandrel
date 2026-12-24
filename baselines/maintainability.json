@@ -2987,6 +2987,10 @@
       "mi": 102.527
     },
     {
+      "path": ".agents/scripts/lib/worktree/removal-guards.js",
+      "mi": 111.67
+    },
+    {
       "path": ".agents/scripts/lib/worktree/resolve-checkout.js",
       "mi": 97.222
     },

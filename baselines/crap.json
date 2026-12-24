@@ -336,16 +336,12 @@
       "<anon buildEnv/(p)#0>": 1,
       "<anon buildEnv/managedDirFor(projectRoot)#0>": 1,
       "<anon classifyBranch/some(pr)#0>": 1,
-      "<anon darwinProcessCwds/filter(line)#0>": 1,
-      "<anon darwinProcessCwds/map(line)#0>": 1,
       "<anon enumerateWorktrees/filter(dir,i,all)#0/all.findIndex(d)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(dir,i,all)#0>": 1.0021482998220939,
       "<anon enumerateWorktrees/filter(p)#0/known.some(k)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/filter(p)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/registered.map(r)#0>": 1.0122894856622666,
       "<anon enumerateWorktrees/roots.flatMap(dir)#0>": 1.0021482998220939,
-      "<anon linuxProcessCwds/filter(d)#0>": 1.0016283329940974,
-      "<anon liveUseReason/cwds.some(c)#0>": 1,
       "<anon makePrLookup/(branch)#0>": 6,
       "<anon makeRemoveFn/(wtPath)#0>": 1,
       "<anon makeTicketReader/(id)#0>": 2,
@@ -364,16 +360,12 @@
       "classifyRegistered": 4,
       "classifyStory": 2,
       "classifyWorktrees": 2,
-      "darwinProcessCwds": 4,
       "decide": 7,
       "dirSizeBytes": 4,
       "entryOf": 4,
       "enumerateWorktrees": 6.442421483841602,
       "executeRemovals": 4,
       "isStoryDone": 3,
-      "isWithin": 1,
-      "linuxProcessCwds": 1.0016283329940974,
-      "listProcessCwds": 3,
       "liveUseReason": 3,
       "localKeepReason": 4,
       "makePrLookup": 2,
@@ -386,7 +378,6 @@
       "runCleanWorktreesCli": 5.020599365234375,
       "storyIdOf": 4.096168294515402,
       "subdirs": 1,
-      "uniqueWorkReason": 6,
       "walkSize": 2
     },
     ".agents/scripts/cleanup-repo-test-temp.js": {
@@ -6968,13 +6959,11 @@
     },
     ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js": {
       "<anon readStoryTickets/concurrentMap(entry)#0>": 3,
-      "isStoryDone": 4,
       "keepReason": 4,
       "readStoryTickets": 1,
       "removeOne": 3,
       "resolveManaged": 2,
       "resolveSweepOptions": 5,
-      "storyIdOf": 1,
       "sweepStaleStoryWorktrees": 7
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
@@ -9474,7 +9463,6 @@
       "zeroResult": 1
     },
     ".agents/scripts/lib/single-story-sweep/protection-ctx.js": {
-      "<anon buildProtectionCtx/getTicket(id)#0>": 1,
       "<anon makeGhRunner/(args,opts)#0>": 2,
       "buildProtectionCtx": 1,
       "makeGhRunner": 1
