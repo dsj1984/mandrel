@@ -4231,11 +4231,6 @@
       "keepStoryRowsIn": 2,
       "readStage": 2
     },
-    ".agents/scripts/lib/git/cached-fetch.js": {
-      "__moduleCacheSize": 1.2962962962962963,
-      "__resetModuleCache": 1.2962962962962963,
-      "cachedGitFetch": 4
-    },
     ".agents/scripts/lib/git/sync-from-base.js": {
       "<anon baselinesDeletedByBase/baselines.filter(f)#0>": 1,
       "<anon baselinesDeletedByBase/files.filter(f)#0>": 1,

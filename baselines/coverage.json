@@ -1821,12 +1821,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/git/cached-fetch.js",
-      "lines": 100,
-      "branches": 96.55,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/git/sync-from-base.js",
       "lines": 100,
       "branches": 92.11,

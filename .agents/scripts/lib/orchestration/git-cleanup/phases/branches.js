@@ -50,6 +50,9 @@ const TAG = '[git-cleanup]';
 const WEAK_SIGNAL_DETECTOR = 'content-merged';
 const WEAK_SIGNAL_REASON = 'weak-signal-needs-confirmation';
 
+/** Up to this many branches, one PR lookup each beats the bulk listing. */
+const DIRECT_PR_LOOKUP_LIMIT = 10;
+
 function evaluateLocalBranch({
   branch,
   baseBranch,
@@ -105,6 +108,7 @@ function evaluateLocalBranch({
       branch,
       prNumber: resolvedPrInfo?.number ?? null,
       mergedAt: resolvedPrInfo?.mergedAt ?? null,
+      headRefOid: resolvedPrInfo?.headRefOid ?? null,
       hasWorktree: !!wt,
       worktreePath: wt?.path ?? null,
       detectedBy,
@@ -128,14 +132,20 @@ function normalizePrIndex(value) {
   };
 }
 
-function buildGuardedPrProbe({ cwd, prIndexFn, prFallback, onDegrade }) {
-  let bulk;
-  try {
-    bulk = normalizePrIndex(prIndexFn(cwd));
-  } catch (err) {
-    onDegrade(err);
-    bulk = { index: new Map(), complete: false };
+/** The bulk PR listing; empty and incomplete when it is not worth its cost. */
+function readPrIndex({ cwd, prIndexFn, branchCount, onDegrade }) {
+  if (branchCount > DIRECT_PR_LOOKUP_LIMIT) {
+    try {
+      return normalizePrIndex(prIndexFn(cwd));
+    } catch (err) {
+      onDegrade(err);
+    }
   }
+  return { index: new Map(), complete: false };
+}
+
+function buildGuardedPrProbe({ prFallback, onDegrade, ...bulkArgs }) {
+  const bulk = readPrIndex({ onDegrade, ...bulkArgs });
   const { index: prIndex, complete } = bulk;
   return (branch, c) => {
     if (prIndex.has(branch)) return prIndex.get(branch);
@@ -150,12 +160,18 @@ function buildGuardedPrProbe({ cwd, prIndexFn, prFallback, onDegrade }) {
   };
 }
 
+function listRemoteOnly({ remoteLister, cwd, remoteName, localBranches }) {
+  const local = new Set(localBranches);
+  return remoteLister(cwd, remoteName).filter((branch) => !local.has(branch));
+}
+
 /**
  * Enumerate merged-branch candidates. Signals cascade: latest PR on the head
- * ref (one bulk `gh` fetch, per-branch fallback) → ancestry against local and
- * `<remote>/<base>` → content-equivalence. A failing `gh` degrades once to
- * git-only signals (`ghDegraded`). Every enumerated branch lands in exactly
- * one of `candidates` / `skipped`.
+ * ref (one lookup per branch, or one bulk `gh` fetch past
+ * {@link DIRECT_PR_LOOKUP_LIMIT} branches; none when no branch matches) →
+ * ancestry against local and `<remote>/<base>` → content-equivalence. A
+ * failing `gh` degrades once to git-only signals (`ghDegraded`). Every
+ * enumerated branch lands in exactly one of `candidates` / `skipped`.
  */
 export function planCleanup(ctx) {
   const {
@@ -189,9 +205,6 @@ export function planCleanup(ctx) {
       `${TAG} ⚠️ gh probe failed (${err?.message ?? err}); continuing with git-only signals`,
     );
   };
-  const prProbe =
-    injectedPrProbe ??
-    buildGuardedPrProbe({ cwd, prIndexFn, prFallback, onDegrade });
   const resolvedCurrent = currentBranchFn(cwd);
   const resolvedConfigured = protectedConfigFn(cwd);
   const classify = (branch) =>
@@ -209,7 +222,22 @@ export function planCleanup(ctx) {
     lister: mergedLister,
   });
   const localBranches = localLister(cwd);
-  const localSet = new Set(localBranches);
+  const isProbed = (branch) => !classify(branch) && filter(branch);
+  const remoteOnlyBranches = includeRemoteOnly
+    ? listRemoteOnly({ remoteLister, cwd, remoteName, localBranches }).filter(
+        isProbed,
+      )
+    : [];
+  const prProbe =
+    injectedPrProbe ??
+    buildGuardedPrProbe({
+      cwd,
+      prIndexFn,
+      prFallback,
+      onDegrade,
+      branchCount:
+        localBranches.filter(isProbed).length + remoteOnlyBranches.length,
+    });
   const candidates = [];
   const skipped = [];
   for (const branch of localBranches) {
@@ -234,13 +262,10 @@ export function planCleanup(ctx) {
   if (includeRemoteOnly) {
     candidates.push(
       ...collectRemoteOnlyCandidates({
-        remoteLister,
+        branches: remoteOnlyBranches,
         remoteName,
         cwd,
         baseBranch,
-        localSet,
-        classify,
-        filter,
         prProbe,
         branchTipShaFn,
         ancestryFn,
