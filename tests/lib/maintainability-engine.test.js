@@ -54,3 +54,15 @@ test('calculateReportForFile - throws ENOENT if file missing', () => {
     calculateReportForFile('non-existent-file.js');
   }, /File not found/);
 });
+
+test('calculateReport - a module without methods has no worst or mean method', () => {
+  const report = calculateReport('export const a = 1;\n');
+  assert.strictEqual(report.parseError, false);
+  assert.deepStrictEqual(report.methods, []);
+  assert.strictEqual(report.worstMethod, null);
+  assert.strictEqual(report.meanMethod, null);
+});
+
+test('calculateReportForFile - a read failure other than a missing file is rethrown', () => {
+  assert.throws(() => calculateReportForFile(os.tmpdir()), { code: 'EISDIR' });
+});

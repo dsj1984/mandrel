@@ -960,7 +960,7 @@ then it is skipped and recorded as a missing verdict. A host with neither
 `gates.codeReview: unreviewed`, or init refuses it under
 `onNoVerdict: "block"`. The comment's `**Provider**` line names the reviewers
 that gave a verdict, `chain[a,b]` for more than one and `none` when no model
-reviewed the change. `mandrel doctor` says so before a Story starts.
+reviewed the change. `mandrel doctor` reports a host that has no reviewer.
 
 `code-review` runs at the `--effort` that `effortByDepth` maps the review depth
 to. The shipped mapping is `light: low`, `standard: low`, `deep: high`, and an
