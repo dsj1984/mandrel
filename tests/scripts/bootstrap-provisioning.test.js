@@ -28,7 +28,10 @@ import {
   provisionResources,
   recordLedger,
 } from '../../.agents/scripts/bootstrap.js';
-import { LEDGER_RELATIVE_PATH } from '../../.agents/scripts/lib/bootstrap/install-ledger.js';
+import {
+  hashFile,
+  LEDGER_RELATIVE_PATH,
+} from '../../.agents/scripts/lib/bootstrap/install-ledger.js';
 import { PHASE_GROUPS } from '../../.agents/scripts/lib/bootstrap/manifest.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
@@ -273,6 +276,19 @@ describe('recordLedger — applied phase groups', () => {
     for (const entry of agentrcEntries(dir)) {
       assert.equal(entry.executedAction, 'seeded');
     }
+  });
+
+  it('records the hash of the .agentrc.json as it stands at the end', () => {
+    const dir = makeTmpDir();
+    const file = path.join(dir, '.agentrc.json');
+    const recorded = (action) => {
+      recordLedger(ledgerState(dir, { agentrc: { action, path: file } }));
+      return agentrcEntries(dir).map((entry) => entry.installedHash);
+    };
+    assert.deepEqual(recorded('seeded'), [undefined]);
+    fs.writeFileSync(file, '{ "github": { "projectNumber": 7 } }\n');
+    assert.deepEqual(recorded('seeded'), [hashFile(file)]);
+    assert.deepEqual(recorded('already-present'), [undefined]);
   });
 
   it('records executedAction=already-present for a pre-existing .agentrc.json', () => {

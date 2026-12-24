@@ -26,6 +26,11 @@ export const QUALITY_NPM_SCRIPTS = Object.freeze({
     'node .agents/scripts/quality-preview.js --changed-since HEAD',
 });
 
+/** Seeded by older versions; an upgrade and an uninstall both remove them. */
+export const RETIRED_NPM_SCRIPTS = Object.freeze({
+  'quality:watch': 'node .agents/scripts/quality-watch.js',
+});
+
 /**
  * Create the hook when absent; an existing hook without the marker is never
  * overwritten — `custom-hook-skip` hands the operator the snippet to merge.

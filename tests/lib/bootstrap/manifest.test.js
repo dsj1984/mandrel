@@ -16,7 +16,7 @@ describe('bootstrap manifest — buildMutationManifest', () => {
       PHASE_GROUPS.REPO_CONFIG,
       PHASE_GROUPS.GITHUB_ADMIN,
     ]);
-    assert.equal(entries.length, 12);
+    assert.equal(entries.length, 15);
     assert.ok(
       entries.every((e) =>
         ['phaseGroup', 'target', 'action', 'detail', 'reversible'].every(
@@ -24,11 +24,13 @@ describe('bootstrap manifest — buildMutationManifest', () => {
         ),
       ),
     );
-    assert.equal(entries[3].target, '.git');
-    assert.equal(entries[3].reversible, false);
-    assert.equal(entries[7].target, 'the GitHub repository (repo)');
+    const irreversible = entries.filter((e) => !e.reversible);
+    assert.equal(irreversible[0].target, '.git');
+    assert.equal(irreversible[1].target, 'the GitHub repository (repo)');
     const ownerOnly = buildMutationManifest({ answers: { owner: 'acme' } });
-    assert.equal(ownerOnly[7].target, 'the GitHub repository (repo)');
+    assert.ok(
+      ownerOnly.some((e) => e.target === 'the GitHub repository (repo)'),
+    );
   });
 
   it('adds quality gates and names the repo from the answers', () => {
@@ -41,7 +43,12 @@ describe('bootstrap manifest — buildMutationManifest', () => {
     );
     assert.deepEqual(
       quality.map((e) => e.target),
-      ['.husky/pre-commit', 'package.json', '.gitattributes'],
+      [
+        '.husky/pre-commit',
+        'package.json',
+        '.gitattributes',
+        'git config merge.mandrel-baseline',
+      ],
     );
     const github = entries.filter(
       (e) => e.phaseGroup === PHASE_GROUPS.GITHUB_ADMIN,
@@ -56,6 +63,18 @@ describe('bootstrap manifest — buildMutationManifest', () => {
       answers: { owner: 'acme' },
     });
     assert.ok(entries.every((e) => e.phaseGroup !== PHASE_GROUPS.GITHUB_ADMIN));
-    assert.equal(entries.length, 7);
+    assert.equal(entries.length, 10);
+  });
+
+  it('names both issue-form files, and only when they are opted into', () => {
+    const forms = (ctx) =>
+      buildMutationManifest(ctx)
+        .map((e) => e.target)
+        .filter((target) => target.startsWith('.github/'));
+    assert.deepEqual(forms(), []);
+    assert.deepEqual(forms({ withIssueForms: true }), [
+      '.github/ISSUE_TEMPLATE',
+      '.github/workflows/issue-body-conformance.yml',
+    ]);
   });
 });

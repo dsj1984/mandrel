@@ -4,12 +4,18 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { ensureBaselineMergeDriver } from '../../.agents/scripts/lib/bootstrap/baseline-merge-driver.js';
+import {
+  ensureBaselineMergeDriver,
+  hasBaselineMergeDriverConfig,
+  removeBaselineMergeDriverConfig,
+  withoutBaselineMergeAttribute,
+} from '../../.agents/scripts/lib/bootstrap/baseline-merge-driver.js';
 import {
   applyQualityBootstrap,
   DOWNSTREAM_PRE_COMMIT,
   PRE_COMMIT_MARKER,
 } from '../../.agents/scripts/lib/bootstrap/quality-bootstrap.js';
+import { gitSpawn } from '../../.agents/scripts/lib/git-utils.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 // `mandrel sync` is the consumer-side install site for the driver's per-clone
 // half, so its wiring belongs with the driver's own bootstrap tests rather
@@ -397,5 +403,73 @@ describe('baselines merge driver — installed wherever base-sync runs (Story #5
     assert.equal(seen.length, 1);
     assert.equal(seen[0].projectRoot, consumerRoot);
     assert.equal(seen[0].configOnly, true, 'sync never writes .gitattributes');
+  });
+});
+
+describe('baselines merge driver — taken out again', () => {
+  const KEY = 'merge.mandrel-baseline.driver';
+
+  function makeRepo(name) {
+    const root = path.join(tmpRoot, name);
+    fs.mkdirSync(root, { recursive: true });
+    assert.equal(gitSpawn(root, 'init', '-q').status, 0);
+    return root;
+  }
+
+  const setKey = (root, key = KEY) =>
+    assert.equal(gitSpawn(root, 'config', '--local', key, 'x').status, 0);
+
+  it('removes only its own config section', () => {
+    const root = makeRepo('repo');
+    assert.equal(hasBaselineMergeDriverConfig(root), false);
+    setKey(root);
+    setKey(root, 'merge.mandrel-baseline.name');
+    setKey(root, 'merge.other.driver');
+    assert.equal(hasBaselineMergeDriverConfig(root), true);
+    removeBaselineMergeDriverConfig(root);
+    assert.equal(hasBaselineMergeDriverConfig(root), false);
+    const left = gitSpawn(root, 'config', '--local', '--get-regexp', '^merge');
+    assert.equal(left.stdout, 'merge.other.driver x');
+    assert.throws(() => removeBaselineMergeDriverConfig(root), /section/);
+  });
+
+  it('leaves a registration the enclosing repository made for itself', () => {
+    const outer = makeRepo('outer');
+    const nested = path.join(outer, 'packages', 'app');
+    fs.mkdirSync(nested, { recursive: true });
+    setKey(outer);
+    assert.equal(hasBaselineMergeDriverConfig(nested), true);
+    fs.writeFileSync(
+      path.join(outer, '.gitattributes'),
+      'baselines/*.json merge=mandrel-baseline\n',
+    );
+    assert.equal(hasBaselineMergeDriverConfig(nested), false);
+    assert.equal(hasBaselineMergeDriverConfig(outer), true);
+  });
+
+  it('finds nothing outside a repository', () => {
+    assert.equal(hasBaselineMergeDriverConfig(tmpRoot), false);
+  });
+
+  it('cuts the attribute, and the line only when nothing else is on it', () => {
+    const before = [
+      '# merge=mandrel-baseline is explained here',
+      '*.png binary',
+      'baselines/*.json merge=mandrel-baseline',
+      '"with space/*.json" merge=mandrel-baseline',
+      'baselines/*.json text merge=mandrel-baseline eol=lf',
+      'other.json merge=mandrel-baseline-two',
+      '',
+    ].join('\n');
+    assert.equal(
+      withoutBaselineMergeAttribute(before),
+      [
+        '# merge=mandrel-baseline is explained here',
+        '*.png binary',
+        'baselines/*.json text eol=lf',
+        'other.json merge=mandrel-baseline-two',
+        '',
+      ].join('\n'),
+    );
   });
 });
