@@ -11,6 +11,7 @@ import path from 'node:path';
 import { applyHeader, isCommandExcluded } from '../command-header.js';
 import { dirExists } from '../util/paths.js';
 import { projectClaudeDescriptions } from './description-budget.js';
+import { isGeneratedEntry, writeProjection } from './write-projection.js';
 
 export const CLAUDE_COMMANDS_DIR = '.claude/commands';
 
@@ -84,9 +85,13 @@ export function expectedClaudeCommands({
   return projectClaudeDescriptions(expected, { warn });
 }
 
+/** The project's own commands beside them are not listed. */
 export function listGeneratedClaudeCommands(destDir) {
   return commandRelsIn(destDir)
-    .filter((rel) => !path.basename(rel).startsWith('.'))
+    .filter(
+      (rel) =>
+        !path.basename(rel).startsWith('.') && isGeneratedEntry(destDir, rel),
+    )
     .sort();
 }
 
@@ -115,7 +120,7 @@ function reapPluginTree(projectRoot, warn) {
 }
 
 /**
- * Write the projection, reap orphans, skip unchanged files.
+ * Write the projection, reap generated orphans, skip unchanged files.
  *
  * @param {{
  *   projectRoot: string,
@@ -144,28 +149,13 @@ export function syncClaudeCommands({
     warn,
   });
 
-  const removed = [];
-  for (const rel of commandRelsIn(destDir)) {
-    if (expected.has(rel)) continue;
-    fs.unlinkSync(path.join(destDir, rel));
-    removed.push(rel);
-    log(`  removed  ${rel} (no longer in workflows)`);
-  }
-
-  const written = [];
-  for (const [rel, body] of expected) {
-    const dest = path.join(destDir, rel);
-    let current = null;
-    try {
-      current = fs.readFileSync(dest, 'utf8');
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
-    }
-    if (current === body) continue;
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, body, 'utf8');
-    written.push(rel);
-    log(`  synced   ${rel}`);
-  }
-  return { written, removed, total: expected.size };
+  return writeProjection({
+    destDir,
+    where: CLAUDE_COMMANDS_DIR,
+    source: 'workflows',
+    expected,
+    onDisk: commandRelsIn(destDir),
+    log,
+    warn,
+  });
 }

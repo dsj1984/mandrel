@@ -1011,6 +1011,12 @@
       "functions": 66.67
     },
     {
+      "path": ".agents/scripts/lib/claude/write-projection.js",
+      "lines": 100,
+      "branches": 96.55,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/clean-temp.js",
       "lines": 98.27,
       "branches": 94.29,
@@ -4065,12 +4071,6 @@
       "functions": 75
     },
     {
-      "path": ".agents/scripts/mandrel-update-preflight.js",
-      "lines": 72.38,
-      "branches": 95.83,
-      "functions": 50
-    },
-    {
       "path": ".agents/scripts/merge-baseline.js",
       "lines": 93.73,
       "branches": 79.69,
@@ -4563,12 +4563,6 @@
       "functions": 42.86
     },
     {
-      "path": "lib/cli/guarded-sync.js",
-      "lines": 92.86,
-      "branches": 94.74,
-      "functions": 66.67
-    },
-    {
       "path": "lib/cli/init.js",
       "lines": 85.87,
       "branches": 86.11,
@@ -4579,6 +4573,12 @@
       "lines": 100,
       "branches": 96.67,
       "functions": 80
+    },
+    {
+      "path": "lib/cli/projections.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
     },
     {
       "path": "lib/cli/registry.js",
@@ -4620,6 +4620,12 @@
       "path": "lib/cli/uninstall.js",
       "lines": 99.75,
       "branches": 96.97,
+      "functions": 100
+    },
+    {
+      "path": "lib/cli/update-git.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {

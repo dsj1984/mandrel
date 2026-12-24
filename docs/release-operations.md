@@ -52,7 +52,7 @@ Releases are automated by
 The **Install Matrix** workflow
 ([`.github/workflows/install-matrix.yml`](../.github/workflows/install-matrix.yml))
 proves the published-package consumer contract end to end (pack → install →
-`mandrel sync` / `sync-commands` → assert materialization, a clean consumer
+one `mandrel sync` → assert materialization, a clean consumer
 manifest, and a `mandrel doctor` ready verdict). It gates releases the same
 way the `Validate and Test` and `baselines` contexts do — through **branch
 protection on the release PR**, not through `release-please.yml`. (Those two

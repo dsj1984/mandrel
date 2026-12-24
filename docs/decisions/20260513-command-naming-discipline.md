@@ -91,6 +91,9 @@ does not reap** — it materializes `.agents/` and never touches
 `/plan.md` pointing at a workflow that no longer exists. The rename is
 consumer-breaking and ships with a `BREAKING CHANGE:` footer.
 
+> **Note (Story #6478, 2026-12-24).** `mandrel sync` now generates the command
+> files and reaps orphans, so the sentence above no longer holds.
+
 ### Amendment 2026-12-10 (Story #6342): the prefixed set is a rule, not a count
 
 **The `mandrel-` prefix marks Mandrel's own lifecycle entry points:**
