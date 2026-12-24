@@ -1720,8 +1720,7 @@
       "kindRefreshEnvVar": 3,
       "readNonNegativeEnv": 5,
       "resolveCrapEnvOverrides": 5,
-      "resolveKindRefreshOverrides": 4,
-      "resolveMaintainabilityEnvOverrides": 8
+      "resolveKindRefreshOverrides": 4
     },
     ".agents/scripts/lib/baselines/envelope.js": {
       "<anon BASELINE_KIND_SCHEMA_FILES.map(file)#0>": 1,
@@ -2000,17 +1999,10 @@
       "isAbsolute": 4
     },
     ".agents/scripts/lib/baselines/preview-gates.js": {
-      "<anon applyDiffScopeMi/files.filter(abs)#0>": 1.003641329085116,
-      "<anon applyDiffScopeMi/filter(file)#0>": 1.003641329085116,
-      "<anon compareScores/within(delta)#0>": 1,
       "aheadSkip": 2,
-      "applyDiffScopeMi": 2.116522530723714,
-      "compareScores": 4.113791533909877,
       "crapPreviewSkip": 2,
       "emptyCrapEnvelope": 1,
-      "resolvePreviewTolerance": 3,
-      "runCrapPreview": 4,
-      "runMaintainabilityPreview": 6.074217881292261
+      "runCrapPreview": 4
     },
     ".agents/scripts/lib/baselines/reader.js": {
       "<anon shapeEnvelope/decoded.rows.map(row)#0>": 1,
@@ -2045,10 +2037,6 @@
       "<anon buildDefaultCrapScorer/(files,opts)#0/filter(r)#0>": 2,
       "<anon buildDefaultCrapScorer/(files,opts)#0>": 5,
       "<anon buildDefaultDuplicationScorer/(_files,opts)#0>": 1,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0/map(p,mi)#0>": 2,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0/targetAbsDirs.some(root)#0>": 2,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0/targetDirs.map(dir)#0>": 2,
-      "<anon buildDefaultMaintainabilityScorer/(files,opts)#0>": 4,
       "<anon bundle-size()#0/()#0>": 1,
       "<anon bundle-size()#0>": 1,
       "<anon canonicalizeRows/rows.map(row)#0>": 1,
@@ -2057,7 +2045,6 @@
       "<anon defaultGitDiff/filter(line)#0>": 1,
       "<anon defaultGitDiff/map(line)#0>": 1,
       "<anon duplicationFileFilter/(p)#0>": 2,
-      "<anon maintainability()#0>": 1,
       "<anon partnersOf/rows.map(row)#0>": 1,
       "<anon refreshBaseline/quality()#0>": 1,
       "<anon resolveScope/scopeFiles.map(p)#0>": 1,
@@ -2071,7 +2058,6 @@
       "buildDefaultCoverageScorer": 1,
       "buildDefaultCrapScorer": 3,
       "buildDefaultDuplicationScorer": 3,
-      "buildDefaultMaintainabilityScorer": 3,
       "canonicalizeRows": 2,
       "defaultExtrasContext": 2.032,
       "defaultGitDiff": 1,
@@ -2109,15 +2095,12 @@
       "<anon buildCoverageSeatScorer/(files)#0>": 3,
       "<anon checkSeatResolution/map(w)#0>": 1,
       "<anon coverage(row)#0>": 1,
-      "<anon coverageRow(relPath,s)#0>": 1,
       "<anon crap(row)#0>": 1,
       "<anon isCaptureFresh/CAPTURE_SCOPES.some(requireScope)#0>": 1,
-      "<anon maintainability(row)#0>": 1,
       "<anon measuredRows/inScope.filter(file)#0>": 1,
       "<anon measuredRows/inScope.filter(file)#1>": 1,
       "<anon measuredRows/measured.map(file)#0>": 1,
       "<anon mergeBaseGitDiff/filter(line)#0>": 1,
-      "<anon runSeatMissing/(files)#0>": 1,
       "<anon seatScoped/map(row)#0>": 1,
       "<anon selectMissingRows/filter(row)#0>": 1,
       "assertCrapPriorCurrent": 4,
@@ -2132,7 +2115,6 @@
       "runSeatMissing": 3,
       "seatCoverageBaseline": 1,
       "seatKeyFor": 2,
-      "seatMaintainabilityBaseline": 1,
       "seatMissingBaseline": 2,
       "seatScoped": 3,
       "selectMissingRows": 1,
@@ -2750,7 +2732,6 @@
       "<anon buildBaselinesGateEntries/entry(name,gateKinds)#0>": 3,
       "<anon buildBaselinesGateEntries/kinds.filter(k)#0>": 1,
       "<anon buildBaselinesGateEntries/kinds.filter(k)#1>": 1,
-      "<anon buildQualityPreviewGateEntries/entry(half,only)#0>": 1,
       "<anon coverageReaderFlag/gateKinds.some(k)#0>": 1,
       "<anon enabledBaselineKinds/KNOWN_KINDS.filter(kind)#0>": 3,
       "<anon probeBaselinesGate/enabled.filter(kind)#0>": 2,
@@ -3213,7 +3194,6 @@
       "unknownKey": 1
     },
     ".agents/scripts/lib/config/baselines.js": {
-      "<anon getBaselines/merge(key)#0>": 1,
       "getBaselines": 1
     },
     ".agents/scripts/lib/config/ci.js": {
@@ -3347,7 +3327,6 @@
       "resolveGateDefaults": 3,
       "resolveIncrementalCoverage": 5,
       "resolveMaintainabilityCrap": 4,
-      "resolveMaintainabilityQuality": 5,
       "resolveQuality": 5,
       "resolveRatchets": 2,
       "resolveResolutionRate": 5.2,
@@ -4798,7 +4777,6 @@
       "<anon diffPaths/map(s)#0>": 1,
       "<anon probeOrRegisterDriver/probe()#0/runGit(args)#0>": 1,
       "<anon probeOrRegisterDriver/probe()#0>": 1,
-      "<anon resolveBaselineOnlyConflict/conflictFiles.every(f)#0>": 1,
       "<anon resolveBaselinesToBase/steps.every(args)#0>": 1,
       "<anon resolveBaselinesToBase/wholeFile.map(file)#0>": 1,
       "<anon syncBranchFromBase/failureOf(res)#0>": 2,
@@ -4898,30 +4876,15 @@
       "<anon calculateReport/map(m)#0>": 2,
       "<anon calculateReport/methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
-      "calculateForFile": 1,
       "calculateReport": 3,
       "calculateReportForFile": 3.007774538386783,
-      "classifyReport": 10,
-      "compilerMissing": 1,
-      "scoreFile": 2.014565316340464,
-      "scorePrepared": 3,
-      "scoreSource": 2,
-      "unscorable": 1
+      "classifyReport": 10
     },
     ".agents/scripts/lib/maintainability-utils.js": {
-      "<anon assertCompilersResolved/map(entry)#0>": 1,
-      "<anon assertCompilersResolved/perFile.filter(entry)#0>": 1,
-      "<anon calculateAll/indexed.map(abs,relPath)#0>": 1.0103861758076633,
-      "<anon calculateAll/indexed.map(e)#0>": 1.0103861758076633,
-      "<anon calculateAll/paths.map(p)#0>": 1.0103861758076633,
-      "<anon calculateAll/perFile.sort(a,b)#0>": 3.0934755822689706,
-      "<anon calculateAll/results.map(r,i)#0>": 5.2596543951915855,
       "<anon ignoreMatcherEntry/ignoreGlobs.filter(g)#0>": 1,
       "<anon ignoreMatcherEntry/map(g)#0>": 1,
       "<anon memoisedIgnoreVerdict/entry.matchers.some(isMatch)#0>": 1,
       "<anon scanDirectory/filter(abs,dirent)#0>": 3,
-      "assertCompilersResolved": 2,
-      "calculateAll": 3.0934755822689706,
       "canonicalRelPath": 2,
       "ignoreMatcherEntry": 2,
       "isIgnoredByGlobs": 3,
@@ -8822,14 +8785,10 @@
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
-      "<anon commitSeatedRows/paths.every(p)#0>": 1,
-      "commitSeatedRows": 6,
-      "runSeats": 4,
-      "seatAndCommit": 6
+      "runSeats": 4
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-static.js": {
       "pruneCrapRows": 3,
-      "staticSeatKinds": 2,
       "stepSeatStatic": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat.js": {
@@ -10744,15 +10703,10 @@
       "runSweep": 4
     },
     ".agents/scripts/quality-preview.js": {
-      "<anon mergeEnvelopes/ensure(file)#0>": 2,
-      "<anon mergeEnvelopes/map(file,agg)#0>": 1,
-      "<anon mergeEnvelopes/sort(a,b)#0>": 1,
       "<anon renderAdvisories/list.map(a)#0>": 1,
       "<anon renderTable/header.map()#0>": 1,
       "<anon runAsCli()#0>": 1,
       "<anon runGateSafely/catch(err)#0>": 1.125,
-      "<anon runHalves/run()#0>": 1,
-      "<anon runHalves/run()#1>": 1,
       "<anon tableBodyLines/rows.map(row)#0>": 1,
       "advisoriesOf": 2,
       "computeExitCode": 6,
@@ -10760,11 +10714,7 @@
       "emitReport": 6,
       "foldCrapViolation": 7,
       "gateArgs": 1,
-      "halfLine": 2,
-      "isUnknownHalf": 2,
-      "mergeEnvelopes": 5,
       "normalizeFlag": 2,
-      "onlyField": 2,
       "parseChangedSinceArg": 5,
       "parseCoverageArtifactArg": 4,
       "parseCrapFloorFlag": 1,
@@ -10777,8 +10727,6 @@
       "resolveRef": 2,
       "runCli": 2,
       "runGateSafely": 1.125,
-      "runHalf": 3,
-      "runHalves": 1,
       "stagedScopeLine": 3,
       "tableBodyLines": 2,
       "usageError": 5,
