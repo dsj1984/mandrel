@@ -20,7 +20,7 @@ const FEATURE_RE = /\.feature$/;
 const CODE_EXT_RE = /\.[cm]?[jt]sx?$/;
 
 /** A test file: a `.test`/`.spec` name, a test directory, or a Gherkin feature. */
-function isTestFile(file) {
+export function isTestFile(file) {
   return (
     TEST_FILE_RE.test(file) || TEST_DIR_RE.test(file) || FEATURE_RE.test(file)
   );
