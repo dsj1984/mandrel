@@ -4219,11 +4219,6 @@
       "keepStoryRowsIn": 2,
       "readStage": 2
     },
-    ".agents/scripts/lib/git/cached-fetch.js": {
-      "__moduleCacheSize": 1.2962962962962963,
-      "__resetModuleCache": 1.2962962962962963,
-      "cachedGitFetch": 4
-    },
     ".agents/scripts/lib/git/sync-from-base.js": {
       "<anon baselinesDeletedByBase/baselines.filter(f)#0>": 1,
       "<anon baselinesDeletedByBase/files.filter(f)#0>": 1,
@@ -5359,14 +5354,18 @@
       "<anon executeCleanup/(c,r)#0>": 1,
       "<anon executeCleanup/boundDeleteRemote(b,c)#0>": 1,
       "<anon executeCleanup/remoteResults.some(r)#0>": 1,
+      "<anon listRemoteOnly/filter(branch)#0>": 1,
       "<anon planCleanup/()#0>": 1,
       "<anon planCleanup/classify(branch)#0>": 1,
+      "<anon planCleanup/isProbed(branch)#0>": 2,
       "<anon planCleanup/onDegrade(err)#0>": 2,
       "buildGuardedPrProbe": 1,
       "evaluateLocalBranch": 7,
       "executeCleanup": 7,
+      "listRemoteOnly": 1,
       "normalizePrIndex": 3,
       "planCleanup": 3,
+      "readPrIndex": 2,
       "worktreeRootFor": 2
     },
     ".agents/scripts/lib/orchestration/git-cleanup/phases/cli.js": {
@@ -8566,7 +8565,6 @@
       "runFastForwardStep": 1,
       "runSweepUnderLock": 4,
       "sweepMergedBranches": 11.001470000895972,
-      "sweepMergedStoryBranches": 3,
       "zeroResult": 1
     },
     ".agents/scripts/lib/single-story-sweep/protection-ctx.js": {
@@ -8584,11 +8582,11 @@
       "evaluateProtection": 4,
       "gitRevParse": 7,
       "gitStatusDirty": 6,
-      "isTicketDone": 4,
-      "probePrHeadRefOid": 3.007774538386783
+      "isTicketDone": 4
     },
     ".agents/scripts/lib/single-story-sweep/reconcile-closing.js": {
       "<anon reconcileOne/reconcileFn(_tag,msg)#0>": 1.0182242309374545,
+      "<anon reconcileStrandedClosing/tickets.filter(t)#0>": 2,
       "byClosedAtDesc": 1,
       "closedAtMs": 2,
       "isStrandedStory": 3,
@@ -8597,14 +8595,23 @@
       "reconcileStrandedClosing": 4
     },
     ".agents/scripts/lib/single-story-sweep/report-stalled-executing.js": {
-      "<anon probeStory/prs.some(pr)#0>": 1,
+      "<anon hasOpenPr/prs.some(pr)#0>": 1,
       "<anon reportStalledExecuting/filter(t)#0>": 2,
       "<anon reportStalledExecuting/sort(a,b)#0>": 1,
+      "hasOpenPr": 1,
+      "idleSince": 2,
       "isExecutingStory": 3,
+      "issueChangedWithin": 1,
+      "listBranchPrs": 2,
+      "parseMs": 1,
       "probeStory": 8,
+      "readLastPushAt": 2,
       "readOriginHead": 4,
+      "repoPath": 3,
       "reportStalledExecuting": 4,
-      "resolveStalledAfterHours": 5
+      "resolveStalledAfterHours": 5,
+      "stalledRow": 1,
+      "summarizePr": 3
     },
     ".agents/scripts/lib/single-story-sweep/sweep-lock.js": {
       "<anon attachSignalRelease/()#0>": 1.0021482998220939,
@@ -9579,6 +9586,24 @@
       "resolveStoryCheckout": 5,
       "sessionToplevel": 3
     },
+    ".agents/scripts/lib/worktree/workspace-installs.js": {
+      "<anon findNestedInstall/find(dir)#0>": 3,
+      "<anon holdsPackages/some(name)#0>": 1,
+      "<anon workspaceGlobs/filter(glob)#0>": 1,
+      "<anon workspacePackageDirs/filter(dir)#0>": 2,
+      "<anon workspacePackageDirs/flatMap(glob)#0/exclude(name)#0>": 1,
+      "<anon workspacePackageDirs/flatMap(glob)#0>": 1,
+      "<anon workspacePackageDirs/globs.filter(g)#0>": 1,
+      "<anon workspacePackageDirs/globs.filter(g)#1>": 1,
+      "<anon workspacePackageDirs/map(file)#0>": 1,
+      "<anon workspacePackageDirs/map(g)#0>": 1,
+      "findNestedInstall": 3,
+      "holdsPackages": 1,
+      "isInside": 3,
+      "readManifest": 1,
+      "workspaceGlobs": 1,
+      "workspacePackageDirs": 1
+    },
     ".agents/scripts/lint-issue-body.js": {
       "<anon findMarkerCommentId/comments.map(line)#0>": 1,
       "<anon findMarkerCommentId/filter(line)#0>": 1,
@@ -10168,20 +10193,12 @@
       "runConfirmMergeCli": 1
     },
     ".agents/scripts/single-story-init.js": {
+      "<anon fastForwardBase/fetchFn()#0>": 1,
       "<anon fastForwardBase/info(m)#0>": 1,
       "<anon fastForwardBase/warn(m)#0>": 1,
       "<anon provisionWorktree/error(m)#0>": 2,
       "<anon provisionWorktree/info(m)#0>": 2,
       "<anon provisionWorktree/warn(m)#0>": 2,
-      "<anon reapClosedStoryWorktrees/info(m)#0>": 1,
-      "<anon reapClosedStoryWorktrees/warn(m)#0>": 1,
-      "<anon reapMergedBranches/info(m)#0>": 1,
-      "<anon reapMergedBranches/sweep.protected.map(p)#0>": 1.083740234375,
-      "<anon reapMergedBranches/warn(m)#0>": 1,
-      "<anon reapMergedStoryBranches/info(m)#0>": 1,
-      "<anon reapMergedStoryBranches/info(m)#1>": 1,
-      "<anon reapMergedStoryBranches/warn(m)#0>": 1,
-      "<anon reapMergedStoryBranches/warn(m)#1>": 1,
       "<anon seedStoryBranch/create(b,ref)#0>": 1,
       "<anon seedStoryBranch/createError(b,_ref,stderr)#0>": 2,
       "<anon seedStoryBranch/existsLocally(b)#0>": 1,
@@ -10201,9 +10218,6 @@
       "materializeBaseBranch": 8.105993671406264,
       "prepareReview": 3,
       "provisionWorktree": 3.947723765432099,
-      "reapClosedStoryWorktrees": 4.017262597144254,
-      "reapMergedBranches": 11.103271484375,
-      "reapMergedStoryBranches": 1,
       "reconcileLocalBase": 2,
       "releaseLeaseAfterInitFailure": 1.0877914951989025,
       "resolveInitHost": 3,
@@ -10211,7 +10225,6 @@
       "rollUpContainerEpic": 5.31930879038317,
       "runSingleStoryInit": 12.00158024691358,
       "seedStoryBranch": 1,
-      "storyCheckoutPaths": 2,
       "takeLease": 1
     },
     ".agents/scripts/stories-wave-tick.js": {

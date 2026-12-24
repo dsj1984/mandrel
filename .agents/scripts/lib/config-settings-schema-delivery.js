@@ -171,7 +171,7 @@ const WORKTREE_ISOLATION_SCHEMA = {
       type: 'string',
       enum: ['per-worktree', 'clone', 'symlink', 'pnpm-store'],
       description:
-        'How each worktree gets its dependencies. `clone` copy-on-writes the main checkout tree (fast, cross-platform); `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store.',
+        'How each worktree gets its dependencies. `clone` clones the main checkout tree copy-on-write, else copies it, and installs instead when the lockfile changed, a workspace package has its own installed packages, or the host is Windows; `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store.',
       // Not imported: the runtime constant is `per-worktree` on win32.
       default: 'clone',
     },

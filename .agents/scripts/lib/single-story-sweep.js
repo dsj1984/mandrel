@@ -1,6 +1,5 @@
 /**
- * Merged-branch sweep over the `git-cleanup` phases, plus the `story-*` boot
- * preset. A candidate is protected when its HEAD differs from the PR's, its
+ * Merged-branch sweep over the `git-cleanup` phases. A candidate is protected when its HEAD differs from the PR's, its
  * worktree is dirty, or its Story is not terminal. Lock contention skips.
  * Errors land in the envelope; callers MUST NOT propagate them.
  */
@@ -14,8 +13,6 @@ import {
 } from '../clean-git.js';
 import { evaluateProtection as defaultEvaluateProtection } from './single-story-sweep/protection.js';
 import { acquireSweepLock as defaultAcquireSweepLock } from './single-story-sweep/sweep-lock.js';
-
-const STORY_BRANCH_INCLUDE = 'story-*';
 
 /**
  * @param {{
@@ -136,40 +133,6 @@ export async function sweepMergedBranches({
       // Lock release is best-effort.
     }
   }
-}
-
-/**
- * Boot preset: `story-*` only, current Story branch excluded, no
- * fast-forward (the boot caller does that separately).
- *
- * @param {{
- *   cwd: string,
- *   baseBranch: string,
- *   currentStoryBranch: string,
- *   logger?: { info?: (m: string) => void, warn?: (m: string) => void },
- *   planCleanupFn?: typeof defaultPlanCleanup,
- *   executeCleanupFn?: typeof defaultExecuteCleanup,
- *   protectionFn?: typeof defaultEvaluateProtection,
- *   protectionCtx?: object,
- *   acquireLockFn?: typeof defaultAcquireSweepLock,
- *   lockPath?: string|null,
- *   lockTimeoutMs?: number,
- * }} args
- * @returns {Promise<object>} the {@link sweepMergedBranches} envelope.
- */
-export function sweepMergedStoryBranches(args = {}) {
-  const { currentStoryBranch } = args;
-  const exclude =
-    typeof currentStoryBranch === 'string' && currentStoryBranch.length > 0
-      ? [currentStoryBranch]
-      : [];
-  return sweepMergedBranches({
-    ...args,
-    include: [STORY_BRANCH_INCLUDE],
-    exclude,
-    fastForward: false,
-    logTag: '[single-story-sweep]',
-  });
 }
 
 /**

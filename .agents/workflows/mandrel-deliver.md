@@ -63,6 +63,14 @@ attended run.
 0. **Classify and announce.** Read the invocation per § Inputs and state the
    shape. A prompt leaves for
    [`helpers/deliver-light.md`](helpers/deliver-light.md); bare asks; ids go on.
+   **Once per run, for ids and a prompt alike** (a bare run: once answered),
+   first start the backlog sweep:
+   `node .agents/scripts/boot-sweep.js --no-fast-forward`. Run it in the
+   background where the host can, otherwise after the run's last close. Never
+   wait for it, and never let its failure affect the run. Keep the flag: the
+   fast-forward may check out the base branch under a single-tree worker. When
+   its summary line names something (a stalled Story, a branch left for
+   `/clean-git`), pass that on to the operator.
 
 1. **Resolve the set.** One command, one Story or many:
    `node .agents/scripts/resolve-stories.js --ids <id,id,...>`. It validates the

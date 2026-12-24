@@ -26,7 +26,7 @@ const RELEASE_MUTEX_SPIN_MS = 2;
 // slow disk) still do not make a live holder look dead.
 const HEARTBEAT_DIVISOR = 3;
 
-// One critical section reached from single-story-init and boot-sweep, so one
+// One critical section reached from boot-sweep and closeout-audit, so one
 // lockfile; both MUST resolve it through resolveSweepLockPath.
 const MERGED_BRANCH_SWEEP_LOCK_FILENAME = 'merged-branch-sweep.lock';
 
