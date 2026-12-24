@@ -38,7 +38,11 @@ it once and reuse the context as you read through any individual gate.
 `/mandrel-deliver` may close multiple Stories from separate branches in quick
 succession; each merges the latest `main` into its Story branch in its own
 base-sync phase (`phases/base-sync.js`) before the push, so concurrent closes serialize
-through their own worktrees rather than racing one shared branch. The push
+through their own worktrees rather than racing one shared branch. A clean merge
+under a `ready` handoff runs no gate when `main` has required checks: they test
+the merged tree
+([the rule](../.agents/docs/configuration.md#after-a-base-merge--the-required-checks-take-over)).
+The push
 does not retry — a rejected push or a real content conflict fails the close
 non-zero and leaves the tree clean for manual resolution. See
 [`SDLC.md` § Concurrent close](SDLC.md#concurrent-close).
@@ -213,7 +217,9 @@ baseline still trips the gate.
 
 ### When the floor gate fires
 
-- **Pre-push** (`.husky/pre-push`): diff-scoped, fast path only —
+- **Pre-push** (`.husky/pre-push`), on a push by hand (the handoff's, close's
+  and the merge wait's set `MANDREL_HANDOFF_STEP=push` and it exits at once):
+  diff-scoped, fast path only —
   `coverage-capture.js` first, then
   `quality-preview.js --changed-since origin/main` (the CRAP preview)
   and `npm run crap:check` (unified dispatcher, compared with

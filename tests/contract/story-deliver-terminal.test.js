@@ -621,7 +621,7 @@ describe('story-deliver-terminal — pushOutcome (Story #5967)', () => {
   });
 });
 
-describe('story-deliver-terminal — revalidation (Story #6050)', () => {
+describe('story-deliver-terminal — revalidation', () => {
   const base = {
     kind: 'story-deliver-terminal',
     storyId: 6050,
@@ -631,7 +631,6 @@ describe('story-deliver-terminal — revalidation (Story #6050)', () => {
     elapsedSeconds: 1,
   };
   const deferred = {
-    mode: 'ci',
     applied: 'deferred-to-ci',
     reason: 'conflict-free-merge',
     deferredGates: ['typecheck', 'lint', 'coverage-capture'],
@@ -646,8 +645,8 @@ describe('story-deliver-terminal — revalidation (Story #6050)', () => {
     const full = {
       ...deferred,
       applied: 'full',
-      reason: 'no-preflight-credit',
-      detail: 'lint',
+      reason: 'conflict-resolved',
+      detail: 'baselines/crap.json',
       deferredGates: [],
     };
     assert.deepEqual(
@@ -662,10 +661,10 @@ describe('story-deliver-terminal — revalidation (Story #6050)', () => {
     assert.deepEqual(buildTerminalEnvelope({ ...base, gates }).gates, gates);
   });
 
-  it('the schema refuses an unknown key, mode or applied value', () => {
+  it('the schema refuses an unknown key or applied value', () => {
     for (const revalidation of [
       { ...deferred, extra: true },
-      { ...deferred, mode: 'full' },
+      { ...deferred, mode: 'ci' },
       { ...deferred, applied: 'skipped' },
       { ...deferred, ciChecks: undefined },
       null,

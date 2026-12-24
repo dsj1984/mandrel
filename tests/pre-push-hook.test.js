@@ -267,13 +267,16 @@ test('resolveChangedFilesRef states the rule once: a named ref wins, config is t
   );
 });
 
-test('pre-push — only the capture step moved: same checks, same order, same exit semantics', () => {
+test('pre-push — the hook body is pinned: checks, order and exit semantics', () => {
   // The full executable body, pinned. A step added, removed or reordered
   // here is a deliberate act and must update this list. Husky runs the hook
   // through `sh -e` (`.husky/_/h`), so the first failing command aborts with
   // its own code — the assertions below keep the body from weakening that.
   assert.deepEqual(steps(readPrePush()), [
     'cat > /dev/null',
+    'if [ "${MANDREL_HANDOFF_STEP:-}" = "push" ]; then',
+    'exit 0',
+    'fi',
     'node .agents/scripts/coverage-capture.js --skip-when-no-crap-files --ref origin/main',
     'node .agents/scripts/quality-preview.js --changed-since origin/main',
     'if [ "${PREPUSH_AUDIT:-0}" = "1" ]; then',
@@ -285,7 +288,11 @@ test('pre-push — only the capture step moved: same checks, same order, same ex
     'node scripts/check-comment-policy.js',
   ]);
 
-  const hook = readPrePush();
+  // The one early exit: a push of a tree Mandrel checked or left to CI.
+  const hook = readPrePush().replace(
+    /if \[ "\$\{MANDREL_HANDOFF_STEP:-\}" = "push" \]; then\n\s*exit 0\nfi\n/,
+    '',
+  );
   assert.doesNotMatch(
     hook,
     /set \+e|\|\|\s*(true|:)|(^|\n)\s*exit\s/,

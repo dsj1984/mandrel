@@ -130,6 +130,18 @@ describe('confirm-merge — the CI ratchet hold (AC-10)', () => {
     assert.equal(rerun.result.action, 'pending');
   });
 
+  it('holds a coverage deferral a base merge caused, until the check is green', async () => {
+    const body = DEFERRED_BODY.replace('suite-of-record-ci', 'base-sync-ci');
+    const held = await confirm({ body, rollup: [] });
+    assert.equal(held.result.reason, 'ci-ratchet-pending');
+    assert.ok(!held.provider.labels().includes('agent::done'));
+    const green = await confirm({
+      body,
+      rollup: [run({ status: 'COMPLETED', conclusion: 'SUCCESS' })],
+    });
+    assert.ok(green.provider.labels().includes('agent::done'));
+  });
+
   it('confirms as today without the marker or without ciRatchetCheck', async () => {
     const unmarked = await confirm({ body: 'Closes #5955' });
     assert.equal(unmarked.result.action, 'done');

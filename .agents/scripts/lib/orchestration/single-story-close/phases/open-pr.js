@@ -32,7 +32,8 @@ function pushPhase(ctx, deps) {
     worktreePath: ctx.worktreePath,
     storyBranch: ctx.storyBranch,
     skipValidation: ctx.options.skipValidation,
-    gitSync: deps.git.gitSync,
+    treeSettled: true,
+    gitSyncWithEnv: deps.git.gitSyncWithEnv,
     gitSpawn: deps.git.gitSpawn,
     progress,
   }).outcome;

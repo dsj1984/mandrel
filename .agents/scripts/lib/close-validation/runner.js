@@ -161,12 +161,12 @@ export function applyChangedFileScope({ gate, spawnCwd, log }) {
  *   shouldSkip?: typeof defaultShouldSkip,
  * }} opts An expired full-suite lock wait spawns nothing (here or in any gate
  *   child) and reports `LOCK_WAIT_EXPIRED_EXIT_CODE`.
- * @returns {{ ok: boolean, failed: Array<{ gate: Gate, status: number, cwd: string, outcome: 'deferred'|'timeout'|'over-budget'|'host-resources'|'failed' }>, skipped: Array<{ gate: Gate, reason: string }>, deferred: Array<{ gate: Gate, status: number|null, reason: 'over-budget'|'suite-of-record-ci'|'base-sync-ci' }> }}
+ * @returns {{ ok: boolean, failed: Array<{ gate: Gate, status: number, cwd: string, outcome: 'deferred'|'timeout'|'over-budget'|'host-resources'|'failed' }>, skipped: Array<{ gate: Gate, reason: string }>, deferred: Array<{ gate: Gate, status: number|null, reason: 'over-budget'|'suite-of-record-ci' }> }}
  *   `outcome` classifies the exit: `deferred` (75), `timeout` (124),
  *   `over-budget` (76 under `block`), `host-resources` (77 from a suite gate),
  *   else `failed`. `deferred[]` holds a
- *   `deferOnOverBudget` gate that exited 76, or a `suiteOfRecordCi` capture or
- *   `ciDeferred` gate never spawned: not a failure, no evidence.
+ *   `deferOnOverBudget` gate that exited 76, or a `suiteOfRecordCi` gate never
+ *   spawned: not a failure, no evidence.
  */
 export async function runCloseValidation({
   cwd,

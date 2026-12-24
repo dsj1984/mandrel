@@ -5,6 +5,7 @@
  * block it already flipped (`err.closeBlock`).
  */
 
+import { isDeferredToCi } from '../../close-validation/base-sync-revalidation.js';
 import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
 import { Logger } from '../../Logger.js';
 import {
@@ -37,17 +38,20 @@ const GATE_PHASES = Object.freeze([
 ]);
 
 /**
- * Baselines outcomes the run actually observed (`err.closeGates`) — reported,
- * never reconstructed, so a gate the run never registered cannot appear.
+ * Baselines outcomes and CI deferrals the run actually observed
+ * (`err.closeGates`) — reported, never reconstructed, so a gate the run never
+ * registered cannot appear.
  *
  * @param {Record<string, string>|null|undefined} observedGates
- * @returns {Record<string, 'passed'|'failed'|'skipped'>}
+ * @returns {Record<string, 'passed'|'failed'|'skipped'|'deferred'>}
  */
-function baselinesGatesObserved(observedGates) {
+function namedGatesObserved(observedGates) {
   const registered = Object.values(BASELINES_GATE_NAMES);
   const out = {};
   for (const [name, outcome] of Object.entries(observedGates ?? {})) {
-    if (registered.includes(name)) out[name] = outcome;
+    if (registered.includes(name) || outcome === 'deferred') {
+      out[name] = outcome;
+    }
   }
   return out;
 }
@@ -57,20 +61,23 @@ function baselinesGatesObserved(observedGates) {
  * an unreached or operator-skipped gate is `skipped`.
  *
  * @param {{ skipValidation?: boolean, skipSync?: boolean,
- *   observedGates?: Record<string, string>|null }} args
- * @returns {Record<string, 'passed'|'failed'|'skipped'>}
+ *   observedGates?: Record<string, string>|null, revalidation?: object|null }} args
+ * @returns {Record<string, 'passed'|'failed'|'skipped'|'deferred'>}
  */
 export function gatesForFailedPhase(phase, args = {}) {
   const skipped = { validation: args.skipValidation, baseSync: args.skipSync };
+  const cleared = {
+    validation: isDeferredToCi(args.revalidation) ? 'deferred' : 'passed',
+  };
   const failedAt = PHASE_ORDER.indexOf(phase);
   const gates = {};
   for (const [gate, gatePhase] of GATE_PHASES) {
     const at = PHASE_ORDER.indexOf(gatePhase);
     if (gatePhase === phase) gates[gate] = 'failed';
     else if (failedAt < 0 || at > failedAt) gates[gate] = 'skipped';
-    else gates[gate] = skipped[gate] ? 'skipped' : 'passed';
+    else gates[gate] = skipped[gate] ? 'skipped' : (cleared[gate] ?? 'passed');
   }
-  return { ...gates, ...baselinesGatesObserved(args.observedGates) };
+  return { ...gates, ...namedGatesObserved(args.observedGates) };
 }
 
 function nextCommandFor(err, storyId) {
@@ -107,7 +114,8 @@ function outcomeFor(err) {
 /**
  * Never throws: a build failure here must not replace the original error as
  * the run's reported cause, so it returns null and the caller rethrows.
- * `err.closePhase` and `err.closeGates` are tagged by the runner; a phase
+ * `err.closePhase`, `err.closeGates` and `err.closeRevalidation` are tagged
+ * by the runner; a phase
  * that knows its own resume (a handed-back base-sync conflict re-runs close)
  * tags `err.closeNextCommand`.
  *
@@ -126,7 +134,9 @@ export function failedTerminalFor(err, args = {}) {
       gates: gatesForFailedPhase(phase, {
         ...args,
         observedGates: err?.closeGates ?? null,
+        revalidation: err?.closeRevalidation,
       }),
+      revalidation: err?.closeRevalidation,
       nextCommand: nextCommandFor(err, storyId),
       elapsedSeconds: 0,
       phaseDurations: err?.closePhaseDurations ?? undefined,

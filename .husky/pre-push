@@ -18,6 +18,13 @@
 # unconsumed stdin can leak into the next command on some shells.
 cat > /dev/null
 
+# A push the handoff, close or the merge wait makes carries this marker: its
+# tree was checked, or its base merge was left to the required checks. Close
+# with --skip-validation never sets it, so the whole hook runs there.
+if [ "${MANDREL_HANDOFF_STEP:-}" = "push" ]; then
+  exit 0
+fi
+
 # Coverage is captured BEFORE the preview scores it. The CRAP
 # score is a function of complexity AND coverage, so a preview run against
 # whatever `coverage/coverage-final.json` happened to be on disk describes

@@ -466,7 +466,7 @@ describe('reference docs point at script help that carries the moved facts', () 
     [
       'deliver-reference.md',
       'single-story-close.js',
-      ['skipped-already-at-head', 'bodyTrailers', 'delta since'],
+      ['skipped-already-at-head', 'bodyTrailers', 'MANDREL_HANDOFF_STEP=push'],
     ],
     [
       'deliver-reference.md',

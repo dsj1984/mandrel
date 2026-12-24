@@ -1,3 +1,4 @@
+import { isDeferredToCi } from '../../close-validation/base-sync-revalidation.js';
 import { BASELINES_GATE_NAMES } from '../../close-validation/gates.js';
 import { Logger } from '../../Logger.js';
 import { recordCloseTelemetry } from '../../observability/close-telemetry.js';
@@ -213,8 +214,7 @@ function baselinesEnvelopeGates(validationGates) {
 }
 
 /**
- * Every gate deferred to CI (typecheck, lint, coverage-capture): the one
- * outcome of those gates a reviewer must see.
+ * Every gate deferred to CI: the one outcome a reviewer must see by name.
  *
  * @param {Record<string, string>|null|undefined} validationGates
  * @returns {Record<string, string>}
@@ -241,11 +241,16 @@ function codeReviewGate(reviewOverride, reviewDegradations, reviewSkipped) {
 const isUnreviewed = (reviewOverride, reviewSkipped) =>
   !reviewOverride && !!reviewSkipped;
 
+function validationGate({ skipValidation }, revalidation) {
+  if (skipValidation) return 'skipped';
+  return isDeferredToCi(revalidation) ? 'deferred' : 'passed';
+}
+
 /**
  * @param {{ skipValidation?: boolean, skipSync?: boolean }} options
  * @param {Record<string, string>|null} validationGates
  * @param {ReadonlyArray<object>} [reviewDegradations]
- * @param {{ reviewSkipped?: boolean }} [review]
+ * @param {{ reviewSkipped?: boolean, revalidation?: object|null }} [run]
  * @returns {Record<string, string>}
  */
 export function closeEnvelopeGates(
@@ -253,10 +258,10 @@ export function closeEnvelopeGates(
   validationGates,
   reviewOverride,
   reviewDegradations,
-  { reviewSkipped = false } = {},
+  { reviewSkipped = false, revalidation = null } = {},
 ) {
   return {
-    validation: options.skipValidation ? 'skipped' : 'passed',
+    validation: validationGate(options, revalidation),
     ...baselinesEnvelopeGates(validationGates),
     ...deferredGates(validationGates),
     baseSync: options.skipSync ? 'skipped' : 'passed',

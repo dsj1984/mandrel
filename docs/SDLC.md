@@ -129,7 +129,7 @@ graph LR
         direction TB
         E["👤 /mandrel-deliver &lt;ids | epic | prompt&gt;"]:::manual
         F["🤖 deliver-story: init worktree → implement<br/>→ handoff: verify, credited run, push, review"]:::agentic
-        G["🤖 close: gates → base-sync → PR<br/>→ review → arm auto-merge"]:::agentic
+        G["🤖 close: base-sync → gates → PR<br/>→ review → arm auto-merge"]:::agentic
         E --> F --> G
         G -.-> G_Art["📄 PR open against main"]:::artifact
     end
@@ -293,12 +293,13 @@ a larger set reports it in `unmetBlockers[]`. Stories deliver across plan runs.
    A re-run on an unchanged tree spawns no suite, seats nothing, pushes
    nothing and recomputes no review. The handoff never runs close, opens a
    PR or writes any other label — the Story stays `agent::executing`.
-4. **Close** (`single-story-close.js`, the orchestrator's step) — close-
-   validation gates → base-sync → push → PR → Story-scope code review →
-   arm auto-merge → `agent::closing` → merge wait (syncs a DIRTY PR,
-   re-arms a disarmed one) → `agent::done` → post-land tail (which reaps the
-   worktree, then the local ref). It emits one schema-validated terminal
-   envelope: `landed` | `pending` | `blocked` | `failed`.
+4. **Close** (`single-story-close.js`, the orchestrator's step) —
+   base-sync → close-validation gates (none after a clean base merge that CI
+   [takes over](../.agents/docs/configuration.md#after-a-base-merge--the-required-checks-take-over))
+   → push → PR → Story-scope code review → arm auto-merge → `agent::closing` →
+   merge wait (syncs a DIRTY PR, re-arms a disarmed one) → `agent::done` →
+   post-land tail (which reaps the worktree, then the local ref). It emits one
+   schema-validated terminal envelope: `landed` | `pending` | `blocked` | `failed`.
 
 A run of several Stories is over when the beat reports `done: true`; nothing
 runs after the last land.
@@ -395,8 +396,8 @@ mechanical conditions an agent or a retry can clear itself:
   close) takes `origin/<baseBranch>`'s version, commits the merge, names the
   resolved files in its output and carries on. It never keeps the Story's
   side or hand-edits a row: the Story's own rows are re-derived by the
-  insert-only seat and judged by close's gates. A mix of baseline and other
-  paths is an ordinary conflict.
+  insert-only seat and judged by the gates, which always run after such a
+  merge. A mix of baseline and other paths is an ordinary conflict.
 - **Other conflict → handed back.** Against a confirmed base, close aborts
   the merge (the tree stays clean), leaves the labels unchanged, posts a
   `friction` comment addressed to the delivering agent naming the files and

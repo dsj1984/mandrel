@@ -93,6 +93,30 @@ describe('gatesForFailedPhase — the phase-derived gates', () => {
   });
 });
 
+describe('gatesForFailedPhase — a chain close left to CI', () => {
+  it('a later crash reports validation and each gate deferred, never passed', () => {
+    const revalidation = {
+      applied: 'deferred-to-ci',
+      reason: 'conflict-free-merge',
+      deferredGates: ['lint'],
+      ciChecks: ['ci'],
+    };
+    const err = Object.assign(new Error('push refused'), {
+      closePhase: 'push',
+      closeGates: { typecheck: 'skipped', lint: 'deferred' },
+      closeRevalidation: revalidation,
+    });
+    const terminal = failedTerminalFor(err, { storyId: 6476 });
+    assert.deepEqual(terminal.gates, {
+      validation: 'deferred',
+      baseSync: 'passed',
+      codeReview: 'skipped',
+      lint: 'deferred',
+    });
+    assert.deepEqual(terminal.revalidation, revalidation);
+  });
+});
+
 describe('gatesForFailedPhase — baselines entries are reported, not invented (Story #5279)', () => {
   const baselineKeys = (gates) =>
     Object.keys(gates).filter((k) => !PHASE_GATES.includes(k));

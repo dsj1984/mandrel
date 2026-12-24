@@ -6,7 +6,15 @@
  * behind the red-fix guard and the arm policy.
  */
 
+import {
+  takeoverChecks as defaultTakeoverChecks,
+  rememberDeferral,
+} from '../../../close-validation/base-sync-revalidation.js';
 import { getCiDelivery } from '../../../config/ci.js';
+import {
+  COVERAGE_DEFERRED_REASONS,
+  readDeferralMarker,
+} from '../../../coverage-deferral.js';
 import { syncBranchFromBase as defaultSyncBranchFromBase } from '../../../git/sync-from-base.js';
 import { gitSpawn } from '../../../git-utils.js';
 import {
@@ -17,6 +25,7 @@ import { gateStatusOf } from '../../merge-poll.js';
 import { rearmAutoMerge as defaultRearmAutoMerge } from './auto-merge.js';
 import { handleSyncFailure as defaultHandleSyncFailure } from './base-sync.js';
 import { readGreenVerdict } from './merge-wait-green.js';
+import { syncDeferralMarker } from './pull-request.js';
 import { pushStoryBranch as defaultPushStoryBranch } from './push.js';
 import { integrateRemoteStoryBranch as defaultIntegrateRemote } from './story-branch-catch-up.js';
 
@@ -35,8 +44,10 @@ export function mergeWaitRecoverySeams({
   retireCiDigestFn = defaultRetireCiDigest,
   integrateRemoteFn = defaultIntegrateRemote,
   currentBranchFn = defaultCurrentBranch,
+  takeoverChecksFn = defaultTakeoverChecks,
 } = {}) {
   return {
+    takeoverChecksFn,
     integrateRemoteFn,
     currentBranchFn,
     syncBranchFromBaseFn,
@@ -174,13 +185,51 @@ async function handBackDirty(ctx, probe, result) {
   };
 }
 
-/** @returns {{ ok: true }|{ ok: false, result: object }} */
-function pushSynced(ctx) {
+/** The PR's `Coverage-deferred:` line; a reason it already carries stays. */
+async function markCoverageDeferred({ waitGh: gh, prNumber }) {
+  const url = String(prNumber);
+  const { body } = await gh.pr.view(url, ['body']);
+  if (readDeferralMarker(body)) return;
+  const coverageDeferred = COVERAGE_DEFERRED_REASONS.baseSyncCi;
+  await syncDeferralMarker({ gh, url, body, coverageDeferred });
+}
+
+/**
+ * Close's rule for its own base merge, applied to the wait's: a clean one is
+ * left to the base's required checks. The pull request must say so first,
+ * since the CI ratchet hold reads it there; when it cannot, the merge is not
+ * left to CI and `pre-push` runs whole.
+ */
+async function leaveMergeToCi(ctx, sync) {
+  if (ctx.skipValidation) return false;
+  const { storyId, config, baseBranch, ghTimeoutMs: timeoutMs } = ctx;
+  const gh = ctx.waitGh;
+  const read = { sync, baseBranch, gh, timeoutMs };
+  const ciChecks = await ctx.takeoverChecksFn(read);
+  if (ciChecks.length === 0) return false;
+  try {
+    await markCoverageDeferred(ctx);
+  } catch (err) {
+    ctx.progress?.('CONFIRM', `⚠️ ${err?.message ?? err}`);
+    return false;
+  }
+  const mergedInto = sync.preSyncHead ?? null;
+  const cwd = syncCwdOf(ctx);
+  rememberDeferral({ storyId, config, cwd, mergedInto, ciChecks });
+  return true;
+}
+
+/**
+ * @param {boolean} treeSettled the merge was left to CI.
+ * @returns {{ ok: true }|{ ok: false, result: object }}
+ */
+function pushSynced(ctx, treeSettled) {
   try {
     ctx.pushStoryBranchFn({
       cwd: ctx.cwd,
       worktreePath: ctx.worktreePath ?? null,
       storyBranch: ctx.storyBranch,
+      treeSettled,
       progress: (tag, msg) => ctx.progress?.(tag, msg),
     });
     return { ok: true };
@@ -225,7 +274,8 @@ export async function settleDirtyPr(ctx, state, probe) {
   if (!result.synced) {
     return { state: spent, outcome: await handBackDirty(ctx, probe, result) };
   }
-  const pushed = pushSynced(ctx);
+  const leftToCi = await leaveMergeToCi(ctx, result);
+  const pushed = pushSynced(ctx, leftToCi);
   if (!pushed.ok) {
     return {
       state: spent,
@@ -234,7 +284,7 @@ export async function settleDirtyPr(ctx, state, probe) {
   }
   ctx.progress?.(
     'CONFIRM',
-    `✅ PR #${ctx.prNumber}: synced from origin/${ctx.baseBranch} (${result.kind}) and pushed — still waiting.`,
+    `✅ PR #${ctx.prNumber}: synced from origin/${ctx.baseBranch} (${result.kind}) and pushed${leftToCi ? ', left to the required checks' : ''} — still waiting.`,
   );
   return { state: spent, outcome: null };
 }

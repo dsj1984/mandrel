@@ -186,7 +186,7 @@ function announceBreaking(breakingNotes, progress) {
  *   storyBranch: string, baseBranch: string, cwd?: string,
  *   gitSpawn?: typeof defaultGitSpawn, config?: object,
  *   progress?: (tag: string, msg: string) => void,
- *   coverageDeferred?: 'over-budget'|'suite-of-record-ci'|null }} args
+ *   coverageDeferred?: 'over-budget'|'suite-of-record-ci'|'base-sync-ci'|null }} args
  * @returns {{ title: string, body: string, breaking: boolean, breakingNotes: string[] }}
  */
 export function buildPullRequestFields({

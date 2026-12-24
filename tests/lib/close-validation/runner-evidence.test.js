@@ -216,10 +216,10 @@ describe('runCloseValidation — the post-wait re-probe (Story #5278)', () => {
   });
 });
 
-describe('runCloseValidation — the delta re-credit identity (Story #5880)', () => {
-  const deltaGate = {
+describe('runCloseValidation — the identity a scoped `test` run credits (Story #5961)', () => {
+  const scopedGate = {
     name: 'test',
-    label: 'test (delta since abcdef012345, 2 incoming path(s))',
+    label: 'test (testChanged since abcdef012345)',
     cmd: 'pnpm',
     args: ['vitest', 'run', '--changed', 'abcdef0123456789'],
     env: { MANDREL_CHANGED_SINCE: 'abcdef0123456789' },
@@ -235,7 +235,7 @@ describe('runCloseValidation — the delta re-credit identity (Story #5880)', ()
   it('AC-2: probes and records under the full-suite identity, noted as a delta', async () => {
     const spawned = [];
     const h = harness({
-      gates: [deltaGate],
+      gates: [scopedGate],
       runner: async (cmd, args, opts) => {
         spawned.push({ cmd, args, env: opts.env });
         return { status: 0 };
@@ -260,7 +260,7 @@ describe('runCloseValidation — the delta re-credit identity (Story #5880)', ()
   it('AC-2: a re-close on the credited tree skips the delta gate', async () => {
     let spawns = 0;
     const h = harness({
-      gates: [deltaGate],
+      gates: [scopedGate],
       shouldSkip: (input) =>
         input.configHash === fullHash
           ? { skip: true, reason: 'fingerprint-match', record: {} }
@@ -282,7 +282,7 @@ describe('runCloseValidation — the delta re-credit identity (Story #5880)', ()
     const lines = [];
     const result = await runCloseValidation({
       cwd: '/repo',
-      gates: [{ ...deltaGate, hint: 'delta hint' }],
+      gates: [{ ...scopedGate, hint: 'delta hint' }],
       runner: async () => ({ status: 1 }),
       log: (m) => lines.push(m),
       useEvidence: false,
@@ -291,9 +291,7 @@ describe('runCloseValidation — the delta re-credit identity (Story #5880)', ()
     assert.equal(result.failed[0].gate.name, 'test');
     assert.equal(result.failed[0].gate.hint, 'delta hint');
     assert.ok(
-      lines.some((l) =>
-        l.includes('▶ test (delta since abcdef012345, 2 incoming path(s))'),
-      ),
+      lines.some((l) => l.includes('▶ test (testChanged since abcdef012345)')),
     );
   });
 });

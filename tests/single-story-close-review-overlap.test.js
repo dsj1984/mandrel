@@ -807,6 +807,7 @@ function mockCollaborators(t, { gitSpawn, runCloseValidation }) {
       parseStoryBranch: (name) =>
         Number(/^story-(\d+)$/.exec(name)?.[1]) || null,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
+      gitSyncWithEnv: () => '',
       gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       gitSpawn,

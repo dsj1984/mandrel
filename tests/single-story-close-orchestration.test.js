@@ -156,7 +156,8 @@ function defaultGitUtilsMock({ pushImpl, worktrees = [] } = {}) {
     namedExports: {
       getStoryBranch: (storyId) => `story-${Number(storyId)}`,
       isStoryBranch: (name) => /^story-\d+$/.test(name),
-      gitSync:
+      gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
+      gitSyncWithEnv:
         pushImpl ?? ((..._args) => ({ status: 0, stdout: '', stderr: '' })),
       // sync-from-base imports these at module load. Even
       // with `skipSync: true` the static import resolves, so the mock
@@ -684,7 +685,7 @@ describe('runSingleStoryClose orchestration', () => {
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...defaultGitUtilsMock().namedExports,
-        gitSync: (...args) => {
+        gitSyncWithEnv: (_env, ...args) => {
           gitCalls.push(args);
           return { status: 0, stdout: '', stderr: '' };
         },
@@ -727,7 +728,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.match(result.note, /NOT merged/);
 
     const pushCall = gitCalls.find((c) => c[1] === 'push');
-    assert.ok(pushCall, 'gitSync push must be called');
+    assert.ok(pushCall, 'the push must be called');
     // No `--no-verify`: this is the `skipValidation=true` path, so close's own
     // gate chain did not run and `pre-push` is the only backstop left.
     assert.deepEqual(pushCall.slice(1), ['push', '-u', 'origin', 'story-1234']);
@@ -1391,7 +1392,7 @@ describe('runSingleStoryClose orchestration', () => {
           }
           return defaultGitUtilsMock().namedExports.gitSpawn(_cwd, ...args);
         },
-        gitSync: (cwd, ...args) => {
+        gitSyncWithEnv: (_env, cwd, ...args) => {
           order.push(`${args[0]} @ ${cwd}`);
           return { status: 0, stdout: '', stderr: '' };
         },
@@ -1542,7 +1543,7 @@ describe('runSingleStoryClose orchestration', () => {
           }
           return defaultGitUtilsMock().namedExports.gitSpawn(_cwd, ...args);
         },
-        gitSync: (...args) => {
+        gitSyncWithEnv: (_env, ...args) => {
           gitCalls.push(args);
           return { status: 0, stdout: '', stderr: '' };
         },
@@ -1926,7 +1927,7 @@ describe('runSingleStoryClose orchestration', () => {
     t.mock.module(GIT_UTILS_URL, {
       namedExports: {
         ...defaultGitUtilsMock().namedExports,
-        gitSync: () => {
+        gitSyncWithEnv: () => {
           throw new Error('remote rejected');
         },
       },
@@ -2766,7 +2767,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
           args[0] === 'ls-remote'
             ? { status: 2, stdout: '', stderr: '' }
             : defaultGitUtilsMock().namedExports.gitSpawn(_cwd, ...args),
-        gitSync: (cwd, ...args) => {
+        gitSyncWithEnv: (_env, cwd, ...args) => {
           order.push(`${args[0]} @ ${cwd}`);
           return { status: 0, stdout: '', stderr: '' };
         },
@@ -2910,7 +2911,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
               return { status: 0, stdout: '', stderr: '' };
             return defaultGitUtilsMock().namedExports.gitSpawn(_cwd, ...args);
           },
-          gitSync: (cwd, ...args) => {
+          gitSyncWithEnv: (_env, cwd, ...args) => {
             order.push(`${args[0]} @ ${cwd}`);
             return { status: 0, stdout: '', stderr: '' };
           },
@@ -3011,7 +3012,7 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
             return { status: 0, stdout: 'abc5539\trefs/heads/story-5877\n' };
           return defaultGitUtilsMock().namedExports.gitSpawn(cwd, ...args);
         },
-        gitSync: (cwd, ...args) => {
+        gitSyncWithEnv: (_env, cwd, ...args) => {
           order.push(`${args[0]} @ ${cwd}`);
           return { status: 0, stdout: '', stderr: '' };
         },

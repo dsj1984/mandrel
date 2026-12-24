@@ -185,12 +185,13 @@ function buildStampInvalidatedWarning({ baseBranch, result, coveragePath }) {
   return [
     `⚠️  BASE MOVED: the ${result?.kind ?? 'sync'} from origin/${baseBranch} ` +
       `brought ${changed.length} tracked path(s) into this branch, so the tree ` +
-      `hash the pre-push lint/typecheck evidence was keyed on has changed. ` +
-      `That evidence cannot be credited; those gates re-run below.`,
+      `hash the pre-push lint/typecheck evidence was keyed on has changed and ` +
+      `that evidence is spent. The gates re-run below, unless close leaves ` +
+      `this merge to the base branch's required checks.`,
     scored.length > 0
       ? `⚠️  The full-suite capture stamp is spent too: ${scored.length} of ` +
-        `those path(s) are suite inputs (anything but baseline JSON), ` +
-        `so the suite re-runs against the merged tree. This is expected, not a fault.`
+        `those path(s) are suite inputs (anything but baseline JSON). ` +
+        `This is expected, not a fault.`
       : `⚠️  The full-suite capture stamp SURVIVES: every merged path is ` +
         `baseline JSON, so the suite already ran on this tree and is not re-run.`,
     ...shown.map((f) => `⚠️    ${f}`),

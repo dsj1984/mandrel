@@ -628,8 +628,12 @@ mandrel's own runner (`run-tests.js` → `lib/test-run-credit.js`, Story #5313).
 `mandrel doctor`'s `test-credit-path` check reports which depositor a project
 takes and whether its pre-push hook runs typecheck or lint outside
 `evidence-gate.js` — such a hook deposits nothing, so close re-runs those
-gates. The report is advisory and reads files only. A base-sync that merges a
-path under `crap.targetDirs` spends the stamp, and close re-captures.
+gates. The report is advisory and reads files only. A base-sync that merges
+anything but baseline JSON spends the stamp. When that merge was clean, the
+handoff was `ready` at the commit merged into and the base has a required
+check, close runs no gate and leaves the merged tree to CI
+([the rule](../.agents/docs/configuration.md#after-a-base-merge--the-required-checks-take-over));
+otherwise it runs every gate, the capture included.
 
 ### State machine (Story labels)
 
@@ -1279,6 +1283,9 @@ local ▶ │ pre-push (.husky/pre-push):           │
         │   coverage-capture →                  │
         │   quality-preview (diff) → crap:check │
         │   (full lint+test: npm run verify)    │
+        │   (a push by the handoff or close     │
+        │    skips it: that tree is checked     │
+        │    or left to CI)                     │
         └───────────────────┬───────────────────┘
                             │
         ┌───────────────────▼───────────────────┐
@@ -1313,8 +1320,10 @@ run the wrapper records
 (gitignored via `temp/`). Callers pass `--standalone --scope-id
 <storyId>`. Subsequent invocations against the same
 `git rev-parse HEAD` and resolved command config skip in milliseconds.
-`--no-evidence` forces a re-run; pre-push and CI ignore the evidence file
-entirely so independent verification is never bypassed.
+`--no-evidence` forces a re-run. The evidence file is never read by CI or by a
+`pre-push` hook; this repository's hook exits early on
+`MANDREL_HANDOFF_STEP=push`, which only a push of a checked or CI-deferred tree
+carries ([ADR 20260426-817a](decisions/20260426-817a.md)).
 
 All three sites converge on the same `check-baselines.js` runner (per-kind
 invocations use `--gate <kind>`, e.g. `check-baselines.js --gate crap`) and

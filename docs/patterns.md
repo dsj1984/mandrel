@@ -1054,8 +1054,10 @@ Pattern shape:
    Story all resolve to `no-record` and the gate runs. Likewise an
    unresolvable `HEAD`: the wrapper runs the gate and records nothing.
 5. **Independent verification stays independent.** Pre-push hooks and CI
-   never read the evidence file; they always run the full gate. Evidence
-   is per-clone, gitignored, and never committed.
+   never read the evidence file. CI always runs the full gate; a pre-push hook
+   may exit early on `MANDREL_HANDOFF_STEP=push`, which Mandrel sets only on
+   the push of a tree it has checked or left to CI. Evidence is per-clone,
+   gitignored, and never committed.
 6. **Explicit override.** `--no-evidence` on any wrapper invocation
    forces a re-run and, despite the name reading like a cache bust, also skips
    *writing* the record. Use sparingly — for iterating on flaky tests or

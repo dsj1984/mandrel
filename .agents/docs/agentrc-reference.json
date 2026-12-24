@@ -209,8 +209,7 @@
       "maxBudgetSeconds": 3600
     },
     "close": {
-      "baseSync": "always",
-      "revalidateAfterBaseSync": "full"
+      "baseSync": "always"
     },
     "codeReview": {
       "providers": [

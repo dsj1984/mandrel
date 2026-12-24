@@ -43,7 +43,6 @@ import { closeTestGate, closeTestScope } from './skip-branch-test.js';
  * @property {boolean} [deferOnOverBudget] - An exit 76 defers to CI instead of failing.
  * @property {{ ciRatchetCheck: string|null }} [suiteOfRecordCi] - Deferred to CI without spawning; fails when no check is declared.
  * @property {boolean} [readsCoverageArtifact] - Skipped once a suite gate deferred.
- * @property {{ reason: string, checks: string[] }} [ciDeferred] - Deferred to the named CI checks without spawning.
  * @property {{ cmd: string, args: string[] }} [evidenceIdentity] - Evidence argv, if not the spawned one.
  * @property {{ scope: 'delta', since: string }} [evidenceNote]
  * @property {string} [label]
@@ -162,11 +161,9 @@ function isCoverageCaptureActive(config, scripts) {
 /**
  * The plain `test` gate, unless coverage-capture will run the suite — every
  * close must keep exactly one working test gate. Its argv is
- * `project.commands.test` (default `npm test`); after a base move close's
- * phase may swap it for the delta re-credit (`test-delta.js`), which runs
- * `testChanged` keyed on `MANDREL_CHANGED_SINCE`. Under
- * `suiteOfRecord: "ci"` it carries the posture, so the runner defers it to
- * CI before spawning, as it does the capture.
+ * `project.commands.test` (default `npm test`), or the skip branch's
+ * `testChanged` scope. Under `suiteOfRecord: "ci"` it carries the posture, so
+ * the runner defers it to CI before spawning, as it does the capture.
  *
  * @returns {Gate[]}
  */
@@ -679,11 +676,6 @@ export function isIndependentGate(name) {
   return INDEPENDENT_GATE_NAMES.has(name);
 }
 
-/** A `ciDeferred` gate is settled up front by the serial loop. */
-function runsIndependently(gate) {
-  return isIndependentGate(gate.name) && !gate.ciDeferred;
-}
-
 /**
  * Order is preserved within each bucket.
  *
@@ -694,7 +686,7 @@ export function partitionGates(gates) {
   const independent = [];
   const serial = [];
   for (const gate of gates) {
-    if (runsIndependently(gate)) independent.push(gate);
+    if (isIndependentGate(gate.name)) independent.push(gate);
     else serial.push(gate);
   }
   return { independent, serial };
