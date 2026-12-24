@@ -275,6 +275,7 @@ describe('a refusal writes nothing (AC-3)', () => {
     { id: 50, labels: [TYPE_LABELS.STORY] },
     { id: 51, labels: [TYPE_LABELS.EPIC], state: 'closed' },
     { id: 52, labels: [TYPE_LABELS.STORY], state: 'closed' },
+    { id: 53, labels: [TYPE_LABELS.EPIC] },
   ];
   const CASES = [
     ['no Story at all', [], /non-empty array/],
@@ -405,6 +406,63 @@ describe('a refusal writes nothing (AC-3)', () => {
       'a source claimed by two Stories',
       pair({ supersedes: [40] }, { supersedes: [40] }),
       /claimed by 2 Stories/,
+      { sourceTicketIds: [40] },
+    ],
+    [
+      'a body with an empty goal',
+      [story('alpha', { body: { goal: '' } })],
+      /body\.goal must be a non-empty string/,
+    ],
+    [
+      'a body with no changes[]',
+      [story('alpha', { body: { changes: [] } })],
+      /body\.changes must list at least one bullet/,
+    ],
+    [
+      'a missing slug',
+      [story('alpha', { slug: undefined })],
+      /requires a non-empty slug/,
+    ],
+    [
+      'an unknown provenance field',
+      [story('alpha', { provenance: { owner: [] } })],
+      /provenance field\(s\) are malformed/,
+    ],
+    [
+      'a verify[] loop with no failing exit',
+      [story('alpha', { verify: ['for f in a b; do test -f $f; done'] })],
+      /can exit 0 after a failure/,
+    ],
+    [
+      'body and top-level verify[] that disagree',
+      [story('alpha', { verify: ['npm run lint'] })],
+      /mismatched top-level and body verify/,
+    ],
+    [
+      'an external blocker that is a container Epic',
+      [story('alpha', { depends_on: ['#53'] })],
+      /1 external depends_on reference/,
+    ],
+    [
+      'an external blocker that cannot be read',
+      [story('alpha', { depends_on: ['#99'] })],
+      /#99 could not be read/,
+    ],
+    [
+      'an --epic id that is no issue number',
+      [story('alpha')],
+      /expects a positive issue id/,
+      { adoptEpicId: -1 },
+    ],
+    [
+      'a non-array supersedes',
+      [story('alpha', { supersedes: 40 })],
+      /non-array supersedes/,
+    ],
+    [
+      'a source claimed twice by one Story',
+      [story('alpha', { supersedes: [40, 40] })],
+      /claims #40 twice/,
       { sourceTicketIds: [40] },
     ],
     [
@@ -725,6 +783,19 @@ describe('the plan-persist command', {
       /mutually exclusive/,
     ],
     ['a malformed --epic', ['--epic', 'nope'], /positive issue id/],
+    ['a malformed source id', ['--source-tickets', 'x'], /positive issue ids/],
+    [
+      'a missing --plan-context',
+      ['--plan-context', '/nowhere/plan-context.json'],
+      /Cannot read plan-context envelope/,
+    ],
+    [
+      'a missing tech spec',
+      ['--tech-spec', '/nowhere/techspec.md'],
+      /Cannot read/,
+    ],
+    ['a missing draft', ['--stories', '/nowhere/stories.json'], /Cannot read/],
+    ['a draft that is not JSON', ['--stories', CLI], /Failed to parse stories/],
     ['a retired flag', ['--force-review'], /--force-review/],
     ['the retired chain alias', ['--chain-on-clean'], /--chain-on-clean/],
   ]) {
