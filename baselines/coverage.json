@@ -3177,6 +3177,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/light-scope.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/story-handoff/lock-progress.js",
       "lines": 100,
       "branches": 79.17,

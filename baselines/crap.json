@@ -436,6 +436,7 @@
       "createLightReceipt": 3.047341168735103,
       "emit": 2,
       "main": 3.01382567137005,
+      "markReceipt": 1,
       "parseCsvPaths": 3,
       "runGateMode": 4.001903243002718,
       "runLightGate": 1
@@ -5501,12 +5502,14 @@
       "<anon preserveRefusedWork/unpreserved(detail)#0>": 1,
       "normalizeAmendsId": 4,
       "preserveRefusedWork": 3,
+      "recordDiffRefusal": 1,
       "recordGateRefusal": 1,
       "recordScopeFriction": 1
     },
     ".agents/scripts/lib/orchestration/light-suitability.js": {
       "<anon checkLightDiffBackstop/changedFiles.filter(f)#0>": 2,
       "<anon checkLightDiffBackstop/objections.map(objection)#0>": 1,
+      "<anon isLightReceipt/some(line)#0>": 1,
       "<anon selectRefusingClasses/classes.filter(c)#0>": 1,
       "buildReceiptStoryTicket": 4,
       "checkLightDiffBackstop": 10,
@@ -5515,7 +5518,9 @@
       "deriveUnwaivableRisk": 4,
       "describeLineCeiling": 3,
       "describeMagnitude": 4,
+      "describeNoFiles": 2,
       "describeSensitivity": 3,
+      "isLightReceipt": 1,
       "normalizeAmends": 8.233045061447429,
       "normalizeCeiling": 4,
       "normalizeMagnitude": 5,
@@ -7561,6 +7566,9 @@
       "parseHostResources": 4,
       "settleHostResources": 3
     },
+    ".agents/scripts/lib/orchestration/story-handoff/light-scope.js": {
+      "lightScopeStop": 4
+    },
     ".agents/scripts/lib/orchestration/story-handoff/lock-progress.js": {
       "<anon durations/seconds(ms)#0>": 1,
       "<anon withLockProgress/()#0>": 3,
@@ -7715,6 +7723,7 @@
       "defaultBlock": 1.0021482998220939,
       "evidenceWriters": 1,
       "readState": 1,
+      "resumeText": 2,
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
