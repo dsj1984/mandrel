@@ -51,12 +51,6 @@
       "percentage": 9.38
     },
     {
-      "path": ".agents/scripts/lib/audit-suite/selector.js",
-      "duplicatedLines": 23,
-      "totalLines": 897,
-      "percentage": 2.56
-    },
-    {
       "path": ".agents/scripts/lib/baselines/kinds/_shared-metric.js",
       "duplicatedLines": 6,
       "totalLines": 106,
@@ -151,12 +145,6 @@
       "duplicatedLines": 5,
       "totalLines": 207,
       "percentage": 2.42
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/run-epilogue.js",
-      "duplicatedLines": 16,
-      "totalLines": 853,
-      "percentage": 1.88
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/finish.js",
