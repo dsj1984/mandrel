@@ -4,8 +4,6 @@
  */
 
 import path from 'node:path';
-import { readBaselineAtRef } from '../../baseline-loader.js';
-import { loadBaseline } from '../../gates/baseline-store.js';
 import {
   loadFile as loadBaselineFile,
   load as loadBaselineKind,
@@ -62,7 +60,7 @@ export function aheadStampOf(envelope) {
  *
  * @param {{baselinePath?: string, projectRoot?: string}} [opts]
  */
-function readCrapBaselineFromTree({ baselinePath, projectRoot } = {}) {
+export function loadCrapBaseline({ baselinePath, projectRoot } = {}) {
   const cwd = projectRoot ?? process.cwd();
   let envelope;
   try {
@@ -94,41 +92,4 @@ function readCrapBaselineFromTree({ baselinePath, projectRoot } = {}) {
  */
 function projectBaselineRow(row) {
   return { crap: row.crap, file: row.path, method: row.method };
-}
-
-/**
- * From the working tree, or from `<epicRef>:<baselinePath>` when `epicRef` is
- * set; only the ref path needs the shape-check and transpiler back-fill.
- */
-export function loadCrapBaseline({
-  baselinePath,
-  epicRef,
-  readAtRef = readBaselineAtRef,
-  readFromTree = readCrapBaselineFromTree,
-  logger = console,
-}) {
-  const parsed = loadBaseline({
-    baselinePath,
-    epicRef,
-    readAtRef,
-    readFromTree,
-    logger,
-    label: 'CRAP',
-  });
-  if (!epicRef) return parsed;
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return null;
-  }
-  // A newer layout is the caller's to skip, not a shape failure.
-  return aheadStampOf(parsed) ? parsed : shapeCheckedAtRef(parsed);
-}
-
-function shapeCheckedAtRef(parsed) {
-  if (typeof parsed.kernelVersion !== 'string') return null;
-  if (typeof parsed.escomplexVersion !== 'string') return null;
-  if (!Array.isArray(parsed.rows)) return null;
-  if (typeof parsed.tsTranspilerVersion !== 'string') {
-    parsed.tsTranspilerVersion = '0.0.0';
-  }
-  return parsed;
 }

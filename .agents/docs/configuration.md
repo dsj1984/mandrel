@@ -233,7 +233,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `quality.gates.bundle-size.tolerance.value` | Yes | `number` | — | The tolerance magnitude. 0 means any worsening fails the gate. |
 | `quality.gates.bundle-size.floors` | No | `object<map>` | `{"*":{}}` | Component-keyed absolute floors: `{ "<component>": { "<metric>": number } }` — the threshold half of the component mapping whose membership half is `components`. `"*"` is the project-wide catch-all component; the metric keyset is open so per-rollup keys flow through without each gate enumerating them. Floors are absolute — unlike `tolerance`, they are enforced regardless of the baseline. |
 | `quality.gates.bundle-size.components` | No | `object<map>` | — | Component-keyed membership map — the membership half of the component mapping whose threshold half is `floors`: component name to the glob list whose rows roll up under it (matched against the row key: the file path, or the bundle name for bundle-size). `check-baselines` reports one rollup per component that matches a row and holds it to `floors.<component>`, falling back to `floors["*"]`. Defaults to `{ "*": ["**"] }` at the resolver layer. |
-| `quality.gates.bundle-size.bundles[]` | No | `array<object>` | `[]` | The artifacts to weigh. Empty means the gate has nothing to do. Each item has: name, path, limit. |
+| `quality.gates.bundle-size.bundles[]` | No | `array<object>` | `[]` | The artifacts to weigh. Empty means the gate has nothing to do. To cap the size of one, put its name in a component (`"components": { "app": ["app"] }`) and set that component's floor in KB: `"floors": { "app": { "totalKb": 200, "gzippedKb": 60 } }`. Each item has: name, path. |
 | `quality.gates.duplication` | No | `object` | — | Code-duplication (DRY) gate (Story #3664). Shares the gate base and adds the scan-scope extras: the `targetDirs` the duplication scanner walks and `ignoreGlobs` to exclude files from the scan. The jscpd formats it reads always include the scorable-extension list every other gate scores (JavaScript, JSX, TypeScript, TSX, Story #5738); `additionalFormats` can only extend that list (Story #5849). |
 | `quality.gates.duplication.enabled` | No | `boolean` | `false` | When false, the checker exits 0 with a skip line and the gate is reported as `skipped`, never omitted. |
 | `quality.gates.duplication.baselinePath` | No | `string` | `"baselines/duplication.json"` | Repo-root-relative path to the gate's committed baseline artifact. |
@@ -246,8 +246,6 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `quality.gates.duplication.additionalFormats` | No | `array<string>` | `[]` | Extra jscpd format names (e.g. `python`, `go`) the duplication gate scans on top of the scorable formats it always reads. Extend-only: the scorable formats cannot be removed, and naming one here is a no-op. An unknown format name fails the scan rather than measuring nothing. The CRAP and coverage gates and the native review still score only the scorable list (Story #5849). |
 | `quality.gates.duplication.scanHeapMb` | No | `integer` | `4096` | V8 old-space limit, in MB, of the child process that runs the whole-tree duplication scan. The need grows with the scanned tree. It is a ceiling, not an allocation, and it reaches only that child. |
 | `quality.gates.duplication.ignoreGlobs` | No | `array<string>` | `[]` | Minimatch glob patterns matched against the canonicalised repo-relative path of each discovered file. Files matching any pattern are excluded from duplication discovery before scanning. Orthogonal to `components` (grouping). Absent or empty preserves the existing behaviour (Story #3664). This is the lever for scanning fewer files. |
-| `quality.autoRefresh` | No | `object` | — | Baseline-attribution auto-refresh: when a gate can prove a regression is a legitimate consequence of the diff, it rewrites the baseline instead of blocking. The single-row CRAP jump cap (5) and the rescore scope (`diff`) are fixed. |
-| `quality.autoRefresh.enabled` | No | `boolean` | `true` | Master switch for the auto-refresh path. When false, every baseline refresh is a deliberate operator action. |
 | `quality.ratchets` | No | `object` | — | CI's standalone ratchets as the handoff preflight runs them. |
 | `quality.ratchets.coveredByLint` | No | `array<enum>` | `[]` | Standalone ratchets the handoff preflight skips once the same pass's whole-tree `lint` check exited 0. Each listed ratchet MUST be run, with the same arguments and over the whole repository, by the command `project.commands.lint` resolves to; mandrel cannot inspect that command, so this is the consumer's declaration. A lint that is absent, disabled, failing or narrowed to changed files covers nothing, and CI stays the backstop. Default `[]` runs every ratchet whose baseline is committed. |
 | `quality.ratchets.coveredByCi` | No | `array<enum>` | `[]` | Standalone ratchets the handoff preflight never runs because a required CI job already does. Unlike `coveredByLint` the skip does not depend on this pass's lint, and each skip is reported as covered by CI, never as passed. Mandrel cannot see what a CI job executes, so this is the consumer's declaration. A key in both lists is skipped as CI-covered. Default `[]` runs every ratchet whose baseline is committed. |
@@ -422,7 +420,22 @@ A config still carrying the retired key is a hard validation failure; the
   check: `check-baselines` reports one rollup per component that matches a
   row and holds it to `floors.<component>` (else `floors["*"]`), so a
   component below its floor breaches even when the whole-repo `*` rollup
-  passes. The `bundle-size` gate has **no** `refreshTag`: its baseline is
+  passes.
+- **`bundle-size` ceilings.** For this gate a floor is a **maximum**, in KB, on
+  the axes `totalKb` (raw) and `gzippedKb`. The component globs match the
+  bundle's `name`, so one component per bundle caps each one:
+
+  ```json
+  "bundle-size": {
+    "enabled": true,
+    "bundles": [{ "name": "app", "path": "dist/app.js" }],
+    "components": { "app": ["app"] },
+    "floors": { "app": { "totalKb": 200, "gzippedKb": 60 } }
+  }
+  ```
+
+  The gate reads the sizes from its committed baseline, so refresh that after a
+  build. The gate has **no** `refreshTag`: the baseline is
   generated by `node .agents/scripts/update-bundle-size-baseline.js` (always a
   full refresh, never a build), and an intentional growth is acknowledged with
   the one-shot `BUNDLE_SIZE_REFRESH=1` env var, not a config knob

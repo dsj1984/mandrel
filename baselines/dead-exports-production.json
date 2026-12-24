@@ -96,14 +96,6 @@
       "symbol": "parseAuditReport"
     },
     {
-      "file": ".agents/scripts/lib/baseline-loader.js",
-      "symbol": "cacheKeyFor"
-    },
-    {
-      "file": ".agents/scripts/lib/baseline-loader.js",
-      "symbol": "clearBaselineCache"
-    },
-    {
       "file": ".agents/scripts/lib/baseline-schema-registry.js",
       "symbol": "BASELINE_ENVELOPE_FILE"
     },
@@ -686,18 +678,6 @@
     {
       "file": ".agents/scripts/lib/full-suite-queue.js",
       "symbol": "readLockHolder"
-    },
-    {
-      "file": ".agents/scripts/lib/gates/baseline-store.js",
-      "symbol": "BaselineNotFoundError"
-    },
-    {
-      "file": ".agents/scripts/lib/gates/baseline-store.js",
-      "symbol": "BaselineWriteError"
-    },
-    {
-      "file": ".agents/scripts/lib/gates/baseline-store.js",
-      "symbol": "writeBaseline"
     },
     {
       "file": ".agents/scripts/lib/gh-exec.js",

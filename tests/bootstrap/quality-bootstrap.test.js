@@ -9,7 +9,6 @@ import {
   applyQualityBootstrap,
   DOWNSTREAM_PRE_COMMIT,
   PRE_COMMIT_MARKER,
-  QUALITY_NPM_SCRIPTS,
 } from '../../.agents/scripts/lib/bootstrap/quality-bootstrap.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 // `mandrel sync` is the consumer-side install site for the driver's per-clone
@@ -18,7 +17,6 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { runSync } from '../../lib/cli/sync.js';
 
 let tmpRoot;
-let frameworkRoot;
 
 function writeJson(p, obj) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -31,17 +29,6 @@ function readJson(p) {
 
 beforeEach(() => {
   tmpRoot = makeTempDir('quality-bootstrap-');
-  // Stand up a minimal "framework" tree so the helper has a copy source.
-  // Real-world callers pass the path to their materialized `.agents/` checkout.
-  frameworkRoot = path.join(tmpRoot, '_framework');
-  const helperSource = path.join(
-    frameworkRoot,
-    'workflows',
-    'helpers',
-    'code-quality-guardrails.md',
-  );
-  fs.mkdirSync(path.dirname(helperSource), { recursive: true });
-  fs.writeFileSync(helperSource, '# Code Quality Guardrails — fixture\n');
 });
 
 afterEach(() => {
@@ -55,7 +42,6 @@ const noGit = () => ({ status: 1, stdout: '', stderr: '' });
 function bootstrap(projectRoot, extra = {}) {
   return applyQualityBootstrap({
     projectRoot,
-    frameworkRoot,
     spawnImpl: noGit,
     ...extra,
   });
@@ -87,66 +73,38 @@ function makeProject(overrides = {}) {
 }
 
 describe('quality-bootstrap — fresh tmp project', () => {
-  it('installs helper/hook/scripts but skips default-equal config seeds (Story #2281)', () => {
+  it('installs the hook, the preview script and the merge driver, and nothing else', () => {
     const projectRoot = makeProject();
+    const agentrc = path.join(projectRoot, '.agentrc.json');
+    const configBefore = fs.readFileSync(agentrc, 'utf8');
 
-    // First run: helper / hook / scripts mutate. The config step is a
-    // no-change because every key the seed would write equals the
-    // framework default — the runtime layers those at read time.
-    const first = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    assert.equal(first.helper.action, 'copied');
+    const first = bootstrap(projectRoot);
     assert.equal(first.hook.action, 'created');
     assert.equal(first.scripts.action, 'updated');
-    assert.equal(first.config.action, 'no-change');
-    // Every quality leaf is reported under skippedKeys so callers can
-    // surface why the seed was a no-op.
-    const skipped = first.config.skippedKeys ?? [];
-    assert.ok(skipped.some((k) => k.endsWith('autoRefresh.enabled')));
-    // Story #5382 fixed the codingGuardrails block as a constant, so the
-    // seed must never write it — it would be a validation error.
+    assert.equal(first.mergeDriver.attributes, 'created');
+
     assert.equal(
-      skipped.some((k) => k.includes('codingGuardrails')),
-      false,
+      fs.readFileSync(path.join(projectRoot, '.husky', 'pre-commit'), 'utf8'),
+      DOWNSTREAM_PRE_COMMIT,
     );
+    assert.ok(DOWNSTREAM_PRE_COMMIT.includes(PRE_COMMIT_MARKER));
+    assert.deepEqual(readJson(path.join(projectRoot, 'package.json')).scripts, {
+      test: 'echo ok',
+      'quality:preview':
+        'node .agents/scripts/quality-preview.js --changed-since HEAD',
+    });
+    assert.deepEqual(fs.readdirSync(projectRoot).sort(), [
+      '.agentrc.json',
+      '.gitattributes',
+      '.husky',
+      'package.json',
+    ]);
+    assert.equal(fs.readFileSync(agentrc, 'utf8'), configBefore);
 
-    assert.ok(
-      fs.existsSync(
-        path.join(
-          projectRoot,
-          '.agents',
-          'workflows',
-          'helpers',
-          'code-quality-guardrails.md',
-        ),
-      ),
-    );
-
-    const hookBody = fs.readFileSync(
-      path.join(projectRoot, '.husky', 'pre-commit'),
-      'utf8',
-    );
-    assert.ok(hookBody.includes(PRE_COMMIT_MARKER));
-    assert.equal(hookBody, DOWNSTREAM_PRE_COMMIT);
-
-    const pkg = readJson(path.join(projectRoot, 'package.json'));
-    for (const [name, cmd] of Object.entries(QUALITY_NPM_SCRIPTS)) {
-      assert.equal(pkg.scripts[name], cmd);
-    }
-    assert.equal(pkg.scripts.test, 'echo ok');
-
-    const cfg = readJson(path.join(projectRoot, '.agentrc.json'));
-    assert.ok(
-      cfg.delivery === undefined ||
-        cfg.delivery.quality === undefined ||
-        Object.keys(cfg.delivery.quality).length === 0,
-      'default-equal seeds must not materialise as on-disk keys',
-    );
-
-    const second = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    assert.equal(second.helper.action, 'already-present');
+    const second = bootstrap(projectRoot);
     assert.equal(second.hook.action, 'already-present');
     assert.equal(second.scripts.action, 'no-change');
-    assert.equal(second.config.action, 'no-change');
+    assert.equal(second.mergeDriver.action, 'already-present');
   });
 });
 
@@ -163,82 +121,36 @@ describe('quality-bootstrap — preserves operator overrides', () => {
     assert.match(result.notice, /Custom \.husky\/pre-commit detected/);
     assert.equal(fs.readFileSync(hookPath, 'utf8'), customBody);
     assert.ok(result.snippet.includes(PRE_COMMIT_MARKER));
+
+    // The marker is the detection key once the operator merges it by hand.
+    fs.writeFileSync(hookPath, `${customBody}${PRE_COMMIT_MARKER}\n`);
+    assert.equal(bootstrap(projectRoot).hook.action, 'already-present');
   });
 
-  it('preserves existing npm script values and only fills missing keys', () => {
+  it('preserves an existing npm script value', () => {
+    const scripts = {
+      'quality:preview': 'node my-custom-preview.js',
+      test: 'echo ok',
+    };
     const projectRoot = makeProject({
-      packageJson: {
-        name: 'tmp-project',
-        version: '0.0.0',
-        type: 'module',
-        scripts: {
-          'quality:preview': 'node my-custom-preview.js',
-          test: 'echo ok',
-        },
-      },
+      packageJson: { name: 'tmp-project', version: '0.0.0', scripts },
     });
 
     const result = bootstrap(projectRoot).scripts;
-    assert.equal(result.action, 'updated');
-    assert.equal(result.scripts['quality:preview'], 'already-present');
-    assert.equal(result.scripts['quality:watch'], 'added');
-
-    const pkg = readJson(path.join(projectRoot, 'package.json'));
-    assert.equal(pkg.scripts['quality:preview'], 'node my-custom-preview.js');
-    assert.equal(
-      pkg.scripts['quality:watch'],
-      QUALITY_NPM_SCRIPTS['quality:watch'],
-    );
-  });
-
-  it('preserves operator overrides and does NOT seed default-equal siblings (Story #2281)', () => {
-    const projectRoot = makeProject({
-      agentrc: {
-        project: { baseBranch: 'main' },
-        delivery: {
-          quality: {
-            autoRefresh: { enabled: false },
-          },
-        },
-      },
-    });
-
-    const result = bootstrap(projectRoot).config;
     assert.equal(result.action, 'no-change');
-    const cfg = readJson(path.join(projectRoot, '.agentrc.json'));
-    assert.equal(cfg.delivery.quality.autoRefresh.enabled, false);
-    assert.equal(cfg.delivery.quality.codingGuardrails, undefined);
-    assert.ok(
-      !result.skippedKeys.some((k) => k.endsWith('autoRefresh.enabled')),
-      'an operator-set autoRefresh.enabled is preserved, not reported as a default seed',
+    assert.deepEqual(result.scripts, { 'quality:preview': 'already-present' });
+    assert.deepEqual(
+      readJson(path.join(projectRoot, 'package.json')).scripts,
+      scripts,
     );
-    // addedKeys stays empty: the one seedable key is already set.
-    assert.deepEqual(result.addedKeys, []);
   });
 });
 
 describe('quality-bootstrap — degraded environments', () => {
-  it('reports missing-source when the helper file is absent', () => {
-    const projectRoot = makeProject();
-    const emptyFramework = path.join(tmpRoot, '_empty-framework');
-    fs.mkdirSync(emptyFramework, { recursive: true });
-    const result = bootstrap(projectRoot, {
-      frameworkRoot: emptyFramework,
-    }).helper;
-    assert.equal(result.action, 'missing-source');
-  });
-
   it('reports missing-package-json when package.json is absent', () => {
     const projectRoot = makeProject({ packageJson: false });
     const result = bootstrap(projectRoot).scripts;
     assert.equal(result.action, 'missing-package-json');
-  });
-
-  it('reports missing-config when .agentrc.json is absent', () => {
-    const projectRoot = makeProject({ agentrc: false });
-    const result = bootstrap(projectRoot).config;
-    assert.equal(result.action, 'missing-config');
-    assert.deepEqual(result.addedKeys, []);
   });
 });
 
@@ -334,17 +246,6 @@ describe('quality-bootstrap — baselines merge driver (AC-6)', () => {
     const projectRoot = makeProject();
     const result = ensureBaselineMergeDriver({ projectRoot, spawnImpl: noGit });
     assert.equal(result.config, 'not-a-repo');
-  });
-
-  it('is wired into applyQualityBootstrap', () => {
-    const projectRoot = makeProject();
-    const result = applyQualityBootstrap({
-      projectRoot,
-      frameworkRoot,
-      spawnImpl: noGit,
-    });
-    assert.ok(result.mergeDriver, 'the merge-driver step reports an outcome');
-    assert.equal(result.mergeDriver.attributes, 'created');
   });
 });
 

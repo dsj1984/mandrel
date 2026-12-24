@@ -103,15 +103,11 @@ function qualityGateEntries() {
       'configure',
       'Install the quality:preview pre-commit hook that blocks CRAP drift at commit time.',
     ),
+    e(rel('package.json'), 'merge', 'Add the quality:preview npm script.'),
     e(
-      rel('package.json'),
+      rel('.gitattributes'),
       'merge',
-      'Add the quality:preview and quality:watch npm scripts.',
-    ),
-    e(
-      rel('.agentrc.json'),
-      'merge',
-      'Seed delivery.quality coding-guardrails and auto-refresh defaults.',
+      'Route baselines/*.json through the baseline merge driver.',
     ),
   ];
 }

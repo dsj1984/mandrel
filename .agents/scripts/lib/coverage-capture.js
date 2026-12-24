@@ -292,7 +292,7 @@ function definedOnly(fields) {
  *   cwd: string,
  *   coveragePath: string,
  *   digest: string,
- *   scope?: 'full' | 'incremental' | 'affected',
+ *   scope?: 'full' | 'affected',
  *   files?: string[],
  *   ref?: string,
  *   commit?: string | null,
@@ -330,12 +330,12 @@ export function writeCaptureStamp({
   }
 }
 
-/** Stamp scopes narrower than `full`; each satisfies only its own probe. */
-const PARTIAL_STAMP_SCOPES = new Set(['incremental', 'affected']);
-
 /**
+ * Only an `affected` stamp is partial. Any other scope reads as full: older
+ * versions wrote `incremental` for a run of the whole suite.
+ *
  * @param {{digest?: unknown, scope?: unknown} | null} stamp
- * @param {'full' | 'incremental' | 'affected'} requireScope
+ * @param {'full' | 'affected'} requireScope
  * @returns {{ digest: string, treeDigest: string | null } | { scopeMismatch: true } | null} `null`
  *   means no usable stamp: nothing vouches for the artifact.
  */
@@ -343,7 +343,7 @@ function readStampForScope(stamp, requireScope) {
   if (typeof stamp?.digest !== 'string' || stamp.digest.length === 0) {
     return null;
   }
-  if (PARTIAL_STAMP_SCOPES.has(stamp.scope) && stamp.scope !== requireScope) {
+  if (stamp.scope === 'affected' && requireScope !== 'affected') {
     return { scopeMismatch: true };
   }
   return {
@@ -379,15 +379,15 @@ function stampMatchesTree({ resolved, ...rest }) {
  * writes one; artifact mtime says when a run wrote it, never that the run
  * passed, so a red run's artifact must not read as fresh. Without a verdict,
  * `no-sources` (empty source set — "found nothing" is not "nothing changed")
- * outranks `unstamped`. A partial (incremental / affected) stamp satisfies
- * only a probe of its own scope; a stamp with no `scope` is full-scope.
+ * outranks `unstamped`. An affected stamp satisfies only an affected probe;
+ * every other stamp is full-scope and satisfies both.
  * Fresh needs both digests; a stamp without a tree digest is `stale`.
  *
  * @param {{
  *   coveragePath: string,
  *   targetDirs: string[],
  *   cwd: string,
- *   requireScope?: 'full' | 'incremental' | 'affected',
+ *   requireScope?: 'full' | 'affected',
  *   statSync?: typeof fs.statSync,
  *   readdirSync?: typeof fs.readdirSync,
  *   existsSync?: typeof fs.existsSync,
@@ -587,7 +587,7 @@ export function requireCaptureArtifact(
  *   cwd: string,
  *   targetDirs: string[],
  *   coveragePath: string,
- *   scope?: 'full' | 'incremental' | 'affected',
+ *   scope?: 'full' | 'affected',
  *   files?: string[],
  *   ref?: string,
  *   commit?: string | null,
@@ -646,7 +646,7 @@ export function stampCapturedTree({
  * The changed-file set as `{ changed }`; `null` (warned) when the ref cannot
  * be resolved, so the caller falls back instead of relaxing the gate.
  *
- * @param {{ getChangedFilesImpl: Function, ref: string, cwd: string, logger: { warn: Function }, label?: string, fallback: string }} opts
+ * @param {{ getChangedFilesImpl: Function, ref: string, cwd: string, logger: { warn: Function }, fallback: string }} opts
  * @returns {{ changed: string[] } | null}
  */
 export function resolveChangedSet({
@@ -654,23 +654,22 @@ export function resolveChangedSet({
   ref,
   cwd,
   logger,
-  label = '',
   fallback,
 }) {
   try {
     return { changed: getChangedFilesImpl({ ref, cwd }) };
   } catch (err) {
     logger.warn(
-      `[coverage-capture] ⚠ ${label}${err?.message ?? err} — falling back to ${fallback}.`,
+      `[coverage-capture] ⚠ ${err?.message ?? err} — falling back to ${fallback}.`,
     );
     return null;
   }
 }
 
 /**
- * Runs the capture over the pre-spawn `tree` snapshot, then stamps it with
- * `stampFields`. `probe` re-runs after queueing behind another suite, which
- * may have stamped this tree.
+ * Runs the full capture over the pre-spawn `tree` snapshot, then stamps it.
+ * `probe` re-runs after queueing behind another suite, which may have stamped
+ * this tree.
  *
  * @returns {Promise<number>} process exit code
  */
@@ -684,7 +683,6 @@ export async function captureAndStamp({
   computeContentDigestImpl,
   writeCaptureStampImpl,
   logger,
-  stampFields = {},
 }) {
   const code = await runCaptureImpl({
     cwd,
@@ -699,7 +697,6 @@ export async function captureAndStamp({
     cwd,
     targetDirs: crap.targetDirs,
     coveragePath: crap.coveragePath,
-    ...stampFields,
     computeContentDigestImpl,
     writeCaptureStampImpl,
     logger,

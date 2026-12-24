@@ -82,7 +82,7 @@ export async function runCrapPreview({
   const crap = getQuality(config).crap;
   const skipped = crapPreviewSkip({ crap, baselinePath, scope, diffRef });
   if (skipped) return skipped;
-  const baseline = loadCrapBaseline({ baselinePath, epicRef: null });
+  const baseline = loadCrapBaseline({ baselinePath });
   if (!baseline) {
     return { exitCode: 0, envelope: emptyCrapEnvelope({ scope, diffRef }) };
   }

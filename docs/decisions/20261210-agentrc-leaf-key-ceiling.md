@@ -96,6 +96,8 @@ filled with rows that differed only by key.
 - Removed `delivery.quality.gates.maintainability` and its nine leaf keys
   (Story #6451, 172): the gate is retired
   ([`20261224-maintainability-gate-retired`](20261224-maintainability-gate-retired.md)).
+- Removed `delivery.quality.autoRefresh.enabled` (Story #6452, 171): it had no
+  reader, so it switched nothing.
 
 ### Consequences
 

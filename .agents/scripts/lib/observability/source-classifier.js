@@ -20,7 +20,6 @@ const FRAMEWORK_PREFIXES = Object.freeze([
  */
 const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'agents-bootstrap-github.js',
-  'apply-quality-bootstrap.js',
   'audit-baselines.js',
   'audit-exceptions.js',
   'audit-labels-bootstrap.js',
@@ -75,7 +74,6 @@ const FRAMEWORK_SCRIPT_BASENAMES = Object.freeze([
   'pr-watch-with-update.js',
   'prune-plan-run-labels.js',
   'quality-preview.js',
-  'quality-watch.js',
   'resolve-doc-tiers.js',
   'resolve-stories.js',
   'resync-status-column.js',

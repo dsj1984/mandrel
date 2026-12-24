@@ -1,220 +1,91 @@
 /**
- * Drives the `/mandrel-update` Step 3.5 install procedure against three
- * tmp-project fixtures:
- *
- *   1. **Fresh-upgrade path.** Idempotence is
- *      part of the workflow contract, not a coincidence.
- *
- *   2. **Custom-hook-skip path.** A project that already maintains its own
- *      `.husky/pre-commit` is left untouched and the workflow surfaces a
- *      notice with the snippet the operator must merge in by hand. Silent
- *      overwrite is the failure mode this test guards against.
- *
- *   3. **Legacy `baselines/epic/` prune path.** The main-tracked
- *      baselines at the root are NOT touched — that's the contract
- *      regression guard.
+ * What an upgrade may write into a project that declined the local quality
+ * gates: nothing of theirs. `mandrel sync`, with the migrations it applies, is
+ * the part of `/mandrel-update` that writes files; the rest is the workflow's
+ * own steps, read here from its text.
  */
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
-import {
-  applyQualityBootstrap,
-  PRE_COMMIT_MARKER,
-  QUALITY_NPM_SCRIPTS,
-} from '../../.agents/scripts/lib/bootstrap/quality-bootstrap.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+import { runSync } from '../../lib/cli/sync.js';
+import { applyPending } from '../../lib/migrations/pending.js';
 
-let tmpRoot;
-let frameworkRoot;
+const REPO_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
 
-function writeJson(p, obj) {
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, `${JSON.stringify(obj, null, 2)}\n`, 'utf8');
-}
-
-function readJson(p) {
-  return JSON.parse(fs.readFileSync(p, 'utf8'));
-}
+let projectRoot;
 
 beforeEach(() => {
-  tmpRoot = makeTempDir('mandrel-update-mig-');
-  frameworkRoot = path.join(tmpRoot, '_framework');
-  const helperSrc = path.join(
-    frameworkRoot,
-    'workflows',
-    'helpers',
-    'code-quality-guardrails.md',
-  );
-  fs.mkdirSync(path.dirname(helperSrc), { recursive: true });
-  fs.writeFileSync(helperSrc, '# Code Quality Guardrails — fixture\n');
+  projectRoot = makeTempDir('mandrel-update-mig-');
 });
 
 afterEach(() => {
-  fs.rmSync(tmpRoot, { recursive: true, force: true });
+  fs.rmSync(projectRoot, { recursive: true, force: true });
 });
 
-describe('mandrel-update — fresh-upgrade path', () => {
-  it('installs all four artefacts and is idempotent on re-run', () => {
-    const projectRoot = path.join(tmpRoot, 'project');
-    fs.mkdirSync(projectRoot, { recursive: true });
-    writeJson(path.join(projectRoot, 'package.json'), {
-      name: 'legacy-project',
-      version: '1.2.3',
-      scripts: { lint: 'eslint .' },
-    });
-    writeJson(path.join(projectRoot, '.agentrc.json'), {
-      agentSettings: { baseBranch: 'main' },
-    });
+function write(rel, content) {
+  const abs = path.join(projectRoot, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content);
+}
 
-    const first = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    assert.equal(first.helper.action, 'copied');
-    assert.equal(first.hook.action, 'created');
-    assert.equal(first.scripts.action, 'updated');
-    // Default-equal config seeds are skipped to avoid
-    // contradicting sync-agentrc's [REDUNDANT] advisories on next run.
-    assert.equal(first.config.action, 'no-change');
-
-    const pkg = readJson(path.join(projectRoot, 'package.json'));
-    assert.equal(pkg.scripts.lint, 'eslint .');
-    assert.equal(
-      pkg.scripts['quality:preview'],
-      QUALITY_NPM_SCRIPTS['quality:preview'],
+describe('an upgrade of a project that declined the quality gates', () => {
+  it('adds no git hook, no npm script and no .gitattributes', () => {
+    const pkg = JSON.stringify({ name: 'x', scripts: { test: 'vitest' } });
+    write('package.json', pkg);
+    write('.agentrc.json', '{}');
+    write('.agents/.mandrel-version', '2.148.0\n');
+    write(
+      'node_modules/mandrel/package.json',
+      JSON.stringify({ name: 'mandrel', version: '2.200.0' }),
     );
+    write('node_modules/mandrel/.agents/instructions.md', '# instructions\n');
 
-    const cfg = readJson(path.join(projectRoot, '.agentrc.json'));
-    assert.ok(
-      cfg.delivery === undefined ||
-        cfg.delivery.quality === undefined ||
-        Object.keys(cfg.delivery.quality).length === 0,
-      'default-equal seeds must not materialise as on-disk keys',
-    );
-
-    const second = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    assert.equal(second.helper.action, 'already-present');
-    assert.equal(second.hook.action, 'already-present');
-    assert.equal(second.scripts.action, 'no-change');
-    assert.equal(second.config.action, 'no-change');
-  });
-});
-
-describe('mandrel-update — custom-hook-skip path', () => {
-  it('preserves a custom .husky/pre-commit and surfaces a notice', () => {
-    const projectRoot = path.join(tmpRoot, 'project');
-    fs.mkdirSync(projectRoot, { recursive: true });
-    writeJson(path.join(projectRoot, 'package.json'), {
-      name: 'project-with-custom-hook',
-      version: '0.0.0',
-    });
-    writeJson(path.join(projectRoot, '.agentrc.json'), {
-      agentSettings: { baseBranch: 'main' },
-    });
-
-    const hookPath = path.join(projectRoot, '.husky', 'pre-commit');
-    fs.mkdirSync(path.dirname(hookPath), { recursive: true });
-    const customBody =
-      '#!/usr/bin/env sh\n# Operator-authored: run our internal sec-scan.\nnpm run secscan\n';
-    fs.writeFileSync(hookPath, customBody);
-
-    const result = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    assert.equal(result.hook.action, 'custom-hook-skip');
-    assert.match(result.hook.notice, /Custom \.husky\/pre-commit detected/);
-    assert.equal(fs.readFileSync(hookPath, 'utf8'), customBody);
-    assert.ok(result.hook.snippet.includes(PRE_COMMIT_MARKER));
-
-    assert.equal(result.helper.action, 'copied');
-    assert.equal(result.scripts.action, 'updated');
-    assert.equal(result.config.action, 'no-change');
-
-    // Re-run after the operator merges in the snippet manually
-    // produces `already-present` (the marker is the detection key).
-    fs.writeFileSync(hookPath, `${customBody}\n${PRE_COMMIT_MARKER}\n`);
-    const second = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    assert.equal(second.hook.action, 'already-present');
-  });
-});
-
-describe('mandrel-update — legacy baselines/epic prune (Story #5007)', () => {
-  // A stub spawnSync that records the prune's `git rm` without mutating
-  // anything; every other git call (the merge-driver step) reports
-  // not-a-repo, so only the prune's invocations are recorded.
-  function makeGitStub() {
-    const calls = [];
-    const spawnImpl = (cmd, args) => {
-      if (args[0] !== 'rm') return { status: 1, stdout: '', stderr: '' };
-      calls.push({ cmd, args });
-      return { status: 0, stdout: '', stderr: '' };
-    };
-    return { spawnImpl, calls };
-  }
-
-  /** The prune step's outcome, driven through the public entry point. */
-  function prune(projectRoot, spawnImpl) {
-    return applyQualityBootstrap({ projectRoot, frameworkRoot, spawnImpl })
-      .legacyBaselines;
-  }
-
-  function setupProject() {
-    const projectRoot = path.join(tmpRoot, 'project');
-    fs.mkdirSync(path.join(projectRoot, 'baselines'), { recursive: true });
-    return projectRoot;
-  }
-
-  it('reports absent when no committed baselines/epic tree exists', () => {
-    const projectRoot = setupProject();
-    const git = makeGitStub();
-    const result = prune(projectRoot, git.spawnImpl);
-    assert.equal(result.action, 'absent');
-    assert.equal(git.calls.length, 0, 'no git spawn on the common path');
-  });
-
-  it('stages the git rm and clears the on-disk tree, then reports absent on re-run', () => {
-    const projectRoot = setupProject();
-    const epicDir = path.join(projectRoot, 'baselines', 'epic', '1386');
-    fs.mkdirSync(epicDir, { recursive: true });
-    writeJson(path.join(epicDir, 'maintainability.json'), { legacy: true });
-
-    const git = makeGitStub();
-    const result = prune(projectRoot, git.spawnImpl);
-
-    assert.equal(result.action, 'pruned');
-    assert.equal(result.gitStatus, 0);
-    assert.deepEqual(git.calls, [
-      {
-        cmd: 'git',
-        args: [
-          'rm',
-          '-r',
-          '--quiet',
-          '--ignore-unmatch',
-          '--',
-          'baselines/epic',
-        ],
+    let exitCode = null;
+    runSync({
+      migrate: applyPending,
+      cwd: () => projectRoot,
+      write: () => {},
+      writeErr: () => {},
+      exit: (code) => {
+        exitCode = code;
       },
-    ]);
-    assert.ok(!fs.existsSync(path.join(projectRoot, 'baselines', 'epic')));
-
-    const second = makeGitStub();
-    assert.equal(prune(projectRoot, second.spawnImpl).action, 'absent');
-    assert.equal(second.calls.length, 0);
-  });
-
-  it('never touches the main-tracked root baselines', () => {
-    const projectRoot = setupProject();
-    const canonical = path.join(
-      projectRoot,
-      'baselines',
-      'maintainability.json',
-    );
-    writeJson(canonical, { canonical: true });
-    fs.mkdirSync(path.join(projectRoot, 'baselines', 'epic', '42'), {
-      recursive: true,
     });
 
-    prune(projectRoot, makeGitStub().spawnImpl);
+    assert.equal(exitCode, null);
+    assert.deepEqual(fs.readdirSync(projectRoot).sort(), [
+      '.agentrc.json',
+      '.agents',
+      'node_modules',
+      'package.json',
+    ]);
+    assert.equal(
+      fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'),
+      pkg,
+    );
+  });
 
-    assert.equal(readJson(canonical).canonical, true);
+  it('has no quality step in the workflow', () => {
+    const workflow = fs.readFileSync(
+      path.join(REPO_ROOT, '.agents/workflows/mandrel-update.md'),
+      'utf8',
+    );
+    const steps = workflow.match(/^## Step .+$/gm);
+    assert.ok(steps.length > 4, 'the steps are still headings');
+    assert.deepEqual(
+      steps.filter((step) => /quality/i.test(step)),
+      [],
+    );
+    assert.doesNotMatch(
+      workflow,
+      /quality-bootstrap|--with-quality|quality:preview|\.husky|\.gitattributes/,
+    );
   });
 });

@@ -96,8 +96,8 @@ The bootstrap pipeline, in order:
 3. **Project-side mutations.** Seeds `.agentrc.json` from
    [`starter-agentrc.json`](starter-agentrc.json), merges the framework's
    runtime dependencies into `package.json`, runs the install, wires the
-   system prompt (see below), gitignores derived artefacts, and runs the
-   quality-gates installer. The flat `.claude/commands/` tree is generated
+   system prompt (see below), gitignores derived artefacts, and, only with
+   `--with-quality`, installs the local quality gates. The flat `.claude/commands/` tree is generated
    at install time (via `prepare`) and on every `mandrel sync`/`update` —
    see [`mandrel sync-commands`](#mandrel-sync-commands) below.
 4. **GitHub-side mutations.** Creates the label taxonomy, branch protection,
@@ -380,8 +380,8 @@ a single vendored manifest that ships inside the bundle:
   `typhonjs-ast-walker`, and `babel-runtime`, which those packages require
   without declaring); its `optionalDependencies` block lists packages
   used behind graceful-degradation paths (`typescript` for TS-source
-  scoring in the complexity engine, `chokidar` for `quality:watch`,
-  `@commitlint/load` for commit-subject sizing).
+  scoring in the complexity engine, `@commitlint/load` for commit-subject
+  sizing).
 
 **How a consumer satisfies them:** `bootstrap` (above) merges the required
 set into your `package.json` `dependencies` and runs your package manager's

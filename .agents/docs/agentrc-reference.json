@@ -208,9 +208,6 @@
           "ignoreGlobs": []
         }
       },
-      "autoRefresh": {
-        "enabled": true
-      },
       "ratchets": {
         "coveredByLint": [],
         "coveredByCi": []

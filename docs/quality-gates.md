@@ -1070,7 +1070,8 @@ no ledger to merge.)
 Registration has two halves:
 
 ```bash
-# 1. tracked, installed by `node .agents/scripts/apply-quality-bootstrap.js`
+# 1. tracked, written by the opt-in install (`bootstrap.js --with-quality`) or
+#    by hand with `node .agents/scripts/merge-baseline.js --install`
 #    → .gitattributes:  baselines/*.json merge=mandrel-baseline
 # 2. per clone — git will not run a command chosen by whoever wrote the repo
 git config merge.mandrel-baseline.driver "node .agents/scripts/merge-baseline.js %O %A %B %P"
@@ -1080,7 +1081,7 @@ Only the first ships with the repository, and a clone missing the second
 degrades **silently** back to the text merge. `mandrel doctor`'s
 `merge-driver` check is the guard: it prints the exact `git config` line
 above, and passes as skipped when `.gitattributes` does not declare the
-driver at all.
+driver at all. An upgrade never adds the attribute to a project that lacks it.
 
 ### Per-kind shapes
 

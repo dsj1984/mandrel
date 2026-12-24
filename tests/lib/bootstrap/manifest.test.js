@@ -41,7 +41,7 @@ describe('bootstrap manifest — buildMutationManifest', () => {
     );
     assert.deepEqual(
       quality.map((e) => e.target),
-      ['.husky/pre-commit', 'package.json', '.agentrc.json'],
+      ['.husky/pre-commit', 'package.json', '.gitattributes'],
     );
     const github = entries.filter(
       (e) => e.phaseGroup === PHASE_GROUPS.GITHUB_ADMIN,

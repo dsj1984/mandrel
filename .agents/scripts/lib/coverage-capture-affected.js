@@ -18,7 +18,6 @@ import {
   readHeadCommit,
   snapshotCapturedTree,
 } from './coverage-capture-delta.js';
-import { tryIncrementalCapture } from './coverage-capture-incremental.js';
 
 const AFFECTED_CAPTURE_SCRIPT = COVERAGE_CAPTURE_DEFAULTS.affectedCaptureScript;
 const COVERAGE_BASE_REF_ENV = 'MANDREL_COVERAGE_BASE_REF';
@@ -39,8 +38,7 @@ function shouldCaptureAffected({
 }
 
 /**
- * Affected capture when it applies, else incremental mode; `null` means
- * neither applies and the caller runs full scope.
+ * Affected capture when it applies; `null` means the caller runs full scope.
  *
  * @returns {Promise<number | null>}
  */
@@ -55,9 +53,7 @@ export async function tryScopedCapture({
     hasNpmScriptImpl,
     logger: opts.logger,
   });
-  return applies
-    ? await runAffectedCapture(opts)
-    : await tryIncrementalCapture(opts);
+  return applies ? await runAffectedCapture(opts) : null;
 }
 
 /**
@@ -280,7 +276,7 @@ function resolveRunBase({
 }
 
 /**
- * Honours `skipWhenUnchanged` as incremental mode does. Nothing prior is
+ * Honours `skipWhenUnchanged` as the full-scope path does. Nothing prior is
  * merged with an unreadable change set (a stale row for a changed file must
  * never read as fresh) or with no stamp on disk (an unstamped artifact may
  * be a red run's, and its rows must not ride into a green one).

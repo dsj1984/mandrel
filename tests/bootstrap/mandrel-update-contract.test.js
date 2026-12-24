@@ -1,21 +1,6 @@
 /**
- * mandrel-update-contract
- *
- * The `/mandrel-update` workflow runs two `.agentrc.json` reconcilers back
- * to back:
- *
- *   - Helper A — `sync-agentrc` emits `[REDUNDANT]` advisories for
- *     project leaves that deep-equal the framework default.
- *   - Helper B — `quality-bootstrap`'s config-defaults seed
- *     seeds `delivery.quality.{codingGuardrails,autoRefresh}` keys.
- *
- * This test exercises both helpers in sequence against a fixture
- * project and asserts the two invariants that keep them coherent:
- *
- *   1. Every `[REDUNDANT]` advisory Helper A emits would, if followed,
- *      leave the config valid against the framework schema.
- *   2. No key Helper B writes appears in Helper A's subsequent
- *      `[REDUNDANT]` advisory list.
+ * The `[REDUNDANT]` advisories `/mandrel-update` shows from `sync-agentrc`:
+ * following every one of them leaves the config valid against the schema.
  */
 
 import assert from 'node:assert/strict';
@@ -23,7 +8,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
-import { applyQualityBootstrap } from '../../.agents/scripts/lib/bootstrap/quality-bootstrap.js';
 import {
   collectRedundantAdvisories,
   syncAgentrc,
@@ -32,7 +16,6 @@ import { getAgentrcValidator } from '../../.agents/scripts/lib/config-schema.js'
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 let tmpRoot;
-let frameworkRoot;
 
 function writeJson(p, obj) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -45,7 +28,7 @@ function readJson(p) {
 
 /**
  * Delete a dotted path from a plain object. Used to materialise the
- * "follow Helper A's advice" hypothetical so we can re-validate.
+ * "follow the advice" hypothetical so we can re-validate.
  */
 function deletePath(obj, dotted) {
   const parts = dotted.split('.');
@@ -83,22 +66,13 @@ function makeFixtureProject() {
 
 beforeEach(() => {
   tmpRoot = makeTempDir('mandrel-update-contract-');
-  frameworkRoot = path.join(tmpRoot, '_framework');
-  const helperSrc = path.join(
-    frameworkRoot,
-    'workflows',
-    'helpers',
-    'code-quality-guardrails.md',
-  );
-  fs.mkdirSync(path.dirname(helperSrc), { recursive: true });
-  fs.writeFileSync(helperSrc, '# Code Quality Guardrails — fixture\n');
 });
 
 afterEach(() => {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 });
 
-describe('mandrel-update contract — Helper A advisories are schema-safe', () => {
+describe('mandrel-update contract — advisories are schema-safe', () => {
   it('following every [REDUNDANT] advisory leaves the config schema-valid', () => {
     const projectRoot = makeFixtureProject();
     const result = syncAgentrc({ projectRoot });
@@ -141,51 +115,6 @@ describe('mandrel-update contract — Helper A advisories are schema-safe', () =
         `schema-required key ${required} must never be advised for deletion`,
       );
     }
-  });
-});
-
-describe('mandrel-update contract — Helper B does not seed Helper A redundancy', () => {
-  it('no key Helper B writes appears in Helper A’s [REDUNDANT] list on next run', () => {
-    const projectRoot = makeFixtureProject();
-
-    // Run the full quality-bootstrap (Helper B). Whatever it writes is
-    // the seed surface Helper A inspects on the next /mandrel-update.
-    const bootstrap = applyQualityBootstrap({ projectRoot, frameworkRoot });
-    const writtenKeys = bootstrap.config.addedKeys ?? [];
-
-    const sync = syncAgentrc({ projectRoot });
-    const redundantPaths = new Set(
-      sync.changes.filter((c) => c.op === 'REDUNDANT').map((c) => c.path),
-    );
-
-    for (const key of writtenKeys) {
-      assert.ok(
-        !redundantPaths.has(key),
-        `Helper B wrote ${key} but Helper A would advise deleting it — the two helpers must agree`,
-      );
-    }
-  });
-
-  it('the config seed reports skipped default-equal keys instead of writing them', () => {
-    const projectRoot = makeFixtureProject();
-    const result = applyQualityBootstrap({
-      projectRoot,
-      frameworkRoot,
-      spawnImpl: () => ({ status: 1, stdout: '', stderr: '' }),
-    }).config;
-    assert.equal(result.action, 'no-change');
-    assert.deepEqual(result.addedKeys, []);
-    // Every default-mirror key is reported under skippedKeys so the
-    // workflow can surface why the seed was a no-op.
-    const skipped = result.skippedKeys ?? [];
-    assert.ok(
-      skipped.some((k) => k === 'delivery.quality.autoRefresh.enabled'),
-    );
-    // Story #5382 folded codingGuardrails into a constant: never a seed.
-    assert.equal(
-      skipped.some((k) => k.startsWith('delivery.quality.codingGuardrails')),
-      false,
-    );
   });
 });
 

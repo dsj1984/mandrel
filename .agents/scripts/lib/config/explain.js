@@ -140,10 +140,6 @@ const PREFIX_MEANINGS = Object.freeze([
     'delivery.quality.gates',
     'Quality-gate threshold/configuration for the delivery close gate.',
   ],
-  [
-    'delivery.quality.autoRefresh',
-    'Auto-refresh policy for ratcheted baselines.',
-  ],
   ['delivery.quality', 'Delivery-time quality configuration.'],
   ['delivery.mergeWatch', 'Merge-wait posture and wall-clock budget.'],
   ['delivery.close', 'Close-time base-sync posture.'],

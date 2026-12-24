@@ -4,10 +4,6 @@
   "scoringSemantics": "method-identity-v5",
   "tsTranspilerVersion": "6.0.3",
   "files": {
-    ".agents/scripts/apply-quality-bootstrap.js": {
-      "applyBootstrapAndMigration": 1,
-      "main": 2
-    },
     ".agents/scripts/audit-baselines.js": {
       "<anon assertEnvelope/map(e)#0>": 2.075851851851852,
       "<anon runAsCli()#0>": 1,
@@ -1532,11 +1528,6 @@
       "wireEdges": 2,
       "wireEdgesPreconditionError": 2
     },
-    ".agents/scripts/lib/baseline-loader.js": {
-      "cacheKeyFor": 1,
-      "clearBaselineCache": 1,
-      "readBaselineAtRef": 9
-    },
     ".agents/scripts/lib/baseline-schema-registry.js": {
       "buildBaselineSchemaAjv": 1
     },
@@ -1796,9 +1787,7 @@
       "aheadStampOf": 2,
       "classifyScoringSemantics": 5,
       "loadCrapBaseline": 6.027047332832457,
-      "projectBaselineRow": 1,
-      "readCrapBaselineFromTree": 4,
-      "shapeCheckedAtRef": 5
+      "projectBaselineRow": 1
     },
     ".agents/scripts/lib/baselines/kinds/_shared-metric.js": {
       "<anon makeAggregate/aggregate/map(r)#0>": 1,
@@ -2402,14 +2391,8 @@
     },
     ".agents/scripts/lib/bootstrap/quality-bootstrap.js": {
       "applyQualityBootstrap": 1,
-      "ensureGuardrailsHelper": 3,
       "ensurePreCommitHook": 4,
-      "ensureQualityConfigDefaults": 7.000892987315935,
-      "ensureQualityNpmScripts": 6,
-      "mergeMissingKeys": 4,
-      "mergeNestedKey": 5,
-      "pruneLegacyEpicBaselines": 2,
-      "seedLeafKey": 2.0625
+      "ensureQualityNpmScripts": 6
     },
     ".agents/scripts/lib/bootstrap/questions.js": {
       "<anon buildQuestionList/pickerOver(o)#0>": 1,
@@ -3321,7 +3304,6 @@
       "listOr": 2,
       "mergeFloorsWithDefaults": 5,
       "nonEmptyString": 3,
-      "resolveAutoRefresh": 2,
       "resolveBaselinesFromGates": 1,
       "resolveCoverageGate": 4,
       "resolveCrapCoverageSource": 4,
@@ -3594,13 +3576,8 @@
       "announceCapture": 1,
       "noCrapFilesChanged": 2,
       "runFullScopeCapture": 5,
-      "skipNoCrapFiles": 3
-    },
-    ".agents/scripts/lib/coverage-capture-incremental.js": {
-      "announceCapture": 1,
-      "readChanged": 2,
-      "scopeOrSkip": 2,
-      "tryIncrementalCapture": 5
+      "skipNoCrapFiles": 3,
+      "wantsUnchangedSkip": 2
     },
     ".agents/scripts/lib/coverage-capture-own-fix.js": {
       "<anon firstParentChain/map(l)#0>": 1,
@@ -4478,11 +4455,7 @@
       "waitInLine": 2
     },
     ".agents/scripts/lib/gates/baseline-store.js": {
-      "absPath": 4.25,
-      "defaultReadFromTree": 2,
-      "loadBaseline": 4,
-      "readJsonBaseline": 3,
-      "writeBaseline": 1
+      "readJsonBaseline": 3
     },
     ".agents/scripts/lib/gates/friction.js": {
       "emitFrictionSignal": 6.0703125
@@ -11859,6 +11832,19 @@
       "retiredBlocks": 1,
       "scopeLine": 4,
       "scriptLines": 1
+    },
+    "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js": {
+      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
+      "<anon fsOf(ctx)#0>": 1,
+      "<anon limitedBundles/bundles.filter(b)#0>": 2,
+      "<anon packagePath(ctx)#0>": 1,
+      "<anon rootOf(ctx)#0>": 1,
+      "limitedBundles": 2,
+      "limitLine": 1,
+      "readPackage": 1,
+      "reportsChangedScript": 4,
+      "retireScript": 3,
+      "stripLimits": 2
     },
     "lib/migrations/steps/strip-removed-agentrc-keys.js": {
       "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,

@@ -271,25 +271,7 @@ function resolveCoverageGate(raw) {
  */
 export const CODING_GUARDRAILS = Object.freeze({
   cyclomaticFlag: 8,
-  requireSiblingTest: false,
 });
-
-/** Only `enabled` is an operator switch. */
-const AUTO_REFRESH_DEFAULTS = Object.freeze({
-  enabled: true,
-  crapJumpCap: 5,
-  scope: 'diff',
-});
-
-function resolveAutoRefresh(userBlock) {
-  return {
-    ...AUTO_REFRESH_DEFAULTS,
-    enabled:
-      typeof userBlock?.enabled === 'boolean'
-        ? userBlock.enabled
-        : AUTO_REFRESH_DEFAULTS.enabled,
-  };
-}
 
 function resolveBaselinesFromGates(gates) {
   return {
@@ -370,7 +352,6 @@ export function resolveQuality(userQuality) {
     coverage,
     baselines: resolveBaselinesFromGates(gates),
     codingGuardrails: { ...CODING_GUARDRAILS },
-    autoRefresh: resolveAutoRefresh(block.autoRefresh),
     ratchets: resolveRatchets(block.ratchets),
     baselineEpsilon: { ...BASELINE_EPSILON },
     gates: resolvedGates,

@@ -15,8 +15,8 @@ import {
 } from './coverage-capture-delta.js';
 
 /**
- * `--skip-when-no-crap-files`: true when no changed file is under
- * `crap.targetDirs`. A bad ref must not relax the gate, so it answers false.
+ * True when no changed file is under `crap.targetDirs`. A bad ref must not
+ * relax the gate, so it answers false.
  */
 function noCrapFilesChanged({ crap, args, getChangedFilesImpl, logger }) {
   const changed = resolveChangedSet({
@@ -29,8 +29,19 @@ function noCrapFilesChanged({ crap, args, getChangedFilesImpl, logger }) {
   return Boolean(changed) && !anyChangedUnderTargets(changed, crap.targetDirs);
 }
 
+/**
+ * The config key and the flag each ask for the skip. `baselineJoin` must not:
+ * it loosens the gate, while the skip only saves a run.
+ */
+function wantsUnchangedSkip({ crap, args }) {
+  return (
+    args.skipWhenNoCrapFiles === true ||
+    crap.incrementalCoverage?.skipWhenUnchanged === true
+  );
+}
+
 function skipNoCrapFiles({ crap, args, getChangedFilesImpl, logger }) {
-  if (!args.skipWhenNoCrapFiles) return false;
+  if (!wantsUnchangedSkip({ crap, args })) return false;
   if (!noCrapFilesChanged({ crap, args, getChangedFilesImpl, logger })) {
     return false;
   }
@@ -50,8 +61,7 @@ function announceCapture({ crap, verdict, logger }) {
 
 /**
  * Optional no-CRAP-files skip, freshness probe, then capture and stamp. The
- * skip uses the same ref incremental mode resolves, so a fall-through from
- * it cannot change scope mid-run.
+ * changed-file set decides whether to capture, never what runs.
  *
  * @param {{
  *   crap: object,
