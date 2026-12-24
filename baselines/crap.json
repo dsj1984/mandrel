@@ -1561,6 +1561,17 @@
     ".agents/scripts/lib/baseline-schema-registry.js": {
       "buildBaselineSchemaAjv": 1
     },
+    ".agents/scripts/lib/baselines/base-ref.js": {
+      "<anon resolveBaseRef/names.find(ref)#0>": 1,
+      "commitExists": 1,
+      "fetchFor": 4,
+      "insideRepository": 4,
+      "isListedAtRef": 1,
+      "resolveBaseRef": 5,
+      "resolveRunScope": 2,
+      "unresolvedBaseError": 1,
+      "unresolvedName": 2
+    },
     ".agents/scripts/lib/baselines/bundle-size-scorer.js": {
       "<anon buildBundleSizeScorer/(_files,opts)#0/bundles.map(bundle)#0>": 1,
       "<anon buildBundleSizeScorer/(_files,opts)#0>": 1,
@@ -1727,6 +1738,7 @@
     },
     ".agents/scripts/lib/baselines/env-overrides.js": {
       "<anon finiteOr(value,fallback)#0>": 2,
+      "<anon resolveCrapEnvOverrides/overrides.some(o)#0>": 1,
       "kindRefreshEnvVar": 3,
       "readNonNegativeEnv": 5,
       "resolveCrapEnvOverrides": 5,
@@ -1760,6 +1772,7 @@
       "addRename": 4,
       "cacheKey": 1,
       "cleanGitEnv": 1,
+      "gitLine": 2,
       "isNonEmptyString": 2,
       "parseCommitRecord": 3,
       "parseRenames": 2,
@@ -1798,7 +1811,8 @@
       "formatNewViolationMeasure": 2.0625,
       "isUntestableWiring": 2,
       "matchesAny": 1,
-      "newMethodGateScore": 3
+      "newMethodGateScore": 3,
+      "passesNewMethodCeiling": 2
     },
     ".agents/scripts/lib/baselines/kinds/_crap-read.js": {
       "aheadStampOf": 2,
@@ -1828,6 +1842,7 @@
       "<anon mergeRows/scopeKey(row)#0>": 1,
       "<anon rollup/filter(r)#0>": 2.5,
       "<anon sortRows/sort(a,b)#0>": 1,
+      "<anon worsening/filter(move)#0>": 1,
       "<anon worsening/map(axis)#0>": 1,
       "aggregate": 3,
       "applyEpsilon": 5,
@@ -1863,6 +1878,7 @@
       "<anon extras(sorted)#0>": 2,
       "<anon filterRowsByFileScope/filter(r)#0>": 1,
       "<anon hasTranspiledRows/some(row)#0>": 1,
+      "<anon isWithin(row,b,tolerance)#0>": 1,
       "<anon mergeRows/identity(row)#0>": 1,
       "<anon mergeRows/scopeKey(row)#0>": 1,
       "<anon pairBucket/near(row)#0/(b)#0>": 1,
@@ -1930,6 +1946,7 @@
       "<anon makeBaselineKind/rollup/filter(r)#0>": 1,
       "<anon makeBaselineKind/sortRows/sort(a,b)#0>": 1,
       "<anon makeBaselineKind/worsening/axes.map(axis)#0>": 1,
+      "<anon makeBaselineKind/worsening/filter(move)#0>": 1,
       "<anon priorStillHolds/axes.every(axis)#0>": 2,
       "<anon priorStillHolds/drift(axis)#0>": 1,
       "<anon priorStillHolds/epsilonAxes.some(axis)#0>": 1,
@@ -2024,6 +2041,7 @@
     ".agents/scripts/lib/baselines/preview-gates.js": {
       "<anon applyDiffScopeMi/files.filter(abs)#0>": 1.003641329085116,
       "<anon applyDiffScopeMi/filter(file)#0>": 1.003641329085116,
+      "<anon compareScores/within(delta)#0>": 1,
       "aheadSkip": 2,
       "applyDiffScopeMi": 2.116522530723714,
       "compareScores": 4.113791533909877,
@@ -2158,6 +2176,11 @@
       "seatScoped": 3,
       "selectMissingRows": 1,
       "staleRefusal": 1
+    },
+    ".agents/scripts/lib/baselines/tolerance.js": {
+      "exceedsTolerance": 2,
+      "passesPreviewTolerance": 2,
+      "toleranceMargin": 4
     },
     ".agents/scripts/lib/baselines/writer.js": {
       "<anon write/projected.forEach(row,idx)#0>": 1.0016283329940974,
@@ -3382,6 +3405,8 @@
       "meaningFor": 7
     },
     ".agents/scripts/lib/config/gates/shared.js": {
+      "<anon absolute(value)#0>": 1,
+      "<anon percent(value)#0>": 1,
       "gateBase": 5
     },
     ".agents/scripts/lib/config/gh-config-dir.js": {
@@ -3445,6 +3470,7 @@
     ".agents/scripts/lib/config/quality.js": {
       "<anon resolveIncrementalCoverage/pick(explicit,fallback)#0>": 2,
       "<anon resolveRatchets/list(value)#0>": 2,
+      "defaultedFloors": 2,
       "getBaselineEpsilon": 2,
       "getQuality": 1,
       "listOr": 2,
@@ -3454,6 +3480,7 @@
       "resolveBaselinesFromGates": 1,
       "resolveCoverageGate": 4,
       "resolveCrapCoverageSource": 4,
+      "resolveGateDefaults": 3,
       "resolveIncrementalCoverage": 5,
       "resolveMaintainabilityCrap": 4,
       "resolveMaintainabilityQuality": 5,
@@ -3461,6 +3488,7 @@
       "resolveRatchets": 2,
       "resolveResolutionRate": 5.2,
       "slashed": 1,
+      "toleranceFields": 4,
       "warnUnknownKeys": 2
     },
     ".agents/scripts/lib/config/review-provider-clis.js": {
@@ -5535,6 +5563,8 @@
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/compare.js": {
       "<anon assertNewFileMinimumIdsDeclared/unknown.map(id)#0>": 1,
+      "<anon regressionExceedsTolerance/moves.some(m)#0>": 1,
+      "absentAtBase": 2,
       "applyTolerance": 6,
       "assertNewFileMinimumIdsDeclared": 3,
       "baseIsComparable": 1,
@@ -5546,7 +5576,8 @@
       "evaluateCompare": 5.2,
       "readBaseBaselinePayload": 2,
       "regressionExceedsTolerance": 2,
-      "runCompareStage": 7.228120743095177
+      "runCompareStage": 7.228120743095177,
+      "worsenedAxes": 2
     },
     ".agents/scripts/lib/orchestration/check-baselines/phases/evaluate.js": {
       "<anon floorRollupOf/rows.filter(row)#0>": 2,
@@ -5554,6 +5585,7 @@
       "buildGateReport": 1,
       "evaluateKind": 3.006406022230321,
       "floorRollupOf": 5,
+      "judgeRows": 2,
       "loadHeadBaseline": 2,
       "loadValidated": 2,
       "withComponentRollups": 3
@@ -12402,7 +12434,8 @@
       "presenceSuffix": 2,
       "projectScoredRows": 1,
       "resolveGate": 1,
-      "resolveTolerance": 5
+      "resolveTolerance": 5,
+      "toleranceLabel": 2
     },
     "scripts/lib/baselines/orphan-pruner.js": {
       "<anon pruneEnvelope/()#0>": 1,
@@ -12495,6 +12528,21 @@
       "resolveEntrySync": 8.00186436049158,
       "stripStaticImports": 1,
       "walk": 1
+    },
+    "scripts/lib/measured-coverage.js": {
+      "<anon describeVerdict/gate.breaches.map(b)#0>": 1,
+      "<anon judge/selectCompared(rows)#0/rows.filter(row)#0>": 1,
+      "<anon judge/selectCompared(rows)#0>": 1,
+      "<anon measuredRows/map(file,s)#0>": 1,
+      "<anon touchedFiles/list(args)#0/filter(file)#0>": 1,
+      "<anon touchedFiles/list(args)#0>": 1,
+      "acceptHint": 1,
+      "comparedWith": 2.0625,
+      "describeVerdict": 3,
+      "judge": 3.003279883381924,
+      "judgeMeasuredCoverage": 1,
+      "measuredRows": 1,
+      "touchedFiles": 1
     },
     "scripts/lib/payload-boundary.js": {
       "<anon checkPayloadBoundary/filter(rel)#0>": 2,
@@ -12651,6 +12699,8 @@
       "renderKind": 5.072886297376093
     },
     "scripts/run-coverage.js": {
+      "<anon flagEach(flag,values)#0/values.flatMap(v)#0>": 1,
+      "<anon flagEach(flag,values)#0>": 1,
       "<anon parseCoverageArgv/flags.filter(a)#0>": 1,
       "<anon parseCoverageArgv/parsed.argv.filter(a)#0>": 1,
       "<anon runAsCli()#0>": 1,
@@ -12659,6 +12709,7 @@
       "reportAndGate": 3,
       "resolveMode": 1,
       "runCoveragePipeline": 5,
+      "runReport": 2,
       "runReportOnly": 3,
       "runSuite": 1,
       "scoreRun": 3,

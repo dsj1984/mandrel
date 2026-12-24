@@ -639,6 +639,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/baselines/base-ref.js",
+      "lines": 100,
+      "branches": 89.74,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/baselines/bundle-size-scorer.js",
       "lines": 100,
       "branches": 75,
@@ -889,6 +895,12 @@
       "lines": 100,
       "branches": 94.44,
       "functions": 95.45
+    },
+    {
+      "path": ".agents/scripts/lib/baselines/tolerance.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/baselines/writer.js",
@@ -5551,6 +5563,12 @@
       "lines": 98.29,
       "branches": 93.65,
       "functions": 92.31
+    },
+    {
+      "path": "scripts/lib/measured-coverage.js",
+      "lines": 97.58,
+      "branches": 87.5,
+      "functions": 100
     },
     {
       "path": "scripts/lib/payload-boundary.js",
