@@ -245,8 +245,8 @@
     {
       "path": "lib/cli/sync.js",
       "duplicatedLines": 7,
-      "totalLines": 400,
-      "percentage": 1.75
+      "totalLines": 565,
+      "percentage": 1.24
     },
     {
       "path": "lib/migrations/steps/retire-notification-events.js",
