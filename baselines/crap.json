@@ -3340,7 +3340,6 @@
       "resolveStoryWorkerModel": 2
     },
     ".agents/scripts/lib/config/agentrc-overlay.js": {
-      "<anon formatAgentrcErrors/map(e)#0>": 3,
       "applyLocalOverlay": 2,
       "deepMergeObjects": 3,
       "formatAgentrcErrors": 2,
@@ -11444,7 +11443,6 @@
     "lib/cli/guarded-sync.js": {
       "<anon refusalReason/()#0>": 1,
       "refusalReason": 4,
-      "resolveOwnPackageVersion": 2,
       "runGuardedSync": 3
     },
     "lib/cli/init.js": {
@@ -11462,7 +11460,6 @@
     "lib/cli/migrate.js": {
       "migrateResult": 1,
       "parseOption": 4,
-      "previewMigrations": 4,
       "reportApplied": 3,
       "reportUsageError": 1,
       "run": 1,
@@ -11840,14 +11837,8 @@
       "<anon defaultGitStatus/run(args)#0>": 1,
       "<anon defaultSurfaceChangelog/sections.filter(s)#0>": 3,
       "<anon executePlan/binScript()#0>": 2,
-      "<anon fetchChangelogFromGitHub/httpGet(url)#0/Promise(resolve,reject)#0/httpsImpl.get(res)#0/res.on:data(d)#0>": 1,
-      "<anon fetchChangelogFromGitHub/httpGet(url)#0/Promise(resolve,reject)#0/httpsImpl.get(res)#0/res.on:end()#0>": 1,
-      "<anon fetchChangelogFromGitHub/httpGet(url)#0/Promise(resolve,reject)#0/httpsImpl.get(res)#0>": 1,
-      "<anon fetchChangelogFromGitHub/httpGet(url)#0/Promise(resolve,reject)#0>": 1,
-      "<anon fetchChangelogFromGitHub/httpGet(url)#0>": 1,
       "<anon parseChangelogSections/flush()#0>": 2,
       "<anon probePackageManager/exists(p)#0>": 1.0233236151603498,
-      "<anon resolveDrift/()#0>": 1,
       "<anon run/()#0>": 1,
       "<anon run/(code)#0>": 1,
       "<anon run/(s)#0>": 1,
@@ -11862,7 +11853,6 @@
       "<anon spawnOk(result)#0>": 3,
       "<anon stagedSlotFor/isRootFile(name)#0>": 2,
       "assertSemverTarget": 2,
-      "defaultCurrentVersion": 1,
       "defaultDetectLockfile": 1,
       "defaultGitStatus": 5.006103515625,
       "defaultNpmUpdate": 3,
@@ -11871,9 +11861,7 @@
       "defaultSurfaceChangelog": 3,
       "defaultVersionRunner": 9.583984375,
       "detectPackageManager": 2,
-      "driftHealSteps": 1,
       "executePlan": 7,
-      "fetchChangelogFromGitHub": 3,
       "formatStagingReport": 8,
       "fullUpgradeSteps": 1,
       "parseChangelogSections": 3,
@@ -11883,10 +11871,8 @@
       "probePackageManager": 1.008,
       "repairInstallCommand": 3,
       "resolveCurrentVersionForUpdate": 2,
-      "resolveDrift": 2,
       "resolveInstallCmd": 6,
       "resolveNewBinScriptPath": 1,
-      "resolveProjectRoot": 1,
       "resolveStagingReport": 1,
       "run": 5,
       "runUpdate": 11,
@@ -11919,7 +11905,6 @@
       "stripKey": 5
     },
     "lib/migrations/index.js": {
-      "<anon selectStepsInRange/registry.filter(step)#0>": 2,
       "<anon selectStepsInRange/sort(a,b)#0>": 1,
       "runMigrations": 2,
       "selectStepsInRange": 1

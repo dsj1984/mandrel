@@ -3279,6 +3279,10 @@
       "mi": 100.975
     },
     {
+      "path": "lib/cli/doctor-checks/config-valid.js",
+      "mi": 101.705
+    },
+    {
       "path": "lib/cli/doctor-checks/coverage-new-file-minimum.js",
       "mi": 122.362
     },
@@ -3453,6 +3457,14 @@
     {
       "path": "lib/migrations/index.js",
       "mi": 112.751
+    },
+    {
+      "path": "lib/migrations/pending.js",
+      "mi": 104.295
+    },
+    {
+      "path": "lib/migrations/retired-keys.js",
+      "mi": 103.231
     },
     {
       "path": "lib/migrations/steps/2.1.0-retire-mi-drop-knobs.js",
