@@ -1,17 +1,15 @@
 /**
- * Direct branch coverage for the precheck half of `isSafeToRemove`. The
- * helpers here are pure with respect to the `ctx` bag, so the tests fake
- * `ctx.git.gitSpawn` with table-driven outcomes — no tmp repo required.
- * The parent-level reap behaviour stays covered by the sibling
- * `post-rebase-reap.test.js` integration suite.
+ * Direct branch coverage for the local-safety checks `reap` runs. They are
+ * pure with respect to the `ctx` bag, so the tests fake `ctx.git.gitSpawn`
+ * with table-driven outcomes — no tmp repo required.
  */
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   checkLocalSafety,
+  checkOnBranch,
   checkWorktreeDirty,
-  readWorkingBranch,
 } from '../../../../.agents/scripts/lib/worktree/lifecycle/precheck.js';
 
 /**
@@ -68,18 +66,15 @@ describe('checkWorktreeDirty', () => {
   });
 });
 
-describe('readWorkingBranch', () => {
-  it('returns branch name on clean rev-parse', () => {
+describe('checkOnBranch', () => {
+  it('safe on a named branch', () => {
     const ctx = fakeCtx([{ status: 0, stdout: 'story-42' }]);
-    assert.deepEqual(readWorkingBranch(ctx, '/wt'), {
-      safe: true,
-      branch: 'story-42',
-    });
+    assert.deepEqual(checkOnBranch(ctx, '/wt'), { safe: true });
   });
 
   it('unsafe (rev-parse-failed) when rev-parse exits non-zero', () => {
     const ctx = fakeCtx([{ status: 128, stderr: 'fatal: bad revision' }]);
-    assert.deepEqual(readWorkingBranch(ctx, '/wt'), {
+    assert.deepEqual(checkOnBranch(ctx, '/wt'), {
       safe: false,
       reason: 'rev-parse-failed: fatal: bad revision',
     });
@@ -87,7 +82,7 @@ describe('readWorkingBranch', () => {
 
   it('unsafe (detached-head) when rev-parse returns the literal HEAD', () => {
     const ctx = fakeCtx([{ status: 0, stdout: 'HEAD' }]);
-    assert.deepEqual(readWorkingBranch(ctx, '/wt'), {
+    assert.deepEqual(checkOnBranch(ctx, '/wt'), {
       safe: false,
       reason: 'detached-head',
     });
@@ -123,14 +118,11 @@ describe('checkLocalSafety', () => {
     });
   });
 
-  it('returns safe + branch when both status and rev-parse pass', () => {
+  it('returns safe when both status and rev-parse pass', () => {
     const ctx = fakeCtx([
       { status: 0, stdout: '' }, // status clean
       { status: 0, stdout: 'story-1851' }, // branch
     ]);
-    assert.deepEqual(checkLocalSafety(ctx, process.cwd()), {
-      safe: true,
-      branch: 'story-1851',
-    });
+    assert.deepEqual(checkLocalSafety(ctx, process.cwd()), { safe: true });
   });
 });

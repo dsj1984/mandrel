@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   rmSync,
   utimesSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -21,10 +19,7 @@ import {
   AGENT_LABELS,
   TYPE_LABELS,
 } from '../../.agents/scripts/lib/label-constants.js';
-import {
-  resolveBaseBranchRef,
-  validateTickets,
-} from '../../.agents/scripts/lib/orchestration/plan-persist/persist-helpers.js';
+import { resolveBaseBranchRef } from '../../.agents/scripts/lib/orchestration/plan-persist/persist-helpers.js';
 import {
   reapStalePlanDirs,
   runPlanPersist,
@@ -54,14 +49,11 @@ const ABOVE_FANOUT_BOUND = FANOUT_CONCURRENCY + 1;
 /**
  * Committed paths the fixtures declare — one per distinct slug.
  *
- * Story #5332 armed the same-wave collision prediction as a hard refusal, so
- * a draft whose siblings all declare ONE path is now rejected before the
- * first `createIssue` — which is the policy, and exactly what these fixtures
- * are not testing. Each slug therefore gets its own path, drawn from the
- * committed test files beside this one rather than a hand-listed pool: every
- * entry must exist at `main` (two tests below assert the run reports zero
- * warnings, and a `refactors-existing` on an absent path warns), and the
- * enumeration keeps enough of them as the suite grows.
+ * A draft whose siblings all declare one path is refused as a same-wave
+ * collision, which is not what these fixtures test. Each slug therefore gets
+ * its own path, drawn from the committed test files beside this one rather
+ * than a hand-listed pool: every entry is a real file, and the enumeration
+ * keeps enough of them as the suite grows.
  */
 const FIXTURE_PATHS = ['tests/scripts', 'tests/lib/orchestration']
   .flatMap((dir) =>
@@ -105,9 +97,7 @@ function ticket(slug) {
     verify,
     body: serialize({
       goal: `Goal of ${slug}.`,
-      changes: [
-        { path: declaredPathFor(slug), assumption: 'refactors-existing' },
-      ],
+      changes: [{ path: declaredPathFor(slug) }],
       acceptance,
       verify,
     }),
@@ -124,9 +114,7 @@ function ticketWithGoal(slug, goal) {
     ...ticket(slug),
     body: serialize({
       goal,
-      changes: [
-        { path: declaredPathFor(slug), assumption: 'refactors-existing' },
-      ],
+      changes: [{ path: declaredPathFor(slug) }],
       acceptance,
       verify: ['npm test (validate)'],
     }),
@@ -233,87 +221,6 @@ describe('base-branch resolution (Story #4541)', () => {
         project: { baseBranch: 'develop' },
       }),
       'develop',
-    );
-  });
-
-  it('probes origin/<base> when the checkout carries no local base branch', () => {
-    // A CI pull-request checkout is detached with only `origin/main`
-    // fetched. Probing the bare name there reads every path as absent.
-    const git = (cwd, ...args) =>
-      execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
-    const upstream = makeTempDir('probe-ref-upstream-');
-    git(upstream, 'init', '-q', '-b', 'main');
-    git(upstream, 'config', 'user.email', 'test@example.com');
-    git(upstream, 'config', 'user.name', 'Test');
-    mkdirSync(path.join(upstream, 'src'));
-    writeFileSync(path.join(upstream, 'src', 'tracked.js'), 'x\n');
-    git(upstream, 'add', '.');
-    git(upstream, 'commit', '-q', '-m', 'seed');
-    git(upstream, 'checkout', '-q', '-b', 'story-1');
-    const clone = path.join(makeTempDir('probe-ref-clone-'), 'repo');
-    git(tmpdir(), 'clone', '-q', '--branch', 'story-1', upstream, clone);
-
-    const bareBullet = (slug) => {
-      const t = ticket(slug);
-      t.body = serialize({
-        goal: `Goal of ${slug}.`,
-        changes: [{ path: 'src/tracked.js', assumption: 'refactors-existing' }],
-        acceptance: t.acceptance,
-        verify: t.verify,
-      }).replace('`src/tracked.js` — refactors-existing', 'src/tracked.js');
-      return t;
-    };
-
-    // Only origin/main exists: the tracked file probes clean through it.
-    const viaOrigin = validateTickets(
-      [bareBullet('clone')],
-      {},
-      { cwd: clone },
-    );
-    assert.deepEqual(viaOrigin.errors, []);
-    assert.deepEqual(viaOrigin.warnings, []);
-    assert.equal(viaOrigin.repairs[0].assumption, 'refactors-existing');
-
-    // A local branch wins when it exists.
-    const viaLocal = validateTickets(
-      [bareBullet('local')],
-      {},
-      { cwd: upstream },
-    );
-    assert.deepEqual(viaLocal.warnings, []);
-
-    // Neither resolves (a shallow checkout, or a misconfigured branch):
-    // the probes are skipped and say so, the bare bullet is taken as the
-    // in-place edit it almost always is, and nothing is reported absent.
-    const skipped = validateTickets(
-      [bareBullet('shallow')],
-      { project: { baseBranch: 'nope' } },
-      { cwd: clone },
-    );
-    assert.deepEqual(skipped.errors, []);
-    assert.equal(skipped.repairs[0].assumption, 'refactors-existing');
-    assert.equal(skipped.warnings.length, 1);
-    assert.match(skipped.warnings[0], /nope does not resolve in this checkout/);
-    assert.match(skipped.warnings[0], /origin\/nope/);
-  });
-
-  it('threads the configured branch into the probes, not the literal main', () => {
-    // Observable end-to-end: the freshness warning names the ref it probed.
-    const undeclared = ticket('probe');
-    undeclared.acceptance = [
-      'The change is consistent with `.agents/scripts/does-not-exist.js`.',
-    ];
-    const validated = validateTickets([undeclared], {
-      project: { baseBranch: 'a-branch-that-does-not-exist' },
-    });
-    assert.deepEqual(validated.errors, []);
-    // A branch that resolves nowhere skips the probes and names
-    // the configured branch in the one warning it leaves.
-    assert.ok(
-      validated.warnings.some((w) =>
-        /a-branch-that-does-not-exist does not resolve/.test(w),
-      ),
-      JSON.stringify(validated.warnings),
     );
   });
 });
@@ -670,53 +577,37 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.doesNotMatch(created.body, /AC-1: AC-1:/);
   });
 
-  it('warns on a footprint probe the base branch disagreed with, and persists (Story #5312)', async () => {
-    // A `creates` on a path that exists at base is a warning the persist
-    // proceeds past.
-    const mismatched = ticket('drifted');
-    mismatched.body = serialize({
+  it('takes a retired label without a word, and writes plain paths', async () => {
+    const labelled = ticket('drifted');
+    labelled.body = {
       goal: 'Goal of drifted.',
+      // Present at HEAD, so an old `creates` here used to be a mismatch.
       changes: [
-        {
-          // This file exists at HEAD, so declaring it as `creates` is a
-          // genuine assumption mismatch.
-          path: 'tests/scripts/plan-persist.flat-stories.test.js',
-          assumption: 'creates',
-        },
+        { path: 'package.json', assumption: 'creates' },
+        { path: 'lib/not-there-yet.js', assumption: 'refactors-existing' },
+        { path: 'README.md', assumption: 'deletes' },
       ],
-      acceptance: ['drifted done'],
-      verify: ['npm test (validate)'],
-    });
-
+      references: [{ path: 'docs/architecture.md', assumption: 'exists' }],
+    };
     const provider = fakeProvider();
     const result = await runPlanPersist({
       provider,
-      artifacts: { stories: [mismatched] },
-      // `HEAD` always resolves and the committed file is present at it, so
-      // the mismatch is found on a CI `actions/checkout` too.
+      artifacts: { stories: [labelled] },
+      // `HEAD` always resolves, on a CI `actions/checkout` too.
       config: { project: { baseBranch: 'HEAD' } },
       opts: { skipCleanup: true },
     });
-
-    assert.equal(result.stories.length, 1, 'the persist proceeded');
+    assert.deepEqual(result.warnings, []);
+    assert.deepEqual(result.repairs, []);
+    assert.deepEqual(result.newPaths, ['lib/not-there-yet.js']);
+    const { body } = provider.issues.get(result.primaryStoryId);
     assert.ok(
-      result.warnings.some((w) => /already exists at the base branch/.test(w)),
-      JSON.stringify(result.warnings),
+      body.includes(
+        '## Changes\n- `package.json`\n- `lib/not-there-yet.js`\n- `README.md` — deletes\n',
+      ),
+      body,
     );
-  });
-
-  it('says the paths went unchecked when no base ref resolves', async () => {
-    const result = await runPlanPersist({
-      provider: fakeProvider(),
-      artifacts: { stories: [ticket('shallow')] },
-      config: { project: { baseBranch: 'a-branch-that-does-not-exist' } },
-      opts: { skipCleanup: true },
-    });
-    assert.equal(result.warnings.length, 1);
-    assert.match(
-      result.warnings[0],
-      /does not resolve in this checkout.*nothing checked the paths/,
-    );
+    assert.ok(body.includes('## References\n- `docs/architecture.md`\n'), body);
   });
 
   it('lists no warning when the gate ran and found nothing', async () => {

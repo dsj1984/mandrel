@@ -92,48 +92,30 @@ describe('AC-1: every rejecting lint is stated example-first in the author promp
 });
 
 describe('AC-2: suggestPathEntryFix', () => {
-  it('proposes a paste-ready { path, assumption } object that round-trips', () => {
-    const fix = suggestPathEntryFix('- src/app.js');
-    assert.equal(
-      fix,
-      '{"path":"src/app.js","assumption":"refactors-existing"}',
-    );
-    const body = [
-      '## Goal',
-      'G',
-      '',
-      '## Changes',
-      `- ${fix}`,
-      '',
-      '## Acceptance',
-      '- [ ] x',
-      '',
-      '## Verify',
-      '- npm run validate (validate)',
-    ].join('\n');
-    const { body: parsed } = parse(body);
-    assert.deepEqual(parsed.changes, [
-      { path: 'src/app.js', assumption: 'refactors-existing' },
-    ]);
-  });
-
-  it('salvages the path from a humanized bullet with a bad assumption', () => {
-    assert.equal(
-      suggestPathEntryFix('`src/app.js` — modified'),
-      '{"path":"src/app.js","assumption":"refactors-existing"}',
-    );
+  it('proposes the path alone, and the parser accepts it', () => {
+    for (const bullet of [
+      '- src/app.js',
+      '`src/app.js` — modified',
+      'src/app.js: add the handler',
+      'rework src/app.js, and its tests',
+    ]) {
+      const fix = suggestPathEntryFix(bullet);
+      assert.equal(fix, 'src/app.js', bullet);
+      assert.deepEqual(parse({ changes: [fix] }).body.changes, [
+        { path: 'src/app.js', assumption: null },
+      ]);
+    }
   });
 
   it('returns null when there is no path-shaped token', () => {
     assert.equal(suggestPathEntryFix('clean up the code'), null);
     assert.equal(suggestPathEntryFix(''), null);
+    assert.equal(suggestPathEntryFix(42), null);
   });
 });
 
 describe('AC-2: the failing lint output carries the corrected form', () => {
   it('story-body parser accepts a bare Changes bullet (Story #5342)', () => {
-    // The bare path is the default authored form now: the parser records it
-    // with no assumption and persist derives one by probing base.
     const body = [
       '## Goal',
       'G',
@@ -170,31 +152,27 @@ describe('AC-2: the failing lint output carries the corrected form', () => {
       () => parse(body),
       (err) => {
         assert.ok(err instanceof StoryBodyParseError);
-        assert.match(err.message, /Suggested fix:/);
-        assert.match(err.message, /"assumption":"refactors-existing"/);
+        assert.match(err.message, /Suggested fix: `src\/app\.js`/);
         return true;
       },
     );
   });
 
-  it('validator rejects a string Changes bullet WITH a suggested fix', () => {
-    const errors = validateTaskBodyShape({
+  it('validator rejects a prose Changes entry WITH a suggested fix', () => {
+    const [error, ...rest] = validateTaskBodyShape({
       type: 'story',
       slug: 'demo',
       title: 'Demo',
       body: {
         goal: 'G',
-        changes: ['src/app.js'],
+        changes: ['src/app.js', 'rework src/app.js and its tests'],
         acceptance: ['x'],
         verify: ['npm run validate (validate)'],
       },
     });
-    const changesError = errors.find((e) => e.includes('body.changes entry'));
-    assert.ok(
-      changesError,
-      `expected a changes error, got: ${errors.join('\n')}`,
-    );
-    assert.match(changesError, /Suggested fix: \{"path":"src\/app\.js"/);
+    assert.deepEqual(rest, []);
+    assert.match(error, /body\.changes entry must be a path/);
+    assert.match(error, /Suggested fix: `src\/app\.js`/);
   });
 });
 

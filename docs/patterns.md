@@ -194,26 +194,23 @@ branch guards catch specific failure modes but not the underlying class.
 
 Each story runs in its own `git worktree` rooted at
 `.worktrees/story-<id>/`, owned by a single `WorktreeManager` façade
-(`ensure` / `reap` / `list` / `isSafeToRemove` / `gc` —
+(`ensure` / `reap` / `prune` —
 `lib/worktree-manager.js`, delegating to `lib/worktree/lifecycle/`). The
 runtime threads the worktree path as `cwd`; the post-land tail reaps it
 after the merge is confirmed, and close recreates a missing one.
 
-Two reliability properties of the worktree primitive — both established in
-Epic #1114 after #1072 surfaced the failure modes:
+Two reliability properties of the worktree primitive:
 
 1. **Close-validation gates run inside the worktree.** Lint / format /
    baselines / CRAP / typecheck / `npm audit` all spawn with
    `cwd=.worktrees/story-<id>/`, and `check-baselines` compares the
    worktree's baselines with the copies on the base ref. Cross-Story drift
    on the main checkout cannot block an unrelated Story's close.
-2. **Auto-reap uses real reachability.** `WorktreeManager.isSafeToRemove`
-   (`lib/worktree/lifecycle/reap.js` + `merge-reachability.js`) uses
-   `git merge-base --is-ancestor HEAD <baseRef>` against the integration
-   ref the Story must land in (`main` in v2; with a merge-commit fallback
-   for force-pushed branches). The post-rebase false-positive that
-   produced five manual reap recipes during Epic #1072 is locked down by
-   a regression test.
+2. **One verdict on removal.** `storyTreeKeepReason`
+   (`lib/worktree/removal-guards.js`) answers whether a Story's worktree may
+   go, for the automatic sweep and `/clean-worktrees` alike: yes once the
+   Story landed, yes for one closed any other way only when nothing would be
+   lost, no while it is open.
 
 A resolved-at-runtime override lets the same code path handle the *web
 Claude Code* case where each session is already a sandboxed clone:

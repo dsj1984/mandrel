@@ -38,8 +38,8 @@ function fakeProvider() {
 
 /**
  * A Story authored exactly as the prompt prescribes: `acceptance[]` / `verify[]`
- * at top level, a `body` string with `## Goal` + object-form `## Changes`
- * bullets + a `reason_to_exist` meta, and the matching body sections omitted so
+ * at top level, a `body` string with `## Goal` + plain-path `## Changes`
+ * bullets, and the matching body sections omitted so
  * persist syncs them in. Every deterministic lint is satisfied up front.
  */
 function promptAuthoredStory() {
@@ -51,7 +51,7 @@ function promptAuthoredStory() {
     'Add a token-exchange seam behind the existing auth boundary.',
     '',
     '## Changes',
-    '- {"path": "tests/scripts/plan-persist.flat-stories.test.js", "assumption": "refactors-existing"}',
+    '- tests/scripts/plan-persist.flat-stories.test.js',
   ].join('\n');
 
   return {
@@ -78,44 +78,45 @@ describe('AC-3: a prompt-authored Story passes dry-run on the first attempt', ()
     assert.equal(provider.created.length, 0);
   });
 
-  it('repairs a bare-path Changes bullet and a tier-less verify entry instead of refusing (Story #5312)', async () => {
-    // Same Story, but authored the way the bench evidence captured: a bare-path
-    // Changes bullet and a tier-less verify entry. Both used to cost a
-    // re-authoring round; now the bullet is repaired by probing base and
-    // reported, and the verify entry is simply a command.
-    const broken = promptAuthoredStory();
-    broken.verify = ['npm run validate'];
-    broken.body = broken.body.replace(
-      '- {"path": "tests/scripts/plan-persist.flat-stories.test.js", "assumption": "refactors-existing"}',
-      '- tests/scripts/plan-persist.flat-stories.test.js',
-    );
-
+  it('prints no warning and no repair for a correct draft', async () => {
     const result = await runPlanPersist({
       provider: fakeProvider(),
-      artifacts: { stories: [broken] },
+      artifacts: { stories: [promptAuthoredStory()] },
       config: {},
       opts: { dryRun: true, skipCleanup: true },
     });
-    assert.equal(result.stories.length, 1);
-    assert.equal(result.repairs.length, 1);
-    assert.equal(
-      result.repairs[0].path,
-      'tests/scripts/plan-persist.flat-stories.test.js',
-    );
-    assert.equal(result.repairs[0].assumption, 'refactors-existing');
-    assert.ok(
-      result.warnings.some((w) => /plain-string bullet/.test(w)),
-      'the repair is reported on the warning list',
-    );
+    assert.deepEqual(result.repairs, []);
+    assert.deepEqual(result.warnings, []);
+    assert.deepEqual(result.newPaths, []);
+  });
+
+  it('repairs a note beside a path, and reports it', async () => {
+    const noted = promptAuthoredStory();
+    noted.body += ' (extend it)';
+    const result = await runPlanPersist({
+      provider: fakeProvider(),
+      artifacts: { stories: [noted] },
+      config: {},
+      opts: { dryRun: true, skipCleanup: true },
+    });
+    assert.deepEqual(result.repairs, [
+      {
+        slug: 'jwt-exchange',
+        field: 'changes',
+        from: 'tests/scripts/plan-persist.flat-stories.test.js (extend it)',
+        path: 'tests/scripts/plan-persist.flat-stories.test.js',
+        assumption: null,
+      },
+    ]);
+    assert.equal(result.warnings.length, 1);
+    assert.match(result.warnings[0], /repaired to/);
   });
 
   it('still refuses a `deletes` naming a path absent at base (Story #5342 control)', async () => {
-    // `deletes` stays explicit and stays checked: a bare path can never mean
-    // a removal, and a removal of something that is not there is a planning
-    // error no probe can repair.
+    // A removal of something that is not there is a planning error.
     const broken = promptAuthoredStory();
     broken.body = broken.body.replace(
-      '- {"path": "tests/scripts/plan-persist.flat-stories.test.js", "assumption": "refactors-existing"}',
+      '- tests/scripts/plan-persist.flat-stories.test.js',
       '- {"path": "tests/scripts/plan-persist.no-such-file.test.js", "assumption": "deletes"}',
     );
 
@@ -127,17 +128,13 @@ describe('AC-3: a prompt-authored Story passes dry-run on the first attempt', ()
           config: {},
           opts: { dryRun: true, skipCleanup: true },
         }),
-      /File assumption mismatch/,
+      /changes\[\] deletes tests\/scripts\/plan-persist\.no-such-file\.test\.js, which is absent/,
     );
   });
 
   it('persists a Story with an empty verify[], listing it as a warning (Story #5342 AC-4)', async () => {
     const story = promptAuthoredStory();
     story.verify = [];
-    story.body = story.body.replace(
-      '- {"path": "tests/scripts/plan-persist.flat-stories.test.js", "assumption": "refactors-existing"}',
-      '- tests/scripts/plan-persist.flat-stories.test.js',
-    );
 
     const result = await runPlanPersist({
       provider: fakeProvider(),
@@ -189,7 +186,7 @@ describe('AC-3: a prompt-authored Story passes dry-run on the first attempt', ()
     // correct (or repairable), not because the gates are inert.
     const broken = promptAuthoredStory();
     broken.body = broken.body.replace(
-      '- {"path": "tests/scripts/plan-persist.flat-stories.test.js", "assumption": "refactors-existing"}',
+      '- tests/scripts/plan-persist.flat-stories.test.js',
       '- tidy up the persist tests',
     );
 

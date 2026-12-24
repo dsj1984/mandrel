@@ -37,9 +37,9 @@ covers the judgement instead, each in its own section below:
 - `root` — where Mandrel creates worktrees; see
   [Location, adoption and ownership](#location-adoption-and-ownership) and
   [Windows notes](#windows-notes) for the long-path constraint on it.
-- `reapOnSuccess` — drives the **Reap** phase in the lifecycle table below;
-  `false` also stops both automatic sweeps from removing a Story worktree or
-  the branch checked out in it. `/clean-worktrees` still offers the tree.
+- `reapOnSuccess` — `false` turns off the **Reap** phase below and stops the
+  automatic sweeps from removing a Story worktree or the branch checked out in
+  it. `/clean-worktrees` still offers the tree.
 - `bootstrapFiles` — untracked, per-developer files (local env, MCP, and
   `.agentrc.local.json` / `instructions.local.md` overrides) copied into each
   new worktree, because a worktree checkout carries only tracked content and
@@ -73,148 +73,76 @@ outside the repository is allowed; a directory there holding a `.git` entry
 
 ## Lifecycle
 
-| Phase           | When                                                                          | What happens                                                                                                                                                |
-| --------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sweep**       | Operator-driven (`WorktreeManager.sweepStaleLocks`)                           | Stale `*.lock` files under `.git/` (older than 5 min) are removed before GC.                                                                                |
-| **GC**          | Operator-driven (`WorktreeManager.gc`)                                        | Mandrel-owned `story-*` worktrees whose Stories are closed are reaped if clean; host-owned ones are skipped `host-owned`.                                    |
-| **Force-drain** | Operator-driven (`drain-pending-cleanup.js`)                                  | Retries the managed root's `.pending-cleanup.json` (`git worktree remove` then `fs.rm`); Windows-only escalation enumerates user-mode handle holders and `taskkill`s them before re-trying. |
-| **Ensure**      | `single-story-init.js` (entry for `/mandrel-deliver`); close and the `--wait` resume when it is missing | Reuse the worktree on `story-<id>`, adopt the session checkout (init only), or `git worktree add <root>/story-<id>/` (fetched from origin when no local ref remains). |
-| **Run**         | During Story execution                                                        | Agent runs inside the worktree; HEAD/reflog activity is isolated.                                                                                           |
-| **Reap**        | After a confirmed merge, in the post-land tail (`tail.worktreeReap`)          | `git worktree remove`, before the local ref reap — refuses a dirty tree. A `pending`, `blocked` or `failed` close keeps the worktree.                       |
+| Phase | When | What happens |
+| --- | --- | --- |
+| **Ensure** | `single-story-init.js`; close and the `--wait` resume when the worktree is missing | Reuses the worktree on `story-<id>`, adopts the session checkout (init only), or runs `git worktree add <root>/story-<id>/`. Drops the Story's pending-cleanup row, so a stale row cannot remove a live checkout. |
+| **Run** | During Story execution | The agent works inside the worktree; HEAD and reflog activity is isolated. |
+| **Reap** | After a confirmed merge, in the post-land tail (`tail.worktreeReap`) | Removes the worktree, then the local branch. A `pending`, `blocked` or `failed` close keeps it. |
 
-The `WorktreeManager` (`.agents/scripts/lib/worktree-manager.js`) is the single
-authority for `ensure`, `reap`, `list`, `isSafeToRemove`, `gc`, `prune`, and
-`sweepStaleLocks`. No other script may call `git worktree` directly.
+Reap refuses a dirty tree, a detached HEAD, a host-owned tree, the tree the
+running process was loaded from, and any forced call. On Windows it retries a
+locked removal, then records the tree in the pending-cleanup list
+(`.pending-cleanup.json` in the managed root) for a later sweep.
 
-Managed Story worktrees are only eligible for `reap`/`gc` when the Story is
-merged (or otherwise confirmed closed) so cleanup cannot silently drop an
-unlanded branch.
+### What cleans up by itself
 
-### Stale-lock sweep
+| Runs | Cleans |
+| --- | --- |
+| The land of a Story | That Story's worktree, local branch and temp files. |
+| `boot-sweep.js`, once per `/mandrel-deliver` run and when `/git-deliver` starts (facts in its `--help`) | Merged `story-*` branches, the pending-cleanup list (never ending a process), the worktrees below, and temp files past 7 days, spent `run-<id>/` folders included. |
 
-Even with per-story worktree isolation, the main repo's `.git/` dir is shared
-state — `git worktree add/remove/prune`, `fetch`, auto-gc, and VSCode's git
-extension all touch it. A crashed orchestrator can leave an orphaned
-`.git/index.lock` (or `HEAD.lock`, `packed-refs.lock`, per-worktree
-`index.lock`, etc.) that blocks the next run with a "another git process seems
-to be running" error.
+The sweep asks one question of each Mandrel-owned Story worktree, and
+[`/clean-worktrees`](../clean-worktrees.md) asks the same one:
 
-`sweepStaleLocks({ maxAgeMs = 300_000 })` removes well-known lock files whose
-mtime exceeds the age threshold. Fresh locks (belonging to a legitimate
-in-flight op) are skipped. It always runs immediately before `gc`, in the same
-entry points (see table below).
+| The Story | May its worktree go? |
+| --- | --- |
+| Landed: `agent::done`, or closed with a merged PR that holds the branch | Yes. The local branch stays, so no commit is lost; a detached HEAD that no branch holds keeps the tree. |
+| Closed any other way | Only when it is clean, its commit is on the remote and no process uses it. |
+| Open, without `agent::done` | No. |
 
-### Sweep & GC entry points
+They differ only for a landed Story's worktree that is dirty or in use: the
+sweep removes it with its leftovers, `/clean-worktrees` keeps it. Neither
+removes a host-owned worktree or the one it runs from. The sweep reports each
+worktree it keeps, with the reason.
 
-Under the v2 single-Story delivery loop, `sweepStaleLocks` and `gc`
-remain `WorktreeManager` methods but have **no automatic caller** — the
-wave-era dispatch/close hooks that invoked them were deleted with the
-epic-runner. The lifecycle surfaces that do run automatically are:
+### What the operator runs
 
-| Entry point                       | Script / caller                                                      | What it cleans                                                                                                          |
-| --------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `boot-sweep.js` (once per `/mandrel-deliver` run, and at `/git-deliver`'s boot; facts in its `--help`) | The merged-branch sweep, then `sweepStaleStoryWorktrees` | Merged `story-*` branches (local + origin); the pending-cleanup ledger, retried without ever terminating a process; the worktree of every `agent::done` Story, and of a closed one unless its tree is dirty, unpushed or in use and no merged PR holds its branch. Each kept tree is reported with its reason. |
-| Story land (close's wait, or `--wait`)    | The post-land tail's worktree-reap step (`WorktreeManager.reap`)      | The per-Story worktree; on a Windows EBUSY-class lock the entry is deferred into `.worktrees/.pending-cleanup.json`.       |
-| Drain pending-cleanup (operator)  | `drain-pending-cleanup.js` (run directly — see below)                 | The pending-cleanup ledger, with optional Windows handle-holder escalation. This is the only path that escalates.         |
+| Command | Use it when |
+| --- | --- |
+| [`/clean-worktrees`](../clean-worktrees.md) | Worktrees still take up disk after a sweep. |
+| `closeout-audit.js --story <id> --execute` | One landed Story left something behind. It touches no other Story's worktree. |
+| `drain-pending-cleanup.js` | A Windows lock keeps a worktree in the pending-cleanup list. |
 
-Operator takeaway: if worktrees or stale locks accumulate, run
-`node .agents/scripts/drain-pending-cleanup.js` — nothing in the
-`/mandrel-plan` → `/mandrel-deliver` loop terminates a handle holder, clears a
-stale lock or GCs on your behalf. Creating or reusing a Story's worktree drops
-that Story's ledger row, so a stale row cannot remove a live checkout.
+Nothing removes a stale `*.lock` file under `.git/`: after a crashed git
+process, check that no git command is running, then delete the file git names.
 
-## Draining the pending-cleanup ledger
+## Draining the pending-cleanup list
 
-`.worktrees/.pending-cleanup.json` accumulates entries when the
-post-land tail cannot remove a worktree on Windows because of
-an EBUSY-class lock. If the holder is a long-lived user-mode process (a
-stranded test runner, a lingering biome/tsc, a node REPL), the lock
-never clears and the entry pins.
+`node .agents/scripts/drain-pending-cleanup.js` works without GitHub. It
+retries every row and, on Windows, ends the processes that hold a file in the
+worktree before it tries again. It is the only command that ends a process, and
+it never deletes a remote branch. Its flags and exit behaviour are in `--help`.
+Run it when:
 
-[`drain-pending-cleanup.js`](../../scripts/drain-pending-cleanup.js)
-runs the standard drain *and* enumerates handle holders via
-PowerShell `Get-CimInstance Win32_Process`, terminating them with
-`taskkill /T /F` before re-trying.
+- the close output reports `pending-cleanup persistent-lock: story-N, ...`;
+- `npm run lint` fails on a nested `biome.json` in a half-removed worktree.
 
-> **Not a slash command (decision overturned).** The drain is **not** a
-> `/drain-pending-cleanup` slash command — it was demoted to a
-> directly-runnable script. The drain is operator-driven:
-> `node .agents/scripts/drain-pending-cleanup.js`.
+It finds holders by executable path and command line, so a lock held by the
+system stays invisible; it then warns `no user-mode holders` and leaves the row
+for the next sweep:
 
-### When to run it manually
+- **Windows Search** (`searchindexer.exe`) and **antivirus** (`MsMpEng.exe`,
+  third-party): exclude the managed root from indexing and scanning, or wait a
+  few minutes.
+- **VS Code**: close the workspace that has the worktree open.
 
-- The close output reports `pending-cleanup persistent-lock: story-N, ...`.
-- `git worktree list` shows a Mandrel-owned `story-N` worktree for a closed Story.
-- `npm run lint` fails because of a nested `biome.json` in a half-reaped
-  worktree.
-
-### Manual usage
+When a row still cannot be cleared, remove the tree by hand from the main
+checkout, once you know it holds no work:
 
 ```bash
-node .agents/scripts/drain-pending-cleanup.js
-```
-
-Its flags — the passive `--no-escalate` drain, the `--dry-run` inspection and
-the `--worktree-root` override — and its exit behaviour are in `--help`.
-Remaining entries are reported on stderr and re-enter the next sweep.
-
-### Escalation limitations
-
-Escalation matches process `ExecutablePath` and `CommandLine`. **Kernel-held
-handles are invisible to user-mode enumeration**:
-
-- **Windows Search indexer** (`searchindexer.exe`) — does not record the
-  worktree path in command line. Workaround: exclude `.worktrees/` in
-  Search Options, or wait for the indexer to release after ~5 min idle.
-- **Antivirus** (`MsMpEng.exe`, third-party AV) — same story. Add
-  `.worktrees/` to scan exclusions if this recurs.
-- **VSCode extension host** — files indexed by an open VSCode workspace.
-  Closing the workspace tab releases handles.
-
-When `findHoldersInPath()` returns `[]` for a stuck entry, the script
-emits a `no user-mode holders` warning and leaves the entry for the next
-sweep — by which time the indexer/AV has usually moved on.
-
-### Drain constraints
-
-- **Never** call `git worktree` directly from inside the drain helper —
-  always go through `pending-cleanup.js` / `force-drain.js`. They
-  enforce manifest atomicity and Stage-1/Stage-2/Stage-3 ordering.
-- **Never** widen `findHoldersInPath()` to kill processes outside the
-  worktree path. Match must be rooted at the worktree directory; a
-  loose match risks terminating unrelated user processes.
-- **Always** treat escalation as best-effort: PowerShell or `taskkill`
-  failures must degrade to "leave the entry in the manifest" rather
-  than throw — the next sweep retries.
-- **Always** preserve the `escalate: false` opt-out path so the
-  legacy `drainPendingCleanup` behaviour is reachable when an operator
-  needs to inspect without acting.
-
-### Last-resort manual recipe
-
-When even escalation can't clear an entry, the pre-`ff34fa9` recipe still
-works:
-
-```bash
-cd <main-checkout>
 node -e "require('fs').rmSync('.worktrees/story-<id>', {recursive:true,force:true})"
 git worktree prune
-git branch -D story-<id>
-git push origin --delete story-<id>
 ```
-
-(Direct `rm -rf .worktrees/story-<id>` may be blocked by the global
-`Bash(rm -rf *)` deny hook. The Node `fs.rmSync` fallback above avoids
-that shell-pattern denial.)
-
-## `.agents` materialization
-
-`.agents/` is a regular tracked directory in every checkout — the framework
-repo tracks it directly, and npm-installed consumers materialize it via
-`mandrel sync`. Because it is not a git submodule, a per-story worktree
-carries no `.agents` gitlink, so `git worktree add` and `git worktree remove`
-need no special handling for it: the directory is created and reaped like any
-other tracked path.
 
 ## node_modules strategies
 
@@ -232,11 +160,10 @@ first-run cost side by side.
 - **`core.longpaths=true`** is set on each new worktree to lift the 260-char
   MAX_PATH ceiling. Some older build tools still truncate even with this flag;
   the pre-flight warning below catches those cases before a build breaks.
-- **Long-path warning**: when `worktreePath.length + 80` exceeds
-  `windowsPathLengthWarnThreshold` (default 240), `WorktreeManager` emits a
-  warning locally.
-  Relocate `delivery.worktreeIsolation.root` to a shorter prefix (e.g.
-  `C:\w`) if you see this.
+- **Long-path warning**: when `worktreePath.length + 80` exceeds 240,
+  `WorktreeManager` emits a warning. Relocate
+  `delivery.worktreeIsolation.root` to a shorter prefix (e.g. `C:\w`) if you
+  see this.
 - **`packed-refs` contention**: two worktrees fetching concurrently can collide
   on `.git/packed-refs.lock`. `gitFetchWithRetry` (`git-utils.js`) retries that
   specific failure up to 3 times with 250/500/1000 ms backoff. Unrelated fetch
@@ -251,14 +178,12 @@ hook bypass) live in [`rules/git-conventions-reference.md` § Push Validation](.
 
 ## Fallback: single-tree mode
 
-Set `delivery.worktreeIsolation.enabled: false` (or omit the block) to
-restore v5.5.1 single-tree behavior:
+With `delivery.worktreeIsolation.enabled: false` every Story runs in the main
+checkout:
 
 - No `git worktree add` / `remove` calls.
 - The `role-scope-guard.js` refusal of a worker commit off `story-<id>`
-  (branch-shaped, so it holds without a worktree) and `computeStoryWaves`
-  focus-area serialization remain in place as the primary race guards.
-- All existing v5.5.1 tests pass in this mode.
+  (branch-shaped, so it holds without a worktree) is the primary race guard.
 
 Pick single-tree mode when:
 
@@ -281,24 +206,16 @@ Human reviewers should **keep using the main checkout** — not a worktree:
 
 ## Constraint
 
-- **Never** call `git worktree` directly — always go through `WorktreeManager`.
-  It enforces `storyId`/`branch` validation and path-traversal checks.
-- **Only** let `WorktreeManager` pass `--force` after its safety checks have
-  established the Story worktree is removable and the plain Windows lock/cwd
-  retry has exhausted. Dirty unmerged work must still refuse deletion.
+- **Never** run `git worktree add`, `remove` or `prune` for a Story from a
+  script or an agent: `WorktreeManager`
+  (`.agents/scripts/lib/worktree-manager.js`) owns `ensure`, `reap` and
+  `prune`, with the id, branch and ownership checks.
 - **Never** commit the `.worktrees/` directory. It must be gitignored.
-- **Always** use the main checkout for code review — not a per-story worktree.
-- **Always** respect `delivery.worktreeIsolation.enabled: false` as a
-  first-class fallback mode, not a degraded one. v5.5.1 single-tree guards
-  (the `role-scope-guard.js` off-branch commit refusal, focus-area serialization)
-  remain the primary defense in that mode.
 
 ## Operator escape hatches
 
-- **Force-remove a worktree**: if a worktree is wedged beyond the framework's
-  bounded retry path (e.g. from a crashed agent), operators can manually run
-  `git worktree remove --force <path>`. Confirm there is no uncommitted work
-  first.
+- **Force-remove a worktree**: `git worktree remove --force <path>`, once you
+  know it holds no uncommitted work.
 - **Disable temporarily**: flip `enabled: false` in `.agentrc.json`. The next
   `/mandrel-deliver` skips worktree creation entirely.
 - **Inspect live worktrees**: `git worktree list --porcelain` on the main

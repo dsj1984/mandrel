@@ -8,20 +8,19 @@
  */
 
 import { isObject } from '../json-utils.js';
-import { FILE_ASSUMPTION_VALUES } from '../orchestration/file-assumption-enum.js';
 import {
+  DELETES,
   isProseBullet,
   matchBarePathToken,
+  readPathLabel,
   suggestPathEntryFix,
 } from './body-format-lints.js';
 import { isFooterSeparator, parseFooterBlockedByRefs } from './footer-block.js';
 
 /**
- * @typedef {'creates'|'refactors-existing'|'exists'|'deletes'} AssumptionEnum
- */
-
-/**
- * @typedef {{ path: string, assumption: AssumptionEnum }} PathEntry
+ * A plain path, or one this Story removes. No other label is kept.
+ *
+ * @typedef {{ path: string, assumption: 'deletes'|null }} PathEntry
  */
 
 /**
@@ -106,8 +105,9 @@ function stripListMarker(line) {
 
 const LIST_BULLET_RE = /^-\s/;
 
-// `path` — assumption: the shape serialize() emits. The inline-JSON bullet is
-// still accepted at parse time because live issue bodies are never rewritten.
+// `path` — deletes: how serialize() writes a removal. Older bodies carry other
+// labels here, or an inline-JSON bullet; both still parse, because live issue
+// bodies are never rewritten.
 const HUMANIZED_PATH_ENTRY_RE = /^`([^`]+)`\s+—\s+(\S+)$/;
 
 // Presentation-only `AC-<n>:` handle (lettered `AC-14a:` too, copied from
@@ -144,12 +144,13 @@ function isListContentLine(line) {
 }
 
 /**
- * Parse one `changes` / `references` bullet: bare path (`assumption: null`),
- * humanized `` `path` — assumption ``, or inline-JSON object.
+ * Parse one `changes` / `references` entry: a bare path, `` `path` — label ``,
+ * or an object (inline JSON in a bullet). `null` for an empty string.
  *
- * @returns {PathEntry}
+ * @returns {PathEntry|null}
+ * @throws {StoryBodyParseError} On prose, or a label that is not known.
  */
-function parsePathEntry(raw, warnings) {
+export function parsePathEntry(raw) {
   if (raw !== null && typeof raw === 'object') {
     return pathEntryFromObject(raw);
   }
@@ -178,19 +179,10 @@ function pathEntryFromBare(str) {
     : 'names no usable path';
   throw new StoryBodyParseError(
     `changes/references entry ${shape} — a bullet must be a single ` +
-      `whitespace-free path token, or a { path, assumption } object: ` +
+      `whitespace-free path token: ` +
       `${str.slice(0, 120)}${pathEntryFixIt(str)}`,
     { field: 'changes', raw: str },
   );
-}
-
-/**
- * A canonical value (pinned), `null` (omitted — persist derives it), or
- * `undefined` (not an assumption — a typo must fail closed).
- */
-function readAssumption(raw) {
-  if (FILE_ASSUMPTION_VALUES.includes(raw)) return raw;
-  return raw == null ? null : undefined;
 }
 
 /**
@@ -198,7 +190,7 @@ function readAssumption(raw) {
  */
 function pathEntryFromObject(raw) {
   const path = typeof raw.path === 'string' ? raw.path.trim() : '';
-  const assumption = readAssumption(raw.assumption);
+  const assumption = readPathLabel(raw.assumption);
   if (path !== '' && assumption !== undefined) {
     return { path, assumption };
   }
@@ -217,9 +209,8 @@ function pathEntryFromHumanized(str) {
   const humanized = str.match(HUMANIZED_PATH_ENTRY_RE);
   if (!humanized) return null;
   const path = humanized[1].trim();
-  if (path.length > 0 && FILE_ASSUMPTION_VALUES.includes(humanized[2])) {
-    return { path, assumption: humanized[2] };
-  }
+  const assumption = readPathLabel(humanized[2]);
+  if (path.length > 0 && assumption !== undefined) return { path, assumption };
   throw new StoryBodyParseError(
     `changes/references entry is a humanized bullet but not a valid PathEntry: ${str.slice(0, 120)}${pathEntryFixIt(str)}`,
     { field: 'changes', raw: str },
@@ -247,7 +238,7 @@ function pathEntryFromInlineJson(str) {
 function pathEntryFixIt(raw) {
   const suggestion = suggestPathEntryFix(raw);
   if (suggestion === null) return '';
-  return ` — Suggested fix: ${suggestion} (adjust the assumption to creates|deletes if this is a new file or a removal).`;
+  return ` — Suggested fix: \`${suggestion}\`, or \`${suggestion}\` — ${DELETES} for a removal.`;
 }
 
 /**
@@ -402,7 +393,7 @@ function parsePathEntrySection(lines, warnings) {
   for (const line of listLines(lines.filter(isListContentLine), warnings)) {
     const stripped = stripListMarker(line);
     if (!stripped) continue;
-    const entry = parsePathEntry(stripped, warnings);
+    const entry = parsePathEntry(stripped);
     if (entry !== null) entries.push(entry);
   }
   return entries;
@@ -555,7 +546,7 @@ function parseStructuredObject(obj) {
 
   const body = {};
   for (const { name, kind } of STRUCTURED_FIELD_SPECS) {
-    body[name] = STRUCTURED_FIELD_NORMALIZERS[kind](obj[name], warnings);
+    body[name] = STRUCTURED_FIELD_NORMALIZERS[kind](obj[name]);
   }
 
   return {
@@ -595,7 +586,7 @@ const STRUCTURED_FIELD_SPECS = [
 ];
 
 /**
- * @type {Record<string, (raw: unknown, warnings: string[]) => unknown>}
+ * @type {Record<string, (raw: unknown) => unknown>}
  */
 const STRUCTURED_FIELD_NORMALIZERS = {
   text: (raw) => (typeof raw === 'string' ? raw.trim() : ''),
@@ -603,10 +594,10 @@ const STRUCTURED_FIELD_NORMALIZERS = {
     Array.isArray(raw)
       ? raw.filter((s) => typeof s === 'string' && s.trim().length > 0)
       : [],
-  pathEntryList: (raw, warnings) => {
+  pathEntryList: (raw) => {
     const entries = [];
     for (const item of Array.isArray(raw) ? raw : []) {
-      const entry = parsePathEntry(item, warnings);
+      const entry = parsePathEntry(item);
       if (entry !== null) entries.push(entry);
     }
     return entries;
@@ -618,8 +609,8 @@ const STRUCTURED_FIELD_NORMALIZERS = {
  */
 function serializePathEntry(entry) {
   if (typeof entry === 'string') return entry;
-  // A bare entry (no assumption) stays bare; persist derives the assumption.
-  return [`\`${entry.path}\``, entry.assumption].filter(Boolean).join(' — ');
+  const path = `\`${entry.path}\``;
+  return entry.assumption === DELETES ? `${path} — ${DELETES}` : path;
 }
 
 /**

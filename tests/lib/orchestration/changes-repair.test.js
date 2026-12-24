@@ -1,10 +1,8 @@
 /**
- * The `changes[]` repair pass persist runs before judging.
- *
- * A plain-string bullet or a trailing parenthetical is rewritten into
- * `{ path, assumption }` by probing the base branch, on both authoring
- * surfaces, and every repair is reported. A string nothing path-shaped can
- * be salvaged from is left alone for the body-shape validator to refuse.
+ * The path-list repair pass persist runs before judging: a note written beside
+ * a path is dropped and reported, on both authoring surfaces and in both
+ * lists. A plain path is not a repair, and what names no path, or carries an
+ * unknown label, is left for the body-shape validator to refuse.
  */
 
 import assert from 'node:assert/strict';
@@ -13,27 +11,24 @@ import {
   renderChangeRepair,
   repairChangeEntries,
 } from '../../../.agents/scripts/lib/orchestration/plan-persist/changes-repair.js';
-import { parse as parseStoryBody } from '../../../.agents/scripts/lib/story-body/story-body.js';
+import {
+  parse as parseStoryBody,
+  StoryBodyParseError,
+} from '../../../.agents/scripts/lib/story-body/story-body.js';
 
-/** Base branch fixture: exactly these paths exist. */
-const AT_BASE = new Set(['src/existing.js', 'lib/old.js']);
-const existsAtBase = (path) => AT_BASE.has(path);
+const plain = (path) => ({ path, assumption: null });
+const removal = (path) => ({ path, assumption: 'deletes' });
 
-function objectStory(changes) {
+function objectStory(changes, references = []) {
   return {
     slug: 'obj',
     type: 'story',
     title: 'Object body',
-    body: {
-      goal: 'Goal.',
-      changes,
-      acceptance: ['done'],
-      verify: ['npm test'],
-    },
+    body: { goal: 'Goal.', changes, references },
   };
 }
 
-function stringStory(changesLines) {
+function stringStory(changes, references = ['- docs/read.md']) {
   return {
     slug: 'str',
     type: 'story',
@@ -43,262 +38,169 @@ function stringStory(changesLines) {
       'Goal.',
       '',
       '## Changes',
-      ...changesLines,
+      ...changes,
       '',
       '## Acceptance',
-      '- done',
+      '- src/other.js passes (soon)',
       '',
-      '## Verify',
-      '- npm test',
+      '## References',
+      ...references,
+      '',
+      '---',
+      'blocked by #12',
+      '- src/after-the-footer.js (new)',
     ].join('\n'),
   };
 }
 
-describe('repairChangeEntries — structured object bodies', () => {
-  it('rewrites a plain-string bullet into { path, assumption } by probing base', () => {
-    const story = objectStory(['src/existing.js', 'src/brand-new.js']);
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(story.body.changes, [
-      { path: 'src/existing.js', assumption: 'refactors-existing' },
-      { path: 'src/brand-new.js', assumption: 'creates' },
+/** Each noted entry, and what it reads as. */
+const NOTED = [
+  ['src/a.js (new)', plain('src/a.js')],
+  ['`src/a.js (new file)`', plain('src/a.js')],
+  ['`src/a.js` (new)', plain('src/a.js')],
+  ['src/a.js — adds the route', plain('src/a.js')],
+  ['`src/a.js` — adds the route', plain('src/a.js')],
+  ['src/a.js — creates', plain('src/a.js')],
+  ['src/a.js — deletes', removal('src/a.js')],
+  ['`src/a.js (old)` — deletes', removal('src/a.js')],
+  ['src/a.js — deletes, replaced by b.js', removal('src/a.js')],
+  ["'src/a.js'", plain('src/a.js')],
+  ['app/(group) (new)', plain('app/(group)')],
+];
+
+describe('repairChangeEntries — a note beside a path', () => {
+  for (const [entry, expected] of NOTED) {
+    it(`reads ${entry} as ${expected.path}, in both lists and both shapes`, () => {
+      const object = objectStory([entry], [entry]);
+      const string = stringStory([`- ${entry}`], [`- ${entry}`]);
+      const objectRepairs = repairChangeEntries([object]);
+      const stringRepairs = repairChangeEntries([string]);
+
+      assert.deepEqual(object.body.changes, [expected]);
+      assert.deepEqual(object.body.references, [expected]);
+      const { body } = parseStoryBody(string.body);
+      assert.deepEqual(
+        [body.changes, body.references],
+        [[expected], [expected]],
+      );
+
+      const reported = ['changes', 'references'].map((field) => ({
+        field,
+        from: entry,
+        ...expected,
+      }));
+      assert.deepEqual(
+        objectRepairs,
+        reported.map((r) => ({ slug: 'obj', ...r })),
+      );
+      assert.deepEqual(
+        stringRepairs,
+        reported.map((r) => ({ slug: 'str', ...r })),
+      );
+    });
+  }
+
+  it('strips the note from an object entry and an inline-JSON bullet, keeping a removal', () => {
+    const entry = { path: 'src/a.js (gone)', assumption: 'deletes' };
+    const object = objectStory([entry, { path: 'src/b.js (new)' }]);
+    assert.equal(repairChangeEntries([object]).length, 2);
+    assert.deepEqual(object.body.changes, [
+      removal('src/a.js'),
+      plain('src/b.js'),
     ]);
-    assert.deepEqual(
-      repairs.map((r) => [r.slug, r.reason, r.assumption]),
-      [
-        ['obj', 'plain-string', 'refactors-existing'],
-        ['obj', 'plain-string', 'creates'],
-      ],
+
+    const string = stringStory([`- ${JSON.stringify(entry)}`]);
+    repairChangeEntries([string]);
+    assert.match(string.body, /^- `src\/a\.js` — deletes$/m);
+  });
+
+  it('touches only the two path sections', () => {
+    const story = stringStory(['- src/a.js (new)', '- src/b.js']);
+    const before = story.body;
+    repairChangeEntries([story]);
+    assert.equal(
+      story.body,
+      before.replace('- src/a.js (new)', '- `src/a.js`'),
     );
   });
 
-  it('salvages a backticked or bullet-marked string and a humanized tail', () => {
-    const story = objectStory([
-      '`src/existing.js`',
-      '- lib/old.js — adds the route',
-    ]);
-    repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(story.body.changes, [
-      { path: 'src/existing.js', assumption: 'refactors-existing' },
-      { path: 'lib/old.js', assumption: 'refactors-existing' },
-    ]);
-  });
-
-  it('strips a trailing parenthetical from an object entry and keeps its authored assumption', () => {
-    const story = objectStory([
-      { path: 'src/existing.js (in place)', assumption: 'refactors-existing' },
-      { path: 'src/new.js (new file)' },
-    ]);
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(story.body.changes, [
-      { path: 'src/existing.js', assumption: 'refactors-existing' },
-      { path: 'src/new.js', assumption: 'creates' },
-    ]);
-    assert.deepEqual(
-      repairs.map((r) => r.reason),
-      ['trailing-parenthetical', 'trailing-parenthetical'],
-    );
-  });
-
-  it('fills a missing assumption on an otherwise clean object entry', () => {
-    const story = objectStory([{ path: 'lib/old.js' }]);
-    const [repair] = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(story.body.changes, [
-      { path: 'lib/old.js', assumption: 'refactors-existing' },
-    ]);
-    assert.equal(repair.reason, 'missing-assumption');
-  });
-
-  it('leaves canonical entries and unsalvageable strings untouched', () => {
-    const changes = [
-      { path: 'src/existing.js', assumption: 'deletes' },
-      'tidy up the persist tests',
-      42,
-      null,
-    ];
-    const story = objectStory([...changes]);
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(story.body.changes, changes);
-    assert.deepEqual(repairs, []);
-  });
-
-  it('reads top-level changes[] when the ticket carries no body', () => {
-    const ticket = {
-      slug: 'flat',
-      type: 'story',
-      title: 'Flat',
-      changes: ['src/existing.js'],
-    };
-    repairChangeEntries([ticket], { existsAtBase });
-    assert.deepEqual(ticket.changes, [
-      { path: 'src/existing.js', assumption: 'refactors-existing' },
-    ]);
+  it('reads top-level lists when the ticket carries no body', () => {
+    const ticket = { slug: 'flat', type: 'story', changes: ['src/a.js (new)'] };
+    repairChangeEntries([ticket]);
+    assert.deepEqual(ticket.changes, [plain('src/a.js')]);
   });
 });
 
-describe('repairChangeEntries — serialized string bodies', () => {
-  it('rewrites plain bullets under ## Changes into the humanized canonical line', () => {
-    const story = stringStory([
-      '- src/existing.js',
-      '- `src/brand-new.js`',
-      '- {"path": "lib/old.js", "assumption": "refactors-existing"}',
-    ]);
-    const before = story.body;
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.equal(repairs.length, 2, 'the canonical JSON line needs no repair');
-    assert.notEqual(story.body, before);
-    const { body } = parseStoryBody(story.body);
-    assert.deepEqual(body.changes, [
-      { path: 'src/existing.js', assumption: 'refactors-existing' },
-      { path: 'src/brand-new.js', assumption: 'creates' },
-      { path: 'lib/old.js', assumption: 'refactors-existing' },
-    ]);
-    // Only the section was touched; the rest of the body is byte-identical.
-    assert.ok(story.body.startsWith('## Goal\nGoal.\n\n## Changes\n'));
-    assert.ok(story.body.endsWith('## Verify\n- npm test'));
-  });
-
-  it('strips a trailing parenthetical inside a humanized or JSON line', () => {
-    const story = stringStory([
-      '- `src/existing.js (edited)` — refactors-existing',
-      '- `src/new.js (new)` — nope',
-      '- {"path": "lib/old.js (kept)", "assumption": "deletes"}',
-    ]);
-    repairChangeEntries([story], { existsAtBase });
-    const { body } = parseStoryBody(story.body);
-    assert.deepEqual(body.changes, [
-      { path: 'src/existing.js', assumption: 'refactors-existing' },
-      { path: 'src/new.js', assumption: 'creates' },
-      { path: 'lib/old.js', assumption: 'deletes' },
-    ]);
-  });
-
-  it('leaves a canonical section and an unsalvageable bullet byte-identical', () => {
-    const story = stringStory([
-      '- `src/existing.js` — refactors-existing',
-      '- tidy things up',
-      '- {not json',
-    ]);
-    const before = story.body;
-    assert.deepEqual(repairChangeEntries([story], { existsAtBase }), []);
-    assert.equal(story.body, before);
-  });
-
-  it('stops at the next heading — a path-shaped Acceptance line is not a changes entry', () => {
-    const story = stringStory(['- src/existing.js']);
-    story.body = story.body.replace('- done', '- src/other.js passes');
-    repairChangeEntries([story], { existsAtBase });
-    assert.match(story.body, /## Acceptance\n- src\/other\.js passes/);
-  });
-});
-
-describe("AC-2: the repair pass scores the parser's grammar (Story #5361)", () => {
-  const WIDE = [
-    'app/[slug]/page.tsx',
+describe('repairChangeEntries — what is not a repair', () => {
+  const CLEAN = [
+    'src/a.js',
+    '`src/a.js`',
+    'app/(marketing)',
     'app/(marketing)/page.tsx',
+    'app/[slug]/page.tsx',
     'src/routes/$id.svelte',
     'Makefile',
+    'src/**/*.js',
+    '`src/a.js` — deletes',
+    '`src/a.js` — creates',
+    '`src/a.js` — refactors-existing',
+    '`src/a.js` — exists',
+    '{"path":"src/a.js","assumption":"exists"}',
+  ];
+  const REFUSED = [
+    '`src/a.js` — delete',
+    'src/a.js — removed',
+    'tidy up the persist tests',
+    '{"path":"src/a.js (x)","assumption":"nope"}',
+    '{not json',
   ];
 
-  it('repairs the route-segment and extensionless paths the parser now admits', () => {
-    const story = objectStory([...WIDE]);
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(
-      story.body.changes,
-      WIDE.map((path) => ({ path, assumption: 'creates' })),
-    );
-    assert.equal(repairs.length, WIDE.length);
+  it('leaves a clean entry as authored', () => {
+    for (const entry of CLEAN) {
+      const object = objectStory([entry], [entry]);
+      const string = stringStory([`- ${entry}`], [`- ${entry}`]);
+      const before = string.body;
+      assert.deepEqual(repairChangeEntries([object, string]), [], entry);
+      assert.deepEqual(object.body.changes, [entry]);
+      assert.equal(string.body, before);
+      assert.doesNotThrow(() => parseStoryBody(before));
+    }
   });
 
-  it('agrees with the parser bullet for bullet — one grammar, two consumers', () => {
-    const story = stringStory(WIDE.map((path) => `- \`${path}\``));
-    repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(
-      parseStoryBody(story.body).body.changes,
-      WIDE.map((path) => ({ path, assumption: 'creates' })),
-    );
+  it('leaves an unknown label and prose for the parser to refuse', () => {
+    for (const entry of REFUSED) {
+      const story = stringStory([`- ${entry}`]);
+      const before = story.body;
+      assert.deepEqual(repairChangeEntries([story]), [], entry);
+      assert.equal(story.body, before);
+      assert.throws(() => parseStoryBody(before), StoryBodyParseError, entry);
+    }
+    const items = [42, null, { assumption: 'deletes' }, { path: ' (x)' }];
+    const story = objectStory([...items]);
+    assert.deepEqual(repairChangeEntries([story]), []);
+    assert.deepEqual(story.body.changes, items);
   });
 
-  it('still leaves a whitespace-bearing prose bullet for the validator to refuse', () => {
-    const story = stringStory(['- rework the handler wiring']);
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(repairs, []);
-    assert.ok(story.body.includes('- rework the handler wiring'));
-  });
-});
-
-describe('repairChangeEntries — totality and reporting', () => {
   it('ignores non-Story tickets, null entries and a non-array argument', () => {
-    const feature = { slug: 'f', type: 'feature', body: { changes: ['x.js'] } };
-    assert.deepEqual(
-      repairChangeEntries([feature, null, undefined], { existsAtBase }),
-      [],
-    );
-    assert.deepEqual(feature.body.changes, ['x.js']);
-    assert.deepEqual(repairChangeEntries(undefined, { existsAtBase }), []);
-  });
-
-  it('renders each repair as the dry-run line the operator reads', () => {
-    const line = renderChangeRepair({
-      slug: 's',
-      from: 'src/x.js (new)',
-      path: 'src/x.js',
-      assumption: 'creates',
-      reason: 'trailing-parenthetical',
-    });
-    assert.match(line, /Story "s"/);
-    assert.match(line, /trailing parenthetical/);
-    assert.match(line, /\{"path":"src\/x\.js","assumption":"creates"\}/);
-    assert.match(line, /by probing base/);
-    assert.match(
-      renderChangeRepair({
-        slug: 's',
-        from: 'a/b.js',
-        path: 'a/b.js',
-        assumption: 'creates',
-        reason: 'plain-string',
-      }),
-      /plain-string bullet/,
-    );
-    assert.match(
-      renderChangeRepair({
-        slug: 's',
-        from: 'a/b.js',
-        path: 'a/b.js',
-        assumption: 'creates',
-        reason: 'missing-assumption',
-      }),
-      /missing assumption/,
-    );
+    const epic = { slug: 'e', type: 'epic', body: { changes: ['x.js (new)'] } };
+    assert.deepEqual(repairChangeEntries([epic, null, undefined]), []);
+    assert.deepEqual(epic.body.changes, ['x.js (new)']);
+    assert.deepEqual(repairChangeEntries(undefined), []);
   });
 });
 
-describe('repairChangeEntries — bare references[] entries (Story #5516)', () => {
-  it('derives a structured bare reference present at base as `exists`, leaving an absent one bare', () => {
-    const story = objectStory(['src/existing.js']);
-    story.body.references = ['lib/old.js', 'docs/absent.md'];
-    const repairs = repairChangeEntries([story], { existsAtBase });
-    assert.deepEqual(story.body.references, [
-      { path: 'lib/old.js', assumption: 'exists' },
-      'docs/absent.md',
-    ]);
-    const derived = repairs.filter((r) => r.reason === 'derived-read');
-    assert.equal(derived.length, 1);
+describe('renderChangeRepair', () => {
+  it('names the Story, the list, the entry and what it became', () => {
+    const [change, reference] = repairChangeEntries([
+      objectStory(['src/x.js (old) — deletes'], ['docs/y.md (read first)']),
+    ]).map(renderChangeRepair);
     assert.match(
-      renderChangeRepair(derived[0]),
-      /references\[\] entry "lib\/old\.js" derived as a read of an existing path/,
+      change,
+      /^Story "obj": changes\[\] entry "src\/x\.js \(old\) — deletes" repaired to `src\/x\.js` — deletes /,
     );
-  });
-
-  it('rewrites a serialized bare References bullet and leaves pinned ones alone', () => {
-    const story = stringStory(['- src/existing.js']);
-    story.body +=
-      '\n\n## References\n- lib/old.js\n- `src/existing.js` — exists\n- docs/absent.md';
-    repairChangeEntries([story], { existsAtBase });
-    const { body } = parseStoryBody(story.body);
-    assert.deepEqual(body.references, [
-      { path: 'lib/old.js', assumption: 'exists' },
-      { path: 'src/existing.js', assumption: 'exists' },
-      { path: 'docs/absent.md', assumption: null },
-    ]);
+    assert.match(
+      reference,
+      /^Story "obj": references\[\] entry "docs\/y\.md \(read first\)" repaired to `docs\/y\.md` /,
+    );
   });
 });

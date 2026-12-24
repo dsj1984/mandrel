@@ -237,8 +237,7 @@ function appendPlanningGuidance(envelope, guidance, block) {
 export const STORIES_TEMPLATE_FILENAME = 'stories.template.json';
 
 /**
- * Template `changes[]`: the seed-predicted paths as bare strings (persist
- * derives each assumption against the base branch), or one placeholder.
+ * Template `changes[]`: the seed-predicted paths, or one placeholder.
  *
  * @param {{ predictedPaths?: string[] }|null|undefined} complexitySignals
  */

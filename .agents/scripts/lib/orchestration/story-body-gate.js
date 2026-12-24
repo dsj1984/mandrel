@@ -12,7 +12,7 @@ import {
 /**
  * @throws {ValidationError} `code: 'story-body-unparseable'`.
  */
-export function parseStoryBodyOrThrow(story) {
+function parseStoryBodyOrThrow(story) {
   try {
     return parseStoryBody(story.body).body;
   } catch (err) {
@@ -36,7 +36,7 @@ export function parseStoryBodyOrThrow(story) {
 }
 
 /**
- * Must run before the git-probe gates, whose whitelist is the parsed body.
+ * Object bodies are left to the body-shape validator, which batches its errors.
  *
  * @param {{ tickets: object[] }} opts
  */

@@ -14,6 +14,11 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveStoryWorkerModel } from './lib/config/agent-models.js';
+import {
+  RUN_LEDGER_BASENAME,
+  RUN_LEDGER_KIND,
+  runDirName,
+} from './lib/config/temp-paths.js';
 import { getPaths, resolveConfig } from './lib/config-resolver.js';
 import { takeRefusedLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
@@ -53,7 +58,7 @@ const USAGE = {
     ],
     [
       '--run-id <id>',
-      'Pin the run directory under <tempRoot>. Default: a stable digest of the Story id set, so every beat of the same run finds the same ledger.',
+      'Pin the run directory under <tempRoot>. Default: a stable digest of the Story id set, so every beat of the same run finds the same ledger. A path separator is refused (exit 1).',
     ],
     ['--cwd <path>', 'Main checkout. Default: the current directory.'],
   ],
@@ -105,6 +110,19 @@ export function readLedgerDispatched(
 }
 
 /**
+ * Mark the run alive. A beat that hands nothing out leaves the ledger as it
+ * was, and the temp purge takes a run folder no file of which is recent.
+ */
+function touchLedger(ledgerPath) {
+  const now = new Date();
+  try {
+    fs.utimesSync(ledgerPath, now, now);
+  } catch {
+    // No ledger yet: this beat may write the first one.
+  }
+}
+
+/**
  * Append-only: nothing removes an id, so none can be forgotten.
  *
  * @param {{ writeFileFn?: (p: string, c: string, enc: string) => void }} [deps]
@@ -115,7 +133,7 @@ function writeLedger(
 ) {
   const merged = [...new Set([...dispatched, ...ready])].sort((a, b) => a - b);
   const payload = {
-    kind: 'deliver-run-ledger',
+    kind: RUN_LEDGER_KIND,
     runId,
     stories,
     dispatched: merged,
@@ -336,7 +354,8 @@ export function resolveRunIds({ stories, handoff }) {
 }
 
 /**
- * Where a run keeps its state. Resolves paths only; creates nothing.
+ * Where a run keeps its state, or `{ error }` for a refused `--run-id`.
+ * Resolves paths only; creates nothing.
  *
  * @param {{ ids: number[], runId?: string, cwd?: string, config?: object }} args
  */
@@ -345,17 +364,23 @@ function resolveRun({ ids, runId: runIdOverride, cwd, config }, deps) {
   const mainRepo = path.resolve(cwd ?? process.cwd());
   const resolved = config ?? resolveConfigFn({ cwd: mainRepo });
   const runId = runIdOverride ?? deriveRunId(ids);
+  let dirName;
+  try {
+    dirName = runDirName(runId);
+  } catch (err) {
+    return { error: `[deliver-run] --run-id: ${err.message}` };
+  }
   const runTempDir = path.resolve(
     mainRepo,
     getPaths(resolved).tempRoot,
-    `run-${runId}`,
+    dirName,
   );
   return {
     mainRepo,
     resolved,
     runId,
     runTempDir,
-    ledgerPath: path.join(runTempDir, 'ledger.json'),
+    ledgerPath: path.join(runTempDir, RUN_LEDGER_BASENAME),
   };
 }
 
@@ -397,6 +422,7 @@ export async function runDeliverRunPeek(args = {}, deps = {}) {
   if (error) return inputErrorResult(error);
 
   const run = resolveRun({ ...args, ids }, deps);
+  if (run.error) return inputErrorResult(run.error);
   const ledgered = readLedgerDispatched(run.ledgerPath, deps);
   const { envelope, exitCode } = await tickRun(
     args,
@@ -422,11 +448,11 @@ export async function runDeliverRunBeat(args = {}, deps = {}) {
   const { ids, handoffIds, error } = resolveRunIds(args);
   if (error) return inputError(error);
 
-  const { mainRepo, resolved, runId, runTempDir, ledgerPath } = resolveRun(
-    { ...args, ids },
-    deps,
-  );
+  const run = resolveRun({ ...args, ids }, deps);
+  if (run.error) return inputError(run.error);
+  const { mainRepo, resolved, runId, runTempDir, ledgerPath } = run;
   mkdirFn(runTempDir, { recursive: true });
+  touchLedger(ledgerPath);
   const ledgered = readLedgerDispatched(ledgerPath, entryDeps);
 
   const {

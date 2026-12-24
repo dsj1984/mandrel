@@ -82,7 +82,6 @@ describe('pending-cleanup — an entry recorded mid-drain survives', () => {
       storyId: 101,
       branch: 'story-101',
       path: drainingPath,
-      push: true,
     });
 
     const gate = deferred();
@@ -105,7 +104,6 @@ describe('pending-cleanup — an entry recorded mid-drain survives', () => {
       storyId: 202,
       branch: 'story-202',
       path: latePath,
-      push: false,
     });
 
     gate.resolve();
@@ -132,7 +130,6 @@ describe('pending-cleanup — an entry recorded mid-drain survives', () => {
       storyId: 303,
       branch: 'story-303',
       path: stuck,
-      push: false,
     });
 
     const result = await drainPendingCleanup({
@@ -175,7 +172,6 @@ describe('pending-cleanup — the manifest is written via rename', () => {
       storyId: 404,
       branch: 'story-404',
       path: path.join(worktreeRoot, 'story-404'),
-      push: false,
     });
 
     assert.equal(
@@ -195,7 +191,6 @@ describe('pending-cleanup — the manifest is written via rename', () => {
       storyId: 505,
       branch: 'story-505',
       path: path.join(worktreeRoot, 'story-505'),
-      push: false,
     });
     const leftovers = fs
       .readdirSync(worktreeRoot)
@@ -217,7 +212,6 @@ describe('pending-cleanup — the manifest is written via rename', () => {
           storyId: 808,
           branch: 'story-808',
           path: path.join(worktreeRoot, 'story-808'),
-          push: false,
         }),
       /EXDEV/,
     );
@@ -245,7 +239,6 @@ describe('pending-cleanup — read-modify-write runs under a manifest lock', () 
       storyId: 606,
       branch: 'story-606',
       path: path.join(worktreeRoot, 'story-606'),
-      push: false,
     });
     assert.deepEqual(strayLocks(), [], 'lock released after record');
 
@@ -265,7 +258,6 @@ describe('pending-cleanup — read-modify-write runs under a manifest lock', () 
       storyId: 707,
       branch: 'story-707',
       path: path.join(worktreeRoot, 'story-707'),
-      push: false,
     });
 
     assert.equal(entry.storyId, 707);

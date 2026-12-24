@@ -193,59 +193,9 @@ test('ticket-validator: fails fast on unknown depends_on slug', () => {
   assert.throws(() => validateAndNormalizeTickets(tickets), /unknown slugs/);
 });
 
-test('ticket-validator: shared probe cache — each path probed once across both gates', () => {
-  // Arrange: two Stories where the same path appears in one Story's AC text
-  // (scanned by validateAcFreshness) and another Story's body.changes
-  // assumption (scanned by validateStoryFileAssumptions). The shared
-  // memoized runner should invoke the underlying probe exactly once per
-  // unique (baseBranchRef, path) pair, not once per validator.
-  const probeCalls = [];
-  const gitRunner = ({ baseBranchRef, path }) => {
-    probeCalls.push(`${baseBranchRef}:${path}`);
-    // Simulate the path existing so neither gate raises an error.
-    return true;
-  };
-
-  const sharedPath = '.agents/scripts/lib/orchestration/ticket-validator.js';
-
-  const tickets = [
-    makeStory('S1', {
-      // body.changes object-form triggers validateStoryFileAssumptions
-      body: {
-        goal: 'refactor the validator',
-        changes: [{ path: sharedPath, assumption: 'refactors-existing' }],
-        acceptance: ['Observable outcome is met.'],
-        verify: ['node --test'],
-      },
-      acceptance: ['Observable outcome is met.'],
-      verify: ['node --test'],
-    }),
-    makeStory('S2', {
-      // AC text references the same path — triggers validateAcFreshness
-      acceptance: [`The change is consistent with \`${sharedPath}\` exports.`],
-      verify: ['node --test'],
-    }),
-  ];
-
-  validateAndNormalizeTickets(tickets, {
-    baseBranchRef: 'main',
-    gitRunner,
-  });
-
-  const uniqueCalls = [...new Set(probeCalls)];
-  assert.deepEqual(
-    uniqueCalls,
-    probeCalls,
-    `Expected each path to be probed once; got ${probeCalls.length} calls for ${uniqueCalls.length} unique paths`,
-  );
-});
-
 /**
  * The canonical authoring shape is a **serialized string
- * body** with `acceptance[]` at the ticket's **top level**. Two gates read
- * the body only, so on every real plan they scanned nothing and passed
- * vacuously. These tests drive that exact shape rather than mirroring the
- * criteria into both places (which is what hid the defect).
+ * body** with `acceptance[]` at the ticket's **top level**.
  */
 
 function canonicalStory(slug, { acceptance, body }) {
@@ -279,10 +229,7 @@ test('acceptance items no longer carry a subject-prefix gate (Story #5342)', () 
   );
 });
 
-test('an unparseable body fails as a named body error, not a freshness miss', () => {
-  // The defect: collectTaskChangesPaths swallowed the parse failure and
-  // returned an empty whitelist, so the freshness gate then reported "files
-  // do not exist at main" naming the very paths the Story *had* declared.
+test('an unparseable body fails as a named body error, not a stale path', () => {
   const declaredPath = '.agents/scripts/lib/duplicate-search.js';
   const malformed = [
     '## Goal',
@@ -297,10 +244,9 @@ test('an unparseable body fails as a named body error, not a freshness miss', ()
 
   let caught;
   try {
-    validateAndNormalizeTickets(
-      [canonicalStory('S1', { acceptance: ['It works.'], body: malformed })],
-      { baseBranchRef: 'main', gitRunner: () => false },
-    );
+    validateAndNormalizeTickets([
+      canonicalStory('S1', { acceptance: ['It works.'], body: malformed }),
+    ]);
   } catch (err) {
     caught = err;
   }

@@ -152,11 +152,13 @@ node .agents/scripts/plan-persist.js \
   [--epic <id> | --epic-title "<name>" --epic-goal "<one paragraph>"]
 ```
 
-The run lists its **persist warnings** (a `creates` / `refactors-existing` the
-base branch disagrees with, a goal or acceptance path absent at base, an empty
-`verify[]`, a source id assigned to the primary Story by default, an open
-question in a body) and the `changes[]` repairs it applied
-([list](helpers/plan-reference.md)). Read them; they never stop the persist.
+The run lists its **persist warnings** (a path in the text or in `references[]`
+that is absent at base, an empty `verify[]`, a source id assigned to the primary
+Story by default, an open question in a body), the repairs it applied
+([list](helpers/plan-reference.md)), and one line naming the declared paths that
+are **new at base**, where a mistyped path shows. Read them; they never stop the
+persist. **Exit 3** means a new page has no navigation entry: the refusal says
+what to add to `stories.json`.
 
 Persist creates `type::story` issue(s), `blocked by #<id>` footers for every
 `depends_on` edge, and on a Gate #3 yes links them under a `type::epic`

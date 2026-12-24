@@ -10,6 +10,7 @@
  */
 
 import { extractChangePaths } from '../story-body/story-body.js';
+import { extractProsePaths } from './prose-paths.js';
 import { deriveChangeLevel } from './review-depth.js';
 
 // No predicted-size ceilings: a size the caller declares about itself is not
@@ -79,25 +80,8 @@ function firstRiskViolation(shape) {
   return null;
 }
 
-/** Cap on predicted-path extraction, to bound pathological seeds. */
+/** Cap on the predicted paths, to bound pathological seeds. */
 const MAX_PREDICTED_PATHS = 50;
-
-/**
- * Path-like tokens (a `/` plus a dotted extension) in a seed.
- *
- * @returns {string[]} Deduplicated, in order of first appearance.
- */
-function extractPredictedPaths(text) {
-  if (typeof text !== 'string' || text.length === 0) return [];
-  const re = /(?:^|[\s`'"([])((?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,8})/gm;
-  const seen = new Set();
-  let match = re.exec(text);
-  while (match !== null && seen.size < MAX_PREDICTED_PATHS) {
-    seen.add(match[1]);
-    match = re.exec(text);
-  }
-  return [...seen];
-}
 
 /**
  * Advisory signals for a planning seed — they ground the authoring
@@ -108,7 +92,7 @@ function extractPredictedPaths(text) {
  */
 export function buildComplexitySignals({ seedText } = {}) {
   return {
-    predictedPaths: extractPredictedPaths(seedText),
+    predictedPaths: extractProsePaths(seedText).slice(0, MAX_PREDICTED_PATHS),
     advisory: /** @type {const} */ (true),
     routingAuthority: /** @type {const} */ (false),
   };

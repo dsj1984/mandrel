@@ -4,29 +4,24 @@
  * manifest. Called by `runWorktreeSweep` (`boot-sweep.js`) under the shared
  * merged-branch sweep lock.
  *
- * `agent::done` proves the work landed, so that tree goes with its leftovers.
- * A Story that is only closed proves nothing: its tree goes when it holds no
- * unique work and no live process, or when a merged PR holds everything on
- * its branch. An open Story's tree, the one the running process was loaded
- * from or is working in (`findRunningCodeInside`) and a host-owned one
- * (`removalRefusal`) always stay, and `reapOnSuccess: false` keeps them all.
+ * `storyTreeKeepReason` decides whether a Story's tree may go; a landed one
+ * goes with its leftovers. The tree the running process was loaded from or is
+ * working in (`findRunningCodeInside`) and a host-owned one (`removalRefusal`)
+ * always stay, and `reapOnSuccess: false` keeps them all.
  *
  * Removal goes through `removeWorktreeWithRecovery`, which discards whatever
  * the tree holds: every check runs here first. Branches are never deleted
  * here (the merged-branch sweep owns them) and no process is terminated.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { keepsStoryWorktrees } from '../../config/worktree-isolation.js';
 import {
   managedProjectDir,
   resolveWorktreeRoot,
 } from '../../config/worktree-root.js';
-import { gh as defaultGh } from '../../gh-exec.js';
 import * as defaultGit from '../../git-utils.js';
 import { NOOP_LOGGER } from '../../Logger.js';
-import { AGENT_LABELS } from '../../label-constants.js';
 import { concurrentMap } from '../../util/concurrent-map.js';
 import {
   drainPendingCleanup,
@@ -40,18 +35,12 @@ import {
 import { removalRefusal, worktreeStoryId } from '../../worktree/ownership.js';
 import {
   listProcessCwds,
-  liveProcessReason,
-  uniqueWorkReason,
+  storyStanding,
+  storyTreeKeepReason,
 } from '../../worktree/removal-guards.js';
 import { parseWorktreePorcelain } from '../../worktree-manager.js';
-import { resolveStoryHeadPr } from '../story-head-pr.js';
 
 const TICKET_READ_CONCURRENCY = 8;
-
-function hasDoneLabel(ticket) {
-  const labels = Array.isArray(ticket?.labels) ? ticket.labels : [];
-  return labels.includes(AGENT_LABELS.DONE);
-}
 
 function sweepConfig(opts) {
   return opts.config ?? opts.ctx?.config;
@@ -97,7 +86,8 @@ function resolveSweepOptions(opts) {
     repoRoot,
     platform,
     git: opts.git ?? defaultGit,
-    gh: opts.gh ?? defaultGh,
+    gh: opts.gh,
+    onlyStoryId: opts.onlyStoryId ?? null,
     keepAll: keepsStoryWorktrees(sweepConfig(opts)),
     processCwds: lazyProcessCwds(opts, platform),
     logger: opts.logger ?? ctx?.logger ?? NOOP_LOGGER,
@@ -132,45 +122,22 @@ function readStoryTickets(entries, o) {
   );
 }
 
-/**
- * Whether a merged PR holds everything on the Story's branch, asked only once
- * a guard has tripped. The PR speaks for the branch, so a tree on any other
- * commit is not covered by it.
- *
- * @returns {Promise<{ landed: boolean, unread?: string }>}
- */
-async function landedByPr(r, o) {
-  const storyBranch = defaultGit.getStoryBranch(r.storyId);
-  try {
-    const head = await resolveStoryHeadPr({
-      gh: o.gh,
-      storyBranch,
-      cwd: o.repoRoot,
-      gitSpawnFn: o.git.gitSpawn,
-    });
-    if (head.kind === 'unknown') return { landed: false, unread: head.detail };
-    const covered =
-      r.entry.branch === storyBranch || r.entry.head === head.row?.headRefOid;
-    return { landed: head.kind === 'landed' && covered };
-  } catch (err) {
-    return { landed: false, unread: err?.message ?? String(err) };
+async function verdict(r, o) {
+  const reason = await storyTreeKeepReason({
+    rec: r.entry,
+    storyId: r.storyId,
+    ticket: r.ticket,
+    repoRoot: o.repoRoot,
+    git: o.git,
+    gh: o.gh,
+    processCwds: o.processCwds,
+    platform: o.platform,
+  });
+  if (reason) {
+    o.logger.warn(
+      `worktree-sweep: kept the worktree of closed Story #${r.storyId} path=${r.wtPath} — ${reason}`,
+    );
   }
-}
-
-/** Why a closed Story's tree stays, or `null` when nothing would be lost. */
-async function unlandedReason(r, o) {
-  // Already gone from disk: only the registration is left to remove.
-  if (!fs.existsSync(r.wtPath)) return null;
-  const tripped =
-    uniqueWorkReason(r.entry, o.git) ??
-    liveProcessReason(r.wtPath, o.processCwds(), o.platform);
-  if (!tripped) return null;
-  const { landed, unread } = await landedByPr(r, o);
-  if (landed) return null;
-  const reason = unread ? `${tripped}; pr-lookup-failed: ${unread}` : tripped;
-  o.logger.warn(
-    `worktree-sweep: kept the worktree of closed Story #${r.storyId} path=${r.wtPath} — ${reason}`,
-  );
   return reason;
 }
 
@@ -181,8 +148,7 @@ async function keepReason(r, o) {
     );
     return `provider-error: ${r.error.message}`;
   }
-  const done = hasDoneLabel(r.ticket);
-  if (!done && r.ticket?.state !== 'closed') return 'story-open';
+  if (storyStanding(r.ticket) === 'open') return 'story-open';
   const selfPath = findRunningCodeInside(o, r.wtPath, o.guardPaths);
   if (selfPath) {
     o.logger.warn(
@@ -195,7 +161,7 @@ async function keepReason(r, o) {
     managed: o.managed,
     platform: o.platform,
   });
-  return refusal ?? (done ? null : unlandedReason(r, o));
+  return refusal ?? verdict(r, o);
 }
 
 async function removeOne(r, o) {
@@ -218,6 +184,10 @@ async function removeOne(r, o) {
     : `remove-failed: ${res.reason ?? 'worktree-remove-failed'}`;
 }
 
+function inScope(storyId, o) {
+  return o.onlyStoryId === null || storyId === o.onlyStoryId;
+}
+
 /**
  * Retry the removals earlier runs could not finish. A row naming a tree in use
  * is stale: the Story was taken up again, and draining it would delete live
@@ -225,6 +195,7 @@ async function removeOne(r, o) {
  */
 function drainPending(o) {
   for (const row of readManifest(o.worktreeRoot)) {
+    if (!inScope(row.storyId, o)) continue;
     if (row.path && findRunningCodeInside(o, row.path, o.guardPaths)) {
       removePendingCleanup(o.worktreeRoot, row.storyId);
     }
@@ -232,6 +203,7 @@ function drainPending(o) {
   return drainPendingCleanup({
     repoRoot: o.repoRoot,
     worktreeRoot: o.worktreeRoot,
+    onlyStoryId: o.onlyStoryId,
     git: o.git,
     fsRm: o.fsRm,
     logger: o.logger,
@@ -256,6 +228,8 @@ function keepEvery(entries) {
  *   leaves the pending-cleanup manifest alone.
  * @param {string[]} [opts.runningPaths] Extra paths the running process owns.
  * @param {object} [opts.gh]        Looks up a closed Story's merged PR.
+ * @param {number} [opts.onlyStoryId] Look at this Story's tree and pending
+ *   removal only.
  * @param {typeof listProcessCwds} [opts.listProcessCwdsFn]
  * @returns {Promise<{
  *   reaped: Array<{ storyId: number, path: string }>,
@@ -279,7 +253,9 @@ export async function sweepStaleStoryWorktrees(opts = {}) {
     return { reaped, skipped };
   }
 
-  const entries = parseWorktreePorcelain(listRes.stdout || '');
+  const entries = parseWorktreePorcelain(listRes.stdout || '').filter((entry) =>
+    inScope(worktreeStoryId(entry), o),
+  );
   if (o.keepAll) return keepEvery(entries);
   const reads = await readStoryTickets(entries, o);
 

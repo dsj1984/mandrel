@@ -14,20 +14,3 @@ export function resolveNavConfig(config) {
     navRegistry: toList(nav.navRegistry),
   };
 }
-
-/**
- * Paths a Story declares: `"path": "…"` change descriptors plus path-like
- * inline code spans.
- */
-export function extractStoryPaths(body) {
-  if (typeof body !== 'string' || body.length === 0) return [];
-  const paths = new Set();
-  for (const m of body.matchAll(/"path"\s*:\s*"([^"]+)"/g)) {
-    paths.add(m[1]);
-  }
-  for (const m of body.matchAll(/`([^`]+)`/g)) {
-    const token = m[1].trim();
-    if (/[/.]/.test(token) && !token.includes(' ')) paths.add(token);
-  }
-  return [...paths];
-}

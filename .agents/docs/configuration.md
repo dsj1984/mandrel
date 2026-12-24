@@ -156,8 +156,8 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `tempRetention` | No | `object` | — | Story #4794. Auto-purge of spent temp artifacts once their Story lands. Classification is an allowlist: only the declared classes below are ever deleted, so unrecognized files under tempRoot are reported with their size and left alone (`/clean-temp` is the operator path for them). signals.ndjson is never purged by any path. |
 | `tempRetention.enabled` | No | `boolean` | `true` | Master switch. Default true — reclaiming a landed Story's gate transcripts and validation evidence is the behaviour, and this knob turns it off. When false every purge path is a reported no-op. |
 | `tempRetention.classes` | No | `object` | — | Per-class opt-out. Each defaults to true; set one false to keep that family while the rest are purged. |
-| `tempRetention.classes.orchestrationLogs` | No | `boolean` | `true` | <tempRoot>/orchestration/*.log — close gate transcripts and terse-result detail dumps. |
-| `tempRetention.classes.validationEvidence` | No | `boolean` | `true` | Per-Story validation-evidence.json, lifecycle.ndjson, and manifest.md under the standalone and per-run story trees. |
+| `tempRetention.classes.orchestrationLogs` | No | `boolean` | `true` | <tempRoot>/orchestration/*.{log,json} — close gate transcripts and terse-result detail dumps — and each `/mandrel-deliver` run folder, <tempRoot>/run-<id>/, once its newest file is past the age floor. |
+| `tempRetention.classes.validationEvidence` | No | `boolean` | `true` | Per-Story validation-evidence.json, lifecycle.ndjson, and manifest.md under <tempRoot>/standalone/stories/. |
 | `tempRetention.classes.auditResults` | No | `boolean` | `true` | <tempRoot>/audits/ — audit lens reports (audit-results/) and audit working artifacts. |
 | `tempRetention.classes.planDirs` | No | `boolean` | `true` | <tempRoot>/plan-<slug>/ — abandoned plan authoring dirs. Age-floored only; the current run is always excluded. |
 | `tempRetention.classes.scratch` | No | `boolean` | `true` | <tempRoot>/scratch/ — agent-authored scratch. `scratch/story-<id>/` is purged when that Story lands; any other `scratch/` entry is age-floored. |
@@ -374,9 +374,9 @@ policy and the same-wave collision refusal as its signals.
 
 There is no snapshot knob to tune: Story #4811 retired the structural-snapshot
 block outright. Spec authoring is grounded by the author's own targeted repo
-retrieval plus the Phase 8 `validateStoryFileAssumptions` gate, which probes
-every authored `{path, assumption}` against the real tree as a hard error — a
-pre-computed inventory added a second, staler answer to the same question.
+retrieval plus persist's path checks, which compare every path a plan names
+with the base branch — a pre-computed inventory added a second, staler answer
+to the same question.
 A config still carrying the retired key is a hard validation failure; the
 2.20.0 retirement migration strips it on upgrade.
 

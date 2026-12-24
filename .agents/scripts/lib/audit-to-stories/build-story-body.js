@@ -37,7 +37,7 @@ function goalFromGroup(group) {
 }
 
 /**
- * @returns {Array<{ path: string, assumption: string }>}
+ * @returns {Array<{ path: string }>}
  */
 function changesFromGroup(group) {
   const fromGroup = Array.isArray(group.files) ? group.files : [];
@@ -49,7 +49,7 @@ function changesFromGroup(group) {
       (p) => typeof p === 'string' && p.length > 0,
     ),
   );
-  return paths.map((path) => ({ path, assumption: 'refactors-existing' }));
+  return paths.map((path) => ({ path }));
 }
 
 /**
