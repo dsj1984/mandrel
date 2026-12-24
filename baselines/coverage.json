@@ -1011,6 +1011,12 @@
       "functions": 66.67
     },
     {
+      "path": ".agents/scripts/lib/claude/write-projection.js",
+      "lines": 100,
+      "branches": 96.55,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/clean-temp.js",
       "lines": 98.27,
       "branches": 94.29,
@@ -4569,6 +4575,12 @@
       "functions": 80
     },
     {
+      "path": "lib/cli/projections.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": "lib/cli/registry.js",
       "lines": 100,
       "branches": 100,
@@ -4608,6 +4620,12 @@
       "path": "lib/cli/uninstall.js",
       "lines": 99.75,
       "branches": 96.97,
+      "functions": 100
+    },
+    {
+      "path": "lib/cli/update-git.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
