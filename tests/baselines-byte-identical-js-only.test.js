@@ -6,15 +6,14 @@ import {
   buildBaselineEnvelope,
   scanAndScore,
 } from '../.agents/scripts/lib/crap-utils.js';
-import { calculateForFile } from '../.agents/scripts/lib/maintainability-engine.js';
-import { calculateAll } from '../.agents/scripts/lib/maintainability-utils.js';
+import { calculateReportForFile } from '../.agents/scripts/lib/maintainability-engine.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 /**
  * Acceptance criterion: existing JS-only consumer
  * baselines are byte-identical before vs. after the kernel bump. The
- * scoring data section (the file→score map for MI; the rows array for
- * CRAP) does not drift when only the kernel version label changes —
+ * scoring data section (the module index the kernel computes; the rows
+ * array for CRAP) does not drift when only the kernel version label changes —
  * because the strip-then-analyze pipeline is a no-op for `.js`/`.mjs`/
  * `.cjs` paths.
  *
@@ -63,16 +62,14 @@ export function tally(items) {
 }
 `;
 
-test('maintainability — JS scoring is byte-identical to pinned snapshot (no kernel drift)', async () => {
+test('kernel — JS scoring is byte-identical to pinned snapshot (no kernel drift)', () => {
   const dir = mkTmp();
-  const cwd = process.cwd();
   try {
-    process.chdir(dir);
     fs.writeFileSync(path.join(dir, 'a.js'), FIXTURE_A);
     fs.writeFileSync(path.join(dir, 'b.mjs'), FIXTURE_B);
 
-    const aScore = calculateForFile(path.join(dir, 'a.js'));
-    const bScore = calculateForFile(path.join(dir, 'b.mjs'));
+    const aScore = calculateReportForFile(path.join(dir, 'a.js')).moduleScore;
+    const bScore = calculateReportForFile(path.join(dir, 'b.mjs')).moduleScore;
 
     assert.strictEqual(
       aScore,
@@ -84,17 +81,7 @@ test('maintainability — JS scoring is byte-identical to pinned snapshot (no ke
       132.146,
       'tally() score must match pre-bump kernel output exactly',
     );
-
-    const all = await calculateAll([
-      path.join(dir, 'a.js'),
-      path.join(dir, 'b.mjs'),
-    ]);
-    assert.deepStrictEqual(all, {
-      'a.js': 129.178,
-      'b.mjs': 132.146,
-    });
   } finally {
-    process.chdir(cwd);
     rmTmp(dir);
   }
 });

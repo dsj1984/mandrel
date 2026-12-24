@@ -3,8 +3,6 @@
  * and how to read rows from each.
  */
 
-import { KNOWN_KINDS } from '../baselines/envelope.js';
-import { getKindModule } from '../baselines/kernel.js';
 import { GATES_SCHEMA } from '../config/gates/index.js';
 import { rollupOfRows } from './rollup.js';
 

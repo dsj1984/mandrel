@@ -4,25 +4,25 @@ import { describe, it } from 'node:test';
 import { write } from '../../.agents/scripts/lib/baselines/writer.js';
 
 const PRIOR_MI_ROWS = [
-  { path: 'src/a.js', mi: 70 },
-  { path: 'src/b.js', mi: 80 },
-  { path: 'src/c.js', mi: 65 },
+  { path: 'src/a.js', score: 70, killed: 1, survived: 0 },
+  { path: 'src/b.js', score: 80, killed: 1, survived: 0 },
+  { path: 'src/c.js', score: 65, killed: 1, survived: 0 },
 ];
 
 describe('writer.write — scope parameter (Story #1974)', () => {
   it('AC: preserves rows whose path !== scope.files entry verbatim', () => {
     const regen = [
-      { path: 'src/a.js', mi: 90 },
-      { path: 'src/b.js', mi: 10 },
-      { path: 'src/c.js', mi: 10 }, // out-of-scope: prior preserved
+      { path: 'src/a.js', score: 90, killed: 1, survived: 0 },
+      { path: 'src/b.js', score: 10, killed: 1, survived: 0 },
+      { path: 'src/c.js', score: 10, killed: 1, survived: 0 }, // out-of-scope: prior preserved
     ];
     const env = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: regen,
       prior: PRIOR_MI_ROWS,
       scope: { mode: 'diff', files: new Set(['src/a.js']) },
     });
-    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
+    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
     assert.equal(byPath['src/a.js'], 90, 'in-scope row should be regenerated');
     assert.equal(
       byPath['src/b.js'],
@@ -38,16 +38,16 @@ describe('writer.write — scope parameter (Story #1974)', () => {
 
   it('AC: omitting scope preserves current behaviour (regression-fail-safe)', () => {
     const regen = [
-      { path: 'src/a.js', mi: 90 },
-      { path: 'src/b.js', mi: 10 },
-      { path: 'src/c.js', mi: 10 },
+      { path: 'src/a.js', score: 90, killed: 1, survived: 0 },
+      { path: 'src/b.js', score: 10, killed: 1, survived: 0 },
+      { path: 'src/c.js', score: 10, killed: 1, survived: 0 },
     ];
     const env = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: regen,
       prior: PRIOR_MI_ROWS,
     });
-    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
+    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
     assert.equal(byPath['src/a.js'], 90);
     assert.equal(byPath['src/b.js'], 10);
     assert.equal(byPath['src/c.js'], 10);
@@ -55,16 +55,16 @@ describe('writer.write — scope parameter (Story #1974)', () => {
 
   it('full-mode scope: regen wins everywhere (same as no scope)', () => {
     const regen = [
-      { path: 'src/a.js', mi: 90 },
-      { path: 'src/b.js', mi: 10 },
+      { path: 'src/a.js', score: 90, killed: 1, survived: 0 },
+      { path: 'src/b.js', score: 10, killed: 1, survived: 0 },
     ];
     const env = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: regen,
       prior: PRIOR_MI_ROWS,
       scope: { mode: 'full', files: new Set() },
     });
-    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
+    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
     assert.equal(byPath['src/a.js'], 90);
     assert.equal(byPath['src/b.js'], 10);
   });
@@ -74,35 +74,35 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     // Story A touches src/a.js only; Story B touches src/b.js only.
     // The resulting envelopes must each preserve the OTHER story's rows
     // verbatim — this is the in-process moral equivalent of "git merge
-    // --no-ff with zero conflicts on baselines/maintainability.json".
+    // --no-ff with zero conflicts on baselines/mutation.json".
     const storyARegen = [
-      { path: 'src/a.js', mi: 90 },
+      { path: 'src/a.js', score: 90, killed: 1, survived: 0 },
       // Story A's regen path may include rows from outside its scope (the
       // regen helper rewrites the whole file). The writer is responsible
       // for filtering them out via mergeRows.
-      { path: 'src/b.js', mi: 100 },
-      { path: 'src/c.js', mi: 100 },
+      { path: 'src/b.js', score: 100, killed: 1, survived: 0 },
+      { path: 'src/c.js', score: 100, killed: 1, survived: 0 },
     ];
     const storyBRegen = [
-      { path: 'src/a.js', mi: 100 },
-      { path: 'src/b.js', mi: 95 },
-      { path: 'src/c.js', mi: 100 },
+      { path: 'src/a.js', score: 100, killed: 1, survived: 0 },
+      { path: 'src/b.js', score: 95, killed: 1, survived: 0 },
+      { path: 'src/c.js', score: 100, killed: 1, survived: 0 },
     ];
     const envA = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: storyARegen,
       prior: PRIOR_MI_ROWS,
       scope: { mode: 'diff', files: new Set(['src/a.js']) },
     });
     const envB = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: storyBRegen,
       prior: PRIOR_MI_ROWS,
       scope: { mode: 'diff', files: new Set(['src/b.js']) },
     });
 
-    const aByPath = Object.fromEntries(envA.rows.map((r) => [r.path, r.mi]));
-    const bByPath = Object.fromEntries(envB.rows.map((r) => [r.path, r.mi]));
+    const aByPath = Object.fromEntries(envA.rows.map((r) => [r.path, r.score]));
+    const bByPath = Object.fromEntries(envB.rows.map((r) => [r.path, r.score]));
 
     assert.equal(aByPath['src/a.js'], 90);
     assert.equal(aByPath['src/b.js'], 80);
@@ -120,13 +120,13 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     const driftedA = envA.rows
       .filter((r) => {
         const prior = PRIOR_MI_ROWS.find((p) => p.path === r.path);
-        return !prior || prior.mi !== r.mi;
+        return !prior || prior.score !== r.score;
       })
       .map((r) => r.path);
     const driftedB = envB.rows
       .filter((r) => {
         const prior = PRIOR_MI_ROWS.find((p) => p.path === r.path);
-        return !prior || prior.mi !== r.mi;
+        return !prior || prior.score !== r.score;
       })
       .map((r) => r.path);
     assert.deepEqual(driftedA, ['src/a.js']);
@@ -139,19 +139,19 @@ describe('writer.write — scope parameter (Story #1974)', () => {
     // Story scope is { src/a.js }. The regenerated value for src/b.js is
     // 100 — far over any reasonable epsilon. Without scope+merge, epsilon
     // would not save us. With scope-merge first, src/b.js never reaches
-    // applyEpsilon — the prior row (mi=80) lands verbatim.
+    // applyEpsilon — the prior row (score=80) lands verbatim.
     const regen = [
-      { path: 'src/a.js', mi: 70.3 }, // in-scope, sub-epsilon vs prior
-      { path: 'src/b.js', mi: 100 }, // out-of-scope, would-be regression
+      { path: 'src/a.js', score: 70.3, killed: 1, survived: 0 }, // in-scope, sub-epsilon vs prior
+      { path: 'src/b.js', score: 100, killed: 1, survived: 0 }, // out-of-scope, would-be regression
     ];
     const env = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: regen,
       prior: PRIOR_MI_ROWS,
       scope: { mode: 'diff', files: new Set(['src/a.js']) },
       epsilon: 0.5,
     });
-    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
+    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
     assert.equal(byPath['src/a.js'], 70);
     assert.equal(byPath['src/b.js'], 80);
     // src/c.js: prior preserved (regen omitted it; the merge backfills).
@@ -159,14 +159,14 @@ describe('writer.write — scope parameter (Story #1974)', () => {
   });
 
   it('null scope: behaves identically to omitted scope', () => {
-    const regen = [{ path: 'src/a.js', mi: 90 }];
+    const regen = [{ path: 'src/a.js', score: 90, killed: 1, survived: 0 }];
     const env = write({
-      kind: 'maintainability',
+      kind: 'mutation',
       rows: regen,
       prior: PRIOR_MI_ROWS,
       scope: null,
     });
-    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
+    const byPath = Object.fromEntries(env.rows.map((r) => [r.path, r.score]));
     assert.equal(byPath['src/a.js'], 90);
     // Without scope, the merger does not run — out-of-scope prior rows are
     // NOT backfilled.

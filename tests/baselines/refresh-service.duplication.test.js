@@ -591,7 +591,7 @@ describe('fileFilterFor — additionalFormats widens duplication only (Story #58
     );
   });
 
-  for (const kind of ['maintainability', 'crap', 'coverage']) {
+  for (const kind of ['crap', 'coverage']) {
     it(`${kind} still rejects .py whatever the duplication config says`, () => {
       const pred = fileFilterFor(kind, { additionalFormats: ['python'] });
       assert.equal(pred('src/a.py'), false);

@@ -47,7 +47,8 @@ function runDriver(
 }
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
-const byPath = (env) => Object.fromEntries(env.rows.map((r) => [r.path, r.mi]));
+const byPath = (env) =>
+  Object.fromEntries(env.rows.map((r) => [r.path, r.lines ?? r.score]));
 
 function stage(dir, { base, ours, theirs }) {
   const paths = {
@@ -66,14 +67,21 @@ function stage(dir, { base, ours, theirs }) {
   return paths;
 }
 
-function miEnvelope(rowsMap) {
-  const mod = getKindModule('maintainability');
+const coverageRow = (p, lines) => ({
+  path: p,
+  lines,
+  branches: 100,
+  functions: 100,
+});
+
+function coverageEnvelope(rowsMap) {
+  const mod = getKindModule('coverage');
   const rows = mod.sortRows(
-    Object.entries(rowsMap).map(([p, mi]) => ({ path: p, mi })),
+    Object.entries(rowsMap).map(([p, lines]) => coverageRow(p, lines)),
   );
   return {
-    $schema: '.agents/schemas/baselines/maintainability.schema.json',
-    kernelVersion: '0.1.0',
+    $schema: '.agents/schemas/baselines/coverage.schema.json',
+    kernelVersion: '1.0.0',
     rows,
   };
 }
@@ -102,16 +110,16 @@ describe('merge-baseline — disjoint refreshes merge clean (AC-1)', () => {
   it('exits 0 and writes both sides moved rows with no rollup and no stamp', () => {
     const dir = makeTempDir('mandrel-merge-clean-');
     const paths = stage(dir, {
-      base: miEnvelope({ 'a.js': 60, 'b.js': 70, 'c.js': 80 }),
-      ours: miEnvelope({ 'a.js': 61, 'b.js': 70, 'c.js': 80 }),
-      theirs: miEnvelope({ 'a.js': 60, 'b.js': 70, 'c.js': 83 }),
+      base: coverageEnvelope({ 'a.js': 60, 'b.js': 70, 'c.js': 80 }),
+      ours: coverageEnvelope({ 'a.js': 61, 'b.js': 70, 'c.js': 80 }),
+      theirs: coverageEnvelope({ 'a.js': 60, 'b.js': 70, 'c.js': 83 }),
     });
 
     const res = runDriver(
       paths.base,
       paths.ours,
       paths.theirs,
-      'baselines/maintainability.json',
+      'baselines/coverage.json',
     );
     assert.equal(res.status, 0, res.stderr);
 
@@ -128,21 +136,21 @@ describe('merge-baseline — a genuine double move conflicts, alone (AC-2)', () 
   it('exits 1, names kind and identity on stderr, and wraps only that row', () => {
     const dir = makeTempDir('mandrel-merge-conflict-');
     const paths = stage(dir, {
-      base: miEnvelope({ 'a.js': 60, 'b.js': 70, 'c.js': 80 }),
+      base: coverageEnvelope({ 'a.js': 60, 'b.js': 70, 'c.js': 80 }),
       // ours moves a.js AND c.js; theirs moves a.js differently. Only a.js
       // is a real double move — c.js must survive merged, outside markers.
-      ours: miEnvelope({ 'a.js': 61, 'b.js': 70, 'c.js': 88 }),
-      theirs: miEnvelope({ 'a.js': 62, 'b.js': 70, 'c.js': 80 }),
+      ours: coverageEnvelope({ 'a.js': 61, 'b.js': 70, 'c.js': 88 }),
+      theirs: coverageEnvelope({ 'a.js': 62, 'b.js': 70, 'c.js': 80 }),
     });
 
     const res = runDriver(
       paths.base,
       paths.ours,
       paths.theirs,
-      'baselines/maintainability.json',
+      'baselines/coverage.json',
     );
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /maintainability/);
+    assert.match(res.stderr, /coverage/);
     assert.match(res.stderr, /a\.js/);
 
     const text = fs.readFileSync(paths.ours, 'utf8');
@@ -150,12 +158,12 @@ describe('merge-baseline — a genuine double move conflicts, alone (AC-2)', () 
     assert.equal((text.match(/^>>>>>>> /gm) ?? []).length, 1);
 
     const marked = text.slice(text.indexOf('<<<<<<<'), text.indexOf('>>>>>>>'));
-    assert.match(marked, /"mi": 61/);
-    assert.match(marked, /"mi": 62/);
+    assert.match(marked, /"lines": 61/);
+    assert.match(marked, /"lines": 62/);
     assert.ok(!marked.includes('c.js'), 'only the double-moved row is wrapped');
 
     const outside = text.replace(/<<<<<<<[\s\S]*?>>>>>>> theirs\n?/, '');
-    assert.match(outside, /"mi": 88/);
+    assert.match(outside, /"lines": 88/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
@@ -308,16 +316,13 @@ describe('merge-baseline — grouped CRAP layout (AC-3, AC-7)', () => {
 describe('merge-baseline — the swarm-os reproduction (AC-4)', () => {
   it('git merge-file and the driver both merge these blobs, to the same rows', () => {
     const dir = makeTempDir('mandrel-merge-swarmos-');
-    const base = path.join(FIXTURES, 'maintainability.base.json');
-    const main = path.join(FIXTURES, 'maintainability.main.json');
+    const base = path.join(FIXTURES, 'mutation.base.json');
+    const main = path.join(FIXTURES, 'mutation.main.json');
     const branchCopy = path.join(dir, 'ours.json');
 
     // 1. The text merge — what GitHub's mergeability check, update-branch and
     //    the merge queue do, since none of them runs a custom driver.
-    fs.copyFileSync(
-      path.join(FIXTURES, 'maintainability.branch.json'),
-      branchCopy,
-    );
+    fs.copyFileSync(path.join(FIXTURES, 'mutation.branch.json'), branchCopy);
     const textMerge = spawnSync('git', ['merge-file', branchCopy, base, main], {
       encoding: 'utf8',
       env: CLEAN_ENV,
@@ -325,22 +330,14 @@ describe('merge-baseline — the swarm-os reproduction (AC-4)', () => {
     assert.equal(textMerge.status, 0, textMerge.stderr);
     const textMerged = readJson(branchCopy);
 
-    fs.copyFileSync(
-      path.join(FIXTURES, 'maintainability.branch.json'),
-      branchCopy,
-    );
-    const res = runDriver(
-      base,
-      branchCopy,
-      main,
-      'baselines/maintainability.json',
-    );
+    fs.copyFileSync(path.join(FIXTURES, 'mutation.branch.json'), branchCopy);
+    const res = runDriver(base, branchCopy, main, 'baselines/mutation.json');
     assert.equal(res.status, 0, res.stderr);
 
     const merged = readJson(branchCopy);
     const expected = { ...byPath(readJson(main)) };
     const branchRows = byPath(
-      readJson(path.join(FIXTURES, 'maintainability.branch.json')),
+      readJson(path.join(FIXTURES, 'mutation.branch.json')),
     );
     expected['news/blocks/canvas-model.ts'] =
       branchRows['news/blocks/canvas-model.ts'];
@@ -449,20 +446,19 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
       'baselines/*.json merge=mandrel-baseline\n',
     );
 
-    const writePath = path.join(dir, 'baselines', 'maintainability.json');
+    const writePath = path.join(dir, 'baselines', 'coverage.json');
     const ROWS = {
       'news/news-view.ts': 58.4,
       'site-analytics/report.ts': 71.2,
       'shared/util.ts': 80.3,
     };
     const scorerFor = (overrides) => () =>
-      Object.entries({ ...ROWS, ...overrides }).map(([p, mi]) => ({
-        path: p,
-        mi,
-      }));
+      Object.entries({ ...ROWS, ...overrides }).map(([p, lines]) =>
+        coverageRow(p, lines),
+      );
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       scorer: scorerFor({}),
@@ -473,7 +469,7 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
 
     git('checkout', '-q', '-b', 'story-one');
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: ['site-analytics/report.ts'],
       scorer: scorerFor({ 'site-analytics/report.ts': 72.8 }),
@@ -484,7 +480,7 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
     git('checkout', '-q', 'main');
     git('checkout', '-q', '-b', 'story-two');
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       scopeFiles: ['news/news-view.ts'],
       scorer: scorerFor({ 'news/news-view.ts': 59.7 }),
@@ -517,9 +513,9 @@ describe('merge-baseline — registered in a real repository (AC-5)', () => {
     // would exercise remote plumbing rather than the driver. The CLI itself
     // runs against the real repository as a `verify[]` line.
     assertEnvelope(merged);
-    const mod = getKindModule('maintainability');
+    const mod = getKindModule('coverage');
     const base = JSON.parse(
-      execFileSync('git', ['show', 'main:baselines/maintainability.json'], {
+      execFileSync('git', ['show', 'main:baselines/coverage.json'], {
         cwd: dir,
         encoding: 'utf8',
         env: CLEAN_ENV,
@@ -543,16 +539,16 @@ describe('merge-baseline — an envelope-level conflict is visible in the file (
     const dir = makeTempDir('mandrel-merge-stamp-');
     const withKernel = (env, kernelVersion) => ({ ...env, kernelVersion });
     const paths = stage(dir, {
-      base: withKernel(miEnvelope({ 'a.js': 60 }), '1.0.0'),
-      ours: withKernel(miEnvelope({ 'a.js': 60 }), '2.0.0'),
-      theirs: withKernel(miEnvelope({ 'a.js': 60 }), '3.0.0'),
+      base: withKernel(coverageEnvelope({ 'a.js': 60 }), '1.0.0'),
+      ours: withKernel(coverageEnvelope({ 'a.js': 60 }), '2.0.0'),
+      theirs: withKernel(coverageEnvelope({ 'a.js': 60 }), '3.0.0'),
     });
 
     const res = runDriver(
       paths.base,
       paths.ours,
       paths.theirs,
-      'baselines/maintainability.json',
+      'baselines/coverage.json',
     );
 
     assert.equal(res.status, 1, 'a stamp conflict is a conflict');
@@ -575,22 +571,22 @@ describe('merge-baseline — an envelope-level conflict is visible in the file (
     // row set nobody scored, so the driver has to name the regeneration.
     const dir = makeTempDir('mandrel-merge-delmod-');
     const paths = stage(dir, {
-      base: miEnvelope({ 'a.js': 60, 'b.js': 70 }),
-      ours: miEnvelope({ 'b.js': 70 }),
-      theirs: miEnvelope({ 'a.js': 64, 'b.js': 70 }),
+      base: coverageEnvelope({ 'a.js': 60, 'b.js': 70 }),
+      ours: coverageEnvelope({ 'b.js': 70 }),
+      theirs: coverageEnvelope({ 'a.js': 64, 'b.js': 70 }),
     });
 
     const res = runDriver(
       paths.base,
       paths.ours,
       paths.theirs,
-      'baselines/maintainability.json',
+      'baselines/coverage.json',
     );
 
     assert.equal(res.status, 1);
     assert.match(res.stderr, /row "a\.js"/);
     assert.match(res.stderr, /tree nobody scored/);
-    assert.match(res.stderr, /npm run maintainability:update/);
+    assert.match(res.stderr, /npm run coverage:update/);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });

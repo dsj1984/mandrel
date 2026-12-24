@@ -5,7 +5,7 @@
  *   - **Full mode** (`scope.mode === 'full'`, or `scope` omitted/null) —
  *     regenerated wins everywhere; prior is ignored.
  *   - **Diff mode** (`scope.mode === 'diff'`) — rows whose scope key
- *     (`path` for coverage/crap/maintainability/mutation, `bundle` for
+ *     (`path` for coverage/crap/mutation, `bundle` for
  *     bundle-size) is INSIDE `scope.files`
  *     come from regenerated; rows whose scope key is OUTSIDE
  *     `scope.files` are preserved from prior verbatim.
@@ -20,13 +20,11 @@ import * as bundleSize from '../../../.agents/scripts/lib/baselines/kinds/bundle
 import * as coverage from '../../../.agents/scripts/lib/baselines/kinds/coverage.js';
 import * as crap from '../../../.agents/scripts/lib/baselines/kinds/crap.js';
 import * as duplication from '../../../.agents/scripts/lib/baselines/kinds/duplication.js';
-import * as maintainability from '../../../.agents/scripts/lib/baselines/kinds/maintainability.js';
 import * as mutation from '../../../.agents/scripts/lib/baselines/kinds/mutation.js';
 
 const ALL_KINDS = [
   ['coverage', coverage],
   ['crap', crap],
-  ['maintainability', maintainability],
   ['mutation', mutation],
   ['bundle-size', bundleSize],
   ['duplication', duplication],
@@ -55,18 +53,6 @@ const PATH_KINDS = [
     [
       { path: 'src/a.js', lines: 95, branches: 85, functions: 100 },
       { path: 'src/b.js', lines: 70, branches: 60, functions: 70 },
-    ],
-  ],
-  [
-    'maintainability',
-    maintainability,
-    [
-      { path: 'src/a.js', mi: 70 },
-      { path: 'src/b.js', mi: 80 },
-    ],
-    [
-      { path: 'src/a.js', mi: 75 },
-      { path: 'src/b.js', mi: 60 },
     ],
   ],
   [
@@ -214,13 +200,13 @@ describe('mergeRows — bundle-size (bundle-keyed)', () => {
 
 describe('mergeRows — stable row ordering', () => {
   it('returns a new array (no mutation of inputs)', () => {
-    const prior = [{ path: 'a.js', mi: 70 }];
-    const regen = [{ path: 'b.js', mi: 80 }];
-    const out = maintainability.mergeRows(prior, regen, {
+    const prior = [{ path: 'a.js', score: 70, killed: 1, survived: 0 }];
+    const regen = [{ path: 'b.js', score: 80, killed: 1, survived: 0 }];
+    const out = mutation.mergeRows(prior, regen, {
       mode: 'diff',
       files: new Set(['b.js']),
     });
-    out.push({ path: 'mutant', mi: 0 });
+    out.push({ path: 'mutant', score: 0, killed: 1, survived: 0 });
     assert.equal(prior.length, 1);
     assert.equal(regen.length, 1);
   });

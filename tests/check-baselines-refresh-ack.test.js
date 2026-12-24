@@ -1,11 +1,11 @@
-// The check-baselines diff-scope compare demotes maintainability head-vs-base
+// The check-baselines diff-scope compare demotes mutation head-vs-base
 // regressions to "acknowledged" (loud report, exit 0) for a single run when
 // EITHER trigger fires:
 //
 //   1. A commit in the compared range (`<baseRef>..HEAD`) whose subject
 //      contains the configured refresh tag AND whose diff touches the
-//      maintainability baseline file.
-//   2. `MAINTAINABILITY_REFRESH=1` in the environment (parity with the
+//      mutation baseline file.
+//   2. `MUTATION_REFRESH=1` in the environment (parity with the
 //      bundle-size acknowledge seam).
 //
 // Invariants pinned here:
@@ -29,16 +29,16 @@ import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { answerBaseLookup } from './fixtures/base-lookup-stub.js';
 
-const MI_BASELINE_REL = 'baselines/maintainability.json';
+const BASELINE_REL = 'baselines/mutation.json';
 
 function writeJson(p, value) {
   writeFileSync(p, JSON.stringify(value, null, 2));
 }
 
-function miEnvelope({ rows } = {}) {
+function envelope({ rows } = {}) {
   return {
-    $schema: 'maintainability.schema.json',
-    kernelVersion: currentKernelVersion('maintainability'),
+    $schema: 'mutation.schema.json',
+    kernelVersion: currentKernelVersion('mutation'),
     rows: rows ?? [],
   };
 }
@@ -57,11 +57,11 @@ function setupTmpRepo() {
     delivery: {
       quality: {
         gates: {
-          maintainability: {
+          mutation: {
             enabled: true,
-            baselinePath: MI_BASELINE_REL,
+            baselinePath: BASELINE_REL,
             tolerance: { kind: 'absolute', value: 0.5 },
-            floors: { '*': { min: 70 } },
+            floors: { '*': { score: 70 } },
           },
         },
       },
@@ -81,11 +81,11 @@ function setupTmpRepo() {
  * with no `rows` models a blob that cannot be read at all.
  */
 function installGitStub({ baseRows, commits = [] }) {
-  const baseJson = JSON.stringify(miEnvelope({ rows: baseRows }));
+  const baseJson = JSON.stringify(envelope({ rows: baseRows }));
   const blobBySha = new Map();
   for (const c of commits) {
     if (c.rows)
-      blobBySha.set(c.sha, JSON.stringify(miEnvelope({ rows: c.rows })));
+      blobBySha.set(c.sha, JSON.stringify(envelope({ rows: c.rows })));
   }
   __setSpawnRunner({
     spawn: (_cmd, args) => {
@@ -94,10 +94,10 @@ function installGitStub({ baseRows, commits = [] }) {
       const verb = args?.[0];
       if (verb === 'show') {
         const spec = args?.[1] ?? '';
-        if (!spec.endsWith(`:${MI_BASELINE_REL}`)) {
+        if (!spec.endsWith(`:${BASELINE_REL}`)) {
           return { status: 128, stdout: '', stderr: 'no base' };
         }
-        const ref = spec.slice(0, spec.length - MI_BASELINE_REL.length - 1);
+        const ref = spec.slice(0, spec.length - BASELINE_REL.length - 1);
         if (blobBySha.has(ref)) {
           return { status: 0, stdout: blobBySha.get(ref), stderr: '' };
         }
@@ -115,7 +115,7 @@ function installGitStub({ baseRows, commits = [] }) {
   });
 }
 
-describe('check-baselines — maintainability refresh acknowledgment (#4731)', () => {
+describe('check-baselines — mutation refresh acknowledgment (#4731)', () => {
   let root;
 
   beforeEach(() => {
@@ -132,25 +132,24 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     root = setupTmpRepo();
     // Head: floor-clean derived rollup (min 80 ≥ 70), row regressed vs base.
     writeJson(
-      path.join(root, 'baselines', 'maintainability.json'),
-      miEnvelope({
-        rows: [{ path: 'src/a.js', mi: 80 }],
+      path.join(root, 'baselines', 'mutation.json'),
+      envelope({
+        rows: [{ path: 'src/a.js', score: 80, killed: 1, survived: 0 }],
       }),
     );
     installGitStub({
-      baseRows: [{ path: 'src/a.js', mi: 95 }],
+      baseRows: [{ path: 'src/a.js', score: 95, killed: 1, survived: 0 }],
       commits: [
         {
           sha: 'r1',
-          subject:
-            'chore(baselines): baseline-refresh: regenerate MI full-scope',
-          rows: [{ path: 'src/a.js', mi: 80 }],
+          subject: 'chore(baselines): baseline-refresh: regenerate full-scope',
+          rows: [{ path: 'src/a.js', score: 80, killed: 1, survived: 0 }],
         },
       ],
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     assert.equal(res.exitCode, 0);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
     assert.equal(gate.acknowledged, true, 'gate names itself acknowledged');
     assert.equal(gate.regressionCount, 0, 'regressions demoted');
   });
@@ -158,13 +157,13 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
   it('does NOT acknowledge the identical downward change without a tagged commit (exit 4)', async () => {
     root = setupTmpRepo();
     writeJson(
-      path.join(root, 'baselines', 'maintainability.json'),
-      miEnvelope({
-        rows: [{ path: 'src/a.js', mi: 80 }],
+      path.join(root, 'baselines', 'mutation.json'),
+      envelope({
+        rows: [{ path: 'src/a.js', score: 80, killed: 1, survived: 0 }],
       }),
     );
     installGitStub({
-      baseRows: [{ path: 'src/a.js', mi: 95 }],
+      baseRows: [{ path: 'src/a.js', score: 95, killed: 1, survived: 0 }],
       commits: [
         {
           sha: 'c1',
@@ -174,30 +173,30 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     assert.equal(res.exitCode, 4);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
     assert.equal(gate.acknowledged, false);
     assert.ok(gate.regressionCount >= 1, 'regression preserved');
   });
 
-  it('acknowledges via MAINTAINABILITY_REFRESH=1 even with no tagged commit (exit 0)', async () => {
+  it('acknowledges via MUTATION_REFRESH=1 even with no tagged commit (exit 0)', async () => {
     root = setupTmpRepo();
     writeJson(
-      path.join(root, 'baselines', 'maintainability.json'),
-      miEnvelope({
-        rows: [{ path: 'src/a.js', mi: 80 }],
+      path.join(root, 'baselines', 'mutation.json'),
+      envelope({
+        rows: [{ path: 'src/a.js', score: 80, killed: 1, survived: 0 }],
       }),
     );
     installGitStub({
-      baseRows: [{ path: 'src/a.js', mi: 95 }],
+      baseRows: [{ path: 'src/a.js', score: 95, killed: 1, survived: 0 }],
       commits: [{ sha: 'c1', subject: 'fix(gate): no tag here' }],
     });
     const res = await runCheckBaselines({
       argv: ['--no-friction'],
       cwd: root,
-      env: { MAINTAINABILITY_REFRESH: '1' },
+      env: { MUTATION_REFRESH: '1' },
     });
     assert.equal(res.exitCode, 0);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
     assert.equal(gate.acknowledged, true);
     assert.equal(gate.regressionCount, 0);
   });
@@ -206,48 +205,47 @@ describe('check-baselines — maintainability refresh acknowledgment (#4731)', (
     root = setupTmpRepo();
     // Head: derived rollup below the min-70 floor AND a regression vs base.
     writeJson(
-      path.join(root, 'baselines', 'maintainability.json'),
-      miEnvelope({
-        rows: [{ path: 'src/a.js', mi: 50 }],
+      path.join(root, 'baselines', 'mutation.json'),
+      envelope({
+        rows: [{ path: 'src/a.js', score: 50, killed: 1, survived: 0 }],
       }),
     );
     installGitStub({
-      baseRows: [{ path: 'src/a.js', mi: 95 }],
+      baseRows: [{ path: 'src/a.js', score: 95, killed: 1, survived: 0 }],
       commits: [
         {
           sha: 'r1',
-          subject:
-            'chore(baselines): baseline-refresh: regenerate MI full-scope',
-          rows: [{ path: 'src/a.js', mi: 50 }],
+          subject: 'chore(baselines): baseline-refresh: regenerate full-scope',
+          rows: [{ path: 'src/a.js', score: 50, killed: 1, survived: 0 }],
         },
       ],
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     // Regression is acknowledged, but the floor breach survives → EXIT_FLOOR.
     assert.equal(res.exitCode, 1);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
     assert.ok(gate.breachCount > 0, 'floor breach recorded');
   });
 
-  it('floor breach still fails under the MAINTAINABILITY_REFRESH env acknowledgment (exit 1)', async () => {
+  it('floor breach still fails under the MUTATION_REFRESH env acknowledgment (exit 1)', async () => {
     root = setupTmpRepo();
     writeJson(
-      path.join(root, 'baselines', 'maintainability.json'),
-      miEnvelope({
-        rows: [{ path: 'src/a.js', mi: 50 }],
+      path.join(root, 'baselines', 'mutation.json'),
+      envelope({
+        rows: [{ path: 'src/a.js', score: 50, killed: 1, survived: 0 }],
       }),
     );
     installGitStub({
-      baseRows: [{ path: 'src/a.js', mi: 95 }],
+      baseRows: [{ path: 'src/a.js', score: 95, killed: 1, survived: 0 }],
       commits: [{ sha: 'c1', subject: 'fix(gate): no tag' }],
     });
     const res = await runCheckBaselines({
       argv: ['--no-friction'],
       cwd: root,
-      env: { MAINTAINABILITY_REFRESH: '1' },
+      env: { MUTATION_REFRESH: '1' },
     });
     assert.equal(res.exitCode, 1);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
     assert.ok(gate.breachCount > 0, 'floor breach recorded');
   });
 });

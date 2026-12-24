@@ -298,7 +298,6 @@ test('the branch read is oldest-first over the base..head range', () => {
         '--',
         'baselines/coverage.json',
         'baselines/crap.json',
-        'baselines/maintainability.json',
         'baselines/mutation.json',
         'baselines/bundle-size.json',
         'baselines/duplication.json',

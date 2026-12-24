@@ -26,7 +26,7 @@ import { getKindModule } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { mergeEnvelopes } from '../../.agents/scripts/lib/baselines/merge-envelopes.js';
 import { fcParams } from '../helpers/fast-check-config.js';
 
-const KIND = 'maintainability';
+const KIND = 'mutation';
 const SCHEMA = `.agents/schemas/baselines/${KIND}.schema.json`;
 const POOL = ['a.js', 'b.js', 'c.js', 'd.js', 'e.js'];
 
@@ -40,8 +40,8 @@ const triple = fc.record({ base: side, ours: side, theirs: side });
 
 function envelope(cells) {
   const rows = Object.entries(cells)
-    .filter(([, mi]) => mi !== undefined)
-    .map(([path, mi]) => ({ path, mi }));
+    .filter(([, score]) => score !== undefined)
+    .map(([path, score]) => ({ path, score, killed: 1, survived: 0 }));
   return {
     $schema: SCHEMA,
     kernelVersion: '0.1.0',

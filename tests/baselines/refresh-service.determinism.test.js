@@ -20,10 +20,10 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 // is intentionally shuffled so any iteration-order leak surfaces as a
 // byte diff.
 const CROSS_PLATFORM_MI_FIXTURE = [
-  { path: 'src\\zeta.js', mi: 70 },
-  { path: './src/alpha.js', mi: 80 },
-  { path: '/abs/src/middle.js', mi: 75 },
-  { path: 'src/beta.js', mi: 90 },
+  { path: 'src\\zeta.js', lines: 70, branches: 100, functions: 100 },
+  { path: './src/alpha.js', lines: 80, branches: 100, functions: 100 },
+  { path: '/abs/src/middle.js', lines: 75, branches: 100, functions: 100 },
+  { path: 'src/beta.js', lines: 90, branches: 100, functions: 100 },
 ];
 
 function makeStaticScorer(rows) {
@@ -44,17 +44,17 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
   });
 
   it('AC: two sequential invocations against the same fixture produce identical bytes', async () => {
-    const writePathA = path.join(workDir, 'a', 'maintainability.json');
-    const writePathB = path.join(workDir, 'b', 'maintainability.json');
+    const writePathA = path.join(workDir, 'a', 'coverage.json');
+    const writePathB = path.join(workDir, 'b', 'coverage.json');
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath: writePathA,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
     });
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath: writePathB,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
@@ -70,9 +70,9 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
   });
 
   it('AC: output contains no ISO timestamp', async () => {
-    const writePath = path.join(workDir, 'maintainability.json');
+    const writePath = path.join(workDir, 'coverage.json');
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
@@ -84,17 +84,17 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
   it('row iteration order is stable regardless of scorer insertion order', async () => {
     const reversed = [...CROSS_PLATFORM_MI_FIXTURE].reverse();
 
-    const writePathA = path.join(workDir, 'forward', 'maintainability.json');
-    const writePathB = path.join(workDir, 'reversed', 'maintainability.json');
+    const writePathA = path.join(workDir, 'forward', 'coverage.json');
+    const writePathB = path.join(workDir, 'reversed', 'coverage.json');
 
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath: writePathA,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
     });
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath: writePathB,
       fullScope: true,
       scorer: makeStaticScorer(reversed),
@@ -110,9 +110,9 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
   });
 
   it('cross-platform: backslash, dotrel, and absolute paths collapse to the same canonical keys', async () => {
-    const writePath = path.join(workDir, 'maintainability.json');
+    const writePath = path.join(workDir, 'coverage.json');
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
@@ -128,9 +128,9 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
   });
 
   it('idempotency: refreshing on top of an existing baseline with identical input is a no-op', async () => {
-    const writePath = path.join(workDir, 'maintainability.json');
+    const writePath = path.join(workDir, 'coverage.json');
     await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),
@@ -141,7 +141,7 @@ describe('refreshBaseline — determinism (Task #2206)', () => {
     // byte-identical output: the writer's short-circuit returns the prior
     // envelope when the rows match.
     const result = await refreshBaseline({
-      kind: 'maintainability',
+      kind: 'coverage',
       writePath,
       fullScope: true,
       scorer: makeStaticScorer(CROSS_PLATFORM_MI_FIXTURE),

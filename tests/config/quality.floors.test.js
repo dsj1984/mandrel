@@ -4,52 +4,8 @@ import { describe, it } from 'node:test';
 import { resolveCrapPreviewIncremental } from '../../.agents/scripts/lib/baselines/crap-preview-incremental.js';
 import { GATES_SCHEMA } from '../../.agents/scripts/lib/config/gates/index.js';
 import { gateBase } from '../../.agents/scripts/lib/config/gates/shared.js';
-import {
-  MAINTAINABILITY_GATE_DEFAULTS,
-  resolveQuality,
-} from '../../.agents/scripts/lib/config/quality.js';
+import { resolveQuality } from '../../.agents/scripts/lib/config/quality.js';
 import { Logger } from '../../.agents/scripts/lib/Logger.js';
-
-describe('DEFAULT_MI_FLOORS (Story #2193)', () => {
-  it('exposes a `*` component key whose `min` floor is 70', () => {
-    const floors = MAINTAINABILITY_GATE_DEFAULTS.floors;
-    assert.ok(floors, 'maintainability gate defaults expose a floors object');
-    assert.ok(
-      Object.hasOwn(floors, '*'),
-      'maintainability default floors key on the catch-all `*` component',
-    );
-    assert.equal(
-      floors['*'].min,
-      70,
-      'default `*` floor pins the `min` axis at 70',
-    );
-  });
-
-  it('does not key the default floor on the legacy `maintainability` axis', () => {
-    const floor = MAINTAINABILITY_GATE_DEFAULTS.floors['*'];
-    assert.equal(
-      Object.hasOwn(floor, 'maintainability'),
-      false,
-      'the legacy `maintainability` axis (which never appears in the rollup) is gone',
-    );
-  });
-
-  it('resolveQuality injects the corrected default when the consumer declares maintainability with empty floors', () => {
-    const resolved = resolveQuality({
-      gates: {
-        maintainability: {
-          enabled: true,
-          baselinePath: 'baselines/maintainability.json',
-          tolerance: { kind: 'absolute', value: 0.5 },
-          floors: {},
-        },
-      },
-    });
-    assert.deepEqual(resolved.gates.maintainability.floors, {
-      '*': { min: 70 },
-    });
-  });
-});
 
 // `gates.crap.incrementalCoverage` is two independent switches.
 //
@@ -244,7 +200,6 @@ describe('gate components key (Story #5672)', () => {
       gates: {
         coverage: { components },
         crap: { components },
-        maintainability: { components },
       },
     });
     const unknown = warn.mock.calls.filter((c) =>
@@ -253,7 +208,6 @@ describe('gate components key (Story #5672)', () => {
     assert.deepEqual(unknown, []);
     assert.deepEqual(resolved.gates.coverage.components, components);
     assert.deepEqual(resolved.gates.crap.components, components);
-    assert.deepEqual(resolved.gates.maintainability.components, components);
   });
 });
 
@@ -284,13 +238,11 @@ describe('the default tolerance', () => {
       gates: {
         coverage: { tolerance },
         crap: { tolerance },
-        maintainability: { tolerance },
       },
     });
     assert.equal(quality.coverage.tolerance, 3);
     assert.equal(quality.crap.tolerance, 3);
     assert.equal(quality.crap.toleranceKind, 'percent');
-    assert.equal(quality.maintainability.toleranceKind, 'percent');
     assert.equal(resolveQuality({}).crap.toleranceKind, 'absolute');
   });
 });

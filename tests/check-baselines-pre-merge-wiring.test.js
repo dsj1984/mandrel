@@ -134,7 +134,7 @@ describe('baselines fail-fast ordering — Story #5172', () => {
     delivery: {
       quality: {
         gates: {
-          maintainability: { enabled: true },
+          mutation: { enabled: true },
           duplication: { enabled: true },
           coverage: { enabled: true },
           crap: { enabled: true },
@@ -145,7 +145,7 @@ describe('baselines fail-fast ordering — Story #5172', () => {
   const splitGates = () =>
     buildDefaultGates({
       config: splitConfig,
-      presentBaselines: ['maintainability', 'duplication', 'coverage', 'crap'],
+      presentBaselines: ['mutation', 'duplication', 'coverage', 'crap'],
       // Registers the coverage-capture gate, which is the expensive step the
       // parallel baselines entry now fails ahead of.
       packageScripts: { 'test:coverage': 'c8 node --test' },

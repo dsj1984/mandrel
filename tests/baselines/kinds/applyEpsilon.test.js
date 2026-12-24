@@ -13,13 +13,11 @@ import * as bundleSize from '../../../.agents/scripts/lib/baselines/kinds/bundle
 import * as coverage from '../../../.agents/scripts/lib/baselines/kinds/coverage.js';
 import * as crap from '../../../.agents/scripts/lib/baselines/kinds/crap.js';
 import * as duplication from '../../../.agents/scripts/lib/baselines/kinds/duplication.js';
-import * as maintainability from '../../../.agents/scripts/lib/baselines/kinds/maintainability.js';
 import * as mutation from '../../../.agents/scripts/lib/baselines/kinds/mutation.js';
 
 const ALL_KINDS = [
   ['coverage', coverage],
   ['crap', crap],
-  ['maintainability', maintainability],
   ['mutation', mutation],
   ['bundle-size', bundleSize],
   ['duplication', duplication],
@@ -85,26 +83,6 @@ describe('crap.applyEpsilon', () => {
       { path: 'src/a.js', method: 'bar', startLine: 20, crap: 1 },
     ];
     const out = crap.applyEpsilon(prior, newRow, 0.5);
-    assert.deepEqual(out, newRow);
-  });
-});
-
-describe('maintainability.applyEpsilon', () => {
-  const prior = [{ path: 'src/a.js', mi: 72 }];
-  const regenUnder = [{ path: 'src/a.js', mi: 72.3 }];
-  const regenOver = [{ path: 'src/a.js', mi: 70 }];
-
-  it('under-epsilon: prior row bytes preserved', () => {
-    const out = maintainability.applyEpsilon(prior, regenUnder, 0.5);
-    assert.deepEqual(out, prior);
-  });
-  it('over-epsilon: regenerated wins', () => {
-    const out = maintainability.applyEpsilon(prior, regenOver, 0.5);
-    assert.deepEqual(out, regenOver);
-  });
-  it('missing-prior: regenerated wins', () => {
-    const newRow = [{ path: 'src/new.js', mi: 95 }];
-    const out = maintainability.applyEpsilon(prior, newRow, 0.5);
     assert.deepEqual(out, newRow);
   });
 });

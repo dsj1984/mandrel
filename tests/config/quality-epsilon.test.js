@@ -10,7 +10,6 @@ const BASELINE_EPSILON = getQuality({}).baselineEpsilon;
 
 describe('BASELINE_EPSILON — the fixed per-kind epsilon', () => {
   it('AC: carries the Story #1964 acceptance values', () => {
-    assert.equal(BASELINE_EPSILON.maintainability, 0.5);
     assert.equal(BASELINE_EPSILON.crap, 0.5);
     assert.equal(BASELINE_EPSILON.coverage, 0.1);
     assert.equal(BASELINE_EPSILON.mutation, 0.5);
@@ -19,9 +18,10 @@ describe('BASELINE_EPSILON — the fixed per-kind epsilon', () => {
     assert.equal(BASELINE_EPSILON.duplication, 0.5);
   });
 
-  it('carries no epsilon for the removed lint and lighthouse kinds', () => {
+  it('carries no epsilon for the removed kinds', () => {
     assert.equal('lint' in BASELINE_EPSILON, false);
     assert.equal('lighthouse' in BASELINE_EPSILON, false);
+    assert.equal('maintainability' in BASELINE_EPSILON, false);
   });
 });
 

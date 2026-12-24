@@ -40,7 +40,7 @@ const PIPE_BUFFER = 64 * 1024;
  */
 const ROW_COUNT = 900;
 
-const BASELINE_REL = 'baselines/maintainability.json';
+const BASELINE_REL = 'baselines/mutation.json';
 
 // Env with every `GIT_*` variable dropped. Under a husky pre-push from a
 // linked worktree, git exports GIT_DIR pointing at the shared main gitdir —
@@ -61,7 +61,7 @@ after(() => {
 });
 
 /**
- * A throwaway repo whose single enabled gate is a maintainability baseline of
+ * A throwaway repo whose single enabled gate is a mutation baseline of
  * `ROW_COUNT` long-pathed rows, committed at `origin/main` and identical in
  * the working tree. Floor-clean and regression-free by construction, so the
  * only thing under test is that a large report survives the pipe: every row
@@ -81,14 +81,16 @@ function setupBulkRepo() {
 
   const rows = Array.from({ length: ROW_COUNT }, (_, i) => ({
     path: `src/module-${String(i).padStart(4, '0')}/deeply/nested/segment/file-name.js`,
-    mi: 80 + (i % 10),
+    score: 80 + (i % 10),
+    killed: 1,
+    survived: 0,
   }));
   fs.writeFileSync(
     path.join(dir, BASELINE_REL),
     JSON.stringify(
       {
-        $schema: '.agents/schemas/baselines/maintainability.schema.json',
-        kernelVersion: currentKernelVersion('maintainability'),
+        $schema: '.agents/schemas/baselines/mutation.schema.json',
+        kernelVersion: currentKernelVersion('mutation'),
         rows,
       },
       null,
@@ -109,11 +111,11 @@ function setupBulkRepo() {
         delivery: {
           quality: {
             gates: {
-              maintainability: {
+              mutation: {
                 enabled: true,
                 baselinePath: BASELINE_REL,
                 tolerance: { kind: 'absolute', value: 0.5 },
-                floors: { '*': { min: 70 } },
+                floors: { '*': { score: 70 } },
               },
             },
           },

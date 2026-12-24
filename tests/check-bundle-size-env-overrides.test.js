@@ -106,7 +106,7 @@ test('resolveBundleSizeEnvOverrides — other env vars present do not interfere'
 test('env-var naming — each kind is acknowledged by its upper-snaked name, incl. both legacy names', () => {
   const cases = [
     ['bundle-size', 'BUNDLE_SIZE_REFRESH'],
-    ['maintainability', 'MAINTAINABILITY_REFRESH'],
+    ['mutation', 'MUTATION_REFRESH'],
     ['coverage', 'COVERAGE_REFRESH'],
     ['crap', 'CRAP_REFRESH'],
     ['duplication', 'DUPLICATION_REFRESH'],
@@ -152,7 +152,7 @@ test('resolveKindRefreshOverrides — crap and duplication gain the same escape'
 
 test('resolveKindRefreshOverrides — a kind is not acknowledged by another kind flag', () => {
   const result = resolveKindRefreshOverrides('coverage', {
-    MAINTAINABILITY_REFRESH: '1',
+    MUTATION_REFRESH: '1',
     BUNDLE_SIZE_REFRESH: '1',
   });
   assert.strictEqual(result.acknowledged, false);

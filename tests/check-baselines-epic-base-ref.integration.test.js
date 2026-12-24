@@ -6,7 +6,7 @@
 // introduced by the Story's own diff still fails.
 //
 // This is the real-git acceptance leg (`*.integration.test.js`). It commits
-// a maintainability baseline at two refs — `main` (the stale framework
+// a mutation baseline at two refs — `main` (the stale framework
 // default) and `epic/9999` (the integration branch that already absorbed
 // the drift) — then drives the live compare phase (`resolveRunScope` →
 // `evaluateCompare` → `runCompareStage`, the same chain `check-baselines`
@@ -42,16 +42,16 @@ const CLEAN_ENV = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );
 
-const KIND = 'maintainability';
-const BASELINE_PATH = 'baselines/maintainability.json';
+const KIND = 'mutation';
+const BASELINE_PATH = 'baselines/mutation.json';
 
-function maintainabilityBaseline(rows) {
+function mutationBaseline(rows) {
   return JSON.stringify(
     {
-      $schema: '.agents/schemas/baselines/maintainability.schema.json',
+      $schema: '.agents/schemas/baselines/mutation.schema.json',
       kernelVersion: '0.1.0',
       generatedAt: '2026-01-01T00:00:00.000Z',
-      rollup: { '*': { min: 50, p50: 70, p95: 90 } },
+      rollup: { '*': { score: 50, p50: 70, p95: 90 } },
       rows,
     },
     null,
@@ -60,7 +60,7 @@ function maintainabilityBaseline(rows) {
 }
 
 /**
- * Spin up a throwaway repo with `baselines/maintainability.json` committed
+ * Spin up a throwaway repo with `baselines/mutation.json` committed
  * at both `main` and an `epic/9999` integration branch.
  *
  * - `main` carries the pre-drift values (file-a: 90).
@@ -104,9 +104,9 @@ function makeEpicBaselineRepo() {
 
   writeFileSync(
     baselineAbs,
-    maintainabilityBaseline([
-      { path: 'src/file-a.js', mi: 90 },
-      { path: 'src/file-b.js', mi: 90 },
+    mutationBaseline([
+      { path: 'src/file-a.js', score: 90, killed: 1, survived: 0 },
+      { path: 'src/file-b.js', score: 90, killed: 1, survived: 0 },
     ]),
   );
   git('add', BASELINE_PATH);
@@ -115,9 +115,9 @@ function makeEpicBaselineRepo() {
   git('checkout', '-q', '-b', 'epic/9999');
   writeFileSync(
     baselineAbs,
-    maintainabilityBaseline([
-      { path: 'src/file-a.js', mi: 80 },
-      { path: 'src/file-b.js', mi: 90 },
+    mutationBaseline([
+      { path: 'src/file-a.js', score: 80, killed: 1, survived: 0 },
+      { path: 'src/file-b.js', score: 90, killed: 1, survived: 0 },
     ]),
   );
   git('add', BASELINE_PATH);
@@ -137,8 +137,8 @@ function makeEpicBaselineRepo() {
 // in-diff regression).
 const HEAD_BASELINE = {
   rows: [
-    { path: 'src/file-a.js', mi: 80 },
-    { path: 'src/file-b.js', mi: 70 },
+    { path: 'src/file-a.js', score: 80, killed: 1, survived: 0 },
+    { path: 'src/file-b.js', score: 70, killed: 1, survived: 0 },
   ],
 };
 

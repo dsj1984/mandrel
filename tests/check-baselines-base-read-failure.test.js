@@ -26,12 +26,12 @@ import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { answerBaseLookup } from './fixtures/base-lookup-stub.js';
 
-const MI_BASELINE_REL = 'baselines/maintainability.json';
+const BASELINE_REL = 'baselines/mutation.json';
 
-function miEnvelope(rows) {
+function envelope(rows) {
   return {
-    $schema: 'maintainability.schema.json',
-    kernelVersion: currentKernelVersion('maintainability'),
+    $schema: 'mutation.schema.json',
+    kernelVersion: currentKernelVersion('mutation'),
     rows,
   };
 }
@@ -53,11 +53,11 @@ function setupTmpRepo() {
         delivery: {
           quality: {
             gates: {
-              maintainability: {
+              mutation: {
                 enabled: true,
-                baselinePath: MI_BASELINE_REL,
+                baselinePath: BASELINE_REL,
                 tolerance: { kind: 'absolute', value: 0.5 },
-                floors: { '*': { min: 70 } },
+                floors: { '*': { score: 70 } },
               },
             },
           },
@@ -69,8 +69,12 @@ function setupTmpRepo() {
   );
   // Head baseline: floor-clean, so nothing but the compare arm can fail.
   writeFileSync(
-    path.join(root, MI_BASELINE_REL),
-    JSON.stringify(miEnvelope([{ path: 'src/a.js', mi: 80 }]), null, 2),
+    path.join(root, BASELINE_REL),
+    JSON.stringify(
+      envelope([{ path: 'src/a.js', score: 80, killed: 1, survived: 0 }]),
+      null,
+      2,
+    ),
   );
   return root;
 }
@@ -102,14 +106,14 @@ function installEnobufsStub() {
 }
 
 function installHealthyStub(baseRows) {
-  const baseJson = JSON.stringify(miEnvelope(baseRows));
+  const baseJson = JSON.stringify(envelope(baseRows));
   __setSpawnRunner({
     spawn: (_cmd, args) => {
       const lookup = answerBaseLookup(args);
       if (lookup) return lookup;
       if (args?.[0] === 'show') {
         const spec = args?.[1] ?? '';
-        if (spec.endsWith(`:${MI_BASELINE_REL}`)) {
+        if (spec.endsWith(`:${BASELINE_REL}`)) {
           return { status: 0, stdout: baseJson, stderr: '' };
         }
         return { status: 128, stdout: '', stderr: 'no base' };
@@ -222,7 +226,7 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     assert.equal(res.exitCode, 0);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
     assert.equal(gate.baseRead, false, 'absent base is reported, not hidden');
   });
 
@@ -242,7 +246,7 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
         if (lookup) return lookup;
         if (args?.[0] === 'show') {
           const spec = args?.[1] ?? '';
-          if (spec.endsWith(`:${MI_BASELINE_REL}`)) {
+          if (spec.endsWith(`:${BASELINE_REL}`)) {
             // The shape a text merge leaves behind.
             return {
               status: 0,
@@ -268,8 +272,8 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
     assert.match(thrown.message, /could not read the base baseline/);
     // Naming the file is the whole diagnostic: the operator has to know WHICH
     // baseline on the base branch is corrupt.
-    assert.match(thrown.message, new RegExp(MI_BASELINE_REL));
-    assert.equal(thrown.baselinePath, MI_BASELINE_REL);
+    assert.match(thrown.message, new RegExp(BASELINE_REL));
+    assert.equal(thrown.baselinePath, BASELINE_REL);
     assert.equal(thrown.baseRef, 'main');
   });
 
@@ -280,7 +284,7 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
         const lookup = answerBaseLookup(args);
         if (lookup) return lookup;
         return args?.[0] === 'ls-tree'
-          ? { status: 0, stdout: `${MI_BASELINE_REL}\n`, stderr: '' }
+          ? { status: 0, stdout: `${BASELINE_REL}\n`, stderr: '' }
           : { status: 128, stdout: '', stderr: 'fatal: could not fetch' };
       },
     });
@@ -293,11 +297,13 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
   });
 
   it('reports baseRead: true on a gate whose base baseline was read', async () => {
-    installHealthyStub([{ path: 'src/a.js', mi: 80 }]);
+    installHealthyStub([
+      { path: 'src/a.js', score: 80, killed: 1, survived: 0 },
+    ]);
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     assert.equal(res.exitCode, 0);
-    const gate = res.report.gates.find((g) => g.kind === 'maintainability');
-    assert.ok(gate, 'maintainability gate present');
+    const gate = res.report.gates.find((g) => g.kind === 'mutation');
+    assert.ok(gate, 'mutation gate present');
     assert.equal(
       Object.hasOwn(gate, 'baseRead'),
       true,

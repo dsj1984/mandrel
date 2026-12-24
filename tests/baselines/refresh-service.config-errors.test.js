@@ -25,20 +25,22 @@ const BROKEN = [
   },
 ];
 
-const MI_ROWS = [{ path: 'src/a.js', mi: 80 }];
+const COVERAGE_ROWS = [
+  { path: 'src/a.js', lines: 80, branches: 80, functions: 80 },
+];
 const CRAP_ROWS = [{ path: 'src/a.js', method: 'fn', startLine: 1, crap: 5 }];
 
 /** The refresh options that reach each config read. */
 const CONFIG_READS = [
   {
     name: 'resolving the default scorer',
-    opts: { kind: 'maintainability', scopeFiles: ['src/a.js'] },
+    opts: { kind: 'duplication', scopeFiles: ['src/a.js'] },
   },
   {
     name: 'deriving scope from a diff',
     opts: {
-      kind: 'maintainability',
-      scorer: () => MI_ROWS,
+      kind: 'coverage',
+      scorer: () => COVERAGE_ROWS,
       gitDiff: async () => ['src/a.js'],
     },
   },
@@ -77,13 +79,13 @@ for (const { name, body, error } of BROKEN) {
 
     it('throws from the exported default-scorer resolver', () => {
       assert.throws(
-        () => resolveDefaultScorer('maintainability', { cwd }),
+        () => resolveDefaultScorer('duplication', { cwd }),
         (err) => error.test(err.message),
       );
     });
 
     it('builds the default scorer from a pre-resolved quality block without reading config', () => {
-      const scorer = resolveDefaultScorer('maintainability', {
+      const scorer = resolveDefaultScorer('duplication', {
         cwd,
         quality: {},
       });
@@ -118,7 +120,7 @@ describe('refreshBaseline with no .agentrc.json', () => {
 
   it('resolves a default scorer', () => {
     assert.equal(
-      typeof resolveDefaultScorer('maintainability', { cwd }),
+      typeof resolveDefaultScorer('duplication', { cwd }),
       'function',
     );
   });

@@ -4,7 +4,6 @@ import {
   buildCrapReport,
   compareCrap,
 } from '../.agents/scripts/lib/baselines/kinds/crap.js';
-import { buildMaintainabilityReport } from '../.agents/scripts/lib/baselines/kinds/maintainability.js';
 
 /**
  * snapshot guard that the `--json` envelopes from the
@@ -110,66 +109,6 @@ describe('check-crap --json envelope — byte stability', () => {
     "unscorable": 0,
     "removed": 0,
     "skippedNoCoverage": 0,
-    "scope": "full",
-    "diffRef": null
-  },
-  "violations": []
-}`;
-    assert.equal(JSON.stringify(envelope, null, 2), expected);
-  });
-});
-
-describe('check-maintainability --json envelope — byte stability', () => {
-  it('regression envelope serialises to the canonical snapshot', () => {
-    const scores = { 'lib/x.js': 70.5, 'lib/y.js': 82 };
-    const stats = {
-      regressions: 1,
-      newFiles: 0,
-      improvements: 0,
-      regressedFiles: [
-        { file: 'lib/x.js', current: 70.5, baseline: 85, drop: 14.5 },
-      ],
-    };
-    const envelope = buildMaintainabilityReport(scores, stats, {
-      scope: 'diff',
-      diffRef: 'main',
-    });
-    const expected = `{
-  "kernelVersion": "1.1.0",
-  "summary": {
-    "total": 2,
-    "regressions": 1,
-    "newFiles": 0,
-    "improvements": 0,
-    "scope": "diff",
-    "diffRef": "main"
-  },
-  "violations": [
-    {
-      "file": "lib/x.js",
-      "current": 70.5,
-      "baseline": 85,
-      "drop": 14.5,
-      "kind": "regression"
-    }
-  ]
-}`;
-    assert.equal(JSON.stringify(envelope, null, 2), expected);
-  });
-
-  it('empty envelope serialises to the canonical snapshot', () => {
-    const envelope = buildMaintainabilityReport(
-      {},
-      { regressions: 0, newFiles: 0, improvements: 0, regressedFiles: [] },
-      { scope: 'full', diffRef: null },
-    );
-    const expected = `{
-  "kernelVersion": "1.1.0",
-  "summary": {
-    "total": 0,
-    "regressions": 0,
-    "newFiles": 0,
-    "improvements": 0,
     "scope": "full",
     "diffRef": null
   },

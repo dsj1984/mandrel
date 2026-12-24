@@ -169,7 +169,7 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
     assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
   });
 
-  for (const kind of ['crap', 'maintainability']) {
+  for (const kind of ['crap']) {
     it(`still calls ${kind} globs on trees its scanner never walks dead`, () => {
       const root = makeFixture([
         ...INSTALLED,
@@ -219,11 +219,11 @@ describe("dead ignoreGlobs — judged against each gate's own scanner walk (Stor
     const byKind = surfaceOf(root, {
       gates: {
         crap: { targetDirs: ['src'], ignoreGlobs: ['other/**', 'src/a.js'] },
-        maintainability: { targetDirs: ['other'], ignoreGlobs: ['other/**'] },
+        duplication: { targetDirs: ['other'], ignoreGlobs: ['other/**'] },
       },
     });
     assert.deepEqual(byKind.get('crap').deadIgnoreGlobs, ['other/**']);
-    assert.deepEqual(byKind.get('maintainability').deadIgnoreGlobs, []);
+    assert.deepEqual(byKind.get('duplication').deadIgnoreGlobs, []);
   });
 });
 
