@@ -3576,7 +3576,8 @@
       "announceCapture": 1,
       "noCrapFilesChanged": 2,
       "runFullScopeCapture": 5,
-      "skipNoCrapFiles": 3
+      "skipNoCrapFiles": 3,
+      "wantsUnchangedSkip": 2
     },
     ".agents/scripts/lib/coverage-capture-own-fix.js": {
       "<anon firstParentChain/map(l)#0>": 1,
@@ -11831,6 +11832,19 @@
       "retiredBlocks": 1,
       "scopeLine": 4,
       "scriptLines": 1
+    },
+    "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js": {
+      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
+      "<anon fsOf(ctx)#0>": 1,
+      "<anon limitedBundles/bundles.filter(b)#0>": 2,
+      "<anon packagePath(ctx)#0>": 1,
+      "<anon rootOf(ctx)#0>": 1,
+      "limitedBundles": 2,
+      "limitLine": 1,
+      "readPackage": 1,
+      "reportsChangedScript": 4,
+      "retireScript": 3,
+      "stripLimits": 2
     },
     "lib/migrations/steps/strip-removed-agentrc-keys.js": {
       "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,
