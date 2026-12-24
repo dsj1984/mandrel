@@ -2852,7 +2852,6 @@
       "reportGateExit": 4,
       "reportHintedExit": 1,
       "resolveSerialExecution": 3,
-      "runAdvisoryProjections": 3,
       "runCloseValidation": 7.006471618115887,
       "runSerialGates": 7.036814425244177,
       "settleSerialResult": 3
@@ -4808,8 +4807,7 @@
     ".agents/scripts/lib/git/cached-fetch.js": {
       "__moduleCacheSize": 1.2962962962962963,
       "__resetModuleCache": 1.2962962962962963,
-      "cachedGitFetch": 4,
-      "cachedGitFetchSync": 4
+      "cachedGitFetch": 4
     },
     ".agents/scripts/lib/git/sync-from-base.js": {
       "<anon diffPaths/filter(s)#0>": 1,
@@ -4917,7 +4915,6 @@
       "<anon calculateReport/methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
       "calculateForFile": 1,
-      "calculateForSource": 1,
       "calculateReport": 3,
       "calculateReportForFile": 3.007774538386783,
       "classifyReport": 10,
