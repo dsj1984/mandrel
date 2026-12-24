@@ -43,7 +43,12 @@ most, and could be passed by padding a file.
 
 ### Consequences
 
-A change that only deletes code passes. Nothing has to be accepted for it: the
-handoff drops the CRAP rows of the methods that are gone. A file can now drift
+Deleting clean, well-covered functions passes every gate with nothing to
+accept, and the only baseline edit is the handoff dropping the CRAP rows of the
+methods that are gone. The gates that stay still measure what they measured: in
+a file that holds a clone the duplication row is re-recorded, because the clone
+is now a larger share of the file, though the gate compares duplicated lines
+and so does not fail; and in a partly covered file the coverage percentage can
+fall, which that gate's `tolerance` judges. A file can now drift
 towards many mediocre functions without a gate saying so. Review and the
 clean-code audit are where that is judged.
