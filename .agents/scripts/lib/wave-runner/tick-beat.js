@@ -1,10 +1,9 @@
 /**
- * One stories-wave-tick beat: flag mode takes the graph from the caller,
- * probe mode from live state; both select the ready set through
- * `planReadySet`.
+ * One delivery beat: probe the graph and the run's progress from live state,
+ * then select the ready set through `planReadySet`. Reads only;
+ * `deliver-run.js` does the writing.
  */
 
-import { readFileSync } from 'node:fs';
 import { detectCycle } from '../Graph.js';
 import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import { Logger } from '../Logger.js';
@@ -15,10 +14,7 @@ import { createProbeContext, probeLiveState } from './live-probe.js';
 import { GUARD_MODES, planReadySet, WITHHOLD_SCOPES } from './ready-set.js';
 import {
   parseConcurrencyOverride,
-  parseDag,
-  parseDoneIds,
   parseIdCsv,
-  parseInFlight,
   resolveCapPrecedence,
   resolveFootprintGuardSettings,
 } from './tick-inputs.js';
@@ -31,24 +27,19 @@ import {
   foreignHeldReasonFor,
 } from './tick-reports.js';
 
-/** Wedged run: a well-formed DAG whose gates cannot be satisfied from `--done`. */
-export const WEDGED_EXIT_CODE = 3;
+/** Wedged run: a well-formed DAG whose gates are not done. */
+const WEDGED_EXIT_CODE = 3;
 
 /**
  * A Story carries `agent::blocked` and nothing else can move: no id is
- * ready, in flight or awaiting confirm. Probe mode only: flag-mode nodes
- * carry no labels.
+ * ready, in flight or awaiting confirm.
  */
 export const BLOCKED_EXIT_CODE = 4;
 
 /**
  * @returns {{ envelope: object, exitCode: 1 }}
  */
-export function inputErrorResult(
-  message,
-  concurrencyCap = null,
-  inFlightValue = 0,
-) {
+export function inputErrorResult(message, concurrencyCap = null) {
   return {
     envelope: {
       kind: 'stories-ready-set',
@@ -56,7 +47,7 @@ export function inputErrorResult(
       totalStories: 0,
       concurrencyCap,
       capPrecedence: null,
-      inFlight: inFlightValue,
+      inFlight: 0,
       cycleError: null,
       wedged: null,
       inFlightReservation: null,
@@ -77,8 +68,8 @@ export function inputErrorResult(
  * @param {object|null} [args.capPrecedence]
  * @param {Set<number>} [args.doneIds]
  * @param {number} [args.inFlight]
- * @param {object[]|null} [args.inFlightRecords] `null` (flag mode) means
- *   reservation is unavailable, not empty.
+ * @param {object[]} [args.inFlightRecords] In-flight Stories whose footprints
+ *   are reserved.
  * @param {number[]} [args.foreignHeldIds] Ids held by a foreign lease.
  * @returns {{
  *   envelope: {
@@ -99,10 +90,9 @@ export function buildReadySetEnvelope(
     capPrecedence = null,
     doneIds = new Set(),
     inFlight = 0,
-    inFlightRecords = null,
+    inFlightRecords = [],
     foreignHeldIds = [],
     footprintGuard = GUARD_MODES.ENFORCE,
-    tempRoot,
   },
 ) {
   const totalStories = nodes.length;
@@ -118,7 +108,7 @@ export function buildReadySetEnvelope(
     inFlight,
     cycleError: null,
     wedged: null,
-    inFlightReservation: buildReservationReport(inFlightRecords, []),
+    inFlightReservation: buildReservationReport([]),
     footprintGuard: buildFootprintGuardReport([], footprintGuard),
   };
 
@@ -126,8 +116,7 @@ export function buildReadySetEnvelope(
     return { envelope: base, exitCode: 0 };
   }
 
-  // dropForeign:false: a dependency outside the supplied set is honored.
-  const adjacency = buildStoryAdjacency(nodes, { dropForeign: false });
+  const adjacency = buildStoryAdjacency(nodes);
   const cycle = detectCycle(adjacency);
   if (cycle) {
     return {
@@ -146,7 +135,6 @@ export function buildReadySetEnvelope(
     inFlightRecords,
     foreignHeldIds,
     footprintGuard,
-    tempRoot,
   });
   return { envelope: { ...base, ...planned }, exitCode };
 }
@@ -169,7 +157,6 @@ function planBeat(
     inFlightRecords,
     foreignHeldIds,
     footprintGuard,
-    tempRoot,
   },
 ) {
   const { selected, footprintWithholds, guardMode } = planReadySet({
@@ -177,9 +164,8 @@ function planBeat(
     doneIds,
     inFlight,
     globalCap: concurrencyCap,
-    inFlightRecords: inFlightRecords ?? [],
+    inFlightRecords,
     footprintGuard,
-    tempRoot,
   });
   const ready = selected.map((rec) => rec.id);
   const wedged = detectWedge({ nodes, doneIds, ready, inFlight });
@@ -187,7 +173,6 @@ function planBeat(
     ready,
     wedged,
     inFlightReservation: buildReservationReport(
-      inFlightRecords,
       footprintWithholds.filter(
         (w) => w.scope === WITHHOLD_SCOPES.IN_FLIGHT && w.enforced,
       ),
@@ -200,7 +185,7 @@ function planBeat(
 
 /**
  * Done nodes are tagged agent::done so the core both excludes them and counts
- * them as satisfied dependencies. Probe-mode live labels are kept so an
+ * them as satisfied dependencies. Live labels are kept so an
  * in-flight Story is never re-dispatched onto a second branch.
  *
  * @param {Array<object>} nodes
@@ -227,7 +212,7 @@ function toPlannerRecords(nodes, doneIds) {
  * @param {{ nodes: object[], doneIds: Set<number>, ready: number[], inFlight: number }} args
  * @returns {{ reason: string, stories: Array<{ id: number, unmetBlockers: number[] }> }|null}
  */
-export function detectWedge({ nodes, doneIds, ready, inFlight }) {
+function detectWedge({ nodes, doneIds, ready, inFlight }) {
   if (ready.length > 0 || inFlight > 0) return null;
   const undone = nodes.filter((n) => !doneIds.has(n.id));
   if (undone.length === 0) return null;
@@ -255,100 +240,11 @@ export function detectWedge({ nodes, doneIds, ready, inFlight }) {
 }
 
 /**
- * Flag-mode beat.
- *
- * @param {object} args
- * @param {string} [args.dagJson]
- * @param {string} [args.dagFile]
- * @param {string|number} [args.concurrency]
- * @param {string} [args.done]
- * @param {string|number} [args.inFlight]
- * @param {string} [args.cwd]
- * @param {object} [args.config] Pre-resolved config (test injection).
- * @param {NodeJS.ProcessEnv} [args.env]
- * @returns {{
- *   envelope: {kind: string, ready: number[], totalStories: number, concurrencyCap: number, inFlight: number, cycleError: string|null},
- *   exitCode: number
- * }}
- */
-export function runStoriesWaveTick({
-  dagJson,
-  dagFile,
-  concurrency,
-  done,
-  inFlight,
-  cwd,
-  config,
-  env,
-} = {}) {
-  const { value: override, error: concurrencyError } =
-    parseConcurrencyOverride(concurrency);
-  if (concurrencyError) {
-    return inputErrorResult(concurrencyError);
-  }
-
-  const { value: inFlightValue, error: inFlightError } =
-    parseInFlight(inFlight);
-  if (inFlightError) {
-    return inputErrorResult(inFlightError);
-  }
-
-  const { ids: doneIds, error: doneError } = parseDoneIds(done);
-  if (doneError) {
-    return inputErrorResult(doneError, null, inFlightValue);
-  }
-
-  const capPrecedence = resolveCapPrecedence({ cwd, config, override, env });
-  const concurrencyCap = capPrecedence.cap;
-
-  const { nodes, error: parseError } = readDag({ dagJson, dagFile });
-  if (parseError) {
-    return inputErrorResult(parseError, concurrencyCap, inFlightValue);
-  }
-
-  return buildReadySetEnvelope(nodes, {
-    concurrencyCap,
-    capPrecedence,
-    doneIds,
-    inFlight: inFlightValue,
-    ...resolveFootprintGuardSettings({ cwd, config }),
-  });
-}
-
-/**
- * @param {{ dagJson?: string, dagFile?: string }} args
- * @returns {{ nodes: Array<object>|null, error: string|null }}
- */
-function readDag({ dagJson, dagFile }) {
-  let rawJson = dagJson;
-  if (dagFile) {
-    try {
-      rawJson = readFileSync(dagFile, 'utf8');
-    } catch (err) {
-      return {
-        nodes: null,
-        error: `Could not read DAG file "${dagFile}": ${err.message}`,
-      };
-    }
-  } else if (!dagJson) {
-    return {
-      nodes: null,
-      error: 'Either --dag <json> or --dag-file <path> is required',
-    };
-  }
-  try {
-    return parseDag(JSON.parse(rawJson));
-  } catch (err) {
-    return { nodes: null, error: `Invalid JSON: ${err.message}` };
-  }
-}
-
-/**
- * Probe-mode beat: graph and progress from live state. Adds `done`,
+ * The beat: graph and progress from live state. Adds `done`,
  * `epilogueDue` (every listed Story done — the run-end signal), `blocked`
  * (relayed; it ends the loop only under exit 4) and `stalledDispatch`
- * (`--dispatched` ids still
- * `agent::ready`, which only the caller can tell from a dead spawn).
+ * (`dispatched` ids still `agent::ready`, which only the caller can tell from
+ * a dead spawn).
  *
  * @param {object} args
  * @param {string} args.stories

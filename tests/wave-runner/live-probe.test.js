@@ -1,19 +1,16 @@
 /**
- * Probe mode exists to delete hand-maintained accounting from the `/mandrel-deliver`
- * beat: the host LLM used to re-seed `--done` and count `--in-flight` by
- * following prose, and every one of those transcriptions was a chance to
- * silently wedge a run or double-dispatch a Story.
+ * The live probe exists to delete hand-maintained accounting from the
+ * `/mandrel-deliver` beat: every transcription of a done or in-flight list was
+ * a chance to silently wedge a run or double-dispatch a Story.
  *
  * These tests pin the properties that make the footgun structurally
  * impossible rather than merely documented:
  *
- *   1. `done` and `inFlight` are DERIVED from live labels / issue state, with
- *      no `--done` / `--in-flight` supplied.
+ *   1. `done` and `inFlight` are DERIVED from live labels / issue state.
  *   2. A foreign blocker that already landed lands in `done[]` (the cross-run
- *      resolution), while an open one keeps gating (`dropForeign: false`).
+ *      resolution), while an open one keeps gating.
  *   3. `epilogueDue` is true exactly when every listed Story is done.
- *   4. Probe mode feeds the SAME cycle (2) / wedge (3) exits as flag mode —
- *      one kernel, two adapters.
+ *   4. A cycle exits 2 and a wedge exits 3.
  *   5. A **dispatched-but-unlabelled** Story holds its slot and is not handed
  *      back.
  *   6. An **`agent::blocked`** Story ends the loop (exit 4) instead of being
@@ -21,20 +18,14 @@
  */
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import {
   createProbeContext,
   probeLiveState,
-  validateProbeFlags,
 } from '../../.agents/scripts/lib/wave-runner/live-probe.js';
+import { runProbedStoriesWaveTick } from '../../.agents/scripts/lib/wave-runner/tick-beat.js';
 import { GitHubProvider } from '../../.agents/scripts/providers/github.js';
-import {
-  runProbedStoriesWaveTick,
-  runStoriesWaveTick,
-} from '../../.agents/scripts/stories-wave-tick.js';
 import '../helpers/local-session-env.js';
 
 const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
@@ -126,6 +117,22 @@ describe('probeLiveState — done and in-flight come from live state', () => {
       ['Story 101', 'Story 102'],
     );
     assert.deepEqual(reads, [101, 102]);
+  });
+
+  it('reads body edges alone when native edges are off', async () => {
+    const provider = stubProvider(
+      { 101: issue(101), 102: issue(102, { blockedBy: 101 }) },
+      { native: { 101: [{ id: 1, number: 999, state: 'open' }] } },
+    );
+    const { nodes } = await probeLiveState({
+      ids: [101, 102],
+      provider,
+      native: false,
+    });
+    assert.deepEqual(
+      nodes.map((n) => n.dependsOn),
+      [[], [101]],
+    );
   });
 
   it('derives done from an agent::done label and from a closed issue', async () => {
@@ -502,7 +509,7 @@ describe('runProbedStoriesWaveTick — the flag-free beat', () => {
     assert.match(envelope.inputError, /--dispatched must be a comma-separated/);
   });
 
-  it('exits 2 on a dependency cycle, matching flag-mode semantics', async () => {
+  it('exits 2 on a dependency cycle', async () => {
     const { envelope, exitCode } = await tick({
       101: issue(101, { blockedBy: 102 }),
       102: issue(102, { blockedBy: 101 }),
@@ -514,8 +521,8 @@ describe('runProbedStoriesWaveTick — the flag-free beat', () => {
   });
 
   it('exits 3 on a wedge — an open foreign blocker keeps gating', async () => {
-    // #999 is foreign (not in --stories) and OPEN, so it must keep gating:
-    // dropForeign is false. Nothing is ready, nothing is in flight → wedge.
+    // The blocker is foreign (not in --stories) and OPEN, so it must keep gating.
+    // Nothing is ready, nothing is in flight → wedge.
     const { envelope, exitCode } = await tick(
       {
         101: issue(101, { blockedBy: 999 }),
@@ -572,88 +579,6 @@ describe('runProbedStoriesWaveTick — the flag-free beat', () => {
 
     assert.equal(exitCode, 1);
     assert.match(envelope.inputError, /positive issue numbers/);
-  });
-});
-
-describe('validateProbeFlags — the modes stay mutually exclusive', () => {
-  it('accepts each mode on its own', () => {
-    assert.equal(validateProbeFlags({ probeLive: true, stories: '1,2' }), null);
-    assert.equal(validateProbeFlags({ dag: '[]', done: '1' }), null);
-  });
-
-  it('rejects hand-maintained accounting alongside --probe-live', () => {
-    // The whole point: a supplied --done under --probe-live would silently
-    // reintroduce the state probe mode exists to retire.
-    for (const conflict of [
-      { dag: '[]' },
-      { dagFile: '/tmp/d.json' },
-      { done: '101' },
-      { inFlight: '1' },
-    ]) {
-      const err = validateProbeFlags({
-        probeLive: true,
-        stories: '1',
-        ...conflict,
-      });
-      assert.match(err, /mutually exclusive/);
-    }
-  });
-
-  it('requires --stories under --probe-live, and --probe-live under --stories', () => {
-    assert.match(validateProbeFlags({ probeLive: true }), /requires --stories/);
-    assert.match(
-      validateProbeFlags({ stories: '1,2' }),
-      /--stories requires --probe-live/,
-    );
-  });
-
-  it('admits --dispatched under --probe-live but not alongside flag mode', () => {
-    // --dispatched is additive and live-state-filtered, so it does not
-    // reintroduce authoritative hand-maintained accounting the way --in-flight
-    // would — which is why --in-flight stays excluded and this does not.
-    assert.equal(
-      validateProbeFlags({ probeLive: true, stories: '1', dispatched: '1' }),
-      null,
-    );
-    assert.match(
-      validateProbeFlags({ dag: '[]', dispatched: '1' }),
-      /--dispatched requires --probe-live/,
-    );
-    assert.match(
-      validateProbeFlags({ probeLive: true, stories: '1', inFlight: '1' }),
-      /mutually exclusive/,
-    );
-  });
-});
-
-describe('CLI wiring — the mode guard fires before any network read', () => {
-  const SCRIPT = fileURLToPath(
-    new URL('../../.agents/scripts/stories-wave-tick.js', import.meta.url),
-  );
-
-  it('refuses --probe-live alongside --done without touching GitHub', () => {
-    const res = spawnSync(
-      process.execPath,
-      [SCRIPT, '--stories', '101', '--probe-live', '--done', '101'],
-      { encoding: 'utf8' },
-    );
-
-    assert.equal(res.status, 1);
-    const envelope = JSON.parse(res.stdout);
-    assert.match(envelope.inputError, /mutually exclusive/);
-    assert.equal(envelope.kind, 'stories-ready-set');
-  });
-
-  it('documents probe mode in --help', () => {
-    const res = spawnSync(process.execPath, [SCRIPT, '--help'], {
-      encoding: 'utf8',
-    });
-
-    assert.equal(res.status, 0);
-    assert.match(res.stdout, /--probe-live/);
-    assert.match(res.stdout, /--stories <csv>/);
-    assert.match(res.stdout, /--dispatched <csv>/);
-    assert.match(res.stdout, /4 - Blocked/);
   });
 });
 
@@ -1112,15 +1037,6 @@ describe('probeLiveState — cross-session overlap advisory (Story #5488)', () =
       outside(102, { changes: ['lib/a.js'] }),
     ]);
     assert.deepEqual(envelope.crossRunOverlaps, []);
-  });
-
-  it('AC-5: flag mode emits neither field', () => {
-    const { envelope } = runStoriesWaveTick({
-      dagJson: JSON.stringify([{ id: 1, dependsOn: [], files: ['lib/a.js'] }]),
-      config: CONFIG,
-    });
-    assert.equal('crossRunOverlaps' in envelope, false);
-    assert.equal('crossRunOverlapProbe' in envelope, false);
   });
 });
 

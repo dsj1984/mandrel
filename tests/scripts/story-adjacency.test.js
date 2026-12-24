@@ -3,8 +3,7 @@ import { describe, it } from 'node:test';
 
 import { computeWaves } from '../../.agents/scripts/lib/Graph.js';
 import { buildStoryAdjacency } from '../../.agents/scripts/lib/story-adjacency.js';
-import { runStoriesWaveTick } from '../../.agents/scripts/stories-wave-tick.js';
-import '../helpers/local-session-env.js';
+import { buildReadySetEnvelope } from '../../.agents/scripts/lib/wave-runner/tick-beat.js';
 
 /**
  * Representative DAG (diamond + isolated root + chain tail):
@@ -76,23 +75,26 @@ describe('lib/story-adjacency — buildStoryAdjacency', () => {
     assert.deepEqual(adjacency.get(2), [1]);
   });
 
-  it('drops self-edges and foreign ids when dropForeign is true', () => {
-    const adjacency = buildStoryAdjacency(
-      [
-        { id: 1, body: '---\nblocked by #1', dependencies: [99] },
-        { id: 2, dependencies: [1, 2, 500] },
-      ],
-      { dropForeign: true },
-    );
+  it('drops self-edges and non-integer ids', () => {
+    const adjacency = buildStoryAdjacency([
+      { id: 1, body: '---\nblocked by #1', dependencies: ['x'] },
+      { id: 2, dependencies: [1, 2] },
+    ]);
     assert.deepEqual(adjacency.get(1), []);
     assert.deepEqual(adjacency.get(2), [1]);
   });
 
-  it('keeps foreign ids when dropForeign is false (operator-DAG contract)', () => {
-    const adjacency = buildStoryAdjacency([{ id: 1, dependsOn: [99] }], {
-      dropForeign: false,
-    });
+  it('keeps an edge to an id outside the input as a gate', () => {
+    const adjacency = buildStoryAdjacency([
+      { id: 1, dependsOn: [99] },
+      { id: 2, dependencies: [1, 500] },
+    ]);
     assert.deepEqual(adjacency.get(1), [99]);
+    assert.deepEqual(adjacency.get(2), [1, 500]);
+  });
+
+  it('reads a missing list as no Stories', () => {
+    assert.deepEqual([...buildStoryAdjacency(undefined)], []);
   });
 
   it('accepts dependsOn (operator-DAG shape) and number (ticket shape) keys', () => {
@@ -106,25 +108,19 @@ describe('lib/story-adjacency — buildStoryAdjacency', () => {
 });
 
 describe('lib/story-adjacency — wave-numbering parity', () => {
-  it('stories-wave-tick (continuous ready-set) reveals the expected strata in order', () => {
-    // The standalone adapter now selects continuously through the shared
-    // ready-set core rather than emitting a static wave plan. Driving it
-    // beat-by-beat — completing each stratum, then re-ticking with those ids
-    // marked done — must reveal exactly the EXPECTED_WAVES strata, in order:
-    // proof the standalone path agrees with the Epic-path wrappers on the
-    // dependency graph (all three bottom out in buildStoryAdjacency).
-    const dagJson = JSON.stringify(dagNodes());
-    // Generous cap so capacity never masks a stratum (the parity claim is
-    // about dependency ordering, not concurrency throttling).
-    const config = { delivery: { deliverRunner: { concurrencyCap: 10 } } };
+  it('the continuous ready set reveals the expected strata in order', () => {
+    // Driving the planner beat-by-beat — completing each stratum, then
+    // planning again with those ids done — must reveal exactly the
+    // EXPECTED_WAVES strata, in order. The generous cap keeps capacity from
+    // masking a stratum.
+    const nodes = dagNodes();
     const done = new Set();
     const observed = [];
     // Bounded loop: at most one beat per stratum plus a terminal empty beat.
     for (let beat = 0; beat <= EXPECTED_WAVES.length; beat++) {
-      const { envelope, exitCode } = runStoriesWaveTick({
-        dagJson,
-        config,
-        done: [...done].join(','),
+      const { envelope, exitCode } = buildReadySetEnvelope(nodes, {
+        concurrencyCap: 10,
+        doneIds: done,
       });
       assert.strictEqual(exitCode, 0);
       assert.strictEqual(envelope.cycleError, null);
@@ -152,7 +148,7 @@ describe('lib/story-adjacency — wave-numbering parity', () => {
         ),
       );
     }
-    const shared = buildStoryAdjacency(stories, { dropForeign: true });
+    const shared = buildStoryAdjacency(stories);
     const wavesRef = computeWaves(
       reference,
       new Map(stories.map((s) => [s.id, s])),

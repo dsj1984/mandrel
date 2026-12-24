@@ -117,8 +117,8 @@ export function isSatisfiedBlocker(issue) {
 const UNKNOWN_FOOTPRINT = Object.freeze(['**']);
 
 /**
- * A Story's declared footprint as plain path strings (`parseDag` rejects the
- * `{ path, isGlob }` objects `extractChangePaths` returns). Never throws on a
+ * A Story's declared footprint as plain path strings, not the
+ * `{ path, isGlob }` objects `extractChangePaths` returns. Never throws on a
  * malformed body; fails safe to {@link UNKNOWN_FOOTPRINT}.
  *
  * @param {(msg: string) => void} [warn]
@@ -171,7 +171,7 @@ export function storiesToDag(stories, nativeEdges = new Map(), warn) {
     ],
   }));
   // A foreign dependency is a real gate, satisfiable via `done[]`.
-  const adjacency = buildStoryAdjacency(withNative, { dropForeign: false });
+  const adjacency = buildStoryAdjacency(withNative);
   return stories.map((s) => ({
     id: s.id,
     dependsOn: adjacency.get(s.id) ?? [],
@@ -311,7 +311,7 @@ export function withTicketCache(provider) {
 }
 
 /**
- * Expands `A-B` ranges; shared with `stories-wave-tick.js --stories`.
+ * Expands `A-B` ranges; shared with `deliver-run.js --stories`.
  */
 export function parseIds(raw, flag = '--ids') {
   const { ids, error } = expandIdList(raw, {

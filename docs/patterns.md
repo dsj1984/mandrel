@@ -403,7 +403,7 @@ the callers.
 
 **When to reach for this pattern:** orchestrator state that must
 survive restarts, be human-readable on the issue, and be
-machine-parseable by downstream tooling (`stories-wave-tick` sequencing,
+machine-parseable by downstream tooling (`deliver-run` sequencing,
 close-validation). Prefer a local file only when the
 state is ephemeral and recoverable (e.g. `temp/run-<id>/manifest.md` is a
 view, not an SSOT).
@@ -932,7 +932,7 @@ observability surface. Three principles:
    typos. Regression tests assert the no-config path observably matches
    pre-tuning fanout (e.g. `Promise.all` vs `concurrentMap` with cap=0).
 2. **One resolver, one shape.** A small helper
-   (`resolveConcurrencyCap`, now in `.agents/scripts/stories-wave-tick.js`)
+   (`resolveCapPrecedence`, in `.agents/scripts/lib/wave-runner/tick-inputs.js`)
    handles coercion, per-field fallback, and freezing. Every reader goes
    through the same shape; no adoption site re-invents defaults or
    reads concurrency caps from the resolved config directly.
