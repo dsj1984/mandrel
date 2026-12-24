@@ -61,7 +61,7 @@ a backstop, not a substitute for prefixing paths correctly.
 table is digest § 2.
 
 **A cheap shape never buys a cheaper landing.** A small Story collapses only
-the planning a one-artifact scope does not earn. The close-validation gates (lint / test /
+the planning a one-artifact scope does not earn. The handoff's gates (lint / test /
 format / coverage / CRAP / baselines), the PR to `main`, and the
 `rules/security-baseline.md` MUSTs run exactly as for any other Story. There
 is no gate bypass to opt into, and nothing in the ticket can declare one.
@@ -119,8 +119,7 @@ individual files on demand. See [`.agents/instructions.md` § 3](../../instructi
 
 **Full-suite discipline (spine Step 2).** Repo-invariant guards —
 drift-guard and schema tests outside the Story's scoped greps — are the
-failure class that bounces deliveries, and close-validation discovers them
-only after the whole close pipeline has run. `story-handoff.js` runs the one
+failure class that bounces deliveries. `story-handoff.js` runs the one
 credited suite before hand-off; what it runs is stated once, in
 [`deliver-digest.md`](deliver-digest.md) § 5.
 
@@ -260,7 +259,7 @@ judgment that help text cannot carry.
 ## Step 3 — Close pipeline detail
 
 What `single-story-close.js` runs, in order — the early merged-PR probe,
-base sync and its outcomes, the cheapest-first gate chain, push, PR and
+base sync and its outcomes, the branch check, push, PR and
 auto-merge arm, the `agent::closing` flip, worktree and lease lifetime, and
 the merge wait's own base syncs — is printed by
 `node .agents/scripts/single-story-close.js --help`; what a gate exit code
@@ -270,7 +269,14 @@ completes after the arm, so closing the issue at PR-open would strand a
 CLOSED issue with no merged work if the PR failed CI, fell `BEHIND` or closed
 unmerged. What to do when it stops:
 
-- **A gate failed** → fix it and re-run close.
+- **`failed` at `close-validation`** → the handoff close ran is not `ready`:
+  `failure.reason` lists every finding. Fix, commit and run `nextCommand`, the
+  handoff (with the app-check flags when it asks for them; close takes none),
+  then close.
+- **`pending` at `close-validation`** → the full-suite lock wait expired and
+  nothing ran; run close again.
+- **`blocked` as `handoff-blocked`** → the handoff blocked (digest § 5) and
+  flipped the label; `nextCommand` is the one it named.
 - **`failed` at `base-sync` on a conflict** (the friction comment lists the
   files) → resolve in the worktree (`git merge origin/<base>`, fix the
   conflicts, `git commit --no-edit`) and run `nextCommand`. The same applies
@@ -300,7 +306,8 @@ The fix is this session's,
 in this turn ([`deliver-story.md` § Drive to merge](deliver-story.md#drive-to-merge)).
 An `operator` class (`branch-protection-human-required`, `arm-failure`,
 `predicate-refused`, `ci-rerun-refused`, `merge-queue-rest-unsupported`, `review-cap`,
-`review-no-verdict`, `base-sync-refused`, `graphql-auth`, `ci-ratchet-red`)
+`review-no-verdict`, `base-sync-refused`, `handoff-blocked`, `graphql-auth`,
+`ci-ratchet-red`)
 carries `agent::blocked` and waits for a human. When a required check is
 red, the agent owns the green-CI outcome, not just the push: CI runs on a
 different OS and concurrency, and coverage rounding, platform-conditional
@@ -403,7 +410,7 @@ The `<runId>` is in the failing row's URL from `gh pr checks`. The gate that
 exited non-zero is named at the bottom of the log (e.g.
 `[Coverage] ❌ REGRESSION in …`).
 
-### Fixing without re-running close-validation
+### Fixing without another handoff
 
 For coverage / CRAP regressions detected only on CI, update
 the relevant `baselines/*.json` to CI's actual numbers by hand when they are
@@ -564,12 +571,12 @@ stdout's one reader is not always still listening:
   holds its turn until the envelope arrives; see § Step 3 above and
   [`agents/story-worker.md`](../../agents/story-worker.md).
 
-`deliver-recover.js` reads the same artifact, plus the freshness of
-`close-gates-<storyId>.log`, to split `agent::executing` with no PR: it answers
-`close-in-flight` (a gate log touched inside the window: wait, then re-probe)
-or `close-envelope-on-disk` (the close already reached a verdict: relay it),
-and falls back to "Implementation never finished" only when neither artifact
-exists — never re-init under a live close.
+`deliver-recover.js` reads the same artifact, plus the run record a handoff or
+close keeps in `story-progress-<storyId>.json`. While that run is alive it
+answers `run-in-flight` (wait, then re-probe) and names no command that would
+start another. With no live run and no PR it answers `close-envelope-on-disk`
+(the close already reached a verdict: relay it), or falls back to
+"Implementation never finished".
 
 ### Exit-code compatibility note (`--no-wait-merge`)
 

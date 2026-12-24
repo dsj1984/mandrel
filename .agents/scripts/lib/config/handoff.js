@@ -1,4 +1,4 @@
-/** `delivery.handoff`: consumer checks the handoff runs beside close's gates. */
+/** `delivery.handoff`: consumer checks the handoff runs beside the built-in ones. */
 
 const isStringArray = (v) =>
   Array.isArray(v) && v.every((a) => typeof a === 'string');

@@ -378,18 +378,16 @@ drifted after `--execute` names the seam that refused — clear that cause
 
 ## Preflight (before close) {#preflight}
 
-Digest § 5 states the rule: `story-handoff.js` runs close's own `typecheck`,
+Digest § 5 states the rule: `story-handoff.js` runs the `typecheck`,
 `lint` and `format` gates, the quality preview and the shipped standalone
 ratchets in the worktree, after the base merge and **before** the credited
-run, because a fix commit afterwards would void that run's credit. Which
+run, because a source fix afterwards would void that run's credit. Which
 checks run, in what order, how the fast lane, the admitted lanes, ratchet
-coverage and credit re-keying behave, and what a finding carries are printed
+coverage and reused results behave, and what a finding carries are printed
 by `node .agents/scripts/story-handoff.js --help`.
 
-- **Why it exists.** Close runs typecheck, lint and the baselines compare,
-  but a regression found there still costs a close round-trip, and a type error found after the suite costs the whole
-  lock-plus-suite phase. Seconds of preflight in the worktree is cheaper than
-  either.
+- **Why it is first.** A type error found after the suite costs the whole
+  lock-plus-suite phase; seconds of preflight in the worktree are cheaper.
 - **A finding is one `fix-required`.** Fix every finding it lists, commit,
   and re-run the handoff; the next pass judges the new HEAD. A baselines
   finding names its regressed rows and the kind's diff-scoped remedy command
@@ -400,7 +398,7 @@ by `node .agents/scripts/story-handoff.js --help`.
   add `Test-weakening: <path> — <reason>` to a branch commit when the Spec
   sanctions it; the held review reads that reason as a claim to check.
 - **A `format` finding** names `project.commands.formatWrite`. Run it on the
-  files the change touches and commit: neither the handoff nor close reformats.
+  files the change touches and commit: the handoff never reformats.
 - **A banked row can come back.** The commit that drops a dead-export or
   cyclomatic row, or lowers a context-budget total, is undone for the rows a
   later fix needs, up to the base branch's. Do not edit those files by hand to
@@ -412,27 +410,27 @@ by `node .agents/scripts/story-handoff.js --help`.
   `1` unless the host can afford overlap; a host that can sets a higher value
   in its `.agentrc.local.json`, and a host with no overlay, such as a cloud
   session, stays serial.
-- **Close stays authoritative.** Its `quality-preview-crap` gate scores a
-  fresh capture after `coverage-capture`; a preflight pass never skips it,
-  and close does not run the standalone ratchets — CI stays their backstop.
+- **The handoff is authoritative.** Its post-capture `quality-preview-crap`
+  gate scores the fresh capture, and a preflight pass never skips it. Close
+  runs no gate of its own: it trusts a `ready` handoff over the same content,
+  base branch and gate settings, and runs the handoff itself for any other
+  branch. CI stays the backstop.
 
 ## Credited run (situational) {#credited-run}
 
 Digest § 5 states the rule and both invocations; which depositor runs, how
-the seat and post-capture steps follow it, and how each re-run skips are in
+the seat and post-capture steps follow it, and when each result is reused are in
 `story-handoff.js --help`. This is what surrounds them.
 
-- **Why the capture.** On a capture-active project close registers
-  `coverage-capture` instead of the plain `test` gate, so an evidence-gate
-  `test` deposit buys nothing there: close logs `no credited capture stamp
-  covers this change set` and pays the whole suite on the serialized tail. The
-  worker's capture writes the content-digest stamp in the worktree, and
-  close's capture then exits on its freshness probe without spawning the
-  coverage gate's `captureScript`. The stamp (beside its artifact) holds two digests — the scorable sources and
+- **Why the capture.** On a capture-active project the suite of record is
+  `coverage-capture`, not the plain `test` gate, so an evidence-gate `test`
+  deposit buys nothing there. The capture writes a content-digest stamp in
+  the worktree, and a later one exits on its freshness probe without spawning
+  the coverage gate's `captureScript`. The stamp (beside its artifact) holds two digests — the scorable sources and
   every suite input (all tracked and dirty paths but `baselines/` and the
   coverage directory) — so any later commit or base-sync outside baseline
-  JSON spends it. Close then re-captures, unless it leaves a clean base merge
-  to the required checks.
+  JSON spends it. The next handoff then re-captures; a clean base merge close
+  makes goes to the required checks instead.
 - **A skip line is not credit.** A `no changed files … — skipping capture`
   line is never credit; the handoff picks the `test` depositor for that
   case.
@@ -501,8 +499,8 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
 
 - **A CRITICAL is the worker's to fix.** The handoff settles `fix-required`
   naming the deposit, with every other finding in the same envelope. Fix,
-  commit, and re-run the handoff; the retry awaits the held review first, so
-  a CRITICAL that is still there costs no other step. A CRITICAL still
+  commit, and re-run the handoff; the new review runs beside preflight, and
+  a CRITICAL it reports stops the check in progress and ends the run. One still
   blocking after verification gets one class sweep: every other location of
   the same defect joins its `instances`, so one fix commit covers the class
   (at most three classes a run). The

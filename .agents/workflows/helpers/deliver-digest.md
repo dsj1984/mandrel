@@ -33,11 +33,11 @@ same PR to `main`, same envelope.
 | Ticket type | `type::story` only — `resolve-stories.js` validates it |
 | Branch | `story-<id>`, seeded from `project.baseBranch` (`main`) |
 | Merge target | `main` via PR (squash + required checks) — never a direct push |
-| Gates | Every close gate runs regardless of route; no route bypasses one |
+| Gates | Run in one place, the handoff (§ 5), whatever the route; close trusts a `ready` one and else runs it itself |
 | State | Only via `update-ticket-state.js --ticket <id> --state <state>` |
 | Paths | Prefix every path-based tool with the absolute `workCwd` — `cd` does not scope them |
 
-**Land or block.** Worktree → `story-<id>` → close-validation → PR to `main` is
+**Land or block.** Worktree → `story-<id>` → handoff → PR to `main` is
 the only sanctioned landing.
 
 ## 3. Review depth — read off the diff
@@ -76,23 +76,22 @@ push, an unreachable remote, an unconfirmed base branch, an unregistered
 merge driver, `review-cap`, `light-scope` or `host-resources` (exit 77): it flips
 `agent::blocked` and posts `friction`. `light-scope` is a light-path receipt
 whose committed diff outgrew the light path, measured first on every run: run
-the envelope's `nextCommand` (`/mandrel-plan <id>`), not the handoff again. A re-run skips every step still valid for HEAD. Past the sync ceiling → **background**, explicit timeout: parallel-tooling Rule 2.
+the envelope's `nextCommand` (`/mandrel-plan <id>`), not the handoff again. A re-run skips every check that already passed over this content with this command. Past the sync ceiling → **background**, explicit timeout: parallel-tooling Rule 2.
 
 1. **Base merge:** merge `origin/<baseBranch>` into the Story branch
-   **first**, ahead of every check: close's base-sync then no-ops.
+   **first**, ahead of every check: close's base-sync then no-ops. A config
+   naming another base than init did is refused before it.
 2. **Preflight — blocking.** Fast lane: test-weakening, `delivery.handoff.firstChecks`,
    `check-baselines`; a finding stops there. Then `typecheck`/`lint`/`format`
-   (close's credit), `quality-preview.js --crap-floor` (a floor breach
+   (a push hook replays them), `quality-preview.js --crap-floor` (a floor breach
    stops before the suite; a same-HEAD re-run accepts it), each ratchet; one
    `fix-required` lists all: [`deliver-reference.md`](deliver-reference.md) § Preflight.
    Then one `baseline-refresh:` commit **banks** what the branch lowered
    (context-budget, dead exports, cyclomatic), ahead of the suite; a later
-   round that needs a row again gets it back, up to the base's. Close commits
-   nothing but a base merge.
+   round that needs a row again gets it back, up to the base's.
 3. **`verify[]`**, scoped entries only: one `fix-required` names every
    failure.
-4. **One depositor** (`suiteOfRecord: ci`: CI's), by one predicate close registers `coverage-capture`
-   on — coverage or CRAP gate on **and** a `captureScript`:
+4. **One depositor** (`suiteOfRecord: ci`: CI's), by one predicate — coverage or CRAP gate on **and** a `captureScript`:
    - **Capture-active** →
      `node <main-repo>/.agents/scripts/coverage-capture.js --cwd <workCwd>`,
      behind the full-suite lock. Signal: `Wrote content-digest capture
@@ -103,15 +102,16 @@ the envelope's `nextCommand` (`/mandrel-plan <id>`), not the handoff again. A re
      merge-base, else says why. Signal: `✓ test passed`.
 5. **Seat.** `--seat-missing` (`seated: N`): CRAP and capture-path coverage
    here (stale CRAP rows go before step 2), committed `chore(baselines): baseline-refresh:
-   …`; then post-capture checks: close's `quality-preview-crap` and `check-baselines`,
+   …`; then post-capture checks: `quality-preview-crap` and `check-baselines`,
    then `delivery.handoff.postSeatChecks`. Children get `MANDREL_HANDOFF_STEP`.
 6. **Push** `story-<id>`; the remote ref must equal HEAD.
 7. **Held review**, after a clean preflight: a CRITICAL skips or aborts 3–4.
-   Fix, commit, re-run: a **review-first retry** settles the review before
-   any check; `blocked` (`review-cap`) once a CRITICAL repeats
+   Fix, commit, re-run: the next review runs **beside** preflight, and a
+   repeat CRITICAL ends the run at once; `blocked` (`review-cap`) once a CRITICAL repeats
    `maxRounds` times, or at 2× — [`deliver-reference.md`](deliver-reference.md) § Held review.
 
-A later commit voids any credit; a baseline-JSON seat keeps the stamp. It
+A pass is keyed on content and command, never a commit: a commit of only
+baseline rows voids none. It
 reads the **output**, not the exit code: no signal deposits nothing. Seat order, runner shapes:
 [`deliver-reference.md`](deliver-reference.md) § Credited run.
 
@@ -130,12 +130,12 @@ respawned.
 | --- | --- | --- | --- |
 | `landed` | 0 | PR merged, `agent::done`, tail ran (`tail.*: false` degrades the report, not the land) | Relay it. |
 | `pending` | 3 | **Resumable, not a failure** — the bounded wait expired healthy, or a human owns the merge. Nothing was mutated. | Run `nextCommand`. Each beat: run every `confirm[]` verbatim. |
-| `blocked` | 1 | `blocked.blockClass` names it, `blocked.recovery` who clears it | `agent` (stays `agent::closing`) → fix, push, resume; `operator` → relay, pause |
-| `failed` | 1 | A phase crashed; `phase` names which | Diagnose, fix, re-run close. `base-sync` conflict (files in `failure.reason`): resolve in `workCwd`, commit, run `nextCommand`; block only if you cannot |
+| `blocked` | 1 | `blocked.blockClass` names it, `blocked.recovery` who clears it | `agent` (stays `agent::closing`) → fix, push, resume; `operator` → relay, pause (`handoff-blocked`: the handoff blocked, § 5) |
+| `failed` | 1 | A phase crashed; `phase` names which | Diagnose, fix, re-run close. `close-validation`: every handoff finding; fix, commit, run `nextCommand` (the handoff). `base-sync` conflict (files in `failure.reason`): resolve in `workCwd`, commit, run `nextCommand`; block only if you cannot |
 
 Required fields: `kind` (`story-deliver-terminal`), `storyId`, `status`,
 `phase` (where it stopped), `elapsedSeconds`, `nextCommand`. `gates`
-reports every gate as `passed` / `failed` / `skipped` — a skipped gate is
+reports every gate as `passed` / `failed` / `skipped` / `deferred` — a skipped gate is
 never omitted, so a missing gate never reads as passing.
 
 ## 7. When to leave this file

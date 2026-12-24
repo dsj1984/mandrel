@@ -29,7 +29,7 @@ export const COVERAGE_GATE_DEFAULTS = Object.freeze({
   captureScope: 'full',
   // On expiry `runCapture` exits 124 so callers can tell a hang from a failure.
   timeoutMs: 600_000,
-  // What a capture script's over-budget exit (76) means to handoff and close.
+  // What a capture script's over-budget exit (76) means to the handoff.
   onOverBudget: 'block',
   // `ci` makes CI the coverage and CRAP ratchet of record (a host setting).
   suiteOfRecord: 'local',
@@ -99,21 +99,21 @@ export const COVERAGE_GATE = {
       minimum: COVERAGE_TIMEOUT_BOUNDS.min,
       maximum: COVERAGE_TIMEOUT_BOUNDS.max,
       description:
-        'Kill bound (ms) for one full-suite run — the coverage capture, the close-validation full-suite gate and the full-suite lock-wait budget all read it. The clock starts at spawn, never while queued on the host lock; a suite that signals `MANDREL_SUITE_READY_FILE` gets a fresh bound for its test phase, so worst-case wall is lock wait + 2 × timeoutMs. On expiry the run exits 124 so callers can tell a hang from a failure.',
+        'Kill bound (ms) for one full-suite run — the coverage capture, the full-suite gate and the full-suite lock-wait budget all read it. The clock starts at spawn, never while queued on the host lock; a suite that signals `MANDREL_SUITE_READY_FILE` gets a fresh bound for its test phase, so worst-case wall is lock wait + 2 × timeoutMs. On expiry the run exits 124 so callers can tell a hang from a failure.',
       default: COVERAGE_GATE_DEFAULTS.timeoutMs,
     },
     onOverBudget: {
       type: 'string',
       enum: ['block', 'defer-to-ci'],
       description:
-        "What handoff and close do when the capture script — or the `test` command (`project.commands.test`, or `testChanged` on the skip branch) — exits 76: the consumer-declared signal that the selected slice is over this host's budget and no test ran. `block` (default) stops the handoff (`blocked`) and fails close, naming this key. `defer-to-ci` settles the coverage gate as deferred to CI: no artifact is written or stamped and no credit is recorded, the coverage-reading gates (CRAP preview, coverage and CRAP baselines) are skipped, and handoff and close proceed — the terminal envelope and the PR body say coverage was deferred. Set it only when the consumer's CI runs the deferred suite with a coverage floor. A timeout (124) is never deferred, under either value.",
+        "What the handoff does when the capture script — or the `test` command (`project.commands.test`, or `testChanged` on the skip branch) — exits 76: the consumer-declared signal that the selected slice is over this host's budget and no test ran. `block` (default) stops the handoff (`blocked`), naming this key. `defer-to-ci` settles the coverage gate as deferred to CI: no artifact is written or stamped and no credit is recorded, the coverage-reading gates (CRAP preview, coverage and CRAP baselines) are skipped, and the handoff goes on — the terminal envelope and the PR body say coverage was deferred. Set it only when the consumer's CI runs the deferred suite with a coverage floor. A timeout (124) is never deferred, under either value.",
       default: COVERAGE_GATE_DEFAULTS.onOverBudget,
     },
     suiteOfRecord: {
       type: 'string',
       enum: ['local', 'ci'],
       description:
-        "Where the coverage capture runs. `local` (default) changes nothing. `ci` — meant for a small host's `.agentrc.local.json` — makes CI the coverage and CRAP ratchet of record: handoff and close settle the suite gate (the capture, or `test` when it is the depositor) as deferred (reason `suite-of-record-ci`) without spawning it, the PR body carries the `Coverage-deferred:` key line, and confirm-merge waits for `ciRatchetCheck` to go green. When `project.commands.testChanged` is set, the handoff first runs it as a changed-tests guard. Requires `ciRatchetCheck`; without it handoff blocks and close fails.",
+        "Where the coverage capture runs. `local` (default) changes nothing. `ci` — meant for a small host's `.agentrc.local.json` — makes CI the coverage and CRAP ratchet of record: the handoff settles the suite gate (the capture, or `test` when it is the depositor) as deferred (reason `suite-of-record-ci`) without spawning it, the PR body carries the `Coverage-deferred:` key line, and confirm-merge waits for `ciRatchetCheck` to go green. When `project.commands.testChanged` is set, the handoff first runs it as a changed-tests guard. Requires `ciRatchetCheck`; without it the handoff blocks.",
       default: COVERAGE_GATE_DEFAULTS.suiteOfRecord,
     },
     ciRatchetCheck: {

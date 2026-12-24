@@ -9,7 +9,7 @@ stage:
 | `○` | planning |
 | `◔` | planned, ready to deliver |
 | `◑` | delivering (also any in-progress audit, QA or orchestrate run) |
-| `◕` | landing: close's gates, review, PR, CI and merge wait |
+| `◕` | landing: close's branch check, review, PR, CI and merge wait |
 | `●` | delivered (also a finished audit or QA run) |
 | `⊗` | blocked |
 

@@ -76,8 +76,8 @@ One branch, one PR to `main`, commits against the inline `acceptance[]` /
    digest-first (reference § Step 1). After a context summary, re-derive
    progress from `git log` on `story-<id>` before continuing.
 2. Implement and commit per cohesive step on the Story branch, iterating with quick advisory
-   gates (`typecheck`, `lint`, scoped tests) — the full chain runs in Step 3,
-   and the **one** full-suite run at Step 2.
+   gates (`typecheck`, `lint`, scoped tests) — the full chain and the **one**
+   full-suite run are Step 2's.
 
 ## Step 2 — `story-handoff.js`, then hand off
 
@@ -86,8 +86,8 @@ After the last implementation commit, run the one tail command — **digest
 `verify[]` entries, the one credited suite run, `--seat-missing`, the push with
 its remote-ref check, and the held review, where a fresh reviewer judges every
 `acceptance[]` item. It settles `ready`, `fix-required` (fix, commit, re-run
-it) or `blocked` (it flips `agent::blocked`). Do **not** pre-run Step 3's
-gates.
+it) or `blocked` (it flips `agent::blocked`). It is the one place the gates
+run: Step 3 trusts a `ready` one. Do **not** pre-run them.
 
 On `ready` (sub-agent dispatch only) return the hand-off — its envelope
 (Story id, branch, pushed head SHA, review tally), `workCwd`, and the work you
@@ -112,13 +112,14 @@ command deliver-run renders already carries `--worker-model`. With
 `story-outcome` comment, which
 `node .agents/scripts/story-outcomes-report.js` rolls up.
 
-**The whole delivery tail** — gates, PR, merge wait, `agent::done` flip,
+**The whole delivery tail** — base sync, PR, merge wait, `agent::done` flip,
 post-land tail in one process. Never background it, never delegate it to a
 child, and never end your turn while it is still running: "close is running"
 is not a return value. On a host that limits background commands (cloud,
 `-p`, Agent SDK, CI) a one-Story close still runs in the foreground but adds
 `--merge-watch-mode async`, so its merge wait moves into the background
-confirm (reference § Async merge-confirm mode). Gate output is captured.
+confirm (reference § Async merge-confirm mode). It starts no gate over a
+`ready` handoff; for any other branch it runs the handoff itself first.
 
 ### Drive to merge {#drive-to-merge}
 
@@ -131,9 +132,11 @@ ends. Loop on the envelope's `status` (**digest § 6**) until `landed`:
    explicit timeout (`timeout: 7200000`): it waits for the whole remaining
    merge budget. Resume when it exits; never end the turn on prose over an
    unconfirmed merge.
-3. **`failed`** → diagnose, fix, re-run close; a `phase: base-sync`
-   conflict comes back with labels untouched — resolve it in `workCwd`,
-   commit, run `nextCommand`, and take the blocked path only if you cannot.
+3. **`failed`** → diagnose, fix, re-run close. A `phase: close-validation`
+   one lists every handoff finding, and `nextCommand` is the handoff. A
+   `phase: base-sync` conflict comes back with labels untouched — resolve it
+   in `workCwd`, commit, run `nextCommand`, and take the blocked path only if
+   you cannot.
 4. **`blocked`, `blocked.recovery: "agent"`** (the Story stays
    `agent::closing`) → apply the friction comment's remedy in this turn:
    read the CI digest, fix at source per
@@ -181,8 +184,8 @@ and lands; a green reached by re-running the failed job ends it `blocked`
 `temp/orchestration/story-deliver-terminal-<storyId>.json`; branch on it per
 digest § 6. Otherwise do not guess — probe **read-only** with
 `node .agents/scripts/deliver-recover.js --story <storyId>`; it prints the
-**one** next command with its evidence, never a menu. A live close answers
-`close-in-flight`: wait, never re-init underneath it.
+**one** next command with its evidence, never a menu. A live handoff or
+close answers `run-in-flight`: wait, never start another underneath it.
 
 ## Idempotence & constraints
 

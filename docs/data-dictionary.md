@@ -267,14 +267,14 @@ authoritative SDK.
 ## Validation Evidence Records
 
 Each successful local quality gate persists a small evidence record so
-identical re-runs against an unchanged tree skip the second invocation.
+identical re-runs over unchanged content skip the second invocation.
 Evidence is per-clone, gitignored, and never committed.
 
 | Field               | Meaning                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------ |
-| `gateName`          | Lowercase gate identifier — closed enum in `.agents/schemas/validation-evidence.schema.json`: `typecheck`, `lint`, `test`, `format`, `coverage-capture`, `check-baselines`, `check-baselines-independent`, `check-baselines-coverage`, `quality-preview-crap` (the real close-validation gates; `check-baselines` is the unsplit fail-closed fallback of the split baselines pair), plus retired names (`quality-preview`, `quality-preview-mi`, `check-maintainability`, `check-crap`) kept so evidence recorded by an earlier version still loads. |
-| `commitSha`         | Output of `git rev-parse HEAD` at the time the gate ran.                             |
-| `commandConfigHash` | SHA-256 of the resolved command config (script path + args + env subset).            |
+| `gateName`          | Lowercase gate identifier — closed enum in `.agents/schemas/validation-evidence.schema.json`: `typecheck`, `lint`, `test`, `format`, `coverage-capture`, `check-baselines`, `check-baselines-independent`, `check-baselines-coverage`, `quality-preview-crap` (the handoff's gates; `check-baselines` is the unsplit fail-closed fallback of the split baselines pair), plus retired names (`quality-preview`, `quality-preview-mi`, `check-maintainability`, `check-crap`) kept so evidence recorded by an earlier version still loads. |
+| `contentDigest`     | Digest of the committed content the gate read: the whole tree, or the tree without `baselines/` for a gate that never reads it. |
+| `commandConfigHash` | SHA-256 of the resolved command: `cmd`, `args` and `cwd`.                             |
 | `timestamp`         | ISO-8601 UTC timestamp of the successful run.                                        |
 | `exitCode`          | The wrapped command's exit code (always `0` for skip-eligible records).               |
 
@@ -284,9 +284,10 @@ tree at `temp/run-<id>/validation-evidence.json` (run-scoped) or
 (Story-scoped; standalone Stories use
 `temp/standalone/stories/story-<storyId>/validation-evidence.json`).
 Callers must thread both the scope id and the owning run id through the
-wrapper. The wrapper at `evidence-gate.js` is the only writer;
-close-validation, code-review, and `/mandrel-deliver` Story close are the
-readers. `--no-evidence` on any wrapper invocation forces a re-run
+wrapper. The writers are `evidence-gate.js`, the green-run deposit
+of `run-tests.js`, and the handoff, which records a pass again after a commit
+of only baseline rows; the reader is `evidence-gate.js`, in the handoff and in
+a project's push hook. A document of another `schemaVersion` reads as empty. `--no-evidence` on any wrapper invocation forces a re-run
 and overwrites the record on success.
 
 ---

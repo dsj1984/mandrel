@@ -228,7 +228,7 @@ graph TB
 | `plan-persist.js`                | Single GitHub-write surface for `/mandrel-plan`: section gate, ticket validator, path, navigation and same-wave collision checks, Story creation, terminal `agent::ready` flip. |
 | `single-story-init.js`           | Validates a standalone Story, branches from `main`, creates the worktree, flips `agent::executing`. |
 | `deliver-run.js`                 | One beat of a multi-Story `/mandrel-deliver`: plans the ready set (`planReadySet` core; default concurrency 3), keeps the run ledger, writes each dispatch prompt and renders the close commands. `--peek` shows the next beat and changes nothing. |
-| `single-story-close.js`          | Close-validation gate chain, opens PR to `main` with auto-merge armed, rests Story at `agent::closing`. |
+| `single-story-close.js`          | Trusts a `ready` handoff or runs it, opens PR to `main` with auto-merge armed, rests Story at `agent::closing`. |
 | `single-story-confirm-merge.js`  | Post-merge confirmation: after checks go green and the PR merges, flips `agent::closing → agent::done`. |
 | `update-ticket-state.js`         | Syncs ticket status via GitHub labels (`agent::ready` → `agent::done`). |
 | `notify.js`                      | Dispatches notifications via @mention and webhook channels. |
@@ -543,7 +543,7 @@ sequenceDiagram
 
     H->>D: /mandrel-deliver <storyId...>
     D->>DS: story-<id> from main (no epic/<id> branch)
-    DS->>GH: Init worktree / branch; implement; close-validation
+    DS->>GH: Init worktree / branch; implement; story-handoff
     DS->>A: Story delivery (Agent-tool sub-agent when fanned out)
     A->>GH: Labels agent::ready → executing → closing
     DS->>GH: Open PR to main; arm auto-merge when clean
@@ -610,30 +610,33 @@ cannot set `sandbox_mode`, so Codex reviewer read-only depends on the parent
 session's sandbox.
 
 **Evidence share.** The Story's scoped `verify[]` entries run inside the
-handoff, and a pass is credited at that HEAD. The worker's **one credited
-run** (`deliver-digest.md` § 5, the rule's one home) is picked by the same
-predicate close registers `coverage-capture` on — CRAP gate enabled **and** a
+handoff, and a pass stands for the content it ran over. The worker's **one credited
+run** (`deliver-digest.md` § 5, the rule's one home) is picked by one
+predicate — CRAP gate enabled **and** a
 `test:coverage` script, unless no changed file sits under `crap.targetDirs`
 (the capture would skip, so the `test` depositor runs; Story #5548). On such a
-capture-active project close runs
-`coverage-capture` instead of the plain `test` gate, so the credited run is the
-coverage capture itself: it writes the content-digest stamp in the worktree —
-a source digest plus a digest of every suite input but `baselines/` — and
-close's capture exits on that stamp's freshness probe without spawning
-`test:coverage` (Story #5477). Otherwise the `test` credit is deposited by
+capture-active project the credited run is the coverage capture itself: it
+writes the content-digest stamp in the worktree — a source digest plus a
+digest of every suite input but `baselines/` — and a later capture exits on
+that stamp's freshness probe without spawning `test:coverage` (Story #5477). Otherwise the `test` credit is deposited by
 running the suite through `evidence-gate.js` (`--gate test`), which is
 runner-agnostic because it stamps only what it just ran; a bare `npm test`
 deposits it as a bonus only where the project's `test` script routes through
 mandrel's own runner (`run-tests.js` → `lib/test-run-credit.js`, Story #5313).
 `mandrel doctor`'s `test-credit-path` check reports which depositor a project
 takes and whether its pre-push hook runs typecheck or lint outside
-`evidence-gate.js` — such a hook deposits nothing, so close re-runs those
-gates. The report is advisory and reads files only. A base-sync that merges
-anything but baseline JSON spends the stamp. When that merge was clean, the
-handoff was `ready` at the commit merged into and the base has a required
-check, close runs no gate and leaves the merged tree to CI
+`evidence-gate.js` — such a hook replays nothing, so the push re-runs those
+gates. The report is advisory and reads files only.
+
+**One gate engine.** Only the handoff runs gates. Close
+(`.agents/scripts/lib/orchestration/single-story-close/phases/branch-check.js`)
+starts none when the last handoff ended `ready` over the content now on the
+branch, for the same base branch, commands and gate settings. When close merged
+the base cleanly into such content and the base has a required check, it leaves
+the merged tree to CI
 ([the rule](../.agents/docs/configuration.md#after-a-base-merge--the-required-checks-take-over));
-otherwise it runs every gate, the capture included.
+for any other branch it runs the handoff itself, in process and in the Story
+worktree, and ends the way that handoff ends.
 
 ### State machine (Story labels)
 
@@ -727,7 +730,7 @@ Story. The script surface is:
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | `single-story-init.js`         | Validates the standalone Story, branches directly from `main` (no `epic/<id>` seed, no dispatch-manifest gate).   |
 | `deliver-run.js`               | One beat of the standalone fan-out over the shared `planReadySet` core; emits the per-beat dispatch set and close commands on the `deliver-run-beat` envelope, under the global `concurrencyCap` (default 3). `--peek` prints the planner's own `stories-ready-set` envelope and writes nothing. |
-| `single-story-close.js`        | Runs the canonical close-validation gate chain against the base branch, opens the PR straight to `main` with auto-merge armed, and rests the Story at `agent::closing`. |
+| `single-story-close.js`        | Merges the base, trusts a `ready` handoff over the branch or runs it, opens the PR straight to `main` with auto-merge armed, and rests the Story at `agent::closing`. |
 | `single-story-confirm-merge.js` | Post-merge confirmation: once `gh pr checks --watch` exits green and the PR merges, flips `agent::closing → agent::done` and closes the issue. |
 
 The exit contract: each Story reaches `main` via its own human-visible PR
@@ -832,7 +835,7 @@ changing its shape (full per-field reference:
 - **`delivery.refactorStage.enabled`** — opt-in (default off) advisory
   post-green refactor checkpoint in Story delivery (the
   `core/code-review-and-quality` skill's Post-Green Refactor Pass); never
-  alters close-validation gate semantics.
+  alters gate semantics.
 - **`delivery.ci`** — `autoMerge` (`"trust-ci"` default arms once every
   *required* check is green; `"strict"` leaves the merge to the operator);
   `additionalProperties: false`, so any other key fails AJV validation. An
@@ -1270,7 +1273,7 @@ Distribution is **not** handled by `ci.yml` — see
 
 The baseline-refresh CI guardrail was removed alongside the bot-approver
 pipeline; the `baseline-refresh:` commit subject + non-empty body
-convention is preserved (the pre-push hook and local close-validation
+convention is preserved (the pre-push hook and the handoff
 still consume it) but it is no longer machine-enforced on PRs. The
 operator owns refresh justification during `/mandrel-deliver`'s Phase 8
 watch-and-iterate loop.
@@ -1289,12 +1292,13 @@ local ▶ │ pre-push (.husky/pre-push):           │
         └───────────────────┬───────────────────┘
                             │
         ┌───────────────────▼───────────────────┐
-close ▶ │ close-validation DEFAULT_GATES:       │
-        │   typecheck → lint → test → format →  │
-        │   coverage-capture → check-baselines  │
-        │   (test drops when crap.enabled;      │
-        │    each gate skips when SHA-keyed     │
-        │    evidence still matches)            │
+hand- ▶ │ story-handoff.js:                     │
+off     │   typecheck → lint → format →         │
+        │   ratchets → verify → suite →         │
+        │   seat → CRAP + check-baselines       │
+        │   (a check skips while its content    │
+        │    and command are unchanged; close   │
+        │    trusts a ready run or runs this)   │
         └───────────────────┬───────────────────┘
                             │
         ┌───────────────────▼───────────────────┐
@@ -1312,16 +1316,16 @@ their verdict is only as fresh as those rows. Duplication commits none:
 
 ### Evidence-aware gate caching
 
-Local close-validation, the held code review, and `/mandrel-deliver` Phase 3
-(close-validation) wrap each gate in `evidence-gate.js`. On a successful
-run the wrapper records
-`{ gateName, commitSha, commandConfigHash, timestamp }` at
+The handoff runs typecheck, lint, format and the plain test gate through
+`evidence-gate.js`, so a project's push hook that runs the same command
+replays the pass. On a successful run the wrapper records
+`{ gateName, contentDigest, commandConfigHash, timestamp }` at
 `temp/standalone/stories/story-<storyId>/validation-evidence.json`
 (gitignored via `temp/`). Callers pass `--standalone --scope-id
-<storyId>`. Subsequent invocations against the same
-`git rev-parse HEAD` and resolved command config skip in milliseconds.
-`--no-evidence` forces a re-run. The evidence file is never read by CI or by a
-`pre-push` hook; this repository's hook exits early on
+<storyId>`. Subsequent invocations over the same content and
+resolved command skip in milliseconds, whatever commit is checked out.
+`--no-evidence` forces a re-run. The evidence file is never read by CI; this
+repository's `pre-push` hook exits early on
 `MANDREL_HANDOFF_STEP=push`, which only a push of a checked or CI-deferred tree
 carries ([ADR 20260426-817a](decisions/20260426-817a.md)).
 

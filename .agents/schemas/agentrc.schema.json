@@ -12,7 +12,7 @@
     },
     "project": {
       "type": "object",
-      "description": "Project identity, filesystem roots, planner docs context, and the commands the close-validation chain spawns.",
+      "description": "Project identity, filesystem roots, planner docs context, and the commands the handoff spawns.",
       "required": ["paths"],
       "properties": {
         "baseBranch": {
@@ -73,7 +73,7 @@
         },
         "commands": {
           "type": "object",
-          "description": "Shell commands the close-validation chain spawns, each run from the repo root. One tri-state per key: absent uses the default shown; an explicit `null` disables an optional gate (`typecheck`, `lint`, `formatCheck`) — close reports it as skipped (`<gate>-disabled`) and runs nothing; a string is that command. Like every command here it must be a single argv (no `;`, `&&`, pipes or substitution), so wrap a multi-tool pair in one script and name that. A failing command can choose which of its lines a handoff or close finding quotes: lines between a `::mandrel-findings::begin` line and a `::mandrel-findings::end` line (or the end of the output) are the quoted rows, several blocks allowed, and once a begin line appears no line outside a block is quoted.",
+          "description": "Shell commands the handoff spawns, each run from the repo root. One tri-state per key: absent uses the default shown; an explicit `null` disables an optional gate (`typecheck`, `lint`, `formatCheck`) — it is reported as skipped (`<gate>-disabled`) and runs nothing; a string is that command. Like every command here it must be a single argv (no `;`, `&&`, pipes or substitution), so wrap a multi-tool pair in one script and name that. A failing command can choose which of its lines a handoff finding quotes: lines between a `::mandrel-findings::begin` line and a `::mandrel-findings::end` line (or the end of the output) are the quoted rows, several blocks allowed, and once a begin line appears no line outside a block is quoted.",
           "properties": {
             "test": {
               "type": "string",
@@ -81,7 +81,7 @@
                 "pattern": "([;&|`]|\\$\\()"
               },
               "minLength": 1,
-              "description": "Full test-suite command close's `test` gate spawns, and the identity its `test` credit is hashed under — the deposit `run-tests.js` makes, close's credit probe and `verify[]` credit all key on it, as does `mandrel doctor`'s `test-credit-path` check. Set it for a non-npm project (e.g. `python3 scripts/validation.py`). Mandatory: `null` is rejected.",
+              "description": "Full test-suite command the credited run spawns when it is the depositor, and the identity its `test` credit is hashed under — the deposit `run-tests.js` makes and `verify[]` credit both key on it, as does `mandrel doctor`'s `test-credit-path` check. Set it for a non-npm project (e.g. `python3 scripts/validation.py`). Mandatory: `null` is rejected.",
               "default": "npm test"
             },
             "testChanged": {
@@ -91,7 +91,7 @@
                 "type": "string",
                 "pattern": "([;&|`]|\\$\\()"
               },
-              "description": "Optional changed-tests command: it runs the tests affected since the commit in the `MANDREL_CHANGED_SINCE` environment variable, also substituted for a literal `$MANDREL_CHANGED_SINCE` argument (e.g. `pnpm vitest run --changed $MANDREL_CHANGED_SINCE`; no shell runs it). It is used in two places. When coverage-capture is active but takes its incremental skip (no changed file under `crap.targetDirs`), handoff and close run it as the `test` gate, keyed on the `origin/<baseBranch>` merge-base and credited as the full suite. It is also the handoff's changed-tests guard under `delivery.quality.gates.coverage.suiteOfRecord: ci` (see § Deferring coverage to CI). It MUST select any test that reads a non-module input by path (a docs registry, a fixture file) — `--changed` cannot see that edge, so a break only such a test catches surfaces only where the full suite runs later. Prefer reading `MANDREL_CHANGED_SINCE` from the env over the argv token, so the spawned argv stays constant and declarable in `delivery.execution.workloads[]`. Absent or `null` keeps the full skip-branch suite."
+              "description": "Optional changed-tests command: it runs the tests affected since the commit in the `MANDREL_CHANGED_SINCE` environment variable, also substituted for a literal `$MANDREL_CHANGED_SINCE` argument (e.g. `pnpm vitest run --changed $MANDREL_CHANGED_SINCE`; no shell runs it). It is used in two places. When coverage-capture is active but takes its incremental skip (no changed file under `crap.targetDirs`), the handoff runs it as the `test` gate, keyed on the `origin/<baseBranch>` merge-base and credited as the full suite. It is also the handoff's changed-tests guard under `delivery.quality.gates.coverage.suiteOfRecord: ci` (see § Deferring coverage to CI). It MUST select any test that reads a non-module input by path (a docs registry, a fixture file) — `--changed` cannot see that edge, so a break only such a test catches surfaces only where the full suite runs later. Prefer reading `MANDREL_CHANGED_SINCE` from the env over the argv token, so the spawned argv stays constant and declarable in `delivery.execution.workloads[]`. Absent or `null` keeps the full skip-branch suite."
             },
             "typecheck": {
               "type": ["string", "null"],
@@ -100,7 +100,7 @@
                 "type": "string",
                 "pattern": "([;&|`]|\\$\\()"
               },
-              "description": "Static type-check command run as a close-validation gate. An explicit `null` disables the gate for projects with no type layer (skip reason `typecheck-disabled`). The empty string is rejected so a typo cannot silently disable it.",
+              "description": "Static type-check command the handoff preflight runs. An explicit `null` disables the gate for projects with no type layer (skip reason `typecheck-disabled`). The empty string is rejected so a typo cannot silently disable it.",
               "default": "npm run typecheck"
             },
             "lint": {
@@ -110,7 +110,7 @@
                 "type": "string",
                 "pattern": "([;&|`]|\\$\\()"
               },
-              "description": "Lint command run as a close-validation gate and by the handoff preflight. An explicit `null` disables both (skip reason `lint-disabled`). Point it at the scoped command your hooks already run to stop paying for a third whole-repo lint at close — the gate still lints the diff, and CI still owns whole-repo drift.",
+              "description": "Lint command the handoff preflight runs. An explicit `null` disables the gate (skip reason `lint-disabled`). Point it at the scoped command your hooks already run to stop paying for another whole-repo lint — the gate still lints the diff, and CI still owns whole-repo drift.",
               "default": "npm run lint"
             },
             "formatCheck": {
@@ -120,7 +120,7 @@
                 "type": "string",
                 "pattern": "([;&|`]|\\$\\()"
               },
-              "description": "Non-mutating format verification run as a close-validation gate. An explicit `null` disables the gate (skip reason `format-disabled`).",
+              "description": "Non-mutating format verification the handoff preflight runs. An explicit `null` disables the gate (skip reason `format-disabled`).",
               "default": "npx biome format ."
             },
             "formatWrite": {
@@ -503,7 +503,7 @@
               "type": "integer",
               "minimum": 1,
               "default": 1,
-              "description": "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format (close's independent gates) may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait under close's argv for that gate; a miss hands the check back to the serial lane. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact."
+              "description": "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait; a miss hands the check back to the serial lane. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact."
             }
           },
           "additionalProperties": false
@@ -781,19 +781,19 @@
                       "type": "integer",
                       "minimum": 60000,
                       "maximum": 7200000,
-                      "description": "Kill bound (ms) for one full-suite run — the coverage capture, the close-validation full-suite gate and the full-suite lock-wait budget all read it. The clock starts at spawn, never while queued on the host lock; a suite that signals `MANDREL_SUITE_READY_FILE` gets a fresh bound for its test phase, so worst-case wall is lock wait + 2 × timeoutMs. On expiry the run exits 124 so callers can tell a hang from a failure.",
+                      "description": "Kill bound (ms) for one full-suite run — the coverage capture, the full-suite gate and the full-suite lock-wait budget all read it. The clock starts at spawn, never while queued on the host lock; a suite that signals `MANDREL_SUITE_READY_FILE` gets a fresh bound for its test phase, so worst-case wall is lock wait + 2 × timeoutMs. On expiry the run exits 124 so callers can tell a hang from a failure.",
                       "default": 600000
                     },
                     "onOverBudget": {
                       "type": "string",
                       "enum": ["block", "defer-to-ci"],
-                      "description": "What handoff and close do when the capture script — or the `test` command (`project.commands.test`, or `testChanged` on the skip branch) — exits 76: the consumer-declared signal that the selected slice is over this host's budget and no test ran. `block` (default) stops the handoff (`blocked`) and fails close, naming this key. `defer-to-ci` settles the coverage gate as deferred to CI: no artifact is written or stamped and no credit is recorded, the coverage-reading gates (CRAP preview, coverage and CRAP baselines) are skipped, and handoff and close proceed — the terminal envelope and the PR body say coverage was deferred. Set it only when the consumer's CI runs the deferred suite with a coverage floor. A timeout (124) is never deferred, under either value.",
+                      "description": "What the handoff does when the capture script — or the `test` command (`project.commands.test`, or `testChanged` on the skip branch) — exits 76: the consumer-declared signal that the selected slice is over this host's budget and no test ran. `block` (default) stops the handoff (`blocked`), naming this key. `defer-to-ci` settles the coverage gate as deferred to CI: no artifact is written or stamped and no credit is recorded, the coverage-reading gates (CRAP preview, coverage and CRAP baselines) are skipped, and the handoff goes on — the terminal envelope and the PR body say coverage was deferred. Set it only when the consumer's CI runs the deferred suite with a coverage floor. A timeout (124) is never deferred, under either value.",
                       "default": "block"
                     },
                     "suiteOfRecord": {
                       "type": "string",
                       "enum": ["local", "ci"],
-                      "description": "Where the coverage capture runs. `local` (default) changes nothing. `ci` — meant for a small host's `.agentrc.local.json` — makes CI the coverage and CRAP ratchet of record: handoff and close settle the suite gate (the capture, or `test` when it is the depositor) as deferred (reason `suite-of-record-ci`) without spawning it, the PR body carries the `Coverage-deferred:` key line, and confirm-merge waits for `ciRatchetCheck` to go green. When `project.commands.testChanged` is set, the handoff first runs it as a changed-tests guard. Requires `ciRatchetCheck`; without it handoff blocks and close fails.",
+                      "description": "Where the coverage capture runs. `local` (default) changes nothing. `ci` — meant for a small host's `.agentrc.local.json` — makes CI the coverage and CRAP ratchet of record: the handoff settles the suite gate (the capture, or `test` when it is the depositor) as deferred (reason `suite-of-record-ci`) without spawning it, the PR body carries the `Coverage-deferred:` key line, and confirm-merge waits for `ciRatchetCheck` to go green. When `project.commands.testChanged` is set, the handoff first runs it as a changed-tests guard. Requires `ciRatchetCheck`; without it the handoff blocks.",
                       "default": "local"
                     },
                     "ciRatchetCheck": {
@@ -993,7 +993,7 @@
                     "coveragePath": {
                       "type": ["string", "null"],
                       "minLength": 1,
-                      "description": "Repo-relative Istanbul `coverage-final.json` the CRAP gate joins against (Story #5717). `null` or unset falls back to `delivery.quality.gates.coverage.coveragePath`. When it differs from that path the CRAP gate has its OWN coverage source: `coverage-capture.js` refreshes it full-scope via `captureScript`, and the handoff seat, close preview and `update-crap-baseline.js` read it. Its capture stamp sits beside it, so it may share a directory with the coverage gate's artifact.",
+                      "description": "Repo-relative Istanbul `coverage-final.json` the CRAP gate joins against (Story #5717). `null` or unset falls back to `delivery.quality.gates.coverage.coveragePath`. When it differs from that path the CRAP gate has its OWN coverage source: `coverage-capture.js` refreshes it full-scope via `captureScript`, and the handoff's seat and CRAP preview and `update-crap-baseline.js` read it. Its capture stamp sits beside it, so it may share a directory with the coverage gate's artifact.",
                       "default": null
                     },
                     "captureScript": {
@@ -1317,7 +1317,7 @@
             },
             "requireBaselines": {
               "type": "boolean",
-              "description": "Story #4495. Fail-closed baseline-enforcement policy for the unified check-baselines close-validation gate. When false (default), a consumer that enables baseline gates (coverage/crap/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try close failure. Set true to keep the gate registered so an absent baseline artifact fails close-validation with a preflight hint naming the fix (the fail-closed posture).",
+              "description": "Story #4495. Fail-closed baseline-enforcement policy for the check-baselines gates. When false (default), a consumer that enables baseline gates (coverage/crap/…) but has not committed the corresponding baseline artifacts under baselines/ gets a clean skip-with-reason instead of a deterministic first-try failure. Set true to keep the gate registered so an absent baseline artifact fails the handoff with a hint naming the fix (the fail-closed posture).",
               "default": false
             }
           },
@@ -1348,7 +1348,7 @@
         },
         "close": {
           "type": "object",
-          "description": "Close-time posture (Story #5954). `baseSync` decides whether close and a handoff re-run merge `origin/<baseBranch>` before validating. What close re-runs after that merge is a fixed rule, not a setting.",
+          "description": "Close-time posture (Story #5954). `baseSync` decides whether close and a handoff re-run merge `origin/<baseBranch>` first. What is checked again after that merge is a fixed rule, not a setting.",
           "properties": {
             "baseSync": {
               "type": "string",
@@ -1552,7 +1552,7 @@
         },
         "handoff": {
           "type": "object",
-          "description": "Story #5960. What `story-handoff.js` runs beyond close's own gates.",
+          "description": "Story #5960. What `story-handoff.js` runs beyond the built-in checks.",
           "properties": {
             "firstChecks": {
               "type": "array",
@@ -1573,7 +1573,7 @@
                 "required": ["cmd"],
                 "additionalProperties": false
               },
-              "description": "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here turns on the rule that an added comment must not cite a ticket; the held review does not check it. Default [] runs only the compare first.",
+              "description": "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside the independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here turns on the rule that an added comment must not cite a ticket; the held review does not check it. Default [] runs only the compare first.",
               "default": []
             },
             "postSeatChecks": {
@@ -1595,7 +1595,7 @@
                 "required": ["cmd"],
                 "additionalProperties": false
               },
-              "description": "Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared the preflight `lint` credit is withheld until they pass at HEAD. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra.",
+              "description": "Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared no push hook may replay the preflight `lint` pass until they pass. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra.",
               "default": []
             },
             "earlyReview": {

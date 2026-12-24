@@ -45,8 +45,8 @@ From zero to shipped:
    (the [light path](#the-unplanned-light-path)). Every Story runs through the
    one delivery engine,
    [`helpers/deliver-story`](../.agents/workflows/helpers/deliver-story.md):
-   init → implement → `story-handoff.js` (`verify[]`, credited suite run,
-   push, held review) → close (gates, PR, review, auto-merge) →
+   init → implement → `story-handoff.js` (gates, `verify[]`, credited suite
+   run, push, held review) → close (PR, review, auto-merge) →
    merge confirm.
 
 That is the whole happy path. Everything below is **detail** you only need
@@ -290,13 +290,14 @@ a larger set reports it in `unmetBlockers[]`. Stories deliver across plan runs.
      unconfirmed base branch or an unregistered baseline merge driver; it
      flips `agent::blocked` and posts a `friction` comment.
 
-   A re-run on an unchanged tree spawns no suite, seats nothing, pushes
+   A re-run over unchanged content spawns no check, seats nothing, pushes
    nothing and recomputes no review. The handoff never runs close, opens a
    PR or writes any other label — the Story stays `agent::executing`.
 4. **Close** (`single-story-close.js`, the orchestrator's step) —
-   base-sync → close-validation gates (none after a clean base merge that CI
-   [takes over](../.agents/docs/configuration.md#after-a-base-merge--the-required-checks-take-over))
-   → push → PR → Story-scope code review → arm auto-merge → `agent::closing` →
+   base-sync → branch check (no gate runs over content a `ready` handoff
+   checked, or after a clean base merge that CI
+   [takes over](../.agents/docs/configuration.md#after-a-base-merge--the-required-checks-take-over);
+   any other branch gets the whole handoff, run by close) → push → PR → Story-scope code review → arm auto-merge → `agent::closing` →
    merge wait (syncs a DIRTY PR, re-arms a disarmed one) → `agent::done` →
    post-land tail (which reaps the worktree, then the local ref). It emits one
    schema-validated terminal envelope: `landed` | `pending` | `blocked` | `failed`.
@@ -553,7 +554,7 @@ the rubric is the reviewer prompt (`PROMPT_HEAD`) in
 ### Quality ratchets
 
 The CRAP, duplication and other baseline gates run through
-`check-baselines.js` at close-validation and in `ci.yml`; `.husky/pre-push`
+`check-baselines.js` in the handoff and in `ci.yml`; `.husky/pre-push`
 runs the CRAP gate plus `quality-preview.js`. Baseline edits are committed
 with a `baseline-refresh:` commit-subject tag. The runbooks (bootstrap,
 refresh, floor policy) are owned by [`quality-gates.md`](quality-gates.md).

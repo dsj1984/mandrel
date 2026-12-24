@@ -75,36 +75,36 @@ const PATHS_SCHEMA = {
 const COMMANDS_SCHEMA = {
   type: 'object',
   description:
-    'Shell commands the close-validation chain spawns, each run from the repo root. One tri-state per key: absent uses the default shown; an explicit `null` disables an optional gate (`typecheck`, `lint`, `formatCheck`) — close reports it as skipped (`<gate>-disabled`) and runs nothing; a string is that command. Like every command here it must be a single argv (no `;`, `&&`, pipes or substitution), so wrap a multi-tool pair in one script and name that. A failing command can choose which of its lines a handoff or close finding quotes: lines between a `::mandrel-findings::begin` line and a `::mandrel-findings::end` line (or the end of the output) are the quoted rows, several blocks allowed, and once a begin line appears no line outside a block is quoted.',
+    'Shell commands the handoff spawns, each run from the repo root. One tri-state per key: absent uses the default shown; an explicit `null` disables an optional gate (`typecheck`, `lint`, `formatCheck`) — it is reported as skipped (`<gate>-disabled`) and runs nothing; a string is that command. Like every command here it must be a single argv (no `;`, `&&`, pipes or substitution), so wrap a multi-tool pair in one script and name that. A failing command can choose which of its lines a handoff finding quotes: lines between a `::mandrel-findings::begin` line and a `::mandrel-findings::end` line (or the end of the output) are the quoted rows, several blocks allowed, and once a begin line appears no line outside a block is quoted.',
   properties: {
     test: {
       ...SAFE_STRING,
       minLength: 1,
       description:
-        "Full test-suite command close's `test` gate spawns, and the identity its `test` credit is hashed under — the deposit `run-tests.js` makes, close's credit probe and `verify[]` credit all key on it, as does `mandrel doctor`'s `test-credit-path` check. Set it for a non-npm project (e.g. `python3 scripts/validation.py`). Mandatory: `null` is rejected.",
+        "Full test-suite command the credited run spawns when it is the depositor, and the identity its `test` credit is hashed under — the deposit `run-tests.js` makes and `verify[]` credit both key on it, as does `mandrel doctor`'s `test-credit-path` check. Set it for a non-npm project (e.g. `python3 scripts/validation.py`). Mandatory: `null` is rejected.",
       default: COMMANDS_DEFAULTS.test,
     },
     testChanged: {
       ...NULLABLE_NONEMPTY_SAFE_STRING,
       description:
-        "Optional changed-tests command: it runs the tests affected since the commit in the `MANDREL_CHANGED_SINCE` environment variable, also substituted for a literal `$MANDREL_CHANGED_SINCE` argument (e.g. `pnpm vitest run --changed $MANDREL_CHANGED_SINCE`; no shell runs it). It is used in two places. When coverage-capture is active but takes its incremental skip (no changed file under `crap.targetDirs`), handoff and close run it as the `test` gate, keyed on the `origin/<baseBranch>` merge-base and credited as the full suite. It is also the handoff's changed-tests guard under `delivery.quality.gates.coverage.suiteOfRecord: ci` (see § Deferring coverage to CI). It MUST select any test that reads a non-module input by path (a docs registry, a fixture file) — `--changed` cannot see that edge, so a break only such a test catches surfaces only where the full suite runs later. Prefer reading `MANDREL_CHANGED_SINCE` from the env over the argv token, so the spawned argv stays constant and declarable in `delivery.execution.workloads[]`. Absent or `null` keeps the full skip-branch suite.",
+        "Optional changed-tests command: it runs the tests affected since the commit in the `MANDREL_CHANGED_SINCE` environment variable, also substituted for a literal `$MANDREL_CHANGED_SINCE` argument (e.g. `pnpm vitest run --changed $MANDREL_CHANGED_SINCE`; no shell runs it). It is used in two places. When coverage-capture is active but takes its incremental skip (no changed file under `crap.targetDirs`), the handoff runs it as the `test` gate, keyed on the `origin/<baseBranch>` merge-base and credited as the full suite. It is also the handoff's changed-tests guard under `delivery.quality.gates.coverage.suiteOfRecord: ci` (see § Deferring coverage to CI). It MUST select any test that reads a non-module input by path (a docs registry, a fixture file) — `--changed` cannot see that edge, so a break only such a test catches surfaces only where the full suite runs later. Prefer reading `MANDREL_CHANGED_SINCE` from the env over the argv token, so the spawned argv stays constant and declarable in `delivery.execution.workloads[]`. Absent or `null` keeps the full skip-branch suite.",
     },
     typecheck: {
       ...NULLABLE_NONEMPTY_SAFE_STRING,
       description:
-        'Static type-check command run as a close-validation gate. An explicit `null` disables the gate for projects with no type layer (skip reason `typecheck-disabled`). The empty string is rejected so a typo cannot silently disable it.',
+        'Static type-check command the handoff preflight runs. An explicit `null` disables the gate for projects with no type layer (skip reason `typecheck-disabled`). The empty string is rejected so a typo cannot silently disable it.',
       default: COMMANDS_DEFAULTS.typecheck,
     },
     lint: {
       ...NULLABLE_NONEMPTY_SAFE_STRING,
       description:
-        'Lint command run as a close-validation gate and by the handoff preflight. An explicit `null` disables both (skip reason `lint-disabled`). Point it at the scoped command your hooks already run to stop paying for a third whole-repo lint at close — the gate still lints the diff, and CI still owns whole-repo drift.',
+        'Lint command the handoff preflight runs. An explicit `null` disables the gate (skip reason `lint-disabled`). Point it at the scoped command your hooks already run to stop paying for another whole-repo lint — the gate still lints the diff, and CI still owns whole-repo drift.',
       default: COMMANDS_DEFAULTS.lint,
     },
     formatCheck: {
       ...NULLABLE_NONEMPTY_SAFE_STRING,
       description:
-        'Non-mutating format verification run as a close-validation gate. An explicit `null` disables the gate (skip reason `format-disabled`).',
+        'Non-mutating format verification the handoff preflight runs. An explicit `null` disables the gate (skip reason `format-disabled`).',
       default: COMMANDS_DEFAULTS.formatCheck,
     },
     formatWrite: {
@@ -121,7 +121,7 @@ const COMMANDS_SCHEMA = {
 const PROJECT_SCHEMA = {
   type: 'object',
   description:
-    'Project identity, filesystem roots, planner docs context, and the commands the close-validation chain spawns.',
+    'Project identity, filesystem roots, planner docs context, and the commands the handoff spawns.',
   required: ['paths'],
   properties: {
     baseBranch: {

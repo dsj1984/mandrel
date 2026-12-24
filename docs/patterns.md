@@ -1014,51 +1014,46 @@ flips: if you cannot delete the surface in one shot without breaking
 external contracts, the surfaces are not duplicates and this pattern
 does not apply.
 
-## SHA-keyed validation evidence: skip the re-run, not the gate
+## Content-keyed validation evidence: skip the re-run, not the gate
 
-When the same lint/test/format/CRAP command is invoked
-across phases against the same tree, the framework wraps each invocation
-in `evidence-gate.js`. On success the wrapper writes
-`{ gateName, commitSha, commandConfigHash, inputFingerprint, timestamp }`
-under the run tree at `temp/run-<id>/validation-evidence.json` (run-scoped) or
-`temp/run-<id>/stories/story-<storyId>/validation-evidence.json`
-(Story-scoped; standalone Stories use
-`temp/standalone/stories/story-<storyId>/`). The next caller reads the
-record, compares against `git rev-parse HEAD` (resolved in the *worktree*, not
-the caller's cwd) and the resolved command config, and skips when they match.
+A Story branch's gates run in one place, `story-handoff.js`. Each check's last
+pass is kept with a digest of the content it read and a hash of its command,
+and it stands for as long as both match, whatever commit is checked out. The
+handoff keeps its results in its own state file; `evidence-gate.js` keeps the
+same kind of record, `{ gateName, contentDigest, commandConfigHash,
+timestamp }`, for anything outside Mandrel that runs the same command, such as
+a project's push hook. That file is
+`temp/standalone/stories/story-<storyId>/validation-evidence.json` for a
+Story, `temp/run-<id>/validation-evidence.json` for a run.
 
 Pattern shape:
 
-1. **Authoritative gate runs first.** `single-story-close.js`'s
-   close-validation chain is the source of truth — when it passes, it
-   writes evidence.
-2. **Subsequent phases consult evidence.** Any downstream caller that
-   needs the same gate result wraps the gate via `evidence-gate.js` and
-   skips when the recorded SHA still matches `HEAD` and the command
-   config hash is unchanged.
-3. **Config drift always invalidates; SHA drift usually does.** A
-   different `commandConfigHash` — which hashes `{ cmd, args, cwd }`, so the
-   same gate run from the main checkout and from the worktree never shares
-   evidence — is an unconditional re-run. A moved `HEAD` is a re-run *unless*
-   both the record and the caller supply the same non-empty
-   `inputFingerprint`, the escape hatch that lets a docs-only or
-   whitespace-only commit skip a gate whose effective inputs are unchanged
-   (`shouldSkip` in `lib/validation-evidence.js`). **No shipped gate populates
-   `inputFingerprint` today** — `close-validation/runner.js` passes
-   `gate.inputFingerprint ?? null` and no gate sets it — so in practice every
-   new commit re-runs the gate and `evidence-match` is the only skip reason
-   `evidence-gate.js` can produce. Treat the fingerprint path as a wired but
-   dormant capability, not as current behaviour.
-4. **Unreadable evidence means re-run, never error.** A missing file, a
-   parse failure, a schema-invalid document, or a record belonging to another
-   Story all resolve to `no-record` and the gate runs. Likewise an
-   unresolvable `HEAD`: the wrapper runs the gate and records nothing.
-5. **Independent verification stays independent.** Pre-push hooks and CI
-   never read the evidence file. CI always runs the full gate; a pre-push hook
-   may exit early on `MANDREL_HANDOFF_STEP=push`, which Mandrel sets only on
-   the push of a tree it has checked or left to CI. Evidence is per-clone,
-   gitignored, and never committed.
-6. **Explicit override.** `--no-evidence` on any wrapper invocation
+1. **One owner runs the gate.** The handoff does. Close reads its result: a
+   `ready` envelope over the content now on the branch, for the same base
+   branch, commands and gate settings, starts no gate. For anything else close
+   runs the handoff itself, so there is one gate engine and no second list of
+   gates to keep in step.
+2. **Each check declares once what it reads.** `typecheck` and
+   `coverage-capture` read the tree without `baselines/`, everything else the
+   whole tree (`digestFor` in `lib/validation-evidence.js`). A reworded
+   commit, a no-op merge or a new branch name re-runs nothing.
+3. **A changed command always invalidates.** `commandConfigHash` hashes
+   `{ cmd, args, cwd }`, plus the gate settings for a check that reads them
+   itself, so a change in `.agentrc.local.json`, which no tree holds, re-runs
+   exactly what it affects.
+4. **One commit moves results.** A commit the handoff makes of nothing but
+   baseline rows records the passes it already had again under the new
+   content, in both stores. Only the scoring of those rows runs again.
+5. **Unreadable evidence means re-run, never error.** A missing file, a
+   parse failure, a schema-invalid or older-version document, or a record of
+   another Story all read as "not checked yet". Likewise a tree git cannot
+   digest: the wrapper runs the gate and records nothing.
+6. **Independent verification stays independent.** CI never reads evidence and
+   always runs the full gate. A pre-push hook may replay it through
+   `evidence-gate.js`, or exit early on `MANDREL_HANDOFF_STEP=push`, which
+   Mandrel sets only on the push of a tree it has checked or left to CI.
+   Evidence is per-clone, gitignored, and never committed.
+7. **Explicit override.** `--no-evidence` on any wrapper invocation
    forces a re-run and, despite the name reading like a cache bust, also skips
    *writing* the record. Use sparingly — for iterating on flaky tests or
    bisecting an environment-only failure.
@@ -1067,9 +1062,8 @@ Apply when: a phase needs the result of a deterministic, expensive,
 working-tree-pure gate that another phase has already produced.
 
 Skip when: the verification's authority depends on running independently
-(CI, pre-push), or when the gate's behaviour is non-deterministic at the
-commit-SHA granularity (e.g. integration tests against an external
-service that may have drifted).
+(CI), or when the same content can give another answer (e.g. integration tests
+against an external service that may have drifted).
 
 ## Archived history
 

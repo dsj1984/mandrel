@@ -104,7 +104,7 @@ const EXECUTION_SCHEMA = {
       minimum: 1,
       default: 1,
       description:
-        "Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format (close's independent gates) may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait under close's argv for that gate; a miss hands the check back to the serial lane. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact.",
+        'Story #5997. The most handoff preflight checks that may run at once. `1` (the default) is the serial preflight. Above 1, typecheck, lint and format may also run in up to N − 1 extra lanes, each admitted through suite admission with no wait; a miss hands the check back to the serial lane. Set it per host in `.agentrc.local.json`: whether a host can afford a second CPU-heavy check is a per-host fact.',
     },
   },
   additionalProperties: false,
@@ -218,7 +218,7 @@ const WORKTREE_ISOLATION_SCHEMA = {
 const CLOSE_SCHEMA = {
   type: 'object',
   description:
-    'Close-time posture (Story #5954). `baseSync` decides whether close and a handoff re-run merge `origin/<baseBranch>` before validating. What close re-runs after that merge is a fixed rule, not a setting.',
+    'Close-time posture (Story #5954). `baseSync` decides whether close and a handoff re-run merge `origin/<baseBranch>` first. What is checked again after that merge is a fixed rule, not a setting.',
   properties: {
     baseSync: {
       type: 'string',
@@ -340,20 +340,20 @@ const HANDOFF_CHECK_ITEMS = {
 const HANDOFF_SCHEMA = {
   type: 'object',
   description:
-    "Story #5960. What `story-handoff.js` runs beyond close's own gates.",
+    'Story #5960. What `story-handoff.js` runs beyond the built-in checks.',
   properties: {
     firstChecks: {
       type: 'array',
       items: HANDOFF_CHECK_ITEMS,
       description:
-        "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here turns on the rule that an added comment must not cite a ticket; the held review does not check it. Default [] runs only the compare first.",
+        'Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside the independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here turns on the rule that an added comment must not cite a ticket; the held review does not check it. Default [] runs only the compare first.',
       default: [],
     },
     postSeatChecks: {
       type: 'array',
       items: HANDOFF_CHECK_ITEMS,
       description:
-        "Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared the preflight `lint` credit is withheld until they pass at HEAD. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra.",
+        "Story #5960. Consumer checks the handoff re-runs in its post-capture step, after the seat commits the Story's new baseline rows: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=post-capture`, and a non-zero exit settles `fix-required`. Declare the check a consumer downgrades during `preflight` (keyed on `MANDREL_HANDOFF_STEP`) here, so a row the seat did not write still fails the handoff; while any is declared no push hook may replay the preflight `lint` pass until they pass. Skipped under a coverage deferral, which records the held `lint` pass instead, so a downgraded check is not re-asserted on that host (CI must run it). Default [] runs nothing extra.",
       default: [],
     },
     earlyReview: {
