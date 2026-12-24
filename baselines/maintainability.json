@@ -2220,7 +2220,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-gh.js",
-      "mi": 105.662
+      "mi": 107.023
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-pause.js",
