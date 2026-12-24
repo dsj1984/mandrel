@@ -5,7 +5,11 @@
 
 import { TYPE_LABELS } from '../label-constants.js';
 import { concurrentMap } from '../util/concurrent-map.js';
-import { isEpicTicket, readEpicChildIdsFrom } from './epic-container.js';
+import {
+  isEpicTicket,
+  normalizeLabels,
+  readEpicChildIdsFrom,
+} from './epic-container.js';
 import { isSatisfiedBlocker } from './resolve-stories.js';
 import { FETCH_CONCURRENCY } from './ticket-reads.js';
 
@@ -13,11 +17,7 @@ import { FETCH_CONCURRENCY } from './ticket-reads.js';
  * @param {{ labels?: unknown }} issue
  */
 function isStoryTicket(issue) {
-  const raw = issue?.labels;
-  if (!Array.isArray(raw)) return false;
-  return raw
-    .map((l) => (typeof l === 'string' ? l : l?.name))
-    .includes(TYPE_LABELS.STORY);
+  return normalizeLabels(issue?.labels).includes(TYPE_LABELS.STORY);
 }
 
 /**

@@ -15,19 +15,10 @@ import {
 } from '../story-body/story-body.js';
 import { expandIdList } from '../util/parse-id-list.js';
 import { resolveStoryDispatchMode } from './complexity-gate.js';
-
-const DONE_LABEL = 'agent::done';
+import { normalizeLabels } from './epic-container.js';
 
 /** Any `agent::*` label proves the Story has been through planning. */
 const AGENT_LABEL_PREFIX = 'agent::';
-
-function normalizeIssueLabels(issue) {
-  const raw = issue?.labels;
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((l) => (typeof l === 'string' ? l : l?.name))
-    .filter((n) => typeof n === 'string' && n.length > 0);
-}
 
 /**
  * Map one fetched issue into a Story record, or throw naming the id and the
@@ -45,7 +36,7 @@ export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
       `[resolve-stories] #${requestedId ?? '?'} did not resolve to an issue number.`,
     );
   }
-  const labels = normalizeIssueLabels(issue);
+  const labels = normalizeLabels(issue?.labels);
   if (!labels.includes(TYPE_LABELS.STORY)) {
     throw new Error(
       `[resolve-stories] Issue #${id} is not a Story (labels: ${labels.join(', ') || 'none'}). ` +
@@ -70,14 +61,19 @@ export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
     labels,
     state: String(issue?.state ?? 'open').toLowerCase(),
     stateReason: issue?.stateReason ?? issue?.state_reason ?? null,
-    // The sole assignee is the Story lease holder; the live probe reads it to
-    // withhold a Story another operator holds.
-    assignees: Array.isArray(issue?.assignees)
-      ? issue.assignees.filter((a) => typeof a === 'string' && a.length > 0)
-      : [],
+    assignees: assigneeLogins(issue),
     // Unknown keeps the native edge read; only a known 0 skips it.
     blockedByTotal: issue?.blockedByTotal,
   };
+}
+
+/**
+ * The sole assignee is the Story lease holder; the live probe reads it to
+ * withhold a Story another operator holds.
+ */
+function assigneeLogins(issue) {
+  if (!Array.isArray(issue?.assignees)) return [];
+  return issue.assignees.filter((a) => typeof a === 'string' && a.length > 0);
 }
 
 /**
@@ -106,9 +102,10 @@ function assertDispatchable(id, labels, allowUnlabelled) {
  * @param {{ state?: string, labels?: string[] }} issue
  */
 export function isSatisfiedBlocker(issue) {
-  const state = String(issue?.state ?? '').toLowerCase();
-  if (state === 'closed') return true;
-  return normalizeIssueLabels(issue).includes(DONE_LABEL);
+  return (
+    String(issue?.state).toLowerCase() === 'closed' ||
+    normalizeLabels(issue?.labels).includes(AGENT_LABELS.DONE)
+  );
 }
 
 /**
