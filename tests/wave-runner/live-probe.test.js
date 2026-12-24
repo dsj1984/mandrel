@@ -34,6 +34,7 @@ import {
   runProbedStoriesWaveTick,
   runStoriesWaveTick,
 } from '../../.agents/scripts/stories-wave-tick.js';
+import '../helpers/local-session-env.js';
 
 const CONFIG = { delivery: { deliverRunner: { concurrencyCap: 3 } } };
 

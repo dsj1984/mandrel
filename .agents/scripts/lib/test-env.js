@@ -45,6 +45,15 @@ function withCoordinationOff(env) {
   return env;
 }
 
+/** Settings of the calling shell that change what the suite resolves. */
+function isSessionVariable(key) {
+  return (
+    key.startsWith('CLAUDE_CODE_REMOTE') ||
+    key === 'AP_WORKTREE_ENABLED' ||
+    key === 'NODE_PATH'
+  );
+}
+
 /**
  * Env bag for test child processes:
  *
@@ -54,6 +63,9 @@ function withCoordinationOff(env) {
  *   - every `GIT_*` is dropped: inside a git hook `GIT_DIR` points at the
  *     shared gitdir, and a fixture's `git init` there writes `core.bare=true`
  *     into the main checkout, breaking every worktree;
+ *   - `CLAUDE_CODE_REMOTE*`, `AP_WORKTREE_ENABLED` and `NODE_PATH` are
+ *     dropped, so the shell the suite starts from decides neither worktree
+ *     isolation nor which packages resolve;
  *   - `MANDREL_TEST_TEMP_ROOT` points at the per-process scratch root;
  *   - `MANDREL_COORDINATION_DISABLED=1` turns the coordination channel off.
  *
@@ -62,7 +74,9 @@ function withCoordinationOff(env) {
  */
 export function buildWebhookSafeTestEnv(baseEnv = process.env) {
   const env = Object.fromEntries(
-    Object.entries(baseEnv).filter(([k]) => !k.startsWith('GIT_')),
+    Object.entries(baseEnv).filter(
+      ([k]) => !k.startsWith('GIT_') && !isSessionVariable(k),
+    ),
   );
   env.NODE_ENV = baseEnv.NODE_ENV ?? 'test';
   if (env.MANDREL_ALLOW_TEST_WEBHOOKS !== '1') {

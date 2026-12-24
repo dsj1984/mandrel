@@ -67,6 +67,30 @@ describe('buildWebhookSafeTestEnv', () => {
     assert.equal(env.PATH, '/usr/bin');
   });
 
+  it('drops the session variables that change isolation or resolution', () => {
+    const input = {
+      CLAUDE_CODE_REMOTE: 'true',
+      CLAUDE_CODE_REMOTE_SESSION_ID: 'cse_1',
+      CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE: 'cloud_default',
+      AP_WORKTREE_ENABLED: 'false',
+      NODE_PATH: '/opt/node/lib/node_modules',
+      CLAUDE_CODE_ENTRYPOINT: 'keep-me',
+      PATH: '/usr/bin',
+    };
+    const before = { ...input };
+    const env = buildWebhookSafeTestEnv(input);
+    assert.deepEqual(
+      Object.keys(env).filter((key) => key in input),
+      ['CLAUDE_CODE_ENTRYPOINT', 'PATH'],
+    );
+    assert.deepEqual(input, before, 'the parent env is left unchanged');
+  });
+
+  it('drops AP_WORKTREE_ENABLED=true as well as =false', () => {
+    const env = buildWebhookSafeTestEnv({ AP_WORKTREE_ENABLED: 'true' });
+    assert.equal('AP_WORKTREE_ENABLED' in env, false);
+  });
+
   it('does not mutate the input env object', () => {
     const input = {
       NOTIFICATION_WEBHOOK_URL: 'https://hooks.slack.com/services/X/Y/Z',

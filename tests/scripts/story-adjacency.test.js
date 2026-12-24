@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { computeWaves } from '../../.agents/scripts/lib/Graph.js';
 import { buildStoryAdjacency } from '../../.agents/scripts/lib/story-adjacency.js';
 import { runStoriesWaveTick } from '../../.agents/scripts/stories-wave-tick.js';
+import '../helpers/local-session-env.js';
 
 /**
  * Representative DAG (diamond + isolated root + chain tail):

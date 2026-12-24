@@ -283,3 +283,25 @@ const makeFakeGh = (handler) => makeSharedFakeGh(handler, { api: true });
 ```
 
 The route-table fakes under `tests/providers/github/` share the name only.
+
+---
+
+## `local-session-env.js`
+
+A side-effect import that deletes every `CLAUDE_CODE_REMOTE*` variable and
+`AP_WORKTREE_ENABLED` from the test file's own `process.env`.
+
+### Why it exists
+
+A Claude Code cloud session sets `CLAUDE_CODE_REMOTE=true`, which turns
+worktree isolation off and clamps every dispatch to one Story.
+`npm test` already strips these variables, but a Story `verify[]` command runs
+one file with plain `node --test` in the session's own environment. Import the
+helper in any file whose tests assume isolation is on:
+
+```js
+import '../helpers/local-session-env.js';
+```
+
+A test about cloud or isolation-off behaviour passes its own `env` object
+instead of relying on the ambient one.

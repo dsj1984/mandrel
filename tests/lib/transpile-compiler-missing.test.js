@@ -19,6 +19,11 @@ const REPO_ROOT = path.resolve(
   '..',
 );
 
+// A `NODE_PATH` folder can hold a global compiler, which the fixture outside
+// the repo would find. Node reads it once at startup, hence the re-init.
+delete process.env.NODE_PATH;
+Module._initPaths();
+
 const originalResolve = Module._resolveFilename;
 Module._resolveFilename = function refuseTypescript(request, parent, ...rest) {
   const from = parent?.filename ?? '';
