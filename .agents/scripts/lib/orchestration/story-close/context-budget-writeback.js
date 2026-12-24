@@ -1,182 +1,85 @@
 /**
- * context-budget-writeback.js — when the tree measures under its recorded
- * context-budget totals, write the lower totals back as one
- * `baseline-refresh:` commit on the Story branch, so a stale total can't
- * silently absorb the next growth.
+ * context-budget-writeback.js — what `baselines/context-budget.json` may move
+ * to: the lower totals of a tree that measures under its recorded ones, so a
+ * stale total cannot absorb the next growth, or a total an earlier handoff
+ * round lowered and the branch needs again.
  *
- * Runs at the pre-gate seam, not post-land: the only sanctioned landing is
- * branch → PR → `main`, so a post-land write would commit to the base branch.
- *
- * Only a downward move is written — any growth or unbacked row skips and
- * leaves `check-context-budget.js` to fail. Idempotent; every failure is a
- * named skip, never a failed close.
+ * Pure, and tier by tier: a tier that grew, or that records a path it no longer
+ * contains, is left for `check-context-budget.js` to judge, and no total is
+ * written above the base branch's.
  */
-
-import fs from 'node:fs';
-import path from 'node:path';
 
 import {
-  DEFAULT_TOLERANCE_BYTES,
-  buildBaseline as defaultBuildBaseline,
-  diffBudget as defaultDiffBudget,
-  loadBaseline as defaultLoadBaseline,
+  buildBaseline,
+  diffBudget,
+  MEASURED_TIERS,
 } from '../../../check-context-budget.js';
-import { resolveDocTiers as defaultResolveDocTiers } from '../../doc-tiers.js';
-import { Logger as DefaultLogger } from '../../Logger.js';
-import { closeGitSync as defaultGitSync } from './commit-body.js';
 
-const TAG = '[context-budget-writeback]';
+export const CONTEXT_BUDGET_BASELINE = 'baselines/context-budget.json';
 
-const BASELINE_REL_PATH = 'baselines/context-budget.json';
+const totalOf = (baseline, tier) => baseline?.tiers?.[tier]?.totalBytes;
 
-/**
- * Carries the `baseline-refresh:` marker `refresh-ack.js` recognises.
- */
-function buildCommitSubject(storyId) {
-  return `chore(baselines): baseline-refresh: lower context-budget totals (story #${storyId})`;
+/** The committed envelope with `tiers` replaced, or a named reason not to write. */
+function plan(committed, tiers, lines, idle) {
+  const relPath = CONTEXT_BUDGET_BASELINE;
+  if (lines.length === 0) return { relPath, reason: idle };
+  return {
+    relPath,
+    envelope: {
+      ...committed,
+      generatedAt: new Date().toISOString(),
+      tiers: { ...committed.tiers, ...tiers },
+    },
+    lines,
+  };
 }
 
-/**
- * @param {Array<{ tier: string, current: number, baseline: number }>} shrunk
- */
-function buildCommitBody(shrunk) {
-  return [
-    'Documentation tiers this branch trimmed under their recorded totals,',
-    'written back so the budget stops holding slack the tree no longer',
-    'spends. Growth and unbacked rows are never rewritten here.',
-    '',
-    ...shrunk.map((s) => `- ${s.tier}: ${s.baseline} -> ${s.current} bytes`),
-  ].join('\n');
-}
-
-function skip(logger, reason) {
-  logger.info?.(`${TAG} no write-back (${reason}).`);
-  return { ran: false, committed: false, reason };
-}
+const bytesLine = (tier, from, to) => `- ${tier}: ${from} -> ${to} bytes`;
 
 /**
- * @param {{ workTree: string, storyBranch: string, git: Function, relPath: string }} ctx
+ * @param {{ committed: object, base: object, tierMap: object }} input
+ *   `tierMap` is `resolveDocTiers` over the branch's tree.
+ * @returns {import('./ratchet-shrink-writeback.js').BaselinePlan}
  */
-function precheck({ workTree, storyBranch, git, relPath }) {
-  const onBranch = git(['rev-parse', '--abbrev-ref', 'HEAD'], {
-    cwd: workTree,
-  });
-  if (onBranch !== storyBranch) return 'wrong-branch';
-  const status = git(['status', '--porcelain', '--', relPath], {
-    cwd: workTree,
-  });
-  if (status.length > 0) return 'dirty-tree';
-  return null;
-}
-
-/**
- * Write the envelope and fold it into one commit; a throw at any step restores
- * the file, then re-throws.
- *
- * @returns {{ sha: string }}
- */
-function commitBaseline({
-  workTree,
-  git,
-  relPath,
-  envelope,
-  storyId,
-  shrunk,
-  writeFile,
-}) {
-  try {
-    writeFile(
-      path.join(workTree, relPath),
-      `${JSON.stringify(envelope, null, 2)}\n`,
-    );
-    git(['add', '--', relPath], { cwd: workTree });
-    git(
-      [
-        'commit',
-        '-m',
-        buildCommitSubject(storyId),
-        '-m',
-        buildCommitBody(shrunk),
-      ],
-      { cwd: workTree },
-    );
-  } catch (err) {
-    git(['restore', '--staged', '--worktree', '--', relPath], {
-      cwd: workTree,
-    });
-    throw err;
+export function planContextBudgetShrink({ committed, base, tierMap }) {
+  const measured = buildBaseline(tierMap, committed.toleranceBytes).tiers;
+  const diff = diffBudget(tierMap, committed);
+  const unbacked = new Set(diff.absent.map((a) => a.tier));
+  const lower = diff.shrunk.filter(({ tier }) => !unbacked.has(tier));
+  const tiers = {};
+  const lines = [];
+  for (const { tier, current, baseline } of lower) {
+    if (!(current <= totalOf(base, tier))) continue;
+    tiers[tier] = measured[tier];
+    lines.push(bytesLine(tier, baseline, current));
   }
-  return { sha: git(['rev-parse', '--short', 'HEAD'], { cwd: workTree }) };
+  const idle = lower.length < diff.shrunk.length ? 'unbacked-row' : 'no-shrink';
+  return plan(committed, tiers, lines, idle);
+}
+
+/** The base's own total, over the files the tier still holds. */
+function baseTier(base, tier, measured) {
+  const live = new Set(measured.files.map((f) => f.path));
+  const { totalBytes, files = [] } = base.tiers[tier];
+  return { totalBytes, files: files.filter((f) => live.has(f.path)) };
 }
 
 /**
- * @param {{
- *   cwd: string,
- *   worktreePath?: string|null,
- *   storyId: number|string,
- *   storyBranch?: string,
- *   config: object,
- *   logger?: object,
- *   gitSync?: (cwd: string, ...args: string[]) => string,
- *   resolveDocTiersImpl?: typeof defaultResolveDocTiers,
- *   loadBaselineImpl?: typeof defaultLoadBaseline,
- *   diffBudgetImpl?: typeof defaultDiffBudget,
- *   buildBaselineImpl?: typeof defaultBuildBaseline,
- *   writeFile?: typeof fs.writeFileSync,
- * }} opts
- * @returns {{ ran: boolean, committed: boolean, sha?: string, tiers?: string[], reason?: string }}
+ * @param {Parameters<typeof planContextBudgetShrink>[0]} input
+ * @returns {import('./ratchet-shrink-writeback.js').BaselinePlan}
  */
-export function runContextBudgetWriteback({
-  cwd,
-  worktreePath,
-  storyId,
-  storyBranch,
-  config,
-  logger = DefaultLogger,
-  gitSync = defaultGitSync,
-  resolveDocTiersImpl = defaultResolveDocTiers,
-  loadBaselineImpl = defaultLoadBaseline,
-  diffBudgetImpl = defaultDiffBudget,
-  buildBaselineImpl = defaultBuildBaseline,
-  writeFile = fs.writeFileSync,
-} = {}) {
-  if (!cwd || !storyBranch) return skip(logger, 'missing-context');
-  const workTree = worktreePath || cwd;
-  const git = (args, opts = {}) => gitSync(opts.cwd ?? workTree, ...args);
-  try {
-    const blocked = precheck({
-      workTree,
-      storyBranch,
-      git,
-      relPath: BASELINE_REL_PATH,
-    });
-    if (blocked) return skip(logger, blocked);
-    const baseline = loadBaselineImpl(path.join(workTree, BASELINE_REL_PATH));
-    if (!baseline) return skip(logger, 'no-baseline');
-    const tierMap = resolveDocTiersImpl(config, { root: workTree });
-    const diff = diffBudgetImpl(tierMap, baseline);
-    if (diff.grown.length > 0 || diff.absent.length > 0) {
-      return skip(logger, 'drift-not-downward');
-    }
-    if (diff.shrunk.length === 0) return skip(logger, 'no-shrink');
-    const tolerance = Number.isFinite(baseline.toleranceBytes)
-      ? baseline.toleranceBytes
-      : DEFAULT_TOLERANCE_BYTES;
-    const { sha } = commitBaseline({
-      workTree,
-      git,
-      relPath: BASELINE_REL_PATH,
-      envelope: buildBaselineImpl(tierMap, tolerance),
-      storyId,
-      shrunk: diff.shrunk,
-      writeFile,
-    });
-    const tiers = diff.shrunk.map((s) => s.tier);
-    logger.warn?.(
-      `${TAG} wrote back lower totals for ${tiers.join(', ')} on story #${storyId}; committed as ${sha}.`,
-    );
-    return { ran: true, committed: true, sha, tiers };
-  } catch (err) {
-    return skip(logger, `failed: ${err?.message ?? err}`);
+export function planContextBudgetRestore({ committed, base, tierMap }) {
+  const measured = buildBaseline(tierMap, committed.toleranceBytes).tiers;
+  const tiers = {};
+  const lines = [];
+  for (const tier of MEASURED_TIERS) {
+    const held = totalOf(committed, tier);
+    const limit = totalOf(base, tier);
+    const current = measured[tier].totalBytes;
+    if (!(current > held && limit > held)) continue;
+    tiers[tier] =
+      current <= limit ? measured[tier] : baseTier(base, tier, measured[tier]);
+    lines.push(bytesLine(tier, held, tiers[tier].totalBytes));
   }
+  return plan(committed, tiers, lines, 'nothing-back');
 }

@@ -1,13 +1,14 @@
-// close-time commit bodies stay within commitlint's 100 chars.
+// The handoff's baseline commit bodies stay within commitlint's 100 chars.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
+import { gitSpawn } from '../../../../.agents/scripts/lib/git-utils.js';
 import {
-  closeGitSync,
-  refusalMark,
+  boundBody,
+  describeCommitRefusal,
 } from '../../../../.agents/scripts/lib/orchestration/story-close/commit-body.js';
 import {
   installStrictCommitMsgHook,
@@ -25,16 +26,20 @@ function strictRepo() {
   return dir;
 }
 
+const commit = (dir, body) =>
+  gitSpawn(dir, 'commit', '--allow-empty', '-m', 'chore: s', '-m', body);
+
 function committedBody(dir, body) {
-  closeGitSync(dir, 'commit', '--allow-empty', '-m', 'chore: s', '-m', body);
-  const lines = closeGitSync(dir, 'log', '-1', '--format=%b').split('\n');
+  const { status, stderr } = commit(dir, boundBody(body));
+  assert.equal(status, 0, stderr);
+  const lines = gitSpawn(dir, 'log', '-1', '--format=%b').stdout.split('\n');
   for (const line of lines) {
     assert.ok(line.length <= 100, `${line.length}: ${line}`);
   }
   return lines;
 }
 
-describe('closeGitSync — body bound (AC-1, AC-3, AC-5)', () => {
+describe('boundBody (AC-1, AC-3, AC-5)', () => {
   test('a short row is committed on one line, unchanged', () => {
     const dir = strictRepo();
     assert.deepEqual(committedBody(dir, 'Intro.\n\n- src/a.js: 20% -> none'), [
@@ -93,87 +98,44 @@ describe('closeGitSync — body bound (AC-1, AC-3, AC-5)', () => {
       [`- ${CONSUMER_PATH}`, '- src/b.js: 3% -> 4%', `- ${CONSUMER_PATH}x`],
     );
   });
-
-  test('a non-commit command passes straight through', () => {
-    assert.equal(
-      closeGitSync(strictRepo(), 'rev-parse', '--abbrev-ref', 'HEAD'),
-      'main',
-    );
-  });
 });
 
-describe('closeGitSync — a refused commit (AC-4)', () => {
-  const refuseWith = (script) => {
+describe('describeCommitRefusal (AC-4)', () => {
+  const refusalOf = (script, body = 'b') => {
     const dir = strictRepo();
     fs.writeFileSync(path.join(dir, '.githooks', 'commit-msg'), script, {
       mode: 0o755,
     });
-    return () =>
-      closeGitSync(dir, 'commit', '--allow-empty', '-m', 'chore: s', '-m', 'b');
+    const { status, stdout, stderr } = commit(dir, body);
+    assert.notEqual(status, 0);
+    return describeCommitRefusal(`${stdout}\n${stderr}`);
   };
+  const FAILED = 'husky - commit-msg script failed (code 1)';
 
   test('names the commitlint rule the hook printed', () => {
-    assert.throws(
-      refuseWith(
-        "#!/bin/sh\necho \"✖   body's lines must not be longer than 100 characters [body-max-line-length]\" >&2\necho 'husky - commit-msg script failed (code 1)' >&2\nexit 1\n",
+    assert.equal(
+      refusalOf(
+        `#!/bin/sh\necho "✖   body's lines must not be longer than 100 characters [body-max-line-length]" >&2\necho '${FAILED}' >&2\nexit 1\n`,
       ),
-      {
-        name: 'CommitRefusedError',
-        message:
-          'commit-refused: commit-msg hook refused it [body-max-line-length]',
-      },
+      'commit-msg hook refused it [body-max-line-length]',
     );
   });
 
   test('a bracketed path segment in the body is not read as a rule', () => {
-    const dir = strictRepo();
-    fs.writeFileSync(
-      path.join(dir, '.githooks', 'commit-msg'),
-      "#!/bin/sh\necho 'husky - commit-msg script failed (code 1)' >&2\nexit 1\n",
-      { mode: 0o755 },
-    );
-    assert.throws(
-      () =>
-        closeGitSync(
-          dir,
-          'commit',
-          '--allow-empty',
-          '-m',
-          'chore: s',
-          '-m',
-          '- pages/[slug]/index.ts: 1% -> 2%',
-        ),
-      { message: 'commit-refused: husky - commit-msg script failed (code 1)' },
+    assert.equal(
+      refusalOf(
+        `#!/bin/sh\necho '${FAILED}' >&2\nexit 1\n`,
+        '- pages/[slug]/index.ts: 1% -> 2%',
+      ),
+      FAILED,
     );
   });
 
   test('without a rule, names the last line the hook printed', () => {
-    assert.throws(
-      refuseWith(
-        "#!/bin/sh\necho 'husky - commit-msg script failed (code 1)' >&2\nexit 1\n",
-      ),
-      { message: 'commit-refused: husky - commit-msg script failed (code 1)' },
-    );
-  });
-});
-
-describe('refusalMark (AC-4)', () => {
-  test('warns on a refusal and stays quiet on an ordinary skip', (t) => {
-    const warn = t.mock.method(console, 'warn', () => {});
-    const error = t.mock.method(console, 'error', () => {});
-    const logged = () =>
-      [...warn.mock.calls, ...error.mock.calls].map((c) => c.arguments[0]);
-    assert.equal(refusalMark('DUPLICATION', 'unchanged'), '⏭');
-    assert.equal(refusalMark('DUPLICATION', undefined), '⏭');
-    assert.deepEqual(logged(), []);
     assert.equal(
-      refusalMark('DUPLICATION', 'git-failed: commit-refused: boom [rule-x]'),
-      '⚠️',
+      refusalOf(`#!/bin/sh\necho first >&2\necho '${FAILED}' >&2\nexit 1\n`),
+      FAILED,
     );
-    assert.equal(logged().length, 1);
-    assert.match(
-      logged()[0],
-      /⚠️ \[DUPLICATION\] baseline commit refused.*\[rule-x\]/,
-    );
+    assert.equal(describeCommitRefusal(undefined), 'unknown');
   });
 });

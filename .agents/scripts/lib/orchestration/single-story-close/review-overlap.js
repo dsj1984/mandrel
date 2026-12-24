@@ -1,6 +1,6 @@
 /**
  * The Story-scope review, overlapped with the close-validation gates: started
- * once the pre-gate self-heal commits land and held (computed, never posted)
+ * once the base is merged and held (computed, never posted)
  * until the PR exists. A deposit whose diff digest matches the diff at that
  * point **is** the held result, so nothing is computed. After PR-open a
  * pushed diff with a different digest discards it for a serial review of the

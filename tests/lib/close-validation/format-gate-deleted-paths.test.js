@@ -1,18 +1,18 @@
 /**
  * A Story that deletes a file must not hand that path to biome: a missing
- * path fails the format gate with `fs/cantRead`. Both the gate's scope and
- * close's scoped autofix list are driven against a real git repo.
+ * path fails the format gate with `fs/cantRead`. The gate's scope and the argv
+ * it spawns are driven against a real git repo.
  */
 
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { before, describe, it } from 'node:test';
 
 import { listChangedFilesForFormatGate } from '../../../.agents/scripts/lib/close-validation/commands.js';
+import { buildDefaultGates } from '../../../.agents/scripts/lib/close-validation/gates.js';
+import { applyChangedFileScope } from '../../../.agents/scripts/lib/close-validation/runner.js';
 import { gitSync } from '../../../.agents/scripts/lib/git-utils.js';
-import { runScopedFormatAutofix } from '../../../.agents/scripts/lib/orchestration/story-close/format-autofix.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 let root;
@@ -43,23 +43,14 @@ describe('format gate scope excludes deleted paths', () => {
     assert.deepEqual(files.sort(), ['added.json', 'keep.js']);
   });
 
-  it('the scoped autofix never hands a deleted .js path to the formatter', () => {
-    const formatterCalls = [];
-    const out = runScopedFormatAutofix({
-      cwd: root,
-      storyId: 1,
-      baseBranch: 'main',
-      storyBranch: 'story-1',
-      logger: { info: () => {}, warn: () => {} },
-      gitSync: (args, opts) => execFileSync('git', args, opts),
-      spawnSync: (_file, args) => {
-        formatterCalls.push(args);
-        return '';
-      },
-    });
-    assert.equal(out.ran, true);
-    assert.equal(formatterCalls.length, 1);
-    assert.ok(formatterCalls[0].includes('keep.js'));
-    assert.ok(!formatterCalls[0].includes('gone.js'));
+  it('the gate never hands a deleted .js path to the formatter', () => {
+    const gate = buildDefaultGates({ cwd: root, baseBranch: 'main' }).find(
+      (g) => g.name === 'format',
+    );
+    const run = applyChangedFileScope({ gate, spawnCwd: root, log: () => {} });
+    assert.equal(run.skip, false);
+    assert.ok(run.args.includes('keep.js'));
+    assert.ok(run.args.includes('added.json'));
+    assert.ok(!run.args.includes('gone.js'));
   });
 });

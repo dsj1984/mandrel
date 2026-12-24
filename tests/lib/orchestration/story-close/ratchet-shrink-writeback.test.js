@@ -1,365 +1,209 @@
-// at close, dead-export pairs (both modes) and cyclomatic rows
-// the Story's tree no longer produces are deleted (or lowered) in ONE
-// `baseline-refresh:` commit. The write-back never adds a row or raises a
-// value. knip, the cyclomatic scan and git are injected; the baselines live in
-// a temp dir.
+// What the dead-export and cyclomatic baselines may move to, read off each
+// check's own report: a shrink drops rows or lowers values, a restore puts back
+// what the branch needs again, and neither goes above the base branch.
 
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { runRatchetShrinkWriteback } from '../../../../.agents/scripts/lib/orchestration/story-close/ratchet-shrink-writeback.js';
-import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
+import {
+  BANKED_RATCHETS,
+  isBelowBase,
+  planRatchetRestore,
+  planRatchetShrink,
+  rescoreReport,
+} from '../../../../.agents/scripts/lib/orchestration/story-close/ratchet-shrink-writeback.js';
 
-const QUIET = { info: () => {}, warn: () => {} };
-const DEFAULT_REL = 'baselines/dead-exports.json';
-const PROD_REL = 'baselines/dead-exports-production.json';
-const CYC_REL = 'baselines/cyclomatic.json';
+const [DEAD, PRODUCTION, CYCLOMATIC] = BANKED_RATCHETS;
 
-const DEFAULT_ROWS = [
+const DEAD_ROWS = [
   { file: 'a.js', symbol: 'one' },
   { file: 'a.js', symbol: 'two' },
-];
-const PROD_ROWS = [
-  { file: 'a.js', symbol: 'one' },
   { file: 'b.js', symbol: '*' },
 ];
-const CYC_ROWS = [
-  { file: 'x.js', methodsAboveCeiling: 2, maxCyclomatic: 20 },
-  { file: 'y.js', methodsAboveCeiling: 1, maxCyclomatic: 14 },
-];
+const row = (file, methodsAboveCeiling, maxCyclomatic) => ({
+  file,
+  methodsAboveCeiling,
+  maxCyclomatic,
+});
+const CYC_ROWS = [row('x.js', 2, 20), row('y.js', 1, 14)];
 
-function seed() {
-  const root = makeTempDir('ratchet-shrink-');
-  fs.mkdirSync(path.join(root, 'baselines'), { recursive: true });
-  const write = (rel, env) =>
-    fs.writeFileSync(path.join(root, rel), `${JSON.stringify(env, null, 2)}\n`);
-  write(DEFAULT_REL, {
-    $schema: 's',
-    kernelVersion: '6.0.0',
-    rows: DEFAULT_ROWS,
-  });
-  write(PROD_REL, {
-    $schema: 's',
-    kernelVersion: '6.0.0',
-    mode: 'production',
-    rows: PROD_ROWS,
-  });
-  write(CYC_REL, { $schema: 'c', ceiling: 12, rows: CYC_ROWS });
-  return root;
-}
+const dead = (rows) => ({ kernelVersion: '6.0.0', mode: 'production', rows });
+const cyc = (rows, ceiling = 12) => ({ ceiling, rows });
 
-const read = (root, rel) =>
-  JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
-
-/** knip envelope reporting `rows` (`symbol: '*'` → a dead file). */
-function knipOf(rows) {
-  return {
-    ok: true,
-    envelope: {
-      issues: rows.map((r) =>
-        r.symbol === '*'
-          ? { file: r.file, files: [r.file], exports: [] }
-          : { file: r.file, exports: [{ name: r.symbol }] },
-      ),
-    },
-  };
-}
-
-function gitStub({ branch = 'story-7', dirty = '', failOn = null } = {}) {
-  const calls = [];
-  const git = (_cwd, ...args) => {
-    calls.push(args);
-    const key = args.join(' ');
-    if (failOn && key.startsWith(failOn)) throw new Error(`git ${failOn} boom`);
-    if (key === 'rev-parse --abbrev-ref HEAD') return branch;
-    if (key.startsWith('status --porcelain')) return dirty;
-    if (key === 'rev-parse --short HEAD') return 'abc1234';
-    return '';
-  };
-  return { git, calls };
-}
-
-function run({
-  root = seed(),
-  knipDefault = DEFAULT_ROWS,
-  knipProd = PROD_ROWS,
-  knip,
-  scanRows = CYC_ROWS,
-  parseErrors = 0,
-  scannedFiles = 10,
-  git = gitStub(),
-  writeFile,
-} = {}) {
-  const out = runRatchetShrinkWriteback({
-    cwd: root,
-    storyId: 7,
-    storyBranch: 'story-7',
-    config: {},
-    logger: QUIET,
-    gitSync: git.git,
-    runKnip:
-      knip ?? (({ production }) => knipOf(production ? knipProd : knipDefault)),
-    scanCyclomatic: () => ({ rows: scanRows, parseErrors, scannedFiles }),
-    resolveScanScope: () => null,
-    ...(writeFile ? { writeFile } : {}),
-  });
-  return { out, root, calls: git.calls };
-}
-
-/**
- * A git stub whose `restore --staged --worktree -- <paths>` puts each path's
- * seeded bytes back, as the real command would, and which can fail `add`.
- */
-function restoringGitStub(root, { failOn = null } = {}) {
-  const snapshot = new Map();
-  for (const rel of [DEFAULT_REL, PROD_REL, CYC_REL]) {
-    snapshot.set(rel, fs.readFileSync(path.join(root, rel), 'utf8'));
-  }
-  const base = gitStub({ failOn });
-  const git = (cwd, ...args) => {
-    if (args[0] === 'restore') {
-      base.calls.push(args);
-      for (const rel of args.slice(args.indexOf('--') + 1)) {
-        fs.writeFileSync(path.join(root, rel), snapshot.get(rel));
-      }
-      return '';
-    }
-    return base.git(cwd, ...args);
-  };
-  return { git, calls: base.calls, snapshot };
-}
-
-function failingNthWrite(n) {
-  let count = 0;
-  return (file, data) => {
-    count += 1;
-    if (count === n) throw new Error(`write ${count} boom`);
-    fs.writeFileSync(file, data);
-  };
-}
-
-describe('runRatchetShrinkWriteback — shrink is written (AC-3)', () => {
-  test('drops vanished dead-export pairs in both modes and burnt-down cyclomatic rows in ONE baseline-refresh commit', () => {
-    const { out, root, calls } = run({
-      knipDefault: [DEFAULT_ROWS[0]],
-      knipProd: [PROD_ROWS[0]],
-      scanRows: [{ file: 'x.js', methodsAboveCeiling: 1, maxCyclomatic: 15 }],
-    });
-    assert.equal(out.committed, true, JSON.stringify(out));
-    assert.deepEqual(out.baselines, [DEFAULT_REL, PROD_REL, CYC_REL]);
-
-    assert.deepEqual(read(root, DEFAULT_REL).rows, [DEFAULT_ROWS[0]]);
-    const prod = read(root, PROD_REL);
-    assert.deepEqual(prod.rows, [PROD_ROWS[0]]);
-    assert.equal(prod.mode, 'production', 'envelope fields survive');
-    assert.equal(prod.kernelVersion, '6.0.0');
-    assert.deepEqual(read(root, CYC_REL).rows, [
-      { file: 'x.js', methodsAboveCeiling: 1, maxCyclomatic: 15 },
-    ]);
-
-    const commits = calls.filter((c) => c[0] === 'commit');
-    assert.equal(commits.length, 1);
-    assert.match(
-      commits[0][2],
-      /^chore\(baselines\): baseline-refresh: drop burnt-down ratchet rows \(story #7\)$/,
-    );
-    const body = commits[0][4];
-    assert.match(body, /- a\.js: two/);
-    assert.match(body, /- b\.js: \*/);
-    assert.match(body, /- y\.js: removed/);
-    assert.match(body, /- x\.js: 2\/20 -> 1\/15/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'add'),
-      ['add', '--', DEFAULT_REL, PROD_REL, CYC_REL],
-    );
-  });
-
-  test('writes only the baselines that shrank', () => {
-    const { out, root } = run({ knipDefault: [DEFAULT_ROWS[1]] });
-    assert.deepEqual(out.baselines, [DEFAULT_REL]);
-    assert.equal(out.skipped[PROD_REL], 'no-shrink');
-    assert.equal(out.skipped[CYC_REL], 'no-shrink');
-    assert.deepEqual(read(root, PROD_REL).rows, PROD_ROWS);
-  });
+const deadReport = (currentRows, extra = {}) => ({
+  kind: 'dead-exports-report',
+  knipError: null,
+  knipReportUsable: true,
+  currentRows,
+  ...extra,
+});
+const cycReport = (currentRows, extra = {}) => ({
+  kind: 'cyclomatic-report',
+  ceiling: 12,
+  scannedFiles: 10,
+  parseErrors: 0,
+  currentRows,
+  ...extra,
 });
 
-describe('runRatchetShrinkWriteback — never adds or raises (AC-3)', () => {
-  test('a dead-export addition leaves that baseline for the check to fail on', () => {
-    const { out, root } = run({
-      knipDefault: [DEFAULT_ROWS[0], { file: 'new.js', symbol: 'fresh' }],
-    });
-    assert.equal(out.committed, false);
-    assert.equal(out.skipped[DEFAULT_REL], 'not-a-shrink');
-    assert.deepEqual(read(root, DEFAULT_REL).rows, DEFAULT_ROWS);
+const shrinkDead = (report, committed = DEAD_ROWS, base = committed) =>
+  planRatchetShrink(PRODUCTION, {
+    committed: dead(committed),
+    base: dead(base),
+    report,
+  });
+const shrinkCyc = (report, committed = CYC_ROWS, base = committed) =>
+  planRatchetShrink(CYCLOMATIC, {
+    committed: cyc(committed),
+    base: cyc(base),
+    report,
   });
 
-  test('a cyclomatic addition or worsening is never written, even beside a removal', () => {
-    // y.js burnt down, but z.js is a brand-new breach: no write at all.
-    const { out, root } = run({
-      scanRows: [
-        CYC_ROWS[0],
-        { file: 'z.js', methodsAboveCeiling: 1, maxCyclomatic: 13 },
-      ],
-    });
-    assert.equal(out.skipped[CYC_REL], 'not-a-shrink');
-    assert.deepEqual(read(root, CYC_REL).rows, CYC_ROWS);
-    const worse = run({
-      scanRows: [{ file: 'x.js', methodsAboveCeiling: 1, maxCyclomatic: 25 }],
-    });
-    assert.equal(worse.out.skipped[CYC_REL], 'not-a-shrink');
+test('the banked ratchets are both dead-export passes and the cyclomatic one', () => {
+  assert.deepEqual(
+    BANKED_RATCHETS.map((r) => r.baseline),
+    [
+      'baselines/dead-exports.json',
+      'baselines/dead-exports-production.json',
+      'baselines/cyclomatic.json',
+    ],
+  );
+});
+
+describe('planRatchetShrink — a shrink is planned (AC-3)', () => {
+  test('drops vanished dead-export pairs and keeps the envelope fields', () => {
+    const plan = shrinkDead(deadReport([DEAD_ROWS[0]]));
+    assert.equal(plan.relPath, 'baselines/dead-exports-production.json');
+    assert.deepEqual(plan.envelope, dead([DEAD_ROWS[0]]));
+    assert.deepEqual(plan.lines, ['- a.js: two', '- b.js: *']);
+  });
+
+  test('drops burnt-down cyclomatic rows and lowers improved ones', () => {
+    const plan = shrinkCyc(cycReport([row('x.js', 1, 15)]));
+    assert.deepEqual(plan.envelope, cyc([row('x.js', 1, 15)]));
+    assert.deepEqual(plan.lines, ['- y.js: removed', '- x.js: 2/20 -> 1/15']);
   });
 
   test('a lowered count with an unchanged max keeps the max', () => {
-    const { root } = run({
-      scanRows: [
-        { file: 'x.js', methodsAboveCeiling: 1, maxCyclomatic: 20 },
-        CYC_ROWS[1],
-      ],
-    });
-    assert.deepEqual(read(root, CYC_REL).rows[0], {
-      file: 'x.js',
-      methodsAboveCeiling: 1,
-      maxCyclomatic: 20,
-    });
+    const plan = shrinkCyc(cycReport([row('x.js', 1, 20), CYC_ROWS[1]]));
+    assert.deepEqual(plan.envelope.rows, [row('x.js', 1, 20), CYC_ROWS[1]]);
+  });
+
+  test('nothing to shrink is a named no-op', () => {
+    assert.equal(shrinkDead(deadReport(DEAD_ROWS)).reason, 'no-shrink');
+    assert.equal(shrinkCyc(cycReport(CYC_ROWS)).reason, 'no-shrink');
   });
 });
 
-describe('runRatchetShrinkWriteback — fail-safe skips', () => {
+describe('planRatchetShrink — never adds or raises (AC-3)', () => {
+  test('a dead-export addition leaves that baseline for the check to fail on', () => {
+    const plan = shrinkDead(
+      deadReport([DEAD_ROWS[0], { file: 'new.js', symbol: 'fresh' }]),
+    );
+    assert.equal(plan.reason, 'not-a-shrink');
+    assert.equal(plan.envelope, undefined);
+  });
+
+  test('a cyclomatic addition or worsening is never planned, even beside a removal', () => {
+    const added = shrinkCyc(cycReport([CYC_ROWS[0], row('z.js', 1, 13)]));
+    assert.equal(added.reason, 'not-a-shrink');
+    const worse = shrinkCyc(cycReport([row('x.js', 1, 25)]));
+    assert.equal(worse.reason, 'not-a-shrink');
+  });
+
+  test('a lower value still above the base branch, or on a row it lacks, stays', () => {
+    const committed = [row('x.js', 3, 30), row('n.js', 2, 18), CYC_ROWS[1]];
+    const now = cycReport([row('x.js', 3, 25), row('n.js', 1, 13)]);
+    const plan = shrinkCyc(now, committed, CYC_ROWS);
+    assert.deepEqual(plan.envelope.rows, [committed[0], committed[1]]);
+    assert.deepEqual(plan.lines, ['- y.js: removed']);
+  });
+});
+
+describe('planRatchetShrink — fail-safe skips', () => {
   test('a failed or unusable knip run never reads as "every row removed"', () => {
-    const failed = run({ knip: () => ({ ok: false, error: 'spawn' }) });
-    assert.equal(failed.out.skipped[DEFAULT_REL], 'knip-failed');
-    assert.equal(failed.out.skipped[PROD_REL], 'knip-failed');
-    const unusable = run({ knip: () => ({ ok: true, envelope: {} }) });
-    assert.equal(unusable.out.skipped[DEFAULT_REL], 'knip-report-unusable');
-    assert.deepEqual(read(unusable.root, DEFAULT_REL).rows, DEFAULT_ROWS);
+    const failed = shrinkDead(deadReport([], { knipError: 'spawn failed' }));
+    assert.equal(failed.reason, 'knip failed: spawn failed');
+    const odd = shrinkDead(deadReport([], { knipReportUsable: false }));
+    assert.equal(odd.reason, 'knip report unusable');
+    assert.equal(odd.envelope, undefined);
   });
 
-  test('a cyclomatic parse error never reads as a burnt-down row', () => {
-    const { out, root } = run({ scanRows: [CYC_ROWS[0]], parseErrors: 1 });
-    assert.equal(out.skipped[CYC_REL], 'parse-errors');
-    assert.deepEqual(read(root, CYC_REL).rows, CYC_ROWS);
-  });
-
-  test('a scope that matches no file never reads as every row burnt down', () => {
-    const { out, root } = run({ scanRows: [], scannedFiles: 0 });
-    assert.equal(out.skipped[CYC_REL], 'empty-scope');
-    assert.deepEqual(read(root, CYC_REL).rows, CYC_ROWS);
-  });
-
-  test('a throwing knip is a named skip for that baseline only', () => {
-    const { out } = run({
-      knip: ({ production }) => {
-        if (production) throw new Error('knip blew up');
-        return knipOf([DEFAULT_ROWS[0]]);
-      },
-    });
-    assert.equal(out.committed, true);
-    assert.deepEqual(out.baselines, [DEFAULT_REL]);
-    assert.equal(out.skipped[PROD_REL], 'failed: knip blew up');
-  });
-
-  test('a missing baseline or a ceiling mismatch skips', () => {
-    const root = seed();
-    fs.rmSync(path.join(root, DEFAULT_REL));
-    fs.writeFileSync(
-      path.join(root, CYC_REL),
-      JSON.stringify({ ceiling: 10, rows: CYC_ROWS }),
-    );
-    const { out } = run({ root, scanRows: [] });
-    assert.equal(out.skipped[DEFAULT_REL], 'no-baseline');
-    assert.equal(out.skipped[CYC_REL], 'ceiling-mismatch');
-  });
-
-  test('guards: missing context, wrong branch, dirty baseline, git failure', () => {
-    assert.equal(
-      runRatchetShrinkWriteback({ logger: QUIET }).reason,
-      'missing-context',
-    );
-    assert.equal(
-      run({ git: gitStub({ branch: 'main' }) }).out.reason,
-      'wrong-branch',
-    );
-    assert.equal(
-      run({ git: gitStub({ dirty: ` M ${CYC_REL}` }) }).out.reason,
-      'dirty-tree',
-    );
-    assert.match(
-      run({ git: gitStub({ failOn: 'status' }) }).out.reason,
-      /^git-failed: /,
-    );
-  });
-
-  test('a rejected commit restores every written baseline', () => {
-    const git = gitStub({ failOn: 'commit' });
-    const { out, calls } = run({ git, knipDefault: [DEFAULT_ROWS[0]] });
-    assert.equal(out.committed, false);
-    assert.match(out.reason, /^git-failed: git commit boom/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'restore'),
-      ['restore', '--staged', '--worktree', '--', DEFAULT_REL],
-    );
-  });
-
-  test('a throw on the second write restores every path it touched and re-throws (Story #5683)', () => {
-    const root = seed();
-    const git = restoringGitStub(root);
-    const { out, calls } = run({
-      root,
-      git,
-      knipDefault: [DEFAULT_ROWS[0]],
-      knipProd: [PROD_ROWS[0]],
-      scanRows: [{ file: 'x.js', methodsAboveCeiling: 1, maxCyclomatic: 15 }],
-      writeFile: failingNthWrite(2),
-    });
-    assert.equal(out.committed, false);
-    assert.match(out.reason, /^git-failed: write 2 boom/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'restore'),
-      [
-        'restore',
-        '--staged',
-        '--worktree',
-        '--',
-        DEFAULT_REL,
-        PROD_REL,
-        CYC_REL,
-      ],
-    );
-    assert.equal(calls.filter((c) => c[0] === 'add').length, 0);
-    assert.equal(calls.filter((c) => c[0] === 'commit').length, 0);
-    for (const [rel, bytes] of git.snapshot) {
-      assert.equal(
-        fs.readFileSync(path.join(root, rel), 'utf8'),
-        bytes,
-        `${rel} must be restored`,
-      );
+  test('a parse error, an empty scope or another ceiling never reads as a burnt-down row', () => {
+    for (const [extra, reason] of [
+      [{ parseErrors: 1 }, 'parse-errors'],
+      [{ scannedFiles: 0 }, 'empty-scope'],
+      [{ ceiling: 10 }, 'ceiling-mismatch'],
+    ]) {
+      const plan = shrinkCyc(cycReport([], extra));
+      assert.equal(plan.reason, reason);
+      assert.equal(plan.envelope, undefined);
     }
   });
+});
 
-  test('a throw on git add restores every written baseline and re-throws (Story #5683)', () => {
-    const root = seed();
-    const git = restoringGitStub(root, { failOn: 'add' });
-    const { out, calls } = run({
-      root,
-      git,
-      knipDefault: [DEFAULT_ROWS[0]],
-      knipProd: [PROD_ROWS[0]],
-    });
-    assert.match(out.reason, /^git-failed: git add boom/);
-    assert.deepEqual(
-      calls.find((c) => c[0] === 'restore'),
-      ['restore', '--staged', '--worktree', '--', DEFAULT_REL, PROD_REL],
-    );
-    for (const [rel, bytes] of git.snapshot) {
-      assert.equal(fs.readFileSync(path.join(root, rel), 'utf8'), bytes);
-    }
+describe('planRatchetRestore — a dropped row comes back up to the base (AC-4)', () => {
+  test('a dead export the base records returns in the committed order', () => {
+    const input = {
+      committed: dead([DEAD_ROWS[2]]),
+      base: dead(DEAD_ROWS),
+      report: deadReport([DEAD_ROWS[1], DEAD_ROWS[2]]),
+    };
+    const plan = planRatchetRestore(DEAD, input);
+    assert.deepEqual(plan.envelope.rows, [DEAD_ROWS[1], DEAD_ROWS[2]]);
+    assert.deepEqual(plan.lines, ['- a.js: two']);
   });
 
-  test('nothing to shrink is a named skip listing each baseline', () => {
-    const { out } = run();
-    assert.equal(out.committed, false);
-    assert.match(out.reason, /^no-shrink: dead-exports\.json=no-shrink/);
+  test('a dead export the base never recorded does not', () => {
+    const plan = planRatchetRestore(DEAD, {
+      committed: dead([]),
+      base: dead(DEAD_ROWS),
+      report: deadReport([{ file: 'new.js', symbol: 'fresh' }]),
+    });
+    assert.equal(plan.reason, 'nothing-back');
+  });
+
+  test('a cyclomatic row returns at the measured value, never above the base', () => {
+    const plan = planRatchetRestore(CYCLOMATIC, {
+      committed: cyc([row('x.js', 1, 13)]),
+      base: cyc(CYC_ROWS),
+      report: cycReport([
+        row('x.js', 3, 18),
+        row('y.js', 1, 14),
+        row('z.js', 1, 13),
+      ]),
+    });
+    assert.deepEqual(plan.envelope.rows, [row('x.js', 2, 18), CYC_ROWS[1]]);
+    assert.deepEqual(plan.lines, ['- x.js: 2/18', '- y.js: 1/14']);
+  });
+
+  test('a row already at the base value is not re-written for being worse', () => {
+    const plan = planRatchetRestore(CYCLOMATIC, {
+      committed: cyc(CYC_ROWS),
+      base: cyc(CYC_ROWS),
+      report: cycReport([row('x.js', 2, 25)]),
+    });
+    assert.equal(plan.reason, 'nothing-back');
+  });
+});
+
+describe('the reads around a plan', () => {
+  test('isBelowBase sees a missing row and a lowered value, not an extra row', () => {
+    assert.equal(isBelowBase(DEAD, dead([]), dead(DEAD_ROWS)), true);
+    assert.equal(isBelowBase(DEAD, dead(DEAD_ROWS), dead([])), false);
+    const lower = cyc([row('x.js', 2, 19), CYC_ROWS[1]]);
+    assert.equal(isBelowBase(CYCLOMATIC, lower, cyc(CYC_ROWS)), true);
+    assert.equal(isBelowBase(CYCLOMATIC, cyc(CYC_ROWS), lower), false);
+  });
+
+  test('rescoreReport judges the same scan by other rows', () => {
+    const report = deadReport(DEAD_ROWS);
+    assert.equal(rescoreReport(DEAD, report, []).added.length, 3);
+    const held = rescoreReport(DEAD, report, DEAD_ROWS);
+    assert.deepEqual([held.added, held.removed], [[], []]);
+    const worse = rescoreReport(CYCLOMATIC, cycReport([row('x.js', 2, 21)]), [
+      CYC_ROWS[0],
+    ]);
+    assert.equal(worse.worsened.length, 1);
   });
 });

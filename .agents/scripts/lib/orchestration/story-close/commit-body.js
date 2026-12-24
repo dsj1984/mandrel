@@ -1,16 +1,10 @@
 /**
- * commit-body.js — the git close-time baseline write-backs commit with: each
- * body line bounded to commitlint's `body-max-line-length` (100), never by
- * bypassing the consumer's hook; a refusal names the rule and warns.
+ * commit-body.js — the body of the handoff's own baseline commits, each line
+ * bounded to commitlint's `body-max-line-length` (100), never by bypassing the
+ * project's hook; a refusal is described by the rule the hook named.
  */
 
-import { gitSync } from '../../git-utils.js';
-import { Logger } from '../../Logger.js';
-
 const BODY_LINE_MAX = 100;
-
-/** Survives each writer's own `<label>: <message>` skip reason. */
-const COMMIT_REFUSED = 'commit-refused:';
 
 const ROW_PREFIX = '- ';
 const CONTINUATION = '  ';
@@ -40,7 +34,7 @@ function formatBodyRow(rowPath, detail) {
 }
 
 /** Re-flow over-long rows (split at the last `: `); cut other long lines. */
-function boundBody(body) {
+export function boundBody(body) {
   return body
     .split('\n')
     .flatMap((line) => {
@@ -57,9 +51,13 @@ function boundBody(body) {
     .join('\n');
 }
 
-/** The commitlint rule(s) from hook stderr — not the message, which echoes argv. */
-function describeCommitRefusal(err) {
-  const text = String(err?.stderr || err?.message || err || '');
+/**
+ * The commitlint rule(s) the hook printed, else its last line.
+ *
+ * @param {string} output a refused `git commit`'s output.
+ */
+export function describeCommitRefusal(output) {
+  const text = String(output ?? '');
   const rules = [
     ...new Set([...text.matchAll(/\[([a-z][a-z0-9-]*)\]/g)].map((m) => m[1])),
   ];
@@ -67,33 +65,4 @@ function describeCommitRefusal(err) {
     return `commit-msg hook refused it [${rules.join(', ')}]`;
   const lines = text.split('\n').map((l) => l.trim());
   return truncateRight(lines.filter(Boolean).at(-1) ?? 'unknown', 200);
-}
-
-/** `git commit` itself failed (a hook refused it), not a write or `git add`. */
-class CommitRefusedError extends Error {
-  constructor(cause) {
-    super(`${COMMIT_REFUSED} ${describeCommitRefusal(cause)}`, { cause });
-    this.name = 'CommitRefusedError';
-  }
-}
-
-/** Drop-in `gitSync`: a `git commit` gets bounded `-m` paragraphs. */
-export function closeGitSync(cwd, ...args) {
-  if (args[0] !== 'commit') return gitSync(cwd, ...args);
-  const bounded = args.map((arg, i) =>
-    args[i - 1] === '-m' ? boundBody(arg) : arg,
-  );
-  try {
-    return gitSync(cwd, ...bounded);
-  } catch (err) {
-    throw new CommitRefusedError(err);
-  }
-}
-
-export function refusalMark(tag, reason) {
-  if (!String(reason ?? '').includes(COMMIT_REFUSED)) return '⏭';
-  Logger.warn(
-    `[${tag}] baseline commit refused; its rows stay stale: ${reason}`,
-  );
-  return '⚠️';
 }

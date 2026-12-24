@@ -24,12 +24,9 @@ import { applyTestDelta as defaultApplyTestDelta } from '../../../close-validati
 import { suiteGateDeferral } from '../../../coverage-deferral.js';
 import { LOCK_WAIT_EXPIRED_EXIT_CODE } from '../../../full-suite-lock.js';
 import { createGateLogSink as defaultCreateGateLogSink } from '../gate-log.js';
-import { runPreGateSteps as defaultRunPreGateSteps } from './pre-gate-steps.js';
 
 /**
- * Pre-gate self-heal steps, then the gates (throws on first failure). The
- * steps commit in the worktree before scoring, so the gates see their output.
- * `onPreGateStepsDone` (must not throw) runs once the tree is final.
+ * The gates, over the branch as the handoff left it (throws on first failure).
  *
  * Returns `pending` (with `gates: null`) when a lock wait expired; any other
  * failure throws with `err.closeGate` naming the gate. `revalidation` is
@@ -40,7 +37,6 @@ import { runPreGateSteps as defaultRunPreGateSteps } from './pre-gate-steps.js';
  *   worktreePath: string|null,
  *   config: object,
  *   baseBranch: string,
- *   storyBranch?: string,
  *   storyId: number,
  *   baseSync?: { changedPaths: string[], creditedCommit: string|null, baselineRef?: string, kind?: string, resolvedBaselineFiles?: string[] }|null,
  *   progress: (tag: string, msg: string) => void,
@@ -48,12 +44,8 @@ import { runPreGateSteps as defaultRunPreGateSteps } from './pre-gate-steps.js';
  *   buildDefaultGates?: typeof defaultBuildDefaultGates,
  *   applyTestDelta?: typeof defaultApplyTestDelta,
  *   applyBaseSyncCiDeferral?: typeof defaultApplyBaseSyncCiDeferral,
- *   runPreGateSteps?: typeof defaultRunPreGateSteps,
- *   runScopedFormatAutofix?: Function,
- *   runContextBudgetWriteback?: Function,
  *   createGateLogSink?: typeof defaultCreateGateLogSink,
  *   createLockEventChannel?: typeof defaultCreateLockEventChannel,
- *   onPreGateStepsDone?: () => void,
  * }} args
  * @returns {Promise<{
  *   gates: Record<string, 'passed'|'skipped'>|null,
@@ -71,7 +63,6 @@ export async function runCloseValidationPhase({
   worktreePath,
   config,
   baseBranch,
-  storyBranch,
   storyId,
   baseSync = null,
   progress,
@@ -79,28 +70,13 @@ export async function runCloseValidationPhase({
   buildDefaultGates = defaultBuildDefaultGates,
   applyTestDelta = defaultApplyTestDelta,
   applyBaseSyncCiDeferral = defaultApplyBaseSyncCiDeferral,
-  runPreGateSteps = defaultRunPreGateSteps,
-  runScopedFormatAutofix,
-  runContextBudgetWriteback,
   createGateLogSink = defaultCreateGateLogSink,
   createLockEventChannel = defaultCreateLockEventChannel,
-  onPreGateStepsDone,
 }) {
-  await prepareTree({
-    runPreGateSteps,
-    onPreGateStepsDone,
-    stepArgs: {
-      cwd,
-      worktreePath,
-      storyId,
-      baseBranch,
-      storyBranch,
-      config,
-      progress,
-      runScopedFormatAutofix,
-      runContextBudgetWriteback,
-    },
-  });
+  progress(
+    'VALIDATE',
+    `Running close-validation gates against baseline ${baseBranch}${worktreePath ? ` in ${worktreePath}` : ''}...`,
+  );
   // One sink for both `log` seams so nothing routes around the artifact.
   const gateLog = createGateLogSink({ storyId, config });
   const lockEvents = createLockEventChannel();
@@ -162,16 +138,6 @@ function reportGateLabels(gateList, progress) {
   for (const gate of gateList) {
     if (gate.label) progress('VALIDATE', gate.label);
   }
-}
-
-async function prepareTree({ runPreGateSteps, onPreGateStepsDone, stepArgs }) {
-  await runPreGateSteps(stepArgs);
-  onPreGateStepsDone?.();
-  const { baseBranch, worktreePath, progress } = stepArgs;
-  progress(
-    'VALIDATE',
-    `Running close-validation gates against baseline ${baseBranch}${worktreePath ? ` in ${worktreePath}` : ''}...`,
-  );
 }
 
 async function runGateChain({

@@ -66,6 +66,18 @@ export async function runPrePushPhases(ctx, deps) {
     };
   }
   setPhase('close-validation');
+  // The tree is final once the base is merged: no gate changes the branch.
+  ctx.heldReview = startHeldReview({
+    cwd,
+    storyId,
+    storyBranch,
+    baseBranch,
+    provider: deps.provider,
+    runCodeReviewFn: deps.runCodeReview,
+    gitSpawnFn: deps.git.gitSpawn,
+    progress,
+    config: deps.config,
+  });
   let validation;
   try {
     validation = await runCloseValidationPhase({
@@ -73,25 +85,11 @@ export async function runPrePushPhases(ctx, deps) {
       worktreePath,
       config: deps.config,
       baseBranch,
-      storyBranch,
       storyId,
       baseSync,
       progress,
       runCloseValidation: deps.runCloseValidation,
       buildDefaultGates: deps.buildDefaultGates,
-      onPreGateStepsDone: () => {
-        ctx.heldReview = startHeldReview({
-          cwd,
-          storyId,
-          storyBranch,
-          baseBranch,
-          provider: deps.provider,
-          runCodeReviewFn: deps.runCodeReview,
-          gitSpawnFn: deps.git.gitSpawn,
-          progress,
-          config: deps.config,
-        });
-      },
     });
   } catch (err) {
     discardHeldReview(ctx.heldReview, 'validation failed', progress);

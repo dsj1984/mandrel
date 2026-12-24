@@ -83,6 +83,10 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
    (close's credit), `quality-preview.js --crap-floor` (a floor breach
    stops before the suite; a same-HEAD re-run accepts it), each ratchet; one
    `fix-required` lists all: [`deliver-reference.md`](deliver-reference.md) § Preflight.
+   Then one `baseline-refresh:` commit **banks** what the branch lowered
+   (context-budget, dead exports, cyclomatic), ahead of the suite; a later
+   round that needs a row again gets it back, up to the base's. Close commits
+   nothing but a base merge.
 3. **`verify[]`**, scoped entries only: one `fix-required` names every
    failure.
 4. **One depositor** (`suiteOfRecord: ci`: CI's), by one predicate close registers `coverage-capture`

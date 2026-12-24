@@ -134,7 +134,6 @@ describe('gate exit outcomes — the close phase settles them', () => {
       storyId: 5471,
       progress: () => {},
       buildDefaultGates: () => [GATES.serial],
-      runPreGateSteps: async () => {},
       runCloseValidation: (opts) =>
         runCloseValidation({
           ...opts,
@@ -248,7 +247,6 @@ describe('gate exit outcomes — a baselines failure quotes its rows', () => {
         storyId: 5968,
         progress: () => {},
         buildDefaultGates: () => [baselinesGate('check-baselines')],
-        runPreGateSteps: async () => {},
         runCloseValidation: (opts) =>
           runCloseValidation({
             ...opts,

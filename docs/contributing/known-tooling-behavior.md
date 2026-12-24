@@ -108,8 +108,8 @@ it. It stays the operator's remedy, via `npm run baselines:prune`.
 
 `check-context-budget.js` and `check-workflow-citations.js` additionally run in
 `.husky/pre-push`, as reports. A shrink in the always-loaded closure no longer
-reds anything either (Story #5313): it is reported, and the close's write-back
-seam commits the lower total on the Story branch.
+reds anything either (Story #5313): it is reported, and the handoff commits the
+lower total on the Story branch before it runs the suite.
 
 **Reproduce.**
 

@@ -2985,12 +2985,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pre-gate-steps.js",
-      "lines": 100,
-      "branches": 86.67,
-      "functions": 92.86
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/pre-push.js",
       "lines": 100,
       "branches": 100,
@@ -3111,12 +3105,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/story-close/format-autofix.js",
-      "lines": 100,
-      "branches": 94,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/story-close/phases/review-core.js",
       "lines": 100,
       "branches": 100,
@@ -3156,6 +3144,12 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff/app-check.js",
       "lines": 100,
       "branches": 96.97,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/bank-lower-baselines.js",
+      "lines": 97.67,
+      "branches": 88.78,
       "functions": 100
     },
     {
@@ -3204,6 +3198,12 @@
       "path": ".agents/scripts/lib/orchestration/story-handoff/push.js",
       "lines": 100,
       "branches": 92.98,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/story-handoff/ratchet-run.js",
+      "lines": 100,
+      "branches": 91.3,
       "functions": 100
     },
     {

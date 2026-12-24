@@ -1,333 +1,202 @@
 /**
- * ratchet-shrink-writeback.js — at close, bank the burn-down of the dead-export
- * (default and `--production`) and cyclomatic ratchets, whose checks exit 0 on
- * removals so a burnt-down row would otherwise linger as slack.
+ * ratchet-shrink-writeback.js — what the dead-export (default and
+ * `--production`) and cyclomatic baselines may move to, read off a check's own
+ * `--json` report. Their checks exit 0 on a removal, so without the shrink a
+ * burnt-down row would linger as slack; the restore puts back a row an earlier
+ * handoff round dropped and the branch needs again.
  *
- * Shrink only: a baseline is rewritten only when its recomputed rows are a
- * strict subset of (cyclomatic: no worse than) the committed rows, so a write
- * never adds a row or raises a value. Rows come from each check's own
- * machinery. One `baseline-refresh:` commit; every failure is a named skip.
+ * Pure: a plan is an envelope to write or a named reason not to. A shrink only
+ * drops rows or lowers values, and neither plan writes a row or a value above
+ * the base branch's.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import {
-  diffRows as defaultDiffDeadExportRows,
-  loadBaseline as loadJsonBaseline,
-} from '../../../check-dead-exports.js';
-import { getQuality } from '../../config-resolver.js';
-import {
-  DEFAULT_CYCLOMATIC_BASELINE,
-  scanCyclomatic as defaultScanCyclomatic,
-  diffCyclomaticRows,
-  resolveCyclomaticPolicy,
-} from '../../cyclomatic-ceiling.js';
-import { resolveScanScope as defaultResolveScanScope } from '../../cyclomatic-scope.js';
-import {
-  runKnip as defaultRunKnip,
-  extractRowsFromKnip,
-} from '../../dead-exports-knip.js';
-import { resolveDeadExportsMode } from '../../dead-exports-mode.js';
-import { Logger as DefaultLogger } from '../../Logger.js';
-import { toPosix } from '../../util/paths.js';
-import { closeGitSync as defaultGitSync } from './commit-body.js';
-import { currentBranch, listDirtyPaths } from './format-autofix.js';
+import { diffRows as diffDeadExportRows } from '../../../check-dead-exports.js';
+import { diffCyclomaticRows } from '../../cyclomatic-ceiling.js';
+import { STANDALONE_RATCHETS } from '../../standalone-ratchets.js';
 
-const TAG = '[ratchet-shrink]';
+/** @typedef {{ relPath: string, envelope?: object, lines?: string[], reason?: string }} BaselinePlan */
 
-/**
- * Carries the `baseline-refresh:` marker `refresh-ack.js` recognises.
- */
-function buildCommitSubject(storyId) {
-  return `chore(baselines): baseline-refresh: drop burnt-down ratchet rows (story #${storyId})`;
-}
+const exportKey = (r) => `${r.file}\0${r.symbol}`;
+const byExport = (a, b) =>
+  a.file.localeCompare(b.file) || a.symbol.localeCompare(b.symbol);
+const byFile = (a, b) => a.file.localeCompare(b.file);
+const indexByFile = (rows) => new Map(rows.map((r) => [r.file, r]));
 
-/**
- * @param {Array<{ relPath: string, lines: string[] }>} shrinks
- */
-function buildCommitBody(shrinks) {
-  const out = [
-    'Dead-export and cyclomatic rows this branch burnt down, banked so the',
-    'ratchet stops holding slack the tree no longer spends. Additions and',
-    'rises are never written here.',
-  ];
-  for (const s of shrinks) out.push('', `${s.relPath}:`, ...s.lines);
-  return out.join('\n');
-}
-
-function skip(logger, reason) {
-  logger.info?.(`${TAG} no write-back (${reason}).`);
-  return { ran: false, committed: false, reason };
-}
-
-/**
- * @param {{ workTree: string, production: boolean, runKnip: Function, diffRows: Function }} ctx
- * @returns {{ relPath: string, envelope?: object, lines?: string[], reason?: string }}
- */
-function planDeadExportShrink({
-  workTree,
-  production,
-  runKnip = defaultRunKnip,
-  diffRows = defaultDiffDeadExportRows,
-}) {
-  const { baseline } = resolveDeadExportsMode(production);
-  const relPath = toPosix(baseline);
-  const committed = loadJsonBaseline(path.join(workTree, baseline));
-  if (!Array.isArray(committed?.rows))
-    return { relPath, reason: 'no-baseline' };
-  const report = runKnip({ cwd: workTree, production });
-  // A failed or unrecognised report reads as "every row removed" — never shrink on it.
-  if (!report?.ok) return { relPath, reason: 'knip-failed' };
-  if (!Array.isArray(report.envelope?.issues)) {
-    return { relPath, reason: 'knip-report-unusable' };
-  }
-  const diff = diffRows(committed.rows, extractRowsFromKnip(report.envelope));
-  if (diff.added.length > 0) return { relPath, reason: 'not-a-shrink' };
-  if (diff.removed.length === 0) return { relPath, reason: 'no-shrink' };
-  const gone = new Set(diff.removed.map((r) => `${r.file}\0${r.symbol}`));
+function deadExportShrink({ committed, report }) {
+  // A failed or unrecognised knip run reads as "every row removed".
+  if (report.knipError) return { reason: `knip failed: ${report.knipError}` };
+  if (!report.knipReportUsable) return { reason: 'knip report unusable' };
+  const diff = diffDeadExportRows(committed.rows, report.currentRows);
+  if (diff.added.length > 0) return { reason: 'not-a-shrink' };
+  const gone = new Set(diff.removed.map(exportKey));
   return {
-    relPath,
-    envelope: {
-      ...committed,
-      rows: committed.rows.filter((r) => !gone.has(`${r.file}\0${r.symbol}`)),
-    },
+    rows: committed.rows.filter((r) => !gone.has(exportKey(r))),
     lines: diff.removed.map((r) => `- ${r.file}: ${r.symbol}`),
   };
 }
 
-/**
- * Lower each improved row to the measured values; never above the prior.
- *
- * @param {Array<object>} rows committed rows
- * @param {{ removed: Array<object>, improved: Array<object> }} diff
- * @returns {Array<object>}
- */
-function shrinkCyclomaticRows(rows, diff) {
-  const gone = new Set(diff.removed.map((r) => r.file));
-  const lowered = new Map(diff.improved.map((r) => [r.file, r]));
-  const out = [];
-  for (const row of rows) {
-    if (gone.has(row.file)) continue;
-    const cur = lowered.get(row.file);
-    out.push(
-      cur
-        ? {
-            ...row,
-            methodsAboveCeiling: Math.min(
-              row.methodsAboveCeiling,
-              cur.methodsAboveCeiling,
-            ),
-            maxCyclomatic: Math.min(row.maxCyclomatic, cur.maxCyclomatic),
-          }
-        : row,
-    );
-  }
-  return out;
+/** @returns {object|null} the row at its measured values, `null` when they exceed the base's. */
+function loweredRow(row, measured, baseRow) {
+  const lowered = {
+    ...row,
+    methodsAboveCeiling: Math.min(
+      row.methodsAboveCeiling,
+      measured.methodsAboveCeiling,
+    ),
+    maxCyclomatic: Math.min(row.maxCyclomatic, measured.maxCyclomatic),
+  };
+  return isWithin(lowered, baseRow) ? lowered : null;
 }
 
-/**
- * @param {{ workTree: string, config: object, scanCyclomatic: Function, resolveScanScope: Function }} ctx
- * @returns {{ relPath: string, envelope?: object, lines?: string[], reason?: string }}
- */
-function planCyclomaticShrink({
-  workTree,
-  config,
-  scanCyclomatic = defaultScanCyclomatic,
-  resolveScanScope = defaultResolveScanScope,
-}) {
-  const relPath = DEFAULT_CYCLOMATIC_BASELINE;
-  const committed = loadJsonBaseline(path.join(workTree, relPath));
-  if (!Array.isArray(committed?.rows))
-    return { relPath, reason: 'no-baseline' };
-  const policy = resolveCyclomaticPolicy(getQuality(config));
-  if (committed.ceiling !== policy.mustFix) {
-    return { relPath, reason: 'ceiling-mismatch' };
+const isWithin = (row, limit) =>
+  Boolean(limit) &&
+  row.methodsAboveCeiling <= limit.methodsAboveCeiling &&
+  row.maxCyclomatic <= limit.maxCyclomatic;
+
+function cyclomaticShrink({ committed, base, report }) {
+  if (committed.ceiling !== report.ceiling) {
+    return { reason: 'ceiling-mismatch' };
   }
-  const scan = scanCyclomatic({
-    targetDirs: policy.targetDirs,
-    ignoreGlobs: policy.ignoreGlobs,
-    ceiling: policy.mustFix,
-    cwd: workTree,
-    scopeFiles: resolveScanScope({
-      cwd: workTree,
-      config,
-      baselineRows: committed.rows,
-    }),
-  });
   // An unparseable file yields no row, which would read as a burnt-down one.
-  if (scan.parseErrors > 0) return { relPath, reason: 'parse-errors' };
-  // Nothing scanned reads as every row burnt down.
-  if (scan.scannedFiles === 0) return { relPath, reason: 'empty-scope' };
-  const diff = diffCyclomaticRows(committed.rows, scan.rows);
+  if (report.parseErrors > 0) return { reason: 'parse-errors' };
+  if (report.scannedFiles === 0) return { reason: 'empty-scope' };
+  const diff = diffCyclomaticRows(committed.rows, report.currentRows);
   if (diff.added.length + diff.worsened.length > 0) {
-    return { relPath, reason: 'not-a-shrink' };
+    return { reason: 'not-a-shrink' };
   }
-  if (diff.removed.length + diff.improved.length === 0) {
-    return { relPath, reason: 'no-shrink' };
+  const gone = new Set(diff.removed.map((r) => r.file));
+  const improved = indexByFile(diff.improved);
+  const baseRows = indexByFile(base.rows);
+  const lines = diff.removed.map((r) => `- ${r.file}: removed`);
+  const rows = [];
+  for (const row of committed.rows) {
+    if (gone.has(row.file)) continue;
+    const measured = improved.get(row.file);
+    const lowered =
+      measured && loweredRow(row, measured, baseRows.get(row.file));
+    rows.push(lowered || row);
+    if (lowered) {
+      lines.push(
+        `- ${row.file}: ${row.methodsAboveCeiling}/${row.maxCyclomatic} -> ${lowered.methodsAboveCeiling}/${lowered.maxCyclomatic}`,
+      );
+    }
   }
+  return { rows, lines };
+}
+
+function deadExportRestore({ committed, base, report }) {
+  const held = new Set(committed.rows.map(exportKey));
+  const current = new Set(report.currentRows.map(exportKey));
+  const back = base.rows.filter(
+    (r) => current.has(exportKey(r)) && !held.has(exportKey(r)),
+  );
   return {
-    relPath,
-    envelope: {
-      ...committed,
-      rows: shrinkCyclomaticRows(committed.rows, diff),
-    },
-    lines: [
-      ...diff.removed.map((r) => `- ${r.file}: removed`),
-      ...diff.improved.map(
-        (r) =>
-          `- ${r.file}: ${r.baselineCount}/${r.baselineMax} -> ${r.methodsAboveCeiling}/${r.maxCyclomatic}`,
-      ),
-    ],
+    rows: [...committed.rows, ...back].sort(byExport),
+    lines: back.map((r) => `- ${r.file}: ${r.symbol}`),
   };
 }
 
-/**
- * Run a planner; a throw becomes a named skip for that baseline only.
- *
- * @param {() => object} plan
- */
-function safePlan(relPath, plan) {
-  try {
-    return plan();
-  } catch (err) {
-    return { relPath, reason: `failed: ${err?.message ?? err}` };
-  }
-}
+const NO_BREACH = Object.freeze({ methodsAboveCeiling: 0, maxCyclomatic: 0 });
 
-/**
- * Write every shrunk envelope and fold them into one commit; a throw at any
- * step restores every path, then re-throws.
- *
- * @returns {string} the short sha
- */
-function commitShrinks({ workTree, git, shrinks, storyId, writeFile }) {
-  const paths = shrinks.map((s) => s.relPath);
-  try {
-    for (const s of shrinks) {
-      writeFile(
-        path.join(workTree, s.relPath),
-        `${JSON.stringify(s.envelope, null, 2)}\n`,
-      );
-    }
-    git(['add', '--', ...paths], { cwd: workTree });
-    git(
-      [
-        'commit',
-        '-m',
-        buildCommitSubject(storyId),
-        '-m',
-        buildCommitBody(shrinks),
-      ],
-      { cwd: workTree },
+/** One axis: the measured value, held between the committed and base ones. */
+const raised = (axis, committed, measured, base) =>
+  Math.max(committed[axis], Math.min(measured[axis], base[axis]));
+
+function cyclomaticRestore({ committed, base, report }) {
+  const rows = indexByFile(committed.rows);
+  const baseRows = indexByFile(base.rows);
+  const lines = [];
+  for (const measured of report.currentRows) {
+    const limit = baseRows.get(measured.file);
+    const held = rows.get(measured.file) ?? NO_BREACH;
+    if (!limit || isWithin(measured, held)) continue;
+    const next = {
+      file: measured.file,
+      methodsAboveCeiling: raised('methodsAboveCeiling', held, measured, limit),
+      maxCyclomatic: raised('maxCyclomatic', held, measured, limit),
+    };
+    if (isWithin(next, held)) continue;
+    rows.set(measured.file, { ...rows.get(measured.file), ...next });
+    lines.push(
+      `- ${next.file}: ${next.methodsAboveCeiling}/${next.maxCyclomatic}`,
     );
-  } catch (err) {
-    git(['restore', '--staged', '--worktree', '--', ...paths], {
-      cwd: workTree,
-    });
-    throw err;
   }
-  return String(
-    git(['rev-parse', '--short', 'HEAD'], { cwd: workTree }) ?? '',
-  ).trim();
+  return { rows: [...rows.values()].sort(byFile), lines };
+}
+
+/** Whether the base holds a row the committed file lacks. */
+function lacksExport(committed, base) {
+  const held = new Set(committed.rows.map(exportKey));
+  return base.rows.some((r) => !held.has(exportKey(r)));
+}
+
+/** Whether the base holds a file at a higher value than the committed row. */
+function lacksBreach(committed, base) {
+  const held = indexByFile(committed.rows);
+  return base.rows.some((r) => !isWithin(r, held.get(r.file)));
+}
+
+const DEAD_EXPORTS = Object.freeze({
+  shrink: deadExportShrink,
+  restore: deadExportRestore,
+  diff: diffDeadExportRows,
+  isBelow: lacksExport,
+});
+
+/** By `STANDALONE_RATCHETS` key. */
+const PLANNERS = Object.freeze({
+  'dead-exports': DEAD_EXPORTS,
+  'dead-exports-production': DEAD_EXPORTS,
+  cyclomatic: Object.freeze({
+    shrink: cyclomaticShrink,
+    restore: cyclomaticRestore,
+    diff: diffCyclomaticRows,
+    isBelow: lacksBreach,
+  }),
+});
+
+/** The ratchets whose committed rows the handoff moves. */
+export const BANKED_RATCHETS = Object.freeze(
+  STANDALONE_RATCHETS.filter((r) => r.key in PLANNERS),
+);
+
+function plan(relPath, committed, { rows, lines, reason }, idle) {
+  if (reason) return { relPath, reason };
+  if (lines.length === 0) return { relPath, reason: idle };
+  return { relPath, envelope: { ...committed, rows }, lines };
 }
 
 /**
- * @param {(cwd: string, ...args: string[]) => string} gitSync
- * @returns {(args: string[], opts?: { cwd?: string }) => string}
+ * @param {{ key: string, baseline: string }} ratchet
+ * @param {{ committed: { rows: object[] }, base: { rows: object[] }, report: object }} input
+ *   `report` is the check's `--json` envelope over the branch's tree.
+ * @returns {BaselinePlan}
  */
-function bindGit(gitSync, workTree) {
-  return (args, opts = {}) => gitSync(opts.cwd ?? workTree, ...args);
+export function planRatchetShrink({ key, baseline }, input) {
+  const shrunk = PLANNERS[key].shrink(input);
+  return plan(baseline, input.committed, shrunk, 'no-shrink');
 }
 
 /**
- * @param {{
- *   cwd: string,
- *   worktreePath?: string|null,
- *   storyId: number|string,
- *   storyBranch?: string,
- *   config?: object,
- *   logger?: object,
- *   gitSync?: (cwd: string, ...args: string[]) => string,
- *   runKnip?: typeof defaultRunKnip,
- *   scanCyclomatic?: typeof defaultScanCyclomatic,
- *   resolveScanScope?: typeof defaultResolveScanScope,
- *   writeFile?: typeof fs.writeFileSync,
- * }} opts
- * @returns {{ ran: boolean, committed: boolean, sha?: string, baselines?: string[], skipped?: Record<string, string>, reason?: string }}
+ * The base branch's rows the tree produces again and the committed file lacks,
+ * at the measured value up to the base's.
+ *
+ * @param {Parameters<typeof planRatchetShrink>[0]} ratchet
+ * @param {Parameters<typeof planRatchetShrink>[1]} input
+ * @returns {BaselinePlan}
  */
-export function runRatchetShrinkWriteback({
-  cwd,
-  worktreePath,
-  storyId,
-  storyBranch,
-  config,
-  logger = DefaultLogger,
-  gitSync = defaultGitSync,
-  runKnip = defaultRunKnip,
-  scanCyclomatic = defaultScanCyclomatic,
-  resolveScanScope = defaultResolveScanScope,
-  writeFile = fs.writeFileSync,
-} = {}) {
-  if (!cwd || !storyBranch) return skip(logger, 'missing-context');
-  const workTree = worktreePath || cwd;
-  const git = bindGit(gitSync, workTree);
-  const relPaths = [
-    resolveDeadExportsMode(false).baseline,
-    resolveDeadExportsMode(true).baseline,
-    DEFAULT_CYCLOMATIC_BASELINE,
-  ].map(toPosix);
-  try {
-    if (currentBranch(workTree, git) !== storyBranch) {
-      return skip(logger, 'wrong-branch');
-    }
-    const dirty = listDirtyPaths(workTree, git);
-    if (relPaths.some((p) => dirty.includes(p))) {
-      return skip(logger, 'dirty-tree');
-    }
-  } catch (err) {
-    return skip(logger, `git-failed: ${err?.message ?? err}`);
-  }
+export function planRatchetRestore({ key, baseline }, input) {
+  const restored = PLANNERS[key].restore(input);
+  return plan(baseline, input.committed, restored, 'nothing-back');
+}
 
-  const plans = [
-    safePlan(relPaths[0], () =>
-      planDeadExportShrink({ workTree, production: false, runKnip }),
-    ),
-    safePlan(relPaths[1], () =>
-      planDeadExportShrink({ workTree, production: true, runKnip }),
-    ),
-    safePlan(relPaths[2], () =>
-      planCyclomaticShrink({
-        workTree,
-        config,
-        scanCyclomatic,
-        resolveScanScope,
-      }),
-    ),
-  ];
-  const shrinks = plans.filter((p) => p.envelope);
-  const skipped = Object.fromEntries(
-    plans.filter((p) => p.reason).map((p) => [p.relPath, p.reason]),
-  );
-  if (shrinks.length === 0) {
-    const detail = Object.entries(skipped)
-      .map(([p, r]) => `${path.basename(p)}=${r}`)
-      .join(', ');
-    return { ...skip(logger, `no-shrink: ${detail}`), skipped };
-  }
-  try {
-    const sha = commitShrinks({
-      workTree,
-      git,
-      shrinks,
-      storyId,
-      writeFile,
-    });
-    const baselines = shrinks.map((s) => s.relPath);
-    logger.warn?.(
-      `${TAG} dropped burnt-down rows from ${baselines.join(', ')} on story #${storyId}; committed as ${sha}.`,
-    );
-    return { ran: true, committed: true, sha, baselines, skipped };
-  } catch (err) {
-    return { ...skip(logger, `git-failed: ${err?.message ?? err}`), skipped };
-  }
+/** The report, judged against `rows` instead of the baseline it was run with. */
+export function rescoreReport({ key }, report, rows) {
+  const diff = PLANNERS[key].diff(rows, report.currentRows);
+  return { ...report, baselineRows: rows, ...diff };
+}
+
+/** Whether an earlier round may have lowered the committed rows under the base's. */
+export function isBelowBase({ key }, committed, base) {
+  return PLANNERS[key].isBelow(committed, base);
 }

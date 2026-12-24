@@ -77,7 +77,7 @@ function formatRunScopedConflict({ storyId, conflicts }) {
     `[single-story-close] Refusing to close Story #${storyId}: run-scoped config changed mid-run. ` +
     `${rows.join('; ')}. ` +
     'The Story branch was seeded from the pinned value, so closing against the current one would ' +
-    'base-sync it onto a base it was never seeded from. No base-sync, format-autofix or gate run was ' +
+    'base-sync it onto a base it was never seeded from. No base-sync or gate run was ' +
     'performed. A concurrent session most likely edited `.agentrc.json` / `.agentrc.local.json` during ' +
     'the implementation window: restore the pinned value and re-run close, or re-init the Story against ' +
     'the new value deliberately.'

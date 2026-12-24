@@ -2,7 +2,7 @@
  * The Story-scope review runs concurrently with the close-validation gates.
  *
  * Two layers:
- *   - `review-overlap.js` + `runCloseValidationPhase` directly, through their
+ *   - `review-overlap.js` directly, through its
  *     injected seams (no module mocking, so a bare `node --test` runs them).
  *   - `runSingleStoryClose` end to end, with its git / validation / worktree
  *     collaborators module-mocked. Module mocking needs
@@ -19,13 +19,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { storyReviewDepositPath } from '../.agents/scripts/lib/config/temp-paths.js';
 import { writeReviewDeposit } from '../.agents/scripts/lib/orchestration/review-deposit.js';
-import { runCloseValidationPhase } from '../.agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js';
 import {
   discardHeldReview,
   reviewAfterPrOpen,
   startHeldReview,
 } from '../.agents/scripts/lib/orchestration/single-story-close/review-overlap.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import './helpers/local-session-env.js';
 import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path
@@ -774,35 +774,6 @@ describe('close deposits the reviews it computes (Story #5973)', () => {
     assert.deepEqual(warnings, [
       'REVIEW ⚠️ Could not deposit the Story-scope review: disk full',
     ]);
-  });
-});
-
-describe('runCloseValidationPhase onPreGateStepsDone', () => {
-  it('fires after the pre-gate self-heal steps and before the gates run', async () => {
-    const order = [];
-    await runCloseValidationPhase({
-      cwd: '/repo',
-      worktreePath: null,
-      config: {},
-      baseBranch: 'main',
-      storyBranch: 'story-5473',
-      storyId: 5473,
-      progress: () => {},
-      runPreGateSteps: async () => order.push('pre-gate'),
-      onPreGateStepsDone: () => order.push('hook'),
-      buildDefaultGates: () => [{ name: 'lint' }],
-      runCloseValidation: async () => {
-        order.push('gates');
-        return { ok: true, failed: [] };
-      },
-      createGateLogSink: () => ({
-        log: () => {},
-        flush: async () => {},
-        digest: () => '',
-        replay: () => {},
-      }),
-    });
-    assert.deepEqual(order, ['pre-gate', 'hook', 'gates']);
   });
 });
 
