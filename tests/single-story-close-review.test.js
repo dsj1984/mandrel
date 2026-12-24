@@ -123,7 +123,7 @@ function fakeConfig() {
   return {
     agentSettings: { baseBranch: 'main', commands: {} },
     project: { baseBranch: 'main' },
-    delivery: { codeReview: { providers: [{ name: 'native' }] } },
+    delivery: {},
     orchestration: {
       worktreeIsolation: {
         enabled: true,

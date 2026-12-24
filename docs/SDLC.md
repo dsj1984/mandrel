@@ -541,8 +541,8 @@ the maker's reasoning context:
   surviving 🔴 Critical finding (`--override-review-block <reason>` is the
   audited escape).
 
-The provider chain (default: `native` size and complexity notes, medium at most, then an optional
-`claude --print` bug review whose effort follows review depth) is owned by
+The provider chain (default: one optional model bug review, through the
+delivery host's own CLI first) is owned by
 [`README.md` § Code review providers](../.agents/README.md#code-review-providers-pluggable-chain);
 the rubric is the reviewer prompt (`PROMPT_HEAD`) in
 [`review-providers/code-review.js`](../.agents/scripts/lib/orchestration/review-providers/code-review.js).

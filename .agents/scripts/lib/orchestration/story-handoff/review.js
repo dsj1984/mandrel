@@ -34,7 +34,7 @@ function haltedReview(ctx, deposit, depositPath) {
       evidence,
     );
   }
-  return criticalStop(ctx, deposit, evidence);
+  return criticalStop(ctx, evidence);
 }
 
 function probe(ctx) {

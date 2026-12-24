@@ -83,7 +83,7 @@ test('renderFindings: empty findings list renders the "no findings" branch', () 
     baseRef: 'epic/2815',
     headRef: 'story-2825',
     findings: [],
-    provider: 'native',
+    provider: 'llm-review',
   });
   assert.match(out, /## 🔬 Code Review — Story #2825/);
   assert.match(out, /\*\*Findings\*\*: 0/);
@@ -135,14 +135,14 @@ test('renderFindings: deterministic snapshot for a fixed Finding[]', () => {
     baseRef: 'main',
     headRef: 'story-2815',
     findings,
-    provider: 'native',
+    provider: 'llm-review',
   });
 
   const expected = [
     '## 🔬 Code Review — Story #2815',
     '',
     '**Comparison**: `main` … `story-2815`',
-    '**Provider**: `native`',
+    '**Provider**: `llm-review`',
     '**Findings**: 4',
     '',
     '### 📦 Severity Tier Counts',
@@ -199,7 +199,7 @@ test('renderFindings: same input twice produces byte-identical output', () => {
       { severity: 'high', title: 't', body: 'b' },
       { severity: 'high', title: 'u', body: 'b' },
     ],
-    provider: 'native',
+    provider: 'llm-review',
   };
   assert.equal(renderFindings(input), renderFindings(input));
 });
@@ -253,7 +253,7 @@ test('renderFindings: states the critical-verification tally only when a verifie
     baseRef: 'main',
     headRef: 'h',
     findings: [],
-    provider: 'native',
+    provider: 'llm-review',
   };
   const ran = renderFindings({
     ...base,
@@ -452,7 +452,7 @@ test('renderFindings: a degraded gate suppresses the unqualified "No findings" c
     baseRef: 'main',
     headRef: 'story-4839',
     findings: [],
-    provider: 'native',
+    provider: 'llm-review',
     degradations,
   });
 
@@ -480,7 +480,7 @@ test('renderFindings: a healthy review body is byte-identical with an absent or 
     baseRef: 'main',
     headRef: 'story-4839',
     findings: [],
-    provider: 'native',
+    provider: 'llm-review',
   };
 
   const withoutField = renderFindings(base);

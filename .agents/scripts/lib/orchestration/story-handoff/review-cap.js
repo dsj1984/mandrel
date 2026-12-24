@@ -1,68 +1,32 @@
 /**
  * The review-cap rule. A CRITICAL round is a recorded run holding a surviving
- * CRITICAL its installed checker cannot verify: a checker-backed family with
- * every location in a file the checker reads is the worker's to fix and
- * never spends the operator's cap. With no checker installed every class
- * counts. Three triggers block, from `cap = getReviewCap(config)`: one
- * CRITICAL surviving `cap` runs, `2 × cap` stalled rounds (an earlier open
- * CRITICAL still evidenced), or `4 × cap` CRITICAL rounds of any kind.
+ * CRITICAL no operator overrode. Three triggers block, from
+ * `cap = getReviewCap(config)`: one CRITICAL surviving `cap` runs, `2 × cap`
+ * stalled rounds (an earlier open CRITICAL still evidenced), or `4 × cap`
+ * CRITICAL rounds of any kind.
  */
 
-import { COMMENT_CITATIONS_CHECKER } from '../../config/comment-citation-install.js';
 import { getReviewCap } from '../../config/review-rounds.js';
 import { earlierCriticals } from '../review-history.js';
-import { inCitationScope } from '../review-owned-rules.js';
-import {
-  canonicalClass,
-  checkerBackedFamilies,
-  isRegisteredFamily,
-} from '../review-providers/finding-families.js';
 import { measureSurvival } from '../review-survival.js';
 import { blocked, fixRequired } from './shared.js';
-
-const CHECKER_COMMAND = 'node .agents/scripts/check-comment-citations.js';
 
 /** Raised `critical` and survived grounding and verification. */
 const surviving = (f) =>
   f?.severity === 'critical' && !f.unverified && !f.ungrounded;
 
-/** A checker-backed family, every location in a file the checker reads. */
-function verifiable(families, f) {
-  return families.has(canonicalClass(f?.class)) && inCitationScope(f);
-}
-
-const backedBy = (families) => (f) => verifiable(families, f);
-
-/** The checker ran at that head (pass or fail); an error verifies nothing. */
-const checkerRan = (record) => {
-  const status = record?.checkerRuns?.[COMMENT_CITATIONS_CHECKER];
-  return status === 'pass' || status === 'fail';
+/** A run's surviving CRITICALs that no operator overrode. */
+const countedIn = (history) => {
+  const cleared = new Set(history.overridden);
+  const counts = (f) => surviving(f) && !cleared.has(f.id);
+  return (run) =>
+    Array.isArray(run?.findings) ? run.findings.filter(counts) : [];
 };
-
-const verifiedBy = (record, families) =>
-  checkerRan(record) ? families : new Set();
-
-/** A run's surviving, non-overridden CRITICALs its checker does not own. */
-const countedIn = (families, cleared) => (run) => {
-  const backed = backedBy(verifiedBy(run, families));
-  const counts = (f) => surviving(f) && !cleared.has(f.id) && !backed(f);
-  return Array.isArray(run?.findings) ? run.findings.filter(counts) : [];
-};
-
-/** Runs holding a surviving, non-overridden CRITICAL its checker does not own. */
-function criticalRounds(history, families) {
-  const counted = countedIn(families, new Set(history.overridden));
-  return history.runs.filter((run) => counted(run).length > 0).length;
-}
 
 /** The open CRITICAL that has survived the most counted runs, and the stalled runs. */
-function persistence(history, families) {
+function persistence(history, counted) {
   const open = earlierCriticals(history).filter((e) => e.status === 'open');
-  const top = measureSurvival(
-    history,
-    countedIn(families, new Set(history.overridden)),
-    new Set(open.map((e) => e.id)),
-  );
+  const top = measureSurvival(history, counted, new Set(open.map((e) => e.id)));
   const finding = open.find((e) => e.id === top.id)?.finding;
   return {
     count: Math.max(1, top.count),
@@ -86,25 +50,13 @@ const CAP_HEADLINES = {
     `held review still CRITICAL after ${rr.round} rounds (hard stop ${rr.hardStop} = 4 × delivery.codeReview.maxRounds) — open CRITICALs:`,
 };
 
-/** One line per open CRITICAL, a registered family listed once. */
-function openCriticalLines(history) {
-  const seen = new Set();
-  const lines = [];
-  for (const e of earlierCriticals(history)) {
-    if (e.status !== 'open') continue;
-    const cls = canonicalClass(e.finding.class);
-    const key = isRegisteredFamily(cls) ? cls : e.id;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    lines.push(`- ${e.finding.title ?? e.id}`);
-  }
-  return lines;
-}
-
-const openList = (history) => {
-  const lines = openCriticalLines(history);
+/** One line per open CRITICAL. */
+function openList(history) {
+  const lines = earlierCriticals(history)
+    .filter((e) => e.status === 'open')
+    .map((e) => `- ${e.finding.title ?? e.id}`);
   return lines.length > 0 ? lines : ['- (none recorded in the review history)'];
-};
+}
 
 /**
  * Where the Story's shared review history stands against the cap — the one
@@ -114,10 +66,11 @@ const openList = (history) => {
  * @returns {{ rr: object, headline: string|undefined }}
  */
 export function measureReviewCap(history, config) {
-  const families = checkerBackedFamilies(config);
-  const round = Math.max(1, criticalRounds(history, families));
+  const counted = countedIn(history);
+  const rounds = history.runs.filter((run) => counted(run).length > 0).length;
+  const round = Math.max(1, rounds);
   const cap = getReviewCap(config);
-  const top = persistence(history, families);
+  const top = persistence(history, counted);
   const rr = {
     round,
     cap,
@@ -130,38 +83,15 @@ export function measureReviewCap(history, config) {
 }
 
 /**
- * The checker ran at the reviewed head and every surviving CRITICAL is one
- * it verifies; a checker that errored there verifies nothing.
- */
-function onlyCheckerBacked(deposit, families) {
-  const criticals = (deposit?.findings ?? []).filter(surviving);
-  const backed = backedBy(verifiedBy(deposit, families));
-  return criticals.length > 0 && criticals.every(backed);
-}
-
-/**
  * The CRITICAL halt: `fix-required` listing the open CRITICALs, `blocked`
- * (`review-cap`) once a cap trigger fires — unless every surviving CRITICAL
- * is checker-backed, which never blocks.
+ * (`review-cap`) once a cap trigger fires.
  *
  * @param {{ evidencePath: string|null }} evidence
  */
-export function criticalStop(ctx, deposit, evidence) {
+export function criticalStop(ctx, evidence) {
   const history = ctx.readReviewHistory(ctx.storyId, { config: ctx.config });
-  const families = checkerBackedFamilies(ctx.config);
   const { rr, headline } = measureReviewCap(history, ctx.config);
   ctx.reviewRound = rr;
-  const fix = { ...evidence, cause: 'review-critical' };
-  if (onlyCheckerBacked(deposit, families)) {
-    return fixRequired(
-      'review',
-      [
-        `held review found only checker-backed CRITICALs — run \`${CHECKER_COMMAND}\`, fix, commit, re-run the handoff (they never count toward delivery.codeReview.maxRounds):`,
-        ...openList(history),
-      ].join('\n'),
-      fix,
-    );
-  }
   if (headline) {
     return blocked(
       'review',
@@ -176,6 +106,6 @@ export function criticalStop(ctx, deposit, evidence) {
       'held review found a CRITICAL — fix, commit, re-run the handoff. Open CRITICALs:',
       ...openList(history),
     ].join('\n'),
-    fix,
+    { ...evidence, cause: 'review-critical' },
   );
 }

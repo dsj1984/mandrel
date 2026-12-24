@@ -77,22 +77,3 @@ export function calculateReportForFile(filePath) {
     throw err;
   }
 }
-
-/**
- * Size-driven module drops only reach `warning`; `critical` is a real hotspot.
- *
- * @param {ReturnType<typeof calculateReport>} report
- * @returns {'critical' | 'warning' | 'healthy' | 'parse-error'}
- */
-export function classifyReport(report) {
-  if (!report || report.parseError) return 'parse-error';
-  const { moduleScore, worstMethod, methods } = report;
-
-  if (worstMethod !== null && worstMethod < 20) return 'critical';
-  if (methods.length === 0 && moduleScore < 40) return 'critical';
-
-  if (worstMethod !== null && worstMethod < 50) return 'warning';
-  if (moduleScore < 65) return 'warning';
-
-  return 'healthy';
-}

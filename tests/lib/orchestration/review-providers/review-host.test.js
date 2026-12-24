@@ -25,7 +25,7 @@ test('resolveReviewHost: an llm-review entry resolves through its delegate', () 
     ['code-review', 'claude'],
   ]) {
     const reviewProvider = chainOf(
-      { name: 'native', provider: {} },
+      { name: 'other', provider: {} },
       { name: 'llm-review', provider: { delegate } },
     );
     assert.equal(resolveReviewHost({ reviewProvider, env: NO_ENV }), host);
@@ -55,16 +55,16 @@ test('resolveReviewHost: the chain wins over the delivery host, which wins over 
     resolveReviewHost({ reviewProvider: codexChain, env: { CLAUDECODE: '1' } }),
     'codex',
   );
-  const nativeOnly = chainOf({ name: 'native' });
+  const noReviewer = chainOf();
   assert.equal(
     resolveReviewHost({
-      reviewProvider: nativeOnly,
+      reviewProvider: noReviewer,
       env: { MANDREL_HOST: 'codex' },
     }),
     'codex',
   );
   assert.equal(
-    resolveReviewHost({ reviewProvider: nativeOnly, env: NO_ENV }),
+    resolveReviewHost({ reviewProvider: noReviewer, env: NO_ENV }),
     'claude',
   );
 });

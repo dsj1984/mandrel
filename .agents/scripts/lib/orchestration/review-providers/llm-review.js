@@ -12,13 +12,13 @@
  */
 
 import { probeOrderFor } from '../../config/review-provider-clis.js';
+import { probeClaudeCli } from './claude-cli.js';
 import { createCodeReviewProviderForRegistry } from './code-review.js';
 import {
   CODEX_REMEDIATIONS,
   createCodexProvider,
   defaultProbeCodexCommand,
 } from './codex.js';
-import { probeClaudeCli } from './security-review.js';
 
 const DELEGATE_BY_CLI = Object.freeze({
   claude: { name: 'code-review', cli: 'claude', runs: 'claude --print' },

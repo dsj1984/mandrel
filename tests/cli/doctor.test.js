@@ -905,18 +905,18 @@ describe('llm-review-provider check', () => {
     assert.match(result.detail, /llm-review via codex/);
   });
 
-  it('passes with the native-only advisory when neither CLI is present', async () => {
+  it('says no review will run, and the fix, when neither CLI is present', async () => {
     const { runner } = pathWith();
     const result = await check().run({ projectRoot: project, runner });
     assert.equal(result.ok, true);
     assert.equal(
       result.detail,
-      'close runs native only — install claude or codex, or pin codeReview.providers',
+      'no review will run on this host: `claude` or `codex` is not on PATH — install `claude` or `codex` and sign in',
     );
   });
 
   it('fails for a pinned non-optional provider whose CLI is missing', async () => {
-    pin([{ name: 'native' }, { name: 'codex' }]);
+    pin([{ name: 'code-review' }, { name: 'codex' }]);
     const { runner } = pathWith('claude');
     const result = await check().run({ projectRoot: project, runner });
     assert.equal(result.ok, false);
@@ -925,11 +925,19 @@ describe('llm-review-provider check', () => {
   });
 
   it('passes for a pinned optional provider whose CLI is missing', async () => {
-    pin([{ name: 'native' }, { name: 'code-review', optional: true }]);
+    pin([{ name: 'code-review', optional: true }]);
     const { runner } = pathWith('codex');
     const result = await check().run({ projectRoot: project, runner });
     assert.equal(result.ok, true);
-    assert.match(result.detail, /pinned .* runs no LLM review/);
+    assert.match(result.detail, /no review will run on this host/);
+    assert.match(result.detail, /install `claude`.*pinned codeReview/);
+  });
+
+  it('names both CLIs when a config not yet upgraded pins only a removed reviewer', async () => {
+    pin([{ name: 'native' }]);
+    const { runner } = pathWith();
+    const result = await check().run({ projectRoot: project, runner });
+    assert.match(result.detail, /no review will run.*`claude` or `codex`/);
   });
 
   it('reads the pin from .agentrc.local.json over .agentrc.json', async () => {

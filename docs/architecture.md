@@ -833,14 +833,14 @@ changing its shape (full per-field reference:
 
 - **`delivery.codeReview.providers`** —
   pluggable review backend for Story close. `providers: []` sequences one or
-  more of `native` / `llm-review` / `code-review` / `codex` /
-  `security-review` (plus optional `ultrareview` manual-prompt entries) with
-  per-entry scopes and label conditions; unset/empty defaults to `native`
-  plus an optional story-scoped `llm-review`, which runs the first available
+  more of `llm-review` / `code-review` / `codex` with
+  per-entry scopes and label conditions; unset/empty defaults to one
+  optional story-scoped `llm-review`, which runs the first available
   of `code-review` (a `claude --print` bug review, `--effort` per depth via
   `codeReview.effortByDepth`, handed the diff and never `acceptance[]`,
   whose every finding is critical and halts close before auto-merge) and
-  `codex` (`codex exec`); a host with neither CLI skips it. Pin
+  `codex` (`codex exec`); a host with neither CLI gets no review, recorded
+  as a missing verdict. Pin
   `code-review` or `codex` to choose the CLI. A diff larger than
   `codeReview.maxChunkChars` is reviewed in file-aligned chunks, three calls
   at a time, each call bounded by `codeReview.invokeTimeoutMs`, and

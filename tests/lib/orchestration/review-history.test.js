@@ -401,3 +401,32 @@ test('markRepeats: a raise at a location swept into an earlier finding of its cl
   assert.ok(!unswept.repeat);
   assert.notEqual(findingId(unswept), findingId(earlier));
 });
+
+test('a history written with the retired checker field still loads, settles and grows without it', (t) => {
+  const { config } = deps(t);
+  const seed = { headSha: 'a', findings: [finding()] };
+  appendReviewRun(9, seed, { config });
+  const [file] = fs
+    .readdirSync(config.project.paths.tempRoot, { recursive: true })
+    .filter((f) => String(f).endsWith('story-review-history-9.json'));
+  const target = path.join(config.project.paths.tempRoot, String(file));
+  const record = JSON.parse(fs.readFileSync(target, 'utf8'));
+  record.runs[0].checkerRuns = { 'comment-citations': 'fail' };
+  fs.writeFileSync(target, JSON.stringify(record));
+
+  const [open] = earlierCriticals(readReviewHistory(9, { config }));
+  assert.equal(open.status, 'open');
+  appendReviewRun(
+    9,
+    {
+      headSha: 'b',
+      findings: [],
+      earlierCriticals: [{ id: open.id, status: 'fixed' }],
+      checkerRuns: { 'comment-citations': 'pass' },
+    },
+    { config },
+  );
+  const history = readReviewHistory(9, { config });
+  assert.equal(earlierCriticals(history)[0].status, 'fixed');
+  assert.equal('checkerRuns' in history.runs[1], false);
+});

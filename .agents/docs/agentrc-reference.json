@@ -219,9 +219,6 @@
     "codeReview": {
       "providers": [
         {
-          "name": "native"
-        },
-        {
           "name": "llm-review",
           "scopes": ["story"],
           "optional": true
