@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * resolve-stories.js — resolve Story ids into the `{ stories, dag, done }`
- * envelope `/mandrel-deliver` sequences from, discovering the graph from live
+ * resolve-stories.js — resolve Story ids into the
+ * `{ stories, dag, done, unmetBlockers }` envelope `/mandrel-deliver` sequences from, discovering the graph from live
  * state: footer `blocked by #N` edges union native `blocked_by` edges (read to
  * exhaustion, failing loud), plus each Story's footprint for the overlap
  * guard. Every blocker, in-set or foreign, is checked live, so one that landed
@@ -14,26 +14,35 @@
  *   node .agents/scripts/resolve-stories.js --ids 101,102 --pretty
  *   node .agents/scripts/resolve-stories.js --ids 101 --no-native   # skip the dependencies API
  *   node .agents/scripts/resolve-stories.js --ids 101 --allow-unlabelled
+ *   node .agents/scripts/resolve-stories.js --ids 101 --ignore-blockers
  *
- * Exit codes: 0 ok, 1 usage/resolution error.
+ * Exit codes: 0 ok, 1 usage/resolution error, 3 the only Story in the set is
+ * waiting on a blocker that is not done (the envelope is still printed).
  */
 
 import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
-import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { Logger, routeAllOutputToStderr } from './lib/Logger.js';
 import { nativeChildReader } from './lib/orchestration/epic-container.js';
 import { expandEpicIds } from './lib/orchestration/epic-expansion.js';
 import {
   buildStoriesEnvelope,
-  isSatisfiedBlocker,
   parseIds,
   readNativeBlockedBy,
   toStoryRecord,
   withTicketCache,
 } from './lib/orchestration/resolve-stories.js';
+import {
+  FETCH_CONCURRENCY,
+  primeFromListing,
+} from './lib/orchestration/ticket-reads.js';
+import {
+  judgeLoneStory,
+  listUnmetBlockers,
+  resolveForeignBlockers,
+} from './lib/orchestration/unmet-blockers.js';
 import { createProvider } from './lib/provider-factory.js';
 import { concurrentMap } from './lib/util/concurrent-map.js';
 import { paginateRest } from './providers/github/request-helpers.js';
@@ -49,17 +58,16 @@ export {
   toStoryRecord,
 };
 
-/** Modest enough for GitHub's secondary rate limits. */
-const FETCH_CONCURRENCY = 5;
-
 const HELP = `\
 Usage:
-  resolve-stories.js --ids <n,n,...> [--pretty] [--no-native]
+  resolve-stories.js --ids <n,n,...> [--pretty] [--no-native] [--ignore-blockers]
 
-Resolve Story ids into the { stories, dag, done, sessionTitle } envelope /mandrel-deliver sequences
-from. Dependencies are discovered from live state: body edges union native
-blocked_by edges, with every blocker (in-set or foreign) resolved against its
-real issue state.
+Resolve Story ids into the { stories, dag, done, unmetBlockers, sessionTitle }
+envelope /mandrel-deliver sequences from. Dependencies are discovered from live
+state: body edges union native blocked_by edges, with every blocker (in-set or
+foreign) resolved against its real issue state. unmetBlockers[] lists each
+blocker outside the set that is not done:
+{ id, state: "open" | "unreadable", blocks: [<story id>] }.
 
 Options:
   --ids <csv>    Comma-separated Story issue numbers. Required. A token may be
@@ -74,7 +82,17 @@ Options:
                  Story is refused: the audit sweep files Stories without one on
                  purpose, and delivering one means dispatching a worker at
                  unenriched audit prose. Route it through /mandrel-plan first.
+  --ignore-blockers
+                 Exit 0 with a warning when the only Story in the set has a
+                 blocker that is not done, instead of exit 3.
   --help         Show this help.
+
+Exit codes:
+  0  resolved
+  1  usage or resolution error
+  3  the set holds one Story, and a blocker of it is not done. The envelope is
+     still printed; stderr names each blocker and the two ways on. A larger
+     set exits 0: deliver-run.js reports that case as wedged.
 `;
 
 /**
@@ -88,42 +106,50 @@ export function resolveStoriesProvider({
   return { provider: createProviderFn(config), config };
 }
 
-/**
- * Container Epics expand to their open child Stories first; fails on the
- * first id that is not a deliverable Story.
- *
- * @param {{ allowUnlabelled?: boolean }} [options]
- */
-export async function fetchStories(provider, ids, { allowUnlabelled } = {}) {
-  const { ids: resolvedIds, expansions } = await expandEpicIds({
-    ids,
-    getTicket: (id) => provider.getTicket(id),
-    readNativeChildIds: nativeChildReader(provider),
-    warn: (m) => Logger.warn(m),
-  });
-
+/** @param {Array<{ epicId: number, childIds: number[] }>} expansions */
+function announceEpics(expansions) {
   for (const { epicId, childIds } of expansions) {
     Logger.info(
       `[resolve-stories] Epic #${epicId} → ${childIds.length} open Story(ies): ` +
         childIds.map((c) => `#${c}`).join(', '),
     );
   }
+}
 
-  return concurrentMap(
-    resolvedIds,
-    async (id) => {
-      const issue = await provider.getTicket(id);
-      if (!issue) {
-        throw new Error(`[resolve-stories] Issue #${id} was not found.`);
-      }
-      return toStoryRecord(issue, id, { allowUnlabelled });
-    },
-    { concurrency: FETCH_CONCURRENCY },
+/**
+ * Container Epics expand to their open child Stories first; fails on the
+ * first id that is not a deliverable Story.
+ *
+ * @param {{ allowUnlabelled?: boolean,
+ *   onExpanded?: (expansions: object[], ids: number[]) => void }} [options]
+ *   `onExpanded` sees each Epic's children and the resulting ids, and may throw.
+ */
+export async function fetchStories(
+  provider,
+  ids,
+  { allowUnlabelled, onExpanded = announceEpics } = {},
+) {
+  const {
+    ids: resolvedIds,
+    tickets,
+    expansions,
+  } = await expandEpicIds({
+    ids,
+    getTicket: (id) => provider.getTicket(id),
+    readNativeChildIds: nativeChildReader(provider),
+    warn: (m) => Logger.warn(m),
+  });
+
+  onExpanded(expansions, resolvedIds);
+
+  return resolvedIds.map((id, i) =>
+    toStoryRecord(tickets[i], id, { allowUnlabelled }),
   );
 }
 
 /**
- * `paginate` must walk every page; stopping at one silently drops gates.
+ * `paginate` must walk every page; stopping at one silently drops gates. A
+ * Story whose blocker total is a known 0 has no edge to read.
  *
  * @returns {Promise<Map<number, number[]>>}
  */
@@ -136,7 +162,7 @@ export async function readNativeEdges({
   warn = (m) => Logger.warn(m),
 }) {
   const entries = await concurrentMap(
-    stories,
+    stories.filter((story) => story.blockedByTotal !== 0),
     async (story) => [
       story.id,
       await readNativeBlockedBy({
@@ -154,48 +180,16 @@ export async function readNativeEdges({
 }
 
 /**
- * A landed foreign blocker must enter `done[]` or its dependent waits forever;
- * an unreadable one stays out (unknown means still gating).
+ * Foreign blockers read off a provisional graph that warns once about what
+ * the final envelope will drop silently.
  */
-export async function resolveForeignDone({ provider, dag, inSetIds }) {
-  const foreign = [
-    ...new Set(
-      dag.flatMap((node) => node.dependsOn).filter((dep) => !inSetIds.has(dep)),
-    ),
-  ];
-  if (foreign.length === 0) return [];
-  const resolved = await concurrentMap(
-    foreign,
-    async (id) => {
-      try {
-        const issue = await provider.getTicket(id);
-        return isSatisfiedBlocker(issue) ? id : null;
-      } catch (err) {
-        // Read as "still gating", a used-up rate limit would wedge the run.
-        rethrowPrimaryLimit(err);
-        Logger.warn(
-          `[resolve-stories] Could not read foreign blocker #${id} (${err?.message ?? err}) — ` +
-            `treating it as still gating.`,
-        );
-        return null;
-      }
-    },
-    { concurrency: FETCH_CONCURRENCY },
-  );
-  return resolved.filter((id) => id !== null);
-}
-
-/**
- * Foreign blockers already landed, read off a provisional graph that warns
- * once about what the final envelope will drop silently.
- */
-async function foreignDoneFor({ provider, stories, nativeEdges }) {
+async function foreignBlockersFor({ provider, stories, nativeEdges }) {
   const provisional = buildStoriesEnvelope({
     stories,
     nativeEdges,
     warn: (m) => Logger.warn(m),
   });
-  return resolveForeignDone({
+  return resolveForeignBlockers({
     provider,
     dag: provisional.dag,
     inSetIds: new Set(stories.map((s) => s.id)),
@@ -204,15 +198,19 @@ async function foreignDoneFor({ provider, stories, nativeEdges }) {
 
 /**
  * @param {{ ids: string, native?: boolean, pretty?: boolean,
- *   allowUnlabelled?: boolean }} args
- * @param {{ provider: object, config: object, stdout?: { write(s: string): void } }} deps
+ *   allowUnlabelled?: boolean, ignoreBlockers?: boolean }} args
+ * @param {{ provider: object, config: object,
+ *   stdout?: { write(s: string): void }, stderr?: { write(s: string): void } }} deps
+ * @returns {Promise<number>} Exit code.
  */
 export async function runResolveStories(
-  { ids: rawIds, native = true, pretty = false, allowUnlabelled = false },
-  { provider, config, stdout = process.stdout },
+  args,
+  { provider, config, stdout = process.stdout, stderr = process.stderr },
 ) {
-  const ids = parseIds(rawIds);
+  const { native = true, pretty = false, allowUnlabelled } = args;
+  const ids = parseIds(args.ids);
   provider = withTicketCache(provider);
+  await primeFromListing(provider, ids);
   const owner = config.github?.owner;
   const repo = config.github?.repo;
 
@@ -221,21 +219,24 @@ export async function runResolveStories(
     ? await readNativeEdges({ provider, stories, owner, repo })
     : new Map();
 
+  const foreign = await foreignBlockersFor({ provider, stories, nativeEdges });
   const envelope = buildStoriesEnvelope({
     stories,
     nativeEdges,
-    foreignDone: await foreignDoneFor({ provider, stories, nativeEdges }),
+    foreignDone: foreign.done,
     warn: () => {},
   });
+  envelope.unmetBlockers = listUnmetBlockers(envelope, foreign.unreadable);
   envelope.sessionTitle = await openingTitle(ids, config, provider.ticketTitle);
 
   stdout.write(`${JSON.stringify(envelope, null, pretty ? 2 : 0)}\n`);
-  return 0;
+  return judgeLoneStory(envelope, { ...args, ids }, stderr);
 }
 
 /**
  * @param {Record<string, unknown>} values
- * @returns {{ ids: string, native: boolean, pretty: boolean, allowUnlabelled: boolean }}
+ * @returns {{ ids: string, native: boolean, pretty: boolean,
+ *   allowUnlabelled: boolean, ignoreBlockers: boolean }}
  */
 function toRunOptions(values) {
   return {
@@ -243,6 +244,7 @@ function toRunOptions(values) {
     native: values.native,
     pretty: values.pretty,
     allowUnlabelled: values['allow-unlabelled'],
+    ignoreBlockers: values['ignore-blockers'],
   };
 }
 
@@ -253,17 +255,13 @@ async function main() {
       pretty: { type: 'boolean', default: false },
       native: { type: 'boolean', default: true },
       'allow-unlabelled': { type: 'boolean', default: false },
-      help: { type: 'boolean', default: false },
+      'ignore-blockers': { type: 'boolean', default: false },
     },
     // Required for `--no-native` to parse.
     allowNegative: true,
     allowPositionals: false,
   });
 
-  if (values.help) {
-    process.stdout.write(HELP);
-    return 0;
-  }
   if (!values.ids) {
     process.stderr.write(HELP);
     throw new Error('[resolve-stories] --ids <n,n,...> is required');

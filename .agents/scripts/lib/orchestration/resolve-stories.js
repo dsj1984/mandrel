@@ -15,19 +15,10 @@ import {
 } from '../story-body/story-body.js';
 import { expandIdList } from '../util/parse-id-list.js';
 import { resolveStoryDispatchMode } from './complexity-gate.js';
-
-const DONE_LABEL = 'agent::done';
+import { normalizeLabels } from './epic-container.js';
 
 /** Any `agent::*` label proves the Story has been through planning. */
 const AGENT_LABEL_PREFIX = 'agent::';
-
-function normalizeIssueLabels(issue) {
-  const raw = issue?.labels;
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((l) => (typeof l === 'string' ? l : l?.name))
-    .filter((n) => typeof n === 'string' && n.length > 0);
-}
 
 /**
  * Map one fetched issue into a Story record, or throw naming the id and the
@@ -35,7 +26,8 @@ function normalizeIssueLabels(issue) {
  *
  * @param {{ allowUnlabelled?: boolean }} [options] `allowUnlabelled` waives the
  *   `agent::*` guard (deliberate escape hatch).
- * @returns {{ id, title, body, url, labels, state, assignees }}
+ * @returns {{ id, title, body, url, labels, state, stateReason, assignees,
+ *   blockedByTotal }}
  */
 export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
   const id = Number(issue?.number ?? issue?.id ?? requestedId);
@@ -44,7 +36,7 @@ export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
       `[resolve-stories] #${requestedId ?? '?'} did not resolve to an issue number.`,
     );
   }
-  const labels = normalizeIssueLabels(issue);
+  const labels = normalizeLabels(issue?.labels);
   if (!labels.includes(TYPE_LABELS.STORY)) {
     throw new Error(
       `[resolve-stories] Issue #${id} is not a Story (labels: ${labels.join(', ') || 'none'}). ` +
@@ -69,12 +61,19 @@ export function toStoryRecord(issue, requestedId, { allowUnlabelled } = {}) {
     labels,
     state: String(issue?.state ?? 'open').toLowerCase(),
     stateReason: issue?.stateReason ?? issue?.state_reason ?? null,
-    // The sole assignee is the Story lease holder; the live probe reads it to
-    // withhold a Story another operator holds.
-    assignees: Array.isArray(issue?.assignees)
-      ? issue.assignees.filter((a) => typeof a === 'string' && a.length > 0)
-      : [],
+    assignees: assigneeLogins(issue),
+    // Unknown keeps the native edge read; only a known 0 skips it.
+    blockedByTotal: issue?.blockedByTotal,
   };
+}
+
+/**
+ * The sole assignee is the Story lease holder; the live probe reads it to
+ * withhold a Story another operator holds.
+ */
+function assigneeLogins(issue) {
+  if (!Array.isArray(issue?.assignees)) return [];
+  return issue.assignees.filter((a) => typeof a === 'string' && a.length > 0);
 }
 
 /**
@@ -103,9 +102,10 @@ function assertDispatchable(id, labels, allowUnlabelled) {
  * @param {{ state?: string, labels?: string[] }} issue
  */
 export function isSatisfiedBlocker(issue) {
-  const state = String(issue?.state ?? '').toLowerCase();
-  if (state === 'closed') return true;
-  return normalizeIssueLabels(issue).includes(DONE_LABEL);
+  return (
+    String(issue?.state).toLowerCase() === 'closed' ||
+    normalizeLabels(issue?.labels).includes(AGENT_LABELS.DONE)
+  );
 }
 
 /**
@@ -288,8 +288,9 @@ export function buildStoriesEnvelope({
 }
 
 /**
- * The provider with each ticket read once per resolve, plus `ticketTitle`,
- * which answers from those reads and throws for a ticket never read.
+ * The provider with each ticket read once per resolve, plus `primeTickets`,
+ * which answers later reads from a listing, and `ticketTitle`, which answers
+ * from those reads and throws for a ticket never read.
  */
 export function withTicketCache(provider) {
   const tickets = new Map();
@@ -297,6 +298,13 @@ export function withTicketCache(provider) {
   cached.getTicket = (id) => {
     if (!tickets.has(id)) tickets.set(id, provider.getTicket(id));
     return tickets.get(id);
+  };
+  cached.primeTickets = (listed) => {
+    for (const ticket of listed) {
+      if (!tickets.has(ticket.id)) {
+        tickets.set(ticket.id, Promise.resolve(ticket));
+      }
+    }
   };
   cached.ticketTitle = (id) => readTitle(tickets.get(Number(id)));
   return cached;

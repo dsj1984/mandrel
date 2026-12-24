@@ -3825,6 +3825,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/ticket-reads.js",
+      "lines": 100,
+      "branches": 86.67,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js",
       "lines": 98.93,
       "branches": 91.18,
@@ -3870,6 +3876,12 @@
       "path": ".agents/scripts/lib/orchestration/ticketing/transition.js",
       "lines": 100,
       "branches": 96.4,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/unmet-blockers.js",
+      "lines": 100,
+      "branches": 92.31,
       "functions": 100
     },
     {

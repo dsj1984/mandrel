@@ -33,7 +33,7 @@ you read:
 | Invocation | Shape | Behavior |
 | --- | --- | --- |
 | `/mandrel-deliver` | bare | List the open `agent::ready` Stories and ask which to deliver. Deliver nothing until answered. |
-| `/mandrel-deliver 4712` | ids | One Story via `helpers/deliver-story.md`, **inline in this session** — no `story-worker` spawn. A resume of a Story that blocked before dispatches one worker instead (step 3). |
+| `/mandrel-deliver 4712` | ids | One Story via `helpers/deliver-story.md`, **inline in this session** — no `story-worker` spawn, a resume of a blocked Story included. |
 | `/mandrel-deliver 4712 4713 …` | ids | Resolve the set, then beat `deliver-run.js` — it sequences by the discovered graph and hands back the spawns and closes. |
 | `/mandrel-deliver 4712 - 4716` | ids | A **range** — every id in the inclusive span. |
 | `/mandrel-deliver 4700` (a `type::epic`) | ids | The Epic's **open** child Stories. Mixes with Story ids. |
@@ -74,7 +74,10 @@ attended run.
    its open child Stories first — **announce it**. It hard-errors (exit 1) on an id that is
    neither a Story nor an Epic, on an Epic with no open children, or on edges
    it cannot read — a missing gate would co-dispatch against an unlanded
-   blocker. Then apply the envelope's `sessionTitle`, a resume included
+   blocker. **Exit 3** means the only Story in the set waits on a blocker that
+   is not done: stop, relay the blockers stderr names and ask which of its two
+   commands to run — add the blockers to the run, or `--ignore-blockers`. An
+   unattended run stops there and reports. Then apply the envelope's `sessionTitle`, a resume included
    ([runbook](../docs/runbooks/session-titles.md#applying-a-title): load the deferred rename tool before renaming).
 
 2. **Announce (N>1).** Present the resolved order and proceed — do not wait
@@ -87,6 +90,10 @@ attended run.
    node .agents/scripts/deliver-run.js \
      --stories <id,id,...> [--handoff <id>]...
    ```
+
+   Pass the ids of step 1's `stories[]`, the same list on every beat, and never
+   an Epic id: the beat refuses one (exit 1) and prints the `--stories` value
+   to use.
 
    **Do not add `--concurrency` unless the operator explicitly asked for a
    per-run cap** — an explicit value wins over config, so a literal defeats a

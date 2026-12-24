@@ -43,7 +43,10 @@ ranges.
 the graph from live state as the union of the Story bodies' `depends_on` edges
 and GitHub's native `blocked_by` edges, resolving each blocker against its real
 issue state. That is why there is no batch label to pass and why a blocker that
-landed in an unrelated run is simply seen as done.
+landed in an unrelated run is simply seen as done. A blocker outside the set
+that is not done is listed in `unmetBlockers[]`: `state` says whether it is
+`open` or `unreadable`, `blocks` which Stories wait on it. A set of one Story
+exits 3 on it; a larger set exits 0, and the beat reports it as `wedged`.
 
 **A Story with no `agent::*` label is refused.** The audit sweep files Stories
 deliberately without one — their bodies are audit prose, not a scoped change
@@ -203,6 +206,7 @@ derive-then-announce contract `/git-deliver` uses for its terminal level.
 | --- | --- | --- |
 | "I'll merge it myself", "don't wait", "just open the PR" | `--no-wait-merge` | Rest at `agent::closing` for a human land |
 | "wait for the merge", "land it" | `--wait-merge` | Close-and-land — already the default (`delivery.routing.closeAndLand`) |
+| "deliver it anyway", "ignore the blocker" | `--ignore-blockers` | Forwarded to `resolve-stories.js`: a lone Story goes ahead of a blocker that is not done |
 | "take the lease", "steal it", "it's mine, override" | `--steal` | Forwarded to `single-story-init.js` |
 | "one at a time", "sequentially", "no parallelism" | `--concurrency 1` | Serialize a multi-Story run |
 | "run <n> at once" | `--concurrency <n>` | One-run cap only |
