@@ -91,8 +91,8 @@ export function classifyStory(story) {
  * @param {StoryRecord} b
  * @returns {boolean}
  */
-export function storiesOverlap(a, b, options = {}) {
-  return detectCollision(a, b, options) !== null;
+export function storiesOverlap(a, b) {
+  return detectCollision(a, b) !== null;
 }
 
 /**
@@ -103,17 +103,17 @@ export function storiesOverlap(a, b, options = {}) {
  *
  * @param {StoryRecord} held
  * @param {StoryRecord} candidate
- * @param {object} [options]
  * @returns {{ paths: string[], source: string }|null}
  */
-function reservesConcretePath(held, candidate, options = {}) {
-  return detectCollision(held, candidate, { ...options, concreteOnly: true });
+function reservesConcretePath(held, candidate) {
+  return detectCollision(held, candidate, { concreteOnly: true });
 }
 
 /**
  * Select the Stories safe to dispatch this beat: `ready` Stories whose deps
  * are all done, admitted greedily in ascending-id order (deterministic) up to
- * `globalCap − inFlight`, skipping footprint collisions.
+ * `globalCap − inFlight`, skipping footprint collisions. A dependency on an id
+ * outside the set gates until it is in `doneIds`.
  *
  * @param {object} args
  * @param {StoryRecord[]} args.stories
@@ -121,15 +121,11 @@ function reservesConcretePath(held, candidate, options = {}) {
  *   records that classify as done.
  * @param {number} [args.inFlight=0]
  * @param {number} args.globalCap
- * @param {boolean} [args.dropForeign=false] `false` keeps a dependency on an
- *   out-of-set id as a gate (operator DAG); `true` prunes it so an Epic's
- *   Story is never stranded by a foreign or mistyped `blocked by`.
  * @param {StoryRecord[]} [args.inFlightRecords=[]] In-flight Stories whose
  *   concrete paths are reserved; a bare `inFlight` count only shrinks capacity
  *   and cannot prevent a close-time merge conflict.
  * @param {'enforce'|'advisory'} [args.footprintGuard='enforce'] Advisory
  *   still records every would-be withhold with `enforced: false`.
- * @param {string} [args.tempRoot] Accepted for call-site compatibility only.
  * @returns {{
  *   selected: StoryRecord[],
  *   withheldByInFlight: Array<{id: number, blockedBy: number}>,
@@ -144,10 +140,8 @@ export function planReadySet({
   doneIds = [],
   inFlight = 0,
   globalCap,
-  dropForeign = false,
   inFlightRecords = [],
   footprintGuard = GUARD_MODES.ENFORCE,
-  tempRoot,
 } = {}) {
   const records = Array.isArray(stories) ? stories : [];
   const guardMode =
@@ -167,7 +161,7 @@ export function planReadySet({
     };
   }
 
-  const adjacency = buildStoryAdjacency(records, { dropForeign });
+  const adjacency = buildStoryAdjacency(records);
 
   const { eligibleIds, byId } = resolveEligibility({
     records,
@@ -181,7 +175,6 @@ export function planReadySet({
     slots,
     reserved: Array.isArray(inFlightRecords) ? inFlightRecords : [],
     guardMode,
-    evidence: { tempRoot },
   });
 }
 
@@ -229,24 +222,16 @@ function resolveEligibility({ records, doneIds, adjacency }) {
  * @param {number} args.slots
  * @param {StoryRecord[]} args.reserved
  * @param {'enforce'|'advisory'} args.guardMode
- * @param {object} args.evidence
  * @returns {{ selected: StoryRecord[], withheldByInFlight: Array<{id: number, blockedBy: number}>, footprintWithholds: object[], guardMode: string }}
  */
-function admitStories({
-  eligibleIds,
-  byId,
-  slots,
-  reserved,
-  guardMode,
-  evidence,
-}) {
+function admitStories({ eligibleIds, byId, slots, reserved, guardMode }) {
   const enforced = guardMode !== GUARD_MODES.ADVISORY;
   const selected = [];
   const footprintWithholds = [];
   for (const id of eligibleIds) {
     if (selected.length >= slots) break;
     const rec = byId.get(id);
-    const hit = blockingCollision({ rec, id, selected, reserved, evidence });
+    const hit = blockingCollision({ rec, id, selected, reserved });
     if (hit) footprintWithholds.push({ id, ...hit, enforced });
     if (hit && enforced) continue;
     selected.push(rec);
@@ -271,13 +256,12 @@ function admitStories({
  * @param {number} args.id
  * @param {StoryRecord[]} args.selected
  * @param {StoryRecord[]} args.reserved
- * @param {object} args.evidence
  * @returns {{ blockedBy: number, scope: string, paths: string[], source: string }|null}
  */
-function blockingCollision({ rec, id, selected, reserved, evidence }) {
-  const held = findInFlightBlocker(rec, id, reserved, evidence);
+function blockingCollision({ rec, id, selected, reserved }) {
+  const held = findInFlightBlocker(rec, id, reserved);
   if (held) return { ...held, scope: WITHHOLD_SCOPES.IN_FLIGHT };
-  const peer = findBeatBlocker(rec, selected, evidence);
+  const peer = findBeatBlocker(rec, selected);
   return peer ? { ...peer, scope: WITHHOLD_SCOPES.BEAT } : null;
 }
 
@@ -297,12 +281,11 @@ function blockerRow(blockedBy, { paths, source }) {
  *
  * @param {StoryRecord} candidate
  * @param {StoryRecord[]} selected
- * @param {object} [options]
  * @returns {{ blockedBy: number, paths: string[], source: string }|null}
  */
-function findBeatBlocker(candidate, selected, options = {}) {
+function findBeatBlocker(candidate, selected) {
   for (const picked of selected) {
-    const collision = detectCollision(picked, candidate, options);
+    const collision = detectCollision(picked, candidate);
     if (collision) return blockerRow(storyIdOf(picked), collision);
   }
   return null;
@@ -316,14 +299,13 @@ function findBeatBlocker(candidate, selected, options = {}) {
  * @param {StoryRecord} candidate
  * @param {number} candidateId
  * @param {StoryRecord[]} reserved
- * @param {object} [options]
  * @returns {{ blockedBy: number, paths: string[], source: string }|null}
  */
-function findInFlightBlocker(candidate, candidateId, reserved, options = {}) {
+function findInFlightBlocker(candidate, candidateId, reserved) {
   for (const held of reserved) {
     const heldId = storyIdOf(held);
     if (heldId === null || heldId === candidateId) continue;
-    const collision = reservesConcretePath(held, candidate, options);
+    const collision = reservesConcretePath(held, candidate);
     if (collision) return blockerRow(heldId, collision);
   }
   return null;

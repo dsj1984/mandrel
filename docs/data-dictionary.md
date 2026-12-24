@@ -135,7 +135,7 @@ tier and its wave loop were deleted in v2.0.0, and no producer writes them.
 
 | Term                       | Kind                | Definition                                                                                                                          |
 | -------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `concurrencyCap`           | Config (integer)    | `delivery.deliverRunner.concurrencyCap`; max parallel Story sub-agents in flight per ready-set beat (`stories-wave-tick.js`).       |
+| `concurrencyCap`           | Config (integer)    | `delivery.deliverRunner.concurrencyCap`; max parallel Story sub-agents in flight per ready-set beat (`deliver-run.js`).             |
 | Blocker-escalation         | Flow state          | Runtime pause driven by `agent::blocked`; the sole HITL touchpoint during a run.                                                    |
 | Status (Projects v2)       | Project field       | Single-select custom field driven by `ColumnSync` from `agent::` labels.                                                            |
 
