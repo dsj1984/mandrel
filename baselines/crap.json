@@ -1146,6 +1146,8 @@
     },
     ".agents/scripts/lib/audit-suite/selector.js": {
       "_resetWebSurfaceCache": 1,
+      "<anon declaresWebFramework/names.some(name)#0/some(segment)#0>": 1.000512,
+      "<anon declaresWebFramework/names.some(name)#0>": 1.000512,
       "<anon matchesAnyFilePattern/files.some(file)#0/matchers.some(m)#0>": 1,
       "<anon matchesAnyFilePattern/files.some(file)#0>": 1,
       "<anon matchesAnyFilePattern/patterns.map(p)#0>": 1,
