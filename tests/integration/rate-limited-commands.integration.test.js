@@ -46,6 +46,10 @@ describe('a command that swallows a used-up limit still ends on it', {
     fs.writeFileSync(path.join(bin, 'gh'), FAKE_GH, { mode: 0o755 });
   });
 
+  /**
+   * An absolute tempRoot keeps the shared reset out of the suite's scratch
+   * root, where every other test would find the limit used up.
+   */
   function run(script, args, refuse) {
     const cwd = makeTempDir('limited-gh-project-');
     const github = { owner: 'o', repo: 'r', projectNumber: 1 };
@@ -53,7 +57,11 @@ describe('a command that swallows a used-up limit still ends on it', {
       path.join(cwd, '.agentrc.json'),
       JSON.stringify({
         project: {
-          paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+          paths: {
+            agentRoot: '.agents',
+            docsRoot: 'docs',
+            tempRoot: path.join(cwd, 'temp'),
+          },
         },
         github: { ...github, operatorHandle: '@o' },
       }),

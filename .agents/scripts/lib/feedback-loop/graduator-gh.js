@@ -6,7 +6,8 @@
 import { spawn as defaultSpawn } from 'node:child_process';
 
 import { ensureGhEnv } from '../gh-env.js';
-import { noteGhRefusal } from '../gh-exec.js';
+import { classify, readRateLimits, sendWithinLimit } from '../gh-exec.js';
+import { rateLimitKind, resourceOfArgs } from '../gh-rate-limit.js';
 import { LABEL_COLORS } from '../label-constants.js';
 
 export const DEFAULT_RUN_CHILD_TIMEOUT_MS = 30000;
@@ -14,23 +15,50 @@ export const DEFAULT_RUN_CHILD_TIMEOUT_MS = 30000;
 /**
  * The feedback loop's single spawn helper (gh env ensured first). Never
  * throws: spawn and config errors land in `spawnError`; an overrun is SIGKILL'd and resolves `timedOut: true`.
- * `timeoutMs` of `0`/`Infinity` disables the watchdog. A refusal by a used-up
- * GitHub rate limit is recorded.
+ * `timeoutMs` of `0`/`Infinity` disables the watchdog. A `gh`
+ * request on a used-up rate limit is not sent: it resolves as a refusal.
  *
  * @returns {Promise<{ code: number|null, stdout: string, stderr: string, spawnError: Error|null, timedOut: boolean }>}
  */
 export async function runChild(options) {
-  const result = await spawnToEnd(options);
-  if (childFailed(result)) {
-    await noteGhRefusal(options.args, result, options.spawnImpl);
+  const { cmd, args, spawnImpl = defaultSpawn, limiter } = options;
+  const send = () => spawnToEnd({ ...options, spawnImpl });
+  if (cmd === 'git') return send();
+  const result = await resultWithinLimit({ args, spawnImpl, limiter }, send);
+  return { spawnError: null, timedOut: false, ...result };
+}
+
+/**
+ * {@link sendWithinLimit} where a failure is a result, not an error: a held
+ * request resolves as one.
+ *
+ * @template {{ code: number|null, stdout: string, stderr: string }} R
+ * @param {{ args: string[], spawnImpl: Function, limiter?: object }} request
+ * @param {() => Promise<R>} run never rejects.
+ * @returns {Promise<R|{ code: number, stdout: string, stderr: string }>}
+ */
+async function resultWithinLimit({ args, spawnImpl, limiter }, run) {
+  const resource = resourceOfArgs(args);
+  if (!resource) return run();
+  let result;
+  const send = async () => {
+    result = await run();
+    const failure = classify({ ...result, args });
+    if (rateLimitKind(failure) === 'primary') throw failure;
+    return result;
+  };
+  const readLimits = () => readRateLimits(spawnImpl);
+  try {
+    return await sendWithinLimit({ resource, send, readLimits, args, limiter });
+  } catch (held) {
+    return result ?? { code: 1, stdout: '', stderr: held.message };
   }
-  return result;
 }
 
 function spawnToEnd({
   cmd,
   args,
-  spawnImpl = defaultSpawn,
+  spawnImpl,
   cwd,
   timeoutMs = DEFAULT_RUN_CHILD_TIMEOUT_MS,
 }) {

@@ -387,27 +387,10 @@ async function recordRefusal(err, { resource, readLimits, args, limiter }) {
   return primaryLimitError(hold, { args, stdout, stderr, code });
 }
 
-/**
- * Record the primary refusal in a failed result of `gh` spawned outside this
- * wrapper, so the next request is held and the command's exit names the reset.
- *
- * @param {string[]} args
- * @param {{ stderr?: string }} result
- * @param {Function} [spawnImpl]
- */
-export async function noteGhRefusal(args, result, spawnImpl = defaultSpawn) {
-  const stderr = String(result.stderr ?? '');
-  if (rateLimitKind(stderr) !== 'primary') return;
-  const resource = resourceOfRefusal(args, stderr);
-  await rateLimiter.refused(resource, { stderr }, () =>
-    readRateLimits(spawnImpl),
-  );
-}
-
 /** One free read at a time per spawner: a refused burst asks once. */
 const limitReads = new WeakMap();
 
-function readRateLimits(spawnImpl) {
+export function readRateLimits(spawnImpl) {
   const pending =
     limitReads.get(spawnImpl) ??
     spawnGh({ ...LIMITS_READ, spawnImpl })
