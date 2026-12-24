@@ -186,16 +186,11 @@ export async function emitPlanContext({
       ),
       bytes: Buffer.byteLength(json, 'utf8'),
       sourceTickets: (envelope.sourceTickets ?? []).map((t) => t.id),
-      duplicates: (envelope.duplicates ?? []).length,
+      duplicates: envelope.duplicates,
+      // Set when open Stories could not be read; `duplicates` is then null.
+      duplicateCheckError: envelope.duplicateCheckError ?? null,
       // Advisory signals only, never a reroute.
-      complexitySignals: envelope.complexitySignals
-        ? {
-            artifactCount: envelope.complexitySignals.artifactCount,
-            sensitivePathClasses:
-              envelope.complexitySignals.sensitivePathClasses,
-            uiSurface: envelope.complexitySignals.uiSurface ?? null,
-          }
-        : null,
+      complexitySignals: { uiSurface: envelope.complexitySignals.uiSurface },
       // Names what was cut when the envelope exceeded the context ceiling.
       truncated: envelope.truncated ?? null,
       amends: envelope.amends ? { id: envelope.amends.id } : null,
@@ -309,9 +304,7 @@ async function main() {
   let settings;
   try {
     config = resolveConfig();
-    // The bag shape `buildAuthoringContext` consumes.
     settings = {
-      baseBranch: config.project?.baseBranch,
       paths: config.project?.paths,
       planning: config.planning,
       docsContextFiles: config.project?.docsContextFiles,

@@ -111,9 +111,14 @@ nobody to take an offer.
 
 The line names, in order, whichever of these the envelope carries:
 
-- **`duplicates[]`** — open Stories the seed resembles (never Epics). Name
-  the top one or two by id and title. A plan that duplicates open work is
-  still the operator's call, so a non-empty list also stops Gate #1.
+- **`duplicates[]`** — open Stories the seed resembles (never Epics), by
+  shared words over the whole text or over the titles, whichever scores
+  higher. The digest carries id, title, score and link, so name them from
+  there. A plan that duplicates open work is still the operator's call, so a
+  non-empty list also stops Gate #1. When the open Stories could not be read,
+  `duplicates` is `null` and `duplicateCheckError` says why: report that the
+  check did not run. It stops nothing, and `dependencyCandidates[]` and the
+  Epic scores are then missing the open Stories too.
 - **Open `intake` rows** (`priorFeedback`) — CI-gap intake filings written by
   [`file-ci-gap.js`](../../scripts/file-ci-gap.js) when a delivery reached an
   Option-2 verdict in [`ci-remediation.md`](../../rules/ci-remediation.md).
@@ -139,18 +144,17 @@ The line names, in order, whichever of these the envelope carries:
 
 ## `complexitySignals` are advisory
 
-The envelope's `complexitySignals` field carries the paths the seed predicts,
-their repo state (existing paths predict refactors; missing predict creates)
-and the `audit-rules.json` sensitive-path classes the footprint intersects —
-`routingAuthority: false`, no `route` field. They ground the authoring
+The envelope's `complexitySignals` field carries the paths the seed predicts
+(`predictedPaths`) and the `uiSurface` offer above — `routingAuthority: false`,
+no `route` field. They ground the authoring
 template's pre-resolved `changes[]` and the `/prototype` offer, nothing else:
 every Story lands through the same engine and the same close gates.
 
 ## Correct-by-construction authoring template
 
 `plan-context.js --out` writes `stories.template.json` as a
-**correct-by-construction** skeleton, built from the same repo probe the
-`complexitySignals` ran:
+**correct-by-construction** skeleton, seeded with
+`complexitySignals.predictedPaths`:
 
 - **`changes[]` entries are bare paths.** Persist derives each assumption by
   probing the base branch ref (present is a `refactors-existing`, absent a
@@ -292,30 +296,12 @@ the default is not what you mean.
 
 ## The pre-mortem critic — operator-invoked
 
-The maker-blind **pre-mortem** critic is not a step of the spine. Run it when the operator
-asks for it, after Author and before Persist — the last point a finding folds
-into a re-author:
+The maker-blind **pre-mortem** critic is not a step of the spine. When the
+operator asks for it, run it after Author and before Persist — the last point
+a finding folds into a re-author. The request is the whole condition: spawn it,
+whatever the plan contains.
 
-```bash
-node .agents/scripts/plan-critics.js \
-  --stories temp/plan-<slug>/stories.json \
-  [--tech-spec temp/plan-<slug>/techspec.md]
-```
-
-It fires on one deterministic trigger: the **external-dependency** probe
-finding an out-of-repo marker — a scoped package the plan names that no repo
-manifest declares, a cross-repo `github.com/<owner>/<repo>` reference, or an
-endpoint named as a service prerequisite. The probe is conservative —
-explicit markers only. It exits 0 on **any** verdict (verdicts route work,
-they do not gate) and exits **1** only on a usage/IO error — no critic ran.
-
-```jsonc
-{
-  "premortem": { "critic": "pre-mortem", "dispatch": true, "reasons": ["…"] }
-}
-```
-
-On `dispatch: true`, dispatch **one fresh-context, maker-blind sub-agent**.
+Dispatch **one fresh-context, maker-blind sub-agent**.
 When `delivery.routing.roleScopedAgents` is enabled (the **default**), use
 `subagent_type: plan-critic` — it boots on the role-scoped
 [`plan-critic`](../../agents/plan-critic.md) context (its own system prompt,
@@ -347,7 +333,7 @@ else **create** a new one.
 
 `epicCandidates[]` in the plan-context envelope lists **every open `type::epic`
 issue**, each `{ id, title, url, score, childIds }`, ranked by token overlap
-between the seed and the Epic's title, `## Goal` and its children's titles. The
+between the seed and the Epic's title, `## Goal` and its open children's titles. The
 list is deliberately **complete rather than thresholded**: a low score is
 evidence for the operator to weigh, and hiding a candidate is exactly how a
 plan opens its second container for one body of work.

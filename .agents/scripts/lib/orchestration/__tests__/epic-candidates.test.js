@@ -24,8 +24,8 @@ function epicIssue({ number, title, body = '', labels = ['type::epic'] }) {
   return { id: number, title, body, labels, state: 'open' };
 }
 
-function providerDouble({ epics = [], listThrows = false, titles = {} } = {}) {
-  const calls = { list: 0, getTicket: [] };
+function providerDouble({ epics = [], listThrows = false } = {}) {
+  const calls = { list: 0 };
   return {
     calls,
     listTicketsByLabel: async (args) => {
@@ -36,9 +36,7 @@ function providerDouble({ epics = [], listThrows = false, titles = {} } = {}) {
       return epics;
     },
     getTicket: async (id) => {
-      calls.getTicket.push(id);
-      if (!(id in titles)) throw new Error(`no such ticket ${id}`);
-      return { id, title: titles[id] };
+      assert.fail(`no request per child, got one for ${id}`);
     },
   };
 }
@@ -77,40 +75,39 @@ describe('findOpenEpicCandidates — the complete list', () => {
           body: '## Goal\n\nGroup it.\n\n## Stories\n\n- [x] #41\n- [ ] #42\n',
         }),
       ],
-      titles: { 41: 'adopt an epic', 42: 'join a container' },
     });
 
     const [candidate] = await findOpenEpicCandidates({ seed: SEED, provider });
 
     assert.deepEqual(candidate.childIds, [41, 42]);
-    assert.deepEqual(provider.calls.getTicket.sort(), [41, 42]);
   });
 
   it('scores on child titles, so a thin container still matches a concrete seed', async () => {
-    const thin = {
+    const provider = providerDouble({
       epics: [
         epicIssue({
           number: 40,
           title: 'Platform work',
-          body: '## Goal\n\nMisc.\n\n## Stories\n\n- [ ] #51\n',
+          body: '## Goal\n\nMisc.\n\n## Stories\n\n- [ ] #51\n- [x] #52\n',
         }),
       ],
+    });
+    const scoreWith = async (openStories) =>
+      (await findOpenEpicCandidates({ seed: SEED, provider, openStories }))[0]
+        .score;
+    const child = {
+      id: 51,
+      title: 'epic adoption for a later plan joining a container',
     };
-    const withoutTitles = await findOpenEpicCandidates({
-      seed: SEED,
-      provider: providerDouble(thin),
-    });
-    const withTitles = await findOpenEpicCandidates({
-      seed: SEED,
-      provider: providerDouble({
-        ...thin,
-        titles: { 51: 'epic adoption for a later plan joining a container' },
-      }),
-    });
 
     assert.ok(
-      withTitles[0].score > withoutTitles[0].score,
+      (await scoreWith([child])) > (await scoreWith([])),
       'child titles carry the shared vocabulary the container itself lacks',
+    );
+    assert.equal(
+      await scoreWith([child, { ...child, id: 99 }]),
+      await scoreWith([child]),
+      'a Story outside this Epic adds nothing',
     );
   });
 
@@ -141,7 +138,7 @@ describe('findOpenEpicCandidates — degradation', () => {
     );
   });
 
-  it('still lists an Epic whose children cannot be read', async () => {
+  it('still lists an Epic whose children are not in the open-Story listing', async () => {
     const provider = providerDouble({
       epics: [
         epicIssue({
@@ -150,16 +147,11 @@ describe('findOpenEpicCandidates — degradation', () => {
           body: '## Goal\n\nJoin containers.\n\n## Stories\n\n- [ ] #61\n',
         }),
       ],
-      // `titles` is empty, so every getTicket throws.
     });
 
     const out = await findOpenEpicCandidates({ seed: SEED, provider });
 
-    assert.equal(
-      out.length,
-      1,
-      'an unreadable child costs tokens, not the row',
-    );
+    assert.equal(out.length, 1, 'a missing child costs tokens, not the row');
     assert.deepEqual(out[0].childIds, [61]);
   });
 

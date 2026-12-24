@@ -1,12 +1,8 @@
 /**
- * duplicate-search.js — rank open Stories overlapping a planning seed (token
- * Jaccard over title + body: a triage signal, not semantic search). List
- * fallback errors propagate verbatim to the caller.
+ * duplicate-search.js — rank open Stories that overlap what is being planned
+ * (word overlap: a triage signal, not semantic search). Pure: the caller owns
+ * the open-Story listing.
  */
-
-import { isProxyScopeRefusal } from '../providers/github/errors.js';
-import { Logger } from './Logger.js';
-import { TYPE_LABELS } from './label-constants.js';
 
 const STOPWORDS = new Set([
   'a',
@@ -63,38 +59,33 @@ const STOPWORDS = new Set([
   'your',
 ]);
 
-const DEFAULT_MIN_SCORE = 0.15;
-const DEFAULT_MAX_RESULTS = 5;
-/** GitHub ANDs terms, so more tokens match nothing; recall is the fallback's. */
-const DEFAULT_SEARCH_TOKEN_CAP = 3;
-const SEARCH_RESULT_CAP = 100;
+/**
+ * Lower, and unrelated Stories match on shared project vocabulary; measured in
+ * ADR `20260610-planning-determinism-dispositions`.
+ */
+const MIN_SCORE = 0.3;
+const MAX_RESULTS_PER_SOURCE = 5;
+
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+/** `##` and deeper: every Story carries the same section headings. */
+const SECTION_HEADING_RE = /^#{2,6}[ \t].*$/gm;
 
 /**
+ * The words a text is compared by, without the parts no author chose: hidden
+ * comments (the plan marker is a hash) and section headings.
+ *
  * @returns {Set<string>}
  */
 export function tokenize(text) {
   if (!text || typeof text !== 'string') return new Set();
   const tokens = text
+    .replace(HTML_COMMENT_RE, '')
+    .replace(SECTION_HEADING_RE, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
   return new Set(tokens);
-}
-
-/**
- * Longest first (specificity), then alphabetical.
- */
-export function pickSearchTokens(seed, maxTokens = DEFAULT_SEARCH_TOKEN_CAP) {
-  const tokens = tokenize(seed);
-  return [...tokens]
-    .sort((a, b) => b.length - a.length || a.localeCompare(b))
-    .slice(0, maxTokens);
-}
-
-export function buildOpenStorySearchQuery(seed) {
-  const tokens = pickSearchTokens(seed);
-  return [`label:"${TYPE_LABELS.STORY}"`, 'state:open', ...tokens].join(' ');
 }
 
 /**
@@ -110,229 +101,77 @@ export function overlapScore(a, b) {
 }
 
 /**
- * @param {{ owner?: string, repo?: string }} [opts]
+ * Plain seed text as a comparable source: its first visible line is its title.
+ *
+ * @param {string} text
+ * @returns {{ title: string, body: string }}
  */
-function buildIssueUrl(id, opts = {}) {
-  const owner = opts.owner || process.env.GITHUB_OWNER;
-  const repo = opts.repo || process.env.GITHUB_REPO;
-  if (owner && repo) {
-    return `https://github.com/${owner}/${repo}/issues/${id}`;
-  }
-  return `#${id}`;
+export function seedAsSource(text) {
+  const firstLine = text
+    .replace(HTML_COMMENT_RE, '')
+    .split('\n')
+    .find((line) => line.trim() !== '');
+  return { title: (firstLine ?? '').replace(/^\s*#+\s*/, ''), body: text };
+}
+
+function wordsOf({ title, body }) {
+  return { title: tokenize(title), full: tokenize(`${title}\n${body}`) };
 }
 
 /**
- * @returns {{ id: number, title: string, body: string, url?: string }}
+ * Whole text against whole text, or title against title, whichever is higher:
+ * a one-line seed can never score against a whole body.
  */
-function normalizeIssue(issue) {
-  return {
-    id: Number(issue.number ?? issue.id),
-    title: issue.title ?? '',
-    body: issue.body ?? '',
-    url: issue.html_url ?? issue.url ?? undefined,
-  };
+function similarity(source, story) {
+  return Math.max(
+    overlapScore(source.full, story.full),
+    overlapScore(source.title, story.title),
+  );
 }
 
 /**
+ * Open Stories that resemble any source, best score first. Each source is
+ * compared and capped on its own, so one cannot dilute or crowd out another.
+ *
  * @param {{
- *   seed: string,
- *   openStories: Array<{ id:number, title?:string, body?:string, url?:string }>,
- *   minScore?: number,
- *   maxResults?: number,
- *   owner?: string,
- *   repo?: string,
- *   excludeIds?: Iterable<number|string>,
+ *   sources: Array<{ title: string, body: string }>,
+ *   openStories: Array<{ id: number, title: string, body: string, url: string|null }>,
+ *   excludeIds?: Iterable<number>,
  * }} args
- * @returns {Array<{ id: number, title: string, score: number, url: string }>}
+ * @returns {Array<{ id: number, title: string, score: number, url: string|null }>}
  */
-function rankOpenStoryDuplicates({
-  seed,
+export function findSimilarOpenStories({
+  sources,
   openStories,
-  minScore = DEFAULT_MIN_SCORE,
-  maxResults = DEFAULT_MAX_RESULTS,
-  owner,
-  repo,
   excludeIds = [],
 }) {
-  if (!seed || typeof seed !== 'string') {
-    throw new Error('rankOpenStoryDuplicates: seed must be a non-empty string');
-  }
-  if (!Array.isArray(openStories)) {
-    throw new Error('rankOpenStoryDuplicates: openStories must be an array');
-  }
+  const excluded = new Set(excludeIds);
+  const candidates = openStories
+    .filter((story) => !excluded.has(story.id))
+    .map((story) => ({ story, words: wordsOf(story) }));
 
-  const seedTokens = tokenize(seed);
-  if (seedTokens.size === 0) return [];
-
-  const excluded = new Set(
-    [...excludeIds].map((id) => Number(id)).filter((n) => Number.isFinite(n)),
-  );
-
-  const ranked = [];
-  for (const story of openStories) {
-    const id = Number(story?.id ?? story?.number);
-    if (!Number.isFinite(id) || excluded.has(id)) continue;
-    const title = story.title || '';
-    const corpus = `${title}\n${story.body || ''}`;
-    const candidateTokens = tokenize(corpus);
-    const score = overlapScore(seedTokens, candidateTokens);
-    if (score >= minScore) {
-      ranked.push({
-        id,
-        title,
-        score: Number(score.toFixed(4)),
-        url: story.url || buildIssueUrl(id, { owner, repo }),
-      });
+  const best = new Map();
+  for (const source of sources) {
+    const words = wordsOf(source);
+    const matches = candidates
+      .map(({ story, words: storyWords }) => ({
+        id: story.id,
+        title: story.title,
+        score: Number(similarity(words, storyWords).toFixed(4)),
+        url: story.url,
+      }))
+      .filter((match) => match.score >= MIN_SCORE)
+      .sort(byScore)
+      .slice(0, MAX_RESULTS_PER_SOURCE);
+    for (const match of matches) {
+      if (match.score > (best.get(match.id)?.score ?? 0)) {
+        best.set(match.id, match);
+      }
     }
   }
-
-  ranked.sort((a, b) => b.score - a.score);
-  return ranked.slice(0, maxResults);
+  return [...best.values()].sort(byScore);
 }
 
-/**
- * @returns {Promise<Array<{ id:number, title:string, body:string, url?:string }>>}
- */
-async function fetchOpenStoriesViaSearch(provider, seed) {
-  const query = buildOpenStorySearchQuery(seed);
-  const hits = await provider.searchIssues({ query });
-  if (!Array.isArray(hits)) return [];
-  return hits.slice(0, SEARCH_RESULT_CAP).map(normalizeIssue);
+function byScore(a, b) {
+  return b.score - a.score || a.id - b.id;
 }
-
-/**
- * @returns {Promise<Array<{ id:number, title:string, body:string, url?:string }>>}
- */
-async function fetchOpenStoriesViaList(provider) {
-  if (typeof provider.listIssuesByLabel !== 'function') {
-    throw new Error(
-      'findSimilarOpenStories: provider must implement listIssuesByLabel()',
-    );
-  }
-  const issues = await provider.listIssuesByLabel({
-    state: 'open',
-    labels: TYPE_LABELS.STORY,
-  });
-  if (!Array.isArray(issues)) return [];
-  return issues.map(normalizeIssue);
-}
-
-// A proxy refusal of `/search/issues` holds for the whole process.
-let searchRefusedByProxy = false;
-
-/**
- * Search hits, or `null` to use the label listing. An empty search is
- * evidence about the AND-ed query, not about the backlog.
- *
- * @returns {Promise<Array<object>|null>}
- */
-async function trySearch(provider, seed, hasList) {
-  try {
-    const hits = await fetchOpenStoriesViaSearch(provider, seed);
-    if (hits.length > 0 || !hasList) return hits;
-    Logger.info(
-      '[duplicate-search] narrowed search matched no open Stories; ' +
-        'falling back to listIssuesByLabel + client-side ranking',
-    );
-  } catch (err) {
-    if (!hasList) throw err;
-    reportSearchFailure(err);
-  }
-  return null;
-}
-
-function reportSearchFailure(err) {
-  if (isProxyScopeRefusal(err)) {
-    searchRefusedByProxy = true;
-    Logger.info(
-      '[duplicate-search] the Claude Code cloud proxy refuses /search/issues ' +
-        'in this session; ranking from listIssuesByLabel for the rest of the run',
-    );
-    return;
-  }
-  const msg = typeof err?.message === 'string' ? err.message : String(err);
-  Logger.warn(
-    `[duplicate-search] search-based candidate fetch failed (${msg}); ` +
-      'falling back to listIssuesByLabel',
-  );
-}
-
-/**
- * Search first; fall back to the label listing when search errors, is
- * unavailable, was refused by the cloud proxy, or returns no hits.
- *
- * @returns {Promise<Array<{ id:number, title:string, body:string, url?:string }>>}
- */
-async function fetchOpenStoryCandidates(provider, seed) {
-  if (!provider || typeof provider !== 'object') {
-    throw new Error('findSimilarOpenStories: provider is required');
-  }
-
-  const hasSearch = typeof provider.searchIssues === 'function';
-  const hasList = typeof provider.listIssuesByLabel === 'function';
-  if (!hasSearch && !hasList) {
-    throw new Error(
-      'findSimilarOpenStories: provider must implement searchIssues() or listIssuesByLabel()',
-    );
-  }
-
-  if (hasSearch && !(hasList && searchRefusedByProxy)) {
-    const hits = await trySearch(provider, seed, hasList);
-    if (hits) return hits;
-  }
-
-  return fetchOpenStoriesViaList(provider);
-}
-
-/**
- * @param {{
- *   seed: string,
- *   provider: import('./ITicketingProvider.js').ITicketingProvider,
- *   minScore?: number,
- *   maxResults?: number,
- *   owner?: string,
- *   repo?: string,
- *   excludeIds?: Iterable<number|string>,
- * }} args
- * @returns {Promise<Array<{ id: number, title: string, score: number, url: string }>>}
- */
-export async function findSimilarOpenStories({
-  seed,
-  provider,
-  minScore = DEFAULT_MIN_SCORE,
-  maxResults = DEFAULT_MAX_RESULTS,
-  owner,
-  repo,
-  excludeIds = [],
-}) {
-  if (!seed || typeof seed !== 'string') {
-    throw new Error('findSimilarOpenStories: seed must be a non-empty string');
-  }
-
-  // Avoid a network round-trip when the seed cannot produce a score.
-  if (tokenize(seed).size === 0) return [];
-
-  const openStories = await fetchOpenStoryCandidates(provider, seed);
-  return rankOpenStoryDuplicates({
-    seed,
-    openStories,
-    minScore,
-    maxResults,
-    owner,
-    repo,
-    excludeIds,
-  });
-}
-
-export const __test = {
-  STOPWORDS,
-  DEFAULT_MIN_SCORE,
-  DEFAULT_MAX_RESULTS,
-  DEFAULT_SEARCH_TOKEN_CAP,
-  SEARCH_RESULT_CAP,
-  buildIssueUrl,
-  buildEpicUrl: buildIssueUrl,
-  resetProxySearchRefusal() {
-    searchRefusedByProxy = false;
-  },
-};

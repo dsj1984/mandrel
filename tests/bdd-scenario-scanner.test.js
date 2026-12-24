@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { resolveFeatureRoots } from '../.agents/scripts/lib/bdd-runner-detect.js';
 import {
   extractOutcomeKeywords,
   findBestScenarioMatch,
@@ -27,30 +26,6 @@ function mkFixture() {
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }
-
-describe('resolveFeatureRoots — canonical probe', () => {
-  it('returns empty when no canonical directory exists', () => {
-    const { dir, cleanup } = mkFixture();
-    try {
-      const roots = resolveFeatureRoots({ cwd: dir });
-      assert.deepEqual(roots, []);
-    } finally {
-      cleanup();
-    }
-  });
-
-  it('detects tests/features when present', () => {
-    const { dir, cleanup } = mkFixture();
-    try {
-      mkdirSync(path.join(dir, 'tests', 'features'), { recursive: true });
-      const roots = resolveFeatureRoots({ cwd: dir });
-      assert.equal(roots.length, 1);
-      assert.ok(roots[0].endsWith(path.join('tests', 'features')));
-    } finally {
-      cleanup();
-    }
-  });
-});
 
 describe('extractOutcomeKeywords — tokeniser', () => {
   it('strips stop words and lowercases', () => {
