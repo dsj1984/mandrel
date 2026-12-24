@@ -141,12 +141,6 @@
       "percentage": 8.27
     },
     {
-      "path": ".agents/scripts/lib/orchestration/epic-container.js",
-      "duplicatedLines": 13,
-      "totalLines": 170,
-      "percentage": 7.65
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
       "duplicatedLines": 32,
       "totalLines": 451,
@@ -169,12 +163,6 @@
       "duplicatedLines": 5,
       "totalLines": 207,
       "percentage": 2.42
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/resolve-stories.js",
-      "duplicatedLines": 15,
-      "totalLines": 340,
-      "percentage": 4.41
     },
     {
       "path": ".agents/scripts/lib/orchestration/run-epilogue.js",

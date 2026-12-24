@@ -89,7 +89,8 @@ Options:
   --stories <csv>    Story ids to deliver (probe mode). Singles or inclusive
                      A-B ranges (101,104-107). The graph, the done set, and
                      the in-flight count are resolved from live state — no
-                     --done / --in-flight bookkeeping.
+                     --done / --in-flight bookkeeping. A container Epic id
+                     is refused, naming its open child Stories.
   --probe-live       Enable probe mode. Requires --stories.
   --dispatched <csv> Probe mode only. Ids you have SPAWNED this run. Unioned
                      into the live-derived in-flight set, then filtered by

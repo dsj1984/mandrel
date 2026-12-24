@@ -5999,11 +5999,16 @@
       "resolveEpicNodeId": 3
     },
     ".agents/scripts/lib/orchestration/epic-expansion.js": {
-      "<anon expandEpicIds/push(id)#0>": 2,
-      "<anon isStoryTicket/raw.map(l)#0>": 2,
+      "<anon expandEpicIds/concurrentMap(id)#0>": 1,
+      "<anon expandEpicIds/entries.map(e)#0>": 1,
+      "<anon readOpenChildren/concurrentMap(id)#0>": 1,
+      "<anon readOpenChildren/reads.filter(read)#0>": 2,
+      "childProblem": 4,
+      "expandEpic": 3,
       "expandEpicIds": 8.016858005023686,
       "isStoryTicket": 2,
-      "noChildrenError": 2
+      "noChildrenError": 2,
+      "readOpenChildren": 1
     },
     ".agents/scripts/lib/orchestration/epic-rollup.js": {
       "<anon candidateEpics/epics.filter(epic)#0>": 1,
@@ -7148,25 +7153,24 @@
     },
     ".agents/scripts/lib/orchestration/resolve-stories.js": {
       "<anon assertDispatchable/labels.some(l)#0>": 1,
+      "<anon assigneeLogins/issue.assignees.filter(a)#0>": 2,
       "<anon buildStoriesEnvelope/map(s)#0>": 1,
       "<anon buildStoriesEnvelope/sort(a,b)#0>": 1,
       "<anon buildStoriesEnvelope/sort(a,b)#1>": 1,
       "<anon buildStoriesEnvelope/sorted.map(id,title,url,labels,state)#0>": 1,
-      "<anon normalizeIssueLabels/filter(n)#0>": 2,
-      "<anon normalizeIssueLabels/raw.map(l)#0>": 2,
       "<anon storiesToDag/stories.map(s)#0>": 1,
       "<anon storiesToDag/stories.map(s)#1>": 1,
       "<anon storyFootprintPaths/filter(p)#0>": 2.049157942649067,
       "<anon storyFootprintPaths/map(entry)#0>": 1.0122894856622666,
       "<anon storyFootprintPaths/map(p)#0>": 1.0122894856622666,
-      "<anon toStoryRecord/issue.assignees.filter(a)#0>": 2.0043156492860636,
       "<anon withTicketCache/cached.getTicket(id)#0>": 2,
+      "<anon withTicketCache/cached.primeTickets(listed)#0>": 2,
       "<anon withTicketCache/cached.ticketTitle(id)#0>": 1,
       "assertDispatchable": 4,
+      "assigneeLogins": 2,
       "buildStoriesEnvelope": 1,
       "isSatisfiedBlocker": 2,
       "nativeBlockedByNumbers": 7,
-      "normalizeIssueLabels": 2,
       "parseIds": 3,
       "readNativeBlockedBy": 1,
       "readTitle": 2,
@@ -9104,6 +9108,10 @@
       "sameLogin": 3,
       "settleUncontested": 3
     },
+    ".agents/scripts/lib/orchestration/ticket-reads.js": {
+      "listOpenStories": 3,
+      "primeFromListing": 4
+    },
     ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js": {
       "<anon computeAssembledConflictFindings/map(story)#0>": 2,
       "<anon computeSharedEditorFindings/entries.map(e)#0>": 1,
@@ -9240,6 +9248,21 @@
       "toggleTasklistCheckbox": 6,
       "transitionTicketState": 5,
       "validateTransitionInputs": 2
+    },
+    ".agents/scripts/lib/orchestration/unmet-blockers.js": {
+      "<anon judgeLoneStory/unmetBlockers.map(id,state)#0>": 1,
+      "<anon judgeLoneStory/unmetBlockers.map(id)#0>": 1,
+      "<anon listUnmetBlockers/dag.map(node)#0>": 1,
+      "<anon listUnmetBlockers/map(id,blocks)#0>": 2,
+      "<anon listUnmetBlockers/sort(a,b)#0>": 1,
+      "<anon resolveForeignBlockers/concurrentMap(id)#0>": 3,
+      "<anon resolveForeignBlockers/dag.flatMap(node)#0>": 1,
+      "<anon resolveForeignBlockers/filter(dep)#0>": 1,
+      "<anon resolveForeignBlockers/resolved.filter(id)#0>": 1,
+      "judgeLoneStory": 4,
+      "listUnmetBlockers": 4,
+      "renderCommand": 4,
+      "resolveForeignBlockers": 1
     },
     ".agents/scripts/lib/orchestration/verify-credit.js": {
       "<anon classifyVerifyEntries/filter(command)#0>": 1,
@@ -10117,14 +10140,11 @@
       "treeFingerprint": 4
     },
     ".agents/scripts/lib/wave-runner/cross-run-overlap.js": {
-      "<anon buildReport/nodes.filter(node)#0>": 2,
-      "<anon startCrossRunProbe/report(nodes)#0/nodes.map(n)#0>": 1,
-      "<anon startCrossRunProbe/report(nodes)#0>": 1,
-      "buildReport": 2,
+      "<anon reportCrossRunOverlaps/nodes.filter(node)#0>": 2,
+      "<anon reportCrossRunOverlaps/nodes.map(n)#0>": 1,
       "findCrossRunOverlaps": 2,
-      "listOpenStories": 3,
       "outsideInFlight": 4,
-      "startCrossRunProbe": 1
+      "reportCrossRunOverlaps": 2
     },
     ".agents/scripts/lib/wave-runner/footprint.js": {
       "<anon collectGlobHits/theirs.concrete.some(path)#0>": 1,
@@ -10159,6 +10179,7 @@
       "<anon probeLiveState/stories.map(s)#1>": 1,
       "<anon probeLiveState/stories.map(s)#2>": 1,
       "<anon probeLiveState/warn()#0>": 1,
+      "<anon refuseEpics/expansions.map(epicId)#0>": 1,
       "createProbeContext": 1,
       "deriveBlockedIds": 1,
       "deriveConfirmIds": 1,
@@ -10166,6 +10187,7 @@
       "deriveInFlightIds": 5,
       "probeLiveState": 2,
       "projectInFlightLabels": 3,
+      "refuseEpics": 2,
       "validateProbeFlags": 10
     },
     ".agents/scripts/lib/wave-runner/ready-set.js": {
@@ -10927,23 +10949,20 @@
       "runCli": 1
     },
     ".agents/scripts/resolve-stories.js": {
-      "<anon fetchStories/childIds.map(c)#0>": 1.0004064421074024,
-      "<anon fetchStories/concurrentMap(id)#0>": 2.0932944606413995,
+      "<anon announceEpics/childIds.map(c)#0>": 1,
       "<anon fetchStories/getTicket(id)#0>": 1,
+      "<anon fetchStories/resolvedIds.map(id,i)#0>": 1,
       "<anon fetchStories/warn(m)#0>": 1,
-      "<anon foreignDoneFor/stories.map(s)#0>": 1,
-      "<anon foreignDoneFor/warn(m)#0>": 1,
+      "<anon foreignBlockersFor/stories.map(s)#0>": 1,
+      "<anon foreignBlockersFor/warn(m)#0>": 1,
       "<anon readNativeEdges/concurrentMap(story)#0>": 1,
-      "<anon resolveForeignDone/concurrentMap(id)#0>": 2.5,
-      "<anon resolveForeignDone/dag.flatMap(node)#0>": 1.013824,
-      "<anon resolveForeignDone/filter(dep)#0>": 1.013824,
-      "<anon resolveForeignDone/resolved.filter(id)#0>": 1.013824,
+      "<anon readNativeEdges/stories.filter(story)#0>": 1,
       "<anon runResolveStories/warn()#0>": 1,
+      "announceEpics": 1,
       "fetchStories": 1.0004064421074024,
-      "foreignDoneFor": 1,
+      "foreignBlockersFor": 1,
       "main": 12,
       "readNativeEdges": 1,
-      "resolveForeignDone": 2.055296,
       "resolveStoriesProvider": 1.6297376093294462,
       "runResolveStories": 3,
       "toRunOptions": 2

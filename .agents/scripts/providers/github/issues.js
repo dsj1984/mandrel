@@ -127,7 +127,8 @@ export class IssuesGateway {
    * @returns {Promise<Array<object>>} Mapped tickets (`id` is the issue number).
    * @field-manifest /repos/{owner}/{repo}/issues: number, id, node_id, title,
    *                 body, labels, state, state_reason, closed_at, assignees,
-   *                 html_url, updated_at, pull_request
+   *                 html_url, updated_at, pull_request,
+   *                 issue_dependencies_summary.total_blocked_by
    */
   async listTicketsByLabel(opts = {}) {
     const issues = await this.listIssuesByLabel(opts);

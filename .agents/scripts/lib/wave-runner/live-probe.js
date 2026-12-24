@@ -10,16 +10,20 @@
 import {
   fetchStories,
   readNativeEdges,
-  resolveForeignDone,
   resolveStoriesProvider,
 } from '../../resolve-stories.js';
 import { AGENT_LABELS } from '../label-constants.js';
-import { buildStoriesEnvelope } from '../orchestration/resolve-stories.js';
+import {
+  buildStoriesEnvelope,
+  withTicketCache,
+} from '../orchestration/resolve-stories.js';
 import {
   currentOwner,
   normalizeOperatorHandle,
 } from '../orchestration/ticket-lease.js';
-import { startCrossRunProbe } from './cross-run-overlap.js';
+import { listOpenStories } from '../orchestration/ticket-reads.js';
+import { resolveForeignBlockers } from '../orchestration/unmet-blockers.js';
+import { reportCrossRunOverlaps } from './cross-run-overlap.js';
 import { classifyStory, storyIdOf } from './ready-set.js';
 
 /**
@@ -137,11 +141,28 @@ export function createProbeContext({
 }
 
 /**
+ * A beat re-reads its ids every time, so an Epic in them would lose each
+ * child as it lands and the run could never report done.
+ *
+ * @param {Array<{ epicId: number }>} expansions
+ * @param {number[]} ids The set with every Epic replaced by its open children.
+ */
+function refuseEpics(expansions, ids) {
+  if (expansions.length === 0) return;
+  const epics = expansions.map(({ epicId }) => `#${epicId}`).join(', ');
+  throw new Error(
+    `a run takes Story ids only. Replace each Epic (${epics}) with its open ` +
+      `child Stories: --stories ${ids.join(',')}`,
+  );
+}
+
+/**
  * Probe live state into `planReadySet`'s inputs. Two-pass envelope build: the
  * second pass folds foreign blockers that are done into `done[]`, or a Story
  * blocked by work landed outside the set would wedge. Nodes carry live labels
  * because the kernel classifies from them; without them an executing Story is
- * re-dispatched.
+ * re-dispatched. One listing answers for every open Story; only an id it lacks
+ * is read alone, or every id when it failed. An Epic id is refused.
  *
  * @param {object} args
  * @param {number[]} args.ids
@@ -174,17 +195,22 @@ export async function probeLiveState({
   self,
   warn,
 }) {
-  const crossRun = startCrossRunProbe(provider);
+  const listing = await listOpenStories(provider);
+  const tickets = withTicketCache(provider);
+  tickets.primeTickets(listing.tickets);
   // The `agent::*` guard is an admission check; a just-dispatched Story is
   // legitimately unlabelled until init flips it, so a per-beat probe allows it.
-  const stories = await fetchStories(provider, ids, { allowUnlabelled: true });
+  const stories = await fetchStories(tickets, ids, {
+    allowUnlabelled: true,
+    onExpanded: refuseEpics,
+  });
   const nativeEdges = native
     ? await readNativeEdges({ provider, stories, owner, repo })
     : new Map();
 
   const provisional = buildStoriesEnvelope({ stories, nativeEdges, warn });
-  const foreignDone = await resolveForeignDone({
-    provider,
+  const { done: foreignDone } = await resolveForeignBlockers({
+    provider: tickets,
     dag: provisional.dag,
     inSetIds: new Set(stories.map((s) => s.id)),
   });
@@ -227,7 +253,7 @@ export async function probeLiveState({
       .filter((id) => !foreignHeld.has(id))
       .sort((a, b) => a - b),
     foreignHeld: [...foreignHeld].map(([id, holder]) => ({ id, holder })),
-    ...(await crossRun.report(nodes)),
+    ...reportCrossRunOverlaps(listing, nodes),
   };
 }
 
