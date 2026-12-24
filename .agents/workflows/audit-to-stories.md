@@ -304,7 +304,9 @@ filings, which a sweep therefore never re-files.
 
 **The lens key.** The same footer also carries `lens␟<lens>␟<file>`, so a
 finding whose dimension was reworded ("DRY", then "DRY (Don't Repeat
-Yourself)") is recognised while its Issue is open. It never matches a closed
+Yourself)") is recognised while its Issue is open. Findings matched this way
+form groups of their own (`tracked:<key>`), so the match never skips a new
+finding that shares the file. It never matches a closed
 Issue, and a finding without a file, or from a report that is not a canonical
 lens, has none.
 

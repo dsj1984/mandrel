@@ -146,7 +146,7 @@ test('--auto keeps every summary field a sweep reads and reports lens matches', 
   ]);
   assert.deepEqual(summary.lensMatches, [
     {
-      groupKey: 'file:src/auth/login.js',
+      groupKey: 'tracked:file:src/auth/login.js',
       finding: 'SQLi in login handler',
       issue: 71,
     },

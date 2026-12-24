@@ -751,6 +751,66 @@ describe('narrowing a saved plan (--scan --plan --severity)', () => {
     });
   }
 
+  it('skips a lens match alone, never the new findings grouped with it', async () => {
+    const mixed = path.join(dir, 'mixed');
+    fs.mkdirSync(mixed, { recursive: true });
+    const words = 'duplicated parser branches handle quoting differently';
+    const write = (lens, tally, ...blocks) =>
+      fs.writeFileSync(
+        path.join(mixed, `audit-${lens}-results.md`),
+        report(tally, ...blocks),
+      );
+    write(
+      'clean-code',
+      'Critical 0 / High 2 / Medium 0 / Low 0',
+      block('Copied parser', 'High', 'src/p.js', 'DRY (reworded)', words),
+      // No file, and enough shared words to join the group above.
+      block('Parser vocabulary', 'High', null, 'Naming', words),
+    );
+    write(
+      'quality',
+      'Critical 0 / High 1 / Medium 0 / Low 0',
+      block('Untested parser', 'High', 'src/p.js', 'Gaps', 'No test.'),
+    );
+    const corpus = [
+      {
+        number: 91,
+        state: 'open',
+        body: keys('dry␟src/p.js', 'lens␟clean-code␟src/p.js'),
+      },
+      {
+        number: 92,
+        state: 'closed',
+        state_reason: 'not_planned',
+        body: keys('coverage␟src/p.js', 'lens␟quality␟src/p.js'),
+      },
+    ];
+    const plan = await buildPlan(
+      {
+        glob: path.join(mixed, 'audit-*-results.md'),
+        useProvider: false,
+        issuesFile: 'issues.json',
+      },
+      { ...silent, loadIssuesFileImpl: () => corpus },
+    );
+    const titles = (action) =>
+      plan.classifications
+        .filter((c) => c.action === action)
+        .flatMap((c) => c.group.findings.map((f) => f.title))
+        .sort();
+    assert.deepEqual(titles('create'), [
+      'Parser vocabulary',
+      'Untested parser',
+    ]);
+    assert.deepEqual(titles('skip-open'), ['Copied parser']);
+    assert.deepEqual(
+      plan.classifications.flatMap((c) => c.lensMatches),
+      [{ finding: 'Copied parser', issue: 91 }],
+    );
+    const groupKeys = plan.groups.map((g) => g.groupKey);
+    assert.equal(new Set(groupKeys).size, groupKeys.length);
+  });
+
   it('re-derives a group whose tracked finding was dropped', async () => {
     const { plan, listed } = await scan('all');
     assert.deepEqual(listed, ['audit::clean-code', 'audit::security']);

@@ -156,13 +156,29 @@ async function runDedupPhase(
 }
 
 /**
+ * A match by lens and file alone is a weak one, so it may skip the finding it
+ * answers and nothing else. Those findings are grouped apart: one match skips
+ * its whole group, which would hide new findings that merely share a file.
+ *
+ * @param {Array<object>} findings — answered.
+ */
+function groupAnswered(findings) {
+  const { groups } = groupFindings(findings.filter((f) => !f.dedup.byLens));
+  const tracked = groupFindings(findings.filter((f) => f.dedup.byLens));
+  return [
+    ...groups,
+    ...tracked.groups.map((g) => ({ ...g, groupKey: `tracked:${g.groupKey}` })),
+  ];
+}
+
+/**
  * The part of a plan that follows from its answered findings alone, so a fresh
  * scan and a narrowed plan cannot differ.
  *
  * @param {Array<object>} findings
  */
 function groupAndClassify(findings) {
-  const { groups } = groupFindings(findings);
+  const groups = groupAnswered(findings);
   const { classifications, summary } = classifyGroups(groups);
   return { findings, groups, classifications, summary };
 }
