@@ -7,6 +7,8 @@ file is when to refresh and the procedure.
 ## Where the roster and commands live
 
 - **Snapshots:** each file under `baselines/` is one gate kind's snapshot.
+  Duplication has none: its check scans both sides, and a rise is accepted by
+  the body line the capsule describes, not by this procedure.
 - **Commands:** the `package.json` scripts named for the kind —
   `<kind>:update` (diff-scoped), `<kind>:reanchor` (full re-anchor) where the
   kind has both scopes, and its `:check` script.

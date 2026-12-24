@@ -77,8 +77,7 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
 `agent::blocked` and posts `friction`. A re-run skips every step still valid for HEAD. Past the sync ceiling → **background**, explicit timeout: parallel-tooling Rule 2.
 
 1. **Base merge:** merge `origin/<baseBranch>` into the Story branch
-   **first**, ahead of every check: close's base-sync then no-ops. Then close's **duplication re-score**, committed
-   **untagged** before any credit.
+   **first**, ahead of every check: close's base-sync then no-ops.
 2. **Preflight — blocking.** Fast lane: test-weakening, `delivery.handoff.firstChecks`,
    `check-baselines`; a finding stops there. Then `typecheck`/`lint`/`format`
    (close's credit), `quality-preview.js --crap-floor` (a floor breach
