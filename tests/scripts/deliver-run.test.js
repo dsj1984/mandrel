@@ -27,6 +27,7 @@ import {
   renderStalledDispatchReason,
   resolveRunIds,
   runDeliverRunBeat,
+  runDeliverRunPeek,
 } from '../../.agents/scripts/deliver-run.js';
 import { resolveStoryWorkerModel } from '../../.agents/scripts/lib/config/agent-models.js';
 import { noteRefusedLimit } from '../../.agents/scripts/lib/gh-rate-limit.js';
@@ -84,8 +85,15 @@ const node = (id, { dependsOn = [], files = [], labels = [] } = {}) => ({
  * which is how a Story handed out on an earlier beat stays withheld while its
  * real label is still landing.
  */
-const beat = async (probed, overrides = {}, deps = {}) =>
-  runDeliverRunBeat(
+const beat = (probed, overrides, deps) =>
+  drive(runDeliverRunBeat, probed, overrides, deps);
+
+/** The same run through `--peek`. */
+const peek = (probed, overrides, deps) =>
+  drive(runDeliverRunPeek, probed, overrides, deps);
+
+const drive = async (run, probed, overrides = {}, deps = {}) =>
+  run(
     {
       cwd: overrides.cwd ?? makeTempDir('deliver-run-'),
       config: CONFIG,
@@ -250,6 +258,228 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
   });
 });
 
+describe('deliver-run — --peek shows the next beat and changes nothing', () => {
+  const FOREIGN = 999;
+  const inFlight = node(103, {
+    files: ['lib/held.js'],
+    labels: ['agent::executing'],
+  });
+  const CASES = {
+    'ready and in-flight Stories, with both kinds of withhold': {
+      nodes: [
+        node(101, { files: ['lib/a.js'] }),
+        node(102, { files: ['lib/a.js'] }),
+        inFlight,
+        node(104, { files: ['lib/held.js'] }),
+      ],
+      inFlightRecords: [inFlight],
+      inFlight: 1,
+      exit: 0,
+    },
+    'a blocked sibling beside movable work': {
+      nodes: [node(101, { labels: ['agent::blocked'] }), node(102)],
+      blockedIds: [101],
+      exit: 0,
+    },
+    'a run paused on a block': {
+      nodes: [node(101, { labels: ['agent::blocked'] })],
+      blockedIds: [101],
+      exit: 4,
+    },
+    'a wedge on a blocker outside the set': {
+      nodes: [node(101, { dependsOn: [FOREIGN] })],
+      exit: 3,
+    },
+    'a dependency cycle': {
+      nodes: [node(101, { dependsOn: [102] }), node(102, { dependsOn: [101] })],
+      exit: 2,
+    },
+    'a finished run': {
+      nodes: [node(101, { labels: ['agent::done'] })],
+      doneIds: new Set([101]),
+      exit: 0,
+    },
+  };
+
+  /** The withheld rows of a peek, in the shape a beat reports them. */
+  const withheldOf = (envelope) =>
+    [
+      ...envelope.inFlightReservation.withheld,
+      ...envelope.footprintGuard.withheld.map((w) => ({
+        ...w,
+        reason: 'beat-peer',
+      })),
+    ].map(({ id, blockedBy, reason, paths }) => ({
+      id,
+      blockedBy,
+      reason,
+      paths,
+    }));
+
+  /** Every path under the checkout with its content, directories included. */
+  const snapshot = (cwd) =>
+    readdirSync(cwd, { recursive: true, withFileTypes: true })
+      .map((entry) => {
+        const full = path.join(entry.parentPath, entry.name);
+        return [full, entry.isFile() ? readFileSync(full, 'utf8') : null];
+      })
+      .sort(([a], [b]) => (a < b ? -1 : 1));
+
+  for (const [label, { exit, ...probed }] of Object.entries(CASES)) {
+    it(`agrees with the beat that follows: ${label}`, async () => {
+      const cwd = makeTempDir('deliver-run-');
+      const args = {
+        stories: probed.nodes.map((n) => n.id).join(','),
+        cwd,
+        // The fixture states its in-flight records; the stub would empty them.
+        ...(probed.inFlightRecords
+          ? {
+              probe: async () => ({
+                doneIds: new Set(),
+                blockedIds: [],
+                foreignHeld: [],
+                ...probed,
+              }),
+            }
+          : {}),
+      };
+      const seen = await peek(probed, args);
+      assert.deepEqual(snapshot(cwd), [], 'no run folder is created');
+      const next = await beat(probed, args);
+
+      assert.strictEqual(seen.exitCode, exit);
+      assert.strictEqual(next.exitCode, exit);
+      assert.strictEqual(seen.envelope.kind, 'stories-ready-set');
+      assert.deepEqual(
+        seen.envelope.ready,
+        next.envelope.ready.map((r) => r.id),
+      );
+      assert.deepEqual(withheldOf(seen.envelope), next.envelope.withheld);
+      for (const key of [
+        'inFlight',
+        'concurrencyCap',
+        'blocked',
+        'blockedReason',
+        'wedged',
+        'cycleError',
+        'foreignHeld',
+        'stalledDispatch',
+      ]) {
+        assert.deepEqual(seen.envelope[key], next.envelope[key], key);
+      }
+      assert.strictEqual(seen.envelope.epilogueDue, next.envelope.done);
+    });
+  }
+
+  it('covers both withhold kinds in the first case', async () => {
+    const { exit: _exit, ...probed } = Object.values(CASES)[0];
+    const { envelope } = await peek(probed, {
+      stories: '101,102,103,104',
+      probe: async () => ({
+        doneIds: new Set(),
+        blockedIds: [],
+        foreignHeld: [],
+        ...probed,
+      }),
+    });
+    assert.deepEqual(
+      withheldOf(envelope).map(({ id, reason }) => [id, reason]),
+      [
+        [104, 'in-flight-earlier-beat'],
+        [102, 'beat-peer'],
+      ],
+    );
+  });
+
+  it('reads the ledger: a handed-out Story is not ready, and no file changes', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const probed = { nodes: [node(101), node(102)] };
+    const args = { stories: '101,102', cwd };
+    const first = await beat({ nodes: [node(101)] }, args);
+    assert.deepEqual(
+      first.envelope.ready.map((r) => r.id),
+      [101],
+    );
+    const before = snapshot(cwd);
+
+    const { envelope, exitCode } = await peek(probed, args);
+    assert.strictEqual(exitCode, 0);
+    assert.deepEqual(envelope.ready, [102]);
+    assert.strictEqual(envelope.inFlight, 1);
+    assert.deepEqual(envelope.stalledDispatch, [101]);
+    assert.deepEqual(snapshot(cwd), before);
+
+    const next = await beat(probed, args);
+    assert.deepEqual(
+      next.envelope.ready.map((r) => r.id),
+      [102],
+    );
+  });
+
+  it('writes no docs digest or title state where a beat would write both', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    writeFileSync(path.join(cwd, 'guide.md'), '# Guide\n\n## One\n\nText.\n');
+    const args = {
+      stories: '101',
+      cwd,
+      config: {
+        ...CONFIG,
+        project: {
+          paths: { tempRoot: 'temp', docsRoot: cwd },
+          docsContextFiles: ['guide.md'],
+        },
+      },
+    };
+    const probed = {
+      nodes: [node(101, { labels: ['agent::blocked'] })],
+      blockedIds: [101],
+    };
+    const before = snapshot(cwd);
+    await peek(probed, args);
+    assert.deepEqual(snapshot(cwd), before);
+
+    const { envelope } = await beat(probed, args);
+    assert.ok(existsSync(envelope.docsDigestPath));
+    assert.ok(existsSync(path.join(envelope.runTempDir, 'session-title.json')));
+  });
+
+  it('honours --run-id when it looks for the ledger', async () => {
+    const cwd = makeTempDir('deliver-run-');
+    const probed = { nodes: [node(101)] };
+    await beat(probed, { stories: '101', cwd, runId: 'pinned' });
+    const pinned = await peek(probed, {
+      stories: '101',
+      cwd,
+      runId: 'pinned',
+    });
+    assert.deepEqual(pinned.envelope.ready, []);
+    const derived = await peek(probed, { stories: '101', cwd });
+    assert.deepEqual(derived.envelope.ready, [101]);
+  });
+
+  it('refuses --handoff and a missing --stories without ticking', async () => {
+    const tickFn = () => assert.fail('must not tick');
+    const both = await runDeliverRunPeek(
+      { stories: '101', handoff: ['101'], config: CONFIG },
+      { tickFn },
+    );
+    assert.strictEqual(both.exitCode, 1);
+    assert.match(both.envelope.inputError, /--peek .*--handoff/);
+
+    const none = await runDeliverRunPeek({ config: CONFIG }, { tickFn });
+    assert.strictEqual(none.exitCode, 1);
+    assert.match(none.envelope.inputError, /--stories is required/);
+  });
+
+  it('fails on a used-up limit, as the beat does', async () => {
+    noteRefusedLimit({ resource: 'core', resetAtMs: Date.now() + 60_000 });
+    await assert.rejects(
+      peek({ nodes: [node(101)] }, { stories: '101' }),
+      /rate limit exceeded \(core\)/,
+    );
+  });
+});
+
 describe('deliver-run — the run ledger (AC-2)', () => {
   it('withholds on a repeat beat with no --dispatched from the caller', async () => {
     const cwd = makeTempDir('deliver-run-');
@@ -298,6 +528,9 @@ describe('deliver-run — the run ledger (AC-2)', () => {
       const res = await beat(probed, { stories: '101', cwd: bare, runId });
       assert.strictEqual(res.exitCode, 1);
       assert.match(res.envelope.inputError, /^\[deliver-run\] --run-id: /);
+      const seen = await peek(probed, { stories: '101', cwd: bare, runId });
+      assert.strictEqual(seen.exitCode, 1);
+      assert.match(seen.envelope.inputError, /^\[deliver-run\] --run-id: /);
       assert.equal(existsSync(path.join(bare, 'temp')), false);
     }
   });
@@ -309,6 +542,11 @@ describe('deliver-run — the run ledger (AC-2)', () => {
     const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     utimesSync(ledgerPath, old, old);
     const before = readFileSync(ledgerPath, 'utf8');
+    await peek({ nodes: [node(101)] }, { stories: '101', cwd });
+    assert.ok(
+      Date.now() - statSync(ledgerPath).mtimeMs > 60_000,
+      'a peek writes nothing, dates included',
+    );
 
     const { exitCode } = await runDeliverRunBeat(
       { stories: '101', cwd, config: CONFIG },
@@ -802,6 +1040,25 @@ describe('deliver-run — CLI', () => {
     assert.match(out.stdout, /deliver-run\.js --stories/);
     assert.match(out.stdout, /--handoff/);
     assert.match(out.stdout, /--merge-watch-mode async/);
+    assert.match(out.stdout, /--peek/);
+    assert.match(
+      out.stdout,
+      /crossRunOverlaps \(--peek envelope\) is ADVISORY/,
+    );
+    assert.match(out.stdout, /crossRunOverlapProbe: "unavailable"/);
+  });
+
+  it('exits 1 on --peek with --handoff and creates nothing', () => {
+    const cwd = makeTempDir('deliver-run-');
+    const out = spawnSync(
+      process.execPath,
+      [CLI, '--stories', '101', '--peek', '--handoff', '101', '--cwd', cwd],
+      { encoding: 'utf8' },
+    );
+    assert.strictEqual(out.status, 1);
+    assert.match(JSON.parse(out.stdout).inputError, /--peek .*--handoff/);
+    assert.match(out.stderr, /deliver-run: .*--peek/);
+    assert.deepEqual(readdirSync(cwd), []);
   });
 
   it('leaves --help to the CLI bootstrap, which never reaches main (AC-7)', () => {

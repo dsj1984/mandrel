@@ -221,10 +221,8 @@ export async function probeLiveState({
     warn: () => {},
   });
 
-  const labelsById = new Map(stories.map((s) => [s.id, s.labels ?? []]));
-  // Bodies and titles are consumed in-process only; the beat envelope stays a list of ids.
-  const bodyById = new Map(stories.map((s) => [s.id, s.body ?? '']));
-  const titleById = new Map(stories.map((s) => [s.id, s.title]));
+  // `envelope.dag` is built from `stories`, so every node has its record.
+  const storyById = new Map(stories.map((s) => [s.id, s]));
   const { inFlight: inFlightIds, unlabelled } = deriveInFlightIds(
     stories,
     dispatched,
@@ -232,15 +230,16 @@ export async function probeLiveState({
   // A foreign-held Story counts as in flight: withheld, and not a false wedge.
   const foreignHeld = deriveForeignHeld(stories, self, warn);
   for (const id of foreignHeld.keys()) inFlightIds.add(id);
-  const nodes = envelope.dag.map((node) => ({
-    ...node,
-    title: titleById.get(node.id) ?? '',
-    body: bodyById.get(node.id) ?? '',
-    labels: projectInFlightLabels(
-      labelsById.get(node.id) ?? [],
-      inFlightIds.has(node.id),
-    ),
-  }));
+  // Bodies and titles are consumed in-process only; the beat envelope stays a list of ids.
+  const nodes = envelope.dag.map((node) => {
+    const { title, body, labels } = storyById.get(node.id);
+    return {
+      ...node,
+      title,
+      body,
+      labels: projectInFlightLabels(labels, inFlightIds.has(node.id)),
+    };
+  });
   return {
     nodes,
     // Records (not just a count) so the kernel can reserve their footprints.
@@ -267,47 +266,4 @@ export async function probeLiveState({
 function projectInFlightLabels(labels, inFlight) {
   if (!inFlight || classifyStory({ labels }) === 'executing') return labels;
   return [...labels, AGENT_LABELS.EXECUTING];
-}
-
-/**
- * Keep `--probe-live` exclusive of the flag-mode inputs it derives from live
- * state (`--done`, `--in-flight`, ...), which could otherwise disagree with
- * reality. `--dispatched` is allowed because it is additive and filtered by
- * live state.
- *
- * @returns {string|null} An error message, or `null` when the flags are valid.
- */
-export function validateProbeFlags({
-  probeLive,
-  stories,
-  dag,
-  dagFile,
-  done,
-  inFlight,
-  dispatched,
-} = {}) {
-  if (!probeLive) {
-    if (dispatched != null) {
-      return '--dispatched requires --probe-live (it augments the live-derived in-flight set; flag mode uses --in-flight <n>)';
-    }
-    return stories
-      ? '--stories requires --probe-live (it names the run to probe from live state)'
-      : null;
-  }
-  const conflicting = [
-    dag ? '--dag' : null,
-    dagFile ? '--dag-file' : null,
-    done != null ? '--done' : null,
-    inFlight != null ? '--in-flight' : null,
-  ].filter(Boolean);
-  if (conflicting.length > 0) {
-    return (
-      `--probe-live is mutually exclusive with ${conflicting.join(', ')}: it resolves the graph ` +
-      `and derives done / in-flight from live state. Drop the flag(s), or use the legacy flag mode.`
-    );
-  }
-  if (!stories) {
-    return '--probe-live requires --stories <csv> of Story ids';
-  }
-  return null;
 }

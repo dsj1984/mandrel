@@ -15,7 +15,7 @@ import { globMatcher, scanGlob } from '../util/glob-match.js';
  * One class today; kept on the envelope so consumers keyed on `source` stay
  * stable if a second class appears.
  */
-export const OVERLAP_SOURCES = Object.freeze({
+const OVERLAP_SOURCES = Object.freeze({
   DECLARED: 'declared-overlap',
 });
 

@@ -5,7 +5,7 @@
  * the run ledger as the dispatched list, write a dispatch prompt per ready
  * Story, and render each hand-off's close command. Scheduling is entirely the
  * tick's, and so is the exit-code contract — the loop's stopping rules must
- * not get a second dialect.
+ * not get a second dialect. `--peek` prints that tick alone and writes nothing.
  */
 
 import { createHash } from 'node:crypto';
@@ -28,14 +28,15 @@ import { NEXT_COMMANDS } from './lib/orchestration/story-deliver-terminal.js';
 import { expandIdList } from './lib/util/parse-id-list.js';
 import {
   BLOCKED_EXIT_CODE,
+  inputErrorResult,
   runProbedStoriesWaveTick,
-} from './stories-wave-tick.js';
+} from './lib/wave-runner/tick-beat.js';
 
 const INPUT_ERROR_EXIT_CODE = 1;
 
 const USAGE = {
   invocation:
-    'node .agents/scripts/deliver-run.js --stories <ids> [--handoff <id>]... [--concurrency <n>] [--run-id <id>] [--cwd <path>]',
+    'node .agents/scripts/deliver-run.js --stories <ids> [--handoff <id>]... [--peek] [--concurrency <n>] [--run-id <id>] [--cwd <path>]',
   summary:
     'Run one beat of a multi-Story delivery: tick from live state, write a dispatch prompt per ready Story, and render the close command for each hand-off. Prints one JSON envelope.',
   flags: [
@@ -48,6 +49,10 @@ const USAGE = {
       'A Story whose worker has pushed its branch. Repeatable. Each one gets a close[] entry carrying the exact single-story-close.js command.',
     ],
     [
+      '--peek',
+      'Print what the next beat would see and change nothing: no run folder, ledger, prompt, docs digest or title state. Reads the existing ledger, so the answer matches the beat that follows. Same exit codes. Refused with --handoff (exit 1).',
+    ],
+    [
       '--concurrency <n>',
       'Per-beat concurrency override, forwarded to the tick. Omit it so delivery.deliverRunner.concurrencyCap (and any .agentrc.local.json override) wins.',
     ],
@@ -58,12 +63,14 @@ const USAGE = {
     ['--cwd <path>', 'Main checkout. Default: the current directory.'],
   ],
   notes: [
-    'The run ledger (<tempRoot>/run-<id>/ledger.json) records every id handed out\nas ready, so a repeat beat withholds it with no --dispatched bookkeeping from\nthe caller. It is additive: the tick still filters it against live state, so a\nledgered id that has since gone agent::done is dropped for you.',
+    'The run ledger (<tempRoot>/run-<id>/ledger.json) records every id handed out\nas ready, so a repeat beat withholds it with no bookkeeping from the\ncaller. It is additive: the tick still filters it against live state, so a\nledgered id that has since gone agent::done is dropped for you.',
     'A ledgered id that live state still reports as agent::ready is named in\nstalledDispatch[], with stalledDispatchReason carrying the recovery. It is a\nreport, never a release: a slow init and a dead spawn read alike here, so the\noperator edits the ledger and re-beats with --run-id.',
     '--merge-watch-mode async is added to every close command when the run holds\nmore than one Story, and omitted for a run of one. Close sees a single Story\nand cannot make that call for itself.',
     'Every close command carries --worker-model: every Story a beat hands out\nis worker-dispatched.',
     'confirm[] lists every Story in the run that is closed but not yet\nagent::done (a superseded not_planned/duplicate close excluded), each with\nthe single-story-confirm-merge.js command that finishes its flip and land\ntail. Run each verbatim on every beat. It is advisory:\nit never gates done.',
     "sessionTitle is the title of a stage change, { title, apply: true }:\ndelivered over the run's ids when done, blocked over the blocked ids when any\nStory is blocked, landing when a one-Story run hands back its close, and\ndelivering on the first beat after a block clears; else null, and always null\nwith delivery.routing.sessionTitles false. Apply a non-null one\n(runbooks/session-titles.md).",
+    '--peek prints the planner envelope (kind "stories-ready-set") instead of the\nbeat envelope. Beside ready, inFlight, blocked, wedged, foreignHeld and\nstalledDispatch it explains an unfilled slot:\n  capPrecedence         the cap and what set it: config, flag or worktree-clamp\n                        (worktree isolation off clamps the cap to 1, even over\n                        --concurrency)\n  inFlightReservation   Stories withheld by one in flight from an earlier beat\n                        or held by a foreign lease, with the blocker and paths\n  footprintGuard        Stories withheld by a peer admitted on the same beat;\n                        advisory[] lists collisions seen but not enforced',
+    'crossRunOverlaps (--peek envelope) is ADVISORY: a Story of this run sharing a\nconcrete path with one in flight in another session. A beat and a peek each\nwarn about it on stderr; it never changes dispatch or the exit code. A failed\nread reports crossRunOverlapProbe: "unavailable" instead of an empty list.',
     'Exit codes:\n  0  beat emitted\n  1  input error\n  2  dependency cycle (cycleError)\n  3  wedged\n  4  blocked and nothing else can move — the HITL pause; stop the loop, do not poll\n     (a blocked Story beside movable work exits 0 with blocked[] populated)',
   ],
 };
@@ -347,32 +354,13 @@ export function resolveRunIds({ stories, handoff }) {
 }
 
 /**
- * @returns {Promise<{ envelope: object, exitCode: number }>}
+ * Where a run keeps its state, or `{ error }` for a refused `--run-id`.
+ * Resolves paths only; creates nothing.
+ *
+ * @param {{ ids: number[], runId?: string, cwd?: string, config?: object }} args
  */
-export async function runDeliverRunBeat(
-  {
-    stories,
-    handoff = [],
-    concurrency,
-    runId: runIdOverride,
-    cwd,
-    config,
-    probe,
-    context,
-  } = {},
-  deps = {},
-) {
-  const {
-    tickFn = runProbedStoriesWaveTick,
-    resolveConfigFn = resolveConfig,
-    ensureDocsDigestFn = ensureDocsDigest,
-    mkdirFn = fs.mkdirSync,
-    ...entryDeps
-  } = deps;
-
-  const { ids, handoffIds, error } = resolveRunIds({ stories, handoff });
-  if (error) return inputError(error);
-
+function resolveRun({ ids, runId: runIdOverride, cwd, config }, deps) {
+  const { resolveConfigFn = resolveConfig } = deps;
   const mainRepo = path.resolve(cwd ?? process.cwd());
   const resolved = config ?? resolveConfigFn({ cwd: mainRepo });
   const runId = runIdOverride ?? deriveRunId(ids);
@@ -380,23 +368,33 @@ export async function runDeliverRunBeat(
   try {
     dirName = runDirName(runId);
   } catch (err) {
-    return inputError(`[deliver-run] --run-id: ${err.message}`);
+    return { error: `[deliver-run] --run-id: ${err.message}` };
   }
   const runTempDir = path.resolve(
     mainRepo,
     getPaths(resolved).tempRoot,
     dirName,
   );
-  mkdirFn(runTempDir, { recursive: true });
-  const ledgerPath = path.join(runTempDir, RUN_LEDGER_BASENAME);
-  touchLedger(ledgerPath);
-  const ledgered = readLedgerDispatched(ledgerPath, entryDeps);
+  return {
+    mainRepo,
+    resolved,
+    runId,
+    runTempDir,
+    ledgerPath: path.join(runTempDir, RUN_LEDGER_BASENAME),
+  };
+}
 
-  const {
-    envelope: tick,
-    exitCode: tickExitCode,
-    records = [],
-  } = await tickFn({
+/**
+ * The one tick call, shared by a beat and a peek so the two cannot disagree.
+ *
+ * @param {{ mainRepo: string, ledgered: number[] }} run
+ */
+function tickRun(
+  { stories, concurrency, config, probe, context },
+  { mainRepo, ledgered },
+  { tickFn = runProbedStoriesWaveTick },
+) {
+  return tickFn({
     stories,
     concurrency,
     // Additive, never authoritative: the probe filters it against live state.
@@ -406,6 +404,62 @@ export async function runDeliverRunBeat(
     ...(probe ? { probe } : {}),
     ...(context ? { context } : {}),
   });
+}
+
+/**
+ * What the next beat would see, as the planner's own envelope. Writes nothing.
+ *
+ * @returns {Promise<{ envelope: object, exitCode: number }>}
+ */
+export async function runDeliverRunPeek(args = {}, deps = {}) {
+  if ([args.handoff ?? []].flat().length > 0) {
+    return inputErrorResult(
+      '[deliver-run] --peek cannot be combined with --handoff: a peek hands ' +
+        'nothing back. Drop one of the two.',
+    );
+  }
+  const { ids, error } = resolveRunIds({ stories: args.stories });
+  if (error) return inputErrorResult(error);
+
+  const run = resolveRun({ ...args, ids }, deps);
+  if (run.error) return inputErrorResult(run.error);
+  const ledgered = readLedgerDispatched(run.ledgerPath, deps);
+  const { envelope, exitCode } = await tickRun(
+    args,
+    { mainRepo: run.mainRepo, ledgered },
+    deps,
+  );
+  // The beat fails on a used-up limit too.
+  const limit = takeRefusedLimit();
+  if (limit) throw limit;
+  return { envelope, exitCode };
+}
+
+/**
+ * @returns {Promise<{ envelope: object, exitCode: number }>}
+ */
+export async function runDeliverRunBeat(args = {}, deps = {}) {
+  const {
+    ensureDocsDigestFn = ensureDocsDigest,
+    mkdirFn = fs.mkdirSync,
+    ...entryDeps
+  } = deps;
+
+  const { ids, handoffIds, error } = resolveRunIds(args);
+  if (error) return inputError(error);
+
+  const run = resolveRun({ ...args, ids }, deps);
+  if (run.error) return inputError(run.error);
+  const { mainRepo, resolved, runId, runTempDir, ledgerPath } = run;
+  mkdirFn(runTempDir, { recursive: true });
+  touchLedger(ledgerPath);
+  const ledgered = readLedgerDispatched(ledgerPath, entryDeps);
+
+  const {
+    envelope: tick,
+    exitCode: tickExitCode,
+    records = [],
+  } = await tickRun(args, { mainRepo, ledgered }, deps);
 
   if (tick?.inputError) return inputError(tick.inputError);
 
@@ -530,7 +584,7 @@ function renderConfirmEntries(ids) {
 }
 
 /**
- * @returns {{ stories?: string, handoff: string[], concurrency?: string, runId?: string, cwd?: string }}
+ * @returns {{ stories?: string, handoff: string[], peek: boolean, concurrency?: string, runId?: string, cwd?: string }}
  */
 function parseArgv(argv) {
   const { values } = parseArgs({
@@ -538,6 +592,7 @@ function parseArgv(argv) {
     options: {
       stories: { type: 'string' },
       handoff: { type: 'string', multiple: true },
+      peek: { type: 'boolean' },
       concurrency: { type: 'string' },
       'run-id': { type: 'string' },
       cwd: { type: 'string' },
@@ -548,6 +603,7 @@ function parseArgv(argv) {
   return {
     stories: values.stories,
     handoff: values.handoff ?? [],
+    peek: Boolean(values.peek),
     concurrency: values.concurrency,
     runId: values['run-id'],
     cwd: values.cwd,
@@ -555,7 +611,10 @@ function parseArgv(argv) {
 }
 
 async function main(argv) {
-  const { envelope, exitCode } = await runDeliverRunBeat(parseArgv(argv));
+  const { peek, ...args } = parseArgv(argv);
+  const { envelope, exitCode } = await (peek
+    ? runDeliverRunPeek(args)
+    : runDeliverRunBeat(args));
   process.stdout.write(`${JSON.stringify(envelope)}\n`);
   if (exitCode !== 0) {
     Logger.error(
