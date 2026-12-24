@@ -81,7 +81,7 @@ export async function pollUntilTerminal({
   while (!allTerminal(currentOutcomes) && currentPolls < maxPolls) {
     await sleepFn(pollIntervalMs);
     currentPolls += 1;
-    const probe = ghPrChecksFn({ prUrl, cwd, repo });
+    const probe = await ghPrChecksFn({ prUrl, cwd, repo });
     const entries = parseGhPrChecks(probe.stdout);
     if (entries.length === 0 && probe.status !== 0 && probe.status !== 8) {
       logger.warn?.(

@@ -4,10 +4,15 @@
  * skip or wait forever on a check.
  */
 
-import { runGh as spawnGh } from '../gh-exec.js';
+import {
+  gh as defaultGh,
+  prTransportOf,
+  runGh as spawnGh,
+} from '../gh-exec.js';
 import { defaultSleep } from '../util/sleep.js';
 import { applyBehindUpdate } from './behind-recovery.js';
 import { createCancelledRunDiscount } from './cancelled-run-discount.js';
+import { readFaultOf } from './check-read-fault.js';
 import { checkVerdict } from './check-state.js';
 import {
   allTerminal,
@@ -17,6 +22,7 @@ import {
   promotePendingToStillRunning,
   reduceOutcomes,
 } from './pr-watch-poll.js';
+import { createRestWatchPorts } from './pr-watch-rest.js';
 
 /**
  * `gh` has no `<owner/repo>#<number>` form (it parses one as a branch), so
@@ -77,6 +83,26 @@ function ghPrUpdateBranch({ prUrl, ...port }) {
   return runGh(['pr', 'update-branch', prUrl], port);
 }
 
+/**
+ * The default ports: `gh pr` porcelain, or REST where the session refuses the
+ * GraphQL it needs. The transport is settled on first use.
+ *
+ * @param {{ gh?: object, sleepFn?: (ms: number) => Promise<unknown> }} [deps]
+ */
+export function createWatchPorts({
+  gh = defaultGh,
+  sleepFn = defaultSleep,
+} = {}) {
+  const rest = createRestWatchPorts({ api: gh.api, sleepFn });
+  const routed = (viaGraphql, viaRest) => async (port) =>
+    (await prTransportOf(gh)) === 'rest' ? viaRest(port) : viaGraphql(port);
+  return {
+    ghPrChecksFn: routed(ghPrChecks, rest.checks),
+    ghPrViewFn: routed(ghPrView, rest.view),
+    ghPrUpdateBranchFn: routed(ghPrUpdateBranch, rest.updateBranch),
+  };
+}
+
 /** Gate for BEHIND recovery: never auto-update into a failing PR. */
 function allGreen(outcomes) {
   const values = Object.values(outcomes);
@@ -87,11 +113,13 @@ function allGreen(outcomes) {
 /**
  * Never poll an empty name set: `allTerminal({})` is vacuously true and would
  * report a red verdict with no failing check. `gh` overloads non-zero for
- * "none attached yet" and a real fault, so classification is the caller's.
+ * "none attached yet" and a real fault: `readFault` names the faults that are
+ * provable, and the caller classifies the rest.
  */
 function emptyRequiredChecksResult(first, logger) {
   // `gh` exits 8 while checks are pending — expected, not a failure.
   const ghFaulted = first.status !== 0 && first.status !== 8;
+  const readFault = readFaultOf(first);
   if (ghFaulted) {
     logger.warn?.(
       `[Watcher] gh pr checks failed (status=${first.status}): ${first.stderr}`,
@@ -108,12 +136,13 @@ function emptyRequiredChecksResult(first, logger) {
     stillRunning: false,
     requiredChecksEmpty: true,
     error: `gh-checks-${ghFaulted ? 'failed' : 'empty'}:status=${first.status}`,
+    ...(readFault ? { readFault } : {}),
   };
 }
 
 function updateBranchPort(ctx) {
   return async () => {
-    const update = ctx.ghPrUpdateBranchFn(ctx.target);
+    const update = await ctx.ghPrUpdateBranchFn(ctx.target);
     return update.status === 0
       ? { ok: true }
       : { ok: false, detail: `status=${update.status}: ${update.stderr}` };
@@ -122,7 +151,7 @@ function updateBranchPort(ctx) {
 
 /** One BEHIND-recovery attempt; true only when the branch head moved. */
 async function recoverBehind(ctx, updatesUsed) {
-  const view = ctx.ghPrViewFn(ctx.target);
+  const view = await ctx.ghPrViewFn(ctx.target);
   if (view.status !== 0) {
     ctx.logger.warn?.(
       `[Watcher] gh pr view failed (status=${view.status}): ${view.stderr}`,
@@ -220,6 +249,8 @@ function finalVerdict(ctx, state) {
  * @param {number} [opts.maxResumes]       Re-arms after the poll cap fires with
  *   checks pending and none failed, before a `still-running` verdict.
  * @param {{ info?: Function, warn?: Function, debug?: Function }} opts.logger
+ * @param {object} [opts.ports]            {@link createWatchPorts}; a caller
+ *   that re-runs the watch passes one set, so what it has read is kept.
  * @param {{status:number,stdout:string,stderr:string}} [opts.firstProbe]
  *   An already-issued `gh pr checks` result, so the first call is not
  *   double-spent.
@@ -234,9 +265,11 @@ function finalVerdict(ctx, state) {
  *   stillRunning: boolean,
  *   requiredChecksEmpty?: boolean,
  *   error?: string,
+ *   readFault?: { kind: 'refused'|'failed', detail: string },
  * }>}
  *   `outcomes` never contains `'pending'`. `requiredChecksEmpty` / `error`
- *   are set only when the first probe resolved no required-check names.
+ *   are set only when the first probe resolved no required-check names, and
+ *   `readFault` when that is because the read itself got no answer.
  */
 export async function watchPrToTerminal({
   prUrl,
@@ -246,16 +279,17 @@ export async function watchPrToTerminal({
   maxUpdates,
   maxResumes = 0,
   pollIntervalMs,
-  ghPrChecksFn = ghPrChecks,
-  ghPrViewFn = ghPrView,
-  ghPrUpdateBranchFn = ghPrUpdateBranch,
   sleepFn = defaultSleep,
+  ports = createWatchPorts({ sleepFn }),
+  ghPrChecksFn = ports.ghPrChecksFn,
+  ghPrViewFn = ports.ghPrViewFn,
+  ghPrUpdateBranchFn = ports.ghPrUpdateBranchFn,
   ghApiFn,
   logger,
   firstProbe,
 }) {
   const target = { prUrl, cwd, repo };
-  const first = firstProbe ?? ghPrChecksFn(target);
+  const first = firstProbe ?? (await ghPrChecksFn(target));
   const firstEntries = parseGhPrChecks(first.stdout);
   if (firstEntries.length === 0) {
     return emptyRequiredChecksResult(first, logger);

@@ -1627,6 +1627,10 @@
       "mi": 117.274
     },
     {
+      "path": ".agents/scripts/lib/orchestration/check-read-fault.js",
+      "mi": 104.283
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/check-state.js",
       "mi": 112.037
     },
@@ -1985,6 +1989,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/pr-watch-poll.js",
       "mi": 109.534
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/pr-watch-rest.js",
+      "mi": 106.969
     },
     {
       "path": ".agents/scripts/lib/orchestration/pr-watch.js",
@@ -3020,7 +3028,7 @@
     },
     {
       "path": ".agents/scripts/pr-watch-with-update.js",
-      "mi": 86.622
+      "mi": 87.839
     },
     {
       "path": ".agents/scripts/providers/github.js",
