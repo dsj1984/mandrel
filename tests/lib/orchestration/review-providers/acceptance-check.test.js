@@ -16,7 +16,10 @@ import {
   buildReviewDeposit,
   depositAsComputedReview,
 } from '../../../../.agents/scripts/lib/orchestration/review-deposit.js';
-import { readReviewHistory } from '../../../../.agents/scripts/lib/orchestration/review-history.js';
+import {
+  readReviewHistory,
+  recordOverriddenIds,
+} from '../../../../.agents/scripts/lib/orchestration/review-history.js';
 import { reviewWithAcceptance } from '../../../../.agents/scripts/lib/orchestration/review-providers/acceptance-check.js';
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
 import { findingId } from '../../../../.agents/scripts/lib/orchestration/review-providers/finding-identity.js';
@@ -283,6 +286,31 @@ describe('the acceptance check inside the review', () => {
     });
   }
 
+  it('AC-11: a criterion raised again after an override is listed once, saying why it does not block', async () => {
+    const place = { file: 'src/a.js', line: 4 };
+    const first = await review({ acceptance: unmetAt(place) });
+    const { config } = first;
+    recordOverriddenIds(7, [findingId(first.out.findings[0])], { config });
+    for (const at of [place, {}]) {
+      const { out } = await review({ acceptance: unmetAt(at), config });
+      assert.equal(out.halted, false);
+      assert.equal(listed(out.report), 1);
+      assert.match(out.report, /Not blocking: .*overridden earlier/);
+    }
+  });
+
+  it('AC-11: a criterion raised again and refuted by the verifier is listed once', async () => {
+    const acceptance = unmetAt({ file: 'src/a.js', line: 4 });
+    const first = await review({ acceptance });
+    const { out } = await review({
+      acceptance: unmetAt({ file: 'src/z.js', line: 80 }),
+      config: first.config,
+      vote: 'refuted',
+    });
+    assert.equal(out.halted, false);
+    assert.equal(listed(out.report), 1);
+  });
+
   it('AC-11: a criterion carried because nobody judged it again is listed once', async () => {
     const first = await review({
       acceptance: unmetAt({ file: 'src/a.js', line: 4 }),
@@ -379,7 +407,9 @@ describe('the acceptance check inside the review', () => {
       assert.equal(later.out.halted, false);
       const [, run] = readReviewHistory(7, { config: first.config }).runs;
       const [{ status }] = run.earlierCriticals;
-      assert.match(later.out.report, new RegExp(`\\*\\*${status}\\*\\*`));
+      if (!reRaised) {
+        assert.match(later.out.report, new RegExp(`\\*\\*${status}\\*\\*`));
+      }
       return status;
     }
 

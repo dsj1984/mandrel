@@ -503,13 +503,14 @@ async function carryForward({ findings, history, reviewInput, opts, owned }) {
   return { ...checked, findings: [...findings, ...carried], outcomes };
 }
 
-/** A criterion this run raises is listed as its finding, not here as well. */
+/**
+ * A criterion this run raises, blocking or not, is listed as its finding, not
+ * here as well.
+ */
 function earlierSection(history, outcomes, findings) {
   const now = new Map(outcomes.map((o) => [o.id, o]));
   const raised = new Set(
-    findings
-      .filter((f) => isAcceptance(f) && f.severity === 'critical' && !f.carried)
-      .map(findingId),
+    findings.filter((f) => isAcceptance(f) && !f.carried).map(findingId),
   );
   const earlier = earlierCriticals(history).filter((e) => !raised.has(e.id));
   return earlier.map((e) => {

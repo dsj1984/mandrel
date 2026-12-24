@@ -28,6 +28,10 @@ const DECLARATION_PATTERNS = Object.freeze([
   new RegExp(`\\bclass\\s+(${IDENT})`, 'g'),
   new RegExp(`\\bexport\\s+(?:const|let|var)\\s+(${IDENT})`, 'g'),
 ]);
+/** A function's name up to the `(` that opens its parameter list. */
+const SIGNATURE = new RegExp(
+  `(?:\\bfunction\\b\\s*\\*?\\s*(${IDENT})|\\bexport\\s+(?:const|let|var)\\s+(${IDENT})\\s*=\\s*(?:async\\s*)?)\\s*(?=\\()`,
+);
 const EXPORT_LIST = /\bexport\s*\{([^}]*)\}/g;
 /** The path removed lines belong to; git ends a path holding a space with a tab. */
 const OLD_FILE_HEADER = /^--- a\/(.+?)\t?$/m;
@@ -68,12 +72,7 @@ function symbolsOnLine(line) {
 }
 
 /** Hunk bodies only, so the `---` header never contributes. */
-function removedLines(section) {
-  const lines = section.split('\n');
-  const firstHunk = lines.findIndex((line) => line.startsWith('@@'));
-  if (firstHunk < 0) return [];
-  return lines.slice(firstHunk).filter((line) => line.startsWith('-'));
-}
+const hunksOf = (section) => section.split(/^(?=@@ )/m).slice(1);
 
 function isSourceSection(section) {
   const file = OLD_FILE_HEADER.exec(section)?.[1];
@@ -81,21 +80,78 @@ function isSourceSection(section) {
 }
 
 /**
- * The code of a removed line with strings blanked, then comments cut (that
- * order keeps a `//` inside a URL string); `''` for a comment-only line.
+ * The code of a hunk line with strings blanked, then comments cut (that order
+ * keeps a `//` inside a URL string); `''` for a comment-only line.
  */
-function removedCode(line) {
+function hunkCode(line) {
   const body = line.slice(1);
   if (COMMENT_LINE.test(body)) return '';
   return body.replace(STRING_LITERAL, "''").replace(INLINE_COMMENT, '');
 }
 
+const parenBalance = (code) => code.split('(').length - code.split(')').length;
+
+/** The signature `code` opens: its name and the parens it leaves open. */
+function openSignature(code) {
+  const match = SIGNATURE.exec(code);
+  if (!match) return null;
+  const rest = code.slice(match.index + match[0].length);
+  return { name: match[1] ?? match[2], depth: parenBalance(rest) };
+}
+
+/**
+ * The signature the hunk header names when the hunk starts inside it. The
+ * header may name a function whose body the hunk is in, so this one counts
+ * only once its closing paren is seen.
+ */
+function headerSignature(header) {
+  const open = openSignature(header.replace(/^@@.*?@@/, ''));
+  return open?.depth > 0 ? { ...open, guessed: true } : null;
+}
+
+/**
+ * Functions with a changed line inside a parameter list that spans lines,
+ * where the declaration's first line is itself unchanged. Read on the old
+ * side, so a new function is never one.
+ */
+function resignedFunctions(hunk) {
+  const [header, ...lines] = hunk.split('\n');
+  const names = [];
+  let open = headerSignature(header);
+  let changed = false;
+  for (const line of lines) {
+    const code = hunkCode(line);
+    const added = line.startsWith('+');
+    const opened = added ? null : openSignature(code);
+    if (opened) {
+      open = opened;
+      changed = false;
+    } else if (open && !added) open.depth += parenBalance(code);
+    if (!open) continue;
+    changed ||= /^[+-]/.test(line) && code.trim() !== '';
+    if (open.depth > 0) continue;
+    if (changed) names.push(open.name);
+    open = null;
+    changed = false;
+  }
+  return open && changed && !open.guessed ? [...names, open.name] : names;
+}
+
+const removedDeclarations = (hunk) =>
+  hunk
+    .split('\n')
+    .filter((line) => line.startsWith('-'))
+    .flatMap((line) => symbolsOnLine(hunkCode(line)));
+
 /** Longest first: short names grep noisily. */
-function removedSymbols(sections) {
+function changedSymbols(sections) {
   const names = sections
     .filter(isSourceSection)
-    .flatMap(removedLines)
-    .flatMap((line) => symbolsOnLine(removedCode(line)));
+    .flatMap(hunksOf)
+    .flatMap((hunk) => [
+      ...removedDeclarations(hunk),
+      ...resignedFunctions(hunk),
+    ]);
   return [...new Set(names)].sort(
     (a, b) => b.length - a.length || a.localeCompare(b),
   );
@@ -163,7 +219,7 @@ function renderLookups(lookups, omitted, caps) {
 
 function buildCallersContext({ diff, caps, ...deps }) {
   const sections = diffSections(diff);
-  const symbols = removedSymbols(sections);
+  const symbols = changedSymbols(sections);
   const lookups = symbols
     .slice(0, caps.maxSymbols)
     .map((symbol) => ({ symbol, hits: readHits(symbol, deps) }));

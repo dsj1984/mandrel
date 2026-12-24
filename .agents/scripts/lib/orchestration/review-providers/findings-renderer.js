@@ -87,7 +87,8 @@ export function renderFinding(finding) {
 }
 
 /**
- * A repeat collapses to title, id and locations: it was posted in full before.
+ * A repeat collapses to title, id, locations and why it does not block: it was
+ * posted in full before.
  *
  * @param {Finding} finding
  */
@@ -96,10 +97,12 @@ function renderRepeat(finding) {
   const where = findingInstances(finding)
     .map((i) => `\`${formatLocation(i)}\``)
     .join(', ');
-  return (
+  return [
     `- ${emoji} ${finding.title} — \`${findingId(finding)}\`` +
-    `${where ? ` — ${where}` : ''} <!-- finding:${findingId(finding)} -->`
-  );
+      `${where ? ` — ${where}` : ''}`,
+    ...groundingNotes(finding),
+    `<!-- finding:${findingId(finding)} -->`,
+  ].join(' ');
 }
 
 /** @param {ReadonlyArray<Finding>} repeats */

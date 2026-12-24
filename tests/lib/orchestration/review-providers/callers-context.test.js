@@ -144,6 +144,66 @@ test('AC-1: a symbol only added, or declared only in a test file, is not looked 
   assert.deepEqual(grepped, ['removedOne', 'renamedOld', 'resigned']);
 });
 
+for (const [name, lines, expected] of [
+  [
+    'a parameter replaced',
+    [' export function loadWidget(', '-  id,', '+  id, opts,', ' ) {'],
+    ['loadWidget'],
+  ],
+  [
+    'a parameter only added',
+    [' function loadWidget({', '   id,', '+  opts,', ' }) {'],
+    ['loadWidget'],
+  ],
+  [
+    'an arrow function',
+    [' export const loadWidget = async (', '-  id,', ' ) => {'],
+    ['loadWidget'],
+  ],
+  [
+    'the end of the list outside the hunk',
+    [' function loadWidget(', '-  a,', '   b,', '   c,', '   d,'],
+    ['loadWidget'],
+  ],
+  [
+    'only the body changed',
+    [' function loadWidget(', '   id,', ' ) {', '-  a(1);', '+  a(2);'],
+    [],
+  ],
+  [
+    'only the body of a one-line declaration changed',
+    [' function loadWidget(id) {', '-  a(', '+  b(', '     1);'],
+    [],
+  ],
+  [
+    'only a comment in the list changed',
+    [' function loadWidget(', '-  // old', '+  // new', '   id,', ' ) {'],
+    [],
+  ],
+  [
+    'a new function',
+    ['+function loadWidget(', '+  id,', '+) {', ' const x = 1;'],
+    [],
+  ],
+]) {
+  test(`AC-1: a signature spanning lines, ${name}: ${expected.length} lookup(s)`, () => {
+    const { grepped } = run({ diff: fileDiff('src/a.js', ...lines) });
+    assert.deepEqual(grepped, expected);
+  });
+}
+
+test('AC-1: a hunk starting inside a long parameter list finds the function its header names', () => {
+  const at = (...lines) =>
+    fileDiff('src/a.js', ...lines).replace(
+      /^@@.*$/m,
+      (header) => `${header} export function loadWidget(`,
+    );
+  const inside = at('   d,', '-  e,', '+  e, f,', ' ) {');
+  assert.deepEqual(run({ diff: inside }).grepped, ['loadWidget']);
+  const body = at('   const x = a(1);', '-  b(x);', '+  c(x);', '   d(x);');
+  assert.deepEqual(run({ diff: body }).grepped, []);
+});
+
 test('AC-1: a deleted source file yields its declarations and an added one yields none', () => {
   const diff = [
     'diff --git a/src/gone away.js b/src/gone away.js',
