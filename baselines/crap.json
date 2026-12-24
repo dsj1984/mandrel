@@ -521,9 +521,7 @@
       "usageError": 6
     },
     ".agents/scripts/file-ci-gap.js": {
-      "<anon liveIntakePorts/createIssue(owner,repo,title,body,labels)#0>": 6,
       "<anon liveIntakePorts/searchIssues(query)#0>": 2,
-      "<anon liveIntakePorts/updateIssue(owner,repo,number,body)#0>": 2,
       "<anon proveLabelTransition/history.events.filter(e)#0>": 3,
       "<anon proveLabelTransition/hits.sort(a,b)#0>": 1,
       "<anon readPrLabelHistory/labels.map(l)#0>": 2,
@@ -3191,10 +3189,8 @@
       "_clearTestContextScratchCache": 1,
       "<anon artifactName(name)#0>": 6,
       "<anon runId(id)#0>": 3,
-      "<anon runLedgerPath(eid,config)#0>": 1,
       "<anon storyEpicId(id)#0>": 4,
       "<anon storyId(id)#0>": 3,
-      "<anon storyLedgerPath(eid,sid,config)#0>": 1,
       "<anon storyManifestPath(eid,sid,config)#0>": 1,
       "anchorTempRoot": 9,
       "closeGateLogName": 1,
@@ -3607,15 +3603,10 @@
       "resolveDeadExportsMode": 2
     },
     ".agents/scripts/lib/dependency-parser.js": {
-      "<anon METADATA_FIELD_KEYS.map(k)#0>": 1,
-      "<anon parseTaskMetadata/extractList/map(s)#0>": 1,
       "extractEpicIdFromBody": 3,
       "isSafeBranchComponent": 1,
       "parseBlockedBy": 1,
-      "parseBlocks": 2,
-      "parseTaskMetadata": 6,
-      "parseTaskMetadata/extractField": 3,
-      "parseTaskMetadata/extractList": 2
+      "parseBlocks": 2
     },
     ".agents/scripts/lib/dependency-version.js": {
       "resolveDependencyVersion": 5.091033227127902,
@@ -3768,12 +3759,10 @@
       "extractRecurringDefectClasses": 11,
       "fetchByLabel": 6,
       "fetchPriorFeedback": 7,
-      "formatGhError": 5.1157407407407405,
       "issueUrl": 3,
       "normalizeIssue": 7,
       "normalizeLabels": 2,
-      "restIssuesArgs": 1,
-      "runGh": 1
+      "restIssuesArgs": 1
     },
     ".agents/scripts/lib/findings/audit-finding-record.js": {
       "<anon parseRecordPayload/filter(f)#0>": 1,
@@ -4297,7 +4286,6 @@
       "parsePrNumberFromUrl": 5
     },
     ".agents/scripts/lib/github/framework-repo.js": {
-      "formatRepoSlug": 7,
       "parseRepoSlug": 5,
       "resolveOwnershipRepos": 5,
       "routeOwnership": 7
@@ -4419,8 +4407,6 @@
       "stderrTail": 1
     },
     ".agents/scripts/lib/notifications/notifier.js": {
-      "eventSeverity": 7,
-      "renderTransitionMessage": 3,
       "resolveWebhookUrl": 2
     },
     ".agents/scripts/lib/npm-scripts.js": {
@@ -4441,9 +4427,6 @@
       "emitReviewBlockedFriction": 1,
       "emptyHandoffTally": 1,
       "emptyTelemetryTally": 1,
-      "gatherRunTelemetry": 3,
-      "mergeHandoffTally": 1,
-      "mergeTelemetryTallies": 1,
       "providerIncidents": 3,
       "readStoryTally": 2,
       "recordCloseTelemetry": 2.0227769679300294,
@@ -4582,19 +4565,12 @@
       "tally": 2
     },
     ".agents/scripts/lib/observability/runtime-friction.js": {
-      "<anon emitRecoveredFrictionMarker/forEachLine(parsed)#0>": 5.077537254050926,
       "closeFailedDetails": 2,
-      "emitBlockRecoveredFriction": 1,
-      "emitCloseRecoveredFriction": 1,
       "emitInvalidTransitionFriction": 3,
-      "emitRecoveredFrictionMarker": 8.19849537037037,
       "emitRuntimeFriction": 8.240899862825788,
       "emitTerminalFriction": 2,
       "frictionForTerminal": 9,
-      "isRecoveredSignal": 7,
       "lightScopeRejectedCategory": 3,
-      "normalizeGatheredSignal": 12,
-      "parsableTimestamp": 3,
       "positiveIntOrNull": 3,
       "preview": 1
     },
@@ -4605,16 +4581,10 @@
       "violatingFieldOf": 12.544270303277019
     },
     ".agents/scripts/lib/observability/signals-writer.js": {
-      "<anon forEachSignalStreamLine/forEachLineIn(parsed,lineNumber)#0>": 1.0182242309374545,
-      "<anon listStorySignalStreams/streams.sort(a,b)#0>": 1.0073516803840878,
       "appendOne": 3.1756372325898954,
       "appendSignal": 3,
       "forEachLine": 3,
       "forEachLineIn": 5.048828125,
-      "forEachSignalStreamLine": 2.0728969237498176,
-      "listStorySignalStreams": 7.3602323388203015,
-      "readDirEntries": 1,
-      "tagSignalSource": 7,
       "validateOrDrop": 2
     },
     ".agents/scripts/lib/observability/story-outcome.js": {
@@ -5716,7 +5686,6 @@
       "hasChecksPendingEvidence": 4,
       "isChecksPendingTimeout": 3,
       "isHumanRequired": 4,
-      "isValidBlockClass": 1,
       "textIncludesAny": 1
     },
     ".agents/scripts/lib/orchestration/merge-poll.js": {
@@ -7485,7 +7454,6 @@
       "step": 2,
       "stepBaseFastForward": 4.003561788685755,
       "stepEpicRollup": 2,
-      "stepFollowUps": 2,
       "stepLeaseRelease": 3,
       "stepPlanRunLabelReap": 3,
       "stepRefCleanup": 3,
@@ -8380,14 +8348,11 @@
     ".agents/scripts/lib/orchestration/ticketing/transition.js": {
       "_resetColumnSyncCache": 1,
       "<anon _runUpwardCascade()#0>": 1,
-      "<anon dispatchTransitionNotification/catch(err)#0>": 1,
-      "<anon ticketTypeOf/ticketSnapshot.labels.find(l)#0>": 1,
       "<anon transitionTicketState/ALL_STATES.filter(state)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#0>": 1,
       "<anon transitionTicketState/priorLabels.find(l)#1>": 1,
       "boardSyncMessage": 3,
       "columnSyncFor": 3,
-      "dispatchTransitionNotification": 6,
       "emitBlockedFriction": 4,
       "loadTicketSnapshot": 3,
       "notifyTransition": 6,
@@ -8395,7 +8360,6 @@
       "registerDefaultNotifier": 2,
       "reportBoardSync": 3,
       "syncProjectStatusColumn": 1,
-      "ticketTypeOf": 2,
       "toggleTasklistCheckbox": 6,
       "transitionTicketState": 5,
       "validateTransitionInputs": 2
@@ -8547,7 +8511,6 @@
       "tokenizeTagExpression": 4.466090122894856
     },
     ".agents/scripts/lib/reserved-test-ids.js": {
-      "isPublishableTicketId": 3,
       "isReservedTestId": 3
     },
     ".agents/scripts/lib/runtime-deps/dep-resolution.js": {
@@ -11024,14 +10987,9 @@
       "stripKeywordValue": 3
     },
     "scripts/check-lifecycle-lint.js": {
-      "<anon findMergeLockoutViolations/allExempt.some(suffix)#0>": 1,
-      "<anon main/v1.map(v)#0>": 1,
-      "<anon main/v3.map(v)#0>": 1,
       "<anon walkJs(dir)#0/filter(abs,dirent)#0>": 2,
       "<anon walkJs(dir)#0>": 1,
       "findMergeLockoutViolations": 6,
-      "findPromiseAllViolations": 4,
-      "lifecycleDirFor": 1,
       "main": 2,
       "parseArgv": 3,
       "scriptsDirFor": 1
