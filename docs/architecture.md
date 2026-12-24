@@ -1498,7 +1498,7 @@ provenance-signed version in the lockfile), run `mandrel sync` to materialize
 `./.agents/`, copy `starter-agentrc.json` to their project root as
 `.agentrc.json`, and configure their `orchestration` block — see
 `.agents/docs/agentrc-reference.json` for the exhaustive reference. The ongoing upgrade path is
-`mandrel update` (bump → sync → migrate → doctor). Project-specific
+`mandrel update` (bump → sync and migrate → doctor). Project-specific
 technology context lives in `docs/architecture.md` under the **Tech Stack**
 section below — not in `.agentrc.json`.
 

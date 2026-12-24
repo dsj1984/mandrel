@@ -17,10 +17,12 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import { isSourceCheckout, runPostinstall } from '../../bin/postinstall.js';
 
 // Consumer install: force the source-checkout guard off so these suites
@@ -99,6 +101,52 @@ describe('postinstall hook — destination root (Story #3584)', () => {
       exit: () => {},
     });
     assert.equal(received, process.cwd());
+  });
+});
+
+describe('postinstall hook — the real sync, over a project owing a migration', () => {
+  it('changes no file outside .agents/ and keeps the version migrations start from', (t) => {
+    const root = makeTempDir('mandrel-postinstall-');
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    const write = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+      fs.writeFileSync(path.join(root, rel), text);
+    };
+    write(
+      'node_modules/mandrel/package.json',
+      JSON.stringify({ name: 'mandrel', version: '2.200.0' }),
+    );
+    write('node_modules/mandrel/.agents/instructions.md', '# new\n');
+    write('.agents/.mandrel-version', '2.90.0\n');
+    write('CLAUDE.md', '# rules\n');
+    write(
+      '.agentrc.json',
+      '{"delivery":{"routing":{"ceremonyProfile":"strict"}}}',
+    );
+    const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+    const outside = () =>
+      fs
+        .readdirSync(root, { recursive: true, withFileTypes: true })
+        .filter((ent) => ent.isFile())
+        .map((ent) => path.relative(root, path.join(ent.parentPath, ent.name)))
+        .filter((rel) => !rel.startsWith(`.agents${path.sep}`))
+        .sort()
+        .map((rel) => [rel, read(rel)]);
+    const before = outside();
+    t.mock.method(process.stdout, 'write', () => true);
+
+    const result = runPostinstall({
+      ...consumer,
+      initCwd: root,
+      writeErr: () => {},
+      exit: () => {},
+    });
+
+    assert.equal(result.hinted, false);
+    assert.deepEqual(outside(), before);
+    assert.equal(read('.agents/instructions.md'), '# new\n');
+    assert.equal(read('.agents/.mandrel-version'), '2.200.0\n');
+    assert.equal(read('.agents/.mandrel-migrated-version'), '2.90.0\n');
   });
 });
 

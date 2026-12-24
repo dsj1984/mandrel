@@ -1,7 +1,7 @@
 ---
 description: >-
   npm-era upgrade wraparound for a Mandrel consumer. Runs `npx mandrel update`
-  (resolve newest published version → install → re-materialize `.agents/` →
+  (resolve newest published version → install → re-materialize `.agents/` and
   migrate → doctor → surface changelog) as the single mechanical step, then
   walks the operator through the judgment wraparound the CLI deliberately
   leaves unowned: reconcile `.agentrc.json`, install the stabilized
@@ -80,13 +80,17 @@ npx mandrel update
 ```
 
 The dry run resolves the newest published version and prints the ordered
-step plan (`npm-update → runSync → runMigrations → doctor → surface
-changelog`) without touching anything — read the planned target version
-before applying. The live run drives those phases in order, never commits,
+step plan (`npm-update → runSync → sync-commands → sync-agents → doctor →
+surface changelog`) without touching anything — read the planned target
+version before applying. `runSync` copies the new `.agents/` and then migrates
+the project, so retired config keys are gone before a later phase validates
+the config; its output has one line per key it moved or removed. The live run drives those phases in order, never commits,
 and finishes by printing the `docs/CHANGELOG.md` sections covering the
 applied range `(current, target]`. **Capture that changelog output** —
 Step 4 reconciles the consumer's own instructions against it.
-Already-newest is a clean no-op (`Already up to date`, exit 0).
+Already-newest is a clean no-op (`Already up to date`, exit 0), unless
+`.agents/` has drifted or a migration is pending: then the updater re-runs the
+three sync phases.
 
 **Read the closing line — it reports the real index state.** Staging is
 package-manager-specific (`npm install` may stage; `pnpm add` / `yarn add`
@@ -104,13 +108,13 @@ states you are in rather than asserting one:
 The install phase writes the dependency bump *before* the later phases run,
 and by deliberate design the CLI **never rolls back the install on
 failure**. So when a post-install phase (`sync` / `sync-commands` /
-`migrate` / `doctor`) exits non-zero you land in a **partially-upgraded
+`sync-agents` / `doctor`) exits non-zero you land in a **partially-upgraded
 state**: the bump is already on disk (and possibly in the index) while
-`.agents/` may be half-materialized, the command tree out of sync, or a
-migration partially applied — and the operator is one `git commit` away from recording a broken
+`.agents/` may be half-materialized, a migration partially applied, or the
+command and agent trees out of sync — and the operator is one `git commit` away from recording a broken
 half-upgrade as "done". **Treat any post-install phase failure as an
 explicit blocker: do not proceed to Step 5 until the failed phase is
-recovered and a clean re-run reports success.**
+recovered and `npx mandrel doctor` passes.**
 
 Identify the failed phase (the CLI's stderr names it) and run the matching
 remedy. These commands match the hint strings
@@ -120,26 +124,33 @@ single source of truth, kept in lockstep with this table by
 
 | Failed phase      | Manual remedy                                            |
 | ----------------- | ------------------------------------------------------- |
-| **sync**          | `npx mandrel sync`                                       |
+| **install**       | The repair install the error names, then `npx mandrel update` again |
+| **sync**          | `npx mandrel sync` (when it names a failed migration, fix that cause first) |
 | **sync-commands** | `npm run sync:commands`                                  |
-| **migrate**       | `npx mandrel migrate --from <cur> --to <target>`        |
+| **sync-agents**   | `npx mandrel sync-agents`                                |
 | **doctor**        | `npx mandrel doctor` (then apply the per-check remedies) |
 
 The CLI prints the matching remedy command to stderr per failed phase; the
 workflow quotes those commands verbatim so an operator sees the same thing the
 CLI told them, and the drift gate above keys on them: Run `mandrel sync`
 manually to restore. · Run `npm run sync:commands` manually to restore. · Run
-`mandrel migrate --from <cur> --to <target>` manually to retry. · Run
-`mandrel doctor` for remedies. (`<cur>` / `<target>` are the installed and
-resolved-newest version strings the failing run reported.)
+`mandrel sync-agents` manually to restore. · Run `mandrel doctor` for remedies.
 
-Recovery sequence: run the matching remedy, then **re-run
-`npx mandrel update`** — it is idempotent (the install already landed, so a
-clean re-run short-circuits the bump and re-drives the post-install
-phases). Repeat until it reports success; only then proceed. A dedicated
-`--resume` entrypoint was evaluated and deferred — the
-per-phase remedies plus the idempotent re-run already cover every recovery
-case.
+Recovery sequence: run the matching remedy, then the phases after it, in order.
+**Re-running `npx mandrel update` does not replace this**: the version is
+already newest, so a re-run repeats the sync phases only when `.agents/` has
+drifted or a migration is pending, never runs `doctor`, and otherwise reports
+`Already up to date`. Every phase is safe to repeat, so when in doubt run them
+all; only proceed once the last one passes:
+
+```bash
+npx mandrel sync && npx mandrel sync-commands && npx mandrel sync-agents && npx mandrel doctor
+```
+
+A config that still fails validation after `npx mandrel sync` names a key
+retired in 2.97.0 or earlier on a project whose old version was never recorded.
+Remove it with
+`npx mandrel migrate --from <old version> --to <installed version>`.
 
 ## Step 3 — Reconcile `.agentrc.json` against the new defaults
 

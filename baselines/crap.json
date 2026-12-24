@@ -11924,10 +11924,6 @@
       "runMigrations": 2,
       "selectStepsInRange": 1
     },
-    "lib/migrations/steps/2.148.0-retire-acceptance-self-eval.js": {
-      "moveMaxRounds": 3,
-      "strippedLines": 4
-    },
     "lib/migrations/steps/2.2.0-retire-epic-ac-tags.js": {
       "<anon resolveFeatureFiles/CANONICAL_FEATURE_ROOTS.flatMap(root)#0>": 1,
       "<anon some(file)#0>": 1,
