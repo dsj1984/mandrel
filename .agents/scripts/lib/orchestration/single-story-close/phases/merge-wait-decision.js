@@ -111,20 +111,25 @@ export function resolveAdvisoryRerunAllowance(config, override) {
 }
 
 /**
- * @param {{ startedAtMs: number, intervalSeconds: number }} args
+ * @param {{ startedAtMs: number, intervalSeconds: number,
+ *   pauses?: Array<{ fromMs: number, toMs: number }> }} args
  * @returns {{ startedAtMs: number, polls: number, intervalMs: number,
  *   updatesUsed: number, consecutiveRequiredFailSnapshots: number,
  *   pauses: Array<{ fromMs: number, toMs: number }> }} `pauses`: the sleeps
  *   through a used-up rate limit.
  */
-export function createMergeWaitState({ startedAtMs, intervalSeconds }) {
+export function createMergeWaitState({
+  startedAtMs,
+  intervalSeconds,
+  pauses = [],
+}) {
   return {
     startedAtMs,
     polls: 0,
     intervalMs: intervalSeconds * 1000,
     updatesUsed: 0,
     consecutiveRequiredFailSnapshots: 0,
-    pauses: [],
+    pauses,
   };
 }
 

@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util';
 
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { Logger, routeAllOutputToStderr } from './lib/Logger.js';
 import {
   isProjectAccessFailure,
@@ -187,6 +188,7 @@ async function applyPlan({ plan, issue, provider, projectId, sync, summary }) {
       });
       summary.added += 1;
     } catch (err) {
+      rethrowPrimaryLimit(err);
       classify(err);
       Logger.warn(
         `[board-backfill] could not add #${issue.number}: ${err?.message ?? err}`,
@@ -196,9 +198,10 @@ async function applyPlan({ plan, issue, provider, projectId, sync, summary }) {
     }
   }
   if (!plan.status) return;
-  const result = await sync
-    .sync(issue.number, issue.labels)
-    .catch((err) => ({ status: 'failed', error: classify(err) }));
+  const result = await sync.sync(issue.number, issue.labels).catch((err) => {
+    rethrowPrimaryLimit(err);
+    return { status: 'failed', error: classify(err) };
+  });
   if (result?.reason === 'insufficient-scope') {
     throw toProjectAccessError(new Error('Status update refused'));
   }

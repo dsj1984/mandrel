@@ -723,6 +723,40 @@ describe('single-story-confirm-merge — a used-up rate limit before the PR is k
     assert.equal(phases[0].boundIsBudget, true);
   });
 
+  it('the sleep before the wait is not charged to the merge-wait budget', async () => {
+    const { runConfirmMergePhase } = await import(
+      '../.agents/scripts/lib/orchestration/single-story-close/phases/confirm-merge.js'
+    );
+    let polls = 0;
+    const { run, clock } = setUp({
+      wait: true,
+      injectedConfig: {
+        ...fakeConfig(),
+        // Shorter than the sleep: charging it would block on poll 2.
+        delivery: { mergeWatch: { maxBudgetSeconds: 1200 } },
+      },
+      runConfirmMergePhaseFn: (args) =>
+        runConfirmMergePhase({
+          ...args,
+          readPrWaitProbeFn: async () => {
+            polls += 1;
+            return {
+              state: 'OPEN',
+              createdAt: new Date(NOW_MS - 60_000).toISOString(),
+              checksStatus: 'still-running',
+              ...(polls === 5 && { state: 'MERGED' }),
+            };
+          },
+          confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
+          runPostLandTailFn: async () => null,
+        }),
+    });
+    const { terminal } = await run;
+    assert.equal(terminal.status, 'landed');
+    assert.equal(polls, 5);
+    assert.ok(clock.nowMs > RESET_MS);
+  });
+
   it('an explicit bound past the reset is spent by the sleep', async () => {
     const { run, phases } = setUp({ wait: true, maxWaitSeconds: 2000 });
     await run;

@@ -299,7 +299,9 @@ function readThroughLimits(ctx, read) {
   if (!ctx.wait) return read();
   const { maxWaitSeconds, startedAtMs } = ctx;
   const deadlineMs = maxWaitSeconds && startedAtMs + maxWaitSeconds * 1000;
-  return runThroughLimits(read, { ...ctx.waitClock, progress, deadlineMs });
+  const onPause = (pause) => ctx.pauses.push(pause);
+  const wait = { ...ctx.waitClock, progress, deadlineMs, onPause };
+  return runThroughLimits(read, wait);
 }
 
 /** @returns {Promise<{ prNumber?: number|null, limit?: Error }>} */
@@ -406,6 +408,7 @@ async function resumeMergeWait(ctx) {
     maxWaitSeconds:
       boundSeconds ?? resolveMergeWaitConfig(ctx.config).maxBudgetSeconds,
     boundIsBudget: boundSeconds === undefined,
+    pauses: ctx.pauses,
     provider: ctx.provider,
     config: ctx.config,
     progress,
@@ -520,6 +523,7 @@ export async function runConfirmMerge({
     wait,
     maxWaitSeconds,
     waitClock,
+    pauses: [],
     injectedNotify,
     injectedReadPrMergeState,
     runConfirmMergePhaseFn,

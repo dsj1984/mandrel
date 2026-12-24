@@ -20,6 +20,7 @@ import {
 } from './lib/feedback-loop/graduator-core.js';
 import { issueNumberFromUrl } from './lib/feedback-loop/retro-proposals-graduator.js';
 import { runGh } from './lib/gh-exec.js';
+import { rateLimitKind } from './lib/gh-rate-limit.js';
 import {
   resolveOwnershipRepos,
   routeOwnership,
@@ -467,6 +468,12 @@ async function runGovernanceRecovery({
   return result;
 }
 
+/** The last refusal is the one that names the reset. */
+export function throwIfRateLimited(errors) {
+  const limited = errors.findLast((err) => rateLimitKind(err) === 'primary');
+  if (limited) throw new Error(limited);
+}
+
 async function main() {
   const { values } = parseArgs({
     args: process.argv.slice(2),
@@ -494,6 +501,7 @@ async function main() {
   });
 
   process.stdout.write(`${JSON.stringify(result)}\n`);
+  throwIfRateLimited(result.errors);
   for (const err of result.errors) {
     Logger.error(`[file-ci-gap] ${err}`);
   }

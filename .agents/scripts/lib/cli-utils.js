@@ -11,13 +11,30 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { respondToHelp } from './cli-usage.js';
 import { formatCliError } from './error-redactor.js';
-import { findPrimaryLimit, RATE_LIMIT_EXIT_CODE } from './gh-rate-limit.js';
+import {
+  findPrimaryLimit,
+  primaryLimitLine,
+  RATE_LIMIT_EXIT_CODE,
+} from './gh-rate-limit.js';
 import { flushStdio } from './stdio-flush.js';
 
 export function isDirectInvocation(importMetaUrl) {
   const entry = process.argv[1];
   if (!entry) return false;
   return fileURLToPath(importMetaUrl) === path.resolve(entry);
+}
+
+/**
+ * For a command that answers its own failures: prints a used-up GitHub limit
+ * as the default handler does.
+ *
+ * @returns {number|null} the exit code, or `null` for any other failure.
+ */
+export function reportRateLimit(err, source) {
+  const line = primaryLimitLine(err);
+  if (!line) return null;
+  console.error(`[${source}] ${line}`);
+  return RATE_LIMIT_EXIT_CODE;
 }
 
 function exitCodeFor(err, exitCode) {

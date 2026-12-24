@@ -586,6 +586,8 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * @param {object} [args.recoverySeams] DIRTY-sync / re-arm seams (`mergeWaitRecoverySeams`).
  * @param {(ms: number) => Promise<void>} [args.sleepFn]
  * @param {() => number} [args.nowMsFn]
+ * @param {Array<{ fromMs: number, toMs: number }>} [args.pauses] Rate-limit
+ *   pauses slept before the phase, off the cumulative budget like its own.
  * @param {() => number} [args.randomFn] Spreads the return after a pause.
  * @param {number} [args.ghTimeoutMs] Test seam only, not config.
  */
@@ -689,6 +691,7 @@ async function pollToTerminal(ctx) {
   let state = createMergeWaitState({
     startedAtMs: ctx.nowMsFn(),
     intervalSeconds: limits.intervalSeconds,
+    pauses: ctx.pauses,
   });
 
   ctx.progress?.(

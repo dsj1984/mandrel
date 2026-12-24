@@ -235,6 +235,7 @@ only exception).
 | 0 | Success, `{ ok: true, action, storyId, environment, launchOptions, pid?, logPath?, sessionUrl? }`. | — |
 | 1 | The command could not run (bad arguments, a GitHub failure, a process that did not start), `{ ok: false, error }`; or a cloud fire or the record write failed, `{ ok: false, action, storyId, environment, reason, detail }`. | `launch-failed`, `rate-limited`, `launch-unconfirmed`, `record-failed` |
 | 2 | A refusal, `{ ok: false, action, reason, detail }`. | `unknown-environment`, `epic`, `not-ready`, `already-dispatched`, `foreign-lease`, `unmet-dependency`, `at-capacity`, `offline`, `not-blocked`, `wrong-environment`, `not-held`, `in-progress`, `closing`, `invalid-done-limit`, `invalid-launch-option` |
+| 79 | A used-up GitHub rate limit stopped the command, `{ ok: false, error }`; `error`, and one stderr line, name the reset. | — |
 
 <!-- END GENERATED:dispatch-exits -->
 

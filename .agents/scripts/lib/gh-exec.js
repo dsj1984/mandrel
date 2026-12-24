@@ -390,7 +390,7 @@ async function recordRefusal(err, { resource, readLimits, args, limiter }) {
 /** One free read at a time per spawner: a refused burst asks once. */
 const limitReads = new WeakMap();
 
-function readRateLimits(spawnImpl = defaultSpawn) {
+function readRateLimits(spawnImpl) {
   const pending =
     limitReads.get(spawnImpl) ??
     spawnGh({ ...LIMITS_READ, spawnImpl })
@@ -408,17 +408,19 @@ function readRateLimits(spawnImpl = defaultSpawn) {
  *   Parsed JSON when `args` contains `--json`, else the raw envelope.
  */
 export function exec(request = {}) {
-  const { args, spawnImpl, limiter } = request;
+  const { args, spawnImpl = defaultSpawn, limiter } = request;
   if (!Array.isArray(args)) {
-    return Promise.reject(
-      new GhExecError('gh-exec: `args` must be an array', { args }),
-    );
+    return Promise.reject(argsShapeError(args));
   }
-  const send = () => spawnGh(request);
+  const send = () => spawnGh({ ...request, spawnImpl });
   const resource = resourceOfArgs(args);
   if (!resource) return send();
   const readLimits = () => readRateLimits(spawnImpl);
   return sendWithinLimit({ resource, send, readLimits, args, limiter });
+}
+
+function argsShapeError(args) {
+  return new GhExecError('gh-exec: `args` must be an array', { args });
 }
 
 function timeoutError(timeoutMs, details) {
@@ -471,7 +473,7 @@ function stdinWriteError(err, details) {
   );
 }
 
-function spawnGh({ args, input, timeoutMs, spawnImpl = defaultSpawn }) {
+function spawnGh({ args, input, timeoutMs, spawnImpl }) {
   let env;
   try {
     env = ghEnv();
