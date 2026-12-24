@@ -45,6 +45,25 @@ describe('renderIssueForm — field set and labels', () => {
     assert.ok(!yaml.includes('<!-- meta:'));
   });
 
+  it('asks for plain paths, and matches the copy this repository serves', () => {
+    const yaml = renderIssueForm('story');
+    assert.doesNotMatch(yaml, /creates|refactors-existing|exists/);
+    assert.match(yaml, /A removal is written `` `src\/old\.js` — deletes ``/);
+    for (const { placeholder, heading } of HUMAN_INTENT_FIELDS.filter((f) =>
+      ['changes', 'references'].includes(f.id),
+    )) {
+      assert.doesNotThrow(
+        () => parse(`## Goal\ng\n\n## ${heading}\n${placeholder}`),
+        heading,
+      );
+    }
+    const own = fs.readFileSync(
+      new URL('../../.github/ISSUE_TEMPLATE/story.yml', import.meta.url),
+      'utf8',
+    );
+    assert.equal(own.replaceAll('\r\n', '\n'), yaml);
+  });
+
   it('throws on an unknown ticket type', () => {
     assert.throws(() => renderIssueForm('feature'), /must be 'story'/);
   });
@@ -55,11 +74,11 @@ describe('assembleBodyFromFormValues — round-trips through parse()', () => {
     const body = assembleBodyFromFormValues({
       goal: 'Generate issue forms from the body SSOT.',
       changes:
-        '- {"path":".agents/scripts/lib/bootstrap/issue-forms-template.js","assumption":"creates"}',
+        '- src/app.js\n- `.agents/scripts/lib/bootstrap/issue-forms-template.js` — deletes',
       acceptance: '- forms round-trip through parse()\n- labels auto-apply',
       verify:
         '- npm test -- tests/bootstrap/issue-forms-template.test.js (unit)',
-      references: '- {"path":"docs/architecture.md","assumption":"exists"}',
+      references: '- docs/architecture.md',
       depends_on: '#4226, 4225',
     });
 
@@ -68,7 +87,16 @@ describe('assembleBodyFromFormValues — round-trips through parse()', () => {
     assert.equal(parsed.goal, 'Generate issue forms from the body SSOT.');
     assert.equal(parsed.acceptance.length, 2);
     assert.equal(parsed.verify.length, 1);
-    assert.equal(parsed.changes.length, 1);
+    assert.deepEqual(parsed.changes, [
+      { path: 'src/app.js', assumption: null },
+      {
+        path: '.agents/scripts/lib/bootstrap/issue-forms-template.js',
+        assumption: 'deletes',
+      },
+    ]);
+    assert.deepEqual(parsed.references, [
+      { path: 'docs/architecture.md', assumption: null },
+    ]);
     // depends_on normalizes bare and #-prefixed refs to #N footer lines.
     assert.deepEqual(parsed.depends_on, ['#4226', '#4225']);
   });

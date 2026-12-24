@@ -3,16 +3,28 @@
  * authored Story body at persist time (rendered into the story-author prompt
  * so a first draft is lint-clean), plus the mechanical `## Changes` fix-it.
  *
- * Imports only the cycle-free `file-assumption-enum.js` leaf: story-body.js
- * and task-body-validator.js both import this module, so importing either
- * back would create a cycle.
+ * Imports nothing: story-body.js imports this module, so importing it back
+ * would create a cycle.
  */
 
-import { FILE_ASSUMPTION_VALUES } from '../orchestration/file-assumption-enum.js';
+/** The one label a path carries: this Story removes the file. */
+export const DELETES = 'deletes';
 
-// Most bare-path bullets are in-place edits; the fix-it text tells the author
-// to switch to creates/deletes when needed.
-const DEFAULT_SUGGESTED_ASSUMPTION = 'refactors-existing';
+/**
+ * Written beside a path by older versions; open Stories and hand-written
+ * drafts still carry them. Accepted and dropped.
+ */
+const RETIRED_LABELS = new Set(['creates', 'refactors-existing', 'exists']);
+
+/**
+ * @param {unknown} raw
+ * @returns {'deletes'|null|undefined} `null` for a plain path, `undefined` for
+ *   an unknown word: a mistyped `deletes` must be refused, not dropped.
+ */
+export function readPathLabel(raw) {
+  if (raw === DELETES) return DELETES;
+  return raw == null || RETIRED_LABELS.has(raw) ? null : undefined;
+}
 
 /**
  * The one definition of a path bullet, shared by the story-body parser and
@@ -45,28 +57,17 @@ export function isProseBullet(raw) {
 }
 
 // Deliberately loose: a false positive only yields an unhelpful fix-it.
-const PATH_LIKE_RE = /[\w@*-]*[/.][\w@./*-]+/;
+const PATH_LIKE_RE = /[\w@*-]*[/.][\w@./*-]*[\w*/]/;
 
 /**
- * Paste-ready inline-JSON `{ path, assumption }` for a rejected bullet, or
- * `null` when no path-shaped token can be salvaged.
+ * The first path-shaped token of a rejected bullet, or `null`.
  *
  * @param {unknown} raw
- * @returns {string|null} e.g. `{"path":"src/app.js","assumption":"refactors-existing"}`.
+ * @returns {string|null} e.g. `src/app.js`.
  */
 export function suggestPathEntryFix(raw) {
   if (typeof raw !== 'string') return null;
-  let s = raw
-    .trim()
-    .replace(/^[-*]\s+/, '')
-    .trim();
-  s = s.split('—')[0].trim();
-  s = s
-    .replace(/^[`'"]+/, '')
-    .replace(/[`'"]+$/, '')
-    .trim();
-  if (s === '' || !PATH_LIKE_RE.test(s)) return null;
-  return JSON.stringify({ path: s, assumption: DEFAULT_SUGGESTED_ASSUMPTION });
+  return raw.match(PATH_LIKE_RE)?.[0] ?? null;
 }
 
 /**
@@ -96,7 +97,7 @@ export const BODY_FORMAT_LINTS = Object.freeze([
     id: 'changes-path-entry-shape',
     summary:
       'Every `## Changes` and `## References` bullet names a path, never ' +
-      `prose. The object form takes an assumption of ${FILE_ASSUMPTION_VALUES.join(' | ')}.`,
+      'prose. Only a removal carries a label, `deletes`.',
     badExample: '- the routing module and its tests',
     goodExample: '- src/app.js',
     autoFixable: true,
@@ -105,7 +106,7 @@ export const BODY_FORMAT_LINTS = Object.freeze([
     id: 'changes-non-empty',
     summary: 'At least one `## Changes` bullet.',
     badExample: '## Changes\n\n## Acceptance',
-    goodExample: '- {"path": "src/app.js", "assumption": "creates"}',
+    goodExample: '"changes": ["src/app.js"]',
     autoFixable: false,
   },
   {

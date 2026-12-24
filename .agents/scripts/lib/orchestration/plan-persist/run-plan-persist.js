@@ -1,12 +1,12 @@
 /**
  * Flat Story persist, in one pass. Hard gates refuse; everything else is a
  * warning. Every check that can refuse runs before the first write: validate →
- * reachability → outward references → supersede partition → wave-collision
- * gate → (a dry run stops here) → create without `agent::ready`, or rewrite a
- * one-for-one `--tickets` source in place → mirror dependency edges → flip to
- * `agent::ready` last, so `ready` implies "the whole plan is on GitHub" →
- * container Epic → close superseded sources (never fails the run) → temp
- * cleanup.
+ * assemble, with the supersede partition → navigation check → outward
+ * references → path checks → wave-collision gate → (a dry run stops here) →
+ * create without `agent::ready`, or rewrite a one-for-one `--tickets` source
+ * in place → mirror dependency edges → flip to `agent::ready` last, so `ready`
+ * implies "the whole plan is on GitHub" → container Epic → close superseded
+ * sources (never fails the run) → temp cleanup.
  *
  * @module lib/orchestration/plan-persist/run-plan-persist
  */
@@ -15,6 +15,7 @@ import { rm } from 'node:fs/promises';
 import { PROJECT_ROOT } from '../../config-resolver.js';
 import { Logger } from '../../Logger.js';
 import { sweepTempRetention } from '../../temp-retention.js';
+import { checkPlanPaths, readBaseTree } from '../plan-paths.js';
 import {
   evaluateDraftReachability,
   renderReachabilityOrphans,
@@ -27,7 +28,7 @@ import {
   resolveContainerEpic,
   resolveCrossPlanLinks,
 } from './cross-plan-links.js';
-import { validateTickets } from './persist-helpers.js';
+import { resolveBaseBranchRef, validateTickets } from './persist-helpers.js';
 import { resolveRewriteTarget } from './source-rewrite.js';
 import {
   assemblePlanStories,
@@ -42,22 +43,58 @@ import { buildWaveTable } from './wave-serialisation.js';
 /**
  * @returns {string[]} The rendered repairs, then the validator's warnings.
  */
-function enforceTicketValidation(validated) {
-  const errors = validated.errors ?? [];
+function validationNotices({ repairs, warnings }) {
+  return [
+    ...repairs.map((repair) =>
+      repair.kind === 'verify-flag'
+        ? renderVerifyFlagRepair(repair)
+        : renderRepair(repair),
+    ),
+    ...warnings,
+  ];
+}
+
+/**
+ * @param {string} baseBranch
+ */
+function unreadableBaseWarning(baseBranch) {
+  return (
+    `base branch ${baseBranch} cannot be read in this checkout (tried ` +
+    `${baseBranch} and origin/${baseBranch}) — the path checks and the ` +
+    'navigation check were skipped, because new and existing files cannot be ' +
+    'told apart.'
+  );
+}
+
+/**
+ * @param {Parameters<typeof checkPlanPaths>[0]} args `base` may be `null`.
+ * @returns {{ warnings: string[], newPaths: string[]|null }} `newPaths` is
+ *   `null` when the base branch could not be read.
+ * @throws {Error} When a Story deletes a path that is not there.
+ */
+function enforcePlanPaths({ stories, base, blockers }) {
+  if (base === null) return { warnings: [], newPaths: null };
+  const { errors, warnings, newPaths } = checkPlanPaths({
+    stories,
+    base,
+    blockers,
+  });
   if (errors.length > 0) {
     throw new Error(
       `[plan-persist] ticket validation failed with ${errors.length} ` +
         `hard error(s):\n${errors.map((error) => `  - ${error}`).join('\n')}`,
     );
   }
-  return [
-    ...(validated.repairs ?? []).map((repair) =>
-      repair.kind === 'verify-flag'
-        ? renderVerifyFlagRepair(repair)
-        : renderRepair(repair),
-    ),
-    ...(validated.warnings ?? []),
-  ];
+  return { warnings, newPaths };
+}
+
+/**
+ * One line, not a warning: a mistyped path in `changes[]` shows up here.
+ */
+function logNewPaths(newPaths, ref) {
+  Logger.info(
+    `[plan-persist] Declared paths new at ${ref}: ${newPaths.join(', ') || 'none'}.`,
+  );
 }
 
 const TEXT_HYGIENE_LABELS = {
@@ -161,7 +198,6 @@ function enforceReachability(reachability) {
     err.orphans = reachability.orphans;
     throw err;
   }
-  Logger.info(`[plan-persist] reachability: ${reachability.reasons[0]}`);
 }
 
 /**
@@ -176,21 +212,6 @@ async function cleanupPlanDirs({ config, planDir, skipCleanup }) {
     }
   }
   await reapStalePlanDirs({ config, keepDir: skipCleanup ? planDir : null });
-}
-
-/**
- * Reads only, so the dry run probes too and reports the planned rewrite. A
- * refused one-for-one lands in the run's warnings.
- *
- * @param {Parameters<typeof resolveRewriteTarget>[0]} args
- * @param {string[]} warnings Appended to in place.
- * @returns {ReturnType<typeof resolveRewriteTarget>}
- */
-async function resolveRewrite(args, warnings) {
-  const rewrite = await resolveRewriteTarget(args);
-  warnings.push(...rewrite.warnings);
-  logWarnings(rewrite.warnings);
-  return rewrite;
 }
 
 /**
@@ -262,7 +283,6 @@ function logRunEpilogue({ dryRun, ...epilogue }) {
  *     skipCleanup?: boolean,
  *     dryRun?: boolean,
  *     planDir?: string,
- *     gitRunner?: Function,
  *     cwd?: string,
  *     sourceTicketIds?: number[],
  *     sourceTicketOrigin?: 'flag'|'envelope'|'none',
@@ -286,7 +306,6 @@ export async function runPlanPersist({
     skipCleanup = false,
     dryRun = false,
     planDir = null,
-    gitRunner = undefined,
     cwd = PROJECT_ROOT,
     sourceTicketIds = [],
     sourceTicketOrigin = 'none',
@@ -304,26 +323,16 @@ export async function runPlanPersist({
   Logger.info(
     `[plan-persist] Running cross-validation on ${rawStories.length} Story ticket(s)...`,
   );
-  const validated = validateTickets(rawStories, config, { cwd, gitRunner });
-  const warnings = [
-    ...enforceTicketValidation(validated),
+  const validated = validateTickets(rawStories, { cwd });
+  const warnings = [];
+  const warn = (lines) => {
+    warnings.push(...lines);
+    logWarnings(lines);
+  };
+  warn([
+    ...validationNotices(validated),
     ...collectTextHygieneWarnings(rawStories),
-  ];
-  logWarnings(warnings);
-
-  const reachability = evaluateDraftReachability({
-    tickets: rawStories,
-    config,
-  });
-  enforceReachability(reachability);
-
-  // Outward references (`--epic <id>`, `#<id>` blockers) resolve before the
-  // first create, dry run included.
-  const adoptionTarget = await resolveCrossPlanLinks({
-    provider,
-    stories: rawStories,
-    epicId: opts.adoptEpicId ?? null,
-  });
+  ]);
 
   const { stories: assembled, warnings: supersedeWarnings } =
     assemblePlanStories(rawStories, {
@@ -336,8 +345,36 @@ export async function runPlanPersist({
       provenanceSource: seedProvenance,
     });
 
-  warnings.push(...supersedeWarnings);
-  logWarnings(supersedeWarnings);
+  warn(supersedeWarnings);
+
+  const baseBranch = resolveBaseBranchRef(config);
+  const base = readBaseTree({ baseBranch, cwd });
+  if (base === null) warn([unreadableBaseWarning(baseBranch)]);
+
+  const reachability = evaluateDraftReachability({
+    stories: assembled,
+    config,
+    base,
+  });
+  enforceReachability(reachability);
+  if (base !== null) {
+    Logger.info(`[plan-persist] reachability: ${reachability.reasons[0]}`);
+  }
+
+  // Outward references (`--epic <id>`, `#<id>` blockers) resolve before the
+  // first create, dry run included.
+  const { blockers, adoptionTarget } = await resolveCrossPlanLinks({
+    provider,
+    stories: rawStories,
+    epicId: opts.adoptEpicId ?? null,
+  });
+
+  const { warnings: pathWarnings, newPaths } = enforcePlanPaths({
+    stories: assembled,
+    base,
+    blockers,
+  });
+  warn(pathWarnings);
 
   // The dedup corpus is listed by `audit::*` label; footers alone leave the
   // Story invisible to an indexed sweep. Labels follow the stamped findings.
@@ -354,17 +391,16 @@ export async function runPlanPersist({
   // The dispatcher's own predicate over the assembled bodies, so a draft it
   // would serialize is refused here rather than promised as parallel.
   assertNoWaveCollisions(waveTable, stories);
+  if (base !== null) logNewPaths(newPaths, base.ref);
 
-  const rewrite = await resolveRewrite(
-    {
-      provider,
-      storyCount: stories.length,
-      sourceTicketIds,
-      rewriteSource,
-      closeSuperseded,
-    },
-    warnings,
-  );
+  const rewrite = await resolveRewriteTarget({
+    provider,
+    storyCount: stories.length,
+    sourceTicketIds,
+    rewriteSource,
+    closeSuperseded,
+  });
+  warn(rewrite.warnings);
 
   // The first write. A check that can refuse belongs above this line.
   const { created } = await createStoryIssues({
@@ -408,9 +444,9 @@ export async function runPlanPersist({
     primaryStoryId: primary.id,
     reachability,
     warnings,
-    repairs: validated.repairs ?? [],
+    repairs: validated.repairs,
+    newPaths,
     waveTable,
-    assumptionNormalizations: validated.normalizations ?? [],
     supersede,
     rewrite: {
       ticket: rewrite.ticketId,

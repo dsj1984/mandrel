@@ -563,15 +563,12 @@ describe('deliver-light entry helpers', () => {
     assert.deepEqual(parseCsvPaths(undefined), []);
   });
 
-  test('buildPredictedChanges tags creates vs refactors', () => {
+  test('buildPredictedChanges lists both flags as plain paths', () => {
     const changes = buildPredictedChanges({
       creates: ['a.js'],
       refactors: ['b.js'],
     });
-    assert.deepEqual(changes, [
-      { path: 'a.js', assumption: 'creates' },
-      { path: 'b.js', assumption: 'refactors-existing' },
-    ]);
+    assert.deepEqual(changes, [{ path: 'a.js' }, { path: 'b.js' }]);
   });
 });
 

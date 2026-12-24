@@ -63,32 +63,38 @@ describe('collectTaskBodyErrors — empty section detection', () => {
 });
 
 describe('collectTaskBodyErrors — path-shape and string-bullet rejection', () => {
-  it('rejects changes with no valid object entries', () => {
-    const errs = collectTaskBodyErrors([
-      story('t1', {
-        ...validStoryBody,
-        changes: [{ path: '   ', assumption: 'creates' }],
-      }),
-    ]);
-    assert.ok(
-      errs.some((e) =>
-        /must declare at least one \{ path, assumption \} object/.test(e),
-      ),
-      errs.join('\n'),
-    );
+  it('accepts plain strings, plain objects, removals and old labels', () => {
+    for (const entry of [
+      'src/x.ts',
+      '`src/x.ts`',
+      '`src/x.ts` — deletes',
+      { path: 'src/x.ts' },
+      { path: 'src/x.ts', assumption: 'deletes' },
+      { path: 'src/x.ts', assumption: 'creates' },
+      { path: 'src/x.ts', assumption: 'exists' },
+    ]) {
+      const body = { ...validStoryBody, changes: [entry], references: [entry] };
+      assert.deepEqual(collectTaskBodyErrors([story('t1', body)]), []);
+    }
   });
 
-  it('rejects plain string change bullets', () => {
+  it('rejects an entry that names no path, one error per entry', () => {
+    const entries = [{ path: '   ', assumption: 'creates' }, 42, null, '  '];
     const errs = collectTaskBodyErrors([
-      story('t1', {
-        ...validStoryBody,
-        changes: ['clean up the form'],
-      }),
+      story('t1', { ...validStoryBody, changes: entries }),
     ]);
-    assert.ok(
-      errs.some((e) => /plain string bullets are no longer accepted/.test(e)),
-      errs.join('\n'),
-    );
+    assert.equal(errs.length, entries.length);
+    for (const err of errs) {
+      assert.match(err, /body\.changes entry must be a path/);
+    }
+  });
+
+  it('rejects a prose bullet', () => {
+    const errs = collectTaskBodyErrors([
+      story('t1', { ...validStoryBody, changes: ['clean up the form'] }),
+    ]);
+    assert.equal(errs.length, 1);
+    assert.match(errs[0], /is prose, not a path/);
   });
 
   it('accepts vague verb when paired with a named target', () => {
@@ -229,12 +235,12 @@ describe('validateTaskBodyShape (predicate)', () => {
       expectIncludes: 'body.changes must list at least one bullet',
     },
     {
-      name: 'changes with no valid object entries',
+      name: 'changes entry with no path',
       body: { ...validStoryBody, changes: [{ assumption: 'creates' }] },
-      expectIncludes: 'must declare at least one { path, assumption } object',
+      expectIncludes: 'not a valid PathEntry',
     },
     {
-      name: 'changes plain string bullet rejected',
+      name: 'changes prose bullet rejected',
       body: {
         ...validStoryBody,
         changes: [
@@ -242,7 +248,7 @@ describe('validateTaskBodyShape (predicate)', () => {
           { path: 'src/x.ts', assumption: 'refactors-existing' },
         ],
       },
-      expectIncludes: 'plain string bullets are no longer accepted',
+      expectIncludes: 'is prose, not a path',
     },
     {
       name: 'acceptance empty array',

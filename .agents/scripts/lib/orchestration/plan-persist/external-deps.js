@@ -67,6 +67,7 @@ function rejectionReason(id, issue) {
  * Every external ref must be an open Story; the error lists every bad ref.
  *
  * @param {{ provider: object, stories: Array<{ slug: string, depends_on?: string[] }> }} args
+ * @returns {Promise<Map<number, object>>} Each blocker's ticket, by id.
  * @throws {Error} When any ref is missing, closed, an Epic, or not a Story.
  */
 export async function assertExternalDependenciesResolvable({
@@ -74,7 +75,8 @@ export async function assertExternalDependenciesResolvable({
   stories,
 }) {
   const ids = collectExternalDependencyIds(stories);
-  if (ids.length === 0) return [];
+  const blockers = new Map();
+  if (ids.length === 0) return blockers;
 
   if (typeof provider?.getTicket !== 'function') {
     throw new Error(
@@ -94,6 +96,7 @@ export async function assertExternalDependenciesResolvable({
     }
     const reason = rejectionReason(id, issue);
     if (reason) problems.push(reason);
+    else blockers.set(id, issue);
   }
 
   if (problems.length > 0) {
@@ -104,5 +107,5 @@ export async function assertExternalDependenciesResolvable({
     );
   }
 
-  return ids;
+  return blockers;
 }

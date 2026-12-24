@@ -74,7 +74,7 @@ describe('addModuleMockFlags', () => {
       [MOCKED],
       '## Goal\nG.\n\n## Changes\n- {"path": "mocks.test.js", "assumption": "refactors-existing"}',
     );
-    const validated = validateTickets([ticket], {}, { cwd: dir });
+    const validated = validateTickets([ticket], { cwd: dir });
     assert.deepEqual(
       validated.repairs.filter((r) => r.kind === 'verify-flag'),
       [{ kind: 'verify-flag', slug: 's', from: MOCKED, to: FLAGGED }],

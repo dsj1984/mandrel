@@ -225,7 +225,7 @@ graph TB
 | Script                           | Responsibility                                                                                                                                                                              |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `plan-context.js`                | Single authoring-envelope emitter for `/mandrel-plan`: seed or source tickets, docs digest, duplicate check, Epic and dependency candidates, prior feedback and rendered system prompts. |
-| `plan-persist.js`                | Single GitHub-write surface for `/mandrel-plan`: section gate, ticket validator + file-assumption + DAG + budget gates, Story creation, terminal `agent::ready` flip. |
+| `plan-persist.js`                | Single GitHub-write surface for `/mandrel-plan`: section gate, ticket validator, path, navigation and same-wave collision checks, Story creation, terminal `agent::ready` flip. |
 | `single-story-init.js`           | Validates a standalone Story, branches from `main`, creates the worktree, flips `agent::executing`. |
 | `deliver-run.js`                 | One beat of a multi-Story `/mandrel-deliver`: plans the ready set (`planReadySet` core; default concurrency 3), keeps the run ledger, writes each dispatch prompt and renders the close commands. `--peek` shows the next beat and changes nothing. |
 | `single-story-close.js`          | Close-validation gate chain, opens PR to `main` with auto-merge armed, rests Story at `agent::closing`. |
@@ -286,11 +286,12 @@ Two mechanisms ground spec authoring instead, both reading the real tree:
   cites them — the same digest-first reasoning that moved docs context to
   pull-on-demand in Story #4433. A pre-computed inventory is a second, staler
   answer to a question the author can ask directly.
-- **The Phase 8 file-assumption gate.** `validateStoryFileAssumptions`
-  (`lib/orchestration/file-assumptions.js`) probes every authored
-  `{path, assumption}` pair against the working tree, wave-aware, as a hard
-  error at persist time. It is ground truth, not a hint, and it is where a
-  wrong path is actually caught.
+- **Persist's path checks.** `checkPlanPaths`
+  (`lib/orchestration/plan-paths.js`) reads the base branch's file list once and
+  compares every path the plan names with it. A removal of an absent path is
+  refused, a missing reference or a missing path in the prose is a warning, and
+  one line lists the declared paths that are new at base. It is ground truth,
+  not a hint, and it is where a wrong path is actually caught.
 
 #### Resilience layers
 

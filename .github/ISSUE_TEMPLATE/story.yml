@@ -29,8 +29,8 @@ body:
     id: changes
     attributes:
       label: "Changes"
-      description: "Files or globs this work touches, one per line (e.g. `- src/foo.js: add handler`). Advisory — the binding contract is Acceptance/Verify."
-      placeholder: "- src/foo.js: add the handler\n- tests/foo.test.js: cover it"
+      description: "Files this work touches, one path per line. A removal is written `` `src/old.js` — deletes ``; write nothing else beside a path. Advisory — the binding contract is Acceptance/Verify."
+      placeholder: "- src/foo.js\n- tests/foo.test.js"
     validations:
       required: false
   - type: textarea

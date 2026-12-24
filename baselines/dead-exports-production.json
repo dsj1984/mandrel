@@ -616,18 +616,6 @@
       "symbol": "decideRecovery"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "symbol": "collectStoryAssumptionEntries"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "symbol": "FILE_ASSUMPTION_VALUES"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "symbol": "hasLegacyChangeBullets"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes-ff.js",
       "symbol": "makeFfProbes"
     },
@@ -668,12 +656,12 @@
       "symbol": "PLAN_CONTEXT_ENVELOPE_BYTE_CEILING"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/external-deps.js",
-      "symbol": "collectExternalDependencyIds"
+      "file": ".agents/scripts/lib/orchestration/plan-paths.js",
+      "symbol": "makeBaseTree"
     },
     {
-      "file": ".agents/scripts/lib/orchestration/plan-persist/persist-helpers.js",
-      "symbol": "resolveBaseBranchRef"
+      "file": ".agents/scripts/lib/orchestration/plan-persist/external-deps.js",
+      "symbol": "collectExternalDependencyIds"
     },
     {
       "file": ".agents/scripts/lib/orchestration/plan-persist/plan-context-source.js",
@@ -913,19 +901,11 @@
     },
     {
       "file": ".agents/scripts/lib/orchestration/task-body-validator.js",
-      "symbol": "isMalformedObjectPathEntry"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/task-body-validator.js",
       "symbol": "validateTaskBodyShape"
     },
     {
       "file": ".agents/scripts/lib/orchestration/ticket-validator.js",
       "symbol": "_internal"
-    },
-    {
-      "file": ".agents/scripts/lib/orchestration/ticket-validator.js",
-      "symbol": "validateAcFreshness"
     },
     {
       "file": ".agents/scripts/lib/orchestration/ticketing/reads.js",

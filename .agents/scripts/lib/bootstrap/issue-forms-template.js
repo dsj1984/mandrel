@@ -44,12 +44,10 @@ export const HUMAN_INTENT_FIELDS = [
     heading: 'Changes',
     label: 'Changes',
     description:
-      'Files this work touches, one per line as JSON objects: ' +
-      '`{ "path": "…", "assumption": "creates"|"refactors-existing"|"exists"|"deletes" }`. ' +
+      'Files this work touches, one path per line. ' +
+      'A removal is written `` `src/old.js` — deletes ``; write nothing else beside a path. ' +
       'Advisory — the binding contract is Acceptance/Verify.',
-    placeholder:
-      '- {"path":"src/foo.js","assumption":"creates"}\n' +
-      '- {"path":"tests/foo.test.js","assumption":"creates"}',
+    placeholder: '- src/foo.js\n- tests/foo.test.js',
     required: false,
     kind: 'textarea',
   },
@@ -78,10 +76,8 @@ export const HUMAN_INTENT_FIELDS = [
     id: 'references',
     heading: 'References',
     label: 'References',
-    description:
-      'Read-only paths worth consulting, one per line as JSON objects ' +
-      '`{ "path": "…", "assumption": "exists" }`. Optional.',
-    placeholder: '- {"path":"docs/architecture.md","assumption":"exists"}',
+    description: 'Read-only paths worth consulting, one per line. Optional.',
+    placeholder: '- docs/architecture.md',
     required: false,
     kind: 'textarea',
   },
