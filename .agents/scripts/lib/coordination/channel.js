@@ -9,12 +9,12 @@ import { getCoordination } from '../config/github.js';
 import { redactErrorMessage } from '../error-redactor.js';
 import { Logger } from '../Logger.js';
 import { COORDINATION_LABEL, LABEL_COLORS } from '../label-constants.js';
+import { postStructuredComment } from '../orchestration/ticketing/comments.js';
 import {
   findStructuredComment,
   getProviderCommentCache,
   structuredCommentCacheKey,
 } from '../orchestration/ticketing/reads.js';
-import { postStructuredComment } from '../orchestration/ticketing/transition.js';
 import { createProvider } from '../provider-factory.js';
 import {
   buildEvent,

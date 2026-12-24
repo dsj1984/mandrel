@@ -49,6 +49,13 @@ function fakeProvider(ticket = {}) {
       comments.push({ id, body });
       return { id };
     },
+    async updateComment(id, { type, body }) {
+      writes.push(type);
+      const comment = comments.find((c) => c.id === id);
+      if (!comment) return null;
+      comment.body = body;
+      return { commentId: id };
+    },
     async deleteComment(id) {
       const at = comments.findIndex((c) => c.id === id);
       if (at >= 0) comments.splice(at, 1);

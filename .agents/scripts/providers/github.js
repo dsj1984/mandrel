@@ -101,6 +101,7 @@ const DELEGATIONS = [
   ['getTicketComments', 'comments.getTicketComments'],
   ['getRepoCommentsSince', 'comments.getRepoCommentsSince'],
   ['deleteComment', 'comments.deleteComment'],
+  ['updateComment', 'comments.updateComment'],
   ['postComment', 'comments.postComment'],
   ['getBranchProtection', 'branchProtection.getBranchProtection'],
   ['setBranchProtection', 'branchProtection.setBranchProtection'],

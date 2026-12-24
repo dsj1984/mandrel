@@ -18,7 +18,10 @@ async function outcomeComment(
   let body = null;
   const provider = {
     getTicketComments: async () => (body ? [{ id: 1, body }] : []),
-    deleteComment: async () => {},
+    updateComment: async (id, payload) => {
+      body = payload.body;
+      return { commentId: id };
+    },
     postComment: async (_id, payload) => {
       body = payload.body;
       return { commentId: 1 };
@@ -79,7 +82,7 @@ function setup(comments) {
     async postComment() {
       calls.push(['write']);
     },
-    async deleteComment() {
+    async updateComment() {
       calls.push(['write']);
     },
   };

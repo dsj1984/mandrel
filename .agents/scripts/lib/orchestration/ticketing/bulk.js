@@ -1,19 +1,16 @@
 /**
  * lib/orchestration/ticketing/bulk.js — Cascade + batch ticketing surface:
  * the upward cascade walk, the per-parent lock, and transient-error retry.
- * Depends downward on `./transition.js`; the reverse edge is injected via
+ * Depends downward on `./transition.js` and `./comments.js`; the reverse edge is injected via
  * `registerCascadeRunner`, keeping the import graph acyclic.
  */
 
 import { rateLimitKind, retryAfterMsOf } from '../../gh-rate-limit.js';
 import { Logger } from '../../Logger.js';
 import { defaultSleep } from '../../util/sleep.js';
+import { postStructuredComment } from './comments.js';
 import { ALL_STATES, STATE_LABELS } from './reads.js';
-import {
-  postStructuredComment,
-  toggleTasklistCheckbox,
-  transitionTicketState,
-} from './transition.js';
+import { toggleTasklistCheckbox, transitionTicketState } from './transition.js';
 
 /** Backoff for transient `gh` failures inside the cascade transition. */
 const CASCADE_RETRY_BACKOFF_MS = [250, 500, 1000];

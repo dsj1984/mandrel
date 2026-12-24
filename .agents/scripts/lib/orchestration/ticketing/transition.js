@@ -1,6 +1,6 @@
 /**
  * lib/orchestration/ticketing/transition.js — Single-ticket state mutators:
- * state-label transitions, tasklist checkbox toggling, structured comments.
+ * state-label transitions and tasklist checkbox toggling.
  *
  * A leaf module: the upward cascade lives in `bulk.js` and `state.js` injects
  * it via {@link registerCascadeRunner}, so both depend downward on this file
@@ -23,12 +23,7 @@ import {
   RUNTIME_FRICTION_CATEGORIES,
 } from '../../observability/runtime-friction.js';
 import { ColumnSync } from '../column-sync.js';
-import {
-  ALL_STATES,
-  assertValidStructuredCommentType,
-  invalidateRawCommentsCache,
-  STATE_LABELS,
-} from './reads.js';
+import { ALL_STATES, STATE_LABELS } from './reads.js';
 
 /**
  * Injected upward-cascade runner; a no-op until `state.js` registers the real
@@ -389,40 +384,13 @@ export async function toggleTasklistCheckbox(
     return;
   }
 
-  const targetBox = checked ? '- [x]' : '- [ ]';
-
-  let newBody = body;
-
-  if (checked) {
-    const re = new RegExp(`-\\s*\\[\\s*\\]\\s+#${subIssueId}\\b`, 'g');
-    newBody = newBody.replace(re, `${targetBox} #${subIssueId}`);
-  } else {
-    const re = new RegExp(`-\\s*\\[[xX]\\]\\s+#${subIssueId}\\b`, 'g');
-    newBody = newBody.replace(re, `${targetBox} #${subIssueId}`);
-  }
+  const [from, to] = checked ? ['\\s*', 'x'] : ['[xX]', ' '];
+  const box = new RegExp(`-\\s*\\[${from}\\]\\s+#${subIssueId}\\b`, 'g');
+  const newBody = body.replace(box, `- [${to}] #${subIssueId}`);
 
   if (newBody !== body) {
     await provider.updateTicket(ticketId, {
       body: newBody,
     });
   }
-}
-
-/**
- * Post a structured comment and evict the raw-comments cache so the next
- * read sees it.
- *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
- * @param {'progress'|'friction'|'notification'} type
- * @returns {Promise<unknown>} The provider's `postComment` result (may be
- *   `undefined`; treat any id as best-effort).
- */
-export async function postStructuredComment(provider, ticketId, type, payload) {
-  assertValidStructuredCommentType(type);
-  const posted = await provider.postComment(ticketId, {
-    type,
-    body: payload,
-  });
-  invalidateRawCommentsCache(provider, ticketId);
-  return posted;
 }

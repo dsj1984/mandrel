@@ -71,6 +71,12 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'coordination-event',
 ]);
 
+/**
+ * The one type whose comments are a log: each note is added, and no writer
+ * edits or deletes an earlier one.
+ */
+export const LOG_COMMENT_TYPE = 'friction';
+
 export const WAVE_TYPE_PATTERN = WAVE_MARKER_RE;
 
 /**
@@ -120,7 +126,7 @@ export function structuredCommentMarker(type, attrs = null) {
 
 /**
  * Per-provider `(ticketId, type, attrs)` → resolved comment (or `null` miss).
- * Upsert refreshes and delete evicts entries. WeakMap-scoped so fakes stay
+ * Upsert refreshes and post evicts entries. WeakMap-scoped so fakes stay
  * isolated.
  */
 const _structuredCommentCache = new WeakMap();
@@ -189,6 +195,19 @@ export function invalidateRawCommentsCache(provider, ticketId) {
   const map = _rawCommentsCache.get(provider);
   if (!map) return;
   map.delete(ticketId);
+}
+
+/** Drop both memoised views, so the next lookup reads the ticket again. */
+export function forgetStructuredComment(
+  provider,
+  ticketId,
+  type,
+  attrs = null,
+) {
+  getProviderCommentCache(provider).delete(
+    structuredCommentCacheKey(ticketId, type, attrs),
+  );
+  invalidateRawCommentsCache(provider, ticketId);
 }
 
 export function _resetRawCommentsCache(provider) {

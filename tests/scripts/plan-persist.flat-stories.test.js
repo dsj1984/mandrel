@@ -193,9 +193,11 @@ function fakeProvider({ sources = [], createHook = null } = {}) {
       comments.push({ id, issueNumber, body });
       return { commentId: id, id };
     },
-    async deleteComment(id) {
-      const idx = comments.findIndex((c) => c.id === id);
-      if (idx >= 0) comments.splice(idx, 1);
+    async updateComment(id, { body }) {
+      const comment = comments.find((c) => c.id === id);
+      if (!comment) return null;
+      comment.body = body;
+      return { commentId: id };
     },
   };
 }

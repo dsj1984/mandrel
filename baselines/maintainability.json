@@ -1436,7 +1436,7 @@
     },
     {
       "path": ".agents/scripts/lib/ITicketingProvider.js",
-      "mi": 142.994
+      "mi": 143.959
     },
     {
       "path": ".agents/scripts/lib/json-utils.js",
@@ -2559,12 +2559,16 @@
       "mi": 97.213
     },
     {
+      "path": ".agents/scripts/lib/orchestration/ticketing/comments.js",
+      "mi": 103.85
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/ticketing/reads.js",
       "mi": 102.933
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/state.js",
-      "mi": 103.452
+      "mi": 123.536
     },
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/transition.js",
@@ -3076,7 +3080,7 @@
     },
     {
       "path": ".agents/scripts/providers/github/comments.js",
-      "mi": 111.453
+      "mi": 112.272
     },
     {
       "path": ".agents/scripts/providers/github/compose.js",
@@ -3084,7 +3088,7 @@
     },
     {
       "path": ".agents/scripts/providers/github/errors.js",
-      "mi": 98.361
+      "mi": 99.513
     },
     {
       "path": ".agents/scripts/providers/github/gh-token-diagnostics.js",
