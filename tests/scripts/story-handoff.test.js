@@ -1804,6 +1804,30 @@ describe('story-handoff — the default block writes the label and the friction 
     );
   });
 
+  test('a refused comment and a refused label each warn, and the run stays blocked', async () => {
+    const h = harness({ world: gitWorld({ lsRemoteFails: true }) });
+    delete h.deps.block;
+    h.deps.createProviderFn = () => ({
+      async getTicketComments() {
+        return [];
+      },
+      async postComment() {
+        throw new Error('comments refused');
+      },
+      async updateTicket() {
+        throw new Error('labels refused');
+      },
+    });
+    const lines = [];
+    h.deps.progress = (tag, msg) => lines.push({ tag, msg });
+    const { envelope, exitCode } = await h.run();
+    assert.equal(exitCode, 1);
+    assert.equal(envelope.status, 'blocked');
+    const warned = lines.filter((l) => l.tag === 'BLOCK').map((l) => l.msg);
+    assert.match(warned.join('\n'), /friction comment: .*comments refused/);
+    assert.match(warned.join('\n'), /flip agent::blocked: .*labels refused/);
+  });
+
   test('a fix-required settle reads no comment and writes no label or comment', async () => {
     const touched = [];
     const h = harness({ outputs: { lint: { status: 1 } } });
