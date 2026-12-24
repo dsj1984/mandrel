@@ -100,6 +100,6 @@ export async function probeReviewReadiness(codeReview, opts = {}) {
     message:
       names.length > 0
         ? `✅ review ready — ${names.join(', ')} will review this Story.`
-        : '✅ review ready — no inline review provider applies to this Story.',
+        : '✅ review ready — no review provider applies to this Story.',
   };
 }

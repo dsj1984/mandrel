@@ -109,7 +109,7 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/install-cmd-parser.js',
   '.agents/scripts/lib/onboard/init-tail.js',
   '.agents/scripts/lib/orchestration/remote-verifier.js',
-  '.agents/scripts/lib/orchestration/review-providers/security-review.js',
+  '.agents/scripts/lib/orchestration/review-providers/claude-cli.js',
   // Streams a full suite as a supervised process group (inherit
   // stdio, group kill, suite-ready handshake) that the wrapper cannot serve.
   '.agents/scripts/lib/supervised-suite.js',
@@ -196,10 +196,9 @@ const RAW_CAPTURE_SITES = {
     reason: `${SEAM_REASON} (git remote / ls-remote)`,
     sites: { 'spawnSync (seam)': 2 },
   },
-  '.agents/scripts/lib/orchestration/review-providers/security-review.js': {
-    reason:
-      'claude CLI probe and review-run seams; the review is timeout-bounded and reports a short summary',
-    sites: { 'spawnSync (seam)': 2 },
+  '.agents/scripts/lib/orchestration/review-providers/claude-cli.js': {
+    reason: 'claude CLI probe seam: `--version` only, timeout-bounded',
+    sites: { 'spawnSync (seam)': 1 },
   },
   '.agents/scripts/lib/supervised-suite.js': {
     reason:

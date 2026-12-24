@@ -106,9 +106,6 @@ function haltCauseOf(record) {
   return record.haltCause === 'no-verdict' ? 'no-verdict' : 'critical';
 }
 
-const checkerRunsField = ({ checkerRuns }) =>
-  checkerRuns ? { checkerRuns } : {};
-
 /**
  * @param {{ storyId: number, headSha: string, baseRef: string,
  *   diffDigest: string, result: object, createdAt?: string }} args
@@ -140,7 +137,6 @@ export function buildReviewDeposit({
     verification: result.verification ?? null,
     acceptance: result.acceptance ?? null,
     blockerReason: result.blockerReason ?? null,
-    ...checkerRunsField(result),
   };
 }
 

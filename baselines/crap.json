@@ -2738,7 +2738,6 @@
       "<anon sql(s)#0>": 1,
       "citationPatterns": 1,
       "commentLines": 1,
-      "commentRulesSentence": 2,
       "findCitations": 2,
       "hashBlocks": 1,
       "matchesIn": 3,
@@ -3037,11 +3036,11 @@
       "splitArgv": 1
     },
     ".agents/scripts/lib/config/comment-citation-install.js": {
-      "<anon commentCitationInstall/find(c)#0/c.args.some(a)#0>": 1,
-      "<anon commentCitationInstall/find(c)#0>": 1,
       "<anon externalIdArgs/args.forEach(arg,i)#0>": 4,
-      "commentCitationInstall": 2,
-      "externalIdArgs": 1
+      "<anon installedExternalIds/find(c)#0/c.args.some(a)#0>": 1,
+      "<anon installedExternalIds/find(c)#0>": 1,
+      "externalIdArgs": 1,
+      "installedExternalIds": 2
     },
     ".agents/scripts/lib/config/defaults.js": {
       "deepFreeze": 3,
@@ -4432,12 +4431,11 @@
       "setLevel": 4
     },
     ".agents/scripts/lib/maintainability-engine.js": {
-      "<anon calculateReport/map(m)#0>": 2,
       "<anon calculateReport/methods.map(m)#0>": 1,
+      "<anon calculateReport/result.methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
       "calculateReport": 3,
-      "calculateReportForFile": 3.007774538386783,
-      "classifyReport": 10
+      "calculateReportForFile": 3.007774538386783
     },
     ".agents/scripts/lib/maintainability-utils.js": {
       "<anon ignoreMatcherEntry/ignoreGlobs.filter(g)#0>": 1,
@@ -5208,7 +5206,7 @@
       "<anon instanceFilesChanged/map(i)#0>": 1.0013717421124828,
       "<anon isFirstPass(history)#0>": 1,
       "<anon resolveCriticalByProvider/findings.some(f)#0>": 1,
-      "<anon resolveProviderName/providers.map(p)#0>": 1,
+      "<anon reviewersOf(reviewProvider)#0>": 2,
       "<anon settleInRun/again.find(f)#0>": 2,
       "<anon settleInRun/again.some(f)#0>": 1,
       "<anon settleInRun/findings.filter(f)#0>": 1,
@@ -5236,9 +5234,8 @@
       "resolveHalt": 2,
       "resolveHistoryDeps": 3,
       "resolveInjectedChangedFiles": 3,
-      "resolvePromptMessages": 3.0885568513119535,
-      "resolveProviderName": 5,
       "resolveStoryScope": 5.150262960180315,
+      "reviewerLabel": 2,
       "runCodeReview": 1,
       "scoreFindings": 1,
       "settleInRun": 4,
@@ -6613,7 +6610,6 @@
       "unresolvedBaseReviewOutcome": 1
     },
     ".agents/scripts/lib/orchestration/review-deposit.js": {
-      "<anon checkerRunsField(checkerRuns)#0>": 2,
       "<anon identityOf/filter(line)#0>": 1,
       "<anon identityOf/map(line)#0>": 2,
       "<anon reviewedText/sections.filter(s)#0>": 1,
@@ -6641,7 +6637,6 @@
       "<anon adoptSweptId/earlier.find(e)#0/filter(i)#0>": 1,
       "<anon adoptSweptId/earlier.find(e)#0>": 3,
       "<anon appendReviewRun/updateReviewHistory(h)#0>": 1,
-      "<anon checkerRunsField(checkerRuns)#0>": 2,
       "<anon criticalContent(f)#0>": 3,
       "<anon earlierCriticals/forEach(f)#0>": 1,
       "<anon earlierCriticals/forEach(o)#0>": 1,
@@ -6679,18 +6674,6 @@
       "toHistoryFinding": 1,
       "toHistoryRun": 2,
       "updateReviewHistory": 1
-    },
-    ".agents/scripts/lib/orchestration/review-owned-rules.js": {
-      "<anon inCheckerScope(instance)#0>": 1,
-      "<anon ownedFamily(finding,owned)#0>": 1,
-      "<anon resolveOwnedRules/ran(status)#0>": 1,
-      "<anon settleOwned(entry,owned)#0>": 3,
-      "<anon withoutOwnedLocations/filter(i)#0>": 1.001953125,
-      "applyOwnedRules": 6.166666666666667,
-      "inCitationScope": 2,
-      "isOwned": 3,
-      "resolveOwnedRules": 4.25,
-      "withoutOwnedLocations": 2.0078125
     },
     ".agents/scripts/lib/orchestration/review-providers/acceptance-check.js": {
       "<anon answersOf(settled)#0>": 2,
@@ -6796,6 +6779,9 @@
       "sweepDiff": 2,
       "sweepTargets": 1,
       "withSwept": 4
+    },
+    ".agents/scripts/lib/orchestration/review-providers/claude-cli.js": {
+      "probeClaudeCli": 1
     },
     ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js": {
       "<anon prefixOf(text)#0>": 1,
@@ -6945,7 +6931,6 @@
       "collectProviderDegradations": 2.6244879380974053,
       "degradationEnvelope": 1,
       "fixFor": 2,
-      "mergeChainDegradations": 2.1481481481481484,
       "normalizeDegradations": 10,
       "renderDegradedGatesSection": 2,
       "renderDegradedHeaderLines": 2,
@@ -6956,18 +6941,6 @@
       "reviewGateValue": 5,
       "splitDegradations": 2,
       "summarizeDegradations": 2
-    },
-    ".agents/scripts/lib/orchestration/review-providers/finding-families.js": {
-      "<anon canonicalClass/FINDING_FAMILIES.find(f)#0>": 1,
-      "<anon checkerBackedFamilies/FINDING_FAMILIES.filter(f)#0>": 2,
-      "<anon checkerBackedFamilies/map(f)#0>": 1,
-      "<anon FINDING_FAMILIES.map(f)#0>": 1,
-      "<anon instanceKey(i)#0>": 1,
-      "<anon isRegisteredFamily(cls)#0>": 1,
-      "<anon mergeFamilies/filter(i)#0>": 1,
-      "canonicalClass": 2,
-      "checkerBackedFamilies": 2,
-      "mergeFamilies": 6
     },
     ".agents/scripts/lib/orchestration/review-providers/finding-identity.js": {
       "<anon fileKey(finding)#0>": 2,
@@ -6983,13 +6956,11 @@
       "<anon formatLocation(i)#0>": 2,
       "<anon isFresh(f)#0>": 3,
       "<anon isRepeat(f)#0>": 2,
-      "<anon ownedByCheckerLine(count)#0>": 2,
       "<anon renderBody/earlier.some(e)#0>": 1,
       "<anon renderEarlier/e.instances.map(i)#0>": 1,
       "<anon renderFindings/SEVERITY_ORDER.map(sev)#0>": 1,
       "<anon renderFindingSections/fresh.filter(f)#0>": 1,
       "<anon renderInstances/instances.map(i)#0>": 1,
-      "<anon renderManualPromptsSection/messages.filter(m)#0>": 2,
       "<anon renderRepeat/map(i)#0>": 1,
       "buildAttribution": 4,
       "countBySeverity": 3,
@@ -7000,7 +6971,6 @@
       "renderFindings": 4,
       "renderFindingSections": 2,
       "renderInstances": 2,
-      "renderManualPromptsSection": 3,
       "renderRepeat": 2,
       "renderRepeatsSection": 2,
       "renderVerificationLine": 2
@@ -7088,27 +7058,6 @@
       "delegateCli": 1,
       "resolveLlmReviewDelegate": 1
     },
-    ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js": {
-      "formatExemptionNotice": 3,
-      "partitionByIgnoreGlobs": 4,
-      "resolveMaintainabilityIgnoreGlobs": 2,
-      "scopeMaintainabilityFiles": 1
-    },
-    ".agents/scripts/lib/orchestration/review-providers/native.js": {
-      "<anon analyzeChangedFiles/scorableFiles.map(relPath)#0>": 2,
-      "<anon createNativeProvider/filter(f)#0>": 1,
-      "<anon scoreOnPool/reportFn()#0>": 1,
-      "<anon scoreSerially/reportFn()#0>": 1,
-      "accumulateClassified": 4,
-      "analyzeChangedFiles": 4,
-      "classifyChangedFile": 6,
-      "createNativeProvider": 8,
-      "createNativeProviderForRegistry": 1,
-      "readHeadSource": 2,
-      "scoreOnPool": 8,
-      "scoreSerially": 3,
-      "scoreSourceReport": 2
-    },
     ".agents/scripts/lib/orchestration/review-providers/parse-findings.js": {
       "<anon buildInstances/filter(i)#0>": 2,
       "<anon parseProviderFindings/unwrapped.map(entry)#0>": 1,
@@ -7153,8 +7102,12 @@
       "<anon buildGate/(ctx)#0/anyLabels.some(l)#0>": 1.001166350779997,
       "<anon buildGate/(ctx)#0>": 7.057151188219857,
       "<anon buildGate/when.labelAny.filter(l)#0>": 2.004665403119988,
+      "<anon createChainProvider/getDegradations()#0>": 1,
+      "<anon createChainProvider/reviewedBy()#0>": 1,
       "<anon entryGate/(gctx)#0>": 2,
       "<anon gateContextOf(input)#0>": 1,
+      "<anon gaveVerdict(rows)#0/rows.some(d)#0>": 1,
+      "<anon gaveVerdict(rows)#0>": 1,
       "<anon resolveChainEntry/skip(why)#0>": 1,
       "<anon skippedDegradations/map(name,why)#0>": 1,
       "<anon skippedDegradations/skipped.filter(entry)#0>": 2,
@@ -7166,8 +7119,6 @@
       "createReviewProvider": 4,
       "entryGate": 2,
       "isScopeApplicable": 3,
-      "listInlineProviders": 1,
-      "listPromptProviders": 1,
       "listRegisteredProviders": 1,
       "resolveChainEntry": 9.001175258629445,
       "skippedDegradations": 1,
@@ -7180,25 +7131,6 @@
       "<anon probeReviewReadiness/chain.inline.filter(entry)#0>": 1,
       "probeReviewReadiness": 8,
       "runPreflight": 1
-    },
-    ".agents/scripts/lib/orchestration/review-providers/security-review.js": {
-      "<anon buildSecurityReviewPrompt/replace:_guidance_()#0>": 1,
-      "<anon createSecurityReviewProvider/(input)#0>": 1.0004347886579292,
-      "buildSecurityReviewPrompt": 5,
-      "buildSecurityReviewUnavailableError": 1,
-      "buildUnparseableFallbackFinding": 1,
-      "createSecurityReviewProvider": 9.035217881292262,
-      "createSecurityReviewProviderForRegistry": 1.2962962962962963,
-      "defaultInvokeSecurityReview": 1,
-      "mapSecurityReviewSeverity": 2,
-      "parseSecurityReviewFindings": 1,
-      "probeClaudeCli": 1.7865270823850707
-    },
-    ".agents/scripts/lib/orchestration/review-providers/ultrareview.js": {
-      "buildUltrareviewMessage": 3,
-      "createUltrareviewProvider": 1,
-      "createUltrareviewProviderForRegistry": 1,
-      "directives": 1
     },
     ".agents/scripts/lib/orchestration/review-survival.js": {
       "<anon countRun/findings.some(f)#0>": 2,
@@ -8260,30 +8192,24 @@
       "stepTargets": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
-      "<anon backedBy(families)#0/(f)#0>": 1,
-      "<anon backedBy(families)#0>": 1,
       "<anon capTrigger(rr)#0>": 6,
       "<anon ceiling(rr)#0>": 1,
-      "<anon checkerRan(record)#0>": 2,
-      "<anon countedIn(families,cleared)#0/(run)#0/counts(f)#0>": 3,
-      "<anon countedIn(families,cleared)#0/(run)#0>": 2,
-      "<anon countedIn(families,cleared)#0>": 1,
-      "<anon criticalRounds/history.runs.filter(run)#0>": 1,
+      "<anon countedIn(history)#0/(run)#0>": 2,
+      "<anon countedIn(history)#0/counts(f)#0>": 2,
+      "<anon countedIn(history)#0>": 1,
       "<anon hardStop(rr)#0>": 1,
-      "<anon openList(history)#0>": 2,
+      "<anon measureReviewCap/history.runs.filter(run)#0>": 1,
+      "<anon openList/filter(e)#0>": 1,
+      "<anon openList/map(e)#0>": 1,
       "<anon persistence/filter(e)#0>": 1,
       "<anon persistence/open.find(e)#0>": 1,
       "<anon persistence/open.map(e)#0>": 1,
       "<anon persistent(rr,title)#0>": 1,
       "<anon surviving(f)#0>": 3,
-      "<anon verifiedBy(record,families)#0>": 2,
-      "criticalRounds": 1,
       "criticalStop": 3,
       "measureReviewCap": 1,
-      "onlyCheckerBacked": 2,
-      "openCriticalLines": 4,
-      "persistence": 1,
-      "verifiable": 2
+      "openList": 2,
+      "persistence": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
       "<anon skippedAfterReviewFirst/filter(step)#0>": 1,
@@ -9604,12 +9530,6 @@
       "handleCrapWorkerMessage": 8,
       "isWorkItem": 3
     },
-    ".agents/scripts/lib/workers/maintainability-report-worker.js": {
-      "handleMaintainabilityReportWorkerMessage": 7,
-      "isSourceShaped": 4,
-      "okReply": 1,
-      "reportFromSource": 2
-    },
     ".agents/scripts/lib/workers/serve-worker-messages.js": {
       "<anon serveWorkerMessages/port.on:message(msg)#0>": 2,
       "deliver": 2,
@@ -10669,10 +10589,12 @@
     },
     "lib/cli/doctor-checks/llm-review.js": {
       "<anon hostPhrase(host,source)#0>": 2,
+      "<anon noReviewDetail/map(cli)#0>": 1,
       "<anon runLlmReviewProvider/()#0>": 1,
       "<anon runLlmReviewProvider/onPath(cli)#0>": 2,
       "firstOnPath": 2,
       "invokingHost": 1,
+      "noReviewDetail": 3,
       "readReviewChain": 3.0262390670553936,
       "runLlmReviewProvider": 9
     },
@@ -11180,6 +11102,16 @@
       "reportsChangedScript": 4,
       "retireScript": 3,
       "stripLimits": 2
+    },
+    "lib/migrations/steps/retire-review-providers.js": {
+      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
+      "<anon isRemoved(entry)#0>": 2,
+      "<anon isStale(entry)#0>": 2,
+      "<anon providers.filter(e)#0>": 1,
+      "<anon reportLines/map(entry)#0>": 2,
+      "providersOf": 2,
+      "reportLines": 2,
+      "withoutFlag": 2
     },
     "lib/migrations/steps/strip-removed-agentrc-keys.js": {
       "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,

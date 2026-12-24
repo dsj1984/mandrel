@@ -13,8 +13,8 @@ import { spawnCaptureAsync } from '../../../../.agents/scripts/lib/child-exec.js
 import { createCodeReviewProviderForRegistry } from '../../../../.agents/scripts/lib/orchestration/review-providers/code-review.js';
 import { invokeCodexExec } from '../../../../.agents/scripts/lib/orchestration/review-providers/codex-cli.js';
 import {
+  collectProviderDegradations,
   degradationEnvelope,
-  mergeChainDegradations,
   renderDegradedGatesSection,
   resolveNoVerdictHalt,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/degraded-gates.js';
@@ -263,25 +263,15 @@ test('prompt reads a shortcut: comment with ceiling and trigger as a decision', 
   );
 });
 
-test('prompt makes an added ticket-citing or dead-file comment a finding', async () => {
-  const { provider, calls } = harness();
-  await provider.runReview({ ...INPUT, depth: 'light' });
-  const { prompt } = invokeCall(calls);
-  assert.match(
-    prompt,
-    /A comment this diff adds that cites a Story, PR or issue number outside a `shortcut:` trigger, or that names a file this diff deletes, is a finding\./,
-  );
-});
-
-test('prompt drops only the citation clause when the installed checker owns it', async () => {
-  const { provider, calls } = harness();
-  await provider.runReview({ ...INPUT, ownedRules: ['comment-citations'] });
-  const { prompt } = invokeCall(calls);
-  assert.doesNotMatch(prompt, /cites a Story, PR or issue number/);
-  assert.match(
-    prompt,
-    /A comment this diff adds that names a file this diff deletes is a finding\./,
-  );
+test('the prompt asks nothing about ticket numbers in comments or comments naming a deleted file', async () => {
+  for (const depth of ['light', 'standard', 'deep']) {
+    const { provider, calls } = harness();
+    await provider.runReview({ ...INPUT, depth });
+    const { prompt } = invokeCall(calls);
+    assert.doesNotMatch(prompt, /cites?\b|citation|issue number/i);
+    assert.doesNotMatch(prompt, /comment this diff adds|diff deletes/i);
+    assert.doesNotMatch(prompt, /\{\w+\}/, 'no unfilled placeholder');
+  }
 });
 
 test('prompt carries no acceptance criteria, which another call judges', async () => {
@@ -440,9 +430,7 @@ test('AC-4: the degradation reaches the chain and renders under Degraded Gates; 
   const { provider } = harness({ status: 1, stdout: '', stderr: 'boom' });
   const findings = await provider.runReview(INPUT);
   assert.equal(countSeverity(findings).suggestion, 0);
-  const merged = await mergeChainDegradations([
-    { name: 'code-review', provider },
-  ]);
+  const merged = await collectProviderDegradations(provider);
   assert.equal(merged.length, 1);
   const comment = renderDegradedGatesSection(merged).join('\n');
   assert.match(comment, /Degraded Gates/);
@@ -1090,7 +1078,6 @@ test('guidance: the block sits after every framework rule and before the output 
   const rules = [
     'ONLY problems you would block this merge for',
     'A `shortcut:` comment naming its ceiling',
-    'A comment this diff adds that cites',
     '`class`',
     'Set `claim` when',
     'The diff below is authoritative',

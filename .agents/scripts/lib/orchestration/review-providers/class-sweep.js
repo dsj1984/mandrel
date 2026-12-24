@@ -21,7 +21,6 @@ import { PROJECT_ROOT } from '../../project-root.js';
 import { concurrentMap } from '../../util/concurrent-map.js';
 import { diffChunks, MAX_IN_FLIGHT } from './code-review.js';
 import { hasVerifier } from './critical-verifier.js';
-import { canonicalClass, checkerBackedFamilies } from './finding-families.js';
 import {
   findingId,
   findingInstances,
@@ -70,21 +69,19 @@ const blocking = (f) =>
 const sweepable = (f) => blocking(f) && !isAcceptance(f);
 
 /** A class-less finding is a class of its own. */
-const classOf = (f) => canonicalClass(f.class) || findingId(f);
+const classOf = (f) => f.class || findingId(f);
 
 /**
- * The blocking CRITICALs of the first `MAX_SWEPT_CLASSES` classes; a
- * checker-backed family is its checker's to sweep.
+ * The blocking CRITICALs of the first `MAX_SWEPT_CLASSES` classes.
  *
  * @param {Finding[]} findings
- * @param {Set<string>} backed
  * @returns {number[]} indexes into `findings`.
  */
-function sweepTargets(findings, backed) {
+function sweepTargets(findings) {
   const classes = new Set();
   const targets = [];
   findings.forEach((f, i) => {
-    if (!sweepable(f) || backed.has(canonicalClass(f.class))) return;
+    if (!sweepable(f)) return;
     const cls = classOf(f);
     if (!classes.has(cls) && classes.size >= MAX_SWEPT_CLASSES) return;
     classes.add(cls);
@@ -184,14 +181,13 @@ function sweepDiff(reviewInput, opts) {
  * no verifier gets no sweep.
  *
  * @param {{ findings: Finding[], reviewInput: { baseRef: string,
- *   headRef: string, maxChunkChars?: number }, opts: object,
- *   config?: object }} args - runs on {@link resolveReviewHost}`(opts)`.
+ *   headRef: string, maxChunkChars?: number }, opts: object }} args - runs on {@link resolveReviewHost}`(opts)`.
  * @returns {Promise<{ findings: Finding[], degradations: GateDegradation[] }>}
  */
-export async function sweepClasses({ findings, reviewInput, opts, config }) {
+export async function sweepClasses({ findings, reviewInput, opts }) {
   const none = { findings, degradations: [] };
   if (!hasVerifier(opts)) return none;
-  const targets = sweepTargets(findings, checkerBackedFamilies(config));
+  const targets = sweepTargets(findings);
   if (targets.length === 0) return none;
   const runner = createHostRunner({
     ...opts.verifier,

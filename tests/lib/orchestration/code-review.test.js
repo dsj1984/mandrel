@@ -45,7 +45,7 @@ function fakeAdapter(findings) {
 function baseResolveConfig() {
   return {
     project: { baseBranch: 'main' },
-    delivery: { codeReview: { providers: [{ name: 'native' }] } },
+    delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
   };
 }
 
@@ -155,7 +155,7 @@ test('runCodeReview: defaults baseRef to the REMOTE project.baseBranch when arg 
     reviewProvider: adapter,
     resolveConfigFn: () => ({
       project: { baseBranch: 'trunk' },
-      delivery: { codeReview: { providers: [{ name: 'native' }] } },
+      delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
     }),
     upsertCommentFn: noopUpsert(),
   });
@@ -190,7 +190,7 @@ test('runCodeReview: routes provider name from delivery.codeReview to the factor
     provider: {},
     resolveConfigFn: () => ({
       project: { baseBranch: 'main' },
-      delivery: { codeReview: { providers: [{ name: 'native' }] } },
+      delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
     }),
     createReviewProviderFn: (cfg) => {
       factoryCalls.push(cfg);
@@ -199,7 +199,7 @@ test('runCodeReview: routes provider name from delivery.codeReview to the factor
     upsertCommentFn: noopUpsert(),
   });
   assert.equal(factoryCalls.length, 1);
-  assert.deepEqual(factoryCalls[0], { providers: [{ name: 'native' }] });
+  assert.deepEqual(factoryCalls[0], { providers: [{ name: 'llm-review' }] });
 });
 
 test('runCodeReview: the Story’s recorded llm-review delegate reviews, whatever the invoking host', async (t) => {
@@ -237,7 +237,6 @@ test('runCodeReview: the Story’s recorded llm-review delegate reviews, whateve
       factoryOpts.push(opts);
       return createReviewProvider(cfg, {
         ...opts,
-        promptRegistry: {},
         inlineRegistry: {
           'llm-review': (o) =>
             createLlmReviewProviderForStory({
@@ -291,7 +290,7 @@ test('#5904 AC-1/AC-6: a refuted critical does not halt or count toward its prov
         claim: PATH_CLAIM,
         provider: 'llm-review',
       },
-      { severity: 'high', title: 'h', body: 'b', provider: 'native' },
+      { severity: 'high', title: 'h', body: 'b', provider: 'codex' },
     ],
   });
   assert.equal(out.halted, false);
@@ -317,11 +316,11 @@ test('#5904 AC-3/AC-6: a confirmed claim still halts and is attributed per provi
         claim: PATH_CLAIM,
         provider: 'llm-review',
       },
-      { severity: 'critical', title: 'Bug', body: 'b', provider: 'native' },
+      { severity: 'critical', title: 'Bug', body: 'b', provider: 'codex' },
     ],
   });
   assert.equal(out.halted, true);
-  assert.deepEqual(out.criticalByProvider, { 'llm-review': 1, native: 1 });
+  assert.deepEqual(out.criticalByProvider, { 'llm-review': 1, codex: 1 });
 });
 
 test('#5904 AC-5: a degradation naming the finding file annotates it without changing severity', async () => {
@@ -487,7 +486,7 @@ function configWith(codeReview = {}) {
   return () => ({
     project: { baseBranch: 'main' },
     delivery: {
-      codeReview: { providers: [{ name: 'native' }], ...codeReview },
+      codeReview: { providers: [{ name: 'llm-review' }], ...codeReview },
     },
   });
 }
@@ -954,7 +953,7 @@ function installedConfig() {
   return () => ({
     project: { baseBranch: 'main' },
     delivery: {
-      codeReview: { providers: [{ name: 'native' }] },
+      codeReview: { providers: [{ name: 'llm-review' }] },
       handoff: {
         firstChecks: [
           { cmd: 'node', args: ['.agents/scripts/check-comment-citations.js'] },
@@ -962,22 +961,6 @@ function installedConfig() {
       },
     },
   });
-}
-
-/** A git seam whose scan sees `added` as the one added comment in src/a.js. */
-function citationGit(added) {
-  return (_cwd, ...args) => {
-    const verb = args.find((a) => a === 'diff' || a === 'show');
-    if (verb === 'diff' && added) {
-      return {
-        status: 0,
-        stdout: '+++ b/src/a.js\n@@ -0,0 +1 @@\n',
-        stderr: '',
-      };
-    }
-    if (verb === 'show') return { status: 0, stdout: added, stderr: '' };
-    return { status: 0, stdout: '', stderr: '' };
-  };
 }
 
 const citation = (cls, file) => ({
@@ -989,78 +972,22 @@ const citation = (cls, file) => ({
   line: 1,
 });
 
-test('a passing installed checker owns its rule: prompt input, dropped findings, the report count', async () => {
-  const adapter = fakeAdapter([
-    citation('comment-cites-ticket', 'src/a.js'),
-    citation('comment-cites-ticket-number', 'tests/a.test.js'),
-    citation('comment-cites-ticket', 'docs/a.md'),
-  ]);
-  const out = await review(adapter, {
-    resolveConfigFn: installedConfig(),
-    gitSpawnFn: citationGit(''),
-  });
-  assert.deepEqual(adapter.calls[0].ownedRules, ['comment-citations']);
-  assert.deepEqual(out.checkerRuns, { 'comment-citations': 'pass' });
-  assert.deepEqual(
-    out.findings.map((f) => f.instances.map((i) => i.file)),
-    [['docs/a.md']],
-  );
-  assert.equal(out.findings[0].file, 'docs/a.md');
-  assert.match(
-    out.report,
-    /\*\*Owned by the deterministic comment-citation checker\*\*: 2 location/,
-  );
-});
-
-test('a failing or uninstalled checker leaves the rule with the review', async () => {
-  const failing = fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]);
-  const out = await review(failing, {
-    resolveConfigFn: installedConfig(),
-    gitSpawnFn: citationGit('// see Story #5\n'),
-  });
-  assert.equal(failing.calls[0].ownedRules, undefined);
-  assert.deepEqual(out.checkerRuns, { 'comment-citations': 'fail' });
-  assert.equal(out.halted, true);
-  const bare = fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]);
-  const plain = await review(bare, { gitSpawnFn: citationGit('') });
-  assert.equal('ownedRules' in bare.calls[0], false);
-  assert.equal(plain.halted, true);
-});
-
-test('two aliases of one family in a run halt as one CRITICAL with merged instances', async () => {
-  const out = await review(
-    fakeAdapter([
+test('a citation finding is judged like any other, whether or not the checker is listed', async () => {
+  for (const resolveConfigFn of [installedConfig(), baseResolveConfig]) {
+    const adapter = fakeAdapter([
       citation('comment-cites-ticket', 'src/a.js'),
       citation('comment-cites-ticket-number', 'src/b.js'),
-    ]),
-  );
-  assert.equal(out.severity.critical, 1);
-  assert.deepEqual(
-    out.findings[0].instances.map((i) => i.file),
-    ['src/a.js', 'src/b.js'],
-  );
-});
-
-test('an earlier citation CRITICAL is resolved fixed without a re-check once the checker passes', async (t) => {
-  const { opts, prompts } = carryOpts(t, FIRST_PASS);
-  const raisedAt = {
-    ...opts,
-    resolveConfigFn: installedConfig(),
-    gitSpawnFn: citationGit('// see Story #5\n'),
-  };
-  const first = await review(
-    fakeAdapter([citation('comment-cites-ticket', 'src/a.js')]),
-    raisedAt,
-  );
-  assert.equal(first.halted, true);
-  const calls = prompts.length;
-  const second = await review(fakeAdapter([]), {
-    ...raisedAt,
-    gitSpawnFn: citationGit(''),
-  });
-  assert.equal(prompts.length, calls, 'no verifier call');
-  assert.equal(second.halted, false);
-  assert.match(second.report, /\*\*fixed\*\*/);
+    ]);
+    const out = await review(adapter, {
+      resolveConfigFn,
+      gitSpawnFn: () => ({ status: 0, stdout: '', stderr: '' }),
+    });
+    assert.equal(out.halted, true);
+    assert.equal(out.severity.critical, 2, 'no class is merged or dropped');
+    assert.equal('ownedRules' in adapter.calls[0], false);
+    assert.equal('checkerRuns' in out, false);
+    assert.doesNotMatch(out.report, /checker/);
+  }
 });
 
 const SWEPT_DIFF =
@@ -1102,7 +1029,7 @@ function capOf(opts) {
     config: {},
     readReviewHistory: () => readReviewHistory(42, opts.historyDeps),
   };
-  const result = criticalStop(ctx, { findings: [] }, { evidencePath: null });
+  const result = criticalStop(ctx, { evidencePath: null });
   return { result, round: ctx.reviewRound };
 }
 
@@ -1274,7 +1201,6 @@ async function hostRounds(t, host, { verifierPresent = true } = {}) {
       createReviewProviderFn: (cfg, opts) =>
         createReviewProvider(cfg, {
           ...opts,
-          promptRegistry: {},
           inlineRegistry: {
             'llm-review': (o) =>
               createLlmReviewProviderForStory({

@@ -225,30 +225,14 @@ process.stdout.write(JSON.stringify(out));
     fs.writeFileSync(
       probe,
       `import { calculateReportForFile } from ${lib('maintainability-engine.js')};
-import { handleMaintainabilityReportWorkerMessage } from ${lib('workers/maintainability-report-worker.js')};
-import { scoreSourceReport } from ${lib('orchestration/review-providers/native.js')};
-const src = ${JSON.stringify(TS_SOURCE)};
-const worker = (f) =>
-  handleMaintainabilityReportWorkerMessage({ item: { source: src, label: f } })
-    .message.result.report;
-const reports = [${JSON.stringify(apiFile)}, ${JSON.stringify(webFile)}].flatMap((f) => [
-  calculateReportForFile(f),
-  worker(f),
-  scoreSourceReport(src, f),
-]);
+const files = [${JSON.stringify(apiFile)}, ${JSON.stringify(apiFile)}, ${JSON.stringify(webFile)}];
+const reports = files.map((f) => calculateReportForFile(f));
 process.stdout.write(JSON.stringify(reports.map((r) => r.parseError)));
 `,
     );
     const res = run([probe]);
     assert.equal(res.status, 0, res.stderr);
-    assert.deepEqual(JSON.parse(res.stdout), [
-      true,
-      true,
-      true,
-      false,
-      false,
-      false,
-    ]);
+    assert.deepEqual(JSON.parse(res.stdout), [true, true, false]);
     const output = `${res.stdout}${res.stderr}`;
     const diagnostics = output.match(/typescript is not resolvable for/g) ?? [];
     assert.equal(diagnostics.length, 1, output);
