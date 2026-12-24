@@ -364,7 +364,6 @@
       "entryOf": 4,
       "enumerateWorktrees": 6.442421483841602,
       "executeRemovals": 4,
-      "isStoryDone": 3,
       "liveUseReason": 3,
       "localKeepReason": 4,
       "makePrLookup": 2,
@@ -375,7 +374,6 @@
       "renderTable": 2,
       "runCleanWorktrees": 3,
       "runCleanWorktreesCli": 5.020599365234375,
-      "storyIdOf": 4.096168294515402,
       "subdirs": 1,
       "walkSize": 2
     },
@@ -6177,18 +6175,15 @@
       "<anon lazyProcessCwds/()#0>": 2,
       "<anon readStoryTickets/concurrentMap(entry)#0>": 3,
       "drainPending": 3,
-      "hasDoneLabel": 2,
       "keepEvery": 1,
       "keepReason": 4,
-      "landedByPr": 4,
       "lazyProcessCwds": 1,
       "readStoryTickets": 1,
       "removeOne": 3,
       "resolveManaged": 2,
       "resolveSweepOptions": 5,
       "sweepConfig": 1,
-      "sweepStaleStoryWorktrees": 7,
-      "unlandedReason": 5
+      "sweepStaleStoryWorktrees": 7
     },
     ".agents/scripts/lib/orchestration/plan-text-hygiene.js": {
       "<anon findOpenQuestions/OPEN_QUESTION_MARKERS.some(m)#0>": 1,
@@ -8489,9 +8484,7 @@
       "checkTicketNotDone": 4,
       "checkUnpushedWork": 5,
       "evaluateProtection": 4,
-      "gitRevParse": 7,
-      "gitStatusDirty": 6,
-      "isTicketDone": 4
+      "gitRevParse": 7
     },
     ".agents/scripts/lib/single-story-sweep/reconcile-closing.js": {
       "<anon reconcileOne/reconcileFn(_tag,msg)#0>": 1.0182242309374545,
@@ -8831,7 +8824,6 @@
       "scanScratch": 4,
       "scanValidationEvidence": 5,
       "storyIdFromLogName": 2,
-      "storyParentDirs": 3,
       "sweepTempRetention": 1
     },
     ".agents/scripts/lib/templates/decomposer-prompts.js": {
@@ -9318,7 +9310,6 @@
       "samePath": 2
     },
     ".agents/scripts/lib/worktree/lifecycle/creation.js": {
-      "<anon phaseFn/(name)#0>": 2,
       "addWorktree": 12.106452269489111,
       "adopt": 5.131503246486398,
       "bootstrap": 4,
@@ -9327,7 +9318,6 @@
       "dropPendingRow": 1,
       "ensure": 13.683075784342195,
       "markOwner": 1,
-      "phaseFn": 1,
       "reuse": 1,
       "reuseInstallStatus": 2
     },
@@ -9368,31 +9358,19 @@
       "removeStuckWorktreePath": 4,
       "retryStage1ForEntry": 2,
       "spawnOutput": 3,
-      "sweepBranchCleanup": 3,
       "sweepBranchLocal": 4,
-      "sweepBranchRemote": 4,
       "withManifestLock": 2.006513331976389,
       "writeManifest": 3.0416666666666665
     },
     ".agents/scripts/lib/worktree/lifecycle/precheck.js": {
       "checkLocalSafety": 4,
-      "checkWorktreeDirty": 3,
-      "readWorkingBranch": 3
+      "checkWorktreeDirty": 3
     },
     ".agents/scripts/lib/worktree/lifecycle/reap.js": {
-      "<anon collectDirtyPaths/map(line)#0>": 1,
-      "<anon collectDirtyPaths/map(line)#1>": 1,
       "<anon findRunningCodeInside/guarded.find(p)#0>": 3,
-      "<anon isBranchMergedIntoBase/lines.every(line)#0>": 1.00393643388249,
-      "<anon isBranchMergedIntoBase/map(l)#0>": 1.00393643388249,
-      "<anon registeredRecord/opts.worktrees.find(r)#0>": 1,
       "buildReapSuccess": 5,
-      "checkReapPreconditions": 3,
       "classifyRemoveStderr": 1,
-      "collectDirtyPaths": 2,
       "deleteBranchAfterReap": 3,
-      "discardWorktreeChanges": 2,
-      "ensureSafeOrForceDiscard": 8.263770191585273,
       "escapeWorktreeCwd": 3.372,
       "finalizeGitWorktreeRemove": 1,
       "findRunningCodeInside": 1,
@@ -9401,15 +9379,11 @@
       "handleFsRmFailure": 5,
       "handleRemoveFailure": 5,
       "hostOwnedRefusal": 3,
-      "isBranchMergedIntoBase": 5.0984108470622544,
-      "isSafeToRemove": 4,
       "ownerOpts": 1,
       "postRemoveBeltSweep": 3.2099125364431487,
       "reap": 8.442284850448116,
       "reapDeleteLocal": 6.036,
-      "reapDeleteRemote": 6.141711619769646,
       "recordPendingCleanupSafe": 3.274658203125,
-      "registeredRecord": 2,
       "removeWorktreeWithRecovery": 8,
       "runGitWorktreeRemoveLoop": 8,
       "runningCodePaths": 3.0540946656649135,
@@ -9421,7 +9395,6 @@
       "findByPath": 1,
       "getWorktreeList": 4,
       "invalidateWorktreeCache": 1,
-      "list": 2.0932944606413995,
       "managedPathFor": 1,
       "pathFor": 1,
       "prune": 5.5026296018031555,
@@ -9451,8 +9424,7 @@
       "darwinProcessCwds": 4,
       "linuxProcessCwds": 1.0016283329940974,
       "listProcessCwds": 3,
-      "liveProcessReason": 2,
-      "uniqueWorkReason": 6
+      "liveProcessReason": 2
     },
     ".agents/scripts/lib/worktree/resolve-checkout.js": {
       "<anon checkAdoptable/records.findIndex(r)#0>": 1.0007513148009015,
