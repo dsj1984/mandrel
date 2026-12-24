@@ -9,10 +9,11 @@
 
 import { groundingNotes } from './claim-grounding.js';
 import {
-  normalizeDegradations,
   renderDegradedGatesSection,
   renderDegradedHeaderLines,
+  renderLessContextSection,
   renderNoFindingsBlock,
+  splitDegradations,
 } from './degraded-gates.js';
 import { findingId, findingInstances } from './finding-identity.js';
 
@@ -139,11 +140,11 @@ function renderEarlierSection(earlier) {
   ];
 }
 
-function renderBody(findings, totalKnown, degraded, earlier = []) {
+function renderBody(findings, totalKnown, notRun, earlier = []) {
   if (totalKnown > 0) return renderFindingSections(findings);
   return earlier.some((e) => e.status === 'still-open')
     ? []
-    : renderNoFindingsBlock(degraded);
+    : renderNoFindingsBlock(notRun);
 }
 
 /** Rendered in full under its tier. */
@@ -192,8 +193,8 @@ const ownedByCheckerLine = (count) =>
     : [];
 
 /**
- * `degradations` are never findings: they render as their own section and
- * suppress the unqualified "no findings" claim.
+ * `degradations` are never findings: they render in sections of their own, and
+ * a gate that did not run suppresses the unqualified "no findings" claim.
  *
  * @param {{
  *   ticketId: number,
@@ -217,7 +218,7 @@ export function renderFindings(input) {
   const counts = countBySeverity(findings);
   const totalKnown =
     counts.critical + counts.high + counts.medium + counts.suggestion;
-  const degraded = normalizeDegradations(input.degradations);
+  const { notRun, lessContext } = splitDegradations(input.degradations);
 
   const providerLine = provider
     ? `**Provider**: \`${provider}\``
@@ -229,7 +230,7 @@ export function renderFindings(input) {
     `**Comparison**: \`${baseRef}\` … \`${headRef}\``,
     providerLine,
     `**Findings**: ${totalKnown}`,
-    ...renderDegradedHeaderLines(degraded),
+    ...renderDegradedHeaderLines(notRun),
     ...renderVerificationLine(input.verification),
     ...(input.acceptance
       ? [`**Acceptance**: ${acceptanceSummary(input.acceptance)}`]
@@ -246,12 +247,13 @@ export function renderFindings(input) {
       return `- ${meta.emoji} ${meta.label}: ${counts[sev]}`;
     }),
     '',
-    ...renderDegradedGatesSection(degraded),
+    ...renderDegradedGatesSection(notRun),
+    ...renderLessContextSection(lessContext),
   ];
 
   lines.push(
     ...renderEarlierSection(input.earlierCriticals),
-    ...renderBody(findings, totalKnown, degraded, input.earlierCriticals),
+    ...renderBody(findings, totalKnown, notRun, input.earlierCriticals),
   );
 
   const promptLines = renderManualPromptsSection(promptMessages ?? []);

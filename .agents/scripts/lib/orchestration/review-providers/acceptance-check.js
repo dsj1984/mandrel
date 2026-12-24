@@ -35,6 +35,8 @@ const SCHEMA = Object.freeze({
           index: { type: 'integer' },
           verdict: { enum: ['met', 'unmet'], type: 'string' },
           reason: { type: 'string' },
+          file: { type: 'string' },
+          line: { type: 'integer' },
         },
         required: ['index', 'verdict', 'reason'],
       },
@@ -73,20 +75,31 @@ function buildPrompt({ criteria, waivers }, { baseRef, headRef, ticketId }) {
     '`unmet` when any part of it is missing or wrong. A criterion only a run ' +
     'can settle is `met` when the code that would make it true is there. In ' +
     '`reason` name the file and line that decide it, and for an unmet one ' +
-    'what is missing. Judge every index exactly once, as JSON: ' +
-    '{"criteria":[{"index":0,"verdict":"met","reason":"..."}]}\n\n' +
+    'what is missing. For an unmet one also set `file` and `line` to where the ' +
+    'gap is, or where the missing part belongs; leave them out when there is ' +
+    'no one place. Judge every index exactly once, as JSON: ' +
+    '{"criteria":[{"index":0,"verdict":"met","reason":"..."},' +
+    '{"index":1,"verdict":"unmet","reason":"...","file":"...","line":1}]}\n\n' +
     waiverNote(waivers) +
     `<criteria>\n${JSON.stringify(listed, null, 2)}\n</criteria>\n`
   );
 }
 
+/** Where the gap is; nothing when the reviewer named no file. */
+function placeOf({ file, line }) {
+  if (typeof file !== 'string' || file.trim() === '') return {};
+  const at = Number.isInteger(line) && line > 0 ? { line } : {};
+  return { file: file.trim(), ...at };
+}
+
 /** @returns {Finding} */
-const unmetFinding = (criterion, reason) => ({
+const unmetFinding = (criterion, answer) => ({
   severity: 'critical',
   category: ACCEPTANCE_CATEGORY,
   provider: TOOL,
   title: `Acceptance criterion not met: ${criterion}`,
-  body: reason || '(no reason given)',
+  body: answer.reason || '(no reason given)',
+  ...placeOf(answer),
 });
 
 /** @returns {AcceptanceTally} */
@@ -104,7 +117,7 @@ function settle(criteria, answers) {
   criteria.forEach((criterion, index) => {
     const own = answers.filter((a) => a?.index === index);
     const unmet = own.find((a) => a.verdict === 'unmet');
-    if (unmet) findings.push(unmetFinding(criterion, unmet.reason));
+    if (unmet) findings.push(unmetFinding(criterion, unmet));
     else if (!own.some((a) => a.verdict === 'met')) unjudged.push(index + 1);
   });
   return {

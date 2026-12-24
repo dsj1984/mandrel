@@ -1,7 +1,8 @@
 /**
- * review-providers/degraded-gates.js — the "a gate did not run" channel,
- * travelling beside `Finding[]` so "never ran" cannot read as clean. Its
- * `kind` blocks only under `delivery.codeReview.onNoVerdict: "block"`.
+ * review-providers/degraded-gates.js — what a review could not do, travelling
+ * beside `Finding[]` so "never ran" cannot read as clean. A `context-reduced`
+ * record means the review ran with less to go on, never that a gate did not
+ * run; the other kinds block under `delivery.codeReview.onNoVerdict: "block"`.
  */
 
 /**
@@ -49,6 +50,20 @@ export function normalizeDegradations(input) {
 }
 
 /**
+ * The gates that did not run, apart from the ones that ran with less context.
+ *
+ * @returns {{ notRun: GateDegradation[], lessContext: GateDegradation[] }}
+ */
+export function splitDegradations(degradations) {
+  const notRun = [];
+  const lessContext = [];
+  for (const d of normalizeDegradations(degradations)) {
+    (d.kind === 'context-reduced' ? lessContext : notRun).push(d);
+  }
+  return { notRun, lessContext };
+}
+
+/**
  * Close's `gates.codeReview`: overridden > unreviewed > partial > degraded > passed.
  *
  * @param {{ overridden?: boolean }} [opts]
@@ -62,10 +77,10 @@ export function reviewGateValue(degradations, { overridden = false } = {}) {
   return kinds.size > 0 ? 'degraded' : 'passed';
 }
 
-const REDUCED_CONTEXT =
-  '⚠️ Review ran DEGRADED — reviewed with reduced context, so the surface(s) ' +
-  'above were not fully checked. The close is not blocked by reduced ' +
-  'context, but nothing here vouches for those surfaces.';
+const LESS_CONTEXT =
+  '⚠️ Review ran DEGRADED — reviewed with less context, as listed above. The ' +
+  'close is not blocked by that, but nothing here vouches for what the ' +
+  'missing context would have shown.';
 
 const NOT_VOUCHED =
   'unless `delivery.codeReview.onNoVerdict` is `block`; nothing here vouches ' +
@@ -83,7 +98,7 @@ export function reviewGapLines(degradations) {
       `⚠️ Review ran PARTIAL — part of the diff above was not reviewed. The close is not blocked ${NOT_VOUCHED}`,
     ];
   }
-  return gate === 'degraded' ? [REDUCED_CONTEXT] : [];
+  return gate === 'degraded' ? [LESS_CONTEXT] : [];
 }
 
 /** The fix each no-verdict cause needs; matched on the record, never on PII. */
@@ -116,9 +131,7 @@ export function fixFor(reason) {
  */
 export function resolveNoVerdictHalt({ degradations, onNoVerdict, storyId }) {
   if (onNoVerdict !== 'block') return null;
-  const blocking = normalizeDegradations(degradations).filter(
-    (d) => d.kind !== 'context-reduced',
-  );
+  const { notRun: blocking } = splitDegradations(degradations);
   if (blocking.length === 0) return null;
   const causes = blocking.map(
     (d) => `${d.surface} [${d.kind}]: ${d.reason} — ${fixFor(d.reason)}`,
@@ -201,20 +214,24 @@ export async function mergeChainDegradations(entries, logger) {
 }
 
 /**
- * @param {ReadonlyArray<GateDegradation>} degraded  Already normalized.
+ * Consumers parse this line and count it against the bullets of
+ * {@link renderDegradedGatesSection}: keep both forms, and the same rows.
+ *
+ * @param {ReadonlyArray<GateDegradation>} notRun
  */
-export function renderDegradedHeaderLines(degraded) {
-  if (degraded.length === 0) return [];
-  return [`**Degraded gates**: ${degraded.length} (did not run)`];
+export function renderDegradedHeaderLines(notRun) {
+  if (notRun.length === 0) return [];
+  return [`**Degraded gates**: ${notRun.length} (did not run)`];
 }
 
 /**
- * With a degraded gate, an all-zero tally must not read as a clean verdict.
+ * With a gate that did not run, an all-zero tally must not read as a clean
+ * verdict.
  *
- * @param {ReadonlyArray<GateDegradation>} degraded  Already normalized.
+ * @param {ReadonlyArray<GateDegradation>} notRun
  */
-export function renderNoFindingsBlock(degraded) {
-  if (degraded.length === 0) {
+export function renderNoFindingsBlock(notRun) {
+  if (notRun.length === 0) {
     return [
       '### ✅ No findings',
       '',
@@ -222,7 +239,7 @@ export function renderNoFindingsBlock(degraded) {
     ];
   }
   return [
-    `### ⚠️ No findings — ${degraded.length} gate(s) did not run`,
+    `### ⚠️ No findings — ${notRun.length} gate(s) did not run`,
     '',
     'The gates that ran surfaced no issues. This review does **not** vouch ' +
       'for the degraded surface(s) listed above.',
@@ -230,27 +247,40 @@ export function renderNoFindingsBlock(degraded) {
 }
 
 /**
- * @param {ReadonlyArray<GateDegradation>} degradations
+ * @param {ReadonlyArray<GateDegradation>} notRun
  */
-export function renderDegradedGatesSection(degradations) {
-  const rows = normalizeDegradations(degradations);
-  if (rows.length === 0) return [];
+export function renderDegradedGatesSection(notRun) {
+  if (notRun.length === 0) return [];
   const lines = [
-    `### ⚠️ Degraded Gates (${rows.length})`,
+    `### ⚠️ Degraded Gates (${notRun.length})`,
     '',
     'The following review gate(s) **did not run**. Their surface is',
     'unreviewed — an all-zero finding tally below does not vouch for it.',
     '',
   ];
-  for (const d of rows) {
+  for (const d of notRun) {
     lines.push(
       `- \`${d.gate}\` → \`${d.surface}\` (${d.kind}) could not execute — ${d.reason} (emitter: \`${d.tool}\`).`,
     );
   }
   lines.push('');
-  lines.push(
-    'Verify with the canonical `npm run lint` before trusting this review.',
-  );
-  lines.push('');
   return lines;
+}
+
+/**
+ * Its bullets must not take the form of {@link renderDegradedGatesSection}'s,
+ * which consumers count.
+ *
+ * @param {ReadonlyArray<GateDegradation>} lessContext
+ */
+export function renderLessContextSection(lessContext) {
+  if (lessContext.length === 0) return [];
+  return [
+    `### ℹ️ Reviewed with less context (${lessContext.length})`,
+    '',
+    'The review ran, with less to go on than usual:',
+    '',
+    ...lessContext.map((d) => `- **${d.surface}**: ${d.reason}`),
+    '',
+  ];
 }

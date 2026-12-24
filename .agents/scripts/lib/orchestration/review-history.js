@@ -29,6 +29,7 @@ import { writeFileAtomic } from '../util/atomic-write.js';
 import {
   findingId,
   findingInstances,
+  isAcceptance,
 } from './review-providers/finding-identity.js';
 
 const KIND = 'story-review-history';
@@ -227,28 +228,43 @@ export function recordOverriddenIds(storyId, ids, deps) {
   );
 }
 
+/** @typedef {{ file: string, line?: number }[]} Instances */
+
+const hasLine = (i) => Number.isInteger(i.line);
+
 /** Same file and within the line window, or both lineless. */
 function sameLocation(a, b) {
-  if (a.file !== b.file) return false;
-  if (!Number.isInteger(a.line) || !Number.isInteger(b.line)) {
-    return !Number.isInteger(a.line) && !Number.isInteger(b.line);
-  }
-  return Math.abs(a.line - b.line) <= LINE_WINDOW;
+  if (a.file !== b.file || hasLine(a) !== hasLine(b)) return false;
+  return !hasLine(a) || Math.abs(a.line - b.line) <= LINE_WINDOW;
 }
 
+/** A criterion's gap named by file alone is every line of that file. */
+const sameGap = (a, b) =>
+  sameLocation(a, b) || (a.file === b.file && hasLine(a) !== hasLine(b));
+
+/** @param {Instances} now @param {Instances} before */
+const shareLocation = (now, before, same) =>
+  now.some((a) => before.some((b) => same(a, b)));
+
 /**
- * Whether two instance lists share a location; two empty lists do.
+ * Whether two raises of one id are at one place. A raise that names no place
+ * matches any.
  *
- * @param {{ file: string, line?: number }[]} now
- * @param {{ file: string, line?: number }[]} before
+ * @param {Finding|HistoryFinding} raise
+ * @param {Instances} before where the other raise was.
  */
-export function instancesOverlap(now, before) {
-  if (now.length === 0 && before.length === 0) return true;
-  return now.some((a) => before.some((b) => sameLocation(a, b)));
+export function atSamePlace(raise, before) {
+  const now = findingInstances(raise);
+  if (now.length === 0 || before.length === 0) return true;
+  return shareLocation(
+    now,
+    before,
+    isAcceptance(raise) ? sameGap : sameLocation,
+  );
 }
 
 /**
- * Whether `finding` is `earlier` raised again: same id, overlapping location.
+ * Whether `finding` is `earlier` raised again: same id, same place.
  *
  * @param {Finding} finding
  * @param {HistoryFinding} earlier
@@ -256,7 +272,7 @@ export function instancesOverlap(now, before) {
 export function raisedAgain(finding, earlier) {
   return (
     findingId(finding) === earlier?.id &&
-    instancesOverlap(findingInstances(finding), earlier.instances ?? [])
+    atSamePlace(finding, earlier.instances ?? [])
   );
 }
 
@@ -276,9 +292,10 @@ function adoptSweptId(f, earlier) {
     (e) =>
       e.class === f.class &&
       e.id !== own &&
-      instancesOverlap(
+      shareLocation(
         now,
         (e.instances ?? []).filter((i) => i.swept),
+        sameLocation,
       ),
   );
   return origin ? { ...f, carriedId: origin.id } : f;

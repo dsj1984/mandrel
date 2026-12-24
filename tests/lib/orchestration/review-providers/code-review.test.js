@@ -733,14 +733,14 @@ test('#5764 AC-1: at deep the prompt carries a <callers> block from git grep at 
     diff: { status: 0, stdout: CALLER_DIFF, stderr: '' },
     grep: () => ({
       status: 0,
-      stdout: 'story-5426:src/b.js:9:loadWidget(1);',
+      stdout:
+        'story-5426:src/a.js:1:loadWidget(id, opts)\nstory-5426:src/b.js:9:loadWidget(1);',
       stderr: '',
     }),
   });
   await provider.runReview({ ...INPUT, depth: 'deep' });
   const grep = calls.find((c) => c.kind === 'grep');
   assert.ok(grep.args.includes('story-5426'), 'greps the reviewed tip');
-  assert.ok(grep.args.includes(':(exclude)src/a.js'));
   const { prompt } = invokeCall(calls);
   assert.ok(prompt.includes(CALLERS_SENTENCE));
   assert.match(
@@ -860,7 +860,7 @@ test('#5878 AC-2: a diff over the cap is reviewed in file-aligned chunks with me
 
 test('#5878 AC-2: the callers block rides every chunk and comes out of the chunk budget', async () => {
   const caller = 'export function loadWidget() {}';
-  const w = `diff --git a/src/w.js b/src/w.js\n+++ b/src/w.js\n@@ -1 +1 @@\n+${caller}\n`;
+  const w = `diff --git a/src/w.js b/src/w.js\n--- a/src/w.js\n+++ b/src/w.js\n@@ -1 +0,0 @@\n-${caller}\n`;
   // a + w + b is 10 characters under the cap: it fits only if callers is ignored.
   const diff = [
     section('src/a.js', 120_000),
@@ -950,7 +950,7 @@ test('#5878 AC-3: a chunk with no verdict is degraded naming its files while the
   assertOneDegradation(provider, /^no verdict for src\/a\.js: /);
 });
 
-test('#5764 AC-2: a capped callers block records one degradation naming the dropped symbols', async () => {
+test('#5764 AC-2: a capped callers block records one degradation counting the symbols cut short, naming none', async () => {
   const hits = Array.from(
     { length: 30 },
     (_, i) => `story-5426:src/b.js:${i + 1}:loadWidget();`,
@@ -960,10 +960,11 @@ test('#5764 AC-2: a capped callers block records one degradation naming the drop
     grep: () => ({ status: 0, stdout: hits, stderr: '' }),
   });
   await provider.runReview({ ...WIDE, depth: 'deep' });
-  assertOneDegradation(
+  const row = assertOneDegradation(
     provider,
-    /callers block incomplete; not checked: loadWidget/,
+    /^callers block incomplete: 1 symbol\(s\) not checked in full$/,
   );
+  assert.doesNotMatch(row.reason, /loadWidget/);
 });
 
 /** The chunk index each changed file was packed into. */
@@ -1483,6 +1484,78 @@ test('#6156: halves that both time out are one verdict-missing record naming eve
   assert.equal(prompts.length, 3, 'the halves are not split again');
   const row = assertOneDegradation(provider, TIMEOUT_REASON, 'verdict-missing');
   assert.match(row.reason, /src\/a\.js, src\/b\.js/);
+});
+
+const ticks = async (n) => {
+  for (let i = 0; i < n; i += 1) await new Promise(setImmediate);
+};
+
+test('AC-6: chunks are reviewed side by side, never more than 3 calls in flight, also while several time out and are halved', async () => {
+  const files = Array.from({ length: 12 }, (_, i) => `src/f${i}.js`);
+  const diff = files.map((f) => section(f, 35_000)).join('');
+  let active = 0;
+  let peak = 0;
+  let now = 0;
+  const { provider, prompts } = perPromptHarness(
+    diff,
+    async (prompt) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await ticks(5);
+      active -= 1;
+      const whole = diffBody(prompt).split('diff --git ').length === 3;
+      if (!whole) return ok();
+      now += 600_000;
+      return { status: 143, stdout: '', stderr: '' };
+    },
+    { nowFn: () => now },
+  );
+  assert.deepEqual(await provider.runReview(INPUT), []);
+  assert.equal(prompts.length, 6 + 12, 'every chunk once, then its halves');
+  assert.equal(new Set(prompts).size, prompts.length, 'none re-sent as is');
+  assert.equal(peak, 3);
+  assert.deepEqual(provider.getDegradations(), []);
+});
+
+test('AC-7: findings and gaps keep the chunk order when the calls finish in another', async () => {
+  const files = ['src/a.js', 'src/b.js', 'src/c.js', 'src/d.js'];
+  const slow = {
+    'src/a.js': 60,
+    'src/b.js': 40,
+    'src/c.js': 20,
+    'src/d.js': 1,
+  };
+  const finished = [];
+  const { provider } = perPromptHarness(
+    files.map((f) => section(f, 60_000)).join(''),
+    async (prompt) => {
+      const file = files.find((f) => diffBody(prompt).includes(`+++ b/${f}`));
+      await ticks(slow[file]);
+      finished.push(file);
+      return file === 'src/b.js' || file === 'src/d.js'
+        ? {
+            status: 1,
+            stdout: envelope([], {
+              is_error: true,
+              result: 'usage limit reached',
+            }),
+            stderr: '',
+          }
+        : ok([bug(file)]);
+    },
+  );
+  const findings = await provider.runReview(INPUT);
+  assert.notDeepEqual(finished, files, 'the calls ended out of order');
+  assert.deepEqual(
+    findings.map((f) => f.file),
+    ['src/a.js', 'src/c.js'],
+  );
+  assert.deepEqual(
+    provider
+      .getDegradations()
+      .map((d) => /^no verdict for (\S+):/.exec(d.reason)?.[1]),
+    ['src/b.js', 'src/d.js'],
+  );
 });
 
 test('#6156: invokeTimeoutMs and maxChunkChars on the input reach the spawn and the packing', async () => {

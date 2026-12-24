@@ -174,15 +174,11 @@ test('a non-critical finding is never grounded', () => {
   assert.deepEqual(git.calls, []);
 });
 
-test('AC-5: a degradation naming the file, claim path or claim symbol marks truncated context', () => {
+test('AC-5: a degradation naming the file or claim path marks truncated context', () => {
   const degradations = [
     {
       reason:
         'src/big.js truncated at 200000 characters: 5 characters not reviewed',
-    },
-    {
-      reason:
-        'callers block incomplete; not checked: arePaymentPlansEnabled (4 lines over cap)',
     },
     {
       reason:
@@ -192,24 +188,17 @@ test('AC-5: a degradation naming the file, claim path or claim symbol marks trun
   const { findings } = groundFindings({
     findings: [
       { severity: 'high', title: 'file', body: 'b', file: 'src/big.js' },
-      critical(
-        { kind: 'symbol-referenced', symbol: 'arePaymentPlansEnabled' },
-        { title: 'sym' },
-      ),
       critical({ kind: 'path-absent', path: 'db/b.sql' }, { title: 'path' }),
       { severity: 'high', title: 'other', body: 'b', file: 'src/big' },
     ],
     headRef: HEAD,
     degradations,
-    gitSpawnFn: fakeGit({
-      grep: { status: 0, stdout: `${HEAD}:c.js:1:arePaymentPlansEnabled\n` },
-    }).fn,
+    gitSpawnFn: fakeGit().fn,
   });
   assert.deepEqual(
     findings.map((f) => [f.title, f.context ?? null, f.severity]),
     [
       ['file', TRUNCATED_CONTEXT, 'high'],
-      ['sym', TRUNCATED_CONTEXT, 'critical'],
       ['path', TRUNCATED_CONTEXT, 'critical'],
       ['other', null, 'high'],
     ],

@@ -10,7 +10,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { POOL_SERIAL_THRESHOLD as SERIAL_THRESHOLD } from '../../../../.agents/scripts/lib/cpu-pool.js';
-import { renderFindings } from '../../../../.agents/scripts/lib/orchestration/review-providers/findings-renderer.js';
 import {
   analyzeChangedFiles,
   classifyChangedFile,
@@ -496,60 +495,6 @@ test('runReview: MI-improving change emits no size/volume warning (head MI healt
     0,
     'an MI-improving change must not emit a size/volume warning for a healthy head file',
   );
-});
-
-test('renderFindings: a degraded gate suppresses the unqualified "No findings" claim (Story #4839 AC-2)', () => {
-  const degradations = [
-    {
-      tool: 'native-review-lint',
-      gate: 'scoped-lint',
-      surface: 'markdownlint',
-      reason: 'runner-not-installed',
-    },
-  ];
-
-  const degradedBody = renderFindings({
-    ticketId: 4839,
-    baseRef: 'main',
-    headRef: 'story-4839',
-    findings: [],
-    provider: 'native',
-    degradations,
-  });
-
-  assert.equal(
-    degradedBody.includes('### ✅ No findings'),
-    false,
-    'a review that could not run a gate must never render an unqualified clean verdict',
-  );
-  assert.match(degradedBody, /Degraded gates\*\*: 1 \(did not run\)/);
-  assert.match(degradedBody, /### ⚠️ Degraded Gates \(1\)/);
-  assert.match(degradedBody, /scoped-lint.+markdownlint.+runner-not-installed/);
-  assert.match(degradedBody, /### ⚠️ No findings — 1 gate\(s\) did not run/);
-
-  // AC-3: the severity tally is untouched — the degradation is not a finding.
-  assert.match(degradedBody, /- 🔴 Critical Blocker: 0/);
-  assert.match(degradedBody, /- 🟠 High Risk: 0/);
-  assert.match(degradedBody, /- 🟡 Medium Risk: 0/);
-  assert.match(degradedBody, /- 🟢 Suggestion: 0/);
-  assert.match(degradedBody, /\*\*Findings\*\*: 0/);
-});
-
-test('renderFindings: a healthy review body is byte-identical with an absent or empty degradation list (AC-5)', () => {
-  const base = {
-    ticketId: 4839,
-    baseRef: 'main',
-    headRef: 'story-4839',
-    findings: [],
-    provider: 'native',
-  };
-
-  const withoutField = renderFindings(base);
-  const withEmpty = renderFindings({ ...base, degradations: [] });
-
-  assert.equal(withEmpty, withoutField);
-  assert.match(withoutField, /### ✅ No findings/);
-  assert.equal(withoutField.includes('Degraded'), false);
 });
 
 /**

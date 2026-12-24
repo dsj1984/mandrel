@@ -12,15 +12,16 @@
  * A missing CLI throws at construction (the chain entry is optional). A
  * transient failure is retried once; a review still with no verdict records
  * one degraded gate via `getDegradations()` and returns no findings.
- * A diff over the cap is reviewed chunk by chunk (file-aligned, sequential,
- * findings merged). A call that times out is never re-sent as is: a slice of
- * two or more files is re-reviewed once as two file-aligned halves. The
- * timeout and the cap come from `input.invokeTimeoutMs` / `maxChunkChars`. Source sections pack before tests and docs, and every
- * chunk is told it is a slice and handed the whole changed-file manifest so
- * a file changed in another chunk never reads as unchanged. What went
- * unchecked — a truncated file, files past the chunk bound, a chunk with no
- * verdict (`coverage-partial`), a capped `<callers>` block
- * (`context-reduced`) — is recorded beside the findings, naming the files.
+ * A diff over the cap is reviewed in file-aligned chunks, `MAX_IN_FLIGHT` at a
+ * time, findings and gaps merged in chunk order. A call that times out is never
+ * re-sent as is: a slice of two or more files is re-reviewed once as two
+ * file-aligned halves. The timeout and the cap come from
+ * `input.invokeTimeoutMs` / `maxChunkChars`. Source sections pack before tests
+ * and docs, and every chunk is told it is a slice and handed the whole
+ * changed-file manifest so a file changed in another chunk never reads as
+ * unchanged. What went unchecked is recorded beside the findings: a truncated
+ * file, files past the chunk bound and a chunk with no verdict by file name
+ * (`coverage-partial`), a capped `<callers>` block by count (`context-reduced`).
  *
  * @typedef {import('./types.js').Finding}        Finding
  * @typedef {import('./types.js').ReviewInput}    ReviewInput
@@ -39,6 +40,7 @@ import { commentRulesSentence } from '../../comment-citations.js';
 import { COMMENT_CITATIONS_CHECKER } from '../../config/comment-citation-install.js';
 import { gitSpawn } from '../../git-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
+import { concurrentMap } from '../../util/concurrent-map.js';
 import { defaultSleep } from '../../util/sleep.js';
 import { buildCallersSection } from './callers-context.js';
 import {
@@ -76,6 +78,8 @@ const AUTH_TIMEOUT_MS = 15 * 1000;
 const DEFAULT_MAX_CHUNK_CHARS = 80_000;
 /** Files packed past this many chunks are not reviewed; each is degraded by name. */
 const MAX_REVIEW_CHUNKS = 6;
+/** Calls one review step keeps in flight; the verifier and sweep share it. */
+export const MAX_IN_FLIGHT = 3;
 const DEGRADATION_BASE = Object.freeze({
   tool: 'code-review',
   gate: 'codeReview',
@@ -507,7 +511,11 @@ export function createCodeReviewProviderForRegistry(deps = {}) {
     }
   }
 
-  /** Each slice with its verdict; a timed-out multi-file slice is halved once. */
+  /**
+   * Each slice with its verdict; a timed-out multi-file slice is halved once.
+   * The halves run one after the other, so a slice never holds more than one
+   * of the `MAX_IN_FLIGHT` calls.
+   */
   async function reviewSlice(run, sections, promptFor) {
     const call = (part, half) =>
       reviewWithRetry(promptFor(part, half), effortOf(run.input), run.deps);
@@ -585,23 +593,24 @@ export function createCodeReviewProviderForRegistry(deps = {}) {
         'coverage-partial',
       );
     }
-    const results = [];
-    for (const [index, chunk] of chunks.entries()) {
-      if (chunk.size > budget) {
-        noteDegradation(
-          `${filesOf(chunk.sections)} truncated at ${budget} characters: ` +
-            `${chunk.size - budget} characters not reviewed`,
-          'coverage-partial',
-        );
-      }
-      const scope = sliceNote(index + 1, chunks.length) + manifest;
-      results.push(
-        ...(await reviewSlice(run, chunk.sections, (part) =>
-          buildPrompt(input, joinText(part), callers, budget, scope),
-        )),
+    for (const chunk of chunks.filter((c) => c.size > budget)) {
+      noteDegradation(
+        `${filesOf(chunk.sections)} truncated at ${budget} characters: ` +
+          `${chunk.size - budget} characters not reviewed`,
+        'coverage-partial',
       );
     }
-    return collect(results);
+    const results = await concurrentMap(
+      chunks,
+      (chunk, index) => {
+        const scope = sliceNote(index + 1, chunks.length) + manifest;
+        return reviewSlice(run, chunk.sections, (part) =>
+          buildPrompt(input, joinText(part), callers, budget, scope),
+        );
+      },
+      { concurrency: MAX_IN_FLIGHT },
+    );
+    return collect(results.flat());
   }
 
   return {
