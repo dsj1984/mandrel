@@ -1,7 +1,8 @@
 /**
- * A branch that only deletes a clean, well-covered function, run through each
- * gate the handoff, close and CI apply to it, in a real repository. Nothing
- * has to be accepted, and the only baseline edit is the pruned CRAP row.
+ * A branch that only deletes well-scoring functions, run through the gates
+ * the handoff, close and CI apply to it, in a real repository. Nothing scores
+ * its maintainability. The gates that stay may update their own rows; in this
+ * fully covered file without clones, that is only the pruned CRAP rows.
  */
 
 import assert from 'node:assert/strict';
@@ -173,6 +174,7 @@ describe('a change that only deletes well-scoring functions', () => {
       '--json',
     ]);
     assert.equal(status, 0, output);
+    assert.doesNotMatch(output, /maintainab/i);
     const { crap } = JSON.parse(output);
     assert.equal(crap.envelope.summary.total, 1, 'the kept method was scored');
   });
@@ -180,12 +182,14 @@ describe('a change that only deletes well-scoring functions', () => {
   it('passes the cyclomatic ratchet and the baseline check close and CI run', () => {
     const cyclomatic = runScript('check-cyclomatic.js', []);
     assert.equal(cyclomatic.status, 0, cyclomatic.output);
+    assert.doesNotMatch(cyclomatic.output, /maintainab/i);
     const check = runScript(
       'check-baselines.js',
       ['--format', 'text', '--no-friction'],
       { BASELINE_REF: base },
     );
     assert.equal(check.status, 0, check.output);
+    assert.doesNotMatch(check.output, /maintainab/i);
     for (const kind of ['coverage', 'crap', 'duplication']) {
       assert.match(check.output, new RegExp(`- ${kind}: PASS`));
     }

@@ -43,12 +43,13 @@ most, and could be passed by padding a file.
 
 ### Consequences
 
-Deleting clean, well-covered functions passes every gate with nothing to
-accept, and the only baseline edit is the handoff dropping the CRAP rows of the
-methods that are gone. The gates that stay still measure what they measured: in
-a file that holds a clone the duplication row is re-recorded, because the clone
-is now a larger share of the file, though the gate compares duplicated lines
-and so does not fail; and in a partly covered file the coverage percentage can
-fall, which that gate's `tolerance` judges. A file can now drift
+Deleting well-scoring functions needs no maintainability edit or acceptance,
+because nothing scores it any more. The gates that stay may still judge the
+deletion and update their own rows: the handoff drops the CRAP rows of the
+methods that are gone, and the row of a dead export that was deleted goes too;
+in a file that holds a clone the duplication percentage can be re-recorded,
+because the clone is now a larger share of the file; and in a partly covered
+file the coverage percentage can fall, which that gate's `tolerance` judges.
+A file can now drift
 towards many mediocre functions without a gate saying so. Review and the
 clean-code audit are where that is judged.
