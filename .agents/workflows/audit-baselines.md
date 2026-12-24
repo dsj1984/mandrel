@@ -138,7 +138,6 @@ Two envelope-level reads come **before** any finding:
    | `coverage` | `npm run coverage:reanchor` | `COVERAGE_REFRESH=1` |
    | `crap` | `npm run crap:reanchor` | `CRAP_REFRESH=1` |
    | `duplication` | `npm run duplication:reanchor` | `DUPLICATION_REFRESH=1` |
-   | `maintainability` | `npm run maintainability:reanchor` | `MAINTAINABILITY_REFRESH=1` |
 
    **Prescribe the `:reanchor` script, never the bare `:update` one.** Every
    updater defaults to a **diff-scoped** refresh — only files changed in
@@ -169,7 +168,7 @@ Two envelope-level reads come **before** any finding:
 3. **Hotspot Clusters.** `hotspots[]` is already the cross-gate join, one entry
    per cluster key, ranked highest first. **Emit one finding per cluster —
    never one per metric row.** A file that is a CRAP outlier and a
-   maintainability outlier is one debt item with two symptoms; splitting it
+   duplication outlier is one debt item with two symptoms; splitting it
    files two Stories that fight over the same refactor. The cluster key is a
    repository file path for every kind except `lighthouse` (a route) and
    `bundle-size` (a bundle name) — say which it is when it is not a file.

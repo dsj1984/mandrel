@@ -5,11 +5,8 @@ this framework cites. Reviewers, prescriptive auditors, and writing agents all
 read the same numbers from here so a "high cyclomatic complexity" finding in
 `/audit-clean-code` and a pre-commit refusal cite the same threshold.
 
-> The cyclomatic thresholds are fixed framework constants (Story #5382 folded
-> the never-set `delivery.quality.codingGuardrails` block); the MI tolerance
-> is `delivery.quality.gates.maintainability.tolerance` — see
-> [`agentrc-reference.json`](../../docs/agentrc-reference.json). Never fork
-> this helper to change a number.
+> The cyclomatic thresholds are fixed framework constants. Never fork this
+> helper to change a number.
 
 ## At-keyboard verification
 
@@ -17,17 +14,16 @@ Run `npm run quality:preview` before committing
 on any Story that touches production source. The preview runs
 `quality-preview.js`, which scopes the diff to `HEAD` by default (the
 alias passes no `--changed-since`; the script defaults to `HEAD`) and
-exercises the same maintainability and CRAP engines (`escomplex` +
-`c8` coverage) that
-`check-baselines.js` enforces at merge time, then merges the results
-into a single per-file delta table. A clean preview means the commit
+exercises the same CRAP engine (`escomplex` + `c8` coverage) that
+`check-baselines.js` enforces at merge time, then prints a per-file delta
+table. A clean preview means the commit
 will not bounce off the unified baselines gate. The `.husky/pre-commit`
 hook calls the same script.
 
 ## Cyclomatic ceilings
 
 Cyclomatic complexity (CC) is measured per function by `escomplex` (the same
-engine the maintainability axis of `check-baselines.js` runs). Two
+engine the CRAP gate runs). Two
 thresholds — the advisory flag of 8 and the fixed ceiling of 12, both
 constants (`cyclomaticMustFix` was retired as a config key in Story #5313,
 `cyclomaticFlag` in Story #5382):
@@ -42,8 +38,10 @@ constants (`cyclomaticMustFix` was retired as a config key in Story #5313,
 records the over-ceiling functions a repository already carries, so adopting
 the gate never demands a mass refactor. Burning a recorded breach down is
 always allowed and re-records itself on the next `--update`; adding one is
-what fails. It runs in the same required-check slot as `check-arch-cycles.js`
-and `check-dead-exports.js`.
+what fails. It scans what the CRAP gate scans
+(`delivery.quality.gates.crap.targetDirs`, less its `ignoreGlobs`), and a
+committed baseline whose scope matches no file fails too. It runs in the same
+required-check slot as `check-arch-cycles.js` and `check-dead-exports.js`.
 
 A common refactor that pulls a 13-CC function under 8 is extracting the early-
 return guard chain into a named predicate, then collapsing the remaining
@@ -60,26 +58,10 @@ it land or revert together.
 No structural check enforces the pairing — it is a review-time rule
 (Story #5382 removed the never-read `requireSiblingTest` switch).
 
-## Maintainability-Index drop refactor rule
-
-Per-file Maintainability Index (MI) is tracked in
-`baselines/maintainability.json`.
-A commit that drops a file's MI by more than the configured
-`delivery.quality.gates.maintainability.tolerance` (default `0.5` points)
-requires a refactor in the same Story — not a baseline bump. `tolerance` is
-the single MI-drop control: it is not a noise filter beneath a separate
-must-refactor ceiling — any drop past it is treated as a regression that
-must be undone or offset, not absorbed. Set `tolerance` higher only when the
-project deliberately wants a looser MI-drop budget.
-
-`quality:preview` shows the per-file MI delta in the working tree before
-the commit lands (scoped to `HEAD` by default — the alias passes no
-`--changed-since`; the script defaults to `HEAD`).
-
 ## Rename = baseline-refresh
 
-Renaming a file (or moving it across `src/` directories) detaches its MI and
-CRAP history from the baseline keys. The correct response is a **baseline
+Renaming a file (or moving it across `src/` directories) detaches its CRAP
+history from the baseline keys. The correct response is a **baseline
 refresh**, not a regression entry: include `baseline-refresh:` (the
 fixed refresh tag) in the commit subject so the
 ratchet treats the new key as a clean entry instead of comparing it to

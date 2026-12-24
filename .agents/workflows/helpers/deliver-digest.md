@@ -96,8 +96,8 @@ merge driver, `review-cap` or `host-resources` (exit 77): it flips
      --standalone --scope-id <storyId> --gate test --worktree <workCwd> -- npm test`;
      a predicted capture skip runs `testChanged --changed-since` the
      merge-base, else says why. Signal: `✓ test passed`.
-5. **Seat.** `--seat-missing` (`seated: N`): MI before step 2, CRAP and
-   capture-path coverage here, committed `chore(baselines): baseline-refresh:
+5. **Seat.** `--seat-missing` (`seated: N`): CRAP and capture-path coverage
+   here (stale CRAP rows go before step 2), committed `chore(baselines): baseline-refresh:
    …`; then post-capture checks: close's `quality-preview-crap` and `check-baselines`,
    then `delivery.handoff.postSeatChecks`. Children get `MANDREL_HANDOFF_STEP`.
 6. **Push** `story-<id>`; the remote ref must equal HEAD.

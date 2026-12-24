@@ -55,7 +55,7 @@
       "enabled": false
     },
     {
-      "description": "The complexity metric core behind the CRAP/maintainability gates. These packages compute every score, so a bump changes committed baselines and must only happen via a deliberate baseline recut — never an automated bump. All are terminal abandonware (pure-JS, CVE-free); babel-runtime is declared because the metric core requires it without declaring it. See docs/roadmap.md (Part 1, 'Also parked').",
+      "description": "The complexity metric core behind the CRAP gate and the cyclomatic ratchet. These packages compute every score, so a bump changes committed baselines and must only happen via a deliberate baseline recut — never an automated bump. All are terminal abandonware (pure-JS, CVE-free); babel-runtime is declared because the metric core requires it without declaring it. See docs/roadmap.md (Part 1, 'Also parked').",
       "matchPackageNames": [
         "typhonjs-escomplex-commons",
         "escomplex-plugin-metrics-module",

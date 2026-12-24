@@ -409,9 +409,8 @@ checks run, in what order, how the fast lane, the admitted lanes, ratchet
 coverage and credit re-keying behave, and what a finding carries are printed
 by `node .agents/scripts/story-handoff.js --help`.
 
-- **Why it exists.** Close runs typecheck, lint and the maintainability half
-  of the preview, but a regression found there still costs a close
-  round-trip, and a type error found after the suite costs the whole
+- **Why it exists.** Close runs typecheck, lint and the baselines compare,
+  but a regression found there still costs a close round-trip, and a type error found after the suite costs the whole
   lock-plus-suite phase. Seconds of preflight in the worktree is cheaper than
   either.
 - **A finding is one `fix-required`.** Fix every finding it lists, commit,
@@ -425,8 +424,7 @@ by `node .agents/scripts/story-handoff.js --help`.
   sanctions it; the held review reads that reason as a claim to check.
 - **A `crap-floor` finding** names each method. Lower its complexity, or
   re-run at the same HEAD to accept the rise, which the post-capture gate and
-  a `baseline-refresh:` row rewrite then judge. `--only mi` runs the
-  maintainability half alone.
+  a `baseline-refresh:` row rewrite then judge.
 - **Lanes are per host.** Leave `delivery.execution.preflightConcurrency` at
   `1` unless the host can afford overlap; a host that can sets a higher value
   in its `.agentrc.local.json`, and a host with no overlay, such as a cloud

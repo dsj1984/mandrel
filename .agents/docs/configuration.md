@@ -262,7 +262,7 @@ Everything `/mandrel-deliver` and `single-story-close` consume: worktree isolati
 | `close.revalidateCiChecks` | No | `array<string>` | — | The CI check names (check-run or status context) a `revalidateAfterBaseSync: "ci"` deferral leans on. Absent or empty, the mode falls back to a full re-run. |
 | `close.revalidateAlwaysPaths` | No | `array<string>` | — | Globs (dotfiles included) for whole-repo invariants: a base merge bringing in any matching path always re-runs every gate under `revalidateAfterBaseSync: "ci"`. |
 | `codeReview` | No | `object` | — | Review-provider chain, round cap and on-branch remediation threshold for the held Story-scope code review, which also judges `acceptance[]`. |
-| `codeReview.providers[]` | No | `array<object>` | `[{"name":"native"},{"name":"llm-review","scopes":["story"],"optional":true}]` | Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (maintainability scoring of the changed files) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain. Each item has: name, scopes, optional, manualPrompt, when. |
+| `codeReview.providers[]` | No | `array<object>` | `[{"name":"native"},{"name":"llm-review","scopes":["story"],"optional":true}]` | Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (size and complexity notes on the changed files, medium at most) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain. Each item has: name, scopes, optional, manualPrompt, when. |
 | `codeReview.sensitivePaths` | No | `object<map>` | — | The project's own sensitive-path classes, merged additively over the shipped `audit-rules.json` `sensitivePaths`: a class named like a shipped one appends its patterns to it, a new name adds a class, and no shipped class or pattern can be removed or narrowed. A changed file matching any class derives a `high` change level, which drives both code-review depth (`deep`, never `light`) and plan-time routing. Patterns are globs matched with `dot: true`. |
 | `codeReview.effortByDepth` | No | `object<map>` | — | The `claude --effort` level the `code-review` provider runs at for each review depth. An entry overrides the shipped default for that depth only: `light: low`, `standard: low`, `deep: high`. |
 | `codeReview.guidanceFile` | No | `string` | — | Project review guidance, a path relative to the project root. Unset, a root `REVIEW.md` is used when present; an absent file is a no-op. Its text is rendered into every LLM review provider's prompt after the framework's severity and anti-gaming rules, and over 8,000 characters is truncated with a degradation. Guidance may add failure classes and paths worth skipping but cannot lower a severity rule, excuse a `shortcut:`, or change the output shape. |
@@ -417,7 +417,7 @@ A config still carrying the retired key is a hard validation failure; the
   `enabled` / `baselinePath` / `tolerance` (`{ kind, value }`) /
   `floors` (`{ <component>: { <metric>: <number> } }`) /
   `components` (`{ <component>: [<glob>] }`) — the threshold and membership
-  halves of one component-keyed mapping. The `crap` / `maintainability` /
+  halves of one component-keyed mapping. The `crap` and
   `duplication` `targetDirs` default `["src"]`. `components` slices the floor
   check: `check-baselines` reports one rollup per component that matches a
   row and holds it to `floors.<component>` (else `floors["*"]`), so a
@@ -811,13 +811,14 @@ always blocks — `onOverBudget` never governs it and it is never deferred.
 #### `delivery.handoff.postSeatChecks` — the seat order and the step env
 
 `story-handoff.js` seats the baseline rows a Story's own diff needs before
-any check refuses the change for missing them. MI is static, so its
-`--seat-missing` pass runs in `seat-static`, after the base merge and before
-preflight. CRAP and coverage need a fresh capture, so theirs run in `seat`,
-after the credited capture (coverage only on the capture path with the
+any check refuses the change for missing them. CRAP and coverage need a fresh
+capture, so their `--seat-missing` passes run in `seat`, after the credited
+capture (coverage only on the capture path with the
 coverage gate on, never under a coverage deferral). Each seat writes only
 absent rows for files changed since the `origin/<baseBranch>` merge-base and
-commits them as a `baseline-refresh:`.
+commits them as a `baseline-refresh:`. `seat-static` runs earlier, after the
+base merge and before preflight: it drops the CRAP rows of methods the change
+removed.
 
 Every child the handoff spawns gets `MANDREL_HANDOFF_STEP` set to the running
 step (`seat-static`, `preflight`, `credited-run`, `seat`, `post-capture`, …),
@@ -1022,8 +1023,7 @@ number of keys.
 
 | Key                                                  | Root dogfood                          | Distributed template (`agentrc-reference.json`) | Why they differ                                                                                                                  |
 | ---------------------------------------------------- | ------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `delivery.quality.gates.maintainability.targetDirs`  | `[".agents/scripts", "tests"]`        | `["src"]`                                  | Root scans the framework's own source tree; consumer template scans the conventional `src/`.                                     |
-| `delivery.quality.gates.crap.targetDirs`             | `[".agents/scripts"]`                 | `["src"]`                                  | Same reason as maintainability above.                                                                                            |
+| `delivery.quality.gates.crap.targetDirs`             | `[".agents/scripts", "bin", "lib", "scripts"]` | `["src"]`                        | Root scans the framework's own source tree; consumer template scans the conventional `src/`. The cyclomatic check scans the same directories. |
 | `github.owner` / `.repo` / `.projectNumber` | Populated for `dsj1984/mandrel` | `[OWNER]` / `[REPO]` / `null` | Shared repo identifiers; placeholders in the template are replaced by `node .agents/scripts/bootstrap.js` (or by hand). |
 | `github.operatorHandle` | Committed as the `@[USERNAME]` placeholder; each contributor overrides it in gitignored `.agentrc.local.json`, or with `GH_OPERATOR_HANDLE` where there is no overlay (cloud sessions) | `@[USERNAME]` | Schema-required, but per-contributor: the committed placeholder resolves to null and the lease guards fail closed until you set your own handle locally (see [Per-machine local overrides](#per-machine-local-overrides)). |
 | `delivery.worktreeIsolation.nodeModulesStrategy`     | `clone`                               | `clone`                                    | Platform default on darwin/linux (copy-on-write clone of donor `node_modules`); Windows dogfood/template use `per-worktree`.     |
@@ -1051,14 +1051,13 @@ separated so a repo-wide grep never confuses one with the other.
 ### Canonical ratchet baselines — `/baselines/`
 
 Committed, schema-pointed baselines that gate every PR via close-validation,
-the lint ratchet, and the CRAP/MI gates.
+the lint ratchet, and the CRAP gate.
 
 | File                              | Owner                                | Refresh                                                                |
 | --------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
 | `baselines/coverage.json`         | `update-coverage-baseline.js`        | `node .agents/scripts/update-coverage-baseline.js`                     |
 | `baselines/crap.json`             | `update-crap-baseline.js`            | `npm run crap:update`                                                   |
 | `baselines/duplication.json`      | `update-duplication-baseline.js`     | `node .agents/scripts/update-duplication-baseline.js` (needs `jscpd` 4 or 5 installed) |
-| `baselines/maintainability.json`  | `update-maintainability-baseline.js` | `npm run maintainability:update`                                        |
 | `baselines/bundle-size.json`      | `update-bundle-size-baseline.js`     | Build first, then `node .agents/scripts/update-bundle-size-baseline.js`; for an intentional growth, run the check with `BUNDLE_SIZE_REFRESH=1` (see [Bundle-size ratchet](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md#bundle-size-ratchet--one-shot-refreshacknowledge-story-151)) |
 
 These files are the contract — read by every gate (Story close, push hook, CI)
@@ -1088,9 +1087,8 @@ project-specific knob:
 
 ### Extending list-valued keys without losing template defaults
 
-`delivery.quality.gates.maintainability.targetDirs`,
-`delivery.quality.gates.crap.targetDirs`, and `planning.riskHeuristics`
-accept the deep-merge extender form:
+`delivery.quality.gates.crap.targetDirs` and `planning.riskHeuristics` accept
+the deep-merge extender form:
 
 ```jsonc
 {
@@ -1270,7 +1268,7 @@ Claude Code web environment-variables UI for web sessions.
 | `NOTIFICATION_WEBHOOK_URL` | No        | POST target for in-band Notifier events (Make.com / Slack / Discord). Unset disables the webhook channel; the GitHub comment channel still fires. |
 | `WEBHOOK_SECRET`           | No        | Shared secret used to sign outbound webhook payloads as `X-Signature-256: sha256=<hmac>`. Unset ships unsigned payloads.                                 |
 | `MANDREL_ALLOW_TEST_WEBHOOKS` | No     | Set to `1` to keep `NOTIFICATION_WEBHOOK_URL` live inside `npm test` / `npm run test:profile`. Default behaviour scrubs the env var from the test child so no URL resolves and the webhook never fires (see below). |
-| `MANDREL_POOL_CONCURRENCY` | No | Upper bound on the width of every `runOnPool` worker pool in the process (the MI and CRAP scan pools). Precedence is: a caller's explicit `concurrency` → this variable → a clamp of 4 under `node:test` → `os.availableParallelism()`. Set it on a constrained or shared runner where one pool per core oversubscribes the host; a non-numeric value is ignored rather than collapsing the pool. |
+| `MANDREL_POOL_CONCURRENCY` | No | Upper bound on the width of every `runOnPool` worker pool in the process (the CRAP scan and native-review pools). Precedence is: a caller's explicit `concurrency` → this variable → a clamp of 4 under `node:test` → `os.availableParallelism()`. Set it on a constrained or shared runner where one pool per core oversubscribes the host; a non-numeric value is ignored rather than collapsing the pool. |
 | `MANDREL_AGENTRC_VALIDATOR` | No | Set to `dynamic` to compile the `.agentrc.json` AJV validator at runtime instead of loading the committed precompiled one (see below). Costs ~35 ms per process; the escape hatch exists for a hand-edited schema or a host where the generated module will not load. |
 
 ### The `.agentrc` validator is precompiled
@@ -1447,7 +1445,7 @@ Run `mandrel --help` for the live list.
   [`mandrel-sync-config.md`](../workflows/helpers/mandrel-sync-config.md)
 - Bootstrap script —
   [`bootstrap.js`](../scripts/bootstrap.js)
-- Quality gates runbook (CRAP onboarding, MI ratchet, lint ratchet) —
+- Quality gates runbook (CRAP onboarding, cyclomatic ratchet, lint ratchet) —
   [`quality-gates.md`](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md)
 - Activation pointers (slash commands, personas, skills) —
   [`.agents/README.md`](../README.md)

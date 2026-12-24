@@ -62,7 +62,7 @@ table is digest § 2.
 
 **A cheap shape never buys a cheaper landing.** A small Story collapses only
 the planning a one-artifact scope does not earn. The close-validation gates (lint / test /
-format / coverage / CRAP / maintainability), the PR to `main`, and the
+format / coverage / CRAP / baselines), the PR to `main`, and the
 `rules/security-baseline.md` MUSTs run exactly as for any other Story. There
 is no gate bypass to opt into, and nothing in the ticket can declare one.
 
@@ -438,7 +438,7 @@ exited non-zero is named at the bottom of the log (e.g.
 
 ### Fixing without re-running close-validation
 
-For coverage / maintainability / CRAP regressions detected only on CI, update
+For coverage / CRAP regressions detected only on CI, update
 the relevant `baselines/*.json` to CI's actual numbers by hand when they are
 within the tolerance you would otherwise accept — a local `npm run … :update`
 on another OS overwrites CI's numbers and the cycle repeats. Commit it as

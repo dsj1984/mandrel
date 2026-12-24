@@ -189,7 +189,7 @@ function isTypeScriptPath(filePath) {
 
 /**
  * Stripped so a `sourceMap: true` emit is byte-identical to the plain one,
- * keeping MI scores unaffected by the CRAP path's map.
+ * keeping the other scorers unaffected by the CRAP path's map.
  */
 const SOURCE_MAPPING_URL_RE = /\n?\/\/# sourceMappingURL=[^\n]*\n?$/;
 

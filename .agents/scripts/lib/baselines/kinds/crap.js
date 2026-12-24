@@ -642,7 +642,6 @@ export function buildCrapReport({
       fixGuidance,
     };
   });
-  // Consumers merging with the peer MI envelope need to know the scope.
   const scope = scopeInfo?.scope === 'full' ? 'full' : 'diff';
   const diffRef = scope === 'full' ? null : (scopeInfo?.diffRef ?? null);
   return {

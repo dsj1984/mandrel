@@ -380,7 +380,7 @@ a single vendored manifest that ships inside the bundle:
   `typhonjs-ast-walker`, and `babel-runtime`, which those packages require
   without declaring); its `optionalDependencies` block lists packages
   used behind graceful-degradation paths (`typescript` for TS-source
-  scoring in the maintainability engine, `chokidar` for `quality:watch`,
+  scoring in the complexity engine, `chokidar` for `quality:watch`,
   `@commitlint/load` for commit-subject sizing).
 
 **How a consumer satisfies them:** `bootstrap` (above) merges the required
@@ -445,7 +445,7 @@ what keeps that footer refused. The execution-model contract is owned by
 | The Epic planning and delivery process | [`docs/SDLC.md`](https://github.com/dsj1984/mandrel/blob/main/docs/SDLC.md) |
 | The system prompt loaded by your AI tool | [`instructions.md`](instructions.md) |
 | Every `.agentrc.json` key, default, and override | [`docs/configuration.md`](docs/configuration.md) (under `.agents/`) |
-| Quality-gate runbooks (CRAP, MI, lint, friction) plus the baseline envelope, component model, and writer/reader contract | [`docs/quality-gates.md`](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md) |
+| Quality-gate runbooks (CRAP, cyclomatic, lint, friction) plus the baseline envelope, component model, and writer/reader contract | [`docs/quality-gates.md`](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md) |
 | Slash-command workflow definitions | [`workflows/`](workflows/) |
 | Role-scoped spawn boot contexts | [`agents/`](agents/) |
 | Domain-agnostic baseline rules | [`rules/`](rules/) |
@@ -694,7 +694,7 @@ access. Only a confirmed not-logged-in or HTTP 401 says `gh auth login`.
 
 The framework's quality gates compare against per-kind baseline files under
 `baselines/<kind>.json`, one per gate the project enables (coverage, crap,
-maintainability and the like), all sharing one envelope and funnelled through a
+duplication and the like), all sharing one envelope and funnelled through a
 shared reader / writer
 ([`reader.js`](scripts/lib/baselines/reader.js) /
 [`writer.js`](scripts/lib/baselines/writer.js)). The full reference — envelope
@@ -726,7 +726,7 @@ Important schema groups:
   schemas.
 - Story / signal contracts: `signal-event.schema.json` and related runtime
   envelopes.
-- Runtime reports: audit results, CRAP and maintainability reports,
+- Runtime reports: audit results, CRAP reports,
   performance summaries, friction and signal events, and validation
   evidence.
 

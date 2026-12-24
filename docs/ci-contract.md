@@ -89,10 +89,6 @@ keyed on runner OS, architecture, `.nvmrc` and `package-lock.json`, and skips
 | OS-temp-root hygiene (same bracket) | the same `--assert` step, plus `--lint-globs` (`.github/workflows/ci.yml`) | Two further dimensions added in Story #4808, riding the bracket above. **Runtime:** the snapshot also records the `mandrel-suite-*` roots already present in `os.tmpdir()`, and `--assert` fails on any that appeared during the run and survived — i.e. a process minted a suite root and exited without reaping it. Diffing against the snapshot (rather than asserting an empty set) is what keeps a concurrent suite in another checkout from failing this one. **Static:** `--lint-globs` fails when a test file calls `mkdtemp` against `os.tmpdir()` directly instead of `makeTempDir()` from `.agents/scripts/lib/test-temp.js`, catching the next leaking file at authoring time. Both are CI-only for the same reason as the row above; the static one is additionally **off unless `--lint-globs` is passed**, because this script ships in the materialized `.agents/` payload and the rule must not fire on a consumer's tests. |
 | Baseline scope | `node scripts/check-baseline-scope.js` in the Architecture Cycle Check step of the `baselines` job (`.github/workflows/ci.yml`) | **Not mirrored by `verify`** (`scripts/run-verify.js` says so in its header). It checks whether each baseline's row set still describes the tree, and is in no local aggregate command — [`known-tooling-behavior.md`](contributing/known-tooling-behavior.md) entry 2 carries the coverage table. |
 
-### Retired: push-scoped maintainability (`BASELINE_SCOPE=full`)
-
-Archived: the deleted `Maintainability Check` step's history (Story #5004) lives in [`docs/archive/ci-contract-2026-10.md`](archive/ci-contract-2026-10.md).
-
 ### The real gap, and what now covers it
 
 `check-baselines.js` is a reader: it never re-scores a file, and
@@ -105,36 +101,30 @@ worsened by the gate's `tolerance` or more fails the required `baselines` job.
 Full-scope **re-scoring** has only ever existed in two places: the write path
 (`*:update -- --full-scope`) and
 [`check-baseline-drift.js`](quality-gates.md#check-baseline-driftjs--the-scheduled-full-scope-re-score).
-Nothing automated ran the latter — before Story #5004 or after it — so drift in
-untouched files has always accumulated invisibly. That is a real hole; it was
-simply never the deleted step's to fill.
+Nothing automated ran the latter, so drift in untouched files accumulated
+invisibly.
 
 [`.github/workflows/baseline-drift.yml`](../.github/workflows/baseline-drift.yml)
 now fills it: a nightly (05:43 UTC) + `workflow_dispatch` job that re-scores
-maintainability and duplication full-scope with `--require-scored`, opens or updates one
+duplication full-scope with `--require-scored`, opens or updates one
 `meta::baseline-drift` tracking issue with the report, closes that issue when
 the tree comes back clean, and fails the run. It is deliberately off the
-per-PR path, so the duplication #5004 removed is not reintroduced. Its first
-run on this tree found **20 of 556 rows** drifted beyond the 0.5 tolerance
-(all improvements — a slack ratchet, up to 8.5 MI points on one file).
+per-PR path.
 
 The same check remains available ad hoc, and a consumer materializing
 `.agents/` still owns its own schedule:
 
 ```bash
-node scripts/check-baseline-drift.js --gate maintainability
+node scripts/check-baseline-drift.js --gate duplication
 ```
 
 `crap` is the other `DRIFT_KIND` and is **not** in the nightly job yet. Its
 drift identity used to carry the start line, so any edit above a method re-keyed
 its row (measured: 82 drifted but 1438 added and 898 removed, 853 of those
 removals the same method at a new line); #5971 made it `path::method`, and
-scheduling the kind is now a separate decision. Coverage and duplication are not `DRIFT_KIND`s at all — coverage
-rows carry three metric axes (`lines`/`branches`/`functions`) rather than the
-single scalar `KIND_SPECS` assumes, and duplication rows exist only where
-clones do, so an appearing or vanishing row is ordinary churn rather than
-drift. None of the three were ever in the deleted step, which ran
-`--gate maintainability` alone.
+scheduling the kind is now a separate decision. Coverage is not a `DRIFT_KIND`
+at all: its rows carry three metric axes (`lines`/`branches`/`functions`)
+rather than the single scalar `KIND_SPECS` assumes.
 
 `check-baseline-scope.js` (in CI's `baselines` job) covers the adjacent
 question — whether the baseline's row set still describes the tree — but not

@@ -58,8 +58,8 @@ with `npm run format`; never reach for `--no-verify`.
 
 **Behavior.** `.agentrc.json` declares the `baselines` required check as
 `node .agents/scripts/check-baselines.js`, but that script only runs the
-gates configured under `delivery.quality.gates` — currently **crap,
-maintainability, and duplication**. CI's job named `baselines` in
+gates configured under `delivery.quality.gates` — currently
+**coverage, crap, and duplication**. CI's job named `baselines` in
 `.github/workflows/ci.yml` runs that script **and then eight standalone
 commands** the script knows nothing about, so a locally green
 `check-baselines.js` is not evidence that the `baselines` check will pass.
@@ -174,7 +174,7 @@ the production pass.
 ## 4. A green pre-push is only evidence the two scopes agreed because `--ref` outranks config
 
 **Behavior.** `.husky/pre-push` captures coverage and then scores it, both
-against a literal `origin/main`. The CRAP half of `quality-preview.js` is a
+against a literal `origin/main`. The score `quality-preview.js` computes is a
 function of complexity **and** coverage, so the preview is only reading its
 own tree if the artifact under it was captured over the same change set.
 Both steps resolve that set through **one** rule, stated once in

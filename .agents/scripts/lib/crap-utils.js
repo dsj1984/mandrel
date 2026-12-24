@@ -189,7 +189,7 @@ export function checkResolutionFloor(
 }
 
 /**
- * Parse once, deriving both MI and CRAP rows. Unresolvable coverage yields
+ * Parse once into CRAP rows. Unresolvable coverage yields
  * `coverage: null, crap: null` rows.
  *
  * @param {string} source Prepared (possibly transpiled) JavaScript source text.
@@ -198,7 +198,6 @@ export function checkResolutionFloor(
  *   original line resolver; `null` for JavaScript.
  * @returns {{
  *   report: object,
- *   miScore: number,
  *   crapRows: Array<{
  *     method: string,
  *     startLine: number,
@@ -214,12 +213,10 @@ function analyzeOnce(source, coverageForFile, mapLine = null) {
   try {
     report = analyzeModule(source);
   } catch {
-    return { report: null, miScore: 0, crapRows: [], parseError: true };
+    return { report: null, crapRows: [], parseError: true };
   }
-  const miScore =
-    typeof report.maintainability === 'number' ? report.maintainability : 0;
   const crapRows = methodRowsFromReport(report, coverageForFile, mapLine);
-  return { report, miScore, crapRows, parseError: false };
+  return { report, crapRows, parseError: false };
 }
 
 /**

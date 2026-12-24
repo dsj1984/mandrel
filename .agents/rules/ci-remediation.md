@@ -23,7 +23,7 @@ exactly one of two ways, and no others:
    **disarmed on the first red** and re-armed only by a green on a **new head
    SHA**, so the fix must be a new commit. Route deterministic per-check
    failures (lint/format,
-   maintainability/CRAP baseline drift, test failure, coverage threshold)
+   CRAP or duplication baseline drift, test failure, coverage threshold)
    through the fix table in
    [`deliver-story-reference.md` § Step 4](../workflows/helpers/deliver-story-reference.md#step-4--ci-watch--fix-recovery);
    refresh a baseline only when the diff demonstrably can't be covered.

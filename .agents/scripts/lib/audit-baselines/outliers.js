@@ -2,7 +2,7 @@
  * Bounded top-N outliers per gate, so no whole baseline enters the envelope.
  * Rows fold to the file grain (worst value kept), then `severityWeight` is
  * the position in the kind's own distribution (0 best … 1 worst) — which is
- * what makes unit-less axes like CRAP and MI summable in a cluster.
+ * what makes unit-less axes like CRAP and coverage summable in a cluster.
  */
 
 import { KIND_SPECS } from './kinds.js';

@@ -27,10 +27,10 @@ Confirm green + baseline  →  pick highest-CRAP / largest dup
         ▲                                  │
         │                                  ▼
   re-run gates, confirm   ◄──  refactor   ◄──  comprehend the target
-  CRAP↓ / maint↑, tests pass   (one change)    (call sites + tests)
+  CRAP↓, tests pass            (one change)    (call sites + tests)
 ```
 
-1. **Baseline.** Confirm green and capture current CRAP and maintainability
+1. **Baseline.** Confirm green and capture current CRAP
    (`node .agents/scripts/check-baselines.js`) — your do-no-harm reference.
 2. **Target by measurement.** Pick the highest-CRAP well-covered function, or
    the largest verbatim duplication. Work worst-first.
@@ -42,8 +42,8 @@ Confirm green + baseline  →  pick highest-CRAP / largest dup
    shared helper for the duplication (dedup the _behaviour_, not just the text —
    look-alike blocks that encode different responsibilities stay separate).
 5. **Verify.** Re-run the affected tests (unmodified) and the baselines. CRAP
-   must not rise, maintainability must not fall, tests must pass. If a test
-   needed editing, revert — behaviour changed.
+   must not rise, tests must pass. If a test needed editing, revert —
+   behaviour changed.
 
 Keep each refactor an isolated, reviewable commit separate from feature or fix
 work, refactor only the targeted functions/duplications (no drive-by rewrites),
@@ -52,8 +52,7 @@ and leave no dead code behind (unused imports, orphaned helpers).
 **After a post-green refactor pass, confirm:**
 
 - [ ] The suite was green before and after, with **no test modifications**.
-- [ ] CRAP did not rise and maintainability did not fall on any touched file
-      (baselines re-run and compared).
+- [ ] CRAP did not rise on any touched file (baselines re-run and compared).
 - [ ] No gate, floor, or coverage threshold was loosened.
 - [ ] Duplication was removed at the root (one helper), not just locally patched.
 - [ ] Each refactor is an isolated commit, separate from feature or fix work.

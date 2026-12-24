@@ -1,7 +1,7 @@
 # Quality Gates
 
 This is the consumer-facing reference for the quality gates the framework
-runs against your repo: the maintainability ratchet, the CRAP per-method
+runs against your repo: the cyclomatic ratchet, the CRAP per-method
 gate, the **absolute quality floors** (values in
 [§ Absolute quality floors](#absolute-quality-floors-epic-1184)), the anti-thrashing protocol,
 and the concurrent close-safety retry that protects Story-branch pushes
@@ -132,7 +132,7 @@ scores what c8 measures. `tests/c8rc-scope.test.js` asserts both invariants.
 ## Absolute quality floors (Epic #1184)
 
 The per-file ratchet only protects against **regressions** — if a file
-has been sitting at 60 % coverage or MI = 58 since the v5 baseline, the
+has been sitting at 60 % coverage since the v5 baseline, the
 ratchet is perfectly happy to keep it there forever. Epic #1184 layers
 an absolute-threshold gate on top of the ratchet that fails the build
 when any in-scope file is below floor, regardless of whether the diff
@@ -151,7 +151,6 @@ injects for a consumer whose declared gate omits the `'*'` component key; the
 | Coverage — `lines` | ≥ 90 % | ≥ 97.7 % |
 | Coverage — `branches` | ≥ 85 % | ≥ 90 % |
 | Coverage — `functions` | ≥ 90 % | ≥ 93.5 % |
-| Maintainability — `min` | ≥ 70 | ≥ 82.857 |
 | CRAP — `max` | ≤ 30 | — |
 | CRAP — `p95` | ≤ 20 | — |
 | CRAP — `methodsAbove20` | ≤ 50 | ≤ 0 |
@@ -197,8 +196,7 @@ A row that got worse is tolerated while each worsened axis moved by **less
 than** the gate's `tolerance`. `{ "kind": "absolute", "value": N }` is N
 points; `{ "kind": "percent", "value": N }` is N percent of the base row's
 value, so any rise from 0 fails. A gate that sets no `tolerance` is judged by
-its documented default (coverage 0, CRAP 0.05, maintainability 0.5,
-duplication 1, bundle size and mutation 0 percent). There is no report-only
+its documented default (coverage 0, CRAP 0.05, duplication 1, bundle size and mutation 0 percent). There is no report-only
 switch: a large tolerance does that and keeps the floors. A gate line says
 `FAIL` only when that gate fails the run.
 
@@ -206,8 +204,8 @@ The floors are declared in [`.agentrc.json`](../.agentrc.json) under
 `delivery.quality.gates.<gate>.floors.*` (the helper defaults are the
 table's left-hand column) and resolved at runtime by the shared
 helper [`lib/orchestration/check-baselines/phases/floors.js`](../.agents/scripts/lib/orchestration/check-baselines/phases/floors.js).
-All four gates run through `check-baselines.js` (coverage,
-maintainability, crap, duplication), which invokes the floors phase **after** the
+The gates run through `check-baselines.js` (coverage, crap,
+duplication), which invokes the floors phase **after** the
 ratchet decision so a file that's below floor but matched the (stale)
 baseline still trips the gate.
 
@@ -215,10 +213,10 @@ baseline still trips the gate.
 
 - **Pre-push** (`.husky/pre-push`): diff-scoped, fast path only —
   `coverage-capture.js` first, then
-  `quality-preview.js --changed-since origin/main` (MI + CRAP preview)
+  `quality-preview.js --changed-since origin/main` (the CRAP preview)
   and `npm run crap:check` (unified dispatcher, compared with
-  [the base](#the-base-ref-and-the-tolerance)). Capture leads because the preview's
-  CRAP half scores `coverage/coverage-final.json` off disk, so previewing
+  [the base](#the-base-ref-and-the-tolerance)). Capture leads because the preview
+  scores `coverage/coverage-final.json` off disk, so previewing
   first scores whatever artifact an earlier run happened to leave there
   (Story #5356). Full-repo
   lint, docs generation checks, and the complete test suite are **not**
@@ -231,11 +229,7 @@ baseline still trips the gate.
   and `coverage-final` artifacts ([CI contract](ci-contract.md)). A separate required **baselines** job runs
   the unified `node .agents/scripts/check-baselines.js --format text`,
   which enforces floors and compares the committed rows with the base across
-  every configured gate. (Story #5004 removed a
-  `Maintainability Check` step from `validate` that re-ran
-  `check-baselines.js --gate maintainability` at the same scope; a later
-  correction pass revisited its record of what the step's
-  `BASELINE_SCOPE=full` branch did — see `docs/ci-contract.md`.)
+  every configured gate.
 - **Nightly** (`.github/workflows/baseline-drift.yml`): the only
   automated **full-scope re-score**. See
   [`check-baseline-drift.js`](#check-baseline-driftjs--the-scheduled-full-scope-re-score)
@@ -299,7 +293,7 @@ unmet one is a CRITICAL. The steps are owned by
 
 ---
 
-## Removed gates — `lint` and `lighthouse`
+## Removed gates — `lint`, `lighthouse` and `maintainability`
 
 Story #5382 removed the `lint` and `lighthouse` baseline gates end to end —
 config schema, baseline kind, baseline schema and registry. Neither had a
@@ -310,23 +304,19 @@ counts is gone. A `.agentrc.json` still naming either gate fails validation
 with an error naming it; `mandrel update` runs the `strip-removed-agentrc-keys`
 migration first, which deletes the block and reports it.
 
----
+The `maintainability` gate is gone too
+([ADR](decisions/20261224-maintainability-gate-retired.md)): its index is an
+average over a file's functions, so deleting a small clean one failed the gate
+although nothing got worse. `mandrel update` strips the config block, deletes
+the baseline file, prints the directories the cyclomatic check scans now when
+they changed, and names each `package.json` script that still calls a removed
+command. Remove or edit those scripts, and any CI step or project script that
+uses one of these:
 
-## Maintainability ratchet
-
-> Baseline envelope, axes, and component model: see the
-> [Baseline reference](#baseline-reference) section below.
-
-A per-file maintainability scoring engine computes composite scores based
-on cyclomatic complexity, file length, and dependency counts. The
-`baselines/maintainability.json` baseline prevents score degradation
-between Stories.
-
-Refresh with `npm run maintainability:update`.
-
-`delivery.quality.gates.maintainability.targetDirs` controls the scanned
-directories (see [`configuration.md`](../.agents/docs/configuration.md) for the
-default and the deep-merge extender form).
+- `update-maintainability-baseline.js`;
+- `check-baselines.js --gate maintainability` and `quality-preview.js --only mi`,
+  which exit non-zero saying the gate was retired;
+- `MAINTAINABILITY_REFRESH`.
 
 ---
 
@@ -357,9 +347,11 @@ commit. Re-run `--update` after a deliberate refactor; that is the only motion
 allowed to raise a recorded count, and it shows up in review as a baseline
 diff.
 
-The scan reuses `delivery.quality.gates.maintainability.targetDirs` /
-`ignoreGlobs` — both instruments read the same coverage-free escomplex
-surface, so a separate scope declaration could only ever restate it.
+The scan covers what the CRAP gate covers:
+`delivery.quality.gates.crap.targetDirs` less its `ignoreGlobs`, defaults
+included, whether or not that gate is enabled. When `baselines/cyclomatic.json`
+is committed and that scope matches no file, the gate fails and names the keys
+to set, because it would otherwise pass every change.
 
 The advisory flag (a fixed `8`) is not gated, and names the ceiling `quality:preview` counts new methods against in its
 `new-method count over c=<flag>` column. The preview also lists every scanned
@@ -428,7 +420,7 @@ fails the run.
 > Baseline envelope, axes, and component model: see the
 > [Baseline reference](#baseline-reference) section below.
 
-A sibling per-method gate alongside the maintainability ratchet. CRAP
+A per-method gate. CRAP
 scores each JavaScript method via `c² · (1 − cov)³ + c`, combining
 kernel-derived cyclomatic complexity with per-method coverage from
 the `coverage/coverage-final.json` artifact your test runner already
@@ -523,8 +515,8 @@ If your repo doesn't run coverage, set `enabled: false` in your
 Every site then skips CRAP with no source edits and no skip message:
 `check-baselines` drops a disabled kind before dispatch, so
 `npm run crap:check` prints an empty report (`"gates": []`) and exits `0`,
-and the CRAP preview scores nothing. The maintainability ratchet keeps
-running.
+and the CRAP preview scores nothing. The cyclomatic ratchet keeps running over
+the same directories.
 
 ### Extending `targetDirs` without re-listing framework defaults
 
@@ -588,8 +580,8 @@ source. The scorer therefore asks `transpileIfNeeded` for a source map
 runtime dependency) and remaps each method start into original coordinates
 before the lookup. JavaScript is a passthrough: its coordinates already are
 original coordinates, so no map is computed and nothing changes. The
-maintainability path never requests a map, and the emitted code is
-byte-identical either way, so MI scores are unaffected.
+cyclomatic check never requests a map, and the emitted code is byte-identical
+either way.
 
 **Tolerant matching.** Remapping alone is insufficient: escomplex's method
 start and istanbul's `decl.start.line` disagree by a line when a decorator, a
@@ -691,7 +683,7 @@ closed as above, and seat-missing refuses it (exit 1). `ahead` means the code re
 when a Story that moves the stamp runs its handoff seat and close on the main
 checkout's older scripts: seat-missing and a diff-scoped `crap:update` leave
 the file untouched (`seated: 0`, exit 0), and `check-baselines`, `crap:check`
-and the `quality:preview` CRAP leg report the CRAP gate **skipped** and name
+and `quality:preview` report the CRAP gate **skipped** and name
 both stamps, without reading the envelope's layout. Every other kind is still
 checked. For that Story, CI is the CRAP check of record: its `baselines` job
 runs `check-baselines.js` from the branch's own checkout. A full-scope
@@ -714,8 +706,7 @@ cyclomatic moved only when someone ran their updater by hand, so their
 ratchets compared a stale committed file against itself and could not fail.
 Close's pre-gate seam
 (`lib/orchestration/single-story-close/phases/pre-gate-steps.js`) now runs
-two more best-effort steps after the maintainability and context-budget
-write-backs. Each failure is a named skip and never fails the close; the
+two more best-effort steps after the context-budget write-back. Each failure is a named skip and never fails the close; the
 authoritative gates run right after.
 
 - **Duplication re-score — both directions, untagged**
@@ -784,11 +775,10 @@ For `duplication`, rows exist only where clones exist, so an **added or
 removed** row is drift too, not file churn. A file that gained or lost every
 clone means the committed baseline no longer describes the tree. The kind's
 `presenceIsDrift` flag in `scripts/lib/baselines/drift-detector.js` turns that
-on; MI and CRAP keep added/removed informational. The remedy it prints is
+on; CRAP keeps added/removed informational. The remedy it prints is
 `npm run duplication:reanchor`.
 
-This repository schedules the maintainability and duplication kinds (one
-`--require-scored` run each) in
+This repository schedules the duplication kind (with `--require-scored`) in
 `.github/workflows/baseline-drift.yml` (framework repo only — that path is not
 part of the materialized `.agents/` payload) — nightly at 05:43 UTC plus
 `workflow_dispatch`; it files or updates one
@@ -830,8 +820,8 @@ node scripts/check-baseline-scope.js --strict     # skip attribution
 
 Two design constraints are worth knowing before reading a report:
 
-- **Only dense kinds assert `missing`.** `coverage` and `maintainability`
-  emit one row per in-scope file, so a file with no row is a real hole. `crap`
+- **Only dense kinds assert `missing`.** `coverage` emits one row per in-scope
+  file, so a file with no row is a real hole. `crap`
   (per-method, coverage-gated), `duplication` (rows only where clones exist),
   and `mutation` are sparse by construction — asserting `missing`
   against them yields hundreds of phantom findings on a healthy tree, so they
@@ -851,7 +841,7 @@ not run. It runs in the required `baselines` CI job.
 
 A hard gate is only defensible while clearing it costs a command. Re-deriving
 a whole baseline to express a *deletion* spends a coverage run or a full-tree
-MI pass, which is exactly why stale rows accumulate. The pruner is that
+pass, which is exactly why stale rows accumulate. The pruner is that
 deletion, done as arithmetic:
 
 ```bash
@@ -868,8 +858,8 @@ unreadable scope config degrades to orphan-only pruning rather than
 reading unknown scope as empty scope, which would hand it the whole baseline.
 
 A **missing** row is the one thing the pruner will not fix: a file added
-without being measured needs its producer (`npm run coverage:update`,
-`npm run maintainability:update`), because inventing a row would be claiming a
+without being measured needs its producer (`npm run coverage:update`),
+because inventing a row would be claiming a
 measurement nobody took.
 
 **CI does not run the pruner in either mode.** `--check` exits 1 on any stale
@@ -960,7 +950,7 @@ sole runtime HITL pause point is `agent::blocked`. The full model is owned by
 
 This is the authoritative reference for the canonical baseline shape used
 by every quality gate in the framework — `coverage`, `crap`,
-`maintainability`, `mutation`, `bundle-size`, and `duplication`. It covers
+`mutation`, `bundle-size`, and `duplication`. It covers
 the envelope, the per-kind shapes, the component model, how paths are
 canonicalised, the writer/reader contract, how consumers override floors,
 and how kernel-version drift surfaces as friction. The runbook sections
@@ -1102,7 +1092,6 @@ authoritative declarations live in the per-kind modules at
 | ----------------- | --------- | -------------------------------------------------------------- | ---------------------------------------- |
 | `coverage`        | `path`    | `lines`, `branches`, `functions`, `statements`                 | `lines`, `branches`, `functions`         |
 | `crap`            | `path`    | `method`, `crap` (on disk: `files` grouped by path)            | `max`, `p95`, `methodsAboveCeiling`      |
-| `maintainability` | `path`    | `maintainability`                                              | `min`, `p50`, `p95`                      |
 | `mutation`        | `path`    | `score`, `killed`, `survived`, `noCoverage`, `timeout`, `total`| `score`, `survived`, `noCoverage`        |
 | `bundle-size`     | `bundle`  | `bundle`, `rawKb`, `gzippedKb`                                 | `totalKb`, `gzippedKb`                   |
 
@@ -1192,8 +1181,7 @@ Every gate reads through this module — the unified
 [`check-baselines.js`](../.agents/scripts/check-baselines.js) dispatcher
 (whose per-kind gate logic lives in
 [`.agents/scripts/lib/baselines/kinds/`](../.agents/scripts/lib/baselines/kinds)
-— `coverage.js`, `crap.js`, `maintainability.js`,
-`mutation.js`, etc.), the audit-suite delta emitter, and the
+— `coverage.js`, `crap.js`, `mutation.js`, etc.), the audit-suite delta emitter, and the
 per-component drift signals. No gate opens
 `JSON.parse(readFileSync(...))` of a baseline directly.
 
@@ -1248,34 +1236,12 @@ missing from the rollup. As of Story #2193, the unified dispatcher
 **fails closed** when a configured floor axis is absent from the rollup:
 the gate exits non-zero with an actionable error naming the missing axis
 and listing the available rollup keys (so a typo like
-`{ maintainability: 70 }` against the maintainability rollup — which
-exposes `min` / `p50` / `p95` — surfaces immediately instead of silently
+`{ line: 70 }` against the coverage rollup — which exposes `lines` /
+`branches` / `functions` — surfaces immediately instead of silently
 passing).
 
 Match the floor axis names to the rollup axes documented in the [Per-kind
-shapes](#per-kind-shapes) table above. For maintainability specifically:
-
-```json
-{
-  "delivery": {
-    "quality": {
-      "gates": {
-        "maintainability": {
-          "floors": {
-            "*": { "min": 70 }
-          }
-        }
-      }
-    }
-  }
-}
-```
-
-The maintainability rollup exposes `min` (lowest per-file `mi`), `p50`
-(median), and `p95` (95th percentile); a floor on `min` is the framework
-default and enforces a hard lower bound on individual files. Floors keyed
-on the legacy `maintainability` axis (which never appears in the rollup)
-are rejected with an explanatory error.
+shapes](#per-kind-shapes) table above.
 
 For the full configuration surface (every gate-level key with defaults
 and types) see [`.agents/docs/configuration.md`](../.agents/docs/configuration.md) and the
@@ -1287,8 +1253,8 @@ The unified [`check-baselines.js`](../.agents/scripts/check-baselines.js)
 ships **floor + tolerance + schema + kernel-mismatch** logic and is the
 **only** baseline gate. Epic #1943 (Story #1981) absorbed the per-kind
 regression / scope / git-base-ref logic and deleted the per-kind
-`check-<kind>.js` CLIs (no `check-coverage.js`, `check-crap.js`, or
-`check-maintainability.js` exists in `.agents/scripts/`; see the
+`check-<kind>.js` CLIs (no `check-coverage.js` or `check-crap.js` exists
+in `.agents/scripts/`; see the
 `baselines` job comment in `.github/workflows/ci.yml` and the
 Story #2210 note in
 `.agents/scripts/lib/close-validation/gates.js`). Consumers wire only
@@ -1320,8 +1286,6 @@ Refresh paths:
   rewrites `baselines/bundle-size.json`.
 - `node .agents/scripts/update-crap-baseline.js` — rewrites
   `baselines/crap.json`.
-- `node .agents/scripts/update-maintainability-baseline.js` — rewrites
-  `baselines/maintainability.json`.
 
 After a kernel bump, regenerate every baseline whose `kernelVersion`
 drifted, then commit the refreshed files. The writer guarantees
