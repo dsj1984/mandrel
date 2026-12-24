@@ -6006,7 +6006,6 @@
       "resolveEpicNodeId": 3
     },
     ".agents/scripts/lib/orchestration/epic-expansion.js": {
-      "<anon expandEpicIds/push(id)#0>": 2,
       "<anon isStoryTicket/raw.map(l)#0>": 2,
       "expandEpicIds": 8.016858005023686,
       "isStoryTicket": 2,
@@ -10113,14 +10112,8 @@
       "treeFingerprint": 4
     },
     ".agents/scripts/lib/wave-runner/cross-run-overlap.js": {
-      "<anon buildReport/nodes.filter(node)#0>": 2,
-      "<anon startCrossRunProbe/report(nodes)#0/nodes.map(n)#0>": 1,
-      "<anon startCrossRunProbe/report(nodes)#0>": 1,
-      "buildReport": 2,
       "findCrossRunOverlaps": 2,
-      "listOpenStories": 3,
-      "outsideInFlight": 4,
-      "startCrossRunProbe": 1
+      "outsideInFlight": 4
     },
     ".agents/scripts/lib/wave-runner/footprint.js": {
       "<anon collectGlobHits/theirs.concrete.some(path)#0>": 1,
@@ -10909,23 +10902,13 @@
       "runCli": 1
     },
     ".agents/scripts/resolve-stories.js": {
-      "<anon fetchStories/childIds.map(c)#0>": 1.0004064421074024,
-      "<anon fetchStories/concurrentMap(id)#0>": 2.0932944606413995,
       "<anon fetchStories/getTicket(id)#0>": 1,
       "<anon fetchStories/warn(m)#0>": 1,
-      "<anon foreignDoneFor/stories.map(s)#0>": 1,
-      "<anon foreignDoneFor/warn(m)#0>": 1,
       "<anon readNativeEdges/concurrentMap(story)#0>": 1,
-      "<anon resolveForeignDone/concurrentMap(id)#0>": 2.5,
-      "<anon resolveForeignDone/dag.flatMap(node)#0>": 1.013824,
-      "<anon resolveForeignDone/filter(dep)#0>": 1.013824,
-      "<anon resolveForeignDone/resolved.filter(id)#0>": 1.013824,
       "<anon runResolveStories/warn()#0>": 1,
       "fetchStories": 1.0004064421074024,
-      "foreignDoneFor": 1,
       "main": 12,
       "readNativeEdges": 1,
-      "resolveForeignDone": 2.055296,
       "resolveStoriesProvider": 1.6297376093294462,
       "runResolveStories": 3,
       "toRunOptions": 2
