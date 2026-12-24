@@ -1245,13 +1245,11 @@
     },
     ".agents/scripts/lib/audit-to-stories/scan.js": {
       "<anon buildPlan/allFindings.filter(f)#0>": 1,
-      "<anon buildPlan/filtered.filter(f)#0>": 1,
       "<anon groupAnswered/findings.filter(f)#0>": 1,
       "<anon groupAnswered/findings.filter(f)#1>": 1,
       "<anon groupAnswered/tracked.groups.map(g)#0>": 1,
       "<anon narrowPlan/findings.filter(f)#0>": 1,
       "<anon narrowPlan/findings.some(f)#0>": 1,
-      "<anon readReports/paths.map(p)#0>": 1,
       "buildPlan": 3,
       "collectReportPaths": 2,
       "dedupIndexWarning": 2,
@@ -1280,8 +1278,6 @@
       "<anon formatRecommendedDirection/map(dim,list)#0>": 2,
       "<anon formatRecommendedDirection/sort(a,b)#0>": 1,
       "<anon formatTally/map(k)#0>": 1,
-      "<anon formatTally/SEVERITY_ORDER.filter(k)#0>": 1,
-      "<anon tallySeverities/SEVERITIES.map(s)#0>": 1,
       "buildPlanSeedMarkdown": 6,
       "formatDedupFooters": 1,
       "formatFindingRecords": 1,
@@ -1291,8 +1287,7 @@
       "formatProblemStatement": 2,
       "formatRecommendedDirection": 1,
       "formatTally": 1,
-      "tallyDimensions": 1,
-      "tallySeverities": 2
+      "tallyDimensions": 1
     },
     ".agents/scripts/lib/baseline-schema-registry.js": {
       "buildBaselineSchemaAjv": 1
@@ -2799,26 +2794,17 @@
       "preclassify": 5
     },
     ".agents/scripts/lib/comments/report.js": {
-      "<anon findingBlock/members.map(m)#0>": 1,
       "<anon findingsOf/map(r)#0>": 3,
       "<anon findingsOf/records.filter(r)#0>": 2,
       "<anon groupProblems/filter(id)#0>": 1,
       "<anon oneLine(text)#0>": 1,
-      "<anon renderExcuseReport/excuses.map(e)#0>": 1,
-      "<anon renderExcuseReport/ordered.map(g)#0/g.ids.map(id)#0>": 1,
-      "<anon renderExcuseReport/ordered.map(g)#0>": 1,
-      "<anon renderExcuseReport/SEVERITIES.map(s)#0/ordered.filter(g)#0>": 1,
-      "<anon renderExcuseReport/SEVERITIES.map(s)#0>": 1,
-      "<anon renderExcuseReport/sort(a,b)#0>": 1,
       "<anon shapeProblems/GROUP_TEXT.filter(field)#0>": 2,
       "<anon shapeProblems/map(field)#0>": 1,
       "<anon split/flatMap(dir,group)#0>": 1,
       "chunk": 3,
-      "findingBlock": 1,
       "findingsOf": 1,
       "groupProblems": 4,
       "planAreas": 2,
-      "renderExcuseReport": 2,
       "shapeProblems": 4,
       "split": 8,
       "summarize": 4
