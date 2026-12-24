@@ -676,6 +676,25 @@ describe('runCrapPreview — absent coverage is not zero coverage (#4871)', () =
   });
 });
 
+describe('runCrapPreview — a baseline it cannot read', () => {
+  it('fails open over a tree that would otherwise regress', async () => {
+    const dir = makeCrapFixture({
+      methodCount: 3,
+      cyclomaticPerMethod: 2,
+      baselineRows: baselineRowsFor(3, 0),
+    });
+    try {
+      assert.equal((await runCrapPreview({ cwd: dir })).exitCode, 1);
+      fs.writeFileSync(path.join(dir, 'baselines', 'crap.json'), '{ not json');
+      const { exitCode, envelope } = await runCrapPreview({ cwd: dir });
+      assert.equal(exitCode, 0);
+      assert.deepEqual(envelope.violations, []);
+    } finally {
+      rmFixture(dir);
+    }
+  });
+});
+
 describe('runCrapPreview — a baseline stamped ahead (#5991 AC-5)', () => {
   it('reports a skip, not a failure or schema error, on a rows-less envelope', async () => {
     const dir = makeCrapFixture({

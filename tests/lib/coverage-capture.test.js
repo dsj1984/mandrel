@@ -373,8 +373,8 @@ describe('isCoverageFresh', () => {
     });
 
     it("drops a prior stamp matching this tree, so the red artifact can't inherit it", async () => {
-      // A green run on this tree stamped it incremental; a full-scope probe
-      // reads that as scope-mismatch and re-captures.
+      // A green run on this tree stamped it affected; a full-scope probe reads
+      // that as scope-mismatch and re-captures.
       fs.mkdirSync(path.dirname(artifactAbs()), { recursive: true });
       fs.writeFileSync(artifactAbs(), '{}');
       writeCaptureStamp({
@@ -382,22 +382,22 @@ describe('isCoverageFresh', () => {
         coveragePath,
         digest: 'd1',
         treeDigest: 't1',
-        scope: 'incremental',
+        scope: 'affected',
       });
-      const incremental = () =>
+      const affected = () =>
         isCoverageFresh({
           coveragePath,
           targetDirs,
           cwd: dir,
-          requireScope: 'incremental',
+          requireScope: 'affected',
           computeDigest: () => 'd1',
           computeTree: () => 't1',
         });
-      assert.equal(incremental().fresh, true, 'precondition: stamp credits');
+      assert.equal(affected().fresh, true, 'precondition: stamp credits');
 
       assert.equal(await capture(), 1);
       assert.equal(fs.existsSync(captureStampPath(dir, coveragePath)), false);
-      assert.deepEqual(incremental(), { fresh: false, reason: 'unstamped' });
+      assert.deepEqual(affected(), { fresh: false, reason: 'unstamped' });
     });
 
     const seedGreen = () => {
@@ -1102,20 +1102,20 @@ describe('filterFilesUnderTargets', () => {
   });
 });
 
-describe('writeCaptureStamp — incremental scope (Story #4981)', () => {
+describe('writeCaptureStamp — optional fields (Story #4981)', () => {
   it('AC-4/AC-1: writes scope, files, and ref only when scope is supplied', () => {
     const writes = [];
     writeCaptureStamp({
       cwd: FAKE_REPO,
       coveragePath: 'coverage/coverage-final.json',
       digest: 'abc123',
-      scope: 'incremental',
+      scope: 'affected',
       files: ['src/b.js', 'src/a.js'],
       ref: 'main',
       writeFileSync: (p, body) => writes.push({ p, body }),
     });
     const parsed = JSON.parse(writes[0].body);
-    assert.equal(parsed.scope, 'incremental');
+    assert.equal(parsed.scope, 'affected');
     // Sorted for a deterministic on-disk stamp.
     assert.deepEqual(parsed.files, ['src/a.js', 'src/b.js']);
     assert.equal(parsed.ref, 'main');
@@ -1165,67 +1165,11 @@ describe('isCoverageFresh — scope asymmetry (Story #4981, AC-4)', () => {
       dirs: { [repoPath('src')]: [{ name: 'a.js', kind: 'file' }] },
     });
 
-  it('a scoped (incremental) stamp does NOT satisfy the default full-scope probe', () => {
-    const stampJson = JSON.stringify({
-      digest: 'abc123',
-      treeDigest: 't1',
-      scope: 'incremental',
-    });
-    const r = isCoverageFresh({
-      coveragePath,
-      targetDirs,
-      cwd,
-      ...baseFs(),
-      readFileSync: () => stampJson,
-      computeDigest: () => 'abc123',
-      computeTree: () => 't1',
-    });
-    assert.deepEqual(r, { fresh: false, reason: 'scope-mismatch' });
-  });
-
-  it('a scoped (incremental) stamp DOES satisfy an incremental probe on digest match', () => {
-    const stampJson = JSON.stringify({
-      digest: 'abc123',
-      treeDigest: 't1',
-      scope: 'incremental',
-    });
-    const r = isCoverageFresh({
-      coveragePath,
-      targetDirs,
-      cwd,
-      requireScope: 'incremental',
-      ...baseFs(),
-      readFileSync: () => stampJson,
-      computeDigest: () => 'abc123',
-      computeTree: () => 't1',
-    });
-    assert.deepEqual(r, { fresh: true, reason: 'fresh' });
-  });
-
-  it('a full-scope stamp satisfies an incremental probe on digest match (asymmetric)', () => {
-    const stampJson = JSON.stringify({
-      digest: 'abc123',
-      treeDigest: 't1',
-      scope: 'full',
-    });
-    const r = isCoverageFresh({
-      coveragePath,
-      targetDirs,
-      cwd,
-      requireScope: 'incremental',
-      ...baseFs(),
-      readFileSync: () => stampJson,
-      computeDigest: () => 'abc123',
-      computeTree: () => 't1',
-    });
-    assert.deepEqual(r, { fresh: true, reason: 'fresh' });
-  });
-
-  // an affected stamp mirrors the incremental asymmetry.
+  // `incremental` is what older versions wrote for a run of the whole suite.
   for (const [stampScope, requireScope, expected] of [
     ['affected', 'full', { fresh: false, reason: 'scope-mismatch' }],
-    ['affected', 'incremental', { fresh: false, reason: 'scope-mismatch' }],
-    ['incremental', 'affected', { fresh: false, reason: 'scope-mismatch' }],
+    ['incremental', 'full', { fresh: true, reason: 'fresh' }],
+    ['incremental', 'affected', { fresh: true, reason: 'fresh' }],
     ['affected', 'affected', { fresh: true, reason: 'fresh' }],
     ['full', 'affected', { fresh: true, reason: 'fresh' }],
   ]) {
@@ -1248,6 +1192,24 @@ describe('isCoverageFresh — scope asymmetry (Story #4981, AC-4)', () => {
       assert.deepEqual(r, expected);
     });
   }
+
+  it('an old incremental stamp on a tree that has moved is stale', () => {
+    const r = isCoverageFresh({
+      coveragePath,
+      targetDirs,
+      cwd,
+      ...baseFs(),
+      readFileSync: () =>
+        JSON.stringify({
+          digest: 'abc123',
+          treeDigest: 't1',
+          scope: 'incremental',
+        }),
+      computeDigest: () => 'moved',
+      computeTree: () => 't1',
+    });
+    assert.deepEqual(r, { fresh: false, reason: 'stale' });
+  });
 
   it('Story #5487 AC-1: a stamp with no commit is judged exactly as one with it', () => {
     for (const digest of ['abc123', 'moved']) {
@@ -1355,7 +1317,7 @@ describe('the capture stamp vouches only for the tree the suite ran on', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  for (const scope of ['full', 'incremental', 'affected']) {
+  for (const scope of ['full', 'affected']) {
     it(`${scope}: fresh on the stamped tree; stale once a test, a .md or a non-scorable target file moves`, () => {
       for (const [rel, body, commit] of [
         ['tests/a.test.js', "import '../src/a.js';\nthrow 1;\n", false],

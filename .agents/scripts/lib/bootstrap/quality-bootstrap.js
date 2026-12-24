@@ -1,29 +1,14 @@
 /**
- * Idempotent, additive installer for the quality-gates surface: guardrails
- * helper, pre-commit hook, npm scripts, config defaults, baseline merge
- * driver, and pruning the retired `baselines/epic/` tree.
+ * Opt-in installer for the local quality surface: the pre-commit hook, the
+ * preview npm script and the baseline merge driver. Idempotent and additive.
  */
 
-import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
-import { getAgentrcDefaults, lookupPath } from '../config/defaults.js';
-import { isObject } from '../json-utils.js';
 import { ensureBaselineMergeDriver } from './baseline-merge-driver.js';
 import { readJsonIfExists, writeJson } from './json-io.js';
 
-const FRAMEWORK_PRE_COMMIT = `node scripts/check-version-sync.js
-npx lint-staged
-# Story #1395 / Epic #1386: catch MI/CRAP drift at git-commit time so the
-# agent refactors before the diff is closed. quality:preview wraps both gates
-# with --changed-since HEAD --staged --json and exits non-zero on any
-# threshold violation, blocking the commit and rendering the per-file delta
-# table to stderr (via the gates inherited stdio).
-node .agents/scripts/quality-preview.js --changed-since HEAD --staged
-`;
-
-/** Consumer pre-commit: only the load-bearing quality-preview line. */
+/** The hook the uninstall command compares byte for byte before it deletes. */
 export const DOWNSTREAM_PRE_COMMIT = `# Stabilized quality gates (Epic #1386 / Story #1401):
 # catch MI/CRAP drift at git-commit time so the agent refactors before the
 # diff is closed. quality:preview wraps both gates with --changed-since HEAD
@@ -32,70 +17,28 @@ export const DOWNSTREAM_PRE_COMMIT = `# Stabilized quality gates (Epic #1386 / S
 node .agents/scripts/quality-preview.js --changed-since HEAD --staged
 `;
 
-/** Detects an installed quality-preview line in either body variant. */
+/** Detects an installed quality-preview line, whatever else the hook runs. */
 export const PRE_COMMIT_MARKER =
   'node .agents/scripts/quality-preview.js --changed-since HEAD --staged';
-
-/**
- * Mirrors `.agents/docs/agentrc-reference.json`. Other `autoRefresh` knobs are
- * fixed constants; seeding them would write an invalid config.
- */
-const QUALITY_CONFIG_DEFAULTS = Object.freeze({
-  autoRefresh: Object.freeze({ enabled: true }),
-});
 
 export const QUALITY_NPM_SCRIPTS = Object.freeze({
   'quality:preview':
     'node .agents/scripts/quality-preview.js --changed-since HEAD',
-  'quality:watch': 'node .agents/scripts/quality-watch.js',
 });
-
-function ensureGuardrailsHelper(ctx) {
-  const projectRoot = ctx.projectRoot;
-  const target = path.join(
-    projectRoot,
-    '.agents',
-    'workflows',
-    'helpers',
-    'code-quality-guardrails.md',
-  );
-  if (fs.existsSync(target)) {
-    return { action: 'already-present', path: target };
-  }
-  const sourceRoot = ctx.frameworkRoot ?? path.join(projectRoot, '.agents');
-  const source = path.join(
-    sourceRoot,
-    'workflows',
-    'helpers',
-    'code-quality-guardrails.md',
-  );
-  if (!fs.existsSync(source)) {
-    return { action: 'missing-source', path: target };
-  }
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.copyFileSync(source, target);
-  return { action: 'copied', path: target };
-}
 
 /**
  * Create the hook when absent; an existing hook without the marker is never
  * overwritten — `custom-hook-skip` hands the operator the snippet to merge.
- *
- * @param {'framework'|'downstream'} [ctx.variant='downstream']
  */
 function ensurePreCommitHook(ctx) {
-  const variant = ctx.variant ?? 'downstream';
-  const body =
-    variant === 'framework' ? FRAMEWORK_PRE_COMMIT : DOWNSTREAM_PRE_COMMIT;
   const huskyDir = path.join(ctx.projectRoot, '.husky');
   const hookPath = path.join(huskyDir, 'pre-commit');
   if (!fs.existsSync(hookPath)) {
     fs.mkdirSync(huskyDir, { recursive: true });
-    fs.writeFileSync(hookPath, body, 'utf8');
+    fs.writeFileSync(hookPath, DOWNSTREAM_PRE_COMMIT, 'utf8');
     return {
       action: 'created',
       path: hookPath,
-      variant,
       snippet: PRE_COMMIT_MARKER,
     };
   }
@@ -104,15 +47,13 @@ function ensurePreCommitHook(ctx) {
     return {
       action: 'already-present',
       path: hookPath,
-      variant,
       snippet: PRE_COMMIT_MARKER,
     };
   }
   return {
     action: 'custom-hook-skip',
     path: hookPath,
-    variant,
-    snippet: body,
+    snippet: DOWNSTREAM_PRE_COMMIT,
     notice:
       'Custom .husky/pre-commit detected — leaving untouched. Append the snippet above so quality:preview runs at commit time.',
   };
@@ -146,140 +87,14 @@ function ensureQualityNpmScripts(ctx) {
 }
 
 /**
- * Set only keys that are absent AND differ from the framework default — a
- * default-equal write would be flagged `[REDUNDANT]` by sync-agentrc.
- * Default-equal keys are reported in `skippedKeys`. Mutates `target`.
- *
- * @param {{ addedKeys: string[], skippedKeys: string[] }} [out]
- */
-function mergeMissingKeys(
-  target,
-  defaults,
-  frameworkDefaults,
-  prefix,
-  out = { addedKeys: [], skippedKeys: [] },
-) {
-  for (const [key, value] of Object.entries(defaults)) {
-    const keyPath = `${prefix}.${key}`;
-    const frameworkValue = isObject(frameworkDefaults)
-      ? frameworkDefaults[key]
-      : undefined;
-    if (isObject(value)) {
-      mergeNestedKey(target, key, value, frameworkValue, keyPath, out);
-    } else if (target[key] === undefined) {
-      seedLeafKey(target, key, value, frameworkValue, keyPath, out);
-    }
-  }
-  return out;
-}
-
-function mergeNestedKey(target, key, value, frameworkValue, keyPath, out) {
-  if (!target[key] || typeof target[key] !== 'object') target[key] = {};
-  mergeMissingKeys(target[key], value, frameworkValue ?? {}, keyPath, out);
-  if (Object.keys(target[key]).length === 0 && target[key] !== frameworkValue) {
-    delete target[key];
-  }
-}
-
-function seedLeafKey(target, key, value, frameworkValue, keyPath, out) {
-  if (isDeepStrictEqual(value, frameworkValue)) {
-    out.skippedKeys.push(keyPath);
-    return;
-  }
-  target[key] = value;
-  out.addedKeys.push(keyPath);
-}
-
-/**
- * Seed missing quality defaults into `.agentrc.json`; writes nothing when the
- * file is absent (base bootstrap must run first).
- */
-function ensureQualityConfigDefaults(ctx) {
-  const cfgPath = path.join(ctx.projectRoot, '.agentrc.json');
-  const cfg = readJsonIfExists(cfgPath);
-  if (!cfg) {
-    return {
-      action: 'missing-config',
-      path: cfgPath,
-      addedKeys: [],
-      skippedKeys: [],
-    };
-  }
-  const frameworkDefaults = getAgentrcDefaults();
-  const frameworkQuality =
-    lookupPath(frameworkDefaults, 'delivery.quality').value ?? {};
-  const hadDelivery = Object.hasOwn(cfg, 'delivery');
-  const hadQuality = hadDelivery && Object.hasOwn(cfg.delivery, 'quality');
-  cfg.delivery = cfg.delivery ?? {};
-  cfg.delivery.quality = cfg.delivery.quality ?? {};
-  const { addedKeys, skippedKeys } = mergeMissingKeys(
-    cfg.delivery.quality,
-    QUALITY_CONFIG_DEFAULTS,
-    frameworkQuality,
-    'delivery.quality',
-  );
-  if (addedKeys.length > 0) {
-    writeJson(cfgPath, cfg);
-  } else {
-    // Undo the scaffolding so memory matches disk.
-    if (!hadQuality) delete cfg.delivery.quality;
-    if (!hadDelivery) delete cfg.delivery;
-  }
-  return {
-    action: addedKeys.length > 0 ? 'updated' : 'no-change',
-    path: cfgPath,
-    addedKeys,
-    skippedKeys,
-  };
-}
-
-/** Private: exporting it would add a dead-exports row. */
-const LEGACY_EPIC_BASELINES_RELPATH = 'baselines/epic';
-
-/**
- * Remove the inert per-Epic snapshot tree no reader consults. `git rm
- * --ignore-unmatch` stages it when tracked and no-ops otherwise; the caller
- * commits the delta.
- *
- * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
- * @returns {{ action: 'absent'|'pruned', path: string, gitStatus?: number|null }}
- */
-function pruneLegacyEpicBaselines(ctx) {
-  const target = path.join(ctx.projectRoot, 'baselines', 'epic');
-  if (!fs.existsSync(target)) return { action: 'absent', path: target };
-  const spawn = ctx.spawnImpl ?? defaultSpawnSync;
-  const rm = spawn(
-    'git',
-    [
-      'rm',
-      '-r',
-      '--quiet',
-      '--ignore-unmatch',
-      '--',
-      LEGACY_EPIC_BASELINES_RELPATH,
-    ],
-    {
-      cwd: ctx.projectRoot,
-      encoding: 'utf-8',
-      stdio: 'pipe',
-      shell: false,
-    },
-  );
-  fs.rmSync(target, { recursive: true, force: true });
-  return { action: 'pruned', path: target, gitStatus: rm.status ?? null };
-}
-
-/**
- * @param {'framework'|'downstream'} [ctx.variant]
- * @param {typeof defaultSpawnSync} [ctx.spawnImpl]
+ * @param {object} ctx
+ * @param {string} ctx.projectRoot
+ * @param {Function} [ctx.spawnImpl] The merge driver's git runner.
  */
 export function applyQualityBootstrap(ctx) {
   return {
-    helper: ensureGuardrailsHelper(ctx),
     hook: ensurePreCommitHook(ctx),
     scripts: ensureQualityNpmScripts(ctx),
-    config: ensureQualityConfigDefaults(ctx),
     mergeDriver: ensureBaselineMergeDriver(ctx),
-    legacyBaselines: pruneLegacyEpicBaselines(ctx),
   };
 }

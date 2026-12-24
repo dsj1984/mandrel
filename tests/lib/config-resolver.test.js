@@ -396,7 +396,7 @@ describe('resolveQuality / resolveMaintainabilityCrap / CODING_GUARDRAILS', () =
     assert.ok(q.crap);
     assert.equal('maintainability' in q, false);
     assert.ok(q.codingGuardrails);
-    assert.ok(q.autoRefresh);
+    assert.equal('autoRefresh' in q, false);
     assert.ok(q.baselines);
     assert.equal('gateScoping' in q, false, 'folded into a constant (#5382)');
   });

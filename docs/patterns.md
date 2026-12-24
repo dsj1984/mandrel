@@ -206,9 +206,9 @@ Epic #1114 after #1072 surfaced the failure modes:
 
 1. **Close-validation gates run inside the worktree.** Lint / format /
    baselines / CRAP / typecheck / `npm audit` all spawn with
-   `cwd=.worktrees/story-<id>/` and read shared baselines at the base
-   ref via `lib/baseline-loader.js`. Cross-Story drift on the main
-   checkout cannot block an unrelated Story's close.
+   `cwd=.worktrees/story-<id>/`, and `check-baselines` compares the
+   worktree's baselines with the copies on the base ref. Cross-Story drift
+   on the main checkout cannot block an unrelated Story's close.
 2. **Auto-reap uses real reachability.** `WorktreeManager.isSafeToRemove`
    (`lib/worktree/lifecycle/reap.js` + `merge-reachability.js`) uses
    `git merge-base --is-ancestor HEAD <baseRef>` against the integration

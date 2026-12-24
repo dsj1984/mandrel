@@ -8,21 +8,6 @@ import { DEFAULT_REVIEW_PROVIDERS } from './config/review-chain-default.js';
 import { REVIEW_MAX_ROUNDS_DEFAULT } from './config/review-rounds.js';
 import { STANDALONE_RATCHET_KEYS } from './standalone-ratchets.js';
 
-const AUTO_REFRESH_SCHEMA = {
-  type: 'object',
-  description:
-    'Baseline-attribution auto-refresh: when a gate can prove a regression is a legitimate consequence of the diff, it rewrites the baseline instead of blocking. The single-row CRAP jump cap (5) and the rescore scope (`diff`) are fixed.',
-  properties: {
-    enabled: {
-      type: 'boolean',
-      description:
-        'Master switch for the auto-refresh path. When false, every baseline refresh is a deliberate operator action.',
-      default: true,
-    },
-  },
-  additionalProperties: false,
-};
-
 const RATCHETS_SCHEMA = {
   type: 'object',
   description: "CI's standalone ratchets as the handoff preflight runs them.",
@@ -53,7 +38,6 @@ export const QUALITY_SCHEMA = {
     'Quality-gate configuration. Every gate lives under `gates.<tier>` and shares the same `{ enabled, baselinePath, tolerance, floors, components }` base.',
   properties: {
     gates: GATES_SCHEMA,
-    autoRefresh: AUTO_REFRESH_SCHEMA,
     ratchets: RATCHETS_SCHEMA,
     requireBaselines: {
       type: 'boolean',

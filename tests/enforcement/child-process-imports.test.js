@@ -101,7 +101,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/bootstrap/preflight.js',
   '.agents/scripts/lib/bootstrap/project-bootstrap.js',
   '.agents/scripts/lib/bootstrap/prompt.js',
-  '.agents/scripts/lib/bootstrap/quality-bootstrap.js',
   '.agents/scripts/lib/close-validation/process.js',
   '.agents/scripts/lib/feedback-loop/graduator-gh.js',
   '.agents/scripts/lib/format-generated-json.js',
@@ -119,7 +118,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/worktree/lifecycle/force-drain.js',
   '.agents/scripts/mandrel-update-preflight.js',
   '.agents/scripts/providers/github/auth.js',
-  '.agents/scripts/quality-watch.js',
   'lib/cli/doctor-checks/spawn.js',
   'lib/cli/guarded-sync.js',
   'lib/cli/init.js',
@@ -161,10 +159,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/lib/bootstrap/prompt.js': {
     reason: GIT_PROBE_REASON,
     sites: { spawnSync: 1 },
-  },
-  '.agents/scripts/lib/bootstrap/quality-bootstrap.js': {
-    reason: SEAM_REASON,
-    sites: { 'spawnSync (seam)': 1 },
   },
   '.agents/scripts/lib/baselines/duplication-scan-fork.js': {
     reason:
@@ -231,10 +225,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/providers/github/auth.js': {
     reason: `${SEAM_REASON} (gh auth token)`,
     sites: { 'execFileSync (seam)': 2 },
-  },
-  '.agents/scripts/quality-watch.js': {
-    reason: 'streaming spawn() seam for the watch loop; no buffer to overflow',
-    sites: { 'spawn (seam)': 1 },
   },
   'lib/cli/doctor-checks/spawn.js': {
     reason: "doctor's version / presence probes; small captures",

@@ -944,7 +944,6 @@ describe('story-handoff — a predicted incremental skip is never the depositor'
 
   test('a capture that printed only a no-change skip is fix-required, not credit', async () => {
     for (const stdout of [
-      '[coverage-capture] Incremental mode: no changed files under [src] vs main — skipping capture.',
       '[coverage-capture] Affected mode: no changed files under [src] vs main — skipping capture.',
       '[coverage-capture] No changed files under [src] — skipping capture.',
     ]) {

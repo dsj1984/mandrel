@@ -34,9 +34,9 @@ describe('loadRuntimeDepsManifest', () => {
     assert.ok(m.required.includes('ajv'));
     assert.ok(m.required.includes('minimatch'));
     assert.ok(m.declared.has('ajv'));
-    assert.ok(m.optional.includes('chokidar'));
-    assert.ok(!m.required.includes('chokidar'));
-    assert.ok(m.declared.has('chokidar'));
+    assert.ok(m.optional.includes('typescript'));
+    assert.ok(!m.required.includes('typescript'));
+    assert.ok(m.declared.has('typescript'));
   });
 
   it('throws when the manifest file is missing', () => {

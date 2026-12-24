@@ -748,7 +748,6 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
         delivery: {
           quality: {
             gates: POPULATED_GATES,
-            autoRefresh: { enabled: true },
           },
         },
       }),
@@ -780,8 +779,7 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
       { baselineEpsilon: { crap: 0.5 } },
       { formatAutofix: { timeoutMs: 60000 } },
       { gateScoping: { scope: 'diff' } },
-      { autoRefresh: { crapJumpCap: 5 } },
-      { autoRefresh: { scope: 'diff' } },
+      { autoRefresh: { enabled: true } },
       { gates: { crap: { refreshTag: 'baseline-refresh:' } } },
       { gates: { crap: { refreshTimeoutMs: 60000 } } },
       { gates: { mutation: { strykerConfigPath: null } } },
@@ -811,7 +809,22 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
           },
         },
       },
-      /autoRefresh/,
+      /\/delivery\/quality must NOT have additional properties/,
+    );
+  });
+
+  it('refuses a `limit` on a declared bundle and accepts one without', () => {
+    const withBundle = (bundle) => ({
+      ...REQ,
+      delivery: {
+        quality: { gates: { 'bundle-size': { bundles: [bundle] } } },
+      },
+    });
+    const bundle = { name: 'app', path: 'dist/app.js' };
+    assert.equal(validate(withBundle(bundle)), true);
+    expectErrors(
+      withBundle({ ...bundle, limit: '180 kB' }),
+      /additional properties/,
     );
   });
 

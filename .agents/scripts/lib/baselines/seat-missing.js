@@ -52,7 +52,7 @@ const SEAT_KEYS = Object.freeze({
 });
 
 /** Stamp scopes a capture may have written; any one fresh stamp suffices. */
-const CAPTURE_SCOPES = ['full', 'incremental', 'affected'];
+const CAPTURE_SCOPES = ['full', 'affected'];
 
 /**
  * Whether any capture stamp marks the coverage artifact fresh for the

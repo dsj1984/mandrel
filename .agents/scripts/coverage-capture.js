@@ -235,7 +235,7 @@ async function runCaptureScopes({ crap, coverage, args, capture, deps }) {
   } = deps;
 
   // Shared so a new seam cannot reach one capture path and miss the other.
-  // A scoped `null` means not applicable: fall through to full scope.
+  // An affected `null` means not applicable: fall through to full scope.
   const shared = {
     crap,
     coverage,
@@ -248,13 +248,13 @@ async function runCaptureScopes({ crap, coverage, args, capture, deps }) {
     logger,
   };
 
-  const incrementalResult = await tryScopedCapture({
+  const affectedResult = await tryScopedCapture({
     ...shared,
     filterFilesUnderTargetsImpl,
     readPackageScriptsImpl,
     hasNpmScriptImpl,
   });
-  if (incrementalResult !== null) return incrementalResult;
+  if (affectedResult !== null) return affectedResult;
 
   return await runFullScopeCapture(shared);
 }

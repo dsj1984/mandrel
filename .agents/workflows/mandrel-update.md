@@ -4,11 +4,11 @@ description: >-
   (resolve newest published version → install → re-materialize `.agents/` and
   migrate → doctor → surface changelog) as the single mechanical step, then
   walks the operator through the judgment wraparound the CLI deliberately
-  leaves unowned: reconcile `.agentrc.json`, install the stabilized
-  quality-gate surface, refresh the harness permission allowlist, reconcile
-  the consumer's `AGENTS.md` / runbooks against the surfaced changelog, and
-  stage + commit the dependency bump the CLI's closing report describes.
-claude-description: Upgrade Mandrel in this project and reconcile config, gates and docs.
+  leaves unowned: reconcile `.agentrc.json`, refresh the harness permission
+  allowlist, reconcile the consumer's `AGENTS.md` / runbooks against the
+  surfaced changelog, and stage + commit the dependency bump the CLI's
+  closing report describes.
+claude-description: Upgrade Mandrel in this project and reconcile config and docs.
 ---
 
 # /mandrel-update
@@ -18,9 +18,9 @@ claude-description: Upgrade Mandrel in this project and reconcile config, gates 
 > model. This workflow wraps that CLI: it runs
 > `npx mandrel update`, then walks the operator through the
 > **distribution-agnostic judgment steps** the CLI deliberately does **not**
-> perform — config reconciliation, the quality-gate installs, the
-> permission-allowlist refresh, the consumer-side changelog reconciliation,
-> and the stage-and-commit of the dependency bump.
+> perform — config reconciliation, the permission-allowlist refresh, the
+> consumer-side changelog reconciliation, and the stage-and-commit of the
+> dependency bump.
 
 The upgrade contract, in brief: the version only moves on explicit
 invocation (no `postinstall` drift — teammates track the committed
@@ -167,29 +167,6 @@ project values that deep-equal the framework default as `[REDUNDANT]`
 advisory rows you may optionally delete by hand (commit alongside the bump
 in Step 5). Full procedure:
 [`helpers/mandrel-sync-config.md`](helpers/mandrel-sync-config.md).
-
-## Step 3.5 — Upgrade the stabilized-quality-gates surface
-
-```bash
-node .agents/scripts/apply-quality-bootstrap.js
-```
-
-Runs the same idempotent install the quality-gates phase of
-[`bootstrap.js`](../scripts/bootstrap.js) uses — `applyQualityBootstrap` —
-and prints a `{ quality }` JSON envelope. The five quality-bootstrap
-outcomes: **helper** (materialize
-[`code-quality-guardrails.md`](helpers/code-quality-guardrails.md)),
-**hook** (install the `.husky/pre-commit` diff-scoped `quality:preview`
-invocation — a pre-existing **custom hook is never overwritten silently**;
-the action is `custom-hook-skip` and the helper returns the snippet to
-append by hand), **scripts** (backfill `quality:preview` /
-`quality:watch` only when absent), **config** (seed missing
-`delivery.quality.*` defaults — operator overrides survive), and
-**legacyBaselines** (`git rm` a committed pre-v2 `baselines/epic/` tree —
-the Story-only v2 model retired every reader of those per-Epic snapshots;
-the main-tracked root baselines are never touched). A second run reports
-`no-change` / `already-present` / `absent` on every path — the idempotence
-contract this workflow requires.
 
 ## Step 3.6 — Refresh the harness permission allowlist
 

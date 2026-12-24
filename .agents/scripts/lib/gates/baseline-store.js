@@ -1,102 +1,13 @@
-/**
- * Pure-I/O baseline-JSON store: encapsulates the `--epic-ref` fallback
- * chain (try `readAtRef` → fall back to fs with a warning) and
- * an atomic tmp-rename write. Shape validation stays in each gate.
- * Missing files throw `BaselineNotFoundError`; write failures throw
- * `BaselineWriteError` — no swallowing.
- */
+/** The ratchet commands' lenient read of a committed baseline file. */
 
 import fs from 'node:fs';
-import path from 'node:path';
-import { readBaselineAtRef as defaultReadAtRef } from '../baseline-loader.js';
-import { Logger } from '../Logger.js';
-import { writeFileAtomic } from '../util/atomic-write.js';
 
-export class BaselineNotFoundError extends Error {
-  constructor(message, details = {}) {
-    super(message);
-    this.name = 'BaselineNotFoundError';
-    Object.assign(this, details);
-  }
-}
-
-export class BaselineWriteError extends Error {
-  constructor(message, details = {}) {
-    super(message);
-    this.name = 'BaselineWriteError';
-    Object.assign(this, details);
-  }
-}
-
-function absPath(baselinePath, projectRoot) {
-  if (typeof baselinePath !== 'string' || baselinePath.length === 0) {
-    throw new TypeError('[baseline-store] baselinePath is required');
-  }
-  return path.isAbsolute(baselinePath)
-    ? baselinePath
-    : path.resolve(projectRoot ?? process.cwd(), baselinePath);
-}
-
-function defaultReadFromTree({ baselinePath, projectRoot } = {}) {
-  const abs = absPath(baselinePath, projectRoot);
-  if (!fs.existsSync(abs)) {
-    throw new BaselineNotFoundError(`baseline not found at ${baselinePath}`, {
-      path: abs,
-      baselinePath,
-    });
-  }
-  return JSON.parse(fs.readFileSync(abs, 'utf8'));
-}
-
-/** Ratchet-gate read: `null` when missing, unparseable or not an object. */
+/** `null` when the file is missing, unparseable or not an object. */
 export function readJsonBaseline(baselinePath) {
   try {
-    const parsed = defaultReadFromTree({ baselinePath });
+    const parsed = JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
     return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
-  }
-}
-
-/**
- * A gate may supply `readFromTree` for a "missing → empty" bootstrap; the
- * default throws `BaselineNotFoundError`.
- */
-export function loadBaseline({
-  baselinePath,
-  epicRef = null,
-  projectRoot,
-  readAtRef = defaultReadAtRef,
-  readFromTree = defaultReadFromTree,
-  logger = Logger,
-  label = 'baseline-store',
-} = {}) {
-  if (epicRef) {
-    try {
-      const parsed = readAtRef(epicRef, baselinePath);
-      if (parsed !== null && parsed !== undefined) return parsed;
-    } catch (err) {
-      logger.warn(
-        `[${label}] ⚠ failed to read baseline at ref "${epicRef}": ${err?.message ?? err}. Falling back to working-tree read.`,
-      );
-    }
-  }
-  return readFromTree({ baselinePath, projectRoot });
-}
-
-export function writeBaseline({
-  baselinePath,
-  data,
-  projectRoot,
-  indent = 2,
-} = {}) {
-  const abs = absPath(baselinePath, projectRoot);
-  try {
-    writeFileAtomic(abs, `${JSON.stringify(data, null, indent)}\n`);
-  } catch (err) {
-    throw new BaselineWriteError(
-      `[baseline-store] failed to write baseline at ${baselinePath}: ${err?.message ?? err}`,
-      { path: abs, cause: err },
-    );
   }
 }

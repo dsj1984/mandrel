@@ -72,8 +72,6 @@ module.exports = {
     '.agents/scripts/notify.js',
     // Structured-comment CLI shell over the ticketing provider.
     'scripts/post-structured-comment.js',
-    // Long-lived dev watcher (one-shot, interactive).
-    '.agents/scripts/quality-watch.js',
     // Test-tier driver: spawns `node --test`; the tier logic it delegates
     // to lives in `lib/test-tiers.js` and is unit-tested there.
     '.agents/scripts/run-tests.js',

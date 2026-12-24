@@ -62,9 +62,9 @@ function buildChangedFileScope(baseRef) {
 /**
  * Pin the `check-baselines` compare base to `origin/<baseBranch>` via
  * `BASELINE_REF`, so drift outside the Story's diff is not a phantom
- * regression; matches the attribution and auto-refresh bases. A skipped
- * base sync passes the merge-base as `baselineRef`: the branch lacks main's
- * later baseline moves. `null` keeps the gate's default ref.
+ * regression; matches the attribution base. A skipped base sync passes the
+ * merge-base as `baselineRef`: the branch lacks main's later baseline moves.
+ * `null` keeps the gate's default ref.
  *
  * @returns {{ BASELINE_REF: string } | null}
  */

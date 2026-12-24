@@ -104,45 +104,37 @@ export function describeStampFreshness({
 }
 
 /**
- * The freshness `probe` for one capture mode, its first verdict and the stamp
- * detail. `requireScope` is omitted for full scope, so the probe takes any
- * stamp scope that covers the whole suite.
+ * The full-scope freshness `probe`, its first verdict and the stamp detail.
  *
- * @param {{ isCoverageFreshImpl: Function, crap: { coveragePath: string, targetDirs: string[] }, cwd: string, requireScope?: string }} opts
+ * @param {{ isCoverageFreshImpl: Function, crap: { coveragePath: string, targetDirs: string[] }, cwd: string }} opts
  */
-export function probeCaptureFreshness({
-  isCoverageFreshImpl,
-  crap,
-  cwd,
-  requireScope,
-}) {
+export function probeCaptureFreshness({ isCoverageFreshImpl, crap, cwd }) {
   const probe = () =>
     isCoverageFreshImpl({
       coveragePath: crap.coveragePath,
       targetDirs: crap.targetDirs,
       cwd,
-      ...(requireScope ? { requireScope } : {}),
     });
   const freshness = probe();
   const detail = describeStampFreshness({
     cwd,
     coveragePath: crap.coveragePath,
-    requiredScope: requireScope ?? 'full',
+    requiredScope: 'full',
     verdict: freshness.reason,
   });
   return { probe, freshness, detail };
 }
 
 /**
- * @param {{ verdict: ReturnType<typeof probeCaptureFreshness>, crap: { coveragePath: string }, cwd: string, logger: { info: Function }, note?: string }} opts
+ * @param {{ verdict: ReturnType<typeof probeCaptureFreshness>, crap: { coveragePath: string }, cwd: string, logger: { info: Function } }} opts
  * @returns {boolean} true when a stamp already vouches for the tree (logged).
  */
-export function skipWhenFresh({ verdict, crap, cwd, logger, note = '' }) {
+export function skipWhenFresh({ verdict, crap, cwd, logger }) {
   const { freshness, detail } = verdict;
   if (!freshness.fresh) return false;
   const at = path.resolve(cwd, crap.coveragePath);
   logger.info(
-    `[coverage-capture] Coverage at ${at} is ${freshness.reason}${note} — skipping capture. ${detail}`,
+    `[coverage-capture] Coverage at ${at} is ${freshness.reason} — skipping capture. ${detail}`,
   );
   return true;
 }

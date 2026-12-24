@@ -45,7 +45,6 @@ const MIGRATION_ALLOWLIST = Object.freeze(
   new Set([
     '.agents/scripts/lib/coverage-baseline.js',
     '.agents/scripts/lib/baseline-snapshot.js',
-    '.agents/scripts/lib/gates/baseline-store.js',
 
     '.agents/scripts/lib/orchestration/story-close/auto-refresh-runner.js',
 
