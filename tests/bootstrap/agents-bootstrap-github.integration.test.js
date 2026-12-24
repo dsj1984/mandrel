@@ -42,7 +42,6 @@ const GITHUB_BLOCK = {
 };
 const PROJECT_BLOCK = { baseBranch: 'main' };
 const ORCHESTRATION = {
-  provider: 'github',
   github: { owner: 'acme', repo: 'widgets' },
 };
 

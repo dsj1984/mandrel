@@ -2,8 +2,7 @@
  * Shared test helpers for the GitHubProvider facade contract tests.
  *
  * They drive `GitHubProvider` end-to-end through a faked gh-exec
- * facade (`makeGh`) and a faked global `fetch` (`createRouteMock`) — no live
- * network calls.
+ * facade (`makeGh`) — no live network calls.
  */
 
 import path from 'node:path';
@@ -16,11 +15,6 @@ export const { GitHubProvider } = await import(
   pathToFileURL(path.join(ROOT, '.agents', 'scripts', 'providers', 'github.js'))
     .href
 );
-export const { ITicketingProvider } = await import(
-  pathToFileURL(
-    path.join(ROOT, '.agents', 'scripts', 'lib', 'ITicketingProvider.js'),
-  ).href
-);
 const { createGh } = await import(
   pathToFileURL(path.join(ROOT, '.agents', 'scripts', 'lib', 'gh-exec.js')).href
 );
@@ -31,7 +25,7 @@ const { createGh } = await import(
 // The fake routes on the
 // argv shape `['api', '-X', <METHOD>, <ENDPOINT>, ...]` produced by
 // `gh.api({ method, endpoint, body })`. Routes are keyed `"<METHOD> <ENDPOINT>
-// fragment>"` matching the same `createRouteMock` ergonomic. Pagination
+// fragment>"`. Pagination
 // appends `page=N&per_page=100`
 // directly to the endpoint, so the route's `endpoint fragment` field is enough
 // to match every page of a single list call.
@@ -112,48 +106,6 @@ export function makeGh(routes) {
 
 export { createGh };
 
-export function createRouteMock(routes) {
-  const calls = [];
-
-  const mockFn = async (url, opts = {}) => {
-    calls.push({ url, opts });
-    const method = (opts.method || 'GET').toUpperCase();
-    const bodyStr = opts.body || '';
-
-    let matchedResponse = null;
-    for (const [routePattern, response] of Object.entries(routes)) {
-      const parts = routePattern.split(' ');
-      const routeMethod = parts.length > 1 ? parts[0] : 'GET';
-      const routePath = parts.length > 1 ? parts[1] : parts[0];
-      const routeBodyMatcher =
-        parts.length > 2 ? parts.slice(2).join(' ') : null;
-
-      const methodMatches = method === routeMethod.toUpperCase();
-      const pathMatches = url.includes(routePath);
-      const bodyMatches =
-        !routeBodyMatcher || bodyStr.includes(routeBodyMatcher);
-
-      if (methodMatches && pathMatches && bodyMatches) {
-        matchedResponse = response;
-        break;
-      }
-    }
-
-    const finalResponse = matchedResponse ?? { status: 200, json: {} };
-
-    return {
-      ok: finalResponse.status >= 200 && finalResponse.status < 300,
-      status: finalResponse.status,
-      headers: { get: () => null },
-      json: async () => finalResponse.json,
-      text: async () => JSON.stringify(finalResponse.json ?? ''),
-    };
-  };
-
-  mockFn.calls = calls;
-  return mockFn;
-}
-
 export function createTestProvider(opts = {}) {
   return new GitHubProvider(
     {
@@ -162,6 +114,6 @@ export function createTestProvider(opts = {}) {
       projectNumber: opts.projectNumber ?? null,
       operatorHandle: '@tester',
     },
-    { token: 'test-token-123', gh: opts.gh },
+    { gh: opts.gh },
   );
 }

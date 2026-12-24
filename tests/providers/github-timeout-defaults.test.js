@@ -33,14 +33,13 @@ function baseConfig(extra = {}) {
 
 describe('GitHubProvider — gh timeout ceiling (Stories #2860, #5382)', () => {
   it('applies the 60_000 ms ceiling', () => {
-    const provider = new GitHubProvider(baseConfig(), { token: 'ghp_test' });
+    const provider = new GitHubProvider(baseConfig());
     assert.equal(provider._gh.defaults.timeoutMs, 60_000);
   });
 
   it('ignores a leftover config.defaultTimeoutMs — the ceiling is fixed', () => {
     const provider = new GitHubProvider(
       baseConfig({ defaultTimeoutMs: 5_000 }),
-      { token: 'ghp_test' },
     );
     assert.equal(provider._gh.defaults.timeoutMs, 60_000);
   });
@@ -49,7 +48,7 @@ describe('GitHubProvider — gh timeout ceiling (Stories #2860, #5382)', () => {
     const injected = { api: async () => ({ stdout: '{}' }) };
     const provider = new GitHubProvider(
       baseConfig({ defaultTimeoutMs: 5_000 }),
-      { token: 'ghp_test', gh: injected },
+      { gh: injected },
     );
     assert.strictEqual(provider._gh, injected);
   });

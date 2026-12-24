@@ -18,7 +18,6 @@ import { runBootstrap } from '../../.agents/scripts/agents-bootstrap-github.js';
 import { TARGET_MERGE_METHODS } from '../../.agents/scripts/lib/bootstrap/merge-methods.js';
 
 const ORCHESTRATION = {
-  provider: 'github',
   github: { owner: 'acme', repo: 'widgets' },
 };
 

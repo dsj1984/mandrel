@@ -5,7 +5,7 @@ import {
   isTransportFailure,
   TRANSPORT_REMEDY,
 } from '../../lib/gh-transport.js';
-import { failureDetail, resolveTokenSource } from './gh-token-diagnostics.js';
+import { failureDetail, hasExportedToken } from './gh-token-diagnostics.js';
 
 class GitHubIdentityError extends Error {
   constructor(message, code) {
@@ -124,7 +124,7 @@ function cachedLogin(gh, env) {
 function createIdentityGate({ gh, expectedHandle, env = process.env }) {
   const expected = normalizeHandle(expectedHandle);
   return async function ensureIdentity() {
-    if (!expected || resolveTokenSource(env) !== 'gh-cli') return;
+    if (!expected || hasExportedToken(env)) return;
     const configDir = configDirInEffect(env);
     let login;
     try {
@@ -143,14 +143,9 @@ function createIdentityGate({ gh, expectedHandle, env = process.env }) {
   };
 }
 
-/** Provider `_gh`/`_ensureIdentity`; an injected `opts.gh` opts in via `verifyIdentity`, an explicit token never gates. */
+/** The provider's `_gh`: writes gated on the preflight. An injected `opts.gh` opts in via `verifyIdentity`. */
 export function gateProviderGh(gh, operatorHandle, opts) {
-  const verify = (opts.verifyIdentity ?? !opts.gh) && !opts.token;
-  if (!verify) return { _gh: gh, _ensureIdentity: async () => {} };
+  if (!(opts.verifyIdentity ?? !opts.gh)) return gh;
   const ensure = createIdentityGate({ gh, expectedHandle: operatorHandle });
-  return { _gh: guardMutations(gh, ensure), _ensureIdentity: ensure };
-}
-
-export async function ensureIdentityForQuery(ctx, query) {
-  if (isGraphqlMutation(query)) await ctx.ensureIdentity?.();
+  return guardMutations(gh, ensure);
 }

@@ -115,7 +115,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/test-runner-contract.js',
   '.agents/scripts/lib/worktree/git-hooks.js',
   '.agents/scripts/lib/worktree/lifecycle/force-drain.js',
-  '.agents/scripts/providers/github/auth.js',
   'lib/cli/doctor-checks/spawn.js',
   'lib/cli/init.js',
   'lib/cli/update.js',
@@ -209,10 +208,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/lib/worktree/lifecycle/force-drain.js': {
     reason: `${SEAM_REASON} (process-table listing, taskkill)`,
     sites: { 'spawnSync (seam)': 3 },
-  },
-  '.agents/scripts/providers/github/auth.js': {
-    reason: `${SEAM_REASON} (gh auth token)`,
-    sites: { 'execFileSync (seam)': 2 },
   },
   'lib/cli/doctor-checks/spawn.js': {
     reason: "doctor's version / presence probes; small captures",

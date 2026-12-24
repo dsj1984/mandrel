@@ -54,7 +54,7 @@ top-level keys are validation errors.
 | Top-level key | Required | Purpose                                                                            |
 | ------------- | -------- | ---------------------------------------------------------------------------------- |
 | `project`     | **Yes**  | Project-local paths, base branch, validation commands, and context-hydration files. |
-| `github`      | No       | Ticketing provider config: owner/repo, branch protection, merge methods, notifications. |
+| `github`      | No       | GitHub config: owner/repo, branch protection, merge methods, notifications. |
 | `planning`    | No       | `/mandrel-plan` tuning: conflict advisories, complexity routing, navigability gate. (Story sizing ceilings and the planner-context cap are code-absolute — not agentrc.) |
 | `delivery`    | No       | `/mandrel-deliver` tuning: quality gates, worktree isolation, runners, CI watch, code-review providers. |
 | `qa`          | No       | Agent-driven QA harness contract: feature root, fixtures, environments, personas. |
@@ -1270,7 +1270,7 @@ Claude Code web environment-variables UI for web sessions.
 
 | Variable                   | Required? | Purpose                                                                                                                                                  |
 | -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GITHUB_TOKEN`             | Yes\*     | GitHub API auth for all ticketing operations. `GH_TOKEN` is accepted as a synonym. `gh auth token` is a fallback for local sessions.                      |
+| `GITHUB_TOKEN`             | Yes\*     | Token `gh` sends with every GitHub request. `GH_TOKEN` is accepted too and wins when both are set. With neither set, `gh` uses its own login (`gh auth login`). |
 | `GH_OPERATOR_HANDLE`       | No        | Overrides `github.operatorHandle` (the lease owner and @mention handle). Set it where there is no `.agentrc.local.json`, such as a Claude Code cloud environment. See [Claude Code cloud environments](#claude-code-cloud-environments). |
 | `NOTIFICATION_WEBHOOK_URL` | No        | POST target for in-band Notifier events (Make.com / Slack / Discord). Unset disables the webhook channel; the GitHub comment channel still fires. |
 | `WEBHOOK_SECRET`           | No        | Shared secret used to sign outbound webhook payloads as `X-Signature-256: sha256=<hmac>`. Unset ships unsigned payloads.                                 |

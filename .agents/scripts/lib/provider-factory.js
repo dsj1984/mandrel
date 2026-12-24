@@ -1,52 +1,21 @@
 import { GitHubProvider } from '../providers/github.js';
 
-/** @type {Record<string, typeof import('../lib/ITicketingProvider.js').ITicketingProvider>} */
-const PROVIDERS = {
-  github: GitHubProvider,
-};
-
 /**
- * @param {{ token?: string }} [opts] - Override options (e.g., test token).
- * @returns {import('../lib/ITicketingProvider.js').ITicketingProvider}
+ * @param {{ gh?: object, verifyIdentity?: boolean }} [opts] test seams.
+ * @returns {GitHubProvider}
  */
 export function createProvider(config, opts = {}) {
   if (!config) {
     throw new Error(
-      '[ProviderFactory] config is not configured. ' +
-        'Pass the resolved config from resolveConfig() with a populated "github" block.',
+      '[ProviderFactory] config is missing. ' +
+        'Pass the resolved config from resolveConfig().',
     );
   }
-
-  const providerName = resolveProviderName(config);
-  if (!providerName) {
+  if (!config.github) {
     throw new Error(
-      '[ProviderFactory] provider is required. ' +
-        'Populate the canonical "github" block in .agentrc.json.',
+      '[ProviderFactory] config has no "github" block. ' +
+        'Add one with "owner" and "repo" to .agentrc.json.',
     );
   }
-
-  const ProviderClass = PROVIDERS[providerName];
-  if (!ProviderClass) {
-    const supported = Object.keys(PROVIDERS).join(', ');
-    throw new Error(
-      `[ProviderFactory] Unsupported provider "${providerName}". ` +
-        `Supported: ${supported}.`,
-    );
-  }
-
-  const providerConfig = config[providerName];
-  if (!providerConfig) {
-    throw new Error(
-      `[ProviderFactory] ${providerName} config block is required ` +
-        `when provider is "${providerName}".`,
-    );
-  }
-
-  return new ProviderClass(providerConfig, opts);
-}
-
-function resolveProviderName(config) {
-  if (typeof config.provider === 'string') return config.provider;
-  if (config.github) return 'github';
-  return null;
+  return new GitHubProvider(config.github, opts);
 }
