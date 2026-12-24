@@ -4,26 +4,8 @@
  * signal wrote no line.
  */
 
-import fs from 'node:fs/promises';
-
 import { ghUsageLedgerPath, tallyCalls } from './gh-usage.js';
-
-function parseLine(line) {
-  try {
-    const record = JSON.parse(line);
-    return Array.isArray(record?.calls) ? [record] : [];
-  } catch {
-    return [];
-  }
-}
-
-async function readLedgerFile(file) {
-  try {
-    return (await fs.readFile(file, 'utf8')).split('\n').flatMap(parseLine);
-  } catch {
-    return [];
-  }
-}
+import { readLedger } from './ledger-read.js';
 
 /**
  * Every record in the ledger and its rotated generation.
@@ -32,12 +14,8 @@ async function readLedgerFile(file) {
  *   commands started on or after that ISO date.
  */
 export async function readGhUsage({ config, since = null } = {}) {
-  const file = ghUsageLedgerPath(config);
-  const records = [
-    ...(await readLedgerFile(`${file}.1`)),
-    ...(await readLedgerFile(file)),
-  ];
-  return since ? records.filter((r) => String(r.ts) >= since) : records;
+  const records = await readLedger(ghUsageLedgerPath(config), since);
+  return records.filter((r) => Array.isArray(r.calls));
 }
 
 const byLargest = (a, b) =>

@@ -66,8 +66,8 @@ function setup(records, { rotated = [], raw = '' } = {}) {
   return {
     tempRoot,
     deps: {
-      resolveConfigImpl: () => ({ project: { paths: { tempRoot } } }),
-      stdout: { write: (s) => (out += s) },
+      config: { project: { paths: { tempRoot } } },
+      write: (s) => (out += s),
     },
     out: () => out,
   };

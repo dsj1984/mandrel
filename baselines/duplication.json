@@ -39,12 +39,6 @@
       "percentage": 4.92
     },
     {
-      "path": ".agents/scripts/gh-usage-report.js",
-      "duplicatedLines": 15,
-      "totalLines": 121,
-      "percentage": 12.4
-    },
-    {
       "path": ".agents/scripts/lib/audit-exceptions/adapters/inline-suppressions.js",
       "duplicatedLines": 9,
       "totalLines": 116,
@@ -139,18 +133,6 @@
       "duplicatedLines": 10,
       "totalLines": 172,
       "percentage": 5.81
-    },
-    {
-      "path": ".agents/scripts/lib/observability/gh-usage-summary.js",
-      "duplicatedLines": 7,
-      "totalLines": 91,
-      "percentage": 7.69
-    },
-    {
-      "path": ".agents/scripts/lib/observability/review-dispositions.js",
-      "duplicatedLines": 7,
-      "totalLines": 212,
-      "percentage": 3.3
     },
     {
       "path": ".agents/scripts/lib/onboard/init-tail.js",
@@ -286,9 +268,9 @@
     },
     {
       "path": ".agents/scripts/review-dispositions-report.js",
-      "duplicatedLines": 15,
-      "totalLines": 125,
-      "percentage": 12
+      "duplicatedLines": 8,
+      "totalLines": 129,
+      "percentage": 6.2
     },
     {
       "path": ".agents/scripts/story-outcomes-report.js",

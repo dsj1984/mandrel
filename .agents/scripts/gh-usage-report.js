@@ -30,7 +30,7 @@ const USAGE = {
   ],
 };
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const FLAGS = { json: { type: 'boolean' }, since: { type: 'string' } };
 
 const GROUPS = [
   ['command', 'byCommand'],
@@ -70,46 +70,32 @@ function render(summary) {
 }
 
 /**
- * @param {string[]} [argv]
- * @param {{
- *   resolveConfigImpl?: typeof resolveConfig,
- *   stdout?: { write: (s: string) => void },
- *   cwd?: string,
- * }} [deps]
+ * @param {string[]} argv
+ * @param {{ config: object, write: (text: string) => void }} deps
  * @returns {Promise<object>} the summary.
  */
-export async function runGhUsageReport(
-  argv = process.argv.slice(2),
-  deps = {},
-) {
-  const {
-    resolveConfigImpl = resolveConfig,
-    stdout = process.stdout,
-    cwd = process.cwd(),
-  } = deps;
-  const { values } = parseArgs({
+export async function runGhUsageReport(argv, { config, write }) {
+  const { json, since = null } = parseArgs({
     args: argv,
-    options: { since: { type: 'string' }, json: { type: 'boolean' } },
-  });
-  if (values.since !== undefined && !DATE.test(values.since)) {
-    throw new Error(
-      `gh-usage-report: --since must be YYYY-MM-DD (got "${values.since}").`,
-    );
+    options: FLAGS,
+  }).values;
+  if (since !== null && !/^\d{4}-\d{2}-\d{2}$/.test(since)) {
+    throw new Error(`--since must be YYYY-MM-DD (got "${since}").`);
   }
-  const config = resolveConfigImpl({ cwd });
-  const summary = summarizeGhUsage(
-    await readGhUsage({ config, since: values.since ?? null }),
-  );
+  const summary = summarizeGhUsage(await readGhUsage({ config, since }));
   const text =
     summary.commands === 0
       ? '[gh-usage-report] no GitHub requests recorded.\n'
       : render(summary);
-  stdout.write(values.json ? `${JSON.stringify(summary, null, 2)}\n` : text);
+  write(json ? `${JSON.stringify(summary, null, 2)}\n` : text);
   return summary;
 }
 
 async function main() {
-  await runGhUsageReport();
+  await runGhUsageReport(process.argv.slice(2), {
+    config: resolveConfig(),
+    write: (text) => process.stdout.write(text),
+  });
   return 0;
 }
 
