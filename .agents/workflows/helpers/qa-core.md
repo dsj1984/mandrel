@@ -95,6 +95,9 @@ chat.
   **`environment`**, **`method`** (`drive` or `static`), **`notes`** (repro,
   analysis, options), **`relates`** (ids of related items).
 
+A recorded item is not edited. To correct one, or to split or merge items, `add`
+the corrected item and dismiss the old one with `triage --decide`.
+
 **A captured console log** goes in whole, as a JSON array of
 `{ "level", "text" }`. Each error the contract's `consoleAllowlist` does not
 match becomes one item, `product-bug` and `medium` unless `--class` or
