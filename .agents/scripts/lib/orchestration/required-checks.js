@@ -254,7 +254,9 @@ function requiredStatusOf(current, requiredNames) {
  * required checks told from the advisory ones.
  *
  * @param {{ view: object, prNumber: number|string, gh: object,
- *   timeoutMs?: number, readFn?: Function, discountFn?: Function }} args
+ *   timeoutMs?: number, everyRed?: boolean, readFn?: Function,
+ *   discountFn?: Function }} args `everyRed`: attribute a red even when the
+ *   wait could not act on it, as on an armed pull request.
  * @returns {Promise<{ checksStatus: string, requiredStatus?: string,
  *   requiredSetComplete: boolean, requiredRunEvidence: object|null,
  *   redHeadRuns: object[] }>} `requiredStatus` is absent without a required
@@ -265,6 +267,7 @@ export async function readCheckGate({
   prNumber,
   gh,
   timeoutMs,
+  everyRed = false,
   readFn = readRequiredCheckNames,
   discountFn = createCancelledRunDiscount({ api: gh.api, timeoutMs }),
 }) {
@@ -273,7 +276,10 @@ export async function readCheckGate({
     : [];
   const checksStatus = deriveChecksStatus(reported);
   const transport = await prTransportOf(gh);
-  if (!needsRequiredNames({ view: view ?? {}, checksStatus, transport })) {
+  const needed =
+    (everyRed && checksStatus === 'failure') ||
+    needsRequiredNames({ view: view ?? {}, checksStatus, transport });
+  if (!needed) {
     return everyCheckGate(reported);
   }
   const names = await readFn({

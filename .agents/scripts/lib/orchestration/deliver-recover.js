@@ -134,7 +134,12 @@ async function probePrChecks({ row, gh }) {
   if (row?.state !== 'OPEN') {
     return { checksStatus: deriveChecksStatus(row?.statusCheckRollup) };
   }
-  const gate = await readCheckGate({ view: row, prNumber: row.number, gh });
+  const gate = await readCheckGate({
+    view: row,
+    prNumber: row.number,
+    gh,
+    everyRed: true,
+  });
   return {
     checksStatus: gate.checksStatus,
     requiredStatus: gate.requiredStatus,
