@@ -6,9 +6,16 @@
 import { GATES_SCHEMA } from '../config/gates/index.js';
 import { rollupOfRows } from './rollup.js';
 
-/** Derived from the schema so a new gate kind arrives automatically. */
+/**
+ * The gates with a committed baseline to read, derived from the schema so a
+ * new one arrives automatically. Duplication scans instead, which this
+ * read-only audit may not do.
+ */
 export const GATE_KINDS = Object.freeze(
-  Object.keys(GATES_SCHEMA.properties).sort(),
+  Object.entries(GATES_SCHEMA.properties)
+    .filter(([, gate]) => gate.properties.baselinePath)
+    .map(([kind]) => kind)
+    .sort(),
 );
 
 /** Enforced only by the CI baselines job, never by `check-baselines.js`. */
@@ -110,7 +117,6 @@ const TREND_UNITS = Object.freeze({
   'bundle-size': ['rawKb', TOTAL],
   coverage: ['filesTracked', TALLY],
   crap: ['filesTracked', TALLY],
-  duplication: ['filesTracked', TALLY],
   mutation: ['filesTracked', TALLY],
   'arch-cycles': ['cycleMemberships', TOTAL],
   'context-budget': ['bytes', TOTAL],
@@ -141,12 +147,6 @@ export const KIND_SPECS = Object.freeze({
     worse: 'higher',
     idKind: 'path',
     rows: envelopeRows('path', 'crap'),
-  },
-  duplication: {
-    metric: 'percentage',
-    worse: 'higher',
-    idKind: 'path',
-    rows: envelopeRows('path', 'percentage'),
   },
   mutation: {
     metric: 'score',

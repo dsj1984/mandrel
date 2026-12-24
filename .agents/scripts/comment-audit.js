@@ -119,7 +119,7 @@ runAsCli(import.meta.url, main, {
       ],
       [
         'report',
-        'Write summary.json, excuses.json, adr-candidates.json, areas.json and, once every Excuse is grouped, audit-code-comments-results.md.',
+        'Write summary.json, excuses.json, adr-candidates.json, areas.json and, once every Excuse is grouped, audit-code-comments-results.json and its markdown view.',
       ],
       ['--run-id <id>', 'Run name under <tempRoot>/comment-audit/.'],
       ['--run-dir <path>', 'Run directory (overrides --run-id).'],

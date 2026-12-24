@@ -15,13 +15,8 @@ evidence can sit anywhere in the tree, so the lens is cumulative.
 
 The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-agent-text-results.md`. Dimension values:
-`Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Obsolete Scaffold | Verbose`.
-Extra finding fields: **Verdict:** (`Delete | Convert | Trim | Relocate`),
-**Conversion:** (the concrete check and where it lives, the surviving pointer,
-or the new home; `none` for a plain delete) and **Bytes:** (`-N B`, suffixed
-`always-loaded` when it comes off every session). The report adds one mandatory
-section, **Text Inventory** (see Report additions).
+`{{auditResultsDir}}/audit-agent-text-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 > **Evidence before verdict.** Every class but `Judgment` rests on mechanical
 > evidence quoted in the finding. A claim whose evidence
@@ -102,7 +97,7 @@ opened.
 
 A claim is one normative or descriptive statement — a MUST, a convention, a
 how-it-works sentence. Each lands in exactly one class, with its evidence
-quoted in Current State:
+quoted in `currentState`:
 
 - **Restates Code:** the fact is readable from code, types, a schema or
   config. Evidence: the path and symbol that already says it. Verdict
@@ -174,38 +169,24 @@ one finding per sentence.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the Text
-Inventory ahead of any finding, the three finding fields, and a summed
-`Bytes:` line closing the Executive Summary, totalled over the kept findings:
+`dimension`: `Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Obsolete Scaffold | Verbose`
 
-```markdown
-# Agent Text Audit Report
+End `summary` with `Bytes: -N B always-loaded, -M B on-demand possible.`,
+totalled over the kept findings.
 
-## Executive Summary
+`extra`:
 
-[Headline read.]
+- **Verdict:** `Delete`, `Convert`, `Trim` or `Relocate`.
+- **Conversion:** the concrete check and where it lives, the surviving pointer,
+  or the new home; `none` for a plain delete.
+- **Bytes:** `-N B`, suffixed `always-loaded` when it comes off every session.
 
-Self-cross-check: kept <k> / dropped <d>.
-Severity tally: Critical <n> / High <n> / Medium <n> / Low <n>
-Bytes: -N B always-loaded, -M B on-demand possible.
+`sections`:
 
-## Text Inventory
+### Text Inventory
 
 Open-count window: [N sessions over D days | n/a].
 
 | File | Bytes | Tier | Owner | Inbound links | Opens | Claims per class |
 | --- | --- | --- | --- | --- | --- | --- |
 | `path` | [n] | [always \| on-demand \| invoked \| orphan] | [project \| vendored] | [n] | [n \| n/a] | [class n, …] |
-
-## Detailed Findings
-
-### `path/to/text-file.md` — [Short title of the issue]
-
-- **Dimension:** [Restates Code | Already Enforced | Enforceable | Duplicate | Unreachable | Obsolete Scaffold | Verbose]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- **Verdict:** [Delete | Convert | Trim | Relocate]
-- **Conversion:** [the check and its path, the surviving pointer, the new home, or none]
-- **Bytes:** [-N B, suffixed always-loaded when it comes off every session]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-```

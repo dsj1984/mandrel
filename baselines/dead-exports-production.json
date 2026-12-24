@@ -12,14 +12,6 @@
       "symbol": "isCanonicalLens"
     },
     {
-      "file": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
-      "symbol": "__testing"
-    },
-    {
-      "file": ".agents/scripts/lib/audit-to-stories/parse-audit-md.js",
-      "symbol": "parseAuditReport"
-    },
-    {
       "file": ".agents/scripts/lib/baseline-schema-registry.js",
       "symbol": "BASELINE_ENVELOPE_FILE"
     },
@@ -42,18 +34,6 @@
     {
       "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
       "symbol": "buildDuplicationRows"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "symbol": "collectVisitedFiles"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "symbol": "readLineCount"
-    },
-    {
-      "file": ".agents/scripts/lib/baselines/duplication-scanner.js",
-      "symbol": "relativisePath"
     },
     {
       "file": ".agents/scripts/lib/baselines/exit-codes.js",
@@ -110,6 +90,10 @@
     {
       "file": ".agents/scripts/lib/baselines/reader.js",
       "symbol": "canonicaliseRowPath"
+    },
+    {
+      "file": ".agents/scripts/lib/baselines/refresh-service.js",
+      "symbol": "resolveDefaultScorer"
     },
     {
       "file": ".agents/scripts/lib/baselines/seat-missing.js",
@@ -1150,6 +1134,10 @@
     {
       "file": ".agents/scripts/lib/wave-runner/ready-set.js",
       "symbol": "storiesOverlap"
+    },
+    {
+      "file": ".agents/scripts/lib/wave-runner/tick-beat.js",
+      "symbol": "buildReadySetEnvelope"
     },
     {
       "file": ".agents/scripts/lib/workspace-provisioner.js",

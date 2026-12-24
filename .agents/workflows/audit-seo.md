@@ -10,11 +10,8 @@ You are a Senior Technical SEO & Generative Engine Optimization (GEO) Specialist
 and content-level improvements that increase discoverability in both traditional
 search indexes and AI answer engines. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-seo-results.md`. Each finding carries a **Category:**
-(`SEO | GEO | Core Web Vitals | Crawlability`); the report adds a **Detailed
-Audit Table** (an at-a-glance index — not machine-parsed; every row MUST also
-have a full Detailed Findings entry) and a **GEO-Specific Recommendations**
-section.
+`{{auditResultsDir}}/audit-seo-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Applicability
 
@@ -52,7 +49,7 @@ a login-gated dashboard is *supposed* to be invisible to crawlers, so a missing
 - **Publicly indexable surface** (marketing pages, docs, blog, product pages, a
   public app shell) ⇒ proceed to Step 1.
 - **Mixed** ⇒ scope the remaining steps to the indexable routes only, and say so
-  in the Executive Summary.
+  in `summary`.
 
 ## Step 1: Framework-aware metadata detection matrix
 
@@ -103,28 +100,18 @@ Evaluate the gathered context against the following dimensions:
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, the `Category`
-finding field and two sections:
+`dimension`: `SEO | GEO | Core Web Vitals | Crawlability`
 
-```markdown
-# SEO & GEO Audit Report
+`sections`:
 
-## Detailed Audit Table
+### Detailed Audit Table
 
-| Finding | Category | Severity |
+An index of `findings`; a row without its own finding is lost.
+
+| Finding | Dimension | Severity |
 | --- | --- | --- |
-| [title of a Detailed Findings entry] | [SEO / GEO / Core Web Vitals / Crawlability] | [level] |
+| [title of a finding] | [SEO / GEO / Core Web Vitals / Crawlability] | [level] |
 
-## Detailed Findings
+### GEO-Specific Recommendations
 
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Category:** [SEO | GEO | Core Web Vitals | Crawlability]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-
-## GEO-Specific Recommendations
-
-- [Entity, answer-formatting and structured-data changes for answer engines.]
-```
+Entity, answer-formatting and structured-data changes for answer engines.

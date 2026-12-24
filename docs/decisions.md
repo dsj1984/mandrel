@@ -33,7 +33,7 @@ the floor-vs-ratchet policy are tooling commitments rather than ADRs and live in
 
 <!-- ADR-INDEX:START -->
 
-**In force (75).** Each governs the surface named beside it; a
+**In force (76).** Each governs the surface named beside it; a
 `Rejected` row governs no surface and names its reopening trip-wire in the body.
 A `Status` of `Accepted in part` means some clause of the entry has been
 superseded — open it before citing it.
@@ -42,6 +42,7 @@ superseded — open it before citing it.
 | --- | --- | --- | --- |
 | [`20261224-friction-stays-local`](decisions/20261224-friction-stays-local.md) | Friction records stay on disk for a reader to open; nothing files, rolls up or ledgers them | `.agents/scripts/lib/observability/signals-writer.js` | Accepted |
 | [`20261224-coordination-channel-removed`](decisions/20261224-coordination-channel-removed.md) | Parallel Stories are kept apart by the dispatch guards, not by a channel of event comments | `.agents/scripts/lib/wave-runner/footprint.js` | Accepted |
+| [`20261224-duplication-scored-from-git`](decisions/20261224-duplication-scored-from-git.md) | The duplication gate scans the branch and its merge base, and commits no rows | `.agents/scripts/lib/baselines/duplication-two-sided.js` | Accepted |
 | [`20261224-maintainability-gate-retired`](decisions/20261224-maintainability-gate-retired.md) | The maintainability index gates nothing; cyclomatic, CRAP, duplication and coverage each measure one clear thing | `lib/migrations/steps/retire-maintainability-gate.js` | Accepted |
 | [`20261221-6410`](decisions/20261221-6410.md) | The handoff runs the Story's checks and a fresh reviewer judges its acceptance criteria | `.agents/scripts/lib/orchestration/review-providers/acceptance-check.js` | Accepted |
 | [`20261217-6394`](decisions/20261217-6394.md) | This repository's Claude Code settings deny GitHub's publishing tools, keep `--force-with-lease`, and start in auto mode | `.claude/settings.json` | Accepted |
@@ -85,7 +86,7 @@ superseded — open it before citing it.
 | [`20260828-5077c`](decisions/20260828-5077c.md) | Perf-signal telemetry is local-only — no ticket summaries | `.agents/scripts/lib/signals/write.js` | Accepted |
 | [`20260828-5077d`](decisions/20260828-5077d.md) | `.agents/README.md` is single-homed; no line ceiling | `.agents/README.md` | Accepted |
 | [`20260828-5077e`](decisions/20260828-5077e.md) | `.agentrc.json` has a closed five-block top level | `.agents/schemas/agentrc.schema.json` | Accepted |
-| [`20260828-5077f`](decisions/20260828-5077f.md) | Two ordering channels — declared edges + footprint guard | `.agents/scripts/stories-wave-tick.js` | Accepted |
+| [`20260828-5077f`](decisions/20260828-5077f.md) | Two ordering channels — declared edges + footprint guard | `.agents/scripts/lib/wave-runner/ready-set.js` | Accepted |
 | [`20260923-5410`](decisions/20260923-5410.md) | AGENTS.md is the entry doc; CLAUDE.md folded in; Claude Code ≥ 2.1.277 | `.agents/scripts/lib/bootstrap/agents-md-fold.js` | Accepted |
 | [`20260802-4938-schema-compilers`](decisions/20260802-4938-schema-compilers.md) | A schema is compiled by code, or declares in-file why not | `scripts/check-schema-references.js` | Accepted |
 | [`20260726-v2-story-collapse`](decisions/20260726-v2-story-collapse.md) | Story-only ticket model; one /plan, one /deliver, one engine | `.agents/workflows/mandrel-deliver.md` | Accepted in part |

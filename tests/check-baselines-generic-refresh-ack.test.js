@@ -677,7 +677,7 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
 // Direction comes from the kind's own `compare()`.
 //
 // The drift check asks "is head worse than what the refresh recorded?", and
-// "worse" is per-kind: coverage is better-when-higher, duplication is
+// "worse" is per-kind: coverage is better-when-higher, bundle-size is
 // better-when-LOWER. Re-deriving that in the acknowledgment path would let it
 // disagree with the classifier that produced the regressions in the first
 // place — and a gate whose two halves disagree fails open. Pinning the
@@ -685,22 +685,22 @@ describe('check-baselines — refresh acknowledgment is row-scoped (#5179)', () 
 // higher-is-better implementation fail this suite loudly.
 // ---------------------------------------------------------------------------
 
-const DUP_BASELINE_REL = 'baselines/duplication.json';
+const SIZE_BASELINE_REL = 'baselines/bundle-size.json';
 
-function dupRow(p, pct) {
-  return { path: p, percentage: pct, duplicatedLines: pct, totalLines: 100 };
+function sizeRow(bundle, kb) {
+  return { bundle, rawKb: kb, gzippedKb: kb };
 }
 
-function dupEnvelope(rows) {
+function sizeEnvelope(rows) {
   return {
-    $schema: 'duplication.schema.json',
-    kernelVersion: currentKernelVersion('duplication'),
+    $schema: 'bundle-size.schema.json',
+    kernelVersion: currentKernelVersion('bundle-size'),
     rows,
   };
 }
 
-function setupDupRepo() {
-  const dir = makeTempDir('check-baselines-dup-');
+function setupSizeRepo() {
+  const dir = makeTempDir('check-baselines-size-');
   mkdirSync(path.join(dir, 'baselines'), { recursive: true });
   writeJson(path.join(dir, '.agentrc.json'), {
     project: {
@@ -713,13 +713,12 @@ function setupDupRepo() {
     delivery: {
       quality: {
         gates: {
-          duplication: {
+          'bundle-size': {
             enabled: true,
-            baselinePath: DUP_BASELINE_REL,
+            baselinePath: SIZE_BASELINE_REL,
             // A regression only reaches EXIT_REGRESSION on a gate carrying an
             // explicit tolerance policy (`exitCodeForGate` in pipeline.js).
             tolerance: { kind: 'absolute', value: 1 },
-            floors: { '*': { percentage: 50 } },
           },
         },
       },
@@ -728,11 +727,11 @@ function setupDupRepo() {
   return dir;
 }
 
-function installDupGitStub({ baseRows, commits }) {
-  const baseJson = JSON.stringify(dupEnvelope(baseRows));
+function installSizeGitStub({ baseRows, commits }) {
+  const baseJson = JSON.stringify(sizeEnvelope(baseRows));
   const blobBySha = new Map();
   for (const c of commits) {
-    if (c.rows) blobBySha.set(c.sha, JSON.stringify(dupEnvelope(c.rows)));
+    if (c.rows) blobBySha.set(c.sha, JSON.stringify(sizeEnvelope(c.rows)));
   }
   __setSpawnRunner({
     spawn: (_cmd, args) => {
@@ -741,10 +740,10 @@ function installDupGitStub({ baseRows, commits }) {
       const verb = args?.[0];
       if (verb === 'show') {
         const spec = args?.[1] ?? '';
-        if (!spec.endsWith(`:${DUP_BASELINE_REL}`)) {
+        if (!spec.endsWith(`:${SIZE_BASELINE_REL}`)) {
           return { status: 128, stdout: '', stderr: 'no base' };
         }
-        const ref = spec.slice(0, spec.length - DUP_BASELINE_REL.length - 1);
+        const ref = spec.slice(0, spec.length - SIZE_BASELINE_REL.length - 1);
         if (blobBySha.has(ref)) {
           return { status: 0, stdout: blobBySha.get(ref), stderr: '' };
         }
@@ -775,45 +774,45 @@ describe('check-baselines — ack direction follows the kind, not a guess (#5179
     root = undefined;
   });
 
-  // For duplication, HIGHER is worse. Head 9 against a refresh that recorded 9
+  // For bundle-size, HIGHER is worse. Head 9 against a refresh that recorded 9
   // is unchanged, so the regression vs the base (5) is acknowledged.
   it('acknowledges a lower-is-better row that matches the refresh commit', async () => {
-    root = setupDupRepo();
+    root = setupSizeRepo();
     writeJson(
-      path.join(root, 'baselines', 'duplication.json'),
-      dupEnvelope([dupRow('src/a.js', 9)]),
+      path.join(root, 'baselines', 'bundle-size.json'),
+      sizeEnvelope([sizeRow('main', 9)]),
     );
-    installDupGitStub({
-      baseRows: [dupRow('src/a.js', 5)],
+    installSizeGitStub({
+      baseRows: [sizeRow('main', 5)],
       commits: [
-        { sha: 'r1', subject: REFRESH_SUBJECT, rows: [dupRow('src/a.js', 9)] },
+        { sha: 'r1', subject: REFRESH_SUBJECT, rows: [sizeRow('main', 9)] },
       ],
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     assert.equal(res.exitCode, 0);
-    const gate = res.report.gates.find((g) => g.kind === 'duplication');
+    const gate = res.report.gates.find((g) => g.kind === 'bundle-size');
     assert.equal(gate.acknowledged, true);
-    assert.deepEqual(gate.acknowledgedKeys, ['src/a.js']);
+    assert.deepEqual(gate.acknowledgedKeys, ['main']);
   });
 
   // Head 9 against a refresh that recorded 7 is WORSE for this kind. A path
   // that assumed higher-is-better would read 9 > 7 as an improvement and
   // acknowledge it; the kind's own compare() calls it drift.
   it('refuses a lower-is-better row that rose above the refresh commit', async () => {
-    root = setupDupRepo();
+    root = setupSizeRepo();
     writeJson(
-      path.join(root, 'baselines', 'duplication.json'),
-      dupEnvelope([dupRow('src/a.js', 9)]),
+      path.join(root, 'baselines', 'bundle-size.json'),
+      sizeEnvelope([sizeRow('main', 9)]),
     );
-    installDupGitStub({
-      baseRows: [dupRow('src/a.js', 5)],
+    installSizeGitStub({
+      baseRows: [sizeRow('main', 5)],
       commits: [
-        { sha: 'r1', subject: REFRESH_SUBJECT, rows: [dupRow('src/a.js', 7)] },
+        { sha: 'r1', subject: REFRESH_SUBJECT, rows: [sizeRow('main', 7)] },
       ],
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
-    assert.equal(res.exitCode, 4, 'rising duplication is drift, not a gain');
-    const gate = res.report.gates.find((g) => g.kind === 'duplication');
+    assert.equal(res.exitCode, 4, 'a growing bundle is drift, not a gain');
+    const gate = res.report.gates.find((g) => g.kind === 'bundle-size');
     assert.equal(gate.acknowledged, false);
     assert.deepEqual(gate.acknowledgedKeys, []);
   });
@@ -821,20 +820,20 @@ describe('check-baselines — ack direction follows the kind, not a guess (#5179
   // The mirror: head BELOW what the refresh recorded is better for this kind,
   // so the row is acknowledged rather than treated as drift.
   it('acknowledges a lower-is-better row that fell below the refresh commit', async () => {
-    root = setupDupRepo();
+    root = setupSizeRepo();
     writeJson(
-      path.join(root, 'baselines', 'duplication.json'),
-      dupEnvelope([dupRow('src/a.js', 6)]),
+      path.join(root, 'baselines', 'bundle-size.json'),
+      sizeEnvelope([sizeRow('main', 6)]),
     );
-    installDupGitStub({
-      baseRows: [dupRow('src/a.js', 5)],
+    installSizeGitStub({
+      baseRows: [sizeRow('main', 5)],
       commits: [
-        { sha: 'r1', subject: REFRESH_SUBJECT, rows: [dupRow('src/a.js', 7)] },
+        { sha: 'r1', subject: REFRESH_SUBJECT, rows: [sizeRow('main', 7)] },
       ],
     });
     const res = await runCheckBaselines({ argv: ['--no-friction'], cwd: root });
     assert.equal(res.exitCode, 0);
-    const gate = res.report.gates.find((g) => g.kind === 'duplication');
+    const gate = res.report.gates.find((g) => g.kind === 'bundle-size');
     assert.equal(gate.acknowledged, true);
   });
 });

@@ -47,7 +47,6 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const SHIPPED = [
   { kind: 'coverage', file: 'baselines/coverage.json' },
   { kind: 'crap', file: 'baselines/crap.json' },
-  { kind: 'duplication', file: 'baselines/duplication.json' },
 ];
 
 function loadShipped(file) {

@@ -1,6 +1,6 @@
 /**
  * story-handoff.js — the story-worker's whole post-implementation tail as one
- * deterministic sequence: Story body and app check → base merge → duplication re-score → blocking
+ * deterministic sequence: Story body and app check → base merge → blocking
  * preflight (a fast lane; lint and format deposited as close's credit,
  * quality-preview, baselined ratchets; then the held review starts, or beside
  * them once the fast lane is clean under `earlyReview`) → the Story's scoped `verify[]` entries → the one credited run, which a halted
@@ -43,16 +43,10 @@ import { handoffStatePath } from './handoff-state.js';
 import { requestedLanes } from './preflight-lanes.js';
 import { probeHeldReviewDiff } from './review-deposit.js';
 import { readReviewHistory } from './review-history.js';
-import {
-  applyDuplicationRescore,
-  runDuplicationCloseRescore,
-  scanDuplicationRescore,
-} from './story-close/duplication-close-rescore.js';
 import { appCheckStop } from './story-handoff/app-check.js';
 import { stepBaseMerge } from './story-handoff/base-merge.js';
 import { sameTreeSkip, settleSameTree } from './story-handoff/carry.js';
 import { stepCreditedRun } from './story-handoff/credited-run.js';
-import { stepDuplicationRescore } from './story-handoff/duplication-rescore.js';
 import { hostResourcesEnvelope } from './story-handoff/host-resources.js';
 import { stepPostCapture } from './story-handoff/post-capture.js';
 import { stepPreflight } from './story-handoff/preflight.js';
@@ -96,13 +90,12 @@ function beforeRun(step) {
  * it; the capture stamp's digests leave `baselines/` out, so the CRAP and
  * coverage seat after the capture keeps the stamp fresh.
  *
- * Under admitted preflight lanes the re-score runs beside preflight instead.
  * A review-first retry awaits the held review right after the base merge.
  *
- * @param {{ depositor: 'coverage-capture'|'test', overlapRescore?: boolean, reviewFirst?: boolean }} ctx
+ * @param {{ depositor: 'coverage-capture'|'test', reviewFirst?: boolean }} ctx
  * @returns {Array<(ctx: object) => Promise<StepResult>>}
  */
-function stepOrder({ depositor, overlapRescore, reviewFirst }) {
+function stepOrder({ depositor, reviewFirst }) {
   const middle =
     depositor === 'test'
       ? [beforeRun(stepSeat), beforeRun(stepCreditedRun)]
@@ -110,7 +103,6 @@ function stepOrder({ depositor, overlapRescore, reviewFirst }) {
   return [
     stepBaseMerge,
     ...reviewFirstStep(reviewFirst),
-    ...serialRescore(overlapRescore),
     stepSeatStatic,
     stepPreflight,
     beforeRun(stepVerify),
@@ -123,15 +115,6 @@ function stepOrder({ depositor, overlapRescore, reviewFirst }) {
 
 function reviewFirstStep(reviewFirst) {
   return reviewFirst ? [stepReviewFirst] : [];
-}
-
-function serialRescore(overlapRescore) {
-  return overlapRescore ? [] : [stepDuplicationRescore];
-}
-
-function resolveLanes(ctx) {
-  ctx.lanes = requestedLanes(ctx);
-  ctx.overlapRescore = Boolean(ctx.lanes) && !ctx.reportAll;
 }
 
 /** `--report-all`: the steps that spawn no suite and write nothing. */
@@ -170,7 +153,7 @@ const reviewTiming = ({ reviewMs, reviewEarly }) => ({
  * @returns {Promise<StepResult|null>} the result that stopped the run.
  */
 async function runSteps(ctx, steps, seams) {
-  resolveLanes(ctx);
+  ctx.lanes = requestedLanes(ctx);
   const order = ctx.reportAll ? REPORT_ALL_STEPS : stepOrder(ctx);
   ctx.order = order;
   let first = null;
@@ -268,28 +251,18 @@ function stageSeams(deps) {
     presentBaselines: deps.presentBaselines,
     getChangedFilesFn: deps.getChangedFilesFn,
   };
-  const rescore = {
-    runDuplicationRescore:
-      deps.runDuplicationRescore ?? runDuplicationCloseRescore,
-    scanDuplicationRescore:
-      deps.scanDuplicationRescore ?? scanDuplicationRescore,
-    applyDuplicationRescore:
-      deps.applyDuplicationRescore ?? applyDuplicationRescore,
-  };
   return {
     'base-merge': {
       syncFromBase: deps.syncFromBase ?? syncBranchFromBase,
       probeBaseSync: deps.probeBaseSync,
       retrySleep: deps.retrySleep ?? defaultSleep,
     },
-    'duplication-rescore': rescore,
     push: { retrySleep: deps.retrySleep ?? defaultSleep },
     'seat-static': {
       pruneStaleCrap: deps.pruneStaleCrap ?? pruneStaleCrapRows,
     },
     preflight: {
       ...gates,
-      ...rescore,
       admitSuite: deps.admitSuite ?? withSuiteAdmission,
       scanTestWeakening: deps.scanTestWeakening ?? scanTestWeakening,
     },
@@ -450,9 +423,6 @@ async function recordRun(ctx, envelope, io) {
  *   evidenceCwd?: string,
  *   scopeGate?: typeof applyChangedFileScope,
  *   presentBaselines?: string[],
- *   runDuplicationRescore?: typeof runDuplicationCloseRescore,
- *   scanDuplicationRescore?: typeof scanDuplicationRescore,
- *   applyDuplicationRescore?: typeof applyDuplicationRescore,
  *   emitFriction?: typeof emitRuntimeFriction,
  *   writeSignal?: typeof import('../signals/write.js').appendSignal,
  *   readSignals?: typeof import('../signals/write.js').forEachLine,

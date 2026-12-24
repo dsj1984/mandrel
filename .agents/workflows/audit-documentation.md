@@ -13,11 +13,8 @@ mode) catch broken links and generator drift — they cannot tell whether the
 prose still describes how the code actually behaves. That semantic
 verification is this lens's job. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-documentation-results.md`. Each finding carries a
-**Category:** (`Broken Instruction | Stale Description | Missing Coverage |
-Generator Drift | Link Integrity | History Bloat | Contradiction | Authority
-Drift | Redundancy | Verbosity`); the report adds a **Target Set Coverage**
-table.
+`{{auditResultsDir}}/audit-documentation-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Target set (config-driven union)
 
@@ -87,11 +84,11 @@ node .agents/scripts/resolve-doc-tiers.js --json
 Fold the results in as findings:
 
 - **Checker failures** (broken links, generator drift) become individual
-  findings with `Category: Link Integrity`, citing the checker output
+  findings with `dimension` `Link Integrity`, citing the checker output
   verbatim.
 - **Generator dirtiness** (any `--check` reporting stale output, including
   a stale `.claude/commands/` mirror) becomes **one single finding** with
-  `Category: Generator Drift` — never per-line findings — whose
+  `dimension` `Generator Drift` — never per-line findings — whose
   remediation is "rerun `npm run docs:gen` / `npx mandrel sync` and
   commit the regenerated output".
 
@@ -209,7 +206,7 @@ target-set doc into a read tier (`alwaysLoaded`, `mandatoryRead`,
 (Low→Medium, Medium→High): bloat, contradiction, or drift in a doc every task
 loads costs far more than the same defect in an on-demand reference. Apply the
 escalation **after** assigning the base severity from the Step 2 guidance, and
-name the doc's tier in the finding's Current State so the escalation is
+name the doc's tier in the finding's `currentState` so the escalation is
 auditable.
 
 ## Periodic full-scope sweep
@@ -226,7 +223,7 @@ recurring cadence so the drift is caught before it compounds:
   sweep-then-route recipe lives in
   [`audit-to-stories.md` § Scheduling a nightly sweep](audit-to-stories.md#scheduling-a-nightly-sweep).
 
-Route the resulting `audit-documentation-results.md` through
+Route the resulting `audit-documentation-results.json` through
 [`/audit-to-stories`](audit-to-stories.md), which groups the findings,
 deduplicates them against existing Issues by fingerprint, and opens
 remediation Stories (or chains into `/mandrel-plan --seed`) so the Context-Economy
@@ -263,25 +260,12 @@ anchored on the living doc: the remediation links to the ADR, never edits it.
 
 ## Report additions
 
-Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title, the `Category` finding field
-and a Target Set Coverage table:
+`dimension`: `Broken Instruction | Stale Description | Missing Coverage | Generator Drift | Link Integrity | History Bloat | Contradiction | Authority Drift | Redundancy | Verbosity`
 
-```markdown
-# Documentation Audit Report
+`sections`:
 
-## Detailed Findings
+### Target Set Coverage
 
-### `path/to/doc.md` — [Short title of the issue]
-
-- **Category:** [Broken Instruction | Stale Description | Missing Coverage | Generator Drift | Link Integrity | History Bloat | Contradiction | Authority Drift | Redundancy | Verbosity]
-- **Severity:** [Critical | High | Medium | Low | Info]
-- [Location, Current State, Recommendation & Rationale, Acceptance signal —
-  per the core skeleton]
-
-## Target Set Coverage
-
-| Doc    | Source                                                | Verdict                                    |
-| ------ | ----------------------------------------------------- | ------------------------------------------ |
+| Doc | Source | Verdict |
+| --- | --- | --- |
 | [path] | [docsContextFiles · docsFreshness · anchor · --paths] | [Current · Drifted · Excluded (generated)] |
-```

@@ -25,24 +25,13 @@ const BROKEN = [
   },
 ];
 
-const COVERAGE_ROWS = [
-  { path: 'src/a.js', lines: 80, branches: 80, functions: 80 },
-];
 const CRAP_ROWS = [{ path: 'src/a.js', method: 'fn', startLine: 1, crap: 5 }];
 
 /** The refresh options that reach each config read. */
 const CONFIG_READS = [
   {
     name: 'resolving the default scorer',
-    opts: { kind: 'duplication', scopeFiles: ['src/a.js'] },
-  },
-  {
-    name: 'deriving scope from a diff',
-    opts: {
-      kind: 'coverage',
-      scorer: () => COVERAGE_ROWS,
-      gitDiff: async () => ['src/a.js'],
-    },
+    opts: { kind: 'bundle-size', scopeFiles: ['src/a.js'] },
   },
   {
     name: 'defaulting the CRAP stamp extras',
@@ -79,21 +68,25 @@ for (const { name, body, error } of BROKEN) {
 
     it('throws from the exported default-scorer resolver', () => {
       assert.throws(
-        () => resolveDefaultScorer('duplication', { cwd }),
+        () => resolveDefaultScorer('bundle-size', { cwd }),
         (err) => error.test(err.message),
       );
     });
 
     it('builds the default scorer from a pre-resolved quality block without reading config', () => {
-      const scorer = resolveDefaultScorer('duplication', {
+      const scorer = resolveDefaultScorer('bundle-size', {
         cwd,
         quality: {},
       });
       assert.equal(typeof scorer, 'function');
     });
 
-    for (const scope of [{ fullScope: true }, { scopeFiles: ['src/a.js'] }]) {
-      it(`completes with an injected scorer and extras over ${JSON.stringify(scope)}: it reads no config`, async () => {
+    for (const scope of [
+      { fullScope: true },
+      { scopeFiles: ['src/a.js'] },
+      { gitDiff: async () => ['src/a.js'] },
+    ]) {
+      it(`completes with an injected scorer and extras over ${Object.keys(scope)}: it reads no config`, async () => {
         const result = await refreshBaseline({
           kind: 'crap',
           scorer: () => CRAP_ROWS,
@@ -120,7 +113,7 @@ describe('refreshBaseline with no .agentrc.json', () => {
 
   it('resolves a default scorer', () => {
     assert.equal(
-      typeof resolveDefaultScorer('duplication', { cwd }),
+      typeof resolveDefaultScorer('bundle-size', { cwd }),
       'function',
     );
   });

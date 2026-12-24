@@ -24,7 +24,7 @@ name: Dependency Advisory Audit
 # job closes.
 #
 # ── Shape ────────────────────────────────────────────────────────────────────
-# Deliberately modelled on `baseline-drift.yml`, the settled in-repo idiom for
+# Deliberately modelled on `ruleset-drift.yml`, the settled in-repo idiom for
 # a scheduled job nobody is watching: one reusable tracking issue keyed by
 # LABEL, closed automatically when the tree comes back clean, and the run
 # failing last so GitHub's scheduled-run failure mail is the notification while
@@ -32,7 +32,7 @@ name: Dependency Advisory Audit
 
 on:
   schedule:
-    # 04:11 UTC nightly — deliberately clear of baseline-drift.yml's 05:43 and
+    # 04:11 UTC nightly — deliberately clear of ruleset-drift.yml's 05:43 and
     # install-matrix.yml's 06:17 so the three nightly jobs do not contend for
     # the same runner slot.
     - cron: '11 4 * * *'

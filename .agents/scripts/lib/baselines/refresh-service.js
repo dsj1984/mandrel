@@ -30,8 +30,6 @@ import { isObject } from '../json-utils.js';
 import { isScorableSourceFile } from '../source-extensions.js';
 import { buildBundleSizeScorer } from './bundle-size-scorer.js';
 import { decodeEnvelope } from './codec.js';
-import { runDuplicationScan } from './duplication-scan-fork.js';
-import { resolveFormatExtensions } from './duplication-scanner.js';
 import { checkBaselineAhead, getKindModule } from './kernel.js';
 import { canonicalizeBaselinePath } from './path-canon.js';
 import {
@@ -41,37 +39,20 @@ import {
 
 const nodeRequire = createRequire(import.meta.url);
 
-const SUPPORTED_KINDS = Object.freeze([
-  'crap',
-  'coverage',
-  'duplication',
-  'bundle-size',
-]);
-
-/**
- * @param {{ additionalFormats?: string[] }} [opts]
- * @returns {(p: string) => boolean}
- */
-function duplicationFileFilter({ additionalFormats } = {}) {
-  const extra = resolveFormatExtensions(additionalFormats);
-  if (extra.size === 0) return isScorableSourceFile;
-  return (p) =>
-    isScorableSourceFile(p) || extra.has(path.extname(p).toLowerCase());
-}
+const SUPPORTED_KINDS = Object.freeze(['crap', 'coverage', 'bundle-size']);
 
 /**
  * Per-kind extension filter for diff-derived scope, over canonical POSIX paths.
  *
- * @type {Record<string, (opts: object) => (p: string) => boolean>}
+ * @type {Record<string, (p: string) => boolean>}
  */
 const KIND_FILE_FILTERS = Object.freeze({
   // The scanner walks exactly this set, so a scoped file it never scores
   // cannot trip the "produced no baseline rows" refusal.
-  crap: () => isScorableSourceFile,
-  coverage: () => isScorableSourceFile,
-  duplication: duplicationFileFilter,
+  crap: isScorableSourceFile,
+  coverage: isScorableSourceFile,
   // Bundle names are not paths: no changed file scopes a bundle row.
-  'bundle-size': () => () => false,
+  'bundle-size': () => false,
 });
 
 /**
@@ -182,7 +163,6 @@ function buildDefaultCoverageScorer({ cwd, config, quality } = {}) {
 const KIND_SCORER_BUILDERS = Object.freeze({
   crap: buildDefaultCrapScorer,
   coverage: buildDefaultCoverageScorer,
-  duplication: buildDefaultDuplicationScorer,
   'bundle-size': buildBundleSizeScorer,
 });
 
@@ -196,23 +176,20 @@ function readQuality(cwd) {
 
 /**
  * Default scorer for `kind`, configured from `quality` or else the config at
- * `cwd`. Exported so the drift detector re-scores through the same scorer
- * that writes the baseline; a parallel implementation would report its own
- * disagreement as drift.
+ * `cwd`.
  *
  * @param {string} kind
- * @param {{ cwd: string, quality?: object, detect?: (opts: object) => Promise<object[]> }} opts
+ * @param {{ cwd: string, quality?: object }} opts
  * @returns {((files: string[], opts: object) => Promise<object[]> | object[]) | undefined}
  * @throws when `quality` is absent and the config at `cwd` is invalid
  */
-export function resolveDefaultScorer(kind, { cwd, quality, detect } = {}) {
+export function resolveDefaultScorer(kind, { cwd, quality } = {}) {
   const builder = KIND_SCORER_BUILDERS[kind];
   if (typeof builder !== 'function') return undefined;
   const effectiveCwd = cwd ?? process.cwd();
   return builder({
     cwd: effectiveCwd,
     quality: quality ?? readQuality(effectiveCwd),
-    detect,
   });
 }
 
@@ -253,12 +230,10 @@ function requireScorer(kind, scorer, cwd, quality) {
  * Refresh the on-disk baseline for `kind`. `scopeFiles: null` without
  * `fullScope` derives scope from `git diff baseRef..headRef`; `fullScope`
  * requires `scopeFiles: null`. `requireRowsForScopeFiles` fails loud when a
- * scoped file produced no row. A scoped refresh never rewrites an
- * `excludeWriteFiles` row. `write: false` computes the envelope and reports
- * `changed` without touching the file.
+ * scoped file produced no row.
  *
  * @param {{
- *   kind: 'crap' | 'coverage' | 'duplication' | 'bundle-size',
+ *   kind: 'crap' | 'coverage' | 'bundle-size',
  *   baseRef?: string,
  *   headRef?: string,
  *   scopeFiles?: string[] | null,
@@ -272,8 +247,6 @@ function requireScorer(kind, scorer, cwd, quality) {
  *   requireRowsForScopeFiles?: boolean,
  *   requiredScopeFilePredicate?: (file: string) => boolean,
  *   extrasContext?: { cwd?: string, targetDirs?: string[] },
- *   excludeWriteFiles?: string[],
- *   write?: boolean,
  * }} opts
  * @returns {Promise<{
  *   kind: string,
@@ -281,10 +254,8 @@ function requireScorer(kind, scorer, cwd, quality) {
  *   scope: { mode: 'full' | 'diff' | 'explicit', ref?: string, files: string[] },
  *   envelope: object | null,
  *   wrote: boolean,
- *   changed?: boolean,
- *   partners?: Record<string, string[]>,
  *   ahead?: object,
- * }>} `partners`: each write-scope file's scored clone partners. `ahead` (with a null `envelope`): a narrower-than-full refresh left a
+ * }>} `ahead` (with a null `envelope`): a narrower-than-full refresh left a
  *   baseline stamped newer than this code untouched.
  */
 export async function refreshBaseline(opts = {}) {
@@ -303,8 +274,6 @@ export async function refreshBaseline(opts = {}) {
     requireRowsForScopeFiles = false,
     requiredScopeFilePredicate,
     extrasContext,
-    excludeWriteFiles = [],
-    write = true,
   } = opts;
 
   validateOptions({ kind, scopeFiles, fullScope, writePath });
@@ -336,7 +305,6 @@ export async function refreshBaseline(opts = {}) {
     headRef,
     gitDiff,
     cwd,
-    quality,
   });
 
   // On full scope `files` is empty: the scorer owns the directory walk.
@@ -364,14 +332,6 @@ export async function refreshBaseline(opts = {}) {
   });
 
   const priorEnvelope = prior.envelope;
-  const writeFiles = resolveWriteScopeFiles({
-    kind,
-    scope,
-    rows: canonicalRows,
-    priorRows: priorEnvelope?.rows,
-    exclude: excludeWriteFiles,
-  });
-
   const envelope = writeEnvelope({
     kind,
     rows: canonicalRows,
@@ -382,18 +342,13 @@ export async function refreshBaseline(opts = {}) {
     scope:
       scope.mode === 'full'
         ? null
-        : { mode: 'diff', files: new Set(writeFiles) },
+        : { mode: 'diff', files: new Set(scope.files) },
   });
 
   // The writer returns the prior object itself when nothing changed; skip the
   // write so on-disk bytes stay verbatim.
-  const { changed, wrote } = persistEnvelope({
-    priorEnvelope,
-    envelope,
-    write,
-    writePath,
-    fs,
-  });
+  const wrote = priorEnvelope === null || envelope !== priorEnvelope;
+  if (wrote) writeEnvelopeFile(writePath, envelope, { fsImpl: fs });
 
   return {
     kind,
@@ -401,71 +356,11 @@ export async function refreshBaseline(opts = {}) {
     scope: {
       mode: scope.mode,
       ref: scope.ref,
-      files: writeFiles,
+      files: [...scope.files],
     },
     envelope,
     wrote,
-    changed,
-    partners: partnersOf(canonicalRows, writeFiles),
   };
-}
-
-function persistEnvelope({ priorEnvelope, envelope, write, writePath, fs }) {
-  const changed = priorEnvelope === null || envelope !== priorEnvelope;
-  const wrote = changed && write;
-  if (wrote) writeEnvelopeFile(writePath, envelope, { fsImpl: fs });
-  return { changed, wrote };
-}
-
-/** Each listed file's scored clone partners; the envelope never stores them. */
-function partnersOf(rows, files) {
-  const byPath = new Map(rows.map((row) => [row.path, row.partners]));
-  const out = {};
-  for (const file of files) {
-    const partners = byPath.get(file);
-    if (partners?.length) out[file] = partners.map(canonicalizeBaselinePath);
-  }
-  return out;
-}
-
-/**
- * The files whose rows a scoped refresh rewrites. Duplication is pairwise, so
- * a changed file also moves the rows of files it shares (or shared) a clone
- * with; for that kind the scope widens to the head clone partners of every
- * scoped file, plus every out-of-scope prior row that vanished or shrank (a
- * removed clone's partner appears in no head pair). A rise in an unrelated
- * file stays out of scope, so a branch never owns drift it did not cause.
- *
- * `exclude` is subtracted last.
- *
- * @param {{ kind: string, scope: { mode: string, files: string[] }, rows: object[], priorRows?: object[], exclude?: string[] }} args
- * @returns {string[]}
- */
-function resolveWriteScopeFiles({ exclude = [], ...args }) {
-  const excluded = new Set(exclude.map(canonicalizeBaselinePath));
-  return widenWriteScope(args).filter((file) => !excluded.has(file));
-}
-
-function widenWriteScope({ kind, scope, rows, priorRows }) {
-  if (kind !== 'duplication' || scope.mode === 'full') return [...scope.files];
-  const headByPath = new Map(rows.map((row) => [row.path, row]));
-  const partners = scope.files.flatMap(
-    (file) => headByPath.get(file)?.partners ?? [],
-  );
-  const shrunk = (priorRows ?? [])
-    .filter((prior) => isShrunk(prior, headByPath.get(prior.path)))
-    .map((prior) => prior.path);
-  return [
-    ...new Set([
-      ...scope.files,
-      ...partners.map(canonicalizeBaselinePath),
-      ...shrunk,
-    ]),
-  ];
-}
-
-function isShrunk(prior, head) {
-  return !head || head.percentage < prior.percentage;
 }
 
 /**
@@ -567,28 +462,16 @@ export async function deriveScopeFromDiff({
 }
 
 /**
- * `opts.additionalFormats` widens only the duplication filter.
- *
- * @param {{ additionalFormats?: string[] }} [opts]
  * @returns {(p: string) => boolean}
  */
-export function fileFilterFor(kind, opts) {
-  const build = KIND_FILE_FILTERS[kind];
-  if (!build) {
+export function fileFilterFor(kind) {
+  const filter = KIND_FILE_FILTERS[kind];
+  if (!filter) {
     throw new Error(
       `fileFilterFor: no predicate registered for kind "${kind}"`,
     );
   }
-  return build(opts);
-}
-
-/**
- * @returns {(p: string) => boolean}
- */
-function diffScopeFilterFor(kind, quality) {
-  return fileFilterFor(kind, {
-    additionalFormats: quality?.gates?.duplication?.additionalFormats,
-  });
+  return filter;
 }
 
 async function resolveScope({
@@ -599,7 +482,6 @@ async function resolveScope({
   headRef,
   gitDiff,
   cwd,
-  quality,
 }) {
   if (fullScope) {
     return { mode: 'full', files: [] };
@@ -613,7 +495,7 @@ async function resolveScope({
   const files = await deriveScopeFromDiff({
     baseRef,
     headRef,
-    predicate: diffScopeFilterFor(kind, quality()),
+    predicate: fileFilterFor(kind),
     gitDiff,
     cwd,
   });
@@ -621,18 +503,10 @@ async function resolveScope({
 }
 
 /**
- * `null` on any read/parse/shape failure, which the caller treats as a fresh write.
- *
- * @param {typeof nodeFs} fs
- */
-export function readPriorEnvelope(writePath, fs) {
-  return readPriorState(writePath, fs).envelope;
-}
-
-/**
- * The prior envelope (as {@link readPriorEnvelope}), or `ahead` when its stamp
- * is newer than this code: then `envelope` is null and nothing may write it
- * short of a full-scope re-seed.
+ * The prior envelope, `null` on any read, parse or shape failure, which the
+ * caller treats as a fresh write; or `ahead` when its stamp is newer than this
+ * code: then `envelope` is null and nothing may write it short of a full-scope
+ * re-seed.
  *
  * @param {typeof nodeFs} fs
  * @returns {{envelope: object|null, ahead: object|null}}
@@ -676,34 +550,4 @@ function validateOptions({ kind, scopeFiles, fullScope, writePath }) {
       'refreshBaseline: fullScope=true is incompatible with an explicit scopeFiles array; pass scopeFiles=null',
     );
   }
-}
-
-/**
- * Always scans the whole tree: duplication is pairwise, so a diff-narrowed
- * scan would miss clones between changed and unchanged files. Scope applies
- * write-side only. Config comes from `gates.duplication`; `quality.duplication`
- * is always undefined.
- *
- * @param {{ cwd: string, config?: object, quality?: object, detect?: (opts: object) => Promise<object[]> }} opts
- * @returns {(files: string[], opts: object) => Promise<object[]>}
- */
-function buildDefaultDuplicationScorer({ cwd, config, quality, detect } = {}) {
-  const dupCfg =
-    resolveQualityBlock({ quality, config })?.gates?.duplication ?? {};
-  const targetDirs = Array.isArray(dupCfg.targetDirs) ? dupCfg.targetDirs : [];
-  const ignoreGlobs = Array.isArray(dupCfg.ignoreGlobs)
-    ? dupCfg.ignoreGlobs
-    : [];
-  return async (_files, opts) => {
-    const effectiveCwd = opts?.cwd ?? cwd ?? process.cwd();
-    return runDuplicationScan(
-      {
-        targetDirs,
-        cwd: effectiveCwd,
-        ignoreGlobs,
-        additionalFormats: dupCfg.additionalFormats,
-      },
-      { detect, scanHeapMb: dupCfg.scanHeapMb },
-    );
-  };
 }

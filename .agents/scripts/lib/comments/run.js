@@ -4,14 +4,15 @@
 import nodeFs from 'node:fs';
 import path from 'node:path';
 
+import { renderReport } from '../audit-to-stories/render-report.js';
 import { gitSpawn } from '../git-utils.js';
 import { applyVerdicts, loadState } from './apply.js';
 import { buildBatches, estimateCost } from './batching.js';
 import { buildInventory, languageOf } from './inventory.js';
 import {
+  buildExcuseReport,
   findingsOf,
   planAreas,
-  renderExcuseReport,
   summarize,
 } from './report.js';
 import { sameCode } from './token-equality.js';
@@ -21,7 +22,7 @@ import {
   loadPass,
 } from './verdicts.js';
 
-const EXCUSE_REPORT = 'audit-code-comments-results.md';
+const EXCUSE_REPORT = 'audit-code-comments-results.json';
 
 const writeJson = (fs, file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -199,7 +200,10 @@ export function runReport({ runDir, fs = nodeFs }) {
     (v) => v.category === 'decision-record' && v.decision.significant,
   );
   const groups = readJson(fs, path.join(runDir, 'excuse-groups.json'), {});
-  const report = renderExcuseReport(groups.groups ?? [], excuses);
+  const { report, problems, ungrouped } = buildExcuseReport(
+    groups.groups ?? [],
+    excuses,
+  );
   const areas = planAreas(
     records.filter((r) => editsFile(r, verdicts)).map((r) => r.file),
   );
@@ -209,14 +213,20 @@ export function runReport({ runDir, fs = nodeFs }) {
   writeJson(fs, path.join(runDir, 'adr-candidates.json'), adrCandidates);
   writeJson(fs, path.join(runDir, 'areas.json'), areas);
   const reportPath = path.join(runDir, EXCUSE_REPORT);
-  const written = report.markdown !== null && report.ungrouped.length === 0;
-  if (written) fs.writeFileSync(reportPath, report.markdown);
+  const written = report !== null && ungrouped.length === 0;
+  if (written) {
+    writeJson(fs, reportPath, report);
+    fs.writeFileSync(
+      reportPath.replace(/\.json$/, '.md'),
+      renderReport(report),
+    );
+  }
   return {
     counts: summary.counts,
     unreviewed: unreviewed.length,
     excuses: excuses.length,
-    ungroupedExcuses: report.ungrouped,
-    groupProblems: report.problems,
+    ungroupedExcuses: ungrouped,
+    groupProblems: problems,
     excuseReport: written && excuses.length > 0 ? reportPath : null,
     adrCandidates: adrCandidates.length,
     areas: areas.map((a) => ({ area: a.area, files: a.files.length })),

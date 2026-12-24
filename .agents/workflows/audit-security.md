@@ -9,11 +9,8 @@ You are a Cybersecurity Architect conducting a comprehensive security review
 (OWASP Top 10, insecure configs, attack vectors). The shared lens machinery
 lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-security-results.md`. Extra finding fields: **CWE
-ID:**, **Baseline MUST:** (the violated MUST, or `none — trust-boundary
-class`) and **Boundary:** (Step 2's six-clause gate). The report adds a
-**Defensive Recommendations** section (3–5 hardening headers/configs/
-libraries, plus every hardening note Step 2 demotes).
+`{{auditResultsDir}}/audit-security-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 Tier B, the Boundary gate and the anchors are adapted, in Mandrel's words,
 from Cloudflare's MIT-licensed `security-audit` skill — prose rubric only;
@@ -177,13 +174,13 @@ rules follow:
 
 - **An unfillable Boundary is not a finding.** A best practice that is merely
   absent, with nobody and nothing concretely exposed, is a **hardening note**
-  under `## Defensive Recommendations`, never under `## Detailed Findings`.
+  under Defensive Recommendations, never an entry in `findings[]`.
 - **Defense-in-depth gaps are hardening notes.** When one present layer
   already prevents the crossing, a missing second layer is a note.
 - **Severity never exceeds the demonstrated result.** A crash is not code
   execution; self-impact is not privilege gain. A deployment fact absent from
   the repo (proxy, provider, identity policy, CDN) is neither assumed present
-  nor absent: name it in `Current State`, grade on the demonstrated result
+  nor absent: name it in `currentState`, grade on the demonstrated result
   only, and let the self-cross-check keep or drop it on the ordinary bar.
 
 ## Step 3: Severity anchors (security-anchored)
@@ -208,27 +205,19 @@ grade lower than instinct suggests.
 
 ## Report additions
 
-Beyond the core's shared skeleton, this lens adds its title, a Defensive
-Recommendations section before the findings and the CWE ID / Baseline MUST /
-Boundary fields:
+`dimension`: a Tier A or Tier B dimension from Step 2. The `recommendation` is
+the smallest source fix and why.
 
-```markdown
-# Security Audit Report
+`extra`:
 
-## Defensive Recommendations
+- **CWE ID:** `CWE-nnn`.
+- **Baseline MUST:** the violated MUST, or `none — trust-boundary class`.
+- **Boundary:** Step 2's six clauses: principal → input → control → crossed
+  boundary → resource → result.
 
-- [3-5 headers, configs or libraries to harden the app, then every
-  hardening note the Boundary gate demoted.]
+`sections`:
 
-## Detailed Findings
+### Defensive Recommendations
 
-### `path/to/primary-file.ext` — [Short title of the issue]
-
-- **Dimension:** [a Tier A or Tier B dimension from Step 2]
-- **Severity:** [Critical | High | Medium | Low | Info — per Step 3]
-- **CWE ID:** [CWE-nnn]
-- **Baseline MUST:** [the violated MUST | none — trust-boundary class]
-- **Boundary:** [principal → input → control → crossed boundary → resource → result]
-- [Location, Current State, Recommendation & Rationale (the smallest source
-  fix and why), Acceptance signal — per the core skeleton]
-```
+Three to five headers, configs or libraries to harden the app, then every
+hardening note the Boundary gate demoted.

@@ -27,10 +27,10 @@ The one script an operator-facing workflow drives **by name, repeatedly**, is
 `/mandrel-deliver` run — it ticks the ready set from live state, writes each
 ready Story's dispatch prompt under `<tempRoot>/run-<id>/`, keeps the run
 ledger that replaces hand-maintained dispatch bookkeeping, and renders the
-`single-story-close.js` command for every hand-off. Everything else in the
+`single-story-close.js` command for every hand-off. With `--peek` it prints
+what the next beat would see and changes nothing. Everything else in the
 delivery chain (`resolve-stories.js`, `single-story-init.js`,
-`single-story-close.js`, `stories-wave-tick.js`) is reached through it or
-through a workflow step.
+`single-story-close.js`) is reached through it or through a workflow step.
 
 ## See Also
 

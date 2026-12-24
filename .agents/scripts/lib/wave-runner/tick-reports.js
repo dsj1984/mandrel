@@ -1,10 +1,9 @@
 /**
- * The advisory reports a stories-wave-tick beat attaches to its envelope:
+ * The advisory reports a delivery beat attaches to its envelope:
  * footprint reservation, footprint guard, cross-run overlap and the
  * blocked / foreign-lease reasons.
  */
 
-import { OVERLAP_SOURCES } from './footprint.js';
 import { WITHHOLD_SCOPES } from './ready-set.js';
 
 const RESERVATION_REASONS = Object.freeze({
@@ -13,34 +12,14 @@ const RESERVATION_REASONS = Object.freeze({
 });
 
 /**
- * Report the cross-beat footprint reservation. It needs the in-flight
- * Stories' records, which only probe mode has; flag mode reports
- * `available: false` explicitly, since an absent guard reads like one that
- * found nothing. Foreign-lease holders get their own reason because no beat
- * of this run clears them.
+ * Report the cross-beat footprint reservation. Foreign-lease holders get
+ * their own reason because no beat of this run clears them.
  *
- * @param {object[]|null|undefined} inFlightRecords
- * @param {Array<{id: number, blockedBy: number, source?: string, paths?: string[]}>} withheld
+ * @param {Array<{id: number, blockedBy: number, source: string, paths: string[]}>} withheld
  * @param {Iterable<number>} [foreignHeldIds] Ids held by a foreign lease.
- * @returns {{ available: boolean, withheld: Array<{id: number, blockedBy: number, reason: string, source: string, paths: string[], attribution: object[]}>, note: string|null }}
+ * @returns {{ available: true, withheld: Array<{id: number, blockedBy: number, reason: string, source: string, paths: string[], attribution: object[]}>, note: string|null }}
  */
-export function buildReservationReport(
-  inFlightRecords,
-  withheld,
-  foreignHeldIds = [],
-) {
-  if (!Array.isArray(inFlightRecords)) {
-    return {
-      available: false,
-      withheld: [],
-      note:
-        'In-flight footprint reservation is UNAVAILABLE this beat: flag mode ' +
-        'supplies a dependency graph and an --in-flight count, never the ' +
-        'in-flight Stories themselves, so there are no footprints to reserve ' +
-        'against. Selection is unchanged (same-beat de-confliction only). ' +
-        'Use --probe-live to reserve in-flight footprints.',
-    };
-  }
+export function buildReservationReport(withheld, foreignHeldIds = []) {
   if (withheld.length === 0) {
     return { available: true, withheld: [], note: null };
   }
@@ -51,8 +30,8 @@ export function buildReservationReport(
     reason: foreign.has(w.blockedBy)
       ? RESERVATION_REASONS.FOREIGN_LEASE
       : RESERVATION_REASONS.EARLIER_BEAT,
-    source: w.source ?? OVERLAP_SOURCES.DECLARED,
-    paths: w.paths ?? [],
+    source: w.source,
+    paths: w.paths,
   }));
   return {
     available: true,
@@ -178,7 +157,7 @@ export function crossRunWarnings(overlaps = []) {
   return overlaps.map(({ id, otherId, holder, paths }) => {
     const who = holder ? `held by @${holder}` : 'holder unknown';
     return (
-      `stories-wave-tick: #${id} overlaps #${otherId} (in flight in another session, ${who}) ` +
+      `deliver-run: #${id} overlaps #${otherId} (in flight in another session, ${who}) ` +
       `on ${paths.join(', ')} — expect a rebase conflict at close. Advisory only; dispatch is unchanged.`
     );
   });
@@ -210,21 +189,5 @@ export function foreignHeldReasonFor(foreignHeld) {
     `${list}. They are withheld this beat, not failed: the holder's run owns ` +
     `the branch and worktree. This run picks each up automatically once that ` +
     `lease clears (their run lands, or you --steal it after confirming it is dead).`
-  );
-}
-
-/**
- * The one-line reason a non-zero beat logs, most fundamental first.
- *
- * @param {object} envelope
- * @returns {string}
- */
-export function failureReason(envelope) {
-  return (
-    envelope.inputError ??
-    envelope.cycleError ??
-    envelope.blockedReason ??
-    envelope.wedged?.reason ??
-    'error'
   );
 }

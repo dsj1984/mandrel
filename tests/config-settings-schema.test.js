@@ -1044,18 +1044,19 @@ describe('delivery.quality.* shape — uniform gates (Story #1737)', () => {
   });
 
   // The jscpd formats derive from the scorable-extension list,
-  // so `formats` is retired; the 2.91.0 migration
-  // strips it from a consumer config before validation sees it.
-  it('rejects the retired gates.duplication.formats key', () => {
-    expectErrors(
-      {
-        ...REQ,
-        delivery: {
-          quality: { gates: { duplication: { formats: ['typescript'] } } },
-        },
-      },
-      /additional properties/,
-    );
+  // so `formats` is retired, and the gate scans both sides itself, so there is
+  // no child heap and no baseline path. Every one is stripped on upgrade.
+  it('rejects the retired gates.duplication keys', () => {
+    for (const duplication of [
+      { formats: ['typescript'] },
+      { scanHeapMb: 4096 },
+      { baselinePath: 'baselines/duplication.json' },
+    ]) {
+      expectErrors(
+        { ...REQ, delivery: { quality: { gates: { duplication } } } },
+        /additional properties/,
+      );
+    }
   });
 
   // The opt-in key validates through the FULL

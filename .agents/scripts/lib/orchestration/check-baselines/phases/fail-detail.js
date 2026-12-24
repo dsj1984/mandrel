@@ -7,11 +7,10 @@ const MAX_REGRESSION_LINES = 20;
 const SCRIPTS = 'node .agents/scripts';
 const CAPTURE = `${SCRIPTS}/coverage-capture.js`;
 
-/** Diff-scoped updaters; coverage and crap re-score a fresh capture first. */
+/** Diff-scoped updaters; each re-scores a fresh capture. */
 const UPDATERS = Object.freeze({
-  coverage: { script: 'update-coverage-baseline.js', capture: true },
-  crap: { script: 'update-crap-baseline.js', capture: true },
-  duplication: { script: 'update-duplication-baseline.js' },
+  coverage: 'update-coverage-baseline.js',
+  crap: 'update-crap-baseline.js',
 });
 
 function remedyCommand(g) {
@@ -24,11 +23,15 @@ function remedyCommand(g) {
   const updater = UPDATERS[g.kind];
   if (!updater) return null;
   const scope = g.baseRef ? ` --diff-scope ${g.baseRef}` : '';
-  const cmd = `\`${SCRIPTS}/${updater.script}${scope}\``;
-  return updater.capture ? `\`${CAPTURE}\` then ${cmd}` : cmd;
+  return `\`${CAPTURE}\` then \`${SCRIPTS}/${updater}${scope}\``;
 }
 
 function formatRemedyLine(g) {
+  if (g.kind === 'duplication') {
+    return [
+      '    ↳ remedy: share the copied code; a deliberate rise takes a `Baseline-refresh: duplication` line in a commit body',
+    ];
+  }
   const cmd = remedyCommand(g);
   if (!cmd) return [];
   return [
@@ -46,6 +49,7 @@ export function formatRegressionLine({
   renamedFrom,
   newFile,
 }) {
+  if (head?.partners) return formatCloneLine({ key, head, base, renamedFrom });
   const numeric = Object.entries(head ?? {}).filter(
     ([, v]) => typeof v === 'number',
   );
@@ -57,6 +61,12 @@ export function formatRegressionLine({
     .filter(([f, v]) => typeof base[f] === 'number' && base[f] !== v)
     .map(([f, v]) => `${f} ${fmt(base[f])} → ${fmt(v)}`);
   return `    · ${regressionLabel(key, renamedFrom, newFile)}: ${moved.join(', ')}`;
+}
+
+/** A scanned duplication row: its lines, and the files it shares them with. */
+function formatCloneLine({ key, head, base, renamedFrom }) {
+  const partners = head.partners.join(', ') || 'itself';
+  return `    · ${regressionLabel(key, renamedFrom)}: duplicatedLines ${base.duplicatedLines} → ${head.duplicatedLines}, shared with ${partners}`;
 }
 
 function regressionLabel(key, renamedFrom, newFile) {

@@ -55,24 +55,13 @@ describe('handoff gates', () => {
     );
   });
 
-  it('sets the duplication kind apart only when it waits for the re-score', () => {
-    const both = ctx({ presentBaselines: ['mutation', 'duplication'] });
-    const { gates } = both.config.delivery.quality;
-    gates.duplication = { enabled: true };
-    const parts = (c) =>
-      baselineComparePreflight(c).map((p) => [
-        p.args[p.args.indexOf('--gate') + 1],
-        Boolean(p.awaitsRescore),
-        p.scoresDuplication,
-      ]);
-    assert.deepEqual(parts(both), [['mutation,duplication', false, true]]);
-    both.overlapRescore = true;
-    assert.deepEqual(parts(both), [
-      ['mutation', false, false],
-      ['duplication', true, true],
-    ]);
-    gates.mutation.enabled = false;
-    assert.deepEqual(parts(both), [['duplication', true, true]]);
+  it('scores duplication with the other artifact-free kinds, in one check', () => {
+    const both = ctx({ presentBaselines: ['mutation'] });
+    both.config.delivery.quality.gates.duplication = { enabled: true };
+    assert.deepEqual(
+      baselineComparePreflight(both).map((p) => p.label),
+      ['check-baselines-independent (kinds: mutation,duplication)'],
+    );
   });
 
   it('AC-3: runs every gate past a failure and returns each finding', async () => {

@@ -9,7 +9,7 @@ import { MUTATION_GATE } from './mutation.schema.js';
 export const GATES_SCHEMA = {
   type: 'object',
   description:
-    'The five quality gates, each sharing the `{ enabled, baselinePath, tolerance, floors, components }` base.',
+    'The five quality gates, each sharing the `{ enabled, baselinePath, tolerance, floors, components }` base. `duplication` has no `baselinePath`: it commits no rows.',
   properties: {
     coverage: COVERAGE_GATE,
     crap: CRAP_GATE,

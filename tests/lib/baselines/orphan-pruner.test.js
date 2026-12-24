@@ -23,7 +23,12 @@ import path from 'node:path';
 import test, { after, describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { rollupOfRows } from '../../../.agents/scripts/lib/audit-baselines/rollup.js';
+import {
+  decodeEnvelope,
+  encodeEnvelope,
+} from '../../../.agents/scripts/lib/baselines/codec.js';
 import { currentKernelVersion } from '../../../.agents/scripts/lib/baselines/kernel.js';
+import { envelopeExtras } from '../../../.agents/scripts/lib/baselines/kinds/crap.js';
 import { load } from '../../../.agents/scripts/lib/baselines/reader.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import {
@@ -46,17 +51,12 @@ after(() => {
 
 let fixtureSeq = 0;
 
-/** A row whose file is `percent` percent duplicated. */
-const duplicated = (file, percent) => ({
-  path: file,
-  duplicatedLines: percent,
-  totalLines: 100,
-  percentage: percent,
-});
+/** A row for the one method of `file`. */
+const scored = (file, crap) => ({ path: file, method: 'run', crap });
 
 /**
  * A throwaway repo with `src/kept.js` and `src/ignored.js` on disk, a
- * duplication baseline carrying a row for each of those plus one for a
+ * CRAP baseline carrying a row for each of those plus one for a
  * file that no longer exists, and a gate config that ignores `src/ignored.js`.
  *
  * One fixture covers both prunable classes and the must-survive case, which is
@@ -74,19 +74,20 @@ function fixture({ withAgentrc = true } = {}) {
   fs.writeFileSync(path.join(root, 'src/kept.js'), 'export const a = 1;\n');
   fs.writeFileSync(path.join(root, 'src/ignored.js'), 'export const b = 2;\n');
 
-  const baselinePath = path.join(root, 'baselines/duplication.json');
+  const baselinePath = path.join(root, 'baselines/crap.json');
   fs.writeFileSync(
     baselinePath,
     `${JSON.stringify(
-      {
-        $schema: '.agents/schemas/baselines/duplication.schema.json',
-        kernelVersion: currentKernelVersion('duplication'),
+      encodeEnvelope({
+        $schema: '.agents/schemas/baselines/crap.schema.json',
+        kernelVersion: currentKernelVersion('crap'),
+        ...envelopeExtras({ cwd: root }),
         rows: [
-          duplicated('src/deleted.js', 90),
-          duplicated('src/ignored.js', 20),
-          duplicated('src/kept.js', 1),
+          scored('src/deleted.js', 90),
+          scored('src/ignored.js', 20),
+          scored('src/kept.js', 1),
         ],
-      },
+      }),
       null,
       2,
     )}\n`,
@@ -107,11 +108,11 @@ function fixture({ withAgentrc = true } = {}) {
           delivery: {
             quality: {
               gates: {
-                duplication: {
+                crap: {
                   enabled: true,
                   targetDirs: ['src'],
                   ignoreGlobs: ['src/ignored.js'],
-                  floors: { '*': { percentage: 100 } },
+                  floors: { '*': { max: 100 } },
                 },
               },
             },
@@ -128,12 +129,12 @@ function fixture({ withAgentrc = true } = {}) {
 /** The quality block the fixture's `.agentrc.json` encodes. */
 const QUALITY = {
   gates: {
-    duplication: { targetDirs: ['src'], ignoreGlobs: ['src/ignored.js'] },
+    crap: { targetDirs: ['src'], ignoreGlobs: ['src/ignored.js'] },
   },
 };
 
 function readJson(baselinePath) {
-  return JSON.parse(fs.readFileSync(baselinePath, 'utf8'));
+  return decodeEnvelope(JSON.parse(fs.readFileSync(baselinePath, 'utf8')));
 }
 
 describe('planPrune — exactly two provably-inert classes (AC-7)', () => {
@@ -195,7 +196,7 @@ describe('runPrune — the file on disk (AC-7, AC-8)', () => {
 
     const report = runPrune({
       cwd: root,
-      kinds: ['duplication'],
+      kinds: ['crap'],
       quality: QUALITY,
     });
     const after = readJson(baselinePath);
@@ -208,14 +209,14 @@ describe('runPrune — the file on disk (AC-7, AC-8)', () => {
     );
     // `src/kept.js` is on disk AND in scope: the pruner had no licence to
     // touch it, and no licence to invent a row for anything else either.
-    assert.deepEqual(after.rows, [duplicated('src/kept.js', 1)]);
+    assert.deepEqual(after.rows, [scored('src/kept.js', 1)]);
   });
 
   test('only rows change — the pruned file gains no stamp and no rollup (AC-7)', () => {
     const { root, baselinePath } = fixture();
     const before = readJson(baselinePath);
 
-    runPrune({ cwd: root, kinds: ['duplication'], quality: QUALITY });
+    runPrune({ cwd: root, kinds: ['crap'], quality: QUALITY });
     const after = readJson(baselinePath);
 
     // A stamp over rows nobody re-measured would claim the file describes
@@ -230,23 +231,22 @@ describe('runPrune — the file on disk (AC-7, AC-8)', () => {
 
   test('the derived rollup reflects only the surviving rows (AC-8)', () => {
     const { root } = fixture();
-    const percentage = () =>
-      rollupOfRows('duplication', load('duplication', { cwd: root }).rows)
-        .percentage;
-    assert.equal(percentage(), 37);
+    const max = () =>
+      rollupOfRows('crap', load('crap', { cwd: root }).rows).max;
+    assert.equal(max(), 90);
 
-    runPrune({ cwd: root, kinds: ['duplication'], quality: QUALITY });
+    runPrune({ cwd: root, kinds: ['crap'], quality: QUALITY });
 
     // A rollup must never carry a deleted file.
-    assert.equal(percentage(), 1);
+    assert.equal(max(), 1);
   });
 
   test('a pruned baseline still loads through reader#load (AC-8)', () => {
     const { root } = fixture();
 
-    runPrune({ cwd: root, kinds: ['duplication'], quality: QUALITY });
+    runPrune({ cwd: root, kinds: ['crap'], quality: QUALITY });
 
-    const loaded = load('duplication', { cwd: root });
+    const loaded = load('crap', { cwd: root });
     assert.deepEqual(
       loaded.rows.map((row) => row.path),
       ['src/kept.js'],
@@ -255,12 +255,12 @@ describe('runPrune — the file on disk (AC-7, AC-8)', () => {
 
   test('a clean baseline is left byte-identical', () => {
     const { root, baselinePath } = fixture();
-    runPrune({ cwd: root, kinds: ['duplication'], quality: QUALITY });
+    runPrune({ cwd: root, kinds: ['crap'], quality: QUALITY });
     const firstPass = fs.readFileSync(baselinePath, 'utf8');
 
     const report = runPrune({
       cwd: root,
-      kinds: ['duplication'],
+      kinds: ['crap'],
       quality: QUALITY,
     });
 
@@ -291,7 +291,7 @@ describe('runPrune — degradation and --check (AC-9)', () => {
     // empty would make every row out-of-scope and delete the whole baseline.
     const report = runPrune({
       cwd: root,
-      kinds: ['duplication'],
+      kinds: ['crap'],
       quality: { gates: {} },
     });
     const after = readJson(baselinePath);
@@ -315,7 +315,7 @@ describe('runPrune — degradation and --check (AC-9)', () => {
 
     const report = runPrune({
       cwd: root,
-      kinds: ['duplication'],
+      kinds: ['crap'],
       quality: QUALITY,
       check: true,
     });
@@ -363,9 +363,9 @@ describe('runPrune — degradation and --check (AC-9)', () => {
 describe('pruneEnvelope (AC-8)', () => {
   test('changes only rows, carrying every other key through verbatim', () => {
     const envelope = {
-      $schema: '.agents/schemas/baselines/duplication.schema.json',
+      $schema: '.agents/schemas/baselines/crap.schema.json',
       kernelVersion: '1.2.3',
-      rows: [duplicated('src/deleted.js', 1), duplicated('src/kept.js', 2)],
+      rows: [scored('src/deleted.js', 1), scored('src/kept.js', 2)],
     };
 
     const result = pruneEnvelope({
@@ -378,7 +378,7 @@ describe('pruneEnvelope (AC-8)', () => {
       envelope: {
         $schema: envelope.$schema,
         kernelVersion: '1.2.3',
-        rows: [duplicated('src/kept.js', 2)],
+        rows: [scored('src/kept.js', 2)],
       },
       removed: [{ path: 'src/deleted.js', reason: EXTRA_REASONS.ABSENT }],
     });

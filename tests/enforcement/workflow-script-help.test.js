@@ -266,7 +266,6 @@ const MUTATING_UPDATERS = [
   'update-bundle-size-baseline.js',
   'update-coverage-baseline.js',
   'update-crap-baseline.js',
-  'update-duplication-baseline.js',
 ];
 
 function snapshotBaselines() {

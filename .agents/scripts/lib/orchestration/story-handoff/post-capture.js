@@ -7,16 +7,8 @@ import {
   postCaptureSettled,
   scorePostCapture,
 } from '../handoff-gates.js';
-import { raisedDuplicationSuffix } from '../handoff-rescore.js';
 import { releaseHeldLint } from './preflight.js';
-import {
-  creditSkip,
-  fixRequired,
-  MAX_OFFENDING_LINES,
-  ran,
-  runLogged,
-  skipped,
-} from './shared.js';
+import { creditSkip, fixRequired, ran, runLogged, skipped } from './shared.js';
 
 /**
  * Pure scoring after depositor and seat: no lock, no suite, no evidence, so
@@ -35,7 +27,7 @@ export async function stepPostCapture(ctx) {
   const { gates, failures } = await scorePostCapture(ctx, run);
   const post = await runPostSeatChecks(ctx, run);
   const findings = [...failures, ...post.failures];
-  if (findings.length > 0) return postCaptureFixRequired(ctx, name, findings);
+  if (findings.length > 0) return postCaptureFixRequired(name, findings);
   ctx.state.postCaptureHead = ctx.head;
   return settledPostCapture(name, gates, post);
 }
@@ -84,10 +76,10 @@ function postSeatFailure(check, res) {
   };
 }
 
-function postCaptureFixRequired(ctx, name, failed) {
+function postCaptureFixRequired(name, failed) {
   const findings = failed.map((f) => ({
     check: f.gate,
-    detail: `${f.finding}${raisedDuplicationSuffix(ctx, f, MAX_OFFENDING_LINES)}`,
+    detail: f.finding,
     evidencePath: f.evidencePath,
   }));
   return fixRequired(name, findings.map((f) => f.detail).join('\n'), {

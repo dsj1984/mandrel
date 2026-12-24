@@ -191,7 +191,7 @@ graph TB
         EP["plan-context.js"]:::script
         TD["plan-persist.js"]:::script
         SSI["single-story-init.js"]:::script
-        SWT["stories-wave-tick.js"]:::script
+        DR["deliver-run.js"]:::script
         SSC["single-story-close.js"]:::script
         SCM["single-story-confirm-merge.js"]:::script
         NO["notify.js"]:::script
@@ -212,7 +212,7 @@ graph TB
     end
 
     SSI --> CR & PF & GU
-    SWT --> CR & PF & GH & DP
+    DR --> CR & PF & GH & DP
     SSC --> CR & PF & GU
     EP --> CR & PF
     TD --> CR & PF & DP
@@ -227,7 +227,7 @@ graph TB
 | `plan-context.js`                | Single authoring-envelope emitter for `/mandrel-plan`: seed or source tickets, docs digest, duplicate check, Epic and dependency candidates, prior feedback and rendered system prompts. |
 | `plan-persist.js`                | Single GitHub-write surface for `/mandrel-plan`: section gate, ticket validator, path, navigation and same-wave collision checks, Story creation, terminal `agent::ready` flip. |
 | `single-story-init.js`           | Validates a standalone Story, branches from `main`, creates the worktree, flips `agent::executing`. |
-| `stories-wave-tick.js`           | Ready-set planner for multi-Story `/mandrel-deliver` (shared `planReadySet` core; default concurrency 3). |
+| `deliver-run.js`                 | One beat of a multi-Story `/mandrel-deliver`: plans the ready set (`planReadySet` core; default concurrency 3), keeps the run ledger, writes each dispatch prompt and renders the close commands. `--peek` shows the next beat and changes nothing. |
 | `single-story-close.js`          | Close-validation gate chain, opens PR to `main` with auto-merge armed, rests Story at `agent::closing`. |
 | `single-story-confirm-merge.js`  | Post-merge confirmation: after checks go green and the PR merges, flips `agent::closing → agent::done`. |
 | `update-ticket-state.js`         | Syncs ticket status via GitHub labels (`agent::ready` → `agent::done`). |
@@ -247,7 +247,7 @@ graph TB
 #### Ready-set / DAG helpers
 
 Multi-Story ordering for `/mandrel-deliver` uses `lib/wave-runner/ready-set.js`
-(`planReadySet`) driven by `stories-wave-tick.js` — there is no
+(`planReadySet`) driven by `deliver-run.js` — there is no
 `dispatch-engine.js` / `dispatcher.js` entry script. Residual DAG helpers
 under `lib/orchestration/` remain only where live paths still import them.
 
@@ -315,9 +315,9 @@ own PR.
 #### Concurrency caps
 
 The fan-out cap is resolved deterministically by
-`resolveConcurrencyCap` in `stories-wave-tick.js`
+`resolveCapPrecedence` in `lib/wave-runner/tick-inputs.js`
 (from `delivery.deliverRunner.concurrencyCap`) and surfaced on the
-ready-set envelopes the same script emits. Do not confuse it with the deleted
+envelopes `deliver-run.js` emits. Do not confuse it with the deleted
 `resolveConcurrency`; the throughput surface it belonged to is archived at
 [The epic-runner-era concurrency surface](archive/architecture-2026-08.md#the-epic-runner-era-concurrency-surface).
 
@@ -366,7 +366,7 @@ or CI pipelines and must remain at their `.agents/scripts/<name>` paths
 
 - `single-story-init.js`, `single-story-close.js`,
   `single-story-confirm-merge.js` — Story worktree + PR lifecycle
-- `stories-wave-tick.js` — multi-Story ready-set sequencer (`/mandrel-deliver`)
+- `deliver-run.js` — multi-Story ready-set sequencer (`/mandrel-deliver`)
 - `update-ticket-state.js` — GitHub label transitions
 - And all other scripts under `.agents/scripts/` not listed above
 
@@ -505,12 +505,10 @@ counts as a footprint — declared paths, scraped evidence, and the three token
 sources the scrape excludes — lives one layer down in
 `lib/wave-runner/footprint.js`, so the scheduler schedules and the footprint
 layer owns what counts as evidence. The cross-beat half needs the in-flight
-Stories' records, which only probe mode holds: `live-probe.js` returns them as
+Stories' records: `live-probe.js` returns them as
 `inFlightRecords`, and the tick reports each withholding in the envelope's
 `inFlightReservation` naming the blocking id and why; beat-local skips are
-reported alongside in `footprintGuard`. Flag mode carries a count and no
-records, so it reports `available: false` rather than an indistinguishable
-empty result. The two halves treat unknown width differently on purpose —
+reported alongside in `footprintGuard`. The two halves treat unknown width differently on purpose —
 § Scheduler safety mechanics.
 
 ### 7. Orchestrate
@@ -585,7 +583,7 @@ deterministic CLIs, not as sub-agents:
 
 - **Depth 0 — host orchestrator.** The operator's session executing
   [`workflows/mandrel-deliver.md`](../.agents/workflows/mandrel-deliver.md). It loops
-  `stories-wave-tick.js` per beat and dispatches each `ready` id; it
+  `deliver-run.js` per beat and dispatches each `ready` id; it
   performs no git or label mutation itself.
 - **Depth 1 — `story-worker`** (one per ready Story, parallel up to
   `concurrencyCap`). When `delivery.routing.roleScopedAgents` is enabled
@@ -667,7 +665,7 @@ path under `crap.targetDirs` spends the stamp, and close re-captures.
 
 | Module              | Role                                                                                                |
 | ------------------- | --------------------------------------------------------------------------------------------------- |
-| `stories-wave-tick` | Continuous ready-set planner for multi-Story `/mandrel-deliver` — adapter over `planReadySet`; emits the per-beat dispatch set (no Epic wave barrier). |
+| `deliver-run`       | One beat of a multi-Story `/mandrel-deliver` over `planReadySet`; emits the per-beat dispatch set (no Epic wave barrier). |
 | (host fan-out)      | There is no `story-launcher` module: the `/mandrel-deliver` host session itself fans out up to `concurrencyCap` Story sub-agents per ready-set beat, per [`workflows/mandrel-deliver.md`](../.agents/workflows/mandrel-deliver.md). |
 | `notification-hook` | Fire-and-forget webhook; never blocks execution.                                                    |
 | `column-sync`       | Drives the Projects v2 Status column from `agent::` labels (best-effort).                           |
@@ -724,7 +722,7 @@ Story. The script surface is:
 | Script                         | Responsibility                                                                                                   |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | `single-story-init.js`         | Validates the standalone Story, branches directly from `main` (no `epic/<id>` seed, no dispatch-manifest gate).   |
-| `stories-wave-tick.js`         | Continuous ready-set planner for the standalone fan-out — a thin adapter over the shared `planReadySet` core; emits the per-beat dispatch set on the `stories-ready-set` envelope and resolves the global `concurrencyCap` (default 3). |
+| `deliver-run.js`               | One beat of the standalone fan-out over the shared `planReadySet` core; emits the per-beat dispatch set and close commands on the `deliver-run-beat` envelope, under the global `concurrencyCap` (default 3). `--peek` prints the planner's own `stories-ready-set` envelope and writes nothing. |
 | `single-story-close.js`        | Runs the canonical close-validation gate chain against the base branch, opens the PR straight to `main` with auto-merge armed, and rests the Story at `agent::closing`. |
 | `single-story-confirm-merge.js` | Post-merge confirmation: once `gh pr checks --watch` exits green and the PR merges, flips `agent::closing → agent::done` and closes the issue. |
 
@@ -763,11 +761,9 @@ stateless and side-effect-free; these guards make the loop fail safe:
   beat** (or held by a foreign lease) only a shared **concrete** path
   reserves; the glob class reserves nothing (#4960), because that
   window spans a whole implementation, so one glob withheld the entire
-  run and one unparseable body made it serial. Reservation needs the
-  in-flight records, so it is `--probe-live`-only; each withholding is
+  run and one unparseable body made it serial. Each withholding is
   named in `inFlightReservation` with its blocker and a `reason`
-  (`in-flight-earlier-beat` / `foreign-lease`), and flag mode reports
-  `available: false` rather than an indistinguishable empty result.
+  (`in-flight-earlier-beat` / `foreign-lease`).
 - **Every withhold is explained.** Beat-local skips ride the tick
   envelope's `footprintGuard` report — they used to be an unreported
   `continue`, so an unfilled slot read exactly like a cap that was never
@@ -1103,7 +1099,7 @@ The protocol is prompt-level, not runtime-enforced. A Story delivery
 sub-agent that genuinely cannot proceed transitions to `agent::blocked` and
 exits non-zero rather than falling silent; its commits on `story-<id>` and
 that label are the observable progress surface. Multi-Story ready-set
-sequencing is owned by `stories-wave-tick.js` (not an idle watchdog CLI).
+sequencing is owned by `deliver-run.js` (not an idle watchdog CLI).
 
 There is **no live liveness beat**. A child that stalls without an
 `agent::blocked` label and without commits is indistinguishable from a dead
@@ -1262,9 +1258,8 @@ and operating systems; its `install (npm / ubuntu-latest)` and
 required checks — read it there rather than restating it here.
 
 Two workflows run on a schedule rather than per change.
-`baseline-drift.yml` is the only automated **full-scope** baseline
-re-score in the repository: every gate in `ci.yml` reads committed
-baseline rows, so none of them can see drift in a file no branch touched.
+`ruleset-drift.yml` compares the required status checks in
+`.github/ruleset.json` with the live `main` rules every night.
 `dependency-audit-cron.yml` is the nightly high-severity npm advisory
 sweep against `main`, which surfaces advisories published between PRs.
 
@@ -1302,22 +1297,13 @@ CI    ▶ │ ci.yml:                               │
         │   audit+secrets → lint+format →       │
         │   test:coverage → baselines job       │
         │   (check-baselines --format text)     │
-        └───────────────────┬───────────────────┘
-                            │
-        ┌───────────────────▼───────────────────┐
-night ▶ │ baseline-drift.yml (05:43 UTC):       │
-        │   check-baseline-drift --gate         │
-        │   duplication                         │
-        │   --require-scored                    │
-        │   (the ONLY full-scope re-score;      │
-        │    files no diff touched)             │
         └───────────────────────────────────────┘
 ```
 
-Every box above `baseline-drift.yml` is **diff-scoped** — it reads the
-committed baseline rows for the files a change touched. The nightly box is
-the only one that re-scores the tree, which is why drift in an untouched file
-is invisible to all of them.
+Coverage and CRAP compare committed baseline rows with the base ref's, so
+their verdict is only as fresh as those rows. Duplication commits none:
+`check-baselines` scans the checkout and the merge base each time
+([how](quality-gates.md#duplication--both-sides-scanned-nothing-committed)).
 
 ### Evidence-aware gate caching
 

@@ -84,7 +84,7 @@ describe('resolveWorktreeEnabled', () => {
     );
   });
 
-  // The concurrency clamp in `stories-wave-tick.js` keys off
+  // The concurrency clamp in `lib/wave-runner/tick-inputs.js` keys off
   // this helper's result, so the difference between "the operator disabled
   // isolation" and "the config never mentioned it" is now load-bearing for
   // something other than worktree creation: the first must clamp a run to one

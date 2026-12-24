@@ -27,7 +27,7 @@ import { headSha } from './shared.js';
  * corrupt, and a corrupt file is reported.
  *
  * @param {(tag: string, msg: string) => void} progress
- * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, verifyHead?: string, verifyCommands?: string[], preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, postCaptureHead?: string, duplicationRescore?: { head: string, partners: Record<string, string[]> } } }}
+ * @returns {{ envelope?: object, state: { baseMergeSettled?: boolean, preflightHead?: string, verifyHead?: string, verifyCommands?: string[], preflightCredits?: Record<string, { head: string, configHash: string }>, creditHead?: string, creditTimings?: object, seatHead?: string, staticSeatHead?: string, postCaptureHead?: string } }}
  */
 function readState(statePath, progress) {
   let raw;

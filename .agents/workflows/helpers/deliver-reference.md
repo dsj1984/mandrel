@@ -35,7 +35,7 @@ The shared expander (`lib/util/parse-id-list.js`) refuses rather than guesses:
 The cap is per range token, not per run: a 60-Story delivery is still two
 ranges.
 
-## Sequencing edge cases (`deliver-run.js` over `stories-wave-tick.js`)
+## Sequencing edge cases (`deliver-run.js`)
 
 **What "discovered, not declared" means concretely.** `resolve-stories.js` reads
 the graph from live state as the union of the Story bodies' `depends_on` edges
@@ -52,19 +52,17 @@ with verifiable acceptance criteria. Route it through `/mandrel-plan` first,
 which applies `agent::ready` at the end of planning. `--allow-unlabelled` is
 the deliberate escape hatch.
 
-**Inspecting a beat without taking one.** `deliver-run.js` writes — the ledger,
-the prompts. The tick underneath it is read-only and answers "what *would* the
-next beat do?":
+**Explaining an unfilled slot.** Peek at the next beat:
 
 ```bash
-node .agents/scripts/stories-wave-tick.js --stories <id,id,...> --probe-live
+node .agents/scripts/deliver-run.js --stories <id,id,...> --peek
 ```
 
-Its envelope is the beat's scheduling half verbatim — `ready`, `inFlight`,
-`inFlightReservation`, `footprintGuard`, `foreignHeld`, `wedged`. Read it when
-a slot is unfilled and you want to know why before acting. Do **not** drive a
-run from it: without the ledger the init window reopens, and the same Story is
-handed out twice.
+It reads the run's ledger, changes nothing, and exits with the code the beat
+would. Its envelope is the beat's scheduling half: `ready`, `inFlight`,
+`capPrecedence`, `inFlightReservation`, `footprintGuard`, `foreignHeld`,
+`blocked` and `wedged`. Pass the run's `--run-id` and `--concurrency` when its
+beats carry them. It takes no `--handoff`.
 
 **The non-zero exit codes.** **2** — `cycleError`: the graph is
 self-referential; fix `depends_on`, do not retry. **3** — `wedged`: nothing
@@ -120,16 +118,14 @@ lease refusal alone.
 
 **Overlapping footprints are reserved across beats, not just within one.** A
 Story sharing a **concrete** path with a still-implementing Story is withheld
-and named in `inFlightReservation: { available, withheld: [{ id, blockedBy,
+and named in the peek's `inFlightReservation: { available, withheld: [{ id, blockedBy,
 reason, source, paths }], note }`, where `reason` is `in-flight-earlier-beat` or
 `foreign-lease`. Like `foreignHeld` this is neither a failure nor a wedge — the
 Story re-admits automatically once its blocker leaves the in-flight set. A
 **glob** footprint (or the UNKNOWN sentinel for an unparseable body) reserves
-nothing across beats; it still serializes its own beat. Reservation is a
-`--probe-live` capability: under `--dag` the report is `available: false` and
-selection de-conflicts within the beat only.
+nothing across beats; it still serializes its own beat.
 
-**Beat-local skips are reported too**, in `footprintGuard: { mode, withheld,
+**Beat-local skips are reported too**, in the peek's `footprintGuard: { mode, withheld,
 advisory, note }`. Every entry in **either** report carries the colliding
 `paths` and one `source` tag, `declared-overlap`: both Stories' `changes[]`
 named the path, or one declared a glob. A declared footprint is the whole
@@ -470,9 +466,12 @@ the seat and post-capture steps follow it, and how each re-run skips are in
   (a non-zero exit there is `fix-required` naming the check; nothing is
   pushed).
 - **A post-capture finding** names the gate and its kinds, with the log as
-  evidence; a duplication-scoring entry also lists each row raised over
-  `BASELINE_REF`, base → head, with the re-score's clone partners. Fix and
-  re-run.
+  evidence. Fix and re-run.
+- **A duplication finding** comes from the preflight fast lane and names each
+  file, its duplicated lines before and after, and the files it shares them
+  with. Share the code; or, for a rise you mean to keep, commit with a
+  `Baseline-refresh: duplication` line in the body. It accepts the rises
+  present at that commit only.
 
 **Findings in one run.** `story-handoff.js --report-all` lists every
 preflight, `verify[]` and post-capture finding in one `fix-required` without spawning a

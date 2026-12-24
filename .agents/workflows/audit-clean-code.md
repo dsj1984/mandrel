@@ -9,9 +9,8 @@ You are a Principal Software Engineer & Code Quality Lead auditing
 maintainability — code smells, technical debt, and clean-code violations (SOLID,
 DRY, KISS) that hinder long-term velocity. The shared lens machinery lives in
 [`helpers/audit-lens-core.md`](helpers/audit-lens-core.md). Write the report to
-`{{auditResultsDir}}/audit-clean-code-results.md`. The report adds a **Dead Code
-Inventory** table (File / Symbol / Type / Estimated LOC) and a **Technical Debt
-Backlog** section.
+`{{auditResultsDir}}/audit-clean-code-results.json` and run
+`node .agents/scripts/audit-report.js` on it before you return.
 
 ## Scope
 
@@ -49,14 +48,16 @@ run the tools first.
 
 2. **Committed baselines (codebase-wide mode).** Read the committed metric
    baselines under `baselines/` — `baselines/cyclomatic.json`,
-   `baselines/duplication.json`, `baselines/crap.json`,
-   `baselines/dead-exports.json` — and cite the outlier rows as evidence
+   `baselines/crap.json`, `baselines/dead-exports.json` — and cite the outlier rows as evidence
    rather than re-deriving them. These are the same artifacts the delivery
    gates read, so a finding that quotes a baseline row is reproducible.
 
 3. **Duplication.** Run the shipped duplication checker
-   (`node .agents/scripts/check-baselines.js --gate duplication`, backed by
-   jscpd) and lift its clone clusters into the DRY dimension.
+   (`node .agents/scripts/check-baselines.js --gate duplication`, which scans
+   the checkout and the merge base with jscpd 5) and lift its clone clusters
+   into the DRY dimension: every file with a clone is an entry of the report's
+   `regressions`, `improvements`, `unchanged` or `additions`, its `head` naming
+   the duplicated lines and, under `partners`, the files it shares them with.
 
 4. **Dead code.** Run the shipped dead-export checker
    (`node .agents/scripts/check-dead-exports.js`); it is backed by `knip`.
@@ -98,9 +99,9 @@ run the tools first.
 
 6. **Churn-by-complexity hotspot cap.** Rank candidate hotspots by
    **churn × complexity** (frequently-changed files that also score poorly on
-   CRAP) and **cap the Detailed Findings at the top ~15 hotspots** so the
+   CRAP) and **cap the findings at the top ~15 hotspots** so the
    report stays a ranked, actionable batch rather than an exhaustive dump. Note
-   the cap in the Executive Summary when it bites.
+   the cap in `summary` when it bites.
 
 7. **Comment searches.** Before judging any comment, run the searches the
    Comments dimension rests on, over the scoped files: count comments citing
@@ -163,21 +164,16 @@ Analyze the repository with a focus on:
 
 ## Report additions
 
-Beyond the shared skeleton (Executive Summary + Detailed Findings from the
-core), this lens's report carries its own title, a Dead Code Inventory table,
-and a Technical Debt Backlog:
+`dimension`: the Step 2 dimension.
 
-```markdown
-# Clean Code Audit Report
+`sections`:
 
-## Dead Code Inventory
+### Dead Code Inventory
 
-| File   | Symbol / Block        | Type                                                               | Estimated LOC |
-| ------ | --------------------- | ------------------------------------------------------------------ | ------------- |
-| [path] | [name or description] | [Unused export · Orphaned file · Commented-out block · Stale flag] | [LOC]         |
+| File | Symbol / Block | Type | Estimated LOC |
+| --- | --- | --- | --- |
+| [path] | [name or description] | [Unused export · Orphaned file · Commented-out block · Stale flag] | [LOC] |
 
-## Technical Debt Backlog
+### Technical Debt Backlog
 
-[List specific files or modules that require significant rework to meet quality
-standards.]
-```
+The files or modules that need significant rework to meet quality standards.

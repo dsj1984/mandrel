@@ -131,22 +131,21 @@ describe('the trend roll-up counts the measured quantity, not the rows', () => {
 
   it("derives a gate kind's rollup from its rows, on the kind's own axes (Story #5400)", () => {
     // The committed file carries no rollup; the trend reads the one the kind
-    // kernel derives — duplication recomputes `percentage` from line counts.
-    const baseline = (duplicatedLines, totalLines) => ({
-      rows: [{ path: 'lib/a.js', duplicatedLines, totalLines }],
+    // kernel derives — mutation weighs `score` by the mutant counts.
+    const baseline = (...scores) => ({
+      rows: scores.map((score, i) => ({
+        path: `lib/a${i}.js`,
+        score,
+        killed: score,
+        survived: 100 - score,
+      })),
     });
     const entry = trendFor({
-      kind: 'duplication',
-      previous: baseline(9, 100),
-      current: baseline(17, 200),
+      kind: 'mutation',
+      previous: baseline(80),
+      current: baseline(80, 90),
     });
-    // 9/100 → 17/200: 9% → 8.5%.
-    assert.deepEqual(entry.deltas, {
-      percentage: -0.5,
-      duplicatedLines: 8,
-      totalLines: 100,
-      filesWithDuplication: 0,
-    });
+    assert.equal(entry.deltas.score, 5);
   });
 
   it('never sums a non-additive metric — the tally is named filesTracked', () => {

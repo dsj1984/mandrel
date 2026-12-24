@@ -11,12 +11,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { __testing as auditCli } from '../../../audit-to-stories.js';
+import { makeTempDir } from '../../test-temp.js';
 import { answerFindings, classifyGroups } from '../dedupe-against-github.js';
 import {
   renderFingerprintFooter,
   renderSemanticKeyFooter,
   withFingerprints,
 } from '../finding-adapter.js';
+import { plantReport } from './fixtures/audit-report.js';
 
 const { buildPlan, dedupIndexWarning } = auditCli;
 
@@ -162,7 +164,9 @@ describe('an empty corpus is a first sweep, not an absent index', () => {
 });
 
 describe('buildPlan runs dedup off a corpus even under --no-provider', () => {
-  const reportPath = 'temp/audits/audit-fake-results.md';
+  const reportPath = plantReport(makeTempDir('audit-dedup-index-'), {
+    findings: [],
+  });
 
   async function runBuildPlan({ useProvider, issues, answerSpy }) {
     const warnings = [];
@@ -170,7 +174,6 @@ describe('buildPlan runs dedup off a corpus even under --no-provider', () => {
       { useProvider, issuesFile: issues ? 'issues.json' : undefined },
       {
         collectReportPathsImpl: async () => [reportPath],
-        readReportsImpl: () => [{ sourceReport: reportPath, markdown: '' }],
         loadProviderImpl: async () => {
           throw new Error('a corpus or --no-provider loads no provider');
         },
