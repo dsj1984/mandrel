@@ -2811,12 +2811,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/review-owned-rules.js",
-      "lines": 91.97,
-      "branches": 78.79,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/review-providers/acceptance-check.js",
       "lines": 99.5,
       "branches": 96.3,
@@ -2838,6 +2832,12 @@
       "path": ".agents/scripts/lib/orchestration/review-providers/class-sweep.js",
       "lines": 100,
       "branches": 98.77,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/review-providers/claude-cli.js",
+      "lines": 100,
+      "branches": 83.33,
       "functions": 100
     },
     {
@@ -2877,12 +2877,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/review-providers/finding-families.js",
-      "lines": 100,
-      "branches": 96.55,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/review-providers/finding-identity.js",
       "lines": 100,
       "branches": 92.31,
@@ -2910,18 +2904,6 @@
       "path": ".agents/scripts/lib/orchestration/review-providers/llm-review.js",
       "lines": 100,
       "branches": 88.89,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/review-providers/mi-exemptions.js",
-      "lines": 100,
-      "branches": 90.91,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/review-providers/native.js",
-      "lines": 100,
-      "branches": 91.18,
       "functions": 100
     },
     {
@@ -2967,22 +2949,10 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/review-providers/security-review.js",
-      "lines": 92.15,
-      "branches": 64.86,
-      "functions": 81.82
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/review-providers/types.js",
       "lines": 0,
       "branches": 0,
       "functions": 0
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/review-providers/ultrareview.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
     },
     {
       "path": ".agents/scripts/lib/orchestration/review-survival.js",
@@ -4065,12 +4035,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/workers/maintainability-report-worker.js",
-      "lines": 100,
-      "branches": 95.83,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/workers/serve-worker-messages.js",
       "lines": 100,
       "branches": 100,
@@ -4932,6 +4896,12 @@
       "path": "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js",
       "lines": 100,
       "branches": 95.45,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/retire-review-providers.js",
+      "lines": 100,
+      "branches": 92.11,
       "functions": 100
     },
     {

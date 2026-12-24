@@ -386,7 +386,7 @@ const HANDOFF_SCHEMA = {
       type: 'array',
       items: HANDOFF_CHECK_ITEMS,
       description:
-        "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here installs the comment-citation checker, which then owns that rule in the held review and the review cap (the reviewer prompt in `.agents/scripts/lib/orchestration/review-providers/code-review.js`). Default [] runs only the compare first.",
+        "Story #6099. Cheap consumer checks the handoff preflight runs first, in order, beside close's independent baseline compare: each `{ cmd, args? }` runs in the worktree without a shell, with `MANDREL_HANDOFF_STEP=preflight`. A non-zero exit settles `fix-required` naming the check and quoting its failure rows, before typecheck, lint, format, quality-preview, the ratchets or the held review start; under `--report-all` the rest still run. Listing `node .agents/scripts/check-comment-citations.js` here turns on the rule that an added comment must not cite a ticket; the held review does not check it. Default [] runs only the compare first.",
       default: [],
     },
     postSeatChecks: {

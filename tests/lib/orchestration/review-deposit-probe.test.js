@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
   buildReviewDeposit,
   computeReviewDiffDigest,
+  depositAsComputedReview,
   probeHeldReviewDiff,
 } from '../../../.agents/scripts/lib/orchestration/review-deposit.js';
 
@@ -20,7 +21,7 @@ const digest = computeReviewDiffDigest({
   gitSpawnFn,
 });
 
-function probe(result) {
+function probe(result, older = {}) {
   const held = buildReviewDeposit({
     storyId: 7,
     headSha: SHA,
@@ -34,7 +35,7 @@ function probe(result) {
     sha: SHA,
     baseBranch: 'main',
     gitSpawnFn,
-    readDepositFn: () => held,
+    readDepositFn: () => ({ ...held, ...older }),
   }).deposit;
 }
 
@@ -109,5 +110,15 @@ describe('computeReviewDiffDigest — stub-class content is not identity', () =>
       digestOf(diff('+1', '+x')),
       digestOf(diff('+1', '+x', '+b')),
     );
+  });
+
+  it('adopts a deposit that still carries the retired checker field, and writes none', () => {
+    const halt = { halted: true, haltCause: 'critical' };
+    const held = probe(halt, { checkerRuns: { 'comment-citations': 'fail' } });
+    const { result } = depositAsComputedReview(held);
+    assert.equal(result.haltCause, 'critical');
+    assert.equal(result.status, 'ok');
+    const fresh = probe({ checkerRuns: { 'comment-citations': 'pass' } });
+    assert.equal('checkerRuns' in fresh, false);
   });
 });

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { runCodeReview } from '../../../.agents/scripts/lib/orchestration/code-review.js';
-import { createChainProvider } from '../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
+import { reviewGateValue } from '../../../.agents/scripts/lib/orchestration/review-providers/degraded-gates.js';
+import {
+  createChainProvider,
+  createReviewProvider,
+} from '../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
 
 function noopUpsert() {
   return async () => {};
@@ -19,80 +23,9 @@ function recordingUpsert() {
 function baseConfig() {
   return {
     project: { baseBranch: 'main' },
-    delivery: { codeReview: { providers: [{ name: 'native' }] } },
+    delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
   };
 }
-
-test('runCodeReview: chain provider with prompt → comment body contains suggestions section', async () => {
-  const chain = createChainProvider({
-    inline: [
-      {
-        name: 'fake',
-        provider: {
-          runReview: async () => [
-            { severity: 'medium', title: 't', body: 'b' },
-          ],
-        },
-        gate: () => true,
-      },
-    ],
-    prompts: [
-      {
-        name: 'prompty',
-        provider: {
-          renderPrompt: async () => ({
-            message: 'consider running /ultrareview',
-          }),
-        },
-        gate: () => true,
-      },
-    ],
-  });
-  const upsert = recordingUpsert();
-  const out = await runCodeReview({
-    ticketId: 42,
-    headRef: 'story-42',
-    provider: {},
-    reviewProvider: chain,
-    resolveConfigFn: baseConfig,
-    upsertCommentFn: upsert.fn,
-  });
-  assert.equal(out.status, 'ok');
-  assert.equal(out.halted, false);
-  assert.deepEqual(out.severity, {
-    critical: 0,
-    high: 0,
-    medium: 1,
-    suggestion: 0,
-  });
-  const [, , , body] = upsert.calls[0];
-  assert.match(body, /Manual Review Suggestions/);
-  assert.match(body, /consider running \/ultrareview/);
-});
-
-test('runCodeReview: empty prompt list omits the suggestions section', async () => {
-  const chain = createChainProvider({
-    inline: [
-      {
-        name: 'fake',
-        provider: { runReview: async () => [] },
-        gate: () => true,
-      },
-    ],
-    prompts: [],
-  });
-  const upsert = recordingUpsert();
-  await runCodeReview({
-    ticketId: 42,
-    headRef: 'story-42',
-    provider: {},
-    reviewProvider: chain,
-    resolveConfigFn: baseConfig,
-    upsertCommentFn: upsert.fn,
-  });
-  const [, , , body] = upsert.calls[0];
-  assert.doesNotMatch(body, /Manual Review Suggestions/);
-});
 
 test('runCodeReview: ticketLabels opt is forwarded into ReviewInput.labels', async () => {
   const seen = [];
@@ -132,7 +65,6 @@ test('runCodeReview: chain critical finding triggers halted=true', async () => {
         gate: () => true,
       },
     ],
-    prompts: [],
   });
   const out = await runCodeReview({
     ticketId: 42,
@@ -147,75 +79,110 @@ test('runCodeReview: chain critical finding triggers halted=true', async () => {
   assert.match(out.blockerReason, /1 critical/);
 });
 
-test('runCodeReview: getPromptMessages throw is swallowed (treated as empty)', async () => {
-  const chain = {
-    runReview: async () => [],
-    getPromptMessages: async () => {
-      throw new Error('boom');
-    },
-  };
+/**
+ * One review over the real factory and `config`'s chain. `registry` replaces
+ * the reviewers, so no CLI is probed or spawned.
+ */
+async function reviewThrough(codeReview, registry, extra = {}) {
   const upsert = recordingUpsert();
   const out = await runCodeReview({
     ticketId: 42,
     headRef: 'story-42',
     provider: {},
-    reviewProvider: chain,
-    resolveConfigFn: baseConfig,
-    upsertCommentFn: upsert.fn,
-  });
-  assert.equal(out.status, 'ok');
-  const [, , , body] = upsert.calls[0];
-  assert.doesNotMatch(body, /Manual Review Suggestions/);
-});
-
-test('runCodeReview: provider name in comment reflects chain shape when configured', async () => {
-  const adapter = {
-    runReview: async () => [{ severity: 'medium', title: 't', body: 'b' }],
-  };
-  const upsert = recordingUpsert();
-  await runCodeReview({
-    ticketId: 42,
-    headRef: 'story-42',
-    provider: {},
-    reviewProvider: adapter,
+    changedFiles: ['a.js'],
     resolveConfigFn: () => ({
       project: { baseBranch: 'main' },
-      delivery: {
-        codeReview: {
-          providers: [
-            { name: 'native' },
-            { name: 'ultrareview', manualPrompt: true },
-          ],
-        },
-      },
+      ...(codeReview ? { delivery: { codeReview } } : {}),
     }),
+    createReviewProviderFn: (cfg, opts) =>
+      createReviewProvider(cfg, { ...opts, inlineRegistry: registry }),
+    verifier: { host: 'claude', probeFn: () => false },
+    historyDeps: { fsImpl: memoryFs() },
     upsertCommentFn: upsert.fn,
+    ...extra,
   });
-  const [, , , body] = upsert.calls[0];
-  assert.match(body, /chain\[native,ultrareview\]/);
+  return { out, body: upsert.calls[0][3] };
+}
+
+/** An empty review history whose writes go nowhere. */
+const memoryFs = () => ({
+  readFileSync: () => {
+    throw new Error('ENOENT');
+  },
+  mkdirSync: () => {},
+  writeFileSync: () => {},
+  renameSync: () => {},
+  rmSync: () => {},
 });
 
-test('runCodeReview: an unset chain is named after the entries the factory built (Story #5426)', async () => {
-  const entry = (name) => ({
-    name,
-    provider: { runReview: async () => [] },
-    gate: () => true,
+const reviewer =
+  (findings = []) =>
+  () => ({ runReview: async () => findings });
+const noCli = () => {
+  throw new Error('CLI not on PATH');
+};
+const verdictMissing = (out) =>
+  out.degradations
+    .filter((d) => d.kind === 'verdict-missing')
+    .map((d) => d.surface);
+
+test('with no providers set, the model reviewer alone reviews and is named', async () => {
+  const { out, body } = await reviewThrough(null, {
+    'llm-review': reviewer([{ severity: 'medium', title: 't', body: 'b' }]),
   });
-  const cases = [
-    [[entry('native'), entry('code-review')], /chain\[native,code-review\]/],
-    [[entry('native')], /Provider[^\n]*native/],
-  ];
-  for (const [inline, expected] of cases) {
-    const upsert = recordingUpsert();
-    await runCodeReview({
-      ticketId: 42,
-      headRef: 'story-42',
-      provider: {},
-      reviewProvider: createChainProvider({ inline, prompts: [] }),
-      resolveConfigFn: () => ({ project: { baseBranch: 'main' } }),
-      upsertCommentFn: upsert.fn,
-    });
-    const [, , , body] = upsert.calls[0];
-    assert.match(body, expected);
-  }
+  assert.match(body, /^\*\*Provider\*\*: `llm-review`$/m);
+  assert.deepEqual(
+    out.findings.map((f) => f.provider),
+    ['llm-review'],
+  );
+});
+
+test('with neither CLI the review completes, names no provider and records both missing verdicts', async () => {
+  const acceptance = { criteria: ['it works'], waivers: [] };
+  const { out, body } = await reviewThrough(
+    null,
+    { 'llm-review': noCli },
+    { acceptance },
+  );
+  assert.equal(out.status, 'ok');
+  assert.equal(out.halted, false);
+  assert.equal(out.providerName, 'none');
+  assert.match(body, /^\*\*Provider\*\*: `none`$/m);
+  assert.deepEqual(verdictMissing(out), ['llm-review', 'acceptance']);
+  assert.equal(out.degradations.length, 2);
+  assert.equal(reviewGateValue(out.degradations), 'unreviewed');
+  assert.doesNotMatch(body, /✅ No findings/);
+});
+
+test('a pinned optional reviewer whose CLI is missing is not named as having reviewed', async () => {
+  const pinned = [{ name: 'codex', optional: true }, { name: 'code-review' }];
+  const both = await reviewThrough(
+    { providers: pinned },
+    { codex: noCli, 'code-review': reviewer() },
+  );
+  assert.match(both.body, /^\*\*Provider\*\*: `code-review`$/m);
+  assert.deepEqual(verdictMissing(both.out), ['codex']);
+
+  const alone = await reviewThrough(
+    { providers: pinned.slice(0, 1) },
+    { codex: noCli },
+  );
+  assert.match(alone.body, /^\*\*Provider\*\*: `none`$/m);
+});
+
+test('a reviewer that ran without a verdict is not named, and several that gave one are', async () => {
+  const loggedOut = () => ({
+    runReview: async () => [],
+    getDegradations: () => [
+      { surface: 's', kind: 'verdict-missing', reason: 'not logged in' },
+    ],
+  });
+  const silent = await reviewThrough(null, { 'llm-review': loggedOut });
+  assert.equal(silent.out.providerName, 'none');
+
+  const pair = await reviewThrough(
+    { providers: [{ name: 'code-review' }, { name: 'codex' }] },
+    { 'code-review': reviewer(), codex: reviewer() },
+  );
+  assert.match(pair.body, /`chain\[code-review,codex\]`/);
 });

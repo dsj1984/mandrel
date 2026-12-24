@@ -23,8 +23,6 @@ import {
 import { createLlmReviewProviderForStory } from '../../../../.agents/scripts/lib/orchestration/review-providers/llm-review-selection.js';
 import { renderExhaustiveDirective } from '../../../../.agents/scripts/lib/orchestration/review-providers/review-depth.js';
 import { createReviewProvider } from '../../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
-import { createSecurityReviewProvider } from '../../../../.agents/scripts/lib/orchestration/review-providers/security-review.js';
-import { buildUltrareviewMessage } from '../../../../.agents/scripts/lib/orchestration/review-providers/ultrareview.js';
 import { makeTempDir } from '../../../../.agents/scripts/lib/test-temp.js';
 
 const STORY_INPUT = Object.freeze({
@@ -88,10 +86,8 @@ function llmReviewOn({ claude, codex, calls, logs = [] }) {
 function defaultChainOn(host, warnings = []) {
   return createReviewProvider(undefined, {
     inlineRegistry: Object.freeze({
-      native: () => ({ runReview: async () => [] }),
       'llm-review': () => llmReviewOn(host),
     }),
-    promptRegistry: Object.freeze({}),
     logger: { info: () => {}, warn: (m) => warnings.push(m) },
   });
 }
@@ -156,7 +152,7 @@ test('resolveLlmReviewDelegate probes in the shared provider-to-CLI order (Story
   assert.ok(Object.isFrozen(probeOrderFor('llm-review')));
 });
 
-test('AC-2: neither CLI → native closes alone with one warning naming both remedies', async () => {
+test('AC-2: neither CLI → no reviewer is built, with one warning naming both remedies', async () => {
   const warnings = [];
   const calls = [];
   const provider = defaultChainOn(
@@ -165,7 +161,7 @@ test('AC-2: neither CLI → native closes alone with one warning naming both rem
   );
   assert.deepEqual(
     provider.chain.inline.map((e) => e.name),
-    ['native'],
+    [],
   );
   await provider.runReview(STORY_INPUT);
   assert.deepEqual(calls, []);
@@ -226,10 +222,7 @@ test('schema: llm-review is an accepted codeReview.providers name', () => {
     },
     delivery: {
       codeReview: {
-        providers: [
-          { name: 'native' },
-          { name: 'llm-review', scopes: ['story'], optional: true },
-        ],
+        providers: [{ name: 'llm-review', scopes: ['story'], optional: true }],
       },
     },
   });
@@ -269,14 +262,6 @@ async function renderedPrompts(t, input) {
         },
       }),
   }).runReview(input);
-  await createSecurityReviewProvider({
-    probeFn: () => true,
-    spawnFn: (_file, argv) => {
-      prompts['security-review'] = argv[1];
-      return { status: 0, stdout: '[]', stderr: '' };
-    },
-  }).runReview(input);
-  prompts.ultrareview = buildUltrareviewMessage(input);
   return prompts;
 }
 
@@ -288,12 +273,7 @@ test('AC-2: every LLM-backed provider renders the exhaustive directive on a firs
     exhaustive: true,
   });
   const later = await renderedPrompts(t, { ...STORY_INPUT, depth: 'deep' });
-  const providers = [
-    'code-review',
-    'codex-cli',
-    'security-review',
-    'ultrareview',
-  ];
+  const providers = ['code-review', 'codex-cli'];
   assert.deepEqual(Object.keys(first).sort(), providers);
   for (const name of providers) {
     assert.ok(first[name].includes(EXHAUSTIVE_DIRECTIVE), name);

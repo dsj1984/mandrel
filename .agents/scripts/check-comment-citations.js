@@ -3,14 +3,13 @@
 /**
  * check-comment-citations.js — fail when a comment the branch (or the index)
  * adds cites a Story, PR or issue number outside a `shortcut:` trigger. The
- * rule, its scope and its patterns live in `lib/comment-citations.js`, which
- * the held review reads too, so the two cannot disagree.
+ * rule, its scope and its patterns live in `lib/comment-citations.js`.
  */
 
 import { parseStandardCliArgs } from './lib/cli/standard-args.js';
 import { runAsCli } from './lib/cli-utils.js';
 import { scanCommentCitations } from './lib/comment-citations.js';
-import { commentCitationInstall } from './lib/config/comment-citation-install.js';
+import { installedExternalIds } from './lib/config/comment-citation-install.js';
 import { resolveConfig } from './lib/config-resolver.js';
 
 const EXIT = Object.freeze({ clean: 0, findings: 1, usage: 2 });
@@ -38,7 +37,7 @@ export function parseArgs(argv) {
  */
 function externalIdsFor(opts, config) {
   if (opts.externalIds.length > 0 || !opts.staged) return opts.externalIds;
-  return commentCitationInstall(config).externalIds;
+  return installedExternalIds(config);
 }
 
 /**

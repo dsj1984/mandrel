@@ -31,7 +31,7 @@ function stop(runs) {
     config: {},
     readReviewHistory: () => ({ runs, overridden: [] }),
   };
-  const result = criticalStop(ctx, { findings: [] }, { evidencePath: null });
+  const result = criticalStop(ctx, { evidencePath: null });
   return { result, round: ctx.reviewRound };
 }
 

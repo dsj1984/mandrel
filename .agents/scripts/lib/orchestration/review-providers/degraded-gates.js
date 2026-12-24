@@ -188,32 +188,6 @@ export function degradationEnvelope(degradations) {
 }
 
 /**
- * A throwing entry is logged and skipped; reporting must never fail a review.
- *
- * @param {ReadonlyArray<{ name: string, provider: { getDegradations?: Function } }>} entries
- * @param {{ warn?: Function }} [logger]
- * @returns {Promise<GateDegradation[]>}
- */
-export async function mergeChainDegradations(entries, logger) {
-  const merged = [];
-  for (const entry of entries) {
-    if (typeof entry.provider?.getDegradations !== 'function') continue;
-    try {
-      merged.push(
-        ...normalizeDegradations(await entry.provider.getDegradations()),
-      );
-    } catch (err) {
-      logger?.warn?.(
-        `[code-review] Inline provider "${entry.name}" getDegradations threw; skipping. ${
-          err?.message ?? err
-        }`,
-      );
-    }
-  }
-  return merged;
-}
-
-/**
  * Consumers parse this line and count it against the bullets of
  * {@link renderDegradedGatesSection}: keep both forms, and the same rows.
  *

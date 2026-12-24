@@ -512,7 +512,7 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   a CRITICAL that is still there costs no other step. A CRITICAL still
   blocking after verification gets one class sweep: every other location of
   the same defect joins its `instances`, so one fix commit covers the class
-  (at most three classes a run, never a checker-backed family). The
+  (at most three classes a run). The
   verifier, the sweep and the re-check of an earlier CRITICAL run on the
   primary review's CLI, never the other one: a missing CLI leaves the
   CRITICAL blocking.
@@ -530,9 +530,7 @@ node <main-repo>/.agents/scripts/story-review-compute.js --story <storyId> --cwd
   that each find something new, the earlier ones fixed, do not block before
   the last. The friction comment names the trigger and each open CRITICAL. Once an
   operator clears the block, a fix that reviews clean hands off: the cap is
-  checked only on a CRITICAL. A run whose CRITICALs are all backed by an
-  installed checker settles `fix-required` naming the checker instead — fix
-  what the checker reports.
+  checked only on a CRITICAL.
 - **An adopted review is still a review.** The CRITICAL halt and
   `--override-review-block` apply to an adopted result unchanged. Anything
   short of CRITICAL goes in the hand-off as the severity tally.

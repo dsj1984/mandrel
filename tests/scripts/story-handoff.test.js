@@ -5713,57 +5713,32 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       title: `cites a ticket (${id})`,
       instances: [{ file, line: 1 }],
     });
-  const haltedWith = (...findings) => ({
-    ...HALTED,
-    findings,
-    checkerRuns: { 'comment-citations': 'fail' },
-  });
-
-  test('an installed checker-backed CRITICAL at the cap stays fix-required and names the checker', async () => {
-    const h = harness({
-      deposit: haltedWith(cites('t1')),
-      history: {
-        runs: [checkedRunOf(cites('t1')), checkedRunOf(cites('t1'))],
-        overridden: [],
-      },
-      config: configFor(INSTALLED),
-    });
-    const { envelope, exitCode } = await h.run();
-    assert.equal(exitCode, 2);
-    assert.equal(envelope.cause, 'review-critical');
-    assert.equal(h.blocks.length, 0, 'no agent::blocked');
-    const review = envelope.steps.find((s) => s.name === 'review');
-    assert.match(review.detail, /check-comment-citations\.js/);
-    assert.match(review.detail, /never count toward/);
-  });
-
-  test('a citation CRITICAL located only in .sql, .feature, .css or .astro files is checker-backed', async () => {
-    for (const file of [
-      'db/1.sql',
-      'e2e/a.feature',
-      'web/a.css',
-      'web/A.astro',
-    ]) {
-      const c = () => cites('n1', 'comment-cites-ticket', file);
-      const h = harness({
-        deposit: haltedWith(c()),
-        history: {
-          runs: [checkedRunOf(c()), checkedRunOf(c())],
-          overridden: [],
-        },
-        config: configFor(INSTALLED),
-      });
-      const { envelope, exitCode } = await h.run();
-      assert.equal(envelope.status, 'fix-required', file);
-      assert.equal(envelope.cause, 'review-critical', file);
-      assert.equal(exitCode, 2, file);
-      assert.equal(h.blocks.length, 0, file);
+  test('a citation CRITICAL at the cap blocks like any other, checker listed or not', async () => {
+    const files = ['src/a.js', 'db/1.sql', 'web/a.css', 'docs/guide.md'];
+    for (const config of [configFor(INSTALLED), undefined]) {
+      for (const file of files) {
+        const c1 = () => cites('t1', 'comment-cites-ticket', file);
+        // Older records carry `checkerRuns`; it no longer changes the count.
+        const h = harness({
+          deposit: { ...HALTED, findings: [c1()] },
+          history: {
+            runs: [checkedRunOf(c1()), checkedRunOf(c1())],
+            overridden: [],
+          },
+          ...(config ? { config } : {}),
+        });
+        const { envelope, exitCode } = await h.run();
+        assert.equal(exitCode, 1, file);
+        assert.equal(envelope.cause, 'review-cap', file);
+        assert.equal(envelope.reviewRound.persistent, 2, file);
+        assert.equal(h.blocks.length, 1, file);
+      }
     }
   });
 
-  test('a checker-backed round is not counted, so a later judgment CRITICAL is round 1', async () => {
+  test('a citation round counts toward a later CRITICAL’s round number', async () => {
     const h = harness({
-      deposit: haltedWith(critical('j1')),
+      deposit: { ...HALTED, findings: [critical('j1')] },
       history: {
         runs: [checkedRunOf(cites('t1')), runOf(critical('j1'))],
         overridden: [],
@@ -5771,81 +5746,22 @@ describe('story-handoff — the held-review round cap (Story #6099)', () => {
       config: configFor(INSTALLED),
     });
     const { envelope } = await h.run();
-    assert.equal(envelope.status, 'fix-required');
-    assert.deepEqual(envelope.reviewRound, {
-      round: 1,
-      cap: 2,
-      persistent: 1,
-      ceiling: 4,
-      stalled: 0,
-      hardStop: 8,
-    });
+    assert.equal(envelope.cause, 'review-critical');
+    assert.equal(envelope.reviewRound.round, 2);
   });
 
-  test('any judgment CRITICAL at the cap still blocks, checker installed or not', async () => {
-    for (const config of [configFor(INSTALLED), undefined]) {
-      const h = harness({
-        deposit: haltedWith(cites('t1'), critical('j1')),
-        history: {
-          runs: [runOf(critical('j1')), runOf(cites('t1'), critical('j1'))],
-          overridden: [],
-        },
-        ...(config ? { config } : {}),
-      });
-      const { envelope } = await h.run();
-      assert.equal(envelope.cause, 'review-cap');
-      assert.equal(h.blocks.length, 1);
-    }
-  });
-
-  test('a citation CRITICAL the checker cannot verify still counts and blocks at the cap', async () => {
-    const doc = () => cites('d1', 'comment-cites-ticket', 'docs/guide.md');
-    const outOfScope = harness({
-      deposit: haltedWith(doc()),
-      history: { runs: [runOf(doc()), runOf(doc())], overridden: [] },
-      config: configFor(INSTALLED),
-    });
-    assert.equal((await outOfScope.run()).envelope.cause, 'review-cap');
-    const errored = harness({
-      deposit: {
-        ...haltedWith(cites('t1')),
-        checkerRuns: { 'comment-citations': 'error' },
-      },
-      history: {
-        runs: [runOf(cites('t1')), runOf(cites('t1'))],
-        overridden: [],
-      },
-      config: configFor(INSTALLED),
-    });
-    assert.equal((await errored.run()).envelope.cause, 'review-cap');
-  });
-
-  test('without the checker a citation CRITICAL counts and blocks at the cap as before', async () => {
-    const h = harness({
-      deposit: haltedWith(cites('t1')),
-      history: {
-        runs: [runOf(cites('t1')), runOf(cites('t1'))],
-        overridden: [],
-      },
-    });
-    const { envelope } = await h.run();
-    assert.equal(envelope.cause, 'review-cap');
-  });
-
-  test('two aliases of one family are listed once in the friction text', async () => {
+  test('an overridden citation CRITICAL is not a round', async () => {
     const h = harness({
       deposit: HALTED,
       history: {
-        runs: [
-          runOf(cites('a1'), cites('a2', 'comment-cites-ticket-number')),
-          runOf(cites('a1')),
-        ],
-        overridden: [],
+        runs: [runOf(cites('t1')), runOf(cites('t1')), runOf(critical('j1'))],
+        overridden: ['t1'],
       },
+      config: configFor(INSTALLED),
     });
-    await h.run();
-    const titles = h.blocks[0].detail.match(/^- /gm);
-    assert.equal(titles.length, 1);
+    const { envelope } = await h.run();
+    assert.equal(envelope.cause, 'review-critical');
+    assert.equal(envelope.reviewRound.round, 1);
   });
 
   test('a clean review carries no reviewRound and never reads the history', async () => {
