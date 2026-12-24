@@ -1204,6 +1204,10 @@
       "symbol": "storiesOverlap"
     },
     {
+      "file": ".agents/scripts/lib/wave-runner/tick-beat.js",
+      "symbol": "buildReadySetEnvelope"
+    },
+    {
       "file": ".agents/scripts/lib/workspace-provisioner.js",
       "symbol": "resolveWorkspaceFiles"
     },
