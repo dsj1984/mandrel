@@ -706,7 +706,7 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
       storyBranch: 'story-5784',
       baseBranch: 'main',
       config: { project: { baseBranch: 'main' }, delivery: { routing } },
-      story: { title: 't' },
+      story: { title: 'feat: Start the Story (refs #5784)' },
       runtime: { worktreeEnabled: true },
       workCwd: '/tmp/wt',
       worktreeCreated: true,
@@ -719,10 +719,9 @@ describe('composeStoryInitResult — board-sync summary (Story #5784)', () => {
 
   it('carries the Story-start title on the stdout line, null when off or dry', () => {
     const { result, summary } = compose(null);
-    const command =
-      'node .agents/scripts/session-title.js --event deliver --ids 5784';
-    assert.equal(summary.sessionTitle, command);
-    assert.equal(result.sessionTitle, command);
+    const title = { title: '◑ #5784: Start the Story', apply: true };
+    assert.deepEqual(summary.sessionTitle, title);
+    assert.deepEqual(result.sessionTitle, title);
     assert.equal(
       compose(null, { routing: { sessionTitles: false } }).summary.sessionTitle,
       null,

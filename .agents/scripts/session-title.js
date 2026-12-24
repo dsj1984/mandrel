@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 /**
- * The one place a session title is built. Workflows cite it with an event and
- * apply the printed title through the host (runbooks/session-titles.md); they
- * never compose a title inline.
+ * Prints the session title for one workflow event. Audit and QA runs, and
+ * instructions outside the shipped workflows, call it; every other run reads
+ * the same title off its entry envelope. Both come from the one builder,
+ * `lib/orchestration/run-session-title.js`.
  *
- * Shape: `<glyph>[ <status>][ <ids>:][ <summary>]`, at most 60 characters. An
- * id event's summary is the first ticket's title, looked up here; a failed
+ * An id event's summary is the first ticket's title, looked up here; a failed
  * lookup leaves the id-only title.
  *
  * Exit codes: 0 a title (or `apply: false` when disabled), 2 a usage error.
@@ -16,33 +16,22 @@ import { parseArgs } from 'node:util';
 import { runAsCli } from './lib/cli-utils.js';
 import { getDeliveryRouting } from './lib/config/delivery-routing.js';
 import { resolveConfig } from './lib/config-resolver.js';
+import {
+  boundedLookup,
+  collapseText,
+  MAX_TITLE,
+  stageTitle,
+  TITLE_EVENTS,
+} from './lib/orchestration/run-session-title.js';
 import { createProvider } from './lib/provider-factory.js';
 
-const MAX_TITLE = 60;
-const LOOKUP_TIMEOUT_MS = 3000;
-
-/**
- * event → glyph, status noun (null: the glyph alone names the stage), and the
- * one input it takes (null: none). The ticket lifecycle fills the circle:
- * ○ ◔ ◑ ◕ ●, with ⊗ for blocked.
- */
-const EVENTS = Object.freeze({
-  'plan-seed': { glyph: '○', status: null, input: 'summary' },
-  'plan-ticket': { glyph: '○', status: null, input: 'ids' },
-  planned: { glyph: '◔', status: null, input: 'ids' },
-  deliver: { glyph: '◑', status: null, input: 'ids' },
-  'deliver-prompt': { glyph: '◑', status: null, input: 'summary' },
-  landing: { glyph: '◕', status: null, input: 'ids' },
-  delivered: { glyph: '●', status: null, input: 'ids' },
-  blocked: { glyph: '⊗', status: null, input: 'ids' },
-  orchestrate: { glyph: '◑', status: 'Orchestrating', input: null },
-  audit: { glyph: '◑', status: 'Audit', input: 'lens' },
-  audited: { glyph: '●', status: 'Audit', input: 'lens' },
-  qa: { glyph: '◑', status: 'QA', input: 'summary' },
-  'qa-done': { glyph: '●', status: 'QA', input: 'summary' },
-});
-
 const INPUTS = ['ids', 'summary', 'lens'];
+
+const DISABLED = Object.freeze({
+  title: null,
+  apply: false,
+  reason: 'disabled',
+});
 
 const HELP = `Usage: node .agents/scripts/session-title.js --event <name> [--ids <id,id,...> | --summary "<text>" | --lens <name>] [--json]
 
@@ -58,7 +47,7 @@ ticket lifecycle carries no status word: the glyph is the stage (○ planning,
 ◔ planned, ◑ delivering, ◕ landing, ● delivered, ⊗ blocked).
 
 Events (input → title):
-${Object.entries(EVENTS)
+${Object.entries(TITLE_EVENTS)
   .map(
     ([name, { glyph, status, input }]) =>
       `  ${name.padEnd(15)}${(input ? `--${input}` : '(none)').padEnd(11)}${[glyph, status, input === 'ids' ? '<ids>: <ticket title>' : input && `<${input}>`].filter(Boolean).join(' ')}`,
@@ -87,71 +76,15 @@ function parseIds(raw) {
   return ids;
 }
 
-function formatIds(ids) {
-  if (ids.length <= 3) return ids.map((id) => `#${id}`).join(' ');
-  const nums = ids.map(Number);
-  return `#${Math.min(...nums)}–#${Math.max(...nums)} (${ids.length})`;
-}
-
-function collapse(raw) {
-  return raw
-    .replace(/\s+/g, ' ')
-    .replace(/\p{Cc}/gu, '')
-    .replace(/ +/g, ' ')
-    .trim();
-}
-
 /**
- * Reduce a ticket title to its subject: no Conventional-Commit prefix and no
- * trailing issue reference.
- */
-export function normaliseTicketTitle(raw) {
-  if (typeof raw !== 'string') return '';
-  return collapse(raw)
-    .replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '')
-    .replace(/\s*\((refs\s+)?#\d+\)$/i, '')
-    .trim();
-}
-
-/**
- * Cut text to the budget at a word boundary with `…`; '' when not one word
- * fits.
- */
-function trimToWords(text, budget) {
-  if ([...text].length <= budget) return text;
-  const words = text.split(' ');
-  while (words.length > 1) {
-    words.pop();
-    const candidate = `${words.join(' ')}…`;
-    if ([...candidate].length <= budget) return candidate;
-  }
-  return '';
-}
-
-/**
- * Fit the summary into what the head and id group leave of MAX_TITLE. The id
- * group leads so a sidebar cutting the title on the right keeps it; its colon
- * appears only when a summary follows.
+ * Validate the flags of one event into the builder's input.
  *
- * @param {{ head: string, idGroup: string }} parsed
- */
-function fit({ head, idGroup }, summary) {
-  const lead = [head, idGroup].filter(Boolean).join(' ');
-  const colon = idGroup ? ':' : '';
-  const text = trimToWords(
-    summary,
-    MAX_TITLE - [...lead].length - colon.length - 1,
-  );
-  return text ? `${lead}${colon} ${text}` : lead;
-}
-
-/**
  * @param {{ event?: string, ids?: string, summary?: string, lens?: string }} values
- * @returns {{ head: string, ids: string[] | null, idGroup: string, text: string }}
+ * @returns {{ ids?: string[], text?: string }}
  */
 function parseEvent(values) {
-  const spec = Object.hasOwn(EVENTS, values.event ?? '')
-    ? EVENTS[values.event]
+  const spec = Object.hasOwn(TITLE_EVENTS, values.event ?? '')
+    ? TITLE_EVENTS[values.event]
     : null;
   if (!spec) {
     throw new UsageError(
@@ -165,71 +98,16 @@ function parseEvent(values) {
       `${values.event} takes ${spec.input ? `--${spec.input}` : 'no input'}`,
     );
   }
-  const head = [spec.glyph, spec.status].filter(Boolean).join(' ');
-  if (spec.input === 'ids') {
-    const ids = parseIds(values.ids);
-    return { head, ids, idGroup: formatIds(ids), text: '' };
-  }
-  if (!spec.input) return { head, ids: null, idGroup: '', text: '' };
-  const text = collapse(values[spec.input]);
+  if (!spec.input) return {};
+  if (spec.input === 'ids') return { ids: parseIds(values.ids) };
+  const text = collapseText(values[spec.input]);
   if (text === '') throw new UsageError(`--${spec.input} is empty`);
-  return { head, ids: null, idGroup: '', text };
+  return { text };
 }
 
 async function lookupTicketTitle(id, config) {
   const ticket = await createProvider(config).getTicket(Number(id));
   return ticket?.title ?? null;
-}
-
-/**
- * Bound a lookup: any failure or a timeout yields null.
- *
- * @param {() => Promise<string|null>} lookup
- */
-async function boundedLookup(lookup, timeoutMs) {
-  let timer;
-  const timeout = new Promise((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs);
-  });
-  try {
-    return await Promise.race([lookup().catch(() => null), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * The title object for one event: `{ title, apply: true }`, or
- * `{ title: null, apply: false, reason: 'disabled' }` when titles are off.
- * `lookupTitle` returns an id event's raw ticket title; it decides what a
- * failed lookup means, so the CLI bounds it and the resolve envelope lets it
- * throw.
- *
- * @param {{ event?: string, ids?: string, summary?: string, lens?: string }} values
- * @param {{ config: object, lookupTitle: (id: string) => Promise<string|null> }} deps
- * @returns {Promise<{ title: string|null, apply: boolean, reason?: string }>}
- */
-async function buildSessionTitle(values, { config, lookupTitle }) {
-  const parsed = parseEvent(values);
-  if (!getDeliveryRouting(config).sessionTitles) {
-    return { title: null, apply: false, reason: 'disabled' };
-  }
-  const summary = parsed.ids
-    ? normaliseTicketTitle(await lookupTitle(parsed.ids[0]))
-    : parsed.text;
-  return { title: fit(parsed, summary), apply: true };
-}
-
-/**
- * The `deliver` title for a resolved id set, or null when it cannot be built.
- *
- * @param {(id: string) => Promise<string|null>} lookupTitle
- */
-export function openingTitle(ids, config, lookupTitle) {
-  return buildSessionTitle(
-    { event: 'deliver', ids: ids.join(',') },
-    { config, lookupTitle },
-  ).catch(() => null);
 }
 
 /**
@@ -247,12 +125,13 @@ export async function runSessionTitle(
   {
     resolveConfigImpl = resolveConfig,
     lookupTitleImpl = lookupTicketTitle,
-    lookupTimeoutMs = LOOKUP_TIMEOUT_MS,
+    lookupTimeoutMs,
     stdout = process.stdout,
     stderr = process.stderr,
   } = {},
 ) {
   let values;
+  let input;
   try {
     ({ values } = parseArgs({
       args: argv,
@@ -266,17 +145,23 @@ export async function runSessionTitle(
       strict: true,
       allowPositionals: false,
     }));
-    parseEvent(values);
+    input = parseEvent(values);
   } catch (err) {
     stderr.write(`[session-title] ${err.message}\n\n${HELP}`);
     return 2;
   }
   const config = resolveConfigImpl();
-  const result = await buildSessionTitle(values, {
-    config,
-    lookupTitle: (id) =>
-      boundedLookup(() => lookupTitleImpl(id, config), lookupTimeoutMs),
-  });
+  if (!getDeliveryRouting(config).sessionTitles) {
+    stdout.write(`${JSON.stringify(DISABLED)}\n`);
+    return 0;
+  }
+  const ticketTitle =
+    input.ids &&
+    (await boundedLookup(
+      () => lookupTitleImpl(input.ids[0], config),
+      lookupTimeoutMs,
+    ));
+  const result = stageTitle(config, values.event, { ...input, ticketTitle });
   stdout.write(`${JSON.stringify(result)}\n`);
   return 0;
 }

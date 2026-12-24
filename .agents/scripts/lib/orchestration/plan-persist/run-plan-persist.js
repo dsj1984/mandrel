@@ -636,10 +636,13 @@ function plannedNextActions({ dryRun, containerEpic, created }) {
  * `planned` over the container Epic when one groups the run, else the
  * created Stories; null on a dry run, which persisted nothing to title.
  *
- * @returns {string | null}
+ * @returns {{ title: string, apply: true } | null}
  */
 function plannedTitle({ config, dryRun, containerEpic, created }) {
   if (dryRun) return null;
-  const ids = containerEpic ? [containerEpic.id] : created.map((s) => s.id);
-  return stageTitle(config, 'planned', { ids });
+  const titled = containerEpic ? [containerEpic] : created;
+  return stageTitle(config, 'planned', {
+    ids: titled.map((ticket) => ticket.id),
+    ticketTitle: titled[0]?.title,
+  });
 }

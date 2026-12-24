@@ -679,6 +679,38 @@ describe('story-deliver-terminal — revalidation (Story #6050)', () => {
   });
 });
 
+describe('story-deliver-terminal — sessionTitle', () => {
+  const errorsFor = (sessionTitle) =>
+    validateTerminalEnvelope({
+      ...buildTerminalEnvelope({
+        storyId: 4543,
+        status: 'landed',
+        phase: 'done',
+        nextCommand: null,
+        elapsedSeconds: 1,
+      }),
+      sessionTitle,
+    }).errors;
+
+  it('accepts the finished title object and null', () => {
+    assert.deepEqual(errorsFor({ title: '● #4543: Land it', apply: true }), []);
+    assert.deepEqual(errorsFor(null), []);
+  });
+
+  it('rejects a string, an empty title, a false apply and an unknown key', () => {
+    for (const bad of [
+      'node .agents/scripts/session-title.js --event delivered --ids 4543',
+      '● #4543',
+      { title: '', apply: true },
+      { title: '● #4543', apply: false },
+      { title: '● #4543' },
+      { title: '● #4543', apply: true, reason: 'x' },
+    ]) {
+      assert.ok(errorsFor(bad).length > 0, JSON.stringify(bad));
+    }
+  });
+});
+
 describe('story-deliver-terminal — blocked / failed', () => {
   it('blocked carries a shared-classifier class and a friction pointer', () => {
     const env = buildTerminalEnvelope({

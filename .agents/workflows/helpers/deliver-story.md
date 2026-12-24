@@ -55,7 +55,7 @@ node .agents/scripts/single-story-init.js --story <storyId>
 Every script below documents its own flags — run it with `--help`.
 It validates `type::story`, takes the Story lease, seeds `story-<id>` from
 `baseBranch`, materializes a worktree and flips `agent::executing` (reference
-§ Step 0). Capture `workCwd` from the envelope; an inline run also runs its
+§ Step 0). Capture `workCwd` from the envelope; an inline run also applies its
 non-null `sessionTitle`
 ([runbook](../../docs/runbooks/session-titles.md#applying-a-title)).
 
@@ -156,7 +156,7 @@ hand-composed object. Statuses, exits and fields: **digest § 6** (SSOT: the
 shipped [schema](../../schemas/story-deliver-terminal.schema.json)).
 `pending` is the only sanctioned no-merge ending.
 
-An inline run also runs each close terminal's non-null `sessionTitle`
+An inline run also applies each close terminal's non-null `sessionTitle`
 ([runbook](../../docs/runbooks/session-titles.md#applying-a-title)); a
 `deliver-run.js` run titles from its beat instead. A non-empty
 `nextActions[]` ends the turn on the closing question card
