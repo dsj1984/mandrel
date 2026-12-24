@@ -90,7 +90,7 @@ test('lens: resolves its runtime target from config, never a hardcoded URL', () 
   // grown a second copy of the resolution it delegates.
   assert.match(lens, /audit-lens-core\.md#runtime-pass/);
   assert.doesNotMatch(lens, /resolveQaEnvironment/);
-  assert.match(lensCore, /resolveQaEnvironment/);
+  assert.match(lensCore, /qa-ledger\.js start --mode explore --env/);
   assert.match(lensCore, /qa\.environments/);
   for (const text of [lens, lensCore]) {
     assert.ok(

@@ -18,6 +18,7 @@ import {
   semanticKeyFooter,
   semanticKeyFor,
 } from '../../../.agents/scripts/lib/findings/route-finding.js';
+import { toFinding as fromQaFinding } from '../../../.agents/scripts/lib/qa/triage-seed.js';
 
 /**
  * Build a contract-grade issue store. Issues are indexed by the fingerprint
@@ -61,25 +62,6 @@ function fromAuditFinding(f) {
     primaryFile: f.primaryFile,
     severity: f.severity,
     labels: f.labels,
-  };
-}
-
-/**
- * Map a QA-harness `F#` finding (the console/network-derived shape produced by
- * `console-allowlist.js`) onto the same canonical identity. The QA harness
- * names its fields differently
- * (`classification`/`surface`/`symptom`/`disposition`), so the adapter
- * projects them onto {title, area, primaryFile, severity, labels} before
- * routing — proving a structurally different producer resolves through the
- * *same* routeFinding entrypoint.
- */
-function fromQaFinding(f) {
-  return {
-    title: f.symptom,
-    area: f.classification,
-    primaryFile: f.surface,
-    severity: f.disposition === 'blocker' ? 'high' : 'low',
-    labels: [`qa:${f.classification}`],
   };
 }
 
@@ -145,7 +127,7 @@ test('contract: mixed open+closed store prefers the open match', async () => {
 // --- Shared entrypoint: audit-to-stories AND qa-explore route through routeFinding ---
 //
 // These tests prove an
-// audit-to-stories-shaped finding and a qa-explore-shaped finding both
+// audit-to-stories-shaped finding and a QA ledger item both
 // resolve through the SAME routeFinding entrypoint after each producer's
 // native shape is projected onto the canonical identity. There is no
 // second dedup path — the only thing that differs between producers is the
@@ -160,17 +142,14 @@ const auditFinding = {
 };
 
 const qaFinding = {
-  id: 'F7',
-  classification: 'console-error',
-  surface: '/checkout',
-  symptom: 'Uncaught TypeError reading "total" of undefined on checkout',
-  likelyRootCause: null,
-  disposition: 'blocker',
-  acceptance: null,
-  evidence: {
-    console: [{ level: 'error', text: 'TypeError: ...' }],
-    network: [],
-  },
+  id: 'L7',
+  title: 'Checkout reads "total" of undefined',
+  class: 'product-bug',
+  severity: 'high',
+  coverage: '/checkout',
+  evidence: 'Uncaught TypeError reading "total" of undefined on checkout',
+  locus: 'src/checkout/total.js:12',
+  missingTest: null,
 };
 
 test('contract: an audit-to-stories-shaped finding routes to new through routeFinding', async () => {

@@ -497,9 +497,10 @@ scoped test run) belong in `verify[]` as exact commands.
 ### QA workflows: explore, assist, and run-harness
 
 Three complementary QA workflows sit alongside the automated pyramid, all
-reading the consumer's `qa.*` contract through
-[`resolve-qa-contract.js`](../.agents/scripts/lib/qa/resolve-qa-contract.js) (which
-fails loudly when no `qa` block is bound):
+reading the consumer's `qa.*` contract through one command,
+[`qa-ledger.js`](../.agents/scripts/qa-ledger.js) (which fails loudly when no
+`qa` block is bound). It starts the session, records redacted findings on the
+ledger, and triages them into a `/mandrel-plan` seed:
 
 - **[`/qa-explore`](../.agents/workflows/qa-explore.md)** — **agent-led**
   Plan → Capture → Triage sweep of a named surface (read-only capture; every
@@ -510,7 +511,7 @@ fails loudly when no `qa` block is bound):
   `/mandrel-plan`.
 - **[`/qa-run`](../.agents/workflows/qa-run.md)** — the **automated
   complement**: steps a known set of Gherkin `.feature` scenarios through a
-  real browser into structured `F#` findings.
+  real browser and records what breaks on the same ledger.
 
 Consumer adoption steps are in
 [`README.md` § Adopting the QA harness](../.agents/README.md#adopting-the-qa-harness).

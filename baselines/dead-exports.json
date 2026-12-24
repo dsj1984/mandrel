@@ -11,10 +11,6 @@
       "symbol": "BASELINE_KIND_SCHEMA_FILES"
     },
     {
-      "file": ".agents/scripts/lib/findings/classify-finding.js",
-      "symbol": "__testing"
-    },
-    {
       "file": ".agents/scripts/lib/orchestration/git-cleanup/phases/git-probes.js",
       "symbol": "defaultGhRunner"
     },
