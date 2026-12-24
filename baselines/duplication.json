@@ -280,9 +280,9 @@
     },
     {
       "path": "scripts/prune-baseline-orphans.js",
-      "duplicatedLines": 25,
+      "duplicatedLines": 23,
       "totalLines": 159,
-      "percentage": 15.72
+      "percentage": 14.47
     }
   ]
 }
