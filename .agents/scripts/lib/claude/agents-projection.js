@@ -13,6 +13,7 @@ import { applyAgentModel, getAgentModels } from '../config/agent-models.js';
 import { overlayRoot } from '../config/git-roots.js';
 import { readJsonOrNull } from '../json-utils.js';
 import { dirExists } from '../util/paths.js';
+import { isGeneratedEntry, writeProjection } from './write-projection.js';
 
 export const CLAUDE_AGENTS_DIR = '.claude/agents';
 
@@ -86,14 +87,15 @@ export function expectedClaudeAgents({
   return expected;
 }
 
+/** The project's own agents beside them are not listed. */
 export function listGeneratedClaudeAgents(destDir) {
   return agentFilesIn(destDir)
-    .filter((f) => !f.startsWith('.'))
+    .filter((f) => !f.startsWith('.') && isGeneratedEntry(destDir, f))
     .sort();
 }
 
 /**
- * Write the projection, reap orphans, skip unchanged files.
+ * Write the projection, reap generated orphans, skip unchanged files.
  *
  * @param {{
  *   projectRoot: string,
@@ -124,27 +126,13 @@ export function syncClaudeAgents({
     warn,
   });
 
-  const removed = [];
-  for (const name of agentFilesIn(destDir)) {
-    if (expected.has(name)) continue;
-    fs.unlinkSync(path.join(destDir, name));
-    removed.push(name);
-    log(`  removed  ${name} (no longer in .agents/agents)`);
-  }
-
-  const written = [];
-  for (const [name, body] of expected) {
-    const dest = path.join(destDir, name);
-    let current = null;
-    try {
-      current = fs.readFileSync(dest, 'utf8');
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
-    }
-    if (current === body) continue;
-    fs.writeFileSync(dest, body, 'utf8');
-    written.push(name);
-    log(`  synced   ${name}`);
-  }
-  return { written, removed, total: expected.size };
+  return writeProjection({
+    destDir,
+    where: CLAUDE_AGENTS_DIR,
+    source: '.agents/agents',
+    expected,
+    onDisk: agentFilesIn(destDir),
+    log,
+    warn,
+  });
 }

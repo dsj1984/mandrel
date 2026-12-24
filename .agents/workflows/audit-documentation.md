@@ -89,7 +89,7 @@ Fold the results in as findings:
 - **Generator dirtiness** (any `--check` reporting stale output, including
   a stale `.claude/commands/` mirror) becomes **one single finding** with
   `dimension` `Generator Drift` — never per-line findings — whose
-  remediation is "rerun `npm run docs:gen` / `npm run sync:commands` and
+  remediation is "rerun `npm run docs:gen` / `npx mandrel sync` and
   commit the regenerated output".
 
 The **read-tier map** — `resolve-doc-tiers.js --json` — is not itself a

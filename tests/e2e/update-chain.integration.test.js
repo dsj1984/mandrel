@@ -8,8 +8,7 @@ import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
  * production chain against a real temp consumer:
  *
  *   resolve newest (`npm view`) → install the new version (real `npm install`) →
- *   re-exec `mandrel sync` / `sync-commands` / `sync-agents` / `doctor` from the
- *   **newly-installed** binary →
+ *   re-exec `mandrel sync` / `doctor` from the **newly-installed** binary →
  *   surface the changelog.
  *
  * It is the only test that proves the `mandrel update` cycle end-to-end over a
@@ -106,7 +105,7 @@ const PACKAGE_NAME = 'mandrel';
 
 /**
  * Hard ceiling for a single `mandrel update` run. Generous (real `npm install`
- * + four child-process re-exec phases) but bounded, so a regression that
+ * + two child-process re-exec phases) but bounded, so a regression that
  * deadlocks the chain fails the test fast instead of hanging CI.
  */
 const UPDATE_TIMEOUT_MS = 180_000;
@@ -426,6 +425,14 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
     if (COLD_CACHE_SKIP) return;
     const { dir, binPath } = seedConsumer();
     writeConfig(dir, OLD_CONFIG);
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\n');
+    for (const args of [
+      ['init', '-q'],
+      ['add', '-A'],
+      ['commit', '-qm', 'consumer'],
+    ]) {
+      git(dir, ...args);
+    }
     registry = await startLocalRegistry({
       tarballPath: newestTarball,
       version: newestVersion,
@@ -459,6 +466,17 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
       fs.rmSync(createdDirs.pop(), { recursive: true, force: true });
     }
   });
+
+  // A git hook's GIT_DIR would point this at the checkout under test.
+  const gitEnv = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
+  const git = (dir, ...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args],
+      { cwd: dir, encoding: 'utf8', env: gitEnv },
+    );
 
   const configPath = (dir) => path.join(dir, '.agentrc.json');
   const writeConfig = (dir, config) =>
@@ -578,6 +596,42 @@ describe('mandrel update — real-binary upgrade chain (e2e)', () => {
       run.stdout,
       /moved \.agentrc\.json delivery\.acceptanceEval\.maxRounds = 3 to delivery\.codeReview\.maxRounds/,
     );
+
+    // 7. The closing line names that tracked config beside the bump.
+    assert.match(
+      run.stdout,
+      /git add package\.json package-lock\.json \.agentrc\.json\n/,
+      detail,
+    );
+
+    // 8. The one sync phase generated both hosts' files.
+    for (const rel of [
+      '.claude/commands/mandrel-plan.md',
+      '.claude/agents/story-worker.md',
+      '.agents/skills/workflows/mandrel-plan/SKILL.md',
+      '.codex/agents/mandrel-story-worker.toml',
+    ]) {
+      assert.ok(fs.existsSync(path.join(dir, rel)), `${rel}${detail}`);
+    }
+  });
+
+  it('lets an updater released earlier finish its phases against this version', {
+    skip: COLD_CACHE_SKIP,
+  }, async () => {
+    const { dir, binPath } = copyUpgraded('mandrel-e2e-old-updater-');
+    for (const phase of [
+      'sync',
+      'sync-commands',
+      'sync-agents',
+      'migrate',
+      'doctor',
+    ]) {
+      const run = await runBinary(binPath, [phase], {
+        cwd: dir,
+        env: updateEnv(registry.url),
+      });
+      assert.equal(run.status, 0, `${phase}\n${run.stdout}\n${run.stderr}`);
+    }
   });
 
   it('frees a consumer already stuck on a retired key, by `sync` or by `update`', {

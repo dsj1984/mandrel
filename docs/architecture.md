@@ -350,8 +350,8 @@ It is a boundary of **who invokes**, not of where the file lives: both sets
 resolve under `.agents/scripts/`. `bin/` holds exactly two files
 (`bin/mandrel.js`, the subcommand dispatcher, and `bin/postinstall.js`), with
 the implementations in `lib/cli/`. The Epic #3435 plan to relocate the
-lifecycle set into `bin/` was **not** carried out — `lib/cli/`'s `sync`,
-`sync-commands`, and `sync-agents` delegate back into the engines below.
+lifecycle set into `bin/` was **not** carried out — `lib/cli/`'s `sync` calls
+back into the same projection modules as the scripts below.
 
 **Lifecycle scripts** are invoked only by human operators — never by agent
 sessions, git hooks, or CI. Every one is still at `.agents/scripts/<name>`:
@@ -360,7 +360,8 @@ sessions, git hooks, or CI. Every one is still at `.agents/scripts/<name>`:
   onboarding (via `mandrel init`)
 - `sync-claude-commands.js` / `sync-claude-agents.js` — project
   `.agents/workflows/` and `.agents/agents/` into `.claude/commands/` and
-  `.claude/agents/` (via `mandrel sync-commands` / `sync-agents`)
+  `.claude/agents/`, as `mandrel sync` does in process; bootstrap's `prepare`
+  script calls them
 - `sync-agentrc.js` — read-only check: validates `.agentrc.json` with the `.agentrc.local.json` overlay merged in, and flags committed keys that restate a framework default
 - `check-windows-git-perf.js` — one-time Windows git perf diagnostic
 - `lib/bootstrap/*` — shared bootstrap helper modules

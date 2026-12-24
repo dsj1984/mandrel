@@ -23,6 +23,7 @@ import run from '../../lib/cli/update.js';
 const CURRENT_VERSION = '1.43.0';
 const TARGET_VERSION = '1.44.0';
 const CACHE_PATH = '/virtual/temp/version-check.json';
+const CONSUMER_ROOT = '/virtual/project';
 const PACKAGE_ROOT = '/virtual/package';
 const CHANGELOG_PATH = path.join(PACKAGE_ROOT, 'docs', 'CHANGELOG.md');
 
@@ -50,7 +51,13 @@ const CHANGELOG_CONTENT = `# Changelog
  * @param {Record<string,string>} seed
  */
 function makeFs(seed = {}) {
-  const files = new Map(Object.entries(seed));
+  const files = new Map([
+    [
+      path.join(CONSUMER_ROOT, 'package.json'),
+      JSON.stringify({ devDependencies: { mandrel: `^${CURRENT_VERSION}` } }),
+    ],
+    ...Object.entries(seed),
+  ]);
   const writes = [];
   const mkdirs = [];
   return {
@@ -102,6 +109,7 @@ function makeCapture() {
  */
 function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
   const calls = [];
+  let reads = 0;
   return {
     calls,
     deps: {
@@ -125,19 +133,24 @@ function makeDeps(fsFake, cap, { onNpmView, onNpmInstall } = {}) {
       // in this dev repo).
       resolveBinScript: () =>
         '/fake/consumer/node_modules/mandrel/bin/mandrel.js',
-      // The staging report's read-only git probe. Stubbed to a
-      // fixed "nothing staged" index so the entrypoint's success line is
-      // deterministic rather than a reading of whatever this dev checkout
-      // happens to have staged. The lockfile name still resolves through the
-      // production `detectLockfile` path against the fake fs (no lockfile in
-      // the fixture ⇒ the npm default, `package-lock.json`).
-      gitStatus: () => ({
-        ok: true,
-        stagedManifest: false,
-        stagedLockfile: false,
-        stagedPayload: false,
-        tracksAgents: false,
-      }),
+      // A fixed git state, so the closing line does not read this checkout:
+      // clean before the run, the manifest pair changed after it.
+      cwd: () => CONSUMER_ROOT,
+      readTree: () => {
+        reads += 1;
+        const changed = { index: '.', worktree: 'M', content: 'new' };
+        return {
+          trackedDirs: [],
+          entries: new Map(
+            reads === 1
+              ? []
+              : [
+                  ['package-lock.json', changed],
+                  ['package.json', changed],
+                ],
+          ),
+        };
+      },
       // The boundary under
       // test is the entrypoint ↔ npm/network/fs wiring, not sync.js's real
       // mandrel resolution (absent in this dev repo), so spawnFn is stubbed:
@@ -175,18 +188,13 @@ describe('mandrel update entrypoint — production wiring', () => {
       'npm-view',
       `npm install mandrel@${TARGET_VERSION}`,
       'spawn:sync',
-      'spawn:sync-commands',
-      'spawn:sync-agents',
       'spawn:doctor',
     ]);
-    // The stubbed probe
-    // reports an unstaged index, so the entrypoint must print the honest
-    // "NOT staged" line with the exact `git add` remedy.
     const joined = cap.out.join('');
     assert.match(joined, /Updated to v1\.44\.0/);
     assert.match(
       joined,
-      /The dependency bump is NOT staged\. Review and stage it: git add package\.json package-lock\.json/,
+      /The upgrade is NOT staged\. Review and stage it: git add package\.json package-lock\.json/,
     );
     assert.doesNotMatch(joined, /staged for review/);
     assert.match(joined, /Changelog for v1\.44\.0/);
@@ -274,8 +282,6 @@ describe('mandrel update entrypoint — resolves current from the consumer pin',
       'npm-view',
       `npm install mandrel@${TARGET_VERSION}`,
       'spawn:sync',
-      'spawn:sync-commands',
-      'spawn:sync-agents',
       'spawn:doctor',
     ]);
     const joined = cap.out.join('');
@@ -342,7 +348,57 @@ describe('mandrel update entrypoint — --dry-run', () => {
     const joined = cap.out.join('');
     assert.match(joined, /planned upgrade v1\.43\.0 → v1\.44\.0/);
     assert.match(joined, /Dry run: no files written/);
-    assert.match(joined, /sync-commands/);
+    assert.match(joined, /1\. npm-update\n {2}2\. runSync\n {2}3\. doctor/);
     assert.equal(cap.exitCode, null);
   });
+});
+
+describe('mandrel update entrypoint — the folder must declare mandrel', () => {
+  const MANIFEST = path.join(CONSUMER_ROOT, 'package.json');
+
+  for (const [name, manifest] of [
+    ['does not list it', JSON.stringify({ dependencies: { other: '1.0.0' } })],
+    ['has no dependencies', '{}'],
+    ['is not JSON', '{ broken'],
+  ]) {
+    it(`stops before any probe or install when package.json ${name}`, async () => {
+      const fsFake = makeFs({ [MANIFEST]: manifest });
+      const cap = makeCapture();
+      const { calls, deps } = makeDeps(fsFake, cap);
+      await run([], deps);
+      assert.deepEqual(calls, []);
+      assert.deepEqual(fsFake.writes, []);
+      assert.equal(cap.exitCode, 1);
+      assert.match(cap.err.join(''), /does not list `mandrel`/);
+      assert.match(cap.err.join(''), /Nothing was installed/);
+    });
+  }
+
+  it('stops when there is no package.json', async () => {
+    const fsFake = makeFs();
+    fsFake.files.delete(MANIFEST);
+    const cap = makeCapture();
+    const { calls, deps } = makeDeps(fsFake, cap);
+    await run([], deps);
+    assert.deepEqual(calls, []);
+    assert.equal(cap.exitCode, 1);
+  });
+
+  for (const field of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+  ]) {
+    it(`accepts ${field}, without needing an .agents/ folder`, async () => {
+      const fsFake = makeFs({
+        [MANIFEST]: JSON.stringify({ [field]: { mandrel: '^1.43.0' } }),
+        [CHANGELOG_PATH]: CHANGELOG_CONTENT,
+      });
+      const cap = makeCapture();
+      const { calls, deps } = makeDeps(fsFake, cap);
+      await run([], deps);
+      assert.ok(calls.includes('spawn:sync'));
+      assert.equal(cap.exitCode, null);
+    });
+  }
 });
