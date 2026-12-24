@@ -3619,24 +3619,10 @@
       "toRepoRel": 1
     },
     ".agents/scripts/lib/duplicate-search.js": {
-      "<anon pickSearchTokens/sort(a,b)#0>": 2,
-      "<anon rankOpenStoryDuplicates/filter(n)#0>": 1.0007513148009015,
-      "<anon rankOpenStoryDuplicates/map(id)#0>": 1.0007513148009015,
-      "<anon rankOpenStoryDuplicates/ranked.sort(a,b)#0>": 1.0007513148009015,
       "<anon tokenize/filter(t)#0>": 2,
-      "buildIssueUrl": 5,
-      "buildOpenStorySearchQuery": 1,
-      "fetchOpenStoriesViaList": 3.262175694128357,
-      "fetchOpenStoriesViaSearch": 2,
-      "fetchOpenStoryCandidates": 9.081,
       "findSimilarOpenStories": 4,
-      "normalizeIssue": 1,
       "overlapScore": 7,
-      "pickSearchTokens": 1,
-      "rankOpenStoryDuplicates": 11.090909090909092,
-      "reportSearchFailure": 3,
-      "tokenize": 3,
-      "trySearch": 4
+      "tokenize": 3
     },
     ".agents/scripts/lib/env-loader.js": {
       "<anon loadEnv/forEach(line)#0>": 3,
@@ -5118,7 +5104,6 @@
       "updateStatusField": 1
     },
     ".agents/scripts/lib/orchestration/complexity-gate.js": {
-      "<anon countSeedArtifacts/filter(line)#0>": 1,
       "<anon deriveStoryShape/entries.map(e)#0>": 1,
       "<anon reason()#0>": 1,
       "<anon reason(s)#0>": 1,
@@ -5128,7 +5113,6 @@
       "<anon when(s)#1>": 1,
       "buildComplexitySignals": 5.003644846187491,
       "buildRiskShape": 1,
-      "countSeedArtifacts": 3,
       "decide": 1,
       "deriveStoryShape": 5,
       "extractPredictedPaths": 5,
@@ -5208,14 +5192,9 @@
       "renderDocSection": 6
     },
     ".agents/scripts/lib/orchestration/epic-candidates.js": {
-      "<anon findOpenEpicCandidates/concurrentMap(epic)#0>": 1,
-      "<anon findOpenEpicCandidates/scored.filter(c)#0>": 1,
       "<anon findOpenEpicCandidates/sort(a,b)#0>": 2,
-      "<anon readChildTitles/concurrentMap(id)#0>": 2,
-      "<anon readChildTitles/titles.filter(t)#0>": 1,
       "buildEpicUrl": 3,
       "findOpenEpicCandidates": 6,
-      "readChildTitles": 3,
       "scoreEpic": 5
     },
     ".agents/scripts/lib/orchestration/epic-checklist.js": {
@@ -5734,8 +5713,6 @@
       "resolveAcceptance": 3
     },
     ".agents/scripts/lib/orchestration/plan-context.js": {
-      "<anon buildAmendmentModeEnvelope/concurrentMap()#0>": 1.000328016728853,
-      "<anon buildAmendmentModeEnvelope/concurrentMap(gather)#0>": 1,
       "<anon buildTemplateChanges/complexitySignals.predictedPaths.filter(p)#0>": 2,
       "<anon buildTicketsModeEnvelope/sourceTickets.map(t)#0>": 1.000244140625,
       "<anon buildUiSurfaceSignal/complexitySignals.predictedPaths.filter(p)#0>": 1.0001579373383611,
@@ -5778,7 +5755,6 @@
       "jsonBytes": 1,
       "renderPlanningGuidanceBlock": 3,
       "renderStoriesTemplate": 1,
-      "searchStoryDuplicates": 1,
       "truncateField": 8.351719926725016,
       "truncateString": 2,
       "uiSurfaceReason": 5.025,
@@ -9682,7 +9658,6 @@
       "isGraphqlBlocked": 1,
       "isNotFound": 1,
       "isPermissionSignal": 3,
-      "isProxyScopeRefusal": 1,
       "isTransientByCodeOrMessage": 2,
       "isTransientNetworkError": 1,
       "isTransientStatus": 3,
