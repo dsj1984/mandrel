@@ -5998,7 +5998,6 @@
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
       "<anon persistStoryArtifacts/concurrentMap(story)#0>": 1,
       "<anon plannedNextActions/created.map(s)#0>": 1,
-      "<anon plannedTitle/created.map(s)#0>": 1,
       "<anon reapStalePlanDirs/result.purged.map(entry)#0>": 1,
       "<anon runPlanPersist/stories.map(s)#0>": 1,
       "<anon runPlanPersist/summaryFor(storyId)#0>": 1,
@@ -6427,7 +6426,6 @@
       "nativeBlockedByNumbers": 7,
       "parseIds": 3,
       "readNativeBlockedBy": 1,
-      "readTitle": 2,
       "storiesToDag": 1,
       "storyFootprintPaths": 1.0122894856622666,
       "toStoryRecord": 7.057151188219857,
@@ -6989,13 +6987,10 @@
       "resolveRunScopedConfig": 4
     },
     ".agents/scripts/lib/orchestration/run-session-title.js": {
-      "<anon shellSafeSummary/map(word)#0>": 1,
       "nextRunTitle": 3,
       "pickEvent": 6,
       "readLastTitle": 2,
-      "shellSafeSummary": 1,
-      "stageTitle": 2,
-      "titleCommand": 4
+      "stageTitle": 2
     },
     ".agents/scripts/lib/orchestration/single-story-close/close-note.js": {
       "deriveCloseNote": 5
@@ -10020,31 +10015,16 @@
       "workerRule": 7
     },
     ".agents/scripts/session-title.js": {
-      "<anon boundedLookup/catch()#0>": 1,
-      "<anon boundedLookup/Promise(resolve)#0/setTimeout()#0>": 1,
-      "<anon boundedLookup/Promise(resolve)#0>": 1,
-      "<anon formatIds/ids.map(id)#0>": 1,
       "<anon map(name,glyph,status,input)#0>": 4,
-      "<anon openingTitle/catch()#0>": 1,
       "<anon parseEvent/INPUTS.filter(name)#0>": 1,
       "<anon parseIds/filter(id)#0>": 1,
       "<anon parseIds/ids.find(id)#0>": 1,
       "<anon parseIds/map(id)#0>": 1,
       "<anon runAsCli()#0>": 1,
-      "<anon runSessionTitle/lookupTitle(id)#0/boundedLookup()#0>": 1,
-      "<anon runSessionTitle/lookupTitle(id)#0>": 1,
-      "boundedLookup": 1,
-      "buildSessionTitle": 3,
-      "collapse": 1,
-      "fit": 3,
-      "formatIds": 4,
       "lookupTicketTitle": 2,
-      "normaliseTicketTitle": 2,
-      "openingTitle": 1,
       "parseEvent": 10,
       "parseIds": 3,
-      "runSessionTitle": 2,
-      "trimToWords": 4
+      "runSessionTitle": 2
     },
     ".agents/scripts/single-story-close.js": {
       "<anon runAsCli()#0>": 1,
