@@ -1708,7 +1708,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-expansion.js",
-      "mi": 97.629
+      "mi": 103.522
     },
     {
       "path": ".agents/scripts/lib/orchestration/epic-rollup.js",
@@ -2535,6 +2535,10 @@
       "mi": 97.851
     },
     {
+      "path": ".agents/scripts/lib/orchestration/ticket-reads.js",
+      "mi": 103.098
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/ticket-validator-conflicts.js",
       "mi": 100.432
     },
@@ -2565,6 +2569,10 @@
     {
       "path": ".agents/scripts/lib/orchestration/ticketing/transition.js",
       "mi": 99.627
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/unmet-blockers.js",
+      "mi": 109.764
     },
     {
       "path": ".agents/scripts/lib/orchestration/verify-credit.js",

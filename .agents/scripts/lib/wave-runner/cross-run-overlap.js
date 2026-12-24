@@ -6,33 +6,10 @@
  * @module lib/wave-runner/cross-run-overlap
  */
 
-import { TYPE_LABELS } from '../label-constants.js';
 import { storyFootprintPaths } from '../orchestration/resolve-stories.js';
 import { currentOwner } from '../orchestration/ticket-lease.js';
 import { detectCollision } from './footprint.js';
 import { classifyStory, storyIdOf } from './ready-set.js';
-
-/**
- * One labelled list query. Never rejects, so a failed read reports
- * "unavailable" instead of an empty list.
- *
- * @param {object} provider
- * @returns {Promise<{ tickets?: object[], error?: string }>}
- */
-async function listOpenStories(provider) {
-  if (typeof provider?.listTicketsByLabel !== 'function') {
-    return { error: 'the provider cannot list issues by label' };
-  }
-  try {
-    const tickets = await provider.listTicketsByLabel({
-      state: 'open',
-      labels: TYPE_LABELS.STORY,
-    });
-    return { tickets: Array.isArray(tickets) ? tickets : [] };
-  } catch (err) {
-    return { error: String(err?.message ?? err) };
-  }
-}
 
 /**
  * @param {Set<number>} inSetIds
@@ -79,10 +56,14 @@ function findCrossRunOverlaps(probed, outside) {
 }
 
 /**
- * @param {{ tickets?: object[], error?: string }} listing
- * @param {Set<number>} inSetIds
+ * A failed listing reports "unavailable", never an empty list. Probed-set
+ * Stories are excluded: their overlap is the ready-set guard's job.
+ *
+ * @param {{ tickets: object[], error?: string }} listing Every open Story.
+ * @param {object[]} nodes The probed set.
+ * @returns {object}
  */
-function buildReport(listing, nodes, inSetIds) {
+export function reportCrossRunOverlaps(listing, nodes) {
   if (listing.error) {
     return {
       crossRunOverlapProbe: 'unavailable',
@@ -96,22 +77,7 @@ function buildReport(listing, nodes, inSetIds) {
   return {
     crossRunOverlaps: findCrossRunOverlaps(
       candidates,
-      outsideInFlight(listing.tickets, inSetIds),
+      outsideInFlight(listing.tickets, new Set(nodes.map((n) => n.id))),
     ),
-  };
-}
-
-/**
- * Starts the read now so it overlaps the per-Story reads; probed-set Stories
- * are excluded (their overlap is the ready-set guard's job).
- *
- * @param {object} provider
- * @returns {{ report: (nodes: object[]) => Promise<object> }}
- */
-export function startCrossRunProbe(provider) {
-  const listing = listOpenStories(provider);
-  return {
-    report: async (nodes) =>
-      buildReport(await listing, nodes, new Set(nodes.map((n) => n.id))),
   };
 }

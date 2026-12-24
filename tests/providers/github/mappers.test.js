@@ -57,7 +57,19 @@ describe('providers/github/mappers.js — REST payload shapes', () => {
       state: 'open',
       stateReason: null,
       closedAt: null,
+      blockedByTotal: null,
     });
+  });
+
+  it('issueToTicket keeps the total blocker count, not the open one', () => {
+    // A landed blocker leaves `blocked_by: 0`; reading that would hide the edge.
+    const withSummary = (summary) =>
+      issueToTicket({ number: 1, issue_dependencies_summary: summary })
+        .blockedByTotal;
+    assert.equal(withSummary({ blocked_by: 0, total_blocked_by: 1 }), 1);
+    assert.equal(withSummary({ blocked_by: 0, total_blocked_by: 0 }), 0);
+    assert.equal(withSummary({ blocked_by: 0 }), null, 'unknown is not zero');
+    assert.equal(withSummary(undefined), null, 'an older server sends none');
   });
 
   it('issueToTicket carries state_reason so a superseded close is not read as landed', () => {

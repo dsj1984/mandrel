@@ -15,8 +15,9 @@
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 
+import { Logger } from '../../.agents/scripts/lib/Logger.js';
 import {
   emitRuntimeFriction,
   RUNTIME_FRICTION_CATEGORIES,
@@ -39,6 +40,7 @@ import { TRANSIENT_RETRY_DEFAULTS } from '../../.agents/scripts/providers/github
 import { paginateRest } from '../../.agents/scripts/providers/github/request-helpers.js';
 import {
   readNativeEdges,
+  resolveStoriesProvider,
   runResolveStories,
 } from '../../.agents/scripts/resolve-stories.js';
 import { runSessionTitle } from '../../.agents/scripts/session-title.js';
@@ -1033,6 +1035,62 @@ describe('runResolveStories — the injectable CLI flow core (Story #4842)', () 
   });
 });
 
+describe('runResolveStories — what a resolve drops is said on stderr', () => {
+  it('warns once each for a stray Epic child, a cross-repo edge and an unreadable footprint', async (t) => {
+    const warn = mock.method(Logger, 'warn', () => {});
+    t.after(() => warn.mock.restore());
+    const byId = {
+      200: {
+        number: 200,
+        title: 'Epic',
+        labels: ['type::epic'],
+        state: 'open',
+        body: '- [ ] #101\n- [ ] #300\n',
+      },
+      101: issue({ body: '## Changes\n- {broken' }),
+      300: issue({ number: 300, labels: ['type::chore'] }),
+    };
+    const out = [];
+    const code = await runResolveStories(
+      { ids: '200' },
+      {
+        provider: {
+          getTicket: async (id) => byId[id] ?? null,
+          listTicketsByLabel: async () => [],
+          _gh: makeDependenciesGh([
+            {
+              number: 7,
+              repository_url: 'https://api.github.com/repos/other/repo',
+            },
+          ]),
+        },
+        config: { github: { owner: 'dsj1984', repo: 'mandrel' } },
+        stdout: { write: (s) => out.push(s) },
+      },
+    );
+    const lines = warn.mock.calls.map((call) => call.arguments[0]);
+    assert.equal(code, 0);
+    assert.equal(lines.length, 3, lines.join('\n'));
+    assert.match(lines[0], /child #300 is not a type::story/);
+    assert.match(lines[1], /DROPPED for #101 only/);
+    assert.match(lines[2], /#101: .*footprint is unknown/);
+    assert.deepEqual(JSON.parse(out.join('')).dag, [
+      { id: 101, dependsOn: [], files: ['**'] },
+    ]);
+  });
+
+  it('builds the provider from the resolved config', () => {
+    const config = { github: { owner: 'o', repo: 'r' } };
+    assert.deepEqual(
+      resolveStoriesProvider({
+        resolveConfigFn: () => config,
+        createProviderFn: (given) => ({ given }),
+      }),
+      { provider: { given: config }, config },
+    );
+  });
+});
+
 describe('the agent::* dispatch guard', () => {
   it('refuses a Story with no agent::* label, naming the enrich step', () => {
     assert.throws(
@@ -1229,6 +1287,264 @@ describe('sessionTitle — the opening title rides the resolve envelope', () => 
       title: null,
       apply: false,
       reason: 'disabled',
+    });
+  });
+});
+
+describe('runResolveStories — a blocker outside the set that is not done', () => {
+  const CONFIG = { github: { owner: 'dsj1984', repo: 'mandrel' } };
+
+  /** `native` maps a Story id to the blocker numbers the dependencies API serves. */
+  async function resolve(args, byId, { native = {}, list } = {}) {
+    const reads = [];
+    const dependencyReads = [];
+    const out = [];
+    const err = [];
+    const provider = {
+      getTicket: async (id) => {
+        reads.push(id);
+        if (byId[id] instanceof Error) throw byId[id];
+        return byId[id] ?? null;
+      },
+      _gh: {
+        api: async ({ endpoint }) => {
+          const id = Number(endpoint.match(/issues\/(\d+)\/dependencies/)[1]);
+          dependencyReads.push(id);
+          if (native[id] instanceof Error) throw native[id];
+          return {
+            stdout: JSON.stringify(
+              (native[id] ?? []).map((number) => ({ number })),
+            ),
+          };
+        },
+      },
+      ...(list ? { listTicketsByLabel: list } : {}),
+    };
+    const code = await runResolveStories(args, {
+      provider,
+      config: CONFIG,
+      stdout: { write: (s) => out.push(s) },
+      stderr: { write: (s) => err.push(s) },
+    });
+    return {
+      code,
+      stderr: err.join(''),
+      envelope: JSON.parse(out.join('')),
+      reads,
+      dependencyReads,
+    };
+  }
+
+  const blockedStory = (over = {}) =>
+    issue({ body: storyBody({ blockedBy: 4000 }), ...over });
+  const openBlocker = issue({ number: 4000 });
+
+  it('exits 3 for a lone Story, naming a footer blocker and both ways on', async () => {
+    const { code, stderr, envelope } = await resolve(
+      { ids: '101', native: false },
+      { 101: blockedStory(), 4000: openBlocker },
+    );
+    assert.equal(code, 3);
+    assert.match(stderr, /#4000 \(open\)/);
+    assert.match(
+      stderr,
+      /resolve-stories\.js --ids 101,4000 --no-native\n/,
+      'the same command, blocker added',
+    );
+    assert.match(stderr, /--ids 101 --no-native --ignore-blockers\n/);
+    assert.deepEqual(envelope.unmetBlockers, [
+      { id: 4000, state: 'open', blocks: [101] },
+    ]);
+  });
+
+  it('exits 3 for a native blocker too', async () => {
+    const { code, stderr } = await resolve(
+      { ids: '101' },
+      { 101: issue(), 4000: openBlocker },
+      { native: { 101: [4000] } },
+    );
+    assert.equal(code, 3);
+    assert.match(stderr, /--ids 101,4000\n/);
+  });
+
+  it('exits 3 for an Epic whose one open child is blocked', async () => {
+    const { code, stderr } = await resolve(
+      { ids: '200', native: false },
+      {
+        101: blockedStory(),
+        200: {
+          number: 200,
+          title: 'Epic',
+          labels: ['type::epic'],
+          state: 'open',
+          body: '- [ ] #101\n',
+        },
+        4000: openBlocker,
+      },
+    );
+    assert.equal(code, 3);
+    assert.match(stderr, /Story #101 is waiting/);
+    assert.match(stderr, /--ids 200,4000 /);
+  });
+
+  for (const [why, blocker] of [
+    ['throws', new Error('HTTP 404')],
+    ['answers nothing', undefined],
+  ]) {
+    it(`says a blocker whose read ${why} was unreadable, not open`, async () => {
+      const { code, stderr, envelope } = await resolve(
+        { ids: '101', native: false },
+        { 101: blockedStory(), 4000: blocker },
+      );
+      assert.equal(code, 3);
+      assert.match(stderr, /#4000 \(could not be read/);
+      assert.doesNotMatch(stderr, /#4000 \(open\)/);
+      assert.equal(envelope.unmetBlockers[0].state, 'unreadable');
+    });
+  }
+
+  it('--ignore-blockers exits 0 with one warning line and the same envelope', async () => {
+    const byId = { 101: blockedStory(), 4000: openBlocker };
+    const stopped = await resolve({ ids: '101', native: false }, byId);
+    const { code, stderr, envelope } = await resolve(
+      { ids: '101', native: false, ignoreBlockers: true },
+      byId,
+    );
+    assert.equal(code, 0);
+    assert.match(stderr, /^[^\n]*--ignore-blockers[^\n]*#4000[^\n]*\n$/);
+    assert.deepEqual(envelope, stopped.envelope);
+  });
+
+  it('exits 0 with nothing unmet once every blocker is closed or agent::done', async () => {
+    for (const landed of [
+      { state: 'closed' },
+      { labels: [{ name: 'type::story' }, { name: 'agent::done' }] },
+    ]) {
+      const { code, stderr, envelope } = await resolve(
+        { ids: '101', native: false },
+        { 101: blockedStory(), 4000: issue({ number: 4000, ...landed }) },
+      );
+      assert.equal(code, 0);
+      assert.equal(stderr, '');
+      assert.deepEqual(envelope.unmetBlockers, []);
+    }
+  });
+
+  it('does not stop on a lone Story that has itself landed', async () => {
+    const { code, envelope } = await resolve(
+      { ids: '101', native: false },
+      { 101: blockedStory({ state: 'closed' }), 4000: openBlocker },
+    );
+    assert.equal(code, 0);
+    assert.deepEqual(envelope.unmetBlockers, []);
+  });
+
+  it('keeps exit 0 for a larger set, listing only the blocker outside it', async () => {
+    const { code, stderr, envelope } = await resolve(
+      { ids: '101,102', native: false },
+      {
+        101: blockedStory(),
+        102: issue({ number: 102, body: storyBody({ blockedBy: 101 }) }),
+        4000: openBlocker,
+      },
+    );
+    assert.equal(code, 0);
+    assert.equal(stderr, '');
+    assert.deepEqual(envelope.unmetBlockers, [
+      { id: 4000, state: 'open', blocks: [101] },
+    ]);
+  });
+
+  describe('reads', () => {
+    /** Tickets in the mapped shape a listing returns: `id` is the number. */
+    const listed = (...issues) =>
+      issues.map(({ number, labels, ...rest }) => ({
+        ...rest,
+        id: number,
+        labels: labels.map((l) => l.name),
+      }));
+    const byId = {
+      101: issue({ title: 'First Story' }),
+      102: issue({ number: 102, state: 'closed' }),
+    };
+
+    it('answers open Stories from one listing, title included', async () => {
+      let listings = 0;
+      const { code, envelope, reads } = await resolve(
+        { ids: '101,102', native: false },
+        byId,
+        {
+          list: async () => {
+            listings += 1;
+            return listed(byId[101]);
+          },
+        },
+      );
+      assert.equal(code, 0);
+      assert.equal(listings, 1);
+      assert.deepEqual(reads, [102], 'only the closed Story is read alone');
+      const unlisted = await resolve({ ids: '101,102', native: false }, byId);
+      assert.ok(envelope.sessionTitle?.title.includes('First Story'));
+      assert.deepEqual(envelope, unlisted.envelope);
+    });
+
+    it('makes no listing for one Story', async () => {
+      const { code } = await resolve({ ids: '101', native: false }, byId, {
+        list: async () => assert.fail('listed for a single Story'),
+      });
+      assert.equal(code, 0);
+    });
+
+    it('a failed listing falls back to single reads', async () => {
+      const { code, envelope } = await resolve(
+        { ids: '101,102', native: false },
+        byId,
+        {
+          list: async () => {
+            throw new Error('HTTP 500');
+          },
+        },
+      );
+      const unlisted = await resolve({ ids: '101,102', native: false }, byId);
+      assert.equal(code, 0);
+      assert.deepEqual(envelope, unlisted.envelope);
+    });
+
+    it('reads native edges only when the blocker total is above zero or unknown', async () => {
+      const { dependencyReads, envelope } = await resolve(
+        { ids: '101,102,103' },
+        {
+          101: issue({ blockedByTotal: 0 }),
+          102: issue({ number: 102, blockedByTotal: 1 }),
+          103: issue({ number: 103 }),
+        },
+        { native: { 102: [101] } },
+      );
+      assert.deepEqual(dependencyReads.sort(), [102, 103]);
+      assert.deepEqual(
+        envelope.dag.map((n) => n.dependsOn),
+        [[], [101], []],
+      );
+    });
+
+    it('parses footer edges whatever the native total says', async () => {
+      const { code, dependencyReads } = await resolve(
+        { ids: '101' },
+        { 101: blockedStory({ blockedByTotal: 0 }), 4000: openBlocker },
+      );
+      assert.equal(code, 3);
+      assert.deepEqual(dependencyReads, []);
+    });
+
+    it('a failed dependency read still stops the resolve, naming the Story', async () => {
+      await assert.rejects(
+        resolve(
+          { ids: '101,102' },
+          { ...byId, 101: issue({ blockedByTotal: 1 }) },
+          { native: { 101: new Error('HTTP 403') } },
+        ),
+        /native blocked_by edges for #101/,
+      );
     });
   });
 });
