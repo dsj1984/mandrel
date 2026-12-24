@@ -9682,6 +9682,7 @@
       "<anon composeGateways/addItemToProject(id)#1>": 1,
       "<anon composeGateways/getProjectNumber()#0>": 1,
       "<anon composeGateways/ghGraphql(q,v,o)#0>": 1,
+      "<anon composeGateways/graphql(query,variables)#0>": 1,
       "composeGateways": 1.000030517578125
     },
     ".agents/scripts/providers/github/errors.js": {
@@ -9702,7 +9703,8 @@
     },
     ".agents/scripts/providers/github/gh-token-diagnostics.js": {
       "<anon failureDetail/map(l)#0>": 1,
-      "failureDetail": 1
+      "failureDetail": 1,
+      "hasExportedToken": 2
     },
     ".agents/scripts/providers/github/identity.js": {
       "<anon cachedLogin/pending.catch()#0>": 1,
@@ -9740,6 +9742,7 @@
       "subIssueNodeToTicket": 3
     },
     ".agents/scripts/providers/github/projects-v2-graphql.js": {
+      "<anon classifyProjectsFailure(err)#0>": 2,
       "<anon ensureProjectFields/map(option)#0>": 1,
       "<anon ensureProjectFields/project.fields.nodes.map(field)#0>": 1,
       "<anon ensureStatusField/find(field)#0>": 1.0020476150483708,
@@ -9752,6 +9755,7 @@
       "<anon errorTextMatches(err,re)#0/texts.some(text)#0>": 1,
       "<anon errorTextMatches(err,re)#0>": 3,
       "<anon gql/send()#0>": 3.072,
+      "<anon isAccessRefusal(err)#0>": 2,
       "<anon isInsufficientScopes(err)#0>": 1,
       "<anon isScopesMissingEnvelope(value)#0>": 3,
       "<anon opt(name,id)#0>": 2,
