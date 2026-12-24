@@ -134,7 +134,9 @@ export function recordPendingCleanup(
   });
 }
 
+/** Drop a Story's row; without one, nothing is written and no lock is taken. */
 export function removePendingCleanup(worktreeRoot, storyId) {
+  if (!readManifest(worktreeRoot).some((e) => e.storyId === storyId)) return;
   withManifestLock(worktreeRoot, () => {
     const entries = readManifest(worktreeRoot).filter(
       (e) => e.storyId !== storyId,

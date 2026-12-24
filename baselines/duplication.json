@@ -159,12 +159,6 @@
       "percentage": 2.58
     },
     {
-      "path": ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js",
-      "duplicatedLines": 9,
-      "totalLines": 224,
-      "percentage": 4.02
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/required-checks.js",
       "duplicatedLines": 5,
       "totalLines": 207,
@@ -199,12 +193,6 @@
       "duplicatedLines": 20,
       "totalLines": 518,
       "percentage": 3.86
-    },
-    {
-      "path": ".agents/scripts/lib/single-story-sweep/protection.js",
-      "duplicatedLines": 11,
-      "totalLines": 170,
-      "percentage": 6.47
     },
     {
       "path": ".agents/scripts/lib/story-body/body-format-lints.js",

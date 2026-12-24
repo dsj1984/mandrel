@@ -1064,7 +1064,7 @@
     },
     {
       "path": ".agents/scripts/lib/config/worktree-isolation.js",
-      "mi": 105.64
+      "mi": 109.082
     },
     {
       "path": ".agents/scripts/lib/config/worktree-root.js",
@@ -1980,7 +1980,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js",
-      "mi": 90.271
+      "mi": 94.451
     },
     {
       "path": ".agents/scripts/lib/orchestration/plan-text-hygiene.js",
@@ -2680,11 +2680,11 @@
     },
     {
       "path": ".agents/scripts/lib/single-story-sweep/protection-ctx.js",
-      "mi": 121.916
+      "mi": 122.445
     },
     {
       "path": ".agents/scripts/lib/single-story-sweep/protection.js",
-      "mi": 91.517
+      "mi": 92.991
     },
     {
       "path": ".agents/scripts/lib/single-story-sweep/reconcile-closing.js",
@@ -2952,7 +2952,7 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/creation.js",
-      "mi": 94.28
+      "mi": 95.184
     },
     {
       "path": ".agents/scripts/lib/worktree/lifecycle/drift-detection.js",
@@ -2996,7 +2996,11 @@
     },
     {
       "path": ".agents/scripts/lib/worktree/ownership.js",
-      "mi": 102.527
+      "mi": 103.644
+    },
+    {
+      "path": ".agents/scripts/lib/worktree/removal-guards.js",
+      "mi": 111.67
     },
     {
       "path": ".agents/scripts/lib/worktree/resolve-checkout.js",

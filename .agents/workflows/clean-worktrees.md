@@ -9,11 +9,12 @@ claude-description: Reclaim disk by listing and removing dead git worktrees.
 # /clean-worktrees [--execute] [--yes] [--json]
 
 Every Story worktree carries its own `node_modules`, so a worktree left behind
-costs gigabytes. Workflow boot already removes `.worktrees/story-<id>` trees
-whose Story is closed or `agent::done` (the boot sweep in
-[`boot-sweep.js`](../scripts/boot-sweep.js)); `/clean-worktrees` is the
-**recovery tool** for everything that sweep does not own — the backlog, trees
-on non-Story branches, directories git no longer registers, and detached
+costs gigabytes. Workflow boot already removes the worktree of an
+`agent::done` Story, and of a closed one unless it holds work that has not
+landed (the boot sweep in [`boot-sweep.js`](../scripts/boot-sweep.js));
+`/clean-worktrees` is the **recovery tool** for everything that sweep leaves —
+the backlog, trees kept by `delivery.worktreeIsolation.reapOnSuccess: false`,
+trees on non-Story branches, directories git no longer registers, and detached
 trees such as the Claude Code app's `.claude/worktrees/*`.
 
 The enumeration, classification and removal live in

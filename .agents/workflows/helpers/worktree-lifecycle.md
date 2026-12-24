@@ -37,7 +37,9 @@ covers the judgement instead, each in its own section below:
 - `root` — where Mandrel creates worktrees; see
   [Location, adoption and ownership](#location-adoption-and-ownership) and
   [Windows notes](#windows-notes) for the long-path constraint on it.
-- `reapOnSuccess` — drives the **Reap** phase in the lifecycle table below.
+- `reapOnSuccess` — drives the **Reap** phase in the lifecycle table below;
+  `false` also stops both automatic sweeps from removing a Story worktree or
+  the branch checked out in it. `/clean-worktrees` still offers the tree.
 - `bootstrapFiles` — untracked, per-developer files (local env, MCP, and
   `.agentrc.local.json` / `instructions.local.md` overrides) copied into each
   new worktree, because a worktree checkout carries only tracked content and
@@ -111,13 +113,15 @@ epic-runner. The lifecycle surfaces that do run automatically are:
 
 | Entry point                       | Script / caller                                                      | What it cleans                                                                                                          |
 | --------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Story init (`/mandrel-deliver <storyId>`) | `single-story-init.js` boot sweep (`sweepMergedStoryBranches`)        | Merged/closed `story-*` branches (local + origin) from prior runs; it then creates only its own worktree.                 |
+| Story init (`/mandrel-deliver <storyId>`) and `boot-sweep.js` | The merged-branch sweep, then `sweepStaleStoryWorktrees` | Merged `story-*` branches (local + origin); the pending-cleanup ledger, retried without ever terminating a process; the worktree of every `agent::done` Story, and of a closed one unless its tree is dirty, unpushed or in use and no merged PR holds its branch. Each kept tree is reported with its reason. |
 | Story land (close's wait, or `--wait`)    | The post-land tail's worktree-reap step (`WorktreeManager.reap`)      | The per-Story worktree; on a Windows EBUSY-class lock the entry is deferred into `.worktrees/.pending-cleanup.json`.       |
-| Drain pending-cleanup (operator)  | `drain-pending-cleanup.js` (run directly — see below)                 | The pending-cleanup ledger, with optional Windows handle-holder escalation. This is the only path that drains the ledger. |
+| Drain pending-cleanup (operator)  | `drain-pending-cleanup.js` (run directly — see below)                 | The pending-cleanup ledger, with optional Windows handle-holder escalation. This is the only path that escalates.         |
 
 Operator takeaway: if worktrees or stale locks accumulate, run
 `node .agents/scripts/drain-pending-cleanup.js` — nothing in the
-`/mandrel-plan` → `/mandrel-deliver` loop force-sweeps or GCs on your behalf.
+`/mandrel-plan` → `/mandrel-deliver` loop terminates a handle holder, clears a
+stale lock or GCs on your behalf. Creating or reusing a Story's worktree drops
+that Story's ledger row, so a stale row cannot remove a live checkout.
 
 ## Draining the pending-cleanup ledger
 

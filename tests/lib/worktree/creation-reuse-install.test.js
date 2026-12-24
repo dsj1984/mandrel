@@ -4,6 +4,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import { ensure } from '../../../.agents/scripts/lib/worktree/lifecycle/creation.js';
+import {
+  readManifest,
+  recordPendingCleanup,
+} from '../../../.agents/scripts/lib/worktree/lifecycle/pending-cleanup.js';
 
 function quietLogger() {
   return { info: () => {}, warn: () => {}, error: () => {} };
@@ -91,6 +95,63 @@ test('ensure (reuse): skips install when a completed install is present', async 
       status: 'skipped',
       reason: 'worktree-reused',
     });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("ensure (reuse): drops the Story's pending-cleanup row and no other", async () => {
+  const tmp = makeTempDir('cre-');
+  try {
+    const wtRoot = path.join(tmp, '.worktrees');
+    const wtPath = path.join(wtRoot, 'story-9');
+    fs.mkdirSync(wtPath, { recursive: true });
+    for (const storyId of [9, 10]) {
+      recordPendingCleanup(wtRoot, {
+        storyId,
+        branch: `story-${storyId}`,
+        path: path.join(wtRoot, `story-${storyId}`),
+      });
+    }
+    const ctx = reuseCtx({ wtRoot, wtPath, branch: 'story-9' });
+
+    await ensure(ctx, 9, 'story-9');
+
+    assert.deepEqual(
+      readManifest(wtRoot).map((e) => e.storyId),
+      [10],
+    );
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ensure: a refused create keeps the pending-cleanup row of the leftover directory', async () => {
+  const tmp = makeTempDir('cre-');
+  try {
+    const wtRoot = path.join(tmp, '.worktrees');
+    const wtPath = path.join(wtRoot, 'story-11');
+    fs.mkdirSync(wtPath, { recursive: true });
+    recordPendingCleanup(wtRoot, {
+      storyId: 11,
+      branch: 'story-11',
+      path: wtPath,
+    });
+    const ctx = reuseCtx({
+      wtRoot,
+      wtPath: path.join(wtRoot, 'story-12'),
+      branch: 'story-12',
+    });
+
+    await assert.rejects(
+      ensure(ctx, 11, 'story-11'),
+      /not a registered worktree/,
+    );
+
+    assert.deepEqual(
+      readManifest(wtRoot).map((e) => e.storyId),
+      [11],
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

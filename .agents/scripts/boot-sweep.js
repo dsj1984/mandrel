@@ -8,9 +8,10 @@
  * parent Story. Best-effort: failures land in the envelope, exit is always 0.
  *
  * After the branch sweep it runs the closed-Story worktree sweep
- * (`sweepStaleStoryWorktrees`) under the same lock: the Mandrel-owned tree
- * of a Story that is closed or `agent::done` is removed; an open Story's
- * tree, a host-owned tree and the tree this process runs from never are.
+ * (`sweepStaleStoryWorktrees`) under the same lock: it removes the
+ * Mandrel-owned tree of an `agent::done` Story, and of a closed one unless
+ * the tree holds work that has not landed. An open Story's tree, a
+ * host-owned tree and the tree this process runs from always stay.
  *
  * Then it flips closed Stories stranded at `agent::closing` to
  * `agent::done` (`closingReconcile`), and reports — never touches — open
@@ -60,9 +61,13 @@ Runs the protected merged-branch boot sweep non-interactively: reaps every
 local branch whose PR is MERGED and whose HEAD matches the merged headRefOid,
 skipping any candidate the protection partition flags (unpushed work, dirty
 worktree, still-open parent Story), then fast-forwards the base branch.
-Then removes the Mandrel-owned worktree of every Story that is closed or
-agent::done (never an open Story's, never a host-owned checkout, never the
-tree this process runs from); the outcome lands under "worktreeSweep".
+Then removes the Mandrel-owned worktree of every agent::done Story, and of
+every closed one unless it holds uncommitted files, a commit on no remote or
+a live process and no merged PR covers its branch (never an open Story's,
+never a host-owned checkout, never the tree this process runs from). Each
+kept tree is listed with its reason under "worktreeSweep".
+With delivery.worktreeIsolation.reapOnSuccess: false neither sweep removes a
+Story worktree or the branch checked out in one.
 Then flips closed Stories still labelled agent::closing whose story-<id> PR
 is MERGED to agent::done (at most 10 per run); the outcome lands under
 "closingReconcile".
@@ -221,7 +226,7 @@ export async function runBootSweep({
         info: (m) => logger.info?.(m),
         warn: (m) => logger.warn?.(m),
       },
-      protectionCtx: buildProtectionCtx({ cwd: root, provider }),
+      protectionCtx: buildProtectionCtx({ cwd: root, provider, config }),
       lockPath,
       lockTimeoutMs,
     });

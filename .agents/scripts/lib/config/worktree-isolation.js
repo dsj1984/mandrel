@@ -64,3 +64,8 @@ export function getWorktreeIsolation(config) {
       : [...WORKTREE_ISOLATION_DEFAULTS.bootstrapFiles],
   };
 }
+
+/** `reapOnSuccess: false`: no automatic path may remove a Story worktree. */
+export function keepsStoryWorktrees(config) {
+  return !getWorktreeIsolation(config).reapOnSuccess;
+}
