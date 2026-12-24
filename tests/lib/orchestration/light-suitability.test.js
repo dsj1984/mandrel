@@ -1156,8 +1156,7 @@ describe('the light path does not project a command (AC-7, Story #4760)', () => 
 
 /**
  * The consumer shape that motivated the retired override: one mechanical
- * constant bump at sites that straddle two apps, with the ledgered verdict in
- * place.
+ * constant bump at sites that straddle two apps.
  */
 const SPANNING_SCOPE = Object.freeze({
   predictedChanges: [

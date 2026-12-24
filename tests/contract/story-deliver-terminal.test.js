@@ -139,7 +139,7 @@ describe('story-deliver-terminal — the status contract', () => {
 describe('story-deliver-terminal — escalated (Story #4746)', () => {
   const ESCALATION_REASONS = [
     'un-waivable: the predicted footprint intersects sensitive-path class(es) billing',
-    'the verdict is un-ledgered or an un-waivable risk rule fired — fails closed to /mandrel-plan (never silently proceeds light)',
+    'an un-waivable risk rule fired — fails closed to /mandrel-plan (never silently proceeds light)',
   ];
 
   it('is the pre-Story terminal: null storyId, /mandrel-plan next command, exit 2', () => {
