@@ -30,13 +30,12 @@ import {
   resolveConfig,
 } from '../../.agents/scripts/lib/config-resolver.js';
 import { getAgentrcValidator } from '../../.agents/scripts/lib/config-settings-schema.js';
-import { runOnPool } from '../../.agents/scripts/lib/cpu-pool.js';
+import { scanAndScore } from '../../.agents/scripts/lib/crap-utils.js';
 import {
   resolveCyclomaticPolicy,
   scanCyclomatic,
 } from '../../.agents/scripts/lib/cyclomatic-ceiling.js';
 import { resolveDependencyVersion } from '../../.agents/scripts/lib/dependency-version.js';
-import { calculateReportForFile } from '../../.agents/scripts/lib/maintainability-engine.js';
 import {
   isIgnoredByGlobs,
   scanDirectory,
@@ -54,15 +53,6 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const TRANSPILE_URL = pathToFileURL(
   path.join(REPO_ROOT, '.agents/scripts/lib/transpile.js'),
 ).href;
-// A `URL` instance, not its href: `new Worker(string)` rejects a `file://`
-// string outright and only accepts a path or a URL object.
-const REPORT_WORKER_URL = pathToFileURL(
-  path.join(
-    REPO_ROOT,
-    '.agents/scripts/lib/workers/maintainability-report-worker.js',
-  ),
-);
-
 function realGateScope() {
   const quality = getQuality(resolveConfig({ cwd: REPO_ROOT }));
   const { crap } = quality;
@@ -171,26 +161,20 @@ describe('precompiled ignore globs — same verdicts as functional glob matching
 });
 
 describe('in-process vs pooled scoring — identical output', () => {
-  it('scores a batch to the same report on either path', async () => {
-    const { targetDirs } = realGateScope();
-    const batch = allScopedFiles(targetDirs).slice(0, 24);
-    assert.equal(batch.length, 24);
-
-    const items = batch.map((abs) => ({
-      source: fs.readFileSync(abs, 'utf8'),
-      label: abs,
-    }));
-    const pooled = await runOnPool(REPORT_WORKER_URL, items, {
-      concurrency: 2,
-    });
-
-    batch.forEach((abs, i) => {
-      assert.deepEqual(
-        pooled[i]?.report,
-        calculateReportForFile(abs),
-        `serial and pooled disagreed on ${abs}`,
-      );
-    });
+  it('scores a batch to the same rows on either path', async () => {
+    const scan = (serialThreshold) =>
+      scanAndScore({
+        targetDirs: ['.agents/scripts/lib/config'],
+        // Not empty, so methods score as uncovered instead of unmeasured.
+        coverage: { '/elsewhere.js': {} },
+        requireCoverage: false,
+        cwd: REPO_ROOT,
+        serialThreshold,
+      });
+    const [serial, pooled] = await Promise.all([scan(Infinity), scan(1)]);
+    assert.ok(serial.scannedFiles > 24, String(serial.scannedFiles));
+    assert.ok(serial.rows.length > 0);
+    assert.deepEqual(pooled, serial);
   });
 });
 

@@ -13,7 +13,6 @@ import {
 // Stub registry: the real `llm-review` constructor probes the `claude` and
 // `codex` CLIs, and no test may spawn them.
 const STUB_DEFAULT_REGISTRY = Object.freeze({
-  native: () => ({ runReview: async () => [] }),
   'llm-review': () => ({ runReview: async () => [] }),
 });
 
@@ -22,10 +21,9 @@ test('createReviewProvider: unset codeReview falls back to the default chain', (
     registry: STUB_DEFAULT_REGISTRY,
   });
   assert.equal(typeof provider.runReview, 'function');
-  assert.equal(typeof provider.getPromptMessages, 'function');
   assert.deepEqual(
     provider.chain.inline.map((e) => e.name),
-    ['native', 'llm-review'],
+    ['llm-review'],
   );
 });
 
@@ -36,14 +34,9 @@ test('createReviewProvider: missing or empty providers falls back to the default
     });
     assert.deepEqual(
       provider.chain.inline.map((e) => e.name),
-      ['native', 'llm-review'],
+      ['llm-review'],
     );
   }
-});
-
-test('createReviewProvider: explicit native chain entry returns a provider', () => {
-  const provider = createReviewProvider({ providers: [{ name: 'native' }] });
-  assert.equal(typeof provider.runReview, 'function');
 });
 
 test('createReviewProvider: throws with remediation text on unknown provider', () => {
@@ -51,10 +44,9 @@ test('createReviewProvider: throws with remediation text on unknown provider', (
     () => createReviewProvider({ providers: [{ name: 'gemini' }] }),
     (err) => {
       assert.ok(err instanceof Error);
-      assert.match(err.message, /Unknown inline provider "gemini"/);
-      assert.match(err.message, /Supported values for this slot:/);
-      assert.match(err.message, /native/);
-      assert.match(err.message, /codex/);
+      assert.match(err.message, /Unknown provider "gemini"/);
+      assert.match(err.message, /Supported values:/);
+      assert.match(err.message, /code-review, codex, llm-review/);
       assert.match(err.message, /codeReview\.providers chain/);
       return true;
     },
@@ -83,7 +75,7 @@ test('createReviewProvider: codex selection with present probe returns a provide
 test('createReviewProvider: codex selection hard-fails when probe reports absent', () => {
   // Build a registry that mirrors the production wiring but injects
   // a probe stub that reports absent. The factory MUST surface the
-  // remediation Error verbatim (no silent fallback to native).
+  // remediation Error verbatim.
   assert.throws(
     () =>
       createReviewProvider(
@@ -99,7 +91,7 @@ test('createReviewProvider: codex selection hard-fails when probe reports absent
       assert.ok(err.message.includes(CODEX_REMEDIATIONS.install));
       assert.ok(err.message.includes(CODEX_REMEDIATIONS.fallback));
       assert.match(err.message, /codex login/);
-      assert.match(err.message, /provider.*native/);
+      assert.match(err.message, /optional: true/);
       return true;
     },
   );
@@ -108,18 +100,18 @@ test('createReviewProvider: codex selection hard-fails when probe reports absent
 test('createReviewProvider: optional codex with an absent CLI is skipped, not thrown', () => {
   const warnings = [];
   const provider = createReviewProvider(
-    { providers: [{ name: 'codex', optional: true }, { name: 'native' }] },
+    { providers: [{ name: 'codex', optional: true }, { name: 'other' }] },
     {
       registry: {
         codex: () => createCodexProvider({ probeFn: () => false }),
-        native: () => ({ runReview: async () => [] }),
+        other: () => ({ runReview: async () => [] }),
       },
       logger: { warn: (m) => warnings.push(m) },
     },
   );
   assert.deepEqual(
     provider.chain.inline.map((entry) => entry.name),
-    ['native'],
+    ['other'],
   );
   assert.ok(warnings.some((m) => /codex.*skipping/i.test(m)));
 });
@@ -149,14 +141,14 @@ test('listRegisteredProviders includes code-review and llm-review', () => {
 test('listRegisteredProviders returns the registered names sorted', () => {
   const names = listRegisteredProviders();
   assert.deepEqual(names, [...names].sort());
-  assert.ok(names.includes('native'));
+  assert.ok(names.length > 1);
 });
 
 test('createReviewProvider: providerOpts[name] reaches only that entry’s constructor', () => {
   const seen = {};
   const registry = Object.freeze({
-    native: (opts) => {
-      seen.native = opts;
+    codex: (opts) => {
+      seen.codex = opts;
       return { runReview: async () => [] };
     },
     'llm-review': (opts) => {
@@ -164,16 +156,19 @@ test('createReviewProvider: providerOpts[name] reaches only that entry’s const
       return { runReview: async () => [] };
     },
   });
-  createReviewProvider(undefined, {
-    registry,
-    providerOpts: { 'llm-review': { storyId: 7 } },
-  });
-  assert.deepEqual(seen, { native: undefined, 'llm-review': { storyId: 7 } });
+  const providers = [{ name: 'codex' }, { name: 'llm-review' }];
+  createReviewProvider(
+    { providers },
+    {
+      registry,
+      providerOpts: { 'llm-review': { storyId: 7 } },
+    },
+  );
+  assert.deepEqual(seen, { codex: undefined, 'llm-review': { storyId: 7 } });
 });
 
 test('createReviewProvider: an optional entry’s skip carries the constructor’s skipReason', async () => {
   const registry = Object.freeze({
-    native: () => ({ runReview: async () => [] }),
     'llm-review': () => {
       const err = new Error('recorded reviewer `codex` is not on PATH');
       err.skipReason = 'recorded reviewer `codex` (selected for host codex)';

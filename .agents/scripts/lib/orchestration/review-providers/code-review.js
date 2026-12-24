@@ -36,13 +36,12 @@ import {
   spawnCaptureAsync,
   spawnCaptureNullableAsync,
 } from '../../child-exec.js';
-import { commentRulesSentence } from '../../comment-citations.js';
-import { COMMENT_CITATIONS_CHECKER } from '../../config/comment-citation-install.js';
 import { gitSpawn } from '../../git-utils.js';
 import { PROJECT_ROOT } from '../../project-root.js';
 import { concurrentMap } from '../../util/concurrent-map.js';
 import { defaultSleep } from '../../util/sleep.js';
 import { buildCallersSection } from './callers-context.js';
+import { probeClaudeCli } from './claude-cli.js';
 import {
   FINDINGS_SCHEMA_JSON,
   readAuthStatus,
@@ -55,7 +54,6 @@ import {
   renderExhaustiveDirective,
 } from './review-depth.js';
 import { renderReviewRules } from './review-guidance.js';
-import { probeClaudeCli } from './security-review.js';
 
 const claudeArgs = (effort) => [
   '--print',
@@ -96,7 +94,7 @@ const PROMPT_HEAD =
   'line in the new version, why it is wrong, and how to show it fails (an ' +
   'input, command or test that exposes it). A `shortcut:` comment naming ' +
   'its ceiling and trigger is a decision, not a finding, unless this diff ' +
-  'itself crosses the ceiling. {commentRules}\n\n' +
+  'itself crosses the ceiling.\n\n' +
   `${BUG_CLASS_RULE}\n\n` +
   'Set `claim` when the problem rests on a checkable fact: ' +
   '{"kind":"path-absent","path":"<file>"} when a file the change needs is ' +
@@ -266,12 +264,6 @@ function buildPrompt(input, diff, callers, cap, scope = WHOLE_DIFF_NOTE) {
     .replace('{headRef}', input.headRef)
     .replace('{ticketId}', String(input.ticketId))
     .replace('{scopeNote}', scope)
-    .replace(
-      '{commentRules}',
-      commentRulesSentence(
-        input.ownedRules?.includes(COMMENT_CITATIONS_CHECKER) === true,
-      ),
-    )
     .replace(
       '{depthDirective}',
       renderDepthDirective(input.depth) +

@@ -52,20 +52,9 @@
  *   absent → the `code-review` provider's default.
  * @property {number=} maxChunkChars - `delivery.codeReview.maxChunkChars`;
  *   absent → the `code-review` provider's default.
- * @property {string[]=} ownedRules - Checker ids that passed at `headRef`;
- *   their rule leaves the prompt.
  *
  * @typedef {object} ReviewProvider
  * @property {(input: ReviewInput) => Promise<Finding[]>} runReview
- *
- * Manual-prompt providers run no review; they contribute a one-line operator
- * suggestion for tools that cannot be invoked programmatically.
- *
- * @typedef {object} ManualPromptResult
- * @property {string} message
- *
- * @typedef {object} ManualPromptProvider
- * @property {(input: ReviewInput) => Promise<ManualPromptResult>} renderPrompt
  *
  * @typedef {object} ProviderGateContext
  * @property {ReviewScope}           scope
@@ -78,15 +67,9 @@
  * @property {ReviewProvider}  provider
  * @property {ProviderGate}    gate      - false → skip this entry.
  *
- * @typedef {object} PromptChainEntry
- * @property {string}                name
- * @property {ManualPromptProvider}  provider
- * @property {ProviderGate}          gate
- *
  * @typedef {object} ProviderChain
  * @property {InlineChainEntry[]} inline
- * @property {PromptChainEntry[]} prompts
- * @property {Array<{ name: string, gate: ProviderGate, manualPrompt: boolean, why: string }>} [skipped]
+ * @property {Array<{ name: string, gate: ProviderGate, why: string }>} [skipped]
  *   Optional entries skipped at construction.
  */
 

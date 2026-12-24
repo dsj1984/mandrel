@@ -1,6 +1,6 @@
 /**
  * In-process Story-scope code review:
- * load the configured review adapter (default `native`), collect its
+ * load the configured review adapter (default `llm-review`), collect its
  * `Finding[]`, render and post the `verification-results` comment (adapters
  * never post), and report `halted` on any surviving critical finding or,
  * under `onNoVerdict: "block"`, a missing verdict (`haltCause`).
@@ -26,11 +26,6 @@ import {
   raisedAgain,
   readReviewHistory,
 } from './review-history.js';
-import {
-  applyOwnedRules,
-  resolveOwnedRules,
-  settleOwned,
-} from './review-owned-rules.js';
 import { reviewWithAcceptance } from './review-providers/acceptance-check.js';
 import { sweepClasses } from './review-providers/class-sweep.js';
 import {
@@ -42,7 +37,6 @@ import {
   degradationEnvelope,
   resolveNoVerdictHalt,
 } from './review-providers/degraded-gates.js';
-import { mergeFamilies } from './review-providers/finding-families.js';
 import {
   findingId,
   findingInstances,
@@ -154,24 +148,20 @@ function resolveStoryScope(opts, config) {
  *   blockerReason: string|null,
  * }>}
  */
+/** An injected provider with no chain to ask names itself. */
+const reviewersOf = (reviewProvider) =>
+  typeof reviewProvider.reviewedBy === 'function'
+    ? reviewProvider.reviewedBy()
+    : [reviewProvider.name ?? 'injected'];
+
 /**
- * Display name: the single entry's name, `chain[a,b]`, or `'native'`. An
- * unset chain names the entries the factory actually built, so a skipped
- * optional provider is not reported as having run.
+ * The reviewers that gave a verdict: one name, `chain[a,b]`, or `none`. Read
+ * after the review, so one that was skipped, gated off or failed is not named.
  */
-function resolveProviderName(codeReviewConfig, reviewProvider) {
-  const configured = Array.isArray(codeReviewConfig?.providers)
-    ? codeReviewConfig.providers
-    : [];
-  const providers =
-    configured.length > 0 ? configured : (reviewProvider?.chain?.inline ?? []);
-  if (providers.length === 1) {
-    return providers[0]?.name ?? 'native';
-  }
-  if (providers.length > 1) {
-    return `chain[${providers.map((p) => p?.name ?? '?').join(',')}]`;
-  }
-  return 'native';
+function reviewerLabel(reviewProvider) {
+  const names = reviewersOf(reviewProvider);
+  if (names.length > 1) return `chain[${names.join(',')}]`;
+  return names[0] ?? 'none';
 }
 
 /**
@@ -226,21 +216,6 @@ function buildReviewInput({
 
 const depthFields = (firstPass, depth) =>
   firstPass ? { depth: 'deep', exhaustive: true } : { depth };
-
-async function resolvePromptMessages(reviewProvider, reviewInput, logger) {
-  if (typeof reviewProvider.getPromptMessages !== 'function') return [];
-  try {
-    const out = await reviewProvider.getPromptMessages(reviewInput);
-    return Array.isArray(out) ? out : [];
-  } catch (err) {
-    logger?.warn?.(
-      `[code-review] getPromptMessages threw; treating as empty. ${
-        err?.message ?? err
-      }`,
-    );
-    return [];
-  }
-}
 
 /**
  * Posting failure is non-fatal and surfaces as `posted: false`. Also posts a
@@ -472,14 +447,12 @@ function goneStatus(entry, reviewInput, opts) {
  * re-verified at the current head. Only a verifier refutation resolves an
  * absent one; anything else carries it into this run's findings as blocking.
  */
-async function carryForward({ findings, history, reviewInput, opts, owned }) {
+async function carryForward({ findings, history, reviewInput, opts }) {
   const outcomes = [];
   const absent = [];
   for (const entry of earlierCriticals(history)) {
     if (entry.status !== 'open') continue;
-    const inRun =
-      settleOwned(entry, owned) ??
-      settleInRun(entry, findings, reviewInput, opts);
+    const inRun = settleInRun(entry, findings, reviewInput, opts);
     if (inRun) outcomes.push({ id: entry.id, ...inRun });
     else absent.push(entry);
   }
@@ -530,7 +503,7 @@ function earlierSection(history, outcomes, findings) {
  * Mark repeats, then carry forward the open earlier CRITICALs. Without a
  * history seam (`history` null) the findings pass through unchanged.
  */
-async function applyHistory({ findings, history, reviewInput, opts, owned }) {
+async function applyHistory({ findings, history, reviewInput, opts }) {
   if (!history) {
     return { findings, outcomes: null, earlier: [], degradations: [] };
   }
@@ -539,7 +512,6 @@ async function applyHistory({ findings, history, reviewInput, opts, owned }) {
     history,
     reviewInput,
     opts,
-    owned,
   });
   return {
     ...carry,
@@ -557,7 +529,6 @@ function recordRun({
   findings,
   outcomes,
   exhaustive,
-  record,
   historyDeps,
   logger,
 }) {
@@ -570,7 +541,6 @@ function recordRun({
         findings,
         earlierCriticals: outcomes,
         exhaustive,
-        ...record,
       },
       historyDeps,
     );
@@ -616,12 +586,11 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     config,
     ticketId,
   });
-  const providerName = resolveProviderName(codeReviewConfig, reviewProvider);
   // One host for the verifier, the sweep and the recheck.
   opts = withReviewHost(opts, reviewProvider);
 
   logger?.info?.(
-    `[code-review] Running ${providerName} adapter for Story #${ticketId} (${baseRef}...${headRef})...`,
+    `[code-review] Reviewing Story #${ticketId} (${baseRef}...${headRef})...`,
   );
 
   const guidance = loadReviewGuidance({
@@ -639,10 +608,8 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     headRef,
     firstPass: isFirstPass(history),
   });
-  const owned = resolveOwnedRules({ config, opts, baseRef, headRef });
   const reviewInput = {
     ...baseInput,
-    ...owned.input,
     effort: resolveReviewEffort(
       baseInput.depth,
       codeReviewConfig?.effortByDepth,
@@ -664,19 +631,14 @@ async function executeReviewPipeline({ opts, config, envelope }) {
   });
   if (!Array.isArray(rawFindings)) {
     throw new TypeError(
-      `[code-review] Review provider "${providerName}" returned a non-array; expected Finding[].`,
+      '[code-review] The review provider returned a non-array; expected Finding[].',
     );
   }
-
-  const promptMessages = await resolvePromptMessages(
-    reviewProvider,
-    reviewInput,
-    logger,
-  );
+  const providerName = reviewerLabel(reviewProvider);
 
   // Degraded gates ride beside the findings, never inside them.
   const vetted = await vetFindings({
-    findings: [...mergeFamilies(rawFindings), ...accepted.findings],
+    findings: [...rawFindings, ...accepted.findings],
     reviewInput,
     opts,
     degradations: [
@@ -686,19 +648,16 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     ],
   });
   const skip = applySkipPaths(vetted.findings, codeReviewConfig?.skipPaths);
-  const checked = applyOwnedRules(skip.findings, owned);
   const swept = await sweepClasses({
-    findings: checked.findings,
+    findings: skip.findings,
     reviewInput,
     opts,
-    config,
   });
   const carry = await applyHistory({
     findings: swept.findings,
     history,
     reviewInput,
     opts,
-    owned,
   });
   const { findings } = carry;
   const degradations = [
@@ -719,12 +678,10 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     headRef,
     findings,
     provider: providerName,
-    promptMessages,
     degradations,
     verification,
     acceptance: accepted.tally,
     skipped: skip.skipped,
-    ownedByChecker: checked.owned,
     earlierCriticals: carry.earlier,
   });
   recordRun({
@@ -733,7 +690,6 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     findings,
     outcomes: carry.outcomes,
     exhaustive: reviewInput.exhaustive,
-    record: owned.record,
     historyDeps,
     logger,
   });
@@ -762,7 +718,6 @@ async function executeReviewPipeline({ opts, config, envelope }) {
     verification,
     acceptance: accepted.tally,
     blockerReason: scored.blockerReason,
-    ...owned.record,
   };
 }
 

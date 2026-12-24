@@ -155,16 +155,13 @@ describe('AC-2: review halts and overrides name the contributing provider', () =
     });
     const chain = createChainProvider({
       inline: [
-        entry('native', [{ severity: 'high', title: 'h', body: 'b' }]),
+        entry('llm-review', [{ severity: 'high', title: 'h', body: 'b' }]),
         entry('code-review', [
           { severity: 'critical', title: 'c1', body: 'b' },
           { severity: 'critical', title: 'c2', body: 'b' },
         ]),
-        entry('security-review', [
-          { severity: 'critical', title: 's1', body: 'b' },
-        ]),
+        entry('codex', [{ severity: 'critical', title: 's1', body: 'b' }]),
       ],
-      prompts: [],
     });
 
     const result = await runCodeReview({
@@ -183,7 +180,7 @@ describe('AC-2: review halts and overrides name the contributing provider', () =
     assert.equal(result.halted, true);
     assert.deepEqual(result.criticalByProvider, {
       'code-review': 2,
-      'security-review': 1,
+      codex: 1,
     });
   });
 
@@ -225,13 +222,13 @@ describe('AC-2: review halts and overrides name the contributing provider', () =
         halted: true,
         posted: true,
         postedCommentId: 5,
-        criticalByProvider: { native: 1 },
+        criticalByProvider: { codex: 1 },
       }),
       gitSpawnFn: () => ({ status: 0, stdout: 'abc\n', stderr: '' }),
       progress: (_tag, msg) => lines.push(msg),
     });
     assert.equal(outcome.halted, true);
-    assert.deepEqual(outcome.criticalByProvider, { native: 1 });
+    assert.deepEqual(outcome.criticalByProvider, { codex: 1 });
     assert.equal(outcome.severity.critical, 0);
     assert.equal(outcome.crossRefPosted, false);
     assert.ok(lines.some((l) => l.includes('offline')));
@@ -242,7 +239,7 @@ describe('AC-2: review halts and overrides name the contributing provider', () =
       storyId: 7103,
       prNumber: 1,
       criticalCount: 3,
-      criticalByProvider: { 'code-review': 2, native: 1 },
+      criticalByProvider: { 'code-review': 2, codex: 1 },
       config,
     });
     const rows = (await readStorySignals(7103)).filter(
@@ -251,7 +248,7 @@ describe('AC-2: review halts and overrides name the contributing provider', () =
     assert.equal(rows.length, 1);
     assert.deepEqual(rows[0].details.criticalByProvider, {
       'code-review': 2,
-      native: 1,
+      codex: 1,
     });
     assert.equal(rows[0].details.criticalCount, 3);
   });
@@ -361,7 +358,7 @@ describe('AC-4: the telemetry summary', () => {
       storyId,
       category: RUNTIME_FRICTION_CATEGORIES.REVIEW_BLOCKED,
       tool: 'single-story-close',
-      details: { criticalByProvider: { 'code-review': 2, native: 1 } },
+      details: { criticalByProvider: { 'code-review': 2, codex: 1 } },
       config,
     });
     await emitRuntimeFriction({
@@ -390,10 +387,10 @@ describe('AC-4: the telemetry summary', () => {
     assert.deepEqual(result.telemetry, {
       retries: { total: 1, byCause: { 'review-block': 1 } },
       review: {
-        haltsByProvider: { 'code-review': 1, native: 1 },
+        haltsByProvider: { 'code-review': 1, codex: 1 },
         overridesByProvider: { 'code-review': 1 },
-        // native's halt was never overridden and the Story landed.
-        confirmedHaltsByProvider: { native: 1 },
+        // codex's halt was never overridden and the Story landed.
+        confirmedHaltsByProvider: { codex: 1 },
       },
       // Handoff records leave `retries` untouched.
       handoff: HANDOFF_TALLY,
@@ -436,8 +433,8 @@ describe('AC-4: the telemetry summary', () => {
           details,
         },
       });
-    await onDisk({ criticalByProvider: { native: 1 } });
-    await onDisk({ criticalByProvider: { native: 1 }, recovered: true });
+    await onDisk({ criticalByProvider: { codex: 1 } });
+    await onDisk({ criticalByProvider: { codex: 1 }, recovered: true });
     const result = { storyId };
     await recordCloseTelemetry({
       terminal: envelope({ storyId, status: 'landed' }),
@@ -446,7 +443,7 @@ describe('AC-4: the telemetry summary', () => {
     });
     assert.deepEqual(result.telemetry.review.haltsByProvider, {
       'code-review': 1,
-      native: 2,
+      codex: 2,
     });
   });
 });
@@ -559,7 +556,7 @@ describe('AC-6: a telemetry write failure never changes the close', () => {
         storyId: 7112,
         prNumber: 3,
         criticalCount: 1,
-        criticalByProvider: { native: 1 },
+        criticalByProvider: { codex: 1 },
         config: broken,
       }),
       false,

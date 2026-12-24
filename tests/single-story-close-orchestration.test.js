@@ -248,7 +248,7 @@ function defaultWorktreeManagerMock() {
 /**
  * Stub the Story-scope review runner so the orchestration
  * tests never reach the real `runCodeReview` (which would shell out to
- * the native review adapter and try to `git diff main...story-<id>` in
+ * a review CLI and try to `git diff main...story-<id>` in
  * the test cwd). The default returns a clean envelope with no findings;
  * tests that care about review semantics pass their own stub.
  */

@@ -9,6 +9,7 @@
  *     (and skips auto-merge enablement in that case).
  */
 
+import './helpers/local-session-env.js';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -123,7 +124,7 @@ function fakeConfig() {
   return {
     agentSettings: { baseBranch: 'main', commands: {} },
     project: { baseBranch: 'main' },
-    delivery: { codeReview: { providers: [{ name: 'native' }] } },
+    delivery: {},
     orchestration: {
       worktreeIsolation: {
         enabled: true,

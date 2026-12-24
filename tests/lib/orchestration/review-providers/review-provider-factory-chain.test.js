@@ -9,8 +9,6 @@ import {
   buildProviderChain,
   createChainProvider,
   createReviewProvider,
-  listInlineProviders,
-  listPromptProviders,
   listRegisteredProviders,
 } from '../../../../.agents/scripts/lib/orchestration/review-providers/review-provider-factory.js';
 
@@ -20,15 +18,9 @@ const DELIVERY_SCHEMA_PROVIDERS_DEFAULT =
 function inlineRegistry(map) {
   return Object.freeze(map);
 }
-function promptRegistry(map) {
-  return Object.freeze(map);
-}
 
 function stubInline(findings = []) {
   return { runReview: async () => findings };
-}
-function stubPrompt(message) {
-  return { renderPrompt: async () => ({ message }) };
 }
 
 const INPUT = {
@@ -43,7 +35,6 @@ const INPUT = {
 function gateOf(entry) {
   const chain = buildProviderChain([{ name: 'p', ...entry }], {
     inlineRegistry: inlineRegistry({ p: () => stubInline() }),
-    promptRegistry: promptRegistry({}),
   });
   return chain.inline[0].gate;
 }
@@ -87,12 +78,6 @@ test('isScopeApplicable: filters by declared list', () => {
  */
 function defaultChainRegistry({ cliPresent, order, reviewStatus = 0 }) {
   return inlineRegistry({
-    native: () => ({
-      runReview: async () => {
-        order.push('native');
-        return [];
-      },
-    }),
     'llm-review': () =>
       createLlmReviewProvider({
         probeClaudeFn: () => cliPresent,
@@ -132,18 +117,18 @@ function defaultChainRegistry({ cliPresent, order, reviewStatus = 0 }) {
 
 const STORY_INPUT = { ...INPUT, scope: 'story', headRef: 'story-42' };
 
-test('default chain: unset config with the claude CLI runs native then llm-review through code-review', async () => {
+test('default chain: unset config with the claude CLI runs llm-review alone, through code-review', async () => {
   const order = [];
   const provider = createReviewProvider(undefined, {
     inlineRegistry: defaultChainRegistry({ cliPresent: true, order }),
-    promptRegistry: promptRegistry({}),
   });
   assert.deepEqual(
     provider.chain.inline.map((e) => e.name),
-    ['native', 'llm-review'],
+    ['llm-review'],
   );
   assert.deepEqual(await provider.runReview(STORY_INPUT), []);
-  assert.deepEqual(order, ['native', 'code-review']);
+  assert.deepEqual(order, ['code-review']);
+  assert.deepEqual(provider.reviewedBy(), ['llm-review']);
   assert.deepEqual(await provider.getDegradations(), []);
 });
 
@@ -155,39 +140,38 @@ test('default chain: a code-review run with no verdict surfaces one chain degrad
       order,
       reviewStatus: 1,
     }),
-    promptRegistry: promptRegistry({}),
   });
   assert.deepEqual(await provider.runReview(STORY_INPUT), []);
   const degradations = await provider.getDegradations();
   assert.equal(degradations.length, 1);
   assert.equal(degradations[0].tool, 'code-review');
   assert.equal(degradations[0].surface, 'model-bug-review');
+  assert.deepEqual(provider.reviewedBy(), [], 'no verdict, so no reviewer');
 });
 
-test('default chain: with neither CLI llm-review is skipped and native runs alone', async () => {
+test('default chain: with neither CLI llm-review is skipped and nothing reviews', async () => {
   const order = [];
   const warnings = [];
   const provider = createReviewProvider(
     { providers: [] },
     {
       inlineRegistry: defaultChainRegistry({ cliPresent: false, order }),
-      promptRegistry: promptRegistry({}),
       logger: { warn: (m) => warnings.push(m) },
     },
   );
   assert.deepEqual(
     provider.chain.inline.map((e) => e.name),
-    ['native'],
+    [],
   );
-  await provider.runReview(STORY_INPUT);
-  assert.deepEqual(order, ['native']);
+  assert.deepEqual(await provider.runReview(STORY_INPUT), []);
+  assert.deepEqual(order, []);
+  assert.deepEqual(provider.reviewedBy(), []);
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /llm-review unavailable/);
 });
 
 test('default chain: the factory fallback is the shared DEFAULT_REVIEW_PROVIDERS constant', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(DEFAULT_REVIEW_PROVIDERS)), [
-    { name: 'native' },
     { name: 'llm-review', scopes: ['story'], optional: true },
   ]);
   assert.deepEqual(
@@ -204,11 +188,9 @@ test('createReviewProvider: providers chain returns ChainProvider', async () => 
     { providers: [{ name: 'fake' }] },
     {
       inlineRegistry: inline,
-      promptRegistry: promptRegistry({}),
     },
   );
   assert.equal(typeof provider.runReview, 'function');
-  assert.equal(typeof provider.getPromptMessages, 'function');
   const findings = await provider.runReview(INPUT);
   assert.equal(findings.length, 1);
 });
@@ -231,7 +213,7 @@ test('chain: inline providers run in declaration order, findings merged', async 
   });
   const provider = createReviewProvider(
     { providers: [{ name: 'a' }, { name: 'b' }] },
-    { inlineRegistry: inline, promptRegistry: promptRegistry({}) },
+    { inlineRegistry: inline },
   );
   const findings = await provider.runReview(INPUT);
   assert.deepEqual(order, ['a', 'b']);
@@ -259,7 +241,6 @@ test('chain: optional construction throw → skip + warn; non-optional → throw
         broken: explodes,
         ok: () => stubInline([]),
       }),
-      promptRegistry: promptRegistry({}),
       logger: { warn: (m) => warnings.push(m) },
     },
   );
@@ -273,29 +254,10 @@ test('chain: optional construction throw → skip + warn; non-optional → throw
         { providers: [{ name: 'broken' }] },
         {
           inlineRegistry: inlineRegistry({ broken: explodes }),
-          promptRegistry: promptRegistry({}),
         },
       ),
     /plugin missing/,
   );
-});
-
-test('chain: manualPrompt routes to prompt registry, contributes suggestions', async () => {
-  const provider = createReviewProvider(
-    {
-      providers: [{ name: 'a' }, { name: 'p', manualPrompt: true }],
-    },
-    {
-      inlineRegistry: inlineRegistry({
-        a: () => stubInline([{ severity: 'medium', title: 't', body: 'b' }]),
-      }),
-      promptRegistry: promptRegistry({ p: () => stubPrompt('🟢 try it') }),
-    },
-  );
-  const findings = await provider.runReview(INPUT);
-  const messages = await provider.getPromptMessages(INPUT);
-  assert.equal(findings.length, 1);
-  assert.deepEqual(messages, ['🟢 try it']);
 });
 
 test('chain: scopes filter — entry scoped to "epic" does not fire on a Story-scope input', async () => {
@@ -307,7 +269,7 @@ test('chain: scopes filter — entry scoped to "epic" does not fire on a Story-s
     {
       providers: [{ name: 'a' }, { name: 'e', scopes: ['epic'] }],
     },
-    { inlineRegistry: inline, promptRegistry: promptRegistry({}) },
+    { inlineRegistry: inline },
   );
   const storyFindings = await provider.runReview({
     ...INPUT,
@@ -326,7 +288,6 @@ test('chain: when.label gating — present runs, absent skips', async () => {
       inlineRegistry: inlineRegistry({
         a: () => stubInline([{ severity: 'medium', title: 'A', body: 'b' }]),
       }),
-      promptRegistry: promptRegistry({}),
     },
   );
   const withLabel = await provider.runReview({
@@ -341,35 +302,16 @@ test('chain: when.label gating — present runs, absent skips', async () => {
   assert.equal(withoutLabel.length, 0);
 });
 
-test('chain: manual-prompt provider throw is caught (never blocks chain)', async () => {
-  const provider = createReviewProvider(
-    { providers: [{ name: 'p', manualPrompt: true }] },
-    {
-      inlineRegistry: inlineRegistry({}),
-      promptRegistry: promptRegistry({
-        p: () => ({
-          renderPrompt: async () => {
-            throw new Error('boom');
-          },
-        }),
-      }),
-    },
-  );
-  const messages = await provider.getPromptMessages(INPUT);
-  assert.deepEqual(messages, []);
-});
-
 test('chain: unknown inline provider throws with supported-list remediation', () => {
   assert.throws(
     () =>
       createReviewProvider(
         { providers: [{ name: 'gemini' }] },
         {
-          inlineRegistry: inlineRegistry({ native: () => stubInline([]) }),
-          promptRegistry: promptRegistry({}),
+          inlineRegistry: inlineRegistry({ codex: () => stubInline([]) }),
         },
       ),
-    /Unknown inline provider "gemini"/,
+    /Unknown provider "gemini".*Supported values: codex\./,
   );
 });
 
@@ -380,33 +322,17 @@ test('chain: entry missing `name` throws', () => {
         { providers: [{}] },
         {
           inlineRegistry: inlineRegistry({}),
-          promptRegistry: promptRegistry({}),
         },
       ),
     /missing required `name`/,
   );
 });
 
-test('buildProviderChain: classifies inline vs prompt by `manualPrompt`', () => {
-  const chain = buildProviderChain(
-    [{ name: 'i' }, { name: 'p', manualPrompt: true }],
-    {
-      inlineRegistry: inlineRegistry({ i: () => stubInline([]) }),
-      promptRegistry: promptRegistry({ p: () => stubPrompt('m') }),
-    },
-  );
-  assert.equal(chain.inline.length, 1);
-  assert.equal(chain.prompts.length, 1);
-  assert.equal(chain.inline[0].name, 'i');
-  assert.equal(chain.prompts[0].name, 'p');
-});
-
-test('createChainProvider: empty chain returns empty findings + empty messages', async () => {
-  const provider = createChainProvider({ inline: [], prompts: [] });
+test('createChainProvider: an empty chain returns no findings and names no reviewer', async () => {
+  const provider = createChainProvider({ inline: [] });
   const findings = await provider.runReview(INPUT);
-  const messages = await provider.getPromptMessages(INPUT);
   assert.deepEqual(findings, []);
-  assert.deepEqual(messages, []);
+  assert.deepEqual(provider.reviewedBy(), []);
 });
 
 test('createChainProvider: inline returning non-array throws TypeError', async () => {
@@ -418,7 +344,6 @@ test('createChainProvider: inline returning non-array throws TypeError', async (
         gate: () => true,
       },
     ],
-    prompts: [],
   });
   await assert.rejects(() => provider.runReview(INPUT), TypeError);
 });
@@ -431,40 +356,71 @@ test('runtime .agentrc validator accepts a codeReview.providers block naming cod
     },
     delivery: {
       codeReview: {
-        providers: [
-          { name: 'native' },
-          { name: 'code-review', scopes: ['story'], optional: true },
-        ],
+        providers: [{ name: 'code-review', scopes: ['story'], optional: true }],
       },
     },
   });
   assert.equal(ok, true, JSON.stringify(validate.errors));
 });
 
-test('listInlineProviders: includes native + code-review + codex + security-review', () => {
-  const names = listInlineProviders();
-  assert.ok(names.includes('native'));
-  assert.ok(names.includes('code-review'));
-  assert.ok(names.includes('codex'));
-  assert.ok(names.includes('security-review'));
+test('listRegisteredProviders: the three model reviewers and nothing else', () => {
+  assert.deepEqual(listRegisteredProviders(), [
+    'code-review',
+    'codex',
+    'llm-review',
+  ]);
 });
 
-test('listPromptProviders: includes ultrareview', () => {
-  const names = listPromptProviders();
-  assert.ok(names.includes('ultrareview'));
-});
-
-test('listRegisteredProviders: unions inline + prompt names', () => {
-  const all = listRegisteredProviders();
-  assert.ok(all.includes('native'));
-  assert.ok(all.includes('ultrareview'));
-  assert.ok(all.includes('security-review'));
+test('chain: a reviewer gated off, or left without a verdict, is not named as having reviewed', async () => {
+  const noVerdict = {
+    runReview: async () => [],
+    getDegradations: () => [
+      { surface: 's', kind: 'verdict-missing', reason: 'logged out' },
+    ],
+  };
+  const partial = {
+    runReview: async () => [],
+    getDegradations: () => [
+      { surface: 's', kind: 'coverage-partial', reason: 'one file' },
+    ],
+  };
+  const provider = createReviewProvider(
+    {
+      providers: [
+        { name: 'off', when: { label: 'absent' } },
+        { name: 'silent' },
+        { name: 'partial' },
+        { name: 'broken' },
+      ],
+    },
+    {
+      inlineRegistry: inlineRegistry({
+        off: () => stubInline([]),
+        silent: () => noVerdict,
+        partial: () => partial,
+        broken: () => ({
+          runReview: async () => [],
+          getDegradations: () => {
+            throw new Error('boom');
+          },
+        }),
+      }),
+    },
+  );
+  await provider.runReview(STORY_INPUT);
+  assert.deepEqual(provider.reviewedBy(), ['partial', 'broken']);
+  assert.deepEqual(
+    provider.getDegradations().map((d) => d.reason),
+    ['logged out', 'one file'],
+  );
+  await provider.runReview({ ...STORY_INPUT, labels: ['absent'] });
+  assert.deepEqual(provider.reviewedBy(), ['off', 'partial', 'broken']);
+  assert.equal(provider.getDegradations().length, 2, 'one run, not two');
 });
 
 test('#5982 AC-2: with neither CLI the default chain records one verdict-missing naming llm-review', async () => {
   const provider = createReviewProvider(undefined, {
     inlineRegistry: defaultChainRegistry({ cliPresent: false, order: [] }),
-    promptRegistry: promptRegistry({}),
   });
   await provider.runReview(STORY_INPUT);
   const rows = await provider.getDegradations();
@@ -481,19 +437,18 @@ test('#5982 AC-2: a skipped optional entry whose scope or label gate excludes th
   const provider = createReviewProvider(
     {
       providers: [
-        { name: 'native' },
+        { name: 'here' },
         { name: 'ghost', optional: true, scopes: ['story'] },
         { name: 'gone', optional: true, when: { label: 'needs::llm' } },
       ],
     },
     {
       inlineRegistry: inlineRegistry({
-        native: () => stubInline([]),
+        here: () => stubInline([]),
         gone: () => {
           throw new Error('no CLI');
         },
       }),
-      promptRegistry: promptRegistry({}),
     },
   );
   await provider.runReview(INPUT);
@@ -506,6 +461,7 @@ test('#5982 AC-2: a skipped optional entry whose scope or label gate excludes th
       ['gone', 'verdict-missing'],
     ],
   );
+  assert.deepEqual(provider.reviewedBy(), ['here']);
 });
 
 test('#5982 AC-9: delivery.codeReview.onNoVerdict validates as report or block only', () => {
@@ -527,4 +483,42 @@ test('#5982 AC-9: delivery.codeReview.onNoVerdict validates as report or block o
     assert.equal(validate(config(value)), false, String(value));
   }
   assert.equal(CODE_REVIEW_SCHEMA.properties.onNoVerdict.default, 'report');
+});
+
+test('a pinned reviewer honours optional, scopes and when, and is named only when it ran', async () => {
+  const PINNED = {
+    scopes: ['story'],
+    optional: true,
+    when: { labelAny: ['risk::high', 'needs::llm'] },
+  };
+  for (const name of ['code-review', 'codex']) {
+    const build = (ctor) =>
+      createReviewProvider(
+        { providers: [{ name, ...PINNED }] },
+        { inlineRegistry: inlineRegistry({ [name]: ctor }) },
+      );
+    const present = build(() =>
+      stubInline([{ severity: 'high', title: 't', body: 'b' }]),
+    );
+    const labelled = { ...STORY_INPUT, labels: ['needs::llm'] };
+    const [found] = await present.runReview(labelled);
+    assert.equal(found.provider, name);
+    assert.deepEqual(present.reviewedBy(), [name]);
+
+    for (const input of [
+      { ...STORY_INPUT, labels: [] },
+      { ...labelled, scope: 'epic' },
+    ]) {
+      assert.deepEqual(await present.runReview(input), []);
+      assert.deepEqual(present.reviewedBy(), []);
+      assert.deepEqual(present.getDegradations(), []);
+    }
+
+    const absent = build(() => {
+      throw new Error('no CLI');
+    });
+    await absent.runReview(labelled);
+    assert.deepEqual(absent.reviewedBy(), []);
+    assert.equal(absent.getDegradations()[0].kind, 'verdict-missing');
+  }
 });

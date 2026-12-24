@@ -35,7 +35,8 @@ test('createCodexProvider: probe absent throws hard-fail Error naming both remed
       assert.ok(err.message.includes(CODEX_REMEDIATIONS.fallback));
       assert.match(err.message, /Codex CLI/);
       assert.match(err.message, /codex login/);
-      assert.match(err.message, /provider.*native/);
+      assert.match(err.message, /optional: true.*missing verdict/);
+      assert.doesNotMatch(err.message, /native/);
       return true;
     },
   );

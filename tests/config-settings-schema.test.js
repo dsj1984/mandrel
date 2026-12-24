@@ -1313,11 +1313,11 @@ describe('AGENTRC_SCHEMA — delivery.execution.preflightConcurrency (Story #599
 });
 
 describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () => {
-  it('accepts providers: [{ name: "native" }]', () => {
+  it('accepts providers: [{ name: "llm-review" }]', () => {
     assert.equal(
       validate({
         ...REQ,
-        delivery: { codeReview: { providers: [{ name: 'native' }] } },
+        delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
       }),
       true,
     );
@@ -1346,7 +1346,7 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
 
   it('rejects legacy provider field (hard cutover)', () => {
     expectErrors(
-      { ...REQ, delivery: { codeReview: { provider: 'native' } } },
+      { ...REQ, delivery: { codeReview: { provider: 'codex' } } },
       /additional properties/,
     );
   });
@@ -1358,11 +1358,27 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
     );
   });
 
+  it('rejects each removed provider and the manualPrompt flag', () => {
+    const pinned = (entry) => ({
+      ...REQ,
+      delivery: { codeReview: { providers: [entry] } },
+    });
+    for (const name of ['native', 'security-review', 'ultrareview']) {
+      expectErrors(pinned({ name }), /must be equal to one of|enum/);
+    }
+    for (const manualPrompt of [true, false]) {
+      expectErrors(
+        pinned({ name: 'codex', manualPrompt }),
+        /additional properties/,
+      );
+    }
+  });
+
   it('rejects unknown sibling keys on codeReview (typo guard)', () => {
     expectErrors(
       {
         ...REQ,
-        delivery: { codeReview: { provder: 'native' } },
+        delivery: { codeReview: { provder: 'codex' } },
       },
       /additional properties/,
     );
@@ -1372,7 +1388,7 @@ describe('AGENTRC_SCHEMA — delivery.codeReview.providers (Story #2871)', () =>
     assert.equal(
       validate({
         ...REQ,
-        delivery: { codeReview: { providers: [{ name: 'native' }] } },
+        delivery: { codeReview: { providers: [{ name: 'llm-review' }] } },
       }),
       true,
     );

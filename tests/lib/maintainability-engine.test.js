@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import {
   calculateReport,
   calculateReportForFile,
-  classifyReport,
 } from '../../.agents/scripts/lib/maintainability-engine.js';
 
 test('calculateReport - returns per-method breakdown with worst/mean', () => {
@@ -56,62 +55,14 @@ test('calculateReportForFile - throws ENOENT if file missing', () => {
   }, /File not found/);
 });
 
-test('classifyReport - healthy when all methods strong', () => {
-  const report = calculateReport(
-    'export const add = (a, b) => a + b;\nexport const sub = (a, b) => a - b;',
-  );
-  assert.strictEqual(classifyReport(report), 'healthy');
+test('calculateReport - a module without methods has no worst or mean method', () => {
+  const report = calculateReport('export const a = 1;\n');
+  assert.strictEqual(report.parseError, false);
+  assert.deepStrictEqual(report.methods, []);
+  assert.strictEqual(report.worstMethod, null);
+  assert.strictEqual(report.meanMethod, null);
 });
 
-test('classifyReport - warning when worst method < 50 but no critical hotspot', () => {
-  const report = {
-    moduleScore: 70,
-    methods: [{ name: 'x', maintainability: 40, cyclomatic: 5, sloc: 20 }],
-    worstMethod: 40,
-    meanMethod: 40,
-    parseError: false,
-  };
-  assert.strictEqual(classifyReport(report), 'warning');
-});
-
-test('classifyReport - warning when module low but no methods (size-driven)', () => {
-  const report = {
-    moduleScore: 55,
-    methods: [],
-    worstMethod: null,
-    meanMethod: null,
-    parseError: false,
-  };
-  assert.strictEqual(classifyReport(report), 'warning');
-});
-
-test('classifyReport - critical when a single method is a real hotspot', () => {
-  const report = {
-    moduleScore: 80,
-    methods: [
-      { name: 'gnarly', maintainability: 12, cyclomatic: 25, sloc: 60 },
-    ],
-    worstMethod: 12,
-    meanMethod: 12,
-    parseError: false,
-  };
-  assert.strictEqual(classifyReport(report), 'critical');
-});
-
-test('classifyReport - critical only when methodless module collapses far', () => {
-  const lowNoMethods = {
-    moduleScore: 30,
-    methods: [],
-    worstMethod: null,
-    meanMethod: null,
-    parseError: false,
-  };
-  assert.strictEqual(classifyReport(lowNoMethods), 'critical');
-});
-
-test('classifyReport - parse-error tier on failed parse', () => {
-  assert.strictEqual(
-    classifyReport({ parseError: true, moduleScore: 0, methods: [] }),
-    'parse-error',
-  );
+test('calculateReportForFile - a read failure other than a missing file is rethrown', () => {
+  assert.throws(() => calculateReportForFile(os.tmpdir()), { code: 'EISDIR' });
 });

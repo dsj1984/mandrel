@@ -55,7 +55,7 @@ export const CODE_REVIEW_SCHEMA = {
     'Review-provider chain, round cap and on-branch remediation threshold for the held Story-scope code review, which also judges `acceptance[]`.',
   properties: {
     // An adapter whose probe fails (e.g. codex without the Codex CLI)
-    // hard-fails at construction — no silent fallback to native.
+    // hard-fails at construction unless its entry is `optional`.
     providers: {
       type: 'array',
       items: {
@@ -64,34 +64,21 @@ export const CODE_REVIEW_SCHEMA = {
         properties: {
           name: {
             type: 'string',
-            enum: [
-              'native',
-              'code-review',
-              'codex',
-              'llm-review',
-              'security-review',
-              'ultrareview',
-            ],
+            enum: ['code-review', 'codex', 'llm-review'],
             description:
-              'Registered provider key. Inline: native, code-review, codex, llm-review, security-review. Manual-prompt: ultrareview.',
+              '`llm-review` picks the first available CLI, the delivery host’s first; `code-review` always runs `claude`, `codex` always runs `codex`.',
           },
           scopes: {
             type: 'array',
             items: { type: 'string', enum: ['story', 'epic'] },
             description:
-              'Invocation scopes this entry fires on. Default (omitted) is both.',
+              'Review scopes this entry runs on. Every review is Story-scope, so an entry that lists only `epic` never runs. Omitted, it always applies.',
           },
           optional: {
             type: 'boolean',
             default: false,
             description:
-              'When true, construction failure (host missing CLI/plugin) is logged and the entry is skipped instead of hard-failing the chain. Use for cross-runtime portability.',
-          },
-          manualPrompt: {
-            type: 'boolean',
-            default: false,
-            description:
-              'When true, the entry is loaded from the manual-prompt registry: contributes a one-line operator suggestion via `renderPrompt()` instead of running a review via `runReview()`. Does not affect severity counts or `halted`.',
+              'When true, an entry whose CLI is missing is skipped and recorded as a missing verdict instead of failing the review.',
           },
           when: {
             type: 'object',
@@ -116,7 +103,7 @@ export const CODE_REVIEW_SCHEMA = {
         additionalProperties: false,
       },
       description:
-        "Review-provider chain (Story #2871). When unset or empty, falls back to this default: `native` (size and complexity notes on the changed files, medium at most) then an optional story-scoped `llm-review` — the first available of `code-review` (a `claude --print` bug review, at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close before auto-merge) and `codex` (`codex exec`), so a host with both CLIs runs one LLM review and a host with neither skips it. Pin `code-review` or `codex` to choose the CLI. `security-review` and `ultrareview` are opt-in. The orchestrator iterates inline entries in declaration order and merges their Finding[] before posting one structured comment; manual-prompt entries (e.g. ultrareview) contribute a trailing 'Manual review suggestions' section. Selecting an adapter whose probe fails hard-fails at factory construction unless declared `optional: true` in the chain.",
+        'Review-provider chain. Unset or empty, one optional `llm-review` entry: the first available of `code-review` (a `claude --print` bug review at the effort `effortByDepth` maps its depth to, whose every finding is critical and halts close) and `codex` (`codex exec`), the delivery host’s CLI first. A host with neither CLI gets no review, recorded as a missing verdict. Pin `code-review` or `codex` to choose the CLI, for unattended runs for example. Entries run in order and their findings merge into one comment, which names the entries that gave a verdict, or `none`. An entry whose CLI is missing fails the review unless it is `optional: true`.',
       default: DEFAULT_REVIEW_PROVIDERS,
     },
     sensitivePaths: {
