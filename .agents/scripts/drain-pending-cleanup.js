@@ -8,11 +8,9 @@
  * any still-stuck entries by enumerating the processes holding handles
  * inside the worktree path and terminating them.
  *
- * The same drain runs automatically at workflow boot: `runBootSweep`
- * (`boot-sweep.js`) calls `sweepStaleStoryWorktrees`
- * (`lib/orchestration/plan-runner/worktree-sweep.js`), which force-drains
- * the ledger before reaping closed-Story worktrees. Operators can also run
- * it standalone:
+ * Workflow boot retries the same ledger without the escalation
+ * (`lib/orchestration/plan-runner/worktree-sweep.js`): only this script, run
+ * by an operator, ever terminates a process.
  *
  *   node .agents/scripts/drain-pending-cleanup.js              # full drain + escalate
  *   node .agents/scripts/drain-pending-cleanup.js --no-escalate  # passive drain only

@@ -16,7 +16,6 @@ import { DEFAULT_WORKSPACE_FILES } from './workspace-provisioner.js';
 import { copyBootstrapFiles } from './worktree/bootstrapper.js';
 import { materializeGitHooks } from './worktree/git-hooks.js';
 import {
-  isInsideWorktree,
   maybeWarnWindowsPath,
   parseWorktreePorcelain,
   samePath,
@@ -32,7 +31,7 @@ import {
   sweepStaleLocks,
 } from './worktree/lifecycle-manager.js';
 
-export { isInsideWorktree, parseWorktreePorcelain, samePath };
+export { parseWorktreePorcelain, samePath };
 
 export class WorktreeManager {
   /**

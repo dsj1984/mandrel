@@ -8,6 +8,7 @@ import path from 'node:path';
 import { paginateRest } from '../../providers/github/request-helpers.js';
 import { spawnChild } from '../child-exec.js';
 import { tempRootFrom } from '../config/temp-paths.js';
+import { keepsStoryWorktrees } from '../config/worktree-isolation.js';
 import { readDeferralMarker } from '../coverage-deferral.js';
 import { gh as defaultGh } from '../gh-exec.js';
 import { deleteBranchRemote } from '../git-branch-cleanup.js';
@@ -100,6 +101,29 @@ function presenceRow(check, storyId, present, evidence) {
 }
 
 /**
+ * With `reapOnSuccess: false` the worktree, and the branch checked out in it,
+ * stay on purpose: neither is drift.
+ */
+function localRows(storyId, branchName, { local, worktreePath, keepWorktree }) {
+  const kept = Boolean(keepWorktree && worktreePath);
+  const note = kept ? ' kept (reapOnSuccess: false)' : '';
+  return [
+    presenceRow(
+      'local-branch',
+      storyId,
+      local && !kept,
+      local ? `refs/heads/${branchName}${note}` : 'no local ref',
+    ),
+    presenceRow(
+      'worktree',
+      storyId,
+      Boolean(worktreePath) && !kept,
+      worktreePath ? `${worktreePath}${note}` : 'no worktree',
+    ),
+  ];
+}
+
+/**
  * Pure: one row per check from a Story's probe readings.
  *
  * @param {object} r `{ ticket, pr, board, branch, remote, scratch }`
@@ -141,18 +165,7 @@ function evaluateStory(storyId, r) {
     storyStateRow(storyId, r),
     boardRow(storyId, r),
     remote,
-    presenceRow(
-      'local-branch',
-      storyId,
-      r.branch.local,
-      r.branch.local ? `refs/heads/${branchName}` : 'no local ref',
-    ),
-    presenceRow(
-      'worktree',
-      storyId,
-      Boolean(r.branch.worktreePath),
-      r.branch.worktreePath ?? 'no worktree',
-    ),
+    ...localRows(storyId, branchName, r.branch),
     scratch,
   ];
 }
@@ -364,8 +377,10 @@ export function buildProbes({
         return { ok: false, error: String(err?.message ?? err) };
       }
     },
-    branch: (id) =>
-      probeBranch({ cwd, storyBranch: branchOf(id), config, gitSpawnFn }),
+    branch: (id) => ({
+      ...probeBranch({ cwd, storyBranch: branchOf(id), gitSpawnFn }),
+      keepWorktree: keepsStoryWorktrees(config),
+    }),
     // ls-remote, not the tracking ref: a stale tracking ref would read as drift forever.
     remote: (id) => {
       const res = gitSpawnFn(
@@ -464,7 +479,7 @@ export function buildRepairs({
         baseBranch: config?.project?.baseBranch ?? 'main',
         include: [branch],
         logger,
-        protectionCtx: buildProtectionCtx({ cwd, provider }),
+        protectionCtx: buildProtectionCtx({ cwd, provider, config }),
       });
       return refusalFromSweep(result, branch);
     },
@@ -472,6 +487,7 @@ export function buildRepairs({
       const result = await sweepWorktreesFn({
         provider,
         repoRoot: cwd,
+        config,
         logger,
       });
       const skip = result?.skipped?.find((s) => s.storyId === e.storyId);

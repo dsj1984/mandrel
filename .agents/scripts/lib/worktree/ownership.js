@@ -12,7 +12,7 @@ import {
   legacyStoryPath,
   managedStoryPath,
 } from '../config/worktree-root.js';
-import { isStoryBranch } from '../git-utils.js';
+import { isStoryBranch, parseStoryBranch } from '../git-utils.js';
 import { canonicalPath } from './canonical-path.js';
 import { isInsideWorktree, samePath } from './inspector.js';
 
@@ -67,6 +67,20 @@ export function writeOwnership(
   const record = { owner, storyId, createdAt: now().toISOString() };
   fsImpl.writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
   return file;
+}
+
+/**
+ * The Story a worktree serves: its `story-<id>` branch, else its marker.
+ *
+ * @param {{ path: string, branch?: string|null }} record
+ * @returns {number|null}
+ */
+export function worktreeStoryId(record) {
+  return (
+    parseStoryBranch(record.branch) ??
+    readOwnership(record.path)?.storyId ??
+    null
+  );
 }
 
 function atManagedLocation(wtPath, storyId, { mainRoot, managed, platform }) {

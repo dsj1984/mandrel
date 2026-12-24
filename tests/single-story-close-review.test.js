@@ -139,6 +139,8 @@ function gitUtilsMock() {
     namedExports: {
       getStoryBranch: (s) => `story-${Number(s)}`,
       isStoryBranch: (name) => /^story-\d+$/.test(name),
+      parseStoryBranch: (name) =>
+        Number(/^story-(\d+)$/.exec(name)?.[1]) || null,
       gitSync: () => ({ status: 0, stdout: '', stderr: '' }),
       // single-story-close reaches base-sync / changed-files
       // through the lazily-imported runner, i.e. only after this mock is
