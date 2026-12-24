@@ -6,6 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 
+const { Logger } = await import(
+  pathToFileURL(path.join(ROOT, '.agents', 'scripts', 'lib', 'Logger.js')).href
+);
 const { runBootstrap } = await import(
   pathToFileURL(
     path.join(ROOT, '.agents', 'scripts', 'agents-bootstrap-github.js'),
@@ -23,15 +26,8 @@ const {
   ).href
 );
 
-const { ITicketingProvider } = await import(
-  pathToFileURL(
-    path.join(ROOT, '.agents', 'scripts', 'lib', 'ITicketingProvider.js'),
-  ).href
-);
-
-class MockProvider extends ITicketingProvider {
+class MockProvider {
   constructor() {
-    super();
     this.ensureLabelsCalls = [];
     this.ensureProjectFieldsCalls = [];
     this.ensureStatusFieldCalls = [];
@@ -220,7 +216,6 @@ describe('Bootstrap — PROJECT_VIEW_DEFS (deleted in Story #4234)', () => {
 
 describe('Bootstrap — runBootstrap()', () => {
   const config = {
-    provider: 'github',
     github: {
       owner: 'test-owner',
       repo: 'test-repo',
@@ -244,6 +239,34 @@ describe('Bootstrap — runBootstrap()', () => {
     assert.deepEqual(mock.ensureStatusFieldCalls[0], STATUS_FIELD_OPTIONS);
     assert.equal(mock.ensureProjectFieldsCalls.length, 1);
     assert.equal(result.project.projectNumber, 1);
+  });
+
+  it('says why GitHub refused the board, without a token gh echoed', async (t) => {
+    const info = [];
+    t.mock.method(Logger, 'info', (m) => info.push(String(m)));
+    const refusal = (stderr) => async () => {
+      throw Object.assign(new Error('gh-exec: resource not found'), { stderr });
+    };
+    const noOwner = new MockProvider();
+    noOwner.resolveOrCreateProject = refusal(
+      "gh: Could not resolve to an Organization with the login of 'acme'.\n",
+    );
+    const noField = new MockProvider();
+    noField.ensureStatusField = refusal('bad value ghp_MADEUP00000000000000\n');
+    for (const providerOverride of [noOwner, noField]) {
+      await runBootstrap(config, {
+        providerOverride,
+        githubAdminApproved: true,
+        withProjectBoard: true,
+      });
+    }
+    const log = info.join('\n');
+    assert.match(
+      log,
+      /resolution failed: gh: Could not resolve to an Organization with the login of 'acme'\./,
+    );
+    assert.match(log, /provisioning failed: bad value \[redacted\]/);
+    assert.doesNotMatch(log, /MADEUP/);
   });
 
   it('skips board calls when withProjectBoard is not set (opt-in default off)', async () => {
@@ -415,10 +438,6 @@ describe('Bootstrap — skipping the Projects V2 board (Story #5584)', async () 
     await import(
       pathToFileURL(path.join(ROOT, '.agents', 'scripts', 'bootstrap.js')).href
     );
-  const { Logger } = await import(
-    pathToFileURL(path.join(ROOT, '.agents', 'scripts', 'lib', 'Logger.js'))
-      .href
-  );
   const STATE = { flags: {}, interactive: true };
   const answersWith = (projectNumber) => ({
     owner: 'acme',
@@ -532,7 +551,6 @@ describe('Bootstrap — skipping the Projects V2 board (Story #5584)', async () 
     const mock = new MockProvider();
     const result = await runBootstrap(
       {
-        provider: 'github',
         github: { owner: 'acme', repo: 'widget', projectNumber: null },
       },
       {

@@ -1,12 +1,9 @@
-import { ITicketingProvider } from '../../.agents/scripts/lib/ITicketingProvider.js';
-
 /**
  * Standardized Mock Ticketing Provider for testing.
  * Supports state mutations.
  */
-export class MockProvider extends ITicketingProvider {
+export class MockProvider {
   constructor({ tickets = {} } = {}) {
-    super();
     this.tickets = tickets;
     this.updates = [];
     this.comments = [];

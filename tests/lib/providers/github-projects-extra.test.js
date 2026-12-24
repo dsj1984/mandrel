@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createRateLimiter } from '../../../.agents/scripts/lib/gh-rate-limiter.js';
 import {
   addItemToProject,
   ensureProjectFields,
@@ -9,7 +8,15 @@ import {
   isScopesMissingEnvelope,
   resolveOrCreateProject,
 } from '../../../.agents/scripts/providers/github/projects-v2-graphql.js';
-import { HOUR_MS, NOW_MS } from '../../helpers/limited-gh.js';
+import { GitHubProvider } from '../../../.agents/scripts/providers/github.js';
+import {
+  GRAPHQL_REFUSAL,
+  HOUR_MS,
+  makeClock,
+  makeLimitedSpawn,
+  makeProcess,
+  NOW_MS,
+} from '../../helpers/limited-gh.js';
 
 const SCOPES_ERR = new Error(
   'INSUFFICIENT_SCOPES: token missing project scope',
@@ -20,86 +27,24 @@ const NOT_GRANTED_ERR = new Error(
 );
 
 /**
- * Build a ctx + fake `fetch` that drives the shim.
- *
- * GraphQL calls (to `…/graphql`) invoke `runGraphqlScript` with the parsed
- * `{ query, variables }` body and the 0-indexed GraphQL call number; the
- * return value becomes the GraphQL `data` payload. Returning `null` or
- * throwing simulates an error response.
- *
- * REST calls invoke `runRest(url, method, body, j, restOk)` when provided;
- * otherwise they fall back to sensible defaults. `restOk(payload, status)`
- * builds a fetch-shaped response.
+ * Build a ctx + fake `graphql` that drives the shim. `runGraphqlScript` gets
+ * the query, its variables and the 0-indexed call number; what it returns is
+ * the `data` payload, and what it throws is the failure.
  */
-function buildCtx({ runGraphqlScript, runRest } = {}) {
+function buildCtx({ runGraphqlScript = () => ({}) } = {}) {
   const calls = [];
-  const restCalls = [];
-  const restOk = (payload, status = 200) => ({
-    ok: status >= 200 && status < 300,
-    status,
-    async json() {
-      return payload;
-    },
-    async text() {
-      return typeof payload === 'string' ? payload : JSON.stringify(payload);
-    },
-  });
-  const fetchImpl = async (url, init) => {
-    if (url !== 'https://api.github.com/graphql') {
-      const method = init.method ?? 'GET';
-      const body = init.body ? JSON.parse(init.body) : null;
-      const j = restCalls.length;
-      restCalls.push({ url, method, body });
-      if (typeof runRest === 'function')
-        return runRest(url, method, body, j, restOk);
-      // Defaults: resolve the owner as a User; view creation succeeds.
-      if (method === 'GET') return restOk({ id: 4242, type: 'User' });
-      return restOk({ id: 'VIEW_NODE', name: body?.name });
-    }
-    const body = JSON.parse(init.body);
-    const i = calls.length;
-    calls.push({ query: body.query, variables: body.variables });
-    try {
-      const result =
-        typeof runGraphqlScript === 'function'
-          ? runGraphqlScript(body.query, body.variables, i)
-          : (runGraphqlScript?.[i] ?? {});
-      return {
-        ok: true,
-        status: 200,
-        async json() {
-          return { data: result };
-        },
-        async text() {
-          return '';
-        },
-      };
-    } catch (err) {
-      // GraphQL surface treats a thrown scoped error as a 200 with errors[].
-      const message = err?.message ?? String(err);
-      return {
-        ok: true,
-        status: 200,
-        async json() {
-          return { errors: [{ message }] };
-        },
-        async text() {
-          return message;
-        },
-      };
-    }
-  };
   const ctx = {
-    owner: 'acme',
     repo: 'svc',
     projectOwner: 'acme',
     projectNumber: 5,
     projectName: 'Test',
     state: {},
-    token: 'fake-token',
-    fetchImpl,
+    graphql: async (query, variables) => {
+      calls.push({ query, variables });
+      return runGraphqlScript(query, variables, calls.length - 1);
+    },
   };
-  return { ctx, calls, restCalls };
+  return { ctx, calls };
 }
 
 describe('isInsufficientScopes', () => {
@@ -385,54 +330,41 @@ describe('addItemToProject', () => {
 });
 
 describe('Projects v2 transport — a used-up GraphQL limit', () => {
-  function refusingCtx({ headers = {}, limits = null }) {
-    const urls = [];
-    return {
-      urls,
-      ctx: {
-        token: 'fake',
-        repo: 'r',
-        projectOwner: 'o',
-        projectNumber: null,
-        state: {},
-        limiter: createRateLimiter({ now: () => NOW_MS, filePath: () => null }),
-        fetchImpl: async (url) => {
-          urls.push(url);
-          if (url.endsWith('/rate_limit')) return { json: async () => limits };
-          return {
-            ok: true,
-            headers: new Headers(headers),
-            json: async () => ({
-              errors: [
-                { message: 'API rate limit already exceeded for user ID 1.' },
-              ],
-            }),
-          };
-        },
-      },
-    };
-  }
   const RESET_MS = NOW_MS + HOUR_MS;
 
+  /** A provider with no board yet, over a `gh` whose GraphQL limit is used up. */
+  function refusedProvider(github) {
+    const { gh } = makeProcess({ github, clock: makeClock() });
+    return new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
+  }
+
   it('sends one request, not one per owner scope, and reads the reset off its headers', async () => {
-    const { ctx, urls } = refusingCtx({
-      headers: { 'x-ratelimit-reset': String(RESET_MS / 1000) },
+    const github = makeLimitedSpawn({
+      now: () => NOW_MS,
+      answer: () => ({
+        code: 1,
+        stdout: `X-Ratelimit-Reset: ${RESET_MS / 1000}\n\n{}`,
+        stderr: GRAPHQL_REFUSAL,
+      }),
     });
-    await assert.rejects(resolveOrCreateProject(ctx), {
+    await assert.rejects(refusedProvider(github).resolveOrCreateProject(), {
       kind: 'primary',
       resource: 'graphql',
       resetAtMs: RESET_MS,
     });
-    assert.deepEqual(urls, ['https://api.github.com/graphql']);
+    assert.equal(github.charged.length, 1);
+    assert.equal(github.limitReads(), 0);
   });
 
   it('falls back to the free limits read when the response names no reset', async () => {
-    const { ctx, urls } = refusingCtx({
-      limits: {
-        resources: { graphql: { remaining: 0, reset: RESET_MS / 1000 } },
-      },
+    const github = makeLimitedSpawn({
+      now: () => NOW_MS,
+      usedUp: { graphql: RESET_MS },
     });
-    await assert.rejects(resolveOrCreateProject(ctx), { resetAtMs: RESET_MS });
-    assert.equal(urls.filter((u) => u.endsWith('/graphql')).length, 1);
+    await assert.rejects(refusedProvider(github).resolveOrCreateProject(), {
+      resetAtMs: RESET_MS,
+    });
+    assert.equal(github.charged.length, 1);
+    assert.equal(github.limitReads(), 1);
   });
 });

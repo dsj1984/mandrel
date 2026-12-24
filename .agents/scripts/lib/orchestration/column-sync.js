@@ -116,7 +116,7 @@ async function updateStatusField(provider, meta, itemId, optionId) {
 export class ColumnSync {
   /**
    * @param {{
-   *   provider: import('../ITicketingProvider.js').ITicketingProvider & { projectNumber?: number|null, projectOwner?: string|null, graphql: Function },
+   *   provider: import('../../providers/github.js').GitHubProvider,
    *   projectNumber?: number | null,
    *   projectOwner?: string | null,
    *   logger?: { info: Function, warn: Function },

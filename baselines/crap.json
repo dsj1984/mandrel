@@ -9644,13 +9644,6 @@
       "<anon GitHubProvider.prototype._normalizeLabel(r)#0>": 1,
       "<anon GitHubProvider.prototype._updateLabels(id,mutations,hasOther)#0>": 1
     },
-    ".agents/scripts/providers/github/auth.js": {
-      "__setExecSyncForTests": 1,
-      "memoizeEnvToken": 1,
-      "readEnvToken": 3,
-      "readGhCliToken": 1,
-      "resolveToken": 3
-    },
     ".agents/scripts/providers/github/blocked-by-add.js": {
       "<anon addBlockedByEdges/blockerInternalIds.filter(id)#0>": 1.0001714677640603,
       "<anon addBlockedByEdges/bodyFor(blockerId)#0>": 1,

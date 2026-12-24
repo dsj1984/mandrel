@@ -364,7 +364,7 @@ const BROKEN_PIPE_CODES = new Set(['EPIPE', 'EOF']);
  * }} request
  * @returns {Promise<T>} Rejects with a `primary` `GhRateLimitError`.
  */
-export async function sendWithinLimit({
+async function sendWithinLimit({
   resource,
   send,
   readLimits,

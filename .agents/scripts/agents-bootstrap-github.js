@@ -36,6 +36,7 @@ import {
   STATUS_FIELD_OPTIONS,
 } from './lib/label-taxonomy.js';
 import { createProvider } from './lib/provider-factory.js';
+import { failureDetail } from './providers/github/gh-token-diagnostics.js';
 
 const PROJECTS_DOC_POINTER =
   'Configure the board views manually in the GitHub Projects UI.';
@@ -111,7 +112,7 @@ async function resolveProject(provider, providerConfig, log) {
   } catch (err) {
     rethrowPrimaryLimit(err);
     log(
-      `[Bootstrap] Projects V2 resolution failed: ${err.message}. ${PROJECTS_DOC_POINTER}`,
+      `[Bootstrap] Projects V2 resolution failed: ${failureDetail(err)}. ${PROJECTS_DOC_POINTER}`,
     );
     return fallback(false);
   }
@@ -133,7 +134,7 @@ async function ensureStatusField(provider, log) {
     return statusField;
   } catch (err) {
     rethrowPrimaryLimit(err);
-    log(`[Bootstrap] Status field provisioning failed: ${err.message}`);
+    log(`[Bootstrap] Status field provisioning failed: ${failureDetail(err)}`);
     return { status: 'skipped', added: [] };
   }
 }
@@ -221,7 +222,6 @@ async function ensureProjectFields(provider, project, log) {
  * constructing the provider — zero mutations, zero network I/O.
  *
  * @param {{
- *   token?: string,
  *   quiet?: boolean,
  *   providerOverride?: object,
  *   project?: object,
@@ -242,14 +242,11 @@ export async function runBootstrap(config, opts = {}) {
     return { skipped: true, reason: 'github-admin-not-approved' };
   }
 
-  const provider =
-    opts.providerOverride ?? createProvider(config, { token: opts.token });
+  const provider = opts.providerOverride ?? createProvider(config);
   const log = opts.quiet ? () => {} : Logger.info;
-  const providerName = config.provider ?? (config.github ? 'github' : null);
-  const providerConfig = providerName ? config[providerName] : null;
+  const providerConfig = config.github;
 
   log('[Bootstrap] Starting idempotent setup...');
-  log(`[Bootstrap] Provider: ${providerName}`);
   log(`[Bootstrap] Target: ${providerConfig?.owner}/${providerConfig?.repo}`);
 
   log('[Bootstrap] Verifying API access...');

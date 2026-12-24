@@ -179,7 +179,7 @@ export function _peekStructuredCommentCache(provider) {
  * Latest comment carrying `structuredCommentMarker(type, attrs)`; memoised
  * per `(ticketId, type, attrs)`, including misses.
  *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
+ * @param {import('../../../providers/github.js').GitHubProvider} provider
  * @param {Record<string, string|number>} [attrs]
  */
 export async function findStructuredComment(

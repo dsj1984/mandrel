@@ -116,7 +116,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/worktree/git-hooks.js',
   '.agents/scripts/lib/worktree/lifecycle/force-drain.js',
   '.agents/scripts/mandrel-update-preflight.js',
-  '.agents/scripts/providers/github/auth.js',
   'lib/cli/doctor-checks/spawn.js',
   'lib/cli/guarded-sync.js',
   'lib/cli/init.js',
@@ -215,10 +214,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/mandrel-update-preflight.js': {
     reason: 'staged-file list and npm ping before an update; small captures',
     sites: { execFileSync: 2 },
-  },
-  '.agents/scripts/providers/github/auth.js': {
-    reason: `${SEAM_REASON} (gh auth token)`,
-    sites: { 'execFileSync (seam)': 2 },
   },
   'lib/cli/doctor-checks/spawn.js': {
     reason: "doctor's version / presence probes; small captures",

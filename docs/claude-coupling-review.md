@@ -112,9 +112,10 @@ These already do the host-agnostic thing and are the template for extending it:
    § 1.A host mapping (a `subagent_type: <role>` dispatch uses the Agent
    tool on Claude Code and spawns the project custom agent `<role>` on
    Codex), § 2 (the host owns quota).
-3. **Ticketing provider abstraction** — `ITicketingProvider.js` +
-   `provider-factory.js` (GitHub-only today, with a discriminator anticipated).
-   The cleanest shape to mirror for a host adapter.
+3. **One GitHub client** — `providers/github.js`, built by
+   `provider-factory.js`, reaches GitHub only through the `gh` CLI, which works
+   the same under any host. GitHub is the one ticketing backend; there is no
+   provider interface to mirror for a host adapter.
 4. **Review-provider factory** — Claude-CLI adapters isolated, individually
    optional, with injectable spawn seams.
 5. **`subagent_type: general-purpose` fallback** and the

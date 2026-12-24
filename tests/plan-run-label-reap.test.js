@@ -10,7 +10,6 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { ITicketingProvider } from '../.agents/scripts/lib/ITicketingProvider.js';
 import { PLAN_RUN_LABEL_PREFIX } from '../.agents/scripts/lib/orchestration/plan-persist/story-ops.js';
 import {
   REAP_REASONS,
@@ -23,6 +22,7 @@ import {
   isLabelNotFoundError,
   LabelGateway,
 } from '../.agents/scripts/providers/github/labels.js';
+import { GitHubProvider } from '../.agents/scripts/providers/github.js';
 import {
   formatReport,
   parseArgs,
@@ -676,18 +676,24 @@ describe('label listing and delete ports (AC-8)', () => {
     );
   });
 
-  it('declares both ports on the provider interface', async () => {
-    const iface = new ITicketingProvider();
-    assert.equal(typeof iface.listLabels, 'function');
-    assert.equal(typeof iface.deleteLabel, 'function');
-    await assert.rejects(
-      () => iface.listLabels(),
-      /Not implemented: listLabels/,
-    );
-    await assert.rejects(
-      () => iface.deleteLabel('x'),
-      /Not implemented: deleteLabel/,
-    );
+  it('the provider forwards both ports to the label gateway', async () => {
+    const calls = [];
+    const gh = {
+      api: async ({ method = 'GET', endpoint }) => {
+        calls.push(`${method} ${endpoint.split('?')[0]}`);
+        return { stdout: '[]' };
+      },
+    };
+    const provider = new GitHubProvider({ owner: 'o', repo: 'r' }, { gh });
+    assert.deepEqual(await provider.listLabels(), []);
+    assert.deepEqual(await provider.deleteLabel('x'), {
+      deleted: true,
+      reason: null,
+    });
+    assert.deepEqual(calls, [
+      'GET /repos/o/r/labels',
+      'DELETE /repos/o/r/labels/x',
+    ]);
   });
 
   it('sweepCohortLabels reads the whole vocabulary through the listing port', async () => {
