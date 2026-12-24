@@ -84,7 +84,7 @@
     },
     {
       "path": ".agents/scripts/clean-git.js",
-      "mi": 116.866
+      "mi": 119.424
     },
     {
       "path": ".agents/scripts/clean-temp.js",
@@ -792,7 +792,7 @@
     },
     {
       "path": ".agents/scripts/lib/cli-utils.js",
-      "mi": 98.173
+      "mi": 100.058
     },
     {
       "path": ".agents/scripts/lib/cli/standard-args.js",
@@ -1336,7 +1336,7 @@
     },
     {
       "path": ".agents/scripts/lib/gh-env.js",
-      "mi": 100.963
+      "mi": 102.358
     },
     {
       "path": ".agents/scripts/lib/gh-exec.js",
@@ -1348,7 +1348,7 @@
     },
     {
       "path": ".agents/scripts/lib/gh-rate-limit.js",
-      "mi": 101.218
+      "mi": 102.643
     },
     {
       "path": ".agents/scripts/lib/gh-rate-limiter.js",
@@ -1772,7 +1772,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/head-commit-time.js",
-      "mi": 98.175
+      "mi": 104.298
     },
     {
       "path": ".agents/scripts/lib/orchestration/infra-conclusion.js",
@@ -2212,7 +2212,7 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-decision.js",
-      "mi": 99.026
+      "mi": 99.746
     },
     {
       "path": ".agents/scripts/lib/orchestration/single-story-close/phases/merge-wait-gh.js",
@@ -2800,7 +2800,7 @@
     },
     {
       "path": ".agents/scripts/lib/util/retry-transient.js",
-      "mi": 98.894
+      "mi": 100.593
     },
     {
       "path": ".agents/scripts/lib/util/sleep.js",
@@ -2988,7 +2988,7 @@
     },
     {
       "path": ".agents/scripts/plan-run-epilogue.js",
-      "mi": 98.61
+      "mi": 100.476
     },
     {
       "path": ".agents/scripts/pr-watch-with-update.js",
@@ -3060,7 +3060,7 @@
     },
     {
       "path": ".agents/scripts/providers/github/projects-v2-graphql.js",
-      "mi": 98.181
+      "mi": 99.908
     },
     {
       "path": ".agents/scripts/providers/github/request-helpers.js",
@@ -3068,7 +3068,7 @@
     },
     {
       "path": ".agents/scripts/providers/github/search-budget.js",
-      "mi": 102.18
+      "mi": 104.99
     },
     {
       "path": ".agents/scripts/providers/github/search-query.js",
