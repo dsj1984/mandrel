@@ -2439,6 +2439,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/plan-paths.js",
+      "lines": 99.16,
+      "branches": 96.55,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/plan-persist/acceptance-handle-repair.js",
       "lines": 100,
       "branches": 89.66,
@@ -2622,6 +2628,12 @@
       "path": ".agents/scripts/lib/orchestration/project-meta-resolver.js",
       "lines": 100,
       "branches": 96.43,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/orchestration/prose-paths.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {

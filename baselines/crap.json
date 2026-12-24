@@ -429,6 +429,7 @@
       "runStep": 2
     },
     ".agents/scripts/deliver-light.js": {
+      "<anon buildPredictedChanges/map(path)#0>": 1,
       "<anon parseCsvPaths/filter(s)#0>": 1,
       "<anon parseCsvPaths/map(s)#0>": 1,
       "<anon runBackstopMode/provider()#0>": 1,
@@ -5697,6 +5698,56 @@
       "<anon resolveNavConfig/toList(v)#0>": 3,
       "resolveNavConfig": 1
     },
+    ".agents/scripts/lib/orchestration/plan-paths.js": {
+      "<anon blockerPaths/body.changes.map(entry)#0>": 1.015625,
+      "<anon checkPlanPaths/changes.filter(path,assumption)#0>": 2,
+      "<anon checkPlanPaths/changes.map(entry)#0>": 1,
+      "<anon checkPlanPaths/map(entry)#0>": 1,
+      "<anon checkPlanPaths/references.map(entry)#0>": 1,
+      "<anon checkPlanPaths/stories.flatMap(story)#0>": 1,
+      "<anon checkPlanPaths/stories.flatMap(story)#1>": 1,
+      "<anon isDeclaredIn/some(declared)#0>": 2,
+      "<anon isShortFor/declaredPaths.some(declared)#0>": 1,
+      "<anon makeBaseTree/endsAny(raw)#0/some(path)#0>": 1,
+      "<anon makeBaseTree/endsAny(raw)#0>": 1,
+      "<anon makeBaseTree/has(raw)#0>": 3,
+      "<anon missingProsePaths/known(path)#0>": 4,
+      "<anon missingProsePaths/stories.flatMap(story)#0/filter(path)#0>": 1,
+      "<anon missingProsePaths/stories.flatMap(story)#0/map(path)#0>": 1,
+      "<anon missingProsePaths/stories.flatMap(story)#0>": 1,
+      "<anon missingReferences/stories.flatMap(story)#0/map(path)#0>": 1,
+      "<anon missingReferences/stories.flatMap(story)#0/story.bodyObject.references.filter(path)#0>": 2,
+      "<anon missingReferences/stories.flatMap(story)#0>": 1,
+      "<anon predecessorPaths/(story)#0/earlier.flatMap(s)#0/s.bodyObject.changes.map(c)#0>": 1,
+      "<anon predecessorPaths/(story)#0/earlier.flatMap(s)#0>": 1,
+      "<anon predecessorPaths/(story)#0/flatMap(s)#0>": 1,
+      "<anon predecessorPaths/(story)#0/map(entry)#0>": 1,
+      "<anon predecessorPaths/(story)#0/map(slug)#0>": 1,
+      "<anon predecessorPaths/(story)#0>": 1,
+      "<anon predecessorPaths/stories.map(story)#0>": 1,
+      "<anon prosePathsOf/PROSE_FIELDS.flatMap(field)#0>": 1,
+      "<anon readBaseTree/git(args)#0>": 1,
+      "<anon refusedDeletes/stories.flatMap(story)#0/map(path)#0>": 1,
+      "<anon refusedDeletes/stories.flatMap(story)#0/story.bodyObject.changes.filter(path,assumption)#0>": 3,
+      "<anon refusedDeletes/stories.flatMap(story)#0>": 1,
+      "<anon resolveBaseRef/resolves(ref)#0>": 1,
+      "blockerPaths": 2.0625,
+      "checkPlanPaths": 1,
+      "covers": 4,
+      "isDeclaredIn": 1,
+      "isShortFor": 1,
+      "makeBaseTree": 1,
+      "matchesGlob": 1,
+      "missingProsePaths": 1,
+      "missingReferences": 1,
+      "normalizePath": 1,
+      "parentDirs": 3,
+      "predecessorPaths": 1,
+      "prosePathsOf": 1,
+      "readBaseTree": 3,
+      "refusedDeletes": 1,
+      "resolveBaseRef": 5
+    },
     ".agents/scripts/lib/orchestration/plan-persist/acceptance-handle-repair.js": {
       "<anon repairSurface/surface.acceptance.map(item)#0>": 3,
       "normalizeAcceptanceHandles": 6,
@@ -5747,13 +5798,23 @@
       "withAuditLabels": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/changes-repair.js": {
+      "<anon repairSerializedBody/FIELD_BY_HEADING.find(f)#0>": 1,
+      "<anon repairTicket/FIELD_BY_HEADING.flatMap(field)#0>": 1,
+      "labelFromTail": 3,
+      "readInlineJson": 3,
       "renderChangeRepair": 2,
+      "renderEntry": 2,
       "repairChangeEntries": 3,
+      "repairItem": 5,
+      "repairLine": 3,
       "repairList": 4,
       "repairSerializedBody": 7,
       "repairTicket": 3,
+      "salvageObject": 4,
+      "salvageString": 3,
       "stripParenthetical": 1,
-      "structuredList": 5
+      "structuredList": 5,
+      "tryParse": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/collision-message.js": {
       "<anon declarerClauses/filter(g)#0>": 1,
@@ -5812,6 +5873,7 @@
     },
     ".agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js": {
       "<anon collectTextHygieneWarnings/findings.map(finding)#0>": 1,
+      "<anon enforcePlanPaths/errors.map(error)#0>": 1,
       "<anon logPersistEpilogue/adopted.map(s2)#0>": 1,
       "<anon logPersistEpilogue/created.filter(story)#0>": 1,
       "<anon logPersistEpilogue/created.map(s2)#0>": 1,
@@ -5820,11 +5882,15 @@
       "<anon plannedTitle/titled.map(ticket)#0>": 1,
       "<anon reapStalePlanDirs/result.purged.map(entry)#0>": 1,
       "<anon runPlanPersist/stories.map(s)#0>": 1,
+      "<anon runPlanPersist/warn(lines)#0>": 1,
       "<anon runSupersedePhase/map(ticket)#0>": 1.4961660879629628,
+      "<anon validationNotices/repairs.map(repair)#0>": 2,
       "assertPersistablePlan": 5.197265625,
       "cleanupPlanDirs": 7.4559999999999995,
       "collectTextHygieneWarnings": 1,
+      "enforcePlanPaths": 3,
       "enforceReachability": 3,
+      "logNewPaths": 2,
       "logPersistEpilogue": 3,
       "logRunEpilogue": 2,
       "logWarnings": 2,
@@ -5833,7 +5899,9 @@
       "plannedTitle": 3,
       "reapStalePlanDirs": 2,
       "runPlanPersist": 3,
-      "runSupersedePhase": 1.4961660879629628
+      "runSupersedePhase": 1.4961660879629628,
+      "unreadableBaseWarning": 1,
+      "validationNotices": 1
     },
     ".agents/scripts/lib/orchestration/plan-persist/source-rewrite.js": {
       "<anon stateRefusal/MID_DELIVERY_LABELS.some(label)#0>": 1,
@@ -5980,9 +6048,25 @@
       "predictWaveSerialisation": 7
     },
     ".agents/scripts/lib/orchestration/plan-reachability.js": {
+      "<anon evaluateDraftReachability/filter(orphan)#0>": 1,
+      "<anon evaluateDraftReachability/isOwned(page)#0/owners.some(owner)#0>": 2,
+      "<anon evaluateDraftReachability/isOwned(page)#0>": 1,
+      "<anon evaluateDraftReachability/map(slug,newRoutes)#0/newRoutes.filter(page)#0>": 1,
+      "<anon evaluateDraftReachability/map(slug,newRoutes)#0>": 1,
+      "<anon evaluateDraftReachability/scanned.filter(story)#0>": 1,
+      "<anon evaluateDraftReachability/scanned.filter(story)#1>": 1,
       "<anon evaluateDraftReachability/stories.map(story)#0>": 2,
+      "<anon renderReachabilityOrphans/orphans.map(o)#0>": 1,
+      "<anon scanStory/changes.filter(entry)#0>": 1,
+      "<anon scanStory/filter(path)#0>": 3,
+      "<anon scanStory/map(entry)#0>": 1,
+      "<anon scanStory/map(entry)#1>": 1,
+      "<anon scanStory/registryTokens.some(token)#0>": 1,
       "evaluateDraftReachability": 10,
-      "renderReachabilityOrphans": 1
+      "names": 4,
+      "renderReachabilityOrphans": 1,
+      "scanStory": 1,
+      "skipped": 1
     },
     ".agents/scripts/lib/orchestration/plan-runner/worktree-sweep.js": {
       "<anon keepEvery/entries.map(entry)#0>": 1,
@@ -6124,6 +6208,11 @@
       "buildScopedQuery": 2,
       "queryRung": 3,
       "resolveProjectMeta": 8
+    },
+    ".agents/scripts/lib/orchestration/prose-paths.js": {
+      "<anon extractProsePaths/filter(path)#0>": 2,
+      "<anon extractProsePaths/map(match)#0>": 1,
+      "extractProsePaths": 2
     },
     ".agents/scripts/lib/orchestration/remote-verifier.js": {
       "<anon verifyRemote/retryTransient()#0>": 1,
@@ -7796,11 +7885,15 @@
       "computeStoryReachability": 6
     },
     ".agents/scripts/lib/orchestration/task-body-validator.js": {
+      "<anon collectPathErrors/filter(problem)#0>": 1,
+      "<anon collectPathErrors/map(problem)#0>": 1,
       "<anon validateTaskBodies/errs.map(e)#0>": 1,
       "collectAcceptanceErrors": 3,
       "collectChangesErrors": 7,
+      "collectPathErrors": 1,
       "collectReferencesErrors": 5,
       "collectTaskBodyErrors": 2,
+      "pathEntryProblem": 6.131087847064179,
       "resolveContractFieldsFromTopLevel": 5,
       "resolveStructuredBody": 3.628332994097293,
       "shouldSkipTicket": 6,
@@ -8369,6 +8462,7 @@
     ".agents/scripts/lib/story-body/body-format-lints.js": {
       "isProseBullet": 2,
       "matchBarePathToken": 3,
+      "readPathLabel": 4,
       "suggestPathEntryFix": 4
     },
     ".agents/scripts/lib/story-body/footer-block.js": {
@@ -8389,6 +8483,7 @@
       "<anon parseGoalSection/lines.map(l)#0>": 1,
       "<anon parseTextBlockSection/lines.map(line)#0>": 1,
       "<anon parseTextListSection/map(l)#0>": 1,
+      "<anon pathEntryList(raw)#0>": 2,
       "<anon render(acceptance)#0/acceptance.map(a,i)#0>": 1,
       "<anon render(acceptance)#0>": 3,
       "<anon render(changes)#0/changes.map(c)#0>": 1,
