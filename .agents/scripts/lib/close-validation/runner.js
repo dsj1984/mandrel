@@ -35,10 +35,23 @@ import {
   withFailureRows,
 } from './gates.js';
 import { defaultGateRunner } from './process.js';
-import { runProjectionAdvisories as defaultRunProjections } from './projections/advisories.js';
-import { defaultGetHeadSha } from './projections/head-sha.js';
 
 /** @typedef {import('./gates.js').Gate} Gate */
+
+/**
+ * Never throws; `null` disables the evidence skip so the gate runs.
+ *
+ * @returns {string|null}
+ */
+function defaultGetHeadSha(cwd) {
+  try {
+    const res = gitSpawn(cwd, 'rev-parse', 'HEAD');
+    if (res.status !== 0) return null;
+    return (res.stdout || '').trim() || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Classify a non-zero gate exit and log it as what it is: `75` is an expired
@@ -125,19 +138,15 @@ export function applyChangedFileScope({ gate, spawnCwd, log }) {
  * serial gates in order, stopping at the first failure. Gates spawn in
  * `worktreePath`; evidence is keyed to `cwd` (main checkout). With
  * `storyId` + `standalone`, a matching evidence record skips a gate and a
- * pass is recorded. Projection advisories run only after every gate passes
- * and never affect `ok`. `onGateStart` errors propagate. An expired
- * full-suite lock wait spawns nothing (here or in any gate child) and
- * reports `LOCK_WAIT_EXPIRED_EXIT_CODE`.
+ * pass is recorded. `onGateStart` errors propagate. An expired full-suite
+ * lock wait spawns nothing (here or in any gate child) and reports
+ * `LOCK_WAIT_EXPIRED_EXIT_CODE`.
  *
  * @param {{
  *   cwd: string,
  *   worktreePath?: string,
  *   gates?: Gate[],
- *   baseBranch?: string|null,
- *   storyBranch?: string|null,
  *   config?: object|null,
- *   runProjections?: typeof defaultRunProjections,
  *   runner?: (cmd: string, args: string[], opts: { cwd: string, signal?: AbortSignal, gateName?: string, log?: (m: string) => void }) => Promise<{ status: number }> | { status: number },
  *   log?: (m: string) => void,
  *   lockEvents?: object|null,
@@ -167,15 +176,12 @@ export async function runCloseValidation({
   log = () => {},
   lockEvents = null,
   onGateStart,
-  baseBranch = null,
-  storyBranch = null,
   config = null,
-  runProjections = defaultRunProjections,
   storyId = null,
   standalone = false,
   useEvidence = true,
   evidenceClock = () => Date.now(),
-  getHeadSha = (resolvedCwd) => defaultGetHeadSha(resolvedCwd),
+  getHeadSha = defaultGetHeadSha,
   getTreeFingerprint = (resolvedCwd) =>
     defaultTreeFingerprint(resolvedCwd, gitSpawn),
   recordPass = defaultRecordPass,
@@ -365,17 +371,6 @@ export async function runCloseValidation({
     recordIfActive,
     dispatchGate,
   });
-
-  if (failed.length === 0) {
-    await runAdvisoryProjections({
-      runProjections,
-      cwd: spawnCwd,
-      baseBranch,
-      storyBranch,
-      config,
-      log,
-    });
-  }
 
   return { ok: failed.length === 0, failed, skipped, deferred };
 }
@@ -615,34 +610,4 @@ function deferOverBudget(gate, status, { deferred, log, spawnCwd }) {
   );
   deferred.push({ gate, status, reason: 'over-budget' });
   return true;
-}
-
-/**
- * No-op without a branch pair; a throw is logged, never propagated.
- *
- * @param {{
- *   runProjections: typeof defaultRunProjections,
- *   cwd: string,
- *   baseBranch: string|null,
- *   storyBranch: string|null,
- *   config: object|null,
- *   log: (m: string) => void,
- * }} opts
- */
-async function runAdvisoryProjections({
-  runProjections,
-  cwd,
-  baseBranch,
-  storyBranch,
-  config,
-  log,
-}) {
-  if (!(baseBranch && storyBranch)) return;
-  try {
-    await runProjections({ cwd, baseBranch, storyBranch, config, log });
-  } catch (err) {
-    log(
-      `[close-validation]   ⚠ projection advisories skipped: ${err?.message ?? err}`,
-    );
-  }
 }

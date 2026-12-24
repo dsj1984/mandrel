@@ -432,7 +432,6 @@ what keeps that footer refused. The execution-model contract is owned by
 | [`workflows/helpers/`](workflows/helpers/) | Workflow fragments read by parent workflows; not exposed as commands. |
 | [`scripts/`](scripts/) | Deterministic Node.js CLIs used by workflows and operators. |
 | [`scripts/lib/orchestration/`](scripts/lib/orchestration/) | In-process orchestration SDK used by the CLI wrappers. |
-| [`scripts/lib/checks/`](scripts/lib/checks/) | Discovery-based self-healing checks registry for preflight, the `diagnose.js` viewer, and retro surfaces. |
 | [`schemas/`](schemas/) | JSON Schema contracts for config, manifests, reports, and persisted runtime artefacts. |
 | [`templates/`](templates/) | Doc stubs `mandrel init` copies for a missing `project.docsContextFiles` entry. |
 | [`mods/`](mods/) | Beta, opt-in Claude Code mods. Inert until a developer loads one; see [`docs/runbooks/mods.md`](docs/runbooks/mods.md). |
@@ -454,7 +453,6 @@ what keeps that footer refused. The execution-model contract is owned by
 | Decision rule: should this be a Skill or a Script? | [§ When to use a Skill vs a Script](#when-to-use-a-skill-vs-a-script) |
 | Workflow authoring conventions | [§ Workflow authoring](#workflow-authoring) |
 | Orchestration SDK and GitHub authentication | [§ Orchestration SDK](#orchestration-sdk) |
-| Check registry authoring rules | [§ Self-healing checks](#self-healing-checks) |
 | JSON Schema conventions | [§ Schemas](#schemas) |
 | Bootstrap script (project + GitHub setup) | [`scripts/bootstrap.js`](scripts/bootstrap.js) |
 | Adopt the QA workflows (`/qa-explore`, `/qa-assist`, `/qa-run`) in your project | [§ Adopting the QA harness](#adopting-the-qa-harness) |
@@ -689,58 +687,6 @@ before its first write and refuses on a mismatch, naming both handles and the
 **Transport is not auth.** A sandbox or network fault (denied spawn, timeout,
 DNS or connection failure) is reported as transport: re-run with network
 access. Only a confirmed not-logged-in or HTTP 401 says `gh auth login`.
-
----
-
-## Self-Healing Checks
-
-`scripts/lib/checks/` is the discovery-based registry of named checks
-consumed by preflight guards (`/mandrel-deliver`, `single-story-close`, `npm test`),
-the `diagnose.js` ad-hoc viewer, and the retro surface. Use one check per
-file. The runner (`index.js`) loads checks at process start and filters by
-scope at each call site.
-
-Each check module default-exports an object with this shape:
-
-```js
-export default {
-  id: 'stale-origin-main',
-  severity: 'blocker', // 'blocker' | 'warning' | 'info'
-  scope: ['deliver', 'single-story-close', 'retro'],
-  autoCorrect: 'refuse-and-print', // 'auto' | 'refuse-and-print'
-  detect(state) {
-    return null;
-  },
-  async fix(state) {
-    return { ok: true, message: 'what was changed' };
-  },
-};
-```
-
-`detect(state)` returns a finding or `null`. Read git, filesystem, and
-environment projections from the assembled `state`; do not re-probe the
-environment inside the check. A finding includes `id`, `severity`,
-`scope`, `summary`, optional `detail`, mandatory `fixCommand`, and
-`autoCorrectable`.
-
-`autoCorrect: 'auto'` means the fix is local, bounded, and reversible.
-Auto-fixes must not push to remotes, commit to `main`, amend
-history, recursively delete outside `.worktrees/<id>/`, write GitHub
-state, or read secret values. Anything requiring those operations must be
-`refuse-and-print` with a human-run `fixCommand`.
-
-The retro scope is read-only. `runChecks({ scope: 'retro', autoFix: true
-})` is invalid, and retro-scoped checks should usually omit `fix()`.
-
-Module boundary rules:
-
-- Filenames match check ids in kebab-case.
-- `index.js` and `state.js` are runner infrastructure and excluded from
-  discovery.
-- Checks do not import from other checks.
-- Shared probes belong in `state.js`; pure formatting helpers may live in
-  sibling helper modules.
-- Checks do not keep module-level mutable state.
 
 ---
 

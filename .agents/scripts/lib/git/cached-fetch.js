@@ -1,7 +1,7 @@
 /**
  * cached-fetch.js — coalesce redundant `git fetch origin <ref>` calls (they
  * contend on `packed-refs.lock`) by caching successes per `(cwd, ref)` for a
- * window; the async and sync wrappers share one cache.
+ * window.
  */
 
 import { gitFetchWithRetry as defaultGitFetchWithRetry } from '../git-utils.js';
@@ -70,29 +70,6 @@ export async function cachedGitFetch(
   }
   const args = ref ? [ref] : [];
   const result = await fetchFn(cwd, ...args);
-  if (result.status === 0) {
-    cache.recordFetch(cwd, ref);
-  }
-  return { ...result, cached: false };
-}
-
-/**
- * @param {(cwd: string, ...args: string[]) => { status: number, stdout: string, stderr: string }} opts.gitSpawn
- * @param {FetchCache} [opts.cache]
- * @returns {{ status: 0, cached: true } | { status: number, stdout: string, stderr: string, cached: false }}
- */
-export function cachedGitFetchSync(
-  cwd,
-  ref,
-  { gitSpawn, windowMs = DEFAULT_WINDOW_MS, cache = moduleCache },
-) {
-  if (typeof gitSpawn !== 'function') {
-    throw new Error('cachedGitFetchSync: opts.gitSpawn is required');
-  }
-  if (!cache.shouldFetch(cwd, ref, windowMs)) {
-    return { status: 0, cached: true };
-  }
-  const result = gitSpawn(cwd, 'fetch', 'origin', ref);
   if (result.status === 0) {
     cache.recordFetch(cwd, ref);
   }

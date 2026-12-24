@@ -2,8 +2,8 @@
 
 /**
  * Capture TAP timing from the full test suite and write a human summary under
- * `temp/` (gitignored). Skips npm-test preflight so timings reflect the
- * runner only — set SKIP_PREFLIGHT=0 to include preflight if desired.
+ * `temp/` (gitignored). Starts `node --test` directly, so no tier preflight
+ * runs and the timings reflect the runner only.
  */
 
 import fs from 'node:fs';
@@ -81,7 +81,6 @@ export function runTestProfile({
     encoding: 'utf8',
     env: {
       ...armGitGuard(buildWebhookSafeTestEnv(process.env), process.env),
-      SKIP_PREFLIGHT: process.env.SKIP_PREFLIGHT ?? '1',
       FORCE_COLOR: '0',
       NO_COLOR: '1',
     },

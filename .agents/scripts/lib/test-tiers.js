@@ -10,7 +10,6 @@ export const INTEGRATION_INCLUDE = [
   'tests/contract/check-baselines-kernel-mismatch.test.js',
   'tests/integration-prime-after-sweep.test.js',
   'tests/scripts/git-cleanup.test.js',
-  'tests/lib/checks/runner-integration.test.js',
   'tests/single-story-close-sync.test.js',
 ];
 

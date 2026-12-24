@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { gitSpawn } from './git-utils.js';
+import { Logger } from './Logger.js';
 
 export const TEST_CONCURRENCY_MIN = 1;
 export const TEST_CONCURRENCY_MAX = 16;
@@ -32,45 +34,50 @@ export const TEST_RUNNER_FLAGS = Object.freeze([
   `--test-concurrency=${resolveTestConcurrency()}`,
 ]);
 
+const SKILLS_VALIDATOR = '.agents/scripts/validate-skills.js';
+
+/** Distinct from 1, a failing suite. */
+const PREFLIGHT_REFUSED_EXIT_CODE = 2;
+
 /**
- * Per-tier preflight scripts; `full` (release-shaped, also the coverage
- * tier) adds the skills validator. Not exported: tests assert the mapping
- * through the spawns `runTierPreflight` issues.
+ * A `core.bare=true` checkout breaks every git call that needs a worktree, so
+ * no tier may start in one. An unreadable answer is not a refusal.
+ *
+ * @param {typeof gitSpawn} git
  */
-const STATE_PROBE_ONLY = Object.freeze(['.agents/scripts/test-wrapper.js']);
-
-const TIER_PREFLIGHT_SCRIPTS = Object.freeze({
-  full: Object.freeze([
-    ...STATE_PROBE_ONLY,
-    '.agents/scripts/validate-skills.js',
-  ]),
-  quick: STATE_PROBE_ONLY,
-  integration: STATE_PROBE_ONLY,
-  // A tier missing here silently runs no preflight at all.
-  e2e: STATE_PROBE_ONLY,
-});
+function isMarkedBare(repoRoot, git) {
+  const { status, stdout } = git(repoRoot, 'config', '--get', 'core.bare');
+  return status === 0 && stdout === 'true';
+}
 
 /**
- * Run a tier's preflight in order, stopping at (and returning) the first
- * failure's exit code, like npm `pre<script>`.
+ * Refuse a `core.bare=true` checkout for every tier; the `full` tier
+ * (release-shaped, also the coverage tier) then runs the skills validator.
  *
  * @param {'full' | 'quick' | 'integration' | 'e2e'} [opts.tier]
  * @param {typeof spawnSync} [opts.spawn]
+ * @param {typeof gitSpawn} [opts.git]
+ * @returns {number} the exit code to stop with, `0` to start the tier.
  */
 export function runTierPreflight({
   tier = 'full',
   repoRoot = process.cwd(),
   spawn = spawnSync,
   execPath = process.execPath,
+  git = gitSpawn,
 } = {}) {
-  for (const script of TIER_PREFLIGHT_SCRIPTS[tier] ?? []) {
-    const run = spawn(execPath, [path.join(repoRoot, script)], {
-      cwd: repoRoot,
-      stdio: 'inherit',
-    });
-    if (run.error) throw run.error;
-    // A signal-killed child reports `status: null`.
-    if (run.status !== 0) return run.status ?? 1;
+  if (isMarkedBare(repoRoot, git)) {
+    Logger.error(
+      `[preflight] refusing to start the tests: core.bare=true in ${repoRoot}. Fix it and retry:\n  $ git config --unset core.bare`,
+    );
+    return PREFLIGHT_REFUSED_EXIT_CODE;
   }
-  return 0;
+  if (tier !== 'full') return 0;
+  const run = spawn(execPath, [path.join(repoRoot, SKILLS_VALIDATOR)], {
+    cwd: repoRoot,
+    stdio: 'inherit',
+  });
+  if (run.error) throw run.error;
+  // A signal-killed child reports `status: null`.
+  return run.status ?? 1;
 }

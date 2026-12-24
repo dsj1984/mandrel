@@ -80,7 +80,6 @@ function runFileIsolated({
         TEST_ISOLATE_ENV_OUT: envOutPath ?? '',
         FORCE_COLOR: '0',
         NO_COLOR: '1',
-        SKIP_PREFLIGHT: '1',
       },
     });
     let stdout = '';
@@ -208,7 +207,6 @@ function runSuite({
         ...sanitizeEnv(process.env),
         FORCE_COLOR: '0',
         NO_COLOR: '1',
-        SKIP_PREFLIGHT: '1',
       },
     });
     let stdout = '';

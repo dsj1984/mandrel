@@ -5,31 +5,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import {
   calculateForFile,
-  calculateForSource,
   calculateReport,
   calculateReportForFile,
   classifyReport,
 } from '../../.agents/scripts/lib/maintainability-engine.js';
-
-test('calculateForSource - parses valid code', () => {
-  const code = `
-    function hello(name) {
-      if (name) {
-        return "Hello " + name;
-      }
-      return "Hello World";
-    }
-  `;
-  const score = calculateForSource(code);
-  assert.ok(typeof score === 'number');
-  assert.ok(score > 0 && score <= 171);
-});
-
-test('calculateForSource - returns 0 for invalid syntax', () => {
-  const invalidCode = `function foo() { if ( }`;
-  const score = calculateForSource(invalidCode);
-  assert.strictEqual(score, 0);
-});
 
 test('calculateForFile - parses file', () => {
   const tempPath = path.join(

@@ -107,7 +107,7 @@ jobs:
         # Fail the build if the suite added or grew any stream
         # file under temp/ relative to the pre-test snapshot. A future writer
         # that bypasses the scratch seam reds here instead of silently
-        # polluting friction / rollup / loop-health consumers. A missing
+        # polluting friction / rollup consumers. A missing
         # baseline is a hard failure — never a re-baseline.
         # --lint-globs additionally fails the build when a test
         # file mints an OS temp dir outside makeTempDir(), which is what let

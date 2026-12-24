@@ -49,12 +49,8 @@ function compilerMissing(filePath) {
 }
 
 /**
- * Ambiguous 0 when unscorable — prefer {@link scoreSource}.
+ * Ambiguous 0 when unscorable — prefer {@link scoreFile}.
  */
-export function calculateForSource(sourceCode) {
-  return scoreSource(sourceCode).score;
-}
-
 export function calculateForFile(filePath) {
   return scoreFile(filePath).score;
 }

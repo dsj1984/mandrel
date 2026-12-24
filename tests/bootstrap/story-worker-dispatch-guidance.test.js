@@ -33,7 +33,6 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import initCheck from '../../.agents/scripts/lib/checks/story-init-not-backgrounded.js';
 import { assertDocMentions, assertDocOmits } from '../helpers/doc-assert.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -379,17 +378,6 @@ describe('background dispatch names an explicit timeout on every surface', () =>
     assert.ok(
       (src.match(/timeout: 7200000/g) ?? []).length >= 2,
       'both background commands must carry the timeout',
-    );
-  });
-});
-
-describe('the new guidance does not trip the init-backgrounding guard', () => {
-  it('reports no story-init-not-backgrounded finding for .agents/', () => {
-    const finding = initCheck.detect({ cwd: REPO_ROOT });
-    assert.equal(
-      finding,
-      null,
-      `the guard flags a backgrounding token within 20 lines of a story-init.js reference; it reported: ${JSON.stringify(finding)}`,
     );
   });
 });

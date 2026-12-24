@@ -119,7 +119,6 @@ describe('runCloseValidation — disabled typecheck', () => {
       },
       log: (line) => logs.push(line),
       useEvidence: false,
-      runProjections: async () => {},
       getHeadSha: () => null,
       getTreeFingerprint: () => null,
     });

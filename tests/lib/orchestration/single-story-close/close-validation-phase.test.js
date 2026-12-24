@@ -298,7 +298,6 @@ describe('runCloseValidationPhase — revalidateAfterBaseSync (Story #6050)', ()
             spawned.push(args[0]);
             return { status: 0 };
           },
-          runProjections: async () => ({}),
         }),
       runPreGateSteps: async () => {},
     });
@@ -599,7 +598,6 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
             opts.log(m);
           },
           useEvidence: false,
-          runProjections: async () => {},
         }),
       buildDefaultGates: () => [
         { name: 'test', cmd: process.execPath, args: [scriptPath] },
@@ -642,7 +640,6 @@ describe('runCloseValidationPhase — gate output never forges lock figures (Sto
         runCloseValidation({
           ...opts,
           useEvidence: false,
-          runProjections: async () => {},
         }),
       buildDefaultGates: () => [
         {
