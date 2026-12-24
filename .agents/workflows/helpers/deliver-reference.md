@@ -355,6 +355,35 @@ one blind re-arm per head. The ejection path never re-arms a PR close did
 not arm, under `ci.autoMerge: strict`, or one `orchestrate.releaseVeto`
 holds.
 
+**Over REST the wait polls a queued PR more slowly.** Where GraphQL is refused
+(a cloud session), every poll sends the ETag of the last answer, and GitHub
+charges nothing for an unchanged one. A green PR on a merge-queue base, which
+no poll can land, is then polled after 30s, growing to about two minutes, and
+the wait still ends when it would have. So on that base a merge, a close, a
+red required check (a re-run that turns red included), a conflict and a
+disarmed auto-merge may each be seen up to about two minutes later than at the
+usual 10s; a red that needs a confirming probe takes 30s more, as before.
+While checks run, on a base with no queue, and over GraphQL, nothing is seen
+later than before.
+
+**A session that receives pull request events need not poll.** Where the host
+delivers a pull request's events (reviews, check results, the merge) to the
+session, do not launch the background confirm. End the turn, and run one short
+resume in the foreground on each event, and once more when
+`maxBudgetSeconds` is due, so that a merge no event announced, or a PR that
+never merges, still settles:
+
+```bash
+node .agents/scripts/single-story-confirm-merge.js --story <id> --wait --max-wait-seconds 60
+```
+
+A `pending` envelope means wait for the next event; `landed`, `blocked` and
+`failed` end the wait as usual. It must be `--wait`: without it the command
+only asks whether the PR has merged, so it does not merge a green PR that
+close owns, sync a conflicted one, or handle a red check. Schedule the last
+resume with the host's own timer, never a `sleep`. A host with neither events
+nor a timer launches the background confirm above.
+
 ## Close-out audit {#closeout-audit}
 
 `deliver-recover.js` names the next command for one stranded Story;

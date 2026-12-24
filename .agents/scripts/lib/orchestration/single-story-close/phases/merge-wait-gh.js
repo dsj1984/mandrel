@@ -16,6 +16,7 @@ import {
 } from '../../merge-poll.js';
 import { readMergeQueueState } from '../../merge-queue.js';
 import { readProbeRunEvidence } from '../../required-checks.js';
+import { readMergeQueueMembership } from './merge-wait-queue.js';
 
 /** Spawn-level timeout kills a wedged `gh` child; injected `gh`s are bounded by withGhTimeout. */
 export const defaultGh = createGh(undefined, {
@@ -67,37 +68,6 @@ function readAutoMergeArmed(view) {
  */
 function readAutoMergeEnabledAt(view) {
   return readString(view?.autoMergeRequest?.enabledAt, null);
-}
-
-/**
- * `inMergeQueue` and `mergeQueueEnqueuedAt` for a green open PR, the only
- * state GitHub enqueues from; both `undefined` otherwise, so the common poll
- * pays no extra call. An enqueued PR has no auto-merge request and can read
- * BLOCKED — neither is a disarm. The enqueue time is `null` when unreadable.
- */
-async function readMergeQueueMembership({
-  view,
-  checksStatus,
-  gh,
-  ghTimeoutMs,
-  readMergeQueueStateFn,
-}) {
-  const prNodeId = readString(view?.id);
-  if (view?.state !== 'OPEN' || checksStatus !== 'success' || !prNodeId) {
-    return {};
-  }
-  const queue = await readMergeQueueStateFn({
-    prNodeId,
-    gh,
-    timeoutMs: ghTimeoutMs,
-  });
-  if (queue?.limit) throw queue.limit;
-  return typeof queue?.inQueue === 'boolean'
-    ? {
-        inMergeQueue: queue.inQueue,
-        mergeQueueEnqueuedAt: readString(queue.enqueuedAt, null),
-      }
-    : {};
 }
 
 const CHECK_STATE_OF_VERDICT = Object.freeze({

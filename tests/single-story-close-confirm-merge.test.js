@@ -79,6 +79,7 @@ import {
   makeProcess,
   NOW_MS,
 } from './helpers/limited-gh.js';
+import { makeRestPullRequest } from './helpers/rest-pull-request.js';
 
 /**
  * Fake ticketing provider mirroring the minimal surface the sibling suites
@@ -4513,5 +4514,219 @@ describe('merge wait — a used-up GitHub rate limit', () => {
         assert.deepEqual(provider._updates(), [], label);
       }
     }
+  });
+});
+
+describe('merge wait — what it costs over REST', () => {
+  /** Three requests every 30 s for 30 minutes, then five every 10 s for 20. */
+  const CHARGED_BEFORE = 60 * 3 + 120 * 5;
+  const MIN = 60_000;
+  /** A green queue poll at its slowest, spread included. */
+  const SLOWEST_POLL_MS = 132_000;
+
+  function restWait(t, { pr, ...overrides }) {
+    t.after(() => setGraphqlAvailability(null));
+    setGraphqlAvailability({ verdict: 'unavailable' });
+    const server = makeRestPullRequest(pr);
+    const lines = [];
+    const run = runConfirmMergePhase(
+      phaseArgs({
+        closeArmed: true,
+        injectedGh: server.gh,
+        readMergeQueueStateFn: undefined,
+        nowMsFn: server.clock.now,
+        sleepFn: server.clock.sleep,
+        randomFn: () => 1,
+        maxWaitSeconds: 3600,
+        boundIsBudget: true,
+        progress: (_tag, msg) => lines.push(msg),
+        confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
+        recoverySeams: {
+          rearmAutoMergeFn: async () => ({ enabled: true }),
+          readCiDigestFn: () => null,
+        },
+        ...overrides,
+      }),
+    );
+    return { run, lines, ...server };
+  }
+
+  /** Checks run for 30 minutes, one finishing every 5; then 20 green, queued. */
+  const longWait = (minute) => {
+    if (minute < 30)
+      return { checks: 'running', stamp: Math.floor(minute / 5) };
+    return { checks: 'green', merged: minute >= 50 };
+  };
+
+  for (const { etags, share } of [
+    { etags: true, share: 1 / 4 },
+    { etags: false, share: 1 / 2 },
+  ]) {
+    it(`30 minutes of checks and 20 in a queue cost at most ${share} of before, ETags ${etags ? 'honoured' : 'dropped'}`, async (t) => {
+      const head = `long-wait-${etags}`;
+      const wait = restWait(t, { pr: { head, at: longWait, etags } });
+      const outcome = await wait.run;
+      const requests = wait.charged.length;
+      t.diagnostic(`${requests} charged requests, ${CHARGED_BEFORE} before`);
+      assert.equal(outcome.terminal, 'landed');
+      assert.ok(requests <= CHARGED_BEFORE * share, `${requests} requests`);
+      assert.equal(wait.lines.filter((l) => /failed/.test(l)).length, 0);
+      assert.equal(wait.reads('/rules/').length, 1);
+      assert.equal(wait.reads('graphql').length, 0);
+      assert.ok(wait.clock.nowMs - NOW_MS <= 50 * MIN + SLOWEST_POLL_MS);
+    });
+  }
+
+  it('a used-up limit is still told from a 304, and slept through', async (t) => {
+    const usedUp = {};
+    const at = (minute) => {
+      if (minute >= 10 && !usedUp.core) usedUp.core = NOW_MS + 40 * MIN;
+      return longWait(minute);
+    };
+    const wait = restWait(t, { pr: { head: 'limited-wait', at, usedUp } });
+    assert.equal((await wait.run).terminal, 'landed');
+    assert.ok(wait.lines.some((l) => /Paused, .*it resets at/.test(l)));
+  });
+
+  const QUEUED = { checks: 'green', mergeable: 'blocked' };
+
+  /** The poll that acted, against the minute the pull request changed. */
+  async function actedWithin(wait, changedAtMin) {
+    const outcome = await wait.run;
+    const lateMs = wait.clock.nowMs - NOW_MS - changedAtMin * MIN;
+    assert.ok(lateMs >= 0 && lateMs <= SLOWEST_POLL_MS, `${lateMs} ms late`);
+    return outcome;
+  }
+
+  it('a queue base still acts on a merge, a close and a conflict', async (t) => {
+    const synced = [];
+    const cases = {
+      landed: { merged: true },
+      blocked: { state: 'closed' },
+      failed: { mergeable: 'dirty' },
+    };
+    for (const [terminal, change] of Object.entries(cases)) {
+      const at = (minute) => (minute < 9 ? QUEUED : { ...QUEUED, ...change });
+      const wait = restWait(t, {
+        pr: { head: `queued-${terminal}`, at },
+        recoverySeams: {
+          currentBranchFn: () => 'story-4428',
+          integrateRemoteFn: () => ({ ok: true }),
+          syncBranchFromBaseFn: async () => {
+            synced.push(terminal);
+            return { synced: false, kind: 'conflict', conflictFiles: ['a.js'] };
+          },
+          handleSyncFailureFn: async () => {},
+        },
+      });
+      assert.equal((await actedWithin(wait, 9)).terminal, terminal);
+    }
+    assert.deepEqual(synced, ['failed']);
+  });
+
+  it('a queue base still re-arms a disarmed pull request', async (t) => {
+    let rearmedAtMs = null;
+    const at = (minute) => ({
+      ...QUEUED,
+      armed: minute < 9,
+      merged: minute >= 20,
+    });
+    const wait = restWait(t, {
+      pr: { head: 'queued-disarmed', at },
+      recoverySeams: {
+        readCiDigestFn: () => null,
+        rearmAutoMergeFn: async () => {
+          rearmedAtMs ??= wait.clock.nowMs - NOW_MS;
+          return { enabled: true };
+        },
+      },
+    });
+    assert.equal((await wait.run).terminal, 'landed');
+    const lateMs = rearmedAtMs - 9 * MIN;
+    assert.ok(lateMs >= 0 && lateMs <= SLOWEST_POLL_MS, `${lateMs} ms late`);
+  });
+
+  it('a required check re-run to red is noticed though the pull request is unchanged, its rules read once', async (t) => {
+    const at = (minute) => ({
+      ...QUEUED,
+      checks: minute < 9 ? 'green' : 'red',
+    });
+    const wait = restWait(t, {
+      pr: { head: 'queued-rerun-red', at },
+      disarmAutoMergeFn: undefined,
+    });
+    const outcome = await actedWithin(wait, 9);
+    assert.equal(outcome.terminal, 'blocked');
+    assert.equal(outcome.blockClass, 'checks-failed');
+    const pulls = wait.charged.filter((a) => a[3].endsWith('/pulls/99'));
+    assert.equal(pulls.length, 1, 'the pull request answered 304 throughout');
+    assert.equal(
+      wait.reads('/rules/').length,
+      1,
+      'the cadence, the attribution and the disarm share one read',
+    );
+  });
+
+  it('a base with no queue polls a green pull request every 10 s and merges it once clean', async (t) => {
+    const at = (minute) => ({
+      checks: 'green',
+      armed: false,
+      mergeable: minute < 5 ? 'unknown' : 'clean',
+    });
+    const wait = restWait(t, {
+      pr: { head: 'plain-base', at, queue: false },
+      autoMergeReason: 'rest-merge-on-green',
+    });
+    assert.equal((await wait.run).terminal, 'landed');
+    assert.deepEqual([...new Set(wait.clock.sleeps)], [10_000]);
+    const merge = wait.spawned.find((s) => s.method === 'PUT');
+    assert.match(merge.endpoint, /\/pulls\/99\/merge$/);
+    assert.equal(merge.atMs, 5 * MIN);
+  });
+
+  it('a GraphQL wait sends the same requests at the same times as ever', async () => {
+    const clock = makeLimitClock();
+    const calls = [];
+    const minute = () => (clock.nowMs - NOW_MS) / MIN;
+    const gh = createGh(async ({ args }) => {
+      calls.push(args.slice(0, 4).join(' '));
+      if (args[0] === 'pr') {
+        const conclusion = minute() < 1 ? '' : 'SUCCESS';
+        const status = conclusion ? 'COMPLETED' : 'IN_PROGRESS';
+        return {
+          id: 'PR_99',
+          state: minute() < 1.5 ? 'OPEN' : 'MERGED',
+          mergeStateStatus: 'BLOCKED',
+          headRefOid: 'graphql-wait',
+          autoMergeRequest: { enabledAt: null },
+          statusCheckRollup: [{ name: 'ci', status, conclusion }],
+        };
+      }
+      const node = { isMergeQueueEnabled: true, isInMergeQueue: true };
+      return { stdout: JSON.stringify({ data: { node } }) };
+    });
+    const outcome = await runConfirmMergePhase(
+      phaseArgs({
+        injectedGh: gh,
+        nowMsFn: clock.now,
+        sleepFn: clock.sleep,
+        confirmStoryMergedFn: async () => ({ action: 'done', merged: true }),
+      }),
+    );
+    assert.equal(outcome.terminal, 'landed');
+    assert.deepEqual(
+      clock.sleeps,
+      [30_000, 30_000, 10_000, 10_000, 10_000],
+      'green stays at 10 s on a queue base',
+    );
+    const view = 'pr view 99 --json';
+    const head = 'api -X GET repos/{owner}/{repo}/commits/graphql-wait';
+    const queue = 'api -X POST graphql';
+    // The fake commit has no date, so the head is asked for on every poll.
+    assert.deepEqual(calls, [
+      ...[view, head, view, head],
+      ...[view, head, queue, view, head, queue, view, head, queue],
+      ...[view, head],
+    ]);
   });
 });

@@ -885,8 +885,9 @@ changing its shape (full per-field reference:
   [`review-providers/code-review.js`](../.agents/scripts/lib/orchestration/review-providers/code-review.js)).
 - **`delivery.mergeWatch.{mode,maxWaitSeconds,maxBudgetSeconds}`** — posture
   and wall-clock budgets for merge confirmation after auto-merge is armed
-  (the poll cadence is a fixed 30s; the cumulative budget defaults to
-  3600s); exhausting the budget surfaces `agent::blocked` attributed with a
+  (the poll cadence is fixed: 30s while checks run, 10s once they are green,
+  and over REST on a merge-queue base 30s growing to about two minutes; the
+  cumulative budget defaults to 3600s); exhausting the budget surfaces `agent::blocked` attributed with a
   block class returned by `classifyMergeBlock`
   (`.agents/scripts/lib/orchestration/merge-block-class.js`:
   `checks-failed`, `checks-pending-timeout`,

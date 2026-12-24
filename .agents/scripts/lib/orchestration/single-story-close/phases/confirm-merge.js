@@ -64,6 +64,7 @@ import {
   readPrWaitProbe,
 } from './merge-wait-gh.js';
 import { pendAtRateLimit, runThroughLimits } from './merge-wait-pause.js';
+import { readingRulesOnce } from './merge-wait-queue.js';
 import {
   maybeRearmPr,
   mergeWaitRecoverySeams,
@@ -447,6 +448,13 @@ async function baseRequiresQueue(ctx) {
   return ctx.queueRequired;
 }
 
+/** Green, open, and landed by a merge queue REST can neither hurry nor read. */
+async function isGreenOnRestQueue(ctx, probe) {
+  const green = probe.state === 'OPEN' && probe.checksStatus === 'success';
+  if (!green || (await prTransportOf(ctx.waitGh)) !== 'rest') return false;
+  return baseRequiresQueue(ctx);
+}
+
 function isCleanAndGreen(probe) {
   return (
     probe?.state === 'OPEN' &&
@@ -513,7 +521,7 @@ async function settleVerdict(ctx, decision, probe) {
 async function runMergePoll(ctx, state) {
   const probe = await ctx.readPrWaitProbeFn({
     prNumber: ctx.prNumber,
-    gh: ctx.injectedGh,
+    gh: ctx.waitGh,
     ghTimeoutMs: ctx.ghTimeoutMs,
   });
   if (probe.limit) throw probe.limit;
@@ -524,6 +532,7 @@ async function runMergePoll(ctx, state) {
     nowMs: ctx.nowMsFn(),
     cumulativeNowMs: ctx.nowMsFn(),
     limits: ctx.limits,
+    slowSpread: (await isGreenOnRestQueue(ctx, probe)) ? ctx.randomFn() : null,
   });
   // Heartbeat: a backgrounded close's output-file growth is its liveness signal.
   ctx.progress?.(
@@ -588,7 +597,8 @@ function pendOnTransientArm({ storyId, prNumber, autoMergeReason, progress }) {
  * @param {() => number} [args.nowMsFn]
  * @param {Array<{ fromMs: number, toMs: number }>} [args.pauses] Rate-limit
  *   pauses slept before the phase, off the cumulative budget like its own.
- * @param {() => number} [args.randomFn] Spreads the return after a pause.
+ * @param {() => number} [args.randomFn] Spreads the return after a pause and
+ *   the slow polls of a queue base over REST.
  * @param {number} [args.ghTimeoutMs] Test seam only, not config.
  */
 export async function runConfirmMergePhase({
@@ -653,7 +663,7 @@ export async function runConfirmMergePhase({
     nowMsFn,
     randomFn,
     ghTimeoutMs,
-    waitGh: args.injectedGh ?? defaultGh,
+    waitGh: readingRulesOnce(args.injectedGh ?? defaultGh),
     ...mergeWaitRecoverySeams(recoverySeams),
   };
   return pollToTerminal(ctx);

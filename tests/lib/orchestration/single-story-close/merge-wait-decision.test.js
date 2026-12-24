@@ -60,11 +60,62 @@ describe('createMergeWaitState', () => {
         startedAtMs: START_MS,
         polls: 0,
         intervalMs: 30_000,
+        slowPolls: 0,
         updatesUsed: 0,
         consecutiveRequiredFailSnapshots: 0,
         pauses: [],
       },
     );
+  });
+});
+
+describe('decideMergeWaitPoll — a green poll no merge can follow', () => {
+  const green = openProbe({ checksStatus: 'success' });
+  const slow = (state, over = {}) =>
+    decideMergeWaitPoll({
+      state,
+      probe: green,
+      nowMs: START_MS,
+      limits: { ...LIMITS, maxWaitSeconds: 3600 },
+      slowSpread: 0,
+      ...over,
+    });
+  const start = createMergeWaitState({
+    startedAtMs: START_MS,
+    intervalSeconds: 30,
+  });
+
+  it('grows from the ordinary interval, and any other poll starts it over', () => {
+    const first = slow(start).state;
+    const second = slow(first).state;
+    assert.deepEqual([first.intervalMs, second.intervalMs], [30_000, 60_000]);
+    const flaky = slow(second, { probe: openProbe(), slowSpread: null }).state;
+    assert.equal(flaky.intervalMs, 30_000);
+    assert.equal(slow(flaky).state.intervalMs, 30_000);
+    assert.equal(slow(second, { slowSpread: null }).state.intervalMs, 10_000);
+  });
+
+  it('stops growing at two minutes, spread by at most a tenth', () => {
+    const after = (slowPolls, slowSpread) =>
+      slow({ ...start, slowPolls }, { slowSpread }).state.intervalMs;
+    assert.deepEqual(
+      [2, 3, 5000].map((polls) => after(polls, 0)),
+      [120_000, 120_000, 120_000],
+    );
+    assert.deepEqual([after(0, 1), after(9, 1)], [33_000, 132_000]);
+  });
+
+  it('never ends the invocation or the budget sooner than the ordinary interval would', () => {
+    const grown = { ...start, polls: 5, slowPolls: 5 };
+    const at = (seconds, limits) =>
+      slow(grown, { nowMs: START_MS + seconds * 1000, limits });
+    const bound = at(240, LIMITS);
+    assert.equal(bound.verdict, 'continue');
+    assert.equal(bound.state.intervalMs, 60_000, 'sleeps to the bound');
+    assert.equal(at(300, LIMITS).verdict, 'wait-bound');
+    const wide = { ...LIMITS, maxWaitSeconds: 3600 };
+    assert.equal(at(3560, wide).verdict, 'continue');
+    assert.equal(at(3600, wide).verdict, 'budget-exhausted');
   });
 });
 
