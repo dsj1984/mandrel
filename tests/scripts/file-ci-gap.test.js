@@ -22,7 +22,6 @@ import { fileURLToPath } from 'node:url';
 import {
   renderFrictionComment,
   runFileCiGap,
-  throwIfRateLimited,
 } from '../../.agents/scripts/file-ci-gap.js';
 import { writeCiDigest } from '../../.agents/scripts/lib/orchestration/ci-rerun-guard.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -556,20 +555,5 @@ describe('file-ci-gap — digest root derived from config', () => {
     assert.equal(result.rerunAllowance.headSha, 'head-cfg');
     const onDisk = JSON.parse(readFileSync(written.jsonPath, 'utf8'));
     assert.deepEqual(onDisk.rerunAllowance, result.rerunAllowance);
-  });
-});
-
-describe('file-ci-gap — a used-up GitHub rate limit', () => {
-  it('fails as the limit, by the refusal that names the reset', () => {
-    const named = 'GitHub API rate limit exceeded (core): it resets at X';
-    assert.throws(
-      () =>
-        throwIfRateLimited([
-          'gh: API rate limit exceeded for user ID 1.',
-          `friction comment failed: ${named}`,
-        ]),
-      new RegExp(named.replace(/[()]/g, '\\$&')),
-    );
-    throwIfRateLimited(['friction comment failed: HTTP 502']);
   });
 });

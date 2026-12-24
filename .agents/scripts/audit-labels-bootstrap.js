@@ -12,6 +12,7 @@ import { AUDIT_LABEL_TAXONOMY } from './lib/audit-to-stories/audit-label-taxonom
 import { runAsCli } from './lib/cli-utils.js';
 import { resolveConfig } from './lib/config-resolver.js';
 import { gh as defaultGh, GhExecError } from './lib/gh-exec.js';
+import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 
 async function labelExists(gh, owner, repo, name) {
   try {
@@ -45,6 +46,7 @@ async function createLabel(
     await gh.label.create(name, flags);
     return { ok: true, stderr: '' };
   } catch (err) {
+    rethrowPrimaryLimit(err);
     const stderr =
       err instanceof GhExecError && typeof err.stderr === 'string'
         ? err.stderr.trim()

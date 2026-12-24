@@ -12,6 +12,7 @@ import {
   storyTerminalEnvelopePath,
 } from '../config/temp-paths.js';
 import { gh as defaultGh } from '../gh-exec.js';
+import { rethrowPrimaryLimit } from '../gh-rate-limit.js';
 import {
   gitSpawn as defaultGitSpawn,
   getStoryBranch,
@@ -181,6 +182,8 @@ export async function probePr({
       })),
     };
   } catch (err) {
+    // Unread is not "no PR": the verdict would name the wrong next command.
+    rethrowPrimaryLimit(err);
     return { error: String(err?.message ?? err) };
   }
 }

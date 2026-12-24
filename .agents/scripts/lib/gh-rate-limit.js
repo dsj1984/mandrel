@@ -58,6 +58,17 @@ export function rethrowPrimaryLimit(err) {
   if (limit) throw limit;
 }
 
+/**
+ * For a command that collects its failures: throws the last used-up limit
+ * among the messages, which is the one likeliest to name the reset.
+ *
+ * @param {string[]} messages
+ */
+export function throwIfRateLimited(messages) {
+  const limited = messages.findLast((m) => rateLimitKind(m) === 'primary');
+  if (limited) throw new Error(limited);
+}
+
 /** `Retry-After` in milliseconds, or 0 when the failure does not carry it. */
 export function retryAfterMsOf(failure) {
   if (Number.isFinite(failure?.retryAfterMs)) return failure.retryAfterMs;

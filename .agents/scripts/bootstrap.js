@@ -54,8 +54,9 @@ import {
   projectNameFor,
   renderAnswerSummary,
 } from './lib/bootstrap/review-render.js';
-import { runAsCli } from './lib/cli-utils.js';
+import { reportRateLimit, runAsCli } from './lib/cli-utils.js';
 import { exec } from './lib/gh-exec.js';
+import { findPrimaryLimit, rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
 
 export { approveCreation } from './lib/bootstrap/approvals.js';
@@ -516,6 +517,7 @@ async function provisionGithubRepo(state, execImpl) {
     await createGithubRepo(state, execImpl);
     return true;
   } catch (err) {
+    rethrowPrimaryLimit(err);
     logGhError('repo create', err);
     return false;
   }
@@ -528,6 +530,7 @@ async function provisionGithubProject(state, execImpl) {
     state.creation.newProject = false;
     return true;
   } catch (err) {
+    rethrowPrimaryLimit(err);
     logGhError('project create', err);
     return false;
   }
@@ -562,7 +565,8 @@ export async function executeGithubBootstrap(state) {
       ),
     });
   } catch (err) {
-    logGhError('GitHub bootstrap', err);
+    // `main` reports it, after the ledger has recorded what landed.
+    if (!findPrimaryLimit(err)) logGhError('GitHub bootstrap', err);
     state.report.github = { error: err.message };
   }
   return { ok: true, payload: {} };
@@ -677,6 +681,8 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   // what landed) but MUST NOT exit 0.
   const githubError = result.state?.report?.github?.error;
   if (githubError) {
+    const limitExit = reportRateLimit({ message: githubError }, 'Bootstrap');
+    if (limitExit) return limitExit;
     Logger.error(
       `\n[Bootstrap] GitHub bootstrap failed: ${githubError}. ` +
         'Project-side setup (labels are GitHub-side; the local .agentrc.json / ' +

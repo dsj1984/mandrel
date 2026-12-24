@@ -28,6 +28,7 @@ import {
   GhVersionError,
   MissingRuntimeDepsError,
 } from './lib/errors/index.js';
+import { rethrowPrimaryLimit } from './lib/gh-rate-limit.js';
 import { Logger } from './lib/Logger.js';
 import {
   LABEL_TAXONOMY,
@@ -108,6 +109,7 @@ async function resolveProject(provider, providerConfig, log) {
     );
     return { projectNumber, created, skipped: false, scopesMissing: false };
   } catch (err) {
+    rethrowPrimaryLimit(err);
     log(
       `[Bootstrap] Projects V2 resolution failed: ${err.message}. ${PROJECTS_DOC_POINTER}`,
     );
@@ -130,9 +132,19 @@ async function ensureStatusField(provider, log) {
     }
     return statusField;
   } catch (err) {
+    rethrowPrimaryLimit(err);
     log(`[Bootstrap] Status field provisioning failed: ${err.message}`);
     return { status: 'skipped', added: [] };
   }
+}
+
+function conflictingWorkflowsWarning(names) {
+  return (
+    `[Bootstrap] ⚠️ Conflicting Projects V2 workflows enabled: ${names}. ` +
+    `They can leave closed Stories stuck at "In Progress". Fix: re-run ` +
+    `with --reap-conflicting-workflows, or disable them under ` +
+    `Project → Workflows.`
+  );
 }
 
 /**
@@ -152,6 +164,7 @@ async function auditAndOptionallyReapWorkflows(
   try {
     projectId = await resolveProjectIdByNumber({ provider, projectNumber });
   } catch (err) {
+    rethrowPrimaryLimit(err);
     log(
       `[Bootstrap] Workflow audit: could not resolve project id — ${err.message}.`,
     );
@@ -167,6 +180,7 @@ async function auditAndOptionallyReapWorkflows(
   try {
     audit = await auditProjectWorkflows({ provider, projectId });
   } catch (err) {
+    rethrowPrimaryLimit(err);
     log(`[Bootstrap] Workflow audit failed: ${err.message} — skipping.`);
     return { skipped: true, reason: 'audit-failed', error: err.message };
   }
@@ -176,12 +190,7 @@ async function auditAndOptionallyReapWorkflows(
   }
   const names = audit.conflicting.map((w) => w.name).join(', ');
   if (!reap) {
-    log(
-      `[Bootstrap] ⚠️ Conflicting Projects V2 workflows enabled: ${names}. ` +
-        `They can leave closed Stories stuck at "In Progress". Fix: re-run ` +
-        `with --reap-conflicting-workflows, or disable them under ` +
-        `Project → Workflows.`,
-    );
+    log(conflictingWorkflowsWarning(names));
     return { audit, reaped: [], action: 'warn-only' };
   }
   log(
