@@ -130,7 +130,7 @@ test('buildStoryBody (real fixtures) clears the inline-contract bar and round-tr
   assert.ok(body.changes.length > 0, 'changes[] must be populated');
   for (const c of body.changes) {
     assert.equal(typeof c.path, 'string');
-    assert.equal(c.assumption, 'refactors-existing');
+    assert.equal(c.assumption, null);
   }
 
   assert.equal(body.acceptance.length, group.findings.length);

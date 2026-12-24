@@ -1,18 +1,15 @@
 /**
  * Story body schema validator. String bodies (the canonical serialized form)
- * are parsed before checking. Requires a non-empty `goal`, `acceptance`, and
- * `changes` of `{ path, assumption }` objects; `references` is optional and
- * may also hold bare paths (persist derives `exists`, and the file-assumption
- * probe warns when one is absent). `verify` is not scored. Errors are batched
- * into one throw.
+ * are parsed before checking. Requires a non-empty `goal`, `acceptance` and
+ * `changes`; `references` is optional. A path entry is whatever the body
+ * parser accepts. `verify` is not scored. Errors are batched into one throw.
  */
 
-import { suggestPathEntryFix } from '../story-body/body-format-lints.js';
 import {
+  parsePathEntry,
   parse as parseStoryBody,
   StoryBodyParseError,
 } from '../story-body/story-body.js';
-import { FILE_ASSUMPTION_VALUES } from './file-assumption-enum.js';
 
 /**
  * Non-Stories and empty bodies are skipped; string bodies are NOT.
@@ -89,92 +86,51 @@ export function validateTaskBodyShape(ticket) {
 
 /**
  * @param {unknown} entry
- * @returns {entry is { path: string, assumption: typeof FILE_ASSUMPTION_VALUES[number] }}
+ * @returns {string|null} Why the entry names no path, or `null` when it does.
  */
-export function isObjectPathEntry(entry) {
-  if (entry === null || typeof entry !== 'object') return false;
-  if (typeof entry.path !== 'string' || entry.path.trim() === '') return false;
-  if (!FILE_ASSUMPTION_VALUES.includes(entry.assumption)) return false;
-  return true;
+function pathEntryProblem(entry) {
+  if (
+    typeof entry !== 'string' &&
+    (entry === null || typeof entry !== 'object')
+  )
+    return `not a path: ${JSON.stringify(entry)}`;
+  try {
+    return parsePathEntry(entry) === null ? 'an empty path' : null;
+  } catch (err) {
+    if (err instanceof StoryBodyParseError) return err.message;
+    throw err;
+  }
 }
 
 /**
- * An object that is not a valid entry, so it gets a specific error message.
+ * @param {'changes'|'references'} field
+ * @param {unknown[]} entries
  */
-export function isMalformedObjectPathEntry(entry) {
-  if (entry === null || typeof entry !== 'object') return false;
-  if (isObjectPathEntry(entry)) return false;
-  return true;
+function collectPathErrors(prefix, field, entries) {
+  return entries
+    .map(pathEntryProblem)
+    .filter((problem) => problem !== null)
+    .map(
+      (problem) =>
+        `${prefix}: body.${field} entry must be a path (a removal is {"path": "<path>", "assumption": "deletes"}): ${problem}`,
+    );
 }
 
 function collectChangesErrors(prefix, rawChanges) {
   const changes = Array.isArray(rawChanges) ? rawChanges : [];
-  if (changes.length === 0) {
-    return [`${prefix}: body.changes must list at least one bullet.`];
-  }
-  const errors = [];
-  const namesPath = (c) => isObjectPathEntry(c);
-  if (changes.every((c) => !namesPath(c))) {
-    errors.push(
-      `${prefix}: body.changes must declare at least one { path, assumption } object entry.`,
-    );
-  }
-  for (const entry of changes) {
-    if (typeof entry === 'string') {
-      const fix = suggestPathEntryFix(entry);
-      const fixIt =
-        fix === null
-          ? ''
-          : ` Suggested fix: ${fix} (adjust the assumption to creates|deletes if this is a new file or a removal).`;
-      errors.push(
-        `${prefix}: body.changes entry must be a { path, assumption } object; plain string bullets are no longer accepted: "${entry}".${fixIt}`,
-      );
-      continue;
-    }
-    if (isMalformedObjectPathEntry(entry)) {
-      errors.push(
-        `${prefix}: body.changes object entry must declare { path: <string>, assumption: one of ${FILE_ASSUMPTION_VALUES.join('|')} }. Got: ${JSON.stringify(entry)}.`,
-      );
-    }
-  }
-  return errors;
-}
-
-/**
- * A bare `references[]` entry: a path string, or an object with no
- * assumption (the parser's shape for a bare bullet).
- *
- * @returns {string|null} The path, or `null` when the entry is not bare.
- */
-export function bareReferencePath(entry) {
-  const raw = typeof entry === 'string' ? entry : bareObjectPath(entry);
-  return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
-}
-
-function bareObjectPath(entry) {
-  return entry?.assumption == null ? entry?.path : null;
-}
-
-function isValidReferenceEntry(entry) {
-  return isObjectPathEntry(entry) || bareReferencePath(entry) !== null;
+  return changes.length === 0
+    ? [`${prefix}: body.changes must list at least one bullet.`]
+    : collectPathErrors(prefix, 'changes', changes);
 }
 
 function collectReferencesErrors(prefix, rawReferences) {
   if (rawReferences === undefined || rawReferences === null) return [];
   if (!Array.isArray(rawReferences)) {
     return [
-      `${prefix}: body.references must be an array of paths or { path, assumption } objects when present, got ${typeof rawReferences}.`,
+      `${prefix}: body.references must be an array of paths when present, got ${typeof rawReferences}.`,
     ];
   }
-  const errors = [];
-  for (const entry of rawReferences) {
-    if (!isValidReferenceEntry(entry)) {
-      errors.push(
-        `${prefix}: body.references entry must be a bare path or declare { path: <string>, assumption: one of ${FILE_ASSUMPTION_VALUES.join('|')} }. Got: ${JSON.stringify(entry)}.`,
-      );
-    }
-  }
-  return errors;
+  return collectPathErrors(prefix, 'references', rawReferences);
 }
 
 function collectAcceptanceErrors(prefix, rawAcceptance) {

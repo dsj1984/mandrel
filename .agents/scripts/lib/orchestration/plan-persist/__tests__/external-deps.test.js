@@ -64,14 +64,20 @@ describe('the lexical split between a sibling slug and an external ref', () => {
 describe('assertExternalDependenciesResolvable', () => {
   it('passes when every ref is an open Story', async () => {
     const provider = providerDouble({ 10: OPEN_STORY, 20: OPEN_STORY });
-    const ids = await assertExternalDependenciesResolvable({
+    const blockers = await assertExternalDependenciesResolvable({
       provider,
       stories: [
         { slug: 'a', depends_on: ['#10', 'sib'] },
         { slug: 'b', depends_on: ['#20'] },
       ],
     });
-    assert.deepEqual(ids, [10, 20]);
+    assert.deepEqual(
+      blockers,
+      new Map([
+        [10, OPEN_STORY],
+        [20, OPEN_STORY],
+      ]),
+    );
   });
 
   it('is a no-op with no external refs — no provider needed at all', async () => {
@@ -80,7 +86,7 @@ describe('assertExternalDependenciesResolvable', () => {
         provider: {},
         stories: [{ slug: 'a', depends_on: ['sib'] }],
       }),
-      [],
+      new Map(),
     );
   });
 

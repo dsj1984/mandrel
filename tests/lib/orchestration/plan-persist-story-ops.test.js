@@ -1128,19 +1128,17 @@ describe('normalizeAcceptanceHandles (Story #5323)', () => {
     assert.match(line, /normalised to "the outcome"/);
   });
 
-  it('delegates a changes[] repair to its own renderer', () => {
-    const line = renderRepair({
-      slug: 's',
-      from: 'src/app.js',
-      path: 'src/app.js',
-      assumption: 'creates',
-      reason: 'plain-string',
-    });
+  it('delegates a path repair to its own renderer', () => {
     assert.match(
-      line,
-      /changes\[\] entry "src\/app\.js" \(plain-string bullet\)/,
+      renderRepair({
+        slug: 's',
+        field: 'references',
+        from: 'src/app.js (read first)',
+        path: 'src/app.js',
+        assumption: null,
+      }),
+      /^Story "s": references\[\] entry "src\/app\.js \(read first\)" repaired to `src\/app\.js` /,
     );
-    assert.match(line, /"assumption":"creates"/);
   });
 
   it('persists a normalised body carrying exactly one renderer handle', () => {

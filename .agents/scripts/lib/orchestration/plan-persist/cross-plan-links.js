@@ -14,12 +14,19 @@ import { assertExternalDependenciesResolvable } from './external-deps.js';
  *   stories: Array<{ slug: string, depends_on?: string[] }>,
  *   epicId: number|null,
  * }} args
- * @returns {Promise<{ id: number, title: string, body: string }|null>}
+ * @returns {Promise<{
+ *   blockers: Map<number, object>,
+ *   adoptionTarget: { id: number, title: string, body: string }|null,
+ * }>}
  * @throws {Error} When a `#<id>` blocker or the named Epic cannot be used.
  */
 export async function resolveCrossPlanLinks({ provider, stories, epicId }) {
-  await assertExternalDependenciesResolvable({ provider, stories });
-  return resolveAdoptionTarget({ provider, epicId });
+  const blockers = await assertExternalDependenciesResolvable({
+    provider,
+    stories,
+  });
+  const adoptionTarget = await resolveAdoptionTarget({ provider, epicId });
+  return { blockers, adoptionTarget };
 }
 
 /**

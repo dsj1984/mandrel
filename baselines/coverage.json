@@ -2253,18 +2253,6 @@
       "functions": 93.75
     },
     {
-      "path": ".agents/scripts/lib/orchestration/file-assumption-enum.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/file-assumptions.js",
-      "lines": 98.1,
-      "branches": 89.02,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/git-cleanup/phases/branches-detect.js",
       "lines": 100,
       "branches": 100,

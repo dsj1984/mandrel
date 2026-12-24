@@ -43,7 +43,7 @@ Split only when the pieces have near-zero overlap or sit across an architectural
 
 ### FOOTPRINT
 
-- **changes**: the files the deliverer authors, each a bare path. Persist works out whether the path is new. A removal is always explicit: \`{"path": "src/old.js", "assumption": "deletes"}\`.
+- **changes**: the files the deliverer authors, each a plain path with nothing written beside it. Persist lists the paths that are new at base, where a typo shows. A removal is always explicit: \`{"path": "src/old.js", "assumption": "deletes"}\`.
 - Omit generated files such as baselines, indexes and lockfiles. The work regenerates them, and listing one blocks sibling Stories.
 - Prefer concrete paths: a glob reserves every path it can match.
 - ${newFileContract}

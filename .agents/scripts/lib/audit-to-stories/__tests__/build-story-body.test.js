@@ -4,7 +4,7 @@
  * Asserts the inline-contract acceptance criteria:
  *   1. goal is the group intent only — no ordinal, no [SEVERITY]/(dimension).
  *   2. acceptance items are observable end-states, not verbatim recommendations.
- *   3. changes[] is populated from files[] in { path, assumption } form.
+ *   3. changes[] is populated from files[] as plain paths.
  *   4. verify[] is non-empty and tier-tagged with harness commands.
  *   5. the --emit-stories gate (buildAndGateStories) rejects an empty contract.
  *   6. the generated body round-trips through parse() / serialize().
@@ -97,12 +97,17 @@ describe('buildStoryBody acceptance (criterion 2)', () => {
 });
 
 describe('buildStoryBody changes (criterion 3)', () => {
-  it('populates changes[] from files[] in canonical { path, assumption } form', () => {
-    const { body } = parse(buildStoryBody({ group: makeGroup() }).body);
+  it('populates changes[] from files[] as plain paths, with no label in the text', () => {
+    const built = buildStoryBody({ group: makeGroup() });
+    assert.match(
+      built.body,
+      /## Changes\n- `\.agents\/scripts\/lib\/audit-to-stories\/build-story-body\.js`\n/,
+    );
+    const { body } = parse(built.body);
     assert.deepEqual(body.changes, [
       {
         path: '.agents/scripts/lib/audit-to-stories/build-story-body.js',
-        assumption: 'refactors-existing',
+        assumption: null,
       },
     ]);
   });

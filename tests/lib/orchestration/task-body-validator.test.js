@@ -143,7 +143,7 @@ describe('collectTaskBodyErrors — verify[] entries are commands (Story #5312)'
   });
 });
 
-describe('collectTaskBodyErrors — assumption enum (Story changes[])', () => {
+describe('collectTaskBodyErrors — path labels (Story changes[])', () => {
   it('accepts all valid assumption values in Story changes[]', () => {
     const errs = collectTaskBodyErrors([
       story('s1', {
@@ -166,7 +166,7 @@ describe('collectTaskBodyErrors — assumption enum (Story changes[])', () => {
       }),
     ]);
     assert.ok(
-      errs.some((e) => /assumption: one of/.test(e)),
+      errs.some((e) => /body\.changes entry must be a path/.test(e)),
       errs.join('\n'),
     );
   });
@@ -179,13 +179,13 @@ describe('collectTaskBodyErrors — assumption enum (Story changes[])', () => {
       }),
     ]);
     assert.ok(
-      errs.some((e) => /assumption: one of/.test(e)),
+      errs.some((e) => /body\.changes entry must be a path/.test(e)),
       errs.join('\n'),
     );
   });
 });
 
-describe('collectTaskBodyErrors — assumption enum (Story references[])', () => {
+describe('collectTaskBodyErrors — path labels (Story references[])', () => {
   it('accepts valid references[] entries on a Story', () => {
     const errs = collectTaskBodyErrors([
       story('s1', {

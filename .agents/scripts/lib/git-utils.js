@@ -227,16 +227,6 @@ export function getStoryBranch(storyId) {
   return `story-${id}`;
 }
 
-/**
- * @param {{ baseBranchRef: string, path: string, cwd?: string }} opts
- */
-export function pathExistsAtBase({ baseBranchRef, path, cwd }) {
-  return (
-    gitSpawn(cwd ?? process.cwd(), 'cat-file', '-e', `${baseBranchRef}:${path}`)
-      .status === 0
-  );
-}
-
 /** Positive ids only: `story-0` (and a zero-padded id) is not a Story branch. */
 const STORY_BRANCH_RE = /^story-([1-9]\d*)$/;
 
