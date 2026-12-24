@@ -10,6 +10,7 @@ import { describe, it } from 'node:test';
 import {
   parseAmendsId,
   parseTicketIds,
+  resolveEntryForm,
 } from '../../.agents/scripts/plan-context.js';
 
 describe('plan-context parseTicketIds', () => {
@@ -46,4 +47,23 @@ describe('plan-context parseTicketIds', () => {
       assert.throws(() => parseTicketIds(bad), /positive integer ids/);
     });
   }
+});
+
+describe('resolveEntryForm', () => {
+  it('reads each entry form, parsing the ids', () => {
+    for (const [values, form] of [
+      [{ seed: 'Add a flag' }, { mode: 'seed', seedText: 'Add a flag' }],
+      [{ 'seed-file': 'n.md' }, { mode: 'seed-file', seedFilePath: 'n.md' }],
+      [{ tickets: '#4,5' }, { mode: 'tickets', ticketIds: [4, 5] }],
+      [{ amends: '#7' }, { mode: 'amends', amendsId: 7 }],
+    ]) {
+      assert.deepEqual(resolveEntryForm(values), form);
+    }
+  });
+
+  it('refuses none, a blank one, and two at once', () => {
+    for (const values of [{}, { tickets: '  ' }, { seed: 'x', amends: '7' }]) {
+      assert.throws(() => resolveEntryForm(values), /Pass exactly one of/);
+    }
+  });
 });

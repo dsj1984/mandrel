@@ -261,6 +261,34 @@ async function writeStoriesTemplateFile(outPath, envelope = {}) {
   Logger.info(`[plan-context] wrote ready-to-fill template to ${resolved}`);
 }
 
+/**
+ * The one entry form the flags name. A blank value counts as absent.
+ *
+ * @param {Record<string, string|boolean|undefined>} values
+ * @returns {{ mode: string, seedText?: string, seedFilePath?: string,
+ *   ticketIds?: number[], amendsId?: number }}
+ */
+export function resolveEntryForm(values) {
+  const forms = [
+    values.seed && { mode: 'seed', seedText: values.seed },
+    values['seed-file'] && {
+      mode: 'seed-file',
+      seedFilePath: values['seed-file'],
+    },
+    values.tickets?.trim() && { mode: 'tickets' },
+    values.amends?.trim() && { mode: 'amends' },
+  ].filter(Boolean);
+  if (forms.length !== 1) {
+    throw new Error(
+      'Pass exactly one of --seed "<text>", --seed-file <path>, --tickets <ids>, or --amends <id>.',
+    );
+  }
+  const [form] = forms;
+  if (form.mode === 'tickets') form.ticketIds = parseTicketIds(values.tickets);
+  if (form.mode === 'amends') form.amendsId = parseAmendsId(values.amends);
+  return form;
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -274,38 +302,7 @@ async function main() {
     strict: true,
   });
 
-  const seedText = values.seed || null;
-  const seedFilePath = values['seed-file'] || null;
-  const hasSeed = typeof seedText === 'string' && seedText.length > 0;
-  const hasSeedFile =
-    typeof seedFilePath === 'string' && seedFilePath.length > 0;
-  const hasTickets =
-    typeof values.tickets === 'string' && values.tickets.trim().length > 0;
-  const hasAmends =
-    typeof values.amends === 'string' && values.amends.trim().length > 0;
-  const entryForms = [hasSeed, hasSeedFile, hasTickets, hasAmends].filter(
-    Boolean,
-  ).length;
-  if (entryForms !== 1) {
-    throw new Error(
-      'Pass exactly one of --seed "<text>", --seed-file <path>, --tickets <ids>, or --amends <id>.',
-    );
-  }
-
-  let mode;
-  let ticketIds;
-  let amendsId;
-  if (hasAmends) {
-    mode = 'amends';
-    amendsId = parseAmendsId(values.amends);
-  } else if (hasTickets) {
-    mode = 'tickets';
-    ticketIds = parseTicketIds(values.tickets);
-  } else if (hasSeedFile) {
-    mode = 'seed-file';
-  } else {
-    mode = 'seed';
-  }
+  const entry = resolveEntryForm(values);
 
   // stdout is reserved for the JSON digest.
   routeAllOutputToStderr();
@@ -326,11 +323,7 @@ async function main() {
   const provider = createProvider(config);
 
   await emitPlanContext({
-    mode,
-    seedFilePath: hasSeedFile ? seedFilePath : undefined,
-    seedText: hasSeed ? seedText : undefined,
-    ticketIds,
-    amendsId,
+    ...entry,
     provider,
     config,
     settings,
