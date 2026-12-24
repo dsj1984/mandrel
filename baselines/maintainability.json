@@ -60,7 +60,7 @@
     },
     {
       "path": ".agents/scripts/check-dead-exports.js",
-      "mi": 96.48
+      "mi": 97.044
     },
     {
       "path": ".agents/scripts/check-doc-links.js",
@@ -3688,7 +3688,7 @@
     },
     {
       "path": "scripts/lib/knip-entry-sync.js",
-      "mi": 97.092
+      "mi": 102.709
     },
     {
       "path": "scripts/lib/measured-coverage.js",
