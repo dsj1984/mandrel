@@ -1,7 +1,7 @@
 /**
  * preflight-lanes.js — the handoff preflight's opt-in concurrent path
  * (`delivery.execution.preflightConcurrency` above 1): one unadmitted base
- * lane plus up to N − 1 lanes that run close's independent deposited gates
+ * lane plus up to N − 1 lanes that run typecheck, lint and format
  * under a zero-wait suite admission. Findings settle in check order.
  */
 

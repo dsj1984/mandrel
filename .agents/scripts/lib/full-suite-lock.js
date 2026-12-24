@@ -94,7 +94,7 @@ const LOCK_DEFAULTS = Object.freeze({
  *
  * @returns {{ waitMs: number, staleMs: number }}
  */
-export function resolveFullSuiteLockBudget(killBoundMs) {
+function resolveFullSuiteLockBudget(killBoundMs) {
   const waitMs = Math.max(MIN_WAIT_MS, Number(killBoundMs) || 0);
   return { waitMs, staleMs: FULL_SUITE_STALE_MS };
 }

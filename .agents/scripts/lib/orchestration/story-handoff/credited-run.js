@@ -1,4 +1,4 @@
-/** The credited-run stage: the one suite run close credits, aborted by a halted review. */
+/** The credited-run stage: the one suite run, aborted by a halted review. */
 
 import path from 'node:path';
 import { resolveTestGateArgv } from '../../close-validation/commands.js';
@@ -13,13 +13,15 @@ import {
 } from '../../full-suite-lock.js';
 import { TIMEOUT_EXIT_CODE } from '../../process-group.js';
 import {
-  clearCoverageDeferral,
+  isCredited,
   isOverBudgetExit,
+  recordCredit,
   settleOverBudget,
 } from '../handoff-gates.js';
 import { settleSuiteOfRecord } from '../handoff-suite-of-record.js';
 import { settleHostResources } from './host-resources.js';
 import { withLockProgress } from './lock-progress.js';
+import { haltSignal } from './review.js';
 import {
   creditSkip,
   fixRequired,
@@ -53,19 +55,8 @@ function describeSuiteFailure(status) {
 }
 
 /**
- * The depositor close will credit, from the one shared predicate.
- *
- * @param {{ config: object, scripts: Record<string, string>|null, cwd: string, getChangedFilesImpl?: Function }} args
- * @returns {{ depositor: 'coverage-capture'|'test', skipBranch: boolean }}
- */
-export function selectCreditedDepositor({ config, ...probe }) {
-  const baseBranch = config?.project?.baseBranch ?? 'main';
-  return resolveCreditedDepositor({ config, baseBranch, ...probe });
-}
-
-/**
  * The `test` deposit's evidence-gate argv tail and step label: on the skip
- * branch the scoped run (or the full suite, naming why), else close's argv.
+ * branch the scoped run (or the full suite, naming why), else the full argv.
  */
 function testDeposit(ctx) {
   if (!ctx.skipBranch) {
@@ -98,7 +89,7 @@ function depositorArgv(ctx) {
     'test',
     '--worktree',
     ctx.cwd,
-    // Credited under close's `test` identity, whichever argv runs.
+    // Credited under the `test` identity, whichever argv runs.
     ...deposit.argv,
   ];
   return { args, label: deposit.label };
@@ -127,10 +118,10 @@ function runChangedTests(ctx, testChanged, signal) {
 
 async function creditedRun(ctx, signal) {
   const name = 'credited-run';
-  if (ctx.state.creditHead === ctx.head) {
+  if (isCredited(ctx)) {
     return creditSkip(
       name,
-      `${ctx.depositor} credit already deposited at ${ctx.head.slice(0, 12)}`,
+      `${ctx.depositor} credit already deposited for this content`,
       { depositor: ctx.depositor },
     );
   }
@@ -148,6 +139,7 @@ async function creditedRun(ctx, signal) {
     depositor: ctx.depositor,
     lockWait,
     suiteTimings,
+    spawns,
   };
   if (signal.aborted) {
     return {
@@ -161,7 +153,7 @@ async function creditedRun(ctx, signal) {
   const [ranSignal, freshSignal] = capture
     ? [SIGNALS.captureRan, SIGNALS.captureFresh]
     : [SIGNALS.testRan, SIGNALS.testFresh];
-  const credit = { head: ctx.head, lockWait, suiteTimings, spawns };
+  const credit = { lockWait, suiteTimings, spawns };
   if (ranSignal.test(run.output)) {
     recordCredit(ctx, credit);
     return ran(name, `${label} deposited credit`, extra);
@@ -179,15 +171,8 @@ async function creditedRun(ctx, signal) {
 
 /** A review that halts mid-run aborts the run. */
 export async function stepCreditedRun(ctx) {
-  const abort = new AbortController();
-  let halted = null;
-  ctx.reviewPending?.then((result) => {
-    if (!result.stop) return;
-    halted = result;
-    abort.abort();
-  });
-  const run = await creditedRun(ctx, abort.signal);
-  return run.outcome === 'aborted' ? [run, halted] : run;
+  const run = await creditedRun(ctx, haltSignal(ctx));
+  return run.outcome === 'aborted' ? [run, ctx.reviewSettled] : run;
 }
 
 function settleSuiteExit(ctx, name, { status, output }, extra) {
@@ -213,11 +198,4 @@ function suiteFailureDetail(ctx, status) {
   return repeated
     ? `suite timed out again at this HEAD (exit ${status}) — a plain re-run will not help: raise delivery.quality.gates.coverage.timeoutMs, have the capture script declare the slice over budget (exit 76, onOverBudget), or run on a quieter host`
     : describeSuiteFailure(status);
-}
-
-/** Credit and its run's figures move together, keyed by the credited head. */
-export function recordCredit(ctx, creditTimings) {
-  ctx.state.creditHead = creditTimings.head;
-  ctx.state.creditTimings = creditTimings;
-  clearCoverageDeferral(ctx.state);
 }

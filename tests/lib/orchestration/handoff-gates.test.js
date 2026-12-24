@@ -3,16 +3,27 @@ import { describe, it } from 'node:test';
 
 import {
   baselineComparePreflight,
-  carryCredit,
-  carryPreflightCredits,
-  recordCompareCredit,
+  deferCoverage,
+  gateOutcomes,
+  isCredited,
+  postCaptureGates,
+  recordCredit,
+  releaseHeldLint,
   scorePostCapture,
 } from '../../../.agents/scripts/lib/orchestration/handoff-gates.js';
+import {
+  moveOverCommit,
+  recordResult,
+  resultOf,
+} from '../../../.agents/scripts/lib/orchestration/story-handoff/results.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import {
+  contentDigests,
+  digestFor,
   dirtyTreeReason,
   hashCommandConfig,
   loadEvidence,
+  recordPass,
 } from '../../../.agents/scripts/lib/validation-evidence.js';
 
 const ctx = (overrides = {}) => ({
@@ -35,22 +46,20 @@ const ctx = (overrides = {}) => ({
   presentBaselines: ['mutation', 'crap'],
   depositor: 'coverage-capture',
   head: 'h',
-  state: {},
+  digests: { tree: 'tree-1', code: 'code-1' },
+  state: { results: {} },
   env: {},
   ...overrides,
 });
 
 describe('handoff gates', () => {
-  it('splits the compare: artifact-free at preflight, readers post-capture', async () => {
+  it('splits the compare: artifact-free at preflight, readers post-capture', () => {
     const [check, ...rest] = baselineComparePreflight(ctx());
     assert.deepEqual(rest, []);
     assert.equal(check.key, 'check-baselines-independent');
     assert.match(check.label, /kinds: mutation/);
-    const { gates } = await scorePostCapture(ctx(), async () => ({
-      status: 0,
-    }));
     assert.deepEqual(
-      gates.map((g) => g.name),
+      postCaptureGates(ctx()).map((g) => g.name),
       ['quality-preview-crap', 'check-baselines-coverage'],
     );
   });
@@ -66,10 +75,15 @@ describe('handoff gates', () => {
 
   it('AC-3: runs every gate past a failure and returns each finding', async () => {
     const ran = [];
-    const { failures } = await scorePostCapture(ctx(), async (name) => {
-      ran.push(name);
-      return { status: 1, output: '', evidencePath: `/${name}.log` };
-    });
+    const c = ctx();
+    const failures = await scorePostCapture(
+      c,
+      postCaptureGates(c),
+      async (name) => {
+        ran.push(name);
+        return { status: 1, output: '', evidencePath: `/${name}.log` };
+      },
+    );
     assert.equal(ran.length, 2);
     assert.deepEqual(
       failures.map((f) => f.gate),
@@ -77,41 +91,80 @@ describe('handoff gates', () => {
     );
   });
 
-  it('runs no artifact reader after a deferral', async () => {
-    const deferred = ctx({ state: { coverageDeferredHead: 'h' } });
-    const { gates, failures } = await scorePostCapture(deferred, async () => {
-      throw new Error('must not run');
+  it('says how to clear a finding when the baselines it needs were never committed', async () => {
+    const c = ctx({ presentBaselines: [] });
+    c.config.delivery.quality.requireBaselines = true;
+    const gates = postCaptureGates(c);
+    const [, coverage] = await scorePostCapture(c, gates, async () => ({
+      status: 4,
+      output: '',
+    }));
+    assert.match(coverage.finding, /then re-run\. Baselines are required/);
+  });
+
+  it('names no artifact reader after a deferral, and says so gate by gate', () => {
+    const c = ctx();
+    deferCoverage(c, 'over-budget');
+    assert.equal(isCredited(c), false);
+    assert.deepEqual(postCaptureGates(c), []);
+    assert.deepEqual(gateOutcomes(c), {
+      typecheck: 'passed',
+      lint: 'passed',
+      format: 'passed',
+      'coverage-capture': 'deferred',
+      'quality-preview-crap': 'skipped',
+      'check-baselines-independent': 'passed',
+      'check-baselines-coverage': 'skipped',
     });
-    assert.deepEqual(gates, []);
-    assert.deepEqual(failures, []);
+  });
+
+  it('a credit ends the deferral and reopens the scoring', () => {
+    const c = ctx();
+    deferCoverage(c, 'over-budget');
+    recordResult(c, 'post-capture', 'any');
+    recordCredit(c, { lockWait: null, suiteTimings: null, spawns: [] });
+    assert.equal(isCredited(c), true);
+    assert.equal(c.state.results['post-capture'], undefined);
+    const outcomes = Object.values(gateOutcomes(c));
+    assert.ok(outcomes.every((o) => o === 'passed'));
   });
 });
 
-const HEAD = 'a'.repeat(40);
-const TREE = 'b'.repeat(40);
+const TREES = { before: 'one', after: 'two' };
 
-function stubGit(status) {
+/** A git over a repo whose baselines/ entry reads `world.rows`. */
+function stubGit(status, world = { rows: TREES.before }) {
   return (_cwd, cmd) => {
-    if (cmd === 'status') {
-      if (status instanceof Error) throw status;
-      return typeof status === 'number'
-        ? { status, stdout: '' }
-        : { status: 0, stdout: status };
+    if (cmd === 'ls-tree') {
+      return {
+        status: 0,
+        stdout: `040000 tree ${world.rows}\tbaselines\n040000 tree x\tsrc`,
+      };
     }
-    return { status: 0, stdout: TREE };
+    if (cmd !== 'status') return { status: 0, stdout: 'a'.repeat(40) };
+    if (status instanceof Error) throw status;
+    return typeof status === 'number'
+      ? { status, stdout: '' }
+      : { status: 0, stdout: status };
   };
 }
 
-function creditCtx(status) {
+const LINT = { cmd: 'npm', args: ['run', 'lint'] };
+
+function resultCtx(status = '') {
   const dir = makeTempDir('handoff-credit-');
+  const world = { rows: TREES.before };
+  const git = stubGit(status, world);
   const lines = [];
   return {
     storyId: 6078,
-    head: HEAD,
+    head: 'a'.repeat(40),
     cwd: dir,
     evidenceCwd: dir,
-    git: stubGit(status),
-    env: {},
+    git,
+    world,
+    digests: contentDigests(dir, git),
+    state: { results: {} },
     progress: (_step, line) => lines.push(line),
     lines,
   };
@@ -138,124 +191,96 @@ describe('dirtyTreeReason', () => {
   });
 });
 
-describe('carryCredit on a dirty tree', () => {
-  const credit = {
-    head: 'old',
-    configHash: hashCommandConfig({ cmd: 'npm', args: ['run', 'lint'] }),
-  };
-  for (const [name, status] of DIRTY_CASES) {
-    it(`records nothing for ${name} and returns the credit unchanged`, () => {
-      const c = creditCtx(status);
-      assert.equal(carryCredit(c, 'lint', credit), credit);
-      assert.deepEqual(records(c), []);
-      assert.match(c.lines.join('\n'), /lint credit not carried/);
-    });
-  }
-
-  it('records on a clean tree, as before', () => {
-    const c = creditCtx('');
-    assert.equal(carryCredit(c, 'lint', credit).head, HEAD);
-    assert.equal(records(c).length, 1);
-  });
-});
-
-describe('the compare credit', () => {
-  const NAME = 'check-baselines-independent';
-  const closeGate = {
-    name: NAME,
-    cmd: 'node',
-    args: ['check-baselines.js', '--gate', 'mutation,duplication'],
-  };
-  const deposited = () => {
-    const c = { ...creditCtx(''), state: { preflightCredits: {} } };
-    recordCompareCredit(c, [{ key: 'first-check-1' }, { closeGate }]);
+describe('releaseHeldLint', () => {
+  const command = hashCommandConfig(LINT);
+  const held = (status) => {
+    const c = resultCtx(status);
+    recordResult(c, 'lint', command, { held: true });
     return c;
   };
 
-  it("is recorded under close's unsplit argv", () => {
-    const c = deposited();
-    const [record] = records(c);
-    assert.equal(record.gateName, NAME);
-    const { cmd, args } = closeGate;
-    assert.equal(
-      record.commandConfigHash,
-      hashCommandConfig({ cmd, args, cwd: c.cwd }),
-    );
+  it('records the pass for the push hooks, once', () => {
+    const c = held('');
+    releaseHeldLint(c);
+    const [record, ...others] = records(c);
+    assert.deepEqual(others, []);
+    assert.equal(record.gateName, 'lint');
+    assert.equal(record.contentDigest, digestFor('lint', c.digests));
+    assert.equal(record.commandConfigHash, command);
+    assert.equal(c.state.results.lint.held, undefined);
   });
 
-  it('is carried past rows it did not read, never past rows it did', () => {
-    const NEXT = 'c'.repeat(40);
-    for (const [kinds, sha] of [
-      [['crap', 'coverage'], NEXT],
-      [['mutation'], HEAD],
-      [['duplication'], HEAD],
-    ]) {
-      const c = deposited();
-      c.head = NEXT;
-      carryPreflightCredits(c, HEAD, kinds);
-      assert.equal(records(c)[0].commitSha, sha, kinds.join());
-    }
+  for (const [name, status] of DIRTY_CASES) {
+    it(`records nothing for ${name}, and says so`, () => {
+      const c = held(status);
+      releaseHeldLint(c);
+      assert.deepEqual(records(c), []);
+      assert.match(c.lines.join('\n'), /lint pass not recorded/);
+    });
+  }
+
+  it('leaves alone a lint held for other content, or never held', () => {
+    const moved = held('');
+    moved.digests = { tree: 'other', code: 'other' };
+    releaseHeldLint(moved);
+    assert.equal(moved.state.results.lint.held, true);
+    const plain = resultCtx();
+    recordResult(plain, 'lint', command);
+    releaseHeldLint(plain);
+    assert.deepEqual([...records(moved), ...records(plain)], []);
   });
 });
 
-describe('the format credit over a commit the handoff makes', () => {
-  const NEXT = 'c'.repeat(40);
-  const FILES = ['a.js', 'baselines/cyclomatic.json'];
-  const FORMAT = ['biome', 'format'];
-  /** Close's scope: the changed files, or a skip when none can be formatted. */
-  const scopeTo =
-    (files) =>
-    ({ gate }) =>
-      gate.name === 'format'
-        ? { cmd: 'npx', args: [...FORMAT, ...files], skip: files.length === 0 }
-        : { cmd: gate.cmd, args: gate.args, skip: true };
-  const hashOf = (files) => ({ cmd: 'npx', args: [...FORMAT, ...files] });
-
-  const carried = (state, files = FILES) => {
-    const c = {
-      ...ctx({ state, scopeGate: scopeTo(files) }),
-      ...creditCtx(''),
-      head: NEXT,
-    };
-    carryPreflightCredits(c, HEAD, []);
-    return { c, record: records(c).find((r) => r.gateName === 'format') };
-  };
-
-  it('is recorded under the argv close builds at the new head', () => {
-    const format = { head: HEAD, configHash: 'sha256:old' };
-    const { c, record } = carried({ preflightCredits: { format } });
-    assert.equal(record.commitSha, NEXT);
-    assert.equal(
-      record.commandConfigHash,
-      hashCommandConfig({ ...hashOf(FILES), cwd: c.cwd }),
-    );
-    assert.equal(c.state.preflightCredits.format.head, NEXT);
-  });
-
-  it('covers a clean preflight that had no file to format', () => {
-    const state = { preflightCredits: {}, preflightHead: HEAD };
-    assert.equal(carried(state).record.commitSha, NEXT);
-  });
-
-  it('is not made up for a preflight that never passed here, nor with nothing to format', () => {
-    assert.equal(carried({ preflightCredits: {} }).record, undefined);
-    const stale = { head: 'older', configHash: 'sha256:x' };
-    const state = { preflightCredits: { format: stale }, preflightHead: HEAD };
-    assert.equal(carried(state).record, undefined);
-    const clean = { preflightCredits: {}, preflightHead: HEAD };
-    assert.equal(carried(clean, []).record, undefined);
-  });
-
-  it('is named when it cannot be worked out, and never thrown', () => {
-    const c = {
-      ...ctx({ state: { preflightCredits: {}, preflightHead: HEAD } }),
-      ...creditCtx(''),
-      scopeGate: () => {
-        throw new Error('bad ref');
+describe('results over a commit the handoff makes', () => {
+  const command = hashCommandConfig(LINT);
+  const passed = (status) => {
+    const c = resultCtx(status);
+    for (const key of ['lint', 'typecheck', 'post-capture']) {
+      recordResult(c, key, command);
+    }
+    recordPass(
+      {
+        storyId: c.storyId,
+        gateName: 'lint',
+        digest: digestFor('lint', c.digests),
+        configHash: command,
       },
-      head: NEXT,
-    };
-    carryPreflightCredits(c, HEAD, []);
-    assert.match(c.lines.join(), /format credit not carried: bad ref/);
+      { cwd: c.evidenceCwd, standalone: true },
+    );
+    return c;
+  };
+  const committed = (c, paths) => {
+    c.world.rows = TREES.after;
+    moveOverCommit(c, paths);
+    return c;
+  };
+  const lintAt = (c) => records(c)[0].contentDigest === c.digests.tree;
+
+  it('of baseline rows alone keeps every pass but the scoring of those rows', () => {
+    const c = committed(passed(''), ['baselines/crap.json']);
+    assert.ok(resultOf(c, 'lint', command));
+    assert.ok(resultOf(c, 'typecheck', command));
+    assert.equal(resultOf(c, 'post-capture', command), null);
+    assert.equal(lintAt(c), true, 'a push hook replays it too');
+  });
+
+  it('of anything else keeps only what never read what changed', () => {
+    const c = committed(passed(''), ['baselines/crap.json', 'src/a.js']);
+    assert.equal(resultOf(c, 'lint', command), null);
+    assert.equal(lintAt(c), false);
+  });
+
+  it('that left the tree dirty moves no evidence, and says so', () => {
+    const c = committed(passed(' M a.js'), ['baselines/crap.json']);
+    assert.equal(lintAt(c), false);
+    assert.match(c.lines.join('\n'), /passes not recorded again: tree differs/);
+  });
+
+  it('whose content cannot be read keeps nothing', () => {
+    const c = passed('');
+    c.git = () => ({ status: 128, stdout: '' });
+    moveOverCommit(c, ['baselines/crap.json']);
+    assert.equal(c.digests, null);
+    assert.equal(resultOf(c, 'typecheck', command), null);
   });
 });

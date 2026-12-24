@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 
 import {
   parseWrapperArgs,
+  runEvidenceGate,
   splitOnDashDash,
 } from '../.agents/scripts/evidence-gate.js';
+import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 
 test('splitOnDashDash() partitions argv at the first --', () => {
   const { wrapperArgs, runnerArgs } = splitOnDashDash([
@@ -84,122 +86,69 @@ test('parseWrapperArgs() defaults --standalone to false', () => {
 });
 
 /**
- * The credit survives close's own base-sync.
- *
- * The worker deposits `lint` / `typecheck` evidence before the push. Close
- * then fast-forwards the Story branch from `origin/main` and runs the gates.
- * Keyed on `commitSha` alone, every one of those deposits is discarded as
- * `sha-mismatch` and paid for again — including when the sync brought in
- * nothing this branch did not already have, i.e. when the tree the gates read
- * is byte-identical to the one the worker checked.
+ * A pass is kept for the content the gate read, never for the commit it ran
+ * at: a reworded commit, or a baselines-only one for a gate that never reads
+ * them, costs nothing; any other change does.
  */
-test('AC-8: a HEAD move that changed no content keeps the gate credited', async () => {
-  const { runEvidenceGate } = await import(
-    '../.agents/scripts/evidence-gate.js'
-  );
-  const TREE = 'b'.repeat(40);
-  const store = [];
-  // HEAD moves between the deposit and the read; the tree does not.
-  let head = 'c'.repeat(40);
-  const gitSpawnFn = (_cwd, ...args) => {
-    if (args[0] === 'status') return { status: 0, stdout: '' };
-    return args[1] === 'HEAD^{tree}'
-      ? { status: 0, stdout: `${TREE}\n` }
-      : { status: 0, stdout: `${head}\n` };
+describe('a pass is keyed on content', () => {
+  const store = { cwd: null };
+  const world = { code: 'a', rows: 'b' };
+  const git = (_cwd, verb) =>
+    verb === 'status'
+      ? { status: 0, stdout: '' }
+      : {
+          status: 0,
+          stdout: `040000 tree ${world.rows}\tbaselines\n040000 tree ${world.code}\tsrc`,
+        };
+  /** Whether replaying `gate` over the world as it stands spawns it. */
+  async function spawns(gate) {
+    let spawned = false;
+    const quiet = () => {};
+    await runEvidenceGate(
+      {
+        scopeId: 5278,
+        standalone: true,
+        gate,
+        useEvidence: true,
+        cwd: store.cwd,
+        worktreePath: '/repo/.worktrees/story-5278',
+        runnerArgs: ['npm', 'run', gate],
+      },
+      {
+        gitSpawnFn: git,
+        spawnFn: () => {
+          spawned = true;
+          return { status: 0 };
+        },
+        logger: { info: quiet, warn: quiet, error: quiet, fatal: quiet },
+      },
+    );
+    return spawned;
+  }
+  const reset = () => {
+    store.cwd = makeTempDir('evidence-content-');
+    Object.assign(world, { code: 'a', rows: 'b' });
   };
 
-  const params = {
-    scopeId: 5278,
-    standalone: true,
-    gate: 'lint',
-    useEvidence: true,
-    cwd: '/repo',
-    worktreePath: '/repo/.worktrees/story-5278',
-    runnerArgs: ['npm', 'run', 'lint'],
-  };
-  const deps = {
-    gitSpawnFn,
-    spawnFn: () => ({ status: 0 }),
-    shouldSkipFn: (input) => {
-      const match = store.find((r) => r.gateName === input.gateName);
-      if (!match) return { skip: false, reason: 'no-record' };
-      if (match.sha === input.currentSha) {
-        return { skip: true, reason: 'evidence-match', record: match };
-      }
-      return match.inputFingerprint &&
-        match.inputFingerprint === input.inputFingerprint
-        ? { skip: true, reason: 'fingerprint-match', record: match }
-        : { skip: false, reason: 'sha-mismatch', record: match };
-    },
-    recordPassFn: (record) => store.push(record),
-    logger: { info() {}, warn() {}, error() {}, fatal() {} },
-  };
-
-  const deposit = await runEvidenceGate(params, deps);
-  assert.equal(deposit.status, 0);
-  assert.equal(
-    store[0].inputFingerprint,
-    `tree:${TREE}`,
-    'the deposit must carry the tree hash, or there is nothing to match on',
-  );
-
-  head = 'd'.repeat(40); // base-sync fast-forwards HEAD
-  let spawned = 0;
-  const afterSync = await runEvidenceGate(params, {
-    ...deps,
-    spawnFn: () => {
-      spawned += 1;
-      return { status: 0 };
-    },
+  test('the same content is not checked twice, whatever the commit', async () => {
+    reset();
+    assert.equal(await spawns('lint'), true);
+    assert.equal(await spawns('lint'), false);
   });
-  assert.equal(afterSync.skipped, true, 'reported skipped, not sha-mismatch');
-  assert.equal(spawned, 0, 'and the gate is not paid for a second time');
-});
 
-test('AC-8: a HEAD move that DID change content re-runs the gate', async () => {
-  const { runEvidenceGate } = await import(
-    '../.agents/scripts/evidence-gate.js'
-  );
-  const store = [];
-  let tree = 'b'.repeat(40);
-  let head = 'c'.repeat(40);
-  const gitSpawnFn = (_cwd, ...args) =>
-    args[1] === 'HEAD^{tree}'
-      ? { status: 0, stdout: `${tree}\n` }
-      : { status: 0, stdout: `${head}\n` };
-  const params = {
-    scopeId: 5278,
-    standalone: true,
-    gate: 'lint',
-    useEvidence: true,
-    cwd: '/repo',
-    runnerArgs: ['npm', 'run', 'lint'],
-  };
-  let spawned = 0;
-  const deps = {
-    gitSpawnFn,
-    spawnFn: () => {
-      spawned += 1;
-      return { status: 0 };
-    },
-    shouldSkipFn: (input) => {
-      const match = store.find((r) => r.gateName === input.gateName);
-      if (!match) return { skip: false, reason: 'no-record' };
-      if (match.sha === input.currentSha) {
-        return { skip: true, reason: 'evidence-match', record: match };
-      }
-      return match.inputFingerprint === input.inputFingerprint
-        ? { skip: true, reason: 'fingerprint-match', record: match }
-        : { skip: false, reason: 'sha-mismatch', record: match };
-    },
-    recordPassFn: (record) => store.push(record),
-    logger: { info() {}, warn() {}, error() {}, fatal() {} },
-  };
+  test('changed content is checked again', async () => {
+    reset();
+    await spawns('lint');
+    world.code = 'changed';
+    assert.equal(await spawns('lint'), true);
+  });
 
-  await runEvidenceGate(params, deps);
-  head = 'd'.repeat(40);
-  tree = 'e'.repeat(40); // the merge actually landed content
-  const afterSync = await runEvidenceGate(params, deps);
-  assert.equal(afterSync.skipped, false);
-  assert.equal(spawned, 2, 'a real content change must not be credited');
+  test('a change to baselines/ alone spares typecheck, not lint', async () => {
+    reset();
+    await spawns('typecheck');
+    await spawns('lint');
+    world.rows = 'changed';
+    assert.equal(await spawns('typecheck'), false);
+    assert.equal(await spawns('lint'), true);
+  });
 });

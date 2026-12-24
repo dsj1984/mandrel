@@ -81,7 +81,7 @@ export async function runBaseSyncPhase({
     progress(
       'SYNC',
       `♻️  Baseline-only conflict resolved to origin/${baseBranch}'s version ` +
-        `(the insert-only seat and close's gates re-derive this Story's rows): ` +
+        `(the handoff's insert-only seat re-derives this Story's rows): ` +
         resolved.join(', '),
     );
   }
@@ -167,8 +167,8 @@ const WARNED_PATH_LIMIT = 12;
 
 /**
  * Warn that the sync spent pre-push credit, or `[]` when it changed nothing.
- * Gate evidence is keyed on the tree, so any tracked path spends it; the
- * full-suite capture stamp is spent by any path its tree digest reads —
+ * Results are kept under the content they read, so any tracked path spends
+ * them; the full-suite capture stamp is spent by any path its tree digest reads —
  * everything but baseline JSON and the coverage artifact.
  * A content-changing fast-forward warns just as a merge does.
  *
@@ -184,10 +184,9 @@ function buildStampInvalidatedWarning({ baseBranch, result, coveragePath }) {
   const overflow = changed.length - shown.length;
   return [
     `⚠️  BASE MOVED: the ${result?.kind ?? 'sync'} from origin/${baseBranch} ` +
-      `brought ${changed.length} tracked path(s) into this branch, so the tree ` +
-      `hash the pre-push lint/typecheck evidence was keyed on has changed and ` +
-      `that evidence is spent. The gates re-run below, unless close leaves ` +
-      `this merge to the base branch's required checks.`,
+      `brought ${changed.length} tracked path(s) into this branch, so no check ` +
+      `the handoff passed speaks for it any more. The handoff runs again below, ` +
+      `unless close leaves this merge to the base branch's required checks.`,
     scored.length > 0
       ? `⚠️  The full-suite capture stamp is spent too: ${scored.length} of ` +
         `those path(s) are suite inputs (anything but baseline JSON). ` +

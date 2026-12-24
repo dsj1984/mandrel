@@ -7,6 +7,9 @@
 import { resolveTestChangedCommand } from '../close-validation/test-delta.js';
 import { TIMEOUT_EXIT_CODE } from '../process-group.js';
 import { isOverBudgetExit } from './handoff-gates.js';
+import { commandOf, recordResult, resultOf } from './story-handoff/results.js';
+
+const RESULT = 'changed-tests';
 
 function guardFailure(raw, status) {
   return status === TIMEOUT_EXIT_CODE
@@ -14,9 +17,9 @@ function guardFailure(raw, status) {
     : `changed-tests guard \`${raw}\` failed (exit ${status}) — fix the failing tests, commit, re-run`;
 }
 
-function settleGuard(ctx, name, { status, raw, extra }) {
+function settleGuard(ctx, name, { status, raw, command, extra }) {
   if (status === 0) {
-    ctx.state.changedTestsHead = ctx.head;
+    recordResult(ctx, RESULT, command);
     return { note: '; changed-tests guard passed', extra };
   }
   if (isOverBudgetExit(status)) {
@@ -39,7 +42,7 @@ function settleGuard(ctx, name, { status, raw, extra }) {
 }
 
 /**
- * Run `testChanged` unless unset or already passed at HEAD.
+ * Run `testChanged` unless unset or already passed over this content.
  *
  * @param {{ config: object, head: string, state: object, depositor: string }} ctx
  * @param {{ run: (cmd: object) => Promise<{ status: number, evidencePath: string }>, signal: AbortSignal }} guard
@@ -48,15 +51,15 @@ function settleGuard(ctx, name, { status, raw, extra }) {
 export async function changedTestsGuard(ctx, name, guard) {
   const testChanged = resolveTestChangedCommand(ctx.config);
   if (testChanged.disabled) return { note: '' };
-  if (ctx.state.changedTestsHead === ctx.head) {
-    return {
-      note: `; changed-tests guard already passed at ${ctx.head.slice(0, 12)}`,
-    };
+  const command = commandOf(ctx, testChanged);
+  if (resultOf(ctx, RESULT, command)) {
+    return { note: '; changed-tests guard already passed over this content' };
   }
   const { status, evidencePath } = await guard.run(testChanged);
   const extra = { evidencePath, depositor: ctx.depositor };
   if (!guard.signal.aborted) {
-    return settleGuard(ctx, name, { status, raw: testChanged.raw, extra });
+    const { raw } = testChanged;
+    return settleGuard(ctx, name, { status, raw, command, extra });
   }
   const detail =
     'aborted: the held review found a CRITICAL mid-guard; no deferral';

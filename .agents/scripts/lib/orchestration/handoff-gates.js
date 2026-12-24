@@ -1,11 +1,13 @@
 /**
- * handoff-gates.js — the handoff's view of close's own gate list, so argv,
- * env and evidence keys never drift from close.
+ * handoff-gates.js — the gate list as the handoff's steps: what preflight
+ * spawns, what scores the coverage artifact, how a coverage deferral changes
+ * both, and each gate's outcome for the terminal envelope.
  */
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveTestGateArgv } from '../close-validation/commands.js';
 import {
   BASELINES_GATE_NAMES,
   buildDefaultGates,
@@ -17,16 +19,21 @@ import { getPostSeatChecks } from '../config/handoff.js';
 import { COVERAGE_OVER_BUDGET_EXIT_CODE } from '../coverage-capture.js';
 import {
   COVERAGE_DEFERRED_REASONS,
-  deferCoverage,
   deferralEnvelope,
+  SUITE_GATE_NAMES,
 } from '../coverage-deferral.js';
 import { quoteFailureRows } from '../failure-rows.js';
 import {
   assertCleanTree,
-  hashCommandConfig,
+  digestFor,
   recordPass,
-  treeFingerprint,
 } from '../validation-evidence.js';
+import {
+  commandOf,
+  recordResult,
+  resultOf,
+  settingsCommandOf,
+} from './story-handoff/results.js';
 
 const EVIDENCE_GATE = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -35,23 +42,17 @@ const EVIDENCE_GATE = path.resolve(
   'evidence-gate.js',
 );
 
-function closeGates(ctx) {
+function gateList(ctx) {
   return buildDefaultGates({
     config: ctx.config,
     baseBranch: ctx.baseBranch,
     baselineRef: ctx.baselineRef,
     cwd: ctx.cwd,
-    evidenceCwd: ctx.evidenceCwd,
-    storyId: ctx.storyId,
     packageScripts: ctx.scripts,
     presentBaselines: ctx.presentBaselines,
     getChangedFilesImpl: ctx.getChangedFilesFn,
-    gitSpawnImpl: ctx.git,
   });
 }
-
-/** Gates whose credit outlives a baselines-only commit the handoff makes. */
-const CARRYABLE_GATES = new Set(['typecheck', 'lint', 'format']);
 
 /**
  * With `postSeatChecks` declared, `lint` runs bare: its credit is held until
@@ -85,7 +86,7 @@ function preflightArgv(ctx, gate, run) {
   };
 }
 
-/** A lint whose argv close never narrows to the changed files. */
+/** A lint whose argv is never narrowed to the changed files. */
 function isWholeTreeLint(gate, run) {
   return (
     gate.name === 'lint' &&
@@ -96,9 +97,9 @@ function isWholeTreeLint(gate, run) {
   );
 }
 
-/** Close's artifact-free baseline compare, as a preflight check. */
+/** The artifact-free baseline compare, as a preflight check. */
 export function baselineComparePreflight(ctx) {
-  return closeGates(ctx)
+  return gateList(ctx)
     .filter((g) => g.name === BASELINES_GATE_NAMES.independent && !g.skip)
     .map((gate) => ({
       key: gate.name,
@@ -106,33 +107,19 @@ export function baselineComparePreflight(ctx) {
       cmd: gate.cmd,
       args: gate.args,
       env: gate.env,
-      closeGate: gate,
+      hint: gate.hint,
+      command: settingsCommandOf(ctx, gate),
     }));
 }
 
 /**
- * Deposit the compare as close's gate at HEAD, once it passed.
- * `kinds` names the rows it read, so a commit that moves one voids it.
- *
- * @param {Array<{ closeGate?: object }>} checks the preflight's checks.
- */
-export function recordCompareCredit(ctx, checks) {
-  const gate = checks.find((c) => c.closeGate)?.closeGate;
-  if (!gate) return;
-  const { name, cmd, args } = gate;
-  ctx.state.preflightCredits[name] = carryCredit(ctx, name, {
-    configHash: hashCommandConfig({ cmd, args, cwd: ctx.cwd }),
-    kinds: gateKinds(gate).split(','),
-  });
-}
-
-/**
- * Close's preflight entries wrapped in `evidence-gate.js` with the argv close
- * executes; a disabled or scoped-out gate deposits nothing.
+ * Typecheck, lint and format wrapped in `evidence-gate.js`, so a project's
+ * push hook can replay each pass; a disabled or scoped-out gate deposits
+ * nothing.
  */
 export function creditedPreflight(ctx) {
   const checks = [];
-  for (const gate of closeGates(ctx).filter((g) =>
+  for (const gate of gateList(ctx).filter((g) =>
     ['typecheck', 'lint', 'format'].includes(g.name),
   )) {
     const run = ctx.scopeGate({
@@ -145,6 +132,9 @@ export function creditedPreflight(ctx) {
       key: gate.name,
       ...preflightArgv(ctx, gate, run),
       deposit: { cmd: run.cmd, args: run.args },
+      // The gate's own argv: which files `format` is handed follows from the
+      // content its result is stored under.
+      command: commandOf(ctx, gate),
       tolerateNoFilesProcessed: run.tolerateNoFilesProcessed,
       wholeTree: isWholeTreeLint(gate, run),
       ...(gate.name === 'format' ? { hint: gate.hint } : {}),
@@ -153,80 +143,57 @@ export function creditedPreflight(ctx) {
   return checks;
 }
 
-/**
- * Record a passed carryable check's credit, hashed as close hashes it.
- */
-export function recordPreflightCredit(ctx, check) {
-  if (!CARRYABLE_GATES.has(check.key)) return;
-  ctx.state.preflightCredits[check.key] = creditOf(ctx, check);
-}
-
-const creditOf = (ctx, check) => ({
-  head: ctx.head,
-  configHash: hashCommandConfig({ ...check.deposit, cwd: ctx.cwd }),
-});
-
-/** Re-key one credit onto the seated HEAD; best-effort, like close's rerun. */
-export function carryCredit(ctx, gateName, credit) {
+/** Record a held lint for the push hooks, once every post-seat check passed. */
+export function releaseHeldLint(ctx) {
+  const held = ctx.state.results.lint;
+  const digest = digestFor('lint', ctx.digests);
+  if (ctx.reportAll || !held?.held || held.digest !== digest) return;
+  delete held.held;
   try {
     assertCleanTree(ctx.cwd, ctx.git);
     recordPass(
       {
         storyId: ctx.storyId,
-        gateName,
-        sha: ctx.head,
-        configHash: credit.configHash,
-        inputFingerprint: treeFingerprint(ctx.cwd, ctx.git),
+        gateName: 'lint',
+        digest,
+        configHash: held.command,
       },
       { cwd: ctx.evidenceCwd, standalone: true },
     );
-    return { ...credit, head: ctx.head };
   } catch (err) {
-    ctx.progress(
-      'seat',
-      `⚠️ ${gateName} credit not carried: ${err?.message ?? err}`,
-    );
-    return credit;
+    ctx.progress('seat', `⚠️ lint pass not recorded: ${err?.message ?? err}`);
   }
 }
 
-/**
- * `format`'s argv names the changed files, so a commit of baseline files gives
- * close a new one to look up. A preflight that was clean with no format credit
- * found no file to format, which is a pass too.
- */
-function carryFormat(ctx, priorHead) {
-  const { preflightCredits: credits = {}, preflightHead } = ctx.state;
-  if ((credits.format?.head ?? preflightHead) !== priorHead) return;
-  try {
-    const check = creditedPreflight(ctx).find((c) => c.key === 'format');
-    if (!check) return;
-    const credit = { ...creditOf(ctx, check), head: priorHead };
-    credits.format = carryCredit(ctx, 'format', credit);
-  } catch (err) {
-    ctx.progress('seat', `⚠️ format credit not carried: ${err?.message ?? err}`);
-  }
+/** What the credited run spends: the capture, or the `test` command itself. */
+const creditCommand = (ctx) =>
+  ctx.depositor === 'coverage-capture'
+    ? settingsCommandOf(ctx, { cmd: ctx.depositor })
+    : commandOf(ctx, resolveTestGateArgv(ctx.config));
+
+/** The credited run's result over this content: a credit or a deferral. */
+const suiteResult = (ctx) => resultOf(ctx, ctx.depositor, creditCommand(ctx));
+
+export function isCredited(ctx) {
+  const result = suiteResult(ctx);
+  return Boolean(result) && !result.deferred;
 }
 
-/** @param {string[]} movedKinds baseline kinds the commit since rewrote. */
-export function carryPreflightCredits(ctx, priorHead, movedKinds) {
-  carryFormat(ctx, priorHead);
-  const credits = ctx.state.preflightCredits ?? {};
-  const readMoved = ({ kinds = [] }) =>
-    kinds.some((kind) => movedKinds.includes(kind));
-  for (const [gateName, credit] of Object.entries(credits)) {
-    if (gateName === 'format') continue;
-    if (credit?.head === priorHead && !readMoved(credit)) {
-      credits[gateName] = carryCredit(ctx, gateName, credit);
-    }
-  }
+/** A new suite result leaves the artifact to be scored again. */
+function recordSuite(ctx, data) {
+  recordResult(ctx, ctx.depositor, creditCommand(ctx), data);
+  delete ctx.state.results['post-capture'];
 }
 
-/**
- * @param {{ head: string, state: { coverageDeferredHead?: string } }} ctx
- */
+/** @param {{ lockWait: object|null, suiteTimings: object|null, spawns: object[] }} timings */
+export const recordCredit = (ctx, timings) => recordSuite(ctx, timings);
+
+/** @param {string} reason one of `COVERAGE_DEFERRED_REASONS`. */
+export const deferCoverage = (ctx, reason) =>
+  recordSuite(ctx, { deferred: reason });
+
 export function isCoverageDeferred(ctx) {
-  return Boolean(ctx.head) && ctx.state.coverageDeferredHead === ctx.head;
+  return Boolean(suiteResult(ctx)?.deferred);
 }
 
 export function isOverBudgetExit(status) {
@@ -240,7 +207,7 @@ export function isOverBudgetExit(status) {
 export function settleOverBudget(ctx, name, extra) {
   const exit = `exit ${COVERAGE_OVER_BUDGET_EXIT_CODE}`;
   if (overBudgetPolicy(ctx.config) === 'defer-to-ci') {
-    deferCoverage(ctx.state, ctx.head, COVERAGE_DEFERRED_REASONS.overBudget);
+    deferCoverage(ctx, COVERAGE_DEFERRED_REASONS.overBudget);
     return {
       name,
       outcome: 'deferred',
@@ -260,33 +227,27 @@ export function settleOverBudget(ctx, name, extra) {
 }
 
 export function coverageEnvelope(ctx) {
-  if (!isCoverageDeferred(ctx)) return {};
-  return { coverage: deferralEnvelope(ctx.state.coverageDeferredReason) };
+  const reason = suiteResult(ctx)?.deferred;
+  return reason ? { coverage: deferralEnvelope(reason) } : {};
 }
 
 /**
- * A real credit ends a deferral; the seat it skipped CRAP on is re-opened,
- * so the captured HEAD still seats its CRAP rows.
+ * Each gate's outcome in a `ready` run, by name, for the terminal envelope. A
+ * suite left to CI is `deferred`; a disabled gate, and one that reads the
+ * coverage artifact where none was scored, is `skipped`.
  *
- * @param {{ coverageDeferredHead?: string, seatHead?: string }} state
+ * @returns {Record<string, 'passed'|'skipped'|'deferred'>}
  */
-export function clearCoverageDeferral(state) {
-  if (state.coverageDeferredHead === undefined) return;
-  delete state.coverageDeferredHead;
-  delete state.coverageDeferredReason;
-  delete state.seatHead;
-}
-
-/** A seat commit keeps a deferral its parent HEAD held. */
-export function carryCoverageDeferral(state, priorHead, head) {
-  if (state.coverageDeferredHead === priorHead) {
-    state.coverageDeferredHead = head;
-  }
-}
-
-/** Post-capture re-scores until the run is credited or deferred at HEAD. */
-export function postCaptureSettled(ctx) {
-  return ctx.state.creditHead === ctx.head || isCoverageDeferred(ctx);
+export function gateOutcomes(ctx) {
+  const deferred = isCoverageDeferred(ctx);
+  const scored = new Set(postCaptureGates(ctx).map((g) => g.name));
+  const outcome = (gate) => {
+    if (gate.skip) return 'skipped';
+    if (deferred && SUITE_GATE_NAMES.has(gate.name)) return 'deferred';
+    const unscored = gate.readsCoverageArtifact && !scored.has(gate.name);
+    return unscored ? 'skipped' : 'passed';
+  };
+  return Object.fromEntries(gateList(ctx).map((g) => [g.name, outcome(g)]));
 }
 
 /** Seat kinds that read the coverage artifact, which a deferral never writes. */
@@ -298,17 +259,17 @@ export function seatableKinds(ctx, kinds) {
 }
 
 /**
- * The coverage-reading half of close's list: `quality-preview-crap` (capture
+ * The coverage-reading half of the list: `quality-preview-crap` (capture
  * depositor only) and the baselines entries that read the artifact, none
  * after a deferral. The artifact-free compare runs at preflight.
  */
-function postCaptureGates(ctx) {
+export function postCaptureGates(ctx) {
   const names = new Set(Object.values(BASELINES_GATE_NAMES));
   if (ctx.depositor === 'coverage-capture') {
     names.add(QUALITY_PREVIEW_CRAP_GATE);
   }
   const keep = postCaptureFilter(names, isCoverageDeferred(ctx));
-  return closeGates(ctx).filter(keep);
+  return gateList(ctx).filter(keep);
 }
 
 function postCaptureFilter(names, deferred) {
@@ -328,15 +289,16 @@ function describeGate(gate) {
 }
 
 function failure(gate, res) {
+  const hint = gate.hint ? `. ${gate.hint}` : '';
   return {
     gate: gate.name,
-    finding: `${describeGate(gate)} finding (exit ${res.status})${quoteFailureRows(res.output)} — fix and commit, then re-run`,
+    finding: `${describeGate(gate)} finding (exit ${res.status})${quoteFailureRows(res.output)} — fix and commit, then re-run${hint}`,
     evidencePath: res.evidencePath,
   };
 }
 
-export async function scorePostCapture(ctx, run) {
-  const gates = postCaptureGates(ctx);
+/** @param {import('../close-validation/gates.js').Gate[]} gates */
+export async function scorePostCapture(ctx, gates, run) {
   const failures = [];
   for (const gate of gates) {
     const env = gate.env ? { ...ctx.env, ...gate.env } : undefined;
@@ -348,5 +310,5 @@ export async function scorePostCapture(ctx, run) {
     );
     if (res.status !== 0) failures.push(failure(gate, res));
   }
-  return { gates, failures };
+  return failures;
 }

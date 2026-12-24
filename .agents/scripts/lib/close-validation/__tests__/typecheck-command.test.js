@@ -1,5 +1,5 @@
 /**
- * An explicit `project.commands.typecheck: null` disables the close
+ * An explicit `project.commands.typecheck: null` disables the
  * `typecheck` gate as a reported skip; absent or malformed config keeps
  * the `npm run typecheck` fallback. Tier: unit, every seam injected.
  */
@@ -8,9 +8,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { resolveGateCommand } from '../commands.js';
+import { applyChangedFileScope, resolveGateCommand } from '../commands.js';
 import { buildDefaultGates } from '../gates.js';
-import { runCloseValidation } from '../runner.js';
 
 const WORKTREE = path.resolve('/repo/.worktrees/story-5637');
 const NO_CRAP = { quality: { gates: { crap: { enabled: false } } } };
@@ -105,33 +104,15 @@ describe('buildDefaultGates — lint and format honour an explicit null (Story #
   });
 });
 
-describe('runCloseValidation — disabled typecheck', () => {
-  it('spawns nothing for the gate and reports it skipped', async () => {
-    const gate = typecheckGate(configWith({ typecheck: null }));
-    const spawned = [];
+describe('applyChangedFileScope — disabled typecheck', () => {
+  it('leaves nothing to spawn and says why', () => {
     const logs = [];
-    const result = await runCloseValidation({
-      cwd: WORKTREE,
-      gates: [gate],
-      runner: (_cmd, _args, opts) => {
-        spawned.push(opts.gateName);
-        return { status: 1 };
-      },
+    const run = applyChangedFileScope({
+      gate: typecheckGate(configWith({ typecheck: null })),
+      spawnCwd: WORKTREE,
       log: (line) => logs.push(line),
-      useEvidence: false,
-      getHeadSha: () => null,
-      getTreeFingerprint: () => null,
     });
-    assert.deepEqual(spawned, []);
-    assert.equal(result.ok, true);
-    assert.deepEqual(
-      result.skipped.map((s) => [s.gate.name, s.reason]),
-      [['typecheck', 'typecheck-disabled']],
-    );
-    assert.ok(
-      logs.some((line) =>
-        line.includes('⏭ typecheck skipped (typecheck-disabled)'),
-      ),
-    );
+    assert.equal(run.skip, true);
+    assert.deepEqual(logs, ['⏭ typecheck skipped (typecheck-disabled)']);
   });
 });

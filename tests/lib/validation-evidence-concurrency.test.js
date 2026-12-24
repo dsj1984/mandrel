@@ -26,7 +26,7 @@ const GATES = [
   'test',
   'coverage-capture',
   'check-baselines',
-  // Written by an earlier version; a Story in flight keeps its credit.
+  // No gate emits it; a project hook may still replay one.
   'quality-preview-mi',
   'quality-preview-crap',
 ];
@@ -39,7 +39,7 @@ try {
     {
       storyId: ${STORY},
       gateName,
-      sha: 'abcdef0',
+      digest: 'sha256:' + 'b'.repeat(64),
       configHash: 'sha256:' + 'a'.repeat(64),
     },
     { cwd, standalone: true },

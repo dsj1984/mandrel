@@ -10,7 +10,6 @@ import {
   anyChangedUnderTargets,
   COVERAGE_HOST_RESOURCES_EXIT_CODE,
   COVERAGE_OVER_BUDGET_EXIT_CODE,
-  COVERAGE_TIMEOUT_EXIT_CODE,
   captureStampPath,
   computeContentDigest,
   computeTreeDigest,
@@ -27,9 +26,10 @@ import {
   writeCaptureStamp,
 } from '../../.agents/scripts/lib/coverage-capture.js';
 import {
+  fullSuiteLockPolicy,
   LOCK_WAIT_EXPIRED_EXIT_CODE,
-  resolveFullSuiteLockBudget,
 } from '../../.agents/scripts/lib/full-suite-lock.js';
+import { TIMEOUT_EXIT_CODE } from '../../.agents/scripts/lib/process-group.js';
 import { FULL_SUITE_STALE_MS } from '../../.agents/scripts/lib/suite-admission.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 import {
@@ -884,7 +884,7 @@ describe('runCapture', () => {
       spawnImpl: fakeSpawn([], { hang: true }),
       log: (m) => logs.push(m),
     });
-    assert.equal(code, COVERAGE_TIMEOUT_EXIT_CODE);
+    assert.equal(code, TIMEOUT_EXIT_CODE);
     assert.equal(code, 124);
     assert.ok(
       logs.some((m) => /exceeded 20ms/.test(m)),
@@ -902,7 +902,7 @@ describe('runCapture', () => {
   // same `coverage.timeoutMs`, so a waiter always outlasts a live holder.
   it('waits at least as long as the capture it queues behind can run', () => {
     const killBoundMs = getQuality({}).coverage.timeoutMs;
-    const { waitMs, staleMs } = resolveFullSuiteLockBudget(killBoundMs);
+    const { waitMs, staleMs } = fullSuiteLockPolicy({}, {});
     assert.equal(waitMs, Math.max(300_000, killBoundMs));
     assert.ok(waitMs >= killBoundMs);
     // staleness is fixed, never derived from the wait budget.
@@ -972,8 +972,8 @@ describe('reportCaptureFailure (Story #5377)', () => {
   it('Story #5471: reports a timeout as a timeout, never as failing tests', () => {
     const { lines, logger } = recorder();
     assert.equal(
-      reportCaptureFailure(COVERAGE_TIMEOUT_EXIT_CODE, logger),
-      COVERAGE_TIMEOUT_EXIT_CODE,
+      reportCaptureFailure(TIMEOUT_EXIT_CODE, logger),
+      TIMEOUT_EXIT_CODE,
     );
     assert.equal(lines.error.length, 1);
     assert.match(lines.error[0], /timed out/);

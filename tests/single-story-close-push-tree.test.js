@@ -18,10 +18,10 @@ import nodeFs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import './helpers/local-session-env.js';
 import { makeFakeGh } from './helpers/fake-gh.js';
+import { fakeHandoff } from './helpers/fake-handoff.js';
 
 const REPO_ROOT = path
   .resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -32,12 +32,6 @@ const SUT_URL = pathToFileURL(
 ).href;
 const GIT_UTILS_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/git-utils.js'),
-).href;
-const CLOSE_VALIDATION_GATES_URL = pathToFileURL(
-  path.resolve(REPO_ROOT, '.agents/scripts/lib/close-validation/gates.js'),
-).href;
-const CLOSE_VALIDATION_RUNNER_URL = pathToFileURL(
-  path.resolve(REPO_ROOT, '.agents/scripts/lib/close-validation/runner.js'),
 ).href;
 const WORKTREE_MANAGER_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/worktree-manager.js'),
@@ -93,20 +87,6 @@ function gitUtilsMock(calls, worktrees) {
 /** `worktrees` are the Story checkouts git reports, wherever they live. */
 function mockCollaborators(t, calls, worktrees = []) {
   t.mock.module(GIT_UTILS_URL, gitUtilsMock(calls, worktrees));
-  t.mock.module(CLOSE_VALIDATION_GATES_URL, {
-    namedExports: {
-      // `single-story-close/runner.js` statically imports the
-      // split baselines gate names alongside the builder, so a mock that
-      // omits them fails to link the module under test.
-      BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
-      buildDefaultGates: () => [],
-    },
-  });
-  t.mock.module(CLOSE_VALIDATION_RUNNER_URL, {
-    namedExports: {
-      runCloseValidation: async () => ({ ok: true, failed: [] }),
-    },
-  });
   t.mock.module(WORKTREE_MANAGER_URL, {
     namedExports: {
       WorktreeManager: class {
@@ -172,6 +152,7 @@ function closeArgs({ cwd, config, ...extra }) {
     skipSync: true,
     waitForMerge: false,
     injectedNotify: () => Promise.resolve(),
+    injectedRunHandoff: fakeHandoff(),
     injectedGh: makeFakeGh((args) =>
       args[1] === 'create' ? 'https://github.com/o/r/pull/7' : undefined,
     ),

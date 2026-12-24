@@ -15,6 +15,7 @@ import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 import { makeGitRepo, runGit } from '../../fixtures/git-fixture.js';
 
 const HEAD = 'a'.repeat(40);
+const DIGESTS = { tree: 'tree-1', code: 'code-1' };
 const PASS = 'node -e "process.exit(0)"';
 const FAIL = 'node -e "console.log(1); process.exit(3)"';
 const OTHER = 'node missing-script.js';
@@ -26,7 +27,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** Real shell children over a git double whose log is `log`. */
-function context({ verify, log = '', state = {} }) {
+function context({ verify, log = '', results = {} }) {
   const spawned = [];
   return {
     spawned,
@@ -35,7 +36,8 @@ function context({ verify, log = '', state = {} }) {
     baseBranch: 'main',
     head: HEAD,
     env: { ...process.env, MY_API_KEY: 'planted' },
-    state,
+    state: { results },
+    digests: DIGESTS,
     stream: {},
     verifyWaivers: [],
     stepName: 'verify',
@@ -51,7 +53,7 @@ function context({ verify, log = '', state = {} }) {
 }
 
 describe('stepVerify', () => {
-  it('runs scoped entries only, in the worktree, and credits the pass at HEAD', async () => {
+  it('runs scoped entries only, in the worktree, and keeps the pass for the content', async () => {
     const ctx = context({
       verify: [`${PASS} (unit)`, 'npm test', 'manual: look at it'],
     });
@@ -83,7 +85,7 @@ describe('stepVerify', () => {
     assert.match(stop.detail, /selects no test file at gone\.test\.js/);
     assert.match(stop.detail, /Verify-waiver:/);
     assert.equal(stop.evidencePath, path.join(dir, 'verify-1.log'));
-    assert.equal(ctx.state.verifyHead, undefined);
+    assert.equal(ctx.state.results.verify, undefined);
   });
 
   it('a waiver lets the entry it names through and is listed', async () => {
@@ -99,15 +101,18 @@ describe('stepVerify', () => {
     ]);
   });
 
-  it('a credit does not cover an entry added since, or another HEAD', async () => {
-    const state = { verifyHead: HEAD, verifyCommands: [PASS] };
-    const added = context({ verify: [PASS, 'node -p 1'], state: { ...state } });
+  it('a pass does not cover an entry added since, or changed content', async () => {
+    const passed = async () => {
+      const ctx = context({ verify: [PASS] });
+      await stepVerify(ctx);
+      return ctx;
+    };
+    const added = await passed();
+    added.contract.verify = [PASS, 'node -p 1'];
     assert.equal((await stepVerify(added)).outcome, 'ran');
-    const moved = context({
-      verify: [PASS],
-      state: { ...state, verifyHead: 'b'.repeat(40) },
-    });
-    assert.equal((await stepVerify(moved)).outcome, 'ran');
+    const changed = await passed();
+    changed.digests = { tree: 'tree-2', code: 'code-1' };
+    assert.equal((await stepVerify(changed)).outcome, 'ran');
   });
 
   it('a Story with no scoped entry has no verify step', async () => {

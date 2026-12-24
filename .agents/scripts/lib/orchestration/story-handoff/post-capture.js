@@ -1,35 +1,43 @@
-/** The post-capture stage: close's artifact-reading gates and the post-seat checks. */
+/** The post-capture stage: the artifact-reading gates and the post-seat checks. */
 
 import { getPostSeatChecks } from '../../config/handoff.js';
 import { getQuality } from '../../config/quality.js';
 import {
   isCoverageDeferred,
-  postCaptureSettled,
+  postCaptureGates,
+  releaseHeldLint,
   scorePostCapture,
 } from '../handoff-gates.js';
-import { releaseHeldLint } from './preflight.js';
+import { recordResult, resultOf, settingsCommandOf } from './results.js';
 import { creditSkip, fixRequired, ran, runLogged, skipped } from './shared.js';
 
-/**
- * Pure scoring after depositor and seat: no lock, no suite, no evidence, so
- * close re-scores them and stays authoritative.
- */
+const NAME = 'post-capture';
+
+/** What this stage runs: every gate's argv and every post-seat check's. */
+function stageCommand(ctx, gates) {
+  const argvOf = ({ cmd, args }) => [cmd, ...args];
+  const runs = [...gates, ...getPostSeatChecks(ctx.config)].map(argvOf);
+  return settingsCommandOf(ctx, { cmd: NAME, args: [JSON.stringify(runs)] });
+}
+
+/** Pure scoring after depositor and seat: no lock, no suite, no evidence. */
 export async function stepPostCapture(ctx) {
-  const name = 'post-capture';
-  const { postCaptureHead } = ctx.state;
-  if (postCaptureHead === ctx.head && postCaptureSettled(ctx)) {
-    return creditSkip(name, `already clean at ${ctx.head.slice(0, 12)}`);
+  const gates = postCaptureGates(ctx);
+  const command = stageCommand(ctx, gates);
+  if (resultOf(ctx, NAME, command)) {
+    releaseHeldLint(ctx);
+    return creditSkip(NAME, 'already clean for this content');
   }
   if (ctx.reportAll && !hasFreshArtifact(ctx)) {
-    return skipped(name, 'no fresh coverage artifact to score');
+    return skipped(NAME, 'no fresh coverage artifact to score');
   }
   const run = (...a) => runLogged(ctx, ...a);
-  const { gates, failures } = await scorePostCapture(ctx, run);
+  const failures = await scorePostCapture(ctx, gates, run);
   const post = await runPostSeatChecks(ctx, run);
   const findings = [...failures, ...post.failures];
-  if (findings.length > 0) return postCaptureFixRequired(name, findings);
-  ctx.state.postCaptureHead = ctx.head;
-  return settledPostCapture(name, gates, post);
+  if (findings.length > 0) return postCaptureFixRequired(NAME, findings);
+  recordResult(ctx, NAME, command);
+  return settledPostCapture(NAME, gates, post);
 }
 
 function hasFreshArtifact(ctx) {
@@ -55,7 +63,7 @@ async function runPostSeatChecks(ctx, run) {
   if (checks.length === 0) return { checks, failures: [] };
   const skipReason = postSeatSkipReason(ctx);
   if (skipReason) {
-    if (!ctx.reportAll) releaseHeldLint(ctx);
+    releaseHeldLint(ctx);
     return { checks, skipped: skipReason, failures: [] };
   }
   const failures = [];

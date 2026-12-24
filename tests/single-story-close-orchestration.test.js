@@ -10,7 +10,7 @@ import {
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
+import { BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { readDeferralMarker } from '../.agents/scripts/lib/coverage-deferral.js';
 import {
   createGh,
@@ -18,9 +18,15 @@ import {
   setGraphqlAvailability,
 } from '../.agents/scripts/lib/gh-exec.js';
 import { forEachLine } from '../.agents/scripts/lib/observability/signals-writer.js';
+import { failedTerminalFor } from '../.agents/scripts/lib/orchestration/single-story-close/failed-terminal.js';
 import { ensurePullRequestWith } from '../.agents/scripts/lib/orchestration/single-story-close/phases/pull-request.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import { makeFakeGh as makeSharedFakeGh } from './helpers/fake-gh.js';
+import {
+  fakeHandoff,
+  readyEnvelope,
+  stoppedEnvelope,
+} from './helpers/fake-handoff.js';
 import './helpers/local-session-env.js';
 
 const makeFakeGh = (handler) => makeSharedFakeGh(handler, { view: true });
@@ -35,34 +41,7 @@ const SUT_URL = pathToFileURL(
 const GIT_UTILS_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/git-utils.js'),
 ).href;
-const CLOSE_VALIDATION_GATES_URL = pathToFileURL(
-  path.resolve(REPO_ROOT, '.agents/scripts/lib/close-validation/gates.js'),
-).href;
-const CLOSE_VALIDATION_RUNNER_URL = pathToFileURL(
-  path.resolve(REPO_ROOT, '.agents/scripts/lib/close-validation/runner.js'),
-).href;
 
-/**
- * Apply a close-validation mock across the split modules:
- * `buildDefaultGates` lives in `close-validation/gates.js` and
- * `runCloseValidation` in `close-validation/runner.js`, so a single
- * `{ namedExports }` bag is fanned out to both URLs.
- */
-function mockCloseValidation(t, { namedExports }) {
-  const { buildDefaultGates, runCloseValidation } = namedExports;
-  t.mock.module(CLOSE_VALIDATION_GATES_URL, {
-    namedExports: {
-      // `single-story-close/runner.js` statically imports the
-      // split baselines gate names alongside the builder, so a mock that
-      // omits them fails to link the module under test.
-      BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
-      buildDefaultGates,
-    },
-  });
-  t.mock.module(CLOSE_VALIDATION_RUNNER_URL, {
-    namedExports: { runCloseValidation },
-  });
-}
 const WORKTREE_MANAGER_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/worktree-manager.js'),
 ).href;
@@ -213,17 +192,6 @@ function defaultGitUtilsMock({ pushImpl, worktrees = [] } = {}) {
           stderr: '',
         }),
       }),
-    },
-  };
-}
-
-function defaultCloseValidationMock({
-  validation = { ok: true, failed: [] },
-} = {}) {
-  return {
-    namedExports: {
-      buildDefaultGates: () => [],
-      runCloseValidation: async () => validation,
     },
   };
 }
@@ -691,7 +659,6 @@ describe('runSingleStoryClose orchestration', () => {
         },
       },
     });
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=happy`);
@@ -791,7 +758,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=progress`);
 
@@ -836,7 +802,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const { runSingleStoryClose } = await import(
       `${SUT_URL}?t=progress-unwritable`
@@ -863,7 +828,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error('gh must not be invoked when noop');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=noop`);
@@ -899,7 +863,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error('gh must not be invoked when noop');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=noop-completed`);
@@ -940,7 +903,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error(`unexpected gh call: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=${tag}`);
@@ -1065,7 +1027,6 @@ describe('runSingleStoryClose orchestration', () => {
         throw new Error('gh must not be invoked when noop');
       });
       t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-      mockCloseValidation(t, defaultCloseValidationMock());
       t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
       const { runSingleStoryClose } = await import(
@@ -1113,7 +1074,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error(`gh merge must not run with --no-auto-merge`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=no-auto-merge`);
@@ -1157,7 +1117,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error(`gh ${args[1]} must not run with --no-wait-merge`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(
@@ -1197,7 +1156,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error('gh merge must not run under autoMerge=strict');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=strict-policy`);
@@ -1236,7 +1194,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error('merge must not run when PR number is unparseable');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=unparseable`);
@@ -1274,7 +1231,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error('unreachable');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=auto-fail`);
@@ -1322,7 +1278,6 @@ describe('runSingleStoryClose orchestration', () => {
         worktrees: [{ path: wtPath, branch: 'story-4681' }],
       }),
     );
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, {
       namedExports: {
         WorktreeManager: class {
@@ -1398,7 +1353,6 @@ describe('runSingleStoryClose orchestration', () => {
         },
       },
     });
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, {
       namedExports: {
         WorktreeManager: class {
@@ -1458,23 +1412,8 @@ describe('runSingleStoryClose orchestration', () => {
     );
   });
 
-  it('runs the validation gate when skipValidation is false (happy path)', async (t) => {
-    const validationCalls = [];
-    // single-story-close.js builds gates directly via `buildDefaultGates`
-    // from the canonical resolved config, so mocking the close-validation modules
-    // intercepts the gate factory on that path.
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: ({ config, baseBranch }) => {
-          validationCalls.push({ config, baseBranch, phase: 'build' });
-          return [{ name: 'fake-gate' }];
-        },
-        runCloseValidation: async (opts) => {
-          validationCalls.push({ phase: 'run', opts });
-          return { ok: true, failed: [] };
-        },
-      },
-    });
+  it('runs the handoff in process for a branch none has checked, then opens the PR', async (t) => {
+    const runHandoff = fakeHandoff();
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     const gh = makeFakeGh((args) => {
       if (args[1] === 'list') return [];
@@ -1487,44 +1426,36 @@ describe('runSingleStoryClose orchestration', () => {
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=validate-ok`);
-    const { result } = await runSingleStoryClose({
+    const config = fakeConfig();
+    const { result, terminal } = await runSingleStoryClose({
       storyId: 8,
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
       waitForMerge: false,
       injectedProvider: makeFakeProvider({
-        initialStory: {
-          id: 8,
-          state: 'open',
-          title: 'Validated',
-          labels: [],
-        },
+        initialStory: { id: 8, state: 'open', title: 'Validated', labels: [] },
       }),
-      injectedConfig: fakeConfig(),
+      injectedConfig: config,
+      injectedRunHandoff: runHandoff,
       injectedRunCodeReview: noopReview(),
       injectedGh: gh,
     });
 
     assert.equal(result.pushed, true);
-    const buildCall = validationCalls.find((c) => c.phase === 'build');
-    assert.ok(buildCall, 'buildDefaultGates must be invoked');
-    assert.equal(buildCall.baseBranch, 'main');
-    const runCall = validationCalls.find((c) => c.phase === 'run');
-    assert.ok(runCall, 'runCloseValidation must be invoked');
-    // The standalone phase routes evidence through the
-    // storyId-anchored keyspace via `standalone: true` instead of feeding a
-    // null `epicId` into the Epic-keyed path.
-    assert.equal(runCall.opts.standalone, true);
-    assert.ok(
-      runCall.opts.epicId == null,
-      'standalone phase must not feed a positive epicId into runCloseValidation',
-    );
-    assert.equal(runCall.opts.storyId, 8);
+    assert.equal(terminal.gates.validation, 'passed');
+    assert.deepEqual(runHandoff.calls, [
+      {
+        storyId: 8,
+        cwd: '/repo',
+        config,
+        baseSync: { baselineRef: undefined },
+        reviewOverridden: false,
+      },
+    ]);
   });
 
   it('Story #5967 — skips the push when origin already holds the tip, then opens the PR', async (t) => {
-    mockCloseValidation(t, defaultCloseValidationMock());
     const tip = 'c'.repeat(40);
     const gitCalls = [];
     t.mock.module(GIT_UTILS_URL, {
@@ -1568,6 +1499,7 @@ describe('runSingleStoryClose orchestration', () => {
         initialStory: { id: 9, state: 'open', title: 'At tip', labels: [] },
       }),
       injectedConfig: fakeConfig(),
+      injectedRunHandoff: fakeHandoff(),
       injectedRunCodeReview: noopReview(),
       injectedGh: gh,
     });
@@ -1584,155 +1516,46 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(terminal.sessionTitle.title, '◕ #9: At tip');
   });
 
-  it('throws when a validation gate fails', async (t) => {
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [],
-        runCloseValidation: async () => ({
-          ok: false,
-          failed: [
-            {
-              gate: { name: 'lint', hint: 'Run `npm run lint`.' },
-              status: 1,
-              cwd: '/repo',
-            },
-          ],
-        }),
-      },
-    });
+  it('a handoff that needs a fix ends the close naming every finding and the handoff command', async (t) => {
+    // The runner keeps THROWING (a stop must not look like a return value), so
+    // the `failed` envelope is built from what the error carries: the phase,
+    // the findings and the command that checks the branch again.
+    const detail =
+      'lint finding: src/a.js:1:1 — fix and commit, then re-run\nformat finding: src/b.js — fix and commit, then re-run';
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    const gh = makeFakeGh(() => {
-      throw new Error('gh must not run when validation fails');
-    });
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=validate-fail`);
-    await assert.rejects(
-      runSingleStoryClose({
-        storyId: 11,
-        cwd: '/repo',
-        skipValidation: false,
-        skipSync: true,
-        waitForMerge: false,
-        injectedProvider: makeFakeProvider({
-          initialStory: {
-            id: 11,
-            state: 'open',
-            title: 'lint fail',
-            labels: [],
-          },
-        }),
-        injectedConfig: fakeConfig(),
-        injectedRunCodeReview: noopReview(),
-        injectedGh: gh,
-      }),
-      /Gate failed: lint/,
-    );
-  });
-
-  it('tags a crashing phase on the error so the CLI can name it in a failed terminal', async (t) => {
-    // The runner keeps THROWING (a red gate must not look like a
-    // return value), so the only way the `failed` envelope can name the phase
-    // that died is for the error to carry it. Without this tag, a failing
-    // close-validation gate — the most common non-happy ending — emits no
-    // envelope at all while the workflow docs promise the agent one.
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [],
-        runCloseValidation: async () => ({
-          ok: false,
-          failed: [
-            {
-              gate: { name: 'lint', hint: 'Run `npm run lint`.' },
-              status: 1,
-              cwd: '/repo',
-            },
-          ],
-        }),
-      },
-    });
-    t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
-
-    const { runSingleStoryClose } = await import(`${SUT_URL}?t=phase-tag`);
     const err = await runSingleStoryClose({
-      storyId: 12,
+      storyId: 11,
       cwd: '/repo',
       skipValidation: false,
       skipSync: true,
       waitForMerge: false,
       injectedProvider: makeFakeProvider({
-        initialStory: { id: 12, state: 'open', title: 'x', labels: [] },
+        initialStory: { id: 11, state: 'open', title: 'lint fail', labels: [] },
       }),
       injectedConfig: fakeConfig(),
+      injectedRunHandoff: fakeHandoff(
+        stoppedEnvelope({ name: 'preflight', detail }),
+      ),
       injectedRunCodeReview: noopReview(),
       injectedGh: makeFakeGh(() => {
-        throw new Error('gh must not run when validation fails');
+        throw new Error('gh must not run when the handoff stopped');
       }),
     }).catch((e) => e);
 
     assert.ok(err instanceof Error, 'the library contract still throws');
     assert.equal(err.closePhase, 'close-validation');
+    const terminal = failedTerminalFor(err, { storyId: 11 });
+    assert.equal(terminal.status, 'failed');
+    assert.equal(terminal.gates.validation, 'failed');
+    assert.ok(terminal.failure.reason.includes(detail));
+    assert.equal(
+      terminal.nextCommand,
+      'node .agents/scripts/story-handoff.js --story 11 --cwd /repo',
+    );
   });
-
-  /**
-   * A close that queues behind another full suite on this host.
-   * The mocked chain emits the same lock lines a real gate (or a capture
-   * child) would through the `log` sink, and the same structured events on
-   * the `lockEvents` channel: the console shows the lines, the terminal
-   * carries only the events.
-   */
-  function lockWaitingValidation({ expired }) {
-    return async (opts) => {
-      opts.log(
-        '[coverage-capture] [full-suite-lock] ⏳ another full suite is already running on this host (holding pid 4711) — waiting up to 300s for it to finish before spawning.',
-      );
-      opts.log(
-        '[coverage-capture] [full-suite-lock] ⏳ still waiting for the full-suite lock (holding pid 4711, waited 25s).',
-      );
-      if (!expired) {
-        opts.log(
-          '[coverage-capture] [full-suite-lock] ✅ acquired the full-suite lock (waited 42s).',
-        );
-        opts.lockEvents.emit({
-          kind: 'lock-wait',
-          waitedSeconds: 42,
-          expired: false,
-        });
-        opts.lockEvents.emit({
-          kind: 'suite-timings',
-          lockWaitMs: 42000,
-          hostWaitMs: 9000,
-          testRunMs: 51000,
-        });
-        return { ok: true, failed: [], skipped: [] };
-      }
-      opts.log(
-        '[coverage-capture] [full-suite-lock] ⌛ gave up waiting for the full-suite lock (waited 300s, holder pid-4711-1700000000000, pid 4711, lock age 312s) — not spawning, so two full suites never overlap. Re-run once it finishes: node .agents/scripts/coverage-capture.js --cwd /repo',
-      );
-      opts.lockEvents.emit({
-        kind: 'lock-wait',
-        waitedSeconds: 300,
-        expired: true,
-        holder: {
-          ownerId: 'pid-4711-1700000000000',
-          pid: 4711,
-          ageSeconds: 312,
-        },
-      });
-      return {
-        ok: false,
-        failed: [
-          {
-            gate: { name: 'coverage-capture' },
-            status: 75,
-            cwd: '/repo',
-          },
-        ],
-        skipped: [],
-      };
-    };
-  }
 
   function captureStderr(t) {
     const lines = [];
@@ -1745,23 +1568,23 @@ describe('runSingleStoryClose orchestration', () => {
   }
 
   it('AC-7: an expired lock wait ends pending at close-validation, spawning and mutating nothing', async (t) => {
-    const runs = [];
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [{ name: 'coverage-capture' }],
-        runCloseValidation: async (opts) => {
-          runs.push(opts);
-          return lockWaitingValidation({ expired: true })(opts);
-        },
-      },
-    });
+    const lockWait = {
+      waitedSeconds: 300,
+      expired: true,
+      holder: { ownerId: 'pid-4711-1700000000000', pid: 4711, ageSeconds: 312 },
+    };
+    const runHandoff = fakeHandoff(
+      stoppedEnvelope(
+        { name: 'credited-run' },
+        { cause: 'lock-wait-expired', lockWait },
+      ),
+    );
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const provider = makeFakeProvider({
       initialStory: { id: 5377, state: 'open', title: 'x', labels: [] },
     });
     let leaseReleases = 0;
-    const stderr = captureStderr(t);
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=lock-expired`);
     const { terminal, success } = await runSingleStoryClose({
@@ -1771,6 +1594,7 @@ describe('runSingleStoryClose orchestration', () => {
       skipSync: true,
       injectedProvider: provider,
       injectedConfig: fakeConfig(),
+      injectedRunHandoff: runHandoff,
       injectedRunCodeReview: noopReview(),
       injectedReleaseLease: async () => {
         leaseReleases += 1;
@@ -1789,11 +1613,7 @@ describe('runSingleStoryClose orchestration', () => {
       terminal.nextCommand,
       'node .agents/scripts/single-story-close.js --story 5377',
     );
-    assert.deepEqual(terminal.lockWait, {
-      waitedSeconds: 300,
-      expired: true,
-      holder: { ownerId: 'pid-4711-1700000000000', pid: 4711, ageSeconds: 312 },
-    });
+    assert.deepEqual(terminal.lockWait, lockWait);
     assert.equal(terminal.suiteTimings, null, 'no suite ran');
     const { exitCodeForTerminal } = await import(
       pathToFileURL(
@@ -1804,22 +1624,21 @@ describe('runSingleStoryClose orchestration', () => {
       ).href
     );
     assert.equal(exitCodeForTerminal(terminal), 3);
-    assert.equal(runs.length, 1);
+    assert.equal(runHandoff.calls.length, 1);
     assert.deepEqual(provider._updates(), [], 'no label was mutated');
     assert.equal(leaseReleases, 0, 'the claim is kept for the resume');
-    assert.ok(
-      stderr.some((l) => l.includes('holding pid 4711')),
-      'AC-9: the wait reaches the operator console, not only the gate log',
-    );
   });
 
-  it('AC-9/AC-10: a wait that was acquired is on the console and in the landed envelope', async (t) => {
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [{ name: 'coverage-capture' }],
-        runCloseValidation: lockWaitingValidation({ expired: false }),
-      },
-    });
+  it('AC-9/AC-10: the lock wait and the suite the in-process handoff ran are the figures close reports', async (t) => {
+    const spawn = { lockWaitMs: 42000, hostWaitMs: 9000, testRunMs: 51000 };
+    const lockWait = { waitedSeconds: 42, expired: false };
+    const runHandoff = fakeHandoff(
+      readyEnvelope({
+        lockWait,
+        suiteTimings: spawn,
+        steps: [{ name: 'credited-run', outcome: 'ran', spawns: [spawn] }],
+      }),
+    );
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const stderr = captureStderr(t);
@@ -1835,6 +1654,7 @@ describe('runSingleStoryClose orchestration', () => {
         initialStory: { id: 5378, state: 'open', title: 'x', labels: [] },
       }),
       injectedConfig: fakeConfig(),
+      injectedRunHandoff: runHandoff,
       injectedRunCodeReview: noopReview(),
       injectedGh: makeFakeGh((args) => {
         if (args[1] === 'list') return [];
@@ -1843,8 +1663,7 @@ describe('runSingleStoryClose orchestration', () => {
       }),
     });
 
-    assert.deepEqual(terminal.lockWait, { waitedSeconds: 42, expired: false });
-    const spawn = { lockWaitMs: 42000, hostWaitMs: 9000, testRunMs: 51000 };
+    assert.deepEqual(terminal.lockWait, lockWait);
     assert.deepEqual(
       terminal.suiteTimings,
       { ...spawn, source: 'close', spawns: [spawn] },
@@ -1854,25 +1673,9 @@ describe('runSingleStoryClose orchestration', () => {
       stderr.some((l) => l.includes('⏱  close-validation:')),
       'each phase ending logs its elapsed time (Story #5417)',
     );
-    for (const needle of ['holding pid 4711', 'still waiting', 'waited 42s']) {
-      assert.ok(
-        stderr.some((l) => l.includes(needle)),
-        `expected "${needle}" on the operator console`,
-      );
-    }
   });
 
   it("Story #5879 AC-3: a close that honours the credit reports the credited run's figures", async (t) => {
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [{ name: 'test' }],
-        runCloseValidation: async () => ({
-          ok: true,
-          failed: [],
-          skipped: [{ gate: { name: 'test' } }],
-        }),
-      },
-    });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     captureStderr(t);
@@ -1882,15 +1685,17 @@ describe('runSingleStoryClose orchestration', () => {
     writeFileSync(
       path.join(tempRoot, 'orchestration', 'story-handoff-5879.json'),
       JSON.stringify({
+        version: 2,
         state: {
-          creditHead: 'abc123',
-          creditTimings: {
-            head: 'abc123',
-            lockWait,
-            suiteTimings: spawn,
-            spawns: [spawn],
+          results: {
+            'coverage-capture': {
+              lockWait,
+              suiteTimings: spawn,
+              spawns: [spawn],
+            },
           },
         },
+        envelope: { depositor: 'coverage-capture' },
       }),
     );
 
@@ -1907,6 +1712,7 @@ describe('runSingleStoryClose orchestration', () => {
         initialStory: { id: 5879, state: 'open', title: 'x', labels: [] },
       }),
       injectedConfig: fakeConfig(),
+      injectedRunHandoff: fakeHandoff(),
       injectedRunCodeReview: noopReview(),
       injectedGh: makeFakeGh((args) => {
         if (args[1] === 'list') return [];
@@ -1932,7 +1738,6 @@ describe('runSingleStoryClose orchestration', () => {
         },
       },
     });
-    mockCloseValidation(t, defaultCloseValidationMock());
     const gh = makeFakeGh(() => {
       throw new Error('gh must not run when push fails');
     });
@@ -1979,7 +1784,6 @@ describe('runSingleStoryClose orchestration', () => {
         throw new Error(`unexpected gh: ${args.join(' ')}`);
       });
       t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-      mockCloseValidation(t, defaultCloseValidationMock());
       t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
       const graphqlCalls = [];
@@ -2076,7 +1880,6 @@ describe('runSingleStoryClose orchestration', () => {
       throw new Error('unreachable');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=label-fail`);
@@ -2128,7 +1931,6 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
 
   function happyMocks(t) {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
   }
 
@@ -2197,7 +1999,6 @@ describe('runSingleStoryClose story-closing notify dispatch', () => {
       throw new Error('gh must not run on noop');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const calls = [];
@@ -2266,7 +2067,6 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
       throw new Error('gh merge must not run when review halts');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const releaseCalls = [];
@@ -2326,7 +2126,6 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
       throw new Error('gh merge must not run when review halts');
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const config = fakeConfig();
@@ -2385,7 +2184,6 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
    */
   it('keeps the lease and re-throws on a base-sync conflict', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const gh = makeFakeGh(() => {
       throw new Error('gh must not be invoked when base-sync fails');
@@ -2433,18 +2231,8 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
     );
   });
 
-  it('keeps the lease and re-throws when a close-validation gate goes red', async (t) => {
+  it('keeps the lease and re-throws when the handoff needs a fix', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [{ name: 'lint', cmd: 'npm', args: [] }],
-        runCloseValidation: async () => ({
-          ok: false,
-          failed: [{ gate: { name: 'lint' }, status: 1, cwd: '/repo' }],
-          skipped: [],
-        }),
-      },
-    });
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const releaseCalls = [];
@@ -2464,8 +2252,9 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
       }),
       injectedConfig: fakeConfig(),
       injectedGh: makeFakeGh(() => {
-        throw new Error('gh must not be reached: the gates failed first');
+        throw new Error('gh must not be reached: the handoff stopped first');
       }),
+      injectedRunHandoff: fakeHandoff(stoppedEnvelope({ name: 'preflight' })),
       injectedRunCodeReview: noopReview(),
       injectedReleaseLease: async ({ storyId }) => {
         releaseCalls.push(storyId);
@@ -2476,12 +2265,12 @@ describe('runSingleStoryClose — a failed close keeps the lease (Story #5784, w
       (e) => e,
     );
 
-    assert.ok(err, 'a red gate must throw, never return a failure');
+    assert.ok(err, 'a stop must throw, never return a failure');
     assert.equal(err.closePhase, 'close-validation');
     assert.deepEqual(
       releaseCalls,
       [],
-      'a red gate must leave the Story assigned to its operator',
+      'a stop must leave the Story assigned to its operator',
     );
   });
 });
@@ -2520,7 +2309,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 
   it('does not release on the no-wait ending: the PR is open and the human owns the merge', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const releaseCalls = [];
@@ -2565,7 +2353,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 
   it('Story #5784: releases exactly once, from the land tail, when the merge lands', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     // The tail stub calls the release it is handed, so the assertion proves
     // the runner threads its release seam into the land tail.
@@ -2644,7 +2431,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 
   it('does not release on a blocked terminal of an unlanded merge', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     mockConfirmMergePhase(t, {
       confirmed: false,
@@ -2694,7 +2480,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 
   it('Story #5533 AC-4/AC-7: a wait that hands back a DIRTY conflict ends failed at base-sync, keeping the lease and the worktree', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     mockConfirmMergePhase(t, {
       confirmed: false,
@@ -2773,7 +2558,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
         },
       },
     });
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, {
       namedExports: {
         WorktreeManager: class {
@@ -2850,7 +2634,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
             : defaultGitUtilsMock().namedExports.gitSpawn(_cwd, ...args),
       },
     });
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const gh = makeFakeGh(() => {
       throw new Error('gh unreachable');
@@ -2917,7 +2700,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
           },
         },
       });
-      mockCloseValidation(t, defaultCloseValidationMock());
       t.mock.module(WORKTREE_MANAGER_URL, {
         namedExports: {
           WorktreeManager: class {
@@ -3018,15 +2800,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
         },
       },
     });
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [],
-        runCloseValidation: async () => {
-          order.push('validation');
-          return { ok: true, failed: [] };
-        },
-      },
-    });
     t.mock.module(WORKTREE_MANAGER_URL, {
       namedExports: {
         WorktreeManager: class {
@@ -3087,6 +2860,10 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
         worktreeEnabled: true,
       }),
       injectedGh: gh,
+      injectedRunHandoff: fakeHandoff(() => {
+        order.push('validation');
+        return readyEnvelope();
+      }),
       injectedRunCodeReview: async () => {
         throw new Error('a landed PR is not reviewed again');
       },
@@ -3114,7 +2891,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
   it('Story #5533: a closed Story short-circuits before any worktree restore', async (t) => {
     const order = [];
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, {
       namedExports: {
         WorktreeManager: class {
@@ -3155,7 +2931,6 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
 
   it('reports leaseReleased from the tail on a landed terminal, never from its own call', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     mockConfirmMergePhase(t, {
       confirmed: true,
@@ -3276,7 +3051,6 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
 
   it('AC-1: a direct squash-merge with no merge wait reports merged and pr.state MERGED', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const mergeCalls = [];
@@ -3323,7 +3097,6 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
 
   it('AC-1: a merge whose agent::done flip failed reports merged, pending on the confirm', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     // The observed input: the merge landed, only the label write failed.
     mockConfirmMergePhaseOutcome(t, {
@@ -3387,28 +3160,16 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
     // it the failed terminal falls back to naming no baselines gate at all,
     // which is correct but vacuous.
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, {
-      namedExports: {
-        buildDefaultGates: () => [
-          {
-            name: REAL_BASELINES_GATE_NAMES.independent,
-            cmd: 'node',
-            args: [],
-          },
-        ],
-        runCloseValidation: async () => ({
-          ok: false,
-          failed: [
-            {
-              gate: { name: REAL_BASELINES_GATE_NAMES.independent },
-              status: 1,
-              cwd: '/repo',
-            },
-          ],
-          skipped: [],
-        }),
-      },
-    });
+    const evidencePath = path.join(tempRoot, 'compare.log');
+    writeFileSync(
+      evidencePath,
+      '[check-baselines] 1 gate(s)\n  - duplication: FAIL (breaches=0, regressions=1)\n',
+    );
+    const finding = {
+      check: BASELINES_GATE_NAMES.independent,
+      detail: 'check-baselines-independent (kinds: duplication) finding',
+      evidencePath,
+    };
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=5279-gates`);
@@ -3427,30 +3188,33 @@ describe('runSingleStoryClose — merged is what the run observed (Story #5279)'
       }),
       injectedConfig: fakeConfig(),
       injectedGh: makeFakeGh(() => {
-        throw new Error('gh must not be reached: the gates failed first');
+        throw new Error('gh must not be reached: the handoff stopped first');
       }),
+      injectedRunHandoff: fakeHandoff(
+        stoppedEnvelope({ name: 'preflight', findings: [finding] }),
+      ),
       injectedRunCodeReview: noopReview(),
     }).then(
       () => null,
       (e) => e,
     );
 
-    assert.ok(err, 'a red gate must throw, never return a failure');
+    assert.ok(err, 'a stop must throw, never return a failure');
     assert.equal(err.closePhase, 'close-validation');
     assert.deepEqual(err.closeGates, {
-      [REAL_BASELINES_GATE_NAMES.independent]: 'failed',
+      [BASELINES_GATE_NAMES.independent]: 'failed',
     });
     assert.ok(
-      !(REAL_BASELINES_GATE_NAMES.coverage in err.closeGates),
-      'the entry this run never registered must not appear',
+      !(BASELINES_GATE_NAMES.coverage in err.closeGates),
+      'the entry this run never reached must not appear',
     );
+    assert.deepEqual(err.closeBaselinesKinds, ['duplication']);
   });
 
   it('an ordinary wait that expired unmerged is still not merged', async (t) => {
     // The negative control for the derivation above: no confirmation, no
     // flip-failed class, no direct merge — nothing observed a merge.
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     mockConfirmMergePhaseOutcome(t, {
       confirmed: false,
@@ -3514,7 +3278,6 @@ describe('runSingleStoryClose — pipeline endings past the PR phase', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=already-merged`);
@@ -3564,7 +3327,6 @@ describe('runSingleStoryClose — pipeline endings past the PR phase', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=operator-merge`);
@@ -3644,7 +3406,6 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
   it('AC-4: an unassigned open Story is assigned to the operator before any push or PR write', async (t) => {
     const events = [];
     t.mock.module(GIT_UTILS_URL, recordingGit(events));
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const provider = leaseProvider(
       {
@@ -3686,7 +3447,6 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
   it('AC-5: a foreign holder refuses the close with init wording before anything is pushed', async (t) => {
     const events = [];
     t.mock.module(GIT_UTILS_URL, recordingGit(events));
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const provider = leaseProvider(
       {
@@ -3719,7 +3479,6 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
 
   it('AC-5: an already-closed Story takes no lease', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const acquires = [];
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=lease-closed`);
@@ -3753,7 +3512,6 @@ describe('runSingleStoryClose — close re-takes the Story lease (Story #5706)',
 
   it('skips the acquire when no operator handle is configured', async (t) => {
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     const acquires = [];
     const { runSingleStoryClose } = await import(
@@ -3851,7 +3609,6 @@ describe('runSingleStoryClose — the REST transport (Story #5793)', () => {
   it('opens, arms, merges on green and lands with no gh pr subcommand', async (t) => {
     t.after(() => setGraphqlAvailability(null));
     t.mock.module(GIT_UTILS_URL, defaultGitUtilsMock());
-    mockCloseValidation(t, defaultCloseValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, defaultWorktreeManagerMock());
     t.mock.module(POST_LAND_URL, {
       namedExports: {

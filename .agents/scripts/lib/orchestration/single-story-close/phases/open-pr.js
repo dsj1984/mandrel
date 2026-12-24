@@ -1,5 +1,5 @@
 import { Logger } from '../../../Logger.js';
-import { discardHeldReview, reviewAfterPrOpen } from '../review-overlap.js';
+import { reviewAfterPrOpen } from '../review-overlap.js';
 import { parsePrNumber } from './code-review.js';
 import { ensurePullRequestWith } from './pull-request.js';
 import { pushStoryBranch } from './push.js';
@@ -40,10 +40,11 @@ function pushPhase(ctx, deps) {
 }
 
 /** Landed between invocations: skip review and arm; confirm observes it. */
-function mergedOutcome(ctx, fields) {
-  discardHeldReview(ctx.heldReview, 'PR already merged', progress);
-  return { ...fields, alreadyMerged: true, reviewSkipped: true };
-}
+const mergedOutcome = (fields) => ({
+  ...fields,
+  alreadyMerged: true,
+  reviewSkipped: true,
+});
 
 export async function openAndReviewPr(ctx, deps) {
   const { options, storyId, storyBranch, baseBranch } = ctx;
@@ -57,10 +58,10 @@ export async function openAndReviewPr(ctx, deps) {
   const prNumber = parsePrNumber(prUrl);
   ctx.recordPrNumber(prNumber);
   if (alreadyMerged) {
-    return mergedOutcome(ctx, { prUrl, prNumber, pushOutcome });
+    return mergedOutcome({ prUrl, prNumber, pushOutcome });
   }
+  ctx.setPhase('code-review');
   const reviewOutcome = await reviewAfterPrOpen({
-    held: ctx.heldReview,
     cwd,
     storyId,
     storyBranch,
@@ -72,9 +73,6 @@ export async function openAndReviewPr(ctx, deps) {
     gitSpawnFn: deps.git.gitSpawn,
     config: deps.config,
     progress,
-    setPhase: ctx.setPhase,
-    pauseTimer: ctx.phaseTimer.pause,
-    recordDuration: ctx.phaseTimer.record,
   });
   const reviewOverride = reviewOutcome.halted
     ? await resolveReviewHalt(ctx, deps, { prUrl, prNumber, reviewOutcome })

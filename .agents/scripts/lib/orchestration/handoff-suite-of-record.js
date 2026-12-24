@@ -5,11 +5,9 @@
  */
 
 import { suiteOfRecord } from '../close-validation/gates.js';
-import {
-  COVERAGE_DEFERRED_REASONS,
-  deferCoverage,
-} from '../coverage-deferral.js';
+import { COVERAGE_DEFERRED_REASONS } from '../coverage-deferral.js';
 import { changedTestsGuard } from './handoff-changed-tests.js';
+import { deferCoverage } from './handoff-gates.js';
 
 const UNDECLARED_DETAIL =
   'delivery.quality.gates.coverage.suiteOfRecord is "ci" but delivery.quality.gates.coverage.ciRatchetCheck is unset — name the CI check that runs coverage-ratchet.js, or set suiteOfRecord to "local"';
@@ -25,7 +23,7 @@ function depositorReason(ctx) {
  * @param {{ note: string, extra?: object }} checked
  */
 function deferred(ctx, name, ciRatchetCheck, checked) {
-  deferCoverage(ctx.state, ctx.head, COVERAGE_DEFERRED_REASONS.suiteOfRecordCi);
+  deferCoverage(ctx, COVERAGE_DEFERRED_REASONS.suiteOfRecordCi);
   return {
     name,
     outcome: 'deferred',

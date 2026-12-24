@@ -1,5 +1,5 @@
 // A green `npm test` in a Story worktree deposits the `test`
-// gate's evidence record close reads. The
+// gate's evidence record the handoff reads. The
 // deposit fires only where `npm test` routes through mandrel's own runner,
 // which is why the last describe below pins the module's reach to that single
 // call site. The deposit every project can rely on is `evidence-gate.js …
@@ -16,12 +16,16 @@ import { fileURLToPath } from 'node:url';
 
 import {
   depositTestRunCredit,
-  predictsTestEvidenceCredit,
   reportTestRunCredit,
   resolveEvidenceRoot,
 } from '../../.agents/scripts/lib/test-run-credit.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
-import { hashCommandConfig } from '../../.agents/scripts/lib/validation-evidence.js';
+import {
+  contentDigests,
+  digestFor,
+  hashCommandConfig,
+  shouldSkip,
+} from '../../.agents/scripts/lib/validation-evidence.js';
 
 // Resolved so the assertions hold on Windows too, where `path.resolve('/repo')`
 // is `D:\\repo` and the module resolves every cwd it hashes or maps.
@@ -31,14 +35,12 @@ const GIT_DIR = path.join(REPO, '.git');
 
 const gitFor = ({
   branch = 'story-4321',
-  sha = 'a'.repeat(40),
-  tree = 'b'.repeat(40),
+  tree = `040000 tree ${'b'.repeat(40)}\tsrc`,
   commonDir = GIT_DIR,
 } = {}) => {
   const answers = {
     'rev-parse --abbrev-ref HEAD': branch,
-    'rev-parse HEAD': sha,
-    'rev-parse HEAD^{tree}': tree,
+    'ls-tree --full-tree HEAD': tree,
     'rev-parse --git-common-dir': commonDir,
   };
   return (_cwd, ...args) => {
@@ -74,7 +76,7 @@ describe('resolveEvidenceRoot', () => {
 });
 
 describe('depositTestRunCredit', () => {
-  test('AC-5: a green full run on a Story branch records the test gate close reads', () => {
+  test('AC-5: a green full run on a Story branch records the test gate the handoff reads', () => {
     const records = [];
     const cwd = WORKTREE;
     const out = depositTestRunCredit({
@@ -89,21 +91,22 @@ describe('depositTestRunCredit', () => {
       deposited: true,
       reason: 'recorded',
       storyId: 4321,
-      sha: 'a'.repeat(40),
     });
     assert.equal(records.length, 1);
     const { record, opts } = records[0];
     assert.equal(record.gateName, 'test');
     assert.equal(record.storyId, 4321);
-    assert.equal(record.sha, 'a'.repeat(40));
-    assert.equal(record.inputFingerprint, `tree:${'b'.repeat(40)}`);
+    assert.equal(
+      record.digest,
+      digestFor('test', contentDigests(cwd, gitFor())),
+    );
     assert.equal(record.durationMs, 1234);
-    // The hash must be the one close computes for its own `test` gate.
+    // The hash must be the one the handoff computes for its own `test` run.
     assert.equal(
       record.configHash,
       hashCommandConfig({ cmd: 'npm', args: ['test'], cwd }),
     );
-    // Keyspace: the MAIN checkout, standalone — where close reads.
+    // Keyspace: the MAIN checkout, standalone — where the store lives.
     assert.deepEqual(opts, { cwd: REPO, standalone: true });
   });
 
@@ -173,7 +176,7 @@ describe('depositTestRunCredit', () => {
     assert.equal(
       depositTestRunCredit({
         cwd: '/x',
-        gitSpawnFn: gitFor({ sha: null }),
+        gitSpawnFn: gitFor({ tree: null }),
         recordPassFn: () => {},
       }).reason,
       'tree-unreadable',
@@ -200,10 +203,7 @@ describe('reportTestRunCredit', () => {
       log: (line) => lines.push(line),
     });
     assert.equal(ok.deposited, true);
-    assert.match(
-      lines[0],
-      /deposited the close test credit for story #4321 at aaaaaaa/,
-    );
+    assert.match(lines[0], /deposited the test credit for story #4321/);
 
     const no = reportTestRunCredit({
       cwd: '/x',
@@ -213,7 +213,7 @@ describe('reportTestRunCredit', () => {
       log: (line) => lines.push(line),
     });
     assert.equal(no.deposited, false);
-    assert.match(lines[1], /no close test credit deposited \(run-not-green\)/);
+    assert.match(lines[1], /no test credit deposited \(run-not-green\)/);
   });
 
   test('defaults its log to stderr', (t) => {
@@ -221,68 +221,30 @@ describe('reportTestRunCredit', () => {
     reportTestRunCredit({ cwd: '/x', status: 2, gitSpawnFn: gitFor() });
     assert.match(
       String(writes.mock.calls[0].arguments[0]),
-      /no close test credit deposited \(run-not-green\)/,
+      /no test credit deposited \(run-not-green\)/,
     );
   });
 });
 
-describe('predictsTestEvidenceCredit — the read side close consults', () => {
-  test('is true only for a credited record under the same keys the deposit wrote', () => {
-    const cwd = path.join(REPO, '.worktrees', 'story-9');
-    const seen = [];
-    const credited = predictsTestEvidenceCredit({
-      storyId: 9,
-      cwd,
-      evidenceCwd: REPO,
-      gitSpawnImpl: gitFor(),
-      shouldSkipImpl: (input, opts) => {
-        seen.push({ input, opts });
-        return { skip: true, reason: 'evidence-match' };
-      },
-      log: (line) => seen.push(line),
-    });
-    assert.equal(credited, true);
-    assert.equal(seen[0].input.gateName, 'test');
-    assert.equal(seen[0].input.currentSha, 'a'.repeat(40));
-    assert.equal(seen[0].input.inputFingerprint, `tree:${'b'.repeat(40)}`);
-    assert.equal(
-      seen[0].input.configHash,
-      hashCommandConfig({ cmd: 'npm', args: ['test'], cwd }),
-    );
-    assert.deepEqual(seen[0].opts, { cwd: REPO, standalone: true });
-    assert.match(String(seen[1]), /registering the plain `test` gate/);
-  });
-
-  test('every uncertainty resolves false — never a manufactured credit', () => {
-    const base = { cwd: '/x', gitSpawnImpl: gitFor() };
-    assert.equal(predictsTestEvidenceCredit({ ...base, storyId: null }), false);
-    assert.equal(predictsTestEvidenceCredit({ storyId: 9, cwd: '' }), false);
-    assert.equal(
-      predictsTestEvidenceCredit({
-        ...base,
-        storyId: 9,
-        gitSpawnImpl: gitFor({ sha: null }),
-      }),
-      false,
-    );
-    assert.equal(
-      predictsTestEvidenceCredit({
-        ...base,
-        storyId: 9,
-        shouldSkipImpl: () => ({ skip: false, reason: 'no-record' }),
-      }),
-      false,
-    );
-    assert.equal(
-      predictsTestEvidenceCredit({
-        ...base,
-        storyId: 9,
-        shouldSkipImpl: () => {
-          throw new Error('unreadable');
+describe('the key the deposit writes', () => {
+  test('is the one `evidence-gate.js --gate test -- npm test` asks for over the same content', () => {
+    const evidenceRoot = makeTempDir('credit-key-');
+    const cwd = path.join(evidenceRoot, '.worktrees', 'story-4321');
+    const git = gitFor({ commonDir: path.join(evidenceRoot, '.git') });
+    const out = depositTestRunCredit({ cwd, config: null, gitSpawnFn: git });
+    assert.equal(out.deposited, true, out.reason);
+    const skips = (gitSpawnFn) =>
+      shouldSkip(
+        {
+          storyId: 4321,
+          gateName: 'test',
+          digest: digestFor('test', contentDigests(cwd, gitSpawnFn)),
+          configHash: hashCommandConfig({ cmd: 'npm', args: ['test'], cwd }),
         },
-      }),
-      false,
-    );
+        { cwd: evidenceRoot, standalone: true },
+      ).skip;
+    assert.equal(skips(git), true);
+    assert.equal(skips(gitFor({ tree: 'other content' })), false);
   });
 });
 
@@ -326,14 +288,5 @@ describe('reach — the runner-side deposit is a bonus, not the contract', () =>
       )
       .map(({ file }) => file);
     assert.deepEqual(depositors, ['run-tests.js']);
-
-    // The read side is a separate concern and may live anywhere close runs.
-    const readers = callers
-      .filter(({ text }) => /predictsTestEvidenceCredit/.test(text))
-      .map(({ file }) => file);
-    assert.ok(
-      readers.every((file) => file !== 'run-tests.js'),
-      'the depositor and the reader are different call sites',
-    );
   });
 });

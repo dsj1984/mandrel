@@ -1,14 +1,15 @@
 /**
- * What close does with its gates once the base branch was merged: leave them
- * all to the base's required checks, or run every one. A clean merge is left
- * to CI when a `ready` handoff, or an earlier deferral, covers the commit it
- * was merged into and the base has a required check.
+ * What a base merge means for a branch the handoff had checked: leave the
+ * merged tree to the base's required checks, or check it again. A clean merge
+ * is left to CI when a `ready` handoff, or an earlier deferral, covers the
+ * content it was merged into and the base has a required check.
  */
 
 import { gh as defaultGh } from '../gh-exec.js';
 import { gitSpawn as defaultGitSpawn } from '../git-utils.js';
 import { Logger } from '../Logger.js';
 import {
+  checkedIdentity,
   readCloseDeferral,
   readReadyHandoff,
   recordCloseDeferral,
@@ -60,27 +61,33 @@ async function readRequiredChecks({
   }
 }
 
-const coverOf = (storyId, config, head) =>
-  readCloseDeferral(storyId, config, head) ??
-  readReadyHandoff(storyId, config, head);
+/** @typedef {{ storyId: number, config: object, baseBranch: string, cwd: string, gitSpawn: typeof defaultGitSpawn }} Where */
 
-function headOf(cwd, gitSpawn) {
-  const res = gitSpawn(cwd, 'rev-parse', 'HEAD');
-  return res.status === 0 ? res.stdout.trim() || null : null;
+/** @param {Where} where @param {string} [ref] */
+const identityAt = ({ cwd, baseBranch, config, gitSpawn }, ref) =>
+  checkedIdentity({ cwd, ref, baseBranch, config, git: gitSpawn });
+
+/** What vouches for the content at `commit`, `null` when nothing does. */
+function coverOf(where, commit) {
+  if (!commit) return null;
+  const { storyId, config } = where;
+  const identity = identityAt(where, commit);
+  return (
+    readCloseDeferral(storyId, config, identity) ??
+    readReadyHandoff(storyId, config, identity)
+  );
 }
 
 /** Record HEAD as left to CI. A failed write costs a re-run its shortcut only. */
-function record(
-  { storyId, config, cwd, gitSpawn },
-  { ciChecks, coverageReason },
-) {
+function record(where, ciChecks, { gates, coverageReason }) {
   try {
-    const head = headOf(cwd, gitSpawn);
-    if (!head) return;
-    recordCloseDeferral(storyId, config, { head, ciChecks, coverageReason });
+    const checked = identityAt(where);
+    if (!checked) return;
+    const deferral = { gates, ciChecks, coverageReason };
+    recordCloseDeferral(where.storyId, where.config, checked, deferral);
   } catch (err) {
     Logger.warn(
-      `[single-story-close] the CI deferral was not recorded (${err.message}); a close run again at this commit runs every gate`,
+      `[single-story-close] the CI deferral was not recorded (${err.message}); a close run again over this content runs the handoff`,
     );
   }
 }
@@ -90,39 +97,40 @@ function record(
  * again at it starts no gate. Nothing is recorded when neither a handoff nor
  * a deferral covers `mergedInto`.
  *
- * @param {{ storyId: number, config: object, cwd: string, mergedInto: string|null,
- *   ciChecks: string[], gitSpawn?: typeof defaultGitSpawn }} args
+ * @param {{ storyId: number, config: object, baseBranch: string, cwd: string,
+ *   mergedInto: string|null, ciChecks: string[], gitSpawn?: typeof defaultGitSpawn }} args
  */
 export function rememberDeferral({
   mergedInto,
   ciChecks,
   gitSpawn = defaultGitSpawn,
-  ...where
+  ...rest
 }) {
-  const cover = coverOf(where.storyId, where.config, mergedInto);
-  if (!cover) return;
-  const { coverageReason } = cover;
-  record({ ...where, gitSpawn }, { ciChecks, coverageReason });
+  const where = { ...rest, gitSpawn };
+  const cover = coverOf(where, mergedInto);
+  if (cover) record(where, ciChecks, cover);
 }
 
-const everyGate = (reason, detail) => ({
+const checkAgain = (reason, detail) => ({
   applied: 'full',
   reason,
   ...(detail ? { detail: detail.slice(0, DETAIL_LIMIT) } : {}),
   ciChecks: [],
 });
 
-/** The deferral an earlier close recorded at HEAD, when nothing was merged. */
-function repeatedDeferral({ storyId, config, cwd, gitSpawn }) {
-  const prior = readCloseDeferral(storyId, config, headOf(cwd, gitSpawn));
-  if (!prior) return null;
-  const { ciChecks, coverageReason } = prior;
-  return {
-    applied: DEFERRED_TO_CI,
-    reason: 'already-deferred',
-    ciChecks,
-    coverageReason,
-  };
+const deferTo = (reason, ciChecks, { gates, coverageReason }) => ({
+  applied: DEFERRED_TO_CI,
+  reason,
+  ciChecks,
+  gates,
+  coverageReason,
+});
+
+/** The deferral an earlier close recorded for HEAD's content. */
+function repeatedDeferral(where) {
+  const { storyId, config } = where;
+  const prior = readCloseDeferral(storyId, config, identityAt(where));
+  return prior && deferTo('already-deferred', prior.ciChecks, prior);
 }
 
 /**
@@ -131,31 +139,29 @@ function repeatedDeferral({ storyId, config, cwd, gitSpawn }) {
  * @param {{ baseSync: object|null, storyId: number, config: object, baseBranch: string,
  *   cwd: string, gh?: { api: Function }, gitSpawn?: typeof defaultGitSpawn }} args
  * @returns {Promise<{ applied: 'deferred-to-ci'|'full', reason: string, detail?: string,
- *   ciChecks: string[], coverageReason?: string|null }|null>} `null` when nothing
- *   was merged and HEAD was not deferred. `coverageReason` is why the handoff
- *   had already left coverage to CI.
+ *   ciChecks: string[], gates?: Record<string, string>, coverageReason?: string|null }|null>}
+ *   `null` when nothing was merged and HEAD's content was not deferred. `gates`
+ *   and `coverageReason` are the handoff's: each gate's outcome, and why it had
+ *   already left coverage to CI.
  */
 export async function decideRevalidation({
   baseSync,
+  storyId,
+  config,
   baseBranch,
+  cwd,
   gh,
   gitSpawn = defaultGitSpawn,
-  ...where
 }) {
-  if (!mergedBase(baseSync)) return repeatedDeferral({ ...where, gitSpawn });
+  const where = { storyId, config, baseBranch, cwd, gitSpawn };
+  if (!mergedBase(baseSync)) return repeatedDeferral(where);
   const rows = resolvedRows(baseSync);
-  if (rows.length > 0) return everyGate('conflict-resolved', rows.join(', '));
-  const cover = coverOf(where.storyId, where.config, baseSync.creditedCommit);
-  if (!cover) return everyGate('no-ready-handoff');
+  if (rows.length > 0) return checkAgain('conflict-resolved', rows.join(', '));
+  const cover = coverOf(where, baseSync.creditedCommit);
+  if (!cover) return checkAgain('no-ready-handoff');
   const { ciChecks, unreadable } = await readRequiredChecks({ baseBranch, gh });
-  if (unreadable) return everyGate('required-checks-unreadable', unreadable);
-  if (ciChecks.length === 0) return everyGate('no-required-checks');
-  const { coverageReason } = cover;
-  record({ ...where, gitSpawn }, { ciChecks, coverageReason });
-  return {
-    applied: DEFERRED_TO_CI,
-    reason: 'conflict-free-merge',
-    ciChecks,
-    coverageReason,
-  };
+  if (unreadable) return checkAgain('required-checks-unreadable', unreadable);
+  if (ciChecks.length === 0) return checkAgain('no-required-checks');
+  record(where, ciChecks, cover);
+  return deferTo('conflict-free-merge', ciChecks, cover);
 }

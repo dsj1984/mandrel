@@ -21,7 +21,7 @@ let levelOverride = null;
 /**
  * @returns {'silent'|'info'|'verbose'}
  */
-export function resolveLevel() {
+function resolveLevel() {
   const raw = (
     levelOverride ??
     process.env.AGENT_LOG_LEVEL ??

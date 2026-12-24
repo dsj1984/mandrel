@@ -19,15 +19,6 @@ export const COVERAGE_DEFERRED_REASONS = Object.freeze({
 /** The gates that run the suite: only their deferral is a coverage deferral. */
 export const SUITE_GATE_NAMES = new Set(['test', 'coverage-capture']);
 
-/**
- * The suite gate's entry among a run's `deferred[]`, else `undefined`.
- *
- * @param {Array<{ gate: { name: string }, reason: string }>|undefined} deferred
- */
-export function suiteGateDeferral(deferred) {
-  return (deferred ?? []).find((d) => SUITE_GATE_NAMES.has(d.gate.name));
-}
-
 /** The prose line each reason adds beneath `Closes #<id>`. */
 const PROSE = Object.freeze({
   [COVERAGE_DEFERRED_REASONS.overBudget]:
@@ -79,21 +70,11 @@ function isDeferralLine(line) {
 }
 
 /**
- * @param {{ coverageDeferredHead?: string, coverageDeferredReason?: string }} state
- */
-export function deferCoverage(state, head, reason) {
-  state.coverageDeferredHead = head;
-  state.coverageDeferredReason = reason;
-}
-
-/**
  * The envelope's `coverage` field for a recorded deferral.
  *
- * @param {string|undefined} reason
+ * @param {string} reason
  * @returns {{ status: 'deferred', reason: string, policy: string }}
  */
-export function deferralEnvelope(
-  reason = COVERAGE_DEFERRED_REASONS.overBudget,
-) {
+export function deferralEnvelope(reason) {
   return { status: 'deferred', reason, policy: POLICY[reason] };
 }

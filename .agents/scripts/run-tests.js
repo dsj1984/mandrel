@@ -12,8 +12,8 @@
  * The env unsets `NOTIFICATION_WEBHOOK_URL` so no test POSTs to a live
  * webhook from `.env` (`MANDREL_ALLOW_TEST_WEBHOOKS=1` opts back in).
  *
- * A green full-tier run in a `story-<id>` checkout deposits close's `test`
- * gate evidence.
+ * A green full-tier run in a `story-<id>` checkout deposits the `test`
+ * evidence the handoff reads.
  */
 
 import path from 'node:path';

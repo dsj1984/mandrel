@@ -4,21 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runLockedSuite } from '../../.agents/scripts/evidence-gate.js';
+import { spawnStreamAsync } from '../../.agents/scripts/lib/child-exec.js';
 import {
   buildDefaultGates,
   isIndependentGate,
-  partitionGates,
 } from '../../.agents/scripts/lib/close-validation/gates.js';
-import {
-  defaultGateRunner,
-  gateExitCode,
-} from '../../.agents/scripts/lib/close-validation/process.js';
-import { runCloseValidation } from '../../.agents/scripts/lib/close-validation/runner.js';
 import { COVERAGE_GATE_DEFAULTS } from '../../.agents/scripts/lib/config/quality.js';
-import {
-  LOCK_WAIT_EXPIRED_EXIT_CODE,
-  resolveFullSuiteLockBudget,
-} from '../../.agents/scripts/lib/full-suite-lock.js';
+import { LOCK_WAIT_EXPIRED_EXIT_CODE } from '../../.agents/scripts/lib/full-suite-lock.js';
 import {
   groupSpawnOptions,
   spawnSupervised,
@@ -34,21 +27,6 @@ import {
   waitForExit,
   waitForFile,
 } from '../fixtures/process-group/probe.js';
-
-describe('gateExitCode', () => {
-  it('returns numeric exit codes verbatim', () => {
-    assert.equal(gateExitCode(0, null), 0);
-    assert.equal(gateExitCode(2, null), 2);
-    assert.equal(gateExitCode(127, null), 127);
-  });
-  it('maps SIGTERM (no exit code) to 143', () => {
-    assert.equal(gateExitCode(null, 'SIGTERM'), 143);
-    assert.equal(gateExitCode(undefined, 'SIGKILL'), 143);
-  });
-  it('falls back to 1 when both code and signal are absent', () => {
-    assert.equal(gateExitCode(null, null), 1);
-  });
-});
 
 function makeFakeChild({ pid, throws = false } = {}) {
   const calls = { killed: [] };
@@ -186,123 +164,86 @@ describe('superviseGroup — abort wiring', () => {
     assert.equal(process.listenerCount('SIGTERM'), before);
   });
 
-  it('#5913: the close gate spawns with forwarding already armed, and leaves none behind', async () => {
+  it('#5913: a handoff child spawns with forwarding already armed, and leaves none behind', async () => {
     const before = process.listenerCount('SIGTERM');
     let atSpawn = null;
-    // Not '' — win32 spawns gates through cmd, which drops an empty argument.
-    const result = await defaultGateRunner(process.execPath, ['-e', '0'], {
-      cwd: process.cwd(),
-      gateName: 'lint',
-      log: () => {},
+    const { status } = await spawnStreamAsync(process.execPath, ['-e', '0'], {
       spawnImpl: (...a) => {
         atSpawn = process.listenerCount('SIGTERM');
         return spawn(...a);
       },
     });
-    assert.deepEqual(result, { status: 0 });
+    assert.equal(status, 0);
     assert.equal(atSpawn, before + 1);
     assert.equal(process.listenerCount('SIGTERM'), before);
   });
 });
 
-describe('the close `test` gate is bounded (Story #5377)', () => {
-  it('AC-3: runCloseValidation hands the full-suite gate the coverage wall clock', async () => {
-    const seen = [];
-    await runCloseValidation({
-      cwd: '/repo',
-      gates: [
-        { name: 'test', cmd: 'npm', args: ['test'], fullSuiteLock: true },
-        { name: 'lint', cmd: 'npm', args: ['run', 'lint'] },
-      ],
-      config: {},
-      runner: async (_cmd, _args, opts) => {
-        seen.push(opts);
-        return { status: 0 };
-      },
-    });
-    const test = seen.find((o) => o.gateName === 'test');
-    const lint = seen.find((o) => o.gateName === 'lint');
-    // The coverage wall clock, resolved from config.
-    assert.equal(test.timeoutMs, COVERAGE_GATE_DEFAULTS.timeoutMs);
-    // The gate's lock wait derives from that same kill bound.
-    assert.equal(
-      resolveFullSuiteLockBudget(test.timeoutMs).waitMs,
-      Math.max(300_000, COVERAGE_GATE_DEFAULTS.timeoutMs),
-    );
-    assert.equal(
-      lint.timeoutMs,
-      undefined,
-      'only the full-suite gate is bounded here',
-    );
-    // The lock-expiry line names the gate's own command.
-    assert.equal(test.lockOptions.rerunCommand, 'npm test');
-    assert.equal(lint.lockOptions, undefined);
-    for (const opts of [test, lint]) {
-      assert.equal(opts.env, undefined, 'no defer opt-in env is injected');
-    }
+describe('the locked `test` gate is bounded (Story #5377)', () => {
+  let lockDir;
+  let lockPath;
+  beforeEach(() => {
+    lockDir = makeTempDir('mandrel-gate-defer-');
+    lockPath = path.join(lockDir, 'full-suite.lock');
   });
+  afterEach(() => fs.rmSync(lockDir, { recursive: true, force: true }));
 
-  it('a configured coverage.timeoutMs reaches the full-suite gate', async () => {
-    const seen = [];
-    await runCloseValidation({
-      cwd: '/repo',
-      gates: [
-        { name: 'test', cmd: 'npm', args: ['test'], fullSuiteLock: true },
-      ],
-      config: {
-        delivery: {
-          quality: { gates: { coverage: { timeoutMs: 1_800_000 } } },
-        },
-      },
-      runner: async (_cmd, _args, opts) => {
-        seen.push(opts);
-        return { status: 0 };
-      },
-    });
-    assert.equal(seen[0].timeoutMs, 1_800_000);
-    assert.equal(
-      resolveFullSuiteLockBudget(seen[0].timeoutMs).waitMs,
-      1_800_000,
-    );
-  });
-
-  it('a deferred full-suite gate reports the lock-expiry exit without spawning', async () => {
-    const lockDir = makeTempDir('mandrel-gate-defer-');
-    try {
-      const lockPath = path.join(lockDir, 'full-suite.lock');
-      const marker = path.join(lockDir, 'spawned');
-      const holder = acquireSweepLock({ lockPath, timeoutMs: 600_000 });
-      const lines = [];
-      const result = await defaultGateRunner(
-        process.execPath,
-        [
-          '-e',
-          `require('node:fs').writeFileSync(${JSON.stringify(marker)}, '')`,
-        ],
+  it('AC-3: the suite gets the coverage wall clock, configured or default', async () => {
+    const boundFor = async (config) => {
+      let seen;
+      await runLockedSuite(
+        { cmd: 'npm', args: ['test'], cwd: lockDir, log: () => {} },
         {
-          cwd: lockDir,
-          gateName: 'test',
-          log: (m) => lines.push(m),
-          fullSuiteLock: true,
-          lockOptions: { lockPath, waitMs: 0, rerunCommand: 'npm test' },
+          config,
+          env: {},
+          lockOptions: { lockPath },
+          runSuiteImpl: async (opts) => {
+            seen = opts;
+            return 0;
+          },
         },
       );
-      holder.release();
-      assert.deepEqual(result, { status: LOCK_WAIT_EXPIRED_EXIT_CODE });
-      assert.equal(fs.existsSync(marker), false, 'nothing was spawned');
-      const expiry = lines.find((l) => l.includes('⌛'));
-      assert.ok(expiry, lines.join('\n'));
-      assert.match(
-        expiry,
-        new RegExp(
-          `holder ${holder.ownerId}, pid ${process.pid}, lock age \\d+s`,
-        ),
-      );
-      assert.match(expiry, /Re-run once it finishes: npm test/);
-      assert.doesNotMatch(lines.join('\n'), /spawning anyway/);
-    } finally {
-      fs.rmSync(lockDir, { recursive: true, force: true });
-    }
+      return seen.timeoutMs;
+    };
+    assert.equal(await boundFor({}), COVERAGE_GATE_DEFAULTS.timeoutMs);
+    const timeoutMs = 1_800_000;
+    const configured = {
+      delivery: { quality: { gates: { coverage: { timeoutMs } } } },
+    };
+    assert.equal(await boundFor(configured), timeoutMs);
+  });
+
+  it('a held lock ends it with the lock-expiry exit, without spawning', async () => {
+    const marker = path.join(lockDir, 'spawned');
+    const holder = acquireSweepLock({ lockPath, timeoutMs: 600_000 });
+    const lines = [];
+    const script = `require('node:fs').writeFileSync(${JSON.stringify(marker)}, '')`;
+    const status = await runLockedSuite(
+      {
+        cmd: process.execPath,
+        args: ['-e', script],
+        cwd: lockDir,
+        log: (m) => lines.push(m),
+      },
+      {
+        config: {},
+        env: {},
+        lockOptions: { lockPath, waitMs: 0, rerunCommand: 'npm test' },
+      },
+    );
+    holder.release();
+    assert.equal(status, LOCK_WAIT_EXPIRED_EXIT_CODE);
+    assert.equal(fs.existsSync(marker), false, 'nothing was spawned');
+    const expiry = lines.find((l) => l.includes('⌛'));
+    assert.ok(expiry, lines.join('\n'));
+    assert.match(
+      expiry,
+      new RegExp(
+        `holder ${holder.ownerId}, pid ${process.pid}, lock age \\d+s`,
+      ),
+    );
+    assert.match(expiry, /Re-run once it finishes: npm test/);
+    assert.doesNotMatch(lines.join('\n'), /spawning anyway/);
   });
 });
 
@@ -355,22 +296,15 @@ describe('gate children are process groups (Story #5377)', {
     await assertGone(worker, 'the worker dies with its group');
   });
 
-  it('AC-2: a close `test` gate killed by its timeout leaves no surviving worker and exits 124', async () => {
+  it('AC-2: a child killed by its timeout leaves no surviving worker and exits 124', async () => {
     const pidFile = path.join(dir, 'worker.pid');
-    const lines = [];
-    const result = await defaultGateRunner(
+    const result = await spawnStreamAsync(
       process.execPath,
       [path.join(fixtures, 'suite-tree.mjs'), pidFile],
-      {
-        cwd: dir,
-        gateName: 'test',
-        log: (m) => lines.push(m),
-        fullSuiteLock: true,
-        timeoutMs: 3_000,
-      },
+      { cwd: dir, timeoutMs: 3_000 },
     );
-    assert.deepEqual(result, { status: 124 });
-    assert.match(lines.join('\n'), /exceeded 3000ms/);
+    assert.equal(result.status, 124);
+    assert.equal(result.timedOut, true);
     const worker = Number(fs.readFileSync(pidFile, 'utf8'));
     await assertGone(worker, 'the worker dies with its group');
   });
@@ -470,42 +404,26 @@ describe('buildDefaultGates — lint command resolution', () => {
     assert.deepEqual([disabled.cmd, ...disabled.args], ['npm', 'run', 'lint']);
   });
 
-  // The gate name and its parallel-partition membership are part of the
-  // contract: a consumer pointing `lint` at a scoped command must not move it
-  // out of the phase whose floor it was setting, nor rename the evidence key.
-  it('keeps its name and its parallel partition under both configurations', () => {
+  // The gate name is part of the contract: a consumer pointing `lint` at a
+  // scoped command must not move it out of the lanes, nor rename its result.
+  it('keeps its name under both configurations', () => {
     for (const config of [
       {},
       { project: { commands: { lint: 'make lint' } } },
     ]) {
-      const gates = buildDefaultGates({ config, packageScripts: {} });
-      const { independent, serial } = partitionGates(gates);
-      assert.ok(
-        independent.some((g) => g.name === 'lint'),
-        'lint must stay in the parallel partition',
-      );
-      assert.ok(!serial.some((g) => g.name === 'lint'));
+      assert.equal(lintGate(config).name, 'lint');
     }
   });
 });
 
 describe('isIndependentGate (Story #5997)', () => {
-  it('names exactly the gates partitionGates puts in the independent bucket', () => {
-    const names = [
+  it('names the read-only gates that may share the lanes', () => {
+    for (const name of [
       'typecheck',
       'lint',
       'format',
-      'test',
-      'quality-preview-crap',
-      'coverage',
-      'unknown',
-    ];
-    const { independent } = partitionGates(names.map((name) => ({ name })));
-    assert.deepEqual(
-      names.filter(isIndependentGate),
-      independent.map((g) => g.name),
-    );
-    for (const name of ['typecheck', 'lint', 'format']) {
+      'check-baselines-independent',
+    ]) {
       assert.equal(isIndependentGate(name), true, name);
     }
     for (const name of ['test', 'quality-preview-crap', 'quality-preview']) {

@@ -15,7 +15,6 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASELINES_GATE_NAMES as REAL_BASELINES_GATE_NAMES } from '../.agents/scripts/lib/close-validation/gates.js';
 import { makeFakeGh } from './helpers/fake-gh.js';
 
 const REPO_ROOT = path
@@ -28,34 +27,7 @@ const SUT_URL = pathToFileURL(
 const GIT_UTILS_URL = pathToFileURL(
   path.resolve(REPO_ROOT, '.agents/scripts/lib/git-utils.js'),
 ).href;
-const CLOSE_VALIDATION_GATES_URL = pathToFileURL(
-  path.resolve(REPO_ROOT, '.agents/scripts/lib/close-validation/gates.js'),
-).href;
-const CLOSE_VALIDATION_RUNNER_URL = pathToFileURL(
-  path.resolve(REPO_ROOT, '.agents/scripts/lib/close-validation/runner.js'),
-).href;
 
-/**
- * Apply a close-validation mock across the split modules:
- * `buildDefaultGates` lives in `close-validation/gates.js` and
- * `runCloseValidation` in `close-validation/runner.js`, so a single
- * legacy-shaped `{ namedExports }` bag is fanned out to both URLs.
- */
-function mockCloseValidation(t, { namedExports }) {
-  const { buildDefaultGates, runCloseValidation } = namedExports;
-  t.mock.module(CLOSE_VALIDATION_GATES_URL, {
-    namedExports: {
-      // `single-story-close/runner.js` statically imports the
-      // split baselines gate names alongside the builder, so a mock that
-      // omits them fails to link the module under test.
-      BASELINES_GATE_NAMES: REAL_BASELINES_GATE_NAMES,
-      buildDefaultGates,
-    },
-  });
-  t.mock.module(CLOSE_VALIDATION_RUNNER_URL, {
-    namedExports: { runCloseValidation },
-  });
-}
 const FAILED_TERMINAL_URL = pathToFileURL(
   path.resolve(
     REPO_ROOT,
@@ -170,15 +142,6 @@ function gitUtilsMock() {
         gitFetchWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
         gitPullWithRetry: async () => ({ status: 0, stdout: '', stderr: '' }),
       }),
-    },
-  };
-}
-
-function closeValidationMock() {
-  return {
-    namedExports: {
-      buildDefaultGates: () => [],
-      runCloseValidation: async () => ({ ok: true, failed: [] }),
     },
   };
 }
@@ -600,7 +563,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, gitUtilsMock());
-    mockCloseValidation(t, closeValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
     return {
       storyId: 2839,
@@ -760,7 +722,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, gitUtilsMock());
-    mockCloseValidation(t, closeValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
 
     const { runSingleStoryClose } = await import(`${SUT_URL}?t=override`);
@@ -876,7 +837,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         throw new Error(`unexpected gh: ${args.join(' ')}`);
       });
       t.mock.module(GIT_UTILS_URL, gitUtilsMock());
-      mockCloseValidation(t, closeValidationMock());
       t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
 
       const { runSingleStoryClose } = await import(
@@ -958,7 +918,6 @@ describe('runSingleStoryClose review-halt orchestration', () => {
         throw new Error(`unexpected gh: ${args.join(' ')}`);
       });
       t.mock.module(GIT_UTILS_URL, landedGitUtilsMock());
-      mockCloseValidation(t, closeValidationMock());
       t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
       const { runSingleStoryClose } = await import(
         `${SUT_URL}?t=gate-${label.replaceAll(' ', '-')}`
@@ -1037,7 +996,6 @@ describe('runSingleStoryClose no-verdict halt (Story #5982)', () => {
       throw new Error(`unexpected gh: ${args.join(' ')}`);
     });
     t.mock.module(GIT_UTILS_URL, gitUtilsMock());
-    mockCloseValidation(t, closeValidationMock());
     t.mock.module(WORKTREE_MANAGER_URL, worktreeManagerMock());
     return {
       storyId: 2839,

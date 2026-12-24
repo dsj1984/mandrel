@@ -29,8 +29,14 @@ import {
   planRatchetShrink,
   rescoreReport,
 } from '../story-close/ratchet-shrink-writeback.js';
+import { preflightProven } from './preflight.js';
 import { runRatchet, settleReport } from './ratchet-run.js';
-import { rekeyOverCommit } from './seat-commit.js';
+import {
+  moveOverCommit,
+  recordResult,
+  resultOf,
+  settingsCommandOf,
+} from './results.js';
 import { creditSkip, gitLine, ran, skipped } from './shared.js';
 
 const BANK = 'bank-lower-baselines';
@@ -171,7 +177,7 @@ function commitPlans(ctx, plans, step) {
     ctx.git(ctx.cwd, 'restore', '--staged', '--worktree', '--', ...paths);
     return refused;
   }
-  rekeyOverCommit(ctx, { kinds: [], paths });
+  moveOverCommit(ctx, paths);
   return null;
 }
 
@@ -197,15 +203,15 @@ function settle(ctx, name, { written, refused, plans, verb }) {
  * the reports preflight produced; a ratchet it did not run is run here.
  */
 export async function stepBankLowerBaselines(ctx) {
-  if (ctx.state.bankHead === ctx.head) {
-    return creditSkip(BANK, `already banked at ${ctx.head.slice(0, 12)}`);
+  const command = settingsCommandOf(ctx, { cmd: BANK });
+  if (resultOf(ctx, BANK, command)) {
+    return creditSkip(BANK, 'already banked for this content');
   }
   const plans = [await planBudget(ctx, planContextBudgetShrink)];
   for (const ratchet of BANKED_RATCHETS) {
     plans.push(await planShrink(ctx, ratchet));
   }
   const written = plans.filter((p) => p.envelope);
-  const clean = ctx.state.preflightHead === ctx.head;
   const refused =
     written.length > 0
       ? commitPlans(ctx, written, {
@@ -216,9 +222,7 @@ export async function stepBankLowerBaselines(ctx) {
           ],
         })
       : null;
-  if (!refused) ctx.state.bankHead = ctx.head;
-  // The rows now read what the checks just measured, so preflight still holds.
-  if (clean) ctx.state.preflightHead = ctx.head;
+  if (!refused) recordResult(ctx, BANK, command);
   return settle(ctx, BANK, { written, refused, plans, verb: 'lowered' });
 }
 
@@ -235,7 +239,7 @@ function rescoreRuns(ctx, plans, refused) {
 
 /** No result to report when no earlier round lowered anything needed again. */
 export async function stepRestoreBanked(ctx) {
-  if (ctx.state.preflightHead === ctx.head) return [];
+  if (preflightProven(ctx)) return [];
   const plans = [await planBudget(ctx, planContextBudgetRestore)];
   for (const ratchet of BANKED_RATCHETS) {
     plans.push(await planRestore(ctx, ratchet));

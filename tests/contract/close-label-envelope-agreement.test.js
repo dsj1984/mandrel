@@ -11,9 +11,11 @@ import { rmSync } from 'node:fs';
 import { after, describe, it } from 'node:test';
 import { setGraphqlAvailability } from '../../.agents/scripts/lib/gh-exec.js';
 import { BLOCK_CLASS_RECOVERY } from '../../.agents/scripts/lib/orchestration/block-class-recovery.js';
+import { LIGHT_RECEIPT_MARKER } from '../../.agents/scripts/lib/orchestration/light-suitability.js';
 import { MERGE_UNLANDED_BLOCK_CLASSES } from '../../.agents/scripts/lib/orchestration/merge-block-class.js';
 import { failedTerminalFor } from '../../.agents/scripts/lib/orchestration/single-story-close/failed-terminal.js';
 import { runBaseSyncPhase } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/base-sync.js';
+import { runBranchCheckPhase } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/branch-check.js';
 import { runGraphqlPreflight } from '../../.agents/scripts/lib/orchestration/single-story-close/phases/graphql-preflight.js';
 import {
   blockOnUnlanded,
@@ -25,6 +27,7 @@ import {
   NEXT_COMMANDS,
   terminalFromWaitOutcome,
 } from '../../.agents/scripts/lib/orchestration/story-deliver-terminal.js';
+import { runStoryHandoff } from '../../.agents/scripts/lib/orchestration/story-handoff.js';
 import {
   holdForCiRatchet,
   ratchetWaitOutcome,
@@ -58,11 +61,11 @@ after(() => {
   rmSync(tempRoot, { recursive: true, force: true });
 });
 
-function recordingProvider() {
+function recordingProvider(body = '') {
   let labels = ['agent::closing'];
   const updates = [];
   return {
-    getTicket: async () => ({ id: STORY, title: 'agreement', labels }),
+    getTicket: async () => ({ id: STORY, title: 'agreement', body, labels }),
     getTicketComments: async () => [],
     postComment: async () => ({ id: 1 }),
     deleteComment: async () => {},
@@ -238,6 +241,65 @@ describe('close label ↔ envelope agreement', () => {
       assertAgreement(label, provider, envelope);
     });
   }
+
+  /** The branch check over a branch git reports by `answers`, keyed by argv. */
+  async function branchCheck(provider, answers) {
+    const branch = `story-${STORY}`;
+    const known = {
+      'branch --show-current': branch,
+      'rev-parse HEAD': 'c'.repeat(40),
+      [`diff --numstat origin/main...${branch}`]: '9000\t0\tsrc/a.js',
+      [`diff --name-only origin/main...${branch}`]: 'src/a.js',
+      ...answers,
+    };
+    const git = (_cwd, ...args) => ({
+      status: 0,
+      stdout: known[args.join(' ')] ?? '',
+      stderr: '',
+    });
+    const err = await runBranchCheckPhase({
+      cwd: tempRoot,
+      storyId: STORY,
+      storyBranch: branch,
+      baseBranch: 'main',
+      config,
+      baseSync: null,
+      gitSpawn: git,
+      provider,
+      reviewOverridden: false,
+      onRevalidation: quiet,
+      progress: quiet,
+      runHandoff: (input, deps) =>
+        runStoryHandoff(input, {
+          ...deps,
+          git,
+          runCommand: () => assert.fail('a refused precheck spawns nothing'),
+          emitFriction: async () => true,
+        }),
+    }).then(
+      () => assert.fail('a handoff that is not ready throws'),
+      (e) => e,
+    );
+    err.closePhase = 'close-validation';
+    return failedTerminalFor(err, { storyId: STORY });
+  }
+
+  it('handoff blocks: blocked, recovery operator, flipped, its own next command', async () => {
+    const provider = recordingProvider(LIGHT_RECEIPT_MARKER);
+    const envelope = await branchCheck(provider, {});
+    assert.equal(envelope.blocked.blockClass, 'handoff-blocked');
+    assert.equal(envelope.nextCommand, `/mandrel-plan ${STORY}`);
+    assertAgreement('handoff-blocked', provider, envelope);
+  });
+
+  it('handoff finds something to fix: failed, no flip', async () => {
+    const provider = recordingProvider();
+    const envelope = await branchCheck(provider, {
+      'branch --show-current': 'main',
+    });
+    assert.equal(envelope.status, 'failed');
+    assertAgreement('fix-required', provider, envelope);
+  });
 
   const critical = {
     severity: { critical: 1 },

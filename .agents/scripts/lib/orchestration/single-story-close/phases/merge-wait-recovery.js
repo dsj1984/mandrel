@@ -215,7 +215,8 @@ async function leaveMergeToCi(ctx, sync) {
   }
   const mergedInto = sync.preSyncHead ?? null;
   const cwd = syncCwdOf(ctx);
-  rememberDeferral({ storyId, config, cwd, mergedInto, ciChecks });
+  const where = { storyId, config, baseBranch, cwd };
+  rememberDeferral({ ...where, mergedInto, ciChecks });
   return true;
 }
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 
@@ -7,6 +8,7 @@ import {
   appCheckStop,
   resolveAppCheck,
 } from '../../../.agents/scripts/lib/orchestration/story-handoff/app-check.js';
+import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 describe('resolveAppCheck', () => {
   const SKILL = path.join('/work', '.claude/skills/verify/SKILL.md');
@@ -77,7 +79,7 @@ describe('resolveAppCheck', () => {
 });
 
 describe('appCheckStop', () => {
-  const settle = (given, required = true) => {
+  const settle = (given, required = true, { state = {}, screens } = {}) => {
     const calls = [];
     const ctx = {
       cwd: '/work',
@@ -85,6 +87,7 @@ describe('appCheckStop', () => {
       baseBranch: 'main',
       head: 'abc',
       appCheck: null,
+      state,
       git: (_cwd, ...args) => {
         calls.push(args);
         return { status: 0, stdout: 'src/Nav.tsx\n' };
@@ -92,7 +95,7 @@ describe('appCheckStop', () => {
     };
     const stop = appCheckStop(ctx, given, ({ readFiles }) => {
       assert.deepEqual(readFiles(), ['src/Nav.tsx']);
-      return { required, reason: 'the change touches 1 UI path(s)' };
+      return { required, reason: 'the change touches 1 UI path(s)', screens };
     });
     assert.deepEqual(calls[0], ['diff', '--name-only', 'origin/main...abc']);
     return { stop, ctx };
@@ -141,5 +144,73 @@ describe('appCheckStop', () => {
     const { stop, ctx } = settle({}, false);
     assert.equal(stop, null);
     assert.equal(ctx.appCheck, null);
+  });
+
+  it('reuses a recorded answer while the screens are the ones it was given for', () => {
+    const state = {};
+    const answer = { status: 'checked', evidence: 'opened /home' };
+    settle(answer, true, { state, screens: 'v1' });
+    assert.deepEqual(state.appCheck, { ...answer, screens: 'v1' });
+    const again = settle({}, true, { state, screens: 'v1' });
+    assert.equal(again.stop, null);
+    assert.equal(again.ctx.appCheck.evidence, 'opened /home');
+    const changed = settle({}, true, { state, screens: 'v2' });
+    assert.equal(changed.stop.cause, 'app-check');
+  });
+
+  it('a new answer replaces the recorded one', () => {
+    const recorded = { status: 'checked', evidence: 'old', screens: 'v1' };
+    const state = { appCheck: recorded };
+    const given = { status: 'not-possible', evidence: 'no seed data' };
+    const { ctx } = settle(given, true, { state, screens: 'v1' });
+    assert.equal(ctx.appCheck.evidence, 'no seed data');
+    assert.deepEqual(state.appCheck, { ...given, screens: 'v1' });
+  });
+
+  it('never reuses an answer when the screens are unknown', () => {
+    const state = {
+      appCheck: { status: 'checked', evidence: 'x', screens: null },
+    };
+    const { stop } = settle({}, true, { state, screens: null });
+    assert.equal(stop.cause, 'app-check');
+  });
+});
+
+describe('the screens an answer was given for', () => {
+  const screensOf = (cwd, match) =>
+    resolveAppCheck(
+      { readFiles: () => match.matchedPaths, cwd, config: {} },
+      {
+        exists: () => true,
+        matchWebSurfaceFn: () => ({
+          detected: true,
+          webSurface: true,
+          indeterminate: false,
+          ...match,
+        }),
+      },
+    ).screens;
+
+  it('change with a screen file, its removal or a further screen, and nothing else', () => {
+    const cwd = makeTempDir('app-check-');
+    const write = (name, text) => fs.writeFileSync(path.join(cwd, name), text);
+    write('Nav.tsx', 'one');
+    write('util.js', 'one');
+    const nav = { matchedPaths: ['Nav.tsx'] };
+    const first = screensOf(cwd, nav);
+    write('util.js', 'two');
+    assert.equal(screensOf(cwd, nav), first);
+    const more = screensOf(cwd, { matchedPaths: ['Nav.tsx', 'New.tsx'] });
+    assert.notEqual(more, first);
+    write('Nav.tsx', 'two');
+    const edited = screensOf(cwd, nav);
+    assert.notEqual(edited, first);
+    fs.rmSync(path.join(cwd, 'Nav.tsx'));
+    assert.notEqual(screensOf(cwd, nav), edited);
+  });
+
+  it('are unknown when the change set could not be read', () => {
+    const match = { matchedPaths: [], indeterminate: true };
+    assert.equal(screensOf('/work', match), null);
   });
 });

@@ -100,7 +100,6 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/bootstrap/preflight.js',
   '.agents/scripts/lib/bootstrap/project-bootstrap.js',
   '.agents/scripts/lib/bootstrap/prompt.js',
-  '.agents/scripts/lib/close-validation/process.js',
   '.agents/scripts/lib/format-generated-json.js',
   '.agents/scripts/lib/gh-exec.js',
   '.agents/scripts/lib/git-utils.js',
@@ -154,11 +153,6 @@ const RAW_CAPTURE_SITES = {
   '.agents/scripts/lib/bootstrap/prompt.js': {
     reason: GIT_PROBE_REASON,
     sites: { spawnSync: 1 },
-  },
-  '.agents/scripts/lib/close-validation/process.js': {
-    reason:
-      'async gate runner: streams line-prefixed stdio as it arrives; spawn() is the injectable default seam and has no buffer to overflow',
-    sites: { 'spawn (seam)': 1 },
   },
   '.agents/scripts/lib/format-generated-json.js': {
     reason: `${SEAM_REASON} (biome --stdin formats one generated file)`,

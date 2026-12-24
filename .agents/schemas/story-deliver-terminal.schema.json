@@ -77,7 +77,7 @@
     },
     "gates": {
       "type": "object",
-      "description": "Outcome of each close gate this invocation was responsible for. A gate the run skipped (--skip-validation, or a phase it never reached) reports \"skipped\" rather than being omitted, so a missing gate is never mistaken for a passing one. \"overridden\" is distinct from both: the gate ran, it FAILED, and an operator authorized delivery anyway via --override-review-block with a recorded reason. Reporting that as \"passed\" would erase the one fact a reader of this envelope most needs, and reporting it as \"skipped\" would claim the gate never ran. codeReview alone also reports \"unreviewed\" (a review produced no verdict at all: CLI not logged in, out of quota, unparseable output, a skipped optional reviewer, an unresolvable base), \"partial\" (part of the diff went unreviewed) and \"degraded\" (the diff was reviewed with reduced context only), with precedence overridden > unreviewed > partial > degraded > passed. All three are reported, not blocking, unless delivery.codeReview.onNoVerdict is \"block\", which halts on unreviewed or partial. \"deferred\" means CI owns the gate and nothing ran here: the coverage capture declared its slice over this host's budget (exit 76) under coverage.onOverBudget: defer-to-ci, or coverage.suiteOfRecord: ci (Story #5955) deferred it before anything spawned; there a deferred capture leaves the coverage-reading gates \"skipped\". After a conflict-free base merge left to the base branch's required checks every registered gate is \"deferred\", validation included, each under its own name.",
+      "description": "Outcome of each gate over the content this close would land, as the handoff reported it: a close over a branch a ready handoff already checked starts none and names the same gates. A gate the run skipped (--skip-validation, or a phase it never reached) reports \"skipped\" rather than being omitted, so a missing gate is never mistaken for a passing one. \"overridden\" is distinct from both: the gate ran, it FAILED, and an operator authorized delivery anyway via --override-review-block with a recorded reason. Reporting that as \"passed\" would erase the one fact a reader of this envelope most needs, and reporting it as \"skipped\" would claim the gate never ran. codeReview alone also reports \"unreviewed\" (a review produced no verdict at all: CLI not logged in, out of quota, unparseable output, a skipped optional reviewer, an unresolvable base), \"partial\" (part of the diff went unreviewed) and \"degraded\" (the diff was reviewed with reduced context only), with precedence overridden > unreviewed > partial > degraded > passed. All three are reported, not blocking, unless delivery.codeReview.onNoVerdict is \"block\", which halts on unreviewed or partial. \"deferred\" means CI owns the gate and nothing ran here: the coverage capture declared its slice over this host's budget (exit 76) under coverage.onOverBudget: defer-to-ci, or coverage.suiteOfRecord: ci (Story #5955) deferred it before anything spawned; there a deferred capture leaves the coverage-reading gates \"skipped\". After a conflict-free base merge left to the base branch's required checks every registered gate is \"deferred\", validation included, each under its own name.",
       "additionalProperties": {
         "type": "string",
         "enum": [
@@ -140,7 +140,7 @@
     },
     "blocked": {
       "type": ["object", "null"],
-      "description": "Present iff status === \"blocked\". blockClass comes from the shared classifier (merge-block-class.js) or a close phase that refuses for an operator (review-cap, review-no-verdict, base-sync-refused, graphql-auth, ci-ratchet-red), never an ad hoc string; every class has a row in BLOCK_CLASS_RECOVERY.",
+      "description": "Present iff status === \"blocked\". blockClass comes from the shared classifier (merge-block-class.js) or a close phase that refuses for an operator (review-cap, review-no-verdict, base-sync-refused, handoff-blocked, graphql-auth, ci-ratchet-red), never an ad hoc string; every class has a row in BLOCK_CLASS_RECOVERY.",
       "required": ["blockClass", "reason", "recovery"],
       "properties": {
         "blockClass": {
@@ -159,6 +159,7 @@
             "review-cap",
             "review-no-verdict",
             "base-sync-refused",
+            "handoff-blocked",
             "graphql-auth",
             "ci-ratchet-red"
           ]
@@ -239,7 +240,7 @@
     },
     "lockWait": {
       "type": ["object", "null"],
-      "description": "Story #5377 — full-suite lock accounting for this close: how long its gates waited, in total, for another full suite on the same host to release the lock, and whether a wait expired. null when the close never waited. Distinct from waitBudget, which is merge-wait accounting only. An expired wait inside close spawns nothing, and the close ends pending at phase close-validation with nextCommand re-running close.",
+      "description": "Story #5377 — full-suite lock accounting for this close: how long the suite of the handoff it ran waited, in total, for another full suite on the same host to release the lock, and whether a wait expired. null when the close never waited. Distinct from waitBudget, which is merge-wait accounting only. An expired wait inside close spawns nothing, and the close ends pending at phase close-validation with nextCommand re-running close.",
       "required": ["waitedSeconds", "expired"],
       "properties": {
         "waitedSeconds": { "type": "number", "minimum": 0 },
@@ -318,7 +319,7 @@
     },
     "revalidation": {
       "type": "object",
-      "description": "What close did with its gates after merging the base. applied is deferred-to-ci (no gate ran: reason conflict-free-merge, or already-deferred when close ran again at a commit it had already left to CI; deferredGates names the gates and ciChecks the base branch's required checks that take over) or full (every gate ran; reason says why nothing was deferred: conflict-resolved, no-ready-handoff, no-required-checks or required-checks-unreadable, with detail naming the baseline files or the read error). Absent when nothing was merged at a commit never deferred, and under --skip-validation, where there was no gate to defer or run.",
+      "description": "Who checks the content close made by merging the base. applied is deferred-to-ci (no gate ran: reason conflict-free-merge, or already-deferred when close ran again over content it had already left to CI; deferredGates names the gates and ciChecks the base branch's required checks that take over) or full (the handoff ran again; reason says why nothing was deferred: conflict-resolved, no-ready-handoff, no-required-checks or required-checks-unreadable, with detail naming the baseline files or the read error). Absent when nothing was merged into content never deferred, and under --skip-validation, where there was no gate to defer or run.",
       "required": ["applied", "reason", "deferredGates", "ciChecks"],
       "properties": {
         "applied": { "enum": ["full", "deferred-to-ci"] },

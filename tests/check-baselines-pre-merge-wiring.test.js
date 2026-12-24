@@ -11,7 +11,10 @@ import {
   BASELINES_GATE_NAMES,
   buildDefaultGates,
 } from '../.agents/scripts/lib/close-validation/gates.js';
-import { runCloseValidation } from '../.agents/scripts/lib/close-validation/runner.js';
+import {
+  baselineComparePreflight,
+  postCaptureGates,
+} from '../.agents/scripts/lib/orchestration/handoff-gates.js';
 
 describe('pre-merge gate chain — Task #1917 contract', () => {
   it('buildDefaultGates includes the unified check-baselines gate', () => {
@@ -87,46 +90,6 @@ describe('check-baselines epic baseRef threading — Story #3890', () => {
       'no epic branch → no BASELINE_REF overlay → gate keeps default/consumer-config base',
     );
   });
-
-  it('threads the gate env through to the runner (no parent-env mutation)', async () => {
-    const seen = [];
-    const runner = (cmd, args, opts) => {
-      seen.push({ name: opts.gateName, env: opts.env });
-      return { status: 0 };
-    };
-    // Build the canonical gate list, then isolate the check-baselines +
-    // an env-less control gate so the test exercises the env-threading
-    // path without invoking the format gate's git-backed changedFileScope.
-    const built = buildDefaultGates({ baseBranch: 'epic/4242' });
-    const baselinesGate = built.find(
-      (g) => g.name === BASELINES_GATE_NAMES.single,
-    );
-    assert.ok(baselinesGate?.env, 'fixture: baselines gate must carry env');
-    const gates = [{ name: 'lint', cmd: 'noop', args: [] }, baselinesGate];
-    await runCloseValidation({
-      cwd: process.cwd(),
-      gates,
-      runner,
-      useEvidence: false,
-    });
-    const baselinesCall = seen.find(
-      (c) => c.name === BASELINES_GATE_NAMES.single,
-    );
-    assert.ok(baselinesCall, 'check-baselines gate must have been dispatched');
-    assert.deepEqual(baselinesCall.env, { BASELINE_REF: 'origin/epic/4242' });
-    const lintCall = seen.find((c) => c.name === 'lint');
-    assert.ok(lintCall, 'control gate must have been dispatched');
-    assert.equal(
-      lintCall.env,
-      undefined,
-      'only check-baselines should receive the BASELINE_REF overlay',
-    );
-    assert.equal(
-      process.env.BASELINE_REF,
-      undefined,
-      'the gate-scoped env must not leak into the parent process',
-    );
-  });
 });
 
 describe('baselines fail-fast ordering — Story #5172', () => {
@@ -142,63 +105,34 @@ describe('baselines fail-fast ordering — Story #5172', () => {
       },
     },
   };
-  const splitGates = () =>
-    buildDefaultGates({
-      config: splitConfig,
-      presentBaselines: ['mutation', 'duplication', 'coverage', 'crap'],
-      // Registers the coverage-capture gate, which is the expensive step the
-      // parallel baselines entry now fails ahead of.
-      packageScripts: { 'test:coverage': 'c8 node --test' },
-    });
-
-  it('never starts coverage-capture when the coverage-independent baselines entry fails', async () => {
-    const invoked = [];
-    const runner = (_cmd, _args, opts) => {
-      invoked.push(opts.gateName);
-      return {
-        status: opts.gateName === BASELINES_GATE_NAMES.independent ? 1 : 0,
-      };
-    };
-    const result = await runCloseValidation({
-      cwd: process.cwd(),
-      gates: splitGates(),
-      runner,
-      useEvidence: false,
-    });
-    assert.equal(result.ok, false);
-    assert.equal(
-      result.failed[0].gate.name,
-      BASELINES_GATE_NAMES.independent,
-      'the coverage-independent entry must be the reported failure',
-    );
-    assert.ok(
-      !invoked.includes('coverage-capture'),
-      `coverage-capture must not run after a parallel-phase failure; invoked: ${invoked.join(', ')}`,
-    );
-    assert.ok(
-      !invoked.includes(BASELINES_GATE_NAMES.coverage),
-      'the coverage-consuming entry must not run either — it sits behind the capture',
-    );
+  /** The handoff's context over that config, with nothing proved yet. */
+  const ctx = () => ({
+    cwd: '/work',
+    config: splitConfig,
+    baseBranch: 'epic/4242',
+    depositor: 'coverage-capture',
+    scripts: { 'test:coverage': 'c8 node --test' },
+    presentBaselines: ['mutation', 'duplication', 'coverage', 'crap'],
+    getChangedFilesFn: () => null,
+    digests: null,
+    state: { results: {} },
   });
 
-  it('still runs the coverage-consuming entry after the capture when the parallel phase is green', async () => {
-    const invoked = [];
-    const runner = (_cmd, _args, opts) => {
-      invoked.push(opts.gateName);
-      return { status: 0 };
-    };
-    const result = await runCloseValidation({
-      cwd: process.cwd(),
-      gates: splitGates(),
-      runner,
-      useEvidence: false,
-    });
-    assert.equal(result.ok, true);
-    assert.ok(invoked.includes(BASELINES_GATE_NAMES.independent));
-    assert.ok(
-      invoked.indexOf('coverage-capture') <
-        invoked.indexOf(BASELINES_GATE_NAMES.coverage),
-      `the coverage artifact must be written before the gate that reads it; invoked: ${invoked.join(', ')}`,
+  it('compares at preflight what needs no coverage, ahead of the capture', () => {
+    const [compare, ...others] = baselineComparePreflight(ctx());
+    assert.deepEqual(others, []);
+    assert.equal(compare.key, BASELINES_GATE_NAMES.independent);
+    assert.ok(compare.args.includes('mutation,duplication'));
+    assert.deepEqual(compare.env, { BASELINE_REF: 'origin/epic/4242' });
+  });
+
+  it('scores behind the capture only what reads its artifact', () => {
+    const gates = postCaptureGates(ctx());
+    assert.deepEqual(
+      gates.map((g) => g.name),
+      ['quality-preview-crap', BASELINES_GATE_NAMES.coverage],
     );
+    assert.deepEqual(gates[1].env, { BASELINE_REF: 'origin/epic/4242' });
+    assert.equal(process.env.BASELINE_REF, undefined, 'no overlay leaks');
   });
 });

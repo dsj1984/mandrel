@@ -46,7 +46,7 @@ function crapOwnsSource(crap) {
 }
 
 /** An enabled CRAP gate's own source, else the coverage gate's. @param {{ crap: object, coverage: object }} gates */
-export function primaryCaptureSource({ crap, coverage }) {
+function primaryCaptureSource({ crap, coverage }) {
   return crapOwnsSource(crap)
     ? {
         coveragePath: crap.coveragePath,

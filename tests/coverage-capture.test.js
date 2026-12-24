@@ -15,8 +15,8 @@ import {
 } from '../.agents/scripts/lib/changed-files.js';
 import { createLockEventChannel } from '../.agents/scripts/lib/close-lock-events.js';
 import { getQuality } from '../.agents/scripts/lib/config-resolver.js';
-import { COVERAGE_TIMEOUT_EXIT_CODE } from '../.agents/scripts/lib/coverage-capture.js';
 import { handleCoverageCaptureHelp } from '../.agents/scripts/lib/coverage-capture-usage.js';
+import { TIMEOUT_EXIT_CODE } from '../.agents/scripts/lib/process-group.js';
 import { acquireSweepLock } from '../.agents/scripts/lib/single-story-sweep/sweep-lock.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
 import {
@@ -1091,11 +1091,11 @@ describe('runCoverageCapture — own CRAP coverage source (Story #5717)', () => 
   it('a timed-out CRAP pass names the configured captureScript', async () => {
     const h = ownHarness({
       failScript: 'test:coverage:py',
-      failCode: COVERAGE_TIMEOUT_EXIT_CODE,
+      failCode: TIMEOUT_EXIT_CODE,
     });
     assert.equal(
       await runCoverageCapture(argv('--cwd', '/repo'), h.deps),
-      COVERAGE_TIMEOUT_EXIT_CODE,
+      TIMEOUT_EXIT_CODE,
     );
     assert.match(
       h.log.error.join('\n'),

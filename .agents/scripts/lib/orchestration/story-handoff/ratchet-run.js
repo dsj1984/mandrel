@@ -51,14 +51,18 @@ export function settleReport(run, report) {
  * report keeps its raw output and carries none.
  *
  * @param {{ key: string, script: string, args: string[] }} ratchet
- * @param {{ logName: string, extra?: string[], env?: object }} opts
+ * @param {{ logName: string, extra?: string[], env?: object, signal?: AbortSignal }} opts
  * @returns {Promise<{ status: number, output: string, evidencePath: string, report?: object }>}
  */
-export async function runRatchet(ctx, ratchet, { logName, extra = [], env }) {
+export async function runRatchet(
+  ctx,
+  ratchet,
+  { logName, extra = [], env, signal },
+) {
   const prior = ctx.ratchetRuns[ratchet.key];
   if (prior) return prior;
   const args = [...ratchetArgs(ratchet), ...extra];
-  const run = await runLogged(ctx, logName, 'node', args, env);
+  const run = await runLogged(ctx, logName, 'node', args, env, signal);
   const report = readReport(run.output);
   const settled = report ? settleReport(run, report) : run;
   ctx.ratchetRuns[ratchet.key] = settled;

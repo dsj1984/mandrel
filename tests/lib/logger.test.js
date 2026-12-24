@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import {
   Logger,
   NOOP_LOGGER,
-  resolveLevel,
   setLevel,
 } from '../../.agents/scripts/lib/Logger.js';
 
@@ -97,15 +96,15 @@ describe('Logger lazy level resolution (Story #3329)', () => {
     mock.restoreAll();
   });
 
-  it('resolveLevel reads AGENT_LOG_LEVEL on every call (env-driven)', () => {
+  it('Logger.level reads AGENT_LOG_LEVEL on every call (env-driven)', () => {
     const prior = process.env.AGENT_LOG_LEVEL;
     try {
       process.env.AGENT_LOG_LEVEL = 'verbose';
-      assert.equal(resolveLevel(), 'verbose');
+      assert.equal(Logger.level, 'verbose');
       process.env.AGENT_LOG_LEVEL = 'silent';
-      assert.equal(resolveLevel(), 'silent');
+      assert.equal(Logger.level, 'silent');
       process.env.AGENT_LOG_LEVEL = 'gibberish';
-      assert.equal(resolveLevel(), 'info', 'unrecognized → info');
+      assert.equal(Logger.level, 'info', 'unrecognized → info');
     } finally {
       if (prior === undefined) delete process.env.AGENT_LOG_LEVEL;
       else process.env.AGENT_LOG_LEVEL = prior;

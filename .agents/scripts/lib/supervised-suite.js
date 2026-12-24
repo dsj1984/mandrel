@@ -142,54 +142,6 @@ export function superviseSuite(child, opts) {
 }
 
 /**
- * A bare suite gets SIGKILL on a parent signal; a gate with its own cleanup
- * (a capture holding the lock) SIGTERM. A full-suite gate also gets the
- * handshake and reports its timings on release.
- *
- * @param {{ fullSuiteLock?: boolean, timeoutMs?: number, signal?: AbortSignal, env?: Record<string, string>, onLockEvent?: (event: object) => void }} opts
- * @param {{ lockWaitMs?: number }} [lock]
- */
-export function gateSupervision(opts, lock = {}) {
-  const base = {
-    timeoutMs: opts.timeoutMs,
-    abortSignal: opts.signal,
-    signalOnParentSignal: opts.fullSuiteLock ? 'SIGKILL' : 'SIGTERM',
-  };
-  if (!opts.fullSuiteLock) {
-    return { env: opts.env, supervise: (child) => superviseGroup(child, base) };
-  }
-  const handshake = suiteReadyHandshake();
-  return {
-    env: { ...opts.env, ...handshake.env },
-    supervise: (child, output) =>
-      reportOnRelease(
-        superviseSuite(child, { ...base, readyFile: handshake.file }),
-        (timings) => {
-          const full = { lockWaitMs: lock.lockWaitMs ?? 0, ...timings };
-          output.emit(output.prefix + formatSuiteTimings(full));
-          opts.onLockEvent?.({ kind: 'suite-timings', ...full });
-        },
-      ),
-  };
-}
-
-/**
- * @param {ReturnType<typeof superviseSuite>} supervisor
- * @param {(timings: object) => void} report
- */
-function reportOnRelease(supervisor, report) {
-  return {
-    get timedOut() {
-      return supervisor.timedOut;
-    },
-    release() {
-      supervisor.release();
-      report(supervisor.timings);
-    },
-  };
-}
-
-/**
  * Resolves the exit code, or `124` when the supervisor killed the suite.
  *
  * @param {{ cmd: string, args: string[], cwd: string, env?: Record<string, string>, timeoutMs?: number, readyTimeoutMs?: number, readyPollMs?: number, lockWaitMs?: number, spawnImpl?: typeof spawn, onTimings?: (timings: SuiteTimings) => void, onTimeout?: () => void }} opts

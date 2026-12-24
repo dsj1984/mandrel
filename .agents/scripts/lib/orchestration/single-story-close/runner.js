@@ -1,6 +1,3 @@
-import { sourcedTimings } from '../../close-lock-events.js';
-import { buildDefaultGates } from '../../close-validation/gates.js';
-import { runCloseValidation } from '../../close-validation/runner.js';
 import { getCiDelivery } from '../../config/ci.js';
 import { resolveConfig } from '../../config-resolver.js';
 import { getStoryBranch, gitSpawn, gitSyncWithEnv } from '../../git-utils.js';
@@ -13,13 +10,13 @@ import { createProvider } from '../../provider-factory.js';
 import { flipLabelAndNotify } from '../../single-story/story-merged-notify.js';
 import { WorktreeManager } from '../../worktree-manager.js';
 import { runCodeReview as runCodeReviewDefault } from '../code-review.js';
-import { readCreditTimings } from '../handoff-state.js';
 import { resolveOperatorFromCandidates } from '../lease-guard-shared.js';
 import { resolveRunScopedConfig } from '../run-scoped-config.js';
 import {
   acquireStoryLease,
   releaseStoryLease,
 } from '../single-story-lease-guard.js';
+import { runStoryHandoff } from '../story-handoff.js';
 import { resolveLandedPr } from '../story-head-pr.js';
 import { createStoryProgress } from '../story-progress.js';
 import { createPhaseTimer } from './phase-timer.js';
@@ -42,7 +39,6 @@ import {
   closeEnvelopeGates,
   preflightBlockedResult,
 } from './result.js';
-import { discardHeldReview } from './review-overlap.js';
 
 const progress = Logger.createProgress('single-story-close', { stderr: true });
 
@@ -79,8 +75,6 @@ async function acquireLease({ storyId }, deps) {
  * they are bound here and handed to the phases rather than imported there.
  */
 const MODULE_SEAMS = Object.freeze({
-  runCloseValidation,
-  buildDefaultGates,
   git: Object.freeze({ gitSpawn, gitSyncWithEnv }),
   runConfirmMergePhase,
 });
@@ -96,6 +90,11 @@ function resolveCloseDeps(options, injected) {
   return {
     ...MODULE_SEAMS,
     config,
+    // A Story's branch is checked by its own `.agentrc.json`.
+    resolveWorktreeConfig: injected.injectedConfig
+      ? () => injected.injectedConfig
+      : (cwd) => resolveConfig({ cwd }),
+    runHandoff: injected.injectedRunHandoff ?? runStoryHandoff,
     provider: injected.injectedProvider || createProvider(config),
     notify: injected.injectedNotify,
     sync: injected.injectedSync,
@@ -225,7 +224,7 @@ async function loadStoryPhase(ctx, deps) {
   });
 }
 
-/** One cheap GraphQL read here beats the gate chain plus a push. */
+/** One cheap GraphQL read here beats a handoff plus a push. */
 async function graphqlPreflightPhase(ctx, deps) {
   const preflight = await runGraphqlPreflight({
     storyId: ctx.storyId,
@@ -318,7 +317,7 @@ function landedPrePush(ctx) {
   );
   ctx.options = { ...ctx.options, skipValidation: true, skipSync: true };
   ctx.prePush = {
-    validationGates: null,
+    gates: null,
     lockWait: null,
     suiteTimings: null,
     pending: false,
@@ -340,7 +339,6 @@ function landedPr(ctx) {
 async function prePushPhase(ctx, deps) {
   ctx.prePush = await runPrePushPhases(ctx, deps);
   if (!ctx.prePush.pending) return null;
-  discardHeldReview(ctx.heldReview, 'validation pending', progress);
   return await finishDeferred(ctx.prePush.lockWait, {
     storyId: ctx.storyId,
     storyTitle: ctx.story.title,
@@ -419,10 +417,10 @@ function buildPrContext(ctx, deps) {
     baseSync: ctx.baseSync?.decision ?? null,
     pushOutcome: ctx.pr.pushOutcome ?? null,
     revalidation: ctx.prePush.revalidation,
-    suiteTimings: envelopeSuiteTimings(ctx, deps),
+    suiteTimings: ctx.prePush.suiteTimings,
     gates: closeEnvelopeGates(
       options,
-      ctx.prePush.validationGates,
+      ctx.prePush.gates,
       ctx.pr.reviewOverride,
       ctx.pr.reviewDegradations,
       {
@@ -431,17 +429,6 @@ function buildPrContext(ctx, deps) {
       },
     ),
   };
-}
-
-/**
- * The suite close spawned (`source: 'close'`), else — when its gates ran and
- * honoured the handoff's credit — the credited run's figures.
- */
-function envelopeSuiteTimings(ctx, deps) {
-  const { validationGates, suiteTimings } = ctx.prePush;
-  if (suiteTimings || !validationGates) return suiteTimings;
-  const credit = readCreditTimings(ctx.storyId, deps.config);
-  return credit && sourcedTimings(credit, 'credited-run');
 }
 
 function decideWaitForMerge(ctx, deps) {

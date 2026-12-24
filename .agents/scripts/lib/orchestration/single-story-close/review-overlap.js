@@ -1,19 +1,14 @@
 /**
- * The Story-scope review, overlapped with the close-validation gates: started
- * once the base is merged and held (computed, never posted)
- * until the PR exists. A deposit whose diff digest matches the diff at that
- * point **is** the held result, so nothing is computed. After PR-open a
- * pushed diff with a different digest discards it for a serial review of the
- * pushed SHA — a base-sync merge that moves only offsets keeps the digest.
- * Every non-degraded review close computes is deposited when it settles, so a
- * retry on the same diff adopts it. The held promise never rejects, so an
- * abandoned review leaves no unhandled rejection.
+ * The Story-scope review as close posts it, once the pull request exists: the
+ * review the handoff held when its diff digest is the pushed diff's — a
+ * base-sync merge that moves only offsets keeps the digest — else one computed
+ * here over the pushed SHA. Every non-degraded review close computes is
+ * deposited before it posts, so a retry on the same diff adopts it.
  */
 
 import { postReviewComment } from '../code-review.js';
 import {
   buildReviewDeposit,
-  computeReviewDiffDigest,
   depositAsComputedReview,
   probeHeldReviewDiff,
   resolveRefSha,
@@ -26,15 +21,8 @@ import {
   settleStoryScopeReview,
 } from './phases/code-review.js';
 
-/** @typedef {{ sha: string, baseRef: string|null, diffDigest: string|null, adopted: boolean, startedAtMs: number, settled: Promise<object> }} HeldReview */
-
 function resolveBranchSha({ cwd, storyBranch, gitSpawnFn }) {
   return resolveRefSha({ cwd, ref: storyBranch, gitSpawnFn });
-}
-
-function adoptedSettlement(deposit, atMs) {
-  const value = depositAsComputedReview(deposit);
-  return Promise.resolve({ ok: true, value, endedAtMs: atMs });
 }
 
 /** Deposit a computed result; a failed write is a warning, never a failure. */
@@ -58,132 +46,53 @@ function depositReview(args, held, result) {
   }
 }
 
-/** Compute the review of `held.sha`, held unposted; never rejects. */
-function computeHeldReview(args, held) {
-  const { nowMs = Date.now } = args;
-  return computeStoryScopeReview({
-    ...args,
-    headRef: held.sha,
-    deferPost: true,
-  }).then(
-    (value) => {
-      const endedAtMs = nowMs();
-      depositReview(args, held, value.result);
-      return { ok: true, value, endedAtMs };
-    },
-    (error) => ({ ok: false, error, endedAtMs: nowMs() }),
-  );
-}
-
-function holdReview(args, sha) {
-  const { progress, nowMs = Date.now } = args;
+/**
+ * The held review of `sha`, adopted or computed, unposted.
+ *
+ * @returns {Promise<object>}
+ */
+async function reviewOf(args, sha) {
   const { baseRef, diffDigest, deposit } = probeHeldReviewDiff({
     ...args,
     sha,
   });
-  const startedAtMs = nowMs();
-  const held = { sha, baseRef, diffDigest, adopted: !!deposit, startedAtMs };
   if (deposit) {
-    progress('REVIEW', `♻️ Adopting the deposited review; none computed.`);
-    return { ...held, settled: adoptedSettlement(deposit, startedAtMs) };
+    args.progress('REVIEW', '♻️ Adopting the deposited review; none computed.');
+    return depositAsComputedReview(deposit);
   }
-  return { ...held, settled: computeHeldReview(args, held) };
+  const computed = await computeStoryScopeReview({
+    ...args,
+    headRef: sha,
+    deferPost: true,
+  });
+  depositReview(args, { sha, baseRef, diffDigest }, computed.result);
+  return computed;
 }
 
+const postDeferred = (post) =>
+  postReviewComment({ ...post, upsertCommentFn: upsertStructuredComment });
+
 /**
+ * Review the pushed SHA on its open pull request; the branch name only when no
+ * SHA or PR number is known.
+ *
  * @param {{ cwd: string, storyId: number, storyBranch: string,
- *   baseBranch: string, provider: object, runCodeReviewFn: Function,
- *   gitSpawnFn: Function, progress: Function, config?: object,
- *   readDepositFn?: Function, writeDepositFn?: Function,
- *   nowMs?: () => number }} args
- * @returns {HeldReview|null} null when the SHA is unresolvable.
- */
-export function startHeldReview(args) {
-  const { cwd, storyBranch, gitSpawnFn, progress } = args;
-  const sha = resolveBranchSha({ cwd, storyBranch, gitSpawnFn });
-  if (!sha) {
-    progress(
-      'REVIEW',
-      `⏭ Could not resolve ${storyBranch}; the Story-scope review runs after PR-open.`,
-    );
-    return null;
-  }
-  return holdReview(args, sha);
-}
-
-export function discardHeldReview(held, reason, progress) {
-  if (!held) return;
-  progress('REVIEW', `🗑  Held Story-scope review discarded (${reason}).`);
-}
-
-/** Post the held review; records compute + post time, never the idle gap. */
-async function postHeldReview(held, args) {
-  const { recordDuration, nowMs = Date.now, postReportFn } = args;
-  const settledReview = await held.settled;
-  const computeMs = settledReview.endedAtMs - held.startedAtMs;
-  if (!settledReview.ok) {
-    recordDuration('code-review', computeMs);
-    throw settledReview.error;
-  }
-  const postStartedAtMs = nowMs();
-  try {
-    return await settleStoryScopeReview({
-      computed: settledReview.value,
-      storyId: args.storyId,
-      prUrl: args.prUrl,
-      prNumber: args.prNumber,
-      provider: args.provider,
-      progress: args.progress,
-      postReportFn:
-        postReportFn ??
-        ((post) =>
-          postReviewComment({
-            ...post,
-            upsertCommentFn: upsertStructuredComment,
-          })),
-    });
-  } finally {
-    recordDuration('code-review', computeMs + (nowMs() - postStartedAtMs));
-  }
-}
-
-/** Review `sha` and post it; the branch name only when no SHA or PR. */
-function reviewSerially(args, sha) {
-  if (args.prNumber == null || !sha) return runStoryScopeReview(args);
-  args.pauseTimer();
-  return postHeldReview(holdReview(args, sha), args);
-}
-
-/**
- * Post a held review whose diff digest matches the pushed diff, else review
- * the pushed SHA serially (deposited before it posts). Either phase is
- * untimed: the review records its own wall time.
+ *   baseBranch: string, prUrl: string, prNumber: number|null, provider: object,
+ *   runCodeReviewFn: Function, gitSpawnFn: Function, progress: Function,
+ *   config?: object, readDepositFn?: Function, writeDepositFn?: Function,
+ *   postReportFn?: Function }} args
  */
 export async function reviewAfterPrOpen(args) {
-  const { held, setPhase, progress } = args;
+  const { storyId, prUrl, prNumber, provider, progress } = args;
   const sha = resolveBranchSha(args);
-  if (held && args.prNumber != null) {
-    const pushedDigest = computeReviewDiffDigest({
-      cwd: args.cwd,
-      baseRef: held.baseRef,
-      headRef: sha,
-      gitSpawnFn: args.gitSpawnFn,
-    });
-    if (pushedDigest !== null && pushedDigest === held.diffDigest) {
-      setPhase('code-review');
-      args.pauseTimer();
-      progress(
-        'REVIEW',
-        `Posting the held Story-scope review → PR #${args.prNumber}...`,
-      );
-      return await postHeldReview(held, args);
-    }
-    discardHeldReview(
-      held,
-      'the pushed diff is not the reviewed diff; re-running serially',
-      progress,
-    );
-  }
-  setPhase('code-review');
-  return await reviewSerially(args, sha);
+  if (prNumber == null || !sha) return await runStoryScopeReview(args);
+  return await settleStoryScopeReview({
+    computed: await reviewOf(args, sha),
+    storyId,
+    prUrl,
+    prNumber,
+    provider,
+    progress,
+    postReportFn: args.postReportFn ?? postDeferred,
+  });
 }

@@ -1,6 +1,6 @@
 /**
  * Record-and-skip for validation gates: each pass is keyed by
- * `{ gateName, commitSha, commandConfigHash }` in
+ * `{ gateName, contentDigest, commandConfigHash }` in
  * `<tempRoot>/standalone/stories/story-<id>/validation-evidence.json`.
  * A perf optimization, NOT a trust boundary — pre-push and CI still run their
  * own checks, so tampering only skips local re-runs.
@@ -25,7 +25,8 @@ import { createAjv2020 } from './util/ajv.js';
 import { writeFileAtomic } from './util/atomic-write.js';
 import { withFileLock } from './util/file-lock.js';
 
-export const SCHEMA_VERSION = 1;
+/** A file of any other version is read as empty: nothing in it was checked. */
+export const SCHEMA_VERSION = 2;
 const DEFAULT_TEMP_DIR = 'temp';
 const EVIDENCE_FILENAME = 'validation-evidence.json';
 
@@ -121,9 +122,7 @@ export function hashCommandConfig({ cmd, args = [], cwd = '' } = {}) {
   if (typeof cmd !== 'string' || cmd.length === 0) {
     throw new Error('hashCommandConfig requires a non-empty `cmd` string.');
   }
-  const canonical = JSON.stringify({ cmd, args, cwd });
-  const digest = createHash('sha256').update(canonical).digest('hex');
-  return `sha256:${digest}`;
+  return sha256(JSON.stringify({ cmd, args, cwd }));
 }
 
 function emptyDoc(scopeId) {
@@ -135,7 +134,7 @@ function emptyDoc(scopeId) {
 }
 
 /**
- * Missing, unparseable, schema-invalid, or other-Story files all yield an
+ * Missing, unparseable, schema-invalid (an older version's), or other-Story files all yield an
  * empty document (so `shouldSkip` says no).
  *
  * @param {number|string} scopeId
@@ -163,11 +162,12 @@ export function loadEvidence(scopeId, opts = {}) {
 
 /**
  * Upsert a gate's pass record; a schema-invalid document throws before write.
+ * `digest` is the content the gate reads, from {@link digestFor}.
  *
  * @param {{
  *   storyId: number|string,
  *   gateName: string,
- *   sha: string,
+ *   digest: string,
  *   configHash: string,
  *   exitCode?: number,
  *   durationMs?: number|null,
@@ -182,49 +182,70 @@ export function recordPass(
   {
     storyId,
     gateName,
-    sha,
+    digest,
     configHash,
     exitCode = 0,
     durationMs = null,
-    inputFingerprint = null,
     scope,
     since,
   },
   opts = {},
 ) {
-  if (storyId == null || !gateName || !sha || !configHash) {
+  if (storyId == null || !gateName || !digest || !configHash) {
     throw new Error(
-      'recordPass requires { storyId, gateName, sha, configHash }.',
+      'recordPass requires { storyId, gateName, digest, configHash }.',
     );
   }
-  const resolved = resolveOpts(opts);
-  const evidenceOpts = {
-    ...resolved,
-    standalone: opts.standalone,
-  };
   const record = {
     gateName,
-    commitSha: sha,
+    contentDigest: digest,
     commandConfigHash: configHash,
     exitCode,
     durationMs,
-    inputFingerprint: isNonEmptyString(inputFingerprint)
-      ? inputFingerprint
-      : null,
     ...(scope ? { scope } : {}),
     ...(since ? { since } : {}),
-    timestamp: resolved.now().toISOString(),
+    timestamp: resolveOpts(opts).now().toISOString(),
   };
+  updateRecords(storyId, opts, (records) => [
+    ...records.filter((r) => r.gateName !== gateName),
+    record,
+  ]);
+  return record;
+}
+
+/**
+ * Record every pass held for the content `from` again for the content `to`: a
+ * commit the handoff made of nothing but baseline rows it had just checked.
+ * `configHashes` names the gates whose command changed with that commit.
+ *
+ * @param {{ storyId: number|string, from: string, to: string,
+ *   configHashes?: Record<string, string> }} move
+ * @param {Parameters<typeof recordPass>[1]} [opts]
+ */
+export function recordAgain(
+  { storyId, from, to, configHashes = {} },
+  opts = {},
+) {
+  const moved = (r) => ({
+    ...r,
+    contentDigest: to,
+    commandConfigHash: configHashes[r.gateName] ?? r.commandConfigHash,
+  });
+  updateRecords(storyId, opts, (records) =>
+    records.map((r) => (r.contentDigest === from ? moved(r) : r)),
+  );
+}
+
+/** Rewrite the records under the write lock, against other depositors. */
+function updateRecords(storyId, opts, update) {
+  const resolved = resolveOpts(opts);
+  const evidenceOpts = { ...resolved, standalone: opts.standalone };
   const file = evidencePath(storyId, evidenceOpts);
-  // Serializes the read-to-rename window against other depositing processes.
   withFileLock(
     `${file}.lock`,
     () => {
       const doc = loadEvidence(storyId, evidenceOpts);
-      doc.records = [
-        ...doc.records.filter((r) => r.gateName !== gateName),
-        record,
-      ];
+      doc.records = update(doc.records);
       assertValidEvidence(doc);
       writeFileAtomic(file, JSON.stringify(doc, null, 2), {
         fsImpl: resolved.fs,
@@ -232,7 +253,6 @@ export function recordPass(
     },
     { ...opts.lock, fsImpl: resolved.fs },
   );
-  return record;
 }
 
 function assertValidEvidence(doc) {
@@ -244,29 +264,52 @@ function assertValidEvidence(doc) {
   throw new Error(`Evidence document failed schema validation: ${detail}`);
 }
 
-function isNonEmptyString(value) {
-  return typeof value === 'string' && value.length > 0;
-}
+const sha256 = (text) =>
+  `sha256:${createHash('sha256').update(text).digest('hex')}`;
+
+const BASELINES_ENTRY = /\tbaselines$/;
 
 /**
- * `HEAD^{tree}` as `inputFingerprint`: survives close's base-sync moving HEAD
- * without changing content, so gates are not re-paid. `null` when unreadable
- * (SHA-only matching, never a false match).
+ * What the commit at `ref` holds: `tree` over everything, `code` over
+ * everything but `baselines/`. `null` when it cannot be read, so nothing
+ * matches it.
  *
  * @param {string} cwd Absolute worktree root.
- * @param {Function} [gitSpawnFn] `(cwd, ...args) => { status, stdout }`.
- * @returns {string|null} `tree:<oid>`, or `null` when unavailable.
+ * @param {Function} gitSpawnFn `(cwd, ...args) => { status, stdout }`.
+ * @returns {{ tree: string, code: string }|null}
  */
-export function treeFingerprint(cwd, gitSpawnFn) {
-  if (typeof gitSpawnFn !== 'function') return null;
+export function contentDigests(cwd, gitSpawnFn, ref = 'HEAD') {
+  let res;
   try {
-    const res = gitSpawnFn(cwd, 'rev-parse', 'HEAD^{tree}');
-    if (res?.status !== 0) return null;
-    const oid = String(res.stdout ?? '').trim();
-    return /^[0-9a-f]{40,64}$/.test(oid) ? `tree:${oid}` : null;
+    res = gitSpawnFn(cwd, 'ls-tree', '--full-tree', ref);
   } catch {
     return null;
   }
+  const entries = res?.status === 0 ? treeEntries(res.stdout) : [];
+  if (entries.length === 0) return null;
+  const code = entries.filter((line) => !BASELINES_ENTRY.test(line));
+  return { tree: sha256(entries.join('\n')), code: sha256(code.join('\n')) };
+}
+
+const treeEntries = (stdout) =>
+  String(stdout ?? '')
+    .split(/\r?\n/)
+    .filter(Boolean);
+
+/** The checks that never read `baselines/`; every other reads the whole tree. */
+const READS_NO_BASELINES = new Set(['typecheck', 'coverage-capture']);
+
+/**
+ * The digest `check`'s result is stored under: the one place that says what a
+ * check reads.
+ *
+ * @param {string} check
+ * @param {{ tree: string, code: string }|null} digests
+ * @returns {string|null}
+ */
+export function digestFor(check, digests) {
+  if (!digests) return null;
+  return READS_NO_BASELINES.has(check) ? digests.code : digests.tree;
 }
 
 /**
@@ -297,18 +340,18 @@ export function assertCleanTree(cwd, gitSpawnFn) {
 }
 
 /**
- * Skip only when gate and config hash match and either the SHA or a non-empty
- * input fingerprint matches; otherwise `reason` says why not.
+ * Skip only when the gate passed over this very content with this very
+ * command; otherwise `reason` says why not.
  *
- * @param {{ storyId: number|string, gateName: string, currentSha: string, configHash: string }} input
+ * @param {{ storyId: number|string, gateName: string, digest: string|null, configHash: string }} input
  * @param {{ cwd?: string, tempDir?: string, standalone?: boolean, fs?: object }} opts
  * @returns {{ skip: boolean, reason: string, record?: object }}
  */
 export function shouldSkip(
-  { storyId, gateName, currentSha, configHash, inputFingerprint = null },
+  { storyId, gateName, digest, configHash },
   opts = {},
 ) {
-  if (storyId == null || !gateName || !currentSha || !configHash) {
+  if (storyId == null || !gateName || !digest || !configHash) {
     return { skip: false, reason: 'missing-input' };
   }
   const doc = loadEvidence(storyId, opts);
@@ -317,16 +360,10 @@ export function shouldSkip(
   if (match.commandConfigHash !== configHash) {
     return { skip: false, reason: 'config-hash-mismatch', record: match };
   }
-  if (match.commitSha === currentSha) {
-    return { skip: true, reason: 'evidence-match', record: match };
+  if (match.contentDigest !== digest) {
+    return { skip: false, reason: 'content-mismatch', record: match };
   }
-  if (
-    isNonEmptyString(inputFingerprint) &&
-    match.inputFingerprint === inputFingerprint
-  ) {
-    return { skip: true, reason: 'fingerprint-match', record: match };
-  }
-  return { skip: false, reason: 'sha-mismatch', record: match };
+  return { skip: true, reason: 'evidence-match', record: match };
 }
 
 /**
