@@ -139,6 +139,23 @@ const p = path.join(dir, \`\${event}.schema.json\`);
     assert.deepEqual(auditSchemaReferences({ root }).findings, []);
   });
 
+  it('finds the loader however it spells the directory', () => {
+    for (const spelling of [
+      "'events'",
+      '"events"',
+      "'.agents/schemas/events'",
+    ]) {
+      const root = makeFixture({
+        schemas: { 'events/story.merged.schema.json': SCHEMA_BODY },
+        sources: {
+          'lib/loader.js': `read(${spelling}, \`\${name}.schema.json\`);\n`,
+          'lib/emit.js': "emit('story.merged');\n",
+        },
+      });
+      assert.deepEqual(auditSchemaReferences({ root }).findings, [], spelling);
+    }
+  });
+
   it('still reports a schema dropped into that directory with no key', () => {
     const root = makeFixture({
       schemas: { 'events/never.emitted.schema.json': SCHEMA_BODY },
@@ -163,7 +180,36 @@ const p = path.join(dir, \`\${event}.schema.json\`);
   });
 });
 
+describe('a schema another schema pulls in', () => {
+  it('is compiled through the $ref that names it', () => {
+    const root = makeFixture({
+      schemas: {
+        'parent.schema.json': { ...SCHEMA_BODY, $ref: 'part.schema.json' },
+        'part.schema.json': SCHEMA_BODY,
+      },
+      sources: { 'lib/load.js': "load('parent.schema.json');\n" },
+    });
+    const report = auditSchemaReferences({ root });
+    assert.deepEqual(report.findings, []);
+    assert.equal(report.referenced, 2);
+  });
+});
+
 describe('in-file exemption', () => {
+  it('accepts a bare string as the reason, with no runtime gate', () => {
+    const root = makeFixture({
+      schemas: {
+        'kept.schema.json': {
+          ...SCHEMA_BODY,
+          'x-mandrel-uncompiled': 'kept for provenance',
+        },
+      },
+    });
+    const [kept] = auditSchemaReferences({ root }).exempt;
+    assert.equal(kept.reason, 'kept for provenance');
+    assert.equal(kept.runtimeGate, null);
+  });
+
   it('accepts a root x-mandrel-uncompiled block and reports it as exempt', () => {
     const root = makeFixture({
       schemas: {
