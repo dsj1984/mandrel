@@ -81,6 +81,6 @@ permission prompt. Add this entry to `permissions.allow` in
 
 It is safe to allow: it only renames the current session. The app still asks
 before it replaces a title the operator set by hand; declining is a declined
-rename. `/mandrel-update` Step 3.6 proposes the entry, and `mandrel doctor`'s
+rename. `/mandrel-update` proposes the entry, and `mandrel doctor`'s
 `session-title-allowlist` advisory reports when titles are on and no settings
 file allows it.

@@ -1,5 +1,5 @@
 /**
- * Dependency-free leaf (breaks a conflicts ↔ file-assumptions import cycle).
+ * Transitive `depends_on` reachability over a draft's Stories.
  */
 
 /**

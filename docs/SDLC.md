@@ -20,8 +20,8 @@ branch, and a ticket still carrying a v1 `Epic: #N` footer is **refused** by
 The framework is **Claude Code-first**: `.claude/`, hooks, skills, role-scoped
 agents, and the slash-command surface lean in on Claude Code as the reference
 runtime (ADR `20260512-coupling-stance` in [`decisions.md`](decisions.md)).
-Workflows are projected into `.claude/commands/` by `sync-claude-commands.js`;
-role contexts under `.agents/agents/` are projected into `.claude/agents/`.
+`mandrel sync` projects workflows into `.claude/commands/` and the role contexts
+under `.agents/agents/` into `.claude/agents/`.
 
 ---
 
@@ -58,13 +58,11 @@ re-documenting the steps they own.
 ## Core Principles
 
 - **GitHub is the state of record.** Ticket lifecycle state lives in GitHub
-  labels; structured comments (`story-plan-state`, `verification-results`,
-  `friction`) are the operator-visible record. Local run
-  artifacts under `temp/` are caches and ledgers, never the authority. See
-  [§ State stores](#state-stores).
-- **Provider Abstraction.** Orchestration flows through
-  `ITicketingProvider`, an abstract interface with a shipped GitHub
-  implementation.
+  labels; structured comments (`verification-results`, `friction`) are the
+  operator-visible record. Local run artifacts under `temp/` are caches and
+  ledgers, never the authority. See [§ State stores](#state-stores).
+- **One GitHub client.** Orchestration talks to GitHub through
+  `GitHubProvider`, which sends every request through the `gh` CLI.
 - **Story-level branching.** All work for a Story lands on its
   `story-<id>` branch, seeded from `project.baseBranch` (`main` by default).
   Each Story reaches the base branch through its own PR (squash + required
@@ -95,7 +93,7 @@ Run-scoped artifacts live under `temp/run-<id>/` (standalone Stories under
 | State Store | Owner (canonical writer) | Mutation API | Idempotency key | Authority |
 | --- | --- | --- | --- | --- |
 | GitHub labels | `transitionTicketState` (`lib/orchestration/ticketing/transition.js`, re-exported by `ticketing.js`) | `update-ticket-state.js` | `(ticketId, label-set)` — set-equality before write | **Authoritative** for current ticket lifecycle state. Nothing re-derives labels from a local ledger. |
-| Structured comments | `upsertStructuredComment` (`ticketing.js`); `verification-results` via `lib/orchestration/code-review.js` | Edit in place by comment `type` marker, or post when there is none; `friction` is a log that only adds | `(ticketId, type)`; for `friction`, the newest note's text | Authoritative for the record each type carries (plan summary, review findings, friction). Critical review findings block close. |
+| Structured comments | `upsertStructuredComment` (`ticketing.js`); `verification-results` via `lib/orchestration/code-review.js` | Edit in place by comment `type` marker, or post when there is none; `friction` is a log that only adds | `(ticketId, type)`; for `friction`, the newest note's text | Authoritative for the record each type carries (review findings, friction). Critical review findings block close. |
 | Run ledger | `deliver-run.js` | JSON under `temp/run-<id>/` | `(runId, storyId)` — every id the beat hands out | Local dispatch bookkeeping for a multi-Story run; each beat re-probes live GitHub state. |
 | Validation evidence cache | `evidence-gate.js` | JSON cache under the run temp tree | `(storyId, gate, HEAD, tree fingerprint, command-config hash)` | Pure cache: a miss re-runs the gate; eviction is safe. |
 | PR / auto-merge state | `single-story-close.js` (`phases/auto-merge.js`) | `gh pr create`; `gh pr merge --auto --squash --delete-branch` | `(prNumber, head SHA)` — `gh pr list --head` probes before create | GitHub is authoritative for PR and auto-merge state. |
@@ -209,19 +207,19 @@ This section states the contract the rest of the SDLC depends on.
     container (N>2). Never unasked.
   - The maker-blind **pre-mortem critic** (the `plan-critic` agent) is not a
     gate; it runs when, and only when, the operator asks for it.
-- **Persist is one command.** `plan-persist.js` runs every deterministic gate
-  write-free first — body parse and plan shape, seed-provenance carriage,
-  the ticket validator, reachability, cross-plan links (`--epic`, `#<id>`
-  blockers), the tickets-mode `supersedes[]` map, and at N>1 the
-  **same-wave collision refusal** (siblings declaring a common path must be
+- **Persist is one command.** `plan-persist.js` checks the plan once, with every
+  deterministic gate ahead of the first write — body parse and plan shape,
+  seed-provenance carriage, the ticket validator, reachability, cross-plan links
+  (`--epic`, `#<id>` blockers), the tickets-mode `supersedes[]` map, and at N>1
+  the **same-wave collision refusal** (siblings declaring a common path must be
   merged or ordered by `depends_on`). On a clean list it creates the issues,
-  posts a `story-plan-state` summary, writes `blocked by #<id>` footers and
-  native `blocked_by` edges, and flips every Story to `agent::ready` as the
-  **terminal** step. Warnings are listed but never stop the persist.
-  Tickets mode closes the superseded source issues as `duplicate`, each
-  carrying a `superseded-by` marker whose `story="<id>"` names its successor.
-- **Handoff.** The `story-plan-state` comment names the delivery command:
-  `/mandrel-deliver <storyId> [<storyId> ...]`.
+  writes `blocked by #<id>` footers and native `blocked_by` edges, and flips
+  every Story to `agent::ready` as the **terminal** step. Warnings are listed
+  but never stop the persist. Tickets mode closes the superseded source issues
+  as `duplicate`, each carrying a `superseded-by` marker whose `story="<id>"`
+  names its successor.
+- **Handoff.** Persist's stderr and JSON result name every Story id in delivery
+  order, with the command: `/mandrel-deliver <storyId> [<storyId> ...]`.
 
 There is no `epic|story` routing verdict, scorer, or token budget anywhere on
 the path: sizing is the authoring model's cohesion judgment, and the one
@@ -260,8 +258,7 @@ once; situational detail is in
 `Epic: #N` footer, a Story with no `agent::*` label (unless
 `--allow-unlabelled`), or edges it cannot read. A set of one Story whose
 blocker is not done exits 3, naming the blocker, unless `--ignore-blockers`;
-a larger set reports it in `unmetBlockers[]`. `plan-run::<id>` labels are
-filter metadata, never a resolution input — Stories deliver across plan runs.
+a larger set reports it in `unmetBlockers[]`. Stories deliver across plan runs.
 
 ### The per-Story engine
 

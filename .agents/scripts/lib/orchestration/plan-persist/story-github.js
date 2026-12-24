@@ -1,11 +1,10 @@
 /**
- * Plan-persist GitHub I/O: the open-Story resume index, label ensure, and
- * native `blocked_by` mirroring — best-effort reads and writes that warn
- * rather than fail.
+ * Plan-persist GitHub I/O: the open-Story resume index and native
+ * `blocked_by` mirroring — best-effort reads and writes that warn rather
+ * than fail.
  */
 
 import { applyBlockedByDependencies } from '../../../providers/github/blocked-by-add.js';
-import { describeGhFailure } from '../../gh-exec.js';
 import { Logger } from '../../Logger.js';
 import { TYPE_LABELS } from '../../label-constants.js';
 import { externalDependencyId } from './external-deps.js';
@@ -182,45 +181,5 @@ export async function mirrorNativeDependencyEdges({
         'ordering survives in the `blocked by #N` body footers.',
     );
     return null;
-  }
-}
-
-/**
- * Ensure a label exists before it is applied (create-issue does not always
- * auto-create). Non-fatal: on failure the Stories are created without it,
- * since an unensured label could fail the create itself.
- *
- * @returns {Promise<boolean>} Whether to apply the label.
- */
-export async function ensurePersistLabel({
-  provider,
-  label,
-  color,
-  description,
-  role,
-}) {
-  if (typeof provider?.ensureLabels !== 'function') {
-    return true;
-  }
-  try {
-    const result = await provider.ensureLabels([
-      { name: label, color, description },
-    ]);
-    if (Array.isArray(result?.missing) && result.missing.includes(label)) {
-      Logger.warn(
-        `[plan-persist] ${role} label "${label}" could not be verified ` +
-          'on the remote — creating the Stories without it. Add the label ' +
-          'by hand if you want it.',
-      );
-      return false;
-    }
-    return true;
-  } catch (err) {
-    Logger.warn(
-      `[plan-persist] ${role} label ensure failed (${describeGhFailure(err)})` +
-        ' — creating the Stories without it. Add the label by hand if you ' +
-        'want it.',
-    );
-    return false;
   }
 }

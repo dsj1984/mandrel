@@ -96,8 +96,8 @@ name without rewriting this ADR text.
   framework's coupling contract. Such adoption is encouraged where the
   built-in's contract matches the framework's artifact expectations or
   can be wrapped via the hybrid pattern. As of this writing only
-  `/fewer-permission-prompts` is wired in (referenced by `/mandrel-update`
-  Step 3.6); the others remain candidates. Note that `/goal` is a
+  `/fewer-permission-prompts` is wired in (referenced by
+  `/mandrel-update`); the others remain candidates. Note that `/goal` is a
   *prompt-side* directive the operator types — it is not reachable from
   the agent's tool surface and cannot be invoked from a workflow body.
 - **The overlap matrix is mandatory.** Each overlapping responsibility
@@ -119,7 +119,7 @@ name without rewriting this ADR text.
   >
   > | Wrapper | Built-in | Delegation point | Post-return validation | Rationale |
   > | --- | --- | --- | --- | --- |
-  > | `/mandrel-update` | `/fewer-permission-prompts` | `.agents/workflows/mandrel-update.md` Step 3.6 | Operator confirms the refreshed allowlist before the step completes; nothing downstream depends on its output | Refreshing the harness permission allowlist is host-shaped work the built-in already does; wrapping it would duplicate a Claude Code primitive, which this stance forbids. |
+  > | `/mandrel-update` | `/fewer-permission-prompts` | `.agents/workflows/mandrel-update.md` § Permission allowlist | Operator confirms the refreshed allowlist before the step completes; nothing downstream depends on its output | Refreshing the harness permission allowlist is host-shaped work the built-in already does; wrapping it would duplicate a Claude Code primitive, which this stance forbids. |
   >
   > The other built-ins named above (`/simplify`, `/security-review`, `/loop`,
   > `/insights`) remain candidates with no wiring, so they are not overlaps and

@@ -158,7 +158,6 @@ a retired type stays readable. When adding a row here, cite the call site.
 
 | Type                        | Writer                                                                 | Purpose                                                                  |
 | --------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `story-plan-state`          | `lib/orchestration/plan-persist/run-plan-persist.js`                    | The plan summary (story set, `depends_on` order table, deliver command), upserted on every Story `/mandrel-plan` creates. Prose only — Story #5367 deleted the machine checkpoint that used to lead the body, since nothing read it back. |
 | `superseded-by`             | `lib/orchestration/plan-persist/supersede-ops.js`                       | Names the Story claiming a `/mandrel-plan --tickets` source issue, posted immediately before closing it `duplicate` (one retry as `not_planned` if refused). The marker carries `story="<id>"` — a stable consumer contract that will not change shape without a CHANGELOG `BREAKING CHANGE` — and is what makes a re-run non-double-commenting. |
 | `plan-rewrite`              | `lib/orchestration/plan-persist/story-ops.js`                           | The source ticket's original title and body in a collapsed block, posted once before `/mandrel-plan` rewrites a one-for-one source ticket in place. First write wins: a later re-plan never replaces it, so the pre-plan evidence survives. |
 | `verification-results`      | `lib/orchestration/code-review.js` (`runCodeReview`)                    | Unified review findings on the Story; critical findings block close. Read back at land, so a merged PR carries one. |
@@ -200,7 +199,7 @@ surface here — state a reader needs belongs in the on-disk envelopes under
 | `getTicket(id, { maxAgeMs })`     | API opt             | Treats entries older than `maxAgeMs` as cache misses and refetches; newer entries are served from cache.                                                  |
 | Ticket cache after a write        | Behavior contract   | An update or an assignment stores the issue GitHub answers with, so the next `getTicket` costs no request. A labels-only add, or an answer that is not the whole issue, drops the entry. Posting a comment leaves it. |
 | Overlapping `getTicket` calls     | Behavior contract   | Two reads of one ticket share the request in flight. A failed read is not remembered, and a read that started before a write never replaces the newer answer. |
-| `gh auth token` memoization       | Behavior            | The first successful `execSync('gh auth token')` resolution is cached into `process.env.GITHUB_TOKEN` so subsequent provider constructions short-circuit. |
+| GitHub credential                 | Contract            | `gh` supplies it on every request: `GH_TOKEN`, then `GITHUB_TOKEN`, then its own login store. Mandrel never copies the login token into `process.env`. |
 
 ---
 
@@ -275,7 +274,7 @@ authoritative SDK.
 | ------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `post-structured-comment.js`               | CLI      | `--ticket <id> --marker <key> --body-file <path>`. Wraps `upsertStructuredComment(provider, ticketId, marker, body)` from `lib/orchestration/ticketing.js`; idempotent by marker, except `friction`, which adds a comment for each new text. |
 | `update-ticket-state.js`                   | CLI      | Changes one ticket's `agent::*` state label, and its board column when the label change moves it. No other ticket changes; a container Epic follows its children through `epic-rollup.js`. |
-| `process.env`-only secrets resolution      | Contract | `notifier.js` `resolveWebhookUrl()` and the GitHub provider's `GITHUB_TOKEN` lookup read **only** from `process.env`. `.mcp.json` is not consulted as a secrets backstop.       |
+| `process.env`-only secrets resolution      | Contract | `notifier.js` `resolveWebhookUrl()` reads **only** from `process.env`, and an exported GitHub token reaches `gh` the same way. `.mcp.json` is not consulted as a secrets backstop.       |
 
 ---
 

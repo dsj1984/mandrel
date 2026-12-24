@@ -37,9 +37,6 @@ export const STRUCTURED_COMMENT_TYPES = Object.freeze([
   'notification',
   // Single findings contract for code review and lens findings.
   'verification-results',
-  // The only comment persist posts on each Story; the marker makes a
-  // re-persist upsert in place.
-  'story-plan-state',
   // Posted before closing a superseded source issue; the marker keeps
   // re-runs from double-commenting.
   'superseded-by',
@@ -179,7 +176,7 @@ export function _peekStructuredCommentCache(provider) {
  * Latest comment carrying `structuredCommentMarker(type, attrs)`; memoised
  * per `(ticketId, type, attrs)`, including misses.
  *
- * @param {import('../../ITicketingProvider.js').ITicketingProvider} provider
+ * @param {import('../../../providers/github.js').GitHubProvider} provider
  * @param {Record<string, string|number>} [attrs]
  */
 export async function findStructuredComment(

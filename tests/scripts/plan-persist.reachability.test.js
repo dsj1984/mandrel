@@ -5,7 +5,7 @@
  *   - orphaned route set → NAMED SOFT FAILURE (`PLAN_REACHABILITY_ORPHANS`)
  *     with ZERO provider calls;
  *   - configured navRegistry × clean route set → persist completes;
- *   - unconfigured `planning.navigation` → silent skip, ledger-logged.
+ *   - unconfigured `planning.navigation` → a reported skip.
  */
 
 import assert from 'node:assert/strict';
@@ -14,10 +14,6 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import { AGENT_LABELS } from '../../.agents/scripts/lib/label-constants.js';
-import {
-  PLAN_METRICS_KIND_CRITIC_SKIP,
-  readPlanMetrics,
-} from '../../.agents/scripts/lib/orchestration/plan-metrics.js';
 import { runPlanPersist } from '../../.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js';
 import { serialize } from '../../.agents/scripts/lib/story-body/story-body.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
@@ -60,8 +56,7 @@ function buildStubProvider() {
       return { id, url: `https://stub/issues/${id}` };
     },
     // Persist's terminal step flips every created Story to `agent::ready`
-    // once its checkpoints are written, so a provider driving
-    // a full run must accept the label mutation.
+    // once all of them exist, so a provider driving a full run must accept the label mutation.
     async updateTicket(id, mutations) {
       const issue = issues.get(id);
       if (!issue) throw new Error(`ticket #${id} not found`);
@@ -133,13 +128,6 @@ function baseInput(provider, { artifacts = {}, planning, opts = {} } = {}) {
   };
 }
 
-function criticSkips(entries) {
-  return entries.filter(
-    (e) =>
-      e.kind === PLAN_METRICS_KIND_CRITIC_SKIP && e.critic === 'reachability',
-  );
-}
-
 describe('plan-persist — deterministic reachability (Stage 3)', () => {
   it('raises the named soft failure on orphan surfaces with ZERO provider calls', async () => {
     const inner = buildStubProvider();
@@ -201,7 +189,7 @@ describe('plan-persist — deterministic reachability (Stage 3)', () => {
     assert.ok(issue.labels.includes(AGENT_LABELS.READY));
   });
 
-  it('is a silent no-op when planning.navigation is unconfigured — skip is ledger-logged', async () => {
+  it('is a silent no-op when planning.navigation is unconfigured — the result says why', async () => {
     const provider = buildStubProvider();
     const result = await runPlanPersist(
       baseInput(provider, {
@@ -211,13 +199,8 @@ describe('plan-persist — deterministic reachability (Stage 3)', () => {
       }),
     );
     assert.equal(result.reachability.status, 'skipped');
-    const { entries } = await readPlanMetrics(null, config);
-    const skips = criticSkips(entries);
-    assert.ok(skips.length >= 1);
-    assert.equal(skips.at(-1).critic, 'reachability');
-    assert.equal(skips.at(-1).cli, 'plan-persist');
     assert.match(
-      skips.at(-1).reasons[0],
+      result.reachability.reasons[0],
       /No planning\.navigation\.routeGlobs/,
     );
   });

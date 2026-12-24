@@ -9,7 +9,6 @@ import {
   assertStoryBodiesParse,
   parseStoryBodyOrThrow,
 } from './story-body-gate.js';
-import { computeConflictFindings } from './ticket-validator-conflicts.js';
 
 /**
  * Code-asset paths under `.agents/scripts`, `lib`, `tests`. The leading
@@ -174,11 +173,11 @@ function renderMissLine({ slug, path }, baseBranchRef) {
 
 /**
  * Hierarchy, cycle and parse checks throw. The returned array also carries
- * non-enumerable `findings` (advisory conflicts), `errors` (a `deletes` of a
- * path absent at base), `warnings` (demoted footprint probes) and
- * `normalizations` (`refactors-existing`→`creates` rewrites).
+ * non-enumerable `errors` (a `deletes` of a path absent at base), `warnings`
+ * (demoted footprint probes) and `normalizations`
+ * (`refactors-existing`→`creates` rewrites).
  *
- * @returns {object[] & { findings: object[], errors: string[], warnings: string[], normalizations: object[] }}
+ * @returns {object[] & { errors: string[], warnings: string[], normalizations: object[] }}
  */
 
 function indexTicketsBySlug(tickets) {
@@ -334,12 +333,8 @@ function assertAcyclic(slugAdjacency) {
   }
 }
 
-function attachFindingsAndErrors(
-  tickets,
-  { findings, errors, warnings, normalizations },
-) {
+function attachReport(tickets, { errors, warnings, normalizations }) {
   for (const [key, value] of [
-    ['findings', findings],
     ['errors', errors],
     ['warnings', warnings],
     ['normalizations', normalizations],
@@ -400,12 +395,9 @@ export function validateAndNormalizeTickets(tickets, opts = {}) {
     assumptionNormalizations = assumptionReport.normalizations ?? [];
   }
 
-  // Conflict findings are advisory.
-  const findings = computeConflictFindings({ stories });
   const errors = assumptionErrors.map((e) => `File assumption mismatch: ${e}`);
 
-  attachFindingsAndErrors(tickets, {
-    findings,
+  attachReport(tickets, {
     errors,
     warnings,
     normalizations: assumptionNormalizations,
@@ -423,7 +415,7 @@ export const _internal = {
   assertStoryProvenanceShape,
   assertNoUnknownDeps,
   assertAcyclic,
-  attachFindingsAndErrors,
+  attachReport,
   hasInlineAcceptance,
   collectMissingVerifyWarnings,
 };

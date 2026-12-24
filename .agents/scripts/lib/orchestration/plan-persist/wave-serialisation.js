@@ -1,11 +1,41 @@
 /**
- * wave-serialisation.js — predicts which of the wave table's parallelism
+ * wave-serialisation.js — the wave table, and which of its parallelism
  * promises the dispatcher will refuse to keep.
  *
  * @module lib/orchestration/plan-persist/wave-serialisation
  */
 
 import { detectCollision } from '../../wave-runner/footprint.js';
+import { computeStoryWaves } from '../dependency-analyzer.js';
+
+/**
+ * @param {Array<{ slug: string, title?: string, depends_on?: string[] }>} tickets
+ * @returns {Array<{ wave: number, stories: Array<{ slug: string, title: string }> }>}
+ */
+export function buildWaveTable(tickets) {
+  const list = Array.isArray(tickets) ? tickets : [];
+  if (list.length === 0) return [];
+  const explicitDeps = new Map();
+  for (const t of list) {
+    explicitDeps.set(
+      t.slug,
+      (t.depends_on ?? []).filter((dep) => typeof dep === 'string'),
+    );
+  }
+  const assignment = computeStoryWaves(
+    list.map((t) => t.slug),
+    explicitDeps,
+  );
+  const byWave = new Map();
+  for (const t of list) {
+    const wave = assignment.get(t.slug) ?? 0;
+    if (!byWave.has(wave)) byWave.set(wave, []);
+    byWave.get(wave).push({ slug: t.slug, title: t.title ?? t.slug });
+  }
+  return [...byWave.keys()]
+    .sort((a, b) => a - b)
+    .map((wave) => ({ wave, stories: byWave.get(wave) }));
+}
 
 /**
  * The predicate is the runtime's own `detectCollision`, never a reimplementation.
@@ -39,35 +69,4 @@ export function predictWaveSerialisation(waveTable, stories) {
     }
   }
   return out;
-}
-
-/**
- * Same shape as {@link renderSharedEditorLines} on purpose: both caveat the
- * same promise.
- *
- * @param {ReturnType<typeof predictWaveSerialisation>} collisions
- */
-export function renderPredictedSerialisationLines(collisions) {
-  const list = Array.isArray(collisions) ? collisions : [];
-  if (list.length === 0) return [];
-  const rows = list.map(
-    (c) =>
-      `| \`${c.slugs[0]}\` + \`${c.slugs[1]}\` | ${c.paths
-        .map((p) => `\`${p}\``)
-        .join(', ')} | ${c.source} |`,
-  );
-  return [
-    '',
-    `#### ⚠️ Predicted serialisation (${list.length} same-order pair(s))`,
-    '',
-    '| Stories | Colliding paths | Overlap source |',
-    '| --- | --- | --- |',
-    ...rows,
-    '',
-    '_The dispatcher compares the **declared** `changes[]` footprints ' +
-      '(Story #5313 retired the text scrape), so these pairs are shown in ' +
-      'one order above but will be dispatched one at a time: both Stories ' +
-      'declare a colliding path, or one declares a glob that covers the ' +
-      "other's path._",
-  ];
 }

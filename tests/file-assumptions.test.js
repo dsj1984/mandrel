@@ -526,7 +526,7 @@ describe('validateStoryFileAssumptions — wave-aware predecessor tree (Story #3
     assert.deepEqual(report.mismatches, []);
   });
 
-  it('graph shape 3 — two concurrent Stories (no depends_on) both `creates` the same path → finding cross-referencing the shared-editor gate', () => {
+  it('graph shape 3 — two concurrent Stories (no depends_on) both `creates` the same path → no finding (the collision gate owns it)', () => {
     const tickets = [
       waveStory({
         slug: 'story-a',
@@ -544,21 +544,12 @@ describe('validateStoryFileAssumptions — wave-aware predecessor tree (Story #3
       baseBranchRef: 'main',
       gitRunner: absentEverywhere,
     });
-    // Each Story sees the other as a concurrent co-creator → one
-    // predecessor-conflict mismatch per Story (2 total).
-    const conflicts = report.mismatches.filter(
-      (m) => m.expected === 'predecessor-conflict',
-    );
-    assert.equal(conflicts.length, 2);
-    assert.deepEqual(conflicts.map((m) => m.slug).sort(), [
-      'story-a',
-      'story-b',
-    ]);
-    assert.match(report.warnings[0], /concurrent Story/);
-    assert.match(report.warnings[0], /shared-editor conflict finding/);
+    assert.deepEqual(report.mismatches, []);
+    assert.deepEqual(report.warnings, []);
+    assert.deepEqual(report.errors, []);
   });
 
-  it('graph shape 3 — ordered same-path creates do NOT raise a concurrent-conflict (only the predecessor-create nudge fires)', () => {
+  it('graph shape 3 — ordered same-path creates raise only the predecessor-create nudge', () => {
     const tickets = [
       waveStory({ slug: 'first', path: 'src/x.ts', assumption: 'creates' }),
       waveStory({
@@ -573,17 +564,9 @@ describe('validateStoryFileAssumptions — wave-aware predecessor tree (Story #3
       baseBranchRef: 'main',
       gitRunner: absentEverywhere,
     });
-    // No concurrent-conflict: the two are ordered. The dependent gets the
-    // refactors-existing nudge instead.
-    assert.equal(
-      report.mismatches.filter((m) => m.expected === 'predecessor-conflict')
-        .length,
-      0,
-    );
-    assert.equal(
-      report.mismatches.filter((m) => m.expected === 'refactors-existing')
-        .length,
-      1,
+    assert.deepEqual(
+      report.mismatches.map((m) => m.expected),
+      ['refactors-existing'],
     );
   });
 

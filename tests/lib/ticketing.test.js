@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ITicketingProvider } from '../../.agents/scripts/lib/ITicketingProvider.js';
 import {
   isValidStructuredCommentType,
   STRUCTURED_COMMENT_TYPES,
@@ -13,9 +12,8 @@ import {
   upsertStructuredComment,
 } from '../../.agents/scripts/lib/orchestration/ticketing.js';
 
-class MockProvider extends ITicketingProvider {
+class MockProvider {
   constructor() {
-    super();
     this.updates = [];
     this.comments = [];
     this.tickets = {

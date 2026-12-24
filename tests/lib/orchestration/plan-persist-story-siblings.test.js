@@ -6,15 +6,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  ensurePersistLabel,
   findOpenStoryByPlanFingerprint,
   indexExistingStories,
   mirrorNativeDependencyEdges,
 } from '../../../.agents/scripts/lib/orchestration/plan-persist/story-github.js';
 import {
-  derivePlanRunId,
   extractPlanFingerprint,
-  normalizePlanRunId,
   planFingerprintMarker,
 } from '../../../.agents/scripts/lib/orchestration/plan-persist/story-identity.js';
 import {
@@ -26,14 +23,6 @@ import {
 } from '../../../.agents/scripts/lib/orchestration/plan-persist/story-ops.js';
 
 describe('story-identity', () => {
-  it('rejects an absent plan-run id', () => {
-    assert.throws(() => normalizePlanRunId(undefined), /non-empty planRunId/);
-  });
-
-  it('derives a stable id from a non-array input', () => {
-    assert.equal(derivePlanRunId(null), derivePlanRunId([]));
-  });
-
   it('reads back the marker it renders, and nothing from a non-string', () => {
     assert.equal(
       extractPlanFingerprint(planFingerprintMarker('abc123')),
@@ -84,17 +73,6 @@ describe('story-github', () => {
       ]),
     });
     assert.equal(summary, null);
-  });
-
-  it('drops a label the remote reports missing', async () => {
-    const apply = await ensurePersistLabel({
-      provider: { ensureLabels: async () => ({ missing: ['plan-run::x'] }) },
-      label: 'plan-run::x',
-      color: '#000000',
-      description: 'd',
-      role: 'cohort',
-    });
-    assert.equal(apply, false);
   });
 });
 

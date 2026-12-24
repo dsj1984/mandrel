@@ -17,12 +17,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runPlanPersist } from '../../../.agents/scripts/lib/orchestration/plan-persist/run-plan-persist.js';
 import { assertNoWaveCollisions } from '../../../.agents/scripts/lib/orchestration/plan-persist/wave-collision-gate.js';
+import {
+  buildWaveTable,
+  predictWaveSerialisation,
+} from '../../../.agents/scripts/lib/orchestration/plan-persist/wave-serialisation.js';
 import { serialize } from '../../../.agents/scripts/lib/story-body/story-body.js';
 import { makeTempDir } from '../../../.agents/scripts/lib/test-temp.js';
 
 /** The path every fixture Story declares — it exists at `main`. */
 const SHARED_PATH = 'tests/scripts/plan-persist.flat-stories.test.js';
-const OTHER_PATH = 'tests/scripts/plan-persist.summary.test.js';
+const OTHER_PATH = 'tests/scripts/plan-persist.reachability.test.js';
 
 /**
  * A Story declaring exactly one `refactors-existing` path.
@@ -74,7 +78,7 @@ function countingProvider() {
   };
 }
 
-/** Per-test isolated tempRoot so plan-metrics never touch the shared ledger. */
+/** Per-test isolated tempRoot so a run's temp sweep stays off the real tree. */
 function isolatedConfig() {
   return { project: { paths: { tempRoot: makeTempDir('wave-gate-') } } };
 }
@@ -148,19 +152,17 @@ describe('assertNoWaveCollisions — the refusal (Story #5332 AC-4)', () => {
   });
 
   it('N=1 can never trip it, whatever the draft declares', () => {
-    assert.deepEqual(
+    assert.doesNotThrow(() =>
       assertNoWaveCollisions(oneWave('solo'), [assembled('solo')]),
-      [],
     );
   });
 
-  it('returns the computed collisions for the receipt when nothing collides', () => {
-    assert.deepEqual(
+  it('passes a same-wave pair that declares different paths', () => {
+    assert.doesNotThrow(() =>
       assertNoWaveCollisions(oneWave('alpha', 'beta'), [
         assembled('alpha'),
         assembled('beta', OTHER_PATH),
       ]),
-      [],
     );
   });
 
@@ -190,14 +192,13 @@ describe('assertNoWaveCollisions — the refusal (Story #5332 AC-4)', () => {
     // An empty footprint means "no known overlap" by `detectCollision`'s
     // contract, so a Story declaring nothing — or a record that is not an
     // object at all — is never withheld and never crashes the gate.
-    assert.deepEqual(
+    assert.doesNotThrow(() =>
       assertNoWaveCollisions(oneWave('alpha', 'beta'), [
         { slug: 'alpha', title: 'alpha' },
         { slug: 'beta', title: 'beta', bodyObject: {} },
       ]),
-      [],
     );
-    assert.deepEqual(assertNoWaveCollisions([], 'not-an-array'), []);
+    assert.doesNotThrow(() => assertNoWaveCollisions([], 'not-an-array'));
   });
 
   it('names every colliding pair, not just the first', () => {
@@ -224,9 +225,8 @@ describe('assertNoWaveCollisions — the refusal (Story #5332 AC-4)', () => {
       { wave: 0, stories: [{ slug: 'early', title: 'early' }] },
       { wave: 1, stories: [{ slug: 'late', title: 'late' }] },
     ];
-    assert.deepEqual(
+    assert.doesNotThrow(() =>
       assertNoWaveCollisions(table, [assembled('early'), assembled('late')]),
-      [],
     );
   });
 });
@@ -243,12 +243,11 @@ describe('assertNoWaveCollisions — globs and declarers (Story #5596)', () => {
   };
 
   it('AC-1: a glob that covers nothing the sibling declares is no collision', () => {
-    assert.deepEqual(
+    assert.doesNotThrow(() =>
       assertNoWaveCollisions(oneWave('alpha', 'beta'), [
         declares('alpha', 'supabase/migrations/*_page.sql'),
         declares('beta', 'GATEKEEPER/app.ts'),
       ]),
-      [],
     );
   });
 
@@ -286,12 +285,11 @@ describe('assertNoWaveCollisions — globs and declarers (Story #5596)', () => {
       /"alpha" declares glob `lib\/\*\*`, which may overlap "beta"'s glob `lib\/sub\/\*\.js`/,
     );
     assert.equal(message.match(/may overlap/g).length, 1);
-    assert.deepEqual(
+    assert.doesNotThrow(() =>
       assertNoWaveCollisions(oneWave('alpha', 'beta'), [
         declares('alpha', 'lib/**'),
         declares('beta', 'docs/*.md'),
       ]),
-      [],
     );
   });
 
@@ -301,6 +299,95 @@ describe('assertNoWaveCollisions — globs and declarers (Story #5596)', () => {
       declares('beta', SHARED_PATH),
     );
     assert.match(message, /"alpha" \+ "beta" both declare/);
+  });
+});
+
+describe('buildWaveTable', () => {
+  it('groups Stories by dependency depth, titles falling back to the slug', () => {
+    assert.deepEqual(
+      buildWaveTable([
+        { slug: 'leaf', title: 'Leaf', depends_on: ['base'] },
+        { slug: 'base', title: 'Base' },
+        { slug: 'other' },
+      ]),
+      [
+        {
+          wave: 0,
+          stories: [
+            { slug: 'base', title: 'Base' },
+            { slug: 'other', title: 'other' },
+          ],
+        },
+        { wave: 1, stories: [{ slug: 'leaf', title: 'Leaf' }] },
+      ],
+    );
+  });
+
+  it('is empty for no Stories or a non-array', () => {
+    assert.deepEqual(buildWaveTable([]), []);
+    assert.deepEqual(buildWaveTable(null), []);
+  });
+});
+
+describe('predictWaveSerialisation (Story #5265, narrowed by #5313)', () => {
+  const declaring = (slug, shared) => ({
+    slug,
+    changes: [{ path: `lib/${slug}.js` }, { path: shared }],
+  });
+  const withVerify = (slug, gate) => ({
+    slug,
+    changes: [{ path: `lib/${slug}.js` }],
+    body: `## Verify\n- node ${gate} (validate)`,
+  });
+  const gate = '.agents/scripts/check-baselines.js';
+
+  it('names every same-wave pair the dispatcher would withhold, and no other', () => {
+    const collisions = predictWaveSerialisation(
+      oneWave('alpha', 'beta', 'gamma'),
+      [
+        declaring('alpha', 'baselines/crap.json'),
+        declaring('beta', 'baselines/crap.json'),
+        withVerify('gamma', gate),
+      ],
+    );
+    assert.equal(collisions.length, 1);
+    assert.deepEqual(collisions[0].slugs, ['alpha', 'beta']);
+    assert.deepEqual(collisions[0].paths, ['baselines/crap.json']);
+    assert.equal(collisions[0].source, 'declared-overlap');
+    assert.equal('attribution' in collisions[0], false);
+  });
+
+  it('a shared ## Verify gate predicts no serialisation', () => {
+    assert.deepEqual(
+      predictWaveSerialisation(oneWave('alpha', 'beta'), [
+        withVerify('alpha', gate),
+        withVerify('beta', gate),
+      ]),
+      [],
+    );
+  });
+
+  it('never pairs Stories from different waves', () => {
+    assert.deepEqual(
+      predictWaveSerialisation(
+        [
+          { wave: 0, stories: [{ slug: 'early' }] },
+          { wave: 1, stories: [{ slug: 'late' }] },
+        ],
+        [declaring('early', 'lib/s.js'), declaring('late', 'lib/s.js')],
+      ),
+      [],
+    );
+  });
+
+  it('tolerates a wave naming a slug the story set does not carry, and no table', () => {
+    assert.deepEqual(
+      predictWaveSerialisation(oneWave('alpha', 'ghost'), [
+        declaring('alpha', 'lib/s.js'),
+      ]),
+      [],
+    );
+    assert.deepEqual(predictWaveSerialisation(null, null), []);
   });
 });
 

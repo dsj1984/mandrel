@@ -41,7 +41,7 @@ function epicFingerprintMarker(fingerprint) {
 }
 
 /**
- * Fails closed, unlike the cosmetic cohort label: `type::epic` is the sole
+ * Fails closed: `type::epic` is the sole
  * Epic marker, so an Epic without it is a stray issue. Skipping leaves the
  * Stories deliverable by id.
  *

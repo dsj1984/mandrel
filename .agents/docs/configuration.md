@@ -54,8 +54,8 @@ top-level keys are validation errors.
 | Top-level key | Required | Purpose                                                                            |
 | ------------- | -------- | ---------------------------------------------------------------------------------- |
 | `project`     | **Yes**  | Project-local paths, base branch, validation commands, and context-hydration files. |
-| `github`      | No       | Ticketing provider config: owner/repo, branch protection, merge methods, notifications. |
-| `planning`    | No       | `/mandrel-plan` tuning: conflict advisories, complexity routing, navigability gate. (Story sizing ceilings and the planner-context cap are code-absolute — not agentrc.) |
+| `github`      | No       | GitHub config: owner/repo, branch protection, merge methods, notifications. |
+| `planning`    | No       | `/mandrel-plan` tuning: complexity routing, navigability gate. (Story sizing ceilings and the planner-context cap are code-absolute — not agentrc.) |
 | `delivery`    | No       | `/mandrel-deliver` tuning: quality gates, worktree isolation, runners, CI watch, code-review providers. |
 | `qa`          | No       | Agent-driven QA harness contract: feature root, fixtures, environments, personas. |
 | `$schema`     | No       | JSON Schema pointer for editor tooling.                                            |
@@ -369,7 +369,7 @@ names or defaults.
 
 Defaults are **advisory, not Story-width ceilings**. There is no token
 ceiling and no `maxTokenBudget` envelope: sizing is cohesion-only, with split
-policy and conflict advisories as its signals.
+policy and the same-wave collision refusal as its signals.
 
 There is no snapshot knob to tune: Story #4811 retired the structural-snapshot
 block outright. Spec authoring is grounded by the author's own targeted repo
@@ -1035,12 +1035,11 @@ number of keys.
 | `github.operatorHandle` | Committed as the `@[USERNAME]` placeholder; each contributor overrides it in gitignored `.agentrc.local.json`, or with `GH_OPERATOR_HANDLE` where there is no overlay (cloud sessions) | `@[USERNAME]` | Schema-required, but per-contributor: the committed placeholder resolves to null and the lease guards fail closed until you set your own handle locally (see [Per-machine local overrides](#per-machine-local-overrides)). |
 | `delivery.worktreeIsolation.nodeModulesStrategy`     | `clone`                               | `clone`                                    | Platform default on darwin/linux (clone or copy of donor `node_modules`); Windows dogfood/template use `per-worktree`.     |
 
-When a consumer runs `/mandrel-update`, the
-[`mandrel-sync-config`](../workflows/helpers/mandrel-sync-config.md)
-helper validates the project config against the schema, then adds any
-template-introduced keys the project does not already define. Project-side
-values that validate are preserved unconditionally — including optional keys
-the template does not declare.
+An upgrade never adds keys to a project config: framework defaults are layered
+under it at read time. `mandrel sync`, which `/mandrel-update` runs, moves or
+removes only the keys a version retired and prints one line for each; every
+other value is left alone, including optional keys the template does not
+declare.
 
 > **Editing rule of thumb:** edit `.agents/docs/agentrc-reference.json` when a
 > framework default changes; edit `.agents/starter-agentrc.json` only when
@@ -1080,7 +1079,7 @@ progress reporter and is not committed.
 
 ### Adding a project-specific optional key
 
-The schema-driven sync helper preserves every project-side key that validates,
+An upgrade preserves every project-side key that validates,
 including optional keys absent from the distributed template. To add a
 project-specific knob:
 
@@ -1090,7 +1089,7 @@ project-specific knob:
    `/mandrel-update`.
 2. Set the key in `.agentrc.json`. Don't add it to the template unless it
    should ship to all consumers.
-3. Run `/mandrel-update` to confirm the helper preserves the key on round-trip.
+3. Run `node .agents/scripts/sync-agentrc.js` to confirm the config validates.
 
 ### Extending list-valued keys without losing template defaults
 
@@ -1179,8 +1178,8 @@ When several developers run Mandrel against one repo, keep the committed
 }
 ```
 
-Both the runtime resolver and `node .agents/scripts/sync-agentrc.js` (the
-`/mandrel-update` Step 3 check) validate the **merged** config, so a key
+Both the runtime resolver and `node .agents/scripts/sync-agentrc.js` (a
+read-only report of keys that repeat a default) validate the **merged** config, so a key
 supplied only by the overlay satisfies the schema on your machine.
 
 **Keep the placeholder committed.** CI runners and fresh clones have no
@@ -1253,8 +1252,6 @@ This is a framework-level change, not a project-level one. The path is:
    file's key table are regenerated — never hand-edited.
 4. Add tests under `tests/lib/config-*.test.js` and confirm
    `tests/config-schema-mirror-drift.test.js` (generator fidelity) passes.
-5. Update `mandrel-sync-config.md` only if the merge semantics differ from
-   the default (project-wins) rule.
 
 ---
 
@@ -1270,7 +1267,7 @@ Claude Code web environment-variables UI for web sessions.
 
 | Variable                   | Required? | Purpose                                                                                                                                                  |
 | -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GITHUB_TOKEN`             | Yes\*     | GitHub API auth for all ticketing operations. `GH_TOKEN` is accepted as a synonym. `gh auth token` is a fallback for local sessions.                      |
+| `GITHUB_TOKEN`             | Yes\*     | Token `gh` sends with every GitHub request. `GH_TOKEN` is accepted too and wins when both are set. With neither set, `gh` uses its own login (`gh auth login`). |
 | `GH_OPERATOR_HANDLE`       | No        | Overrides `github.operatorHandle` (the lease owner and @mention handle). Set it where there is no `.agentrc.local.json`, such as a Claude Code cloud environment. See [Claude Code cloud environments](#claude-code-cloud-environments). |
 | `NOTIFICATION_WEBHOOK_URL` | No        | POST target for in-band Notifier events (Make.com / Slack / Discord). Unset disables the webhook channel; the GitHub comment channel still fires. |
 | `WEBHOOK_SECRET`           | No        | Shared secret used to sign outbound webhook payloads as `X-Signature-256: sha256=<hmac>`. Unset ships unsigned payloads.                                 |
@@ -1376,7 +1373,7 @@ allowlists drift project-to-project.
 Run `/fewer-permission-prompts` **once per `/mandrel-update`
 invocation**, immediately after the package upgrade re-materializes
 `.agents/` and before the bump commit lands. The cadence is codified in
-[`/mandrel-update` Step 3.6](../workflows/mandrel-update.md). The
+[`/mandrel-update`](../workflows/mandrel-update.md#permission-allowlist). The
 operator who just bumped `.agents/` has the freshest transcript context
 in the active session, which is exactly what the skill scans, so this
 is the cheapest time to surface new high-frequency calls.
@@ -1448,8 +1445,8 @@ Run `mandrel --help` for the live list.
   [`.agents/schemas/agentrc.schema.json`](../schemas/agentrc.schema.json)
 - Resolver entry point —
   [`config-resolver.js`](../scripts/lib/config-resolver.js)
-- Sync helper —
-  [`mandrel-sync-config.md`](../workflows/helpers/mandrel-sync-config.md)
+- Redundant-key report —
+  [`sync-agentrc.js`](../scripts/sync-agentrc.js)
 - Bootstrap script —
   [`bootstrap.js`](../scripts/bootstrap.js)
 - Quality gates runbook (CRAP onboarding, cyclomatic ratchet, lint ratchet) —

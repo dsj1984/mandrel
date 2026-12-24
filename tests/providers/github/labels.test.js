@@ -181,10 +181,10 @@ describe('providers/github/labels.js — LabelGateway', () => {
     await assert.rejects(
       () =>
         gw.ensureLabels([
-          { name: 'plan-run::abc', color: '#C5DEF5', description: tooLong },
+          { name: 'type::epic', color: '#C5DEF5', description: tooLong },
         ]),
       (err) => {
-        assert.match(err.message, /plan-run::abc/, 'names the label');
+        assert.match(err.message, /type::epic/, 'names the label');
         assert.match(
           err.message,
           new RegExp(String(LABEL_DESCRIPTION_MAX_LENGTH + 8)),

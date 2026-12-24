@@ -101,7 +101,7 @@ export function projectCommands({ seedOrphans = [] } = {}) {
   for (const rel of seedOrphans) {
     const abs = path.join(dest, rel);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, 'stale generated command\n', 'utf8');
+    fs.writeFileSync(abs, '<!-- AUTO-GENERATED — do not edit. -->\n', 'utf8');
   }
 
   syncClaudeCommands({

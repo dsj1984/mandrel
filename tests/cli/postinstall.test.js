@@ -105,7 +105,7 @@ describe('postinstall hook — destination root (Story #3584)', () => {
 });
 
 describe('postinstall hook — the real sync, over a project owing a migration', () => {
-  it('changes no file outside .agents/ and keeps the version migrations start from', (t) => {
+  it('changes no file outside .agents/, generates nothing and keeps the version migrations start from', (t) => {
     const root = makeTempDir('mandrel-postinstall-');
     t.after(() => fs.rmSync(root, { recursive: true, force: true }));
     const write = (rel, text) => {
@@ -117,6 +117,8 @@ describe('postinstall hook — the real sync, over a project owing a migration',
       JSON.stringify({ name: 'mandrel', version: '2.200.0' }),
     );
     write('node_modules/mandrel/.agents/instructions.md', '# new\n');
+    write('node_modules/mandrel/.agents/workflows/plan.md', '# plan\n');
+    write('node_modules/mandrel/.agents/agents/worker.md', '# worker\n');
     write('.agents/.mandrel-version', '2.90.0\n');
     write('CLAUDE.md', '# rules\n');
     write(
@@ -145,6 +147,7 @@ describe('postinstall hook — the real sync, over a project owing a migration',
     assert.equal(result.hinted, false);
     assert.deepEqual(outside(), before);
     assert.equal(read('.agents/instructions.md'), '# new\n');
+    assert.equal(fs.existsSync(path.join(root, '.agents/skills')), false);
     assert.equal(read('.agents/.mandrel-version'), '2.200.0\n');
     assert.equal(read('.agents/.mandrel-migrated-version'), '2.90.0\n');
   });

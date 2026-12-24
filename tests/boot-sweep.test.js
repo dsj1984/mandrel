@@ -642,7 +642,6 @@ describe('reconcileStrandedClosing (Story #5652)', () => {
       runPostLandTail: (args) =>
         realRunPostLandTail({
           ...args,
-          reapPlanRunLabelsForStoryFn: ok,
           rollUpEpicForStoryFn: ok,
           gitSpawnFn: () => ({ status: 1, stdout: '', stderr: '' }),
           planFastForwardFn: () => ({ action: 'skip', reason: 'test' }),

@@ -115,10 +115,7 @@ const ALLOWLIST = new Set([
   '.agents/scripts/lib/test-runner-contract.js',
   '.agents/scripts/lib/worktree/git-hooks.js',
   '.agents/scripts/lib/worktree/lifecycle/force-drain.js',
-  '.agents/scripts/mandrel-update-preflight.js',
-  '.agents/scripts/providers/github/auth.js',
   'lib/cli/doctor-checks/spawn.js',
-  'lib/cli/guarded-sync.js',
   'lib/cli/init.js',
   'lib/cli/update.js',
 ]);
@@ -212,25 +209,13 @@ const RAW_CAPTURE_SITES = {
     reason: `${SEAM_REASON} (process-table listing, taskkill)`,
     sites: { 'spawnSync (seam)': 3 },
   },
-  '.agents/scripts/mandrel-update-preflight.js': {
-    reason: 'staged-file list and npm ping before an update; small captures',
-    sites: { execFileSync: 2 },
-  },
-  '.agents/scripts/providers/github/auth.js': {
-    reason: `${SEAM_REASON} (gh auth token)`,
-    sites: { 'execFileSync (seam)': 2 },
-  },
   'lib/cli/doctor-checks/spawn.js': {
     reason: "doctor's version / presence probes; small captures",
     sites: { execFile: 1 },
   },
-  'lib/cli/guarded-sync.js': {
-    reason: SEAM_REASON,
-    sites: { 'spawnSync (seam)': 1 },
-  },
   'lib/cli/update.js': {
-    reason: `${SEAM_REASON} (npm view, git status, the new binary's phases)`,
-    sites: { 'spawnSync (seam)': 3 },
+    reason: `${SEAM_REASON} (npm view, the new binary's phases)`,
+    sites: { 'spawnSync (seam)': 2 },
   },
 };
 

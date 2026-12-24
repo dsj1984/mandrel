@@ -12,25 +12,13 @@ import {
 import {
   assemblePlanStories,
   createStoryIssues,
-  derivePlanRunId,
   foldSpecIntoStoryBody,
-  normalizePlanRunId,
   normalizeStoryTicket,
-  PLAN_RUN_LABEL_PREFIX,
-  planRunLabel,
 } from '../../../.agents/scripts/lib/orchestration/plan-persist/story-ops.js';
-import {
-  computeAssembledConflictFindings,
-  computeConflictFindings,
-} from '../../../.agents/scripts/lib/orchestration/ticket-validator-conflicts.js';
 import {
   parse,
   serialize,
 } from '../../../.agents/scripts/lib/story-body/story-body.js';
-
-// GitHub's published cap on a label description — an external API
-// constraint, pinned as a literal so the assertion is independent of ours.
-const LABEL_DESCRIPTION_MAX_LENGTH = 100;
 
 function storyTicket(slug, overrides = {}) {
   return {
@@ -191,234 +179,36 @@ describe('assemblePlanStories', () => {
 });
 
 describe('createStoryIssues', () => {
-  it('creates issues with type::story plus exactly one plan-run cohort label and NO agent::ready, even when N>1', async () => {
-    // every Story a persist run creates carries the cohort's
-    // `plan-run::<id>` grouping label — metadata only, never a delivery
-    // input. Ordering still lives in the blocked-by footers asserted in the
-    // next test.
-    //
-    // agent::ready is no longer part of the creating POST.
-    // `markStoriesReady` applies it as the terminal step of persist, once
-    // every checkpoint is on the ticket — so a Story labelled ready always
-    // has its risk envelope.
+  it('creates N>1 issues with the authored labels alone: no agent::ready, no grouping label', async () => {
+    // `markStoriesReady` applies agent::ready as the terminal step, so the
+    // creating POST never carries it. Nothing groups a plan by label.
     const calls = [];
     const provider = {
+      ensureLabels: async () => assert.fail('no label is created on a persist'),
       createIssue: async (payload) => {
         calls.push(payload);
-        return {
-          id: 100 + calls.length,
-          url: `https://example/${calls.length}`,
-        };
+        return { id: 100 + calls.length };
       },
     };
     const { stories } = assemblePlanStories([
-      storyTicket('a'),
+      storyTicket('a', { labels: ['area::x'] }),
       storyTicket('b'),
     ]);
     const result = await createStoryIssues({ provider, stories });
-    assert.equal(result.created.length, 2);
-    const expectedLabel = planRunLabel(
-      derivePlanRunId(stories.map((s) => s.fingerprint)),
-    );
-    assert.equal(result.planRunLabel, expectedLabel);
-    for (const call of calls) {
-      assert.ok(call.labels.includes(TYPE_LABELS.STORY));
-      assert.ok(
-        !call.labels.includes(AGENT_LABELS.READY),
-        'ready is the terminal flip, not part of the creating POST',
-      );
-      assert.deepEqual(
-        call.labels.filter((l) => l.startsWith(PLAN_RUN_LABEL_PREFIX)),
-        [expectedLabel],
-        'exactly one cohort grouping label is applied',
-      );
-    }
-  });
-
-  it('derives the same plan-run label across a re-run and different labels for different plans', async () => {
-    // The id is a pure function of the authored artifacts (sorted per-Story
-    // fingerprints), so a persist re-run of the same stories.json derives
-    // the identical cohort label — the resumable-create contract — while a
-    // different plan derives a different one.
-    const makeProvider = () => ({
-      createIssue: async () => ({ id: Math.floor(Math.random() * 1e6) }),
-    });
-    const { stories: first } = assemblePlanStories([
-      storyTicket('a'),
-      storyTicket('b'),
+    assert.deepEqual(Object.keys(result).sort(), [
+      'created',
+      'dependencyEdges',
     ]);
-    const { stories: second } = assemblePlanStories([
-      storyTicket('a'),
-      storyTicket('b'),
-    ]);
-    const runA = await createStoryIssues({
-      provider: makeProvider(),
-      stories: first,
-    });
-    const runB = await createStoryIssues({
-      provider: makeProvider(),
-      stories: second,
-    });
-    assert.equal(runA.planRunLabel, runB.planRunLabel);
-    assert.match(
-      runA.planRunLabel,
-      new RegExp(`^${PLAN_RUN_LABEL_PREFIX}[0-9a-f]{8}$`),
-    );
-
-    const { stories: other } = assemblePlanStories([storyTicket('c')]);
-    const runC = await createStoryIssues({
-      provider: makeProvider(),
-      stories: other,
-    });
-    assert.notEqual(runC.planRunLabel, runA.planRunLabel);
-  });
-
-  it('is independent of fingerprint order', () => {
-    assert.equal(
-      derivePlanRunId(['bbb', 'aaa']),
-      derivePlanRunId(['aaa', 'bbb']),
-    );
-  });
-
-  it('normalizePlanRunId canonicalizes tokens and rejects empty ids', () => {
-    assert.equal(normalizePlanRunId('  Plan-Run::My Cohort!  '), 'my-cohort-');
-    assert.equal(normalizePlanRunId('plan-run::abc123'), 'abc123');
-    assert.equal(planRunLabel('ABC 123'), `${PLAN_RUN_LABEL_PREFIX}abc-123`);
-    assert.throws(() => normalizePlanRunId('   '), /non-empty planRunId/);
-  });
-
-  it('ensures the cohort label before the first create and degrades non-fatally on ensure failure', async () => {
-    // AC-4: the label must exist before it is applied, and a label-ensure
-    // failure degrades to a warning — the Stories are still created, just
-    // without the cosmetic grouping label.
-    const events = [];
-    const okProvider = {
-      ensureLabels: async (defs) => {
-        events.push(`ensure:${defs[0].name}`);
-        return { created: [defs[0].name], skipped: [], missing: [] };
-      },
-      createIssue: async (payload) => {
-        events.push('create');
-        events.push(payload.labels.filter((l) => l.startsWith('plan-run::')));
-        return { id: 300 + events.length };
-      },
-    };
-    const { stories } = assemblePlanStories([storyTicket('a')]);
-    const ok = await createStoryIssues({ provider: okProvider, stories });
-    assert.equal(events[0], `ensure:${ok.planRunLabel}`);
-    assert.deepEqual(events[2], [ok.planRunLabel]);
-
-    const failCalls = [];
-    const failProvider = {
-      ensureLabels: async () => {
-        throw new Error('boom');
-      },
-      createIssue: async (payload) => {
-        failCalls.push(payload);
-        return { id: 400 + failCalls.length };
-      },
-    };
-    const { stories: stories2 } = assemblePlanStories([storyTicket('a')]);
-    const degraded = await createStoryIssues({
-      provider: failProvider,
-      stories: stories2,
-    });
-    assert.equal(degraded.created.length, 1, 'Stories are still created');
     assert.deepEqual(
-      failCalls[0].labels.filter((l) => l.startsWith('plan-run::')),
-      [],
-      'the unensured label is not applied',
-    );
-    assert.equal(
-      degraded.planRunLabel,
-      ok.planRunLabel,
-      'the derived label is still reported',
+      calls.map((c) => c.labels),
+      [[TYPE_LABELS.STORY, 'area::x'], [TYPE_LABELS.STORY]],
     );
   });
 
-  it("sends the cohort label description within GitHub's length cap", async () => {
-    // Asserted through the defs the gateway
-    // actually receives, so a future edit to the literal is caught here
-    // rather than at persist time.
-    const defs = [];
+  it('writes nothing under dryRun', async () => {
     const provider = {
-      ensureLabels: async (given) => {
-        defs.push(...given);
-        return { created: given.map((d) => d.name), skipped: [], missing: [] };
-      },
-      createIssue: async () => ({ id: 700 + defs.length }),
-    };
-    const { stories } = assemblePlanStories([storyTicket('a')]);
-    await createStoryIssues({ provider, stories, opts: {} });
-
-    assert.equal(defs.length, 1, 'only the cohort label is ensured');
-    for (const def of defs) {
-      assert.ok(
-        def.description.length > 0,
-        `${def.name} still says what the label is for`,
-      );
-      assert.ok(
-        def.description.length <= LABEL_DESCRIPTION_MAX_LENGTH,
-        `${def.name} description is ${def.description.length} characters, ` +
-          `over the ${LABEL_DESCRIPTION_MAX_LENGTH} cap`,
-      );
-    }
-  });
-
-  it('separates the derived cohort id from whether it was applied', async () => {
-    // The epilogue reads `planRunLabelApplied` to decide whether to advertise
-    // a `label:` filter; `planRunLabel` keeps reporting the derived id on
-    // every path, including the ones where nothing carries it.
-    const applied = await createStoryIssues({
-      provider: {
-        ensureLabels: async (defs) => ({
-          created: defs.map((d) => d.name),
-          skipped: [],
-          missing: [],
-        }),
-        createIssue: async () => ({ id: 801 }),
-      },
-      stories: assemblePlanStories([storyTicket('a')]).stories,
-    });
-    assert.equal(applied.planRunLabelApplied, true);
-
-    const refused = await createStoryIssues({
-      provider: {
-        ensureLabels: async () => {
-          throw new Error('HTTP 422');
-        },
-        createIssue: async () => ({ id: 802 }),
-      },
-      stories: assemblePlanStories([storyTicket('a')]).stories,
-    });
-    assert.equal(refused.planRunLabelApplied, false);
-    assert.equal(refused.planRunLabel, applied.planRunLabel);
-
-    // A dry run writes nothing, so it claims nothing was applied while still
-    // reporting the id it derived.
-    const dry = await createStoryIssues({
-      provider: {
-        ensureLabels: async () => ({ created: [], skipped: [], missing: [] }),
-        createIssue: async () => ({ id: 803 }),
-      },
-      stories: assemblePlanStories([storyTicket('a')]).stories,
-      opts: { dryRun: true },
-    });
-    assert.equal(dry.planRunLabelApplied, false);
-    assert.equal(dry.planRunLabel, applied.planRunLabel);
-  });
-
-  it('reports the derived plan-run label under dryRun without any write', async () => {
-    let writes = 0;
-    const provider = {
-      ensureLabels: async () => {
-        writes += 1;
-        return { created: [], skipped: [], missing: [] };
-      },
-      createIssue: async () => {
-        writes += 1;
-        return { id: 1 };
-      },
+      ensureLabels: async () => assert.fail('dry run created a label'),
+      createIssue: async () => assert.fail('dry run created an issue'),
     };
     const { stories } = assemblePlanStories([storyTicket('a')]);
     const result = await createStoryIssues({
@@ -426,10 +216,9 @@ describe('createStoryIssues', () => {
       stories,
       opts: { dryRun: true },
     });
-    assert.equal(writes, 0);
-    assert.match(
-      result.planRunLabel,
-      new RegExp(`^${PLAN_RUN_LABEL_PREFIX}[0-9a-f]{8}$`),
+    assert.deepEqual(
+      result.created.map((s) => s.slug),
+      ['a'],
     );
   });
 
@@ -445,11 +234,7 @@ describe('createStoryIssues', () => {
       storyTicket('consumer', { depends_on: ['migration'] }),
       storyTicket('migration'),
     ]);
-    const { created } = await createStoryIssues({
-      provider,
-      stories,
-      opts: { planRunId: 'ordered' },
-    });
+    const { created } = await createStoryIssues({ provider, stories });
     assert.deepEqual(
       created.map((story) => story.slug),
       ['migration', 'consumer'],
@@ -938,108 +723,6 @@ describe('per-Story provenance attribution (Story #5045, AC-1)', () => {
   });
 });
 
-describe('conflict analysis sees the persisted artifact (Story #5045, AC-3)', () => {
-  // `validateTickets` runs over the raw `stories.json` payload; the passes are
-  // re-run over the assembled, footer-stamped bodies — the artifact persist
-  // actually posts — so what validation judged is what landed.
-  const producer = {
-    slug: 'produce-the-fixture',
-    type: 'story',
-    title: 'Produce the fixture',
-    goal: 'Create the shared fixture module.',
-    changes: [{ path: 'lib/fixture.js', assumption: 'creates' }],
-    acceptance: ['The fixture module exists and exports the builder.'],
-    verify: ['npm test (unit)'],
-  };
-  const consumer = {
-    slug: 'consume-the-fixture',
-    type: 'story',
-    title: 'Consume the fixture',
-    goal: 'Verify the reader against the shared fixture.',
-    // The same declared path, with no `depends_on` edge — the shared-editor
-    // conflict the pass exists to name.
-    changes: [{ path: 'lib/fixture.js', assumption: 'refactors-existing' }],
-    acceptance: ['The reader resolves every entry.'],
-    verify: ['node --test lib/fixture.js (unit)'],
-  };
-
-  it('the raw payload hides the conflict the assembled body reveals', () => {
-    // The authoring shape carries `changes` at the ticket's top level and it
-    // is assembly that folds it into the body, so the pre-assembly pass has
-    // no footprint to read — the exact defect the post-assembly re-run closes.
-    const raw = computeConflictFindings({ stories: [producer, consumer] });
-    assert.deepEqual(
-      raw.filter((f) => f.kind === 'shared-editor'),
-      [],
-      'pre-assembly there is no body.changes to scan',
-    );
-
-    const { stories } = assemblePlanStories([producer, consumer]);
-    const assembled = computeAssembledConflictFindings({ stories }).filter(
-      (f) => f.kind === 'shared-editor',
-    );
-    assert.equal(assembled.length, 1);
-    assert.equal(assembled[0].path, 'lib/fixture.js');
-    assert.deepEqual([...assembled[0].storySlugs].sort(), [
-      'consume-the-fixture',
-      'produce-the-fixture',
-    ]);
-  });
-
-  it('scans the footer-stamped bodies, not a re-serialization of the tickets', () => {
-    // The bodies handed to the pass are the same strings persist posts —
-    // provenance footers and all — so what validation judged is what landed.
-    const seed = `1. **Fix it**\n   <!-- audit-fingerprints: ${'c'.repeat(40)} -->`;
-    const { stories } = assemblePlanStories([producer, consumer], {
-      provenanceSource: seed,
-    });
-    for (const story of stories) {
-      assert.ok(
-        story.body.includes('audit-fingerprints:'),
-        'the assembled body carries its provenance footer',
-      );
-    }
-    assert.equal(
-      computeAssembledConflictFindings({ stories }).filter(
-        (f) => f.kind === 'shared-editor',
-      ).length,
-      1,
-      'the footers must not disturb the conflict passes',
-    );
-  });
-
-  it('an explicit depends_on edge clears the finding', () => {
-    const { stories } = assemblePlanStories([
-      producer,
-      { ...consumer, depends_on: ['produce-the-fixture'] },
-    ]);
-    assert.deepEqual(
-      computeAssembledConflictFindings({ stories }).filter(
-        (f) => f.kind === 'shared-editor',
-      ),
-      [],
-    );
-  });
-
-  it('every assembled-pass finding is advisory — there is no policy upgrade (Story #5312)', () => {
-    const shared = [
-      {
-        ...producer,
-        changes: [{ path: 'lib/shared.js', assumption: 'refactors-existing' }],
-      },
-      {
-        ...consumer,
-        changes: [{ path: 'lib/shared.js', assumption: 'refactors-existing' }],
-      },
-    ];
-    const { stories } = assemblePlanStories(shared);
-    const findings = computeAssembledConflictFindings({ stories });
-    const sharedEditor = findings.filter((f) => f.kind === 'shared-editor');
-    assert.equal(sharedEditor.length, 1);
-    assert.equal(sharedEditor[0].severity, 'soft');
-  });
-});
-
 /**
  * The persist-side guard for the provenance carry.
  *
@@ -1108,11 +791,7 @@ describe('the dependent path re-carries the provenance (Story #4935/#5056)', () 
       provenanceSource: auditSeed,
     });
     const provider = makeMirrorProvider();
-    await createStoryIssues({
-      provider,
-      stories,
-      opts: { planRunId: 'provenance-carry' },
-    });
+    await createStoryIssues({ provider, stories });
     return {
       posted: new Map(
         provider.createPayloads.map((payload) => [payload.title, payload.body]),
