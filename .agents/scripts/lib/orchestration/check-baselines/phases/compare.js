@@ -3,6 +3,7 @@
  * classifier, tolerance.
  */
 
+import { isListedAtRef } from '../../../baselines/base-ref.js';
 import { decodeEnvelope } from '../../../baselines/codec.js';
 import { EXIT_CONFIG } from '../../../baselines/exit-codes.js';
 import {
@@ -15,7 +16,7 @@ import {
   unknownNewFileMinimumIds,
 } from '../../../baselines/new-file-minimum.js';
 import { canonicalizeBaselinePath } from '../../../baselines/path-canon.js';
-import { resolveScope } from '../../../baselines/scope.js';
+import { exceedsTolerance } from '../../../baselines/tolerance.js';
 import { Logger } from '../../../Logger.js';
 import { DEFAULT_BASELINE_PATHS } from './parse-args.js';
 
@@ -26,14 +27,6 @@ function baselineRelativePath(kind, gateBlock) {
       ? gateBlock.baselinePath
       : null;
   return configured ?? DEFAULT_BASELINE_PATHS[kind];
-}
-
-export function resolveDispatchScope({ kind, env }) {
-  return resolveScope({
-    kind,
-    envScope: env?.BASELINE_SCOPE,
-    envRef: env?.BASELINE_REF,
-  });
 }
 
 function emptyCompareResult(baseRef) {
@@ -60,6 +53,13 @@ function buildBaseReadError({ kind, ref, file, cause }) {
   return err;
 }
 
+/** `null` for "no baseline yet"; a file git lists but cannot read throws. */
+function absentAtBase(ref, file, kind, cwd) {
+  if (!isListedAtRef(ref, file, { cwd })) return null;
+  const cause = new Error('git lists the file there but cannot read it');
+  throw buildBaseReadError({ kind, ref, file, cause });
+}
+
 function readBaseBaselinePayload(scope, kind, gateBlock, cwd) {
   const rel = baselineRelativePath(kind, gateBlock);
   let raw;
@@ -68,7 +68,7 @@ function readBaseBaselinePayload(scope, kind, gateBlock, cwd) {
   } catch (cause) {
     throw buildBaseReadError({ kind, ref: scope.ref, file: rel, cause });
   }
-  if (raw === null) return null;
+  if (raw === null) return absentAtBase(scope.ref, rel, kind, cwd);
   try {
     return decodeEnvelope(JSON.parse(raw));
   } catch (cause) {
@@ -171,48 +171,39 @@ export function runCompareStage(headBaseline, cmp) {
       { rows: baseRows },
       cmp.compareOptions,
     );
-    return {
-      regressions: result?.regressions ?? [],
-      improvements: result?.improvements ?? [],
-      unchanged: result?.unchanged ?? [],
-      additions: result?.additions ?? [],
-    };
+    return { ...empty, ...result };
   } catch {
     return empty;
   }
 }
 
 /**
- * Only the kind's worsened magnitudes count, so an improved axis never keeps
- * a sub-tolerance drop. No magnitude to judge fails closed.
+ * Only the axes the kind reports as worsened count, so an improved axis never
+ * keeps a sub-tolerance drop. No axis to judge fails closed. A new file is
+ * held to its minimum exactly: there is no base row it could have moved from.
  */
-function worsenedMagnitudes(reg, kindModule) {
+function regressionExceedsTolerance(reg, tolerance, kindModule) {
+  const moves = worsenedAxes(reg, kindModule);
+  return (
+    moves.length === 0 || moves.some((m) => exceedsTolerance(m, tolerance))
+  );
+}
+
+function worsenedAxes(reg, kindModule) {
+  if (reg.newFile) return [];
   return kindModule?.worsening?.(reg.head, reg.base) ?? [];
 }
 
-function regressionExceedsTolerance(reg, threshold, kindModule) {
-  const magnitudes = worsenedMagnitudes(reg, kindModule);
-  return magnitudes.length === 0 || magnitudes.some((m) => m >= threshold);
-}
-
-function absoluteThreshold(tolerance) {
-  if (tolerance?.kind !== 'absolute') return null;
-  const threshold = Number(tolerance.value);
-  return Number.isFinite(threshold) && threshold > 0 ? threshold : null;
-}
-
 /**
- * Apply per-gate tolerance to raw compare output. `{ kind: 'absolute',
- * value: N }` demotes a regression to `unchanged` when every axis the kind
- * reports as worsened moved by less than N.
+ * Apply per-gate tolerance to raw compare output: a regression is demoted to
+ * `unchanged` when every axis the kind reports as worsened moved by less than
+ * the tolerance.
  */
 export function applyTolerance(compareOutput, tolerance, kindModule) {
-  const threshold = absoluteThreshold(tolerance);
-  if (threshold === null) return compareOutput;
   const kept = [];
   const demoted = [];
   for (const reg of compareOutput.regressions) {
-    const exceeds = regressionExceedsTolerance(reg, threshold, kindModule);
+    const exceeds = regressionExceedsTolerance(reg, tolerance, kindModule);
     (exceeds ? kept : demoted).push(reg);
   }
   return {

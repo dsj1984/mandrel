@@ -23,6 +23,7 @@ import {
 } from '../.agents/scripts/lib/baselines/git-base.js';
 import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { answerBaseLookup } from './fixtures/base-lookup-stub.js';
 
 function writeJson(p, value) {
   writeFileSync(p, JSON.stringify(value, null, 2));
@@ -46,7 +47,7 @@ function coverageEnvelope({ rows } = {}) {
   };
 }
 
-function setupTmpRepo() {
+function setupTmpRepo(coverageGate = {}) {
   const root = makeTempDir('check-baselines-exitcodes-');
   mkdirSync(path.join(root, 'baselines'), { recursive: true });
   const agentrc = {
@@ -65,6 +66,7 @@ function setupTmpRepo() {
             baselinePath: 'baselines/coverage.json',
             tolerance: { kind: 'absolute', value: 0 },
             floors: { '*': { lines: 90, branches: 85, functions: 90 } },
+            ...coverageGate,
           },
         },
       },
@@ -162,6 +164,8 @@ describe('check-baselines — exit-code contract (Task #1975)', () => {
     );
     __setSpawnRunner({
       spawn: (_cmd, args) => {
+        const lookup = answerBaseLookup(args);
+        if (lookup) return lookup;
         const spec = args?.[1] ?? '';
         if (spec.endsWith(':baselines/coverage.json')) {
           return { status: 0, stdout: baseCoverage, stderr: '' };
@@ -190,6 +194,8 @@ describe('check-baselines — exit-code contract (Task #1975)', () => {
     );
     __setSpawnRunner({
       spawn: (_cmd, args) => {
+        const lookup = answerBaseLookup(args);
+        if (lookup) return lookup;
         const spec = args?.[1] ?? '';
         if (spec.endsWith(':baselines/coverage.json')) {
           return { status: 0, stdout: baseCoverage, stderr: '' };
@@ -219,9 +225,10 @@ describe('check-baselines — exit-code contract (Task #1975)', () => {
     const baseCoverage = JSON.stringify(coverageEnvelope({ rows: covered }));
     __setSpawnRunner({
       spawn: (_cmd, args) =>
-        String(args?.[1] ?? '').endsWith(':baselines/coverage.json')
+        answerBaseLookup(args) ??
+        (String(args?.[1] ?? '').endsWith(':baselines/coverage.json')
           ? { status: 0, stdout: baseCoverage, stderr: '' }
-          : { status: 128, stdout: '', stderr: 'no base' },
+          : { status: 128, stdout: '', stderr: 'no base' }),
     });
     const res = await runCheckBaselines({
       argv: ['--no-friction', '--format', 'text'],
@@ -230,6 +237,40 @@ describe('check-baselines — exit-code contract (Task #1975)', () => {
     assert.equal(res.report.totalBreaches, 0, 'the mean still clears floors');
     assert.equal(res.exitCode, 4);
     assert.match(res.output, /src\/new\.js \(new, under the minimum\)/);
+  });
+
+  it('holds a new file to its minimum exactly, whatever the tolerance', async () => {
+    root = setupTmpRepo({
+      tolerance: { kind: 'absolute', value: 6 },
+      newFileMinimum: { '*': { lines: 90, branches: 80, functions: 90 } },
+    });
+    const covered = Array.from({ length: 50 }, (_, i) =>
+      covRow(`src/f${i}.js`, 100),
+    );
+    const baseCoverage = JSON.stringify(coverageEnvelope({ rows: covered }));
+    __setSpawnRunner({
+      spawn: (_cmd, args) =>
+        answerBaseLookup(args) ??
+        (String(args?.[1] ?? '').endsWith(':baselines/coverage.json')
+          ? { status: 0, stdout: baseCoverage, stderr: '' }
+          : { status: 128, stdout: '', stderr: 'no base' }),
+    });
+    const judge = async (lines) => {
+      const added = { path: 'src/new.js', lines, branches: 80, functions: 90 };
+      writeJson(
+        path.join(root, 'baselines', 'coverage.json'),
+        coverageEnvelope({ rows: [...covered, added] }),
+      );
+      const res = await runCheckBaselines({
+        argv: ['--no-friction', '--gate', 'coverage'],
+        cwd: root,
+        env: {},
+      });
+      return res.exitCode;
+    };
+    assert.equal(await judge(90), 0);
+    assert.equal(await judge(89.99), 4);
+    assert.equal(await judge(85), 4);
   });
 
   it('AC-3: a git-mv rename whose row drops to 0/0/0 exits 4 under the new path', async () => {

@@ -69,37 +69,49 @@ runner to confirm it doesn't reintroduce concurrency flakes.
 > Baseline envelope, axes, and component model: see the
 > [Baseline reference](#baseline-reference) section below.
 
-`npm run test:coverage` drives
-`scripts/run-coverage.js` in mandrel's own repository,
-which runs the unit-test suite with `NODE_V8_COVERAGE` set, post-processes
-the V8 dumps with `c8 report`, then delegates to
-[`.agents/scripts/check-baselines.js`](../.agents/scripts/check-baselines.js)
-for the gate decision. There is no global `lines/branches/functions`
-threshold — the gate compares **per-file** coverage in
-`coverage/coverage-final.json` against the floors recorded in
-[`baselines/coverage.json`](../baselines/coverage.json) and fails on:
+`npm run test:coverage` drives `scripts/run-coverage.js` in mandrel's own
+repository. It runs the unit-test suite with `NODE_V8_COVERAGE` set,
+post-processes the V8 dumps with `c8 report`, then judges
+`coverage/coverage-final.json`, the file it just measured. The committed rows
+take no part as the measured side: a row says what coverage was when someone
+last wrote it, so it cannot show a drop. The run fails on:
 
-- a regression on any axis (lines, branches, or functions) for any file
-  whose coverage dropped more than `0.01` percentage points below its
-  recorded floor;
-- an in-scope file with no baseline entry (a brand-new untested CLI
-  shell would otherwise sail through with 0 % coverage and no recorded
-  floor to drop below).
+- **a floor.** The measured mean over every in-scope file sits below a floor
+  in [`.agentrc.json`](../.agentrc.json).
+- **a new file under the minimum.** A file the change adds is below
+  `newFileMinimum` on any axis, by any amount. `tolerance` never softens it.
+- **a touched file that fell.** A file the change touches dropped by the
+  gate's `tolerance` (6 points here) or more from its row in
+  [`baselines/coverage.json`](../baselines/coverage.json) on
+  [the base](#the-base-ref-and-the-tolerance).
 
-Scope (include/exclude) and reporters are declared in
-[`.c8rc.cjs`](../.c8rc.cjs); the gate reads the same file so `c8 report`
-and the per-file checker agree on what's in scope. Bootstrap or
-ratchet the baseline when an intentional scope change shifts coverage:
+A file the change did not touch counts in the totals and never fails the run
+on its own. Uncommitted and untracked files count as touched, because the run
+measured them. A drop someone accepted passes by the same two rules as in
+`check-baselines`: `COVERAGE_REFRESH=1`, or a `baseline-refresh:` commit that
+rewrote that file's row. Floors are never waived.
+
+The same rules hold for a bare run and for `--report-only`, so a local capture
+finds what CI would. The run writes nothing under `baselines/`. When the suite
+is green and only the coverage verdict is red, the last lines say so and name
+the files. To accept a drop:
 
 ```bash
-npm run test:coverage   # produces coverage/coverage-final.json (gate
-                        # warns + passes when no baseline exists yet)
-npm run coverage:update # writes baselines/coverage.json from the run
+npm run test:coverage                            # leaves the measured file on disk
+npm run coverage:update -- --diff-scope <base>   # rewrites the touched rows
+git commit -m "chore(baselines): baseline-refresh: <why>" baselines/coverage.json
 ```
 
-`npm run coverage:check` runs the gate standalone against an existing
-`coverage-final.json` artifact (useful from CI hooks or close-validation
-runners that orchestrate coverage capture separately).
+`npm run coverage:check` is a different question. It runs
+[`check-baselines.js`](../.agents/scripts/check-baselines.js) `--gate coverage`,
+which compares the **committed** rows with the base and needs no coverage file.
+CI's `baselines` job and close run it, and a consumer can run it in a job that
+measures nothing.
+
+Scope (include/exclude) and reporters are declared in
+[`.c8rc.cjs`](../.c8rc.cjs); the verdict reads the same file, so `c8 report`
+and the gate agree on what's in scope. `npm run coverage:reanchor` rewrites
+every row from the file on disk.
 
 The files-out-of-scope list is declared in [`.c8rc.cjs`](../.c8rc.cjs) —
 thin CLI shells plus the larger Story #1702 carve-out of
@@ -143,7 +155,7 @@ injects for a consumer whose declared gate omits the `'*'` component key; the
 | CRAP — `max` | ≤ 30 | — |
 | CRAP — `p95` | ≤ 20 | — |
 | CRAP — `methodsAbove20` | ≤ 50 | ≤ 0 |
-| Duplication — `percentage` | — | ≤ 4.95 % |
+| Duplication — `percentage` | — | ≤ 5.9 % |
 
 Floors are enforced against the baseline's `rollup` components — the
 `applyFloors` phase compares `rollup["*"]` (and any named component), never
@@ -158,11 +170,37 @@ The live coverage floors are derived from the measurement in
 just under its axis's measured rollup. Re-derive them, do not invent them,
 whenever the baseline is regenerated wholesale.
 
-The coverage gate deliberately declares **no `tolerance`**, so its
-head-vs-base ratchet arm reports regressions without failing the build (the
-same shape the `crap` gate uses). Story #4922's scope was making the
-instrument honest; arming the ratchet belongs with the debt burn-down that
-the widened measurement newly exposes.
+This repository's coverage gate declares `tolerance` 6 (absolute) and a
+`newFileMinimum` of 90 lines, 80 branches and 90 functions. Six points is
+above the largest drop of one file axis between sampled `main` runs (5.8), so
+run-to-run noise does not fail a change.
+
+### The base ref and the tolerance
+
+`check-baselines` compares each row with the same row on a base ref:
+
+- **`BASELINE_REF`** wins and is used as given.
+- Without it, the base is the **merge base** of `HEAD` and
+  `origin/<project.baseBranch>`, or the local `<baseBranch>` when there is no
+  such remote ref. The merge base and not the tip, so a branch that is behind
+  is not blamed for rows the base improved since.
+- `BASELINE_SCOPE=full` compares nothing and checks floors only.
+
+Inside a git repository a base that does not resolve is a config error (exit
+`3`) naming the ref and the fetch that fixes it. CI must check out with
+`fetch-depth: 0`, or fetch the base branch. A baseline file that does not
+exist at a base that does resolve means "no baseline yet": the gate passes and
+its line reads `[baseRead=false — compare skipped]`. So does a folder with no
+repository.
+
+A row that got worse is tolerated while each worsened axis moved by **less
+than** the gate's `tolerance`. `{ "kind": "absolute", "value": N }` is N
+points; `{ "kind": "percent", "value": N }` is N percent of the base row's
+value, so any rise from 0 fails. A gate that sets no `tolerance` is judged by
+its documented default (coverage 0, CRAP 0.05, maintainability 0.5,
+duplication 1, bundle size and mutation 0 percent). There is no report-only
+switch: a large tolerance does that and keeps the floors. A gate line says
+`FAIL` only when that gate fails the run.
 
 The floors are declared in [`.agentrc.json`](../.agentrc.json) under
 `delivery.quality.gates.<gate>.floors.*` (the helper defaults are the
@@ -178,8 +216,8 @@ baseline still trips the gate.
 - **Pre-push** (`.husky/pre-push`): diff-scoped, fast path only —
   `coverage-capture.js` first, then
   `quality-preview.js --changed-since origin/main` (MI + CRAP preview)
-  and `npm run crap:check` (unified dispatcher, diff-scoped against `main`
-  unless `BASELINE_SCOPE` / `BASELINE_REF` say otherwise). Capture leads because the preview's
+  and `npm run crap:check` (unified dispatcher, compared with
+  [the base](#the-base-ref-and-the-tolerance)). Capture leads because the preview's
   CRAP half scores `coverage/coverage-final.json` off disk, so previewing
   first scores whatever artifact an earlier run happened to leave there
   (Story #5356). Full-repo
@@ -192,8 +230,8 @@ baseline still trips the gate.
   (`npm run test:coverage -- --report-only`), uploading the `test-results`
   and `coverage-final` artifacts ([CI contract](ci-contract.md)). A separate required **baselines** job runs
   the unified `node .agents/scripts/check-baselines.js --format text`,
-  which enforces floors across every configured gate and is the only
-  baseline gate on the per-change path. (Story #5004 removed a
+  which enforces floors and compares the committed rows with the base across
+  every configured gate. (Story #5004 removed a
   `Maintainability Check` step from `validate` that re-ran
   `check-baselines.js --gate maintainability` at the same scope; a later
   correction pass revisited its record of what the step's
@@ -727,10 +765,11 @@ authoritative gates run right after.
   `chore(baselines): baseline-refresh: drop burnt-down ratchet rows …` commit.
 
 The duplication floor (`delivery.quality.gates.duplication.floors['*'].percentage`)
-sits at the measured rollup of the committed baseline, so any net rise in
-duplicated lines across the baselined files breaches it. The denominator is only the
-files that hold a clone, so deleting a large file with a small clone raises the
-ratio while duplicated lines fall; the floor is then re-anchored in that change.
+sits up to two points above the rollup of the committed baseline
+(`tests/baseline-instruments.test.js` holds it there). The denominator is only
+the files that hold a clone, so deleting lines from such a file raises the
+ratio while duplicated lines fall; the margin keeps that change from failing
+the floor without adding a copy.
 
 ### `check-baseline-drift.js` — the scheduled full-scope re-score
 
@@ -874,9 +913,9 @@ pruner is the remedy an operator (or agent) runs with the branch in hand.
 > [Baseline reference](#baseline-reference) section below.
 
 `check-baselines --gate bundle-size` is a **strict** ratchet: it diffs the
-branch's committed `baselines/bundle-size.json` (head) against the base
-ref's copy (`origin/main` by default) using the gate's configured
-`tolerance`, and separately checks the head aggregate against `floors`.
+branch's committed `baselines/bundle-size.json` (head) against
+[the base's](#the-base-ref-and-the-tolerance) copy using the gate's
+`tolerance` (0 percent unless configured), and separately checks the head aggregate against `floors`.
 The baseline is generated by `node .agents/scripts/update-bundle-size-baseline.js`
 (Story #5672): it weighs every declared `gates['bundle-size'].bundles[]`
 artifact already on disk — the raw and gzipped KB summed over every file

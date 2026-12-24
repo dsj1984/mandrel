@@ -1,9 +1,10 @@
 // The one loader for base-ref baseline reads: `git show <ref>:<file>` via
 // argv tokens (no shell), with a `(ref, file)` LRU that also caches `null`.
 //
-// Exit semantics: 0 → contents; 128 → `null` ("path absent at ref", and only
-// that); anything else (bad ref, signal-killed child) throws, so callers may
-// treat a throw as a hard config failure, never as "no baseline".
+// Exit semantics: 0 → contents; 128 → `null`; anything else (signal-killed
+// child) throws, so callers may treat a throw as a hard config failure. Git
+// answers 128 for a missing path and for a bad ref alike, so `null` means
+// "no baseline yet" only for a ref `base-ref.js` has vouched for.
 
 import { formatChildFailure, spawnChild } from '../child-exec.js';
 
@@ -76,6 +77,12 @@ function runGit(args, opts) {
     cwd: opts.cwd ?? process.cwd(),
     env: cleanGitEnv(),
   });
+}
+
+/** Trimmed stdout of a git command that must succeed, else `null`. */
+export function gitLine(args, opts) {
+  const result = runGit(args, opts);
+  return result?.status === 0 ? stdoutOf(result).trim() : null;
 }
 
 /**

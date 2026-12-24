@@ -27,6 +27,7 @@ import {
 } from '../.agents/scripts/lib/baselines/git-base.js';
 import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { answerBaseLookup } from './fixtures/base-lookup-stub.js';
 
 const MI_BASELINE_REL = 'baselines/maintainability.json';
 
@@ -88,6 +89,8 @@ function installGitStub({ baseRows, commits = [] }) {
   }
   __setSpawnRunner({
     spawn: (_cmd, args) => {
+      const lookup = answerBaseLookup(args);
+      if (lookup) return lookup;
       const verb = args?.[0];
       if (verb === 'show') {
         const spec = args?.[1] ?? '';

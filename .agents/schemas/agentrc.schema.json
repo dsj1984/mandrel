@@ -719,18 +719,18 @@
                     },
                     "tolerance": {
                       "type": "object",
-                      "description": "How much a rollup may drift from the committed baseline before the gate reports a regression.",
+                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
                       "required": ["kind", "value"],
                       "properties": {
                         "kind": {
                           "type": "string",
                           "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`)."
+                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
                         },
                         "value": {
                           "type": "number",
                           "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means no drift is allowed."
+                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
                         }
                       },
                       "additionalProperties": false,
@@ -769,7 +769,7 @@
                     },
                     "newFileMinimum": {
                       "type": "object",
-                      "description": "The minimum a file with no base row must meet, keyed like `floors`: `\"*\"` plus component ids declared in `components`. A new file is judged against the entry of the first declared component (in `components` order) that matches it and has one, else `newFileMinimum[\"*\"]`, else `floors[\"*\"]`. The chosen entry is used whole: an axis it omits is not judged. An id that is neither `\"*\"` nor a declared component fails `check-baselines` (exit 3) and `mandrel doctor`. The resolver is exported from `.agents/scripts/lib/baselines/new-file-minimum.js` for consumer pre-screens. Absent by default.",
+                      "description": "The minimum a file with no base row must meet, keyed like `floors`: `\"*\"` plus component ids declared in `components`. A new file is judged against the entry of the first declared component (in `components` order) that matches it and has one, else `newFileMinimum[\"*\"]`, else `floors[\"*\"]`. The chosen entry is used whole: an axis it omits is not judged. The minimum is exact: `tolerance` is for files that have a base row. An id that is neither `\"*\"` nor a declared component fails `check-baselines` (exit 3) and `mandrel doctor`. The resolver is exported from `.agents/scripts/lib/baselines/new-file-minimum.js` for consumer pre-screens. Absent by default.",
                       "additionalProperties": {
                         "type": "object",
                         "properties": {
@@ -886,18 +886,18 @@
                     },
                     "tolerance": {
                       "type": "object",
-                      "description": "How much a rollup may drift from the committed baseline before the gate reports a regression.",
+                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
                       "required": ["kind", "value"],
                       "properties": {
                         "kind": {
                           "type": "string",
                           "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`)."
+                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
                         },
                         "value": {
                           "type": "number",
                           "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means no drift is allowed."
+                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
                         }
                       },
                       "additionalProperties": false,
@@ -1065,18 +1065,18 @@
                     },
                     "tolerance": {
                       "type": "object",
-                      "description": "How much a rollup may drift from the committed baseline before the gate reports a regression.",
+                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
                       "required": ["kind", "value"],
                       "properties": {
                         "kind": {
                           "type": "string",
                           "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`)."
+                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
                         },
                         "value": {
                           "type": "number",
                           "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means no drift is allowed."
+                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
                         }
                       },
                       "additionalProperties": false,
@@ -1173,18 +1173,18 @@
                     },
                     "tolerance": {
                       "type": "object",
-                      "description": "How much a rollup may drift from the committed baseline before the gate reports a regression.",
+                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
                       "required": ["kind", "value"],
                       "properties": {
                         "kind": {
                           "type": "string",
                           "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`)."
+                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
                         },
                         "value": {
                           "type": "number",
                           "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means no drift is allowed."
+                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
                         }
                       },
                       "additionalProperties": false,
@@ -1242,18 +1242,18 @@
                     },
                     "tolerance": {
                       "type": "object",
-                      "description": "How much a rollup may drift from the committed baseline before the gate reports a regression.",
+                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
                       "required": ["kind", "value"],
                       "properties": {
                         "kind": {
                           "type": "string",
                           "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`)."
+                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
                         },
                         "value": {
                           "type": "number",
                           "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means no drift is allowed."
+                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
                         }
                       },
                       "additionalProperties": false,
@@ -1337,18 +1337,18 @@
                     },
                     "tolerance": {
                       "type": "object",
-                      "description": "How much a rollup may drift from the committed baseline before the gate reports a regression.",
+                      "description": "How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.",
                       "required": ["kind", "value"],
                       "properties": {
                         "kind": {
                           "type": "string",
                           "enum": ["absolute", "percent"],
-                          "description": "Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`)."
+                          "description": "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails."
                         },
                         "value": {
                           "type": "number",
                           "minimum": 0,
-                          "description": "The tolerance magnitude. 0 means no drift is allowed."
+                          "description": "The tolerance magnitude. 0 means any worsening fails the gate."
                         }
                       },
                       "additionalProperties": false,

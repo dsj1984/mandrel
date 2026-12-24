@@ -303,6 +303,21 @@ describe('runBaselineUpwardWriteback — Story #5224', () => {
     }
   });
 
+  it('reads a percent gate tolerance as a share of the committed value', async () => {
+    const tolerance = { kind: 'percent', value: 10 };
+    const config = {
+      delivery: { quality: { gates: { maintainability: { tolerance } } } },
+    };
+    const improveTo = (mi) =>
+      run({
+        baselineRows: [{ path: '.agents/scripts/lib/a.js', mi: 70 }],
+        scored: [{ path: '.agents/scripts/lib/a.js', mi }],
+        config,
+      });
+    assert.equal((await improveTo(76.9)).committed, false);
+    assert.equal((await improveTo(77.1)).committed, true);
+  });
+
   it('honours the CONFIGURED gate tolerance, not just the framework default', async () => {
     // +4.0 clears the 0.5 default comfortably, so a step reading the wrong
     // tolerance source would write this row. The gate declares 5.

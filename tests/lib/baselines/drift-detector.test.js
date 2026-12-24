@@ -79,6 +79,22 @@ describe('detectBaselineDrift — tolerance resolution', () => {
     assert.equal(result.tolerance, 1.25);
   });
 
+  it('reads a percent tolerance as a share of the baselined value', async () => {
+    const quality = {
+      maintainability: { tolerance: { kind: 'percent', value: 5 } },
+    };
+    // 5% of 80 is 4 points.
+    const at = (mi) => [{ path: 'src/touched.js', mi }, MI_BASELINE[1]];
+    const held = await detectOne({ rows: at(76.1), quality });
+    assert.equal(held.ok, true);
+    const drifted = await detectOne({ rows: at(75.9), quality });
+    assert.equal(drifted.ok, false);
+    assert.match(
+      formatDriftReport({ ok: false, results: [drifted] }),
+      /drifted beyond ±5%/,
+    );
+  });
+
   it('falls back to the per-kind default when nothing is configured', async () => {
     const mi = await detectOne({ rows: MI_BASELINE });
     assert.equal(mi.tolerance, 0.5);

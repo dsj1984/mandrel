@@ -25,6 +25,7 @@ import {
   MAINTAINABILITY_EXCLUSIONS,
 } from './kinds/maintainability.js';
 import { peekFile } from './reader.js';
+import { passesPreviewTolerance } from './tolerance.js';
 
 export const MI_PREVIEW_DEFAULT_TOLERANCE = 0.5;
 
@@ -47,6 +48,7 @@ export function resolvePreviewTolerance({
 /**
  * @param {Record<string, number>} scores
  * @param {Record<string, number>} baseline
+ * @param {{ kind: string, value: number }} tolerance
  */
 function compareScores(scores, baseline, tolerance) {
   let regressions = 0;
@@ -59,8 +61,10 @@ function compareScores(scores, baseline, tolerance) {
       newFiles += 1;
       continue;
     }
-    if (score < baselineScore - tolerance) {
-      const drop = baselineScore - score;
+    const drop = baselineScore - score;
+    const within = (delta) =>
+      passesPreviewTolerance(delta, baselineScore, tolerance);
+    if (!within(drop)) {
       regressions += 1;
       regressedFiles.push({
         file,
@@ -68,7 +72,7 @@ function compareScores(scores, baseline, tolerance) {
         baseline: baselineScore,
         drop,
       });
-    } else if (score > baselineScore + tolerance) {
+    } else if (!within(-drop)) {
       improvements += 1;
     }
   }
@@ -140,10 +144,16 @@ export async function runMaintainabilityPreview({
   });
 
   const miQuality = getQuality(config).maintainability;
-  const effectiveTolerance = resolvePreviewTolerance({
-    explicit: tolerance,
-    configured: miQuality.tolerance,
-  });
+  // An explicit override is points; only the configured value has a kind.
+  const effectiveTolerance = {
+    kind: Number.isFinite(tolerance)
+      ? 'absolute'
+      : (miQuality.toleranceKind ?? 'absolute'),
+    value: resolvePreviewTolerance({
+      explicit: tolerance,
+      configured: miQuality.tolerance,
+    }),
+  };
   const targetDirs = miQuality.targetDirs;
   const ignoreGlobs = miQuality.ignoreGlobs ?? [];
   const files = [];

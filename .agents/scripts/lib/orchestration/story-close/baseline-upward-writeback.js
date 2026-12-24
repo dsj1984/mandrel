@@ -28,6 +28,7 @@ import {
   refreshBaseline as defaultRefreshBaseline,
   resolveDefaultScorer,
 } from '../../baselines/refresh-service.js';
+import { toleranceMargin } from '../../baselines/tolerance.js';
 import { getQuality } from '../../config-resolver.js';
 import { Logger as DefaultLogger } from '../../Logger.js';
 import { isScorableSourceFile } from '../../source-extensions.js';
@@ -44,7 +45,7 @@ const TAG = '[baseline-writeback]';
 const KIND = 'maintainability';
 
 /** Matches the drift detector's maintainability default tolerance. */
-const DEFAULT_TOLERANCE = 0.5;
+const DEFAULT_TOLERANCE = Object.freeze({ kind: 'absolute', value: 0.5 });
 
 /**
  * Skips that fire before any scoring, so `ran: false` means exactly "a guard
@@ -65,12 +66,9 @@ const GUARD_REASONS = new Set([
  * @param {object|undefined} gate resolved `delivery.quality.gates.maintainability`
  */
 function resolveTolerance(gate) {
-  const configured = gate?.tolerance;
-  if (configured?.kind === 'absolute') {
-    const value = Number(configured.value);
-    if (Number.isFinite(value)) return Math.abs(value);
-  }
-  return DEFAULT_TOLERANCE;
+  return Number.isFinite(gate?.tolerance?.value)
+    ? gate.tolerance
+    : DEFAULT_TOLERANCE;
 }
 
 /**
@@ -112,7 +110,7 @@ function projectRows(rows) {
  * scoped compare would rewrite every untouched file. `additions` are excluded
  * too. Pure.
  *
- * @param {{ scoredRows: Array<object>, baselineRows: Array<object>, tolerance: number }} opts
+ * @param {{ scoredRows: Array<object>, baselineRows: Array<object>, tolerance: { kind: string, value: number } }} opts
  * @returns {Array<{ path: string, mi: number }>} the head rows to persist
  */
 function selectImprovedRows({ scoredRows, baselineRows, tolerance }) {
@@ -131,7 +129,7 @@ function selectImprovedRows({ scoredRows, baselineRows, tolerance }) {
     const head = entry?.head;
     const base = entry?.base;
     if (!head || !base) continue;
-    if (head.mi - base.mi <= tolerance) continue;
+    if (head.mi - base.mi <= toleranceMargin(tolerance, base.mi)) continue;
     improved.push(head);
   }
   return improved;

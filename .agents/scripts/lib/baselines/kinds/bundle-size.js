@@ -95,8 +95,11 @@ export function compare(head, base) {
 export function worsening(head, base) {
   if (!head || !base) return [];
   return ['rawKb', 'gzippedKb']
-    .map((axis) => (head[axis] ?? 0) - (base[axis] ?? 0))
-    .filter((delta) => delta > 0);
+    .map((axis) => {
+      const from = base[axis] ?? 0;
+      return { delta: (head[axis] ?? 0) - from, base: from };
+    })
+    .filter((move) => move.delta > 0);
 }
 
 export function rollup(rows, components = []) {

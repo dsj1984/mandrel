@@ -1,6 +1,6 @@
 /* node:coverage ignore file -- AJV schema declaration (data-as-code) */
 
-import { gateBase } from './shared.js';
+import { GATE_TOLERANCE_DEFAULTS, gateBase } from './shared.js';
 
 export const MUTATION_GATE = {
   type: 'object',
@@ -10,7 +10,7 @@ export const MUTATION_GATE = {
     ...gateBase({
       enabled: false,
       baselinePath: 'baselines/mutation.json',
-      tolerance: { kind: 'percent', value: 0 },
+      tolerance: GATE_TOLERANCE_DEFAULTS.mutation,
       floors: { '*': { score: 60 } },
     }),
   },

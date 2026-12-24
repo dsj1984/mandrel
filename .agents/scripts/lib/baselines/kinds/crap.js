@@ -19,12 +19,14 @@ import {
 } from '../envelope.js';
 import { canonicalise } from '../path-canon.js';
 import { mergeRowsByScope } from '../scope.js';
+import { passesPreviewTolerance } from '../tolerance.js';
 import { compareCrapRows } from './_crap-codec.js';
 import {
   buildNewViolation,
   deriveUncoveredFiles,
   formatNewViolationMeasure,
   newMethodGateScore,
+  passesNewMethodCeiling,
 } from './_crap-new-method-gate.js';
 import { classifyScoringSemantics, SCORING_SEMANTICS } from './_crap-read.js';
 import {
@@ -122,8 +124,9 @@ export function compare(head, base) {
 
 export function worsening(head, base) {
   if (!head || !base) return [];
-  const delta = (head.crap ?? 0) - (base.crap ?? 0);
-  return delta > 0 ? [delta] : [];
+  const from = base.crap ?? 0;
+  const delta = (head.crap ?? 0) - from;
+  return delta > 0 ? [{ delta, base: from }] : [];
 }
 
 function rowsOf(snapshot) {
@@ -142,11 +145,14 @@ function stemBuckets(headRows, baseRows) {
   return buckets.values();
 }
 
+const NO_TOLERANCE = Object.freeze({ kind: 'absolute', value: 0 });
+
 function pairByStem(headRows, baseRows) {
   const pairs = new Map();
   for (const { cur, base } of stemBuckets(headRows, baseRows)) {
     const curSorted = cur.sort((a, b) => byKeyOrder(a.row, b.row));
-    for (const [e, b] of pairBucket(curSorted, base, 0)) pairs.set(e.row, b);
+    for (const [e, b] of pairBucket(curSorted, base, NO_TOLERANCE))
+      pairs.set(e.row, b);
   }
   return pairs;
 }
@@ -230,6 +236,9 @@ export function filterRowsByFileScope(rows, scopeSet) {
   return (rows ?? []).filter((r) => scopeSet.has(r.file));
 }
 
+const isWithin = (row, b, tolerance) =>
+  passesPreviewTolerance(row.crap - b.crap, b.crap, tolerance);
+
 /**
  * The violation for a (current, baseline) pair, or `null` when it passes.
  * Cyclomatic-1 methods are exempt: their CRAP is a pure coverage proxy that
@@ -238,11 +247,12 @@ export function filterRowsByFileScope(rows, scopeSet) {
  *
  * @param {{cyclomatic: number, crap: number}} row
  * @param {{crap: number, method: string}} baseline
+ * @param {{kind: string, value: number}} tolerance
  * @param {'regression'|'drifted-regression'} kind
  */
 export function checkCrapRegression(row, baseline, tolerance, kind) {
   if (row?.cyclomatic === 1) return null;
-  if (row.crap <= baseline.crap + tolerance) return null;
+  if (isWithin(row, baseline, tolerance)) return null;
   return {
     ...row,
     kind,
@@ -261,12 +271,14 @@ export function checkCrapRegression(row, baseline, tolerance, kind) {
  * Unscorable rows (null crap/coverage) are bucketed and excluded from
  * `comparable` so they cannot dilute a ratio. A regression whose row
  * `isJudged` rejects lands in `informational` and fails nothing.
+ * `toleranceKind` says how the bare `tolerance` number reads.
  */
 export function compareCrap({
   currentRows,
   baselineRows,
   newMethodCeiling,
   tolerance,
+  toleranceKind = 'absolute',
   isJudged = () => true,
   untestableWiringGlobs = [],
 }) {
@@ -275,7 +287,10 @@ export function compareCrap({
     uncoveredFiles: deriveUncoveredFiles(currentRows),
     untestableWiringGlobs,
     newMethodCeiling,
-    tolerance: Number.isFinite(tolerance) ? tolerance : 0,
+    tolerance: {
+      kind: toleranceKind,
+      value: Number.isFinite(tolerance) ? tolerance : 0,
+    },
     isJudged,
     informational: [],
     claimed: new Set(),
@@ -338,7 +353,7 @@ function scoreNewMethod(state, idx, row) {
     state.uncoveredFiles,
     state.untestableWiringGlobs,
   );
-  if (gateScore > state.newMethodCeiling + state.tolerance) {
+  if (!passesNewMethodCeiling(gateScore, state)) {
     state.newViolations += 1;
     state.verdicts[idx] = buildNewViolation(
       row,
@@ -400,11 +415,13 @@ function scoreAligned(state, e, b) {
 /**
  * @param {Array<{row: {method: string, crap: number}}>} curSorted
  * @param {Array<{method: string, crap: number}>} base
+ * @param {{kind: string, value: number}} tolerance
  * @returns {Map<object, object>}
  */
-function pairBucket(curSorted, base, tol) {
+function pairBucket(curSorted, base, tolerance) {
   const free = [...base].sort(byKeyOrder);
-  const near = (row) => (b) => Math.abs(row.crap - b.crap) <= tol;
+  const near = (row) => (b) =>
+    passesPreviewTolerance(Math.abs(row.crap - b.crap), b.crap, tolerance);
   const sameKey = (row) => (b) => b.method === row.method;
   const passes = [
     (row) => (b) => sameKey(row)(b) && near(row)(b),
@@ -420,7 +437,7 @@ function pairBucket(curSorted, base, tol) {
       if (at >= 0) pairs.set(e, free.splice(at, 1)[0]);
     }
   }
-  reclaimOwnRows(pairs, free, tol, curSorted);
+  reclaimOwnRows(pairs, free, tolerance, curSorted);
   return pairs;
 }
 
@@ -433,12 +450,12 @@ function pairBucket(curSorted, base, tol) {
  * an earlier namesake inserted more complex than the existing one reads as
  * the existing method's regression.
  */
-function reclaimOwnRows(pairs, free, tol, curSorted) {
+function reclaimOwnRows(pairs, free, tolerance, curSorted) {
   for (const e of curSorted) {
     const mine = pairs.get(e);
     if (mine?.method === e.row.method) continue;
     const isOwnIncrease = (b) =>
-      b.method === e.row.method && e.row.crap > b.crap + tol;
+      b.method === e.row.method && !isWithin(e.row, b, tolerance);
     const at = free.findIndex(isOwnIncrease);
     if (at >= 0) {
       pairs.set(e, free.splice(at, 1)[0]);

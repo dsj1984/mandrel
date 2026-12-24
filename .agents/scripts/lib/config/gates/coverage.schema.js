@@ -1,6 +1,6 @@
 /* node:coverage ignore file -- AJV schema declaration (data-as-code) */
 
-import { gateBase, SAFE_STRING } from './shared.js';
+import { GATE_TOLERANCE_DEFAULTS, gateBase, SAFE_STRING } from './shared.js';
 
 /**
  * The single home of the coverage capture literals: the script the coverage
@@ -21,7 +21,7 @@ const DEFAULT_COVERAGE_FLOORS = Object.freeze({
 export const COVERAGE_GATE_DEFAULTS = Object.freeze({
   enabled: true,
   baselinePath: 'baselines/coverage.json',
-  tolerance: Object.freeze({ kind: 'absolute', value: 0 }),
+  tolerance: GATE_TOLERANCE_DEFAULTS.coverage,
   floors: DEFAULT_COVERAGE_FLOORS,
   coveragePath: COVERAGE_CAPTURE_DEFAULTS.coveragePath,
   captureScript: COVERAGE_CAPTURE_DEFAULTS.captureScript,
@@ -61,7 +61,7 @@ export const COVERAGE_GATE = {
     newFileMinimum: {
       type: 'object',
       description:
-        'The minimum a file with no base row must meet, keyed like `floors`: `"*"` plus component ids declared in `components`. A new file is judged against the entry of the first declared component (in `components` order) that matches it and has one, else `newFileMinimum["*"]`, else `floors["*"]`. The chosen entry is used whole: an axis it omits is not judged. An id that is neither `"*"` nor a declared component fails `check-baselines` (exit 3) and `mandrel doctor`. The resolver is exported from `.agents/scripts/lib/baselines/new-file-minimum.js` for consumer pre-screens. Absent by default.',
+        'The minimum a file with no base row must meet, keyed like `floors`: `"*"` plus component ids declared in `components`. A new file is judged against the entry of the first declared component (in `components` order) that matches it and has one, else `newFileMinimum["*"]`, else `floors["*"]`. The chosen entry is used whole: an axis it omits is not judged. The minimum is exact: `tolerance` is for files that have a base row. An id that is neither `"*"` nor a declared component fails `check-baselines` (exit 3) and `mandrel doctor`. The resolver is exported from `.agents/scripts/lib/baselines/new-file-minimum.js` for consumer pre-screens. Absent by default.',
       additionalProperties: {
         type: 'object',
         properties: {

@@ -12,8 +12,13 @@ import {
   runCheckBaselines,
   selectEnabledGates,
 } from '../../.agents/scripts/check-baselines.js';
+import {
+  __resetForTests,
+  __setSpawnRunner,
+} from '../../.agents/scripts/lib/baselines/git-base.js';
 import { currentKernelVersion } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
+import { answerBaseLookup } from '../fixtures/base-lookup-stub.js';
 
 function writeJson(p, value) {
   writeFileSync(p, JSON.stringify(value, null, 2));
@@ -195,4 +200,88 @@ describe('check-baselines-pipeline — public exports (Story #2466)', () => {
   it('parseArgs rejects unknown flags with a descriptive message', () => {
     assert.throws(() => parseArgs(['--bogus']), /unknown flag "--bogus"/);
   });
+});
+
+// Every gate below is declared with no `tolerance` key at all.
+describe('check-baselines-pipeline — a gate with no tolerance', () => {
+  let root;
+  afterEach(() => {
+    __resetForTests();
+    if (root) rmSync(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  async function judge(kind, floor, baseRow, headRow) {
+    root = makeTempDir('check-baselines-default-tolerance-');
+    mkdirSync(path.join(root, 'baselines'), { recursive: true });
+    const envelope = (row) => ({
+      $schema: `${kind}.schema.json`,
+      kernelVersion: currentKernelVersion(kind),
+      rows: [row],
+    });
+    writeJson(path.join(root, '.agentrc.json'), {
+      project: {
+        paths: { agentRoot: '.agents', docsRoot: 'docs', tempRoot: 'temp' },
+      },
+      github: { owner: 'x', repo: 'y', operatorHandle: '@ci' },
+      delivery: {
+        quality: {
+          gates: { [kind]: { enabled: true, floors: { '*': floor } } },
+        },
+      },
+    });
+    writeJson(path.join(root, 'baselines', `${kind}.json`), envelope(headRow));
+    __setSpawnRunner({
+      spawn: (_cmd, args) =>
+        answerBaseLookup(args) ??
+        (args[0] === 'show'
+          ? { status: 0, stdout: JSON.stringify(envelope(baseRow)), stderr: '' }
+          : { status: 0, stdout: '', stderr: '' }),
+    });
+    const res = await runCheckBaselines({
+      argv: ['--no-friction', '--format', 'text'],
+      cwd: root,
+      env: {},
+    });
+    assert.equal(
+      /: FAIL \(/.test(res.output),
+      res.exitCode !== 0,
+      `a FAIL line and the exit code disagree:\n${res.output}`,
+    );
+    return res.exitCode;
+  }
+
+  const at = (file, row) => ({ path: file, ...row });
+  const cov = (pct) =>
+    at('src/a.js', { lines: pct, branches: pct, functions: pct });
+  const dup = (duplicatedLines) =>
+    at('src/a.js', { duplicatedLines, totalLines: 1000, percentage: 1 });
+  const bundle = (kb) => ({ bundle: 'main', rawKb: kb, gzippedKb: 1 });
+
+  for (const [name, kind, floor, base, head, exitCode] of [
+    ['coverage 0', 'coverage', { lines: 1 }, cov(90), cov(89.99), 4],
+    [
+      'maintainability 0.5',
+      'maintainability',
+      { min: 1 },
+      at('src/a.js', { mi: 90 }),
+      at('src/a.js', { mi: 89.6 }),
+      0,
+    ],
+    [
+      'maintainability past 0.5',
+      'maintainability',
+      { min: 1 },
+      at('src/a.js', { mi: 90 }),
+      at('src/a.js', { mi: 89.4 }),
+      4,
+    ],
+    ['duplication 1', 'duplication', { percentage: 50 }, dup(5), dup(6), 4],
+    ['bundle-size 0 percent', 'bundle-size', {}, bundle(100), bundle(101), 4],
+    ['an unchanged bundle', 'bundle-size', {}, bundle(100), bundle(100), 0],
+  ]) {
+    it(`is judged by its published default: ${name}`, async () => {
+      assert.equal(await judge(kind, floor, base, head), exitCode);
+    });
+  }
 });

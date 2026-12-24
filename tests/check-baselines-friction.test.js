@@ -23,6 +23,7 @@ import {
 } from '../.agents/scripts/lib/baselines/git-base.js';
 import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { answerBaseLookup } from './fixtures/base-lookup-stub.js';
 
 function writeJson(p, value) {
   writeFileSync(p, JSON.stringify(value, null, 2));
@@ -121,6 +122,8 @@ describe('check-baselines — friction emission (Task #1976)', () => {
     );
     __setSpawnRunner({
       spawn: (_cmd, args) => {
+        const lookup = answerBaseLookup(args);
+        if (lookup) return lookup;
         // args: ['show', '<ref>:<file>']
         const spec = args?.[1] ?? '';
         if (spec.endsWith(':baselines/coverage.json')) {

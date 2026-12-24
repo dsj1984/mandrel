@@ -138,10 +138,8 @@ export async function computeCrapPreviewScan({
   const requireCoverage = crap.requireCoverage !== false;
   // The configured tolerance keeps the preview aligned with the authoritative
   // gate: deltas at or under it are demoted, not failed.
-  const { newMethodCeiling, tolerance } = resolveCrapEnvOverrides(
-    crap,
-    process.env,
-  );
+  const { newMethodCeiling, tolerance, toleranceKind } =
+    resolveCrapEnvOverrides(crap, process.env);
   const { notRun, coverage } = resolvePreviewCoverage({
     coverageArtifact,
     crap,
@@ -178,6 +176,7 @@ export async function computeCrapPreviewScan({
     baselineRows,
     newMethodCeiling,
     tolerance,
+    toleranceKind,
     isJudged: resolveIsJudged({ crap, diffRef, baseBranch, cwd, git }),
     untestableWiringGlobs: crap.untestableWiringGlobs,
   });

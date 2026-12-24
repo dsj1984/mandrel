@@ -58,6 +58,10 @@
         "coverage": {
           "floors": {
             "*": { "lines": 97.7, "branches": 90, "functions": 93.5 }
+          },
+          "tolerance": { "kind": "absolute", "value": 6 },
+          "newFileMinimum": {
+            "*": { "lines": 90, "branches": 80, "functions": 90 }
           }
         },
         "crap": {
@@ -82,7 +86,7 @@
           ]
         },
         "duplication": {
-          "floors": { "*": { "percentage": 4.95 } },
+          "floors": { "*": { "percentage": 5.9 } },
           "targetDirs": [".agents/scripts", "bin", "lib", "scripts"],
           "tolerance": { "kind": "absolute", "value": 1 },
           "ignoreGlobs": [

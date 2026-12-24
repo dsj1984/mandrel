@@ -21,22 +21,39 @@ export const LIST_OR_EXTENDER_OF_STRINGS = {
   ],
 };
 
+const absolute = (value) => Object.freeze({ kind: 'absolute', value });
+const percent = (value) => Object.freeze({ kind: 'percent', value });
+
+/**
+ * What a declared gate with no `tolerance` is judged by. The schemas publish
+ * these as defaults and the resolver fills them in.
+ */
+export const GATE_TOLERANCE_DEFAULTS = Object.freeze({
+  coverage: absolute(0),
+  crap: absolute(0.05),
+  maintainability: absolute(0.5),
+  mutation: percent(0),
+  'bundle-size': percent(0),
+  duplication: absolute(1),
+});
+
 const TOLERANCE_SCHEMA = {
   type: 'object',
   description:
-    'How much a rollup may drift from the committed baseline before the gate reports a regression.',
+    'How far a baseline row may worsen from its row on the base ref before the gate fails: a worsened axis is tolerated while it moved by less than this. Unset, the default applies; to report without failing, set a large value (floors still hold). It never softens a floor or `newFileMinimum`.',
   required: ['kind', 'value'],
   properties: {
     kind: {
       type: 'string',
       enum: ['absolute', 'percent'],
       description:
-        'Whether `value` is read as raw metric units (`absolute`) or as a percentage of the baseline (`percent`).',
+        "Whether `value` is raw metric units (`absolute`) or a percentage of the base row's value (`percent`). Under `percent`, any rise from a base value of 0 fails.",
     },
     value: {
       type: 'number',
       minimum: 0,
-      description: 'The tolerance magnitude. 0 means no drift is allowed.',
+      description:
+        'The tolerance magnitude. 0 means any worsening fails the gate.',
     },
   },
   additionalProperties: false,

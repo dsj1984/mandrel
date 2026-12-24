@@ -1,6 +1,10 @@
 /* node:coverage ignore file -- AJV schema declaration (data-as-code) */
 
-import { gateBase, LIST_OR_EXTENDER_OF_STRINGS } from './shared.js';
+import {
+  GATE_TOLERANCE_DEFAULTS,
+  gateBase,
+  LIST_OR_EXTENDER_OF_STRINGS,
+} from './shared.js';
 
 export const DUPLICATION_GATE = {
   type: 'object',
@@ -10,7 +14,7 @@ export const DUPLICATION_GATE = {
     ...gateBase({
       enabled: false,
       baselinePath: 'baselines/duplication.json',
-      tolerance: { kind: 'absolute', value: 1 },
+      tolerance: GATE_TOLERANCE_DEFAULTS.duplication,
       floors: { '*': { percentage: 25 } },
     }),
     targetDirs: {

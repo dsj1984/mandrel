@@ -1,9 +1,8 @@
 // Read-side scope resolution for the `check-baselines` dispatcher (the
 // refresh service has its own resolver). Pure: the caller extracts
-// `BASELINE_SCOPE` / `BASELINE_REF`; env wins, else diff against `main`.
+// `BASELINE_SCOPE` / `BASELINE_REF`; `base-ref.js` resolves the ref itself.
 
 const VALID_MODES = new Set(['full', 'diff']);
-const DEFAULT_DIFF_REF = 'main';
 
 function asNonEmptyString(v) {
   return typeof v === 'string' && v.length > 0 ? v : null;
@@ -19,7 +18,8 @@ function asMode(v) {
 }
 
 /**
- * `source` names the winning layer; `ref` is null in full mode.
+ * `source` names the winning layer; `ref` is null in full mode, and in diff
+ * mode when the environment names none.
  *
  * @param {object} input
  * @param {string} input.kind          - Echoed back.
@@ -52,7 +52,7 @@ export function resolveScope(input = {}) {
     return Object.freeze({
       kind,
       mode: 'diff',
-      ref: envRef ?? DEFAULT_DIFF_REF,
+      ref: envRef,
       source: envRef ? 'env:BASELINE_REF' : 'env:BASELINE_SCOPE=diff',
     });
   }
@@ -60,7 +60,7 @@ export function resolveScope(input = {}) {
   return Object.freeze({
     kind,
     mode: 'diff',
-    ref: DEFAULT_DIFF_REF,
+    ref: null,
     source: 'default',
   });
 }
