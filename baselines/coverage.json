@@ -2835,6 +2835,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/orchestration/review-providers/claude-cli.js",
+      "lines": 100,
+      "branches": 83.33,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js",
       "lines": 99.63,
       "branches": 92.39,
@@ -4890,6 +4896,12 @@
       "path": "lib/migrations/steps/retire-quality-watch-and-bundle-limit.js",
       "lines": 100,
       "branches": 95.45,
+      "functions": 100
+    },
+    {
+      "path": "lib/migrations/steps/retire-review-providers.js",
+      "lines": 100,
+      "branches": 92.11,
       "functions": 100
     },
     {

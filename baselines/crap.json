@@ -3026,7 +3026,10 @@
     },
     ".agents/scripts/lib/config/comment-citation-install.js": {
       "<anon externalIdArgs/args.forEach(arg,i)#0>": 4,
-      "externalIdArgs": 1
+      "<anon installedExternalIds/find(c)#0/c.args.some(a)#0>": 1,
+      "<anon installedExternalIds/find(c)#0>": 1,
+      "externalIdArgs": 1,
+      "installedExternalIds": 2
     },
     ".agents/scripts/lib/config/defaults.js": {
       "deepFreeze": 3,
@@ -4418,6 +4421,7 @@
     },
     ".agents/scripts/lib/maintainability-engine.js": {
       "<anon calculateReport/methods.map(m)#0>": 1,
+      "<anon calculateReport/result.methods.map(m)#0>": 1,
       "<anon calculateReport/scores.reduce(a,b)#0>": 1,
       "calculateReport": 3,
       "calculateReportForFile": 3.007774538386783
@@ -5189,6 +5193,7 @@
       "<anon instanceFilesChanged/map(i)#0>": 1.0013717421124828,
       "<anon isFirstPass(history)#0>": 1,
       "<anon resolveCriticalByProvider/findings.some(f)#0>": 1,
+      "<anon reviewersOf(reviewProvider)#0>": 2,
       "<anon settleInRun/again.find(f)#0>": 2,
       "<anon settleInRun/again.some(f)#0>": 1,
       "<anon settleInRun/findings.filter(f)#0>": 1,
@@ -5217,6 +5222,7 @@
       "resolveHistoryDeps": 3,
       "resolveInjectedChangedFiles": 3,
       "resolveStoryScope": 5.150262960180315,
+      "reviewerLabel": 2,
       "runCodeReview": 1,
       "scoreFindings": 1,
       "settleInRun": 4,
@@ -6761,6 +6767,9 @@
       "sweepTargets": 1,
       "withSwept": 4
     },
+    ".agents/scripts/lib/orchestration/review-providers/claude-cli.js": {
+      "probeClaudeCli": 1
+    },
     ".agents/scripts/lib/orchestration/review-providers/claude-verdict.js": {
       "<anon prefixOf(text)#0>": 1,
       "<anon resultTextOf(envelope)#0>": 2,
@@ -7080,8 +7089,12 @@
       "<anon buildGate/(ctx)#0/anyLabels.some(l)#0>": 1.001166350779997,
       "<anon buildGate/(ctx)#0>": 7.057151188219857,
       "<anon buildGate/when.labelAny.filter(l)#0>": 2.004665403119988,
+      "<anon createChainProvider/getDegradations()#0>": 1,
+      "<anon createChainProvider/reviewedBy()#0>": 1,
       "<anon entryGate/(gctx)#0>": 2,
       "<anon gateContextOf(input)#0>": 1,
+      "<anon gaveVerdict(rows)#0/rows.some(d)#0>": 1,
+      "<anon gaveVerdict(rows)#0>": 1,
       "<anon resolveChainEntry/skip(why)#0>": 1,
       "<anon skippedDegradations/map(name,why)#0>": 1,
       "<anon skippedDegradations/skipped.filter(entry)#0>": 2,
@@ -8168,7 +8181,13 @@
     ".agents/scripts/lib/orchestration/story-handoff/review-cap.js": {
       "<anon capTrigger(rr)#0>": 6,
       "<anon ceiling(rr)#0>": 1,
+      "<anon countedIn(history)#0/(run)#0>": 2,
+      "<anon countedIn(history)#0/counts(f)#0>": 2,
+      "<anon countedIn(history)#0>": 1,
       "<anon hardStop(rr)#0>": 1,
+      "<anon measureReviewCap/history.runs.filter(run)#0>": 1,
+      "<anon openList/filter(e)#0>": 1,
+      "<anon openList/map(e)#0>": 1,
       "<anon persistence/filter(e)#0>": 1,
       "<anon persistence/open.find(e)#0>": 1,
       "<anon persistence/open.map(e)#0>": 1,
@@ -8176,6 +8195,7 @@
       "<anon surviving(f)#0>": 3,
       "criticalStop": 3,
       "measureReviewCap": 1,
+      "openList": 2,
       "persistence": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
@@ -10556,10 +10576,12 @@
     },
     "lib/cli/doctor-checks/llm-review.js": {
       "<anon hostPhrase(host,source)#0>": 2,
+      "<anon noReviewDetail/map(cli)#0>": 1,
       "<anon runLlmReviewProvider/()#0>": 1,
       "<anon runLlmReviewProvider/onPath(cli)#0>": 2,
       "firstOnPath": 2,
       "invokingHost": 1,
+      "noReviewDetail": 3,
       "readReviewChain": 3.0262390670553936,
       "runLlmReviewProvider": 9
     },
@@ -10996,6 +11018,16 @@
       "reportsChangedScript": 4,
       "retireScript": 3,
       "stripLimits": 2
+    },
+    "lib/migrations/steps/retire-review-providers.js": {
+      "<anon AGENTRC_FILENAMES.some(name)#0>": 1,
+      "<anon isRemoved(entry)#0>": 2,
+      "<anon isStale(entry)#0>": 2,
+      "<anon providers.filter(e)#0>": 1,
+      "<anon reportLines/map(entry)#0>": 2,
+      "providersOf": 2,
+      "reportLines": 2,
+      "withoutFlag": 2
     },
     "lib/migrations/steps/strip-removed-agentrc-keys.js": {
       "<anon AGENTRC_FILENAMES.some(filename)#0>": 1,
