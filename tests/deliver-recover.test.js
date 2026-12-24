@@ -499,7 +499,7 @@ describe('deliver-recover — a closed, unmerged PR is no PR', () => {
       ticket: ticketAt(stateLabel),
       branch,
       pr: closedPr,
-      closeArtifacts: { envelope: null, gateLogAgeMs: null },
+      closeArtifacts: { envelope: null, run: null },
     });
 
   it('agent::closing with a closed PR points at a fresh close, not the pending wait', () => {
@@ -536,15 +536,18 @@ describe('deliver-recover — a closed, unmerged PR is no PR', () => {
     assert.equal(merged.shape, 'merged-label-stale');
   });
 
-  it('renders auto-merge and gate-log age evidence', () => {
+  it('renders auto-merge and last-run evidence', () => {
     const d = decideRecovery({
       storyId: 77,
       ticket: ticketAt('agent::closing'),
       branch: null,
       pr: { ...closedPr, state: 'OPEN', autoMergeArmed: true },
-      closeArtifacts: { envelope: null, gateLogAgeMs: 4600 },
+      closeArtifacts: {
+        envelope: null,
+        run: { stage: 'close', phase: 'push', ageMs: 4600, live: false },
+      },
     });
     assert.ok(d.evidence.includes('autoMerge=armed'));
-    assert.ok(d.evidence.includes('gateLogAge=5s'));
+    assert.ok(d.evidence.includes('run=close/push ended, 5s ago'));
   });
 });

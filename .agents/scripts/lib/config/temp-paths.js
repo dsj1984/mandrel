@@ -112,23 +112,11 @@ export function tempRootFrom(config) {
     : 'temp';
 }
 
-/** Holds close gate logs and terse-result detail dumps. */
+/** Holds the handoff's evidence logs and terse-result detail dumps. */
 export const ORCHESTRATION_DIRNAME = 'orchestration';
 
 export function orchestrationLogDir(config) {
   return path.join(anchorTempRoot(tempRootFrom(config)), ORCHESTRATION_DIRNAME);
-}
-
-/**
- * Shared by the gate-log writer and `deliver-recover.js`, which reads its
- * freshness to tell a live close from a dead one.
- */
-function closeGateLogName(sid) {
-  return `close-gates-${sid ?? 'unknown'}.log`;
-}
-
-export function closeGateLogPath(sid, config) {
-  return path.join(orchestrationLogDir(config), closeGateLogName(sid));
 }
 
 function storyTerminalEnvelopeName(sid) {
@@ -136,8 +124,8 @@ function storyTerminalEnvelopeName(sid) {
 }
 
 /**
- * A sibling of the gate log: `deliver-recover.js` reads the pair together to
- * tell a finished close from a live one.
+ * A sibling of the progress record: `deliver-recover.js` reads the pair
+ * together to tell a finished close from a live one.
  */
 export function storyTerminalEnvelopePath(sid, config) {
   return path.join(orchestrationLogDir(config), storyTerminalEnvelopeName(sid));
