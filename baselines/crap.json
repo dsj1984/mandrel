@@ -1358,23 +1358,6 @@
       "tallyDimensions": 1,
       "tallySeverities": 2
     },
-    ".agents/scripts/lib/audit-to-stories/wire-dependencies.js": {
-      "<anon collectWiredStories/rendered.dependsOn.filter(key)#0>": 1,
-      "<anon mirrorNativeEdges/getTicket(issueNumber)#0>": 1,
-      "<anon mirrorNativeEdges/wired.map(s)#0>": 1.0146063100137175,
-      "<anon wireAuditStoryEdges/wired.reduce(n,s)#0>": 1,
-      "collectWiredStories": 3,
-      "mirrorNativeEdges": 4.233700960219479,
-      "wireAuditStoryEdges": 2
-    },
-    ".agents/scripts/lib/audit-to-stories/wire-edges.js": {
-      "<anon wireEdges/filter(c)#0>": 1,
-      "<anon wireEdges/map(c)#0>": 1,
-      "<anon wireEdges/updateBody(issueNumber,body)#0>": 1,
-      "parseIssueMap": 5,
-      "wireEdges": 2,
-      "wireEdgesPreconditionError": 2
-    },
     ".agents/scripts/lib/baseline-schema-registry.js": {
       "buildBaselineSchemaAjv": 1
     },
@@ -3942,23 +3925,6 @@
       "semanticKeyFooter": 2,
       "semanticKeyFor": 4,
       "unionCandidatePools": 1
-    },
-    ".agents/scripts/lib/findings/semantic-issue-search.js": {
-      "<anon buildQuery/filter(v)#0>": 1,
-      "<anon buildQuery/map(v)#0>": 1,
-      "<anon searchSemanticCandidates/candidates.map(issue)#0>": 1,
-      "<anon searchSemanticCandidates/filter(issue)#0>": 3,
-      "<anon searchSemanticCandidates/filter(issue)#1>": 1,
-      "<anon searchSemanticCandidates/sort(a,b)#0>": 1,
-      "<anon tokenize/filter(t)#0>": 1,
-      "basename": 2,
-      "buildQuery": 3,
-      "dedupeByNumber": 3,
-      "jaccard": 5,
-      "normaliseText": 3,
-      "scoreIssue": 1,
-      "searchSemanticCandidates": 6,
-      "tokenize": 1
     },
     ".agents/scripts/lib/findings/severity.js": {
       "compareSeverityDesc": 1,

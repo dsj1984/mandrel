@@ -1,6 +1,6 @@
 /**
- * `--scan`: read the audit reports, group their findings and classify every
- * group against GitHub.
+ * `--scan`: read the audit reports, answer their findings against GitHub and
+ * group them, or narrow a plan already saved.
  */
 
 import fs from 'node:fs';
@@ -9,7 +9,11 @@ import path from 'node:path';
 import process from 'node:process';
 import { SEVERITY_RANK } from '../findings/severity.js';
 import { Logger } from '../Logger.js';
-import { classifyGroupsAgainstGitHub } from './dedupe-against-github.js';
+import {
+  answerFindings,
+  classifyGroups,
+  withUncheckedAnswer,
+} from './dedupe-against-github.js';
 import { withFingerprints } from './finding-adapter.js';
 import { groupFindings } from './group-findings.js';
 import { loadIssuesFile } from './issues-file.js';
@@ -24,6 +28,12 @@ import {
 export const DEFAULT_GLOB = 'temp/audits/audit-results/audit-*-results.md';
 const FAN_OUT_REPORT = 'audit-fan-out-results.md';
 
+/** The rank of a severity floor; no floor ranks below every level. */
+function floorRank(threshold) {
+  if (!threshold || threshold === 'all') return -1;
+  return SEVERITY_RANK[threshold] ?? 0;
+}
+
 /**
  * Does `finding` clear the `threshold` floor? An unparsed severity ranks below
  * every real floor.
@@ -33,10 +43,7 @@ const FAN_OUT_REPORT = 'audit-fan-out-results.md';
  * @returns {boolean}
  */
 export function meetsSeverity(finding, threshold) {
-  if (!threshold || threshold === 'all') return true;
-  const minRank = SEVERITY_RANK[threshold] ?? 0;
-  const fRank = SEVERITY_RANK[finding.severity] ?? -1;
-  return fRank >= minRank;
+  return (SEVERITY_RANK[finding.severity] ?? -1) >= floorRank(threshold);
 }
 
 export async function collectReportPaths(pattern) {
@@ -73,27 +80,11 @@ export function dedupSkippedWarning(reason) {
   }
   return (
     'dedup skipped (no provider port): the configured provider exposes no ' +
-    'searchIssues() port, so Phase 6 dedup did NOT run. Every group is ' +
+    'label listing, so dedup did NOT run. Every group is ' +
     'classified "create" and existing/closed issues are NOT checked — a run ' +
     'that creates Stories from this plan WILL open duplicates of ' +
     'already-tracked work. Verify `gh auth status` and the github.{owner,repo} ' +
     'config so a real provider resolves.'
-  );
-}
-
-/**
- * Warning naming each group whose lookup could not complete (422, exhausted
- * rate limit) and so degraded to `create` unchecked.
- *
- * @param {Array<{ group: string, reason: string }>} entries
- */
-export function dedupDegradedWarning(entries) {
-  const lines = (entries ?? []).map((e) => `  - ${e.group}: ${e.reason}`);
-  return (
-    `dedup degraded for ${lines.length} group(s): their GitHub lookup could ` +
-    'not complete, so they are classified "create" WITHOUT a dedup check. A ' +
-    'run that creates Stories from this plan may open duplicates of these ' +
-    `groups — verify each by hand before opening:\n${lines.join('\n')}`
   );
 }
 
@@ -113,88 +104,101 @@ export function dedupIndexWarning({ size = 0 } = {}) {
       'that wrote this file is broken and this run will re-file them.'
     );
   }
-  return `dedup index: ${size} issue(s) supplied via --issues-file; every exact-fingerprint lookup was answered from it.`;
+  return `dedup index: ${size} issue(s) supplied via --issues-file; every lookup was answered from it.`;
 }
 
 /**
- * Warning for a failed index pre-fetch; dedup falls back to per-finding search.
- */
-export function dedupIndexDegradedWarning(reason) {
-  return (
-    `dedup index unavailable: ${reason}. Dedup fell back to a per-finding ` +
-    'search, which is slower and rate-limited — if those searches also fail, ' +
-    'every affected group is classified "create" WITHOUT a dedup check.'
-  );
-}
-
-/**
- * Classify every group against GitHub and warn on stderr whichever way it
- * went. A host-supplied corpus is a dedup source on its own, so
- * `--no-provider --issues-file` (the `gh`-less host) still dedups; only with
- * neither a provider nor a corpus is every group `create`.
+ * Answer every finding against the issue corpus and warn on stderr whichever
+ * way it went. A host-supplied corpus is a dedup source on its own, so the
+ * provider is not even loaded; only with neither is every finding unchecked.
  *
- * @param {{ groups: Array<object>, useProvider?: boolean,
- *   issues?: Array<object>|null }} params
- * @param {{ loadProviderImpl: Function, classifyGroupsImpl: Function,
+ * @param {{ findings: Array<object>, corpusFindings: Array<object>,
+ *   useProvider?: boolean, issues?: Array<object>|null }} params
+ * @param {{ loadProviderImpl: Function, answerFindingsImpl: Function,
  *   logger: { warn: Function } }} deps
- * @returns {Promise<{ classifications: Array<object>, summary: object,
- *   dedupApplied: boolean }>}
+ * @returns {Promise<{ findings: Array<object>, summary: object }>}
  */
 async function runDedupPhase(
-  { groups, useProvider, issues },
-  { loadProviderImpl, classifyGroupsImpl, logger },
+  { findings, corpusFindings, useProvider, issues },
+  { loadProviderImpl, answerFindingsImpl, logger },
 ) {
-  const provider = useProvider ? await loadProviderImpl() : null;
-  if (!provider && !issues) {
+  const provider = useProvider && !issues ? await loadProviderImpl() : null;
+  if (!issues && typeof provider?.listAuditIssues !== 'function') {
     logger.warn(
       dedupSkippedWarning(useProvider ? 'no-provider-port' : 'disabled'),
     );
     return {
-      classifications: groups.map((group) => ({
-        group,
-        action: 'create',
-        matchedIssues: [],
-        matchedFingerprints: [],
-        priorIssues: [],
-      })),
-      summary: {
-        create: groups.length,
-        createWithPriorIssues: 0,
-        skipOpen: 0,
-        skipReoccurring: 0,
-      },
-      dedupApplied: false,
+      findings: findings.map(withUncheckedAnswer),
+      summary: { dedupApplied: false },
     };
   }
 
-  const { classifications, summary } = await classifyGroupsImpl({
-    groups,
-    provider,
-    searchCandidates: provider?.searchCandidates,
+  const answered = await answerFindingsImpl({
+    findings,
+    corpusFindings,
     listAuditIssues: provider?.listAuditIssues,
     issues,
   });
-  for (const warning of dedupPhaseWarnings({ issues, summary })) {
-    logger.warn(warning);
-  }
-  return { classifications, summary, dedupApplied: true };
+  if (issues) logger.warn(dedupIndexWarning({ size: issues.length }));
+  const { dedupIndex } = answered;
+  return {
+    findings: answered.findings,
+    summary: { dedupApplied: true, ...(dedupIndex && { dedupIndex }) },
+  };
 }
 
 /**
- * @param {{ issues?: Array<object>|null, summary: object }} params
+ * The part of a plan that follows from its answered findings alone, so a fresh
+ * scan and a narrowed plan cannot differ.
+ *
+ * @param {Array<object>} findings
  */
-function dedupPhaseWarnings({ issues, summary }) {
-  const warnings = [];
-  if (issues) warnings.push(dedupIndexWarning(summary.dedupIndex));
-  if (summary.dedupDegraded?.indexPrefetch) {
-    warnings.push(
-      dedupIndexDegradedWarning(summary.dedupDegraded.indexPrefetch),
+function groupAndClassify(findings) {
+  const { groups } = groupFindings(findings);
+  const { classifications, summary } = classifyGroups(groups);
+  return { findings, groups, classifications, summary };
+}
+
+/**
+ * `--scan --plan <file> --severity <level>`: drop the findings below `severity`
+ * from a saved plan, then regroup and re-tally. Reads no report and makes no
+ * request.
+ *
+ * @param {object} plan — a `--scan` envelope.
+ * @param {string} [severity] — defaults to the plan's own floor.
+ * @returns {object} the narrowed envelope.
+ * @throws {Error} when the plan lacks the findings or answers this needs.
+ */
+export function narrowPlan(plan, severity = plan.severityThreshold) {
+  const saved = plan.severityThreshold ?? 'all';
+  if (floorRank(severity) < floorRank(saved)) {
+    throw new Error(
+      `--severity ${severity} is below the "${saved}" floor this plan was ` +
+        'scanned at, so the findings it asks for are not in the plan. Scan ' +
+        `again at --severity ${severity}.`,
     );
   }
-  if (summary.dedupDegraded?.count > 0) {
-    warnings.push(dedupDegradedWarning(summary.dedupDegraded.groups));
+  const findings = plan.findings ?? [];
+  if (findings.some((f) => !f.dedup)) {
+    throw new Error(
+      '--plan: this plan holds no dedup answer for each finding (an older ' +
+        'version wrote it), so it cannot be regrouped. Scan again.',
+    );
   }
-  return warnings;
+  const kept = findings.filter((f) => meetsSeverity(f, severity));
+  const { summary, ...body } = groupAndClassify(kept);
+  // At an unchanged floor the saved counts stand: they include findings whose
+  // severity did not resolve, which a plan tallies but does not hold.
+  const counts =
+    floorRank(severity) === floorRank(saved)
+      ? {}
+      : { filtered: kept.length, tally: tallyBySeverity(kept) };
+  return {
+    ...plan,
+    ...body,
+    severityThreshold: severity ?? 'all',
+    summary: { ...plan.summary, ...counts, ...summary },
+  };
 }
 
 function emptyPlan(severity) {
@@ -204,7 +208,6 @@ function emptyPlan(severity) {
     severityThreshold: severity ?? 'all',
     findings: [],
     groups: [],
-    edges: [],
     classifications: [],
     summary: {
       totalFindings: 0,
@@ -219,7 +222,7 @@ function emptyPlan(severity) {
 }
 
 /**
- * Scan → group → dedup. Cross-run memory is the Issues' provenance footers,
+ * Scan → dedup → group. Cross-run memory is the Issues' provenance footers,
  * which dedup reads from live state — nothing is persisted here.
  *
  * @param {{ glob?: string, severity?: string, useProvider?: boolean,
@@ -228,7 +231,7 @@ function emptyPlan(severity) {
  *   collectReportPathsImpl?: typeof collectReportPaths,
  *   readReportsImpl?: typeof readReports,
  *   loadProviderImpl?: typeof loadProviderOrNull,
- *   classifyGroupsImpl?: typeof classifyGroupsAgainstGitHub,
+ *   answerFindingsImpl?: typeof answerFindings,
  *   loadIssuesFileImpl?: typeof loadIssuesFile,
  *   logger?: { warn: Function },
  * }} [deps]
@@ -249,7 +252,7 @@ export async function buildPlan(
     collectReportPathsImpl = collectReportPaths,
     readReportsImpl = readReports,
     loadProviderImpl = loadProviderOrNull,
-    classifyGroupsImpl = classifyGroupsAgainstGitHub,
+    answerFindingsImpl = answerFindings,
     loadIssuesFileImpl = loadIssuesFile,
     logger = Logger,
   } = deps;
@@ -270,28 +273,24 @@ export async function buildPlan(
   const filtered = allFindings.filter((f) => meetsSeverity(f, severity));
   // An unresolved severity is a report defect (tallied, never grouped).
   const stamped = withFingerprints(filtered.filter((f) => Boolean(f.severity)));
-  const { groups, edges } = groupFindings(stamped);
-
-  const { classifications, summary, dedupApplied } = await runDedupPhase(
-    { groups, useProvider, issues },
-    { loadProviderImpl, classifyGroupsImpl, logger },
+  const dedup = await runDedupPhase(
+    { findings: stamped, corpusFindings: allFindings, useProvider, issues },
+    { loadProviderImpl, answerFindingsImpl, logger },
   );
+  const { summary, ...body } = groupAndClassify(dedup.findings);
   for (const warning of customLensWarnings(reports)) logger.warn(warning);
 
   return {
     generatedAt: new Date().toISOString(),
     sourceReports: reportPaths,
     severityThreshold: severity ?? 'all',
-    findings: stamped,
-    groups,
-    edges,
-    classifications,
+    ...body,
     summary: {
       totalFindings: allFindings.length,
       filtered: filtered.length,
       tally: tallyBySeverity(filtered),
       reportFailures,
-      dedupApplied,
+      ...dedup.summary,
       ...summary,
     },
   };

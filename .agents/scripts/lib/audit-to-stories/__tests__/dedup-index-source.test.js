@@ -1,5 +1,5 @@
 /**
- * Provider-less dedup: `classifyGroupsAgainstGitHub` answers from a corpus the
+ * Provider-less dedup: every finding is answered from a corpus the
  * caller already holds.
  *
  * These tests pin the
@@ -11,14 +11,29 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { __testing as auditCli } from '../../../audit-to-stories.js';
-import { classifyGroupsAgainstGitHub } from '../dedupe-against-github.js';
+import { answerFindings, classifyGroups } from '../dedupe-against-github.js';
 import {
   renderFingerprintFooter,
   renderSemanticKeyFooter,
   withFingerprints,
 } from '../finding-adapter.js';
 
-const { buildPlan, dedupIndexWarning, dedupIndexDegradedWarning } = auditCli;
+const { buildPlan, dedupIndexWarning } = auditCli;
+
+/** Answer the groups' findings, then fold: the two halves `buildPlan` runs. */
+async function classify({ groups, ...source }) {
+  const answeredGroups = [];
+  let dedupIndex;
+  for (const group of groups) {
+    const answered = await answerFindings({
+      findings: group.findings,
+      ...source,
+    });
+    dedupIndex = answered.dedupIndex;
+    answeredGroups.push({ ...group, findings: answered.findings });
+  }
+  return { ...classifyGroups(answeredGroups), dedupIndex };
+}
 
 function auditFinding(dimension, normalisedTitle, file) {
   return {
@@ -41,21 +56,9 @@ function footerFor(finding) {
 
 const FINDING = auditFinding('injection', 'sqli in login', 'src/a.js');
 
-/** A provider whose every read port throws — proof it was never consulted. */
-function explodingProvider() {
-  return {
-    findIssuesByFingerprint() {
-      throw new Error('provider.findIssuesByFingerprint must not be called');
-    },
-    listIssuesByLabel() {
-      throw new Error('provider.listIssuesByLabel must not be called');
-    },
-  };
-}
-
 describe('an injected issue corpus dedups without a provider', () => {
   it('classifies skip-open off the corpus with no provider at all', async () => {
-    const { classifications, summary } = await classifyGroupsAgainstGitHub({
+    const { classifications, summary, dedupIndex } = await classify({
       groups: [fakeGroup([FINDING])],
       issues: [
         { number: 4182, state: 'open', body: `body\n${footerFor(FINDING)}\n` },
@@ -65,11 +68,11 @@ describe('an injected issue corpus dedups without a provider', () => {
     assert.equal(classifications[0].action, 'skip-open');
     assert.equal(classifications[0].matchedIssues[0].number, 4182);
     assert.equal(summary.skipOpen, 1);
-    assert.deepEqual(summary.dedupIndex, { source: 'injected', size: 1 });
+    assert.deepEqual(dedupIndex, { source: 'injected', size: 1 });
   });
 
   it('classifies skip-reoccurring when the corpus holds only a closed match', async () => {
-    const { classifications, summary } = await classifyGroupsAgainstGitHub({
+    const { classifications, summary } = await classify({
       groups: [fakeGroup([FINDING])],
       issues: [{ number: 4076, state: 'closed', body: footerFor(FINDING) }],
     });
@@ -84,49 +87,30 @@ describe('an injected issue corpus dedups without a provider', () => {
       { number: 4182, state: 'open', body: `body\n${footerFor(FINDING)}\n` },
     ];
 
-    const withProvider = await classifyGroupsAgainstGitHub({
+    const withProvider = await classify({
       groups: groups(),
-      provider: explodingProvider(),
       listAuditIssues: () => {
         throw new Error('listAuditIssues must not be called');
       },
       issues,
     });
-    const without = await classifyGroupsAgainstGitHub({
+    const without = await classify({
       groups: groups(),
       issues,
     });
 
     assert.equal(withProvider.classifications[0].action, 'skip-open');
-    assert.equal(withProvider.summary.dedupDegraded.count, 0);
+    assert.equal(withProvider.summary.skipOpen, 1);
     assert.deepEqual(
       withProvider.classifications.map((c) => c.action),
       without.classifications.map((c) => c.action),
     );
   });
 
-  it('omits dedupIndex entirely when no corpus source was wired', async () => {
-    // With nothing to describe, the field is absent rather than
-    // reporting an empty one, which would read as "an index was consulted".
-    const { summary } = await classifyGroupsAgainstGitHub({
-      groups: [fakeGroup([FINDING])],
-      provider: { findIssuesByFingerprint: async () => [] },
-    });
-    assert.equal(summary.dedupIndex, undefined);
-    assert.deepEqual(summary.dedupDegraded, { count: 0, groups: [] });
-  });
-
-  it('still requires the provider port on the un-indexed path, where it is genuinely used', async () => {
-    await assert.rejects(
-      () => classifyGroupsAgainstGitHub({ groups: [fakeGroup([FINDING])] }),
-      /findIssuesByFingerprint is required when no `issues` corpus is supplied/,
-    );
-  });
-
-  it('confirms a reworded finding by semantic key with no semantic search port wired', async () => {
+  it('confirms a reworded finding by semantic key from the corpus alone', async () => {
     // Same dimension and file, different wording: the fingerprint drifts, the
     // location-based semantic key does not. The index already holds that map,
-    // so confirmation must not depend on a network-backed semantic port.
+    // so confirmation needs no request.
     const filed = auditFinding('injection', 'sqli in login', 'src/a.js');
     const reworded = auditFinding(
       'injection',
@@ -138,7 +122,7 @@ describe('an injected issue corpus dedups without a provider', () => {
       withFingerprints([reworded])[0].fingerprint.full,
     );
 
-    const { classifications } = await classifyGroupsAgainstGitHub({
+    const { classifications } = await classify({
       groups: [fakeGroup([reworded])],
       issues: [
         {
@@ -156,87 +140,42 @@ describe('an injected issue corpus dedups without a provider', () => {
 
 describe('an empty corpus is a first sweep, not an absent index', () => {
   it('runs dedup, reports the injected source at size 0, and classifies create', async () => {
-    const { classifications, summary } = await classifyGroupsAgainstGitHub({
+    const { classifications, summary, dedupIndex } = await classify({
       groups: [fakeGroup([FINDING])],
       issues: [],
     });
 
     assert.equal(classifications[0].action, 'create');
     assert.equal(summary.create, 1);
-    assert.deepEqual(summary.dedupIndex, { source: 'injected', size: 0 });
-    // The distinguishing fact: no group degraded. An absent index would have
-    // sent every group down the per-finding search path instead.
-    assert.equal(summary.dedupDegraded.count, 0);
+    assert.deepEqual(dedupIndex, { source: 'injected', size: 0 });
   });
 
-  it('warns in text distinct from the skipped and degraded warnings', () => {
+  it('warns in text distinct from the skipped warning', () => {
     const empty = dedupIndexWarning({ source: 'injected', size: 0 });
     assert.match(empty, /0 issues supplied via --issues-file/);
     assert.match(empty, /fetch that\s+returned nothing|broken/i);
     assert.doesNotMatch(empty, /dedup skipped/i);
-    assert.doesNotMatch(empty, /dedup degraded/i);
 
     const populated = dedupIndexWarning({ source: 'injected', size: 12 });
     assert.match(populated, /12 issue\(s\)/);
   });
 });
 
-describe('a failed index pre-fetch is surfaced, not swallowed', () => {
-  it('records the reason on the dedup-degraded report and fires the sink', async () => {
-    const degraded = [];
-    const { summary } = await classifyGroupsAgainstGitHub({
-      groups: [fakeGroup([FINDING])],
-      provider: {
-        findIssuesByFingerprint: async () => [],
-      },
-      listAuditIssues: async () => {
-        throw new Error('gh-exec: gh CLI is not installed or not on PATH');
-      },
-      onDegraded: (entry) => degraded.push(entry),
-    });
-
-    assert.match(
-      summary.dedupDegraded.indexPrefetch,
-      /issue-index pre-fetch failed/,
-    );
-    assert.match(
-      summary.dedupDegraded.indexPrefetch,
-      /gh CLI is not installed/,
-    );
-    assert.equal(degraded.length, 1);
-    assert.equal(degraded[0].group, null);
-    // The pre-fetch is not a group, so it must not inflate the group count the
-    // operator reads as "groups classified without a check".
-    assert.equal(summary.dedupDegraded.count, 0);
-    // Reported here even though the source resolved to none: the run ended
-    // WITHOUT an index and the operator needs to see that, which is the whole
-    // difference between this and a run that simply never wired a corpus.
-    assert.deepEqual(summary.dedupIndex, { source: 'none', size: 0 });
-  });
-
-  it('names the fallback and its consequence in the warning', () => {
-    const msg = dedupIndexDegradedWarning(
-      'issue-index pre-fetch failed: spawn gh ENOENT',
-    );
-    assert.match(msg, /dedup index unavailable/i);
-    assert.match(msg, /spawn gh ENOENT/);
-    assert.match(msg, /per-finding\s+search/i);
-  });
-});
-
 describe('buildPlan runs dedup off a corpus even under --no-provider', () => {
   const reportPath = 'temp/audits/audit-fake-results.md';
 
-  async function runBuildPlan({ useProvider, issues, classifySpy }) {
+  async function runBuildPlan({ useProvider, issues, answerSpy }) {
     const warnings = [];
     const plan = await buildPlan(
       { useProvider, issuesFile: issues ? 'issues.json' : undefined },
       {
         collectReportPathsImpl: async () => [reportPath],
         readReportsImpl: () => [{ sourceReport: reportPath, markdown: '' }],
-        loadProviderImpl: async () => null,
+        loadProviderImpl: async () => {
+          throw new Error('a corpus or --no-provider loads no provider');
+        },
         loadIssuesFileImpl: () => issues,
-        classifyGroupsImpl: classifySpy,
+        answerFindingsImpl: answerSpy,
         logger: { warn: (m) => warnings.push(m) },
       },
     );
@@ -246,29 +185,24 @@ describe('buildPlan runs dedup off a corpus even under --no-provider', () => {
   it('classifies through the dedupe module and suppresses the --no-provider warning', async () => {
     let received = null;
     const { plan, warnings } = await runBuildPlan({
-      useProvider: false,
+      useProvider: true,
       issues: [{ number: 7, state: 'open', body: 'x' }],
-      classifySpy: async (args) => {
+      answerSpy: async (args) => {
         received = args;
         return {
-          classifications: [],
-          summary: {
-            create: 0,
-            skipOpen: 0,
-            skipReoccurring: 0,
-            dedupDegraded: { count: 0, groups: [] },
-            dedupIndex: { source: 'injected', size: 1 },
-          },
+          findings: args.findings,
+          dedupIndex: { source: 'injected', size: 1 },
         };
       },
     });
 
-    assert.ok(received, 'the dedupe module was invoked under --no-provider');
-    assert.equal(received.provider, null);
+    assert.ok(received, 'the dedupe module was invoked');
+    assert.equal(received.listAuditIssues, undefined);
     assert.deepEqual(received.issues, [
       { number: 7, state: 'open', body: 'x' },
     ]);
     assert.equal(plan.summary.dedupApplied, true);
+    assert.deepEqual(plan.summary.dedupIndex, { source: 'injected', size: 1 });
     assert.ok(
       !warnings.some((w) => /dedup skipped \(--no-provider\)/i.test(w)),
       'a run that deduped must not claim dedup was skipped',
@@ -276,40 +210,14 @@ describe('buildPlan runs dedup off a corpus even under --no-provider', () => {
     assert.ok(warnings.some((w) => /dedup index: 1 issue/.test(w)));
   });
 
-  it('surfaces a failed index pre-fetch on stderr, naming the underlying failure', async () => {
-    const { warnings } = await runBuildPlan({
-      useProvider: false,
-      issues: [],
-      classifySpy: async () => ({
-        classifications: [],
-        summary: {
-          create: 0,
-          skipOpen: 0,
-          skipReoccurring: 0,
-          dedupDegraded: {
-            count: 0,
-            groups: [],
-            indexPrefetch:
-              'issue-index pre-fetch failed: dedup lookup failed: spawn gh ENOENT',
-          },
-          dedupIndex: { source: 'none', size: 0 },
-        },
-      }),
-    });
-
-    const degraded = warnings.find((w) => /dedup index unavailable/i.test(w));
-    assert.ok(degraded, 'the pre-fetch failure reached the operator');
-    assert.match(degraded, /spawn gh ENOENT/);
-  });
-
   it('still warns dedup was skipped when --no-provider carries no corpus', async () => {
     let called = false;
     const { plan, warnings } = await runBuildPlan({
       useProvider: false,
       issues: null,
-      classifySpy: async () => {
+      answerSpy: async () => {
         called = true;
-        return { classifications: [], summary: {} };
+        return { findings: [] };
       },
     });
 
