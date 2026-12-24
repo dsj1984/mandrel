@@ -9702,8 +9702,7 @@
     },
     ".agents/scripts/providers/github/gh-token-diagnostics.js": {
       "<anon failureDetail/map(l)#0>": 1,
-      "failureDetail": 1,
-      "redactTokens": 1
+      "failureDetail": 1
     },
     ".agents/scripts/providers/github/identity.js": {
       "<anon cachedLogin/pending.catch()#0>": 1,
