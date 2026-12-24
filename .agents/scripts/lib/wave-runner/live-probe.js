@@ -174,8 +174,8 @@ function refuseEpics(expansions, ids) {
  * @param {string|null} [args.self]
  * @param {(msg: string) => void} [args.warn]
  * @returns {Promise<{
- *   nodes: Array<{id: number, dependsOn: number[], files: string[], body: string, labels: string[]}>,
- *   inFlightRecords: Array<{id: number, dependsOn: number[], files: string[], body: string, labels: string[]}>,
+ *   nodes: Array<{id: number, dependsOn: number[], files: string[], title: string, body: string, labels: string[]}>,
+ *   inFlightRecords: Array<{id: number, dependsOn: number[], files: string[], title: string, body: string, labels: string[]}>,
  *   doneIds: Set<number>,
  *   inFlight: number,
  *   blockedIds: number[],
@@ -222,8 +222,9 @@ export async function probeLiveState({
   });
 
   const labelsById = new Map(stories.map((s) => [s.id, s.labels ?? []]));
-  // Bodies are consumed in-process only; the beat envelope stays a list of ids.
+  // Bodies and titles are consumed in-process only; the beat envelope stays a list of ids.
   const bodyById = new Map(stories.map((s) => [s.id, s.body ?? '']));
+  const titleById = new Map(stories.map((s) => [s.id, s.title]));
   const { inFlight: inFlightIds, unlabelled } = deriveInFlightIds(
     stories,
     dispatched,
@@ -233,6 +234,7 @@ export async function probeLiveState({
   for (const id of foreignHeld.keys()) inFlightIds.add(id);
   const nodes = envelope.dag.map((node) => ({
     ...node,
+    title: titleById.get(node.id) ?? '',
     body: bodyById.get(node.id) ?? '',
     labels: projectInFlightLabels(
       labelsById.get(node.id) ?? [],

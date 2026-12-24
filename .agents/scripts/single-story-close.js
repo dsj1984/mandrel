@@ -10,7 +10,7 @@
  * blocks, keeping the must-land contract.
  *
  * Every invocation emits ONE terminal envelope, carrying the
- * `sessionTitle` command for its status; the exit code mirrors its
+ * `sessionTitle` for its status; the exit code mirrors its
  * status: 0 `landed`; 3 `pending` (resumable — the per-invocation wait
  * expired with the PR healthy, or the operator owns the merge; nothing
  * mutated, run `nextCommand`); 1 `blocked` or `failed`.

@@ -250,8 +250,7 @@ test('a write failure warns once and leaves the envelope alone (AC-6)', async (t
   // emitTerminal's own session-title and next-action stamps are the only change.
   assert.deepEqual(terminal, {
     ...before,
-    sessionTitle:
-      'node .agents/scripts/session-title.js --event blocked --ids 4242',
+    sessionTitle: { title: '⊗ #4242', apply: true },
     nextActions: [
       { label: 'Resume delivery', command: '/mandrel-deliver 4242' },
     ],

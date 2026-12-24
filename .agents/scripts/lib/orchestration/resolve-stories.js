@@ -290,7 +290,7 @@ export function buildStoriesEnvelope({
 /**
  * The provider with each ticket read once per resolve, plus `primeTickets`,
  * which answers later reads from a listing, and `ticketTitle`, which answers
- * from those reads and throws for a ticket never read.
+ * from those reads, or null for a ticket never read.
  */
 export function withTicketCache(provider) {
   const tickets = new Map();
@@ -306,17 +306,8 @@ export function withTicketCache(provider) {
       }
     }
   };
-  cached.ticketTitle = (id) => readTitle(tickets.get(Number(id)));
+  cached.ticketTitle = async (id) => (await tickets.get(id))?.title ?? null;
   return cached;
-}
-
-/**
- * @param {Promise<object|null>|undefined} read
- */
-async function readTitle(read) {
-  const title = (await read)?.title;
-  if (typeof title !== 'string') throw new Error('no fetched ticket title');
-  return title;
 }
 
 /**

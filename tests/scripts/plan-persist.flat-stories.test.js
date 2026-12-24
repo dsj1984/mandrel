@@ -373,10 +373,10 @@ describe('runPlanPersist — flat Story ops', () => {
         opts: { skipCleanup: true, ...opts },
       });
     const result = await persist({});
-    assert.equal(
-      result.sessionTitle,
-      `node .agents/scripts/session-title.js --event planned --ids ${result.primaryStoryId}`,
-    );
+    assert.deepEqual(result.sessionTitle, {
+      title: `◔ #${result.primaryStoryId}: ${result.stories[0].title}`,
+      apply: true,
+    });
     assert.equal((await persist({}, { dryRun: true })).sessionTitle, null);
     const off = await persist({
       delivery: { routing: { sessionTitles: false } },
@@ -405,7 +405,7 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.deepEqual((await persist({}, { dryRun: true })).nextActions, []);
   });
 
-  it('offers delivering the container Epic when one groups the run', async () => {
+  it('offers delivering the container Epic, and titles by it, when one groups the run', async () => {
     const result = await runPlanPersist({
       provider: fakeProvider(),
       artifacts: { stories: [ticket('one'), ticket('two'), ticket('three')] },
@@ -419,6 +419,10 @@ describe('runPlanPersist — flat Story ops', () => {
     assert.deepEqual(result.nextActions, [
       { label: 'Deliver now', command: `/mandrel-deliver ${result.epic.id}` },
     ]);
+    assert.deepEqual(result.sessionTitle, {
+      title: `◔ #${result.epic.id}: Container`,
+      apply: true,
+    });
   });
 
   it('omits the cohort-filter epilogue line when the label ensure was refused', async () => {

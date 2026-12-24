@@ -208,12 +208,13 @@ async function loadStoryPhase(ctx, deps) {
     return null;
   }
   await reconcileDoneLabel(ctx, deps, progress);
-  return await alreadyClosedResult(
-    ctx.storyId,
-    ctx.story.stateReason,
-    deps.config,
-    ctx.worker,
-  );
+  return await alreadyClosedResult({
+    storyId: ctx.storyId,
+    stateReason: ctx.story.stateReason,
+    storyTitle: ctx.story.title,
+    config: deps.config,
+    worker: ctx.worker,
+  });
 }
 
 /** One cheap GraphQL read here beats the gate chain plus a push. */
@@ -229,6 +230,7 @@ async function graphqlPreflightPhase(ctx, deps) {
   return await preflightBlockedResult({
     storyId: ctx.storyId,
     preflight,
+    storyTitle: ctx.story.title,
     config: deps.config,
     startedAtMs: ctx.startedAtMs,
     worker: ctx.worker,
@@ -333,6 +335,7 @@ async function prePushPhase(ctx, deps) {
   discardHeldReview(ctx.heldReview, 'validation pending', progress);
   return await finishDeferred(ctx.prePush.lockWait, {
     storyId: ctx.storyId,
+    storyTitle: ctx.story.title,
     storyBranch: ctx.storyBranch,
     baseBranch: ctx.baseBranch,
     config: deps.config,
@@ -389,6 +392,7 @@ function buildPrContext(ctx, deps) {
   const { options, arm } = ctx;
   return {
     storyId: ctx.storyId,
+    storyTitle: ctx.story.title,
     storyBranch: ctx.storyBranch,
     baseBranch: ctx.baseBranch,
     prNumber: ctx.pr.prNumber,

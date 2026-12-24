@@ -1261,7 +1261,7 @@ describe('sessionTitle — the opening title rides the resolve envelope', () => 
     assert.equal(reads.length, new Set(reads).size);
   });
 
-  it('a lookup failure yields null and leaves the rest unchanged', async () => {
+  it('a ticket without a title leaves the ids alone and the rest unchanged', async () => {
     const good = await resolve('101');
     const failed = await resolve('101', {
       provider: {
@@ -1272,22 +1272,21 @@ describe('sessionTitle — the opening title rides the resolve envelope', () => 
       },
     });
     assert.equal(failed.code, good.code);
-    assert.equal(failed.envelope.sessionTitle, null);
+    assert.deepEqual(failed.envelope.sessionTitle, {
+      title: '◑ #101',
+      apply: true,
+    });
     const { sessionTitle: _a, ...restGood } = good.envelope;
     const { sessionTitle: _b, ...restFailed } = failed.envelope;
     restGood.stories[0].title = '';
     assert.deepEqual(restFailed, restGood);
   });
 
-  it('carries the disabled object when titles are off', async () => {
+  it('is null when titles are off', async () => {
     const { envelope } = await resolve('101', {
       config: { ...CONFIG, delivery: { routing: { sessionTitles: false } } },
     });
-    assert.deepEqual(envelope.sessionTitle, {
-      title: null,
-      apply: false,
-      reason: 'disabled',
-    });
+    assert.equal(envelope.sessionTitle, null);
   });
 });
 
