@@ -2480,9 +2480,6 @@
       "repeatedDeferral": 2,
       "takeoverChecks": 3
     },
-    ".agents/scripts/lib/close-validation/ci-deferral.js": {
-      "presetCiDeferral": 3
-    },
     ".agents/scripts/lib/close-validation/commands.js": {
       "buildFormatHint": 3,
       "defaultArgv": 1,
@@ -2533,61 +2530,6 @@
       "suiteOfRecordFlag": 2,
       "toKindSet": 3.072,
       "withFailureRows": 2
-    },
-    ".agents/scripts/lib/close-validation/process.js": {
-      "<anon defaultGateRunner/withFullSuiteLockAsync(lock)#0>": 1,
-      "<anon gateLockOptions/(outcome)#0>": 1,
-      "<anon gateOutput/(m)#0>": 1,
-      "<anon pipePrefixed/stream.on:data(chunk)#0>": 3,
-      "<anon pipePrefixed/stream.on:end()#0>": 2,
-      "<anon pipePrefixed/stream.on:error()#0>": 1,
-      "<anon retainTail/(line)#0>": 6,
-      "<anon spawnGate/Promise(resolve)#0/child.on:close(code,sig)#0>": 1.000512,
-      "<anon spawnGate/Promise(resolve)#0/child.on:error()#0>": 1.000512,
-      "<anon spawnGate/Promise(resolve)#0>": 1.000512,
-      "<anon spawnGate/spawnSupervised()#0>": 1.000512,
-      "<anon spawnGate/spawnSupervised(c)#0>": 1.000512,
-      "defaultGateRunner": 2,
-      "deferredGateStatus": 1,
-      "exitedStatus": 6.743484224965707,
-      "gateExitCode": 3,
-      "gateLockOptions": 2,
-      "gateOutput": 4,
-      "isBiomeNoFilesProcessed": 2,
-      "pipePrefixed": 1,
-      "refusedGateStatus": 1,
-      "retainTail": 2,
-      "settledGateStatus": 2,
-      "spawnGate": 1.000512,
-      "spawnGateChild": 1,
-      "timedOutStatus": 1
-    },
-    ".agents/scripts/lib/close-validation/runner.js": {
-      "<anon runCloseValidation/dispatchGate(gate,signal,configHash)#0/skipIfSatisfied()#0>": 2,
-      "<anon runCloseValidation/dispatchGate(gate,signal,configHash)#0>": 7,
-      "<anon runCloseValidation/evidenceVerdict(gate,configHash)#0>": 5,
-      "<anon runCloseValidation/independent.map(gate)#0>": 8.008452725702384,
-      "<anon runCloseValidation/recordIfActive(gate,configHash,durationMs)#0>": 3,
-      "<anon runSerialGates/failGate(gate,status,failureRows,failureRowsDropped)#0>": 1,
-      "<anon runSerialGates/recordPass()#0>": 2,
-      "applyChangedFileScope": 5.990502911344854,
-      "defaultGetHeadSha": 4,
-      "deferOverBudget": 2,
-      "fullSuiteGateOptions": 1,
-      "fullSuiteLockOptions": 4,
-      "gateConfigHash": 1,
-      "gateEnv": 3,
-      "hintedExit": 3,
-      "hostResourcesExit": 3,
-      "isBlockedOverBudget": 2,
-      "isDeferredOverBudget": 2,
-      "overBudgetExit": 1,
-      "reportGateExit": 4,
-      "reportHintedExit": 1,
-      "resolveSerialExecution": 3,
-      "runCloseValidation": 7.006471618115887,
-      "runSerialGates": 7.036814425244177,
-      "settleSerialResult": 3
     },
     ".agents/scripts/lib/close-validation/skip-branch-test.js": {
       "buildSkipBranchTestGate": 1,
@@ -6765,18 +6707,6 @@
       "nextCommandFor": 2,
       "outcomeFor": 2
     },
-    ".agents/scripts/lib/orchestration/single-story-close/gate-log.js": {
-      "<anon createArtifactWriter/flush()#0/Promise(resolve)#0/settle()#0>": 1,
-      "<anon createArtifactWriter/flush()#0/Promise(resolve)#0>": 1.0046296296296295,
-      "<anon createArtifactWriter/flush()#0>": 1.0046296296296295,
-      "<anon createArtifactWriter/stream.on:error()#0>": 1.0011070564598794,
-      "<anon createArtifactWriter/write(line)#0>": 2,
-      "<anon createGateLogSink/emit(line)#0>": 1,
-      "<anon createGateLogSink/write()#0>": 1,
-      "createArtifactWriter": 1.0011070564598794,
-      "createGateLogSink": 1,
-      "logNameFor": 1
-    },
     ".agents/scripts/lib/orchestration/single-story-close/phase-timer.js": {
       "<anon createPhaseTimer/end()#0>": 2,
       "<anon createPhaseTimer/record(phase,ms)#0>": 1,
@@ -6840,28 +6770,6 @@
       "settleSyncFailureLabels": 2,
       "syncFailureDetail": 3,
       "unconfirmedBaseAdvice": 1
-    },
-    ".agents/scripts/lib/orchestration/single-story-close/phases/close-validation.js": {
-      "<anon isLive(gate)#0>": 1,
-      "<anon leftToCi/gateList.map(g)#0>": 1,
-      "<anon leftToCi/outcome(gate)#0>": 2,
-      "<anon leftToCi/revalidation.deferredGates.some(name)#0>": 1,
-      "<anon revalidationRecord/map(gate)#0>": 1,
-      "<anon teeLockLines/(line)#0>": 2,
-      "coverageDeferralReason": 1,
-      "describeDeferral": 1,
-      "describeEveryGate": 2,
-      "gateOutcomes": 1,
-      "isDeferredLockWait": 2,
-      "leftToCi": 2,
-      "reportGateLabels": 2,
-      "revalidationRecord": 3,
-      "runCloseValidationPhase": 3,
-      "runGateChain": 1,
-      "settleBaseMerge": 3,
-      "settleFailedValidation": 4,
-      "tagBaselinesKinds": 3,
-      "teeLockLines": 1
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/code-review.js": {
       "<anon haltFieldsOf(halt)#0>": 1,
@@ -7528,25 +7436,6 @@
       "mergedDetail": 2,
       "stepBaseMerge": 7
     },
-    ".agents/scripts/lib/orchestration/story-handoff/carry.js": {
-      "<anon carryBaselinesOnly/filter(key)#0>": 1,
-      "<anon isBaselinesOnly/paths.every(p)#0>": 1,
-      "<anon rekeySameTree/rekey(holder,key,name)#0>": 2,
-      "<anon sameTreeAsHead/(sha)#0>": 4,
-      "<anon sameTreeAsHead/tree(sha)#0>": 3,
-      "baselinesOnlySince": 2,
-      "carriesTo": 5,
-      "carryBaselinesOnly": 4,
-      "isBaselinesOnly": 2,
-      "lintReadsBaselines": 2,
-      "mayCarry": 4,
-      "rekeyCredits": 2,
-      "rekeySameTree": 2,
-      "sameTreeAsHead": 1,
-      "sameTreeSkip": 4,
-      "settleSameTree": 2,
-      "treeOf": 1
-    },
     ".agents/scripts/lib/orchestration/story-handoff/credited-run.js": {
       "<anon creditedRun/run(cmd)#0>": 1,
       "<anon creditedRun/withLockProgress(env)#0>": 1,
@@ -7689,14 +7578,6 @@
       "measureReviewCap": 1,
       "openList": 2,
       "persistence": 1
-    },
-    ".agents/scripts/lib/orchestration/story-handoff/review-first.js": {
-      "<anon skippedAfterReviewFirst/filter(step)#0>": 1,
-      "<anon skippedAfterReviewFirst/map(step)#0>": 1,
-      "isReviewFirstRetry": 3,
-      "reviewFirstFor": 2,
-      "skippedAfterReviewFirst": 1,
-      "stepReviewFirst": 2
     },
     ".agents/scripts/lib/orchestration/story-handoff/review.js": {
       "<anon appendReview/steps.some(s)#0>": 1,
