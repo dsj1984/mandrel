@@ -1506,22 +1506,6 @@
     ".agents/scripts/lib/baselines/diff-scope-cli.js": {
       "parseDiffScopeFlag": 8
     },
-    ".agents/scripts/lib/baselines/duplication-scan-child.js": {
-      "<anon process.once:message(params)#0/process.send()#0>": 1,
-      "<anon process.once:message(params)#0>": 1
-    },
-    ".agents/scripts/lib/baselines/duplication-scan-fork.js": {
-      "<anon runDuplicationScan/Promise(resolve,reject)#0/child.on:message(message)#0>": 1,
-      "<anon runDuplicationScan/Promise(resolve,reject)#0/child.once:close(code,signal)#0>": 3,
-      "<anon runDuplicationScan/Promise(resolve,reject)#0/child.send()#0>": 1,
-      "<anon runDuplicationScan/Promise(resolve,reject)#0/child.stderr.on:data(chunk)#0>": 1,
-      "<anon runDuplicationScan/Promise(resolve,reject)#0/process.execArgv.filter(arg)#0>": 1,
-      "<anon runDuplicationScan/Promise(resolve,reject)#0>": 1,
-      "childDeathError": 3,
-      "isHeapDeath": 3,
-      "replyError": 2,
-      "runDuplicationScan": 2
-    },
     ".agents/scripts/lib/baselines/duplication-scanner.js": {
       "<anon anchorIgnoreGlobs/ignoreGlobs.map(glob)#0>": 3,
       "<anon assertKnownFormats/formats.filter(name)#0>": 1,
@@ -5710,28 +5694,6 @@
       "settleOverBudget": 2,
       "withKinds": 1
     },
-    ".agents/scripts/lib/orchestration/handoff-rescore.js": {
-      "<anon describeMoved/moved.map(m)#0>": 1,
-      "<anon pct(v)#0>": 3,
-      "<anon rescoreInput/log(m)#0>": 1,
-      "<anon rowsOf/rows.map(r)#0>": 1.010973936899863,
-      "<anon startDuplicationScan/then()#0>": 1,
-      "<anon startDuplicationScan/then(err)#0>": 1,
-      "<anon startDuplicationScan/then(out)#0>": 1,
-      "<anon startDuplicationScan/then(scan)#0>": 1,
-      "alreadyRescored": 2,
-      "baselineRelPath": 1.008,
-      "describeMoved": 1,
-      "joinDuplicationScan": 5.443823456891592,
-      "raisedDuplicationRows": 8,
-      "raisedDuplicationSuffix": 3,
-      "record": 2,
-      "rescoreDuplication": 3,
-      "rescoreInput": 1,
-      "rowsOf": 2.0438957475994513,
-      "settle": 4,
-      "startDuplicationScan": 2
-    },
     ".agents/scripts/lib/orchestration/handoff-state.js": {
       "acknowledgeCrapFloor": 2,
       "handoffStatePath": 1,
@@ -7912,45 +7874,6 @@
       "runContextBudgetWriteback": 10,
       "skip": 1
     },
-    ".agents/scripts/lib/orchestration/story-close/duplication-close-rescore.js": {
-      "<anon applyDuplicationRescore/attempt()#0>": 1,
-      "<anon applyRefusal/attempt()#0>": 4.058261265361857,
-      "<anon buildCommitBody/fmt(v)#0>": 2,
-      "<anon buildCommitBody/moved.map(m)#0>": 1,
-      "<anon commitScan/attempt()#0>": 1,
-      "<anon committedResult/moved.map(m)#0>": 2,
-      "<anon diffScopedRows/byPath(rows)#0/map(r)#0>": 1,
-      "<anon diffScopedRows/byPath(rows)#0>": 1,
-      "<anon gitFor/git(args,opts)#0>": 1,
-      "<anon listIncomingFiles/filter(line)#0>": 1,
-      "<anon listIncomingFiles/map(line)#0>": 1,
-      "<anon resolveGate/attempt()#0>": 1,
-      "<anon resolveScope/filter(f)#0>": 1,
-      "<anon scanDuplicationRescore/attempt()#0>": 1,
-      "<anon scanDuplicationRescore/attempt()#1>": 1,
-      "applyDuplicationRescore": 6,
-      "applyRefusal": 1.003641329085116,
-      "attempt": 1,
-      "buildCommitBody": 1,
-      "buildCommitSubject": 1,
-      "commitBaseline": 1,
-      "commitScan": 2,
-      "committedResult": 2,
-      "diffScopedRows": 2,
-      "gitFor": 2,
-      "listIncomingFiles": 1,
-      "readHead": 1,
-      "refreshScope": 2,
-      "resolveGate": 2,
-      "resolveScope": 4,
-      "resolveScopeBase": 1,
-      "resolveScopeRefs": 2,
-      "runDuplicationCloseRescore": 12,
-      "scanDuplicationRescore": 7,
-      "scanResult": 2,
-      "skip": 1,
-      "unchanged": 1
-    },
     ".agents/scripts/lib/orchestration/story-close/format-autofix.js": {
       "<anon listChangedFiles/gitSpawn(_cwd,args)#0>": 1,
       "<anon listDirtyPaths/filter(line)#0>": 1,
@@ -8164,10 +8087,6 @@
       "stepCreditedRun": 2,
       "suiteFailureDetail": 3,
       "testDeposit": 3
-    },
-    ".agents/scripts/lib/orchestration/story-handoff/duplication-rescore.js": {
-      "<anon stepDuplicationRescore/rescoreDuplication()#0>": 1,
-      "stepDuplicationRescore": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/host-resources.js": {
       "<anon countsSuffix/HOST_COUNT_KEYS.filter(k)#0>": 1,
@@ -10567,17 +10486,6 @@
       "main": 2,
       "seat": 2
     },
-    ".agents/scripts/update-duplication-baseline.js": {
-      "<anon onError(err)#0>": 1,
-      "buildRefreshOpts": 3.030375,
-      "fatalDetail": 2,
-      "logScopeDecision": 3.432757325319309,
-      "main": 1.0046296296296295,
-      "parseFullScopeFlag": 1,
-      "resolveAbsBaselinePath": 2,
-      "resolveDuplicationGate": 1,
-      "resolveScopeSelection": 3.576
-    },
     ".agents/scripts/update-ticket-state.js": {
       "<anon runAsCli()#0>": 1,
       "parseTicketStateArgs": 4,
@@ -11184,15 +11092,6 @@
       "runAttribution": 4,
       "safeLookup": 2
     },
-    "scripts/check-baseline-drift.js": {
-      "<anon parseArgs/argv.filter(a)#0>": 1,
-      "<anon requireScoredFailure/filter(r)#0>": 1,
-      "<anon requireScoredFailure/skipped.map(r)#0>": 1,
-      "main": 2,
-      "parseArgs": 10,
-      "requireScoredFailure": 3,
-      "runCheckBaselineDrift": 4
-    },
     "scripts/check-baseline-scope.js": {
       "<anon assessKind/existsOnDisk(rel)#0>": 1,
       "<anon baselinePathsFor/kinds.map(kind)#0>": 1,
@@ -11513,37 +11412,6 @@
       "todayUtc": 1,
       "validate": 3,
       "viaList": 2
-    },
-    "scripts/lib/baselines/drift-detector.js": {
-      "<anon detectBaselineDrift/results.every(r)#0>": 1.0088564516790357,
-      "<anon formatDriftTable/drifted.map(d)#0>": 1,
-      "<anon formatDriftTable/drifted.map(d)#1>": 2,
-      "<anon formatDriftTable/fmt(n)#0>": 1,
-      "<anon formatPresenceRows/result.added.map(a)#0>": 1,
-      "<anon formatPresenceRows/result.removed.map(r)#0>": 1,
-      "<anon identity(row)#0>": 1,
-      "<anon identity(row)#1>": 1,
-      "<anon identity(row)#2>": 1,
-      "<anon label(row)#0>": 1,
-      "<anon label(row)#1>": 1,
-      "<anon label(row)#2>": 1,
-      "defaultLoadBaselineRows": 2,
-      "defaultScoreFullScope": 6,
-      "detectBaselineDrift": 2.0354258067161424,
-      "detectKindDrift": 8.0034390805833,
-      "diffRows": 4,
-      "formatAddedRemoved": 3.474609375,
-      "formatDriftReport": 2,
-      "formatDriftTable": 2,
-      "formatKindDrift": 3,
-      "formatPresenceRows": 1,
-      "isClean": 3,
-      "isUnscored": 2,
-      "presenceSuffix": 2,
-      "projectScoredRows": 1,
-      "resolveGate": 1,
-      "resolveTolerance": 5,
-      "toleranceLabel": 2
     },
     "scripts/lib/baselines/orphan-pruner.js": {
       "<anon pruneEnvelope/()#0>": 1,
