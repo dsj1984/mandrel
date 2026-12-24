@@ -1677,18 +1677,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/findings/classify-finding.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/findings/promote-finding.js",
-      "lines": 100,
-      "branches": 90.16,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/findings/provenance-field.js",
       "lines": 100,
       "branches": 93.94,
@@ -3543,6 +3531,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/qa/ledger-store.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lib/qa/qa-session.js",
       "lines": 100,
       "branches": 90.48,
@@ -3564,6 +3558,12 @@
       "path": ".agents/scripts/lib/qa/resolve-selection.js",
       "lines": 89.51,
       "branches": 88.24,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/lib/qa/triage-seed.js",
+      "lines": 100,
+      "branches": 100,
       "functions": 100
     },
     {
@@ -4314,6 +4314,12 @@
       "path": ".agents/scripts/prune-plan-run-labels.js",
       "lines": 100,
       "branches": 95.45,
+      "functions": 100
+    },
+    {
+      "path": ".agents/scripts/qa-ledger.js",
+      "lines": 100,
+      "branches": 96.33,
       "functions": 100
     },
     {
