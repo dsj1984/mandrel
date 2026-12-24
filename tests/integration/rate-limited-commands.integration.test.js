@@ -99,6 +99,56 @@ describe('a command that swallows a used-up limit still ends on it', {
     });
   }
 
+  const envelopeOf = (stdout) =>
+    JSON.parse(stdout.split('\n').find((line) => line.startsWith('{')));
+
+  it('close, refused before it read the Story, still emits its envelope with the id alone', () => {
+    const { status, stdout, stderr } = run(
+      'single-story-close.js',
+      ['--story', '7'],
+      '.',
+    );
+    assert.equal(status, 1, stderr);
+    const envelope = envelopeOf(stdout);
+    assert.equal(envelope.status, 'failed');
+    assert.deepEqual(envelope.sessionTitle, { title: '◕ #7', apply: true });
+  });
+
+  it('confirm-merge keeps its ending when the limit stops only its title read', () => {
+    const args = [
+      '--story',
+      '7',
+      '--pr',
+      '9',
+      '--wait',
+      '--max-wait-seconds',
+      '1',
+    ];
+    const ending = (refuse) => {
+      const { status, stdout, stderr } = run(
+        'single-story-confirm-merge.js',
+        args,
+        refuse,
+      );
+      assert.ok(stdout.includes('{'), stderr);
+      return { status, envelope: envelopeOf(stdout) };
+    };
+    const read = ending('^$');
+    const refused = ending('issues/7(?!/)');
+    assert.deepEqual(read.envelope.sessionTitle, {
+      title: '◕ #7: t',
+      apply: true,
+    });
+    assert.deepEqual(refused.envelope.sessionTitle, {
+      title: '◕ #7',
+      apply: true,
+    });
+    assert.equal(read.envelope.status, 'pending');
+    assert.equal(refused.envelope.status, 'pending');
+    assert.equal(refused.status, 3);
+    assert.equal(refused.status, read.status);
+  });
+
   it('session-title.js keeps exit 0: a failed lookup only shortens the title', () => {
     const args = ['--event', 'deliver', '--ids', '7'];
     const { status, stdout, stderr } = run('session-title.js', args, '.');

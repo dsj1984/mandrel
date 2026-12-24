@@ -52,6 +52,11 @@ describe('runConfirmMergeCli — argv boundary', () => {
     assert.equal(envelope.phase, 'init');
     assert.equal(envelope.storyId, STORY_ID);
     assert.match(envelope.failure.reason, /unknown flag --bogus-flag/);
+    // The Story was never read, so its title has the id alone.
+    assert.deepEqual(envelope.sessionTitle, {
+      title: `◕ #${STORY_ID}`,
+      apply: true,
+    });
   });
 
   it('rejects --dry-run, which it has no mode for, as a failed init envelope naming it', async () => {

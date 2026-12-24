@@ -28,15 +28,18 @@ const CLOSE_EVENTS = Object.freeze({
 });
 
 /**
- * The session-title.js command a close terminal envelope carries.
+ * The session title a close terminal envelope carries. Without a
+ * `ticketTitle` (a crash, or an ending before the Story was read) it has the
+ * id alone.
  *
  * @param {{ status?: string, storyId?: number | null }} terminal
- * @returns {string | null} null when titles are off or the status has no stage
+ * @param {string | null} [ticketTitle]
+ * @returns {{ title: string, apply: true } | null} null when titles are off or the status has no stage
  */
-export function closeTitle(config, terminal) {
+export function closeTitle(config, terminal, ticketTitle) {
   const event = CLOSE_EVENTS[terminal?.status];
   if (!event || !terminal.storyId) return null;
-  return stageTitle(config, event, { ids: [terminal.storyId] });
+  return stageTitle(config, event, { ids: [terminal.storyId], ticketTitle });
 }
 
 /**
@@ -76,8 +79,9 @@ export async function emitTerminal({
   phaseTimer = UNTIMED,
   worker = NO_WORKER,
   provider,
+  storyTitle,
 }) {
-  terminal.sessionTitle = closeTitle(config, terminal);
+  terminal.sessionTitle = closeTitle(config, terminal, storyTitle);
   terminal.nextActions = closeNextActions(terminal);
   phaseTimer.stamp(terminal);
   await recordCloseTelemetry({ terminal, result, config, ...worker });
@@ -115,12 +119,13 @@ const UNLANDED_CLOSE_REASONS = new Set(['not_planned', 'duplicate']);
  * also unblock dependents); `completed` or null (GitHub's default) reads as
  * landed.
  */
-export async function alreadyClosedResult(
+export async function alreadyClosedResult({
   storyId,
   stateReason = null,
+  storyTitle,
   config,
   worker = NO_WORKER,
-) {
+}) {
   if (UNLANDED_CLOSE_REASONS.has(stateReason)) {
     progress(
       'NOOP',
@@ -139,7 +144,7 @@ export async function alreadyClosedResult(
       nextCommand: null,
       elapsedSeconds: 0,
     });
-    await emitTerminal({ terminal, result, config, worker });
+    await emitTerminal({ terminal, result, config, worker, storyTitle });
     return { success: false, result, terminal };
   }
 
@@ -152,7 +157,7 @@ export async function alreadyClosedResult(
     nextCommand: null,
     elapsedSeconds: 0,
   });
-  await emitTerminal({ terminal, result, config, worker });
+  await emitTerminal({ terminal, result, config, worker, storyTitle });
   return { success: true, result, terminal };
 }
 
@@ -164,7 +169,7 @@ const PREFLIGHT_BLOCK_CLASS = 'graphql-auth';
  * `failed`). The next command is the same close.
  *
  * @param {{ storyId: number, preflight: { verdict: string, reason: string },
- *   config: object, startedAtMs: number }} args
+ *   config: object, startedAtMs: number, storyTitle?: string }} args
  * @returns {Promise<{ success: false, result: object, terminal: object }>}
  */
 export async function preflightBlockedResult({
@@ -172,6 +177,7 @@ export async function preflightBlockedResult({
   preflight,
   config,
   startedAtMs,
+  storyTitle,
   worker = NO_WORKER,
 }) {
   const result = noopResult(storyId, `graphql-preflight-${preflight.verdict}`);
@@ -187,7 +193,7 @@ export async function preflightBlockedResult({
     nextCommand: NEXT_COMMANDS.close(storyId),
     elapsedSeconds: elapsedSecondsSince(startedAtMs),
   });
-  await emitTerminal({ terminal, result, config, worker });
+  await emitTerminal({ terminal, result, config, worker, storyTitle });
   return { success: false, result, terminal };
 }
 

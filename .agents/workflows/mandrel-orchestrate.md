@@ -28,7 +28,7 @@ the ledger:
 - `node .agents/scripts/orchestrate-inventory.js --run-id <id> --json` — every
   open PR in exactly one state, plus `overlaps[]`, `inherited[]`, `landed[]`,
   `runners`, `changes[]`, `base.transition`, `degraded[]` and `sessionTitle`
-  (run when non-null:
+  (apply when non-null:
   [runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 - `node .agents/scripts/orchestrate-ledger.js <authority|record|summary> --run-id <id>`
   — the authority record, the action records, and the hand-back.

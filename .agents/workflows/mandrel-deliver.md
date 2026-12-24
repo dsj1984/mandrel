@@ -125,10 +125,10 @@ attended run.
      nothing else can move — surface it and wait for
      the operator; never poll. A CI red the session can fix leaves its Story
      at `agent::closing`, so it never reaches exit 4.
-   - **Every beat:** a non-null `sessionTitle` is the title command for a
-     stage change (delivered, blocked, a one-Story landing, or back to
-     delivering once a block clears) — run it verbatim and apply its title
-     ([runbook](../docs/runbooks/session-titles.md#when-the-stage-changes)).
+   - **Every beat:** a non-null `sessionTitle` marks a stage change
+     (delivered, blocked, a one-Story landing, or back to delivering once a
+     block clears) — apply it
+     ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 
 4. **Land what the workers hand back** (§ Closing what the workers hand back —
    the beat renders each command). Every close rolls its container

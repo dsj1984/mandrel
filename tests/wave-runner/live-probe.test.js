@@ -105,6 +105,29 @@ function tick(issues, { ids, native, concurrency, dispatched, self } = {}) {
 }
 
 describe('probeLiveState — done and in-flight come from live state', () => {
+  it('passes each Story title through, reading each ticket once', async () => {
+    const issues = { 101: issue(101), 102: issue(102, { state: 'closed' }) };
+    const reads = [];
+    const provider = stubProvider(issues);
+    const { nodes } = await probeLiveState({
+      ids: [101, 102],
+      provider: {
+        ...provider,
+        getTicket: (id) => {
+          reads.push(id);
+          return provider.getTicket(id);
+        },
+      },
+      owner: 'dsj1984',
+      repo: 'mandrel',
+    });
+    assert.deepEqual(
+      nodes.map((n) => n.title),
+      ['Story 101', 'Story 102'],
+    );
+    assert.deepEqual(reads, [101, 102]);
+  });
+
   it('derives done from an agent::done label and from a closed issue', async () => {
     const provider = stubProvider({
       101: issue(101, { labels: ['agent::done'] }),

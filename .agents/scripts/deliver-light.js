@@ -273,7 +273,7 @@ export async function runGateMode(values, deps = {}) {
       nextCommands: buildNextCommands(receipt.storyId),
       outcome: gate.outcome,
       sessionTitle: stageTitle(config, 'deliver-prompt', {
-        summary: values.prompt,
+        text: values.prompt,
       }),
     },
     values.pretty,

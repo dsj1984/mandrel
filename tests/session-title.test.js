@@ -7,12 +7,11 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import test, { describe } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { stageTitle } from '../.agents/scripts/lib/orchestration/run-session-title.js';
 import {
   normaliseTicketTitle,
-  openingTitle,
-  runSessionTitle,
-} from '../.agents/scripts/session-title.js';
+  stageTitle,
+} from '../.agents/scripts/lib/orchestration/run-session-title.js';
+import { runSessionTitle } from '../.agents/scripts/session-title.js';
 
 const REPO_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -263,56 +262,60 @@ describe('session-title — usage errors exit 2', () => {
   });
 });
 
-describe('session-title — openingTitle, the resolve envelope title', () => {
-  const lookupTitle = async () =>
-    'feat(titles): Session titles with ticket context (refs #12)';
+describe('stageTitle — the title every entry envelope carries', () => {
+  const RAW = 'feat(titles): Session titles with ticket context (refs #12)';
+  const LONG =
+    'fix: dispatch board: serialise launches per Story, write the record atomically';
 
-  test('returns the object the CLI prints for the same ids', async () => {
-    assert.deepEqual(
-      await openingTitle([12, 13], {}, lookupTitle),
-      (await run(['--event', 'deliver', '--ids', '12,13'])).json,
-    );
+  const cases = [
+    ['plan-ticket', ['12'], RAW],
+    ['planned', ['12', '13'], RAW],
+    ['deliver', ['4', '1', '3', '2'], RAW],
+    ['landing', ['12'], LONG],
+    ['delivered', ['12'], null],
+    ['blocked', ['12', '13', '14'], undefined],
+  ];
+  for (const [event, ids, ticketTitle] of cases) {
+    test(`${event} over ${ids} equals what the CLI prints`, async () => {
+      const { json } = await run(
+        ['--event', event, '--ids', ids.join(',')],
+        {},
+        { lookupTitleImpl: async () => ticketTitle },
+      );
+      assert.deepEqual(
+        stageTitle({}, event, { ids: ids.map(Number), ticketTitle }),
+        json,
+      );
+    });
+  }
+
+  test('a prompt keeps its punctuation and equals what the CLI prints', async () => {
+    const text = '--json `rm -rf` $(boom) "quoted" and; more';
+    const title = stageTitle({}, 'deliver-prompt', { text });
+    assert.deepEqual(title, { title: `◑ ${text}`, apply: true });
+    const { json } = await run([
+      '--event',
+      'deliver-prompt',
+      `--summary=${text}`,
+    ]);
+    assert.deepEqual(title, json);
   });
 
-  test('a failed lookup yields null rather than an id-only title', async () => {
-    const failing = async () => {
-      throw new Error('offline');
-    };
-    assert.equal(await openingTitle([12], {}, failing), null);
-  });
-});
-
-describe('session-title — stageTitle, the entry-envelope command', () => {
-  /** The argv a shell hands session-title.js for a printed command. */
-  const argvOf = (command) =>
-    [...command.matchAll(/"([^"]*)"|(\S+)/g)]
-      .map(([, quoted, bare]) => quoted ?? bare)
-      .slice(2);
-
-  test('every input shape builds a command session-title.js accepts', async () => {
-    const commands = [
-      stageTitle({}, 'plan-ticket', { ids: [12, 13] }),
-      stageTitle({}, 'orchestrate'),
-      stageTitle({}, 'deliver-prompt', {
-        summary: '--json `rm -rf` $(boom) "quoted" and; more words here',
-      }),
-    ];
+  test('only the length limit cuts a prompt', () => {
+    const { title } = stageTitle({}, 'plan-seed', {
+      text: 'one two three four five six seven eight nine ten eleven twelve thirteen',
+    });
     assert.equal(
-      commands[2],
-      'node .agents/scripts/session-title.js --event deliver-prompt --summary "json rm rf boom quoted and"',
+      title,
+      '○ one two three four five six seven eight nine ten eleven…',
     );
-    for (const command of commands) {
-      const { code } = await run(argvOf(command));
-      assert.equal(code, 0, command);
-    }
   });
 
-  test('a summary with no usable word builds no command', () => {
-    assert.equal(stageTitle({}, 'plan-seed', { summary: '!!! ###' }), null);
-  });
-
-  test('sessionTitles: false builds no command', () => {
+  test('a text event with no text is null, and so is every event when titles are off', () => {
+    assert.equal(stageTitle({}, 'plan-seed', { text: ' \n ' }), null);
+    assert.equal(stageTitle({}, 'plan-seed'), null);
     const off = { delivery: { routing: { sessionTitles: false } } };
     assert.equal(stageTitle(off, 'orchestrate'), null);
+    assert.equal(stageTitle(off, 'deliver', { ids: [12] }), null);
   });
 });

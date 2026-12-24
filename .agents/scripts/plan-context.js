@@ -84,16 +84,26 @@ function seedFileSummary({ seedFilePath, seedFileContent }) {
 }
 
 /**
- * @param {{ mode: string, seedText?: string, seedFilePath?: string, seedFileContent?: string, ticketIds?: number[], amendsId?: number, config?: object }} args
+ * An id event titles from the ticket the envelope already read.
+ *
+ * @param {{ mode: string, seedText?: string, seedFilePath?: string, seedFileContent?: string, ticketIds?: number[], amendsId?: number, envelope: object, config?: object }} args
  */
 function planSessionTitle(args) {
-  const { mode, config } = args;
-  if (mode === 'tickets' || mode === 'amends') {
-    const ids = mode === 'tickets' ? args.ticketIds : [args.amendsId];
-    return stageTitle(config, 'plan-ticket', { ids });
+  const { mode, config, envelope } = args;
+  if (mode === 'tickets') {
+    return stageTitle(config, 'plan-ticket', {
+      ids: args.ticketIds,
+      ticketTitle: envelope.sourceTickets?.[0]?.title,
+    });
   }
-  const summary = mode === 'seed-file' ? seedFileSummary(args) : args.seedText;
-  return stageTitle(config, 'plan-seed', { summary });
+  if (mode === 'amends') {
+    return stageTitle(config, 'plan-ticket', {
+      ids: [args.amendsId],
+      ticketTitle: envelope.amends?.title,
+    });
+  }
+  const text = mode === 'seed-file' ? seedFileSummary(args) : args.seedText;
+  return stageTitle(config, 'plan-seed', { text });
 }
 
 function parseIdToken(token) {
@@ -206,6 +216,7 @@ export async function emitPlanContext({
         seedFileContent,
         ticketIds,
         amendsId,
+        envelope,
         config,
       }),
     };

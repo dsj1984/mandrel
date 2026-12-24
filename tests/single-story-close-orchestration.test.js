@@ -1584,6 +1584,7 @@ describe('runSingleStoryClose orchestration', () => {
     assert.equal(result.pushed, true);
     assert.equal(result.pushOutcome, 'skipped-already-at-head');
     assert.equal(terminal.pushOutcome, 'skipped-already-at-head');
+    assert.equal(terminal.sessionTitle.title, '◕ #9: At tip');
   });
 
   it('throws when a validation gate fails', async (t) => {
@@ -1785,6 +1786,7 @@ describe('runSingleStoryClose orchestration', () => {
 
     assert.equal(success, false);
     assert.equal(terminal.status, 'pending');
+    assert.equal(terminal.sessionTitle.title, '◕ #5377: x');
     assert.equal(terminal.phase, 'close-validation');
     assert.equal(
       terminal.nextCommand,
@@ -2680,6 +2682,10 @@ describe('runSingleStoryClose — the lease is held until the merge confirms (St
     });
 
     assert.equal(terminal.status, 'blocked');
+    assert.equal(
+      terminal.sessionTitle.title,
+      '⊗ #4861: blocked but still owned',
+    );
     assert.deepEqual(
       releaseCalls,
       [],
