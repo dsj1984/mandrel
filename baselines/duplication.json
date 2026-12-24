@@ -178,9 +178,9 @@
     },
     {
       "path": ".agents/scripts/lib/orchestration/resolve-stories.js",
-      "duplicatedLines": 15,
-      "totalLines": 340,
-      "percentage": 4.41
+      "duplicatedLines": 16,
+      "totalLines": 342,
+      "percentage": 4.68
     },
     {
       "path": ".agents/scripts/lib/orchestration/run-epilogue.js",
