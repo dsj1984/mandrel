@@ -9221,8 +9221,7 @@
     ".agents/scripts/lib/orchestration/ticketing/state.js": {
       "<anon registerCascadeRunner(provider,ticketId,opts)#0>": 1,
       "<anon registerDefaultNotifier(args)#0>": 1,
-      "transitionStoryDirect": 1,
-      "upsertStructuredComment": 6.019583676869332
+      "transitionStoryDirect": 1
     },
     ".agents/scripts/lib/orchestration/ticketing/transition.js": {
       "_resetColumnSyncCache": 1,
@@ -9238,7 +9237,6 @@
       "emitBlockedFriction": 4,
       "loadTicketSnapshot": 3,
       "notifyTransition": 6,
-      "postStructuredComment": 1,
       "registerCascadeRunner": 2,
       "registerDefaultNotifier": 2,
       "reportBoardSync": 3,
