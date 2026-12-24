@@ -6859,7 +6859,6 @@
       "coverageDeferralReason": 1,
       "gateOutcomes": 1,
       "isDeferredLockWait": 2,
-      "prepareTree": 2,
       "reportGateLabels": 2,
       "runCloseValidationPhase": 3,
       "runGateChain": 1,
@@ -7160,7 +7159,6 @@
       "parseTrailers": 3
     },
     ".agents/scripts/lib/orchestration/single-story-close/phases/pre-push.js": {
-      "<anon runPrePushPhases/onPreGateStepsDone()#0>": 1,
       "runPrePushPhases": 3,
       "runSyncStep": 2,
       "validatedResult": 1
@@ -7359,63 +7357,19 @@
     },
     ".agents/scripts/lib/orchestration/story-close/commit-body.js": {
       "<anon boundBody/flatMap(line)#0>": 4,
-      "<anon closeGitSync/args.map(arg,i)#0>": 2,
       "<anon describeCommitRefusal/map(l)#0>": 1,
       "<anon describeCommitRefusal/map(m)#0>": 1,
       "boundBody": 1,
-      "closeGitSync": 2,
       "describeCommitRefusal": 5,
       "formatBodyRow": 2,
-      "refusalMark": 2,
       "truncatePathLeft": 4,
       "truncateRight": 2
-    },
-    ".agents/scripts/lib/orchestration/story-close/context-budget-writeback.js": {
-      "<anon buildCommitBody/shrunk.map(s)#0>": 1,
-      "<anon runContextBudgetWriteback/diff.shrunk.map(s)#0>": 1,
-      "<anon runContextBudgetWriteback/git(args,opts)#0>": 1,
-      "buildCommitBody": 1,
-      "buildCommitSubject": 1,
-      "commitBaseline": 1.008,
-      "precheck": 3,
-      "runContextBudgetWriteback": 10,
-      "skip": 1
     },
     ".agents/scripts/lib/orchestration/story-close/phases/review-core.js": {
       "<anon progressLogger(progress,tag)#0/info(m)#0>": 1,
       "<anon progressLogger(progress,tag)#0/warn(m)#0>": 1,
       "<anon progressLogger(progress,tag)#0>": 1,
       "runStoryReviewCore": 2
-    },
-    ".agents/scripts/lib/orchestration/story-close/ratchet-shrink-writeback.js": {
-      "<anon bindGit/(args,opts)#0>": 1,
-      "<anon commitShrinks/shrinks.map(s)#0>": 1,
-      "<anon planCyclomaticShrink/diff.improved.map(r)#0>": 1,
-      "<anon planCyclomaticShrink/diff.removed.map(r)#0>": 1,
-      "<anon planDeadExportShrink/committed.rows.filter(r)#0>": 1,
-      "<anon planDeadExportShrink/diff.removed.map(r)#0>": 1,
-      "<anon planDeadExportShrink/diff.removed.map(r)#1>": 1,
-      "<anon runRatchetShrinkWriteback/map(p,r)#0>": 1,
-      "<anon runRatchetShrinkWriteback/map(p)#0>": 1,
-      "<anon runRatchetShrinkWriteback/plans.filter(p)#0>": 1,
-      "<anon runRatchetShrinkWriteback/plans.filter(p)#1>": 1,
-      "<anon runRatchetShrinkWriteback/relPaths.some(p)#0>": 1,
-      "<anon runRatchetShrinkWriteback/safePlan()#0>": 1,
-      "<anon runRatchetShrinkWriteback/safePlan()#1>": 1,
-      "<anon runRatchetShrinkWriteback/safePlan()#2>": 1,
-      "<anon runRatchetShrinkWriteback/shrinks.map(s)#0>": 1,
-      "<anon shrinkCyclomaticRows/diff.improved.map(r)#0>": 1,
-      "<anon shrinkCyclomaticRows/diff.removed.map(r)#0>": 1,
-      "bindGit": 1,
-      "buildCommitBody": 1,
-      "buildCommitSubject": 1,
-      "commitShrinks": 1,
-      "planCyclomaticShrink": 6,
-      "planDeadExportShrink": 6,
-      "runRatchetShrinkWriteback": 7,
-      "safePlan": 1,
-      "shrinkCyclomaticRows": 3,
-      "skip": 1
     },
     ".agents/scripts/lib/orchestration/story-contract.js": {
       "<anon judgingAcceptance/(opts)#0>": 3,
@@ -7692,7 +7646,6 @@
       "sharedDeps": 1
     },
     ".agents/scripts/lib/orchestration/story-handoff/seat-commit.js": {
-      "<anon commitWrittenRows/paths.every(p)#0>": 1,
       "commitRowsOf": 4,
       "commitWrittenRows": 6,
       "runSeats": 4
