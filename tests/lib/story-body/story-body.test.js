@@ -11,8 +11,8 @@ const CANONICAL_MARKDOWN = `## Goal
 Create the shared canonical Story-body parser/serializer.
 
 ## Changes
-- \`.agents/scripts/lib/story-body/story-body.js\` — creates
-- \`tests/lib/story-body/story-body.test.js\` — creates
+- \`.agents/scripts/lib/story-body/story-body.js\`
+- \`tests/lib/story-body/story-body.test.js\`
 
 ## Acceptance
 - [ ] AC-1: parse() returns a StoryBody with all sections populated
@@ -47,11 +47,11 @@ const CANONICAL_BODY = {
   changes: [
     {
       path: '.agents/scripts/lib/story-body/story-body.js',
-      assumption: 'creates',
+      assumption: null,
     },
     {
       path: 'tests/lib/story-body/story-body.test.js',
-      assumption: 'creates',
+      assumption: null,
     },
   ],
   acceptance: [
@@ -86,7 +86,7 @@ describe('parse() — markdown', () => {
     const first = body.changes[0];
     assert.deepEqual(first, {
       path: '.agents/scripts/lib/story-body/story-body.js',
-      assumption: 'creates',
+      assumption: null,
     });
   });
 
@@ -229,10 +229,7 @@ describe('parse() — path entry shapes (Story #5342)', () => {
   it('throws StoryBodyParseError for prose entries in structured object input', () => {
     const obj = {
       goal: 'Wire X to Y.',
-      changes: [
-        { path: 'src/foo.js', assumption: 'creates' },
-        'src/bar.js: edit',
-      ],
+      changes: [{ path: 'src/foo.js', assumption: null }, 'src/bar.js: edit'],
       acceptance: ['foo test passes'],
       verify: ['npm test (unit)'],
     };
@@ -293,7 +290,7 @@ describe('parse() — machine comment markers in path sections', () => {
   it('skips whole-line HTML comments trailing a References list', () => {
     const { body } = parse(auditSeededBody);
     assert.deepEqual(body.references, [
-      { path: 'docs/foo.md', assumption: 'exists' },
+      { path: 'docs/foo.md', assumption: null },
     ]);
   });
 
@@ -355,7 +352,7 @@ describe('parse() — machine comment markers in path sections', () => {
     ].join('\n');
     const { body, warnings } = parse(md);
     assert.deepEqual(body.references, [
-      { path: 'docs/foo.md', assumption: 'exists' },
+      { path: 'docs/foo.md', assumption: null },
     ]);
     assert.deepEqual(
       body.changes.map((e) => e.path),
@@ -412,12 +409,12 @@ describe('parse() — appended attribution footer (Story #6436)', () => {
         const md = bodyEndingWith(last, FOOTER).replaceAll('\n', eol);
         const { body, warnings } = parse(md);
         assert.deepEqual(body.changes, [
-          { path: 'src/foo.js', assumption: 'creates' },
+          { path: 'src/foo.js', assumption: null },
         ]);
         assert.deepEqual(body.acceptance, ['it works']);
         assert.deepEqual(body.verify, ['npm test (unit)']);
         assert.deepEqual(body.references, [
-          { path: 'docs/foo.md', assumption: 'exists' },
+          { path: 'docs/foo.md', assumption: null },
         ]);
         assert.deepEqual(body.non_goals, ['no Y']);
         assert.deepEqual(warnings, []);
@@ -497,8 +494,8 @@ describe('parse() — structured object input', () => {
     const obj = {
       goal: 'Wire X to Y.',
       changes: [
-        { path: 'src/foo.js', assumption: 'creates' },
-        { path: 'src/bar.js', assumption: 'refactors-existing' },
+        { path: 'src/foo.js', assumption: null },
+        { path: 'src/bar.js', assumption: null },
       ],
       acceptance: ['foo test passes'],
       verify: ['npm test (unit)'],
@@ -507,8 +504,8 @@ describe('parse() — structured object input', () => {
     const { body, warnings } = parse(obj);
     assert.equal(body.goal, 'Wire X to Y.');
     assert.deepEqual(body.changes, [
-      { path: 'src/foo.js', assumption: 'creates' },
-      { path: 'src/bar.js', assumption: 'refactors-existing' },
+      { path: 'src/foo.js', assumption: null },
+      { path: 'src/bar.js', assumption: null },
     ]);
     assert.ok(!warnings.some((w) => w.startsWith('legacy-path-entry')));
     assert.deepEqual(body.depends_on, ['story-abc']);
@@ -533,11 +530,11 @@ describe('parse() — structured object input', () => {
       changes: [],
       acceptance: [],
       verify: [],
-      references: [{ path: 'docs/foo.md', assumption: 'exists' }],
+      references: [{ path: 'docs/foo.md', assumption: null }],
     };
     const { body } = parse(obj);
     assert.deepEqual(body.references, [
-      { path: 'docs/foo.md', assumption: 'exists' },
+      { path: 'docs/foo.md', assumption: null },
     ]);
   });
 });
@@ -588,7 +585,7 @@ describe('serialize()', () => {
   it('includes ## References when non-empty', () => {
     const body = {
       ...CANONICAL_BODY,
-      references: [{ path: 'docs/arch.md', assumption: 'exists' }],
+      references: [{ path: 'docs/arch.md', assumption: null }],
     };
     const out = serialize(body);
     assert.ok(out.includes('## References'));
@@ -648,8 +645,8 @@ describe('serialize()', () => {
 describe('extractChangePaths()', () => {
   it('returns path strings from PathEntry objects', () => {
     const changes = [
-      { path: 'src/foo.js', assumption: 'creates' },
-      { path: 'src/bar.js', assumption: 'refactors-existing' },
+      { path: 'src/foo.js', assumption: null },
+      { path: 'src/bar.js', assumption: null },
     ];
     const paths = extractChangePaths(changes);
     assert.deepEqual(paths, [
@@ -660,8 +657,8 @@ describe('extractChangePaths()', () => {
 
   it('flags glob-bearing paths as isGlob: true', () => {
     const changes = [
-      { path: 'tests/**/*.test.js', assumption: 'exists' },
-      { path: 'src/foo.js', assumption: 'creates' },
+      { path: 'tests/**/*.test.js', assumption: null },
+      { path: 'src/foo.js', assumption: null },
     ];
     const paths = extractChangePaths(changes);
     assert.equal(paths[0].isGlob, true);
@@ -688,12 +685,12 @@ describe('round-trip: serialize → parse', () => {
       changes: [
         {
           path: '.agents/scripts/lib/story-body/story-body.js',
-          assumption: 'creates',
+          assumption: null,
         },
       ],
       acceptance: ['All tests pass'],
       verify: ['npm test (unit)'],
-      references: [{ path: 'docs/arch.md', assumption: 'exists' }],
+      references: [{ path: 'docs/arch.md', assumption: null }],
       depends_on: [],
     };
     const md = serialize(body);
@@ -715,7 +712,7 @@ describe('non_goals (advisory negative-scope section)', () => {
       changes: [
         {
           path: '.agents/scripts/lib/story-body/story-body.js',
-          assumption: 'refactors-existing',
+          assumption: null,
         },
       ],
       acceptance: ['non_goals round-trips'],
@@ -737,7 +734,7 @@ describe('non_goals (advisory negative-scope section)', () => {
   it('round-trips a body WITHOUT non_goals (empty) byte-identically', () => {
     const body = {
       goal: 'No negative-scope bounds here.',
-      changes: [{ path: 'lib/x.js', assumption: 'creates' }],
+      changes: [{ path: 'lib/x.js', assumption: null }],
       acceptance: ['it works'],
       verify: ['node --test (unit)'],
       references: [],
@@ -876,7 +873,7 @@ g
     const { body, info } = parse(md);
     assert.equal(info.hasReferencesSection, true);
     assert.deepEqual(body.references, [
-      { path: 'docs/arch.md', assumption: 'exists' },
+      { path: 'docs/arch.md', assumption: null },
     ]);
   });
 
@@ -934,7 +931,7 @@ Deliver the widget end to end.
     const md = serialize({
       goal: 'g',
       slicing: '- slice 1: do the thing',
-      changes: [{ path: 'src/a.ts', assumption: 'creates' }],
+      changes: [{ path: 'src/a.ts', assumption: null }],
       acceptance: ['done'],
       verify: ['npm test (unit)'],
     });
@@ -962,7 +959,7 @@ Deliver the widget end to end.
     const { body } = parse({
       goal: 'g',
       slicing: '- slice 1: x',
-      changes: [{ path: 'src/a.ts', assumption: 'creates' }],
+      changes: [{ path: 'src/a.ts', assumption: null }],
       acceptance: ['a'],
       verify: ['npm test (unit)'],
     });
@@ -1011,7 +1008,7 @@ Use the existing widget repository seam.
       goal: 'g',
       slicing: '- slice 1: do the thing',
       spec: 'Implementation notes\n- Keep the existing seam',
-      changes: [{ path: 'src/a.ts', assumption: 'creates' }],
+      changes: [{ path: 'src/a.ts', assumption: null }],
       acceptance: ['done'],
       verify: ['npm test (unit)'],
     });
@@ -1074,7 +1071,7 @@ Use the existing repository.
     const { body, info } = parse({
       goal: 'g',
       spec: 'Use the existing story-body serializer.',
-      changes: [{ path: 'src/a.ts', assumption: 'creates' }],
+      changes: [{ path: 'src/a.ts', assumption: null }],
       acceptance: ['a'],
       verify: ['npm test (unit)'],
     });
@@ -1121,14 +1118,14 @@ describe('Story #4600 — humanized Changes / References bullets', () => {
   it('serialize() emits prose bullets with no raw JSON and parse() recovers identical entries', () => {
     const body = {
       ...CANONICAL_BODY,
-      references: [{ path: 'docs/architecture.md', assumption: 'exists' }],
+      references: [{ path: 'docs/architecture.md', assumption: null }],
     };
     const md = serialize(body);
     assert.ok(!md.includes('{"path":'));
     assert.ok(
-      md.includes('- `.agents/scripts/lib/story-body/story-body.js` — creates'),
+      md.includes('- `.agents/scripts/lib/story-body/story-body.js`\n'),
     );
-    assert.ok(md.includes('- `docs/architecture.md` — exists'));
+    assert.ok(md.endsWith('- `docs/architecture.md`'));
     const { body: reparsed } = parse(md);
     assert.deepEqual(reparsed.changes, body.changes);
     assert.deepEqual(reparsed.references, body.references);
@@ -1142,15 +1139,15 @@ describe('Story #4600 — humanized Changes / References bullets', () => {
     assert.deepEqual(legacy.changes, [
       {
         path: '.agents/scripts/lib/story-body/story-body.js',
-        assumption: 'creates',
+        assumption: null,
       },
       {
         path: 'tests/lib/story-body/story-body.test.js',
-        assumption: 'creates',
+        assumption: null,
       },
     ]);
     assert.deepEqual(legacy.references, [
-      { path: 'docs/architecture.md', assumption: 'exists' },
+      { path: 'docs/architecture.md', assumption: null },
     ]);
   });
 
@@ -1222,7 +1219,7 @@ Register the section after Spec.
 - A body without it must round-trip byte-identically.
 
 ## Changes
-- \`.agents/scripts/lib/story-body/story-body.js\` — refactors-existing
+- \`.agents/scripts/lib/story-body/story-body.js\`
 
 ## Acceptance
 - [ ] AC-1: context round-trips
@@ -1303,6 +1300,72 @@ Spec-internal background.
     assert.match(
       serialize(body),
       /## Spec\ns\n\n## Context\n- Entry point: `src\/a\.ts` — `run`\n\n## Changes/,
+    );
+  });
+});
+
+describe('path labels: only a removal is written', () => {
+  const bodyWith = (changes, references) =>
+    [
+      '## Goal',
+      'g',
+      '',
+      '## Changes',
+      ...changes,
+      '',
+      '## Acceptance',
+      '- [ ] AC-1: a',
+      '',
+      '## References',
+      ...references,
+    ].join('\n');
+
+  for (const label of ['creates', 'refactors-existing', 'exists']) {
+    it(`accepts and drops an old \`${label}\` label in every shape`, () => {
+      const plain = [{ path: 'src/a.js', assumption: null }];
+      for (const entry of [
+        `\`src/a.js\` — ${label}`,
+        JSON.stringify({ path: 'src/a.js', assumption: label }),
+      ]) {
+        const { body } = parse(bodyWith([`- ${entry}`], [`- ${entry}`]));
+        assert.deepEqual(body.changes, plain);
+        assert.deepEqual(body.references, plain);
+        assert.deepEqual(parse({ changes: [entry] }).body.changes, plain);
+      }
+      const entry = { path: 'src/a.js', assumption: label };
+      const { body } = parse({ changes: [entry], references: [entry] });
+      assert.deepEqual([body.changes, body.references], [plain, plain]);
+      // A caller that still hands the label straight to serialize() writes none.
+      assert.equal(
+        serialize({ changes: [entry], references: [entry] }),
+        '## Changes\n- `src/a.js`\n\n## References\n- `src/a.js`',
+      );
+    });
+  }
+
+  it('keeps `deletes`, and writes it beside the path', () => {
+    const md = bodyWith(
+      ['- `src/a.js`', '- `src/old.js` — deletes'],
+      ['- `docs/b.md`'],
+    );
+    const { body } = parse(md);
+    assert.deepEqual(body.changes, [
+      { path: 'src/a.js', assumption: null },
+      { path: 'src/old.js', assumption: 'deletes' },
+    ]);
+    assert.equal(serialize(body), md);
+  });
+
+  it('refuses an unknown word, naming both valid forms', () => {
+    for (const changes of [
+      ['`src/old.js` — delete'],
+      [{ path: 'src/old.js', assumption: 'delete' }],
+    ]) {
+      assert.throws(() => parse({ changes }), StoryBodyParseError);
+    }
+    assert.throws(
+      () => parse({ changes: ['`src/old.js` — delete'] }),
+      /Suggested fix: `src\/old\.js`, or `src\/old\.js` — deletes for a removal/,
     );
   });
 });

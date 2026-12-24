@@ -156,13 +156,12 @@ every Story lands through the same engine and the same close gates.
 **correct-by-construction** skeleton, seeded with
 `complexitySignals.predictedPaths`:
 
-- **`changes[]` entries are bare paths.** Persist derives each assumption by
-  probing the base branch ref (present is a `refactors-existing`, absent a
-  `creates`) and reports it in `repairs[]`. A pinned `{path, assumption}` that
-  disagrees with base is a **persist warning**; a `deletes` naming a path
-  absent at base is refused.
-- **`references[]` entries are bare paths too.** Persist derives `exists` and
-  warns on an absent one.
+- **`changes[]` entries are plain paths**, with nothing written beside them.
+  Persist lists the ones that are new at base (`newPaths[]`), where a typo
+  shows. A removal is `{"path": "src/old.js", "assumption": "deletes"}`, refused
+  when the path is absent at base and no Story it depends on lists it.
+- **`references[]` entries are plain paths too.** Persist warns on an absent
+  one, unless a Story in the plan changes it.
 - **A reference image goes in `## Spec`** when how something looks matters:
   name it by repo path or issue attachment URL, for the deliverer's app check.
 
@@ -174,9 +173,9 @@ kept — passes the persist ticket validators with no round-trip.
 ### Authored entry shape
 
 Each `stories.json` entry: `slug` (`^[a-z0-9][a-z0-9-]*$`), `type: "story"`,
-`title`, `body` (`goal`, optional `spec`, `changes[]` — a **bare path string**
-by default, or `{path, assumption}` with `creates|refactors-existing|deletes`
-to pin one, optional `references[]` and `non_goals`), top-level `acceptance[]`,
+`title`, `body` (`goal`, optional `spec`, `changes[]` — each a **plain path
+string**, or the `deletes` object above — optional `references[]` and
+`non_goals`), top-level `acceptance[]`,
 `verify[]` (each a **bare command** — there is no tier suffix), and
 `depends_on[]` (a sibling slug, or `#<id>` for an existing open Story).
 
@@ -186,9 +185,19 @@ doubled. Persist normalises one off rather than refusing, and names the strip
 in `repairs[]`.
 
 Nothing in that shape inventories the repo for the author: the grounding
-contract is the author's own targeted reads plus
-`validateStoryFileAssumptions`, which re-probes every resolved
-`{path, assumption}` at persist.
+contract is the author's own targeted reads plus persist's path checks
+(`lib/orchestration/plan-paths.js`), which answer from the base branch's file
+list. They also warn about a missing path named in the goal, Spec, Context,
+acceptance or verify, unless a Story in the plan declares it. The end of an
+existing path (`lib/gh-exec.js`) counts as present.
+
+### New pages and the navigation registry
+
+With `planning.navigation` configured, a Story that adds a page must name a
+`navRegistry` file, or another Story in the plan must name both that file and
+the page; otherwise persist exits 3 before any write. A page that needs no menu
+entry passes by saying so and naming the file. Editing or removing an existing
+page is never refused.
 
 ### Per-Story audit provenance (`provenance`)
 

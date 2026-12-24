@@ -371,9 +371,9 @@ policy and the same-wave collision refusal as its signals.
 
 There is no snapshot knob to tune: Story #4811 retired the structural-snapshot
 block outright. Spec authoring is grounded by the author's own targeted repo
-retrieval plus the Phase 8 `validateStoryFileAssumptions` gate, which probes
-every authored `{path, assumption}` against the real tree as a hard error — a
-pre-computed inventory added a second, staler answer to the same question.
+retrieval plus persist's path checks, which compare every path a plan names
+with the base branch — a pre-computed inventory added a second, staler answer
+to the same question.
 A config still carrying the retired key is a hard validation failure; the
 2.20.0 retirement migration strips it on upgrade.
 

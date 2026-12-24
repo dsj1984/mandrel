@@ -84,13 +84,10 @@ export function parseCsvPaths(csv) {
 
 /**
  * @param {{ creates?: string[], refactors?: string[] }} args
- * @returns {Array<{ path: string, assumption: string }>}
+ * @returns {Array<{ path: string }>}
  */
 export function buildPredictedChanges({ creates = [], refactors = [] } = {}) {
-  return [
-    ...creates.map((path) => ({ path, assumption: 'creates' })),
-    ...refactors.map((path) => ({ path, assumption: 'refactors-existing' })),
-  ];
+  return [...creates, ...refactors].map((path) => ({ path }));
 }
 
 /**

@@ -10,12 +10,17 @@ import {
   PLAN_CONTEXT_ENVELOPE_BYTE_CEILING,
   renderStoriesTemplate,
 } from '../.agents/scripts/lib/orchestration/plan-context.js';
+import {
+  checkPlanPaths,
+  makeBaseTree,
+} from '../.agents/scripts/lib/orchestration/plan-paths.js';
 import { validateTickets } from '../.agents/scripts/lib/orchestration/plan-persist/persist-helpers.js';
 import {
   loadPlanContextEnvelope,
   PLAN_CONTEXT_FILENAME,
   resolvePlanContextPath,
 } from '../.agents/scripts/lib/orchestration/plan-persist/plan-context-source.js';
+import { assemblePlanStories } from '../.agents/scripts/lib/orchestration/plan-persist/story-ops.js';
 import { resolveSourceTicketIds } from '../.agents/scripts/lib/orchestration/plan-persist/supersede-ops.js';
 import { serialize } from '../.agents/scripts/lib/story-body/story-body.js';
 import {
@@ -1234,8 +1239,6 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
     const template = JSON.parse(
       renderStoriesTemplate({ complexitySignals: fixtureSignals() }),
     );
-    // The assumption is persist's to derive against the base-branch ref; the
-    // skeleton no longer carries a second answer to keep in sync.
     assert.deepEqual(template[0].body.changes, [
       'lib/existing/module.js',
       'lib/new/feature.js',
@@ -1264,31 +1267,21 @@ describe('renderStoriesTemplate — correct-by-construction skeleton (Story #472
     ];
     story.verify = ['npm test'];
 
-    // The persist gate chain itself — repair against the base branch, then
-    // the cross-link, freshness and body-shape validators — with a git probe
-    // that mirrors the fixture repo state. the skeleton's bare
-    // paths are resolved by that repair, so "no round-trip" now means the
-    // author never types an assumption at all.
-    const gitRunner = ({ path: p }) => FIXTURE_FILES.has(p);
-    let validated;
-    assert.doesNotThrow(() => {
-      validated = validateTickets([story], {}, { gitRunner });
+    // The persist checks themselves, against a base that mirrors the fixture
+    // repo: nothing to repair, nothing to warn about, new paths listed.
+    const validated = validateTickets([story]);
+    assert.deepEqual(validated.repairs, []);
+    assert.deepEqual(validated.warnings, []);
+    const { stories } = assemblePlanStories(validated);
+    const report = checkPlanPaths({
+      stories,
+      base: makeBaseTree({ ref: 'main', files: [...FIXTURE_FILES] }),
     });
-    assert.deepEqual(validated.errors, []);
-    assert.deepEqual(
-      validated.repairs.map((r) => [r.path, r.assumption]),
-      [
-        ['lib/existing/module.js', 'refactors-existing'],
-        ['lib/new/feature.js', 'creates'],
-        ['tests/new/feature.test.js', 'creates'],
-        // the filled bare reference is derived as a read.
-        ['lib/existing/module.js', 'exists'],
-      ],
-    );
-    assert.deepEqual(
-      validated.warnings.filter((w) => w.includes('lib/existing/module.js')),
-      [],
-    );
+    assert.deepEqual(report, {
+      errors: [],
+      warnings: [],
+      newPaths: ['lib/new/feature.js', 'tests/new/feature.test.js'],
+    });
   });
 
   it('emitPlanContext threads the envelope signals into the written template', async () => {

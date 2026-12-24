@@ -43,9 +43,7 @@ function story(slug, { body = {}, ...overrides } = {}) {
     verify,
     body: serialize({
       goal: `Goal of ${slug}.`,
-      changes: [
-        { path: PATHS[slug] ?? PATHS.alpha, assumption: 'refactors-existing' },
-      ],
+      changes: [{ path: PATHS[slug] ?? PATHS.alpha }],
       acceptance,
       verify,
       ...body,
@@ -162,17 +160,17 @@ function captureLog(t) {
   return lines;
 }
 
-/** Drifted from base and carrying a repairable bullet: one of each. */
+/** Names a file that is not there and carries a noted bullet: one of each. */
 function warnedAndRepaired(slug) {
   return {
     ...story(slug),
     body: [
       '## Goal',
-      `Goal of ${slug}.`,
+      `Goal of ${slug}, like src/nowhere.ts.`,
       '',
       '## Changes',
-      `- \`${PATHS[slug]}\``,
-      '- `package.json` — creates',
+      `- ${PATHS[slug]} (extend)`,
+      '- `src/brand-new.ts`',
       '',
       '## Acceptance',
       `- [ ] ${slug} is delivered`,
@@ -192,21 +190,54 @@ describe('one pass (AC-1)', () => {
     assert.equal(result.repairs.length, 1);
     assert.equal(result.repairs[0].path, PATHS.alpha);
     const count = (lines, re) => lines.filter((l) => re.test(l)).length;
-    for (const re of [/repaired to/, /package\.json but the path already/]) {
+    for (const re of [
+      /repaired to/,
+      /names src\/nowhere\.ts, which is absent/,
+    ]) {
       assert.equal(count(result.warnings, re), 1, `warnings[] ${re}`);
       assert.equal(count(log, re), 1, `log ${re}`);
     }
     assert.equal(new Set(result.warnings).size, result.warnings.length);
     assert.equal(count(log, /Running cross-validation/), 1);
     assert.equal(count(log, /nothing was written/), 0);
+    assert.deepEqual(result.newPaths, ['src/brand-new.ts']);
+    assert.equal(count(log, /src\/brand-new\.ts/), 1);
+    assert.equal(
+      count(log, /Declared paths new at \S+: src\/brand-new\.ts\.$/),
+      1,
+    );
+  });
+
+  it('says nothing about the paths of a correct plan but the one line (AC-1 of #6461)', async (t) => {
+    const log = captureLog(t);
+    const { provider } = recordingProvider();
+    const plan = {
+      ...story('alpha'),
+      body: {
+        goal: 'Goal of alpha.',
+        changes: [PATHS.alpha, 'src/brand-new.ts', 'src/other-new.ts'],
+        references: ['package.json'],
+      },
+    };
+    const result = await persist(provider, [plan]);
+    assert.deepEqual(result.warnings, []);
+    assert.deepEqual(result.repairs, []);
+    const naming = log.filter((l) => /\.(ts|js|json)\b/.test(l));
+    assert.equal(naming.length, 1, naming.join('\n'));
+    assert.match(naming[0], /: src\/brand-new\.ts, src\/other-new\.ts\.$/);
+    t.mock.restoreAll();
+
+    const quiet = captureLog(t);
+    await persist(provider, [story('beta')]);
+    assert.ok(quiet.some((l) => /Declared paths new at \S+: none\.$/.test(l)));
   });
 
   it('returns exactly the documented result fields', async () => {
     const { provider } = recordingProvider();
     const result = await persist(provider, [story('alpha')]);
     assert.deepEqual(Object.keys(result).sort(), [
-      'assumptionNormalizations',
       'epic',
+      'newPaths',
       'nextActions',
       'primaryStoryId',
       'reachability',
@@ -246,7 +277,7 @@ describe('--dry-run (AC-2)', () => {
     for (const field of [
       'warnings',
       'repairs',
-      'assumptionNormalizations',
+      'newPaths',
       'waveTable',
       'reachability',
     ]) {
@@ -325,7 +356,7 @@ describe('a refusal writes nothing (AC-3)', () => {
         {
           ...story('alpha'),
           body: story('alpha').body.replace(
-            `\`${PATHS.alpha}\` — refactors-existing`,
+            `\`${PATHS.alpha}\``,
             'Rework the whole persist module.',
           ),
         },
@@ -338,12 +369,25 @@ describe('a refusal writes nothing (AC-3)', () => {
         {
           ...story('alpha'),
           body: story('alpha').body.replace(
-            `\`${PATHS.alpha}\` — refactors-existing`,
+            `\`${PATHS.alpha}\``,
             '`lib/never-there.js` — deletes',
           ),
         },
       ],
       /ticket validation failed/,
+    ],
+    [
+      'an unknown path label',
+      [
+        {
+          ...story('alpha'),
+          body: {
+            goal: 'g',
+            changes: [{ path: 'a.js', assumption: 'delete' }],
+          },
+        },
+      ],
+      /not a valid PathEntry/,
     ],
     [
       'an orphaned route',
@@ -469,7 +513,7 @@ describe('a refusal writes nothing (AC-3)', () => {
       'a same-wave collision',
       pair({
         body: {
-          changes: [{ path: PATHS.alpha, assumption: 'refactors-existing' }],
+          changes: [{ path: PATHS.alpha }],
         },
       }),
       /same-wave collision/,
@@ -617,7 +661,7 @@ describe('cross-Story overlap (AC-8)', () => {
     story(slug, {
       ...extra,
       body: {
-        changes: [{ path: 'lib/shared-new.js', assumption: 'creates' }],
+        changes: [{ path: 'lib/shared-new.js' }],
       },
     });
 
@@ -641,35 +685,24 @@ describe('cross-Story overlap (AC-8)', () => {
     );
   });
 
-  it("corrects an ordered Story's own wrong path assumption, which is not an overlap finding", async () => {
-    // `beta` runs after `alpha` created the file, so its `creates` is wrong
-    // about its own path. The same check prints nothing for unordered Stories.
-    const { provider } = recordingProvider();
-    const result = await persist(provider, [
-      sharing('alpha'),
-      sharing('beta', { depends_on: ['alpha'] }),
-    ]);
-    assert.equal(result.warnings.length, 1);
-    assert.match(
-      result.warnings[0],
-      /^"beta" → body\.changes declares assumption="creates".*declare assumption="refactors-existing" instead/,
-    );
-  });
-
-  it('prints no note for an unordered pair in different waves', async (t) => {
+  it('prints no note for a pair in different waves, ordered or not', async (t) => {
     const log = captureLog(t);
     const { provider } = recordingProvider();
     // `gamma` waits on `beta`, so it sits a wave below `alpha`, unordered.
-    const result = await persist(provider, [
-      sharing('alpha'),
-      story('beta'),
-      sharing('gamma', { depends_on: ['beta'] }),
-    ]);
-    assert.equal(result.stories.length, 3);
-    assert.deepEqual(result.warnings, []);
-    assert.deepEqual(
-      log.filter((l) => l.includes('shared-new')),
-      [],
+    for (const blocker of ['beta', 'alpha']) {
+      const result = await persist(provider, [
+        sharing('alpha'),
+        story('beta'),
+        sharing('gamma', { depends_on: [blocker] }),
+      ]);
+      assert.equal(result.stories.length, 3);
+      assert.deepEqual(result.warnings, []);
+      assert.deepEqual(result.newPaths, ['lib/shared-new.js']);
+    }
+    assert.equal(
+      log.filter((l) => l.includes('shared-new')).length,
+      2,
+      'only the new-paths line, once per run',
     );
   });
 });
@@ -807,18 +840,20 @@ describe('the plan-persist command', {
     });
   }
 
-  it('exits 3 with the report on stdout when a route is orphaned', () => {
-    const orphan = {
-      ...story('alpha'),
-      body: story('alpha').body.replace(PATHS.alpha, 'pages/reports.tsx'),
-    };
-    const { status, stdout, calls } = run([orphan], [], {
-      planning: {
-        navigation: { routeGlobs: ['pages/**'], navRegistry: ['nav.ts'] },
-      },
+  for (const [shape, body] of Object.entries({
+    markdown: story('alpha').body.replace(PATHS.alpha, 'pages/reports.tsx'),
+    object: { goal: 'Goal of alpha.', changes: ['pages/reports.tsx'] },
+  })) {
+    it(`exits 3 with the report on stdout when a ${shape} body orphans a page`, () => {
+      const { status, stdout, calls } = run([{ ...story('alpha'), body }], [], {
+        planning: {
+          navigation: { routeGlobs: ['pages/**'], navRegistry: ['nav.ts'] },
+        },
+      });
+      assert.equal(status, 3);
+      assert.match(stdout, /reachability orphans/);
+      assert.match(stdout, /alpha: pages\/reports\.tsx/);
+      assert.deepEqual(calls, []);
     });
-    assert.equal(status, 3);
-    assert.match(stdout, /reachability orphans/);
-    assert.deepEqual(calls, []);
-  });
+  }
 });

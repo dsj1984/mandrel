@@ -482,9 +482,7 @@ function deriveReceiptTitle(text, amendsId) {
 }
 
 /**
- * All `refactors-existing`: the light path does not assert creates.
- *
- * @returns {Array<{ path: string, assumption: string }>}
+ * @returns {Array<{ path: string }>}
  */
 function toReceiptChanges(changedFiles) {
   const list = Array.isArray(changedFiles) ? changedFiles : [];
@@ -494,7 +492,7 @@ function toReceiptChanges(changedFiles) {
     if (typeof f !== 'string' || f.trim() === '' || seen.has(f.trim()))
       continue;
     seen.add(f.trim());
-    entries.push({ path: f.trim(), assumption: 'refactors-existing' });
+    entries.push({ path: f.trim() });
   }
   return entries;
 }

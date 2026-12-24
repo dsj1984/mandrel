@@ -109,7 +109,7 @@ test surfaces or the dead-stratum boundary owned by #3908/#3909/#3911):**
 
 - ~~**Spec-freshness "net-new cue" keyword classifier**~~ — **done by deletion**
   (#4811 deleted `spec-freshness.js`; see
-  `lib/orchestration/file-assumptions.js`). The decompose-side git probes were
+  [`20260912-5312`](20260912-5312.md) for what checks paths now). The decompose-side git probes were
   the real gate, as this row predicted.
 - **BDD `findBestScenarioMatch` Jaccard matcher** — **still deferred, and the
   only survivor of this block** (`lib/bdd-scenario-scanner.js`). Keep the

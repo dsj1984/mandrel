@@ -1,4 +1,3 @@
-import { gitSpawn, pathExistsAtBase } from '../../git-utils.js';
 import { validateTaskBodies } from '../task-body-validator.js';
 import { validateAndNormalizeTickets } from '../ticket-validator.js';
 import { normalizeAcceptanceHandles } from './acceptance-handle-repair.js';
@@ -9,93 +8,27 @@ export function resolveBaseBranchRef(config) {
   return config?.project?.baseBranch ?? 'main';
 }
 
-function refResolves(ref, cwd) {
-  return (
-    gitSpawn(cwd, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`)
-      .status === 0
-  );
-}
-
 /**
- * Local branch, else `origin/<branch>` (a CI PR checkout has no local base),
- * else `null` so the probes are skipped rather than reading every path as
- * absent (a shallow checkout has neither).
+ * Repair the mechanical `acceptance[]` / path-list / `verify[]` formalities
+ * (reported on `repairs`), then validate.
  *
- * @param {{ baseBranch: string, cwd?: string }} opts
- */
-function resolveProbeRef({ baseBranch, cwd }) {
-  const repo = cwd ?? process.cwd();
-  const candidates = [baseBranch, `origin/${baseBranch}`];
-  return candidates.find((ref) => refResolves(ref, repo)) ?? null;
-}
-
-/**
- * With no base to read, a bare bullet is taken as an in-place edit.
- *
- * @param {{ baseBranchRef: string|null, cwd?: string, gitRunner?: Function }} opts
- * @returns {(path: string) => boolean}
- */
-function makeExistsAtBase({ baseBranchRef, cwd, gitRunner }) {
-  if (baseBranchRef === null) return () => true;
-  const runner = gitRunner ?? pathExistsAtBase;
-  return (path) => Boolean(runner({ baseBranchRef, path, cwd }));
-}
-
-function probeSkipWarnings(baseBranch, baseBranchRef) {
-  if (baseBranchRef !== null) return [];
-  return [
-    `base branch ${baseBranch} does not resolve in this checkout (tried ` +
-      `${baseBranch} and origin/${baseBranch}) — footprint probes skipped; ` +
-      'nothing checked the paths this plan names.',
-  ];
-}
-
-/**
- * @param {Record<string, unknown>} extras
- */
-function defineHidden(validated, extras) {
-  for (const [key, value] of Object.entries(extras)) {
-    Object.defineProperty(validated, key, {
-      value,
-      enumerable: false,
-      configurable: true,
-      writable: true,
-    });
-  }
-}
-
-/**
  * @param {object[]} tickets Mutated in place.
- * @param {{ baseBranchRef: string|null, cwd?: string, gitRunner?: Function }} opts
+ * @param {{ cwd?: string }} [opts]
+ * @returns {object[] & { warnings: string[], repairs: object[] }}
  */
-function repairTickets(tickets, opts) {
-  return [
+export function validateTickets(tickets, { cwd = process.cwd() } = {}) {
+  const repairs = [
     ...normalizeAcceptanceHandles(tickets),
-    ...addModuleMockFlags(tickets, { cwd: opts.cwd ?? process.cwd() }),
-    ...repairChangeEntries(tickets, { existsAtBase: makeExistsAtBase(opts) }),
+    ...addModuleMockFlags(tickets, { cwd }),
+    ...repairChangeEntries(tickets),
   ];
-}
-
-/**
- * Repair the mechanical `acceptance[]` / `changes[]` / `verify[]` formalities (reported on
- * `repairs`), then validate.
- *
- * @param {object[]} tickets Mutated in place.
- * @param {{ cwd?: string, gitRunner?: Function }} [opts]
- * @returns {object[] & { errors: string[], warnings: string[], normalizations: object[], repairs: object[] }}
- */
-export function validateTickets(tickets, config, opts = {}) {
-  const baseBranch = resolveBaseBranchRef(config);
-  const baseBranchRef = resolveProbeRef({ baseBranch, cwd: opts.cwd });
-  const repairs = repairTickets(tickets, { ...opts, baseBranchRef });
-  const validated = validateAndNormalizeTickets(tickets, {
-    baseBranchRef: baseBranchRef ?? undefined,
-    gitRunner: opts.gitRunner,
-    // Otherwise the probes run against process.cwd().
-    cwd: opts.cwd,
-  });
-  validated.warnings.push(...probeSkipWarnings(baseBranch, baseBranchRef));
+  const validated = validateAndNormalizeTickets(tickets);
   validateTaskBodies(validated);
-  defineHidden(validated, { repairs });
+  Object.defineProperty(validated, 'repairs', {
+    value: repairs,
+    enumerable: false,
+    configurable: true,
+    writable: true,
+  });
   return validated;
 }
