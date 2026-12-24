@@ -63,6 +63,14 @@ attended run.
 0. **Classify and announce.** Read the invocation per § Inputs and state the
    shape. A prompt leaves for
    [`helpers/deliver-light.md`](helpers/deliver-light.md); bare asks; ids go on.
+   **Once per run, for ids and a prompt alike** (a bare run: once answered),
+   first start the backlog sweep:
+   `node .agents/scripts/boot-sweep.js --no-fast-forward`. Run it in the
+   background where the host can, otherwise after the run's last close. Never
+   wait for it, and never let its failure affect the run. Keep the flag: the
+   fast-forward may check out the base branch under a single-tree worker. When
+   its summary line names something (a stalled Story, a branch left for
+   `/clean-git`), pass that on to the operator.
 
 1. **Resolve the set.** One command, one Story or many:
    `node .agents/scripts/resolve-stories.js --ids <id,id,...>`. It validates the
@@ -125,10 +133,10 @@ attended run.
      nothing else can move — surface it and wait for
      the operator; never poll. A CI red the session can fix leaves its Story
      at `agent::closing`, so it never reaches exit 4.
-   - **Every beat:** a non-null `sessionTitle` is the title command for a
-     stage change (delivered, blocked, a one-Story landing, or back to
-     delivering once a block clears) — run it verbatim and apply its title
-     ([runbook](../docs/runbooks/session-titles.md#when-the-stage-changes)).
+   - **Every beat:** a non-null `sessionTitle` marks a stage change
+     (delivered, blocked, a one-Story landing, or back to delivering once a
+     block clears) — apply it
+     ([runbook](../docs/runbooks/session-titles.md#applying-a-title)).
 
 4. **Land what the workers hand back** (§ Closing what the workers hand back —
    the beat renders each command). Every close rolls its container

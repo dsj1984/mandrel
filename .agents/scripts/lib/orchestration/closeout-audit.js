@@ -502,7 +502,7 @@ export function buildRepairs({
   };
 }
 
-/** The sweep lock boot-sweep and init share, held across every repair. */
+/** The sweep lock boot-sweep takes, held across every repair. */
 export function buildWithLock({ cwd, config, acquireFn = acquireSweepLock }) {
   return async (fn) => {
     const lock = acquireFn({

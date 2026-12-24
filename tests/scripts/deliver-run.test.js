@@ -56,11 +56,15 @@ const bodyFor = (id, changePath) =>
     '- npm test',
   ].join('\n');
 
+/** The title object a beat carries for a stage glyph and its id group. */
+const titled = (title) => ({ title, apply: true });
+
 /** A probed node with live labels, shaped as live-probe.js returns them. */
 const node = (id, { dependsOn = [], files = [], labels = [] } = {}) => ({
   id,
   dependsOn,
   files,
+  title: `feat: Story ${id} title (refs #${id})`,
   body: bodyFor(id, files[0] ?? `lib/story-${id}.js`),
   labels,
 });
@@ -171,10 +175,7 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
     assert.strictEqual(envelope.done, true);
     assert.deepEqual(envelope.doneStories, [101]);
     assert.deepEqual(envelope.ready, []);
-    assert.strictEqual(
-      envelope.sessionTitle,
-      'node .agents/scripts/session-title.js --event delivered --ids 101',
-    );
+    assert.deepEqual(envelope.sessionTitle, titled('● #101: Story 101 title'));
   });
 
   it('preserves the tick exit code 2 for a dependency cycle', async () => {
@@ -214,10 +215,7 @@ describe('deliver-run — one beat, one envelope (AC-1)', () => {
     assert.strictEqual(exitCode, 4);
     assert.deepEqual(envelope.blocked, [101]);
     assert.ok(envelope.blockedReason);
-    assert.strictEqual(
-      envelope.sessionTitle,
-      'node .agents/scripts/session-title.js --event blocked --ids 101',
-    );
+    assert.deepEqual(envelope.sessionTitle, titled('⊗ #101: Story 101 title'));
   });
 
   it('keeps a Story resting at agent::closing after an agent-recovery block in flight, not blocked', async () => {
@@ -297,8 +295,6 @@ describe('deliver-run — the run ledger (AC-2)', () => {
 });
 
 describe('deliver-run — stage-transition session titles', () => {
-  const TITLE = 'node .agents/scripts/session-title.js --event';
-
   it('names landing on the beat a one-Story run hands back its close', async () => {
     const cwd = makeTempDir('deliver-run-');
     const probed = { nodes: [node(101)] };
@@ -308,17 +304,17 @@ describe('deliver-run — stage-transition session titles', () => {
       handoff: ['101'],
       cwd,
     });
-    assert.strictEqual(
+    assert.deepEqual(
       handoff.envelope.sessionTitle,
-      `${TITLE} landing --ids 101`,
+      titled('◕ #101: Story 101 title'),
     );
     const next = await beat(probed, { stories: '101', cwd });
     assert.strictEqual(next.envelope.sessionTitle, null);
     // A later session re-handing back the same close is retitled again.
     const again = await beat(probed, { stories: '101', handoff: ['101'], cwd });
-    assert.strictEqual(
+    assert.deepEqual(
       again.envelope.sessionTitle,
-      `${TITLE} landing --ids 101`,
+      titled('◕ #101: Story 101 title'),
     );
   });
 
@@ -340,19 +336,30 @@ describe('deliver-run — stage-transition session titles', () => {
       },
       args,
     );
-    assert.strictEqual(
+    assert.deepEqual(
       blocked.envelope.sessionTitle,
-      `${TITLE} blocked --ids 101`,
+      titled('⊗ #101: Story 101 title'),
     );
 
     const probed = { nodes: [node(101), node(102)] };
     const resumed = await beat(probed, args);
-    assert.strictEqual(
+    assert.deepEqual(
       resumed.envelope.sessionTitle,
-      `${TITLE} deliver --ids 101,102`,
+      titled('◑ #101 #102: Story 101 title'),
     );
     const steady = await beat(probed, args);
     assert.strictEqual(steady.envelope.sessionTitle, null);
+  });
+
+  it('titles a block by the first blocked Story, not the first of the run', async () => {
+    const { envelope } = await beat(
+      {
+        nodes: [node(101), node(102, { labels: ['agent::blocked'] })],
+        blockedIds: [102],
+      },
+      { stories: '101,102' },
+    );
+    assert.deepEqual(envelope.sessionTitle, titled('⊗ #102: Story 102 title'));
   });
 
   it('names nothing when delivery.routing.sessionTitles is false', async () => {
@@ -391,7 +398,7 @@ describe('deliver-run — stage-transition session titles', () => {
       { stories: '101', handoff: ['101'], cwd },
     );
     assert.strictEqual(exitCode, 0);
-    assert.strictEqual(envelope.sessionTitle, `${TITLE} landing --ids 101`);
+    assert.deepEqual(envelope.sessionTitle, titled('◕ #101: Story 101 title'));
   });
 });
 

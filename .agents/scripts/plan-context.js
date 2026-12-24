@@ -84,16 +84,26 @@ function seedFileSummary({ seedFilePath, seedFileContent }) {
 }
 
 /**
- * @param {{ mode: string, seedText?: string, seedFilePath?: string, seedFileContent?: string, ticketIds?: number[], amendsId?: number, config?: object }} args
+ * An id event titles from the ticket the envelope already read.
+ *
+ * @param {{ mode: string, seedText?: string, seedFilePath?: string, seedFileContent?: string, ticketIds?: number[], amendsId?: number, envelope: object, config?: object }} args
  */
 function planSessionTitle(args) {
-  const { mode, config } = args;
-  if (mode === 'tickets' || mode === 'amends') {
-    const ids = mode === 'tickets' ? args.ticketIds : [args.amendsId];
-    return stageTitle(config, 'plan-ticket', { ids });
+  const { mode, config, envelope } = args;
+  if (mode === 'tickets') {
+    return stageTitle(config, 'plan-ticket', {
+      ids: args.ticketIds,
+      ticketTitle: envelope.sourceTickets?.[0]?.title,
+    });
   }
-  const summary = mode === 'seed-file' ? seedFileSummary(args) : args.seedText;
-  return stageTitle(config, 'plan-seed', { summary });
+  if (mode === 'amends') {
+    return stageTitle(config, 'plan-ticket', {
+      ids: [args.amendsId],
+      ticketTitle: envelope.amends?.title,
+    });
+  }
+  const text = mode === 'seed-file' ? seedFileSummary(args) : args.seedText;
+  return stageTitle(config, 'plan-seed', { text });
 }
 
 function parseIdToken(token) {
@@ -186,16 +196,11 @@ export async function emitPlanContext({
       ),
       bytes: Buffer.byteLength(json, 'utf8'),
       sourceTickets: (envelope.sourceTickets ?? []).map((t) => t.id),
-      duplicates: (envelope.duplicates ?? []).length,
+      duplicates: envelope.duplicates,
+      // Set when open Stories could not be read; `duplicates` is then null.
+      duplicateCheckError: envelope.duplicateCheckError ?? null,
       // Advisory signals only, never a reroute.
-      complexitySignals: envelope.complexitySignals
-        ? {
-            artifactCount: envelope.complexitySignals.artifactCount,
-            sensitivePathClasses:
-              envelope.complexitySignals.sensitivePathClasses,
-            uiSurface: envelope.complexitySignals.uiSurface ?? null,
-          }
-        : null,
+      complexitySignals: { uiSurface: envelope.complexitySignals.uiSurface },
       // Names what was cut when the envelope exceeded the context ceiling.
       truncated: envelope.truncated ?? null,
       amends: envelope.amends ? { id: envelope.amends.id } : null,
@@ -206,6 +211,7 @@ export async function emitPlanContext({
         seedFileContent,
         ticketIds,
         amendsId,
+        envelope,
         config,
       }),
     };
@@ -309,9 +315,7 @@ async function main() {
   let settings;
   try {
     config = resolveConfig();
-    // The bag shape `buildAuthoringContext` consumes.
     settings = {
-      baseBranch: config.project?.baseBranch,
       paths: config.project?.paths,
       planning: config.planning,
       docsContextFiles: config.project?.docsContextFiles,

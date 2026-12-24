@@ -27,14 +27,18 @@ export function composeStoryInitResult({
   workCwd,
   worktreeCreated,
   installStatus,
-  worktreeSweep,
   dryRun,
   remote,
   boardSync = null,
 }) {
   const dependenciesInstalled =
     INSTALL_FLAGS[installStatus.status] ?? 'skipped';
-  const sessionTitle = storyStartTitle(config, storyId, dryRun);
+  const sessionTitle = storyStartTitle({
+    config,
+    storyId,
+    ticketTitle: story.title,
+    dryRun,
+  });
   const result = {
     storyId,
     epicId: null,
@@ -50,9 +54,6 @@ export function composeStoryInitResult({
     installStatus,
     dependenciesInstalled,
     installFailed: installStatus.status === 'failed',
-    // Closed-Story worktree sweep outcome; a failure degrades here, never
-    // into an init failure. `null` under --dry-run.
-    worktreeSweep: worktreeSweep ?? null,
     dryRun,
     remoteVerified: remote.remoteVerified,
     remoteProbe: { remoteUrl: remote.remoteUrl, detail: remote.detail },
@@ -74,8 +75,9 @@ export function composeStoryInitResult({
 }
 
 /** A dry run starts nothing, so it titles nothing. */
-function storyStartTitle(config, storyId, dryRun) {
-  return dryRun ? null : stageTitle(config, 'deliver', { ids: [storyId] });
+function storyStartTitle({ config, storyId, ticketTitle, dryRun }) {
+  if (dryRun) return null;
+  return stageTitle(config, 'deliver', { ids: [storyId], ticketTitle });
 }
 
 function summarizeBoardSync(boardSync) {

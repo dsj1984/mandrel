@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { makeGhRunner } from '../../.agents/scripts/single-story-init.js';
+import { makeGhRunner } from '../../.agents/scripts/lib/single-story-sweep/protection-ctx.js';
 
 /**
  * @param {{ status?: number|null, stdout?: string, stderr?: string }} result
@@ -25,7 +25,7 @@ function makeFakeSpawn(result) {
   return fn;
 }
 
-describe('single-story-init — makeGhRunner', () => {
+describe('protection-ctx — makeGhRunner', () => {
   it('returns stdout on a zero exit status', () => {
     const spawn = makeFakeSpawn({ status: 0, stdout: 'ok-output' });
     const run = makeGhRunner('/repo', spawn);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { sweepMergedStoryBranches } from '../../.agents/scripts/lib/single-story-sweep.js';
+import { sweepMergedBranches } from '../../.agents/scripts/lib/single-story-sweep.js';
 
 /**
  * Build a `planCleanup` fake that returns the supplied candidates after
@@ -36,14 +36,22 @@ function makeExecuteFake({ failures = [], extraLocalDropped = 0 } = {}) {
   };
 }
 
-describe('sweepMergedStoryBranches', () => {
+/** The scope `boot-sweep.js` runs by default, with `--current` set. */
+const sweepStoryBranches = ({ currentStoryBranch, ...args }) =>
+  sweepMergedBranches({
+    ...args,
+    include: ['story-*'],
+    exclude: [currentStoryBranch],
+  });
+
+describe('sweepMergedBranches over story-* branches', () => {
   it('reaps every merged story-* candidate the planner surfaces', async () => {
     const candidates = [
       { branch: 'story-100', detectedBy: 'gh' },
       { branch: 'story-101', detectedBy: 'gh' },
     ];
     const logs = [];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -63,7 +71,7 @@ describe('sweepMergedStoryBranches', () => {
       { branch: 'story-200', detectedBy: 'gh' },
       { branch: 'story-100', detectedBy: 'gh' },
     ];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -80,7 +88,7 @@ describe('sweepMergedStoryBranches', () => {
       { branch: 'epic/123', detectedBy: 'gh' },
       { branch: 'story-7', detectedBy: 'gh' },
     ];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-9',
@@ -97,7 +105,7 @@ describe('sweepMergedStoryBranches', () => {
 
   it('returns a zero envelope (no execute call) when there are no candidates', async () => {
     let executeCalled = false;
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-1',
@@ -114,7 +122,7 @@ describe('sweepMergedStoryBranches', () => {
 
   it('captures plan-time errors and never throws', async () => {
     const warns = [];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-1',
@@ -132,7 +140,7 @@ describe('sweepMergedStoryBranches', () => {
 
   it('captures execute-time errors and reports them in the envelope', async () => {
     const candidates = [{ branch: 'story-100', detectedBy: 'gh' }];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -153,7 +161,7 @@ describe('sweepMergedStoryBranches', () => {
       { branch: 'story-100', detectedBy: 'gh' },
       { branch: 'story-101', detectedBy: 'gh' },
     ];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -185,7 +193,7 @@ describe('sweepMergedStoryBranches', () => {
       },
     ];
     const executedAgainst = [];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -225,7 +233,7 @@ describe('sweepMergedStoryBranches', () => {
       },
     ];
     let executeCalled = false;
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -247,7 +255,7 @@ describe('sweepMergedStoryBranches', () => {
   it('reports lock contention by skipping the sweep and emitting a warn log', async () => {
     const warns = [];
     let executeCalled = false;
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -280,7 +288,7 @@ describe('sweepMergedStoryBranches', () => {
         detectedBy: 'gh',
       },
     ];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',
@@ -303,7 +311,7 @@ describe('sweepMergedStoryBranches', () => {
   });
 
   it('rejects malformed inputs (cwd / baseBranch) without throwing', async () => {
-    const noCwd = await sweepMergedStoryBranches({
+    const noCwd = await sweepStoryBranches({
       baseBranch: 'main',
       currentStoryBranch: 'story-1',
     });
@@ -311,7 +319,7 @@ describe('sweepMergedStoryBranches', () => {
     assert.equal(noCwd.skipped, true);
     assert.match(noCwd.error ?? '', /cwd is required/);
 
-    const noBase = await sweepMergedStoryBranches({
+    const noBase = await sweepStoryBranches({
       cwd: '/tmp/repo',
       currentStoryBranch: 'story-1',
     });
@@ -325,7 +333,7 @@ describe('sweepMergedStoryBranches', () => {
       { branch: 'story-101', detectedBy: 'content-merged' },
     ];
     const executedAgainst = [];
-    const result = await sweepMergedStoryBranches({
+    const result = await sweepStoryBranches({
       cwd: '/tmp/repo',
       baseBranch: 'main',
       currentStoryBranch: 'story-200',

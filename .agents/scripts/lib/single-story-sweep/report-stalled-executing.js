@@ -1,7 +1,9 @@
 /**
  * Report-only boot sweep: open `agent::executing` Stories whose `story-<id>`
  * origin head has not moved (neither committed nor pushed) past the threshold
- * and that have no open PR — a delivery session that died silently. Reads origin over REST (a checkout
+ * and that have no open PR — a delivery session that died silently. A Story
+ * whose issue changed within the threshold is alive on the listing's own
+ * evidence, so nothing else is read for it. Reads origin over REST (a checkout
  * may hold no ref for another Story's branch); writes nothing; never throws.
  */
 
@@ -40,6 +42,11 @@ function repoPath(config) {
 
 function parseMs(iso) {
   return Date.parse(iso ?? '');
+}
+
+/** An unreadable `updatedAt` is not evidence of life: the Story is probed. */
+function issueChangedWithin(ticket, nowMs, thresholdMs) {
+  return nowMs - parseMs(ticket.updatedAt) <= thresholdMs;
 }
 
 /** `null` when the branch is absent on origin. */
@@ -169,13 +176,18 @@ export async function reportStalledExecuting({
     );
     return { ...outcome, ok: false, error: msg };
   }
-  const excluded = new Set(excludeStoryIds);
-  const candidates = (Array.isArray(tickets) ? tickets : [])
-    .filter((t) => isExecutingStory(t) && !excluded.has(t.id))
-    .sort((a, b) => a.id - b.id);
-  outcome.unprobed = Math.max(0, candidates.length - limit);
   const nowMs = now();
   const thresholdMs = thresholdHours * HOUR_MS;
+  const excluded = new Set(excludeStoryIds);
+  const candidates = (Array.isArray(tickets) ? tickets : [])
+    .filter(
+      (t) =>
+        isExecutingStory(t) &&
+        !excluded.has(t.id) &&
+        !issueChangedWithin(t, nowMs, thresholdMs),
+    )
+    .sort((a, b) => a.id - b.id);
+  outcome.unprobed = Math.max(0, candidates.length - limit);
   for (const story of candidates.slice(0, limit)) {
     try {
       const row = await probeStory({ story, gh, config, nowMs, thresholdMs });

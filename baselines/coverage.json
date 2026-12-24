@@ -801,18 +801,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/bdd-runner-detect.js",
-      "lines": 90.97,
-      "branches": 81.93,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/bdd-scenario-budget.js",
-      "lines": 100,
-      "branches": 100,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/bdd-scenario-scanner.js",
       "lines": 95.74,
       "branches": 82.14,
@@ -1797,12 +1785,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/git/cached-fetch.js",
-      "lines": 100,
-      "branches": 96.55,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/git/sync-from-base.js",
       "lines": 100,
       "branches": 92.11,
@@ -2457,18 +2439,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/orchestration/plan-critic-conditions.js",
-      "lines": 100,
-      "branches": 93.94,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/plan-critics-evaluate.js",
-      "lines": 100,
-      "branches": 37.5,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/orchestration/plan-metrics.js",
       "lines": 99.44,
       "branches": 93.28,
@@ -2640,12 +2610,6 @@
       "path": ".agents/scripts/lib/orchestration/plan-text-hygiene.js",
       "lines": 100,
       "branches": 82.61,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/lib/orchestration/planning/authoring-context.js",
-      "lines": 96.06,
-      "branches": 77.78,
       "functions": 100
     },
     {
@@ -3825,12 +3789,6 @@
       "functions": 100
     },
     {
-      "path": ".agents/scripts/lib/ticket-body-sections.js",
-      "lines": 100,
-      "branches": 88.89,
-      "functions": 100
-    },
-    {
       "path": ".agents/scripts/lib/transpile.js",
       "lines": 97.03,
       "branches": 89.43,
@@ -4095,6 +4053,12 @@
       "functions": 100
     },
     {
+      "path": ".agents/scripts/lib/worktree/workspace-installs.js",
+      "lines": 100,
+      "branches": 100,
+      "functions": 100
+    },
+    {
       "path": ".agents/scripts/lint-issue-body.js",
       "lines": 90,
       "branches": 89.58,
@@ -4134,12 +4098,6 @@
       "path": ".agents/scripts/plan-context.js",
       "lines": 89.34,
       "branches": 62.69,
-      "functions": 100
-    },
-    {
-      "path": ".agents/scripts/plan-critics.js",
-      "lines": 99.16,
-      "branches": 90.24,
       "functions": 100
     },
     {

@@ -171,7 +171,7 @@ const WORKTREE_ISOLATION_SCHEMA = {
       type: 'string',
       enum: ['per-worktree', 'clone', 'symlink', 'pnpm-store'],
       description:
-        'How each worktree gets its dependencies. `clone` copy-on-writes the main checkout tree (fast, cross-platform); `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store.',
+        'How each worktree gets its dependencies. `clone` clones the main checkout tree copy-on-write, else copies it, and installs instead when the lockfile changed, a workspace package has its own installed packages, or the host is Windows; `per-worktree` runs a full install; `symlink` links the shared tree (POSIX only unless `allowSymlinkOnWindows`); `pnpm-store` re-links from the pnpm content store.',
       // Not imported: the runtime constant is `per-worktree` on win32.
       default: 'clone',
     },
@@ -299,7 +299,7 @@ const ROUTING_SCHEMA = {
     sessionTitles: {
       type: 'boolean',
       description:
-        'When true (default), plan, deliver, orchestrate, audit and QA runs retitle the top-level host session with a stage glyph (○ planning, ◔ planned, ◑ in progress, ◕ landing, ● done, ⊗ blocked) via session-title.js, on hosts that expose a session-title tool (the Claude desktop app; CLI, Codex and cloud sessions stay untitled). Allowlist mcp__ccd_session_mgmt__set_session_title in .claude/settings.json so a rename needs no prompt; the doctor session-title-allowlist advisory reports when it is missing. False makes session-title.js answer apply: false, so no step renames anything.',
+        "When true (default), plan, deliver, orchestrate, audit and QA runs retitle the top-level host session with a stage glyph (○ planning, ◔ planned, ◑ in progress, ◕ landing, ● done, ⊗ blocked), in any session whose host offers a rename tool (the Claude and Codex desktop apps, and cloud sessions that list one; a CLI session has none). Allowlist mcp__ccd_session_mgmt__set_session_title in .claude/settings.json so a rename needs no prompt; the doctor session-title-allowlist advisory reports when it is missing. False makes every envelope's sessionTitle null and session-title.js answer apply: false, so no step renames anything.",
       default: DELIVERY_ROUTING_DEFAULTS.sessionTitles,
     },
     agentModels: {

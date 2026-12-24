@@ -52,6 +52,21 @@ describe('unified /mandrel-deliver router', () => {
     );
   });
 
+  it('starts the backlog sweep once per run, unwaited and without the fast-forward', () => {
+    const md = readFileSync(DELIVER_MD, 'utf8');
+    const calls = md.match(/boot-sweep\.js[^`\n]*/g) ?? [];
+    assert.deepEqual(calls, ['boot-sweep.js --no-fast-forward']);
+    const classify = md.slice(
+      md.indexOf('0. **Classify and announce.**'),
+      md.indexOf('1. **Resolve the set.**'),
+    );
+    assertDocMentions(
+      classify,
+      /Once per run, for ids and a prompt alike[\s\S]*boot-sweep\.js[\s\S]*background[\s\S]*Never\s+wait for it/,
+      'step 0 is the one step ids and a prompt share',
+    );
+  });
+
   it('documents the container-Epic expansion as an input shape', () => {
     const md = readFileSync(DELIVER_MD, 'utf8');
     assertDocMentions(
