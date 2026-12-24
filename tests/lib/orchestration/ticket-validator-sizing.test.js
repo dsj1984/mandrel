@@ -62,29 +62,10 @@ describe('the validator scores no Story size (Story #5312)', () => {
     };
   }
 
-  test('a Story with a 3000+ word Spec and sixty changes validates with zero findings and zero errors', () => {
+  test('a Story with a 3000+ word Spec and sixty changes validates with zero warnings and zero errors', () => {
     const validated = validateAndNormalizeTickets([story()]);
     assert.deepEqual(validated.errors, []);
     assert.deepEqual(validated.warnings, []);
-    assert.deepEqual(
-      validated.findings.filter((f) => f.severity === 'hard'),
-      [],
-    );
-    assert.ok(
-      validated.findings.every(
-        (f) =>
-          ![
-            'oversized-task',
-            'soft-session-pressure',
-            'wide-undeclared',
-            'merge-candidate',
-            'unanchored-constant',
-            'missing-reason-to-exist',
-            'spec-word-budget',
-          ].includes(f.kind),
-      ),
-      'no retired sizing finding kind survives',
-    );
   });
 
   test('an acceptance criterion naming a bare constant ("within the retention window") is not a finding', () => {
@@ -93,7 +74,8 @@ describe('the validator scores no Story size (Story #5312)', () => {
         acceptance: ['expired rows are purged within the retention window'],
       }),
     ]);
-    assert.deepEqual(validated.findings, []);
+    assert.deepEqual(validated.errors, []);
+    assert.deepEqual(validated.warnings, []);
   });
 
   test('a thin depends_on fragment is not a merge candidate', () => {
@@ -109,9 +91,7 @@ describe('the validator scores no Story size (Story #5312)', () => {
       },
     ];
     const validated = validateAndNormalizeTickets(tickets);
-    assert.equal(
-      validated.findings.some((f) => f.kind === 'merge-candidate'),
-      false,
-    );
+    assert.deepEqual(validated.errors, []);
+    assert.deepEqual(validated.warnings, []);
   });
 });

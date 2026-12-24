@@ -20,7 +20,6 @@ import {
   executeFastForward as defaultExecuteFastForward,
   planFastForward as defaultPlanFastForward,
 } from '../../git-cleanup/phases/fast-forward.js';
-import { reapPlanRunLabelsForStory as defaultReapPlanRunLabelsForStory } from '../../plan-run-labels/reap.js';
 import { releaseStoryLease as defaultReleaseStoryLease } from '../../single-story-lease-guard.js';
 import { recordLandReview as defaultRecordLandReview } from './land-review-record.js';
 import { reapWorktreePhase as defaultReapWorktreePhase } from './worktree-reap.js';
@@ -195,12 +194,10 @@ async function stepLeaseRelease({
   };
 }
 
-const REAP_SWEEP_REMEDY = 'node .agents/scripts/prune-plan-run-labels.js';
-
 /**
  * Roll up the container Epic; here because only this seam fires for both
- * single- and multi-Story runs. Reported in `tail` (unlike the label reap):
- * a wrong Epic state is visible and actionable.
+ * single- and multi-Story runs. Reported in `tail`: a wrong Epic
+ * state is visible and actionable.
  *
  * @returns {Promise<{ ok: boolean, detail: string|null }>}
  */
@@ -223,44 +220,6 @@ async function stepEpicRollup({
     ok: failures.length === 0,
     detail: failures.length
       ? failures.map((e) => `#${e.epicId}: ${e.detail}`).join('; ')
-      : null,
-  };
-}
-
-/**
- * Reap the Story's cohort labels. Not reported in `tail`: nothing reads a
- * cohort label, so a failure only warns. Never reaps a zero-issue label — it
- * may be one a persist just minted.
- */
-async function stepPlanRunLabelReap({
-  storyId,
-  provider,
-  progress,
-  reapPlanRunLabelsForStoryFn,
-}) {
-  const warn = (message) =>
-    progress?.(
-      'POST-LAND',
-      `⚠️ plan-run label reap: ${message} — sweep the pile with ` +
-        `"${REAP_SWEEP_REMEDY}".`,
-    );
-  const outcome = await reapPlanRunLabelsForStoryFn({
-    storyId,
-    provider,
-    onWarn: warn,
-  });
-  const reaped = outcome?.deleted?.length ?? 0;
-  if (reaped > 0) {
-    progress?.(
-      'POST-LAND',
-      `🏷️  Reaped ${reaped} spent plan-run label(s): ` +
-        `${outcome.deleted.map((d) => d.label).join(', ')}.`,
-    );
-  }
-  return {
-    ok: (outcome?.failed?.length ?? 0) === 0,
-    detail: outcome?.failed?.length
-      ? outcome.failed.map((f) => f.label).join(', ')
       : null,
   };
 }
@@ -339,7 +298,7 @@ function toTailReport(outcomes) {
 }
 
 /**
- * Run the post-land tail: the PR's review record, then the GitHub steps and
+ * Run the post-land tail: the PR's review record, then the Epic rollup and
  * the locked local steps concurrently, then review dispositions, temp purge
  * and lease release.
  *
@@ -367,7 +326,6 @@ export async function runPostLandTail({
   acquireLockWithWaitFn = defaultAcquireLockWithWait,
   purgeStoryTempArtifactsFn = defaultPurgeStoryTempArtifacts,
   releaseStoryLeaseFn = defaultReleaseStoryLease,
-  reapPlanRunLabelsForStoryFn = defaultReapPlanRunLabelsForStory,
   rollUpEpicForStoryFn = defaultRollUpEpicForStory,
   reapWorktreePhaseFn = defaultReapWorktreePhase,
   recordStoryDispositionsFn = defaultRecordStoryDispositions,
@@ -392,19 +350,9 @@ export async function runPostLandTail({
     { name: 'review record', progress },
   );
 
-  // The GitHub steps are independent of each other and of the local
-  // lock-held mutations, so all of them run concurrently.
-  const [, epicRollup, local] = await Promise.all([
-    step(
-      () =>
-        stepPlanRunLabelReap({
-          storyId,
-          provider,
-          progress,
-          reapPlanRunLabelsForStoryFn,
-        }),
-      { name: 'plan-run label reap', progress },
-    ),
+  // The rollup is independent of the local lock-held mutations, so both run
+  // concurrently.
+  const [epicRollup, local] = await Promise.all([
     step(
       () =>
         stepEpicRollup({

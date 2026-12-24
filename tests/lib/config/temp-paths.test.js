@@ -20,7 +20,7 @@ import {
   closeGateLogPath,
   isRunDir,
   mainCheckoutRoot,
-  runArtifactPath,
+  orchestrateRunDir,
   runDirName,
   runTempDir,
   signalsFile,
@@ -192,30 +192,30 @@ describe('lib/config/temp-paths.js — signals + canonical artifact paths', () =
 });
 
 describe('lib/config/temp-paths.js — artifact-name guards', () => {
-  it('runArtifactPath accepts a leaf name', () => {
+  it('orchestrateRunDir accepts a leaf name', () => {
     assert.equal(
-      runArtifactPath(1030, 'custom.md'),
-      anchored('temp', 'run-1030', 'custom.md'),
+      orchestrateRunDir('custom'),
+      anchored('temp', 'orchestrate', 'custom'),
     );
   });
 
   it('rejects an empty / non-string artifact name', () => {
-    assert.throws(() => runArtifactPath(1030, ''), /non-empty string/);
-    assert.throws(() => runArtifactPath(1030, undefined), /non-empty string/);
-    assert.throws(() => runArtifactPath(1030, 42), /non-empty string/);
+    assert.throws(() => orchestrateRunDir(''), /non-empty string/);
+    assert.throws(() => orchestrateRunDir(undefined), /non-empty string/);
+    assert.throws(() => orchestrateRunDir(42), /non-empty string/);
   });
 
   it('rejects a name containing path separators (traversal guard)', () => {
     assert.throws(
-      () => runArtifactPath(1030, '../escape.md'),
+      () => orchestrateRunDir('../escape.md'),
       /must not contain path separators/,
     );
     assert.throws(
-      () => runArtifactPath(1030, 'sub/dir.md'),
+      () => orchestrateRunDir('sub/dir.md'),
       /must not contain path separators/,
     );
     assert.throws(
-      () => runArtifactPath(1030, 'a\\b.md'),
+      () => orchestrateRunDir('a\\b.md'),
       /must not contain path separators/,
     );
   });

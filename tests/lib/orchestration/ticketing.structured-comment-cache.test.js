@@ -72,8 +72,8 @@ beforeEach(() => {
   provider = repo.connect();
 });
 
-const upsertPlan = (body, on = provider) =>
-  upsertStructuredComment(on, STORY, 'story-plan-state', body);
+const upsertOutcome = (body, on = provider) =>
+  upsertStructuredComment(on, STORY, 'story-outcome', body);
 const upsertFriction = (body, on = provider) =>
   upsertStructuredComment(on, STORY, 'friction', body);
 const overrideReview = (on) =>
@@ -99,9 +99,9 @@ const blockOnSync = (on) =>
 
 describe('upsertStructuredComment — edit in place', () => {
   it('sends one edit, no delete and no create, and the comment keeps its id', async () => {
-    const first = await upsertPlan('v1');
+    const first = await upsertOutcome('v1');
     repo.requests.length = 0;
-    const second = await upsertPlan('v2');
+    const second = await upsertOutcome('v2');
     assert.deepEqual(repo.requests, ['PATCH']);
     assert.equal(second.commentId, first.commentId);
     assert.equal(repo.comments.length, 1);
@@ -109,21 +109,17 @@ describe('upsertStructuredComment — edit in place', () => {
   });
 
   it('finds the comment an earlier process posted', async () => {
-    await upsertPlan('v1', repo.connect());
+    await upsertOutcome('v1', repo.connect());
     repo.requests.length = 0;
-    await upsertPlan('v2');
+    await upsertOutcome('v2');
     assert.deepEqual(repo.requests, ['GET', 'PATCH']);
   });
 
   it('serves the edited body to the next lookup without a request', async () => {
-    await upsertPlan('v1');
-    await upsertPlan('v2');
+    await upsertOutcome('v1');
+    await upsertOutcome('v2');
     repo.requests.length = 0;
-    const row = await findStructuredComment(
-      provider,
-      STORY,
-      'story-plan-state',
-    );
+    const row = await findStructuredComment(provider, STORY, 'story-outcome');
     assert.deepEqual(repo.requests, []);
     assert.equal(row.id, repo.comments[0].id);
     assert.match(row.body, /v2$/);
@@ -138,29 +134,29 @@ describe('upsertStructuredComment — edit in place', () => {
   });
 
   it('a refused edit throws, leaving the old comment and no second copy', async () => {
-    await upsertPlan('v1');
+    await upsertOutcome('v1');
     const before = repo.bodies();
     repo.failOn.PATCH = refused;
-    await assert.rejects(() => upsertPlan('v2'), /exited with code 1/);
+    await assert.rejects(() => upsertOutcome('v2'), /exited with code 1/);
     assert.deepEqual(repo.bodies(), before);
     assert.equal(repo.requests.filter((m) => m === 'POST').length, 1);
   });
 
   it('posts once again when the comment was deleted by hand', async () => {
-    await upsertPlan('v1');
+    await upsertOutcome('v1');
     repo.comments.length = 0;
-    await upsertPlan('v2');
+    await upsertOutcome('v2');
     assert.equal(repo.comments.length, 1);
     assert.match(repo.comments[0].body, /v2$/);
   });
 
   it('forgets a deleted comment even when the post that replaces it fails', async () => {
-    await upsertPlan('v1');
+    await upsertOutcome('v1');
     repo.comments.length = 0;
     repo.failOn.POST = refused;
-    await assert.rejects(() => upsertPlan('v2'));
+    await assert.rejects(() => upsertOutcome('v2'));
     assert.equal(
-      await findStructuredComment(provider, STORY, 'story-plan-state'),
+      await findStructuredComment(provider, STORY, 'story-outcome'),
       null,
     );
   });

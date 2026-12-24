@@ -287,13 +287,6 @@ export function resolvedTempRoot(config) {
   return anchorTempRoot(tempRootFrom(config));
 }
 
-/**
- * Escape hatch for a non-canonical run-level artifact.
- */
-export function runArtifactPath(eid, name, config) {
-  return path.join(runTempDir(eid, config), artifactName(name));
-}
-
 function storyArtifactPath(eid, sid, name, config) {
   return path.join(storyTempDir(eid, sid, config), artifactName(name));
 }

@@ -124,8 +124,8 @@ the operator asks for it, spawn `plan-critic` on the draft files
 ### 3. Persist
 
 **Gate #2** — STOP for approval before persist when the draft carries **more
-than one Story** (a split always earns operator eyes, `--force-review` or
-not), or when the operator asked to review (`--force-review`).
+than one Story** (a split always earns operator eyes), or when the operator
+asked to review: stop here, before the command below. No flag carries it.
 Under `--yes`, auto-proceed.
 
 **One-for-one (tickets mode, one source → one Story)** — ask the operator
@@ -137,10 +137,10 @@ and close #N** (`--no-rewrite-source`). Under `--yes`, rewrite
 **any N** (`--epic <id>`); else, at **N>2**, a new container (`--epic-title` /
 `--epic-goal`). Never unasked ([ref](helpers/plan-reference.md)).
 
-**One command.** Persist runs every gate write-free first — including the
-**same-wave collision refusal**, which rejects an N>1 draft whose siblings
-declare a common path (merge them, or order them with `depends_on`) — and,
-when the gate list comes back clean, creates the issues in the same
+**One command, one pass.** Persist runs every gate before its first write —
+including the **same-wave collision refusal**, which rejects an N>1 draft whose
+siblings declare a common path (merge them, or order them with `depends_on`) —
+and, when the gate list comes back clean, creates the issues in the same
 invocation:
 
 ```bash
@@ -158,12 +158,13 @@ base branch disagrees with, a goal or acceptance path absent at base, an empty
 question in a body) and the `changes[]` repairs it applied
 ([list](helpers/plan-reference.md)). Read them; they never stop the persist.
 
-Persist creates `type::story` issue(s), a **metadata-only** `plan-run::<id>`
-label, `blocked by #<id>` footers for every `depends_on` edge, and on a Gate #3
-yes links them under a `type::epic` container (adopted or new). `agent::ready`
-is the **terminal** flip after receipts land; stdout is pure JSON. Tickets mode
-rewrites a one-for-one source in place, else comments on and closes each
-source id ([ref](helpers/plan-reference.md)).
+Persist creates `type::story` issue(s), `blocked by #<id>` footers for every
+`depends_on` edge, and on a Gate #3 yes links them under a `type::epic`
+container (adopted or new). `agent::ready` is the **last** label written, once
+every Story and edge exists. stderr and the JSON on stdout name every Story id
+in delivery order, with the deliver command. Tickets mode rewrites a one-for-one
+source in place, else comments on and closes each source id
+([ref](helpers/plan-reference.md)).
 
 After a clean persist, end on the closing question card: the first title of
 the session (the result's non-null `sessionTitle`) as a rename ask, then the
