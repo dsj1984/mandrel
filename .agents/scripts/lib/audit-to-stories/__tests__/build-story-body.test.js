@@ -4,8 +4,7 @@
  * Asserts the inline-contract acceptance criteria:
  *   1. goal is the group intent only — no ordinal, no [SEVERITY]/(dimension).
  *   2. acceptance items are observable end-states, not verbatim recommendations.
- *   3. changes[] is populated from files[] in { path, assumption } form, and
- *      edges[] sequencing is carried through to depends_on[].
+ *   3. changes[] is populated from files[] in { path, assumption } form.
  *   4. verify[] is non-empty and tier-tagged with harness commands.
  *   5. the --emit-stories gate (buildAndGateStories) rejects an empty contract.
  *   6. the generated body round-trips through parse() / serialize().
@@ -97,7 +96,7 @@ describe('buildStoryBody acceptance (criterion 2)', () => {
   });
 });
 
-describe('buildStoryBody changes + edges (criterion 3)', () => {
+describe('buildStoryBody changes (criterion 3)', () => {
   it('populates changes[] from files[] in canonical { path, assumption } form', () => {
     const { body } = parse(buildStoryBody({ group: makeGroup() }).body);
     assert.deepEqual(body.changes, [
@@ -106,32 +105,6 @@ describe('buildStoryBody changes + edges (criterion 3)', () => {
         assumption: 'refactors-existing',
       },
     ]);
-  });
-
-  it('carries only the edges anchored on the group (Story #5044)', () => {
-    const group = makeGroup();
-    const edges = [
-      { fromGroupKey: group.groupKey, toGroupKey: 'file:other.js', via: 'x' },
-      { fromGroupKey: 'file:unrelated.js', toGroupKey: 'file:nope.js' },
-    ];
-    const built = buildStoryBody({ group, edges });
-    assert.deepEqual(built.dependsOn, ['file:other.js']);
-    assert.ok(!built.body.includes('## Sequencing'));
-
-    const wired = buildStoryBody({
-      group,
-      edges,
-      issueByGroupKey: { [group.groupKey]: 500, 'file:other.js': 499 },
-    });
-    assert.deepEqual(parse(wired.body).body.depends_on, ['#499']);
-    assert.ok(!wired.body.includes('file:nope.js'));
-  });
-
-  it('declares nothing when no edge anchors on the group', () => {
-    const built = buildStoryBody({ group: makeGroup() });
-    assert.deepEqual(built.dependsOn, []);
-    assert.deepEqual(parse(built.body).body.depends_on, []);
-    assert.ok(!built.body.includes('blocked by'));
   });
 });
 
@@ -158,19 +131,12 @@ describe('buildStoryBody round-trip (criterion 6)', () => {
 });
 
 describe('buildAndGateStories inline-contract gate (criterion 5)', () => {
-  it('passes a well-formed batch and threads edges through', () => {
+  it('passes a well-formed batch', () => {
     const group = makeGroup();
-    const built = buildAndGateStories(
-      [group],
-      [{ fromGroupKey: group.groupKey, toGroupKey: 'file:other.js' }],
-    );
+    const built = buildAndGateStories([group]);
     assert.equal(built.length, 1);
     const { body } = parse(built[0].body);
     assert.ok(body.acceptance.length > 0 && body.verify.length > 0);
-    // The edge rides the returned object, not the body: at create time the
-    // blocker has no issue number, so there is no `#N` to declare yet. The
-    // `--wire-edges` pass resolves it once the issues exist.
-    assert.deepEqual(built[0].dependsOn, ['file:other.js']);
     assert.equal(built[0].groupKey, group.groupKey);
   });
 
@@ -179,7 +145,7 @@ describe('buildAndGateStories inline-contract gate (criterion 5)', () => {
     // ungated shape. The gate must reject it.
     const emptyGroup = makeGroup({ findings: [], files: [] });
     assert.throws(
-      () => buildAndGateStories([emptyGroup], []),
+      () => buildAndGateStories([emptyGroup]),
       /inline-contract gate failed/,
     );
   });

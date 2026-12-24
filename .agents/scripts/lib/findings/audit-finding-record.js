@@ -16,11 +16,12 @@ const RECORD_MARKER = 'audit-finding:';
  * Render one record. Every value is URI-encoded: no path can inject the `,`, space or `>` the record
  * is delimited by. Never stamped on a Story body.
  *
- * @param {{ sha: string, key?: string, label?: string|null, files?: string[] }} record
+ * @param {{ sha: string, key?: string, lensKey?: string, label?: string|null, files?: string[] }} record
  */
 export function auditFindingRecord({
   sha,
   key = '',
+  lensKey = '',
   label = null,
   files = [],
 }) {
@@ -31,6 +32,7 @@ export function auditFindingRecord({
   }
   const enc = encodeURIComponent;
   const parts = [`sha=${sha}`, `key=${enc(key ?? '')}`];
+  if (lensKey) parts.push(`lens=${enc(lensKey)}`);
   if (typeof label === 'string' && label.length > 0) {
     parts.push(`label=${enc(label)}`);
   }
@@ -47,7 +49,7 @@ function decodeRecordValue(raw) {
 }
 
 /**
- * @returns {{ sha: string, key: string, label: string|null, files: string[] }|null}
+ * @returns {{ sha: string, key: string, lensKey: string, label: string|null, files: string[] }|null}
  */
 function parseRecordPayload(inner) {
   const fields = new Map();
@@ -62,17 +64,19 @@ function parseRecordPayload(inner) {
     .filter((f) => f.length > 0)
     .map(decodeRecordValue);
   const key = decodeRecordValue(fields.get('key') ?? '');
+  // Absent on a seed written before the lens key existed.
+  const lensKey = decodeRecordValue(fields.get('lens') ?? '');
   const label = fields.has('label')
     ? decodeRecordValue(fields.get('label'))
     : '';
-  if (key === null || label === null || files.includes(null)) return null;
-  return { sha, key, label: label || null, files };
+  if ([key, lensKey, label, ...files].includes(null)) return null;
+  return { sha, key, lensKey, label: label || null, files };
 }
 
 /**
  * Every well-formed `audit-finding` record in `text`, first-seen per sha.
  *
- * @returns {Array<{ sha: string, key: string, label: string|null, files: string[] }>}
+ * @returns {Array<{ sha: string, key: string, lensKey: string, label: string|null, files: string[] }>}
  */
 export function parseAuditFindingRecords(text) {
   if (typeof text !== 'string') return [];

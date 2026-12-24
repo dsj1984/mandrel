@@ -12,6 +12,7 @@ import {
 } from './audit-label-taxonomy.js';
 import { auditLabelsForFindings } from './audit-lenses.js';
 import {
+  lensKeyForAuditFinding,
   renderFingerprintFooter,
   renderSemanticKeyFooter,
   toCanonicalFinding,
@@ -137,6 +138,7 @@ function formatFindingRecords(groups) {
       auditFindingRecord({
         sha: f.fingerprint.full,
         key: semanticKeyFor(toCanonicalFinding(f)),
+        lensKey: lensKeyForAuditFinding(f),
         label: auditLabelsForFindings([f]).find(definesAuditLabel) ?? null,
         files: Array.isArray(f.files) ? f.files : [],
       }),

@@ -81,34 +81,6 @@ function acceptanceCriteriaFromGroup(group) {
 }
 
 /**
- * @param {Array<{ fromGroupKey: string, toGroupKey: string }>} edges
- */
-function sequencingDepsForGroup(group, edges) {
-  if (!Array.isArray(edges) || edges.length === 0) return [];
-  const deps = edges
-    .filter((e) => e && e.fromGroupKey === group.groupKey)
-    .map((e) => e.toGroupKey)
-    .filter((k) => typeof k === 'string' && k.length > 0);
-  return uniq(deps);
-}
-
-/**
- * Group keys → `#N` refs, or `[]` before issues are numbered (first pass).
- * Edges whose target was not created drop. `issueByGroupKey` must be a plain
- * object: `applyBlockedByDependencies` indexes the same map by property, so a
- * `Map` would silently skip every edge.
- *
- * @param {Record<string, number>|null} issueByGroupKey
- */
-function dependencyRefs(deps, issueByGroupKey) {
-  if (!issueByGroupKey) return [];
-  return deps
-    .map((key) => issueByGroupKey[key])
-    .filter((n) => Number.isInteger(n) && n > 0)
-    .map((n) => `#${n}`);
-}
-
-/**
  * `####`, never `###`: the story-body parser reads a one-word `##`/`###`
  * heading as a canonical section, so a finding titled `Verify` would bleed
  * its bullets into `verify[]`.
@@ -175,20 +147,15 @@ function assertLabelsInTaxonomy(labels) {
 }
 
 /**
- * Second pass passes `issueByGroupKey` so edges render as `blocked by #N`.
- *
  * @param {object} params
  * @param {object} params.group — output of `groupFindings` (one entry).
- * @param {Array<{ fromGroupKey: string, toGroupKey: string }>} [params.edges]
- * @param {Record<string, number>|null} [params.issueByGroupKey] Second pass only.
- * @returns {{ title: string, body: string, labels: string[], groupKey: string, dependsOn: string[] }}
+ * @returns {{ title: string, body: string, labels: string[], groupKey: string }}
  */
-export function buildStoryBody({ group, edges = [], issueByGroupKey = null }) {
+export function buildStoryBody({ group }) {
   if (!group || !Array.isArray(group.findings)) {
     throw new Error('buildStoryBody: group with findings[] is required');
   }
   const title = group.title;
-  const dependsOn = sequencingDepsForGroup(group, edges);
 
   const storyBody = {
     goal: goalFromGroup(group),
@@ -198,14 +165,9 @@ export function buildStoryBody({ group, edges = [], issueByGroupKey = null }) {
     references: [],
     wide: null,
     reason_to_exist: null,
-    depends_on: dependencyRefs(dependsOn, issueByGroupKey),
   };
 
-  // The serializer's own footer, so `/mandrel-deliver` reads the ordering
-  // where it reads every other Story's.
-  const canonicalSections = serialize(storyBody, {
-    includeFooter: storyBody.depends_on.length > 0,
-  });
+  const canonicalSections = serialize(storyBody);
 
   const body = [
     canonicalSections,
@@ -229,6 +191,5 @@ export function buildStoryBody({ group, edges = [], issueByGroupKey = null }) {
     body,
     labels: labelsForGroup(group),
     groupKey: group.groupKey,
-    dependsOn,
   };
 }

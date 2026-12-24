@@ -4,7 +4,10 @@ import process from 'node:process';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { __testing } from '../../.agents/scripts/audit-to-stories.js';
-import { classifyGroupsAgainstGitHub } from '../../.agents/scripts/lib/audit-to-stories/dedupe-against-github.js';
+import {
+  answerFindings,
+  classifyGroups,
+} from '../../.agents/scripts/lib/audit-to-stories/dedupe-against-github.js';
 import {
   renderFingerprintFooter,
   renderSemanticKeyFooter,
@@ -26,14 +29,19 @@ function shaOf(finding) {
   return withFingerprints([finding])[0].fingerprint.full;
 }
 
-function inMemoryProvider(issues) {
-  return {
-    async findIssuesByFingerprint(sha) {
-      return issues.filter(
-        (i) => typeof i.body === 'string' && i.body.includes(sha),
-      );
-    },
-  };
+/** Answer the groups' findings, then fold: the two halves `buildPlan` runs. */
+async function classify({ groups, ...source }) {
+  const answeredGroups = [];
+  let dedupIndex;
+  for (const group of groups) {
+    const answered = await answerFindings({
+      findings: group.findings,
+      ...source,
+    });
+    dedupIndex = answered.dedupIndex;
+    answeredGroups.push({ ...group, findings: answered.findings });
+  }
+  return { ...classifyGroups(answeredGroups), dedupIndex };
 }
 
 const FINDING_A = auditFinding('injection', 'sqli in login', 'src/a.js');
@@ -44,290 +52,169 @@ function footerFor(finding) {
   return renderFingerprintFooter(withFingerprints([finding]));
 }
 
-test('classifyGroupsAgainstGitHub marks a brand-new group "create"', async () => {
+test('dedup marks a brand-new group "create"', async () => {
   const groups = [fakeGroup([FINDING_A])];
-  const provider = inMemoryProvider([]);
-  const { classifications, summary } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-  });
+  const issues = [];
+  const { classifications, summary } = await classify({ groups, issues });
   assert.equal(classifications[0].action, 'create');
   assert.equal(summary.create, 1);
 });
 
-test('classifyGroupsAgainstGitHub marks an open-issue match "skip-open"', async () => {
+test('dedup marks an open-issue match "skip-open"', async () => {
   const groups = [fakeGroup([FINDING_A])];
-  const provider = inMemoryProvider([
+  const issues = [
     { number: 42, state: 'OPEN', body: `prelude\n${footerFor(FINDING_A)}\n` },
-  ]);
-  const { classifications, summary } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-  });
+  ];
+  const { classifications, summary } = await classify({ groups, issues });
   assert.equal(classifications[0].action, 'skip-open');
   assert.equal(classifications[0].matchedIssues[0].number, 42);
   assert.equal(summary.skipOpen, 1);
 });
 
-test('classifyGroupsAgainstGitHub marks a closed-only match "skip-reoccurring"', async () => {
+test('dedup marks a closed-only match "skip-reoccurring"', async () => {
   const groups = [fakeGroup([FINDING_A])];
-  const provider = inMemoryProvider([
-    { number: 100, state: 'CLOSED', body: footerFor(FINDING_A) },
-  ]);
-  const { classifications, summary } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-  });
+  const issues = [{ number: 100, state: 'CLOSED', body: footerFor(FINDING_A) }];
+  const { classifications, summary } = await classify({ groups, issues });
   assert.equal(classifications[0].action, 'skip-reoccurring');
   assert.equal(summary.skipReoccurring, 1);
 });
 
-test('classifyGroupsAgainstGitHub ignores false-positive search hits that lack the footer', async () => {
+test('dedup ignores false-positive search hits that lack the footer', async () => {
   const groups = [fakeGroup([FINDING_A])];
-  const provider = inMemoryProvider([
+  const issues = [
     {
       number: 7,
       state: 'OPEN',
       body: `Mentions ${shaOf(FINDING_A)} in prose but no fingerprint footer.`,
     },
-  ]);
-  const { classifications } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-  });
-  // The fake search returns the issue because the sha is in the body,
-  // but the shared helper's footer-confirmation step drops it → still create.
+  ];
+  const { classifications } = await classify({ groups, issues });
+  // The sha is in the body, but not in a footer → still create.
   assert.equal(classifications[0].action, 'create');
 });
 
-test('classifyGroupsAgainstGitHub handles a group whose findings span multiple matched issues', async () => {
+test('dedup handles a group whose findings span multiple matched issues', async () => {
   const groups = [fakeGroup([FINDING_A, FINDING_B])];
-  const provider = inMemoryProvider([
+  const issues = [
     { number: 9, state: 'OPEN', body: footerFor(FINDING_A) },
     { number: 10, state: 'CLOSED', body: footerFor(FINDING_B) },
-  ]);
-  const { classifications } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-  });
+  ];
+  const { classifications } = await classify({ groups, issues });
   // Any OPEN match beats CLOSED — action is skip-open.
   assert.equal(classifications[0].action, 'skip-open');
   assert.equal(classifications[0].matchedIssues.length, 2);
 });
 
-test('classifyGroupsAgainstGitHub summary tallies multiple groups', async () => {
+test('dedup summary tallies multiple groups', async () => {
   const groups = [
     fakeGroup([FINDING_A]),
     fakeGroup([FINDING_B]),
     fakeGroup([FINDING_C]),
   ];
-  const provider = inMemoryProvider([
+  const issues = [
     { number: 1, state: 'OPEN', body: footerFor(FINDING_A) },
     { number: 2, state: 'CLOSED', body: footerFor(FINDING_B) },
-  ]);
-  const { summary } = await classifyGroupsAgainstGitHub({ groups, provider });
-  // `dedupDegraded` is always reported alongside the counters:
-  // zero degradations when every lookup completes.
+  ];
+  const { summary } = await classify({ groups, issues });
   assert.deepEqual(summary, {
     create: 1,
     createWithPriorIssues: 0,
     skipOpen: 1,
     skipReoccurring: 1,
-    dedupDegraded: { count: 0, groups: [] },
   });
 });
 
-test('classifyGroupsAgainstGitHub throws on missing provider', async () => {
+test('answerFindings refuses to run with neither a corpus nor a listing', async () => {
   await assert.rejects(
-    classifyGroupsAgainstGitHub({ groups: [], provider: null }),
+    answerFindings({ findings: withFingerprints([FINDING_A]) }),
+    /a listAuditIssues port or an `issues` corpus is required/,
   );
 });
 
-test('classifyGroupsAgainstGitHub throws on non-array groups', async () => {
+test('the two halves refuse a non-array input', async () => {
   await assert.rejects(
-    classifyGroupsAgainstGitHub({
-      groups: null,
-      provider: { findIssuesByFingerprint: async () => [] },
-    }),
+    answerFindings({ findings: null, issues: [] }),
+    /findings must be an array/,
   );
+  assert.throws(() => classifyGroups(null), /groups must be an array/);
 });
 
-// The semantic port widens the fingerprint lookup, never
-// replaces it. Production always injects `searchCandidates`, so before the
-// union the exact `findIssuesByFingerprint` lookup never ran on the live path
-// and already-filed groups re-classified `create`.
-
-test('classifyGroupsAgainstGitHub skips an open match the semantic port does not return (Story #5079)', async () => {
-  const groups = [fakeGroup([FINDING_A])];
-  const provider = inMemoryProvider([
-    { number: 5077, state: 'open', body: `prelude\n${footerFor(FINDING_A)}\n` },
-  ]);
-  const { classifications, summary } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-    // The measured shape: the bag-of-words query retrieves nothing.
-    searchCandidates: async () => [],
+test('a finding with no fingerprint is never matched', async () => {
+  const { findings } = await answerFindings({
+    findings: [FINDING_A],
+    issues: [{ number: 1, state: 'open', body: footerFor(FINDING_A) }],
   });
-  assert.equal(classifications[0].action, 'skip-open');
-  assert.deepEqual(classifications[0].matchedIssues, [
-    { number: 5077, state: 'open' },
-  ]);
-  assert.equal(summary.skipOpen, 1);
-  assert.equal(summary.create, 0);
-  assert.equal(summary.dedupDegraded.count, 0);
+  assert.equal(findings[0].dedup.decision, 'new');
+  assert.equal(classifyGroups([{ findings }]).summary.create, 1);
 });
 
-test('classifyGroupsAgainstGitHub degrades when the fingerprint lookup fails under a healthy semantic pass (Story #5079)', async () => {
-  const groups = [fakeGroup([FINDING_A])];
-  const provider = {
-    async findIssuesByFingerprint() {
-      throw new Error('rate limit still exhausted after cooldown');
-    },
-  };
-  const degraded = [];
-  const { classifications, summary } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider,
-    searchCandidates: async () => [],
-    onDegraded: (entry) => degraded.push(entry),
-  });
-  // A half-gathered pool must never be reported as a confident `create`.
-  assert.equal(classifications[0].action, 'create');
-  assert.equal(summary.dedupDegraded.count, 1);
-  assert.equal(
-    summary.dedupDegraded.groups[0].reason,
-    'rate limit still exhausted after cooldown',
-  );
-  assert.equal(degraded.length, 1);
-});
+const { loadProviderOrNull } = __testing;
+const CONFIG = { github: { owner: 'o', repo: 'r' } };
 
-// The adapter `loadProvider` builds now also carries the live
-// provider's write ports, so `--wire-edges` can reach them. The dedup module
-// still consumes only the two search ports, and the fixture seam is still the
-// whole adapter rather than a provider to widen.
-
-const { loadProvider, loadProviderOrNull } = __testing;
-
-/** A fixture provider with a dedup port and no write ports. */
-const SEARCH_ONLY_FIXTURE = path.resolve(
+const FAILING_LISTING_FIXTURE = path.resolve(
   import.meta.dirname,
-  '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/failing-subset-provider.js',
+  '../../.agents/scripts/lib/audit-to-stories/__tests__/fixtures/failing-listing-provider.js',
 );
-
-async function withFixtureProvider(fixturePath, fn) {
-  const previous = process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
-  process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE = fixturePath;
-  try {
-    return await fn();
-  } finally {
-    if (previous === undefined)
-      delete process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
-    else process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE = previous;
-  }
-}
-
-test('the dedup path consumes only the adapter search ports, widened or not (AC-2, Story #5143)', async () => {
-  const searched = [];
-  const adapter = await loadProvider({
-    resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
-    createProviderImpl: () => ({
-      async searchIssues({ query }) {
-        searched.push(query);
-        return [{ number: 42, state: 'OPEN', body: footerFor(FINDING_A) }];
-      },
-      // The write ports the wire step needs — invisible to the dedup module.
-      updateTicket: async () => {},
-      getTicket: async () => ({}),
-      getDependencyWriteContext: () => ({}),
-    }),
-  });
-  assert.deepEqual(
-    Object.keys(adapter).sort(),
-    [
-      'findIssuesByFingerprint',
-      'getDependencyWriteContext',
-      'getTicket',
-      'listAuditIssues',
-      'searchCandidates',
-      'updateTicket',
-    ],
-    'the adapter carries both halves',
-  );
-
-  // Hand the classifier ONLY the two search ports: the dedup contract must not
-  // have grown a dependency on anything the widening added.
-  const { classifications } = await classifyGroupsAgainstGitHub({
-    groups: [fakeGroup([FINDING_A])],
-    provider: { findIssuesByFingerprint: adapter.findIssuesByFingerprint },
-    searchCandidates: adapter.searchCandidates,
-  });
-  assert.equal(classifications[0].action, 'skip-open');
-  assert.equal(classifications[0].matchedIssues[0].number, 42);
-  assert.ok(
-    searched.includes(shaOf(FINDING_A)),
-    'the fingerprint port still queries the provider by sha',
-  );
-});
 
 test('the fixture-provider path is still returned verbatim (AC-2, Story #5143)', async () => {
   // A bare absolute path is not a valid ESM specifier on Windows, where it
   // parses as protocol `d:` — the production `loadFixtureProvider` converts
   // with `pathToFileURL` for the same reason.
-  const fixture = await import(pathToFileURL(SEARCH_ONLY_FIXTURE).href);
-  const loaded = await withFixtureProvider(SEARCH_ONLY_FIXTURE, () =>
-    loadProvider({
+  const fixture = await import(pathToFileURL(FAILING_LISTING_FIXTURE).href);
+  const previous = process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
+  process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE = FAILING_LISTING_FIXTURE;
+  try {
+    const loaded = await loadProviderOrNull({
       resolveConfigImpl: () => {
         throw new Error('the fixture short-circuits before any config read');
       },
-    }),
-  );
-  assert.equal(loaded, fixture.default, 'the fixture object itself, unwrapped');
-  assert.equal(typeof loaded.updateTicket, 'undefined');
+    });
+    assert.equal(loaded, fixture.default, 'the fixture object, unwrapped');
+  } finally {
+    if (previous === undefined)
+      delete process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE;
+    else process.env.AUDIT_TO_STORIES_PROVIDER_FIXTURE = previous;
+  }
 });
 
-test('loadProviderOrNull keeps the dedup path soft-failing on a typed refusal (Story #5143)', async () => {
-  // The scan degrades to a create-only plan and warns; it never aborts.
-  assert.equal(
-    await loadProviderOrNull({ resolveConfigImpl: () => ({ github: {} }) }),
-    null,
-  );
-});
-
-test('loadProvider refuses a provider with no searchIssues port, by reason (Story #5143)', async () => {
-  // The adapter cannot be built without the dedup read port, and the refusal
-  // must stay typed: `wireEdges` maps `reason` onto the precondition it names,
-  // so an untyped throw here would surface as the generic hint again.
-  await assert.rejects(
-    loadProvider({
-      resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
-      createProviderImpl: () => ({ updateTicket: async () => {} }),
-    }),
-    (err) => {
-      assert.equal(err.name, 'ProviderUnavailableError');
-      assert.equal(err.reason, 'no-search-port');
-      assert.match(err.message, /searchIssues/);
-      return true;
-    },
-  );
-});
-
-test('loadProvider reports a throwing config resolve as no-config (Story #5143)', async () => {
-  // A malformed .agentrc.json fails the resolve rather than returning a config
-  // with no owner/repo. Both spellings of "there is no usable config" have to
-  // reach the operator as the same named precondition.
-  await assert.rejects(
-    loadProvider({
+test('loadProviderOrNull is null whenever no listing can be offered', async () => {
+  const listing = () => ({ listIssuesByLabel: async () => [] });
+  const refusals = {
+    'no owner or repo': { resolveConfigImpl: () => ({ github: {} }) },
+    'a config that does not resolve': {
       resolveConfigImpl: () => {
         throw new Error('unexpected token in .agentrc.json');
       },
-    }),
-    (err) => {
-      assert.equal(err.name, 'ProviderUnavailableError');
-      assert.equal(err.reason, 'no-config');
-      assert.match(err.message, /resolving the project config failed/);
-      return true;
+      createProviderImpl: listing,
     },
-  );
+    'a provider that cannot be constructed': {
+      resolveConfigImpl: () => CONFIG,
+      createProviderImpl: () => {
+        throw new Error('no token');
+      },
+    },
+    'a provider with a search but no label listing': {
+      resolveConfigImpl: () => CONFIG,
+      createProviderImpl: () => ({ searchIssues: async () => [] }),
+    },
+  };
+  for (const [name, seams] of Object.entries(refusals)) {
+    assert.equal(await loadProviderOrNull(seams), null, name);
+  }
+});
+
+test('loadProviderOrNull needs a listing and no search, and offers only the listing', async () => {
+  const adapter = await loadProviderOrNull({
+    resolveConfigImpl: () => CONFIG,
+    createProviderImpl: () => ({ listIssuesByLabel: async () => null }),
+  });
+  assert.deepEqual(Object.keys(adapter), ['listAuditIssues']);
+  assert.deepEqual(await adapter.listAuditIssues(['audit::security']), []);
+});
+
+test('loadProviderOrNull resolves the configured provider factory when none is injected', async () => {
+  const adapter = await loadProviderOrNull({ resolveConfigImpl: () => CONFIG });
+  assert.equal(typeof adapter.listAuditIssues, 'function');
 });
 
 const SOURCE_REPORT = 'temp/audits/audit-security-results.md';
@@ -340,67 +227,76 @@ function labelledFinding(index) {
   };
 }
 
-test('AC-11: one list request per page, and a search only for findings with no exact hit', async () => {
+test('one listing answers any number of findings, and nothing else is asked', async () => {
   const findings = Array.from({ length: 100 }, (_, i) => labelledFinding(i));
-  const groups = findings.map((f) => fakeGroup([f]));
-
-  // 50 open audit Issues, 30 of which already carry a finding's fingerprint.
   const issues = findings.slice(0, 30).map((finding, i) => ({
     number: 1000 + i,
     state: 'open',
     body: footerFor(finding),
   }));
-  for (let i = 30; i < 50; i += 1) {
-    issues.push({ number: 1000 + i, state: 'open', body: 'no footer here' });
-  }
+  issues.push({ number: 2000, state: 'open', body: 'no footer here' });
 
-  const listCalls = [];
-  const searchCalls = [];
-  const fingerprintCalls = [];
-
-  const { classifications, summary } = await classifyGroupsAgainstGitHub({
-    groups,
-    provider: {
-      async findIssuesByFingerprint(sha) {
-        fingerprintCalls.push(sha);
+  const requests = [];
+  const adapter = await loadProviderOrNull({
+    resolveConfigImpl: () => CONFIG,
+    // A real client has both; any use of the search is recorded.
+    createProviderImpl: () => ({
+      async searchIssues(args) {
+        requests.push(['search', args]);
         return [];
       },
-    },
-    searchCandidates: async (finding) => {
-      searchCalls.push(finding);
-      return [];
-    },
-    // One page of 100 covers 50 issues, so the port is called once.
-    listAuditIssues: async (labels) => {
-      listCalls.push(labels);
-      return issues;
-    },
+      async listIssuesByLabel({ labels }) {
+        requests.push(['list', labels]);
+        return issues;
+      },
+    }),
+  });
+  const answered = await answerFindings({
+    findings: withFingerprints(findings),
+    listAuditIssues: adapter.listAuditIssues,
   });
 
-  assert.equal(listCalls.length, 1, 'the corpus is fetched once per run');
-  assert.deepEqual(listCalls[0], ['audit::security']);
-  assert.deepEqual(
-    fingerprintCalls,
-    [],
-    'the exact lookup is answered locally, never over the network',
-  );
-  assert.equal(
-    searchCalls.length,
-    70,
-    'a search is spent only on the findings with no exact fingerprint hit',
-  );
+  assert.deepEqual(requests, [['list', 'audit::security']]);
+  assert.deepEqual(answered.dedupIndex, { source: 'prefetch', size: 31 });
+  const matched = answered.findings.filter((f) => f.dedup.matchedIssue);
+  assert.equal(matched.length, 30);
+  assert.deepEqual(matched[0].dedup.matchedIssue, {
+    number: 1000,
+    state: 'open',
+  });
+});
 
-  assert.equal(summary.skipOpen, 30);
-  assert.equal(summary.create, 70);
-  assert.equal(classifications[0].action, 'skip-open');
-  assert.equal(classifications[0].matchedIssues[0].number, 1000);
+test('the listing covers the labels of the corpus findings, not only the answered ones', async () => {
+  const listed = [];
+  await answerFindings({
+    findings: withFingerprints([labelledFinding(1)]),
+    corpusFindings: [
+      labelledFinding(1),
+      { sourceReport: 'temp/audits/audit-quality-results.md' },
+    ],
+    listAuditIssues: async (labels) => {
+      listed.push(labels);
+      return [];
+    },
+  });
+  assert.deepEqual(listed, [['audit::quality', 'audit::security']]);
+});
+
+test('nothing is listed when there is nothing to answer', async () => {
+  const answered = await answerFindings({
+    findings: [],
+    corpusFindings: [labelledFinding(1)],
+    listAuditIssues: async () => {
+      throw new Error('must not be called');
+    },
+  });
+  assert.deepEqual(answered, { findings: [] });
 });
 
 test('AC-11: a closed local fingerprint match still routes as a regression', async () => {
   const finding = labelledFinding(1);
-  const { classifications } = await classifyGroupsAgainstGitHub({
+  const { classifications } = await classify({
     groups: [fakeGroup([finding])],
-    provider: { findIssuesByFingerprint: async () => [] },
     listAuditIssues: async () => [
       { number: 7, state: 'closed', body: footerFor(finding) },
     ],
@@ -409,42 +305,40 @@ test('AC-11: a closed local fingerprint match still routes as a regression', asy
   assert.equal(classifications[0].matchedIssues[0].number, 7);
 });
 
-test('AC-11: a failed or absent list port falls back to the per-finding search', async () => {
-  const finding = labelledFinding(2);
-  const fingerprintCalls = [];
-  const provider = {
-    async findIssuesByFingerprint(sha) {
-      fingerprintCalls.push(sha);
-      return [{ number: 9, state: 'open', body: footerFor(finding) }];
+test('a failed listing stops the run, naming the failure and both ways on', async () => {
+  const cause = new Error('gh: HTTP 502\n  Bad Gateway');
+  await assert.rejects(
+    answerFindings({
+      findings: withFingerprints([labelledFinding(2)]),
+      listAuditIssues: async () => {
+        throw cause;
+      },
+    }),
+    (err) => {
+      assert.match(err.message, /dedup listing failed: gh: HTTP 502 Bad Gate/);
+      assert.match(err.message, /--issues-file <path>/);
+      assert.match(err.message, /--no-provider/);
+      assert.equal(err.cause, cause);
+      return true;
     },
-  };
+  );
+});
 
-  for (const listAuditIssues of [
-    undefined,
-    async () => {
-      throw new Error('list endpoint exploded');
-    },
-  ]) {
-    fingerprintCalls.length = 0;
-    const { classifications } = await classifyGroupsAgainstGitHub({
-      groups: [fakeGroup([finding])],
-      provider,
-      listAuditIssues,
-    });
-    // Dedup still runs — a degraded pre-fetch costs the saving, not the gate.
-    assert.equal(classifications[0].action, 'skip-open');
-    assert.equal(fingerprintCalls.length, 1);
-  }
+test('a listing that rejects with a bare string is still named', async () => {
+  await assert.rejects(
+    answerFindings({
+      findings: withFingerprints([labelledFinding(2)]),
+      listAuditIssues: () => Promise.reject('socket hang up'),
+    }),
+    /dedup listing failed: socket hang up\./,
+  );
 });
 
 test('AC-11: the adapter lists once per label, dedupes by number, and normalises state', async () => {
   const listed = [];
-  const adapter = await loadProvider({
+  const adapter = await loadProviderOrNull({
     resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
     createProviderImpl: () => ({
-      async searchIssues() {
-        return [];
-      },
       async listIssuesByLabel({ state, labels }) {
         listed.push({ state, labels });
         // The same issue is returned under both labels — a cross-audit Story.
@@ -480,18 +374,6 @@ test('AC-11: the adapter lists once per label, dedupes by number, and normalises
   assert.equal(issues[0].body, 'by audit::security');
 });
 
-test('AC-11: a provider with no list port yields null rather than a silent skip', async () => {
-  const adapter = await loadProvider({
-    resolveConfigImpl: () => ({ github: { owner: 'o', repo: 'r' } }),
-    createProviderImpl: () => ({
-      async searchIssues() {
-        return [];
-      },
-    }),
-  });
-  assert.equal(await adapter.listAuditIssues(['audit::security']), null);
-});
-
 // Same dimension and file as FINDING_A, reworded: shares only its semantic key.
 const REWORDED_A = auditFinding('injection', 'unsanitised query', 'src/a.js');
 
@@ -506,9 +388,8 @@ function locatedAt(number, state, stateReason) {
 }
 
 async function classifyAgainst(issues) {
-  return classifyGroupsAgainstGitHub({
+  return classify({
     groups: [fakeGroup([REWORDED_A])],
-    provider: null,
     issues,
   });
 }
@@ -540,9 +421,8 @@ for (const stateReason of ['not_planned', null]) {
 }
 
 test('close reason: a fingerprint match closed as completed still classifies skip-reoccurring', async () => {
-  const { classifications } = await classifyGroupsAgainstGitHub({
+  const { classifications } = await classify({
     groups: [fakeGroup([FINDING_A])],
-    provider: null,
     issues: [
       {
         number: 4786,
@@ -566,9 +446,8 @@ test('close reason: an open key-only match still classifies skip-open beside a c
 
 test('close reason: a group lists each prior issue once across its findings', async () => {
   const twin = auditFinding('injection', 'string-built query', 'src/a.js');
-  const { classifications } = await classifyGroupsAgainstGitHub({
+  const { classifications } = await classify({
     groups: [fakeGroup([REWORDED_A, twin])],
-    provider: null,
     issues: [locatedAt(5816, 'closed', 'completed')],
   });
   assert.equal(classifications[0].action, 'create');
@@ -576,4 +455,105 @@ test('close reason: a group lists each prior issue once across its findings', as
     classifications[0].priorIssues.map((i) => i.number),
     [5816],
   );
+});
+
+const LENS_REPORT = 'temp/audits/audit-clean-code-results.md';
+
+/** One clean-code finding; the dimension is free text the auditor words anew. */
+function lensFinding(dimension, title, file, sourceReport = LENS_REPORT) {
+  return {
+    ...auditFinding(dimension, title.toLowerCase(), file),
+    title,
+    sourceReport,
+  };
+}
+
+/** An issue exactly as the filer stamps it for `finding`. */
+function filedFor(finding, number, state, stateReason = null) {
+  const stamped = withFingerprints([finding]);
+  return {
+    number,
+    state,
+    stateReason,
+    body: `${renderFingerprintFooter(stamped)}\n${renderSemanticKeyFooter(stamped)}`,
+  };
+}
+
+const FILED = lensFinding('dry', 'Copied parser', 'src/a.js');
+const RELABELLED = lensFinding(
+  "dry (don't repeat yourself)",
+  'Copied parser',
+  'src/a.js',
+);
+
+async function classifyOne(finding, issues) {
+  const { classifications } = await classify({
+    groups: [fakeGroup([finding])],
+    issues,
+  });
+  return classifications[0];
+}
+
+test('lens key: the same finding under another dimension label is already tracked, by name', async () => {
+  assert.notEqual(shaOf(FILED), shaOf(RELABELLED));
+  const verdict = await classifyOne(RELABELLED, [filedFor(FILED, 61, 'open')]);
+  assert.equal(verdict.action, 'skip-open');
+  assert.deepEqual(verdict.matchedIssues, [{ number: 61, state: 'open' }]);
+  assert.deepEqual(verdict.lensMatches, [
+    { finding: 'Copied parser', issue: 61 },
+  ]);
+});
+
+test('lens key: an exact or location match is not reported as a lens match', async () => {
+  const verdict = await classifyOne(FILED, [filedFor(FILED, 61, 'open')]);
+  assert.equal(verdict.action, 'skip-open');
+  assert.deepEqual(verdict.lensMatches, []);
+});
+
+test('lens key: a closed issue under another dimension silences nothing', async () => {
+  for (const reason of ['not_planned', 'completed', 'duplicate', null]) {
+    const verdict = await classifyOne(RELABELLED, [
+      filedFor(FILED, 62, 'closed', reason),
+    ]);
+    assert.equal(verdict.action, 'create', String(reason));
+  }
+});
+
+test('lens key: findings without a file do not share one', async () => {
+  const filed = lensFinding('dry', 'No shared vocabulary', null);
+  const other = lensFinding('naming', 'Vague module names', null);
+  const verdict = await classifyOne(other, [filedFor(filed, 63, 'open')]);
+  assert.equal(verdict.action, 'create');
+});
+
+test('lens key: another lens, or a report that is no canonical lens, does not match', async () => {
+  const security = 'temp/audits/audit-security-results.md';
+  const census = 'temp/audits/audit-guard-census-results.md';
+  for (const report of [security, census]) {
+    const other = lensFinding(
+      'other words',
+      'Copied parser',
+      'src/a.js',
+      report,
+    );
+    const verdict = await classifyOne(other, [filedFor(FILED, 64, 'open')]);
+    assert.equal(verdict.action, 'create', report);
+  }
+  // Nor do two findings of the same bespoke report share a key.
+  const verdict = await classifyOne(
+    lensFinding('two', 'Second', 'src/a.js', census),
+    [filedFor(lensFinding('one', 'First', 'src/a.js', census), 65, 'open')],
+  );
+  assert.equal(verdict.action, 'create');
+});
+
+test('lens key: an issue filed before the key existed still matches as it did', async () => {
+  const old = {
+    number: 66,
+    state: 'open',
+    body: '<!-- audit-semantic-keys: dry␟src/a.js -->',
+  };
+  const reworded = lensFinding('dry', 'Reworded parser copy', 'src/a.js');
+  assert.equal((await classifyOne(reworded, [old])).action, 'skip-open');
+  assert.equal((await classifyOne(RELABELLED, [old])).action, 'create');
 });
