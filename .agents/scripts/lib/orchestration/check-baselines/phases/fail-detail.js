@@ -40,7 +40,13 @@ function formatRemedyLine(g) {
 const fmt = (n) => String(Number(n.toFixed(2)));
 
 /** `<field> <base> → <head>` per numeric field that moved; `(new)` without a base. */
-function formatRegressionLine({ key, head, base, renamedFrom, newFile }) {
+export function formatRegressionLine({
+  key,
+  head,
+  base,
+  renamedFrom,
+  newFile,
+}) {
   const numeric = Object.entries(head ?? {}).filter(
     ([, v]) => typeof v === 'number',
   );

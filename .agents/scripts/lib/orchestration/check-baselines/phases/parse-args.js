@@ -29,11 +29,17 @@ export function resolveBaselinePath(kind, gateBlock) {
 
 export const HELP_TEXT = `Usage: check-baselines.js [--config <path>] [--gate <kind>[,<kind>]] [--format json|text] [--no-friction] [--story <id>] [--epic <id>]
 
-Unified baseline dispatcher. Per-kind pipeline (schema → floor → tolerance →
-compare) over every configured gate, with centralised friction emission and
+Unified baseline dispatcher. Per-kind pipeline (schema → floor → compare →
+tolerance) over every configured gate, with centralised friction emission and
 aggregated exit codes.
 
 Env vars:
+  BASELINE_REF=<ref>     The base to compare with, used as given. Default: the
+                         merge base of HEAD and origin/<project.baseBranch>,
+                         or of the local branch when there is no such remote
+                         ref. A base that does not resolve exits 3.
+  BASELINE_SCOPE=full    Check floors only; compare with no base.
+
   <KIND>_REFRESH=1       One-shot acknowledge for a deliberate baseline
                          refresh of that kind: demotes its head-vs-base
                          regressions to "unchanged" for this run only. Floors
@@ -67,8 +73,8 @@ Exit codes:
   0  every enabled gate passes
   1  any floor breach
   2  any schema validation error
-  3  config resolution error
-  4  any head-vs-base regression
+  3  config resolution error, or a base ref the checkout does not have
+  4  any head-vs-base regression beyond the gate's tolerance
 `;
 
 export function helpReport() {

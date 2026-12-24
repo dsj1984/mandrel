@@ -3,6 +3,7 @@
  * codes, friction emission, final report.
  */
 
+import { resolveRunScope } from '../../../baselines/base-ref.js';
 import {
   aggregate as aggregateExitCodes,
   EXIT_FLOOR,
@@ -11,7 +12,6 @@ import {
   EXIT_SCHEMA,
 } from '../../../baselines/exit-codes.js';
 import { getQuality, resolveConfig } from '../../../config-resolver.js';
-import { resolveDispatchScope } from './compare.js';
 import { evaluateKind } from './evaluate.js';
 import { emitGateFriction } from './friction.js';
 import { HELP_TEXT, helpReport, KNOWN_KINDS, parseArgs } from './parse-args.js';
@@ -48,24 +48,27 @@ function pickWantedKinds(quality, gateFilter) {
   return allKinds.filter((k) => gateFilter.includes(k));
 }
 
-function dispatchPerKind({ wanted, quality, env, cwd, configPath }) {
+function dispatchPerKind({
+  wanted,
+  quality,
+  env,
+  cwd,
+  configPath,
+  baseBranch,
+}) {
+  if (wanted.length === 0) return [];
+  const scope = resolveRunScope({ env, baseBranch, cwd });
   return Promise.all(
     wanted.map((kind) => {
       const gateBlock = quality.gates[kind];
-      const scope = resolveDispatchScope({ kind, env });
       return evaluateKind({ kind, gateBlock, scope, cwd, configPath, env });
     }),
   );
 }
 
-/**
- * Map a per-kind gate result to its exit code. Regression contributes to
- * EXIT_REGRESSION only when the gate has an explicit tolerance policy.
- */
-function exitCodeForGate(result) {
-  if ((result.regressionCount ?? 0) > 0 && result.tolerance) {
-    return EXIT_REGRESSION;
-  }
+/** A gate that prints FAIL is a gate this maps to a non-zero code. */
+export function exitCodeForGate(result) {
+  if ((result.regressionCount ?? 0) > 0) return EXIT_REGRESSION;
   if (result.breachCount > 0) return EXIT_FLOOR;
   return EXIT_PASS;
 }
@@ -144,6 +147,7 @@ export async function runCheckBaselines({
     env,
     cwd,
     configPath: args.configPath ?? undefined,
+    baseBranch: config.project?.baseBranch,
   });
   const report = emptyReport(cwd);
   const { exitCode, frictionEvents } = await consumePerKindResults(

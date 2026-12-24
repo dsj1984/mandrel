@@ -38,6 +38,7 @@
 import { getKindModule } from '../../../.agents/scripts/lib/baselines/kernel.js';
 import { load as loadBaseline } from '../../../.agents/scripts/lib/baselines/reader.js';
 import { resolveDefaultScorer } from '../../../.agents/scripts/lib/baselines/refresh-service.js';
+import { toleranceMargin } from '../../../.agents/scripts/lib/baselines/tolerance.js';
 import { getQuality } from '../../../.agents/scripts/lib/config/quality.js';
 import { resolveConfig } from '../../../.agents/scripts/lib/config-resolver.js';
 
@@ -108,25 +109,22 @@ function isClean(spec, { drifted, added, removed }) {
 }
 
 /**
- * Resolve the absolute drift tolerance for a kind: an explicit override
- * wins, then the gate's configured `tolerance.value`, then the per-kind
- * default.
+ * Resolve the drift tolerance for a kind: an explicit override (points)
+ * wins, then the gate's configured `tolerance`, then the per-kind default.
  *
  * @param {string} kind
  * @param {object|undefined} gate resolved `delivery.quality.gates.<kind>`
  * @param {number|null|undefined} override
- * @returns {number}
+ * @returns {{ kind: 'absolute'|'percent', value: number }}
  */
 function resolveTolerance(kind, gate, override) {
   if (typeof override === 'number' && Number.isFinite(override)) {
-    return Math.abs(override);
+    return { kind: 'absolute', value: Math.abs(override) };
   }
   const configured = gate?.tolerance;
-  if (configured?.kind === 'absolute') {
-    const value = Number(configured.value);
-    if (Number.isFinite(value)) return Math.abs(value);
-  }
-  return KIND_SPECS[kind].defaultTolerance;
+  return Number.isFinite(configured?.value)
+    ? configured
+    : { kind: 'absolute', value: KIND_SPECS[kind].defaultTolerance };
 }
 
 /**
@@ -156,7 +154,7 @@ function projectScoredRows(kind, rows) {
  * Diff two row sets by the kind's identity, classifying each key as
  * drifted / added / removed. Pure.
  *
- * @param {{ kind: string, baselineRows: Array<object>, currentRows: Array<object>, tolerance: number }} opts
+ * @param {{ kind: string, baselineRows: Array<object>, currentRows: Array<object>, tolerance: { kind: string, value: number } }} opts
  * @returns {{ drifted: Array<object>, added: Array<object>, removed: Array<object> }}
  */
 function diffRows({ kind, baselineRows, currentRows, tolerance }) {
@@ -179,7 +177,7 @@ function diffRows({ kind, baselineRows, currentRows, tolerance }) {
     const before = Number(base[spec.metric] ?? 0);
     const after = Number(row[spec.metric] ?? 0);
     const delta = after - before;
-    if (Math.abs(delta) <= tolerance) continue;
+    if (Math.abs(delta) <= toleranceMargin(tolerance, before)) continue;
     drifted.push({
       key,
       label: spec.label(row),
@@ -262,7 +260,8 @@ async function detectKindDrift({
   return {
     ...base,
     ok: isClean(spec, { drifted, added, removed }),
-    tolerance: resolvedTolerance,
+    tolerance: resolvedTolerance.value,
+    toleranceKind: resolvedTolerance.kind,
     scanned: currentRows.length,
     baselineRows: baselineRows.length,
     drifted,
@@ -347,6 +346,10 @@ function formatPresenceRows(result) {
   ];
 }
 
+function toleranceLabel({ tolerance, toleranceKind }) {
+  return `±${tolerance}${toleranceKind === 'percent' ? '%' : ''}`;
+}
+
 /**
  * Render one kind's result as an operator-facing block: a per-row
  * before/after table plus the refresh remedy. Returns a string always —
@@ -357,10 +360,10 @@ function formatKindDrift(result) {
     return `[drift] ⏭ ${result.kind}: skipped (${result.skipped})`;
   }
   if (result.ok) {
-    return `[drift] ✓ ${result.kind}: ${result.scanned} row(s) re-scored full-scope, no drift beyond ±${result.tolerance}`;
+    return `[drift] ✓ ${result.kind}: ${result.scanned} row(s) re-scored full-scope, no drift beyond ${toleranceLabel(result)}`;
   }
   return [
-    `[drift] ✖ ${result.kind}: ${result.drifted.length} row(s) drifted beyond ±${result.tolerance}${presenceSuffix(result)} (${result.scanned} re-scored, ${result.baselineRows} in baseline)`,
+    `[drift] ✖ ${result.kind}: ${result.drifted.length} row(s) drifted beyond ${toleranceLabel(result)}${presenceSuffix(result)} (${result.scanned} re-scored, ${result.baselineRows} in baseline)`,
     ...formatDriftTable(result.drifted),
     ...formatAddedRemoved(result),
     `  Remedy: run \`${result.refreshCommand}\` and commit the refreshed baseline with a \`baseline-refresh:\` tagged subject (non-empty body).`,

@@ -3,9 +3,9 @@
  *
  * Source of truth for the coverage **scope** (include/exclude) and the
  * c8 reporters. The numeric coverage gate is no longer expressed here —
- * it lives per-file in [`baselines/coverage.json`](./baselines/coverage.json),
- * checked by `.agents/scripts/check-baselines.js` (coverage kind) and
- * updated via `npm run coverage:update`. See
+ * it lives in `.agentrc.json` and in the per-file rows of
+ * [`baselines/coverage.json`](./baselines/coverage.json), judged against the
+ * measured file by `scripts/run-coverage.js`. See
  * [`docs/quality-gates.md`](./docs/quality-gates.md) for the full ratchet
  * workflow.
  *

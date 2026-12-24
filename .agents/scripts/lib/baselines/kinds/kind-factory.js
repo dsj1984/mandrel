@@ -45,7 +45,7 @@ import { mergeRowsByScope } from '../scope.js';
  *   sortRows: (rows: object[]) => object[],
  *   rollup: (rows: object[], components?: object[]) => Record<string, object>,
  *   compare: (head: object, base: object, opts?: CompareOptions) => object,
- *   worsening: (head: object | null, base: object | null) => number[],
+ *   worsening: (head: object | null, base: object | null) => { delta: number, base: number }[],
  *   applyEpsilon: (prior: object[], regenerated: object[], epsilon: number) => object[],
  *   mergeRows: (prior: object[], regenerated: object[], scope: object) => object[],
  * }}
@@ -103,12 +103,17 @@ export function makeBaselineKind({
   }
 
   /**
-   * Positive magnitude of every axis that moved the worse way; `[]` when
-   * either side is absent.
+   * Every axis that moved the worse way: how far, and the base value a
+   * percent tolerance is a share of. `[]` when either side is absent.
    */
   function worsening(head, base) {
     if (!head || !base) return [];
-    return axes.map((axis) => -gain(head, base, axis)).filter((m) => m > 0);
+    return axes
+      .map((axis) => ({
+        delta: -gain(head, base, axis),
+        base: base[axis] ?? 0,
+      }))
+      .filter((move) => move.delta > 0);
   }
 
   function classify(out, key, head, base, extra) {

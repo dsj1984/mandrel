@@ -69,9 +69,14 @@ and upload their raw V8 dumps, unscored, as one zstd archive. The `validate`
 job keeps the `Validate and Test` name, runs with `if: always()`, fails unless
 the shard result is `success` and exactly three archives arrived, unpacks them
 into `coverage/tmp` with shard-prefixed filenames, and runs
-`npm run test:coverage -- --report-only` — `c8 report` and the coverage gate
-over the merged dumps, which are the same per-process set an unsharded run
-writes. On Windows runners the shared setup action
+`npm run test:coverage -- --report-only` — `c8 report` over the merged dumps,
+which are the same per-process set an unsharded run writes, then the verdict on
+the coverage that report just measured: the floors, the new-file minimum, and
+each touched file against its row on the base
+([rules](quality-gates.md#coverage-baseline-gate)). It never judges the
+committed rows; the `baselines` job does. Both jobs check out with
+`fetch-depth: 0`, because the base is the merge base with `origin/main` and a
+base that does not resolve exits 3. On Windows runners the shared setup action
 (`.github/actions/setup`) also caches the installed `node_modules` tree,
 keyed on runner OS, architecture, `.nvmrc` and `package-lock.json`, and skips
 `npm ci` on a hit; every other runner keeps the setup-node npm cache.
@@ -94,7 +99,9 @@ Archived: the deleted `Maintainability Check` step's history (Story #5004) lives
 `check-baselines.js` is a reader: it never re-scores a file, and
 `BASELINE_SCOPE=full` **disables its head-vs-base ratchet arm** rather than
 widening a re-score — under full scope it checks floors only over the
-committed rollup.
+committed rollup. Without it, each row is compared with the same row on
+[the base ref](quality-gates.md#the-base-ref-and-the-tolerance), and a row that
+worsened by the gate's `tolerance` or more fails the required `baselines` job.
 
 Full-scope **re-scoring** has only ever existed in two places: the write path
 (`*:update -- --full-scope`) and

@@ -753,9 +753,11 @@ contract, kernel-version friction, and the consumer **floor override** path
 `.agentrc.json`) — is owned by
 [`quality-gates.md` § Baseline reference](https://github.com/dsj1984/mandrel/blob/main/docs/quality-gates.md#baseline-reference).
 The unified runtime gate
-[`check-baselines.js`](scripts/check-baselines.js) currently runs floor +
-tolerance + schema + kernel-mismatch checks only; full regression absorption
-and per-kind CLI deletion are tracked in **Epic #1943**.
+[`check-baselines.js`](scripts/check-baselines.js) checks each baseline's
+schema and floors, and compares its rows with the base ref under the gate's
+`tolerance`. The base is the merge base with `origin/<baseBranch>`, so CI must
+check out with `fetch-depth: 0` (or set `BASELINE_REF`); a base that does not
+resolve exits 3.
 
 ---
 

@@ -10,8 +10,11 @@
 // (tagged `test:integration` so it doesn't tax the quick-feedback loop).
 
 import assert from 'node:assert/strict';
+import { mkdirSync, rmSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
+import { resolveRunScope } from '../../.agents/scripts/lib/baselines/base-ref.js';
 import {
   __resetForTests,
   __setSpawnRunner,
@@ -19,6 +22,7 @@ import {
   readRangeCommitsTouchingFile,
   readRenamesFromGit,
 } from '../../.agents/scripts/lib/baselines/git-base.js';
+import { makeTempDir } from '../../.agents/scripts/lib/test-temp.js';
 
 /** The explicit stdout ceiling both git reads must pass. */
 const EXPECTED_MAX_BUFFER = 64 * 1024 * 1024;
@@ -113,18 +117,27 @@ describe('readBaseFromGit', () => {
     assert.equal(calls, 1);
   });
 
-  it('throws on non-128 git failures (bad ref, missing binary, etc.)', () => {
+  it('throws on a git failure other than 128', () => {
     __setSpawnRunner({
-      spawn: () => ({
-        status: 1,
-        stdout: '',
-        stderr: 'fatal: bad revision',
-      }),
+      spawn: () => ({ status: 1, stdout: '', stderr: 'fatal: disk error' }),
     });
     assert.throws(
-      () => readBaseFromGit('not-a-ref', 'baselines/lint.json'),
-      /git show .* failed \(status=1\): fatal: bad revision/,
+      () => readBaseFromGit('main', 'baselines/lint.json'),
+      /git show .* failed \(status=1\): fatal: disk error/,
     );
+  });
+
+  // Git exits 128 for a bad ref too, so this read cannot tell the two apart:
+  // `resolveRunScope` is what refuses a bad ref before any baseline is read.
+  it('returns null for a ref git does not know, like for a missing path', () => {
+    __setSpawnRunner({
+      spawn: () => ({
+        status: 128,
+        stdout: '',
+        stderr: "fatal: invalid object name 'not-a-ref'.",
+      }),
+    });
+    assert.equal(readBaseFromGit('not-a-ref', 'baselines/lint.json'), null);
   });
 
   it('rejects empty ref or empty file argument', () => {
@@ -348,5 +361,78 @@ describe('readRenamesFromGit (Story #6068)', () => {
     });
     assert.equal(readRenamesFromGit('main').size, 0);
     assert.equal(readRenamesFromGit('').size, 0);
+  });
+});
+
+describe('resolveRunScope — the base ref', () => {
+  const resolveBaseRef = ({ envRef, ...rest }) =>
+    resolveRunScope({ env: { BASELINE_REF: envRef }, ...rest }).ref;
+  const dirs = [];
+  const tempDir = (...inside) => {
+    const dir = makeTempDir('resolve-base-');
+    dirs.push(dir);
+    for (const sub of inside) mkdirSync(path.join(dir, sub));
+    return dir;
+  };
+
+  afterEach(() => {
+    __resetForTests();
+    for (const dir of dirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  /** A git that knows `refs`, and `mergeBase` as HEAD's base with any of them. */
+  function fakeGit({ refs = [], mergeBase = null }) {
+    const calls = [];
+    __setSpawnRunner({
+      spawn: (_cmd, args) => {
+        calls.push(args.join(' '));
+        const known =
+          args[0] === 'rev-parse' &&
+          refs.some((ref) => args.at(-1) === `${ref}^{commit}`);
+        if (known) return { status: 0, stdout: 'abc\n', stderr: '' };
+        return args[0] === 'merge-base' && mergeBase
+          ? { status: 0, stdout: `${mergeBase}\n`, stderr: '' }
+          : { status: 128, stdout: '', stderr: 'fatal' };
+      },
+    });
+    return calls;
+  }
+
+  it('is the merge base with origin/<baseBranch>, even beside a local branch', () => {
+    const calls = fakeGit({
+      refs: ['origin/trunk', 'trunk'],
+      mergeBase: 'f00d',
+    });
+    assert.equal(resolveBaseRef({ baseBranch: 'trunk' }), 'f00d');
+    assert.equal(calls.at(-1), 'merge-base HEAD origin/trunk');
+  });
+
+  it('uses a named ref as given, with no merge base', () => {
+    const calls = fakeGit({ refs: ['release/1'], mergeBase: 'f00d' });
+    assert.equal(resolveBaseRef({ envRef: 'release/1' }), 'release/1');
+    assert.equal(calls.length, 1);
+  });
+
+  it('keeps the bare name in a folder with no repository', () => {
+    fakeGit({});
+    const cwd = tempDir();
+    assert.equal(resolveBaseRef({ cwd, baseBranch: 'main' }), 'main');
+    assert.equal(resolveBaseRef({ cwd, envRef: 'origin/x' }), 'origin/x');
+  });
+
+  // Git answers 128 for a checkout owned by another user, the way it does for
+  // no repository at all. That checkout has a base to compare with.
+  it('fails closed on a repository git refuses to read', () => {
+    fakeGit({});
+    const cwd = path.join(tempDir('.git', 'app'), 'app');
+    assert.throws(
+      () => resolveBaseRef({ cwd, baseBranch: 'main' }),
+      (err) =>
+        err.exitCode === 3 &&
+        err.baseRef === 'origin/main' &&
+        /origin\/main does not resolve/.test(err.message),
+    );
   });
 });

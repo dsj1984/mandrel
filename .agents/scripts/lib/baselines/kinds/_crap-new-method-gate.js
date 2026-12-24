@@ -44,6 +44,18 @@ export function newMethodGateScore(
   return relieved ? complexityScore(row) : row.crap;
 }
 
+/**
+ * An absolute tolerance is slack over the ceiling. A percent one softens
+ * nothing: a new method has no base value to take a share of.
+ *
+ * @param {number} gateScore
+ * @param {{ newMethodCeiling: number, tolerance: { kind: string, value: number } }} gate
+ */
+export function passesNewMethodCeiling(gateScore, gate) {
+  const { kind, value } = gate.tolerance;
+  return gateScore <= gate.newMethodCeiling + (kind === 'percent' ? 0 : value);
+}
+
 function complexityScore(row) {
   return Number.isFinite(row.cyclomatic) ? row.cyclomatic : row.crap;
 }

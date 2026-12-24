@@ -1327,7 +1327,7 @@ jobs:
    tests; an unreachable endpoint still fails it.
 3. **baselines** — `node .agents/scripts/check-baselines.js --format text`,
    surfaced as its own required status check (Epic #1943 / Story #1981);
-   the unified floor + tolerance + schema gate that replaced the retired
+   the unified floor + base compare + schema gate that replaced the retired
    per-kind `check-maintainability` / `check-crap` / `check-mutation`
    scripts. Its Architecture Cycle Check step also runs the CI-side
    ratchets that [`docs/ci-contract.md`](ci-contract.md) enumerates.

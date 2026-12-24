@@ -38,7 +38,7 @@ function formatGateLine(g) {
   return `  - ${g.kind}: ${status}${drift}${baseRef}${baseRead}${ack}`;
 }
 
-function formatViolationLine(component, v) {
+export function formatViolationLine(component, v) {
   const op = v.direction === 'gte' ? '<' : '>';
   return `    · ${component}.${v.axis}: ${v.value} ${op} floor ${v.floor}`;
 }

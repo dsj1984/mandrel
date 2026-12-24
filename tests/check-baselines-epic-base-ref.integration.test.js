@@ -8,7 +8,7 @@
 // This is the real-git acceptance leg (`*.integration.test.js`). It commits
 // a maintainability baseline at two refs — `main` (the stale framework
 // default) and `epic/9999` (the integration branch that already absorbed
-// the drift) — then drives the live compare phase (`resolveDispatchScope` →
+// the drift) — then drives the live compare phase (`resolveRunScope` →
 // `evaluateCompare` → `runCompareStage`, the same chain `check-baselines`
 // runs) against each ref via the real `readBaseFromGit`.
 //
@@ -26,10 +26,10 @@ import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
+import { resolveRunScope } from '../.agents/scripts/lib/baselines/base-ref.js';
 import { __resetForTests } from '../.agents/scripts/lib/baselines/git-base.js';
 import {
   evaluateCompare,
-  resolveDispatchScope,
   runCompareStage,
 } from '../.agents/scripts/lib/orchestration/check-baselines/phases/compare.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
@@ -143,10 +143,7 @@ const HEAD_BASELINE = {
 };
 
 async function compareAgainstRef(dir, ref) {
-  const scope = resolveDispatchScope({
-    kind: KIND,
-    env: { BASELINE_REF: ref },
-  });
+  const scope = resolveRunScope({ env: { BASELINE_REF: ref }, cwd: dir });
   assert.equal(scope.ref, ref, 'scope ref should reflect BASELINE_REF');
   const cmp = await evaluateCompare({
     kind: KIND,

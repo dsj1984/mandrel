@@ -149,6 +149,28 @@ export async function evaluateKind({
       schemaError: { tag: 'semantics', message: semanticsError },
     };
   }
+  return judgeRows({ kind, gateBlock, baseline, scope, cwd, env });
+}
+
+/**
+ * Floors over every row of `baseline`, then its rows against the base:
+ * compare → tolerance → acknowledgment. `selectCompared` narrows which rows
+ * meet the base; floors always see them all.
+ *
+ * @param {{ kind: string, gateBlock: object,
+ *   baseline: { rows: object[], kernelVersion?: string },
+ *   scope: { mode: string, ref: string | null }, cwd?: string, env?: object,
+ *   selectCompared?: (rows: object[]) => object[] }} args
+ */
+export async function judgeRows({
+  kind,
+  gateBlock,
+  baseline,
+  scope,
+  cwd,
+  env = process.env,
+  selectCompared = (rows) => rows,
+}) {
   const floorRollup = floorRollupOf({
     kind,
     baseline,
@@ -159,7 +181,10 @@ export async function evaluateKind({
   const findings = applyFloors(kind, floorRollup, gateBlock.floors ?? {});
   const breaches = flattenBreaches(findings);
   const cmp = await evaluateCompare({ kind, gateBlock, scope, cwd });
-  const rawCompare = runCompareStage(baseline, cmp);
+  const compared = cmp.baseRead
+    ? { ...baseline, rows: selectCompared(baseline.rows) }
+    : baseline;
+  const rawCompare = runCompareStage(compared, cmp);
   const toleratedCompare = applyTolerance(
     rawCompare,
     gateBlock.tolerance ?? null,

@@ -24,6 +24,7 @@ import {
 } from '../.agents/scripts/lib/baselines/git-base.js';
 import { currentKernelVersion } from '../.agents/scripts/lib/baselines/kernel.js';
 import { makeTempDir } from '../.agents/scripts/lib/test-temp.js';
+import { answerBaseLookup } from './fixtures/base-lookup-stub.js';
 
 const MI_BASELINE_REL = 'baselines/maintainability.json';
 
@@ -82,6 +83,8 @@ function setupTmpRepo() {
 function installEnobufsStub() {
   __setSpawnRunner({
     spawn: (_cmd, args) => {
+      const lookup = answerBaseLookup(args);
+      if (lookup) return lookup;
       if (args?.[0] === 'show') {
         return {
           status: null,
@@ -102,6 +105,8 @@ function installHealthyStub(baseRows) {
   const baseJson = JSON.stringify(miEnvelope(baseRows));
   __setSpawnRunner({
     spawn: (_cmd, args) => {
+      const lookup = answerBaseLookup(args);
+      if (lookup) return lookup;
       if (args?.[0] === 'show') {
         const spec = args?.[1] ?? '';
         if (spec.endsWith(`:${MI_BASELINE_REL}`)) {
@@ -157,11 +162,11 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
     mkdirSync(binDir, { recursive: true });
     const shim = path.join(binDir, 'git');
     // `show` fails hard (status 1 — not 128, so not "path absent"); every
-    // other subcommand succeeds emptily so nothing else is disturbed.
+    // other subcommand answers a ref, so the base lookup resolves.
     writeFileSync(
       shim,
       '#!/bin/sh\nif [ "$1" = "show" ]; then\n' +
-        '  echo "fatal: simulated hard read failure" >&2\n  exit 1\nfi\nexit 0\n',
+        '  echo "fatal: simulated hard read failure" >&2\n  exit 1\nfi\necho main\n',
       { mode: 0o755 },
     );
 
@@ -207,6 +212,8 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
   it('still exits 0 when the base baseline is merely absent at the ref', async () => {
     __setSpawnRunner({
       spawn: (_cmd, args) => {
+        const lookup = answerBaseLookup(args);
+        if (lookup) return lookup;
         if (args?.[0] === 'show') {
           return { status: 128, stdout: '', stderr: 'fatal: path missing' };
         }
@@ -231,6 +238,8 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
   it('exits non-zero naming the base file when the base baseline will not parse', async () => {
     __setSpawnRunner({
       spawn: (_cmd, args) => {
+        const lookup = answerBaseLookup(args);
+        if (lookup) return lookup;
         if (args?.[0] === 'show') {
           const spec = args?.[1] ?? '';
           if (spec.endsWith(`:${MI_BASELINE_REL}`)) {
@@ -262,6 +271,25 @@ describe('check-baselines — base-read failure fails closed (#4914)', () => {
     assert.match(thrown.message, new RegExp(MI_BASELINE_REL));
     assert.equal(thrown.baselinePath, MI_BASELINE_REL);
     assert.equal(thrown.baseRef, 'main');
+  });
+
+  // A blobless clone that cannot fetch the blob exits 128 like an absent path.
+  it('exits 3 when git lists the base baseline but cannot read it', async () => {
+    __setSpawnRunner({
+      spawn: (_cmd, args) => {
+        const lookup = answerBaseLookup(args);
+        if (lookup) return lookup;
+        return args?.[0] === 'ls-tree'
+          ? { status: 0, stdout: `${MI_BASELINE_REL}\n`, stderr: '' }
+          : { status: 128, stdout: '', stderr: 'fatal: could not fetch' };
+      },
+    });
+    await assert.rejects(
+      runCheckBaselines({ argv: ['--no-friction'], cwd: root }),
+      (err) =>
+        err.exitCode === EXIT_CONFIG &&
+        /could not read the base baseline/.test(err.message),
+    );
   });
 
   it('reports baseRead: true on a gate whose base baseline was read', async () => {

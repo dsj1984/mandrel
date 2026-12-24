@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { resolveCrapPreviewIncremental } from '../../.agents/scripts/lib/baselines/crap-preview-incremental.js';
+import { GATES_SCHEMA } from '../../.agents/scripts/lib/config/gates/index.js';
 import { gateBase } from '../../.agents/scripts/lib/config/gates/shared.js';
 import {
   MAINTAINABILITY_GATE_DEFAULTS,
@@ -253,5 +254,63 @@ describe('gate components key (Story #5672)', () => {
     assert.deepEqual(resolved.gates.coverage.components, components);
     assert.deepEqual(resolved.gates.crap.components, components);
     assert.deepEqual(resolved.gates.maintainability.components, components);
+  });
+});
+
+describe('the default tolerance', () => {
+  const kinds = Object.keys(GATES_SCHEMA.properties);
+
+  it('fills every declared gate with the default its schema publishes', () => {
+    const { gates } = resolveQuality({
+      gates: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+    });
+    for (const kind of kinds) {
+      const published = GATES_SCHEMA.properties[kind].properties.tolerance;
+      assert.ok(published.default, `${kind} publishes a default`);
+      assert.deepEqual(gates[kind].tolerance, published.default, kind);
+    }
+  });
+
+  it('keeps a declared tolerance and never synthesises a gate', () => {
+    const tolerance = { kind: 'percent', value: 3 };
+    const { gates } = resolveQuality({ gates: { mutation: { tolerance } } });
+    assert.deepEqual(gates.mutation.tolerance, tolerance);
+    assert.deepEqual(Object.keys(gates), ['mutation']);
+  });
+
+  it('keeps the flat tolerance a bare number and carries its kind beside it', () => {
+    const tolerance = { kind: 'percent', value: 3 };
+    const quality = resolveQuality({
+      gates: {
+        coverage: { tolerance },
+        crap: { tolerance },
+        maintainability: { tolerance },
+      },
+    });
+    assert.equal(quality.coverage.tolerance, 3);
+    assert.equal(quality.crap.tolerance, 3);
+    assert.equal(quality.crap.toleranceKind, 'percent');
+    assert.equal(quality.maintainability.toleranceKind, 'percent');
+    assert.equal(resolveQuality({}).crap.toleranceKind, 'absolute');
+  });
+});
+
+describe('the known coverage keys', () => {
+  it('reports no key the coverage schema accepts, and still reports a typo', (t) => {
+    const warn = t.mock.method(Logger, 'warn', () => {});
+    const unknown = () =>
+      warn.mock.calls
+        .map((c) => String(c.arguments[0]))
+        .filter((line) => line.includes('Unknown key'));
+    const accepted = Object.keys(GATES_SCHEMA.properties.coverage.properties);
+    assert.ok(accepted.includes('newFileMinimum'));
+    resolveQuality({
+      gates: {
+        coverage: Object.fromEntries(accepted.map((key) => [key, undefined])),
+      },
+    });
+    assert.deepEqual(unknown(), []);
+    resolveQuality({ gates: { coverage: { newFileMinimun: {} } } });
+    assert.match(unknown().join(), /quality\.gates\.coverage\.newFileMinimun/);
   });
 });

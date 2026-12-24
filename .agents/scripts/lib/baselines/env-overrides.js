@@ -33,9 +33,11 @@ const finiteOr = (value, fallback) =>
   Number.isFinite(value) ? value : fallback;
 
 /**
- * @param {{ newMethodCeiling?: unknown, tolerance?: unknown, refreshTag?: unknown }} crapConfig
+ * `CRAP_TOLERANCE` is always points, whatever kind the config declares.
+ *
+ * @param {{ newMethodCeiling?: unknown, tolerance?: unknown, toleranceKind?: string, refreshTag?: unknown }} crapConfig
  * @param {NodeJS.ProcessEnv} env
- * @returns {{ newMethodCeiling: number, tolerance: number, refreshTag: string, overrides: string[] }}
+ * @returns {{ newMethodCeiling: number, tolerance: number, toleranceKind: string, refreshTag: string, overrides: string[] }}
  */
 export function resolveCrapEnvOverrides(crapConfig, env) {
   const overrides = [];
@@ -55,6 +57,10 @@ export function resolveCrapEnvOverrides(crapConfig, env) {
     current: finiteOr(crapConfig?.tolerance, 0.05),
     overrides,
   });
+  const toleranceFromEnv = overrides.some((o) => o.startsWith('tolerance='));
+  const toleranceKind = toleranceFromEnv
+    ? 'absolute'
+    : (crapConfig?.toleranceKind ?? 'absolute');
   const rawRefreshTag = env?.CRAP_REFRESH_TAG;
   let refreshTag =
     typeof crapConfig?.refreshTag === 'string' && crapConfig.refreshTag.length
@@ -65,7 +71,13 @@ export function resolveCrapEnvOverrides(crapConfig, env) {
     overrides.push(`refreshTag=${rawRefreshTag} (CRAP_REFRESH_TAG)`);
   }
 
-  return { newMethodCeiling, tolerance, refreshTag, overrides };
+  return {
+    newMethodCeiling,
+    tolerance,
+    toleranceKind,
+    refreshTag,
+    overrides,
+  };
 }
 
 function kindRefreshEnvVar(kind) {

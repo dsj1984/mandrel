@@ -4,10 +4,10 @@ import { describe, it } from 'node:test';
 import { getKindModule } from '../../.agents/scripts/lib/baselines/kernel.js';
 import { applyTolerance } from '../../.agents/scripts/lib/orchestration/check-baselines/phases/compare.js';
 
-// The absolute tolerance must measure only the axes a kind reports as
+// A tolerance must measure only the axes a kind reports as
 // worsened: an improved axis never keeps a sub-tolerance drop.
 
-function tolerate(kind, base, head, value) {
+function tolerate(kind, base, head, value, toleranceKind = 'absolute') {
   const mod = getKindModule(kind);
   const raw = mod.compare({ rows: [head] }, { rows: [base] }, {});
   return applyTolerance(
@@ -17,7 +17,7 @@ function tolerate(kind, base, head, value) {
       unchanged: raw.unchanged ?? [],
       additions: raw.additions ?? [],
     },
-    { kind: 'absolute', value },
+    { kind: toleranceKind, value },
     mod,
   );
 }
@@ -110,7 +110,54 @@ describe('applyTolerance: lower-is-better kinds', () => {
   });
 });
 
+describe('applyTolerance: percent of the base value', () => {
+  const bundle = (rawKb, gzippedKb = 30) => ({
+    bundle: 'main',
+    rawKb,
+    gzippedKb,
+  });
+  const fails = (kind, base, head, value) =>
+    tolerate(kind, base, head, value, 'percent').regressions.length === 1;
+
+  it('passes a bundle that grew 1.9% and fails one that grew 2.1%', () => {
+    assert.equal(fails('bundle-size', bundle(500), bundle(509.5), 2), false);
+    assert.equal(fails('bundle-size', bundle(500), bundle(510.5), 2), true);
+  });
+
+  it('measures each axis against its own base', () => {
+    // gzipped grew 1 KB: nothing beside rawKb 500, but 3.3% of its own 30.
+    assert.equal(fails('bundle-size', bundle(500), bundle(500, 31), 2), true);
+  });
+
+  it('fails a move of exactly the percentage, and any rise at 0 percent', () => {
+    assert.equal(fails('bundle-size', bundle(100), bundle(102), 2), true);
+    assert.equal(fails('bundle-size', bundle(100), bundle(100.01), 0), true);
+  });
+
+  it('fails any rise from a base value of 0', () => {
+    const row = (duplicatedLines) => ({ path: 'src/a.js', duplicatedLines });
+    assert.equal(fails('duplication', row(0), row(1), 50), true);
+    assert.equal(fails('duplication', row(10), row(14), 50), false);
+  });
+
+  it('reads a drop on a higher-is-better kind against its base', () => {
+    assert.equal(fails('coverage', cov(80, 80, 80), cov(77, 80, 80), 5), false);
+    assert.equal(fails('coverage', cov(80, 80, 80), cov(75, 80, 80), 5), true);
+  });
+});
+
 describe('applyTolerance: fails closed', () => {
+  it('fails a drop of exactly the tolerance despite float rounding', () => {
+    // 8.2 - 2.2 is 5.999999999999999 in floats.
+    const drop = tolerate(
+      'coverage',
+      cov(8.2, 100, 100),
+      cov(2.2, 100, 100),
+      6,
+    );
+    assert.equal(drop.regressions.length, 1);
+  });
+
   const reg = { key: 'main', head: { bundle: 'main', rawKb: 1 }, base: null };
   const output = () => ({
     regressions: [reg],

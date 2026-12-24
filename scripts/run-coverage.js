@@ -22,11 +22,10 @@
  *      plus the printed text table. Include/exclude scope from `.c8rc.cjs`
  *      is passed explicitly because `c8 report` does not auto-load the
  *      config file.
- *   3. `check-baselines.js --gate coverage` compares the per-file
- *      lines/branches/functions percentages in `coverage-final.json`
- *      against the recorded floors in `baselines/coverage.json` and
- *      fails on any regression. Update the baseline with
- *      `npm run coverage:update` when you intentionally change scope.
+ *   3. `lib/measured-coverage.js` judges `coverage-final.json` itself, never
+ *      the committed rows: the floors over every in-scope file, and each
+ *      file the change touches against the new-file minimum or its row on
+ *      the base. It writes nothing under `baselines/`.
  *
  * CI splits the pipeline: `--shard <i>/<n>` runs steps 0-1 for one shard and
  * leaves its raw dumps unscored; `--report-only` runs steps 2-3 over the
@@ -60,6 +59,7 @@ import {
 import { FULL_TIER_GLOBS } from '../.agents/scripts/lib/test-tiers.js';
 import { extractShard } from '../.agents/scripts/run-tests.js';
 import { C8_CLI } from './lib/c8-cli-path.js';
+import { judgeMeasuredCoverage } from './lib/measured-coverage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -122,17 +122,30 @@ export function parseCoverageArgv(argv) {
   return { shard: parsed.shard, reportOnly };
 }
 
-/** Steps 2-3: `c8 report` over `v8Tmp`, then the gate; first non-zero wins. */
-function reportAndGate({ spawn, repoRoot, v8Tmp }) {
-  const includeArgs = (C8_CONFIG.include ?? []).flatMap((p) => [
-    '--include',
-    p,
-  ]);
-  const excludeArgs = (C8_CONFIG.exclude ?? []).flatMap((p) => [
-    '--exclude',
-    p,
-  ]);
+/**
+ * Steps 2-3: `c8 report` over `v8Tmp`, then the verdict on the file it wrote.
+ * `suite` is the last line of a failed verdict: what the tests themselves did.
+ */
+async function reportAndGate({
+  spawn,
+  repoRoot,
+  v8Tmp,
+  judge,
+  writeErr,
+  suite,
+}) {
+  const reportStatus = runReport({ spawn, repoRoot, v8Tmp });
+  if (reportStatus !== 0) return reportStatus;
+  const { status, lines } = await judge({ cwd: repoRoot });
+  const tail = status === 0 ? [] : [`[run-coverage] ${suite}`];
+  writeErr(`${[...lines, ...tail].join('\n')}\n`);
+  return status;
+}
 
+const flagEach = (flag, values = []) => values.flatMap((v) => [flag, v]);
+
+/** Step 2: `c8 report` over `v8Tmp`; returns its exit code. */
+function runReport({ spawn, repoRoot, v8Tmp }) {
   // `c8 report` does not auto-load `.c8rc.cjs`, so every scope knob it needs
   // is forwarded explicitly from the config object — including `all`, which
   // is what puts a 0 % row on a source file no test ever loaded.
@@ -149,47 +162,43 @@ function reportAndGate({ spawn, repoRoot, v8Tmp }) {
       ...allArgs,
       '--temp-directory',
       v8Tmp,
-      ...includeArgs,
-      ...excludeArgs,
+      ...flagEach('--include', C8_CONFIG.include),
+      ...flagEach('--exclude', C8_CONFIG.exclude),
     ],
     { cwd: repoRoot, stdio: 'inherit', shell: false },
   );
 
-  const checkRun = spawn(
-    process.execPath,
-    [
-      path.join(repoRoot, '.agents', 'scripts', 'check-baselines.js'),
-      '--gate',
-      'coverage',
-    ],
-    { cwd: repoRoot, stdio: 'inherit' },
-  );
-
-  return reportRun.status !== 0
-    ? (reportRun.status ?? 1)
-    : (checkRun.status ?? 1);
+  return reportRun.status ?? 1;
 }
+
+const SUITE_GREEN =
+  'The test suite passed; only the coverage verdict above is red.';
+const SUITE_RED =
+  'The test suite failed too, so read its failures before this verdict.';
+const SUITE_NOT_RUN =
+  'No test failed: --report-only runs none. Only the coverage verdict above is red.';
 
 /**
  * Execute the coverage pipeline: run the full tier's preflight, run the
  * suite under `NODE_V8_COVERAGE`, post-process the dumps with `c8 report`,
- * then gate on the coverage baseline. Returns the first non-zero exit code
- * across the stages (or the baseline check's status when the prior stages
- * pass); a refused preflight short-circuits before anything is spawned or
- * removed.
+ * then judge the coverage it measured. Returns the first non-zero exit code
+ * across the stages; a refused preflight short-circuits before anything is
+ * spawned or removed.
  *
  * @param {object} [opts]
  * @param {string[]} [opts.argv] CLI flags; see `parseCoverageArgv`.
  * @param {typeof spawnSync} [opts.spawn]
  * @param {(opts: { tier: string, repoRoot: string }) => number} [opts.preflight]
  * @param {(opts: { repoRoot: string }) => unknown} [opts.cleanup]
+ * @param {typeof judgeMeasuredCoverage} [opts.judge]
  * @param {(line: string) => unknown} [opts.writeErr]
  */
-export function runCoveragePipeline({
+export async function runCoveragePipeline({
   argv = [],
   spawn = spawnSync,
   preflight = runTierPreflight,
   cleanup = cleanupRepoTestTempArtifacts,
+  judge = judgeMeasuredCoverage,
   repoRoot = ROOT,
   writeErr = (line) => process.stderr.write(line),
 } = {}) {
@@ -198,8 +207,8 @@ export function runCoveragePipeline({
 
   const mode = resolveMode(argv, writeErr);
   if (!mode) return 2;
-  if (mode.reportOnly)
-    return runReportOnly({ spawn, repoRoot, v8Tmp, writeErr });
+  const tail = { spawn, repoRoot, v8Tmp, judge, writeErr };
+  if (mode.reportOnly) return runReportOnly(tail);
 
   const preflightStatus = preflight({ tier: 'full', repoRoot });
   if (preflightStatus !== 0) return preflightStatus;
@@ -212,14 +221,15 @@ export function runCoveragePipeline({
     shard: mode.shard,
   });
   cleanup({ repoRoot });
-  return scoreRun({ spawn, repoRoot, v8Tmp, shard: mode.shard, testStatus });
+  return scoreRun({ tail, shard: mode.shard, testStatus });
 }
 
 /** Steps 2-3 after a suite run; the suite's status wins over the tail's. */
-function scoreRun({ spawn, repoRoot, v8Tmp, shard, testStatus }) {
+async function scoreRun({ tail, shard, testStatus }) {
   // One shard's dumps are a partial measurement: never score them.
   if (shard) return testStatus;
-  const tailStatus = reportAndGate({ spawn, repoRoot, v8Tmp });
+  const suite = testStatus === 0 ? SUITE_GREEN : SUITE_RED;
+  const tailStatus = await reportAndGate({ ...tail, suite });
   return testStatus !== 0 ? testStatus : tailStatus;
 }
 
@@ -232,12 +242,13 @@ function resolveMode(argv, writeErr) {
   }
 }
 
-function runReportOnly({ spawn, repoRoot, v8Tmp, writeErr }) {
+function runReportOnly(tail) {
+  const { v8Tmp, writeErr } = tail;
   if (!existsSync(v8Tmp) || readdirSync(v8Tmp).length === 0) {
     writeErr(`[run-coverage] --report-only: no V8 dumps in ${v8Tmp}\n`);
     return 1;
   }
-  return reportAndGate({ spawn, repoRoot, v8Tmp });
+  return reportAndGate({ ...tail, suite: SUITE_NOT_RUN });
 }
 
 /** Step 1: a fresh `coverage/tmp`, then the suite writing dumps into it. */
@@ -259,12 +270,13 @@ function runSuite({ spawn, repoRoot, coverageDir, v8Tmp, shard }) {
 
 export const USAGE = `Usage: node scripts/run-coverage.js [--shard <i>/<n> | --report-only]
 
-Run the suite under NODE_V8_COVERAGE, then c8 report and the coverage gate.
+Run the suite under NODE_V8_COVERAGE, then c8 report and the verdict on the
+coverage it measured.
 
 Flags:
   --shard <i>/<n>  Preflight and shard i of n of the suite only; the raw
                    dumps in coverage/tmp are left unscored.
-  --report-only    c8 report and the gate over the dumps already in
+  --report-only    c8 report and the verdict over the dumps already in
                    coverage/tmp; fails when there are none.
   --help           Show this message.
 `;

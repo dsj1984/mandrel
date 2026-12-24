@@ -44,6 +44,7 @@ const MEASURED = rollup(REAL_BASELINE.rows)['*'];
 
 const EXIT_PASS = 0;
 const EXIT_FLOOR = 1;
+const EXIT_REGRESSION = 4;
 
 // Drop every GIT_* var so a fixture `git init` under a husky hook cannot
 // inherit the parent checkout's GIT_DIR.
@@ -89,21 +90,30 @@ function setupRepo(agentrc = REAL_AGENTRC) {
  * the JSON report over 556 rows exceeds the pipe buffer and comes back
  * truncated, so the structured assertions go through `reportFor` instead.
  */
-function runGate(cwd) {
+function runGate(cwd, env = {}) {
   return spawnSync(
     process.execPath,
     [DISPATCHER, '--gate', 'coverage', '--no-friction', '--format', 'text'],
-    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...CLEAN_ENV, ...env },
+    },
   );
 }
 
 /** In-process run of the same pipeline, for assertions on the report shape. */
-function reportFor(cwd) {
+function reportFor(cwd, env = {}) {
   return runCheckBaselines({
     argv: ['--gate', 'coverage', '--no-friction'],
     cwd,
+    env,
   });
 }
+
+/** The poisoned rows are new files under the minimum, which is its own exit. */
+const FLOORS_ONLY = { BASELINE_SCOPE: 'full' };
 
 describe('coverage gate — selection', () => {
   it('the shipped config selects the coverage gate', () => {
@@ -159,9 +169,9 @@ describe('coverage gate — floors are derived from the regenerated baseline', (
 
 /**
  * The real baseline plus just enough NEW rows scoring 0 on `axis` (and 100 on
- * the others) to drag the rows-derived `axis` rollup under `floor`. New rows
- * are additions, never regressions, and they only raise the other axes — so
- * the floor breach on `axis` is the single failure the run can report.
+ * the others) to drag the rows-derived `axis` rollup under `floor`. They only
+ * raise the other axes, so under `FLOORS_ONLY` the breach on `axis` is the
+ * single failure the run can report.
  */
 function poisonAxis(axis, floor) {
   const poisoned = structuredClone(REAL_BASELINE);
@@ -211,20 +221,24 @@ describe('coverage gate — it can actually fail', () => {
         poisonAxis(axis, floor),
       );
 
-      const res = runGate(root);
+      const res = runGate(root, FLOORS_ONLY);
       assert.equal(
         res.status,
         EXIT_FLOOR,
         `expected exit ${EXIT_FLOOR} with ${axis} below floor ${floor}; ` +
           `stdout=${res.stdout} stderr=${res.stderr}`,
       );
-      const { report, exitCode } = await reportFor(root);
+      const { report, exitCode } = await reportFor(root, FLOORS_ONLY);
       assert.equal(exitCode, EXIT_FLOOR);
       assert.equal(report.totalBreaches, 1);
       assert.deepEqual(
         report.gates[0].breaches.map((b) => b.axis),
         [axis],
       );
+
+      const compared = await reportFor(root);
+      assert.equal(compared.exitCode, EXIT_REGRESSION);
+      assert.ok(compared.report.gates[0].regressions.every((r) => r.newFile));
 
       writeJson(path.join(root, 'baselines', 'coverage.json'), REAL_BASELINE);
     });

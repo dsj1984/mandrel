@@ -1,6 +1,6 @@
 /* node:coverage ignore file -- AJV schema declaration (data-as-code) */
 
-import { gateBase } from './shared.js';
+import { GATE_TOLERANCE_DEFAULTS, gateBase } from './shared.js';
 
 const BUNDLE_DECLARATION = {
   type: 'object',
@@ -34,7 +34,7 @@ export const BUNDLE_SIZE_GATE = {
     ...gateBase({
       enabled: false,
       baselinePath: 'baselines/bundle-size.json',
-      tolerance: { kind: 'percent', value: 0 },
+      tolerance: GATE_TOLERANCE_DEFAULTS['bundle-size'],
       floors: { '*': {} },
     }),
     bundles: {

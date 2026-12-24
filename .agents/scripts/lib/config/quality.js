@@ -6,7 +6,11 @@
  */
 
 import { Logger } from '../Logger.js';
-import { COVERAGE_GATE_DEFAULTS } from './gates/coverage.schema.js';
+import {
+  COVERAGE_GATE,
+  COVERAGE_GATE_DEFAULTS,
+} from './gates/coverage.schema.js';
+import { GATE_TOLERANCE_DEFAULTS } from './gates/shared.js';
 import { resolveListValue } from './shared.js';
 
 export { COVERAGE_GATE_DEFAULTS };
@@ -15,9 +19,6 @@ const GATE_SCOPING = Object.freeze({ scope: 'diff', diffRef: 'main' });
 
 /** Commit-subject substring acknowledging a deliberate baseline refresh. */
 const BASELINE_REFRESH_TAG = 'baseline-refresh:';
-
-const DEFAULT_CRAP_TOLERANCE = Object.freeze({ kind: 'absolute', value: 0.05 });
-const DEFAULT_MI_TOLERANCE = Object.freeze({ kind: 'absolute', value: 0.5 });
 
 const DEFAULT_CRAP_FLOORS = Object.freeze({
   '*': Object.freeze({ max: 30, p95: 20, methodsAbove20: 50 }),
@@ -45,7 +46,7 @@ const DEFAULT_INCREMENTAL_COVERAGE = Object.freeze({
 export const CRAP_GATE_DEFAULTS = Object.freeze({
   enabled: true,
   baselinePath: 'baselines/crap.json',
-  tolerance: DEFAULT_CRAP_TOLERANCE,
+  tolerance: GATE_TOLERANCE_DEFAULTS.crap,
   floors: DEFAULT_CRAP_FLOORS,
   targetDirs: Object.freeze(['src']),
   newMethodCeiling: 30,
@@ -64,7 +65,7 @@ export const CRAP_GATE_DEFAULTS = Object.freeze({
 export const MAINTAINABILITY_GATE_DEFAULTS = Object.freeze({
   enabled: true,
   baselinePath: 'baselines/maintainability.json',
-  tolerance: DEFAULT_MI_TOLERANCE,
+  tolerance: GATE_TOLERANCE_DEFAULTS.maintainability,
   floors: DEFAULT_MI_FLOORS,
   targetDirs: Object.freeze([]),
   // Same tag as CRAP so one refresh commit acknowledges both gates.
@@ -91,23 +92,8 @@ const CRAP_GATE_KEYS = new Set([
   'previewScope',
 ]);
 
-const COVERAGE_GATE_KEYS = new Set([
-  'enabled',
-  'baselinePath',
-  'tolerance',
-  'floors',
-  'components',
-  'coveragePath',
-  'captureScript',
-  'captureScope',
-  'timeoutMs',
-  'onOverBudget',
-  'suiteOfRecord',
-  'ciRatchetCheck',
-  'nonInputGlobs',
-  'captureHandlesConfigChanges',
-  'ownFixDeltaMaxFiles',
-]);
+/** Read off the schema, so a key it accepts is never reported as unknown. */
+const COVERAGE_GATE_KEYS = new Set(Object.keys(COVERAGE_GATE.properties));
 
 const MI_GATE_KEYS = new Set([
   'enabled',
@@ -120,18 +106,20 @@ const MI_GATE_KEYS = new Set([
 ]);
 
 /**
- * @param {{ kind?: string, value?: number } | undefined} tolerance
+ * The flat pair the previews read: `tolerance` stays a bare number, and
+ * `toleranceKind` beside it says how that number reads.
+ *
+ * @param {{ kind?: string, value?: number } | null | undefined} user
+ * @param {{ kind: string, value: number }} fallback
+ * @returns {{ tolerance: number, toleranceKind: 'absolute' | 'percent' }}
  */
-function toleranceScalar(tolerance, fallback) {
-  if (
-    tolerance &&
-    typeof tolerance === 'object' &&
-    Number.isFinite(tolerance.value) &&
-    tolerance.value >= 0
-  ) {
-    return tolerance.value;
-  }
-  return fallback;
+function toleranceFields(user, fallback) {
+  const usable = Number.isFinite(user?.value) && user.value >= 0;
+  const { kind, value } = usable ? user : fallback;
+  return {
+    tolerance: value,
+    toleranceKind: kind === 'percent' ? 'percent' : 'absolute',
+  };
 }
 
 function warnUnknownKeys(userBlock, knownKeys, blockLabel) {
@@ -236,10 +224,7 @@ export function resolveMaintainabilityCrap(userCrap, coverageGate) {
       coveragePath: coverage.coveragePath,
       captureScript: coverage.captureScript,
       ownCoverageSource: false,
-      tolerance: toleranceScalar(
-        defaults.tolerance,
-        DEFAULT_CRAP_TOLERANCE.value,
-      ),
+      ...toleranceFields(null, defaults.tolerance),
       requireCoverage: defaults.requireCoverage,
       minMethodResolutionRate: defaults.minMethodResolutionRate,
       ignoreGlobs: [...defaults.ignoreGlobs],
@@ -257,10 +242,7 @@ export function resolveMaintainabilityCrap(userCrap, coverageGate) {
     newMethodCeiling: userCrap.newMethodCeiling ?? defaults.newMethodCeiling,
     previewScope: userCrap.previewScope ?? defaults.previewScope,
     ...resolveCrapCoverageSource(userCrap, coverage),
-    tolerance: toleranceScalar(
-      userCrap.tolerance,
-      toleranceScalar(defaults.tolerance, DEFAULT_CRAP_TOLERANCE.value),
-    ),
+    ...toleranceFields(userCrap.tolerance, defaults.tolerance),
     requireCoverage: userCrap.requireCoverage ?? defaults.requireCoverage,
     minMethodResolutionRate: resolveResolutionRate(
       userCrap.minMethodResolutionRate,
@@ -304,9 +286,9 @@ function resolveMaintainabilityQuality(userBlock) {
     ...fixed,
   };
   if (userBlock.tolerance !== undefined) {
-    out.tolerance = toleranceScalar(
-      userBlock.tolerance,
-      toleranceScalar(defaults.tolerance, DEFAULT_MI_TOLERANCE.value),
+    Object.assign(
+      out,
+      toleranceFields(userBlock.tolerance, defaults.tolerance),
     );
   }
   return out;
@@ -323,10 +305,8 @@ function resolveCoverageGate(raw) {
     captureScript:
       nonEmptyString(userBlock.captureScript) ?? defaults.captureScript,
     captureScope: userBlock.captureScope ?? defaults.captureScope,
-    tolerance: toleranceScalar(
-      userBlock.tolerance,
-      toleranceScalar(defaults.tolerance, 0),
-    ),
+    tolerance: toleranceFields(userBlock.tolerance, defaults.tolerance)
+      .tolerance,
     timeoutMs: userBlock.timeoutMs ?? defaults.timeoutMs,
     onOverBudget: userBlock.onOverBudget ?? defaults.onOverBudget,
     suiteOfRecord: userBlock.suiteOfRecord ?? defaults.suiteOfRecord,
@@ -409,21 +389,29 @@ const FLOOR_DEFAULTS_BY_KIND = Object.freeze({
 });
 
 /**
- * Injects default floors into declared gates only; synthesising a block for
- * an undeclared kind would silently enable a gate the consumer never asked for.
+ * Fills the published default tolerance and floors into declared gates only;
+ * synthesising a block for an undeclared kind would silently enable a gate
+ * the consumer never asked for.
  */
-function resolveGatesWithFloors(gates) {
+function resolveGateDefaults(gates) {
   const out = { ...gates };
-  for (const [kind, defaults] of Object.entries(FLOOR_DEFAULTS_BY_KIND)) {
-    if (!Object.hasOwn(gates, kind)) continue;
+  for (const [kind, tolerance] of Object.entries(GATE_TOLERANCE_DEFAULTS)) {
     const block = gates[kind];
     if (block == null || typeof block !== 'object') continue;
     out[kind] = {
       ...block,
-      floors: mergeFloorsWithDefaults(block.floors, defaults),
+      tolerance: block.tolerance ?? tolerance,
+      ...defaultedFloors(kind, block),
     };
   }
   return out;
+}
+
+function defaultedFloors(kind, block) {
+  const defaults = FLOOR_DEFAULTS_BY_KIND[kind];
+  return defaults
+    ? { floors: mergeFloorsWithDefaults(block.floors, defaults) }
+    : {};
 }
 
 function resolveRatchets(userBlock) {
@@ -440,7 +428,7 @@ export function resolveQuality(userQuality) {
   const gates =
     block.gates && typeof block.gates === 'object' ? block.gates : {};
   const coverage = resolveCoverageGate(gates.coverage);
-  const resolvedGates = resolveGatesWithFloors(gates);
+  const resolvedGates = resolveGateDefaults(gates);
   return {
     maintainability: resolveMaintainabilityQuality(gates.maintainability),
     crap: resolveMaintainabilityCrap(gates.crap, coverage),

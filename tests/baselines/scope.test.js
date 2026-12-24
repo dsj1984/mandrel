@@ -31,10 +31,10 @@ describe('resolveScope — precedence layers', () => {
     assert.equal(r.source, 'env:BASELINE_REF');
   });
 
-  it('falls back to diff against main when the environment names nothing', () => {
+  it('leaves the ref to the caller when the environment names nothing', () => {
     const r = resolveScope({ kind: 'crap' });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 });
@@ -43,7 +43,7 @@ describe('resolveScope — the config layer is gone (#5382)', () => {
   it("ignores a configScope='full' — the gateScoping key no longer exists", () => {
     const r = resolveScope({ kind: 'coverage', configScope: 'full' });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 
@@ -53,23 +53,23 @@ describe('resolveScope — the config layer is gone (#5382)', () => {
       configScope: 'diff',
       configRef: 'epic/1943',
     });
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 });
 
-describe('resolveScope — missing-ref fallback', () => {
-  it("env scope='diff' with no envRef falls back to ref=main", () => {
+describe('resolveScope — missing ref', () => {
+  it("env scope='diff' with no envRef names no ref either", () => {
     const r = resolveScope({ kind: 'coverage', envScope: 'diff' });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'env:BASELINE_SCOPE=diff');
   });
 
   it('treats empty-string ref as missing (not a valid override)', () => {
     const r = resolveScope({ kind: 'crap', envRef: '' });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 });
@@ -89,7 +89,7 @@ describe('resolveScope — the operator-override layer is gone (#4922)', () => {
   it('ignores a cliFlags.fullScope override entirely', () => {
     const r = resolveScope({ kind: 'crap', cliFlags: { fullScope: true } });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 
@@ -98,7 +98,7 @@ describe('resolveScope — the operator-override layer is gone (#4922)', () => {
       kind: 'mutation',
       cliFlags: { changedSinceRef: 'epic/1943' },
     });
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 
@@ -111,7 +111,7 @@ describe('resolveScope — the operator-override layer is gone (#4922)', () => {
       cliFlags: { envScope: 'full', envRef: 'origin/main' },
     });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 });
@@ -125,7 +125,7 @@ describe('resolveScope — input hardening', () => {
   it('ignores unknown envScope values', () => {
     const r = resolveScope({ kind: 'crap', envScope: 'partial' });
     assert.equal(r.mode, 'diff');
-    assert.equal(r.ref, 'main');
+    assert.equal(r.ref, null);
     assert.equal(r.source, 'default');
   });
 });
