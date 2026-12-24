@@ -99,7 +99,7 @@ The bootstrap pipeline, in order:
    system prompt (see below), gitignores derived artefacts, and, only with
    `--with-quality`, installs the local quality gates. The flat `.claude/commands/` tree is generated
    at install time (via `prepare`) and on every `mandrel sync`/`update` —
-   see [`mandrel sync-commands`](#mandrel-sync-commands) below.
+   see [`mandrel sync`](#mandrel-sync) below.
 4. **GitHub-side mutations.** Creates the label taxonomy, branch protection,
    and merge-method settings. Skipped with `--skip-github`. Two additional
    mutations are **opt-in** (prompted y/N, defaulting No, or passed as flags):
@@ -114,10 +114,9 @@ clone produces zero file mutations.
 ### Running Mandrel from Codex
 
 Claude Code and Codex are both supported hosts, and both are covered by the
-**same install** — there is no host setting. `mandrel init`, `mandrel update`
-and the `prepare` script run `mandrel sync-commands` / `mandrel sync-agents`,
-which write the Claude Code projections and the Codex ones side by side, all
-gitignored:
+**same install** — there is no host setting. `mandrel sync`, which
+`mandrel init` and `mandrel update` run for you, and the `prepare` script write
+the Claude Code files and the Codex ones side by side, all gitignored:
 
 | Surface | Claude Code | Codex |
 | --- | --- | --- |
@@ -161,8 +160,7 @@ gitignored:
   `.claude/settings.local.json`) or prefix the command. A sandboxed network
   denial is not an expired login: re-run with escalated permissions.
 - **Doctor.** `mandrel doctor` adds `codex-skills-in-sync`,
-  `codex-agents-in-sync` (remedy: re-run `mandrel sync-commands` /
-  `mandrel sync-agents`) and `codex-instructions`, which fails when the
+  `codex-agents-in-sync` (remedy: `npx mandrel sync`) and `codex-instructions`, which fails when the
   Mandrel block sits beyond the effective `project_doc_max_bytes`. Its
   `llm-review-provider` check names the CLI that will serve the review chain
   and fails only when a pinned, non-optional provider's CLI is missing.
@@ -172,14 +170,15 @@ gitignored:
 ## Upgrading and local additions
 
 Once installed, the ongoing upgrade path is **`mandrel update`** — it bumps
-`mandrel` to the newest published version, re-runs `mandrel sync` (which also
-applies pending migrations), regenerates the command and agent trees, and
-verifies the install with `mandrel doctor`. The command performs **no `git` mutation** — it reads the
-index read-only and its closing line **reports** whether the dependency bump
-is staged, printing the exact `git add` to run when it is not:
+`mandrel` to the newest published version, runs `mandrel sync` and
+`mandrel doctor` from it, and prints the changelog. Run it from the folder
+whose `package.json` lists `mandrel`; anywhere else it stops before installing.
+It performs **no `git` mutation**: it warns when the index already has staged
+changes, and its closing line **reports** whether the upgrade is staged,
+printing the `git add` for every tracked file it changed when it is not:
 
 ```bash
-npx mandrel update           # install → sync → sync-commands → sync-agents → doctor
+npx mandrel update           # install → sync → doctor → changelog
 npx mandrel update --dry-run # preview the target version + ordered steps
 ```
 
@@ -193,8 +192,8 @@ npx mandrel migrate [--dry-run]                      # whatever is pending
 npx mandrel migrate --from <version> --to <version>  # the steps of one range
 ```
 
-npm's postinstall only copies `.agents/`: it never changes your config, so run
-`npx mandrel sync` after a plain `npm install mandrel@<version>`.
+npm's postinstall only copies `.agents/`: it migrates and generates nothing, so
+run `npx mandrel sync` after a plain `npm install mandrel@<version>`.
 
 **Local additions survive upgrades only inside `.agents/local/`.** Because
 `mandrel sync` overwrites `./.agents/` in place from the package payload,
@@ -216,9 +215,9 @@ Run `mandrel --help` for a subcommand list. Each subcommand supports
 | Subcommand | Purpose | Flags |
 | --- | --- | --- |
 | `init` | Install and configure mandrel in the current project. | `--assume-yes`, `--skip-github`, `--owner`, `--repo`, `--base-branch`, `--project-number`, `--operator-handle`, `--dry-run` |
-| `sync` | Materialize .agents/ from the installed package and apply pending migrations. | `--dry-run` |
-| `sync-commands` | Regenerate .claude/commands/ and the Codex skills from .agents/workflows/. | — |
-| `sync-agents` | Regenerate .claude/agents/ and the Codex role agents from .agents/agents/. | — |
+| `sync` | Copy .agents/ from the installed package, apply pending migrations and generate the slash commands, role agents and Codex files. | `--dry-run` |
+| `sync-commands` | Run only the generating part of `sync`, from the .agents/ on disk. | — |
+| `sync-agents` | The same as `sync-commands`. | — |
 | `doctor` | Run readiness checks and report remedies. | — |
 | `update` | Upgrade mandrel to the newest published version. | `--dry-run`, `--install-cmd` |
 | `migrate` | Apply pending migrations, or the steps of a version range. | `--from`, `--to`, `--dry-run` |
@@ -239,32 +238,33 @@ mandrel explain            # human-readable config report
 mandrel explain --json     # same report as JSON
 ```
 
-### `mandrel sync-commands`
+### `mandrel sync`
 
-Regenerates the flat `.claude/commands/` projection from `.agents/workflows/`,
-and the Codex skill projection under `.agents/skills/workflows/` from the same
-source set. Runs automatically at install time (via the `prepare` script) and as part of
-`mandrel sync` / `mandrel update`; doctor's `commands-in-sync` check flags a
-hand-edited or stale tree, and `codex-skills-in-sync` does the same for the
-Codex skills. Refuses to project when the materialized `.agents/`
-tree doesn't match the running CLI's own version — run `mandrel sync` first.
+Brings a project in line with the installed package, in this order:
 
-```bash
-mandrel sync-commands      # rebuild .claude/commands/ and .agents/skills/workflows/
-```
-
-### `mandrel sync-agents`
-
-Regenerates the flat `.claude/agents/` projection from `.agents/agents/` —
-the role-scoped boot contexts (`story-worker`, `plan-critic`, `auditor`) that
-`delivery.routing.roleScopedAgents` (default `true`) dispatches spawns
-against — and the Codex custom agents `.codex/agents/mandrel-<role>.toml`
-(checked by `codex-agents-in-sync`). Same delegation shape, wiring, and version-match refusal as
-`sync-commands` above.
+1. Copies `.agents/` from the package and removes files it no longer ships.
+2. Applies pending migrations to the config and the other project files.
+3. Generates the slash commands (`.claude/commands/`), the role agents
+   (`.claude/agents/`), the Codex skills (`.agents/skills/workflows/`) and the
+   Codex agents (`.codex/agents/mandrel-<role>.toml`).
 
 ```bash
-mandrel sync-agents        # rebuild .claude/agents/ and .codex/agents/mandrel-*.toml
+npx mandrel sync             # safe to repeat
+npx mandrel sync --dry-run   # list the steps, write nothing
 ```
+
+A failure in step 3, such as an invalid `.agentrc.json`, exits non-zero and
+names the cause; steps 1 and 2 are kept. Fix it and run the command again. It
+is also the remedy for every doctor check on a missing or stale generated file.
+
+Your own commands and agents in `.claude/commands/` and `.claude/agents/` are
+safe: sync removes or rewrites only a file carrying Mandrel's generated-file
+header, and names any other file in one warning line. A file of yours under a
+name Mandrel uses is kept too, so rename it to get Mandrel's.
+
+`mandrel sync-commands` and `mandrel sync-agents` run step 3 alone. Each
+generates all four trees from the `.agents/` on disk; they remain for updaters
+released before `mandrel sync` did the whole job.
 
 ### `mandrel uninstall`
 
@@ -376,8 +376,8 @@ and labels are still provisioned. Interactively declining a new project also
 continues without a board.
 
 After bootstrap, every Mandrel command is generated into a flat
-`.claude/commands/` tree by `npm run sync:commands` (kept current at install
-time and on every `mandrel sync`/`update`) and loads as a bare `/<command>`
+`.claude/commands/` tree by `npx mandrel sync` (which `mandrel update` runs, and
+the `prepare` script repeats at install time) and loads as a bare `/<command>`
 slash command — e.g. `/mandrel-plan`, `/mandrel-deliver`, `/audit-security`. The commands load
 in every Claude Code environment. The [SDLC guide](https://github.com/dsj1984/mandrel/blob/main/docs/SDLC.md) walks end-to-end planning and
 delivery; Stories pair [`/mandrel-plan`](workflows/mandrel-plan.md) (idea → drafted Story Issue)
@@ -557,8 +557,7 @@ the right shape" without any future Skill migration.
 
 `workflows/` is the source of truth for the command surface exposed by
 Claude Code in this repo. Each top-level `.md` file is projected into the
-flat `.claude/commands/<name>.md` tree by
-[`sync-claude-commands.js`](scripts/sync-claude-commands.js), so it is
+flat `.claude/commands/<name>.md` tree by `npx mandrel sync`, so it is
 invoked as `/<name>`. The flat projection has no plugin manifest and no
 marketplace listing. Files under `workflows/helpers/` are path-included
 modules read by parent workflows; they are not projected or exposed as
@@ -598,7 +597,7 @@ the long one. A workflow without the key projects its `description` as-is.
 Every workflow Mandrel ships carries the key. Each value stays within 150
 characters and all of them together within 3,000;
 `tests/claude-description-budget.test.js` fails otherwise. A local workflow
-over a ceiling only draws a `budget` warning from `npm run sync:commands`.
+over a ceiling only draws a `budget` warning from `npx mandrel sync`.
 Lead with the verb and the object an operator would say, and leave out
 mechanism, phase lists and cross-references.
 
@@ -612,7 +611,7 @@ To add a workflow:
 
 1. Drop a new `.md` file at the top level of `workflows/`.
 2. Add frontmatter with at least `description`.
-3. Run `npm run sync:commands` to project the file into the flat
+3. Run `npx mandrel sync` to project the file into the flat
    `.claude/commands/` tree; it surfaces as `/<name>`.
 
 ---

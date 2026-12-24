@@ -50,8 +50,8 @@ Everything outside them is prose or a centralized constant.
    `.claude/commands/` and agent definitions into `.claude/agents/`. The CLI,
    the doctor checks, the upgrade path, uninstall, and consumer bootstrap all
    orbit this projection.
-   **Now dual-host (Story #5655):** the same `sync-commands` / `sync-agents`
-   entry points also write Codex skills (`.agents/skills/workflows/`) and
+   **Now dual-host (Story #5655):** the same `mandrel sync`
+   run also writes Codex skills (`.agents/skills/workflows/`) and
    Codex custom agents (`.codex/agents/mandrel-<role>.toml`), each with its own
    doctor parity check. No host selector exists; both are always generated.
 2. **`Agent` / `subagent_type` dispatch semantics** — `roleScopedAgents` boots

@@ -2351,6 +2351,18 @@
       "findingsFor": 5,
       "projectClaudeDescriptions": 1
     },
+    ".agents/scripts/lib/claude/write-projection.js": {
+      "<anon keptLine/kept.filter(rel)#0>": 1,
+      "<anon listOwnFiles/isOwn(abs,entry)#0>": 2,
+      "<anon listOwnFiles/map(abs)#0>": 1,
+      "isGeneratedEntry": 1,
+      "keptLine": 2,
+      "listOwnFiles": 1,
+      "readOrNull": 2,
+      "reapOrphans": 3,
+      "writeExpected": 4,
+      "writeProjection": 2
+    },
     ".agents/scripts/lib/clean-temp.js": {
       "<anon bucketTotals/inBucket.reduce(sum,r)#0>": 1,
       "<anon bucketTotals/rows.filter(r)#0>": 1,
@@ -9505,13 +9517,6 @@
       "stripNoResponseSentinel": 1,
       "upsertArgs": 3
     },
-    ".agents/scripts/mandrel-update-preflight.js": {
-      "<anon runMandrelUpdatePreflight/findings.some(f)#0>": 1,
-      "main": 6,
-      "makeProbes": 5.727369917114216,
-      "reportPreflight": 5,
-      "runMandrelUpdatePreflight": 10
-    },
     ".agents/scripts/merge-baseline.js": {
       "<anon markConflicts/merged.conflicts.filter(c)#0>": 1,
       "<anon markConflicts/merged.conflicts.filter(c)#1>": 1,
@@ -10430,12 +10435,6 @@
       "run": 1.2962962962962963,
       "runExplain": 2
     },
-    "lib/cli/guarded-sync.js": {
-      "<anon refusalReason/()#0>": 1,
-      "markerRefusal": 2,
-      "refusalReason": 4,
-      "runGuardedSync": 3
-    },
     "lib/cli/init.js": {
       "<anon planInit/step(cmd,args)#0>": 1,
       "<anon run/afterBootstrap(projectRoot)#0>": 2,
@@ -10461,6 +10460,11 @@
       "reportUsageError": 1,
       "run": 1,
       "runMigrate": 4
+    },
+    "lib/cli/projections.js": {
+      "<anon generateProjections/warn(line)#0>": 1,
+      "<anon sync(projectRoot,warn)#0>": 1,
+      "generateProjections": 1
     },
     "lib/cli/registry.js": {
       "<anon advisory:claude-settings(opts)#0>": 1,
@@ -10500,7 +10504,9 @@
     "lib/cli/sync.js": {
       "<anon listRunbooks/map(rel)#0>": 2,
       "<anon listRunbooks/payloadFiles.filter(rel)#0>": 2,
+      "<anon migrateAloud/(opts)#0>": 3,
       "<anon migrateProject/log(line)#0>": 1,
+      "<anon run/(s)#0>": 1,
       "<anon runSync/destFiles.filter(f)#0>": 1,
       "<anon runSync/destFiles.filter(f)#1>": 1,
       "defaultResolvePackageRoot": 1,
@@ -10511,12 +10517,14 @@
       "listDestFiles": 4.016,
       "listFiles": 4,
       "listRunbooks": 1,
+      "migrateAloud": 1,
       "migrateProject": 2,
       "readMigratedVersion": 1,
       "readVersionFile": 2,
       "readVersionMarker": 2,
       "resolvePackageVersion": 1,
       "run": 1,
+      "runGenerate": 2,
       "runSync": 5,
       "samePermissions": 2,
       "toManagedZoneRelative": 4.125,
@@ -10632,29 +10640,42 @@
       "settle": 1,
       "summaryLine": 4
     },
+    "lib/cli/update-git.js": {
+      "<anon byStagingOrder/rank(name)#0>": 2,
+      "<anon hasStagedChanges/some(index)#0>": 2,
+      "<anon readTreeState/results.map(stdout)#0>": 1,
+      "<anon readTreeState/results.some(status)#0>": 1,
+      "<anon shellQuote(name)#0>": 2,
+      "<anon syncedDirOf(file)#0/SYNCED_DIRS.find(dir)#0>": 2,
+      "<anon syncedDirOf(file)#0>": 1,
+      "byStagingOrder": 2,
+      "changedByUpdate": 6,
+      "fingerprint": 1,
+      "formatStagingReport": 4,
+      "hasStagedChanges": 1,
+      "parseRecord": 3,
+      "readTreeState": 2,
+      "stagingName": 7
+    },
     "lib/cli/update.js": {
-      "<anon defaultGitStatus/run(args)#0>": 1,
+      "<anon declaresMandrel/some(deps)#0>": 1,
       "<anon defaultSurfaceChangelog/sections.filter(s)#0>": 3,
+      "<anon detectPackageManager/exists(p)#0>": 1.0233236151603498,
       "<anon executePlan/binScript()#0>": 2,
       "<anon parseChangelogSections/flush()#0>": 2,
-      "<anon probePackageManager/exists(p)#0>": 1.0233236151603498,
       "<anon run/()#0>": 1,
       "<anon run/(code)#0>": 1,
       "<anon run/(s)#0>": 1,
       "<anon run/(s)#1>": 1,
-      "<anon run/detectLockfile(dir)#0>": 1,
       "<anon run/npmUpdate(target,installCmd)#0>": 2,
       "<anon run/productionSpawnPhase(phase,args,opts)#0>": 2,
       "<anon run/resolveTargetVersion()#0/()#0>": 1,
       "<anon run/resolveTargetVersion()#0>": 1,
       "<anon run/surfaceChangelog(target)#0>": 2,
+      "<anon runUpdate/staging()#0>": 2,
       "<anon runUpdate/STEP_PLAN.forEach(step,i)#0>": 1,
-      "<anon spawnOk(result)#0>": 3,
-      "<anon stagedSlotFor/isRootFile(name)#0>": 2,
-      "<anon syncSteps/map(step)#0>": 1,
       "assertSemverTarget": 2,
-      "defaultDetectLockfile": 1,
-      "defaultGitStatus": 5.006103515625,
+      "declaresMandrel": 1,
       "defaultNpmUpdate": 3,
       "defaultResolveTargetVersion": 1,
       "defaultSpawnPhase": 6,
@@ -10662,25 +10683,19 @@
       "defaultVersionRunner": 9.583984375,
       "detectPackageManager": 2,
       "executePlan": 7,
-      "formatStagingReport": 8,
       "fullUpgradeSteps": 1,
       "hasDrifted": 2,
       "parseChangelogSections": 3,
       "parseInstallCmdFlag": 4,
       "pinPreservingSpec": 4,
       "planUpdate": 5,
-      "probePackageManager": 1.008,
       "repairInstallCommand": 3,
       "resolveCurrentVersionForUpdate": 2,
       "resolveInstallCmd": 6,
       "resolveNewBinScriptPath": 1,
-      "resolveStagingReport": 1,
       "run": 5,
       "runUpdate": 11,
-      "stagedPathFromPorcelain": 9,
-      "stagedSlotFor": 5,
-      "syncStep": 1,
-      "syncSteps": 1
+      "syncStep": 1
     },
     "lib/cli/version-check.js": {
       "isSemver": 2,
